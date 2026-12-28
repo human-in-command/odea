@@ -551,6 +551,7 @@ const MODULES = [
   'threads/thread-head.js',
   'threads/thread-list.js',
   'threads/thread-live.js',
+  'threads/thread-mount-pure.js',
   'threads/thread-panels.js',
   'threads/thread-permission.js',
   'threads/thread-prefs.js',

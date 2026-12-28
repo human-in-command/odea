@@ -11,6 +11,7 @@ import { accessLabel, accessTooltip } from './access-pure.js';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.js';
 import { classifyThreads, brandOf, sectionHeaderRenderSig, threadItemRenderSig } from './thread-sections-pure.js';
 import { filterThreads, normalizeQuery } from './thread-filter-pure.js';
+import { shouldReloadMountedThread } from './thread-mount-pure.js';
 import { missedTick } from '../core/core-pure.js';
 import { unreadSentence } from '../core/unread-pure.js';
 import { t as tr } from '../i18n/i18n.js';
@@ -127,11 +128,18 @@ export function loadThreads() {
   loadThreadList().then(() => openThread());
 }
 
-export function openThread(inLaView = false) {
+/** @param {{ prevView: string|null, prevThreadId: number|null }|null} [previous] */
+export function openThread(previous = null) {
   $('#threads-layout').classList.toggle('detail', threadId !== null);
   $$('.thread-item').forEach((b) => b.classList.toggle('sel', b.dataset.id === String(threadId)));
   if (threadId !== null) {
-    if ($('#thread-main').dataset.tid !== String(threadId) || !inLaView) {
+    const reload = shouldReloadMountedThread({
+      mountedTid: $('#thread-main').dataset.tid,
+      prevView: previous ? previous.prevView : null,
+      prevThreadId: previous ? previous.prevThreadId : null,
+      nextThreadId: threadId,
+    });
+    if (reload) {
       loadThread(threadId);
     } else {
       const anchor = anchorFromHash(location.hash);

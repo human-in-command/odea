@@ -123,7 +123,8 @@ function route(ready) {
   const view = viewForPathHead(head);
   if (view === 'depots') setProjectsTarget(projectsTarget(shares.slice(1)));
   if (view === 'postes') askMachines(shares.slice(1), currentView() === 'postes');
-  const wasThreads = currentView() === 'threads';
+  const prevView = currentView();
+  const prevThreadId = openThreadId();
   setThreadId(view === 'threads' && /^\d+$/.test(sub || '') ? Number(sub) : null);
   setCurrent(view);
   document.documentElement.classList.toggle('frame-window', view === 'threads' && isWindowFrame(location.search));
@@ -138,7 +139,7 @@ function route(ready) {
   if (view === 'threads') syncThreadsDocsLayer(openId !== null ? { tid: openId, ref: layerRef } : null);
   else parkThreadsDocsLayer();
   syncNetworkScene(view);
-  if (view === 'threads' && wasThreads) return openThread(true);
+  if (view === 'threads' && prevView === 'threads') return openThread({ prevView, prevThreadId });
   loadScreen(view, true, undefined, ready);
   if (ready && view !== 'pourtoi') refreshForYou(undefined, undefined, ready);
 }
