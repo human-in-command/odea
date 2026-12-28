@@ -2,27 +2,33 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
-## v1.2.0
+## v1.2.0 — 2026-12-28
 
 Since v1.1.0:
 
+- For You is rebuilt around one card at a time: every item, system ones included, uses the same card with its project and thread; swipe right to tick the recommended answer, left for the next card. "Later" is gone; reminders stay.
 - Agents find past work with `odea search` and `odea recall`, and successors are told to use them.
 - A card can be answered automatically with the agent's recommendation, off unless you set a threshold, globally or per project; you can take the card first or correct the answer once.
 - Cards show the agent's confidence in each option and what answering commits.
 - A deck states its question and recommended choices, shows the answer beside its content, groups panels with the same choices into one table on desktop, and keeps your unsent remarks.
 - Documents lists what waits for you first.
-- The Network view is now the Circuit, its only rendering: each session is a tower, those a session launched stand around it, and the view can be replayed.
+- The Network view is now the Circuit: each session is a tower, those a session launched stand around it, and the view can be replayed. The same sessions always give the same picture, and a session keeps its place when others come and go. A second view, Partition, shows the activity of projects over time.
+- Projects have 20 colors, shown in threads and on the Projects screen; each agent of a project has its own shade, kept across handoffs.
 - `odea spawn` without `--machine` lists what each machine offers, including how busy it is.
 - When Claude Code on a machine waits for your consent to act without asking, launches there are held until you give it from For You or Machines.
 - The global MCP servers of a machine are allowed or excluded from Machines, and the allowlist now applies to every supported tool.
 - The Usage screen and the session list show estimated quota shares, and models can be compared by launch level.
 - Claude Code launches use Sonnet 5.6 for the advanced level and Opus 5.6 for expert; the levels panel offers newer models and reads per kind of project.
+- A subscription with several quotas shows each of them, its levels can use a different model for each, and only the refused quota is paused.
+- A tool can be removed from a machine, and a subscription ended, from Machines and Subscriptions.
+- The sign-in state of Gemini is shown, and signing in again can be done remotely.
 - The Codex plan is read without a running session, Grok usage is counted during the turn, and an exhausted OpenCode plan is handled as a usage limit.
 - Projects can be archived, and a moved project folder is followed.
 - The thread list can be filtered by words, and a thread can open in its own window.
 - You can change your personal code.
 - A session shows the welcome sheet it received.
-- API clients can protect a session with its own secret.
+- A session can only act from its own shells, thanks to a secret of its own; API clients can use one too.
+- Session actions are reserved to the owner of the session, and team thread actions to the team, administrators included.
 - The content encryption key can be replaced with `odea-server reencrypt`.
 - Network, the thread list, open threads and For You load faster.
 - Ending a session stops the background processes its turns left behind on Linux.
@@ -32,10 +38,12 @@ Since v1.1.0:
 
 ### Upgrading from 1.1
 
-Nothing to do: database migrations run at startup and connectors update themselves. [Back up first](docs/guides/deployment.md#backup-and-restore): some migrations rewrite stored names, and the backup is the sure way back. Two things may be noticed:
+Nothing to do: database migrations run at startup and connectors update themselves. [Back up first](docs/guides/deployment.md#backup-and-restore): some migrations rewrite stored names, and the backup is the sure way back. Four things may be noticed:
 
 - On a machine where the global MCP audit was already on, it now covers every supported tool: a session can be refused until its servers are allowed in Machines.
 - A level setting saved for the former Claude Opus entry no longer applies; choose it again.
+- `odea` run from another terminal with `-s`, `ODEA_SESSION_ID` or a tool variable alone is refused for a protected session (`session_proof_required`): run it from a shell of that session. Under Codex and ZCode, a fully detached command (`setsid`, `nohup`) is refused too.
+- An administrator can no longer act on the sessions of other members, nor on the threads of a team they are not in.
 
 ## v1.1.0 — 2026-12-22
 
