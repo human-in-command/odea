@@ -45,8 +45,8 @@ func TestUsageWindowBundleMatchesLegacyAndBoundsQueries(t *testing.T) {
 		VALUES ($1, 'ub001', 'claude-code', 'push', $2, 'claude-sonnet-5-5', 'medium', $3, $3) RETURNING id
 	`, agentID, accID, since.Add(-4*time.Hour))
 	actGolden := one(`
-		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, requested_at)
-		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@ub-box', 1, 'done', '{"level":"advanced"}'::jsonb, $2::jsonb, $3) RETURNING id
+		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, result_session_id, requested_at)
+		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@ub-box', 1, 'done', '{"level":"advanced"}'::jsonb, $2::jsonb, $1, $3) RETURNING id
 	`, sessGolden, fmt.Sprintf(`{"session_id":%d}`, sessGolden), since.Add(-4*time.Hour))
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, sessGolden, actGolden); err != nil {
 		t.Fatalf("link spawn_action_id: %v", err)

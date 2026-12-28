@@ -20,13 +20,13 @@ func (r *WorkerRepo) ListLineageLeftAccounts(ctx context.Context, sessionID int6
 		    SELECT h.session_id AS id, h.requested_at AS at
 		    FROM handoffs h
 		    WHERE h.successor_session_id = $1
-		      AND h.parameters->>'credit_switch' = 'true'
+		      AND h.credit_switch
 		      AND h.requested_at > $2
 		    UNION
 		    SELECT h.session_id, h.requested_at
 		    FROM handoffs h
 		    JOIN chain c ON h.successor_session_id = c.id
-		    WHERE h.parameters->>'credit_switch' = 'true'
+		    WHERE h.credit_switch
 		      AND h.requested_at > $2
 		)
 		SELECT s.tool_account_id, c.at,

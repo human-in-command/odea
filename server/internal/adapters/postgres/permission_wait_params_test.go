@@ -15,9 +15,9 @@ func TestPermissionWaitParamsGolden(t *testing.T) {
 		perm *domain.PermissionBlock
 		want string
 	}{
-		{"no permission", nil, `{"depuis":"k1"}`},
-		{"empty", &domain.PermissionBlock{}, `{"depuis":"k1"}`},
-		{"described", &domain.PermissionBlock{Tool: "Bash", Description: "ls"}, `{"depuis":"k1","description":"ls","tool":"Bash"}`},
+		{"no permission", nil, `{"since":"k1"}`},
+		{"empty", &domain.PermissionBlock{}, `{"since":"k1"}`},
+		{"described", &domain.PermissionBlock{Tool: "Bash", Description: "ls"}, `{"since":"k1","description":"ls","tool":"Bash"}`},
 	} {
 		got, err := json.Marshal(permissionWaitParams("k1", c.perm))
 		if err != nil {

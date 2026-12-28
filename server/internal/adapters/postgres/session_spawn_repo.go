@@ -21,10 +21,11 @@ func (r *OrchestrationRepo) AttachSessionToSpawnAction(ctx context.Context, acti
 	err := q.QueryRow(ctx, `
 		UPDATE actions
 		SET target_session_id = $2,
+		    result_session_id = $2,
 		    result = COALESCE(result, '{}'::jsonb) || jsonb_build_object('session_id', $2::bigint)
 		WHERE id = $1
 		  AND target_session_id IS NULL
-		  AND (result IS NULL OR (result->>'session_id') IS NULL)
+		  AND result_session_id IS NULL
 		RETURNING target_tool_account_id, target_installation_id
 	`, actionID, sessionID).Scan(&targetAccountID, &targetInstID)
 	if err != nil {

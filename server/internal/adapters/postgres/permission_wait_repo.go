@@ -27,7 +27,7 @@ func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64)
 func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, COALESCE(parameters->>'depuis', ''), parameters
+		SELECT id, COALESCE(parameters->>'since', ''), parameters
 		FROM actions
 		WHERE type = $1 AND target_session_id = $2 AND state = 'requested'
 		ORDER BY id
@@ -62,7 +62,7 @@ func (r *OrchestrationRepo) PermissionWaitExistsForKey(ctx context.Context, sess
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM actions
-			WHERE type = $1 AND target_session_id = $2 AND parameters->>'depuis' = $3
+			WHERE type = $1 AND target_session_id = $2 AND parameters->>'since' = $3
 		)
 	`, domain.ActionTypePermissionWait, sessionID, key).Scan(&exists)
 	if err != nil {
@@ -74,7 +74,7 @@ func (r *OrchestrationRepo) PermissionWaitExistsForKey(ctx context.Context, sess
 // permissionWaitRecord is the parameters of a waiting card: the wait it stands
 // for, and what the session waits on when it is known.
 type permissionWaitRecord struct {
-	Depuis      string `json:"depuis"`
+	Since       string `json:"since"`
 	Description string `json:"description,omitempty"`
 	Tool        string `json:"tool,omitempty"`
 }
@@ -86,7 +86,7 @@ type permissionWaitDetail struct {
 }
 
 func permissionWaitParams(key string, perm *domain.PermissionBlock) permissionWaitRecord {
-	p := permissionWaitRecord{Depuis: key}
+	p := permissionWaitRecord{Since: key}
 	if perm != nil {
 		p.Tool, p.Description = perm.Tool, perm.Description
 	}

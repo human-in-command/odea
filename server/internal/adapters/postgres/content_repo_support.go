@@ -68,13 +68,11 @@ func (r *ContentRepo) ListDeckFeedbackSends(ctx context.Context, deckID int64, t
 		FROM messages
 		WHERE thread_id = ANY($2::bigint[])
 		  AND event = 'document'
-		  AND COALESCE(event_data->>'document_id', event_data->>'document') ~ '^[0-9]+$'
-		  AND COALESCE(event_data->>'document_id', event_data->>'document')::bigint = $1
-		  AND (COALESCE((event_data->>'travail')::boolean, false) OR COALESCE((event_data->>'deck')::boolean, false))
+		  AND event_data->>'document_id' ~ '^[0-9]+$'
+		  AND (event_data->>'document_id')::bigint = $1
+		  AND COALESCE((event_data->>'deck')::boolean, false)
 		  AND (
-		        COALESCE((event_data->>'retours')::boolean, false)
-		     OR COALESCE((event_data->>'feedback')::boolean, false)
-		     OR COALESCE((event_data->>'fini')::boolean, false)
+		        COALESCE((event_data->>'feedback')::boolean, false)
 		     OR COALESCE((event_data->>'done')::boolean, false)
 		  )
 		ORDER BY id

@@ -331,17 +331,18 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, requester_kind, requester_handle,
-			depth, state, parameters, result, requested_at
+			depth, state, parameters, result, result_session_id, requested_at
 		)
 		VALUES (
 			'odea/host.session.spawn', $1, 'human', 'owner',
-			1, 'done', $2::jsonb, $3::jsonb, $4
+			1, 'done', $2::jsonb, $3::jsonb, $5, $4
 		)
 		RETURNING id
 	`, sessPredID,
 		fmt.Sprintf(`{"machine_id": %d}`, machineID),
 		fmt.Sprintf(`{"session_id": %d}`, sessSuccID),
 		now,
+		sessSuccID,
 	).Scan(&crossActionID); err != nil {
 		t.Fatalf("insert cross-wired spawn action: %v", err)
 	}
@@ -380,11 +381,11 @@ func TestSpawnActionLookupAndPendingHandoffEndsPostgres(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, requester_kind, requester_handle,
-			depth, state, parameters, result, requested_at
+			depth, state, parameters, result, result_session_id, requested_at
 		)
-		VALUES ('odea/host.session.spawn', NULL, 'human', 'owner', 1, 'done', $1::jsonb, $2::jsonb, $3)
+		VALUES ('odea/host.session.spawn', NULL, 'human', 'owner', 1, 'done', $1::jsonb, $2::jsonb, $4, $3)
 		RETURNING id
-	`, fmt.Sprintf(`{"machine_id": %d}`, machineID), fmt.Sprintf(`{"session_id": %d}`, sessMigr1ID), now).Scan(&migrAct1ID); err != nil {
+	`, fmt.Sprintf(`{"machine_id": %d}`, machineID), fmt.Sprintf(`{"session_id": %d}`, sessMigr1ID), now, sessMigr1ID).Scan(&migrAct1ID); err != nil {
 		t.Fatalf("insert migrated action 1: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
@@ -465,9 +466,9 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (
 				type, target_session_id, requester_kind, requester_handle,
-				depth, state, parameters, result, requested_at
+				depth, state, parameters, result, result_session_id, requested_at
 			)
-			VALUES ('odea/host.session.spawn', $1, 'human', 'owner', 1, 'done', $2::jsonb, $3::jsonb, $4)
+			VALUES ('odea/host.session.spawn', $1, 'human', 'owner', 1, 'done', $2::jsonb, $3::jsonb, $1, $4)
 		`, sid, fmt.Sprintf(`{"machine_id": %d}`, machineID), fmt.Sprintf(`{"session_id": %d}`, sid), now); err != nil {
 			t.Fatalf("insert spawn action for session %d: %v", sid, err)
 		}

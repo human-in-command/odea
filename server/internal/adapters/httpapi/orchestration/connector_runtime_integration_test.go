@@ -418,11 +418,11 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		if _, err := pool.Exec(context.Background(), `
 			INSERT INTO actions (
 				type, target_session_id, requester_kind, requester_handle,
-				depth, state, parameters, result, requested_at
+				depth, state, parameters, result, result_session_id, requested_at
 			)
 			VALUES (
 				'odea/host.session.spawn', $1, 'human', 'owner',
-				1, 'done', jsonb_build_object('machine_id', $2::bigint), jsonb_build_object('session_id', $1::bigint), now()
+				1, 'done', jsonb_build_object('machine_id', $2::bigint), jsonb_build_object('session_id', $1::bigint), $1, now()
 			)
 		`, s1ID, machineID); err != nil {
 			t.Fatalf("seed spawn action for s1ID: %v", err)

@@ -513,20 +513,20 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 		}
 
 		var oldEndedLegacyActID, aliveLegacyActID, orphanDoneActID, inFlightActID int64
-		// 1. Historical pre-Go done spawn: target_session_id IS NULL, result->>'session_id' points to endedChild.
+		// 1. Historical pre-Go done spawn: target_session_id IS NULL, result_session_id points to endedChild.
 		if err := pool.QueryRow(ctx, `
-			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, requested_at, finished_at)
-			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"old ended child"}'::jsonb, $3::jsonb, $4, $4)
+			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, result_session_id, requested_at, finished_at)
+			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"old ended child"}'::jsonb, $3::jsonb, $4, $5, $5)
 			RETURNING id
-		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, endedChild.ID), now.Add(-3*time.Hour)).Scan(&oldEndedLegacyActID); err != nil {
+		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, endedChild.ID), endedChild.ID, now.Add(-3*time.Hour)).Scan(&oldEndedLegacyActID); err != nil {
 			t.Fatalf("insert oldEndedLegacyActID: %v", err)
 		}
-		// 2. Historical pre-Go done spawn: target_session_id IS NULL, result->>'session_id' points to aliveChild.
+		// 2. Historical pre-Go done spawn: target_session_id IS NULL, result_session_id points to aliveChild.
 		if err := pool.QueryRow(ctx, `
-			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, requested_at, finished_at)
-			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"live legacy child"}'::jsonb, $3::jsonb, $4, $4)
+			INSERT INTO actions (type, target_installation_id, requester_kind, requester_session_id, requester_handle, depth, state, parameters, result, result_session_id, requested_at, finished_at)
+			VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'worker-a@host-a', 1, 'done', '{"role":"live legacy child"}'::jsonb, $3::jsonb, $4, $5, $5)
 			RETURNING id
-		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, aliveChild.ID), now.Add(-10*time.Minute)).Scan(&aliveLegacyActID); err != nil {
+		`, instAID, sessA.ID, fmt.Sprintf(`{"session_id":%d}`, aliveChild.ID), aliveChild.ID, now.Add(-10*time.Minute)).Scan(&aliveLegacyActID); err != nil {
 			t.Fatalf("insert aliveLegacyActID: %v", err)
 		}
 		// 3. Historical done spawn with target_session_id IS NULL and no result.session_id -> must NOT be treated as alive.

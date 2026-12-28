@@ -31,27 +31,28 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 		endMode *string
 		reason  *string
 	)
+	creditSwitch := handoffCreditSwitchValue(h.CreditSwitch, h.Parameters)
 	err := q.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_agent_id,
 			requester_session_id, requester_handle, requester_name, owner_user_id,
-			parameters, handoff_note, action_id, reason, requested_at, due_at,
+			parameters, credit_switch, handoff_note, action_id, reason, requested_at, due_at,
 			deposited_at, trigger_kind, trigger_context, trigger_threshold
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19)
 		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
 		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, handoff_note, action_id, successor_session_id, end_mode,
+		          parameters, credit_switch, handoff_note, action_id, successor_session_id, end_mode,
 		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
 		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
 		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
 	`, h.SessionID, h.AgentID, state, h.RequesterKind, h.RequesterAgentID,
 		h.RequesterSessionID, h.RequesterHandle, nullableText(h.RequesterName), h.OwnerUserID,
 		nullableJSON(h.Parameters), nullableText(h.HandoffNote), h.ActionID, nullableText(h.Reason),
-		h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold).Scan(
+		h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch).Scan(
 		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
 		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
+		&out.Parameters, &out.CreditSwitch, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
 		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
 		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
 		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
@@ -325,13 +326,9 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		           FROM actions la
 		           LEFT JOIN installations li ON li.id = la.target_installation_id
 		           WHERE la.type = $2
-		             AND NOT (
-		                 la.result IS NOT NULL
-		                 AND length(btrim(COALESCE(la.result->>'session_id', ''))) > 0
-		                 AND btrim(la.result->>'session_id') <> s.id::text
-		             )
+		             AND (la.result_session_id IS NULL OR la.result_session_id = s.id)
 		             AND (
-		                 btrim(COALESCE(la.result->>'session_id', '')) = s.id::text
+		                 la.result_session_id = s.id
 		                 OR (
 		                     length(btrim(COALESCE(s.session_key, ''))) > 0
 		                     AND (
@@ -345,7 +342,7 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 		                 )
 		                 OR (
 		                     la.target_session_id = s.id
-		                     AND length(btrim(COALESCE(la.result->>'session_id', ''))) = 0
+		                     AND la.result_session_id IS NULL
 		                 )
 		             )
 		       ) AS launched_by_agora,

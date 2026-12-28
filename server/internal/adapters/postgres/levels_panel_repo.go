@@ -97,7 +97,7 @@ func (r *OrchestrationRepo) ListRecentLaunches(ctx context.Context, ownerUserID 
 	rows, err := q.Query(ctx, `
 		WITH latest AS MATERIALIZED (
 			SELECT a.id, COALESCE(a.finished_at, a.requested_at) AS at,
-			       a.origin_thread_id, a.parameters, a.result
+			       a.origin_thread_id, a.parameters, a.result_session_id
 			FROM actions a
 			JOIN installations i ON i.id = a.target_installation_id
 			JOIN machines m ON m.id = i.machine_id
@@ -118,9 +118,7 @@ func (r *OrchestrationRepo) ListRecentLaunches(ctx context.Context, ownerUserID 
 		CROSS JOIN LATERAL jsonb_to_record(l.parameters) AS p(
 			`+apiv3.ParamRole+` text, `+apiv3.ParamLevel+` text, `+apiv3.ParamModel+` text, `+apiv3.ParamReasoning+` text,
 			`+apiv3.ParamLevelFallback+` jsonb, `+apiv3.ParamHandoffID+` text)
-		JOIN sessions s ON s.id = CASE
-			WHEN (l.result->>'session_id') ~ '^[0-9]{1,18}$' THEN (l.result->>'session_id')::bigint
-		END
+		JOIN sessions s ON s.id = l.result_session_id
 		WHERE COALESCE(p.`+apiv3.ParamHandoffID+`, '0') = '0'
 		ORDER BY l.id DESC
 		LIMIT $3

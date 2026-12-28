@@ -73,7 +73,7 @@ func (r *UIRepo) CloseUIAction(ctx context.Context, actionID int64, state domain
 // ListOpenPermissionWaitCards returns the open permission wait cards (seen or not) of ownerUserID's live sessions.
 func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT x.id, s.id, COALESCE(x.parameters->>'depuis', ''),
+		SELECT x.id, s.id, COALESCE(x.parameters->>'since', ''),
 		       COALESCE(x.parameters->>'tool', ''), x.parameters, x.requested_at,
 		       a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
 		       s.code, COALESCE(s.role, '')
@@ -83,7 +83,7 @@ func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID in
 		JOIN machines m ON m.id = a.machine_id
 		WHERE x.type = $1 AND x.state = 'requested' AND s.ended_at IS NULL
 		  AND m.owner_user_id = $2
-		ORDER BY COALESCE(x.parameters->>'depuis', ''), x.id
+		ORDER BY COALESCE(x.parameters->>'since', ''), x.id
 	`, domain.ActionTypePermissionWait, ownerUserID)
 	if err != nil {
 		return nil, fmt.Errorf("list open permission wait cards: %w", err)

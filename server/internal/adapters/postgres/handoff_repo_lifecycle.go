@@ -436,10 +436,7 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		       END AS state,
 		       pt.thread_id
 		FROM actions a
-		LEFT JOIN sessions s ON s.id = COALESCE(
-			a.target_session_id,
-			CASE WHEN (a.result->>'session_id') ~ '^[0-9]+$' THEN (a.result->>'session_id')::bigint END
-		)
+		LEFT JOIN sessions s ON s.id = COALESCE(a.target_session_id, a.result_session_id)
 		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		LEFT JOIN LATERAL (
 		    SELECT t.id AS thread_id

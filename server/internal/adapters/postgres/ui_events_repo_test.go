@@ -98,8 +98,8 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 	exec(`UPDATE sessions SET relaunch_of = $2 WHERE id = $1`, s[3], s[2])
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state)
 	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done')`, s[1], s[0])
-	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result)
-	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', jsonb_build_object('session_id', $3::bigint))`, s[0], s[1], s[2])
+	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result, result_session_id)
+	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', jsonb_build_object('session_id', $3::bigint), $3)`, s[0], s[1], s[2])
 	// A result without a numeric session id must be ignored, not raise.
 	exec(`INSERT INTO actions (type, target_session_id, requester_kind, requester_session_id, requester_handle, depth, state, result)
 	      VALUES ('odea/host.session.spawn', $1, 'agent', $2, 'a@m', 1, 'done', '{"session_id": "not-a-number"}'::jsonb)`, s[0], s[1])
@@ -190,7 +190,7 @@ func TestSessionAncestorTeamsMatchLegacyWalk(t *testing.T) {
 		plan.WriteString(line + "\n")
 	}
 	rows.Close()
-	for _, idx := range []string{"ix_actions_target_session_lineage", "ix_actions_result_session_lineage"} {
+	for _, idx := range []string{"ix_actions_target_session_lineage", "ix_actions_result_session_id"} {
 		if !strings.Contains(plan.String(), idx) {
 			t.Fatalf("plan does not use %s:\n%s", idx, plan.String())
 		}

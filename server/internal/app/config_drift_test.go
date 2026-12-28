@@ -42,9 +42,9 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO actions (
 				type, target_session_id, requester_kind, requester_handle,
-				depth, state, parameters, result, requested_at
+				depth, state, parameters, result, result_session_id, requested_at
 			)
-			VALUES ('odea/host.session.spawn', $1, 'human', 'owner', 1, 'done', $2::jsonb, $3::jsonb, $4)
+			VALUES ('odea/host.session.spawn', $1, 'human', 'owner', 1, 'done', $2::jsonb, $3::jsonb, $1, $4)
 			RETURNING id
 		`, sessID, string(rawParams), fmt.Sprintf(`{"session_id": %d}`, sessID), now).Scan(&actionID); err != nil {
 			t.Fatalf("insert spawn action %s: %v", tag, err)

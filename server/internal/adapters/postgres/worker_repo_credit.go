@@ -240,7 +240,7 @@ func (r *WorkerRepo) ListRecentCreditSwitches(ctx context.Context, ownerUserID i
 		WHERE h.owner_user_id = $1
 		  AND h.trigger_kind = 'auto'
 		  AND h.state <> 'abandoned'
-		  AND h.parameters->>'credit_switch' = 'true'
+		  AND h.credit_switch
 		  AND h.requested_at > $2
 		ORDER BY h.requested_at DESC
 	`, ownerUserID, since)
@@ -423,18 +423,19 @@ func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (d
 		reqNamePtr = &h.RequesterName
 	}
 
+	creditSwitch := handoffCreditSwitchValue(h.CreditSwitch, h.Parameters)
 	err := q.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state,
 			requester_kind, requester_agent_id, requester_session_id,
 			requester_handle, requester_name, owner_user_id,
-			parameters, handoff_note, action_id, reason,
+			parameters, credit_switch, handoff_note, action_id, reason,
 			requested_at, due_at, deposited_at, trigger_kind
 		) VALUES (
 			$1, $2, $3,
 			$4, $5, $6,
 			$7, $8, $9,
-			$10, $11, $12, $13,
+			$10, $18, $11, $12, $13,
 			$14, $15, $16, $17
 		)
 		RETURNING id
@@ -443,11 +444,12 @@ func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (d
 		h.RequesterKind, h.RequesterAgentID, h.RequesterSessionID,
 		h.RequesterHandle, reqNamePtr, h.OwnerUserID,
 		paramsArg, notePtr, h.ActionID, reasonPtr,
-		h.RequestedAt, h.DueAt, h.DepositedAt, h.TriggerKind,
+		h.RequestedAt, h.DueAt, h.DepositedAt, h.TriggerKind, creditSwitch,
 	).Scan(&h.ID)
 	if err != nil {
 		return domain.Handoff{}, fmt.Errorf("create auto handoff: %w", err)
 	}
+	h.CreditSwitch = creditSwitch
 	return h, nil
 }
 
@@ -461,6 +463,7 @@ func (r *WorkerRepo) UpdateHandoffRescueLaunch(ctx context.Context, handoffID in
 		    action_id = $2,
 		    deposited_at = $3,
 		    due_at = $4,
+		    credit_switch = TRUE,
 		    parameters = COALESCE(parameters, '{}'::jsonb) || '{"credit_switch": true}'::jsonb
 		WHERE id = $5 AND state = 'handoff_note'
 	`, note, actionID, now, dueAt, handoffID)

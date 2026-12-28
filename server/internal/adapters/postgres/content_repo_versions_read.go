@@ -153,13 +153,13 @@ func (r *ContentRepo) ListDeckSends(ctx context.Context, deckIDs []int64) (map[i
 		WITH attached AS MATERIALIZED (
 		  SELECT deck_id, thread_id FROM deck_threads WHERE deck_id = ANY($1::bigint[])
 		), sent AS MATERIALIZED (
-		  SELECT m.id, m.thread_id, COALESCE(m.event_data->>'document_id', m.event_data->>'document') AS document,
+		  SELECT m.id, m.thread_id, m.event_data->>'document_id' AS document,
 		         COALESCE((m.event_data->>'round')::int, 0) AS round, m.created_at
 		  FROM messages m
 		  WHERE m.thread_id IN (SELECT thread_id FROM attached) AND m.event = 'document'
-		    AND (COALESCE((m.event_data->>'travail')::boolean, false) OR COALESCE((m.event_data->>'deck')::boolean, false))
-		    AND (COALESCE((m.event_data->>'retours')::boolean, false) OR COALESCE((m.event_data->>'feedback')::boolean, false)
-		      OR COALESCE((m.event_data->>'fini')::boolean, false) OR COALESCE((m.event_data->>'done')::boolean, false))
+		    AND COALESCE((m.event_data->>'deck')::boolean, false)
+		    AND (COALESCE((m.event_data->>'feedback')::boolean, false)
+		      OR COALESCE((m.event_data->>'done')::boolean, false))
 		)
 		SELECT a.deck_id, s.round, s.created_at
 		FROM sent s JOIN attached a ON a.thread_id = s.thread_id AND a.deck_id::text = s.document

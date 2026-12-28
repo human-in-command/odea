@@ -178,7 +178,7 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 		WHERE a.type = $3
 		  AND a.state = 'done'
 		  AND a.target_session_id IS NULL
-		  AND (a.result IS NULL OR (a.result->>'session_id') IS NULL)
+		  AND a.result_session_id IS NULL
 		  AND a.finished_at IS NOT NULL
 		  AND a.finished_at <= $1
 		  AND a.finished_at >= $2
@@ -221,7 +221,7 @@ func (r *WorkerRepo) MarkSilentLaunchReported(ctx context.Context, actionID int6
 		WHERE a.id = $2
 		  AND a.state = 'done'
 		  AND a.target_session_id IS NULL
-		  AND (a.result IS NULL OR (a.result->>'session_id') IS NULL)
+		  AND a.result_session_id IS NULL
 		  AND COALESCE((a.result->>'silent_reported')::boolean, FALSE) = FALSE
 		  AND NOT EXISTS (
 		      SELECT 1

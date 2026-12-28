@@ -1339,8 +1339,8 @@ func TestWarmHibernateSkipsDeliveryUnavailableSessionsPG17(t *testing.T) {
 	sessE := seedIdle("dela5", &connector)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
-			owner_user_id, parameters, handoff_note, reason, requested_at, due_at, trigger_kind)
-		VALUES ($1, $2, 'launch', 'operator', 'hib_del@odea', $3, $4::jsonb, 'credit switch', 'credit', $5, $6, 'auto')
+			owner_user_id, parameters, credit_switch, handoff_note, reason, requested_at, due_at, trigger_kind)
+		VALUES ($1, $2, 'launch', 'operator', 'hib_del@odea', $3, $4::jsonb, TRUE, 'credit switch', 'credit', $5, $6, 'auto')
 	`, sessE, agentID, ownerID, `{"credit_switch": true}`, baseNow.Add(-10*time.Minute), baseNow.Add(50*time.Minute)); err != nil {
 		t.Fatalf("seed credit-switch handoff: %v", err)
 	}

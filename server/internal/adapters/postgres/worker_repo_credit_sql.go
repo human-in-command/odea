@@ -17,7 +17,7 @@ const listOpenCreditSessionsSQL = `
 		    SELECT h.successor_session_id AS id
 		    FROM handoffs h
 		    WHERE h.successor_session_id IS NOT NULL
-		      AND h.parameters->>'credit_switch' = 'true'
+		      AND h.credit_switch
 		    UNION
 		    SELECT h.successor_session_id
 		    FROM handoffs h

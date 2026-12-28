@@ -643,8 +643,8 @@ func TestAuthHealthSupervisionParityPostgres(t *testing.T) {
 
 		// Test /api/v3/ui/usage scoped spawn action attribution.
 		_, err = pool.Exec(ctx, `
-			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, origin_thread_id, depth, state, result)
-			VALUES ('odea/host.session.spawn', $1, 'agent', 'coord@admin-box', $2, 1, 'done', $3::jsonb)
+			INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, origin_thread_id, depth, state, result, result_session_id)
+			VALUES ('odea/host.session.spawn', $1, 'agent', 'coord@admin-box', $2, 1, 'done', $3::jsonb, $1)
 		`, sSilentOld, tOldID, fmt.Sprintf(`{"session_id":%d}`, sSilentOld))
 		if err != nil {
 			t.Fatalf("seed spawn action: %v", err)

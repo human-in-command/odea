@@ -40,7 +40,7 @@ func clearJSONB(table, column, reason string) StoredTextColumn {
 }
 
 var storedTextInventory = []StoredTextColumn{
-	contentJSONB("actions", "parameters", "brief_message_id", "choice", "credit_switch", "depuis", "handoff_id", "level", "machine_id", "model", "rank", "reasoning", "role", "session_id", "session_key", "thread_id", "tool", "unavailable_cause"),
+	contentJSONB("actions", "parameters", "brief_message_id", "choice", "credit_switch", "handoff_id", "level", "machine_id", "model", "rank", "reasoning", "role", "session_id", "session_key", "since", "thread_id", "tool", "unavailable_cause"),
 	clearText("actions", "requester_handle", "actor handle routing the action"),
 	clearText("actions", "requester_kind", "closed actor kind enum"),
 	contentJSONB("actions", "result", "session_id", "session_key", "silent_reported", "thread_id"),
@@ -188,7 +188,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("handoffs", "abandon_cause", "closed handoff abandon cause enum"),
 	clearText("handoffs", "end_mode", "closed handoff termination mode enum"),
 	contentText("handoffs", "handoff_note"),
-	contentJSONB("handoffs", "parameters", "brief_message_id", "choice", "credit_switch", "depuis", "handoff_id", "level", "machine_id", "model", "rank", "reasoning", "role", "session_id", "session_key", "thread_id", "tool", "unavailable_cause"),
+	contentJSONB("handoffs", "parameters", "brief_message_id", "choice", "handoff_id", "level", "machine_id", "model", "rank", "reasoning", "role", "session_id", "session_key", "thread_id", "tool", "unavailable_cause"),
 	contentText("handoffs", "reason"),
 	clearText("handoffs", "requester_handle", "actor handle requesting the handoff"),
 	clearText("handoffs", "requester_kind", "closed actor kind enum"),
@@ -245,7 +245,7 @@ var storedTextInventory = []StoredTextColumn{
 	contentText("messages", "deleted_reason"),
 	clearText("messages", "display", "closed message display mode enum"),
 	clearText("messages", "event", "closed system event code enum"),
-	contentJSONB("messages", "event_data", "action", "by", "cause", "client", "confirmed", "credit", "deadline", "deck", "document", "document_id", "done", "feedback", "fini", "gateway", "handoff", "number", "outside", "provider", "reason", "reconfirme", "reset_cycle", "retours", "round", "session_id", "stage", "subscription", "travail", "wake_fail", "zdr"),
+	contentJSONB("messages", "event_data", "action", "by", "cause", "client", "confirmed", "credit", "deadline", "deck", "document_id", "done", "feedback", "gateway", "handoff", "number", "outside", "provider", "reason", "reset_cycle", "round", "session_id", "stage", "subscription", "wake_fail", "zdr"),
 	contentJSONB("messages", "evidence"),
 	clearText("messages", "kind", "closed message kind enum"),
 	clearText("messages", "launch_brief_fingerprint", "HMAC-SHA256 fingerprint of launch brief for duplicate check, no plaintext"),

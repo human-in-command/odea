@@ -36,13 +36,11 @@ func (r *MessagingRepo) ListOpenActivitySessions(ctx context.Context, viewerUser
 	return out, nil
 }
 
-const actionResultSessionSQL = `(CASE WHEN (result->>'session_id') ~ '^[0-9]{1,18}$' THEN (result->>'session_id')::bigint END)`
-
 func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]messagingports.SpawnActionEdgeRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		SELECT requester_session_id,
 		       target_session_id,
-		       `+actionResultSessionSQL+` AS result_session_id,
+		       result_session_id,
 		       origin_thread_id
 		FROM actions
 		WHERE type = $2
@@ -50,7 +48,7 @@ func (r *MessagingRepo) ListSpawnActionEdges(ctx context.Context, openSessionIDs
 		  AND (
 		    target_session_id = ANY($1::bigint[])
 		    OR requester_session_id = ANY($1::bigint[])
-		    OR `+actionResultSessionSQL+` = ANY($1::bigint[])
+		    OR result_session_id = ANY($1::bigint[])
 		  )
 	`, openSessionIDs, domain.ActionTypeSessionSpawn)
 	if err != nil {

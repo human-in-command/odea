@@ -66,7 +66,7 @@ func (r *SessionRepo) ListOwnerLaunchChains(
 		       EXISTS (SELECT 1 FROM handoffs h
 		                 JOIN actions act ON act.id = h.action_id
 		                WHERE h.session_id = s.id AND h.owner_user_id = $1
-		                  AND h.parameters->>'credit_switch' = 'true'
+		                  AND h.credit_switch
 		                  AND act.parameters->>'`+apiv3.ParamUnavailableCause+`' = ANY($3::text[])),
 		       EXISTS (SELECT 1 FROM connector_incidents i
 		                WHERE i.owner_user_id = $1 AND i.session_code = s.code

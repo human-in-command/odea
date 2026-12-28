@@ -27,27 +27,31 @@ func (r *OrchestrationRepo) CreateAction(ctx context.Context, a domain.Action) (
 	if state == "" {
 		state = domain.ActionStateRequested
 	}
+	resultSessionID := resolveActionResultSessionID(a.ResultSessionID, a.Result)
 	var out domain.Action
 	err := q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, target_installation_id, target_tool_account_id,
 			requester_kind, requester_agent_id, requester_session_id, requester_handle,
 			origin_thread_id, parent_action_id, depth, state, parameters, result,
-			requested_at, finished_at
+			result_session_id, requested_at, finished_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+		VALUES (
+			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16
+		)
 		RETURNING id, type, target_session_id, target_installation_id, target_tool_account_id,
 		          requester_kind, requester_agent_id, requester_session_id, requester_handle,
 		          origin_thread_id, parent_action_id, depth, state, parameters, result,
-		          requested_at, finished_at
+		          result_session_id, requested_at, finished_at
 	`, a.Type, a.TargetSessionID, a.TargetInstallationID, a.TargetToolAccountID,
 		a.RequesterKind, a.RequesterAgentID, a.RequesterSessionID, a.RequesterHandle,
 		a.OriginThreadID, a.ParentActionID, depth, state, nullableJSON(a.Parameters), nullableJSON(a.Result),
-		a.RequestedAt, a.FinishedAt).Scan(
+		a.RequestedAt, a.FinishedAt, resultSessionID).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
 	)
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
@@ -62,14 +66,14 @@ func (r *OrchestrationRepo) GetActionByID(ctx context.Context, id int64) (domain
 		SELECT id, type, target_session_id, target_installation_id, target_tool_account_id,
 		       requester_kind, requester_agent_id, requester_session_id, requester_handle,
 		       origin_thread_id, parent_action_id, depth, state, parameters, result,
-		       requested_at, finished_at
+		       result_session_id, requested_at, finished_at
 		FROM actions
 		WHERE id = $1
 	`, id).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -138,7 +142,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 		RETURNING a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
 		          a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
 		          a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		          a.requested_at, a.finished_at
+		          a.result_session_id, a.requested_at, a.finished_at
 	`, machineID, limit, domain.ConnectorActionTypes())
 	if err != nil {
 		return nil, fmt.Errorf("claim pending actions for machine %d: %w", machineID, err)
@@ -152,7 +156,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 			&a.ID, &a.Type, &a.TargetSessionID, &a.TargetInstallationID, &a.TargetToolAccountID,
 			&a.RequesterKind, &a.RequesterAgentID, &a.RequesterSessionID, &a.RequesterHandle,
 			&a.OriginThreadID, &a.ParentActionID, &a.Depth, &a.State, &a.Parameters, &a.Result,
-			&a.RequestedAt, &a.FinishedAt,
+			&a.ResultSessionID, &a.RequestedAt, &a.FinishedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan claimed action: %w", err)
 		}
@@ -166,27 +170,32 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 
 func (r *OrchestrationRepo) CompleteAction(ctx context.Context, actionID int64, state string, result []byte, finishedAt time.Time) (domain.Action, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	resultSessionID, hasSessionIDKey := parseActionResultSessionID(result)
 	var out domain.Action
 	err := q.QueryRow(ctx, `
 		UPDATE actions
 		SET state = $2,
 		    result = CASE
-		        WHEN actions.result ? 'session_id' AND NOT (COALESCE($3::jsonb, '{}'::jsonb) ? 'session_id')
-		        THEN COALESCE($3::jsonb, '{}'::jsonb) || jsonb_build_object('session_id', actions.result->'session_id')
+		        WHEN actions.result_session_id IS NOT NULL AND NOT $6
+		        THEN COALESCE($3::jsonb, '{}'::jsonb) || jsonb_build_object('session_id', actions.result_session_id)
 		        ELSE $3::jsonb
 		    END,
+		    result_session_id = COALESCE(
+		        (SELECT s.id FROM sessions s WHERE s.id = $5::bigint),
+		        actions.result_session_id
+		    ),
 		    finished_at = $4
 		WHERE id = $1
 		  AND state IN ('requested', 'in_progress')
 		RETURNING id, type, target_session_id, target_installation_id, target_tool_account_id,
 		          requester_kind, requester_agent_id, requester_session_id, requester_handle,
 		          origin_thread_id, parent_action_id, depth, state, parameters, result,
-		          requested_at, finished_at
-	`, actionID, state, nullableJSON(result), finishedAt).Scan(
+		          result_session_id, requested_at, finished_at
+	`, actionID, state, nullableJSON(result), finishedAt, resultSessionID, hasSessionIDKey).Scan(
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -204,13 +213,13 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 		SELECT a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
 		       a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
 		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		       a.requested_at, a.finished_at
+		       a.result_session_id, a.requested_at, a.finished_at
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		WHERE a.type = $3
 		  AND a.state IN ('in_progress', 'done')
 		  AND a.target_session_id IS NULL
-		  AND (a.result IS NULL OR (a.result->>'session_id') IS NULL)
+		  AND a.result_session_id IS NULL
 		  AND a.result->>'session_key' = $2
 		  AND (
 		      i.machine_id = $1
@@ -222,7 +231,7 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -240,17 +249,13 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		SELECT a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
 		       a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
 		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		       a.requested_at, a.finished_at
+		       a.result_session_id, a.requested_at, a.finished_at
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		WHERE a.type = $4
-		  AND NOT (
-		      a.result IS NOT NULL
-		      AND length(btrim(COALESCE(a.result->>'session_id', ''))) > 0
-		      AND btrim(a.result->>'session_id') <> ($1::bigint)::text
-		  )
+		  AND (a.result_session_id IS NULL OR a.result_session_id = $1::bigint)
 		  AND (
-		      btrim(COALESCE(a.result->>'session_id', '')) = ($1::bigint)::text
+		      a.result_session_id = $1::bigint
 		      OR (
 		          length(btrim($3::text)) > 0
 		          AND (
@@ -264,11 +269,11 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		      )
 		      OR (
 		          a.target_session_id = $1::bigint
-		          AND length(btrim(COALESCE(a.result->>'session_id', ''))) = 0
+		          AND a.result_session_id IS NULL
 		      )
 		  )
 		ORDER BY CASE
-		    WHEN btrim(COALESCE(a.result->>'session_id', '')) = ($1::bigint)::text THEN 0
+		    WHEN a.result_session_id = $1::bigint THEN 0
 		    WHEN length(btrim($3::text)) > 0 AND (
 		        btrim(COALESCE(a.result->>'session_key', '')) = btrim($3::text)
 		        OR btrim(COALESCE(a.parameters->>'`+apiv3.ParamSessionKey+`', '')) = btrim($3::text)
@@ -280,7 +285,7 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -308,7 +313,7 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		SELECT a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
 		       a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
 		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		       a.requested_at, a.finished_at
+		       a.result_session_id, a.requested_at, a.finished_at
 		FROM actions a
 		WHERE a.type = $7
 		  AND a.parameters->>'`+apiv3.ParamChoice+`' = 'odea'
@@ -323,11 +328,10 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		      (a.state IN ('requested', 'in_progress') AND a.requested_at > $6)
 		      OR (
 		          a.state = 'done'
-		          AND a.result IS NOT NULL
-		          AND (a.result->>'session_id') ~ '^[0-9]+$'
+		          AND a.result_session_id IS NOT NULL
 		          AND EXISTS (
 		              SELECT 1 FROM sessions s
-		              WHERE s.id = (a.result->>'session_id')::bigint
+		              WHERE s.id = a.result_session_id
 		                AND s.ended_at IS NULL
 		                AND NOT `+
 		firstTurnOverSQL+
@@ -342,7 +346,7 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
 		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
 		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
+		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

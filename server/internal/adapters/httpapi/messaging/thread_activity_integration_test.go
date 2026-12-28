@@ -200,9 +200,9 @@ func TestTransitiveThreadActivityInListAndForYouPG17(t *testing.T) {
 		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'orchestrator@worker-box', 1, 'done')
 	`, sessChild2, agentParent, sessParent2)
 	exec(`
-		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state, result)
-		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'builder@worker-box', 2, 'done', $4::jsonb)
-	`, sessChild2, agentChild, sessChild2, fmt.Sprintf(`{"session_id": %d}`, sessGrandchild))
+		INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_session_id, requester_handle, depth, state, result, result_session_id)
+		VALUES ('odea/host.session.spawn', $1, 'agent', $2, $3, 'builder@worker-box', 2, 'done', $4::jsonb, $5)
+	`, sessChild2, agentChild, sessChild2, fmt.Sprintf(`{"session_id": %d}`, sessGrandchild), sessGrandchild)
 
 	// Threads (all personal & open for operator)
 	thDirect := one(`INSERT INTO threads (subject, created_by, state, scope, owner_user_id) VALUES ('Direct working thread', $1, 'open', 'personal', $2) RETURNING id`, humanAgentID, userID)

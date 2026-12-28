@@ -22,8 +22,8 @@ func (r *ContentRepo) LockLastDeckFileMessage(ctx context.Context, threadID, cau
 		  AND event = 'document'
 		  AND deleted_at IS NULL
 		  AND caused_by_agent = $2
-		  AND (event_data ? 'fichiers' OR event_data ? 'files')
-		  AND COALESCE(event_data->>'document_id', event_data->>'document') = $3
+		  AND event_data ? 'files'
+		  AND event_data->>'document_id' = $3
 		ORDER BY id DESC
 		LIMIT 1
 		FOR UPDATE

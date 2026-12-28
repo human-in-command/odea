@@ -37,7 +37,7 @@ const SessionAncestorTeamsSQL = `
 			UNION
 			SELECT act.requester_session_id AS parent_id
 			FROM actions act
-			WHERE (CASE WHEN (act.result->>'session_id') ~ '^[0-9]{1,18}$' THEN (act.result->>'session_id')::bigint END) = a.session_id
+			WHERE act.result_session_id = a.session_id
 			  AND act.requester_session_id IS NOT NULL
 			  AND act.type = $2
 			  AND act.state IN ('requested', 'in_progress', 'done')

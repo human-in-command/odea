@@ -62,7 +62,7 @@ const deliveryHeldSQL = `(
 		           SELECT hs.requested_at FROM handoffs hs
 		           WHERE hs.session_id = s.id
 		             AND hs.state = 'launch'
-		             AND hs.parameters->>'credit_switch' = 'true'
+		             AND hs.credit_switch
 		       )`
 
 func (r *OrchestrationRepo) GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error) {

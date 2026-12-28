@@ -156,6 +156,7 @@ type Action struct {
 	State                string
 	Parameters           []byte
 	Result               []byte
+	ResultSessionID      *int64
 	RequestedAt          time.Time
 	FinishedAt           *time.Time
 }
@@ -172,6 +173,7 @@ type Handoff struct {
 	RequesterName      string
 	OwnerUserID        *int64
 	Parameters         []byte
+	CreditSwitch       bool
 	HandoffNote        string
 	ActionID           *int64
 	SuccessorSessionID *int64

@@ -42,7 +42,7 @@ const listWarmHibernateCandidatesSQL = `
 		               FROM actions la
 		               WHERE la.type = $1
 		                 AND la.state IN ('done', 'in_progress')
-		                 AND la.target_session_id = s.id
+		                 AND (la.target_session_id = s.id OR la.result_session_id = s.id)
 		           ) THEN TRUE
 		           ELSE EXISTS (
 		               SELECT 1

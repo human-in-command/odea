@@ -500,7 +500,7 @@ func forYouOpenThreadCardsQuery() string {
 			  AND NOT (
 			      kind = 'system'
 			      AND event = 'goal'
-			      AND (event_data->>'confirmed' = 'true' OR event_data->>'reconfirme' = 'true')
+			      AND event_data->>'confirmed' = 'true'
 			  )
 			ORDER BY id DESC
 			LIMIT 1

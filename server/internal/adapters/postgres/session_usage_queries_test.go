@@ -131,8 +131,8 @@ func TestUsageQueriesMatchLegacyWithoutOR(t *testing.T) {
 
 	// Spawn actions: direct spawn_action_id, non-spawn type, and NULL fallback.
 	actDirect := seedID(`
-		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, requested_at)
-		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"advanced"}'::jsonb, $2::jsonb, $3) RETURNING id
+		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, result_session_id, requested_at)
+		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"advanced"}'::jsonb, $2::jsonb, $1, $3) RETURNING id
 	`, s1, fmt.Sprintf(`{"session_id":%d}`, s1), now.Add(-4*time.Hour))
 	exec(`UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, s1, actDirect)
 

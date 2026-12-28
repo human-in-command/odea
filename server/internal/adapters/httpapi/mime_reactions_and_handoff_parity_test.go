@@ -614,11 +614,11 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO actions (
 				type, target_session_id, requester_kind, requester_handle,
-				depth, state, parameters, result, requested_at
+				depth, state, parameters, result, result_session_id, requested_at
 			)
 			VALUES (
 				'odea/host.session.spawn', $1, 'human', 'owner',
-				1, 'done', jsonb_build_object('machine_id', $2::bigint), jsonb_build_object('session_id', $1::bigint), $3
+				1, 'done', jsonb_build_object('machine_id', $2::bigint), jsonb_build_object('session_id', $1::bigint), $1, $3
 			)
 		`, session3ID, machineID, clk.Now()); err != nil {
 			t.Fatalf("seed spawn action for session 3: %v", err)

@@ -279,7 +279,7 @@ func (r *MessagingRepo) ListThreadLastMessagesRaw(ctx context.Context, threadIDs
 		      AND NOT (
 		          kind = 'system'
 		          AND event = 'goal'
-		          AND (event_data->>'confirmed' = 'true' OR event_data->>'reconfirme' = 'true')
+		          AND event_data->>'confirmed' = 'true'
 		      )
 		    ORDER BY id DESC
 		    LIMIT 1
@@ -419,7 +419,7 @@ var threadListBundleSQL = `
 		  AND NOT (
 			  kind = 'system'
 			  AND event = 'goal'
-			  AND (event_data->>'confirmed' = 'true' OR event_data->>'reconfirme' = 'true')
+			  AND event_data->>'confirmed' = 'true'
 		  )
 		ORDER BY id DESC
 		LIMIT 1

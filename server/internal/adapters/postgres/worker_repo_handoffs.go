@@ -421,13 +421,9 @@ const pendingHandoffEndsSQL = `
 		           FROM actions la
 		           LEFT JOIN installations li ON li.id = la.target_installation_id
 		           WHERE la.type = $1
-		             AND NOT (
-		                 la.result IS NOT NULL
-		                 AND length(btrim(COALESCE(la.result->>'session_id', ''))) > 0
-		                 AND btrim(la.result->>'session_id') <> s.id::text
-		             )
+		             AND (la.result_session_id IS NULL OR la.result_session_id = s.id)
 		             AND (
-		                 btrim(COALESCE(la.result->>'session_id', '')) = s.id::text
+		                 la.result_session_id = s.id
 		                 OR (
 		                     length(btrim(COALESCE(s.session_key, ''))) > 0
 		                     AND (
@@ -441,7 +437,7 @@ const pendingHandoffEndsSQL = `
 		                 )
 		                 OR (
 		                     la.target_session_id = s.id
-		                     AND length(btrim(COALESCE(la.result->>'session_id', ''))) = 0
+		                     AND la.result_session_id IS NULL
 		                 )
 		             )
 		       ),
@@ -449,13 +445,9 @@ const pendingHandoffEndsSQL = `
 		        FROM actions la
 		        LEFT JOIN installations li ON li.id = la.target_installation_id
 		        WHERE la.type = $1
-		          AND NOT (
-		              la.result IS NOT NULL
-		              AND length(btrim(COALESCE(la.result->>'session_id', ''))) > 0
-		              AND btrim(la.result->>'session_id') <> s.id::text
-		          )
+		          AND (la.result_session_id IS NULL OR la.result_session_id = s.id)
 		          AND (
-		              btrim(COALESCE(la.result->>'session_id', '')) = s.id::text
+		              la.result_session_id = s.id
 		              OR (
 		                  length(btrim(COALESCE(s.session_key, ''))) > 0
 		                  AND (
@@ -469,11 +461,11 @@ const pendingHandoffEndsSQL = `
 		              )
 		              OR (
 		                  la.target_session_id = s.id
-		                  AND length(btrim(COALESCE(la.result->>'session_id', ''))) = 0
+		                  AND la.result_session_id IS NULL
 		              )
 		          )
 		        ORDER BY CASE
-		            WHEN btrim(COALESCE(la.result->>'session_id', '')) = s.id::text THEN 0
+		            WHEN la.result_session_id = s.id THEN 0
 		            WHEN length(btrim(COALESCE(s.session_key, ''))) > 0 AND (
 		                btrim(COALESCE(la.result->>'session_key', '')) = btrim(s.session_key)
 		                OR btrim(COALESCE(la.parameters->>'` + apiv3.ParamSessionKey + `', '')) = btrim(s.session_key)
