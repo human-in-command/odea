@@ -214,6 +214,10 @@ func SelectConductReminder(candidates ...*ConductReminder) []ConductReminder {
 	return []ConductReminder{*best}
 }
 
+func IsSilentSystemMessage(kind, event string, eventData []byte) bool {
+	return kind == MessageKindSystem && IsSilentSystemEvent(event, eventData)
+}
+
 // IsSilentSystemEvent reports whether a system message event + event_data pair
 // belongs to the non-delivered system trace set (kept in thread history, never
 // pushed to connector inboxes).

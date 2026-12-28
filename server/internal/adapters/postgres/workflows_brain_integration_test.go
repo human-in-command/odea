@@ -280,28 +280,53 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			"by":     "owner_a@odea",
 		})
 
-		var relayMsgID, creditMsgID, normalMsgID int64
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO messages (thread_id, owner_user_id, caused_by_agent, caused_by_session, kind, event, event_data, content, created_at)
-			VALUES ($1, $2, $3, $4, 'system', 'invited', $5, 'handoff relay', $6)
-			RETURNING id
-		`, tid, ownerA.ID, agentB.ID, sessB.ID, relayData, now).Scan(&relayMsgID); err != nil {
+		msgRepo := postgres.NewMessagingRepo(pool)
+		ownerAID := ownerA.ID
+		causedByAgent := agentB.ID
+		causedBySession := sessB.ID
+		relayMsg, err := msgRepo.CreateMessage(ctx, domain.Message{
+			ThreadID:        tid,
+			OwnerUserID:     &ownerAID,
+			CausedByAgent:   &causedByAgent,
+			CausedBySession: &causedBySession,
+			Kind:            domain.MessageKindSystem,
+			Event:           "invited",
+			EventData:       relayData,
+			Content:         "handoff relay",
+			CreatedAt:       now,
+		})
+		if err != nil {
 			t.Fatalf("insert relay sys msg: %v", err)
 		}
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO messages (thread_id, owner_user_id, caused_by_agent, caused_by_session, kind, event, event_data, content, created_at)
-			VALUES ($1, $2, $3, $4, 'system', 'invited', $5, 'credit exhausted', $6)
-			RETURNING id
-		`, tid, ownerA.ID, agentB.ID, sessB.ID, creditData, now).Scan(&creditMsgID); err != nil {
+		creditMsg, err := msgRepo.CreateMessage(ctx, domain.Message{
+			ThreadID:        tid,
+			OwnerUserID:     &ownerAID,
+			CausedByAgent:   &causedByAgent,
+			CausedBySession: &causedBySession,
+			Kind:            domain.MessageKindSystem,
+			Event:           "invited",
+			EventData:       creditData,
+			Content:         "credit exhausted",
+			CreatedAt:       now,
+		})
+		if err != nil {
 			t.Fatalf("insert credit sys msg: %v", err)
 		}
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO messages (thread_id, owner_user_id, caused_by_agent, caused_by_session, kind, event, event_data, content, created_at)
-			VALUES ($1, $2, $3, $4, 'system', 'invited', $5, 'peer joined', $6)
-			RETURNING id
-		`, tid, ownerA.ID, agentB.ID, sessB.ID, normalInviteData, now).Scan(&normalMsgID); err != nil {
+		normalMsg, err := msgRepo.CreateMessage(ctx, domain.Message{
+			ThreadID:        tid,
+			OwnerUserID:     &ownerAID,
+			CausedByAgent:   &causedByAgent,
+			CausedBySession: &causedBySession,
+			Kind:            domain.MessageKindSystem,
+			Event:           "invited",
+			EventData:       normalInviteData,
+			Content:         "peer joined",
+			CreatedAt:       now,
+		})
+		if err != nil {
 			t.Fatalf("insert normal invite sys msg: %v", err)
 		}
+		relayMsgID, creditMsgID, normalMsgID := relayMsg.ID, creditMsg.ID, normalMsg.ID
 
 		items, err := orchRepo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{
 			SessionID: sessA.ID,

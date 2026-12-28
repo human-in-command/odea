@@ -513,11 +513,12 @@ func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int6
 
 // updateHandoffStageLine moves an existing handoff line to the new stage.
 func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID int64, content string, eventData []byte) error {
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), eventData)
 	if _, err := q.Exec(ctx, `
 		UPDATE messages
-		SET content = $1, event_data = $2
+		SET content = $1, event_data = $2, silent = $5
 		WHERE id = $3 AND thread_id = $4
-	`, content, nullableJSON(eventData), messageID, threadID); err != nil {
+	`, content, nullableJSON(eventData), messageID, threadID, silent); err != nil {
 		return fmt.Errorf("update handoff stage line %d of thread %d: %w", messageID, threadID, err)
 	}
 	return nil
@@ -526,15 +527,16 @@ func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID 
 // insertHandoffStageLine inserts a new handoff stage system message and
 // returns its id.
 func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTargetThread, content string, eventData []byte, now time.Time) (int64, error) {
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), eventData)
 	var id int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at
+			content, event, event_data, created_at, silent
 		)
-		VALUES ($1, $2, $3, 'system', $4, 'invited', $5, $6)
+		VALUES ($1, $2, $3, 'system', $4, 'invited', $5, $6, $7)
 		RETURNING id
-	`, tgt.threadID, tgt.ownerUserID, tgt.teamID, content, nullableJSON(eventData), now).Scan(&id)
+	`, tgt.threadID, tgt.ownerUserID, tgt.teamID, content, nullableJSON(eventData), now, silent).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert handoff stage line of thread %d: %w", tgt.threadID, err)
 	}

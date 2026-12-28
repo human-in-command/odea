@@ -9,47 +9,6 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// notSilentSystemMessageSQL excludes silent system events (matching
-// domain.IsSilentSystemEvent) from push delivery and pending inbox counts.
-//
-// The "goal", "by" and "cause" tests are wrapped in COALESCE so an event without
-// these keys (a new goal, a typed invited line) does not turn the whole NOT(...)
-// into NULL. The delivery rule that the former NULL gave by accident is written out
-// instead: an invited line with no "by", a missing or "requested" cause and no
-// "pending" is not delivered.
-const notSilentSystemMessageSQL = `
-		  AND (m.event IS NULL OR m.event <> 'waiting_turn')
-		  AND NOT (
-		      m.kind = 'system'
-		      AND m.event_data IS NOT NULL
-		      AND (
-		          (m.event = 'renamed' AND m.event_data ?| ARRAY['session', 'access', 'acces'])
-		          OR (m.event = 'document' AND COALESCE(m.event_data->>'action', '') = 'ready')
-		          OR (m.event = 'document' AND m.event_data ?| ARRAY['files', 'fichiers', 'archive_doc', 'pin_doc', 'epingle_doc', 'archive_action', 'pin_action', 'version'])
-		          OR (m.event = 'block_status' AND m.event_data ?| ARRAY['block', 'bloc', 'block_id'])
-		          OR (m.event = 'block_remark' AND m.event_data ?| ARRAY['block', 'bloc', 'block_id'])
-		          OR (m.event = 'document_remark' AND m.event_data ?| ARRAY['document', 'document_id'])
-		          OR (m.event = 'effort' AND m.event_data ? 'session')
-		          OR (m.event = 'end_warned' AND m.event_data ? 'session')
-		          OR (m.event = 'waiting_turn' AND m.event_data ? 'session')
-		          OR (m.event = 'goal' AND COALESCE(m.event_data->>'confirmed' = 'true' OR m.event_data->>'reconfirme' = 'true', FALSE))
-		          OR (m.event = 'invited' AND (
-		              m.event_data ?| ARRAY[
-		                  'successor', 'handoff', 'handoff_id', 'successor_session_id',
-		                  'releve', 'provider', 'provider_label', 'provider_libelle', 'credit', 'credit_moved'
-		              ]
-		              OR COALESCE(m.event_data->>'by', '') IN ('handoff', 'credit_exhausted')
-		              OR COALESCE(m.event_data->>'cause', '') IN ('handoff', 'credit_exhausted', 'credit_moved')
-		              OR (
-		                  NOT (m.event_data ? 'by')
-		                  AND COALESCE(m.event_data->>'cause', 'requested') = 'requested'
-		                  AND NOT (m.event_data ? 'pending')
-		              )
-		          ))
-		      )
-		  )
-`
-
 var undeliveredMessagesSQL = `
 		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),

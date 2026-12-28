@@ -273,18 +273,20 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	}
 
 	var evPtr *string
-	if trimmed := strings.TrimSpace(event); trimmed != "" {
+	trimmed := strings.TrimSpace(event)
+	if trimmed != "" {
 		evPtr = &trimmed
 	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, trimmed, eventData)
 	var msgID int64
 	if err := query.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at
+			content, event, event_data, created_at, silent
 		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8)
 		RETURNING id
-	`, threadID, thOwner, thTeam, content, evPtr, nullableJSON(eventData), now).Scan(&msgID); err != nil {
+	`, threadID, thOwner, thTeam, content, evPtr, nullableJSON(eventData), now, silent).Scan(&msgID); err != nil {
 		return 0, fmt.Errorf("insert system message for thread %d: %w", threadID, err)
 	}
 	_, _ = query.Exec(ctx, `
@@ -391,15 +393,16 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 		}
 	}
 
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventJoined), eventData)
 	var msgID int64
 	if err := query.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at
+			content, event, event_data, created_at, silent
 		)
-		VALUES ($1, $2, $3, 'system', $4, 'joined', $5, $6)
+		VALUES ($1, $2, $3, 'system', $4, 'joined', $5, $6, $7)
 		RETURNING id
-	`, threadID, thOwner, thTeam, systemContent, nullableJSON(eventData), now).Scan(&msgID); err != nil {
+	`, threadID, thOwner, thTeam, systemContent, nullableJSON(eventData), now, silent).Scan(&msgID); err != nil {
 		return false, 0, fmt.Errorf("insert auto-join system message for thread %d: %w", threadID, err)
 	}
 	_, _ = query.Exec(ctx, `

@@ -419,11 +419,12 @@ func (r *SessionRepo) CountInboxPending(ctx context.Context, agentID, sessionID 
 		  AND m.id >= tp.reads_from
 		  AND m.deleted_at IS NULL
 		  AND m.archived_at IS NULL
+		  AND NOT m.silent
 		  AND t.state = 'open'
 		  AND t.archived_at IS NULL
 		  AND (m.author_session IS NULL OR m.author_session <> $2)
 		  AND (m.author_agent IS NULL OR m.author_agent <> $1 OR m.created_at >= $4)
-`+notSilentSystemMessageSQL, agentID, sessionID, msgCursor, startedAt).Scan(&pendingMsgs); err != nil {
+	`, agentID, sessionID, msgCursor, startedAt).Scan(&pendingMsgs); err != nil {
 		return 0, fmt.Errorf("count pending inbox messages: %w", err)
 	}
 

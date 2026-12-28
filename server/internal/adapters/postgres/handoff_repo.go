@@ -306,18 +306,19 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	// The line is only useful to another participant, and a handoff is no
 	// activity of the thread: last_activity_at stays as it is.
 	if insTag.RowsAffected() > 0 && strings.TrimSpace(relayContent) != "" {
+		silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), relayEventData)
 		err := q.QueryRow(ctx, `
 			INSERT INTO messages (
 				thread_id, owner_user_id, team_id, kind,
-				content, event, event_data, created_at
+				content, event, event_data, created_at, silent
 			)
-			SELECT $1, $2, $3, 'system', $4, 'invited', $5, $6
+			SELECT $1, $2, $3, 'system', $4, 'invited', $5, $6, $8
 			WHERE EXISTS (
 				SELECT 1 FROM thread_participants tp
 				WHERE tp.thread_id = $1 AND tp.session_id IS DISTINCT FROM $7
 			)
 			RETURNING id
-		`, ot.threadID, ot.ownerID, ot.teamID, relayContent, nullableJSON(relayEventData), now, successorSessionID).Scan(&msgID)
+		`, ot.threadID, ot.ownerID, ot.teamID, relayContent, nullableJSON(relayEventData), now, successorSessionID, silent).Scan(&msgID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return domain.HandoffTransferredThread{}, fmt.Errorf("insert handoff relay message for thread %d: %w", ot.threadID, err)
 		}

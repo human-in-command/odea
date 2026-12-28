@@ -10,12 +10,13 @@ import (
 
 func (r *ContentRepo) InsertDeckSystemMessage(ctx context.Context, th domain.ThreadSummary, causedByAgent int64, content, event string, rawEventData []byte, now time.Time) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, rawEventData)
 	var msgID int64
 	err := q.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', NULL, $4, $5, $6, $7::jsonb, $8)
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at, silent)
+		VALUES ($1, $2, $3, 'system', NULL, $4, $5, $6, $7::jsonb, $8, $9)
 		RETURNING id
-	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, event, rawEventData, now).Scan(&msgID)
+	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, event, rawEventData, now, silent).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert deck system message: %w", err)
 	}

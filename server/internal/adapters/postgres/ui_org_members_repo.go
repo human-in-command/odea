@@ -439,11 +439,12 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 	if err != nil {
 		return fmt.Errorf("encode withdrawal line in thread %d: %w", p.threadID, err)
 	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evData)
 	var msgID int64
 	if err := q.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7) RETURNING id`,
-		p.threadID, ownerUserID, teamID, content, event, evData, now).Scan(&msgID); err != nil {
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at, silent)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8) RETURNING id`,
+		p.threadID, ownerUserID, teamID, content, event, evData, now, silent).Scan(&msgID); err != nil {
 		return fmt.Errorf("write withdrawal line in thread %d: %w", p.threadID, err)
 	}
 	if _, err := q.Exec(ctx, `

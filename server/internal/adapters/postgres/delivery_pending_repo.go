@@ -29,9 +29,10 @@ func messageUnreceivedSQL(session, afterMsg string) string {
 		  )
 		  AND m.deleted_at IS NULL
 		  AND m.archived_at IS NULL
+		  AND NOT m.silent
 		  AND m.xmin::text::xid8 < pg_snapshot_xmin(pg_current_snapshot())
 		  AND COALESCE(m.author_session, 0) <> ` + session + `
-		  AND COALESCE(m.caused_by_session, 0) <> ` + session + notSilentSystemMessageSQL
+		  AND COALESCE(m.caused_by_session, 0) <> ` + session
 }
 
 func participationFloorSQL(session, afterMsg string) string {

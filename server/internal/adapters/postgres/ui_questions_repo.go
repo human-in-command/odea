@@ -170,12 +170,13 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQu
 		return 0, false, fmt.Errorf("resolve request statuses %d: %w", params.RequestID, err)
 	}
 
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventQuestionClosed), params.EventDataJSON)
 	var sysMsgID int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, caused_by_agent, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', $4, $5, 'question_closed', $6, $7)
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, caused_by_agent, content, event, event_data, created_at, silent)
+		VALUES ($1, $2, $3, 'system', $4, $5, 'question_closed', $6, $7, $8)
 		RETURNING id
-	`, params.ThreadID, params.ThreadOwnerUserID, params.ThreadTeamID, params.HumanAgentID, params.SystemContent, params.EventDataJSON, params.Now).Scan(&sysMsgID); err != nil {
+	`, params.ThreadID, params.ThreadOwnerUserID, params.ThreadTeamID, params.HumanAgentID, params.SystemContent, params.EventDataJSON, params.Now, silent).Scan(&sysMsgID); err != nil {
 		return 0, false, fmt.Errorf("insert question closed system message: %w", err)
 	}
 
@@ -207,12 +208,13 @@ func (r *UIRepo) SetQuestionReminderTx(ctx context.Context, p uiports.SetQuestio
 	`, p.RequestID, p.UserID, p.RemindAt, p.Now); err != nil {
 		return 0, fmt.Errorf("upsert reminder on %d: %w", p.RequestID, err)
 	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventQuestionReminder), p.EventDataJSON)
 	var sysMsgID int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, caused_by_agent, content, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'system', $4, $5, 'question_reminder', $6, $7)
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, caused_by_agent, content, event, event_data, created_at, silent)
+		VALUES ($1, $2, $3, 'system', $4, $5, 'question_reminder', $6, $7, $8)
 		RETURNING id
-	`, p.ThreadID, p.ThreadOwnerUserID, p.ThreadTeamID, p.HumanAgentID, p.SystemContent, p.EventDataJSON, p.Now).Scan(&sysMsgID); err != nil {
+	`, p.ThreadID, p.ThreadOwnerUserID, p.ThreadTeamID, p.HumanAgentID, p.SystemContent, p.EventDataJSON, p.Now, silent).Scan(&sysMsgID); err != nil {
 		return 0, fmt.Errorf("insert reminder system message: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `

@@ -435,16 +435,17 @@ func (r *MessagingRepo) ApplyThreadGoal(ctx context.Context, in messagingports.A
 		reviewedByParam = rb
 	}
 
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventGoal), in.SystemEventData)
 	var sysMsgID int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at
+			content, event, event_data, created_at, silent
 		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, 'goal', $7, $8)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, 'goal', $7, $8, $9)
 		RETURNING id
-	`, in.ThreadID, in.OwnerUserID, in.TeamID, in.CausedByAgent, in.CausedBySession, in.SystemContent, in.SystemEventData, in.ReviewedAt).Scan(&sysMsgID)
+	`, in.ThreadID, in.OwnerUserID, in.TeamID, in.CausedByAgent, in.CausedBySession, in.SystemContent, in.SystemEventData, in.ReviewedAt, silent).Scan(&sysMsgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert goal system message for thread %d: %w", in.ThreadID, err)
 	}

@@ -282,16 +282,17 @@ func applyThreadMandateWrites(
 		return 0, fmt.Errorf("insert mandate transfer for thread %d: %w", p.ThreadID, err)
 	}
 
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventMandate), p.EventDataJSON)
 	var sysMsgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at
+			content, event, event_data, created_at, silent
 		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, 'mandate', $7, $8)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, 'mandate', $7, $8, $9)
 		RETURNING id
-	`, p.ThreadID, row.OwnerUserID, row.TeamID, p.ActorAgentID, p.ActorSessionID, p.SysText, p.EventDataJSON, p.Now).Scan(&sysMsgID); err != nil {
+	`, p.ThreadID, row.OwnerUserID, row.TeamID, p.ActorAgentID, p.ActorSessionID, p.SysText, p.EventDataJSON, p.Now, silent).Scan(&sysMsgID); err != nil {
 		return 0, fmt.Errorf("insert mandate system message for thread %d: %w", p.ThreadID, err)
 	}
 

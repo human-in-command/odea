@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
 )
 
 func (r *ContentRepo) LockLastDeckFileMessage(ctx context.Context, threadID, causedByAgent, deckID int64) (id int64, rawEventData []byte, createdAt time.Time, found bool, err error) {
@@ -54,11 +56,12 @@ func (r *ContentRepo) HasInterveningThreadMessage(ctx context.Context, threadID,
 
 func (r *ContentRepo) UpdateGroupedDeckFileMessage(ctx context.Context, messageID int64, content string, eventData []byte) error {
 	q := QuerierFromContext(ctx, r.pool)
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventDocument), eventData)
 	if _, err := q.Exec(ctx, `
 		UPDATE messages
-		SET content = $1, event_data = $2::jsonb
+		SET content = $1, event_data = $2::jsonb, silent = $4
 		WHERE id = $3
-	`, content, eventData, messageID); err != nil {
+	`, content, eventData, messageID, silent); err != nil {
 		return fmt.Errorf("update grouped deck system message: %w", err)
 	}
 	return nil

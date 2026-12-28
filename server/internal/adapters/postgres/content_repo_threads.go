@@ -56,17 +56,23 @@ func (r *ContentRepo) AppendThreadMessageWithReply(
 			validReplyTo = &id
 		}
 	}
+	rawEventData := systemMessageEventDataBytes(eventData)
+	evName := ""
+	if event != nil {
+		evName = *event
+	}
+	silent := domain.IsSilentSystemMessage(kind, evName, rawEventData)
 	var msgID int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			author_agent, author_session, caused_by_agent, caused_by_session,
-			content, reply_to, viewing_doc, event, event_data, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			content, reply_to, viewing_doc, event, event_data, created_at, silent
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 		RETURNING id
 	`, thread.ID, thread.OwnerUserID, thread.TeamID, kind,
 		authorAgent, authorSession, causedByAgent, causedBySession,
-		content, validReplyTo, viewingDoc, event, systemMessageEventDataBytes(eventData), now,
+		content, validReplyTo, viewingDoc, event, rawEventData, now, silent,
 	).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert thread message in thread %d: %w", thread.ID, err)
@@ -106,17 +112,18 @@ func (r *ContentRepo) AppendThreadSystemMessage(
 	if event != "" {
 		evPtr = &event
 	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, rawEventData)
 	var msgID int64
 	err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at
-		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9)
+			content, event, event_data, created_at, silent
+		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id
 	`, thread.ID, thread.OwnerUserID, thread.TeamID,
 		causedByAgent, causedBySession,
-		content, evPtr, rawEventData, now,
+		content, evPtr, rawEventData, now, silent,
 	).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert thread system message in thread %d: %w", thread.ID, err)
@@ -134,8 +141,16 @@ func (r *ContentRepo) AppendThreadSystemMessage(
 
 func (r *ContentRepo) UpdateMessageEventData(ctx context.Context, messageID int64, eventData json.RawMessage) error {
 	q := QuerierFromContext(ctx, r.pool)
+	var kind, event string
+	if err := q.QueryRow(ctx, `SELECT kind, COALESCE(event, '') FROM messages WHERE id = $1`, messageID).Scan(&kind, &event); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return fmt.Errorf("load message %d for event_data update: %w", messageID, err)
+	}
 	rawEventData := systemMessageEventDataBytes(eventData)
-	_, err := q.Exec(ctx, `UPDATE messages SET event_data = $1 WHERE id = $2`, rawEventData, messageID)
+	silent := domain.IsSilentSystemMessage(kind, event, rawEventData)
+	_, err := q.Exec(ctx, `UPDATE messages SET event_data = $1, silent = $2 WHERE id = $3`, rawEventData, silent, messageID)
 	if err != nil {
 		return fmt.Errorf("update message %d event_data: %w", messageID, err)
 	}

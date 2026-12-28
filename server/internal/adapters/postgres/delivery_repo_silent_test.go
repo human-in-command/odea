@@ -2,15 +2,19 @@ package postgres_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
+	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// The SQL silent filter and domain.IsSilentSystemEvent must agree: a condition
-// that turns NULL on a missing key drops an event that has to be delivered.
+// The stored messages.silent flag and the delivery/pending queries must agree
+// with domain.IsSilentSystemEvent across every event shape, including the three
+// formerly divergent cases (invited by credit_moved, invited requested without
+// by/pending, and JSON null-valued keys).
 func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -20,6 +24,8 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 
 	now := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
 	sessionRepo := postgres.NewSessionRepo(pool)
+	msgRepo := postgres.NewMessagingRepo(pool)
+	orchRepo := postgres.NewOrchestrationRepo(pool)
 
 	user, err := postgres.NewAuthRepo(pool).CreateUser(ctx, domain.User{
 		Login: "silent_owner", DisplayName: "Owner", Email: "silent@example.test", State: "active",
@@ -65,38 +71,73 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	}{
 		{"goal", `{"goal":"Ship v1","qui":"worker@box"}`},
 		{"goal", `{"goal":"Ship v1","confirmed":false}`},
+		{"goal", `{"goal":"Ship v1","confirmed":"true"}`},
+		{"goal", `{"goal":"Ship v1","confirmed":null}`},
 		{"goal", `{"goal":"Ship v1","confirmed":true}`},
 		{"goal", `{"but":"Ship v1","reconfirme":true}`},
 		{"renamed", `{"session":"worker#abc"}`},
+		{"renamed", `{"session":null}`},
+		{"renamed", `{"access":"free"}`},
+		{"renamed", `{"acces":"libre"}`},
 		{"renamed", `{"old":"A","new":"B"}`},
 		{"document", `{"action":"ready","title":"Spec"}`},
 		{"document", `{"files":2}`},
+		{"document", `{"files":null}`},
+		{"document", `{"archive_action":"archived"}`},
+		{"document", `{"pin_action":"pinned"}`},
 		{"document", `{"title":"Spec","by":"worker"}`},
 		{"block_status", `{"block":1}`},
+		{"block_status", `{"block":null}`},
 		{"block_remark", `{"bloc":1}`},
+		{"block_remark", `{"bloc":null}`},
 		{"document_remark", `{"document":9}`},
+		{"document_remark", `{"document":null}`},
 		{"effort", `{"session":"worker#abc"}`},
+		{"effort", `{"session":null}`},
 		{"end_warned", `{"session":"worker#abc"}`},
+		{"end_warned", `{"session":null}`},
 		{"waiting_turn", `{"session":"worker#abc"}`},
+		{"waiting_turn", ``},
 		{"invited", `{"successor":"worker#xyz"}`},
+		{"invited", `{"successor":null,"credit":null}`},
+		{"invited", `{"by":"handoff"}`},
 		{"invited", `{"by":"credit_exhausted"}`},
+		{"invited", `{"by":"credit_moved"}`},
+		{"invited", `{"cause":"credit_moved"}`},
+		{"invited", `{"cause":"requested","actor":{"kind":"agent","name":"a@m"},"invitee":"b@m"}`},
+		{"invited", `{"invite":"peer@host"}`},
 		{"invited", `{"invite":"peer@host","by":"worker"}`},
 		{"closed", `{"conclusion":"Done"}`},
 	}
 
+	ownerID := user.ID
 	ids := make([]int64, len(cases))
+	wantDeliveredCount := 0
 	for i, tc := range cases {
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
-			VALUES ($1, $2, 'system', 'line', $3, $4::jsonb, $5)
-			RETURNING id
-		`, threadID, user.ID, tc.event, tc.data, now.Add(time.Duration(i)*time.Second)).Scan(&ids[i]); err != nil {
-			t.Fatalf("insert %s %s: %v", tc.event, tc.data, err)
+		var raw json.RawMessage
+		if tc.data != "" {
+			raw = json.RawMessage(tc.data)
+		}
+		created, err := msgRepo.CreateMessage(ctx, domain.Message{
+			ThreadID:    threadID,
+			OwnerUserID: &ownerID,
+			Kind:        domain.MessageKindSystem,
+			Content:     "line",
+			Event:       tc.event,
+			EventData:   raw,
+			CreatedAt:   now.Add(time.Duration(i) * time.Second),
+		})
+		if err != nil {
+			t.Fatalf("create %s %s: %v", tc.event, tc.data, err)
+		}
+		ids[i] = created.ID
+		if !domain.IsSilentSystemEvent(tc.event, []byte(tc.data)) {
+			wantDeliveredCount++
 		}
 	}
 
-	items, err := postgres.NewOrchestrationRepo(pool).FetchUndeliveredItems(ctx,
-		domain.DeliverySessionState{SessionID: sess.ID, AgentID: agent.ID}, 0, 0, 50)
+	items, err := orchRepo.FetchUndeliveredItems(ctx,
+		domain.DeliverySessionState{SessionID: sess.ID, AgentID: agent.ID}, 0, 0, 100)
 	if err != nil {
 		t.Fatalf("FetchUndeliveredItems: %v", err)
 	}
@@ -110,5 +151,45 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 		if delivered[ids[i]] != want {
 			t.Errorf("%s %s: delivered = %v, want %v", tc.event, tc.data, delivered[ids[i]], want)
 		}
+	}
+
+	pending, err := sessionRepo.CountInboxPending(ctx, agent.ID, sess.ID, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatalf("CountInboxPending: %v", err)
+	}
+	if pending != wantDeliveredCount {
+		t.Errorf("CountInboxPending = %d, want %d", pending, wantDeliveredCount)
+	}
+
+	// After advancing past all delivered rows, posting a silent system message
+	// must keep ListSessionsMaybePending and CountInboxPending empty.
+	maxID := ids[len(ids)-1]
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode)
+		VALUES ($1, $2, $3, 'push')
+	`, sess.ID, threadID, maxID); err != nil {
+		t.Fatalf("seed receipt: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET inbox_msg_cursor = $1 WHERE id = $2`, maxID, sess.ID); err != nil {
+		t.Fatalf("advance cursor: %v", err)
+	}
+	if _, err := orchRepo.PostThreadSystemMessage(ctx, threadID, "credit moved", "invited", []byte(`{"by":"credit_moved"}`), now.Add(time.Hour)); err != nil {
+		t.Fatalf("PostThreadSystemMessage silent: %v", err)
+	}
+	maybePending, err := orchRepo.ListSessionsMaybePending(ctx, []orchestrationports.DeliveryProbe{
+		{SessionID: sess.ID, AgentID: agent.ID, AfterMsgID: maxID},
+	})
+	if err != nil {
+		t.Fatalf("ListSessionsMaybePending: %v", err)
+	}
+	if maybePending[sess.ID] {
+		t.Errorf("ListSessionsMaybePending = true after silent credit_moved line, want false")
+	}
+	pendingAfter, err := sessionRepo.CountInboxPending(ctx, agent.ID, sess.ID, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatalf("CountInboxPending after silent: %v", err)
+	}
+	if pendingAfter != 0 {
+		t.Errorf("CountInboxPending after silent = %d, want 0", pendingAfter)
 	}
 }

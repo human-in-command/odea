@@ -50,6 +50,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 		stakesParam = string(m.Stakes)
 	}
 
+	silent := domain.IsSilentSystemMessage(m.Kind, m.Event, m.EventData)
 	var id int64
 	// project_id copies the posting session's repository only when the domain asks
 	// for it (a card with a confidence); the session is read in the same statement.
@@ -60,7 +61,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			content, summary, reply_to, reply_to_defaulted,
 			for_agent, for_session, viewing_doc,
 			event, event_data, display, options, recommended, created_at,
-			confidences, stakes, project_id, reply_to_attachment_id
+			confidences, stakes, project_id, reply_to_attachment_id, silent
 		)
 		VALUES (
 			$1, $2, $3, $4,
@@ -70,7 +71,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			$16, $17, $18, $19, $20, $21,
 			$22, $23,
 			CASE WHEN $24::boolean THEN (SELECT s.repository_id FROM sessions s WHERE s.id = $6) END,
-			$25
+			$25, $26
 		)
 		RETURNING id
 	`, m.ThreadID, m.OwnerUserID, m.TeamID, m.Kind,
@@ -79,7 +80,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 		m.ForAgent, m.ForSession, m.ViewingDoc,
 		eventParam, eventData, displayParam, optionsParam, m.Recommended, m.CreatedAt,
 		confidencesParam, stakesParam, m.ProjectFromSession,
-		m.ReplyToFile,
+		m.ReplyToFile, silent,
 	).Scan(&id)
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("insert message in thread %d: %w", m.ThreadID, err)

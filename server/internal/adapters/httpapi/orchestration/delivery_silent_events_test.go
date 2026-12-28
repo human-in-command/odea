@@ -175,15 +175,19 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 	silentIDs := make(map[int64]string, len(silentEvents))
 	for i, ev := range silentEvents {
 		raw, _ := json.Marshal(ev.data)
-		var id int64
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
-			VALUES ($1, $2, 'system', $3, $4, $5, now())
-			RETURNING id
-		`, threadID, ownerUserID, fmt.Sprintf("silent-%d", i), ev.event, raw).Scan(&id); err != nil {
+		msg, err := msgRepo.CreateMessage(ctx, domain.Message{
+			ThreadID:    threadID,
+			OwnerUserID: &ownerUserID,
+			Kind:        domain.MessageKindSystem,
+			Content:     fmt.Sprintf("silent-%d", i),
+			Event:       ev.event,
+			EventData:   raw,
+			CreatedAt:   time.Now().UTC(),
+		})
+		if err != nil {
 			t.Fatalf("insert silent event %s: %v", ev.event, err)
 		}
-		silentIDs[id] = ev.event
+		silentIDs[msg.ID] = ev.event
 	}
 
 	// Insert 3 non-silent system events that MUST still be delivered.
@@ -198,15 +202,19 @@ func TestAntiNoiseSilentEventsFilteredFromDelivery(t *testing.T) {
 	wantDelivered := make(map[int64]bool, len(deliveredEvents))
 	for i, ev := range deliveredEvents {
 		raw, _ := json.Marshal(ev.data)
-		var id int64
-		if err := pool.QueryRow(ctx, `
-			INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, created_at)
-			VALUES ($1, $2, 'system', $3, $4, $5, now())
-			RETURNING id
-		`, threadID, ownerUserID, fmt.Sprintf("delivered-%d", i), ev.event, raw).Scan(&id); err != nil {
+		msg, err := msgRepo.CreateMessage(ctx, domain.Message{
+			ThreadID:    threadID,
+			OwnerUserID: &ownerUserID,
+			Kind:        domain.MessageKindSystem,
+			Content:     fmt.Sprintf("delivered-%d", i),
+			Event:       ev.event,
+			EventData:   raw,
+			CreatedAt:   time.Now().UTC(),
+		})
+		if err != nil {
 			t.Fatalf("insert delivered event %s: %v", ev.event, err)
 		}
-		wantDelivered[id] = true
+		wantDelivered[msg.ID] = true
 	}
 
 	items, err := orchRepo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{

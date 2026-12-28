@@ -199,10 +199,18 @@ func TestIsSilentSystemEvent(t *testing.T) {
 		{"invited", `{"provider_label":"Anthropic"}`},
 		{"invited", `{"provider_libelle":"Anthropic"}`},
 		{"invited", `{"by":"credit_exhausted","provider":"anthropic","session":"worker#abc"}`},
+		{"invited", `{"by":"credit_moved"}`},
+		{"invited", `{"cause":"credit_moved"}`},
 	}
 	for _, tc := range silentCases {
 		if !IsSilentSystemEvent(tc.event, []byte(tc.data)) {
 			t.Errorf("IsSilentSystemEvent(%q, %q) = false, want true", tc.event, tc.data)
+		}
+		if !IsSilentSystemMessage(MessageKindSystem, tc.event, []byte(tc.data)) {
+			t.Errorf("IsSilentSystemMessage(system, %q, %q) = false, want true", tc.event, tc.data)
+		}
+		if IsSilentSystemMessage(MessageKindMessage, tc.event, []byte(tc.data)) {
+			t.Errorf("IsSilentSystemMessage(message, %q, %q) = true, want false", tc.event, tc.data)
 		}
 	}
 
@@ -211,18 +219,32 @@ func TestIsSilentSystemEvent(t *testing.T) {
 		data  string
 	}{
 		{"renamed", `{"old":"A","new":"B"}`},
+		{"renamed", `{"session":null}`},
 		{"document", `{"title":"Spec","by":"worker"}`},
+		{"document", `{"files":null}`},
 		{"document", `{"action":"attach","title":"Spec","by":"worker"}`},
 		{"document", `{"action":"detach","title":"Spec","by":"worker"}`},
+		{"block_status", `{"block":null}`},
+		{"block_remark", `{"bloc":null}`},
+		{"document_remark", `{"document":null}`},
+		{"effort", `{"session":null}`},
+		{"end_warned", `{"session":null}`},
 		{"invited", `{"invite":"peer@host"}`},
+		{"invited", `{"cause":"requested","invitee":"peer@host"}`},
+		{"invited", `{"successor":null,"credit":null}`},
 		{"opened", ``},
 		{"goal", `{"goal":"Ship v1","qui":"worker@box"}`},
+		{"goal", `{"confirmed":"true"}`},
+		{"goal", `{"confirmed":null}`},
 		{"goal", `{"goal":"Ship v2","ancien":"Ship v1","qui":"worker@box"}`},
 		{"closed", `{"conclusion":"Done"}`},
 	}
 	for _, tc := range deliveredCases {
 		if IsSilentSystemEvent(tc.event, []byte(tc.data)) {
 			t.Errorf("IsSilentSystemEvent(%q, %q) = true, want false", tc.event, tc.data)
+		}
+		if IsSilentSystemMessage(MessageKindSystem, tc.event, []byte(tc.data)) {
+			t.Errorf("IsSilentSystemMessage(system, %q, %q) = true, want false", tc.event, tc.data)
 		}
 	}
 }

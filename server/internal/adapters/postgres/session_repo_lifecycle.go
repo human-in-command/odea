@@ -99,15 +99,16 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 		if err != nil {
 			return accepted, fmt.Errorf("encode pending invitation accepted message for thread %d: %w", p.threadID, err)
 		}
+		silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evRaw)
 		var sysMsgID int64
 		if err := q.QueryRow(ctx, `
 			INSERT INTO messages (
 				thread_id, owner_user_id, team_id, kind,
-				caused_by_agent, caused_by_session, content, event, event_data, created_at
+				caused_by_agent, caused_by_session, content, event, event_data, created_at, silent
 			)
-			VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9)
+			VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10)
 			RETURNING id
-		`, p.threadID, p.ownerUserID, p.teamID, agentID, sessionID, content, event, evRaw, now).Scan(&sysMsgID); err != nil {
+		`, p.threadID, p.ownerUserID, p.teamID, agentID, sessionID, content, event, evRaw, now, silent).Scan(&sysMsgID); err != nil {
 			return accepted, fmt.Errorf("emit pending invitation accepted message for thread %d: %w", p.threadID, err)
 		}
 
@@ -507,15 +508,16 @@ func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionTh
 	if err != nil {
 		return fmt.Errorf("encode removed message on thread %d: %w", th.id, err)
 	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evRaw)
 	var sysMsgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at
+			content, event, event_data, created_at, silent
 		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8)
 		RETURNING id
-	`, th.id, th.ownerUserID, th.teamID, line, event, evRaw, now).Scan(&sysMsgID); err != nil {
+	`, th.id, th.ownerUserID, th.teamID, line, event, evRaw, now, silent).Scan(&sysMsgID); err != nil {
 		return fmt.Errorf("emit removed message on thread %d: %w", th.id, err)
 	}
 	if _, err := q.Exec(ctx, `

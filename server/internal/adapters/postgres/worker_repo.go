@@ -148,15 +148,16 @@ func insertSystemMessage(
 		dataArg = eventData
 	}
 
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, eventData)
 	var msgID int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at
-		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9)
+			content, event, event_data, created_at, silent
+		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id
-	`, threadID, ownerUserID, teamID, causedByAgent, causedBySession, content, evPtr, dataArg, now).Scan(&msgID)
+	`, threadID, ownerUserID, teamID, causedByAgent, causedBySession, content, evPtr, dataArg, now, silent).Scan(&msgID)
 	if err != nil {
 		return 0, false, fmt.Errorf("insert system message in thread %d: %w", threadID, err)
 	}
