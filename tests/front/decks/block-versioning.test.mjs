@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockLineDiff, classifyDeckAttachment } from '../../../web/js/decks/decks-pure.js';
+import { blockLineDiff, classifyDeckAttachment } from '../../../web/js/decks/decks-pure.ts';
 
 describe('blockLineDiff (in-place block versioning)', () => {
   it('returns empty diff for identical texts', () => {

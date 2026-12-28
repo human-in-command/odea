@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 import {
   anchorToSend, answerCount, answerLines, passageLeft, sendDeckAnswer, typedAnswers, typedBlockIds,
-} from '../../../web/js/decks/decks-answer-pure.js';
-import { watchedDrafts } from '../../../web/js/decks/decks-review-pure.js';
+} from '../../../web/js/decks/decks-answer-pure.ts';
+import { watchedDrafts } from '../../../web/js/decks/decks-review-pure.ts';
 
 const CHOICES = [{ key: 'kept', label: 'Keep it' }, { key: 'to_redo', label: 'Redo it', resume: true }];
 const panel = (id, status) => ({ id, type: 'text', content: 'A', status, choices: CHOICES });

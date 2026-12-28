@@ -6,7 +6,7 @@ const { createSseClient, parseChangeScope } = await import(
 const { createRereadGate, mergeScopes, threadRoutes } = await import(
   new URL('../../../web/js/core/change-pure.js', import.meta.url));
 const { pendingLineIds } = await import(
-  new URL('../../../web/js/decks/decks-pure.js', import.meta.url));
+  new URL('../../../web/js/decks/decks-pure.ts', import.meta.url));
 const { classifyPollMessages } = await import(
   new URL('../../../web/js/composer/shortcuts-pure.js', import.meta.url));
 const { shouldRebuildMessage } = await import(

@@ -3,7 +3,7 @@ import { $, api, clear, h } from '../core/core.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { isRecentReadingAnswer } from './screens-pure.js';
 import { current } from './state.js';
-import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.js';
+import { BADGE_PATH as DOCUMENTS_BADGE_PATH, badge as badgeDocuments } from '../documents/all-documents-pure.ts';
 import { tn } from '../i18n/i18n-pure.js';
 import { refreshForYou } from '../for-you/for-you.js';
 import { loadThreads, refreshThreads } from '../threads/thread-list.js';
@@ -17,9 +17,9 @@ const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
 /** @typedef {typeof import('../network/network-scene.js')} SceneModule */
 /** @typedef {typeof import('../network/network-pure.js')} NetPureModule */
-/** @typedef {typeof import('../documents/documents-screen.js')} DocsModule */
+/** @typedef {typeof import('../documents/documents-screen.ts')} DocsModule */
 /** @typedef {typeof import('../admin/admin-console.js')} AdminModule */
-/** @typedef {ReturnType<typeof import('../documents/all-documents.js').mount>} DocumentsView */
+/** @typedef {ReturnType<typeof import('../documents/all-documents.ts').mount>} DocumentsView */
 
 /** @type {SceneModule | null} */
 let sceneMod = null;
@@ -69,7 +69,7 @@ function loadSceneMod() {
  * @returns {Promise<DocsModule>}
  */
 function loadDocsMod() {
-  return docsP || (docsP = import('../documents/documents-screen.js').then(
+  return docsP || (docsP = import('../documents/documents-screen.ts').then(
     (m) => (docsMod = m),
     (/** @type {unknown} */ e) => { docsP = null; throw e; },
   ));
@@ -182,7 +182,7 @@ function loadDocuments(full, opts) {
   if (!el) return;
   if (!documentsView) {
     if (!documentsP) {
-      documentsP = import('../documents/all-documents.js').then((m) => {
+      documentsP = import('../documents/all-documents.ts').then((m) => {
         clear(el);
         // lire and envoyer take a path the documents module builds: api() has no route key for it,
         // so their answers stay untyped here; the documents module types them.

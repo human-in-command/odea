@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { topSummary } from '../../../web/js/activity/activity-pure.ts';
-import { pruneDocumentFilters } from '../../../web/js/documents/all-documents-pure.js';
+import { pruneDocumentFilters } from '../../../web/js/documents/all-documents-pure.ts';
 import { pruneFilters } from '../../../web/js/core/filter-bar-pure.js';
 import { repoIndex } from '../../../web/js/machines/machines-pure.js';
 

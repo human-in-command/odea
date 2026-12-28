@@ -8,7 +8,7 @@ import {
   mergeBlockRemark,
   mergeBlockUpdate,
   replaceBlock,
-} from '../../../web/js/decks/decks-pure.js';
+} from '../../../web/js/decks/decks-pure.ts';
 
 function memoryStorage() {
   const store = new Map();
@@ -427,10 +427,10 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
   });
 
   try {
-    const { createDeckDraw } = await import('../../../web/js/decks/decks-screen-draw.js');
-    const { createDeckDecide } = await import('../../../web/js/decks/decks-screen-decide.js');
-    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.js');
-    const { createDeckBlockModal } = await import('../../../web/js/decks/decks-screen-block-modal.js');
+    const { createDeckDraw } = await import('../../../web/js/decks/decks-screen-draw.ts');
+    const { createDeckDecide } = await import('../../../web/js/decks/decks-screen-decide.ts');
+    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.ts');
+    const { createDeckBlockModal } = await import('../../../web/js/decks/decks-screen-block-modal.ts');
     setAppLanguage('en');
 
     const brs = drafts(memoryStorage());
@@ -685,8 +685,8 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
   });
 
   try {
-    const { createRemarkSend } = await import('../../../web/js/decks/decks-remark-send.js');
-    const { createDeckRemarks } = await import('../../../web/js/decks/decks-screen-remarks.js');
+    const { createRemarkSend } = await import('../../../web/js/decks/decks-remark-send.ts');
+    const { createDeckRemarks } = await import('../../../web/js/decks/decks-screen-remarks.ts');
     setAppLanguage('en');
 
     const brs = drafts(memoryStorage());
@@ -773,7 +773,7 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
 test('each further content has its own comment button, and what is written on it stays reachable', async () => {
   const restore = installFakeDom(async () => ({ status: 200, body: {} }));
   try {
-    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.js');
+    const { createDeckCard } = await import('../../../web/js/decks/decks-screen-card.ts');
     setAppLanguage('en');
     const brs = drafts(memoryStorage());
     const opened = [];

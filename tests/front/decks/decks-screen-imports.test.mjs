@@ -1,5 +1,5 @@
 // Guards against silent fallback to browser global localStorage (object, not
-// callable) if a cut B5 module forgets to import it from decks-screen-shared.js.
+// callable) if a cut B5 module forgets to import it from decks-screen-shared.ts.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DECK_SCREEN_MODULES, moduleSource } from './decks-screen-source.mjs';
@@ -11,12 +11,12 @@ const exportsOf = (src) => new Set([...strip(src).matchAll(/export\s+(?:async\s+
 const importedNames = (src) => new Set([...strip(src).matchAll(/import\s*\{([^}]*)\}\s*from/g)]
   .flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean)));
 
-const HELPERS = new Set([...exportsOf(moduleSource('decks-screen-shared.js'))]);
+const HELPERS = new Set([...exportsOf(moduleSource('decks-screen-shared.ts'))]);
 
-test('helpers of decks-screen-shared.js are imported wherever they are called', () => {
+test('helpers of decks-screen-shared.ts are imported wherever they are called', () => {
   assert.ok(HELPERS.has('localStorage'), 'the scan knows the localStorage helper');
-  const modules = [...DECK_SCREEN_MODULES, 'decks-screen-dialogs.js', 'decks-screen-mobile.js',
-    'decks-screen-upload.js', 'decks-screen-card-passages.js'];
+  const modules = [...DECK_SCREEN_MODULES, 'decks-screen-dialogs.ts', 'decks-screen-mobile.ts',
+    'decks-screen-upload.ts', 'decks-screen-card-passages.ts'];
   for (const m of new Set(modules)) {
     const src = strip(moduleSource(m));
     const imported = importedNames(src);

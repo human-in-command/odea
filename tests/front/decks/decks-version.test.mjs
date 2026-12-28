@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { onScreen, onVersion, shownBlocks, versionAsked, versionLine, versionToHold } from '../../../web/js/decks/decks-version-pure.js';
+import { onScreen, onVersion, shownBlocks, versionAsked, versionLine, versionToHold } from '../../../web/js/decks/decks-version-pure.ts';
 
 const free = { selectedRound: null, heldRound: null, latestRound: 1, reader: { state: 'to_answer' } };
 

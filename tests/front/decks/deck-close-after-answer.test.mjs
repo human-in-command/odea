@@ -133,7 +133,7 @@ async function withDeck(refuse, use, doc = {}) {
     return { status: 200, body: { items: [] } };
   });
   try {
-    const { createDeckActions } = await import('../../../web/js/decks/decks-screen-actions.js');
+    const { createDeckActions } = await import('../../../web/js/decks/decks-screen-actions.ts');
     let draft = '';
     const counts = { back: 0 };
     const state = {

@@ -1,15 +1,15 @@
 // @ts-check
 
-import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-pure.js';
-import { blockChoices, statusLabel } from '../decks/decks-choices-pure.js';
-import { attachmentKind } from '../decks/decks-attachments-pure.js';
-import { isReading } from '../documents/all-documents-basics-pure.js';
+import { asksDecision, isCard, isHeader, sections } from '../decks/decks-blocks-pure.ts';
+import { blockChoices, statusLabel } from '../decks/decks-choices-pure.ts';
+import { attachmentKind } from '../decks/decks-attachments-pure.ts';
+import { isReading } from '../documents/all-documents-basics-pure.ts';
 
 /** @typedef {import('../../../tests/front/types/api.generated.js').UiDeckInboxItemJSON & { project_name?: string | null }} Deck */
 
 export const DECK_PANELS_SHOWN = 12;
 export const DECK_THUMBS_SHOWN = 9;
-/** @typedef {import('../decks/decks-blocks-pure.js').DeckBlock} DeckBlock */
+/** @typedef {import('../decks/decks-blocks-pure.ts').DeckBlock} DeckBlock */
 
 /**
  * Negative request_id avoids colliding with real question request_ids in the pile.

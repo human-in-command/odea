@@ -4,7 +4,7 @@ import { appendAll, clear, h, doSessionName, when } from '../core/core.js';
 import { createRefsStore } from '../core/refs-pure.js';
 import { createMarkdownEngine } from '../messages/messages-markdown.js';
 import { readableExcerpt } from '../for-you/for-you-pure.js';
-import { recommendedKey } from '../decks/decks-answer-pure.js';
+import { recommendedKey } from '../decks/decks-answer-pure.ts';
 import { blockContext, viewerChoiceShortcut } from './viewer-pure.js';
 import { panelOfBlock, panelQuestion, panelSlideAdvice, remarkSubject } from './viewer-advice-pure.js';
 

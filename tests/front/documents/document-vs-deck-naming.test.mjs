@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-const D = await import(js('documents/documents-pure.js'));
-const T = await import(js('decks/decks-pure.js'));
-const V = await import(js('documents/all-documents-pure.js'));
+const D = await import(js('documents/documents-pure.ts'));
+const T = await import(js('decks/decks-pure.ts'));
+const V = await import(js('documents/all-documents-pure.ts'));
 const P = await import(js('for-you/for-you-pure.js'));
 
 let n = 0; let echecs = 0;

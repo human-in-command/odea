@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/documents/${f}`, import.meta.url));
-const P = await import(js('documents-pure.js'));
+const P = await import(js('documents-pure.ts'));
 
 const l = (id, plus = {}) => ({ genre: 'travail', cle: `t${id}`, id, titre: `D${id}`, nature: 'read', audience: 'human', ...plus });
 const reader = (state, extra = {}) => ({ state, remaining: 0, unread: false, answered: false, ...extra });

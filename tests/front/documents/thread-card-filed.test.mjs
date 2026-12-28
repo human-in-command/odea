@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const D = await import(fileURLToPath(new URL('../../../web/js/documents/documents-pure.js', import.meta.url)));
+const D = await import(fileURLToPath(new URL('../../../web/js/documents/documents-pure.ts', import.meta.url)));
 const I = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.js', import.meta.url)));
 
 test('a filed deck goes to the filed group of the card, not out of it', () => {

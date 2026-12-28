@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import * as P from '../../../web/js/documents/documents-pure.js';
+import * as P from '../../../web/js/documents/documents-pure.ts';
 
 function makeFakeDom() {
   class FakeNode {
@@ -108,7 +108,7 @@ test('loadDocuments fetches documents, attachments, and decks without querying /
 
   try {
     const state = await import('../../../web/js/shell/state.js');
-    const { loadDocuments } = await import('../../../web/js/documents/documents.js');
+    const { loadDocuments } = await import('../../../web/js/documents/documents.ts');
     state.setThreadId(42);
     const rail = dom.makeEl('div');
     await loadDocuments(rail, { id: 42 });

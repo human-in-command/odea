@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { remarkFromFullScreen } from '../../../web/js/decks/decks-remarks-pure.js';
+import { remarkFromFullScreen } from '../../../web/js/decks/decks-remarks-pure.ts';
 
 test('#2454: a remark kept from full screen redraws the page once the server accepts it', async () => {
   const sent = [];

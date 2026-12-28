@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-const D = await import(js('documents/documents-pure.js'));
+const D = await import(js('documents/documents-pure.ts'));
 const E = await import(js('events/events-pure.js'));
-const T = await import(js('decks/decks-pure.js'));
+const T = await import(js('decks/decks-pure.ts'));
 
 const l = (id, plus = {}) => ({
   genre: 'travail', cle: `t${id}`, id, titre: `Doc ${id}`, nature: 'read', audience: 'human', ...plus,

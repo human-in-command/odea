@@ -519,7 +519,7 @@ const FROZEN_AGORA_CSS_LINES = 2452;
 // Frozen maxima from main 217fbef: shrinking passes without updating this table;
 // lower an entry only by refactoring at or below the cap.
 const FROZEN_JS_OVER_CAP = {
-  'decks/decks-pure.js': 2433,
+  'decks/decks-pure.ts': 2433,
   'machines/machines-pure.js': 1406,
 };
 
@@ -1436,8 +1436,8 @@ const SERVER_COPY_MENTION = /\b(?:cop(?:y|ies|ied)|mirror\w*|duplicat\w*|replica
 const SERVER_COPY_CEILINGS = {
   'web/js/admin/logins-pure.js': 2,
   'web/js/core/paths-pure.js': 1,
-  'web/js/decks/decks-anchors-pure.js': 1,
-  'web/js/decks/decks-merge-pure.js': 1,
+  'web/js/decks/decks-anchors-pure.ts': 1,
+  'web/js/decks/decks-merge-pure.ts': 1,
   'web/js/events/events-pure.js': 1,
   'web/js/sessions/warm-hibernate-pure.js': 0,
   'web/js/usage/usage-explore-pure.ts': 1,
@@ -1461,18 +1461,18 @@ const RAW_BUSY_CEILINGS = {
 };
 
 const RAW_ANSWERED_CEILINGS = {
-  'web/js/documents/all-documents-groups-pure.js': 1,
-  'web/js/documents/documents-thread-pure.js': 1,
+  'web/js/documents/all-documents-groups-pure.ts': 1,
+  'web/js/documents/documents-thread-pure.ts': 1,
 };
 
 const RAW_READER_STATE_CEILINGS = {
-  'web/js/decks/decks-answer-pure.js': 4,
-  'web/js/decks/decks-screen-answer.js': 2,
-  'web/js/decks/decks-screen-draw.js': 1,
-  'web/js/decks/decks-screen-read.js': 1,
-  'web/js/decks/decks-version-pure.js': 2,
-  'web/js/documents/all-documents-groups-pure.js': 2,
-  'web/js/documents/documents-thread-pure.js': 1,
+  'web/js/decks/decks-answer-pure.ts': 4,
+  'web/js/decks/decks-screen-answer.ts': 2,
+  'web/js/decks/decks-screen-draw.ts': 1,
+  'web/js/decks/decks-screen-read.ts': 1,
+  'web/js/decks/decks-version-pure.ts': 2,
+  'web/js/documents/all-documents-groups-pure.ts': 2,
+  'web/js/documents/documents-thread-pure.ts': 1,
   'web/js/for-you/for-you-deck-pure.js': 3,
   'web/js/for-you/for-you-sections-pure.js': 1,
 };
@@ -1484,8 +1484,8 @@ const RAW_CREATE_TINTS_CEILINGS = {
 const SCREEN_RAW_READS = [
   { name: 'in_turn', allowed: 'activity/activity-pure.ts', text: 'code', pattern: /\.in_turn\b(?!\s*=[^=])/g, ceilings: RAW_IN_TURN_CEILINGS },
   { name: 'busy', allowed: 'core/core-ident.js', text: 'literals', pattern: /\.state\s*[!=]==\s*'busy'/g, ceilings: RAW_BUSY_CEILINGS },
-  { name: 'answered', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /(?<!\b(?:groups|counts))\.answered\b(?!\s*=[^=])/g, ceilings: RAW_ANSWERED_CEILINGS },
-  { name: 'reader.state', allowed: 'documents/documents-names-pure.js', text: 'code', pattern: /\breader\??\.state\b(?!\s*=[^=])/g, ceilings: RAW_READER_STATE_CEILINGS },
+  { name: 'answered', allowed: 'documents/documents-names-pure.ts', text: 'code', pattern: /(?<!\b(?:groups|counts))\.answered\b(?!\s*=[^=])/g, ceilings: RAW_ANSWERED_CEILINGS },
+  { name: 'reader.state', allowed: 'documents/documents-names-pure.ts', text: 'code', pattern: /\breader\??\.state\b(?!\s*=[^=])/g, ceilings: RAW_READER_STATE_CEILINGS },
   { name: 'createTints', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bcreateTints\s*\(/g, ceilings: RAW_CREATE_TINTS_CEILINGS },
   { name: 'shades', allowed: 'core/tints-pure.js', text: 'code', pattern: /\bshades\s*\(/g, ceilings: {} },
 ];
@@ -1512,7 +1512,7 @@ function screenRawReadDrift(sources) {
 const SERVER_ANSWER_WRITE = /\.(?:answered|in_turn|badge|deck_state|archived_at|unread|remaining)\s*(?:=(?!=)|\+\+|--|\+=|-=)/g;
 
 const SERVER_ANSWER_WRITE_CEILINGS = {
-  'web/js/documents/documents-thread-pure.js': 1,
+  'web/js/documents/documents-thread-pure.ts': 1,
   'web/js/for-you/for-you.js': 1,
 };
 

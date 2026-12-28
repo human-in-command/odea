@@ -5,8 +5,8 @@ import { refNodes, renderText } from '../messages/messages.js';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.js';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.js';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.js';
-import { isReading } from '../documents/all-documents-basics-pure.js';
-import { shownBlocks } from '../decks/decks-version-pure.js';
+import { isReading } from '../documents/all-documents-basics-pure.ts';
+import { shownBlocks } from '../decks/decks-version-pure.ts';
 import { loadDeckDetail, richPanelCards } from './for-you-deck.js';
 import { splitOption } from './for-you-pure.js';
 import {
@@ -197,7 +197,7 @@ function pastEntryCard(entry) {
   const richPanels = isRichDeck ? h('div', { class: 'p2-dk-panels-rich' }) : null;
   if (isRichDeck && richPanels && target) {
     loadDeckDetail(/** @type {number} */ (entry.thread_id), /** @type {number} */ (entry.id)).then((doc) => {
-      const all = /** @type {import('../decks/decks-blocks-pure.js').DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
+      const all = /** @type {import('../decks/decks-blocks-pure.ts').DeckBlock[]} */ (/** @type {unknown} */ (doc.blocks || []));
       const blocks = shownBlocks(all, doc.version_view, null);
       richPanels.replaceChildren(...richPanelCards(blocks, /** @type {number} */ (entry.thread_id), target.path));
       if (richPanels.childElementCount) window.dispatchEvent?.(new Event('pt-boards-read'));

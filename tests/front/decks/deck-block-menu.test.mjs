@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { blockMenuActions } from '../../../web/js/decks/decks-pure.js';
+import { blockMenuActions } from '../../../web/js/decks/decks-pure.ts';
 import { installFakeDom } from './fake-dom.mjs';
 
 test('blockMenuActions computes 0, 1 (full-screen or history), or 2 actions without edit/move', () => {
@@ -20,8 +20,8 @@ test('createDeckCardHead renders null for 0 actions, direct button for 1 action,
   const openedHistory = [];
   const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.js');
   setAppLanguage('en');
-  const { createDeckCardHead } = await import('../../../web/js/decks/decks-screen-card-head.js');
-  const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.js');
+  const { createDeckCardHead } = await import('../../../web/js/decks/decks-screen-card-head.ts');
+  const { createWorkState } = await import('../../../web/js/decks/decks-screen-work.ts');
   try {
     const state = createWorkState();
     const el = (tag = 'div') => globalThis.document.createElement(tag);

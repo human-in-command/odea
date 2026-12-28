@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {
   cardSignature, classifyCard, deckStanding, filedWord, indexThreadDocuments, isNew, merge,
   threadDocSignature, threadLineDocumentStatus,
-} from '../../../web/js/documents/documents-pure.js';
-import { actionTargets, docProgress, groupUp, line, lineSign } from '../../../web/js/documents/all-documents-pure.js';
+} from '../../../web/js/documents/documents-pure.ts';
+import { actionTargets, docProgress, groupUp, line, lineSign } from '../../../web/js/documents/all-documents-pure.ts';
 
 const reader = (state, remaining = 0, unread = false, answered = state === 'answered') => ({ state, remaining, unread, answered });
 const deck = (nature, extra) => ({ id: 1, key: 't1', genre: 'travail', title: 'D', nature, blocks: 3, ...extra });

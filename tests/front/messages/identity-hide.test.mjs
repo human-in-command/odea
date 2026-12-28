@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const Core = await import(STATIC + 'js/core/core.js');
-const Docs = await import(STATIC + 'js/documents/documents-pure.js');
+const Docs = await import(STATIC + 'js/documents/documents-pure.ts');
 const I18n = await import(STATIC + 'js/i18n/i18n-pure.js');
 
 test('doSessionName and sessionAddress handle bare handle strings without throwing', () => {

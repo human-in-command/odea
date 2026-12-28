@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/decks/decks-pure.js', import.meta.url));
+  '../../../web/js/decks/decks-pure.ts', import.meta.url));
 const T = await import(chemin);
 
 function stockage(init = {}) {

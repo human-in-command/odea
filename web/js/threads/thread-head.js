@@ -1,7 +1,7 @@
 
 import { h, signal } from '../core/core.js';
 import { accessLabel } from './access-pure.js';
-import { loadDocuments } from '../documents/documents.js';
+import { loadDocuments } from '../documents/documents.ts';
 import { goalCardSig } from './goal-pure.js';
 import { tp } from '../i18n/i18n-pure.js';
 import { isHidden, visibilityLine, whoLabel } from './one-to-one-thread-pure.js';

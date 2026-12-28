@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
+const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.ts', import.meta.url)));
 
 const OUI_NON = [{ key: 'oui', label: 'Oui', resumes: false }, { key: 'non', label: 'Non', resumes: true },
   { key: 'je_ne_sais_pas', label: 'Je ne sais pas', resumes: false }];

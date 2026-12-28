@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diagramRanks, followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.js';
-import { PREVIEW_MAX, textPreview } from '../../../web/js/decks/decks-pure.js';
+import { diagramRanks, followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.ts';
+import { PREVIEW_MAX, textPreview } from '../../../web/js/decks/decks-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.js';
 
 const SORT = [{ key: 'now', label: 'Now' }, { key: 'later', label: 'Later' }];

@@ -3,8 +3,8 @@ import { $, $$, api, HUMAN_TYPE } from '../core/core.js';
 import { createRouteReader, messageRoutes, threadRoutes } from '../core/change-pure.js';
 import { POLL_DELAY_MS } from '../core/core-pure.js';
 import { readActivity } from '../activity/activity.ts';
-import { pendingLineIds } from '../decks/decks-pure.js';
-import { readWorksRail, setDocuments } from '../documents/documents-rail-store.js';
+import { pendingLineIds } from '../decks/decks-pure.ts';
+import { readWorksRail, setDocuments } from '../documents/documents-rail-store.ts';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from '../messages/messages.js';
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.js';

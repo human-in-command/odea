@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/documents/${f}`, import.meta.url));
-const D = await import(js('all-documents-pure.js'));
-const P = await import(js('documents-pure.js'));
+const D = await import(js('all-documents-pure.ts'));
+const P = await import(js('documents-pure.ts'));
 
 const MAINTENANT = new Date('2026-10-10T10:00:00Z');
 
@@ -17,7 +17,7 @@ const item = (sur) => ({
   ...sur,
 });
 
-test('label: shared function from documents-pure.js (tested by whats-new-label.test.mjs)', () => {
+test('label: shared function from documents-pure.ts (tested by whats-new-label.test.mjs)', () => {
   assert.equal(D.whatsNewLabel, P.whatsNewLabel);
   assert.equal(D.whatsNewLabel({ added: 3, modified: 0, remarks: 0, replies: 2 }),
     '3 panneaux ajoutés, 2 réponses');

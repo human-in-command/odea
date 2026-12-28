@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
-  '../../../web/js/decks/decks-pure.js', import.meta.url));
+  '../../../web/js/decks/decks-pure.ts', import.meta.url));
 const T = await import(chemin);
 
 const page = [{ id: 1, top: -400 }, { id: 2, top: -40 }, { id: 3, top: 120 }, { id: 4, top: 600 }];

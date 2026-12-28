@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
-const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.js', import.meta.url)));
+const T = await import(fileURLToPath(new URL('../../../web/js/decks/decks-pure.ts', import.meta.url)));
 
 const texte = (t, jumps = []) => ({ text: t, jumps });
 const marquees = (cmp, t) => cmp.marks.map((m) => [t.slice(m.start, m.end), m.kind]);

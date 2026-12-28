@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-const P = await import(js('documents/documents-pure.js'));
-const E = await import(js('documents/documents-screen-pure.js'));
+const P = await import(js('documents/documents-pure.ts'));
+const E = await import(js('documents/documents-screen-pure.ts'));
 const C = await import(js('core/paths-pure.js'));
 
 test('refFromPath: /threads/<id>/doc/<ref> and /threads/<id>/files', () => {

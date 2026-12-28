@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pendingRemarkIds, pendingRemarkCount, roundAfterRemark, roundAfterGesture } from '../../../web/js/decks/decks-round-pure.js';
+import { pendingRemarkIds, pendingRemarkCount, roundAfterRemark, roundAfterGesture } from '../../../web/js/decks/decks-round-pure.ts';
 
 test('pendingRemarkIds reads the server list, empty when absent', () => {
   assert.deepEqual([...pendingRemarkIds({ pending_remark_ids: [3, 5] })], [3, 5]);
