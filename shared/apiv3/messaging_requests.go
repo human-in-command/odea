@@ -58,6 +58,8 @@ type RequestStatus struct {
 	StartedAt        *string             `json:"started_at"`
 	ETAMinutes       *int                `json:"eta_minutes"`
 	DoneAt           *string             `json:"done_at"`
+	ClosedAt         *string             `json:"closed_at,omitempty"`
+	ClosedCause      *RequestClosedCause `json:"closed_cause,omitempty"`
 	Result           *string             `json:"result"`
 	AnswerOptions    []int               `json:"answer_options,omitempty"`
 	AnswerText       *string             `json:"answer_text,omitempty"`
@@ -225,6 +227,8 @@ type RequestDetailStatus struct {
 	AnswerOptions []int               `json:"answer_options,omitempty"`
 	AnswerText    *string             `json:"answer_text,omitempty"`
 	AnsweredAt    *string             `json:"answered_at,omitempty"`
+	ClosedAt      *string             `json:"closed_at,omitempty"`
+	ClosedCause   *RequestClosedCause `json:"closed_cause,omitempty"`
 	DoneAt        *string             `json:"done_at"`
 	EtaMinutes    *int                `json:"eta_minutes"`
 	LeftAt        *string             `json:"left_at,omitempty"`

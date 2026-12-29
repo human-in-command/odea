@@ -263,12 +263,14 @@ func (r *MessagingRepo) CreateRequestStatus(ctx context.Context, rs domain.Reque
 		ON CONFLICT (message_id, agent_id, COALESCE(session_id, 0)) DO UPDATE
 		SET message_id = EXCLUDED.message_id
 		RETURNING id, message_id, agent_id, session_id, received_at, received_mode,
-		          received_session, started_at, eta_minutes, done_at, result, content_key_id,
+		          received_session, started_at, eta_minutes, done_at, closed_at, COALESCE(closed_cause, ''),
+		          result, content_key_id,
 		          (SELECT thread_id FROM messages WHERE id = request_statuses.message_id)
 	`, rs.MessageID, rs.AgentID, rs.SessionID).Scan(
 		&out.ID, &out.MessageID, &out.AgentID, &out.SessionID,
 		&out.ReceivedAt, scanOptString(&out.ReceivedMode),
 		&out.ReceivedSession, &out.StartedAt, &out.ETAMinutes, &out.DoneAt,
+		&out.ClosedAt, &out.ClosedCause,
 		&result, &keyID, &threadID,
 	)
 	if err != nil {
@@ -290,7 +292,8 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 		SELECT msg.thread_id, rs.id, rs.message_id, rs.agent_id, rs.session_id,
 		       a.name, m.name, COALESCE(s.code, ''),
 		       rs.received_at, COALESCE(rs.received_mode, ''), rs.received_session,
-		       rs.started_at, rs.eta_minutes, rs.done_at, rs.result,
+		       rs.started_at, rs.eta_minutes, rs.done_at, rs.closed_at, COALESCE(rs.closed_cause, ''),
+		       rs.result,
 		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at
 		FROM request_statuses rs
 		JOIN messages msg ON msg.id = rs.message_id
@@ -317,7 +320,8 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 			&threadID, &status.ID, &status.MessageID, &status.AgentID, &status.SessionID,
 			&status.AgentName, &status.MachineName, &status.SessionCode,
 			&status.ReceivedAt, &status.ReceivedMode, &status.ReceivedSession,
-			&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &resultPtr,
+			&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &status.ClosedAt, &status.ClosedCause,
+			&resultPtr,
 			&ansOptsRaw, &status.AnswerText, &keyID, &status.AnsweredAt, &status.LeftAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan request status: %w", err)
@@ -352,7 +356,8 @@ func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID,
 		SELECT msg.thread_id, rs.id, rs.message_id, rs.agent_id, rs.session_id,
 		       a.name, m.name, COALESCE(s.code, ''),
 		       rs.received_at, COALESCE(rs.received_mode, ''), rs.received_session,
-		       rs.started_at, rs.eta_minutes, rs.done_at, rs.result,
+		       rs.started_at, rs.eta_minutes, rs.done_at, rs.closed_at, COALESCE(rs.closed_cause, ''),
+		       rs.result,
 		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at
 		FROM request_statuses rs
 		JOIN messages msg ON msg.id = rs.message_id
@@ -368,7 +373,8 @@ func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID,
 		&threadID, &status.ID, &status.MessageID, &status.AgentID, &status.SessionID,
 		&status.AgentName, &status.MachineName, &status.SessionCode,
 		&status.ReceivedAt, &status.ReceivedMode, &status.ReceivedSession,
-		&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &resultPtr,
+		&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &status.ClosedAt, &status.ClosedCause,
+		&resultPtr,
 		&ansOptsRaw, &status.AnswerText, &keyID, &status.AnsweredAt, &status.LeftAt,
 	)
 	if err != nil {
@@ -437,11 +443,11 @@ func (r *MessagingRepo) UpdateRequestStatus(ctx context.Context, id int64, start
 		WHERE id = $1
 		RETURNING id, message_id, agent_id, session_id,
 		          received_at, COALESCE(received_mode, ''), received_session,
-		          started_at, eta_minutes, done_at
+		          started_at, eta_minutes, done_at, closed_at, COALESCE(closed_cause, '')
 	`, id, startedAt, etaMinutes, doneAt, sealed.result, sealed.answerText, sealed.keyID).Scan(
 		&status.ID, &status.MessageID, &status.AgentID, &status.SessionID,
 		&status.ReceivedAt, &status.ReceivedMode, &status.ReceivedSession,
-		&status.StartedAt, &status.ETAMinutes, &status.DoneAt,
+		&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &status.ClosedAt, &status.ClosedCause,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

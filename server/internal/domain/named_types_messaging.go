@@ -85,10 +85,11 @@ type WelcomeRequestState = apiv3.WelcomeRequestState
 
 // Welcome request states.
 const (
-	WelcomeRequestStatePending    = apiv3.WelcomeRequestStatePending
-	WelcomeRequestStateReceived   = apiv3.WelcomeRequestStateReceived
-	WelcomeRequestStateInProgress = apiv3.WelcomeRequestStateInProgress
-	WelcomeRequestStateDone       = apiv3.WelcomeRequestStateDone
+	WelcomeRequestStatePending             = apiv3.WelcomeRequestStatePending
+	WelcomeRequestStateReceived            = apiv3.WelcomeRequestStateReceived
+	WelcomeRequestStateInProgress          = apiv3.WelcomeRequestStateInProgress
+	WelcomeRequestStateDone                = apiv3.WelcomeRequestStateDone
+	WelcomeRequestStateClosedWithoutAnswer = apiv3.WelcomeRequestStateClosedWithoutAnswer
 )
 
 // BreadcrumbKind aliases apiv3.BreadcrumbKind so domain, app, and httpapi

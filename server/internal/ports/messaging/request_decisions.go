@@ -47,6 +47,8 @@ type RequestStatusRaw struct {
 	ReceivedAt       *time.Time
 	StartedAt        *time.Time
 	DoneAt           *time.Time
+	ClosedAt         *time.Time
+	ClosedCause      string
 	EtaMinutes       *int
 	Result           *string
 	AnswerOptionsRaw []byte

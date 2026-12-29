@@ -28484,6 +28484,7 @@ components:
         state:
           type: string
           enum:
+            - closed_without_answer
             - done
             - in_progress
             - pending
@@ -30693,6 +30694,13 @@ components:
           type: string
         answered_at:
           type: string
+        closed_at:
+          type: string
+        closed_cause:
+          type: string
+          enum:
+            - left_thread
+            - session_ended
         done_at:
           type:
             - string
@@ -30722,6 +30730,7 @@ components:
         state:
           type: string
           enum:
+            - closed_without_answer
             - done
             - in_progress
             - pending
@@ -30784,6 +30793,13 @@ components:
           type: string
         answered_at:
           type: string
+        closed_at:
+          type: string
+        closed_cause:
+          type: string
+          enum:
+            - left_thread
+            - session_ended
         done_at:
           type:
             - string
@@ -30829,6 +30845,7 @@ components:
         state:
           type: string
           enum:
+            - closed_without_answer
             - done
             - in_progress
             - pending
@@ -35120,6 +35137,7 @@ components:
         state:
           type: string
           enum:
+            - closed_without_answer
             - done
             - in_progress
             - pending

@@ -46,9 +46,10 @@ const (
 
 // Request status states.
 const (
-	RequestStatePending    = "pending"
-	RequestStateInProgress = "in_progress"
-	RequestStateDone       = "done"
+	RequestStatePending             = "pending"
+	RequestStateInProgress          = "in_progress"
+	RequestStateDone                = "done"
+	RequestStateClosedWithoutAnswer = "closed_without_answer"
 )
 
 // Wakeup lifecycle states.
@@ -493,6 +494,8 @@ type RequestStatus struct {
 	StartedAt       *time.Time
 	ETAMinutes      *int
 	DoneAt          *time.Time
+	ClosedAt        *time.Time
+	ClosedCause     RequestClosedCause
 	Result          string
 	AnswerOptions   []int
 	AnswerText      *string
@@ -504,10 +507,17 @@ func (rs RequestStatus) State() string {
 	if rs.DoneAt != nil {
 		return RequestStateDone
 	}
+	if rs.ClosedAt != nil {
+		return RequestStateClosedWithoutAnswer
+	}
 	if rs.StartedAt != nil {
 		return RequestStateInProgress
 	}
 	return RequestStatePending
+}
+
+func (rs RequestStatus) IsOpen() bool {
+	return rs.DoneAt == nil && rs.ClosedAt == nil
 }
 
 func (rs RequestStatus) RecipientHandle() string {

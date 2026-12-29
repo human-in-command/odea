@@ -377,6 +377,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearJSONB("repository_sheet_versions", "what_to_ask", "project directory sheet metadata, not thread content"),
 	clearJSONB("request_statuses", "answer_options", "JSON array of chosen option indices for a recipient answer"),
 	contentText("request_statuses", "answer_text"),
+	clearText("request_statuses", "closed_cause", "closed request termination cause enum"),
 	clearText("request_statuses", "content_key_id", "active encryption key identifier for encrypted request status content"),
 	clearText("request_statuses", "received_mode", "closed delivery mode enum"),
 	contentText("request_statuses", "result"),

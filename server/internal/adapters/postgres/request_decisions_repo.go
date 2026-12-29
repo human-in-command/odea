@@ -105,7 +105,8 @@ func (r *MessagingRepo) GetRequestParticipantReadsFrom(ctx context.Context, thre
 
 func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int64) ([]messagingports.RequestStatusRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT msg.thread_id, rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result,
+		SELECT msg.thread_id, rs.received_at, rs.started_at, rs.done_at, rs.closed_at, COALESCE(rs.closed_cause, ''),
+		       rs.eta_minutes, rs.result,
 		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at,
 		       a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id,
 		       a.agent_type, COALESCE(a.user_id, m.owner_user_id),
@@ -132,7 +133,8 @@ func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int
 			row      messagingports.RequestStatusRaw
 		)
 		if err := rows.Scan(
-			&threadID, &row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result,
+			&threadID, &row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.ClosedAt, &row.ClosedCause,
+			&row.EtaMinutes, &row.Result,
 			&row.AnswerOptionsRaw, &row.AnswerText, &keyID, &row.AnsweredAt, &row.LeftAt,
 			&row.Name, &row.Mach, &row.Code, &row.AgentID,
 			&row.AgentType, &row.UserID, &row.DisplayName,

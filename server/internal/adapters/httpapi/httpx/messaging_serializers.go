@@ -224,7 +224,7 @@ func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map
 	statusLines := make([]string, 0, len(m.RequestStatuses))
 	for i, rs := range m.RequestStatuses {
 		st := rs.State()
-		if st != domain.RequestStateDone {
+		if rs.IsOpen() {
 			openCount++
 		}
 		recipient := statuses[i].Recipient
@@ -297,6 +297,11 @@ func RequestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 	} else if recipient != "" && rs.SessionCode != "" {
 		recipient += "#" + rs.SessionCode
 	}
+	var closedCause *domain.RequestClosedCause
+	if rs.ClosedCause != "" {
+		c := rs.ClosedCause
+		closedCause = &c
+	}
 	out := RequestStatusJSON{
 		ID:            rs.ID,
 		MessageID:     rs.MessageID,
@@ -309,6 +314,8 @@ func RequestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 		StartedAt:     NullableTimeStr(rs.StartedAt),
 		ETAMinutes:    rs.ETAMinutes,
 		DoneAt:        NullableTimeStr(rs.DoneAt),
+		ClosedAt:      NullableTimeStr(rs.ClosedAt),
+		ClosedCause:   closedCause,
 		Result:        NullableStrPtr(rs.Result),
 		AnswerOptions: rs.AnswerOptions,
 		AnswerText:    rs.AnswerText,

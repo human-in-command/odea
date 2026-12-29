@@ -176,8 +176,8 @@ func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (req
 	agentIDs := make([]int64, 0, len(rows))
 	facts := make([]domain.QuestionRecipientFact, 0, len(rows))
 	for _, r := range rows {
-		state := requestRecipientState(r.ReceivedAt, r.StartedAt, r.DoneAt)
-		if state != "done" {
+		state := requestRecipientState(r.ReceivedAt, r.StartedAt, r.DoneAt, r.ClosedAt)
+		if state != domain.WelcomeRequestStateDone && state != domain.WelcomeRequestStateClosedWithoutAnswer {
 			out.Open++
 		}
 		recipient := r.Name + "@" + r.Mach
@@ -190,10 +190,17 @@ func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (req
 		if len(r.AnswerOptionsRaw) > 0 {
 			_ = json.Unmarshal(r.AnswerOptionsRaw, &ansOpts)
 		}
+		var closedCause *domain.RequestClosedCause
+		if r.ClosedCause != "" {
+			c := domain.RequestClosedCause(r.ClosedCause)
+			closedCause = &c
+		}
 		out.Statuses = append(out.Statuses, requestStatusResponse{
 			AnswerOptions: ansOpts,
 			AnswerText:    r.AnswerText,
 			AnsweredAt:    httpx.OptionalTimeString(r.AnsweredAt),
+			ClosedAt:      httpx.OptionalTimeString(r.ClosedAt),
+			ClosedCause:   closedCause,
 			DoneAt:        httpx.OptionalTimeString(r.DoneAt),
 			EtaMinutes:    r.EtaMinutes,
 			LeftAt:        httpx.OptionalTimeString(r.LeftAt),
@@ -232,10 +239,12 @@ func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (req
 	return out, agentIDs, facts, nil
 }
 
-func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.WelcomeRequestState {
+func requestRecipientState(receivedAt, startedAt, doneAt, closedAt *time.Time) domain.WelcomeRequestState {
 	switch {
 	case doneAt != nil:
 		return domain.WelcomeRequestStateDone
+	case closedAt != nil:
+		return domain.WelcomeRequestStateClosedWithoutAnswer
 	case startedAt != nil:
 		return domain.WelcomeRequestStateInProgress
 	case receivedAt != nil:

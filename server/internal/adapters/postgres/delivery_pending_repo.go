@@ -59,6 +59,7 @@ func openRequestDeliveryWhereSQL(agent, session string) string {
 	return `rs.agent_id = ` + agent + `
 		        AND (rs.session_id IS NULL OR rs.session_id = ` + session + `)
 		        AND rs.done_at IS NULL
+		        AND rs.closed_at IS NULL
 		        AND rs.received_at IS NULL
 		        AND m.kind = 'request'
 		        AND m.withdrawn_at IS NULL

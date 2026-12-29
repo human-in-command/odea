@@ -207,10 +207,11 @@ type WelcomeRequestState string
 
 // Welcome request states.
 const (
-	WelcomeRequestStatePending    WelcomeRequestState = "pending"
-	WelcomeRequestStateReceived   WelcomeRequestState = "received"
-	WelcomeRequestStateInProgress WelcomeRequestState = "in_progress"
-	WelcomeRequestStateDone       WelcomeRequestState = "done"
+	WelcomeRequestStatePending             WelcomeRequestState = "pending"
+	WelcomeRequestStateReceived            WelcomeRequestState = "received"
+	WelcomeRequestStateInProgress          WelcomeRequestState = "in_progress"
+	WelcomeRequestStateDone                WelcomeRequestState = "done"
+	WelcomeRequestStateClosedWithoutAnswer WelcomeRequestState = "closed_without_answer"
 )
 
 // AllWelcomeRequestStates returns every welcome request state.
@@ -220,13 +221,14 @@ func AllWelcomeRequestStates() []WelcomeRequestState {
 		WelcomeRequestStateReceived,
 		WelcomeRequestStateInProgress,
 		WelcomeRequestStateDone,
+		WelcomeRequestStateClosedWithoutAnswer,
 	}
 }
 
 // Valid reports whether s is one of the closed list.
 func (s WelcomeRequestState) Valid() bool {
 	switch s {
-	case WelcomeRequestStatePending, WelcomeRequestStateReceived, WelcomeRequestStateInProgress, WelcomeRequestStateDone:
+	case WelcomeRequestStatePending, WelcomeRequestStateReceived, WelcomeRequestStateInProgress, WelcomeRequestStateDone, WelcomeRequestStateClosedWithoutAnswer:
 		return true
 	default:
 		return false
@@ -425,7 +427,7 @@ type WelcomeRequestItem struct {
 	External     bool                 `json:"external,omitempty"`
 	CreatedAt    time.Time            `json:"created_at"`
 	Ago          string               `json:"ago"`
-	State        WelcomeRequestState  `json:"state"` // "pending" | "received" | "in_progress" | "done"
+	State        WelcomeRequestState  `json:"state"` // "pending" | "received" | "in_progress" | "done" | "closed_without_answer"
 	ETAMinutes   *int                 `json:"eta_minutes"`
 	ReceivedAt   *time.Time           `json:"received_at"`
 	ReceivedMode *WakeMode            `json:"received_mode"`

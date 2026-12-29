@@ -94,6 +94,7 @@ func markRequestsReceivedOnCursor(ctx context.Context, q Querier, sessionID, age
 		      OR rs.message_id > GREATEST(0::bigint, $3 - 200)
 		      OR (
 		          rs.done_at IS NULL
+		          AND rs.closed_at IS NULL
 		          AND EXISTS (
 		              SELECT 1
 		              FROM messages m

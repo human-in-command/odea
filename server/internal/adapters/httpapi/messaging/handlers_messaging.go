@@ -350,11 +350,15 @@ func summarizeMyRequest(list []domain.RequestStatus, viewerUserID, agentID int64
 	statuses := httpx.RequestStatusesToJSONForViewer(list, viewerUserID, agentsMap)
 	openCount := 0
 	anyStarted := false
+	allClosedWithoutAnswer := len(list) > 0
 	var mine *domain.RequestStatus
 	for i := range list {
 		rs := list[i]
-		if rs.DoneAt == nil {
+		if rs.IsOpen() {
 			openCount++
+		}
+		if rs.DoneAt != nil || rs.ClosedAt == nil {
+			allClosedWithoutAnswer = false
 		}
 		if rs.StartedAt != nil {
 			anyStarted = true
@@ -374,6 +378,8 @@ func summarizeMyRequest(list []domain.RequestStatus, viewerUserID, agentID int64
 		} else {
 			overallState = domain.WelcomeRequestStatePending
 		}
+	} else if allClosedWithoutAnswer {
+		overallState = domain.WelcomeRequestStateClosedWithoutAnswer
 	}
 	summary := myRequestSummaryJSON{
 		Statuses:   statuses,

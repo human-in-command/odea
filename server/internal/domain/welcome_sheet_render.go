@@ -513,6 +513,8 @@ func welcomeRequestStateLabel(st string) string {
 		return "received, not started"
 	case "en_cours", "in_progress":
 		return "in progress"
+	case "closed_without_answer":
+		return "closed without answer"
 	default:
 		return st
 	}

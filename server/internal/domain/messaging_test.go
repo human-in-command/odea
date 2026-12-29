@@ -53,6 +53,23 @@ func TestValidateRequestTransition(t *testing.T) {
 		t.Fatalf("done -> in_progress: err = %v, want CodeAlreadyDone", err)
 	}
 
+	closedWithoutAnswer := RequestStatus{
+		ID: 1, MessageID: 10, AgentID: 2,
+		ClosedAt: &now, ClosedCause: RequestClosedCauseLeftThread,
+	}
+	if _, _, err := ValidateRequestTransition(closedWithoutAnswer, "in_progress", "", nil); err == nil || err.Code != apiv3.CodeAlreadyDone {
+		t.Fatalf("closed_without_answer -> in_progress: err = %v, want CodeAlreadyDone", err)
+	}
+	if got := closedWithoutAnswer.State(); got != RequestStateClosedWithoutAnswer {
+		t.Fatalf("closedWithoutAnswer.State() = %q, want %q", got, RequestStateClosedWithoutAnswer)
+	}
+	if closedWithoutAnswer.IsOpen() {
+		t.Fatal("closedWithoutAnswer.IsOpen() = true, want false")
+	}
+	if !pending.IsOpen() || !inProgress.IsOpen() || done.IsOpen() {
+		t.Fatalf("IsOpen() mismatch: pending=%v inProgress=%v done=%v", pending.IsOpen(), inProgress.IsOpen(), done.IsOpen())
+	}
+
 	// Invalid target state.
 	if _, _, err := ValidateRequestTransition(pending, "cancelled", "", nil); err == nil || !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("invalid state: err = %v, want ErrInvalidInput", err)
@@ -62,6 +79,23 @@ func TestValidateRequestTransition(t *testing.T) {
 	zero := 0
 	if _, _, err := ValidateRequestTransition(pending, "in_progress", "", &zero); err == nil || !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("zero eta: err = %v, want ErrInvalidInput", err)
+	}
+}
+
+func TestRequestClosedCauses(t *testing.T) {
+	causes := AllRequestClosedCauses()
+	if len(causes) != 2 {
+		t.Fatalf("len(AllRequestClosedCauses()) = %d, want 2", len(causes))
+	}
+	for _, c := range causes {
+		if !c.Valid() {
+			t.Fatalf("%q.Valid() = false, want true", c)
+		}
+	}
+	for _, bad := range []RequestClosedCause{"", "other"} {
+		if bad.Valid() {
+			t.Fatalf("%q.Valid() = true, want false", bad)
+		}
 	}
 }
 

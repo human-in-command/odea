@@ -64,6 +64,7 @@ func countWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int
 		WHERE rs.agent_id = $1
 		  AND (rs.session_id IS NULL OR rs.session_id = $2)
 		  AND rs.done_at IS NULL
+		  AND rs.closed_at IS NULL
 		  AND m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
@@ -108,6 +109,7 @@ func loadWelcomeRequests(ctx context.Context, q Querier, crypto contentCrypto, a
 		WHERE rs.agent_id = $1
 		  AND (rs.session_id IS NULL OR rs.session_id = $2)
 		  AND rs.done_at IS NULL
+		  AND rs.closed_at IS NULL
 		  AND m.kind = 'request'
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL

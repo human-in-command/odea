@@ -176,7 +176,7 @@ func answerQuestionInTx(ctx context.Context, tx pgx.Tx, params uiports.AnswerUIQ
 	if _, err := tx.Exec(ctx, `
 		UPDATE request_statuses
 		SET done_at = $1, result = $2, answer_options = $3, answer_text = $4, content_key_id = $5, answered_at = $1
-		WHERE id = $6 AND done_at IS NULL AND left_at IS NULL
+		WHERE id = $6 AND done_at IS NULL AND closed_at IS NULL AND left_at IS NULL
 	`, params.Now, sealedStatus.result, params.OptionsJSON, sealedStatus.answerText, sealedStatus.keyID, statusID); err != nil {
 		return uiports.AnswerUIQuestionOutcome{}, fmt.Errorf("update request status %d: %w", statusID, err)
 	}
@@ -210,19 +210,20 @@ func lockHumanRecipientStatusInTx(ctx context.Context, tx pgx.Tx, requestID, hum
 	var (
 		statusID   int64
 		doneAt     *time.Time
+		closedAt   *time.Time
 		answeredAt *time.Time
 		leftAt     *time.Time
 		agentType  string
 	)
 	err := tx.QueryRow(ctx, `
-		SELECT rs.id, rs.done_at, rs.answered_at, rs.left_at, a.agent_type
+		SELECT rs.id, rs.done_at, rs.closed_at, rs.answered_at, rs.left_at, a.agent_type
 		FROM request_statuses rs
 		JOIN agents a ON a.id = rs.agent_id
 		WHERE rs.message_id = $1 AND rs.agent_id = $2
 		ORDER BY rs.id ASC
 		LIMIT 1
 		FOR UPDATE OF rs
-	`, requestID, humanAgentID).Scan(&statusID, &doneAt, &answeredAt, &leftAt, &agentType)
+	`, requestID, humanAgentID).Scan(&statusID, &doneAt, &closedAt, &answeredAt, &leftAt, &agentType)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, uiports.AnswerUIQuestionOutcome{NotRecipient: true}, nil
@@ -232,7 +233,7 @@ func lockHumanRecipientStatusInTx(ctx context.Context, tx pgx.Tx, requestID, hum
 	if !domain.IsHumanAgentType(agentType) || leftAt != nil {
 		return 0, uiports.AnswerUIQuestionOutcome{NotRecipient: true}, nil
 	}
-	if doneAt != nil || answeredAt != nil {
+	if doneAt != nil || closedAt != nil || answeredAt != nil {
 		return 0, uiports.AnswerUIQuestionOutcome{AlreadyResolved: true}, nil
 	}
 	return statusID, uiports.AnswerUIQuestionOutcome{}, nil
@@ -263,6 +264,7 @@ func settleQuestionOnAnswerInTx(ctx context.Context, tx pgx.Tx, mode apiv3.Quest
 				WHERE rs.message_id = $1
 				  AND a.agent_type IN ('human', 'guest')
 				  AND rs.done_at IS NULL
+				  AND rs.closed_at IS NULL
 				  AND rs.left_at IS NULL
 			)
 		`, params.RequestID).Scan(&stillWaiting); err != nil {
@@ -345,7 +347,7 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQu
 	if _, err := tx.Exec(ctx, `
 		UPDATE request_statuses
 		SET done_at = $1, result = $2, content_key_id = $3
-		WHERE id = $4 AND done_at IS NULL AND left_at IS NULL
+		WHERE id = $4 AND done_at IS NULL AND closed_at IS NULL AND left_at IS NULL
 	`, params.Now, sealedStatus.result, sealedStatus.keyID, statusID); err != nil {
 		return none, fmt.Errorf("resolve request status %d: %w", statusID, err)
 	}

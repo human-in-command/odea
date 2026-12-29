@@ -105,6 +105,7 @@ func lockOpenQuestionsForLeavingAgent(
 		  AND m.answered_at IS NULL
 		  AND rs.agent_id = $2
 		  AND rs.done_at IS NULL
+		  AND rs.closed_at IS NULL
 		  AND rs.left_at IS NULL
 		  AND a.agent_type IN ('human', 'guest')
 		ORDER BY m.id ASC
@@ -172,7 +173,7 @@ func unblockQuestionsOnLeave(
 		if _, err := querier.Exec(ctx, `
 			UPDATE request_statuses
 			SET left_at = $1, done_at = $1, result = $2, content_key_id = $3
-			WHERE id = $4 AND done_at IS NULL AND left_at IS NULL
+			WHERE id = $4 AND done_at IS NULL AND closed_at IS NULL AND left_at IS NULL
 		`, now, sealedLeave.result, sealedLeave.keyID, target.statusID); err != nil {
 			return nil, fmt.Errorf("mark left on request status %d: %w", target.statusID, err)
 		}

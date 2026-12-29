@@ -3252,6 +3252,9 @@ export interface Apiv3RequestAnswer {
   options: number[] | null;
 }
 
+/** Go: odea/shared/apiv3.RequestClosedCause */
+export type Apiv3RequestClosedCause = 'left_thread' | 'session_ended';
+
 /** Go: odea/shared/apiv3.RequestDetailResponse */
 export interface Apiv3RequestDetailResponse {
   answer: Apiv3RequestAnswer | null;
@@ -3278,6 +3281,8 @@ export interface Apiv3RequestDetailStatus {
   answer_options?: number[];
   answer_text?: string;
   answered_at?: string;
+  closed_at?: string;
+  closed_cause?: Apiv3RequestClosedCause;
   done_at: string | null;
   eta_minutes: number | null;
   left_at?: string;
@@ -3317,6 +3322,8 @@ export interface Apiv3RequestStatus {
   started_at: string | null;
   eta_minutes: number | null;
   done_at: string | null;
+  closed_at?: string;
+  closed_cause?: Apiv3RequestClosedCause;
   result: string | null;
   answer_options?: number[];
   answer_text?: string;
@@ -4755,7 +4762,7 @@ export interface Apiv3WelcomeRequestItem {
 }
 
 /** Go: odea/shared/apiv3.WelcomeRequestState */
-export type Apiv3WelcomeRequestState = 'done' | 'in_progress' | 'pending' | 'received';
+export type Apiv3WelcomeRequestState = 'closed_without_answer' | 'done' | 'in_progress' | 'pending' | 'received';
 
 /** Go: odea/shared/apiv3.WelcomeRequestThread */
 export interface Apiv3WelcomeRequestThread {

@@ -403,6 +403,7 @@ func transferHandoffRequestStatuses(ctx context.Context, q Querier, predAgentID,
 		WHERE rs.agent_id = $4
 		  AND rs.session_id IS NULL
 		  AND rs.done_at IS NULL
+		  AND rs.closed_at IS NULL
 		  AND rs.message_id IN (
 		      SELECT m.id FROM messages m
 		      JOIN threads t ON t.id = m.thread_id
@@ -440,6 +441,7 @@ func transferHandoffRequestStatuses(ctx context.Context, q Querier, predAgentID,
 		WHERE rs.agent_id = $4
 		  AND rs.session_id IS NULL
 		  AND rs.done_at IS NULL
+		  AND rs.closed_at IS NULL
 		  AND rs.message_id IN (
 		      SELECT m.id FROM messages m
 		      JOIN threads t ON t.id = m.thread_id

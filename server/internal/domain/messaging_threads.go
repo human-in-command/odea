@@ -194,6 +194,13 @@ func ValidateRequestTransition(current RequestStatus, targetState, result string
 			"No further status updates are allowed once a request is done.",
 		)
 	}
+	if current.ClosedAt != nil {
+		return "", "", Conflict(
+			apiv3.CodeAlreadyDone,
+			"This request is already closed without an answer.",
+			"No further status updates are allowed once a request is closed.",
+		)
+	}
 	if etaMinutes != nil && *etaMinutes <= 0 {
 		return "", "", InvalidInput(
 			apiv3.CodeInvalidField,

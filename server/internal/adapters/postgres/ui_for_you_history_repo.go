@@ -65,7 +65,7 @@ var forYouHistoryRowsSQL = `
 		LIMIT 1
 	) correction ON TRUE
 	WHERE m.id = ANY($2::bigint[]) AND ` + forYouHistoryWhereSQL + `
-	ORDER BY m.id DESC, (rs.done_at IS NULL) DESC, ta.id ASC`
+	ORDER BY m.id DESC, (rs.done_at IS NULL AND rs.closed_at IS NULL) DESC, ta.id ASC`
 
 // ListForYouHistoryKeys implements uiports.UIForYouHistoryRepository.
 func (r *UIRepo) ListForYouHistoryKeys(ctx context.Context, userID, from int64, newer bool, limit int) ([]uiports.UIForYouHistoryKey, error) {
