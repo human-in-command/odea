@@ -332,7 +332,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 		t.Fatalf("create child2Agent: %v", err)
 	}
 	child2Sess, err := sessionRepo.CreateSession(ctx, domain.Session{
-		AgentID: child2Agent.ID, Code: "co002", Adapter: "claude-code", WakeMode: "push", StartedAt: startedAt, Model: "claude-sonnet-4-6",
+		AgentID: child2Agent.ID, Code: "co002", Adapter: "claude-code", WakeMode: "push", StartedAt: startedAt,
 	})
 	if err != nil {
 		t.Fatalf("create child2Sess: %v", err)
@@ -366,7 +366,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	`, domain.ActionTypeSessionSpawn, child2Sess.ID, thread2ID, parentSucc.ID, spawnParams, startedAt).Scan(&spawn2ActID); err != nil {
 		t.Fatalf("insert spawn2 action: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE sessions SET spawn_action_id = $2 WHERE id = $1`, child2Sess.ID, spawn2ActID); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET spawn_action_id = $2, model = 'claude-sonnet-4-6' WHERE id = $1`, child2Sess.ID, spawn2ActID); err != nil {
 		t.Fatalf("link spawn2_action_id: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
