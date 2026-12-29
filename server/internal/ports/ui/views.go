@@ -64,6 +64,8 @@ type UIPendingRequest struct {
 	ProjectName string
 	ColorSlot   *int
 	ColorHex    string
+	AnswerMode  domain.QuestionAnswerMode
+	AnswerState *domain.QuestionAnswerState
 }
 
 // UIProjectAlert represents an unresolved project sheet alert.

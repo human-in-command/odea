@@ -101,6 +101,7 @@ const (
 	AutoAnswerReasonForeignAuthor    AutoAnswerReason = "foreign_author"
 	AutoAnswerReasonSharedThread     AutoAnswerReason = "shared_thread"
 	AutoAnswerReasonSeveralHumans    AutoAnswerReason = "several_humans"
+	AutoAnswerReasonEachAnswers      AutoAnswerReason = "each_answers"
 	AutoAnswerReasonHeld             AutoAnswerReason = "held"
 	AutoAnswerReasonOff              AutoAnswerReason = "off"
 	AutoAnswerReasonBeforeSetting    AutoAnswerReason = "before_setting"
@@ -112,7 +113,7 @@ func AllAutoAnswerReasons() []AutoAnswerReason {
 	return []AutoAnswerReason{
 		AutoAnswerReasonNoOptions, AutoAnswerReasonNoRecommendation, AutoAnswerReasonNoConfidence,
 		AutoAnswerReasonStakes, AutoAnswerReasonForeignAuthor, AutoAnswerReasonSharedThread,
-		AutoAnswerReasonSeveralHumans, AutoAnswerReasonHeld, AutoAnswerReasonOff,
+		AutoAnswerReasonSeveralHumans, AutoAnswerReasonEachAnswers, AutoAnswerReasonHeld, AutoAnswerReasonOff,
 		AutoAnswerReasonBeforeSetting, AutoAnswerReasonBelowThreshold,
 	}
 }

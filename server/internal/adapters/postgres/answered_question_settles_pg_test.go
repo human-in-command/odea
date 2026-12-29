@@ -73,11 +73,12 @@ func TestAnsweredQuestionSettlesForEveryRecipient(t *testing.T) {
 	}
 
 	answerAt := now.Add(time.Hour)
-	_, resolved, err := uiRepo.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
+	outcome, err := uiRepo.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
 		RequestID:      question,
 		ThreadID:       thread,
 		ThreadTeamID:   &teamID,
 		HumanAgentID:   humanB,
+		UserID:         userB,
 		OptionsJSON:    []byte(`[0]`),
 		MessageContent: "Yes",
 		ResultSummary:  "Yes",
@@ -86,7 +87,7 @@ func TestAnsweredQuestionSettlesForEveryRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatalf("answer by B: %v", err)
 	}
-	if resolved {
+	if outcome.AlreadyResolved {
 		t.Fatalf("answer by B reported already resolved on an open question")
 	}
 
@@ -134,11 +135,12 @@ func TestAnsweredQuestionSettlesForEveryRecipient(t *testing.T) {
 		t.Fatalf("agent recipient row was closed by a person's answer, want it open")
 	}
 
-	_, resolved, err = uiRepo.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
+	outcome, err = uiRepo.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
 		RequestID:      question,
 		ThreadID:       thread,
 		ThreadTeamID:   &teamID,
 		HumanAgentID:   humanA,
+		UserID:         userA,
 		OptionsJSON:    []byte(`[1]`),
 		MessageContent: "No",
 		ResultSummary:  "No",
@@ -147,7 +149,7 @@ func TestAnsweredQuestionSettlesForEveryRecipient(t *testing.T) {
 	if err != nil {
 		t.Fatalf("late answer by A: %v", err)
 	}
-	if !resolved {
+	if !outcome.AlreadyResolved {
 		t.Fatalf("late answer by A was accepted, want already resolved")
 	}
 }

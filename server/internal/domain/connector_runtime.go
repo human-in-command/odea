@@ -241,6 +241,7 @@ type DeliveryItem struct {
 	ReplyTo                int64
 	ReplyFile              *ReplyFile
 	AnsweredRequest        bool
+	AnswerProgress         *apiv3.DeliveryAnswerProgress
 	CarriesAnswer          bool
 	BreadcrumbKind         string
 	// Quiet items wait for another one before they are delivered (IsQuietSystemEvent).

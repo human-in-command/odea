@@ -1537,7 +1537,7 @@
      "thread": 35,
      "option": [],
      "recommend": null,
-     "to": "thomas@host",
+     "to": ["thomas@host"],
      "summary": null
     },
     "body": "Emma ?",

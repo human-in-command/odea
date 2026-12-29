@@ -3,6 +3,8 @@ package ui
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // UIQuestionActionRow holds the question message and parent thread metadata
@@ -13,6 +15,7 @@ type UIQuestionActionRow struct {
 	ThreadOwnerUserID *int64
 	ThreadTeamID      *int64
 	Kind              string
+	AnswerMode        domain.QuestionAnswerMode
 	AnsweredAt        *time.Time
 	WithdrawnAt       *time.Time
 	RawOptions        []byte
@@ -25,6 +28,7 @@ type AnswerUIQuestionTxParams struct {
 	ThreadOwnerUserID *int64
 	ThreadTeamID      *int64
 	HumanAgentID      int64
+	UserID            int64
 	OptionsJSON       []byte
 	AnswerText        *string
 	MessageContent    string
@@ -49,8 +53,9 @@ type CloseUIQuestionTxParams struct {
 type UIQuestionsRepository interface {
 	GetUIQuestionForAction(ctx context.Context, userID, requestID int64) (UIQuestionActionRow, error)
 	ResolveHumanRecipientForRequest(ctx context.Context, userID, requestID int64) (int64, string, error)
-	AnswerUIQuestionTx(ctx context.Context, params AnswerUIQuestionTxParams) (int64, bool, error)
-	CloseUIQuestionTx(ctx context.Context, params CloseUIQuestionTxParams) (int64, bool, error)
+	GetHumanRecipientForRequest(ctx context.Context, userID, requestID int64) (domain.QuestionRecipientFact, error)
+	AnswerUIQuestionTx(ctx context.Context, params AnswerUIQuestionTxParams) (AnswerUIQuestionOutcome, error)
+	CloseUIQuestionTx(ctx context.Context, params CloseUIQuestionTxParams) (CloseUIQuestionOutcome, error)
 }
 
 // SetQuestionReminderParams holds the parameters for SetQuestionReminderTx.

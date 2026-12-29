@@ -59,6 +59,10 @@ type RequestStatus struct {
 	ETAMinutes       *int                `json:"eta_minutes"`
 	DoneAt           *string             `json:"done_at"`
 	Result           *string             `json:"result"`
+	AnswerOptions    []int               `json:"answer_options,omitempty"`
+	AnswerText       *string             `json:"answer_text,omitempty"`
+	AnsweredAt       *string             `json:"answered_at,omitempty"`
+	LeftAt           *string             `json:"left_at,omitempty"`
 	Ref              *string             `json:"ref,omitempty"`
 	PublicNameSource *string             `json:"public_name_source,omitempty"`
 	OwnerDisplayName *string             `json:"owner_display_name,omitempty"`
@@ -67,13 +71,14 @@ type RequestStatus struct {
 
 // MessageRequest is the request metadata attached to a posted message.
 type MessageRequest struct {
-	Statuses     []RequestStatus   `json:"statuses"`
-	Recipients   []RequestStatus   `json:"recipients"`
-	Open         int               `json:"open"`
-	Text         string            `json:"text"`
-	Options      json.RawMessage   `json:"options,omitempty"`
-	Recommended  *int              `json:"recommended,omitempty"`
-	Announcement *AnnouncementOpen `json:"announcement,omitempty"`
+	Statuses     []RequestStatus    `json:"statuses"`
+	Recipients   []RequestStatus    `json:"recipients"`
+	Open         int                `json:"open"`
+	Text         string             `json:"text"`
+	AnswerMode   QuestionAnswerMode `json:"answer_mode,omitempty"`
+	Options      json.RawMessage    `json:"options,omitempty"`
+	Recommended  *int               `json:"recommended,omitempty"`
+	Announcement *AnnouncementOpen  `json:"announcement,omitempty"`
 }
 
 // Withdrawal describes a request withdrawal.
@@ -217,14 +222,18 @@ type RequestRemoval struct {
 
 // RequestDetailStatus is one recipient status entry inside RequestDetailResponse.
 type RequestDetailStatus struct {
-	DoneAt     *string             `json:"done_at"`
-	EtaMinutes *int                `json:"eta_minutes"`
-	Line       string              `json:"line"`
-	ReceivedAt *string             `json:"received_at"`
-	Recipient  string              `json:"recipient"`
-	Result     *string             `json:"result"`
-	StartedAt  *string             `json:"started_at"`
-	State      WelcomeRequestState `json:"state"`
+	AnswerOptions []int               `json:"answer_options,omitempty"`
+	AnswerText    *string             `json:"answer_text,omitempty"`
+	AnsweredAt    *string             `json:"answered_at,omitempty"`
+	DoneAt        *string             `json:"done_at"`
+	EtaMinutes    *int                `json:"eta_minutes"`
+	LeftAt        *string             `json:"left_at,omitempty"`
+	Line          string              `json:"line"`
+	ReceivedAt    *string             `json:"received_at"`
+	Recipient     string              `json:"recipient"`
+	Result        *string             `json:"result"`
+	StartedAt     *string             `json:"started_at"`
+	State         WelcomeRequestState `json:"state"`
 }
 
 // RequestStatuses lists recipients both as statuses and as recipients.
@@ -237,19 +246,21 @@ type RequestStatuses struct {
 
 // RequestDetailResponse is returned by GET /api/v3/requests/{message_id}.
 type RequestDetailResponse struct {
-	Answer      *RequestAnswer   `json:"answer"`
-	Author      *RequestIdentity `json:"author"`
-	Confidences []int            `json:"confidences,omitempty"`
-	Content     string           `json:"content"`
-	CreatedAt   string           `json:"created_at"`
-	ID          int64            `json:"id"`
-	Options     []string         `json:"options"`
-	Recommended *int             `json:"recommended"`
-	Removal     *RequestRemoval  `json:"removal"`
-	Request     RequestStatuses  `json:"request"`
-	Stakes      CardStakes       `json:"stakes,omitempty"`
-	Summary     *string          `json:"summary"`
-	Text        string           `json:"text"`
-	Thread      RequestThread    `json:"thread"`
-	ThreadID    int64            `json:"thread_id"`
+	Answer      *RequestAnswer       `json:"answer"`
+	AnswerMode  QuestionAnswerMode   `json:"answer_mode,omitempty"`
+	AnswerState *QuestionAnswerState `json:"answer_state,omitempty"`
+	Author      *RequestIdentity     `json:"author"`
+	Confidences []int                `json:"confidences,omitempty"`
+	Content     string               `json:"content"`
+	CreatedAt   string               `json:"created_at"`
+	ID          int64                `json:"id"`
+	Options     []string             `json:"options"`
+	Recommended *int                 `json:"recommended"`
+	Removal     *RequestRemoval      `json:"removal"`
+	Request     RequestStatuses      `json:"request"`
+	Stakes      CardStakes           `json:"stakes,omitempty"`
+	Summary     *string              `json:"summary"`
+	Text        string               `json:"text"`
+	Thread      RequestThread        `json:"thread"`
+	ThreadID    int64                `json:"thread_id"`
 }

@@ -234,6 +234,7 @@ type PostMessageInput struct {
 	RequestRecipients []string
 	Question          bool
 	Announcement      bool
+	AnswerMode        string
 	Options           []string
 	Recommended       *int
 	Confidence        *string

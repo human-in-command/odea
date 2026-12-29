@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ type stubFixedClock struct {
 func (c stubFixedClock) Now() time.Time { return c.now }
 
 type stubLifecycleLeaveRepo struct {
+	unblocked []domain.QuestionUnblocked
 	messagingports.ThreadQueryRepository
 	messagingports.ThreadWriteRepository
 	messagingports.ThreadLifecycleRepository
@@ -118,6 +120,9 @@ func (r *stubLifecycleLeaveRepo) CreateDecision(_ context.Context, d domain.Deci
 }
 func (r *stubLifecycleLeaveRepo) RemoveParticipant(context.Context, int64, int64, *int64) (int64, error) {
 	return 1, nil
+}
+func (r *stubLifecycleLeaveRepo) UnblockQuestionsOnParticipantLeave(context.Context, int64, int64, *int64, time.Time) ([]domain.QuestionUnblocked, error) {
+	return r.unblocked, nil
 }
 func (r *stubLifecycleLeaveRepo) TransferThreadCreator(_ context.Context, _ int64, newAgentID int64, newSessionID *int64) error {
 	r.transferredTo = newAgentID
@@ -235,5 +240,30 @@ func TestLeaveThreadTransfersCreatorAndClearsMandateViaThreadPort(t *testing.T) 
 	}
 	if repo.mandateClearedID != 200 || !res.MandateLifted {
 		t.Fatalf("ClearThreadMandate = %d, MandateLifted = %v, want (200, true)", repo.mandateClearedID, res.MandateLifted)
+	}
+}
+
+func TestLeaveThreadTellsTheAgentWhichQuestionsItUnblocks(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	ownerID := int64(7)
+	session := int64(5)
+	repo := &stubLifecycleLeaveRepo{
+		thread: domain.Thread{ID: 300, Subject: "Ask", State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &ownerID, CreatedBy: 22},
+		participants: []domain.ThreadParticipant{
+			{ID: 1, ThreadID: 300, AgentID: 11, SessionID: &session, Role: string(domain.ParticipantRoleMember), OwnerUserID: ownerID, AgentName: "op"},
+			{ID: 2, ThreadID: 300, AgentID: 22, Role: string(domain.ParticipantRoleCreator), OwnerUserID: ownerID, AgentName: "a", MachineName: "m"},
+		},
+		unblocked: []domain.QuestionUnblocked{{RequestID: 41, Settled: true, AnsweredCount: 1, ExpectedCount: 1}},
+	}
+	svc := newLifecycleLeaveTestService(repo, now)
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: 5, AgentName: "op", MachineName: "m"}
+
+	if _, err := svc.LeaveThread(context.Background(), actor, 300, "done here"); err != nil {
+		t.Fatalf("LeaveThread: %v", err)
+	}
+	line := repo.createdMessages[len(repo.createdMessages)-1]
+	if !strings.Contains(line.Content, "Question #41 unblocked") || !domain.CarriesSystemAnswer(line.Event, []byte(line.EventData)) {
+		t.Fatalf("left line = %q %s", line.Content, line.EventData)
 	}
 }

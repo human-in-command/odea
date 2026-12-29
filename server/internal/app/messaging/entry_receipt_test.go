@@ -139,6 +139,9 @@ func (r *stubEntryReceiptRepo) RemoveParticipant(_ context.Context, threadID, ag
 	r.participants = kept
 	return removed, nil
 }
+func (r *stubEntryReceiptRepo) UnblockQuestionsOnParticipantLeave(context.Context, int64, int64, *int64, time.Time) ([]domain.QuestionUnblocked, error) {
+	return nil, nil
+}
 func (r *stubEntryReceiptRepo) GetThreadMaxMessageID(_ context.Context, threadID int64) (int64, error) {
 	var maxID int64
 	for _, m := range r.messages {

@@ -76,6 +76,7 @@ func decodeQuestionClosedEvent(raw json.RawMessage, content, causedBy string) (Q
 		By        string    `json:"by"`
 		RequestID int64     `json:"request_id"`
 		Who       string    `json:"who"`
+		Unblocked []int64   `json:"unblocked_questions"`
 	}
 	if !isEmptyJSON(raw) {
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -89,6 +90,8 @@ func decodeQuestionClosedEvent(raw json.RawMessage, content, causedBy string) (Q
 	ev := QuestionClosedEvent{
 		Actor:     resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
 		RequestID: reqID,
+
+		UnblockedQuestions: r.Unblocked,
 	}
 	if ev.Actor.Name == "" {
 		if id, who, ok := eventlegacy.ParseQuestionClosedLine(content); ok {

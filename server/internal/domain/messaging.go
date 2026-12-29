@@ -318,6 +318,7 @@ type Message struct {
 	Display              string
 	Options              []byte
 	Recommended          *int
+	AnswerMode           apiv3.QuestionAnswerMode
 	Confidences          []int
 	Stakes               apiv3.CardStakes
 	ProjectFromSession   bool
@@ -493,6 +494,10 @@ type RequestStatus struct {
 	ETAMinutes      *int
 	DoneAt          *time.Time
 	Result          string
+	AnswerOptions   []int
+	AnswerText      *string
+	AnsweredAt      *time.Time
+	LeftAt          *time.Time
 }
 
 func (rs RequestStatus) State() string {

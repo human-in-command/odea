@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 func (r *UIRepo) GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (uiports.UIForYouData, error) {
@@ -43,13 +44,14 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 	}
 	defer rows.Close()
 
-	var (
-		agentReplied    bool
-		foreignReqs     []forYouPendingReqMeta
-		foreignAgentIDs []int64
-	)
+	state := forYouMainScanState{
+		out:             &out,
+		answeredAtByMsg: make(map[int64]*time.Time),
+		recipientsByMsg: make(map[int64][]domain.QuestionRecipientFact),
+	}
+	var agentReplied bool
 	for rows.Next() {
-		replied, err := r.appendForYouMainRow(rows, userID, now, &out, &foreignReqs, &foreignAgentIDs)
+		replied, err := r.appendForYouMainRow(rows, userID, now, &state)
 		if err != nil {
 			return uiports.UIForYouData{}, err
 		}
@@ -71,15 +73,24 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 		out.Guide = guide
 	}
 
-	r.applyForYouPublicRequestNames(ctx, out.PendingRequests, foreignReqs, foreignAgentIDs, userID, now)
+	r.applyForYouPublicRequestNames(ctx, out.PendingRequests, state.foreignReqs, state.foreignAgentIDs, userID, now)
+	applyForYouQuestionAnswerStates(out.PendingRequests, state.answeredAtByMsg, state.recipientsByMsg)
 	visible := out.PendingRequests[:0]
-	for _, q := range out.PendingRequests {
-		if domain.ReminderRankAt(q.RemindAt, now) != domain.ReminderRankHidden {
-			visible = append(visible, q)
+	for _, req := range out.PendingRequests {
+		if domain.ReminderRankAt(req.RemindAt, now) != domain.ReminderRankHidden {
+			visible = append(visible, req)
 		}
 	}
 	out.PendingRequests = visible
 	return out, nil
+}
+
+type forYouMainScanState struct {
+	out             *uiports.UIForYouData
+	foreignReqs     []forYouPendingReqMeta
+	foreignAgentIDs []int64
+	answeredAtByMsg map[int64]*time.Time
+	recipientsByMsg map[int64][]domain.QuestionRecipientFact
 }
 
 type forYouMainScanRow struct {
@@ -99,9 +110,7 @@ func (r *UIRepo) appendForYouMainRow(
 	rows pgx.Rows,
 	userID int64,
 	now time.Time,
-	out *uiports.UIForYouData,
-	foreignReqs *[]forYouPendingReqMeta,
-	foreignAgentIDs *[]int64,
+	state *forYouMainScanState,
 ) (bool, error) {
 	var row forYouMainScanRow
 	if err := rows.Scan(
@@ -114,11 +123,14 @@ func (r *UIRepo) appendForYouMainRow(
 	); err != nil {
 		return false, fmt.Errorf("scan for you row: %w", err)
 	}
+	out := state.out
 	switch row.section {
 	case "guide_replied":
 		return row.b1, nil
 	case "request":
-		return false, appendForYouMainRequest(row, userID, out, foreignReqs, foreignAgentIDs)
+		return false, appendForYouMainRequest(row, userID, state)
+	case "request_recipient":
+		appendForYouMainRequestRecipient(row, state.recipientsByMsg)
 	case "enrollment":
 		out.PendingEnrollments = append(out.PendingEnrollments, domain.Enrollment{
 			ID:              row.id1,
@@ -180,9 +192,7 @@ func (r *UIRepo) appendForYouMainRow(
 func appendForYouMainRequest(
 	row forYouMainScanRow,
 	userID int64,
-	out *uiports.UIForYouData,
-	foreignReqs *[]forYouPendingReqMeta,
-	foreignAgentIDs *[]int64,
+	state *forYouMainScanState,
 ) error {
 	confs, err := decodeCardInts(row.j2)
 	if err != nil {
@@ -192,6 +202,10 @@ func appendForYouMainRequest(
 	content := strings.Trim(derefText(row.s8), " ")
 	if content == "" {
 		content = strings.Trim(derefText(row.s9), " ")
+	}
+	mode := apiv3.QuestionAnswerModeAny
+	if row.b3 {
+		mode = apiv3.QuestionAnswerModeEach
 	}
 	item := uiports.UIPendingRequest{
 		MessageID:         row.id1,
@@ -216,18 +230,22 @@ func appendForYouMainRequest(
 		ProjectName:       derefText(row.s12),
 		ColorSlot:         row.i3,
 		ColorHex:          derefText(row.s13),
+		AnswerMode:        mode,
+	}
+	if row.ts5 != nil {
+		state.answeredAtByMsg[row.id1] = row.ts5
 	}
 	if row.id3 > 0 && row.id4 > 0 && row.id4 != userID && !row.b1 && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {
-		*foreignReqs = append(*foreignReqs, forYouPendingReqMeta{
-			idx:       len(out.PendingRequests),
+		state.foreignReqs = append(state.foreignReqs, forYouPendingReqMeta{
+			idx:       len(state.out.PendingRequests),
 			agentID:   row.id3,
 			teamID:    row.opt1,
 			agentType: authorType,
 			ownerName: derefText(row.s3),
 		})
-		*foreignAgentIDs = append(*foreignAgentIDs, row.id3)
+		state.foreignAgentIDs = append(state.foreignAgentIDs, row.id3)
 	}
-	out.PendingRequests = append(out.PendingRequests, item)
+	state.out.PendingRequests = append(state.out.PendingRequests, item)
 	return nil
 }
 

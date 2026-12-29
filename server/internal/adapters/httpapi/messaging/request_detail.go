@@ -36,6 +36,7 @@ type requestRow struct {
 	summary         *string
 	optionsRaw      []byte
 	recommended     *int
+	answerMode      apiv3.QuestionAnswerMode
 	answerOptsRaw   []byte
 	answerText      *string
 	answeredAt      *time.Time
@@ -91,12 +92,12 @@ func (h *Handler) HandleGetRequest(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	statuses, statusAgentIDs, err := h.loadRequestStatuses(r.Context(), messageID)
+	statuses, statusAgentIDs, recipientFacts, err := h.loadRequestStatuses(r.Context(), messageID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	detail := buildRequestDetail(actor, messageID, row, statuses)
+	detail := buildRequestDetail(actor, messageID, row, statuses, recipientFacts)
 	namer := h.reads().AgentNamerFor(r.Context(), actor.UserID, requestAgentIDs(row, statusAgentIDs)...)
 	httpx.WriteJSON(w, http.StatusOK, maskRequestDetail(detail, row.authorID, row.answeredByID, statusAgentIDs, namer))
 }
@@ -124,6 +125,7 @@ func (h *Handler) loadRequestRow(ctx context.Context, messageID int64) (requestR
 		summary:         raw.Summary,
 		optionsRaw:      raw.OptionsRaw,
 		recommended:     raw.Recommended,
+		answerMode:      raw.AnswerMode,
 		answerOptsRaw:   raw.AnswerOptsRaw,
 		answerText:      raw.AnswerText,
 		answeredAt:      raw.AnsweredAt,
@@ -164,14 +166,15 @@ func (h *Handler) checkRequestReadable(ctx context.Context, actor domain.Actor, 
 	return nil
 }
 
-func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (requestStatusesResponse, []int64, error) {
+func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (requestStatusesResponse, []int64, []domain.QuestionRecipientFact, error) {
 	out := requestStatusesResponse{Statuses: []requestStatusResponse{}}
 	rows, err := h.deps.Messaging.ListRequestStatusRows(ctx, messageID)
 	if err != nil {
-		return out, nil, err
+		return out, nil, nil, err
 	}
 	lines := make([]string, 0, len(rows))
 	agentIDs := make([]int64, 0, len(rows))
+	facts := make([]domain.QuestionRecipientFact, 0, len(rows))
 	for _, r := range rows {
 		state := requestRecipientState(r.ReceivedAt, r.StartedAt, r.DoneAt)
 		if state != "done" {
@@ -183,21 +186,50 @@ func (h *Handler) loadRequestStatuses(ctx context.Context, messageID int64) (req
 		}
 		line := httpx.FormatRequestStatusLine(recipient, string(state), r.EtaMinutes, r.Result)
 		lines = append(lines, line)
+		var ansOpts []int
+		if len(r.AnswerOptionsRaw) > 0 {
+			_ = json.Unmarshal(r.AnswerOptionsRaw, &ansOpts)
+		}
 		out.Statuses = append(out.Statuses, requestStatusResponse{
-			DoneAt:     httpx.OptionalTimeString(r.DoneAt),
-			EtaMinutes: r.EtaMinutes,
-			Line:       line,
-			ReceivedAt: httpx.OptionalTimeString(r.ReceivedAt),
-			Recipient:  recipient,
-			Result:     r.Result,
-			StartedAt:  httpx.OptionalTimeString(r.StartedAt),
-			State:      state,
+			AnswerOptions: ansOpts,
+			AnswerText:    r.AnswerText,
+			AnsweredAt:    httpx.OptionalTimeString(r.AnsweredAt),
+			DoneAt:        httpx.OptionalTimeString(r.DoneAt),
+			EtaMinutes:    r.EtaMinutes,
+			LeftAt:        httpx.OptionalTimeString(r.LeftAt),
+			Line:          line,
+			ReceivedAt:    httpx.OptionalTimeString(r.ReceivedAt),
+			Recipient:     recipient,
+			Result:        r.Result,
+			StartedAt:     httpx.OptionalTimeString(r.StartedAt),
+			State:         state,
 		})
 		agentIDs = append(agentIDs, r.AgentID)
+		resultStr := ""
+		if r.Result != nil {
+			resultStr = *r.Result
+		}
+		ansText := ""
+		if r.AnswerText != nil {
+			ansText = *r.AnswerText
+		}
+		facts = append(facts, domain.QuestionRecipientFact{
+			AgentID:       r.AgentID,
+			UserID:        r.UserID,
+			AgentName:     r.Name,
+			DisplayName:   r.DisplayName,
+			AgentType:     r.AgentType,
+			DoneAt:        r.DoneAt,
+			Result:        resultStr,
+			AnswerOptions: ansOpts,
+			AnswerText:    ansText,
+			AnsweredAt:    r.AnsweredAt,
+			LeftAt:        r.LeftAt,
+		})
 	}
 	out.Recipients = out.Statuses
 	out.Text = strings.Join(lines, "\n")
-	return out, agentIDs, nil
+	return out, agentIDs, facts, nil
 }
 
 func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.WelcomeRequestState {
@@ -212,9 +244,38 @@ func requestRecipientState(receivedAt, startedAt, doneAt *time.Time) domain.Welc
 	return domain.WelcomeRequestStatePending
 }
 
-func buildRequestDetail(actor domain.Actor, messageID int64, q requestRow, statuses requestStatusesResponse) requestDetailResponse {
+func buildRequestDetail(actor domain.Actor, messageID int64, q requestRow, statuses requestStatusesResponse, recipientFacts []domain.QuestionRecipientFact) requestDetailResponse {
+	var msgAnswerOpts []int
+	if len(q.answerOptsRaw) > 0 {
+		_ = json.Unmarshal(q.answerOptsRaw, &msgAnswerOpts)
+	}
+	msgAnswerText := ""
+	if q.answerText != nil {
+		msgAnswerText = *q.answerText
+	}
+	var answeredByPtr *int64
+	if q.answeredByID > 0 {
+		id := q.answeredByID
+		answeredByPtr = &id
+	}
+	answerState := domain.BuildQuestionAnswerState(
+		q.answerMode,
+		q.answeredAt,
+		answeredByPtr,
+		msgAnswerOpts,
+		msgAnswerText,
+		q.automatic,
+		actor.Kind == domain.ActorOperator,
+		recipientFacts,
+	)
+	var answerMode apiv3.QuestionAnswerMode
+	if q.answerMode == apiv3.QuestionAnswerModeEach || answerState != nil {
+		answerMode = q.answerMode.Effective()
+	}
 	return requestDetailResponse{
 		Answer:      buildRequestAnswer(actor, q),
+		AnswerMode:  answerMode,
+		AnswerState: answerState,
 		Author:      requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole),
 		Confidences: decodeConfidences(q.confidencesRaw),
 		Content:     q.content,

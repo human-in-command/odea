@@ -5,6 +5,7 @@ import (
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
 func (s *Service) GetThreadTeamID(ctx context.Context, threadID int64) (*int64, error) {
@@ -64,6 +65,13 @@ func (s *Service) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]m
 		return nil, nil
 	}
 	return s.stores.MessagePayloadData.ListMessageExtrasRaw(ctx, msgIDs)
+}
+
+func (s *Service) ListQuestionAnswerStates(ctx context.Context, msgIDs []int64, isOperator bool) (map[int64]*apiv3.QuestionAnswerState, error) {
+	if len(msgIDs) == 0 {
+		return nil, nil
+	}
+	return s.stores.MessagePayloadData.ListQuestionAnswerStates(ctx, msgIDs, isOperator)
 }
 
 // ListThreadSecretMeta returns entrusted secret metadata for threadID.

@@ -15,6 +15,8 @@ import (
 // follow the sorted JSON names, the order the former map encoder used. A
 // foreign author shows only what the viewer may know.
 type ForYouQuestionJSON struct {
+	AnswerMode  apiv3.QuestionAnswerMode   `json:"answer_mode,omitempty"`
+	AnswerState *apiv3.QuestionAnswerState `json:"answer_state,omitempty"`
 	// AutoDepartsAt is when the automatic answer leaves; absent when the card
 	// stays with the person.
 	AutoDepartsAt *string `json:"auto_departs_at,omitempty"`
@@ -64,6 +66,8 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 		content = strings.TrimSpace(q.Summary)
 	}
 	out := ForYouQuestionJSON{
+		AnswerMode:        q.AnswerMode,
+		AnswerState:       q.AnswerState,
 		AuthorHandle:      q.AuthorHandle,
 		AuthorRepo:        q.AuthorRepo,
 		AuthorSessionCode: q.AuthorSessionCode,

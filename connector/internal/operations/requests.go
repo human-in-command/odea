@@ -16,6 +16,7 @@ import (
 type requestCreatePayload struct {
 	Question     bool     `json:"question,omitempty"`
 	Announcement bool     `json:"announcement,omitempty"`
+	AnswerMode   string   `json:"answer_mode,omitempty"`
 	Recipients   []string `json:"recipients,omitempty"`
 	Options      []string `json:"options,omitempty"`
 	Recommended  *int64   `json:"recommended,omitempty"`
@@ -100,6 +101,9 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	if a.Bool("confirm") {
 		requested.Confirm = true
 	}
+	if a.Bool("each") {
+		requested.AnswerMode = string(apiv3.QuestionAnswerModeEach)
+	}
 	body := requestCreateBody{
 		Content: text,
 		Request: requested,
@@ -171,11 +175,7 @@ func (g *Operations) ask(a A, text *string) (Output, error) {
 // destinataire_requis, with the list). Nothing is hardcoded on the machine
 // side.
 func (g *Operations) question(a A, text *string) (Output, error) {
-	var dest []string
-	if a.Bool("to") {
-		dest = []string{a.String("to")}
-	}
-	return g.commonRequest(a, text, dest, true)
+	return g.commonRequest(a, text, extractArgStringList(a.Any("to")), true)
 }
 
 func (g *Operations) requests(a A, _ *string) (Output, error) {
@@ -282,11 +282,16 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 	lines := []string{"request #" + strconv.FormatInt(d.ID, 10) + " · thread " + strconv.FormatInt(d.Thread.ID, 10) + " \"" + OneLine(d.Thread.Subject, 60) + "\" " +
 		"· from " + Who(d.Author) + " " + g.hm(d.CreatedAt),
 		d.Content}
+	if d.AnswerMode == apiv3.QuestionAnswerModeEach {
+		lines = append(lines, "answer mode: each person answers")
+	}
 	lines = append(lines, CardOptions(d.Options, d.Recommended, d.Confidences, d.Stakes)...)
 	for _, l := range SplitLines(d.Request.Text) {
 		lines = append(lines, "  → "+l)
 	}
-	if d.Answer != nil {
+	if d.AnswerMode == apiv3.QuestionAnswerModeEach && d.AnswerState != nil {
+		lines = append(lines, g.formatEachAnswerState(d.AnswerState)...)
+	} else if d.Answer != nil {
 		rep := d.Answer
 		ansOpts := answerOptionsStrings(rep.Options, rawBytesOf(raw))
 		body := strings.Join(ansOpts, ", ")
@@ -302,6 +307,45 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 		lines = append(lines, "withdrawn "+g.hm(ret.RemovedAt)+": "+OneLine(ret.Reason, 120))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
+}
+
+func missingPersonLabels(people []apiv3.QuestionMissingPerson) []string {
+	out := make([]string, 0, len(people))
+	for _, person := range people {
+		if person.Handle != "" {
+			out = append(out, person.Handle)
+		} else if person.Name != "" {
+			out = append(out, person.Name)
+		}
+	}
+	return out
+}
+
+func (g *Operations) formatEachAnswerState(state *apiv3.QuestionAnswerState) []string {
+	var lines []string
+	summary := fmt.Sprintf("answers: %d/%d", state.AnsweredCount, state.ExpectedCount)
+	if missing := missingPersonLabels(state.Missing); len(missing) > 0 {
+		summary += " (waiting for " + strings.Join(missing, ", ") + ")"
+	}
+	lines = append(lines, summary)
+	for _, ans := range state.Answers {
+		who := ans.Handle
+		if who == "" {
+			who = ans.Name
+		}
+		body := ans.Result
+		if body == "" {
+			body = ans.Text
+		}
+		lines = append(lines, "answer from "+who+" "+g.hm(ans.AnsweredAt)+": "+strings.Join(strings.FieldsFunc(body, pySpace), " "))
+	}
+	if left := missingPersonLabels(state.Left); len(left) > 0 {
+		lines = append(lines, "left without answering: "+strings.Join(left, ", "))
+	}
+	if closed := missingPersonLabels(state.Closed); len(closed) > 0 {
+		lines = append(lines, "closed without answering: "+strings.Join(closed, ", "))
+	}
+	return lines
 }
 
 func (g *Operations) status(a A, _ *string) (Output, error) {

@@ -157,6 +157,11 @@ func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID 
 	}
 	if result.th.State == domain.ThreadStateOpen {
 		s.publishLeaveThreadEvents(ctx, result, threadID, now)
+		if len(result.unblockedQuestions) > 0 && s.hibernatedWaker != nil {
+			if _, wakeErr := s.hibernatedWaker.WakeHibernatedHandoffsForThread(ctx, threadID, nil); wakeErr != nil && s.logger != nil {
+				s.logger.WarnContext(ctx, "wake hibernated handoffs on question unblock failed", "thread_id", threadID, "error", wakeErr)
+			}
+		}
 	}
 	return LeaveThreadResult{
 		ThreadID:        threadID,
@@ -169,13 +174,14 @@ func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID 
 }
 
 type leaveThreadInTxResult struct {
-	th              domain.Thread
-	leftAgentID     int64
-	removedHandle   string
-	sysMsg          domain.Message
-	remainingParts  []domain.ThreadParticipant
-	mandateLifted   bool
-	creatorPassedTo string
+	th                 domain.Thread
+	leftAgentID        int64
+	removedHandle      string
+	sysMsg             domain.Message
+	remainingParts     []domain.ThreadParticipant
+	mandateLifted      bool
+	creatorPassedTo    string
+	unblockedQuestions []domain.QuestionUnblocked
 }
 
 func (s *Service) leaveThreadTx(ctx context.Context, actor domain.Actor, threadID int64, reason string, now time.Time) (leaveThreadInTxResult, error) {
@@ -232,6 +238,18 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	if _, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
 		return result, err
 	}
+	if !agentStillPresent {
+		var leavingUserID *int64
+		if actor.UserID > 0 {
+			uid := actor.UserID
+			leavingUserID = &uid
+		}
+		unblocked, unblockErr := s.stores.ParticipantWrites.UnblockQuestionsOnParticipantLeave(txCtx, threadID, ident.agentID, leavingUserID, now)
+		if unblockErr != nil {
+			return result, unblockErr
+		}
+		result.unblockedQuestions = unblocked
+	}
 	creatorPassedTo, creatorPassedAgentID, mandateLifted, err := s.applyLeaveCreatorAndMandateInTx(txCtx, threadID, remaining, coversCreator, coversMandate)
 	if err != nil {
 		return result, err
@@ -240,7 +258,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	result.removedHandle = ident.handle
 	result.creatorPassedTo = creatorPassedTo
 	result.mandateLifted = mandateLifted
-	result.sysMsg, err = s.createLeaveSystemMessageInTx(txCtx, actor, th, ident, threadID, reason, creatorPassedTo, creatorPassedAgentID, coversMandate, now)
+	result.sysMsg, err = s.createLeaveSystemMessageInTx(txCtx, actor, th, ident, threadID, reason, creatorPassedTo, creatorPassedAgentID, coversMandate, result.unblockedQuestions, now)
 	if err != nil {
 		return result, err
 	}
@@ -373,20 +391,28 @@ func (s *Service) applyLeaveCreatorAndMandateInTx(txCtx context.Context, threadI
 	return creatorPassedTo, creatorPassedAgentID, mandateLifted, nil
 }
 
-func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor domain.Actor, th domain.Thread, ident resolvedActorIdentity, threadID int64, reason, creatorPassedTo string, creatorPassedAgentID int64, coversMandate bool, now time.Time) (domain.Message, error) {
+func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor domain.Actor, th domain.Thread, ident resolvedActorIdentity, threadID int64, reason, creatorPassedTo string, creatorPassedAgentID int64, coversMandate bool, unblocked []domain.QuestionUnblocked, now time.Time) (domain.Message, error) {
 	if th.State != domain.ThreadStateOpen {
 		return domain.Message{}, nil
 	}
+	var unblockedIDs []int64
+	if len(unblocked) > 0 {
+		unblockedIDs = make([]int64, len(unblocked))
+		for idx, item := range unblocked {
+			unblockedIDs[idx] = item.RequestID
+		}
+	}
 	// The session that leaves, so the line reads its role and not another's (#943).
 	leftEvent := domain.LeftEvent{
-		Actor:          domain.EventActorOf(actor, ident.handle),
-		AgentID:        ident.agentID,
-		CreatorAgentID: creatorPassedAgentID,
-		Creator:        creatorPassedTo,
-		MandateLifted:  coversMandate,
-		Reason:         reason,
-		SessionID:      lineSessionID(ident.sessionID),
-		Who:            ident.handle,
+		Actor:              domain.EventActorOf(actor, ident.handle),
+		AgentID:            ident.agentID,
+		CreatorAgentID:     creatorPassedAgentID,
+		Creator:            creatorPassedTo,
+		MandateLifted:      coversMandate,
+		Reason:             reason,
+		SessionID:          lineSessionID(ident.sessionID),
+		UnblockedQuestions: unblockedIDs,
+		Who:                ident.handle,
 	}
 	event, evData, err := domain.EncodeEventFields(leftEvent)
 	if err != nil {
@@ -402,6 +428,9 @@ func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor doma
 	}
 	if coversMandate {
 		content += " Mandate lifted."
+	}
+	if note := domain.FormatQuestionLeaveUnblockNote(unblocked); note != "" {
+		content += " " + note
 	}
 
 	aid := ident.agentID

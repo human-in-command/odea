@@ -300,6 +300,14 @@ func (r *UIRepo) EraseMessageTx(ctx context.Context, p uiports.EraseMessageParam
 				return fmt.Errorf("erase message %d: %w", p.MessageID, err)
 			}
 			if _, err := q.Exec(txCtx, `
+				UPDATE request_statuses
+				SET answer_options = NULL,
+				    answer_text = NULL
+				WHERE message_id = $1
+			`, p.MessageID); err != nil {
+				return fmt.Errorf("erase message %d request answers: %w", p.MessageID, err)
+			}
+			if _, err := q.Exec(txCtx, `
 				DELETE FROM secret_plaintexts
 				WHERE secret_id IN (SELECT id FROM secrets WHERE message_id = $1)
 			`, p.MessageID); err != nil {

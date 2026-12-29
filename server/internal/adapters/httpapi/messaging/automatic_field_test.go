@@ -51,9 +51,9 @@ func TestRequestDetailAutomaticFieldAndCardFields(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
 	q := requestRow{answeredAt: &at, automatic: true, confidencesRaw: []byte(`[80,20]`), stakes: "access"}
-	render := func(a domain.Actor) any { return buildRequestDetail(a, 1, q, requestStatusesResponse{}) }
+	render := func(a domain.Actor) any { return buildRequestDetail(a, 1, q, requestStatusesResponse{}, nil) }
 	assertAutomatic(t, "show-request", render)
-	d := buildRequestDetail(automaticAgent, 1, q, requestStatusesResponse{})
+	d := buildRequestDetail(automaticAgent, 1, q, requestStatusesResponse{}, nil)
 	if len(d.Confidences) != 2 || d.Confidences[0] != 80 || d.Stakes != "access" {
 		t.Errorf("card fields: %v %q", d.Confidences, d.Stakes)
 	}

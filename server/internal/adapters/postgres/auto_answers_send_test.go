@@ -218,8 +218,8 @@ func TestAutomaticAnswerSending(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			if _, _, err := ui.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
-				RequestID: raced, ThreadID: threadID, ThreadOwnerUserID: &userID, HumanAgentID: humanID,
+			if _, err := ui.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
+				RequestID: raced, ThreadID: threadID, ThreadOwnerUserID: &userID, HumanAgentID: humanID, UserID: userID,
 				OptionsJSON: []byte(`[1]`), MessageContent: "no", ResultSummary: "no", Now: later,
 			}); err != nil {
 				t.Errorf("person: %v", err)

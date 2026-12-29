@@ -145,6 +145,7 @@ type postMessageBody struct {
 		Recipients   []string          `json:"recipients"`
 		Question     bool              `json:"question"`
 		Announcement bool              `json:"announcement"`
+		AnswerMode   string            `json:"answer_mode"`
 		Options      []json.RawMessage `json:"options"`
 		Recommended  *int              `json:"recommended"`
 		Confidence   *string           `json:"confidence"`

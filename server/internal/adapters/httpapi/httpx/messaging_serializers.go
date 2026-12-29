@@ -241,6 +241,9 @@ func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map
 		Open:       openCount,
 		Text:       strings.Join(statusLines, "\n"),
 	}
+	if m.AnswerMode == apiv3.QuestionAnswerModeEach {
+		req.AnswerMode = m.AnswerMode
+	}
 	if parsedOpts != nil {
 		req.Options = parsedOpts
 	}
@@ -295,18 +298,22 @@ func RequestStatusToJSONForViewer(rs domain.RequestStatus, viewerUserID int64, a
 		recipient += "#" + rs.SessionCode
 	}
 	out := RequestStatusJSON{
-		ID:          rs.ID,
-		MessageID:   rs.MessageID,
-		AgentID:     rs.AgentID,
-		SessionID:   rs.SessionID,
-		SessionCode: sessCodeVal,
-		Recipient:   recipient,
-		Line:        recipient,
-		State:       domain.WelcomeRequestState(rs.State()),
-		StartedAt:   NullableTimeStr(rs.StartedAt),
-		ETAMinutes:  rs.ETAMinutes,
-		DoneAt:      NullableTimeStr(rs.DoneAt),
-		Result:      NullableStrPtr(rs.Result),
+		ID:            rs.ID,
+		MessageID:     rs.MessageID,
+		AgentID:       rs.AgentID,
+		SessionID:     rs.SessionID,
+		SessionCode:   sessCodeVal,
+		Recipient:     recipient,
+		Line:          recipient,
+		State:         domain.WelcomeRequestState(rs.State()),
+		StartedAt:     NullableTimeStr(rs.StartedAt),
+		ETAMinutes:    rs.ETAMinutes,
+		DoneAt:        NullableTimeStr(rs.DoneAt),
+		Result:        NullableStrPtr(rs.Result),
+		AnswerOptions: rs.AnswerOptions,
+		AnswerText:    rs.AnswerText,
+		AnsweredAt:    NullableTimeStr(rs.AnsweredAt),
+		LeftAt:        NullableTimeStr(rs.LeftAt),
 	}
 	if foreignAgent && hasIdent {
 		out.Ref = refVal

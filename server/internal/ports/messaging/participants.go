@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"time"
 
 	"odea/server/internal/domain"
 )
@@ -19,4 +20,5 @@ type ParticipantReadRepository interface {
 type ParticipantWriteRepository interface {
 	AddParticipant(ctx context.Context, p domain.ThreadParticipant) (domain.ThreadParticipant, bool, error)
 	RemoveParticipant(ctx context.Context, threadID, agentID int64, sessionID *int64) (int64, error)
+	UnblockQuestionsOnParticipantLeave(ctx context.Context, threadID, agentID int64, userID *int64, now time.Time) ([]domain.QuestionUnblocked, error)
 }

@@ -52,7 +52,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
 | `odea request` | `<thread> + text` | `--to <address>`, `--option <option>`, `--recommend <n>`, `--summary <line>`, `--team`, `--file <path>` | post a request | `demander` |
-| `odea ask` | `<thread> + text` | `--option <option>`, `--recommend <n>`, `--confidence <pct>`, `--stakes <value>`, `--to <address>`, `--summary <line>`, `--replaces <id>`, `--additional`, `--confirm`, `--file <path>` | ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in "For you": write it for someone who has read nothing, never "see the recap above" | `question` |
+| `odea ask` | `<thread> + text` | `--option <option>`, `--recommend <n>`, `--confidence <pct>`, `--stakes <value>`, `--to <address>`, `--each`, `--summary <line>`, `--replaces <id>`, `--additional`, `--confirm`, `--file <path>` | ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in "For you": write it for someone who has read nothing, never "see the recap above" | `question` |
 | `odea requests` | — | `--thread <thread>`, `--all` | the requests waiting for me | `demandes` |
 | `odea show-request` | `<message>` | — | a request: question, options, each one's state | `demande` |
 | `odea status` | `<message> <state>` | `--eta <min>`, `--result <line>` | where I stand on a request I received | `statut` |

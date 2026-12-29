@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -120,6 +121,7 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 		       withdrawn_at, for_agent, for_session, event_data, display,
 		       CASE WHEN deleted_at IS NULL THEN confidences ELSE NULL END,
 		       CASE WHEN deleted_at IS NULL THEN COALESCE(stakes, '') ELSE '' END,
+		       answer_mode,
 		       `+automaticAnswerSQL("messages.id")+`
 		FROM messages
 		WHERE id = ANY($1::bigint[])
@@ -131,15 +133,19 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 
 	var out []messagingports.MessageExtraRaw
 	for rows.Next() {
-		var row messagingports.MessageExtraRaw
+		var (
+			row        messagingports.MessageExtraRaw
+			answerMode string
+		)
 		if err := rows.Scan(
 			&row.ID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
 			&row.DeletedAt, &row.DeletedBy, &row.DeletedReason, &row.HiddenAt, &row.HiddenBy,
 			&row.WithdrawnAt, &row.ForAgent, &row.ForSession, &row.EvtRaw, &row.Display,
-			&row.ConfidencesRaw, &row.Stakes, &row.IsAutomaticAnswer,
+			&row.ConfidencesRaw, &row.Stakes, &answerMode, &row.IsAutomaticAnswer,
 		); err != nil {
 			continue
 		}
+		row.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
 		out = append(out, row)
 	}
 	return out, nil

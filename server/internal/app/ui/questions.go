@@ -28,6 +28,8 @@ type AnswerUIQuestionResult struct {
 	Options        []int
 	AnswerText     string
 	AnsweredAt     time.Time
+	Settled        bool
+	AnswerState    *apiv3.QuestionAnswerState
 }
 
 type CloseUIQuestionResult struct {
@@ -37,6 +39,9 @@ type CloseUIQuestionResult struct {
 	WithdrawnAt     time.Time
 	WithdrawnBy     string
 	SystemMessageID int64
+	Settled         bool
+	Withdrawn       bool
+	AnswerState     *domain.QuestionAnswerState
 }
 
 // AnswerUIQuestion validates and records a human operator's answer to a pending question.
@@ -49,29 +54,22 @@ func (s *Service) AnswerUIQuestion(ctx context.Context, actor domain.Actor, in A
 		return AnswerUIQuestionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Either options or body must be provided.", "Select an option or enter a text answer.")
 	}
 
-	q, err := s.stores.Questions.GetUIQuestionForAction(ctx, actor.UserID, in.RequestID)
+	question, err := s.stores.Questions.GetUIQuestionForAction(ctx, actor.UserID, in.RequestID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return AnswerUIQuestionResult{}, domain.NotFound(apiv3.CodeNotFound, "Question was not found.", "Verify request_id.")
 		}
 		return AnswerUIQuestionResult{}, fmt.Errorf("load question %d: %w", in.RequestID, err)
 	}
-	if q.Kind != "request" {
-		return AnswerUIQuestionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Referenced message is not a request.", "Provide a request message ID.")
-	}
-	if q.AnsweredAt != nil || q.WithdrawnAt != nil {
-		return AnswerUIQuestionResult{}, domain.Conflict(apiv3.CodeAlreadyResolved, "This question has already been answered or closed.", "Refresh For You.")
-	}
-	if err := checkQuestionThreadWritable(q.ThreadState, "This thread is closed: no more replies allowed.", "Reopen the thread before answering."); err != nil {
-		return AnswerUIQuestionResult{}, err
-	}
-
-	humanAgentID, humanHandle, err := s.resolveHumanRecipient(ctx, actor.UserID, in.RequestID)
+	recipient, err := s.loadHumanRecipientFact(ctx, actor.UserID, in.RequestID)
 	if err != nil {
 		return AnswerUIQuestionResult{}, err
 	}
+	if err := domain.EvaluateQuestionAnswer(questionAnswerFactsOf(actor, in.RequestID, question, recipient)); err != nil {
+		return AnswerUIQuestionResult{}, err
+	}
 
-	msgContent, err := buildUIAnswerContent(q.RawOptions, in.Options, answerText)
+	msgContent, err := buildUIAnswerContent(question.RawOptions, in.Options, answerText)
 	if err != nil {
 		return AnswerUIQuestionResult{}, err
 	}
@@ -86,12 +84,13 @@ func (s *Service) AnswerUIQuestion(ctx context.Context, actor domain.Actor, in A
 	}
 
 	now := s.clock.Now().UTC()
-	replyMsgID, alreadyResolved, err := s.stores.Questions.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
+	outcome, err := s.stores.Questions.AnswerUIQuestionTx(ctx, uiports.AnswerUIQuestionTxParams{
 		RequestID:         in.RequestID,
-		ThreadID:          q.ThreadID,
-		ThreadOwnerUserID: q.ThreadOwnerUserID,
-		ThreadTeamID:      q.ThreadTeamID,
-		HumanAgentID:      humanAgentID,
+		ThreadID:          question.ThreadID,
+		ThreadOwnerUserID: question.ThreadOwnerUserID,
+		ThreadTeamID:      question.ThreadTeamID,
+		HumanAgentID:      recipient.AgentID,
+		UserID:            actor.UserID,
 		OptionsJSON:       optsJSON,
 		AnswerText:        answerTextPtr,
 		MessageContent:    msgContent,
@@ -101,19 +100,28 @@ func (s *Service) AnswerUIQuestion(ctx context.Context, actor domain.Actor, in A
 	if err != nil {
 		return AnswerUIQuestionResult{}, err
 	}
-	if alreadyResolved {
+	if outcome.NotRecipient {
+		return AnswerUIQuestionResult{}, domain.Forbidden(
+			apiv3.CodeNotRecipient,
+			fmt.Sprintf("Request %d is not addressed to the signed-in user.", in.RequestID),
+			"Agent requests are handled by the targeted agent.",
+		).WithDetail("request_id", in.RequestID)
+	}
+	if outcome.AlreadyResolved {
 		return AnswerUIQuestionResult{}, domain.Conflict(apiv3.CodeAlreadyResolved, "This question has already been answered or closed.", "Refresh For You.")
 	}
 
 	return AnswerUIQuestionResult{
 		RequestID:      in.RequestID,
-		ThreadID:       q.ThreadID,
-		ReplyMessageID: replyMsgID,
-		AuthorHandle:   humanHandle,
+		ThreadID:       question.ThreadID,
+		ReplyMessageID: outcome.ReplyMessageID,
+		AuthorHandle:   domain.FormatHumanHandle(recipient.AgentName),
 		Content:        msgContent,
 		Options:        in.Options,
 		AnswerText:     answerText,
 		AnsweredAt:     now,
+		Settled:        outcome.Settled,
+		AnswerState:    outcome.AnswerState,
 	}, nil
 }
 
@@ -125,59 +133,98 @@ func (s *Service) CloseUIQuestion(ctx context.Context, actor domain.Actor, reque
 	}
 	reason = domain.TruncateRunes(reason, 200)
 
-	q, err := s.stores.Questions.GetUIQuestionForAction(ctx, actor.UserID, requestID)
+	question, err := s.stores.Questions.GetUIQuestionForAction(ctx, actor.UserID, requestID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CloseUIQuestionResult{}, domain.NotFound(apiv3.CodeNotFound, "Question not found.", "Verify request_id.")
 		}
 		return CloseUIQuestionResult{}, fmt.Errorf("load question %d: %w", requestID, err)
 	}
-	if q.Kind != "request" {
+	if question.Kind != "request" {
 		return CloseUIQuestionResult{}, domain.NotFound(apiv3.CodeNotFound, "Question not found.", "Verify request_id.")
 	}
-	if err := checkQuestionThreadWritable(q.ThreadState, "This thread is closed.", "Reopen the thread before closing questions."); err != nil {
-		return CloseUIQuestionResult{}, err
-	}
-
-	humanAgentID, humanHandle, err := s.resolveHumanRecipient(ctx, actor.UserID, requestID)
+	recipient, err := s.loadHumanRecipientFact(ctx, actor.UserID, requestID)
 	if err != nil {
 		return CloseUIQuestionResult{}, err
 	}
+	if err := domain.EvaluateQuestionClose(questionAnswerFactsOf(actor, requestID, question, recipient)); err != nil {
+		return CloseUIQuestionResult{}, err
+	}
 
+	humanHandle := domain.FormatHumanHandle(recipient.AgentName)
 	now := s.clock.Now().UTC()
-	_, evData, err := domain.EncodeEventFields(domain.QuestionClosedEvent{
-		Actor:     domain.EventActorOf(actor, humanHandle),
-		RequestID: requestID,
-	})
+	closed := domain.QuestionClosedEvent{Actor: domain.EventActorOf(actor, humanHandle), RequestID: requestID}
+	line := fmt.Sprintf("Question #%d closed by %s: %s", requestID, humanHandle, reason)
+	if question.AnswerMode.Effective() == apiv3.QuestionAnswerModeEach {
+		// The count changes: the asking agent has to act on this line.
+		closed.UnblockedQuestions = []int64{requestID}
+		line = fmt.Sprintf("%s closed question #%d without answering: %s.", humanHandle, requestID, reason)
+	}
+	_, evData, err := domain.EncodeEventFields(closed)
 	if err != nil {
 		return CloseUIQuestionResult{}, err
 	}
-	sysMsgID, alreadyResolved, err := s.stores.Questions.CloseUIQuestionTx(ctx, uiports.CloseUIQuestionTxParams{
+	outcome, err := s.stores.Questions.CloseUIQuestionTx(ctx, uiports.CloseUIQuestionTxParams{
 		RequestID:         requestID,
-		ThreadID:          q.ThreadID,
-		ThreadOwnerUserID: q.ThreadOwnerUserID,
-		ThreadTeamID:      q.ThreadTeamID,
-		HumanAgentID:      humanAgentID,
+		ThreadID:          question.ThreadID,
+		ThreadOwnerUserID: question.ThreadOwnerUserID,
+		ThreadTeamID:      question.ThreadTeamID,
+		HumanAgentID:      recipient.AgentID,
 		Reason:            reason,
-		SystemContent:     fmt.Sprintf("Question #%d closed by %s: %s", requestID, humanHandle, reason),
+		SystemContent:     line,
 		EventDataJSON:     evData,
 		Now:               now,
 	})
 	if err != nil {
 		return CloseUIQuestionResult{}, err
 	}
-	if alreadyResolved {
+	if outcome.NotRecipient {
+		return CloseUIQuestionResult{}, domain.Forbidden(
+			apiv3.CodeNotRecipient,
+			fmt.Sprintf("Request %d is not addressed to the signed-in user.", requestID),
+			"Agent requests are handled by the targeted agent.",
+		).WithDetail("request_id", requestID)
+	}
+	if outcome.AlreadyResolved {
 		return CloseUIQuestionResult{}, domain.Conflict(apiv3.CodeAlreadyResolved, "This question has already been answered or closed.", "Refresh For You.")
 	}
 
 	return CloseUIQuestionResult{
 		RequestID:       requestID,
-		ThreadID:        q.ThreadID,
+		ThreadID:        question.ThreadID,
 		Reason:          reason,
 		WithdrawnAt:     now,
 		WithdrawnBy:     humanHandle,
-		SystemMessageID: sysMsgID,
+		SystemMessageID: outcome.SystemMessageID,
+		Settled:         outcome.Settled,
+		Withdrawn:       outcome.Withdrawn,
+		AnswerState:     outcome.AnswerState,
 	}, nil
+}
+
+func (s *Service) loadHumanRecipientFact(ctx context.Context, userID, requestID int64) (*domain.QuestionRecipientFact, error) {
+	fact, err := s.stores.Questions.GetHumanRecipientForRequest(ctx, userID, requestID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("lookup human recipient for request %d: %w", requestID, err)
+	}
+	return &fact, nil
+}
+
+func questionAnswerFactsOf(actor domain.Actor, requestID int64, question uiports.UIQuestionActionRow, recipient *domain.QuestionRecipientFact) domain.QuestionAnswerFacts {
+	return domain.QuestionAnswerFacts{
+		RequestID:          requestID,
+		ActorKind:          actor.Kind,
+		ActorUserID:        actor.UserID,
+		MessageKind:        question.Kind,
+		ThreadState:        domain.ThreadState(question.ThreadState),
+		AnswerMode:         question.AnswerMode,
+		MessageAnsweredAt:  question.AnsweredAt,
+		MessageWithdrawnAt: question.WithdrawnAt,
+		Recipient:          recipient,
+	}
 }
 
 func (s *Service) resolveHumanRecipient(ctx context.Context, userID, requestID int64) (int64, string, error) {

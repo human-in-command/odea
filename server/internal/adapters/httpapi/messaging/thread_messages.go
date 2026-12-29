@@ -34,6 +34,7 @@ type messageExtra struct {
 
 	confidences []int
 	stakes      apiv3.CardStakes
+	answerMode  apiv3.QuestionAnswerMode
 	automatic   bool
 }
 
@@ -43,6 +44,7 @@ type messagesPageData struct {
 	agentsMap          map[int64]httpx.AgentIdentityRow
 	sessMap            map[int64]httpx.SessionRuntimeRow
 	extras             map[int64]messageExtra
+	answerStates       map[int64]*apiv3.QuestionAnswerState
 	attachmentsByMsg   map[int64]messageAttachmentResponse
 	filesByMsg         map[int64][]messageFileResponse
 	replyFilesByMsg    map[int64]domain.ReplyFile
@@ -162,6 +164,7 @@ func (h *Handler) buildMessagesPageJSON(ctx context.Context, actor domain.Actor,
 		agentsMap:          agentsMap,
 		sessMap:            sessMap,
 		extras:             make(map[int64]messageExtra, len(msgIDs)),
+		answerStates:       make(map[int64]*apiv3.QuestionAnswerState),
 		attachmentsByMsg:   make(map[int64]messageAttachmentResponse),
 		filesByMsg:         make(map[int64][]messageFileResponse),
 		secretsByMsg:       make(map[int64]messageSecretResponse),
@@ -241,7 +244,9 @@ func (h *Handler) loadMessagePageContents(ctx context.Context, actor domain.Acto
 	timer.Mark("message_files")
 	h.loadReplyFiles(ctx, actor, msgIDs, d)
 	timer.Mark("reply_files")
-	h.loadMessageExtras(ctx, actor, threadID, msgIDs, d)
+	if err := h.loadMessageExtras(ctx, actor, threadID, msgIDs, d); err != nil {
+		return err
+	}
 	timer.Mark("message_extras")
 	if err := h.loadMessageSecrets(ctx, threadID, d); err != nil {
 		return err

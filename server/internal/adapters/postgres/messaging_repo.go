@@ -13,6 +13,7 @@ import (
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
 	"odea/server/internal/reqcache"
+	"odea/shared/apiv3"
 	"time"
 )
 
@@ -474,7 +475,7 @@ const messageSelect = `
 	       msg.content, COALESCE(msg.summary, ''),
 	       msg.reply_to, msg.reply_to_defaulted,
 	       COALESCE(msg.event, ''), msg.event_data, COALESCE(msg.display, ''),
-	       msg.options, msg.recommended, msg.carrier,
+	       msg.options, msg.recommended, msg.answer_mode, msg.carrier,
 	       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), COALESCE(msg.deleted_reason, ''),
 	       msg.archived_at, COALESCE(msg.archived_by, ''), msg.withdrawn_at, COALESCE(msg.withdrawn_reason, '')
 	FROM messages msg
@@ -485,7 +486,10 @@ const messageSelect = `
 `
 
 func scanMessage(row rowScanner) (domain.Message, error) {
-	var msg domain.Message
+	var (
+		msg        domain.Message
+		answerMode string
+	)
 	err := row.Scan(
 		&msg.ID, &msg.ThreadID, &msg.OwnerUserID, &msg.TeamID, &msg.Kind,
 		&msg.AuthorAgent, &msg.AuthorSession,
@@ -494,7 +498,7 @@ func scanMessage(row rowScanner) (domain.Message, error) {
 		&msg.Content, &msg.Summary,
 		&msg.ReplyTo, &msg.ReplyToDefaulted,
 		&msg.Event, &msg.EventData, &msg.Display,
-		&msg.Options, &msg.Recommended, &msg.Carrier,
+		&msg.Options, &msg.Recommended, &answerMode, &msg.Carrier,
 		&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &msg.DeletedReason,
 		&msg.ArchivedAt, &msg.ArchivedBy, &msg.WithdrawnAt, &msg.WithdrawnReason,
 	)
@@ -504,6 +508,7 @@ func scanMessage(row rowScanner) (domain.Message, error) {
 		}
 		return domain.Message{}, fmt.Errorf("scan message: %w", err)
 	}
+	msg.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
 	return msg, nil
 }
 

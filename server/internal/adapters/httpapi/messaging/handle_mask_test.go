@@ -129,14 +129,14 @@ func fixtureRequestDetail() (requestRow, requestStatusesResponse, []int64) {
 
 func maskedRequest() requestDetailResponse {
 	q, st, statusAgentIDs := fixtureRequestDetail()
-	return maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, maskRows()))
+	return maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st, nil), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, maskRows()))
 }
 
 // A read that fails shows no machine anywhere in the request.
 func TestRequestDetailShowsNoMachineWhenTheOwnerIsUnknown(t *testing.T) {
 	t.Parallel()
 	q, st, statusAgentIDs := fixtureRequestDetail()
-	d := maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, nil))
+	d := maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st, nil), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, nil))
 	if d.Author.Handle != "x" || d.Answer.AnsweredBy.Handle != "x" || strings.Contains(d.Request.Text, "m9") {
 		t.Fatalf("%+v %+v %q", d.Author, d.Answer.AnsweredBy, d.Request.Text)
 	}

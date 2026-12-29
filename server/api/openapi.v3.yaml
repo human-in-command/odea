@@ -25349,6 +25349,20 @@ components:
           type: integer
         thread_id:
           type: integer
+    Apiv3DeliveryAnswerProgress:
+      type: object
+      required:
+        - answered_count
+        - expected_count
+      properties:
+        answered_count:
+          type: integer
+        expected_count:
+          type: integer
+        missing:
+          type: array
+          items:
+            type: string
     Apiv3DeliveryAuthor:
       type: object
       required:
@@ -25454,6 +25468,8 @@ components:
         - kind
         - thread
       properties:
+        answer_progress:
+          $ref: '#/components/schemas/Apiv3DeliveryAnswerProgress'
         answered_request:
           type: boolean
         author:
@@ -28202,6 +28218,13 @@ components:
       properties:
         announcement:
           $ref: '#/components/schemas/Apiv3Announcement'
+        answer_mode:
+          type: string
+          enum:
+            - any
+            - each
+        answer_state:
+          $ref: '#/components/schemas/Apiv3QuestionAnswerState'
         options: {}
         recipients:
           type:
@@ -28227,6 +28250,11 @@ components:
       properties:
         announcement:
           $ref: '#/components/schemas/Apiv3AnnouncementOpen'
+        answer_mode:
+          type: string
+          enum:
+            - any
+            - each
         open:
           type: integer
         options: {}
@@ -29989,6 +30017,92 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3ToolAccountSaved'
+    Apiv3QuestionAnswerState:
+      type: object
+      required:
+        - answered_count
+        - answers
+        - expected_count
+        - missing
+        - mode
+        - settled
+      properties:
+        answered_count:
+          type: integer
+        answers:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuestionRecipientAnswer'
+        closed:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3QuestionMissingPerson'
+        expected_count:
+          type: integer
+        left:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3QuestionMissingPerson'
+        missing:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3QuestionMissingPerson'
+        mode:
+          type: string
+          enum:
+            - any
+            - each
+        settled:
+          type: boolean
+    Apiv3QuestionMissingPerson:
+      type: object
+      required:
+        - agent_id
+        - handle
+        - name
+      properties:
+        agent_id:
+          type: integer
+        handle:
+          type: string
+        left_at:
+          type: string
+        name:
+          type: string
+        user_id:
+          type: integer
+    Apiv3QuestionRecipientAnswer:
+      type: object
+      required:
+        - agent_id
+        - answered_at
+        - handle
+        - name
+      properties:
+        agent_id:
+          type: integer
+        answered_at:
+          type: string
+        automatic:
+          type: boolean
+        handle:
+          type: string
+        name:
+          type: string
+        options:
+          type: array
+          items:
+            type: integer
+        result:
+          type: string
+        text:
+          type: string
+        user_id:
+          type: integer
     Apiv3QuotaReadable:
       type: object
       required:
@@ -30502,6 +30616,13 @@ components:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestAnswer'
             - type: 'null'
+        answer_mode:
+          type: string
+          enum:
+            - any
+            - each
+        answer_state:
+          $ref: '#/components/schemas/Apiv3QuestionAnswerState'
         author:
           anyOf:
             - $ref: '#/components/schemas/Apiv3RequestIdentity'
@@ -30564,6 +30685,14 @@ components:
         - started_at
         - state
       properties:
+        answer_options:
+          type: array
+          items:
+            type: integer
+        answer_text:
+          type: string
+        answered_at:
+          type: string
         done_at:
           type:
             - string
@@ -30572,6 +30701,8 @@ components:
           type:
             - integer
             - 'null'
+        left_at:
+          type: string
         line:
           type: string
         received_at:
@@ -30645,6 +30776,14 @@ components:
       properties:
         agent_id:
           type: integer
+        answer_options:
+          type: array
+          items:
+            type: integer
+        answer_text:
+          type: string
+        answered_at:
+          type: string
         done_at:
           type:
             - string
@@ -30657,6 +30796,8 @@ components:
           type: boolean
         id:
           type: integer
+        left_at:
+          type: string
         line:
           type: string
         message_id:
@@ -38852,6 +38993,10 @@ components:
           type: string
         session_id:
           type: integer
+        unblocked_questions:
+          type: array
+          items:
+            type: integer
         who:
           type: string
         who_detail:
@@ -38948,6 +39093,10 @@ components:
           $ref: '#/components/schemas/DomainEventActor'
         request_id:
           type: integer
+        unblocked_questions:
+          type: array
+          items:
+            type: integer
     DomainQuestionReminderEvent:
       type: object
       properties:
@@ -39022,6 +39171,10 @@ components:
           type: string
         third_party:
           type: boolean
+        unblocked_questions:
+          type: array
+          items:
+            type: integer
     DomainRenamedEvent:
       type: object
       required:
@@ -46647,10 +46800,17 @@ components:
       properties:
         all_spaces:
           type: boolean
+        answer_mode:
+          type: string
+          enum:
+            - any
+            - each
         answer_options:
           type: array
           items:
             type: integer
+        answer_state:
+          $ref: '#/components/schemas/Apiv3QuestionAnswerState'
         answer_text:
           type: string
         answered_at:
@@ -47133,6 +47293,13 @@ components:
       properties:
         all_spaces:
           type: boolean
+        answer_mode:
+          type: string
+          enum:
+            - any
+            - each
+        answer_state:
+          $ref: '#/components/schemas/Apiv3QuestionAnswerState'
         author_agent_type:
           type: string
         author_external:
@@ -50406,12 +50573,16 @@ components:
         - request_id
         - thread_id
       properties:
+        answer_state:
+          $ref: '#/components/schemas/Apiv3QuestionAnswerState'
         message:
           $ref: '#/components/schemas/UiQuestionAnswerMessageJSON'
         request:
           $ref: '#/components/schemas/UiQuestionAnswerRequestJSON'
         request_id:
           type: integer
+        settled:
+          type: boolean
         thread_id:
           type: integer
     UiQuestionAnswerMessageJSON:
@@ -50471,8 +50642,12 @@ components:
         - thread_id
         - withdrawal
       properties:
+        answer_state:
+          $ref: '#/components/schemas/Apiv3QuestionAnswerState'
         request_id:
           type: integer
+        settled:
+          type: boolean
         system_message_id:
           type: integer
         thread_id:

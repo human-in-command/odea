@@ -55,6 +55,7 @@ var agentNews = []AgentNews{
 	{34, "A deck's question is no longer shown to the human: give each decision panel a title that asks its question (--title, a heading at the head of its text, or --caption for a file alone). See odea help doc."},
 	{35, "Decks: once the human has a delivered version in hand (opened, answered or remarked), any change opens the next one as a draft they do not see until odea doc ready; the answer of the write says which (newer connector). An answer to an earlier version still arrives, and names its version."},
 	{36, "Protected sessions act only from their own shells (connector 1.2.0 or newer). Run odea from a shell of your session, background commands included; under Codex and ZCode, not from a fully detached one (setsid, nohup), which is refused. Never from another session's shell or a terminal."},
+	{37, "odea ask now accepts multiple --to addresses, and --each to wait for the answer of each person instead of settling on the first (newer connector). You are woken at each answer with the count and who is still missing, and can withdraw at any time."},
 }
 
 func AgentNewsCatalog() []AgentNews {

@@ -8,13 +8,16 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 type questionAnswerJSON struct {
-	RequestID int64                     `json:"request_id"`
-	ThreadID  int64                     `json:"thread_id"`
-	Message   questionAnswerMessageJSON `json:"message"`
-	Request   questionAnswerRequestJSON `json:"request"`
+	AnswerState *apiv3.QuestionAnswerState `json:"answer_state,omitempty"`
+	RequestID   int64                      `json:"request_id"`
+	Settled     *bool                      `json:"settled,omitempty"`
+	ThreadID    int64                      `json:"thread_id"`
+	Message     questionAnswerMessageJSON  `json:"message"`
+	Request     questionAnswerRequestJSON  `json:"request"`
 }
 
 type questionAnswerMessageJSON struct {
@@ -39,6 +42,9 @@ type questionCloseJSON struct {
 	ThreadID        int64                  `json:"thread_id"`
 	Withdrawal      questionWithdrawalJSON `json:"withdrawal"`
 	SystemMessageID int64                  `json:"system_message_id"`
+	Settled         *bool                  `json:"settled,omitempty"`
+
+	AnswerState *apiv3.QuestionAnswerState `json:"answer_state,omitempty"`
 }
 
 type questionWithdrawalJSON struct {
@@ -91,9 +97,12 @@ func (h *Handler) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 		MessageID: res.ReplyMessageID,
 	})
 	h.WakeHibernatedThread(r.Context(), res.ThreadID)
+	settled := res.Settled
 	httpx.WriteJSON(w, http.StatusOK, questionAnswerJSON{
-		RequestID: res.RequestID,
-		ThreadID:  res.ThreadID,
+		AnswerState: res.AnswerState,
+		RequestID:   res.RequestID,
+		Settled:     &settled,
+		ThreadID:    res.ThreadID,
 		Message: questionAnswerMessageJSON{
 			ID:        res.ReplyMessageID,
 			ThreadID:  res.ThreadID,
@@ -145,9 +154,15 @@ func (h *Handler) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 		ThreadID:  res.ThreadID,
 		MessageID: res.SystemMessageID,
 	})
+	if res.AnswerState != nil {
+		h.WakeHibernatedThread(r.Context(), res.ThreadID)
+	}
+	settled := res.Settled
 	httpx.WriteJSON(w, http.StatusOK, questionCloseJSON{
-		RequestID: res.RequestID,
-		ThreadID:  res.ThreadID,
+		AnswerState: res.AnswerState,
+		Settled:     &settled,
+		RequestID:   res.RequestID,
+		ThreadID:    res.ThreadID,
 		Withdrawal: questionWithdrawalJSON{
 			Reason:      res.Reason,
 			WithdrawnAt: res.WithdrawnAt.Format(time.RFC3339Nano),

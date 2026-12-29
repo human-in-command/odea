@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
 var (
@@ -17,9 +18,13 @@ var (
 )
 
 func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64) (messagingports.RequestDetailRow, error) {
-	var q messagingports.RequestDetailRow
+	var (
+		q          messagingports.RequestDetailRow
+		answerMode string
+	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.thread_id, t.subject, m.content, m.summary, m.options, m.recommended,
+		       m.answer_mode,
 		       m.answer_options, m.answer_text, m.answered_at, aa.name, am.name,
 		       m.withdrawn_reason, m.withdrawn_at, m.created_at,
 		       au.name, aum.name,
@@ -46,6 +51,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		WHERE m.id = $1 AND m.kind = 'request' AND m.deleted_at IS NULL
 	`, messageID).Scan(
 		&q.ThreadID, &q.ThreadSubject, &q.Content, &q.Summary, &q.OptionsRaw, &q.Recommended,
+		&answerMode,
 		&q.AnswerOptsRaw, &q.AnswerText, &q.AnsweredAt, &q.AnsweredByName, &q.AnsweredByMach,
 		&q.WithdrawnReason, &q.WithdrawnAt, &q.CreatedAt,
 		&q.AuthorName, &q.AuthorMach,
@@ -60,6 +66,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 	if err != nil {
 		return q, fmt.Errorf("load request %d: %w", messageID, err)
 	}
+	q.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
 	return q, nil
 }
 
@@ -76,11 +83,16 @@ func (r *MessagingRepo) GetRequestParticipantReadsFrom(ctx context.Context, thre
 
 func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int64) ([]messagingports.RequestStatusRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result, a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id
+		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result,
+		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at,
+		       a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id,
+		       a.agent_type, COALESCE(a.user_id, m.owner_user_id),
+		       COALESCE(NULLIF(u.display_name, ''), u.login, a.name)
 		FROM request_statuses rs
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions rsess ON rsess.id = rs.session_id
+		LEFT JOIN users u ON u.id = COALESCE(a.user_id, m.owner_user_id)
 		WHERE rs.message_id = $1
 		ORDER BY rs.id ASC
 	`, messageID)
@@ -92,7 +104,12 @@ func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int
 	var out []messagingports.RequestStatusRaw
 	for rows.Next() {
 		var row messagingports.RequestStatusRaw
-		if err := rows.Scan(&row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result, &row.Name, &row.Mach, &row.Code, &row.AgentID); err != nil {
+		if err := rows.Scan(
+			&row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result,
+			&row.AnswerOptionsRaw, &row.AnswerText, &row.AnsweredAt, &row.LeftAt,
+			&row.Name, &row.Mach, &row.Code, &row.AgentID,
+			&row.AgentType, &row.UserID, &row.DisplayName,
+		); err != nil {
 			return nil, fmt.Errorf("scan request status: %w", err)
 		}
 		out = append(out, row)

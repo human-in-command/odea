@@ -34,7 +34,7 @@ var askedHumansSQL = `
 var autoAnswerFactsSQL = `
 	SELECT m.id, m.thread_id, t.state, t.owner_user_id, t.team_id,
 	       COALESCE(asked.user_id, 0), COALESCE(asked.agent_id, 0), m.created_at,
-	       m.options, m.recommended, m.confidences, COALESCE(m.stakes, ''),
+	       m.options, m.recommended, m.confidences, COALESCE(m.stakes, ''), m.answer_mode,
 	       m.kind = 'request' AND m.answered_at IS NULL AND m.withdrawn_at IS NULL AND m.deleted_at IS NULL,
 	       EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id)
 	         OR EXISTS (SELECT 1 FROM question_reminders qr WHERE qr.message_id = m.id),
@@ -82,16 +82,16 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (ma
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			f                                  domain.AutoAnswerFacts
-			options, confidences, participants []byte
-			stakes, global, project            string
-			globalSetAt, projectSetAt          *time.Time
-			projectID                          *int64
+			f                                   domain.AutoAnswerFacts
+			options, confidences, participants  []byte
+			stakes, answerMode, global, project string
+			globalSetAt, projectSetAt           *time.Time
+			projectID                           *int64
 		)
 		if err := rows.Scan(
 			&f.RequestID, &f.ThreadID, &f.ThreadState, &f.ThreadOwnerUserID, &f.ThreadTeamID,
 			&f.AskedUserID, &f.HumanAgentID, &f.CreatedAt,
-			&options, &f.Recommended, &confidences, &stakes, &f.Pending, &f.Held,
+			&options, &f.Recommended, &confidences, &stakes, &answerMode, &f.Pending, &f.Held,
 			&global, &globalSetAt, &projectID, &project, &projectSetAt,
 			&f.AuthorUserID, &f.AuthorAgentType, &f.AuthorGateway, &f.AuthorAgentID, &f.AuthorSessionID,
 			&participants,
@@ -110,6 +110,7 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (ma
 			return nil, fmt.Errorf("decode participants of card %d: %w", f.RequestID, err)
 		}
 		f.Stakes = apiv3.CardStakes(stakes)
+		f.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
 		f.Global = autoAnswerSetting(global, globalSetAt)
 		if projectID != nil {
 			p := autoAnswerSetting(project, projectSetAt)
@@ -139,6 +140,7 @@ func (r *WorkerRepo) ListAutoAnswerCandidates(ctx context.Context, createdBefore
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		WHERE m.kind = 'request' AND m.confidences IS NOT NULL AND m.stakes = 'none'
+		  AND m.answer_mode = 'any'
 		  AND m.answered_at IS NULL AND m.withdrawn_at IS NULL AND m.deleted_at IS NULL
 		  AND m.created_at <= $1 AND t.state = 'open'
 		  AND NOT EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id)
@@ -232,20 +234,22 @@ func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, deci
 	if err != nil {
 		return none, false, fmt.Errorf("encode auto answer option: %w", err)
 	}
-	replyID, resolved, err := answerQuestionInTx(ctx, tx, uiports.AnswerUIQuestionTxParams{
+	outcome, err := answerQuestionInTx(ctx, tx, uiports.AnswerUIQuestionTxParams{
 		RequestID:         requestID,
 		ThreadID:          f.ThreadID,
 		ThreadOwnerUserID: f.ThreadOwnerUserID,
 		ThreadTeamID:      f.ThreadTeamID,
 		HumanAgentID:      f.HumanAgentID,
+		UserID:            f.AskedUserID,
 		OptionsJSON:       options,
 		MessageContent:    send.Content,
 		ResultSummary:     send.Result,
 		Now:               send.Now,
 	}, domain.MessageEventAnswerAutomatic, send.EventData)
-	if err != nil || resolved {
+	if err != nil || outcome.AlreadyResolved || outcome.NotRecipient {
 		return none, false, err
 	}
+	replyID := outcome.ReplyMessageID
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO auto_answers (message_id, status, option, answer_message_id, planned_at, sent_at)
 		VALUES ($1, 'sent', $2, $3, $4, $5)
@@ -391,6 +395,7 @@ func countAutoAnswerFigures(ctx context.Context, q Querier, userID int64, projec
 		JOIN agents ha ON ha.id = m.answered_by AND ha.agent_type = 'human'
 		LEFT JOIN machines hm ON hm.id = ha.machine_id
 		WHERE COALESCE(ha.user_id, hm.owner_user_id) = $1
+		  AND m.answer_mode = 'any'
 		  AND m.answered_at IS NOT NULL AND m.stakes = 'none' AND m.recommended = 0
 		  AND (m.confidences ->> 0)::int >= $2
 		  AND ($3::bigint IS NULL OR m.project_id IN (

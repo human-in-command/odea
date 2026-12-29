@@ -1276,6 +1276,13 @@ export type Apiv3Deliverer = 'connector';
 /** Go: odea/shared/apiv3.DeliveryAckCode */
 export type Apiv3DeliveryAckCode = 'future_cursor' | 'invalid_cursor' | 'session_ended' | 'unknown';
 
+/** Go: odea/shared/apiv3.DeliveryAnswerProgress */
+export interface Apiv3DeliveryAnswerProgress {
+  answered_count: number;
+  expected_count: number;
+  missing?: string[];
+}
+
 /** Go: odea/shared/apiv3.DeliveryAuthor */
 export interface Apiv3DeliveryAuthor {
   name: string;
@@ -1338,6 +1345,7 @@ export interface Apiv3DeliveryMessage {
   reply_to?: number;
   reply_to_file?: Apiv3ReplyFile;
   answered_request?: boolean;
+  answer_progress?: Apiv3DeliveryAnswerProgress;
   carries_answer?: boolean;
 }
 
@@ -2372,6 +2380,8 @@ export interface Apiv3MessagePageFile {
 /** Go: odea/shared/apiv3.MessagePageRequest */
 export interface Apiv3MessagePageRequest {
   announcement?: Apiv3Announcement;
+  answer_mode?: Apiv3QuestionAnswerMode;
+  answer_state?: Apiv3QuestionAnswerState;
   options?: Untyped;
   recipients: Apiv3RequestStatus[] | null;
   recommended?: number;
@@ -2384,6 +2394,7 @@ export interface Apiv3MessageRequest {
   recipients: Apiv3RequestStatus[] | null;
   open: number;
   text: string;
+  answer_mode?: Apiv3QuestionAnswerMode;
   options?: Untyped;
   recommended?: number;
   announcement?: Apiv3AnnouncementOpen;
@@ -2989,8 +3000,45 @@ export interface Apiv3PutToolAccountsResponse {
   tool_accounts: Apiv3ToolAccountSaved[] | null;
 }
 
+/** Go: odea/shared/apiv3.QuestionAnswerMode */
+export type Apiv3QuestionAnswerMode = 'any' | 'each';
+
+/** Go: odea/shared/apiv3.QuestionAnswerState */
+export interface Apiv3QuestionAnswerState {
+  mode: Apiv3QuestionAnswerMode;
+  settled: boolean;
+  answered_count: number;
+  expected_count: number;
+  answers: Apiv3QuestionRecipientAnswer[] | null;
+  missing: Apiv3QuestionMissingPerson[] | null;
+  left?: Apiv3QuestionMissingPerson[];
+  closed?: Apiv3QuestionMissingPerson[];
+}
+
 /** Go: odea/shared/apiv3.QuestionCloser */
 export type Apiv3QuestionCloser = 'author' | 'reader';
+
+/** Go: odea/shared/apiv3.QuestionMissingPerson */
+export interface Apiv3QuestionMissingPerson {
+  agent_id: number;
+  user_id?: number;
+  handle: string;
+  name: string;
+  left_at?: string;
+}
+
+/** Go: odea/shared/apiv3.QuestionRecipientAnswer */
+export interface Apiv3QuestionRecipientAnswer {
+  agent_id: number;
+  user_id?: number;
+  handle: string;
+  name: string;
+  answered_at: string;
+  options?: number[];
+  text?: string;
+  result?: string;
+  automatic?: boolean;
+}
 
 /** Go: odea/shared/apiv3.QuotaEstimateState */
 export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_session_measures';
@@ -3207,6 +3255,8 @@ export interface Apiv3RequestAnswer {
 /** Go: odea/shared/apiv3.RequestDetailResponse */
 export interface Apiv3RequestDetailResponse {
   answer: Apiv3RequestAnswer | null;
+  answer_mode?: Apiv3QuestionAnswerMode;
+  answer_state?: Apiv3QuestionAnswerState;
   author: Apiv3RequestIdentity | null;
   confidences?: number[];
   content: string;
@@ -3225,8 +3275,12 @@ export interface Apiv3RequestDetailResponse {
 
 /** Go: odea/shared/apiv3.RequestDetailStatus */
 export interface Apiv3RequestDetailStatus {
+  answer_options?: number[];
+  answer_text?: string;
+  answered_at?: string;
   done_at: string | null;
   eta_minutes: number | null;
+  left_at?: string;
   line: string;
   received_at: string | null;
   recipient: string;
@@ -3264,6 +3318,10 @@ export interface Apiv3RequestStatus {
   eta_minutes: number | null;
   done_at: string | null;
   result: string | null;
+  answer_options?: number[];
+  answer_text?: string;
+  answered_at?: string;
+  left_at?: string;
   ref?: string;
   public_name_source?: string;
   owner_display_name?: string;
@@ -6364,6 +6422,7 @@ export interface DomainLeftEvent {
   creator?: string;
   mandate_lifted?: boolean;
   reason?: string;
+  unblocked_questions?: number[];
   who?: string;
   who_detail?: DomainLeftWhoDetail;
 }
@@ -6912,6 +6971,7 @@ export type DomainProposalState = 'accepted' | 'open' | 'rejected' | 'withdrawn'
 export interface DomainQuestionClosedEvent {
   actor: DomainEventActor;
   request_id?: number;
+  unblocked_questions?: number[];
 }
 
 /** Go: odea/server/internal/domain.QuestionReminderEvent */
@@ -6945,6 +7005,7 @@ export interface DomainRemovedEvent {
   removed: string;
   team?: string;
   third_party?: boolean;
+  unblocked_questions?: number[];
 }
 
 /** Go: odea/server/internal/domain.RenamedEvent */
@@ -9178,6 +9239,8 @@ export interface UiForYouHistoryEntryJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryItemJSON */
 export interface UiForYouHistoryItemJSON {
+  answer_mode?: Apiv3QuestionAnswerMode;
+  answer_state?: Apiv3QuestionAnswerState;
   auto_departs_at?: string;
   all_spaces: boolean;
   spaces: string[] | null;
@@ -9300,6 +9363,8 @@ export interface UiForYouPayloadJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouQuestionJSON */
 export interface UiForYouQuestionJSON {
+  answer_mode?: Apiv3QuestionAnswerMode;
+  answer_state?: Apiv3QuestionAnswerState;
   auto_departs_at?: string;
   all_spaces: boolean;
   spaces: string[] | null;
@@ -10409,7 +10474,9 @@ export interface UiPresetsListResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.questionAnswerJSON */
 export interface UiQuestionAnswerJSON {
+  answer_state?: Apiv3QuestionAnswerState;
   request_id: number;
+  settled?: boolean;
   thread_id: number;
   message: UiQuestionAnswerMessageJSON;
   request: UiQuestionAnswerRequestJSON;
@@ -10440,6 +10507,8 @@ export interface UiQuestionCloseJSON {
   thread_id: number;
   withdrawal: UiQuestionWithdrawalJSON;
   system_message_id: number;
+  settled?: boolean;
+  answer_state?: Apiv3QuestionAnswerState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.questionRemindJSON */

@@ -184,11 +184,13 @@ type MessageExternal struct {
 
 // MessagePageRequest is the request section of a message page item.
 type MessagePageRequest struct {
-	Announcement *Announcement   `json:"announcement,omitempty"`
-	Options      json.RawMessage `json:"options,omitempty"`
-	Recipients   []RequestStatus `json:"recipients"`
-	Recommended  *int            `json:"recommended,omitempty"`
-	Statuses     []RequestStatus `json:"statuses"`
+	Announcement *Announcement        `json:"announcement,omitempty"`
+	AnswerMode   QuestionAnswerMode   `json:"answer_mode,omitempty"`
+	AnswerState  *QuestionAnswerState `json:"answer_state,omitempty"`
+	Options      json.RawMessage      `json:"options,omitempty"`
+	Recipients   []RequestStatus      `json:"recipients"`
+	Recommended  *int                 `json:"recommended,omitempty"`
+	Statuses     []RequestStatus      `json:"statuses"`
 }
 
 // MessagePageFile is one file of a message in a thread messages page.

@@ -19,8 +19,9 @@ func (e RequestWithdrawnEvent) Required() error {
 }
 
 type QuestionClosedEvent struct {
-	Actor     EventActor `json:"actor"`
-	RequestID int64      `json:"request_id,omitempty"`
+	Actor              EventActor `json:"actor"`
+	RequestID          int64      `json:"request_id,omitempty"`
+	UnblockedQuestions []int64    `json:"unblocked_questions,omitempty"`
 }
 
 func (QuestionClosedEvent) Kind() EventKind { return EventKindQuestionClosed }

@@ -209,26 +209,27 @@ func (e JoinedEvent) Required() error {
 }
 
 type RemovedEvent struct {
-	Actor            EventActor          `json:"actor"`
-	AgentID          int64               `json:"agent_id,omitempty"`
-	Auto             bool                `json:"auto,omitempty"`
-	ByAgentID        int64               `json:"by_agent_id,omitempty"`
-	BySessionID      int64               `json:"by_session_id,omitempty"`
-	Cause            RemoveCause         `json:"cause"`
-	CreatorAgentID   int64               `json:"creator_agent_id,omitempty"`
-	CreatorSessionID int64               `json:"creator_session_id,omitempty"`
-	SessionID        int64               `json:"session_id,omitempty"`
-	Creator          string              `json:"creator,omitempty"`
-	EndReason        SessionEndReason    `json:"end_reason,omitempty"`
-	Exited           bool                `json:"exited,omitempty"`
-	Gateway          *GatewayEventDetail `json:"gateway,omitempty"`
-	LeftSelf         bool                `json:"left_self,omitempty"`
-	MandateLifted    bool                `json:"mandate_lifted,omitempty"`
-	Owner            string              `json:"owner,omitempty"`
-	Reason           string              `json:"reason,omitempty"`
-	Removed          string              `json:"removed"`
-	Team             string              `json:"team,omitempty"`
-	ThirdParty       bool                `json:"third_party,omitempty"`
+	Actor              EventActor          `json:"actor"`
+	AgentID            int64               `json:"agent_id,omitempty"`
+	Auto               bool                `json:"auto,omitempty"`
+	ByAgentID          int64               `json:"by_agent_id,omitempty"`
+	BySessionID        int64               `json:"by_session_id,omitempty"`
+	Cause              RemoveCause         `json:"cause"`
+	CreatorAgentID     int64               `json:"creator_agent_id,omitempty"`
+	CreatorSessionID   int64               `json:"creator_session_id,omitempty"`
+	SessionID          int64               `json:"session_id,omitempty"`
+	Creator            string              `json:"creator,omitempty"`
+	EndReason          SessionEndReason    `json:"end_reason,omitempty"`
+	Exited             bool                `json:"exited,omitempty"`
+	Gateway            *GatewayEventDetail `json:"gateway,omitempty"`
+	LeftSelf           bool                `json:"left_self,omitempty"`
+	MandateLifted      bool                `json:"mandate_lifted,omitempty"`
+	Owner              string              `json:"owner,omitempty"`
+	Reason             string              `json:"reason,omitempty"`
+	Removed            string              `json:"removed"`
+	Team               string              `json:"team,omitempty"`
+	ThirdParty         bool                `json:"third_party,omitempty"`
+	UnblockedQuestions []int64             `json:"unblocked_questions,omitempty"`
 }
 
 func (RemovedEvent) Kind() EventKind { return EventKindRemoved }
@@ -271,17 +272,18 @@ type LeftWhoDetail struct {
 }
 
 type LeftEvent struct {
-	Actor            EventActor     `json:"actor,omitempty"`
-	AgentID          int64          `json:"agent_id,omitempty"`
-	Auto             bool           `json:"auto,omitempty"`
-	CreatorAgentID   int64          `json:"creator_agent_id,omitempty"`
-	CreatorSessionID int64          `json:"creator_session_id,omitempty"`
-	SessionID        int64          `json:"session_id,omitempty"`
-	Creator          string         `json:"creator,omitempty"`
-	MandateLifted    bool           `json:"mandate_lifted,omitempty"`
-	Reason           string         `json:"reason,omitempty"`
-	Who              string         `json:"who,omitempty"`
-	WhoDetail        *LeftWhoDetail `json:"who_detail,omitempty"`
+	Actor              EventActor     `json:"actor,omitempty"`
+	AgentID            int64          `json:"agent_id,omitempty"`
+	Auto               bool           `json:"auto,omitempty"`
+	CreatorAgentID     int64          `json:"creator_agent_id,omitempty"`
+	CreatorSessionID   int64          `json:"creator_session_id,omitempty"`
+	SessionID          int64          `json:"session_id,omitempty"`
+	Creator            string         `json:"creator,omitempty"`
+	MandateLifted      bool           `json:"mandate_lifted,omitempty"`
+	Reason             string         `json:"reason,omitempty"`
+	UnblockedQuestions []int64        `json:"unblocked_questions,omitempty"`
+	Who                string         `json:"who,omitempty"`
+	WhoDetail          *LeftWhoDetail `json:"who_detail,omitempty"`
 }
 
 func (LeftEvent) Kind() EventKind { return EventKindLeft }

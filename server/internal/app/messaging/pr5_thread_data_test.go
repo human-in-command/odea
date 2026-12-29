@@ -8,6 +8,7 @@ import (
 
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
+	"odea/shared/apiv3"
 )
 
 type stubPR5DataRepo struct {
@@ -134,6 +135,9 @@ func (s *stubPR5DataRepo) ListMessageFilesRaw(context.Context, []int64) ([]messa
 func (s *stubPR5DataRepo) ListMessageExtrasRaw(context.Context, []int64) ([]messagingports.MessageExtraRaw, error) {
 	s.repoCalledCount++
 	return s.extras, nil
+}
+func (s *stubPR5DataRepo) ListQuestionAnswerStates(context.Context, []int64, bool) (map[int64]*apiv3.QuestionAnswerState, error) {
+	return nil, nil
 }
 func (s *stubPR5DataRepo) ListThreadSecretMeta(context.Context, int64) ([]messagingports.MessageSecretMetaRaw, error) {
 	return s.secrets, nil

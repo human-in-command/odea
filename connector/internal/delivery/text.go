@@ -85,6 +85,7 @@ type Message struct {
 	// AnsweredRequest: true when ReplyTo points to a question card whose
 	// request has been answered.
 	AnsweredRequest bool
+	AnswerProgress  *apiv3.DeliveryAnswerProgress
 }
 
 // LineFor follows `ligne_pour`: the "for" of a message.
@@ -154,17 +155,32 @@ func AnnouncementLine(an *MessageAnnouncement) string {
 // " · reply to #<id> (card answered)" when answering a question card,
 // " · reply to #<id>" for an explicit reply, or "" for a plain free message.
 func ReplyLine(replyTo int64, answeredRequest bool) string {
+	return ReplyLineWithProgress(replyTo, answeredRequest, nil)
+}
+
+func ReplyLineWithProgress(replyTo int64, answeredRequest bool, progress *apiv3.DeliveryAnswerProgress) string {
 	if replyTo <= 0 {
 		if answeredRequest {
-			return " · card answered"
+			return " · " + answeredCardLabel(progress)
 		}
 		return ""
 	}
 	line := " · reply to #" + strconv.FormatInt(replyTo, 10)
 	if answeredRequest {
-		line += " (card answered)"
+		line += " (" + answeredCardLabel(progress) + ")"
 	}
 	return line
+}
+
+func answeredCardLabel(progress *apiv3.DeliveryAnswerProgress) string {
+	if progress == nil {
+		return "card answered"
+	}
+	base := fmt.Sprintf("card answered: %d/%d", progress.AnsweredCount, progress.ExpectedCount)
+	if len(progress.Missing) > 0 {
+		return base + ", waiting for " + strings.Join(progress.Missing, ", ")
+	}
+	return base + ", all answers in"
 }
 
 // ReplyFileLabel names the file a reply answers, after the reply marker:
@@ -297,7 +313,7 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		}
 	}
 	return "[Odea " + where + " · msg " + m.ID + "] " + sender +
-		ExternalLine(m.External) + LineFor(m.For) + requested + ReplyLine(m.ReplyTo, m.AnsweredRequest) + ReplyFileLabel(m.ReplyFile) +
+		ExternalLine(m.External) + LineFor(m.For) + requested + ReplyLineWithProgress(m.ReplyTo, m.AnsweredRequest, m.AnswerProgress) + ReplyFileLabel(m.ReplyFile) +
 		withFiles(m, access) + response
 }
 

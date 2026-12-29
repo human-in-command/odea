@@ -73,6 +73,7 @@ type AutoAnswerCard struct {
 	ThreadShared bool
 	// HumanCount is the number of humans in the thread.
 	HumanCount int
+	AnswerMode apiv3.QuestionAnswerMode
 	// Held: the human holds the answer of this card.
 	Held bool
 }
@@ -156,6 +157,8 @@ func cardReason(card AutoAnswerCard) apiv3.AutoAnswerReason {
 		return apiv3.AutoAnswerReasonSharedThread
 	case card.HumanCount > 1:
 		return apiv3.AutoAnswerReasonSeveralHumans
+	case card.AnswerMode == apiv3.QuestionAnswerModeEach:
+		return apiv3.AutoAnswerReasonEachAnswers
 	case card.Held:
 		return apiv3.AutoAnswerReasonHeld
 	}

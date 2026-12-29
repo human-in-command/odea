@@ -428,6 +428,17 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 	if liftMandate {
 		content += fmt.Sprintf(" Mandate lifted: %s, who held it, is gone. The mandate is free (floating).", agentName)
 	}
+	unblocked, err := unblockQuestionsOnLeave(ctx, q, p.threadID, p.agentID, nil, now)
+	if err != nil {
+		return err
+	}
+	var unblockedIDs []int64
+	for _, question := range unblocked {
+		unblockedIDs = append(unblockedIDs, question.RequestID)
+	}
+	if note := domain.FormatQuestionLeaveUnblockNote(unblocked); note != "" {
+		content += " " + note
+	}
 	event, evData, err := domain.EncodeEventFields(domain.RemovedEvent{
 		Actor:         domain.HumanEventActor(byLabel),
 		AgentID:       p.agentID,
@@ -435,11 +446,13 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 		MandateLifted: liftMandate,
 		Removed:       agentName,
 		Team:          teamName,
+
+		UnblockedQuestions: unblockedIDs,
 	})
 	if err != nil {
 		return fmt.Errorf("encode withdrawal line in thread %d: %w", p.threadID, err)
 	}
-	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evData)
+	silent := len(unblockedIDs) == 0 && domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evData)
 	var msgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at, silent)

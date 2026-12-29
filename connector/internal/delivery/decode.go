@@ -115,6 +115,7 @@ func normalizeDeliveryMessage(cursor string, mo *apiv3.DeliveryMessage) (Message
 		ReplyTo:         replyTo,
 		ReplyFile:       mo.ReplyToFile,
 		AnsweredRequest: answered,
+		AnswerProgress:  mo.AnswerProgress,
 		CarriesAnswer:   mo.CarriesAnswer != nil && *mo.CarriesAnswer,
 	}, true
 }
@@ -360,7 +361,19 @@ func normalizeMessageRaw(item map[string]json.RawMessage, cur json.RawMessage) (
 		ReplyTo:         replyTo,
 		ReplyFile:       parseReplyFileRaw(mo["reply_to_file"]),
 		AnsweredRequest: jsonTruthy(mo["answered_request"]),
+		AnswerProgress:  parseAnswerProgressRaw(mo["answer_progress"]),
 	}, nil
+}
+
+func parseAnswerProgressRaw(raw json.RawMessage) *apiv3.DeliveryAnswerProgress {
+	if !jsonTruthy(raw) {
+		return nil
+	}
+	var out apiv3.DeliveryAnswerProgress
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	return &out
 }
 
 // senderOfRaw: `name@machine`; another owner's agent, which Odea serves

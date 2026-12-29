@@ -181,7 +181,16 @@
           ],
           "type": "string",
           "value": "address",
-          "help": "the human addressed, <name>@odea; optional when there is only one human in the thread (otherwise: destinataire_requis, with the list)"
+          "help": "the human(s) addressed, <name>@odea (repeatable); optional when there is only one human in the thread (otherwise: destinataire_requis, with the list)",
+          "multiple": true
+        },
+        {
+          "name": "each",
+          "flags": [
+            "--each"
+          ],
+          "type": "flag",
+          "help": "wait for the answer of each person addressed (default: the first answer settles it for everyone)"
         },
         {
           "name": "summary",

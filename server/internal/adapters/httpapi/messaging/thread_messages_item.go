@@ -153,6 +153,14 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 	}
 	statuses := httpx.RequestStatusesToJSONForViewer(m.RequestStatuses, actor.UserID, d.agentsMap)
 	req := &messageRequestResponse{Recipients: statuses, Statuses: statuses}
+	if ex.answerMode != "" {
+		req.AnswerMode = ex.answerMode
+	} else if m.AnswerMode != "" {
+		req.AnswerMode = m.AnswerMode
+	}
+	if state := d.answerStates[m.ID]; state != nil {
+		req.AnswerState = state
+	}
 	if ex.options != nil {
 		req.Options = ex.options
 	}

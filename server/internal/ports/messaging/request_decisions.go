@@ -3,6 +3,8 @@ package messaging
 import (
 	"context"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 // RequestDetailRow holds the stored request fields and associated identities.
@@ -13,6 +15,7 @@ type RequestDetailRow struct {
 	Summary         *string
 	OptionsRaw      []byte
 	Recommended     *int
+	AnswerMode      domain.QuestionAnswerMode
 	AnswerOptsRaw   []byte
 	AnswerText      *string
 	AnsweredAt      *time.Time
@@ -41,15 +44,22 @@ type RequestDetailRow struct {
 
 // RequestStatusRaw holds one recipient status row for a request message.
 type RequestStatusRaw struct {
-	ReceivedAt *time.Time
-	StartedAt  *time.Time
-	DoneAt     *time.Time
-	EtaMinutes *int
-	Result     *string
-	Name       string
-	Mach       string
-	Code       string
-	AgentID    int64
+	ReceivedAt       *time.Time
+	StartedAt        *time.Time
+	DoneAt           *time.Time
+	EtaMinutes       *int
+	Result           *string
+	AnswerOptionsRaw []byte
+	AnswerText       *string
+	AnsweredAt       *time.Time
+	LeftAt           *time.Time
+	Name             string
+	Mach             string
+	Code             string
+	AgentID          int64
+	AgentType        string
+	UserID           *int64
+	DisplayName      string
 }
 
 // ThreadDecisionRaw holds one decision joined with author and speaker names.

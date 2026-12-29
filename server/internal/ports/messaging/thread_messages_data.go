@@ -53,6 +53,7 @@ type MessageExtraRaw struct {
 
 	ConfidencesRaw    []byte
 	Stakes            string
+	AnswerMode        domain.QuestionAnswerMode
 	IsAutomaticAnswer bool
 }
 
@@ -81,4 +82,5 @@ type MessagePayloadDataRepository interface {
 	ListMessageAttachmentsRaw(ctx context.Context, msgIDs []int64) ([]MessageAttachmentRaw, error)
 	ListMessageFilesRaw(ctx context.Context, msgIDs []int64) ([]MessageFileRaw, error)
 	ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]MessageExtraRaw, error)
+	ListQuestionAnswerStates(ctx context.Context, msgIDs []int64, isOperator bool) (map[int64]*domain.QuestionAnswerState, error)
 }

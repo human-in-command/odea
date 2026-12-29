@@ -33,7 +33,20 @@ var undeliveredMessagesSQL = `
 		       COALESCE(m.event, ''),
 		       m.event_data,
 		       CASE WHEN m.reply_to IS NOT NULL AND NOT m.reply_to_defaulted THEN m.reply_to ELSE 0 END,
-		       COALESCE(NOT m.reply_to_defaulted AND parent.kind = 'request' AND parent.answered_at IS NOT NULL, FALSE)
+		       COALESCE(
+		           NOT m.reply_to_defaulted
+		           AND parent.kind = 'request'
+		           AND (
+		               parent.answered_at IS NOT NULL
+		               OR EXISTS (
+		                   SELECT 1 FROM request_statuses prs
+		                   WHERE prs.message_id = parent.id
+		                     AND prs.agent_id = m.author_agent
+		                     AND prs.answered_at IS NOT NULL
+		               )
+		           ),
+		           FALSE
+		       )
 		FROM (
 		    SELECT id FROM (
 		        SELECT DISTINCT unread.id
@@ -127,6 +140,9 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	if err := r.attachDeliveryReplyFiles(ctx, st, msgItems); err != nil {
 		return nil, err
 	}
+	if err := r.attachDeliveryAnswerProgress(ctx, q, msgItems); err != nil {
+		return nil, err
+	}
 	bcItems, err := fetchUndeliveredBreadcrumbs(ctx, q, st, afterBCID, limit)
 	if err != nil {
 		return nil, err
@@ -164,7 +180,7 @@ func fetchUndeliveredMessages(
 		}
 		if it.MessageKind == domain.MessageKindSystem {
 			it.Quiet = domain.IsQuietSystemEvent(meta.event, meta.eventData)
-			it.CarriesAnswer = domain.CarriesDeckAnswer(meta.eventData)
+			it.CarriesAnswer = domain.CarriesSystemAnswer(meta.event, meta.eventData)
 			sysMetaByMsgID[it.MessageID] = meta
 		}
 		msgItems = append(msgItems, it)

@@ -18,13 +18,18 @@ type stubUIQuestionsRepo struct {
 	questionErr     error
 	recipientID     int64
 	recipientHandle string
+	recipientFact   *domain.QuestionRecipientFact
 	recipientErr    error
 	answerMsgID     int64
 	answerResolved  bool
+	answerNotRecip  bool
+	answerSettled   bool
+	answerState     *apiv3.QuestionAnswerState
 	answerErr       error
 	gotAnswerParams uiports.AnswerUIQuestionTxParams
 	closeMsgID      int64
 	closeResolved   bool
+	closeNotRecip   bool
 	closeErr        error
 	gotCloseParams  uiports.CloseUIQuestionTxParams
 }
@@ -35,13 +40,35 @@ func (s *stubUIQuestionsRepo) GetUIQuestionForAction(context.Context, int64, int
 func (s *stubUIQuestionsRepo) ResolveHumanRecipientForRequest(context.Context, int64, int64) (int64, string, error) {
 	return s.recipientID, s.recipientHandle, s.recipientErr
 }
-func (s *stubUIQuestionsRepo) AnswerUIQuestionTx(_ context.Context, p uiports.AnswerUIQuestionTxParams) (int64, bool, error) {
-	s.gotAnswerParams = p
-	return s.answerMsgID, s.answerResolved, s.answerErr
+func (s *stubUIQuestionsRepo) GetHumanRecipientForRequest(_ context.Context, userID, _ int64) (domain.QuestionRecipientFact, error) {
+	if s.recipientErr != nil {
+		return domain.QuestionRecipientFact{}, s.recipientErr
+	}
+	if s.recipientFact != nil {
+		return *s.recipientFact, nil
+	}
+	name := strings.TrimSuffix(s.recipientHandle, "@odea")
+	uid := userID
+	return domain.QuestionRecipientFact{
+		AgentID:   s.recipientID,
+		UserID:    &uid,
+		AgentName: name,
+		AgentType: domain.AgentTypeHuman,
+	}, nil
 }
-func (s *stubUIQuestionsRepo) CloseUIQuestionTx(_ context.Context, p uiports.CloseUIQuestionTxParams) (int64, bool, error) {
+func (s *stubUIQuestionsRepo) AnswerUIQuestionTx(_ context.Context, params uiports.AnswerUIQuestionTxParams) (uiports.AnswerUIQuestionOutcome, error) {
+	s.gotAnswerParams = params
+	return uiports.AnswerUIQuestionOutcome{
+		ReplyMessageID:  s.answerMsgID,
+		AlreadyResolved: s.answerResolved,
+		NotRecipient:    s.answerNotRecip,
+		Settled:         s.answerSettled,
+		AnswerState:     s.answerState,
+	}, s.answerErr
+}
+func (s *stubUIQuestionsRepo) CloseUIQuestionTx(_ context.Context, p uiports.CloseUIQuestionTxParams) (uiports.CloseUIQuestionOutcome, error) {
 	s.gotCloseParams = p
-	return s.closeMsgID, s.closeResolved, s.closeErr
+	return uiports.CloseUIQuestionOutcome{SystemMessageID: s.closeMsgID, AlreadyResolved: s.closeResolved, NotRecipient: s.closeNotRecip}, s.closeErr
 }
 func assertUIQuestionErrCode(t *testing.T, err error, wantStatus int, wantCode apiv3.RefusalCode) {
 	t.Helper()
@@ -59,7 +86,7 @@ func assertUIQuestionErrCode(t *testing.T, err error, wantStatus int, wantCode a
 
 func TestAnswerUIQuestionValidationAndErrors(t *testing.T) {
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
-	actor := domain.Actor{UserID: 7}
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 	resolvedAt := now.Add(-time.Minute)
 
 	cases := []struct {
@@ -104,7 +131,7 @@ func TestAnswerUIQuestionHappyPath(t *testing.T) {
 		answerMsgID:     900,
 	}
 	svc := NewService(Stores{Questions: repo}, ports.NewFakeClock(now), "test")
-	res, err := svc.AnswerUIQuestion(context.Background(), domain.Actor{UserID: 7}, AnswerUIQuestionInput{
+	res, err := svc.AnswerUIQuestion(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, AnswerUIQuestionInput{
 		RequestID:  201,
 		Options:    []int{0},
 		AnswerText: "  looks good  ",
@@ -122,7 +149,7 @@ func TestAnswerUIQuestionHappyPath(t *testing.T) {
 
 func TestCloseUIQuestion(t *testing.T) {
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
-	actor := domain.Actor{UserID: 7}
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
 	t.Run("non-request maps to 404", func(t *testing.T) {
 		svc := NewService(Stores{Questions: &stubUIQuestionsRepo{question: uiports.UIQuestionActionRow{Kind: "message"}}}, ports.NewFakeClock(now), "test")

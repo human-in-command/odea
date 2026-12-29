@@ -35,6 +35,7 @@ type AutoAnswerFacts struct {
 	Recommended  *int
 	Confidences  []int
 	Stakes       apiv3.CardStakes
+	AnswerMode   apiv3.QuestionAnswerMode
 	// Pending: the card is neither answered, withdrawn nor deleted.
 	Pending bool
 	// Held: the person took the card, or set a reminder on it.
@@ -89,7 +90,7 @@ func (f AutoAnswerFacts) card() AutoAnswerCard {
 	return AutoAnswerCard{
 		At: f.CreatedAt, OptionCount: len(f.Options), Recommended: f.Recommended,
 		Confidences: f.Confidences, Stakes: f.Stakes, AuthorForeign: f.authorForeign(),
-		ThreadShared: f.threadShared(), HumanCount: f.humanCount(), Held: f.Held,
+		ThreadShared: f.threadShared(), HumanCount: f.humanCount(), AnswerMode: f.AnswerMode, Held: f.Held,
 	}
 }
 

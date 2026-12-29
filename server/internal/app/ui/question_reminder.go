@@ -29,21 +29,18 @@ func (s *Service) RemindUIQuestion(ctx context.Context, actor domain.Actor, requ
 	if !ok {
 		return RemindUIQuestionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "delay must be one of 1h, 1d, 1w.", "Choose 1h, 1d or 1w.")
 	}
-	q, err := s.stores.Questions.GetUIQuestionForAction(ctx, actor.UserID, requestID)
+	question, err := s.stores.Questions.GetUIQuestionForAction(ctx, actor.UserID, requestID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return RemindUIQuestionResult{}, domain.NotFound(apiv3.CodeNotFound, "Question was not found.", "Verify request_id.")
 		}
 		return RemindUIQuestionResult{}, fmt.Errorf("load question %d: %w", requestID, err)
 	}
-	if q.Kind != "request" {
-		return RemindUIQuestionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "Referenced message is not a request.", "Provide a request message ID.")
-	}
-	if q.AnsweredAt != nil || q.WithdrawnAt != nil {
-		return RemindUIQuestionResult{}, domain.Conflict(apiv3.CodeAlreadyResolved, "This question has already been answered or closed.", "Refresh For You.")
-	}
-	humanAgentID, _, err := s.resolveHumanRecipient(ctx, actor.UserID, requestID)
+	recipient, err := s.loadHumanRecipientFact(ctx, actor.UserID, requestID)
 	if err != nil {
+		return RemindUIQuestionResult{}, err
+	}
+	if err := domain.EvaluateQuestionRemind(questionAnswerFactsOf(actor, requestID, question, recipient)); err != nil {
 		return RemindUIQuestionResult{}, err
 	}
 	now := s.clock.Now().UTC()
@@ -55,10 +52,10 @@ func (s *Service) RemindUIQuestion(ctx context.Context, actor domain.Actor, requ
 	msgID, err := s.stores.QuestionReminders.SetQuestionReminderTx(ctx, uiports.SetQuestionReminderParams{
 		RequestID:         requestID,
 		UserID:            actor.UserID,
-		ThreadID:          q.ThreadID,
-		ThreadOwnerUserID: q.ThreadOwnerUserID,
-		ThreadTeamID:      q.ThreadTeamID,
-		HumanAgentID:      humanAgentID,
+		ThreadID:          question.ThreadID,
+		ThreadOwnerUserID: question.ThreadOwnerUserID,
+		ThreadTeamID:      question.ThreadTeamID,
+		HumanAgentID:      recipient.AgentID,
 		RemindAt:          at,
 		SystemContent:     fmt.Sprintf("A reminder was set on request #%d for %s.", requestID, at.Format("2006-01-02 15:04 UTC")),
 		EventDataJSON:     eventData,
@@ -67,5 +64,5 @@ func (s *Service) RemindUIQuestion(ctx context.Context, actor domain.Actor, requ
 	if err != nil {
 		return RemindUIQuestionResult{}, err
 	}
-	return RemindUIQuestionResult{RequestID: requestID, ThreadID: q.ThreadID, SystemMessageID: msgID, RemindAt: at}, nil
+	return RemindUIQuestionResult{RequestID: requestID, ThreadID: question.ThreadID, SystemMessageID: msgID, RemindAt: at}, nil
 }

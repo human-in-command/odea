@@ -3,9 +3,10 @@ package postgres
 // forYouMainQuery loads guide check, requests, enrollments, handoffs, alerts, and drifts.
 // Params: $1 userID, $2 silentCutoff, $3 unseenLimit, $4 admin, $5 includeAlerts, $6 nowUTC.
 func forYouMainQuery() string {
-	return forYouMainSelectHead + `
+	return `WITH for_you_requests AS (` + forYouMainRequestsCTESQL + `)` + forYouMainSelectHead + `
 		FROM ( ` + forYouMainGuideRepliedSQL + ` ) AS guide_replied
 		UNION ALL ` + forYouMainRequestSQL + `
+		UNION ALL ` + forYouMainRequestRecipientSQL + `
 		UNION ALL ` + forYouMainEnrollmentSQL + `
 		UNION ALL ` + forYouMainHandoffSQL + `
 		UNION ALL ` + forYouMainAlertAndDriftSQL + `
@@ -37,21 +38,7 @@ const forYouMainGuideRepliedSQL = `
 			       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
 			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1`
 
-var forYouMainRequestSQL = `
-		SELECT 'request'::text AS section,
-		       row_number() OVER (ORDER BY req_src.mid ASC) AS ord,
-		       req_src.mid AS id1, req_src.tid AS id2, req_src.aa_id AS id3, req_src.author_owner AS id4,
-		       req_src.team_id AS opt1,
-		       req_src.eta_minutes AS i1, req_src.recommended AS i2, req_src.slot AS i3,
-		       req_src.is_guest AS b1, req_src.machine_hidden AS b2, FALSE AS b3, FALSE AS b4,
-		       req_src.created_at AS ts1, req_src.received_at AS ts2, req_src.started_at AS ts3,
-		       req_src.remind_at AS ts4, NULL::timestamptz AS ts5,
-		       req_src.subject AS s1, req_src.aa_type AS s2, req_src.owner_name AS s3,
-		       req_src.author_name AS s4, req_src.code AS s5, req_src.role AS s6,
-		       req_src.repo AS s7, req_src.content AS s8, req_src.summary AS s9,
-		       req_src.machine AS s10, req_src.stakes AS s11, req_src.project_name AS s12, req_src.color AS s13,
-		       req_src.options AS j1, req_src.confidences AS j2, NULL::text[] AS arr1
-		FROM (
+var forYouMainRequestsCTESQL = `
 			SELECT DISTINCT ON (m.id)
 			       m.id AS mid, m.thread_id AS tid, t.subject, t.team_id,
 			       COALESCE(aa.id, 0) AS aa_id, COALESCE(aa.agent_type, '') AS aa_type,
@@ -73,7 +60,8 @@ var forYouMainRequestSQL = `
 			       m.content AS content,
 			       m.summary, m.options, m.recommended, m.created_at,
 			       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
-			       ps.display_name AS project_name, rc.slot, rc.color
+			       ps.display_name AS project_name, rc.slot, rc.color,
+			       (m.answer_mode = 'each') AS is_each, m.answered_at
 			` + forYouQuestionJoinsSQL + `
 			WHERE m.kind = 'request'
 			  AND m.deleted_at IS NULL
@@ -84,8 +72,43 @@ var forYouMainRequestSQL = `
 			  AND (ta.user_id = $1 OR (t.owner_user_id = $1 AND ta.user_id IS NULL))
 			  AND ` + uiUserSeesThreadSQL + `
 			ORDER BY m.id ASC, ta.id ASC
-			LIMIT 100
-		) AS req_src`
+			LIMIT 100`
+
+const forYouMainRequestSQL = `
+		SELECT 'request'::text AS section,
+		       row_number() OVER (ORDER BY req_src.mid ASC) AS ord,
+		       req_src.mid AS id1, req_src.tid AS id2, req_src.aa_id AS id3, req_src.author_owner AS id4,
+		       req_src.team_id AS opt1,
+		       req_src.eta_minutes AS i1, req_src.recommended AS i2, req_src.slot AS i3,
+		       req_src.is_guest AS b1, req_src.machine_hidden AS b2, req_src.is_each AS b3, FALSE AS b4,
+		       req_src.created_at AS ts1, req_src.received_at AS ts2, req_src.started_at AS ts3,
+		       req_src.remind_at AS ts4, req_src.answered_at AS ts5,
+		       req_src.subject AS s1, req_src.aa_type AS s2, req_src.owner_name AS s3,
+		       req_src.author_name AS s4, req_src.code AS s5, req_src.role AS s6,
+		       req_src.repo AS s7, req_src.content AS s8, req_src.summary AS s9,
+		       req_src.machine AS s10, req_src.stakes AS s11, req_src.project_name AS s12, req_src.color AS s13,
+		       req_src.options AS j1, req_src.confidences AS j2, NULL::text[] AS arr1
+		FROM for_you_requests AS req_src`
+
+const forYouMainRequestRecipientSQL = `
+		SELECT 'request_recipient'::text AS section,
+		       row_number() OVER (ORDER BY rs.message_id ASC, rs.id ASC) AS ord,
+		       rs.message_id AS id1, rs.agent_id AS id2, 0::bigint AS id3, 0::bigint AS id4,
+		       COALESCE(a.user_id, mach.owner_user_id) AS opt1,
+		       NULL::integer AS i1, NULL::integer AS i2, NULL::integer AS i3,
+		       FALSE AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
+		       rs.done_at AS ts1, rs.answered_at AS ts2, rs.left_at AS ts3,
+		       NULL::timestamptz AS ts4, NULL::timestamptz AS ts5,
+		       a.name AS s1, COALESCE(NULLIF(u.display_name, ''), u.login, a.name) AS s2,
+		       a.agent_type AS s3, rs.result AS s4, rs.answer_text AS s5,
+		       NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9,
+		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
+		       rs.answer_options AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1
+		FROM for_you_requests req_src
+		JOIN request_statuses rs ON rs.message_id = req_src.mid
+		JOIN agents a ON a.id = rs.agent_id
+		LEFT JOIN machines mach ON mach.id = a.machine_id
+		LEFT JOIN users u ON u.id = COALESCE(a.user_id, mach.owner_user_id)`
 
 const forYouMainEnrollmentSQL = `
 		SELECT 'enrollment'::text AS section,

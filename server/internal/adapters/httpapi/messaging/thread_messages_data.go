@@ -175,13 +175,13 @@ func (n *messageExtraNeeds) addExtra(ex messageExtra, d *messagesPageData) {
 
 // loadMessageExtras loads what the messages carry beyond the page read, and
 // the identities of the agents and sessions it names that the page did not.
-func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, threadID int64, msgIDs []int64, d *messagesPageData) {
+func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, threadID int64, msgIDs []int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
-		return
+		return nil
 	}
 	rows, err := h.deps.Messaging.ListMessageExtrasRaw(ctx, msgIDs)
 	if err != nil {
-		return
+		return nil
 	}
 	var needs messageExtraNeeds
 	for _, r := range rows {
@@ -199,13 +199,20 @@ func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, thr
 			display:          r.Display,
 			confidences:      decodeConfidences(r.ConfidencesRaw),
 			stakes:           apiv3.CardStakes(r.Stakes),
+			answerMode:       r.AnswerMode,
 			automatic:        r.IsAutomaticAnswer,
 		}
 		decodeMessageExtraJSON(&ex, r.EvRaw, r.SecRaw, r.OptRaw, r.EvtRaw)
 		needs.addExtra(ex, d)
 		d.extras[r.ID] = ex
 	}
+	states, err := h.deps.Messaging.ListQuestionAnswerStates(ctx, msgIDs, actor.Kind == domain.ActorOperator)
+	if err != nil {
+		return err
+	}
+	d.answerStates = states
 	h.loadExtraIdentities(ctx, actor, threadID, needs, d)
+	return nil
 }
 
 // loadExtraIdentities looks up the identities the extras named and the page

@@ -219,19 +219,20 @@ type DeliveryRequest struct {
 
 // DeliveryMessage is a thread message delivered over the connector stream.
 type DeliveryMessage struct {
-	ID              int64             `json:"id"`
-	Kind            MessageKind       `json:"kind"`
-	Content         string            `json:"content"`
-	CreatedAt       string            `json:"created_at"`
-	Thread          DeliveryThreadRef `json:"thread"`
-	Author          *DeliveryAuthor   `json:"author"`
-	External        *bool             `json:"external,omitempty"`
-	Files           []MessageFile     `json:"files,omitempty"`
-	Request         *DeliveryRequest  `json:"request,omitempty"`
-	ReplyTo         *int64            `json:"reply_to,omitempty"`
-	ReplyToFile     *ReplyFile        `json:"reply_to_file,omitempty"`
-	AnsweredRequest *bool             `json:"answered_request,omitempty"`
-	CarriesAnswer   *bool             `json:"carries_answer,omitempty"`
+	ID              int64                   `json:"id"`
+	Kind            MessageKind             `json:"kind"`
+	Content         string                  `json:"content"`
+	CreatedAt       string                  `json:"created_at"`
+	Thread          DeliveryThreadRef       `json:"thread"`
+	Author          *DeliveryAuthor         `json:"author"`
+	External        *bool                   `json:"external,omitempty"`
+	Files           []MessageFile           `json:"files,omitempty"`
+	Request         *DeliveryRequest        `json:"request,omitempty"`
+	ReplyTo         *int64                  `json:"reply_to,omitempty"`
+	ReplyToFile     *ReplyFile              `json:"reply_to_file,omitempty"`
+	AnsweredRequest *bool                   `json:"answered_request,omitempty"`
+	AnswerProgress  *DeliveryAnswerProgress `json:"answer_progress,omitempty"`
+	CarriesAnswer   *bool                   `json:"carries_answer,omitempty"`
 }
 
 // DeliveryItem is one item in a connector delivery session page.

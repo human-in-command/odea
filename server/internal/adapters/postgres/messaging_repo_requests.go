@@ -255,7 +255,8 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 		SELECT rs.id, rs.message_id, rs.agent_id, rs.session_id,
 		       a.name, m.name, COALESCE(s.code, ''),
 		       rs.received_at, COALESCE(rs.received_mode, ''), rs.received_session,
-		       rs.started_at, rs.eta_minutes, rs.done_at, COALESCE(rs.result, '')
+		       rs.started_at, rs.eta_minutes, rs.done_at, COALESCE(rs.result, ''),
+		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at
 		FROM request_statuses rs
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -269,14 +270,21 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 	defer rows.Close()
 
 	for rows.Next() {
-		var rs domain.RequestStatus
+		var (
+			rs         domain.RequestStatus
+			ansOptsRaw []byte
+		)
 		if err := rows.Scan(
 			&rs.ID, &rs.MessageID, &rs.AgentID, &rs.SessionID,
 			&rs.AgentName, &rs.MachineName, &rs.SessionCode,
 			&rs.ReceivedAt, &rs.ReceivedMode, &rs.ReceivedSession,
 			&rs.StartedAt, &rs.ETAMinutes, &rs.DoneAt, &rs.Result,
+			&ansOptsRaw, &rs.AnswerText, &rs.AnsweredAt, &rs.LeftAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan request status: %w", err)
+		}
+		if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
+			rs.AnswerOptions = opts
 		}
 		out[rs.MessageID] = append(out[rs.MessageID], rs)
 	}
@@ -288,12 +296,16 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 
 func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID, agentID int64, sessionID *int64) (domain.RequestStatus, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var rs domain.RequestStatus
+	var (
+		rs         domain.RequestStatus
+		ansOptsRaw []byte
+	)
 	err := q.QueryRow(ctx, `
 		SELECT rs.id, rs.message_id, rs.agent_id, rs.session_id,
 		       a.name, m.name, COALESCE(s.code, ''),
 		       rs.received_at, COALESCE(rs.received_mode, ''), rs.received_session,
-		       rs.started_at, rs.eta_minutes, rs.done_at, COALESCE(rs.result, '')
+		       rs.started_at, rs.eta_minutes, rs.done_at, COALESCE(rs.result, ''),
+		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at
 		FROM request_statuses rs
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -308,12 +320,16 @@ func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID,
 		&rs.AgentName, &rs.MachineName, &rs.SessionCode,
 		&rs.ReceivedAt, &rs.ReceivedMode, &rs.ReceivedSession,
 		&rs.StartedAt, &rs.ETAMinutes, &rs.DoneAt, &rs.Result,
+		&ansOptsRaw, &rs.AnswerText, &rs.AnsweredAt, &rs.LeftAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.RequestStatus{}, domain.ErrNotFound
 		}
 		return domain.RequestStatus{}, fmt.Errorf("get request status (%d, %d): %w", messageID, agentID, err)
+	}
+	if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
+		rs.AnswerOptions = opts
 	}
 	return rs, nil
 }

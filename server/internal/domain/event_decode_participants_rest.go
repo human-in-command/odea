@@ -80,34 +80,35 @@ func decodeJoinedEvent(raw json.RawMessage, content, causedBy string) (JoinedEve
 func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedEvent, error) {
 	var r struct {
 		rawGatewayFields
-		AltCreator  string `json:"createur"`
-		AltExited   bool   `json:"sortie"`
-		AltLeftSelf bool   `json:"quitte"`
-		AltOwner    string `json:"proprietaire"`
-		AltReason   string `json:"raison"`
-		AltRemoved  string `json:"retire"`
-		AltTeam     string `json:"equipe"`
-		AltThird    bool   `json:"tiers"`
-		AgentID     int64  `json:"agent_id"`
-		Auto        bool   `json:"auto"`
-		ByAgentID   int64  `json:"by_agent_id"`
-		BySessionID int64  `json:"by_session_id"`
-		Cause       string `json:"cause"`
-		Creator     string `json:"creator"`
-		CreatorAID  int64  `json:"creator_agent_id"`
-		CreatorSID  int64  `json:"creator_session_id"`
-		SessionID   int64  `json:"session_id"`
-		EndReason   string `json:"end_reason"`
-		Exited      bool   `json:"exited"`
-		LeftSelf    bool   `json:"left_self"`
-		MandateLift bool   `json:"mandate_lifted"`
-		MandatLift  bool   `json:"mandat_leve"`
-		Owner       string `json:"owner"`
-		Reason      string `json:"reason"`
-		Removed     string `json:"removed"`
-		Target      string `json:"target"`
-		Team        string `json:"team"`
-		ThirdParty  bool   `json:"third_party"`
+		Unblocked   []int64 `json:"unblocked_questions"`
+		AltCreator  string  `json:"createur"`
+		AltExited   bool    `json:"sortie"`
+		AltLeftSelf bool    `json:"quitte"`
+		AltOwner    string  `json:"proprietaire"`
+		AltReason   string  `json:"raison"`
+		AltRemoved  string  `json:"retire"`
+		AltTeam     string  `json:"equipe"`
+		AltThird    bool    `json:"tiers"`
+		AgentID     int64   `json:"agent_id"`
+		Auto        bool    `json:"auto"`
+		ByAgentID   int64   `json:"by_agent_id"`
+		BySessionID int64   `json:"by_session_id"`
+		Cause       string  `json:"cause"`
+		Creator     string  `json:"creator"`
+		CreatorAID  int64   `json:"creator_agent_id"`
+		CreatorSID  int64   `json:"creator_session_id"`
+		SessionID   int64   `json:"session_id"`
+		EndReason   string  `json:"end_reason"`
+		Exited      bool    `json:"exited"`
+		LeftSelf    bool    `json:"left_self"`
+		MandateLift bool    `json:"mandate_lifted"`
+		MandatLift  bool    `json:"mandat_leve"`
+		Owner       string  `json:"owner"`
+		Reason      string  `json:"reason"`
+		Removed     string  `json:"removed"`
+		Target      string  `json:"target"`
+		Team        string  `json:"team"`
+		ThirdParty  bool    `json:"third_party"`
 	}
 	if !isEmptyJSON(raw) {
 		if err := json.Unmarshal(raw, &r); err != nil {
@@ -123,24 +124,25 @@ func decodeRemovedEvent(raw json.RawMessage, content, causedBy string) (RemovedE
 		return ev, ev.Required()
 	}
 	ev := RemovedEvent{
-		Actor:            resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
-		AgentID:          r.AgentID,
-		Auto:             r.Auto,
-		ByAgentID:        r.ByAgentID,
-		BySessionID:      r.BySessionID,
-		CreatorAgentID:   r.CreatorAID,
-		CreatorSessionID: r.CreatorSID,
-		SessionID:        r.SessionID,
-		Cause:            parseRemoveCause(r.Cause, firstNonEmpty(r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
-		Creator:          firstNonEmpty(r.Creator, r.AltCreator),
-		Exited:           r.Exited || r.AltExited,
-		LeftSelf:         r.LeftSelf || r.AltLeftSelf,
-		MandateLifted:    r.MandateLift || r.MandatLift,
-		Owner:            firstNonEmpty(r.AltOwner, r.Owner),
-		Reason:           firstNonEmpty(r.AltReason, r.Reason),
-		Removed:          firstNonEmpty(r.AltRemoved, r.Removed, r.Target),
-		Team:             firstNonEmpty(r.AltTeam, r.Team),
-		ThirdParty:       r.ThirdParty || r.AltThird,
+		UnblockedQuestions: r.Unblocked,
+		Actor:              resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
+		AgentID:            r.AgentID,
+		Auto:               r.Auto,
+		ByAgentID:          r.ByAgentID,
+		BySessionID:        r.BySessionID,
+		CreatorAgentID:     r.CreatorAID,
+		CreatorSessionID:   r.CreatorSID,
+		SessionID:          r.SessionID,
+		Cause:              parseRemoveCause(r.Cause, firstNonEmpty(r.AltBy, r.By), r.LeftSelf || r.AltLeftSelf),
+		Creator:            firstNonEmpty(r.Creator, r.AltCreator),
+		Exited:             r.Exited || r.AltExited,
+		LeftSelf:           r.LeftSelf || r.AltLeftSelf,
+		MandateLifted:      r.MandateLift || r.MandatLift,
+		Owner:              firstNonEmpty(r.AltOwner, r.Owner),
+		Reason:             firstNonEmpty(r.AltReason, r.Reason),
+		Removed:            firstNonEmpty(r.AltRemoved, r.Removed, r.Target),
+		Team:               firstNonEmpty(r.AltTeam, r.Team),
+		ThirdParty:         r.ThirdParty || r.AltThird,
 	}
 	if er := SessionEndReason(strings.TrimSpace(r.EndReason)); er.Valid() {
 		ev.EndReason = er
@@ -228,6 +230,7 @@ func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, 
 		MandateLft bool        `json:"mandate_lifted"`
 		MandatLft  bool        `json:"mandat_leve"`
 		Reason     string      `json:"reason"`
+		Unblocked  []int64     `json:"unblocked_questions"`
 		Who        string      `json:"who"`
 	}
 	if !isEmptyJSON(raw) {
@@ -237,17 +240,18 @@ func decodeLeftEvent(raw json.RawMessage, content, causedBy string) (LeftEvent, 
 	}
 	who := firstNonEmpty(r.AltWho.Name, r.Who)
 	ev := LeftEvent{
-		Actor:            resolveActor(r.Actor, r.By, r.AltBy, who),
-		AgentID:          r.AgentID,
-		Auto:             r.Auto,
-		CreatorAgentID:   r.CreatorAID,
-		CreatorSessionID: r.CreatorSID,
-		SessionID:        r.SessionID,
-		Creator:          firstNonEmpty(r.Creator, r.AltCreator),
-		MandateLifted:    r.MandateLft || r.MandatLft,
-		Reason:           firstNonEmpty(r.AltReason, r.Reason),
-		Who:              who,
-		WhoDetail:        r.AltWho.Detail,
+		Actor:              resolveActor(r.Actor, r.By, r.AltBy, who),
+		AgentID:            r.AgentID,
+		Auto:               r.Auto,
+		CreatorAgentID:     r.CreatorAID,
+		CreatorSessionID:   r.CreatorSID,
+		SessionID:          r.SessionID,
+		Creator:            firstNonEmpty(r.Creator, r.AltCreator),
+		MandateLifted:      r.MandateLft || r.MandatLft,
+		Reason:             firstNonEmpty(r.AltReason, r.Reason),
+		UnblockedQuestions: r.Unblocked,
+		Who:                who,
+		WhoDetail:          r.AltWho.Detail,
 	}
 	if !ev.Auto && ev.Who == "" {
 		if parsedWho, reason, ok := eventlegacy.ParseLeftLine(content); ok {

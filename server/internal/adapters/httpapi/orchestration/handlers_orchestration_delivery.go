@@ -269,6 +269,9 @@ func deliveryMessageItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 		answered := true
 		msg.AnsweredRequest = &answered
 	}
+	if it.AnswerProgress != nil {
+		msg.AnswerProgress = it.AnswerProgress
+	}
 	if it.CarriesAnswer {
 		carries := true
 		msg.CarriesAnswer = &carries
