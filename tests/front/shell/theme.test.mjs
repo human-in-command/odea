@@ -983,5 +983,24 @@ cas('for-you-frieze.css keeps the Remind me menu on screen under 760px', () => {
   assert.match(CSS_SOURCES['css/for-you-frieze.css'], /@media \(max-width: 760px\) \{ \.pt-p2 \.p2-card \.pt-remind-menu \{ left: 0; transform: none; \} \}/);
 });
 
+cas('selected deck choice tinted fills keep WCAG AA contrast (>= 4.5:1) for --text across all palettes', () => {
+  const blend = (fg, a, bg) => {
+    const f = hex6(fg), b = hex6(bg);
+    const ch = (i) => Math.round(parseInt(f.slice(i, i + 2), 16) * a + parseInt(b.slice(i, i + 2), 16) * (1 - a))
+      .toString(16).padStart(2, '0');
+    return `#${ch(1)}${ch(3)}${ch(5)}`;
+  };
+  const tints = [['accent', 0.26], ['live', 0.22], ['warn', 0.20], ['bad', 0.20]];
+  for (const [nom, j] of TOUTES_PALETTES) {
+    for (const [tok, alpha] of tints) {
+      for (const base of ['panel', 'bg']) {
+        const bg = blend(j[tok], alpha, j[base]);
+        const r = T.contrast(hex6(j.text), bg);
+        assert.ok(r >= 4.5, `${nom}: --text on ${tok}@${alpha}/${base} = ${r.toFixed(2)}:1 (< 4.5:1)`);
+      }
+    }
+  }
+});
+
 console.log(`${n - echecs}/${n} cas verts`);
 process.exit(echecs ? 1 : 0);

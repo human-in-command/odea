@@ -140,14 +140,15 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 .video-ch:hover { border-color: var(--ligne-forte); color: var(--text); }
 .video-ch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .video-ch:disabled { opacity: .5; cursor: default; }
-.video-ch.on { border-color: var(--accent); color: var(--text); font-weight: 600;
-  background: rgba(var(--accent-rgb), .14); }
-.video-ch.st-kept.on { border-color: rgba(var(--live-rgb), .7); color: var(--live);
-  background: rgba(var(--live-rgb), .16); }
-.video-ch.st-to_redo.on { border-color: rgba(var(--warn-rgb), .7); color: var(--warn);
-  background: rgba(var(--warn-rgb), .14); }
-.video-ch.st-discarded.on { border-color: rgba(var(--bad-rgb), .65); color: var(--bad);
-  background: rgba(var(--bad-rgb), .13); }
+.video-ch.on, .video-deck-ch .video-ch.on { border-color: var(--accent); color: var(--text); font-weight: 600;
+  background: rgba(var(--accent-rgb), .24); box-shadow: inset 0 0 0 1px var(--accent); }
+.video-ch.on::after, .video-deck-ch .video-ch.on::after { content: '✓'; font-weight: 700; flex: none; }
+.video-ch.st-kept.on, .video-deck-ch .video-ch.st-kept.on { border-color: var(--live); color: var(--text);
+  background: rgba(var(--live-rgb), .22); box-shadow: inset 0 0 0 1px var(--live); }
+.video-ch.st-to_redo.on, .video-deck-ch .video-ch.st-to_redo.on { border-color: var(--warn); color: var(--text);
+  background: rgba(var(--warn-rgb), .20); box-shadow: inset 0 0 0 1px var(--warn); }
+.video-ch.st-discarded.on, .video-deck-ch .video-ch.st-discarded.on { border-color: var(--bad); color: var(--text);
+  background: rgba(var(--bad-rgb), .20); box-shadow: inset 0 0 0 1px var(--bad); }
 .video-ch-k { font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--faint);
   border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; line-height: 16px; }
 .video-ch.on .video-ch-k { border-color: currentColor; color: currentColor; }
@@ -243,6 +244,7 @@ html.video-open, html.video-open body { overflow: hidden; overscroll-behavior: n
 .video-ch-l, .video-deck-ch .video-ch-l { white-space: normal; }
 .video-ch-reco { font-family: var(--serif); font-style: italic; font-weight: 600; font-size: 12.5px; color: var(--accent); white-space: nowrap; }
 .video-ch-reco[hidden] { display: none; }
+.video-ch.on .video-ch-reco, .video-deck-ch .video-ch.on .video-ch-reco { color: currentColor; }
 .video-deck-strip { display: none; }
 @media (max-width: 899px) {
   .video-view.workshop .video-deck-strip { display: flex; flex: none; flex-direction: column; gap: 6px;

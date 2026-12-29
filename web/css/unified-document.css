@@ -96,14 +96,14 @@
 
 .trv-dec button.st-kept { border-color: var(--line); color: var(--muted); }
 .trv-dec button.st-kept:hover:not(:disabled) { border-color: rgba(var(--live-rgb), .55); color: var(--live); }
-.trv-dec button.st-kept.on { border-color: rgba(var(--live-rgb), .7); background: rgba(var(--live-rgb), .16);
-  color: var(--live); font-weight: 600; box-shadow: none; }
+.trv-dec button.st-kept.on { border-color: var(--live); background: rgba(var(--live-rgb), .22);
+  color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--live); }
 .trv-dec button.st-to_redo:hover:not(:disabled) { border-color: rgba(var(--warn-rgb), .55); color: var(--warn); }
-.trv-dec button.st-to_redo.on { border-color: rgba(var(--warn-rgb), .7); background: rgba(var(--warn-rgb), .14);
-  color: var(--warn); font-weight: 600; }
+.trv-dec button.st-to_redo.on { border-color: var(--warn); background: rgba(var(--warn-rgb), .20);
+  color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--warn); }
 .trv-dec button.st-discarded:hover:not(:disabled) { border-color: rgba(var(--bad-rgb), .55); color: var(--bad); }
-.trv-dec button.st-discarded.on { border-color: rgba(var(--bad-rgb), .65); background: rgba(var(--bad-rgb), .13);
-  color: var(--bad); font-weight: 600; }
+.trv-dec button.st-discarded.on { border-color: var(--bad); background: rgba(var(--bad-rgb), .20);
+  color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--bad); }
 
 .docs-r.doc-card { align-items: flex-start; padding: 8px 10px 8px 6px; gap: 10px;
   border: 1px solid var(--edging); background: var(--panel); border-radius: 12px; }
