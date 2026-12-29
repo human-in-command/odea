@@ -1,4 +1,4 @@
-import { rendered } from './network-renders.js';
+import { rendered } from './network-renders.ts';
 import { cityWidth } from './network-city-places-pure.ts';
 import { wiresOf } from './network-city-rings.ts';
 import { RING } from './network-city-rings-pure.ts';
@@ -10,8 +10,8 @@ import { rayToTower } from './network-circuit-size-pure.ts';
 import { graph } from './network-graph.ts';
 import { towerBox } from './network-labels-pure.ts';
 import type { ScreenBox } from './network-labels-pure.ts';
-import { passes } from './network-sieve.js';
-import type { SceneCamera, SceneNode, SceneVector3, SceneVendor3D } from '../../../tests/front/types/network-scene.js';
+import { passes } from './network-sieve.ts';
+import type { SceneCamera, SceneNode, SceneVector3, SceneVendor3D } from '../../../tests/front/types/network-scene.ts';
 
 export interface Hit { kind: number; miss: number; depth?: number; node?: SceneNode; link?: unknown }
 export type On = (x: number, y: number, z: number) => { x: number; y: number; unit: number; depth: number } | null;

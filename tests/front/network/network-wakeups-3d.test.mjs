@@ -43,7 +43,7 @@ test('showTipNode renders .tt-wakeup with clock icon only when the thread has an
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { showTipNode } = await import(STATIC + 'js/network/network-tips.js');
+    const { showTipNode } = await import(STATIC + 'js/network/network-tips.ts');
     I.setAppLanguage('en');
 
     const at = '2026-12-22T08:30:00Z';
@@ -89,7 +89,7 @@ test('labelSet carries the armed flag, and resolveTags / resolveTagsG5 prioritiz
   try {
     env.mountNetworkDom();
     const { THREE } = createFakeVendor3D();
-    const { labelSet, resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.js');
+    const { labelSet, resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     I.setAppLanguage('en');
 
@@ -143,7 +143,7 @@ test('threadTag prepends .gl-wakeup before subject, skips unchanged rebuilds, an
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { threadTag } = await import(STATIC + 'js/network/network-names.js');
+    const { threadTag } = await import(STATIC + 'js/network/network-names.ts');
     I.setAppLanguage('en');
 
     const el = env.doc.createElement('div');

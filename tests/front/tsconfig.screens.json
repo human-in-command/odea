@@ -3,8 +3,8 @@
     "target": "ES2022",
     "module": "ES2022",
     "moduleResolution": "bundler",
-    "allowJs": true,
-    "checkJs": true,
+    "allowJs": false,
+    "checkJs": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -21,11 +21,9 @@
     ]
   },
   "include": [
-    "../../web/js/**/*.js",
     "../../web/js/**/*.ts"
   ],
   "exclude": [
-    "../../web/js/**/*-pure.js",
     "../../web/js/**/*-pure.ts"
   ],
   "files": [

@@ -1,31 +1,31 @@
 import { $, h } from '../core/core.ts';
-import { DA } from './network-style.js';
+import { DA } from './network-style.ts';
 import { G5 } from './network-g5-pure.ts';
 import { G5_CAMERA } from './network-g5-facts.ts';
-import { forgetPalette, paletteScene } from './network-palette.js';
+import { forgetPalette, paletteScene } from './network-palette.ts';
 import { activateNode, cityHover, screenTarget } from './network-pointer.ts';
-import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.js';
-import { backgroundTexture, forgetGleam } from './network-textures.js';
-import { buildGeometries } from './network-geometries.js';
-import { ensureToolbar, showRenderedInMenu } from './network-toolbar.js';
+import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.ts';
+import { backgroundTexture, forgetGleam } from './network-textures.ts';
+import { buildGeometries } from './network-geometries.ts';
+import { ensureToolbar, showRenderedInMenu } from './network-toolbar.ts';
 import { createSwipe, nextHostResize, rebuildState } from './network-pure.ts';
-import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.js';
+import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.ts';
 import { finishG5 } from './network-g5.ts';
 import { frameView } from './network-frame.ts';
 import { graph as sharedGraph } from './network-graph.ts';
-import { hideTip, placeTip } from './network-tips.js';
-import { installForces } from './network-force-fields.js';
-import { drawAgain, onRetry, recovery } from './network-recovery.js';
-import { reportWebglContext } from './network-open-telemetry.js';
-import { releaseArrival, verifyNew } from './network-arrival.js';
-import { renderedName } from './network-renders.js';
+import { hideTip, placeTip } from './network-tips.ts';
+import { installForces } from './network-force-fields.ts';
+import { drawAgain, onRetry, recovery } from './network-recovery.ts';
+import { reportWebglContext } from './network-open-telemetry.ts';
+import { releaseArrival, verifyNew } from './network-arrival.ts';
+import { renderedName } from './network-renders.ts';
 import { startSceneLoop } from './network-loop.ts';
-import { updateCaption } from './network-caption.js';
+import { updateCaption } from './network-caption.ts';
 import { nextTap, pressTap, releaseIsTap } from './network-tap-pure.ts';
-import { chooseRepoColor, plateUnder } from './network-repo-colors.js';
+import { chooseRepoColor, plateUnder } from './network-repo-colors.ts';
 import type {
   NetworkGraph, SceneForceGraph, SceneNode, SceneObject3D, SceneVendor3D,
-} from '../../../tests/front/types/network-scene.js';
+} from '../../../tests/front/types/network-scene.ts';
 
 const graph: NetworkGraph = sharedGraph;
 
@@ -70,7 +70,7 @@ function createGraph(V: SceneVendor3D, host: HTMLElement): { G: SceneForceGraph;
   compose.addPass(output);
   graph.output = output;
   {
-    adjustGleam(setScene(G, V));
+    adjustGleam(setScene(G as unknown as Parameters<typeof setScene>[0], V as unknown as Parameters<typeof setScene>[1]));
   }
   return { G, w0, h0 };
 }
@@ -173,7 +173,7 @@ function disposeScene(): void {
   clearTimeout(graph.fondT);
   clearTimeout(graph.fitT);
   G.pauseAnimation();
-  disposeEditorialPbr(G);
+  disposeEditorialPbr(G as unknown as Parameters<typeof disposeEditorialPbr>[0]);
   forgetDrawn();
   const renderer = G.renderer?.();
   G._destructor?.();
@@ -222,7 +222,7 @@ function installResizeFollow(host: HTMLElement, w0: number, h0: number): void {
     graph.G.width(step.size.w).height(step.size.h);
     if (!step.reframe) return;
     clearTimeout(graph.fondT);
-    graph.fondT = setTimeout(() => { if (graph.G) graph.G.scene().background = backgroundTexture(graph.V); }, 200);
+    graph.fondT = setTimeout(() => { if (graph.G) graph.G.scene().background = backgroundTexture(graph.V as unknown as Parameters<typeof backgroundTexture>[0]); }, 200);
     clearTimeout(graph.fitT);
     graph.fitT = setTimeout(() => frameView(false, 150), 250);
   };
@@ -288,7 +288,7 @@ function installFollowers(host: HTMLElement, w0: number, h0: number): void {
   followInstalled = true;
   installSwipeEnd();
   installThemeFollow();
-  window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G));
+  window.addEventListener('beforeunload', () => disposeEditorialPbr(graph.G as unknown as Parameters<typeof disposeEditorialPbr>[0]));
   installResizeFollow(host, w0, h0);
   installTipFollow();
   installTapGestures(host);
@@ -312,7 +312,7 @@ export function initGraph(replay: () => void): void {
   const V = (window as Window & { AgoraVendor3D?: SceneVendor3D }).AgoraVendor3D;
   if (!V) { refuse(); return; }
   graph.V = V;
-  buildGeometries(V);
+  buildGeometries(V as unknown as Parameters<typeof buildGeometries>[0]);
   const host = $('#scene');
   graph.host = host;
   const before = new Set(host.children);
@@ -328,7 +328,7 @@ export function initGraph(replay: () => void): void {
   const { G, w0, h0 } = made;
   graph.sceneEls = added();
   bindSceneCallbacks(G);
-  installForces(G);
+  installForces(G as unknown as Parameters<typeof installForces>[0]);
   graph.userMoved = false;
   installSwipeGuards(G, replay);
   placeCamera(G);

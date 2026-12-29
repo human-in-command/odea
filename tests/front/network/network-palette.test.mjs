@@ -57,7 +57,7 @@ test('paletteScene caches reads, refreshes after forgetPalette and odea:theme, a
     const { vendor } = createFakeVendor3D();
     env.win.AgoraVendor3D = vendor;
 
-    const palMod = await import(STATIC + 'js/network/network-palette.js');
+    const palMod = await import(STATIC + 'js/network/network-palette.ts');
     const { initGraph } = await import(STATIC + 'js/network/network-init.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');

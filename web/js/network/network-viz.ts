@@ -1,18 +1,18 @@
-import { releaseLater } from './network-release.js';
-import { born } from './network-birth.js';
-import { STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.js';
+import { releaseLater } from './network-release.ts';
+import { born } from './network-birth.ts';
+import { STATE_THREAD, colorsHuman, colorsThread, paletteScene } from './network-palette.ts';
 import { accountOf, machineOf, threadDressing, toolOf } from './network-pure.ts';
-import { editorialMetalConfig } from './network-metal.js';
+import { editorialMetalConfig } from './network-metal.ts';
 import { graph as sharedGraph } from './network-graph.ts';
-import { isB2SharedThread, nodeRadius, radiusHuman, threadRadius } from './network-sizes.js';
+import { isB2SharedThread, nodeRadius, radiusHuman, threadRadius } from './network-sizes.ts';
 import { livelinessOf } from './network-links.ts';
-import { rendered, renderedName } from './network-renders.js';
-import { sessionSceneColor } from './network-session-state.js';
-import type { SizedNode } from './network-sizes.js';
-import type { SceneNode as FactsNode } from './network-facts.js';
+import { rendered, renderedName } from './network-renders.ts';
+import { sessionSceneColor } from './network-session-state.ts';
+import type { SizedNode } from './network-sizes.ts';
+import type { SceneNode as FactsNode } from './network-facts.ts';
 import type {
   AgentViz, HumanViz, NetworkGraph, SceneNode, SceneObject3D, SceneRenderObject, ThreadViz, VizExtra, VizUnit,
-} from '../../../tests/front/types/network-scene.js';
+} from '../../../tests/front/types/network-scene.ts';
 
 export type { AgentViz, HumanViz, ThreadViz, VizExtra };
 
@@ -31,19 +31,19 @@ export function agentViz(n: SceneNode): SceneObject3D {
   const o = rendered().agent(n, r, sessionSceneColor(n.sess));
   graph.aviz.set(n.id, born({
     n,
-    sph: o.sph as SceneRenderObject,
-    halo: o.halo as SceneRenderObject,
-    extras: o.extras as VizExtra[] | undefined,
+    sph: o.sph as unknown as SceneRenderObject,
+    halo: o.halo as unknown as SceneRenderObject,
+    extras: o.extras as unknown as VizExtra[] | undefined,
     base: r,
     dim: false,
-    colonne: (o.colonne || null) as SceneRenderObject | null,
-    aretes: (o.aretes || null) as SceneRenderObject | null,
-    socle: (o.socle || null) as SceneRenderObject | null,
-    unite: (o.unite || null) as VizUnit | null,
-    colArmature: (o.colArmature || null) as { base: SceneRenderObject; cap: SceneRenderObject } | null,
+    colonne: (o.colonne || null) as unknown as SceneRenderObject | null,
+    aretes: (o.aretes || null) as unknown as SceneRenderObject | null,
+    socle: (o.socle || null) as unknown as SceneRenderObject | null,
+    unite: (o.unite || null) as unknown as VizUnit | null,
+    colArmature: (o.colArmature || null) as unknown as { base: SceneRenderObject; cap: SceneRenderObject } | null,
     look: agentLook(n),
-  }, o.grp));
-  return o.grp as SceneObject3D;
+  }, o.grp as unknown as Parameters<typeof born>[1]));
+  return o.grp as unknown as SceneObject3D;
 }
 
 function agentLook(n: SceneNode): string {
@@ -74,37 +74,37 @@ export function redress(): void {
 
 export function vizHuman(n: SceneNode): SceneObject3D {
   const r = radiusHuman(asSized(n));
-  const o = rendered().humain(n, r);
+  const o = rendered().humain(n as unknown as { invite?: boolean; humain?: { active?: boolean } }, r);
   graph.hviz.set(n.id, born({
     n,
-    sph: o.sph as SceneRenderObject,
-    ring: o.ring as SceneRenderObject,
-    halo: o.halo as SceneRenderObject,
-    extras: o.extras as VizExtra[] | undefined,
+    sph: o.sph as unknown as SceneRenderObject,
+    ring: o.ring as unknown as SceneRenderObject,
+    halo: o.halo as unknown as SceneRenderObject,
+    extras: o.extras as unknown as VizExtra[] | undefined,
     pbr: !!o.pbr,
     base: r,
     dim: false,
-  }, o.grp));
-  return o.grp as SceneObject3D;
+  }, o.grp as unknown as Parameters<typeof born>[1]));
+  return o.grp as unknown as SceneObject3D;
 }
 
 export function threadViz(n: SceneNode): SceneObject3D {
   const o = rendered().fil(n as unknown as FactsNode);
   const v: ThreadViz = born({
     n,
-    faces: o.faces as SceneRenderObject,
-    edges: o.edges as SceneRenderObject,
-    extras: o.extras as VizExtra[] | undefined,
-    anneauH: (o.anneauH || null) as SceneRenderObject | null,
-    gleam: (o.gleam || null) as SceneRenderObject | null,
+    faces: o.faces as unknown as SceneRenderObject,
+    edges: o.edges as unknown as SceneRenderObject,
+    extras: o.extras as unknown as VizExtra[] | undefined,
+    anneauH: (o.anneauH || null) as unknown as SceneRenderObject | null,
+    gleam: (o.gleam || null) as unknown as SceneRenderObject | null,
     base: threadRadius(asSized(n)),
     dim: false,
     state: null,
     clos: null,
-  }, o.grp);
+  }, o.grp as unknown as Parameters<typeof born>[1]);
   graph.tviz.set(n.id, v);
   dressThread(v);
-  return o.grp as SceneObject3D;
+  return o.grp as unknown as SceneObject3D;
 }
 
 // Closed threads swap to LineDashedMaterial using precomputed octaEdges lineDistance.

@@ -6,7 +6,7 @@ import { installFakeDom } from './network-test-helpers.mjs';
 test('a replay shows the time alone, over the cursor, and says the rest on hover', async () => {
   const { restore } = installFakeDom();
   try {
-    const T = await import('../../../web/js/network/network-timeline.js');
+    const T = await import('../../../web/js/network/network-timeline.ts');
     const since = new Date(Date.now() - 24 * 3600000).toISOString();
     const w = { since, buckets: 48, bucket_min: 30, threads: [], series: [] };
     T.setCityTexts(true);

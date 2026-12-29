@@ -39,8 +39,8 @@ test('editorialGoldMat and editorialSilverMat build MeshStandardMaterial instanc
   const env = installFakeDom();
   try {
     const { vendor, THREE } = createFakeVendor3D();
-    const { forgetPalette } = await import(STATIC + 'js/network/network-palette.js');
-    const { editorialGoldMat, editorialSilverMat, forgetMetalConfig } = await import(STATIC + 'js/network/network-metal.js');
+    const { forgetPalette } = await import(STATIC + 'js/network/network-palette.ts');
+    const { editorialGoldMat, editorialSilverMat, forgetMetalConfig } = await import(STATIC + 'js/network/network-metal.ts');
 
     env.doc.documentElement.dataset.theme = 'sombre';
     env.doc.documentElement.dataset.palette = 'editorial';
@@ -68,8 +68,8 @@ test('syncEditorialPbr is gated on Editorial, builds PMREM + lights, and dispose
     const { vendor, THREE, graphApi, state, pmremCalls } = createFakeVendor3D();
     env.win.AgoraVendor3D = vendor;
 
-    const { forgetPalette } = await import(STATIC + 'js/network/network-palette.js');
-    const { syncEditorialPbr, disposeEditorialPbr, forgetMetalConfig } = await import(STATIC + 'js/network/network-metal.js');
+    const { forgetPalette } = await import(STATIC + 'js/network/network-palette.ts');
+    const { syncEditorialPbr, disposeEditorialPbr, forgetMetalConfig } = await import(STATIC + 'js/network/network-metal.ts');
     const { initGraph } = await import(STATIC + 'js/network/network-init.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');

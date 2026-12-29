@@ -9,21 +9,21 @@ localStorage.setItem('odea_circuit_new', '1');
 localStorage.setItem('odea-network-rendering', 'circuit');
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
-await load('network/network.js');
+await load('network/network.ts');
 const { setCurrent } = await load('shell/state.ts');
 const { graph } = await load('network/network-graph.ts');
-const { stepCircuitCamera } = await load('network/network-circuit-camera.js');
-const { resolveCircuitNames } = await load('network/network-circuit-names.js');
-const { CITY, CIRCUIT } = await load('network/network-render-views.js');
-const { buildGeometries } = await load('network/network-geometries.js');
-const { forgetPalette } = await load('network/network-palette.js');
+const { stepCircuitCamera } = await load('network/network-circuit-camera.ts');
+const { resolveCircuitNames } = await load('network/network-circuit-names.ts');
+const { CITY, CIRCUIT } = await load('network/network-render-views.ts');
+const { buildGeometries } = await load('network/network-geometries.ts');
+const { forgetPalette } = await load('network/network-palette.ts');
 const { PALETTES } = await load('shell/theme-pure.ts');
 const { activateNode, cityHover, onNodeHover } = await load('network/network-pointer.ts');
-const { followIslands } = await load('network/network-follow.js');
+const { followIslands } = await load('network/network-follow.ts');
 const { readZoom } = await load('network/network-city-heads.ts');
 const { PLATE_MIN_PX } = await load('network/network-g5-facts.ts');
-const { plateUnder } = await load('network/network-repo-colors.js');
-const { threadTag } = await load('network/network-names.js');
+const { plateUnder } = await load('network/network-repo-colors.ts');
+const { threadTag } = await load('network/network-names.ts');
 
 const V = createFakeVendor3D();
 const T = V.THREE || V;
@@ -192,7 +192,7 @@ function rgbThree() {
 }
 
 test('a gold track of the human lightens when its thread is set forward by a hover, and not at rest', async () => {
-  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+  const { circuitTracks } = await load('network/network-circuit-tracks.ts');
   const V = rgbThree();
   const tracks = (way, said) => {
     scene();
@@ -212,8 +212,8 @@ test('a gold track of the human lightens when its thread is set forward by a hov
 });
 
 test('ring holes read paletteScene().fond rather than --view-ground', async () => {
-  const { circuitTracks } = await load('network/network-circuit-tracks.js');
-  const { forgetPalette } = await load('network/network-palette.js');
+  const { circuitTracks } = await load('network/network-circuit-tracks.ts');
+  const { forgetPalette } = await load('network/network-palette.ts');
   env.doc.documentElement.dataset.theme = 'clair';
   env.doc.documentElement.dataset.palette = 'editorial';
   env.setStyle({ '--scene-fond': '#f4f1ea', '--view-ground': '#000000', '--view-human': '#c88814' });
@@ -239,7 +239,7 @@ test('ring holes read paletteScene().fond rather than --view-ground', async () =
 });
 
 test('3D chamfered PBR meshes use MeshStandardMaterial with normals and opaque hover masks', async () => {
-  const { circuitTracks } = await load('network/network-circuit-tracks.js');
+  const { circuitTracks } = await load('network/network-circuit-tracks.ts');
   const { MeshStandardMaterial } = T;
   scene();
   const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
@@ -362,8 +362,8 @@ test('two fingers slide what is looked at, as they zoom', () => {
 });
 
 test('a phone keeps the scene, except in the former City', async () => {
-  const { sceneHidden } = await load('network/network-bundle.js');
-  const { selectRendered } = await load('network/network-renders.js');
+  const { sceneHidden } = await load('network/network-bundle.ts');
+  const { selectRendered } = await load('network/network-renders.ts');
   env.setMedia((q) => q === '(max-width: 899px)');
   assert.equal(sceneHidden(), false);
   selectRendered('city');
@@ -396,14 +396,14 @@ test('names are chosen at a pace, and a label is measured when what it says chan
 });
 
 test('a tower takes no more corners than its lobes need, so that 189 of them stay light', async () => {
-  const { outlineOf, CIRCUIT_LEVELS } = await load('network/network-circuit-towers.js');
+  const { outlineOf, CIRCUIT_LEVELS } = await load('network/network-circuit-towers.ts');
   for (const level of CIRCUIT_LEVELS) assert.equal(outlineOf(level).length, 72, level);
 });
 
 test('theHuman finds the human in nodes before hviz populates, and initial Circuit update places human on ground and frames at once', async () => {
   const { theHuman } = await load('network/network-city-rings.ts');
-  const { updateGraph } = await load('network/network-update.js');
-  const { buildGeometries } = await load('network/network-geometries.js');
+  const { updateGraph } = await load('network/network-update.ts');
+  const { buildGeometries } = await load('network/network-geometries.ts');
   const { CIRCUIT_HUMAN } = await load('network/network-circuit-tracks-pure.ts');
   const { vendor, graphApi, state } = createFakeVendor3D();
   const host = env.doc.querySelector('#scene');
@@ -459,7 +459,7 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
 });
 
 test('liveCircuit completes opening after 2.7s on slow frames and measures reach from theHuman before hviz populates', async () => {
-  const { liveCircuit } = await load('network/network-circuit-life.js');
+  const { liveCircuit } = await load('network/network-circuit-life.ts');
   scene();
   graph.circuitLife = undefined;
   graph.nodes.set('h:me', { id: 'h:me', x: 200, y: 19, z: 0, invite: false, teammate: false });

@@ -43,8 +43,8 @@ test('loadNetwork and networkActivity wire overview and recent unread into #ov-u
   try {
     const dom = env.mountNetworkDom();
     const stateMod = await import(STATIC + 'js/shell/state.ts');
-    const netMod = await import(STATIC + 'js/network/network.js');
-    const { networkActivity } = await import(STATIC + 'js/network/network-electrons.js');
+    const netMod = await import(STATIC + 'js/network/network.ts');
+    const { networkActivity } = await import(STATIC + 'js/network/network-electrons.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
     stateMod.setCurrent('reseau');

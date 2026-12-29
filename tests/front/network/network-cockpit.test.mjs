@@ -88,9 +88,9 @@ test('opening the 1:1 thread dialog emits odea:network-one2one and collapses the
   try {
     env.mountNetworkDom();
     const stateMod = await import(STATIC + 'js/shell/state.ts');
-    const netMod = await import(STATIC + 'js/network/network.js');
-    const vsMod = await import(STATIC + 'js/network/network-view-state.js');
-    const oneMod = await import(STATIC + 'js/network/network-one-to-one.js');
+    const netMod = await import(STATIC + 'js/network/network.ts');
+    const vsMod = await import(STATIC + 'js/network/network-view-state.ts');
+    const oneMod = await import(STATIC + 'js/network/network-one-to-one.ts');
     I.setAppLanguage('en');
 
     stateMod.setCurrent('reseau');
@@ -126,7 +126,7 @@ test('opening the 1:1 thread dialog emits odea:network-one2one and collapses the
     });
 
     assert.equal(signaled, true, '1:1 dialog dispatches odea:network-one2one');
-    assert.equal(dock.querySelector('.ov-cockpit-panel').hidden, true, 'network.js collapses the cockpit when 1:1 opens');
+    assert.equal(dock.querySelector('.ov-cockpit-panel').hidden, true, 'network.ts collapses the cockpit when 1:1 opens');
     assert.equal(dock.querySelector('.ov-cockpit-handle').getAttribute('aria-expanded'), 'false');
     oneMod.closeDialogOneForOne();
   } finally {

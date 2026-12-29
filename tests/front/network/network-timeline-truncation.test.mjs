@@ -49,8 +49,8 @@ test('loadNetwork and renderTimeline show the truncated tokens notice when the p
   try {
     const dom = env.mountNetworkDom();
     const stateMod = await import(STATIC + 'js/shell/state.ts');
-    const netMod = await import(STATIC + 'js/network/network.js');
-    const { renderTimeline } = await import(STATIC + 'js/network/network-timeline.js');
+    const netMod = await import(STATIC + 'js/network/network.ts');
+    const { renderTimeline } = await import(STATIC + 'js/network/network-timeline.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
     stateMod.setCurrent('reseau');

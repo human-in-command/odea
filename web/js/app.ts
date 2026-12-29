@@ -1,7 +1,7 @@
 import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncoveredStreamChanges } from './core/core.ts';
 import { loadCatalog } from './core/catalog.ts';
 import { listenProjectColor, setProjectPalette } from './projects/project-catalog.ts';
-import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.js';
+import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.ts';
 import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.ts';
 import { registerPoll, unregisterPoll } from './core/poll.ts';

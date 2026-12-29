@@ -4,14 +4,14 @@ import { cityPick } from './network-city-pick.ts';
 import { $, navigate } from '../core/core.ts';
 import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
-import { plateUnder } from './network-repo-colors.js';
-import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.js';
+import { plateUnder } from './network-repo-colors.ts';
+import { hideTip, placeTip, showTipLink, showTipNode } from './network-tips.ts';
 import { hoverNeighborhood } from '../threads/neighborhood-pure.ts';
-import { oneProposeForOne } from './network-one-to-one.js';
-import { rendered } from './network-renders.js';
+import { oneProposeForOne } from './network-one-to-one.ts';
+import { rendered } from './network-renders.ts';
 import type {
   AgentViz, HumanViz, NetworkGraph, SceneLink, SceneNode, ThreadViz,
-} from '../../../tests/front/types/network-scene.js';
+} from '../../../tests/front/types/network-scene.ts';
 
 type CityHit = { kind?: number; node?: SceneNode | null; link?: SceneLink | null };
 

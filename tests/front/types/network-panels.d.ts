@@ -1,16 +1,16 @@
 
-// Outside web/ so web/js/network/network-panels.js stays within its line cap.
+// Outside web/ so web/js/network/network-panels.ts stays within its line cap.
 
 import type {
   Apiv3PulseAgentItem, Apiv3PulseSession, UiOverviewSession, UiOverviewThread, UiOverviewWindow,
 } from './api.generated.js';
 import type { CockpitState } from '../../../web/js/network/network-cockpit-pure.ts';
-import type { relayedText } from '../../../web/js/network/network-facts.js';
-import type { humLabel } from '../../../web/js/network/network-names.js';
-import type { oneProposeForOne } from '../../../web/js/network/network-one-to-one.js';
+import type { relayedText } from '../../../web/js/network/network-facts.ts';
+import type { humLabel } from '../../../web/js/network/network-names.ts';
+import type { oneProposeForOne } from '../../../web/js/network/network-one-to-one.ts';
 import type {
   filteredOverview, getNetworkLayers, threadLiveliness,
-} from '../../../web/js/network/network-view-state.js';
+} from '../../../web/js/network/network-view-state.ts';
 import type { readSessions, terminateStrip } from '../../../web/js/sessions/session-actions.ts';
 import type { ActionSession } from '../../../web/js/sessions/session-actions-core.ts';
 

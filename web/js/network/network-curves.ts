@@ -2,12 +2,12 @@ import { $, agoView, api, h, sessionAddress, textPresence } from '../core/core.t
 import { DAY_CURVE, TOKENS_CURVE, curvePath, tokenSeries } from './network-pure.ts';
 import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { graph as sharedGraph } from './network-graph.ts';
-import { periodLabel } from './network-view-state.js';
-import { recentMin, relayedText, sessionDrawnThreads } from './network-facts.js';
+import { periodLabel } from './network-view-state.ts';
+import { recentMin, relayedText, sessionDrawnThreads } from './network-facts.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import type { Reply, UiOverviewSession } from '../../../tests/front/types/api.generated.js';
-import type { NetworkGraph } from '../../../tests/front/types/network-scene.js';
+import type { NetworkGraph } from '../../../tests/front/types/network-scene.ts';
 
 const graph: NetworkGraph = sharedGraph;
 

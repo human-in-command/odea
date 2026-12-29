@@ -1,18 +1,18 @@
 import { FRAMING, MOBILE_FRAME_PX, framingBox, framingCorrection, mobileB2NodeIncluded } from './network-pure.ts';
 import { duration } from '../activity/activity-pure.ts';
-import { envelopes } from './network-envelopes.js';
+import { envelopes } from './network-envelopes.ts';
 import { graph } from './network-graph.ts';
 import { h } from '../core/core.ts';
-import { radiusOf } from './network-sizes.js';
-import { rendered } from './network-renders.js';
+import { radiusOf } from './network-sizes.ts';
+import { rendered } from './network-renders.ts';
 import { G5_CAMERA } from './network-g5-facts.ts';
 import { G5 } from './network-g5-measures-pure.ts';
-import { ruleFooter } from './network-follow.js';
+import { ruleFooter } from './network-follow.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { usefulZone } from './network-zone.js';
-import { viewTag } from './network-tags.js';
-import type { SizedNode } from './network-sizes.js';
-import type { SceneNode, SceneTagElement } from '../../../tests/front/types/network-scene.js';
+import { usefulZone } from './network-zone.ts';
+import { viewTag } from './network-tags.ts';
+import type { SizedNode } from './network-sizes.ts';
+import type { SceneNode, SceneTagElement } from '../../../tests/front/types/network-scene.ts';
 
 // Low enough for city towers to stand clearly.
 const CITY_ELEVATION = 29;
@@ -69,7 +69,7 @@ function screenContent(wL: number, earlyH: number) {
       const rMy = b2.myCircleR;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rMy, 0, Math.sin(a) * rMy]); }
     }
-    const R = graph.g5.rule, footer = ruleFooter(cam);
+    const R = graph.g5.rule, footer = ruleFooter(cam as unknown as Parameters<typeof ruleFooter>[0]);
     if (city) { /* no ruler or org ring in city */ } else if (graph.g5.b2) {
       pts.push([footer.x - footer.dx * 16, 0, footer.z - footer.dz * 16], [footer.x, R.base + R.hmax * 1.12, footer.z]);
     } else {

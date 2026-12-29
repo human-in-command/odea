@@ -85,7 +85,7 @@ export const SCREENS: readonly ScreenDefinition[] = [
     id: 'reseau',
     route: 'network',
     formerRoutes: ['reseau'],
-    module: '../network/network.js',
+    module: '../network/network.ts',
     titleKey: 'nav.reseau',
     ariaKey: 'shell.overview',
     nav: true,

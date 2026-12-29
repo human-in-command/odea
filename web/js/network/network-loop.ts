@@ -1,34 +1,34 @@
-import { stepTidy } from './network-circuit-tidy.js';
-import { melt } from './network-birth.js';
-import { HALO_K, REDUCED, colorsHuman } from './network-palette.js';
-import { LABEL_K, dressBands } from './network-bands.js';
-import { applySieve } from './network-filter-apply.js';
-import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.js';
+import { stepTidy } from './network-circuit-tidy.ts';
+import { melt } from './network-birth.ts';
+import { HALO_K, REDUCED, colorsHuman } from './network-palette.ts';
+import { LABEL_K, dressBands } from './network-bands.ts';
+import { applySieve } from './network-filter-apply.ts';
+import { backgroundJob, sessionSceneState, sessionSceneWorks } from './network-session-state.ts';
 import { createSceneLoop, fogDensity } from './network-pure.ts';
 import { current } from '../shell/state.ts';
 import { drawCityThreads } from './network-city-threads.ts';
 import { dressHead, readZoom, wearsHead } from './network-city-heads.ts';
 import { HEAD_PX, headScale } from './network-labels-pure.ts';
-import { resolveCircuitNames } from './network-circuit-names.js';
-import { stepCircuitCamera } from './network-circuit-camera.js';
+import { resolveCircuitNames } from './network-circuit-names.ts';
+import { stepCircuitCamera } from './network-circuit-camera.ts';
 import { drawColumnLots } from './network-city-batches.ts';
-import { drawElectrons } from './network-electrons.js';
+import { drawElectrons } from './network-electrons.ts';
 import { extrasScale } from './network-viz.ts';
-import { followIslands } from './network-follow.js';
+import { followIslands } from './network-follow.ts';
 import { graph } from './network-graph.ts';
 import { highlight } from './network-pointer.ts';
-import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.js';
+import { labelSet, resolveTags, resolveTagsG5, viewTag } from './network-tags.ts';
 import { presenceHaloOpacity } from '../participants/human-presence-pure.ts';
-import { shownOf } from './network-sieve.js';
-import { rendered } from './network-renders.js';
+import { shownOf } from './network-sieve.ts';
+import { rendered } from './network-renders.ts';
 import { setColumn, setG5 } from './network-g5.ts';
-import { markNetworkOpenStep } from './network-open-telemetry.js';
-import { updateEnvelopes } from './network-envelopes.js';
-import type { PendingTag } from './network-tags.js';
-import type { VizEntry } from './network-birth.js';
+import { markNetworkOpenStep } from './network-open-telemetry.ts';
+import { updateEnvelopes } from './network-envelopes.ts';
+import type { PendingTag } from './network-tags.ts';
+import type { VizEntry } from './network-birth.ts';
 import type {
   NetworkGraph, SceneCamera, SceneObject3D, SceneVector3,
-} from '../../../tests/front/types/network-scene.js';
+} from '../../../tests/front/types/network-scene.ts';
 
 const sg: NetworkGraph = graph;
 
@@ -61,7 +61,7 @@ function stepAgents(
     rest(v.grp, null);
     v.halo.scale.setScalar(v.base * kS * HALO_K);
     extrasScale(v, v.base * kS);
-    if (wearsHead(v, headPx, dt)) dressBands(v, v.base * kS, headPx);
+    if (wearsHead(v, headPx, dt)) dressBands(v as unknown as Parameters<typeof dressBands>[0], v.base * kS, headPx);
     v.travaille = v.n.__lit = sessionSceneWorks(v.n, Date.now());
     v.jobDeFond = backgroundJob(v.n.sess) !== null;
     R.peindreSession(v, sessionSceneState(v.n), t);
@@ -100,12 +100,12 @@ function stepHumans(
     extrasScale(v, v.base * kS);
     rendered().peindreHumain(v, t);
     if (v.n.teammate && v.halo) {
-      // Presence is attached dynamically by network-update-nodes.js outside SceneNode typing.
+      // Presence is attached dynamically by network-update-nodes.ts outside SceneNode typing.
       const presence = v.n.presence;
       const ho = presenceHaloOpacity(presence as Parameters<typeof presenceHaloOpacity>[0], t);
       if (ho > 0 && !v.dim) {
         v.halo.visible = true;
-        if (v.halo.material) { v.halo.material.opacity = ho; v.halo.material.color.set(colorsHuman(v.n).de); }
+        if (v.halo.material) { v.halo.material.opacity = ho; v.halo.material.color.set(colorsHuman(v.n as unknown as Parameters<typeof colorsHuman>[0]).de); }
       }
     }
     const anime = rendered().anime;
@@ -210,8 +210,8 @@ export function startSceneLoop(): void {
 
     // Resolve label collisions globally only after all labels have been projected.
     updateEnvelopes(cam, camDir, hPx, wL);
-    if (rendered().circuit) resolveCircuitNames(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL).obstacles);
-    else if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam, hPx, wL));
+    if (rendered().circuit) resolveCircuitNames(pending, wL, hPx * 2, hover, followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL).obstacles);
+    else if (rendered().g5) resolveTagsG5(pending, wL, hPx * 2, hover, followIslands(cam as unknown as Parameters<typeof followIslands>[0], hPx, wL));
     else resolveTags(pending, wL, hPx * 2, hover);
 
     drawElectrons();

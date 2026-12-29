@@ -7,15 +7,15 @@ const env = installFakeDom();
 env.mountNetworkDom();
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
-const { renderNetwork } = await load('network/network.js');
+const { renderNetwork } = await load('network/network.ts');
 const { setCurrent } = await load('shell/state.ts');
-const { setOverviewData } = await load('network/network-view-state.js');
+const { setOverviewData } = await load('network/network-view-state.ts');
 const { setAppLanguage } = await load('i18n/i18n-pure.ts');
-const { OFFERED_RENDERS, RENDERS, rendered, selectRendered } = await load('network/network-renders.js');
-const { keptRendering } = await load('network/network-rendering-choice.js');
-const { loadBundle3d } = await load('network/network-bundle.js');
+const { OFFERED_RENDERS, RENDERS, rendered, selectRendered } = await load('network/network-renders.ts');
+const { keptRendering } = await load('network/network-rendering-choice.ts');
+const { loadBundle3d } = await load('network/network-bundle.ts');
 const { graph } = await load('network/network-graph.ts');
-const { followIslands } = await load('network/network-follow.js');
+const { followIslands } = await load('network/network-follow.ts');
 const { PLATE_MIN_PX } = await load('network/network-g5-facts.ts');
 
 const phone = () => env.setMedia((q) => q === '(max-width: 899px)');

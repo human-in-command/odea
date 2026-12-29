@@ -1,7 +1,7 @@
 import { G5, NO_REPOSITORY } from './network-g5-pure.ts';
 import { graph } from './network-graph.ts';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
-import { paletteScene, repoColor } from './network-palette.js';
+import { paletteScene, repoColor } from './network-palette.ts';
 
 // Long focal length and elevation keep front islands from occluding back ones.
 export const G5_CAMERA = { fov: 18, elevation: G5.elevation, polarMin: 0.25, polarMax: 1.53 };

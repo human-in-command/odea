@@ -1,10 +1,10 @@
 import { CITY_HEIGHT } from './network-city-places-pure.ts';
-import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.js';
+import { CIRCUIT_LEVELS, circuitTowers, moveCircuitTowers } from './network-circuit-towers.ts';
 import { lightSessionColor } from './network-view-colors-pure.ts';
 import { CIRCUIT_GOLD_HOT } from './network-palette-pure.ts';
 import { DARK_SCENE_BACKGROUNDS, SLOT_COLORS_LIGHT, rankedShade } from '../core/tints-pure.ts';
 import { pastWarmth } from './network-city-past.ts';
-import { liveCircuit } from './network-circuit-life.js';
+import { liveCircuit } from './network-circuit-life.ts';
 import { cacheWarmth, outputRate, rise, risesForView } from './network-city-rise-pure.ts';
 import type { Rise } from './network-city-rise-pure.ts';
 import { cacheLifetimeMinutes } from './network-signs-pure.ts';
@@ -15,15 +15,15 @@ import { repoG5 } from './network-g5-facts.ts';
 import { NO_REPOSITORY } from './network-g5-measures-pure.ts';
 import { glows, towers } from './network-city-towers.ts';
 import type { Tower as TowerItem } from './network-city-towers.ts';
-import { REDUCED, colorsHuman, paletteScene } from './network-palette.js';
+import { REDUCED, colorsHuman, paletteScene } from './network-palette.ts';
 import { G5 } from './network-g5-measures-pure.ts';
-import { releaseLater } from './network-release.js';
+import { releaseLater } from './network-release.ts';
 import { graph } from './network-graph.ts';
-import { rendered } from './network-renders.js';
+import { rendered } from './network-renders.ts';
 import { replaySlice } from './network-pure.ts';
-import { replayCut } from './network-timeline.js';
-import { filteredWindow } from './network-view-state.js';
-import type { SceneColor, SceneNode, SceneObject3D, SceneVendor3D } from '../../../tests/front/types/network-scene.js';
+import { replayCut } from './network-timeline.ts';
+import { filteredWindow } from './network-view-state.ts';
+import type { SceneColor, SceneNode, SceneObject3D, SceneVendor3D } from '../../../tests/front/types/network-scene.ts';
 
 interface MeshLike {
   visible: boolean;
@@ -149,11 +149,11 @@ function drawCircuit(
     let objects = had?.objects;
     if (had?.sig !== sig) {
       if (had) discard(scene, had);
-      objects = (items.length ? [circuitTowers(V.THREE, items, { glass: items[0].glass, light: P.clair, paper })] : []) as Lot['objects'];
-      for (const o of objects) scene.add(o);
+      objects = (items.length ? [circuitTowers(V.THREE as unknown as Parameters<typeof circuitTowers>[0], items, { glass: items[0].glass, light: P.clair, paper })] : []) as unknown as Lot['objects'];
+      for (const o of objects!) scene.add(o);
       g.columnLots!.set(kind, { sig, objects });
     }
-    for (const o of objects!) moveCircuitTowers(o, items);
+    for (const o of objects!) moveCircuitTowers(o as unknown as Parameters<typeof moveCircuitTowers>[0], items);
   }
 }
 
@@ -198,7 +198,7 @@ function drawTowers(
   const colorOf = (v: VizLike, shaft: ShaftCopy) =>
     towerColor(V, repoG5(v.n) === NO_REPOSITORY ? null : v.n.sess, g.repoTints?.get(repoG5(v.n)) || shaft.color, round, light);
   if (round) {
-    const lived = liveCircuit(g, columns, { then, still: REDUCED || replayCut() !== null, light, V, unborn, colorOf }) as {
+    const lived = liveCircuit(g as unknown as Parameters<typeof liveCircuit>[0], columns as unknown as Parameters<typeof liveCircuit>[1], { then, still: REDUCED || replayCut() !== null, light, V, unborn, colorOf } as unknown as Parameters<typeof liveCircuit>[2]) as unknown as {
       towers: typeof circuit;
       glows: GlowDrawItem[];
     };
@@ -246,7 +246,7 @@ function drawTowers(
     if (round) {
       glow.push({ x: v.n.x as number, y: 1.1, z: v.n.z as number, size: SUN, flat: true, color: new V.THREE.Color(CIRCUIT_GOLD_HOT) as GlowDrawItem['color'], opacity: (v.dim ? 0.15 : 0.75) * (light ? 0.6 : 0.9) });
     } else {
-      glow.push({ x: v.n.x as number, y: v.n.y as number, z: v.n.z as number, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n).de) as GlowDrawItem['color'], opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
+      glow.push({ x: v.n.x as number, y: v.n.y as number, z: v.n.z as number, size: SUN, flat: false, color: new V.THREE.Color(colorsHuman(v.n as unknown as Parameters<typeof colorsHuman>[0]).de) as GlowDrawItem['color'], opacity: (v.dim ? 0.15 : 0.9) * (light ? 0.6 : 1) });
     }
   }
   g.towerRises = rises;
@@ -255,9 +255,9 @@ function drawTowers(
   drawLine(V, scene, round ? new Map() : heads);
   drawSparks(V, scene, now);
   const make = {
-    solid: () => towers(V.THREE as unknown as Parameters<typeof towers>[0], solid, true, light),
-    fading: () => towers(V.THREE as unknown as Parameters<typeof towers>[0], fading, false, light, true),
-    outline: () => towers(V.THREE as unknown as Parameters<typeof towers>[0], outline, false, light),
+    solid: () => towers(V.THREE as unknown as Parameters<typeof towers>[0], solid as unknown as Parameters<typeof towers>[1], true, light),
+    fading: () => towers(V.THREE as unknown as Parameters<typeof towers>[0], fading as unknown as Parameters<typeof towers>[1], false, light, true),
+    outline: () => towers(V.THREE as unknown as Parameters<typeof towers>[0], outline as unknown as Parameters<typeof towers>[1], false, light),
     glow: () => glows(V.THREE as unknown as Parameters<typeof glows>[0], glow, P.additif),
   };
   const lots = { solid, fading, outline, glow };

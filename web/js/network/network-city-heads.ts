@@ -1,6 +1,6 @@
 import { headLevel, headNear, zoomedIn } from './network-labels-pure.ts';
 import { graph } from './network-graph.ts';
-import { rendered } from './network-renders.js';
+import { rendered } from './network-renders.ts';
 
 let zoomed = true;
 

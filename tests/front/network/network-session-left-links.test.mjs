@@ -45,7 +45,7 @@ test('7d/30d shrinkWindow keeps a low-volume thread whose only live speaker left
 });
 
 test('G5 layout: a thread whose speaker left stays anchored near its former speaker island (never jumps to human alone)', () => {
-  // Build G5 placement input from intact t.sessions (matching setG5 in network-scene.js).
+  // Build G5 placement input from intact t.sessions (matching setG5 in network-scene.ts).
   const threadsBefore = [
     { id: 1, messages: 5, sessions: [{ code: 'a0', messages: 5, member: true }], members: [] },
     { id: 2, messages: 4, sessions: [{ code: 'b0', messages: 4, member: true }], members: [] },

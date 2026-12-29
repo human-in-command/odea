@@ -107,7 +107,7 @@ async function cas(nom, f) {
 }
 
 const FICHIERS = ['/static/js/app.js', '/static/js/core/core.ts', '/static/js/threads/thread.ts',
-  '/static/js/for-you/for-you.ts', '/static/js/composer/composer.js', '/static/js/network/network.js',
+  '/static/js/for-you/for-you.ts', '/static/js/composer/composer.js', '/static/js/network/network.ts',
   '/static/js/documents/documents.ts', '/static/js/messages/messages.ts', '/static/js/shell/theme.js',
   '/static/js/messages/reactions.ts'];
 const corpsNeufs = (suffixe) => Object.fromEntries(FICHIERS.map((c) => [c, c + ' ' + suffixe]));

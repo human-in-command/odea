@@ -25,8 +25,8 @@ test('session card carries details, mouse tooltip stays silent, and hovered card
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { sessionTag, resolveTags } = await import(STATIC + 'js/network/network-tags.js');
-    const { showTipNode } = await import(STATIC + 'js/network/network-tips.js');
+    const { sessionTag, resolveTags } = await import(STATIC + 'js/network/network-tags.ts');
+    const { showTipNode } = await import(STATIC + 'js/network/network-tips.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     I.setAppLanguage('en');
 

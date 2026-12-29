@@ -641,12 +641,12 @@ test('guardrail 7: :free/-free suffix parsing never exceeds the frozen counts', 
   );
 });
 
-test('guardrail 8: every web/js/**/*-pure.js module is typechecked under tsconfig.check.json', () => {
+test('guardrail 8: every web/js/**/*-pure.ts module is typechecked under tsconfig.check.json', () => {
   const tsconfig = JSON.parse(readText(path.join(TEST_DIR, 'tsconfig.check.json')));
   assert.deepEqual(
     tsconfig.include,
-    ['../../web/js/**/*-pure.js', '../../web/js/**/*-pure.ts'],
-    'tsconfig.check.json must check every pure module through the patterns ../../web/js/**/*-pure.js and *-pure.ts',
+    ['../../web/js/**/*-pure.ts'],
+    'tsconfig.check.json must check every pure module through ../../web/js/**/*-pure.ts',
   );
   assert.deepEqual(tsconfig.files, ['./types/api.d.ts'], 'tsconfig.check.json files must hold only ./types/api.d.ts');
   const pureFiles = JS_FILES.filter(isPureModule);
@@ -1088,6 +1088,25 @@ test('unit: a new .js module is refused, a new .ts module is not', () => {
   assert.deepEqual(ceilingDrift(javaScriptModuleCounts(['app.js']), frozen), ['core: 0 < ceiling 1, lower the ceiling to 0']);
 });
 
+test('guardrail: no .js files remain under web/js/', () => {
+  const remaining = JS_FILES.filter((f) => f.endsWith('.js'));
+  assert.deepEqual(
+    remaining,
+    [],
+    formatArchFailure(
+      remaining.join(', '),
+      'all modules under web/js/ must be TypeScript (.ts)',
+      'convert any .js module to .ts; the .js door is closed',
+      'AGENT_GUIDES/screens.md',
+    ),
+  );
+});
+
+test('unit: a .js module in any new subfolder under web/js/ is refused', () => {
+  assert.deepEqual(ceilingDrift(javaScriptModuleCounts(['newfolder/a.js']), {}), ['newfolder: 1 > ceiling 0']);
+  assert.deepEqual(ceilingDrift(javaScriptModuleCounts(['newfolder/a.ts']), {}), []);
+});
+
 test('guardrail 11: JS import cycles never exceed the per-file frozen intra-cycle edge ceilings', () => {
   const frozen = ARCHITECTURE_CEILINGS.import_cycle_edges;
   assert.deepEqual(
@@ -1449,7 +1468,7 @@ function serverCopyDrift(sources) {
 }
 
 const RAW_IN_TURN_CEILINGS = {
-  'web/js/network/network-view-state.js': 1,
+  'web/js/network/network-view-state.ts': 1,
   'web/js/participants/participants-gauge.ts': 1,
   'web/js/sessions/sessions-pure.ts': 1,
   'web/js/threads/thread-sheet-pure.ts': 1,

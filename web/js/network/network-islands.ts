@@ -1,24 +1,24 @@
-import { circuitGround } from './network-circuit-tracks.js';
-import { releaseLater } from './network-release.js';
+import { circuitGround } from './network-circuit-tracks.ts';
+import { releaseLater } from './network-release.ts';
 import { $, h } from '../core/core.ts';
-import { DA, makeIsland } from './network-style.js';
+import { DA, makeIsland } from './network-style.ts';
 import { G5, NO_REPOSITORY } from './network-g5-pure.ts';
 import { activeLayers } from './network-links.ts';
-import { drawPerimeter } from './network-perimeter.js';
-import { editorialSilverMat } from './network-metal.js';
-import { fadeIsland, islandTexture, plateTexture } from './network-plates.js';
+import { drawPerimeter } from './network-perimeter.ts';
+import { editorialSilverMat } from './network-metal.ts';
+import { fadeIsland, islandTexture, plateTexture } from './network-plates.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
-import { paletteScene } from './network-palette.js';
-import { rendered } from './network-renders.js';
+import { paletteScene } from './network-palette.ts';
+import { rendered } from './network-renders.ts';
 import { reposTints } from './network-g5-facts.ts';
-import { sieve } from './network-sieve.js';
+import { sieve } from './network-sieve.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import type {
   NetworkGraph, SceneG5Layout, SceneIsland, SceneIslandLayout, SceneMaterial,
   SceneObject3D, ScenePlateIsland, SceneThreeScene, SceneVendor3D,
-} from '../../../tests/front/types/network-scene.js';
+} from '../../../tests/front/types/network-scene.ts';
 
 const graph: NetworkGraph = sharedGraph;
 
@@ -68,7 +68,7 @@ function drawIsland(c: IslandCtx, island: SceneIslandLayout, tints: Map<string, 
   const { V, scene, P, basic, neutral } = c;
   const col = tints.get(island.repo) || P.gris;
   const grp = new V.THREE.Group();
-  const shapes = makeIsland(V.THREE, island, col, islandTexture, P.additif) as SceneObject3D[] | null;
+  const shapes = makeIsland(V.THREE as unknown as Parameters<typeof makeIsland>[0], island as unknown as Parameters<typeof makeIsland>[1], col, islandTexture as unknown as Parameters<typeof makeIsland>[3], P.additif) as SceneObject3D[] | null;
   const ti = island.working ? 0 : 1;
   // Dim dark-mode ground discs and desaturate warm hues so resting columns stay legible.
   const fill = rendered().city && !P.clair ? 0.4 : 1.5;
@@ -77,7 +77,7 @@ function drawIsland(c: IslandCtx, island: SceneIslandLayout, tints: Map<string, 
     const hue = floorTint.getHSL({ h: 0, s: 0, l: 0 }).h * 2 * Math.PI;
     floorTint.lerp(new V.THREE.Color(P.gris), 0.8 * Math.max(0, 2 * Math.cos(hue - Math.PI / 6) - 1));
   }
-  const round = !!rendered().circuit, ringed = round ? (circuitGround(V, island, col, !!P.clair) as SceneObject3D[]).map(neutral) : null;
+  const round = !!rendered().circuit, ringed = round ? (circuitGround(V as unknown as Parameters<typeof circuitGround>[0], island, col, !!P.clair) as unknown as SceneObject3D[]).map(neutral) : null;
   const disk = shapes || ringed ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
     basic({ color: floorTint, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
   const edge = shapes || ringed ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
@@ -88,7 +88,7 @@ function drawIsland(c: IslandCtx, island: SceneIslandLayout, tints: Map<string, 
   if (P.editorial && !round) {
     metalRim = neutral(new V.THREE.Mesh(
       new V.THREE.TorusGeometry(island.R, island.working ? 0.92 : 0.62, 14, 128),
-      editorialSilverMat(V, { opacity: island.working ? 0.96 : 0.72, depthWrite: true }),
+      editorialSilverMat(V as unknown as Parameters<typeof editorialSilverMat>[0], { opacity: island.working ? 0.96 : 0.72, depthWrite: true }) as unknown as SceneMaterial,
     ));
     metalRim.rotation.x = -Math.PI / 2;
     metalRim.position.set(island.x, 0.55, island.z);

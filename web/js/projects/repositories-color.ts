@@ -1,6 +1,6 @@
 import { h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { colorSwatches, saveRepoColor } from '../network/repo-color-picker.js';
+import { colorSwatches, saveRepoColor } from '../network/repo-color-picker.ts';
 import { COLOR_KEY_ATTR, paintProjectColor, projectPalette } from './project-catalog.ts';
 
 export type ColoredProject = {color_key: string, display_name: string, color_slot: number, color_hex: string | null};

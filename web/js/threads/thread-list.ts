@@ -378,7 +378,7 @@ function chipJoin(t: ThreadRow) {
   return s;
 }
 
-/** Computed locally from server thresholds so thread-list does not pull network.js into boot graph. */
+/** Computed locally from server thresholds so thread-list does not pull network.ts into boot graph. */
 function threadDiamondState(t: ThreadRow, thr: ThreadListPage['thresholds']|null): 'actif' | 'pause' | 'eteint' {
   const act = (thr && thr.thread_active_min != null) ? thr.thread_active_min * 60 : 1800;
   const idle = (thr && thr.thread_idle_min != null) ? thr.thread_idle_min * 60 : 21600;

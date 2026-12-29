@@ -146,7 +146,7 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
 
   try {
     const { localStatusBlock, renderAccountDrawer } = await import(STATIC + 'js/subscriptions/subscriptions-drawer.ts');
-    const { renderOvSessions } = await import(STATIC + 'js/network/network-panels.js');
+    const { renderOvSessions } = await import(STATIC + 'js/network/network-panels.ts');
 
     const localAcc = { id: 9, provider: 'local-llm', provider_label: 'Local', label: 'GPU', type: 'local', billing_tier: 'local',
       manual_only: true, filling_known: false, local_status: { state: 'ready', slots_used: 1, slots_total: 2 }, machines: [], quotas: [] };

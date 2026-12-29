@@ -381,7 +381,7 @@ export function markGraph() {
     label.classList.toggle('act-working', e === 'working');
     label.classList.toggle('act-attend', e === 'waiting');
   });
-  // Notify network.js / network-update.js to sync working-session cards.
+  // Notify network.ts / network-update.ts to sync working-session cards.
   dispatchEvent(new Event('odea:activite'));
 }
 

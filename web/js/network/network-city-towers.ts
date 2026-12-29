@@ -1,6 +1,6 @@
 import { CITY_FLOOR, CITY_PAUSE } from './network-city-rise-pure.ts';
 import { graph } from './network-graph.ts';
-import { paletteScene } from './network-palette.js';
+import { paletteScene } from './network-palette.ts';
 
 const SIDES = 6;
 

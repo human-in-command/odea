@@ -91,8 +91,8 @@ test('collectTeammates, showTipNode, and peopleCard wire teammate thread links a
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { collectTeammates } = await import(js('network/network-update-read.js'));
-    const { showTipNode } = await import(js('network/network-tips.js'));
+    const { collectTeammates } = await import(js('network/network-update-read.ts'));
+    const { showTipNode } = await import(js('network/network-tips.ts'));
     const { peopleCard } = await import(js('participants/participants.ts'));
     I.setAppLanguage('en');
 

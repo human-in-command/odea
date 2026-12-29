@@ -35,12 +35,12 @@ function modulesSelectedBy(configPath, pattern, expectedDir = WEB_JS) {
   return filesUnder(expectedDir).filter((file) => file.endsWith(suffix));
 }
 
-test('tsconfig.check.json is valid JSON with a no-emit, JS-checking setup', () => {
+test('tsconfig.check.json is valid JSON with a no-emit, TS-checking setup', () => {
   const config = readJson(TSCONFIG);
   assert.equal(config.compilerOptions.noEmit, true);
-  assert.equal(config.compilerOptions.allowJs, true);
+  assert.equal(config.compilerOptions.allowJs, false);
   assert.equal(config.compilerOptions.checkJs, false);
-  assert.ok(Array.isArray(config.include) && config.include.length === 2);
+  assert.ok(Array.isArray(config.include) && config.include.length === 1);
 });
 
 test('every file listed in tsconfig.check.json exists on disk', () => {
@@ -84,11 +84,13 @@ test('both configurations refuse TypeScript that needs more than removing its ty
   }
 });
 
-test('every JS file matched by tsconfig.check.json opts in with // @ts-check', () => {
-  const check = readJson(TSCONFIG);
-  for (const file of modulesSelectedBy(TSCONFIG, check.include[0]).filter((f) => f.endsWith('.js'))) {
-    const head = readFileSync(file, 'utf8').split('\n').slice(0, 25).join('\n');
-    assert.ok(head.includes('// @ts-check'), `${relative(ROOT, file)} must carry // @ts-check near its top`);
+test('tsconfig.check.json and tsconfig.screens.json only include .ts modules', () => {
+  for (const configPath of [TSCONFIG, SCREENS_TSCONFIG]) {
+    const config = readJson(configPath);
+    assert.equal(config.compilerOptions.allowJs, false, `${relative(ROOT, configPath)} must set allowJs: false`);
+    for (const pattern of [...(config.include || []), ...(config.exclude || [])]) {
+      assert.ok(pattern.endsWith('.ts'), `${relative(ROOT, configPath)} pattern ${pattern} must target .ts only`);
+    }
   }
 });
 

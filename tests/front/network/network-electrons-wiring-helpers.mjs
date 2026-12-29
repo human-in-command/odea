@@ -6,10 +6,10 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   const js = '../../../web/js/network/';
   const { graph } = await import(`${js}network-graph.ts`);
   const scene = await import(`${js}network-graph.ts`);
-  const renders = await import(`${js}network-renders.js`);
-  const electrons = await import(`${js}network-electrons.js`);
-  const { tracking } = await import(`${js}network-tracking.js`);
-  const timeline = await import(`${js}network-timeline.js`);
+  const renders = await import(`${js}network-renders.ts`);
+  const electrons = await import(`${js}network-electrons.ts`);
+  const { tracking } = await import(`${js}network-tracking.ts`);
+  const timeline = await import(`${js}network-timeline.ts`);
   const { createQueue, createWaiter, createReread } = await import(`${js}network-pure.ts`);
   const noop = () => {};
   scene.setSceneCtx(new Proxy({}, { get: () => () => Promise.resolve() }));

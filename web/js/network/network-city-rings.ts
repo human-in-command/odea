@@ -1,15 +1,15 @@
 import { groundRing } from './network-city-threads-pure.ts';
 import { CITY_HEIGHT } from './network-city-places-pure.ts';
 import { BLOCK_HEIGHT } from './network-circuit-size-pure.ts';
-import { rendered } from './network-renders.js';
+import { rendered } from './network-renders.ts';
 import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-city-rings-pure.ts';
 import type { Point, Ring } from './network-city-rings-pure.ts';
 import { trackWidth } from './network-city-tracks-pure.ts';
 import { G5 } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
-import { colorsHuman, paletteScene } from './network-palette.js';
-import { releaseLater } from './network-release.js';
-import { shownOf } from './network-sieve.js';
+import { colorsHuman, paletteScene } from './network-palette.ts';
+import { releaseLater } from './network-release.ts';
+import { shownOf } from './network-sieve.ts';
 
 interface RingsNode {
   id: string;
@@ -135,7 +135,7 @@ export function drawRings(
   g.cityGold = [...lots].map(([opacity, points]) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
-    const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: colorsHuman(human).a, opacity, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }));
+    const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: colorsHuman(human as unknown as Parameters<typeof colorsHuman>[0]).a, opacity, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }));
     mesh.raycast = () => {};
     mesh.frustumCulled = false;
     mesh.renderOrder = 4;

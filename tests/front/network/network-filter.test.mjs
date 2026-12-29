@@ -93,8 +93,8 @@ test('monitor excludes hibernated sessions from unreachable list and beams fade 
     monitorEl.id = 'ov-moniteur';
     dom.grid.before(monitorEl);
 
-    const { renderMonitor } = await import(STATIC + 'js/network/network-monitor.js');
-    const { sieve } = await import(STATIC + 'js/network/network-sieve.js');
+    const { renderMonitor } = await import(STATIC + 'js/network/network-monitor.ts');
+    const { sieve } = await import(STATIC + 'js/network/network-sieve.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');

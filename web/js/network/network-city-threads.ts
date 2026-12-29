@@ -1,6 +1,6 @@
-import { releaseLater } from './network-release.js';
+import { releaseLater } from './network-release.ts';
 import { askRings, clearRings, drawRings, goldWay, hungAt, theHuman } from './network-city-rings.ts';
-import { circuitTracks, reveal } from './network-circuit-tracks.js';
+import { circuitTracks, reveal } from './network-circuit-tracks.ts';
 import { CIRCUIT_HUMAN, CIRCUIT_ROUTING, circuitTrackWidth } from './network-circuit-tracks-pure.ts';
 import { groundTint } from './network-city-towers.ts';
 import { CIRCUIT_HELD, dropOf, heldOf } from './network-city-drop-pure.ts';
@@ -10,11 +10,11 @@ import { ROUND, boardSignature, hourMessages, pieceOf, lengthOf, ribbonOf, track
 import type { At, Board, Net, Plot, Tower } from './network-city-tracks-pure.ts';
 import { tracksWorker } from './network-city-worker.ts';
 import { graph } from './network-graph.ts';
-import { linkShown, shownOf } from './network-sieve.js';
-import { paletteScene } from './network-palette.js';
-import { rendered } from './network-renders.js';
-import { filteredWindow } from './network-view-state.js';
-import { replayCut } from './network-timeline.js';
+import { linkShown, shownOf } from './network-sieve.ts';
+import { paletteScene } from './network-palette.ts';
+import { rendered } from './network-renders.ts';
+import { filteredWindow } from './network-view-state.ts';
+import { replayCut } from './network-timeline.ts';
 
 const DROP_LEAST = 3;
 const NAMED = 8;
@@ -334,7 +334,7 @@ export function drawCityThreads() {
   g.cityTalking = talking(g);
   discard(scene, g.cityLines);
   // Silent tracks first so live tracks draw on top.
-  g.cityLines = (rendered().circuit ? circuitTracks(g, V, { forward: (id: string) => forward(g, id),
+  g.cityLines = (rendered().circuit ? circuitTracks(g as unknown as Parameters<typeof circuitTracks>[0], V as unknown as Parameters<typeof circuitTracks>[1], { forward: (id: string) => forward(g, id),
     said: (id: string) => hourMessages(threadOf(g, id), filteredWindow(), replayCut()) })
     : lots(g, V).sort((a, b) => a.opacity - b.opacity).map((d, i) => flat(V, d.points, d.color, d.opacity, 1 + i * 0.001))) as MeshLike[];
   for (const m of g.cityLines) scene.add(m);

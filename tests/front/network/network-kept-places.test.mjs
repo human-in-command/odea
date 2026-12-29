@@ -6,7 +6,7 @@ import { installFakeDom } from './network-test-helpers.mjs';
 
 installFakeDom();
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-const { keepPlaces, sceneWindow } = await import(STATIC + 'js/network/network-view-state.js');
+const { keepPlaces, sceneWindow } = await import(STATIC + 'js/network/network-view-state.ts');
 
 test('ended sessions and those of closed threads stay only when the rendering keeps them', () => {
   const window = () => ({ since: new Date(Date.now() - 36e5).toISOString(), bucket_min: 30, buckets: 2,

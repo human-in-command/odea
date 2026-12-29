@@ -28,19 +28,19 @@ globalThis.Worker = class {
 };
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
-await load('network/network.js');
+await load('network/network.ts');
 const { graph } = await load('network/network-graph.ts');
-const { stepTidy } = await load('network/network-circuit-tidy.js');
+const { stepTidy } = await load('network/network-circuit-tidy.ts');
 const { answerTidy } = await load('network/network-city-worker.ts');
 const { trackRouter } = await load('network/network-city-tracks-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
-const { restScene } = await load('network/network-bundle.js');
-const { installForces } = await load('network/network-force-fields.js');
+const { restScene } = await load('network/network-bundle.ts');
+const { installForces } = await load('network/network-force-fields.ts');
 const { setCurrent } = await load('shell/state.ts');
-const { loadNetwork } = await load('network/network.js');
-const { applyRendered } = await load('network/network-render-switch.js');
-const { selectRendered } = await load('network/network-renders.js');
-const { paletteScene } = await load('network/network-palette.js');
+const { loadNetwork } = await load('network/network.ts');
+const { applyRendered } = await load('network/network-render-switch.ts');
+const { selectRendered } = await load('network/network-renders.ts');
+const { paletteScene } = await load('network/network-palette.ts');
 setCurrent('reseau');
 
 const V = createFakeVendor3D();

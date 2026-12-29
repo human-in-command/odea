@@ -78,8 +78,8 @@ test('renderSharingDock, renderOvSessions, renderOvThreads, and renderTimeline p
   try {
     const dom = env.mountNetworkDom();
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
-    const { renderOvSessions, renderOvThreads, renderSharingDock } = await import(STATIC + 'js/network/network-panels.js');
-    const { createTimeline, renderTimeline } = await import(STATIC + 'js/network/network-timeline.js');
+    const { renderOvSessions, renderOvThreads, renderSharingDock } = await import(STATIC + 'js/network/network-panels.ts');
+    const { createTimeline, renderTimeline } = await import(STATIC + 'js/network/network-timeline.ts');
     setAppLanguage('en');
 
     const dock = env.doc.createElement('aside');
@@ -204,8 +204,8 @@ test('resolveTags, resolveTagsG5, and followIslands batch DOM reads before DOM w
   try {
     env.mountNetworkDom();
     const { THREE } = createFakeVendor3D();
-    const { resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.js');
-    const { followIslands } = await import(STATIC + 'js/network/network-follow.js');
+    const { resolveTags, resolveTagsG5 } = await import(STATIC + 'js/network/network-tags.ts');
+    const { followIslands } = await import(STATIC + 'js/network/network-follow.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
     const log = [];

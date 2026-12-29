@@ -54,7 +54,7 @@ test('noteOverviewMode and noteContext detect context switches without consuming
   const env = installFakeDom();
   try {
     env.mountNetworkDom();
-    const { noteOverviewMode, noteContext } = await import(STATIC + 'js/network/network-update-read.js');
+    const { noteOverviewMode, noteContext } = await import(STATIC + 'js/network/network-update-read.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
     graph.periodH = undefined;
@@ -92,7 +92,7 @@ test('noteOverviewMode and noteContext detect context switches without consuming
   }
 });
 
-test('updateGraph resets G5 memory on context switch, network.js reloads on odea:context-filter, and card curves stay unfiltered', async () => {
+test('updateGraph resets G5 memory on context switch, network.ts reloads on odea:context-filter, and card curves stay unfiltered', async () => {
   const urls = [];
   const env = installFakeDom({
     fetchHandler: async (url) => {
@@ -124,11 +124,11 @@ test('updateGraph resets G5 memory on context switch, network.js reloads on odea
     env.mountNetworkDom();
     const { vendor, graphApi, state } = createFakeVendor3D();
     const stateMod = await import(STATIC + 'js/shell/state.ts');
-    const netMod = await import(STATIC + 'js/network/network.js');
-    const { updateGraph, noteOverviewMode } = await import(STATIC + 'js/network/network-update.js');
+    const netMod = await import(STATIC + 'js/network/network.ts');
+    const { updateGraph, noteOverviewMode } = await import(STATIC + 'js/network/network-update.ts');
     const { readCurves, readCurvesDay } = await import(STATIC + 'js/network/network-curves.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
-    const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
+    const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.ts');
     const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
     setAppLanguage('en');
 

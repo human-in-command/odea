@@ -14,7 +14,7 @@ import type { Reply, Routes } from '../../../tests/front/types/api.generated.js'
 
 const POLL_DELAY = { delayMs: POLL_DELAY_MS };
 
-type SceneModule = typeof import('../network/network-scene.js');
+type SceneModule = typeof import('../network/network-scene.ts');
 type NetPureModule = typeof import('../network/network-pure.ts');
 type DocsModule = typeof import('../documents/documents-screen.ts');
 type AdminModule = typeof import('../admin/admin-console.ts');
@@ -37,7 +37,7 @@ export function setProjectsTarget(target: Parameters<typeof import('../projects/
 }
 
 function loadSceneMod(): Promise<SceneModule> {
-  return sceneP || (sceneP = Promise.all([import('../network/network-scene.js'), import('../network/network-pure.ts')]).then(
+  return sceneP || (sceneP = Promise.all([import('../network/network-scene.ts'), import('../network/network-pure.ts')]).then(
     ([s, p]) => {
       netPureMod = p;
       networkReading = networkReading || p.createReading();
@@ -160,7 +160,7 @@ function loadProjects(opts?: ReadOptions) {
 export const SCREEN_LOADERS: Record<string, (ctx: { full: boolean; opts?: ReadOptions; ready?: unknown }) => unknown> = {
   pourtoi: ({ full, opts, ready }) => refreshForYou(full, opts, ready),
   documents: ({ full, opts }) => loadDocuments(full, opts),
-  reseau: ({ opts }) => import('../network/network.js').then((m) => m.loadNetwork(opts)),
+  reseau: ({ opts }) => import('../network/network.ts').then((m) => m.loadNetwork(opts)),
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),

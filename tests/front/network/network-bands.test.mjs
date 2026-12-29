@@ -127,9 +127,9 @@ test('sessionBands, dressBands, and session builders wire bands in front of the 
   const env = installFakeDom();
   try {
     const { vendor, THREE } = createFakeVendor3D();
-    const { sessionBands, dressBands } = await import(STATIC + 'js/network/network-bands.js');
-    const { CITY } = await import(STATIC + 'js/network/network-render-views.js');
-    const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.js');
+    const { sessionBands, dressBands } = await import(STATIC + 'js/network/network-bands.ts');
+    const { CITY } = await import(STATIC + 'js/network/network-render-views.ts');
+    const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
     const keys = [];

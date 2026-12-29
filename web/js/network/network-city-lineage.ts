@@ -2,10 +2,10 @@ import { SPARK_S, inTheAir, launchersOf, lineOf, newborn } from './network-city-
 import type { Born } from './network-city-lineage-pure.ts';
 import { glows } from './network-city-towers.ts';
 import { graph } from './network-graph.ts';
-import { REDUCED, paletteScene } from './network-palette.js';
-import { releaseLater } from './network-release.js';
-import { replayCut } from './network-timeline.js';
-import type { SceneVendor3D } from '../../../tests/front/types/network-scene.js';
+import { REDUCED, paletteScene } from './network-palette.ts';
+import { releaseLater } from './network-release.ts';
+import { replayCut } from './network-timeline.ts';
+import type { SceneVendor3D } from '../../../tests/front/types/network-scene.ts';
 
 const OVER = 30, SPARK = 16;
 

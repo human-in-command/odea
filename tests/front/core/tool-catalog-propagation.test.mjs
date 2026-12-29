@@ -22,7 +22,7 @@ const R = await imp('network/network-pure.ts');
 const A = await imp('activity/activity-pure.ts');
 const G = await imp('sessions/session-actions-pure.ts');
 const F = await imp('plans/plan-metering.ts');
-const I = await imp('network/network-icons.js');
+const I = await imp('network/network-icons.ts');
 const O = await imp('core/tools.ts');
 
 test('synthetic tool: network scene, activity, effort, plans', () => {

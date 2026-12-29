@@ -180,7 +180,7 @@ test('all ⋯ menus pass { title, items } so .gs-menu-title renders', async () =
     const { closeMenu } = await import(STATIC + 'js/sessions/session-actions.ts');
     const { peopleCard } = await import(STATIC + 'js/participants/participants.ts');
     const { createDrawerCells } = await import(STATIC + 'js/machines/machines-cells-drawer.ts');
-    const { renderOvThreads } = await import(STATIC + 'js/network/network-panels.js');
+    const { renderOvThreads } = await import(STATIC + 'js/network/network-panels.ts');
     const { loadSessions } = await import(STATIC + 'js/sessions/sessions.ts');
     const { tp } = await import(STATIC + 'js/i18n/i18n-pure.ts');
 

@@ -9,7 +9,7 @@ let P; let T; let R; let NP;
 try {
   P = await import(STATIC + 'js/shell/theme-pure.ts');
   T = await import(STATIC + 'js/core/tints-pure.ts');
-  R = await import(STATIC + 'js/network/network-style.js');
+  R = await import(STATIC + 'js/network/network-style.ts');
   NP = await import(STATIC + 'js/network/network-palette-pure.ts');
 } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
 
@@ -283,7 +283,7 @@ cas('3D styles: three values (g, i, j), anything else defaults to "g", storage n
   assert.equal(P.writeStyle3d(undefined, 'i'), false);
 });
 
-cas('network-style.js: dynamic art direction (g, i, j only) and discarded tracks pruned', () => {
+cas('network-style.ts: dynamic art direction (g, i, j only) and discarded tracks pruned', () => {
   assert.equal(R.currentTrack(), 'g');
   assert.equal(R.DA.piste, 'g');
   assert.equal(R.DA.unite, 'fendu');

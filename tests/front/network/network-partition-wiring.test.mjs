@@ -29,13 +29,13 @@ const settled = async () => {
 };
 
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
-const { renderNetwork } = await load('network/network.js');
+const { renderNetwork } = await load('network/network.ts');
 const { setCurrent } = await load('shell/state.ts');
-const { setOverviewData } = await load('network/network-view-state.js');
+const { setOverviewData } = await load('network/network-view-state.ts');
 const { setAppLanguage } = await load('i18n/i18n-pure.ts');
-const { selectRendered } = await load('network/network-renders.js');
-const { applyRendered } = await load('network/network-render-switch.js');
-const { bundle3d, sceneHidden } = await load('network/network-bundle.js');
+const { selectRendered } = await load('network/network-renders.ts');
+const { applyRendered } = await load('network/network-render-switch.ts');
+const { bundle3d, sceneHidden } = await load('network/network-bundle.ts');
 
 const $ = (sel) => env.doc.querySelector(sel);
 const names = () => env.doc.querySelectorAll('.pt-name').map((el) => el.children[0].textContent);
