@@ -74,13 +74,27 @@ func (s *Service) listPendingRequests(ctx context.Context, threadID int64) ([]do
 		if !seen {
 			position = len(out)
 			index[row.RequestID] = position
-			out = append(out, domain.PendingRequest{RequestID: row.RequestID})
+			out = append(out, domain.PendingRequest{
+				RequestID: row.RequestID,
+				Excerpt:   row.Excerpt,
+				CreatedAt: row.CreatedAt,
+			})
 		}
 		recipient := row.Handle
 		if row.SessionCode != "" {
 			recipient += "#" + row.SessionCode
 		}
+		state := row.State
+		if state == "" {
+			state = apiv3.PendingRequestRecipientStatePending
+		}
 		out[position].Recipients = append(out[position].Recipients, recipient)
+		out[position].RecipientDetails = append(out[position].RecipientDetails, domain.PendingRequestRecipient{
+			Handle:      recipient,
+			DisplayName: row.DisplayName,
+			Role:        row.SessionRole,
+			State:       state,
+		})
 	}
 	return out, nil
 }

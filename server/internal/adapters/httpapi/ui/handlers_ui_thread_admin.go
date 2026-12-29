@@ -10,9 +10,19 @@ import (
 	"odea/shared/apiv3"
 )
 
+type adminThreadPendingRecipientJSON struct {
+	Handle      string                             `json:"handle"`
+	DisplayName string                             `json:"display_name"`
+	Role        string                             `json:"role,omitempty"`
+	State       apiv3.PendingRequestRecipientState `json:"state"`
+}
+
 type adminThreadPendingItemJSON struct {
-	RequestID  int64    `json:"request_id"`
-	Recipients []string `json:"recipients"`
+	RequestID        int64                             `json:"request_id"`
+	Recipients       []string                          `json:"recipients"`
+	RecipientDetails []adminThreadPendingRecipientJSON `json:"recipient_details,omitempty"`
+	Excerpt          string                            `json:"excerpt,omitempty"`
+	CreatedAt        string                            `json:"created_at,omitempty"`
 }
 
 type adminThreadClosePendingJSON struct {
@@ -78,19 +88,7 @@ func (h *Handler) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if len(pending) > 0 {
-		pendingList := make([]adminThreadPendingItemJSON, 0, len(pending))
-		for _, item := range pending {
-			pendingList = append(pendingList, adminThreadPendingItemJSON{
-				RequestID:  item.RequestID,
-				Recipients: item.Recipients,
-			})
-		}
-		httpx.WriteJSON(w, http.StatusConflict, adminThreadClosePendingJSON{
-			Error:   string(apiv3.CodePendingRequests),
-			Message: fmt.Sprintf("This thread still has %d open request(s).", len(pendingList)),
-			Hint:    "Resolve the open requests first or retry with confirm=true.",
-			Pending: pendingList,
-		})
+		httpx.WriteJSON(w, http.StatusConflict, buildAdminThreadClosePendingJSON(pending))
 		return
 	}
 
@@ -105,6 +103,38 @@ func (h *Handler) handleAdminCloseThread(w http.ResponseWriter, r *http.Request)
 		Conclusion:      httpx.NullableStrPtr(res.Thread.Conclusion),
 		SystemMessageID: res.SystemMessageID,
 	})
+}
+
+func buildAdminThreadClosePendingJSON(pending []domain.PendingRequest) adminThreadClosePendingJSON {
+	pendingList := make([]adminThreadPendingItemJSON, 0, len(pending))
+	for _, item := range pending {
+		details := make([]adminThreadPendingRecipientJSON, 0, len(item.RecipientDetails))
+		for _, d := range item.RecipientDetails {
+			details = append(details, adminThreadPendingRecipientJSON{
+				Handle:      d.Handle,
+				DisplayName: d.DisplayName,
+				Role:        d.Role,
+				State:       d.State,
+			})
+		}
+		var createdAt string
+		if !item.CreatedAt.IsZero() {
+			createdAt = item.CreatedAt.UTC().Format(time.RFC3339Nano)
+		}
+		pendingList = append(pendingList, adminThreadPendingItemJSON{
+			RequestID:        item.RequestID,
+			Recipients:       item.Recipients,
+			RecipientDetails: details,
+			Excerpt:          item.Excerpt,
+			CreatedAt:        createdAt,
+		})
+	}
+	return adminThreadClosePendingJSON{
+		Error:   string(apiv3.CodePendingRequests),
+		Message: fmt.Sprintf("This thread still has %d open request(s).", len(pendingList)),
+		Hint:    "Resolve the open requests first or retry with confirm=true.",
+		Pending: pendingList,
+	}
 }
 
 func (h *Handler) handleAdminReopenThread(w http.ResponseWriter, r *http.Request) {
