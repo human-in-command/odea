@@ -49,25 +49,25 @@ func (g *Operations) wakeup(a A, _ *string) (Output, error) {
 	if a.String("every") != "" {
 		body.EveryInterval = a.String("every")
 	}
-	if a.String("until") != "" && a.Any("times") != nil {
+	if a.String("until") != "" && a.Has("times") {
 		return Output{}, usage("one end, not two: --until or --times",
 			"--until 18:00 (a date) or --times 8 (a number of occurrences)")
 	}
-	if repeated && a.String("until") == "" && a.Any("times") == nil {
+	if repeated && a.String("until") == "" && !a.Has("times") {
 		return Output{}, usage("a periodic wake-up has an end",
 			"--until 18:00, 09/10, 3h or 2d, or --times 8: as far as needed")
 	}
-	if !repeated && a.Any("times") != nil {
+	if !repeated && a.Has("times") {
 		return Output{}, usage("--times asks for a repetition",
 			"add --every 20m or --each lun --to 09:00, or remove --times")
 	}
 	if a.String("until") != "" {
 		body.Until = a.String("until")
 	}
-	if a.Any("times") != nil {
-		body.Times = strictArgInt64Ptr(a.Any("times"))
+	if n, ok := a.Int64("times"); ok {
+		body.Times = &n
 	}
-	r, raw, err := sendingMessagingTyped[apiv3.CreateWakeupResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/wakeups", body)
+	r, raw, err := answered[apiv3.CreateWakeupResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/wakeups", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -104,7 +104,7 @@ func (g *Operations) wakes(a A, _ *string) (Output, error) {
 	if a.Bool("all") {
 		path += Q(Param{"all", "true"})
 	}
-	r, raw, err := getMessagingTyped[apiv3.ListWakeupsResponse](g, path)
+	r, raw, err := answered[apiv3.ListWakeupsResponse](g, "GET", path, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -120,11 +120,7 @@ func (g *Operations) wakes(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) removeWake(a A, _ *string) (Output, error) {
-	rawResp, err := g.call("DELETE", "/api/v3/threads/"+a.String("thread")+"/wakeups/"+a.String("n"), nil)
-	if err != nil {
-		return Output{}, err
-	}
-	_, raw, err := decodeMessagingReply[apiv3.DeleteWakeupResponse](rawResp)
+	_, raw, err := answered[apiv3.DeleteWakeupResponse](g, "DELETE", "/api/v3/threads/"+a.String("thread")+"/wakeups/"+a.String("n"), nil)
 	if err != nil {
 		return Output{}, err
 	}

@@ -31,6 +31,7 @@ type Call func(method, path string, body any) (any, error)
 // Operations: the operations of an identified session.
 type Operations struct {
 	call  Call
+	raw   RawCall
 	ident *local.Identification
 	sid   int64
 	g     *grammar.Grammar

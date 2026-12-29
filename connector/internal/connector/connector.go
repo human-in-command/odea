@@ -23,6 +23,7 @@ package connector
 
 import (
 	"cmp"
+	"encoding/json"
 	"fmt"
 	"math"
 	"os"
@@ -491,6 +492,29 @@ func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body a
 }
 
 func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	cl, sess := c.sessionClient(agent, alias, timeout, session)
+	var raw []byte
+	v, err := c.keepAccount(func() (any, error) {
+		var err error
+		var val any
+		raw, val, err = cl.DoRaw(method, path, body, sess)
+		return val, err
+	})
+	return raw, v, err
+}
+
+func (c *Connector) Answer(alias, method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
+	client, sess := c.sessionClient("", alias, timeout, session)
+	var raw json.RawMessage
+	_, err := c.keepAccount(func() (any, error) {
+		var err error
+		raw, err = client.Raw(method, path, body, sess)
+		return nil, err
+	})
+	return raw, err
+}
+
+func (c *Connector) sessionClient(agent, alias string, timeout time.Duration, session int64) (*api.Client, string) {
 	cl := api.New(c.URL, c.theToken())
 	if agent != "" {
 		cl.Agent = agent
@@ -505,14 +529,7 @@ func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, ti
 		sess = fmt.Sprint(session)
 		cl.SessionSecret = c.sessionSecret(session)
 	}
-	var raw []byte
-	v, err := c.keepAccount(func() (any, error) {
-		var err error
-		var val any
-		raw, val, err = cl.DoRaw(method, path, body, sess)
-		return val, err
-	})
-	return raw, v, err
+	return cl, sess
 }
 
 // Download: a binary GET on behalf of the session (an attachment, `agora

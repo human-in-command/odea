@@ -144,6 +144,13 @@ func newUsageCollector(c *connector.Connector) *cmdusage.Collector {
 func newOperationsService(c *connector.Connector, g *grammar.Grammar, ch state.Paths, commands *cmdusage.Collector, log func(string)) *operations.Service {
 	return &operations.Service{
 		Usage: commands,
+		APIRaw: func(alias, method, path string, body any, session int64) (json.RawMessage, error) {
+			rep, err := c.Answer(alias, method, path, body, operations.CallS, session)
+			if err == nil && method == "POST" && strings.HasSuffix(path, "/messages") {
+				c.WakeSessions(false)
+			}
+			return rep, err
+		},
 		API: func(m, ch string, body any, session int64) (any, error) {
 			rep, err := c.Call(m, ch, body, operations.CallS, session)
 			if err == nil && m == "POST" && strings.HasSuffix(ch, "/messages") {

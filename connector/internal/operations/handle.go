@@ -42,6 +42,7 @@ type Service struct {
 	API APICall
 	// APIWithAlias: like API, passing the legacy alias name for X-Odea-Alias.
 	APIWithAlias func(alias, method, path string, body any, session int64) (any, error)
+	APIRaw       func(alias, method, path string, body any, session int64) (json.RawMessage, error)
 	Machine      contract.Machine
 	Tools        []contract.Tool
 	Grammar      *grammar.Grammar
@@ -318,6 +319,11 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 		}
 		return sv.API(meth, path, body, ident.SessionID)
 	}, ident, g)
+	if sv.APIRaw != nil {
+		gs.raw = func(meth, path string, body any) (json.RawMessage, error) {
+			return sv.APIRaw(aliasName, meth, path, body, ident.SessionID)
+		}
+	}
 	gs.blockCache = sv.versionsCache()
 	gs.location = sv.Location
 	if sv.Download != nil || sv.DownloadWithAlias != nil {

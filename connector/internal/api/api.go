@@ -289,18 +289,52 @@ func (c *Client) GetConditional(path, etag string) (ConditionalResponse, error) 
 	return ConditionalResponse{ETag: respETag, Raw: raw}, nil
 }
 
+func (c *Client) Raw(method, path string, body any, session string) (json.RawMessage, error) {
+	status, raw, err := c.send(method, path, body, session)
+	if err != nil {
+		return nil, err
+	}
+	if status >= 400 {
+		_, err := InterpretOrdered(status, raw)
+		return nil, err
+	}
+	text := bytes.ToValidUTF8(raw, []byte("\uFFFD"))
+	if len(bytes.TrimSpace(text)) == 0 {
+		return nil, nil
+	}
+	if !json.Valid(text) {
+		return nil, &Unreachable{Reason: unreadableAnswer}
+	}
+	return text, nil
+}
+
 // DoRaw: like Do, also returning the raw response bytes before decoding.
 func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, any, error) {
+	status, raw, err := c.send(method, path, body, session)
+	if err != nil {
+		return nil, nil, err
+	}
+	if c.Ordered {
+		v, err := InterpretOrdered(status, raw)
+		return raw, v, err
+	}
+	v, err := Interpret(status, raw)
+	return raw, v, err
+}
+
+const unreadableAnswer = "unreadable response from Odea (expected JSON)"
+
+func (c *Client) send(method, path string, body any, session string) (int, []byte, error) {
 	var data io.Reader
 	if body != nil {
 		var b bytes.Buffer
 		e := json.NewEncoder(&b)
 		e.SetEscapeHTML(false)
 		if err := e.Encode(body); err != nil {
-			return nil, nil, &Unreachable{Reason: "unreadable body (" + fmt.Sprintf("%T", err) + ")"}
+			return 0, nil, &Unreachable{Reason: "unreadable body (" + fmt.Sprintf("%T", err) + ")"}
 		}
 		if encodedHoldsNUL(b.Bytes()) && !strings.HasPrefix(path, connectorPrefix) {
-			return nil, nil, nulBodyRefusal()
+			return 0, nil, nulBodyRefusal()
 		}
 		data = &b
 	}
@@ -329,16 +363,11 @@ func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, a
 	status, raw, err := Request(method, strings.TrimRight(c.URL, "/")+path, data, headers, timeout, c.Http)
 	if err != nil {
 		if errors.Is(err, ErrUnreadableAddress) {
-			return nil, nil, &Unreachable{Reason: "unreadable Odea URL"}
+			return 0, nil, &Unreachable{Reason: "unreadable Odea URL"}
 		}
-		return nil, nil, unreachable(err)
+		return 0, nil, unreachable(err)
 	}
-	if c.Ordered {
-		v, err := InterpretOrdered(status, raw)
-		return raw, v, err
-	}
-	v, err := Interpret(status, raw)
-	return raw, v, err
+	return status, raw, nil
 }
 
 // InterpretOrdered: like Interpret, as pyjson values (ordered objects,
@@ -362,7 +391,7 @@ func InterpretOrdered(status int, raw []byte) (any, error) {
 	}
 	v, err := pyjson.Load([]byte(text))
 	if err != nil {
-		return nil, &Unreachable{Reason: "unreadable response from Odea (expected JSON)"}
+		return nil, &Unreachable{Reason: unreadableAnswer}
 	}
 	return v, nil
 }
@@ -381,7 +410,7 @@ func Interpret(status int, raw []byte) (any, error) {
 	d.UseNumber()
 	var v any
 	if d.Decode(&v) != nil {
-		return nil, &Unreachable{Reason: "unreadable response from Odea (expected JSON)"}
+		return nil, &Unreachable{Reason: unreadableAnswer}
 	}
 	return v, nil
 }

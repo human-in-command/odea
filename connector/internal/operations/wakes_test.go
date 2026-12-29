@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/v3fake"
@@ -31,6 +32,13 @@ func fakeOperations(rep any, err error) (*Operations, *[]recordedCall) {
 		}
 		return rep, err
 	})}
+	g.raw = func(method, path string, body any) (json.RawMessage, error) {
+		v, err := g.call(method, path, body)
+		if err != nil || v == nil {
+			return nil, err
+		}
+		return json.Marshal(v)
+	}
 	return g, seenSet
 }
 
