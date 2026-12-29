@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"strings"
 	"testing"
@@ -19,6 +18,15 @@ import (
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testworker"
 )
+
+// testLogWriter sends the worker's structured log to t.Log, so a failing CI run
+// shows the warning that explains a skipped switch.
+type testLogWriter struct{ t *testing.T }
+
+func (w testLogWriter) Write(p []byte) (int, error) {
+	w.t.Log(strings.TrimRight(string(p), "\n"))
+	return len(p), nil
+}
 
 type pgOutageEphemeral struct {
 	presences map[int64]ports.SessionPresence
@@ -92,7 +100,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	orchRepo := postgres.NewOrchestrationRepo(pool).WithClock(clk)
 	workerRepo := postgres.NewWorkerRepo(pool)
 	bus := &creditPauseEventBus{}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	logger := slog.New(slog.NewTextHandler(testLogWriter{t: t}, nil))
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
@@ -304,10 +312,21 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	}
 	confirmedCaps := map[string]json.RawMessage{"state": json.RawMessage(`"confirmed"`)}
 	if _, err := orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
-		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic", Capabilities: confirmedCaps},
-		{Tool: "gemini", Version: "1.4.2", Provider: "google", Capabilities: confirmedCaps},
+		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic", AccountKey: "anthropic:default", Capabilities: confirmedCaps},
+		{Tool: "gemini", Version: "1.4.2", Provider: "google", AccountKey: "google:default", Capabilities: confirmedCaps},
 	}, nil); err != nil {
 		t.Fatalf("DeclareInstallations with google: %v", err)
+	}
+	var linkedGemini int
+	if err := pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM installation_accounts ia
+		JOIN installations i ON i.id = ia.installation_id
+		WHERE i.machine_id = $1 AND i.tool = 'gemini' AND ia.tool_account_id IS NOT NULL
+	`, mach.ID).Scan(&linkedGemini); err != nil {
+		t.Fatalf("query gemini linked account: %v", err)
+	}
+	if linkedGemini != 1 {
+		t.Fatalf("gemini installation linked accounts = %d, want 1 (credential_missing blocks the failover target)", linkedGemini)
 	}
 
 	child2Agent, err := sessionRepo.GetOrCreateAgent(ctx, mach.ID, "claude-code", "worker-child-2", "agora", startedAt)
