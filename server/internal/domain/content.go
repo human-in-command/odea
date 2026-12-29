@@ -139,6 +139,7 @@ type Attachment struct {
 
 type Deck struct {
 	Earlier                *EarlierAnswers
+	Corrections            []Correction
 	ID                     int64
 	ThreadID               int64
 	OriginThreadID         int64
@@ -174,6 +175,7 @@ type Deck struct {
 
 // Block represents an ordered item inside a review deck.
 type Block struct {
+	Correction     *Correction
 	ID             int64
 	DeckID         int64
 	ThreadID       int64

@@ -165,7 +165,7 @@ func (s *Service) unsentDeckAnswer(ctx context.Context, send DeckFeedbackSend) (
 		return domain.Deck{}, domain.Deck{}, nil, false, err
 	}
 	humanIDs := s.LoadOperatorHumanAgentIDs(ctx, send.Actor.UserID, send.HumanAgentID)
-	remarks, news, err := s.DeckExit(ctx, send.Actor, deck, send.Thread.ID, humanIDs)
+	remarks, news, err := s.DeckExit(ctx, send.Actor, &deck, send.Thread.ID, humanIDs)
 	if err != nil {
 		return domain.Deck{}, domain.Deck{}, nil, false, err
 	}

@@ -49,6 +49,7 @@ type blockFields struct {
 // of its deck.
 func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBlockInput) error {
 	now := s.clock.Now().UTC()
+	byReader := actor.Kind == domain.ActorOperator
 	var deckID int64
 	var changed bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -93,6 +94,11 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 		}
 		if err := editedBlockRecommended(&row, in, choices); err != nil {
 			return err
+		}
+		if byReader {
+			if _, now, err = s.lockDeckThenClock(txCtx, deckID); err != nil {
+				return err
+			}
 		}
 		if err := s.writeBlockEdit(txCtx, blockEditWrite{
 			actor: actor, row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
@@ -289,13 +295,18 @@ func answerIsOfAnEarlierWording(row contentports.BlockEditRow) bool {
 }
 
 func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
-	round, err := s.openNextVersion(ctx, w.actor, w.deckID)
+	byReader := w.actor.Kind == domain.ActorOperator
+	round, err := s.editedRound(ctx, w.actor, w.deckID)
 	if err != nil {
 		return err
 	}
+	status := nextBlockStatus(w.row, w.choices, w.in.Choices != nil)
+	if byReader && w.in.Choices == nil {
+		status = w.row.Status
+	}
 	update := contentports.BlockEditUpdate{
 		BlockID: w.in.BlockID, Content: w.fields.content, AttachmentID: w.fields.attachmentID, Caption: w.fields.caption,
-		Version: w.row.Version + 1, Status: nextBlockStatus(w.row, w.choices, w.in.Choices != nil),
+		Version: w.row.Version + 1, Status: status,
 		AgentID: w.in.AgentID, SessionID: w.in.SessionID, At: w.now, ChoicesRaw: w.row.ChoicesRaw,
 		Recommended: w.row.Recommended,
 	}
@@ -305,10 +316,21 @@ func (s *Service) writeBlockEdit(ctx context.Context, w blockEditWrite) error {
 	if err := s.stores.BlockEditWrites.InsertBlockEditVersion(ctx, update, round, w.row.Position, w.row.Archived != nil); err != nil {
 		return err
 	}
+	if byReader {
+		return nil
+	}
 	// an edited content asks the decision of its panel again, as an edited panel does
 	delivered := domain.DeckState(w.row.DeckState) == domain.DeckStateReviewed || answerIsOfAnEarlierWording(w.row)
 	return s.askPanelAgain(ctx, w.in.BlockID, w.in.AgentID, w.in.SessionID, w.now,
 		func(status string, choices []domain.DeckChoice) bool { return delivered || sentBack(status, choices) })
+}
+
+func (s *Service) editedRound(ctx context.Context, actor domain.Actor, deckID int64) (int, error) {
+	if actor.Kind != domain.ActorOperator {
+		return s.openNextVersion(ctx, actor, deckID)
+	}
+	v, err := s.stores.DeckLifecycle.LockDeckVersion(ctx, deckID)
+	return max(v.Round, 1), err
 }
 
 // placeBlock puts a block beside the panel before it, or below it.

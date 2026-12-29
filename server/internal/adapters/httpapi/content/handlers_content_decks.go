@@ -335,7 +335,7 @@ func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDe
 		return none, domain.Deck{}, false
 	}
 	requestedRound := httpx.QueryInt(r, "round", 0)
-	deck, rounds, servedRound, err := h.deckForRoundRead(r, actor, threadID, deckID, requestedRound)
+	deck, rounds, servedRound, err := h.deckWithCorrections(r, actor, threadID, deckID, requestedRound)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return none, domain.Deck{}, false

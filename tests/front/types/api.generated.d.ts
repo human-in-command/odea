@@ -362,6 +362,14 @@ export interface Apiv3BlockChangedResponse {
   woken: string[] | null;
 }
 
+/** Go: odea/shared/apiv3.BlockCorrection */
+export interface Apiv3BlockCorrection {
+  caption: string | null;
+  content: string | null;
+  from_version: number;
+  rewritten: boolean;
+}
+
 /** Go: odea/shared/apiv3.BlockCreatedResponse */
 export interface Apiv3BlockCreatedResponse {
   block: Apiv3BlockResponse;
@@ -386,6 +394,7 @@ export interface Apiv3BlockEditedResponse {
   caption: string | null;
   choices: Apiv3DeckChoice[] | null;
   content: string | null;
+  correction?: Apiv3BlockCorrection;
   created_at: string;
   deck_id: number;
   description: string | null;
@@ -444,6 +453,7 @@ export interface Apiv3BlockResponse {
   caption: string | null;
   choices: Apiv3DeckChoice[] | null;
   content: string | null;
+  correction?: Apiv3BlockCorrection;
   created_at: string;
   deck_id: number;
   description: string | null;

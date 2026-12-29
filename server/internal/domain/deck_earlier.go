@@ -42,7 +42,7 @@ func UnsentEarlierChoices(sentPanels []Block, earlier map[int][]Block, humanAgen
 }
 
 func FiledCarriesAnswer(deck Deck, remarks []BlockRemark, round int) bool {
-	return slices.ContainsFunc(remarks, func(r BlockRemark) bool { return r.Round == 0 || r.Round >= round }) ||
+	return len(deck.Corrections) > 0 || slices.ContainsFunc(remarks, func(r BlockRemark) bool { return r.Round == 0 || r.Round >= round }) ||
 		slices.ContainsFunc(deck.Blocks, func(b Block) bool { return b.ArchivedAt == nil && IsBlockDecided(b.Status) })
 }
 

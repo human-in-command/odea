@@ -32,7 +32,7 @@ func DeckExit(deck Deck, open []BlockRemark, humanAgentIDs []int64, sends []Deck
 	remarks := DeckRoundRemarks(open, sends, upTo)
 	covering := slices.DeleteFunc(slices.Clone(sends), func(s DeckSend) bool { return s.Round != 0 && s.Round < upTo })
 	last := LastSendAt(covering)
-	if last == nil || len(remarks) > 0 || (deck.Earlier != nil && len(deck.Earlier.Choices) > 0) ||
+	if last == nil || len(remarks) > 0 || (deck.Earlier != nil && len(deck.Earlier.Choices) > 0) || len(deck.Corrections) > 0 ||
 		(deck.ReadyAt != nil && deck.ReadyAt.After(*last)) {
 		return remarks, true
 	}

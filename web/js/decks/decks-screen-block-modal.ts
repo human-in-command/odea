@@ -2,7 +2,7 @@
 import { clear, h, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { authorName, renderText, renderInline, renderMermaid } from '../messages/messages.ts';
-import { asksDecision, attachmentKey, remarkAuthor, sendClears, followDraft, panelContents } from './decks-pure.ts';
+import { captionCorrected, asksDecision, attachmentKey, remarkAuthor, sendClears, followDraft, panelContents } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.ts';
 import { pendingRemarkIds } from './decks-round-pure.ts';
@@ -113,7 +113,7 @@ function renderBlockModalOf(ctx: DeckBlockModalCtx) {
     h('div', { class: 'trv-bmodal-nav' }, btnPrev, btnNext, b.archived ? null : btnFull, btnClose));
 
   const mediaEl = h('div', { class: 'trv-bmodal-body' }, panelContents(b).map((c) => h('div', {},
-    c.type === 'attachment' ? [renders.take(`m${attachmentKey(c)}`, () => content(c, 'l')), c.caption ? h('div', { class: 'trv-leg' }, renderInline(c.caption)) : null] : blockBody(c))));
+    c.type === 'attachment' ? [renders.take(`m${attachmentKey(c)}`, () => content(c, 'l')), c.caption ? h('div', { class: `trv-leg${captionCorrected(c) ? ' trv-corr-all' : ''}` }, renderInline(c.caption)) : null] : blockBody(c))));
 
   const rs = b.remarks || [];
   const remList = renderBlockModalRemarks(rs, pendingRemarkIds(state.doc), passageQuote);

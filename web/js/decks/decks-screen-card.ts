@@ -4,7 +4,7 @@ import { authorName, renderInline, renderMermaid } from '../messages/messages.ts
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.ts';
+import { captionCorrected, titleCorrected, quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.ts';
 import { STATUS_ICON, IDENTITY_HUMAN, ic, readableChoices } from './decks-screen-shared.ts';
 import { pendingRemarkIds } from './decks-round-pure.ts';
 import { onlyOpenField, passageAfterOpening, partRank, partCommentName } from './decks-fields-pure.ts';
@@ -38,7 +38,7 @@ function blockBodyOf(ctx: DeckCardCtx, b: DeckBlock) {
   return h('div', { class: 'trv-text' },
     h('div', { class: 'trv-text-h' }, h('span', { class: 'trv-num', text: `#${b.id}` }),
       blockTag(b)),
-    t ? h('h3', { class: 'trv-card-t', text: t }) : null,
+    t ? h('h3', { class: `trv-card-t${titleCorrected(b) ? ' trv-corr-all' : ''}`, text: t }) : null,
     renderedText(b.id, t ? headerBody(b) : b.content, 'msg-body trv-md'));
 }
 
@@ -67,7 +67,7 @@ function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
   if (tileMode) {
     const capText = (b.caption || (b.attachment && b.attachment.name) || `#${b.id}`).trim();
     const capRow = h('div', { class: 'trv-tile-cap' },
-      h('span', { class: 'trv-tile-title', title: capText }, b.caption ? renderInline(b.caption) : capText),
+      h('span', { class: `trv-tile-title${captionCorrected(b) ? ' trv-corr-all' : ''}`, title: capText }, b.caption ? renderInline(b.caption) : capText),
       h('span', { class: 'trv-tile-ver', text: `v${b.version || 1}` }));
     art.append(...[
       previousVerdictAndDiff(b),
@@ -86,7 +86,7 @@ function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
     art.append(...[
       previousVerdictAndDiff(b),
       blockBody(b),
-      b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
+      b.type === 'attachment' && b.caption ? h('div', { class: `trv-leg${captionCorrected(b) ? ' trv-corr-all' : ''}` }, renderInline(b.caption)) : null,
       underRemarks(b),
       ...(b.contents || []).map((c, i, all) => part(c, partRank(all, i))),
       h('div', { class: 'trv-meta' }, h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)}`,
@@ -115,7 +115,7 @@ function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
 function partOf(ctx: DeckCardCtx, b: DeckBlock, rank: import('./decks-fields-pure.ts').PartRank) {
   const { previousVerdictAndDiff, blockActions, blockBody, underRemarks, inputUnderCard, remarkButton } = ctx;
   const name = partCommentName(b, rank);
-  const caption = b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null;
+  const caption = b.type === 'attachment' && b.caption ? h('div', { class: `trv-leg${captionCorrected(b) ? ' trv-corr-all' : ''}` }, renderInline(b.caption)) : null;
   const actions = blockActions(b);
   const choices = blockChoices(b).length ? decisionOf(ctx, b, true, name) : null;
   const rq = choices ? null : remarkButton(b, name);

@@ -8,10 +8,11 @@ import {
   afterForSection, movePath, sectionsPath, sectionBlocks, sectionContent, moveBody,
   SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX, targetsList, isSection, isLiveSection,
   mergeConflict, CAPTION_MAX, filingRefusal, replaceBlock, headerTitle, staleNotice,
-  diffSummary, isCaptionCorrection, correctPath, decidePath, proposalPath, correctionBody,
+  diffSummary, decidePath, proposalPath,
   decidableItem, staleState, proposalsLabel, diffLines, REASON_MAX, openOnesOf,
-  proposalRefusal, textToCorrect, proposalTitle, agentView,
+  proposalRefusal, proposalTitle, agentView,
 } from './decks-pure.ts';
+import { createCorrectDialog } from './decks-screen-correction.ts';
 import { shortName, windowName, nameIt } from './decks-screen-shared.ts';
 import { screenBlock } from './decks-screen-work.ts';
 
@@ -20,7 +21,6 @@ export type ScreenBlock = import('./decks-screen-work.ts').ScreenBlock;
 export type DeckWords = import('./decks-screen-work.ts').DeckWords;
 export type Failure = import('./decks-screen-work.ts').Failure;
 export type BlockWrite = import('../../../tests/front/types/api.generated.js').Apiv3BlockResponse;
-export type BlockCorrected = import('../../../tests/front/types/api.generated.js').ContentBlockCorrectedResponse;
 export type ProposalCreated = import('../../../tests/front/types/api.generated.js').ContentProposalCreateResponse;
 export type ProposalAccepted = import('../../../tests/front/types/api.generated.js').ContentProposalAcceptResponse;
 export type ProposalDecided = import('../../../tests/front/types/api.generated.js').ContentProposalDecisionResponse;
@@ -211,64 +211,6 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
   return { agentDialog, sectionDialog, moveDialog, file };
 }
 
-function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read, doSignal, openWindow, closeWindow, windowFooter }: ShellContext) {
-  function correctDialog(id: number) {
-    const b0 = block(id);
-    if (!b0 || !canCorrect(b0)) return;
-    let base = b0;
-    const caption = isCaptionCorrection(b0);
-    openWindow(tp('te.edit_dlg_title', { nom: windowName(b0) }), (box, say) => {
-      const input = caption
-        ? h('input', { type: 'text', maxlength: String(CAPTION_MAX), autocomplete: 'off', placeholder: tp('te.caption_ph') })
-        : h('textarea', { rows: isSection(b0) ? '5' : '12', class: 'trv-fen-text' });
-      input.value = textToCorrect(b0);
-      const reason = h('input', { type: 'text', maxlength: String(REASON_MAX), autocomplete: 'off', placeholder: tp('te.reason_ph') });
-      const author = nameIt(b0.owner || b0.author);
-      const current = h('div', { class: 'trv-fen-current', hidden: true });
-      const showCurrent = (b: ScreenBlock) => {
-        const takeBack = h('button', { class: 'btn small', type: 'button', text: tp('te.reset_current') });
-        takeBack.addEventListener('click', () => { input.value = textToCorrect(b); input.focus(); });
-        clear(current).append(h('div', { class: 'trv-fen-current-h' }, h('span', { text: tp('te.current_text_v') }), takeBack),
-          h('pre', { class: 'trv-fen-pre', text: textToCorrect(b) || tp('te.empty_paren') }));
-        current.hidden = false;
-      };
-      const footer = windowFooter(box, tp('te.apply_edit'), async () => {
-        const c = correctionBody(base, input.value, reason.value);
-        if ('erreur' in c && c.erreur) { input.focus(); return c.erreur; }
-        try {
-          const r: BlockCorrected | ProposalCreated = await api('POST', correctPath(tid, id), 'corps' in c ? c.corps : undefined);
-          const after = r && 'block' in r ? screenBlock(r.block) : null;
-          if (after) state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), after));
-          closeWindow();
-          const v = after ? tp('te.block_now_v', { id }) : '';
-          doSignal(tp('te.edit_applied', { v }) + (r && r.woken ? ` ${tp('te.notified', { qui: author || tp('te.block_author_cap') })}` : ''), 'ok');
-          draw(true);
-          read();
-          return null;
-        } catch (err) {
-          const e = (err as Failure);
-          const p = staleState(e);
-          if (p) {
-            base = p.bloc;
-            state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), p.bloc));
-            draw();
-            showCurrent(p.bloc);
-            return tp('te.edit_conflict', { qui: nameIt(p.bloc.modified_by) || tp('trv.someone_cap') });
-          }
-          if (archivedDocumentMessage(e)) read();
-          return proposalRefusal(e, words());
-        }
-      }, say);
-      return [h('p', { class: 'trv-fen-notice', text: tp('te.edit_notice', { qui: author || tp('te.block_author_low') }) }),
-        h('label', { class: 'trv-fen-l' }, h('span', { text: caption ? tp('te.lbl_caption') : isSection(b0) ? tp('te.lbl_title_desc') : tp('te.lbl_text_md') }), input),
-        current,
-        h('label', { class: 'trv-fen-l' }, h('span', { text: tp('te.lbl_reason') }), reason), footer];
-    }, 'large');
-  }
-
-  return correctDialog;
-}
-
 function createProposalDialogs({ state, tid, canWrite, block, words, draw, read, doSignal, openWindow, closeWindow }: ShellContext) {
   function propositionCard(p: Proposal, id: number) {
     const lines = diffLines(p.diff);
@@ -277,11 +219,11 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
     const stale = h('p', { class: 'trv-fen-err', role: 'status', hidden: !staleNotice(p), text: staleNotice(p) || '' });
     const body = p.operation === 'archive'
       ? h('p', { class: 'trv-prop-arch', text: tp('te.prop_arch_explain') })
-      : lines.length ? h('div', { class: 'trv-diff', role: 'group', 'aria-label': `${tn('te.lines_added', bd.ajouts)}, ${tn('te.lines_removed', bd.retraits)}` },
-        h('div', { class: 'trv-diff-b' }, h('span', { class: 'add-act', text: `+${bd.ajouts}` }), h('span', { class: 're', text: `−${bd.retraits}` }),
+      : lines.length ? h('div', { class: 'trv-diff', role: 'group', 'aria-label': `${tn('te.lines_added', bd.additions)}, ${tn('te.lines_removed', bd.removals)}` },
+        h('div', { class: 'trv-diff-b' }, h('span', { class: 'add-act', text: `+${bd.additions}` }), h('span', { class: 're', text: `−${bd.removals}` }),
           h('span', { class: 'faint', text: p.caption != null && p.content == null ? tp('te.on_caption') : tp('te.lines_low') })),
-        lines.map((l) => h('div', { class: `trv-diff-l ${l.genre}` }, h('span', { class: 'trv-diff-s', 'aria-hidden': 'true', text: signs[l.genre] }),
-          h('span', { class: 'trv-diff-t', text: l.genre === 'saut' ? '' : l.texte }))))
+        lines.map((l) => h('div', { class: `trv-diff-l ${l.kind}` }, h('span', { class: 'trv-diff-s', 'aria-hidden': 'true', text: signs[l.kind] }),
+          h('span', { class: 'trv-diff-t', text: l.kind === 'saut' ? '' : l.text }))))
         : h('p', { class: 'faint', text: tp('te.no_diff') });
     const cause = h('input', { type: 'text', maxlength: String(REASON_MAX), autocomplete: 'off', hidden: true,
       placeholder: tp('te.refuse_reason_ph'), 'aria-label': tp('te.refuse_reason_aria') });
@@ -385,6 +327,7 @@ export function createDeckDialogs(ctx: DialogsContext) {
   return {
     openWindow,
     closeWindow,
+    windowFooter: shell.windowFooter,
     sectionDialog,
     moveDialog,
     file,

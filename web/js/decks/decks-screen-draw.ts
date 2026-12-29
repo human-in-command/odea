@@ -4,7 +4,8 @@ import { authorName, renderText } from '../messages/messages.ts';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.ts';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.ts';
 import { attachedThreadsList } from '../documents/documents-paths-pure.ts';
-import { filterBanner, currentBlock, hiddenDrafts, statusClass, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders } from './decks-pure.ts';
+import { filterBanner, currentBlock, hiddenDrafts, statusClass, shownTextBefore, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders } from './decks-pure.ts';
+import { markCorrected } from './decks-screen-correction.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { openOnesOf } from './decks-pure.ts';
 import { maxDocumentVersion } from './decks-pure.ts';
@@ -48,7 +49,7 @@ function fingerprintOf(ctx: DeckDrawCtx) {
   return [local.threadState || '', isPastRound() ? 1 : 0, state.filter, state.sinceFeedback ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.hideDiff ? 1 : 0, [...state.openInputs].join('.'), choice().map((c) => c.key).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.current, state.lastChosen, state.sectionHeader, state.target, state.mode, state.atEnd, state.later.size, [...state.openRemarks].join('.'),
     state.reader ? `${state.reader.state}:${state.reader.remaining}:${state.reader.unsent ? 1 : 0}` : '',
     (state.remarks || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remarksError ? 1 : 0, ...state.blocks.map((b) =>
-    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}`)].join('|');
+    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}:${b.correction && !b.correction.rewritten ? b.correction.from_version : ''}`)].join('|');
 }
 
 function focusKeyOf(ctx: DeckDrawCtx) {
@@ -100,9 +101,13 @@ function syncLiveDraftsOf(ctx: DeckDrawCtx) {
 }
 
 function renderedTextOf(ctx: DeckDrawCtx, id: number, text: string | undefined, cssClass: string) {
-  const { renders } = ctx;
-  return (renders.take(textKey(id, cssClass, (text as string)),
-  () => h('div', { class: cssClass }, renderText(text))) as Node);
+  const { renders, state } = ctx;
+  const before = shownTextBefore(state.blocks.find((b) => b.id === id), text);
+  return (renders.take(textKey(id, cssClass, before === null ? text : `${text}\u0000${before}`), () => {
+    const el = h('div', { class: cssClass }, renderText(text));
+    if (before !== null) markCorrected(el, before);
+    return el;
+  }) as Node);
 }
 
 function drawOf(ctx: DeckDrawCtx, force?: boolean) {

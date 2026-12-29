@@ -34,7 +34,7 @@ func (s *Service) ArchiveOrExitDeck(ctx context.Context, input DeckArchiveInput)
 			return domain.Deck{}, nil, err
 		}
 	}
-	effectiveMode, myRemarks, tells, err := s.deckArchivePrecheck(ctx, input.Actor, threadID, deck, input.ActorAgentID, input.Done)
+	effectiveMode, myRemarks, tells, err := s.deckArchivePrecheck(ctx, input.Actor, threadID, &deck, input.ActorAgentID, input.Done)
 	if err != nil {
 		return domain.Deck{}, nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) ArchiveOrExitDeck(ctx context.Context, input DeckArchiveInput)
 	return updated, woken, nil
 }
 
-func (s *Service) deckArchivePrecheck(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck, actorAgentID int64, done bool) (string, []domain.BlockRemark, bool, error) {
+func (s *Service) deckArchivePrecheck(ctx context.Context, actor domain.Actor, threadID int64, deck *domain.Deck, actorAgentID int64, done bool) (string, []domain.BlockRemark, bool, error) {
 	if done && actor.Kind == domain.ActorOperator {
 		if ref := domain.CanEditAttachedDeck(domain.EditAttachedDeckInput{
 			IsOrigin:               deck.IsOrigin,

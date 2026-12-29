@@ -56,10 +56,15 @@ test('createDeckCardHead renders null for 0 actions, direct button for 1 action,
       decide: () => {},
       sendRemark: () => {},
       drawTable: () => el(),
+      canCorrect: (b) => b.id === 99,
+      correctDialog: () => {},
     });
 
     const secActions = head.blockActions({ id: 1, type: 'section', heading: 'Intro', version: 1, open_proposals: [] });
     assert.equal(secActions, null);
+
+    const editable = head.blockActions({ id: 99, type: 'text', content: 'Panel', version: 1, open_proposals: [] });
+    assert.equal(editable.querySelector('[data-f="edit99"]').textContent, 'Edit');
 
     const v1Actions = head.blockActions({ id: 10, type: 'text', content: 'Panel 1', version: 1, open_proposals: [] });
     assert.ok(v1Actions);

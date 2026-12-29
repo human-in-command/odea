@@ -107,7 +107,7 @@ func (s *Service) filingExit(ctx context.Context, input FileDocumentsInput, cand
 	if err != nil {
 		return filingExit{}, false, err
 	}
-	remarks, tells, err := s.DeckExit(ctx, input.Actor, deck, candidate.ThreadID, humanIDs)
+	remarks, tells, err := s.DeckExit(ctx, input.Actor, &deck, candidate.ThreadID, humanIDs)
 	if err != nil {
 		return filingExit{}, false, err
 	}
@@ -116,7 +116,7 @@ func (s *Service) filingExit(ctx context.Context, input FileDocumentsInput, cand
 		deck:    deck,
 		remarks: remarks,
 		silent:  !tells,
-		unsaid:  tells && len(remarks) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0),
+		unsaid:  tells && len(remarks) == 0 && len(deck.Corrections) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0),
 	}, true, nil
 }
 

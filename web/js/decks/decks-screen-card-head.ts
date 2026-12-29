@@ -1,12 +1,13 @@
 
 import { choicesElsewhere } from './decks-answer-pure.ts';
-import { api, clear, errorBox, h, when } from '../core/core.ts';
+import { clear, h } from '../core/core.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.ts';
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.ts';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { blockLineDiff, versionsPath, proposalsLabel, versionLine, openOnesOf, recentVersions, responseVersions, versionHasAttachment } from './decks-pure.ts';
+import { blockLineDiff, proposalsLabel, openOnesOf, captionCorrected, sectionAttachmentKey, titleCorrected } from './decks-pure.ts';
+import { correctButton, historyDialogOf } from './decks-screen-correction.ts';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.ts';
 import { remarkFromFullScreen } from './decks-remarks-pure.ts';
 import { ic, windowName, nameIt } from './decks-screen-shared.ts';
@@ -24,7 +25,7 @@ export type Routes = import('../../../tests/front/types/api.generated.js').Route
 
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
-export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>;
+export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable' | 'canCorrect' | 'correctDialog'>;
 export type DeckCardHeadCtx = DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> };
 
 // Preserve scroll position on the active reading marker across redraws.
@@ -153,9 +154,9 @@ function sectionAttachmentOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
   const { renders, content } = ctx;
   if (!b.attachment) return null;
   const p = b.attachment;
-  return (renders.take(`s${b.id}|${p.id}|${p.deleted ? 'x' : ''}`, () => {
+  return (renders.take(sectionAttachmentKey(b), () => {
     const image = classifyDeckAttachment(p) === 'image';
-    const caption = image && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null;
+    const caption = image && b.caption ? h('div', { class: `trv-leg${captionCorrected(b) ? ' trv-corr-all' : ''}` }, renderInline(b.caption)) : null;
     return h('div', { class: image ? 'trv-section-img' : 'trv-section-file' }, content(b, 'm'), caption);
    }) as HTMLElement);
 }
@@ -166,14 +167,14 @@ function sectionBodyOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
   const attachment = sectionAttachment(b);
   const image = attachment && attachment.classList.contains('trv-section-img');
   return h('div', { class: `trv-section-c${image ? ' with-image' : ''}` },
-    h('div', { class: 'trv-sect-tx' }, h('h2', { class: 'trv-section-t', text: headerTitle(b) }),
+    h('div', { class: 'trv-sect-tx' }, h('h2', { class: `trv-section-t${titleCorrected(b) ? ' trv-corr-all' : ''}`, text: headerTitle(b) }),
       d ? renderedText(b.id, d, 'msg-body trv-md trv-section-d') : null),
     attachment);
 }
 
 function blockActionsOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
-  const { blockMenuButton, propositionsMark } = ctx;
-  const g = [propositionsMark(b), blockMenuButton(b)].filter(Boolean);
+  const { blockMenuButton, propositionsMark, canCorrect, correctDialog } = ctx;
+  const g = [correctButton(b, canCorrect, correctDialog), propositionsMark(b), blockMenuButton(b)].filter(Boolean);
   return g.length ? h('span', { class: 'trv-gb' }, g) : null;
 }
 
@@ -252,43 +253,14 @@ function previousVerdictAndDiffOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
       nodes.push(h('details', { class: 'trv-diff trv-ver-diff', open: !!pv },
         h('summary', { class: 'trv-diff-b' },
           h('span', { class: 'trv-ver-diff-t', text: tp('te.ver_diff_label', { v: prevV }) }),
-          h('span', { class: 'add-act', text: `+${d.ajouts}` }),
-          h('span', { class: 're', text: `−${d.retraits}` })),
-        d.lines.map((l) => h('div', { class: `trv-diff-l ${l.genre}` },
-          h('span', { class: 'trv-diff-s', 'aria-hidden': 'true', text: signs[(l.genre as keyof typeof signs)] }),
-          h('span', { class: 'trv-diff-t', text: l.genre === 'saut' ? '' : l.texte })))));
+          h('span', { class: 'add-act', text: `+${d.additions}` }),
+          h('span', { class: 're', text: `−${d.removals}` })),
+        d.lines.map((l) => h('div', { class: `trv-diff-l ${l.kind}` },
+          h('span', { class: 'trv-diff-s', 'aria-hidden': 'true', text: signs[(l.kind as keyof typeof signs)] }),
+          h('span', { class: 'trv-diff-t', text: l.kind === 'saut' ? '' : l.text })))));
     }
   }
   return nodes.length ? h('div', { class: 'trv-ver-banner' }, ...nodes) : null;
-}
-
-function historyDialogOf(ctx: DeckCardHeadCtx, id: number) {
-  const { tid, block, openWindow, closeWindow } = ctx;
-  const b0 = block(id);
-  if (!b0) return;
-  openWindow(tp('te.hist_dlg_title', { nom: windowName(b0) }), (box) => {
-    box.addEventListener('submit', (ev) => ev.preventDefault());
-    const list = h('ol', { class: 'trv-hist' }, h('li', { class: 'faint', text: tp('common.loading') }));
-    const close = h('button', { class: 'btn', type: 'button', text: tp('common.close') });
-    close.addEventListener('click', () => closeWindow());
-    api('GET', versionsPath(tid, id)).then((r: Routes['GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions']) => {
-      if (!list.isConnected) return;
-      const versionItems = responseVersions((r as { versions?: import('../../../tests/front/types/api.generated.js').Apiv3BlockVersionItem[] }));
-      clear(list).append(...recentVersions(versionItems).map((v) => {
-        const l = versionLine(v, nameIt, blockChoices(b0));
-        const hasAttachment = versionHasAttachment(v);
-        const text = ['add', 'edit'].includes(v.operation) ? (hasAttachment ? v.caption : v.content) : null;
-        return h('li', { class: `trv-hist-l${l.proposition ? ' prop' : ''}` },
-          h('span', { class: 'trv-hist-v', text: `v${v.version}` }),
-          h('div', { class: 'trv-hist-c' },
-            h('div', { class: 'trv-hist-q' }, h('b', { text: l.quoi }), h('span', { class: 'faint', text: when(v.at) })),
-            l.proposition ? h('span', { class: 'trv-hist-p' }, ic('proposition'), l.proposition) : null,
-            text ? h('details', { class: 'trv-hist-d' }, h('summary', { text: hasAttachment ? tp('te.see_caption') : tp('te.see_text') }),
-              h('pre', { class: 'trv-fen-pre', text: text })) : null));
-      }));
-    }, (e) => { if (list.isConnected) clear(list).append(h('li', {}, errorBox(e))); });
-    return [list, h('div', { class: 'trv-fen-a' }, close)];
-  }, 'large');
 }
 
 function mediaViewerOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
@@ -344,9 +316,9 @@ function videoWorkshopOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
 }
 
 export function createDeckCardHead({
-  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable,
+  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog,
 }: DeckCardHeadArgs) {
-  const ctx = ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable } as DeckCardHeadCtx);
+  const ctx = ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog } as DeckCardHeadCtx);
   const drawCenter: DeckDeps['drawCenter'] = (v) => drawCenterOf(ctx, v);
   const header: DeckDeps['header'] = (b, s) => headerOf(ctx, b, s);
   const chooseHeader: Forwarded = (id) => chooseHeaderOf(ctx, id);

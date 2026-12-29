@@ -84,8 +84,12 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 		}
 	}
 	if len(remarks) > 0 {
-		shortParts = append(shortParts, remarkCountLabel(len(remarks)))
+		shortParts = append(shortParts, countLabel(len(remarks), "remark"))
 		detailLines = append(detailLines, remarkSummaryLines(deck.ThreadID, remarks, byID, panels)...)
+	}
+	if n := len(deck.Corrections); n > 0 {
+		shortParts = append(shortParts, countLabel(n, "correction"))
+		detailLines = append(detailLines, correctionSummaryLines(deck.ThreadID, deck.Corrections)...)
 	}
 
 	return strings.Join(shortParts, " · "), strings.Join(detailLines, "\n")
@@ -197,11 +201,24 @@ func unarchivedBlocks(blocks []domain.Block) []domain.Block {
 	return live
 }
 
-func remarkCountLabel(n int) string {
+func countLabel(n int, noun string) string {
 	if n == 1 {
-		return "1 remark"
+		return "1 " + noun
 	}
-	return fmt.Sprintf("%d remarks", n)
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func correctionSummaryLines(threadID int64, corrections []domain.Correction) []string {
+	lines := []string{fmt.Sprintf("- **Corrected by hand (%d)**, read them before writing these panels again:", len(corrections))}
+	shown := corrections[:min(len(corrections), 25)]
+	for _, c := range shown {
+		lines = append(lines, fmt.Sprintf("  - `#%d` %q: v%d → v%d — `odea block read %d %d --versions`",
+			c.BlockID, truncateText(c.Excerpt, 44), c.FromVersion, c.ToVersion, threadID, c.BlockID))
+	}
+	if more := len(corrections) - len(shown); more > 0 {
+		lines = append(lines, fmt.Sprintf("  - *… and %d more corrected panel(s) in the document.*", more))
+	}
+	return lines
 }
 
 // remarkSummaryLines lists the first 25 remarks, on their block when they have

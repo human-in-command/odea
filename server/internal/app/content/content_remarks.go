@@ -209,7 +209,7 @@ func (s *Service) DeckRoundRemarks(ctx context.Context, actor domain.Actor, deck
 	return domain.DeckRoundRemarks(open, sends, upTo), nil
 }
 
-func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck domain.Deck, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, bool, error) {
+func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck *domain.Deck, threadID int64, humanAgentIDs []int64) ([]domain.BlockRemark, bool, error) {
 	open, err := s.LoadOpenHumanDeckRemarks(ctx, deck.ID, threadID, humanAgentIDs, nil)
 	if err != nil {
 		return nil, false, err
@@ -218,7 +218,10 @@ func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck domain.
 	if err != nil {
 		return nil, false, err
 	}
+	if deck.Corrections, err = s.DeckCorrections(ctx, actor, threadID, deck.ID, humanAgentIDs); err != nil {
+		return nil, false, err
+	}
 	upTo := domain.ReaderRound(deck.State, deck.Round, nil)
-	remarks, tells := domain.DeckExit(deck, open, humanAgentIDs, sends, upTo)
+	remarks, tells := domain.DeckExit(*deck, open, humanAgentIDs, sends, upTo)
 	return remarks, tells, nil
 }

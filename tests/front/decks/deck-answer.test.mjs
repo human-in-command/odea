@@ -388,7 +388,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
 
     state.blocks = [panel(1, 'kept'), panel(2, 'to_review')];
     answer.drawAnswer();
-    assert.equal(send.textContent, 'Send my answers · 1');
+    assert.equal(send.textContent, 'Send my answers · 1 choice');
     assert.equal(send.disabled, false);
     assert.equal(outcome.textContent, '1 choice left empty: the agent will ask you again');
     assert.deepEqual(answerEl.querySelectorAll('.trv-ans-value').map((x) => x.textContent), ['Keep it', 'empty']);
@@ -408,7 +408,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     field.value = 'why?';
     field.dispatchEvent({ type: 'input' });
     assert.equal(draft, 'why?');
-    assert.equal(send.textContent, 'Send my answers · 2');
+    assert.equal(send.textContent, 'Send my answers · 1 choice, 1 remark');
     assert.equal(field.classList.contains('mine'), true);
     answer.drawAnswer();
     assert.equal(one('.trv-ans-text'), field, 'the field is not rebuilt');
@@ -429,7 +429,7 @@ test('the column lists the answers, keeps the field across rereads, sends, then 
     state.reader = { ...state.reader, unsent: true };
     answer.drawAnswer();
     assert.equal(send.disabled, false, 'what the server holds unsent can leave');
-    assert.equal(send.textContent, 'Send my answers · 1');
+    assert.equal(send.textContent, 'Send my answers · 1 choice');
 
     // filed without answering, then taken out: nothing claims it was sent
     state.reader = { state: 'to_answer', remaining: 1, unread: false, unsent: true };

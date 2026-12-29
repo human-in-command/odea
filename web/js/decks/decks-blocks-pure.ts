@@ -27,6 +27,7 @@ export type DeckBlock = {
    beside?: boolean,
    attachment?: DeckAttachment | null,
    caption?: string | null,
+   correction?: { content?: string | null, caption?: string | null, from_version?: number, rewritten?: boolean } | null,
    title?: string | null,
    recommended?: number | null,
    author?: unknown,

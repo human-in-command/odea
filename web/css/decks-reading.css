@@ -167,6 +167,10 @@
 .trv-prop .trv-ic { width: 13px; height: 13px; }
 .trv-prop:hover { border-color: var(--warn); }
 .trv-prop:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.trv-edit { flex: none; min-height: 30px; padding: 0 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel);
+  color: var(--text); font: 500 12px var(--sans); cursor: pointer; }
+.trv-edit:hover { border-color: var(--ligne-forte); }
+.trv-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .trv-som-p { flex: none; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: var(--warn); }
 .trv-som-b .trv-draft + .trv-som-p { margin-left: 6px; }
 .trv-props { display: flex; flex-direction: column; gap: 14px; }

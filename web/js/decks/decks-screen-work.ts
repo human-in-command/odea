@@ -3,8 +3,9 @@ import { clear, h } from '../core/core.ts';
 import { registerPoll } from '../core/poll.ts';
 import { ACCEPT, readableSize, SIZE_MAX } from '../attachments/attachments-pure.ts';
 import { cutLesMedia } from '../attachments/attachments-media.ts';
-import { blockChoices, isHeader, fileable, proposable, readOnlyCause, readOnlyReason } from './decks-pure.ts';
+import { blockChoices, isHeader, fileable, readOnlyCause, readOnlyReason } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { choicesElsewhere } from './decks-answer-pure.ts';
 import { REREAD_MS, BUREAU_WIDTH, ic, localStorage } from './decks-screen-shared.ts';
 
 export type DeckBlock = import('./decks-blocks-pure.ts').DeckBlock;
@@ -102,7 +103,7 @@ export function createWorkGuards(state: DeckState, local: DeckLocal) {
     threadState: local.threadState || 'closed', doc: state.doc, isPastRound: isPastRound(), block: b, selectedRound: state.selectedRound,
   });
   const canFile = () => canWrite() && fileable(state.doc);
-  const canCorrect = (b: ScreenBlock) => canWrite() && proposable(b) && !b.archived;
+  const canCorrect = (b: ScreenBlock) => canWrite() && !choicesElsewhere(state.doc) && !b.archived;
   const decidable = (b: ScreenBlock | null | undefined) => !!b && !isHeader(b) && blockChoices(choiceHolder(b)).length > 0;
   return { openThread, isPastRound, canWrite, readOnlyCauseFor, readOnlyReasonFor, canFile, canCorrect, decidable };
 }

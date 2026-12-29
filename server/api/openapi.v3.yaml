@@ -22846,6 +22846,26 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3BlockCorrection:
+      type: object
+      required:
+        - caption
+        - content
+        - from_version
+        - rewritten
+      properties:
+        caption:
+          type:
+            - string
+            - 'null'
+        content:
+          type:
+            - string
+            - 'null'
+        from_version:
+          type: integer
+        rewritten:
+          type: boolean
     Apiv3BlockCreatedResponse:
       type: object
       required:
@@ -22960,6 +22980,8 @@ components:
           type:
             - string
             - 'null'
+        correction:
+          $ref: '#/components/schemas/Apiv3BlockCorrection'
         created_at:
           type: string
         deck_id:
@@ -23169,6 +23191,8 @@ components:
           type:
             - string
             - 'null'
+        correction:
+          $ref: '#/components/schemas/Apiv3BlockCorrection'
         created_at:
           type: string
         deck_id:

@@ -1,6 +1,7 @@
 
 import { h } from '../core/core.ts';
-import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle } from './decks-pure.ts';
+import { blockCommentButtonState, remarksLabel, statusClass, verdictButtonTitle , captionCorrected, titleCorrected } from './decks-pure.ts';
+import { correctButton } from './decks-screen-correction.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText } from './decks-table-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
@@ -10,18 +11,18 @@ export type DeckBlock = import('./decks-screen-shared.ts').DeckBlock;
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 export type TableGroup = import('./decks-table-pure.ts').TableGroup;
 
-export type TableContext = Pick<DeckDeps, 'state' | 'brs' | 'choose' | 'decide' | 'openBlockModal' | 'readOnlyReasonFor' | 'propositionsMark'> & {
+export type TableContext = Pick<DeckDeps, 'state' | 'brs' | 'choose' | 'decide' | 'openBlockModal' | 'readOnlyReasonFor' | 'propositionsMark' | 'canCorrect' | 'correctDialog'> & {
    decideMany: (verdicts: ReturnType<typeof followVerdicts>) => unknown,
  };
 
 function rowOf(ctx: TableContext, b: DeckBlock, group: TableGroup, ranks: Map<number, number>) {
-  const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark } = ctx;
+  const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog } = ctx;
   const { title, line, more } = rowText(b, ranks.get(b.id));
   const roReason = readOnlyReasonFor(b);
   const advised = recommendedKey(b);
   const elsewhere = choicesElsewhere(state.doc);
   const open = h('button', { class: 'trv-trow-t', type: 'button', title: tp('te.read_full'), dataset: { f: `t${b.id}` } },
-    h('span', { class: 'trv-trow-title', text: title }),
+    h('span', { class: `trv-trow-title${titleCorrected(b) || captionCorrected(b) ? ' trv-corr-all' : ''}`, text: title }),
     line ? h('span', { class: 'trv-trow-line', text: line }) : null,
     more ? h('span', { class: 'trv-trow-more', text: tp('te.read_full') }) : null);
   open.addEventListener('click', () => { choose(b.id, false); openBlockModal(b.id); });
@@ -53,7 +54,7 @@ function rowOf(ctx: TableContext, b: DeckBlock, group: TableGroup, ranks: Map<nu
     h('th', { class: 'trv-trow-h', scope: 'row' }, open,
       note ? h('div', { class: 'cmp-stat', role: 'alert', text: note }) : null),
     cells,
-    h('td', { class: 'trv-trow-end' }, propositionsMark(b), remark));
+    h('td', { class: 'trv-trow-end' }, correctButton(b, canCorrect, correctDialog), propositionsMark(b), remark));
   row.addEventListener('click', (ev: MouseEvent) => {
     if (!((ev.target as Element).closest('button, a'))) choose(b.id, false);
   });
@@ -84,9 +85,9 @@ function tableOf(ctx: TableContext, rows: DeckBlock[], all: DeckBlock[], group: 
 }
 
 export function createDeckTable({
-  state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark,
+  state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog,
 }: TableContext) {
-  const ctx = { state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark };
+  const ctx = { state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog };
   const drawTable = (rows: DeckBlock[], all: DeckBlock[], group: TableGroup) => tableOf(ctx, rows, all, group);
   return { drawTable };
 }

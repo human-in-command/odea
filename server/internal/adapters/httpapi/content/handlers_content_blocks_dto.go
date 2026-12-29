@@ -116,6 +116,7 @@ func BlockToJSON(b domain.Block) BlockResponse {
 		Description:   sectionDesc,
 		Attachment:    attachment,
 		Caption:       b.Caption,
+		Correction:    correctionToJSON(b.Correction),
 		Section:       b.SectionID,
 		Status:        status,
 		Choices:       deckChoicesToJSON(b.Choices),
@@ -135,6 +136,13 @@ func BlockToJSON(b domain.Block) BlockResponse {
 		OpenProposals: openProposalIDs,
 		SecretLike:    []string{},
 	}
+}
+
+func correctionToJSON(c *domain.Correction) *apiv3.BlockCorrection {
+	if c == nil {
+		return nil
+	}
+	return &apiv3.BlockCorrection{Caption: c.Caption, Content: c.Content, FromVersion: c.FromVersion, Rewritten: c.Rewritten}
 }
 
 type blockVersionItem = apiv3.BlockVersionItem

@@ -64,6 +64,7 @@ type BlockResponse struct {
 	Caption         *string               `json:"caption"`
 	Choices         []DeckChoice          `json:"choices"`
 	Content         *string               `json:"content"`
+	Correction      *BlockCorrection      `json:"correction,omitempty"`
 	CreatedAt       string                `json:"created_at"`
 	DeckID          int64                 `json:"deck_id"`
 	Description     *string               `json:"description"`

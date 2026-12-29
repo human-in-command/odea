@@ -1,7 +1,7 @@
 
 import { appendAll, clear, h, when } from '../core/core.ts';
 import { threadBannerState } from './decks-pure.ts';
-import { answerCount, answerElsewhere, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.ts';
+import { answerCount, answerElsewhere, answerParts, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.ts';
 import { pendingRemarkCount } from './decks-round-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shortName } from './decks-screen-shared.ts';
@@ -97,9 +97,9 @@ function drawSend(ctx: AnswerContext, { field, send, outcome }: AnswerNodes) {
   const sent = sentOf(ctx);
   const elsewhere = !!answerElsewhere(d);
   const asks = !elsewhere && choicePanels(state.blocks).length > 0;
-  const n = sent ? 0 : answerCount(answer);
+  const parts = sent ? '' : answerParts(answer);
   const label = tp(sent ? 'te.answer_add' : elsewhere ? 'te.answer_remark' : asks ? 'te.answer_mine' : 'te.answer_send');
-  send.textContent = n ? `${label} · ${n}` : label;
+  send.textContent = parts ? `${label} · ${parts}` : label;
   const typing = !!answer.draft.trim() || answer.typed > 0;
   const unsent = !state.reader || state.reader.unsent;
   const nothing = elsewhere ? !typing && !answer.remarks : !typing && !unsent;

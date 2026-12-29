@@ -33,10 +33,15 @@ export {
 } from './decks-filing-pure.ts';
 
 export {
-  CONTENT_MAX, REASON_MAX, blockLineDiff, correctPath, correctedField, correctionBody,
-  decidableItem, decidePath, diffLines, diffSummary, documentProposals, isCaptionCorrection,
-  openOnesOf, proposable, proposalPath, proposalRefusal, proposalTitle, proposalsLabel,
-  recentVersions, responseVersions, staleNotice, staleState, textToCorrect, versionHasAttachment, versionLine, versionsPath
+  CONTENT_MAX, blockLineDiff, correctedField, correctedPanels, correctionBody, correctionPath, correctionRefusal,
+  captionCorrected, diffSummary, isCaptionCorrection, recentVersions, responseVersions, sectionAttachmentKey, shownTextBefore, textBeforeCorrection, textToCorrect,
+  titleCorrected,
+  versionHasAttachment, versionLine, versionsPath
+} from './decks-correction-pure.ts';
+
+export {
+  REASON_MAX, decidableItem, decidePath, diffLines, documentProposals, openOnesOf, proposable, proposalPath,
+  proposalRefusal, proposalTitle, proposalsLabel, staleNotice, staleState
 } from './decks-proposals-pure.ts';
 
 export {

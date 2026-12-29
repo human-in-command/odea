@@ -23,3 +23,6 @@ code mark.trv-mod, td mark.trv-mod, th mark.trv-mod { padding: 0; }
 .trv-mod-before b { display: block; margin-bottom: 2px; font: 500 10.5px var(--mono); color: var(--faint); }
 .trv-mod-before p { margin: 0; }
 .trv-mod-before s { text-decoration-color: rgba(var(--warn-rgb),.75); }
+mark.trv-corr { padding: 1px 0; border-radius: 2px; border-bottom: 2px solid var(--humain); background: rgba(var(--human-rgb),.2); color: var(--text); }
+code mark.trv-corr, td mark.trv-corr, th mark.trv-corr { padding: 0; }
+.trv-corr-all { background: rgba(var(--human-rgb),.2); color: var(--text); }

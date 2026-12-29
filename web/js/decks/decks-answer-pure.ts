@@ -1,4 +1,5 @@
 
+import { correctedPanels } from './decks-correction-pure.ts';
 import { isCard } from './decks-blocks-pure.ts';
 import { blockChoices, STATUS_API_NAMES } from './decks-choices-pure.ts';
 import { isReadOnlyKind } from './decks-readonly-pure.ts';
@@ -40,7 +41,16 @@ export function answerLines(blocks: readonly DeckBlock[] | null | undefined, rou
 export function emptyChoices(blocks: readonly DeckBlock[] | null | undefined) { return choicePanels(blocks).filter((b) => !chosen(b)).length; }
 
 export function answerCount({ remarks = 0, draft = '', typed = 0, blocks = [] }: Answer = {}): number {
-  return choicePanels(blocks).filter(chosen).length + remarks + typed + (draft.trim() ? 1 : 0);
+  return choicePanels(blocks).filter(chosen).length + remarks + typed + (draft.trim() ? 1 : 0) + correctedPanels(blocks);
+}
+
+export function answerParts({ remarks = 0, draft = '', typed = 0, blocks = [] }: Answer = {}): string {
+  const counts: [string, number][] = [
+    ['te.sends_choices', choicePanels(blocks).filter(chosen).length],
+    ['te.sends_remarks', remarks + typed + (draft.trim() ? 1 : 0)],
+    ['te.sends_corrections', correctedPanels(blocks)],
+  ];
+  return counts.filter(([, n]) => n).map(([key, n]) => tn(key, n)).join(', ');
 }
 
 export function typedAnswers(blocks: readonly DeckBlock[] | null | undefined, draftOf: (id: number) => string): TypedText[] {
