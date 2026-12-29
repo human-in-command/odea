@@ -19,7 +19,7 @@ type legacyThreadStep struct {
 }
 
 func decodeLegacyThreadSteps(raw json.RawMessage) []legacyThreadStep {
-	rawSteps := rawArrayObjects(rawBytesOf(raw), "steps")
+	rawSteps := rawArrayObjects(raw, "steps")
 	if len(rawSteps) == 0 {
 		return nil
 	}
@@ -41,11 +41,11 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if a.Bool("visible") {
 		return g.directory(currentState, a.Bool("all"))
 	}
-	ro, raw, err := getMessagingTyped[apiv3.ThreadListResponse](g, "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}))
+	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
 	for i, t := range ro.Items {
 		idStr := strconv.FormatInt(t.ID, 10)
@@ -110,7 +110,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 // already in, join alone (open thread), ask the creator, or through an
 // availability only (team thread).
 func (g *Operations) directory(currentState any, all bool) (Output, error) {
-	ro, raw, err := getMessagingTyped[apiv3.ThreadListResponse](g, "/api/v3/threads"+Q(Param{"state", currentState}, Param{"view", "owner"}, Param{"limit", 200}))
+	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"view", "owner"}, Param{"limit", 200}), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -165,17 +165,17 @@ func (g *Operations) directory(currentState any, all bool) (Output, error) {
 }
 
 func (g *Operations) thread(a A, _ *string) (Output, error) {
-	t, raw, err := getMessagingTyped[apiv3.ThreadDetail](g, "/api/v3/threads/"+a.String("thread"))
+	t, raw, err := answered[apiv3.ThreadDetail](g, "GET", "/api/v3/threads/"+a.String("thread"), nil)
 	if err != nil {
 		return Output{}, err
 	}
 	idStr := strconv.FormatInt(t.ID, 10)
 	subj := "None"
-	if t.Subject != "" || msgRawHasStringField(rawBytesOf(raw), "subject") {
+	if t.Subject != "" || msgRawHasStringField(raw, "subject") {
 		subj = t.Subject
 	}
 	state := "None"
-	if t.State != "" || msgRawHasStringField(rawBytesOf(raw), "state") {
+	if t.State != "" || msgRawHasStringField(raw, "state") {
 		state = string(t.State)
 	}
 	head := "\"" + subj + "\" (#" + idStr + ") — " + state
@@ -207,7 +207,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	} else {
 		lines = append(lines, "Goal: none — odea goal "+idStr+" <sentence>")
 	}
-	if steps := decodeLegacyThreadSteps(rawBytesOf(raw)); len(steps) > 0 {
+	if steps := decodeLegacyThreadSteps(raw); len(steps) > 0 {
 		e := make([]string, 0, len(steps))
 		for _, st := range steps {
 			e = append(e, st.ID.String()+" ["+st.Status.Val+"] "+OneLine(st.Text.Val, 80))
@@ -237,7 +237,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	lines = append(lines, fmt.Sprintf("Participants (%d): ", len(t.Participants))+strings.Join(names, ", "))
 	if len(t.PendingInvitations) > 0 {
-		rawInvites := rawArrayObjects(rawBytesOf(raw), "pending_invitations")
+		rawInvites := rawArrayObjects(raw, "pending_invitations")
 		l := make([]string, 0, len(t.PendingInvitations))
 		for i, xo := range t.PendingInvitations {
 			who := xo.Agent
@@ -264,7 +264,7 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	}
 	if len(t.Decisions) > 0 {
 		total := int64(len(t.Decisions))
-		if _, val, validInt := msgRawFieldNullOrStrictInt(rawBytesOf(raw), "decisions_total"); validInt {
+		if _, val, validInt := msgRawFieldNullOrStrictInt(raw, "decisions_total"); validInt {
 			total = val
 		}
 		start := max(0, len(t.Decisions)-3)
@@ -300,11 +300,11 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	default:
 		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_default"))})
 	}
-	r, raw, err := getMessagingTyped[apiv3.MessagesPageResponse](g, "/api/v3/threads/"+thread+"/messages"+q)
+	r, raw, err := answered[apiv3.MessagesPageResponse](g, "GET", "/api/v3/threads/"+thread+"/messages"+q, nil)
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
 	for i, m := range r.Items {
 		var forMe bool
@@ -316,7 +316,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 		lines = append(lines, MessageWithLegacy(m, forMe, reqText, g.tzLocation()))
 	}
 	if len(r.Items) == 0 {
-		note := msgRawString(rawBytesOf(raw), "note")
+		note := msgRawString(raw, "note")
 		if note == "" {
 			note = "no message"
 		}
@@ -343,12 +343,12 @@ func formatReactionLine(reactions []apiv3.ReactionGroup) string {
 }
 
 func (g *Operations) message(args A, _ *string) (Output, error) {
-	detail, raw, err := getMessagingTyped[apiv3.MessageDetailResponse](g, "/api/v3/messages/"+args.String("id"))
+	detail, raw, err := answered[apiv3.MessageDetailResponse](g, "GET", "/api/v3/messages/"+args.String("id"), nil)
 	if err != nil {
 		return Output{}, err
 	}
-	forMe := msgRawObjectFieldBool(rawBytesOf(raw), "for", "for_me")
-	reqText := msgRawObjectFieldString(rawBytesOf(raw), "request", "text")
+	forMe := msgRawObjectFieldBool(raw, "for", "for_me")
+	reqText := msgRawObjectFieldString(raw, "request", "text")
 	head := "thread " + strconv.FormatInt(detail.Thread.ID, 10) + " \"" + OneLine(detail.Thread.Subject, 60) + "\""
 	if detail.Thread.State != "" {
 		head += " (" + string(detail.Thread.State) + ")"
@@ -363,7 +363,7 @@ func (g *Operations) message(args A, _ *string) (Output, error) {
 	if detail.Request != nil && detail.Request.AnswerMode == apiv3.QuestionAnswerModeEach && detail.Request.AnswerState != nil {
 		lines = append(lines, g.formatEachAnswerState(detail.Request.AnswerState)...)
 	} else if detail.Answer != nil {
-		lines = append(lines, g.formatSingleRequestAnswer(detail.Answer, rawBytesOf(raw)))
+		lines = append(lines, g.formatSingleRequestAnswer(detail.Answer, raw))
 	}
 	if detail.Removal != nil {
 		lines = append(lines, "withdrawn "+g.hm(detail.Removal.RemovedAt)+": "+OneLine(detail.Removal.Reason, 120))

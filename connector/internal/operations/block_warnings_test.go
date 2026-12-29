@@ -54,6 +54,7 @@ func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 				}
 				return edited(nil, true), nil
 			})}
+			g.raw = rawOf(g.call)
 			out, err := g.block(c.a, c.text)
 			if err != nil {
 				t.Fatal(err)

@@ -297,7 +297,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	att := r.Block.Attachment
 	if att == nil && r.Block.ID == 0 {
 		var fb apiv3.BlockResponse
-		if decodeContentValue(rawBytesOf(rawSection), &fb) == nil {
+		if decodeContentValue(rawSection, &fb) == nil {
 			att = fb.Attachment
 		}
 	}
@@ -400,7 +400,7 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	legacy := decodeLegacyRemarkExtras(rawBytesOf(raw))
+	legacy := decodeLegacyRemarkExtras(raw)
 	var remID string
 	if r.Remark.ID > 0 {
 		remID = strconv.FormatInt(r.Remark.ID, 10)
@@ -480,10 +480,10 @@ func (g *Operations) blockRead(a A) (Output, error) {
 	}
 	b := r.Block
 	versions := r.Versions
-	rawVersions := rawArrayObjects(rawBytesOf(raw), "versions")
+	rawVersions := rawArrayObjects(raw, "versions")
 	if len(versions) == 0 {
 		versions = r.Items
-		rawVersions = rawArrayObjects(rawBytesOf(raw), "items")
+		rawVersions = rawArrayObjects(raw, "items")
 	}
 	loc := g.tzLocation()
 	lines := []string{blockHead(&b, loc)}

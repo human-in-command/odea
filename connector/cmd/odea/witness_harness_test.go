@@ -15,10 +15,17 @@ import (
 	"odea/connector/internal/state"
 )
 
+type plannedReply struct {
+	status int
+	body   string
+}
+
 type witness struct {
 	status       int
 	answer, sent string
 	routes       map[string]string
+	plan         map[string][]plannedReply
+	log          []string
 	run          func(command, args, body string, asJSON bool) string
 }
 
@@ -32,14 +39,16 @@ func newWitness(t *testing.T) *witness {
 		code, answer := odea.status, odea.answer
 		if request.URL.Path == "/api/v3/connector/sessions" {
 			code, answer = 200, `{"sessions":[{"session_id":7,"code":"ab2cd","handle":"pal@host","agent_type":"claude-code"}]}`
+		} else if replies := odea.plan[request.Method+" "+request.URL.Path]; len(replies) > 0 {
+			code, answer = replies[0].status, replies[0].body
+			if len(replies) > 1 {
+				odea.plan[request.Method+" "+request.URL.Path] = replies[1:]
+			}
+			odea.record(request)
 		} else if routed, found := odea.routes[request.URL.Path]; found {
 			code, answer = 200, routed
 		} else {
-			odea.sent = request.Method + " " + request.URL.RequestURI()
-			if request.Body != nil {
-				sentBody, _ := io.ReadAll(request.Body)
-				odea.sent += " " + strings.TrimSpace(string(sentBody))
-			}
+			odea.sent = odea.record(request)
 		}
 		return &http.Response{StatusCode: code, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(answer))}, nil
 	}))
@@ -70,4 +79,14 @@ func newWitness(t *testing.T) *witness {
 		return got.Output
 	}
 	return odea
+}
+
+func (odea *witness) record(request *http.Request) string {
+	sent := request.Method + " " + request.URL.RequestURI()
+	if request.Body != nil {
+		sentBody, _ := io.ReadAll(request.Body)
+		sent += " " + strings.TrimSpace(string(sentBody))
+	}
+	odea.log = append(odea.log, sent)
+	return sent
 }

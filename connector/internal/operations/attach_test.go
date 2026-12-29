@@ -61,6 +61,7 @@ func attachOperations(t *testing.T, c *pyjson.Object, repoRefusal, refusalMessag
 			return c.Get("reponse_message"), nil
 		}),
 	}
+	g.raw = rawOf(g.call)
 	return g, sends, calls
 }
 

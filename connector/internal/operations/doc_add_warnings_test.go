@@ -18,6 +18,7 @@ func TestDocAddSectionSaysTheNextVersionWarning(t *testing.T) {
 		}
 		return v3fake.Deck(10, "Plan de recette"), nil
 	})}
+	g.raw = rawOf(g.call)
 	out, err := g.docAdd(A{"section": grammar.Str("Chapitre 2")}, []string{"88", "10"}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -37,6 +38,7 @@ func TestDocAddFileSaysTheNextVersionWarning(t *testing.T) {
 			return reply, nil
 		}),
 	}
+	g.raw = rawOf(g.call)
 	out, err := g.docAdd(A{"file": grammar.StrList(testFilePath(t, "a.png", "\x89PNG"))}, []string{"88", "10"}, nil)
 	if err != nil {
 		t.Fatal(err)

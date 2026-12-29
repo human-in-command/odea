@@ -176,7 +176,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.setWarnings(br.Warnings)
 		blk := br.Block
 		if blk.ID == 0 {
-			_ = decodeContentValue(rawBytesOf(raw), &blk)
+			_ = decodeContentValue(raw, &blk)
 			if blk.ID == 0 {
 				blk.ID = br.ID
 				blk.Version = br.Version

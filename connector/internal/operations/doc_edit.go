@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -263,7 +264,7 @@ func (req *docEditRequest) body(v int64, attachmentID *int64) blockEditRequest {
 
 // patchBlock: sends the edit; on a stale version, retries once with the fresh one
 // under --force, otherwise refuses with the diff.
-func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (apiv3.BlockEditedResponse, any, error) {
+func (g *Operations) patchBlock(a A, req *docEditRequest, blockID string, ver int64, attachmentID *int64) (apiv3.BlockEditedResponse, json.RawMessage, error) {
 	path := "/api/v3/threads/" + req.thread + "/blocks/" + blockID
 	var r apiv3.BlockEditedResponse
 	raw, err := g.sendTyped("PATCH", path, req.body(ver, attachmentID), &r)

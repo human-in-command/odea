@@ -26,6 +26,7 @@ func TestDocPartArchiveRestoreSaysTheNextVersionWarning(t *testing.T) {
 					}
 					return v3fake.DeckDetail(v3fake.Deck(10, "Plan de recette"), v3fake.Block(412, 3)), nil
 				})}
+				g.raw = rawOf(g.call)
 				out, err := g.docStateAction(act, []string{"88", "10.2"})
 				if err != nil {
 					t.Fatal(err)

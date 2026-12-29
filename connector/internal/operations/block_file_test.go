@@ -27,6 +27,7 @@ func fileOperations(t *testing.T, rep any) (*Operations, *[]seenSend, *[]seenCal
 			return nil, nil
 		}),
 	}
+	g.raw = rawOf(g.call)
 	return g, sends, calls
 }
 

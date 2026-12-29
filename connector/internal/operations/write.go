@@ -20,16 +20,12 @@ type writeRequest struct {
 	ReplyTo *int64            `json:"reply_to,omitempty"`
 }
 
-func (g *Operations) post(thread string, body any, secretOK bool) (apiv3.PostMessageResponse, any, error) {
+func (g *Operations) post(thread string, body any, secretOK bool) (apiv3.PostMessageResponse, json.RawMessage, error) {
 	var p any
 	if secretOK {
 		p = "true"
 	}
-	rawResp, err := g.callTyped("POST", "/api/v3/threads/"+thread+"/messages"+Q(Param{"allow_secret_like", p}), body)
-	if err != nil {
-		return apiv3.PostMessageResponse{}, nil, err
-	}
-	return decodeMessagingReply[apiv3.PostMessageResponse](rawResp)
+	return answered[apiv3.PostMessageResponse](g, "POST", "/api/v3/threads/"+thread+"/messages"+Q(Param{"allow_secret_like", p}), body)
 }
 
 func (g *Operations) write(a A, text *string) (Output, error) {
@@ -123,11 +119,7 @@ func (g *Operations) unhide(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) setHidden(a A, action, done string) (Output, error) {
-	rawResp, err := g.call("POST", "/api/v3/threads/"+a.String("thread")+"/messages/"+a.String("message")+"/"+action, nil)
-	if err != nil {
-		return Output{}, err
-	}
-	r, raw, err := decodeMessagingReply[apiv3.MessageHiddenResponse](rawResp)
+	r, raw, err := answered[apiv3.MessageHiddenResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/messages/"+a.String("message")+"/"+action, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -152,11 +144,7 @@ func (g *Operations) react(a A, _ *string) (Output, error) {
 		method = "DELETE"
 	}
 	path := "/api/v3/threads/" + a.String("thread") + "/messages/" + a.String("message") + "/reactions/" + url.PathEscape(a.String("reaction"))
-	rawResp, err := g.call(method, path, nil)
-	if err != nil {
-		return Output{}, err
-	}
-	r, raw, err := decodeMessagingReply[apiv3.ReactionResult](rawResp)
+	r, raw, err := answered[apiv3.ReactionResult](g, method, path, nil)
 	if err != nil {
 		return Output{}, err
 	}

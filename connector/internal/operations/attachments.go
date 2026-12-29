@@ -420,15 +420,11 @@ func (g *Operations) setFileArchive(a A, action string) (Output, error) {
 	if a.String("kind") != "attachment" {
 		return g.setArchive(a, action)
 	}
-	rawResp, err := g.call("POST", "/api/v3/threads/"+a.String("thread")+"/attachments/"+a.String("n")+"/"+routeAction[action], nil)
+	var r apiv3.AttachmentArchiveResponse
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/attachments/"+a.String("n")+"/"+routeAction[action], nil, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	var r apiv3.AttachmentArchiveResponse
-	if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
-		return Output{}, err
-	}
-	raw := rawOrEmpty(rawResp)
 	done := map[string]string{"archiver": "archived", "restaurer": "restored"}[action]
 	if r.Already {
 		return Output{Text: "already " + done, Raw: raw}, nil

@@ -174,6 +174,7 @@ func TestDocEditWithAnEmptyQuestionRemovesIt(t *testing.T) {
 		sent = append(sent, method+" "+path+" "+string(raw))
 		return v3fake.JSON(v3fake.ArchivedDeck(12, "Deck", "")), err
 	})}
+	g.raw = rawOf(g.call)
 	out, err := g.docEdit(A{"question": grammar.Str("")}, []string{"42", "12"}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -103,6 +103,7 @@ func TestBlockAddSectionFile(t *testing.T) {
 			return renderedOne, nil
 		}),
 	}
+	g.raw = rawOf(g.call)
 	path := testFilePath(t, "avant.png", "\x89PNG\r\n\x1a\nxx")
 	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),
 		"file": grammar.Str(path), "caption": grammar.Str("L'écran avant")}, nil)

@@ -2,12 +2,12 @@
 package operations
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -87,43 +87,24 @@ func rawOrEmpty(r any) any {
 	return r
 }
 
-// toPyJSON converts a typed request struct to *pyjson.Object at the boundary
-// with Operations.call / v3fake until the remaining operations packages are typed.
-func toPyJSON(v any) (any, error) {
-	if v == nil {
-		return nil, nil
-	}
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	return pyjson.Load(raw)
+func (g *Operations) getTyped(path string, dst any) (json.RawMessage, error) {
+	return g.sendTyped("GET", path, nil, dst)
 }
 
-func (g *Operations) getTyped(path string, dst any) (any, error) {
-	r, err := g.call("GET", path, nil)
+func (g *Operations) sendTyped(method, path string, body any, dst any) (json.RawMessage, error) {
+	answer, err := g.raw(method, path, body)
 	if err != nil {
 		return nil, err
 	}
-	if err := decodeContentValue(rawBytesOf(r), dst); err != nil {
+	answer = bytes.TrimSpace(answer)
+	if len(answer) == 0 || string(answer) == "null" {
+		answer = json.RawMessage("{}")
+	}
+	answer = asShown(answer)
+	if err := decodeContentValue(answer, dst); err != nil {
 		return nil, err
 	}
-	return rawOrEmpty(r), nil
-}
-
-func (g *Operations) sendTyped(method, path string, body any, dst any) (any, error) {
-	wireBody, err := toPyJSON(body)
-	if err != nil {
-		return nil, err
-	}
-	r, err := g.call(method, path, wireBody)
-	if err != nil {
-		return nil, err
-	}
-	if err := decodeContentValue(rawBytesOf(r), dst); err != nil {
-		return nil, err
-	}
-	return rawOrEmpty(r), nil
+	return answer, nil
 }
 
 func parseDocTarget(raw string) (deckID, blockRef string, err error) {

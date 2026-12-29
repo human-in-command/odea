@@ -68,7 +68,7 @@ func TestDocumentsPinnedFirstAndDepositPin(t *testing.T) {
 	if !strings.Contains(sDep.Text, "📌 pinned") {
 		t.Errorf("sortie deposer --epingler : %q", sDep.Text)
 	}
-	body := pyjson.Obj((*seenRepos)[0].body)
+	body := asBody((*seenRepos)[0].body)
 	if !pyjson.Truthy(body.Get("pinned")) {
 		t.Errorf("corps sans pinned=true : %+v", body)
 	}

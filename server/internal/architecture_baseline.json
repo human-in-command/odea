@@ -3,7 +3,6 @@
   "connector_pyjson_uses": {
     "connector/internal/api/api.go": 5,
     "connector/internal/machine/system.go": 2,
-    "connector/internal/operations/doc.go": 1,
     "connector/internal/operations/format.go": 1,
     "connector/internal/operations/operations.go": 2,
     "connector/internal/v3fake/v3fake.go": 3

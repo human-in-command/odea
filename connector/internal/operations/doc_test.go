@@ -655,6 +655,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 			return apiv3.DocumentResponse{ID: 7, Title: "Note"}, nil
 		}
 	}, &local.Identification{SessionID: 42}, nil)
+	gDirect.raw = rawOf(gDirect.call)
 	if _, err := gDirect.deposit(A{"thread": grammar.Str("42"), "title": grammar.Str("Note")}, nil); err != nil {
 		t.Fatalf("deposit failed: %v", err)
 	}
