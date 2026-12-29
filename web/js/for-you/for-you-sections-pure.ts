@@ -1,4 +1,4 @@
-import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, tn, tp, translate, translatePlural } from '../i18n/i18n-pure.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
@@ -307,7 +307,6 @@ export function forYouThreadTakesPart(f: Partial<ForYouThread> | null | undefine
 }
 
 export function unapprovedRepositoryView(repo: Partial<UnapprovedRepo> | null | undefined, lang: string = currentAppLanguage()) {
-  const isFr = lang === 'fr';
   const machine = String((repo && repo.machine) || '').trim();
   const path = String((repo && (repo.path || repo.key)) || '').trim();
   const key = String((repo && (repo.key || repo.path)) || '').trim();
@@ -317,9 +316,9 @@ export function unapprovedRepositoryView(repo: Partial<UnapprovedRepo> | null | 
   const tools = repo && Array.isArray(repo.tools) ? repo.tools.filter(Boolean) : [];
   const requestedAt = (repo && repo.requested_at) || null;
   const id = `${machine}:${key}`;
-  const title = isFr
-    ? (machine ? `Approuver le dépôt ${name} sur ${machine} ?` : `Approuver le dépôt ${name} ?`)
-    : (machine ? `Approve repository ${name} on ${machine}?` : `Approve repository ${name}?`);
+  const title = machine
+    ? translate(lang, 'pt.repo_approve_title_machine', { name, machine })
+    : translate(lang, 'pt.repo_approve_title', { name });
   return {
     id,
     machineId: (repo && repo.machine_id) || null,
@@ -329,29 +328,24 @@ export function unapprovedRepositoryView(repo: Partial<UnapprovedRepo> | null | 
     name,
     tools,
     requestedAt,
-    eyebrow: isFr ? 'Approbation de dépôt' : 'Repository approval',
+    eyebrow: translate(lang, 'pt.repo_approve_eyebrow'),
     title,
-    approveLabel: isFr ? 'Approuver' : 'Approve',
-    ignoreLabel: isFr ? 'Ignorer' : 'Ignore',
-    approvedToast: isFr
-      ? (machine ? `Dépôt ${name} approuvé sur ${machine}.` : `Dépôt ${name} approuvé.`)
-      : (machine ? `Approved repository ${name} on ${machine}.` : `Approved repository ${name}.`),
-    ignoredToast: isFr
-      ? (machine ? `Dépôt ${name} ignoré sur ${machine}.` : `Dépôt ${name} ignoré.`)
-      : (machine ? `Ignored repository ${name} on ${machine}.` : `Ignored repository ${name}.`),
+    approveLabel: translate(lang, 'pt.repo_approve_btn'),
+    ignoreLabel: translate(lang, 'pt.repo_ignore_btn'),
+    approvedToast: machine
+      ? translate(lang, 'pt.repo_approved_toast_machine', { name, machine })
+      : translate(lang, 'pt.repo_approved_toast', { name }),
+    ignoredToast: machine
+      ? translate(lang, 'pt.repo_ignored_toast_machine', { name, machine })
+      : translate(lang, 'pt.repo_ignored_toast', { name }),
   };
 }
 
 export function unapprovedRepositoriesTitle(count: number, lang: string = currentAppLanguage()) {
   const n = Number(count) || 0;
-  if (lang === 'fr') {
-    return n === 1 ? '1 dépôt à approuver' : `${n} dépôts à approuver`;
-  }
-  return n === 1 ? '1 repository to approve' : `${n} repositories to approve`;
+  return translatePlural(lang, 'pt.repo_approve_count', n);
 }
 
 export function unapprovedRepositoriesHero(lang = currentAppLanguage()) {
-  return lang === 'fr'
-    ? 'Approuve ou ignore ces dépôts pour autoriser ou bloquer les sessions agents dessus.'
-    : 'Approve or ignore these repositories to allow or block agent sessions on them.';
+  return translate(lang, 'pt.repo_approve_hero');
 }

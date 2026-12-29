@@ -165,9 +165,10 @@ export function parsePptxPresentation(presentationXml: unknown, presentationRels
     if (rid && rels[rid]) paths.push(rels[rid]);
   }
   if (!paths.length) {
+    const slideNum = (p: string) => Number(p.match(/(\d+)\.xml$/i)?.[1] || 0);
     const backup = allNames
       .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
-      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+      .sort((a, b) => slideNum(a) - slideNum(b));
     paths.push(...backup);
   }
   return { cx, cy, ratio: cx / cy, slides: paths };

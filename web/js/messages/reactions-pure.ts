@@ -49,7 +49,7 @@ function isSingleEmojiClient(s: unknown): boolean {
   const t = s.trim();
   if (!t || t.length > 16) return false;
   if (typeof Intl !== 'undefined' && Intl.Segmenter) {
-    const segs = [...new Intl.Segmenter('fr', { granularity: 'grapheme' }).segment(t)];
+    const segs = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)];
     if (segs.length !== 1) return false;
   }
   return /\p{Extended_Pictographic}/u.test(t);

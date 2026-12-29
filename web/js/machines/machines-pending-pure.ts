@@ -1,3 +1,4 @@
+import { compareText } from '../core/formats-pure.ts';
 import type { MachineChoiceBody } from './machines-view-pure.ts';
 
 export type PendingDecisionItem = {
@@ -49,7 +50,7 @@ const SAFE_BULK_KINDS = ['tool', 'root', 'repository'];
 
 const PENDING_SUMMARY_KINDS = ['enrollment', 'tool', 'root', 'repository'];
 
-const byText = (a: unknown, b: unknown): number => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
+const byText = (a: unknown, b: unknown): number => compareText(a, b, { sensitivity: 'base' });
 const kindRank = (k: string): number => {
   const i = PENDING_KINDS.indexOf(k);
   return i < 0 ? PENDING_KINDS.length : i;

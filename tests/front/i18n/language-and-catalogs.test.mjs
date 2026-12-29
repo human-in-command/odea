@@ -25,16 +25,22 @@ test('effectiveLanguage respects priority: local choice > server fr > browser > 
   assert.equal(I.effectiveLanguage(null, 'de-DE', null), 'en');
 });
 
-test('strict key parity between DICT.fr and DICT.en', () => {
-  const fr = Object.keys(I.DICT.fr).sort();
-  const en = Object.keys(I.DICT.en).sort();
-  assert.deepEqual(en, fr);
-  for (const k of fr) {
-    assert.ok(I.DICT.fr[k].length > 0, `clé FR vide : ${k}`);
-    assert.ok(I.DICT.en[k].length > 0, `clé EN vide : ${k}`);
-  }
+test('strict key and variable parity across every declared language in LANGUAGE_REGISTRY', () => {
+  const refLang = I.FALLBACK_LANGUAGE;
+  const refCatalog = I.DICT[refLang];
+  assert.ok(refCatalog, `fallback catalog missing: ${refLang}`);
+  const refKeys = Object.keys(refCatalog).sort();
   const vars = (s) => [...new Set(s.match(/\{[a-z_]+\}/g) || [])].sort().join(',');
-  for (const k of fr) assert.equal(vars(I.DICT.en[k]), vars(I.DICT.fr[k]), `variables différentes : ${k}`);
+  for (const def of I.LANGUAGE_REGISTRY) {
+    const cat = I.DICT[def.code];
+    assert.ok(cat, `missing catalog for declared language ${def.code}`);
+    const keys = Object.keys(cat).sort();
+    assert.deepEqual(keys, refKeys, `key mismatch for language ${def.code}`);
+    for (const k of refKeys) {
+      assert.ok(cat[k].length > 0, `empty key ${def.code}:${k}`);
+      assert.equal(vars(cat[k]), vars(refCatalog[k]), `variable mismatch ${def.code}:${k}`);
+    }
+  }
 });
 
 test('every literal key passed to t, tr, tp, tn exists in both catalogs', async () => {
@@ -150,8 +156,9 @@ test('every literal key passed to t, tr, tp, tn exists in both catalogs', async 
       }
     }
   }
-  const absents = [...seen.keys()].filter((k) => !I.DICT.fr[k] || !I.DICT.en[k])
-    .map((k) => `${k} (${[...seen.get(k)].join(', ')})`);
+  const absents = [...seen.keys()].flatMap((k) => I.LANGUAGE_REGISTRY
+    .filter((def) => !I.DICT[def.code] || !Object.hasOwn(I.DICT[def.code], k))
+    .map((def) => `${def.code}:${k} (${[...seen.get(k)].join(', ')})`));
   assert.deepEqual(absents, [], `clés passées au t/tr/tp/tn mais absentes d'un catalogue : ${absents.join(' ; ')}`);
 });
 
@@ -435,39 +442,21 @@ test('a zero counter never says "1" (truthful screens, #1039)', () => {
   }
 });
 
-test('DICT has no duplicate key in FR or EN catalog', async () => {
+test('DICT has no duplicate key across per-language locale modules', async () => {
   const { readdirSync } = await import('node:fs');
-  const walkJs = (dir, prefix = '') => {
-    const out = [];
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) out.push(...walkJs(`${dir}/${entry.name}`, rel));
-      else if (/\.(?:js|ts)$/.test(entry.name)) out.push(rel);
-    }
-    return out.sort();
-  };
-  const files = walkJs(STATIC + 'js')
-    .filter((f) => /^i18n-.+-pure\.(?:js|ts)$/.test(f.split('/').pop()))
-    .sort();
-  assert.ok(files.length > 0, 'no per-screen i18n catalog modules found');
   const dups = [];
-  const seenFr = new Set();
-  const seenEn = new Set();
-  for (const f of files) {
-    const source = readFileSync(STATIC + 'js/' + f, 'utf8');
-    const dictStart = source.indexOf('export const TEXTS = {');
-    const frStart = source.indexOf('  fr: {', dictStart);
-    const enStart = source.indexOf('  en: {', frStart);
-    const dictEnd = source.indexOf('\n};', enStart);
-    assert.ok(dictStart >= 0 && frStart > dictStart && enStart > frStart && dictEnd > enStart, `malformed catalog in ${f}`);
-    const sections = [
-      ['fr', source.slice(frStart, enStart), seenFr],
-      ['en', source.slice(enStart, dictEnd), seenEn],
-    ];
-    for (const [lang, body, seen] of sections) {
-      for (const m of body.matchAll(/^\s*'([^']+)'\s*:/gm)) {
+  for (const def of I.LANGUAGE_REGISTRY) {
+    const dir = `${STATIC}js/i18n/locales/${def.code}`;
+    const files = readdirSync(dir)
+      .filter((f) => f.endsWith('-pure.ts') && f !== 'index-pure.ts')
+      .sort();
+    assert.ok(files.length > 0, `no locale modules found for ${def.code}`);
+    const seen = new Set();
+    for (const f of files) {
+      const source = readFileSync(`${dir}/${f}`, 'utf8');
+      for (const m of source.matchAll(/^\s*'([^']+)'\s*:/gm)) {
         const k = m[1];
-        if (seen.has(k)) dups.push(`${lang}:${k}`);
+        if (seen.has(k)) dups.push(`${def.code}:${k} (${f})`);
         seen.add(k);
       }
     }
@@ -476,38 +465,38 @@ test('DICT has no duplicate key in FR or EN catalog', async () => {
 });
 
 test('unified Document/Panel terminology: no assemblage/review deck/block labels in document & deck UI catalogs (#2557)', async () => {
-  const targetedCatalogs = [
-    'i18n-documents-pure.ts',
-    'i18n-decks-pure.ts',
-    'i18n-decks-work-pure.ts',
-    'i18n-for-you-pure.ts',
-    'i18n-for-you-ops-pure.ts',
-    'i18n-events-pure.ts',
-    'i18n-threads-pure.ts',
-    'i18n-messages-pure.ts',
-    'i18n-readers-pure.ts',
+  const targetedDomains = [
+    'documents-pure.ts',
+    'decks-pure.ts',
+    'decks-work-pure.ts',
+    'for-you-pure.ts',
+    'for-you-ops-pure.ts',
+    'events-pure.ts',
+    'threads-pure.ts',
+    'messages-pure.ts',
+    'readers-pure.ts',
   ];
-  const strictUnitCatalogs = new Set([
-    'i18n-documents-pure.ts',
-    'i18n-decks-pure.ts',
-    'i18n-decks-work-pure.ts',
-    'i18n-for-you-pure.ts',
-    'i18n-for-you-ops-pure.ts',
+  const strictUnitDomains = new Set([
+    'documents-pure.ts',
+    'decks-pure.ts',
+    'decks-work-pure.ts',
+    'for-you-pure.ts',
+    'for-you-ops-pure.ts',
   ]);
   const retiredObjRe = /\b(?:assemblages?|review\s+decks?|assembl(?:y|ies))\b/i;
   const retiredDeckRe = /\bdecks?\b/i;
   const retiredUnitRe = /\b(?:blocs?|blocks?|planches?)\b/i;
   const violations = [];
-  for (const file of targetedCatalogs) {
-    const mod = await import(STATIC + 'js/i18n/' + file);
-    for (const lang of ['fr', 'en']) {
-      for (const [k, val] of Object.entries(mod.TEXTS[lang] || {})) {
-        if (retiredObjRe.test(val)) violations.push(`${file} [${lang}:${k}] retired object term: ${val}`);
-        if ((strictUnitCatalogs.has(file) || k === 'msg.open_deck' || k.startsWith('visio.')) && retiredDeckRe.test(val)) {
-          violations.push(`${file} [${lang}:${k}] retired "deck" term: ${val}`);
+  for (const def of I.LANGUAGE_REGISTRY) {
+    for (const file of targetedDomains) {
+      const mod = await import(`${STATIC}js/i18n/locales/${def.code}/${file}`);
+      for (const [k, val] of Object.entries(mod.TEXTS || {})) {
+        if (retiredObjRe.test(val)) violations.push(`${def.code}/${file} [${k}] retired object term: ${val}`);
+        if ((strictUnitDomains.has(file) || k === 'msg.open_deck' || k.startsWith('visio.')) && retiredDeckRe.test(val)) {
+          violations.push(`${def.code}/${file} [${k}] retired "deck" term: ${val}`);
         }
-        if ((strictUnitCatalogs.has(file) || k.startsWith('visio.')) && retiredUnitRe.test(val)) {
-          violations.push(`${file} [${lang}:${k}] retired unit term: ${val}`);
+        if ((strictUnitDomains.has(file) || k.startsWith('visio.')) && retiredUnitRe.test(val)) {
+          violations.push(`${def.code}/${file} [${k}] retired unit term: ${val}`);
         }
       }
     }

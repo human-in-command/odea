@@ -400,7 +400,7 @@ const EXPECTED = {
   {"name":"wake fire","single":{"famille":"reveil","ton":null,"qui":null,"texte":"Wake-up #3: go"},"merged":[{"famille":"reveil","ton":null,"qui":null,"texte":"Wake-up #3: go"}]},
   {"name":"wakeup no event","single":{"famille":"reveil","ton":null,"qui":null,"texte":"Wake-up #41 scheduled for 08/12 09:28"},"merged":[{"famille":"reveil","ton":null,"qui":null,"texte":"Wake-up #41 scheduled for 08/12 09:28"}]},
   {"name":"no event other","single":{"famille":"neutre","ton":null,"qui":null,"texte":"Hello"},"merged":[{"famille":"neutre","ton":null,"qui":null,"texte":"Hello"}]},
-  {"name":"question_reminder","single":{"famille":"question","ton":null,"qui":null,"texte":"A reminder is set on the question for 08/12/2026, 08:28"},"merged":[{"famille":"question","ton":null,"qui":null,"texte":"A reminder is set on the question for 08/12/2026, 08:28"}]},
+  {"name":"question_reminder","single":{"famille":"question","ton":null,"qui":null,"texte":"A reminder is set on the question for 12/8/26, 8:28 AM"},"merged":[{"famille":"question","ton":null,"qui":null,"texte":"A reminder is set on the question for 12/8/26, 8:28 AM"}]},
   {"name":"question_reminder bad","single":{"famille":"question","ton":null,"qui":null,"texte":"server text"},"merged":[{"famille":"question","ton":null,"qui":null,"texte":"server text"}]},
   {"name":"question_reminder none","single":{"famille":"question","ton":null,"qui":null,"texte":"server text"},"merged":[{"famille":"question","ton":null,"qui":null,"texte":"server text"}]},
   {"name":"question_closed","single":{"famille":"question","ton":null,"qui":"Emma","texte":"Emma closed the question"},"merged":[{"famille":"question","ton":null,"qui":"Emma","texte":"Emma closed the question"}]},

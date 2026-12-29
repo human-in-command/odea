@@ -11,7 +11,7 @@ export type Apiv3UsageContextCostSummary = import('../../../tests/front/types/ap
 export type Apiv3UsageContextBucket = import('../../../tests/front/types/api.generated.js').Apiv3UsageContextBucket;
 export type Apiv3BillingTier = import('../../../tests/front/types/api.generated.js').Apiv3BillingTier;
 
-import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, normalizeLanguage, translate, translatePlural } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatDecimal, formatInteger, formatPercent, formatShortDayDateTime,
   formatShortDayTime, formatTokensShort, formatUsd } from '../core/formats-pure.ts';
 import { moment } from '../plans/quota-forecast-pure.ts';
@@ -24,8 +24,8 @@ const CONTEXT_BUCKET_ORDER: Apiv3UsageContextBucket[] = ['lt_100k', '100k_200k',
 const PRESSURE_VERDICTS: ReadonlySet<string> = new Set(['full', 'runs_out', 'likely_runs_out']);
 const HOLDING_VERDICTS: ReadonlySet<string> = new Set(['holds', 'likely_holds']);
 
-function langOf(lang?: string|null|undefined): 'fr'|'en' {
-  return normalizeLanguage(lang || currentAppLanguage()) || 'en';
+function langOf(lang?: string|null|undefined): string {
+  return normalizeLanguage(lang) || currentAppLanguage();
 }
 
 function msg(key: string, vars?: Record<string, string|number>, lang?: string|null|undefined): string {
@@ -37,8 +37,7 @@ function msg(key: string, vars?: Record<string, string|number>, lang?: string|nu
 
 function msgN(base: string, n: number, lang?: string|null|undefined): string {
   const l = langOf(lang);
-  const key = (l === 'en' ? n === 1 : Math.abs(n) <= 1) ? `${base}_one` : `${base}_many`;
-  return msg(key, { n: formatInteger(n, l) }, l);
+  return translatePlural(l, base, n, { n: formatInteger(n, l) });
 }
 
 function formatFutureHorizon(iso: string|null|undefined, nowMs: number, lang?: string|null|undefined): {rel: string, date: string}|null {
@@ -105,7 +104,7 @@ export function formatAvgCallCost(usd: number|null|undefined, lang?: string|null
   if (usd > 0 && usd < 0.1) {
     const cents = usd * 100;
     const num = formatDecimal(cents, 1, l);
-    return l === 'en' ? `${num}¢` : `${num} ¢`;
+    return msg('usage_top.cents', { n: num }, l);
   }
   return formatUsd(usd, l);
 }

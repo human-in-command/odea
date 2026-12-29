@@ -1,3 +1,4 @@
+import { compareText } from '../core/formats-pure.ts';
 import { isMine, launchesElsewhere, machineHealth, repoWaits, unreadAt, unreadParts } from './machines-view-pure.ts';
 import type { InvMachine } from './machines-inventory-types.ts';
 import type { MachinesMachineRecordJSON } from '../../../tests/front/types/api.generated.js';
@@ -100,7 +101,7 @@ export type BoardSession = {
   capabilities?: Record<string, unknown> | null;
 };
 
-const byText = (a: unknown, b: unknown): number => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
+const byText = (a: unknown, b: unknown): number => compareText(a, b, { sensitivity: 'base' });
 
 export function boardColumns(cards: BoardCardIn[] | null | undefined, unread: readonly string[] = []) {
   const all = (cards || []).map(({ host, token }) => {

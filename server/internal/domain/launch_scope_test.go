@@ -71,15 +71,15 @@ func checkScope(t *testing.T, name string, ref *Refusal, want apiv3.RefusalCode)
 // The refusal sends its reader to a setting of the interface: it names it with the
 // English labels the screen shows.
 func TestLaunchElsewhereRefusalNamesTheSettingAsTheScreenDoes(t *testing.T) {
-	raw, err := os.ReadFile("../../../web/js/i18n/i18n-machines-pure.ts")
+	raw, err := os.ReadFile("../../../web/js/i18n/locales/en/machines-pure.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
 	whatToDo := launchElsewhereRefusal().WhatToDo
 	for _, key := range []string{"machines.tab_rights_folders", "machines.rights", "machines.right_launch"} {
-		// The English catalog comes after the French one: the last entry is the English label.
+		// Read the label from the English locale catalog.
 		marker := "'" + key + "': '"
-		at := strings.LastIndex(string(raw), marker)
+		at := strings.Index(string(raw), marker)
 		if at < 0 {
 			t.Fatalf("%s: not in the catalog", key)
 		}

@@ -84,7 +84,7 @@
     "js/for-you/for-you-sections-pure.ts": 2,
     "js/for-you/for-you-shared.ts": 4,
     "js/for-you/for-you.ts": 3,
-    "js/i18n/i18n.ts": 8,
+    "js/i18n/i18n.ts": 4,
     "js/machines/launch-consent-pure.ts": 5,
     "js/machines/machine-connect.ts": 2,
     "js/machines/machines-accounts-pure.ts": 6,

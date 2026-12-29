@@ -33,8 +33,9 @@
   var RETRIED = 'odea.boot_retry';
   var root = document.documentElement;
   try {
-    var lang = window.localStorage.getItem('odea.lang') || window.navigator.language;
-    if (/^en/i.test(lang)) root.lang = 'en';
+    var lang = window.localStorage.getItem('odea.lang') || window.navigator.language || '';
+    var primary = String(lang).trim().replace('_', '-').split('-')[0].toLowerCase();
+    if (/^[a-z]{2,3}$/.test(primary)) root.lang = primary;
   } catch (e) {}
   function failed() {
     var retried = true;

@@ -114,7 +114,7 @@ export function initChrome({ lock, onGuestArrival }: { lock: HTMLElement; onGues
   const popMore = $('#plus-pop');
   ensureScreenChrome(nav, main, popMore, menuPop);
 
-  const menuEntries = () => $$('button', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choice'));
+  const menuEntries = () => $$('button, select', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choice'));
   const menuItemsForNav = () => {
     const theme = $('[data-theme-choice].on', menuPop) || $('[data-theme-choice]', menuPop);
     return theme ? [theme, ...menuEntries()] : menuEntries();

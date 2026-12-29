@@ -1,132 +1,10 @@
-import { TEXTS as ADMIN_TEXTS } from './i18n-admin-pure.ts';
-import { TEXTS as AUTO_ANSWERS_TEXTS } from './i18n-auto-answers-pure.ts';
-import { TEXTS as DECKS_TEXTS } from './i18n-decks-pure.ts';
-import { TEXTS as DECKS_WORK_TEXTS } from './i18n-decks-work-pure.ts';
-import { TEXTS as DOCUMENTS_TEXTS } from './i18n-documents-pure.ts';
-import { TEXTS as EVENTS_TEXTS } from './i18n-events-pure.ts';
-import { TEXTS as FOR_YOU_OPS_TEXTS } from './i18n-for-you-ops-pure.ts';
-import { TEXTS as FOR_YOU_TEXTS } from './i18n-for-you-pure.ts';
-import { TEXTS as FOR_YOU_SYSTEM_TEXTS } from './i18n-for-you-system-pure.ts';
-import { TEXTS as GATEWAY_TEXTS } from './i18n-gateway-pure.ts';
-import { TEXTS as MACHINES_OPS_TEXTS } from './i18n-machines-ops-pure.ts';
-import { TEXTS as MACHINES_TEXTS } from './i18n-machines-pure.ts';
-import { TEXTS as MESSAGES_TEXTS } from './i18n-messages-pure.ts';
-import { TEXTS as NETWORK_PANELS_TEXTS } from './i18n-network-panels-pure.ts';
-import { TEXTS as NETWORK_TEXTS } from './i18n-network-pure.ts';
-import { TEXTS as PARTICIPANTS_TEXTS } from './i18n-participants-pure.ts';
-import { TEXTS as PARTITION_TEXTS } from './i18n-partition-pure.ts';
-import { TEXTS as PEOPLE_TEXTS } from './i18n-people-pure.ts';
-import { TEXTS as REACTIONS_TEXTS } from './i18n-reactions-pure.ts';
-import { TEXTS as READERS_TEXTS } from './i18n-readers-pure.ts';
-import { TEXTS as REPOSITORIES_TEXTS } from './i18n-repositories-pure.ts';
-import { TEXTS as SESSION_ACTIONS_TEXTS } from './i18n-session-actions-pure.ts';
-import { TEXTS as SHELL_TEXTS } from './i18n-shell-pure.ts';
-import { TEXTS as SUBSCRIPTIONS_TEXTS } from './i18n-subscriptions-pure.ts';
-import { TEXTS as THREADS_TEXTS } from './i18n-threads-pure.ts';
-import { TEXTS as USAGE_EXPLORE_TEXTS } from './i18n-usage-explore-pure.ts';
-import { TEXTS as USAGE_TEXTS } from './i18n-usage-pure.ts';
-import { TEXTS as WAKEUPS_TEXTS } from './i18n-wakeups-pure.ts';
+import { FALLBACK_LANGUAGE, LANGUAGE_REGISTRY } from './languages-pure.ts';
+import type { LanguageDef, LocaleCatalog } from './languages-pure.ts';
+
+export { FALLBACK_LANGUAGE, LANGUAGE_REGISTRY };
+export type { LanguageDef, LocaleCatalog };
 
 export const KEY = 'odea.lang';
-export const LANGUAGES = ['en', 'fr'];
-export const LABELS: Record<string, string> = { en: 'EN', fr: 'FR' };
-
-export function normalizeLanguage(v: unknown): 'fr' | 'en' | null {
-  if (!v || typeof v !== 'string') return null;
-  const s = v.trim().toLowerCase();
-  if (s === 'fr' || s.startsWith('fr-') || s.startsWith('fr_')) return 'fr';
-  if (s === 'en' || s.startsWith('en-') || s.startsWith('en_')) return 'en';
-  return null;
-}
-
-/**
- * Server-imposed 'fr' overrides browser detection; otherwise browser precedes server fallback.
- */
-export function effectiveLanguage(storedChoice: unknown, navLang: unknown, serverLang: unknown): 'fr' | 'en' {
-  const c = normalizeLanguage(storedChoice);
-  if (c) return c;
-  const srv = normalizeLanguage(serverLang);
-  if (srv === 'fr') return 'fr';
-  const nav = normalizeLanguage(navLang);
-  if (nav) return nav;
-  return srv || 'en';
-}
-
-export function readLanguage(storage: { getItem(key: string): string | null } | null | undefined): 'fr' | 'en' | null {
-  try { return normalizeLanguage(storage ? storage.getItem(KEY) : null); } catch (e) { return null; }
-}
-
-export function writeLanguage(storage: { setItem(key: string, value: string): void; removeItem(key: string): void } | null, languageCode: unknown): boolean {
-  if (!storage) return false;
-  try {
-    const c = normalizeLanguage(languageCode);
-    if (!c) storage.removeItem(KEY); else storage.setItem(KEY, c);
-    return true;
-  } catch (e) { return false; }
-}
-
-export const DICT: Record<string, Record<string, string>> = {
-  fr: {
-    ...ADMIN_TEXTS.fr,
-    ...AUTO_ANSWERS_TEXTS.fr,
-    ...DECKS_TEXTS.fr,
-    ...DECKS_WORK_TEXTS.fr,
-    ...DOCUMENTS_TEXTS.fr,
-    ...EVENTS_TEXTS.fr,
-    ...FOR_YOU_OPS_TEXTS.fr,
-    ...FOR_YOU_TEXTS.fr,
-    ...FOR_YOU_SYSTEM_TEXTS.fr,
-    ...GATEWAY_TEXTS.fr,
-    ...MACHINES_OPS_TEXTS.fr,
-    ...MACHINES_TEXTS.fr,
-    ...MESSAGES_TEXTS.fr,
-    ...NETWORK_PANELS_TEXTS.fr,
-    ...NETWORK_TEXTS.fr,
-    ...PARTICIPANTS_TEXTS.fr,
-    ...PARTITION_TEXTS.fr,
-    ...PEOPLE_TEXTS.fr,
-    ...REACTIONS_TEXTS.fr,
-    ...READERS_TEXTS.fr,
-    ...REPOSITORIES_TEXTS.fr,
-    ...SESSION_ACTIONS_TEXTS.fr,
-    ...SHELL_TEXTS.fr,
-    ...SUBSCRIPTIONS_TEXTS.fr,
-    ...THREADS_TEXTS.fr,
-    ...USAGE_EXPLORE_TEXTS.fr,
-    ...USAGE_TEXTS.fr,
-    ...WAKEUPS_TEXTS.fr,
-  },
-  en: {
-    ...ADMIN_TEXTS.en,
-    ...AUTO_ANSWERS_TEXTS.en,
-    ...DECKS_TEXTS.en,
-    ...DECKS_WORK_TEXTS.en,
-    ...DOCUMENTS_TEXTS.en,
-    ...EVENTS_TEXTS.en,
-    ...FOR_YOU_OPS_TEXTS.en,
-    ...FOR_YOU_TEXTS.en,
-    ...FOR_YOU_SYSTEM_TEXTS.en,
-    ...GATEWAY_TEXTS.en,
-    ...MACHINES_OPS_TEXTS.en,
-    ...MACHINES_TEXTS.en,
-    ...MESSAGES_TEXTS.en,
-    ...NETWORK_PANELS_TEXTS.en,
-    ...NETWORK_TEXTS.en,
-    ...PARTICIPANTS_TEXTS.en,
-    ...PARTITION_TEXTS.en,
-    ...PEOPLE_TEXTS.en,
-    ...REACTIONS_TEXTS.en,
-    ...READERS_TEXTS.en,
-    ...REPOSITORIES_TEXTS.en,
-    ...SESSION_ACTIONS_TEXTS.en,
-    ...SHELL_TEXTS.en,
-    ...SUBSCRIPTIONS_TEXTS.en,
-    ...THREADS_TEXTS.en,
-    ...USAGE_EXPLORE_TEXTS.en,
-    ...USAGE_TEXTS.en,
-    ...WAKEUPS_TEXTS.en,
-  },
-};
 
 export const NOTICE_CODES = Object.freeze([
   'no_push_deliverer', 'no_open_or_spawn', 'no_active_connector', 'no_connector_host',
@@ -134,33 +12,304 @@ export const NOTICE_CODES = Object.freeze([
   'tool_to_confirm', 'tool_excluded',
 ]);
 
-/**
- * Connector free text fallback when code is absent or unknown.
- */
-export function noticeText(code: string | null | undefined, fallback?: string | null | undefined): string {
-  if (typeof code === 'string' && NOTICE_CODES.includes(code)) return tp(`srv.${code}`);
-  return fallback || '';
+const BCP47_RE = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
+
+export interface I18nEngineOptions {
+  defaultLanguage?: string;
+  fallbackLanguage?: string;
+  onFallbackLoaded?: (() => void) | null;
 }
 
-// Defaults to 'fr' until i18n.ts (or guest page) applies settings, including in pure-module tests.
-let appLanguage = 'fr';
-export function setAppLanguage(languageCode: unknown): void { appLanguage = normalizeLanguage(languageCode) || 'fr'; }
-export function currentAppLanguage() { return appLanguage; }
-
-export function tp(key: string, vars?: object): string { return translate(appLanguage, key, vars); }
-
-export function tn(base: string, n: number, vars?: object): string {
-  const one = appLanguage === 'en' ? n === 1 : n <= 1;
-  return tp(`${base}_${one ? 'one' : 'many'}`, { n, ...vars });
+interface RegistryIndex {
+  readonly byLower: Map<string, LanguageDef>;
+  readonly byBase: Map<string, LanguageDef[]>;
 }
 
-export function translate(languageCode: unknown, key: string, vars?: object): string {
-  const l = normalizeLanguage(languageCode) || 'en';
-  let txt = (DICT[l] && DICT[l][key]) ?? (DICT.fr && DICT.fr[key]) ?? key;
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) {
-      txt = txt.replaceAll(`{${k}}`, String(v));
+interface EngineState {
+  readonly registry: readonly LanguageDef[];
+  readonly index: RegistryIndex;
+  readonly fallbackLang: string;
+  readonly defaultLang: string;
+  readonly dict: Record<string, LocaleCatalog>;
+  readonly inFlight: Map<string, Promise<LocaleCatalog>>;
+  readonly pluralRulesCache: Map<string, Intl.PluralRules>;
+  appLanguage: string;
+  onFallbackLoaded: (() => void) | null;
+}
+
+function buildRegistryIndex(registry: readonly LanguageDef[]): RegistryIndex {
+  const byLower = new Map<string, LanguageDef>();
+  const byBase = new Map<string, LanguageDef[]>();
+  for (const def of registry) {
+    const low = def.code.toLowerCase();
+    byLower.set(low, def);
+    const base = low.split('-')[0];
+    const group = byBase.get(base) || [];
+    group.push(def);
+    byBase.set(base, group);
+  }
+  return { byLower, byBase };
+}
+
+function matchRegistryTag(cleaned: string, index: RegistryIndex): string | null {
+  const parts = cleaned.toLowerCase().split('-');
+  for (let len = parts.length; len >= 1; len -= 1) {
+    const hit = index.byLower.get(parts.slice(0, len).join('-'));
+    if (hit) return hit.code;
+  }
+  try {
+    const max = new Intl.Locale(cleaned).maximize();
+    const lang = max.language.toLowerCase();
+    const script = max.script ? max.script.toLowerCase() : '';
+    const region = max.region ? max.region.toLowerCase() : '';
+    for (const c of [script && region ? `${lang}-${script}-${region}` : '', script ? `${lang}-${script}` : '', region ? `${lang}-${region}` : '', lang]) {
+      const hit = c ? index.byLower.get(c) : undefined;
+      if (hit) return hit.code;
+    }
+  } catch { /* non-canonical tag */ }
+  const baseMatches = index.byBase.get(parts[0]);
+  return baseMatches && baseMatches.length === 1 ? baseMatches[0].code : null;
+}
+
+function normalizeWithIndex(v: unknown, index: RegistryIndex): string | null {
+  if (!v || typeof v !== 'string') return null;
+  const cleaned = v.trim().replaceAll('_', '-');
+  if (!cleaned || !BCP47_RE.test(cleaned)) return null;
+  return matchRegistryTag(cleaned, index);
+}
+
+function defFor(state: EngineState, languageCode?: unknown): LanguageDef {
+  const code = normalizeWithIndex(languageCode, state.index) || state.appLanguage;
+  return state.index.byLower.get(code.toLowerCase())
+    || state.index.byLower.get(state.fallbackLang.toLowerCase())
+    || state.registry[0];
+}
+
+function interpolate(txt: string, vars?: object): string {
+  if (!vars) return txt;
+  let out = txt;
+  for (const [k, v] of Object.entries(vars)) out = out.replaceAll(`{${k}}`, String(v));
+  return out;
+}
+
+function resolvePluralKey(catalog: LocaleCatalog | undefined, base: string, category: Intl.LDMLPluralRule): string | null {
+  if (!catalog) return null;
+  const order: string[] = [
+    `${base}_${category}`,
+    ...(category === 'other' ? [`${base}_many`] : []),
+    `${base}_other`,
+    `${base}_many`,
+    `${base}_one`,
+  ];
+  for (const key of order) {
+    if (Object.hasOwn(catalog, key)) return key;
+  }
+  return null;
+}
+
+function loadFromState(state: EngineState, languageCode: unknown): Promise<LocaleCatalog> {
+  const code = normalizeWithIndex(languageCode, state.index) || state.fallbackLang;
+  if (Object.hasOwn(state.dict, code)) return Promise.resolve(state.dict[code]);
+  const existing = state.inFlight.get(code);
+  if (existing) return existing;
+  const pending = defFor(state, code).load().then((catalog) => {
+    state.dict[code] = catalog;
+    state.inFlight.delete(code);
+    return catalog;
+  }, (err) => {
+    state.inFlight.delete(code);
+    throw err;
+  });
+  state.inFlight.set(code, pending);
+  return pending;
+}
+
+function ensureFallbackFromState(state: EngineState): Promise<LocaleCatalog> {
+  if (Object.hasOwn(state.dict, state.fallbackLang)) return Promise.resolve(state.dict[state.fallbackLang]);
+  const wasPending = state.inFlight.has(state.fallbackLang);
+  const p = loadFromState(state, state.fallbackLang);
+  if (!wasPending) {
+    p.then(() => { if (state.onFallbackLoaded) state.onFallbackLoaded(); }, () => {});
+  }
+  return p;
+}
+
+function pluralCategoryFromState(state: EngineState, languageCode: unknown, n: number): Intl.LDMLPluralRule {
+  const loc = defFor(state, languageCode).locale;
+  let pr = state.pluralRulesCache.get(loc);
+  if (!pr) {
+    pr = new Intl.PluralRules(loc);
+    state.pluralRulesCache.set(loc, pr);
+  }
+  return pr.select(Math.abs(n));
+}
+
+function translateFromState(state: EngineState, languageCode: unknown, key: string, vars?: object): string {
+  const l = normalizeWithIndex(languageCode, state.index) || state.fallbackLang;
+  const primary = state.dict[l];
+  if (primary && Object.hasOwn(primary, key)) return interpolate(primary[key], vars);
+  if (l !== state.fallbackLang) {
+    const fb = state.dict[state.fallbackLang];
+    if (fb && Object.hasOwn(fb, key)) return interpolate(fb[key], vars);
+    if (primary && !fb) void ensureFallbackFromState(state);
+  }
+  return interpolate(key, vars);
+}
+
+function translatePluralFromState(state: EngineState, languageCode: unknown, base: string, n: number, vars?: object): string {
+  const l = normalizeWithIndex(languageCode, state.index) || state.fallbackLang;
+  const mergedVars = { n, ...vars };
+  const primary = state.dict[l];
+  const cat = pluralCategoryFromState(state, l, n);
+  const hit = resolvePluralKey(primary, base, cat);
+  if (hit && primary) return interpolate(primary[hit], mergedVars);
+  if (l !== state.fallbackLang) {
+    const fb = state.dict[state.fallbackLang];
+    if (fb) {
+      const fbHit = resolvePluralKey(fb, base, pluralCategoryFromState(state, state.fallbackLang, n));
+      if (fbHit) return interpolate(fb[fbHit], mergedVars);
+    } else if (primary) {
+      void ensureFallbackFromState(state);
     }
   }
-  return txt;
+  return interpolate(`${base}_${cat}`, mergedVars);
 }
+
+export function createI18nEngine(registry: readonly LanguageDef[], opts: I18nEngineOptions = {}) {
+  const index = buildRegistryIndex(registry);
+  const fallbackLang = (opts.fallbackLanguage && index.byLower.get(opts.fallbackLanguage.toLowerCase())?.code)
+    || index.byLower.get(FALLBACK_LANGUAGE)?.code
+    || registry[0].code;
+  const defaultLang = (opts.defaultLanguage && index.byLower.get(opts.defaultLanguage.toLowerCase())?.code)
+    || fallbackLang;
+  const state: EngineState = {
+    registry,
+    index,
+    fallbackLang,
+    defaultLang,
+    dict: {},
+    inFlight: new Map(),
+    pluralRulesCache: new Map(),
+    appLanguage: defaultLang,
+    onFallbackLoaded: opts.onFallbackLoaded ?? null,
+  };
+  const languages: readonly string[] = Object.freeze(registry.map((d) => d.code));
+  const labels: Record<string, string> = {};
+  for (const d of registry) labels[d.code] = d.nativeName;
+
+  const normalizeLanguage = (v: unknown) => normalizeWithIndex(v, state.index);
+  const tp = (key: string, vars?: object) => translateFromState(state, state.appLanguage, key, vars);
+  const tn = (base: string, n: number, vars?: object) => translatePluralFromState(state, state.appLanguage, base, n, vars);
+
+  return {
+    registry,
+    languages,
+    labels,
+    dict: state.dict,
+    fallbackLanguage: fallbackLang,
+    normalizeLanguage,
+    languageDef: (code?: unknown) => defFor(state, code),
+    languageLocale: (code?: unknown) => defFor(state, code).locale,
+    effectiveLanguage(storedChoice: unknown, navLang: unknown, serverLang: unknown): string {
+      const c = normalizeLanguage(storedChoice);
+      if (c) return c;
+      const srv = normalizeLanguage(serverLang);
+      if (srv && srv !== state.fallbackLang) return srv;
+      const nav = normalizeLanguage(navLang);
+      if (nav) return nav;
+      return srv || state.fallbackLang;
+    },
+    readLanguage(storage: { getItem(key: string): string | null } | null | undefined): string | null {
+      try { return normalizeLanguage(storage ? storage.getItem(KEY) : null); } catch { return null; }
+    },
+    writeLanguage(
+      storage: { setItem(key: string, value: string): void; removeItem(key: string): void } | null,
+      languageCode: unknown,
+    ): boolean {
+      if (!storage) return false;
+      try {
+        const c = normalizeLanguage(languageCode);
+        if (!c) storage.removeItem(KEY); else storage.setItem(KEY, c);
+        return true;
+      } catch { return false; }
+    },
+    isLanguageLoaded(languageCode: unknown): boolean {
+      const code = normalizeLanguage(languageCode);
+      return code !== null && Object.hasOwn(state.dict, code);
+    },
+    loadLanguage: (code: unknown) => loadFromState(state, code),
+    ensureFallback: () => ensureFallbackFromState(state),
+    whenFallbackReady(): Promise<void> {
+      const pending = state.inFlight.get(state.fallbackLang);
+      return pending ? pending.then(() => {}, () => {}) : Promise.resolve();
+    },
+    pluralCategory: (code: unknown, n: number) => pluralCategoryFromState(state, code, n),
+    translate: (code: unknown, key: string, vars?: object) => translateFromState(state, code, key, vars),
+    async translateWithFallback(code: unknown, key: string, vars?: object): Promise<string> {
+      const l = normalizeLanguage(code) || state.fallbackLang;
+      if (!Object.hasOwn(state.dict, l)) await loadFromState(state, l);
+      if (!Object.hasOwn(state.dict[l], key)) {
+        if (l !== state.fallbackLang && !Object.hasOwn(state.dict, state.fallbackLang)) {
+          await ensureFallbackFromState(state);
+        }
+      }
+      return translateFromState(state, l, key, vars);
+    },
+    translatePlural: (code: unknown, base: string, n: number, vars?: object) => translatePluralFromState(state, code, base, n, vars),
+    setAppLanguage(languageCode: unknown): void {
+      state.appLanguage = normalizeLanguage(languageCode) || state.defaultLang;
+    },
+    currentAppLanguage: () => state.appLanguage,
+    tp,
+    tn,
+    noticeText(code: string | null | undefined, fallback?: string | null | undefined): string {
+      if (typeof code === 'string' && NOTICE_CODES.includes(code)) return tp(`srv.${code}`);
+      return fallback || '';
+    },
+    setOnFallbackLoaded(cb: (() => void) | null): void {
+      state.onFallbackLoaded = cb;
+    },
+    unloadAll(): void {
+      for (const k of Object.keys(state.dict)) delete state.dict[k];
+      state.inFlight.clear();
+    },
+  };
+}
+
+const defaultEngine = createI18nEngine(LANGUAGE_REGISTRY, {
+  defaultLanguage: 'fr',
+  fallbackLanguage: FALLBACK_LANGUAGE,
+});
+
+// Preload under Node tests so synchronous pure tests run directly; browsers load one language dynamically.
+const isNodeRuntime = Boolean(
+  (globalThis as { process?: { versions?: { node?: string } } }).process?.versions?.node,
+);
+if (isNodeRuntime) {
+  await Promise.all(LANGUAGE_REGISTRY.map((d) => defaultEngine.loadLanguage(d.code)));
+}
+
+export const LANGUAGES = defaultEngine.languages;
+export const LABELS = defaultEngine.labels;
+export const DICT = defaultEngine.dict;
+export const normalizeLanguage = defaultEngine.normalizeLanguage;
+export const languageDef = defaultEngine.languageDef;
+export const languageLocale = defaultEngine.languageLocale;
+export const effectiveLanguage = defaultEngine.effectiveLanguage;
+export const readLanguage = defaultEngine.readLanguage;
+export const writeLanguage = defaultEngine.writeLanguage;
+export const isLanguageLoaded = defaultEngine.isLanguageLoaded;
+export const loadLanguage = defaultEngine.loadLanguage;
+export const ensureFallback = defaultEngine.ensureFallback;
+export const whenFallbackReady = defaultEngine.whenFallbackReady;
+export const pluralCategory = defaultEngine.pluralCategory;
+export const translate = defaultEngine.translate;
+export const translateWithFallback = defaultEngine.translateWithFallback;
+export const translatePlural = defaultEngine.translatePlural;
+export const setAppLanguage = defaultEngine.setAppLanguage;
+export const currentAppLanguage = defaultEngine.currentAppLanguage;
+export const tp = defaultEngine.tp;
+export const tn = defaultEngine.tn;
+export const noticeText = defaultEngine.noticeText;
+export const setOnFallbackLoaded = defaultEngine.setOnFallbackLoaded;
+export const unloadCatalogs = defaultEngine.unloadAll;

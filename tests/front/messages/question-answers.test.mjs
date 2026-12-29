@@ -13,9 +13,7 @@ import { detailVerdict, sendChecked } from '../../../web/js/for-you/for-you-send
 import { forYouTopSignature, questionSignature } from '../../../web/js/for-you/for-you-sections-pure.ts';
 import { recordSettledQuestion, NO_HISTORY } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { messageRenderSig, shouldRebuildMessage } from '../../../web/js/messages/message-diff-pure.ts';
-import { TEXTS as MSG_TEXTS } from '../../../web/js/i18n/i18n-messages-pure.ts';
-import { TEXTS as FY_TEXTS } from '../../../web/js/i18n/i18n-for-you-pure.ts';
-import { setAppLanguage, tn, tp } from '../../../web/js/i18n/i18n-pure.ts';
+import { DICT, setAppLanguage, tn, tp } from '../../../web/js/i18n/i18n-pure.ts';
 import { installDom } from '../for-you/for-you-fake-dom.mjs';
 
 globalThis.addEventListener ??= () => {};
@@ -231,11 +229,11 @@ test('all each-answer i18n keys exist in FR and EN with proper singular/plural f
     'qa.left_label_one', 'qa.left_label_many',
   ];
   for (const k of msgKeys) {
-    assert.ok(MSG_TEXTS.fr[k], `FR missing ${k}`);
-    assert.ok(MSG_TEXTS.en[k], `EN missing ${k}`);
+    assert.ok(DICT.fr[k], `FR missing ${k}`);
+    assert.ok(DICT.en[k], `EN missing ${k}`);
   }
-  assert.ok(FY_TEXTS.fr['pt.closed_share']);
-  assert.ok(FY_TEXTS.en['pt.closed_share']);
+  assert.ok(DICT.fr['pt.closed_share']);
+  assert.ok(DICT.en['pt.closed_share']);
 
   try {
     setAppLanguage('fr');

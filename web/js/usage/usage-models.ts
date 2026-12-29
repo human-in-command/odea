@@ -2,7 +2,7 @@
 import { api, clear, h } from '../core/core.ts';
 import { isAbortError } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
-import { currentAppLanguage, normalizeLanguage } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { buildUsageModelsTable, buildUsageModelsUrl } from './usage-models-pure.ts';
 
@@ -16,7 +16,7 @@ export function mountUsageModels(slot: HTMLElement) {
   let pending: AbortController | null = null;
 
   function render() {
-    const lang = normalizeLanguage(currentAppLanguage()) || 'en';
+    const lang = currentAppLanguage();
     const table = buildUsageModelsTable(data, lang);
     clear(slot);
     slot.hidden = !table;

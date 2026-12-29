@@ -1,4 +1,4 @@
-import { currentAppLanguage } from '../i18n/i18n-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 
 export type AdmEncryption = import('../../../tests/front/types/api.generated.js').AuthAdminConsoleEncryptionJSON;
 export type AdmFormerKey = import('../../../tests/front/types/api.generated.js').AuthAdminConsoleFormerKeyJSON;
@@ -8,92 +8,19 @@ export type AdmKeyState = import('../../../tests/front/types/api.generated.js').
 export type AdmProgressState = import('../../../tests/front/types/api.generated.js').DomainContentEncryptionProgressState;
 export type AdmFormerKeyRemoval = import('../../../tests/front/types/api.generated.js').DomainFormerKeyRemovalState;
 
-const ENCRYPTION_LABELS: Record<string, Record<string, string>> = {
-  en: {
-    'enc.title': 'Content encryption',
-    'enc.unavailable': 'Content encryption status is unavailable.',
-    'enc.card_state': 'Status',
-    'enc.card_key': 'Active key',
-    'enc.card_plain': 'Plain remaining',
-    'enc.card_old_key': 'Old key remaining',
-    'enc.card_active': 'On active key',
-    'enc.card_former': 'Former keys',
-    'enc.card_downgrade': 'Downgrade',
-    'enc.state_plain': 'Plain text',
-    'enc.state_encrypted': 'Encrypted',
-    'enc.state_encrypting': 'Encrypting',
-    'enc.state_rotating': 'Rotating keys',
-    'enc.state_decrypting': 'Decrypting',
-    'enc.state_unknown_key': 'Missing key',
-    'enc.key_lasting': '{id} (lasting)',
-    'enc.key_ephemeral': '{id} (ephemeral)',
-    'enc.counts': '{rows} rows · {attachments} files',
-    'enc.former_none': 'None configured',
-    'enc.former_safe': 'Safe to remove',
-    'enc.former_keep': 'Keep in config',
-    'enc.downgrade_ready': 'Ready',
-    'enc.downgrade_pending': '{rows} rows · {attachments} files left',
-    'enc.unknown_alert': '{count} item(s) use key(s) not configured on this server: {ids}. Keep or restore those keys before removing former keys.',
-    'enc.decrypt_hint': 'Encrypted content remains while encryption is off. Set ODEA_CONTENT_ENCRYPTION=off explicitly (or run odea-server reencrypt) to return to plain text before downgrading.',
-    'enc.former_table_title': 'Configured former keys',
-    'enc.col_key_id': 'Key ID',
-    'enc.col_rows': 'Rows',
-    'enc.col_attachments': 'Files',
-    'enc.col_removal': 'Status',
-    'enc.key_safe': 'Safe to remove',
-    'enc.key_in_use': 'Still in use',
-    'enc.none': '—',
-  },
-  fr: {
-    'enc.title': 'Chiffrement du contenu',
-    'enc.unavailable': 'L’état du chiffrement est indisponible.',
-    'enc.card_state': 'État',
-    'enc.card_key': 'Clé active',
-    'enc.card_plain': 'En clair restant',
-    'enc.card_old_key': 'Ancienne clé restante',
-    'enc.card_active': 'Sur la clé active',
-    'enc.card_former': 'Anciennes clés',
-    'enc.card_downgrade': 'Retour arrière',
-    'enc.state_plain': 'En clair',
-    'enc.state_encrypted': 'Chiffré',
-    'enc.state_encrypting': 'Chiffrement en cours',
-    'enc.state_rotating': 'Rotation des clés',
-    'enc.state_decrypting': 'Déchiffrement en cours',
-    'enc.state_unknown_key': 'Clé manquante',
-    'enc.key_lasting': '{id} (durable)',
-    'enc.key_ephemeral': '{id} (éphémère)',
-    'enc.counts': '{rows} lignes · {attachments} fichiers',
-    'enc.former_none': 'Aucune configurée',
-    'enc.former_safe': 'Retrait sûr',
-    'enc.former_keep': 'À conserver',
-    'enc.downgrade_ready': 'Prêt',
-    'enc.downgrade_pending': '{rows} lignes · {attachments} fichiers restants',
-    'enc.unknown_alert': '{count} élément(s) utilisent des clés absentes de ce serveur : {ids}. Conservez ou restaurez ces clés avant de retirer les anciennes.',
-    'enc.decrypt_hint': 'Du contenu chiffré reste présent alors que le chiffrement est désactivé. Définissez explicitement ODEA_CONTENT_ENCRYPTION=off (ou lancez odea-server reencrypt) pour revenir en clair avant un retour arrière.',
-    'enc.former_table_title': 'Anciennes clés configurées',
-    'enc.col_key_id': 'Identifiant',
-    'enc.col_rows': 'Lignes',
-    'enc.col_attachments': 'Fichiers',
-    'enc.col_removal': 'Statut',
-    'enc.key_safe': 'Retrait sûr',
-    'enc.key_in_use': 'Encore utilisée',
-    'enc.none': '—',
-  },
-};
-
-export const ENCRYPTION_LABEL_KEYS: readonly string[] = Object.keys(ENCRYPTION_LABELS.en);
-
-function encryptionLang(): 'en' | 'fr' {
-  return currentAppLanguage() === 'en' ? 'en' : 'fr';
-}
+export const ENCRYPTION_LABEL_KEYS: readonly string[] = Object.freeze([
+  'enc.title', 'enc.unavailable', 'enc.card_state', 'enc.card_key', 'enc.card_plain',
+  'enc.card_old_key', 'enc.card_active', 'enc.card_former', 'enc.card_downgrade',
+  'enc.state_plain', 'enc.state_encrypted', 'enc.state_encrypting', 'enc.state_rotating',
+  'enc.state_decrypting', 'enc.state_unknown_key', 'enc.key_lasting', 'enc.key_ephemeral',
+  'enc.counts', 'enc.former_none', 'enc.former_safe', 'enc.former_keep', 'enc.downgrade_ready',
+  'enc.downgrade_pending', 'enc.unknown_alert', 'enc.decrypt_hint', 'enc.former_table_title',
+  'enc.col_key_id', 'enc.col_rows', 'enc.col_attachments', 'enc.col_removal',
+  'enc.key_safe', 'enc.key_in_use', 'enc.none',
+]);
 
 export function encryptionT(key: string, vars?: Record<string, string | number> | null): string {
-  const lang = encryptionLang();
-  let txt = (ENCRYPTION_LABELS[lang] && ENCRYPTION_LABELS[lang][key]) ?? ENCRYPTION_LABELS.fr[key] ?? key;
-  if (vars) {
-    for (const [name, val] of Object.entries(vars)) txt = txt.replaceAll(`{${name}}`, String(val));
-  }
-  return txt;
+  return tp(key, vars || undefined);
 }
 
 const VALID_MODES = new Set<AdmEncryptionMode>(['off', 'on']);

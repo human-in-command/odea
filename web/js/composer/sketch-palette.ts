@@ -1,15 +1,15 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { h } from '../core/core.ts';
-import { loc, toneColor, STROKE_WIDTHS, TONES } from './sketch-pure.ts';
+import { toneColor, STROKE_WIDTHS, TONES } from './sketch-pure.ts';
 import type { PenSettings } from './sketch-board-pure.ts';
 
 export const TOOLS = [
   { id: 'crayon', get label() { return tp('crq.tool_pen'); }, key: '1', get help() { return tp('crq.tool_pen_tip'); } },
   { id: 'boite', get label() { return tp('crq.tool_box'); }, key: '2', get help() { return tp('crq.tool_box_tip'); } },
-  { id: 'ellipse', get label() { return loc('◯ Ellipse', '◯ Ellipse'); }, key: '6', get help() { return loc('Tracer un cercle ou une ellipse (double-clic pour écrire)', 'Draw a circle or ellipse (double-click inside to label)'); } },
-  { id: 'ligne', get label() { return loc('╱ Ligne', '╱ Line'); }, key: '7', get help() { return loc('Tracer une ligne droite', 'Draw a straight line'); } },
+  { id: 'ellipse', get label() { return tp('crq.tool_ellipse'); }, key: '6', get help() { return tp('crq.tool_ellipse_tip'); } },
+  { id: 'ligne', get label() { return tp('crq.tool_line'); }, key: '7', get help() { return tp('crq.tool_line_tip'); } },
   { id: 'fleche', get label() { return tp('crq.tool_arrow'); }, key: '3', get help() { return tp('crq.tool_arrow_tip'); } },
-  { id: 'surligneur', get label() { return loc('🖍 Surligneur', '🖍 Highlighter'); }, key: '8', get help() { return loc('Surligner une zone à main levée', 'Highlight an area freehand'); } },
+  { id: 'surligneur', get label() { return tp('crq.tool_highlighter'); }, key: '8', get help() { return tp('crq.tool_highlighter_tip'); } },
   { id: 'texte', get label() { return tp('crq.tool_text'); }, key: '4', get help() { return tp('crq.tool_text_tip'); } },
   { id: 'gomme', get label() { return tp('crq.tool_eraser'); }, key: '5', get help() { return tp('crq.tool_eraser_tip'); } },
 ];
@@ -33,8 +33,8 @@ function toneControls(initial: string) {
     type: 'color',
     class: 'sk-color-input',
     value: toneColor(tone),
-    'aria-label': loc('Couleur personnalisée', 'Custom color'),
-    title: loc('Choisir une couleur libre', 'Pick a custom color'),
+    'aria-label': tp('crq.custom_color_aria'),
+    title: tp('crq.custom_color_tip'),
   });
   customColor.addEventListener('input', () => {
     choose(customColor.value);
@@ -71,8 +71,8 @@ function strokeControls() {
     type: 'button',
     text: '┄',
     'aria-pressed': 'false',
-    'aria-label': loc('Trait en pointillés', 'Dashed stroke'),
-    title: loc('Basculer trait continu / pointillés', 'Toggle solid / dashed stroke'),
+    'aria-label': tp('crq.dashed_aria'),
+    title: tp('crq.dashed_tip'),
     onclick: () => {
       dashed = !dashed;
       dashButton.classList.toggle('actif', dashed);

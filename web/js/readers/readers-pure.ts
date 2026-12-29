@@ -1,4 +1,5 @@
 import { tp } from '../i18n/i18n-pure.ts';
+import { compareText } from '../core/formats-pure.ts';
 import { attachmentName } from '../attachments/attachments-pure.ts';
 import {
   allByName, childrenByName, nodeText, readXmlPure,
@@ -221,7 +222,7 @@ export function filterAndSortTable(lines: SheetLine[] | null | undefined, search
       const notAvailable = cellCount(va);
       const count = cellCount(vb);
       if (!Number.isNaN(notAvailable) && !Number.isNaN(count)) return (notAvailable - count) * factor || (a.num - b.num);
-      return va.localeCompare(vb, 'fr', { numeric: true, sensitivity: 'base' }) * factor || (a.num - b.num);
+      return compareText(va, vb, { numeric: true, sensitivity: 'base' }) * factor || (a.num - b.num);
     });
   }
   return res;

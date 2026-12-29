@@ -65,7 +65,14 @@ function displaySegment(choose: (value: Display) => void, tagLabel: string, menu
     choose(btns[j].dataset.affichage as Display);
     btns[j].focus();
   });
-  return { el, mark };
+  const updateLabels = (label: string) => {
+    el.setAttribute('aria-label', label);
+    for (const [v, key] of DISPLAY_CHOICE) {
+      const b = btns.find((btn) => btn.dataset.affichage === v);
+      if (b) b.textContent = tp(key);
+    }
+  };
+  return { el, mark, updateLabels };
 }
 
 export function displayGroup() {
@@ -81,15 +88,26 @@ export function displayGroup() {
       setPreference(before);
     }
   }, tp('pieces.disp_label'), true);
+  const titleEl = h('span', { class: 'menu-theme-t', text: tp('pieces.disp_label') });
   const g = h('div', { class: 'menu-theme menu-affichage', role: 'group', 'aria-label': tp('pieces.disp_label'), hidden: true,
     title: tp('pieces.disp_tip') },
-  h('span', { class: 'menu-theme-t', text: tp('pieces.disp_label') }), seg.el);
+  titleEl, seg.el);
+  const updateLabels = () => {
+    const label = tp('pieces.disp_label');
+    g.setAttribute('aria-label', label);
+    g.title = tp('pieces.disp_tip');
+    titleEl.textContent = label;
+    seg.updateLabels(label);
+  };
   subscribers.add((v) => {
     if (v) seg.mark(v);
     g.hidden = !v;
   });
-  // Retry once navigation occurs if preference was read before session opened.
-  addEventListener('odea:navigation', () => { if (g.hidden) readPreference(); });
+  if (typeof addEventListener === 'function') {
+    addEventListener('odea:lang', updateLabels);
+    // Retry once navigation occurs if preference was read before session opened.
+    addEventListener('odea:navigation', () => { if (g.hidden) readPreference(); });
+  }
   readPreference();
   return g;
 }

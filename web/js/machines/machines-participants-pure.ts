@@ -1,4 +1,5 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
+import { compareText } from '../core/formats-pure.ts';
 
 export type InviteCard = {
   ref?: string;
@@ -68,8 +69,8 @@ export function inviteCards(rawOnes: InviteCard[] | null | undefined): InviteGro
     const da = a.repo ? 0 : 1;
     const db = b.repo ? 0 : 1;
     if (da !== db) return da - db;
-    return String(a.repo).localeCompare(String(b.repo), 'fr', { sensitivity: 'base' })
-      || String(a.title).localeCompare(String(b.title), 'fr', { sensitivity: 'base' });
+    return compareText(a.repo, b.repo, { sensitivity: 'base' })
+      || compareText(a.title, b.title, { sensitivity: 'base' });
   };
   const l = (rawOnes || []).filter((x) => x && x.ref);
   return {
@@ -125,7 +126,7 @@ export function repoIndex(offers: OfferRepos[] | null | undefined): { depots: Re
   }
   const repos: RepoEntry[] = [...byName.values()].map(({ listings: listingList, manquants: missing, aApprouver: toApprove, ...e }) =>
     ({ ...e, manquant: listingList > 0 && missing === listingList, a_approuver: toApprove }))
-    .sort((a, b) => String(a.nom).localeCompare(String(b.nom), 'fr', { sensitivity: 'base' }));
+    .sort((a, b) => compareText(a.nom, b.nom, { sensitivity: 'base' }));
   return { depots: repos, outils: tools };
 }
 

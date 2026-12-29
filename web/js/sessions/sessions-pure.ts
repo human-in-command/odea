@@ -1,4 +1,5 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
+import { compareText } from '../core/formats-pure.ts';
 import { isHibernatedSession } from './warm-hibernate-pure.ts';
 import { isHandingOverSession } from './handoff-pure.ts';
 import { contextPercent as pct } from './sessions-gauges-pure.ts';
@@ -125,7 +126,7 @@ export function machineFromPath(filePath: string|null|undefined): string|null {
     byHost.set(machineEntry, list);
   }
   return [...byHost.entries()]
-    .sort(([a], [b]) => Number(a === '') - Number(b === '') || a.localeCompare(b, 'fr'))
+    .sort(([a], [b]) => Number(a === '') - Number(b === '') || compareText(a, b))
     .map(([machineEntry, l]) => ({ cle: `poste:${machineEntry}`, titre: machineEntry || tp('ss.no_host'), lignes: l }));
 }
 
@@ -284,7 +285,7 @@ export function groupByRepo(sessions: SessionLine[]|null|undefined): Array<{depo
   }
   return [...g.entries()]
     .sort(([a, la], [b, lb]) => Number(a === null) - Number(b === null) || lb.length - la.length
-      || String(a).localeCompare(String(b), 'fr'))
+      || compareText(a, b))
     .map(([repo, l]) => ({ depot: repo, sessions: l }));
 }
 
@@ -299,7 +300,7 @@ export function countMachines(lines: SessionLine[]|null|undefined): Array<{machi
     const m = s.machine || '';
     g.set(m, (g.get(m) || 0) + 1);
   }
-  return [...g.entries()].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'fr'))
+  return [...g.entries()].sort(([a, x], [b, y]) => y - x || compareText(a, b))
     .map(([machineName, n]) => ({ machine: machineName, n }));
 }
 

@@ -3,7 +3,7 @@
   gap: 16px; min-height: 100dvh; padding: 20px; text-align: center; color: var(--muted);
 }
 .boot p { margin: 0; }
-html[lang="fr"] .boot [lang="en"], html[lang="en"] .boot [lang="fr"] { display: none; }
+html[lang="fr"] .boot [lang="en"], html:not([lang="fr"]) .boot [lang="fr"] { display: none; }
 .boot-failed { display: none; color: var(--text); }
 /* !important: animation delays the retry reveal without script; reduced-motion must not cancel it. */
 .boot-retry {

@@ -1,4 +1,4 @@
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { instanceParts } from '../core/formats-pure.ts';
 const PNG_KEY = 'odea:croquis';
 export const DEFAULT_CANVAS = [1080, 380];
@@ -15,26 +15,24 @@ export type TextObject = SketchStyle & { t: 'texte'; x: number; y: number };
 export type SketchObject = StrokeObject | ShapeObject | LineObject | TextObject;
 export type SketchScene = { v: number; toile: number[]; fond: string; objets: SketchObject[] };
 
-export const loc = (fr: string, en: string) => (currentAppLanguage() === 'en' ? en : fr);
-
 // Fixed theme-independent hex colors for sketch swatches and rendered strokes.
 export const TONES = [
   { id: 'blanc', get label() { return tp('crq.ton_white'); }, css: '#eceefa' },
   { id: 'violet', get label() { return tp('crq.ton_violet'); }, css: '#9d8cff' },
   { id: 'vert', get label() { return tp('crq.ton_green'); }, css: '#3ee6a8' },
   { id: 'corail', get label() { return tp('crq.ton_coral'); }, css: '#ff7189' },
-  { id: 'bleu', get label() { return loc('Bleu', 'Blue'); }, css: '#5cb8ff' },
-  { id: 'jaune', get label() { return loc('Jaune', 'Yellow'); }, css: '#ffd166' },
-  { id: 'orange', get label() { return loc('Orange', 'Orange'); }, css: '#ff9b54' },
-  { id: 'rose', get label() { return loc('Rose', 'Pink'); }, css: '#f472b6' },
-  { id: 'gris', get label() { return loc('Gris', 'Gray'); }, css: '#94a3b8' },
-  { id: 'noir', get label() { return loc('Encre', 'Ink'); }, css: '#181c28' },
+  { id: 'bleu', get label() { return tp('crq.ton_blue'); }, css: '#5cb8ff' },
+  { id: 'jaune', get label() { return tp('crq.ton_yellow'); }, css: '#ffd166' },
+  { id: 'orange', get label() { return tp('crq.ton_orange'); }, css: '#ff9b54' },
+  { id: 'rose', get label() { return tp('crq.ton_pink'); }, css: '#f472b6' },
+  { id: 'gris', get label() { return tp('crq.ton_gray'); }, css: '#94a3b8' },
+  { id: 'noir', get label() { return tp('crq.ton_ink'); }, css: '#181c28' },
 ];
 
 export const STROKE_WIDTHS = [
-  { id: 'f', get label() { return loc('Fin', 'Thin'); }, px: 1.8 },
-  { id: 'm', get label() { return loc('Moyen', 'Medium'); }, px: 2.8 },
-  { id: 'e', get label() { return loc('Épais', 'Thick'); }, px: 5.2 },
+  { id: 'f', get label() { return tp('crq.width_thin'); }, px: 1.8 },
+  { id: 'm', get label() { return tp('crq.width_medium'); }, px: 2.8 },
+  { id: 'e', get label() { return tp('crq.width_thick'); }, px: 5.2 },
 ];
 
 const HEX_COLOR = /^#[0-9a-f]{3,8}$/i;

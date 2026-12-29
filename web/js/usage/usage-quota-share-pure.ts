@@ -5,23 +5,22 @@ export type Apiv3QuotaEstimateState = import('../../../tests/front/types/api.gen
 export type Apiv3UsagePaidQuotaWindow = import('../../../tests/front/types/api.generated.js').Apiv3UsagePaidQuotaWindow;
 
 import { currentAppLanguage, normalizeLanguage, translate } from '../i18n/i18n-pure.ts';
-import { formatInteger, formatPercent, formatShortDayDateTime, formatTokensShort } from '../core/formats-pure.ts';
+import { formatFixedDecimal, formatInteger, formatPercent, formatShortDayDateTime, formatTokensShort } from '../core/formats-pure.ts';
 
-function langOf(lang?: string|null|undefined): 'fr'|'en' {
-  return normalizeLanguage(lang || currentAppLanguage()) || 'en';
+function langOf(lang?: string|null|undefined): string {
+  return normalizeLanguage(lang) || currentAppLanguage();
 }
 
-function msg(key: string, vars: Record<string, string|number>, lang: 'fr'|'en'): string {
+function msg(key: string, vars: Record<string, string|number>, lang: string): string {
   return translate(lang, key, vars);
 }
 
-function formatOneDecimal(n: number, lang: 'fr'|'en'): string {
-  const fixed = n.toFixed(1);
-  return lang === 'fr' ? fixed.replace('.', ',') : fixed;
+function formatOneDecimal(n: number, lang: string): string {
+  return formatFixedDecimal(n, 1, lang);
 }
 
-export function formatGaugeDelta(deltaPct: number|null|undefined, lang: 'fr'|'en'): string {
-  const l = lang;
+export function formatGaugeDelta(deltaPct: number|null|undefined, lang?: string|null): string {
+  const l = langOf(lang);
   if (deltaPct == null || !Number.isFinite(deltaPct)) return '';
   const n = formatOneDecimal(deltaPct, l);
   return msg('usage.quota_gauge_delta', { n }, l);

@@ -1,5 +1,5 @@
 import { foldCard, underRoot } from './machines-pure.ts';
-import { formatDateTime } from '../core/formats-pure.ts';
+import { compareText, formatDateTime } from '../core/formats-pure.ts';
 import type { Apiv3MachineOverview, Apiv3MachineRepository, DomainChoiceKind } from '../../../tests/front/types/api.generated.js';
 
 export interface MachineChoiceBody {
@@ -227,7 +227,7 @@ export function toolStates(p: { installations?: ToolInstall[] | null; inventory?
 
 export const repoWaits = (d: { declared?: boolean | null; checked?: boolean | null; state?: string | null; ignored?: boolean | null } | null | undefined): boolean => !!d && d.declared !== false && !d.checked && d.state !== 'excluded' && !d.ignored;
 
-const byText = (a: unknown, b: unknown): number => String(a).localeCompare(String(b), 'fr', { sensitivity: 'base' });
+const byText = (a: unknown, b: unknown): number => compareText(a, b, { sensitivity: 'base' });
 
 export function pendingActions(machines: MachineView[] | null | undefined, accountsById: unknown, enrollments: EnrollmentsDesk | null | undefined, unread: readonly string[] = []) {
   const out: PendingActionItem[] = [];

@@ -1743,3 +1743,61 @@ test('guardrail #2854: no screen reads a document state from line.answered', () 
     .flatMap((rel) => answeredReads(readText(path.join(JS_DIR, rel))).map((hit) => `${rel}: ${hit}`));
   assert.deepEqual(found, [], 'read reader.answered: the server computes the state of a document');
 });
+
+const DIRECT_LANG_PATTERNS = [
+  /(?:===|!==|==|!=)\s*['"](?:fr|en)(?:[-_][A-Za-z0-9]+)?['"]/g,
+  /['"](?:fr|en)(?:[-_][A-Za-z0-9]+)?['"]\s*(?:===|!==|==|!=)/g,
+  /(?:\|\||\?\?)\s*['"](?:fr|en)['"]/g,
+  /\.(?:localeCompare|toLocaleUpperCase|toLocaleLowerCase|toLocaleString)\s*\([^)\n]*['"](?:fr|en)(?:[-_][A-Za-z0-9]+)?['"]/g,
+  /\bnew\s+Intl\.(?:DateTimeFormat|NumberFormat|Collator|PluralRules|Segmenter)\s*\(\s*['"](?:fr|en)(?:[-_][A-Za-z0-9]+)?['"]/g,
+  /\[\s*['"](?:fr|en)['"]\s*\]/g,
+  /['"]fr['"]\s*\|\s*['"]en['"]|['"]en['"]\s*\|\s*['"]fr['"]/g,
+  /\/\^?(?:fr|en)(?:\\b|\b|[-_])[^/\n]*\/[gimsuy]*/g,
+];
+
+function directLanguageChecks(source) {
+  const cleaned = stripComments(source);
+  const hits = [];
+  for (const re of DIRECT_LANG_PATTERNS) {
+    for (const m of cleaned.matchAll(re)) hits.push(m[0]);
+  }
+  return hits;
+}
+
+test('guardrail #2850: no module outside web/js/i18n/ tests fr or en directly', () => {
+  const planted = [
+    "if (lang === 'fr') return 'oui';",
+    "const x = currentAppLanguage() === 'en' ? a : b;",
+    "const l = normalizeLanguage(lang) || 'en';",
+    "a.localeCompare(b, 'fr', { sensitivity: 'base' });",
+    "new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' });",
+    "function fmt(n: number, lang: 'fr' | 'en') {}",
+    "if (/^en/i.test(lang)) root.lang = 'en';",
+    "return LABELS['fr'];",
+  ];
+  for (const sample of planted) {
+    assert.ok(directLanguageChecks(sample).length > 0, `expected guardrail to catch: ${sample}`);
+  }
+  for (const clean of [
+    "// lang === 'fr' in comment is ignored",
+    "const loc = languageLocale();",
+    "return tp('menu.language');",
+    "compareText(a, b, { sensitivity: 'base' });",
+    "new Intl.DateTimeFormat(languageLocale(), { dateStyle: 'short' });",
+  ]) {
+    assert.deepEqual(directLanguageChecks(clean), [], `false positive on: ${clean}`);
+  }
+  const violations = OWN_JS_FILES
+    .filter((f) => !f.startsWith('js/i18n/') && !f.startsWith('pwa/'))
+    .flatMap((f) => directLanguageChecks(readText(path.join(WEB_DIR, f))).map((hit) => `web/${f}: ${hit}`));
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'no module outside web/js/i18n/ may branch on or hardcode fr/en language codes',
+      'read translations via i18n-pure.ts (tp/tn/translate/translatePlural) and locales/collation via formats-pure.ts',
+      'AGENT_GUIDES/interface-texts.md',
+    ),
+  );
+});

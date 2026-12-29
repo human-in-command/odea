@@ -1,5 +1,5 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { decimalMark } from '../core/formats-pure.ts';
+import { compareText, decimalMark } from '../core/formats-pure.ts';
 import { TOOLS } from '../core/tools.ts';
 
 import type {
@@ -195,7 +195,7 @@ export function topSummary(data: ActivityResponse | null | undefined, nowMs: num
   const l = flatten(data);
   const since = (s: ActivitySession) => secondsSince(s.activity && s.activity.since, nowMs) ?? -1;
   const sortBy = (a: ActivitySession, b: ActivitySession) => (tokensPerHour(b) ?? -1) - (tokensPerHour(a) ?? -1)
-    || since(b) - since(a) || nameOf(a).localeCompare(nameOf(b), 'fr');
+    || since(b) - since(a) || compareText(nameOf(a), nameOf(b));
   return {
     working: l.filter(sessionWorking).sort(sortBy),
     waiting: l.filter((s) => sessionActivityState(s) === 'waiting').sort(sortBy),

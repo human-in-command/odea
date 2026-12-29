@@ -1,4 +1,4 @@
-import { currentAppLanguage, tn } from '../i18n/i18n-pure.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
 
 export type AdmStorage = {
   getItem: ((k: string) => (string|null));
@@ -51,100 +51,6 @@ export type SanitizedOverview = {
   machines: Array<Record<string, unknown>>;
 };
 
-// Own EN/FR catalog to keep /admin isolated from the shared i18n bundle.
-const LABELS: Record<string, Record<string, string>> = {
-  en: {
-    'adm.title': 'Administration',
-    'adm.tab': 'Admin',
-    'adm.subtitle': 'Platform overview — fleet and accounts only, no private content',
-    'adm.health': 'System health',
-    'adm.users_orgs': 'Users & organizations',
-    'adm.machines': 'Machines & enrollments',
-    'adm.telemetry': 'Telemetry & feedback',
-    'adm.telemetry_p95': 'p95 latency {ms} ms',
-    'adm.health_version': 'Version',
-    'adm.health_db': 'Database',
-    'adm.health_sessions': 'Active sessions',
-    'adm.health_machines': 'Active machines',
-    'adm.health_pending': 'Pending enrollments',
-    'adm.db_ok': 'reachable',
-    'adm.db_ko': 'unreachable',
-    'adm.health_schema': 'Database schema',
-    'adm.schema_newer': 'newer than this server: {names}',
-    'adm.none': '—',
-    'adm.search_ph': 'Filter by login, name, machine…',
-    'adm.sort_created': 'oldest first',
-    'adm.sort_login': 'login',
-    'adm.sort_machines': 'machines',
-    'adm.sort_sessions': 'sessions',
-    'adm.user_admin': 'platform admin',
-    'adm.user_suspended': 'suspended',
-    'adm.user_machines': '{n} machine(s)',
-    'adm.user_sessions': '{n} open session(s)',
-    'adm.org_members': '{n} member(s) · {t} team(s)',
-    'adm.machine_online': 'online',
-    'adm.machine_offline': 'offline',
-    'adm.machine_retired': 'retired',
-    'adm.machine_seen': 'seen {quand}',
-    'adm.machine_never': 'never seen',
-    'adm.machines_all': 'all',
-    'adm.machines_online': 'online',
-    'adm.machines_retired': 'retired',
-    'adm.empty_users': 'No account yet.',
-    'adm.empty_orgs': 'No organization yet.',
-    'adm.empty_machines': 'No machine enrolled yet.',
-    'adm.switch_standard': 'Standard user view',
-    'adm.switch_standard_help': 'Hide the administration screens',
-    'adm.back_admin': 'Administration console',
-    'adm.back_admin_help': 'Platform overview, users, machines',
-  },
-  fr: {
-    'adm.title': 'Administration',
-    'adm.tab': 'Admin',
-    'adm.subtitle': 'Vue de la plateforme — la flotte et les comptes, rien de privé',
-    'adm.health': 'Santé du système',
-    'adm.users_orgs': 'Comptes et organisations',
-    'adm.machines': 'Machines et enrôlements',
-    'adm.telemetry': 'Télémétrie et retours',
-    'adm.telemetry_p95': 'latence p95 {ms} ms',
-    'adm.health_version': 'Version',
-    'adm.health_db': 'Base de données',
-    'adm.health_sessions': 'Sessions actives',
-    'adm.health_machines': 'Machines actives',
-    'adm.health_pending': 'Enrôlements en attente',
-    'adm.db_ok': 'joignable',
-    'adm.db_ko': 'injoignable',
-    'adm.health_schema': 'Schéma de la base',
-    'adm.schema_newer': 'plus récent que ce serveur : {names}',
-    'adm.none': '—',
-    'adm.search_ph': 'Filtrer par identifiant, nom, machine…',
-    'adm.sort_created': 'les plus anciens',
-    'adm.sort_login': 'identifiant',
-    'adm.sort_machines': 'machines',
-    'adm.sort_sessions': 'sessions',
-    'adm.user_admin': 'admin de la plateforme',
-    'adm.user_suspended': 'suspendu',
-    'adm.user_machines': '{n} machine(s)',
-    'adm.user_sessions': '{n} session(s) ouverte(s)',
-    'adm.org_members': '{n} membre(s) · {t} équipe(s)',
-    'adm.machine_online': 'en ligne',
-    'adm.machine_offline': 'hors ligne',
-    'adm.machine_retired': 'retirée',
-    'adm.machine_seen': 'vue {quand}',
-    'adm.machine_never': 'jamais vue',
-    'adm.machines_all': 'toutes',
-    'adm.machines_online': 'en ligne',
-    'adm.machines_retired': 'retirées',
-    'adm.empty_users': 'Aucun compte pour l’instant.',
-    'adm.empty_orgs': 'Aucune organisation pour l’instant.',
-    'adm.empty_machines': 'Aucune machine enrôlée pour l’instant.',
-    'adm.switch_standard': 'Vue utilisateur standard',
-    'adm.switch_standard_help': 'Masque les écrans d’administration',
-    'adm.back_admin': 'Console d’administration',
-    'adm.back_admin_help': 'Vue de la plateforme, comptes, machines',
-  },
-};
-
 export type AdmSystem = {
   version?: string|null;
   commit?: string|null;
@@ -179,17 +85,8 @@ export type AdmMachine = {
   last_seen_at?: string|null;
 };
 
-// Fallback to 'fr' before i18n.ts initializes.
-function admLang() {
-  return currentAppLanguage() === 'en' ? 'en' : 'fr';
-}
-
 export function admT(key: string, vars?: Record<string, string|number>|null): string {
-  let txt = (LABELS[admLang()] && LABELS[admLang()][key]) ?? LABELS.fr[key] ?? key;
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) txt = txt.replaceAll(`{${k}}`, String(v));
-  }
-  return txt;
+  return tp(key, vars || undefined);
 }
 
 export const VIEW_MODE_KEY = 'odea.admin_view_mode';

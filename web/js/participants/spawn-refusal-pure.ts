@@ -25,7 +25,6 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime } from '../core/formats-pure.ts';
 
 export function formatSpawnRefusalHeadline(d: RefusalData) {
-  const isEn = currentAppLanguage() === 'en';
   const failed = d.state === 'failed';
   const role = String(d.role || '').trim();
   const machine = String(d.machine || '').trim();
@@ -33,10 +32,10 @@ export function formatSpawnRefusalHeadline(d: RefusalData) {
   const model = String(d.model || '').trim();
   // A model already qualified by the tool's own provider (`opencode/muse…`) is not prefixed again.
   const toolModel = tool && model && !model.startsWith(`${tool}/`) ? `${tool}/${model}` : (model || tool);
-  let headline = isEn
-    ? (role ? `Spawn ${failed ? 'failed' : 'refused'} for "${role}"` : `Spawn ${failed ? 'failed' : 'refused'}`)
-    : `Lancement ${failed ? 'échoué' : 'refusé'}${role ? ` pour « ${role} »` : ''}`;
-  if (machine) headline += isEn ? ` on ${machine}` : ` sur ${machine}`;
+  let headline = role
+    ? tp(failed ? 'ev.spawn_failed_role' : 'ev.spawn_refused_role', { role })
+    : tp(failed ? 'ev.spawn_failed' : 'ev.spawn_refused');
+  if (machine) headline += tp('ev.spawn_on_machine', { machine });
   if (toolModel) headline += ` (${toolModel})`;
   return headline;
 }
@@ -112,13 +111,12 @@ export function chainRefusalList(d: { refusals?: unknown } | null | undefined) {
 }
 
 export function renderSpawnRefusal(d: RefusalData) {
-  const isEn = currentAppLanguage() === 'en';
   const headline = formatSpawnRefusalHeadline(d);
   let reason = failureReason(d);
   // A chain's final failure also lists what was refused before (#1007 B).
   const refusals = chainRefusalList(d);
   if (refusals) reason = reason ? `${reason}. ${tp('ev.chain_failures', { liste: refusals })}` : tp('ev.chain_failures', { liste: refusals });
-  const text = reason ? (isEn ? `${headline}: ${reason}` : `${headline} : ${reason}`) : headline;
+  const text = reason ? tp('ev.spawn_headline_reason', { headline, reason }) : headline;
   return { famille: 'echec', ton: 'warn', qui: null, texte: text };
 }
 

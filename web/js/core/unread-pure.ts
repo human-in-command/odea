@@ -29,7 +29,7 @@ const LABELS = Object.freeze({
 
 export function unreadSentence(parts: readonly string[] | null | undefined, lang: string | null | undefined = undefined): string | null {
   if (!parts || !parts.length) return null;
-  const l = normalizeLanguage(lang || currentAppLanguage()) || 'en';
+  const l = normalizeLanguage(lang) || currentAppLanguage();
   const named = [...new Set(parts.map((p) => LABELS[p] || 'unread.other'))];
   return translate(l, 'unread.notice').replace('{parts}', named.map((k) => translate(l, k)).join(', '));
 }

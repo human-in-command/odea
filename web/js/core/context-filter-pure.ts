@@ -42,14 +42,14 @@ export function unfilteredPath(path: string): string {
   return path + (path.includes('?') ? '&' : '?') + 'context=all';
 }
 
-const LABELS = {
-  en: { all: 'All', group: 'Space filter', tag_group: 'Project spaces', spaces_tag: 'Spaces' },
-  fr: { all: 'Tous', group: 'Filtre d’espace', tag_group: 'Espaces du projet', spaces_tag: 'Espaces' },
-};
-
 export function contextLabels(lang?: string | null) {
   const l = lang || currentAppLanguage();
-  return LABELS[l === 'en' ? 'en' : 'fr'];
+  return {
+    all: translate(l, 'ctx.all'),
+    group: translate(l, 'ctx.group'),
+    tag_group: translate(l, 'ctx.tag_group'),
+    spaces_tag: translate(l, 'ctx.spaces_tag'),
+  };
 }
 
 export function defaultFilter(): { mode: string } {

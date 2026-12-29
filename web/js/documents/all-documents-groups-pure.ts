@@ -1,5 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
+import { compareText } from '../core/formats-pure.ts';
 import { applyFilters, holdsWords } from '../core/filter-bar-pure.ts';
 import { readKind, documentSign, readerOf, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.ts';
 
@@ -190,7 +191,7 @@ export function groupUp(items: Array<DocItem | null | undefined> | null | undefi
   }
   const out = [...g.values()];
   if (group === 'date') out.sort((a, b) => (b.jour || '').localeCompare(a.jour || ''));
-  if (group === 'auteur') out.sort((a, b) => a.titre.localeCompare(b.titre, 'fr'));
+  if (group === 'auteur') out.sort((a, b) => compareText(a.titre, b.titre));
   if (group === 'tour') out.sort((a, b) => (a.rang ?? 0) - (b.rang ?? 0));
   return out;
 }

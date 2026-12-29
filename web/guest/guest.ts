@@ -1,7 +1,7 @@
 // Invite code stays in the URL fragment (#agp-...) until "Enter" is clicked so link previews
 // do not consume the single-use code (#1741).
 
-import { effectiveLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.ts';
+import { effectiveLanguage, languageLocale, loadLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.ts';
 import { forgetToken, storeToken, takeToken } from './guest-token-pure.ts';
 import { callAllowed, guestPageView } from './guest-page-pure.ts';
 import type { GuestRights } from './guest-page-pure.ts';
@@ -112,8 +112,8 @@ function online(text: string) {
   return frag;
 }
 
-let language = 'fr';
-let fmt = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+let language = '';
+let fmt: Intl.DateTimeFormat | null = null;
 
 async function chooseLanguage() {
   let server: string | null = null;
@@ -121,8 +121,9 @@ async function chooseLanguage() {
   let storage: Storage | null = null;
   try { storage = window.localStorage; } catch (e) {}
   language = effectiveLanguage(readLanguage(storage), navigator.language, server);
+  await loadLanguage(language);
   setAppLanguage(language);
-  fmt = new Intl.DateTimeFormat(language === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
+  fmt = new Intl.DateTimeFormat(languageLocale(language), { dateStyle: 'short', timeStyle: 'short' });
   document.documentElement.lang = language;
   for (const n of document.querySelectorAll<HTMLElement>('[data-i18n]')) n.textContent = tp(n.dataset.i18n!);
   for (const n of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('[data-i18n-ph]')) n.placeholder = tp(n.dataset.i18nPh!);
@@ -130,15 +131,19 @@ async function chooseLanguage() {
   for (const n of document.querySelectorAll<HTMLElement>('[data-i18n-title]')) n.title = tp(n.dataset.i18nTitle!);
 }
 
-// Translate access lifecycle lines client-side; French uses the server string directly.
 function systemText(m: GuestMessage) {
   const a = m.access;
-  if (!a || language === 'fr') return null;
+  if (!a) return null;
   if (!['code', 'entry', 'soon', 'extended'].includes(a.step)) return null;
   return tp(`guest.line_${a.step}`, { par: a.by || '', dans: a.in || '', quand: a.up_to || a.expires_on || '' });
 }
 
-const whenAt = (iso: string | undefined) => { try { return fmt.format(new Date(iso!)); } catch (e) { return iso || ''; } };
+const whenAt = (iso: string | undefined) => {
+  try {
+    const activeFmt = fmt || new Intl.DateTimeFormat(languageLocale(language), { dateStyle: 'short', timeStyle: 'short' });
+    return activeFmt.format(new Date(iso!));
+  } catch (e) { return iso || ''; }
+};
 
 function show(next: string) {
   section = next;

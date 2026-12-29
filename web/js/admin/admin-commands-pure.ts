@@ -6,95 +6,14 @@ export type SanitizedCommandWindow = {
   by_agent: Array<{agent_id: number, handle: string, uses: number, refused: number, errors: number}>;
 };
 
-import { currentAppLanguage } from '../i18n/i18n-pure.ts';
-
-const LABELS: Record<string, Record<string, string>> = {
-  en: {
-    'cmd.title': 'Agent commands',
-    'cmd.win_7d': '7 days',
-    'cmd.win_30d': '30 days',
-    'cmd.col_command': 'Command',
-    'cmd.col_agent': 'Agent',
-    'cmd.col_uses': 'Uses',
-    'cmd.col_failures': 'Failures',
-    'cmd.col_refused': 'Refusals',
-    'cmd.col_error': 'Most frequent error',
-    'cmd.col_p50': 'Usual time',
-    'cmd.col_p95': 'Slowest',
-    'cmd.tip_failures': 'Share of uses that did not work; refusals are not counted',
-    'cmd.tip_refused': 'Odea said no: a guardrail or a missing right',
-    'cmd.tip_p50': 'Half of the uses that worked took at most this long',
-    'cmd.tip_p95': '95 % of the uses that worked took at most this long',
-    'cmd.most_active': 'Most active',
-    'cmd.most_failing': 'Fail most often',
-    'cmd.most_failing_tip': 'At least {n} uses',
-    'cmd.no_failing': 'No agent fails.',
-    'cmd.empty': 'No command counted in the last {days} days.',
-    'cmd.unavailable': 'The use of commands is not available on this platform.',
-    'cmd.more': '+{n} more command(s)',
-    'cmd.unknown': 'unknown command',
-    'cmd.error_usage': 'mistyped',
-    'cmd.reason_unknown_command': 'unknown command',
-    'cmd.reason_unknown_option': 'unknown option',
-    'cmd.reason_option_without_value': 'option without its value',
-    'cmd.reason_option_unexpected_value': 'option takes no value',
-    'cmd.reason_option_repeated': 'option given twice',
-    'cmd.reason_option_required': 'required option missing',
-    'cmd.reason_argument_missing': 'argument missing',
-    'cmd.reason_argument_extra': 'too many arguments',
-    'cmd.reason_not_an_integer': 'not an integer',
-    'cmd.reason_not_positive': 'not a positive number',
-    'cmd.reason_not_a_choice': 'not one of the choices',
-    'cmd.reason_text_missing': 'text missing',
-  },
-  fr: {
-    'cmd.title': 'Commandes des agents',
-    'cmd.win_7d': '7 jours',
-    'cmd.win_30d': '30 jours',
-    'cmd.col_command': 'Commande',
-    'cmd.col_agent': 'Agent',
-    'cmd.col_uses': 'Usages',
-    'cmd.col_failures': 'Échecs',
-    'cmd.col_refused': 'Refus',
-    'cmd.col_error': 'Erreur fréquente',
-    'cmd.col_p50': 'Durée habituelle',
-    'cmd.col_p95': 'La plus lente',
-    'cmd.tip_failures': 'Part des usages qui n’ont pas marché ; les refus ne comptent pas',
-    'cmd.tip_refused': 'Odea a dit non : un garde-fou ou un droit manquant',
-    'cmd.tip_p50': 'La moitié des usages réussis ont pris au plus ce temps',
-    'cmd.tip_p95': '95 % des usages réussis ont pris au plus ce temps',
-    'cmd.most_active': 'Les plus actifs',
-    'cmd.most_failing': 'Échouent le plus souvent',
-    'cmd.most_failing_tip': 'À partir de {n} usages',
-    'cmd.no_failing': 'Aucun agent n’échoue.',
-    'cmd.empty': 'Aucune commande comptée sur les {days} derniers jours.',
-    'cmd.unavailable': 'Le relevé des commandes est indisponible sur cette plateforme.',
-    'cmd.more': '+{n} autre(s) commande(s)',
-    'cmd.unknown': 'commande inconnue',
-    'cmd.error_usage': 'mal écrite',
-    'cmd.reason_unknown_command': 'commande inconnue',
-    'cmd.reason_unknown_option': 'option inconnue',
-    'cmd.reason_option_without_value': 'option sans sa valeur',
-    'cmd.reason_option_unexpected_value': 'option qui ne prend pas de valeur',
-    'cmd.reason_option_repeated': 'option donnée deux fois',
-    'cmd.reason_option_required': 'option obligatoire absente',
-    'cmd.reason_argument_missing': 'argument manquant',
-    'cmd.reason_argument_extra': 'arguments en trop',
-    'cmd.reason_not_an_integer': 'pas un nombre entier',
-    'cmd.reason_not_positive': 'pas un nombre positif',
-    'cmd.reason_not_a_choice': 'hors des choix proposés',
-    'cmd.reason_text_missing': 'texte manquant',
-  },
-};
+import { tp } from '../i18n/i18n-pure.ts';
+import { decimalMark } from '../core/formats-pure.ts';
 
 // Suppress failure-rate tone below this count to avoid small-sample noise.
 export const MIN_USES_FOR_RATE = 20;
 
 export function commandsT(key: string, vars?: Record<string, string|number>|null): string {
-  const lang = currentAppLanguage() === 'en' ? 'en' : 'fr';
-  let txt = LABELS[lang][key] ?? LABELS.fr[key] ?? key;
-  for (const [k, v] of Object.entries(vars || {})) txt = txt.replaceAll(`{${k}}`, String(v));
-  return txt;
+  return tp(key, vars || undefined);
 }
 
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -160,7 +79,7 @@ export function sanitizeCommandUsage(payload: unknown): {window_7d: SanitizedCom
 
 const decimal = (n: number): string => {
   const txt = n < 10 ? String(Math.round(n * 10) / 10) : String(Math.round(n));
-  return currentAppLanguage() === 'en' ? txt : txt.replace('.', ',');
+  return decimalMark(txt);
 };
 
 export function formatMs(ms: number): string {

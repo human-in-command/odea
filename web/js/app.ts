@@ -27,7 +27,7 @@ import { startTelemetry } from './core/telemetry.ts';
 import { askMachines } from './machines/machines.ts';
 import { projectsTarget } from './projects/repositories-pure.ts';
 import { noMachine } from './shell/first-day-pure.ts';
-import { setLanguageServer } from './i18n/i18n.ts';
+import { initLanguage, setLanguageServer } from './i18n/i18n.ts';
 import { tp } from './i18n/i18n-pure.ts';
 import { forbidOpeningFile } from './attachments/attachments.ts';
 import { cutLesMedia } from './attachments/attachments-media.ts';
@@ -48,21 +48,13 @@ type AppUser = { platform_admin?: boolean; login?: string };
 const currentView = (): string | null => current;
 const openThreadId = (): number | null => threadId;
 
-let chromeApi: ReturnType<typeof initChrome>;
+let chromeApi: ReturnType<typeof initChrome> | null = null;
 const auth = initAuth({
   showApp: (user?: unknown, ready?: unknown) => showApp(user as AppUser | null | undefined, ready),
   stopPolling: () => stopPolling(),
   stopSse,
   closeMenu: () => { if (chromeApi) chromeApi.closeMenu(); },
 });
-chromeApi = initChrome({
-  lock: auth.lock,
-  onGuestArrival: (code: string, connected: null) => arrival(code, connected),
-});
-
-$$('.tab[data-view], .menu-item[data-view]').forEach((t) => t.addEventListener('click', () => {
-  navigate('/' + routeOfScreen(t.dataset.view));
-}));
 
 addEventListener('odea:navigation', () => { cutLesMedia(appEl); if (!appEl.hidden) route(); });
 addEventListener('popstate', () => { cutLesMedia(appEl); if (!appEl.hidden) route(); });
@@ -125,8 +117,10 @@ function route(ready?: unknown): void {
   document.documentElement.classList.toggle('frame-window', view === 'threads' && isWindowFrame(location.search));
   syncContextFilterView();
   $$('.tab, .menu-item[data-view]').forEach((t) => t.classList.toggle('on', t.dataset.view === view));
-  chromeApi.markMore(view);
-  chromeApi.closeMore();
+  if (chromeApi) {
+    chromeApi.markMore(view);
+    chromeApi.closeMore();
+  }
   $$('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + view));
   const openId = openThreadId();
   const layerRef = view === 'threads' && openId !== null ? refFromPath(shares) : null;
@@ -370,6 +364,14 @@ type StartAnswer = SessionAnswer & {
 };
 
 async function start(): Promise<void> {
+  await initLanguage();
+  chromeApi = initChrome({
+    lock: auth.lock,
+    onGuestArrival: (code: string, connected: null) => arrival(code, connected),
+  });
+  $$('.tab[data-view], .menu-item[data-view]').forEach((t) => t.addEventListener('click', () => {
+    navigate('/' + routeOfScreen(t.dataset.view));
+  }));
   const converti = pathFromHash(location.hash);
   if (converti !== null && location.pathname === '/') history.replaceState(null, '', converti);
   const invitationData = invitationCode();
@@ -377,7 +379,12 @@ async function start(): Promise<void> {
   try {
     s = await startUp(() => call('GET', '/api/v3/ui/session'),
       () => call('GET', '/api/v3/ui/for-you'),
-      invitationData === null ? (answer, ready) => showApp((answer as StartAnswer).user, ready) : null) as StartAnswer;
+      invitationData === null ? (answer, ready) => {
+        const a = answer as StartAnswer;
+        const launch = () => showApp(a.user, ready);
+        if (a.lang) void setLanguageServer(a.lang).then(launch, launch);
+        else launch();
+      } : null) as StartAnswer;
   } catch (e) {
     bootDone();
     auth.lock.hidden = false;
@@ -386,7 +393,7 @@ async function start(): Promise<void> {
   }
   // Keep #boot until people.js mounts for invitations so the page does not flash blank.
   if (invitationData === null) bootDone();
-  if (s.lang) setLanguageServer(s.lang);
+  if (s.lang) await setLanguageServer(s.lang);
   if (s.timezone) setInstanceTimeZone(s.timezone);
   auth.showPasskey(s.passkeys);
   if (!s.authenticated) auth.showLogin(s.login_required);

@@ -1,4 +1,5 @@
 import { tp } from '../i18n/i18n-pure.ts';
+import { compareText } from '../core/formats-pure.ts';
 import type { Apiv3LaunchRefusalDetails } from '../../../tests/front/types/api.generated.js';
 
 export type RepoIn = {
@@ -118,7 +119,7 @@ export function repoGroups(repos: RepoIn[] | null | undefined, roots: RootIn[] |
   }
   const relegated = (d: RepoIn) => d.declared === false && !d.missing;
   const sortBy = (a: RepoIn, b: RepoIn) => Number(relegated(a)) - Number(relegated(b))
-    || String(a.name).localeCompare(String(b.name), 'fr', { sensitivity: 'base' });
+    || compareText(a.name, b.name, { sensitivity: 'base' });
   const group = (root: RootIn | null, l: RepoIn[]): RepoGroup => {
     const ignored = (d: RepoIn) => !!d.ignored && !d.checked;
     const pendingWait = (d: RepoIn) => d.declared !== false && !d.checked;

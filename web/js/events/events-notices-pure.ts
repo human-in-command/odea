@@ -1,4 +1,5 @@
-import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
+import { tn, tp } from '../i18n/i18n-pure.ts';
+import { languageLocale } from '../core/formats-pure.ts';
 import { dateTime } from '../wakeups/wakeups-display-pure.ts';
 import { actorName, awaitingDelivery, readableName, sessionName } from './events-shared-pure.ts';
 import type { EventPayload, EventRendering, ThreadLine } from './events-shared-pure.ts';
@@ -73,8 +74,8 @@ export const NOTICE_RENDERERS = {
     if (!at || Number.isNaN(at.getTime())) {
       return { famille: 'question', ton: null, qui: null, texte: first.content || '' };
     }
-    const when = at.toLocaleString(currentAppLanguage() === 'en' ? 'en-GB' : 'fr-FR',
-      { dateStyle: 'short', timeStyle: 'short' });
+    const when = at.toLocaleString(languageLocale(),
+      { dateStyle: 'short', timeStyle: 'short' }).replace(/\u202f|\u00a0/g, ' ');
     return { famille: 'question', ton: null, qui: null, texte: tp('ev.question_reminder', { quand: when }) };
   },
   question_closed: (d: EventDataOf<'question_closed'>) => {

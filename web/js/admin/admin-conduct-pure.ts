@@ -4,105 +4,18 @@ export type ConductTotals = import('../../../tests/front/types/api.generated.js'
 export type ConductRuleStats = import('../../../tests/front/types/api.generated.js').DomainConductRuleStats;
 export type ConductAgentStats = import('../../../tests/front/types/api.generated.js').DomainConductAgentStats;
 
-import { currentAppLanguage } from '../i18n/i18n-pure.ts';
-
-const CONDUCT_LABELS: Record<string, Record<string, string>> = {
-  en: {
-    'cond.title': 'Discipline and guardrails',
-    'cond.win_7d': '7 days',
-    'cond.win_30d': '30 days',
-    'cond.reminded': 'Reminded',
-    'cond.followed': 'Followed',
-    'cond.ignored': 'Ignored',
-    'cond.blocked': 'Blocked',
-    'cond.follow_rate': 'Follow rate',
-    'cond.by_rule': 'By rule',
-    'cond.by_agent': 'By agent',
-    'cond.col_rule': 'Rule',
-    'cond.col_agent': 'Agent',
-    'cond.col_reminded': 'Rem.',
-    'cond.col_followed': 'Fol.',
-    'cond.col_ignored': 'Ign.',
-    'cond.col_blocked': 'Blk.',
-    'cond.col_rate': 'Rate',
-    'cond.none': '—',
-    'cond.empty': 'No conduct events in the last {days} days.',
-    'cond.unavailable': 'Conduct telemetry is not available on this platform.',
-    'cond.more_agents': '+{n} more agent(s)',
-    'cond.rule.goal_stale': 'Stale thread goal',
-    'cond.rule.too_long': 'Long message without summary',
-    'cond.rule.question_too_thin': 'Thin human question',
-    'cond.rule.open_question': 'Open question without options',
-    'cond.rule.journal': 'Consecutive messages (diary)',
-    'cond.rule.burst': 'Rapid message burst',
-    'cond.rule.volatile_goal': 'Volatile thread goal',
-    'cond.rule.handoff_missing_sections': 'Incomplete handoff note',
-    'cond.rule.not_received': 'Write with unread messages',
-    'cond.rule.question_already_open': 'Question already open',
-    'cond.rule.self_contained_confirmation_required': 'Self-contained confirmation',
-    'cond.rule.journal_refused': 'Diary threshold refused',
-    'cond.rule.pending_requests': 'Close with open requests',
-    'cond.rule.confirmation_required': 'Confirmation required',
-  },
-  fr: {
-    'cond.title': 'Discipline et garde-fous',
-    'cond.win_7d': '7 jours',
-    'cond.win_30d': '30 jours',
-    'cond.reminded': 'Émis',
-    'cond.followed': 'Suivis',
-    'cond.ignored': 'Ignorés',
-    'cond.blocked': 'Bloqués',
-    'cond.follow_rate': 'Taux suivi',
-    'cond.by_rule': 'Par règle',
-    'cond.by_agent': 'Par agent',
-    'cond.col_rule': 'Règle',
-    'cond.col_agent': 'Agent',
-    'cond.col_reminded': 'Émis',
-    'cond.col_followed': 'Suiv.',
-    'cond.col_ignored': 'Ign.',
-    'cond.col_blocked': 'Bloq.',
-    'cond.col_rate': 'Taux',
-    'cond.none': '—',
-    'cond.empty': 'Aucun évènement de conduite sur les {days} derniers jours.',
-    'cond.unavailable': 'Le relevé de conduite est indisponible sur cette plateforme.',
-    'cond.more_agents': '+{n} autre(s) agent(s)',
-    'cond.rule.goal_stale': 'But du fil ancien',
-    'cond.rule.too_long': 'Message long sans résumé',
-    'cond.rule.question_too_thin': 'Question humaine trop courte',
-    'cond.rule.open_question': 'Question ouverte sans options',
-    'cond.rule.journal': 'Messages à la suite (journal)',
-    'cond.rule.burst': 'Rafale de messages',
-    'cond.rule.volatile_goal': 'But du fil volatil',
-    'cond.rule.handoff_missing_sections': 'Note de passation incomplète',
-    'cond.rule.not_received': 'Écriture sans réception',
-    'cond.rule.question_already_open': 'Question déjà ouverte',
-    'cond.rule.self_contained_confirmation_required': 'Confirmation autonome',
-    'cond.rule.journal_refused': 'Refus seuil journal',
-    'cond.rule.pending_requests': 'Clôture avec demandes ouvertes',
-    'cond.rule.confirmation_required': 'Confirmation requise',
-  },
-};
-
-// Fallback to 'fr' before i18n.ts initializes.
-function conductLang(): 'en'|'fr' {
-  return currentAppLanguage() === 'en' ? 'en' : 'fr';
-}
+import { tp } from '../i18n/i18n-pure.ts';
 
 export function conductT(key: string, vars?: Record<string, string|number>|null): string {
-  const lang = conductLang();
-  let txt = (CONDUCT_LABELS[lang] && CONDUCT_LABELS[lang][key]) ?? CONDUCT_LABELS.fr[key] ?? key;
-  if (vars) {
-    for (const [k, v] of Object.entries(vars)) txt = txt.replaceAll(`{${k}}`, String(v));
-  }
-  return txt;
+  return tp(key, vars || undefined);
 }
 
 export function conductRuleLabel(rule: string|null|undefined): string {
   const slug = String(rule || '').trim();
   if (!slug) return conductT('cond.none');
   const key = 'cond.rule.' + slug;
-  const lang = conductLang();
-  return (CONDUCT_LABELS[lang] && CONDUCT_LABELS[lang][key]) ?? CONDUCT_LABELS.fr[key] ?? slug;
+  const translated = tp(key);
+  return translated === key ? slug : translated;
 }
 
 /** Untrusted input, read field by field and never trusted. */

@@ -2,7 +2,7 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { h } from '../core/core.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import {
-  extractPngChunk, injectPngChunk, loc, sketchName, normalizeScene, DEFAULT_CANVAS,
+  extractPngChunk, injectPngChunk, sketchName, normalizeScene, DEFAULT_CANVAS,
 } from './sketch-pure.ts';
 import type { SketchObject } from './sketch-pure.ts';
 import { createBoard } from './sketch-board-pure.ts';
@@ -26,7 +26,7 @@ function boardControls() {
   return {
     counter: h('span', { class: 'crq-compteur' }),
     undo: h('button', { class: 'sk-tool', type: 'button', text: tp('crq.undo'), title: tp('crq.undo_tip') }),
-    redo: h('button', { class: 'sk-tool', type: 'button', text: loc('↷ Rétablir', '↷ Redo'), title: loc('Rétablir le geste annulé (Ctrl + Y)', 'Redo undone stroke (Ctrl + Y)') }),
+    redo: h('button', { class: 'sk-tool', type: 'button', text: tp('crq.redo'), title: tp('crq.redo_tip') }),
     clear: h('button', { class: 'sk-tool', type: 'button', text: tp('crq.clear'), title: tp('crq.clear_tip') }),
     backgroundInput: h('input', { type: 'file', accept: 'image/*', hidden: true }),
     background: h('button', { class: 'sk-tool', type: 'button', text: tp('crq.bg'), title: tp('crq.bg_tip') }),
