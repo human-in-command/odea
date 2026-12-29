@@ -44,6 +44,11 @@ func (h *Handler) handleListBlockVersions(w http.ResponseWriter, r *http.Request
 		httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("list block versions %d: %w", blockID, err))
 		return
 	}
+	authors := make([]*domain.ActorIdentity, len(versions))
+	for i := range versions {
+		authors[i] = &versions[i].Author
+	}
+	httpx.MaskActorIdentitiesForViewer(r.Context(), h.deps.Reads, actor.UserID, authors...)
 	items := make([]blockVersionItem, 0, len(versions))
 	for _, v := range versions {
 		items = append(items, blockVersionItem{
@@ -107,6 +112,7 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	httpx.MaskBlockIdentitiesForViewer(r.Context(), h.deps.Reads, actor.UserID, &blk)
 	blocks := []BlockResponse{BlockToJSON(blk)}
 	h.EnrichBlocksWithPreviousVerdicts(r.Context(), blocks)
 	warnings, seesNow, err := h.deckWriteFeedback(r.Context(), actor, threadID, blk.DeckID)
@@ -165,7 +171,7 @@ func (h *Handler) setBlockStatus(w http.ResponseWriter, r *http.Request) (blockC
 		return none, deckGesture{}, false
 	}
 	gesture := deckGesture{threadID: threadID, deckID: blk.DeckID, round: round}
-	httpx.MaskActorIdentitiesForViewer(r.Context(), h.deps.Reads, actor.UserID, &blk.Claim.Writer)
+	httpx.MaskBlockIdentitiesForViewer(r.Context(), h.deps.Reads, actor.UserID, &blk)
 	return blockChangedResponse{Block: BlockToJSON(blk), Woken: woken}, gesture, true
 }
 
@@ -177,7 +183,7 @@ func (h *Handler) loadBlockJSON(ctx context.Context, actor domain.Actor, threadI
 	if err != nil {
 		return BlockResponse{}, err
 	}
-	httpx.MaskActorIdentitiesForViewer(ctx, h.deps.Reads, actor.UserID, &b.Claim.Writer)
+	httpx.MaskBlockIdentitiesForViewer(ctx, h.deps.Reads, actor.UserID, &b)
 	blocks := []BlockResponse{BlockToJSON(b)}
 	h.EnrichBlocksWithPreviousVerdicts(ctx, blocks)
 	return blocks[0], nil

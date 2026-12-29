@@ -157,6 +157,7 @@ func (h *Handler) handleReplaceDocumentVersion(w http.ResponseWriter, r *http.Re
 		}
 		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, msgID, domain.MessageKindSystem)
 	}
+	h.maskDocumentForViewer(r.Context(), actor.UserID, &res.Document)
 	payload := documentReplaceResponse{
 		DocumentResponse: DocumentToJSON(res.Document, true),
 		Unchanged:        res.Unchanged,

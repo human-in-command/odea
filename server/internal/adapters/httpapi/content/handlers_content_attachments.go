@@ -294,6 +294,7 @@ func (h *Handler) handleListAttachments(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	h.maskAttachmentsForViewer(r.Context(), actor.UserID, list)
 	items := make([]attachmentResponse, 0, len(list))
 	for _, att := range list {
 		item := AttachmentToJSON(att)

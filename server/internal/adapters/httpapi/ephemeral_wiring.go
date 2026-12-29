@@ -88,8 +88,8 @@ func (a uiContentAdapter) GetDeckBlocks(ctx context.Context, actor domain.Actor,
 		return nil, false
 	}
 	blocks := make([]httpx.BlockResponse, 0, len(deck.Blocks))
+	httpx.MaskDeckIdentitiesForViewer(ctx, a.reads, actor.UserID, &deck)
 	for _, b := range deck.Blocks {
-		httpx.MaskActorIdentitiesForViewer(ctx, a.reads, actor.UserID, &b.Claim.Writer)
 		blocks = append(blocks, contenthttp.BlockToJSON(b))
 	}
 	contenthttp.EnrichBlocksWithPreviousVerdicts(ctx, a.svc, blocks)
