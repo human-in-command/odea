@@ -13,7 +13,7 @@ func TestFeedbackSubmitWithDetailAndOptions(t *testing.T) {
 	g := testOps(t, func(method, path string, body any) (any, error) {
 		gotMethod = method
 		gotPath = path
-		gotBody, _ = body.(*pyjson.Object)
+		gotBody = asBody(body)
 		return pyjson.O(
 			"id", int64(19),
 			"category", "friction",
@@ -53,7 +53,7 @@ func TestFeedbackSubmitWithDetailAndOptions(t *testing.T) {
 func TestFeedbackSubmitMinimalWithoutStdin(t *testing.T) {
 	var gotBody *pyjson.Object
 	g := testOps(t, func(method, path string, body any) (any, error) {
-		gotBody, _ = body.(*pyjson.Object)
+		gotBody = asBody(body)
 		return pyjson.O(
 			"id", int64(20),
 			"category", "bug",

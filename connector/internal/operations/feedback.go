@@ -13,7 +13,7 @@ type feedbackRequestBody struct {
 	Title    string `json:"title"`
 	Detail   string `json:"detail,omitempty"`
 	Command  string `json:"command,omitempty"`
-	ThreadID any    `json:"thread_id,omitempty"`
+	ThreadID *int64 `json:"thread_id,omitempty"`
 }
 
 // feedback submits structured agent or operator feedback to POST /api/v3/feedback.
@@ -45,12 +45,11 @@ func (g *Operations) feedback(a A, text *string) (Output, error) {
 	if cmd := strings.TrimSpace(a.String("command")); cmd != "" {
 		body.Command = cmd
 	}
-	if a.Any("thread") != nil {
-		body.ThreadID = a.Any("thread")
+	if id, ok := a.Int64("thread"); ok {
+		body.ThreadID = &id
 	}
 
-	var resp apiv3.AgentFeedback
-	raw, err := g.sendRuntime("POST", "/api/v3/feedback", body, &resp)
+	resp, raw, err := answeredRuntime[apiv3.AgentFeedback](g, "POST", "/api/v3/feedback", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -58,7 +57,7 @@ func (g *Operations) feedback(a A, text *string) (Output, error) {
 	if resp.ID > 0 {
 		id = strconv.FormatInt(resp.ID, 10)
 	} else {
-		id = rawStringField(rawBytesOf(raw), "id")
+		id = rawStringField(raw, "id")
 	}
 	cat := resp.Category
 	if cat == "" {

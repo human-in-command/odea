@@ -172,7 +172,7 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 		body.Summary = summary
 	}
 
-	rawResp, err := g.callTyped("POST", "/api/v3/sessions/me/deliver", body)
+	res, raw, err := answered[apiv3.DeliverTaskResponse](g, "POST", "/api/v3/sessions/me/deliver", body)
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == http.StatusConflict {
@@ -180,11 +180,6 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 		}
 		return Output{}, err
 	}
-	res, raw, err := decodeMessagingReply[apiv3.DeliverTaskResponse](rawResp)
-	if err != nil {
-		return Output{}, err
-	}
-
 	status := string(res.Status)
 	if status == "" {
 		status = "delivered"

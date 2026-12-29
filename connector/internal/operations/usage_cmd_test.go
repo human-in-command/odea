@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -23,6 +24,7 @@ func fakeDirectOperations(t *testing.T, rep any, err error) (*Operations, *[]see
 		seen = append(seen, seenCall{method: method, path: path})
 		return rep, err
 	}, &local.Identification{SessionID: 99, Code: "r46cf"}, g)
+	ops.raw = rawOf(ops.call)
 	return ops, &seen
 }
 
@@ -361,6 +363,11 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				seenPaths = append(seenPaths, path)
 				return nil, api.DecodeRefusal(404, []byte(`{"error":"session_not_found","message":"Session not found."}`))
 			},
+		}
+		sv.APIRaw = func(_, method, path string, body any, session int64) (json.RawMessage, error) {
+			return rawOf(func(method, path string, body any) (any, error) {
+				return sv.API(method, path, body, session)
+			})(method, path, body)
 		}
 		rep := callHandle(t, sv, wireRequest{
 			V:       int64(g.Protocol),

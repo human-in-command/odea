@@ -37,12 +37,8 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 		ForHuman:   true,
 		TTLMinutes: ttlMinutes,
 	}
-	r, err := g.callTyped("POST", "/api/v3/threads/"+a.String("thread")+"/secrets", body)
+	res, raw, err := answered[apiv3.EntrustHumanSecretResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/secrets", body)
 	if err != nil {
-		return Output{}, err
-	}
-	var res apiv3.EntrustHumanSecretResponse
-	if err := decodeContentValue(rawBytesOf(r), &res); err != nil {
 		return Output{}, err
 	}
 	label := res.Label
@@ -54,5 +50,5 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 		ttl = strconv.Itoa(res.TTLMinutes)
 	}
 	line := fmt.Sprintf("ok secret #%d %q entrusted for human · thread %s · expires in %s min", res.ID, label, a.String("thread"), ttl)
-	return Output{Text: line, Raw: rawOrEmpty(r)}, nil
+	return Output{Text: line, Raw: raw}, nil
 }

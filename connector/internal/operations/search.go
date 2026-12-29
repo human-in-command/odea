@@ -34,7 +34,7 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 	if n, ok := a.Int64("count"); ok {
 		params = append(params, Param{"limit", n})
 	}
-	r, raw, err := getMessagingTyped[apiv3.MemorySearchResponse](g, apiv3.MemorySearchPath+Q(params...))
+	r, raw, err := answered[apiv3.MemorySearchResponse](g, "GET", apiv3.MemorySearchPath+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -85,7 +85,7 @@ func matchCount(n int) string {
 
 // recall (recall): the recall text of a thread as the server serves it.
 func (g *Operations) recall(a A, _ *string) (Output, error) {
-	r, raw, err := getMessagingTyped[apiv3.MemoryRecallResponse](g, "/api/v3/threads/"+a.String("thread")+"/recall")
+	r, raw, err := answered[apiv3.MemoryRecallResponse](g, "GET", "/api/v3/threads/"+a.String("thread")+"/recall", nil)
 	if err != nil {
 		return Output{}, err
 	}

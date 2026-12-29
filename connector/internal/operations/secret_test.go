@@ -15,7 +15,7 @@ func TestSecretEntrustDefaultTTL(t *testing.T) {
 	g := testOps(t, func(method, path string, body any) (any, error) {
 		gotMethod = method
 		gotPath = path
-		gotBody, _ = body.(*pyjson.Object)
+		gotBody = asBody(body)
 		return pyjson.O(
 			"id", int64(42),
 			"thread_id", int64(35),
@@ -52,7 +52,7 @@ func TestSecretEntrustCustomTTL(t *testing.T) {
 	const secretValue = "temp-db-pass-9876"
 	var gotBody *pyjson.Object
 	g := testOps(t, func(method, path string, body any) (any, error) {
-		gotBody, _ = body.(*pyjson.Object)
+		gotBody = asBody(body)
 		return pyjson.O(
 			"id", int64(77),
 			"thread_id", int64(12),
