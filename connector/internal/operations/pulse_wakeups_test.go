@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -54,6 +55,7 @@ func TestPulseScheduledWakeupsFormatting(t *testing.T) {
 			gotPath = path
 			return payload, nil
 		}, &local.Identification{SessionID: 1}, nil)
+		ops.raw = rawOf(ops.call)
 
 		out, err := ops.pulse(A{"thread": grammar.Int64(12)}, nil)
 		if err != nil {
@@ -73,7 +75,7 @@ func TestPulseScheduledWakeupsFormatting(t *testing.T) {
 		if out.Text != want {
 			t.Errorf("pulse output:\ngot:\n%s\n\nwant:\n%s", out.Text, want)
 		}
-		if out.Raw != payload {
+		if want := asBody(out.Raw); !reflect.DeepEqual(want, asBody(payload)) {
 			t.Errorf("expected raw payload to be preserved for --json")
 		}
 	})
@@ -83,6 +85,7 @@ func TestPulseScheduledWakeupsFormatting(t *testing.T) {
 		ops := NewOnes(func(method, path string, body any) (any, error) {
 			return payload, nil
 		}, &local.Identification{SessionID: 1}, nil)
+		ops.raw = rawOf(ops.call)
 		out, err := ops.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)

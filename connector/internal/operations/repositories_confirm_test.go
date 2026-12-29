@@ -22,8 +22,8 @@ func TestProjectsPresenceSendsTheConfirmation(t *testing.T) {
 				case method == "GET" && strings.HasPrefix(path, "/api/v3/projects/by-name"):
 					return pyjson.O("id", int64(7), "display_name", "alpha"), nil
 				case method == "PUT" && path == "/api/v3/projects/7/presences/box":
-					obj, ok := body.(*pyjson.Object)
-					if !ok {
+					obj := asBody(body)
+					if obj == nil {
 						t.Fatalf("body is %T", body)
 					}
 					sent = wireBody{}

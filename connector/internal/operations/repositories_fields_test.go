@@ -222,7 +222,7 @@ func TestProjectsSheetCheckAcceptsEveryKnownField(t *testing.T) {
 			return project, nil
 		case method == "POST" && strings.HasSuffix(path, "/sheet/check"):
 			writes++
-			sent = pyjson.Obj(body)
+			sent = asBody(body)
 			return pyjson.O("ok", true), nil
 		default:
 			t.Fatalf("unexpected call: %s %s", method, path)

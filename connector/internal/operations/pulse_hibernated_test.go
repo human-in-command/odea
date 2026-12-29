@@ -24,6 +24,7 @@ func TestPulseHibernatedLabel(t *testing.T) {
 	g := NewOnes(func(method, path string, body any) (any, error) {
 		return payload, nil
 	}, &local.Identification{SessionID: 1}, nil)
+	g.raw = rawOf(g.call)
 
 	out, err := g.pulse(A{}, nil)
 	if err != nil {

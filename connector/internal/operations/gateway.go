@@ -132,56 +132,53 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			// the whole history, or since they entered (Odea's default, the safest).
 			History: a.String("history") == "all",
 		}
-		rawResp, err := g.callTyped("POST", base, body)
+		raw, err := g.sendTyped("POST", base, body, nil)
 		if err != nil {
 			return Output{}, err
 		}
-		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
+		if isGatewayProposalRaw(raw) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
+			if err := decodeContentValue(raw, &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
+		if err := decodeContentValue(raw, &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok gateway created — share through another channel (single use)\n" + withSend(r), Raw: raw}, nil
 	case a.String("revoke") != "":
-		rawResp, err := g.call("POST", base+"/"+a.String("revoke")+"/revoke", nil)
+		raw, err := g.sendTyped("POST", base+"/"+a.String("revoke")+"/revoke", nil, nil)
 		if err != nil {
 			return Output{}, err
 		}
-		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
+		if isGatewayProposalRaw(raw) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
+			if err := decodeContentValue(raw, &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway revocation proposed — waiting for operator approval\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
+		if err := decodeContentValue(raw, &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok revoked\n" + gatewayLine(r), Raw: raw}, nil
 	case a.String("extend") != "":
-		rawResp, err := g.callTyped("POST", base+"/"+a.String("extend")+"/extend", gatewayExtendRequest{DurationH: duration})
+		raw, err := g.sendTyped("POST", base+"/"+a.String("extend")+"/extend", gatewayExtendRequest{DurationH: duration}, nil)
 		if err != nil {
 			return Output{}, err
 		}
-		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
+		if isGatewayProposalRaw(raw) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
+			if err := decodeContentValue(raw, &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway extension proposed — waiting for operator approval\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
+		if err := decodeContentValue(raw, &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok access extended (same code, same token)\n" + gatewayLine(r), Raw: raw}, nil
@@ -191,33 +188,28 @@ func (g *Operations) gateway(a A, _ *string) (Output, error) {
 			hist := h == "all" || h == "tout"
 			body.History = &hist
 		}
-		rawResp, err := g.callTyped("POST", base+"/"+a.String("rearm")+"/rearm", body)
+		raw, err := g.sendTyped("POST", base+"/"+a.String("rearm")+"/rearm", body, nil)
 		if err != nil {
 			return Output{}, err
 		}
-		raw := rawOrEmpty(rawResp)
-		if isGatewayProposalRaw(rawBytesOf(rawResp)) {
+		if isGatewayProposalRaw(raw) {
 			var p apiv3.GatewayProposalResponse
-			if err := decodeContentValue(rawBytesOf(rawResp), &p); err != nil {
+			if err := decodeContentValue(raw, &p); err != nil {
 				return Output{}, err
 			}
 			return Output{Text: "ok gateway rearm proposed — waiting for operator approval (nothing to share yet)\n" + proposalLine(p), Raw: raw}, nil
 		}
 		var r apiv3.GatewayResponse
-		if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
+		if err := decodeContentValue(raw, &r); err != nil {
 			return Output{}, err
 		}
 		return Output{Text: "ok new code (previous access ends)\n" + withSend(r), Raw: raw}, nil
 	}
-	rawResp, err := g.call("GET", base, nil)
+	var r apiv3.GatewayListResponse
+	raw, err := g.getTyped(base, &r)
 	if err != nil {
 		return Output{}, err
 	}
-	var r apiv3.GatewayListResponse
-	if err := decodeContentValue(rawBytesOf(rawResp), &r); err != nil {
-		return Output{}, err
-	}
-	raw := rawOrEmpty(rawResp)
 	if a.String("doc") != "" {
 		for _, p := range r.Gateways {
 			if strconv.FormatInt(p.ID, 10) == a.String("doc") {

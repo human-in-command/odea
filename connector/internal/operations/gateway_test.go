@@ -123,7 +123,7 @@ func TestGateway(t *testing.T) {
 			t.Errorf("%s : appels %+v", c.name, *seenSet)
 		}
 		if c.name == "create-mode-and-extended-duration" {
-			body := pyjson.Obj((*seenSet)[0].body)
+			body := asBody((*seenSet)[0].body)
 			if pyjson.Str(body.Get("permissions")) != "read_ask" {
 				t.Errorf("expected permissions=read_ask in POST body, got %v", body)
 			}
@@ -136,7 +136,7 @@ func TestGateway(t *testing.T) {
 			}
 		}
 		if c.name == "extend-extended-duration" {
-			body := pyjson.Obj((*seenSet)[0].body)
+			body := asBody((*seenSet)[0].body)
 			dur := pyjson.Str(body.Get("duration_h"))
 			if dur == "None" {
 				dur = pyjson.Str(body.Get("duree_h"))

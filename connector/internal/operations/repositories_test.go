@@ -122,7 +122,7 @@ func TestProjectsEditRenames(t *testing.T) {
 			return pyjson.O("id", int64(7), "display_name", "tools/alpha", "current_version", int64(2),
 				"sheet", pyjson.O("title", "Alpha", "mission", "Does things.")), nil
 		case "PUT /api/v3/projects/7/sheet":
-			sent = pyjson.Obj(body)
+			sent = asBody(body)
 			return pyjson.O("id", int64(7), "display_name", "tools/beta", "current_version", int64(3)), nil
 		}
 		t.Fatalf("unexpected call: %s %s", method, path)
