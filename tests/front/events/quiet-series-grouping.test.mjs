@@ -69,7 +69,7 @@ test('one handoff in two lines (launch_requested + takeover with same handoff_id
   const items = groupEventSeries(merged);
   assert.equal(items.length, 1);
   assert.equal(items[0].kind, 'series');
-  assert.deepEqual(items[0].icons, ['arrivee']);
+  assert.deepEqual(items[0].icons, ['handoff_relais']);
   assert.equal(items[0].repeatCount, 0);
   assert.equal(items[0].lastCreatedAt, '2026-12-29T21:31:05Z');
   assert.deepEqual(items[0].memberIds, [10, 11]);
@@ -90,7 +90,7 @@ test('interleaved parallel handoffs and note_deposited merge cleanly into one se
   const items = groupEventSeries(merged);
   assert.equal(items.length, 1);
   assert.equal(items[0].kind, 'series');
-  assert.deepEqual(items[0].icons, ['fil', 'arrivee']);
+  assert.deepEqual(items[0].icons, ['handoff_note', 'handoff_relais']);
   assert.equal(items[0].entries.length, 3);
 });
 
@@ -105,7 +105,7 @@ test('series of 5 handoffs groups into one line with repeatCount 5 and last time
   const items = groupEventSeries(mergeEvents(msgs));
   assert.equal(items.length, 1);
   assert.equal(items[0].kind, 'series');
-  assert.deepEqual(items[0].icons, ['arrivee']);
+  assert.deepEqual(items[0].icons, ['handoff_relais']);
   assert.equal(items[0].repeatCount, 5);
   assert.equal(items[0].lastCreatedAt, '2026-12-29T22:18:05Z');
 });
@@ -119,7 +119,7 @@ test('series mixing handoff, settled document, and feedback keeps icon order wit
   const items = groupEventSeries(mergeEvents([m1, m2, m3, m4]), (m) => (m.id === 3 ? { settled: true } : null));
   assert.equal(items.length, 1);
   assert.equal(items[0].kind, 'series');
-  assert.deepEqual(items[0].icons, ['arrivee', 'document', 'feedback']);
+  assert.deepEqual(items[0].icons, ['handoff_relais', 'document', 'feedback']);
   assert.equal(items[0].repeatCount, 0);
   assert.equal(items[0].lastCreatedAt, '2026-12-29T22:02:00Z');
 });

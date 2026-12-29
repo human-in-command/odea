@@ -134,6 +134,7 @@ const MODULES = [
   'documents/documents-screen.ts',
   'documents/documents-thread-pure.ts',
   'documents/documents.ts',
+  'events/event-icons-pure.ts',
   'events/events-documents-pure.ts',
   'events/events-lifecycle-pure.ts',
   'events/events-notices-pure.ts',

@@ -1,9 +1,14 @@
-import { classifyEvent, isBlockLine, isDocumentRemarkLine } from './events-pure.ts';
+import { classifyEvent } from './events-pure.ts';
 import type { DocState, ThreadGroup } from './events-pure.ts';
+import { eventIconKind } from './event-icons-pure.ts';
+import type { EventIconKind } from './event-icons-pure.ts';
 import { scheduledWakeupRendering } from './events-notices-pure.ts';
 import { payload } from './events-shared-pure.ts';
 import type { EventPayload, EventRendering, ThreadLine } from './events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+
+export { eventIconKind };
+export type { EventIconKind };
 
 type EventName = keyof import('../../../tests/front/types/api.generated.js').EventDataByName;
 
@@ -87,27 +92,19 @@ export function groupDisplayLevel(group: ThreadGroup, docState: DocState | null 
 
 const renderingField = <K extends keyof EventRendering>(r: EventRendering, key: K): EventRendering[K] => r[key];
 
-export function eventIconKind(m: ThreadLine, rendering: EventRendering): string {
-  const d = payload(m);
-  if ((m.event === 'document' && d.feedback) || isBlockLine(m) || isDocumentRemarkLine(m)) {
-    return 'feedback';
-  }
-  return renderingField(rendering, 'famille') || 'neutre';
-}
-
 export interface QuietEntry {
   group: ThreadGroup;
   msg: ThreadLine;
   rendering: EventRendering;
   docState: DocState | null;
-  iconKind: string;
+  iconKind: EventIconKind;
 }
 
 export interface QuietSeries {
   kind: 'series';
   level: 'quiet' | 'grouped';
   entries: QuietEntry[];
-  icons: string[];
+  icons: EventIconKind[];
   repeatCount: number;
   lastCreatedAt: string;
   primaryId: number;
@@ -119,7 +116,7 @@ export type ThreadStreamItem =
   | QuietSeries;
 
 function buildSeriesItem(level: 'quiet' | 'grouped', entries: QuietEntry[]): QuietSeries {
-  const icons: string[] = [];
+  const icons: EventIconKind[] = [];
   for (const e of entries) {
     if (!icons.includes(e.iconKind)) icons.push(e.iconKind);
   }
@@ -197,4 +194,38 @@ export function seriesSummaryText(series: QuietSeries, timeText: string): string
     ? `${texts.slice(0, 2).join(' · ')} · ${tp('ev.quiet_more_events', { n: texts.length - 2 })}`
     : texts.join(' · ');
   return timeText ? `${shown} (${timeText})` : shown;
+}
+
+const SESSION_LABEL_ICONS = new Set<EventIconKind>([
+  'arrivee', 'sortie', 'handoff_relais', 'invite_approved', 'invite_refused', 'end_warned', 'waiting_turn',
+]);
+
+export function seriesInlineLabel(series: QuietSeries): string | null {
+  if (!series.entries.length) return null;
+  if (series.entries.length === 1) {
+    const entry = series.entries[0];
+    const m = entry.msg;
+    const d = payload(m);
+    const who = renderingField(entry.rendering, 'qui');
+    if (m.event === 'goal') {
+      return d.confirmed ? tp('ev.quiet_goal_confirmed') : tp('ev.quiet_goal_updated');
+    }
+    if (entry.iconKind === 'handoff_relais') {
+      return who ? tp('ev.quiet_handoff_relay', { qui: who }) : null;
+    }
+    if (SESSION_LABEL_ICONS.has(entry.iconKind) && who) {
+      return who;
+    }
+    return null;
+  }
+  const firstWho = renderingField(series.entries[0].rendering, 'qui');
+  if (!firstWho) return null;
+  const sameSession = series.entries.every(
+    (e) => SESSION_LABEL_ICONS.has(e.iconKind) && renderingField(e.rendering, 'qui') === firstWho,
+  );
+  if (!sameSession) return null;
+  if (series.entries.every((e) => e.iconKind === 'handoff_relais')) {
+    return tp('ev.quiet_handoff_relay', { qui: firstWho });
+  }
+  return firstWho;
 }

@@ -6,7 +6,8 @@ import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDo
   threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.ts';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.ts';
-import { groupEventSeries, seriesSummaryText } from '../events/events-series-pure.ts';
+import { EVENT_ICON_STROKES, eventIconKind } from '../events/event-icons-pure.ts';
+import { groupEventSeries, seriesInlineLabel, seriesSummaryText } from '../events/events-series-pure.ts';
 import { payload } from '../events/events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
@@ -42,31 +43,15 @@ export function authorName(a: unknown) {
   return doSessionName((a as Parameters<typeof doSessionName>[0]));
 }
 
-const EVENT_STROKES: Record<string, string[]> = {
-  arrivee: ['M4 12h15', 'M13.5 6.5 19.5 12l-6 5.5'],
-  sortie: ['M14.5 4.5V4A1.5 1.5 0 0 0 13 2.5H6.5A1.5 1.5 0 0 0 5 4v16a1.5 1.5 0 0 0 1.5 1.5H13a1.5 1.5 0 0 0 1.5-1.5V21',
-    'M9.5 12h11', 'M17 8.5 20.5 12 17 15.5'],
-  echec: ['M12 4 2.8 19.5h18.4z', 'M12 10v4.6', 'M12 17.4v.4'],
-  document: ['M7 3.5h7l4 4v13H7z', 'M14 3.5V8h4', 'M10 12.5h5M10 16h5'],
-  feedback: ['M5.5 4.5h13a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V15.5h-.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z'],
-  reveil: ['M12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z', 'M12 9.5V13l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5'],
-  fermeture: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M9.5 9.5l5 5M14.5 9.5l-5 5'],
-  question: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6',
-    'M12 16.6v.4'],
-  mandat: ['M12 4v16M7 20h10M5 8h14M5 8l-2.5 6a3 3 0 0 0 5 0zM19 8l-2.5 6a3 3 0 0 0 5 0z'],
-  secret: ['M5.5 11h13a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-7A1.5 1.5 0 0 1 5.5 11z',
-    'M8 11V8a4 4 0 0 1 8 0v3'],
-  fil: ['M6 21V3.5', 'M6 4.5h11.5l-3 4 3 4H6'],
-  neutre: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M12 11v6M12 7.5v.5'],
-};
-
-function eventIcon(family: string) {
+function eventIcon(kind: string) {
   const svg = document.createElementNS(NS_SVG, 'svg');
-  for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '15'], ['height', '15'],
+  for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '16'], ['height', '16'],
     ['aria-hidden', 'true'], ['class', 'msg-sys-svg']]) svg.setAttribute(k, v);
-  for (const d of EVENT_STROKES[family] || EVENT_STROKES.neutre) {
+  const strokes = EVENT_ICON_STROKES.get(kind as import('../events/event-icons-pure.ts').EventIconKind)
+    || EVENT_ICON_STROKES.get('neutre')!;
+  for (const d of strokes) {
     const p = document.createElementNS(NS_SVG, 'path');
-    for (const [k, v] of [['d', d], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.7'],
+    for (const [k, v] of [['d', d], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.85'],
       ['stroke-linejoin', 'round'], ['stroke-linecap', 'round']]) p.setAttribute(k, v);
     svg.appendChild(p);
   }
@@ -219,10 +204,13 @@ function levelPillEl(p: { m: ThreadLine, cls: string, marks: Record<string, stri
     actionTime);
   const line2 = level.subtitle ? h('span', { class: 'msg-sys-l2', text: level.subtitle }) : null;
   const thumbStrip = thumbStripEl(m, level.attachmentIds);
+  const marker = level.niveau === 'alerte'
+    ? h('span', { class: 'msg-sys-ic ic-echec', 'aria-hidden': 'true' }, eventIcon('echec'))
+    : h('span', { class: 'msg-sys-dot', 'aria-hidden': 'true' });
   return h('div', { class: clsC, dataset: p.marks, role: 'note' },
     h('span', { class: 'msg-sys-rang' },
       h('span', { class: 'msg-sys-pill pill-c' },
-        h('span', { class: 'msg-sys-dot', 'aria-hidden': 'true' }),
+        marker,
         h('span', { class: 'msg-sys-stack' }, line1, line2, thumbStrip),
         link)),
     detail);
@@ -278,7 +266,8 @@ function pillEl(deps: PillDeps, group: ThreadGroup): HTMLElement {
     fus: group.members.map((x) => x.id).join(','),
     renderSig: messageRenderSig(m),
   };
-  const icon = h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(r.famille));
+  const iconKind = eventIconKind(m, r);
+  const icon = h('span', { class: `msg-sys-ic ic-${iconKind}`, 'aria-hidden': 'true' }, eventIcon(iconKind));
   const textValue = eventTextEl(r);
   const time = h('span', { class: 'msg-sys-t', text: when(m.created_at) });
   const { detail, detailButton } = detailPanel(group, deps.renderText);
@@ -301,7 +290,7 @@ function quietRowEl(deps: PillDeps, entry: QuietEntry): HTMLElement {
   const m = entry.msg;
   const r = entry.rendering;
   const docState = entry.docState;
-  const icon = h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(entry.iconKind));
+  const icon = h('span', { class: `msg-sys-ic ic-${entry.iconKind}`, 'aria-hidden': 'true' }, eventIcon(entry.iconKind));
   const textValue = eventTextEl(r);
   const time = h('span', { class: 'msg-sys-t', text: when(m.created_at) });
   const { detail, detailButton } = detailPanel(entry.group, deps.renderText);
@@ -332,6 +321,10 @@ function seriesEl(deps: PillDeps, series: QuietSeries): HTMLElement {
   const isExpanded = series.memberIds.some((id) => deps.state.expandedMids.has(id));
   const timeText = when(series.lastCreatedAt);
   const summary = seriesSummaryText(series, timeText);
+  const inlineLabel = seriesInlineLabel(series);
+  const countText = series.repeatCount > 1
+    ? `×${series.repeatCount}`
+    : (series.entries.length > 1 && !inlineLabel ? `×${series.entries.length}` : null);
   const btn = h('button', {
     class: 'msg-sys-quiet-btn',
     type: 'button',
@@ -339,8 +332,9 @@ function seriesEl(deps: PillDeps, series: QuietSeries): HTMLElement {
     'aria-label': summary,
     title: summary,
   },
-    ...series.icons.map((ic) => h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(ic))),
-    series.repeatCount > 1 ? h('span', { class: 'msg-sys-quiet-count', text: `×${series.repeatCount}` }) : null,
+    ...series.icons.map((ic) => h('span', { class: `msg-sys-ic ic-${ic}`, 'aria-hidden': 'true' }, eventIcon(ic))),
+    inlineLabel ? h('span', { class: 'msg-sys-quiet-label', text: inlineLabel }) : null,
+    countText ? h('span', { class: 'msg-sys-quiet-count', text: countText }) : null,
     h('span', { class: 'msg-sys-t', text: timeText }));
   const list = h('div', { class: 'msg-sys-quiet-list', hidden: !isExpanded },
     ...series.entries.map((entry) => quietRowEl(deps, entry)));

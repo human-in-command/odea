@@ -330,10 +330,16 @@ button.msg-sys-pill { cursor: pointer; }
   #thread-main .thread-stream .msg-sys-quiet { max-width: 100ch; }
 }
 .msg-sys-quiet-btn {
-  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0;
   padding: 2px 6px 2px 0; border: 0; background: none; font: inherit;
   color: var(--faint); cursor: pointer; white-space: nowrap; text-align: left;
 }
+.msg-sys-quiet-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 12px; }
+.msg-sys-ic.ic-reveil { color: var(--wakeup); }
+.msg-sys-ic.ic-arrivee, .msg-sys-ic.ic-invite_approved, .msg-sys-ic.ic-goal_confirmed, .msg-sys-ic.ic-handoff_relais { color: var(--live); }
+.msg-sys-ic.ic-document, .msg-sys-ic.ic-doc_pin, .msg-sys-ic.ic-doc_attach, .msg-sys-ic.ic-block_decision, .msg-sys-ic.ic-secret { color: var(--accent); }
+.msg-sys-ic.ic-echec, .msg-sys-ic.ic-end_warned, .msg-sys-ic.ic-invite_refused, .msg-sys-c.niv-alerte .msg-sys-ic.ic-echec { color: var(--warn-strong, var(--warn)); }
+.msg-sys-ic.ic-sortie, .msg-sys-ic.ic-fermeture, .msg-sys-ic.ic-doc_archive, .msg-sys-ic.ic-handoff_note, .msg-sys-ic.ic-fil_ouvert, .msg-sys-ic.ic-fil_renomme, .msg-sys-ic.ic-fil_rouvert, .msg-sys-ic.ic-goal_set, .msg-sys-ic.ic-feedback, .msg-sys-ic.ic-question, .msg-sys-ic.ic-mandat, .msg-sys-ic.ic-waiting_turn { color: var(--muted); }
 .msg-sys-quiet-btn:hover, .msg-sys-quiet-btn:focus-visible { color: var(--muted); }
 .msg-sys-quiet-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 @media (pointer: coarse) {
@@ -347,7 +353,7 @@ button.msg-sys-pill { cursor: pointer; }
 }
 .msg-sys-quiet-list[hidden] { display: none; }
 .msg-sys-quiet-row { display: flex; align-items: flex-start; gap: 8px; }
-.msg-sys-quiet-row .msg-sys-ic { margin-top: 2px; color: var(--faint); }
+.msg-sys-quiet-row .msg-sys-ic { margin-top: 2px; }
 .msg-sys-quiet-body {
   flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px;
 }

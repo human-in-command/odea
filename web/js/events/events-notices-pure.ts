@@ -1,10 +1,13 @@
-import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { dateTime } from '../wakeups/wakeups-display-pure.ts';
-import { actorName, awaitingDelivery, readableName } from './events-shared-pure.ts';
+import { actorName, awaitingDelivery, readableName, sessionName } from './events-shared-pure.ts';
 import type { EventPayload, EventRendering, ThreadLine } from './events-shared-pure.ts';
 
 type EventDataOf<K extends keyof import('../../../tests/front/types/api.generated.js').EventDataByName> =
   import('../../../tests/front/types/api.generated.js').EventDataByName[K];
+
+const sysLine = (family: string, tone: string | null, who: string | null, text: string): EventRendering =>
+  ({ famille: family, ton: tone, qui: who, texte: text });
 
 export function scheduledWakeupRendering(m: ThreadLine | null | undefined): EventRendering | null {
   const sm = /^Wakeup #(\d+) scheduled for (\S+?)\.?$/.exec((m && m.content) || '');
@@ -70,12 +73,22 @@ export const NOTICE_RENDERERS = {
   },
   question_closed: (d: EventDataOf<'question_closed'>) => {
     const who = readableName(actorName(d));
-    return { famille: 'question', ton: null, qui: who, texte: tp('ev.closed_question', { qui: who }) };
+    return sysLine('question', null, who, tp('ev.closed_question', { qui: who }));
   },
   waiting_turn: (d: EventDataOf<'waiting_turn'>, first: ThreadLine) => {
-    // Show "remis" badge once session marks delivery with ✅ reaction.
-    return { famille: 'neutre', ton: null, qui: null, texte: first.content || '',
-      libelle: awaitingDelivery(first) ? tp('ev.remis') : null };
+    const who = d.session ? sessionName(d.session) : null;
+    const count = Array.isArray(d.message_ids) ? d.message_ids.length : 0;
+    const since = d.since ? dateTime(d.since) : '';
+    const base = who ? tp('ev.waiting_turn', { qui: who }) : tp('ev.waiting_turn_bare');
+    const sincePart = since ? tp('ev.waiting_turn_since', { quand: since }) : '';
+    const countPart = count > 0 ? tn('ev.n_messages_waiting', count) : '';
+    return {
+      famille: 'waiting_turn',
+      ton: null,
+      qui: who,
+      texte: base + sincePart + countPart,
+      libelle: awaitingDelivery(first) ? tp('ev.remis') : null,
+    };
   },
   secret_for_human: (d: EventDataOf<'secret_for_human'>) => {
     const who = readableName(actorName(d));
@@ -99,6 +112,20 @@ export const NOTICE_RENDERERS = {
       qui: null,
       texte: tp('ev.invite_pending', { owner, agent, requester }),
     };
+  },
+  invite_approved: (d: EventDataOf<'invite_approved'>) => {
+    const owner = String(d.owner_name || '').trim() || tp('ev.a_session');
+    const agent = String(d.agent_name || '').trim() || tp('ev.a_session');
+    const team = String(d.team_name || '').trim();
+    const key = d.action === 'lend_team'
+      ? (team ? 'ev.invite_approved_team' : 'ev.invite_approved_team_bare')
+      : 'ev.invite_approved_thread';
+    return sysLine('arrivee', 'live', owner, tp(key, { owner, agent, team }));
+  },
+  invite_refused: (d: EventDataOf<'invite_refused'>) => {
+    const owner = String(d.owner_name || '').trim() || tp('ev.a_session');
+    const agent = String(d.agent_name || '').trim() || tp('ev.a_session');
+    return sysLine('sortie', null, owner, tp('ev.invite_refused', { owner, agent }));
   },
   gateway_proposal: (d: EventDataOf<'gateway_proposal'>, first: ThreadLine) => {
     const action = d.action === 'rearm' || d.action === 'extend' || d.action === 'revoke' ? d.action : 'create';

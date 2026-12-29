@@ -11,15 +11,16 @@ type EventDataOf<K extends keyof import('../../../tests/front/types/api.generate
 const gatewayGuest = (event: string, d: EventPayload): string =>
   String((event === 'invited' ? d.invitee : event === 'joined' ? d.participant : d.removed) || '');
 
+const sysLine = (family: string, tone: string | null, who: string | null, text: string): EventRendering =>
+  ({ famille: family, ton: tone, qui: who, texte: text });
+
 export function gatewayRendering(event: string, d: EventPayload): EventRendering | null {
   const guest = gatewayGuest(event, d);
   const par = actorName(d) ? readableName(actorName(d)) : '';
   const gw = detail(d.gateway);
   const step = gw.step || (event === 'joined' ? 'entry' : null);
-  const line = (family: string, tone: string | null, who: string | null, key: string): EventRendering => ({
-    famille: family, ton: tone, qui: who,
-    texte: tp(`ev.guest_${key}`, { qui: guest, par, dans: gw.in || '' }),
-  });
+  const line = (family: string, tone: string | null, who: string | null, key: string): EventRendering =>
+    sysLine(family, tone, who, tp(`ev.guest_${key}`, { qui: guest, par, dans: gw.in || '' }));
   if (step === 'code') return line('arrivee', null, par, 'code');
   if (step === 'entry') return line('arrivee', 'live', guest, 'entree');
   if (step === 'revoked') return line('sortie', null, par, 'revoque');
@@ -103,8 +104,7 @@ const THREAD_RENDERERS = {
   },
   mandate: (d: EventDataOf<'mandate'>) => {
     const who = readableName(actorName(d));
-    return { famille: 'mandat', ton: null, qui: who,
-      texte: tp('ev.holds_mandate', { qui: who }) };
+    return sysLine('mandat', null, who, tp('ev.holds_mandate', { qui: who }));
   },
 };
 
@@ -217,8 +217,11 @@ const PARTICIPANT_RENDERERS = {
     return { famille: 'sortie', ton: null, qui: who, texte: withdrawalText(d) };
   },
   left: (d: EventDataOf<'left'>) => {
-    if (d.auto) return null; // auto departure: fall back to neutral server text
     const who = readableName(leftName(d));
+    if (d.auto) {
+      return { famille: 'sortie', ton: null, qui: who,
+        texte: tp('ev.left_thread_auto', { qui: who }) };
+    }
     return { famille: 'sortie', ton: null, qui: who,
       texte: tp('ev.left_thread', { qui: who }) + (d.reason ? tp('ev.reason_label', { raison: d.reason }) : '') };
   },
@@ -229,6 +232,10 @@ const PARTICIPANT_RENDERERS = {
   end_done: (d: EventDataOf<'end_done'>) => {
     const who = sessionName(d.session);
     return { famille: 'sortie', ton: null, qui: who, texte: tp('ev.ended', { qui: who }) };
+  },
+  end_warned: (d: EventDataOf<'end_warned'>) => {
+    const who = sessionName(d.session);
+    return sysLine('sortie', 'warn', who, tp('ev.end_warned', { qui: who, minutes: d.minutes }));
   },
   end_failed: (d: EventDataOf<'end_failed'>) => {
     // Failure before session existed: report action id only.

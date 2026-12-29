@@ -121,7 +121,8 @@ cas('voluntary leave: the reason, without the address', () => {
   assert.equal(E.eventRendering(d).texte,
     'Expert Odea a quitté le fil — raison : 633 publié et confirmé ; à toi de fermer le fil');
   const auto = evt('left', { who: 'x#y', who_detail: { name: 'x#y' }, reason: 'relais', auto: true });
-  assert.equal(E.eventRendering(auto).famille, 'neutre');
+  assert.equal(E.eventRendering(auto).famille, 'sortie');
+  assert.equal(E.eventRendering(auto).texte, 'y a quitté le fil automatiquement');
 });
 
 cas('end_requested / end_done / end_failed: the session by name', () => {

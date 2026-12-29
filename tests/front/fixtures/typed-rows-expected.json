@@ -152,12 +152,12 @@
   "en": "Invitation pending from Bob: api requested by Alice"
  },
  "invite approved": {
-  "fr": "Bob approved api for this thread.",
-  "en": "Bob approved api for this thread."
+  "fr": "Bob a approuvé api pour ce fil",
+  "en": "Bob approved api for this thread"
  },
  "invite refused": {
-  "fr": "Bob refused api.",
-  "en": "Bob refused api."
+  "fr": "Bob a refusé api",
+  "en": "Bob declined api"
  },
  "gateway proposal decided": {
   "fr": "Louis a approuvé la passerelle « Guest »",
@@ -180,8 +180,8 @@
   "en": "A session was launched on m"
  },
  "end warned": {
-  "fr": "Session a@m#x has no open thread left and will be terminated in 5 min.",
-  "en": "Session a@m#x has no open thread left and will be terminated in 5 min."
+  "fr": "x n’a plus de fil ouvert et sera terminée dans 5 min",
+  "en": "x has no open thread left and will be terminated in 5 min"
  },
  "end requested": {
   "fr": "Fin demandée par Odea pour x",
@@ -200,8 +200,8 @@
   "en": "Thread closed automatically: no active participant left — 1 wake-up(s) cancelled: #1 « x »"
  },
  "waiting turn": {
-  "fr": "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery.",
-  "en": "⏳ a@m (abcde) is busy with a turn — 1 message(s) waiting for delivery."
+  "fr": "Une session est en cours de tour (depuis 19/12 11:00) — 1 message en attente",
+  "en": "A session is busy with a turn (since 19/12 11:00) — 1 message waiting"
  },
  "document archived": {
   "fr": "Louis a archivé « Plan »",
