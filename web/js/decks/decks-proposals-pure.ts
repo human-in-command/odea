@@ -1,10 +1,43 @@
 
+import type { DeckBlock } from './decks-blocks-pure.ts';
+import type { DeckChoice } from './decks-choices-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { WORDS } from '../documents/documents-pure.ts';
 import { DEFAULT_CHOICE, statusLabel } from './decks-choices-pure.ts';
-import { lines } from './decks-blocks-pure.ts';
 import { CAPTION_MAX } from './decks-attachments-pure.ts';
 import { SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX } from './decks-filing-pure.ts';
+
+export type DiffKind = 'saut' | 'ajout' | 'retrait' | 'contexte';
+
+export type DiffLine = { genre: DiffKind, texte: string };
+
+export type ProposalFailureBody = {
+  error?: string,
+  state?: string,
+  why?: string,
+  block?: DeckBlock | null,
+  current_version?: number,
+};
+
+export type ProposalFailure = {
+  status?: number,
+  message?: string,
+  body?: ProposalFailureBody | null,
+} | null | undefined;
+
+export type CorrectionTarget = {
+  type?: string,
+  caption?: string | null,
+  content?: string | null,
+  version?: number,
+} | null | undefined;
+
+export type VersionItem = {
+  by?: unknown,
+  operation: string,
+  status?: string | null,
+  proposal?: number | null,
+};
 
 export const CONTENT_MAX = 100000;
 
@@ -12,44 +45,50 @@ export const CONTENT_MAX = 100000;
 export const REASON_MAX = 500;
 
 
-export function proposable(b) { return !!b && Array.isArray(b.open_proposals); }
-
-
-export function openOnesOf(b) { return proposable(b) ? b.open_proposals.filter(Number.isInteger) : []; }
-
-
-export function documentProposals(doc) {
-  return doc && Number.isInteger(doc.open_proposals) ? doc.open_proposals : 0;
+export function proposable(b: { open_proposals?: unknown[] } | null | undefined): b is { open_proposals: unknown[] } {
+  return !!b && Array.isArray(b.open_proposals);
 }
 
 
-export function proposalsLabel(n) { return tn('trv.proposals', n); }
+export function openOnesOf(b: { open_proposals?: unknown[] } | null | undefined): number[] {
+  return proposable(b) ? b.open_proposals.filter((x): x is number => Number.isInteger(x)) : [];
+}
 
 
-export const correctPath = (tid, id) => `/api/v3/ui/threads/${tid}/blocks/${id}/proposals`;
+export function documentProposals(doc: { open_proposals?: unknown } | null | undefined): number {
+  return doc && Number.isInteger(doc.open_proposals) ? (doc.open_proposals as number) : 0;
+}
 
 
-export const proposalPath = (tid, p) => `/api/v3/threads/${tid}/proposals/${p}`;
+export function proposalsLabel(n: number): string { return tn('trv.proposals', n); }
 
 
-export const decidePath = (tid, p, action) => `/api/v3/ui/threads/${tid}/proposals/${p}/${action}`;
+export const correctPath = (tid: number | string, id: number | string): string => `/api/v3/ui/threads/${tid}/blocks/${id}/proposals`;
 
 
-export const versionsPath = (tid, id) => `/api/v3/threads/${tid}/blocks/${id}/versions`;
+export const proposalPath = (tid: number | string, p: number | string): string => `/api/v3/threads/${tid}/proposals/${p}`;
 
 
-export function correctedField(b) { return b && b.type === 'attachment' ? 'caption' : 'content'; }
-
-export function isCaptionCorrection(b) { return correctedField(b) === 'caption'; }
+export const decidePath = (tid: number | string, p: number | string, action: string): string => `/api/v3/ui/threads/${tid}/proposals/${p}/${action}`;
 
 
-export function textToCorrect(b) {
+export const versionsPath = (tid: number | string, id: number | string): string => `/api/v3/threads/${tid}/blocks/${id}/versions`;
+
+
+export function correctedField(b: { type?: string } | null | undefined): 'caption' | 'content' {
+  return b && b.type === 'attachment' ? 'caption' : 'content';
+}
+
+export function isCaptionCorrection(b: { type?: string } | null | undefined): boolean { return correctedField(b) === 'caption'; }
+
+
+export function textToCorrect(b: { type?: string, caption?: string | null, content?: string | null } | null | undefined): string {
   if (!b) return '';
   return String((correctedField(b) === 'caption' ? b.caption : b.content) || '');
 }
 
 
-function sectionRefusal(t) {
+function sectionRefusal(t: string): string | null {
   const l = t.split('\n');
   const i = l.findIndex((x) => x.trim());
   const title = i < 0 ? '' : l[i].replace(/^\s{0,3}#{1,6}\s*/, '').replace(/\s+#+\s*$/, '').replace(/\s+/g, ' ').trim();
@@ -63,7 +102,11 @@ function sectionRefusal(t) {
 }
 
 
-export function correctionBody(b, text, reason) {
+export function correctionBody(
+  b: CorrectionTarget,
+  text: unknown,
+  reason?: unknown,
+): { erreur: string } | { corps: Record<string, unknown> } {
   const field = correctedField(b);
   const t = field === 'caption' ? String(text || '').trim() : String(text || '').replace(/\r\n?/g, '\n');
   const m = String(reason || '').trim();
@@ -76,12 +119,13 @@ export function correctionBody(b, text, reason) {
     if (r) return { erreur: r };
   }
   if (m.length > REASON_MAX) return { erreur: tp('trv.corr_reason_long', { n: m.length, max: REASON_MAX }) };
-  return { corps: m ? { version: b.version, [field]: t, reason: m } : { version: b.version, [field]: t } };
+  const version = b?.version;
+  return { corps: m ? { version, [field]: t, reason: m } : { version, [field]: t } };
 }
 
 
-export function diffLines(diff) {
-  const out = [];
+export function diffLines(diff: unknown): DiffLine[] {
+  const out: DiffLine[] = [];
   let chunkList = 0;
   for (const l of String(diff || '').replace(/\r\n?/g, '\n').split('\n')) {
     if (!l || l.startsWith('--- ') || l.startsWith('+++ ') || l.startsWith('\\')) continue;
@@ -92,7 +136,7 @@ export function diffLines(diff) {
     const c = l[0];
     out.push({ genre: c === '+' ? 'ajout' : c === '-' ? 'retrait' : 'contexte', texte: l.slice(1) });
   }
-  const row = [];
+  const row: DiffLine[] = [];
   for (let i = 0; i <= out.length; i++) {
     const x = out[i];
     if (x && (x.genre === 'ajout' || x.genre === 'retrait')) continue;
@@ -106,12 +150,12 @@ export function diffLines(diff) {
 }
 
 
-export function diffSummary(lines) {
+export function diffSummary(lines: readonly DiffLine[]): { ajouts: number, retraits: number } {
   return { ajouts: lines.filter((l) => l.genre === 'ajout').length, retraits: lines.filter((l) => l.genre === 'retrait').length };
 }
 
 
-export function blockLineDiff(oldText, newText) {
+export function blockLineDiff(oldText: unknown, newText: unknown): { ajouts: number, retraits: number, lines: DiffLine[] } {
   const a = String(oldText || '').replace(/\r\n?/g, '\n').split('\n');
   const b = String(newText || '').replace(/\r\n?/g, '\n').split('\n');
   if (a.length === b.length && a.every((l, i) => l === b[i])) {
@@ -126,7 +170,7 @@ export function blockLineDiff(oldText, newText) {
     let sa = m - 1;
     let sb = n - 1;
     while (sa >= p && sb >= p && a[sa] === b[sb]) { sa--; sb--; }
-    const lines = [];
+    const lines: DiffLine[] = [];
     for (let i = p; i <= sa; i++) lines.push({ genre: 'retrait', texte: a[i] });
     for (let j = p; j <= sb; j++) lines.push({ genre: 'ajout', texte: b[j] });
     return { ...diffSummary(lines), lines };
@@ -137,7 +181,7 @@ export function blockLineDiff(oldText, newText) {
       dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
     }
   }
-  const raw = [];
+  const raw: DiffLine[] = [];
   let i = 0;
   let j = 0;
   while (i < m && j < n) {
@@ -147,7 +191,7 @@ export function blockLineDiff(oldText, newText) {
   }
   while (i < m) raw.push({ genre: 'retrait', texte: a[i++] });
   while (j < n) raw.push({ genre: 'ajout', texte: b[j++] });
-  const keep = new Set();
+  const keep = new Set<number>();
   for (let k = 0; k < raw.length; k++) {
     if (raw[k].genre !== 'contexte') {
       if (k > 0) keep.add(k - 1);
@@ -155,7 +199,7 @@ export function blockLineDiff(oldText, newText) {
       if (k + 1 < raw.length) keep.add(k + 1);
     }
   }
-  const lines = [];
+  const lines: DiffLine[] = [];
   let prevIdx = -1;
   for (let k = 0; k < raw.length; k++) {
     if (!keep.has(k)) continue;
@@ -167,30 +211,35 @@ export function blockLineDiff(oldText, newText) {
 }
 
 
-export function proposalTitle(p, nameIt) {
+export function proposalTitle(
+  p: { author?: unknown, operation?: string } | null | undefined,
+  nameIt?: ((author: unknown) => unknown) | null,
+): string {
   let who = '';
-  try { who = p && p.author && nameIt ? String(nameIt(p.author) || '').trim() : ''; } catch (x) { who = ''; }
+  try { who = p && p.author && nameIt ? String(nameIt(p.author) || '').trim() : ''; } catch (_x) { who = ''; }
   return tp(p && p.operation === 'archive' ? 'trv.prop_archive' : 'trv.prop_edit', { qui: who || tp('trv.someone_cap') });
 }
 
 
-export function staleNotice(p) {
+export function staleNotice(
+  p: { stale?: boolean, base_version?: number, block_version?: number } | null | undefined,
+): string | null {
   if (!p || !p.stale) return null;
   return tp('trv.prop_stale', { base: p.base_version, cur: p.block_version });
 }
 
 
-export function decidableItem(p) { return !!p && p.state === 'open'; }
+export function decidableItem(p: { state?: string } | null | undefined): boolean { return !!p && p.state === 'open'; }
 
 
-const CLOSED_STATES = { accepted: 'trv.prop_accepted', rejected: 'trv.prop_refused', withdrawn: 'trv.prop_withdrawn' };
+const CLOSED_STATES: Record<string, string> = { accepted: 'trv.prop_accepted', rejected: 'trv.prop_refused', withdrawn: 'trv.prop_withdrawn' };
 
 
-export function proposalRefusal(e, m = WORDS.document) {
-  const b = (e && e.body) || {};
+export function proposalRefusal(e: ProposalFailure, m: { le: string, Ce: string } = WORDS.document): string {
+  const b: ProposalFailureBody = (e && e.body) || {};
   if (e && e.status === 0) return tp('trv.err_no_reply');
   if (b.error === 'secret_refuse') return tp('trv.err_text_secret');
-  if (b.error === 'proposal_closed') return tp('trv.err_prop_closed', { etat: tp(CLOSED_STATES[b.state] || 'trv.prop_decided'), le: m.le });
+  if (b.error === 'proposal_closed') return tp('trv.err_prop_closed', { etat: tp(CLOSED_STATES[b.state || ''] || 'trv.prop_decided'), le: m.le });
   if (b.error === 'stale_version' || b.error === 'proposal_stale') return tp('trv.err_block_changed');
   if (b.error === 'thread_closed') return tp('trv.err_closed_write', { le: m.le });
   if (b.error === 'document_archived') return tp('trv.err_archived_write', { ce: m.Ce });
@@ -202,27 +251,31 @@ export function proposalRefusal(e, m = WORDS.document) {
 }
 
 
-export function staleState(e) {
+export function staleState(e: ProposalFailure): { bloc: DeckBlock, version: number } | null {
   const b = e && e.body;
-  if (!e || e.status !== 409 || !b || !b.block || !['stale_version', 'proposal_stale'].includes(b.error)) return null;
-  return { bloc: b.block, version: Number.isInteger(b.current_version) ? b.current_version : b.block.version };
+  if (!e || e.status !== 409 || !b || !b.block || !['stale_version', 'proposal_stale'].includes(b.error || '')) return null;
+  return { bloc: b.block, version: Number.isInteger(b.current_version) ? (b.current_version as number) : (b.block.version as number) };
 }
 
 
-const VERSION_ACTIONS = { add: 'trv.ver_added', edit: 'trv.ver_edited', move: 'trv.ver_moved', archive: 'trv.ver_archived', restore: 'trv.ver_restored' };
+const VERSION_ACTIONS: Record<string, string> = { add: 'trv.ver_added', edit: 'trv.ver_edited', move: 'trv.ver_moved', archive: 'trv.ver_archived', restore: 'trv.ver_restored' };
 
 
-export function versionLine(v, nameIt, choice = DEFAULT_CHOICE) {
+export function versionLine(
+  v: VersionItem,
+  nameIt?: ((by: unknown) => unknown) | null,
+  choice: readonly DeckChoice[] | null = DEFAULT_CHOICE,
+): { quoi: string, proposition: string | null } {
   let who = '';
-  try { who = v && v.by && nameIt ? String(nameIt(v.by) || '').trim() : ''; } catch (x) { who = ''; }
+  try { who = v && v.by && nameIt ? String(nameIt(v.by) || '').trim() : ''; } catch (_x) { who = ''; }
   let action = VERSION_ACTIONS[v.operation] ? tp(VERSION_ACTIONS[v.operation]) : v.operation;
-  if (v.operation === 'status') action = v.status === 'to_review' ? tp('trv.ver_reset_to_see') : statusLabel(v.status, choice);
+  if (v.operation === 'status') action = v.status === 'to_review' ? tp('trv.ver_reset_to_see') : statusLabel(v.status || '', choice);
   return { quoi: who ? tp('trv.ver_by', { geste: action, qui: who }) : action,
     proposition: Number.isInteger(v.proposal) ? tp('trv.ver_from_prop', { n: v.proposal }) : null };
 }
 
 
-export function recentVersions(versions) {
+export function recentVersions<T extends { version: number }>(versions: readonly T[] | null | undefined): T[] {
   return [...(versions || [])].sort((a, b) => b.version - a.version);
 }
 
