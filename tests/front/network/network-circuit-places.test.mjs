@@ -67,18 +67,18 @@ const AFTER = [...BEFORE, thread(3, 'atlas2', 'delta0'), thread(4, 'atlas3', 'at
 const ORGANIZATION = { teams: [{ id: 2, name: 'Core', peers: [{ handle: 'peer', name: 'Peer', hasMachine: true }] }], standalonePeers: [], organization: { name: 'Acme' } };
 
 let lent = new Set();
-function read(threads) {
+function read(threads, sessions = SESSIONS) {
   const was = graph.nodes, nodes = new Map(), links = new Map();
   const node = (id, facts) => nodes.set(id, Object.assign(was.get(id) || { id }, facts)).get(id);
   node('h:me', { humain: { handle: 'me' } });
-  SESSIONS.forEach((s, i) => node(s.id, { sess: { code: s.id.slice(2), chain: s.id.slice(2), repo: s.repo, live_launcher_code: s.launcher,
+  sessions.forEach((s, i) => node(s.id, { sess: { code: s.id.slice(2), chain: s.id.slice(2), repo: s.repo, live_launcher_code: s.launcher,
     started_at: new Date(EPOCH - 1e7 + i * 1000).toISOString(), is_mine: true, liaisons: lent.has(s.id) ? [{ id: 2 }] : [] } }));
   for (const t of threads) {
     node(t.id, { fil: { id: t.id.slice(2), messages: 3 } });
     for (const end of t.ends) links.set(`${end}>${t.id}`, { source: nodes.get(end), target: nodes.get(t.id) });
   }
-  Object.assign(graph, { nodes, links, byCode: new Map(SESSIONS.map((s) => [s.id.slice(2), { node: nodes.get(s.id) }])),
-    aviz: new Map(SESSIONS.map((s) => [s.id, { n: nodes.get(s.id), grp: { position: { set() {} } } }])), donneesNeuves: true });
+  Object.assign(graph, { nodes, links, byCode: new Map(sessions.map((s) => [s.id.slice(2), { node: nodes.get(s.id) }])),
+    aviz: new Map(sessions.map((s) => [s.id, { n: nodes.get(s.id), grp: { position: { set() {} } } }])), donneesNeuves: true });
   if (graph.away) graph.away.read = true;
   engineUntil = clock + 4000;
   setG5();
@@ -228,5 +228,58 @@ for (const organization of [false, true]) {
     assert.deepEqual(circles(route.plots), circles(graph.g5.islands));
     assert.notDeepEqual(circles(route.plots), former);
     assert.equal(graph.cityBoardAsked, route.asked, 'the redraw after the glide asks for the same tracks');
+  });
+
+  test(`a session arriving during a tidying causes no circle or tower jump and stays in its circle, ${organization ? 'with' : 'without'} an organization`, () => {
+    const snap = () => ({
+      islands: new Map(graph.g5.islands.map((i) => [i.repo, { x: i.x, z: i.z, R: i.R }])),
+      nodes: new Map([...graph.nodes.values()].filter((n) => n.sess).map((n) => [n.id, { x: n.x, z: n.z }])),
+    });
+    const maxStep = (was, cur) => {
+      let circle = 0, tower = 0;
+      for (const [repo, p] of cur.islands) {
+        const q = was.islands.get(repo);
+        if (q) circle = Math.max(circle, Math.hypot(p.x - q.x, p.z - q.z), Math.abs(p.R - q.R));
+      }
+      for (const [id, p] of cur.nodes) {
+        const q = was.nodes.get(id);
+        if (q) tower = Math.max(tower, Math.hypot(p.x - q.x, p.z - q.z));
+      }
+      return { circle, tower };
+    };
+    for (const repo of ['atlas', 'delta']) {
+      for (const atMs of [500, 3500, 6500]) {
+        open(organization);
+        read(AFTER);
+        run(5600);
+        assert.ok(graph.tidy.glide, 'a tidying is under way');
+        run(atMs);
+        assert.ok(graph.tidy.glide, 'still gliding at arrival');
+        const arrived = { id: `s:${repo}new`, repo, launcher: `${repo}0` };
+        const before = snap();
+        read(AFTER, [...SESSIONS, arrived]);
+        let prev = snap();
+        const atArrival = maxStep(before, prev);
+        assert.ok(atArrival.circle < 1e-6, `${repo} at ${atMs}ms: circle jumped ${atArrival.circle} on arrival`);
+        assert.ok(atArrival.tower < 1e-6, `${repo} at ${atMs}ms: tower jumped ${atArrival.tower} on arrival`);
+        assert.deepEqual(outside(), [], `${repo} at ${atMs}ms: session outside on arrival`);
+
+        let worstCircle = 0, worstTower = 0;
+        while (graph.tidy.glide) {
+          run(16);
+          const cur = snap();
+          const step = maxStep(prev, cur);
+          worstCircle = Math.max(worstCircle, step.circle);
+          worstTower = Math.max(worstTower, step.tower);
+          assert.deepEqual(outside(), [], `${repo} at ${atMs}ms: session outside during glide`);
+          prev = cur;
+        }
+        const limit = organization ? 14 : 1.5;
+        assert.ok(worstCircle < limit, `${repo} at ${atMs}ms: worst circle step ${worstCircle.toFixed(2)}`);
+        assert.ok(worstTower < limit, `${repo} at ${atMs}ms: worst tower step ${worstTower.toFixed(2)}`);
+        run(1000);
+        assert.deepEqual(outside(), [], `${repo} at ${atMs}ms: session outside after glide`);
+      }
+    }
   });
 }

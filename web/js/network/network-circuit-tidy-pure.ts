@@ -3,6 +3,13 @@ import { waysOf } from './network-city-tracks-pure.ts';
 import { lentTeamOf } from './network-g5-perimeter-pure.ts';
 
 export type At = { x: number; z: number };
+export type Circle = { x: number; z: number; R: number };
+export type GroundWay = { from: Circle; to: Circle };
+export type GlideItem = { id: string; from: At; to: At };
+export type GlideEnd = {
+  sessions: Map<string, At>;
+  islands: Array<{ repo: string; x: number; z: number; R: number; members?: string[] }>;
+};
 export type Phase = 'kept' | 'old' | 'new';
 export type Part = { id: string; phase: Phase; from: Laid; to: Laid; hubFrom: At; hubTo: At };
 export type Pending = { sig: string | null; since: number | null; last: number };
@@ -19,6 +26,7 @@ export function islandSessionsForTidy<T extends { isMine?: boolean; lentTeam?: u
 
 export const TIMING = { QUIET: 5000, MOST: 30_000, GLIDE: 7000, STOP: 300, RESUME: 1000, SOFT: 600, FRAME: 100 };
 const FADE = { from: 0.35, span: 0.3 }, SAME = 12, SAMPLES = 16, NEAR = 0.6;
+const REAIM_TAIL = 2000, REAIM_SHIFT = 1, REAIM_EPS = 1e-6;
 
 
 export const pending = (): Pending => ({ sig: null, since: null, last: 0 });
@@ -92,6 +100,108 @@ export function stepClock(c: Clock, dt: number, looked: boolean): number {
 export function eased(c: Clock) {
   const t = c.done / TIMING.GLIDE;
   return t * t * (3 - 2 * t);
+}
+
+const mix = (a: number, b: number, k: number) => (k >= 1 ? b : a + (b - a) * k);
+const reanchor = (cur: number, to: number, k: number) => (1 - k > REAIM_EPS ? cur - (to - cur) * (k / (1 - k)) : to);
+
+export const itemAt = (item: GlideItem, k: number): At => ({
+  x: mix(item.from.x, item.to.x, k),
+  z: mix(item.from.z, item.to.z, k),
+});
+
+export const groundAt = (way: GroundWay, k: number): Circle => ({
+  x: mix(way.from.x, way.to.x, k),
+  z: mix(way.from.z, way.to.z, k),
+  R: mix(way.from.R, way.to.R, k),
+});
+
+function arrivalSpot(
+  id: string,
+  to: At,
+  memberRepo: Map<string, string>,
+  curGrounds: Map<string, Circle>,
+  toGrounds: Map<string, Circle>,
+  repoOf?: (id: string) => string | undefined,
+): At {
+  const repo = memberRepo.get(id) ?? repoOf?.(id);
+  const curCircle = repo ? curGrounds.get(repo) : undefined;
+  const toCircle = repo ? toGrounds.get(repo) : undefined;
+  if (!curCircle || !toCircle || toCircle.R <= 0) return to;
+  const scale = Math.min(1, curCircle.R / toCircle.R);
+  return { x: curCircle.x + (to.x - toCircle.x) * scale, z: curCircle.z + (to.z - toCircle.z) * scale };
+}
+
+// Adjust start anchors to refreshed arrival targets so the displayed scene stays continuous at k.
+export function reaimGlide(
+  items: GlideItem[],
+  grounds: Map<string, GroundWay>,
+  clock: Clock,
+  k: number,
+  end: GlideEnd,
+  repoOf?: (id: string) => string | undefined,
+): { items: GlideItem[]; grounds: Map<string, GroundWay>; k: number } {
+  const itemById = new Map(items.map((item) => [item.id, item]));
+  const toGrounds = new Map(end.islands.map((i) => [i.repo, { x: i.x, z: i.z, R: i.R }]));
+  const curGrounds = new Map<string, Circle>();
+  const memberRepo = new Map<string, string>();
+  for (const island of end.islands) for (const id of island.members || []) memberRepo.set(id, island.repo);
+  let shifted = false;
+  for (const [repo, to] of toGrounds) {
+    const prev = grounds.get(repo);
+    if (prev) {
+      curGrounds.set(repo, groundAt(prev, k));
+      if (Math.hypot(to.x - prev.to.x, to.z - prev.to.z) > REAIM_SHIFT || Math.abs(to.R - prev.to.R) > REAIM_SHIFT) shifted = true;
+    } else {
+      curGrounds.set(repo, to);
+    }
+  }
+  const curItems = new Map<string, At>();
+  for (const [id, to] of end.sessions) {
+    const prev = itemById.get(id);
+    if (prev) {
+      curItems.set(id, itemAt(prev, k));
+      if (Math.hypot(to.x - prev.to.x, to.z - prev.to.z) > REAIM_SHIFT) shifted = true;
+    } else {
+      const cur = arrivalSpot(id, to, memberRepo, curGrounds, toGrounds, repoOf);
+      curItems.set(id, cur);
+      if (Math.hypot(to.x - cur.x, to.z - cur.z) > REAIM_SHIFT) shifted = true;
+    }
+  }
+  let nextK = k;
+  const floor = TIMING.GLIDE - REAIM_TAIL;
+  if (shifted && clock.done > floor) {
+    clock.done = floor;
+    nextK = eased(clock);
+  }
+  const nextGrounds = new Map<string, GroundWay>();
+  for (const [repo, to] of toGrounds) {
+    const prev = grounds.get(repo);
+    if (prev && nextK === k && prev.to.x === to.x && prev.to.z === to.z && prev.to.R === to.R) {
+      nextGrounds.set(repo, prev);
+      continue;
+    }
+    const cur = curGrounds.get(repo) ?? to;
+    nextGrounds.set(repo, {
+      from: { x: reanchor(cur.x, to.x, nextK), z: reanchor(cur.z, to.z, nextK), R: reanchor(cur.R, to.R, nextK) },
+      to,
+    });
+  }
+  const nextItems: GlideItem[] = [];
+  for (const [id, to] of end.sessions) {
+    const prev = itemById.get(id);
+    if (prev && nextK === k && prev.to.x === to.x && prev.to.z === to.z) {
+      nextItems.push(prev);
+      continue;
+    }
+    const cur = curItems.get(id) ?? to;
+    nextItems.push({
+      id,
+      from: { x: reanchor(cur.x, to.x, nextK), z: reanchor(cur.z, to.z, nextK) },
+      to,
+    });
+  }
+  return { items: nextItems, grounds: nextGrounds, k: nextK };
 }
 
 const span = (a: At, b: At) => Math.hypot(b.x - a.x, b.z - a.z);

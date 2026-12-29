@@ -1,4 +1,5 @@
-import { TIMING, driftOf, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.ts';
+import { TIMING, driftOf, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, repoSharingMap, sharingOf, stepClock, tidyDue } from './network-circuit-tidy-pure.ts';
+import type { GlideItem, GroundWay } from './network-circuit-tidy-pure.ts';
 import type { Ground } from './network-city-places-pure.ts';
 import type { EntrySession, Sharing } from './network-g5-measures-pure.ts';
 import { stepFade } from './network-circuit-tracks.ts';
@@ -15,20 +16,23 @@ import { rendered } from './network-renders.ts';
 import { replayCut } from './network-timeline.ts';
 
 type Member = EntrySession & { repo: string };
-type Item = { id: string; x: number; z: number; dx: number; dz: number };
-type Ahead = (seats: Map<string, Ground>) => { sessions: Map<string, { x: number; z: number }>; islands: { repo: string; x: number; z: number; R: number }[] };
+type Ahead = (seats: Map<string, Ground>) => {
+  sessions: Map<string, { x: number; z: number }>;
+  islands: { repo: string; x: number; z: number; R: number; members?: string[] }[];
+};
 
 interface TidyGlide {
   clock: ReturnType<typeof glideClock>;
-  items: Item[];
+  items: GlideItem[];
   moves: TidyMove[];
   sizes: Map<string, number> | undefined;
   centers: Map<string, { x: number; z: number }> | undefined;
-  grounds: Map<string, { from: { x: number; z: number; R: number }; to: { x: number; z: number; R: number } }>;
+  grounds: Map<string, GroundWay>;
   repos: string[];
   now: unknown;
   boardSig: string;
   k: number;
+  tk: number;
   drawn?: unknown;
 }
 interface TidyMove {
@@ -71,7 +75,7 @@ interface TidyGraph {
   circuitGlide?: { parts: unknown; k: number } | null;
   cityBoardAsked?: string;
   seats?: { circuit: Map<string, Ground> };
-  nodes: Map<string, { x: number; y: number; z: number; fx?: number; fz?: number; sess?: unknown; __g5?: { x: number; z: number } }>;
+  nodes: Map<string, { x: number; y: number; z: number; fx?: number; fz?: number; sess?: { repo?: string } | null; __g5?: { x: number; z: number } }>;
   aviz: Map<string, { grp: { position: { set(x: number, y: number, z: number): void } } }>;
   g5?: { islands: Array<{ repo: string; x: number; z: number; R: number }> } & Record<string, unknown>;
   cityAsk?: { towers: Array<{ id: string; x: number; z: number }>; nets: unknown; how: unknown };
@@ -195,7 +199,7 @@ function commit(
   }
 }
 
-function arrival(t: TidyState, answer: TidyAnswer) {
+function arrival(t: TidyState, answer: Pick<TidyAnswer, 'moves' | 'sizes' | 'centers'>) {
   const g = graph as unknown as TidyGraph;
   const seats = new Map([...g.seats!.circuit].map(([repo, ground]) => [repo,
     { ...ground, seats: new Map([...ground.seats].map(([name, at]) => [name, { ...at }])) }]));
@@ -205,11 +209,11 @@ function arrival(t: TidyState, answer: TidyAnswer) {
 
 function waysTo(end: ReturnType<Ahead>) {
   const g = graph as unknown as TidyGraph;
-  const items: Item[] = [...end.sessions].flatMap(([id, to]) => {
+  const items: GlideItem[] = [...end.sessions].flatMap(([id, to]) => {
     const n = g.nodes.get(id);
-    return n && Number.isFinite(n.x) ? [{ id, x: n.x, z: n.z, dx: to.x - n.x, dz: to.z - n.z }] : [];
+    return n && Number.isFinite(n.x) ? [{ id, from: { x: n.x, z: n.z }, to: { x: to.x, z: to.z } }] : [];
   });
-  const grounds = new Map((g.g5?.islands || []).flatMap((i) => {
+  const grounds = new Map<string, GroundWay>((g.g5?.islands || []).flatMap((i) => {
     const to = end.islands.find((o) => o.repo === i.repo);
     return to ? [[i.repo, { from: { x: i.x, z: i.z, R: i.R }, to: { x: to.x, z: to.z, R: to.R } }]] : [];
   }));
@@ -281,9 +285,9 @@ function routed(t: TidyState, asked: string, board: unknown) {
   t.asked = 0;
   const { answer, end, boardSig } = t.way;
   const { items, grounds } = waysTo(end);
-  const moves = new Map(items.map((i) => [i.id, { x: i.dx, z: i.dz }]));
+  const moves = new Map(items.map((i) => [i.id, { x: i.to.x - i.from.x, z: i.to.z - i.from.z }]));
   const plan = glidePlan((g.cityBoard || new Map()) as unknown as Parameters<typeof glidePlan>[0], board as unknown as Parameters<typeof glidePlan>[1], (id) => moves.get(id) || STILL);
-  t.glide = { clock: glideClock(), items, moves: answer.moves, sizes: answer.sizes, centers: answer.centers, grounds, repos: t.askedRepos, now: board, boardSig, k: 0 };
+  t.glide = { clock: glideClock(), items, moves: answer.moves, sizes: answer.sizes, centers: answer.centers, grounds, repos: t.askedRepos, now: board, boardSig, k: 0, tk: 0 };
   g.tidyGlide = true;
   g.circuitGlide = { parts: plan, k: 0 };
   g.cityDraft = g.cityRouter = null;
@@ -300,34 +304,36 @@ function looked(t: TidyState) {
 }
 
 function place(t: TidyState, k: number) {
-  const g = graph as unknown as TidyGraph, { items } = t.glide!;
-  for (const i of items) {
+  const g = graph as unknown as TidyGraph, glide = t.glide!;
+  for (const i of glide.items) {
     const n = g.nodes.get(i.id);
     if (!n) continue;
-    n.x = n.fx = i.x + i.dx * k;
-    n.z = n.fz = i.z + i.dz * k;
+    const at = itemAt(i, k);
+    n.x = n.fx = at.x;
+    n.z = n.fz = at.z;
     if (n.__g5) { n.__g5.x = n.x; n.__g5.z = n.z; }
     g.aviz.get(i.id)?.grp.position.set(n.x, n.y, n.z);
   }
   // #2717: a data refresh redraws the grounds where they stood, even under a paused glide.
-  if (k === t.glide!.k && g.g5 === t.glide!.drawn) return;
-  t.glide!.k = g.circuitGlide!.k = k;
-  placeGrounds(g, t.glide!.grounds, k);
-  t.glide!.drawn = g.g5;
-  const { board, hubs, ways } = glideAt(g.circuitGlide!.parts as unknown as Parameters<typeof glideAt>[0], k);
+  if (k === glide.k && g.g5 === glide.drawn) return;
+  glide.k = k;
+  const tk = Math.max(glide.tk, k);
+  glide.tk = g.circuitGlide!.k = tk;
+  placeGrounds(g, glide.grounds, k);
+  glide.drawn = g.g5;
+  const { board, hubs, ways } = glideAt(g.circuitGlide!.parts as unknown as Parameters<typeof glideAt>[0], tk);
   Object.assign(g, { cityBoard: board, cityHubs: hubs, cityWays: ways });
-  stepFade(g.circuitGlide! as unknown as Parameters<typeof stepFade>[0], k);
+  stepFade(g.circuitGlide! as unknown as Parameters<typeof stepFade>[0], tk);
   if (g.cityHung?.length) askRings(g.cityHung as unknown as Parameters<typeof askRings>[0], moved(g, g.cityAsk!.towers));
 }
 
-function placeGrounds(g: TidyGraph, grounds: Map<string, { from: { x: number; z: number; R: number }; to: { x: number; z: number; R: number } }>, k: number) {
-  if (!grounds.size) return;
-  const mix = (a: number, b: number) => a + (b - a) * k;
-  const islands = g.g5!.islands.map((i) => {
+function placeGrounds(g: TidyGraph, grounds: Map<string, GroundWay>, k: number) {
+  if (!grounds.size || !g.g5) return;
+  const islands = g.g5.islands.map((i) => {
     const way = grounds.get(i.repo);
-    return way ? { ...i, x: mix(way.from.x, way.to.x), z: mix(way.from.z, way.to.z), R: mix(way.from.R, way.to.R) } : i;
+    return way ? { ...i, ...groundAt(way, k) } : i;
   });
-  g.g5 = { ...g.g5!, gliding: true, islands };
+  g.g5 = { ...g.g5, gliding: true, islands };
   updateIslands();
 }
 
@@ -337,8 +343,18 @@ const moved = (g: TidyGraph, towers: Array<{ id: string; x: number; z: number }>
 });
 
 export function holdTidy() {
-  const t = stateOf();
-  if (t.glide) place(t, t.glide.k);
+  const g = graph as unknown as TidyGraph, t = stateOf(), glide = t.glide;
+  if (!glide) return;
+  let k = glide.k;
+  if (t.ahead && g.seats?.circuit) {
+    const end = arrival(t, glide);
+    const repoOf = (id: string) => g.nodes.get(id)?.sess?.repo;
+    const next = reaimGlide(glide.items, glide.grounds, glide.clock, glide.k, end, repoOf);
+    glide.items = next.items;
+    glide.grounds = next.grounds;
+    k = next.k;
+  }
+  place(t, k);
 }
 
 // replace: lays the whole scene again from the seats.

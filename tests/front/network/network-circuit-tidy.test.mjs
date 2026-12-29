@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, islandSessionsForTidy, lookingClose, noteSharing, pending, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.ts';
+import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.ts';
 import { planCity, tidyProjects } from '../../../web/js/network/network-city-plan-pure.ts';
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
-import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
+import { G5, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });
 const day = (n = 24) => Array.from({ length: n }, (_, i) => session(i));
@@ -139,4 +139,184 @@ test('a tower still on the screen while its project moves is still given its new
   const kept = { size: 100, seats, at: { x: 0, z: 0 }, aim: { x: 18, z: 0, R: 100, seats: new Map([['0', { x: 2, z: 0 }]]) } };
   const { moves } = tidyProjects([{ repo: 'atlas', members: [session(0)], kept }], [], []);
   assert.deepEqual(moves.map((m) => m.to), [{ x: 2, z: 0 }]);
+});
+
+test('reaimGlide preserves displayed positions at k, spawns newcomers inside their circle, and lands on the new targets at k=1', () => {
+  const items = [
+    { id: 's:0', from: { x: 0, z: 0 }, to: { x: 100, z: 0 } },
+    { id: 's:departed', from: { x: 10, z: 10 }, to: { x: 20, z: 20 } },
+  ];
+  const grounds = new Map([
+    ['atlas', { from: { x: 0, z: 0, R: 80 }, to: { x: 100, z: 0, R: 90 } }],
+    ['gone', { from: { x: -200, z: 0, R: 50 }, to: { x: -200, z: 0, R: 50 } }],
+  ]);
+  const clock = glideClock();
+  const k = run(clock, 3500, false);
+  const shownTower = itemAt(items[0], k);
+  const shownGround = groundAt(grounds.get('atlas'), k);
+
+  const end = {
+    sessions: new Map([
+      ['s:0', { x: 120, z: 15 }],
+      ['s:new', { x: 225, z: 15 }],
+      ['s:fresh-repo', { x: -300, z: 50 }],
+      ['s:lent', { x: 0, z: 400 }],
+    ]),
+    islands: [
+      { repo: 'atlas', x: 130, z: 15, R: 120, members: ['s:0', 's:new'] },
+      { repo: 'echo', x: -300, z: 50, R: 60, members: ['s:fresh-repo'] },
+    ],
+  };
+
+  const next = reaimGlide(items, grounds, clock, k, end);
+  assert.equal(next.k, k);
+  assert.equal(next.grounds.has('gone'), false);
+  assert.equal(next.items.some((i) => i.id === 's:departed'), false);
+
+  const afterTower = itemAt(next.items.find((i) => i.id === 's:0'), next.k);
+  const afterGround = groundAt(next.grounds.get('atlas'), next.k);
+  assert.ok(Math.hypot(afterTower.x - shownTower.x, afterTower.z - shownTower.z) < 1e-9);
+  assert.ok(Math.hypot(afterGround.x - shownGround.x, afterGround.z - shownGround.z) < 1e-9);
+  assert.ok(Math.abs(afterGround.R - shownGround.R) < 1e-9);
+
+  const newcomer = next.items.find((i) => i.id === 's:new');
+  for (let step = 0; step <= 40; step++) {
+    const u = next.k + (1 - next.k) * (step / 40);
+    const p = itemAt(newcomer, u), c = groundAt(next.grounds.get('atlas'), u);
+    assert.ok(Math.hypot(p.x - c.x, p.z - c.z) <= c.R + 1e-9, `newcomer stayed inside circle at u=${u}`);
+  }
+  assert.deepEqual(itemAt(next.items.find((i) => i.id === 's:0'), 1), end.sessions.get('s:0'));
+  assert.deepEqual(itemAt(newcomer, 1), end.sessions.get('s:new'));
+  assert.deepEqual(itemAt(next.items.find((i) => i.id === 's:fresh-repo'), 1), end.sessions.get('s:fresh-repo'));
+  assert.deepEqual(itemAt(next.items.find((i) => i.id === 's:lent'), 1), end.sessions.get('s:lent'));
+  assert.deepEqual(groundAt(next.grounds.get('atlas'), 1), { x: 130, z: 15, R: 120 });
+  assert.deepEqual(groundAt(next.grounds.get('echo'), 1), { x: -300, z: 50, R: 60 });
+});
+
+test('arrivals at several moments of a tidying keep per-frame moves bounded and arriving sessions inside their circles', () => {
+  const team = (repo, n) => Array.from({ length: n }, (_, i) => ({
+    id: `s:${repo}${i}`, code: `${repo}${i}`, chain: `${repo}${i}`, repo,
+    launcher: i ? `${repo}0` : null, started: i + 1, isMine: true, working: false, pct: 40,
+  }));
+  const baseSessions = [...team('atlas', 9), ...team('boreal', 6), ...team('cedar', 4), ...team('delta', 3)];
+  const thread = (id, ...ends) => ({ id: `t:${id}`, ends: ends.map((e) => `s:${e}`) });
+  const beforeNets = [thread(1, 'atlas1', 'atlas5'), thread(2, 'boreal0', 'cedar0')];
+  const afterNets = [
+    ...beforeNets,
+    thread(3, 'atlas2', 'delta0'),
+    thread(4, 'atlas3', 'atlas7'),
+    thread(5, 'boreal2', 'delta1'),
+    thread(6, 'atlas4', 'delta2'),
+  ];
+  const lay = (sessions, nets, seats) => layoutG5(
+    { sessions: sessions.map((s) => ({ ...s })), threads: [], humans: [{ id: 'h:me' }] },
+    { ...G5, city: true, plan: true, circuit: true, nets, seats },
+  );
+  const cloneSeats = (seats) => new Map([...seats].map(([repo, g]) => [
+    repo, { ...g, seats: new Map([...g.seats].map(([name, at]) => [name, { ...at }])) },
+  ]));
+  const applyCommit = (seats, sessions, answer) => {
+    for (const m of answer.moves) {
+      const s = seats.get(m.repo)?.seats.get(m.name);
+      if (s) Object.assign(s, m.to);
+    }
+    for (const [repo, size] of answer.sizes || []) {
+      const g = seats.get(repo);
+      if (!g) continue;
+      g.size = size;
+      const c = answer.centers?.get(repo);
+      if (c) g.at = { x: c.x, z: c.z };
+      const here = new Set(sessions.filter((s) => s.repo === repo).map((s) => s.chain || s.id));
+      for (const name of [...g.seats.keys()]) if (!here.has(name)) g.seats.delete(name);
+    }
+  };
+
+  for (const repo of ['atlas', 'cedar', 'delta']) {
+    for (const arriveMs of [500, 2000, 4500, 6500, 6900]) {
+      const initial = lay(baseSessions, beforeNets, undefined);
+      const live = lay(baseSessions, afterNets, initial.seats);
+      const repos = [...new Set(baseSessions.map((s) => s.repo))];
+      const answer = tidyProjects(
+        repos.map((r) => ({ repo: r, members: baseSessions.filter((s) => s.repo === r), kept: live.seats.get(r) })),
+        afterNets,
+        [],
+      );
+      const arrivalOf = (sessions, seats) => {
+        const copy = cloneSeats(seats);
+        applyCommit(copy, sessions, answer);
+        return lay(sessions, afterNets, copy);
+      };
+
+      const startEnd = arrivalOf(baseSessions, live.seats);
+      let items = [...startEnd.sessions].map(([id, to]) => {
+        const from = live.sessions.get(id);
+        return { id, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z } };
+      });
+      let grounds = new Map(live.islands.map((i) => {
+        const to = startEnd.islands.find((o) => o.repo === i.repo);
+        return [i.repo, { from: { x: i.x, z: i.z, R: i.R }, to: { x: to.x, z: to.z, R: to.R } }];
+      }));
+
+      const clock = glideClock();
+      let k = 0;
+      for (let t = 0; t < arriveMs; t += 16) k = stepClock(clock, 16, false);
+
+      const snapshot = (list, map, atK) => ({
+        items: new Map(list.map((i) => [i.id, itemAt(i, atK)])),
+        grounds: new Map([...map].map(([r, w]) => [r, groundAt(w, atK)])),
+      });
+      let prev = snapshot(items, grounds, k);
+
+      const arrived = {
+        id: `s:${repo}new`, code: `${repo}new`, chain: `${repo}new`, repo,
+        launcher: `${repo}0`, started: 99, isMine: true, working: false, pct: 40,
+      };
+      const nextSessions = [...baseSessions, arrived];
+      const refreshed = lay(nextSessions, afterNets, live.seats);
+      const nextEnd = arrivalOf(nextSessions, refreshed.seats);
+      const reaimed = reaimGlide(items, grounds, clock, k, nextEnd);
+      items = reaimed.items;
+      grounds = reaimed.grounds;
+      k = reaimed.k;
+
+      let maxCircleStep = 0, maxTowerStep = 0, maxOutside = 0;
+      const measure = (cur, atArrival) => {
+        for (const [r, c] of cur.grounds) {
+          const was = prev.grounds.get(r);
+          if (!was) continue;
+          const step = Math.max(Math.hypot(c.x - was.x, c.z - was.z), Math.abs(c.R - was.R));
+          if (atArrival) assert.ok(step < 1e-9, `${repo} at ${arriveMs}ms: circle ${r} jumped ${step} at arrival`);
+          maxCircleStep = Math.max(maxCircleStep, step);
+        }
+        for (const [id, p] of cur.items) {
+          const was = prev.items.get(id);
+          if (!was) continue;
+          const step = Math.hypot(p.x - was.x, p.z - was.z);
+          if (atArrival) assert.ok(step < 1e-9, `${repo} at ${arriveMs}ms: tower ${id} jumped ${step} at arrival`);
+          maxTowerStep = Math.max(maxTowerStep, step);
+        }
+        const circle = cur.grounds.get(repo), tower = cur.items.get(arrived.id);
+        maxOutside = Math.max(maxOutside, Math.hypot(tower.x - circle.x, tower.z - circle.z) - circle.R);
+        prev = cur;
+      };
+
+      measure(snapshot(items, grounds, k), true);
+      while (k < 1) {
+        k = stepClock(clock, 16, false);
+        measure(snapshot(items, grounds, k), false);
+      }
+
+      const finalSeats = cloneSeats(refreshed.seats);
+      applyCommit(finalSeats, nextSessions, answer);
+      const settledEnd = lay(nextSessions, afterNets, finalSeats);
+      measure({
+        items: new Map([...settledEnd.sessions].map(([id, p]) => [id, { x: p.x, z: p.z }])),
+        grounds: new Map(settledEnd.islands.map((i) => [i.repo, { x: i.x, z: i.z, R: i.R }])),
+      }, false);
+
+      assert.ok(maxCircleStep < 1.5, `${repo} at ${arriveMs}ms: max circle step ${maxCircleStep.toFixed(2)}`);
+      assert.ok(maxTowerStep < 1.5, `${repo} at ${arriveMs}ms: max tower step ${maxTowerStep.toFixed(2)}`);
+      assert.ok(maxOutside <= 0, `${repo} at ${arriveMs}ms: arriving session outside by ${maxOutside.toFixed(2)}`);
+    }
+  }
 });
