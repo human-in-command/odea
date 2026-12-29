@@ -61,6 +61,7 @@ type spawnAttachParams struct {
 	Because        string          `json:"because"`
 	TeamThread     bool            `json:"team_thread"`
 	TaskContract   json.RawMessage `json:"task_contract"`
+	PromptCacheTTL string          `json:"prompt_cache_ttl"`
 }
 
 func parseSpawnAttachParams(act domain.Action) (spawnAttachParams, int64, int64) {
@@ -155,6 +156,11 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 	}
 	if domain.HasJSONValue(params.TaskContract) && s.sessions != nil {
 		if txErr = s.stores.SessionMetadata.SetSessionTaskContract(txCtx, sess.ID, params.TaskContract); txErr != nil {
+			return result, txErr
+		}
+	}
+	if ttl, ok := domain.ParsePromptCacheChoice(params.PromptCacheTTL); ok && ttl != "" && s.sessions != nil && s.stores.SessionMetadata != nil {
+		if txErr = s.stores.SessionMetadata.SetSessionPromptCacheTTL(txCtx, sess.ID, string(ttl)); txErr != nil {
 			return result, txErr
 		}
 	}

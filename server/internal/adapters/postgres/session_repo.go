@@ -400,6 +400,25 @@ func (r *SessionRepo) UpdateSessionReasoning(ctx context.Context, sessionID int6
 	return nil
 }
 
+func (r *SessionRepo) SetSessionPromptCacheTTL(ctx context.Context, sessionID int64, ttl string) error {
+	var param any
+	if ttl != "" {
+		param = ttl
+	}
+	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		UPDATE sessions
+		SET prompt_cache_ttl = $2
+		WHERE id = $1
+	`, sessionID, param)
+	if err != nil {
+		return fmt.Errorf("set prompt_cache_ttl for session %d: %w", sessionID, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
 func (r *SessionRepo) SetSessionTaskContract(ctx context.Context, sessionID int64, contractJSON []byte) error {
 	if len(contractJSON) == 0 {
 		tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `

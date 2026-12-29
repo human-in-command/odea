@@ -17,6 +17,7 @@ type UIQuotaAccountRow struct {
 	BillingTierOverride   domain.BillingTier
 	BillingTierOverrideAt *time.Time
 	PreferredTool         string
+	PromptCacheTTL        domain.CacheWriteTTL
 	Key                   string
 	CapabilitiesRaw       []byte
 	ManualOnly            bool

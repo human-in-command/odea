@@ -26,7 +26,7 @@ func ResumeCommand(binary, key, text, mode string) []string {
 // resumeHeader). The original isolation is carried over too (`--settings` when
 // the session works on the repository: the removed job keeps nothing of it, and
 // without it the resume loses the right to write).
-func BgResumeCommand(binary, key, mode, name, model, effort, isolation string, text string) []string {
+func BgResumeCommand(binary, key, mode, name, model, effort, isolation, promptCacheTTL string, text string) []string {
 	cmd := []string{binary, "--bg", "--resume", key, "--permission-mode", mode, "-n", name}
 	if model != "" {
 		cmd = append(cmd, "--model", model)
@@ -34,8 +34,9 @@ func BgResumeCommand(binary, key, mode, name, model, effort, isolation string, t
 	if effort != "" {
 		cmd = append(cmd, "--effort", effort)
 	}
-	// the original isolation (`IsolationSettings`).
-	cmd = append(cmd, IsolationSettings(isolation)...)
+	// Repeat isolation and prompt cache duration (`LaunchSettings`): `--bg --resume`
+	// drops previous `--settings` once the stopped job is removed.
+	cmd = append(cmd, LaunchSettings(isolation, promptCacheTTL)...)
 	return append(cmd, text)
 }
 

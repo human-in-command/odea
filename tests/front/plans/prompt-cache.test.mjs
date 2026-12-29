@@ -86,7 +86,7 @@ test('session: the lifetime it really has, with where the figure comes from', ()
   assert.equal(C.sessionCacheText({ origin: 'measured', lifetime: { precision: 'fixed', minutes: 5 } }),
     '5 min, measured on this session');
   assert.equal(C.sessionCacheText({ origin: 'requested', lifetime: { precision: 'fixed', minutes: 60 } }),
-    '1 h, asked for by the tool');
+    '1 h, requested at launch');
   assert.equal(C.sessionCacheText({ origin: 'usual', lifetime: { precision: 'approximate', minutes: 60 } }),
     'about 1 h, usual for this subscription');
 });
@@ -111,7 +111,77 @@ test('French: the same figures, with the French catalogue and decimal mark', () 
     assert.equal(block.rows[0].text, '1 h, fixée par l’outil');
     assert.equal(block.rows[1].text, 'écriture ×1,25 · lecture ×0,1');
     assert.equal(block.origin.text, 'selon la documentation');
+    assert.equal(
+      C.sessionCacheText({
+        origin: 'measured',
+        lifetime: { precision: 'fixed', minutes: 5 },
+        requested: { precision: 'fixed', minutes: 60 },
+      }),
+      '5 min, mesurée sur cette session (1 h demandée)',
+    );
+    const sel = C.subscriptionCacheSelector(
+      { ...claudeCache, past_limit: { precision: 'fixed', minutes: 5 } },
+      claudeRatios,
+      false,
+      ['5m', '1h'],
+      '1h',
+    );
+    assert.equal(sel.label, 'Durée au lancement');
+    assert.equal(sel.options[0].label, 'Par défaut de l’outil');
+    assert.equal(sel.options[2].selected, true);
+    assert.ok(sel.billedNote.includes('crédit facturé'));
   } finally {
     setAppLanguage('en');
   }
+});
+
+test('session: shows both measured and requested when they differ', () => {
+  assert.equal(
+    C.sessionCacheText({
+      origin: 'measured',
+      lifetime: { precision: 'fixed', minutes: 5 },
+      requested: { precision: 'fixed', minutes: 60 },
+    }),
+    '5 min, measured on this session (1 h requested)',
+  );
+  assert.equal(
+    C.sessionCacheText({
+      origin: 'measured',
+      lifetime: { precision: 'fixed', minutes: 60 },
+      requested: { precision: 'fixed', minutes: 60 },
+    }),
+    '1 h, measured on this session',
+  );
+});
+
+test('selector: offered only when catalog choices intersect tool choices, with write/read price and billed-usage note', () => {
+  const offered = C.offeredSubscriptionCacheChoices(['5m', '1h'], [['5m', '1h']]);
+  assert.deepEqual(offered, ['5m', '1h']);
+  assert.deepEqual(C.offeredSubscriptionCacheChoices(['5m', '1h'], [undefined]), []);
+  assert.deepEqual(C.offeredSubscriptionCacheChoices(undefined, [['5m', '1h']]), []);
+
+  const sel = C.subscriptionCacheSelector(
+    { ...claudeCache, past_limit: { precision: 'fixed', minutes: 5 } },
+    claudeRatios,
+    false,
+    offered,
+    null,
+  );
+  assert.equal(sel.label, 'Duration at launch');
+  assert.deepEqual(sel.options, [
+    { value: '', label: 'Tool default', price: null, selected: true },
+    { value: '5m', label: '5 min', price: 'write ×1.25 · read ×0.1', selected: false },
+    { value: '1h', label: '1 h', price: 'write ×2 · read ×0.1', selected: false },
+  ]);
+  assert.equal(
+    sel.billedNote,
+    'Past the plan limit, the tool drops to 5 min on billed usage credits; choosing 1 h keeps 1 h on billed usage credits.',
+  );
+
+  assert.equal(C.subscriptionCacheSelector(claudeCache, claudeRatios, true, offered, '5m'), null);
+  assert.equal(C.subscriptionCacheSelector(claudeCache, claudeRatios, false, [], '5m'), null);
+  const noPast = C.subscriptionCacheSelector(claudeCache, claudeRatios, false, offered, '5m');
+  assert.equal(noPast.billedNote, null);
+  assert.equal(noPast.options[1].selected, true);
+  assert.ok(!JSON.stringify(sel).toLowerCase().includes('ttl'));
 });

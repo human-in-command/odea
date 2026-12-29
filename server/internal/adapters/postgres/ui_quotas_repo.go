@@ -15,7 +15,7 @@ var _ uiports.UIQuotasRepository = (*UIRepo)(nil)
 func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uiports.UIQuotaAccountRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT ta.id, ta.provider, ta.label, ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
-		       COALESCE(ta.preferred_tool, ''), ta.key, tool_account_capabilities(ta.id, ta.capabilities),
+		       COALESCE(ta.preferred_tool, ''), COALESCE(ta.prompt_cache_ttl, ''), ta.key, tool_account_capabilities(ta.id, ta.capabilities),
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(taap.state, '') AS auto_pick_state
@@ -43,7 +43,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Provider, &row.Label, &typ, &tier, &tierOverrideStr, &row.BillingTierOverrideAt,
-			&row.PreferredTool, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
+			&row.PreferredTool, &row.PromptCacheTTL, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}

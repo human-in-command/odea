@@ -101,6 +101,7 @@ POST /api/v3/sessions/{session_id}/handoff | effort | hidden
 POST /api/v3/sessions/{session_id}/handoff | handoff_note | hidden
 POST /api/v3/sessions/{session_id}/handoff | level | hidden
 POST /api/v3/sessions/{session_id}/handoff | model | hidden
+POST /api/v3/sessions/{session_id}/handoff | prompt_cache_ttl | hidden
 POST /api/v3/sessions/{session_id}/handoff | reason | hidden
 POST /api/v3/sessions/{session_id}/handoff | reasoning | hidden
 POST /api/v3/sessions/{session_id}/handoff | tool | hidden
@@ -179,6 +180,7 @@ POST /api/v3/threads/{thread_id}/launch | model | hidden
 POST /api/v3/threads/{thread_id}/launch | origin_thread_id | hidden
 POST /api/v3/threads/{thread_id}/launch | output_schema | hidden
 POST /api/v3/threads/{thread_id}/launch | project | hidden
+POST /api/v3/threads/{thread_id}/launch | prompt_cache_ttl | hidden
 POST /api/v3/threads/{thread_id}/launch | readonly | hidden
 POST /api/v3/threads/{thread_id}/launch | reasoning | hidden
 POST /api/v3/threads/{thread_id}/launch | repo | hidden
@@ -279,6 +281,7 @@ POST /api/v3/ui/sessions/launch | new_thread | hidden
 POST /api/v3/ui/sessions/launch | origin_thread_id | hidden
 POST /api/v3/ui/sessions/launch | output_schema | hidden
 POST /api/v3/ui/sessions/launch | project | hidden
+POST /api/v3/ui/sessions/launch | prompt_cache_ttl | hidden
 POST /api/v3/ui/sessions/launch | readonly | hidden
 POST /api/v3/ui/sessions/launch | reasoning | hidden
 POST /api/v3/ui/sessions/launch | repo | hidden
@@ -309,6 +312,7 @@ POST /api/v3/ui/sessions/spawn | new_thread | hidden
 POST /api/v3/ui/sessions/spawn | origin_thread_id | hidden
 POST /api/v3/ui/sessions/spawn | output_schema | hidden
 POST /api/v3/ui/sessions/spawn | project | hidden
+POST /api/v3/ui/sessions/spawn | prompt_cache_ttl | hidden
 POST /api/v3/ui/sessions/spawn | readonly | hidden
 POST /api/v3/ui/sessions/spawn | reasoning | hidden
 POST /api/v3/ui/sessions/spawn | repo | hidden
@@ -454,6 +458,7 @@ POST /api/v3/ui/threads/{thread_id}/sessions | model | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | origin_thread_id | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | output_schema | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | project | hidden
+POST /api/v3/ui/threads/{thread_id}/sessions | prompt_cache_ttl | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | readonly | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | reasoning | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | repo | hidden

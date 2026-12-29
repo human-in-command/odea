@@ -78,7 +78,8 @@ type ToolAccount struct {
 	// BillingTierOverrideAt records when BillingTierOverride was last updated by an operator.
 	BillingTierOverrideAt *time.Time
 	// PreferredTool is the optional tool assigned to this account by the operator.
-	PreferredTool string
+	PreferredTool  string
+	PromptCacheTTL CacheWriteTTL
 	// AutoPick enables automatic selection of an unmeasured free-tier account.
 	AutoPick   bool
 	Allowances []SubscriptionAllowance

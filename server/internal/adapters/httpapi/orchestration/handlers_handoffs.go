@@ -71,6 +71,7 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		Model:            body.Model,
 		Reasoning:        reasoning,
 		Level:            body.Level,
+		PromptCacheTTL:   body.PromptCacheTTL,
 		Confirm:          body.Confirm,
 		ConfirmExhausted: body.ConfirmExhausted,
 		HandoffNote:      body.HandoffNote,

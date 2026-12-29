@@ -79,6 +79,7 @@ type OverviewToolAccount struct {
 	EffectiveBillingTier  BillingTier                `json:"effective_billing_tier"`
 	BillingTierOverrideAt *string                    `json:"billing_tier_override_at"`
 	PreferredTool         *string                    `json:"preferred_tool"`
+	PromptCacheTTL        *PromptCacheChoice         `json:"prompt_cache_ttl"`
 	CreatedAt             string                     `json:"created_at"`
 	Plan                  *string                    `json:"plan"`
 	ManualOnly            bool                       `json:"manual_only"`

@@ -46,6 +46,7 @@ type ToolAccountViewJSON struct {
 	EffectiveBillingTier  domain.BillingTier              `json:"effective_billing_tier"`
 	BillingTierOverrideAt *string                         `json:"billing_tier_override_at"`
 	PreferredTool         *string                         `json:"preferred_tool"`
+	PromptCacheTTL        *apiv3.PromptCacheChoice        `json:"prompt_cache_ttl"`
 	Key                   string                          `json:"key"`
 	ManualOnly            bool                            `json:"manual_only"`
 	Suspended             bool                            `json:"suspended"`
@@ -352,6 +353,7 @@ func ToolAccountViewToJSON(v orchestrationapp.ToolAccountView) ToolAccountViewJS
 		EffectiveBillingTier:  effectiveTier,
 		BillingTierOverrideAt: httpx.NullableTimeStr(v.Account.BillingTierOverrideAt),
 		PreferredTool:         httpx.NullableStrPtr(v.Account.PreferredTool),
+		PromptCacheTTL:        httpx.PromptCacheChoicePtr(v.Account.PromptCacheTTL),
 		Key:                   v.Account.Key,
 		ManualOnly:            v.Account.ManualOnly,
 		Suspended:             v.Account.Suspended,

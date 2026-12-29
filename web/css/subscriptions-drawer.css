@@ -226,6 +226,47 @@
 }
 #view-abonnements .sp-dr-cache-rows dt { color: var(--faint); }
 #view-abonnements .sp-dr-cache-rows dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+#view-abonnements .sp-dr-cache-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#view-abonnements .sp-dr-cache-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#view-abonnements .sp-dr-cache-opt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--text);
+  font: 500 12.5px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+#view-abonnements .sp-dr-cache-opt:hover { border-color: var(--accent); }
+#view-abonnements .sp-dr-cache-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#view-abonnements .sp-dr-cache-opt.on {
+  border-color: var(--accent);
+  color: var(--text-strong);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+#view-abonnements .sp-dr-cache-opt-price {
+  font: 450 11.5px var(--mono);
+  color: var(--muted);
+}
+#view-abonnements .sp-dr-cache-opt.on .sp-dr-cache-opt-price { color: var(--text); }
+#view-abonnements .sp-dr-cache-note { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 #view-abonnements .sp-dr-cache-origin { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   #view-abonnements .sp-dr-cache-rows { grid-template-columns: minmax(0, 1fr); }

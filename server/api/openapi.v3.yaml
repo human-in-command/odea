@@ -17009,6 +17009,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/prompt-cache-ttl:
+    post:
+      operationId: post_ui_tool_accounts_account_id_prompt_cache_ttl
+      summary: "Set tool account prompt cache duration (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromptCacheTTLIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiSetPromptCacheTTLResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/suspended:
     post:
       operationId: post_ui_tool_accounts_account_id_suspended
@@ -18948,6 +18981,12 @@ components:
           title: Confirm Exhausted
           default: false
           description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -19194,6 +19233,12 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
       additionalProperties: false
       type: object
       required:
@@ -19287,6 +19332,12 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
       additionalProperties: false
       type: object
       required:
@@ -21080,6 +21131,12 @@ components:
           title: Confirm Exhausted
           default: false
           description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
       additionalProperties: false
       type: object
       title: UiHandoffBody
@@ -21993,6 +22050,17 @@ components:
       additionalProperties: false
       type: object
       title: PanelClaimBody
+    PromptCacheTTLIn:
+      properties:
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
+      additionalProperties: false
+      type: object
+      title: PromptCacheTTLIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -29029,6 +29097,7 @@ components:
         - manual_only
         - plan
         - preferred_tool
+        - prompt_cache_ttl
         - provider
         - provider_label
         - quota_readable
@@ -29117,6 +29186,14 @@ components:
           type:
             - string
             - 'null'
+        prompt_cache_ttl:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 1h
+            - 5m
+            - null
         provider:
           type: string
         provider_label:
@@ -31412,6 +31489,8 @@ components:
             - requested
             - unknown
             - usual
+        requested:
+          $ref: '#/components/schemas/Apiv3CacheLifetime'
     Apiv3SessionCapabilitiesResponse:
       type: object
       required:
@@ -43106,6 +43185,7 @@ components:
         - label
         - manual_only
         - preferred_tool
+        - prompt_cache_ttl
         - provider
         - quotas
         - saturated
@@ -43174,6 +43254,14 @@ components:
           type:
             - string
             - 'null'
+        prompt_cache_ttl:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 1h
+            - 5m
+            - null
         provider:
           type: string
         quotas:
@@ -51594,6 +51682,7 @@ components:
         - manual_only
         - plan
         - preferred_tool
+        - prompt_cache_ttl
         - provider
         - provider_label
         - quota_readable
@@ -51672,6 +51761,14 @@ components:
           type:
             - string
             - 'null'
+        prompt_cache_ttl:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 1h
+            - 5m
+            - null
         provider:
           type: string
         provider_label:
@@ -52722,6 +52819,22 @@ components:
           type:
             - string
             - 'null'
+    UiSetPromptCacheTTLResponse:
+      type: object
+      required:
+        - account_id
+        - prompt_cache_ttl
+      properties:
+        account_id:
+          type: integer
+        prompt_cache_ttl:
+          type:
+            - string
+            - 'null'
+          enum:
+            - 1h
+            - 5m
+            - null
     UiSetSessionEffortResponse:
       description: SetSessionEffortResponse is the POST session effort response.
       type: object

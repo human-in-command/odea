@@ -68,3 +68,10 @@ type ToolAccountPreferencesRepository interface {
 	UpdateToolAccountPreferredTool(ctx context.Context, accountID, ownerUserID int64, preferredTool string) error
 	SetToolAccountBillingTier(ctx context.Context, params SetToolAccountBillingTierParams) (SetToolAccountBillingTierResult, error)
 }
+
+// ToolAccountCacheTTLRepository reads connected tools and updates the optional
+// prompt cache lifetime choice on a tool account.
+type ToolAccountCacheTTLRepository interface {
+	ListToolAccountConnectedTools(ctx context.Context, accountID, ownerUserID int64) ([]string, error)
+	UpdateToolAccountPromptCacheTTL(ctx context.Context, accountID, ownerUserID int64, ttl string) error
+}

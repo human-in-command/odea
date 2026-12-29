@@ -156,6 +156,34 @@ func (h *Handler) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 	})
 }
 
+func (h *Handler) handleUISetToolAccountPromptCacheTTL(resp http.ResponseWriter, req *http.Request) {
+	actor, accountID, ok := h.requireToolAccountUI(resp, req)
+	if !ok {
+		return
+	}
+	var body promptCacheTTLBody
+	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(resp, req) {
+		return
+	}
+	rawTTL := ""
+	if body.PromptCacheTTL != nil {
+		rawTTL = strings.TrimSpace(*body.PromptCacheTTL)
+	}
+	ttl, err := h.deps.UI.SetToolAccountPromptCacheTTL(req.Context(), actor, accountID, rawTTL)
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, http.StatusOK, setPromptCacheTTLResponse{
+		AccountID:      accountID,
+		PromptCacheTTL: httpx.PromptCacheChoicePtr(ttl),
+	})
+}
+
 func (h *Handler) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *http.Request) {
 	actor, accountID, ok := h.requireToolAccountUI(w, r)
 	if !ok {

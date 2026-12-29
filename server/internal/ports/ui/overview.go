@@ -63,6 +63,7 @@ type UIOverviewSessionRow struct {
 	// SpawnParentCode is the code of the session whose spawn action created this one.
 	SpawnParentCode  *string
 	AccountType      domain.ToolAccountType
+	PromptCacheTTL   domain.CacheWriteTTL
 	LastCacheWrite5m int64
 	LastCacheWrite1h int64
 }

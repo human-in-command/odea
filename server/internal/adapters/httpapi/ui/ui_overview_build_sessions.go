@@ -132,6 +132,7 @@ func overviewSessRowsFromPort(rows []uiports.UIOverviewSessionRow) ([]overviewSe
 			handoffNoteChars: r.HandoffNoteChars,
 			handoffState:     r.HandoffState,
 			accountType:      r.AccountType,
+			promptCacheTTL:   r.PromptCacheTTL,
 			lastCacheWrite5m: r.LastCacheWrite5m,
 			lastCacheWrite1h: r.LastCacheWrite1h,
 		}
@@ -330,6 +331,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 func overviewCacheLifetime(row overviewSessRow) *apiv3.SessionCacheLifetime {
 	lifetime := domain.ActiveModelCatalog().SessionCacheLifetime(domain.CacheLifetimeInput{
 		Tool: row.agentType, Provider: row.accountProvider, Access: row.accountType,
+		Requested:   row.promptCacheTTL,
 		LastWrite5m: row.lastCacheWrite5m, LastWrite1h: row.lastCacheWrite1h,
 	})
 	return &lifetime

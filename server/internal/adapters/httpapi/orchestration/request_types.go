@@ -59,6 +59,7 @@ type threadLaunchBody struct {
 	Reasoning      string   `json:"reasoning" api:"null,max=40"`
 	Effort         string   `json:"effort" api:"hidden"`
 	Isolation      string   `json:"isolation" api:"null,max=20"`
+	PromptCacheTTL string   `json:"prompt_cache_ttl" api:"null,max=10"`
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool            `json:"confirm_exhausted" api:"default=false"`
@@ -94,6 +95,7 @@ type newThreadLaunchBody struct {
 	Reasoning      string   `json:"reasoning" api:"null,max=40"`
 	Effort         string   `json:"effort" api:"hidden"`
 	Isolation      string   `json:"isolation" api:"null,max=20"`
+	PromptCacheTTL string   `json:"prompt_cache_ttl" api:"null,max=10"`
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool    `json:"confirm_exhausted" api:"default=false"`
@@ -145,15 +147,16 @@ type handoffNoteBody struct {
 }
 
 type handoffBody struct {
-	_            struct{} `api:"name=HandoffIn,nullable" apiui:"name=UiHandoffBody,nullable"`
-	Reason       string   `json:"reason" api:"hidden"`
-	DelayMinutes int      `json:"delay_minutes" api:"hidden"`
-	Tool         string   `json:"tool" api:"null,max=40"`
-	Model        string   `json:"model" api:"null,max=100"`
-	Reasoning    string   `json:"reasoning" api:"null,max=40"`
-	Effort       string   `json:"effort" api:"hidden"`
-	Level        string   `json:"level" api:"hidden"`
-	Confirm      bool     `json:"confirm" api:"default=false" apiui:"hidden"`
+	_              struct{} `api:"name=HandoffIn,nullable" apiui:"name=UiHandoffBody,nullable"`
+	Reason         string   `json:"reason" api:"hidden"`
+	DelayMinutes   int      `json:"delay_minutes" api:"hidden"`
+	Tool           string   `json:"tool" api:"null,max=40"`
+	Model          string   `json:"model" api:"null,max=100"`
+	Reasoning      string   `json:"reasoning" api:"null,max=40"`
+	Effort         string   `json:"effort" api:"hidden"`
+	Level          string   `json:"level" api:"hidden"`
+	PromptCacheTTL string   `json:"prompt_cache_ttl" api:"null,max=10"`
+	Confirm        bool     `json:"confirm" api:"default=false" apiui:"hidden"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool   `json:"confirm_exhausted" api:"default=false"`
 	HandoffNote      string `json:"handoff_note" api:"hidden"`

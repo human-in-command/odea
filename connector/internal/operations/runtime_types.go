@@ -224,6 +224,7 @@ type launchRequestBody struct {
 	Model            *string         `json:"model,omitempty"`
 	Reasoning        string          `json:"reasoning,omitempty"`
 	Isolation        string          `json:"isolation,omitempty"`
+	PromptCacheTTL   string          `json:"prompt_cache_ttl,omitempty"`
 	Confirm          bool            `json:"confirm,omitempty"`
 	ConfirmExhausted bool            `json:"confirm_exhausted,omitempty"`
 	ConfirmRunning   bool            `json:"confirm_running,omitempty"`
@@ -248,6 +249,7 @@ type handoffRequestBody struct {
 	Model            *string `json:"model,omitempty"`
 	Reasoning        string  `json:"reasoning,omitempty"`
 	Level            string  `json:"level,omitempty"`
+	PromptCacheTTL   string  `json:"prompt_cache_ttl,omitempty"`
 	Confirm          bool    `json:"confirm,omitempty"`
 	ConfirmExhausted bool    `json:"confirm_exhausted,omitempty"`
 	ConfirmRunning   bool    `json:"confirm_running,omitempty"`

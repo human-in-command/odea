@@ -6,6 +6,7 @@
         "subscription": {
           "set_by": "client",
           "usual": { "precision": "fixed", "minutes": 60 },
+          "past_limit": { "precision": "fixed", "minutes": 5 },
           "choices": ["5m", "1h"],
           "source": "https://code.claude.com/docs/en/prompt-caching"
         }

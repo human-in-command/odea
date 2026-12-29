@@ -99,6 +99,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			sr             uiports.UIOverviewSessionRow
 			wakeMode       string
 			accountType    string
+			promptCacheTTL string
 			handoffNote    *string
 			handoffKeyID   *string
 			handoffOwnerID int64
@@ -118,7 +119,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			&sr.ContextUsed, &sr.ContextMax, &sr.MetricNature, &sr.MetricState, &sr.MetricReason, &sr.MeasuredAt, &sr.MeasuredFor,
 			&sr.RelaunchOf, &sr.Machine, &sr.ToolAccountID, &sr.AccountProvider, &sr.AccountLabel,
 			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &handoffNote, &handoffKeyID, &handoffOwnerID, &sr.HandoffState,
-			&accountType, &sr.LastCacheWrite5m, &sr.LastCacheWrite1h,
+			&accountType, &promptCacheTTL, &sr.LastCacheWrite5m, &sr.LastCacheWrite1h,
 		}
 		if withExtras {
 			dest = append(dest, &extraRepoID, &extraRemote, &extraRepoRoot, &extraCWD, &extraAgRepo, &extraParams)
@@ -127,6 +128,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			sr.Handle = domain.FormatAgentHandle(sr.AgentName, sr.Machine, sr.AgentType == domain.AgentTypeHuman)
 			sr.WakeMode = domain.WakeMode(wakeMode)
 			sr.AccountType = domain.ToolAccountType(accountType)
+			sr.PromptCacheTTL = domain.CacheWriteTTL(promptCacheTTL)
 			if handoffNote != nil {
 				if handoffNote, err = r.crypto.openHandoffOptText(handoffOwnerID, "handoff_note", handoffKeyID, handoffNote); err != nil {
 					return nil, fmt.Errorf("open overview session %d handoff note: %w", sr.ID, err)

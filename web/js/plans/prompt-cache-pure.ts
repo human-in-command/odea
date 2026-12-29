@@ -7,6 +7,8 @@ import { tp } from '../i18n/i18n-pure.ts';
 
 export type CacheRow = { label: string; text: string };
 export type CacheBlock = { rows: CacheRow[]; origin: { text: string; source: string | null } };
+export type CacheChoiceOption = { value: string; label: string; price: string | null; selected: boolean };
+export type CacheSelector = { label: string; options: CacheChoiceOption[]; billedNote: string | null };
 
 const LIFETIME_MINUTES: Record<string, number> = { '5m': 5, '1h': 60 };
 
@@ -55,6 +57,12 @@ function writeRange(ratios: Apiv3CatalogCacheRatios | null | undefined, lifetime
   return range && range.min > 0 ? range : null;
 }
 
+function priceTextFor(ratios: Apiv3CatalogCacheRatios | null | undefined, lifetime: string): string {
+  const read = ratioText(ratios?.read) ?? tp('cache.unknown');
+  const write = ratioText(writeRange(ratios, lifetime)) ?? tp('cache.unknown');
+  return tp('cache.price_text', { write, read });
+}
+
 function priceRows(choices: readonly string[], ratios: Apiv3CatalogCacheRatios | null | undefined): CacheRow[] {
   const read = ratioText(ratios?.read) ?? tp('cache.unknown');
   const offered = choices.filter((c) => c in LIFETIME_MINUTES);
@@ -74,16 +82,63 @@ function priceRows(choices: readonly string[], ratios: Apiv3CatalogCacheRatios |
   }));
 }
 
+export function offeredSubscriptionCacheChoices(
+  providerChoices: readonly string[] | null | undefined,
+  toolChoicesLists: ReadonlyArray<readonly string[] | null | undefined>,
+): string[] {
+  if (!providerChoices?.length || !toolChoicesLists.length) return [];
+  const toolSet = new Set<string>();
+  for (const list of toolChoicesLists) {
+    if (!list) continue;
+    for (const c of list) toolSet.add(c);
+  }
+  return providerChoices.filter((c) => c in LIFETIME_MINUTES && toolSet.has(c));
+}
+
+export function subscriptionCacheSelector(
+  cache: Apiv3CatalogProviderCache | null | undefined,
+  ratios: Apiv3CatalogCacheRatios | null | undefined,
+  local: boolean,
+  offeredChoices: readonly string[],
+  currentChoice: string | null | undefined,
+): CacheSelector | null {
+  if (local || !offeredChoices.length) return null;
+  const active = currentChoice && offeredChoices.includes(currentChoice) ? currentChoice : '';
+  const options: CacheChoiceOption[] = [
+    { value: '', label: tp('cache.choice_default'), price: null, selected: active === '' },
+    ...offeredChoices.map((c) => ({
+      value: c,
+      label: durationText(LIFETIME_MINUTES[c]),
+      price: priceTextFor(ratios, c),
+      selected: active === c,
+    })),
+  ];
+  let billedNote: string | null = null;
+  const past = cache?.past_limit;
+  if (past && past.minutes > 0) {
+    const longer = offeredChoices.find((c) => LIFETIME_MINUTES[c] > past.minutes);
+    const pastText = lifetimeText(past);
+    if (longer && pastText) {
+      billedNote = tp('cache.billed_past_limit', {
+        past: pastText,
+        duration: durationText(LIFETIME_MINUTES[longer]),
+      });
+    }
+  }
+  return { label: tp('cache.choice_label'), options, billedNote };
+}
+
 export function subscriptionCacheBlock(
   cache: Apiv3CatalogProviderCache | null | undefined,
   ratios: Apiv3CatalogCacheRatios | null | undefined,
   local: boolean,
+  options?: { hidePriceRows?: boolean },
 ): CacheBlock {
   const rows: CacheRow[] = [{ label: tp('cache.lbl_lifetime'), text: lifetimeLine(cache) }];
   const past = lifetimeText(cache?.past_limit);
   if (past && !sameLifetime(cache?.past_limit, cache?.usual)) rows.push({ label: tp('cache.lbl_past'), text: past });
   if (local) rows.push({ label: tp('cache.lbl_price'), text: tp('cache.local_no_price') });
-  else rows.push(...priceRows(cache?.choices ?? [], ratios));
+  else if (!options?.hidePriceRows) rows.push(...priceRows(cache?.choices ?? [], ratios));
   const origin = cache?.source
     ? { text: tp('cache.origin_doc'), source: cache.source }
     : { text: tp('cache.origin_unknown'), source: null };
@@ -100,5 +155,10 @@ export function sessionCacheText(cache: Apiv3SessionCacheLifetime | null | undef
   const duration = lifetimeText(cache?.lifetime);
   const originKey = cache ? ORIGIN_KEYS[cache.origin] : undefined;
   if (!duration || !originKey) return tp('cache.session_unknown');
-  return tp('cache.lifetime_with', { duration, who: tp(originKey) });
+  const base = tp('cache.lifetime_with', { duration, who: tp(originKey) });
+  if (cache?.origin === 'measured' && cache.requested && !sameLifetime(cache.lifetime, cache.requested)) {
+    const requested = lifetimeText(cache.requested);
+    if (requested) return tp('cache.measured_vs_requested', { base, requested });
+  }
+  return base;
 }

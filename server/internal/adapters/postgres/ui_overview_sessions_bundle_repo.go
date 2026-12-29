@@ -61,6 +61,7 @@ type bundleSessionJSONRow struct {
 	Adapter            string           `json:"adapter"`
 	InstallationID     *int64           `json:"installation_id"`
 	AccountType        string           `json:"account_type"`
+	PromptCacheTTL     string           `json:"prompt_cache_ttl"`
 	LastCacheWrite5m   int64            `json:"last_cache_write_5m"`
 	LastCacheWrite1h   int64            `json:"last_cache_write_1h"`
 }
@@ -201,7 +202,7 @@ func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras, crypto cont
 			Machine: r.Machine, ToolAccountID: r.ToolAccountID, AccountProvider: r.AccountProvider,
 			AccountLabel: r.AccountLabel, Hibernated: r.Hibernated, HibernatedAt: r.HibernatedAt,
 			SpawnParentCode: r.SpawnParentCode, HandoffNoteChars: handoffNoteChars,
-			HandoffState: r.HandoffState, AccountType: domain.ToolAccountType(r.AccountType),
+			HandoffState: r.HandoffState, AccountType: domain.ToolAccountType(r.AccountType), PromptCacheTTL: domain.CacheWriteTTL(r.PromptCacheTTL),
 			LastCacheWrite5m: r.LastCacheWrite5m, LastCacheWrite1h: r.LastCacheWrite1h,
 		}
 		var params []byte

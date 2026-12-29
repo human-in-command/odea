@@ -72,6 +72,10 @@ func (r *f1StubSessionRepo) SetSessionTaskContract(context.Context, int64, []byt
 	return nil
 }
 
+func (r *f1StubSessionRepo) SetSessionPromptCacheTTL(context.Context, int64, string) error {
+	return nil
+}
+
 func (r *f1StubSessionRepo) FindActiveSessionByKey(context.Context, int64, string) (domain.SessionDetail, error) {
 	return domain.SessionDetail{}, domain.ErrNotFound
 }

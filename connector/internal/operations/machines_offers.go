@@ -36,6 +36,7 @@ func (g *Operations) launchOffers(a A, body *launchRequestBody, brief bool) (Out
 		Param{"thread_id", thread}, Param{"project", nonEmpty(body.Repository)}, Param{"folder", nonEmpty(body.Folder)},
 		Param{"tool", nonEmpty(tool)}, Param{"model", nonEmpty(model)}, Param{"level", nonEmpty(body.Level)},
 		Param{"effort", nonEmpty(body.Reasoning)}, Param{"isolation", nonEmpty(body.Isolation)},
+		Param{"prompt_cache_ttl", nonEmpty(body.PromptCacheTTL)},
 		Param{"because", nonEmpty(body.Because)}, Param{"approved_by", approvedBy},
 	), nil)
 	if err != nil {
@@ -175,7 +176,7 @@ func spawnAgain(a A, brief bool) string {
 	add("--role", a.String("role"))
 	for _, o := range []struct{ name, flag string }{
 		{"level", "--level"}, {"tool", "--tool"}, {"effort", "--effort"}, {"isolation", "--isolation"},
-		{"because", "--because"}, {"approved_by", "--approved-by"},
+		{"cache_ttl", "--cache-ttl"}, {"because", "--because"}, {"approved_by", "--approved-by"},
 	} {
 		if a.Bool(o.name) {
 			add(o.flag, a.String(o.name))

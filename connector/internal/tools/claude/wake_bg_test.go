@@ -108,25 +108,25 @@ func bgBench(t *testing.T) (*bench, *simulatedCLI, string) {
 }
 
 func TestBgResumeCommand(t *testing.T) {
-	c := BgResumeCommand("/x/claude", bgKey, "acceptEdits", "Expert Odea", "claude-opus-5-5", "", "aucune", "msg")
+	c := BgResumeCommand("/x/claude", bgKey, "acceptEdits", "Expert Odea", "claude-opus-5-5", "", "aucune", "", "msg")
 	// never --remote-control at wake-up.
 	want := "/x/claude --bg --resume " + bgKey + " --permission-mode acceptEdits -n Expert Odea --model claude-opus-5-5 " + withoutIsolation + " msg"
 	if strings.Join(c, " ") != want {
 		t.Errorf("reprise en arrière-plan : %q", c)
 	}
-	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "aucune", "msg"); strings.Join(c, " ") !=
+	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "aucune", "", "msg"); strings.Join(c, " ") !=
 		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n "+withoutIsolation+" msg" {
 		t.Errorf("sans modèle : %q", c)
 	}
 	// the effort of the spawn comes back at wake-up.
-	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "high", "aucune", "msg"); strings.Join(c, " ") !=
+	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "high", "aucune", "", "msg"); strings.Join(c, " ") !=
 		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n --effort high "+withoutIsolation+" msg" {
 		t.Errorf("avec effort : %q", c)
 	}
 	// the resume keeps the regime of the spawn. The job is removed first
 	// (`claude rm`), it keeps nothing: without `--settings`, the resumed session
 	// would fall back to the write refusal (measured, CLI 2.1.319).
-	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "worktree", "msg"); strings.Join(c, " ") !=
+	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "worktree", "", "msg"); strings.Join(c, " ") !=
 		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n msg" {
 		t.Errorf("isolée : aucun réglage au réveil : %q", c)
 	}

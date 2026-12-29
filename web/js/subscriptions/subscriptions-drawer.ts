@@ -56,8 +56,12 @@ import {
   reliability,
 } from '../machines/machines-pure.ts';
 import { refreshPlans } from '../plans/plans.ts';
-import { subscriptionCacheBlock } from '../plans/prompt-cache-pure.ts';
-import { providerCache } from '../core/tools.ts';
+import {
+  offeredSubscriptionCacheChoices,
+  subscriptionCacheBlock,
+  subscriptionCacheSelector,
+} from '../plans/prompt-cache-pure.ts';
+import { providerCache, TOOLS } from '../core/tools.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
 import {
@@ -301,12 +305,53 @@ function accountMarks(c: SubAccount, msg: HTMLElement, onReload: () => Promise<v
     marks.supervised.on ? h('span', { class: 'cp-mark-name', text: tp('abonnements.supervised_note') }) : null);
 }
 
-function cacheSection(c: SubAccount) {
+function subscriptionToolCacheChoices(c: SubAccount): ReadonlyArray<readonly string[] | undefined> {
+  if (c.preferred_tool) return [TOOLS[c.preferred_tool]?.promptCache?.choices];
+  const connected = [...new Set(machinesOf(c).flatMap((m) => m.tools || []))];
+  if (connected.length) return connected.map((t) => TOOLS[t]?.promptCache?.choices);
+  return Object.values(TOOLS)
+    .filter((t) => t.provider === c.provider)
+    .map((t) => t.promptCache?.choices);
+}
+
+function cacheSection(c: SubAccount, all: SubAccount[], msg: HTMLElement, onReload: () => Promise<void>) {
   const cache = providerCache(c.provider);
-  const block = subscriptionCacheBlock(cache?.promptCache?.[c.type ?? ''], cache?.cacheRatios, isLocalAccount(c));
+  const providerSpec = cache?.promptCache?.[c.type ?? ''];
+  const local = isLocalAccount(c);
+  const offered = offeredSubscriptionCacheChoices(providerSpec?.choices, subscriptionToolCacheChoices(c));
+  const selector = subscriptionCacheSelector(providerSpec, cache?.cacheRatios, local, offered, c.prompt_cache_ttl);
+  const block = subscriptionCacheBlock(providerSpec, cache?.cacheRatios, local, { hidePriceRows: !!selector });
+  let choiceBlock: HTMLElement | null = null;
+  if (selector) {
+    const buttons: HTMLButtonElement[] = selector.options.map((opt) => {
+      const b = h('button', {
+        type: 'button',
+        class: `sp-dr-cache-opt${opt.selected ? ' on' : ''}`,
+        'aria-pressed': String(opt.selected),
+      },
+      h('span', { class: 'sp-dr-cache-opt-lbl', text: opt.label }),
+      opt.price ? h('span', { class: 'sp-dr-cache-opt-price', text: opt.price }) : null);
+      b.addEventListener('click', () => opt.selected || action(buttons, msg, async () => {
+        await (api('POST', `/api/v3/ui/tool-accounts/${c.id}/prompt-cache-ttl`, {
+          prompt_cache_ttl: opt.value || null,
+        }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/prompt-cache-ttl'>>);
+        refreshPlans();
+      }, onReload));
+      return b;
+    });
+    choiceBlock = h('div', { class: 'sp-dr-cache-choice' },
+      h('span', { class: 'sp-h', text: selector.label }),
+      h('div', {
+        class: 'sp-dr-cache-opts',
+        role: 'group',
+        'aria-label': tp('cache.choice_aria', { account: subscriptionShortName(c, all) }),
+      }, buttons),
+      selector.billedNote ? h('p', { class: 'sp-dr-cache-note faint', text: selector.billedNote }) : null);
+  }
   return h('div', { class: 'sp-dr-sec sp-dr-cache' },
     h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.drawer_cache') })),
     h('dl', { class: 'sp-dr-cache-rows' }, ...block.rows.flatMap((r) => [h('dt', { text: r.label }), h('dd', { text: r.text })])),
+    choiceBlock,
     h('p', { class: 'sp-dr-cache-origin faint' },
       h('span', { text: block.origin.source ? `${block.origin.text} ` : block.origin.text }),
       block.origin.source ? h('a', { href: block.origin.source, target: '_blank', rel: 'noopener noreferrer', text: tp('cache.source') }) : null));
@@ -472,7 +517,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
     arbitrationSelector(c, manualMsg, onReload)),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
-  cacheSection(c),
+  cacheSection(c, all, manualMsg, onReload),
   h('div', { class: 'sp-dr-sec' },
     preferredToolSelector(c, all, manualMsg, onReload),
     all.find((x) => x.id === c.id) === c ? levelBoxes(c, view, manualMsg, onReload) : null),

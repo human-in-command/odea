@@ -64,7 +64,7 @@ func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 	if iso != "worktree" {
 		iso = "aucune" // the default of a spawn: on the repository
 	}
-	cmd = append(cmd, IsolationSettings(iso)...)
+	cmd = append(cmd, LaunchSettings(iso, d.PromptCacheTTL)...)
 	cmd = append(cmd, d.Args...)
 	if d.Instruction == "" || strings.HasPrefix(d.Instruction, "-") {
 		return nil, contract.NewRefusal("instruction empty or starts with a hyphen")
@@ -80,18 +80,38 @@ func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 // "Error writing file" in the main tree.
 const settingsWithoutIsolation = `{"worktree":{"bgIsolation":"none"}}`
 
-// IsolationSettings: the isolation arguments of a spawn or of a `--bg --resume`
-// wake-up (which, the job being removed first, keeps nothing of the original
-// option: measured, the resume without `--settings` falls back to the refusal).
-// The regime is that of the conversation table: "aucune" (on the repository) sets
-// `--settings`; "worktree" — or "": an entry from before the option, spawned
-// under the former regime — sets nothing, Claude Code isolates the session as
-// before.
-func IsolationSettings(isolation string) []string {
-	if isolation != "aucune" {
+func normalizePromptCacheTTL(ttl string) string {
+	switch strings.ToLower(strings.TrimSpace(ttl)) {
+	case "5m":
+		return "5m"
+	case "1h":
+		return "1h"
+	default:
+		return ""
+	}
+}
+
+// LaunchSettings builds the `--settings` JSON for spawn and `--bg --resume`.
+// Empty promptCacheTTL keeps the exact former isolation output.
+func LaunchSettings(isolation, promptCacheTTL string) []string {
+	noIso := isolation == "aucune"
+	ttl := normalizePromptCacheTTL(promptCacheTTL)
+	if !noIso && ttl == "" {
 		return nil
 	}
-	return []string{"--settings", settingsWithoutIsolation}
+	if noIso && ttl == "" {
+		return []string{"--settings", settingsWithoutIsolation}
+	}
+	var buf strings.Builder
+	buf.WriteByte('{')
+	buf.WriteString(`"promptCacheTtl":"`)
+	buf.WriteString(ttl)
+	buf.WriteByte('"')
+	if noIso {
+		buf.WriteString(`,"worktree":{"bgIsolation":"none"}`)
+	}
+	buf.WriteByte('}')
+	return []string{"--settings", buf.String()}
 }
 
 // LaunchEnv follows `env_lancement`: the connector's environment without

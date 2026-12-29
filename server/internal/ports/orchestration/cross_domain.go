@@ -31,4 +31,5 @@ type SessionMetadataStore interface {
 	PatchSession(ctx context.Context, sessionID int64, role *string, clearRole bool, now time.Time) (domain.SessionDetail, error)
 	UpdateSessionReasoning(ctx context.Context, sessionID int64, reasoning string, now time.Time) error
 	SetSessionTaskContract(ctx context.Context, sessionID int64, contractJSON []byte) error
+	SetSessionPromptCacheTTL(ctx context.Context, sessionID int64, ttl string) error
 }

@@ -13,24 +13,25 @@ import (
 )
 
 type ownerToolAccountRow struct {
-	ID                    int64              `json:"id"`
-	OwnerUserID           int64              `json:"owner_user_id"`
-	Provider              string             `json:"provider"`
-	Label                 string             `json:"label"`
-	Type                  string             `json:"type"`
-	BillingTier           domain.BillingTier `json:"billing_tier"`
-	BillingTierOverride   domain.BillingTier `json:"billing_tier_override"`
-	BillingTierOverrideAt *time.Time         `json:"billing_tier_override_at"`
-	PreferredTool         string             `json:"preferred_tool"`
-	Capabilities          json.RawMessage    `json:"capabilities"`
-	Key                   string             `json:"key"`
-	CreatedAt             time.Time          `json:"created_at"`
-	ManualOnly            bool               `json:"manual_only"`
-	Suspended             bool               `json:"suspended"`
-	Resumed               bool               `json:"resumed"`
-	ZDR                   domain.ZDRMark     `json:"zdr"`
-	Supervised            bool               `json:"supervised"`
-	AutoPickState         string             `json:"auto_pick_state"`
+	ID                    int64                `json:"id"`
+	OwnerUserID           int64                `json:"owner_user_id"`
+	Provider              string               `json:"provider"`
+	Label                 string               `json:"label"`
+	Type                  string               `json:"type"`
+	BillingTier           domain.BillingTier   `json:"billing_tier"`
+	BillingTierOverride   domain.BillingTier   `json:"billing_tier_override"`
+	BillingTierOverrideAt *time.Time           `json:"billing_tier_override_at"`
+	PreferredTool         string               `json:"preferred_tool"`
+	PromptCacheTTL        domain.CacheWriteTTL `json:"prompt_cache_ttl"`
+	Capabilities          json.RawMessage      `json:"capabilities"`
+	Key                   string               `json:"key"`
+	CreatedAt             time.Time            `json:"created_at"`
+	ManualOnly            bool                 `json:"manual_only"`
+	Suspended             bool                 `json:"suspended"`
+	Resumed               bool                 `json:"resumed"`
+	ZDR                   domain.ZDRMark       `json:"zdr"`
+	Supervised            bool                 `json:"supervised"`
+	AutoPickState         string               `json:"auto_pick_state"`
 }
 
 type ownerQuotaRow struct {
@@ -100,6 +101,7 @@ const ownerToolAccountColumnsSQL = `
 			'billing_tier_override', COALESCE(ta.billing_tier_override, ''),
 			'billing_tier_override_at', ta.billing_tier_override_at,
 			'preferred_tool', COALESCE(ta.preferred_tool, ''),
+			'prompt_cache_ttl', COALESCE(ta.prompt_cache_ttl, ''),
 			'capabilities', tool_account_capabilities(ta.id, ta.capabilities),
 			'key', ta.key,
 			'created_at', ta.created_at,
@@ -246,6 +248,7 @@ func decodeOwnerToolAccounts(raw []byte) ([]domain.ToolAccount, error) {
 			BillingTierOverride:   domain.BillingTier(strings.ToLower(strings.TrimSpace(string(row.BillingTierOverride)))),
 			BillingTierOverrideAt: utcTimePtr(row.BillingTierOverrideAt),
 			PreferredTool:         row.PreferredTool,
+			PromptCacheTTL:        row.PromptCacheTTL,
 			CreatedAt:             row.CreatedAt.UTC(),
 		}
 		ta.AutoPick = domain.EffectiveAutoPick(row.AutoPickState, domain.EffectiveAccountBillingTier(ta))

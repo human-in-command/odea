@@ -39,6 +39,19 @@ func requestedIsolation(isolation string) string {
 	return ""
 }
 
+// requestedPromptCacheTTL: the prompt cache duration requested at spawn
+// ("5m" or "1h"), or "" for tool default.
+func requestedPromptCacheTTL(ttl string) string {
+	switch strings.ToLower(strings.TrimSpace(ttl)) {
+	case "5m":
+		return "5m"
+	case "1h":
+		return "1h"
+	default:
+		return ""
+	}
+}
+
 // positiveInt: a number (thread, message) of the parameters; 0: absent,
 // null or unreadable.
 func positiveInt(n *int64) int64 {

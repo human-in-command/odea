@@ -78,6 +78,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
 		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''),
+		       COALESCE(ta.prompt_cache_ttl, ''),
 		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
@@ -114,7 +115,7 @@ func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int6
 		)
 		if err := rows.Scan(
 			&a.ID, &a.OwnerUserID, &a.Provider, &a.Label, &a.Type,
-			&billingTier, &billingTierOverride, &a.BillingTierOverrideAt, &a.PreferredTool,
+			&billingTier, &billingTierOverride, &a.BillingTierOverrideAt, &a.PreferredTool, &a.PromptCacheTTL,
 			&a.Capabilities, &a.Key, &a.CreatedAt, &a.ManualOnly, &a.Suspended, &a.Resumed,
 			&a.SwitchesSessionsSince, &a.ZDR, &a.Supervised, &autoPickState,
 		); err != nil {

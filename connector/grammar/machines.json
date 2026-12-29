@@ -217,6 +217,19 @@
           "help": "claude-code only: none (the default) — the session starts on the project and writes in it; worktree — Claude Code isolates it in a worktree, to be chosen when several agents work on the same project; refused for a plain folder without versions. Refused for the other tools"
         },
         {
+          "name": "cache_ttl",
+          "flags": [
+            "--cache-ttl"
+          ],
+          "type": "choice",
+          "choices": [
+            "5m",
+            "1h"
+          ],
+          "value": "5m|1h",
+          "help": "prompt cache duration for this session only (5m or 1h), offered only when both the tool and the subscription allow it; without it, the subscription setting or tool default applies"
+        },
+        {
           "name": "confirm",
           "former": "confirmer",
           "flags": [
@@ -479,6 +492,20 @@
           "type": "string",
           "value": "level",
           "help": "the reasoning level (claude-code: low, medium, high, xhigh, max; zcode: a level of the model); without it, the relay keeps the former session's (or the new tool's default)"
+        },
+        {
+          "name": "cache_ttl",
+          "flags": [
+            "--cache-ttl"
+          ],
+          "type": "choice",
+          "choices": [
+            "5m",
+            "1h",
+            "default"
+          ],
+          "value": "5m|1h|default",
+          "help": "prompt cache duration for the successor (5m, 1h, or default to clear an inherited override back to tool default); without it, the successor keeps the session's choice when allowed"
         },
         {
           "name": "level",

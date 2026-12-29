@@ -61,6 +61,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		EffectiveBillingTier:  effectiveTier,
 		BillingTierOverrideAt: httpx.NullableTimeStr(s.BillingTierOverrideAt),
 		PreferredTool:         httpx.NullableStrPtr(s.PreferredTool),
+		PromptCacheTTL:        httpx.PromptCacheChoicePtr(s.PromptCacheTTL),
 		Key:                   s.Key,
 		Plan:                  planVal,
 		ManualOnly:            s.ManualOnly,

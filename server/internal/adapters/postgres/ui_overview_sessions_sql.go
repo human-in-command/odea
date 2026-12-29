@@ -128,6 +128,7 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		       CASE WHEN hs.state = 'hibernated' THEN ` + handoffOwnerUserIDSQL("hs") + ` ELSE 0::bigint END AS handoff_owner_user_id,
 		       COALESCE(hs.state, '') AS handoff_state,
 		       COALESCE(ta.type, '') AS account_type,
+		       COALESCE(s.prompt_cache_ttl, '') AS prompt_cache_ttl,
 		       COALESCE(lcw.cache_write_5m_tokens, 0) AS last_cache_write_5m,
 		       COALESCE(lcw.cache_write_1h_tokens, 0) AS last_cache_write_1h` + extraCols + deliveryCols + `
 		FROM visible_sessions v

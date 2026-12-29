@@ -61,7 +61,7 @@ func TestIsolationRereadFromJob(t *testing.T) {
 // An entry from before the option (empty regime) wakes as before: no
 // `--settings`, the session stays under the former regime.
 func TestResumeInputWithoutMode(t *testing.T) {
-	c := strings.Join(BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "", "msg"), " ")
+	c := strings.Join(BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "", "", "msg"), " ")
 	if strings.Contains(c, "--settings") {
 		t.Errorf("entrée d'avant l'option : %s", c)
 	}

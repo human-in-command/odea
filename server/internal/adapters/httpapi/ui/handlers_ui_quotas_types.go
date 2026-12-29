@@ -95,6 +95,7 @@ type quotaAccountItem struct {
 	EffectiveBillingTier  domain.BillingTier         `json:"effective_billing_tier"`
 	BillingTierOverrideAt *string                    `json:"billing_tier_override_at"`
 	PreferredTool         *string                    `json:"preferred_tool"`
+	PromptCacheTTL        *apiv3.PromptCacheChoice   `json:"prompt_cache_ttl"`
 	Key                   string                     `json:"key"`
 	Plan                  *string                    `json:"plan"`
 	ManualOnly            bool                       `json:"manual_only"`
@@ -233,6 +234,11 @@ type SetAutoPickResponse struct {
 type SetPreferredToolResponse struct {
 	AccountID     int64   `json:"account_id"`
 	PreferredTool *string `json:"preferred_tool"`
+}
+
+type setPromptCacheTTLResponse struct {
+	AccountID      int64                    `json:"account_id"`
+	PromptCacheTTL *apiv3.PromptCacheChoice `json:"prompt_cache_ttl"`
 }
 
 // SetBillingTierResponse is the billing-tier response.

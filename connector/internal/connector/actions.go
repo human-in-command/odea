@@ -387,6 +387,7 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		Env: env, Args: args, Binary: bin, Model: model,
 		Reasoning:       requestedReasoning(p.Reasoning),
 		Isolation:       requestedIsolation(p.Isolation),
+		PromptCacheTTL:  requestedPromptCacheTTL(p.PromptCacheTTL),
 		Thread:          positiveInt(p.ThreadID),
 		BriefMsg:        positiveInt(p.BriefMessageID),
 		Provider:        provider,

@@ -25,6 +25,8 @@ type stubToolAccountUIRepo struct {
 	lastChoiceKind     string
 	lastChoiceState    string
 	lastPreferredTool  string
+	lastPromptCache    map[int64]string
+	connectedTools     map[int64][]string
 	lastBillingParams  uiports.SetToolAccountBillingTierParams
 	lastSuspendedParam uiports.SetToolAccountSuspendedParams
 	suspendedParams    []uiports.SetToolAccountSuspendedParams
@@ -85,6 +87,18 @@ func (s *stubToolAccountUIRepo) ListParallelToolAccounts(context.Context, int64,
 
 func (s *stubToolAccountUIRepo) UpdateToolAccountPreferredTool(_ context.Context, _, _ int64, preferredTool string) error {
 	s.lastPreferredTool = preferredTool
+	return nil
+}
+
+func (s *stubToolAccountUIRepo) ListToolAccountConnectedTools(_ context.Context, accountID, _ int64) ([]string, error) {
+	return s.connectedTools[accountID], nil
+}
+
+func (s *stubToolAccountUIRepo) UpdateToolAccountPromptCacheTTL(_ context.Context, accountID, _ int64, ttl string) error {
+	if s.lastPromptCache == nil {
+		s.lastPromptCache = map[int64]string{}
+	}
+	s.lastPromptCache[accountID] = ttl
 	return nil
 }
 
@@ -220,6 +234,58 @@ func TestUIServiceToolAccountChoicesAndPreferredTool(t *testing.T) {
 	tool, err := svc.SetToolAccountPreferredTool(context.Background(), actor, 10, "claude")
 	if err != nil || tool != "claude-code" || repo.lastPreferredTool != "claude-code" {
 		t.Fatalf("SetToolAccountPreferredTool = (%q, %v), want claude-code", tool, err)
+	}
+}
+
+func TestUIServiceToolAccountPromptCacheTTL(t *testing.T) {
+	now := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
+	repo := &stubToolAccountUIRepo{
+		accounts: map[int64]domain.ToolAccount{
+			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Type: domain.AccountTypeSubscription, Label: "Sub A", Key: "ka"},
+			11: {ID: 11, OwnerUserID: 7, Provider: "anthropic", Type: domain.AccountTypeSubscription, Label: "Sub B", Key: "kb"},
+			12: {ID: 12, OwnerUserID: 7, Provider: "openai", Type: domain.AccountTypeSubscription, Label: "OpenAI", Key: "ko"},
+			13: {ID: 13, OwnerUserID: 7, Provider: "anthropic", Type: domain.AccountTypeSubscription, PreferredTool: "opencode", Label: "OpenCode", Key: "koc"},
+		},
+		connectedTools: map[int64][]string{
+			10: {"claude-code"},
+			11: {"claude-code"},
+			12: {"codex"},
+		},
+	}
+	svc := NewService(Stores{ToolAccountPrefs: repo, ToolAccountCacheTTL: repo}, ports.NewFakeClock(now), "test")
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
+
+	// Two subscriptions of the same provider keep independent settings.
+	gotA, err := svc.SetToolAccountPromptCacheTTL(context.Background(), actor, 10, "5m")
+	if err != nil || gotA != domain.CacheWriteTTL5m || repo.lastPromptCache[10] != "5m" {
+		t.Fatalf("sub A = (%q, %v), stored=%q", gotA, err, repo.lastPromptCache[10])
+	}
+	gotB, err := svc.SetToolAccountPromptCacheTTL(context.Background(), actor, 11, "1h")
+	if err != nil || gotB != domain.CacheWriteTTL1h || repo.lastPromptCache[11] != "1h" || repo.lastPromptCache[10] != "5m" {
+		t.Fatalf("sub B = (%q, %v), stored=%v", gotB, err, repo.lastPromptCache)
+	}
+	// Clearing back to tool default works.
+	cleared, err := svc.SetToolAccountPromptCacheTTL(context.Background(), actor, 10, "")
+	if err != nil || cleared != "" || repo.lastPromptCache[10] != "" {
+		t.Fatalf("clear sub A = (%q, %v), stored=%q", cleared, err, repo.lastPromptCache[10])
+	}
+	// Provider without choices is refused.
+	if _, err := svc.SetToolAccountPromptCacheTTL(context.Background(), actor, 12, "1h"); err == nil {
+		t.Fatal("expected refusal for openai subscription")
+	} else {
+		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
+	}
+	// Preferred tool that cannot ask is refused.
+	if _, err := svc.SetToolAccountPromptCacheTTL(context.Background(), actor, 13, "5m"); err == nil {
+		t.Fatal("expected refusal when preferred tool cannot ask")
+	} else {
+		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
+	}
+	// Invalid duration is refused.
+	if _, err := svc.SetToolAccountPromptCacheTTL(context.Background(), actor, 10, "2h"); err == nil {
+		t.Fatal("expected refusal for invalid duration")
+	} else {
+		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
 	}
 }
 

@@ -97,7 +97,8 @@ type Launch struct {
 	// empty: none, the session starts on the repository (the default).
 	// Specific to claude-code; another tool ignores it (Odea refuses the
 	// option for them).
-	Isolation string
+	Isolation      string
+	PromptCacheTTL string
 	// Thread, BriefMsg: the origin thread of the spawn (0: none, a successor)
 	// and the message where the brief is dropped in full (0: none) — the
 	// pointer of a first prompt whose brief is cut.

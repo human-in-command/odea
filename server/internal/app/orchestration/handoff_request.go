@@ -231,19 +231,21 @@ func (s *Service) prepareRequestedHandoff(ctx context.Context, actor domain.Acto
 func (s *Service) buildRequestHandoffParams(ctx context.Context, sess domain.SessionDetail, prep preparedHandoff, in RequestHandoffInput, approvedBy int64) ([]byte, error) {
 	originalRole, originalBrief := s.resolveHandoffOriginalContext(ctx, sess)
 	params := handoffParameters{
-		Confirm:        in.Confirm,
-		Depth:          prep.Depth,
-		FallbackCredit: prep.FallbackCredit,
-		Isolation:      prep.Isolation,
-		Level:          prep.Level,
-		LevelFallback:  prep.LevelFallback,
-		Model:          prep.Model,
-		OriginalBrief:  strings.TrimSpace(originalBrief),
-		OriginalRole:   strings.TrimSpace(originalRole),
-		Provider:       prep.Provider,
-		Reasoning:      prep.Reasoning,
-		Tool:           prep.Tool,
-		ToolChanged:    prep.ToolChanged,
+		Confirm:           in.Confirm,
+		Depth:             prep.Depth,
+		FallbackCredit:    prep.FallbackCredit,
+		Isolation:         prep.Isolation,
+		Level:             prep.Level,
+		LevelFallback:     prep.LevelFallback,
+		Model:             prep.Model,
+		OriginalBrief:     strings.TrimSpace(originalBrief),
+		OriginalRole:      strings.TrimSpace(originalRole),
+		PromptCacheTTL:    storedHandoffPromptCacheTTL(in.PromptCacheTTL, prep.PromptCacheTTL),
+		PromptCacheOrigin: prep.PromptCacheOrigin,
+		Provider:          prep.Provider,
+		Reasoning:         prep.Reasoning,
+		Tool:              prep.Tool,
+		ToolChanged:       prep.ToolChanged,
 	}
 	if prep.LaunchChoice == domain.ChoiceOdea {
 		// who chose the setup, kept for the deposit that replays it

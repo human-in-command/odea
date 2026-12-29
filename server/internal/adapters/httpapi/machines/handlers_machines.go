@@ -299,6 +299,7 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			EffectiveBillingTier:  effectiveTier,
 			BillingTierOverrideAt: httpx.NullableTimeStr(ta.BillingTierOverrideAt),
 			PreferredTool:         httpx.NullableStrPtr(ta.PreferredTool),
+			PromptCacheTTL:        httpx.PromptCacheChoicePtr(ta.PromptCacheTTL),
 			CreatedAt:             ta.CreatedAt.UTC().Format(time.RFC3339Nano),
 			Plan:                  planVal,
 			ManualOnly:            manualOnlyIDs[ta.ID],

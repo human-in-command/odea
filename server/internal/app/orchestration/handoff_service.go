@@ -16,13 +16,14 @@ import (
 )
 
 type RequestHandoffInput struct {
-	Reason       string
-	DelayMinutes int
-	Tool         string
-	Model        string
-	Reasoning    string
-	Level        string
-	Confirm      bool
+	Reason         string
+	DelayMinutes   int
+	Tool           string
+	Model          string
+	Reasoning      string
+	Level          string
+	PromptCacheTTL string
+	Confirm        bool
 	// ConfirmExhausted approves an explicit handoff (tool or model named) toward
 	// a subscription exhausted or paused for quota, refused with 409
 	// account_exhausted otherwise (#912). Separate from Confirm.
@@ -48,15 +49,17 @@ type RequestHandoffInput struct {
 }
 
 type preparedHandoff struct {
-	Tool           string
-	Model          string
-	Reasoning      string
-	Level          string
-	Isolation      string
-	Depth          int
-	ToolChanged    bool
-	Choice         *domain.HandoffChoice
-	FallbackCredit bool
+	Tool              string
+	Model             string
+	Reasoning         string
+	Level             string
+	Isolation         string
+	PromptCacheTTL    string
+	PromptCacheOrigin apiv3.PromptCacheOrigin
+	Depth             int
+	ToolChanged       bool
+	Choice            *domain.HandoffChoice
+	FallbackCredit    bool
 	// CurrentTool and CurrentModel describe the outgoing session, to tell a
 	// level rise from a continuation.
 	CurrentTool   string
@@ -284,9 +287,6 @@ func (s *Service) prepareHandoffLaunch(
 		finalReasoning = domain.ReconcileModelEffort(finalModel, finalReasoning)
 		setChoiceModel(finalModel)
 	}
-	// Explicit handoff toward an exhausted or quota-paused subscription (#912),
-	// refused once the successor's account and model are resolved, unless
-	// confirmed. Handoffs Odea triggers itself stay exempt.
 	if err := s.checkHandoffNotExhausted(ctx, sess, in, targetTool, finalModel, quad.AccountID); err != nil {
 		return preparedHandoff{}, err
 	}
@@ -295,36 +295,29 @@ func (s *Service) prepareHandoffLaunch(
 	}
 	var levelFallback *domain.LevelFallback
 	if targetRank > 0 {
-		levelFallback, choice = buildHandoffLevelFallback(
-			targetRank, targetTool, finalModel, finalReasoning, reqReasoning,
-			levelChoices, levelLegacy, arb.levelReason, choice,
-		)
+		levelFallback, choice = buildHandoffLevelFallback(targetRank, targetTool, finalModel, finalReasoning, reqReasoning, levelChoices, levelLegacy, arb.levelReason, choice)
 	}
-	isolation := domain.IsolationForSuccessor(previous.Isolation, targetTool, toolChanged)
-	fallbackCredit := strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto")
-
+	cacheAccounts, err := s.handoffCacheAccounts(ctx, sess, project)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+	cache, cacheRef := resolveHandoffPromptCache(targetTool, cacheAccounts, quad.AccountID, quad.Provider, in.PromptCacheTTL, promptCacheSelectionOf(previous.PromptCacheTTL, previous.PromptCacheOrigin))
+	if cacheRef != nil {
+		return preparedHandoff{}, cacheRef
+	}
 	return preparedHandoff{
-		Tool:                      targetTool,
-		Model:                     finalModel,
-		Reasoning:                 finalReasoning,
-		Level:                     handoffLevelKept(reqLevel, reqModel, reqReasoning, inheritedLevel),
-		Isolation:                 isolation,
-		CurrentTool:               currentTool,
-		CurrentModel:              inheritedModel,
-		CurrentEffort:             inheritedReasoning,
-		LevelFallback:             levelFallback,
-		Project:                   project,
-		TargetInstID:              quad.InstallationID,
-		TargetAccountID:           quad.AccountID,
-		Provider:                  quad.Provider,
-		Depth:                     depth,
-		ToolChanged:               toolChanged,
-		Choice:                    choice,
-		FallbackCredit:            fallbackCredit,
-		Arbitrated:                arb.arbitrated,
-		ArbitratedSaturated:       arb.saturated,
-		ArbitratedUnavailable:     arb.unavailable,
-		ArbitratedSaturatedReason: arb.saturatedReason,
+		Tool: targetTool, Model: finalModel, Reasoning: finalReasoning,
+		Level:             handoffLevelKept(reqLevel, reqModel, reqReasoning, inheritedLevel),
+		Isolation:         domain.IsolationForSuccessor(previous.Isolation, targetTool, toolChanged),
+		PromptCacheTTL:    string(cache.TTL),
+		PromptCacheOrigin: cache.Origin,
+		CurrentTool:       currentTool, CurrentModel: inheritedModel, CurrentEffort: inheritedReasoning,
+		LevelFallback: levelFallback, Project: project,
+		TargetInstID: quad.InstallationID, TargetAccountID: quad.AccountID, Provider: quad.Provider,
+		Depth: depth, ToolChanged: toolChanged, Choice: choice,
+		FallbackCredit: strings.TrimSpace(in.HandoffNote) != "" && strings.EqualFold(strings.TrimSpace(in.TriggerKind), "auto"),
+		Arbitrated:     arb.arbitrated, ArbitratedSaturated: arb.saturated,
+		ArbitratedUnavailable: arb.unavailable, ArbitratedSaturatedReason: arb.saturatedReason,
 	}, nil
 }
 

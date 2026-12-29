@@ -446,3 +446,11 @@ func SessionBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
 	v := t
 	return &v
 }
+
+func PromptCacheChoicePtr(ttl domain.CacheWriteTTL) *apiv3.PromptCacheChoice {
+	if !domain.IsPromptCacheChoice(ttl) {
+		return nil
+	}
+	val := apiv3.PromptCacheChoice(ttl)
+	return &val
+}

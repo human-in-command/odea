@@ -235,21 +235,30 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 		return preparedHandoff{}, true, err
 	}
 	accID := acc.ID
+	inherited := promptCacheSelectionOf(previous.PromptCacheTTL, previous.PromptCacheOrigin)
+	if handoffParams.PromptCacheOrigin == apiv3.PromptCacheOriginSession {
+		inherited = promptCacheSelectionOf(handoffParams.PromptCacheTTL, handoffParams.PromptCacheOrigin)
+	}
+	cache, _ := domain.ActiveModelCatalog().ResolveHandoffPromptCacheTTL(
+		tool, acc.Provider, domain.ToolAccountType(acc.Type), reprepareCacheRequest(handoffParams.PromptCacheTTL), inherited, acc.PromptCacheTTL,
+	)
 	prep := preparedHandoff{
-		Tool:            tool,
-		Model:           model,
-		Reasoning:       reasoning,
-		Level:           wakeLevel,
-		Isolation:       domain.IsolationForSuccessor(previous.Isolation, tool, false),
-		CurrentTool:     tool,
-		CurrentModel:    model,
-		CurrentEffort:   reasoning,
-		Depth:           depth,
-		Provider:        strings.ToLower(strings.TrimSpace(acc.Provider)),
-		TargetInstID:    targetInstID,
-		TargetAccountID: &accID,
-		LaunchChoice:    domain.ChoiceOf(handoffParams.Choice),
-		LevelFallback:   handoffParams.levelFallback(),
+		Tool:              tool,
+		Model:             model,
+		Reasoning:         reasoning,
+		Level:             wakeLevel,
+		Isolation:         domain.IsolationForSuccessor(previous.Isolation, tool, false),
+		PromptCacheTTL:    string(cache.TTL),
+		PromptCacheOrigin: cache.Origin,
+		CurrentTool:       tool,
+		CurrentModel:      model,
+		CurrentEffort:     reasoning,
+		Depth:             depth,
+		Provider:          strings.ToLower(strings.TrimSpace(acc.Provider)),
+		TargetInstID:      targetInstID,
+		TargetAccountID:   &accID,
+		LaunchChoice:      domain.ChoiceOf(handoffParams.Choice),
+		LevelFallback:     handoffParams.levelFallback(),
 	}
 	return prep, true, nil
 }

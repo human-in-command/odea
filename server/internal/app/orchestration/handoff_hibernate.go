@@ -11,16 +11,19 @@ import (
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	"odea/shared/apiv3"
 )
 
 // Warm hibernation: the setup a sleeping session keeps and the launch of its
 // wake-up. Which handoffs wake is in handoff_wake.go.
 
 type spawnSetup struct {
-	Isolation string `json:"isolation"`
-	Model     string `json:"model"`
-	Reasoning string `json:"reasoning"`
-	Tool      string `json:"tool"`
+	Isolation         string                  `json:"isolation"`
+	Model             string                  `json:"model"`
+	PromptCacheTTL    string                  `json:"prompt_cache_ttl"`
+	PromptCacheOrigin apiv3.PromptCacheOrigin `json:"prompt_cache_origin"`
+	Reasoning         string                  `json:"reasoning"`
+	Tool              string                  `json:"tool"`
 }
 
 // inheritedSetup returns what a session runs on: its model, effort and level,
@@ -78,15 +81,17 @@ func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetai
 		}
 	}
 	return preparedHandoff{
-		Tool:          tool,
-		Model:         model,
-		Reasoning:     reasoning,
-		Level:         level,
-		Isolation:     domain.IsolationForSuccessor(previous.Isolation, tool, false),
-		CurrentTool:   tool,
-		CurrentModel:  model,
-		CurrentEffort: reasoning,
-		Depth:         depth,
+		Tool:              tool,
+		Model:             model,
+		Reasoning:         reasoning,
+		Level:             level,
+		Isolation:         domain.IsolationForSuccessor(previous.Isolation, tool, false),
+		PromptCacheTTL:    strings.TrimSpace(previous.PromptCacheTTL),
+		PromptCacheOrigin: previous.PromptCacheOrigin,
+		CurrentTool:       tool,
+		CurrentModel:      model,
+		CurrentEffort:     reasoning,
+		Depth:             depth,
 	}, nil
 }
 
@@ -219,10 +224,11 @@ func (s *Service) wakeSetup(
 		return preparedHandoff{}, err
 	}
 	prep, err := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Level:       wakeLevel,
-		Reason:      claimed.Reason,
-		TriggerKind: claimed.TriggerKind,
-		UnknownRank: domain.StandardRank,
+		Level:          wakeLevel,
+		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
+		Reason:         claimed.Reason,
+		TriggerKind:    claimed.TriggerKind,
+		UnknownRank:    domain.StandardRank,
 	})
 	if err != nil {
 		return preparedHandoff{}, err
@@ -237,6 +243,9 @@ func (s *Service) wakeSetup(
 			}
 			return preparedHandoff{}, fmt.Errorf("all subscriptions for session %d at level %s are out of credit: %w", sess.ID, wakeLevel, domain.ErrConflict)
 		}
+	}
+	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
+		return preparedHandoff{}, err
 	}
 	if storedFallback {
 		prep.FallbackCredit = true

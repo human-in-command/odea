@@ -80,12 +80,13 @@ func (s *Service) rescueHandoffSetup(
 	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
 
 	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Tool:        storedTool,
-		Model:       storedModel,
-		Reasoning:   storedReasoning,
-		Level:       storedLevel,
-		Reason:      handoff.Reason,
-		TriggerKind: handoff.TriggerKind,
+		Tool:           storedTool,
+		Model:          storedModel,
+		Reasoning:      storedReasoning,
+		Level:          storedLevel,
+		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
+		Reason:         handoff.Reason,
+		TriggerKind:    handoff.TriggerKind,
 	})
 	if errors.Is(prepErr, domain.ErrUnavailable) {
 		return preparedHandoff{}, prepErr
@@ -130,6 +131,9 @@ func (s *Service) rescueHandoffSetup(
 	}
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
 	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, prep.Tool); err != nil {
+		return preparedHandoff{}, err
+	}
+	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
 		return preparedHandoff{}, err
 	}
 	if iso := strings.TrimSpace(handoffParams.Isolation); iso != "" && prep.Isolation == "" &&

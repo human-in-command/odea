@@ -261,6 +261,9 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 	if a.Bool("isolation") {
 		body.Isolation = a.String("isolation")
 	}
+	if a.Bool("cache_ttl") {
+		body.PromptCacheTTL = a.String("cache_ttl")
+	}
 	if a.Bool("approved_by") {
 		body.ApprovedBy, _ = a.Int64("approved_by")
 	}
@@ -491,7 +494,7 @@ func HandoffLine(r *apiv3.HandoffRequestResponse) string {
 // approval of a max successor (approved_by), only when
 // provided (`--model ""` selects the tool default); returns nil when none are set.
 func HandoffBody(a A) *handoffRequestBody {
-	if !a.Bool("reason") && !a.Bool("tool") && a.Any("model") == nil && !a.Bool("effort") && !a.Bool("level") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
+	if !a.Bool("reason") && !a.Bool("tool") && a.Any("model") == nil && !a.Bool("effort") && !a.Bool("level") && !a.Bool("cache_ttl") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
 		return nil
 	}
 	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
@@ -515,6 +518,9 @@ func HandoffBody(a A) *handoffRequestBody {
 	}
 	if a.Bool("level") {
 		body.Level = a.String("level")
+	}
+	if a.Bool("cache_ttl") {
+		body.PromptCacheTTL = a.String("cache_ttl")
 	}
 	if a.Bool("approved_by") {
 		body.ApprovedBy, _ = a.Int64("approved_by")

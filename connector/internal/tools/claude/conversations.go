@@ -92,7 +92,8 @@ type launchedConversation struct {
 	// (BgResumeCommand): "aucune" (on the repository), "worktree" (isolated);
 	// empty: an entry from before the option, spawned under the former regime
 	// (worktree).
-	Isolation string `json:"isolation,omitempty"`
+	Isolation      string `json:"isolation,omitempty"`
+	PromptCacheTTL string `json:"prompt_cache_ttl,omitempty"`
 
 	nextTry       time.Time
 	wakeFailures  int  // failed wake-ups in a row (for exponential backoff)
@@ -277,7 +278,7 @@ func (c *Claude) recordLaunched(job, key string, d contract.Launch, binary strin
 	r := &launchedConversation{Job: job, Key: key, Folder: d.Folder, Binary: binary, Mode: d.Permission,
 		SeenMode: true, Role: d.Role, Repository: d.Repository, Env: d.Env, LaunchedAt: float64(time.Now().Unix()),
 		Name: d.Name, RemoteControl: d.RemoteControl, Model: d.Model,
-		Reasoning: d.Reasoning, Isolation: d.Isolation}
+		Reasoning: d.Reasoning, Isolation: d.Isolation, PromptCacheTTL: normalizePromptCacheTTL(d.PromptCacheTTL)}
 	if r.Isolation != "worktree" {
 		r.Isolation = "aucune"
 	}

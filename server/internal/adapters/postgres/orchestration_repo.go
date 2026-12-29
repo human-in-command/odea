@@ -130,7 +130,7 @@ const upsertToolAccountSQL = `
 		    billing_tier = CASE WHEN tool_accounts.ended_at IS NULL AND $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
 		    preferred_tool = CASE WHEN tool_accounts.ended_at IS NULL THEN COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool) ELSE tool_accounts.preferred_tool END,
 		    capabilities = COALESCE(CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.capabilities END, tool_accounts.capabilities)
-		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
+		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, prompt_cache_ttl, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
 `
 
 func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
@@ -157,13 +157,14 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 		billingTier         domain.BillingTier
 		billingTierOverride *domain.BillingTier
 		preferredTool       *string
+		promptCacheTTL      *string
 	)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		if err := querier.QueryRow(txCtx, upsertToolAccountSQL, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier),
 			nullableText(acc.PreferredTool), nullableJSON(document), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(
 			&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
-			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
+			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
 		); err != nil {
 			return err
 		}
@@ -186,6 +187,9 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	if preferredTool != nil {
 		out.PreferredTool = *preferredTool
 	}
+	if promptCacheTTL != nil {
+		out.PromptCacheTTL = domain.CacheWriteTTL(*promptCacheTTL)
+	}
 	out.ManualOnly = acc.ManualOnly
 	out.Suspended = acc.Suspended
 	out.AutoPick = acc.AutoPick
@@ -198,6 +202,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
 		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''),
+		       COALESCE(ta.prompt_cache_ttl, ''),
 		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
@@ -236,7 +241,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		)
 		if err := rows.Scan(
 			&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
-			&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool,
+			&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
@@ -273,6 +278,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
 		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''),
+		       COALESCE(ta.prompt_cache_ttl, ''),
 		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
@@ -305,7 +311,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		LIMIT 1
 	`, ownerUserID, provider).Scan(
 		&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
-		&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool,
+		&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
 	)
 	if err != nil {

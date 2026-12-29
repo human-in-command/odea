@@ -24,6 +24,7 @@ type Stores struct {
 	TeamContexts          ports.TeamContextRepository
 	ToolAccountActions    uiports.ToolAccountActionsRepository
 	ToolAccountPrefs      uiports.ToolAccountPreferencesRepository
+	ToolAccountCacheTTL   uiports.ToolAccountCacheTTLRepository
 	MachineActions        uiports.MachineActionsRepository
 	MachineInventory      uiports.MachineInventoryRepository
 	ThreadPermissions     uiports.UIThreadPermissionsRepository

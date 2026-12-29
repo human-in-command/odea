@@ -199,7 +199,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
-		       COALESCE(preferred_tool, ''), key, capabilities, created_at
+		       COALESCE(preferred_tool, ''), COALESCE(prompt_cache_ttl, ''), key, capabilities, created_at
 		FROM tool_accounts
 		WHERE ended_at IS NULL AND owner_user_id = $1
 		ORDER BY id ASC
@@ -214,7 +214,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 		var row machinesports.OverviewToolAccountRow
 		if err := rows.Scan(
 			&row.ID, &row.OwnerUserID, &row.Provider, &row.Label, &row.Type, &row.BillingTier,
-			&row.BillingTierOverride, &row.BillingTierOverrideAt, &row.PreferredTool,
+			&row.BillingTierOverride, &row.BillingTierOverrideAt, &row.PreferredTool, &row.PromptCacheTTL,
 			&row.Key, &row.Capabilities, &row.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan overview tool account: %w", err)

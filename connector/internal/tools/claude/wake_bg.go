@@ -87,7 +87,20 @@ func (c *Claude) completeFromJob(r *launchedConversation) {
 	for i, f := range st.RespawnFlags {
 		switch f {
 		case "--settings":
-			r.Isolation = "aucune"
+			if i+1 < len(st.RespawnFlags) {
+				var settings struct {
+					PromptCacheTTL string `json:"promptCacheTtl"`
+					Worktree       *struct {
+						BgIsolation string `json:"bgIsolation"`
+					} `json:"worktree"`
+				}
+				if json.Unmarshal([]byte(st.RespawnFlags[i+1]), &settings) == nil {
+					if settings.Worktree != nil && settings.Worktree.BgIsolation == "none" {
+						r.Isolation = "aucune"
+					}
+					r.PromptCacheTTL = normalizePromptCacheTTL(settings.PromptCacheTTL)
+				}
+			}
 		case "--remote-control":
 			r.RemoteControl = true
 		case "--model":
@@ -190,8 +203,8 @@ func takeInProgress(folder string, taken []string) bool {
 
 // wakeSettings: what the wake-up needs of a conversation, copied out of the lock.
 type wakeSettings struct {
-	id, bin, folder, mode, name, model, effort, isolation string
-	env                                                   map[string]string
+	id, bin, folder, mode, name, model, effort, isolation, promptCacheTTL string
+	env                                                                   map[string]string
 }
 
 func (c *Claude) wakeSettingsOf(r *launchedConversation) wakeSettings {
@@ -199,7 +212,7 @@ func (c *Claude) wakeSettingsOf(r *launchedConversation) wakeSettings {
 	defer c.lmu.Unlock()
 	return wakeSettings{
 		id: r.Job, bin: r.Binary, folder: r.Folder, mode: r.Mode, name: r.Name, model: r.Model,
-		effort: r.Reasoning, isolation: r.Isolation, env: r.Env,
+		effort: r.Reasoning, isolation: r.Isolation, promptCacheTTL: r.PromptCacheTTL, env: r.Env,
 	}
 }
 
@@ -235,7 +248,7 @@ type bgResume struct {
 func (c *Claude) resumeInBackground(key string, job wakeSettings, text string) bgResume {
 	start := time.Now()
 	unit := fmt.Sprintf("odea-claude-%s-%d-%d", job.id, time.Now().UnixMilli(), resumeNumber.Add(1))
-	cmd := c.outsideService(BgResumeCommand(job.bin, key, job.mode, job.name, job.model, job.effort, job.isolation, text), unit)
+	cmd := c.outsideService(BgResumeCommand(job.bin, key, job.mode, job.name, job.model, job.effort, job.isolation, job.promptCacheTTL, text), unit)
 	code, out, errs, err := c.runCLI(cmd, job.folder, BgLaunchEnv(os.Environ(), job.env), bgWakeTimeout)
 	output := strings.TrimSpace(out + errs)
 	return bgResume{start: start, code: code, output: output, fresh: ReadBgJob(output), err: err}

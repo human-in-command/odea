@@ -61,6 +61,7 @@ type overviewSessRow struct {
 	handoffNoteChars                       *int
 	handoffState                           string
 	accountType                            domain.ToolAccountType
+	promptCacheTTL                         domain.CacheWriteTTL
 	lastCacheWrite5m, lastCacheWrite1h     int64
 }
 

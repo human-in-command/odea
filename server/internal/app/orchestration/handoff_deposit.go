@@ -340,12 +340,13 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
 	storedFallback := handoffParams.FallbackCredit
 	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
-		Tool:        storedTool,
-		Model:       storedModel,
-		Reasoning:   storedReasoning,
-		Level:       storedLevel,
-		Reason:      handoff.Reason,
-		TriggerKind: handoff.TriggerKind,
+		Tool:           storedTool,
+		Model:          storedModel,
+		Reasoning:      storedReasoning,
+		Level:          storedLevel,
+		PromptCacheTTL: reprepareCacheRequest(handoffParams.PromptCacheTTL),
+		Reason:         handoff.Reason,
+		TriggerKind:    handoff.TriggerKind,
 	})
 	if errors.Is(prepErr, domain.ErrUnavailable) {
 		return preparedHandoff{}, prepErr
@@ -406,6 +407,9 @@ func (s *Service) prepareHandoffDepositLaunch(ctx context.Context, actor domain.
 		if !prep.ToolChanged || domain.ToolSupportsIsolation(prep.Tool) {
 			prep.Isolation = iso
 		}
+	}
+	if err := s.settlePromptCache(ctx, sess, &prep, handoffParams); err != nil {
+		return preparedHandoff{}, err
 	}
 	consent, err := s.handoffConsentRefusal(ctx, actor.Kind, sess, prep.Tool)
 	if err != nil {

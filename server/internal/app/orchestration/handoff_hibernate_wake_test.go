@@ -11,6 +11,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/shared/apiv3"
 )
 
 type recordedStageLine struct {
@@ -503,5 +504,47 @@ func TestWarmHibernateWake_SameAccountHealthyScopeWhenOldScopeExhausted(t *testi
 	if spawn["tool"] != "gemini" || spawn["model"] != "gemini-4-hydrogen-medium" {
 		t.Fatalf("spawned (%v, %v), want (gemini, gemini-4-hydrogen-medium) on healthy scope of same Google account",
 			spawn["tool"], spawn["model"])
+	}
+}
+
+func TestWarmHibernateWake_InheritedPromptCacheFollowsTheTool(t *testing.T) {
+	session, subscription := apiv3.PromptCacheOriginSession, apiv3.PromptCacheOriginSubscription
+	for _, scenario := range []struct {
+		name        string
+		origin      apiv3.PromptCacheOrigin
+		current     domain.CacheWriteTTL
+		claude, gem float64
+		tool, want  string
+	}{
+		{"session choice stays on the same tool", session, domain.CacheWriteTTL1h, 10, 85, "claude-code", "5m"},
+		{"tool without choices drops it", session, "", 85, 10, "gemini", ""},
+		{"subscription value follows the current setting", subscription, domain.CacheWriteTTL1h, 10, 85, "claude-code", "1h"},
+		{"subscription back to tool default", subscription, "", 10, 85, "claude-code", ""},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			harness := newWakeTestHarness(t, "claude-sonnet-5-5", "medium")
+			harness.setQuotas(scenario.claude, scenario.gem)
+			harness.repo.toolAccounts[0].PromptCacheTTL = scenario.current
+			harness.repo.spawn = launchedAs(t, map[string]any{"prompt_cache_ttl": "5m", "prompt_cache_origin": scenario.origin})
+			harness.seedHibernated(t, map[string]any{
+				"tool":                "claude-code",
+				"model":               "claude-sonnet-5-5",
+				"reasoning":           "medium",
+				"level":               "advanced",
+				"prompt_cache_ttl":    "5m",
+				"prompt_cache_origin": scenario.origin,
+				"depth":               1,
+			})
+
+			woken, err := harness.svc.WakeHibernatedHandoffsForThread(harness.ctx, 77, nil)
+			if err != nil || woken != 1 {
+				t.Fatalf("woken = %d, err = %v, want 1 woken", woken, err)
+			}
+			spawn := harness.lastSpawnParams(t)
+			got, _ := spawn["prompt_cache_ttl"].(string)
+			if spawn["tool"] != scenario.tool || got != scenario.want {
+				t.Fatalf("spawned tool=%v prompt_cache_ttl=%q, want %s / %q", spawn["tool"], got, scenario.tool, scenario.want)
+			}
+		})
 	}
 }

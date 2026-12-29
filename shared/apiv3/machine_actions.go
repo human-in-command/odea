@@ -56,6 +56,7 @@ const (
 	ParamSessionKey       = "session_key"
 	ParamTeamThread       = "team_thread"
 	ParamOriginThreadID   = "origin_thread_id"
+	ParamPromptCacheTTL   = "prompt_cache_ttl"
 	ParamThreadID         = "thread_id"
 	ParamTool             = "tool"
 	ParamUnavailableCause = "unavailable_cause"
@@ -97,6 +98,8 @@ type SpawnParameters struct {
 	OriginalRole         string               `json:"original_role,omitempty"`
 	PredecessorID        *int64               `json:"predecessor_id,omitempty"`
 	PredecessorSessionID *int64               `json:"predecessor_session_id,omitempty"`
+	PromptCacheTTL       string               `json:"prompt_cache_ttl,omitempty"`
+	PromptCacheOrigin    PromptCacheOrigin    `json:"prompt_cache_origin,omitempty"`
 	Provider             string               `json:"provider,omitempty"`
 	Rank                 *int                 `json:"rank,omitempty"`
 	Reasoning            string               `json:"reasoning,omitempty"`

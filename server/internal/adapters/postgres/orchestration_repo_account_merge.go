@@ -363,13 +363,14 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 		billingTier         domain.BillingTier
 		billingTierOverride *domain.BillingTier
 		preferredTool       *string
+		promptCacheTTL      *string
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, billing_tier_override,
-		       billing_tier_override_at, preferred_tool, tool_account_capabilities(id, capabilities), key, ended_at, COALESCE(ended_by, ''), created_at
+		       billing_tier_override_at, preferred_tool, prompt_cache_ttl, tool_account_capabilities(id, capabilities), key, ended_at, COALESCE(ended_by, ''), created_at
 		FROM tool_accounts WHERE id = $1
 	`, id).Scan(&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type, &billingTier,
-		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt)
+		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt)
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("read tool account %d: %w", id, err)
 	}
@@ -379,6 +380,9 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 	}
 	if preferredTool != nil {
 		out.PreferredTool = *preferredTool
+	}
+	if promptCacheTTL != nil {
+		out.PromptCacheTTL = domain.CacheWriteTTL(*promptCacheTTL)
 	}
 	return out, nil
 }

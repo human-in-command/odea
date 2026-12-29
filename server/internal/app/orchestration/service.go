@@ -201,10 +201,11 @@ type LaunchSessionInput struct {
 	CWD            string
 	// Starter asks the connector to work in its starter folder (a newcomer's first
 	// thread, no project): exclusive with Repo and CWD, decided by domain.CheckStarterLaunch.
-	Starter   bool
-	Reasoning string
-	Isolation string
-	Confirm   bool
+	Starter        bool
+	Reasoning      string
+	Isolation      string
+	PromptCacheTTL string
+	Confirm        bool
 	// ConfirmExhausted approves an explicit launch (tool or model named) on a
 	// subscription exhausted or paused for quota, refused with 409
 	// account_exhausted otherwise (#912). Separate from Confirm, which approves

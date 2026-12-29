@@ -17,13 +17,14 @@ func (h *Handler) handleLaunchOffers(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	q := r.URL.Query()
 	in := orchestrationapp.LaunchSessionInput{
-		Tool:      q.Get("tool"),
-		Level:     q.Get("level"),
-		Repo:      q.Get("project"),
-		CWD:       q.Get("folder"),
-		Reasoning: q.Get("effort"),
-		Isolation: q.Get("isolation"),
-		Because:   q.Get("because"),
+		Tool:           q.Get("tool"),
+		Level:          q.Get("level"),
+		Repo:           q.Get("project"),
+		CWD:            q.Get("folder"),
+		Reasoning:      q.Get("effort"),
+		Isolation:      q.Get("isolation"),
+		PromptCacheTTL: q.Get("prompt_cache_ttl"),
+		Because:        q.Get("because"),
 	}
 	// An empty model is the tool's default, like an absent one.
 	in.Model = strings.TrimSpace(q.Get("model"))

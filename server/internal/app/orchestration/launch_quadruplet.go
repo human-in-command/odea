@@ -251,6 +251,8 @@ func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, 
 	}
 	p.LevelFallback = prep.LevelFallback
 	p.Isolation = prep.Isolation
+	p.PromptCacheTTL = prep.PromptCacheTTL
+	p.PromptCacheOrigin = prep.PromptCacheOrigin
 	p.FallbackCredit = prep.FallbackCredit
 	if approvedBy > 0 {
 		p.ApprovedBy = approvedBy

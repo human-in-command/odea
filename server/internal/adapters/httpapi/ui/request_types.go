@@ -283,6 +283,11 @@ type setToolAccountPreferredToolBody struct {
 	Tool          string `json:"tool"`
 }
 
+type promptCacheTTLBody struct {
+	_              struct{} `api:"name=PromptCacheTTLIn"`
+	PromptCacheTTL *string  `json:"prompt_cache_ttl" api:"null,max=10"`
+}
+
 type suspendedBody struct {
 	_         struct{} `api:"name=SuspendedIn"`
 	Suspended *bool    `json:"suspended" api:"required,nonnull"`

@@ -188,7 +188,7 @@ func (r *UIRepo) SetToolAccountChoice(ctx context.Context, accountID int64, kind
 func (r *UIRepo) GetToolAccountCandidate(ctx context.Context, accountID, ownerUserID int64) (domain.ToolAccount, error) {
 	var candidate domain.ToolAccount
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT id, owner_user_id, provider, label, type, key
+		SELECT id, owner_user_id, provider, label, type, key, COALESCE(preferred_tool, '')
 		FROM tool_accounts
 		WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL
 	`, accountID, ownerUserID).Scan(
@@ -198,6 +198,7 @@ func (r *UIRepo) GetToolAccountCandidate(ctx context.Context, accountID, ownerUs
 		&candidate.Label,
 		&candidate.Type,
 		&candidate.Key,
+		&candidate.PreferredTool,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -261,6 +262,49 @@ func (r *UIRepo) UpdateToolAccountPreferredTool(ctx context.Context, accountID, 
 	`, prefParam, accountID, ownerUserID)
 	if err != nil {
 		return fmt.Errorf("set tool account preferred_tool: %w", err)
+	}
+	return nil
+}
+
+func (r *UIRepo) ListToolAccountConnectedTools(ctx context.Context, accountID, ownerUserID int64) ([]string, error) {
+	rows, err := r.q(ctx).Query(ctx, `
+		SELECT DISTINCT i.tool
+		FROM installation_accounts ia
+		JOIN installations i ON i.id = ia.installation_id
+		JOIN machines m ON m.id = i.machine_id
+		WHERE m.owner_user_id = $1
+		  AND m.retired_at IS NULL
+		  AND ia.tool_account_id = $2
+		ORDER BY i.tool ASC
+	`, ownerUserID, accountID)
+	if err != nil {
+		return nil, fmt.Errorf("list connected tools for account %d: %w", accountID, err)
+	}
+	defer rows.Close()
+
+	var tools []string
+	for rows.Next() {
+		var tool string
+		if err := rows.Scan(&tool); err != nil {
+			return nil, fmt.Errorf("scan connected tool for account %d: %w", accountID, err)
+		}
+		tools = append(tools, tool)
+	}
+	return tools, rows.Err()
+}
+
+func (r *UIRepo) UpdateToolAccountPromptCacheTTL(ctx context.Context, accountID, ownerUserID int64, ttl string) error {
+	var ttlParam any
+	if ttl != "" {
+		ttlParam = ttl
+	}
+	_, err := r.q(ctx).Exec(ctx, `
+		UPDATE tool_accounts
+		SET prompt_cache_ttl = $1
+		WHERE id = $2 AND owner_user_id = $3 AND ended_at IS NULL
+	`, ttlParam, accountID, ownerUserID)
+	if err != nil {
+		return fmt.Errorf("set tool account prompt_cache_ttl: %w", err)
 	}
 	return nil
 }

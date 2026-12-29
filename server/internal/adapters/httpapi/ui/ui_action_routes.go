@@ -51,6 +51,7 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/marks", h.HandleUISetToolAccountMarks)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/auto-pick", h.handleUISetToolAccountAutoPick)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool", h.handleUISetToolAccountPreferredTool)
+	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/prompt-cache-ttl", h.handleUISetToolAccountPromptCacheTTL)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/billing-tier", h.handleUISetToolAccountBillingTier)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/end", h.handleUIEndToolAccount)
 

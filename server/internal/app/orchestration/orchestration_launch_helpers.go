@@ -226,6 +226,15 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		s.notifyLaunchRefusal(ctx, rc, sel, isoRef)
 		return launchFinalized{}, isoRef
 	}
+	cacheProv, cacheAccess, cacheDefault := accountCacheSpec(snap.ownerAccounts, sel.AccountID, sel.Provider)
+	cacheTTL, cacheRef := domain.ActiveModelCatalog().ResolveLaunchPromptCacheTTL(
+		sel.Tool, cacheProv, cacheAccess, in.PromptCacheTTL, cacheDefault,
+	)
+	if cacheRef != nil {
+		s.notifyLaunchRefusal(ctx, rc, sel, cacheRef)
+		return launchFinalized{}, cacheRef
+	}
+	sel.promptCache = domain.LaunchPromptCacheSelection(in.PromptCacheTTL, cacheTTL)
 	// Re-resolve repository with the finalized target installation, then
 	// enforce repository approval guards before any write.
 	if strings.TrimSpace(in.CWD) == "" && strings.TrimSpace(in.Repo) != "" {
@@ -501,31 +510,33 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 	// requester as soon as it imposed one, else Odea (#1007 chain)
 	choice := domain.LaunchChoice(input.in.Tool, input.in.Model, input.in.Reasoning, input.in.AvailabilityID != nil && *input.in.AvailabilityID > 0)
 	params := apiv3.SpawnParameters{
-		MachineID:      &input.mach.ID,
-		Machine:        &input.mach.Name,
-		Tool:           input.sel.Tool,
-		Model:          &input.sel.Model,
-		Level:          &level,
-		Rank:           &input.rank,
-		Role:           &spawnRole,
-		Name:           &spawnName,
-		Brief:          &briefText,
-		Instruction:    &instruction,
-		Repo:           &input.resolvedRepo,
-		Repository:     &input.resolvedRepo,
-		CWD:            &input.resolvedCWD,
-		Folder:         &input.resolvedCWD,
-		Choice:         &choice,
-		Starter:        input.in.Starter,
-		ThreadSubject:  input.newThreadSubject,
-		BriefMessageID: briefMsgIDPtr,
-		Reasoning:      input.sel.effort,
-		LevelFallback:  input.levelFallback,
-		Warning:        input.warning,
-		Isolation:      strings.TrimSpace(input.in.Isolation),
-		TeamThread:     input.inTeamThread,
-		AttachedDocs:   attachedDocs,
-		TaskContract:   input.taskContract,
+		MachineID:         &input.mach.ID,
+		Machine:           &input.mach.Name,
+		Tool:              input.sel.Tool,
+		Model:             &input.sel.Model,
+		Level:             &level,
+		Rank:              &input.rank,
+		Role:              &spawnRole,
+		Name:              &spawnName,
+		Brief:             &briefText,
+		Instruction:       &instruction,
+		Repo:              &input.resolvedRepo,
+		Repository:        &input.resolvedRepo,
+		CWD:               &input.resolvedCWD,
+		Folder:            &input.resolvedCWD,
+		Choice:            &choice,
+		Starter:           input.in.Starter,
+		ThreadSubject:     input.newThreadSubject,
+		BriefMessageID:    briefMsgIDPtr,
+		Reasoning:         input.sel.effort,
+		LevelFallback:     input.levelFallback,
+		Warning:           input.warning,
+		Isolation:         strings.TrimSpace(input.in.Isolation),
+		PromptCacheTTL:    string(input.sel.promptCache.TTL),
+		PromptCacheOrigin: input.sel.promptCache.Origin,
+		TeamThread:        input.inTeamThread,
+		AttachedDocs:      attachedDocs,
+		TaskContract:      input.taskContract,
 	}
 	PopulateActionAccountParams(&params, input.sel.AccountID, input.sel.Provider, input.ownerAccounts)
 	if input.threadID > 0 {

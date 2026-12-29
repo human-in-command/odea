@@ -15,6 +15,7 @@ type launchSelection struct {
 	domain.LaunchTarget
 	effort      string
 	levelReason string
+	promptCache domain.PromptCacheSelection
 }
 
 // launchRefusalContext carries the notify routing of a launch refusal.

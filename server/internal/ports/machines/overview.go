@@ -74,6 +74,7 @@ type OverviewToolAccountRow struct {
 	BillingTierOverride   domain.BillingTier
 	BillingTierOverrideAt *time.Time
 	PreferredTool         string
+	PromptCacheTTL        domain.CacheWriteTTL
 	Key                   string
 	Capabilities          []byte
 	CreatedAt             time.Time

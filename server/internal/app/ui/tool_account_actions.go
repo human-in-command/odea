@@ -193,6 +193,43 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 	return normTool, nil
 }
 
+// SetToolAccountPromptCacheTTL updates or clears a tool account's default
+// prompt cache lifetime, validated strictly against the model catalog.
+func (s *Service) SetToolAccountPromptCacheTTL(ctx context.Context, actor domain.Actor, accountID int64, rawTTL string) (domain.CacheWriteTTL, error) {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return "", err
+	}
+	candidate, err := s.stores.ToolAccountPrefs.GetToolAccountCandidate(ctx, accountID, userID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return "", domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
+		}
+		return "", err
+	}
+	var connectedTools []string
+	if strings.TrimSpace(rawTTL) != "" && strings.TrimSpace(candidate.PreferredTool) == "" && s.stores.ToolAccountCacheTTL != nil {
+		connectedTools, err = s.stores.ToolAccountCacheTTL.ListToolAccountConnectedTools(ctx, accountID, userID)
+		if err != nil {
+			return "", err
+		}
+	}
+	choice, ref := domain.ActiveModelCatalog().CheckSubscriptionPromptCacheChoice(
+		candidate.Provider,
+		domain.ToolAccountType(candidate.Type),
+		candidate.PreferredTool,
+		connectedTools,
+		rawTTL,
+	)
+	if ref != nil {
+		return "", ref
+	}
+	if err := s.stores.ToolAccountCacheTTL.UpdateToolAccountPromptCacheTTL(ctx, accountID, userID, string(choice)); err != nil {
+		return "", err
+	}
+	return choice, nil
+}
+
 // toolParallelAccounts reads what the connectors of the user's installations of
 // normTool declared about running several accounts at once.
 func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTool string) (domain.ParallelAccountsFact, error) {
