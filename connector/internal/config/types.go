@@ -153,6 +153,7 @@ type AccountConfig struct {
 	QuotaURL         string                     `json:"quota_url,omitempty"`
 	Enabled          *bool                      `json:"enabled,omitempty"`
 	KeyFile          string                     `json:"key_file,omitempty"`
+	KeyFiles         []*AccountConfig           `json:"key_files,omitempty"`
 	TokenFile        string                     `json:"token_file,omitempty"`
 	EnvVar           string                     `json:"env_var,omitempty"`
 	EnvFile          string                     `json:"env_file,omitempty"`
@@ -168,6 +169,7 @@ type AccountConfig struct {
 
 	boolTrue      bool
 	sliceForm     bool
+	stringForm    bool
 	legacyKeyFile bool
 }
 

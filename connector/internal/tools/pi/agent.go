@@ -39,14 +39,17 @@ type conversation struct {
 type Agent struct {
 	turnspine.Core[*conversation]
 
-	sessionsDir string
-	sheet       func(sid int64, short bool) (string, error)
-	queryModels func(bin string, env []string) ([]verboseModel, error)
-	readAuth    func() map[string]bool
-	getenv      func(string) string
+	sessionsDir    string
+	sheet          func(sid int64, short bool) (string, error)
+	queryModels    func(bin string, env []string) ([]verboseModel, error)
+	readAuth       func() map[string]bool
+	getenv         func(string) string
+	resolveSecret  func(provider, accountKey string) (contract.AccountSecret, error)
+	hasAPIAccounts func(provider string) bool
 
-	mmu   sync.Mutex
-	cache modelsCache
+	mmu      sync.Mutex
+	cache    modelsCache
+	apiCache map[string]*modelsCache
 
 	tmu   sync.Mutex
 	turns map[string]*relayTurn // relay turns open on this connector, by output file
@@ -242,6 +245,12 @@ func (a *Agent) confEnv() map[string]string { return turnspine.ConfEnv(&a.Core) 
 
 func (a *Agent) turnEnv(extra map[string]string, role string, sup ...[2]string) []string {
 	return turnspine.TurnEnv(&a.Core, extra, role, sup...)
+}
+
+func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
+	a.Mu.Lock()
+	a.OnScopedPlan = fn
+	a.Mu.Unlock()
 }
 
 // Launch: contract.Launches.

@@ -58,6 +58,9 @@ type Google struct {
 	statusCached    time.Time
 	statusKey       string
 	statusSignedOut bool
+
+	apiMu        sync.Mutex
+	knownAPIKeys map[string]string
 }
 
 func newGoogle(conf *config.AccountConfig) *Google {
@@ -185,19 +188,20 @@ func (g *Google) accountIdentity(bin string) (key string, signedOut bool) {
 
 // MachineAccounts: one account if agy is installed and initialized.
 func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
+	var out []contract.LocalAccount
 	bin := g.binary()
-	if bin == "" || !g.hasLocalState() {
-		return nil, nil
+	if bin != "" && g.hasLocalState() {
+		key, signedOut := g.accountIdentity(bin)
+		if !signedOut && key != "" {
+			out = append(out, contract.LocalAccount{
+				Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
+				Tools: []string{"gemini"},
+				Conf:  contract.AccountConf{IdentityKey: key},
+			})
+		}
 	}
-	key, signedOut := g.accountIdentity(bin)
-	if signedOut || key == "" {
-		return nil, nil
-	}
-	return []contract.LocalAccount{{
-		Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
-		Tools: []string{"gemini"},
-		Conf:  contract.AccountConf{IdentityKey: key},
-	}}, nil
+	out = append(out, g.apiMachineAccounts()...)
+	return out, nil
 }
 
 // Identifier: `google:antigravity:user:<digest>` or per-installation fallback
@@ -207,22 +211,34 @@ func (*Google) Identifier(c contract.LocalAccount) string {
 	return s
 }
 
-func (g *Google) ReadQuotasCondition(contract.LocalAccount) string {
+func (g *Google) ReadQuotasCondition(account contract.LocalAccount) string {
+	if strings.EqualFold(strings.TrimSpace(account.Type), string(apiv3.ToolAccountTypeAPI)) {
+		reason, _ := g.apiQuotaCondition(account)
+		return reason
+	}
 	if g.binary() == "" {
 		return "agy (Antigravity CLI) not found"
 	}
 	return ""
 }
 
-func (g *Google) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
-	if g.ReadQuotasCondition(c) != "" {
+func (g *Google) ReadQuotasConditionCode(account contract.LocalAccount) apiv3.QuotaReadCode {
+	if strings.EqualFold(strings.TrimSpace(account.Type), string(apiv3.ToolAccountTypeAPI)) {
+		_, code := g.apiQuotaCondition(account)
+		return code
+	}
+	if g.ReadQuotasCondition(account) != "" {
 		return apiv3.QuotaReadReadFailed
 	}
 	return ""
 }
 
 // ReadQuotas: the last reading, run again after five minutes.
-func (g *Google) ReadQuotas(contract.LocalAccount) (*contract.Quotas, error) {
+func (g *Google) ReadQuotas(account contract.LocalAccount) (*contract.Quotas, error) {
+	if strings.EqualFold(strings.TrimSpace(account.Type), string(apiv3.ToolAccountTypeAPI)) {
+		reason, code := g.apiQuotaCondition(account)
+		return nil, &contract.Failure{Reason: reason, Code: code}
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if !g.cached.IsZero() && time.Since(g.cached) < googleCacheTTL {

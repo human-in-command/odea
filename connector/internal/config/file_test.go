@@ -421,3 +421,46 @@ func TestDecodeConfigErrorsAndEmptyContainers(t *testing.T) {
 		t.Fatalf("empty containers lost on encode/decode: %+v", re)
 	}
 }
+
+func TestDecodeEncodeGoogleKeyFiles(t *testing.T) {
+	raw := []byte(`{
+		"accounts": {
+			"google": {
+				"key_file": "/home/u/.odea/google-1.key",
+				"label": "Google Primary",
+				"key_files": [
+					"/home/u/.odea/google-2.key",
+					{"key_file": "/home/u/.odea/google-3.key", "label": "Google Work", "tools": ["pi"]}
+				]
+			}
+		}
+	}`)
+	cfg, err := DecodeConfig(raw)
+	if err != nil {
+		t.Fatalf("DecodeConfig: %v", err)
+	}
+	googleAcc := cfg.AccountSection("google")
+	if googleAcc == nil || googleAcc.KeyFile != "/home/u/.odea/google-1.key" || len(googleAcc.KeyFiles) != 2 {
+		t.Fatalf("unexpected google account config: %+v", googleAcc)
+	}
+	if googleAcc.KeyFiles[0].KeyFile != "/home/u/.odea/google-2.key" ||
+		googleAcc.KeyFiles[1].KeyFile != "/home/u/.odea/google-3.key" ||
+		googleAcc.KeyFiles[1].Label != "Google Work" {
+		t.Fatalf("unexpected google key_files: %+v", googleAcc.KeyFiles)
+	}
+	cfg.Machine = "rewritten"
+	encoded, err := EncodeConfig(cfg)
+	if err != nil {
+		t.Fatalf("EncodeConfig: %v", err)
+	}
+	reread, err := DecodeConfig(encoded)
+	if err != nil {
+		t.Fatalf("re-DecodeConfig: %v", err)
+	}
+	reGoogle := reread.AccountSection("google")
+	if reGoogle == nil || reGoogle.KeyFile != "/home/u/.odea/google-1.key" || len(reGoogle.KeyFiles) != 2 ||
+		reGoogle.KeyFiles[0].KeyFile != "/home/u/.odea/google-2.key" ||
+		reGoogle.KeyFiles[1].Label != "Google Work" {
+		t.Fatalf("key_files did not round-trip: %+v", reGoogle)
+	}
+}

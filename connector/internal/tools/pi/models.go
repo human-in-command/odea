@@ -150,7 +150,7 @@ func (a *Agent) piReadable(provider string) bool {
 	if provider == "" {
 		return false
 	}
-	if a.getenv != nil {
+	if a.getenv != nil && !a.hasManagedAPIAccount(provider) {
 		if env, ok := providerEnvVars[provider]; ok && strings.TrimSpace(a.getenv(env)) != "" {
 			return true
 		}
@@ -211,7 +211,7 @@ func (a *Agent) allModels() []verboseModel {
 	}
 	a.cache.querying = true
 	a.mmu.Unlock()
-	env := a.turnEnv(a.confEnv(), "")
+	env := stripEnvKeys(a.turnEnv(a.confEnv(), ""), a.managedAPIKeyEnvVars(), a.Goos == "windows")
 	models, err := a.queryModels(bin, env)
 	a.mmu.Lock()
 	a.cache = modelsCache{binary: bin, modTime: modTime, triedAt: time.Now(), models: models, ok: err == nil}
@@ -238,6 +238,30 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return a.CatalogModelsFor(prov)
 }
 
+func (a *Agent) CatalogModelsForAccount(provider, accountKey, accountType string) []contract.CatalogModel {
+	if !isAPIAccountType(accountType) {
+		return a.CatalogModelsFor(provider)
+	}
+	normProvider := strings.ToLower(strings.TrimSpace(provider))
+	if normProvider == "" {
+		return nil
+	}
+	envVar, secret, err := a.resolveAPISecret(normProvider, accountKey)
+	if err != nil {
+		return nil
+	}
+	if list := contract.ConfModels(a.Conf); list != nil {
+		var kept []contract.CatalogModel
+		for _, entry := range list {
+			if strings.HasPrefix(entry.ID, normProvider+"/") && ModelAllowed(entry.ID) == nil {
+				kept = append(kept, entry)
+			}
+		}
+		return kept
+	}
+	return filterCatalogModels(normProvider, a.allModelsForAPI(normProvider, envVar, secret))
+}
+
 // CatalogModelsFor: contract.MultiAccountCatalog — the models Pi lists for
 // `provider`, as `provider/modelId`. Empty when Pi cannot authenticate that
 // provider (no key readable by Pi: the account is then not usable by Pi, with
@@ -259,8 +283,12 @@ func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	if !a.piReadable(provider) {
 		return nil
 	}
+	return filterCatalogModels(provider, a.allModels())
+}
+
+func filterCatalogModels(provider string, rawModels []verboseModel) []contract.CatalogModel {
 	var out []contract.CatalogModel
-	for _, m := range a.allModels() {
+	for _, m := range rawModels {
 		if !strings.EqualFold(m.Provider, provider) || m.ID == "" {
 			continue
 		}
@@ -278,8 +306,6 @@ func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 			Window: m.ContextWindow,
 		})
 	}
-	// zero-cost models first (the free router and the `:free` variants), then
-	// the largest window: the MaxModels cap must not cut the launchable ones
 	sort.SliceStable(out, func(i, j int) bool {
 		fi := opencode.FreeRuleModel(provider, out[i].ID)
 		fj := opencode.FreeRuleModel(provider, out[j].ID)
@@ -328,6 +354,17 @@ func (a *Agent) windowOf(model string) int {
 	for _, m := range a.allModels() {
 		if strings.EqualFold(m.Provider, provider) && m.ID == id {
 			return m.ContextWindow
+		}
+	}
+	a.mmu.Lock()
+	var cachedModels []verboseModel
+	if cached := a.apiCache[strings.ToLower(strings.TrimSpace(provider))]; cached != nil {
+		cachedModels = cached.models
+	}
+	a.mmu.Unlock()
+	for _, entry := range cachedModels {
+		if strings.EqualFold(entry.Provider, provider) && entry.ID == id {
+			return entry.ContextWindow
 		}
 	}
 	return 0

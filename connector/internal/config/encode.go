@@ -288,7 +288,7 @@ func accountHasObjectFields(a *AccountConfig) bool {
 	return len(a.Extra) > 0 || a.Label != "" || len(a.Tools) > 0 ||
 		a.Credentials != "" || a.AuthFile != "" || a.ZCodeCredentials != "" ||
 		a.Config != "" || a.URL != "" || a.QuotaURL != "" || a.Enabled != nil ||
-		a.KeyFile != "" || a.TokenFile != "" || a.EnvVar != "" || a.EnvFile != "" ||
+		a.KeyFile != "" || len(a.KeyFiles) > 0 || a.TokenFile != "" || a.EnvVar != "" || a.EnvFile != "" ||
 		len(a.Whitelist) > 0 || a.Binary != "" || a.BaseURL != "" || a.StatusURL != "" ||
 		a.ProviderID != "" || a.AccountKey != "" || a.ColdStartMarginS != nil || len(a.Endpoints) > 0
 }
@@ -302,6 +302,9 @@ func marshalAccount(a *AccountConfig) (json.RawMessage, error) {
 	}
 	if a.boolTrue && !accountHasObjectFields(a) {
 		return json.Marshal(true)
+	}
+	if a.stringForm && a.KeyFile != "" && len(a.Extra) == 0 && a.Label == "" && len(a.Tools) == 0 && !a.Disabled {
+		return json.Marshal(a.KeyFile)
 	}
 	if a.sliceForm {
 		items := make([]json.RawMessage, 0, len(a.Endpoints))
@@ -322,6 +325,14 @@ func marshalAccount(a *AccountConfig) (json.RawMessage, error) {
 }
 
 func marshalAccountFields(obj map[string]json.RawMessage, a *AccountConfig) error {
+	var keyFiles []json.RawMessage
+	for _, entry := range a.KeyFiles {
+		raw, err := marshalAccount(entry)
+		if err != nil {
+			return err
+		}
+		keyFiles = append(keyFiles, raw)
+	}
 	var endpoints []json.RawMessage
 	for _, ep := range a.Endpoints {
 		raw, err := marshalAccount(ep)
@@ -351,6 +362,7 @@ func marshalAccountFields(obj map[string]json.RawMessage, a *AccountConfig) erro
 		{"enabled", a.Enabled != nil, a.Enabled},
 		{"whitelist", len(a.Whitelist) > 0, a.Whitelist},
 		{"cold_start_margin_s", a.ColdStartMarginS != nil, a.ColdStartMarginS},
+		{"key_files", len(keyFiles) > 0, keyFiles},
 		{"endpoints", len(endpoints) > 0, endpoints},
 	})
 }

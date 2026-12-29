@@ -12,6 +12,7 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
+	"odea/shared/apiv3"
 )
 
 // Launch: contract.Launches.
@@ -43,7 +44,16 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	// a provider without a key readable by Pi is refused here, no key is ever
 	// copied from another tool's configuration. On a local subscription the
 	// model's prefix is the endpoint's id: the credential is checked on it.
-	if model != "" {
+	apiLaunch := isAPIAccountType(l.AccountType)
+	if apiLaunch {
+		apiProvider := strings.TrimSpace(l.Provider)
+		if apiProvider == "" {
+			apiProvider = turnspine.ModelPrefix(model)
+		}
+		if _, _, err := a.resolveAPISecret(apiProvider, l.AccountKey); err != nil {
+			return nil, contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
+		}
+	} else if model != "" {
 		if p := turnspine.ModelPrefix(model); p != "" && !a.piReadable(p) {
 			return nil, contract.NewRefusal("no credential readable by Pi for provider %s (auth.json, models.json or its environment variable): spawn refused", p)
 		}
@@ -95,7 +105,18 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	turn.Invite = prompt
 	argv, promptFile, _ := a.turnArgvAndPrompt(a.Goos, bin, turn, job)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_PI_JOB", job})
-	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, turnspine.TurnEnv(&a.Core, env, l.Role, sup...), promptFile); err != nil {
+	launchEnv, err := a.turnSessionEnv(env, l.Role, c.Provider, c.AccountKey, c.AccountType, sup...)
+	if err != nil {
+		if promptFile != "" {
+			_ = os.Remove(promptFile)
+		}
+		a.Mu.Lock()
+		c.SetSpineTerminated(true)
+		a.Mu.Unlock()
+		a.Persist()
+		return nil, contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
+	}
+	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, launchEnv, promptFile); err != nil {
 		return nil, err
 	}
 	a.SpineJournal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SID, model)

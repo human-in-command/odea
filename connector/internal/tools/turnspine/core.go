@@ -46,6 +46,7 @@ type Core[C BaseConv] struct {
 
 	AccountProvider string
 	OnPlan          func(provider, window string, resumed time.Time, detail string)
+	OnScopedPlan    func(contract.OutOfCreditEvent)
 	Queues          deliveries.Deliveries
 	Jobs            sync.WaitGroup
 	Journal         func(string)

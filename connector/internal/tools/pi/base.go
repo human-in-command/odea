@@ -32,7 +32,13 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 		Record:   turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
 		Thinking: thinking,
 	}
-	c.SetSpineProvider(strings.TrimSpace(l.Provider))
+	provider := strings.TrimSpace(l.Provider)
+	if provider == "" && isAPIAccountType(l.AccountType) && model != "" {
+		provider = turnspine.ModelPrefix(model)
+	}
+	c.SetSpineProvider(provider)
+	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
+	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
 	if l.BriefMsg > 0 {
 		// The launch prompt carries the brief in full: marked delivered before
 		// DeclareLaunch opens delivery, so the stream can never hand it to the
@@ -60,11 +66,15 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		}
 		a.noteSession(c, info)
 	}
+	if r.Provider == "" && c.SpineProvider() != "" {
+		r.Provider = c.SpineProvider()
+	}
 	return turnspine.Facts{
 		Tool: Tool, Session: r.Session, Settled: r.Settled, Aborted: r.Aborted,
 		Outcome: r.outcome, ErrMessage: r.ErrMessage, ErrStatus: r.ErrStatus,
 		Stderr: errs, Requests: r.Requests, Text: r.Text, LastTool: r.LastTool,
 		Provider: r.Provider, RateLimited: r.RateLimited(),
+		PlanExhausted: r.RateLimited() && isAPIAccountType(c.SpineAccountType()),
 	}
 }
 
@@ -103,7 +113,20 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	env := turnspine.TurnEnv(&a.Core, turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&a.Core, &id)...)
+	env, err := a.turnSessionEnv(
+		turnspine.ConfEnv(&a.Core),
+		id.Role,
+		id.Provider,
+		id.AccountKey,
+		id.AccountType,
+		turnspine.Identity(&a.Core, &id)...,
+	)
+	if err != nil {
+		if promptFile != "" {
+			_ = os.Remove(promptFile)
+		}
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
 	if err := a.checkGlobalMCP(env); err != nil {
 		if promptFile != "" {
 			_ = os.Remove(promptFile)

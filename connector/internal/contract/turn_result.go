@@ -85,7 +85,8 @@ func (t *TurnReporter) TurnSucceeded(key string) {
 var signInRe = regexp.MustCompile(`(?i)authentication required|authentication_error|not (?:logged|signed) in|` +
 	`(?:logged|signed) out|not authenticated|unauthenticated|unauthori[sz]ed|\bhttp 401\b|please (?:log|sign) ?in|` +
 	`(?:login|sign[- ]?in) required|login reached its time limit|/login\b|` +
-	`(?:session|login|token|credentials?) (?:has |have |is |are )?expired|invalid (?:api key|x-api-key|credentials)`)
+	`(?:session|login|token|credentials?) (?:has |have |is |are )?expired|invalid (?:api key|x-api-key|credentials|authentication credentials)|` +
+	`api key not valid|api_key_invalid|api key.*(?:refused|revoked|leaked|missing|unavailable)`)
 
 // SignInNeeded (pure): does this error say that the tool must be signed in again?
 func SignInNeeded(cause string) bool { return signInRe.MatchString(cause) }

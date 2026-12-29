@@ -60,7 +60,7 @@ func decodeAccountObject(obj map[string]json.RawMessage) *AccountConfig {
 		"credentials": true, "identifiants": true, "auth_file": true,
 		"zcode_credentials": true, "identifiants_zcode": true,
 		"config": true, "url": true, "quota_url": true, "enabled": true,
-		"key_file": true, "cle_fichier": true, "token_file": true,
+		"key_file": true, "cle_fichier": true, "key_files": true, "token_file": true,
 		"env_var": true, "env_file": true, "whitelist": true,
 		"binary": true, "binaire": true, "base_url": true, "status_url": true,
 		"provider_id": true, "account_key": true, "key": true, "cold_start_margin_s": true,
@@ -85,6 +85,16 @@ func decodeAccountObject(obj map[string]json.RawMessage) *AccountConfig {
 	if v, ok := obj["cold_start_margin_s"]; ok {
 		if f, okF := decodeFlexFloat(v); okF {
 			a.ColdStartMarginS = &f
+		}
+	}
+	if rawKeyFiles, ok := obj["key_files"]; ok && !isNullJSON(rawKeyFiles) {
+		var items []json.RawMessage
+		if json.Unmarshal(rawKeyFiles, &items) == nil {
+			for _, item := range items {
+				if entry := decodeKeyFileEntry(item); entry != nil {
+					a.KeyFiles = append(a.KeyFiles, entry)
+				}
+			}
 		}
 	}
 	if v, ok := obj["endpoints"]; ok && !isNullJSON(v) {
@@ -127,4 +137,18 @@ func decodeAccountStrings(a *AccountConfig, obj map[string]json.RawMessage) {
 			*p.dst, _ = decodeFlexString(v)
 		}
 	}
+}
+
+func decodeKeyFileEntry(raw json.RawMessage) *AccountConfig {
+	if isNullJSON(raw) {
+		return nil
+	}
+	var path string
+	if json.Unmarshal(raw, &path) == nil {
+		if path == "" {
+			return nil
+		}
+		return &AccountConfig{KeyFile: path, stringForm: true}
+	}
+	return decodeAccount(raw)
 }

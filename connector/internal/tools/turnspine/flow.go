@@ -475,8 +475,9 @@ func ReportQuota[C BaseConv](c *Core[C], cv C, f Facts) {
 	}
 	c.Mu.Lock()
 	cb := c.OnPlan
+	scopedCb := c.OnScopedPlan
 	c.Mu.Unlock()
-	if cb == nil {
+	if cb == nil && scopedCb == nil {
 		return
 	}
 	if detail == "" {
@@ -484,6 +485,17 @@ func ReportQuota[C BaseConv](c *Core[C], cv C, f Facts) {
 		if len(detail) > 120 {
 			detail = detail[:120]
 		}
+	}
+	if scopedCb != nil {
+		scopedCb(contract.OutOfCreditEvent{
+			Provider:  provider,
+			Tool:      c.Tool,
+			Window:    window,
+			SessionID: cv.SpineSID(),
+			ResumesAt: resumed,
+			Detail:    detail,
+		})
+		return
 	}
 	cb(provider, window, resumed, detail)
 }

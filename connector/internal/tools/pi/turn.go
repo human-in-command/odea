@@ -271,6 +271,9 @@ func applyMessageEnd(r *Result, m *streamMessage) {
 	}
 	if m.StopReason == "error" || m.StopReason == "aborted" {
 		r.outcome = m.StopReason
+		if r.Provider == "" && m.Provider != "" {
+			r.Provider = m.Provider
+		}
 		if m.ErrorMessage != "" {
 			r.ErrMessage = m.ErrorMessage
 			r.ErrStatus = structuredCode(m.ErrorMessage)

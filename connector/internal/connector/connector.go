@@ -288,6 +288,7 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 		}
 	}
 	c.Providers = providers.All(conf, zcodeCredentials(c.Tools))
+	wireAccountSecrets(c.Tools, c.Providers)
 	for _, f := range c.Providers {
 		if cu, ok := f.(*providers.Cursor); ok {
 			cu.Journal = c.Journal

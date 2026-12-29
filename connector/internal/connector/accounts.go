@@ -130,6 +130,18 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []st
 			continue
 		}
 		key := c.AccountKey(x.f, x.c)
+		if strings.EqualFold(strings.TrimSpace(x.c.Type), string(apiv3.ToolAccountTypeAPI)) && key == "" {
+			if !probe && c.Journal != nil {
+				reason := "missing account identifier"
+				if reader, ok := x.f.(contract.ReadsQuotas); ok {
+					if cond := strings.TrimSpace(reader.ReadQuotasCondition(x.c)); cond != "" {
+						reason = contract.Truncate(cond, 200)
+					}
+				}
+				c.Journal(fmt.Sprintf("%s api account skipped (%s)", x.f.Name(), reason))
+			}
+			continue
+		}
 		states := contract.CapabilitiesOf(x.f, contract.LevelProvider, contract.ScopeAccount, x.c)
 		p, a := ToOrderedDeclaration(states)
 		toolList := make([]string, len(x.c.Tools))
@@ -536,6 +548,9 @@ func (c *Connector) ReportOutOfCreditEvent(event contract.OutOfCreditEvent) {
 	}
 	scope := strings.ToLower(strings.TrimSpace(event.Scope))
 	dedupeKey := provider + "|" + scope
+	if event.SessionID > 0 {
+		dedupeKey = fmt.Sprintf("%s|%s|s:%d", provider, scope, event.SessionID)
+	}
 	now := time.Now()
 	c.mu.Lock()
 	if c.reportedPlans == nil {

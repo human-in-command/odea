@@ -64,6 +64,20 @@ func ignoredMode(mode json.RawMessage) string {
 	return "unreadable"
 }
 
+func catalogModelForAccount(tool contract.Tool, provider, accountKey, accountType, model string) bool {
+	if provider != "" {
+		if accountCat, ok := tool.(contract.AccountModelCatalog); ok && (accountKey != "" || accountType != "") {
+			for _, entry := range accountCat.CatalogModelsForAccount(provider, accountKey, accountType) {
+				if entry.ID == model {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	return catalogModelFor(tool, provider, model)
+}
+
 // catalogModelFor checks whether model is in the tool's catalog, preferring
 // MultiAccountCatalog when provider is set and falling back to ModelCatalog.
 func catalogModelFor(o contract.Tool, provider, model string) bool {
