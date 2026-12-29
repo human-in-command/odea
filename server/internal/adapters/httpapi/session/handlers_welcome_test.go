@@ -359,7 +359,6 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 		`new systemd unit demo.service`,
 		fmt.Sprintf(`Internal project directory (#%d):`, threadID),
 		`What not to believe here:`,
-		`Ask Owner, only in a thread they are in (else via your parent session) — your card lands alone in "For you"`,
 		fmt.Sprintf(`Waiting on you (1): request #%d from peer@devbox in #%d`, reqMsgID, threadID),
 		`Ariane thread (1): peer@devbox pinged you in thread`,
 		`Odea rules:`,
@@ -367,6 +366,11 @@ func TestWelcomeSheetPGIntegration(t *testing.T) {
 	} {
 		if !strings.Contains(textBody, want) {
 			t.Errorf("welcome text missing %q\nfull text:\n%s", want, textBody)
+		}
+	}
+	for _, unwanted := range []string{"Ask Owner", "odea spawn", "odea terminate"} {
+		if strings.Contains(textBody, unwanted) {
+			t.Errorf("sheet of a launched session with no human in its threads must omit %q\nfull text:\n%s", unwanted, textBody)
 		}
 	}
 
