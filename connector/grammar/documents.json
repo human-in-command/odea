@@ -265,6 +265,14 @@
           "type": "string",
           "value": "path",
           "help": "destination file or folder (default: a fresh temporary folder)"
+        },
+        {
+          "name": "force",
+          "flags": [
+            "--force"
+          ],
+          "type": "flag",
+          "help": "overwrite an existing regular file at --to (download only; refuses symlinks)"
         }
       ],
       "text_name": "text",

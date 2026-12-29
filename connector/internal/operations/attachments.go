@@ -139,24 +139,87 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// write: the file, created (never overwritten), mode 600.
-func write(path string, bytesList []byte) error {
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if errors.Is(err, os.ErrExist) {
-		return &local.LocalRefusal{Code: "existe", Why: path + " already exists",
-			WhatToDo: "choose another path with --to, or use the default (a fresh temporary folder)"}
+func write(path string, bytesList []byte, force bool) error {
+	if !force {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			return &local.LocalRefusal{Code: "existe", Why: path + " already exists",
+				WhatToDo: "pass --force to overwrite it, choose another path with --to, or use the default (a fresh temporary folder)"}
+		}
+		if err != nil {
+			return &local.LocalRefusal{Code: "ecriture", Why: "cannot write to " + path + " (" + errText(err) + ")",
+				WhatToDo: "choose another path with --to"}
+		}
+		if _, err := f.Write(bytesList); err != nil {
+			_ = f.Close()
+			_ = os.Remove(path)
+			return &local.LocalRefusal{Code: "ecriture", Why: "write interrupted (" + errText(err) + ")",
+				WhatToDo: "free up space or choose another path with --to"}
+		}
+		return f.Close()
 	}
+	if err := checkOverwriteTarget(path); err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	tmpFile, err := os.CreateTemp(dir, ".odea-tmp-*")
 	if err != nil {
-		return &local.LocalRefusal{Code: "ecriture", Why: "cannot write to " + path + " (" + errText(err) + ")",
+		return &local.LocalRefusal{Code: "ecriture", Why: "cannot create temporary file in " + dir + " (" + errText(err) + ")",
 			WhatToDo: "choose another path with --to"}
 	}
-	if _, err := f.Write(bytesList); err != nil {
-		f.Close()
-		os.Remove(path)
+	tmpPath := tmpFile.Name()
+	if _, err := tmpFile.Write(bytesList); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
 		return &local.LocalRefusal{Code: "ecriture", Why: "write interrupted (" + errText(err) + ")",
 			WhatToDo: "free up space or choose another path with --to"}
 	}
-	return f.Close()
+	if err := tmpFile.Sync(); err != nil {
+		_ = tmpFile.Close()
+		_ = os.Remove(tmpPath)
+		return &local.LocalRefusal{Code: "ecriture", Why: "cannot sync " + tmpPath + " (" + errText(err) + ")",
+			WhatToDo: "free up space or choose another path with --to"}
+	}
+	if err := tmpFile.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return &local.LocalRefusal{Code: "ecriture", Why: "cannot close " + tmpPath + " (" + errText(err) + ")",
+			WhatToDo: "choose another path with --to"}
+	}
+	if err := os.Chmod(tmpPath, 0o600); err != nil {
+		_ = os.Remove(tmpPath)
+		return &local.LocalRefusal{Code: "ecriture", Why: "cannot set permissions on " + tmpPath + " (" + errText(err) + ")",
+			WhatToDo: "choose another path with --to"}
+	}
+	if err := checkOverwriteTarget(path); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		_ = os.Remove(tmpPath)
+		return &local.LocalRefusal{Code: "ecriture", Why: "cannot replace " + path + " (" + errText(err) + ")",
+			WhatToDo: "choose another path with --to"}
+	}
+	return nil
+}
+
+func checkOverwriteTarget(path string) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return &local.LocalRefusal{Code: "ecriture", Why: "cannot inspect " + path + " (" + errText(err) + ")",
+			WhatToDo: "choose another path with --to"}
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return &local.LocalRefusal{Code: "ecriture", Why: path + " is a symlink",
+			WhatToDo: "choose another path with --to (symlinks are never overwritten)"}
+	}
+	if !info.Mode().IsRegular() {
+		return &local.LocalRefusal{Code: "ecriture", Why: path + " is not a regular file",
+			WhatToDo: "choose another path with --to"}
+	}
+	return nil
 }
 
 // advice: what to do with the file next.
@@ -207,7 +270,7 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if err := write(path, f.Bytes); err != nil {
+	if err := write(path, f.Bytes, a.Bool("force")); err != nil {
 		return Output{}, err
 	}
 	raw := attachmentOutputRaw{

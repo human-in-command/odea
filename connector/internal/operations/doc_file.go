@@ -18,6 +18,7 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 			"thread": grammar.Str(target),
 			"n":      grammar.Str(rest[0]),
 			"to":     a["to"],
+			"force":  a["force"],
 			TempKey:  a[TempKey],
 		}
 		return g.attachment(dlArgs, nil)
@@ -30,6 +31,9 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 		act = "restore"
 	default:
 		return Output{}, usage("unknown file action "+target, "odea file <thread> <n> [--to <path>] | odea file archive|restore <thread> <n>")
+	}
+	if a.Bool("force") {
+		return Output{}, usage("--force is only valid when downloading a file", "odea file "+act+" <thread> <n>")
 	}
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
 		return Output{}, usage("file "+act+" requires <thread> <n>", "odea file "+act+" <thread> <n>")

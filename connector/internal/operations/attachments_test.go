@@ -163,3 +163,50 @@ func TestAttachmentAgoraRefusal(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestAttachmentForceOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "report.pdf")
+	if err := os.WriteFile(target, []byte("old-content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := attachmentOperation(t, fakeFilePath("report.pdf", "application/pdf", "new-content"),
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(target)})
+	var refusal *local.LocalRefusal
+	if !errors.As(err, &refusal) || refusal.Code != "existe" || !strings.Contains(refusal.WhatToDo, "--force") {
+		t.Fatalf("expected existe refusal mentioning --force, got %v", err)
+	}
+	if got, _ := os.ReadFile(target); string(got) != "old-content" {
+		t.Fatalf("existing file was modified: %q", got)
+	}
+
+	_, err = attachmentOperation(t, fakeFilePath("report.pdf", "application/pdf", "new-content"),
+		A{"thread": grammar.Int64(88), "n": grammar.Int64(12), "to": grammar.Str(target), "force": grammar.Bool(true)})
+	if err != nil {
+		t.Fatalf("unexpected error with --force: %v", err)
+	}
+	if got, _ := os.ReadFile(target); string(got) != "new-content" {
+		t.Fatalf("expected new-content, got %q", got)
+	}
+	if info, err := os.Lstat(target); err != nil {
+		t.Fatal(err)
+	} else if os.PathSeparator == '/' && info.Mode().Perm() != 0o600 {
+		t.Fatalf("expected mode 0600, got %v", info.Mode().Perm())
+	}
+}
+
+func TestFileCmdForceOnArchiveRestoreRefused(t *testing.T) {
+	ops := &Operations{}
+	for _, action := range []string{"archive", "restore"} {
+		_, err := ops.fileCmd(A{
+			"target": grammar.Str(action),
+			"args":   grammar.StrList("88", "12"),
+			"force":  grammar.Bool(true),
+		}, nil)
+		var refusal *local.LocalRefusal
+		if !errors.As(err, &refusal) || refusal.Code != "usage" || !strings.Contains(refusal.Why, "--force") {
+			t.Errorf("%s --force: expected usage error mentioning --force, got %v", action, err)
+		}
+	}
+}
