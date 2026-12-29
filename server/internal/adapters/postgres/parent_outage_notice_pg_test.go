@@ -19,8 +19,6 @@ import (
 	"odea/server/internal/testworker"
 )
 
-// testLogWriter sends the worker's structured log to t.Log, so a failing CI run
-// shows the warning that explains a skipped switch.
 type testLogWriter struct{ t *testing.T }
 
 func (w testLogWriter) Write(p []byte) (int, error) {
