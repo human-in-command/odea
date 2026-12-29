@@ -112,9 +112,9 @@ export function buildWorkDom(hostName: HTMLElement, state: DeckState, withoutBac
   const pinB = h('button', { class: 'trv-pin-b', type: 'button', hidden: true });
   pinB.addEventListener('click', () => domActions.onTogglePin());
   const top = (withoutBack && bar) ? null : h('div', { class: 'trv-top' }, withoutBack ? null : backB,
-    h('div', { class: 'trv-top-t' }, onTitle, title), sizeBar, bDiff, docActions, corner);
+    h('div', { class: 'trv-top-t' }, onTitle, title), sizeBar, bDiff, pinB, docActions, corner);
   if (withoutBack && bar) {
-    bar.replaceChildren(sizeBar, bDiff, docActions, corner);
+    bar.replaceChildren(sizeBar, bDiff, pinB, docActions, corner);
     bar.dataset.mode = state.mode;
   }
   hostName.dataset.imgSize = state.imgSize;

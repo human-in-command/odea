@@ -2,6 +2,7 @@
 import { api, clear, errorBox, h, navigate, textNotice } from '../core/core.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { openDialog } from '../core/dialog.ts';
+import { pinIcon } from '../attachments/attachments.ts';
 import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.ts';
 import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.ts';
 import { layerPath } from '../documents/documents-screen-pure.ts';
@@ -281,7 +282,8 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
     const filed = !!(state.human && state.human.state === 'filed');
     const tel = state.mode === 'mobile';
     const s = state.next;
-    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0,
+    const open = local.threadState === 'open';
+    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, open ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0,
       s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0].join('|');
     if (sig === local.actionsSig) return;
     local.actionsSig = sig;
@@ -295,9 +297,15 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
       b.addEventListener('click', run);
       return b;
     };
-    // Pin lives in the ⋯ menu; header keeps only "It's for me" (notes), "Dismiss"
-    // (read-only), and "Next ›" when applicable.
-    pinB.hidden = true;
+    const canPin = !!(d && !d.archived_at && open);
+    pinB.hidden = !canPin;
+    if (canPin) {
+      const ep = !!d.pinned_at;
+      pinB.classList.toggle('on', ep);
+      pinB.setAttribute('aria-pressed', String(ep));
+      pinB.title = ep ? tp('de.pin_on_tip') : tp('de.pin_off_tip');
+      pinB.replaceChildren(pinIcon(ep, 13), h('span', { text: tp(ep ? 'rx.e_pin' : 'sec.mark_pin') }));
+    }
     if (d && !d.archived_at) {
       if (cat === 'note' && !filed) {
         out.push(button(tp('dt.is_for_me'), '', tp('te.for_me_tip'),

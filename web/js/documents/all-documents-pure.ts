@@ -55,7 +55,7 @@ export function badge(page: { counts?: unknown } | null | undefined) {
 }
 
 export {
-  NO_AUTHOR, CONTENT_TYPES, matchesContentType, docRound, docProgress, contentKinds, documentDims, documentPath, whenAt, day, dayLabel, inPeriod, lineSign, fileable, authorOf, line, lineMeta, lineHelp, filterBy, titleSeriesKey, regroupCopiedVersions, threadStateLabel, groupUp, fileAllLabel, batchActions, actionTargets, batchPath, actionRequests, doneItemLabel, cancellation, archiveQuestion, checkedLabel, nextAfter, range, moveItem, shortcut, SWIPE_PX, swiped, lineSignature, emptyLabel, nextCursor, viewCount,
+  NO_AUTHOR, CONTENT_TYPES, matchesContentType, docRound, docProgress, contentKinds, documentDims, documentPath, whenAt, day, dayLabel, inPeriod, lineSign, fileable, pinnable, authorOf, line, lineMeta, lineHelp, filterBy, titleSeriesKey, regroupCopiedVersions, threadStateLabel, groupUp, fileAllLabel, batchActions, actionTargets, batchPath, actionRequests, doneItemLabel, cancellation, archiveQuestion, checkedLabel, nextAfter, range, moveItem, shortcut, SWIPE_PX, swiped, lineSignature, emptyLabel, nextCursor, viewCount,
 } from './all-documents-groups-pure.ts';
 
 export {

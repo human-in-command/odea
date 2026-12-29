@@ -3,14 +3,14 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { applyFilters, holdsWords } from '../core/filter-bar-pure.ts';
 import { readKind, documentSign, readerOf, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.ts';
 
-import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isFiledItem, isDraftDocument, isReading, modified, presentItems, text, viewState } from './all-documents-basics-pure.ts';
+import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isFiledItem, isDraftDocument, isReading, modified, pinnable, presentItems, text, viewState } from './all-documents-basics-pure.ts';
 import { dayLabel, day, inPeriod, whenAt } from './all-documents-dates-pure.ts';
 
 // Re-export split pure modules for existing callers.
 export * from './all-documents-dates-pure.ts';
 export * from './all-documents-keys-pure.ts';
 export * from './all-documents-batch-pure.ts';
-export { fileable } from './all-documents-basics-pure.ts';
+export { fileable, pinnable } from './all-documents-basics-pure.ts';
 
 export type DocItem = import('./all-documents-basics-pure.ts').DocItem;
 export type ViewInput = import('./all-documents-basics-pure.ts').ViewInput;
@@ -81,6 +81,8 @@ export function line(item: DocItem | null | undefined, now: Date) {
     cree: item && item.created_at ? whenAt(item.created_at, now) : '',
     chemin: documentPath(item),
     rangeable: fileable(item),
+    pinned: !!(item && item.pinned_at),
+    pinnable: pinnable(item),
     versionMax: versionOf(item),
     enReprise: !!(item && item.resuming),
     round: docRound(item),
@@ -196,6 +198,7 @@ export function groupUp(items: Array<DocItem | null | undefined> | null | undefi
 // Key drives in-place DOM reuse so unchanged rows keep their nodes.
 export function lineSignature(l: LineView, group: string | null | undefined, checked: unknown, cursor: unknown) {
   return [l.titre, l.signe, l.classe, l.nouveau, l.nouveautes, l.quand, l.auteur, l.fil, l.rangeable,
+    l.pinned ? 1 : 0, l.pinnable ? 1 : 0,
     l.attachedCount || 0, group, checked ? 1 : 0, cursor ? 1 : 0].join('\u0001');
 }
 

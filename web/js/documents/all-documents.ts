@@ -3,12 +3,14 @@ import {
   UNDO_MS, GROUPS, PERIODS, VIEWS, lineHelp, cancellation, actionTargets, documentDims,
   viewPath, viewCount, nextCursor, viewState, groupOf, filterBy, fileAllLabel, activeFilter, batchActions,
   groupUp, checkedLabel, doneItemLabel, emptyLabel, line, lineMeta,
-  range as filed, archiveQuestion, fileable, regroupCopiedVersions, actionRequests,
+  range as filed, archiveQuestion, fileable, pinnable, regroupCopiedVersions, actionRequests,
   unfiltered, pruneDocumentFilters, lineSignature, batchPath,
 } from './all-documents-pure.ts';
 import { missedTick } from '../core/core-pure.ts';
 import { resetUnread, unreadLineFor } from './all-documents-unread.ts';
 import { buildDocumentCard, cardIcon } from './document-card.ts';
+import { pinIcon } from '../attachments/attachments.ts';
+import { pinPath } from './documents-paths-pure.ts';
 import { choiceChips, createFilterBar } from '../core/filter-bar.ts';
 import { t } from '../i18n/i18n.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
@@ -156,10 +158,20 @@ function lineNode(v: View, item: DocItem, l: LineView, underCopy: boolean): HTML
   const checked = v.checkedList.has(item.id);
   const slotEl = el('input', { type: 'checkbox', class: 'docs-r-case', 'aria-label': tp('dt.check_aria', { titre: l.titre }) });
   slotEl.checked = checked;
+  const pinAction = l.pinnable
+    ? el('button', {
+      class: `doc-l-pin${l.pinned ? ' on' : ''}`,
+      type: 'button',
+      'aria-pressed': String(l.pinned),
+      title: l.pinned ? tp('docs.pin_on_tip') : tp('docs.pin_off_tip'),
+      'aria-label': tp(l.pinned ? 'docs.unpin_aria' : 'docs.pin_aria', { titre: l.titre }),
+      'data-pin': item.id,
+    }, pinIcon(l.pinned, 13))
+    : null;
   const fileAction = l.rangeable
     ? el('button', { class: 'docs-r-file', type: 'button', title: tp('dt.file_tip'), 'aria-label': t('docs.dismiss'), 'data-ranger': item.id },
       cardIcon('check', 14), el('span', { class: 'docs-r-file-l', text: t('docs.dismiss') }))
-    : el('span', { class: 'docs-r-file-empty' });
+    : (!pinAction ? el('span', { class: 'docs-r-file-empty' }) : null);
   return buildDocumentCard({
     id: Number(item.id),
     threadId: l.filId,
@@ -171,6 +183,8 @@ function lineNode(v: View, item: DocItem, l: LineView, underCopy: boolean): HTML
     isSingleDoc: item.nature !== 'decide',
     checked,
     cursor: v.cursor === item.id,
+    pinned: l.pinned,
+    filed: false,
     underCopy,
     versionMax: l.versionMax,
     round: l.round,
@@ -184,7 +198,7 @@ function lineNode(v: View, item: DocItem, l: LineView, underCopy: boolean): HTML
     whatsNew: l.nouveautes,
     progress: l.progress,
     leading: el('label', { class: 'docs-r-cc' }, slotEl),
-    actions: [fileAction],
+    actions: [pinAction, fileAction],
   });
 }
 
@@ -309,7 +323,7 @@ async function load(v: View, opts?: unknown, silent?: boolean) {
   } catch (err) {
     if (g !== v.generation) return;
     // Do not report missed poll ticks as errors; keep existing list.
-    if (!missedTick(err)) v.error = true;
+    if (!missedTick((err as Parameters<typeof missedTick>[0]))) v.error = true;
     v.loadValue = v.loadValue || !silent;
     draw(v);
     return;
@@ -333,6 +347,10 @@ function announce(v: View, b: Banner | null) {
   v.banner = b;
   drawToast(v);
   if (b) v.bannerMinute = setTimeout(() => { v.banner = null; drawToast(v); }, b.annuler ? UNDO_MS : UNDO_MS / 2);
+}
+
+function announceError(v: View, text: string) {
+  announce(v, { texte: text, erreur: true });
 }
 
 async function action(v: View, key: string, chosenList: Array<DocItem | null | undefined>) {
@@ -359,18 +377,34 @@ async function action(v: View, key: string, chosenList: Array<DocItem | null | u
   const rate = ids.length - Math.min(ok, ids.length);
   const done = Math.min(ok, ids.length);
   const inverse = cancellation(key);
-  announce(v, rate
-    ? { texte: `${done ? `${doneItemLabel(key, done)} ; ` : ''}${tp('dt.batch_failed_n', { n: rate })}`, erreur: true }
-    : { texte: doneItemLabel(key, done), annuler: inverse ? () => cancel(v, inverse, ids) : null });
+  if (rate) announceError(v, `${done ? `${doneItemLabel(key, done)} ; ` : ''}${tp('dt.batch_failed_n', { n: rate })}`);
+  else announce(v, { texte: doneItemLabel(key, done), annuler: inverse ? () => cancel(v, inverse, ids) : null });
   await load(v, undefined, true);
 }
 
 async function cancel(v: View, key: string, ids: unknown[]) {
   announce(v, null);
   try { await v.send(String(batchPath(key)), { ids }); } catch (err) {
-    announce(v, { texte: tp('dt.undo_failed'), erreur: true });
+    announceError(v, tp('dt.undo_failed'));
   }
   await load(v, undefined, true);
+}
+
+async function pinOne(v: View, item: DocItem, btn: HTMLButtonElement) {
+  if (!pinnable(item) || !v.send || btn.disabled) return;
+  const tid = Number(item.thread_id);
+  const docId = Number(item.id);
+  if (!Number.isInteger(tid) || tid <= 0 || !Number.isInteger(docId) || docId <= 0) return;
+  const action = item.pinned_at ? 'unpin' : 'pin';
+  btn.disabled = true;
+  try {
+    await v.send(pinPath(tid, 'travail', docId, action), undefined);
+    await load(v, undefined, true);
+  } catch (err) {
+    announceError(v, tp('docs.pin_failed'));
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 function shownOrder(v: View) {
@@ -424,6 +458,10 @@ function onColumnClick(v: View, ev: MouseEvent) {
   if ((b = of('[data-ranger]'))) {
     const it = m.get(Number(b.getAttribute('data-ranger')));
     return it && action(v, 'ranger', [it]);
+  }
+  if ((b = of('[data-pin]'))) {
+    const it = m.get(Number(b.getAttribute('data-pin')));
+    return it && pinOne(v, it, b as HTMLButtonElement);
   }
   if ((b = of('[data-tout]'))) {
     const g = groupUp(visible(v), groupOf(v.e), v.clock()).find((x) => x.cle === (b ? b.getAttribute('data-tout') : null));

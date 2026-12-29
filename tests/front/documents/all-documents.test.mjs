@@ -196,11 +196,13 @@ test('line: badge for new for-you only, author, fileable, meta by group', () => 
 test('batch bar: actions by chip and checked items', () => {
   const cles = (vue, xs) => D.batchActions(vue, xs).map((g) => g.cle);
   assert.deepEqual(cles('pour_moi', []), []);
-  assert.deepEqual(cles('pour_moi', [doc()]), ['ranger', 'nouveau', 'note', 'archiver']);
-  assert.deepEqual(cles('notes', [doc({ audience: 'agents' })]), ['ranger', 'nouveau', 'pour_moi', 'archiver']);
-  assert.deepEqual(cles('a_trancher', [doc({ nature: 'decide' })]), ['ranger', 'nouveau', 'archiver']);
-  assert.deepEqual(cles('ranges', [doc({ state: 'filed', comment: 'read' })]), ['deranger', 'nouveau', 'note', 'archiver']);
+  assert.deepEqual(cles('pour_moi', [doc()]), ['ranger', 'nouveau', 'note', 'pin', 'archiver']);
+  assert.deepEqual(cles('notes', [doc({ audience: 'agents' })]), ['ranger', 'nouveau', 'pour_moi', 'pin', 'archiver']);
+  assert.deepEqual(cles('a_trancher', [doc({ nature: 'decide' })]), ['ranger', 'nouveau', 'pin', 'archiver']);
+  assert.deepEqual(cles('ranges', [doc({ state: 'filed', comment: 'read' })]), ['deranger', 'nouveau', 'note', 'pin', 'archiver']);
   assert.deepEqual(cles('archives', [doc({ archived_at: 'x' })]), ['restaurer']);
+  assert.deepEqual(cles('pour_moi', [doc({ thread_state: 'closed' })]), ['ranger', 'nouveau', 'note', 'archiver']);
+  assert.deepEqual(cles('pour_moi', [doc({ pinned_at: '2026-10-10T08:00:00Z' })]), ['ranger', 'nouveau', 'note', 'unpin', 'archiver']);
   assert.equal(D.batchActions('pour_moi', [doc()]).find((g) => g.cle === 'archiver').danger, true);
 });
 
@@ -280,4 +282,33 @@ test('in-place update: signature changes with what the line shows', () => {
   assert.notEqual(D.lineSignature(l, 'fil', true, false), s);
   assert.notEqual(D.lineSignature(l, 'date', false, false), s);
   assert.notEqual(D.lineSignature(D.line(doc({ state: 'open' }), MAINTENANT), 'fil', false, false), s);
+  assert.notEqual(D.lineSignature(D.line(doc({ pinned_at: '2026-10-10T08:00:00Z' }), MAINTENANT), 'fil', false, false), s);
+  assert.notEqual(D.lineSignature(D.line(doc({ thread_state: 'closed' }), MAINTENANT), 'fil', false, false), s);
+});
+
+test('pinning: pinnable excludes closed threads and archived docs; batch targets and requests use pinPath', () => {
+  const openUnpinned = doc({ id: 5, thread_id: 98, thread_state: 'open', pinned_at: null });
+  const openPinned = doc({ id: 6, thread_id: 98, thread_state: 'open', pinned_at: '2026-10-10T08:00:00Z' });
+  const closedThread = doc({ id: 7, thread_id: 99, thread_state: 'closed', pinned_at: null });
+  const archivedDoc = doc({ id: 8, thread_id: 98, thread_state: 'open', archived_at: '2026-10-10T09:00:00Z' });
+
+  assert.equal(D.pinnable(openUnpinned), true);
+  assert.equal(D.pinnable(openPinned), true);
+  assert.equal(D.pinnable(closedThread), false);
+  assert.equal(D.pinnable(archivedDoc), false);
+
+  assert.equal(D.line(openPinned, MAINTENANT).pinned, true);
+  assert.equal(D.line(openPinned, MAINTENANT).pinnable, true);
+  assert.equal(D.line(closedThread, MAINTENANT).pinnable, false);
+
+  const mixed = [openUnpinned, openPinned, closedThread, archivedDoc];
+  assert.deepEqual(D.actionTargets('pin', mixed).map((i) => i.id), [5]);
+  assert.deepEqual(D.actionTargets('unpin', mixed).map((i) => i.id), [6]);
+  assert.deepEqual(D.actionRequests('pin', [openUnpinned]),
+    [{ chemin: '/api/v3/ui/threads/98/decks/5/pin', corps: undefined }]);
+  assert.deepEqual(D.actionRequests('unpin', [openPinned]),
+    [{ chemin: '/api/v3/ui/threads/98/decks/6/unpin', corps: undefined }]);
+  assert.equal(D.doneItemLabel('pin', 1), '1 épinglé');
+  assert.equal(D.doneItemLabel('pin', 2), '2 épinglés');
+  assert.equal(D.doneItemLabel('unpin', 1), '1 désépinglé');
 });

@@ -6,6 +6,7 @@ export type DocItem = { preview_attachment_ids?: unknown, preview_attachment_id?
    round?: unknown, audience?: unknown, id?: unknown, thread_id?: unknown, title?: unknown,
    thread_subject?: unknown, thread_state?: unknown, author?: unknown, author_role?: unknown,
    nature?: unknown, turn?: unknown, resuming?: unknown, archived_at?: unknown,
+   pinned_at?: unknown, pinned_by?: unknown,
    activity_at?: unknown, created_at?: unknown, version_max?: unknown, news?: unknown,
    comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
    decided?: unknown, decisions?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
@@ -96,6 +97,10 @@ export function rememberedView(raw: string|null) {
 
 export function fileable(item: DocItem | null | undefined) {
   return !!item && !item.archived_at && !isFiledItem(item);
+}
+
+export function pinnable(item: DocItem | null | undefined) {
+  return !!item && !item.archived_at && item.thread_state === 'open';
 }
 
 export function isFiledItem(item: DocItem) {

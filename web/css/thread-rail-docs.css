@@ -102,12 +102,24 @@
 }
 @media (pointer: fine) {
   #thread-main .thread-docs .doc-l-r:not(.pin-r) .doc-l-pin:not(.on) {
-    opacity: 0;
+    opacity: .55;
   }
   #thread-main .thread-docs .doc-l-r:hover .doc-l-pin,
   #thread-main .thread-docs .doc-l-r:focus-within .doc-l-pin,
   #thread-main .thread-docs .doc-l-pin:focus-visible {
     opacity: 1;
+  }
+  #thread-main .thread-docs .doc-l-r:hover .doc-l-pin:not(.on),
+  #thread-main .thread-docs .doc-l-r:focus-within .doc-l-pin:not(.on) {
+    color: var(--muted);
+  }
+  #thread-main .thread-docs .doc-l-pin:hover,
+  #thread-main .thread-docs .doc-l-pin:focus-visible {
+    color: var(--text);
+  }
+  #thread-main .thread-docs .doc-l-pin.on:hover,
+  #thread-main .thread-docs .doc-l-pin.on:focus-visible {
+    color: var(--accent);
   }
 }
 @media (hover: none) {
