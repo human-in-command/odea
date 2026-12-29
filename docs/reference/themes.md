@@ -2,7 +2,7 @@
 
 *Version française : [themes.fr.md](themes.fr.md).*
 
-Every colour of the Odea interface lives in CSS variables declared in `web/odea.css` (full generated list in [design-tokens.md](design-tokens.md)); no hardcoded colour is allowed outside the token blocks. The attributes `data-theme` (`sombre` = dark, or `clair` = light), `data-palette` (palette: `editorial` (the default), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style of the 3D Network view: `g` Sidereal, `i` Hologram, `j` Prism) and `data-sol` (floor marker: `aucun`, the default, or `radar`, `points`, `grille`) are set on `<html>` before first render by `web/js/theme-boot.ts`, then updated live by `web/js/shell/theme.ts` (`odea:theme` event).
+Every colour of the Odea interface lives in CSS variables declared in `web/odea.css` (base tokens) and `web/css/palette-tokens-dark.css`, `web/css/palette-tokens-light.css`, `web/css/network-tokens-dark.css`, `web/css/network-tokens-light.css` (full generated list in [design-tokens.md](design-tokens.md)); no hardcoded colour is allowed outside the token blocks. The attributes `data-theme` (`sombre` = dark, or `clair` = light), `data-palette` (palette: `editorial` (the default), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style of the 3D Network view: `g` Sidereal, `i` Hologram, `j` Prism) and `data-sol` (floor marker: `aucun`, the default, or `radar`, `points`, `grille`) are set on `<html>` before first render by `web/js/theme-boot.ts`, then updated live by `web/js/shell/theme.ts` (`odea:theme` event).
 
 Six palettes are built in, and each one exists in two versions, dark and light. The `⋯` menu offers both: the palette choice and the dark/light choice are independent (`odea.palette` and `odea.theme` in localStorage). The palettes are **Editorial** (the default), **Sidereal**, **Emerald**, **Forge**, **Obsidian** and **Nocturne**; their menu labels come from the `theme.pal_<id>` keys of `web/js/i18n/i18n-shell-pure.ts`. Your own palette needs only the CSS variables listed below, in both versions.
 
@@ -13,7 +13,7 @@ Six palettes are built in, and each one exists in two versions, dark and light. 
 - `:root[data-theme="sombre"][data-palette="<id>"]` — the dark version of a palette (`editorial`, `emeraude`, `forge`, `obsidienne`, `nocturne`).
 - `:root[data-theme="clair"][data-palette="<id>"]` — the light version of the same five palettes.
 
-Each palette block with tokens has a companion block for its 3D scene (`--scene-*`, the second `:root[...]` block of each palette). All of these blocks are in `web/odea.css`, in its theme section. The `[data-theme="clair"] #view-reseau` and `:root[data-theme="sombre"|"clair"][data-palette="editorial"] #view-reseau` blocks, further down, hold the Network view overrides.
+Each palette block with tokens has a companion block for its 3D scene (`--scene-*`, the second `:root[...]` block of each palette). The base `:root` and `[data-theme="clair"]` blocks live in `web/odea.css`, palette token blocks in `web/css/palette-tokens-dark.css` and `web/css/palette-tokens-light.css`, and 3D scene token blocks in `web/css/network-tokens-dark.css` and `web/css/network-tokens-light.css`. The `[data-theme="clair"] #view-reseau` and `:root[data-theme="sombre"|"clair"][data-palette="editorial"] #view-reseau` blocks in `web/css/network-tokens-light.css` hold the Network view overrides.
 
 Component rules per palette live in the stylesheets under `web/css/`: `palette-variants.css` (emeraude, forge, obsidienne, nocturne, dark rules keyed on `:root[data-palette="<id>"]`) and `palette-editorial.css` (editorial, dark and light). Both are linked from `web/index.html`; some of their rules also key on `[data-theme="clair"]`.
 
@@ -68,7 +68,7 @@ A `:root[data-theme="sombre"][data-palette="<id>"]` block inherits the `:root` t
 
 Recommended additions:
 - **Scrollbars and 3D scene**: `--barre`, `--bar-hover`, `--neighbor-rgb`, and a second `:root[data-theme="sombre"][data-palette="my-theme"]` block for `--scene-fond`, `--scene-aurore-1..3`, `--scene-chaleur-0..4`, `--scene-fil-*`, `--scene-humain-*`, `--scene-electron-*`, `--scene-gris`, `--scene-session-eteinte`, `--scene-hors`, `--scene-voisin`, `--scene-equipe`.
-- **Optional HUD styling** (end of `odea.css`): every colour must go through `var(--...)` or `rgba(var(--*-rgb), …)`. Avoid `backdrop-filter` (text legibility) and `clip-path` on cards (it clips shadows, halos and dropdown menus).
+- **Optional HUD styling** (`web/css/halo.css`): every colour must go through `var(--...)` or `rgba(var(--*-rgb), …)`. Avoid `backdrop-filter` (text legibility) and `clip-path` on cards (it clips shadows, halos and dropdown menus).
 
 ## The light version of a palette
 
@@ -106,7 +106,7 @@ Where it is registered: the light version needs no list of its own. It is the pa
 1. **`web/js/shell/theme-pure.ts`**: add the identifier to `PALETTES`, and a getter for its label to `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
 2. **`web/js/i18n/i18n-shell-pure.ts`**: add `theme.pal_<id>` to the French and the English catalogs.
 3. **`web/js/theme-boot.ts`**: add the identifier to the guard on `localStorage.getItem('odea.palette')` (avoids any flash on load).
-4. **`web/odea.css`**: add the `--pal-<id>` token in `:root` and the rule `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (the swatch of the menu, `pal-chip pal-<id>`).
+4. **`web/odea.css` & `web/css/halo.css`**: add the `--pal-<id>` token in `:root` of `web/odea.css` and the rule `.pal-chip.pal-<id> { background: var(--pal-<id>); }` in `web/css/halo.css` (the swatch of the menu, `pal-chip pal-<id>`).
 5. **`tests/front/shell/theme.test.mjs`**: add the dark and the light palette to `TOUTES_PALETTES` (with a `<ID>_CLAIR` constant, as for the existing palettes) to lock their WCAG AA contrast in both versions.
 
 ## Validate your theme

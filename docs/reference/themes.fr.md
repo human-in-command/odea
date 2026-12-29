@@ -2,7 +2,7 @@
 
 *English version: [themes.md](themes.md).*
 
-Toute couleur de l'interface Odea vit dans des variables CSS déclarées dans `web/odea.css` (liste complète générée dans [design-tokens.md](design-tokens.md)) — aucune couleur en dur n'est autorisée hors des blocs de jetons. Les attributs `data-theme` (`sombre` ou `clair`), `data-palette` (palette : `editorial` (le défaut), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style de la vue Réseau 3D : `g` Sidéral, `i` Hologramme, `j` Prisme) et `data-sol` (repère au sol : `aucun`, le défaut, ou `radar`, `points`, `grille`) sont posés sur `<html>` avant le premier rendu par `web/js/theme-boot.ts`, puis mis à jour en direct par `web/js/shell/theme.ts` (événement `odea:theme`).
+Toute couleur de l'interface Odea vit dans des variables CSS déclarées dans `web/odea.css` (jetons de base) et `web/css/palette-tokens-dark.css`, `web/css/palette-tokens-light.css`, `web/css/network-tokens-dark.css`, `web/css/network-tokens-light.css` (liste complète générée dans [design-tokens.md](design-tokens.md)) — aucune couleur en dur n'est autorisée hors des blocs de jetons. Les attributs `data-theme` (`sombre` ou `clair`), `data-palette` (palette : `editorial` (le défaut), `sideral`, `emeraude`, `forge`, `obsidienne`, `nocturne`), `data-style3d` (style de la vue Réseau 3D : `g` Sidéral, `i` Hologramme, `j` Prisme) et `data-sol` (repère au sol : `aucun`, le défaut, ou `radar`, `points`, `grille`) sont posés sur `<html>` avant le premier rendu par `web/js/theme-boot.ts`, puis mis à jour en direct par `web/js/shell/theme.ts` (événement `odea:theme`).
 
 Six palettes sont incluses, et chacune existe en deux versions, sombre et claire. Le menu `⋯` les propose toutes deux : le choix de palette et le choix sombre/clair sont indépendants (`odea.palette` et `odea.theme` dans le localStorage). Les palettes sont **Éditorial** (le défaut), **Sidéral**, **Émeraude**, **Forge**, **Obsidienne** et **Nocturne** ; leurs libellés du menu viennent des clés `theme.pal_<id>` de `web/js/i18n/i18n-shell-pure.ts`. Votre propre palette n'a besoin que des variables CSS listées ci-dessous, dans les deux versions.
 
@@ -13,7 +13,7 @@ Six palettes sont incluses, et chacune existe en deux versions, sombre et claire
 - `:root[data-theme="sombre"][data-palette="<id>"]` — la version sombre d'une palette (`editorial`, `emeraude`, `forge`, `obsidienne`, `nocturne`).
 - `:root[data-theme="clair"][data-palette="<id>"]` — la version claire des cinq mêmes palettes.
 
-Chaque bloc de palette qui porte des jetons a un bloc compagnon pour sa scène 3D (`--scene-*`, le second bloc `:root[...]` de chaque palette). Tous ces blocs sont dans `web/odea.css`, dans sa section des thèmes. Les blocs `[data-theme="clair"] #view-reseau` et `:root[data-theme="sombre"|"clair"][data-palette="editorial"] #view-reseau`, plus bas, portent les surcharges de la vue Réseau.
+Chaque bloc de palette qui porte des jetons a un bloc compagnon pour sa scène 3D (`--scene-*`, le second bloc `:root[...]` de chaque palette). Les blocs de base `:root` et `[data-theme="clair"]` vivent dans `web/odea.css`, les jetons de palettes dans `web/css/palette-tokens-dark.css` et `web/css/palette-tokens-light.css`, et les jetons de scène 3D dans `web/css/network-tokens-dark.css` et `web/css/network-tokens-light.css`. Les blocs `[data-theme="clair"] #view-reseau` et `:root[data-theme="sombre"|"clair"][data-palette="editorial"] #view-reseau` dans `web/css/network-tokens-light.css` portent les surcharges de la vue Réseau.
 
 Les règles de composants par palette vivent dans les feuilles de `web/css/` : `palette-variants.css` (émeraude, forge, obsidienne, nocturne, règles sombres sur `:root[data-palette="<id>"]`) et `palette-editorial.css` (éditorial, sombre et clair). Les deux sont liées depuis `web/index.html` ; certaines de leurs règles visent aussi `[data-theme="clair"]`.
 
@@ -68,7 +68,7 @@ Un bloc `:root[data-theme="sombre"][data-palette="<id>"]` hérite des jetons de 
 
 Compléments recommandés :
 - **Ascenseurs & scène 3D** : `--barre`, `--bar-hover`, `--neighbor-rgb`, et un second bloc `:root[data-theme="sombre"][data-palette="mon-theme"]` pour `--scene-fond`, `--scene-aurore-1..3`, `--scene-chaleur-0..4`, `--scene-fil-*`, `--scene-humain-*`, `--scene-electron-*`, `--scene-gris`, `--scene-session-eteinte`, `--scene-hors`, `--scene-voisin`, `--scene-equipe`.
-- **Habillage HUD optionnel** (fin d'`odea.css`) : toutes les couleurs doivent passer par `var(--...)` ou `rgba(var(--*-rgb), …)`. Éviter `backdrop-filter` (lisibilité du texte) et `clip-path` sur les cartes (rogne les ombres, halos et menus déroulants).
+- **Habillage HUD optionnel** (`web/css/halo.css`) : toutes les couleurs doivent passer par `var(--...)` ou `rgba(var(--*-rgb), …)`. Éviter `backdrop-filter` (lisibilité du texte) et `clip-path` sur les cartes (rogne les ombres, halos et menus déroulants).
 
 ## La version claire d'une palette
 
@@ -106,7 +106,7 @@ Où l'enregistrer : la version claire n'a pas de liste à elle. Elle découle de
 1. **`web/js/shell/theme-pure.ts`** : ajouter l'identifiant dans `PALETTES`, et un accesseur de libellé dans `PALETTE_LABELS` (`get <id>() { return tp('theme.pal_<id>'); }`).
 2. **`web/js/i18n/i18n-shell-pure.ts`** : ajouter `theme.pal_<id>` dans le catalogue français et dans le catalogue anglais.
 3. **`web/js/theme-boot.ts`** : ajouter l'identifiant à la garde de `localStorage.getItem('odea.palette')` (évite tout flash au chargement).
-4. **`web/odea.css`** : ajouter le jeton `--pal-<id>` dans `:root` et la règle `.pal-chip.pal-<id> { background: var(--pal-<id>); }` (la pastille du menu, `pal-chip pal-<id>`).
+4. **`web/odea.css` et `web/css/halo.css`** : ajouter le jeton `--pal-<id>` dans `:root` de `web/odea.css` et la règle `.pal-chip.pal-<id> { background: var(--pal-<id>); }` dans `web/css/halo.css` (la pastille du menu, `pal-chip pal-<id>`).
 5. **`tests/front/shell/theme.test.mjs`** : ajouter la palette sombre et la palette claire à `TOUTES_PALETTES` (avec une constante `<ID>_CLAIR`, comme pour les palettes existantes) pour verrouiller leur contraste WCAG AA dans les deux versions.
 
 ## Valider son thème

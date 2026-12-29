@@ -48,6 +48,6 @@ These rules are guarded by `tests/front/architecture.test.mjs`, which needs no d
 ## Size Caps (`tests/front/architecture.test.mjs`)
 
 - **New TS module**: at most **600 lines**. The bilingual catalogue `i18n-pure.ts` is exempt.
-- **New CSS sheet**: at most **500 lines**. `web/odea.css` is growth-frozen at **2452 lines**: do not append screen rules there.
+- **CSS sheets**: `web/odea.css` and every `web/css/*.css` sheet are at most **500 lines**; do not append screen rules to `web/odea.css`.
 - **Pre-existing files over the cap** may count at most their frozen count in the test's tables. Shrinking passes; growing fails. Raising a frozen entry is never the fix: split the file instead.
 - **Lowering a cap**: refactor the file below the new threshold (extract a `*-pure.ts`, split the sheet), then lower its entry in the same PR.

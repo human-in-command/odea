@@ -36,8 +36,11 @@ function collectStylesheets(dir, relBase = '') {
 }
 
 const ALL_CSS_FILES = collectStylesheets(STATIC);
-const FEUILLES = existsSync(STATIC + 'css')
-  ? readdirSync(STATIC + 'css').filter((f) => f.endsWith('.css')).sort() : [];
+const INDEX = readFileSync(STATIC + 'index.html', 'utf8');
+const LINKED_CSS = [...INDEX.matchAll(/href="\/static\/css\/([^"]+\.css)"/g)].map((m) => m[1]);
+const FEUILLES = LINKED_CSS.length
+  ? LINKED_CSS
+  : (existsSync(STATIC + 'css') ? readdirSync(STATIC + 'css').filter((f) => f.endsWith('.css')).sort() : []);
 const CSS_SOURCES = Object.fromEntries(
   ['odea.css', ...FEUILLES.map((f) => 'css/' + f)].map((rel) => [rel, readFileSync(STATIC + rel, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')]),
 );
@@ -327,8 +330,6 @@ cas('without WebGL the title sits above the text', () => {
   assert.match(CSS, /\.no-webgl \{[^}]*flex-direction: column/);
 });
 
-const INDEX = readFileSync(STATIC + 'index.html', 'utf8');
-
 cas('the page shows its loading notice before any module runs', () => {
   const boot = /<div class="boot" id="boot"[^>]*>[\s\S]*?<\/div>/.exec(INDEX);
   assert.ok(boot, '#boot in index.html');
@@ -600,9 +601,7 @@ function fondsHalo(j) {
   };
 }
 const FONDS_HALO = ['aurore', 'bulle', 'barre'];
-const CSS_BRUT = readFileSync(STATIC + 'odea.css', 'utf8');
-const iHalo = CSS_BRUT.indexOf('===== Halo dressing =====');
-const HALO = iHalo < 0 ? '' : CSS_BRUT.slice(iHalo);
+const HALO = readFileSync(STATIC + 'css/halo.css', 'utf8');
 
 const regles = (txt) => [...txt.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
   .map((r) => ({ sel: r[1].trim(), corps: r[2] }));

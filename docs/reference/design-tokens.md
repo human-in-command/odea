@@ -4,7 +4,7 @@
 
 > **Generated file**: built from the codebase by `python3 tools/gen_ref_docs.py write`. Do not edit by hand; CI checks that it stays in sync.
 
-Source: `web/odea.css` (see [themes.md](themes.md) for how to create and validate a theme).
+Source: `web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-tokens-light.css`, `web/css/network-tokens-dark.css`, `web/css/network-tokens-light.css` (see [themes.md](themes.md) for how to create and validate a theme).
 
 ## Base tokens (`:root` dark and `[data-theme="clair"]` light)
 

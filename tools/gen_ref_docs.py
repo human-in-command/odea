@@ -349,7 +349,14 @@ def _parse_theme_blocks(css: str) -> dict[str, dict[str, str]]:
 
 
 def generate_design_tokens(root: Path) -> str:
-    css = (root / "web" / "odea.css").read_text(encoding="utf-8")
+    token_sheets = [
+        root / "web" / "odea.css",
+        root / "web" / "css" / "palette-tokens-dark.css",
+        root / "web" / "css" / "palette-tokens-light.css",
+        root / "web" / "css" / "network-tokens-dark.css",
+        root / "web" / "css" / "network-tokens-light.css",
+    ]
+    css = "\n".join(p.read_text(encoding="utf-8") for p in token_sheets)
     blocks = _parse_theme_blocks(css)
 
     parts: list[str] = []
@@ -379,7 +386,9 @@ def generate_design_tokens(root: Path) -> str:
 
     return wrap_page(
         "Design Tokens",
-        "`web/odea.css` (see [themes.md](themes.md) for how to create and validate a theme)",
+        "`web/odea.css`, `web/css/palette-tokens-dark.css`, `web/css/palette-tokens-light.css`, "
+        "`web/css/network-tokens-dark.css`, `web/css/network-tokens-light.css` "
+        "(see [themes.md](themes.md) for how to create and validate a theme)",
         "\n".join(parts),
     )
 

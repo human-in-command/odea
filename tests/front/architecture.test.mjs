@@ -514,7 +514,7 @@ test('guardrail 5c: no module under web/js/ calls setAttribute(\'style\', ...) (
 
 const JS_CAP = 600;
 const CSS_CAP = 500;
-const FROZEN_AGORA_CSS_LINES = 2452;
+const FROZEN_AGORA_CSS_LINES = 500;
 
 // Frozen maxima from main 217fbef: shrinking passes without updating this table;
 // lower an entry only by refactoring at or below the cap.
@@ -1237,6 +1237,13 @@ test('guardrail 12c: no French file or folder name under web/ (vendor excluded):
 });
 
 const CSS_ORDER_PAIRS = [
+  ['palette-tokens-dark.css', 'palette-tokens-light.css'],
+  ['palette-tokens-light.css', 'network-tokens-dark.css'],
+  ['network-tokens-dark.css', 'network-tokens-light.css'],
+  ['network-tokens-light.css', 'shell-nav.css'],
+  ['shell-nav.css', 'halo.css'],
+  ['halo.css', 'network-view-tokens.css'],
+  ['halo.css', 'header-widgets.css'],
   ['header-widgets.css', 'thread-extras.css'],
   ['thread-extras.css', 'palette-variants.css'],
   ['palette-variants.css', 'palette-editorial.css'],
@@ -1707,16 +1714,16 @@ test('unit: guardrail 19 flags a planted sentence comparison and ignores a close
 });
 
 test('regression #2659: header.top z-index stays above .p2-carousel-stage cards on mobile and desktop', () => {
-  const odeaCss = readText(path.join(WEB_DIR, 'odea.css'));
+  const shellNavCss = readText(path.join(WEB_DIR, 'css', 'shell-nav.css'));
   const friezeCss = readText(path.join(WEB_DIR, 'css', 'for-you-frieze.css'));
   const stageMatch = friezeCss.match(/\.p2-carousel-stage\s*\{[^}]+\}/);
   assert.ok(stageMatch, 'expected .p2-carousel-stage rule in web/css/for-you-frieze.css');
   assert.match(stageMatch[0], /isolation:\s*isolate\b/);
   const stageZ = Number(stageMatch[0].match(/z-index:\s*(\d+)/)?.[1]);
   assert.equal(stageZ, 0, `expected .p2-carousel-stage z-index: 0, got ${stageZ}`);
-  const topMobileZ = Number(odeaCss.match(/\.top\s*\{[^}]+\}/)?.[0].match(/z-index:\s*(\d+)/)?.[1]);
+  const topMobileZ = Number(shellNavCss.match(/\.top\s*\{[^}]+\}/)?.[0].match(/z-index:\s*(\d+)/)?.[1]);
   const topDesktopZ = Number(
-    odeaCss.match(/@media\s*\(min-width:\s*900px\)\s*\{\s*\.top\s*\{[^}]+\}/)?.[0].match(/z-index:\s*(\d+)/)?.[1],
+    shellNavCss.match(/@media\s*\(min-width:\s*900px\)\s*\{\s*\.top\s*\{[^}]+\}/)?.[0].match(/z-index:\s*(\d+)/)?.[1],
   );
   assert.ok(topMobileZ > 10, `expected mobile .top z-index (${topMobileZ}) > 10`);
   assert.ok(topDesktopZ > 10, `expected desktop .top z-index (${topDesktopZ}) > 10`);
