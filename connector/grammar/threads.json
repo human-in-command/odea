@@ -223,6 +223,20 @@
           "max": 200
         }
       ],
+      "opts": [
+        {
+          "name": "confirm",
+          "former": "confirmer",
+          "flags": [
+            "--confirm"
+          ],
+          "former_flags": [
+            "--confirmer"
+          ],
+          "type": "flag",
+          "help": "leave anyway when open requests are assigned to your session, closing them without answer and notifying their authors"
+        }
+      ],
       "text_name": "text",
       "writes": true,
       "example": "odea leave 35 my part is done, the rest goes to ticket #12"

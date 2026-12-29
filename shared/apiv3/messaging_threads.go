@@ -95,6 +95,7 @@ type LeaveThreadResponse struct {
 	Removed         string  `json:"removed"`
 	Reason          *string `json:"reason"`
 	SystemMessageID int64   `json:"system_message_id"`
+	ClosedRequests  []int64 `json:"closed_requests,omitempty"`
 }
 
 // RemoveParticipantResponse is returned by POST /api/v3/threads/{thread_id}/participants/removal.

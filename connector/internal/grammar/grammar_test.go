@@ -293,7 +293,7 @@ func TestMuteHiddenLeaveListed(t *testing.T) {
 	if bytes.Contains([]byte(list), []byte("sourdine")) {
 		t.Error("sourdine listée dans l'aide générale")
 	}
-	if !bytes.Contains([]byte(list), []byte("  odea leave <thread> <reason>… — ")) {
+	if !bytes.Contains([]byte(list), []byte("  odea leave <thread> <reason>… [--confirm] — ")) {
 		t.Error("leave is missing from the general help")
 	}
 }
@@ -306,8 +306,12 @@ func TestLeaveRequiresReason(t *testing.T) {
 		t.Error("quitter 35 sans raison : accepté")
 	}
 	r, err := g.Parse([]string{"quitter", "35", "ma", "part", "est", "faite"})
-	if err != nil || r.Command != "leave" || r.Args.String("reason") != "ma part est faite" {
+	if err != nil || r.Command != "leave" || r.Args.String("reason") != "ma part est faite" || r.Args.Bool("confirm") {
 		t.Errorf("quitter 35 ma part est faite : %+v / %v", r, err)
+	}
+	resConfirm, err := g.Parse([]string{"leave", "35", "done", "--confirm"})
+	if err != nil || resConfirm.Command != "leave" || resConfirm.Args.String("reason") != "done" || !resConfirm.Args.Bool("confirm") {
+		t.Errorf("leave 35 done --confirm : %+v / %v", resConfirm, err)
 	}
 	if _, err := g.Parse([]string{"quitter", "35", strings.Repeat("x", 201)}); err == nil {
 		t.Error("raison de 201 caractères : acceptée")

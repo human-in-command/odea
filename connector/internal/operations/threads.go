@@ -6,6 +6,7 @@ package operations
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -382,7 +383,8 @@ type legacyLeaveFields struct {
 // creation. The reason is mandatory (the grammar requires it), it is
 // displayed in the thread.
 func (g *Operations) leave(a A, _ *string) (Output, error) {
-	_, raw, err := sendingMessagingTyped[apiv3.LeaveThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/leave", reasonRequest{Reason: a.String("reason")})
+	r, raw, err := sendingMessagingTyped[apiv3.LeaveThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/leave",
+		leaveThreadRequest{Reason: a.String("reason"), Confirm: a.Bool("confirm")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -403,6 +405,9 @@ func (g *Operations) leave(a A, _ *string) (Output, error) {
 	}
 	if legacy.MandateLifted.Val {
 		t += " ; the mandate you held is lifted"
+	}
+	if len(r.ClosedRequests) > 0 {
+		t += fmt.Sprintf(" ; closed %d open request(s) without answer", len(r.ClosedRequests))
 	}
 	return Output{Text: t, Raw: raw}, nil
 }

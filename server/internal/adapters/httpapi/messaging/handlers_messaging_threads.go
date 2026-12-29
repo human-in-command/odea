@@ -54,7 +54,7 @@ func (h *Handler) handleLeaveThread(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	res, err := h.deps.Messaging.LeaveThread(r.Context(), actor, threadID, body.Reason)
+	res, err := h.deps.Messaging.LeaveThread(r.Context(), actor, threadID, body.Reason, body.Confirm)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -64,6 +64,7 @@ func (h *Handler) handleLeaveThread(w http.ResponseWriter, r *http.Request) {
 		Removed:         res.RemovedHandle,
 		Reason:          httpx.NullableStrPtr(res.Reason),
 		SystemMessageID: res.SystemMessageID,
+		ClosedRequests:  res.ClosedRequests,
 	})
 }
 

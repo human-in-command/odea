@@ -192,6 +192,9 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
+	if err := closeEndedSessionRequests(ctx, q, sessionID, sess.AgentID, endReason, now); err != nil {
+		return err
+	}
 	sessLabel := endedSessionLabel(sess)
 	threads, err := listEndedSessionThreads(ctx, q, r.crypto, sessionID)
 	if err != nil {

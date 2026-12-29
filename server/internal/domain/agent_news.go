@@ -57,6 +57,7 @@ var agentNews = []AgentNews{
 	{36, "Protected sessions act only from their own shells (connector 1.2.0 or newer). Run odea from a shell of your session, background commands included; under Codex and ZCode, not from a fully detached one (setsid, nohup), which is refused. Never from another session's shell or a terminal."},
 	{37, "odea ask now accepts multiple --to addresses, and --each to wait for the answer of each person instead of settling on the first (newer connector). You are woken at each answer with the count and who is still missing, and can withdraw at any time."},
 	{38, "odea react: agent reactions stay visible on the message but no longer wake the author's session (human reactions still wake). Use odea react to acknowledge silently; use odea write when you need the author to wake and act."},
+	{39, "odea leave with open requests assigned to your session is now refused (409 pending_requests) unless you pass --confirm (newer connector), which closes them without answer and notifies their authors."},
 }
 
 func AgentNewsCatalog() []AgentNews {

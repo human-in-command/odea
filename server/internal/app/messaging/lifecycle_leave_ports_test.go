@@ -231,7 +231,7 @@ func TestLeaveThreadTransfersCreatorAndClearsMandateViaThreadPort(t *testing.T) 
 	svc := newLifecycleLeaveTestService(repo, now)
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: leavingSess, AgentName: "a1", MachineName: "m", SessionCode: "c1"}
 
-	res, err := svc.LeaveThread(context.Background(), actor, 200, "handing over")
+	res, err := svc.LeaveThread(context.Background(), actor, 200, "handing over", false)
 	if err != nil {
 		t.Fatalf("LeaveThread: %v", err)
 	}
@@ -259,7 +259,7 @@ func TestLeaveThreadTellsTheAgentWhichQuestionsItUnblocks(t *testing.T) {
 	svc := newLifecycleLeaveTestService(repo, now)
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 11, SessionID: 5, AgentName: "op", MachineName: "m"}
 
-	if _, err := svc.LeaveThread(context.Background(), actor, 300, "done here"); err != nil {
+	if _, err := svc.LeaveThread(context.Background(), actor, 300, "done here", false); err != nil {
 		t.Fatalf("LeaveThread: %v", err)
 	}
 	line := repo.createdMessages[len(repo.createdMessages)-1]

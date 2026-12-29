@@ -19174,6 +19174,10 @@ components:
             - type: string
             - type: 'null'
           title: Reason
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
       additionalProperties: false
       type: object
       title: LeaveBody
@@ -21033,6 +21037,10 @@ components:
             - type: string
             - type: 'null'
           title: Reason
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
       additionalProperties: false
       type: object
       title: UiLeaveBody
@@ -26905,6 +26913,10 @@ components:
         - system_message_id
         - thread_id
       properties:
+        closed_requests:
+          type: array
+          items:
+            type: integer
         reason:
           type:
             - string

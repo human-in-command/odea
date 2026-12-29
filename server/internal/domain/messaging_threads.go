@@ -364,3 +364,18 @@ func ParseAgentTarget(raw string) (AgentTarget, *Refusal) {
 	}
 	return out, nil
 }
+
+func ValidateLeaveThreadRequests(threadID int64, openRequestIDs []int64, confirm bool) *Refusal {
+	if len(openRequestIDs) == 0 || confirm {
+		return nil
+	}
+	ids := make([]string, len(openRequestIDs))
+	for i, id := range openRequestIDs {
+		ids[i] = fmt.Sprintf("%d", id)
+	}
+	return PreFlightRequired(
+		apiv3.CodePendingRequests,
+		fmt.Sprintf("You still have %d open request(s) in thread %d: %s.", len(openRequestIDs), threadID, strings.Join(ids, ", ")),
+		fmt.Sprintf("Answer or update those requests first, or retry with `odea leave %d \"<reason>\" --confirm` (or confirm=true) to close them without answer.", threadID),
+	)
+}

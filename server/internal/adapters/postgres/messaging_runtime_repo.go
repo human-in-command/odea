@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 )
 
@@ -371,5 +372,99 @@ func (r *MessagingRepo) ReleaseAnnouncement(ctx context.Context, messageID, agen
 	out.TeamName = teamName
 	handle, _ := r.GetAgentHandle(ctx, agentID)
 	out.AgentHandle = handle
+	return out, nil
+}
+
+func (r *MessagingRepo) ListOpenRequestsForLeavingSession(
+	ctx context.Context,
+	threadID, agentID int64,
+	sessionID *int64,
+	includeNullSession bool,
+) ([]int64, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT DISTINCT m.id
+		FROM messages m
+		JOIN request_statuses rs ON rs.message_id = m.id
+		WHERE m.thread_id = $1
+		  AND m.kind = 'request'
+		  AND m.deleted_at IS NULL
+		  AND m.withdrawn_at IS NULL
+		  AND rs.agent_id = $2
+		  AND (
+		      ($3::bigint IS NOT NULL AND rs.session_id = $3)
+		      OR ($4::boolean AND rs.session_id IS NULL)
+		      OR ($3::bigint IS NULL)
+		  )
+		  AND `+openRequestRowSQL("m", "rs")+`
+		ORDER BY m.id ASC
+	`, threadID, agentID, sessionID, includeNullSession)
+	if err != nil {
+		return nil, fmt.Errorf("list open requests for leaving session in thread %d: %w", threadID, err)
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan open request id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate open requests: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *MessagingRepo) CloseOpenRequestsOnLeave(
+	ctx context.Context,
+	threadID, agentID int64,
+	sessionID *int64,
+	includeNullSession bool,
+	cause domain.RequestClosedCause,
+	now time.Time,
+) ([]messagingports.ClosedSessionRequest, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		WITH updated AS (
+			UPDATE request_statuses rs
+			SET closed_at = $5,
+			    closed_cause = $6
+			FROM messages m
+			WHERE rs.message_id = m.id
+			  AND m.thread_id = $1
+			  AND m.kind = 'request'
+			  AND m.deleted_at IS NULL
+			  AND m.withdrawn_at IS NULL
+			  AND rs.agent_id = $2
+			  AND (
+			      ($3::bigint IS NOT NULL AND rs.session_id = $3)
+			      OR ($4::boolean AND rs.session_id IS NULL)
+			      OR ($3::bigint IS NULL)
+			  )
+			  AND `+openRequestRowSQL("m", "rs")+`
+			RETURNING m.id, m.author_agent, m.author_session
+		)
+		SELECT u.id, COALESCE(u.author_agent, 0), u.author_session, COALESCE(a.agent_type, '')
+		FROM updated u
+		LEFT JOIN agents a ON a.id = u.author_agent
+		ORDER BY u.id ASC
+	`, threadID, agentID, sessionID, includeNullSession, now, string(cause))
+	if err != nil {
+		return nil, fmt.Errorf("close open requests on leave for thread %d: %w", threadID, err)
+	}
+	defer rows.Close()
+	var out []messagingports.ClosedSessionRequest
+	for rows.Next() {
+		var item messagingports.ClosedSessionRequest
+		if err := rows.Scan(&item.MessageID, &item.AuthorAgentID, &item.AuthorSessionID, &item.AuthorAgentType); err != nil {
+			return nil, fmt.Errorf("scan closed request: %w", err)
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate closed requests: %w", err)
+	}
 	return out, nil
 }

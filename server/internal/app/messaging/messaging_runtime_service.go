@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
 	"odea/shared/apiv3"
 )
 
@@ -128,12 +129,13 @@ type LeaveThreadResult struct {
 	SystemMessageID int64
 	MandateLifted   bool
 	CreatorPassedTo string
+	ClosedRequests  []int64
 }
 
 // LeaveThread removes the calling session or operator from an open or closed
 // thread, transferring creator ownership and lifting any mandate held by the
 // departing participant.
-func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID int64, reason string) (LeaveThreadResult, error) {
+func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID int64, reason string, confirm bool) (LeaveThreadResult, error) {
 	if (actor.Kind != domain.ActorSession || actor.SessionID <= 0) && actor.Kind != domain.ActorOperator {
 		return LeaveThreadResult{}, domain.Forbidden(
 			apiv3.CodeSessionRequired,
@@ -151,7 +153,7 @@ func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID 
 		)
 	}
 	now := s.clock.Now().UTC()
-	result, err := s.leaveThreadTx(ctx, actor, threadID, reason, now)
+	result, err := s.leaveThreadTx(ctx, actor, threadID, reason, confirm, now)
 	if err != nil {
 		return LeaveThreadResult{}, err
 	}
@@ -170,6 +172,7 @@ func (s *Service) LeaveThread(ctx context.Context, actor domain.Actor, threadID 
 		SystemMessageID: result.sysMsg.ID,
 		MandateLifted:   result.mandateLifted,
 		CreatorPassedTo: result.creatorPassedTo,
+		ClosedRequests:  result.closedRequests,
 	}, nil
 }
 
@@ -182,12 +185,13 @@ type leaveThreadInTxResult struct {
 	mandateLifted      bool
 	creatorPassedTo    string
 	unblockedQuestions []domain.QuestionUnblocked
+	closedRequests     []int64
 }
 
-func (s *Service) leaveThreadTx(ctx context.Context, actor domain.Actor, threadID int64, reason string, now time.Time) (leaveThreadInTxResult, error) {
+func (s *Service) leaveThreadTx(ctx context.Context, actor domain.Actor, threadID int64, reason string, confirm bool, now time.Time) (leaveThreadInTxResult, error) {
 	var result leaveThreadInTxResult
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		res, txErr := s.leaveThreadInTx(txCtx, actor, threadID, reason, now)
+		res, txErr := s.leaveThreadInTx(txCtx, actor, threadID, reason, confirm, now)
 		result = res
 		return txErr
 	})
@@ -197,7 +201,7 @@ func (s *Service) leaveThreadTx(ctx context.Context, actor domain.Actor, threadI
 	return result, nil
 }
 
-func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, threadID int64, reason string, now time.Time) (leaveThreadInTxResult, error) {
+func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, threadID int64, reason string, confirm bool, now time.Time) (leaveThreadInTxResult, error) {
 	var result leaveThreadInTxResult
 	th, _, txErr := s.loadAuthorizedThread(txCtx, actor, threadID, false)
 	if txErr != nil {
@@ -233,6 +237,11 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 			"Close the thread instead.",
 		)
 	}
+	closedReqs, err := s.guardAndCloseLeaveRequestsInTx(txCtx, actor, threadID, ident, !agentStillPresent, confirm, now)
+	if err != nil {
+		return result, err
+	}
+	result.closedRequests = closedReqs
 	coversCreator := leaveCoversCreator(th, ident, leavingMode, leavingRows, agentStillPresent)
 	coversMandate := leaveCoversMandate(th, ident, leavingMode, agentStillPresent)
 	if _, err := s.stores.ParticipantWrites.RemoveParticipant(txCtx, threadID, ident.agentID, ident.sessionID); err != nil {
@@ -258,7 +267,7 @@ func (s *Service) leaveThreadInTx(txCtx context.Context, actor domain.Actor, thr
 	result.removedHandle = ident.handle
 	result.creatorPassedTo = creatorPassedTo
 	result.mandateLifted = mandateLifted
-	result.sysMsg, err = s.createLeaveSystemMessageInTx(txCtx, actor, th, ident, threadID, reason, creatorPassedTo, creatorPassedAgentID, coversMandate, result.unblockedQuestions, now)
+	result.sysMsg, err = s.createLeaveSystemMessageInTx(txCtx, actor, th, ident, threadID, reason, creatorPassedTo, creatorPassedAgentID, coversMandate, result.unblockedQuestions, result.closedRequests, now)
 	if err != nil {
 		return result, err
 	}
@@ -391,7 +400,7 @@ func (s *Service) applyLeaveCreatorAndMandateInTx(txCtx context.Context, threadI
 	return creatorPassedTo, creatorPassedAgentID, mandateLifted, nil
 }
 
-func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor domain.Actor, th domain.Thread, ident resolvedActorIdentity, threadID int64, reason, creatorPassedTo string, creatorPassedAgentID int64, coversMandate bool, unblocked []domain.QuestionUnblocked, now time.Time) (domain.Message, error) {
+func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor domain.Actor, th domain.Thread, ident resolvedActorIdentity, threadID int64, reason, creatorPassedTo string, creatorPassedAgentID int64, coversMandate bool, unblocked []domain.QuestionUnblocked, closedRequests []int64, now time.Time) (domain.Message, error) {
 	if th.State != domain.ThreadStateOpen {
 		return domain.Message{}, nil
 	}
@@ -431,6 +440,9 @@ func (s *Service) createLeaveSystemMessageInTx(txCtx context.Context, actor doma
 	}
 	if note := domain.FormatQuestionLeaveUnblockNote(unblocked); note != "" {
 		content += " " + note
+	}
+	if len(closedRequests) > 0 {
+		content += fmt.Sprintf(" Closed %d open request(s) without answer.", len(closedRequests))
 	}
 
 	aid := ident.agentID
@@ -485,4 +497,100 @@ func (s *Service) publishLeaveThreadEvents(ctx context.Context, result leaveThre
 			ThreadID: threadID, MessageID: result.sysMsg.ID, Kind: string(domain.MessageKindSystem),
 		}, now)
 	}
+	for _, reqID := range result.closedRequests {
+		s.publishThreadEvent(ctx, result.th, machines, users, domain.LiveRequestStatusChanged{
+			ThreadID: threadID, RequestID: reqID, State: domain.RequestStateClosedWithoutAnswer,
+		}, now)
+	}
+}
+
+func (s *Service) guardAndCloseLeaveRequestsInTx(
+	txCtx context.Context,
+	actor domain.Actor,
+	threadID int64,
+	ident resolvedActorIdentity,
+	includeNullSession, confirm bool,
+	now time.Time,
+) ([]int64, error) {
+	if actor.Kind != domain.ActorSession || ident.sessionID == nil || *ident.sessionID <= 0 || s.stores.RequestLeave == nil {
+		return nil, nil
+	}
+	if !confirm {
+		openIDs, err := s.stores.RequestLeave.ListOpenRequestsForLeavingSession(txCtx, threadID, ident.agentID, ident.sessionID, includeNullSession)
+		if err != nil {
+			return nil, err
+		}
+		if ref := domain.ValidateLeaveThreadRequests(threadID, openIDs, false); ref != nil {
+			return nil, ref
+		}
+		return nil, nil
+	}
+	closedRows, err := s.stores.RequestLeave.CloseOpenRequestsOnLeave(
+		txCtx, threadID, ident.agentID, ident.sessionID, includeNullSession, domain.RequestClosedCauseLeftThread, now,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return s.notifyClosedLeaveRequestsInTx(txCtx, threadID, ident, closedRows, now)
+}
+
+func (s *Service) notifyClosedLeaveRequestsInTx(
+	txCtx context.Context,
+	threadID int64,
+	ident resolvedActorIdentity,
+	closedRows []messagingports.ClosedSessionRequest,
+	now time.Time,
+) ([]int64, error) {
+	seenIDs := make(map[int64]struct{}, len(closedRows))
+	closedIDs := make([]int64, 0, len(closedRows))
+	type authorKey struct {
+		agentID   int64
+		sessionID int64
+	}
+	byAuthor := make(map[authorKey][]int64)
+	var authorOrder []authorKey
+	for _, row := range closedRows {
+		if _, ok := seenIDs[row.MessageID]; !ok {
+			seenIDs[row.MessageID] = struct{}{}
+			closedIDs = append(closedIDs, row.MessageID)
+		}
+		sameAuthorSession := row.AuthorAgentID == ident.agentID &&
+			(row.AuthorSessionID == nil || ident.sessionID == nil || *row.AuthorSessionID == *ident.sessionID)
+		if row.AuthorAgentID <= 0 || sameAuthorSession || domain.IsHumanAgentType(row.AuthorAgentType) {
+			continue
+		}
+		var sessID int64
+		if row.AuthorSessionID != nil {
+			sessID = *row.AuthorSessionID
+		}
+		ak := authorKey{agentID: row.AuthorAgentID, sessionID: sessID}
+		if _, ok := byAuthor[ak]; !ok {
+			authorOrder = append(authorOrder, ak)
+		}
+		byAuthor[ak] = append(byAuthor[ak], row.MessageID)
+	}
+	if s.stores.Conduct == nil {
+		return closedIDs, nil
+	}
+	fromAgent := ident.agentID
+	for _, ak := range authorOrder {
+		var toSess *int64
+		if ak.sessionID > 0 {
+			sid := ak.sessionID
+			toSess = &sid
+		}
+		line := domain.TruncateRunes(fmt.Sprintf("%s left thread #%d without answering %d request(s)", ident.handle, threadID, len(byAuthor[ak])), 200)
+		if _, err := s.stores.Conduct.CreateBreadcrumb(txCtx, domain.Breadcrumb{
+			ToAgent:   ak.agentID,
+			ToSession: toSess,
+			FromAgent: &fromAgent,
+			ThreadID:  &threadID,
+			Kind:      domain.BreadcrumbKindSignal,
+			Line:      line,
+			CreatedAt: now,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return closedIDs, nil
 }

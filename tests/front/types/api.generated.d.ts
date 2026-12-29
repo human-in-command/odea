@@ -1934,6 +1934,7 @@ export interface Apiv3LeaveThreadResponse {
   removed: string;
   reason: string | null;
   system_message_id: number;
+  closed_requests?: number[];
 }
 
 /** Go: odea/shared/apiv3.LevelFallback */

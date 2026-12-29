@@ -71,8 +71,9 @@ type joinRequestBody struct {
 }
 
 type leaveBody struct {
-	_      struct{} `api:"name=LeaveBody,nullable" apiui:"name=UiLeaveBody,nullable"`
-	Reason string   `json:"reason" api:"null"`
+	_       struct{} `api:"name=LeaveBody,nullable" apiui:"name=UiLeaveBody,nullable"`
+	Reason  string   `json:"reason" api:"null"`
+	Confirm bool     `json:"confirm" api:"default=false"`
 }
 
 type mandateBody struct {

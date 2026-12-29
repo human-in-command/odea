@@ -321,7 +321,7 @@ func TestJoinThreadReturnAfterLeaveAndAlreadyPresent(t *testing.T) {
 		t.Fatalf("JoinThread without leaving moved receipt to %d, want %d (keep pending %d)", got, msgBefore.ID, msgWhileIn.ID)
 	}
 
-	if _, err := svc.LeaveThread(ctx, joiner, 100, "stepping out"); err != nil {
+	if _, err := svc.LeaveThread(ctx, joiner, 100, "stepping out", false); err != nil {
 		t.Fatalf("LeaveThread: %v", err)
 	}
 	_, _ = repo.CreateMessage(ctx, domain.Message{ThreadID: 100, Kind: domain.MessageKindMessage, Content: "away 1"})
@@ -405,7 +405,7 @@ func TestInviteParticipantDirectInviteAndReinvite(t *testing.T) {
 		t.Fatalf("re-invite while present moved receipt to %d, want %d", got, msg1.ID)
 	}
 
-	if _, err := svc.LeaveThread(ctx, targetActor, 200, "done for now"); err != nil {
+	if _, err := svc.LeaveThread(ctx, targetActor, 200, "done for now", false); err != nil {
 		t.Fatalf("LeaveThread: %v", err)
 	}
 	msgAway, _ := repo.CreateMessage(ctx, domain.Message{ThreadID: 200, Kind: domain.MessageKindMessage, Content: "while target away"})

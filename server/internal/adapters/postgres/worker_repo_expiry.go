@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 var _ workerports.SessionExpiryRepository = (*WorkerRepo)(nil)
@@ -110,6 +111,9 @@ func (r *WorkerRepo) RemoveExpiredSessionFromThreads(ctx context.Context, sess w
 		// Keep open threads, creator role, and mandates intact while the
 		// session sleeps in a hibernated handoff awaiting wake-up.
 		return nil, nil
+	}
+	if err := closeEndedSessionRequests(ctx, q, sess.SessionID, sess.AgentID, apiv3.SessionEndExpired, now); err != nil {
+		return nil, err
 	}
 	rows, err := q.Query(ctx, `
 		DELETE FROM thread_participants

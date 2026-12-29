@@ -297,7 +297,7 @@ func TestMessagingParitySuite(t *testing.T) {
 
 		// Human operator leaves with a reason.
 		bus.reset()
-		leaveRes, err := svc.LeaveThread(ctx, opA, th.ID, "stepping back")
+		leaveRes, err := svc.LeaveThread(ctx, opA, th.ID, "stepping back", false)
 		if err != nil {
 			t.Fatalf("opA LeaveThread: %v", err)
 		}
@@ -346,7 +346,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 
 		// Creator A1 leaves: creator must transfer to A2, mandate lifted + decision recorded.
-		leaveRes, err := svc.LeaveThread(ctx, actorA1, th.ID, "handing over")
+		leaveRes, err := svc.LeaveThread(ctx, actorA1, th.ID, "handing over", false)
 		if err != nil {
 			t.Fatalf("creator LeaveThread: %v", err)
 		}
@@ -401,7 +401,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("close thread: %v", err)
 		}
-		closedLeave, err := svc.LeaveThread(ctx, actorA1, th.ID, "leaving closed thread")
+		closedLeave, err := svc.LeaveThread(ctx, actorA1, th.ID, "leaving closed thread", false)
 		if err != nil {
 			t.Fatalf("leave closed thread: %v", err)
 		}
@@ -413,7 +413,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'archived', archived_at = $2 WHERE id = $1`, th.ID, now); err != nil {
 			t.Fatalf("archive thread: %v", err)
 		}
-		_, err = svc.LeaveThread(ctx, actorA2, th.ID, "cannot leave archived")
+		_, err = svc.LeaveThread(ctx, actorA2, th.ID, "cannot leave archived", false)
 		var ref *domain.Refusal
 		if !errors.As(err, &ref) || ref.Status != 409 || ref.Code != apiv3.CodeThreadArchived {
 			t.Fatalf("expected 409 thread_archived on archived thread leave, got %v", err)

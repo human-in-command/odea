@@ -679,7 +679,8 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 
 		// Leave thread (s2 leaves), then invite s2 back and remove via participants/removal.
 		leave := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/leave", threadID), s2Headers, map[string]any{
-			"reason": "Done with my part",
+			"reason":  "Done with my part",
+			"confirm": true,
 		}, http.StatusOK)
 		if leave["removed"] != "receiver@workstation" {
 			t.Fatalf("unexpected leave response: %v", leave)

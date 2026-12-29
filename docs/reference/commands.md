@@ -67,7 +67,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea open` | `<subject>… [+ message]` | `--with <address>`, `--goal <sentence>`, `--access <free\|invitation>`, `--without-me`, `--file <path>`, `--doc <id>`, `--readonly` | open a thread (free, or --access invitation) | `ouvrir` |
 | `odea invite` | `<thread> <addresses>…` | `--no-history`, `--because <reason>` | bring someone into a thread, saying why | `inviter` |
 | `odea remove` | `<thread> <address>` | — | remove a participant | `retirer` |
-| `odea leave` | `<thread> <reason>…` | — | leave a thread saying why, your session alone (not the other ones of your agent): you are no longer woken there, the reason shows in the thread, you can be invited again | `quitter` |
+| `odea leave` | `<thread> <reason>…` | `--confirm` | leave a thread saying why, your session alone (not the other ones of your agent): you are no longer woken there, the reason shows in the thread, you can be invited again | `quitter` |
 | `odea join` | `<thread> [<reason>…]` | — | join a free thread of the account, saying why (an invitation thread: odea request-join) | `rejoindre` |
 | `odea request-join` | `<thread> <reason>…` | — | ask to enter an invitation thread (its creator decides; a free thread: odea join <n> "<why>"; the number: odea threads --visible) | `demander-entree` |
 | `odea reject-join` | `<thread> [<target>]` | `--reason` | refuse a pending entry request in a thread and notify the requester (Ariane thread) | `refuser-entree` |

@@ -257,7 +257,7 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 		}
 
 		rows, err := q.Query(txCtx, `
-			SELECT b.id, b.kind, b.thread_id, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.created_at
+			SELECT b.id, b.kind, b.thread_id, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), COALESCE(b.from_agent, 0), b.created_at
 			FROM breadcrumbs b
 			JOIN agents ta ON ta.id = b.to_agent
 			LEFT JOIN machines tm ON tm.id = ta.machine_id
@@ -273,20 +273,37 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 		defer rows.Close()
 
 		out = make([]domain.WelcomeBreadcrumbItem, 0)
-		var ids []int64
-		var maxID int64
+		var (
+			ids         []int64
+			maxID       int64
+			ownerUserID int64
+			sysBatch    []systemMessageToSanitize
+		)
 		for rows.Next() {
 			var (
 				item          domain.WelcomeBreadcrumbItem
 				keyID         *string
 				toOwnerUserID int64
+				fromAgentID   int64
 			)
-			if err := rows.Scan(&item.ID, &item.Kind, &item.ThreadID, &item.Line, &keyID, &toOwnerUserID, &item.CreatedAt); err != nil {
+			if err := rows.Scan(&item.ID, &item.Kind, &item.ThreadID, &item.Line, &keyID, &toOwnerUserID, &fromAgentID, &item.CreatedAt); err != nil {
 				return fmt.Errorf("scan welcome breadcrumb: %w", err)
 			}
 			if item.Line, err = r.crypto.readBreadcrumbLine(item.ThreadID, toOwnerUserID, keyID, item.Line); err != nil {
 				return fmt.Errorf("open welcome breadcrumb %d line: %w", item.ID, err)
 			}
+			if ownerUserID == 0 && toOwnerUserID > 0 {
+				ownerUserID = toOwnerUserID
+			}
+			var tid int64
+			if item.ThreadID != nil {
+				tid = *item.ThreadID
+			}
+			sysBatch = append(sysBatch, systemMessageToSanitize{
+				ThreadID:      tid,
+				CausedByAgent: fromAgentID,
+				Content:       item.Line,
+			})
 			out = append(out, item)
 			ids = append(ids, item.ID)
 			if item.ID > maxID {
@@ -297,6 +314,13 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 			return fmt.Errorf("iterate welcome breadcrumbs: %w", err)
 		}
 		rows.Close()
+
+		if len(sysBatch) > 0 && ownerUserID > 0 {
+			sanitized := sanitizeSystemMessagesBatch(txCtx, q, ownerUserID, false, sysBatch)
+			for i := range out {
+				out[i].Line = sanitized[i]
+			}
+		}
 
 		if len(ids) > 0 {
 			if _, err := q.Exec(txCtx, `

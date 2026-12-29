@@ -717,7 +717,8 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 
 		// 5c. Departed agent (leave) on sharedTID + removed agent (removal) on otherTID.
 		rLeave, _, rawLeave := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/leave", sharedTID), map[string]any{
-			"reason": "Done with my part.",
+			"reason":  "Done with my part.",
+			"confirm": true,
 		}, hdrAliceFallback)
 		if rLeave.StatusCode != http.StatusOK {
 			t.Fatalf("aliceFallback leave sharedTID: status=%d body=%s", rLeave.StatusCode, rawLeave)

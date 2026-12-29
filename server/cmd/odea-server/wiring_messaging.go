@@ -35,6 +35,7 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		GoalReminders:         repos.messaging,
 		Decisions:             repos.messaging,
 		RequestDetail:         repos.messaging,
+		RequestLeave:          repos.messaging,
 		ThreadDecisions:       repos.messaging,
 		ThreadMetadataActions: repos.messaging,
 		MessageHide:           repos.messaging,

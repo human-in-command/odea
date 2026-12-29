@@ -134,6 +134,25 @@ func TestValidateThreadCloseAndReopen(t *testing.T) {
 	}
 }
 
+func TestValidateLeaveThreadRequests(t *testing.T) {
+	if ref := ValidateLeaveThreadRequests(42, nil, false); ref != nil {
+		t.Fatalf("empty open requests: got %+v, want nil", ref)
+	}
+	ref := ValidateLeaveThreadRequests(42, []int64{101, 102}, false)
+	if ref == nil {
+		t.Fatal("open requests without confirm: got nil, want 409 Refusal")
+	}
+	if ref.Status != 409 || ref.Code != apiv3.CodePendingRequests {
+		t.Fatalf("refusal = (%d, %q), want (409, %q)", ref.Status, ref.Code, apiv3.CodePendingRequests)
+	}
+	if !strings.Contains(ref.Why, "101, 102") || !strings.Contains(ref.WhatToDo, "--confirm") {
+		t.Fatalf("refusal text = (Why=%q, WhatToDo=%q), want IDs and --confirm", ref.Why, ref.WhatToDo)
+	}
+	if ref := ValidateLeaveThreadRequests(42, []int64{101, 102}, true); ref != nil {
+		t.Fatalf("open requests with confirm: got %+v, want nil", ref)
+	}
+}
+
 func TestRefuseLostThreadTransition(t *testing.T) {
 	cases := []struct {
 		name       string

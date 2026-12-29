@@ -49,6 +49,7 @@ type Stores struct {
 	GoalReminders         messagingports.GoalReminderCounter
 	Decisions             messagingports.DecisionRepository
 	RequestDetail         messagingports.RequestDetailRepository
+	RequestLeave          messagingports.RequestLeaveRepository
 	ThreadDecisions       messagingports.ThreadDecisionsRepository
 	ThreadMetadataActions messagingports.ThreadMetadataActionsRepository
 	MessageHide           messagingports.MessageHideRepository

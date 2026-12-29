@@ -278,6 +278,11 @@ type reasonRequest struct {
 	Reason string `json:"reason"`
 }
 
+type leaveThreadRequest struct {
+	Reason  string `json:"reason"`
+	Confirm bool   `json:"confirm,omitempty"`
+}
+
 type rejectEntryRequest struct {
 	Target string `json:"target,omitempty"`
 	Reason string `json:"reason,omitempty"`

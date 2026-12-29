@@ -218,7 +218,7 @@ func TestMessagingRepoMultiOrgAndSkipLockedWakeups(t *testing.T) {
 	if _, err := svc.JoinThread(ctx, opA, th.ID, ""); err != nil {
 		t.Fatalf("opA JoinThread: %v", err)
 	}
-	leaveRes, err := svc.LeaveThread(ctx, opA, th.ID, "all done")
+	leaveRes, err := svc.LeaveThread(ctx, opA, th.ID, "all done", false)
 	if err != nil {
 		t.Fatalf("opA LeaveThread: %v", err)
 	}

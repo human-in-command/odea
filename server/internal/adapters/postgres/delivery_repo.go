@@ -322,7 +322,7 @@ func nameForeignDeliveryAuthors(ctx context.Context, q Querier, items []domain.D
 	}
 }
 
-// sanitizeDeliverySystemMessages rewrites system messages for their reader.
+// sanitizeDeliverySystemMessages rewrites system messages and breadcrumbs for their reader.
 func sanitizeDeliverySystemMessages(
 	ctx context.Context,
 	q Querier,
@@ -343,6 +343,13 @@ func sanitizeDeliverySystemMessages(
 				CausedByAgent: meta.causedByAgent,
 				Event:         meta.event,
 				EventData:     meta.eventData,
+				Content:       items[i].Content,
+			})
+		} else if items[i].Kind == "breadcrumb" {
+			sysIdxs = append(sysIdxs, i)
+			sysBatch = append(sysBatch, systemMessageToSanitize{
+				ThreadID:      items[i].ThreadID,
+				CausedByAgent: items[i].AuthorAgentID,
 				Content:       items[i].Content,
 			})
 		}
