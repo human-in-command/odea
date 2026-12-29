@@ -30,6 +30,7 @@ const (
 	ConductRuleJournal         ConductRule = "journal"
 	ConductRuleBurst           ConductRule = "burst"
 	ConductRuleGoalStale       ConductRule = "goal_stale"
+	ConductRuleOpenRequests    ConductRule = "open_requests"
 )
 
 // Conduct bounds matching the canonical server conduct rules.

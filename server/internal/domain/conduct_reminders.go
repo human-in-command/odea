@@ -214,6 +214,53 @@ func SelectConductReminder(candidates ...*ConductReminder) []ConductReminder {
 	return []ConductReminder{*best}
 }
 
+func OpenRequestsReminder(openIDs []int64) *ConductReminder {
+	if len(openIDs) == 0 {
+		return nil
+	}
+	const maxListed = 10
+	shown := openIDs
+	extra := 0
+	if len(openIDs) > maxListed {
+		shown = openIDs[:maxListed]
+		extra = len(openIDs) - maxListed
+	}
+	refs := make([]string, 0, len(shown))
+	for _, id := range shown {
+		refs = append(refs, fmt.Sprintf("#%d", id))
+	}
+	list := strings.Join(refs, ", ")
+	if extra > 0 {
+		list += fmt.Sprintf(" (+%d more)", extra)
+	}
+	if len(openIDs) == 1 {
+		id := openIDs[0]
+		return &ConductReminder{
+			Rule: ConductRuleOpenRequests,
+			Line: fmt.Sprintf(
+				"you still have an open request in this thread (%s): reply with `--reply-to %d` or close it with `odea status %d done --result \"...\"`.",
+				list, id, id,
+			),
+		}
+	}
+	return &ConductReminder{
+		Rule: ConductRuleOpenRequests,
+		Line: fmt.Sprintf(
+			"you still have %d open requests in this thread (%s): reply with `--reply-to <id>` or close with `odea status <id> done --result \"...\"`.",
+			len(openIDs), list,
+		),
+	}
+}
+
+func WithOpenRequestsReminder(reminders []ConductReminder, openIDs []int64) []ConductReminder {
+	rem := OpenRequestsReminder(openIDs)
+	if rem == nil {
+		return reminders
+	}
+	out := append([]ConductReminder{}, reminders...)
+	return append(out, *rem)
+}
+
 func IsSilentSystemMessage(kind, event string, eventData []byte) bool {
 	return kind == MessageKindSystem && IsSilentSystemEvent(event, eventData)
 }

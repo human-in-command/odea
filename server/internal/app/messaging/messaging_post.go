@@ -30,7 +30,7 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 		return domain.Message{}, ref
 	}
 	now := s.clock.Now().UTC()
-	thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, err := s.postMessageInTx(ctx, actor, in, content, summary, now)
+	thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, autoClosed, err := s.postMessageInTx(ctx, actor, in, content, summary, now)
 	if err != nil {
 		shared.RecordConductGuardrailBlock(ctx, s.conductRepo, s.logger, actor, in.ThreadID, threadOwnerID, "post_message", now, err)
 		return domain.Message{}, err
@@ -42,6 +42,13 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 		posted = domain.LiveRequestCreated{ThreadID: thread.ID, MessageID: created.ID, Kind: domain.MessageKind(created.Kind)}
 	}
 	s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, posted, now)
+	if autoClosed != nil {
+		s.publishThreadEvent(ctx, thread, notifyMach, notifyUsers, domain.LiveRequestStatusChanged{
+			ThreadID:  thread.ID,
+			RequestID: autoClosed.MessageID,
+			State:     string(autoClosed.State()),
+		}, now)
+	}
 	if created.Kind != domain.MessageKindSystem {
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}
@@ -103,7 +110,7 @@ func validatePostMessageContent(in PostMessageInput) (string, error) {
 }
 
 // postMessageInTx runs the whole post flow in one transaction.
-func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in PostMessageInput, content, summary string, now time.Time) (domain.Thread, domain.Message, []int64, []int64, *int64, shared.PostConductCapture, error) {
+func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in PostMessageInput, content, summary string, now time.Time) (domain.Thread, domain.Message, []int64, []int64, *int64, shared.PostConductCapture, *domain.RequestStatus, error) {
 	var (
 		thread         domain.Thread
 		created        domain.Message
@@ -111,16 +118,15 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		notifyUsers    []int64
 		threadOwnerID  *int64
 		conductCapture shared.PostConductCapture
+		autoClosed     *domain.RequestStatus
 	)
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		th, part, author, err := s.loadPostMessageThread(txCtx, actor, in.ThreadID, now)
 		if err != nil {
 			return err
 		}
-		if in.AuthorParticipant {
-			if err := s.addPostAuthorParticipant(txCtx, th, author, now); err != nil {
-				return err
-			}
+		if err := s.addPostAuthorParticipant(txCtx, th, author, in.AuthorParticipant, now); err != nil {
+			return err
 		}
 		threadOwnerID = th.OwnerUserID
 		readsFrom := participantReadsFrom(part)
@@ -131,24 +137,8 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err := s.validatePostReplyFile(txCtx, replyTo, replyToDefaulted, readsFrom, in.ReplyToFile); err != nil {
 			return err
 		}
-		kind, recipients, redirects, err := s.resolvePostRecipients(txCtx, actor, th, author, in, now)
+		kind, recipients, redirects, optionsJSON, recommended, answerMode, card, humanRecipientIDs, firstHumanHandle, err := s.preparePostMessageTargets(txCtx, actor, th, author, in, now)
 		if err != nil {
-			return err
-		}
-		optionsJSON, recommended, err := validatePostRequestOptions(in)
-		if err != nil {
-			return err
-		}
-		card, err := domain.CheckCardConfidence(in.Confidence, in.Stakes, len(in.Options), in.Recommended)
-		if err != nil {
-			return err
-		}
-		humanRecipientIDs, firstHumanHandle := postHumanRecipients(recipients)
-		answerMode, err := domain.ValidateQuestionAnswerMode(in.AnswerMode, in.Announcement, len(humanRecipientIDs))
-		if err != nil {
-			return err
-		}
-		if err := s.validatePostQuestionPreflights(txCtx, actor, th, in, humanRecipientIDs); err != nil {
 			return err
 		}
 		isReq := kind == domain.MessageKindRequest
@@ -164,7 +154,7 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
-		msg, notifyMach, notifyUsers, err = s.finalizePostMessage(txCtx, actor, th, author, msg, in, recipients, conductReminders, pendingDelivery, pendingDeliveryTotal, &conductCapture, now)
+		msg, notifyMach, notifyUsers, autoClosed, err = s.finalizePostMessage(txCtx, actor, th, author, msg, in, recipients, conductReminders, pendingDelivery, pendingDeliveryTotal, &conductCapture, now)
 		if err != nil {
 			return err
 		}
@@ -174,9 +164,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		return nil
 	})
 	if err != nil {
-		return domain.Thread{}, domain.Message{}, nil, nil, threadOwnerID, conductCapture, err
+		return domain.Thread{}, domain.Message{}, nil, nil, threadOwnerID, conductCapture, nil, err
 	}
-	return thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, nil
+	return thread, created, notifyMach, notifyUsers, threadOwnerID, conductCapture, autoClosed, nil
 }
 
 // participantReadsFrom is where the author reads the thread from; zero for an
@@ -206,9 +196,12 @@ func (s *Service) keptPostConduct(txCtx context.Context, actor domain.Actor, th 
 // addPostAuthorParticipant makes the posting author a participant of the thread
 // (human interface posts), before the message audience is computed. An existing
 // participation is kept as is.
-func (s *Service) addPostAuthorParticipant(txCtx context.Context, th domain.Thread, author resolvedActorIdentity, now time.Time) error {
+func (s *Service) addPostAuthorParticipant(txCtx context.Context, thread domain.Thread, author resolvedActorIdentity, add bool, now time.Time) error {
+	if !add {
+		return nil
+	}
 	_, _, err := s.stores.ParticipantWrites.AddParticipant(txCtx, domain.ThreadParticipant{
-		ThreadID:  th.ID,
+		ThreadID:  thread.ID,
 		AgentID:   author.agentID,
 		Role:      "member",
 		JoinedAt:  now,
@@ -217,30 +210,38 @@ func (s *Service) addPostAuthorParticipant(txCtx context.Context, th domain.Thre
 	return err
 }
 
-func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msg domain.Message, in PostMessageInput, recipients []resolvedTarget, conductReminders []domain.ConductReminder, pendingDelivery []string, pendingDeliveryTotal int, conductCapture *shared.PostConductCapture, now time.Time) (domain.Message, []int64, []int64, error) {
+func (s *Service) finalizePostMessage(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, msg domain.Message, in PostMessageInput, recipients []resolvedTarget, conductReminders []domain.ConductReminder, pendingDelivery []string, pendingDeliveryTotal int, conductCapture *shared.PostConductCapture, now time.Time) (domain.Message, []int64, []int64, *domain.RequestStatus, error) {
 	if err := s.applyPostMessageReplaces(txCtx, actor, th, author, msg.ID, in, now); err != nil {
-		return msg, nil, nil, err
+		return msg, nil, nil, nil, err
+	}
+	autoClosed, err := s.autoCloseReplyRequest(txCtx, actor, author, msg, now)
+	if err != nil {
+		return msg, nil, nil, nil, err
 	}
 	if err := s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, th.ID, &msg.ID, now); err != nil {
-		return msg, nil, nil, err
+		return msg, nil, nil, nil, err
 	}
 	// Do not advance thread_receipts on PostMessage: a write must never
 	// silently acknowledge unreceived messages from other participants.
 	parts, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
 	if err != nil {
-		return msg, nil, nil, err
+		return msg, nil, nil, nil, err
+	}
+	openReqIDs, err := s.openRequestsForPostReminder(txCtx, actor, th.ID, author)
+	if err != nil {
+		return msg, nil, nil, nil, err
 	}
 	msg.RecipientsStatus = s.postRecipientsStatus(txCtx, author, recipients, parts, now)
-	msg.Reminders = conductReminders
+	msg.Reminders = domain.WithOpenRequestsReminder(conductReminders, openReqIDs)
 	msg.PendingDelivery = pendingDelivery
 	msg.PendingDeliveryTotal = pendingDeliveryTotal
 	conductCapture.PendingDeliveryTotal = pendingDeliveryTotal
 	notifyMach, notifyUsers := collectAudience(th, parts)
 	notifyMach, err = s.announcementAudience(txCtx, in, th, notifyMach)
 	if err != nil {
-		return msg, nil, nil, err
+		return msg, nil, nil, nil, err
 	}
-	return msg, notifyMach, notifyUsers, nil
+	return msg, notifyMach, notifyUsers, autoClosed, nil
 }
 
 func (s *Service) loadPostMessageThread(txCtx context.Context, actor domain.Actor, threadID int64, now time.Time) (domain.Thread, *domain.ThreadParticipant, resolvedActorIdentity, error) {

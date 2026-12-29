@@ -72,6 +72,7 @@ func newTestMessagingService(tx ports.TxManager, repo any, auth messagingports.U
 		stores.MessageReads, _ = repo.(messagingports.MessageReadRepository)
 		stores.MessageWrites, _ = repo.(messagingports.MessageWriteRepository)
 		stores.Requests, _ = repo.(messagingports.RequestRepository)
+		stores.OpenRequests, _ = repo.(messagingports.ThreadOpenRequestsRepository)
 		stores.Announcements, _ = repo.(messagingports.AnnouncementRepository)
 		stores.Reactions, _ = repo.(messagingports.ReactionRepository)
 		stores.Wakeups, _ = repo.(messagingports.WakeupRepository)

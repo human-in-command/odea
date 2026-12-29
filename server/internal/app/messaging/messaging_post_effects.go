@@ -518,3 +518,73 @@ func (s *Service) announcementAudience(txCtx context.Context, in PostMessageInpu
 	}
 	return mergeUniqueInt64(notifyMach, extraMachines), nil
 }
+
+func (s *Service) autoCloseReplyRequest(
+	txCtx context.Context,
+	actor domain.Actor,
+	author resolvedActorIdentity,
+	msg domain.Message,
+	now time.Time,
+) (*domain.RequestStatus, error) {
+	if actor.Kind != domain.ActorSession || s.stores.OpenRequests == nil {
+		return nil, nil
+	}
+	if msg.ReplyTo == nil || *msg.ReplyTo <= 0 || msg.ReplyToDefaulted {
+		return nil, nil
+	}
+	if author.sessionID == nil || *author.sessionID <= 0 {
+		return nil, nil
+	}
+	result := domain.AutoCloseRequestResult(msg.Content, msg.ID)
+	status, closed, err := s.stores.OpenRequests.AutoCloseReplyRequest(txCtx, *msg.ReplyTo, author.agentID, *author.sessionID, result, now)
+	if err != nil {
+		return nil, err
+	}
+	if !closed {
+		return nil, nil
+	}
+	return &status, nil
+}
+
+func (s *Service) openRequestsForPostReminder(
+	txCtx context.Context,
+	actor domain.Actor,
+	threadID int64,
+	author resolvedActorIdentity,
+) ([]int64, error) {
+	if actor.Kind != domain.ActorSession || s.stores.OpenRequests == nil {
+		return nil, nil
+	}
+	return s.stores.OpenRequests.ListOpenThreadRequestIDsForActor(txCtx, threadID, author.agentID, author.sessionID)
+}
+
+func (s *Service) preparePostMessageTargets(
+	txCtx context.Context,
+	actor domain.Actor,
+	thread domain.Thread,
+	author resolvedActorIdentity,
+	input PostMessageInput,
+	now time.Time,
+) (string, []resolvedTarget, []domain.SessionRedirect, []byte, *int, apiv3.QuestionAnswerMode, domain.CardConfidence, []int64, string, error) {
+	kind, recipients, redirects, err := s.resolvePostRecipients(txCtx, actor, thread, author, input, now)
+	if err != nil {
+		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
+	}
+	optionsJSON, recommended, err := validatePostRequestOptions(input)
+	if err != nil {
+		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
+	}
+	card, err := domain.CheckCardConfidence(input.Confidence, input.Stakes, len(input.Options), input.Recommended)
+	if err != nil {
+		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
+	}
+	humanRecipientIDs, firstHumanHandle := postHumanRecipients(recipients)
+	answerMode, err := domain.ValidateQuestionAnswerMode(input.AnswerMode, input.Announcement, len(humanRecipientIDs))
+	if err != nil {
+		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
+	}
+	if err := s.validatePostQuestionPreflights(txCtx, actor, thread, input, humanRecipientIDs); err != nil {
+		return "", nil, nil, nil, nil, "", domain.CardConfidence{}, nil, "", err
+	}
+	return kind, recipients, redirects, optionsJSON, recommended, answerMode, card, humanRecipientIDs, firstHumanHandle, nil
+}

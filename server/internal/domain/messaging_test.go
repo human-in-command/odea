@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
@@ -275,5 +276,28 @@ func TestThreadPublishesToTeamChannel(t *testing.T) {
 	}
 	if (Thread{TeamID: &teamID, TeamVisibility: "participants"}).PublishesToTeamChannel() {
 		t.Fatalf("team_visibility=participants must not publish to team channel")
+	}
+}
+
+func TestAutoCloseRequestResult(t *testing.T) {
+	t.Parallel()
+
+	if got := AutoCloseRequestResult("  Fixed **the bug**.\nMore details. ", 42); got != "Fixed the bug. More details." {
+		t.Fatalf("plain/markdown result = %q", got)
+	}
+	if got := AutoCloseRequestResult("   \n\t  ", 99); got != "answered in #99" {
+		t.Fatalf("empty fallback = %q, want %q", got, "answered in #99")
+	}
+	if got := AutoCloseRequestResult("```\n```", 100); got != "answered in #100" {
+		t.Fatalf("code-fence-only fallback = %q, want %q", got, "answered in #100")
+	}
+
+	long := strings.Repeat("é ", 200)
+	gotLong := AutoCloseRequestResult(long, 7)
+	if n := utf8.RuneCountInString(gotLong); n == 0 || n > apiv3.LineMaxLen {
+		t.Fatalf("truncated rune length = %d, want in (0, %d]", n, apiv3.LineMaxLen)
+	}
+	if !strings.HasSuffix(gotLong, "…") {
+		t.Fatalf("expected ellipsis suffix on truncated result, got %q", gotLong)
 	}
 }

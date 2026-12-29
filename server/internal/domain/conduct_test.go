@@ -348,3 +348,37 @@ func TestGoalReminderTurnsFirmAndComesFirst(t *testing.T) {
 		t.Fatalf("firm goal reminder must come first, got %+v", picked)
 	}
 }
+
+func TestOpenRequestsReminderAndWithOpenRequestsReminder(t *testing.T) {
+	t.Parallel()
+
+	if rem := OpenRequestsReminder(nil); rem != nil {
+		t.Fatalf("expected nil for empty openIDs, got %+v", rem)
+	}
+
+	single := OpenRequestsReminder([]int64{42})
+	if single == nil || single.Rule != ConductRuleOpenRequests {
+		t.Fatalf("single reminder = %+v, want rule %q", single, ConductRuleOpenRequests)
+	}
+	if !strings.Contains(single.Line, "#42") || !strings.Contains(single.Line, "--reply-to 42") {
+		t.Fatalf("single reminder line = %q", single.Line)
+	}
+
+	many := OpenRequestsReminder([]int64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12})
+	if many == nil || !strings.Contains(many.Line, "(+2 more)") || !strings.Contains(many.Line, "#10") {
+		t.Fatalf("many reminder line = %q", many.Line)
+	}
+
+	base := []ConductReminder{{Rule: ConductRuleTooLong, Line: "too long"}}
+	combined := WithOpenRequestsReminder(base, []int64{55, 66})
+	if len(combined) != 2 || combined[0].Rule != ConductRuleTooLong || combined[1].Rule != ConductRuleOpenRequests {
+		t.Fatalf("WithOpenRequestsReminder = %+v, want [too_long open_requests]", combined)
+	}
+	if !strings.Contains(combined[1].Line, "#55") || !strings.Contains(combined[1].Line, "#66") {
+		t.Fatalf("combined open_requests line = %q", combined[1].Line)
+	}
+	unchanged := WithOpenRequestsReminder(base, nil)
+	if len(unchanged) != 1 || unchanged[0].Rule != ConductRuleTooLong {
+		t.Fatalf("WithOpenRequestsReminder(nil) = %+v, want unchanged", unchanged)
+	}
+}

@@ -39,6 +39,7 @@ type Stores struct {
 	MessageReads          messagingports.MessageReadRepository
 	MessageWrites         messagingports.MessageWriteRepository
 	Requests              messagingports.RequestRepository
+	OpenRequests          messagingports.ThreadOpenRequestsRepository
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository

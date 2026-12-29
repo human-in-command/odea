@@ -231,6 +231,14 @@ func ValidateRequestTransition(current RequestStatus, targetState, result string
 	return state, cleanResult, nil
 }
 
+func AutoCloseRequestResult(replyContent string, replyMessageID int64) string {
+	excerpt := ReactionExcerpt(replyContent, apiv3.LineMaxLen)
+	if strings.TrimSpace(excerpt) == "" {
+		return fmt.Sprintf("answered in #%d", replyMessageID)
+	}
+	return excerpt
+}
+
 // RefuseLostThreadTransition returns the 409 refusal for a guarded thread
 // state transition whose UPDATE matched no row because another writer changed
 // the state after it was validated: current is the state re-read from storage
