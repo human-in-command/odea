@@ -125,13 +125,13 @@ func TestDeliveryWireBytesFrozen(t *testing.T) {
 			AuthorType:     "codex",
 			IsRequest:      true,
 			RequestForMe:   false,
-			RequestTargets: []string{"alice@m", "agent of Carol · Claude"},
+			RequestTargets: []string{"alice@m", "agent of Carol · Claude Code"},
 		})
 		got, err := json.Marshal(item)
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := `{"kind":"message","cursor":"20.0","message":{"id":20,"kind":"request","content":"please check","created_at":"2026-12-20T12:00:00Z","thread":{"id":5,"subject":"Topic"},"author":{"name":"Bob","agent_type":"codex","handle":"bob@m"},"request":{"for_me":false,"targets":["alice@m","agent of Carol · Claude"]}}}`
+		want := `{"kind":"message","cursor":"20.0","message":{"id":20,"kind":"request","content":"please check","created_at":"2026-12-20T12:00:00Z","thread":{"id":5,"subject":"Topic"},"author":{"name":"Bob","agent_type":"codex","handle":"bob@m"},"request":{"for_me":false,"targets":["alice@m","agent of Carol · Claude Code"]}}}`
 		if string(got) != want {
 			t.Fatalf("request targets wire mismatch:\n got: %s\nwant: %s", got, want)
 		}

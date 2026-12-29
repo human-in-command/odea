@@ -117,7 +117,7 @@ func TestDeliveryRequestTargetsPG18(t *testing.T) {
 	if obsBTargeted.RequestForMe {
 		t.Fatalf("observerB RequestForMe = true, want false")
 	}
-	if !slices.Equal(obsBTargeted.RequestTargets, []string{"agent of Owner A · Claude"}) {
-		t.Fatalf("observerB RequestTargets = %v, want [agent of Owner A · Claude]", obsBTargeted.RequestTargets)
+	if !slices.Equal(obsBTargeted.RequestTargets, []string{"agent of Owner A · Claude Code"}) {
+		t.Fatalf("observerB RequestTargets = %v, want [agent of Owner A · Claude Code]", obsBTargeted.RequestTargets)
 	}
 }
