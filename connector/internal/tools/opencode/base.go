@@ -34,7 +34,11 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 		Variant:         thinking,
 		coldStartMargin: l.ColdStartMargin,
 	}
-	c.SetSpineProvider(strings.TrimSpace(l.Provider))
+	provider := strings.TrimSpace(l.Provider)
+	if provider == "" && isAPIAccountType(l.AccountType) && model != "" {
+		provider = turnspine.ModelPrefix(model)
+	}
+	c.SetSpineProvider(provider)
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
 	c.SetSpineAwaitsFirst(true)
@@ -52,20 +56,24 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
 	r := ParseOutput(output)
 	a.noteResult(c, r, output)
+	errMessage := a.maskConvSecrets(c, r.ErrMessage)
+	text := a.maskConvSecrets(c, r.Text)
+	maskedErrs := a.maskConvSecrets(c, errs)
 	f := turnspine.Facts{
 		Tool:        Tool,
 		Session:     r.Session,
-		Stderr:      errs,
+		Stderr:      maskedErrs,
 		Requests:    int64(r.Steps),
-		Text:        r.Text,
-		ErrMessage:  r.ErrMessage,
+		Text:        text,
+		ErrMessage:  errMessage,
 		ErrStatus:   r.ErrStatus,
 		RateLimited: r.RateLimited(),
 		Transient:   r.TransientUnavailable(),
 		Provider:    a.turnProvider(c),
 		RetryAfter:  r.RetryAfter,
 		// the stop of the adapter states the plan; the words are not read again
-		PlanExhausted: stoppedOnPlan(r.ErrMessage),
+		PlanExhausted: stoppedOnPlan(errMessage) ||
+			(r.RateLimited() && isAPIAccountType(c.SpineAccountType()) && !isBusyModel(strings.ToLower(errMessage))),
 	}
 	if r.Err() != nil {
 		f.Outcome = "error"
@@ -138,7 +146,17 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	argv = a.withServer(argv, modern)
-	env := turnspine.TurnEnv(&a.Core, a.confEnv(), id.SpineRole(), turnspine.Identity(&a.Core, c)...)
+	env, err := a.turnSessionEnv(
+		a.confEnv(),
+		id.SpineRole(),
+		id.SpineProvider(),
+		id.SpineAccountKey(),
+		id.SpineAccountType(),
+		turnspine.Identity(&a.Core, c)...,
+	)
+	if err != nil {
+		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+	}
 	if err := a.checkGlobalMCP(env); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}

@@ -18,6 +18,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/providers"
 	"odea/connector/internal/testhome"
+	"odea/connector/internal/tools/opencode"
 	"odea/connector/internal/tools/pi"
 	"odea/shared/apiv3"
 )
@@ -326,5 +327,106 @@ func TestGoogleAPIKeyStartupFailureSkippedFromAccountsAndDeclaration(t *testing.
 				t.Fatalf("expected journal line reporting %q skip without leaking path/key, got %v", tc.wantReasonPart, journals)
 			}
 		})
+	}
+}
+
+func TestGoogleAPIKeyMultiToolDeclarationPiAndOpenCode(t *testing.T) {
+	dir := t.TempDir()
+	testhome.Set(t, dir)
+	rawKey := "AIza" + "SyMultiToolDeclarationSecret01"
+	keyPath := filepath.Join(dir, "google-api.key")
+	if err := os.WriteFile(keyPath, []byte(rawKey+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(keyPath, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	piBin := filepath.Join(dir, "pi")
+	ocBin := filepath.Join(dir, "opencode")
+	for _, binPath := range []string{piBin, ocBin} {
+		if err := os.WriteFile(binPath, []byte("fake\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	conf := &config.MachineConfig{
+		Tools: map[string]*config.ToolConfig{
+			"pi": {
+				Binary: piBin,
+				Models: []config.ModelConfig{
+					{ID: "google/gemini-2.5-pro", Label: "Gemini 2.5 Pro", Window: 1048576},
+				},
+			},
+			"opencode": {
+				Binary: ocBin,
+				Models: []config.ModelConfig{
+					{ID: "google/gemini-2.5-flash", Label: "Gemini 2.5 Flash", Window: 1000000},
+				},
+			},
+		},
+		Accounts: map[string]*config.AccountConfig{
+			"google": {
+				KeyFile: keyPath,
+				Label:   "Google Multi-Tool",
+			},
+		},
+	}
+
+	var journals []string
+	mach := machine.LocalePath()
+	piAgent := pi.New(mach, conf.ToolSection("pi"), func(line string) { journals = append(journals, line) })
+	ocAgent := opencode.New(mach, conf.ToolSection("opencode"), func(line string) { journals = append(journals, line) })
+	googleProvs := providers.All(conf, "")
+	var googleOnly []contract.Provider
+	for _, prov := range googleProvs {
+		if prov.Name() == "google" {
+			googleOnly = append(googleOnly, prov)
+		}
+	}
+	toolList := []contract.Tool{piAgent, ocAgent}
+	wireAccountSecrets(toolList, googleOnly)
+
+	conn := &Connector{
+		Conf:      conf,
+		Machine:   mach,
+		Tools:     toolList,
+		Providers: googleOnly,
+		Journal:   func(line string) { journals = append(journals, line) },
+		states:    map[string]string{"pi": "confirmed", "opencode": "confirmed"},
+		installations: map[string]*contract.Installation{
+			"pi":       {Tool: "pi", Binary: piBin, Version: "1.10.0"},
+			"opencode": {Tool: "opencode", Binary: ocBin, Version: "1.19.6"},
+		},
+		repos: map[string]repos{},
+		rules: &contract.Rules{Roots: []string{dir}},
+	}
+
+	wantKey := providers.GoogleAPIKeyFingerprint(rawKey)
+	body := conn.DeclarationBody()
+	bodyJSON, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal DeclarationBody: %v", err)
+	}
+	if strings.Contains(string(bodyJSON), rawKey) {
+		t.Fatalf("raw API key leaked into DeclarationBody: %s", string(bodyJSON))
+	}
+	if len(body.Installations) != 2 {
+		t.Fatalf("expected 2 installations (pi + opencode), got %+v", body.Installations)
+	}
+	seenTools := map[string]bool{}
+	for _, inst := range body.Installations {
+		seenTools[inst.Tool] = true
+		if len(inst.Accounts) != 1 {
+			t.Fatalf("expected 1 google api account on %s, got %+v", inst.Tool, inst.Accounts)
+		}
+		acc := inst.Accounts[0]
+		if acc.Provider != "google" || acc.AccountKey != wantKey || acc.AccountType != string(apiv3.ToolAccountTypeAPI) || len(acc.Models) != 1 {
+			t.Fatalf("unexpected account on %s: %+v", inst.Tool, acc)
+		}
+	}
+	if !seenTools["pi"] || !seenTools["opencode"] {
+		t.Fatalf("expected both pi and opencode in DeclarationBody, got %v", seenTools)
 	}
 }

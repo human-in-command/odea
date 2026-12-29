@@ -191,10 +191,11 @@ func ServerTurnMain(argv []string) int {
 	defer signal.Stop(sig)
 
 	pw := os.Getenv(passwordEnv)
+	secrets := relayMaskedSecrets(pw)
 	var srv *serverProc
 	url := ""
 	if pw != "" && o.serverFile != "" {
-		srv, url = startServer(o, pw, stop)
+		srv, url = startServer(o, pw, secrets, stop)
 	}
 	select {
 	case <-stop:
@@ -206,9 +207,7 @@ func ServerTurnMain(argv []string) int {
 		run = attachArgs(run, url)
 	}
 	cmd := exec.Command(o.bin, run...)
-	// The run's environment holds the password (its own tools inherit it): what it
-	// prints, relayed to Odea, has the password replaced.
-	stdout, stderr := maskedWriter(os.Stdout, pw), maskedWriter(os.Stderr, pw)
+	stdout, stderr := maskedWriter(os.Stdout, secrets...), maskedWriter(os.Stderr, secrets...)
 	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, os.Environ()
 	cmd.WaitDelay = turnspine.OutputsWait // a grandchild holding the pipes does not hold the helper
 	if err := cmd.Start(); err != nil {
@@ -223,7 +222,7 @@ func ServerTurnMain(argv []string) int {
 	_ = stdout.Close()
 	_ = stderr.Close()
 	if srv != nil {
-		finishServer(o, url, pw, waitErr != nil, stop)
+		finishServerWithSecrets(o, url, pw, secrets, waitErr != nil, stop)
 	}
 	stopServer(srv, o)
 	if waitErr == nil {
@@ -251,9 +250,9 @@ var listenLine = regexp.MustCompile(`listening on (http://127\.0\.0\.1:[0-9]+)`)
 // startServer: `opencode serve` on a port the server chooses itself (it says which),
 // proved to be OUR server before anything is sent to it: it answers 401 without the
 // turn's password and 200 with it. nil when it does not come up.
-func startServer(o helperOptions, pw string, stop <-chan struct{}) (*serverProc, string) {
+func startServer(o helperOptions, pw string, secrets []string, stop <-chan struct{}) (*serverProc, string) {
 	cmd := exec.Command(o.bin, serveArgs()...)
-	logs := maskedWriter(os.Stderr, pw) // the server's own log never shows the password
+	logs := maskedWriter(os.Stderr, secrets...) // the server's own log never shows secrets
 	cmd.Stderr, cmd.Env = logs, append(os.Environ(), userEnv+"="+serverUser)
 	// Its output goes through a pipe the command itself copies into: Wait returns only
 	// once every line has been written (a StdoutPipe read in a goroutine could lose the last).
@@ -350,41 +349,19 @@ func ownServer(hc *http.Client, url, pw string) bool {
 // the stream's own facts (no text, no error event), never the run's exit code: the
 // verdict on the turn is read from its output, and read back the same way.
 func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan struct{}) {
-	if o.serverFile != "" {
-		_ = os.WriteFile(turnClosedPath(o.serverFile), []byte("closed"), 0o600)
-	}
-	hc := o.hc
-	if hc == nil {
-		hc = &http.Client{Timeout: 5 * time.Second}
-	}
-	var r Result
-	if b, err := os.ReadFile(o.out); err == nil {
-		r = ParseOutput(string(b))
-	}
-	// No message was posted to this turn (the connector leaves a trace of the first send,
-	// whichever side of the closing it falls): nothing to wait for, and no server read
-	// unless the run's own stream missed the turn's text.
-	if !anySend(o.serverFile) {
-		text := ""
-		if r.Session != "" && r.Steps > 0 && r.Text == "" && r.ErrMessage == "" {
-			text = maskSecret(recoveredText(o, hc, url, pw, r.Session, stop), pw)
-		}
-		appendAnswered(o.out, r.Session, nil, text)
-		return
-	}
-	sid := r.Session
-	if sid == "" {
-		return
-	}
+	finishServerWithSecrets(o, url, pw, relayMaskedSecrets(pw), runFailed, stop)
+}
+
+func drainServerMessages(opts helperOptions, client *http.Client, url, password, sid string, res Result, secrets []string, runFailed bool, stop <-chan struct{}) ([]sessionMessage, error, bool) {
 	var msgs []sessionMessage
 	var err error
 	end := time.Now().Add(drainMax)
-	waitSendsLanded(o.serverFile, o.quiet, stop) // posts in flight at the closing land before we look
+	waitSendsLanded(opts.serverFile, opts.quiet, stop) // posts in flight at the closing land before we look
 	failures := 0
 	for {
-		msgs, err = fetchSince(hc, url, pw, sid, firstSent(o.serverFile))
+		msgs, err = fetchSince(client, url, password, sid, firstSent(opts.serverFile))
 		if err == nil && (runFailed || settled(msgs)) {
-			break
+			return msgs, err, false
 		}
 		if err != nil {
 			failures++
@@ -392,28 +369,61 @@ func finishServer(o helperOptions, url, pw string, runFailed bool, stop <-chan s
 			failures = 0
 		}
 		if runFailed || errors.Is(err, errTruncated) || failures >= drainErrors || time.Now().After(end) {
-			break
+			return msgs, err, false
 		}
 		select {
 		case <-stop:
-			appendRecoveredText(o.out, sid, r, pw, msgs, err)
-			return
+			appendRecoveredText(opts.out, sid, res, secrets, msgs, err)
+			return msgs, err, true
 		case <-time.After(time.Second):
 		}
+	}
+}
+
+func finishServerWithSecrets(opts helperOptions, url, password string, secrets []string, runFailed bool, stop <-chan struct{}) {
+	if opts.serverFile != "" {
+		_ = os.WriteFile(turnClosedPath(opts.serverFile), []byte("closed"), 0o600)
+	}
+	client := opts.hc
+	if client == nil {
+		client = &http.Client{Timeout: 5 * time.Second}
+	}
+	var res Result
+	if data, err := os.ReadFile(opts.out); err == nil {
+		res = ParseOutput(string(data))
+	}
+	// No message was posted to this turn (the connector leaves a trace of the first send,
+	// whichever side of the closing it falls): nothing to wait for, and no server read
+	// unless the run's own stream missed the turn's text.
+	if !anySend(opts.serverFile) {
+		text := ""
+		if res.Session != "" && res.Steps > 0 && res.Text == "" && res.ErrMessage == "" {
+			text = maskSecret(recoveredText(opts, client, url, password, res.Session, stop), secrets...)
+		}
+		appendAnswered(opts.out, res.Session, nil, text)
+		return
+	}
+	sid := res.Session
+	if sid == "" {
+		return
+	}
+	msgs, err, stopped := drainServerMessages(opts, client, url, password, sid, res, secrets, runFailed, stop)
+	if stopped {
+		return
 	}
 	if err != nil || (!runFailed && !settled(msgs)) {
 		// No complete record (a reading that failed, or the server still busy when the wait
 		// ran out): the connector decides nothing from it — the hands stay held, neither
 		// acknowledged nor given back (the model may have received them). The turn's text
 		// already read back is still saved, without the record's closing line.
-		appendRecoveredText(o.out, sid, r, pw, msgs, err)
+		appendRecoveredText(opts.out, sid, res, secrets, msgs, err)
 		return
 	}
 	text := ""
-	if r.Text == "" && r.ErrMessage == "" && completedAnswer(msgs) {
-		text = maskSecret(lastAssistantText(msgs), pw)
+	if res.Text == "" && res.ErrMessage == "" && completedAnswer(msgs) {
+		text = maskSecret(lastAssistantText(msgs), secrets...)
 	}
-	appendAnswered(o.out, sid, msgs, text)
+	appendAnswered(opts.out, sid, msgs, text)
 }
 
 // recoveredText: the turn's assistant text read back from its server when nothing was
@@ -443,11 +453,11 @@ func recoveredText(o helperOptions, hc *http.Client, url, pw, sid string, stop <
 // appendRecoveredText: the turn's final assistant text, read back from the server when
 // the stream carried none and no error — written without the record's closing line, so
 // the hands stay held: only the text is saved, nothing is decided from it.
-func appendRecoveredText(out, sid string, r Result, pw string, msgs []sessionMessage, err error) {
+func appendRecoveredText(out, sid string, r Result, secrets []string, msgs []sessionMessage, err error) {
 	if err != nil || r.Text != "" || r.ErrMessage != "" || !completedAnswer(msgs) {
 		return
 	}
-	text := maskSecret(lastAssistantText(msgs), pw)
+	text := maskSecret(lastAssistantText(msgs), secrets...)
 	if text == "" {
 		return
 	}

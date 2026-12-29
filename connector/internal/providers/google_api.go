@@ -80,7 +80,7 @@ func sanitizeGoogleAPILabel(label, rawKey string) string {
 
 func googleAPITools(configured []string) []string {
 	if len(configured) == 0 {
-		return []string{"pi"}
+		return []string{"pi", "opencode"}
 	}
 	out := make([]string, 0, len(configured))
 	for _, toolName := range configured {
@@ -89,7 +89,7 @@ func googleAPITools(configured []string) []string {
 		}
 	}
 	if len(out) == 0 {
-		return []string{"pi"}
+		return []string{"pi", "opencode"}
 	}
 	return out
 }

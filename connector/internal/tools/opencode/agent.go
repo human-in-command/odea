@@ -55,14 +55,18 @@ type Agent struct {
 	version versionCache
 
 	// The model catalog (models.go): its reader (replaceable by tests) and its cache.
-	readModels       func(bin, provider string) (string, error)
-	mmu              sync.Mutex
-	modelsRead       []contract.CatalogModel
-	modelsByProvider map[string]*providerCatalogCache
-	binaryModels     string
-	modelsModTime    time.Time
-	modelsTriedAt    time.Time
-	modelsProvider   string
+	readModels          func(bin, provider string) (string, error)
+	readModelsWithEnv   func(bin, provider string, env []string) (string, error)
+	resolveSecret       func(provider, accountKey string) (contract.AccountSecret, error)
+	hasAPIAccounts      func(provider string) bool
+	mmu                 sync.Mutex
+	modelsRead          []contract.CatalogModel
+	modelsByProvider    map[string]*providerCatalogCache
+	apiModelsByProvider map[string]*providerCatalogCache
+	binaryModels        string
+	modelsModTime       time.Time
+	modelsTriedAt       time.Time
+	modelsProvider      string
 
 	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
 
@@ -85,8 +89,8 @@ type Agent struct {
 // (nil: defaults).
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	a := &Agent{
-		Core:       turnspine.NewCore[*conversation](Tool, m, conf, journal),
-		readModels: readCLIModels,
+		Core:              turnspine.NewCore[*conversation](Tool, m, conf, journal),
+		readModelsWithEnv: readCLIModelsWithEnv,
 	}
 	st := state.StateDir()
 	a.Home = machine.PersonalFolder()
@@ -309,6 +313,12 @@ func (a *Agent) wait(d time.Duration) {
 
 // -- spawn -------------------------------------------------------------------------------
 
+func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
+	a.Mu.Lock()
+	a.OnScopedPlan = fn
+	a.Mu.Unlock()
+}
+
 // Launch: contract.Launches — the opencode-only prelude (model normalization
 // and default, the prompt, the command validation, the job); the declare,
 // launch, follow, fold and termination run in the shared base (tools/turnspine).
@@ -329,8 +339,22 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if model != "" && !strings.Contains(model, "/") && provider != "" {
 		model = provider + "/" + model
 	}
+	if isAPIAccountType(l.AccountType) {
+		apiProvider := provider
+		if apiProvider == "" {
+			apiProvider = turnspine.ModelPrefix(model)
+		}
+		if _, _, err := a.resolveAPISecret(apiProvider, l.AccountKey); err != nil {
+			return nil, contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
+		}
+	}
 	if model == "" {
-		if model = a.defaultModelFor(provider); model == "" {
+		if isAPIAccountType(l.AccountType) {
+			model = defaultModelFrom(a.CatalogModelsForAccount(provider, l.AccountKey, l.AccountType))
+		} else {
+			model = a.defaultModelFor(provider)
+		}
+		if model == "" {
 			provLabel := provider
 			if provLabel == "" {
 				provLabel = a.catalogProvider()
@@ -381,7 +405,14 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	argv, _ := OpenCodeCommand(a.Goos, bin, turn)
 	argv = a.withServer(argv, turn.Modern)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_OPENCODE_JOB", job})
-	launchEnv := a.turnEnv(env, l.Role, sup...)
+	launchEnv, err := a.turnSessionEnv(env, l.Role, c.SpineProvider(), c.SpineAccountKey(), c.SpineAccountType(), sup...)
+	if err != nil {
+		a.Mu.Lock()
+		c.SetSpineTerminated(true)
+		a.Mu.Unlock()
+		a.persist()
+		return nil, contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
+	}
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, launchEnv, ""); err != nil {
 		return nil, err
 	}

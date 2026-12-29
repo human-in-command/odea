@@ -89,7 +89,8 @@ func quotaReport(c *conversation, rateLimited bool, errMessage string, now time.
 		return "", "", time.Time{}, "", false
 	}
 	s := strings.ToLower(errMessage)
-	if isBusyModel(s) || !planExhausted(s) {
+	isAPI := c != nil && isAPIAccountType(c.SpineAccountType())
+	if isBusyModel(s) || (!planExhausted(s) && !isAPI) {
 		return "", "", time.Time{}, "", false
 	}
 	switch {

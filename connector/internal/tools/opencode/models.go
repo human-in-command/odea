@@ -314,7 +314,7 @@ func lastNonBlankLine(lines []string) string {
 // Stdout is written to a temporary file rather than a pipe: with OpenCode
 // 1.19.6 (Bun), the process can exit 0 before a pipe is drained, truncating
 // the end of the catalog (GH #436).
-func readCLIModels(bin, provider string) (string, error) {
+func readCLIModelsWithEnv(bin, provider string, env []string) (string, error) {
 	if provider == "" {
 		provider = KeylessProvider
 	}
@@ -328,8 +328,21 @@ func readCLIModels(bin, provider string) (string, error) {
 		defer end()
 		turnspine.HideWindow(cmd)
 		cmd.Stdout = stdout
+		if len(env) > 0 {
+			cmd.Env = env
+		}
 		return cmd.Run()
 	})
+}
+
+func (a *Agent) readCatalogOutput(bin, provider string, env []string) (string, error) {
+	if a.readModels != nil {
+		return a.readModels(bin, provider)
+	}
+	if a.readModelsWithEnv != nil {
+		return a.readModelsWithEnv(bin, provider, env)
+	}
+	return "", nil
 }
 
 func readStdoutViaTempFile(tempDir string, run func(stdout *os.File) error) (string, error) {
@@ -403,6 +416,30 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return a.CatalogModelsFor(a.catalogProvider())
 }
 
+func (a *Agent) CatalogModelsForAccount(provider, accountKey, accountType string) []contract.CatalogModel {
+	if !isAPIAccountType(accountType) {
+		return a.CatalogModelsFor(provider)
+	}
+	normProvider := strings.ToLower(strings.TrimSpace(provider))
+	if normProvider == "" {
+		return nil
+	}
+	envVar, secret, err := a.resolveAPISecret(normProvider, accountKey)
+	if err != nil {
+		return nil
+	}
+	if list := contract.ConfModels(a.Conf); list != nil {
+		var kept []contract.CatalogModel
+		for _, item := range list {
+			if ModelAllowed(item.ID) == nil && strings.HasPrefix(item.ID, normProvider+"/") {
+				kept = append(kept, item)
+			}
+		}
+		return kept
+	}
+	return a.catalogModelsForAPI(normProvider, envVar, secret)
+}
+
 // CatalogModelsFor: contract.MultiAccountCatalog. Returns the model catalog
 // for a specific provider without mutating a shared provider slot on the
 // adapter. Each provider maintains its own cache entry.
@@ -442,8 +479,9 @@ func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	}
 	changed := bin != entry.binary || !modTime.Equal(entry.modTime)
 	freshEnough := len(entry.models) > 0 && !changed && time.Since(triedAt) < modelsFreshness
-	if bin != "" && !freshEnough && (changed || time.Since(triedAt) >= modelsRetry) && a.readModels != nil {
-		output, err := a.readModels(bin, provider)
+	if bin != "" && !freshEnough && (changed || time.Since(triedAt) >= modelsRetry) && (a.readModels != nil || a.readModelsWithEnv != nil) {
+		baseEnv := stripEnvKeys(a.turnEnv(a.confEnv(), ""), a.managedAPIKeyEnvVars(), a.Goos == "windows")
+		output, err := a.readCatalogOutput(bin, provider, baseEnv)
 		var l []contract.CatalogModel
 		var parseErr error
 		if err == nil {
@@ -470,6 +508,10 @@ func (a *Agent) defaultModelFor(provider string) string {
 	} else {
 		l = a.CatalogModelsFor(provider)
 	}
+	return defaultModelFrom(l)
+}
+
+func defaultModelFrom(l []contract.CatalogModel) string {
 	for _, m := range l {
 		if m.Default {
 			return m.ID
@@ -497,6 +539,13 @@ func (a *Agent) windowOf(model string) int {
 	defer a.mmu.Unlock()
 	if prov, _, ok := strings.Cut(model, "/"); ok {
 		if entry := a.modelsByProvider[prov]; entry != nil {
+			for _, m := range entry.models {
+				if m.ID == model {
+					return m.Window
+				}
+			}
+		}
+		if entry := a.apiModelsByProvider[prov]; entry != nil {
 			for _, m := range entry.models {
 				if m.ID == model {
 					return m.Window
