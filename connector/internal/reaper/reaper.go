@@ -1,8 +1,8 @@
-// Package ramasseur: the children inherited from a previous image of the
+// Package reaper: the children inherited from a previous image of the
 // same process.
 //
 // An update restarts the connector with `syscall.Exec`
-// (cmd/odea/relancer_unix.go): same pid, new image. The goroutines that
+// (cmd/odea/restart_unix.go): same pid, new image. The goroutines that
 // were waiting for detached children (sessions, ZCode relays: `go c.Wait()`)
 // disappear with the old image; these children, which deliberately survive
 // the restart, stay zombies when they exit — nobody waits for them any more
@@ -43,6 +43,9 @@ func Collect() *Heirs {
 
 // Remaining: the pids still to be reaped.
 func (h *Heirs) Remaining() []int {
+	if h == nil {
+		return nil
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	out := make([]int, 0, len(h.pids))
@@ -54,6 +57,9 @@ func (h *Heirs) Remaining() []int {
 
 // Turn: one pass; returns the number of children reaped.
 func (h *Heirs) Turn() int {
+	if h == nil {
+		return 0
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	n := 0
