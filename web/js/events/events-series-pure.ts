@@ -1,3 +1,4 @@
+import { instanceParts } from '../core/formats-pure.ts';
 import { classifyEvent } from './events-pure.ts';
 import type { DocState, ThreadGroup } from './events-pure.ts';
 import { eventIconKind } from './event-icons-pure.ts';
@@ -143,17 +144,34 @@ function buildSeriesItem(level: 'quiet' | 'grouped', entries: QuietEntry[]): Qui
   };
 }
 
+function entryLastCreatedAt(entry: QuietEntry): string {
+  const lastMember = entry.group.members[entry.group.members.length - 1] || entry.msg;
+  return lastMember.created_at || '';
+}
+
+function minuteKey(createdAt: string | null | undefined): string | null {
+  if (!createdAt) return null;
+  const normalized = createdAt.replace(/(\.\d{3})\d+/, '$1');
+  const d = new Date(normalized);
+  if (Number.isNaN(d.getTime())) return null;
+  const p = instanceParts(d);
+  if (!p.year || !p.month || !p.day || !p.hour || !p.minute) return null;
+  return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+}
+
 export function groupEventSeries(
   groups: ThreadGroup[] | null | undefined,
   getDocState: (m: ThreadLine) => DocState | null = () => null,
 ): ThreadStreamItem[] {
   const out: ThreadStreamItem[] = [];
   let pendingEntries: QuietEntry[] = [];
+  let pendingLevel: 'quiet' | 'grouped' = 'quiet';
 
   const flushPending = () => {
     if (!pendingEntries.length) return;
-    out.push(buildSeriesItem('grouped', pendingEntries));
+    out.push(buildSeriesItem(pendingLevel, pendingEntries));
     pendingEntries = [];
+    pendingLevel = 'quiet';
   };
 
   for (const g of groups || []) {
@@ -177,12 +195,25 @@ export function groupEventSeries(
       docState,
       iconKind: eventIconKind(rep, g.rendering),
     };
-    if (level === 'quiet') {
-      flushPending();
-      out.push(buildSeriesItem('quiet', [entry]));
+    if (!pendingEntries.length) {
+      pendingEntries.push(entry);
+      pendingLevel = level;
       continue;
     }
-    pendingEntries.push(entry);
+    if (level === 'grouped' && pendingLevel === 'grouped') {
+      pendingEntries.push(entry);
+      continue;
+    }
+    const prevMin = minuteKey(entryLastCreatedAt(pendingEntries[pendingEntries.length - 1]));
+    const currMin = minuteKey(entryLastCreatedAt(entry));
+    if (prevMin !== null && prevMin === currMin) {
+      pendingEntries.push(entry);
+      if (level === 'grouped') pendingLevel = 'grouped';
+    } else {
+      flushPending();
+      pendingEntries.push(entry);
+      pendingLevel = level;
+    }
   }
   flushPending();
   return out;

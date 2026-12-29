@@ -366,6 +366,59 @@ function renderStreamItemEl(deps: PillDeps, item: import('../events/events-serie
   return item.kind === 'series' ? seriesEl(deps, item) : pillEl(deps, item.group);
 }
 
+function quietSiblingMembers(el: Element | null, msgsById: Map<number, ThreadLine>): ThreadLine[] | null {
+  if (!el || !el.matches('.msg-sys-quiet') || !(el as HTMLElement).dataset.fus) return null;
+  const ids = (el as HTMLElement).dataset.fus!.split(',').map(Number);
+  const members = ids.map((id) => msgsById.get(id)).filter((x): x is ThreadLine => Boolean(x));
+  return members.length === ids.length ? members : null;
+}
+
+function replaceWithAdjacentMerge(deps: PillDeps, el: HTMLElement, members: ThreadLine[]): HTMLElement | null {
+  const msgsById = deps.getMsgsById();
+  const getDocState = (x: ThreadLine) => pillDocumentState(deps, x);
+  const baseItems = groupEventSeries(mergeEvents(members), getDocState);
+  if (!baseItems.length) return null;
+
+  const prev = el.previousElementSibling as HTMLElement | null;
+  const next = el.nextElementSibling as HTMLElement | null;
+  const toRemove: HTMLElement[] = [];
+  let combined = members;
+
+  if (baseItems.length === 1 && baseItems[0].kind === 'series') {
+    const prevMembers = quietSiblingMembers(prev, msgsById);
+    if (prev && prevMembers) {
+      const mergedPrev = groupEventSeries(mergeEvents([...prevMembers, ...combined]), getDocState);
+      if (mergedPrev.length === 1 && mergedPrev[0].kind === 'series') {
+        combined = [...prevMembers, ...combined];
+        toRemove.push(prev);
+      }
+    }
+    const nextMembers = quietSiblingMembers(next, msgsById);
+    if (next && nextMembers) {
+      const mergedNext = groupEventSeries(mergeEvents([...combined, ...nextMembers]), getDocState);
+      if (mergedNext.length === 1 && mergedNext[0].kind === 'series') {
+        combined = [...combined, ...nextMembers];
+        toRemove.push(next);
+      }
+    }
+  }
+
+  const items = toRemove.length ? groupEventSeries(mergeEvents(combined), getDocState) : baseItems;
+  if (!items.length) return null;
+  const wasExpanded = [el, ...toRemove].some(
+    (node) => node.querySelector('.msg-sys-quiet-btn')?.getAttribute('aria-expanded') === 'true',
+  );
+  if (wasExpanded) {
+    for (const m of combined) {
+      if (typeof m.id === 'number') deps.state.expandedMids.add(m.id);
+    }
+  }
+  const els = items.map((item) => renderStreamItemEl(deps, item));
+  for (const node of toRemove) node.remove();
+  el.replaceWith(...els);
+  return els[0];
+}
+
 function rebuildEventEl(deps: PillDeps, target: HTMLElement): HTMLElement | null {
   const sys = (target.closest('.msg-sys') as HTMLElement | null);
   if (!sys) return null;
@@ -374,11 +427,7 @@ function rebuildEventEl(deps: PillDeps, target: HTMLElement): HTMLElement | null
   const fusIds = sys.dataset.fus ? sys.dataset.fus.split(',').map(Number) : [mid];
   const members = fusIds.map((id: number) => msgsById.get(id)).filter((x: ThreadLine | undefined): x is ThreadLine => Boolean(x));
   if (!members.length) return null;
-  const items = groupEventSeries(mergeEvents(members), (x) => pillDocumentState(deps, x));
-  if (!items.length) return null;
-  const els = items.map((item) => renderStreamItemEl(deps, item));
-  sys.replaceWith(...els);
-  return els[0];
+  return replaceWithAdjacentMerge(deps, sys, members);
 }
 
 function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLineView[] | null | undefined) {
@@ -387,6 +436,7 @@ function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLine
   deps.state.threadDocs = { tid, index: indexThreadDocuments(lines), sig };
   const msgsById = deps.getMsgsById();
   for (const el of $$('.messages .msg-sys.evt-document')) {
+    if (el.isConnected === false) continue;
     const mid = Number(el.dataset.mid);
     const m = msgsById.get(mid);
     if (!m || m.thread_id !== tid) continue;
@@ -397,11 +447,7 @@ function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLine
       .map((x: ThreadLine) => pillStatusKey(pillDocumentState(deps, x)))
       .join(',');
     if ((el.dataset.docStatut || '') === docStatus) continue;
-    const merged = members.length > 1 ? mergeEvents(members) : [{ m, members: [m], rendering: eventRendering(m) }];
-    const items = groupEventSeries(merged, (x) => pillDocumentState(deps, x));
-    if (items.length) {
-      el.replaceWith(...items.map((item) => renderStreamItemEl(deps, item)));
-    }
+    if (members.length) replaceWithAdjacentMerge(deps, el, members);
   }
 }
 
@@ -437,7 +483,7 @@ function addEvent(deps: PillDeps, box: HTMLElement, m: ThreadLine, beforeEl: Ele
     const items = groupEventSeries(mergeEvents([...members, m]), (x) => pillDocumentState(deps, x));
     const only = items.length === 1 ? items[0] : null;
     if (only && (only.kind === 'series' || only.group.rendering)) {
-      if (only.kind === 'series' && only.level === 'grouped') {
+      if (only.kind === 'series') {
         const prev = (last.previousElementSibling as HTMLElement | null);
         const prevIds = prev && prev.matches('.msg-sys-quiet') && prev.dataset.fus
           ? prev.dataset.fus.split(',').map(Number) : null;
