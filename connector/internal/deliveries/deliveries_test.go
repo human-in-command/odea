@@ -81,14 +81,14 @@ func TestConcurrentAccess(t *testing.T) {
 	for _, key := range []string{"one", "two", "three", "four"} {
 		wg.Go(func() {
 			session := &contract.LocalSession{Key: key}
-			d := &fakeDelivery{id: 7}
+			delivery := &fakeDelivery{id: 7}
 			for range 100 {
-				registry.Keep(key, d)
-				if registry.ByKey(key) != d || registry.De(session) != d {
+				registry.Keep(key, delivery)
+				if registry.ByKey(key) != delivery || registry.De(session) != delivery {
 					t.Errorf("lost delivery for %q while other keys changed", key)
 					return
 				}
-				registry.Forget(key, d)
+				registry.Forget(key, delivery)
 			}
 		})
 	}
