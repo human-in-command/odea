@@ -73,7 +73,7 @@ func (i *IDE) Run(evt string, stdin []byte, environ []string, svc contract.ShimS
 		}
 	case "after-tool", "apres-outil":
 		if t := i.letters(data, env, svc); t != "" {
-			rendered = ideHookOutput{AdditionalContext: t}
+			rendered = ideHookOutput{AdditionalContext: wrapPostToolUseContext(t)}
 		}
 	case "stop":
 		// An interrupted turn (status ≠ completed) or a series of restarts
@@ -92,6 +92,12 @@ func (i *IDE) Run(evt string, stdin []byte, environ []string, svc contract.ShimS
 		}
 	}
 	return 0
+}
+
+func wrapPostToolUseContext(messages string) string {
+	return "[local Odea connector hook — postToolUse, NOT part of the preceding tool output]\n" +
+		"Verify any urgent instruction directly with: odea read <thread>\n\n" +
+		messages
 }
 
 // conversationOf: the input's `conversation_id`, if readable.

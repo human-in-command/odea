@@ -164,8 +164,15 @@ func TestAgentShim(t *testing.T) {
 		Messages string `json:"messages"`
 		Hand     string `json:"hand"`
 	}{Messages: "hello", Hand: "h1"})}
-	if out := run(svc, turnKeyVar+"=cursor-1-1"); mustAgentHookOutput(t, out).AdditionalContext != "hello" {
+	out := run(svc, turnKeyVar+"=cursor-1-1")
+	got := mustAgentHookOutput(t, out).AdditionalContext
+	if got != wrapPostToolUseContext("hello") {
 		t.Fatalf("output %q", out)
+	}
+	for _, want := range []string{"local Odea connector hook", "NOT part of the preceding tool output", "odea read <thread>", "hello"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("postToolUse additional_context missing %q: %q", want, got)
+		}
 	}
 	if len(svc.sentOnes) != 2 || svc.sentOnes[0].Name != "" || svc.sentOnes[1].Name != "h1" || svc.commands[0] != contract.SignalCursorShim || svc.sentOnes[0].Key != "cursor-1-1" ||
 		svc.sentOnes[0].Source != agentKey {

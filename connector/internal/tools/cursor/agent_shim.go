@@ -97,7 +97,7 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	}
 	// Read only once Cursor was given them: said here, then confirmed. Without
 	// this confirmation the connector delivers them again.
-	if say(agentHookOutput{AdditionalContext: t}) == nil {
+	if say(agentHookOutput{AdditionalContext: wrapPostToolUseContext(t)}) == nil {
 		sig.Name = reply.Hand
 		svc.Send(contract.SignalCursorShim, sig, agentShimTimeout, false)
 	}

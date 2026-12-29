@@ -488,8 +488,10 @@ func TestIDEDeliveryByStopAndPostToolUse(t *testing.T) {
 	}
 	l.Deliver("[fil 12] emma : encore une", &contract.DeliveryMessage{ID: "m-83"})
 	v, _ = execute(t, i, "apres-outil", idePromptInput, nil, &fakeService{})
-	if !strings.Contains(v.AdditionalContext, "encore une") {
-		t.Fatalf("postToolUse : %+v", v)
+	for _, want := range []string{"local Odea connector hook", "NOT part of the preceding tool output", "odea read <thread>", "encore une"} {
+		if !strings.Contains(v.AdditionalContext, want) {
+			t.Fatalf("postToolUse missing %q: %+v", want, v)
+		}
 	}
 	// Polling: the Cursor window.
 	if ok, _, _ := l.Pulse(); !ok {
