@@ -275,10 +275,13 @@ func renderWelcomeCommandsPtrBlock(d WelcomeData, cmd bool, sid int64) []string 
 	if cmd {
 		if d.Short {
 			lines := []string{WelcomeCommandsPtr}
-			if len(d.Invitations) == 0 {
+			if d.Profile != WelcomeProfileWorker && len(d.Invitations) == 0 {
 				lines = append(lines, WelcomeDirectoryWhen)
 			}
 			return lines
+		}
+		if d.Profile == WelcomeProfileWorker {
+			return []string{WelcomeCommandsHeader, strings.TrimRight(d.Commands, "\n"), WelcomeDoubtLine}
 		}
 		lines := []string{WelcomeCommandsHeader, strings.TrimRight(d.Commands, "\n")}
 		if len(d.Invitations) == 0 {
@@ -420,7 +423,7 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 	// 10. Outdated guides/skills (_stale)
 	lines = append(lines, renderWelcomeStale(d.Stale, bound)...)
 
-	// 11. Ask <human> block
+	// 11. Ask <human> block (full profile only)
 	humanHandle := "<human>"
 	if d.QuestionHuman.Handle != nil && *d.QuestionHuman.Handle != "" {
 		humanHandle = *d.QuestionHuman.Handle
@@ -429,7 +432,9 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 	if d.QuestionHuman.Name != nil && *d.QuestionHuman.Name != "" {
 		humanName = *d.QuestionHuman.Name
 	}
-	lines = append(lines, renderWelcomeAskHuman(d, cmd, ps, humanName, humanHandle, tok, code, psPath)...)
+	if d.Profile != WelcomeProfileWorker {
+		lines = append(lines, renderWelcomeAskHuman(d, cmd, ps, humanName, humanHandle, tok, code, psPath)...)
+	}
 
 	lines = append(lines, renderWelcomeInvitations(d, cmd, bound)...)
 

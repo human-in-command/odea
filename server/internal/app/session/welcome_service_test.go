@@ -16,20 +16,21 @@ type welcomeTestClock struct{ now time.Time }
 func (c welcomeTestClock) Now() time.Time { return c.now }
 
 type welcomeMockSessionRepo struct {
-	detail        domain.SessionDetail
-	extras        sessionports.WelcomeSessionExtras
-	instCaps      []byte
-	launchAct     *sessionports.WelcomeLaunchAction
-	invitations   []domain.WelcomeInvitation
-	openThreads   []sessionports.WelcomeOpenThreadRow
-	requests      []domain.WelcomeRequestItem
-	reqTotal      int
-	breadcrumbs   []domain.WelcomeBreadcrumbItem
-	bcTotal       int
-	inboxPending  int
-	ownerHuman    domain.WelcomeAskHuman
-	repoInput     *domain.WelcomeRepoInput
-	sharedThreads []int64
+	detail         domain.SessionDetail
+	extras         sessionports.WelcomeSessionExtras
+	instCaps       []byte
+	launchAct      *sessionports.WelcomeLaunchAction
+	invitations    []domain.WelcomeInvitation
+	openThreads    []sessionports.WelcomeOpenThreadRow
+	requests       []domain.WelcomeRequestItem
+	reqTotal       int
+	breadcrumbs    []domain.WelcomeBreadcrumbItem
+	bcTotal        int
+	inboxPending   int
+	ownerHuman     domain.WelcomeAskHuman
+	repoInput      *domain.WelcomeRepoInput
+	sharedThreads  []int64
+	hasHumanThread bool
 
 	lastBriefExclude map[int64]int64
 	lastReqMode      string
@@ -83,6 +84,9 @@ func (m *welcomeMockSessionRepo) GetOwnerHuman(context.Context, int64) (domain.W
 }
 func (m *welcomeMockSessionRepo) GetWelcomeRepositoryInput(context.Context, int64, int64, *int64, string, string) (*domain.WelcomeRepoInput, error) {
 	return m.repoInput, nil
+}
+func (m *welcomeMockSessionRepo) HasHumanOpenThread(context.Context, int64, int64) (bool, error) {
+	return m.hasHumanThread, nil
 }
 func (m *welcomeMockSessionRepo) ListSharedExternalThreads(context.Context, int64, int64, int64, time.Time) ([]int64, error) {
 	return m.sharedThreads, nil
@@ -201,12 +205,128 @@ func TestWelcomeServiceFullAssembly(t *testing.T) {
 	if !strings.Contains(sheet.Text, "Internal project directory (#55):") {
 		t.Errorf("expected external confidentiality notice, got:\n%s", sheet.Text)
 	}
+	if sheet.Data.Profile != domain.WelcomeProfileWorker {
+		t.Errorf("expected worker profile when launched with no human thread, got %q", sheet.Data.Profile)
+	}
+	if sheet.Data.HasHumanThread {
+		t.Errorf("expected HasHumanThread=false when all open threads have HasHuman=false")
+	}
+	if strings.Contains(sheet.Text, "Ask Owner") || strings.Contains(sheet.Text, "odea spawn") {
+		t.Errorf("expected concise worker sheet without Ask Owner or odea spawn, got:\n%s", sheet.Text)
+	}
 
 	// Foreign session refusal.
 	foreignActor := domain.Actor{Kind: domain.ActorSession, SessionID: 999, MachineID: 3}
 	if _, err := svc.GetWelcomeWithOptions(context.Background(), foreignActor, 7, WelcomeOptions{}); err == nil {
 		t.Fatalf("expected foreign session refusal")
 	}
+}
+
+func TestWelcomeServiceProfileSelectionByHumanThreadAndBirth(t *testing.T) {
+	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
+	originTID := int64(55)
+	humanHandle := "owner@odea"
+	humanName := "Owner"
+
+	newRepo := func(launched bool, hasHuman bool) *welcomeMockSessionRepo {
+		var launchAct *sessionports.WelcomeLaunchAction
+		if launched {
+			launchAct = &sessionports.WelcomeLaunchAction{
+				ActionID:        123,
+				RequesterHandle: "lead@workstation",
+				OriginThreadID:  &originTID,
+				OriginSubject:   "Sprint task",
+				IsParticipant:   true,
+			}
+		}
+		return &welcomeMockSessionRepo{
+			detail: domain.SessionDetail{
+				Session: domain.Session{
+					ID:        7,
+					AgentID:   11,
+					Code:      "k9m2p",
+					Role:      "Worker",
+					Adapter:   "claude-code",
+					WakeMode:  "push",
+					StartedAt: now.Add(-5 * time.Minute),
+				},
+				AgentName:   "claude",
+				AgentType:   "claude-code",
+				Repo:        "demo",
+				MachineID:   3,
+				MachineName: "workstation",
+				OwnerUserID: 1,
+			},
+			launchAct: launchAct,
+			openThreads: []sessionports.WelcomeOpenThreadRow{
+				{
+					ID:             55,
+					Subject:        "Sprint task",
+					Type:           "closed",
+					LastActivityAt: now.Add(-5 * time.Minute),
+				},
+			},
+			hasHumanThread: hasHuman,
+			ownerHuman:     domain.WelcomeAskHuman{Handle: &humanHandle, Name: &humanName},
+		}
+	}
+
+	actor := domain.Actor{Kind: domain.ActorSession, SessionID: 7, MachineID: 3}
+
+	t.Run("launched with human thread gets full profile", func(t *testing.T) {
+		repo := newRepo(true, true)
+		svc := NewService(nil, Stores{Queries: repo, WelcomeContext: repo, WelcomeInbox: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
+		sheet, err := svc.GetWelcomeWithOptions(context.Background(), actor, 7, WelcomeOptions{Access: "command"})
+		if err != nil {
+			t.Fatalf("GetWelcomeWithOptions: %v", err)
+		}
+		if !sheet.Data.HasHumanThread {
+			t.Errorf("expected HasHumanThread=true")
+		}
+		if sheet.Data.Profile != domain.WelcomeProfileFull {
+			t.Errorf("expected full profile, got %q", sheet.Data.Profile)
+		}
+		if !strings.Contains(sheet.Text, "Ask Owner") || !strings.Contains(sheet.Text, "odea spawn") {
+			t.Errorf("expected full sheet content, got:\n%s", sheet.Text)
+		}
+	})
+
+	t.Run("manual without human thread gets full profile", func(t *testing.T) {
+		repo := newRepo(false, false)
+		svc := NewService(nil, Stores{Queries: repo, WelcomeContext: repo, WelcomeInbox: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
+		sheet, err := svc.GetWelcomeWithOptions(context.Background(), actor, 7, WelcomeOptions{Access: "command"})
+		if err != nil {
+			t.Fatalf("GetWelcomeWithOptions: %v", err)
+		}
+		if sheet.Data.HasHumanThread {
+			t.Errorf("expected HasHumanThread=false")
+		}
+		if sheet.Data.Profile != domain.WelcomeProfileFull {
+			t.Errorf("expected full profile, got %q", sheet.Data.Profile)
+		}
+		if !strings.Contains(sheet.Text, "Ask Owner") || !strings.Contains(sheet.Text, "odea spawn") {
+			t.Errorf("expected full sheet content, got:\n%s", sheet.Text)
+		}
+	})
+
+	t.Run("launched with human thread beyond scan window gets full profile", func(t *testing.T) {
+		repo := newRepo(true, true)
+		repo.openThreads = nil
+		svc := NewService(nil, Stores{Queries: repo, WelcomeContext: repo, WelcomeInbox: repo, News: repo, ThreadZDR: repo}, nil, welcomeTestClock{now: now}, "test")
+		sheet, err := svc.GetWelcomeWithOptions(context.Background(), actor, 7, WelcomeOptions{Access: "command"})
+		if err != nil {
+			t.Fatalf("GetWelcomeWithOptions: %v", err)
+		}
+		if !sheet.Data.HasHumanThread {
+			t.Errorf("expected HasHumanThread=true")
+		}
+		if sheet.Data.Profile != domain.WelcomeProfileFull {
+			t.Errorf("expected full profile, got %q", sheet.Data.Profile)
+		}
+		if !strings.Contains(sheet.Text, "Ask Owner") || !strings.Contains(sheet.Text, "odea spawn") {
+			t.Errorf("expected full sheet content, got:\n%s", sheet.Text)
+		}
+	})
 }
 
 func TestNormalizeModelSourceLegacyStoredValues(t *testing.T) {

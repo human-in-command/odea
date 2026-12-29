@@ -56,6 +56,8 @@ type WelcomeData struct {
 	BaseRules             []string            `json:"base_rules"`
 	Commands              string              `json:"commands"`
 	Short                 bool                `json:"short"`
+	Profile               WelcomeProfile      `json:"profile,omitempty"`
+	HasHumanThread        bool                `json:"-"`
 	Access                string              `json:"access"` // "api" | "command"
 	BaseURL               string              `json:"base_url"`
 	InboxPending          int                 `json:"inbox_pending"`

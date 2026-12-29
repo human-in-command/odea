@@ -181,12 +181,7 @@ func (r *SessionRepo) ListAcceptedInvitations(ctx context.Context, sessionID int
 	return out, nil
 }
 
-const welcomeOpenThreadsSQL = `
-		SELECT t.id, t.subject, t.content_key_id, t.type, t.last_activity_at,
-		       t.goal, t.goal_reviewed_at, t.created_at,
-		       t.mandate_holder, t.mandate_session, t.mandate_mode,
-		       p.reads_from, p.session_id AS my_session,
-		       COALESCE(ma.name, ''), COALESCE(mm.name, ''), COALESCE(mm.owner_user_id, 0)
+const welcomeOpenThreadsFromWhereSQL = `
 		FROM threads t
 		JOIN thread_participants p
 		  ON p.thread_id = t.id
@@ -230,8 +225,31 @@ const welcomeOpenThreadsSQL = `
 		          WHERE q2.thread_id = t.id AND q2.agent_id = p.agent_id AND q2.session_id = $2
 		      )
 		  )
+`
+
+const welcomeOpenThreadsSQL = `
+		SELECT t.id, t.subject, t.content_key_id, t.type, t.last_activity_at,
+		       t.goal, t.goal_reviewed_at, t.created_at,
+		       t.mandate_holder, t.mandate_session, t.mandate_mode,
+		       p.reads_from, p.session_id AS my_session,
+		       COALESCE(ma.name, ''), COALESCE(mm.name, ''), COALESCE(mm.owner_user_id, 0)
+` + welcomeOpenThreadsFromWhereSQL + `
 		ORDER BY t.last_activity_at DESC, t.id DESC
 		LIMIT $3
+`
+
+const hasHumanOpenThreadSQL = `
+		SELECT EXISTS (
+			SELECT 1
+` + welcomeOpenThreadsFromWhereSQL + `
+			  AND EXISTS (
+			      SELECT 1
+			      FROM thread_participants tp_h
+			      JOIN agents ah ON ah.id = tp_h.agent_id
+			      WHERE tp_h.thread_id = t.id
+			        AND ah.agent_type = 'human'
+			  )
+		)
 `
 
 type welcomeOpenThreadMeta struct {
@@ -271,6 +289,15 @@ func (r *SessionRepo) scanWelcomeOpenThreads(rows pgx.Rows) ([]welcomeOpenThread
 		return nil, fmt.Errorf("iterate welcome open threads: %w", err)
 	}
 	return list, nil
+}
+
+func (r *SessionRepo) HasHumanOpenThread(ctx context.Context, agentID, sessionID int64) (bool, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	var hasHuman bool
+	if err := q.QueryRow(ctx, hasHumanOpenThreadSQL, agentID, sessionID).Scan(&hasHuman); err != nil {
+		return false, fmt.Errorf("has human open thread: %w", err)
+	}
+	return hasHuman, nil
 }
 
 func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]sessionports.WelcomeOpenThreadRow, error) {

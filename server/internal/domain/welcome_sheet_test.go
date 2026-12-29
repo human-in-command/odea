@@ -58,6 +58,7 @@ func baseTestWelcomeData(now time.Time) WelcomeData {
 func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 	now := time.Date(2026, 12, 7, 14, 30, 0, 0, time.UTC)
 	d := baseTestWelcomeData(now)
+	d.HasHumanThread = true
 	presAt := now.Add(-10 * time.Minute)
 	pres := PresenceState("busy")
 	d.Session.Presence = &pres

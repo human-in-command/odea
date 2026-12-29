@@ -247,6 +247,12 @@ func (s *Service) applyWelcomeTail(ctx context.Context, actor domain.Actor, deta
 	if err != nil {
 		return err
 	}
+	hasHumanThread, err := s.stores.WelcomeContext.HasHumanOpenThread(ctx, detail.AgentID, detail.ID)
+	if err != nil {
+		return err
+	}
+	data.HasHumanThread = hasHumanThread
+	domain.ApplyWelcomeProfile(data)
 	data.Threads = BuildWelcomeThreads(threadRows, detail, now, s.location)
 	effectiveMode := data.Session.EffectiveMode
 
