@@ -648,7 +648,14 @@ test('guardrail 8: every web/js/**/*-pure.ts module is typechecked under tsconfi
     ['../../web/js/**/*-pure.ts'],
     'tsconfig.check.json must check every pure module through ../../web/js/**/*-pure.ts',
   );
-  assert.deepEqual(tsconfig.files, ['./types/api.d.ts'], 'tsconfig.check.json files must hold only ./types/api.d.ts');
+  assert.deepEqual(
+    tsconfig.files,
+    ['./types/pure-globals.d.ts'],
+    'tsconfig.check.json files must hold only ./types/pure-globals.d.ts',
+  );
+  assert.ok(!existsSync(path.join(TEST_DIR, 'types', 'api.d.ts')), 'tests/front/types/api.d.ts must stay deleted');
+  const pureGlobals = readText(path.join(TEST_DIR, 'types', 'pure-globals.d.ts'));
+  assert.ok(!/\bexport\b/.test(pureGlobals), 'tests/front/types/pure-globals.d.ts must contain no export');
   const pureFiles = JS_FILES.filter(isPureModule);
   const unchecked = pureFiles.filter((f) => f.endsWith('.js') && !readText(path.join(JS_DIR, f)).match(/^\/\/ @ts-check/m));
   assert.deepEqual(
@@ -1031,19 +1038,12 @@ test('unit: countJsFrenchIdentifiers catches French declarations and ignores Eng
 
 const ARCHITECTURE_CEILINGS = JSON.parse(readText(CEILINGS_PATH));
 
-test('guardrail 10: JS function length never exceeds 120 lines or the per-file frozen ceiling', () => {
-  const frozen = ARCHITECTURE_CEILINGS.max_function_lines;
-  assert.deepEqual(
-    Object.keys(frozen),
-    [...Object.keys(frozen)].sort(),
-    'architecture-ceilings.json max_function_lines keys must stay sorted',
-  );
+test('guardrail 10: JS function length never exceeds 120 lines', () => {
   const violations = [];
   for (const f of JS_FILES) {
     const best = longestJsFunction(readModule(path.join(JS_DIR, f)));
-    const limit = frozen[f] ?? JS_FUNCTION_CAP;
-    if (!withinFrozenCap(best.lines, limit)) {
-      violations.push(`${f}:${best.startLine} ${best.name} (${best.lines} lines > ${limit} allowed)`);
+    if (!withinFrozenCap(best.lines, JS_FUNCTION_CAP)) {
+      violations.push(`${f}:${best.startLine} ${best.name} (${best.lines} lines > ${JS_FUNCTION_CAP} allowed)`);
     }
   }
   assert.deepEqual(
@@ -1051,8 +1051,8 @@ test('guardrail 10: JS function length never exceeds 120 lines or the per-file f
     [],
     formatArchFailure(
       violations.join('; '),
-      `JS functions must stay at most ${JS_FUNCTION_CAP} lines (or the file's frozen ceiling)`,
-      'extract smaller single-purpose functions instead of raising the frozen ceiling',
+      `JS functions must stay at most ${JS_FUNCTION_CAP} lines`,
+      'extract smaller single-purpose functions',
       'AGENT_GUIDES/axioms.md#the-code',
     ),
   );

@@ -371,7 +371,7 @@ export function longPress(el: HTMLElement, m: Msg, text?: string) {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let departure: number[] | null = null;
   let swallow = false; // Swallow click after long-press lift so it does not close the palette.
-  const cancel = () => { clearTimeout(timer); timer = null; };
+  const cancel = () => { if (timer !== null) clearTimeout(timer); timer = null; };
   el.addEventListener('pointerdown', (ev) => {
     swallow = false;
     if (ev.pointerType !== 'touch' || (ev.target as Element).closest('a, button, input, textarea, .rx-palette')) return;

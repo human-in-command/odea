@@ -19,4 +19,4 @@ The server decides, the screen displays: their contract comes from the Go respon
 - **A live event** is a closed list in `domain/live_events.go`. A new event adds its name, its payload struct and its line in `LiveEvents`.
 - **A screen names the route it reads** on its `api()` call, with `/** @type {Reply<'GET /api/v3/ui/usage'>} */`. `tests/front/web-contract.test.mjs` checks that the named route is the one the call reads. A response kept in a module variable carries the type of its route too.
 - **The `Untyped` count has a descending ceiling** in `tests/front/types/api-untyped-ceiling.json`. Type the Go response, regenerate, and lower the ceiling in the same change.
-- The hand-written types of `tests/front/types/api.d.ts` give way to the generated ones, screen by screen.
+- Only the generated types in `tests/front/types/api.generated.d.ts` exist; hand-written `api.d.ts` has been removed.

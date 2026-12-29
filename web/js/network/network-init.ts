@@ -102,7 +102,7 @@ function installSwipeGuards(G: SceneForceGraph, replay: () => void): void {
   // Force dragging=false via pointerup/blur/timeout fallback so missed drag-ends never stall rebuilds.
   graph.glissement = createSwipe({
     garde: 10000,
-    minuterie: { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) },
+    minuterie: { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => { if (t !== null) clearTimeout(t); } },
     surFin: () => {
       graph.dragging = false;
       setTimeout(replay, 0);

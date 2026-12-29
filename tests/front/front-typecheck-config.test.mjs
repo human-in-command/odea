@@ -94,6 +94,17 @@ test('tsconfig.check.json and tsconfig.screens.json only include .ts modules', (
   }
 });
 
+test('all three tsconfig files enforce strict TypeScript mode without relaxing implicit-any or null checks', () => {
+  for (const configPath of [TSCONFIG, SCREENS_TSCONFIG, GUEST_TSCONFIG]) {
+    const { strict, noImplicitAny, strictNullChecks, allowJs } = readJson(configPath).compilerOptions;
+    const name = relative(ROOT, configPath);
+    assert.equal(strict, true, `${name} must set strict: true`);
+    assert.notEqual(noImplicitAny, false, `${name} must not disable noImplicitAny`);
+    assert.notEqual(strictNullChecks, false, `${name} must not disable strictNullChecks`);
+    assert.equal(allowJs, false, `${name} must set allowJs: false`);
+  }
+});
+
 test('web/ holds no package.json, node_modules, nor .d.ts files', () => {
   const files = filesUnder(WEB);
   for (const path of files) {

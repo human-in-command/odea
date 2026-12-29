@@ -49,13 +49,6 @@ class CeilingTests(unittest.TestCase):
     def test_contract_break_check_is_protected(self) -> None:
         self.assertTrue(nb.is_protected("tools/contract_break.py"))
 
-    def test_screens_strict_ceiling_raised_refused_and_lowered_accepted(self) -> None:
-        ssc = "tests/front/screens-strict-ceilings.json"
-        self.assertIn(ssc, nb.CEILING_JSONS)
-        base = js({"web/js/app.js": 2})
-        self.assertEqual(nb.check_json_ceiling(ssc, base, js({"web/js/app.js": 1})), [])
-        self.assertEqual(len(nb.check_json_ceiling(ssc, base, js({"web/js/app.js": 3}))), 1)
-
     def test_split_file_new_entries_within_category_total_accepted(self) -> None:
         base, head = js({"a": {"big.js": 10}}), js({"a": {"big.js": 6, "part.js": 4}})
         self.assertEqual(nb.check_json_ceiling(CEIL, base, head), [])
@@ -134,14 +127,13 @@ class TypeScriptRenameTests(unittest.TestCase):
                                 base={path: base}, head={path: head}), "")
 
     def test_a_ceiling_follows_its_renamed_file_and_a_raised_one_is_refused(self) -> None:
-        for path, key in (("tests/front/screens-strict-ceilings.json", "a/x.%s"),
-                          ("tests/front/architecture-ceilings.json", "js/a/x.%s")):
-            wrap = (lambda d: js(d)) if "strict" in path else (lambda d: js({"max_function_lines": d}))
-            other = key.replace("x", "y") % "js"
-            base = wrap({key % "js": 3, other: 4})
-            self.assertEqual(self.run_checks(path, base, wrap({key % "ts": 3, other: 4})), [], path)
-            raised = self.run_checks(path, base, wrap({key % "ts": 5, other: 2}))
-            self.assertTrue(any("goes from 3 to 5" in e for e in raised), raised)
+        path = "tests/front/architecture-ceilings.json"
+        key = "js/a/x.%s"
+        other = key.replace("x", "y") % "js"
+        base = js({"french_properties": {key % "js": 3, other: 4}})
+        self.assertEqual(self.run_checks(path, base, js({"french_properties": {key % "ts": 3, other: 4}})), [], path)
+        raised = self.run_checks(path, base, js({"french_properties": {key % "ts": 5, other: 2}}))
+        self.assertTrue(any("goes from 3 to 5" in e for e in raised), raised)
 
     def test_a_frozen_constant_follows_its_renamed_file(self) -> None:
         table = "const FROZEN_JS_OVER_CAP = {\n  '%s': %d,\n  'b.js': 700,\n};\n"

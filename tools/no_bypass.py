@@ -44,7 +44,6 @@ CEILING_JSONS = (
     "server/internal/architecture_baseline.json",
     "tests/front/architecture-ceilings.json",
     "tests/front/types/api-untyped-ceiling.json",
-    "tests/front/screens-strict-ceilings.json",
     "tools/tool_name_ceilings.json",
     "tools/comment_ceilings.json",
     "tools/names_types_ceilings.json",

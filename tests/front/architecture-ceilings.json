@@ -261,6 +261,5 @@
     "js/wakeups/wakeups-ui-sections.ts": 1
   },
   "import_cycle_edges": {},
-  "js_modules": {},
-  "max_function_lines": {}
+  "js_modules": {}
 }

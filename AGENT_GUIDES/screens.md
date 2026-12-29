@@ -23,11 +23,11 @@ These rules are guarded by `tests/front/architecture.test.mjs`, which needs no d
 
 ## Typecheck
 
-- `*-pure.js` and `*-pure.ts` files: zero errors, `// @ts-check` on line 1 of a `.js` one, ES2022 library only (no DOM).
-- Display modules: errors are driven to zero by ceilings. `python3 tools/screens_typecheck.py check` compares each file with its `// typecheck-ceiling: N` on line 1 (absent means 0). A file over its ceiling fails, and a file under it fails too until its ceiling is lowered in the same change.
-- Strict check (`noImplicitAny`, `strictNullChecks`): the same command also runs it against `tests/front/screens-strict-ceilings.json`. A new module has zero strict errors. `write-strict` only lowers ceilings after errors are fixed.
+- `*-pure.ts` files (`tests/front/tsconfig.check.json`): strict TypeScript (`"strict": true`), ES2022 library only (no DOM), zero errors.
+- Display modules (`tests/front/tsconfig.screens.json`): strict TypeScript (`"strict": true`), DOM library, zero errors.
+- `python3 tools/screens_typecheck.py check` runs both configs and refuses any `// typecheck-ceiling:` comment in `web/js/` or any TypeScript error.
 - **TypeScript & test runner guardrail**: keep native Node 22 `node --test` (`erasableSyntaxOnly: true`) and `tsc --noEmit --incremental`; never introduce Vitest or Jest.
-- **Never raise a ceiling, never use `@ts-nocheck`, never use `any`.** Fix with JSDoc annotations or casts. A real defect goes in a separate PR.
+- **Never use `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, or `any` to silence an error.** Fix with proper types. A real defect goes in a separate PR.
 
 ## Shared Helpers
 

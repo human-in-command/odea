@@ -1,20 +1,13 @@
 #!/usr/bin/env python3
-"""Per-file error ceilings for the JSDoc typecheck of web/js modules.
+"""Strict TypeScript typecheck for web/js modules.
 
-`tests/front/tsconfig.screens.json` typechecks every non-pure `web/js/**/*.{js,ts}` module with the DOM
-lib. Errors are compared against line 1 (`// typecheck-ceiling: N`, absent = 0).
+Checks both `tests/front/tsconfig.check.json` (`*-pure.ts`) and `tests/front/tsconfig.screens.json`
+(display modules) in strict mode with zero errors allowed, and refuses any `// typecheck-ceiling:`
+comment in `web/js/`.
 
-In addition, both `tests/front/tsconfig.check.json` (`*-pure.js`, `*-pure.ts`) and
-`tests/front/tsconfig.screens.json` (display modules) are checked with `--noImplicitAny` and
-`--strictNullChecks` against `tests/front/screens-strict-ceilings.json` (absent = 0). A file over
-its ceiling fails, and a file under its ceiling fails until its ceiling is lowered (deleted at 0).
-
-Usage: python3 tools/screens_typecheck.py check         # runs both checks against ceilings
-       python3 tools/screens_typecheck.py write         # rewrites line-1 ceilings (non-strict)
-       python3 tools/screens_typecheck.py write-strict  # rewrites tests/front/screens-strict-ceilings.json
+Usage: python3 tools/screens_typecheck.py check
 """
 import collections
-import json
 import pathlib
 import re
 import shutil
@@ -23,26 +16,15 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS_DIR = ROOT / "web/js"
-STRICT_CEILINGS_PATH = ROOT / "tests/front/screens-strict-ceilings.json"
-CEILING_LINE = re.compile(r"^// typecheck-ceiling: (\d+)$")
 CEILING_PREFIX = "// typecheck-ceiling:"
 ERROR_LINE = re.compile(r"^(web/js/(?:[\w.-]+/)*[\w.-]+\.(?:js|ts))\(\d+,\d+\): error TS\d+")
-VALID_MODULE_KEY = re.compile(r"^(?:[\w.-]+/)*[\w.-]+\.(?:js|ts)$")
-
 
 PURE_SUFFIXES = ("-pure.js", "-pure.ts")
 
 
-def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pure_only=False):
+def count_errors(tsconfig="tests/front/tsconfig.screens.json", pure_only=False):
     npx = shutil.which("npx") or "npx"  # Windows: npx is npx.cmd, which CreateProcess does not guess
     cmd = [npx, "--yes", "-p", "typescript@5.8.3", "tsc", "-p", tsconfig, "--noEmit"]
-    if strict:
-        cmd.extend([
-            "--noImplicitAny",
-            "--strictNullChecks",
-            "--tsBuildInfoFile",
-            tsconfig.removesuffix(".json") + ".strict.tsbuildinfo",
-        ])
     run = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
     counts = collections.Counter()
     for line in run.stdout.splitlines():
@@ -54,135 +36,49 @@ def count_errors(tsconfig="tests/front/tsconfig.screens.json", strict=False, pur
             counts[m.group(1)[len("web/js/"):]] += 1
     if run.returncode not in (0, 1, 2):
         sys.exit(f"tsc failed to run:\n{run.stdout}\n{run.stderr}")
+    if run.returncode != 0 and not counts:
+        sys.exit(f"tsc failed ({tsconfig}, rc={run.returncode}):\n{run.stdout}\n{run.stderr}")
     return counts
 
 
-def count_strict_errors():
-    counts = count_errors("tests/front/tsconfig.check.json", strict=True, pure_only=True)
-    counts += count_errors("tests/front/tsconfig.screens.json", strict=True, pure_only=False)
-    return counts
-
-
-def parse_ceiling(first_line):
-    """Ceiling declared on a file's first line: 0 when absent, ValueError when malformed or nul."""
-    first_line = first_line.rstrip("\r\n")
-    if not first_line.startswith(CEILING_PREFIX):
-        return 0
-    m = CEILING_LINE.match(first_line)
-    if not m or int(m.group(1)) == 0:
-        raise ValueError(f"malformed ceiling line (want '// typecheck-ceiling: N', N >= 1): {first_line!r}")
-    return int(m.group(1))
-
-
-def display_modules():
+def all_modules():
     return sorted(
         p.relative_to(JS_DIR).as_posix()
         for pattern in ("*.js", "*.ts")
         for p in JS_DIR.rglob(pattern)
-        if not p.name.endswith(PURE_SUFFIXES)
     )
 
 
-def read_ceilings():
-    ceilings, problems = {}, []
-    for name in display_modules():
-        with open(JS_DIR / name, encoding="utf-8") as f:
-            first = f.readline()
-        try:
-            ceilings[name] = parse_ceiling(first)
-        except ValueError as err:
-            problems.append(f"{name}: {err}")
-    return ceilings, problems
-
-
-def set_ceiling(name, count):
-    path = JS_DIR / name
-    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
-    if lines and lines[0].startswith(CEILING_PREFIX):
-        lines = lines[1:]
-    if count:
-        lines.insert(0, f"{CEILING_PREFIX} {count}\n")
-    path.write_text("".join(lines), encoding="utf-8")
-
-
-def compare(counts, ceilings):
+def check_no_ceilings():
+    """Refuse any // typecheck-ceiling: comment in web/js/."""
     problems = []
-    for name in sorted(set(counts) | set(ceilings)):
-        have, cap = counts.get(name, 0), ceilings.get(name, 0)
-        if have > cap:
-            problems.append(f"{name}: {have} errors, ceiling {cap}")
-        elif have < cap:
-            problems.append(f"{name}: {have} errors, ceiling {cap} — lower the ceiling to {have}")
+    for name in all_modules():
+        with open(JS_DIR / name, encoding="utf-8") as f:
+            first = f.readline().rstrip("\r\n")
+        if first.startswith(CEILING_PREFIX):
+            problems.append(f"{name}: {CEILING_PREFIX} comments are not allowed ({first!r})")
     return problems
 
 
-def is_valid_module_key(name):
-    if not isinstance(name, str) or not VALID_MODULE_KEY.match(name):
-        return False
-    return all(part not in ("", ".", "..") for part in name.split("/"))
-
-
-def read_strict_ceilings(path=STRICT_CEILINGS_PATH):
-    """Load per-file strict ceilings from JSON; absent entries mean 0."""
-    if not path.exists():
-        return {}, [f"{path.name}: missing strict ceilings file"]
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as err:
-        return {}, [f"{path.name}: {err}"]
-    if not isinstance(data, dict):
-        return {}, [f"{path.name}: expected a JSON object mapping module path to positive integer"]
-    ceilings, problems = {}, []
-    for name, cap in data.items():
-        if not is_valid_module_key(name):
-            problems.append(f"{path.name}: invalid module key {name!r}")
-            continue
-        if isinstance(cap, bool) or not isinstance(cap, int) or cap <= 0:
-            problems.append(f"{path.name}: {name}: ceiling must be a positive integer, got {cap!r}")
-            continue
-        ceilings[name] = cap
-    return ceilings, problems
-
-
-def write_strict_ceilings(counts, path=STRICT_CEILINGS_PATH):
-    """Write sorted non-zero strict error counts to JSON."""
-    payload = {name: counts[name] for name in sorted(counts) if counts[name] > 0}
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+def format_errors(counts):
+    return [f"{name}: {counts[name]} errors" for name in sorted(counts) if counts[name] > 0]
 
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "check"
-    if mode == "write":
-        counts = count_errors()
-        for name in display_modules():
-            set_ceiling(name, counts.get(name, 0))
-        print(f"{len(counts)} files, {sum(counts.values())} errors written")
-        return 0
-    if mode == "write-strict":
-        strict_counts = count_strict_errors()
-        write_strict_ceilings(strict_counts)
-        non_zero = sum(1 for v in strict_counts.values() if v > 0)
-        print(f"strict: {non_zero} files, {sum(strict_counts.values())} errors written to {STRICT_CEILINGS_PATH.name}")
-        return 0
     if mode != "check":
-        sys.exit(f"unknown mode: {mode!r} (expected check, write, or write-strict)")
+        sys.exit(f"unknown mode: {mode!r} (expected check)")
 
-    counts = count_errors()
-    ceilings, problems = read_ceilings()
-    problems += compare(counts, ceilings)
-
-    strict_counts = count_strict_errors()
-    strict_ceilings, strict_problems = read_strict_ceilings()
-    strict_problems += compare(strict_counts, strict_ceilings)
-    problems += [f"[strict] {p}" for p in strict_problems]
+    problems = check_no_ceilings()
+    pure_counts = count_errors("tests/front/tsconfig.check.json", pure_only=True)
+    screen_counts = count_errors("tests/front/tsconfig.screens.json", pure_only=False)
+    problems += format_errors(pure_counts)
+    problems += format_errors(screen_counts)
 
     if problems:
         print("\n".join(problems))
         return 1
-    print(
-        f"screens typecheck: {sum(counts.values())} errors in {len(counts)} files; "
-        f"strict: {sum(strict_counts.values())} errors in {len(strict_counts)} files, all within ceilings"
-    )
+    print("screens typecheck: 0 errors in strict mode")
     return 0
 
 

@@ -10,9 +10,7 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "incremental": true,
-    "strict": false,
-    "noImplicitAny": false,
-    "strictNullChecks": false,
+    "strict": true,
     "skipLibCheck": true,
     "lib": [
       "ES2022"
@@ -22,6 +20,6 @@
     "../../web/js/**/*-pure.ts"
   ],
   "files": [
-    "./types/api.d.ts"
+    "./types/pure-globals.d.ts"
   ]
 }
