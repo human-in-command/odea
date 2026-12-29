@@ -378,8 +378,7 @@ func formatPulseScheduledWakeups(wakeups []apiv3.PulseScheduledWakeup) string {
 	if len(wakeups) == 0 {
 		return ""
 	}
-	lines := make([]string, 0, len(wakeups)+1)
-	lines = append(lines, "Wake-ups")
+	lines := []string{"Wake-ups"}
 	for _, wakeup := range wakeups {
 		lines = append(lines, "  "+formatPulseScheduledWakeupLine(wakeup))
 	}
