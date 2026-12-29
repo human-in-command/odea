@@ -13,8 +13,8 @@ Each axiom says who checks it: **CI** refuses the change, **review** means the r
 
 ## The Architecture
 
-5. **Business rules are pure**: no database, no network, no screen, no clock read. `server/internal/domain/` on the server, `web/js/**/*-pure.js` on the screens. · *CI*
-6. **The server decides, the screen displays.** Their contract is generated from the server's types. → [api-contract](api-contract.md) · *CI for the screens that use the generated types*
+5. **Business rules are pure**: no database, no network, no screen, no clock read. `server/internal/domain/` on the server, `web/js/**/*-pure.ts` on the screens. · *CI*
+6. **The server decides, the screen displays.** Their contract is generated from the server's types. → [api-contract](api-contract.md) · *CI across all screens*
 7. **Show only what really happened, never lose data.** No optimistic state, no history destroyed or rewritten. · *review*
 
 ## The Code
@@ -22,7 +22,7 @@ Each axiom says who checks it: **CI** refuses the change, **review** means the r
 8. **One function, one responsibility**, with explicit inputs and outputs: no catch-all context object, at most 120 lines. · *CI for the length*
 9. **The simplest thing first.** No layer "just in case", few dependencies, and for the screens no framework, no bundler and no build step: the server only removes the types as it serves a module. · *CI for the screens' imports and for type syntax that does not erase, review for the rest*
 10. **Replace, do not pile up.** The old path goes away in the change that brings the new one. → [ADR 0001](../docs/adr/0001-pre-1-0-no-compat-aliases.md) · *review*
-11. **The structure explains the code**: everything is typed, every name says what the thing is, and a file holds one main type or one responsibility and carries its name. Untyped values are forbidden, except for a named and justified exception. · *CI: zero errors, or a descending ceiling on older code; review for the names and the files*
+11. **The structure explains the code**: everything is typed, every name says what the thing is, and a file holds one main type or one responsibility and carries its name. Untyped values are forbidden, except for a named and justified exception. · *CI: zero errors in strict TypeScript on all screens, descending ceilings on older Go names and untyped responses; review for the rest*
 
 ## Trust
 
