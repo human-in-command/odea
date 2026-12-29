@@ -113,6 +113,7 @@ function route(ready?: unknown): void {
   const prevView = currentView();
   const prevThreadId = openThreadId();
   setThreadId(view === 'threads' && /^\d+$/.test(sub || '') ? Number(sub) : null);
+  if (prevThreadId !== null && openThreadId() !== prevThreadId) unregisterPoll('thread-delegations');
   setCurrent(view);
   document.documentElement.classList.toggle('frame-window', view === 'threads' && isWindowFrame(location.search));
   syncContextFilterView();
@@ -240,6 +241,7 @@ registerPoll('network-recent', () => { recentsGuard.passer(followMessages); }, {
 });
 
 function stopPolling(): void {
+  unregisterPoll('thread-delegations');
   unregisterPoll('views-fast');
   unregisterPoll('views');
   unregisterPoll('for-you');

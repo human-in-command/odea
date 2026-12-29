@@ -30,6 +30,11 @@ func (r *threadTeamTestRepo) ListThreadTeamMembers(context.Context, int64) ([]do
 
 func callThreadTeam(t *testing.T, refusal error) (int, apiv3.ThreadLaunches, string, *threadTeamTestRepo) {
 	t.Helper()
+	return callThreadTeamAs(t, pulseThreadActor, refusal)
+}
+
+func callThreadTeamAs(t *testing.T, actor domain.Actor, refusal error) (int, apiv3.ThreadLaunches, string, *threadTeamTestRepo) {
+	t.Helper()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	readableTID, secretTID := int64(10), int64(99)
 	pulse := &pulseTestSessionRepo{
@@ -61,7 +66,7 @@ func callThreadTeam(t *testing.T, refusal error) (int, apiv3.ThreadLaunches, str
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/threads/10/team", nil)
 	req.SetPathValue("thread_id", "10")
-	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, pulseThreadActor))
+	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 	rec := httptest.NewRecorder()
 	handler.handleUIThreadTeam(rec, req)
 	var body apiv3.ThreadLaunches
@@ -104,5 +109,26 @@ func TestHandleUIThreadTeamRefusalReadsNothing(t *testing.T) {
 	code, _, raw, members := callThreadTeam(t, refusal)
 	if code != http.StatusNotFound || members.reads != 0 {
 		t.Fatalf("status = %d, reads = %d, body = %s", code, members.reads, raw)
+	}
+}
+
+func TestHandleUIThreadTeamRefusesNonOperatorsBeforeAnyRead(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		actor domain.Actor
+		want  int
+	}{
+		{name: "anonymous", actor: domain.Actor{}, want: http.StatusUnauthorized},
+		{name: "collector", actor: domain.Actor{Kind: domain.ActorMachine, MachineID: 1}, want: http.StatusForbidden},
+		{name: "guest", actor: domain.Actor{Kind: domain.ActorGateway}, want: http.StatusForbidden},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			code, _, raw, members := callThreadTeamAs(t, tc.actor, nil)
+			if code != tc.want || members.reads != 0 {
+				t.Fatalf("status = %d (want %d), reads = %d, body = %s", code, tc.want, members.reads, raw)
+			}
+		})
 	}
 }

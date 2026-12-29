@@ -15,6 +15,7 @@ import { threadId } from '../shell/state.ts';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.ts';
 import { compose } from './thread-composer.ts';
 import { emptyRail, fillHead, fillRail, headActions } from './thread-head.ts';
+import { followThreadTeam } from './thread-delegations.ts';
 import { createThreadLive } from './thread-live.ts';
 import { backButton } from './thread-panels.ts';
 import {
@@ -277,7 +278,8 @@ async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep
   const { rail, veil } = emptyRail();
   sheet.append(col, rail, veil);
   const actions = headActions(t, id, col, rail);
-  fillHead(col, t, rail, actions);
+  const delegations = fillHead(col, t, rail, actions);
+  followThreadTeam(id, delegations, stale);
   fillRail(rail, t, actions);
   const human = iTakePart(t);
   const { stream, msgs, bubbles, fresh, perms, secrets } = buildStream(col, id, stale);
