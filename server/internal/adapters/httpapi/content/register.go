@@ -172,6 +172,8 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals", h.handleCreateBlockProposal)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals", h.handleListBlockProposals)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/blocks/{block_id}/move", h.handleMoveBlock)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/blocks/{block_id}/take", h.handleTakePanel)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/blocks/{block_id}/release", h.handleReleasePanel)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive", h.handleArchiveBlock)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore", h.handleRestoreBlock)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve", h.HandleResolveRemark)

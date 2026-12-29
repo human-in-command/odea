@@ -86,6 +86,7 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	var writerWarnings []domain.DeckWarning
 	blk, err := h.deps.Content.AddBlock(r.Context(), actor, threadID, deckID, contentapp.AddBlockInput{
 		Type:         body.Type,
 		Content:      body.Content,
@@ -97,6 +98,10 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		Panel:        body.Panel,
 		After:        body.After,
 		Confirm:      body.Confirm,
+		ToWrite:      body.ToWrite,
+		Keep:         body.Keep,
+
+		OnOtherWriter: h.collectWriterWarning(r.Context(), actor, &writerWarnings),
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -118,7 +123,7 @@ func (h *Handler) handleAddBlock(w http.ResponseWriter, r *http.Request) {
 		Version:            blk.Version,
 		Block:              blocks[0],
 		HumanSeesChangeNow: seesNow,
-		Warnings:           warnings,
+		Warnings:           append(warnings, writerWarnings...),
 	})
 }
 
@@ -160,6 +165,7 @@ func (h *Handler) setBlockStatus(w http.ResponseWriter, r *http.Request) (blockC
 		return none, deckGesture{}, false
 	}
 	gesture := deckGesture{threadID: threadID, deckID: blk.DeckID, round: round}
+	httpx.MaskActorIdentitiesForViewer(r.Context(), h.deps.Reads, actor.UserID, &blk.Claim.Writer)
 	return blockChangedResponse{Block: BlockToJSON(blk), Woken: woken}, gesture, true
 }
 
@@ -171,6 +177,7 @@ func (h *Handler) loadBlockJSON(ctx context.Context, actor domain.Actor, threadI
 	if err != nil {
 		return BlockResponse{}, err
 	}
+	httpx.MaskActorIdentitiesForViewer(ctx, h.deps.Reads, actor.UserID, &b.Claim.Writer)
 	blocks := []BlockResponse{BlockToJSON(b)}
 	h.EnrichBlocksWithPreviousVerdicts(ctx, blocks)
 	return blocks[0], nil

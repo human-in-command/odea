@@ -131,6 +131,9 @@ func (s *Service) writeAcceptedProposal(ctx context.Context, proposalID int64, t
 	if t.Operation == "archive" {
 		err = s.stores.BlockPanels.ArchivePanelContents(ctx, t.BlockID, next.ActorAgentID, next.SessionID, next.At)
 	} else {
+		if err := s.markPanelWritten(ctx, t.BlockID); err != nil {
+			return err
+		}
 		err = s.askPanelAgain(ctx, t.BlockID, next.ActorAgentID, next.SessionID, next.At, sentBack)
 	}
 	if err != nil {

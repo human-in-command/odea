@@ -266,6 +266,7 @@ Source: `shared/apiv3/refusals.go`.
 | `document_attachment` | `CodeDocumentAttachment` |
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
+| `panel_taken` | `CodePanelTaken` |
 | `section_too_long` | `CodeSectionTooLong` |
 | `review_started` | `CodeReviewStarted` |
 | `empty_round` | `CodeEmptyRound` |

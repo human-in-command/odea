@@ -108,7 +108,7 @@ func TestGetProposalDetailVisibility(t *testing.T) {
 		DeckThreadPolicies: repo,
 		Proposals:          repo,
 		ProposalAccepts:    repo,
-		BlockPanels:        repo,
+		BlockPanels:        repo, PanelClaims: unclaimedPanels{},
 	}, nil, nil, domain.SecretKeyRing{})
 	svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 		return tid == 10, nil
@@ -143,7 +143,7 @@ func TestRejectAndWithdrawBlockProposal(t *testing.T) {
 		DeckThreadPolicies: repo,
 		Proposals:          repo,
 		ProposalAccepts:    repo,
-		BlockPanels:        repo,
+		BlockPanels:        repo, PanelClaims: unclaimedPanels{},
 	}, nil, clk, domain.SecretKeyRing{})
 
 	_, err := svc.RejectBlockProposal(context.Background(), domain.Actor{Kind: domain.ActorSession, AgentID: 7, UserID: 1}, 10, 9, 7, nil, nil)
@@ -185,7 +185,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
 			ProposalAccepts:    repo,
-			BlockPanels:        repo,
+			BlockPanels:        repo, PanelClaims: unclaimedPanels{},
 		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
@@ -213,7 +213,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
 			ProposalAccepts:    repo,
-			BlockPanels:        repo,
+			BlockPanels:        repo, PanelClaims: unclaimedPanels{},
 		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
@@ -248,7 +248,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
 			ProposalAccepts:    repo,
-			BlockPanels:        repo,
+			BlockPanels:        repo, PanelClaims: unclaimedPanels{},
 		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil
@@ -283,7 +283,7 @@ func TestProposalScopeAndAccessModeGuards(t *testing.T) {
 			DeckThreadPolicies: repo,
 			Proposals:          repo,
 			ProposalAccepts:    repo,
-			BlockPanels:        repo,
+			BlockPanels:        repo, PanelClaims: unclaimedPanels{},
 		}, nil, clk, domain.SecretKeyRing{})
 		svc.SetThreadReadChecker(func(_ context.Context, _ domain.Actor, tid int64) (bool, error) {
 			return tid == 10, nil

@@ -233,6 +233,7 @@ const (
 	CodeDocumentAttachment          RefusalCode = "document_attachment"
 	CodeBlockArchived               RefusalCode = "block_archived"
 	CodeBlockDecided                RefusalCode = "block_decided"
+	CodePanelTaken                  RefusalCode = "panel_taken"
 	CodeSectionTooLong              RefusalCode = "section_too_long"
 	CodeReviewStarted               RefusalCode = "review_started"
 	CodeEmptyRound                  RefusalCode = "empty_round"

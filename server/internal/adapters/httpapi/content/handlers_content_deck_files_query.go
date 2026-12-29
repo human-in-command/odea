@@ -84,6 +84,7 @@ type deckFileRequest struct {
 	after         *int64
 	beside        bool
 	panelID       *int64
+	keep          bool
 }
 
 // parseDeckFileRequest reads and checks the placement and choices of a file
@@ -121,7 +122,7 @@ func parseDeckFileRequest(r *http.Request, deck domain.Deck) (deckFileRequest, e
 			return deckFileRequest{}, ref
 		}
 	}
-	return deckFileRequest{choices: choices, storedChoices: storedChoices, after: afterPtr, beside: beside, panelID: panelID}, nil
+	return deckFileRequest{choices: choices, storedChoices: storedChoices, after: afterPtr, beside: beside, panelID: panelID, keep: r.URL.Query().Get("keep") == "true"}, nil
 }
 
 // queryDeckFileCaption reads the `caption` query parameter of a file deposit:

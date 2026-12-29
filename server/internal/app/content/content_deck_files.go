@@ -32,6 +32,8 @@ type DepositDeckFileInput struct {
 	Beside        bool
 	PanelID       *int64
 	Caption       *string
+	Keep          bool
+	OnOtherWriter func(panel domain.Block)
 }
 
 // DepositDeckFileResult reports where the deposited file landed and which
@@ -148,6 +150,9 @@ func (s *Service) insertDeckFileInTx(ctx context.Context, in DepositDeckFileInpu
 		return DepositDeckFileResult{}, err
 	}
 	if in.PanelID != nil {
+		if err := s.settlePanelWrite(ctx, panelWrite{blockID: blockID, sessionID: in.SessionID, keep: in.Keep, onOtherWriter: in.OnOtherWriter}); err != nil {
+			return DepositDeckFileResult{}, err
+		}
 		if err := s.askPanelAgainForAuthor(ctx, in.Actor, in.Deck.ID, blockID, in.AgentID, in.SessionID, now); err != nil {
 			return DepositDeckFileResult{}, err
 		}

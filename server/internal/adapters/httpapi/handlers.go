@@ -400,7 +400,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		LoadThreadForDeckAction: rt.loadThreadForDeckAction,
 	}
 	if rt.deps.Content != nil {
-		adapter := uiContentAdapter{svc: rt.deps.Content}
+		adapter := uiContentAdapter{svc: rt.deps.Content, reads: rt.reads()}
 		d.Content = adapter
 		d.ContentActions = adapter
 	}
@@ -478,11 +478,13 @@ func (rt *Router) registerObjectActionRoutes() {
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/messages/{message_id}/unhide", rt.messagingHandler.HandleUnhideMessage)
 
 		rt.mux.HandleFunc("GET "+prefix+"/{thread_id}/blocks/{block_id}", rt.contentHandler.HandleGetBlock)
-		rt.mux.HandleFunc("PATCH "+prefix+"/{thread_id}/blocks/{block_id}", rt.contentHandler.HandlePatchBlock)
 
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/archive", rt.contentHandler.HandleArchiveAttachment)
 		rt.mux.HandleFunc("POST "+prefix+"/{thread_id}/attachments/{attachment_id}/restore", rt.contentHandler.HandleRestoreAttachment)
 	}
+
+	rt.mux.HandleFunc("PATCH /api/v3/threads/{thread_id}/blocks/{block_id}", rt.contentHandler.HandlePatchAgentBlock)
+	rt.mux.HandleFunc("PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}", rt.contentHandler.HandlePatchBlock)
 
 	rt.mux.HandleFunc("PUT /api/v3/threads/{thread_id}/access", rt.messagingHandler.HandleSetThreadAccess)
 }

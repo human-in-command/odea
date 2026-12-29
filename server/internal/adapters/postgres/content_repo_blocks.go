@@ -61,12 +61,12 @@ func (r *ContentRepo) CreateBlock(ctx context.Context, block domain.Block, now t
 			deck_id, thread_id, position, round, type, content, attachment_id, caption, status,
 			version, created_by, created_session, created_at,
 			owner_agent, updated_by, updated_session, updated_at, choices, beside, panel_id, recommended,
-			content_key_id, search_marks
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $10, $11, $12, $14, $15, $16, $17, $18, $19)
+			content_key_id, search_marks, announced_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 1, $10, $11, $12, $13, $10, $11, $12, $14, $15, $16, $17, $18, $19, $20)
 		RETURNING id
 	`, block.DeckID, block.ThreadID, pos, round, block.Type, sealedContent, block.AttachmentID, sealedCaption, block.Status,
 		block.CreatedBy, block.CreatedSession, now, block.OwnerAgent, sealedChoices, block.Beside, block.PanelID, block.Recommended,
-		firstKeyID(bk1, bk2, bk3), marks,
+		firstKeyID(bk1, bk2, bk3), marks, block.Claim.AnnouncedAt,
 	).Scan(&id)
 	if err != nil {
 		return domain.Block{}, fmt.Errorf("insert block: %w", err)
@@ -151,6 +151,8 @@ func (r *ContentRepo) GetBlock(ctx context.Context, threadID, blockID int64) (do
 			ua.name, um.name, ua.agent_type, ua.repo,
 			us.code, us.role,
 			att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id,
+			b.writer_session, b.writing_since, b.announced_at, ws.ended_at,
+			wa.name, wm.name, wa.agent_type, wa.repo, ws.code, ws.role, ws.agent_id,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
 			b.beside, b.recommended, b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id
 		FROM blocks b
@@ -165,6 +167,9 @@ func (r *ContentRepo) GetBlock(ctx context.Context, threadID, blockID int64) (do
 		LEFT JOIN machines um ON um.id = ua.machine_id
 		LEFT JOIN sessions us ON us.id = b.updated_session
 		LEFT JOIN attachments att ON att.id = b.attachment_id
+		LEFT JOIN sessions ws ON ws.id = b.writer_session
+		LEFT JOIN agents wa ON wa.id = ws.agent_id
+		LEFT JOIN machines wm ON wm.id = wa.machine_id
 		WHERE b.id = $2
 	`, threadID, blockID), &b, &c, &own)
 	if err != nil {

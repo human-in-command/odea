@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	contentports "odea/server/internal/ports/content"
 )
 
@@ -86,7 +87,7 @@ func TestListBlockVersionsAndGetBlockView(t *testing.T) {
 			HasContents: true,
 		},
 	}
-	svc := NewService(nil, Stores{Threads: repo, Blocks: repo, BlockReads: repo}, nil, nil, domain.SecretKeyRing{})
+	svc := NewService(nil, Stores{Threads: repo, Blocks: repo, BlockReads: repo}, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
 
 	versions, err := svc.ListBlockVersions(context.Background(), 55)
 	if err != nil || len(versions) != 1 || versions[0].Version != 2 {

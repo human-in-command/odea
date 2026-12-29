@@ -5380,6 +5380,88 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/blocks/{block_id}/release:
+    post:
+      operationId: post_threads_thread_id_blocks_block_id_release
+      summary: Give a panel of a document back
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: block_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Block Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PanelClaimBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3BlockResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/blocks/{block_id}/take:
+    post:
+      operationId: post_threads_thread_id_blocks_block_id_take
+      summary: Say the calling session is writing a panel of a document
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: block_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Block Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PanelClaimBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3BlockResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/blocks/{block_id}/move:
     post:
       operationId: post_threads_thread_id_blocks_block_id_move
@@ -21543,6 +21625,14 @@ components:
           type: boolean
           title: Confirm
           default: false
+        to_write:
+          type: boolean
+          title: To Write
+          default: false
+        keep:
+          type: boolean
+          title: Keep
+          default: false
       additionalProperties: false
       type: object
       title: AddBody
@@ -21579,6 +21669,10 @@ components:
             - type: boolean
             - type: 'null'
           title: Beside
+        keep:
+          type: boolean
+          title: Keep
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -21890,6 +21984,15 @@ components:
       additionalProperties: false
       type: object
       title: Apiv3AutoAnswerProjectSettingsRequest
+    PanelClaimBody:
+      properties:
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+      additionalProperties: false
+      type: object
+      title: PanelClaimBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -22785,6 +22888,7 @@ components:
     Apiv3BlockEditedResponse:
       type: object
       required:
+        - announced_at
         - archived
         - archived_at
         - attachment
@@ -22807,6 +22911,7 @@ components:
         - owner
         - panel
         - position
+        - progress
         - recommended
         - remarks
         - round
@@ -22818,7 +22923,13 @@ components:
         - type
         - version
         - warnings
+        - writer
+        - writing_since
       properties:
+        announced_at:
+          type:
+            - string
+            - 'null'
         archived:
           type: boolean
         archived_at:
@@ -22891,6 +23002,15 @@ components:
           type: string
         previous_verdict:
           $ref: '#/components/schemas/Apiv3BlockPreviousVerdict'
+        progress:
+          type:
+            - string
+            - 'null'
+          enum:
+            - to_write
+            - writing
+            - written
+            - null
         recommended:
           type:
             - integer
@@ -22937,6 +23057,14 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3DeckWarning'
+        writer:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3ActorIdentity'
+            - type: 'null'
+        writing_since:
+          type:
+            - string
+            - 'null'
     Apiv3BlockPreviousVerdict:
       type: object
       required:
@@ -22971,6 +23099,7 @@ components:
     Apiv3BlockResponse:
       type: object
       required:
+        - announced_at
         - archived
         - archived_at
         - attachment
@@ -22992,6 +23121,7 @@ components:
         - owner
         - panel
         - position
+        - progress
         - recommended
         - remarks
         - round
@@ -23002,7 +23132,13 @@ components:
         - title
         - type
         - version
+        - writer
+        - writing_since
       properties:
+        announced_at:
+          type:
+            - string
+            - 'null'
         archived:
           type: boolean
         archived_at:
@@ -23073,6 +23209,15 @@ components:
           type: string
         previous_verdict:
           $ref: '#/components/schemas/Apiv3BlockPreviousVerdict'
+        progress:
+          type:
+            - string
+            - 'null'
+          enum:
+            - to_write
+            - writing
+            - written
+            - null
         recommended:
           type:
             - integer
@@ -23113,6 +23258,14 @@ components:
             - text
         version:
           type: integer
+        writer:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3ActorIdentity'
+            - type: 'null'
+        writing_since:
+          type:
+            - string
+            - 'null'
     Apiv3BlockVersionItem:
       type: object
       required:
@@ -25127,6 +25280,7 @@ components:
             - deck_question_not_shown
             - deck_without_question
             - next_version_in_draft
+            - panel_being_written
             - panels_without_recommended
             - panels_without_title
             - questions_without_file

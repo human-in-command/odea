@@ -16,16 +16,19 @@ import (
 // Review deck blocks: detail, addition, status, remarks and proposals.
 
 type AddBlockInput struct {
-	Type         string
-	Content      string
-	AttachmentID *int64
-	Caption      string
-	Choices      []domain.DeckChoice
-	Recommended  *int   // 1-based index of the recommended choice; nil: none
-	Beside       bool   // beside the panel before it, below otherwise
-	Panel        *int64 // the block that opens the panel this one joins; nil: a panel of its own
-	After        *int64
-	Confirm      bool
+	Type          string
+	Content       string
+	AttachmentID  *int64
+	Caption       string
+	Choices       []domain.DeckChoice
+	Recommended   *int   // 1-based index of the recommended choice; nil: none
+	Beside        bool   // beside the panel before it, below otherwise
+	Panel         *int64 // the block that opens the panel this one joins; nil: a panel of its own
+	After         *int64
+	Confirm       bool
+	ToWrite       bool
+	Keep          bool
+	OnOtherWriter func(panel domain.Block)
 }
 
 type AddBlockRemarkInput struct {
@@ -65,6 +68,11 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 	if ref := domain.ValidateRecommended(in.Recommended, choices); ref != nil {
 		return domain.Block{}, ref
 	}
+	if in.ToWrite {
+		if ref := domain.CheckToWrite(blockType, in.Content, in.AttachmentID != nil || in.Caption != "", len(choices) > 0, in.Panel != nil); ref != nil {
+			return domain.Block{}, ref
+		}
+	}
 	if in.Panel != nil {
 		if ref := domain.CheckPanelContent(blockType, len(choices) > 0, in.Beside, in.After != nil); ref != nil {
 			return domain.Block{}, ref
@@ -88,6 +96,7 @@ func (s *Service) AddBlock(ctx context.Context, actor domain.Actor, threadID, de
 	if err := s.decryptBlockAttachment(created.Attachment); err != nil {
 		return domain.Block{}, err
 	}
+	s.stampPanelProgress(&created)
 	return created, nil
 }
 
@@ -116,7 +125,12 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	if err != nil {
 		return domain.Block{}, err
 	}
+	var announced domain.PanelClaim
+	if in.ToWrite {
+		announced.AnnouncedAt = &now
+	}
 	b, err := s.stores.Blocks.CreateBlock(ctx, domain.Block{
+		Claim:          announced,
 		Status:         domain.UndecidedBlockStatus(choices),
 		Choices:        choices,
 		Recommended:    in.Recommended,
@@ -139,6 +153,9 @@ func (s *Service) addBlockInTx(ctx context.Context, actor domain.Actor, threadID
 	}
 	if in.Panel != nil {
 		if err := s.askPanelAgainForAuthor(ctx, actor, deckID, b.ID, agentID, sessionID, now); err != nil {
+			return domain.Block{}, err
+		}
+		if err := s.settlePanelWrite(ctx, panelWrite{blockID: b.ID, sessionID: sessionID, keep: in.Keep, onOtherWriter: in.OnOtherWriter}); err != nil {
 			return domain.Block{}, err
 		}
 	}

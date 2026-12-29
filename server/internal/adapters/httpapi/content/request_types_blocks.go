@@ -14,6 +14,13 @@ type addBlockBody struct {
 	Panel       *int64            `json:"panel" api:"min=1.0"`
 	After       *int64            `json:"after" api:"min=0.0"`
 	Confirm     bool              `json:"confirm" api:"default=false"`
+	ToWrite     bool              `json:"to_write" api:"default=false"`
+	Keep        bool              `json:"keep" api:"default=false"`
+}
+
+type panelClaimBody struct {
+	_       struct{} `api:"name=PanelClaimBody"`
+	Confirm bool     `json:"confirm" api:"default=false"`
 }
 
 type blockStatusBody struct {

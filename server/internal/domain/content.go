@@ -209,6 +209,8 @@ type Block struct {
 	ArchivedBy     *int64
 	Remarks        []BlockRemark
 	OpenProposals  []BlockProposal
+	Claim          PanelClaim
+	Progress       PanelProgress
 }
 
 type BlockVersion struct {

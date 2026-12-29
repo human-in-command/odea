@@ -389,6 +389,7 @@ const (
 	DeckWarningNoPanelTitle         DeckWarningCode = "panels_without_title"
 	DeckWarningQuestionsWithoutFile DeckWarningCode = "questions_without_file"
 	DeckWarningNextVersionInDraft   DeckWarningCode = "next_version_in_draft"
+	DeckWarningPanelBeingWritten    DeckWarningCode = "panel_being_written"
 )
 
 // AllDeckWarningCodes returns every deck warning code.
@@ -396,7 +397,7 @@ func AllDeckWarningCodes() []DeckWarningCode {
 	return []DeckWarningCode{
 		DeckWarningNoQuestion, DeckWarningNoRecommendation,
 		DeckWarningQuestionNotShown, DeckWarningNoPanelTitle, DeckWarningQuestionsWithoutFile,
-		DeckWarningNextVersionInDraft,
+		DeckWarningNextVersionInDraft, DeckWarningPanelBeingWritten,
 	}
 }
 
@@ -405,7 +406,7 @@ func (c DeckWarningCode) Valid() bool {
 	switch c {
 	case DeckWarningNoQuestion, DeckWarningNoRecommendation,
 		DeckWarningQuestionNotShown, DeckWarningNoPanelTitle, DeckWarningQuestionsWithoutFile,
-		DeckWarningNextVersionInDraft:
+		DeckWarningNextVersionInDraft, DeckWarningPanelBeingWritten:
 		return true
 	default:
 		return false

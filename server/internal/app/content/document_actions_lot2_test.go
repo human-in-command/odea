@@ -484,9 +484,9 @@ func TestProposalDecisionsWakeProposerOnlyOnSuccess(t *testing.T) {
 			DeckLifecycle:      reviewVersionStub{state: domain.DeckStateReady, round: 1},
 			DeckThreadPolicies: repo,
 			ProposalAccepts:    repo,
-			BlockPanels:        repo,
-			Warnings:           warn,
-			Breadcrumbs:        warn,
+			BlockPanels:        repo, PanelClaims: unclaimedPanels{},
+			Warnings:    warn,
+			Breadcrumbs: warn,
 		}, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
 
 		_, woken, err := svc.AcceptProposal(context.Background(), otherAccount, 10, 9, 7, nil)
@@ -623,12 +623,12 @@ func TestBlockMutationsWakeAuthorOnlyWhenAllowed(t *testing.T) {
 		}
 		warn := &warningsStubRepo{audience: audience}
 		svc := NewService(&commitTx{}, Stores{
-			Threads:            repo,
-			ThreadAgents:       repo,
-			Blocks:             repo,
-			BlockFeedback:      repo,
-			BlockCorrections:   repo,
-			BlockPanels:        repo,
+			Threads:          repo,
+			ThreadAgents:     repo,
+			Blocks:           repo,
+			BlockFeedback:    repo,
+			BlockCorrections: repo,
+			BlockPanels:      repo, PanelClaims: unclaimedPanels{},
 			Decks:              repo,
 			DeckLifecycle:      reviewVersionStub{state: domain.DeckStateReady, round: 1},
 			DeckThreadPolicies: repo,

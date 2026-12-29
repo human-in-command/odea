@@ -80,7 +80,29 @@ func BlockToJSON(b domain.Block) BlockResponse {
 		s := b.ArchivedAt.UTC().Format(time.RFC3339Nano)
 		archivedAt = &s
 	}
+	var (
+		progress     *domain.PanelProgress
+		writer       *apiv3.ActorIdentity
+		writingSince *string
+		announcedAt  *string
+	)
+	if b.Progress != "" {
+		progress = &b.Progress
+	}
+	if b.Progress == apiv3.PanelWriting {
+		w := httpx.ActorIdentityToJSON(b.Claim.Writer)
+		since := b.Claim.Since.UTC().Format(time.RFC3339Nano)
+		writer, writingSince = &w, &since
+	}
+	if b.Claim.AnnouncedAt != nil {
+		at := b.Claim.AnnouncedAt.UTC().Format(time.RFC3339Nano)
+		announcedAt = &at
+	}
 	return BlockResponse{
+		Progress:      progress,
+		Writer:        writer,
+		WritingSince:  writingSince,
+		AnnouncedAt:   announcedAt,
 		ID:            b.ID,
 		DocumentID:    b.DeckID,
 		DeckID:        b.DeckID,

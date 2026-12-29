@@ -55,6 +55,7 @@ type RemarkResponse struct {
 // previous_content and previous_verdict are set afterwards when a superseded
 // version exists. secret_like is always empty.
 type BlockResponse struct {
+	AnnouncedAt     *string               `json:"announced_at"`
 	Archived        bool                  `json:"archived"`
 	ArchivedAt      *string               `json:"archived_at"`
 	Attachment      *BlockAttachment      `json:"attachment"`
@@ -78,6 +79,7 @@ type BlockResponse struct {
 	Position        int                   `json:"position"`
 	PreviousContent *string               `json:"previous_content,omitempty"`
 	PreviousVerdict *BlockPreviousVerdict `json:"previous_verdict,omitempty"`
+	Progress        *PanelProgress        `json:"progress"`
 	// Recommended is the 1-based index of the choice the author recommends; null when none.
 	Recommended *int             `json:"recommended"`
 	Remarks     []RemarkResponse `json:"remarks"`
@@ -85,11 +87,13 @@ type BlockResponse struct {
 	SecretLike  []string         `json:"secret_like"`
 	Section     *int64           `json:"section"`
 	// exception: block status is a deck-authored choice key (open list), not a closed list.
-	Status   *string   `json:"status"`
-	ThreadID int64     `json:"thread_id"`
-	Title    *string   `json:"title"`
-	Type     BlockType `json:"type"`
-	Version  int       `json:"version"`
+	Status       *string        `json:"status"`
+	ThreadID     int64          `json:"thread_id"`
+	Title        *string        `json:"title"`
+	Type         BlockType      `json:"type"`
+	Version      int            `json:"version"`
+	Writer       *ActorIdentity `json:"writer"`
+	WritingSince *string        `json:"writing_since"`
 }
 
 // BlockVersionItem is one version in a block's history. attachment and piece_id

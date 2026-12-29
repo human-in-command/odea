@@ -57,6 +57,7 @@ func (h *Handler) handleUIDeckVerdicts(w http.ResponseWriter, r *http.Request) {
 	}
 	out := deckVerdictsResponse{Blocks: make([]BlockResponse, len(blocks))}
 	for i, b := range blocks {
+		httpx.MaskActorIdentitiesForViewer(r.Context(), h.deps.Reads, actor.UserID, &b.Claim.Writer)
 		out.Blocks[i] = BlockToJSON(b)
 	}
 	out.Reader = h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: deckID, round: round})

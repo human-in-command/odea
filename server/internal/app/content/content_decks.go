@@ -226,6 +226,9 @@ func (s *Service) enrichDeckForActor(ctx context.Context, actor domain.Actor, th
 		deck.Blocks[i].Remarks = domain.FilterDeckRemarksByReadableThreads(deck.Blocks[i].Remarks, readable)
 		deck.Blocks[i].OpenProposals = domain.FilterBlockProposalsByReadableThreads(deck.Blocks[i].OpenProposals, readable)
 	}
+	for i := range deck.Blocks {
+		s.stampPanelProgress(&deck.Blocks[i])
+	}
 	return s.decryptDeckBlocks(deck)
 }
 
@@ -441,6 +444,7 @@ func (s *Service) GetBlockDetail(ctx context.Context, actor domain.Actor, thread
 	if err := s.decryptBlockAttachment(b.Attachment); err != nil {
 		return domain.Block{}, err
 	}
+	s.stampPanelProgress(&b)
 	return b, nil
 }
 

@@ -53,5 +53,7 @@ func (s *Service) GetBlockView(ctx context.Context, actor domain.Actor, threadID
 	b.Remarks = detail.Remarks
 	b.OpenProposals = detail.OpenProposals
 	b.Attachment = detail.Attachment
+	b.Claim = detail.Claim
+	b.Progress = detail.Progress
 	return b, nil
 }

@@ -92,6 +92,7 @@ func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	var writerWarnings []domain.DeckWarning
 	placed, err := h.deps.Content.AddDeckFile(r.Context(), contentapp.AddDeckFileInput{
 		Upload:  uploadIn,
 		Publish: h.publishSystemLine,
@@ -109,6 +110,9 @@ func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 			Beside:        req.beside,
 			PanelID:       req.panelID,
 			Caption:       caption,
+			Keep:          req.keep,
+
+			OnOtherWriter: h.collectWriterWarning(r.Context(), actor, &writerWarnings),
 		},
 	})
 	if err != nil {
@@ -128,6 +132,6 @@ func (h *Handler) handleDepositDeckFile(w http.ResponseWriter, r *http.Request) 
 	}
 	resp := deckFileToJSON(blkJSON, placed.Round, placed.MsgID, placed.Grouped)
 	resp.HumanSeesChangeNow = seesNow
-	resp.Warnings = warnings
+	resp.Warnings = append(warnings, writerWarnings...)
 	httpx.WriteJSON(w, http.StatusCreated, resp)
 }

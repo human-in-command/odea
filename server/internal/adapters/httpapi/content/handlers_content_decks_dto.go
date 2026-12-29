@@ -19,7 +19,7 @@ func (h *Handler) maskDeckForViewer(ctx context.Context, viewerUserID int64, d *
 	}
 	for i := range d.Blocks {
 		b := &d.Blocks[i]
-		ptrs = append(ptrs, &b.Author, &b.Owner, &b.UpdatedByActor)
+		ptrs = append(ptrs, &b.Author, &b.Owner, &b.UpdatedByActor, &b.Claim.Writer)
 		for j := range b.Remarks {
 			ptrs = append(ptrs, &b.Remarks[j].Author)
 		}
@@ -185,6 +185,9 @@ type deckAccessModeResponse = apiv3.DeckAccessModeResponse
 
 // deckResponse is the deck wire shape with its computed turn, as the caller reads it.
 func (h *Handler) deckResponse(ctx context.Context, actor domain.Actor, threadID int64, d domain.Deck, includeBlocks bool) (DeckResponse, error) {
+	for i := range d.Blocks {
+		httpx.MaskActorIdentitiesForViewer(ctx, h.deps.Reads, actor.UserID, &d.Blocks[i].Claim.Writer)
+	}
 	out := DeckToJSON(d, includeBlocks)
 	turn, err := h.deps.Content.DeckTurn(ctx, actor, threadID, d, includeBlocks)
 	if err != nil {

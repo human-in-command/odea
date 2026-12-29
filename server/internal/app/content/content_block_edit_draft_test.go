@@ -40,7 +40,7 @@ func (r *draftEditStub) ReopenBlockPanel(_ context.Context, panelID int64, _ *st
 
 func editInTheNextDraft(t *testing.T, repo *draftEditStub, status *string) {
 	t.Helper()
-	svc := &Service{stores: Stores{DeckLifecycle: draftLifecycleStub{}, BlockEditWrites: repo, BlockPanels: repo}}
+	svc := &Service{stores: Stores{DeckLifecycle: draftLifecycleStub{}, BlockEditWrites: repo, BlockPanels: repo, PanelClaims: unclaimedPanels{}}}
 	err := svc.writeBlockEdit(context.Background(), blockEditWrite{
 		actor:   domain.Actor{Kind: domain.ActorSession},
 		row:     contentports.BlockEditRow{DeckState: string(domain.DeckStateDraft), DeckRound: 2, Status: status},

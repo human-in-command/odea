@@ -22,6 +22,7 @@ type blockNullableColumns struct {
 	attThreadID                                                           *int64
 	attName, attCT, attKeyID                                              *string
 	attSize                                                               *int64
+	claim                                                                 panelClaimColumns
 }
 
 // scanTargets returns the scan destinations of the nullable columns, in order.
@@ -31,6 +32,8 @@ func (c *blockNullableColumns) scanTargets() []any {
 		&c.ownerName, &c.ownerMachine, &c.ownerType, &c.ownerRepo,
 		&c.updName, &c.updMachine, &c.updType, &c.updRepo, &c.updSessionCode, &c.updSessionRole,
 		&c.attID, &c.attThreadID, &c.attName, &c.attCT, &c.attSize, &c.attKeyID,
+		&c.claim.sessionID, &c.claim.since, &c.claim.announcedAt, &c.claim.endedAt,
+		&c.claim.name, &c.claim.machine, &c.claim.agentType, &c.claim.repo, &c.claim.code, &c.claim.role, &c.claim.agentID,
 	}
 }
 
@@ -103,6 +106,7 @@ func hydrateBlockActors(b *domain.Block, c blockNullableColumns) {
 	}
 	hydrateBlockUpdater(b, c)
 	hydrateBlockAttachment(b, c)
+	b.Claim = c.claim.claim()
 }
 
 // hydrateBlockUpdater fills the block's last updater, falling back to the author.
@@ -177,6 +181,8 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 			ua.name, um.name, ua.agent_type, ua.repo,
 			us.code, us.role,
 			att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id,
+			b.writer_session, b.writing_since, b.announced_at, ws.ended_at,
+			wa.name, wm.name, wa.agent_type, wa.repo, ws.code, ws.role, ws.agent_id,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
 			b.beside, b.recommended, b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id
 		FROM blocks b
@@ -190,6 +196,9 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 		LEFT JOIN machines um ON um.id = ua.machine_id
 		LEFT JOIN sessions us ON us.id = b.updated_session
 		LEFT JOIN attachments att ON att.id = b.attachment_id
+		LEFT JOIN sessions ws ON ws.id = b.writer_session
+		LEFT JOIN agents wa ON wa.id = ws.agent_id
+		LEFT JOIN machines wm ON wm.id = wa.machine_id
 		WHERE b.deck_id = $1
 		  AND ($2::boolean OR b.archived_at IS NULL)
 		ORDER BY b.position ASC, b.id ASC

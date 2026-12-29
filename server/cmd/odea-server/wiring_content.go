@@ -23,6 +23,7 @@ func newContentService(clk ports.Clock, repos repositories, st stores) *contenta
 		BlockReads:         repos.content,
 		BlockMoves:         repos.content,
 		BlockPanels:        repos.content,
+		PanelClaims:        repos.content,
 		BlockArchives:      repos.content,
 		BlockCorrections:   repos.content,
 		ProposalAccepts:    repos.content,

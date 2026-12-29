@@ -31,6 +31,8 @@ type EditBlockInput struct {
 	RecommendedSet bool
 	Recommended    *int
 	DecodeChoices  DecodeBlockChoicesFunc
+	Keep           bool
+	OnOtherWriter  func(panel domain.Block)
 }
 
 func (in EditBlockInput) onlyPlaces() bool {
@@ -92,8 +94,13 @@ func (s *Service) EditBlock(ctx context.Context, actor domain.Actor, in EditBloc
 		if err := editedBlockRecommended(&row, in, choices); err != nil {
 			return err
 		}
-		return s.writeBlockEdit(txCtx, blockEditWrite{
+		if err := s.writeBlockEdit(txCtx, blockEditWrite{
 			actor: actor, row: row, deckID: deckID, fields: fields, choices: choices, in: in, now: now,
+		}); err != nil {
+			return err
+		}
+		return s.settlePanelWrite(txCtx, panelWrite{
+			blockID: in.BlockID, sessionID: in.SessionID, keep: in.Keep, onOtherWriter: in.OnOtherWriter,
 		})
 	})
 	if err != nil || !changed {

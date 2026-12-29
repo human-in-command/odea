@@ -64,6 +64,7 @@ func (s *Service) SetBlockStatus(ctx context.Context, actor domain.Actor, thread
 	if err := s.decryptBlockAttachment(updated.Attachment); err != nil {
 		return domain.Block{}, nil, err
 	}
+	s.stampPanelProgress(&updated)
 	woken := []string{}
 	if !reviewing {
 		statusLabel := ""
@@ -143,6 +144,7 @@ func (s *Service) SetBlockVerdicts(ctx context.Context, actor domain.Actor, thre
 		if err := s.decryptBlockAttachment(updated[i].Attachment); err != nil {
 			return nil, err
 		}
+		s.stampPanelProgress(&updated[i])
 	}
 	return updated, nil
 }

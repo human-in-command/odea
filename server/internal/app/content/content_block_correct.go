@@ -110,6 +110,9 @@ func (s *Service) writeCorrection(ctx context.Context, run correctionRun, st con
 	if run.operation == "archive" {
 		return s.stores.BlockPanels.ArchivePanelContents(ctx, run.blockID, run.humanAgentID, nil, run.now)
 	}
+	if err := s.markPanelWritten(ctx, run.blockID); err != nil {
+		return err
+	}
 	return s.askPanelAgain(ctx, run.blockID, run.humanAgentID, nil, run.now, sentBack)
 }
 

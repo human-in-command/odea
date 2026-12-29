@@ -377,6 +377,7 @@ export interface Apiv3BlockCreatedResponse {
 
 /** Go: odea/shared/apiv3.BlockEditedResponse */
 export interface Apiv3BlockEditedResponse {
+  announced_at: string | null;
   archived: boolean;
   archived_at: string | null;
   attachment: Apiv3BlockAttachment | null;
@@ -400,6 +401,7 @@ export interface Apiv3BlockEditedResponse {
   position: number;
   previous_content?: string;
   previous_verdict?: Apiv3BlockPreviousVerdict;
+  progress: Apiv3PanelProgress | null;
   recommended: number | null;
   remarks: Apiv3RemarkResponse[] | null;
   round: number;
@@ -410,6 +412,8 @@ export interface Apiv3BlockEditedResponse {
   title: string | null;
   type: Apiv3BlockType;
   version: number;
+  writer: Apiv3ActorIdentity | null;
+  writing_since: string | null;
   human_sees_change_now: boolean;
   warnings: Apiv3DeckWarning[] | null;
 }
@@ -431,6 +435,7 @@ export interface Apiv3BlockRemarkCreatedResponse {
 
 /** Go: odea/shared/apiv3.BlockResponse */
 export interface Apiv3BlockResponse {
+  announced_at: string | null;
   archived: boolean;
   archived_at: string | null;
   attachment: Apiv3BlockAttachment | null;
@@ -454,6 +459,7 @@ export interface Apiv3BlockResponse {
   position: number;
   previous_content?: string;
   previous_verdict?: Apiv3BlockPreviousVerdict;
+  progress: Apiv3PanelProgress | null;
   recommended: number | null;
   remarks: Apiv3RemarkResponse[] | null;
   round: number;
@@ -464,6 +470,8 @@ export interface Apiv3BlockResponse {
   title: string | null;
   type: Apiv3BlockType;
   version: number;
+  writer: Apiv3ActorIdentity | null;
+  writing_since: string | null;
 }
 
 /** Go: odea/shared/apiv3.BlockType */
@@ -1188,7 +1196,7 @@ export interface Apiv3DeckWarning {
 }
 
 /** Go: odea/shared/apiv3.DeckWarningCode */
-export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
+export type Apiv3DeckWarningCode = 'deck_question_not_shown' | 'deck_without_question' | 'next_version_in_draft' | 'panel_being_written' | 'panels_without_recommended' | 'panels_without_title' | 'questions_without_file';
 
 /** Go: odea/shared/apiv3.DeckWarningPanel */
 export interface Apiv3DeckWarningPanel {
@@ -2620,6 +2628,9 @@ export interface Apiv3OwnerlessScope {
   processes: number;
   main_process: string;
 }
+
+/** Go: odea/shared/apiv3.PanelProgress */
+export type Apiv3PanelProgress = 'to_write' | 'writing' | 'written';
 
 /** Go: odea/shared/apiv3.Participant */
 export interface Apiv3Participant {
@@ -11621,9 +11632,11 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/release': Apiv3BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/status': Apiv3BlockChangedResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/take': Apiv3BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict': Apiv3BlockChangedResponse;
   'POST /api/v3/threads/{thread_id}/close': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/decisions': Apiv3DecisionCreatedResponse;

@@ -97,7 +97,7 @@ func deliveredDeck() contentports.DeckLifecycleRepository {
 
 func panelService(repo *panelStub) *Service {
 	return NewService(&deckInsertStubTx{}, Stores{
-		DeckLifecycle: deliveredDeck(), BlockPanels: repo, BlockArchives: repo, Blocks: repo, Decks: repo,
+		DeckLifecycle: deliveredDeck(), BlockPanels: repo, PanelClaims: unclaimedPanels{}, BlockArchives: repo, Blocks: repo, Decks: repo,
 		DeckThreadLinks: repo, DeckThreadPolicies: repo, ThreadAgents: repo, DeckMetadata: repo,
 		Threads: personalThreads{ownerUserID: 1},
 	}, nil, ports.NewFakeClock(time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)), domain.SecretKeyRing{})
