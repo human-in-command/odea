@@ -12,7 +12,7 @@ import {
 } from './network-scene.ts';
 import { recentMin, relayedText } from './network-facts.ts';
 import { humLabel } from './network-names.ts';
-import { noteRead, resumeScene, sceneHidden } from './network-bundle.ts';
+import { clearReturnVeil, noteRead, resumeScene, sceneHidden } from './network-bundle.ts';
 import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
 import { hoverHighlight, onNodeHover } from './network-pointer.ts';
 import { keepHead } from './network-city-heads.ts';
@@ -226,11 +226,12 @@ document.addEventListener('visibilitychange', () => {
     if (takeNetworkCatchUp(hiddenState, {
       isBackground: networkBackground(), networkActive: current === 'reseau', visibleAtMs,
     })) loadNetwork();
+    else clearReturnVeil('no_refresh');
   }, 0);
 });
 
 export async function loadNetwork(opts?: ReadOptions) {
-  if (planNetworkLoad(hiddenState, networkBackground(), Date.now()) === 'defer') return;
+  if (planNetworkLoad(hiddenState, networkBackground(), Date.now()) === 'defer') { clearReturnVeil('no_refresh'); return; }
   if (current === 'reseau' && !sceneHidden()) beginNetworkOpen();
   const seq = ++seqClean;
   initOvPeriods();
@@ -240,6 +241,7 @@ export async function loadNetwork(opts?: ReadOptions) {
     ov = await api('GET', `/api/v3/ui/overview?window_h=${getWindowHours()}`, undefined, opts);
   } catch (err) {
     const e = err as { status?: number; body?: { error?: string; why?: string }; message?: string };
+    if (seq === seqClean) clearReturnVeil('failed');
     if (e.status === 401 || seq !== seqClean) return;
     if (missedTick(e)) return;
     noteOvFresh(e);
@@ -306,7 +308,7 @@ export function renderNetwork() {
     renderMonitor(w, monitorCtx);
   }
   $('#ov-grid').classList.toggle('phone-scene', !sceneHidden());
-  if (sceneHidden()) leaveNetworkOpen();
+  if (sceneHidden()) { leaveNetworkOpen(); clearReturnVeil('blocked'); }
   if (!sceneHidden()) updateGraph(ov);
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }

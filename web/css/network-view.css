@@ -35,6 +35,22 @@
 .graph-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden; isolation: isolate;
   background: radial-gradient(ellipse at 50% 42%, rgba(var(--accent-rgb),.05), transparent 62%), var(--bg); }
 .scene-host { position: absolute; inset: 0; }
+.graph-wrap:not(.rendered-partition) .scene-host,
+.graph-wrap:not(.rendered-partition) .glabels {
+  transition: opacity .2s ease-out;
+}
+.graph-wrap.return-veiled:not(.rendered-partition) .scene-host,
+.graph-wrap.return-veiled:not(.rendered-partition) .glabels {
+  opacity: 0;
+  transition: none;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .graph-wrap:not(.rendered-partition) .scene-host,
+  .graph-wrap:not(.rendered-partition) .glabels {
+    transition: none;
+  }
+}
 
 .gtip {
   position: absolute; z-index: 6; pointer-events: none; max-width: 330px;

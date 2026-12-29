@@ -1,5 +1,5 @@
 
-import { bundle3d, webglOk, whenBundle3d } from './network-bundle.ts';
+import { bundle3d, clearReturnVeil, revealReturnVeil, webglOk, whenBundle3d } from './network-bundle.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
 import { leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
 import { current } from '../shell/state.ts';
@@ -73,21 +73,22 @@ export { noteOverviewMode } from './network-update-read.ts';
 
 export function updateGraph(rawOv: NetworkOverview) {
   ensureToolbar((name: string) => applyRendered(name, replayDeferred));
-  if (rendered().partition) { leaveNetworkOpen(); showPartition(rawOv.window); return; }
+  if (rendered().partition) { leaveNetworkOpen(); clearReturnVeil('blocked'); showPartition(rawOv.window); return; }
   // Delay scene init cleanly while lazy 3D bundle loads; panels remain usable.
   if (g.ok === null) {
     if (!webglOk()) g.ok = false;
-    else if (bundle3d !== 'pret') { whenBundle3d(renderAgain); return; }
+    else if (bundle3d !== 'pret') { clearReturnVeil('blocked'); whenBundle3d(renderAgain); return; }
     else g.ok = true;
   }
   if (!g.ok) {
     leaveNetworkOpen();
+    clearReturnVeil('blocked');
     onRetry('refused', drawAgain);
     recovery.send('refuse');
     return;
   }
   markNetworkOpenStep('library_ready');
-  if (!g.G) { initGraph(replayDeferred); if (!g.G) return; }
+  if (!g.G) { initGraph(replayDeferred); if (!g.G) { clearReturnVeil('blocked'); return; } }
   markNetworkOpenStep('scene_created');
 
   const C = noteContext(rawOv);
@@ -129,6 +130,7 @@ export function updateGraph(rawOv: NetworkOverview) {
   if (fadeAgain) highlight(g.hlNode);
   resumeElectrons();
   g.stepFrom = replayCut() === null ? null : rawOv;
+  revealReturnVeil();
 }
 
 function steppable(rawOv: NetworkOverview): boolean {

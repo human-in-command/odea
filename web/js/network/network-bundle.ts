@@ -4,6 +4,8 @@ import { graph as sharedGraph } from './network-graph.ts';
 import { rendered } from './network-renders.ts';
 import { beginNetworkOpen, leaveNetworkOpen } from './network-open-telemetry.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
+import { createReturnVeil } from './network-hidden-pure.ts';
+import type { ReturnVeilState } from './network-hidden-pure.ts';
 import type { createSceneLoop } from './network-scene-state-pure.ts';
 
 export interface BundleGraph {
@@ -23,6 +25,56 @@ let requests = 0;
 
 export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().partition;
 
+let revealFrame = 0;
+let revealSeq = 0;
+
+function cancelRevealFrame() {
+  if (revealFrame && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(revealFrame);
+  revealFrame = 0;
+}
+
+function paintReturnVeil(state: ReturnVeilState) {
+  revealSeq += 1;
+  cancelRevealFrame();
+  const wrap = document.getElementById('graph-wrap');
+  if (wrap) wrap.classList.toggle('return-veiled', state === 'veiled');
+}
+
+const returnVeil = createReturnVeil({
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  clearTimeout: (id) => clearTimeout(id as number),
+  onChange: paintReturnVeil,
+});
+
+function isReturnVeilBlocked(): boolean {
+  const wrap = document.getElementById('graph-wrap');
+  return !!rendered().partition
+    || sceneHidden()
+    || graph.ok === false
+    || !!(wrap && wrap.querySelector('.scene-notice'));
+}
+
+export function clearReturnVeil(reason: 'no_refresh' | 'failed' | 'blocked' | 'updated' = 'blocked') {
+  returnVeil.send(reason);
+}
+
+export function revealReturnVeil() {
+  if (returnVeil.state() !== 'veiled') {
+    returnVeil.send('updated');
+    return;
+  }
+  if (revealFrame) return;
+  if (typeof requestAnimationFrame !== 'function') {
+    returnVeil.send('updated');
+    return;
+  }
+  const seq = revealSeq;
+  revealFrame = requestAnimationFrame(() => {
+    revealFrame = 0;
+    if (seq === revealSeq) returnVeil.send('updated');
+  });
+}
+
 function requestBundle3d() {
   bundle3d = 'chargement';
   const s = document.createElement('script');
@@ -36,6 +88,7 @@ function requestBundle3d() {
       s.remove();
       leaveNetworkOpen();
       recovery.send('fail');
+      clearReturnVeil('blocked');
       return;
     }
     bundle3d = 'pret';
@@ -71,6 +124,7 @@ export function whenBundle3d(cb: () => void) {
 }
 
 export function restScene() {
+  returnVeil.send('leave', { hasScene: !!graph.G, blocked: isReturnVeilBlocked() });
   if (graph.G) graph.away = { read: false };
   if (graph.boucle) graph.boucle.arreter();
   if (graph.G) graph.G.pauseAnimation();
@@ -86,6 +140,7 @@ export function resumeScene() {
     restScene();
     return;
   }
+  returnVeil.send('return', { hasScene: !!graph.G, blocked: isReturnVeilBlocked() });
   if (!sceneHidden()) beginNetworkOpen();
   if (graph.ok === false) {
     recovery.send('retry');
