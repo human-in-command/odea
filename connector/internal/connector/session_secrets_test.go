@@ -70,7 +70,7 @@ func TestConnectorSendsSessionSecretAndTouchesOnUse(t *testing.T) {
 	c.Secrets = store
 
 	now = now.Add(10 * 24 * time.Hour)
-	if _, err := c.Call("GET", "/api/v3/threads", nil, time.Second, 42); err != nil {
+	if _, err := c.CallRaw("GET", "/api/v3/threads", nil, time.Second, 42); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Download("/api/v3/files/1", time.Second, 42, 1024); err != nil {
@@ -79,7 +79,7 @@ func TestConnectorSendsSessionSecretAndTouchesOnUse(t *testing.T) {
 	if _, err := c.Deposit("/api/v3/files", []byte("data"), "application/octet-stream", time.Second, 42); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Call("GET", "/api/v3/connector/config", nil, time.Second, 0); err != nil {
+	if _, err := c.CallRaw("GET", "/api/v3/connector/config", nil, time.Second, 0); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Download("/api/v3/connector/blob", time.Second, 0, 1024); err != nil {
@@ -88,7 +88,7 @@ func TestConnectorSendsSessionSecretAndTouchesOnUse(t *testing.T) {
 	if _, err := c.Deposit("/api/v3/connector/blob", []byte("data"), "application/octet-stream", time.Second, 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Call("GET", "/api/v3/threads", nil, time.Second, 99); err != nil {
+	if _, err := c.CallRaw("GET", "/api/v3/threads", nil, time.Second, 99); err != nil {
 		t.Fatal(err)
 	}
 
@@ -211,7 +211,7 @@ func TestUnreadableSecretsFileNeverStopsConnectorOrLeaksContent(t *testing.T) {
 	})
 	c.Secrets = store
 
-	if _, err := c.Call("GET", "/api/v3/threads", nil, time.Second, 42); err != nil {
+	if _, err := c.CallRaw("GET", "/api/v3/threads", nil, time.Second, 42); err != nil {
 		t.Fatalf("call failed on unreadable secrets file: %v", err)
 	}
 	c.PurgeSessionSecrets()
@@ -242,7 +242,7 @@ func TestSessionSecret401RefusalsDoNotWakeUpdateLoop(t *testing.T) {
 	for _, refusalCode := range []apiv3.RefusalCode{apiv3.CodeSessionSecretRequired, apiv3.CodeSessionSecretInvalid} {
 		code = string(refusalCode)
 		for i := 0; i < AuthRefusedBeforeCheck; i++ {
-			_, _ = c.Call("GET", "/api/v3/threads", nil, time.Second, 42)
+			_, _ = c.CallRaw("GET", "/api/v3/threads", nil, time.Second, 42)
 		}
 		select {
 		case <-c.UpdateWakeup():

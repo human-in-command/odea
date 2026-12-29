@@ -61,7 +61,7 @@ func TestHeadersWithoutServer(t *testing.T) {
 	f := &fake{}
 	c := New("http://odea.invalid:7820/", "jeton-de-test")
 	c.Http = &http.Client{Transport: f}
-	if _, err := c.Do("POST", "/v2/x", struct {
+	if _, err := c.Raw("POST", "/v2/x", struct {
 		A string `json:"a"`
 	}{"<b>"}, "62"); err != nil {
 		t.Fatal(err)
@@ -72,25 +72,8 @@ func TestHeadersWithoutServer(t *testing.T) {
 		t.Errorf("%s %v", f.seen.URL, h)
 	}
 	f.seen = nil
-	if _, err := c.Do("GET", "/v2/y", nil, ""); err != nil || f.seen.Header.Get("X-Odea-Session") != "" || f.seen.Header.Get("Content-Type") != "" {
+	if _, err := c.Raw("GET", "/v2/y", nil, ""); err != nil || f.seen.Header.Get("X-Odea-Session") != "" || f.seen.Header.Get("Content-Type") != "" {
 		t.Errorf("%v %v", err, f.seen.Header)
-	}
-}
-
-func TestDoRawMatchesDo(t *testing.T) {
-	f := &fake{}
-	c := New("http://odea.invalid:7820/", "jeton-de-test")
-	c.Ordered = true
-	c.Http = &http.Client{Transport: f}
-	raw, v, err := c.DoRaw("GET", "/api/v3/connector/sessions", nil, "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(raw) != `{"ok": true}` {
-		t.Fatalf("raw = %q, want %q", raw, `{"ok": true}`)
-	}
-	if v == nil {
-		t.Fatal("expected decoded value alongside raw bytes")
 	}
 }
 

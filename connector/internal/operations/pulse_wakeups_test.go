@@ -51,11 +51,10 @@ func TestPulseScheduledWakeupsFormatting(t *testing.T) {
 				),
 			},
 		)
-		ops := NewOnes(func(method, path string, body any) (any, error) {
+		ops := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			gotPath = path
 			return payload, nil
-		}, &local.Identification{SessionID: 1}, nil)
-		ops.raw = rawOf(ops.call)
+		}), &local.Identification{SessionID: 1}, nil)
 
 		out, err := ops.pulse(A{"thread": grammar.Int64(12)}, nil)
 		if err != nil {
@@ -82,10 +81,9 @@ func TestPulseScheduledWakeupsFormatting(t *testing.T) {
 
 	t.Run("omits Wake-ups section when no scheduled wakeups are active", func(t *testing.T) {
 		payload := pyjson.O("trees", []any{})
-		ops := NewOnes(func(method, path string, body any) (any, error) {
+		ops := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			return payload, nil
-		}, &local.Identification{SessionID: 1}, nil)
-		ops.raw = rawOf(ops.call)
+		}), &local.Identification{SessionID: 1}, nil)
 		out, err := ops.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)

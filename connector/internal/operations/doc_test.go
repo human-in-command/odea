@@ -97,26 +97,12 @@ func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *
 	}
 	sv := &Service{
 		Grammar: g,
-		API: func(m, path string, body any, session int64) (any, error) {
-			sess := ""
-			if session != 0 {
-				sess = fmt.Sprint(session)
-			}
-			return newClient("").Do(m, path, body, sess)
-		},
-		APIRaw: func(alias, m, path string, body any, session int64) (json.RawMessage, error) {
+		API: func(alias, m, path string, body any, session int64) (json.RawMessage, error) {
 			sess := ""
 			if session != 0 {
 				sess = fmt.Sprint(session)
 			}
 			return newClient(alias).Raw(m, path, body, sess)
-		},
-		APIWithAlias: func(alias, m, path string, body any, session int64) (any, error) {
-			sess := ""
-			if session != 0 {
-				sess = fmt.Sprint(session)
-			}
-			return newClient(alias).Do(m, path, body, sess)
 		},
 		Deposit: func(path string, data []byte, session int64) (any, error) {
 			return newClient("").Deposit(path, fmt.Sprint(session), data, RepositoryType)
@@ -636,7 +622,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 		return jsonResp(404, json.RawMessage(`{"error":"not_found"}`))
 	})
 
-	gDirect := NewOnes(func(method, path string, body any) (any, error) {
+	gDirect := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 		raw, _ := json.Marshal(body)
 		var parsed wireBody
 		_ = json.Unmarshal(raw, &parsed)
@@ -654,8 +640,7 @@ func TestTypedRequestBodyPresence(t *testing.T) {
 		default:
 			return apiv3.DocumentResponse{ID: 7, Title: "Note"}, nil
 		}
-	}, &local.Identification{SessionID: 42}, nil)
-	gDirect.raw = rawOf(gDirect.call)
+	}), &local.Identification{SessionID: 42}, nil)
 	if _, err := gDirect.deposit(A{"thread": grammar.Str("42"), "title": grammar.Str("Note")}, nil); err != nil {
 		t.Fatalf("deposit failed: %v", err)
 	}

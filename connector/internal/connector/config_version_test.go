@@ -66,7 +66,7 @@ func TestConfigVersionParityAndComparison(t *testing.T) {
 
 	t.Run("extra_keys_ignored_cleanly_in_config_and_actions", func(t *testing.T) {
 		cfgRaw := []byte(`{"machine":"sentinel","version":"11","tools":{"claude-code":"confirmed"},"future_nested":{"a":1},"extra_flag":true}`)
-		choices, name, ver, _ := decodeConnectorConfig(cfgRaw, nil)
+		choices, name, ver, _ := decodeConnectorConfig(cfgRaw)
 		if name != "sentinel" || choices["tools"]["claude-code"] != "confirmed" {
 			t.Fatalf("unexpected decodeConnectorConfig result: name=%q choices=%v", name, choices)
 		}

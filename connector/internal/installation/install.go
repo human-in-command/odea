@@ -150,7 +150,7 @@ func Install(o Options) int {
 	in.token = token
 	if cfg != nil {
 		in.name = cfg.Machine
-		in.choices = connector.ReadChoices(&cfg.ConnectorConfigResponse)
+		in.choices = connector.ReadChoices(cfg.ConnectorConfigResponse)
 		if key := strings.TrimSpace(cfg.PublicationKey); key != "" {
 			in.publicationKey = key
 		}

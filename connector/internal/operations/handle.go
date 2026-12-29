@@ -29,8 +29,9 @@ const (
 	CallS           = 30 * time.Second // timeout of a call to Odea
 )
 
-// APICall: Odea's API with the machine's token; `session`: 0 for none.
-type APICall func(method, path string, body any, session int64) (any, error)
+// APICall: Odea's API with the machine's token, the answer as received;
+// `alias`: the retired command name used, `session`: 0 for none.
+type APICall func(alias, method, path string, body any, session int64) (json.RawMessage, error)
 
 // Signal: a hook shim signal (`start`, `off`…), (raw JSON signal, peer pid) →
 // the raw JSON response.
@@ -39,14 +40,11 @@ type Signal func(signal json.RawMessage, pid int, aPID bool) ([]byte, error)
 // Service: what the handling of a command needs (formerly the fields of
 // `ServeurLocal`).
 type Service struct {
-	API APICall
-	// APIWithAlias: like API, passing the legacy alias name for X-Odea-Alias.
-	APIWithAlias func(alias, method, path string, body any, session int64) (any, error)
-	APIRaw       func(alias, method, path string, body any, session int64) (json.RawMessage, error)
-	Machine      contract.Machine
-	Tools        []contract.Tool
-	Grammar      *grammar.Grammar
-	Journal      func(string)
+	API     APICall
+	Machine contract.Machine
+	Tools   []contract.Tool
+	Grammar *grammar.Grammar
+	Journal func(string)
 	// ToolState: the state the user chose for the tool (`excluded`: refused).
 	ToolState func(tool string) string
 	Signals   map[string]Signal
@@ -177,7 +175,7 @@ func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, erro
 		return s, nil
 	}
 	sv.mu.Unlock()
-	r, err := sv.API("GET", "/api/v3/connector/sessions", nil, 0)
+	r, err := sv.API("", "GET", "/api/v3/connector/sessions", nil, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -313,17 +311,9 @@ func extractHandleHints(rawHints map[string]json.RawMessage, allowed []string) m
 
 func (sv *Service) buildOperations(ident *local.Identification, aliasName string) *Operations {
 	g := sv.Grammar
-	gs := NewOnes(func(meth, path string, body any) (any, error) {
-		if aliasName != "" && sv.APIWithAlias != nil {
-			return sv.APIWithAlias(aliasName, meth, path, body, ident.SessionID)
-		}
-		return sv.API(meth, path, body, ident.SessionID)
+	gs := NewOnes(func(meth, path string, body any) (json.RawMessage, error) {
+		return sv.API(aliasName, meth, path, body, ident.SessionID)
 	}, ident, g)
-	if sv.APIRaw != nil {
-		gs.raw = func(meth, path string, body any) (json.RawMessage, error) {
-			return sv.APIRaw(aliasName, meth, path, body, ident.SessionID)
-		}
-	}
 	gs.blockCache = sv.versionsCache()
 	gs.location = sv.Location
 	if sv.Download != nil || sv.DownloadWithAlias != nil {

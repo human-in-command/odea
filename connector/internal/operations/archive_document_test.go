@@ -18,7 +18,7 @@ import (
 func responses(rs ...any) (*Operations, *[]recordedCall) {
 	seenSet := &[]recordedCall{}
 	i := 0
-	g := &Operations{call: v3fake.Call(nil, func(m, c string, body any) (any, error) {
+	g := &Operations{raw: rawOf(v3fake.Call(nil, func(m, c string, body any) (any, error) {
 		*seenSet = append(*seenSet, recordedCall{m, c, body})
 		r := rs[i]
 		i++
@@ -26,8 +26,7 @@ func responses(rs ...any) (*Operations, *[]recordedCall) {
 			return nil, err
 		}
 		return r, nil
-	})}
-	g.raw = rawOf(g.call)
+	}))}
 	return g, seenSet
 }
 

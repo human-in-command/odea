@@ -64,11 +64,10 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 				),
 			},
 		)
-		g := NewOnes(func(method, path string, body any) (any, error) {
+		g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			gotPath = path
 			return payload, nil
-		}, &local.Identification{SessionID: 1}, nil)
-		g.raw = rawOf(g.call)
+		}), &local.Identification{SessionID: 1}, nil)
 
 		out, err := g.pulse(A{"project": grammar.Str("odea"), "all": grammar.Bool(true)}, nil)
 		if err != nil {
@@ -93,10 +92,9 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 	})
 
 	t.Run("empty trees returns nobody", func(t *testing.T) {
-		g := NewOnes(func(method, path string, body any) (any, error) {
+		g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			return v3fake.PulseTrees(), nil
-		}, &local.Identification{SessionID: 1}, nil)
-		g.raw = rawOf(g.call)
+		}), &local.Identification{SessionID: 1}, nil)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -126,10 +124,9 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 				),
 			},
 		)
-		g := NewOnes(func(method, path string, body any) (any, error) {
+		g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			return payload, nil
-		}, &local.Identification{SessionID: 1}, nil)
-		g.raw = rawOf(g.call)
+		}), &local.Identification{SessionID: 1}, nil)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -154,10 +151,9 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 			"hidden_listening_sessions", 0,
 			"trees", []any{},
 		)
-		g := NewOnes(func(method, path string, body any) (any, error) {
+		g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			return payload, nil
-		}, &local.Identification{SessionID: 1}, nil)
-		g.raw = rawOf(g.call)
+		}), &local.Identification{SessionID: 1}, nil)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)

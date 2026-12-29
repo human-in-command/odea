@@ -15,7 +15,7 @@ func testOps(t *testing.T, handler func(method, path string, body any) (any, err
 	if err != nil {
 		t.Fatal(err)
 	}
-	ops := NewOnes(handler, &local.Identification{SessionID: 42}, words)
+	ops := NewOnes(rawOf(handler), &local.Identification{SessionID: 42}, words)
 	ops.raw = rawOf(handler)
 	return ops
 }

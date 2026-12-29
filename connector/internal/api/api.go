@@ -34,11 +34,6 @@ const DefaultAgent = "odea-connector/1"
 // report on a 4xx — a NUL in a session must not lose the whole lot.
 const connectorPrefix = "/api/v3/connector/"
 
-// Call: what the operations need. In tests, a fake Call, never a server.
-type Call interface {
-	Do(method, path string, body any, session string) (any, error)
-}
-
 // Unreachable: Odea does not answer (or not readably). No secret. `cause`:
 // the original network error when there is one, so that `errors.Is(err,
 // ErrTimeout)` recognizes it through Unreachable.
@@ -237,13 +232,6 @@ func CheckRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// Do: a JSON call; returns the decoded body (nil if empty). Errors:
-// *Refusal or *Unreachable. Empty `session`: no session header.
-func (c *Client) Do(method, path string, body any, session string) (any, error) {
-	_, v, err := c.DoRaw(method, path, body, session)
-	return v, err
-}
-
 // ConditionalResponse holds the outcome of a conditional HTTP GET using
 // If-None-Match (200 OK or 304 Not Modified).
 type ConditionalResponse struct {
@@ -306,20 +294,6 @@ func (c *Client) Raw(method, path string, body any, session string) (json.RawMes
 		return nil, &Unreachable{Reason: unreadableAnswer}
 	}
 	return text, nil
-}
-
-// DoRaw: like Do, also returning the raw response bytes before decoding.
-func (c *Client) DoRaw(method, path string, body any, session string) ([]byte, any, error) {
-	status, raw, err := c.send(method, path, body, session)
-	if err != nil {
-		return nil, nil, err
-	}
-	if c.Ordered {
-		v, err := InterpretOrdered(status, raw)
-		return raw, v, err
-	}
-	v, err := Interpret(status, raw)
-	return raw, v, err
 }
 
 const unreadableAnswer = "unreadable response from Odea (expected JSON)"

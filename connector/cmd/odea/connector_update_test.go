@@ -53,7 +53,7 @@ func TestDrainSignalAndCallingSession(t *testing.T) {
 	}
 
 	sv := &operations.Service{
-		API: func(method, path string, _ any, _ int64) (any, error) {
+		API: rawSessionsAPI(func(method, path string, _ any, _ int64) (any, error) {
 			if method != "GET" || path != "/api/v3/connector/sessions" {
 				t.Fatalf("unexpected API %s %s", method, path)
 			}
@@ -61,7 +61,7 @@ func TestDrainSignalAndCallingSession(t *testing.T) {
 				pyjson.O("session_id", int64(41), "session_key", "key-41", "tool", "claude-code", "extra", "ignored"),
 				pyjson.O("session_id", int64(42), "session_key", "key-42", "tool", "gemini", "unknown_nested", pyjson.O("a", 1)),
 			}), nil
-		},
+		}),
 	}
 	if got := callingSession(sv, 0, false, map[string]string{"ODEA_SESSION_ID": "42"}); got != "key-42" {
 		t.Fatalf("callingSession(42) = %q, want %q", got, "key-42")
@@ -71,5 +71,15 @@ func TestDrainSignalAndCallingSession(t *testing.T) {
 	}
 	if got := callingSession(sv, 0, false, nil); got != "" {
 		t.Fatalf("callingSession(nil) = %q, want empty", got)
+	}
+}
+
+func rawSessionsAPI(fake func(method, path string, body any, session int64) (any, error)) operations.APICall {
+	return func(_, method, path string, body any, session int64) (json.RawMessage, error) {
+		answer, err := fake(method, path, body, session)
+		if err != nil || answer == nil {
+			return nil, err
+		}
+		return json.Marshal(answer)
 	}
 }

@@ -56,12 +56,11 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 	}
 	var sent []cmdusage.Total
 	sv := &Service{Machine: fakeMachine{}, Grammar: g,
-		API: func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil },
+		API: rawAPI(func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil }),
 		Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
 			sent = append(sent, l...)
 			return nil
 		}}}
-	sv.APIRaw = rawAPI(sv.API)
 	ask := func(command string, operation ...any) {
 		args := commandArgs{}
 		if len(operation) > 0 {
@@ -93,13 +92,12 @@ func TestCountUnreadableRawJSON(t *testing.T) {
 	sv := &Service{
 		Machine: fakeMachine{},
 		Grammar: g,
-		API:     func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil },
+		API:     rawAPI(func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil }),
 		Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
 			sent = append(sent, l...)
 			return nil
 		}},
 	}
-	sv.APIRaw = rawAPI(sv.API)
 	rep, err := sv.CountUnreadable(json.RawMessage(`{"command":"unknown-cmd","hints":{"ODEA_SESSION_ID":"999"}}`), 0, false)
 	if err != nil {
 		t.Fatalf("CountUnreadable error: %v", err)
@@ -128,12 +126,11 @@ func TestCountUnreadableKeepsOnlyKnownReasons(t *testing.T) {
 	} {
 		var sent []cmdusage.Total
 		sv := &Service{Machine: fakeMachine{}, Grammar: g,
-			API: func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil },
+			API: rawAPI(func(string, string, any, int64) (any, error) { return v3fake.SessionList(), nil }),
 			Usage: &cmdusage.Collector{Send: func(l []cmdusage.Total) error {
 				sent = append(sent, l...)
 				return nil
 			}}}
-		sv.APIRaw = rawAPI(sv.API)
 		if _, err := sv.CountUnreadable(json.RawMessage(c.signal), 0, false); err != nil {
 			t.Fatal(err)
 		}

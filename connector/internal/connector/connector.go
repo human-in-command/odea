@@ -260,7 +260,7 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 	url := cmp.Or(conf.URL, config.Read().URL, DefaultURL)
 	c := &Connector{Conf: conf, URL: strings.TrimRight(url, "/"), token: token, Machine: m, Journal: journal,
 		Notify: machine.SystemdNotify, WatchdogInterval: machine.WatchdogInterval(),
-		choices: ReadChoices(nil), configToReread: true, wakeup: make(chan struct{}, 1),
+		choices: ReadChoices(apiv3.ConnectorConfigResponse{}), configToReread: true, wakeup: make(chan struct{}, 1),
 		updateWake:     make(chan struct{}, 1),
 		wakeSessionsCh: make(chan struct{}, 1),
 		installations:  map[string]*contract.Installation{}, repos: map[string]repos{}}
@@ -461,36 +461,9 @@ func (c *Connector) UnderConfirmedRoot(folder string) bool {
 	return ok
 }
 
-// Call: a call to Odea with the machine's token.
-func (c *Connector) Call(method, path string, body any, timeout time.Duration, session int64) (any, error) {
-	return c.CallWithAlias("", method, path, body, timeout, session)
-}
-
-// CallWithAlias: like Call, setting X-Odea-Alias when alias is non-empty.
-func (c *Connector) CallWithAlias(alias, method, path string, body any, timeout time.Duration, session int64) (any, error) {
-	return c.agentCallWithAlias("", alias, method, path, body, timeout, session)
-}
-
-// CallRaw: like Call, returning the response bytes as received.
+// CallRaw: a call to Odea with the machine's token.
 func (c *Connector) CallRaw(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
 	return c.Answer("", method, path, body, timeout, session)
-}
-
-func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body any, timeout time.Duration, session int64) (any, error) {
-	_, v, err := c.agentCallRaw(agent, alias, method, path, body, timeout, session)
-	return v, err
-}
-
-func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
-	cl, sess := c.sessionClient(agent, alias, timeout, session)
-	var raw []byte
-	v, err := c.keepAccount(func() (any, error) {
-		var err error
-		var val any
-		raw, val, err = cl.DoRaw(method, path, body, sess)
-		return val, err
-	})
-	return raw, v, err
 }
 
 func (c *Connector) Answer(alias, method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {

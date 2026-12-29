@@ -59,11 +59,10 @@ func TestContextLine(t *testing.T) {
 // The identity does not say it twice: without a measurement, the `mesures`
 // field of --json stays null and the line stays a single one.
 func TestMeWithoutMetric(t *testing.T) {
-	g := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
+	g := NewOnes(rawOf(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null}`), nil
-	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
+	})), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
 		Source: "ascendance", Detail: "process claude-code 1000"}, nil)
-	g.raw = rawOf(g.call)
 	s, err := g.self(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -78,16 +77,15 @@ func TestMeWithoutMetric(t *testing.T) {
 // The spawned sessions still alive, under the context, with the command to
 // terminate them; one not yet declared says so.
 func TestMeLaunched(t *testing.T) {
-	g := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
+	g := NewOnes(rawOf(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null, "launched": [
 		  {"action_id": 5106, "session_id": 2762, "code": "juteh", "role": "Dev lot 2",
 		   "thread": {"id": 42, "subject": "Dev"}, "depuis_s": 3900, "declared": true,
 		   "activite_s": 745},
 		  {"action_id": 5110, "session_id": null, "code": null, "role": "Dev X", "thread": null,
 		   "depuis_s": 30, "declared": false, "activite_s": null}]}`), nil
-	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
+	})), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
 		Source: "ascendance", Detail: "process claude-code 1000"}, nil)
-	g.raw = rawOf(g.call)
 	s, err := g.self(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -126,8 +124,7 @@ func TestTimingMeasure(t *testing.T) {
 		<-released
 		return object(t, `{"metrics": null}`), nil
 	})
-	g := NewOnes(blocked, &local.Identification{SessionID: 61}, nil)
-	g.raw = rawOf(g.call)
+	g := NewOnes(rawOf(blocked), &local.Identification{SessionID: 61}, nil)
 	m, _, err := g.selfOf()
 	if err != errMeasureTimeout || m != nil {
 		t.Fatalf("soiDe : (%v, %v), veut (nil, errMesureDelai)", m, err)
@@ -220,12 +217,11 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 
 	// 1. The local adapter already has the fill of the first model call (for example agy acp): `odea moi` immediately displays the real percentage and the tokens.
 	svDirect := &Service{
-		API:     apiWithoutMetric,
+		API:     rawAPI(apiWithoutMetric),
 		Machine: fakeMachine{},
 		Tools:   []contract.Tool{trialContextTool{used: 18845, model: "gemini-4-argon-high", window: 1_048_576}},
 		Grammar: gr,
 	}
-	svDirect.APIRaw = rawAPI(svDirect.API)
 	rep1 := callHandle(t, svDirect, wireRequest{
 		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
 		Hints: map[string]string{"ODEA_SESSION_ID": "61"},
@@ -238,12 +234,11 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 
 	// 2. The tool can measure the context, but no step has written any usage yet: `odea moi` says "pas encore mesuré (premier relevé en attente)".
 	svWait := &Service{
-		API:     apiWithoutMetric,
+		API:     rawAPI(apiWithoutMetric),
 		Machine: fakeMachine{},
 		Tools:   []contract.Tool{trialContextTool{used: 0}},
 		Grammar: gr,
 	}
-	svWait.APIRaw = rawAPI(svWait.API)
 	rep2 := callHandle(t, svWait, wireRequest{
 		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
 		Hints: map[string]string{"ODEA_SESSION_ID": "61"},
@@ -255,10 +250,9 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 	}
 
 	// 3. Even without a local tool, if the Odea server already declares the capability as "yes" but `mesures` is still null, the message also says "pas encore mesuré".
-	gCap := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
+	gCap := NewOnes(rawOf(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null, "capabilities": {"odea/session.context.read": {"state": "yes"}}}`), nil
-	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "zcode", Source: "variable", Detail: "ODEA_SESSION_ID"}, nil)
-	gCap.raw = rawOf(gCap.call)
+	})), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "zcode", Source: "variable", Detail: "ODEA_SESSION_ID"}, nil)
 	sCap, err := gCap.self(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -279,17 +273,16 @@ func TestWhoamiJSONAndLogsNeverLeakSessionProof(t *testing.T) {
 	sessions := apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{v3fake.Session(61, "dalor", "k61")}}
 	var logs []string
 	sv := &Service{
-		API: v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
+		API: rawAPI(v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
 			if path == "/api/v3/connector/sessions" {
 				return v3fake.JSON(sessions), nil
 			}
 			return v3fake.Reply(t, sheet, pyjson.O("metrics", nil)), nil
-		}),
+		})),
 		Machine: fakeMachine{},
 		Grammar: gr,
 		Journal: func(m string) { logs = append(logs, m) },
 	}
-	sv.APIRaw = rawAPI(sv.API)
 	type jsonWireRequest struct {
 		V       int64             `json:"v"`
 		Command string            `json:"command"`
@@ -336,12 +329,12 @@ func TestHandleEnforcesSessionProtection(t *testing.T) {
 	}
 	sessions := apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{v3fake.Session(61, "dalor", "k61")}}
 	svc := &Service{
-		API: v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
+		API: rawAPI(v3fake.SessionCall(t, func(meth, path string, body any, session int64) (any, error) {
 			if path == "/api/v3/connector/sessions" {
 				return v3fake.JSON(sessions), nil
 			}
 			return v3fake.Reply(t, sheet, pyjson.O("metrics", nil)), nil
-		}),
+		})),
 		Machine: fakeMachine{},
 		Grammar: gram,
 		Protection: func(sid int64) local.ProtectionState {
@@ -351,7 +344,6 @@ func TestHandleEnforcesSessionProtection(t *testing.T) {
 			return local.ProtectionState{Status: local.ProtectionNone}
 		},
 	}
-	svc.APIRaw = rawAPI(svc.API)
 	type wireReq struct {
 		V       int64             `json:"v"`
 		Command string            `json:"command"`

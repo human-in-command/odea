@@ -23,13 +23,8 @@ const (
 	BreadcrumbsShown = 15
 )
 
-// Call: Odea's API on behalf of the session; returns the JSON response
-// (pyjson values) or an *api.Refusal / *api.Unreachable error.
-type Call func(method, path string, body any) (any, error)
-
 // Operations: the operations of an identified session.
 type Operations struct {
-	call  Call
 	raw   RawCall
 	ident *local.Identification
 	sid   int64
@@ -67,8 +62,8 @@ func (g *Operations) hm(iso any) string { return HM(iso, g.tzLocation()) }
 func (g *Operations) humanTime(value string) string { return HumanTime(value, g.tzLocation()) }
 
 // NewOnes: the operations on behalf of `ident`.
-func NewOnes(call Call, ident *local.Identification, g *grammar.Grammar) *Operations {
-	return &Operations{call: call, ident: ident, sid: ident.SessionID, g: g}
+func NewOnes(raw RawCall, ident *local.Identification, g *grammar.Grammar) *Operations {
+	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g}
 }
 
 // A: the arguments validated by the grammar.

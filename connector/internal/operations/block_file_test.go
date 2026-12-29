@@ -22,12 +22,11 @@ func fileOperations(t *testing.T, rep any) (*Operations, *[]seenSend, *[]seenCal
 			*sends = append(*sends, seenSend{path, bytesList})
 			return rep, nil
 		}),
-		call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+		raw: rawOf(v3fake.Call(t, func(method, path string, body any) (any, error) {
 			*calls = append(*calls, seenCall{method, path, body})
 			return nil, nil
-		}),
+		})),
 	}
-	g.raw = rawOf(g.call)
 	return g, sends, calls
 }
 

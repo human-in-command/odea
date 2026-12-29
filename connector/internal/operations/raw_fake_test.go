@@ -7,7 +7,7 @@ import (
 )
 
 // rawOf serves a fake Call as the route's bytes.
-func rawOf(call Call) RawCall {
+func rawOf(call func(method, path string, body any) (any, error)) RawCall {
 	return func(method, path string, body any) (json.RawMessage, error) {
 		reply, err := call(method, path, body)
 		if err != nil || reply == nil {

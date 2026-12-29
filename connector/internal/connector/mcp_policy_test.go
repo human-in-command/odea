@@ -104,7 +104,7 @@ func TestConfigResponseGlobalMCPsReachChoices(t *testing.T) {
 		t.Fatalf("typed choices = %v", got)
 	}
 	// The raw fallback (a response that does not fit the typed struct) agrees.
-	choices, _, _, _ := decodeConnectorConfig([]byte(`{"machine":"m","version":7,"global_mcps":{"host-notify":"confirmed","rogue":"excluded","x":"detected"}}`), nil)
+	choices, _, _, _ := decodeConnectorConfig([]byte(`{"machine":"m","version":7,"global_mcps":{"host-notify":"confirmed","rogue":"excluded","x":"detected"}}`))
 	raw := choices[GlobalMCPsKind]
 	if len(raw) != 2 || raw["host-notify"] != "confirmed" || raw["rogue"] != "excluded" {
 		t.Fatalf("raw choices = %v", raw)

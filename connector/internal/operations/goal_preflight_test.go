@@ -136,15 +136,14 @@ func TestGoalConfirmFlag(t *testing.T) {
 			t.Fatalf("unexpected parsed args: %+v", req.Args)
 		}
 		var calls []recordedCall
-		g := &Operations{call: func(m, p string, body any) (any, error) {
+		g := &Operations{raw: rawOf(func(m, p string, body any) (any, error) {
 			calls = append(calls, recordedCall{method: m, path: p, body: body})
 			return pyjson.O(
 				"id", int64(42),
 				"goal", "Deliver stable release",
 				"confirmed", true,
 			), nil
-		}}
-		g.raw = rawOf(g.call)
+		})}
 		out, err := g.goal(A(req.Args), nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal --confirm: err=%v code=%d out=%s", err, out.Code, out.Text)
@@ -173,10 +172,10 @@ func TestGoalConfirmFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parse: %v", err)
 		}
-		g := &Operations{call: func(string, string, any) (any, error) {
+		g := &Operations{raw: rawOf(func(string, string, any) (any, error) {
 			t.Fatal("unexpected HTTP call")
 			return nil, nil
-		}}
+		})}
 		if _, err := g.goal(A(req.Args), nil); err == nil {
 			t.Fatal("expected usage error when combining goal text and --confirm")
 		}
@@ -187,10 +186,10 @@ func TestGoalConfirmFlag(t *testing.T) {
 		if err != nil {
 			t.Fatalf("parse: %v", err)
 		}
-		g := &Operations{call: func(string, string, any) (any, error) {
+		g := &Operations{raw: rawOf(func(string, string, any) (any, error) {
 			t.Fatal("unexpected HTTP call")
 			return nil, nil
-		}}
+		})}
 		if _, err := g.goal(A(req.Args), nil); err == nil {
 			t.Fatal("expected usage error when neither goal text nor --confirm is provided")
 		}
@@ -198,11 +197,10 @@ func TestGoalConfirmFlag(t *testing.T) {
 
 	t.Run("prints confirmed when resubmitting the unchanged goal", func(t *testing.T) {
 		var calls []recordedCall
-		g := &Operations{call: func(m, p string, body any) (any, error) {
+		g := &Operations{raw: rawOf(func(m, p string, body any) (any, error) {
 			calls = append(calls, recordedCall{method: m, path: p, body: body})
 			return v3fake.JSON(apiv3.ThreadGoalResultResponse{ID: 42, Goal: "Deliver stable release", Confirmed: true}), nil
-		}}
-		g.raw = rawOf(g.call)
+		})}
 		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("Deliver stable release")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal same: err=%v code=%d out=%s", err, out.Code, out.Text)

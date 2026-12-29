@@ -166,15 +166,14 @@ func TestEmptyQuestionOnEditRemovesIt(t *testing.T) {
 
 func TestDocEditWithAnEmptyQuestionRemovesIt(t *testing.T) {
 	var sent []string
-	g := &Operations{call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+	g := &Operations{raw: rawOf(v3fake.Call(t, func(method, path string, body any) (any, error) {
 		if method != "PATCH" {
 			return nil, errors.New("no deck to show")
 		}
 		raw, err := json.Marshal(body)
 		sent = append(sent, method+" "+path+" "+string(raw))
 		return v3fake.JSON(v3fake.ArchivedDeck(12, "Deck", "")), err
-	})}
-	g.raw = rawOf(g.call)
+	}))}
 	out, err := g.docEdit(A{"question": grammar.Str("")}, []string{"42", "12"}, nil)
 	if err != nil {
 		t.Fatal(err)

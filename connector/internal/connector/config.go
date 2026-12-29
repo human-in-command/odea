@@ -126,29 +126,8 @@ func choicesFromRawFields(fields rawChoicesFields) Choices {
 }
 
 // ReadChoices follows `lire_choix` (pure).
-func ReadChoices(cfg any) Choices {
-	switch v := cfg.(type) {
-	case *apiv3.ConnectorConfigResponse:
-		if v != nil {
-			return choicesFromConfigResponse(*v)
-		}
-		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{})
-	case apiv3.ConnectorConfigResponse:
-		return choicesFromConfigResponse(v)
-	}
-	payload := marshalRawFallback(nil, cfg)
-	if len(payload) == 0 {
-		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{})
-	}
-	var resp apiv3.ConnectorConfigResponse
-	if json.Unmarshal(payload, &resp) == nil {
-		return choicesFromConfigResponse(resp)
-	}
-	var fields rawChoicesFields
-	if json.Unmarshal(payload, &fields) != nil {
-		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{})
-	}
-	return choicesFromRawFields(fields)
+func ReadChoices(cfg apiv3.ConnectorConfigResponse) Choices {
+	return choicesFromConfigResponse(cfg)
 }
 
 // TrustedRoots (B): the confirmed roots that carry the "trust new
@@ -424,8 +403,7 @@ type rawConnectorConfigResponse struct {
 	Timezone       json.RawMessage `json:"timezone"`
 }
 
-func decodeConnectorConfig(raw []byte, cfg any) (choices Choices, name string, version configVersion, pubKey string) {
-	payload := marshalRawFallback(raw, cfg)
+func decodeConnectorConfig(payload []byte) (choices Choices, name string, version configVersion, pubKey string) {
 	if len(payload) == 0 {
 		return choicesFromConfigResponse(apiv3.ConnectorConfigResponse{}), "", configVersion{}, ""
 	}
@@ -480,30 +458,13 @@ func (c *Connector) applyConfigValues(choices Choices, name string, version conf
 
 // ApplyConfig follows `appliquer_configuration`; true if
 // something changed (it must be discovered and declared again).
-func (c *Connector) ApplyConfig(cfg any) bool {
-	switch v := cfg.(type) {
-	case *apiv3.ConnectorConfigResponse:
-		if v == nil {
-			c.setTimezone("")
-			return c.applyConfigValues(choicesFromConfigResponse(apiv3.ConnectorConfigResponse{}), "", configVersion{})
-		}
-		var ver configVersion
-		if v.Version != "" {
-			ver = configVersionFromString(v.Version)
-		}
-		c.setTimezone(v.Timezone)
-		return c.applyConfigValues(choicesFromConfigResponse(*v), v.Machine, ver)
-	case apiv3.ConnectorConfigResponse:
-		var ver configVersion
-		if v.Version != "" {
-			ver = configVersionFromString(v.Version)
-		}
-		c.setTimezone(v.Timezone)
-		return c.applyConfigValues(choicesFromConfigResponse(v), v.Machine, ver)
+func (c *Connector) ApplyConfig(cfg apiv3.ConnectorConfigResponse) bool {
+	var ver configVersion
+	if cfg.Version != "" {
+		ver = configVersionFromString(cfg.Version)
 	}
-	choices, name, version, _ := decodeConnectorConfig(nil, cfg)
-	c.setTimezone(decodeConnectorTimezone(nil, cfg))
-	return c.applyConfigValues(choices, name, version)
+	c.setTimezone(cfg.Timezone)
+	return c.applyConfigValues(choicesFromConfigResponse(cfg), cfg.Machine, ver)
 }
 
 // ReadConfig follows `lire_configuration`.
@@ -517,8 +478,8 @@ func (c *Connector) ReadConfig() (bool, error) {
 		c.Journal("config: not served by Odea (legacy server) — everything remains pending confirmation")
 		raw = nil
 	}
-	choices, name, version, pubKey := decodeConnectorConfig(raw, nil)
-	c.setTimezone(decodeConnectorTimezone(raw, nil))
+	choices, name, version, pubKey := decodeConnectorConfig(raw)
+	c.setTimezone(decodeConnectorTimezone(raw))
 	change := c.applyConfigValues(choices, name, version)
 	if c.ConfigFile != "" && strings.TrimSpace(pubKey) != "" {
 		if pinnedOne, err := update.PinPublicationKey(c.ConfigFile, pubKey); err != nil {

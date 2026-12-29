@@ -15,13 +15,12 @@ func TestWelcomeSheetDecodeAndRawPreservation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := NewOnes(func(method, path string, body any) (any, error) {
+		g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			if method != "GET" || !strings.Contains(path, "/api/v3/sessions/42/welcome") {
 				t.Fatalf("unexpected request %s %s", method, path)
 			}
 			return payload, nil
-		}, &local.Identification{SessionID: 42}, nil)
-		g.raw = rawOf(g.call)
+		}), &local.Identification{SessionID: 42}, nil)
 		g.wakeupLines = func() []string { return []string{"wake-line"} }
 
 		out, err := g.sheet(A{}, nil)
@@ -41,10 +40,9 @@ func TestWelcomeSheetDecodeAndRawPreservation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := NewOnes(func(method, path string, body any) (any, error) {
+		g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 			return payload, nil
-		}, &local.Identification{SessionID: 42}, nil)
-		g.raw = rawOf(g.call)
+		}), &local.Identification{SessionID: 42}, nil)
 
 		out, err := g.sheet(A{}, nil)
 		if err != nil {

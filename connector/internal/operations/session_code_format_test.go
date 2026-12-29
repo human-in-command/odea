@@ -61,10 +61,9 @@ func TestPulseCanonicalAddress(t *testing.T) {
 			pyjson.O("session_id", int64(77), "role", "Legacy", "state", "listening"),
 		}),
 	})
-	g := NewOnes(func(method, path string, body any) (any, error) {
+	g := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 		return payload, nil
-	}, &local.Identification{SessionID: 1}, nil)
-	g.raw = rawOf(g.call)
+	}), &local.Identification{SessionID: 1}, nil)
 
 	out, err := g.pulse(A{}, nil)
 	if err != nil {
@@ -93,18 +92,17 @@ func TestWhoamiCanonicalAddress(t *testing.T) {
 	listed.AgentType = "gemini"
 	sessions := v3fake.SessionList(listed)
 	sv := &Service{
-		API: func(method, path string, body any, session int64) (any, error) {
+		API: rawAPI(func(method, path string, body any, session int64) (any, error) {
 			if path == "/api/v3/connector/sessions" {
 				return sessions, nil
 			}
 			return pyjson.O("metrics", nil, "launched", []any{
 				pyjson.O("action_id", int64(900), "code", "xyz99", "role", "Worker", "declared", true),
 			}), nil
-		},
+		}),
 		Machine: fakeMachine{},
 		Grammar: gr,
 	}
-	sv.APIRaw = rawAPI(sv.API)
 	rep := callHandle(t, sv, wireRequest{
 		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
 		Hints: map[string]string{"ODEA_SESSION_ID": "4971"},

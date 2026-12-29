@@ -169,20 +169,6 @@ func anyStr(v any) string {
 	}
 }
 
-func marshalRawFallback(raw []byte, rep any) []byte {
-	if len(raw) > 0 {
-		return raw
-	}
-	if rep == nil {
-		return nil
-	}
-	b, err := json.Marshal(rep)
-	if err != nil {
-		return nil
-	}
-	return b
-}
-
 func textOrNonePtr(s string) *string {
 	if s == "" {
 		return nil

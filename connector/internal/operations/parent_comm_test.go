@@ -101,14 +101,13 @@ func TestUnknownSessionLogsParentComm(t *testing.T) {
 	myPPID := os.Getppid()
 	var logs []string
 	sv := &Service{
-		API: func(method, path string, body any, session int64) (any, error) {
+		API: rawAPI(func(method, path string, body any, session int64) (any, error) {
 			return v3fake.JSON(apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{}}), nil
-		},
+		}),
 		Machine: fakeParentMachine{parents: map[int]int{myPID: myPPID}},
 		Grammar: g,
 		Journal: func(m string) { logs = append(logs, m) },
 	}
-	sv.APIRaw = rawAPI(sv.API)
 
 	req := wireRequest{V: int64(g.Protocol), Command: "whoami", Args: commandArgs{}}
 	resp := callHandle(t, sv, req, myPID, true)

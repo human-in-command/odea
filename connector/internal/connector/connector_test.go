@@ -178,7 +178,7 @@ func TestLocalDetectionUsesEnglishKeys(t *testing.T) {
 		Tools:         []contract.Tool{tool},
 		Providers:     []contract.Provider{keyedProvider{"k:1", "claude-code"}},
 		Journal:       func(string) {},
-		choices:       ReadChoices(nil),
+		choices:       ReadChoices(apiv3.ConnectorConfigResponse{}),
 		states:        map[string]string{"claude-code": "confirmed"},
 		installations: map[string]*contract.Installation{},
 		repos:         map[string]repos{},

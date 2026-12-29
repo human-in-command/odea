@@ -9,7 +9,11 @@ import (
 )
 
 // servedConfig: a configuration, as the server serves it.
-func servedConfig(cfg any) any { return v3fake.Reply(nil, "GET /api/v3/connector/config", cfg) }
+func servedConfig(cfg any) (typed apiv3.ConnectorConfigResponse) {
+	raw, _ := json.Marshal(v3fake.Reply(nil, "GET /api/v3/connector/config", cfg))
+	_ = json.Unmarshal(raw, &typed)
+	return typed
+}
 
 // servedAction: an action, as the server serves it.
 func servedAction(a *pyjson.Object) apiv3.Action {

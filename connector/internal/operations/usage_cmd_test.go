@@ -1,7 +1,6 @@
 package operations
 
 import (
-	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -20,11 +19,10 @@ func fakeDirectOperations(t *testing.T, rep any, err error) (*Operations, *[]see
 		t.Fatal(gErr)
 	}
 	var seen []seenCall
-	ops := NewOnes(func(method, path string, body any) (any, error) {
+	ops := NewOnes(rawOf(func(method, path string, body any) (any, error) {
 		seen = append(seen, seenCall{method: method, path: path})
 		return rep, err
-	}, &local.Identification{SessionID: 99, Code: "r46cf"}, g)
-	ops.raw = rawOf(ops.call)
+	}), &local.Identification{SessionID: 99, Code: "r46cf"}, g)
 	return ops, &seen
 }
 
@@ -329,14 +327,13 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 		sv := &Service{
 			Machine: fakeMachine{},
 			Grammar: g,
-			API: func(method, path string, body any, session int64) (any, error) {
+			API: rawAPI(func(method, path string, body any, session int64) (any, error) {
 				if path != "/api/v3/connector/sessions" {
 					usageCalled = true
 				}
 				return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{}}, nil
-			},
+			}),
 		}
-		sv.APIRaw = rawAPI(sv.API)
 		rep := callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: "usage", Args: commandArgs{}}, 4242, true)
 		if code, _ := pyjson.IntValue(rep.Get("code")); code != grammar.REFUSAL {
 			t.Fatalf("expected REFUSAL, got %+v", rep)
@@ -352,7 +349,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 		sv := &Service{
 			Machine: fakeMachine{},
 			Grammar: g,
-			API: func(method, path string, body any, session int64) (any, error) {
+			API: rawAPI(func(method, path string, body any, session int64) (any, error) {
 				if path == "/api/v3/connector/sessions" {
 					key := "key-99"
 					return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{{
@@ -363,12 +360,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				seenSessions = append(seenSessions, session)
 				seenPaths = append(seenPaths, path)
 				return nil, api.DecodeRefusal(404, []byte(`{"error":"session_not_found","message":"Session not found."}`))
-			},
-		}
-		sv.APIRaw = func(_, method, path string, body any, session int64) (json.RawMessage, error) {
-			return rawOf(func(method, path string, body any) (any, error) {
-				return sv.API(method, path, body, session)
-			})(method, path, body)
+			}),
 		}
 		rep := callHandle(t, sv, wireRequest{
 			V:       int64(g.Protocol),

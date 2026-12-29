@@ -63,7 +63,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			newChoices, newName, newVer, newPK := decodeConnectorConfig([]byte(tc.raw), nil)
+			newChoices, newName, newVer, newPK := decodeConnectorConfig([]byte(tc.raw))
 			if !newVer.Equal(tc.wantVersion) {
 				t.Fatalf("version = %q, want %q", newVer.String(), tc.wantVersion.String())
 			}

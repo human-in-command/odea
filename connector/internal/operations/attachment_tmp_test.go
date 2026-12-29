@@ -33,17 +33,16 @@ func TestAttachmentReceivesTheCommandTempFolder(t *testing.T) {
 	tmp := t.TempDir()
 	file := v3fake.Download(t, fakeFilePath("capture.png", "image/png", "bytes"))
 	sv := &Service{
-		API: v3fake.SessionCall(t, func(method, path string, body any, session int64) (any, error) {
+		API: rawAPI(v3fake.SessionCall(t, func(method, path string, body any, session int64) (any, error) {
 			if path == "/api/v3/connector/sessions" {
 				return pyjson.O("sessions", root.Get("sessions")), nil
 			}
 			return pyjson.New(), nil
-		}),
+		})),
 		Machine: fakeMachine{map[int]int{4242: 1000, 1000: 1, 3333: 3000, 3000: 1}},
 		Tools:   []contract.Tool{fakeTool{}}, Grammar: g,
 		Download: func(path string, _ int64) (*api.File, error) { return file(path) },
 	}
-	sv.APIRaw = rawAPI(sv.API)
 	rep := callHandle(t, sv, toMap(t, pyjson.O("v", g.Protocol, "command", "attachment",
 		"args", pyjson.O("thread", int64(88), "n", int64(12)), "tmp", tmp)), 4242, true)
 	output := pyjson.Str(rep.Get("output"))

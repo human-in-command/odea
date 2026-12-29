@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata"
-
-	"odea/shared/apiv3"
 )
 
 var parisFallbackZone = func() *time.Location {
@@ -17,17 +15,7 @@ var parisFallbackZone = func() *time.Location {
 	return loaded
 }()
 
-func decodeConnectorTimezone(raw []byte, cfg any) string {
-	switch val := cfg.(type) {
-	case *apiv3.ConnectorConfigResponse:
-		if val != nil {
-			return strings.TrimSpace(val.Timezone)
-		}
-		return ""
-	case apiv3.ConnectorConfigResponse:
-		return strings.TrimSpace(val.Timezone)
-	}
-	payload := marshalRawFallback(raw, cfg)
+func decodeConnectorTimezone(payload []byte) string {
 	if len(payload) == 0 {
 		return ""
 	}

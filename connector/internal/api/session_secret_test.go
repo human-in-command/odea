@@ -40,7 +40,7 @@ func TestSessionSecretHeaderOnSessionCallsAndAbsentOnMachineCalls(t *testing.T) 
 	c.Http = &http.Client{Transport: rt}
 	c.SessionSecret = sec
 
-	if _, err := c.Do("GET", "/api/v3/threads", nil, "62"); err != nil {
+	if _, err := c.Raw("GET", "/api/v3/threads", nil, "62"); err != nil {
 		t.Fatal(err)
 	}
 	if seen.Header.Get("X-Odea-Session") != "62" || seen.Header.Get(apiv3.SessionSecretHeader) != sec.Reveal() {
@@ -61,7 +61,7 @@ func TestSessionSecretHeaderOnSessionCallsAndAbsentOnMachineCalls(t *testing.T) 
 		t.Fatalf("Deposit session call headers = %v", seen.Header)
 	}
 
-	if _, err := c.Do("GET", "/api/v3/connector/config", nil, ""); err != nil {
+	if _, err := c.Raw("GET", "/api/v3/connector/config", nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	if seen.Header.Get(apiv3.SessionSecretHeader) != "" {
@@ -90,7 +90,7 @@ func TestSessionSecretHeaderOnSessionCallsAndAbsentOnMachineCalls(t *testing.T) 
 	}
 
 	c.SessionSecret = ""
-	if _, err := c.Do("GET", "/api/v3/threads", nil, "62"); err != nil {
+	if _, err := c.Raw("GET", "/api/v3/threads", nil, "62"); err != nil {
 		t.Fatal(err)
 	}
 	if seen.Header.Get(apiv3.SessionSecretHeader) != "" {
@@ -127,7 +127,7 @@ func TestSessionSecretNeverFollowsRedirectToOtherHost(t *testing.T) {
 					var err error
 					switch op {
 					case "do":
-						_, err = c.Do("GET", "/api/v3/threads", nil, "62")
+						_, err = c.Raw("GET", "/api/v3/threads", nil, "62")
 					case "download":
 						_, err = c.Download("/api/v3/files/1", "62", 1024)
 					case "deposit":

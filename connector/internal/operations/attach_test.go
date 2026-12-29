@@ -53,15 +53,14 @@ func attachOperations(t *testing.T, c *pyjson.Object, repoRefusal, refusalMessag
 			}
 			return v3fake.Unserved(c.Get("reponse_depot"), "content"), nil
 		}),
-		call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+		raw: rawOf(v3fake.Call(t, func(method, path string, body any) (any, error) {
 			*calls = append(*calls, seenCall{method, path, body})
 			if refusalMessage != nil {
 				return nil, refusalMessage
 			}
 			return c.Get("reponse_message"), nil
-		}),
+		})),
 	}
-	g.raw = rawOf(g.call)
 	return g, sends, calls
 }
 

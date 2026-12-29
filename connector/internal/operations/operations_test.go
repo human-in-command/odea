@@ -216,11 +216,7 @@ func TestPythonWitnesses(t *testing.T) {
 				}
 				return r.Get("ok"), nil
 			})
-			sv := &Service{API: wrongOne, APIRaw: func(_, method, path string, body any, session int64) (json.RawMessage, error) {
-				return rawOf(func(method, path string, body any) (any, error) {
-					return wrongOne(method, path, body, session)
-				})(method, path, body)
-			}, Machine: fakeMachine{map[int]int{4242: 1000, 1000: 1, 3333: 3000, 3000: 1}},
+			sv := &Service{API: rawAPI(wrongOne), Machine: fakeMachine{map[int]int{4242: 1000, 1000: 1, 3333: 3000, 3000: 1}},
 				Tools: []contract.Tool{fakeTool{}}, Grammar: g}
 			if e, ok := c.Get("etat_outil").(string); ok {
 				sv.ToolState = func(string) string { return e }
@@ -293,7 +289,7 @@ func TestPingBinaryVersion(t *testing.T) {
 func TestServiceSessionsTypedAndSkipsInvalid(t *testing.T) {
 	calls := 0
 	sv := &Service{
-		API: func(method, path string, body any, session int64) (any, error) {
+		API: rawAPI(func(method, path string, body any, session int64) (any, error) {
 			calls++
 			if method != "GET" || path != "/api/v3/connector/sessions" || session != 0 {
 				t.Fatalf("unexpected API call: %s %s %d", method, path, session)
@@ -304,9 +300,8 @@ func TestServiceSessionsTypedAndSkipsInvalid(t *testing.T) {
 				pyjson.O("session_id", 15.5, "code", "float-id"),
 				nil,
 			}), nil
-		},
+		}),
 	}
-	sv.APIRaw = rawAPI(sv.API)
 
 	got, err := sv.Sessions(FreshSessionsS)
 	if err != nil {
@@ -427,11 +422,10 @@ func TestServiceSignalRawReplyOrderingAndFallbacks(t *testing.T) {
 
 func TestServiceSessionsLegacySkipInvalid(t *testing.T) {
 	sv := &Service{
-		API: func(method, path string, _ any, _ int64) (any, error) {
+		API: rawAPI(func(method, path string, _ any, _ int64) (any, error) {
 			return json.RawMessage(`{"sessions":[null,{},{"code":"ab12"},{"session_id":15,"code":"ok15"}]}`), nil
-		},
+		}),
 	}
-	sv.APIRaw = rawAPI(sv.API)
 	got, err := sv.Sessions(0)
 	if err != nil {
 		t.Fatal(err)
@@ -444,11 +438,10 @@ func TestServiceSessionsLegacySkipInvalid(t *testing.T) {
 func TestRoleLegacySessionResponse(t *testing.T) {
 	g := &Operations{
 		sid: 61,
-		call: v3fake.Call(t, func(method, path string, body any) (any, error) {
+		raw: rawOf(v3fake.Call(t, func(method, path string, body any) (any, error) {
 			return json.RawMessage(`{"session_id":"61","role":"reviewer"}`), nil
-		}),
+		})),
 	}
-	g.raw = rawOf(g.call)
 	out, err := g.role(A{"role": grammar.Str("reviewer")}, nil)
 	if err != nil {
 		t.Fatal(err)

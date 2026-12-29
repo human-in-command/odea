@@ -20,13 +20,12 @@ func TestDocPartArchiveRestoreSaysTheNextVersionWarning(t *testing.T) {
 		} {
 			t.Run(act+" "+c.name, func(t *testing.T) {
 				edited := apiv3.BlockEditedResponse{BlockResponse: v3fake.Block(412, 4), Warnings: c.warnings}
-				g := &Operations{call: v3fake.Call(nil, func(method, path string, body any) (any, error) {
+				g := &Operations{raw: rawOf(v3fake.Call(nil, func(method, path string, body any) (any, error) {
 					if method == "POST" {
 						return edited, nil
 					}
 					return v3fake.DeckDetail(v3fake.Deck(10, "Plan de recette"), v3fake.Block(412, 3)), nil
-				})}
-				g.raw = rawOf(g.call)
+				}))}
 				out, err := g.docStateAction(act, []string{"88", "10.2"})
 				if err != nil {
 					t.Fatal(err)

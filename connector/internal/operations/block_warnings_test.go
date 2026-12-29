@@ -48,13 +48,12 @@ func TestBlockCommandsSayTheNextVersionWarning(t *testing.T) {
 			}
 		})
 		t.Run(c.name+" seen now without second read", func(t *testing.T) {
-			g := &Operations{call: v3fake.Call(t, func(method, _ string, _ any) (any, error) {
+			g := &Operations{raw: rawOf(v3fake.Call(t, func(method, _ string, _ any) (any, error) {
 				if method == "GET" {
 					t.Fatal("unexpected GET after write")
 				}
 				return edited(nil, true), nil
-			})}
-			g.raw = rawOf(g.call)
+			}))}
 			out, err := g.block(c.a, c.text)
 			if err != nil {
 				t.Fatal(err)

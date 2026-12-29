@@ -21,12 +21,12 @@ func (f *nulCapture) RoundTrip(r *http.Request) (*http.Response, error) {
 // A message holding a real NUL character is refused before encoding, with the
 // same message the server gives (GH #2197); a message that really contains the
 // six characters `\u0000` passes intact.
-func TestDoRawRefusesNULAndPassesLiteralEscape(t *testing.T) {
+func TestRawRefusesNULAndPassesLiteralEscape(t *testing.T) {
 	c := New("http://odea.invalid:7820/", "jeton-de-test")
 	f := &nulCapture{}
 	c.Http = &http.Client{Transport: f}
 
-	_, _, err := c.DoRaw("POST", "/api/v3/threads/88/messages", pyjson.O("text", "pl\x00an"), "")
+	_, err := c.Raw("POST", "/api/v3/threads/88/messages", pyjson.O("text", "pl\x00an"), "")
 	var r *Refusal
 	if !errors.As(err, &r) || r.Code != 422 || r.ErrorName != "invalid_field" {
 		t.Fatalf("expected the server's NUL refusal, got %v", err)
@@ -42,7 +42,7 @@ func TestDoRawRefusesNULAndPassesLiteralEscape(t *testing.T) {
 	}
 
 	literal := `keep \u0000 intact`
-	if _, _, err := c.DoRaw("POST", "/api/v3/threads/88/messages", pyjson.O("text", literal), ""); err != nil {
+	if _, err := c.Raw("POST", "/api/v3/threads/88/messages", pyjson.O("text", literal), ""); err != nil {
 		t.Fatalf("literal escape refused: %v", err)
 	}
 	if !strings.Contains(f.body, `"keep \\u0000 intact"`) {
@@ -57,7 +57,7 @@ func TestDoRawSendsNULBodyOnConnectorPath(t *testing.T) {
 	f := &nulCapture{}
 	c.Http = &http.Client{Transport: f}
 
-	_, _, err := c.DoRaw("POST", "/api/v3/connector/sessions", pyjson.O("session_id", "s\x00"), "")
+	_, err := c.Raw("POST", "/api/v3/connector/sessions", pyjson.O("session_id", "s\x00"), "")
 	if err != nil {
 		t.Fatalf("connector-path NUL body refused: %v", err)
 	}

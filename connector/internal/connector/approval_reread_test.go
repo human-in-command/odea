@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"odea/shared/apiv3"
 	"os"
 	"path/filepath"
 	"strings"
@@ -69,7 +70,7 @@ func approvalBench(t *testing.T, served func(folder string) any) (*Connector, *a
 	o := &approvalTool{}
 	c := &Connector{Conf: &config.MachineConfig{}, Machine: machine.LocalePath(), Tools: []contract.Tool{o},
 		Journal: func(string) {}, token: "t", URL: "memory://odea.invalid",
-		choices:       ReadChoices(nil),
+		choices:       ReadChoices(apiv3.ConnectorConfigResponse{}),
 		states:        map[string]string{o.Name(): "confirmed"},
 		installations: map[string]*contract.Installation{o.Name(): {Binary: "/nulle/part/cursor-agent"}},
 		repos:         map[string]repos{},
@@ -103,10 +104,10 @@ func TestLaunchRightAfterApprovalRereadsConfig(t *testing.T) {
 // Nothing changed in Odea: one reread, no retry, the refusal stands.
 func TestLaunchNotApprovedWithoutChangeRefusesOnce(t *testing.T) {
 	served := func(string) any {
-		return servedConfig(pyjson.O("version", "1", "tools", pyjson.O("cursor-agent", "confirmed")))
+		return pyjson.O("version", "1", "tools", pyjson.O("cursor-agent", "confirmed"))
 	}
 	c, o, folder, reads := approvalBench(t, served)
-	c.choices = ReadChoices(served("")) // already read: the reread finds nothing new
+	c.choices = ReadChoices(servedConfig(served(""))) // already read: the reread finds nothing new
 	res := launchIn(c, o, folder)
 	if res.Status != "rejected" ||
 		!strings.Contains(anyStr(res.Detail), contract.RefusalRepositoryNotApproved) {
