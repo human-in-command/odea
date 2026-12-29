@@ -20,7 +20,7 @@ import { secretEl } from './secret.ts';
 import { getCurrentUser } from '../shell/state.ts';
 import { isSummaryFlipEligible, shouldCollapseRestoreScroll, shouldFlipOnKey } from './summary-flip-pure.ts';
 import { chevronDownIcon, chevronUpIcon, focusExpandIcon, openFocusSheet } from './summary-focus-sheet.ts';
-import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evidenceEl, messageFilesEl, carrierCapsuleEl, requestOptionsEl, stakesEl } from './messages-card-parts.ts';
+import { questionOptionTexts, matchReplyOptions, isPureChoiceReply, pillDoc, evidenceEl, messageFilesEl, carrierCapsuleEl, requestOptionsEl, requestEachAnswersEl, stakesEl } from './messages-card-parts.ts';
 
 export type Apiv3AgentIdentity = import('../../../tests/front/types/api.generated.js').Apiv3AgentIdentity;
 export type ThreadLine = import('../events/events-shared-pure.ts').ThreadLine;
@@ -372,6 +372,7 @@ function messageEl(ctx: CardContext, m: CardMessage, byId?: Map<number, CardMess
     cardBodyEl(ctx, m, carriedFiles, bodyText, flipEligible),
     useFilesBelow ? messageFilesEl(m, carriedFiles) : null,
     requestOptionsEl(m, byId, ctx.refNodes),
+    requestEachAnswersEl(m, ctx.refNodes),
     stakesEl(m),
     reactionsRow(m),
     m._local ? localStateEl : (mine ? deliveryEl(m.delivery) : null),

@@ -245,6 +245,7 @@ function answerQuestionInPlace(box: HTMLElement, m: CardMessage, msgsById: Map<n
   if (m.id != null) msgsById.set(m.id, m);
   const question = msgsById.get(m.reply_to);
   if (!question || question.kind !== 'request' || question.removed_at) return;
+  if (question.request?.answer_mode === 'each' || question.request?.answer_state?.mode === 'each') return;
   const q = answeredQuestion(question, m);
   msgsById.set(q.id, q);
   const card = box.querySelector(`[data-mid="${q.id}"]`);

@@ -157,6 +157,7 @@ export interface EventPayload {
   thread_type?: string;
   with?: string[];
   request_id?: number;
+  unblocked_questions?: number[];
   remind_at?: string;
   end_reason?: import('../../../tests/front/types/api.generated.js').Apiv3SessionEndReason;
   exited?: boolean;

@@ -258,6 +258,8 @@ const MODULES = [
   'messages/messages-stream.ts',
   'messages/messages.ts',
   'messages/mounting-pure.ts',
+  'messages/question-answers-pure.ts',
+  'messages/question-answers.ts',
   'messages/reactions-catalog-pure.ts',
   'messages/reactions-pure.ts',
   'messages/reactions.ts',

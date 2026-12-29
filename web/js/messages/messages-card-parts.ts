@@ -6,6 +6,8 @@ import { attachmentPath, lineKind, messageFiles, readableSize, rendered as attac
   tokenPath } from '../attachments/attachments-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { optionConfidenceText, stakesKey } from './card-signals-pure.ts';
+import { eachChosenOptionIndices } from './question-answers-pure.ts';
+import { eachAnswerStateEl } from './question-answers.ts';
 import { recordImages } from '../viewer/viewer.ts';
 
 export type CardMessage = import('./messages-card.ts').CardMessage;
@@ -49,6 +51,8 @@ export function matchReplyOptions(content: string | null | undefined, optTexts: 
 }
 
 function selectedOptionsForQuestion(m: CardMessage, byId: Map<number, CardMessage>): Set<number> {
+  const fromEach = eachChosenOptionIndices(m.request?.answer_state);
+  if (fromEach) return fromEach;
   const optTexts = questionOptionTexts(m);
   const chosen = new Set<number>();
   if (!optTexts || !byId) return chosen;
@@ -194,6 +198,16 @@ export function requestOptionsEl(m: CardMessage, byId: Map<number, CardMessage>,
 function optionConfidenceEl(m: { confidences?: number[]|null }, i: number) {
   const text = optionConfidenceText(m.confidences, i, currentAppLanguage());
   return text ? h('span', { class: 'msg-opt-conf', title: tp('card.confidence_tip'), text }) : null;
+}
+
+export function requestEachAnswersEl(m: CardMessage, refNodes: MarkdownEngine['refNodes']) {
+  if (!m || m.kind !== 'request') return null;
+  return eachAnswerStateEl(m.request?.answer_state, {
+    variant: 'thread',
+    optionTexts: questionOptionTexts(m),
+    formatTime: when,
+    renderOptionText: refNodes,
+  });
 }
 
 export function stakesEl(m: { stakes?: string|null }) {

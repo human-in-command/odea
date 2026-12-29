@@ -1,5 +1,6 @@
 import { h, navigate } from '../core/core.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
+import { eachAnswerStateEl } from '../messages/question-answers.ts';
 import { tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatHourMinute } from '../core/formats-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.ts';
@@ -231,6 +232,12 @@ export function pastCard(item: HistoryItem | HistoryEntry) {
     threadLine(q),
     title ? h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : '') }, refNodes(title)) : null,
     body ? h('div', { class: 'pt-cbody pt-qtext deplie' }, renderText(body)) : null,
+    eachAnswerStateEl(q.answer_state, {
+      variant: 'past',
+      optionTexts: q.options,
+      formatTime: whenText,
+      renderOptionText: (label) => refNodes(label, true),
+    }),
     noChoiceBanner(q),
     choices(q),
     written(q));

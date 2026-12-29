@@ -8,6 +8,7 @@ import { readWorksRail, setDocuments } from '../documents/documents-rail-store.t
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rememberMessagePageRefs, renderMermaid } from '../messages/messages.ts';
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.ts';
+import { questionIdsToReread } from '../messages/question-answers-pure.ts';
 import { readListening } from '../participants/participants.ts';
 import { stickAfterNewMessages } from './question-bubble-pure.ts';
 import { followReactions, keepConfirmedReactions, reactionMark } from '../messages/reactions.ts';
@@ -156,6 +157,14 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       const eventChanged = Boolean(before && JSON.stringify(before.event_data ?? null) !== JSON.stringify(m.event_data ?? null));
       if (curEl && (sigChanged || eventChanged)) {
         const freshEl = messageEl(m, msgsById);
+        const activeForm = curEl.querySelector('.pt-q-thread');
+        if (activeForm && document.activeElement && activeForm.contains(document.activeElement)) {
+          const oldEach = curEl.querySelector('.qa-each');
+          const newEach = freshEl.querySelector('.qa-each');
+          if (oldEach && newEach) oldEach.replaceWith(newEach);
+          else if (!oldEach && newEach) activeForm.before(newEach);
+          continue;
+        }
         curEl.replaceWith(freshEl);
         if (freshEl.matches('.mermaid-block[data-mcode]') || freshEl.querySelector('.mermaid-block[data-mcode]')) {
           renderMermaid();
@@ -200,7 +209,10 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       }
       rememberMessagePageRefs(page);
       const added = applyMessages(f, page, goAtBottom, signalFresh, mark);
-      if (added) reader(messageRoutes(added, routes), afterOneAction);
+      if (added) {
+        for (const qid of questionIdsToReread(added, msgsById)) idsToReread.add(qid);
+        reader(messageRoutes(added, routes), afterOneAction);
+      }
       applyMessageStates(f, page, added ? added.length : 0, mark);
     }
     if (idsToReread.size) await rereadMessages(f, [...idsToReread]);

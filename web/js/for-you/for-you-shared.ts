@@ -21,7 +21,9 @@ export type Excerpt = NonNullable<ForYouThread['excerpts']>[number];
 export type Time = Parameters<typeof import('../core/formats-pure.ts').formatHourMinute>[0];
 export type QuestionSettings = {placeholder?: string, rows?: string, inThread?: boolean};
 export type QuestionSettlement = { answer_options?: number[], answer_text?: string, answered_at?: string,
-  answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader' };
+  answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader',
+  answer_mode?: import('../../../tests/front/types/api.generated.js').Apiv3QuestionAnswerMode,
+  answer_state?: import('../../../tests/front/types/api.generated.js').Apiv3QuestionAnswerState };
 export type ForYouCallbacks = {
   refreshForYou: typeof import('./for-you.ts').refreshForYou;
   ptWithdrawnHere: (rid: number, doneKey?: number | string, settlement?: QuestionSettlement | null) => void;

@@ -1,6 +1,7 @@
-import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.ts';
+import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle, when } from '../core/core.ts';
 import { errorInfo } from '../core/core-pure.ts';
 import { refNodes, refPlainText, renderText } from '../messages/messages.ts';
+import { eachAnswerStateEl } from '../messages/question-answers.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import {
@@ -254,7 +255,14 @@ function decisionCard(q: Question, zone: HTMLElement): HTMLElement {
     'aria-label': title ? refPlainText(title) : tp('pt.decision_aria') },
   ...cardTop(q),
   title ? h('h2', { class: 'pt-ctitle' }, refNodes(title)) : null,
-  bodyEl, opts, h('div', { class: 'pt-free' }, form), stat);
+  bodyEl,
+  eachAnswerStateEl(q.answer_state, {
+    variant: 'active',
+    optionTexts: options,
+    formatTime: when,
+    renderOptionText: (label) => refNodes(label, true),
+  }),
+  opts, h('div', { class: 'pt-free' }, form), stat);
   card.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key !== 'Escape' || !checkedList(form).length) return;
     ev.preventDefault();

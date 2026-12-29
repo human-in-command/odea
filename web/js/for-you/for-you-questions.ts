@@ -5,6 +5,7 @@ import { lengthWarning } from '../composer/composer.ts';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
+import { getCurrentUser } from '../shell/state.ts';
 import { REREAD_MS, failureKey, sendChecked, sendLabel } from './for-you-send-pure.ts';
 import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.ts';
 import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.ts';
@@ -18,6 +19,8 @@ import {
 export type Question = import('./for-you-sections-pure.ts').Question;
 export type QuestionSettings = import('./for-you-shared.ts').QuestionSettings;
 export type ThreadStream = HTMLElement & {__stuck?: boolean, __questionRepliedAt?: number};
+type AnswerReply = import('../../../tests/front/types/api.generated.js').UiQuestionAnswerJSON;
+type CloseReply = import('../../../tests/front/types/api.generated.js').UiQuestionCloseJSON;
 
 export { PROGRESS_CHECK };
 
@@ -92,6 +95,7 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
     failed: ptState.failed.has(rid),
     post: () => api('POST', '/api/v3/ui/answer', body),
     read: () => api('GET', `/api/v3/ui/requests/${rid}`, undefined, { delayMs: REREAD_MS }),
+    viewerUserId: getCurrentUser()?.id ?? null,
   });
   ptState.inFlight.delete(rid);
   ptState.sends.delete(`answer-${rid}`);
@@ -105,6 +109,7 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
     }
     return 'echec';
   }
+  const reply = (outcome.response as AnswerReply | null | undefined);
   ptState.failed.delete(rid);
   const card = qEl.closest('.pt-card');
   if (card) card.classList.add('sent');
@@ -121,10 +126,13 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
     });
     if (!stream.__stuck) stream.__questionRepliedAt = Date.now();
   }
+  const serverOpts = reply?.request?.options;
+  const serverText = reply?.request?.text;
   ptState.callbacks.ptWithdrawnHere(rid, rid, {
-    answer_options: opts.length ? opts : undefined,
-    answer_text: text || undefined,
-    answered_at: new Date().toISOString(),
+    answer_options: Array.isArray(serverOpts) && serverOpts.length ? serverOpts : (opts.length ? opts : undefined),
+    answer_text: serverText || text || undefined,
+    answered_at: reply?.request?.answered_at || new Date().toISOString(),
+    ...(reply?.answer_state ? { answer_mode: reply.answer_state.mode, answer_state: reply.answer_state } : {}),
   });
   ptEraseDraft(rid);
   qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
@@ -188,9 +196,10 @@ function closingRow(rid: number, cardOf: () => HTMLElement, qstat: HTMLElement):
     clear(qstat);
     const button = ((cardOf().closest('.pt-card') || cardOf()).querySelector('.pt-close') as HTMLButtonElement | null);
     if (button) button.disabled = true;
+    let reply: CloseReply | null | undefined;
     try {
-      await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/close`,
-        comment ? { comment } : null);
+      reply = (await api('POST', `/api/v3/ui/question/${encodeURIComponent(rid)}/close`,
+        comment ? { comment } : null)) as CloseReply | null | undefined;
     } catch (e) {
       note.sending = false;
       if (isAlreadyResolved(e)) {
@@ -212,14 +221,18 @@ function closingRow(rid: number, cardOf: () => HTMLElement, qstat: HTMLElement):
     }
     note.sending = false;
     ptState.closeNotes.delete(rid);
+    const withdrawnBy = reply?.withdrawal?.withdrawn_by === 'author' || reply?.withdrawal?.withdrawn_by === 'reader'
+      ? reply.withdrawal.withdrawn_by : 'reader';
     ptState.callbacks.ptWithdrawnHere(rid, rid, {
-      withdrawn_at: new Date().toISOString(),
-      withdrawn_by: 'reader',
+      withdrawn_at: reply?.withdrawal?.withdrawn_at || new Date().toISOString(),
+      withdrawn_by: withdrawnBy,
+      ...(reply?.answer_state ? { answer_mode: reply.answer_state.mode, answer_state: reply.answer_state } : {}),
     });
     ptEraseDraft(rid);
     const card = cardOf().closest('.msg');
     if (card) card.classList.remove('attend');
-    cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp('pt.closed_q') }));
+    const goneKey = reply?.answer_state?.mode === 'each' && reply.settled === false ? 'pt.closed_share' : 'pt.closed_q';
+    cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp(goneKey) }));
   }
   return { row: closeRow, close };
 }
