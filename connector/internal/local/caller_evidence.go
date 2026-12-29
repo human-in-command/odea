@@ -55,25 +55,34 @@ func AdmitCaller(evidence CallerEvidence, protected bool, session string) error 
 			"a shell of another session or a terminal cannot act as it"}
 }
 
-// CheckCaller applies AdmitCaller to the session Pick found (#1641).
 func CheckCaller(ident *Identification, asc []int, hints map[string]string, machine contract.Machine,
 	tools []contract.Tool, protection Protection) error {
 	if ident == nil || protection == nil {
 		return nil
 	}
-	proof, protected := protection(ident.SessionID)
-	if !protected {
+	state := protection(ident.SessionID)
+	switch state.Status {
+	case ProtectionNone:
 		return nil
+	case ProtectionProtected:
+		tool := toolNamed(ident.AgentType, tools)
+		facts := CallerFacts{Link: ident.Link, ProofMatches: proofMatches(hints[ProofVariable], state.Proof)}
+		if links, ok := tool.(contract.LinksShells); ok {
+			facts.ShellLink = links.ShellLink()
+		}
+		if facts.ShellLink == contract.ShellLinkToolVariable && ident.Link == LinkToolVariable {
+			facts.BelowToolProcess = belowToolProcess(tool, asc, machine)
+		}
+		return AdmitCaller(EvidenceOf(facts), true, ident.SessionName())
+	default:
+		return &LocalRefusal{
+			Code: CodeSessionSecretsUnreadable,
+			Why: "session " + ident.SessionName() +
+				" cannot be verified because the local session secrets file is unreadable",
+			WhatToDo: "check permissions and validity of the session secrets file in the connector state directory, " +
+				"then retry the command",
+		}
 	}
-	tool := toolNamed(ident.AgentType, tools)
-	facts := CallerFacts{Link: ident.Link, ProofMatches: proofMatches(hints[ProofVariable], proof)}
-	if links, ok := tool.(contract.LinksShells); ok {
-		facts.ShellLink = links.ShellLink()
-	}
-	if facts.ShellLink == contract.ShellLinkToolVariable && ident.Link == LinkToolVariable {
-		facts.BelowToolProcess = belowToolProcess(tool, asc, machine)
-	}
-	return AdmitCaller(EvidenceOf(facts), true, ident.SessionName())
 }
 
 func proofMatches(carried, kept string) bool {

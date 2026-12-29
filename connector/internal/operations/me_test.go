@@ -337,11 +337,11 @@ func TestHandleEnforcesSessionProtection(t *testing.T) {
 		}),
 		Machine: fakeMachine{},
 		Grammar: gram,
-		Protection: func(sid int64) (string, bool) {
+		Protection: func(sid int64) local.ProtectionState {
 			if sid == 61 {
-				return proof, true
+				return local.ProtectionState{Status: local.ProtectionProtected, Proof: proof}
 			}
-			return "", false
+			return local.ProtectionState{Status: local.ProtectionNone}
 		},
 	}
 	type wireReq struct {
@@ -366,5 +366,18 @@ func TestHandleEnforcesSessionProtection(t *testing.T) {
 	}, 0, false)
 	if got, _ := pyjson.Int(admitted.Get("code")); int(got) != grammar.OK {
 		t.Fatalf("with proof: code=%d, want %d (%v)", got, grammar.OK, admitted)
+	}
+	svc.Protection = func(int64) local.ProtectionState {
+		return local.ProtectionState{Status: local.ProtectionUnreadable}
+	}
+	unreadable := callHandle(t, svc, wireReq{
+		V: int64(gram.Protocol), Command: "whoami", Args: commandArgs{},
+		Hints: map[string]string{"ODEA_SESSION_ID": "61", "ODEA_SESSION_PROOF": proof},
+	}, 0, false)
+	if got, _ := pyjson.Int(unreadable.Get("code")); int(got) != grammar.REFUSAL {
+		t.Fatalf("unreadable secrets: code=%d, want %d (%v)", got, grammar.REFUSAL, unreadable)
+	}
+	if out := pyjson.Str(unreadable.Get("output")); !strings.Contains(out, local.CodeSessionSecretsUnreadable) {
+		t.Fatalf("unreadable secrets: output=%q", out)
 	}
 }

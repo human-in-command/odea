@@ -3,6 +3,7 @@ package connector
 import (
 	"fmt"
 
+	"odea/connector/internal/local"
 	"odea/shared/apiv3"
 )
 
@@ -39,21 +40,23 @@ func (c *Connector) SessionProof(tool, key string, session int64) string {
 	return proof.Reveal()
 }
 
-// SessionProtection implements local.Protection: true once the server
-// adopted the session secret (#1641).
-func (c *Connector) SessionProtection(session int64) (string, bool) {
+// SessionProtection implements local.Protection for the local secrets store.
+func (c *Connector) SessionProtection(session int64) local.ProtectionState {
 	if session <= 0 || c.Secrets == nil {
-		return "", false
+		return local.ProtectionState{Status: local.ProtectionNone}
 	}
 	entry, ok, err := c.Secrets.BySession(session)
 	if err != nil {
 		c.Journal(fmt.Sprintf("session secrets: read failed (%v)", err))
-		return "", false
+		return local.ProtectionState{Status: local.ProtectionUnreadable}
 	}
 	if !ok || entry.Current.Empty() {
-		return "", false
+		return local.ProtectionState{Status: local.ProtectionNone}
 	}
-	return entry.Proof.Reveal(), true
+	return local.ProtectionState{
+		Status: local.ProtectionProtected,
+		Proof:  entry.Proof.Reveal(),
+	}
 }
 
 func (c *Connector) PurgeSessionSecrets() {

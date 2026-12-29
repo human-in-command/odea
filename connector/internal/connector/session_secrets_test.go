@@ -13,6 +13,7 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/config"
+	"odea/connector/internal/local"
 	"odea/connector/internal/machine"
 	"odea/connector/internal/sessionsecrets"
 	"odea/shared/apiv3"
@@ -319,24 +320,36 @@ func TestConnectorSessionProtection(t *testing.T) {
 	conn := New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(m string) {
 		logs = append(logs, m)
 	})
-	if p, prot := conn.SessionProtection(61); prot || p != "" {
-		t.Fatalf("nil Secrets: got (%q, %v)", p, prot)
+	missingStore := sessionsecrets.Open(sessionsecrets.Config{
+		Path: filepath.Join(t.TempDir(), "state", "missing.json"),
+	})
+	cases := []struct {
+		name    string
+		secrets *sessionsecrets.Store
+		session int64
+		want    local.ProtectionState
+	}{
+		{"nil secrets", nil, 61, local.ProtectionState{Status: local.ProtectionNone}},
+		{"missing file", missingStore, 61, local.ProtectionState{Status: local.ProtectionNone}},
+		{"session zero", store, 0, local.ProtectionState{Status: local.ProtectionNone}},
+		{"unconfirmed session", store, 99, local.ProtectionState{Status: local.ProtectionNone}},
+		{"protected session", store, 61, local.ProtectionState{Status: local.ProtectionProtected, Proof: confirmed.Proof.Reveal()}},
 	}
-	conn.Secrets = store
-	if p, prot := conn.SessionProtection(0); prot || p != "" {
-		t.Fatalf("session 0: got (%q, %v)", p, prot)
-	}
-	if p, prot := conn.SessionProtection(99); prot || p != "" {
-		t.Fatalf("unconfirmed/missing session: got (%q, %v)", p, prot)
-	}
-	if p, prot := conn.SessionProtection(61); !prot || p != confirmed.Proof.Reveal() {
-		t.Fatalf("protected session 61 = (%q, %v), want proof and true", p, prot)
+	for _, c := range cases {
+		conn.Secrets = c.secrets
+		if got := conn.SessionProtection(c.session); got != c.want {
+			t.Fatalf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
 	}
 	if err := os.WriteFile(storePath, []byte(`{"version":1,"broken":"`+confirmed.Proof.Reveal()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if p, prot := conn.SessionProtection(61); prot || p != "" {
-		t.Fatalf("corrupt store: got (%q, %v)", p, prot)
+	conn.Secrets = store
+	if got := conn.SessionProtection(61); got != (local.ProtectionState{Status: local.ProtectionUnreadable}) {
+		t.Fatalf("corrupt store: got %+v, want unreadable", got)
+	}
+	if len(logs) == 0 {
+		t.Fatal("expected safe log line on unreadable store")
 	}
 	for _, l := range logs {
 		if strings.Contains(l, confirmed.Proof.Reveal()) || strings.Contains(l, "broken") {

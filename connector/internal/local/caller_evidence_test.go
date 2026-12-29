@@ -80,9 +80,18 @@ func (m commandLineMachine) CommandLine(pid int) ([]string, error) {
 }
 
 func protecting(sessions map[int64]string) Protection {
-	return func(session int64) (string, bool) {
+	return func(session int64) ProtectionState {
 		proof, ok := sessions[session]
-		return proof, ok
+		if !ok {
+			return ProtectionState{Status: ProtectionNone}
+		}
+		return ProtectionState{Status: ProtectionProtected, Proof: proof}
+	}
+}
+
+func unreadableProtection(status ProtectionStatus) Protection {
+	return func(int64) ProtectionState {
+		return ProtectionState{Status: status}
 	}
 }
 
@@ -94,35 +103,41 @@ func TestCheckCaller(t *testing.T) {
 	}
 	m := commandLineMachine{lines: map[int][]string{4241: {"bash"}, 3000: {"codex", "app-server"}}}
 	protection := protecting(map[int64]string{61: proof, 31: "proof-of-thread-31"})
+	unreadable := unreadableProtection(ProtectionUnreadable)
 	claude := func(link CallerLink) *Identification {
 		return &Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code", Link: link}
 	}
 	codex := &Identification{SessionID: 31, Code: "nalvo", AgentType: "codex", Link: LinkToolVariable}
 	cases := []struct {
-		name  string
-		id    *Identification
-		asc   []int
-		hints map[string]string
-		prot  Protection
-		ok    bool
+		name     string
+		id       *Identification
+		asc      []int
+		hints    map[string]string
+		prot     Protection
+		wantCode string
 	}{
-		{"own shell, proof carried", claude(LinkDesignation), nil, map[string]string{ProofVariable: proof}, protection, true},
-		{"another shell naming it", claude(LinkDesignation), nil, map[string]string{"ODEA_SESSION_ID": "61"}, protection, false},
-		{"another session's proof", claude(LinkDesignation), nil, map[string]string{ProofVariable: "proof-of-thread-31"}, protection, false},
-		{"own process among the ancestors", claude(LinkProcess), []int{4241}, nil, protection, true},
-		{"unprotected session named", &Identification{SessionID: 52, AgentType: "claude-code", Link: LinkDesignation}, nil, nil, protection, true},
-		{"no protection known", claude(LinkDesignation), nil, nil, nil, true},
-		{"codex thread below the daemon", codex, []int{4241, 3000}, nil, protection, true},
-		{"codex thread from another shell", codex, []int{4241}, nil, protection, false},
+		{"own shell, proof carried", claude(LinkDesignation), nil, map[string]string{ProofVariable: proof}, protection, ""},
+		{"another shell naming it", claude(LinkDesignation), nil, map[string]string{"ODEA_SESSION_ID": "61"}, protection, "session_proof_required"},
+		{"another session's proof", claude(LinkDesignation), nil, map[string]string{ProofVariable: "proof-of-thread-31"}, protection, "session_proof_required"},
+		{"own process among the ancestors", claude(LinkProcess), []int{4241}, nil, protection, ""},
+		{"unprotected session named", &Identification{SessionID: 52, AgentType: "claude-code", Link: LinkDesignation}, nil, nil, protection, ""},
+		{"no protection known", claude(LinkDesignation), nil, nil, nil, ""},
+		{"codex thread below the daemon", codex, []int{4241, 3000}, nil, protection, ""},
+		{"codex thread from another shell", codex, []int{4241}, nil, protection, "session_proof_required"},
+		{"unreadable secrets with proof", claude(LinkDesignation), nil, map[string]string{ProofVariable: proof}, unreadable, CodeSessionSecretsUnreadable},
+		{"unreadable secrets with own process", claude(LinkProcess), []int{4241}, nil, unreadable, CodeSessionSecretsUnreadable},
+		{"unreadable secrets with tool shell", codex, []int{4241, 3000}, nil, unreadable, CodeSessionSecretsUnreadable},
+		{"unreadable secrets with designation", claude(LinkDesignation), nil, nil, unreadable, CodeSessionSecretsUnreadable},
+		{"unknown protection status", claude(LinkDesignation), nil, nil, unreadableProtection("unknown"), CodeSessionSecretsUnreadable},
 	}
 	for _, c := range cases {
 		err := CheckCaller(c.id, c.asc, c.hints, m, tools, c.prot)
 		var refusal *LocalRefusal
 		switch {
-		case c.ok && err != nil:
+		case c.wantCode == "" && err != nil:
 			t.Errorf("%s: admitted, got %v", c.name, err)
-		case !c.ok && (!errors.As(err, &refusal) || refusal.Code != "session_proof_required"):
-			t.Errorf("%s: session_proof_required, got %v", c.name, err)
+		case c.wantCode != "" && (!errors.As(err, &refusal) || refusal.Code != c.wantCode || refusal.Why == "" || refusal.WhatToDo == ""):
+			t.Errorf("%s: want %s with why and what_to_do, got %v", c.name, c.wantCode, err)
 		}
 	}
 }
