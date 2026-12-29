@@ -191,7 +191,7 @@ function lineNode(v: View, item: DocItem, l: LineView, underCopy: boolean): HTML
     draft: l.draft,
     signLabel: docSignTrad(l),
     signClass: l.classe,
-    extraBadges: l.attachedBadge ? [l.attachedBadge] : [],
+    extraBadges: [l.roleBadge, l.attachedBadge].filter((b): b is NonNullable<typeof b> => Boolean(b)),
     excerpt: l.excerpt,
     previewIds: l.previewIds || [],
     metaParts: lineMeta(l, groupOf(v.e)),

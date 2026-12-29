@@ -176,6 +176,19 @@ test('line sign: new, open, modified, note, to decide, filed, archived', () => {
   assert.equal(s({ state: undefined, seen_at: null }), 'à lire');
 });
 
+test('readRoleBadge: shown on active read-only human documents, omitted elsewhere', () => {
+  for (const state of ['new', 'open', 'modified']) {
+    const l = D.line(doc({ state, nature: 'read' }), MAINTENANT);
+    assert.deepEqual(l.roleBadge && { label: l.roleBadge.label, cls: l.roleBadge.cls }, { label: 'à lire', cls: 'lire' });
+  }
+  assert.equal(D.line(doc({ state: 'filed', comment: 'read', nature: 'read' }), MAINTENANT).roleBadge, null);
+  assert.equal(D.line(doc({ nature: 'decide', to_review: 2 }), MAINTENANT).roleBadge, null);
+  assert.equal(D.line(doc({ audience: 'agents', nature: 'read' }), MAINTENANT).roleBadge, null);
+  assert.equal(D.line(doc({ archived_at: '2026-10-09T00:00:00Z', nature: 'read' }), MAINTENANT).roleBadge, null);
+  assert.equal(D.line(doc({ doc_state: 'draft', nature: 'read' }), MAINTENANT).roleBadge, null);
+  assert.deepEqual(D.line(doc({ doc_state: 'draft', nature: 'read', round: 2 }), MAINTENANT).roleBadge, { label: 'à lire', cls: 'lire' });
+});
+
 test('line: badge for new for-you only, author, fileable, meta by group', () => {
   const l = D.line(doc({ news: { added: 0, modified: 2, remarks: 0, replies: 0 } }), MAINTENANT);
   assert.equal(l.nouveau, true);

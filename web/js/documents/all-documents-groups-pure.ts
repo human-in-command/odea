@@ -54,6 +54,14 @@ function versionOf(item: DocItem | null | undefined): number | null {
   return typeof v === 'number' && Number.isInteger(v) && v > 1 ? v : null;
 }
 
+const READ_ROLE_CLASSES = new Set(['neuf', 'modifie', 'ouvert']);
+
+export function readRoleBadge(item: DocItem | null | undefined, signClass: string): { label: string, cls: string } | null {
+  if (!item || !isReading(item.nature) || item.archived_at || item.audience === 'agents' || isDraftDocument(item)) return null;
+  if (!READ_ROLE_CLASSES.has(signClass)) return null;
+  return { label: tp('docs.sign_lire'), cls: 'lire' };
+}
+
 export function line(item: DocItem | null | undefined, now: Date) {
   const n = (item && item.news) || {};
   // Modified diff applies only after first visit; unseen docs use the "new" badge.
@@ -92,6 +100,7 @@ export function line(item: DocItem | null | undefined, now: Date) {
     previewIds: docPreviewAttachmentIds(item),
     excerpt: docExcerpt(item),
     attachedBadge: attachedThreadsBadge(item),
+    roleBadge: readRoleBadge(item, sg.classe),
     attachedCount: attachedThreadsCount(item),
     attachedThreads: attachedThreadsList(item),
   };
