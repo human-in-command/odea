@@ -78,6 +78,33 @@ func TestAfterShutdown(t *testing.T) {
 	}
 }
 
+func TestClearTrialPreservesRefusedList(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "maj.json")
+	if err := ClearTrial(path); err != nil {
+		t.Fatalf("missing file should be a no-op, got %v", err)
+	}
+	baseTime := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+	if err := Write(path, State{
+		Trial:       "1.4.0",
+		Previous:    "1.3.0",
+		Since:       baseTime,
+		Crashes:     []time.Time{baseTime},
+		RefusedList: []string{"1.2.9"},
+	}); err != nil {
+		t.Fatalf("write state: %v", err)
+	}
+	if err := ClearTrial(path); err != nil {
+		t.Fatalf("ClearTrial: %v", err)
+	}
+	got := Read(path)
+	if got.Trial != "" || got.Previous != "" || !got.Since.IsZero() || len(got.Crashes) != 0 {
+		t.Fatalf("expected trial fields cleared, got %+v", got)
+	}
+	if len(got.RefusedList) != 1 || got.RefusedList[0] != "1.2.9" {
+		t.Fatalf("expected RefusedList preserved, got %+v", got.RefusedList)
+	}
+}
+
 func TestPick(t *testing.T) {
 	m := &Manifest{Version: "9.9.9", Targets: map[string]Target{version.Target(): {URL: "u"}}}
 	if c, _ := Pick(m, "host", State{}); c == nil {

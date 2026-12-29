@@ -519,6 +519,21 @@ func MarkReady(ch state.Paths) error {
 	return Write(ch.Update, e)
 }
 
+func ClearTrial(path string) error {
+	if path == "" {
+		return nil
+	}
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	state := Read(path)
+	if state.Trial == "" && state.Previous == "" && !state.Ready && len(state.Crashes) == 0 && state.Since.IsZero() && len(state.Startups) == 0 {
+		return nil
+	}
+	state.Trial, state.Previous, state.Since, state.Ready, state.Crashes, state.Startups = "", "", time.Time{}, false, nil, nil
+	return Write(path, state)
+}
+
 func dirOf(p string) string {
 	if i := strings.LastIndexAny(p, `/\`); i > 0 {
 		return p[:i]

@@ -18,8 +18,12 @@ func TestSystemdServiceTextProtectsAgainstOOMD(t *testing.T) {
 		t.Fatalf("Text() unexpected error: %v", err)
 	}
 	for _, want := range []string{
+		"Type=notify",
 		"ExecStart=%h/.local/bin/odea connector",
+		"ExecStopPost=-/bin/sh -c '[ -x %h/.local/bin/odea.precedent ] && exec %h/.local/bin/odea.precedent mettre-a-jour --apres-arret; exit 0'",
 		"Restart=always",
+		"RestartSec=10",
+		"WatchdogSec=120s",
 		"ManagedOOMPreference=avoid",
 		"WantedBy=default.target",
 	} {

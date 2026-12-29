@@ -163,6 +163,9 @@ type Connector struct {
 	// Journal: the service log, injected (New; stderr by default).
 	Journal func(string)
 
+	Notify           func(string) error
+	WatchdogInterval time.Duration
+
 	// activityMu serializes PUT /api/v3/connector/activity sends (periodic
 	// sessions loop vs end-of-session FlushSessionUsage) and guards activities,
 	// activitySeq, and silentActivity.
@@ -255,6 +258,7 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 	}
 	url := cmp.Or(conf.URL, config.Read().URL, DefaultURL)
 	c := &Connector{Conf: conf, URL: strings.TrimRight(url, "/"), token: token, Machine: m, Journal: journal,
+		Notify: machine.SystemdNotify, WatchdogInterval: machine.WatchdogInterval(),
 		choices: ReadChoices(nil), configToReread: true, wakeup: make(chan struct{}, 1),
 		updateWake:     make(chan struct{}, 1),
 		wakeSessionsCh: make(chan struct{}, 1),

@@ -442,6 +442,9 @@ func (in *installation) installHooks(retained map[string]bool, av *Progress) err
 
 // setUpService: the unit (launchd, task), enabled, then the socket awaited.
 func (in *installation) setUpService(av *Progress, restart bool) error {
+	if err := update.ClearTrial(in.c.Update); err != nil {
+		return err
+	}
 	l, err := LocalService(in.o.Computer).Install(in.c.Binary, in.c.Backups, restart)
 	if err != nil {
 		return err

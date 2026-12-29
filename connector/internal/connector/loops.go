@@ -40,111 +40,182 @@ func consecutiveTimeouts(n int, err error) int {
 
 // Loop follows `boucle`: choices, detection, declaration, actions.
 func (c *Connector) Loop() {
-	var lastOne, loadedConf time.Time
-	pause := time.Second
-	timeouts := 0
+	c.runLoop(nil)
+}
+
+type loopState struct {
+	lastOne    time.Time
+	loadedConf time.Time
+	pause      time.Duration
+	timeouts   int
+}
+
+func (c *Connector) runLoop(stop <-chan struct{}) {
+	// Signal readiness as soon as the main loop starts, before any network call.
+	c.notifyReady()
+	wdStop := make(chan struct{})
+	defer close(wdStop)
+	var watchdog *loopWatchdog
+	if c.WatchdogInterval > 0 && c.Notify != nil {
+		watchdog = newLoopWatchdog(c.WatchdogInterval, c.Notify, time.Now)
+		watchdog.start(wdStop)
+	}
+	state := loopState{pause: time.Second}
 	for {
-		err := func() error {
-			c.mu.Lock()
-			toReread := c.configToReread
-			c.mu.Unlock()
-			if toReread || time.Since(loadedConf) > ConfigS {
-				change, err := c.ReadConfig()
-				if err != nil {
-					return err
-				}
-				if change {
-					c.mu.Lock()
-					c.discoveredAt = time.Time{}
-					c.mu.Unlock()
-					lastOne = time.Time{}
-					select {
-					case c.wakeup <- struct{}{}:
-					default:
-					}
-				}
-				loadedConf = time.Now()
-			}
-			if c.MaybeRefreshCatalog() {
-				c.mu.Lock()
-				c.discoveredAt = time.Time{}
-				c.mu.Unlock()
-				lastOne = time.Time{}
-			}
-			period := machine.DiscoveryS
-			if r := c.Rules(); r != nil && r.EveryS != 0 {
-				period = r.EveryS
-			}
-			c.mu.Lock()
-			discovered := c.discoveredAt
-			c.mu.Unlock()
-			if time.Since(discovered).Seconds() > period {
-				change := c.Detect()
-				if (c.Reread(true) || change) && !lastOne.IsZero() {
-					lastOne = time.Time{}
-				}
-			}
-			for _, l := range c.HookConfirmedTools() {
-				c.Journal(l)
-			}
-			if c.consentsChanged() {
-				lastOne = time.Time{}
-			}
-			if time.Since(lastOne) > RedeclareS {
-				if err := c.Declare(); err != nil {
-					return err
-				}
-				lastOne = time.Now()
-			}
-			path := fmt.Sprintf("/api/v3/connector/actions?wait=%d", WaitS)
-			c.mu.Lock()
-			vc := c.configVersion
-			c.mu.Unlock()
-			if vc.Truthy() {
-				path += "&configuration=" + vc.String()
-			}
-			raw, r, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
-			if err != nil {
-				return err
-			}
-			cfgVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw, r)
-			if hasCfgVersion && !cfgVersion.Equal(vc) {
-				c.mu.Lock()
-				c.configToReread = true
-				c.mu.Unlock()
-			}
-			// the served version said by Odea wakes the update loop (once
-			// per version — said_update.go).
-			c.SayServedVersion(servedVersion)
-			pause = time.Second
-			for _, a := range actions {
-				c.handleDecodedAction(a)
-			}
-			return nil
-		}()
-		timeouts = consecutiveTimeouts(timeouts, err)
+		if loopStopped(stop) {
+			return
+		}
+		watchdog.beat()
+		err := c.loopStep(&state, watchdog)
+		state.timeouts = consecutiveTimeouts(state.timeouts, err)
 		if err == nil {
 			continue
 		}
-		if ok, code := isAgora(err); ok {
-			if code == 404 {
-				lastOne = time.Time{}
+		c.handleLoopError(&state, err)
+		watchdog.beat()
+		if sleepOrStop(stop, state.pause) {
+			return
+		}
+		state.pause = min(state.pause*2, 60*time.Second)
+		c.resetStaleConnections(&state)
+	}
+}
+
+func loopStopped(stop <-chan struct{}) bool {
+	select {
+	case <-stop:
+		return true
+	default:
+		return false
+	}
+}
+
+func sleepOrStop(stop <-chan struct{}, delay time.Duration) bool {
+	select {
+	case <-stop:
+		return true
+	case <-time.After(delay):
+		return false
+	}
+}
+
+func (c *Connector) loopStep(state *loopState, watchdog *loopWatchdog) error {
+	if err := c.syncLoopState(state, watchdog); err != nil {
+		return err
+	}
+	watchdog.beat()
+	path := fmt.Sprintf("/api/v3/connector/actions?wait=%d", WaitS)
+	c.mu.Lock()
+	cfgVersion := c.configVersion
+	c.mu.Unlock()
+	if cfgVersion.Truthy() {
+		path += "&configuration=" + cfgVersion.String()
+	}
+	raw, resp, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
+	watchdog.beat()
+	if err != nil {
+		return err
+	}
+	nextVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw, resp)
+	if hasCfgVersion && !nextVersion.Equal(cfgVersion) {
+		c.mu.Lock()
+		c.configToReread = true
+		c.mu.Unlock()
+	}
+	// the served version said by Odea wakes the update loop (once
+	// per version — said_update.go).
+	c.SayServedVersion(servedVersion)
+	state.pause = time.Second
+	for _, action := range actions {
+		c.handleDecodedAction(action)
+		watchdog.beat()
+	}
+	return nil
+}
+
+func (c *Connector) syncLoopState(state *loopState, watchdog *loopWatchdog) error {
+	c.mu.Lock()
+	toReread := c.configToReread
+	c.mu.Unlock()
+	if toReread || time.Since(state.loadedConf) > ConfigS {
+		change, err := c.ReadConfig()
+		if err != nil {
+			return err
+		}
+		if change {
+			c.invalidateDiscovery(state)
+			select {
+			case c.wakeup <- struct{}{}:
+			default:
 			}
-			c.Journal(fmt.Sprintf("Odea: %s; retrying in %.0f s", err, pause.Seconds()))
-		} else {
-			c.Journal(fmt.Sprintf("error %T; retrying in %.0f s", err, pause.Seconds()))
 		}
-		time.Sleep(pause)
-		pause = min(pause*2, 60*time.Second)
-		// After the pause, not before: the expired stream of the last call
-		// is only freed a moment after its return, and a connection that
-		// still carries it is not idle — CloseIdleConnections would leave
-		// it.
-		if timeouts >= TimeoutsBeforeClose {
-			api.Transport.CloseIdleConnections()
-			c.Journal(fmt.Sprintf("%d consecutive timeouts: closing Odea connections, next one will be fresh", timeouts))
-			timeouts = 0
+		state.loadedConf = time.Now()
+		watchdog.beat()
+	}
+	if c.MaybeRefreshCatalog() {
+		c.invalidateDiscovery(state)
+	}
+	if c.discoveryDue() {
+		change := c.Detect()
+		if (c.Reread(true) || change) && !state.lastOne.IsZero() {
+			state.lastOne = time.Time{}
 		}
+		watchdog.beat()
+	}
+	for _, line := range c.HookConfirmedTools() {
+		c.Journal(line)
+	}
+	if c.consentsChanged() {
+		state.lastOne = time.Time{}
+	}
+	if time.Since(state.lastOne) > RedeclareS {
+		if err := c.Declare(); err != nil {
+			return err
+		}
+		state.lastOne = time.Now()
+		watchdog.beat()
+	}
+	return nil
+}
+
+func (c *Connector) invalidateDiscovery(state *loopState) {
+	c.mu.Lock()
+	c.discoveredAt = time.Time{}
+	c.mu.Unlock()
+	state.lastOne = time.Time{}
+}
+
+func (c *Connector) discoveryDue() bool {
+	period := machine.DiscoveryS
+	if rules := c.Rules(); rules != nil && rules.EveryS != 0 {
+		period = rules.EveryS
+	}
+	c.mu.Lock()
+	discovered := c.discoveredAt
+	c.mu.Unlock()
+	return time.Since(discovered).Seconds() > period
+}
+
+func (c *Connector) handleLoopError(state *loopState, err error) {
+	if ok, code := isAgora(err); ok {
+		if code == 404 {
+			state.lastOne = time.Time{}
+		}
+		c.Journal(fmt.Sprintf("Odea: %s; retrying in %.0f s", err, state.pause.Seconds()))
+		return
+	}
+	c.Journal(fmt.Sprintf("error %T; retrying in %.0f s", err, state.pause.Seconds()))
+}
+
+func (c *Connector) resetStaleConnections(state *loopState) {
+	// After the pause, not before: the expired stream of the last call
+	// is only freed a moment after its return, and a connection that
+	// still carries it is not idle — CloseIdleConnections would leave
+	// it.
+	if state.timeouts >= TimeoutsBeforeClose {
+		api.Transport.CloseIdleConnections()
+		c.Journal(fmt.Sprintf("%d consecutive timeouts: closing Odea connections, next one will be fresh", state.timeouts))
+		state.timeouts = 0
 	}
 }
 
