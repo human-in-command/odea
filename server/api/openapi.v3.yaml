@@ -13841,6 +13841,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/threads/{thread_id}/team:
+    get:
+      operationId: get_ui_threads_thread_id_team
+      summary: Read the team of sessions launched from a thread (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ThreadLaunches'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/candidates:
     get:
       operationId: get_ui_threads_thread_id_candidates
@@ -32312,6 +32340,142 @@ components:
           type: integer
         warned:
           type: string
+    Apiv3ThreadLaunchNode:
+      type: object
+      required:
+        - children
+        - code
+        - handle
+        - hibernated
+        - launcher
+        - launcher_human
+        - level
+        - role
+        - session_id
+        - state
+        - tool
+        - work_thread
+      properties:
+        children:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ThreadLaunchNode'
+        code:
+          type: string
+        handle:
+          type: string
+        hibernated:
+          type: boolean
+        launcher:
+          type:
+            - string
+            - 'null'
+        launcher_human:
+          type: boolean
+        level:
+          type:
+            - string
+            - 'null'
+          enum:
+            - advanced
+            - basic
+            - expert
+            - max
+            - standard
+            - null
+        role:
+          type:
+            - string
+            - 'null'
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - busy
+            - ended
+            - hibernated
+            - inactive
+            - interface
+            - listening
+            - no_session
+            - unreachable
+            - will_not_answer
+        tool:
+          type: string
+        work_thread:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3PulseLaunchThread'
+            - type: 'null'
+    Apiv3ThreadLaunches:
+      type: object
+      required:
+        - ended
+        - hidden
+        - omitted
+        - sessions
+      properties:
+        ended:
+          type: integer
+        hidden:
+          type: integer
+        omitted:
+          type: integer
+        sessions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ThreadLaunchNode'
+        unread:
+          type: array
+          items:
+            type: string
+            enum:
+              - account_aliases
+              - account_choices
+              - account_usage
+              - agent_identities
+              - auto_handoff_count
+              - awaiting_human
+              - confirmed_roots
+              - cycle_volumes
+              - ended_sessions
+              - handoffs
+              - human_wakeup
+              - ignored_repositories
+              - installations
+              - last_messages
+              - launch_threads
+              - machine_choices
+              - machine_load
+              - machine_tokens
+              - measured_since
+              - merge_targets
+              - message_counts
+              - open_sessions
+              - project_index
+              - quota_history
+              - quotas
+              - repo_colors
+              - scheduled_wakeups
+              - session_actions
+              - session_activity
+              - session_launches
+              - session_lineage
+              - session_projects
+              - session_threads
+              - subscriptions
+              - successor_presence
+              - takeovers
+              - thread_links
+              - thread_projects
+              - thread_sheet
+              - thread_subjects
+              - token_activity
+              - tool_accounts
     Apiv3ThreadListItem:
       type: object
       required:

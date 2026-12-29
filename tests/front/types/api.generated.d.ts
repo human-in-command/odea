@@ -3869,6 +3869,31 @@ export interface Apiv3ThreadJoinRejectedResponse {
   reason: string | null;
 }
 
+/** Go: odea/shared/apiv3.ThreadLaunchNode */
+export interface Apiv3ThreadLaunchNode {
+  session_id: number;
+  code: string;
+  handle: string;
+  role: string | null;
+  tool: string;
+  level: Apiv3CognitiveLevel | null;
+  state: Apiv3SessionState;
+  hibernated: boolean;
+  launcher: string | null;
+  launcher_human: boolean;
+  work_thread: Apiv3PulseLaunchThread | null;
+  children: Apiv3ThreadLaunchNode[] | null;
+}
+
+/** Go: odea/shared/apiv3.ThreadLaunches */
+export interface Apiv3ThreadLaunches {
+  sessions: Apiv3ThreadLaunchNode[] | null;
+  ended: number;
+  hidden: number;
+  omitted: number;
+  unread?: Apiv3UnreadPart[];
+}
+
 /** Go: odea/shared/apiv3.ThreadListItem */
 export interface Apiv3ThreadListItem {
   access: Apiv3ThreadAccess;
@@ -11477,6 +11502,7 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/requests': Apiv3ThreadRequestsResponse;
   'GET /api/v3/ui/threads/{thread_id}/secrets': ContentHumanSecretListResponse;
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
+  'GET /api/v3/ui/threads/{thread_id}/team': Apiv3ThreadLaunches;
   'GET /api/v3/ui/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
   'GET /api/v3/ui/tool-accounts': OrchestrationListUIToolAccountsResponseJSON;
   'GET /api/v3/ui/usage': SessionUiUsageResponse;

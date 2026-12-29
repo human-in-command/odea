@@ -100,6 +100,7 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("GET /api/v3/activity/history", h.handleActivityHistoryParity)
 	mux.HandleFunc("GET /api/v3/ui/candidates", h.handleUICandidatesParity)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/candidates", h.handleUICandidatesParity)
+	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/team", h.handleUIThreadTeam)
 
 	return h
 }

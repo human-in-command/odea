@@ -55,6 +55,7 @@ const (
 	ParamSessionID        = "session_id"
 	ParamSessionKey       = "session_key"
 	ParamTeamThread       = "team_thread"
+	ParamOriginThreadID   = "origin_thread_id"
 	ParamThreadID         = "thread_id"
 	ParamTool             = "tool"
 	ParamUnavailableCause = "unavailable_cause"

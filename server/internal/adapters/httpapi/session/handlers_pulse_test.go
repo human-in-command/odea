@@ -31,6 +31,7 @@ type pulseTestSessionRepo struct {
 	mu                       sync.Mutex
 	queriedThreadID          []int64
 	threadFilters            []int64
+	lineageSeeds             []int64
 }
 
 func (r *pulseTestSessionRepo) ListPulseAgents(_ context.Context, _, threadID int64) ([]sessionports.PulseAgentRow, error) {
@@ -51,7 +52,10 @@ func (r *pulseTestSessionRepo) ListPulseOpenSessions(_ context.Context, _ []int6
 	r.mu.Unlock()
 	return r.openSessions, nil
 }
-func (r *pulseTestSessionRepo) ListPulseSessionAncestors(context.Context, []int64, int64) ([]sessionports.PulseSessionAncestorRow, error) {
+func (r *pulseTestSessionRepo) ListPulseSessionAncestors(_ context.Context, sessionIDs []int64, _ int64) ([]sessionports.PulseSessionAncestorRow, error) {
+	r.mu.Lock()
+	r.lineageSeeds = append(r.lineageSeeds, sessionIDs...)
+	r.mu.Unlock()
 	return r.ancestors, nil
 }
 func (r *pulseTestSessionRepo) ListPulseLaunchThreads(_ context.Context, threadIDs []int64) ([]sessionports.PulseLaunchThreadRow, error) {

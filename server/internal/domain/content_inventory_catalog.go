@@ -41,7 +41,7 @@ func clearJSONB(table, column, reason string) StoredTextColumn {
 
 var storedTextInventory = []StoredTextColumn{
 	clearText("actions", "content_key_id", "active encryption key identifier for encrypted action content"),
-	contentJSONB("actions", "parameters", "brief_message_id", "choice", "credit_switch", "handoff_id", "level", "machine_id", "model", "rank", "reasoning", "role", "session_id", "session_key", "since", "thread_id", "tool", "unavailable_cause"),
+	contentJSONB("actions", "parameters", "brief_message_id", "choice", "credit_switch", "handoff_id", "level", "machine_id", "model", "origin_thread_id", "rank", "reasoning", "role", "session_id", "session_key", "since", "thread_id", "tool", "unavailable_cause"),
 	clearText("actions", "requester_handle", "actor handle routing the action"),
 	clearText("actions", "requester_kind", "closed actor kind enum"),
 	contentJSONB("actions", "result", "session_id", "session_key", "silent_reported", "thread_id"),
