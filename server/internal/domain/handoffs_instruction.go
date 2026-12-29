@@ -44,12 +44,19 @@ func BuildSuccessorInstruction(in HandoffInstructionInput) string {
 	threads := SortHandoffThreads(in.Threads)
 	cites := successorThreadCites(threads)
 	lines, isEmergency, cause := successorOpeningLines(in, cites)
-	lines = append(lines,
-		"",
-		"First, before anything else: "+successorFirstLine(threads),
-		"Odea waits for this message to know you are back.",
-		"The handoff note covers all your threads: what it says of one must not reach another.",
-	)
+	if isEmergency || !in.Automatic {
+		lines = append(lines,
+			"",
+			"First, before anything else: "+successorFirstLine(threads),
+			"Odea waits for this message to know you are back.",
+			"The handoff note covers all your threads: what it says of one must not reach another.",
+		)
+	} else {
+		lines = append(lines,
+			"",
+			"The handoff note covers all your threads: what it says of one must not reach another.",
+		)
+	}
 	lines = append(lines, successorAloneLines(threads)...)
 	lines = append(lines, successorFetchLines()...)
 	lines = append(lines, successorOpenCardLines(threads)...)
@@ -159,6 +166,13 @@ func successorFirstLine(threads []HandoffThreadInventory) string {
 
 func successorAloneLines(threads []HandoffThreadInventory) []string {
 	alone, _ := partitionAloneSharedThreads(threads)
+	filtered := alone[:0]
+	for _, f := range alone {
+		if len(f.Wakeups) == 0 {
+			filtered = append(filtered, f)
+		}
+	}
+	alone = filtered
 	if len(alone) == 0 {
 		return nil
 	}

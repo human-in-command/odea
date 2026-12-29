@@ -706,3 +706,67 @@ func TestHandoffRequestLine(t *testing.T) {
 		t.Fatalf("note line = %q", got)
 	}
 }
+
+func TestBuildSuccessorInstructionWarmHibernateOmitsForcedPost(t *testing.T) {
+	now := time.Date(2026, 12, 29, 15, 0, 0, 0, time.UTC)
+	threads := []HandoffThreadInventory{
+		{ID: 10, Subject: "Shared", LastActivityAt: &now, Participants: []string{"coord@host"}},
+		{ID: 11, Subject: "Watch", LastActivityAt: &now, Alone: true, Wakeups: []HandoffWakeupSummary{{Number: 1, NextFire: "15:30 UTC", Cadence: "every 30m", Text: "check"}}},
+	}
+	got := BuildSuccessorInstruction(HandoffInstructionInput{
+		Automatic:   true,
+		OldSession:  "watcher@host#abcde",
+		HandoffNote: "## Role\nWatcher.",
+		Threads:     threads,
+	})
+	for _, forbidden := range []string{
+		"First, before anything else:",
+		"Odea waits for this message to know you are back.",
+		"post one short sentence",
+	} {
+		if strings.Contains(got, forbidden) {
+			t.Errorf("automatic warm-hibernate brief must not contain %q\n%s", forbidden, got)
+		}
+	}
+	if !strings.Contains(got, "The handoff note covers all your threads: what it says of one must not reach another.") {
+		t.Errorf("automatic warm-hibernate brief missing note confidentiality line\n%s", got)
+	}
+}
+
+func TestBuildSuccessorInstructionAloneExemptsActiveWakeups(t *testing.T) {
+	now := time.Date(2026, 12, 29, 15, 0, 0, 0, time.UTC)
+	shared := HandoffThreadInventory{ID: 10, Subject: "Shared", LastActivityAt: &now, Participants: []string{"coord@host"}}
+	aloneWithWakeup := HandoffThreadInventory{
+		ID:             11,
+		Subject:        "Scheduled watch",
+		LastActivityAt: &now,
+		Alone:          true,
+		Wakeups:        []HandoffWakeupSummary{{Number: 1, NextFire: "15:30 UTC", Cadence: "every 30m", Text: "check"}},
+	}
+	aloneWithoutWakeup := HandoffThreadInventory{
+		ID:             12,
+		Subject:        "Leftover scratch",
+		LastActivityAt: &now,
+		Alone:          true,
+	}
+
+	onlyWakeup := BuildSuccessorInstruction(HandoffInstructionInput{
+		OldSession:  "dev@host#abcde",
+		Requester:   "coord@host",
+		HandoffNote: "Note.",
+		Threads:     []HandoffThreadInventory{shared, aloneWithWakeup},
+	})
+	if strings.Contains(onlyWakeup, "It was alone in some threads") {
+		t.Errorf("thread with active wakeup must be exempted from alone warning\n%s", onlyWakeup)
+	}
+
+	mixed := BuildSuccessorInstruction(HandoffInstructionInput{
+		OldSession:  "dev@host#abcde",
+		Requester:   "coord@host",
+		HandoffNote: "Note.",
+		Threads:     []HandoffThreadInventory{shared, aloneWithWakeup, aloneWithoutWakeup},
+	})
+	if !strings.Contains(mixed, "It was alone in some threads (#12).") {
+		t.Errorf("expected alone warning for #12 only, got:\n%s", mixed)
+	}
+}
