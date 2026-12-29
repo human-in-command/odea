@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"odea/shared/apiv3"
 )
 
 // MaxPrompt: the prompt size limit per OS (bytes, or runes on Windows).
@@ -69,10 +71,24 @@ func JoinPrompt(welcome, instruction string) string {
 	return welcome + "\n\n" + instruction
 }
 
+func welcomeEmbedsLaunchBrief(welcome string) bool {
+	if welcome == "" {
+		return false
+	}
+	return strings.Contains("\n"+welcome+"\n", "\n"+apiv3.LaunchBriefHeading+"\n")
+}
+
+func isLaunchCommandFallback(instruction string) bool {
+	return strings.HasSuffix(strings.TrimSpace(instruction), apiv3.LaunchCommandFallbackNotice)
+}
+
 // FirstPrompt (pure): fits welcome + instruction within the OS prompt limit.
 func FirstPrompt(welcome string, short func() string, instruction, resend, goos string) (string, string) {
 	max := MaxPrompt(goos)
 	prompt := JoinPrompt(welcome, instruction)
+	if welcomeEmbedsLaunchBrief(welcome) && isLaunchCommandFallback(instruction) {
+		prompt = welcome
+	}
 	n := PromptSize(prompt, goos)
 	if n <= max {
 		return prompt, ""

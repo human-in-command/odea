@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"odea/connector/internal/tools/turnspine"
 )
 
 // maxPrompt: the limit of a prompt, according to the machine's system. On Windows,
@@ -101,60 +103,9 @@ func resendBrief(thread, briefMsg int64) string {
 	return "[… brief truncated: odea threads, then odea read <thread>]"
 }
 
-// joinPrompt: the welcome, then the instruction.
-func joinPrompt(welcome, instruction string) string {
-	if welcome == "" {
-		return instruction
-	}
-	return welcome + "\n\n" + instruction
-}
-
-// firstPrompt (pure): the welcome then the instruction of the first turn,
-// within the limit of `goos`. Beyond it, the welcome takes the short welcome sheet
-// (`courte`: "" if none) after its identity line (the first one); further beyond,
-// the instruction is cut and ends with `renvoi`; if the welcome alone leaves no
-// room, one line replaces the welcome sheet. Returns the prompt and what was done,
-// for the log ("": nothing).
+// firstPrompt (pure): fits welcome + instruction within the OS prompt limit.
 func firstPrompt(welcome string, short func() string, instruction, resend, goos string) (string, string) {
-	max := maxPrompt(goos)
-	prompt := joinPrompt(welcome, instruction)
-	n := promptSize(prompt, goos)
-	if n <= max {
-		return prompt, ""
-	}
-	note := fmt.Sprintf("first prompt of %d %s > limit %d", n, promptUnit(goos), max)
-	ident, _, _ := strings.Cut(welcome, "\n")
-	if welcome != "" && short != nil {
-		if c := short(); c != "" {
-			welcome = joinWelcome(ident, c)
-			note += ": short sheet"
-			if prompt = joinPrompt(welcome, instruction); promptSize(prompt, goos) <= max {
-				return prompt, note
-			}
-		}
-	}
-	end := "\n" + resend
-	placed := func() int {
-		return max - promptSize(joinPrompt(welcome, ""), goos) - promptSize(end, goos)
-	}
-	if welcome != "" && placed() < max/4 {
-		welcome = joinWelcome(ident, "Odea — welcome sheet too long for the first prompt: run `odea welcome` to read it")
-		note += ": one-line fallback instead of sheet"
-		if prompt = joinPrompt(welcome, instruction); promptSize(prompt, goos) <= max {
-			return prompt, note
-		}
-	}
-	start := startThatHolds(instruction, placed(), goos)
-	note += fmt.Sprintf(": brief truncated to %d of %d chars (%s)", len([]rune(start)), len([]rune(instruction)), resend)
-	return joinPrompt(welcome, start+end), note
-}
-
-// joinWelcome: the identity line, then the welcome sheet.
-func joinWelcome(ident, sheet string) string {
-	if ident == "" {
-		return sheet
-	}
-	return ident + "\n" + sheet
+	return turnspine.FirstPrompt(welcome, short, instruction, resend, goos)
 }
 
 // batchHeader: the line that opens the prompt of a batch of messages.

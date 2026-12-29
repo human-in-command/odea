@@ -1,6 +1,10 @@
 package domain
 
-import "strings"
+import (
+	"strings"
+
+	"odea/shared/apiv3"
+)
 
 // LaunchInstructionMax is the largest launch instruction sent to a connector,
 // which passes it as one command-line argument. It stays under the smallest
@@ -19,9 +23,7 @@ func LaunchCommandInstruction(full string) string {
 	if len(head) > 1024 {
 		head = "Odea launch."
 	}
-	return head + "\n\nYour launch brief is too long for the command line. Before any other action, run " +
-		"`odea welcome --full`, read it to the end, and follow its section \"Your launch brief\" " +
-		"as your initial instructions."
+	return head + "\n\n" + apiv3.LaunchCommandFallbackNotice
 }
 
 // AppendLaunchBrief adds to a full welcome sheet the launch brief that the
@@ -30,5 +32,5 @@ func AppendLaunchBrief(sheet, full string) string {
 	if len(full) <= LaunchInstructionMax {
 		return sheet
 	}
-	return strings.TrimRight(sheet, "\n") + "\n\n## Your launch brief\n\n" + full + "\n"
+	return strings.TrimRight(sheet, "\n") + "\n\n" + apiv3.LaunchBriefHeading + "\n\n" + full + "\n"
 }
