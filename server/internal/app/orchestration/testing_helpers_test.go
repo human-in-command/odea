@@ -296,6 +296,10 @@ func (r *lot1aOrchRepo) SetHandoffPendingEnd(context.Context, int64, time.Time) 
 	return nil
 }
 
+func (r *lot1aOrchRepo) GetBlockingHandoffStateBySession(context.Context, int64) (domain.HandoffState, error) {
+	return "", nil
+}
+
 func (r *lot1aOrchRepo) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
 	return false, nil
 }

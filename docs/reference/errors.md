@@ -234,6 +234,7 @@ Source: `shared/apiv3/refusals.go`.
 | `connector_slow` | `CodeConnectorSlow` |
 | `actions_disabled` | `CodeActionsDisabled` |
 | `handoff_in_progress` | `CodeHandoffInProgress` |
+| `handoff_completed` | `CodeHandoffCompleted` |
 | `no_handoff` | `CodeNoHandoff` |
 | `empty_handoff_note` | `CodeEmptyHandoffNote` |
 | `wake_finished` | `CodeWakeFinished` |

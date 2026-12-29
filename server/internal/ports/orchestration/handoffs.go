@@ -24,6 +24,7 @@ type HandoffLifecycleRepository interface {
 	UpdateHandoffParameters(ctx context.Context, handoffID int64, paramsJSON []byte) error
 	SetHandoffEnd(ctx context.Context, handoffID int64, endMode string, endActionID *int64) error
 	SetHandoffPendingEnd(ctx context.Context, handoffID int64, since time.Time) error
+	GetBlockingHandoffStateBySession(ctx context.Context, sessionID int64) (domain.HandoffState, error)
 }
 
 // HandoffReturnRepository handles pending-end completion and return / silent

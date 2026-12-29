@@ -237,4 +237,22 @@ func TestRescueExpiredHandoff_ConflictLosesToConcurrentDeposit(t *testing.T) {
 	}
 }
 
+func TestDepositHandoffNote_RejectsDoneHandoffWith409(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	svc, _ := rescueTestService(t, domain.Handoff{
+		ID: 15, SessionID: 201, AgentID: 11,
+		State: domain.HandoffStateDone, TriggerKind: domain.HandoffTriggerAuto,
+		DoneAt: &now,
+	}, false, false)
+
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 11, SessionID: 201}
+	_, _, err := svc.DepositHandoffNote(context.Background(), actor, 201, "Late note after rescue")
+	if domain.HTTPStatusOf(err) != 409 {
+		t.Fatalf("expected 409 Conflict, got %v", err)
+	}
+	if !strings.Contains(err.Error(), "handoff_completed") {
+		t.Fatalf("expected handoff_completed refusal, got %v", err)
+	}
+}
+
 // fakeExpiredHandoffRescuer records rescue attempts and replays a fixed outcome.

@@ -207,6 +207,7 @@ const (
 	CodeConnectorSlow           RefusalCode = "connector_slow"
 	CodeActionsDisabled         RefusalCode = "actions_disabled"
 	CodeHandoffInProgress       RefusalCode = "handoff_in_progress"
+	CodeHandoffCompleted        RefusalCode = "handoff_completed"
 	CodeNoHandoff               RefusalCode = "no_handoff"
 	CodeEmptyHandoffNote        RefusalCode = "empty_handoff_note"
 	CodeWakeFinished            RefusalCode = "wake_finished"

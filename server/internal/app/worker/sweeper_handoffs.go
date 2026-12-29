@@ -235,7 +235,7 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 // finishPendingHandoffEnd completes one pending gentle end unless the session
 // is still working in its turn.
 func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.PendingHandoffEnd, now time.Time) (bool, domain.Action, error) {
-	force := now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
+	force := pe.ImmediateEnd || now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
 	if !pe.SessionEnded && !force && s.ephemeral != nil {
 		pres, err := s.ephemeral.GetPresence(ctx, pe.SessionID)
 		if err != nil {

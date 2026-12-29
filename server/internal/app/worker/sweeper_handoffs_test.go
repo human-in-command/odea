@@ -2,12 +2,15 @@ package worker
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
 )
 
@@ -194,4 +197,97 @@ func TestActiveHandoffAbandonDecision_DepositedNoteWaitsForPace(t *testing.T) {
 		t.Fatalf("ended session with deposited note must still silently cancel, got reason=%q silent=%v skip=%v rescued=%v",
 			reason, silent, skip, rescued)
 	}
+}
+
+type pendingEndSweepRepo struct {
+	*stubWorkerRepo
+	completedIDs []int64
+	modes        []string
+	actions      []domain.Action
+}
+
+func (r *pendingEndSweepRepo) CompletePendingHandoffEnd(_ context.Context, handoffID int64, endMode string, _ *int64) (bool, error) {
+	r.completedIDs = append(r.completedIDs, handoffID)
+	r.modes = append(r.modes, endMode)
+	return true, nil
+}
+
+func (r *pendingEndSweepRepo) CreateWorkerAction(_ context.Context, act domain.Action) (domain.Action, error) {
+	act.ID = int64(len(r.actions) + 100)
+	r.actions = append(r.actions, act)
+	return act, nil
+}
+
+type inTurnPresenceEphemeral struct {
+	*failoverStubEphemeral
+	inTurn bool
+}
+
+func (e *inTurnPresenceEphemeral) GetPresence(_ context.Context, _ int64) (*ports.SessionPresence, error) {
+	inTurn := e.inTurn
+	return &ports.SessionPresence{InTurn: &inTurn}, nil
+}
+
+func TestFinishPendingHandoffEnd_ImmediateVsGentle(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	waitSince := now.Add(-10 * time.Second)
+	cfg := DefaultConfig()
+	cfg.HandoffGentleEndMaxWait = 5 * time.Minute
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	eph := &inTurnPresenceEphemeral{failoverStubEphemeral: &failoverStubEphemeral{}, inTurn: true}
+
+	t.Run("immediate end terminates even while session is in turn", func(t *testing.T) {
+		repo := &pendingEndSweepRepo{stubWorkerRepo: &stubWorkerRepo{}}
+		stores := repo.stores()
+		stores.HandoffSweep = repo
+		stores.Actions = repo
+		svc := newTestService(stubTxManager{}, stores, &recordingEventBus{}, eph, &stubClock{now: now}, logger, cfg)
+
+		done, act, err := svc.finishPendingHandoffEnd(context.Background(), workerports.PendingHandoffEnd{
+			ID:              1,
+			SessionID:       42,
+			AgentID:         7,
+			MachineID:       3,
+			Adapter:         "claude-code",
+			Code:            "ab12c",
+			WaitEndsAt:      waitSince,
+			ImmediateEnd:    true,
+			LaunchedByAgora: true,
+		}, now)
+		if err != nil || !done {
+			t.Fatalf("finishPendingHandoffEnd(immediate): done=%v err=%v, want true/nil", done, err)
+		}
+		if act.Type != domain.ActionTypeSessionTerminate || len(repo.actions) != 1 {
+			t.Fatalf("expected 1 terminate action, got act=%+v actions=%d", act, len(repo.actions))
+		}
+		if len(repo.modes) != 1 || repo.modes[0] != "terminated" {
+			t.Fatalf("completed modes = %v, want [terminated]", repo.modes)
+		}
+	})
+
+	t.Run("gentle end waits while session is in turn before max wait", func(t *testing.T) {
+		repo := &pendingEndSweepRepo{stubWorkerRepo: &stubWorkerRepo{}}
+		stores := repo.stores()
+		stores.HandoffSweep = repo
+		stores.Actions = repo
+		svc := newTestService(stubTxManager{}, stores, &recordingEventBus{}, eph, &stubClock{now: now}, logger, cfg)
+
+		done, act, err := svc.finishPendingHandoffEnd(context.Background(), workerports.PendingHandoffEnd{
+			ID:              2,
+			SessionID:       43,
+			AgentID:         7,
+			MachineID:       3,
+			Adapter:         "claude-code",
+			Code:            "cd34e",
+			WaitEndsAt:      waitSince,
+			ImmediateEnd:    false,
+			LaunchedByAgora: true,
+		}, now)
+		if err != nil || done || act.ID != 0 {
+			t.Fatalf("finishPendingHandoffEnd(gentle in_turn): done=%v act=%+v err=%v, want false/zero/nil", done, act, err)
+		}
+		if len(repo.actions) != 0 || len(repo.completedIDs) != 0 {
+			t.Fatalf("expected no action or completion while in_turn, got actions=%d completed=%v", len(repo.actions), repo.completedIDs)
+		}
+	})
 }

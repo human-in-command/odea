@@ -422,7 +422,6 @@ func (r *WorkerRepo) ListInventoryChoicesByMachine(ctx context.Context, machineI
 }
 
 func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (domain.Handoff, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	var notePtr *string
 	if h.HandoffNote != "" {
 		notePtr = &h.HandoffNote
@@ -437,34 +436,55 @@ func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (d
 	}
 
 	creditSwitch := handoffCreditSwitchValue(h.CreditSwitch, h.Parameters)
-	sealed, err := r.crypto.sealHandoffInsert(ctx, q, h.OwnerUserID, h.AgentID, notePtr, reasonPtr, h.Parameters)
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var lockedID int64
+		if err := q.QueryRow(txCtx, `SELECT id FROM sessions WHERE id = $1 FOR UPDATE`, h.SessionID).Scan(&lockedID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("Session %d was not found.", h.SessionID), "Verify the session identifier.")
+			}
+			return fmt.Errorf("lock session %d for auto handoff: %w", h.SessionID, err)
+		}
+		existingState, err := (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).GetBlockingHandoffStateBySession(txCtx, h.SessionID)
+		if err != nil {
+			return err
+		}
+		if ref := domain.CheckSessionHandoffCreation(h.SessionID, existingState); ref != nil {
+			return ref
+		}
+		sealed, err := r.crypto.sealHandoffInsert(txCtx, q, h.OwnerUserID, h.AgentID, notePtr, reasonPtr, h.Parameters)
+		if err != nil {
+			return fmt.Errorf("create auto handoff: %w", err)
+		}
+		err = q.QueryRow(txCtx, `
+			INSERT INTO handoffs (
+				session_id, agent_id, state,
+				requester_kind, requester_agent_id, requester_session_id,
+				requester_handle, requester_name, owner_user_id,
+				parameters, credit_switch, handoff_note, action_id, reason,
+				requested_at, due_at, deposited_at, trigger_kind, content_key_id
+			) VALUES (
+				$1, $2, $3,
+				$4, $5, $6,
+				$7, $8, $9,
+				$10, $18, $11, $12, $13,
+				$14, $15, $16, $17, $19
+			)
+			RETURNING id
+		`,
+			h.SessionID, h.AgentID, h.State,
+			h.RequesterKind, h.RequesterAgentID, h.RequesterSessionID,
+			h.RequesterHandle, reqNamePtr, h.OwnerUserID,
+			nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
+			h.RequestedAt, h.DueAt, h.DepositedAt, h.TriggerKind, creditSwitch, sealed.keyID,
+		).Scan(&h.ID)
+		if err != nil {
+			return fmt.Errorf("create auto handoff: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return domain.Handoff{}, fmt.Errorf("create auto handoff: %w", err)
-	}
-	err = q.QueryRow(ctx, `
-		INSERT INTO handoffs (
-			session_id, agent_id, state,
-			requester_kind, requester_agent_id, requester_session_id,
-			requester_handle, requester_name, owner_user_id,
-			parameters, credit_switch, handoff_note, action_id, reason,
-			requested_at, due_at, deposited_at, trigger_kind, content_key_id
-		) VALUES (
-			$1, $2, $3,
-			$4, $5, $6,
-			$7, $8, $9,
-			$10, $18, $11, $12, $13,
-			$14, $15, $16, $17, $19
-		)
-		RETURNING id
-	`,
-		h.SessionID, h.AgentID, h.State,
-		h.RequesterKind, h.RequesterAgentID, h.RequesterSessionID,
-		h.RequesterHandle, reqNamePtr, h.OwnerUserID,
-		nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
-		h.RequestedAt, h.DueAt, h.DepositedAt, h.TriggerKind, creditSwitch, sealed.keyID,
-	).Scan(&h.ID)
-	if err != nil {
-		return domain.Handoff{}, fmt.Errorf("create auto handoff: %w", err)
+		return domain.Handoff{}, err
 	}
 	h.CreditSwitch = creditSwitch
 	return h, nil

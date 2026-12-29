@@ -14,8 +14,32 @@ import (
 	"time"
 )
 
-func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff) (domain.Handoff, error) {
+func (r *OrchestrationRepo) GetBlockingHandoffStateBySession(ctx context.Context, sessionID int64) (domain.HandoffState, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	var state string
+	err := q.QueryRow(ctx, `
+		SELECT state
+		FROM handoffs
+		WHERE session_id = $1
+		  AND state IN ('handoff_note', 'launch', 'hibernated', 'done')
+		ORDER BY CASE state
+			WHEN 'done' THEN 0
+			WHEN 'launch' THEN 1
+			WHEN 'handoff_note' THEN 2
+			WHEN 'hibernated' THEN 3
+		END, id DESC
+		LIMIT 1
+	`, sessionID).Scan(&state)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil
+		}
+		return "", fmt.Errorf("get blocking handoff state for session %d: %w", sessionID, err)
+	}
+	return domain.HandoffState(state), nil
+}
+
+func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff) (domain.Handoff, error) {
 	state := h.State
 	if state == "" {
 		state = domain.HandoffStateNote
@@ -25,29 +49,52 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 		triggerKind = "manual"
 	}
 	creditSwitch := handoffCreditSwitchValue(h.CreditSwitch, h.Parameters)
-	sealed, err := r.crypto.sealHandoffInsert(ctx, q, h.OwnerUserID, h.AgentID, nullableText(h.HandoffNote), nullableText(h.Reason), h.Parameters)
-	if err != nil {
-		return domain.Handoff{}, fmt.Errorf("create handoff for session %d: %w", h.SessionID, err)
-	}
-	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
-		INSERT INTO handoffs (
-			session_id, agent_id, state, requester_kind, requester_agent_id,
-			requester_session_id, requester_handle, requester_name, owner_user_id,
-			parameters, credit_switch, handoff_note, action_id, reason, requested_at, due_at,
-			deposited_at, trigger_kind, trigger_context, trigger_threshold, content_key_id
-		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21)
-		RETURNING `+handoffSelectColumns("")+`
-	`, h.SessionID, h.AgentID, state, h.RequesterKind, h.RequesterAgentID,
-		h.RequesterSessionID, h.RequesterHandle, nullableText(h.RequesterName), h.OwnerUserID,
-		nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
-		h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch, sealed.keyID))
-	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return domain.Handoff{}, domain.ErrConflict
+	var out domain.Handoff
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var lockedID int64
+		if err := q.QueryRow(txCtx, `SELECT id FROM sessions WHERE id = $1 FOR UPDATE`, h.SessionID).Scan(&lockedID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.NotFound(apiv3.CodeUnknownSession, fmt.Sprintf("Session %d was not found.", h.SessionID), "Verify the session identifier.")
+			}
+			return fmt.Errorf("lock session %d for handoff creation: %w", h.SessionID, err)
 		}
-		return domain.Handoff{}, fmt.Errorf("create handoff for session %d: %w", h.SessionID, err)
+		existingState, err := r.GetBlockingHandoffStateBySession(txCtx, h.SessionID)
+		if err != nil {
+			return err
+		}
+		if ref := domain.CheckSessionHandoffCreation(h.SessionID, existingState); ref != nil {
+			return ref
+		}
+		sealed, err := r.crypto.sealHandoffInsert(txCtx, q, h.OwnerUserID, h.AgentID, nullableText(h.HandoffNote), nullableText(h.Reason), h.Parameters)
+		if err != nil {
+			return fmt.Errorf("create handoff for session %d: %w", h.SessionID, err)
+		}
+		rowOut, err := r.crypto.scanHandoffRow(q.QueryRow(txCtx, `
+			INSERT INTO handoffs (
+				session_id, agent_id, state, requester_kind, requester_agent_id,
+				requester_session_id, requester_handle, requester_name, owner_user_id,
+				parameters, credit_switch, handoff_note, action_id, reason, requested_at, due_at,
+				deposited_at, trigger_kind, trigger_context, trigger_threshold, content_key_id
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21)
+			RETURNING `+handoffSelectColumns("")+`
+		`, h.SessionID, h.AgentID, state, h.RequesterKind, h.RequesterAgentID,
+			h.RequesterSessionID, h.RequesterHandle, nullableText(h.RequesterName), h.OwnerUserID,
+			nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
+			h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch, sealed.keyID))
+		if err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+				return domain.ErrConflict
+			}
+			return fmt.Errorf("create handoff for session %d: %w", h.SessionID, err)
+		}
+		out = rowOut
+		return nil
+	})
+	if err != nil {
+		return domain.Handoff{}, err
 	}
 	return out, nil
 }

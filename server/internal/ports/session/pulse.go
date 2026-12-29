@@ -88,6 +88,7 @@ type PulseSessionAncestorRow struct {
 	OwnerName             string
 	RelaunchOf            *int64
 	Ended                 bool
+	CanonicalSuccessorID  *int64
 	LaunchRequesterKind   string
 	LaunchRequesterSessID *int64
 	LaunchRequesterHandle string

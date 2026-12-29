@@ -770,3 +770,41 @@ func TestBuildSuccessorInstructionAloneExemptsActiveWakeups(t *testing.T) {
 		t.Errorf("expected alone warning for #12 only, got:\n%s", mixed)
 	}
 }
+
+func TestCheckSessionHandoffCreation(t *testing.T) {
+	t.Parallel()
+	for _, allowed := range []HandoffState{"", HandoffStateAbandoned} {
+		if ref := CheckSessionHandoffCreation(42, allowed); ref != nil {
+			t.Fatalf("state %q: got refusal %v, want nil", allowed, ref)
+		}
+	}
+	doneRef := CheckSessionHandoffCreation(42, HandoffStateDone)
+	if doneRef == nil || doneRef.Status != 409 || doneRef.Code != apiv3.CodeHandoffCompleted {
+		t.Fatalf("done state: got %+v, want 409 %s", doneRef, apiv3.CodeHandoffCompleted)
+	}
+	if !strings.Contains(strings.ToLower(doneRef.WhatToDo), "stop") {
+		t.Fatalf("done WhatToDo must instruct session to stop: %q", doneRef.WhatToDo)
+	}
+	for _, active := range []HandoffState{HandoffStateNote, HandoffStateLaunch, HandoffStateHibernated} {
+		ref := CheckSessionHandoffCreation(42, active)
+		if ref == nil || ref.Status != 409 || ref.Code != apiv3.CodeHandoffInProgress {
+			t.Fatalf("active state %q: got %+v, want 409 %s", active, ref, apiv3.CodeHandoffInProgress)
+		}
+	}
+}
+
+func TestHandoffRequiresImmediateEnd(t *testing.T) {
+	t.Parallel()
+	if HandoffRequiresImmediateEnd("Normal note.", false, false) {
+		t.Fatal("normal handoff must not require immediate end")
+	}
+	if !HandoffRequiresImmediateEnd("Normal note.", true, false) {
+		t.Fatal("fallbackCredit must require immediate end")
+	}
+	if !HandoffRequiresImmediateEnd("Normal note.", false, true) {
+		t.Fatal("creditSwitch must require immediate end")
+	}
+	if !HandoffRequiresImmediateEnd(ExpiredHandoffRescueNote, false, false) {
+		t.Fatal("emergency rescue note must require immediate end")
+	}
+}

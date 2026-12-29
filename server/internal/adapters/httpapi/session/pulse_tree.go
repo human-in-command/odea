@@ -172,6 +172,7 @@ func (h *Handler) assemblePulseTrees(
 			Handle:                handle,
 			RelaunchOf:            a.RelaunchOf,
 			Ended:                 a.Ended,
+			CanonicalSuccessorID:  a.CanonicalSuccessorID,
 			LaunchRequesterKind:   a.LaunchRequesterKind,
 			LaunchRequesterSessID: sanitizePulseLauncherSessID(a.LaunchRequesterSessID, launchers),
 			LaunchRequesterLabel:  resolvePulseLauncherLabel(isOwned, a.LaunchRequesterKind, a.LaunchRequesterSessID, a.LaunchRequesterHandle, launchers),

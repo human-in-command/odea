@@ -43,6 +43,7 @@ type PulseTreeAncestorInput struct {
 	Handle                string
 	RelaunchOf            *int64
 	Ended                 bool
+	CanonicalSuccessorID  *int64
 	LaunchRequesterKind   string
 	LaunchRequesterSessID *int64
 	LaunchRequesterLabel  string
@@ -70,12 +71,13 @@ type PulseTreeResult struct {
 }
 
 type pulseLaunchOrigin struct {
-	relaunchOf        *int64
-	requesterKind     string
-	requesterSessID   *int64
-	requesterLabel    string
-	hasLaunchThreadID bool
-	launchThread      *apiv3.PulseLaunchThread
+	relaunchOf           *int64
+	canonicalSuccessorID *int64
+	requesterKind        string
+	requesterSessID      *int64
+	requesterLabel       string
+	hasLaunchThreadID    bool
+	launchThread         *apiv3.PulseLaunchThread
 }
 
 type resolvedPulseSession struct {
@@ -114,12 +116,13 @@ func BuildPulseTreesWithScope(in PulseTreeInput) PulseTreeResult {
 			continue
 		}
 		origins[a.SessionID] = pulseLaunchOrigin{
-			relaunchOf:        a.RelaunchOf,
-			requesterKind:     a.LaunchRequesterKind,
-			requesterSessID:   a.LaunchRequesterSessID,
-			requesterLabel:    a.LaunchRequesterLabel,
-			hasLaunchThreadID: a.HasLaunchThreadID,
-			launchThread:      a.LaunchThread,
+			relaunchOf:           a.RelaunchOf,
+			canonicalSuccessorID: a.CanonicalSuccessorID,
+			requesterKind:        a.LaunchRequesterKind,
+			requesterSessID:      a.LaunchRequesterSessID,
+			requesterLabel:       a.LaunchRequesterLabel,
+			hasLaunchThreadID:    a.HasLaunchThreadID,
+			launchThread:         a.LaunchThread,
 		}
 	}
 	for _, s := range sessions {
@@ -180,6 +183,25 @@ func resolvePulseLiveSuccessors(
 	openByID map[int64]PulseTreeSessionInput,
 ) map[int64]int64 {
 	liveSuccessor := make(map[int64]int64)
+	for sid, orig := range origins {
+		if _, alive := openByID[sid]; alive || orig.canonicalSuccessorID == nil {
+			continue
+		}
+		cur := *orig.canonicalSuccessorID
+		visited := map[int64]bool{sid: true}
+		for cur > 0 && !visited[cur] {
+			visited[cur] = true
+			if _, alive := openByID[cur]; alive {
+				liveSuccessor[sid] = cur
+				break
+			}
+			nextOrig, ok := origins[cur]
+			if !ok || nextOrig.canonicalSuccessorID == nil {
+				break
+			}
+			cur = *nextOrig.canonicalSuccessorID
+		}
+	}
 	for _, s := range sessions {
 		cur := s.SessionID
 		visited := map[int64]bool{cur: true}
@@ -194,7 +216,9 @@ func resolvePulseLiveSuccessors(
 			}
 			visited[prev] = true
 			if _, alive := openByID[prev]; !alive {
-				liveSuccessor[prev] = s.SessionID
+				if _, exists := liveSuccessor[prev]; !exists {
+					liveSuccessor[prev] = s.SessionID
+				}
 			}
 			cur = prev
 		}

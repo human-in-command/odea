@@ -385,3 +385,60 @@ func TestBuildPulseTreesWithScope_HiddenCountAndOpenThreads(t *testing.T) {
 		}
 	})
 }
+
+func TestBuildPulseTrees_DuplicateRelaunchOfPrefersCanonicalSuccessor(t *testing.T) {
+	t.Parallel()
+	trees := BuildPulseTrees(PulseTreeInput{
+		CallerUserID: 1,
+		Scope:        PulseScopeAll,
+		Sessions: []PulseTreeSessionInput{
+			{
+				SessionID: 102, AgentID: 10, OwnerUserID: 1, OwnerName: "Operator",
+				Code: "dup02", Handle: "coord@box", Role: "Coordinator", State: SessionStateListening,
+				RelaunchOf: ptrInt64(100),
+			},
+			{
+				SessionID: 103, AgentID: 10, OwnerUserID: 1, OwnerName: "Operator",
+				Code: "c0003", Handle: "coord@box", Role: "Coordinator", State: SessionStateListening,
+				RelaunchOf: ptrInt64(101),
+			},
+			{
+				SessionID: 201, AgentID: 20, OwnerUserID: 1, OwnerName: "Operator",
+				Code: "w0001", Handle: "worker@box", Role: "Builder", State: SessionStateBusy,
+				LaunchRequesterKind:   "agent",
+				LaunchRequesterSessID: ptrInt64(100),
+				LaunchRequesterLabel:  "coord@box#c0000 (ended)",
+			},
+		},
+		Ancestors: []PulseTreeAncestorInput{
+			{
+				SessionID: 100, OwnerUserID: 1, Code: "c0000", Handle: "coord@box",
+				Ended: true, CanonicalSuccessorID: ptrInt64(101),
+				LaunchRequesterKind: "human", LaunchRequesterLabel: "operator@odea",
+			},
+			{
+				SessionID: 101, OwnerUserID: 1, Code: "c0001", Handle: "coord@box",
+				RelaunchOf: ptrInt64(100), Ended: true, CanonicalSuccessorID: ptrInt64(103),
+			},
+		},
+	})
+	if len(trees) != 1 || len(trees[0].Roots) != 2 {
+		t.Fatalf("got %+v, want 1 tree with 2 roots", trees)
+	}
+	var canonicalRoot *struct{ children []int64 }
+	for _, r := range trees[0].Roots {
+		if r.SessionID == 103 {
+			var ids []int64
+			for _, ch := range r.Children {
+				ids = append(ids, ch.SessionID)
+			}
+			canonicalRoot = &struct{ children []int64 }{children: ids}
+		}
+		if r.SessionID == 102 && len(r.Children) != 0 {
+			t.Fatalf("duplicate successor 102 hijacked children: %+v", r.Children)
+		}
+	}
+	if canonicalRoot == nil || len(canonicalRoot.children) != 1 || canonicalRoot.children[0] != 201 {
+		t.Fatalf("canonical successor 103 should own child 201, got %+v", canonicalRoot)
+	}
+}

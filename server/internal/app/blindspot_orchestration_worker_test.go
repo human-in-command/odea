@@ -145,6 +145,16 @@ func (*stubOrchRepo) SetHandoffPendingEnd(context.Context, int64, time.Time) err
 	return nil
 }
 
+func (r *stubOrchRepo) GetBlockingHandoffStateBySession(_ context.Context, sessionID int64) (domain.HandoffState, error) {
+	if h, ok := r.handoffs[sessionID]; ok {
+		switch h.State {
+		case domain.HandoffStateNote, domain.HandoffStateLaunch, domain.HandoffStateHibernated, domain.HandoffStateDone:
+			return domain.HandoffState(h.State), nil
+		}
+	}
+	return "", nil
+}
+
 func (*stubOrchRepo) PostHandoffStageLines(context.Context, int64, string, []byte, time.Time) ([]domain.HandoffTransferredThread, error) {
 	return nil, nil
 }

@@ -236,6 +236,10 @@ func (s *Service) createInTurnNoticeHandoffTx(
 		TriggerThreshold:   &thresh,
 	})
 	if err != nil {
+		var ref *domain.Refusal
+		if errors.As(err, &ref) {
+			return domain.Handoff{}, err
+		}
 		if errors.Is(err, domain.ErrConflict) {
 			return domain.Handoff{}, domain.Conflict(
 				apiv3.CodeHandoffInProgress,

@@ -149,6 +149,15 @@ func (s *Service) loadHandoffRequestSession(ctx context.Context, actor domain.Ac
 			"Start a new session instead of requesting a handoff.",
 		)
 	}
+	if s.stores.Handoffs != nil {
+		existingState, bErr := s.stores.Handoffs.GetBlockingHandoffStateBySession(ctx, sessionID)
+		if bErr != nil {
+			return domain.SessionDetail{}, "", bErr
+		}
+		if ref := domain.CheckSessionHandoffCreation(sessionID, existingState); ref != nil {
+			return domain.SessionDetail{}, "", ref
+		}
+	}
 	ref := sess.Code
 	if ref == "" {
 		ref = fmt.Sprint(sess.ID)
@@ -356,6 +365,10 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			TriggerThreshold:   c.in.TriggerThreshold,
 		})
 		if txErr != nil {
+			var ref *domain.Refusal
+			if errors.As(txErr, &ref) {
+				return txErr
+			}
 			if errors.Is(txErr, domain.ErrConflict) {
 				return domain.Conflict(
 					apiv3.CodeHandoffInProgress,

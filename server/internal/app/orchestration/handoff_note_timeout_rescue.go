@@ -12,7 +12,7 @@ import (
 
 // expiredHandoffRescueNote is the durable note recorded when a handoff is
 // rescued without a predecessor note; the instruction carries the context.
-const expiredHandoffRescueNote = "Odea emergency relaunch: the predecessor did not deposit a handoff note before the deadline."
+const expiredHandoffRescueNote = domain.ExpiredHandoffRescueNote
 
 // ExpiredHandoffRescuer rescues an expired handoff still waiting for a handoff
 // note by launching a no-note emergency successor.

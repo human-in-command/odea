@@ -63,6 +63,7 @@ type PendingHandoffEnd struct {
 	SuccessorSessionID *int64
 	SessionEnded       bool
 	WaitEndsAt         time.Time
+	ImmediateEnd       bool
 	LaunchedByAgora    bool
 	OriginThreadID     *int64
 }

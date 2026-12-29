@@ -445,6 +445,7 @@ const pendingHandoffEndsSQL = `
 		       s.code, s.pid, COALESCE(s.cwd, ''),
 		       h.successor_session_id, (s.ended_at IS NOT NULL) AS session_ended,
 		       h.wait_ends_at,
+		       h.credit_switch,
 		       EXISTS (
 		           SELECT 1
 		           FROM actions la
@@ -521,16 +522,21 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 
 	var out []workerports.PendingHandoffEnd
 	for rows.Next() {
-		var p workerports.PendingHandoffEnd
+		var (
+			p            workerports.PendingHandoffEnd
+			creditSwitch bool
+		)
 		if err := rows.Scan(
 			&p.ID, &p.SessionID, &p.AgentID, &p.MachineID,
 			&p.Adapter, &p.AgentType, &p.SessionKey,
 			&p.Code, &p.PID, &p.CWD,
 			&p.SuccessorSessionID, &p.SessionEnded, &p.WaitEndsAt,
+			&creditSwitch,
 			&p.LaunchedByAgora, &p.OriginThreadID,
 		); err != nil {
 			return nil, fmt.Errorf("scan pending handoff end: %w", err)
 		}
+		p.ImmediateEnd = domain.HandoffRequiresImmediateEnd("", false, creditSwitch)
 		out = append(out, p)
 	}
 	return out, rows.Err()

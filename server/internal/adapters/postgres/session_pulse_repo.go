@@ -193,7 +193,7 @@ func (r *SessionRepo) ListPulseSessionAncestors(ctx context.Context, sessionIDs 
 		)
 		if err := rows.Scan(
 			&row.SessionID, &row.Code, &row.AgentID, &row.AgentName, &row.AgentType, &machine,
-			&row.OwnerUserID, &row.OwnerName, &row.RelaunchOf, &row.Ended,
+			&row.OwnerUserID, &row.OwnerName, &row.RelaunchOf, &row.Ended, &row.CanonicalSuccessorID,
 			&row.LaunchRequesterKind, &row.LaunchRequesterSessID, &row.LaunchRequesterHandle,
 			&row.LaunchThreadID,
 		); err != nil {
@@ -391,6 +391,15 @@ func pulseSessionAncestorsQuery() string {
 		       COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),
 		       s.relaunch_of,
 		       (s.ended_at IS NOT NULL) AS ended,
+		       (
+		           SELECT h.successor_session_id
+		           FROM handoffs h
+		           WHERE h.session_id = s.id
+		             AND h.state = 'done'
+		             AND h.successor_session_id IS NOT NULL
+		           ORDER BY h.id ASC
+		           LIMIT 1
+		       ) AS canonical_successor_id,
 		       COALESCE(sa.requester_kind, ''),
 		       sa.requester_session_id,
 		       COALESCE(sa.requester_handle, ''),

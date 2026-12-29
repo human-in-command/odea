@@ -139,14 +139,14 @@ func (s *Service) afterHandoffAttached(ctx context.Context, handoffID int64, suc
 	if err != nil {
 		return
 	}
-	gentle := true
+	var fallbackCredit, creditSwitch bool
 	if len(handoff.Parameters) > 0 {
 		p := readHandoffParameters(handoff.Parameters)
-		// A credit switch starts its successor in the same folder: it ends at once.
-		if p.FallbackCredit || p.CreditSwitch {
-			gentle = false
-		}
+		fallbackCredit = p.FallbackCredit
+		creditSwitch = p.CreditSwitch
 	}
+	// Credit switches and no-note timeout rescues end the predecessor at once.
+	gentle := !domain.HandoffRequiresImmediateEnd(handoff.HandoffNote, fallbackCredit, creditSwitch)
 	if gentle && s.ephemeral == nil {
 		// Without a live presence store we cannot confirm whether the predecessor
 		// is mid-turn; leave wait_ends_at armed for FinishHandoffIfIdle / sweeper.
@@ -174,6 +174,15 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 	handoff, err := s.stores.HandoffCore.GetActiveHandoffBySession(ctx, sessionID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
+			if s.stores.Handoffs != nil {
+				existingState, bErr := s.stores.Handoffs.GetBlockingHandoffStateBySession(ctx, sessionID)
+				if bErr != nil {
+					return domain.Handoff{}, domain.Action{}, domain.ReadFailed(bErr)
+				}
+				if ref := domain.CheckSessionHandoffCreation(sessionID, existingState); ref != nil {
+					return domain.Handoff{}, domain.Action{}, ref
+				}
+			}
 			if sess.EndedAt == nil && s.stores.AutoHandoffNotices != nil {
 				notice, nErr := s.stores.AutoHandoffNotices.GetAutoHandoffNotice(ctx, sessionID)
 				if nErr == nil {
@@ -192,6 +201,9 @@ func (s *Service) DepositHandoffNote(ctx context.Context, actor domain.Actor, se
 		return domain.Handoff{}, domain.Action{}, err
 	}
 	if handoff.State != domain.HandoffStateNote || handoff.DepositedAt != nil {
+		if handoff.State == domain.HandoffStateDone {
+			return domain.Handoff{}, domain.Action{}, domain.CheckSessionHandoffCreation(sessionID, domain.HandoffState(handoff.State))
+		}
 		return domain.Handoff{}, domain.Action{}, domain.Conflict(
 			apiv3.CodeHandoffInProgress,
 			fmt.Sprintf("Handoff %d is already in state %q.", handoff.ID, handoff.State),

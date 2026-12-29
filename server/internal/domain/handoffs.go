@@ -6,7 +6,40 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"odea/shared/apiv3"
 )
+
+const ExpiredHandoffRescueNote = "Odea emergency relaunch: the predecessor did not deposit a handoff note before the deadline."
+
+func CheckSessionHandoffCreation(sessionID int64, existingState HandoffState) *Refusal {
+	switch existingState {
+	case HandoffStateDone:
+		return Conflict(
+			apiv3.CodeHandoffCompleted,
+			fmt.Sprintf("Session %d already completed a handoff and a successor has taken over.", sessionID),
+			"Stop immediately without acting further; the successor session now owns the work.",
+		)
+	case HandoffStateHibernated:
+		return Conflict(
+			apiv3.CodeHandoffInProgress,
+			fmt.Sprintf("Session %d already has a hibernated handoff.", sessionID),
+			"Wake the hibernated session instead of starting another handoff.",
+		)
+	case HandoffStateNote, HandoffStateLaunch:
+		return Conflict(
+			apiv3.CodeHandoffInProgress,
+			fmt.Sprintf("Session %d already has an active handoff in progress.", sessionID),
+			"Wait for the current handoff to complete or deposit its handoff note.",
+		)
+	default:
+		return nil
+	}
+}
+
+func HandoffRequiresImmediateEnd(handoffNote string, fallbackCredit, creditSwitch bool) bool {
+	return fallbackCredit || creditSwitch || handoffNote == ExpiredHandoffRescueNote
+}
 
 // Handoff domain bounds and timing constants.
 const (
