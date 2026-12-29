@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/app/shared"
+	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
 )
@@ -111,6 +112,25 @@ func (s *Service) ListPulseSessionActivity(ctx context.Context, userID int64, op
 		return nil, nil
 	}
 	return reader.ListPulseSessionActivity(ctx, userID, openSessionIDs, windowStart)
+}
+
+func (s *Service) ListPulseScheduledWakeups(ctx context.Context, actor domain.Actor, threadIDs []int64) ([]sessionports.PulseScheduledWakeupRow, error) {
+	if s.stores.PulseWakeups == nil || len(threadIDs) == 0 {
+		return nil, nil
+	}
+	switch actor.Kind {
+	case domain.ActorSession:
+		if actor.UserID <= 0 || actor.AgentID <= 0 || actor.SessionID <= 0 {
+			return nil, nil
+		}
+	case domain.ActorOperator:
+		if actor.UserID <= 0 {
+			return nil, nil
+		}
+	default:
+		return nil, nil
+	}
+	return s.stores.PulseWakeups.ListPulseScheduledWakeups(ctx, actor, threadIDs)
 }
 
 func (s *Service) loadPulseSessionLineage(

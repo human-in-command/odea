@@ -137,6 +137,9 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	if a.Bool("all") {
 		params = append(params, Param{"all", "true"})
 	}
+	if th := a.Any("thread"); th != nil {
+		params = append(params, Param{"thread", th})
+	}
 	var resp apiv3.PulseResponse
 	raw, err := g.getRuntime("/api/v3/pulse"+Q(params...), &resp)
 	if err != nil {
@@ -152,6 +155,9 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		t := formatPulseTrees(trees)
 		if t == "" {
 			t = "nobody"
+		}
+		if w := formatPulseScheduledWakeups(resp.ScheduledWakeups); w != "" {
+			t += "\n\n" + w
 		}
 		if notice := formatPulseScopeNotice(resp.ScopeProject, resp.HiddenListeningSessions); notice != "" {
 			t += "\n" + notice
@@ -366,6 +372,47 @@ func formatPulseScopeNotice(scopeProject *string, hidden *int) string {
 		unit = "listening session"
 	}
 	return fmt.Sprintf("Showing project %s only (%d %s in other projects hidden — run odea pulse --all)", proj, n, unit)
+}
+
+func formatPulseScheduledWakeups(wakeups []apiv3.PulseScheduledWakeup) string {
+	if len(wakeups) == 0 {
+		return ""
+	}
+	lines := make([]string, 0, len(wakeups)+1)
+	lines = append(lines, "Wake-ups")
+	for _, wakeup := range wakeups {
+		lines = append(lines, "  "+formatPulseScheduledWakeupLine(wakeup))
+	}
+	return attached(lines)
+}
+
+func formatPulseScheduledWakeupLine(wakeup apiv3.PulseScheduledWakeup) string {
+	threadLabel := "thread " + strconv.FormatInt(wakeup.ThreadID, 10)
+	if subj := strings.TrimSpace(wakeup.ThreadSubject); subj != "" {
+		threadLabel += " \"" + subj + "\""
+	}
+	bits := []string{threadLabel, "#" + strconv.Itoa(wakeup.Number)}
+	if wakeup.Paused {
+		bits = append(bits, "paused")
+	}
+	if wakeup.NextLabel != nil && strings.TrimSpace(*wakeup.NextLabel) != "" {
+		bits = append(bits, "next "+strings.TrimSpace(*wakeup.NextLabel))
+	} else if wakeup.NextFireAt != nil && strings.TrimSpace(*wakeup.NextFireAt) != "" {
+		bits = append(bits, "next "+strings.TrimSpace(*wakeup.NextFireAt))
+	}
+	if wakeup.Recurrence != nil && strings.TrimSpace(*wakeup.Recurrence) != "" {
+		bits = append(bits, strings.TrimSpace(*wakeup.Recurrence))
+	}
+	if wakeup.SetBy != nil && strings.TrimSpace(*wakeup.SetBy) != "" {
+		bits = append(bits, "set by "+strings.TrimSpace(*wakeup.SetBy))
+	}
+	line := strings.Join(bits, " · ")
+	if wakeup.Summary != nil {
+		if summary := OneLine(*wakeup.Summary, 200); summary != "" {
+			line += " : " + summary
+		}
+	}
+	return line
 }
 
 func (g *Operations) sign(a A, _ *string) (Output, error) {

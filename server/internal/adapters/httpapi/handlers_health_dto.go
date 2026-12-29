@@ -221,6 +221,7 @@ func (rt *Router) registerRoutes() {
 	rt.registerMessagingRoutes()
 	sessionhttp.Register(rt.mux, sessionhttp.Deps{
 		Clock:                             rt.deps.Clock,
+		Location:                          rt.deps.Location,
 		Logger:                            rt.deps.Logger,
 		DBReady:                           rt.deps.DBReady,
 		Ephemeral:                         rt.deps.Ephemeral,
@@ -235,6 +236,7 @@ func (rt *Router) registerRoutes() {
 		LoadSessionSpaces:                 rt.loadSessionSpaces,
 		ListSessionProjectRows:            listSessionProjectRows,
 		AuthorizeThreadRead:               authorizeThreadRead,
+		ListVisibleThreadIDs:              rt.messagingHandler.ListVisibleThreadIDs,
 		FilterReadableThreadIDs:           filterReadable,
 		CanSpawnToolOnMachine:             rt.canSpawnToolOnMachine,
 		VisibleWorkingThreads:             rt.messagingHandler.VisibleWorkingThreadsJSON,

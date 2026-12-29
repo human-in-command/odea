@@ -41,6 +41,15 @@
           ],
           "type": "flag",
           "help": "include every project of each person"
+        },
+        {
+          "name": "thread",
+          "flags": [
+            "--thread"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "filter by thread id"
         }
       ],
       "text_name": "text"

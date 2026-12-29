@@ -69,6 +69,7 @@ type Stores struct {
 	Activity       sessionports.SessionActivityRepository
 	Capabilities   sessionports.SessionCapabilitiesRepository
 	Pulse          sessionports.SessionPulseRepository
+	PulseWakeups   sessionports.SessionPulseWakeupRepository
 	Support        sessionports.SessionSupportRepository
 	Candidates     sessionports.SessionCandidatesRepository
 	UIList         sessionports.SessionUIListRepository

@@ -269,18 +269,19 @@ type PulseAgentItem struct {
 
 // PulseResponse is returned by GET /api/v3/pulse.
 type PulseResponse struct {
-	Items                   []PulseAgentItem    `json:"items"`
-	Total                   int                 `json:"total"`
-	HasMore                 bool                `json:"has_more"`
-	NextCursor              *string             `json:"next_cursor"`
-	Machines                []PulseMachine      `json:"machines"`
-	Trees                   []PulsePersonTree   `json:"trees"`
-	Scope                   PulseScope          `json:"scope,omitempty"`
-	ScopeProject            *string             `json:"scope_project,omitempty"`
-	HiddenListeningSessions *int                `json:"hidden_listening_sessions,omitempty"`
-	WindowS                 int                 `json:"window_s"`
-	ExpireAfterH            int                 `json:"expire_after_h"`
-	SessionsByType          PulseSessionsByType `json:"sessions_by_type"`
+	Items                   []PulseAgentItem       `json:"items"`
+	Total                   int                    `json:"total"`
+	HasMore                 bool                   `json:"has_more"`
+	NextCursor              *string                `json:"next_cursor"`
+	Machines                []PulseMachine         `json:"machines"`
+	Trees                   []PulsePersonTree      `json:"trees"`
+	Scope                   PulseScope             `json:"scope,omitempty"`
+	ScopeProject            *string                `json:"scope_project,omitempty"`
+	HiddenListeningSessions *int                   `json:"hidden_listening_sessions,omitempty"`
+	ScheduledWakeups        []PulseScheduledWakeup `json:"scheduled_wakeups,omitempty"`
+	WindowS                 int                    `json:"window_s"`
+	ExpireAfterH            int                    `json:"expire_after_h"`
+	SessionsByType          PulseSessionsByType    `json:"sessions_by_type"`
 	// Unread names the parts that could not be read. The list of codes can grow:
 	// ignore one you do not know.
 	Unread []UnreadPart `json:"unread,omitempty"`

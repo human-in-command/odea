@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	sessionapp "odea/server/internal/app/session"
@@ -28,6 +29,7 @@ type DeliverySessionCreditInput struct {
 // Deps groups the dependencies required by the session HTTP handlers.
 type Deps struct {
 	Clock            ports.Clock
+	Location         *time.Location
 	Logger           *slog.Logger
 	DBReady          bool
 	Ephemeral        ports.PresenceStore
@@ -43,6 +45,7 @@ type Deps struct {
 	LoadProjectIndex                  func(ctx context.Context, userID int64) (*domain.ProjectIndex, error)
 	LoadSessionSpaces                 func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
 	AuthorizeThreadRead               func(ctx context.Context, actor domain.Actor, threadID int64) error
+	ListVisibleThreadIDs              func(ctx context.Context, actor domain.Actor) ([]int64, error)
 	ListSessionProjectRows            func(ctx context.Context, sessionIDs []int64) ([]httpx.SessionProjectRow, error)
 	FilterReadableThreadIDs           func(ctx context.Context, actor domain.Actor, minID int64, threadIDs []int64) (map[int64]bool, error)
 	CanSpawnToolOnMachine             func(ctx context.Context, ownerUserID int64) func(machineID int64, agentType string) bool

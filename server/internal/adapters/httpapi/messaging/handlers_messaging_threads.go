@@ -197,6 +197,16 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, resp)
 }
 
+func (h *Handler) ListVisibleThreadIDs(ctx context.Context, actor domain.Actor) ([]int64, error) {
+	if h.deps.Messaging == nil {
+		return nil, nil
+	}
+	return h.deps.Messaging.ListThreadIDs(ctx, actor, messagingapp.ListThreadsInput{
+		View:  "owner",
+		State: domain.ThreadStateOpen,
+	})
+}
+
 func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 	ctx, timer := httpx.NewStageTimer(reqcache.WithUserTeams(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
 	r = r.WithContext(ctx)
