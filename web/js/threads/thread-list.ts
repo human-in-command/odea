@@ -1,5 +1,6 @@
 
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.ts';
+import { errorStatus, errorWhy } from '../core/core-pure.ts';
 import { createRereadGate } from '../core/change-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { threadId } from '../shell/state.ts';
@@ -200,7 +201,7 @@ async function loadThreadList(opts?: ReadOptions) {
     }
   } catch (e) {
     if (missedTick(e)) return;
-    if (e.status !== 401 && seq === seqList) clear(list).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401 && seq === seqList) clear(list).appendChild(errorBox(e));
     return;
   }
   // Race guard: a read started before an action would render the previous state.
@@ -368,9 +369,9 @@ function chipJoin(t: ThreadRow) {
     try {
       await api('POST', `/api/v3/ui/threads/${t.id}/join`);
     } catch (e) {
-      if (e.status !== 401) {
+      if (errorStatus(e) !== 401) {
         s.classList.add('err');
-        s.title = (e.body && e.body.why) || tp('fl.join_refused');
+        s.title = errorWhy(e) || tp('fl.join_refused');
         navigate(`/threads/${t.id}`);
       }
     }

@@ -4,6 +4,7 @@ export type ProjectView = import('./repositories-pure.ts').ProjectView;
 
 
 import { api, h } from '../core/core.ts';
+import { errorInfo, errorWhy } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import {
   activeMandate,
@@ -42,7 +43,7 @@ function mandateForm(ctx: Ctx, repo: ProjectView, active: ReturnType<typeof acti
         ctx.setFeedback(tp('repos.mandate_saved_ok'), 'ok');
         await ctx.loadRepositories();
       } catch (err) {
-        ctx.setFeedback((err.body && err.body.why) || err.message || String(err), 'bad');
+        ctx.setFeedback(errorWhy(err) || String(err), 'bad');
         ctx.render();
       }
     },
@@ -142,7 +143,7 @@ function renderMandateCard(ctx: Ctx, repo: ProjectView) {
           ctx.setFeedback(tp('repos.mandate_revoked_ok'), 'ok');
           await ctx.loadRepositories();
         } catch (err) {
-          ctx.setFeedback((err.body && err.body.why) || err.message || String(err), 'bad');
+          ctx.setFeedback(errorWhy(err) || String(err), 'bad');
           ctx.render();
         }
       },
@@ -202,7 +203,7 @@ function renderServicesCard(ctx: Ctx, repo: ProjectView) {
             await ctx.refreshDetail(repo.id);
             ctx.render();
           } catch (err) {
-            ctx.setFeedback(err.message || String(err), 'bad');
+            ctx.setFeedback(errorInfo(err).message || String(err), 'bad');
             ctx.render();
           }
         },

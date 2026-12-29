@@ -147,11 +147,12 @@ export async function mountPptx(buffer: ArrayBuffer, ctx: ReaderContext): Promis
 
   btnPrec.addEventListener('click', () => go(idx - 1));
   nextBtn.addEventListener('click', () => go(idx + 1));
-  const onKeyboard = (ev: KeyboardEvent) => {
-    const target = ev.target as Element | null;
+  const onKeyboard = (ev: Event) => {
+    const ke = ev as KeyboardEvent;
+    const target = ke.target as Element | null;
     if (target && target.matches && target.matches('input, textarea')) return;
-    if (ev.key === 'ArrowLeft') { ev.preventDefault(); go(idx - 1); }
-    else if (ev.key === 'ArrowRight') { ev.preventDefault(); go(idx + 1); }
+    if (ke.key === 'ArrowLeft') { ke.preventDefault(); go(idx - 1); }
+    else if (ke.key === 'ArrowRight') { ke.preventDefault(); go(idx + 1); }
   };
   const keyboardTarget: EventTarget = online ? body : document;
   if (online && body) body.tabIndex = 0;

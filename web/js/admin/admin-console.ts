@@ -1,6 +1,6 @@
 
 import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.ts';
-import { missedTick } from '../core/core-pure.ts';
+import { missedTick, errorStatus } from '../core/core-pure.ts';
 import { getCurrentUser, stamp } from '../shell/state.ts';
 import { admT, adminViewState, filterMachines, filterUsers, functionalRows, healthCards,
   readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.ts';
@@ -99,11 +99,11 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
       api('GET', '/api/v3/admin/overview', undefined, opts), readTelemetry]);
   } catch (e) {
     if (missedTick(e)) return; // keep existing view until next poll
-    if (e.status === 403) {
+    if (errorStatus(e) === 403) {
       navigate('/');
       return;
     }
-    if (e.status !== 401) {
+    if (errorStatus(e) !== 401) {
       clear(zones.health).appendChild(errorBox(e));
     }
     return;

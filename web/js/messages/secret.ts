@@ -2,6 +2,7 @@
 
 import { tp } from '../i18n/i18n-pure.ts';
 import { api, clear, copyText, errorBox, h, svgIcon } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 
 export type ContentHumanSecretListResponse = import('../../../tests/front/types/api.generated.js').ContentHumanSecretListResponse;
 export type ContentRevealHumanSecretResponse = import('../../../tests/front/types/api.generated.js').ContentRevealHumanSecretResponse;
@@ -307,7 +308,7 @@ function humanSecretCard(tid: number | string, item: import('./secret-pure.ts').
         onClose: refreshFromServer,
       });
     } catch (e) {
-      if (e && e.status === 410) {
+      if (errorStatus(e) === 410) {
         revealBtn.hidden = true;
         destroyBtn.hidden = true;
         clear(status).appendChild(h('div', {
@@ -320,7 +321,7 @@ function humanSecretCard(tid: number | string, item: import('./secret-pure.ts').
         revealBtn.disabled = false;
         destroyBtn.disabled = false;
         revealBtn.textContent = tp('secret.for_human_reveal');
-        if (!e || e.status !== 401) clear(status).appendChild(errorBox(e));
+        if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
       }
     }
   });
@@ -333,12 +334,12 @@ function humanSecretCard(tid: number | string, item: import('./secret-pure.ts').
       await api('DELETE', `/api/v3/ui/threads/${tid}/secrets/${item.id}`);
       removeCard();
     } catch (e) {
-      if (e && e.status === 410) {
+      if (errorStatus(e) === 410) {
         removeCard();
       } else {
         revealBtn.disabled = false;
         destroyBtn.disabled = false;
-        if (!e || e.status !== 401) clear(status).appendChild(errorBox(e));
+        if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
       }
     }
   });

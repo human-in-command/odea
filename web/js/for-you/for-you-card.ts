@@ -1,4 +1,5 @@
 import { $, $$, api, sessionAddress, clear, clearTints, h, navigate, sessionStyle } from '../core/core.ts';
+import { errorInfo } from '../core/core-pure.ts';
 import { refNodes, refPlainText, renderText } from '../messages/messages.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
@@ -294,7 +295,8 @@ function remindAction(q: Question, zone: HTMLElement) {
         try {
           await api('POST', '/api/v3/ui/remind', { request_id: q.request_id, delay: d });
         } catch (e) {
-          if (e.status !== 401) err.textContent = (e && e.message) || t('pt.remind_failed');
+          const { status, message } = errorInfo(e);
+          if (status !== 401) err.textContent = message || t('pt.remind_failed');
           return;
         }
         const rid = q.request_id;

@@ -1,6 +1,7 @@
 
 import { $, ago, all, api, clear, DECISION_KIND, errorBox, h, humanAgent, navigate,
   sessionNameEl, tag, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { accessLabel } from './access-pure.ts';
 import { canConfirmGoal, goalReminderLine, goalStaleLine } from './goal-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
@@ -93,7 +94,7 @@ export function goalCard(t: ThreadDetail, putDown: HTMLElement|null) {
       try {
         await api('POST', `/api/v3/admin/threads/${t.id}/goal/confirm`, {});
       } catch (e) {
-        if (e.status !== 401) clear(status).appendChild(errorBox(e));
+        if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
         button.disabled = false;
       }
     });
@@ -149,7 +150,7 @@ function activeWakeup(t: ThreadDetail, r: Wakeup) {
       withdraw.textContent = tp('fil.removed');
     } catch (e) {
       withdraw.disabled = false;
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
     }
   });
   const dueDate = (r.next_at && dateTime(r.next_at)) || r.next_label || `#${r.number}`;
@@ -330,7 +331,7 @@ export function decisionsBlock(t: ThreadDetail) {
           $('.sub', wrap).textContent = String(allTrue.length);
         } catch (e) {
           more.disabled = false;
-          if (e.status !== 401) box.appendChild(errorBox(e));
+          if (errorStatus(e) !== 401) box.appendChild(errorBox(e));
         }
       } });
     box.insertBefore(more, box.firstChild);

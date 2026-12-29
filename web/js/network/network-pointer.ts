@@ -13,7 +13,7 @@ import type {
   AgentViz, HumanViz, NetworkGraph, SceneLink, SceneNode, ThreadViz,
 } from '../../../tests/front/types/network-scene.ts';
 
-type CityHit = { kind?: number; node?: SceneNode | null; link?: SceneLink | null };
+type CityHit = { kind?: number; node?: SceneNode; link?: SceneLink | null };
 
 const RESTED_PX = 2, RESTED_AFTER = 1000;
 
@@ -42,7 +42,7 @@ function cityTarget(cx: number, cy: number, finger: boolean): CityHit | null {
   const g = graph, hit = cityPick(cx, cy, finger) as CityHit | null;
   // Touch has no hover; return press target directly without sticky label lock.
   if (finger) return hit;
-  const kept = keptName(hit, g.nameRead, cx, cy, {
+  const kept = keptName(hit, g.nameRead as { node: SceneNode; left: number; right: number; top: number; bottom: number } | null | undefined, cx, cy, {
     named: hit?.kind === PICK.name,
     box: (node: SceneNode) => (g.labels?.get(node.id) as HTMLElement).getBoundingClientRect(),
     there: (node: SceneNode) => g.nodes.get(node.id) === node,

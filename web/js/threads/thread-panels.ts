@@ -1,5 +1,6 @@
 
 import { $, $$, api, clear, errorBox, h, navigate } from '../core/core.ts';
+import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { bindMenu, hasOpenMenu } from '../core/menu.ts';
 import { accessAction, accessBody } from './access-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
@@ -131,9 +132,10 @@ export function closePanel(t: ThreadDetail): ActionPanel {
         confirm ? { conclusion, confirm: true } : { conclusion });
       orphelinesEndPropose(t);
     } catch (e) {
-      if (e.status === 409 && e.body && e.body.error === 'pending_requests') {
-        clear(status).appendChild(waitingBox(e.body.pending || [], send));
-      } else if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      const { status: errStatus, body } = errorInfo(e);
+      if (errStatus === 409 && body && body.error === 'pending_requests') {
+        clear(status).appendChild(waitingBox((Array.isArray(body.pending) ? body.pending : []) as Parameters<typeof waitingBox>[0], send));
+      } else if (errStatus !== 401) clear(status).appendChild(errorBox(e));
       btn.disabled = false;
     }
   };
@@ -165,7 +167,7 @@ export function openToTeamPanel(t: ThreadDetail): ActionPanel {
     try {
       await api('POST', `/api/v3/ui/threads/${t.id}/open-to-team`, { confirm: true });
     } catch (e) {
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
       open.disabled = false;
     }
   });
@@ -205,7 +207,7 @@ export function reopenPanel(t: ThreadDetail): ActionPanel {
     try {
       await api('POST', `/api/v3/admin/threads/${t.id}/reopen`, { reason });
     } catch (e) {
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
       reopen.disabled = false;
     }
   });
@@ -249,7 +251,7 @@ export function renamePanel(t: ThreadDetail): ActionPanel {
       cancel.click();
       rename.disabled = false;
     } catch (e) {
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
       rename.disabled = false;
     }
   });
@@ -286,7 +288,7 @@ export function panelAccess(t: ThreadDetail): AccessPanel {
       panel.hidden = true; clear(status);
     } catch (e) {
       panel.hidden = false; sentence.textContent = '';
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
     }
     confirm.disabled = false;
   };
@@ -328,7 +330,7 @@ export function joinChip(t: ThreadDetail, col: HTMLElement) {
     try {
       await api('POST', `/api/v3/ui/threads/${t.id}/join`);
     } catch (e) {
-      if (e.status !== 401) {
+      if (errorStatus(e) !== 401) {
         b.disabled = false;
         const head = $('.thread-head', col);
         if (head) head.after(errorBox(e));
@@ -387,7 +389,7 @@ export function goalPanel(t: ThreadDetail): ActionPanel {
       button.setAttribute('aria-label', tp('fil.edit_goal_thread'));
       putDown.disabled = false;
     } catch (e) {
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
       putDown.disabled = false;
     }
   });

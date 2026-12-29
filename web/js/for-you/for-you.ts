@@ -1,5 +1,6 @@
 
 import { $, $$, all, api, afterAction, clear, errorBox, fmtHM, h } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { appEl, current, getCurrentUser } from '../shell/state.ts';
 import { welcomeName } from '../threads/newcomer-guide-pure.ts';
@@ -158,7 +159,7 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
     // Boot and screen registry pass ready untyped.
     data = await ((ready as Promise<Payload> | undefined) || api('GET', '/api/v3/ui/for-you', undefined, opts));
   } catch (e) {
-    if (e.status === 401 || seq !== ptState.seq) return;
+    if (errorStatus(e) === 401 || seq !== ptState.seq) return;
     ptState.err = e;
     if (current !== 'pourtoi') return;
     if (ptState.sigRendered !== null && ptData) ptUpdateOnPlace(false);

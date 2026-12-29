@@ -121,7 +121,7 @@ export function renderToolsGrid(ctx: PickerContext) {
   const hasActive = prop.lancables.length > 0;
   const toolsCards = hasActive
     ? toolOrder(prop.lancables, refs)
-    : toolOrder([...prop.lancables, ...prop.indispos.map((x: { tool: string }) => x.tool)], refs);
+    : toolOrder([...prop.lancables, ...prop.indispos.map((x) => x.tool || '')], refs);
   if (!toolsCards.length) {
     toolsGrid.appendChild(h('div', { class: 'fp-empty', text: tp('cp.no_tool') }));
     return;
@@ -154,8 +154,8 @@ export function renderToolsGrid(ctx: PickerContext) {
       : off ? h('span', { class: 'fp-tool-quota unavailable', text: off.reason }) : null));
   }
   if (hasActive && prop.indispos.length) {
-    const names = toolOrder(prop.indispos.map((x: { tool: string }) => x.tool), refs).map(ctx.toolLib).join(' · ');
-    const causes = prop.indispos.map((x: { tool: string, reason: string }) => `${ctx.toolLib(x.tool)} : ${x.reason}`).join('\n');
+    const names = toolOrder(prop.indispos.map((x) => x.tool || ''), refs).map(ctx.toolLib).join(' · ');
+    const causes = prop.indispos.map((x) => `${ctx.toolLib(x.tool || '')} : ${x.reason || ''}`).join('\n');
     toolsGrid.appendChild(h('div', { class: 'fp-tools-excluded', title: causes, text: tp('cp.excluded', { noms: names }) }));
   }
   const quotasUnreadNote = unreadSentence(ctx.quotasUnread);
@@ -247,7 +247,7 @@ export function renderDescriptionModel(ctx: PickerContext) {
   const r = o ? modelDescriptionSummary(draft.model, o.models) : null;
   if (!r) { modelDescEl.hidden = true; return; }
   modelDescEl.hidden = false;
-  modelDescEl.append(...r.badges.map((b: string) => h('span', { class: 'fp-mod-tag', text: b })),
+  modelDescEl.append(...r.badges.map((b) => h('span', { class: 'fp-mod-tag', text: b })),
     h('span', { class: 'fp-mod-txt', text: r.description }));
 }
 

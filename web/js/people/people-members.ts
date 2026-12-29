@@ -1,4 +1,5 @@
 import { $, api, h, tag, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import {
@@ -49,7 +50,7 @@ export function newTeamDrawer(o: Org, ctx: PeopleCtx) {
       await ctx.loadPeople();
     } catch (e) {
       submitBtn.disabled = false;
-      if (e.status !== 401) say(msg, e);
+      if (errorStatus(e) !== 401) say(msg, e);
     }
   };
   submitBtn.addEventListener('click', go);
@@ -108,7 +109,7 @@ export function inviteDrawer(o: Org, roles: string[] | null | undefined, isOwner
         await ctx.loadPeople();
       } catch (e) {
         createBtn.disabled = false;
-        if (e.status !== 401) say(msg, e);
+        if (errorStatus(e) !== 401) say(msg, e);
       }
     };
     createBtn.addEventListener('click', createFirstTeam);
@@ -241,7 +242,7 @@ function accountActionSpec(o: Org, c: Member | Former, ctx: PeopleCtx) {
         danger: false,
         onSelect: async () => {
           try { await api('POST', filePath('enable')); ctx.loadPeople(); }
-          catch (e) { if (e.status !== 401) say(msg, e); }
+          catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
         },
       },
       full: msg,

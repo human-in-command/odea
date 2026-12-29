@@ -7,6 +7,7 @@ export type ContextSpace = import('../core/context-filter-pure.ts').ContextSpace
 
 
 import { $, api, clear, h } from '../core/core.ts';
+import { errorInfo, errorWhy } from '../core/core-pure.ts';
 import { projectColorDot } from './repositories-color.ts';
 import { spaceDisplayLabel } from '../core/context-filter-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
@@ -56,7 +57,7 @@ function spaceDeleteBanner(ctx: Ctx, msgEl: HTMLElement) {
             ctx.setPendingDeleteSpace(null);
             await ctx.reloadAfterSpacesChange();
           } catch (e) {
-            msgEl.textContent = (e.body && e.body.why) || e.message;
+            msgEl.textContent = errorWhy(e);
           }
         },
       }),
@@ -91,7 +92,7 @@ function spaceRow(ctx: Ctx, sp: ContextSpace, renamingSpaceKey: string | null, m
             ctx.setRenamingSpaceKey(null);
             await ctx.reloadAfterSpacesChange();
           } catch (e) {
-            msgEl.textContent = (e.body && e.body.why) || e.message;
+            msgEl.textContent = errorWhy(e);
           }
         },
       },
@@ -128,12 +129,13 @@ function spaceRow(ctx: Ctx, sp: ContextSpace, renamingSpaceKey: string | null, m
           ctx.setPendingDeleteSpace(null);
           await ctx.reloadAfterSpacesChange();
         } catch (e) {
-          if (e && e.status === 409 && e.body && e.body.error === 'space_in_use') {
-            ctx.setPendingDeleteSpace({ key: sp.key, label: sp.label, why: e.body.why || e.message });
+          const { status, body } = errorInfo(e);
+          if (status === 409 && body && body.error === 'space_in_use') {
+            ctx.setPendingDeleteSpace({ key: sp.key, label: sp.label, why: errorWhy(e) });
             ctx.render();
             return;
           }
-          msgEl.textContent = (e.body && e.body.why) || e.message;
+          msgEl.textContent = errorWhy(e);
         }
       },
     }),
@@ -162,7 +164,7 @@ function renderSpacesManager(ctx: Ctx) {
         ctx.setPendingDeleteSpace(null);
         await ctx.reloadAfterSpacesChange();
       } catch (e) {
-        msgEl.textContent = (e.body && e.body.why) || e.message;
+        msgEl.textContent = errorWhy(e);
       }
     },
   },
@@ -219,7 +221,7 @@ function renderForgeAliases(ctx: Ctx) {
         canonInput.value = '';
         await ctx.loadRepositories();
       } catch (e) {
-        msgEl.textContent = (e.body && e.body.why) || e.message;
+        msgEl.textContent = errorWhy(e);
       }
     },
   },

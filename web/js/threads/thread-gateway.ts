@@ -1,5 +1,6 @@
 
 import { api, clear, copyText, errorBox, h } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { formatShortDateTime } from '../core/formats-pure.ts';
 import {
@@ -18,7 +19,7 @@ function card(t: ThreadDetail, p: Gateway, reread: () => unknown, status: HTMLEl
   const g = actionsList(p);
   const act = async (filePath: string, body: {duration_h: number}|undefined = undefined) => {
     try { await api('POST', `/api/v3/threads/${t.id}/gateways/${p.id}/${filePath}`, body); reread(); }
-    catch (e) { if (e.status !== 401) clear(status).appendChild(errorBox(e)); }
+    catch (e) { if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e)); }
   };
   return h('li', { class: `pass-card pass-${p.state}` },
     h('div', { class: 'pass-head' },
@@ -112,7 +113,7 @@ export function panelGateway(t: ThreadDetail) {
         historySlot.replaceChildren();
         historySlot.hidden = true;
       }
-    } catch (e) { if (e.status !== 401) clear(status).appendChild(errorBox(e)); }
+    } catch (e) { if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e)); }
   };
   const button = h('button', { class: 'chip gateway-invite', type: 'button', text: tp('pass.invite_btn'),
     title: tp('pass.invite_tip') });
@@ -138,7 +139,7 @@ export function panelGateway(t: ThreadDetail) {
       clear(status);
       await reread();
     } catch (e) {
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
     } finally { create.disabled = false; }
   });
   return { button, panel };

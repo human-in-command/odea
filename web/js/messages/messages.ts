@@ -1,5 +1,6 @@
 
 import { $$, clear, h } from '../core/core.ts';
+import { errorInfo } from '../core/core-pure.ts';
 import { wireMarkdown } from '../attachments/attachments.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { createRefsStore, mergeRefs } from '../core/refs-pure.ts';
@@ -216,13 +217,13 @@ function setGuardMermaid(id: string) {
     if (name === 'style') { (this as HTMLElement).style.cssText = val == null ? '' : String(val); return; }
     return nsSetNative.call(this, ns, name, val);
   };
-  Node.prototype.insertBefore = function (n: Node, ref: Node | null) {
-    if (n && n.nodeType === 1 && (n as Element).tagName === 'STYLE' && inSvgOfRendered(((this as unknown) as Element))) clearStyle((n as HTMLStyleElement));
-    return insNative.call(this, n, ref);
+  Node.prototype.insertBefore = function <T extends Node>(n: T, ref: Node | null): T {
+    if (n && n.nodeType === 1 && (n as unknown as Element).tagName === 'STYLE' && inSvgOfRendered(((this as unknown) as Element))) clearStyle((n as unknown as HTMLStyleElement));
+    return insNative.call(this, n, ref) as T;
   };
-  Node.prototype.appendChild = function (n: Node) {
-    if (n && n.nodeType === 1 && (n as Element).tagName === 'STYLE' && inSvgOfRendered(((this as unknown) as Element))) clearStyle((n as HTMLStyleElement));
-    return appNative.call(this, n);
+  Node.prototype.appendChild = function <T extends Node>(n: T): T {
+    if (n && n.nodeType === 1 && (n as unknown as Element).tagName === 'STYLE' && inSvgOfRendered(((this as unknown) as Element))) clearStyle((n as unknown as HTMLStyleElement));
+    return appNative.call(this, n) as T;
   };
   DOMParser.prototype.parseFromString = function (txt: string, type: DOMParserSupportedType) {
     const s = String(txt);
@@ -341,7 +342,7 @@ async function passMermaid() {
       const remainder = document.getElementById('d' + renderedId);
       if (remainder) remainder.remove();
       block.appendChild(h('div', { class: 'mermaid-err',
-        text: tp('msg.diagram_not_rendered') + (e && e.message ? String(e.message).slice(0, 200) : tp('msg.mermaid_error')) }));
+        text: tp('msg.diagram_not_rendered') + (errorInfo(e).message ? String(errorInfo(e).message).slice(0, 200) : tp('msg.mermaid_error')) }));
     }
   }
 }

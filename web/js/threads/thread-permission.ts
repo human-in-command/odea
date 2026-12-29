@@ -1,5 +1,6 @@
 
 import { sessionAddress, ago, api, clear, errorBox, h, doSessionName } from '../core/core.ts';
+import { errorInfo } from '../core/core-pure.ts';
 import { inputFields, threadKey, threadCommand, threadInstruction, answerBody, isRequest, buttonsState,
   sendable, isOver, minutesLeft, errorText, doneText } from './permission-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
@@ -128,10 +129,12 @@ export function requestActions(p: PermissionCard & {id: number}, expanded: Set<n
       doneValue.set(p.id, decision);
       steps?.onSent();
     } catch (e) {
-      if (e.status !== 401) {
-        const t = errorText(e.body && e.body.error);
+      const { status, body } = errorInfo(e);
+      if (status !== 401) {
+        const errCode = typeof body?.error === 'string' ? body.error : undefined;
+        const t = errorText(errCode);
         stat.appendChild(t ? h('div', { class: 'error-line', role: 'alert', text: t }) : errorBox(e));
-        if (isOver(e.body && e.body.error)) steps?.onOver();
+        if (isOver(errCode)) steps?.onOver();
       }
     }
     inFlight = false;

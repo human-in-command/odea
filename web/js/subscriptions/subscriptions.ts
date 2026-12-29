@@ -1,4 +1,5 @@
 export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
+import { errorStatus } from '../core/core-pure.ts';
 
 export type SubAccount = import('./subscriptions-drawer.ts').SubAccount;
 export type PoolView = import('./subscriptions-drawer.ts').PoolView;
@@ -354,7 +355,7 @@ function duplicateSuggestionsBanner(accounts: SubAccount[], onReload: () => Prom
         await onReload();
       } catch (e) {
         btn.disabled = false;
-        if (e.status !== 401) msg.appendChild(errorBox(e));
+        if (errorStatus(e) !== 401) msg.appendChild(errorBox(e));
       }
     });
     return h('div', { class: 'sp-dup-row' },
@@ -441,7 +442,7 @@ export async function loadSubscriptions(opts?: import('../core/core-pure.ts').Re
     ]);
   } catch (e) {
     if (missedTick(e)) return;
-    if (e.status !== 401) clear(el).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
   // contains(null) is false, so activeElement is guaranteed non-null when busy is true.

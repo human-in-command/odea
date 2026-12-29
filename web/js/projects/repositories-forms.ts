@@ -6,6 +6,7 @@ export type Preflight = {ok: boolean, issues?: import('../../../tests/front/type
 
 
 import { api, clear, h } from '../core/core.ts';
+import { errorInfo, errorWhy } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { spacePills, nextProjectSpaces, contextLabels } from '../core/context-filter-pure.ts';
 import {
@@ -94,12 +95,13 @@ function renderEditForm(ctx: Ctx, repo: ProjectView) {
         ctx.setFeedback(tp('repos.saved_version', { v: updated.current_version }), 'ok');
         await ctx.loadRepositories();
       } catch (e) {
-        if (e.body && Array.isArray(e.body.issues)) {
-          const fail = { ok: false, issues: e.body.issues };
+        const body = errorInfo(e).body;
+        if (body && Array.isArray(body.issues)) {
+          const fail: Preflight = { ok: false, issues: body.issues as Preflight['issues'] };
           ctx.setPreflightResult(fail);
           paintPreflight(fail);
         } else {
-          ctx.setFeedback((e.body && e.body.why) || e.message, 'bad');
+          ctx.setFeedback(errorWhy(e), 'bad');
           ctx.render();
         }
       }
@@ -131,7 +133,7 @@ function renderEditForm(ctx: Ctx, repo: ProjectView) {
             paintPreflight(res);
           } catch (e) {
             clear(pfHost);
-            pfHost.appendChild(h('div', { class: 'rp-banner rp-tone-bad', text: (e.body && e.body.why) || e.message }));
+            pfHost.appendChild(h('div', { class: 'rp-banner rp-tone-bad', text: errorWhy(e) }));
           }
         },
       }),
@@ -187,7 +189,7 @@ function renderHistory(ctx: Ctx, repo: ProjectView) {
               ctx.setFeedback(tp('repos.restored_ok', { v: chosen.version, newv: updated.current_version }), 'ok');
               await ctx.loadRepositories();
             } catch (e) {
-              ctx.setFeedback((e.body && e.body.why) || e.message, 'bad');
+              ctx.setFeedback(errorWhy(e), 'bad');
               ctx.render();
             }
           },
@@ -220,7 +222,7 @@ function renderHistory(ctx: Ctx, repo: ProjectView) {
               ctx.setFeedback(tp('repos.unmerged_ok', { name: m.display_name }), 'ok');
               await ctx.loadRepositories();
             } catch (e) {
-              ctx.setFeedback((e.body && e.body.why) || e.message, 'bad');
+              ctx.setFeedback(errorWhy(e), 'bad');
               ctx.render();
             }
           },
@@ -253,7 +255,7 @@ function renderKeysForm(ctx: Ctx, repo: ProjectView) {
         ctx.setFeedback(tp('repos.keys_saved'), 'ok');
         await ctx.loadRepositories();
       } catch (e) {
-        ctx.setFeedback((e.body && e.body.why) || e.message, 'bad');
+        ctx.setFeedback(errorWhy(e), 'bad');
         ctx.render();
       }
     },
@@ -299,7 +301,7 @@ function renderKeysForm(ctx: Ctx, repo: ProjectView) {
           }), 'ok');
           await ctx.loadRepositories();
         } catch (e) {
-          ctx.setFeedback((e.body && e.body.why) || e.message, 'bad');
+          ctx.setFeedback(errorWhy(e), 'bad');
           ctx.render();
         }
       },
@@ -372,7 +374,7 @@ function renderCreateForm(ctx: Ctx) {
         ctx.setFeedback(tp('repos.created_ok', { name: created.display_name }), 'ok');
         await ctx.loadRepositories();
       } catch (e) {
-        msg.textContent = (e.body && e.body.why) || e.message;
+        msg.textContent = errorWhy(e);
       }
     },
   },

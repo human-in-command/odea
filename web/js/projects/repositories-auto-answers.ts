@@ -5,6 +5,7 @@ export type AutoAnswers = Reply<'GET /api/v3/ui/projects/{repo_id}/auto-answers'
 
 
 import { api, h } from '../core/core.ts';
+import { errorWhy } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { figuresRows, thresholdLabel } from '../for-you/auto-answers-pure.ts';
 import { PROJECT_CHOICES, projectChoice, projectRequest } from './project-auto-answers-pure.ts';
@@ -47,7 +48,7 @@ export function createRepositoriesAutoAnswers(ctx: Pick<Ctx, 'render' | 'setFeed
       reads.set(repo.id, { data, at: Date.now(), loading: false, failed: false });
       ctx.setFeedback('', 'ok');
     } catch (e) {
-      ctx.setFeedback((e.body && e.body.why) || e.message, 'bad');
+      ctx.setFeedback(errorWhy(e), 'bad');
     }
     ctx.render();
   }

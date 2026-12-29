@@ -59,7 +59,7 @@ export type ActionsContext = {
  };
 
 /** The action bar, redrawn by the actions. */
-export type LinkedContext = ActionsContext & { drawActions: () => void, actionError: (e: Failure) => void };
+export type LinkedContext = ActionsContext & { drawActions: () => void, actionError: (e: unknown) => void };
 
 function createDocumentActions({ tid, docId, state, back, read, words, lineState, setBanner, signalDoc, draw, drawMenu, drawActions }: ActionsContext & { drawActions: () => void }) {
   async function detachAction(targetTid: number | null = null) {
@@ -80,8 +80,8 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
     }
   }
 
-  function actionError(e: Failure) {
-    const light = archivedDocumentMessage(e, words());
+  function actionError(e: unknown) {
+    const light = archivedDocumentMessage((e as Failure), words());
     lineState.hidden = false;
     clear(lineState).appendChild(light
       ? h('div', { class: 'error-line', role: 'alert', text: light }) : errorBox(e));

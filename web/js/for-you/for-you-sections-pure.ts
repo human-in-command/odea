@@ -1,4 +1,5 @@
 import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.ts';
@@ -88,10 +89,10 @@ export function reconnectState(stream: ReconnectStream | null | undefined, machi
  * Redraw only when the card changes: a redraw under the mouse swallows a click and wipes
  * a field being typed in.
  */
-export function reconnectPaintKey(stream: ReconnectStream | null | undefined, sending: boolean, error: {status?: number} | null | undefined) {
+export function reconnectPaintKey(stream: ReconnectStream | null | undefined, sending: boolean, error: unknown) {
   const f = stream || ({} as Partial<ReconnectStream>);
   return JSON.stringify([f.id || '', f.step || '', f.url || '', f.user_code || '',
-    !!f.awaiting_code, f.message || '', !!sending, error ? (error.status || 1) : 0]);
+    !!f.awaiting_code, f.message || '', !!sending, error ? (errorStatus(error) || 1) : 0]);
 }
 
 export function newQuestionsToNotify<Q extends {request_id: number, auto_departs_at?: string}>(questions: (Q | null)[] | null | undefined, seen: Set<number>, quiet: boolean): Q[] {

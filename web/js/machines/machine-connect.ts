@@ -1,5 +1,6 @@
 
 import { api, errorBox, h } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { answering, browserSystem, canReconnect, canReturn, newcomer, reconnectSystem, windowsFile } from './machine-connect-pure.ts';
 import type { MachineRow, WindowsFile } from './machine-connect-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
@@ -49,7 +50,7 @@ async function prepare(view: ViewLite) {
       state.machine === null ? {} : { machine: state.machine });
     state.code = { data, end: Date.now() + data.expires_in * 1000 };
   } catch (err) {
-    if (err.status !== 401) state.error = err;
+    if (errorStatus(err) !== 401) state.error = err;
   }
   state.busy = false;
   if (current !== state) return;  // closed, or opened on another machine meanwhile

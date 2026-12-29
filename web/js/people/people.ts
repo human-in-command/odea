@@ -3,7 +3,7 @@ import { stamp } from '../shell/state.ts';
 import { isFiltering, unfilteredPath } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { openNewThread } from '../participants/participant-picker.ts';
-import { defaultOrganization, missedTick } from '../core/core-pure.ts';
+import { defaultOrganization, errorStatus, missedTick } from '../core/core-pure.ts';
 import {
   canDeleteTeam,
   canOpenTeamThread,
@@ -65,7 +65,7 @@ export async function loadPeople(opts?: ReadOptions) {
     ]);
   } catch (e) {
     if (missedTick(e)) return; // keep existing view until next poll
-    if (e.status !== 401) clear(el).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
   lastPayload = v;
@@ -114,7 +114,7 @@ async function invite(o: { id: number; name: string }, body: InviteBody, button:
     const card = $('#view-personnes .pp-code');
     if (card) card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   } catch (e) {
-    if (e.status !== 401) say(msg, e);
+    if (errorStatus(e) !== 401) say(msg, e);
   } finally {
     button.disabled = false;
   }
@@ -246,7 +246,7 @@ function organisationHeader(o: UiPeopleOrg, stats: ReturnType<typeof orgSummaryS
       if (!n) { name.focus(); return; }
       if (n === o.name) { close(); return; }
       try { await api('PATCH', `/api/v3/ui/organizations/${o.id}`, { name: n }); loadPeople(); }
-      catch (e) { if (e.status !== 401) say(msg, e); }
+      catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
     };
     name.addEventListener('keydown', (ev: KeyboardEvent) => {
       if (ev.key === 'Enter') { ev.preventDefault(); go(); }
@@ -344,7 +344,7 @@ function teamMemberChips(team: UiPeopleTeam, name: string, membersMap: ReturnTyp
             try {
               await api('DELETE', `/api/v3/ui/teams/${team.id}/members/${encodeURIComponent(login)}`);
               loadPeople();
-            } catch (e) { if (e.status !== 401) say(msg, e); }
+            } catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
           },
         }) : null);
     })
@@ -367,7 +367,7 @@ function teamManageDrawer(o: UiPeopleOrg, team: UiPeopleTeam, name: string, mine
       try {
         await api('POST', `/api/v3/ui/teams/${team.id}/members`, { login: sel.value });
         loadPeople();
-      } catch (e) { if (e.status !== 401) say(msg, e); }
+      } catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
     });
     return h('div', { class: 'pp-add' }, sel);
   })() : null;

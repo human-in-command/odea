@@ -266,8 +266,9 @@ const threadVeil = h('div', { class: 'start-veil', hidden: true, 'aria-hidden': 
 wireRepo({
   veil: threadVeil,
   accept: () => openThreadInput(),
-  describe: (z: ComposerZone) => {
+  describe: (z) => {
+    if (z === true) return;
     $('.dep-voile-t', threadVeil).textContent = tp('fil.drop_to_attach', { n: z.dataset.fil });
   },
-  deposit: (z: ComposerZone, files: File[]) => z.__dropFiles(files),
+  deposit: (z, files: File[]) => { if (z !== true) z.__dropFiles(files); },
 });

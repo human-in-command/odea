@@ -1,6 +1,8 @@
 // Tool-decision and missing-model refusals arrive as reason codes with tool/machine data (#971)
 // so sentences render in the UI language; unknown reasons pass through as received.
 
+import { errorInfo } from '../core/core-pure.ts';
+
 export type RefusalData = {
   state?: string;
   role?: string;
@@ -70,8 +72,8 @@ export function failureReason(d: RefusalData) {
 }
 
 // Synchronous launch refusal sentence in the UI language, or null if unknown (#1039).
-export function launchRefusalText(err: { body?: object | null } | null | undefined, body?: object | null, approveHere?: boolean) {
-  const b = ((err && err.body) as Record<string, unknown> | null | undefined);
+export function launchRefusalText(err: unknown, body?: object | null, approveHere?: boolean) {
+  const b = errorInfo(err).body;
   if (!b) return null;
   const code = String(b.error || b.reason_code || '').trim();
   const sent = ((body || {}) as Record<string, unknown>);

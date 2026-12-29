@@ -1,5 +1,6 @@
 
 import { ago, api, clear, errorBox, h, svgIcon, tag, toolName, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.ts';
 import { formatSize } from '../core/formats-pure.ts';
 import { contextLabels, projectSpaceLabel } from '../core/context-filter-pure.ts';
@@ -83,7 +84,7 @@ export async function action(buttons: Array<HTMLButtonElement | HTMLInputElement
     await reload();
   } catch (e) {
     buttons.forEach((b) => { b.disabled = false; });
-    if (e.status !== 401) msg.appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) msg.appendChild(errorBox(e));
   }
 }
 

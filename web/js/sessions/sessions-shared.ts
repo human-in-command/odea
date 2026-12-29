@@ -1,5 +1,6 @@
 import type { SessionUiSessionItem, Reply } from '../../../tests/front/types/api.generated.js';
 import type { SessionLine } from './session-row-pure.ts';
+import type { StripResult } from './session-actions-core.ts';
 import type { SessionOpenThread } from './session-actions-pure.ts';
 import type { sessionsSilent } from '../for-you/for-you.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
@@ -57,7 +58,7 @@ export type ViewContext = {
   openStrip: (el: StripElement) => void;
   closeStrip: () => void;
   reread: () => void;
-  afterEnd: (results: unknown) => void;
+  afterEnd: (results: StripResult | undefined) => void;
 };
 
 export type SelectionState = { etat: string, cochables: number, cochees: number };

@@ -1,5 +1,6 @@
 
 import { api, doSessionName, h, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.ts';
 import { attachmentPath, lineKind, messageFiles, readableSize, rendered as attachmentRendered,
   tokenPath } from '../attachments/attachments-pure.ts';
@@ -149,7 +150,7 @@ export function carrierCapsuleEl(m: CardMessage) {
           window.open(`${attachmentPath(tid, f.id)}?token=${encodeURIComponent(r.token)}`, '_blank', 'noopener');
         }
       } catch (e) {
-        if (e && e.status === 401) return;
+        if (errorStatus(e) === 401) return;
       }
     }
   };

@@ -1,4 +1,5 @@
 // Leaf module: never import subscriptions.js (avoids circular imports).
+import { errorStatus } from '../core/core-pure.ts';
 
 export type Reply<R extends keyof import('../../../tests/front/types/api.generated.js').Routes> = import('../../../tests/front/types/api.generated.js').Reply<R>;
 
@@ -244,7 +245,7 @@ function preferredToolSelector(c: SubAccount, all: SubAccount[], msg: HTMLElemen
     } catch (e) {
       sel.value = prev;
       sel.disabled = false;
-      if (e.status !== 401) msg.appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) msg.appendChild(errorBox(e));
     }
   });
   return h('div', { class: 'cp-tool-row' },

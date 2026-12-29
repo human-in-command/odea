@@ -4,10 +4,11 @@ const MANDATE_HOLDER = new Set([502, 503, 504]);
 const PROBES_MS = [1000, 1500, 2000, 3000, 5000];
 
 // A 503/504 with an Odea error body is an app response, not unavailability.
-export function unavailable(status: number, body: { error?: unknown } | null | undefined): boolean {
+export function unavailable(status: number, body: unknown): boolean {
   if (status === 0) return true;
   if (!MANDATE_HOLDER.has(status)) return false;
-  return !(body && typeof body.error === 'string');
+  const b = body && typeof body === 'object' ? body as { error?: unknown } : null;
+  return !(b && typeof b.error === 'string');
 }
 
 export function probeDelay(n: number): number {

@@ -1,4 +1,5 @@
 import { $, api, clearTints, h } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { rememberRefs } from '../messages/messages.ts';
 import { deckEntries } from './for-you-deck-pure.ts';
@@ -77,7 +78,7 @@ async function read(side: 'first' | 'older' | 'newer') {
     update();
     more = side !== 'first' && (side === 'older' ? view.history.next : view.history.previous) !== cursor;
   } catch (e) {
-    if (epoch !== view.epoch || e.status === 401) return;
+    if (epoch !== view.epoch || errorStatus(e) === 401) return;
     view.failed = e;
     view.waitingSig = '';
     showFailure();

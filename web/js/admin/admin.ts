@@ -1,6 +1,7 @@
 
 import { ago, all, api, byRepo, clear, errorBox, h, hasRepo, ident,
   ageS, machineLabel, repoHead, span, tag, when } from '../core/core.ts';
+import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { returnControl } from '../machines/machine-connect.ts';
 import { mergeCandidates, mergeSummary, reasonCounter, refusalLabel,
   withdrawalCause, withdrawalSummary } from '../machines/machines-pure.ts';
@@ -87,10 +88,11 @@ export function enrollCard(e: AdminEnrollment, reload: () => void): HTMLElement 
       setTimeout(reload, 2500);
     } catch (err) {
       lockButtons(false);
-      if (err.status === 401) return;
-      if (err.body.error === 'machine_active') {
+      const { status, body } = errorInfo(err);
+      if (status === 401) return;
+      if (body?.error === 'machine_active') {
         clear(replaceBox).append(
-          h('div', { class: 'error-line', text: err.body.why }),
+          h('div', { class: 'error-line', text: typeof body.why === 'string' ? body.why : undefined }),
           h('div', { class: 'faint', text: tp('admin.replace_tip') }),
           h('div', { class: 'actions' },
             h('button', { class: 'btn primary', type: 'button', text: tp('admin.replace_token'), onclick: () => approve(true) }),
@@ -115,7 +117,7 @@ export function enrollCard(e: AdminEnrollment, reload: () => void): HTMLElement 
       setTimeout(reload, 1500);
     } catch (err) {
       lockButtons(false);
-      if (err.status !== 401) msg.appendChild(errorBox(err));
+      if (errorStatus(err) !== 401) msg.appendChild(errorBox(err));
     }
   }
 
@@ -253,7 +255,7 @@ function mergeControl(m: AdminMachine, activeMachines: AdminMachine[], reload: (
       await reload();
     } catch (err) {
       confirmBtn.disabled = false;
-      if (err.status !== 401) msg.appendChild(errorBox(err));
+      if (errorStatus(err) !== 401) msg.appendChild(errorBox(err));
     }
   }
   return { button: openBtn, form };
@@ -283,14 +285,17 @@ export function removedBlock(items: MachineRecord[], activeMachines: MachineReco
     body);
 }
 
-function refusalBox(err: {body?: {error?: string, why?: string, what_to_do?: string}}|null|undefined): HTMLElement {
-  const body = (err && err.body) || {};
-  const lib = refusalLabel(body.error);
-  const why = body.why && body.why !== lib ? body.why : null;
+function refusalBox(err: unknown): HTMLElement {
+  const body = errorInfo(err).body || {};
+  const errCode = typeof body.error === 'string' ? body.error : undefined;
+  const rawWhy = typeof body.why === 'string' ? body.why : undefined;
+  const rawTodo = typeof body.what_to_do === 'string' ? body.what_to_do : undefined;
+  const lib = refusalLabel(errCode);
+  const why = rawWhy && rawWhy !== lib ? rawWhy : null;
   return h('div', { class: 'error-line', role: 'alert' },
     lib,
     why ? h('div', { class: 'faint', text: why }) : null,
-    body.what_to_do ? h('div', { class: 'faint', text: body.what_to_do }) : null);
+    rawTodo ? h('div', { class: 'faint', text: rawTodo }) : null);
 }
 
 function identityBlock(m: AdminMachine): HTMLElement|null {
@@ -342,7 +347,7 @@ export function machineAdmin(served: MachineRecord, activeMachines: MachineRecor
       setTimeout(reload, 2500);
     } catch (err) {
       confirmBtn.disabled = false;
-      if (err.status !== 401) msg.appendChild(errorBox(err));
+      if (errorStatus(err) !== 401) msg.appendChild(errorBox(err));
     }
   }
 
@@ -396,7 +401,7 @@ export function machineAdmin(served: MachineRecord, activeMachines: MachineRecor
       await reload();
     } catch (err) {
       updateCounter();
-      if (err.status !== 401) withdrawalMsg.appendChild(refusalBox(err));
+      if (errorInfo(err).status !== 401) withdrawalMsg.appendChild(refusalBox(err));
     }
   }
 

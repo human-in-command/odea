@@ -1,4 +1,5 @@
 import { api, clear, errorBox, fmtHM, h } from '../core/core.ts';
+import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { reconnectState, reconnectPaintKey } from './for-you-pure.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
@@ -10,7 +11,7 @@ export type Disconnection = NonNullable<import('./for-you-sections-pure.ts').Pay
 export type Reconnection = {d: Disconnection, stream: ReconnectStream | null, code: string,
   timer: ReturnType<typeof setInterval> | null, inFlight: boolean, done: () => void,
   held: {id: string|null, reason: string},
-  error: (Parameters<typeof errorBox>[0] & {status?: number}) | null};
+  error: unknown};
 const ptReco: Map<string, Reconnection> = new Map();
 
 const REMOVE = () => ({ id: 'removed', label: tp('pt.removed_btn'), detail: tp('pt.removed_tip') });
@@ -86,7 +87,7 @@ function followReco(s: Reconnection) {
       s.stream = view;
       s.error = null;
     } catch (err) {
-      if (err.status === 404) s.stream = null;
+      if (errorInfo(err).status === 404) s.stream = null;
       else s.error = err;
     }
     followReco(s);
@@ -160,7 +161,7 @@ function contentReco(s: Reconnection): HTMLElement {
   if (s.stream && s.stream.expires_on && e.view === 'lien') {
     z.appendChild(h('div', { class: 'pt-qmeta', text: tp('pt.reco_link_until', { time: fmtHM.format(new Date(s.stream.expires_on)) }) }));
   }
-  if (s.error && s.error.status !== 401) z.appendChild(errorBox(s.error));
+  if (s.error && errorStatus(s.error) !== 401) z.appendChild(errorBox(s.error));
   return z;
 }
 

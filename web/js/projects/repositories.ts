@@ -1,5 +1,6 @@
 
 import { $, api, clear, errorBox, h } from '../core/core.ts';
+import { errorWhy } from '../core/core-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { refreshSpaces } from '../core/context-filter.ts';
@@ -482,7 +483,7 @@ function renderDetailHeader(repo: ProjectView) {
             setFeedback(tp('repos.verified_ok'), 'ok');
             await loadRepositories();
           } catch (e) {
-            setFeedback((e.body && e.body.why) || e.message, 'bad');
+            setFeedback(errorWhy(e), 'bad');
             render();
           }
         },
@@ -515,7 +516,7 @@ function renderDetailHeader(repo: ProjectView) {
             setFeedback(tp(nextStatus === 'archived' ? 'repos.archived_ok' : 'repos.unarchived_ok'), 'ok');
             await loadRepositories();
           } catch (e) {
-            setFeedback((e.body && e.body.why) || e.message, 'bad');
+            setFeedback(errorWhy(e), 'bad');
             render();
           }
         },

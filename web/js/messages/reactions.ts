@@ -1,5 +1,6 @@
 
 import { api, copyNotice, clear, copyText, errorBox, h } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { bindMenu } from '../core/menu.ts';
 import { bubble, reactionPath, tagLabel, filterEmojis, action, QUICK_SET,
   emojiLabel, canReact, setOnes, fingerprint, computePalettePosition,
@@ -118,7 +119,7 @@ async function react(m: Msg, emoji: string) {
     redraw(m);
   } catch (e) {
     const el = elMessage(m.id);
-    if (el && e.status !== 401) {
+    if (el && errorStatus(e) !== 401) {
       const old = el.querySelector(':scope > .msg-action-err');
       if (old) old.remove();
       el.appendChild(h('div', { class: 'msg-action-err' }, errorBox(e)));

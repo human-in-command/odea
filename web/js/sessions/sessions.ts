@@ -3,6 +3,7 @@ import type { ReadOptions } from '../core/core-pure.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
 import type { StripResult, TerminateLine } from './session-actions-core.ts';
 import type { SessionRow, ViewContext, StripElement, SilentOnes } from './sessions-shared.ts';
+import type { SessionLine } from './session-row-pure.ts';
 
 import { unreadSentence } from '../core/unread-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
@@ -35,7 +36,7 @@ const isTerminateLine = (r: unknown): r is TerminateLine => !!r && typeof r === 
 export type ScreenRead = { at: number, data: SessionsReply, parId: Map<number, SessionRow> };
 
 // Filter bar keeps its DOM node across rereads so typed input survives.
-export type Zones = { bar: ReturnType<typeof createFilterBar>, head: HTMLElement, sort: HTMLElement, alert: HTMLElement, body: HTMLElement, dock: HTMLElement, page: HTMLElement };
+export type Zones = { bar: ReturnType<typeof createFilterBar<SessionLine>>, head: HTMLElement, sort: HTMLElement, alert: HTMLElement, body: HTMLElement, dock: HTMLElement, page: HTMLElement };
 
 const SORTS = [['activite', 'ss.sort_activity'], ['contexte', 'ss.sort_ctx'], ['tokens', 'ss.sort_tokens'], ['cost', 'ss.sort_cost']];
 const VIEWS = [['colonnes', 'ss.view_cols'], ['liste', 'ss.view_list']];
@@ -79,7 +80,8 @@ function view(): HTMLElement | null { return $('#view-sessions'); }
 addEventListener('odea:context-filter', async () => {
   if (!last || !view()) return;
   await loadSessions(true);
-  const kept = pruneFilters(last.data.sessions || [], dims(), filters);
+  const dimsTyped = dims();
+  const kept = pruneFilters(last.data.sessions || [], dimsTyped, filters);
   if (kept !== filters) { filters = kept; render(); }
 });
 
@@ -152,7 +154,7 @@ function checkable(s: SessionRow): boolean {
 function endRequested(s: SessionRow): boolean { return !!s.requested_end || requested.has(s.id); }
 
 function dims() {
-  const dimensions = sessionDims(tab === 'terminees', { tool: toolName, model: modelLabel, baseModel: (m: string) => baseModel(m), end: endLabel }, Date.now());
+  const dimensions = sessionDims(tab === 'terminees', { tool: toolName, model: modelLabel, baseModel: (m: string | null) => baseModel(m || ''), end: endLabel }, Date.now());
   return tab === 'hibernees' ? dimensions.filter((d) => d.key !== 'context' && d.key !== 'end') : dimensions;
 }
 
@@ -164,8 +166,9 @@ function followPath() {
 }
 
 function pruneTabFilters(rows: SessionRow[]) {
-  filters = pruneFilters(rows, dims(), filters);
-  const valid = new Set(dims().map((dimension) => dimension.key));
+  const dimsTyped = dims();
+  filters = pruneFilters(rows, dimsTyped, filters);
+  const valid = new Set(dimsTyped.map((dimension) => dimension.key));
   for (const key of Object.keys(filters)) if (!valid.has(key)) filters = withValues(filters, key, []);
 }
 
@@ -229,7 +232,7 @@ let zones: Zones | null = null;
 
 function mountPage(): Zones {
   const zone = (cls: string) => h('div', { class: cls });
-  const bar = createFilterBar({ onChange: choose, onFind: (q: string) => { search = q; endedPage = 1; render(); }, onClear: eraseFilters });
+  const bar = createFilterBar<SessionLine>({ onChange: choose, onFind: (q: string) => { search = q; endedPage = 1; render(); }, onClear: eraseFilters });
   if (!silentOnes) silentOnes = sessionsSilent();
   const head = zone('ss-top');
   const sort = zone('ss-sort');

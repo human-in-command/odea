@@ -1,5 +1,6 @@
 // Array.from counts code points like Go runes.
 
+import { errorInfo } from '../core/core-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
 import { LIMITS } from '../core/limits-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
@@ -27,11 +28,9 @@ export function messageTooLong(value: string | null | undefined, max = MESSAGE_M
   };
 }
 
-type ErrorWithBody = { body?: { fields?: { name?: string; problem?: string }[]; why?: string } } | null | undefined;
-
-export function messageLimitFromError(e: ErrorWithBody): number | null {
-  const body = (e && e.body) || {};
-  const fields = Array.isArray(body.fields) ? body.fields : [];
+export function messageLimitFromError(e: unknown): number | null {
+  const body = errorInfo(e).body || {};
+  const fields = Array.isArray(body.fields) ? body.fields as { name?: string; problem?: string }[] : [];
   for (const f of fields) {
     if (!f || f.name !== 'content') continue;
     const m = UPPER_BOUND.exec(String(f.problem || ''));
@@ -41,7 +40,7 @@ export function messageLimitFromError(e: ErrorWithBody): number | null {
   return m ? Number(m[1].replace(/\s/g, '')) : null;
 }
 
-export function messageLimitErrorText(e: ErrorWithBody, value: string | null | undefined, key = 'saisie.too_long'): string | null {
+export function messageLimitErrorText(e: unknown, value: string | null | undefined, key = 'saisie.too_long'): string | null {
   const max = messageLimitFromError(e);
   if (max == null) return null;
   const length = messageLength(value);

@@ -7,6 +7,7 @@ export type MachineBlock = Omit<MachineEntry, 'online' | 'measured' | 'rank'> & 
 
 
 import { api, h } from '../core/core.ts';
+import { errorWhy } from '../core/core-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatMarkReason, formatPreflightIssue } from './repositories-pure.ts';
 import { measuredPresenceRows, projectMachines, sheetlessId } from './repositories-machines-pure.ts';
@@ -269,7 +270,7 @@ function presenceForm(ctx: Ctx, repo: ProjectView) {
         ctx.setFeedback(tp('repos.presence_saved'), 'ok');
         await ctx.loadRepositories();
       } catch (e) {
-        msg.textContent = (e.body && e.body.why) || e.message;
+        msg.textContent = errorWhy(e);
       }
     },
   },

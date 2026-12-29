@@ -1,5 +1,6 @@
 
 import { api, h } from '../core/core.ts';
+import { errorWhy } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { spacePills, nextProjectSpaces, contextLabels, projectSpaceLabel } from '../core/context-filter-pure.ts';
 import { currentSpaces, refreshSpaces } from '../core/context-filter.ts';
@@ -54,7 +55,7 @@ async function setContextTags(state: TagsState, repo: ProjectView, clickedKey: s
       state.setSpacesList(refreshed);
     }
   } catch (e) {
-    state.setFeedback((e.body && e.body.why) || e.message, 'bad');
+    state.setFeedback(errorWhy(e), 'bad');
   }
   state.render();
 }
@@ -87,7 +88,7 @@ async function setProjectMark(state: TagsState, repo: ProjectView, field: Mark) 
     if (inList) inList[field] = next;
     state.setFeedback('');
   } catch (e) {
-    state.setFeedback((e.body && e.body.why) || e.message, 'bad');
+    state.setFeedback(errorWhy(e), 'bad');
   }
   state.render();
 }

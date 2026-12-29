@@ -1,4 +1,5 @@
 import { clear, errorBox, h } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 
 export type Option = {
@@ -42,7 +43,7 @@ export function choiceBlock<T extends Option>(options: T[], { held, send }: {hel
     try {
       await send(option, option.reason ? reason.value.trim() : '');
     } catch (e) {
-      if (e.status !== 401) stat.appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) stat.appendChild(errorBox(e));
     }
     inFlight = false;
     paint();

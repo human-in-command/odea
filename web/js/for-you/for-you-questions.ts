@@ -1,5 +1,6 @@
 
 import { $, $$, sessionAddress, api, clear, errorBox, h, navigate } from '../core/core.ts';
+import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { lengthWarning } from '../composer/composer.ts';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
@@ -21,8 +22,9 @@ export type ThreadStream = HTMLElement & {__stuck?: boolean, __questionRepliedAt
 export { PROGRESS_CHECK };
 
 /** Server returns 409 already_resolved if answered or withdrawn since draw (#709). */
-function isAlreadyResolved(e: {status?: number, body?: {error?: unknown} | null} | null | undefined) {
-  return Boolean(e && e.status === 409 && e.body && e.body.error === 'already_resolved');
+function isAlreadyResolved(e: unknown) {
+  const { status, body } = errorInfo(e);
+  return Boolean(status === 409 && body && body.error === 'already_resolved');
 }
 
 function dismissResolved(qEl: HTMLElement) {
@@ -205,7 +207,7 @@ function closingRow(rid: number, cardOf: () => HTMLElement, qstat: HTMLElement):
       closeGo.disabled = false;
       closeBack.disabled = false;
       closeNote.disabled = false;
-      if (e.status !== 401) clear(qstat).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(qstat).appendChild(errorBox(e));
       return;
     }
     note.sending = false;

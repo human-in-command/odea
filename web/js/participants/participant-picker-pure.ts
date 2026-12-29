@@ -1,4 +1,5 @@
 import { tp } from '../i18n/i18n-pure.ts';
+import { errorInfo } from '../core/core-pure.ts';
 import { chosenModelLabel, regroupModelsByBase } from '../machines/machines-pure.ts';
 import { offerModelSubscription } from './agent-address-pure.ts';
 import { launchRefusalText } from './spawn-refusal-pure.ts';
@@ -89,10 +90,10 @@ export type ModelGroup = {
 
 export const fold = (v: unknown) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-export function exhaustedRefusal(err: { status?: number, body?: { error?: string, why?: unknown } | null } | null | undefined): { why: string } | null {
-  const b = err && err.body;
-  if (!err || err.status !== 409 || !b || b.error !== 'account_exhausted') return null;
-  return { why: launchRefusalText(err) || (typeof b.why === 'string' ? b.why : '') };
+export function exhaustedRefusal(err: unknown): { why: string } | null {
+  const { status, body } = errorInfo(err);
+  if (status !== 409 || !body || body.error !== 'account_exhausted') return null;
+  return { why: launchRefusalText(err) || (typeof body.why === 'string' ? body.why : '') };
 }
 
 // Agents added at their post carry no role or model (those belong to launched sessions, not threads).

@@ -1,5 +1,6 @@
 
 import { $, $$, sessionAddress, ago, api, clear, errorBox, h, navigate, doSessionName, statePill, span } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { PROGRESS_CHECK } from '../composer/shortcuts-pure.ts';
 import { gauge } from '../participants/participants.ts';
 import { ALERT_THRESHOLD } from '../sessions/sessions-pure.ts';
@@ -72,7 +73,7 @@ export function sessionsSilent() {
       r = await api('GET', '/api/v3/ui/silent-sessions');
     } catch (e) {
       clear(panel);
-      if (e.status !== 401) panel.appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) panel.appendChild(errorBox(e));
       panel.appendChild(h('div', { class: 'actions' },
         h('button', { class: 'btn', type: 'button', text: tp('common.close'), onclick: close })));
       return;

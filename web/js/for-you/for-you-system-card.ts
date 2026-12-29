@@ -1,4 +1,5 @@
 import { $, ago, api, clear, doSessionName, errorBox, h, humanAgent, navigate, sessionAddress } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { forYouSpaceBadge, ptState, showForYouToast } from './for-you-shared.ts';
@@ -59,7 +60,7 @@ function seenParts(view: SystemView, hooks: SystemHooks): CardParts {
     } catch (e) {
       hooks.onFlight(false);
       button.disabled = false;
-      if (e.status !== 401) stat.appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) stat.appendChild(errorBox(e));
       return;
     }
     hooks.onFlight(false);

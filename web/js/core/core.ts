@@ -5,7 +5,7 @@ import { appEl, current, docRef, showLock, threadId } from '../shell/state.ts';
 import { mergeScopes, actionScope, goneDecks, affectedViews, createHiddenStreamTracker } from './change-pure.ts';
 import type { ChangeScope, PartialScope } from './change-pure.ts';
 import { probeDelay, actionFailure, unavailable, bannerText } from './reconnect-pure.ts';
-import { createReader, formatApiError, recordServerClock } from './core-pure.ts';
+import { createReader, errorStatus, formatApiError, recordServerClock } from './core-pure.ts';
 import type { ReadOptions } from './core-pure.ts';
 import { briefLabel, modelPill } from '../participants/model-pure.ts';
 import { recordCallFront } from './telemetry.ts';
@@ -151,7 +151,7 @@ export async function api<M extends string, P extends string>(method: M, path: P
   try {
     r = await call(method, sent, body, opts);
   } catch (e) {
-    if (e.status === 401) cutoff();
+    if (errorStatus(e) === 401) cutoff();
     throw e;
   }
   const decks = goneDecks(method, sent, body, r);

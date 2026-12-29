@@ -5,6 +5,7 @@ import type { SpawnOffer } from './handoff-pure.ts';
 import type { LaunchOffer } from '../participants/agent-address-pure.ts';
 
 import { $, all, api, clear, errorBox, h, navigate, doSessionName, toolName } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { formatLaunchAddress, offerModelSubscription } from '../participants/agent-address-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { openNewThread } from '../participants/participant-picker.ts';
@@ -33,7 +34,7 @@ function offerExhaustedLaunch(box: Strip, s: ActionSession, body: ReturnType<typ
     try {
       await api('POST', `/api/v3/ui/sessions/${s.id}/handoffs`, { ...body, confirm_exhausted: true });
     } catch (e2) {
-      if (e2 && e2.status !== 401) yes.disabled = false;
+      if (errorStatus(e2) !== 401) yes.disabled = false;
       return;
     }
     forgetSessions();
@@ -308,7 +309,7 @@ export async function openThreadWith(s: ActionSession): Promise<void> {
     // oneToOneThread expects handle string; unaddressed rows pass null/undefined as-is.
     existing = oneToOneThread(await serverOpenThreads(), (s.handle as string), s.code);
   }
-  catch (e) { if (e.status === 401) return; }
+  catch (e) { if (errorStatus(e) === 401) return; }
   if (existing) { navigate(`/threads/${existing.id}`); return; }
   const ref = refSession(s) || s.handle;
   openNewThread({

@@ -1,5 +1,6 @@
 
 import { ago, api, clear, errorBox, h, toolName } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { enrollCard } from '../admin/admin.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { focusAfter } from './machines-view-pure.ts';
@@ -64,7 +65,7 @@ export function createRowCells(ctx: CellsContext) {
         await api('POST', CHOICES, payload);
         results.push({ item, ok: true, error: null });
       } catch (e) {
-        if (e.status === 401) {
+        if (errorStatus(e) === 401) {
           buttons.forEach((b) => { b.disabled = false; });
           return;
         }

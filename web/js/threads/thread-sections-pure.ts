@@ -29,10 +29,10 @@ export type BrandItem = {
   help: string;
   checked: boolean;
 };
-export type ClassifyOptions = {
+export type ClassifyOptions<T extends SectionThread = SectionThread> = {
   nowMs: number;
-  takesPart: ((t: SectionThread) => boolean);
-  isUnread?: ((t: SectionThread) => boolean);
+  takesPart: ((t: T) => boolean);
+  isUnread?: ((t: T) => boolean);
 };
 
 export type ClassifiedSection<T extends SectionThread> = ThreadSection & {items: T[], unread: number};
@@ -119,7 +119,7 @@ export function sinceDays(since: string|null|undefined, nowMs: number): string {
   return j >= 1 ? tp('sec.since_days', { n: j }) : tp('sec.since_today');
 }
 
-function sectionOf(t: SectionThread, nowMs: number, takesPart: ClassifyOptions['takesPart']): string {
+function sectionOf<T extends SectionThread>(t: T, nowMs: number, takesPart: ClassifyOptions<T>['takesPart']): string {
   const k = brandOf(t);
   const marked = k && MARKS.find((m) => m.kind === k);
   if (marked) return marked.section;
@@ -132,7 +132,7 @@ function sectionOf(t: SectionThread, nowMs: number, takesPart: ClassifyOptions['
   return 'equipe';
 }
 
-export function classifyThreads<T extends SectionThread>(items: T[], { nowMs, takesPart, isUnread: unread = () => false }: ClassifyOptions): ClassifiedSection<T>[] {
+export function classifyThreads<T extends SectionThread>(items: T[], { nowMs, takesPart, isUnread: unread = () => false }: ClassifyOptions<T>): ClassifiedSection<T>[] {
   const byKey: Map<string, T[]> = new Map(SECTIONS.map((s) => [s.key, ([] as T[])]));
   for (const t of items) byKey.get(sectionOf(t, nowMs, takesPart))?.push(t);
   return SECTIONS.flatMap((s) => {

@@ -1,5 +1,6 @@
 
 import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.ts';
+import { errorStatus, errorWhy } from '../core/core-pure.ts';
 import { openDialog } from '../core/dialog.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { noCarrierText } from '../attachments/attachments-pure.ts';
@@ -108,8 +109,8 @@ export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: a
       after(out);
     } catch (e) {
       yes.disabled = false;
-      if (e.status === 401) return;
-      say(eraseRefusal(e) || (e.body && e.body.why) || e.message || 'Erreur.');
+      if (errorStatus(e) === 401) return;
+      say(eraseRefusal(e) || errorWhy(e) || 'Erreur.');
     }
   });
 }
@@ -261,7 +262,7 @@ function deleteControl(A: ActionsState, m: Msg): { bouton: HTMLElement, panneau:
       if (old) old.replaceWith(A.deps.renderMessageEl(out, msgsById));
     } catch (e) {
       btnOk.disabled = false;
-      if (e.status !== 401) clear(status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(status).appendChild(errorBox(e));
     }
   });
   const button = h('button', { class: 'msg-del-btn', type: 'button', text: tp('msg.delete_lower'),
@@ -282,9 +283,9 @@ function replaceMessage(A: ActionsState, m: Msg) {
   }
 }
 
-function sayRefusal(m: Msg, e: { status?: number }) {
+function sayRefusal(m: Msg, e: unknown) {
   const el = document.querySelector(`.messages [data-mid="${m.id}"]`);
-  if (!el || e.status === 401) return;
+  if (!el || errorStatus(e) === 401) return;
   const old = el.querySelector(':scope > .msg-action-err');
   if (old) old.remove();
   el.appendChild(h('div', { class: 'msg-action-err' }, errorBox(e)));

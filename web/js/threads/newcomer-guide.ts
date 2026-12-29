@@ -1,5 +1,6 @@
 
 import { api, errorBox, h, navigate } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { browserSystem } from '../machines/machine-connect-pure.ts';
 import { connectInline, stopConnect } from '../machines/machine-connect.ts';
@@ -56,7 +57,7 @@ function stepAgent(guide: Guide, view: GuideView) {
       use.addEventListener('click', async () => {
         draft.busy = true; draft.error = null; view.redraw();
         try { await api('POST', '/api/v3/ui/machines/choices', approvalBody(a)); }
-        catch (e) { if (e.status !== 401) draft.error = e; }
+        catch (e) { if (errorStatus(e) !== 401) draft.error = e; }
         draft.busy = false;
         view.reload();
       });
@@ -105,7 +106,7 @@ function stepAsk(guide: Guide, view: GuideView) {
       draft.text = '';
       draft.busy = false;
       if (id) { navigate(`/threads/${id}`); return; }
-    } catch (e) { if (e.status !== 401) draft.failure = launchFailureText(e, body, guide.ask?.name || ''); }
+    } catch (e) { if (errorStatus(e) !== 401) draft.failure = launchFailureText(e, body, guide.ask?.name || ''); }
     draft.busy = false;
     view.redraw();
   });

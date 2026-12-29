@@ -7,6 +7,7 @@ export type WarmHibernateInputs = { idleInput: HTMLInputElement, ctxInput: HTMLI
 export type ArmableButton = HTMLElement & { __arme?: boolean };
 
 import { $, api, appendAll, clear, h } from '../core/core.ts';
+import { errorInfo } from '../core/core-pure.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { registerPoll } from '../core/poll.ts';
@@ -49,7 +50,8 @@ async function putDown(body: object, opts: { whForm?: boolean } = {}) {
       whSaved = true;
     }
   } catch (e) {
-    const msg = (e && (e.why || e.message)) || tp('ra.err_not_set');
+    const info = errorInfo(e);
+    const msg = info.why || info.message || tp('ra.err_not_set');
     if (opts.whForm) {
       whError = msg;
       whSaved = false;

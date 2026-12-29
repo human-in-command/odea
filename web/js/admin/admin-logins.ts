@@ -3,7 +3,7 @@ import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { stamp } from '../shell/state.ts';
 import { codeChangeState, loginLine } from './logins-pure.ts';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.ts';
-import { missedTick } from '../core/core-pure.ts';
+import { errorStatus, missedTick } from '../core/core-pure.ts';
 
 export type ReadOptions = import('../core/core-pure.ts').ReadOptions;
 export type RequestError = {status?: number};
@@ -25,7 +25,7 @@ export async function loadLogins(opts?: ReadOptions) {
     data = await api('GET', '/api/v3/ui/logins?limit=200', undefined, opts);
   } catch (e) {
     if (missedTick(e)) return;
-    if (e.status !== 401) clear(el).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
   clear(el);
@@ -62,12 +62,12 @@ async function loadMeans(zone: HTMLElement, notice?: string) {
   try {
     d = await api('GET', '/api/v3/ui/auth-factors');
   } catch (e) {
-    if (e.status !== 401) clear(zone).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) clear(zone).appendChild(errorBox(e));
     return;
   }
   const msg = h('div', { class: 'pp-msg', role: 'status', text: notice || '' });
   const reload = () => loadMeans(zone);
-  const say = (e: RequestError) => { if (e.status !== 401) clear(msg).appendChild(errorBox(e)); };
+  const say = (e: unknown) => { if (errorStatus(e) !== 401) clear(msg).appendChild(errorBox(e)); };
   // No-DB fallback {kind: 'code'} lacks created_at: keep cast as factor view.
   const factors = ((d.items || []) as import('./passkeys-pure.ts').PasskeyFactor[]);
   const passkeys = factors.filter((f) => f.kind === 'passkey').length;
@@ -88,7 +88,7 @@ function codeField(id: string): HTMLInputElement {
     spellcheck: 'false', placeholder: tp('admin.your_code') });
 }
 
-function averageLine(f: import('./passkeys-pure.ts').PasskeyFactor, reload: () => void, say: (e: RequestError) => void): HTMLElement {
+function averageLine(f: import('./passkeys-pure.ts').PasskeyFactor, reload: () => void, say: (e: unknown) => void): HTMLElement {
   const x = factorLine(f, when);
   const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
   const open = (content: Node) => { clear(strip).appendChild(content); strip.hidden = false; };
@@ -191,7 +191,7 @@ function codeLine(f: import('./passkeys-pure.ts').PasskeyFactor, changed: () => 
     strip);
 }
 
-function addForm(reload: () => void, say: (e: RequestError) => void): HTMLElement {
+function addForm(reload: () => void, say: (e: unknown) => void): HTMLElement {
   const name = h('input', { id: 'cx-pk-nom', type: 'text', maxlength: '60', autocomplete: 'off',
     placeholder: tp('admin.passkey_name_ph') });
   const code = codeField('cx-pk-code');
@@ -222,7 +222,7 @@ function addForm(reload: () => void, say: (e: RequestError) => void): HTMLElemen
     } catch (e) {
       go.disabled = false;
       code.value = '';
-      if (e.status) { state.textContent = ''; say(e); }
+      if (errorStatus(e)) { state.textContent = ''; say(e); }
       else state.textContent = browserMessage(e) || tp('admin.cancelled');
     }
   };

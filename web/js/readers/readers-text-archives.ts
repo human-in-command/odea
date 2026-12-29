@@ -1,6 +1,7 @@
 // Never import readers.ts or readers-office.ts (avoids circular imports).
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { appendAll, clear, h } from '../core/core.ts';
+import { errorInfo } from '../core/core-pure.ts';
 import { readableSize } from '../attachments/attachments-pure.ts';
 import {
   parseDiff, nameExtension, extractOdfModel, readXmlPure, resolveZipPath,
@@ -354,7 +355,7 @@ export async function mountJson(text: string, info: TextInfo, ctx: ReaderContext
       payload = JSON.parse(text);
     }
   } catch (e) {
-    parseError = e.message;
+    parseError = errorInfo(e).message ?? null;
   }
   if (parseError) return mountCode(text, { ext: 'json', langage: 'json' }, ctx);
 

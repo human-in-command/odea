@@ -1,6 +1,6 @@
 
 import { $, $$, afterAction, api, clear, errorBox, h } from '../core/core.ts';
-import { missedTick } from '../core/core-pure.ts';
+import { errorStatus, missedTick } from '../core/core-pure.ts';
 import { forPicker, lengthWarning } from '../composer/composer.ts';
 import { deletable, deleteLabel, deletionPath, deletionQuestion, deletionRefusal, presentLines } from './documents-pure.ts';
 import { markdownFileName } from '../threads/download-pure.ts';
@@ -188,7 +188,7 @@ export async function loadRemarks(card: RemarkCard, opts?: import('../core/core-
     r = await documentRemarks(d, opts);
   } catch (e) {
     if (missedTick(e)) return;
-    if (e.status !== 401 && !card.dataset.sig) clear(card).append(
+    if (errorStatus(e) !== 401 && !card.dataset.sig) clear(card).append(
       h('div', { class: 'section-title' }, h('span', { text: tp('docs.remarks_title') })), errorBox(e));
     return;
   }

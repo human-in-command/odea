@@ -1,6 +1,7 @@
 // Fallback for browsers lacking PublicKeyCredential.parseCreationOptionsFromJSON / toJSON.
 
 import { tp } from '../i18n/i18n-pure.ts';
+import { errorInfo } from '../core/core-pure.ts';
 
 export type PasskeyOptionsJson = {
   challenge: string;
@@ -110,13 +111,13 @@ export function credentialJson(cred: PasskeyCredential): PasskeyCredentialJson {
 }
 
 // Return null on user cancellation (NotAllowedError/AbortError) so no error banner shows.
-export function browserMessage(e: {name?: string, message?: string}|null|undefined): string|null {
-  const name = e && e.name;
+export function browserMessage(e: unknown): string|null {
+  const { name, message } = errorInfo(e);
   if (name === 'NotAllowedError' || name === 'AbortError') return null;
   if (name === 'InvalidStateError') return tp('pk.device_has_one');
   if (name === 'SecurityError') return tp('pk.https_only');
   if (name === 'NotSupportedError') return tp('pk.browser_unsupported');
-  return (e && e.message) || tp('pk.failed');
+  return message || tp('pk.failed');
 }
 
 export function factorLine(f: PasskeyFactor, when: (iso: string) => string): PasskeyFactorLine {

@@ -93,7 +93,7 @@ let listedAt = 0, listLater: ReturnType<typeof setTimeout> | undefined = undefin
 const timelineCtx = {
   filteredWindow,
   isNetworkActive: () => current === 'reseau',
-  onReplayChange: (w: OverviewWindow | null) => {
+  onReplayChange: (w: OverviewWindow | null | undefined) => {
     const ov = filteredOverview();
     if (ov && current === 'reseau') {
       const list = () => {

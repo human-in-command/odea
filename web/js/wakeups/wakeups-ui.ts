@@ -1,6 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { api, clear, errorBox, h } from '../core/core.ts';
+import { errorStatus, errorWhy } from '../core/core-pure.ts';
 import { getInstanceTimeZone } from '../core/formats-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { loadPresets } from '../composer/composer.ts';
@@ -224,7 +225,7 @@ function previewOf(ctx: PanelCtx, summary: HTMLElement, t: {id: number|string}):
       } catch (e) {
         if (me !== ctx.rank) return;
         summary.className = 'rev-live attente';
-        summary.textContent = (e && e.body && e.body.why) || (e && e.message) || 'Programmation illisible.';
+        summary.textContent = errorWhy(e) || 'Programmation illisible.';
       }
     }, PREVIEW_WAITING_MS);
   };
@@ -317,7 +318,7 @@ function submitOf({ ctx, text, tabs, bound, show, putDown }: {ctx: PanelCtx, tex
       text.free.value = '';
       show(false);
     } catch (e) {
-      if (e.status !== 401) clear(ctx.status).appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) clear(ctx.status).appendChild(errorBox(e));
     }
     putDown.disabled = false;
   };

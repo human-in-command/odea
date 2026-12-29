@@ -1,5 +1,6 @@
 
 import { api, errorBox, h, HUMAN_TYPE } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { anchorStep } from '../core/anchor-pure.ts';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.ts';
@@ -20,7 +21,7 @@ export type StreamWithdrawal = { qui?: string | null, raison?: string | null } |
 
 export type StreamDeps = {
   getMsgsById: () => Map<number, CardMessage>,
-  rememberMessagePageRefs: (page: unknown) => void,
+  rememberMessagePageRefs: (page: MessagingMessagesPageResponse | null | undefined) => void,
   hiddenParam: (tid: number) => string,
   pillDocumentState: (m: ThreadLine) => DocState | null,
   pillEl: (group: ThreadGroup) => HTMLElement,
@@ -97,7 +98,7 @@ async function loadMessages(deps: StreamDeps, t: { id: number, last_message_id?:
     page = await api('GET', `/api/v3/threads/${t.id}/messages?limit=50&before=${cursor}${deps.hiddenParam(t.id)}`);
   } catch (e) {
     if (abandoned()) return;
-    if (e.status !== 401) box.appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) box.appendChild(errorBox(e));
     return;
   }
   if (abandoned()) return;

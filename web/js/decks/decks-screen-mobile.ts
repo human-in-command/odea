@@ -210,7 +210,7 @@ function fitChoices({ actionsM, stack, row1, mChoice, rqB, answers }: { actionsM
   row1.classList.add('is-row');
   mChoice.classList.add('is-row');
   const oneLine = (el: HTMLElement) => el.offsetHeight <= 1.6 * parseFloat(getComputedStyle(el).fontSize);
-  const rowFits = mChoice.scrollWidth <= mChoice.clientWidth + 1 && [...mChoice.querySelectorAll('.trv-choice-b')].every((x: HTMLElement) => {
+  const rowFits = mChoice.scrollWidth <= mChoice.clientWidth + 1 && [...mChoice.querySelectorAll<HTMLElement>('.trv-choice-b')].every((x) => {
     const label = [...x.children].find((c) => c.tagName === 'SPAN' && !c.classList.contains('trv-advice'));
     return x.scrollWidth <= x.clientWidth + 1 && (!label || oneLine((label as HTMLElement)));
   });

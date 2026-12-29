@@ -8,20 +8,20 @@ import type { FilterDimension, FilterState } from './filter-bar-pure.ts';
 
 export type FacetOption = { value: string; label: string; count: number; weight: number; on: boolean };
 
-export interface BarView {
+export interface BarView<R extends object = object> {
   find: string;
   lead: HTMLElement | null;
-  dims: FilterDimension[];
-  rows: object[];
-  every: object[] | null;
+  dims: FilterDimension<R>[];
+  rows: R[];
+  every: R[] | null;
   state: FilterState;
   narrowed: boolean;
-  weight: (row: object) => number;
+  weight: (row: R) => number;
   figure: (option: FacetOption) => string;
 }
 
-export interface BarCtx {
-  view: () => BarView;
+export interface BarCtx<R extends object = object> {
+  view: () => BarView<R>;
   query: () => string;
   setQuery: (next: string) => void;
   openKey: () => string | null;
@@ -34,7 +34,7 @@ const SEARCH_FROM = 8;
 const GATHERED = '*';
 const OF_EACH = 5;
 
-let openBar: { el: HTMLElement; update: (next: Partial<BarView>) => void; close: (focus: boolean) => void } | null = null;
+let openBar: { el: HTMLElement; close: (focus: boolean) => void } | null = null;
 
 function createFilterPopDialog(el: HTMLElement, onDismiss: () => string | null): DialogController {
   return bindDialog({
@@ -64,7 +64,7 @@ function syncFilterPopDialog(popCtrl: DialogController, el: HTMLElement, openKey
   }
 }
 
-function renderFilterOption(dim: FilterDimension, o: FacetOption, view: BarView, change: (next: FilterState) => void) {
+function renderFilterOption<R extends object>(dim: FilterDimension<R>, o: FacetOption, view: BarView<R>, change: (next: FilterState) => void) {
   return h('button', { class: `fb-opt${o.on ? ' on' : ''}`, type: 'button', role: 'checkbox',
     'aria-checked': o.on ? 'true' : 'false', dataset: { fb: `opt:${dim.key}:${o.value}` },
     onclick: () => change(toggleValue(view.state, dim.key, o.value)) },
@@ -102,12 +102,12 @@ export function choiceChips(list: [string, string, string?][], current: string, 
       onclick: () => choose(id) }, text, count ? h('span', { class: 'fb-n', text: count }) : null)));
 }
 
-function everyOption(ctx: BarCtx, dim: FilterDimension): FacetOption[] {
+function everyOption<R extends object>(ctx: BarCtx<R>, dim: FilterDimension<R>): FacetOption[] {
   const view = ctx.view();
   return facetOptions(view.every || view.rows, view.dims, { [dim.key]: view.state[dim.key] || [] }, dim.key, view.weight);
 }
 
-function inlineChips(ctx: BarCtx, dim: FilterDimension) {
+function inlineChips<R extends object>(ctx: BarCtx<R>, dim: FilterDimension<R>) {
   const view = ctx.view();
   const options = everyOption(ctx, dim);
   if (!canNarrow(options, (view.every || view.rows).length)) return null;
@@ -117,7 +117,7 @@ function inlineChips(ctx: BarCtx, dim: FilterDimension) {
       onclick: () => ctx.change(toggleValue(ctx.view().state, dim.key, o.value)) }, o.label)));
 }
 
-function pill(ctx: BarCtx, dim: FilterDimension) {
+function pill<R extends object>(ctx: BarCtx<R>, dim: FilterDimension<R>) {
   const view = ctx.view();
   const { label, choice } = pillText(dim, view.state);
   const isOpen = ctx.openKey() === dim.key;
@@ -131,7 +131,7 @@ function pill(ctx: BarCtx, dim: FilterDimension) {
 }
 
 /** Gathered pill. */
-function gatheredPill(ctx: BarCtx) {
+function gatheredPill<R extends object>(ctx: BarCtx<R>) {
   const view = ctx.view();
   const isOpen = ctx.openKey() === GATHERED;
   const offered = view.dims.some((d) => canNarrow(everyOption(ctx, d), (view.every || view.rows).length));
@@ -148,7 +148,7 @@ function gatheredPill(ctx: BarCtx) {
   ];
 }
 
-function gatheredPopover(ctx: BarCtx) {
+function gatheredPopover<R extends object>(ctx: BarCtx<R>) {
   const view = ctx.view();
   const groups = view.dims.map((dim) => ({ dim, options: facetOptions(view.rows, view.dims, view.state, dim.key, view.weight) }))
     .filter(({ options }) => canNarrow(options, (view.every || view.rows).length));
@@ -170,15 +170,15 @@ function gatheredPopover(ctx: BarCtx) {
     searchField(ctx, fill), list);
 }
 
-function option(ctx: BarCtx, dim: FilterDimension, o: FacetOption) {
+function option<R extends object>(ctx: BarCtx<R>, dim: FilterDimension<R>, o: FacetOption) {
   return renderFilterOption(dim, o, ctx.view(), ctx.change);
 }
 
-function searchField(ctx: BarCtx, fill: () => void) {
+function searchField<R extends object>(ctx: BarCtx<R>, fill: () => void) {
   return buildFilterSearch(ctx.query(), (nextQuery) => { ctx.setQuery(nextQuery); fill(); });
 }
 
-function popover(ctx: BarCtx, dim: FilterDimension) {
+function popover<R extends object>(ctx: BarCtx<R>, dim: FilterDimension<R>) {
   const view = ctx.view();
   const options = facetOptions(view.rows, view.dims, view.state, dim.key, view.weight);
   const held = view.state[dim.key] || [];
@@ -200,7 +200,7 @@ function popover(ctx: BarCtx, dim: FilterDimension) {
     search, list);
 }
 
-export function createFilterBar({ onChange, onFind = null, onClear = null, gathered = false }: {
+export function createFilterBar<R extends object = object>({ onChange, onFind = null, onClear = null, gathered = false }: {
   onChange: (state: FilterState) => void;
   onFind?: ((query: string) => void) | null;
   onClear?: (() => void) | null;
@@ -211,7 +211,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
     placeholder: tp('filters.search'), 'aria-label': tp('filters.search'), oninput: () => onFind(find.value) }) : null;
   const rest = h('div', { class: 'fb-rest' });
   const el = h('div', { class: 'fb', role: 'search', 'aria-label': tp('filters.aria') }, find, rest);
-  let view: BarView = { find: '', lead: null, dims: [], rows: [], every: null, state: {}, narrowed: false, weight: () => 1,
+  let view: BarView<R> = { find: '', lead: null, dims: [], rows: [], every: null, state: {}, narrowed: false, weight: () => 1,
     figure: (o) => String(o.count) };
   let openKey: string | null = null;
   let query = '';
@@ -228,7 +228,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
 
   const bar = {
     el,
-    update(next: Partial<BarView>) { view = { ...view, ...next }; draw(); },
+    update(next: Partial<BarView<R>>) { view = { ...view, ...next }; draw(); },
     close(focus: boolean) {
       const key = openKey;
       openKey = null; query = '';
@@ -250,7 +250,7 @@ export function createFilterBar({ onChange, onFind = null, onClear = null, gathe
     if (matchMedia('(hover: hover)').matches) el.querySelector('.fb-search')?.focus({ preventScroll: true });
   }
 
-  const ctx: BarCtx = {
+  const ctx: BarCtx<R> = {
     view: () => view,
     query: () => query,
     setQuery: (next) => { query = next; },

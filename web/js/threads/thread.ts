@@ -2,7 +2,7 @@
 import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
   navigate } from '../core/core.ts';
 import { createRereadGate, mergeScopes } from '../core/change-pure.ts';
-import { createRaceTokens } from '../core/core-pure.ts';
+import { createRaceTokens, errorStatus } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { applyThreadValues, concerns } from '../core/session-values-pure.ts';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.ts';
@@ -180,7 +180,7 @@ const threadLoadingRace = createRaceTokens();
 
 const { followQuestions, followThread } = createThreadLive({
   getTrackingThread: () => trackingThread,
-  loadThread: (id: number, keep: boolean) => loadThread(id, keep),
+  loadThread: (id: number, keep?: boolean) => loadThread(id, keep),
   syncOpenThreadTags,
   syncUnread: (parts: readonly string[]|null|undefined) => showUnreadThread($('#thread-main'), parts),
   goAtBottom,
@@ -307,7 +307,7 @@ export async function loadThread(id: number, keep?: boolean) {
   } catch (e) {
     if (stale()) return;
     main.classList.remove('chargement');
-    if (e.status !== 401) { delete main.dataset.tid; clear(main).append(backButton(), errorBox(e)); }
+    if (errorStatus(e) !== 401) { delete main.dataset.tid; clear(main).append(backButton(), errorBox(e)); }
     return;
   }
   if (stale() || followRenumbered(t, id)) return;

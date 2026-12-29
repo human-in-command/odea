@@ -42,8 +42,39 @@ export function set(a: () => unknown, b: () => unknown): () => Promise<PromiseSe
   return async () => Promise.allSettled([a(), b()]);
 }
 
-export function missedTick(e: { body?: { error?: unknown } | null } | null | undefined): boolean {
-  return !!(e && e.body && e.body.error === 'delai_poll');
+export interface ErrorInfo {
+  status?: number;
+  body?: Record<string, unknown>;
+  message?: string;
+  why?: string;
+  name?: string;
+}
+
+export function errorInfo(e: unknown): ErrorInfo {
+  if (!e || typeof e !== 'object') return {};
+  const obj = e as Record<string, unknown>;
+  const body = obj.body && typeof obj.body === 'object' ? obj.body as Record<string, unknown> : undefined;
+  return {
+    status: typeof obj.status === 'number' ? obj.status : undefined,
+    body,
+    message: typeof obj.message === 'string' ? obj.message : undefined,
+    why: typeof obj.why === 'string' ? obj.why : undefined,
+    name: typeof obj.name === 'string' ? obj.name : undefined,
+  };
+}
+
+export function errorStatus(e: unknown): number | undefined {
+  return errorInfo(e).status;
+}
+
+export function errorWhy(e: unknown): string {
+  const { body, message } = errorInfo(e);
+  return (typeof body?.why === 'string' ? body.why : '') || message || '';
+}
+
+export function missedTick(e: unknown): boolean {
+  const { body } = errorInfo(e);
+  return !!(body && body.error === 'delai_poll');
 }
 
 export function isAbortError(e: unknown): boolean {
@@ -288,15 +319,16 @@ export function defaultOrganization<O extends { my_role?: string }>(orgs: O[] | 
   return better;
 }
 
-export function formatApiError(e: { body?: Record<string, unknown> | null; status?: number; message?: string } | null | undefined, fallbackWhy?: string): { why: string; whatToDo: string } {
-  const b = (e && e.body) || {};
+export function formatApiError(e: unknown, fallbackWhy?: string): { why: string; whatToDo: string } {
+  const info = errorInfo(e);
+  const b = info.body || {};
   const rawWhy = typeof b.why === 'string' ? b.why.trim() : '';
   const rawHint = typeof b.what_to_do === 'string' ? b.what_to_do.trim() : '';
   if (b.error === 'session_waking') {
     return { why: tp('core.err_session_waking_why'), whatToDo: tp('core.err_session_waking_hint') };
   }
   const isSessionEnded = b.error === 'session_ended'
-    || (e && e.status === 409 && /^Session .+ has ended\.?$/i.test(rawWhy));
+    || (info.status === 409 && /^Session .+ has ended\.?$/i.test(rawWhy));
   if (isSessionEnded) {
     const liveMatch = rawHint.match(/^Live sessions of this agent:\s*(.+?)\.?$/i);
     const whatToDo = liveMatch
@@ -305,7 +337,7 @@ export function formatApiError(e: { body?: Record<string, unknown> | null; statu
     return { why: tp('core.err_session_ended_why'), whatToDo };
   }
   return {
-    why: rawWhy || (e && e.message) || fallbackWhy || tp('core.error_dot'),
+    why: rawWhy || info.message || fallbackWhy || tp('core.error_dot'),
     whatToDo: rawHint,
   };
 }

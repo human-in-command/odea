@@ -74,7 +74,7 @@ export type DeckDeps = {
   title: HTMLElement;
   menuCtrl: ReturnType<typeof import('../core/menu.ts').bindMenu>;
   aShow: () => DeckBlock[];
-  actionError: (e: import('./decks-screen-work.ts').Failure) => void;
+  actionError: (e: unknown) => void;
   archiveAction: (action: 'archive' | 'restore') => void;
   banner: (v: DeckView) => HTMLElement | null;
   draftBanner: (v: DeckView) => HTMLElement | null;
@@ -133,7 +133,7 @@ export type DeckDeps = {
   readOnlyCauseFor: (b: DeckBlock | null) => string | null;
   readOnlyReasonFor: (b: DeckBlock | null) => string | null;
   readingNote: () => string;
-  reclassify: (audience: string) => unknown;
+  reclassify: (audience: DeckDoc['audience']) => unknown;
   renderBlockModal: () => void;
   renderedText: (id: number, text: string | undefined, cssClass: string) => Node;
   reopenThread: (btn?: HTMLButtonElement | null) => unknown;

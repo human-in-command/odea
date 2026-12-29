@@ -1,5 +1,6 @@
 
 import { $, api, clear, errorBox, h, toolName } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { isPlatformAdmin, setBadge } from '../shell/state.ts';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from '../admin/admin.ts';
@@ -455,7 +456,7 @@ export async function loadMachineScreen(rawOpts?: unknown) {
   } catch (e) {
     if (missedTick(e)) return;
     lastSnapshot = null;
-    if (e.status !== 401) clear(el).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) clear(el).appendChild(errorBox(e));
     return;
   }
   if (enrollments) setBadge(enrollments.pending.items.length);

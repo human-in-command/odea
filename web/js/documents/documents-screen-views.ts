@@ -33,7 +33,7 @@ export type DocLayer = {
   titreDoc: HTMLElement;
   fin: HTMLElement;
   outils: HTMLElement;
-  work: { onKey: (ev: Event) => boolean, demonter: () => void, refresh: () => Promise<boolean>, round: () => number | null } | null;
+  work: { onKey: (ev: KeyboardEvent) => boolean, demonter: () => void, refresh: () => Promise<boolean>, round: () => number | null } | null;
   parked?: boolean;
   revealing?: boolean;
   seen: number | null;

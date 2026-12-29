@@ -2,6 +2,7 @@ type Reply<R extends keyof import('../../../tests/front/types/api.generated.js')
 import type { Availability, AgentOption } from './layout-pure.ts';
 type LentAgentLine = ReturnType<typeof import('./layout-pure.ts').lentAgentLines>[number];
 import { api, clear, errorBox, h } from './core.ts';
+import { errorStatus } from './core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { getInstanceTimeZone } from './formats-pure.ts';
 import { unfilteredPath } from './context-filter-pure.ts';
@@ -37,7 +38,7 @@ function form(availability: Availability, fini: () => void, annuler: () => void)
       fini();
     } catch (e) {
       validate.disabled = false;
-      if (e.status !== 401) msg.appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) msg.appendChild(errorBox(e));
     }
   });
   return h('div', { class: 'availability-form confirm' },
@@ -60,13 +61,13 @@ function withdrawalStrip(availability: Availability, fini: () => void, annuler: 
       const filePath = liaisonStop(r.stop_liaison, stop.checked);
       if (filePath) {
         try { await api('POST', filePath, {}); } catch (e) {
-          if (e.status !== 401) { fini(); return; }
+          if (errorStatus(e) !== 401) { fini(); return; }
         }
       }
       fini();
     } catch (e) {
       go.disabled = false;
-      if (e.status !== 401) msg.appendChild(errorBox(e));
+      if (errorStatus(e) !== 401) msg.appendChild(errorBox(e));
     }
   });
   return h('div', { class: 'availability-withdrawal confirm' },

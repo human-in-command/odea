@@ -1,4 +1,5 @@
 import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.ts';
+import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { codeMatches } from '../admin/logins-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
@@ -64,7 +65,7 @@ export function confirm(label: string, text: string, action: () => unknown, relo
           try { await action(); strip.hidden = true; reload(); }
           catch (e) {
             ev.target.disabled = false;
-            if (e.status !== 401) say(msg, e);
+            if (errorStatus(e) !== 401) say(msg, e);
           }
         },
       }),
@@ -123,7 +124,7 @@ export function platformView(others: OtherOrg[], ctx: PeopleCtx) {
       await api('POST', '/api/v3/ui/organizations', { name: name.value.trim() });
       name.value = name.defaultValue;
       ctx.loadPeople();
-    } catch (e) { if (e.status !== 401) say(msg, e); }
+    } catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
   };
   name.addEventListener('keydown', (ev: KeyboardEvent) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
   const lines = others.map((o) => {
@@ -223,8 +224,8 @@ function previewReader({ c, address, name }: ReturnType<typeof arrivalFields>, t
       msg.textContent = '';
     } catch (e) {
       if (preview !== raw) return;
-      const b = e.body || {};
-      error(b.why ? `${b.why} ${b.what_to_do || ''}`.trim() : e.message);
+      const { body: b, message } = errorInfo(e);
+      error(b?.why ? `${b.why} ${b.what_to_do || ''}`.trim() : (message || ''));
     }
   };
 }
@@ -267,8 +268,8 @@ export function openInvitation(code: string | null | undefined, connected: { log
       done(r);
     } catch (e) {
       send.disabled = false;
-      const b = e.body || {};
-      error(b.why ? `${b.why} ${b.what_to_do || ''}`.trim() : e.message);
+      const { body: b, message } = errorInfo(e);
+      error(b?.why ? `${b.why} ${b.what_to_do || ''}`.trim() : (message || ''));
     }
   }
 

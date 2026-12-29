@@ -6,6 +6,7 @@ import {
   doSessionName, statePill, statePoint, textPresence, THREAD_STATE, toolName, when,
 } from '../core/core.ts';
 import { measuresText } from '../participants/participants.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { networkWakeupPictogram } from '../wakeups/wakeups-display.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 import { blockedText } from '../core/core-pure.ts';
@@ -523,7 +524,7 @@ export async function loadSessionsPane(notePulseClock: typeof notePulseClockFn) 
   try {
     pulse = await all('/api/v3/pulse');
   } catch (e) {
-    if (e.status !== 401) clear(body).appendChild(errorBox(e));
+    if (errorStatus(e) !== 401) clear(body).appendChild(errorBox(e));
     return;
   }
   notePulseClock(pulse.page);

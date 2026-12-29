@@ -3,7 +3,7 @@ import type { ReadOptions } from '../core/core-pure.ts';
 import type { SessionLine } from './session-row-pure.ts';
 
 import { $, api, clear, h, doSessionName, all } from '../core/core.ts';
-import { formatApiError } from '../core/core-pure.ts';
+import { errorInfo, errorStatus, formatApiError } from '../core/core-pure.ts';
 import { unfilteredPath } from '../core/context-filter-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { toTerminate, endEffect, endText } from './session-actions-pure.ts';
@@ -107,7 +107,7 @@ export function strip(o: StripOptions): Strip {
     let r: StripResult = null;
     try { r = await o.envoyer(); } catch (e) {
       go.disabled = false; cancel.disabled = false;
-      if (e && e.status === 401) { status.textContent = ''; return; }
+      if (errorStatus(e) === 401) { status.textContent = ''; return; }
       status.textContent = formatApiError(e, tp('gs.refused_dot')).why;
       status.className = 'gs-status err';
       return;
@@ -169,9 +169,10 @@ export async function terminateSessions(sessions: ActionSession[], comment?: str
         await api('POST', `/api/v3/ui/sessions/${s.id}/terminate`, body)) as Reply<'POST /api/v3/ui/sessions/{session_id}/terminate'> & { via?: string };
       r = { session_id: s.id, ok: true, mode: a.mode, via: a.via };
     } catch (e) {
-      if (e.status === 401 || e.status === 0) throw e;
-      r = { session_id: s.id, ok: false, status: e.status, code: e.body && e.body.error,
-        reason: (e.body && e.body.why) || tp('gs.refused_lower') };
+      const { status: errStatus, body: errBody } = errorInfo(e);
+      if (errStatus === 401 || errStatus === 0) throw e;
+      r = { session_id: s.id, ok: false, status: errStatus, code: typeof errBody?.error === 'string' ? errBody.error : undefined,
+        reason: (typeof errBody?.why === 'string' && errBody.why) || tp('gs.refused_lower') };
     }
     return [{ ...r, name: doSessionName(s), text: resultText(r) }];
   }
