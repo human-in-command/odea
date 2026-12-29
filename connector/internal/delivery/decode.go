@@ -84,7 +84,15 @@ func normalizeDeliveryMessage(cursor string, mo *apiv3.DeliveryMessage) (Message
 	}
 	var req *MessageRequest
 	if mo.Request != nil {
-		req = &MessageRequest{Present: true, ForMe: mo.Request.ForMe}
+		var targets []string
+		if len(mo.Request.Targets) > 0 {
+			targets = append([]string(nil), mo.Request.Targets...)
+		}
+		req = &MessageRequest{
+			Present: true,
+			ForMe:   mo.Request.ForMe,
+			Targets: targets,
+		}
 	}
 	var files []MessageFile
 	if len(mo.Files) > 0 {
@@ -186,6 +194,12 @@ func parseRequestRaw(raw json.RawMessage) *MessageRequest {
 	req := &MessageRequest{
 		Present: true,
 		ForMe:   jsonTruthy(r["for_me"]),
+	}
+	if rawTargets, ok := r["targets"]; ok && !isJSONNullOrEmpty(rawTargets) {
+		var list []string
+		if json.Unmarshal(rawTargets, &list) == nil && len(list) > 0 {
+			req.Targets = list
+		}
 	}
 	if an, ok := rawObjectMap(r["announcement"]); ok {
 		teamName := "?"

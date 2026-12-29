@@ -186,19 +186,20 @@ func TestDecodeConnectorWaitTolerance(t *testing.T) {
 					"session_id": 61,
 					"items": [{
 						"kind": "message",
-						"cursor": "18.0",
-						"message": {
-							"id": 18,
-							"kind": "request",
-							"content": "who takes this?",
-							"created_at": "t",
-							"thread": {"id": 5, "subject": "S"},
-							"author": {"handle": "alice@m"},
-							"for": {"handle": "bob@m", "for_me": false},
-							"external": {"name": "Alice", "team": "Core"},
-							"request": {"for_me": false, "announcement": {"team": {"name": "Core"}, "state": "open", "line": "to take"}}
+							"cursor": "18.0",
+							"message": {
+								"id": 18,
+								"kind": "request",
+								"content": "who takes this?",
+								"created_at": "t",
+								"thread": {"id": 5, "subject": "S"},
+								"author": {"handle": "alice@m"},
+								"for": {"handle": "bob@m", "for_me": false},
+								"external": {"name": "Alice", "team": "Core"},
+								"request": {"for_me": false, "targets": ["bob@m"], "announcement": {"team": {"name": "Core"}, "state": "open", "line": "to take"}}
+							}
 						}
-					}]
+					]
 				}],
 				"rejected": []
 			}`,
@@ -217,7 +218,7 @@ func TestDecodeConnectorWaitTolerance(t *testing.T) {
 						CreatedAt: "t",
 						For:       &MessagePurpose{ForMe: boolPtr(false), Handle: "bob@m"},
 						External:  &MessageExternal{Name: "Alice", Team: "Core"},
-						Request:   &MessageRequest{Present: true, Announcement: &MessageAnnouncement{TeamName: "Core", State: "open", Line: "to take"}},
+						Request:   &MessageRequest{Present: true, Targets: []string{"bob@m"}, Announcement: &MessageAnnouncement{TeamName: "Core", State: "open", Line: "to take"}},
 					}},
 				},
 			}},

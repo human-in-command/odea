@@ -1352,6 +1352,7 @@ export interface Apiv3DeliveryMessage {
 /** Go: odea/shared/apiv3.DeliveryRequest */
 export interface Apiv3DeliveryRequest {
   for_me: boolean;
+  targets?: string[];
 }
 
 /** Go: odea/shared/apiv3.DeliveryThreadRef */

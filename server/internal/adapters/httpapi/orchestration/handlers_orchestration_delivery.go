@@ -258,7 +258,10 @@ func deliveryMessageItem(it domain.DeliveryItem) apiv3.DeliveryItem {
 		msg.Files = httpx.MessageFilesToJSON(it.Files)
 	}
 	if it.IsRequest {
-		msg.Request = &apiv3.DeliveryRequest{ForMe: it.RequestForMe}
+		msg.Request = &apiv3.DeliveryRequest{
+			ForMe:   it.RequestForMe,
+			Targets: it.RequestTargets,
+		}
 	}
 	if it.ReplyTo > 0 {
 		replyTo := it.ReplyTo

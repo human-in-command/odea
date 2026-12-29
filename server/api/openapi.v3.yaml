@@ -25519,6 +25519,10 @@ components:
       properties:
         for_me:
           type: boolean
+        targets:
+          type: array
+          items:
+            type: string
     Apiv3DeliveryThreadRef:
       type: object
       required:

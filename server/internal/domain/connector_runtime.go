@@ -238,6 +238,7 @@ type DeliveryItem struct {
 	AuthorExternal         bool
 	IsRequest              bool
 	RequestForMe           bool
+	RequestTargets         []string
 	ReplyTo                int64
 	ReplyFile              *ReplyFile
 	AnsweredRequest        bool
@@ -404,6 +405,29 @@ func MaskCrossOwnerDeliveryItem(it DeliveryItem, viewerOwnerUserID int64) Delive
 		}
 	}
 	return it
+}
+
+func FormatDeliveryRequestTarget(
+	name, machine, agentType, sessionCode, ownerDisplayName, publicName string,
+	external bool,
+) string {
+	if external && !IsHumanAgentType(agentType) && !IsGuestAgentType(agentType) {
+		if pub := strings.TrimSpace(publicName); pub != "" {
+			return pub
+		}
+		return ResolvePublicAgentName(PublicAgentNameInput{
+			OwnerDisplayName: ownerDisplayName,
+			AgentType:        agentType,
+		}).Name
+	}
+	handle := FormatAgentHandle(name, machine, IsHumanAgentType(agentType))
+	if handle == "" {
+		handle = strings.TrimSpace(name)
+	}
+	if sessionCode != "" {
+		handle += "#" + sessionCode
+	}
+	return handle
 }
 
 type UserAutoSuccessorConfig struct {

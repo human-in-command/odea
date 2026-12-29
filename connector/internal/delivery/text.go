@@ -46,6 +46,7 @@ type MessageAnnouncement struct {
 type MessageRequest struct {
 	Present      bool
 	ForMe        bool
+	Targets      []string
 	Announcement *MessageAnnouncement
 }
 
@@ -214,6 +215,8 @@ func UnderPowerShell(goos, shell string) bool {
 // welcome sheet say the same).
 const NoReply = "No answer expected — end your turn with the single word \"Done.\""
 
+const requestNotForYouFooter = "No action expected from you — end your turn with \"Done.\""
+
 func requestFooter(thread, msgID, access string, powershell bool) string {
 	switch {
 	case access == "commande" && powershell:
@@ -269,6 +272,8 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		switch {
 		case notice != nil:
 			requested = AnnouncementLine(notice)
+		case !m.Request.ForMe && len(m.Request.Targets) > 0 && m.For == nil:
+			requested = " · request for " + strings.Join(m.Request.Targets, ", ") + " (not for you)"
 		case !m.Request.ForMe:
 			requested = " · request"
 		case access == "commande":
@@ -310,6 +315,8 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 			"not answer in the thread and end your turn with \"Done.\""
 	case m.Request != nil && m.Request.Present && m.Request.ForMe && notice == nil:
 		response = "\n" + requestFooter(m.Thread, m.ID, access, powershell)
+	case m.Request != nil && m.Request.Present && !m.Request.ForMe && len(m.Request.Targets) > 0 && notice == nil && m.For == nil:
+		response = "\n" + requestNotForYouFooter
 	case access == "commande" && powershell:
 		response = "\nAnswer in the thread, without a pipe (PowerShell): the text in a UTF-8 file, then odea write " +
 			m.Thread + " --text-file <path> — one line is enough, before any work; end your turn with \"Done.\""

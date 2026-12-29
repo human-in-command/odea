@@ -158,6 +158,9 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	}
 	domain.StampDeliveryCursors(items, afterMsgID, afterBCID)
 	nameForeignDeliveryAuthors(ctx, q, items, domain.ForeignDeliveryAuthors(items, recipientOwnerID))
+	if err := attachDeliveryRequestTargets(ctx, q, recipientOwnerID, items); err != nil {
+		return nil, err
+	}
 	sanitizeDeliverySystemMessages(ctx, q, recipientOwnerID, items, sysMeta)
 	return items, nil
 }

@@ -214,7 +214,8 @@ type DeliveryAuthor struct {
 
 // DeliveryRequest carries request targeting metadata on a delivered message.
 type DeliveryRequest struct {
-	ForMe bool `json:"for_me"`
+	ForMe   bool     `json:"for_me"`
+	Targets []string `json:"targets,omitempty"`
 }
 
 // DeliveryMessage is a thread message delivered over the connector stream.
