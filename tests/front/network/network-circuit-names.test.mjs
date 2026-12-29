@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CIRCUIT_DORMANT_PLATE_MAX_PX, CIRCUIT_DORMANT_PLATE_OPACITY, CIRCUIT_WIDE_PROJECTS,
-  circuitHumanPolicy, circuitNameRank, circuitNamed, circuitOnImage, circuitPlateScale,
+  circuitHumanPolicy, circuitNameRank, circuitNamed, circuitNamesCacheHit,
+  circuitNamesSnapshotsEqual, circuitOnImage, circuitPlateScale,
   circuitProjectPolicy, circuitSignOpacity, circuitSignPx,
-  isSmallDormantProject, pinnedShare,
+  isSmallDormantProject, nextCircuitNamesDueMs, pinnedShare,
 } from '../../../web/js/network/network-circuit-names-pure.ts';
 import { framedOn, heldControls, orbitOf, pinchZoom, seenFrom, slidBy, turned, wheelZoom, zoomPlayed, zoomedAbout } from '../../../web/js/network/network-circuit-camera-pure.ts';
 
@@ -186,4 +187,215 @@ test('wide Circuit view compacts small dormant project badges without PLATE_MIN_
   assert.equal(circuitPlateScale(8, 20, false), 2.5);
   assert.equal(circuitPlateScale(8, 20, true), 1);
   assert.equal(circuitPlateScale(16, 20, true), CIRCUIT_DORMANT_PLATE_MAX_PX / 16);
+});
+
+function sampleSnapshot() {
+  return {
+    camera: {
+      id: 1,
+      fov: 18,
+      x: 0,
+      y: 800,
+      z: 800,
+      matrixWorldInverse: { id: 2, elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] },
+      projectionMatrix: { id: 3, elements: [2, 0, 0, 0, 0, 2, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0] },
+    },
+    width: 1200,
+    height: 800,
+    zoneTop: 48,
+    zoneBottom: 32,
+    hover: null,
+    chosen: null,
+    sheetSession: null,
+    meId: 'h:me',
+    light: false,
+    lang: 'en',
+    circuitAsked: 'null|undefined|1',
+    circuitChoseAt: 1000,
+    circuitLeftId: 4,
+    circuitNear: false,
+    plates: [{ g: 10, d: 100, h2: 20, b: 44 }],
+    towers: [{
+      id: 's:1', hasSess: true, sessState: 'listening', agentType: 'claude-code', sceneState: 'ecoute',
+      x: 10, y: 80, z: 20, lit: false, width: 0.4, head: false, rank: 0,
+      visible: true, dim: false, signId: 5, motionSign: 'warm',
+    }],
+    pending: [{
+      key: 's:1', elId: 6, hum: false, nx: 400, ny: 250, y: undefined,
+      hasNode: true, nodeX: 10, nodeY: 80, nodeZ: 20, sessionId: 1, head: false, rank: 0, width: 0.4,
+      invite: false, teammate: false, online: false, humanScaleX: 0,
+      near: false, gold: false, ringed: false, cityRing: false,
+      className: 'glabel agent', text: 'Alpha', datasetCircuit: 'rest', datasetTie: undefined,
+      datasetSign: 'Warm', overflow: 'hidden', opacity: '', transition: 'opacity .12s',
+      transform: 'translate(400px, 240px) translate(-50%, -100%)', shown: true, leftAtMs: undefined,
+    }],
+  };
+}
+
+test('circuitNamesSnapshotsEqual detects every input change and tolerates NaN and missing matrices', () => {
+  const base = sampleSnapshot();
+  assert.equal(circuitNamesSnapshotsEqual(base, sampleSnapshot()), true);
+
+  const withNaN1 = sampleSnapshot();
+  const withNaN2 = sampleSnapshot();
+  withNaN1.towers[0].x = NaN;
+  withNaN2.towers[0].x = NaN;
+  withNaN1.camera.matrixWorldInverse = { id: 9, elements: null };
+  withNaN2.camera.matrixWorldInverse = { id: 9, elements: null };
+  assert.equal(circuitNamesSnapshotsEqual(withNaN1, withNaN2), true);
+
+  const mutations = [
+    (s) => { s.camera.id = 99; },
+    (s) => { s.camera.fov = 24; },
+    (s) => { s.camera.x = 1; },
+    (s) => { s.camera.y = 801; },
+    (s) => { s.camera.z = 801; },
+    (s) => { s.camera.matrixWorldInverse.id = 99; },
+    (s) => { s.camera.matrixWorldInverse.elements[12] = 5; },
+    (s) => { s.camera.projectionMatrix.id = 99; },
+    (s) => { s.camera.projectionMatrix.elements[0] = 2.5; },
+    (s) => { s.width = 1201; },
+    (s) => { s.height = 801; },
+    (s) => { s.zoneTop = 50; },
+    (s) => { s.zoneBottom = 40; },
+    (s) => { s.hover = 's:1'; },
+    (s) => { s.chosen = 's:1'; },
+    (s) => { s.sheetSession = 1; },
+    (s) => { s.meId = 'h:other'; },
+    (s) => { s.light = true; },
+    (s) => { s.lang = 'fr'; },
+    (s) => { s.circuitAsked = null; },
+    (s) => { s.circuitChoseAt = 1500; },
+    (s) => { s.circuitLeftId = 99; },
+    (s) => { s.circuitNear = true; },
+    (s) => { s.plates.push({ g: 0, d: 10, h2: 0, b: 10 }); },
+    (s) => { s.plates[0].g = 11; },
+    (s) => { s.plates[0].d = 101; },
+    (s) => { s.plates[0].h2 = 21; },
+    (s) => { s.plates[0].b = 45; },
+    (s) => { s.towers[0].id = 's:2'; },
+    (s) => { s.towers[0].hasSess = false; },
+    (s) => { s.towers[0].sessState = 'hibernated'; },
+    (s) => { s.towers[0].agentType = 'gemini-cli'; },
+    (s) => { s.towers[0].sceneState = 'hibernated'; },
+    (s) => { s.towers[0].x = 11; },
+    (s) => { s.towers[0].y = 81; },
+    (s) => { s.towers[0].z = 21; },
+    (s) => { s.towers[0].lit = true; },
+    (s) => { s.towers[0].width = 0.5; },
+    (s) => { s.towers[0].head = true; },
+    (s) => { s.towers[0].rank = 2; },
+    (s) => { s.towers[0].visible = false; },
+    (s) => { s.towers[0].dim = true; },
+    (s) => { s.towers[0].signId = 0; },
+    (s) => { s.towers[0].motionSign = 'cold'; },
+    (s) => { s.pending[0].key = 's:2'; },
+    (s) => { s.pending[0].elId = 99; },
+    (s) => { s.pending[0].hum = true; },
+    (s) => { s.pending[0].nx = 401; },
+    (s) => { s.pending[0].ny = 251; },
+    (s) => { s.pending[0].y = 200; },
+    (s) => { s.pending[0].hasNode = false; },
+    (s) => { s.pending[0].nodeX = 11; },
+    (s) => { s.pending[0].nodeY = 81; },
+    (s) => { s.pending[0].nodeZ = 21; },
+    (s) => { s.pending[0].sessionId = 2; },
+    (s) => { s.pending[0].head = true; },
+    (s) => { s.pending[0].rank = 1; },
+    (s) => { s.pending[0].width = 0.6; },
+    (s) => { s.pending[0].invite = true; },
+    (s) => { s.pending[0].teammate = true; },
+    (s) => { s.pending[0].online = true; },
+    (s) => { s.pending[0].humanScaleX = 24; },
+    (s) => { s.pending[0].near = true; },
+    (s) => { s.pending[0].gold = true; },
+    (s) => { s.pending[0].ringed = true; },
+    (s) => { s.pending[0].cityRing = true; },
+    (s) => { s.pending[0].className = 'glabel agent hovered'; },
+    (s) => { s.pending[0].text = 'Beta'; },
+    (s) => { s.pending[0].datasetCircuit = 'working'; },
+    (s) => { s.pending[0].datasetTie = 'left'; },
+    (s) => { s.pending[0].datasetSign = 'Cold'; },
+    (s) => { s.pending[0].overflow = 'visible'; },
+    (s) => { s.pending[0].opacity = '0'; },
+    (s) => { s.pending[0].transition = 'none'; },
+    (s) => { s.pending[0].transform = 'translate(0px, 0px)'; },
+    (s) => { s.pending[0].shown = false; },
+    (s) => { s.pending[0].leftAtMs = 950; },
+  ];
+  for (let i = 0; i < mutations.length; i++) {
+    const mutated = sampleSnapshot();
+    mutations[i](mutated);
+    assert.equal(circuitNamesSnapshotsEqual(base, mutated), false, `mutation #${i} must invalidate`);
+  }
+});
+
+test('circuitNamesCacheHit honors nextDueMs and monotonic clock', () => {
+  const snap = sampleSnapshot();
+  const cache = { snapshot: snap, nextDueMs: 1700, computedAtMs: 1000 };
+  assert.equal(circuitNamesCacheHit(null, snap, 1000), false);
+  assert.equal(circuitNamesCacheHit(cache, sampleSnapshot(), 999), false, 'clock moving backwards invalidates');
+  assert.equal(circuitNamesCacheHit(cache, sampleSnapshot(), 1699), true, 'hit right before nextDueMs');
+  assert.equal(circuitNamesCacheHit(cache, sampleSnapshot(), 1700), false, 'expires at nextDueMs');
+  assert.equal(circuitNamesCacheHit({ snapshot: snap, nextDueMs: null, computedAtMs: 1000 }, sampleSnapshot(), 999999), true);
+});
+
+test('nextCircuitNamesDueMs schedules cooldown return, choose slot, and overlapping shown labels then settles to null', () => {
+  const boxA = { x: 100, y: 100, w: 80, h: 20 };
+  const boxB = { x: 300, y: 100, w: 80, h: 20 };
+  const boxOverlapA = { x: 120, y: 100, w: 80, h: 20 };
+
+  assert.equal(nextCircuitNamesDueMs({
+    free: [{ id: 'a', box: boxA, shown: true }, { id: 'b', box: boxOverlapA, shown: false }],
+    leftAt: {},
+    choseAtMs: 1000,
+    choseNow: true,
+    nowMs: 1000,
+    chooseMs: 350,
+  }), null, 'no cooldown and choose ran => quiescent');
+
+  assert.equal(nextCircuitNamesDueMs({
+    free: [{ id: 'a', box: boxA, shown: true }, { id: 'b', box: boxB, shown: false }],
+    leftAt: { b: 1000 },
+    choseAtMs: 1200,
+    choseNow: false,
+    nowMs: 1200,
+    chooseMs: 350,
+  }), 1700, 'hidden name waits for return cooldown (1000 + 700 > 1200 + 350)');
+
+  assert.equal(nextCircuitNamesDueMs({
+    free: [{ id: 'a', box: boxA, shown: true }, { id: 'b', box: boxB, shown: false }],
+    leftAt: { b: 1000 },
+    choseAtMs: 1600,
+    choseNow: true,
+    nowMs: 1600,
+    chooseMs: 350,
+  }), 1950, 'when choose slot is later than cooldown, waits for max(chooseDue, returnDue)');
+
+  assert.equal(nextCircuitNamesDueMs({
+    free: [{ id: 'a', box: boxA, shown: true }, { id: 'b', box: boxB, shown: false }],
+    leftAt: {},
+    choseAtMs: 1000,
+    choseNow: false,
+    nowMs: 1100,
+    chooseMs: 350,
+  }), 1350, 'hidden eligible name without cooldown waits for chooseDue when choose did not run');
+
+  assert.equal(nextCircuitNamesDueMs({
+    free: [{ id: 'a', box: boxA, shown: true }, { id: 'b', box: boxOverlapA, shown: true }],
+    leftAt: {},
+    choseAtMs: 1000,
+    choseNow: false,
+    nowMs: 1050,
+    chooseMs: 350,
+  }), 1350, 'two overlapping shown labels await chooseDue');
+
+  assert.equal(nextCircuitNamesDueMs({
+    free: [{ id: 'a', box: boxA, shown: true }, { id: 'b', box: boxB, shown: true }],
+    leftAt: {},
+    choseAtMs: 1000,
+    choseNow: false,
+    nowMs: 1050,
+    chooseMs: 350,
+  }), null, 'all shown and non-overlapping without cooldown => quiescent');
 });

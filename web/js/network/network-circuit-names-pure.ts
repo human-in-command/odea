@@ -1,4 +1,6 @@
 import { CITY_CLOSE_PX } from './network-labels-pure.ts';
+import { NAME_GAP_PX, NAME_RETURN_WAIT_MS, boxesOverlap } from './network-view-names-pure.ts';
+import type { Box } from './network-view-names-pure.ts';
 
 export const CIRCUIT_REST_PX = 7, CIRCUIT_ICON_PX = 6;
 export const CIRCUIT_WIDE_PROJECTS = 8;
@@ -80,4 +82,298 @@ export function circuitSignOpacity(dim: boolean, state: 'working'|'rest'|'hibern
   if (dim) return far;
   if (state === 'hibernated' || motionSign === 'cold') return still;
   return 1;
+}
+
+export interface CircuitMatrixSnapshot {
+  id: number;
+  elements: readonly number[] | null;
+}
+
+export interface CircuitCameraSnapshot {
+  id: number;
+  fov: number | undefined;
+  x: number | undefined;
+  y: number | undefined;
+  z: number | undefined;
+  matrixWorldInverse: CircuitMatrixSnapshot;
+  projectionMatrix: CircuitMatrixSnapshot;
+}
+
+export interface CircuitPlateSnapshot {
+  g: number;
+  d: number;
+  h2: number;
+  b: number;
+}
+
+export interface CircuitTowerSnapshot {
+  id: string;
+  hasSess: boolean;
+  sessState: string;
+  agentType: string;
+  sceneState: string;
+  x: number | undefined;
+  y: number | undefined;
+  z: number | undefined;
+  lit: boolean;
+  width: number;
+  head: boolean;
+  rank: number;
+  visible: boolean;
+  dim: boolean;
+  signId: number;
+  motionSign: string;
+}
+
+export interface CircuitPendingSnapshot {
+  key: string;
+  elId: number;
+  hum: boolean;
+  nx: number;
+  ny: number;
+  y: number | undefined;
+  hasNode: boolean;
+  nodeX: number | undefined;
+  nodeY: number | undefined;
+  nodeZ: number | undefined;
+  sessionId: number | undefined;
+  head: boolean;
+  rank: number;
+  width: number;
+  invite: boolean;
+  teammate: boolean;
+  online: boolean;
+  humanScaleX: number;
+  near: boolean;
+  gold: boolean;
+  ringed: boolean;
+  cityRing: boolean;
+  className: string;
+  text: string;
+  datasetCircuit: string | undefined;
+  datasetTie: string | undefined;
+  datasetSign: string | undefined;
+  overflow: string;
+  opacity: string;
+  transition: string;
+  transform: string;
+  shown: boolean;
+  leftAtMs: number | undefined;
+}
+
+export interface CircuitNamesSnapshot {
+  camera: CircuitCameraSnapshot;
+  width: number;
+  height: number;
+  zoneTop: number;
+  zoneBottom: number;
+  hover: string | null;
+  chosen: string | null;
+  sheetSession: number | null;
+  meId: string | null;
+  light: boolean;
+  lang: string;
+  circuitAsked: string | null;
+  circuitChoseAt: number | undefined;
+  circuitLeftId: number;
+  circuitNear: boolean;
+  plates: readonly CircuitPlateSnapshot[];
+  towers: readonly CircuitTowerSnapshot[];
+  pending: readonly CircuitPendingSnapshot[];
+}
+
+export interface CircuitNamesCache {
+  snapshot: CircuitNamesSnapshot;
+  nextDueMs: number | null;
+  computedAtMs: number;
+}
+
+export interface CircuitFreeName {
+  id: string;
+  box: Box;
+  shown: boolean;
+}
+
+function sameNumber(a: number | undefined, b: number | undefined): boolean {
+  return a === b || (a !== a && b !== b);
+}
+
+function sameMatrix(a: CircuitMatrixSnapshot, b: CircuitMatrixSnapshot): boolean {
+  if (a.id !== b.id) return false;
+  if (a.elements === b.elements) return true;
+  if (!a.elements || !b.elements || a.elements.length !== b.elements.length) return false;
+  for (let i = 0; i < a.elements.length; i++) {
+    if (!sameNumber(a.elements[i], b.elements[i])) return false;
+  }
+  return true;
+}
+
+function sameCamera(a: CircuitCameraSnapshot, b: CircuitCameraSnapshot): boolean {
+  return a.id === b.id
+    && sameNumber(a.fov, b.fov)
+    && sameNumber(a.x, b.x)
+    && sameNumber(a.y, b.y)
+    && sameNumber(a.z, b.z)
+    && sameMatrix(a.matrixWorldInverse, b.matrixWorldInverse)
+    && sameMatrix(a.projectionMatrix, b.projectionMatrix);
+}
+
+function samePlates(a: readonly CircuitPlateSnapshot[], b: readonly CircuitPlateSnapshot[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i], y = b[i];
+    if (!sameNumber(x.g, y.g) || !sameNumber(x.d, y.d) || !sameNumber(x.h2, y.h2) || !sameNumber(x.b, y.b)) return false;
+  }
+  return true;
+}
+
+function sameTowers(a: readonly CircuitTowerSnapshot[], b: readonly CircuitTowerSnapshot[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i], y = b[i];
+    if (
+      x.id !== y.id
+      || x.hasSess !== y.hasSess
+      || x.sessState !== y.sessState
+      || x.agentType !== y.agentType
+      || x.sceneState !== y.sceneState
+      || !sameNumber(x.x, y.x)
+      || !sameNumber(x.y, y.y)
+      || !sameNumber(x.z, y.z)
+      || x.lit !== y.lit
+      || !sameNumber(x.width, y.width)
+      || x.head !== y.head
+      || !sameNumber(x.rank, y.rank)
+      || x.visible !== y.visible
+      || x.dim !== y.dim
+      || x.signId !== y.signId
+      || x.motionSign !== y.motionSign
+    ) return false;
+  }
+  return true;
+}
+
+function samePending(a: readonly CircuitPendingSnapshot[], b: readonly CircuitPendingSnapshot[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i], y = b[i];
+    if (
+      x.key !== y.key
+      || x.elId !== y.elId
+      || x.hum !== y.hum
+      || !sameNumber(x.nx, y.nx)
+      || !sameNumber(x.ny, y.ny)
+      || !sameNumber(x.y, y.y)
+      || x.hasNode !== y.hasNode
+      || !sameNumber(x.nodeX, y.nodeX)
+      || !sameNumber(x.nodeY, y.nodeY)
+      || !sameNumber(x.nodeZ, y.nodeZ)
+      || !sameNumber(x.sessionId, y.sessionId)
+      || x.head !== y.head
+      || !sameNumber(x.rank, y.rank)
+      || !sameNumber(x.width, y.width)
+      || x.invite !== y.invite
+      || x.teammate !== y.teammate
+      || x.online !== y.online
+      || !sameNumber(x.humanScaleX, y.humanScaleX)
+      || x.near !== y.near
+      || x.gold !== y.gold
+      || x.ringed !== y.ringed
+      || x.cityRing !== y.cityRing
+      || x.className !== y.className
+      || x.text !== y.text
+      || x.datasetCircuit !== y.datasetCircuit
+      || x.datasetTie !== y.datasetTie
+      || x.datasetSign !== y.datasetSign
+      || x.overflow !== y.overflow
+      || x.opacity !== y.opacity
+      || x.transition !== y.transition
+      || x.transform !== y.transform
+      || x.shown !== y.shown
+      || !sameNumber(x.leftAtMs, y.leftAtMs)
+    ) return false;
+  }
+  return true;
+}
+
+export function circuitNamesSnapshotsEqual(a: CircuitNamesSnapshot, b: CircuitNamesSnapshot): boolean {
+  return sameCamera(a.camera, b.camera)
+    && sameNumber(a.width, b.width)
+    && sameNumber(a.height, b.height)
+    && sameNumber(a.zoneTop, b.zoneTop)
+    && sameNumber(a.zoneBottom, b.zoneBottom)
+    && a.hover === b.hover
+    && a.chosen === b.chosen
+    && a.sheetSession === b.sheetSession
+    && a.meId === b.meId
+    && a.light === b.light
+    && a.lang === b.lang
+    && a.circuitAsked === b.circuitAsked
+    && sameNumber(a.circuitChoseAt, b.circuitChoseAt)
+    && a.circuitLeftId === b.circuitLeftId
+    && a.circuitNear === b.circuitNear
+    && samePlates(a.plates, b.plates)
+    && sameTowers(a.towers, b.towers)
+    && samePending(a.pending, b.pending);
+}
+
+export function circuitNamesCacheHit(
+  cache: CircuitNamesCache | null | undefined,
+  next: CircuitNamesSnapshot,
+  nowMs: number,
+): boolean {
+  if (!cache) return false;
+  if (nowMs < cache.computedAtMs) return false;
+  if (cache.nextDueMs !== null && nowMs >= cache.nextDueMs) return false;
+  return circuitNamesSnapshotsEqual(cache.snapshot, next);
+}
+
+export function nextCircuitNamesDueMs({
+  free,
+  leftAt,
+  choseAtMs,
+  choseNow,
+  nowMs,
+  chooseMs,
+  returnWaitMs = NAME_RETURN_WAIT_MS,
+  gapPx = NAME_GAP_PX,
+}: {
+  free: readonly CircuitFreeName[];
+  leftAt: Record<string, number>;
+  choseAtMs: number;
+  choseNow: boolean;
+  nowMs: number;
+  chooseMs: number;
+  returnWaitMs?: number;
+  gapPx?: number;
+}): number | null {
+  let earliest: number | null = null;
+  const chooseDue = choseAtMs + chooseMs;
+  const pushDue = (t: number) => {
+    if (earliest === null || t < earliest) earliest = t;
+  };
+  for (const item of free) {
+    if (item.shown) continue;
+    const left = leftAt[item.id];
+    const returnDue = left != null ? left + returnWaitMs : null;
+    if (returnDue !== null && returnDue > nowMs) pushDue(Math.max(chooseDue, returnDue));
+    else if (!choseNow) pushDue(chooseDue);
+  }
+  if (!choseNow && (earliest === null || chooseDue < earliest)) {
+    const shownBoxes: Box[] = [];
+    for (const item of free) {
+      if (!item.shown) continue;
+      const left = leftAt[item.id];
+      if (left != null && left + returnWaitMs > chooseDue) {
+        pushDue(chooseDue);
+        break;
+      }
+      if (shownBoxes.some((b) => boxesOverlap(b, item.box, gapPx))) {
+        pushDue(chooseDue);
+        break;
+      }
+      shownBoxes.push(item.box);
+    }
+  }
+  return earliest;
 }
