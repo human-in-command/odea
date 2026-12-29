@@ -320,7 +320,7 @@ test('quick reply button dispatches odea:repondre-message and targets the agent 
       for (const c of n.children || []) collectText(c);
     };
     collectText(bannerText);
-    assert.match(allText.join('\n'), /Replying to s1a2b \(#42\)/, 'reply banner shows Replying to s1a2b (#42)');
+    assert.match(allText.join('\n'), /Replying to @s1a2b \(#42\)/, 'reply banner shows Replying to @s1a2b (#42)');
 
     const targetSelect = composerZone.querySelector('.pt-for-sel');
     assert.ok(targetSelect, 'target selector rendered');

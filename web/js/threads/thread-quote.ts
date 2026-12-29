@@ -147,7 +147,7 @@ function replyText(r: PendingReply) {
       tp('fil.reply_to_n', { n: r.message_id }), h('q', { text: excerpt(r.citation) }));
   }
   return h('span', { class: 'cmp-answer-t cmp-quote', title: r.preview || `#${r.message_id}` },
-    tp('fil.reply_to_agent', { nom: r.author || `#${r.message_id}`, n: r.message_id }),
+    tp('fil.reply_to_agent', { nom: r.author ? (r.author.startsWith('@') ? r.author : `@${r.author}`) : `#${r.message_id}`, n: r.message_id }),
     r.preview ? h('span', { class: 'cmp-reply-preview', text: ` — ${r.preview}` }) : null);
 }
 

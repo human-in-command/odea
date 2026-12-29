@@ -147,6 +147,7 @@ test('quoted human (.msg-reply-who) keeps .humain class and does not inherit age
   const whoHuman = findAll(agentReplyToHuman, (n) => n.classList?.contains('msg-reply-who'))[0];
   assert.ok(whoHuman, 'quoted human renders .msg-reply-who');
   assert.ok(whoHuman.classList.contains('humain'), 'quoted human has .humain class');
+  assert.equal(whoHuman.textContent, '@Louis', 'quoted human name is prefixed with @');
   assert.equal(whoHuman.style.cssText, '', 'quoted human has no --sess inline style');
 
   const agentReplyToAgent = messageEl({
