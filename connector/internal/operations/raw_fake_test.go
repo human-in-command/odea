@@ -1,6 +1,10 @@
 package operations
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/connector/internal/pyjson"
+)
 
 // rawOf serves a fake Call as the route's bytes.
 func rawOf(call Call) RawCall {
@@ -11,4 +15,16 @@ func rawOf(call Call) RawCall {
 		}
 		return json.Marshal(reply)
 	}
+}
+
+func asBody(sent any) *pyjson.Object {
+	data, err := json.Marshal(sent)
+	if err != nil {
+		return nil
+	}
+	loaded, err := pyjson.Load(data)
+	if err != nil {
+		return nil
+	}
+	return pyjson.Obj(loaded)
 }

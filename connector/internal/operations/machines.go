@@ -51,8 +51,7 @@ func decodeMachineSystem(raw json.RawMessage) *apiv3.MachineSystem {
 }
 
 func (g *Operations) machines(a A, _ *string) (Output, error) {
-	var resp apiv3.MachinesOverviewResponse
-	raw, err := g.getRuntime("/api/v3/machines", &resp)
+	resp, raw, err := answeredRuntime[apiv3.MachinesOverviewResponse](g, "GET", "/api/v3/machines", nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -65,9 +64,9 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 	var served *apiv3.OnboardingVersions
 	servedOnRequest := false
 	items := resp.Machines
-	rawListField, _ := rawObjectField(rawBytesOf(raw), "machines")
+	rawListField, _ := rawObjectField(raw, "machines")
 	if len(items) == 0 {
-		if legacyItems, ok := rawObjectField(rawBytesOf(raw), "items"); ok {
+		if legacyItems, ok := rawObjectField(raw, "items"); ok {
 			_ = decodeRuntimeJSON(legacyItems, &items)
 			rawListField = legacyItems
 		}
@@ -92,9 +91,9 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 			currentState = "no connector"
 		}
 		if !servedOnRequest {
-			if r, svErr := g.call("GET", "/api/v3/onboarding/agora/versions", nil); svErr == nil && isJSONObjectRaw(rawBytesOf(r)) {
+			if answer, svErr := g.raw("GET", "/api/v3/onboarding/agora/versions", nil); svErr == nil && isJSONObjectRaw(answer) {
 				var sv apiv3.OnboardingVersions
-				decodeOnboardingVersionsRaw(rawBytesOf(r), &sv)
+				decodeOnboardingVersionsRaw(answer, &sv)
 				served = &sv
 			}
 			servedOnRequest = true
@@ -174,12 +173,11 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 	if !a.Bool("machine") {
 		return g.launchOffers(a, &body, body.Brief != "")
 	}
-	var resp apiv3.LaunchResult
-	raw, err := g.sendRuntime("POST", path, body, &resp)
+	resp, raw, err := answeredRuntime[apiv3.LaunchResult](g, "POST", path, body)
 	if err != nil {
 		return Output{}, err
 	}
-	return Output{Text: formatSpawnOutput(a, &resp, rawBytesOf(raw), fresh, hasOutputSchema), Raw: raw}, nil
+	return Output{Text: formatSpawnOutput(a, &resp, raw, fresh, hasOutputSchema), Raw: raw}, nil
 }
 
 func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string, bool, error) {
@@ -209,9 +207,9 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 	}
 	path := "/api/v3/threads/" + a.String("thread") + "/sessions"
 	if fresh {
-		nf := &newThreadBody{Subject: a.Any("new_thread")}
+		nf := &newThreadBody{Subject: a.String("new_thread")}
 		if a.Bool("goal") {
-			nf.Goal = a.Any("goal")
+			nf.Goal = a.String("goal")
 		}
 		body.NewThread = nf
 		if hasOutputSchema {
@@ -220,7 +218,7 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 			path = "/api/v3/sessions/launch"
 		}
 	} else if hasOutputSchema {
-		body.ThreadID = a.Any("thread")
+		body.ThreadID, _ = a.Int64("thread")
 		path = "/api/v3/sessions/spawn"
 	}
 	return path, hasOutputSchema, nil
@@ -229,23 +227,26 @@ func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string,
 func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, string, bool, error) {
 	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
 	body := launchRequestBody{
-		Machine:          a.Any("machine"),
-		Role:             a.Any("role"),
+		Machine:          a.String("machine"),
 		Confirm:          confirm,
 		ConfirmExhausted: confirmExhausted,
 		ConfirmRunning:   confirmRunning,
 	}
+	if a.Has("role") {
+		role := a.String("role")
+		body.Role = &role
+	}
 	if a.Bool("tool") {
-		body.Tool = a.Any("tool")
+		body.Tool = a.String("tool")
 	}
 	if a.Bool("level") {
-		body.Level = a.Any("level")
+		body.Level = a.String("level")
 	}
 	if a.Bool("repo") {
-		body.Repository = a.Any("repo")
+		body.Repository = a.String("repo")
 	}
 	if a.Bool("folder") {
-		body.Folder = a.Any("folder")
+		body.Folder = a.String("folder")
 	}
 	// The model, checked by Odea against what the machine declares (no more
 	// mode). The model leaves as soon as it is given, `--model ""` included
@@ -255,16 +256,16 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 		body.Model = &m
 	}
 	if a.Bool("effort") {
-		body.Reasoning = a.Any("effort")
+		body.Reasoning = a.String("effort")
 	}
 	if a.Bool("isolation") {
-		body.Isolation = a.Any("isolation")
+		body.Isolation = a.String("isolation")
 	}
 	if a.Bool("approved_by") {
-		body.ApprovedBy = a.Any("approved_by")
+		body.ApprovedBy, _ = a.Int64("approved_by")
 	}
 	if a.Bool("because") {
-		body.Because = a.Any("because")
+		body.Because = a.String("because")
 	}
 	if text != nil && trimPySpace(*text) != "" {
 		body.Brief = *text
@@ -449,24 +450,22 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 		return Output{}, usage("a session or --action (one of the two)", "a declared session: odea terminate <session>; a never-declared spawn: odea terminate --action <spawn action #>")
 	}
 	if a.Bool("action") {
-		var resp apiv3.TerminateLaunchActionResponse
-		raw, err := g.sendRuntime("POST", "/api/v3/actions/"+a.String("action")+"/terminate", nil, &resp)
+		resp, raw, err := answeredRuntime[apiv3.TerminateLaunchActionResponse](g, "POST", "/api/v3/actions/"+a.String("action")+"/terminate", nil)
 		if err != nil {
 			return Output{}, err
 		}
-		id, state := terminateIDAndState(resp.Action, rawBytesOf(raw))
+		id, state := terminateIDAndState(resp.Action, raw)
 		return Output{Text: "ok stop of spawn action " + a.String("action") + " requested (action " + id + ", " +
 			state + ")", Raw: raw}, nil
 	}
 	// `session` can be a role (spaces, accents) — a path segment, not a
 	// query string: `url.PathEscape`, not `QueryEscape` (`Q`, format.go),
 	// which would encode the space as `+`.
-	var resp apiv3.TerminateSessionResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/terminate", nil, &resp)
+	resp, raw, err := answeredRuntime[apiv3.TerminateSessionResponse](g, "POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/terminate", nil)
 	if err != nil {
 		return Output{}, err
 	}
-	id, state := terminateIDAndState(resp.Action, rawBytesOf(raw))
+	id, state := terminateIDAndState(resp.Action, raw)
 	return Output{Text: "ok termination of session " + a.String("session") + " requested (action " + id + ", " +
 		state + ")", Raw: raw}, nil
 }
@@ -502,23 +501,23 @@ func HandoffBody(a A) *handoffRequestBody {
 		ConfirmRunning:   confirmRunning,
 	}
 	if a.Bool("reason") {
-		body.Reason = a.Any("reason")
+		body.Reason = a.String("reason")
 	}
 	if a.Bool("tool") {
-		body.Tool = a.Any("tool")
+		body.Tool = a.String("tool")
 	}
 	if a.Any("model") != nil {
 		m := a.String("model")
 		body.Model = &m
 	}
 	if a.Bool("effort") {
-		body.Reasoning = a.Any("effort")
+		body.Reasoning = a.String("effort")
 	}
 	if a.Bool("level") {
-		body.Level = a.Any("level")
+		body.Level = a.String("level")
 	}
 	if a.Bool("approved_by") {
-		body.ApprovedBy = a.Any("approved_by")
+		body.ApprovedBy, _ = a.Int64("approved_by")
 	}
 	return body
 }
@@ -529,8 +528,7 @@ func (g *Operations) handoff(a A, _ *string) (Output, error) {
 	if c := HandoffBody(a); c != nil {
 		body = c
 	}
-	var resp apiv3.HandoffRequestResponse
-	raw, err := g.sendRuntime("POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/handoffs", body, &resp)
+	resp, raw, err := answeredRuntime[apiv3.HandoffRequestResponse](g, "POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/handoffs", body)
 	if err != nil {
 		return Output{}, err
 	}

@@ -27,6 +27,7 @@ func responses(rs ...any) (*Operations, *[]recordedCall) {
 		}
 		return r, nil
 	})}
+	g.raw = rawOf(g.call)
 	return g, seenSet
 }
 

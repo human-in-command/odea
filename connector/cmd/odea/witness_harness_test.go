@@ -18,6 +18,7 @@ import (
 type witness struct {
 	status       int
 	answer, sent string
+	routes       map[string]string
 	run          func(command, args, body string, asJSON bool) string
 }
 
@@ -31,6 +32,8 @@ func newWitness(t *testing.T) *witness {
 		code, answer := odea.status, odea.answer
 		if request.URL.Path == "/api/v3/connector/sessions" {
 			code, answer = 200, `{"sessions":[{"session_id":7,"code":"ab2cd","handle":"pal@host","agent_type":"claude-code"}]}`
+		} else if routed, found := odea.routes[request.URL.Path]; found {
+			code, answer = 200, routed
 		} else {
 			odea.sent = request.Method + " " + request.URL.RequestURI()
 			if request.Body != nil {

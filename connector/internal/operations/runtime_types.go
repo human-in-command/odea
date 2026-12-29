@@ -215,41 +215,41 @@ func (m *orderedMap[T]) UnmarshalJSON(data []byte) error {
 // -- machines, spawn, terminate, handoff --
 
 type launchRequestBody struct {
-	Machine          any             `json:"machine"`
-	Tool             any             `json:"tool,omitempty"`
-	Role             any             `json:"role"`
-	Level            any             `json:"level,omitempty"`
-	Repository       any             `json:"repository,omitempty"`
-	Folder           any             `json:"folder,omitempty"`
+	Machine          string          `json:"machine"`
+	Tool             string          `json:"tool,omitempty"`
+	Role             *string         `json:"role"`
+	Level            string          `json:"level,omitempty"`
+	Repository       string          `json:"repository,omitempty"`
+	Folder           string          `json:"folder,omitempty"`
 	Model            *string         `json:"model,omitempty"`
-	Reasoning        any             `json:"reasoning,omitempty"`
-	Isolation        any             `json:"isolation,omitempty"`
+	Reasoning        string          `json:"reasoning,omitempty"`
+	Isolation        string          `json:"isolation,omitempty"`
 	Confirm          bool            `json:"confirm,omitempty"`
 	ConfirmExhausted bool            `json:"confirm_exhausted,omitempty"`
 	ConfirmRunning   bool            `json:"confirm_running,omitempty"`
-	ApprovedBy       any             `json:"approved_by,omitempty"`
-	Because          any             `json:"because,omitempty"`
+	ApprovedBy       int64           `json:"approved_by,omitempty"`
+	Because          string          `json:"because,omitempty"`
 	DocIDs           []int64         `json:"doc_ids,omitempty"`
 	DocReadonly      bool            `json:"doc_readonly,omitempty"`
 	Brief            string          `json:"brief,omitempty"`
 	OutputSchema     json.RawMessage `json:"output_schema,omitempty"`
 	NewThread        *newThreadBody  `json:"new_thread,omitempty"`
-	ThreadID         any             `json:"thread_id,omitempty"`
+	ThreadID         int64           `json:"thread_id,omitempty"`
 }
 
 type newThreadBody struct {
-	Subject any `json:"subject"`
-	Goal    any `json:"goal,omitempty"`
+	Subject string `json:"subject"`
+	Goal    string `json:"goal,omitempty"`
 }
 
 type handoffRequestBody struct {
-	Reason           any     `json:"reason,omitempty"`
-	Tool             any     `json:"tool,omitempty"`
+	Reason           string  `json:"reason,omitempty"`
+	Tool             string  `json:"tool,omitempty"`
 	Model            *string `json:"model,omitempty"`
-	Reasoning        any     `json:"reasoning,omitempty"`
-	Level            any     `json:"level,omitempty"`
+	Reasoning        string  `json:"reasoning,omitempty"`
+	Level            string  `json:"level,omitempty"`
 	Confirm          bool    `json:"confirm,omitempty"`
 	ConfirmExhausted bool    `json:"confirm_exhausted,omitempty"`
 	ConfirmRunning   bool    `json:"confirm_running,omitempty"`
-	ApprovedBy       any     `json:"approved_by,omitempty"`
+	ApprovedBy       int64   `json:"approved_by,omitempty"`
 }

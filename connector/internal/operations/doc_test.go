@@ -104,6 +104,13 @@ func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *
 			}
 			return newClient("").Do(m, path, body, sess)
 		},
+		APIRaw: func(alias, m, path string, body any, session int64) (json.RawMessage, error) {
+			sess := ""
+			if session != 0 {
+				sess = fmt.Sprint(session)
+			}
+			return newClient(alias).Raw(m, path, body, sess)
+		},
 		APIWithAlias: func(alias, m, path string, body any, session int64) (any, error) {
 			sess := ""
 			if session != 0 {

@@ -21,6 +21,7 @@ func TestTerminateEscapesPath(t *testing.T) {
 		path = c
 		return nil, nil
 	})}
+	g.raw = rawOf(g.call)
 	if _, err := g.finish(A{"session": grammar.Str("essai lancement 307")}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +52,7 @@ func TestTerminateByAction(t *testing.T) {
 		calls++
 		return pyjson.O("action", pyjson.O("id", int64(140), "state", "requested"), "action_id", int64(140)), nil
 	})}
+	g.raw = rawOf(g.call)
 	s, err := g.finish(A{"action": grammar.Int64(135)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -87,9 +89,10 @@ func TestTerminateByAction(t *testing.T) {
 func TestLaunchModelWithoutMode(t *testing.T) {
 	var body *pyjson.Object
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
-		body, _ = x.(*pyjson.Object)
+		body = asBody(x)
 		return v3fake.Spawn(9), nil
 	})}
+	g.raw = rawOf(g.call)
 	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("r"),
 		"model": grammar.Str("gpt-5.3-codex")}
 	if _, err := g.launch(a, nil); err != nil {
@@ -114,6 +117,7 @@ func TestLaunchQuotesBrief(t *testing.T) {
 	thread, brief812 := int64(3), int64(812)
 	rendered.ThreadID, rendered.BriefMessageID = &thread, &brief812
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) { return rendered, nil })}
+	g.raw = rawOf(g.call)
 	a := A{"thread": grammar.Int64(3), "machine": grammar.Str("host"), "tool": grammar.Str("claude-code"), "repo": grammar.Str("ws"), "role": grammar.Str("r")}
 	brief := "Relis le diff."
 	s, err := g.launch(a, &brief)
@@ -142,13 +146,14 @@ func TestLaunchNewThread(t *testing.T) {
 	calls := 0
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
 		method, path = m, c
-		body, _ = x.(*pyjson.Object)
+		body = asBody(x)
 		calls++
 		reply := v3fake.Spawn(9)
 		thread := int64(42)
 		reply.ThreadID = &thread
 		return reply, nil
 	})}
+	g.raw = rawOf(g.call)
 	a := A{"machine": grammar.Str("host"), "tool": grammar.Str("cursor-agent"), "repo": grammar.Str("ws"), "role": grammar.Str("Lot 602"),
 		"new_thread": grammar.Str("Lot 602"), "goal": grammar.Str("le fil du lot")}
 	s, err := g.launch(a, nil)
@@ -213,6 +218,7 @@ func TestMachinesModelWithoutModel(t *testing.T) {
 		}
 		return v, nil
 	})}
+	g.raw = rawOf(g.call)
 	s, err := g.machines(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -256,6 +262,7 @@ func TestMachinesModelCatalog(t *testing.T) {
 		}
 		return v3fake.Unserved(v, "cost", "benchmark", "description"), nil
 	})}
+	g.raw = rawOf(g.call)
 	s, err := g.machines(A{"models": grammar.Bool(true)}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -315,6 +322,7 @@ func TestLateMachines(t *testing.T) {
 			}
 			return p, nil
 		})}
+		g.raw = rawOf(g.call)
 		s, err := g.machines(A{}, nil)
 		if err != nil {
 			t.Fatalf("%s : %v", c.name, err)
@@ -405,9 +413,10 @@ func TestLaunchEmptyModelIsSent(t *testing.T) {
 	}
 	var body *pyjson.Object
 	g := &Operations{call: v3fake.Call(t, func(m, c string, x any) (any, error) {
-		body, _ = x.(*pyjson.Object)
+		body = asBody(x)
 		return v3fake.Spawn(9), nil
 	})}
+	g.raw = rawOf(g.call)
 	base := []string{"lancer", "3", "--poste", "host", "--outil", "zcode", "--depot", "ws", "--role", "r"}
 	for _, cases := range []struct {
 		name   string

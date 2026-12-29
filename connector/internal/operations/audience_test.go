@@ -29,8 +29,8 @@ func sentBody(t *testing.T, seenSet *[]recordedCall) *pyjson.Object {
 	if len(*seenSet) != 1 {
 		t.Fatalf("appels : %+v", *seenSet)
 	}
-	c, ok := (*seenSet)[0].body.(*pyjson.Object)
-	if !ok {
+	c := asBody((*seenSet)[0].body)
+	if c == nil {
 		t.Fatalf("corps : %#v", (*seenSet)[0].body)
 	}
 	return c

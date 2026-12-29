@@ -21,20 +21,23 @@ func (g *Operations) launchOffers(a A, body *launchRequestBody, brief bool) (Out
 		model = *body.Model
 	}
 	tool := body.Tool
-	if s, ok := tool.(string); ok && strings.EqualFold(s, "auto") {
-		tool = nil
+	if strings.EqualFold(tool, "auto") {
+		tool = ""
+	}
+	var approvedBy any
+	if body.ApprovedBy != 0 {
+		approvedBy = body.ApprovedBy
 	}
 	var thread any
 	if !a.Bool("new_thread") {
 		thread = a.Any("thread")
 	}
-	var resp apiv3.LaunchOffersResponse
-	raw, err := g.getRuntime("/api/v3/sessions/spawn/offers"+Q(
-		Param{"thread_id", thread}, Param{"project", body.Repository}, Param{"folder", body.Folder},
-		Param{"tool", tool}, Param{"model", nonEmpty(model)}, Param{"level", body.Level},
-		Param{"effort", body.Reasoning}, Param{"isolation", body.Isolation},
-		Param{"because", body.Because}, Param{"approved_by", body.ApprovedBy},
-	), &resp)
+	resp, raw, err := answeredRuntime[apiv3.LaunchOffersResponse](g, "GET", "/api/v3/sessions/spawn/offers"+Q(
+		Param{"thread_id", thread}, Param{"project", nonEmpty(body.Repository)}, Param{"folder", nonEmpty(body.Folder)},
+		Param{"tool", nonEmpty(tool)}, Param{"model", nonEmpty(model)}, Param{"level", nonEmpty(body.Level)},
+		Param{"effort", nonEmpty(body.Reasoning)}, Param{"isolation", nonEmpty(body.Isolation)},
+		Param{"because", nonEmpty(body.Because)}, Param{"approved_by", approvedBy},
+	), nil)
 	if err != nil {
 		// A server without the route answers a 404 that is not an Odea refusal.
 		var refusal *api.Refusal

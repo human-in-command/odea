@@ -27,7 +27,7 @@ func TestHandoffModelEffort(t *testing.T) {
 		t.Fatalf("corps : %+v", c)
 	}
 	r, _ = g.Parse([]string{"handoff", "2643", "--outil", "gemini"})
-	if c := HandoffBody(A(r.Args)); c == nil || c.Tool != "gemini" || c.Model != nil || c.Reasoning != nil {
+	if c := HandoffBody(A(r.Args)); c == nil || c.Tool != "gemini" || c.Model != nil || c.Reasoning != "" {
 		t.Fatalf("--outil seul : %+v", c)
 	}
 	r, _ = g.Parse([]string{"handoff", "2643", "--effort", "low"})
@@ -35,7 +35,7 @@ func TestHandoffModelEffort(t *testing.T) {
 		t.Fatalf("--effort seul : %+v", c)
 	}
 	r, _ = g.Parse([]string{"handoff", "2643", "--modele", ""})
-	if c := HandoffBody(A(r.Args)); c == nil || c.Model == nil || *c.Model != "" || c.Reasoning != nil {
+	if c := HandoffBody(A(r.Args)); c == nil || c.Model == nil || *c.Model != "" || c.Reasoning != "" {
 		t.Fatalf("--modele \"\" : %+v", c)
 	}
 	r, _ = g.Parse([]string{"handoff", "2643"})
@@ -108,7 +108,7 @@ func TestHandoffLevelOption(t *testing.T) {
 		t.Fatalf("parse --level advanced: %v", err)
 	}
 	c := HandoffBody(A(r.Args))
-	if c == nil || c.Level != "advanced" || c.Tool != nil || c.Model != nil {
+	if c == nil || c.Level != "advanced" || c.Tool != "" || c.Model != nil {
 		t.Fatalf("body for --level advanced: %+v", c)
 	}
 
