@@ -406,14 +406,18 @@ func (r *OrchestrationRepo) GetSessionAutoHandoffGuard(ctx context.Context, sess
 }
 
 func (r *OrchestrationRepo) InsertSessionBreadcrumb(ctx context.Context, toAgent int64, toSession *int64, kind, line string, now time.Time) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	line = domain.TruncateBreadcrumbLine(line)
+	storedLine, keyID, err := r.crypto.sealBreadcrumbLine(ctx, querier, toAgent, nil, line)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err := q.QueryRow(ctx, `
-		INSERT INTO breadcrumbs (to_agent, to_session, kind, line, created_at)
-		VALUES ($1, $2, $3, $4, $5)
+	err = querier.QueryRow(ctx, `
+		INSERT INTO breadcrumbs (to_agent, to_session, kind, line, created_at, content_key_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id
-	`, toAgent, toSession, kind, line, now).Scan(&id)
+	`, toAgent, toSession, kind, storedLine, now, keyID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert session breadcrumb: %w", err)
 	}

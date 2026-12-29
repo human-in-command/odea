@@ -99,3 +99,150 @@ func TestContentCryptoSealAndReadThreadFields(t *testing.T) {
 		t.Fatalf("empty optional fields must stay nil: %+v", minimal)
 	}
 }
+
+func TestContentCryptoSealAndReadSatelliteFields(t *testing.T) {
+	t.Parallel()
+
+	keyV1 := strings.Repeat("e5", 32)
+	keyV2 := strings.Repeat("f6", 32)
+	wrongKey := strings.Repeat("19", 32)
+	ringV1, err := domain.NewSecretKeyRingFromHex("v1", keyV1)
+	if err != nil {
+		t.Fatalf("ringV1: %v", err)
+	}
+	ringV2, err := domain.NewSecretKeyRingFromHex("v2", keyV2)
+	if err != nil {
+		t.Fatalf("ringV2: %v", err)
+	}
+	if err := ringV2.AddFormerKeys("v1:" + keyV1); err != nil {
+		t.Fatalf("AddFormerKeys: %v", err)
+	}
+	wrongRing, err := domain.NewSecretKeyRingFromHex("v3", wrongKey)
+	if err != nil {
+		t.Fatalf("wrongRing: %v", err)
+	}
+
+	var (
+		off   contentCrypto
+		onV1  contentCrypto
+		onV2  contentCrypto
+		wrong contentCrypto
+	)
+	off.configure(domain.ContentEncryptionOff, ringV1)
+	onV1.configure(domain.ContentEncryptionOn, ringV1)
+	onV2.configure(domain.ContentEncryptionOn, ringV2)
+	wrong.configure(domain.ContentEncryptionOn, wrongRing)
+
+	ownerID := int64(55)
+	threadID := int64(88)
+
+	sealedDec, err := onV1.sealDecisionFields(threadID, &ownerID, nil, "CobaltDecisionMarker")
+	if err != nil {
+		t.Fatalf("sealDecisionFields: %v", err)
+	}
+	if sealedDec.keyID == nil || *sealedDec.keyID != "v1" || len(sealedDec.searchMarks) == 0 {
+		t.Fatalf("unexpected sealed decision: %+v", sealedDec)
+	}
+	if strings.Contains(sealedDec.text, "CobaltDecisionMarker") {
+		t.Fatalf("decision ciphertext leaked plaintext: %q", sealedDec.text)
+	}
+	gotDec, err := onV2.readContentText(domain.ThreadContentScope("decisions", "text", threadID), sealedDec.keyID, sealedDec.text)
+	if err != nil || gotDec != "CobaltDecisionMarker" {
+		t.Fatalf("read decision = (%q, %v)", gotDec, err)
+	}
+	if _, err := wrong.readContentText(domain.ThreadContentScope("decisions", "text", threadID), sealedDec.keyID, sealedDec.text); err == nil {
+		t.Fatal("expected error with wrong key on decision")
+	}
+
+	resText := "DoneResultMarker"
+	ansText := "HumanAnswerMarker"
+	sealedRS, err := onV1.sealRequestStatusFields(threadID, &resText, &ansText)
+	if err != nil {
+		t.Fatalf("sealRequestStatusFields: %v", err)
+	}
+	if sealedRS.keyID == nil || *sealedRS.keyID != "v1" {
+		t.Fatalf("request status keyID = %v", sealedRS.keyID)
+	}
+	if strings.Contains(derefText(sealedRS.result), resText) || strings.Contains(derefText(sealedRS.answerText), ansText) {
+		t.Fatalf("request status leaked plaintext: %+v", sealedRS)
+	}
+	gotRes, err := onV2.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), sealedRS.keyID, sealedRS.result)
+	if err != nil || gotRes != resText {
+		t.Fatalf("read result = (%q, %v)", gotRes, err)
+	}
+	gotAns, err := onV2.readOptionalContentText(domain.ThreadContentScope("request_statuses", "answer_text", threadID), sealedRS.keyID, sealedRS.answerText)
+	if err != nil || gotAns != ansText {
+		t.Fatalf("read answer_text = (%q, %v)", gotAns, err)
+	}
+	if _, err := wrong.readOptionalContentText(domain.ThreadContentScope("request_statuses", "answer_text", threadID), sealedRS.keyID, sealedRS.answerText); err == nil {
+		t.Fatal("expected error with wrong key on request_statuses.answer_text")
+	}
+	emptyRes := ""
+	emptySealedRS, err := onV1.sealRequestStatusFields(threadID, &emptyRes, nil)
+	if err != nil || emptySealedRS.result == nil || emptySealedRS.keyID == nil {
+		t.Fatalf("non-nil empty result must stay non-nil: %+v, err=%v", emptySealedRS, err)
+	}
+
+	threadScope, err := breadcrumbLineScope(&threadID, 0)
+	if err != nil {
+		t.Fatalf("thread breadcrumb scope: %v", err)
+	}
+	sealedThreadBC, threadBCKey, err := onV1.sealContentText(threadScope, "ThreadBreadcrumbMarker")
+	if err != nil {
+		t.Fatalf("seal thread breadcrumb: %v", err)
+	}
+	gotThreadBC, err := onV2.readBreadcrumbLine(&threadID, 0, threadBCKey, sealedThreadBC)
+	if err != nil || gotThreadBC != "ThreadBreadcrumbMarker" {
+		t.Fatalf("read thread breadcrumb = (%q, %v)", gotThreadBC, err)
+	}
+	if _, err := onV2.readBreadcrumbLine(nil, ownerID, threadBCKey, sealedThreadBC); err == nil {
+		t.Fatal("expected AAD mismatch when reading thread breadcrumb with owner scope")
+	}
+
+	ownerScope, err := breadcrumbLineScope(nil, ownerID)
+	if err != nil {
+		t.Fatalf("owner breadcrumb scope: %v", err)
+	}
+	sealedOwnerBC, ownerBCKey, err := onV1.sealContentText(ownerScope, "OwnerBreadcrumbMarker")
+	if err != nil {
+		t.Fatalf("seal owner breadcrumb: %v", err)
+	}
+	gotOwnerBC, err := onV2.readBreadcrumbLine(nil, ownerID, ownerBCKey, sealedOwnerBC)
+	if err != nil || gotOwnerBC != "OwnerBreadcrumbMarker" {
+		t.Fatalf("read owner breadcrumb = (%q, %v)", gotOwnerBC, err)
+	}
+	if _, err := wrong.readBreadcrumbLine(nil, ownerID, ownerBCKey, sealedOwnerBC); err == nil {
+		t.Fatal("expected wrong key error on owner breadcrumb")
+	}
+
+	reason := "WakeupEndReasonMarker"
+	sealedWk, err := onV1.sealWakeupFields(threadID, "WakeupBodyMarker", &reason)
+	if err != nil {
+		t.Fatalf("sealWakeupFields: %v", err)
+	}
+	if strings.Contains(sealedWk.body, "WakeupBodyMarker") || strings.Contains(derefText(sealedWk.endReason), reason) {
+		t.Fatalf("wakeup leaked plaintext: %+v", sealedWk)
+	}
+	gotBody, err := onV2.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), sealedWk.keyID, sealedWk.body)
+	if err != nil || gotBody != "WakeupBodyMarker" {
+		t.Fatalf("read wakeup body = (%q, %v)", gotBody, err)
+	}
+	gotReason, err := onV2.readOptionalContentText(domain.ThreadContentScope("wakeups", "end_reason", threadID), sealedWk.keyID, sealedWk.endReason)
+	if err != nil || gotReason != reason {
+		t.Fatalf("read wakeup end_reason = (%q, %v)", gotReason, err)
+	}
+
+	note := "PinNoteMarker"
+	sealedPin, pinKey, err := onV1.sealOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", threadID), &note)
+	if err != nil || pinKey == nil || strings.Contains(derefText(sealedPin), note) {
+		t.Fatalf("seal pin note = (%v, %v, %v)", sealedPin, pinKey, err)
+	}
+	gotPin, err := onV2.readOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", threadID), pinKey, sealedPin)
+	if err != nil || derefText(gotPin) != note {
+		t.Fatalf("read pin note = (%v, %v)", gotPin, err)
+	}
+	plainPin, plainPinKey, err := off.sealOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", threadID), &note)
+	if err != nil || plainPinKey != nil || derefText(plainPin) != note {
+		t.Fatalf("off pin note = (%v, %v, %v)", plainPin, plainPinKey, err)
+	}
+}

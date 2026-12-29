@@ -94,7 +94,7 @@ const forYouMainRequestSQL = `
 const forYouMainRequestRecipientSQL = `
 		SELECT 'request_recipient'::text AS section,
 		       row_number() OVER (ORDER BY rs.message_id ASC, rs.id ASC) AS ord,
-		       rs.message_id AS id1, rs.agent_id AS id2, 0::bigint AS id3, 0::bigint AS id4,
+		       rs.message_id AS id1, rs.agent_id AS id2, req_src.tid AS id3, 0::bigint AS id4,
 		       COALESCE(a.user_id, mach.owner_user_id) AS opt1,
 		       NULL::integer AS i1, NULL::integer AS i2, NULL::integer AS i3,
 		       FALSE AS b1, FALSE AS b2, FALSE AS b3, FALSE AS b4,
@@ -104,7 +104,7 @@ const forYouMainRequestRecipientSQL = `
 		       a.agent_type AS s3, rs.result AS s4, rs.answer_text AS s5,
 		       NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9,
 		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
-		       rs.answer_options AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1
+		       rs.answer_options AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, rs.content_key_id AS tk1
 		FROM for_you_requests req_src
 		JOIN request_statuses rs ON rs.message_id = req_src.mid
 		JOIN agents a ON a.id = rs.agent_id
@@ -463,7 +463,7 @@ func forYouOpenThreadCardsQuery() string {
 		WITH open_threads AS (
 			SELECT t.id, t.subject, t.content_key_id, t.state, t.last_activity_at, t.goal AS goal,
 			       COALESCE(t.last_message_id, 0) AS last_message_id,
-			       tp.kind AS pin_kind, tp.note AS pin_note, tp.pinned_at,
+			       tp.kind AS pin_kind, tp.note AS pin_note, tp.content_key_id AS pin_key_id, tp.pinned_at,
 			       t.scope,
 			       EXISTS (
 			           SELECT 1
@@ -488,17 +488,17 @@ func forYouOpenThreadCardsQuery() string {
 		       ot.me_participant AS b1,
 		       ot.last_activity_at AS ts1, ot.pinned_at AS ts2,
 		       ot.subject AS s1, ot.state AS s2, ot.goal AS s3, ot.pin_kind AS s4,
-		       ot.pin_note AS s5, ot.scope AS s6, ot.content_key_id AS s7, NULL::text AS s8, NULL::text AS s9
+		       ot.pin_note AS s5, ot.scope AS s6, ot.content_key_id AS s7, ot.pin_key_id AS s8, NULL::text AS s9
 		FROM open_threads ot
 		UNION ALL
 		SELECT 'wakeup'::text AS section, w.ord, w.thread_id AS tid, 0::bigint AS msg_id,
 		       0::bigint AS id1, 0::bigint AS id2, 0::bigint AS id3, 0::bigint AS id4,
 		       (w.interval_seconds IS NOT NULL OR w.days IS NOT NULL) AS b1,
 		       w.next_fire_at AS ts1, NULL::timestamptz AS ts2,
-		       w.body AS s1, NULL::text AS s2, NULL::text AS s3, NULL::text AS s4,
+		       w.body AS s1, w.content_key_id AS s2, NULL::text AS s3, NULL::text AS s4,
 		       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9
 		FROM (
-			SELECT DISTINCT ON (w.thread_id) ot.ord, w.thread_id, w.next_fire_at, w.body, w.interval_seconds, w.days
+			SELECT DISTINCT ON (w.thread_id) ot.ord, w.thread_id, w.next_fire_at, w.body, w.content_key_id, w.interval_seconds, w.days
 			FROM wakeups w
 			JOIN open_threads ot ON ot.id = w.thread_id
 			WHERE w.state = 'active' AND w.next_fire_at IS NOT NULL

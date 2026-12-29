@@ -376,23 +376,27 @@ func doneSessionChain(ctx context.Context, q Querier, sessionID int64) ([]domain
 
 // InsertDeckBreadcrumb stores a one-line signal for an agent (or one of its sessions).
 func (r *ContentRepo) InsertDeckBreadcrumb(ctx context.Context, toAgent int64, toSession *int64, threadID int64, fromAgent int64, line string, now time.Time) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	if len(line) > domain.BreadcrumbLineMax {
 		line = line[:domain.BreadcrumbLineMax]
 		for len(line) > 0 && !utf8.ValidString(line) {
 			line = line[:len(line)-1]
 		}
 	}
+	storedLine, keyID, err := r.crypto.sealBreadcrumbLine(ctx, querier, toAgent, &threadID, line)
+	if err != nil {
+		return 0, err
+	}
 	var from *int64
 	if fromAgent > 0 {
 		from = &fromAgent
 	}
 	var id int64
-	err := q.QueryRow(ctx, `
-		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, from_agent, kind, line, created_at)
-		VALUES ($1, $2, $3, $4, 'signal', $5, $6)
+	err = querier.QueryRow(ctx, `
+		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, from_agent, kind, line, created_at, content_key_id)
+		VALUES ($1, $2, $3, $4, 'signal', $5, $6, $7)
 		RETURNING id
-	`, toAgent, toSession, threadID, from, line, now).Scan(&id)
+	`, toAgent, toSession, threadID, from, storedLine, now, keyID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert deck breadcrumb: %w", err)
 	}

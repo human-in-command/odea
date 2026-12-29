@@ -83,8 +83,8 @@ var undeliveredMessagesSQL = `
 	`
 
 var undeliveredBreadcrumbsSQL = `
-		SELECT b.id, COALESCE(b.thread_id, 0), th.subject, th.content_key_id,
-		       b.kind, b.line, b.created_at,
+		SELECT b.id, b.thread_id, th.subject, th.content_key_id,
+		       b.kind, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.created_at,
 		       COALESCE(fa.id, 0),
 		       COALESCE(fm.name, ''),
 		       COALESCE(fa.name, ''),
@@ -93,6 +93,8 @@ var undeliveredBreadcrumbsSQL = `
 		       COALESCE(fa.user_id, fm.owner_user_id, 0),
 		       COALESCE(NULLIF(fu.display_name, ''), fu.login, '')
 		FROM breadcrumbs b
+		JOIN agents ta ON ta.id = b.to_agent
+		LEFT JOIN machines tm ON tm.id = ta.machine_id
 		LEFT JOIN threads th ON th.id = b.thread_id
 		LEFT JOIN agents fa ON fa.id = b.from_agent
 		LEFT JOIN machines fm ON fm.id = fa.machine_id
@@ -244,22 +246,32 @@ func (r *OrchestrationRepo) fetchUndeliveredBreadcrumbs(
 		var (
 			it            domain.DeliveryItem
 			machine       string
+			threadIDPtr   *int64
 			threadSubject *string
 			threadKeyID   *string
+			bcKeyID       *string
+			toOwnerUserID int64
 		)
 		it.Kind = "breadcrumb"
 		if err := bcRows.Scan(
-			&it.BreadcrumbID, &it.ThreadID, &threadSubject, &threadKeyID,
-			&it.BreadcrumbKind, &it.Content, &it.CreatedAt,
+			&it.BreadcrumbID, &threadIDPtr, &threadSubject, &threadKeyID,
+			&it.BreadcrumbKind, &it.Content, &bcKeyID, &toOwnerUserID, &it.CreatedAt,
 			&it.AuthorAgentID, &machine, &it.AuthorName, &it.AuthorType, &it.AuthorRepo,
 			&it.AuthorOwnerUserID, &it.AuthorOwnerName,
 		); err != nil {
 			bcRows.Close()
 			return nil, fmt.Errorf("scan undelivered breadcrumb: %w", err)
 		}
+		if threadIDPtr != nil {
+			it.ThreadID = *threadIDPtr
+		}
 		if it.ThreadSubject, err = r.crypto.readOptionalThreadText(it.ThreadID, "subject", threadKeyID, threadSubject); err != nil {
 			bcRows.Close()
 			return nil, fmt.Errorf("open thread %d subject: %w", it.ThreadID, err)
+		}
+		if it.Content, err = r.crypto.readBreadcrumbLine(threadIDPtr, toOwnerUserID, bcKeyID, it.Content); err != nil {
+			bcRows.Close()
+			return nil, fmt.Errorf("open breadcrumb %d line: %w", it.BreadcrumbID, err)
 		}
 		it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 		bcItems = append(bcItems, it)

@@ -133,9 +133,16 @@ func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q uiports.UIBreadcrumbQuer
 	defer rows.Close()
 	var out []uiports.UIBreadcrumbRow
 	for rows.Next() {
-		var row uiports.UIBreadcrumbRow
-		if err := rows.Scan(&row.ID, &row.Kind, &row.Line, &row.ThreadID, &row.CreatedAt, &row.FromName, &row.FromMachine); err != nil {
+		var (
+			row           uiports.UIBreadcrumbRow
+			keyID         *string
+			toOwnerUserID int64
+		)
+		if err := rows.Scan(&row.ID, &row.Kind, &row.Line, &keyID, &toOwnerUserID, &row.ThreadID, &row.CreatedAt, &row.FromName, &row.FromMachine); err != nil {
 			return nil, fmt.Errorf("scan breadcrumb: %w", err)
+		}
+		if row.Line, err = r.crypto.readBreadcrumbLine(row.ThreadID, toOwnerUserID, keyID, row.Line); err != nil {
+			return nil, fmt.Errorf("open breadcrumb %d line: %w", row.ID, err)
 		}
 		out = append(out, row)
 	}
@@ -151,9 +158,11 @@ func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q uiports.UIBreadcrumbQuer
 func breadcrumbsQuery(q uiports.UIBreadcrumbQuery) (string, []any) {
 	if q.ForSession {
 		return `
-			SELECT b.id, b.kind, b.line, b.thread_id, b.created_at,
+			SELECT b.id, b.kind, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.thread_id, b.created_at,
 			       fa.name, fm.name
 			FROM breadcrumbs b
+			JOIN agents ta ON ta.id = b.to_agent
+			LEFT JOIN machines tm ON tm.id = ta.machine_id
 			LEFT JOIN agents fa ON fa.id = b.from_agent
 			LEFT JOIN machines fm ON fm.id = fa.machine_id
 			WHERE b.to_agent = $1
@@ -164,10 +173,11 @@ func breadcrumbsQuery(q uiports.UIBreadcrumbQuery) (string, []any) {
 		`, []any{q.AgentID, q.SessionID, q.AfterID, q.Limit + 1}
 	}
 	return `
-		SELECT b.id, b.kind, b.line, b.thread_id, b.created_at,
+		SELECT b.id, b.kind, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.thread_id, b.created_at,
 		       fa.name, fm.name
 		FROM breadcrumbs b
 		JOIN agents ta ON ta.id = b.to_agent
+		LEFT JOIN machines tm ON tm.id = ta.machine_id
 		LEFT JOIN agents fa ON fa.id = b.from_agent
 		LEFT JOIN machines fm ON fm.id = fa.machine_id
 		WHERE ta.user_id = $1

@@ -49,9 +49,9 @@ SELECT
 	), '[]'::json),
 	COALESCE((
 		SELECT json_agg(json_build_object(
-			'thread_id', w.thread_id, 'at', w.next_fire_at, 'body', w.body, 'recurring', w.recurring))
+			'thread_id', w.thread_id, 'at', w.next_fire_at, 'body', w.body, 'content_key_id', w.content_key_id, 'recurring', w.recurring))
 		FROM (
-			SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
+			SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body, content_key_id,
 			       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
 			FROM wakeups
 			WHERE thread_id = ANY($1::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
@@ -75,10 +75,11 @@ type overviewThreadCountRow struct {
 }
 
 type overviewThreadWakeupJSONRow struct {
-	ThreadID  int64     `json:"thread_id"`
-	At        time.Time `json:"at"`
-	Body      string    `json:"body"`
-	Recurring bool      `json:"recurring"`
+	ThreadID     int64     `json:"thread_id"`
+	At           time.Time `json:"at"`
+	Body         string    `json:"body"`
+	ContentKeyID *string   `json:"content_key_id"`
+	Recurring    bool      `json:"recurring"`
 }
 
 // LoadOverviewThreadMeta reads the totals, participants, human members, next
@@ -130,8 +131,12 @@ func (r *UIRepo) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) 
 			ThreadID: m.ThreadID, AgentID: m.AgentID, Handle: domain.FormatHumanHandle(m.AgentName), UserID: m.UserID, DisplayName: m.DisplayName,
 		})
 	}
-	for _, w := range wakeups {
-		meta.Wakeups[w.ThreadID] = uiports.UIOverviewThreadWakeupRow{At: w.At, Body: w.Body, Recurring: w.Recurring}
+	for _, item := range wakeups {
+		plainBody, openErr := r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", item.ThreadID), item.ContentKeyID, item.Body)
+		if openErr != nil {
+			return meta, fmt.Errorf("open thread %d wakeup body: %w", item.ThreadID, openErr)
+		}
+		meta.Wakeups[item.ThreadID] = uiports.UIOverviewThreadWakeupRow{At: item.At, Body: plainBody, Recurring: item.Recurring}
 	}
 	for _, g := range guests {
 		meta.GuestCounts[g.ThreadID] = g.Count

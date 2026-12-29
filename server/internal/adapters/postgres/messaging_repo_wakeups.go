@@ -36,22 +36,27 @@ func (r *MessagingRepo) CreateWakeup(ctx context.Context, w domain.Wakeup) (doma
 		daysParam = w.Days
 	}
 
+	sealed, err := r.crypto.sealWakeupFields(w.ThreadID, w.Body, nil)
+	if err != nil {
+		return domain.Wakeup{}, err
+	}
+
 	var id int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO wakeups (
-			thread_id, number, body, first_fire_at, interval_seconds, days,
+			thread_id, number, body, content_key_id, first_fire_at, interval_seconds, days,
 			ends_at, next_fire_at, set_by_agent, set_by_session, set_at, state
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'active')
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active')
 		RETURNING id
-	`, w.ThreadID, nextNumber, w.Body, w.FirstFireAt, w.IntervalSeconds, daysParam,
+	`, w.ThreadID, nextNumber, sealed.body, sealed.keyID, w.FirstFireAt, w.IntervalSeconds, daysParam,
 		w.EndsAt, w.NextFireAt, w.SetByAgent, w.SetBySession, w.SetAt,
 	).Scan(&id)
 	if err != nil {
 		return domain.Wakeup{}, fmt.Errorf("insert wakeup in thread %d: %w", w.ThreadID, err)
 	}
 
-	return scanWakeup(q.QueryRow(ctx, wakeupSelect+` WHERE wk.id = $1`, id))
+	return r.scanWakeup(q.QueryRow(ctx, wakeupSelect+` WHERE wk.id = $1`, id))
 }
 
 func (r *MessagingRepo) ListWakeups(ctx context.Context, threadID int64, includeAll bool) ([]domain.Wakeup, error) {
@@ -68,7 +73,7 @@ func (r *MessagingRepo) ListWakeups(ctx context.Context, threadID int64, include
 
 	out := make([]domain.Wakeup, 0)
 	for rows.Next() {
-		item, err := scanWakeup(rows)
+		item, err := r.scanWakeup(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -146,36 +151,53 @@ func (r *MessagingRepo) fillWakeupWithdrawnBy(ctx context.Context, threadID int6
 }
 
 func (r *MessagingRepo) WithdrawWakeup(ctx context.Context, threadID int64, number int, reason string, at time.Time) (domain.Wakeup, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var reasonParam any
-	if reason != "" {
-		reasonParam = reason
+	querier := QuerierFromContext(ctx, r.pool)
+	effectiveReason := reason
+	if effectiveReason == "" {
+		effectiveReason = "withdrawn"
 	}
-	var id int64
-	err := q.QueryRow(ctx, `
-		UPDATE wakeups
-		SET state = 'withdrawn',
-		    next_fire_at = NULL,
-		    finished_at = $3,
-		    end_reason = COALESCE($4, 'withdrawn')
-		WHERE thread_id = $1 AND number = $2 AND state = 'active'
-		RETURNING id
-	`, threadID, number, at, reasonParam).Scan(&id)
+	var (
+		id          int64
+		storedBody  string
+		storedKeyID *string
+		state       string
+	)
+	err := querier.QueryRow(ctx, `
+		SELECT id, body, content_key_id, state
+		FROM wakeups
+		WHERE thread_id = $1 AND number = $2
+		FOR UPDATE
+	`, threadID, number).Scan(&id, &storedBody, &storedKeyID, &state)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			var existingState string
-			checkErr := q.QueryRow(ctx, `SELECT state FROM wakeups WHERE thread_id = $1 AND number = $2`, threadID, number).Scan(&existingState)
-			if errors.Is(checkErr, pgx.ErrNoRows) {
-				return domain.Wakeup{}, domain.ErrNotFound
-			}
-			if checkErr != nil {
-				return domain.Wakeup{}, fmt.Errorf("check wakeup (%d, %d): %w", threadID, number, checkErr)
-			}
-			return domain.Wakeup{}, domain.ErrConflict
+			return domain.Wakeup{}, domain.ErrNotFound
 		}
+		return domain.Wakeup{}, fmt.Errorf("lock wakeup (%d, %d): %w", threadID, number, err)
+	}
+	if state != string(domain.WakeupStateActive) {
+		return domain.Wakeup{}, domain.ErrConflict
+	}
+	plainBody, err := r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), storedKeyID, storedBody)
+	if err != nil {
+		return domain.Wakeup{}, fmt.Errorf("open wakeup %d body: %w", id, err)
+	}
+	sealed, err := r.crypto.sealWakeupFields(threadID, plainBody, &effectiveReason)
+	if err != nil {
+		return domain.Wakeup{}, err
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE wakeups
+		SET state = 'withdrawn',
+		    body = $2,
+		    end_reason = $3,
+		    content_key_id = $4,
+		    next_fire_at = NULL,
+		    finished_at = $5
+		WHERE id = $1 AND state = 'active'
+	`, id, sealed.body, sealed.endReason, sealed.keyID, at); err != nil {
 		return domain.Wakeup{}, fmt.Errorf("withdraw wakeup (%d, %d): %w", threadID, number, err)
 	}
-	return scanWakeup(q.QueryRow(ctx, wakeupSelect+` WHERE wk.id = $1`, id))
+	return r.scanWakeup(querier.QueryRow(ctx, wakeupSelect+` WHERE wk.id = $1`, id))
 }
 
 // ClaimDueWakeups locks and returns active wakeups due at or before now using
@@ -200,7 +222,7 @@ func (r *MessagingRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limi
 
 	out := make([]domain.Wakeup, 0)
 	for rows.Next() {
-		item, err := scanWakeup(rows)
+		item, err := r.scanWakeup(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -216,55 +238,62 @@ func (r *MessagingRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limi
 // 'stopped' with the given end reason and returns their numbers in ascending
 // order.
 func (r *MessagingRepo) StopActiveWakeupsForThread(ctx context.Context, threadID int64, reason string, at time.Time) ([]int, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		UPDATE wakeups
-		SET state = $2,
-		    end_reason = $3,
-		    next_fire_at = NULL,
-		    finished_at = $4
-		WHERE thread_id = $1
-		  AND state = 'active'
-		RETURNING number
-	`, threadID, domain.WakeupStateStopped, reason, at)
+	querier := QuerierFromContext(ctx, r.pool)
+	locked, err := r.crypto.loadActiveThreadWakeupsForUpdate(ctx, querier, threadID)
 	if err != nil {
-		return nil, fmt.Errorf("stop active wakeups for thread %d: %w", threadID, err)
+		return nil, err
 	}
-	defer rows.Close()
+	var reasonPtr *string
+	if reason != "" {
+		reasonPtr = &reason
+	}
 	var numbers []int
-	for rows.Next() {
-		var n int
-		if err := rows.Scan(&n); err != nil {
-			return nil, fmt.Errorf("scan stopped wakeup number: %w", err)
+	for _, row := range locked {
+		sealed, sealErr := r.crypto.sealWakeupFields(row.threadID, row.body, reasonPtr)
+		if sealErr != nil {
+			return nil, sealErr
 		}
-		numbers = append(numbers, n)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate stopped wakeup numbers: %w", err)
+		if _, err := querier.Exec(ctx, `
+			UPDATE wakeups
+			SET state = $2,
+			    body = $3,
+			    end_reason = $4,
+			    content_key_id = $5,
+			    next_fire_at = NULL,
+			    finished_at = $6
+			WHERE id = $1 AND state = 'active'
+		`, row.id, domain.WakeupStateStopped, sealed.body, sealed.endReason, sealed.keyID, at); err != nil {
+			return nil, fmt.Errorf("stop active wakeups for thread %d: %w", threadID, err)
+		}
+		numbers = append(numbers, row.number)
 	}
 	sort.Ints(numbers)
 	return numbers, nil
 }
 
 const wakeupSelect = `
-	SELECT wk.id, wk.thread_id, wk.number, wk.body, wk.first_fire_at,
+	SELECT wk.id, wk.thread_id, wk.number, wk.body, wk.content_key_id, wk.first_fire_at,
 	       wk.interval_seconds, COALESCE(wk.days, ''), wk.ends_at, wk.next_fire_at,
 	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
 	       wk.set_by_agent, wk.set_by_session, a.name, m.name,
-	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, COALESCE(wk.end_reason, ''), wk.finished_at
+	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, wk.end_reason, wk.finished_at
 	FROM wakeups wk
 	JOIN agents a ON a.id = wk.set_by_agent
 	JOIN machines m ON m.id = a.machine_id
 `
 
-func scanWakeup(row rowScanner) (domain.Wakeup, error) {
-	var w domain.Wakeup
+func (r *MessagingRepo) scanWakeup(row rowScanner) (domain.Wakeup, error) {
+	var (
+		wakeup    domain.Wakeup
+		keyID     *string
+		endReason *string
+	)
 	err := row.Scan(
-		&w.ID, &w.ThreadID, &w.Number, &w.Body, &w.FirstFireAt,
-		&w.IntervalSeconds, &w.Days, &w.EndsAt, &w.NextFireAt,
-		&w.FireCount, &w.LastFiredAt, &w.LastMessageID, &w.LastDeliveredCount,
-		&w.SetByAgent, &w.SetBySession, &w.SetByName, &w.SetByMachine,
-		&w.SetByType, &w.SetAt, &w.State, &w.EndReason, &w.FinishedAt,
+		&wakeup.ID, &wakeup.ThreadID, &wakeup.Number, &wakeup.Body, &keyID, &wakeup.FirstFireAt,
+		&wakeup.IntervalSeconds, &wakeup.Days, &wakeup.EndsAt, &wakeup.NextFireAt,
+		&wakeup.FireCount, &wakeup.LastFiredAt, &wakeup.LastMessageID, &wakeup.LastDeliveredCount,
+		&wakeup.SetByAgent, &wakeup.SetBySession, &wakeup.SetByName, &wakeup.SetByMachine,
+		&wakeup.SetByType, &wakeup.SetAt, &wakeup.State, &endReason, &wakeup.FinishedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -272,5 +301,11 @@ func scanWakeup(row rowScanner) (domain.Wakeup, error) {
 		}
 		return domain.Wakeup{}, fmt.Errorf("scan wakeup: %w", err)
 	}
-	return w, nil
+	if wakeup.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", wakeup.ThreadID), keyID, wakeup.Body); err != nil {
+		return domain.Wakeup{}, fmt.Errorf("open wakeup %d body: %w", wakeup.ID, err)
+	}
+	if wakeup.EndReason, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("wakeups", "end_reason", wakeup.ThreadID), keyID, endReason); err != nil {
+		return domain.Wakeup{}, fmt.Errorf("open wakeup %d end_reason: %w", wakeup.ID, err)
+	}
+	return wakeup, nil
 }

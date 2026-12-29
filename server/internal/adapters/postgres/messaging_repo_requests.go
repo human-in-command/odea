@@ -250,23 +250,32 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 }
 
 func (r *MessagingRepo) CreateRequestStatus(ctx context.Context, rs domain.RequestStatus) (domain.RequestStatus, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var out domain.RequestStatus
-	err := q.QueryRow(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	var (
+		out      domain.RequestStatus
+		result   *string
+		keyID    *string
+		threadID int64
+	)
+	err := querier.QueryRow(ctx, `
 		INSERT INTO request_statuses (message_id, agent_id, session_id)
 		VALUES ($1, $2, $3)
 		ON CONFLICT (message_id, agent_id, COALESCE(session_id, 0)) DO UPDATE
 		SET message_id = EXCLUDED.message_id
 		RETURNING id, message_id, agent_id, session_id, received_at, received_mode,
-		          received_session, started_at, eta_minutes, done_at, result
+		          received_session, started_at, eta_minutes, done_at, result, content_key_id,
+		          (SELECT thread_id FROM messages WHERE id = request_statuses.message_id)
 	`, rs.MessageID, rs.AgentID, rs.SessionID).Scan(
 		&out.ID, &out.MessageID, &out.AgentID, &out.SessionID,
 		&out.ReceivedAt, scanOptString(&out.ReceivedMode),
 		&out.ReceivedSession, &out.StartedAt, &out.ETAMinutes, &out.DoneAt,
-		scanOptString(&out.Result),
+		&result, &keyID, &threadID,
 	)
 	if err != nil {
 		return domain.RequestStatus{}, fmt.Errorf("create request status for message %d: %w", rs.MessageID, err)
+	}
+	if out.Result, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, result); err != nil {
+		return domain.RequestStatus{}, fmt.Errorf("open request status %d result: %w", out.ID, err)
 	}
 	return out, nil
 }
@@ -276,14 +285,15 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 	if len(messageIDs) == 0 {
 		return out, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT rs.id, rs.message_id, rs.agent_id, rs.session_id,
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT msg.thread_id, rs.id, rs.message_id, rs.agent_id, rs.session_id,
 		       a.name, m.name, COALESCE(s.code, ''),
 		       rs.received_at, COALESCE(rs.received_mode, ''), rs.received_session,
-		       rs.started_at, rs.eta_minutes, rs.done_at, COALESCE(rs.result, ''),
-		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at
+		       rs.started_at, rs.eta_minutes, rs.done_at, rs.result,
+		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at
 		FROM request_statuses rs
+		JOIN messages msg ON msg.id = rs.message_id
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = rs.session_id
@@ -297,22 +307,31 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 
 	for rows.Next() {
 		var (
-			rs         domain.RequestStatus
+			threadID   int64
+			status     domain.RequestStatus
+			resultPtr  *string
+			keyID      *string
 			ansOptsRaw []byte
 		)
 		if err := rows.Scan(
-			&rs.ID, &rs.MessageID, &rs.AgentID, &rs.SessionID,
-			&rs.AgentName, &rs.MachineName, &rs.SessionCode,
-			&rs.ReceivedAt, &rs.ReceivedMode, &rs.ReceivedSession,
-			&rs.StartedAt, &rs.ETAMinutes, &rs.DoneAt, &rs.Result,
-			&ansOptsRaw, &rs.AnswerText, &rs.AnsweredAt, &rs.LeftAt,
+			&threadID, &status.ID, &status.MessageID, &status.AgentID, &status.SessionID,
+			&status.AgentName, &status.MachineName, &status.SessionCode,
+			&status.ReceivedAt, &status.ReceivedMode, &status.ReceivedSession,
+			&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &resultPtr,
+			&ansOptsRaw, &status.AnswerText, &keyID, &status.AnsweredAt, &status.LeftAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan request status: %w", err)
 		}
-		if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
-			rs.AnswerOptions = opts
+		if status.Result, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, resultPtr); err != nil {
+			return nil, fmt.Errorf("open request status %d result: %w", status.ID, err)
 		}
-		out[rs.MessageID] = append(out[rs.MessageID], rs)
+		if status.AnswerText, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", threadID), keyID, status.AnswerText); err != nil {
+			return nil, fmt.Errorf("open request status %d answer_text: %w", status.ID, err)
+		}
+		if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
+			status.AnswerOptions = opts
+		}
+		out[status.MessageID] = append(out[status.MessageID], status)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate request statuses: %w", err)
@@ -321,18 +340,22 @@ func (r *MessagingRepo) ListRequestStatusesByMessages(ctx context.Context, messa
 }
 
 func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID, agentID int64, sessionID *int64) (domain.RequestStatus, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	var (
-		rs         domain.RequestStatus
+		threadID   int64
+		status     domain.RequestStatus
+		resultPtr  *string
+		keyID      *string
 		ansOptsRaw []byte
 	)
-	err := q.QueryRow(ctx, `
-		SELECT rs.id, rs.message_id, rs.agent_id, rs.session_id,
+	err := querier.QueryRow(ctx, `
+		SELECT msg.thread_id, rs.id, rs.message_id, rs.agent_id, rs.session_id,
 		       a.name, m.name, COALESCE(s.code, ''),
 		       rs.received_at, COALESCE(rs.received_mode, ''), rs.received_session,
-		       rs.started_at, rs.eta_minutes, rs.done_at, COALESCE(rs.result, ''),
-		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at
+		       rs.started_at, rs.eta_minutes, rs.done_at, rs.result,
+		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at
 		FROM request_statuses rs
+		JOIN messages msg ON msg.id = rs.message_id
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = rs.session_id
@@ -342,11 +365,11 @@ func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID,
 		ORDER BY (rs.session_id IS NOT NULL) DESC, rs.id ASC
 		LIMIT 1
 	`, messageID, agentID, sessionID).Scan(
-		&rs.ID, &rs.MessageID, &rs.AgentID, &rs.SessionID,
-		&rs.AgentName, &rs.MachineName, &rs.SessionCode,
-		&rs.ReceivedAt, &rs.ReceivedMode, &rs.ReceivedSession,
-		&rs.StartedAt, &rs.ETAMinutes, &rs.DoneAt, &rs.Result,
-		&ansOptsRaw, &rs.AnswerText, &rs.AnsweredAt, &rs.LeftAt,
+		&threadID, &status.ID, &status.MessageID, &status.AgentID, &status.SessionID,
+		&status.AgentName, &status.MachineName, &status.SessionCode,
+		&status.ReceivedAt, &status.ReceivedMode, &status.ReceivedSession,
+		&status.StartedAt, &status.ETAMinutes, &status.DoneAt, &resultPtr,
+		&ansOptsRaw, &status.AnswerText, &keyID, &status.AnsweredAt, &status.LeftAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -354,29 +377,71 @@ func (r *MessagingRepo) GetRequestStatusForActor(ctx context.Context, messageID,
 		}
 		return domain.RequestStatus{}, fmt.Errorf("get request status (%d, %d): %w", messageID, agentID, err)
 	}
-	if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
-		rs.AnswerOptions = opts
+	if status.Result, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, resultPtr); err != nil {
+		return domain.RequestStatus{}, fmt.Errorf("open request status %d result: %w", status.ID, err)
 	}
-	return rs, nil
+	if status.AnswerText, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", threadID), keyID, status.AnswerText); err != nil {
+		return domain.RequestStatus{}, fmt.Errorf("open request status %d answer_text: %w", status.ID, err)
+	}
+	if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
+		status.AnswerOptions = opts
+	}
+	return status, nil
 }
 
 func (r *MessagingRepo) UpdateRequestStatus(ctx context.Context, id int64, startedAt *time.Time, etaMinutes *int, doneAt *time.Time, result *string) (domain.RequestStatus, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var rs domain.RequestStatus
-	err := q.QueryRow(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	var (
+		threadID         int64
+		storedResult     *string
+		storedAnswerText *string
+		storedKeyID      *string
+	)
+	err := querier.QueryRow(ctx, `
+		SELECT msg.thread_id, rs.result, rs.answer_text, rs.content_key_id
+		FROM request_statuses rs
+		JOIN messages msg ON msg.id = rs.message_id
+		WHERE rs.id = $1
+		FOR UPDATE OF rs
+	`, id).Scan(&threadID, &storedResult, &storedAnswerText, &storedKeyID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.RequestStatus{}, domain.ErrNotFound
+		}
+		return domain.RequestStatus{}, fmt.Errorf("lock request status %d: %w", id, err)
+	}
+	plainResult, err := r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "result", threadID), storedKeyID, storedResult)
+	if err != nil {
+		return domain.RequestStatus{}, fmt.Errorf("open request status %d result: %w", id, err)
+	}
+	plainAnswerText, err := r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", threadID), storedKeyID, storedAnswerText)
+	if err != nil {
+		return domain.RequestStatus{}, fmt.Errorf("open request status %d answer_text: %w", id, err)
+	}
+	if result != nil {
+		plainResult = result
+	}
+	sealed, err := r.crypto.sealRequestStatusFields(threadID, plainResult, plainAnswerText)
+	if err != nil {
+		return domain.RequestStatus{}, err
+	}
+	var status domain.RequestStatus
+	err = querier.QueryRow(ctx, `
 		UPDATE request_statuses
 		SET started_at = COALESCE(started_at, $2),
 		    eta_minutes = COALESCE($3, eta_minutes),
 		    done_at = COALESCE($4, done_at),
-		    result = COALESCE($5, result)
+		    result = $5,
+		    answer_text = $6,
+		    content_key_id = $7
 		WHERE id = $1
 		RETURNING id, message_id, agent_id, session_id,
 		          received_at, COALESCE(received_mode, ''), received_session,
-		          started_at, eta_minutes, done_at, COALESCE(result, '')
-	`, id, startedAt, etaMinutes, doneAt, result).Scan(
-		&rs.ID, &rs.MessageID, &rs.AgentID, &rs.SessionID,
-		&rs.ReceivedAt, &rs.ReceivedMode, &rs.ReceivedSession,
-		&rs.StartedAt, &rs.ETAMinutes, &rs.DoneAt, &rs.Result,
+		          started_at, eta_minutes, done_at
+	`, id, startedAt, etaMinutes, doneAt, sealed.result, sealed.answerText, sealed.keyID).Scan(
+		&status.ID, &status.MessageID, &status.AgentID, &status.SessionID,
+		&status.ReceivedAt, &status.ReceivedMode, &status.ReceivedSession,
+		&status.StartedAt, &status.ETAMinutes, &status.DoneAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -384,7 +449,8 @@ func (r *MessagingRepo) UpdateRequestStatus(ctx context.Context, id int64, start
 		}
 		return domain.RequestStatus{}, fmt.Errorf("update request status %d: %w", id, err)
 	}
-	return rs, nil
+	status.Result = derefText(plainResult)
+	return status, nil
 }
 
 func (r *MessagingRepo) CountPendingRequests(ctx context.Context, threadID int64) (int, error) {

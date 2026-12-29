@@ -66,7 +66,7 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 		}
 		loadInventoryParticipants(ctx, q, &inv, s.id, agentID, sessionID)
 		loadInventoryRequests(ctx, q, &inv, s, agentID, sessionID, lineage)
-		loadInventoryWakeups(ctx, q, &inv, s.id)
+		loadInventoryWakeups(ctx, q, r.crypto, &inv, s.id)
 		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id)
 		if err != nil {
 			return nil, err
@@ -302,9 +302,9 @@ func inventoryRequestState(startedAt, receivedAt *time.Time) string {
 }
 
 // loadInventoryWakeups fills the active scheduled wake-ups of a thread.
-func loadInventoryWakeups(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) {
-	wRows, wErr := q.Query(ctx, `
-		SELECT number, body, next_fire_at, interval_seconds, days
+func loadInventoryWakeups(ctx context.Context, querier Querier, crypto contentCrypto, inv *domain.HandoffThreadInventory, threadID int64) {
+	wRows, wErr := querier.Query(ctx, `
+		SELECT number, body, content_key_id, next_fire_at, interval_seconds, days
 		FROM wakeups
 		WHERE thread_id = $1 AND state = 'active'
 		ORDER BY number ASC
@@ -316,18 +316,23 @@ func loadInventoryWakeups(ctx context.Context, q Querier, inv *domain.HandoffThr
 		var (
 			num         int
 			body        string
+			keyID       *string
 			nextFireAt  *time.Time
 			intervalSec *int
 			days        *string
 		)
-		if wRows.Scan(&num, &body, &nextFireAt, &intervalSec, &days) != nil {
+		if wRows.Scan(&num, &body, &keyID, &nextFireAt, &intervalSec, &days) != nil {
+			continue
+		}
+		plainBody, openErr := crypto.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), keyID, body)
+		if openErr != nil {
 			continue
 		}
 		inv.Wakeups = append(inv.Wakeups, domain.HandoffWakeupSummary{
 			Number:   num,
 			NextFire: inventoryWakeupNextLabel(nextFireAt),
 			Cadence:  inventoryWakeupCadence(intervalSec, days),
-			Text:     body,
+			Text:     plainBody,
 		})
 	}
 	wRows.Close()

@@ -22,7 +22,7 @@ func (r *wakeupNameRows) Next() bool {
 }
 
 func (r *wakeupNameRows) Scan(dest ...any) error {
-	const firstSetterColumn = 12
+	const firstSetterColumn = 13
 	for i, value := range r.setter {
 		reflect.ValueOf(dest[firstSetterColumn+i]).Elem().SetString(value)
 	}
@@ -37,7 +37,7 @@ func TestScanWorkerWakeupRowsNamesTheSetter(t *testing.T) {
 		{"wake-up set by a human", "human", "h@odea"},
 		{"wake-up set by an agent", "codex", "h@m2"},
 	} {
-		got, err := scanWorkerWakeupRows(&wakeupNameRows{setter: []string{"h", "m2", c.agentType}})
+		got, err := (&WorkerRepo{}).scanWorkerWakeupRows(&wakeupNameRows{setter: []string{"h", "m2", c.agentType}})
 		if err != nil || len(got) != 1 {
 			t.Fatalf("%s: rows = %d, err = %v", c.label, len(got), err)
 		}

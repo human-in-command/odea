@@ -141,14 +141,22 @@ func (r *UIRepo) appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIFor
 		if err != nil {
 			return fmt.Errorf("open thread %d goal: %w", tid, err)
 		}
+		pinNote, err := r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", tid), s8, s5)
+		if err != nil {
+			return fmt.Errorf("open thread %d pin note: %w", tid, err)
+		}
 		out.Threads = append(out.Threads, uiports.UIForYouOpenThreadRow{
 			ID: tid, Subject: subject, State: domain.ThreadState(derefText(s2)),
 			LastActivity: derefTime(ts1), Goal: goal, LastMessageID: msgID,
-			PinKind: s4, PinNote: s5, PinnedAt: ts2, Scope: derefText(s6), MeParticipant: b1,
+			PinKind: s4, PinNote: pinNote, PinnedAt: ts2, Scope: derefText(s6), MeParticipant: b1,
 		})
 	case "wakeup":
+		body, err := r.crypto.readOptionalContentText(domain.ThreadContentScope("wakeups", "body", tid), s2, s1)
+		if err != nil {
+			return fmt.Errorf("open thread %d wakeup body: %w", tid, err)
+		}
 		out.NextWakeups[tid] = uiports.UIForYouNextWakeupRow{
-			At: derefTime(ts1), Body: derefText(s1), Recurring: b1,
+			At: derefTime(ts1), Body: body, Recurring: b1,
 		}
 	case "last_vis":
 		var author *string

@@ -487,35 +487,45 @@ func (r *MessagingRepo) ListReactionsByMessages(ctx context.Context, messageIDs 
 }
 
 func (r *MessagingRepo) CreateDecision(ctx context.Context, d domain.Decision) (domain.Decision, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
+	sealed, err := r.crypto.sealDecisionForThread(ctx, querier, d.ThreadID, d.Text)
+	if err != nil {
+		return domain.Decision{}, err
+	}
 	var out domain.Decision
-	err := q.QueryRow(ctx, `
-		INSERT INTO decisions (thread_id, kind, text, said_by_human, author_agent, session_id, message_id, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, thread_id, kind, text, said_by_human, author_agent, session_id, message_id, created_at
-	`, d.ThreadID, d.Kind, d.Text, d.SaidByHuman, d.AuthorAgent, d.SessionID, d.MessageID, d.CreatedAt).Scan(
-		&out.ID, &out.ThreadID, &out.Kind, &out.Text, &out.SaidByHuman,
+	err = querier.QueryRow(ctx, `
+		INSERT INTO decisions (thread_id, kind, text, said_by_human, author_agent, session_id, message_id, created_at, content_key_id, search_marks)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id, thread_id, kind, said_by_human, author_agent, session_id, message_id, created_at
+	`, d.ThreadID, d.Kind, sealed.text, d.SaidByHuman, d.AuthorAgent, d.SessionID, d.MessageID, d.CreatedAt, sealed.keyID, sealed.searchMarks).Scan(
+		&out.ID, &out.ThreadID, &out.Kind, &out.SaidByHuman,
 		&out.AuthorAgent, &out.SessionID, &out.MessageID, &out.CreatedAt,
 	)
 	if err != nil {
 		return domain.Decision{}, fmt.Errorf("create decision in thread %d: %w", d.ThreadID, err)
 	}
+	out.Text = d.Text
 	return out, nil
 }
 
 func (r *MessagingRepo) CreateBreadcrumb(ctx context.Context, b domain.Breadcrumb) (domain.Breadcrumb, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
+	storedLine, keyID, err := r.crypto.sealBreadcrumbLine(ctx, querier, b.ToAgent, b.ThreadID, b.Line)
+	if err != nil {
+		return domain.Breadcrumb{}, err
+	}
 	var out domain.Breadcrumb
-	err := q.QueryRow(ctx, `
-		INSERT INTO breadcrumbs (to_agent, thread_id, kind, line, from_agent, created_at, to_session)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-		RETURNING id, to_agent, thread_id, kind, line, from_agent, created_at, to_session
-	`, b.ToAgent, b.ThreadID, b.Kind, b.Line, b.FromAgent, b.CreatedAt, b.ToSession).Scan(
-		&out.ID, &out.ToAgent, &out.ThreadID, &out.Kind, &out.Line,
+	err = querier.QueryRow(ctx, `
+		INSERT INTO breadcrumbs (to_agent, thread_id, kind, line, from_agent, created_at, to_session, content_key_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		RETURNING id, to_agent, thread_id, kind, from_agent, created_at, to_session
+	`, b.ToAgent, b.ThreadID, b.Kind, storedLine, b.FromAgent, b.CreatedAt, b.ToSession, keyID).Scan(
+		&out.ID, &out.ToAgent, &out.ThreadID, &out.Kind,
 		&out.FromAgent, &out.CreatedAt, &out.ToSession,
 	)
 	if err != nil {
 		return domain.Breadcrumb{}, fmt.Errorf("create breadcrumb for agent %d: %w", b.ToAgent, err)
 	}
+	out.Line = b.Line
 	return out, nil
 }

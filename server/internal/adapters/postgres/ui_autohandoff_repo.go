@@ -152,12 +152,11 @@ func listOverdueWakeupsForResume(ctx context.Context, q Querier, userID int64, n
 	return overdue, nil
 }
 
-// applyWakeupResumeActions applies the planned reschedule/stop actions in the tx.
-func applyWakeupResumeActions(ctx context.Context, q Querier, actions []domain.WakeupResumeAction, now time.Time) error {
+func (r *UIRepo) applyWakeupResumeActions(ctx context.Context, querier Querier, actions []domain.WakeupResumeAction, now time.Time) error {
 	for _, act := range actions {
 		switch act.Kind {
 		case domain.WakeupResumeReschedule:
-			if _, err := q.Exec(ctx, `
+			if _, err := querier.Exec(ctx, `
 				UPDATE wakeups
 				SET next_fire_at = $1
 				WHERE id = $2 AND state = 'active'
@@ -165,14 +164,32 @@ func applyWakeupResumeActions(ctx context.Context, q Querier, actions []domain.W
 				return fmt.Errorf("reschedule wakeup %d on pause exit: %w", act.ID, err)
 			}
 		case domain.WakeupResumeStop:
-			if _, err := q.Exec(ctx, `
+			locked, found, err := r.crypto.loadWakeupForUpdateByID(ctx, querier, act.ID)
+			if err != nil {
+				return err
+			}
+			if !found {
+				continue
+			}
+			var reasonPtr *string
+			if act.EndReason != "" {
+				reason := act.EndReason
+				reasonPtr = &reason
+			}
+			sealed, err := r.crypto.sealWakeupFields(locked.threadID, locked.body, reasonPtr)
+			if err != nil {
+				return err
+			}
+			if _, err := querier.Exec(ctx, `
 				UPDATE wakeups
 				SET state = $1,
-				    end_reason = $2,
+				    body = $2,
+				    end_reason = $3,
+				    content_key_id = $4,
 				    next_fire_at = NULL,
-				    finished_at = $3
-				WHERE id = $4 AND state = 'active'
-			`, domain.WakeupStateStopped, act.EndReason, now, act.ID); err != nil {
+				    finished_at = $5
+				WHERE id = $6 AND state = 'active'
+			`, domain.WakeupStateStopped, sealed.body, sealed.endReason, sealed.keyID, now, act.ID); err != nil {
 				return fmt.Errorf("stop wakeup %d on pause exit: %w", act.ID, err)
 			}
 		}
@@ -207,7 +224,7 @@ func (r *UIRepo) UpdateAutoHandoffSettingsWithWakeupResumeTx(
 				return err
 			}
 			actions := planResume(overdue)
-			if err := applyWakeupResumeActions(txCtx, q, actions, now); err != nil {
+			if err := r.applyWakeupResumeActions(txCtx, q, actions, now); err != nil {
 				return err
 			}
 		}

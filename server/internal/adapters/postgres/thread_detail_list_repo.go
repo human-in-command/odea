@@ -189,7 +189,7 @@ func (r *MessagingRepo) ListThreadVisibleToNames(ctx context.Context, threadID i
 
 func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64, threadIDs []int64) ([]messagingports.ThreadPinRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT thread_id, kind, note, pinned_at
+		SELECT thread_id, kind, note, content_key_id, pinned_at
 		FROM thread_pins
 		WHERE user_id = $1 AND thread_id = ANY($2::bigint[])
 	`, userID, threadIDs)
@@ -200,12 +200,19 @@ func (r *MessagingRepo) ListThreadPinsForUser(ctx context.Context, userID int64,
 
 	var out []messagingports.ThreadPinRow
 	for rows.Next() {
-		var row messagingports.ThreadPinRow
-		if err := rows.Scan(&row.ThreadID, &row.Kind, &row.Note, &row.PinnedAt); err == nil {
-			out = append(out, row)
+		var (
+			row   messagingports.ThreadPinRow
+			keyID *string
+		)
+		if err := rows.Scan(&row.ThreadID, &row.Kind, &row.Note, &keyID, &row.PinnedAt); err != nil {
+			continue
 		}
+		if row.Note, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", row.ThreadID), keyID, row.Note); err != nil {
+			return nil, fmt.Errorf("open thread %d pin note: %w", row.ThreadID, err)
+		}
+		out = append(out, row)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // ThreadMessageCountsSQL counts the visible messages of the given threads by author
@@ -337,7 +344,7 @@ func (r *MessagingRepo) ListThreadGoalMessageCounts(ctx context.Context, threadI
 
 func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs []int64) ([]messagingports.ThreadNextWakeupRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
+		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body, content_key_id,
 		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
 		FROM wakeups
 		WHERE thread_id = ANY($1::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
@@ -350,12 +357,19 @@ func (r *MessagingRepo) ListThreadNextWakeupsRaw(ctx context.Context, threadIDs 
 
 	var out []messagingports.ThreadNextWakeupRaw
 	for rows.Next() {
-		var row messagingports.ThreadNextWakeupRaw
-		if err := rows.Scan(&row.ThreadID, &row.NextFireAt, &row.Body, &row.Recurring); err == nil {
-			out = append(out, row)
+		var (
+			row   messagingports.ThreadNextWakeupRaw
+			keyID *string
+		)
+		if err := rows.Scan(&row.ThreadID, &row.NextFireAt, &row.Body, &keyID, &row.Recurring); err != nil {
+			continue
 		}
+		if row.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", row.ThreadID), keyID, row.Body); err != nil {
+			return nil, fmt.Errorf("open thread %d wakeup body: %w", row.ThreadID, err)
+		}
+		out = append(out, row)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 var threadListBundleSQL = `
@@ -380,7 +394,7 @@ var threadListBundleSQL = `
 	) ha
 	UNION ALL
 	SELECT 'pin'::text, thread_id, 0::bigint, 0::bigint, 0, pinned_at, FALSE, NULL::bigint,
-	       kind, '', note, NULL::text
+	       kind, '', note, content_key_id
 	FROM thread_pins
 	WHERE $1::bigint > 0 AND user_id = $1 AND thread_id = ANY($2::bigint[])
 	UNION ALL
@@ -439,9 +453,9 @@ var threadListBundleSQL = `
 	GROUP BY g.tid
 	UNION ALL
 	SELECT 'next_wakeup'::text, thread_id, 0::bigint, 0::bigint, 0,
-	       next_fire_at, recurring, NULL::bigint, body, '', NULL::text, NULL::text
+	       next_fire_at, recurring, NULL::bigint, body, '', content_key_id, NULL::text
 	FROM (
-		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body,
+		SELECT DISTINCT ON (thread_id) thread_id, next_fire_at, body, content_key_id,
 		       (interval_seconds IS NOT NULL OR days IS NOT NULL) AS recurring
 		FROM wakeups
 		WHERE thread_id = ANY($2::bigint[]) AND state = 'active' AND next_fire_at IS NOT NULL
@@ -470,12 +484,14 @@ func (r *MessagingRepo) LoadThreadListBundle(ctx context.Context, in messagingpo
 	defer rows.Close()
 
 	for rows.Next() {
-		scanThreadListBundleRow(rows, &out)
+		if err := r.scanThreadListBundleRow(rows, &out); err != nil {
+			return out, err
+		}
 	}
 	return out, rows.Err()
 }
 
-func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle) {
+func (r *MessagingRepo) scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle) error {
 	var (
 		kind          string
 		threadID, id1 int64
@@ -488,14 +504,18 @@ func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle
 		optS, optM    *string
 	)
 	if err := rows.Scan(&kind, &threadID, &id1, &id2, &intVal, &tsVal, &boolVal, &optID, &s1, &s2, &optS, &optM); err != nil {
-		return
+		return nil
 	}
 	switch kind {
 	case "human_agent":
 		out.HumanAgentID = id1
 	case "pin":
 		if tsVal != nil {
-			out.Pins = append(out.Pins, messagingports.ThreadPinRow{ThreadID: threadID, Kind: s1, Note: optS, PinnedAt: *tsVal})
+			note, err := r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", threadID), optM, optS)
+			if err != nil {
+				return fmt.Errorf("open thread %d pin note: %w", threadID, err)
+			}
+			out.Pins = append(out.Pins, messagingports.ThreadPinRow{ThreadID: threadID, Kind: s1, Note: note, PinnedAt: *tsVal})
 		}
 	case "msg_count":
 		out.MessageCounts = append(out.MessageCounts, messagingports.ThreadMessageCountRow{ThreadID: threadID, AuthorAgentID: id1, Count: intVal})
@@ -510,11 +530,16 @@ func scanThreadListBundleRow(rows pgx.Rows, out *messagingports.ThreadListBundle
 		out.GoalMessageCounts = append(out.GoalMessageCounts, messagingports.ThreadCountRow{ThreadID: threadID, Count: intVal})
 	case "next_wakeup":
 		if tsVal != nil {
+			body, err := r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", threadID), optS, s1)
+			if err != nil {
+				return fmt.Errorf("open thread %d wakeup body: %w", threadID, err)
+			}
 			out.NextWakeups = append(out.NextWakeups, messagingports.ThreadNextWakeupRaw{
-				ThreadID: threadID, NextFireAt: *tsVal, Body: s1, Recurring: boolVal,
+				ThreadID: threadID, NextFireAt: *tsVal, Body: body, Recurring: boolVal,
 			})
 		}
 	}
+	return nil
 }
 
 func (r *MessagingRepo) ListThreadTakeovers(ctx context.Context, userID, threadID int64, sessionIDs []int64) ([]domain.SessionTakeover, error) {

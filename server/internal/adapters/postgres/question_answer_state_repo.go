@@ -41,7 +41,7 @@ func loadQuestionAnswerStates(
 		return out, nil
 	}
 
-	recsByMsg, err := queryQuestionRecipientFacts(ctx, querier, ids)
+	recsByMsg, err := queryQuestionRecipientFacts(ctx, querier, enc, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -109,13 +109,14 @@ func queryQuestionMetaRows(ctx context.Context, querier Querier, ids []int64, en
 	return metaByID, nil
 }
 
-func queryQuestionRecipientFacts(ctx context.Context, querier Querier, ids []int64) (map[int64][]domain.QuestionRecipientFact, error) {
+func queryQuestionRecipientFacts(ctx context.Context, querier Querier, crypto contentCrypto, ids []int64) (map[int64][]domain.QuestionRecipientFact, error) {
 	rows, err := querier.Query(ctx, `
-		SELECT rs.message_id, rs.agent_id, COALESCE(a.user_id, mach.owner_user_id),
+		SELECT msg.thread_id, rs.message_id, rs.agent_id, COALESCE(a.user_id, mach.owner_user_id),
 		       a.name, COALESCE(NULLIF(u.display_name, ''), u.login, a.name),
 		       a.agent_type, rs.done_at, rs.result,
-		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at
+		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at
 		FROM request_statuses rs
+		JOIN messages msg ON msg.id = rs.message_id
 		JOIN agents a ON a.id = rs.agent_id
 		LEFT JOIN machines mach ON mach.id = a.machine_id
 		LEFT JOIN users u ON u.id = COALESCE(a.user_id, mach.owner_user_id)
@@ -130,22 +131,28 @@ func queryQuestionRecipientFacts(ctx context.Context, querier Querier, ids []int
 	byMsg := make(map[int64][]domain.QuestionRecipientFact)
 	for rows.Next() {
 		var (
+			threadID   int64
 			msgID      int64
 			fact       domain.QuestionRecipientFact
 			resultPtr  *string
 			ansOptsRaw []byte
 			ansTextPtr *string
+			keyID      *string
 		)
 		if err := rows.Scan(
-			&msgID, &fact.AgentID, &fact.UserID,
+			&threadID, &msgID, &fact.AgentID, &fact.UserID,
 			&fact.AgentName, &fact.DisplayName,
 			&fact.AgentType, &fact.DoneAt, &resultPtr,
-			&ansOptsRaw, &ansTextPtr, &fact.AnsweredAt, &fact.LeftAt,
+			&ansOptsRaw, &ansTextPtr, &keyID, &fact.AnsweredAt, &fact.LeftAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan question recipient fact: %w", err)
 		}
-		fact.Result = derefText(resultPtr)
-		fact.AnswerText = derefText(ansTextPtr)
+		if fact.Result, err = crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, resultPtr); err != nil {
+			return nil, fmt.Errorf("open request status result for message %d: %w", msgID, err)
+		}
+		if fact.AnswerText, err = crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "answer_text", threadID), keyID, ansTextPtr); err != nil {
+			return nil, fmt.Errorf("open request status answer_text for message %d: %w", msgID, err)
+		}
 		if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
 			fact.AnswerOptions = opts
 		}
@@ -182,7 +189,15 @@ func (r *UIRepo) attachQuestionAnswerStates(ctx context.Context, items []uiports
 	return nil
 }
 
-func appendForYouMainRequestRecipient(row forYouMainScanRow, byMsg map[int64][]domain.QuestionRecipientFact) {
+func (r *UIRepo) appendForYouMainRequestRecipient(row forYouMainScanRow, byMsg map[int64][]domain.QuestionRecipientFact) error {
+	result, err := r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", row.id3), row.tk1, row.s4)
+	if err != nil {
+		return fmt.Errorf("open request status result for message %d: %w", row.id1, err)
+	}
+	answerText, err := r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "answer_text", row.id3), row.tk1, row.s5)
+	if err != nil {
+		return fmt.Errorf("open request status answer_text for message %d: %w", row.id1, err)
+	}
 	fact := domain.QuestionRecipientFact{
 		AgentID:     row.id2,
 		UserID:      row.opt1,
@@ -190,8 +205,8 @@ func appendForYouMainRequestRecipient(row forYouMainScanRow, byMsg map[int64][]d
 		DisplayName: derefText(row.s2),
 		AgentType:   derefText(row.s3),
 		DoneAt:      row.ts1,
-		Result:      derefText(row.s4),
-		AnswerText:  derefText(row.s5),
+		Result:      result,
+		AnswerText:  answerText,
 		AnsweredAt:  row.ts2,
 		LeftAt:      row.ts3,
 	}
@@ -199,6 +214,7 @@ func appendForYouMainRequestRecipient(row forYouMainScanRow, byMsg map[int64][]d
 		fact.AnswerOptions = opts
 	}
 	byMsg[row.id1] = append(byMsg[row.id1], fact)
+	return nil
 }
 
 func applyForYouQuestionAnswerStates(

@@ -75,17 +75,20 @@ func (r *UIRepo) ResolveHumanRecipientForRequest(ctx context.Context, userID, re
 
 func (r *UIRepo) GetHumanRecipientForRequest(ctx context.Context, userID, requestID int64) (domain.QuestionRecipientFact, error) {
 	var (
+		threadID   int64
 		fact       domain.QuestionRecipientFact
 		resultPtr  *string
 		ansOptsRaw []byte
 		ansTextPtr *string
+		keyID      *string
 	)
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT a.id, COALESCE(a.user_id, m.owner_user_id),
+		SELECT msg.thread_id, a.id, COALESCE(a.user_id, m.owner_user_id),
 		       a.name, COALESCE(NULLIF(u.display_name, ''), u.login, a.name),
 		       a.agent_type, rs.done_at, rs.result,
-		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at
+		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at
 		FROM request_statuses rs
+		JOIN messages msg ON msg.id = rs.message_id
 		JOIN agents a ON a.id = rs.agent_id
 		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN users u ON u.id = COALESCE(a.user_id, m.owner_user_id)
@@ -95,10 +98,10 @@ func (r *UIRepo) GetHumanRecipientForRequest(ctx context.Context, userID, reques
 		ORDER BY rs.id ASC
 		LIMIT 1
 	`, requestID, userID).Scan(
-		&fact.AgentID, &fact.UserID,
+		&threadID, &fact.AgentID, &fact.UserID,
 		&fact.AgentName, &fact.DisplayName,
 		&fact.AgentType, &fact.DoneAt, &resultPtr,
-		&ansOptsRaw, &ansTextPtr, &fact.AnsweredAt, &fact.LeftAt,
+		&ansOptsRaw, &ansTextPtr, &keyID, &fact.AnsweredAt, &fact.LeftAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -106,8 +109,12 @@ func (r *UIRepo) GetHumanRecipientForRequest(ctx context.Context, userID, reques
 		}
 		return domain.QuestionRecipientFact{}, fmt.Errorf("get human recipient for request %d: %w", requestID, err)
 	}
-	fact.Result = derefText(resultPtr)
-	fact.AnswerText = derefText(ansTextPtr)
+	if fact.Result, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, resultPtr); err != nil {
+		return domain.QuestionRecipientFact{}, fmt.Errorf("open request %d result: %w", requestID, err)
+	}
+	if fact.AnswerText, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("request_statuses", "answer_text", threadID), keyID, ansTextPtr); err != nil {
+		return domain.QuestionRecipientFact{}, fmt.Errorf("open request %d answer_text: %w", requestID, err)
+	}
 	if opts, decodeErr := decodeCardInts(ansOptsRaw); decodeErr == nil {
 		fact.AnswerOptions = opts
 	}
@@ -161,11 +168,16 @@ func answerQuestionInTx(ctx context.Context, tx pgx.Tx, params uiports.AnswerUIQ
 		return recCheck, err
 	}
 
+	resultSummary := params.ResultSummary
+	sealedStatus, err := enc.sealRequestStatusFields(params.ThreadID, &resultSummary, params.AnswerText)
+	if err != nil {
+		return uiports.AnswerUIQuestionOutcome{}, err
+	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE request_statuses
-		SET done_at = $1, result = $2, answer_options = $3, answer_text = $4, answered_at = $1
-		WHERE id = $5 AND done_at IS NULL AND left_at IS NULL
-	`, params.Now, params.ResultSummary, params.OptionsJSON, params.AnswerText, statusID); err != nil {
+		SET done_at = $1, result = $2, answer_options = $3, answer_text = $4, content_key_id = $5, answered_at = $1
+		WHERE id = $6 AND done_at IS NULL AND left_at IS NULL
+	`, params.Now, sealedStatus.result, params.OptionsJSON, sealedStatus.answerText, sealedStatus.keyID, statusID); err != nil {
 		return uiports.AnswerUIQuestionOutcome{}, fmt.Errorf("update request status %d: %w", statusID, err)
 	}
 
@@ -325,11 +337,16 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQu
 	if recCheck.NotRecipient || recCheck.AlreadyResolved {
 		return uiports.CloseUIQuestionOutcome{NotRecipient: recCheck.NotRecipient, AlreadyResolved: recCheck.AlreadyResolved}, nil
 	}
+	closeReason := params.Reason
+	sealedStatus, err := r.crypto.sealRequestStatusFields(params.ThreadID, &closeReason, nil)
+	if err != nil {
+		return none, err
+	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE request_statuses
-		SET done_at = $1, result = $2
-		WHERE id = $3 AND done_at IS NULL AND left_at IS NULL
-	`, params.Now, params.Reason, statusID); err != nil {
+		SET done_at = $1, result = $2, content_key_id = $3
+		WHERE id = $4 AND done_at IS NULL AND left_at IS NULL
+	`, params.Now, sealedStatus.result, sealedStatus.keyID, statusID); err != nil {
 		return none, fmt.Errorf("resolve request status %d: %w", statusID, err)
 	}
 

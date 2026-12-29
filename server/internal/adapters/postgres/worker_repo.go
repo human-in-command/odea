@@ -255,14 +255,18 @@ func (r *WorkerRepo) InsertBreadcrumb(
 	fromAgent *int64,
 	now time.Time,
 ) (int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	line = domain.TruncateBreadcrumbLine(line)
+	storedLine, keyID, err := r.crypto.sealBreadcrumbLine(ctx, querier, toAgent, threadID, line)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err := q.QueryRow(ctx, `
-		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, kind, line, from_agent, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+	err = querier.QueryRow(ctx, `
+		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, kind, line, from_agent, created_at, content_key_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id
-	`, toAgent, toSession, threadID, kind, line, fromAgent, now).Scan(&id)
+	`, toAgent, toSession, threadID, kind, storedLine, fromAgent, now, keyID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert breadcrumb: %w", err)
 	}
@@ -271,9 +275,9 @@ func (r *WorkerRepo) InsertBreadcrumb(
 
 // --- 1. Wakeups ---
 func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerports.WakeupRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT w.id, w.thread_id, w.number, w.body, w.first_fire_at,
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT w.id, w.thread_id, w.number, w.body, w.content_key_id, w.first_fire_at,
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
 		       w.fire_count, w.set_by_agent, w.set_by_session,
 		       a.name, m.name, COALESCE(a.agent_type, ''),
@@ -289,16 +293,16 @@ func (r *WorkerRepo) ListWakeupsOnClosedThreads(ctx context.Context) ([]workerpo
 		return nil, fmt.Errorf("list wakeups on closed threads: %w", err)
 	}
 	defer rows.Close()
-	return scanWorkerWakeupRows(rows)
+	return r.scanWorkerWakeupRows(rows)
 }
 
 func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit int) ([]workerports.WakeupRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	if limit <= 0 {
 		limit = 100
 	}
-	rows, err := q.Query(ctx, `
-		SELECT w.id, w.thread_id, w.number, w.body, w.first_fire_at,
+	rows, err := querier.Query(ctx, `
+		SELECT w.id, w.thread_id, w.number, w.body, w.content_key_id, w.first_fire_at,
 		       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at,
 		       w.fire_count, w.set_by_agent, w.set_by_session,
 		       a.name, m.name, COALESCE(a.agent_type, ''),
@@ -319,25 +323,32 @@ func (r *WorkerRepo) ClaimDueWakeups(ctx context.Context, now time.Time, limit i
 		return nil, fmt.Errorf("claim due wakeups: %w", err)
 	}
 	defer rows.Close()
-	return scanWorkerWakeupRows(rows)
+	return r.scanWorkerWakeupRows(rows)
 }
 
-func scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRow, error) {
+func (r *WorkerRepo) scanWorkerWakeupRows(rows pgx.Rows) ([]workerports.WakeupRow, error) {
 	var out []workerports.WakeupRow
 	for rows.Next() {
-		var w workerports.WakeupRow
-		var name, machine, agentType string
+		var (
+			row                    workerports.WakeupRow
+			keyID                  *string
+			name, machine, agtType string
+		)
 		if err := rows.Scan(
-			&w.ID, &w.ThreadID, &w.Number, &w.Body, &w.FirstFireAt,
-			&w.IntervalSeconds, &w.Days, &w.EndsAt, &w.NextFireAt,
-			&w.FireCount, &w.SetByAgent, &w.SetBySession,
-			&name, &machine, &agentType, &w.ThreadState, &w.ThreadScope,
-			&w.ThreadOwnerID, &w.ThreadTeamID,
+			&row.ID, &row.ThreadID, &row.Number, &row.Body, &keyID, &row.FirstFireAt,
+			&row.IntervalSeconds, &row.Days, &row.EndsAt, &row.NextFireAt,
+			&row.FireCount, &row.SetByAgent, &row.SetBySession,
+			&name, &machine, &agtType, &row.ThreadState, &row.ThreadScope,
+			&row.ThreadOwnerID, &row.ThreadTeamID,
 		); err != nil {
 			return nil, fmt.Errorf("scan wakeup row: %w", err)
 		}
-		w.SetByHandle = domain.AgentHandle(name, machine, agentType)
-		out = append(out, w)
+		var err error
+		if row.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", row.ThreadID), keyID, row.Body); err != nil {
+			return nil, fmt.Errorf("open wakeup %d body: %w", row.ID, err)
+		}
+		row.SetByHandle = domain.AgentHandle(name, machine, agtType)
+		out = append(out, row)
 	}
 	return out, rows.Err()
 }
@@ -378,7 +389,7 @@ func (r *WorkerRepo) MarkWakeupFired(
 	state, endReason string,
 	now time.Time,
 ) error {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	var (
 		finishedAt *time.Time
 		reasonPtr  *string
@@ -389,7 +400,33 @@ func (r *WorkerRepo) MarkWakeupFired(
 			reasonPtr = &endReason
 		}
 	}
-	_, err := q.Exec(ctx, `
+	if reasonPtr == nil {
+		_, err := querier.Exec(ctx, `
+			UPDATE wakeups
+			SET fire_count = fire_count + 1,
+			    last_fired_at = $1,
+			    last_message_id = $2,
+			    last_delivered_count = $3,
+			    next_fire_at = $4,
+			    state = $5,
+			    end_reason = NULL,
+			    finished_at = $6
+			WHERE id = $7 AND state = 'active'
+		`, now, msgID, listeningCount, nextFireAt, state, finishedAt, id)
+		if err != nil {
+			return fmt.Errorf("mark wakeup %d fired: %w", id, err)
+		}
+		return nil
+	}
+	locked, found, err := r.crypto.loadWakeupForUpdateByID(ctx, querier, id)
+	if err != nil || !found {
+		return err
+	}
+	sealed, err := r.crypto.sealWakeupFields(locked.threadID, locked.body, reasonPtr)
+	if err != nil {
+		return err
+	}
+	_, err = querier.Exec(ctx, `
 		UPDATE wakeups
 		SET fire_count = fire_count + 1,
 		    last_fired_at = $1,
@@ -397,10 +434,12 @@ func (r *WorkerRepo) MarkWakeupFired(
 		    last_delivered_count = $3,
 		    next_fire_at = $4,
 		    state = $5,
-		    end_reason = $6,
-		    finished_at = $7
-		WHERE id = $8 AND state = 'active'
-	`, now, msgID, listeningCount, nextFireAt, state, reasonPtr, finishedAt, id)
+		    body = $6,
+		    end_reason = $7,
+		    content_key_id = $8,
+		    finished_at = $9
+		WHERE id = $10 AND state = 'active'
+	`, now, msgID, listeningCount, nextFireAt, state, sealed.body, sealed.endReason, sealed.keyID, finishedAt, id)
 	if err != nil {
 		return fmt.Errorf("mark wakeup %d fired: %w", id, err)
 	}
@@ -408,19 +447,29 @@ func (r *WorkerRepo) MarkWakeupFired(
 }
 
 func (r *WorkerRepo) StopWakeup(ctx context.Context, id int64, state, endReason string, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	var reasonPtr *string
 	if endReason != "" {
 		reasonPtr = &endReason
 	}
-	tag, err := q.Exec(ctx, `
+	locked, found, err := r.crypto.loadWakeupForUpdateByID(ctx, querier, id)
+	if err != nil || !found {
+		return false, err
+	}
+	sealed, err := r.crypto.sealWakeupFields(locked.threadID, locked.body, reasonPtr)
+	if err != nil {
+		return false, err
+	}
+	tag, err := querier.Exec(ctx, `
 		UPDATE wakeups
 		SET state = $1,
-		    end_reason = $2,
+		    body = $2,
+		    end_reason = $3,
+		    content_key_id = $4,
 		    next_fire_at = NULL,
-		    finished_at = $3
-		WHERE id = $4 AND state = 'active'
-	`, state, reasonPtr, now, id)
+		    finished_at = $5
+		WHERE id = $6 AND state = 'active'
+	`, state, sealed.body, sealed.endReason, sealed.keyID, now, id)
 	if err != nil {
 		return false, fmt.Errorf("stop wakeup %d: %w", id, err)
 	}

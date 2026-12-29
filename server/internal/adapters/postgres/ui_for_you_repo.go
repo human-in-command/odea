@@ -131,7 +131,7 @@ func (r *UIRepo) appendForYouMainRow(
 	case "request":
 		return false, r.appendForYouMainRequest(row, userID, state)
 	case "request_recipient":
-		appendForYouMainRequestRecipient(row, state.recipientsByMsg)
+		return false, r.appendForYouMainRequestRecipient(row, state.recipientsByMsg)
 	case "enrollment":
 		out.PendingEnrollments = append(out.PendingEnrollments, domain.Enrollment{
 			ID:              row.id1,

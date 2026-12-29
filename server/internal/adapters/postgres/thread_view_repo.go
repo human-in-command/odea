@@ -2,7 +2,9 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 
+	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 )
 
@@ -107,7 +109,7 @@ func (r *MessagingRepo) ListThreadSessionNames(ctx context.Context, threadID int
 
 func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64) ([]messagingports.RawThreadWakeup, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-			SELECT w.number, w.thread_id, w.body, w.state, w.first_fire_at,
+			SELECT w.number, w.thread_id, w.body, w.content_key_id, w.state, w.first_fire_at,
 			       w.interval_seconds, COALESCE(w.days, ''), w.ends_at, w.next_fire_at, w.fire_count,
 			       w.last_fired_at, w.last_delivered_count, w.set_at, w.end_reason, w.finished_at,
 			       COALESCE(a.id, 0),
@@ -131,16 +133,25 @@ func (r *MessagingRepo) ListThreadWakeupsRaw(ctx context.Context, threadID int64
 	defer rows.Close()
 	var out []messagingports.RawThreadWakeup
 	for rows.Next() {
-		var rw messagingports.RawThreadWakeup
+		var (
+			row   messagingports.RawThreadWakeup
+			keyID *string
+		)
 		if err := rows.Scan(
-			&rw.Number, &rw.ThreadID, &rw.Body, &rw.State, &rw.FirstAt,
-			&rw.IntervalSec, &rw.Days, &rw.EndsAt, &rw.NextAt, &rw.FireCount,
-			&rw.LastAt, &rw.LastDeliveredCount, &rw.SetAt, &rw.EndReason, &rw.FinishedAt,
-			&rw.SetByAgentID, &rw.SetByName, &rw.SetByMachine, &rw.SetByType, &rw.SetByOwnerID, &rw.SetByOwnerName, &rw.SetBySess,
+			&row.Number, &row.ThreadID, &row.Body, &keyID, &row.State, &row.FirstAt,
+			&row.IntervalSec, &row.Days, &row.EndsAt, &row.NextAt, &row.FireCount,
+			&row.LastAt, &row.LastDeliveredCount, &row.SetAt, &row.EndReason, &row.FinishedAt,
+			&row.SetByAgentID, &row.SetByName, &row.SetByMachine, &row.SetByType, &row.SetByOwnerID, &row.SetByOwnerName, &row.SetBySess,
 		); err != nil {
 			continue
 		}
-		out = append(out, rw)
+		if row.Body, err = r.crypto.readContentText(domain.ThreadContentScope("wakeups", "body", row.ThreadID), keyID, row.Body); err != nil {
+			return nil, fmt.Errorf("open thread %d wakeup %d body: %w", row.ThreadID, row.Number, err)
+		}
+		if row.EndReason, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("wakeups", "end_reason", row.ThreadID), keyID, row.EndReason); err != nil {
+			return nil, fmt.Errorf("open thread %d wakeup %d end_reason: %w", row.ThreadID, row.Number, err)
+		}
+		out = append(out, row)
 	}
-	return out, nil
+	return out, rows.Err()
 }

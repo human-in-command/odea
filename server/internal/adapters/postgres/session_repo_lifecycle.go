@@ -260,7 +260,7 @@ func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionTh
 	if err := emitSessionRemovedMessage(ctx, q, th, sessLabel, endReason, successorLabel, coversMandate, now, enc); err != nil {
 		return err
 	}
-	return notifySoleRemainingParticipant(ctx, q, th, remaining, now)
+	return notifySoleRemainingParticipant(ctx, q, enc, th, remaining, now)
 }
 
 // endedSessionThreadRow is a thread an ended session participated in.
@@ -514,7 +514,7 @@ func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionTh
 
 // notifySoleRemainingParticipant drops a signal breadcrumb for the sole
 // remaining participant when the ended session was its last peer.
-func notifySoleRemainingParticipant(ctx context.Context, q Querier, th endedSessionThreadRow, remaining []endedSessionParticipantRow, now time.Time) error {
+func notifySoleRemainingParticipant(ctx context.Context, querier Querier, crypto contentCrypto, th endedSessionThreadRow, remaining []endedSessionParticipantRow, now time.Time) error {
 	soleParts := make([]domain.SoleThreadParticipant, 0, len(remaining))
 	for _, rem := range remaining {
 		soleParts = append(soleParts, domain.SoleThreadParticipant{
@@ -528,11 +528,12 @@ func notifySoleRemainingParticipant(ctx context.Context, q Querier, th endedSess
 	if sole == nil {
 		return nil
 	}
-	soleLine := domain.SoleThreadLine(th.id, th.subject)
-	if _, err := q.Exec(ctx, `
-		INSERT INTO breadcrumbs (to_agent, to_session, thread_id, kind, line, created_at)
-		VALUES ($1, $2, $3, 'signal', $4, $5)
-	`, sole.AgentID, sole.SessionID, th.id, soleLine, now); err != nil {
+	storedLine, keyID, err := crypto.sealBreadcrumbLine(ctx, querier, sole.AgentID, &th.id, domain.SoleThreadLine(th.id, th.subject))
+	if err != nil {
+		return err
+	}
+	if _, err := querier.Exec(ctx, `INSERT INTO breadcrumbs (to_agent, to_session, thread_id, kind, line, created_at, content_key_id) VALUES ($1, $2, $3, 'signal', $4, $5, $6)`,
+		sole.AgentID, sole.SessionID, th.id, storedLine, now, keyID); err != nil {
 		return fmt.Errorf("insert sole-thread breadcrumb on thread %d: %w", th.id, err)
 	}
 	return nil

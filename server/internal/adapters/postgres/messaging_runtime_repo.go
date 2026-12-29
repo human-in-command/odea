@@ -162,13 +162,18 @@ func unblockQuestionsOnLeave(
 		return nil, err
 	}
 
+	leftText := "Left the thread"
+	sealedLeave, err := enc.sealRequestStatusFields(threadID, &leftText, nil)
+	if err != nil {
+		return nil, err
+	}
 	msgIDs := make([]int64, 0, len(targets))
 	for _, target := range targets {
 		if _, err := querier.Exec(ctx, `
 			UPDATE request_statuses
-			SET left_at = $1, done_at = $1, result = 'Left the thread'
-			WHERE id = $2 AND done_at IS NULL AND left_at IS NULL
-		`, now, target.statusID); err != nil {
+			SET left_at = $1, done_at = $1, result = $2, content_key_id = $3
+			WHERE id = $4 AND done_at IS NULL AND left_at IS NULL
+		`, now, sealedLeave.result, sealedLeave.keyID, target.statusID); err != nil {
 			return nil, fmt.Errorf("mark left on request status %d: %w", target.statusID, err)
 		}
 		if err := clearLeavingQuestionReminder(ctx, querier, target.messageID, userID, target.userID); err != nil {

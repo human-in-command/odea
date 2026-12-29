@@ -46,7 +46,7 @@ var forYouHistoryRowsSQL = `
 	       m.answer_mode,
 	       m.answer_options, m.answer_text, m.answered_at,
 	       COALESCE(NULLIF(hu.display_name, ''), hu.login, ''),
-	       rs.answer_options, rs.answer_text, rs.answered_at, rs.done_at, rs.left_at,
+	       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.done_at, rs.left_at,
 	       COALESCE(NULLIF(ru.display_name, ''), ru.login, ''),
 	       m.withdrawn_at,
 	       COALESCE(m.withdrawn_by, 0), ta.id, COALESCE(m.author_agent, 0), t.closed_at,
@@ -102,6 +102,7 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 			answerMode                  string
 			options, rowOptions         []byte
 			answerText, rowAnswerText   *string
+			rowStatusKeyID              *string
 			rowAnsweredAt               *time.Time
 			rowDoneAt, rowLeftAt        *time.Time
 			rowAnsweredByName           string
@@ -111,7 +112,7 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 		question, msgKeyID, foreign, err := r.scanForYouQuestion(rows, userID,
 			&row.Waiting, &answerMode,
 			&options, &answerText, &row.AnsweredAt, &row.AnsweredByName,
-			&rowOptions, &rowAnswerText, &rowAnsweredAt, &rowDoneAt, &rowLeftAt, &rowAnsweredByName,
+			&rowOptions, &rowAnswerText, &rowStatusKeyID, &rowAnsweredAt, &rowDoneAt, &rowLeftAt, &rowAnsweredByName,
 			&row.WithdrawnAt,
 			&withdrawnBy, &reader, &author, &row.ThreadClosedAt,
 			&row.AutoStatus, &row.AutoOption, &row.AutoSentAt, &row.AutoCorrectedAt, &corrContent, &corrKeyID)
@@ -122,6 +123,10 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 		question.AnswerMode = effMode
 		row.WithdrawnBy = string(domain.QuestionCloserOf(withdrawnBy, reader, author))
 		if effMode == apiv3.QuestionAnswerModeEach {
+			rowAnswerText, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", question.ThreadID), rowStatusKeyID, rowAnswerText)
+			if err != nil {
+				return nil, fmt.Errorf("open request %d recipient answer_text: %w", question.MessageID, err)
+			}
 			options = rowOptions
 			row.AnswerText = derefText(rowAnswerText)
 			row.AnsweredAt = rowAnsweredAt

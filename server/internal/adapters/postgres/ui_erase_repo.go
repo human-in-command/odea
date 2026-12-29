@@ -408,7 +408,8 @@ func (r *UIRepo) applyMessageEraseWrites(ctx context.Context, querier Querier, p
 	if _, err := querier.Exec(ctx, `
 		UPDATE request_statuses
 		SET answer_options = NULL,
-		    answer_text = NULL
+		    answer_text = NULL,
+		    content_key_id = CASE WHEN result IS NULL THEN NULL ELSE content_key_id END
 		WHERE message_id = $1
 	`, params.MessageID); err != nil {
 		return fmt.Errorf("erase message %d request answers: %w", params.MessageID, err)

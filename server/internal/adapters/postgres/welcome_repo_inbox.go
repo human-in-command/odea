@@ -255,8 +255,10 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 		}
 
 		rows, err := q.Query(txCtx, `
-			SELECT b.id, b.kind, b.thread_id, b.line, b.created_at
+			SELECT b.id, b.kind, b.thread_id, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.created_at
 			FROM breadcrumbs b
+			JOIN agents ta ON ta.id = b.to_agent
+			LEFT JOIN machines tm ON tm.id = ta.machine_id
 			WHERE b.to_agent = $1
 			  AND (b.to_session IS NULL OR b.to_session = $2)
 			  AND b.received_at IS NULL
@@ -272,9 +274,16 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 		var ids []int64
 		var maxID int64
 		for rows.Next() {
-			var item domain.WelcomeBreadcrumbItem
-			if err := rows.Scan(&item.ID, &item.Kind, &item.ThreadID, &item.Line, &item.CreatedAt); err != nil {
+			var (
+				item          domain.WelcomeBreadcrumbItem
+				keyID         *string
+				toOwnerUserID int64
+			)
+			if err := rows.Scan(&item.ID, &item.Kind, &item.ThreadID, &item.Line, &keyID, &toOwnerUserID, &item.CreatedAt); err != nil {
 				return fmt.Errorf("scan welcome breadcrumb: %w", err)
+			}
+			if item.Line, err = r.crypto.readBreadcrumbLine(item.ThreadID, toOwnerUserID, keyID, item.Line); err != nil {
+				return fmt.Errorf("open welcome breadcrumb %d line: %w", item.ID, err)
 			}
 			out = append(out, item)
 			ids = append(ids, item.ID)

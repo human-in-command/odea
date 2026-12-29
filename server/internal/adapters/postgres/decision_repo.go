@@ -12,15 +12,20 @@ import (
 var _ messagingports.DecisionRepository = (*MessagingRepo)(nil)
 
 func (r *MessagingRepo) InsertDecisionRecord(ctx context.Context, in messagingports.CreateDecisionRecordParams) (int64, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	sealed, err := r.crypto.sealDecisionForThread(ctx, querier, in.ThreadID, in.Text)
+	if err != nil {
+		return 0, err
+	}
 	var decID int64
-	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+	if err := querier.QueryRow(ctx, `
 		INSERT INTO decisions (
 			thread_id, kind, text, said_by_human, author_agent, session_id,
-			message_id, said_by_agent, created_at
+			message_id, said_by_agent, created_at, content_key_id, search_marks
 		)
-		VALUES ($1, 'decision', $2, $3, $4, $5, $6, $7, $8)
+		VALUES ($1, 'decision', $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id
-	`, in.ThreadID, in.Text, in.SaidByHuman, in.AuthorAgent, in.SessionID, in.MessageID, in.SaidByAgent, in.CreatedAt).Scan(&decID); err != nil {
+	`, in.ThreadID, sealed.text, in.SaidByHuman, in.AuthorAgent, in.SessionID, in.MessageID, in.SaidByAgent, in.CreatedAt, sealed.keyID, sealed.searchMarks).Scan(&decID); err != nil {
 		return 0, fmt.Errorf("create decision: %w", err)
 	}
 	return decID, nil

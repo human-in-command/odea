@@ -20,9 +20,9 @@ func (r *UIRepo) PinThread(ctx context.Context, userID, threadID int64, now time
 		return false, fmt.Errorf("check thread %d pin: %w", threadID, err)
 	}
 	_, err := r.q(ctx).Exec(ctx, `
-		INSERT INTO thread_pins (user_id, thread_id, kind, note, pinned_at)
-		VALUES ($1, $2, 'pin', NULL, $3)
-		ON CONFLICT (user_id, thread_id) DO UPDATE SET kind = 'pin', note = NULL
+		INSERT INTO thread_pins (user_id, thread_id, kind, note, content_key_id, pinned_at)
+		VALUES ($1, $2, 'pin', NULL, NULL, $3)
+		ON CONFLICT (user_id, thread_id) DO UPDATE SET kind = 'pin', note = NULL, content_key_id = NULL
 	`, userID, threadID, now)
 	if err != nil {
 		return false, fmt.Errorf("pin thread %d: %w", threadID, err)
@@ -31,16 +31,21 @@ func (r *UIRepo) PinThread(ctx context.Context, userID, threadID int64, now time
 }
 
 func (r *UIRepo) SetThreadPinMark(ctx context.Context, userID, threadID int64, kind string, note *string, now time.Time) (time.Time, error) {
+	storedNote, keyID, err := r.crypto.sealOptionalContentTextPtr(domain.ThreadContentScope("thread_pins", "note", threadID), note)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("seal thread pin %d note: %w", threadID, err)
+	}
 	var pinnedAt time.Time
-	err := r.q(ctx).QueryRow(ctx, `
-		INSERT INTO thread_pins (user_id, thread_id, kind, note, pinned_at)
-		VALUES ($1, $2, $3, $4, $5)
+	err = r.q(ctx).QueryRow(ctx, `
+		INSERT INTO thread_pins (user_id, thread_id, kind, note, content_key_id, pinned_at)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (user_id, thread_id) DO UPDATE
 		SET kind = EXCLUDED.kind,
 		    note = EXCLUDED.note,
+		    content_key_id = EXCLUDED.content_key_id,
 		    pinned_at = CASE WHEN thread_pins.kind = EXCLUDED.kind THEN thread_pins.pinned_at ELSE EXCLUDED.pinned_at END
 		RETURNING pinned_at
-	`, userID, threadID, kind, note, now).Scan(&pinnedAt)
+	`, userID, threadID, kind, storedNote, keyID, now).Scan(&pinnedAt)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("set thread pin %d: %w", threadID, err)
 	}

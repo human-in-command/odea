@@ -477,18 +477,24 @@ func (r *UIRepo) LoadAutoAnswerCorrectionFacts(ctx context.Context, requestID in
 		return out, fmt.Errorf("load correction facts of card %d: %w", requestID, err)
 	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT id, thread_id, text FROM decisions WHERE message_id IN ($1, $2) ORDER BY id
+		SELECT id, thread_id, text, content_key_id FROM decisions WHERE message_id IN ($1, $2) ORDER BY id
 	`, requestID, rec.AnswerMessageID)
 	if err != nil {
 		return out, fmt.Errorf("query decisions citing card %d: %w", requestID, err)
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var d apiv3.AutoAnswerCitingDecision
-		if err := rows.Scan(&d.ID, &d.ThreadID, &d.Text); err != nil {
+		var (
+			item  apiv3.AutoAnswerCitingDecision
+			keyID *string
+		)
+		if err := rows.Scan(&item.ID, &item.ThreadID, &item.Text, &keyID); err != nil {
 			return out, fmt.Errorf("scan decision citing card %d: %w", requestID, err)
 		}
-		out.Decisions = append(out.Decisions, d)
+		if item.Text, err = r.crypto.readContentText(domain.ThreadContentScope("decisions", "text", item.ThreadID), keyID, item.Text); err != nil {
+			return out, fmt.Errorf("open decision %d text: %w", item.ID, err)
+		}
+		out.Decisions = append(out.Decisions, item)
 	}
 	return out, rows.Err()
 }
@@ -511,10 +517,8 @@ func (r *UIRepo) CorrectAutoAnswerTx(ctx context.Context, p uiports.CorrectAutoA
 	if tag.RowsAffected() == 0 {
 		return 0, false, nil
 	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE request_statuses SET result = $1 WHERE message_id = $2 AND agent_id = $3
-	`, p.ResultSummary, p.RequestID, p.HumanAgentID); err != nil {
-		return 0, false, fmt.Errorf("update result of card %d: %w", p.RequestID, err)
+	if err := r.updateCorrectedRequestStatusInTx(ctx, tx, p.ThreadID, p.RequestID, p.HumanAgentID, p.ResultSummary); err != nil {
+		return 0, false, err
 	}
 	sealed, err := r.crypto.sealMessageFields(messageContentInput{
 		threadID:    p.ThreadID,
@@ -545,4 +549,50 @@ func (r *UIRepo) CorrectAutoAnswerTx(ctx context.Context, p uiports.CorrectAutoA
 		return 0, false, fmt.Errorf("commit correction tx: %w", err)
 	}
 	return messageID, true, nil
+}
+
+func (r *UIRepo) updateCorrectedRequestStatusInTx(ctx context.Context, tx pgx.Tx, threadID, requestID, humanAgentID int64, resultSummary string) error {
+	rows, err := tx.Query(ctx, `
+		SELECT id, answer_text, content_key_id FROM request_statuses
+		WHERE message_id = $1 AND agent_id = $2 ORDER BY id ASC FOR UPDATE
+	`, requestID, humanAgentID)
+	if err != nil {
+		return fmt.Errorf("lock request status of card %d: %w", requestID, err)
+	}
+	type lockedStatus struct {
+		id         int64
+		answerText *string
+	}
+	var locked []lockedStatus
+	for rows.Next() {
+		var item lockedStatus
+		var storedAns, storedKeyID *string
+		if scanErr := rows.Scan(&item.id, &storedAns, &storedKeyID); scanErr != nil {
+			rows.Close()
+			return fmt.Errorf("scan request status of card %d: %w", requestID, scanErr)
+		}
+		plainAns, openErr := r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", threadID), storedKeyID, storedAns)
+		if openErr != nil {
+			rows.Close()
+			return fmt.Errorf("open request status %d answer_text: %w", item.id, openErr)
+		}
+		item.answerText = plainAns
+		locked = append(locked, item)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate request status of card %d: %w", requestID, err)
+	}
+	for _, item := range locked {
+		sealed, sealErr := r.crypto.sealRequestStatusFields(threadID, &resultSummary, item.answerText)
+		if sealErr != nil {
+			return sealErr
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE request_statuses SET result = $1, answer_text = $2, content_key_id = $3 WHERE id = $4
+		`, sealed.result, sealed.answerText, sealed.keyID, item.id); err != nil {
+			return fmt.Errorf("update result of card %d: %w", requestID, err)
+		}
+	}
+	return nil
 }

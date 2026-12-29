@@ -105,23 +105,29 @@ func (r *WorkerRepo) CloseThreadNoAgent(ctx context.Context, threadID int64, now
 }
 
 func (r *WorkerRepo) StopThreadWakeups(ctx context.Context, threadID int64, reason string, now time.Time) ([]domain.CancelledWakeup, error) {
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		UPDATE wakeups
-		SET state = $2, end_reason = $3, next_fire_at = NULL, finished_at = $4
-		WHERE thread_id = $1 AND state = 'active'
-		RETURNING number, body
-	`, threadID, domain.WakeupStateStopped, reason, now)
+	querier := QuerierFromContext(ctx, r.pool)
+	locked, err := r.crypto.loadActiveThreadWakeupsForUpdate(ctx, querier, threadID)
 	if err != nil {
-		return nil, fmt.Errorf("stop wakeups of thread %d: %w", threadID, err)
+		return nil, err
 	}
-	defer rows.Close()
-	var out []domain.CancelledWakeup
-	for rows.Next() {
-		var w domain.CancelledWakeup
-		if err := rows.Scan(&w.Number, &w.Body); err != nil {
-			return nil, fmt.Errorf("scan stopped wakeup: %w", err)
+	var reasonPtr *string
+	if reason != "" {
+		reasonPtr = &reason
+	}
+	out := make([]domain.CancelledWakeup, 0, len(locked))
+	for _, row := range locked {
+		sealed, sealErr := r.crypto.sealWakeupFields(row.threadID, row.body, reasonPtr)
+		if sealErr != nil {
+			return nil, sealErr
 		}
-		out = append(out, w)
+		if _, err := querier.Exec(ctx, `
+			UPDATE wakeups
+			SET state = $2, body = $3, end_reason = $4, content_key_id = $5, next_fire_at = NULL, finished_at = $6
+			WHERE id = $1 AND state = 'active'
+		`, row.id, domain.WakeupStateStopped, sealed.body, sealed.endReason, sealed.keyID, now); err != nil {
+			return nil, fmt.Errorf("stop wakeups of thread %d: %w", threadID, err)
+		}
+		out = append(out, domain.CancelledWakeup{Number: row.number, Body: row.body})
 	}
-	return out, rows.Err()
+	return out, nil
 }

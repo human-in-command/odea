@@ -105,12 +105,13 @@ func (r *MessagingRepo) GetRequestParticipantReadsFrom(ctx context.Context, thre
 
 func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int64) ([]messagingports.RequestStatusRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result,
-		       rs.answer_options, rs.answer_text, rs.answered_at, rs.left_at,
+		SELECT msg.thread_id, rs.received_at, rs.started_at, rs.done_at, rs.eta_minutes, rs.result,
+		       rs.answer_options, rs.answer_text, rs.content_key_id, rs.answered_at, rs.left_at,
 		       a.name, m.name, COALESCE(rsess.code, ''), rs.agent_id,
 		       a.agent_type, COALESCE(a.user_id, m.owner_user_id),
 		       COALESCE(NULLIF(u.display_name, ''), u.login, a.name)
 		FROM request_statuses rs
+		JOIN messages msg ON msg.id = rs.message_id
 		JOIN agents a ON a.id = rs.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions rsess ON rsess.id = rs.session_id
@@ -125,18 +126,28 @@ func (r *MessagingRepo) ListRequestStatusRows(ctx context.Context, messageID int
 
 	var out []messagingports.RequestStatusRaw
 	for rows.Next() {
-		var row messagingports.RequestStatusRaw
+		var (
+			threadID int64
+			keyID    *string
+			row      messagingports.RequestStatusRaw
+		)
 		if err := rows.Scan(
-			&row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result,
-			&row.AnswerOptionsRaw, &row.AnswerText, &row.AnsweredAt, &row.LeftAt,
+			&threadID, &row.ReceivedAt, &row.StartedAt, &row.DoneAt, &row.EtaMinutes, &row.Result,
+			&row.AnswerOptionsRaw, &row.AnswerText, &keyID, &row.AnsweredAt, &row.LeftAt,
 			&row.Name, &row.Mach, &row.Code, &row.AgentID,
 			&row.AgentType, &row.UserID, &row.DisplayName,
 		); err != nil {
 			return nil, fmt.Errorf("scan request status: %w", err)
 		}
+		if row.Result, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "result", threadID), keyID, row.Result); err != nil {
+			return nil, fmt.Errorf("open request status result: %w", err)
+		}
+		if row.AnswerText, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", threadID), keyID, row.AnswerText); err != nil {
+			return nil, fmt.Errorf("open request status answer_text: %w", err)
+		}
 		out = append(out, row)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 func (r *MessagingRepo) CountThreadDecisions(ctx context.Context, threadID int64) (int, error) {
@@ -149,7 +160,7 @@ func (r *MessagingRepo) CountThreadDecisions(ctx context.Context, threadID int64
 
 func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]messagingports.ThreadDecisionRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT d.id, d.thread_id, d.kind, d.text, d.said_by_human, d.message_id, d.created_at,
+		SELECT d.id, d.thread_id, d.kind, d.text, d.content_key_id, d.said_by_human, d.message_id, d.created_at,
 		       a.name, CASE WHEN a.agent_type = 'human' THEN 'odea' ELSE m.name END, a.agent_type, COALESCE(s.code, ''),
 		       sa.name, CASE WHEN sa.agent_type = 'human' THEN 'odea' ELSE sm.name END, COALESCE(a.id, 0), COALESCE(sa.id, 0),
 		       `+automaticAnswerSQL("d.message_id")+`
@@ -173,19 +184,23 @@ func (r *MessagingRepo) ListThreadDecisionRows(ctx context.Context, threadID, af
 	for rows.Next() {
 		var (
 			row        messagingports.ThreadDecisionRaw
+			keyID      *string
 			authorType *string
 		)
 		if err := rows.Scan(
-			&row.ID, &row.ThreadID, &row.Kind, &row.Text, &row.SaidByHuman, &row.MessageID, &row.CreatedAt,
+			&row.ID, &row.ThreadID, &row.Kind, &row.Text, &keyID, &row.SaidByHuman, &row.MessageID, &row.CreatedAt,
 			&row.AuthorName, &row.AuthorMachine, &authorType, &row.SessionCode,
 			&row.SaidByName, &row.SaidByMachine, &row.AuthorID, &row.SaidByID,
 			&row.CitesAutomaticAnswer,
 		); err != nil {
 			continue
 		}
+		if row.Text, err = r.crypto.readContentText(domain.ThreadContentScope("decisions", "text", row.ThreadID), keyID, row.Text); err != nil {
+			return nil, fmt.Errorf("open decision %d text: %w", row.ID, err)
+		}
 		out = append(out, row)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // RecentThreadDecisionsCursor implements ThreadDecisionsRepository: the id of
