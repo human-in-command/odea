@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"odea/shared/apiv3"
 	"odea/shared/modellookup"
 )
 
@@ -49,6 +50,9 @@ func validateProviderEntry(key string, p ProviderSpec) error {
 	}
 	if p.OfferPolicy != nil && !p.OfferPolicy.Mode.Valid() {
 		return fmt.Errorf("provider %q: invalid offer_policy mode %q", key, p.OfferPolicy.Mode)
+	}
+	if err := validateProviderCache(key, p.PromptCache); err != nil {
+		return err
 	}
 	return validateIndependentQuotaPools(key, p)
 }
@@ -119,32 +123,71 @@ func validateToolEntry(key string, t ToolSpec) error {
 	return nil
 }
 
-func validatePromptCache(tool string, p *PromptCacheSpec) error {
-	if p == nil {
+func validatePromptCache(tool string, spec *PromptCacheSpec) error {
+	if spec == nil {
 		return nil
 	}
-	if p.SetBy != "" && !p.SetBy.Valid() {
-		return fmt.Errorf("tool %q: invalid prompt_cache set_by %q", tool, p.SetBy)
-	}
-	if len(p.Choices) > 0 && p.SetBy != PromptCacheSetByClient {
-		return fmt.Errorf("tool %q: prompt_cache choices require set_by %q", tool, PromptCacheSetByClient)
-	}
-	for _, c := range p.Choices {
-		if c != CacheWriteTTL5m && c != CacheWriteTTL1h {
-			return fmt.Errorf("tool %q: invalid prompt_cache choice %q", tool, c)
+	return validateCacheFigures(fmt.Sprintf("tool %q", tool), spec.Choices, len(spec.Choices) > 0, spec.Source)
+}
+
+func validateProviderCache(provider string, byAccess map[ToolAccountType]ProviderCacheSpec) error {
+	for access, spec := range byAccess {
+		owner := fmt.Sprintf("provider %q access %q", provider, access)
+		if !access.Valid() {
+			return fmt.Errorf("%s: invalid prompt_cache access", owner)
+		}
+		if spec.SetBy != "" && !spec.SetBy.Valid() {
+			return fmt.Errorf("%s: invalid prompt_cache set_by %q", owner, spec.SetBy)
+		}
+		if len(spec.Choices) > 0 && spec.SetBy != PromptCacheSetByClient {
+			return fmt.Errorf("%s: prompt_cache choices require set_by %q", owner, PromptCacheSetByClient)
+		}
+		for _, lifetime := range []*apiv3.CacheLifetime{spec.Usual, spec.PastLimit} {
+			if err := validateCacheLifetime(owner, lifetime); err != nil {
+				return err
+			}
+		}
+		figures := len(spec.Choices) > 0 || spec.Usual != nil || spec.PastLimit != nil
+		if err := validateCacheFigures(owner, spec.Choices, figures, spec.Source); err != nil {
+			return err
 		}
 	}
-	if p.LifetimeMinutes < 0 {
-		return fmt.Errorf("tool %q: negative prompt_cache lifetime_minutes", tool)
+	return nil
+}
+
+func validateCacheLifetime(owner string, lifetime *apiv3.CacheLifetime) error {
+	if lifetime == nil {
+		return nil
 	}
-	if p.Source == "" {
-		if p.LifetimeMinutes > 0 || len(p.Choices) > 0 {
-			return fmt.Errorf("tool %q: prompt_cache figures require a source", tool)
+	if !lifetime.Precision.Valid() {
+		return fmt.Errorf("%s: invalid prompt_cache precision %q", owner, lifetime.Precision)
+	}
+	if lifetime.Minutes <= 0 {
+		return fmt.Errorf("%s: prompt_cache minutes must be positive", owner)
+	}
+	if lifetime.ColdAfterMinutes == 0 {
+		return nil
+	}
+	if lifetime.Precision != apiv3.CachePrecisionApproximate || lifetime.ColdAfterMinutes < lifetime.Minutes {
+		return fmt.Errorf("%s: prompt_cache cold_after_minutes needs an approximate precision and at least minutes", owner)
+	}
+	return nil
+}
+
+func validateCacheFigures(owner string, choices []CacheWriteTTL, figures bool, source string) error {
+	for _, choice := range choices {
+		if choice != CacheWriteTTL5m && choice != CacheWriteTTL1h {
+			return fmt.Errorf("%s: invalid prompt_cache choice %q", owner, choice)
+		}
+	}
+	if source == "" {
+		if figures {
+			return fmt.Errorf("%s: prompt_cache figures require a source", owner)
 		}
 		return nil
 	}
-	if u, err := url.Parse(p.Source); err != nil || u.Scheme != "https" || u.Host == "" {
-		return fmt.Errorf("tool %q: prompt_cache source must be an https URL", tool)
+	if link, err := url.Parse(source); err != nil || link.Scheme != "https" || link.Host == "" {
+		return fmt.Errorf("%s: prompt_cache source must be an https URL", owner)
 	}
 	return nil
 }

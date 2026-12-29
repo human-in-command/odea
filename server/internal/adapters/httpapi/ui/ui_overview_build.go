@@ -60,6 +60,8 @@ type overviewSessRow struct {
 	spawnParentCode                        *string
 	handoffNoteChars                       *int
 	handoffState                           string
+	accountType                            domain.ToolAccountType
+	lastCacheWrite5m, lastCacheWrite1h     int64
 }
 
 type overviewSessThCount struct {

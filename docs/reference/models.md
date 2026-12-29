@@ -75,7 +75,7 @@ Beside the level grids, Odea ships a declarative catalog of providers, tools, mo
 
 | File | What it declares |
 |---|---|
-| `providers.json` | Provider `display_name`, quota polling cadence (`quota_read_interval_s`, `quota_read_fast_interval_s`), `primary_quota_window`, `scope_order` / `default_scope`, `independent_quota_pools` (separate reserves; any other scope is a sublimit of the provider's shared pool `""`), `caution_factor`, `offer_policy`, and fail-closed max-guard settings (`max_guard_*`, `below_max_families`) |
+| `providers.json` | Provider `display_name`, quota polling cadence (`quota_read_interval_s`, `quota_read_fast_interval_s`), `primary_quota_window`, `scope_order` / `default_scope`, `independent_quota_pools` (separate reserves; any other scope is a sublimit of the provider's shared pool `""`), `caution_factor`, `offer_policy`, and fail-closed max-guard settings (`max_guard_*`, `below_max_families`), `prompt_cache` |
 | `tools.json` | Tool `display_name`, `family`, `icon`, `engine`, `native_provider`, `aliases`, `multi_provider`, `auto_order`, `connectable`, `auto_read`, `default_metric_nature`, `default_cache_write_ttl`, `prompt_cache`, `supports_worktree_isolation`, `accepted_efforts` / `accepts_any_effort`, `reconnect_hosts`, `fallback_models`, `default_model`, and the internal `agent_slug` |
 | `families.json` | `window_suffixes` (for example `[1m]`), `canonical_prefixes`, and ordered prefix-matched fallback `families` (`prefix`, `exclude_substrings`, `provider`, `quota_scopes`, `context_window`, `default_pricing`) |
 | `models.json` | Canonical concrete models (`provider`, `family`, `display_name`, `aliases`, `quota_scopes`, `retired_in_tools`, `context_window`, `pricing`) and `pricing_updated` |
@@ -91,7 +91,7 @@ Both the web UI (`GET /api/v3/ui/catalog`, operator cookie/session auth) and hos
 
 - **Exposed fields**: `version`, `window_suffixes`, `providers`, `tools`, `families`, and `models`.
 - **Omitted server-internal fields**: billing and pricing fields (`pricing_updated`, `pricing`, `default_pricing`, `default_cache_write_ttl`), quota polling/caution/max-guard policies (`caution_factor`, `quota_read_*`, `primary_quota_window`, `independent_quota_pools`, `max_guard_*`, `below_max_families`), `canonical_prefixes`, `reconnect_hosts`, and `agent_slug`.
-- **Prompt cache**: a tool may declare `prompt_cache`, which the tool sheet shows read only and cost estimates ignore: `set_by` (`client` or `provider`), `choices` (`5m`, `1h`; with `client`), `lifetime_minutes`, and `source` (https URL, required beside a figure). An absent field means unknown.
+- **Prompt cache**: cost estimates ignore it. A tool may declare `prompt_cache` with `choices` (`5m`, `1h`: the lifetimes it can ask for) and `source`. A provider may declare `prompt_cache` per access (`subscription`, `api`, `local`): `set_by` (`client` or `provider`), `usual` and `past_limit` (`precision` `fixed` or `approximate`, `minutes`, and `cold_after_minutes` for an approximate one), `choices` and `source`. Figures need an https `source`; an absent field means unknown. A session takes the lifetime measured in its last cache writes, else the one requested, else the usual one of its account's provider and access, else unknown.
 - **HTTP caching**: responses include `Cache-Control: private, no-cache` and a strong quoted `ETag` built from the catalog `version` hash; matching `If-None-Match` headers return `304 Not Modified`.
 
 ## On your instance

@@ -55,7 +55,8 @@ export function cacheWarmth(
   nowMs: number,
 ) {
   const at = Date.parse(last || '');
-  if (!lifetimeMin || Number.isNaN(at)) return 0;
+  if (!lifetimeMin) return 1;
+  if (Number.isNaN(at)) return 0;
   const left = 1 - Math.max(0, nowMs - at) / (lifetimeMin * 60_000);
   return Math.max(0, Math.min(1, left / FADES));
 }

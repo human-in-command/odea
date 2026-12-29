@@ -61,7 +61,10 @@ type UIOverviewSessionRow struct {
 	HandoffNoteChars *int
 	HandoffState     string
 	// SpawnParentCode is the code of the session whose spawn action created this one.
-	SpawnParentCode *string
+	SpawnParentCode  *string
+	AccountType      domain.ToolAccountType
+	LastCacheWrite5m int64
+	LastCacheWrite1h int64
 }
 
 // UIOverviewSessionAncestor holds one node in the recursive relaunch_of lineage.

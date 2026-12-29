@@ -23219,6 +23219,21 @@ components:
           type:
             - integer
             - 'null'
+    Apiv3CacheLifetime:
+      type: object
+      required:
+        - minutes
+        - precision
+      properties:
+        cold_after_minutes:
+          type: integer
+        minutes:
+          type: integer
+        precision:
+          type: string
+          enum:
+            - approximate
+            - fixed
     Apiv3CallerMeResponse:
       type: object
       required:
@@ -23425,13 +23440,6 @@ components:
             enum:
               - 1h
               - 5m
-        lifetime_minutes:
-          type: integer
-        set_by:
-          type: string
-          enum:
-            - client
-            - provider
         source:
           type: string
     Apiv3CatalogProvider:
@@ -23445,10 +23453,35 @@ components:
           type: string
         offer_policy:
           $ref: '#/components/schemas/Apiv3CatalogOfferPolicy'
+        prompt_cache:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Apiv3CatalogProviderCache'
         scope_order:
           type: array
           items:
             type: string
+    Apiv3CatalogProviderCache:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+            enum:
+              - 1h
+              - 5m
+        past_limit:
+          $ref: '#/components/schemas/Apiv3CacheLifetime'
+        set_by:
+          type: string
+          enum:
+            - client
+            - provider
+        source:
+          type: string
+        usual:
+          $ref: '#/components/schemas/Apiv3CacheLifetime'
     Apiv3CatalogTool:
       type: object
       required:
@@ -31162,6 +31195,20 @@ components:
           enum:
             - poll
             - push
+    Apiv3SessionCacheLifetime:
+      type: object
+      required:
+        - origin
+      properties:
+        lifetime:
+          $ref: '#/components/schemas/Apiv3CacheLifetime'
+        origin:
+          type: string
+          enum:
+            - measured
+            - requested
+            - unknown
+            - usual
     Apiv3SessionCapabilitiesResponse:
       type: object
       required:
@@ -49856,7 +49903,7 @@ components:
         window_s:
           type: integer
     UiOverviewSession:
-      description: OverviewSession is one line of `window.sessions`. Nullable scalars are pointers (null when unset, like the former map values); `waiting` and `waiting_until` are always null in this payload today, typed for the day the server fills them. public_name_source and the quadruplet keys are present only when set (omitempty on a pointer omits only nil, so a set-but-empty value still serializes). live_launcher_code is the current head code of the live chain that launched this session (null when none is alive; never the session itself); launcher_code is the same for the first launcher among the listed sessions, alive or not. work_half_hours is the working seconds of the whole chain per half hour, oldest first, ending with the half hour of now; always present, zeros when idle. context_half_hours holds, on the same half hours, the last prompt size measured, null when none was; handoff_note_chars the length of a hibernated session's note. Both are given for the viewer's own sessions only.
+      description: OverviewSession is one line of `window.sessions`. Nullable scalars are pointers (null when unset, like the former map values); `waiting` and `waiting_until` are always null in this payload today, typed for the day the server fills them. public_name_source and the quadruplet keys are present only when set (omitempty on a pointer omits only nil, so a set-but-empty value still serializes). live_launcher_code is the current head code of the live chain that launched this session (null when none is alive; never the session itself); launcher_code is the same for the first launcher among the listed sessions, alive or not. work_half_hours is the working seconds of the whole chain per half hour, oldest first, ending with the half hour of now; always present, zeros when idle. context_half_hours holds, on the same half hours, the last prompt size measured, null when none was; handoff_note_chars the length of a hibernated session's note. Both are given for the viewer's own sessions only, as is cache_lifetime.
       type: object
       required:
         - agent_handle
@@ -49922,6 +49969,8 @@ components:
           anyOf:
             - $ref: '#/components/schemas/SessionAnswerView'
             - type: 'null'
+        cache_lifetime:
+          $ref: '#/components/schemas/Apiv3SessionCacheLifetime'
         chain:
           type: string
         code:

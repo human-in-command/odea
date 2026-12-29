@@ -35,7 +35,7 @@ test('a cache is warm, goes out over its last quarter, and nothing is guessed', 
   assert.equal(cacheWarmth(ago(10), 60, now), 1);
   assert.ok(Math.abs(cacheWarmth(ago(52.5), 60, now) - 0.5) < 1e-9);
   assert.equal(cacheWarmth(ago(61), 60, now), 0);
-  assert.equal(cacheWarmth(ago(1), undefined, now), 0);
+  assert.equal(cacheWarmth(ago(1), undefined, now), 1);
   assert.equal(cacheWarmth(null, 60, now), 0);
 });
 

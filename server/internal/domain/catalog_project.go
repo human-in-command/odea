@@ -86,6 +86,7 @@ func projectProvider(prov ProviderSpec) apiv3.CatalogProvider {
 		DisplayName:  prov.DisplayName,
 		ScopeOrder:   slices.Clone(prov.ScopeOrder),
 		DefaultScope: prov.DefaultScope,
+		PromptCache:  projectProviderCache(prov.PromptCache),
 	}
 	if prov.OfferPolicy != nil {
 		out.OfferPolicy = &apiv3.CatalogOfferPolicy{
@@ -133,16 +134,32 @@ func projectPromptCache(cache *PromptCacheSpec) *apiv3.CatalogPromptCache {
 	if cache == nil {
 		return nil
 	}
-	var choices []apiv3.PromptCacheChoice
-	for _, choice := range cache.Choices {
-		choices = append(choices, apiv3.PromptCacheChoice(choice))
+	return &apiv3.CatalogPromptCache{Choices: projectCacheChoices(cache.Choices), Source: cache.Source}
+}
+
+func projectProviderCache(byAccess map[ToolAccountType]ProviderCacheSpec) map[ToolAccountType]apiv3.CatalogProviderCache {
+	if len(byAccess) == 0 {
+		return nil
 	}
-	return &apiv3.CatalogPromptCache{
-		SetBy:           apiv3.PromptCacheSetter(cache.SetBy),
-		Choices:         choices,
-		LifetimeMinutes: cache.LifetimeMinutes,
-		Source:          cache.Source,
+	out := make(map[ToolAccountType]apiv3.CatalogProviderCache, len(byAccess))
+	for access, spec := range byAccess {
+		out[access] = apiv3.CatalogProviderCache{
+			SetBy:     apiv3.PromptCacheSetter(spec.SetBy),
+			Usual:     cloneCacheLifetime(spec.Usual),
+			Choices:   projectCacheChoices(spec.Choices),
+			PastLimit: cloneCacheLifetime(spec.PastLimit),
+			Source:    spec.Source,
+		}
 	}
+	return out
+}
+
+func projectCacheChoices(choices []CacheWriteTTL) []apiv3.PromptCacheChoice {
+	var out []apiv3.PromptCacheChoice
+	for _, choice := range choices {
+		out = append(out, apiv3.PromptCacheChoice(choice))
+	}
+	return out
 }
 
 func projectFamily(fam ModelFamilySpec) apiv3.CatalogModelFamily {

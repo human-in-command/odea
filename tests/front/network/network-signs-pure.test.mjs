@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cacheLifetimeMinutes, sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.ts';
-import { TOOLS } from '../../../web/js/core/tools.ts';
 
 const NOW = Date.parse('2026-12-24T12:00:00Z');
 const ago = (min) => new Date(NOW - min * 60_000).toISOString();
@@ -102,16 +101,16 @@ test('a handoff never waits for its note in the served shape yet (#2393)', () =>
   assert.equal(sessionSign(signFactsOf(served({ handoff: { state: 'launch' } }), true), 5, NOW), 'note');
 });
 
-test('the cache lifetime is read in one place, from the catalog entry of the tool', () => {
-  TOOLS.test_tool = { promptCache: { lifetime_minutes: 5 } };
-  try {
-    assert.equal(cacheLifetimeMinutes('test_tool'), 5);
-    assert.equal(cacheLifetimeMinutes('unknown_tool'), null);
-    assert.equal(cacheLifetimeMinutes(null), null);
-    assert.equal(sessionSign(signFactsOf(served({ agent_type: 'test_tool', metrics: { ...served().metrics, measured_for: ago(4) } }), false), cacheLifetimeMinutes('test_tool'), NOW), 'warm');
-  } finally {
-    delete TOOLS.test_tool;
-  }
+test('the cache lifetime is read in one place, from the session, and turns cold at the later threshold', () => {
+  const fixed = { cache_lifetime: { origin: 'usual', lifetime: { precision: 'fixed', minutes: 5 } } };
+  const loose = { cache_lifetime: { origin: 'usual', lifetime: { precision: 'approximate', minutes: 30, cold_after_minutes: 75 } } };
+  assert.equal(cacheLifetimeMinutes(fixed), 5);
+  assert.equal(cacheLifetimeMinutes(loose), 75);
+  for (const none of [{ cache_lifetime: { origin: 'unknown' } }, {}, null]) assert.equal(cacheLifetimeMinutes(none), null);
+  const facts = signFactsOf(served({ metrics: { ...served().metrics, measured_for: ago(40) } }), false);
+  assert.equal(sessionSign(facts, cacheLifetimeMinutes(loose), NOW), 'warm');
+  assert.equal(sessionSign(facts, cacheLifetimeMinutes(fixed), NOW), 'cold');
+  assert.equal(sessionSign(facts, cacheLifetimeMinutes({}), NOW), 'warm');
 });
 
 test('background task sign table: background is distinct from working, warm, cold and hibernated, and cleared by work, hibernation or end', () => {

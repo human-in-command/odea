@@ -516,6 +516,19 @@ export interface Apiv3BreadcrumbsPageResponse {
   next_cursor: number | null;
 }
 
+/** Go: odea/shared/apiv3.CacheLifetime */
+export interface Apiv3CacheLifetime {
+  precision: Apiv3CachePrecision;
+  minutes: number;
+  cold_after_minutes?: number;
+}
+
+/** Go: odea/shared/apiv3.CacheLifetimeOrigin */
+export type Apiv3CacheLifetimeOrigin = 'measured' | 'requested' | 'unknown' | 'usual';
+
+/** Go: odea/shared/apiv3.CachePrecision */
+export type Apiv3CachePrecision = 'approximate' | 'fixed';
+
 /** Go: odea/shared/apiv3.CallerMeResponse */
 export interface Apiv3CallerMeResponse {
   agent_id: number;
@@ -608,9 +621,7 @@ export interface Apiv3CatalogOfferPolicy {
 
 /** Go: odea/shared/apiv3.CatalogPromptCache */
 export interface Apiv3CatalogPromptCache {
-  set_by?: Apiv3PromptCacheSetter;
   choices?: Apiv3PromptCacheChoice[];
-  lifetime_minutes?: number;
   source?: string;
 }
 
@@ -620,6 +631,16 @@ export interface Apiv3CatalogProvider {
   scope_order?: string[];
   default_scope?: string;
   offer_policy?: Apiv3CatalogOfferPolicy;
+  prompt_cache?: Record<string, Apiv3CatalogProviderCache>;
+}
+
+/** Go: odea/shared/apiv3.CatalogProviderCache */
+export interface Apiv3CatalogProviderCache {
+  set_by?: Apiv3PromptCacheSetter;
+  usual?: Apiv3CacheLifetime;
+  choices?: Apiv3PromptCacheChoice[];
+  past_limit?: Apiv3CacheLifetime;
+  source?: string;
 }
 
 /** Go: odea/shared/apiv3.CatalogReliability */
@@ -3442,6 +3463,12 @@ export interface Apiv3Session {
   presence?: Apiv3PresenceState | null;
   presence_note?: string | null;
   presence_at?: string | null;
+}
+
+/** Go: odea/shared/apiv3.SessionCacheLifetime */
+export interface Apiv3SessionCacheLifetime {
+  origin: Apiv3CacheLifetimeOrigin;
+  lifetime?: Apiv3CacheLifetime;
 }
 
 /** Go: odea/shared/apiv3.SessionCapabilitiesResponse */
@@ -10278,6 +10305,7 @@ export interface UiOverviewSession {
   handoff?: Apiv3PulseHandoffState;
   handing_over?: boolean;
   delivery_blocked: string | null;
+  cache_lifetime?: Apiv3SessionCacheLifetime;
   waiting: boolean | null;
   started_at: string;
   ended_at: string | null;

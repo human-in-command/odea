@@ -110,13 +110,10 @@ func (c PromptCacheChoice) Valid() bool {
 	}
 }
 
-// CatalogPromptCache tells how a tool's prompt cache expires; an absent field
-// means unknown.
+// CatalogPromptCache lists the cache lifetimes a tool can request.
 type CatalogPromptCache struct {
-	SetBy           PromptCacheSetter   `json:"set_by,omitempty"`
-	Choices         []PromptCacheChoice `json:"choices,omitempty"`
-	LifetimeMinutes int                 `json:"lifetime_minutes,omitempty"`
-	Source          string              `json:"source,omitempty"`
+	Choices []PromptCacheChoice `json:"choices,omitempty"`
+	Source  string              `json:"source,omitempty"`
 }
 
 // OfferPolicyMode defines how a provider filters host-offered model identifiers.
@@ -207,10 +204,11 @@ type CatalogOfferPolicy struct {
 
 // CatalogProvider holds the screen- and connector-facing metadata of a provider.
 type CatalogProvider struct {
-	DisplayName  string              `json:"display_name"`
-	ScopeOrder   []string            `json:"scope_order,omitempty"`
-	DefaultScope string              `json:"default_scope,omitempty"`
-	OfferPolicy  *CatalogOfferPolicy `json:"offer_policy,omitempty"`
+	DisplayName  string                                   `json:"display_name"`
+	ScopeOrder   []string                                 `json:"scope_order,omitempty"`
+	DefaultScope string                                   `json:"default_scope,omitempty"`
+	OfferPolicy  *CatalogOfferPolicy                      `json:"offer_policy,omitempty"`
+	PromptCache  map[ToolAccountType]CatalogProviderCache `json:"prompt_cache,omitempty"`
 }
 
 // CatalogTool holds the screen- and connector-facing metadata of a coding tool.

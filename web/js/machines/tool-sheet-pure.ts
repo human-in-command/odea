@@ -43,16 +43,9 @@ export function toolsTarget(segments: string[] | null | undefined): { tool: stri
 const CHOICE_TEXT: Record<string, string> = { '5m': '5 min', '1h': '1 h' };
 
 export function promptCacheLine(cache: Apiv3CatalogPromptCache | null | undefined): { text: string; source: string | null } {
-  const setBy = cache && cache.set_by;
-  const minutes = cache && cache.lifetime_minutes;
-  const source = (cache && cache.source) || null;
-  if (!setBy && !minutes) return { text: tp('machines.cache_unknown'), source };
   const choices = ((cache && cache.choices) || []).map((c) => CHOICE_TEXT[c]).join(' / ');
-  const who = setBy === 'client'
-    ? (choices ? tp('machines.cache_by_client_choices', { choices }) : tp('machines.cache_by_client'))
-    : setBy === 'provider' ? tp('machines.cache_by_provider') : tp('machines.cache_by_unknown');
-  const lifetime = minutes ? tp('machines.cache_minutes', { minutes }) : tp('machines.cache_minutes_unknown');
-  return { text: tp('machines.cache_line', { who, lifetime }), source };
+  const source = (cache && cache.source) || null;
+  return { text: choices ? tp('machines.cache_choices', { choices }) : tp('machines.cache_unknown'), source };
 }
 
 export const SUBJECTS = ['launch', 'talk', 'follow', 'plan', 'more'];

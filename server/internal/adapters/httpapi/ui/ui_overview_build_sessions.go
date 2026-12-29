@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // overviewSessionBuild carries the side data of the sessions section, shared by the
@@ -130,6 +131,9 @@ func overviewSessRowsFromPort(rows []uiports.UIOverviewSessionRow) ([]overviewSe
 			spawnParentCode:  r.SpawnParentCode,
 			handoffNoteChars: r.HandoffNoteChars,
 			handoffState:     r.HandoffState,
+			accountType:      r.AccountType,
+			lastCacheWrite5m: r.LastCacheWrite5m,
+			lastCacheWrite1h: r.LastCacheWrite1h,
 		}
 		sList = append(sList, sr)
 		sids = append(sids, sr.id)
@@ -317,9 +321,18 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 	if isOwned {
 		sessEntry.ContextHalfHours = domain.OwnedChainContextSeries(b.workBuckets, b.workBySession, sr.ownerUserID, b.workMembers[sr.id])
 		sessEntry.HandoffNoteChars = sr.handoffNoteChars
+		sessEntry.CacheLifetime = overviewCacheLifetime(sr)
 	}
 	sessEntry.applyQuadruplet(isOwned, sr.machine, sr.toolAccountID, sr.accountProvider, sr.accountLabel, nil)
 	return sessEntry
+}
+
+func overviewCacheLifetime(row overviewSessRow) *apiv3.SessionCacheLifetime {
+	lifetime := domain.ActiveModelCatalog().SessionCacheLifetime(domain.CacheLifetimeInput{
+		Tool: row.agentType, Provider: row.accountProvider, Access: row.accountType,
+		LastWrite5m: row.lastCacheWrite5m, LastWrite1h: row.lastCacheWrite1h,
+	})
+	return &lifetime
 }
 
 // sessionSlot assigns the repo color slot of an owned session, deriving it from

@@ -604,16 +604,12 @@ func TestCatalogPromptCacheValidation(t *testing.T) {
 		cache   string
 		refused bool
 	}{
-		{name: "client with choices", cache: `{"set_by": "client", "choices": ["5m", "1h"], ` + src + `}`},
-		{name: "provider without figures", cache: `{"set_by": "provider"}`},
-		{name: "lifetime of unknown setter", cache: `{"lifetime_minutes": 10, ` + src + `}`},
-		{name: "provider with choices", cache: `{"set_by": "provider", "choices": ["5m"], ` + src + `}`, refused: true},
-		{name: "choices without setter", cache: `{"choices": ["5m"], ` + src + `}`, refused: true},
-		{name: "unknown setter", cache: `{"set_by": "tool"}`, refused: true},
-		{name: "choice off the list", cache: `{"set_by": "client", "choices": ["none"], ` + src + `}`, refused: true},
-		{name: "negative lifetime", cache: `{"lifetime_minutes": -1, ` + src + `}`, refused: true},
-		{name: "figure without source", cache: `{"lifetime_minutes": 10}`, refused: true},
+		{name: "choices", cache: `{"choices": ["5m", "1h"], ` + src + `}`},
+		{name: "empty", cache: `{}`},
+		{name: "choice off the list", cache: `{"choices": ["none"], ` + src + `}`, refused: true},
+		{name: "choices without source", cache: `{"choices": ["5m"]}`, refused: true},
 		{name: "source not https", cache: `{"source": "http://example.com"}`, refused: true},
+		{name: "lifetime on the tool", cache: `{"lifetime_minutes": 10, ` + src + `}`, refused: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -634,13 +630,11 @@ func TestShippedPromptCacheStaysUnknownWithoutData(t *testing.T) {
 	t.Parallel()
 
 	cat := ShippedModelCatalog()
-	claude, _ := cat.Tool("claude-code")
-	if claude.PromptCache == nil || claude.PromptCache.SetBy != PromptCacheSetByClient ||
-		claude.PromptCache.LifetimeMinutes != 60 {
-		t.Fatalf("claude-code prompt_cache = %+v", claude.PromptCache)
-	}
-	other, ok := cat.Tool("opencode")
-	if !ok || other.PromptCache != nil {
-		t.Fatalf("opencode prompt_cache = %+v, want unknown", other.PromptCache)
+	for name, provider := range cat.Providers {
+		for access, spec := range provider.PromptCache {
+			if spec.Usual != nil && (name != "anthropic" || access != ToolAccountTypeSubscription) {
+				t.Fatalf("%s %s has a usual lifetime without a study: %+v", name, access, spec.Usual)
+			}
+		}
 	}
 }

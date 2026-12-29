@@ -71,10 +71,8 @@ func TestBuildCatalogResponseOmitsInternalAndPricingFields(t *testing.T) {
 				DefaultMetricNature:  domain.MetricNatureFill,
 				DefaultCacheWriteTTL: domain.CacheWriteTTL1h,
 				PromptCache: &domain.PromptCacheSpec{
-					SetBy:           domain.PromptCacheSetByClient,
-					Choices:         []domain.CacheWriteTTL{domain.CacheWriteTTL5m},
-					LifetimeMinutes: 5,
-					Source:          "https://example.com/cache",
+					Choices: []domain.CacheWriteTTL{domain.CacheWriteTTL5m},
+					Source:  "https://example.com/cache",
 				},
 				SupportsWorktreeIsolation: true,
 				AcceptedEfforts:           []string{"low", "high"},
@@ -124,10 +122,8 @@ func TestBuildCatalogResponseOmitsInternalAndPricingFields(t *testing.T) {
 	}
 
 	wantCache := &apiv3.CatalogPromptCache{
-		SetBy:           apiv3.PromptCacheSetByClient,
-		Choices:         []apiv3.PromptCacheChoice{apiv3.PromptCacheChoice5m},
-		LifetimeMinutes: 5,
-		Source:          "https://example.com/cache",
+		Choices: []apiv3.PromptCacheChoice{apiv3.PromptCacheChoice5m},
+		Source:  "https://example.com/cache",
 	}
 	if !reflect.DeepEqual(got.Tools["tool-a"].PromptCache, wantCache) {
 		t.Fatalf("prompt cache projection: %+v", got.Tools["tool-a"].PromptCache)

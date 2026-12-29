@@ -169,18 +169,12 @@ test('classifyCapability carries the notice code the server sent and leaves the 
     { status: 'unavailable', reason: 'CLI login required', code: null });
 });
 
-test('promptCacheLine: known, partial, and unknown without a guess', async () => {
+test('promptCacheLine: the lifetimes a tool can ask for, else unknown', async () => {
   const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
   setAppLanguage('en');
   const source = 'https://example.com/cache';
-  assert.deepEqual(T.promptCacheLine({ set_by: 'client', choices: ['5m', '1h'], lifetime_minutes: 60, source }),
-    { text: 'Prompt cache: lifetime set by the client (5 min / 1 h), usually 60 min.', source });
-  assert.equal(T.promptCacheLine({ set_by: 'client' }).text,
-    'Prompt cache: lifetime set by the client, usual lifetime unknown.');
-  assert.equal(T.promptCacheLine({ set_by: 'provider', source }).text,
-    'Prompt cache: lifetime set by the provider, usual lifetime unknown.');
-  assert.equal(T.promptCacheLine({ lifetime_minutes: 10, source }).text,
-    'Prompt cache: who sets the lifetime is unknown, usually 10 min.');
+  assert.deepEqual(T.promptCacheLine({ choices: ['5m', '1h'], source }),
+    { text: 'Prompt cache: the tool can ask for 5 min / 1 h.', source });
   for (const cache of [undefined, null, {}]) {
     assert.deepEqual(T.promptCacheLine(cache), { text: 'Prompt cache: unknown.', source: null });
   }

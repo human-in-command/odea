@@ -1,6 +1,6 @@
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 import { isHandingOverSession } from '../sessions/handoff-pure.ts';
-import { TOOLS } from '../core/tools.ts';
+import type { Apiv3SessionCacheLifetime } from '../../../tests/front/types/api.generated.js';
 
 
 
@@ -48,7 +48,7 @@ export function signFactsOf(session: ServerSession | null | undefined, working: 
   };
 }
 
-export function cacheLifetimeMinutes(agentType: string | null | undefined): number | null {
-  const m = agentType != null ? TOOLS[agentType]?.promptCache?.lifetime_minutes : undefined;
-  return typeof m === 'number' ? m : null;
+export function cacheLifetimeMinutes(session: { cache_lifetime?: Apiv3SessionCacheLifetime | null } | null | undefined): number | null {
+  const lifetime = session?.cache_lifetime?.lifetime;
+  return lifetime ? lifetime.cold_after_minutes || lifetime.minutes : null;
 }

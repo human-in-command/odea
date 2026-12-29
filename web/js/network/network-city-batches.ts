@@ -229,7 +229,7 @@ function drawTowers(
     }
     // Warm-cache tower stays solid/fading with still lights and no ground glow.
     const warm = !s || asleep || v.dim ? 0 : then !== null ? pastWarmth(s, then)
-      : cacheWarmth((s.metrics as { measured_for?: string | null; measured_at?: string | null } | undefined)?.measured_for || s.metrics?.measured_at, cacheLifetimeMinutes(s.agent_type), Date.now());
+      : cacheWarmth((s.metrics as { measured_for?: string | null; measured_at?: string | null } | undefined)?.measured_for || s.metrics?.measured_at, cacheLifetimeMinutes(s as unknown as Parameters<typeof cacheLifetimeMinutes>[0]), Date.now());
     // Warm towers keep project tint; cold towers blend toward resting grey.
     const own = (warm > 0 ? new V.THREE.Color((g.repoTints?.get(repoG5(v.n)) || shaft.color) as string | number | undefined) : shaft.color) as TowerDrawItem['color'];
     if (warm >= 1) solid.push({ ...at, color: own, fill: 1, edge: 0.7, lift: 0.3, warm: true });

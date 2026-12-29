@@ -126,7 +126,10 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		       CASE WHEN hs.state = 'hibernated' THEN hs.handoff_note END AS handoff_note,
 		       CASE WHEN hs.state = 'hibernated' THEN hs.content_key_id END AS handoff_key_id,
 		       CASE WHEN hs.state = 'hibernated' THEN ` + handoffOwnerUserIDSQL("hs") + ` ELSE 0::bigint END AS handoff_owner_user_id,
-		       COALESCE(hs.state, '') AS handoff_state` + extraCols + deliveryCols + `
+		       COALESCE(hs.state, '') AS handoff_state,
+		       COALESCE(ta.type, '') AS account_type,
+		       COALESCE(lcw.cache_write_5m_tokens, 0) AS last_cache_write_5m,
+		       COALESCE(lcw.cache_write_1h_tokens, 0) AS last_cache_write_1h` + extraCols + deliveryCols + `
 		FROM visible_sessions v
 		JOIN sessions s ON s.id = v.id
 		JOIN agents a ON a.id = s.agent_id
@@ -139,5 +142,13 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		LEFT JOIN visible_sessions pspv ON pspv.id = sa.requester_session_id
 		LEFT JOIN sessions psp ON psp.id = pspv.id
 		LEFT JOIN handoffs hs ON hs.session_id = s.id
-		                     AND hs.state IN (` + pulseHandoffStatesSQL + `)` + supersededJoin
+		                     AND hs.state IN (` + pulseHandoffStatesSQL + `)` + supersededJoin + `
+		LEFT JOIN LATERAL (
+			SELECT am.cache_write_5m_tokens, am.cache_write_1h_tokens
+			FROM activity_minutes am
+			WHERE am.session_id = s.id AND m.owner_user_id = $1
+			  AND (am.cache_write_5m_tokens > 0 OR am.cache_write_1h_tokens > 0)
+			ORDER BY am.minute DESC
+			LIMIT 1
+		) lcw ON TRUE`
 }

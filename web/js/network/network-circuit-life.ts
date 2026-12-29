@@ -74,7 +74,7 @@ const contextReading = (s: LifeSession, replayed: boolean) => {
 };
 
 function signOf(v: { n: LifeNode }, then: number | null) {
-  const s = v.n.sess, lifetime = cacheLifetimeMinutes(s.agent_type), works = !!v.n.__lit;
+  const s = v.n.sess, lifetime = cacheLifetimeMinutes(s as unknown as Parameters<typeof cacheLifetimeMinutes>[0]), works = !!v.n.__lit;
   const jobSince = then === null ? backgroundJob(s as unknown as Parameters<typeof backgroundJob>[0]) : null;
   const facts = then === null
     ? signFactsOf(s as unknown as Parameters<typeof signFactsOf>[0], works, jobSince !== null)

@@ -62,13 +62,10 @@ func AllPromptCacheSetters() []PromptCacheSetter {
 
 func (s PromptCacheSetter) Valid() bool { return inList(s, AllPromptCacheSetters()) }
 
-// PromptCacheSpec declares how a tool's prompt cache expires. It informs
-// screens and takes no part in cost estimates. A zero field means unknown.
+// PromptCacheSpec lists the cache lifetimes a tool can request.
 type PromptCacheSpec struct {
-	SetBy           PromptCacheSetter `json:"set_by,omitempty"`
-	Choices         []CacheWriteTTL   `json:"choices,omitempty"`
-	LifetimeMinutes int               `json:"lifetime_minutes,omitempty"`
-	Source          string            `json:"source,omitempty"`
+	Choices []CacheWriteTTL `json:"choices,omitempty"`
+	Source  string          `json:"source,omitempty"`
 }
 
 type OfferPolicyMode string
@@ -163,6 +160,8 @@ type ProviderSpec struct {
 	BelowMaxFamilies       []string            `json:"below_max_families,omitempty"`
 	OfferPolicy            *CatalogOfferPolicy `json:"offer_policy,omitempty"`
 	Disabled               bool                `json:"disabled,omitempty"`
+
+	PromptCache map[ToolAccountType]ProviderCacheSpec `json:"prompt_cache,omitempty"`
 }
 
 type ToolSpec struct {

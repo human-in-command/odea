@@ -29,7 +29,8 @@ func legacyUIOverviewSessionsSQL() string {
 			       sd.deliverer, sd.renewed_at, sd.heartbeat_at,
 			       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 			       s.relaunch_of, m.name, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
-			       FALSE, NULL::timestamptz, NULL::text, NULL::text, NULL::text, 0::bigint, ''
+			       FALSE, NULL::timestamptz, NULL::text, NULL::text, NULL::text, 0::bigint, '',
+			       COALESCE(ta.type, ''), 0::bigint, 0::bigint
 			FROM sessions s
 			JOIN agents a ON a.id = s.agent_id
 			JOIN machines m ON m.id = a.machine_id
@@ -272,6 +273,9 @@ func TestUIOverviewSessionsBundleParityAndQueryCount(t *testing.T) {
 	workStart := domain.OverviewWorkWindowStart(now, 6)
 	exec(`INSERT INTO activity_minutes (session_id, minute, working_seconds, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, requests)
 	      VALUES ($1, $3, 45, 0, 0, 0, 0, 0), ($2, $3, 15, 0, 0, 0, 0, 0)`, head, pred, workStart.Add(5*time.Minute))
+	exec(`INSERT INTO activity_minutes (session_id, minute, working_seconds, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_5m_tokens, cache_write_1h_tokens, requests)
+	      VALUES ($1, $3, 0, 0, 0, 0, 100, 0, 100, 0), ($1, $4, 0, 0, 0, 0, 50, 50, 0, 0), ($2, $5, 0, 0, 0, 0, 10, 10, 0, 0)`,
+		head, foreignSess, workStart.Add(6*time.Minute), workStart.Add(7*time.Minute), workStart.Add(-time.Minute))
 
 	uiRepo := postgres.NewUIRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
@@ -346,6 +350,15 @@ func TestUIOverviewSessionsBundleParityAndQueryCount(t *testing.T) {
 	}
 	if !reflect.DeepEqual(bundle.Sessions, legRows) {
 		t.Fatalf("sessions mismatch:\n bundle: %+v\n legacy: %+v", bundle.Sessions, legRows)
+	}
+	wantWrites := map[int64][2]int64{head: {50, 0}, foreignSess: {0, 0}}
+	for _, row := range bundle.Sessions {
+		if want, ok := wantWrites[row.ID]; ok && (row.LastCacheWrite5m != want[0] || row.LastCacheWrite1h != want[1]) {
+			t.Fatalf("session %d last cache writes = %d/%d, want %v", row.ID, row.LastCacheWrite5m, row.LastCacheWrite1h, want)
+		}
+		if row.ID == head && row.AccountType != domain.ToolAccountTypeSubscription {
+			t.Fatalf("head account type = %q", row.AccountType)
+		}
 	}
 	if !reflect.DeepEqual(bundle.ThreadCounts, legCounts) {
 		t.Fatalf("thread counts mismatch:\n bundle: %+v\n legacy: %+v", bundle.ThreadCounts, legCounts)

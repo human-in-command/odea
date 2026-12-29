@@ -11,9 +11,7 @@
       "aliases": ["claude", "claude_code", "claudecode"],
       "connectable": true,
       "prompt_cache": {
-        "set_by": "client",
         "choices": ["5m", "1h"],
-        "lifetime_minutes": 60,
         "source": "https://code.claude.com/docs/en/prompt-caching"
       },
       "auto_read": true,
@@ -48,10 +46,6 @@
       "native_provider": "openai",
       "aliases": ["codex-cli", "codex_cli"],
       "connectable": true,
-      "prompt_cache": {
-        "set_by": "provider",
-        "source": "https://developers.openai.com/api/docs/guides/prompt-caching"
-      },
       "auto_read": false,
       "default_metric_nature": "fill",
       "accepted_efforts": ["low", "medium", "high", "xhigh"]
@@ -89,10 +83,6 @@
       "aliases": ["gemini-cli", "gemini_cli"],
       "connectable": true,
       "reconnect_hosts": ["accounts.google.com"],
-      "prompt_cache": {
-        "set_by": "provider",
-        "source": "https://ai.google.dev/gemini-api/docs/caching"
-      },
       "auto_read": true,
       "default_metric_nature": "fill",
       "default_cache_write_ttl": "none",
