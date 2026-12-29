@@ -98,7 +98,6 @@ function msgHead(m: CardMessage, deleteBtn?: HTMLElement | null) {
     deleteBtn || null);
 }
 
-// Prefix an author name with "@" once, so a reply target reads as a person or agent.
 function atName(name: string) {
   return name.startsWith('@') ? name : `@${name}`;
 }
