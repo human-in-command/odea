@@ -274,7 +274,7 @@ func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT dr.user_id, u.display_name, d.id, d.title, d.audience,
-		       d.created_session, d.thread_id, t.subject, t.state,
+		       d.created_session, d.thread_id, t.subject, t.content_key_id, t.state,
 		       dr.filed_at, COALESCE(dr.filed_comment, '')
 		FROM deck_reads dr
 		JOIN users u ON u.id = dr.user_id
@@ -292,13 +292,19 @@ func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time
 
 	var out []workerports.PendingFiling
 	for rows.Next() {
-		var f workerports.PendingFiling
+		var (
+			f           workerports.PendingFiling
+			threadKeyID *string
+		)
 		if err := rows.Scan(
 			&f.UserID, &f.UserName, &f.DeckID, &f.DeckTitle, &f.DeckAudience,
-			&f.CreatedSession, &f.ThreadID, &f.ThreadSubject, &f.ThreadState,
+			&f.CreatedSession, &f.ThreadID, &f.ThreadSubject, &threadKeyID, &f.ThreadState,
 			&f.FiledAt, &f.FiledComment,
 		); err != nil {
 			return nil, fmt.Errorf("scan pending filing: %w", err)
+		}
+		if f.ThreadSubject, err = r.crypto.readThreadText(f.ThreadID, "subject", threadKeyID, f.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", f.ThreadID, err)
 		}
 		out = append(out, f)
 	}

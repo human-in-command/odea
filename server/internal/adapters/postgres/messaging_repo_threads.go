@@ -38,13 +38,10 @@ func (r *MessagingRepo) CreateThread(ctx context.Context, t domain.Thread) (doma
 		access = domain.ThreadAccessInvitation
 	}
 	var (
-		goalParam           any
 		goalReviewedAtParam any
 		goalReviewedByParam any
-		quoteParam          any
 	)
 	if t.Goal != "" {
-		goalParam = t.Goal
 		if t.GoalReviewedAt != nil && !t.GoalReviewedAt.IsZero() {
 			goalReviewedAtParam = t.GoalReviewedAt.UTC()
 		} else if !t.CreatedAt.IsZero() {
@@ -54,38 +51,48 @@ func (r *MessagingRepo) CreateThread(ctx context.Context, t domain.Thread) (doma
 			goalReviewedByParam = strings.TrimSpace(t.GoalReviewedBy)
 		}
 	}
-	if t.HumanQuote != "" {
-		quoteParam = t.HumanQuote
+
+	threadID, err := nextThreadID(ctx, q)
+	if err != nil {
+		return domain.Thread{}, err
+	}
+	sealed, err := r.crypto.sealThreadFields(
+		threadID, t.OwnerUserID, t.TeamID,
+		t.Subject, nonEmptyStringPtr(t.Goal), nil, nonEmptyStringPtr(t.HumanQuote),
+	)
+	if err != nil {
+		return domain.Thread{}, err
 	}
 
 	row := q.QueryRow(ctx, `
 		INSERT INTO threads (
-			type, subject, created_by, created_session, created_at,
+			id, type, subject, created_by, created_session, created_at,
 			state, last_activity_at, mandate_mode, mandate_holder, mandate_since, mandate_session,
 			refers_to, human_quote, goal, goal_reviewed_at, goal_reviewed_by,
 			scope, owner_user_id, team_id, team_visibility,
-			access, creator_absent
+			access, creator_absent, content_key_id, search_marks
 		)
+		OVERRIDING SYSTEM VALUE
 		VALUES (
-			$1, $2, $3, $4, $5,
-			$6, $5, $7, $8, $9, $10,
-			$11, $12, $13, $14, $15,
-			$16, $17, $18, $19,
-			$20, $21
+			$1, $2, $3, $4, $5, $6,
+			$7, $6, $8, $9, $10, $11,
+			$12, $13, $14, $15, $16,
+			$17, $18, $19, $20,
+			$21, $22, $23, $24
 		)
 		RETURNING `+threadColumns,
-		threadType, t.Subject, t.CreatedBy, t.CreatedSession, t.CreatedAt,
+		threadID, threadType, sealed.subject, t.CreatedBy, t.CreatedSession, t.CreatedAt,
 		state, mandateMode, t.MandateHolder, t.MandateSince, t.MandateSession,
-		t.RefersTo, quoteParam, goalParam, goalReviewedAtParam, goalReviewedByParam,
+		t.RefersTo, sealed.humanQuote, sealed.goal, goalReviewedAtParam, goalReviewedByParam,
 		t.Scope, t.OwnerUserID, t.TeamID, teamVis,
-		access, t.CreatorAbsent,
+		access, t.CreatorAbsent, sealed.keyID, sealed.searchMarks,
 	)
-	return scanThread(row)
+	return r.scanThread(row)
 }
 
 func (r *MessagingRepo) GetThread(ctx context.Context, threadID int64) (domain.Thread, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return scanThread(q.QueryRow(ctx, `SELECT `+threadColumns+` FROM threads WHERE id = $1`, threadID))
+	return r.scanThread(q.QueryRow(ctx, `SELECT `+threadColumns+` FROM threads WHERE id = $1`, threadID))
 }
 
 // OpenedWithoutCreator reports whether the opening event of the thread says it was
@@ -258,15 +265,15 @@ func (r *MessagingRepo) ListThreads(ctx context.Context, filter domain.ThreadFil
 				CASE WHEN $8::bigint > 0 THEN (SELECT last_activity_at FROM threads WHERE id = $8) END AS before_at
 		)
 		SELECT tc.total, s.id,
-		       COALESCE(s.type, ''), COALESCE(s.subject, ''), COALESCE(s.created_by, 0), s.created_session,
+		       COALESCE(s.type, ''), s.subject, COALESCE(s.created_by, 0), s.created_session,
 		       COALESCE(s.created_at, 'epoch'::timestamptz),
-		       COALESCE(s.state, ''), s.closed_at, s.closed_by, COALESCE(s.closed_reason, ''), COALESCE(s.conclusion, ''),
+		       COALESCE(s.state, ''), s.closed_at, s.closed_by, COALESCE(s.closed_reason, ''), s.conclusion,
 		       s.reopened_at, s.archived_at, s.last_message_id, COALESCE(s.last_activity_at, 'epoch'::timestamptz),
 		       COALESCE(s.mandate_mode, ''), s.mandate_holder, s.mandate_since, s.mandate_session,
-		       s.refers_to, COALESCE(s.human_quote, ''), COALESCE(s.goal, ''),
+		       s.refers_to, s.human_quote, s.goal,
 		       s.goal_reviewed_at, COALESCE(s.goal_reviewed_by, ''),
 		       COALESCE(s.scope, ''), s.owner_user_id, s.team_id, COALESCE(s.team_visibility, ''), COALESCE(s.access, ''),
-		       COALESCE(s.creator_absent, FALSE)
+		       COALESCE(s.creator_absent, FALSE), s.content_key_id
 		FROM total_cnt tc
 		LEFT JOIN LATERAL (
 			SELECT sc.*
@@ -297,25 +304,43 @@ func (r *MessagingRepo) ListThreads(ctx context.Context, filter domain.ThreadFil
 	out := make([]domain.Thread, 0)
 	for rows.Next() {
 		var (
-			rowTotal int
-			rowID    *int64
-			item     domain.Thread
+			rowTotal   int
+			rowID      *int64
+			item       domain.Thread
+			subject    *string
+			conclusion *string
+			humanQuote *string
+			goal       *string
+			keyID      *string
 		)
 		if err := rows.Scan(
 			&rowTotal, &rowID,
-			&item.Type, &item.Subject, &item.CreatedBy, &item.CreatedSession, &item.CreatedAt,
-			&item.State, &item.ClosedAt, &item.ClosedBy, &item.ClosedReason, &item.Conclusion,
+			&item.Type, &subject, &item.CreatedBy, &item.CreatedSession, &item.CreatedAt,
+			&item.State, &item.ClosedAt, &item.ClosedBy, &item.ClosedReason, &conclusion,
 			&item.ReopenedAt, &item.ArchivedAt, &item.LastMessageID, &item.LastActivityAt,
 			&item.MandateMode, &item.MandateHolder, &item.MandateSince, &item.MandateSession,
-			&item.RefersTo, &item.HumanQuote, &item.Goal,
+			&item.RefersTo, &humanQuote, &goal,
 			&item.GoalReviewedAt, &item.GoalReviewedBy,
 			&item.Scope, &item.OwnerUserID, &item.TeamID, &item.TeamVisibility, &item.Access, &item.CreatorAbsent,
+			&keyID,
 		); err != nil {
 			return nil, 0, fmt.Errorf("scan thread: %w", err)
 		}
 		total = rowTotal
 		if rowID != nil {
 			item.ID = *rowID
+			if item.Subject, err = r.crypto.readOptionalThreadText(item.ID, "subject", keyID, subject); err != nil {
+				return nil, 0, fmt.Errorf("open thread %d subject: %w", item.ID, err)
+			}
+			if item.Conclusion, err = r.crypto.readOptionalThreadText(item.ID, "conclusion", keyID, conclusion); err != nil {
+				return nil, 0, fmt.Errorf("open thread %d conclusion: %w", item.ID, err)
+			}
+			if item.HumanQuote, err = r.crypto.readOptionalThreadText(item.ID, "human_quote", keyID, humanQuote); err != nil {
+				return nil, 0, fmt.Errorf("open thread %d human_quote: %w", item.ID, err)
+			}
+			if item.Goal, err = r.crypto.readOptionalThreadText(item.ID, "goal", keyID, goal); err != nil {
+				return nil, 0, fmt.Errorf("open thread %d goal: %w", item.ID, err)
+			}
 			out = append(out, item)
 		}
 	}
@@ -343,7 +368,7 @@ func (r *MessagingRepo) ListThreadsByIDs(ctx context.Context, threadIDs []int64)
 
 	out := make([]domain.Thread, 0, len(threadIDs))
 	for rows.Next() {
-		item, err := scanThread(rows)
+		item, err := r.scanThread(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -371,19 +396,40 @@ func (r *MessagingRepo) UpdateThreadLastActivity(ctx context.Context, threadID i
 
 func (r *MessagingRepo) CloseThread(ctx context.Context, threadID int64, closedByAgentID int64, reason, conclusion string, at time.Time) (domain.Thread, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	cur, err := r.crypto.loadThreadContentForUpdate(ctx, q, threadID)
+	if err != nil {
+		return domain.Thread{}, err
+	}
+	if cur.state != domain.ThreadStateOpen {
+		return domain.Thread{}, domain.RefuseLostThreadTransition(cur.state, domain.ThreadStateClosed)
+	}
+	sealed, err := r.crypto.sealThreadFields(
+		threadID, cur.ownerUserID, cur.teamID,
+		cur.subject, cur.goal, nonEmptyStringPtr(conclusion), cur.humanQuote,
+	)
+	if err != nil {
+		return domain.Thread{}, err
+	}
 	row := q.QueryRow(ctx, `
 		UPDATE threads
 		SET state = 'closed',
 		    closed_at = $2,
 		    closed_by = $3,
 		    closed_reason = $4,
-		    conclusion = NULLIF($5, ''),
+		    subject = $5,
+		    goal = $6,
+		    conclusion = $7,
+		    human_quote = $8,
+		    content_key_id = $9,
+		    search_marks = $10,
 		    last_activity_at = GREATEST(last_activity_at, $2)
 		WHERE id = $1 AND state = 'open'
 		RETURNING `+threadColumns,
-		threadID, at, closedByAgentID, reason, conclusion,
+		threadID, at, closedByAgentID, reason,
+		sealed.subject, sealed.goal, sealed.conclusion, sealed.humanQuote,
+		sealed.keyID, sealed.searchMarks,
 	)
-	updated, err := scanThread(row)
+	updated, err := r.scanThread(row)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.Thread{}, lostThreadTransition(ctx, q, threadID, domain.ThreadStateClosed)
 	}
@@ -404,7 +450,7 @@ func (r *MessagingRepo) ReopenThread(ctx context.Context, threadID int64, at tim
 		RETURNING `+threadColumns,
 		threadID, at,
 	)
-	updated, err := scanThread(row)
+	updated, err := r.scanThread(row)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.Thread{}, lostThreadTransition(ctx, q, threadID, domain.ThreadStateOpen)
 	}
@@ -451,15 +497,32 @@ func (r *MessagingRepo) ApplyThreadGoal(ctx context.Context, in messagingports.A
 	}
 
 	if in.BumpLastActivity {
+		cur, err := r.crypto.loadThreadContentForUpdate(ctx, q, in.ThreadID)
+		if err != nil {
+			return 0, fmt.Errorf("load thread goal %d: %w", in.ThreadID, err)
+		}
+		sealed, err := r.crypto.sealThreadFields(
+			in.ThreadID, cur.ownerUserID, cur.teamID,
+			cur.subject, nonEmptyStringPtr(in.Goal), cur.conclusion, cur.humanQuote,
+		)
+		if err != nil {
+			return 0, err
+		}
 		if _, err := q.Exec(ctx, `
 			UPDATE threads
-			SET goal = $1,
-			    goal_reviewed_at = $2,
-			    goal_reviewed_by = $3,
-			    last_message_id = $4,
-			    last_activity_at = $5
-			WHERE id = $6
-		`, in.Goal, in.ReviewedAt, reviewedByParam, sysMsgID, in.ReviewedAt, in.ThreadID); err != nil {
+			SET subject = $1,
+			    goal = $2,
+			    conclusion = $3,
+			    human_quote = $4,
+			    content_key_id = $5,
+			    search_marks = $6,
+			    goal_reviewed_at = $7,
+			    goal_reviewed_by = $8,
+			    last_message_id = $9,
+			    last_activity_at = $10
+			WHERE id = $11
+		`, sealed.subject, sealed.goal, sealed.conclusion, sealed.humanQuote, sealed.keyID, sealed.searchMarks,
+			in.ReviewedAt, reviewedByParam, sysMsgID, in.ReviewedAt, in.ThreadID); err != nil {
 			return 0, fmt.Errorf("update thread goal %d: %w", in.ThreadID, err)
 		}
 	} else {

@@ -186,6 +186,7 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		       t.id AS thread_id,
 		       t.subject AS title,
 		       '' AS thread_title,
+		       t.content_key_id AS thread_key_id,
 		       '' AS author_name,
 		       '' AS agent_type,
 		       0::bigint AS owner_user_id,
@@ -200,6 +201,7 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		       m.thread_id AS thread_id,
 		       '' AS title,
 		       t.subject AS thread_title,
+		       t.content_key_id AS thread_key_id,
 		       COALESCE(a.name, '') AS author_name,
 		       COALESCE(a.agent_type, '') AS agent_type,
 		       COALESCE(a.user_id, mc.owner_user_id, 0) AS owner_user_id,
@@ -219,6 +221,7 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		       d.thread_id AS thread_id,
 		       d.title AS title,
 		       t.subject AS thread_title,
+		       t.content_key_id AS thread_key_id,
 		       '' AS author_name,
 		       '' AS agent_type,
 		       0::bigint AS owner_user_id,
@@ -234,6 +237,7 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		       dt.thread_id AS thread_id,
 		       dk.title AS title,
 		       t.subject AS thread_title,
+		       t.content_key_id AS thread_key_id,
 		       '' AS author_name,
 		       '' AS agent_type,
 		       0::bigint AS owner_user_id,
@@ -251,14 +255,29 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 	defer rows.Close()
 	var out []uiports.UITextRefRow
 	for rows.Next() {
-		var row uiports.UITextRefRow
+		var (
+			row         uiports.UITextRefRow
+			threadKeyID *string
+		)
 		if err := rows.Scan(
-			&row.Kind, &row.ID, &row.ThreadID, &row.Title, &row.ThreadTitle,
+			&row.Kind, &row.ID, &row.ThreadID, &row.Title, &row.ThreadTitle, &threadKeyID,
 			&row.AuthorName, &row.AgentType, &row.OwnerUserID, &row.OwnerDisplayName, &row.CreatedAt,
 		); err != nil {
-			continue
+			return nil, fmt.Errorf("scan text ref: %w", err)
+		}
+		if row.Kind == "thread" {
+			if row.Title, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.Title); err != nil {
+				return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+			}
+		} else {
+			if row.ThreadTitle, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.ThreadTitle); err != nil {
+				return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+			}
 		}
 		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate text refs: %w", err)
 	}
 	return out, nil
 }

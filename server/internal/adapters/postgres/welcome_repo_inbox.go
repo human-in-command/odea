@@ -28,7 +28,7 @@ func (r *SessionRepo) ListAndMarkWelcomeRequests(ctx context.Context, agentID, s
 	if total == 0 {
 		return []domain.WelcomeRequestItem{}, 0, nil
 	}
-	raw, msgIDs, err := loadWelcomeRequests(ctx, q, agentID, sessionID, limit, now)
+	raw, msgIDs, err := loadWelcomeRequests(ctx, q, r.crypto, agentID, sessionID, limit, now)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -76,11 +76,12 @@ func countWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int
 	return total, nil
 }
 
-func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int64, limit int, now time.Time) ([]welcomeRequestRaw, []int64, error) {
+func loadWelcomeRequests(ctx context.Context, q Querier, crypto contentCrypto, agentID, sessionID int64, limit int, now time.Time) ([]welcomeRequestRaw, []int64, error) {
 	rows, err := q.Query(ctx, `
 		SELECT m.id,
 		       m.thread_id,
 		       t.subject,
+		       t.content_key_id,
 		       COALESCE(a.id, 0),
 		       COALESCE(a.agent_type, ''),
 		       COALESCE(NULLIF(au.display_name, ''), au.login, ''),
@@ -127,11 +128,13 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 		var (
 			rr            welcomeRequestRaw
 			name, machine string
+			threadKeyID   *string
 		)
 		if err := rows.Scan(
 			&rr.item.ID,
 			&rr.item.Thread.ID,
 			&rr.item.Thread.Subject,
+			&threadKeyID,
 			&rr.authorAgentID,
 			&rr.authorType,
 			&rr.authorOwner,
@@ -145,6 +148,9 @@ func loadWelcomeRequests(ctx context.Context, q Querier, agentID, sessionID int6
 			&rr.item.ETAMinutes,
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan welcome request: %w", err)
+		}
+		if rr.item.Thread.Subject, err = crypto.readThreadText(rr.item.Thread.ID, "subject", threadKeyID, rr.item.Thread.Subject); err != nil {
+			return nil, nil, fmt.Errorf("open thread %d subject: %w", rr.item.Thread.ID, err)
 		}
 		rr.item.From = welcomeSenderHandle(rr.authorAgentID, rr.authorType, name, machine, rr.item.External)
 		if rr.item.External && rr.authorAgentID > 0 && !domain.IsHumanAgentType(rr.authorType) && !domain.IsGuestAgentType(rr.authorType) {

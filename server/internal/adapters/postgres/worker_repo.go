@@ -22,6 +22,7 @@ import (
 type WorkerRepo struct {
 	pool    *pgxpool.Pool
 	lockSem chan struct{}
+	crypto  contentCrypto
 }
 
 var (
@@ -50,6 +51,14 @@ func NewWorkerRepo(pool *pgxpool.Pool) *WorkerRepo {
 		pool:    pool,
 		lockSem: make(chan struct{}, capLocks),
 	}
+}
+
+func (r *WorkerRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *WorkerRepo {
+	if r == nil {
+		return nil
+	}
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 // WithAdvisoryLock acquires a PostgreSQL session advisory lock on a dedicated

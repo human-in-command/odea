@@ -18,20 +18,49 @@ var (
 )
 
 func (r *MessagingRepo) GetThreadRenameInfo(ctx context.Context, threadID int64) (messagingports.ThreadRenameInfo, error) {
-	var info messagingports.ThreadRenameInfo
+	var (
+		info  messagingports.ThreadRenameInfo
+		goal  *string
+		keyID *string
+	)
 	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-		SELECT COALESCE(goal, ''), created_by, mandate_holder FROM threads WHERE id = $1
-	`, threadID).Scan(&info.Goal, &info.CreatedBy, &info.MandateHolder); err != nil {
+		SELECT goal, content_key_id, created_by, mandate_holder FROM threads WHERE id = $1
+	`, threadID).Scan(&goal, &keyID, &info.CreatedBy, &info.MandateHolder); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return messagingports.ThreadRenameInfo{}, domain.ErrNotFound
 		}
 		return messagingports.ThreadRenameInfo{}, fmt.Errorf("load thread rename info %d: %w", threadID, err)
 	}
+	var err error
+	if info.Goal, err = r.crypto.readOptionalThreadText(threadID, "goal", keyID, goal); err != nil {
+		return messagingports.ThreadRenameInfo{}, fmt.Errorf("open thread %d goal: %w", threadID, err)
+	}
 	return info, nil
 }
 
 func (r *MessagingRepo) RenameThreadSubject(ctx context.Context, threadID int64, subject string) error {
-	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `UPDATE threads SET subject = $1 WHERE id = $2`, subject, threadID); err != nil {
+	querier := QuerierFromContext(ctx, r.pool)
+	cur, err := r.crypto.loadThreadContentForUpdate(ctx, querier, threadID)
+	if err != nil {
+		return fmt.Errorf("rename thread %d: %w", threadID, err)
+	}
+	sealed, err := r.crypto.sealThreadFields(
+		threadID, cur.ownerUserID, cur.teamID,
+		subject, cur.goal, cur.conclusion, cur.humanQuote,
+	)
+	if err != nil {
+		return err
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE threads
+		SET subject = $1,
+		    goal = $2,
+		    conclusion = $3,
+		    human_quote = $4,
+		    content_key_id = $5,
+		    search_marks = $6
+		WHERE id = $7
+	`, sealed.subject, sealed.goal, sealed.conclusion, sealed.humanQuote, sealed.keyID, sealed.searchMarks, threadID); err != nil {
 		return fmt.Errorf("rename thread %d: %w", threadID, err)
 	}
 	return nil
@@ -58,7 +87,7 @@ func (r *MessagingRepo) SetThreadAccessMode(ctx context.Context, threadID int64,
 }
 
 func (r *MessagingRepo) LoadMessageHideTarget(ctx context.Context, threadID, messageID int64) (messagingports.MessageHideTarget, error) {
-	var t messagingports.MessageHideTarget
+	var target messagingports.MessageHideTarget
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.kind, m.author_agent, m.author_session, a.user_id, m.deleted_at, m.archived_at, m.archived_by,
 		       m.content, m.summary, m.reply_to, m.created_at, a.name, mach.name
@@ -67,16 +96,16 @@ func (r *MessagingRepo) LoadMessageHideTarget(ctx context.Context, threadID, mes
 		LEFT JOIN machines mach ON mach.id = a.machine_id
 		WHERE m.id = $1 AND m.thread_id = $2
 	`, messageID, threadID).Scan(
-		&t.Kind, &t.AuthorAgent, &t.AuthorSession, &t.AuthorUserID, &t.DeletedAt, &t.ArchivedAt, &t.ArchivedBy,
-		&t.Content, &t.Summary, &t.ReplyTo, &t.CreatedAt, &t.AuthorName, &t.AuthorMach,
+		&target.Kind, &target.AuthorAgent, &target.AuthorSession, &target.AuthorUserID, &target.DeletedAt, &target.ArchivedAt, &target.ArchivedBy,
+		&target.Content, &target.Summary, &target.ReplyTo, &target.CreatedAt, &target.AuthorName, &target.AuthorMach,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return t, domain.ErrNotFound
+		return target, domain.ErrNotFound
 	}
 	if err != nil {
-		return t, fmt.Errorf("load message %d: %w", messageID, err)
+		return target, fmt.Errorf("load message %d: %w", messageID, err)
 	}
-	return t, nil
+	return target, nil
 }
 
 func (r *MessagingRepo) SetMessageHiddenState(ctx context.Context, threadID, messageID int64, archivedAt *time.Time, archivedBy *string) error {

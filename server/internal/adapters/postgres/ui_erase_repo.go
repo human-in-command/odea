@@ -116,7 +116,7 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p uiports.EraseDocumentPar
 
 func (r *UIRepo) loadDeckAttachedThreads(ctx context.Context, docID, deckID int64) ([]domain.ThreadSummary, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT t.id, t.owner_user_id, t.team_id, t.subject, t.state
+		SELECT t.id, t.owner_user_id, t.team_id, t.subject, t.content_key_id, t.state
 		FROM deck_threads dt
 		JOIN threads t ON t.id = dt.thread_id
 		WHERE dt.deck_id = $1 AND NOT dt.is_origin
@@ -129,9 +129,15 @@ func (r *UIRepo) loadDeckAttachedThreads(ctx context.Context, docID, deckID int6
 
 	var attachedThreads []domain.ThreadSummary
 	for rows.Next() {
-		var attTh domain.ThreadSummary
-		if err := rows.Scan(&attTh.ID, &attTh.OwnerUserID, &attTh.TeamID, &attTh.Subject, &attTh.State); err != nil {
+		var (
+			attTh       domain.ThreadSummary
+			threadKeyID *string
+		)
+		if err := rows.Scan(&attTh.ID, &attTh.OwnerUserID, &attTh.TeamID, &attTh.Subject, &threadKeyID, &attTh.State); err != nil {
 			return nil, fmt.Errorf("scan attached thread for document %d: %w", docID, err)
+		}
+		if attTh.Subject, err = r.crypto.readThreadText(attTh.ID, "subject", threadKeyID, attTh.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", attTh.ID, err)
 		}
 		attachedThreads = append(attachedThreads, attTh)
 	}

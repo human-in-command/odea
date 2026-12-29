@@ -215,7 +215,7 @@ func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []in
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, subject, goal
+		SELECT id, subject, goal, content_key_id
 		FROM threads
 		WHERE id = ANY($1::bigint[])
 		ORDER BY id ASC
@@ -227,9 +227,18 @@ func (r *SessionRepo) ListPulseLaunchThreads(ctx context.Context, threadIDs []in
 
 	var out []sessionports.PulseLaunchThreadRow
 	for rows.Next() {
-		var row sessionports.PulseLaunchThreadRow
-		if err := rows.Scan(&row.ThreadID, &row.Subject, &row.Goal); err != nil {
+		var (
+			row   sessionports.PulseLaunchThreadRow
+			keyID *string
+		)
+		if err := rows.Scan(&row.ThreadID, &row.Subject, &row.Goal, &keyID); err != nil {
 			return nil, fmt.Errorf("scan pulse launch thread: %w", err)
+		}
+		if row.Subject, err = r.crypto.readThreadText(row.ThreadID, "subject", keyID, row.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+		}
+		if row.Goal, err = r.crypto.readOptionalThreadTextPtr(row.ThreadID, "goal", keyID, row.Goal); err != nil {
+			return nil, fmt.Errorf("open thread %d goal: %w", row.ThreadID, err)
 		}
 		out = append(out, row)
 	}

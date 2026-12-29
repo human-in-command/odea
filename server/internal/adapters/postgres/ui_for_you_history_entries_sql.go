@@ -53,6 +53,7 @@ var forYouHistoryDecksBranchSQL = `
 	       ''::text AS tool,
 	       t.thread_id::bigint AS thread_id,
 	       t.subject AS thread_subject,
+	       t.content_key_id AS thread_content_key_id,
 	       t.team_id AS thread_team_id,
 	       NULL::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -82,7 +83,7 @@ var forYouHistoryDecksBranchSQL = `
 	       ) AS result_json
 	FROM decks d
 	JOIN LATERAL (
-	    SELECT dt.thread_id, t2.subject, t2.team_id, t2.state, t2.closed_at
+	    SELECT dt.thread_id, t2.subject, t2.content_key_id, t2.team_id, t2.state, t2.closed_at
 	    FROM deck_threads dt
 	    JOIN threads t2 ON t2.id = dt.thread_id
 	    WHERE dt.deck_id = d.id
@@ -139,6 +140,7 @@ const forYouHistoryPermissionsBranchSQL = `
 	       COALESCE(pr.tool, '') AS tool,
 	       NULL::bigint AS thread_id,
 	       ''::text AS thread_subject,
+	       NULL::text AS thread_content_key_id,
 	       NULL::bigint AS thread_team_id,
 	       pr.session_id::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -193,6 +195,7 @@ const forYouHistoryConsentsBranchSQL = `
 	       COALESCE(NULLIF(i.tool, ''), NULLIF(act.parameters->>'tool', ''), '') AS tool,
 	       NULL::bigint AS thread_id,
 	       ''::text AS thread_subject,
+	       NULL::text AS thread_content_key_id,
 	       NULL::bigint AS thread_team_id,
 	       NULL::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -246,6 +249,7 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	       ''::text AS tool,
 	       er.thread_id::bigint AS thread_id,
 	       t.subject AS thread_subject,
+	       t.content_key_id AS thread_content_key_id,
 	       t.team_id AS thread_team_id,
 	       er.session_id::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -309,6 +313,7 @@ const forYouHistoryEnrollmentsBranchSQL = `
 	       ''::text AS tool,
 	       NULL::bigint AS thread_id,
 	       ''::text AS thread_subject,
+	       NULL::text AS thread_content_key_id,
 	       NULL::bigint AS thread_team_id,
 	       NULL::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -360,6 +365,7 @@ const forYouHistoryAgentInvitesBranchSQL = `
 	       ''::text AS tool,
 	       p.thread_id::bigint AS thread_id,
 	       t.subject AS thread_subject,
+	       t.content_key_id AS thread_content_key_id,
 	       p.team_id::bigint AS thread_team_id,
 	       p.target_session_id::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -418,6 +424,7 @@ const forYouHistoryGatewaysBranchSQL = `
 	       ''::text AS tool,
 	       g.thread_id::bigint AS thread_id,
 	       t.subject AS thread_subject,
+	       t.content_key_id AS thread_content_key_id,
 	       t.team_id AS thread_team_id,
 	       NULL::bigint AS session_id,
 	       NULL::bigint AS repository_id,
@@ -471,6 +478,7 @@ const forYouHistoryAlertsBranchSQL = `
 	       ''::text AS tool,
 	       NULL::bigint AS thread_id,
 	       ''::text AS thread_subject,
+	       NULL::text AS thread_content_key_id,
 	       NULL::bigint AS thread_team_id,
 	       NULL::bigint AS session_id,
 	       a.repository_id::bigint AS repository_id,

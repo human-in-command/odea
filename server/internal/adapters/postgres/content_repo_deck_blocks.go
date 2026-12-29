@@ -5,7 +5,6 @@ package postgres
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -413,7 +412,7 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 	}
 	rows, err := q.Query(ctx, `
 		SELECT
-			dk.id, dk.thread_id, ot.subject, dt.is_origin, dt.access_mode,
+			dk.id, dk.thread_id, ot.subject, ot.content_key_id, dt.is_origin, dt.access_mode,
 			dk.title, dk.owner_agent, dk.created_session,
 			dk.created_at, dk.archived_at, dk.archived_by,
 			dk.nature, dk.choice, dk.audience,
@@ -451,6 +450,7 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 	for rows.Next() {
 		var (
 			dk          domain.Deck
+			originKeyID *string
 			choiceJSON  []byte
 			archivedBy  *string
 			pinnedBy    *string
@@ -458,7 +458,7 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 			sessionRole *string
 		)
 		if err := rows.Scan(
-			&dk.ID, &dk.ThreadID, &dk.OriginThreadSubject, &dk.IsOrigin, &dk.AccessMode,
+			&dk.ID, &dk.ThreadID, &dk.OriginThreadSubject, &originKeyID, &dk.IsOrigin, &dk.AccessMode,
 			&dk.Title, &dk.OwnerAgent, &dk.CreatedSession,
 			&dk.CreatedAt, &dk.ArchivedAt, &archivedBy,
 			&dk.Nature, &choiceJSON, &dk.Audience, &dk.PinnedAt, &pinnedBy,
@@ -469,27 +469,11 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 		); err != nil {
 			return nil, fmt.Errorf("scan deck: %w", err)
 		}
-		dk.OriginThreadID = dk.ThreadID
-		dk.Owner.AgentID = dk.OwnerAgent
-		dk.Owner.SessionID = dk.CreatedSession
-		if sessionCode != nil {
-			dk.Owner.SessionCode = *sessionCode
+		var err error
+		if dk.OriginThreadSubject, err = r.crypto.readThreadText(dk.ThreadID, "subject", originKeyID, dk.OriginThreadSubject); err != nil {
+			return nil, fmt.Errorf("open origin thread %d subject: %w", dk.ThreadID, err)
 		}
-		if sessionRole != nil {
-			dk.Owner.SessionRole = *sessionRole
-		}
-		if archivedBy != nil {
-			dk.ArchivedBy = *archivedBy
-		}
-		if pinnedBy != nil {
-			dk.PinnedBy = *pinnedBy
-		}
-		if len(choiceJSON) > 0 {
-			_ = json.Unmarshal(choiceJSON, &dk.Choices)
-		}
-		if len(dk.Choices) == 0 && dk.Nature == "decide" {
-			dk.Choices = domain.DefaultDeckChoices()
-		}
+		completeDeckRow(&dk, sessionCode, sessionRole, archivedBy, pinnedBy, choiceJSON)
 		out = append(out, dk)
 		deckIDs = append(deckIDs, dk.ID)
 	}

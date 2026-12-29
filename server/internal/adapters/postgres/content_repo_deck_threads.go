@@ -202,7 +202,7 @@ func (r *ContentRepo) ListVisibleDeckThreadsBulk(ctx context.Context, userID int
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT
-			dt.deck_id, dt.thread_id, t.subject, t.state,
+			dt.deck_id, dt.thread_id, t.subject, t.content_key_id, t.state,
 			dt.is_origin, dt.access_mode, dt.pinned_at, dt.pinned_by,
 			dt.attached_at, dt.attached_by_agent, dt.attached_by_session
 		FROM deck_threads dt
@@ -257,15 +257,19 @@ func (r *ContentRepo) ListVisibleDeckThreadsBulk(ctx context.Context, userID int
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			l        domain.DeckThreadLink
-			pinnedBy *string
+			l           domain.DeckThreadLink
+			threadKeyID *string
+			pinnedBy    *string
 		)
 		if err := rows.Scan(
-			&l.DeckID, &l.ThreadID, &l.ThreadSubject, &l.ThreadState,
+			&l.DeckID, &l.ThreadID, &l.ThreadSubject, &threadKeyID, &l.ThreadState,
 			&l.IsOrigin, &l.AccessMode, &l.PinnedAt, &pinnedBy,
 			&l.AttachedAt, &l.AttachedByAgent, &l.AttachedBySession,
 		); err != nil {
 			return nil, fmt.Errorf("scan visible deck thread link: %w", err)
+		}
+		if l.ThreadSubject, err = r.crypto.readThreadText(l.ThreadID, "subject", threadKeyID, l.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", l.ThreadID, err)
 		}
 		if pinnedBy != nil {
 			l.PinnedBy = *pinnedBy
@@ -303,7 +307,7 @@ func (r *ContentRepo) listDeckThreadsBulk(ctx context.Context, deckIDs []int64) 
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT
-			dt.deck_id, dt.thread_id, t.subject, t.state,
+			dt.deck_id, dt.thread_id, t.subject, t.content_key_id, t.state,
 			dt.is_origin, dt.access_mode, dt.pinned_at, dt.pinned_by,
 			dt.attached_at, dt.attached_by_agent, dt.attached_by_session
 		FROM deck_threads dt
@@ -317,15 +321,19 @@ func (r *ContentRepo) listDeckThreadsBulk(ctx context.Context, deckIDs []int64) 
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			l        domain.DeckThreadLink
-			pinnedBy *string
+			l           domain.DeckThreadLink
+			threadKeyID *string
+			pinnedBy    *string
 		)
 		if err := rows.Scan(
-			&l.DeckID, &l.ThreadID, &l.ThreadSubject, &l.ThreadState,
+			&l.DeckID, &l.ThreadID, &l.ThreadSubject, &threadKeyID, &l.ThreadState,
 			&l.IsOrigin, &l.AccessMode, &l.PinnedAt, &pinnedBy,
 			&l.AttachedAt, &l.AttachedByAgent, &l.AttachedBySession,
 		); err != nil {
 			return nil, fmt.Errorf("scan deck thread link: %w", err)
+		}
+		if l.ThreadSubject, err = r.crypto.readThreadText(l.ThreadID, "subject", threadKeyID, l.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", l.ThreadID, err)
 		}
 		if pinnedBy != nil {
 			l.PinnedBy = *pinnedBy
@@ -350,18 +358,19 @@ func (r *ContentRepo) GetDeckThreadLinkForUpdate(ctx context.Context, deckID, th
 func (r *ContentRepo) getDeckThreadLink(ctx context.Context, deckID, threadID int64, lockClause string) (domain.DeckThreadLink, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		l        domain.DeckThreadLink
-		pinnedBy *string
+		l           domain.DeckThreadLink
+		threadKeyID *string
+		pinnedBy    *string
 	)
 	err := q.QueryRow(ctx, `
 		SELECT
-			dt.deck_id, dt.thread_id, t.subject, t.state,
+			dt.deck_id, dt.thread_id, t.subject, t.content_key_id, t.state,
 			dt.is_origin, dt.access_mode, dt.pinned_at, dt.pinned_by,
 			dt.attached_at, dt.attached_by_agent, dt.attached_by_session
 		FROM deck_threads dt
 		JOIN threads t ON t.id = dt.thread_id
 		WHERE dt.deck_id = $1 AND dt.thread_id = $2`+lockClause, deckID, threadID).Scan(
-		&l.DeckID, &l.ThreadID, &l.ThreadSubject, &l.ThreadState,
+		&l.DeckID, &l.ThreadID, &l.ThreadSubject, &threadKeyID, &l.ThreadState,
 		&l.IsOrigin, &l.AccessMode, &l.PinnedAt, &pinnedBy,
 		&l.AttachedAt, &l.AttachedByAgent, &l.AttachedBySession,
 	)
@@ -370,6 +379,9 @@ func (r *ContentRepo) getDeckThreadLink(ctx context.Context, deckID, threadID in
 			return domain.DeckThreadLink{}, domain.ErrNotFound
 		}
 		return domain.DeckThreadLink{}, fmt.Errorf("get deck thread link (%d, %d): %w", deckID, threadID, err)
+	}
+	if l.ThreadSubject, err = r.crypto.readThreadText(l.ThreadID, "subject", threadKeyID, l.ThreadSubject); err != nil {
+		return domain.DeckThreadLink{}, fmt.Errorf("open thread %d subject: %w", l.ThreadID, err)
 	}
 	if pinnedBy != nil {
 		l.PinnedBy = *pinnedBy

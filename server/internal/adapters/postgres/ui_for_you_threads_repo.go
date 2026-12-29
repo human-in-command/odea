@@ -98,7 +98,7 @@ func (r *UIRepo) ListForYouOpenThreadCards(ctx context.Context, userID int64) (u
 
 	var replyFileMsgIDs []int64
 	for rows.Next() {
-		if err := appendForYouOpenThreadCardRow(rows, &out, &replyFileMsgIDs); err != nil {
+		if err := r.appendForYouOpenThreadCardRow(rows, &out, &replyFileMsgIDs); err != nil {
 			return out, fmt.Errorf("scan for-you open thread card: %w", err)
 		}
 	}
@@ -115,7 +115,7 @@ func (r *UIRepo) ListForYouOpenThreadCards(ctx context.Context, userID int64) (u
 	return out, nil
 }
 
-func appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThreadCardsData, replyFileMsgIDs *[]int64) error {
+func (r *UIRepo) appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThreadCardsData, replyFileMsgIDs *[]int64) error {
 	var (
 		section            string
 		ord, tid, msgID    int64
@@ -133,9 +133,17 @@ func appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIForYouOpenThrea
 	}
 	switch section {
 	case "thread":
+		subject, err := r.crypto.readOptionalThreadText(tid, "subject", s7, s1)
+		if err != nil {
+			return fmt.Errorf("open thread %d subject: %w", tid, err)
+		}
+		goal, err := r.crypto.readOptionalThreadText(tid, "goal", s7, s3)
+		if err != nil {
+			return fmt.Errorf("open thread %d goal: %w", tid, err)
+		}
 		out.Threads = append(out.Threads, uiports.UIForYouOpenThreadRow{
-			ID: tid, Subject: derefText(s1), State: domain.ThreadState(derefText(s2)),
-			LastActivity: derefTime(ts1), Goal: derefText(s3), LastMessageID: msgID,
+			ID: tid, Subject: subject, State: domain.ThreadState(derefText(s2)),
+			LastActivity: derefTime(ts1), Goal: goal, LastMessageID: msgID,
 			PinKind: s4, PinNote: s5, PinnedAt: ts2, Scope: derefText(s6), MeParticipant: b1,
 		})
 	case "wakeup":

@@ -236,7 +236,7 @@ func (r *UIRepo) loadNetworkSessions(ctx context.Context, userID int64) ([]uipor
 func (r *UIRepo) loadNetworkThreads(ctx context.Context, userID int64, since time.Time) ([]uiports.UINetworkThread, []int64, error) {
 	threads := make([]uiports.UINetworkThread, 0)
 	threadRows, err := r.q(ctx).Query(ctx, `
-		SELECT t.id, t.subject, t.state, t.last_activity_at,
+		SELECT t.id, t.subject, t.content_key_id, t.state, t.last_activity_at,
 		       (
 		           SELECT COUNT(*)
 		           FROM messages msg
@@ -256,9 +256,15 @@ func (r *UIRepo) loadNetworkThreads(ctx context.Context, userID int64, since tim
 
 	threadIDList := make([]int64, 0)
 	for threadRows.Next() {
-		var th uiports.UINetworkThread
-		if err := threadRows.Scan(&th.ID, &th.Subject, &th.State, &th.LastActivityAt, &th.MessageCount); err != nil {
+		var (
+			th    uiports.UINetworkThread
+			keyID *string
+		)
+		if err := threadRows.Scan(&th.ID, &th.Subject, &keyID, &th.State, &th.LastActivityAt, &th.MessageCount); err != nil {
 			return nil, nil, fmt.Errorf("scan network thread: %w", err)
+		}
+		if th.Subject, err = r.crypto.readThreadText(th.ID, "subject", keyID, th.Subject); err != nil {
+			return nil, nil, fmt.Errorf("open thread %d subject: %w", th.ID, err)
 		}
 		threadIDList = append(threadIDList, th.ID)
 		threads = append(threads, th)

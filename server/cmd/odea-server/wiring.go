@@ -211,21 +211,21 @@ type repositories struct {
 	memorySearch   *postgres.MemorySearchRepo
 }
 
-func newRepositories(pool *pgxpool.Pool, secretKeys domain.SecretKeyRing) repositories {
+func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncryptionMode, secretKeys domain.SecretKeyRing) repositories {
 	return repositories{
 		txMgr:          postgres.NewTxManager(pool),
 		auth:           postgres.NewAuthRepo(pool),
 		machine:        postgres.NewMachineRepo(pool),
-		session:        postgres.NewSessionRepo(pool),
+		session:        postgres.NewSessionRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		sessionSecrets: postgres.NewSessionSecretRepo(pool),
 		gateway:        postgres.NewGatewayRepo(pool),
-		messaging:      postgres.NewMessagingRepo(pool),
+		messaging:      postgres.NewMessagingRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		memoryRecall:   postgres.NewMemoryRecallRepo(pool),
-		content:        postgres.NewContentRepo(pool),
-		orchestration:  postgres.NewOrchestrationRepo(pool),
+		content:        postgres.NewContentRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		orchestration:  postgres.NewOrchestrationRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		projects:       postgres.NewProjectsRepo(pool),
-		ui:             postgres.NewUIRepo(pool),
-		worker:         postgres.NewWorkerRepo(pool),
+		ui:             postgres.NewUIRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		worker:         postgres.NewWorkerRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		incident:       postgres.NewIncidentRepo(pool),
 		conduct:        postgres.NewConductRepo(pool),
 		decisions:      postgres.NewMemoryDecisionsRepo(pool, secretKeys),
@@ -274,7 +274,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
 	if repos.orchestration != nil {
-		repos.orchestration.WithSecretKeys(st.secretKeys)
+		repos.orchestration.WithContentEncryption(st.contentEncryption, st.secretKeys)
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
@@ -402,7 +402,7 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 	if err != nil {
 		return nil, nil, err
 	}
-	repos := newRepositories(pool, secretKeys)
+	repos := newRepositories(pool, cfg.ContentEncryption, secretKeys)
 	objStore, err := openObjectStore(ctx, cfg, logger, cleanups)
 	if err != nil {
 		return nil, nil, err

@@ -45,7 +45,7 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 	now time.Time,
 ) ([]domain.HandoffThreadInventory, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	seeds, err := listInventoryThreadSeeds(ctx, q, sessionID)
+	seeds, err := listInventoryThreadSeeds(ctx, q, r.crypto, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -100,10 +100,10 @@ type handoffThreadSeed struct {
 }
 
 // listInventoryThreadSeeds collects the session's open, non-archived threads.
-func listInventoryThreadSeeds(ctx context.Context, q Querier, sessionID int64) ([]handoffThreadSeed, error) {
+func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]handoffThreadSeed, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (t.id)
-		       t.id, t.subject, COALESCE(t.goal, ''), t.goal_reviewed_at, t.created_at, t.last_activity_at,
+		       t.id, t.subject, t.goal, t.content_key_id, t.goal_reviewed_at, t.created_at, t.last_activity_at,
 		       COALESCE(tp.reads_from, 0),
 		       `+threadReadOutsideSQL("t", "me.owner_user_id")+`
 		FROM thread_participants tp
@@ -120,10 +120,22 @@ func listInventoryThreadSeeds(ctx context.Context, q Querier, sessionID int64) (
 	}
 	var seeds []handoffThreadSeed
 	for tRows.Next() {
-		var sd handoffThreadSeed
-		if err := tRows.Scan(&sd.id, &sd.subject, &sd.goal, &sd.goalReviewedAt, &sd.createdAt, &sd.lastActivityAt, &sd.readsFrom, &sd.outside); err != nil {
+		var (
+			sd    handoffThreadSeed
+			goal  *string
+			keyID *string
+		)
+		if err := tRows.Scan(&sd.id, &sd.subject, &goal, &keyID, &sd.goalReviewedAt, &sd.createdAt, &sd.lastActivityAt, &sd.readsFrom, &sd.outside); err != nil {
 			tRows.Close()
 			return nil, fmt.Errorf("scan inventory thread seed: %w", err)
+		}
+		if sd.subject, err = crypto.readThreadText(sd.id, "subject", keyID, sd.subject); err != nil {
+			tRows.Close()
+			return nil, fmt.Errorf("open thread %d subject: %w", sd.id, err)
+		}
+		if sd.goal, err = crypto.readOptionalThreadText(sd.id, "goal", keyID, goal); err != nil {
+			tRows.Close()
+			return nil, fmt.Errorf("open thread %d goal: %w", sd.id, err)
 		}
 		seeds = append(seeds, sd)
 	}

@@ -106,7 +106,7 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 			rowAnsweredByName           string
 			withdrawnBy, reader, author int64
 		)
-		question, foreign, err := scanForYouQuestion(rows, userID,
+		question, foreign, err := r.scanForYouQuestion(rows, userID,
 			&row.Waiting, &answerMode,
 			&options, &answerText, &row.AnsweredAt, &row.AnsweredByName,
 			&rowOptions, &rowAnswerText, &rowAnsweredAt, &rowDoneAt, &rowLeftAt, &rowAnsweredByName,

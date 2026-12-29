@@ -159,7 +159,7 @@ func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID 
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT act.id, act.target_session_id, ls.code, ls.role,
-		       act.origin_thread_id, t.subject, act.requested_at, ls.last_seen_at
+		       act.origin_thread_id, t.subject, t.content_key_id, act.requested_at, ls.last_seen_at
 		FROM actions act
 		LEFT JOIN sessions ls ON ls.id = act.target_session_id
 		LEFT JOIN threads t ON t.id = act.origin_thread_id
@@ -176,12 +176,20 @@ func (r *SessionRepo) ListSessionLaunchedActions(ctx context.Context, sessionID 
 
 	var out []sessionports.SessionLaunchedActionRow
 	for rows.Next() {
-		var item sessionports.SessionLaunchedActionRow
+		var (
+			item        sessionports.SessionLaunchedActionRow
+			threadKeyID *string
+		)
 		if err := rows.Scan(
 			&item.ActionID, &item.TargetSessionID, &item.TargetCode, &item.TargetRole,
-			&item.ThreadID, &item.ThreadSubject, &item.RequestedAt, &item.LastActivityAt,
+			&item.ThreadID, &item.ThreadSubject, &threadKeyID, &item.RequestedAt, &item.LastActivityAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan launched action for session %d: %w", sessionID, err)
+		}
+		if item.ThreadID != nil && item.ThreadSubject != nil {
+			if item.ThreadSubject, err = r.crypto.readOptionalThreadTextPtr(*item.ThreadID, "subject", threadKeyID, item.ThreadSubject); err != nil {
+				return nil, fmt.Errorf("open thread %d subject: %w", *item.ThreadID, err)
+			}
 		}
 		out = append(out, item)
 	}

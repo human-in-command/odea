@@ -91,12 +91,14 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 	var (
 		out           sessionports.WelcomeLaunchAction
 		originSubject *string
+		originKeyID   *string
 	)
 	err := q.QueryRow(ctx, `
 		SELECT act.id,
 		       act.requester_handle,
 		       act.origin_thread_id,
 		       t.subject,
+		       t.content_key_id,
 		       CASE
 		           WHEN act.origin_thread_id IS NULL THEN FALSE
 		           ELSE EXISTS (
@@ -118,6 +120,7 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 		&out.RequesterHandle,
 		&out.OriginThreadID,
 		&originSubject,
+		&originKeyID,
 		&out.IsParticipant,
 		&out.Parameters,
 	)
@@ -127,8 +130,10 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 		}
 		return nil, fmt.Errorf("attached launch action for session %d: %w", sessionID, err)
 	}
-	if originSubject != nil {
-		out.OriginSubject = *originSubject
+	if out.OriginThreadID != nil && originSubject != nil {
+		if out.OriginSubject, err = r.crypto.readThreadText(*out.OriginThreadID, "subject", originKeyID, *originSubject); err != nil {
+			return nil, fmt.Errorf("open origin thread %d subject: %w", *out.OriginThreadID, err)
+		}
 	}
 	return &out, nil
 }
@@ -136,7 +141,7 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 func (r *SessionRepo) ListAcceptedInvitations(ctx context.Context, sessionID int64) ([]domain.WelcomeInvitation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT pi.thread_id, t.subject, pi.created_at, pi.invited_by_label
+		SELECT pi.thread_id, t.subject, t.content_key_id, pi.created_at, pi.invited_by_label
 		FROM pending_invitations pi
 		JOIN threads t ON t.id = pi.thread_id
 		WHERE pi.session_id = $1 AND pi.state = 'accepted'
@@ -149,9 +154,15 @@ func (r *SessionRepo) ListAcceptedInvitations(ctx context.Context, sessionID int
 
 	out := make([]domain.WelcomeInvitation, 0)
 	for rows.Next() {
-		var item domain.WelcomeInvitation
-		if err := rows.Scan(&item.ThreadID, &item.Subject, &item.Since, &item.InvitedBy); err != nil {
+		var (
+			item  domain.WelcomeInvitation
+			keyID *string
+		)
+		if err := rows.Scan(&item.ThreadID, &item.Subject, &keyID, &item.Since, &item.InvitedBy); err != nil {
 			return nil, fmt.Errorf("scan accepted invitation: %w", err)
+		}
+		if item.Subject, err = r.crypto.readThreadText(item.ThreadID, "subject", keyID, item.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", item.ThreadID, err)
 		}
 		out = append(out, item)
 	}
@@ -161,13 +172,8 @@ func (r *SessionRepo) ListAcceptedInvitations(ctx context.Context, sessionID int
 	return out, nil
 }
 
-func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]sessionports.WelcomeOpenThreadRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	if limit <= 0 {
-		limit = domain.WelcomeScanThreads
-	}
-	rows, err := q.Query(ctx, `
-		SELECT t.id, t.subject, t.type, t.last_activity_at,
+const welcomeOpenThreadsSQL = `
+		SELECT t.id, t.subject, t.content_key_id, t.type, t.last_activity_at,
 		       t.goal, t.goal_reviewed_at, t.created_at,
 		       t.mandate_holder, t.mandate_session, t.mandate_mode,
 		       p.reads_from, p.session_id AS my_session,
@@ -217,24 +223,25 @@ func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessi
 		  )
 		ORDER BY t.last_activity_at DESC, t.id DESC
 		LIMIT $3
-	`, agentID, sessionID, limit)
-	if err != nil {
-		return nil, fmt.Errorf("welcome open threads: %w", err)
-	}
-	defer rows.Close()
+`
 
-	type threadMeta struct {
-		row            sessionports.WelcomeOpenThreadRow
-		goalReviewedAt *time.Time
-		createdAt      time.Time
-		readsFrom      int64
-		mySession      *int64
-	}
-	var list []threadMeta
+type welcomeOpenThreadMeta struct {
+	row            sessionports.WelcomeOpenThreadRow
+	goalReviewedAt *time.Time
+	createdAt      time.Time
+	readsFrom      int64
+	mySession      *int64
+}
+
+func (r *SessionRepo) scanWelcomeOpenThreads(rows pgx.Rows) ([]welcomeOpenThreadMeta, error) {
+	var list []welcomeOpenThreadMeta
 	for rows.Next() {
-		var m threadMeta
+		var (
+			m     welcomeOpenThreadMeta
+			keyID *string
+		)
 		if err := rows.Scan(
-			&m.row.ID, &m.row.Subject, &m.row.Type, &m.row.LastActivityAt,
+			&m.row.ID, &m.row.Subject, &keyID, &m.row.Type, &m.row.LastActivityAt,
 			&m.row.Goal, &m.goalReviewedAt, &m.createdAt,
 			&m.row.MandateHolder, &m.row.MandateSession, &m.row.MandateMode,
 			&m.readsFrom, &m.mySession,
@@ -242,10 +249,35 @@ func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessi
 		); err != nil {
 			return nil, fmt.Errorf("scan welcome open thread: %w", err)
 		}
+		var err error
+		if m.row.Subject, err = r.crypto.readThreadText(m.row.ID, "subject", keyID, m.row.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", m.row.ID, err)
+		}
+		if m.row.Goal, err = r.crypto.readOptionalThreadTextPtr(m.row.ID, "goal", keyID, m.row.Goal); err != nil {
+			return nil, fmt.Errorf("open thread %d goal: %w", m.row.ID, err)
+		}
 		list = append(list, m)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate welcome open threads: %w", err)
+	}
+	return list, nil
+}
+
+func (r *SessionRepo) ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]sessionports.WelcomeOpenThreadRow, error) {
+	q := QuerierFromContext(ctx, r.pool)
+	if limit <= 0 {
+		limit = domain.WelcomeScanThreads
+	}
+	rows, err := q.Query(ctx, welcomeOpenThreadsSQL, agentID, sessionID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("welcome open threads: %w", err)
+	}
+	defer rows.Close()
+
+	list, err := r.scanWelcomeOpenThreads(rows)
+	if err != nil {
+		return nil, err
 	}
 
 	out := make([]sessionports.WelcomeOpenThreadRow, 0, len(list))

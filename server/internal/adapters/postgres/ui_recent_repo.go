@@ -17,7 +17,7 @@ var (
 // ListSilentSessionCandidates returns open non-human session rows owned by userID in open non-archived threads.
 func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) ([]uiports.UISilentCandidateRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-			SELECT t.id, t.subject, s.id, s.code, a.name || '@' || m.name, s.role,
+			SELECT t.id, t.subject, t.content_key_id, s.id, s.code, a.name || '@' || m.name, s.role,
 			       s.started_at,
 			       MAX(CASE WHEN tp.session_id IS NOT NULL THEN tp.joined_at END) AS joined_at,
 			       (SELECT MAX(msg.created_at)
@@ -58,7 +58,7 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 			WHERE t.state = 'open'
 			  AND t.archived_at IS NULL
 			  AND m.owner_user_id = $1
-			GROUP BY t.id, t.subject, s.id, s.code, a.name, m.name, s.role, s.started_at
+			GROUP BY t.id, t.subject, t.content_key_id, s.id, s.code, a.name, m.name, s.role, s.started_at
 			ORDER BY t.id ASC, s.id ASC
 			LIMIT 500
 		`, userID)
@@ -69,12 +69,18 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 
 	out := make([]uiports.UISilentCandidateRow, 0)
 	for rows.Next() {
-		var row uiports.UISilentCandidateRow
+		var (
+			row         uiports.UISilentCandidateRow
+			threadKeyID *string
+		)
 		if err := rows.Scan(
-			&row.ThreadID, &row.Subject, &row.SessionID, &row.Code, &row.Handle, &row.Role,
+			&row.ThreadID, &row.Subject, &threadKeyID, &row.SessionID, &row.Code, &row.Handle, &row.Role,
 			&row.StartedAt, &row.JoinedAt, &row.LastMessageAt, &row.LastHumanAt, &row.WaitingHuman,
 		); err != nil {
 			return nil, fmt.Errorf("scan silent session: %w", err)
+		}
+		if row.Subject, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
 		}
 		out = append(out, row)
 	}

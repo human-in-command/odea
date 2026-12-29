@@ -61,7 +61,7 @@ func (r *UIRepo) ListForYouItemThreads(ctx context.Context, userID int64, action
 		ids = append(ids, id)
 	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT t.id, t.subject
+		SELECT t.id, t.subject, t.content_key_id
 		FROM threads t
 		WHERE t.id = ANY($2::bigint[])
 		  AND (
@@ -78,10 +78,16 @@ func (r *UIRepo) ListForYouItemThreads(ctx context.Context, userID int64, action
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var id int64
-		var subject string
-		if err := rows.Scan(&id, &subject); err != nil {
+		var (
+			id      int64
+			subject string
+			keyID   *string
+		)
+		if err := rows.Scan(&id, &subject, &keyID); err != nil {
 			return nil, nil, nil, fmt.Errorf("scan for-you readable thread: %w", err)
+		}
+		if subject, err = r.crypto.readThreadText(id, "subject", keyID, subject); err != nil {
+			return nil, nil, nil, fmt.Errorf("open thread %d subject: %w", id, err)
 		}
 		threadSubjects[id] = subject
 	}

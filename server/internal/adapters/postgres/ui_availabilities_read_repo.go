@@ -151,7 +151,7 @@ func (r *UIRepo) ListTeamAnnouncementTakes(ctx context.Context, teamID int64) ([
 // ListTeamAnnouncements lists announcements in a team ordered newest first.
 func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uiports.UIAnnouncementRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT an.message_id, m.thread_id, t.subject, m.author_agent,
+		SELECT an.message_id, m.thread_id, t.subject, t.content_key_id, m.author_agent,
 		       COALESCE(a.user_id, mach.owner_user_id, 0), COALESCE(a.agent_type, ''),
 		       COALESCE(a.name, ''), COALESCE(NULLIF(u.display_name, ''), u.login),
 		       m.created_at, m.summary, m.content
@@ -172,16 +172,20 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uip
 	out := make([]uiports.UIAnnouncementRow, 0)
 	for rows.Next() {
 		var (
-			row     uiports.UIAnnouncementRow
-			summary *string
-			content *string
+			row         uiports.UIAnnouncementRow
+			threadKeyID *string
+			summary     *string
+			content     *string
 		)
 		if err := rows.Scan(
-			&row.MessageID, &row.ThreadID, &row.Subject, &row.AuthorAgent,
+			&row.MessageID, &row.ThreadID, &row.Subject, &threadKeyID, &row.AuthorAgent,
 			&row.AuthorOwnerID, &row.AuthorType, &row.AuthorName, &row.AuthorOwner,
 			&row.CreatedAt, &summary, &content,
 		); err != nil {
 			return nil, fmt.Errorf("scan announcement: %w", err)
+		}
+		if row.Subject, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
 		}
 		var raw string
 		if summary != nil {

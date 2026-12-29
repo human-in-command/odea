@@ -106,7 +106,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	threadColumns, threadWindow := deckThreadsStateSQL(threadID != nil)
 
 	query := fmt.Sprintf(`
-		%s d.id, dt.thread_id, t.subject, d.thread_id, ot.subject, dt.is_origin, dt.access_mode,
+		%s d.id, dt.thread_id, t.subject, t.content_key_id, d.thread_id, ot.subject, ot.content_key_id, dt.is_origin, dt.access_mode,
 		       d.title, d.nature, d.audience,
 		       COALESCE(NULLIF(d.state, ''), 'published'), COALESCE(d.round, 1), d.ready_at, d.question, d.answered_round,
 		       d.created_at, d.archived_at, dt.pinned_at, dt.pinned_by, d.owner_agent,
@@ -155,9 +155,13 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 
 	out := make([]contentports.DeckInboxQueryRow, 0)
 	for rows.Next() {
-		var row contentports.DeckInboxQueryRow
+		var (
+			row         contentports.DeckInboxQueryRow
+			threadKeyID *string
+			originKeyID *string
+		)
 		if err := rows.Scan(
-			&row.ID, &row.ThreadID, &row.ThreadSubject, &row.OriginThreadID, &row.OriginThreadSubject, &row.IsOrigin, &row.AccessMode,
+			&row.ID, &row.ThreadID, &row.ThreadSubject, &threadKeyID, &row.OriginThreadID, &row.OriginThreadSubject, &originKeyID, &row.IsOrigin, &row.AccessMode,
 			&row.Title, &row.Nature, &row.Audience,
 			&row.DeckState, &row.Round, &row.ReadyAt, &row.Question, &row.AnsweredRound,
 			&row.CreatedAt, &row.ArchivedAt, &row.PinnedAt, &row.PinnedBy, &row.OwnerAgent,
@@ -170,6 +174,12 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 			&row.ReviewedAt, &row.AnyThreadOpen, &row.LastThreadClosedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan deck inbox row: %w", err)
+		}
+		if row.ThreadSubject, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+		}
+		if row.OriginThreadSubject, err = r.crypto.readThreadText(row.OriginThreadID, "subject", originKeyID, row.OriginThreadSubject); err != nil {
+			return nil, fmt.Errorf("open origin thread %d subject: %w", row.OriginThreadID, err)
 		}
 		out = append(out, row)
 	}

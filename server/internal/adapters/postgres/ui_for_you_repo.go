@@ -104,6 +104,7 @@ type forYouMainScanRow struct {
 	s8, s9, s10, s11, s12, s13 *string
 	j1, j2                     []byte
 	arr1                       []string
+	tk1                        *string
 }
 
 func (r *UIRepo) appendForYouMainRow(
@@ -119,7 +120,7 @@ func (r *UIRepo) appendForYouMainRow(
 		&row.ts1, &row.ts2, &row.ts3, &row.ts4, &row.ts5,
 		&row.s1, &row.s2, &row.s3, &row.s4, &row.s5, &row.s6, &row.s7,
 		&row.s8, &row.s9, &row.s10, &row.s11, &row.s12, &row.s13,
-		&row.j1, &row.j2, &row.arr1,
+		&row.j1, &row.j2, &row.arr1, &row.tk1,
 	); err != nil {
 		return false, fmt.Errorf("scan for you row: %w", err)
 	}
@@ -128,7 +129,7 @@ func (r *UIRepo) appendForYouMainRow(
 	case "guide_replied":
 		return row.b1, nil
 	case "request":
-		return false, appendForYouMainRequest(row, userID, state)
+		return false, r.appendForYouMainRequest(row, userID, state)
 	case "request_recipient":
 		appendForYouMainRequestRecipient(row, state.recipientsByMsg)
 	case "enrollment":
@@ -189,7 +190,7 @@ func (r *UIRepo) appendForYouMainRow(
 	return false, nil
 }
 
-func appendForYouMainRequest(
+func (r *UIRepo) appendForYouMainRequest(
 	row forYouMainScanRow,
 	userID int64,
 	state *forYouMainScanState,
@@ -197,6 +198,10 @@ func appendForYouMainRequest(
 	confs, err := decodeCardInts(row.j2)
 	if err != nil {
 		return fmt.Errorf("decode confidences of request %d: %w", row.id1, err)
+	}
+	threadSubject, err := r.crypto.readThreadText(row.id2, "subject", row.tk1, derefText(row.s1))
+	if err != nil {
+		return fmt.Errorf("open thread %d subject: %w", row.id2, err)
 	}
 	authorType := derefText(row.s2)
 	content := strings.Trim(derefText(row.s8), " ")
@@ -210,7 +215,7 @@ func appendForYouMainRequest(
 	item := uiports.UIPendingRequest{
 		MessageID:         row.id1,
 		ThreadID:          row.id2,
-		ThreadSubject:     derefText(row.s1),
+		ThreadSubject:     threadSubject,
 		AuthorHandle:      forYouAuthorHandle(row.id3, row.b1, derefText(row.s4), authorType, derefText(row.s10), row.b2),
 		AuthorAgentType:   authorType,
 		AuthorSessionCode: row.s5,
@@ -308,7 +313,7 @@ type forYouPendingReqMeta struct {
 // forYouQuestionColumnsSQL and forYouQuestionJoinsSQL read a question as For
 // You shows it to the person $1; scanForYouQuestion reads the columns.
 const forYouQuestionColumnsSQL = `
-		       m.id, m.thread_id, t.subject, t.team_id,
+		       m.id, m.thread_id, t.subject, t.content_key_id, t.team_id,
 		       COALESCE(aa.id, 0), COALESCE(aa.agent_type, ''),
 		       COALESCE(aa.user_id, am.owner_user_id, 0),
 		       COALESCE(NULLIF(au.display_name, ''), au.login, ''),
@@ -362,9 +367,10 @@ func forYouAuthorHandle(authorID int64, isGuest bool, name, agentType, machine s
 // scanForYouQuestion reads forYouQuestionColumnsSQL, then the columns of extra.
 // The meta is set when the author is another person's agent, whose name the
 // caller replaces with the public one.
-func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *forYouPendingReqMeta, error) {
+func (r *UIRepo) scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *forYouPendingReqMeta, error) {
 	var (
 		item          uiports.UIPendingRequest
+		threadKeyID   *string
 		summary       *string
 		teamID        *int64
 		authorID      int64
@@ -381,7 +387,7 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 		colorHex      *string
 	)
 	dest := []any{
-		&item.MessageID, &item.ThreadID, &item.ThreadSubject, &teamID,
+		&item.MessageID, &item.ThreadID, &item.ThreadSubject, &threadKeyID, &teamID,
 		&authorID, &authorType, &authorOwner, &ownerName, &isGuest,
 		&authorName, &machine, &machineHidden, &item.AuthorSessionCode, &item.AuthorSessionRole, &item.AuthorRepo,
 		&item.Content, &summary, &item.Options,
@@ -391,6 +397,10 @@ func scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPen
 	}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return item, nil, fmt.Errorf("scan pending request: %w", err)
+	}
+	var err error
+	if item.ThreadSubject, err = r.crypto.readThreadText(item.ThreadID, "subject", threadKeyID, item.ThreadSubject); err != nil {
+		return item, nil, fmt.Errorf("open thread %d subject: %w", item.ThreadID, err)
 	}
 	item.AuthorHandle = forYouAuthorHandle(authorID, isGuest, authorName, authorType, machine, machineHidden)
 	confs, err := decodeCardInts(confidences)

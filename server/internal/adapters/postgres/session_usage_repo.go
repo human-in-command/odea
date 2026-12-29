@@ -150,7 +150,7 @@ func (r *SessionRepo) ListThreadSubjectsByIDs(ctx context.Context, threadIDs []i
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, subject FROM threads WHERE id = ANY($1::bigint[])
+		SELECT id, subject, content_key_id FROM threads WHERE id = ANY($1::bigint[])
 	`, threadIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list thread subjects: %w", err)
@@ -158,10 +158,16 @@ func (r *SessionRepo) ListThreadSubjectsByIDs(ctx context.Context, threadIDs []i
 	defer rows.Close()
 
 	for rows.Next() {
-		var tid int64
-		var subj string
-		if err := rows.Scan(&tid, &subj); err != nil {
+		var (
+			tid   int64
+			subj  string
+			keyID *string
+		)
+		if err := rows.Scan(&tid, &subj, &keyID); err != nil {
 			return nil, fmt.Errorf("scan thread subject: %w", err)
+		}
+		if subj, err = r.crypto.readThreadText(tid, "subject", keyID, subj); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", tid, err)
 		}
 		out[tid] = subj
 	}

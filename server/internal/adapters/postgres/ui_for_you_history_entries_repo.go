@@ -23,72 +23,17 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 	var foreignReqs []forYouPendingReqMeta
 	var foreignAgentIDs []int64
 	for rows.Next() {
-		var (
-			row                     uiports.UIForYouHistoryEntryRow
-			kindStr, rawOutcome     string
-			actorID, actorOwnerID   int64
-			actorType, actorOwnName string
-			actorIsGuest            bool
-			rawActor                string
-			actorMachine            *string
-			actorHidden             bool
-			teamID                  *int64
-			int1, int2              *int
-			int3, int4              int
-			colorHex                *string
-			resultJSON              []byte
-		)
-		if err := rows.Scan(
-			&kindStr, &row.ID, &row.SubState, &rawOutcome,
-			&row.Title, &row.Summary, &row.Detail,
-			&rawActor, &actorMachine, &actorHidden, &actorID, &actorType, &actorOwnerID, &actorOwnName, &actorIsGuest,
-			&row.ActorSessionCode, &row.ActorSessionRole, &row.ActorRepo,
-			&row.DecidedBy, &row.DecidedByMe, &row.MachineID, &row.MachineName, &row.Tool,
-			&row.ThreadID, &row.ThreadSubject, &teamID, &row.SessionID,
-			&row.RepositoryID, &row.RepositoryKey, &row.Spaces, &row.AllSpaces,
-			&int1, &int2, &int3, &int4,
-			&row.UserCode, &row.RequestedIP,
-			&row.ColorSlot, &colorHex, &row.CreatedAt, &row.DecidedAt, &resultJSON,
-		); err != nil {
-			return nil, fmt.Errorf("scan for-you history entry: %w", err)
+		row, foreign, err := r.scanForYouHistoryEntryRow(rows, userID)
+		if err != nil {
+			return nil, err
 		}
-		row.ActorHandle = historyActorHandle(rawActor, actorMachine, actorType, actorIsGuest, actorHidden)
-		row.Kind = apiv3.ForYouHistoryKind(kindStr)
-		if row.Kind == apiv3.ForYouHistoryKindLaunchConsent && len(resultJSON) > 0 {
-			var res struct {
-				Error   string `json:"error"`
-				Message string `json:"message"`
-			}
-			if json.Unmarshal(resultJSON, &res) == nil {
-				if res.Error != "" {
-					row.Summary = res.Error
-				} else {
-					row.Summary = res.Message
-				}
-			}
-		}
-		row.ActorAgentType = actorType
-		row.ColorHex = derefText(colorHex)
 		if row.Kind == apiv3.ForYouHistoryKindDeck {
-			if err := applyDeckHistoryFacts(&row, rawOutcome, resultJSON); err != nil {
-				return nil, err
-			}
 			deckIdx[row.ID] = len(out)
-		} else {
-			row.Outcome = mapHistoryEntryOutcome(row.Kind, rawOutcome)
 		}
-		applyEntryIntFields(&row, int1, int2, int3, int4)
-		if (row.Kind == apiv3.ForYouHistoryKindDeck || row.Kind == apiv3.ForYouHistoryKindJoinRequest) &&
-			actorID > 0 && actorOwnerID > 0 && actorOwnerID != userID && !actorIsGuest &&
-			!domain.IsHumanAgentType(actorType) && !domain.IsGuestAgentType(actorType) {
-			foreignReqs = append(foreignReqs, forYouPendingReqMeta{
-				idx:       len(out),
-				agentID:   actorID,
-				teamID:    teamID,
-				agentType: actorType,
-				ownerName: actorOwnName,
-			})
-			foreignAgentIDs = append(foreignAgentIDs, actorID)
+		if foreign != nil {
+			foreign.idx = len(out)
+			foreignReqs = append(foreignReqs, *foreign)
+			foreignAgentIDs = append(foreignAgentIDs, foreign.agentID)
 		}
 		out = append(out, row)
 	}
@@ -101,6 +46,89 @@ func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, pla
 	}
 	r.applyForYouPublicHistoryEntryNames(ctx, out, foreignReqs, foreignAgentIDs, now)
 	return out, nil
+}
+
+func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uiports.UIForYouHistoryEntryRow, *forYouPendingReqMeta, error) {
+	var (
+		row                     uiports.UIForYouHistoryEntryRow
+		kindStr, rawOutcome     string
+		actorID, actorOwnerID   int64
+		actorType, actorOwnName string
+		actorIsGuest            bool
+		rawActor                string
+		actorMachine            *string
+		actorHidden             bool
+		threadKeyID             *string
+		teamID                  *int64
+		int1, int2              *int
+		int3, int4              int
+		colorHex                *string
+		resultJSON              []byte
+	)
+	if err := rows.Scan(
+		&kindStr, &row.ID, &row.SubState, &rawOutcome,
+		&row.Title, &row.Summary, &row.Detail,
+		&rawActor, &actorMachine, &actorHidden, &actorID, &actorType, &actorOwnerID, &actorOwnName, &actorIsGuest,
+		&row.ActorSessionCode, &row.ActorSessionRole, &row.ActorRepo,
+		&row.DecidedBy, &row.DecidedByMe, &row.MachineID, &row.MachineName, &row.Tool,
+		&row.ThreadID, &row.ThreadSubject, &threadKeyID, &teamID, &row.SessionID,
+		&row.RepositoryID, &row.RepositoryKey, &row.Spaces, &row.AllSpaces,
+		&int1, &int2, &int3, &int4,
+		&row.UserCode, &row.RequestedIP,
+		&row.ColorSlot, &colorHex, &row.CreatedAt, &row.DecidedAt, &resultJSON,
+	); err != nil {
+		return uiports.UIForYouHistoryEntryRow{}, nil, fmt.Errorf("scan for-you history entry: %w", err)
+	}
+	row.ActorHandle = historyActorHandle(rawActor, actorMachine, actorType, actorIsGuest, actorHidden)
+	row.Kind = apiv3.ForYouHistoryKind(kindStr)
+	if row.ThreadID != nil && threadKeyID != nil {
+		var err error
+		if row.ThreadSubject, err = r.crypto.readThreadText(*row.ThreadID, "subject", threadKeyID, row.ThreadSubject); err != nil {
+			return uiports.UIForYouHistoryEntryRow{}, nil, fmt.Errorf("open thread %d subject: %w", *row.ThreadID, err)
+		}
+		if row.Kind == apiv3.ForYouHistoryKindJoinRequest {
+			row.Title = row.ThreadSubject
+		}
+	}
+	if row.Kind == apiv3.ForYouHistoryKindLaunchConsent && len(resultJSON) > 0 {
+		applyLaunchConsentSummary(&row, resultJSON)
+	}
+	row.ActorAgentType = actorType
+	row.ColorHex = derefText(colorHex)
+	if row.Kind == apiv3.ForYouHistoryKindDeck {
+		if err := applyDeckHistoryFacts(&row, rawOutcome, resultJSON); err != nil {
+			return uiports.UIForYouHistoryEntryRow{}, nil, err
+		}
+	} else {
+		row.Outcome = mapHistoryEntryOutcome(row.Kind, rawOutcome)
+	}
+	applyEntryIntFields(&row, int1, int2, int3, int4)
+	if isForeignHistoryActor(row.Kind, actorID, actorOwnerID, userID, actorIsGuest, actorType) {
+		return row, &forYouPendingReqMeta{
+			agentID: actorID, teamID: teamID, agentType: actorType, ownerName: actorOwnName,
+		}, nil
+	}
+	return row, nil, nil
+}
+
+func applyLaunchConsentSummary(row *uiports.UIForYouHistoryEntryRow, resultJSON []byte) {
+	var res struct {
+		Error   string `json:"error"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(resultJSON, &res) == nil {
+		if res.Error != "" {
+			row.Summary = res.Error
+		} else {
+			row.Summary = res.Message
+		}
+	}
+}
+
+func isForeignHistoryActor(kind apiv3.ForYouHistoryKind, actorID, actorOwnerID, userID int64, isGuest bool, actorType string) bool {
+	return (kind == apiv3.ForYouHistoryKindDeck || kind == apiv3.ForYouHistoryKindJoinRequest) &&
+		actorID > 0 && actorOwnerID > 0 && actorOwnerID != userID && !isGuest &&
+		!domain.IsHumanAgentType(actorType) && !domain.IsGuestAgentType(actorType)
 }
 
 type deckHistoryRawFacts struct {

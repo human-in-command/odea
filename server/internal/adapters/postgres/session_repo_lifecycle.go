@@ -244,7 +244,7 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 		return err
 	}
 	sessLabel := endedSessionLabel(sess)
-	threads, err := listEndedSessionThreads(ctx, q, sessionID)
+	threads, err := listEndedSessionThreads(ctx, q, r.crypto, sessionID)
 	if err != nil {
 		return err
 	}
@@ -345,9 +345,9 @@ func endedSessionLabel(sess domain.SessionDetail) string {
 
 // listEndedSessionThreads lists the non-archived threads the ended session
 // participated in, locked for update.
-func listEndedSessionThreads(ctx context.Context, q Querier, sessionID int64) ([]endedSessionThreadRow, error) {
+func listEndedSessionThreads(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]endedSessionThreadRow, error) {
 	tRows, err := q.Query(ctx, `
-		SELECT t.id, COALESCE(t.subject, ''), t.state, t.owner_user_id, t.team_id,
+		SELECT t.id, t.subject, t.content_key_id, t.state, t.owner_user_id, t.team_id,
 		       t.created_by, t.created_session, t.mandate_holder, t.mandate_session
 		FROM threads t
 		WHERE t.state <> 'archived'
@@ -363,13 +363,20 @@ func listEndedSessionThreads(ctx context.Context, q Querier, sessionID int64) ([
 	}
 	var threads []endedSessionThreadRow
 	for tRows.Next() {
-		var tr endedSessionThreadRow
+		var (
+			tr    endedSessionThreadRow
+			keyID *string
+		)
 		if err := tRows.Scan(
-			&tr.id, &tr.subject, &tr.state, &tr.ownerUserID, &tr.teamID,
+			&tr.id, &tr.subject, &keyID, &tr.state, &tr.ownerUserID, &tr.teamID,
 			&tr.createdBy, &tr.createdSession, &tr.mandateHolder, &tr.mandateSession,
 		); err != nil {
 			tRows.Close()
 			return nil, fmt.Errorf("scan thread for ended session %d: %w", sessionID, err)
+		}
+		if tr.subject, err = crypto.readThreadText(tr.id, "subject", keyID, tr.subject); err != nil {
+			tRows.Close()
+			return nil, fmt.Errorf("open thread %d subject: %w", tr.id, err)
 		}
 		threads = append(threads, tr)
 	}

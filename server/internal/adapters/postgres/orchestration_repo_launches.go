@@ -14,51 +14,57 @@ import (
 	"time"
 )
 
+func ensureLaunchThreadCreatorAgent(ctx context.Context, query Querier, ownerUserID int64, actor domain.Actor, now time.Time) (int64, *int64, error) {
+	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
+		var sid *int64
+		if actor.SessionID > 0 {
+			v := actor.SessionID
+			sid = &v
+		}
+		return actor.AgentID, sid, nil
+	}
+	if actor.Kind != domain.ActorOperator {
+		return 0, nil, domain.ErrUnauthorized
+	}
+	var creatorAgentID int64
+	err := query.QueryRow(ctx, `
+		SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
+	`, ownerUserID).Scan(&creatorAgentID)
+	if err == nil {
+		return creatorAgentID, nil, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil, fmt.Errorf("lookup human agent for launch thread: %w", err)
+	}
+	var machID int64
+	if err := query.QueryRow(ctx, `
+		INSERT INTO machines (owner_user_id, name, kind, is_interface, created_at)
+		VALUES ($1, 'odea', 'application', TRUE, $2)
+		ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
+		RETURNING id
+	`, ownerUserID, now).Scan(&machID); err != nil {
+		return 0, nil, fmt.Errorf("ensure interface machine for launch thread: %w", err)
+	}
+	login := strings.TrimSpace(actor.UserLogin)
+	if len(login) < 2 {
+		login = fmt.Sprintf("user-%d", ownerUserID)
+	}
+	if err := query.QueryRow(ctx, `
+		INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
+		VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
+		ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
+		RETURNING id
+	`, machID, login, ownerUserID, now).Scan(&creatorAgentID); err != nil {
+		return 0, nil, fmt.Errorf("ensure human agent for launch thread: %w", err)
+	}
+	return creatorAgentID, nil, nil
+}
+
 func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID int64, actor domain.Actor, subject, goal, access string, now time.Time) (int64, error) {
 	query := QuerierFromContext(ctx, r.pool)
-	var creatorAgentID int64
-	var creatorSessionID *int64
-
-	if actor.Kind == domain.ActorSession && actor.AgentID > 0 {
-		creatorAgentID = actor.AgentID
-		if actor.SessionID > 0 {
-			sid := actor.SessionID
-			creatorSessionID = &sid
-		}
-	} else if actor.Kind != domain.ActorOperator {
-		return 0, domain.ErrUnauthorized
-	} else {
-		// Ensure a virtual human agent exists on an interface machine for this user.
-		err := query.QueryRow(ctx, `
-			SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id ASC LIMIT 1
-		`, ownerUserID).Scan(&creatorAgentID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			var machID int64
-			mErr := query.QueryRow(ctx, `
-				INSERT INTO machines (owner_user_id, name, kind, is_interface, created_at)
-				VALUES ($1, 'odea', 'application', TRUE, $2)
-				ON CONFLICT (owner_user_id, name) DO UPDATE SET is_interface = TRUE
-				RETURNING id
-			`, ownerUserID, now).Scan(&machID)
-			if mErr != nil {
-				return 0, fmt.Errorf("ensure interface machine for launch thread: %w", mErr)
-			}
-			login := strings.TrimSpace(actor.UserLogin)
-			if len(login) < 2 {
-				login = fmt.Sprintf("user-%d", ownerUserID)
-			}
-			aErr := query.QueryRow(ctx, `
-				INSERT INTO agents (machine_id, agent_type, name, repo, user_id, created_at, last_seen_at)
-				VALUES ($1, 'human', $2, 'odea', $3, $4, $4)
-				ON CONFLICT (machine_id, name) DO UPDATE SET last_seen_at = EXCLUDED.last_seen_at
-				RETURNING id
-			`, machID, login, ownerUserID, now).Scan(&creatorAgentID)
-			if aErr != nil {
-				return 0, fmt.Errorf("ensure human agent for launch thread: %w", aErr)
-			}
-		} else if err != nil {
-			return 0, fmt.Errorf("lookup human agent for launch thread: %w", err)
-		}
+	creatorAgentID, creatorSessionID, err := ensureLaunchThreadCreatorAgent(ctx, query, ownerUserID, actor, now)
+	if err != nil {
+		return 0, err
 	}
 
 	if access != "free" && access != "invitation" {
@@ -75,16 +81,24 @@ func (r *OrchestrationRepo) CreateLaunchThread(ctx context.Context, ownerUserID 
 			goalReviewedBy = h
 		}
 	}
-	var threadID int64
-	err := query.QueryRow(ctx, `
-		INSERT INTO threads (
-			subject, created_by, created_session, created_at, last_activity_at,
-			goal, goal_reviewed_at, goal_reviewed_by, scope, owner_user_id, access
-		)
-		VALUES ($1, $2, $3, $4, $4, $5, $6, $7, 'personal', $8, $9)
-		RETURNING id
-	`, subject, creatorAgentID, creatorSessionID, now, nullableText(goal), goalReviewedAt, goalReviewedBy, ownerUserID, access).Scan(&threadID)
+	threadID, err := nextThreadID(ctx, query)
 	if err != nil {
+		return 0, err
+	}
+	ownerID := ownerUserID
+	sealed, err := r.crypto.sealThreadFields(threadID, &ownerID, nil, subject, nullableText(goal), nil, nil)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := query.Exec(ctx, `
+		INSERT INTO threads (
+			id, subject, created_by, created_session, created_at, last_activity_at,
+			goal, goal_reviewed_at, goal_reviewed_by, scope, owner_user_id, access,
+			content_key_id, search_marks
+		)
+		OVERRIDING SYSTEM VALUE
+		VALUES ($1, $2, $3, $4, $5, $5, $6, $7, $8, 'personal', $9, $10, $11, $12)
+	`, threadID, sealed.subject, creatorAgentID, creatorSessionID, now, sealed.goal, goalReviewedAt, goalReviewedBy, ownerUserID, access, sealed.keyID, sealed.searchMarks); err != nil {
 		return 0, fmt.Errorf("insert launch thread: %w", err)
 	}
 
@@ -544,18 +558,6 @@ func (r *OrchestrationRepo) FailSpawnAction(ctx context.Context, actionID int64,
 		return false, fmt.Errorf("fail spawn action %d: %w", actionID, err)
 	}
 	return tag.RowsAffected() > 0, nil
-}
-
-// SessionHasWritten reports whether a session has written a message.
-func (r *OrchestrationRepo) SessionHasWritten(ctx context.Context, sessionID int64) (bool, error) {
-	query := QuerierFromContext(ctx, r.pool)
-	var written bool
-	if err := query.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM messages WHERE author_session = $1 AND kind <> 'system')
-	`, sessionID).Scan(&written); err != nil {
-		return false, fmt.Errorf("messages of session %d: %w", sessionID, err)
-	}
-	return written, nil
 }
 
 // ThreadForWakeFailure returns the open thread that last moved among those of

@@ -17,7 +17,8 @@ import (
 
 // ContentRepo implements the contentports repository interfaces backed by PostgreSQL.
 type ContentRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 var (
@@ -71,16 +72,27 @@ func NewContentRepo(pool *pgxpool.Pool) *ContentRepo {
 	return &ContentRepo{pool: pool}
 }
 
+func (r *ContentRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *ContentRepo {
+	if r == nil {
+		return nil
+	}
+	r.crypto.configure(mode, ring)
+	return r
+}
+
 func (r *ContentRepo) GetThreadSummary(ctx context.Context, threadID int64) (domain.ThreadSummary, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out domain.ThreadSummary
+	var (
+		out   domain.ThreadSummary
+		keyID *string
+	)
 	err := q.QueryRow(ctx, `
-		SELECT id, subject, state, scope, COALESCE(access, 'free'), COALESCE(team_visibility, 'team'),
+		SELECT id, subject, content_key_id, state, scope, COALESCE(access, 'free'), COALESCE(team_visibility, 'team'),
 		       owner_user_id, team_id, created_by, last_message_id
 		FROM threads
 		WHERE id = $1
 	`, threadID).Scan(
-		&out.ID, &out.Subject, &out.State, &out.Scope, &out.Access, &out.TeamVisibility,
+		&out.ID, &out.Subject, &keyID, &out.State, &out.Scope, &out.Access, &out.TeamVisibility,
 		&out.OwnerUserID, &out.TeamID, &out.CreatedBy, &out.LastMessageID,
 	)
 	if err != nil {
@@ -88,6 +100,9 @@ func (r *ContentRepo) GetThreadSummary(ctx context.Context, threadID int64) (dom
 			return domain.ThreadSummary{}, domain.ErrNotFound
 		}
 		return domain.ThreadSummary{}, fmt.Errorf("get thread summary %d: %w", threadID, err)
+	}
+	if out.Subject, err = r.crypto.readThreadText(out.ID, "subject", keyID, out.Subject); err != nil {
+		return domain.ThreadSummary{}, fmt.Errorf("open thread %d subject: %w", threadID, err)
 	}
 	return out, nil
 }

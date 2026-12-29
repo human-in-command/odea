@@ -332,20 +332,6 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	pool, pgBus := testhttp.StartConnectorTestPG(t)
 	bus := &testhttp.HookBus{EventBus: pgBus}
 
-	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)}
-	tx := postgres.NewTxManager(pool)
-	authRepo := postgres.NewAuthRepo(pool)
-	machRepo := postgres.NewMachineRepo(pool)
-	sessRepo := postgres.NewSessionRepo(pool)
-	gwRepo := postgres.NewGatewayRepo(pool)
-	msgRepo := postgres.NewMessagingRepo(pool)
-	orchRepo := postgres.NewOrchestrationRepo(pool)
-	contentRepo := postgres.NewContentRepo(pool)
-	workerRepo := postgres.NewWorkerRepo(pool)
-	conductRepo := postgres.NewConductRepo(pool)
-	eph := postgres.NewEphemeralStore(pool, clk)
-	uiSvc := testui.New(postgres.NewUIRepo(pool), clk, "test-w3")
-
 	ring, err := domain.NewSecretKeyRing("w3-test", bytes.Repeat([]byte{0x41}, domain.SecretKeySizeBytes))
 	if err != nil {
 		t.Fatalf("secret key ring: %v", err)
@@ -353,6 +339,20 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	if err := ring.AddKey("w3-former", bytes.Repeat([]byte{0x42}, domain.SecretKeySizeBytes), false); err != nil {
 		t.Fatalf("former secret key: %v", err)
 	}
+
+	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)}
+	tx := postgres.NewTxManager(pool)
+	authRepo := postgres.NewAuthRepo(pool)
+	machRepo := postgres.NewMachineRepo(pool)
+	sessRepo := postgres.NewSessionRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	gwRepo := postgres.NewGatewayRepo(pool)
+	msgRepo := postgres.NewMessagingRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	orchRepo := postgres.NewOrchestrationRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	contentRepo := postgres.NewContentRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	workerRepo := postgres.NewWorkerRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	conductRepo := postgres.NewConductRepo(pool)
+	eph := postgres.NewEphemeralStore(pool, clk)
+	uiSvc := testui.New(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring), clk, "test-w3")
 
 	authSvc := authapp.NewService(tx, authapp.Stores{
 		Users:           authRepo,

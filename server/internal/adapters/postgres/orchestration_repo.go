@@ -21,6 +21,7 @@ type OrchestrationRepo struct {
 	pool       *pgxpool.Pool
 	clock      ports.Clock
 	secretKeys domain.SecretKeyRing
+	crypto     contentCrypto
 }
 
 var (
@@ -70,6 +71,16 @@ func (r *OrchestrationRepo) WithSecretKeys(ring domain.SecretKeyRing) *Orchestra
 		return nil
 	}
 	r.secretKeys = ring
+	r.crypto.ring = ring
+	return r
+}
+
+func (r *OrchestrationRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *OrchestrationRepo {
+	if r == nil {
+		return nil
+	}
+	r.WithSecretKeys(ring)
+	r.crypto.configure(mode, ring)
 	return r
 }
 

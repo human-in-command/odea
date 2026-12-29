@@ -62,7 +62,7 @@ func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentID
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT tp.agent_id, t.id, t.subject, t.state, tp.session_id
+		SELECT tp.agent_id, t.id, t.subject, t.content_key_id, t.state, tp.session_id
 		FROM thread_participants tp
 		JOIN threads t ON t.id = tp.thread_id
 		WHERE tp.agent_id = ANY($1::bigint[])
@@ -75,9 +75,15 @@ func (r *SessionRepo) ListAgentThreadParticipations(ctx context.Context, agentID
 
 	var out []sessionports.AgentThreadParticipationRow
 	for rows.Next() {
-		var row sessionports.AgentThreadParticipationRow
-		if err := rows.Scan(&row.AgentID, &row.ThreadID, &row.Subject, &row.State, &row.SessionID); err != nil {
+		var (
+			row   sessionports.AgentThreadParticipationRow
+			keyID *string
+		)
+		if err := rows.Scan(&row.AgentID, &row.ThreadID, &row.Subject, &keyID, &row.State, &row.SessionID); err != nil {
 			return nil, fmt.Errorf("scan agent thread participation: %w", err)
+		}
+		if row.Subject, err = r.crypto.readThreadText(row.ThreadID, "subject", keyID, row.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
 		}
 		out = append(out, row)
 	}

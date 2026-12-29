@@ -17,7 +17,7 @@ const forYouMainSelectHead = `
 		SELECT section, ord, id1, id2, id3, id4, opt1, i1, i2, i3,
 		       b1, b2, b3, b4, ts1, ts2, ts3, ts4, ts5,
 		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, s12, s13,
-		       j1, j2, arr1`
+		       j1, j2, arr1, tk1`
 
 const forYouMainGuideRepliedSQL = `
 			SELECT 'guide_replied'::text AS section, 0::bigint AS ord,
@@ -36,11 +36,11 @@ const forYouMainGuideRepliedSQL = `
 			       NULL::text AS s1, NULL::text AS s2, NULL::text AS s3, NULL::text AS s4,
 			       NULL::text AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
 			       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1`
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1`
 
 var forYouMainRequestsCTESQL = `
 			SELECT DISTINCT ON (m.id)
-			       m.id AS mid, m.thread_id AS tid, t.subject, t.team_id,
+			       m.id AS mid, m.thread_id AS tid, t.subject, t.content_key_id AS thread_key_id, t.team_id,
 			       COALESCE(aa.id, 0) AS aa_id, COALESCE(aa.agent_type, '') AS aa_type,
 			       COALESCE(aa.user_id, am.owner_user_id, 0) AS author_owner,
 			       COALESCE(NULLIF(au.display_name, ''), au.login, '') AS owner_name,
@@ -87,7 +87,7 @@ const forYouMainRequestSQL = `
 		       req_src.author_name AS s4, req_src.code AS s5, req_src.role AS s6,
 		       req_src.repo AS s7, req_src.content AS s8, req_src.summary AS s9,
 		       req_src.machine AS s10, req_src.stakes AS s11, req_src.project_name AS s12, req_src.color AS s13,
-		       req_src.options AS j1, req_src.confidences AS j2, NULL::text[] AS arr1
+		       req_src.options AS j1, req_src.confidences AS j2, NULL::text[] AS arr1, req_src.thread_key_id AS tk1
 		FROM for_you_requests AS req_src`
 
 const forYouMainRequestRecipientSQL = `
@@ -103,7 +103,7 @@ const forYouMainRequestRecipientSQL = `
 		       a.agent_type AS s3, rs.result AS s4, rs.answer_text AS s5,
 		       NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9,
 		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
-		       rs.answer_options AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1
+		       rs.answer_options AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1
 		FROM for_you_requests req_src
 		JOIN request_statuses rs ON rs.message_id = req_src.mid
 		JOIN agents a ON a.id = rs.agent_id
@@ -123,7 +123,7 @@ const forYouMainEnrollmentSQL = `
 		       enr_src.account AS s4, enr_src.kind AS s5, enr_src.state AS s6,
 		       enr_src.requested_ip AS s7, enr_src.decided_by AS s8, enr_src.decision_note AS s9,
 		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1
 		FROM (
 			SELECT id, owner_user_id, device_code_hash, user_code, machine_name,
 			       account, kind, state, requested_at, expires_at, requested_ip,
@@ -148,7 +148,7 @@ const forYouMainHandoffSQL = `
 		       ho_src.code AS s1, ho_src.state AS s2, ho_src.trigger_kind AS s3, ho_src.reason AS s4,
 		       ho_src.abandon_cause AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
 		       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1
 		FROM (
 			` + forYouUnseenHandoffsQuery + `
 		) AS ho_src`
@@ -166,7 +166,7 @@ const forYouMainAlertAndDriftSQL = `
 		       alert_src.actor_label AS s4, alert_src.reason AS s5,
 		       NULL::text AS s6, NULL::text AS s7, NULL::text AS s8, NULL::text AS s9,
 		       NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, alert_src.spaces AS arr1
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, alert_src.spaces AS arr1, NULL::text AS tk1
 		FROM (
 			SELECT a.id, a.repository_id, r.canonical_key, r.display_name,
 			       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC) AS spaces,
@@ -191,7 +191,7 @@ const forYouMainAlertAndDriftSQL = `
 		       drift_src.kind AS s4, drift_src.subject AS s5, drift_src.summary AS s6,
 		       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, NULL::text AS s10,
 		       NULL::text AS s11, NULL::text AS s12, NULL::text AS s13,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, drift_src.spaces AS arr1
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, drift_src.spaces AS arr1, NULL::text AS tk1
 		FROM (
 			SELECT d.id, d.repository_id, r.canonical_key, r.display_name,
 			       ARRAY(SELECT s.key FROM repository_spaces rs JOIN spaces s ON s.id = rs.space_id WHERE rs.repository_id = r.id ORDER BY s.key ASC) AS spaces,
@@ -217,7 +217,7 @@ func forYouSectionsQuery() string {
 
 const forYouSectionsSelectHead = `
 		SELECT section, ord, id, ref1, ref2, ref3, opt1, opt2, int_val, ts, ts2, ts3, b1, b2,
-		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, j1, j2`
+		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, j1, j2, tk1`
 
 const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 		FROM (
@@ -231,7 +231,7 @@ const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 			       m.name AS s1, tc.tool AS s2, COALESCE(tc.reason, '') AS s3,
 			       '' AS s4, '' AS s5, '' AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1
 			FROM tool_connections tc
 			JOIN machines m ON m.id = tc.machine_id
 			WHERE ` + toolOutageSQL + `
@@ -250,7 +250,7 @@ const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 			       th.subject AS s1, tm.name AS s2, p.reason AS s3,
 			       a.name AS s4, m.name AS s5, p.requester_handle AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, th.content_key_id AS tk1
 			FROM pending_agent_invites p
 			JOIN threads th ON th.id = p.thread_id
 			JOIN teams tm ON tm.id = p.team_id
@@ -275,7 +275,7 @@ func forYouSectionsGatewaySQL() string {
 			       th.subject AS s1, g.name AS s2, g.permissions AS s3,
 			       g.requester_handle AS s4, g.action AS s5, '' AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, th.content_key_id AS tk1
 			FROM gateway_proposals g
 			JOIN threads th ON th.id = g.thread_id
 			LEFT JOIN gateways gw ON gw.id = g.target_gateway_id
@@ -298,7 +298,7 @@ const forYouSectionsLoginFactorSQL = forYouSectionsSelectHead + `
 			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
 			       COALESCE(method, '') AS s4, '' AS s5, '' AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1
 			FROM ui_logins
 			WHERE user_id = $1 AND ok = TRUE AND new_ip = TRUE AND seen_at IS NULL
 			ORDER BY at DESC, id DESC
@@ -315,7 +315,7 @@ const forYouSectionsLoginFactorSQL = forYouSectionsSelectHead + `
 			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
 			       action AS s4, kind AS s5, COALESCE(label, '') AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1
 			FROM ui_factor_alerts
 			WHERE user_id = $1 AND seen_at IS NULL
 			ORDER BY at DESC, id DESC
@@ -333,10 +333,10 @@ func forYouSectionsJoinRequestSQL() string {
 		       jr_src.subject AS s1, jr_src.agent_name AS s2, jr_src.agent_type AS s3,
 		       jr_src.machine_name AS s4, jr_src.owner_name AS s5, jr_src.reason AS s6,
 		       jr_src.code AS s7, jr_src.role AS s8, jr_src.repo AS s9, jr_src.scope AS s10, jr_src.team_visibility AS s11,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, jr_src.thread_key_id AS tk1
 		FROM (
 			SELECT DISTINCT ON (er.thread_id, COALESCE(er.session_id, 0), er.agent_id)
-			       er.id, er.thread_id, COALESCE(er.session_id, 0) AS sid_key, t.subject, t.team_id,
+			       er.id, er.thread_id, COALESCE(er.session_id, 0) AS sid_key, t.subject, t.content_key_id AS thread_key_id, t.team_id,
 			       a.id AS agent_id, a.name AS agent_name, a.agent_type, m.name AS machine_name,
 			       m.owner_user_id, COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS owner_name,
 			       s.code, s.role, ` + uiSessionRepoSQLExpr("NULL") + ` AS repo,
@@ -384,7 +384,7 @@ const forYouSectionsPermissionSQL = forYouSectionsSelectHead + `
 			       COALESCE(pr.input_sha256, '') AS s4, pr.state AS s5, s.code AS s6,
 			       s.role AS s7, a.name || '@' || m.name AS s8, COALESCE(a.agent_type, '') AS s9,
 			       COALESCE(a.repo, '') AS s10, m.name AS s11,
-			       pr.input AS j1, pr.options AS j2
+			       pr.input AS j1, pr.options AS j2, NULL::text AS tk1
 			FROM permission_requests pr
 			JOIN sessions s ON s.id = pr.session_id
 			JOIN agents a ON a.id = s.agent_id
@@ -460,7 +460,7 @@ func forYouSessionCardsQuery() string {
 func forYouOpenThreadCardsQuery() string {
 	return `
 		WITH open_threads AS (
-			SELECT t.id, t.subject, t.state, t.last_activity_at, COALESCE(t.goal, '') AS goal,
+			SELECT t.id, t.subject, t.content_key_id, t.state, t.last_activity_at, t.goal AS goal,
 			       COALESCE(t.last_message_id, 0) AS last_message_id,
 			       tp.kind AS pin_kind, tp.note AS pin_note, tp.pinned_at,
 			       t.scope,
@@ -487,7 +487,7 @@ func forYouOpenThreadCardsQuery() string {
 		       ot.me_participant AS b1,
 		       ot.last_activity_at AS ts1, ot.pinned_at AS ts2,
 		       ot.subject AS s1, ot.state AS s2, ot.goal AS s3, ot.pin_kind AS s4,
-		       ot.pin_note AS s5, ot.scope AS s6, NULL::text AS s7, NULL::text AS s8
+		       ot.pin_note AS s5, ot.scope AS s6, ot.content_key_id AS s7, NULL::text AS s8
 		FROM open_threads ot
 		UNION ALL
 		SELECT 'wakeup'::text AS section, w.ord, w.thread_id AS tid, 0::bigint AS msg_id,

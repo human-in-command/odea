@@ -397,22 +397,21 @@ func (r *UIRepo) announceWithdrawalsTx(ctx context.Context, now time.Time, byUse
 func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, byLabel string, p uiWithdrawnParticipation) error {
 	q := r.q(ctx)
 	var (
-		state, subject, agentName, teamName string
-		ownerUserID, teamID, holder         *int64
-		holderSession                       *int64
+		state, agentName, teamName  string
+		ownerUserID, teamID, holder *int64
+		holderSession               *int64
 	)
 	err := q.QueryRow(ctx, `
-		SELECT t.state, t.subject, t.owner_user_id, t.team_id, COALESCE(tm.name, ''),
+		SELECT t.state, t.owner_user_id, t.team_id, COALESCE(tm.name, ''),
 		       t.mandate_holder, t.mandate_session, (SELECT name FROM agents WHERE id = $2)
 		FROM threads t LEFT JOIN teams tm ON tm.id = t.team_id WHERE t.id = $1`,
-		p.threadID, p.agentID).Scan(&state, &subject, &ownerUserID, &teamID, &teamName, &holder, &holderSession, &agentName)
+		p.threadID, p.agentID).Scan(&state, &ownerUserID, &teamID, &teamName, &holder, &holderSession, &agentName)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		return fmt.Errorf("load thread %d for withdrawal line: %w", p.threadID, err)
 	}
-	_ = subject
 	if state != "open" {
 		return nil
 	}

@@ -88,12 +88,13 @@ func countMyRequests(ctx context.Context, q Querier, filter domain.MyRequestFilt
 }
 
 // scanMyRequestRows scans the my-requests rows with their thread labels.
-func scanMyRequestRows(rows pgx.Rows) ([]domain.MyRequestItem, error) {
+func (r *MessagingRepo) scanMyRequestRows(rows pgx.Rows) ([]domain.MyRequestItem, error) {
 	out := make([]domain.MyRequestItem, 0)
 	for rows.Next() {
 		var (
 			msg           domain.Message
 			threadSubject string
+			threadKeyID   *string
 			threadType    string
 		)
 		if err := rows.Scan(
@@ -106,9 +107,13 @@ func scanMyRequestRows(rows pgx.Rows) ([]domain.MyRequestItem, error) {
 			&msg.Event, &msg.EventData, &msg.Display,
 			&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &msg.DeletedReason,
 			&msg.ArchivedAt, &msg.WithdrawnAt, &msg.WithdrawnReason,
-			&threadSubject, &threadType,
+			&threadSubject, &threadKeyID, &threadType,
 		); err != nil {
 			return nil, fmt.Errorf("scan my request: %w", err)
+		}
+		var err error
+		if threadSubject, err = r.crypto.readThreadText(msg.ThreadID, "subject", threadKeyID, threadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", msg.ThreadID, err)
 		}
 		out = append(out, domain.MyRequestItem{
 			Message:       msg,
@@ -196,7 +201,7 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 		       COALESCE(msg.event, ''), msg.event_data, COALESCE(msg.display, ''),
 		       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), COALESCE(msg.deleted_reason, ''),
 		       msg.archived_at, msg.withdrawn_at, COALESCE(msg.withdrawn_reason, ''),
-		       t.subject, t.type
+		       t.subject, t.content_key_id, t.type
 	`
 
 	rows, err := q.Query(ctx, selectCols+baseFrom+baseWhere+`
@@ -211,7 +216,7 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 	}
 	defer rows.Close()
 
-	out, err := scanMyRequestRows(rows)
+	out, err := r.scanMyRequestRows(rows)
 	if err != nil {
 		return nil, 0, err
 	}

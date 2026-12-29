@@ -19,7 +19,8 @@ import (
 
 // MessagingRepo implements the messaging domain port interfaces backed by PostgreSQL.
 type MessagingRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 var (
@@ -51,6 +52,14 @@ var (
 // NewMessagingRepo creates a MessagingRepo bound to pool.
 func NewMessagingRepo(pool *pgxpool.Pool) *MessagingRepo {
 	return &MessagingRepo{pool: pool}
+}
+
+func (r *MessagingRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *MessagingRepo {
+	if r == nil {
+		return nil
+	}
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 func (r *MessagingRepo) ListUserTeamIDs(ctx context.Context, userID int64) ([]int64, error) {
@@ -426,40 +435,58 @@ func (r *MessagingRepo) UpsertTeamAvailability(
 
 const threadColumns = `
 	id, type, subject, created_by, created_session, created_at,
-	state, closed_at, closed_by, COALESCE(closed_reason, ''), COALESCE(conclusion, ''),
+	state, closed_at, closed_by, COALESCE(closed_reason, ''), conclusion,
 	reopened_at, archived_at, last_message_id, last_activity_at,
 	mandate_mode, mandate_holder, mandate_since, mandate_session,
-	refers_to, COALESCE(human_quote, ''), COALESCE(goal, ''),
+	refers_to, human_quote, goal,
 	goal_reviewed_at, COALESCE(goal_reviewed_by, ''),
-	scope, owner_user_id, team_id, team_visibility, access, creator_absent
+	scope, owner_user_id, team_id, team_visibility, access, creator_absent, content_key_id
 `
 
 const threadColumnsPrefixed = `
 	t.id, t.type, t.subject, t.created_by, t.created_session, t.created_at,
-	t.state, t.closed_at, t.closed_by, COALESCE(t.closed_reason, ''), COALESCE(t.conclusion, ''),
+	t.state, t.closed_at, t.closed_by, COALESCE(t.closed_reason, ''), t.conclusion,
 	t.reopened_at, t.archived_at, t.last_message_id, t.last_activity_at,
 	t.mandate_mode, t.mandate_holder, t.mandate_since, t.mandate_session,
-	t.refers_to, COALESCE(t.human_quote, ''), COALESCE(t.goal, ''),
+	t.refers_to, t.human_quote, t.goal,
 	t.goal_reviewed_at, COALESCE(t.goal_reviewed_by, ''),
-	t.scope, t.owner_user_id, t.team_id, t.team_visibility, t.access, t.creator_absent
+	t.scope, t.owner_user_id, t.team_id, t.team_visibility, t.access, t.creator_absent, t.content_key_id
 `
 
-func scanThread(row rowScanner) (domain.Thread, error) {
-	var t domain.Thread
+func (r *MessagingRepo) scanThread(row rowScanner) (domain.Thread, error) {
+	var (
+		t          domain.Thread
+		conclusion *string
+		humanQuote *string
+		goal       *string
+		keyID      *string
+	)
 	err := row.Scan(
 		&t.ID, &t.Type, &t.Subject, &t.CreatedBy, &t.CreatedSession, &t.CreatedAt,
-		&t.State, &t.ClosedAt, &t.ClosedBy, &t.ClosedReason, &t.Conclusion,
+		&t.State, &t.ClosedAt, &t.ClosedBy, &t.ClosedReason, &conclusion,
 		&t.ReopenedAt, &t.ArchivedAt, &t.LastMessageID, &t.LastActivityAt,
 		&t.MandateMode, &t.MandateHolder, &t.MandateSince, &t.MandateSession,
-		&t.RefersTo, &t.HumanQuote, &t.Goal,
+		&t.RefersTo, &humanQuote, &goal,
 		&t.GoalReviewedAt, &t.GoalReviewedBy,
-		&t.Scope, &t.OwnerUserID, &t.TeamID, &t.TeamVisibility, &t.Access, &t.CreatorAbsent,
+		&t.Scope, &t.OwnerUserID, &t.TeamID, &t.TeamVisibility, &t.Access, &t.CreatorAbsent, &keyID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Thread{}, domain.ErrNotFound
 		}
 		return domain.Thread{}, fmt.Errorf("scan thread: %w", err)
+	}
+	if t.Subject, err = r.crypto.readThreadText(t.ID, "subject", keyID, t.Subject); err != nil {
+		return domain.Thread{}, fmt.Errorf("open thread %d subject: %w", t.ID, err)
+	}
+	if t.Conclusion, err = r.crypto.readOptionalThreadText(t.ID, "conclusion", keyID, conclusion); err != nil {
+		return domain.Thread{}, fmt.Errorf("open thread %d conclusion: %w", t.ID, err)
+	}
+	if t.HumanQuote, err = r.crypto.readOptionalThreadText(t.ID, "human_quote", keyID, humanQuote); err != nil {
+		return domain.Thread{}, fmt.Errorf("open thread %d human_quote: %w", t.ID, err)
+	}
+	if t.Goal, err = r.crypto.readOptionalThreadText(t.ID, "goal", keyID, goal); err != nil {
+		return domain.Thread{}, fmt.Errorf("open thread %d goal: %w", t.ID, err)
 	}
 	return t, nil
 }

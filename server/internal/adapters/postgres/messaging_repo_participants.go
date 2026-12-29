@@ -166,7 +166,7 @@ const pendingInviteSelect = `
 	SELECT p.id, p.thread_id, p.team_id, p.target_agent_id, p.target_session_id,
 	       p.owner_user_id, p.requester_agent_id, p.requester_session_id,
 	       p.requester_handle, p.reason, p.state, p.created_at, p.decided_at, p.decided_by,
-	       th.subject, tm.name, a.name, m.name, m.id,
+	       th.subject, th.content_key_id, tm.name, a.name, m.name, m.id,
 	       COALESCE(NULLIF(u.display_name, ''), u.login)
 	FROM pending_agent_invites p
 	JOIN threads th ON th.id = p.thread_id
@@ -176,13 +176,16 @@ const pendingInviteSelect = `
 	JOIN users u ON u.id = p.owner_user_id
 `
 
-func scanPendingAgentInvite(row pgx.Row) (domain.PendingAgentInvite, error) {
-	var inv domain.PendingAgentInvite
+func (r *MessagingRepo) scanPendingAgentInvite(row pgx.Row) (domain.PendingAgentInvite, error) {
+	var (
+		inv         domain.PendingAgentInvite
+		threadKeyID *string
+	)
 	err := row.Scan(
 		&inv.ID, &inv.ThreadID, &inv.TeamID, &inv.TargetAgentID, &inv.TargetSessionID,
 		&inv.OwnerUserID, &inv.RequesterAgentID, &inv.RequesterSessionID,
 		&inv.RequesterHandle, &inv.Reason, &inv.State, &inv.CreatedAt, &inv.DecidedAt, &inv.DecidedBy,
-		&inv.ThreadSubject, &inv.TeamName, &inv.TargetAgentName, &inv.TargetMachineName, &inv.TargetMachineID,
+		&inv.ThreadSubject, &threadKeyID, &inv.TeamName, &inv.TargetAgentName, &inv.TargetMachineName, &inv.TargetMachineID,
 		&inv.OwnerName,
 	)
 	if err != nil {
@@ -190,6 +193,9 @@ func scanPendingAgentInvite(row pgx.Row) (domain.PendingAgentInvite, error) {
 			return domain.PendingAgentInvite{}, domain.ErrNotFound
 		}
 		return domain.PendingAgentInvite{}, err
+	}
+	if inv.ThreadSubject, err = r.crypto.readThreadText(inv.ThreadID, "subject", threadKeyID, inv.ThreadSubject); err != nil {
+		return domain.PendingAgentInvite{}, fmt.Errorf("open thread %d subject: %w", inv.ThreadID, err)
 	}
 	return inv, nil
 }
@@ -235,7 +241,7 @@ func (r *MessagingRepo) CreateOrReusePendingAgentInvite(ctx context.Context, inv
 
 func (r *MessagingRepo) GetPendingAgentInvite(ctx context.Context, inviteID int64) (domain.PendingAgentInvite, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	inv, err := scanPendingAgentInvite(q.QueryRow(ctx, pendingInviteSelect+` WHERE p.id = $1`, inviteID))
+	inv, err := r.scanPendingAgentInvite(q.QueryRow(ctx, pendingInviteSelect+` WHERE p.id = $1`, inviteID))
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return domain.PendingAgentInvite{}, domain.ErrNotFound

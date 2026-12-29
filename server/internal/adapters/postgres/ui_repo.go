@@ -16,7 +16,8 @@ import (
 
 // UIRepo implements uiports.ViewsRepository backed by PostgreSQL.
 type UIRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 var (
@@ -28,6 +29,14 @@ var (
 // NewUIRepo constructs a UIRepo bound to pool.
 func NewUIRepo(pool *pgxpool.Pool) *UIRepo {
 	return &UIRepo{pool: pool}
+}
+
+func (r *UIRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *UIRepo {
+	if r == nil {
+		return nil
+	}
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 func (r *UIRepo) q(ctx context.Context) Querier {

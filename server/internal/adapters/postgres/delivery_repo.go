@@ -13,7 +13,7 @@ import (
 )
 
 var undeliveredMessagesSQL = `
-		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
+		SELECT m.id, m.thread_id, th.subject, th.content_key_id, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
 		       COALESCE(am.name, ''),
 		       COALESCE(aa.name, ''),
@@ -82,7 +82,7 @@ var undeliveredMessagesSQL = `
 	`
 
 var undeliveredBreadcrumbsSQL = `
-		SELECT b.id, COALESCE(b.thread_id, 0), COALESCE(th.subject, ''),
+		SELECT b.id, COALESCE(b.thread_id, 0), th.subject, th.content_key_id,
 		       b.kind, b.line, b.created_at,
 		       COALESCE(fa.id, 0),
 		       COALESCE(fm.name, ''),
@@ -122,7 +122,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	}
 	q := QuerierFromContext(ctx, r.pool)
 
-	msgItems, sysMeta, err := fetchUndeliveredMessages(ctx, q, st, afterMsgID, limit)
+	msgItems, sysMeta, err := r.fetchUndeliveredMessages(ctx, q, st, afterMsgID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -143,7 +143,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	if err := r.attachDeliveryAnswerProgress(ctx, q, msgItems); err != nil {
 		return nil, err
 	}
-	bcItems, err := fetchUndeliveredBreadcrumbs(ctx, q, st, afterBCID, limit)
+	bcItems, err := r.fetchUndeliveredBreadcrumbs(ctx, q, st, afterBCID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 	return items, nil
 }
 
-func fetchUndeliveredMessages(
+func (r *OrchestrationRepo) fetchUndeliveredMessages(
 	ctx context.Context,
 	q Querier,
 	st domain.DeliverySessionState,
@@ -173,7 +173,7 @@ func fetchUndeliveredMessages(
 	sysMetaByMsgID := make(map[int64]deliverySystemMeta)
 	msgItems := make([]domain.DeliveryItem, 0)
 	for msgRows.Next() {
-		it, meta, err := scanUndeliveredMessage(msgRows)
+		it, meta, err := r.scanUndeliveredMessage(msgRows)
 		if err != nil {
 			msgRows.Close()
 			return nil, nil, fmt.Errorf("scan undelivered message: %w", err)
@@ -192,15 +192,16 @@ func fetchUndeliveredMessages(
 	return msgItems, sysMetaByMsgID, nil
 }
 
-func scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.DeliveryItem, deliverySystemMeta, error) {
+func (r *OrchestrationRepo) scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.DeliveryItem, deliverySystemMeta, error) {
 	var (
-		it      domain.DeliveryItem
-		meta    deliverySystemMeta
-		machine string
+		it          domain.DeliveryItem
+		meta        deliverySystemMeta
+		machine     string
+		threadKeyID *string
 	)
 	it.Kind = "message"
 	if err := rows.Scan(
-		&it.MessageID, &it.ThreadID, &it.ThreadSubject, &it.MessageKind,
+		&it.MessageID, &it.ThreadID, &it.ThreadSubject, &threadKeyID, &it.MessageKind,
 		&it.Content, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
 		&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
 		&it.AuthorOwnerUserID, &it.AuthorOwnerName, &it.RequestForMe,
@@ -209,12 +210,16 @@ func scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.D
 	); err != nil {
 		return domain.DeliveryItem{}, deliverySystemMeta{}, err
 	}
+	var err error
+	if it.ThreadSubject, err = r.crypto.readThreadText(it.ThreadID, "subject", threadKeyID, it.ThreadSubject); err != nil {
+		return domain.DeliveryItem{}, deliverySystemMeta{}, fmt.Errorf("open thread %d subject: %w", it.ThreadID, err)
+	}
 	it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 	it.IsRequest = it.MessageKind == domain.MessageKindRequest
 	return it, meta, nil
 }
 
-func fetchUndeliveredBreadcrumbs(
+func (r *OrchestrationRepo) fetchUndeliveredBreadcrumbs(
 	ctx context.Context,
 	q Querier,
 	st domain.DeliverySessionState,
@@ -229,18 +234,24 @@ func fetchUndeliveredBreadcrumbs(
 	bcItems := make([]domain.DeliveryItem, 0)
 	for bcRows.Next() {
 		var (
-			it      domain.DeliveryItem
-			machine string
+			it            domain.DeliveryItem
+			machine       string
+			threadSubject *string
+			threadKeyID   *string
 		)
 		it.Kind = "breadcrumb"
 		if err := bcRows.Scan(
-			&it.BreadcrumbID, &it.ThreadID, &it.ThreadSubject,
+			&it.BreadcrumbID, &it.ThreadID, &threadSubject, &threadKeyID,
 			&it.BreadcrumbKind, &it.Content, &it.CreatedAt,
 			&it.AuthorAgentID, &machine, &it.AuthorName, &it.AuthorType, &it.AuthorRepo,
 			&it.AuthorOwnerUserID, &it.AuthorOwnerName,
 		); err != nil {
 			bcRows.Close()
 			return nil, fmt.Errorf("scan undelivered breadcrumb: %w", err)
+		}
+		if it.ThreadSubject, err = r.crypto.readOptionalThreadText(it.ThreadID, "subject", threadKeyID, threadSubject); err != nil {
+			bcRows.Close()
+			return nil, fmt.Errorf("open thread %d subject: %w", it.ThreadID, err)
 		}
 		it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 		bcItems = append(bcItems, it)
@@ -486,7 +497,7 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	limit int,
 ) ([]domain.DeliveryItem, error) {
 	rows, err := q.Query(ctx, `
-		SELECT m.id, m.thread_id, th.subject, m.kind, m.content, m.created_at,
+		SELECT m.id, m.thread_id, th.subject, th.content_key_id, m.kind, m.content, m.created_at,
 		       COALESCE(aa.id, 0),
 		       COALESCE(am.name, ''),
 		       COALESCE(aa.name, ''),
@@ -512,17 +523,21 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	var out []domain.DeliveryItem
 	for rows.Next() {
 		var (
-			it      domain.DeliveryItem
-			machine string
+			it          domain.DeliveryItem
+			machine     string
+			threadKeyID *string
 		)
 		it.Kind = "message"
 		if err := rows.Scan(
-			&it.MessageID, &it.ThreadID, &it.ThreadSubject, &it.MessageKind,
+			&it.MessageID, &it.ThreadID, &it.ThreadSubject, &threadKeyID, &it.MessageKind,
 			&it.Content, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
 			&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
 			&it.AuthorOwnerUserID, &it.AuthorOwnerName,
 		); err != nil {
 			return nil, fmt.Errorf("scan announcement: %w", err)
+		}
+		if it.ThreadSubject, err = r.crypto.readThreadText(it.ThreadID, "subject", threadKeyID, it.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", it.ThreadID, err)
 		}
 		it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 		it.IsRequest = true

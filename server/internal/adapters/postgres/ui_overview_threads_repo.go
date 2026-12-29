@@ -17,11 +17,11 @@ var (
 // ListOverviewThreads returns visible open threads plus non-archived closed threads active in the window.
 func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]uiports.UIOverviewThreadRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT id, subject, state, type, last_activity_at,
+		SELECT id, subject, content_key_id, state, type, last_activity_at,
 		       scope, team_id, team_visibility, team_name, org_name
 		FROM (
 			(
-				SELECT t.id, t.subject, t.state, t.type, t.last_activity_at,
+				SELECT t.id, t.subject, t.content_key_id, t.state, t.type, t.last_activity_at,
 				       t.scope, t.team_id, COALESCE(t.team_visibility, 'team') AS team_visibility,
 				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name
 				FROM threads t
@@ -34,7 +34,7 @@ func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowSt
 			)
 			UNION ALL
 			(
-				SELECT t.id, t.subject, t.state, t.type, t.last_activity_at,
+				SELECT t.id, t.subject, t.content_key_id, t.state, t.type, t.last_activity_at,
 				       t.scope, t.team_id, COALESCE(t.team_visibility, 'team') AS team_visibility,
 				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name
 				FROM threads t
@@ -58,15 +58,23 @@ func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowSt
 	for rows.Next() {
 		var (
 			row   uiports.UIOverviewThreadRow
+			keyID *string
 			state string
 		)
 		if err := rows.Scan(
-			&row.ID, &row.Subject, &state, &row.Type, &row.LastActivityAt,
+			&row.ID, &row.Subject, &keyID, &state, &row.Type, &row.LastActivityAt,
 			&row.Scope, &row.TeamID, &row.TeamVisibility, &row.TeamName, &row.OrgName,
-		); err == nil {
-			row.State = domain.ThreadState(state)
-			out = append(out, row)
+		); err != nil {
+			return nil, fmt.Errorf("scan overview thread: %w", err)
 		}
+		if row.Subject, err = r.crypto.readThreadText(row.ID, "subject", keyID, row.Subject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", row.ID, err)
+		}
+		row.State = domain.ThreadState(state)
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate overview threads: %w", err)
 	}
 	return out, nil
 }

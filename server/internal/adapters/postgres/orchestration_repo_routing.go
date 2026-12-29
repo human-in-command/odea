@@ -76,10 +76,28 @@ func (r *OrchestrationRepo) UpdateMachineDeclaration(ctx context.Context, machin
 }
 
 func (r *OrchestrationRepo) GetThreadSubject(ctx context.Context, threadID int64) (string, error) {
-	var subject string
-	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT subject FROM threads WHERE id = $1`, threadID).Scan(&subject)
+	var (
+		subject string
+		keyID   *string
+	)
+	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `SELECT subject, content_key_id FROM threads WHERE id = $1`, threadID).Scan(&subject, &keyID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", domain.ErrNotFound
 	}
-	return subject, err
+	if err != nil {
+		return "", err
+	}
+	return r.crypto.readThreadText(threadID, "subject", keyID, subject)
+}
+
+// SessionHasWritten reports whether a session has written a message.
+func (r *OrchestrationRepo) SessionHasWritten(ctx context.Context, sessionID int64) (bool, error) {
+	query := QuerierFromContext(ctx, r.pool)
+	var written bool
+	if err := query.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM messages WHERE author_session = $1 AND kind <> 'system')
+	`, sessionID).Scan(&written); err != nil {
+		return false, fmt.Errorf("messages of session %d: %w", sessionID, err)
+	}
+	return written, nil
 }

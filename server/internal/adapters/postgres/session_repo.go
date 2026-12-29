@@ -22,7 +22,8 @@ import (
 
 // SessionRepo implements sessionports.Lifecycle, sessionports.Queries, and related session ports backed by PostgreSQL.
 type SessionRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 var (
@@ -37,6 +38,14 @@ var (
 // NewSessionRepo creates a SessionRepo bound to pool.
 func NewSessionRepo(pool *pgxpool.Pool) *SessionRepo {
 	return &SessionRepo{pool: pool}
+}
+
+func (r *SessionRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *SessionRepo {
+	if r == nil {
+		return nil
+	}
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 func (r *SessionRepo) GetOrCreateAgent(ctx context.Context, machineID int64, agentType, name, repo string, now time.Time) (domain.Agent, error) {

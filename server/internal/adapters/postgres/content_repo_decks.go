@@ -83,7 +83,7 @@ func (r *ContentRepo) CreateDeck(ctx context.Context, deck domain.Deck, pinned b
 
 const getDeckSQL = `
 		SELECT
-			dk.id, dk.thread_id, ot.subject, dt.is_origin, dt.access_mode,
+			dk.id, dk.thread_id, ot.subject, ot.content_key_id, dt.is_origin, dt.access_mode,
 			dk.title, dk.owner_agent, dk.created_session,
 			dk.created_at, dk.archived_at, dk.archived_by,
 			dk.nature, dk.choice, dk.audience,
@@ -130,6 +130,7 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		out         domain.Deck
+		originKeyID *string
 		choiceJSON  []byte
 		archivedBy  *string
 		pinnedBy    *string
@@ -137,7 +138,7 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 		sessionRole *string
 	)
 	err := q.QueryRow(ctx, getDeckSQL, threadID, deckID).Scan(
-		&out.ID, &out.ThreadID, &out.OriginThreadSubject, &out.IsOrigin, &out.AccessMode,
+		&out.ID, &out.ThreadID, &out.OriginThreadSubject, &originKeyID, &out.IsOrigin, &out.AccessMode,
 		&out.Title, &out.OwnerAgent, &out.CreatedSession,
 		&out.CreatedAt, &out.ArchivedAt, &archivedBy,
 		&out.Nature, &choiceJSON, &out.Audience, &out.PinnedAt, &pinnedBy,
@@ -151,6 +152,9 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 			return domain.Deck{}, domain.ErrNotFound
 		}
 		return domain.Deck{}, fmt.Errorf("get deck (%d, %d): %w", threadID, deckID, err)
+	}
+	if out.OriginThreadSubject, err = r.crypto.readThreadText(out.ThreadID, "subject", originKeyID, out.OriginThreadSubject); err != nil {
+		return domain.Deck{}, fmt.Errorf("open origin thread %d subject: %w", out.ThreadID, err)
 	}
 	completeDeckRow(&out, sessionCode, sessionRole, archivedBy, pinnedBy, choiceJSON)
 	return out, nil

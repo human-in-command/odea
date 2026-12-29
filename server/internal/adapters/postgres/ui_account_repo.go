@@ -16,9 +16,12 @@ import (
 var _ uiports.UIAccountRepository = (*UIRepo)(nil)
 
 func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (uiports.UIDocumentDetailRow, error) {
-	var row uiports.UIDocumentDetailRow
+	var (
+		row         uiports.UIDocumentDetailRow
+		threadKeyID *string
+	)
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT d.id, d.thread_id, t.subject, d.deck_id, d.title,
+		SELECT d.id, d.thread_id, t.subject, t.content_key_id, d.deck_id, d.title,
 		       COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
 		       COALESCE(a.name || '@' || m.name, ''), a.name, m.name, a.agent_type,
 		       COALESCE(a.user_id, m.owner_user_id, 0),
@@ -34,7 +37,7 @@ func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (
 		WHERE d.id = $1
 		  AND `+strings.ReplaceAll(uiUserSeesThreadSQL, "$1", "$2")+`
 	`, docID, viewerUserID).Scan(
-		&row.ID, &row.ThreadID, &row.ThreadSubject, &row.DeckID, &row.Title, &row.Content,
+		&row.ID, &row.ThreadID, &row.ThreadSubject, &threadKeyID, &row.DeckID, &row.Title, &row.Content,
 		&row.Handle, &row.AgentName, &row.MachineName, &row.AgentType,
 		&row.OwnerUserID,
 		&row.CreatedAt, &row.ArchivedAt, &row.ArchivedBy,
@@ -45,6 +48,9 @@ func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (
 			return uiports.UIDocumentDetailRow{}, domain.ErrNotFound
 		}
 		return uiports.UIDocumentDetailRow{}, fmt.Errorf("get ui document %d: %w", docID, err)
+	}
+	if row.ThreadSubject, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.ThreadSubject); err != nil {
+		return uiports.UIDocumentDetailRow{}, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
 	}
 	return row, nil
 }
