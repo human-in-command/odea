@@ -19,7 +19,7 @@ type probeTrial struct {
 
 // trialProbe: no XDG_RUNTIME_DIR in the connector's environment, a user
 // runtime dir that exists, binaries found, and the fake probe above.
-func trialProbe(t *testing.T, answers []bool) (*probeTrial, string) {
+func trialProbe(t *testing.T, answers []scopeSupport) (*probeTrial, string) {
 	t.Helper()
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	t.Setenv("ODEA_NO_SYSTEMCTL", "")
@@ -38,7 +38,7 @@ func trialProbe(t *testing.T, answers []bool) (*probeTrial, string) {
 	}
 	isDirFunc = func(string) bool { return true }
 	tr := &probeTrial{}
-	probeScope = func(string) bool {
+	probeScope = func(string) scopeSupport {
 		tr.envs = append(tr.envs, userSystemdEnv())
 		a := answers[tr.calls]
 		tr.calls++
@@ -59,7 +59,7 @@ func containsEnv(env []string, kv string) bool {
 
 // #1069: the probe and the launch receive the same XDG_RUNTIME_DIR value.
 func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
-	tr, run := trialProbe(t, []bool{true, true})
+	tr, run := trialProbe(t, []scopeSupport{scopeWithOOMD, scopeWithOOMD})
 	tool := []string{"vibe", "--prompt"}
 
 	// Without XDG_RUNTIME_DIR: the launch carries the addition (env prefix —
@@ -67,6 +67,7 @@ func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
 	got := OutsideService(tool, "odea-vibe-test-a")
 	want := []string{"/usr/bin/env", "XDG_RUNTIME_DIR=" + run, "/usr/bin/systemd-run",
 		"--user", "--scope", "--collect", "--quiet",
+		"--slice=odea-sessions.slice", "-p", "ManagedOOMMemoryPressure=kill",
 		"--unit=odea-vibe-test-a", "--description=odea-vibe-test-a", "--", "vibe", "--prompt"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("launch without XDG_RUNTIME_DIR:\n got %q\nwant %q", got, want)
@@ -83,6 +84,7 @@ func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "/custom/run")
 	got = OutsideService(tool, "odea-vibe-test-b")
 	want = []string{"/usr/bin/systemd-run", "--user", "--scope", "--collect", "--quiet",
+		"--slice=odea-sessions.slice", "-p", "ManagedOOMMemoryPressure=kill",
 		"--unit=odea-vibe-test-b", "--description=odea-vibe-test-b", "--", "vibe", "--prompt"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("launch with XDG_RUNTIME_DIR:\n got %q\nwant %q", got, want)
@@ -92,10 +94,28 @@ func TestOutsideServiceSameXdgRuntimeDirAsProbe(t *testing.T) {
 	}
 }
 
+// Fallback to dedicated slice when ManagedOOMMemoryPressure=kill is unsupported.
+func TestOutsideServiceFallbackWithoutOOMProperty(t *testing.T) {
+	trial, run := trialProbe(t, []scopeSupport{scopeSliceOnly})
+	tool := []string{"vibe", "--prompt"}
+
+	got := OutsideService(tool, "odea-vibe-test-fallback")
+	want := []string{"/usr/bin/env", "XDG_RUNTIME_DIR=" + run, "/usr/bin/systemd-run",
+		"--user", "--scope", "--collect", "--quiet",
+		"--slice=odea-sessions.slice",
+		"--unit=odea-vibe-test-fallback", "--description=odea-vibe-test-fallback", "--", "vibe", "--prompt"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("fallback without OOM property:\n got %q\nwant %q", got, want)
+	}
+	if trial.calls != 1 {
+		t.Fatalf("probe calls: %d, want 1", trial.calls)
+	}
+}
+
 // The env binary is looked up before the probe: when the addition cannot be
 // carried, the command goes as is and the probe is not run for nothing.
 func TestOutsideServiceEnvLookupBeforeProbe(t *testing.T) {
-	tr, _ := trialProbe(t, []bool{true})
+	tr, _ := trialProbe(t, []scopeSupport{scopeWithOOMD})
 	lookPathFunc = func(name string) (string, error) {
 		switch name {
 		case "systemd-run":
@@ -119,7 +139,7 @@ func TestOutsideServiceEnvLookupBeforeProbe(t *testing.T) {
 // the command goes as is — a systemd-run failure is never read as the
 // tool's error — and the probe is replayed again before the following one.
 func TestOutsideServiceReprobesBeforeEveryLaunch(t *testing.T) {
-	tr, _ := trialProbe(t, []bool{true, false, true})
+	tr, _ := trialProbe(t, []scopeSupport{scopeWithOOMD, scopeUnsupported, scopeSliceOnly})
 	tool := []string{"vibe", "--prompt"}
 
 	// Launch 1: the probe succeeds → wrapped.

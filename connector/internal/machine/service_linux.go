@@ -129,6 +129,7 @@ func (systemdService) Text(binary string) (string, error) {
 		"ExecStopPost=-/bin/sh -c '[ -x " + prev + " ] && exec " + prev + " mettre-a-jour --apres-arret; exit 0'",
 		"Restart=always",
 		"RestartSec=10",
+		"ManagedOOMPreference=avoid",
 		"",
 		"[Install]",
 		"WantedBy=default.target",

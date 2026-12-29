@@ -9,15 +9,33 @@ import (
 	"time"
 )
 
-// probeScope: does user systemd accept a transient scope? The very
-// operation, on `true` (a variable: trials replace it). Replayed before
-// every launch (scopeAvailable): a success kept forever would keep
-// launching through a user manager that may have gone away, and the
-// launch's systemd-run failure would then be read as the tool's error
-// (#1069).
-var probeScope = func(systemdRun string) bool {
-	cmd, end := CommandWithTimeout(10*time.Second, systemdRun, "--user", "--scope", "--collect", "--quiet",
-		fmt.Sprintf("--unit=odea-sonde-%d-%d", os.Getpid(), time.Now().UnixNano()), "--", "true")
+type scopeSupport uint8
+
+const (
+	scopeUnsupported scopeSupport = iota
+	scopeSliceOnly
+	scopeWithOOMD
+)
+
+// Replayed before every launch (#1069): never cache a systemd-run success forever.
+var probeScope = func(systemdRun string) scopeSupport {
+	if runScopeProbe(systemdRun, true) {
+		return scopeWithOOMD
+	}
+	if runScopeProbe(systemdRun, false) {
+		return scopeSliceOnly
+	}
+	return scopeUnsupported
+}
+
+func runScopeProbe(systemdRun string, oomPressureKill bool) bool {
+	unit := fmt.Sprintf("odea-sonde-%d-%d", os.Getpid(), time.Now().UnixNano())
+	args := []string{"--user", "--scope", "--collect", "--quiet", "--slice=" + SessionSlice}
+	if oomPressureKill {
+		args = append(args, "-p", "ManagedOOMMemoryPressure=kill")
+	}
+	args = append(args, "--unit="+unit, "--", "true")
+	cmd, end := CommandWithTimeout(10*time.Second, systemdRun, args...)
 	defer end()
 	cmd.Env = userSystemdEnv()
 	return cmd.Run() == nil
@@ -55,14 +73,14 @@ func userSystemdEnv() []string {
 
 // scopeAvailable: systemd-run is there, trials do not forbid systemd
 // (ODEA_NO_SYSTEMCTL=1), and the probe — replayed before every launch,
-// a success is never kept (#1069) — succeeded; returns its path.
-func scopeAvailable() (string, bool) {
+// a success is never kept (#1069) — succeeded; returns its path and support level.
+func scopeAvailable() (string, scopeSupport) {
 	if NoSystemctl() {
-		return "", false
+		return "", scopeUnsupported
 	}
 	exe, err := lookPathFunc("systemd-run")
 	if err != nil {
-		return "", false
+		return "", scopeUnsupported
 	}
 	return exe, probeScope(exe)
 }
@@ -92,11 +110,11 @@ func OutsideService(cmd []string, unit string) []string {
 			return cmd
 		}
 	}
-	exe, ok := scopeAvailable()
-	if !ok {
+	exe, support := scopeAvailable()
+	if support == scopeUnsupported {
 		return cmd
 	}
-	out := OutOfServiceCommand(exe, cmd, unit)
+	out := outOfServiceCommand(exe, cmd, unit, support == scopeWithOOMD)
 	if run != "" {
 		out = prefixEnv(envBin, out, run)
 	}

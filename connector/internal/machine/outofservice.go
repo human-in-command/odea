@@ -1,27 +1,29 @@
 package machine
 
-// Spawn a process outside the connector's control group. The `odea.service`
-// user unit has `KillMode=control-group`: everything it spawns dies at its
-// restart — measured down to the `claude daemon run` daemon, which hosts the
-// `claude --bg` sessions. On Linux with user systemd, the command goes into
-// a transient scope (`systemd-run --user --scope`): the process stays the
-// direct child of the caller (systemd-run replaces itself there with the
-// command: same PID, same outputs, same environment), but its group is no
-// longer the service's. No CPU weight set: the scope falls into `app.slice`,
-// at the default weight, like `odea.service`. Elsewhere (macOS, Windows,
-// Linux without user systemd): the command as is, as before —
-// outofservice_linux.go, outofservice_other.go.
+// Spawn a process outside odea.service's control group (KillMode=control-group).
+// On Linux with user systemd, systemd-run places it in a transient scope under
+// odea-sessions.slice (with ManagedOOMMemoryPressure=kill when supported) so
+// systemd-oomd kills only the offending scope. Elsewhere: command as is.
 
 import (
 	"strings"
 )
 
-// OutOfServiceCommand (pure): `cmd` prefixed by `systemd-run` (its path) for
-// a transient scope unit named after `unit` (sanitized), described by that
-// name, collected at its end (`--collect`), without chatter (`--quiet`).
+// SessionSlice is the dedicated systemd user slice for spawned session scopes.
+const SessionSlice = "odea-sessions.slice"
+
+// OutOfServiceCommand (pure): `cmd` wrapped in a transient scope in SessionSlice.
 func OutOfServiceCommand(systemdRun string, cmd []string, unit string) []string {
+	return outOfServiceCommand(systemdRun, cmd, unit, false)
+}
+
+func outOfServiceCommand(systemdRun string, cmd []string, unit string, oomPressureKill bool) []string {
 	name := UnitName(unit)
-	out := []string{systemdRun, "--user", "--scope", "--collect", "--quiet", "--unit=" + name, "--description=" + name, "--"}
+	out := []string{systemdRun, "--user", "--scope", "--collect", "--quiet", "--slice=" + SessionSlice}
+	if oomPressureKill {
+		out = append(out, "-p", "ManagedOOMMemoryPressure=kill")
+	}
+	out = append(out, "--unit="+name, "--description="+name, "--")
 	return append(out, cmd...)
 }
 
