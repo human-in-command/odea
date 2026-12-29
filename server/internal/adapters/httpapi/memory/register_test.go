@@ -60,8 +60,8 @@ func TestSearchResponseLeavesOutAnUnknownAuthor(t *testing.T) {
 		t.Fatal(err)
 	}
 	const want = `{"results":[` +
-		`{"kind":"message","id":5,"thread_id":7,"thread_subject":"Plan","at":"2026-12-01T09:00:00Z","author":"helper@host","excerpt":"le bilan","open":"odea read 7 --since 4"},` +
-		`{"kind":"message","id":4,"thread_id":7,"thread_subject":"Plan","at":"2026-12-01T09:00:00Z","excerpt":"bilan","open":"odea read 7 --since 3"}],` +
+		`{"kind":"message","id":5,"thread_id":7,"thread_subject":"Plan","at":"2026-12-01T09:00:00Z","author":"helper@host","excerpt":"le bilan","open":"odea message 5"},` +
+		`{"kind":"message","id":4,"thread_id":7,"thread_subject":"Plan","at":"2026-12-01T09:00:00Z","excerpt":"bilan","open":"odea message 4"}],` +
 		`"joinable":[{"thread_id":8,"subject":"Open","matches":3,"join":"odea join 8 \"\u003cwhy\u003e\""}],` +
 		`"next":"message:4:1796115600000"}`
 	if string(raw) != want {
@@ -97,7 +97,7 @@ func TestSearchResponseCarriesDecisionFieldsOnlyOnDecisions(t *testing.T) {
 	const want = `{"results":[` +
 		`{"kind":"decision","id":9,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"Which storage? → Keep the table — ok","open":"odea show-request 9","question":"Which storage?","answer":"Keep the table","answer_text":"ok","automatic":true},` +
 		`{"kind":"decision","id":4,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"Ship it","open":"odea decisions 7","answer":"Ship it"},` +
-		`{"kind":"message","id":5,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"bilan","open":"odea read 7 --since 4"}],` +
+		`{"kind":"message","id":5,"thread_id":7,"thread_subject":"","at":"2026-12-01T09:00:00Z","excerpt":"bilan","open":"odea message 5"}],` +
 		`"joinable":[]}`
 	if string(raw) != want {
 		t.Errorf("response = %s\nwant %s", raw, want)

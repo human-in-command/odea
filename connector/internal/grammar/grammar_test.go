@@ -661,3 +661,30 @@ func TestProjectsProposeParseAndWriteGesture(t *testing.T) {
 		t.Fatal("expected --name over 200 chars to be rejected")
 	}
 }
+
+func TestMessageCommandParseAndReadOnly(t *testing.T) {
+	gram := testGrammar(t)
+	cmd := gram.Command("message")
+	if cmd == nil {
+		t.Fatal("message command missing")
+	}
+	if cmd.Writes {
+		t.Fatal("expected odea message to be read-only (Writes == false)")
+	}
+	if cmd.Family != "Read" {
+		t.Fatalf("message family = %q, want Read", cmd.Family)
+	}
+	req, err := gram.Parse([]string{"message", "335624"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if req.Command != "message" || req.Args.String("id") != "335624" {
+		t.Fatalf("unexpected parsed request: %+v", req)
+	}
+	if gram.Writing("message", []string{"335624"}) {
+		t.Fatal("expected odea message 335624 not to be a write gesture")
+	}
+	if _, err := gram.Parse([]string{"message"}); err == nil {
+		t.Fatal("expected missing id to fail")
+	}
+}

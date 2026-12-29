@@ -292,21 +292,24 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 	if d.AnswerMode == apiv3.QuestionAnswerModeEach && d.AnswerState != nil {
 		lines = append(lines, g.formatEachAnswerState(d.AnswerState)...)
 	} else if d.Answer != nil {
-		rep := d.Answer
-		ansOpts := answerOptionsStrings(rep.Options, rawBytesOf(raw))
-		body := strings.Join(ansOpts, ", ")
-		if len(ansOpts) > 0 && rep.Body != "" {
-			body += " — "
-		}
-		body += rep.Body
-		answerText := strings.Join(strings.FieldsFunc(body, pySpace), " ")
-		lines = append(lines, "answer from "+Who(rep.AnsweredBy)+" "+g.hm(rep.AnsweredAt)+": "+answerText)
+		lines = append(lines, g.formatSingleRequestAnswer(d.Answer, rawBytesOf(raw)))
 	}
 	if d.Removal != nil {
 		ret := d.Removal
 		lines = append(lines, "withdrawn "+g.hm(ret.RemovedAt)+": "+OneLine(ret.Reason, 120))
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
+}
+
+func (g *Operations) formatSingleRequestAnswer(rep *apiv3.RequestAnswer, raw []byte) string {
+	ansOpts := answerOptionsStrings(rep.Options, raw)
+	body := strings.Join(ansOpts, ", ")
+	if len(ansOpts) > 0 && rep.Body != "" {
+		body += " — "
+	}
+	body += rep.Body
+	answerText := strings.Join(strings.FieldsFunc(body, pySpace), " ")
+	return "answer from " + Who(rep.AnsweredBy) + " " + g.hm(rep.AnsweredAt) + ": " + answerText
 }
 
 func missingPersonLabels(people []apiv3.QuestionMissingPerson) []string {
