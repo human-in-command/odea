@@ -90,11 +90,31 @@ func TestPanelSummaryWithoutDecisionNorPanel(t *testing.T) {
 	empty := []apiv3.BlockResponse{}
 	d := &apiv3.DeckResponse{ID: 7, Title: "T", State: apiv3.DeckStateReady, Blocks: &empty}
 	if got := attached(panelSummary(d, "88", panelSummaryMax)); got !=
-		"What the human will see · \"T\" · delivered · no decision asked\n  (no panel yet)" {
+		"What the human will see · \"T\" · delivered · in Documents and thread only (not in \"For you\", no --choices)\n  (no panel yet)" {
 		t.Errorf("got %q", got)
 	}
 	d.Audience = apiv3.DocumentAudienceAgents
 	if got := panelSummary(d, "88", panelSummaryMax)[0]; !strings.HasPrefix(got, "For agents, not for the human") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestPanelSummaryDestinationHeaders(t *testing.T) {
+	withChoice := []apiv3.BlockResponse{imagePanel(1, 1, "p.png", "", keepRedoResp())}
+	d := &apiv3.DeckResponse{ID: 7, Title: "T", State: apiv3.DeckStateReady, Blocks: &withChoice}
+	if got := panelSummary(d, "88", panelSummaryMax)[0]; got != `What the human will see · "T" · delivered · in "For you" · 1 decision` {
+		t.Errorf("got %q", got)
+	}
+	twoChoices := []apiv3.BlockResponse{
+		imagePanel(1, 1, "a.png", "", keepRedoResp()),
+		imagePanel(2, 2, "b.png", "", keepRedoResp()),
+	}
+	d.Blocks = &twoChoices
+	if got := panelSummary(d, "88", panelSummaryMax)[0]; got != `What the human will see · "T" · delivered · in "For you" · 2 decisions` {
+		t.Errorf("got %q", got)
+	}
+	d.State = apiv3.DeckStateDraft
+	if got := panelSummary(d, "88", panelSummaryMax)[0]; got != `What the human will see · "T" · draft, not delivered · 2 decisions` {
 		t.Errorf("got %q", got)
 	}
 }

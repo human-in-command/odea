@@ -256,7 +256,17 @@ func (g *Operations) seenWith(line, thread, docID string, full bool, warnings []
 		limit = 0
 	}
 	out := line + "\n" + attached(panelSummary(&d.DeckResponse, thread, limit))
-	return appendWarnings(out, g.shownLines(thread, docID, warnings, d.HumanSeesChangeNow))
+	inDocsOnly := d.Audience != apiv3.DocumentAudienceAgents && !deckHasChoices(&d.DeckResponse)
+	return appendWarnings(out, g.shownDocLines(thread, docID, warnings, d.HumanSeesChangeNow, inDocsOnly))
+}
+
+func deckHasChoices(d *apiv3.DeckResponse) bool {
+	for _, b := range deckBlocks(d) {
+		if !b.Archived && len(b.Choices) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // panelSummary: what the human will see of a deck, panel by panel: what each
@@ -321,17 +331,25 @@ func panelSummary(d *apiv3.DeckResponse, thread string, limit int) []string {
 
 func panelSummaryHeader(d *apiv3.DeckResponse, decisions int) string {
 	head := "What the human will see"
-	if d.Audience == apiv3.DocumentAudienceAgents {
+	isAgents := d.Audience == apiv3.DocumentAudienceAgents
+	if isAgents {
 		head = "For agents, not for the human"
 	}
 	head += " · \"" + OneLine(d.Title, 80) + "\" · "
-	if docStateLabel(d) == "draft" {
+	isDraft := docStateLabel(d) == "draft"
+	if isDraft {
 		head += "draft, not delivered"
 	} else {
 		head += "delivered"
+		if !isAgents && decisions > 0 {
+			head += " · in \"For you\""
+		}
 	}
 	switch decisions {
 	case 0:
+		if !isAgents && !isDraft {
+			return head + " · in Documents and thread only (not in \"For you\", no --choices)"
+		}
 		return head + " · no decision asked"
 	case 1:
 		return head + " · 1 decision"

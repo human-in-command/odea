@@ -61,9 +61,17 @@ func untitledFixes(panels []apiv3.DeckWarningPanel, thread, docID string) []stri
 }
 
 func (g *Operations) shownLines(thread, docID string, warnings []apiv3.DeckWarning, humanSeesNow bool) []string {
+	return g.shownDocLines(thread, docID, warnings, humanSeesNow, false)
+}
+
+func (g *Operations) shownDocLines(thread, docID string, warnings []apiv3.DeckWarning, humanSeesNow, inDocsOnly bool) []string {
 	lines := warningLines(thread, docID, warnings)
 	if humanSeesNow {
-		lines = append(lines, "  the human sees this change now")
+		if inDocsOnly {
+			lines = append(lines, "  visible in Documents and the thread only (not in \"For you\", no --choices); link [[doc:"+thread+"/"+docID+"|…]] in the thread or add --choices / odea ask if human action is expected")
+		} else {
+			lines = append(lines, "  the human sees this change now")
+		}
 	}
 	return lines
 }

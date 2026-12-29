@@ -91,6 +91,18 @@ func TestBlockAddSaysTheNextVersionWarning(t *testing.T) {
 	}
 }
 
+func TestShownDocLinesDestination(t *testing.T) {
+	g := &Operations{}
+	docsOnly := g.shownDocLines("88", "10", nil, true, true)
+	if len(docsOnly) != 1 || !strings.Contains(docsOnly[0], "visible in Documents and the thread only") || !strings.Contains(docsOnly[0], "[[doc:88/10|…]]") {
+		t.Errorf("unexpected docsOnly lines: %q", docsOnly)
+	}
+	forYou := g.shownDocLines("88", "10", nil, true, false)
+	if len(forYou) != 1 || forYou[0] != "  the human sees this change now" {
+		t.Errorf("unexpected forYou lines: %q", forYou)
+	}
+}
+
 func withWarnings(t *testing.T, o *pyjson.Object, w []apiv3.DeckWarning) *pyjson.Object {
 	t.Helper()
 	raw, err := json.Marshal(w)
