@@ -64,6 +64,16 @@ func (r *handoffHTTPStubOrchRepo) GetActiveHandoffBySession(_ context.Context, s
 	return r.handoff, nil
 }
 
+func (r *handoffHTTPStubOrchRepo) GetBlockingHandoffStateBySession(_ context.Context, sessionID int64) (domain.HandoffState, error) {
+	if r.hasHandoff && r.handoff.SessionID == sessionID {
+		switch r.handoff.State {
+		case domain.HandoffStateNote, domain.HandoffStateLaunch, domain.HandoffStateHibernated, domain.HandoffStateDone:
+			return domain.HandoffState(r.handoff.State), nil
+		}
+	}
+	return "", nil
+}
+
 func (r *handoffHTTPStubOrchRepo) UpdateHandoffNoteAndLaunch(_ context.Context, _ int64, note string, actionID int64, depositedAt time.Time) (domain.Handoff, error) {
 	r.handoff.State = domain.HandoffStateLaunch
 	r.handoff.HandoffNote = note

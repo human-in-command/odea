@@ -83,6 +83,10 @@ func (o *endWritersOrchStub) SilentlyCancelPendingHandoffNotes(_ context.Context
 	return 0, nil
 }
 
+func (o *endWritersOrchStub) GetBlockingHandoffStateBySession(_ context.Context, _ int64) (domain.HandoffState, error) {
+	return "", nil
+}
+
 func (o *endWritersOrchStub) RemoveSessionFromOpenThreads(_ context.Context, sessionID int64) error {
 	o.removedSessions = append(o.removedSessions, sessionID)
 	return nil
