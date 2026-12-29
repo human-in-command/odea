@@ -1,6 +1,7 @@
 
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
 const D = await import(js('documents/documents-pure.ts'));
@@ -80,6 +81,21 @@ cas('422 reason_required and 409 system_line are explained plainly, others go to
   assert.match(D.eraseRefusal(e(409, 'system_line')), /ne s’efface pas/);
   assert.equal(D.eraseRefusal(e(403, 'humain_non_participant')), null);
   assert.equal(D.eraseRefusal(null), null);
+});
+
+cas('erasure uses the active language only when no refusal or API message is available', () => {
+  const previous = currentAppLanguage();
+  try {
+    setAppLanguage('en');
+    assert.equal(D.eraseErrorText({}), 'Error.');
+    assert.equal(D.eraseErrorText({ message: 'Offline' }), 'Offline');
+    const refusal = { status: 422, body: { error: 'reason_required' }, message: 'Invalid' };
+    assert.equal(D.eraseErrorText(refusal), D.eraseRefusal(refusal));
+    setAppLanguage('fr');
+    assert.equal(D.eraseErrorText({}), 'Erreur.');
+  } finally {
+    setAppLanguage(previous);
+  }
 });
 
 console.log(`${n - echecs}/${n} cases`);

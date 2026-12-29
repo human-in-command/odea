@@ -1,10 +1,10 @@
 
 import { $$, api, clear, copyNotice, copyText, errorBox, h, when } from '../core/core.ts';
-import { errorStatus, errorWhy } from '../core/core-pure.ts';
+import { errorStatus } from '../core/core-pure.ts';
 import { openDialog } from '../core/dialog.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { noCarrierText } from '../attachments/attachments-pure.ts';
-import { CAUSE_MAX, eraseBody, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
+import { CAUSE_MAX, eraseBody, eraseErrorText, erasePath, eraseRefusal, eraseText, erasureCause, hiddenLabel,
   hidePath, hiderName } from '../documents/documents-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { textToCopy } from '../composer/markdown-pure.ts';
@@ -110,7 +110,7 @@ export function eraseWindow({ genre: kind, nom: name, chemin: filePath, apres: a
     } catch (e) {
       yes.disabled = false;
       if (errorStatus(e) === 401) return;
-      say(eraseRefusal(e) || errorWhy(e) || 'Erreur.');
+      say(eraseErrorText(e));
     }
   });
 }

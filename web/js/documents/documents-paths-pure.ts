@@ -1,4 +1,5 @@
 
+import { errorWhy } from '../core/core-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { WORDS, lineNature, recordOf, wordsOf } from './documents-names-pure.ts';
 
@@ -147,4 +148,8 @@ export function eraseRefusal(e: unknown): string | null {
   }
   if (err.status === 409 && body.error === 'system_line') return tp('docs.erase_sys_line');
   return null;
+}
+
+export function eraseErrorText(e: unknown): string {
+  return eraseRefusal(e) || errorWhy(e) || tp('core.error_dot');
 }
