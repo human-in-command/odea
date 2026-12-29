@@ -36,17 +36,54 @@ func TestErasedMessageFieldsClearedAndFiltered(t *testing.T) {
 	agentID := seed(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'author', 'demo') RETURNING id`, machineID)
 	threadID := seed(`INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Cards', $1, $2, 'personal') RETURNING id`, userID, agentID)
 
+	ring := mustRing(t, "v1", 0x11, nil)
+	sealText := func(column, plain string) (string, *string) {
+		t.Helper()
+		sealed, keyID, err := domain.WriteStoredContent(
+			domain.ContentEncryptionOn,
+			ring,
+			domain.ThreadContentScope("messages", column, threadID),
+			plain,
+		)
+		if err != nil {
+			t.Fatalf("seal %s: %v", column, err)
+		}
+		return sealed, keyID
+	}
+	sealJSON := func(column, rawJSON string) []byte {
+		t.Helper()
+		sealed, _, err := domain.WriteStoredContentJSON(
+			domain.ContentEncryptionOn,
+			ring,
+			domain.ThreadContentScope("messages", column, threadID),
+			[]byte(rawJSON),
+		)
+		if err != nil {
+			t.Fatalf("seal %s: %v", column, err)
+		}
+		return sealed
+	}
+
+	sealedContent, sealedKeyID := sealText("content", "question?")
+	sealedSummary, _ := sealText("summary", "sum")
+	sealedEvidence := sealJSON("evidence", `[{"command":"ls"}]`)
+	sealedOptions := sealJSON("options", `["a","b"]`)
+	sealedAnswerText, _ := sealText("answer_text", "a")
+	sealedWithdrawnReason, _ := sealText("withdrawn_reason", "later")
+
 	cardID := seed(`
 		INSERT INTO messages (
 			thread_id, owner_user_id, kind, author_agent, content, summary,
 			evidence, secret_like, options, recommended, answer_options, answer_text,
 			withdrawn_reason, confidences, stakes, search_marks, content_key_id, created_at
 		) VALUES (
-			$1, $2, 'request', $3, 'question?', 'sum',
-			'[{"command":"ls"}]'::jsonb, '["tok"]'::jsonb, '["a","b"]'::jsonb, 0, '[0]'::jsonb, 'a',
-			'later', '[90, 10]'::jsonb, 'none', '{1, 2}'::bigint[], 'v1', $4
+			$1, $2, 'request', $3, $4, $5,
+			$6::jsonb, '["tok"]'::jsonb, $7::jsonb, 0, '[0]'::jsonb, $8,
+			$9, '[90, 10]'::jsonb, 'none', '{1, 2}'::bigint[], $10, $11
 		) RETURNING id
-	`, threadID, userID, agentID, now)
+	`, threadID, userID, agentID, sealedContent, sealedSummary,
+		sealedEvidence, sealedOptions, sealedAnswerText,
+		sealedWithdrawnReason, sealedKeyID, now)
 
 	legacyDeletedID := seed(`
 		INSERT INTO messages (
@@ -60,11 +97,15 @@ func TestErasedMessageFieldsClearedAndFiltered(t *testing.T) {
 		) RETURNING id
 	`, threadID, userID, agentID, now)
 
-	msgs := postgres.NewMessagingRepo(pool)
-	ui := postgres.NewUIRepo(pool)
+	msgs := postgres.NewMessagingRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	ui := postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
 
-	if _, err := msgs.GetRequestDetailRow(ctx, cardID); err != nil {
+	got, err := msgs.GetRequestDetailRow(ctx, cardID)
+	if err != nil {
 		t.Fatalf("GetRequestDetailRow before erase: %v", err)
+	}
+	if got.Content != "question?" {
+		t.Fatalf("GetRequestDetailRow content = %q, want %q", got.Content, "question?")
 	}
 	if _, err := msgs.GetRequestDetailRow(ctx, legacyDeletedID); !errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("GetRequestDetailRow legacy deleted = %v, want ErrNotFound", err)

@@ -499,12 +499,13 @@ const messageSelect = `
 	       COALESCE(CASE WHEN a.agent_type = 'human' THEN 'odea' ELSE m.name END, ''),
 	       COALESCE(s.code, ''),
 	       msg.caused_by_agent, msg.caused_by_session,
-	       msg.content, COALESCE(msg.summary, ''),
+	       msg.content, msg.summary,
 	       msg.reply_to, msg.reply_to_defaulted,
 	       COALESCE(msg.event, ''), msg.event_data, COALESCE(msg.display, ''),
 	       msg.options, msg.recommended, msg.answer_mode, msg.carrier,
-	       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), COALESCE(msg.deleted_reason, ''),
-	       msg.archived_at, COALESCE(msg.archived_by, ''), msg.withdrawn_at, COALESCE(msg.withdrawn_reason, '')
+	       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), msg.deleted_reason,
+	       msg.archived_at, COALESCE(msg.archived_by, ''), msg.withdrawn_at, msg.withdrawn_reason,
+	       msg.content_key_id
 	FROM messages msg
 	LEFT JOIN agents a ON a.id = msg.author_agent
 	LEFT JOIN machines m ON m.id = a.machine_id
@@ -512,22 +513,27 @@ const messageSelect = `
 	LEFT JOIN gateways gw ON gw.agent_id = msg.author_agent AND gw.thread_id = msg.thread_id
 `
 
-func scanMessage(row rowScanner) (domain.Message, error) {
+func scanMessage(row rowScanner, enc contentCrypto) (domain.Message, error) {
 	var (
-		msg        domain.Message
-		answerMode string
+		msg             domain.Message
+		answerMode      string
+		summary         *string
+		deletedReason   *string
+		withdrawnReason *string
+		contentKeyID    *string
 	)
 	err := row.Scan(
 		&msg.ID, &msg.ThreadID, &msg.OwnerUserID, &msg.TeamID, &msg.Kind,
 		&msg.AuthorAgent, &msg.AuthorSession,
 		&msg.AuthorName, &msg.AuthorDisplayName, &msg.AuthorMachine, &msg.AuthorCode,
 		&msg.CausedByAgent, &msg.CausedBySession,
-		&msg.Content, &msg.Summary,
+		&msg.Content, &summary,
 		&msg.ReplyTo, &msg.ReplyToDefaulted,
 		&msg.Event, &msg.EventData, &msg.Display,
 		&msg.Options, &msg.Recommended, &answerMode, &msg.Carrier,
-		&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &msg.DeletedReason,
-		&msg.ArchivedAt, &msg.ArchivedBy, &msg.WithdrawnAt, &msg.WithdrawnReason,
+		&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &deletedReason,
+		&msg.ArchivedAt, &msg.ArchivedBy, &msg.WithdrawnAt, &withdrawnReason,
+		&contentKeyID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -536,36 +542,25 @@ func scanMessage(row rowScanner) (domain.Message, error) {
 		return domain.Message{}, fmt.Errorf("scan message: %w", err)
 	}
 	msg.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
-	return msg, nil
-}
-
-const wakeupSelect = `
-	SELECT wk.id, wk.thread_id, wk.number, wk.body, wk.first_fire_at,
-	       wk.interval_seconds, COALESCE(wk.days, ''), wk.ends_at, wk.next_fire_at,
-	       wk.fire_count, wk.last_fired_at, wk.last_message_id, wk.last_delivered_count,
-	       wk.set_by_agent, wk.set_by_session, a.name, m.name,
-	       COALESCE(a.agent_type, ''), wk.set_at, wk.state, COALESCE(wk.end_reason, ''), wk.finished_at
-	FROM wakeups wk
-	JOIN agents a ON a.id = wk.set_by_agent
-	JOIN machines m ON m.id = a.machine_id
-`
-
-func scanWakeup(row rowScanner) (domain.Wakeup, error) {
-	var w domain.Wakeup
-	err := row.Scan(
-		&w.ID, &w.ThreadID, &w.Number, &w.Body, &w.FirstFireAt,
-		&w.IntervalSeconds, &w.Days, &w.EndsAt, &w.NextFireAt,
-		&w.FireCount, &w.LastFiredAt, &w.LastMessageID, &w.LastDeliveredCount,
-		&w.SetByAgent, &w.SetBySession, &w.SetByName, &w.SetByMachine,
-		&w.SetByType, &w.SetAt, &w.State, &w.EndReason, &w.FinishedAt,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.Wakeup{}, domain.ErrNotFound
-		}
-		return domain.Wakeup{}, fmt.Errorf("scan wakeup: %w", err)
+	if msg.Content, err = enc.openMessageText(msg.ThreadID, "content", contentKeyID, msg.Content); err != nil {
+		return domain.Message{}, err
 	}
-	return w, nil
+	if msg.Summary, err = enc.openMessageOptString(msg.ThreadID, "summary", contentKeyID, summary); err != nil {
+		return domain.Message{}, err
+	}
+	if msg.EventData, err = enc.openMessageEventData(msg.ThreadID, contentKeyID, msg.EventData); err != nil {
+		return domain.Message{}, err
+	}
+	if msg.Options, err = enc.openMessageJSON(msg.ThreadID, "options", contentKeyID, msg.Options); err != nil {
+		return domain.Message{}, err
+	}
+	if msg.DeletedReason, err = enc.openMessageOptString(msg.ThreadID, "deleted_reason", contentKeyID, deletedReason); err != nil {
+		return domain.Message{}, err
+	}
+	if msg.WithdrawnReason, err = enc.openMessageOptString(msg.ThreadID, "withdrawn_reason", contentKeyID, withdrawnReason); err != nil {
+		return domain.Message{}, err
+	}
+	return msg, nil
 }
 
 // optStringScanner scans nullable TEXT columns into a plain Go string.

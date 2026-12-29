@@ -25,6 +25,7 @@ func loadQuestionAnswerStates(
 	querier Querier,
 	messageIDs []int64,
 	isOperator bool,
+	enc contentCrypto,
 ) (map[int64]*apiv3.QuestionAnswerState, error) {
 	out := make(map[int64]*apiv3.QuestionAnswerState)
 	ids := dedupePositiveIDs(messageIDs)
@@ -32,7 +33,7 @@ func loadQuestionAnswerStates(
 		return out, nil
 	}
 
-	metaByID, err := queryQuestionMetaRows(ctx, querier, ids)
+	metaByID, err := queryQuestionMetaRows(ctx, querier, ids, enc)
 	if err != nil {
 		return nil, err
 	}
@@ -64,10 +65,10 @@ func loadQuestionAnswerStates(
 	return out, nil
 }
 
-func queryQuestionMetaRows(ctx context.Context, querier Querier, ids []int64) (map[int64]questionMetaRow, error) {
+func queryQuestionMetaRows(ctx context.Context, querier Querier, ids []int64, enc contentCrypto) (map[int64]questionMetaRow, error) {
 	rows, err := querier.Query(ctx, `
-		SELECT m.id, m.answer_mode, m.answered_at, m.answered_by,
-		       m.answer_options, m.answer_text,
+		SELECT m.id, m.thread_id, m.answer_mode, m.answered_at, m.answered_by,
+		       m.answer_options, m.answer_text, m.content_key_id,
 		       EXISTS (
 		           SELECT 1 FROM auto_answers aa
 		           WHERE aa.message_id = m.id AND aa.status IN ('sent', 'corrected')
@@ -85,14 +86,19 @@ func queryQuestionMetaRows(ctx context.Context, querier Querier, ids []int64) (m
 	metaByID := make(map[int64]questionMetaRow, len(ids))
 	for rows.Next() {
 		var (
-			meta    questionMetaRow
-			modeStr string
+			meta         questionMetaRow
+			threadID     int64
+			modeStr      string
+			contentKeyID *string
 		)
 		if err := rows.Scan(
-			&meta.id, &modeStr, &meta.answeredAt, &meta.answeredBy,
-			&meta.answerOptsRaw, &meta.answerText, &meta.automatic,
+			&meta.id, &threadID, &modeStr, &meta.answeredAt, &meta.answeredBy,
+			&meta.answerOptsRaw, &meta.answerText, &contentKeyID, &meta.automatic,
 		); err != nil {
 			return nil, fmt.Errorf("scan question answer metadata: %w", err)
+		}
+		if meta.answerText, err = enc.openMessageOptText(threadID, "answer_text", contentKeyID, meta.answerText); err != nil {
+			return nil, err
 		}
 		meta.answerMode = apiv3.QuestionAnswerMode(modeStr).Effective()
 		metaByID[meta.id] = meta
@@ -152,7 +158,7 @@ func queryQuestionRecipientFacts(ctx context.Context, querier Querier, ids []int
 }
 
 func (r *MessagingRepo) ListQuestionAnswerStates(ctx context.Context, msgIDs []int64, isOperator bool) (map[int64]*apiv3.QuestionAnswerState, error) {
-	return loadQuestionAnswerStates(ctx, QuerierFromContext(ctx, r.pool), msgIDs, isOperator)
+	return loadQuestionAnswerStates(ctx, QuerierFromContext(ctx, r.pool), msgIDs, isOperator, r.crypto)
 }
 
 func (r *UIRepo) attachQuestionAnswerStates(ctx context.Context, items []uiports.UIPendingRequest) error {
@@ -163,7 +169,7 @@ func (r *UIRepo) attachQuestionAnswerStates(ctx context.Context, items []uiports
 	for idx, item := range items {
 		ids[idx] = item.MessageID
 	}
-	states, err := loadQuestionAnswerStates(ctx, r.q(ctx), ids, true)
+	states, err := loadQuestionAnswerStates(ctx, r.q(ctx), ids, true, r.crypto)
 	if err != nil {
 		return err
 	}
@@ -229,7 +235,7 @@ func (r *OrchestrationRepo) attachDeliveryAnswerProgress(ctx context.Context, qu
 	if len(parentIDs) == 0 {
 		return nil
 	}
-	states, err := loadQuestionAnswerStates(ctx, querier, parentIDs, false)
+	states, err := loadQuestionAnswerStates(ctx, querier, parentIDs, false, r.crypto)
 	if err != nil {
 		return err
 	}

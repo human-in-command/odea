@@ -62,17 +62,30 @@ func (r *ContentRepo) AppendThreadMessageWithReply(
 		evName = *event
 	}
 	silent := domain.IsSilentSystemMessage(kind, evName, rawEventData)
+	sealed, err := r.crypto.sealMessageFields(messageContentInput{
+		threadID:    thread.ID,
+		ownerUserID: thread.OwnerUserID,
+		teamID:      thread.TeamID,
+		kind:        kind,
+		content:     content,
+		eventData:   rawEventData,
+	})
+	if err != nil {
+		return 0, err
+	}
 	var msgID int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			author_agent, author_session, caused_by_agent, caused_by_session,
-			content, reply_to, viewing_doc, event, event_data, created_at, silent
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			content, reply_to, viewing_doc, event, event_data, created_at, silent,
+			content_key_id, search_marks
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		RETURNING id
 	`, thread.ID, thread.OwnerUserID, thread.TeamID, kind,
 		authorAgent, authorSession, causedByAgent, causedBySession,
-		content, validReplyTo, viewingDoc, event, rawEventData, now, silent,
+		sealed.content, validReplyTo, viewingDoc, event, sealed.eventData, now, silent,
+		sealed.contentKeyID, sealed.searchMarks,
 	).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert thread message in thread %d: %w", thread.ID, err)
@@ -113,17 +126,21 @@ func (r *ContentRepo) AppendThreadSystemMessage(
 		evPtr = &event
 	}
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, rawEventData)
+	sealedContent, sealedEventData, contentKeyID, err := r.crypto.sealSystemMessage(thread.ID, content, rawEventData, false)
+	if err != nil {
+		return 0, err
+	}
 	var msgID int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at, silent
-		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10)
+			content, event, event_data, created_at, silent, content_key_id
+		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id
 	`, thread.ID, thread.OwnerUserID, thread.TeamID,
 		causedByAgent, causedBySession,
-		content, evPtr, rawEventData, now, silent,
+		sealedContent, evPtr, sealedEventData, now, silent, contentKeyID,
 	).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert thread system message in thread %d: %w", thread.ID, err)
@@ -140,21 +157,33 @@ func (r *ContentRepo) AppendThreadSystemMessage(
 }
 
 func (r *ContentRepo) UpdateMessageEventData(ctx context.Context, messageID int64, eventData json.RawMessage) error {
-	q := QuerierFromContext(ctx, r.pool)
-	var kind, event string
-	if err := q.QueryRow(ctx, `SELECT kind, COALESCE(event, '') FROM messages WHERE id = $1`, messageID).Scan(&kind, &event); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		row, found, err := r.crypto.lockStoredMessageContentRow(txCtx, q, `id = $1`, messageID)
+		if err != nil {
+			return fmt.Errorf("load message %d for event_data update: %w", messageID, err)
+		}
+		if !found {
 			return nil
 		}
-		return fmt.Errorf("load message %d for event_data update: %w", messageID, err)
-	}
-	rawEventData := systemMessageEventDataBytes(eventData)
-	silent := domain.IsSilentSystemMessage(kind, event, rawEventData)
-	_, err := q.Exec(ctx, `UPDATE messages SET event_data = $1, silent = $2 WHERE id = $3`, rawEventData, silent, messageID)
-	if err != nil {
-		return fmt.Errorf("update message %d event_data: %w", messageID, err)
-	}
-	return nil
+		rawEventData := systemMessageEventDataBytes(eventData)
+		silent := domain.IsSilentSystemMessage(row.kind, row.event, rawEventData)
+		if row.contentKeyID == nil && r.crypto.mode != domain.ContentEncryptionOn {
+			if _, err := q.Exec(txCtx, `UPDATE messages SET event_data = $1, silent = $2 WHERE id = $3`, rawEventData, silent, messageID); err != nil {
+				return fmt.Errorf("update message %d event_data: %w", messageID, err)
+			}
+			return nil
+		}
+		plain, err := r.crypto.openStoredMessageContentRow(row)
+		if err != nil {
+			return fmt.Errorf("open message %d for event_data update: %w", messageID, err)
+		}
+		plain.eventData = rawEventData
+		if _, err := r.crypto.rewriteStoredMessageContent(txCtx, q, messageID, row, plain); err != nil {
+			return fmt.Errorf("update message %d event_data: %w", messageID, err)
+		}
+		return nil
+	})
 }
 
 // --- Documents ---
@@ -229,25 +258,29 @@ func (r *ContentRepo) AppendThreadRequest(
 	now time.Time,
 ) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var summaryParam any
-	if summary != "" {
-		summaryParam = summary
-	}
-	var optionsParam any
-	if len(optionsJSON) > 0 {
-		optionsParam = optionsJSON
+	sealed, err := r.crypto.sealMessageFields(messageContentInput{
+		threadID:    thread.ID,
+		ownerUserID: thread.OwnerUserID,
+		teamID:      thread.TeamID,
+		kind:        domain.MessageKindRequest,
+		content:     content,
+		summary:     nonEmptyStringPtr(summary),
+		options:     optionsJSON,
+	})
+	if err != nil {
+		return 0, err
 	}
 	var msgID int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			author_agent, author_session, content, summary,
-			options, recommended, created_at
-		) VALUES ($1, $2, $3, 'request', $4, NULL, $5, $6, $7, $8, $9)
+			options, recommended, created_at, content_key_id, search_marks
+		) VALUES ($1, $2, $3, 'request', $4, NULL, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id
 	`, thread.ID, thread.OwnerUserID, thread.TeamID,
-		authorAgentID, content, summaryParam,
-		optionsParam, recommended, now,
+		authorAgentID, sealed.content, sealed.summary,
+		sealed.options, recommended, now, sealed.contentKeyID, sealed.searchMarks,
 	).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert gateway ask request in thread %d: %w", thread.ID, err)

@@ -272,7 +272,7 @@ func (r *MessagingRepo) TakeThreadMandateTx(
 			return err
 		}
 
-		sysMsgID, err = applyThreadMandateWrites(txCtx, q, p, row)
+		sysMsgID, err = applyThreadMandateWrites(txCtx, q, p, row, r.crypto)
 		return err
 	})
 	if err != nil {
@@ -286,6 +286,7 @@ func applyThreadMandateWrites(
 	q Querier,
 	p messagingports.TakeThreadMandateTxParams,
 	row messagingports.ThreadMandateLockRow,
+	enc contentCrypto,
 ) (int64, error) {
 	if _, err := q.Exec(ctx, `
 		UPDATE threads
@@ -306,16 +307,20 @@ func applyThreadMandateWrites(
 	}
 
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventMandate), p.EventDataJSON)
+	sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(p.ThreadID, p.SysText, p.EventDataJSON, false)
+	if err != nil {
+		return 0, err
+	}
 	var sysMsgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at, silent
+			content, event, event_data, created_at, silent, content_key_id
 		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, 'mandate', $7, $8, $9)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, 'mandate', $7, $8, $9, $10)
 		RETURNING id
-	`, p.ThreadID, row.OwnerUserID, row.TeamID, p.ActorAgentID, p.ActorSessionID, p.SysText, p.EventDataJSON, p.Now, silent).Scan(&sysMsgID); err != nil {
+	`, p.ThreadID, row.OwnerUserID, row.TeamID, p.ActorAgentID, p.ActorSessionID, sealedContent, sealedEventData, p.Now, silent, contentKeyID).Scan(&sysMsgID); err != nil {
 		return 0, fmt.Errorf("insert mandate system message for thread %d: %w", p.ThreadID, err)
 	}
 

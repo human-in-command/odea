@@ -58,7 +58,7 @@ func (r *MessagingRepo) ListThreadRequests(ctx context.Context, threadID, readsF
 
 	out := make([]domain.Message, 0)
 	for rows.Next() {
-		item, err := scanMessage(rows)
+		item, err := scanMessage(rows, r.crypto)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -92,26 +92,46 @@ func (r *MessagingRepo) scanMyRequestRows(rows pgx.Rows) ([]domain.MyRequestItem
 	out := make([]domain.MyRequestItem, 0)
 	for rows.Next() {
 		var (
-			msg           domain.Message
-			threadSubject string
-			threadKeyID   *string
-			threadType    string
+			msg             domain.Message
+			summary         *string
+			deletedReason   *string
+			withdrawnReason *string
+			contentKeyID    *string
+			threadSubject   string
+			threadKeyID     *string
+			threadType      string
 		)
 		if err := rows.Scan(
 			&msg.ID, &msg.ThreadID, &msg.OwnerUserID, &msg.TeamID, &msg.Kind,
 			&msg.AuthorAgent, &msg.AuthorSession,
 			&msg.AuthorName, &msg.AuthorMachine, &msg.AuthorCode,
 			&msg.CausedByAgent, &msg.CausedBySession,
-			&msg.Content, &msg.Summary,
+			&msg.Content, &summary,
 			&msg.ReplyTo, &msg.ReplyToDefaulted,
 			&msg.Event, &msg.EventData, &msg.Display,
-			&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &msg.DeletedReason,
-			&msg.ArchivedAt, &msg.WithdrawnAt, &msg.WithdrawnReason,
+			&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &deletedReason,
+			&msg.ArchivedAt, &msg.WithdrawnAt, &withdrawnReason,
+			&contentKeyID,
 			&threadSubject, &threadKeyID, &threadType,
 		); err != nil {
 			return nil, fmt.Errorf("scan my request: %w", err)
 		}
 		var err error
+		if msg.Content, err = r.crypto.openMessageText(msg.ThreadID, "content", contentKeyID, msg.Content); err != nil {
+			return nil, err
+		}
+		if msg.Summary, err = r.crypto.openMessageOptString(msg.ThreadID, "summary", contentKeyID, summary); err != nil {
+			return nil, err
+		}
+		if msg.EventData, err = r.crypto.openMessageEventData(msg.ThreadID, contentKeyID, msg.EventData); err != nil {
+			return nil, err
+		}
+		if msg.DeletedReason, err = r.crypto.openMessageOptString(msg.ThreadID, "deleted_reason", contentKeyID, deletedReason); err != nil {
+			return nil, err
+		}
+		if msg.WithdrawnReason, err = r.crypto.openMessageOptString(msg.ThreadID, "withdrawn_reason", contentKeyID, withdrawnReason); err != nil {
+			return nil, err
+		}
 		if threadSubject, err = r.crypto.readThreadText(msg.ThreadID, "subject", threadKeyID, threadSubject); err != nil {
 			return nil, fmt.Errorf("open thread %d subject: %w", msg.ThreadID, err)
 		}
@@ -196,11 +216,12 @@ func (r *MessagingRepo) ListMyRequests(ctx context.Context, filter domain.MyRequ
 		       COALESCE(CASE WHEN a.agent_type = 'human' THEN 'odea' ELSE m.name END, ''),
 		       COALESCE(s.code, ''),
 		       msg.caused_by_agent, msg.caused_by_session,
-		       msg.content, COALESCE(msg.summary, ''),
+		       msg.content, msg.summary,
 		       msg.reply_to, msg.reply_to_defaulted,
 		       COALESCE(msg.event, ''), msg.event_data, COALESCE(msg.display, ''),
-		       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), COALESCE(msg.deleted_reason, ''),
-		       msg.archived_at, msg.withdrawn_at, COALESCE(msg.withdrawn_reason, ''),
+		       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), msg.deleted_reason,
+		       msg.archived_at, msg.withdrawn_at, msg.withdrawn_reason,
+		       msg.content_key_id,
 		       t.subject, t.content_key_id, t.type
 	`
 
@@ -393,8 +414,9 @@ func (r *MessagingRepo) ListOpenHumanQuestions(ctx context.Context, threadID int
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT m.id,
 		       COALESCE(aa.agent_type, ''), COALESCE(aa.name, ''), COALESCE(am.name, ''),
-		       COALESCE(m.summary, ''),
-		       COALESCE(m.content, ''),
+		       m.summary,
+		       m.content,
+		       m.content_key_id,
 		       m.created_at
 		FROM messages m
 		JOIN request_statuses rs ON rs.message_id = m.id
@@ -418,11 +440,18 @@ func (r *MessagingRepo) ListOpenHumanQuestions(ctx context.Context, threadID int
 	for rows.Next() {
 		var (
 			item                     domain.OpenHumanQuestion
+			summary, contentKeyID    *string
 			content                  string
 			agentType, name, machine string
 		)
-		if err := rows.Scan(&item.ID, &agentType, &name, &machine, &item.Summary, &content, &item.CreatedAt); err != nil {
+		if err := rows.Scan(&item.ID, &agentType, &name, &machine, &summary, &content, &contentKeyID, &item.CreatedAt); err != nil {
 			return nil, fmt.Errorf("scan open human question: %w", err)
+		}
+		if item.Summary, err = r.crypto.openMessageOptString(threadID, "summary", contentKeyID, summary); err != nil {
+			return nil, err
+		}
+		if content, err = r.crypto.openMessageText(threadID, "content", contentKeyID, content); err != nil {
+			return nil, err
 		}
 		item.AuthorHandle = domain.FormatAgentHandle(name, machine, agentType == domain.AgentTypeHuman)
 		if item.AuthorHandle == "" {

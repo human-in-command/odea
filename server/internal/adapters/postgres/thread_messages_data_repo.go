@@ -112,7 +112,7 @@ func (r *MessagingRepo) ListMessageFilesRaw(ctx context.Context, msgIDs []int64)
 
 func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64) ([]messagingports.MessageExtraRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT id, reply_to_defaulted,
+		SELECT id, thread_id, content_key_id, reply_to_defaulted,
 		       CASE WHEN deleted_at IS NULL THEN evidence ELSE NULL END,
 		       CASE WHEN deleted_at IS NULL THEN secret_like ELSE NULL END,
 		       CASE WHEN deleted_at IS NULL THEN options ELSE NULL END,
@@ -134,19 +134,36 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 	var out []messagingports.MessageExtraRaw
 	for rows.Next() {
 		var (
-			row        messagingports.MessageExtraRaw
-			answerMode string
+			row          messagingports.MessageExtraRaw
+			threadID     int64
+			contentKeyID *string
+			answerMode   string
 		)
 		if err := rows.Scan(
-			&row.ID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
+			&row.ID, &threadID, &contentKeyID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
 			&row.DeletedAt, &row.DeletedBy, &row.DeletedReason, &row.HiddenAt, &row.HiddenBy,
 			&row.WithdrawnAt, &row.ForAgent, &row.ForSession, &row.EvtRaw, &row.Display,
 			&row.ConfidencesRaw, &row.Stakes, &answerMode, &row.IsAutomaticAnswer,
 		); err != nil {
-			continue
+			return nil, fmt.Errorf("scan message extras: %w", err)
+		}
+		if row.EvRaw, err = r.crypto.openMessageJSON(threadID, "evidence", contentKeyID, row.EvRaw); err != nil {
+			return nil, err
+		}
+		if row.OptRaw, err = r.crypto.openMessageJSON(threadID, "options", contentKeyID, row.OptRaw); err != nil {
+			return nil, err
+		}
+		if row.DeletedReason, err = r.crypto.openMessageOptText(threadID, "deleted_reason", contentKeyID, row.DeletedReason); err != nil {
+			return nil, err
+		}
+		if row.EvtRaw, err = r.crypto.openMessageEventData(threadID, contentKeyID, row.EvtRaw); err != nil {
+			return nil, err
 		}
 		row.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
 		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate message extras: %w", err)
 	}
 	return out, nil
 }

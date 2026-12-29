@@ -25,12 +25,21 @@ const memoryRecallIDLimit = 200
 
 // MemoryRecallRepo reads what a thread recall shows besides the decisions.
 type MemoryRecallRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 // NewMemoryRecallRepo creates a MemoryRecallRepo on pool.
 func NewMemoryRecallRepo(pool *pgxpool.Pool) *MemoryRecallRepo {
 	return &MemoryRecallRepo{pool: pool}
+}
+
+func (r *MemoryRecallRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *MemoryRecallRepo {
+	if r == nil {
+		return nil
+	}
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 // OpenCards returns the cards of the thread still waiting for a human.
@@ -140,7 +149,7 @@ func (r *MemoryRecallRepo) LatestMessages(
 	rows, err := q.Query(ctx, `
 		SELECT id, kind, created_at, COALESCE(author_agent, 0),
 		       COALESCE((SELECT a.agent_type FROM agents a WHERE a.id = messages.author_agent), ''),
-		       COALESCE(summary, ''), content
+		       summary, content, content_key_id
 		FROM messages
 		WHERE thread_id = $1 AND id >= $2 AND kind <> 'system'
 		  AND deleted_at IS NULL AND archived_at IS NULL AND withdrawn_at IS NULL
@@ -152,13 +161,26 @@ func (r *MemoryRecallRepo) LatestMessages(
 	}
 	var authorIDs []int64
 	messages, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryRecallMessage, error) {
-		var m domain.MemoryRecallMessage
-		var author int64
-		var agentType string
-		err := row.Scan(&m.ID, &m.Kind, &m.At, &author, &agentType, &m.Summary, &m.Content)
+		var (
+			m            domain.MemoryRecallMessage
+			author       int64
+			agentType    string
+			summary      *string
+			contentKeyID *string
+		)
+		if err := row.Scan(&m.ID, &m.Kind, &m.At, &author, &agentType, &summary, &m.Content, &contentKeyID); err != nil {
+			return m, err
+		}
+		var err error
+		if m.Summary, err = r.crypto.openMessageOptString(threadID, "summary", contentKeyID, summary); err != nil {
+			return m, err
+		}
+		if m.Content, err = r.crypto.openMessageText(threadID, "content", contentKeyID, m.Content); err != nil {
+			return m, err
+		}
 		m.Human = domain.IsHumanAgentType(agentType)
 		authorIDs = append(authorIDs, author)
-		return m, err
+		return m, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read latest messages: %w", err)

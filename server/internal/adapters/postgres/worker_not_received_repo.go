@@ -134,7 +134,7 @@ func (r *WorkerRepo) ListMessageNotReceivedCandidates(ctx context.Context, now t
 // It returns the inserted message id, or 0 when the thread no longer shows the
 // line (closed thread, filtered team line).
 func (r *WorkerRepo) PostMessageNotReceivedAlertLine(ctx context.Context, threadID, sessionID int64, body string, now time.Time) (int64, error) {
-	msgID, shown, err := insertSystemMessage(ctx, QuerierFromContext(ctx, r.pool), threadID, body, "", nil, nil, &sessionID, now)
+	msgID, shown, err := insertSystemMessage(ctx, QuerierFromContext(ctx, r.pool), threadID, body, "", nil, nil, &sessionID, now, r.crypto)
 	if err != nil {
 		return 0, fmt.Errorf("post message not received alert line in thread %d: %w", threadID, err)
 	}

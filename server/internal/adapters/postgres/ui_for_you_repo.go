@@ -94,17 +94,17 @@ type forYouMainScanState struct {
 }
 
 type forYouMainScanRow struct {
-	section                    string
-	ord, id1, id2, id3, id4    int64
-	opt1                       *int64
-	i1, i2, i3                 *int
-	b1, b2, b3, b4             bool
-	ts1, ts2, ts3, ts4, ts5    *time.Time
-	s1, s2, s3, s4, s5, s6, s7 *string
-	s8, s9, s10, s11, s12, s13 *string
-	j1, j2                     []byte
-	arr1                       []string
-	tk1                        *string
+	section                         string
+	ord, id1, id2, id3, id4         int64
+	opt1                            *int64
+	i1, i2, i3                      *int
+	b1, b2, b3, b4                  bool
+	ts1, ts2, ts3, ts4, ts5         *time.Time
+	s1, s2, s3, s4, s5, s6, s7      *string
+	s8, s9, s10, s11, s12, s13, s14 *string
+	j1, j2                          []byte
+	arr1                            []string
+	tk1                             *string
 }
 
 func (r *UIRepo) appendForYouMainRow(
@@ -119,7 +119,7 @@ func (r *UIRepo) appendForYouMainRow(
 		&row.i1, &row.i2, &row.i3, &row.b1, &row.b2, &row.b3, &row.b4,
 		&row.ts1, &row.ts2, &row.ts3, &row.ts4, &row.ts5,
 		&row.s1, &row.s2, &row.s3, &row.s4, &row.s5, &row.s6, &row.s7,
-		&row.s8, &row.s9, &row.s10, &row.s11, &row.s12, &row.s13,
+		&row.s8, &row.s9, &row.s10, &row.s11, &row.s12, &row.s13, &row.s14,
 		&row.j1, &row.j2, &row.arr1, &row.tk1,
 	); err != nil {
 		return false, fmt.Errorf("scan for you row: %w", err)
@@ -203,10 +203,22 @@ func (r *UIRepo) appendForYouMainRequest(
 	if err != nil {
 		return fmt.Errorf("open thread %d subject: %w", row.id2, err)
 	}
+	plainContent, err := r.crypto.openMessageOptString(row.id2, "content", row.s14, row.s8)
+	if err != nil {
+		return err
+	}
+	plainSummary, err := r.crypto.openMessageOptString(row.id2, "summary", row.s14, row.s9)
+	if err != nil {
+		return err
+	}
+	plainOptions, err := r.crypto.openMessageJSON(row.id2, "options", row.s14, row.j1)
+	if err != nil {
+		return err
+	}
 	authorType := derefText(row.s2)
-	content := strings.Trim(derefText(row.s8), " ")
+	content := strings.Trim(plainContent, " ")
 	if content == "" {
-		content = strings.Trim(derefText(row.s9), " ")
+		content = strings.Trim(plainSummary, " ")
 	}
 	mode := apiv3.QuestionAnswerModeAny
 	if row.b3 {
@@ -222,8 +234,8 @@ func (r *UIRepo) appendForYouMainRequest(
 		AuthorSessionRole: row.s6,
 		AuthorRepo:        row.s7,
 		Content:           content,
-		Summary:           derefText(row.s9),
-		Options:           row.j1,
+		Summary:           plainSummary,
+		Options:           plainOptions,
 		Recommended:       row.i2,
 		CreatedAt:         derefTime(row.ts1),
 		ReceivedAt:        row.ts2,
@@ -310,31 +322,6 @@ type forYouPendingReqMeta struct {
 	ownerName string
 }
 
-// forYouQuestionColumnsSQL and forYouQuestionJoinsSQL read a question as For
-// You shows it to the person $1; scanForYouQuestion reads the columns.
-const forYouQuestionColumnsSQL = `
-		       m.id, m.thread_id, t.subject, t.content_key_id, t.team_id,
-		       COALESCE(aa.id, 0), COALESCE(aa.agent_type, ''),
-		       COALESCE(aa.user_id, am.owner_user_id, 0),
-		       COALESCE(NULLIF(au.display_name, ''), au.login, ''),
-		       (gw.id IS NOT NULL) AS is_guest,
-		       CASE WHEN aa.id IS NULL THEN '' WHEN gw.id IS NOT NULL THEN gw.name ELSE aa.name END,
-		       COALESCE(am.name, ''),
-		       COALESCE(am.owner_user_id IS NOT NULL AND am.owner_user_id <> $1, FALSE),
-		       CASE
-		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN s.code
-		         ELSE NULL
-		       END,
-		       s.role,
-		       CASE
-		         WHEN am.owner_user_id = $1 OR am.owner_user_id IS NULL THEN NULLIF(aa.repo, '')
-		         ELSE NULL
-		       END,
-		       m.content,
-		       m.summary, m.options, m.recommended, m.created_at,
-		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
-		       ps.display_name, rc.slot, rc.color`
-
 const forYouQuestionJoinsSQL = `
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
@@ -362,66 +349,6 @@ func forYouAuthorHandle(authorID int64, isGuest bool, name, agentType, machine s
 	default:
 		return domain.FormatViewedAgentHandle(name, machine, agentType == domain.AgentTypeHuman, machineHidden)
 	}
-}
-
-// scanForYouQuestion reads forYouQuestionColumnsSQL, then the columns of extra.
-// The meta is set when the author is another person's agent, whose name the
-// caller replaces with the public one.
-func (r *UIRepo) scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *forYouPendingReqMeta, error) {
-	var (
-		item          uiports.UIPendingRequest
-		threadKeyID   *string
-		summary       *string
-		teamID        *int64
-		authorID      int64
-		authorType    string
-		authorOwner   int64
-		ownerName     string
-		isGuest       bool
-		authorName    string
-		machine       string
-		machineHidden bool
-		confidences   []byte
-		stakes        *string
-		projectName   *string
-		colorHex      *string
-	)
-	dest := []any{
-		&item.MessageID, &item.ThreadID, &item.ThreadSubject, &threadKeyID, &teamID,
-		&authorID, &authorType, &authorOwner, &ownerName, &isGuest,
-		&authorName, &machine, &machineHidden, &item.AuthorSessionCode, &item.AuthorSessionRole, &item.AuthorRepo,
-		&item.Content, &summary, &item.Options,
-		&item.Recommended, &item.CreatedAt,
-		&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
-		&confidences, &stakes, &projectName, &item.ColorSlot, &colorHex,
-	}
-	if err := row.Scan(append(dest, extra...)...); err != nil {
-		return item, nil, fmt.Errorf("scan pending request: %w", err)
-	}
-	var err error
-	if item.ThreadSubject, err = r.crypto.readThreadText(item.ThreadID, "subject", threadKeyID, item.ThreadSubject); err != nil {
-		return item, nil, fmt.Errorf("open thread %d subject: %w", item.ThreadID, err)
-	}
-	item.AuthorHandle = forYouAuthorHandle(authorID, isGuest, authorName, authorType, machine, machineHidden)
-	confs, err := decodeCardInts(confidences)
-	if err != nil {
-		return item, nil, fmt.Errorf("decode confidences of request %d: %w", item.MessageID, err)
-	}
-	item.Confidences = confs
-	item.Stakes = derefText(stakes)
-	item.ProjectName = derefText(projectName)
-	item.ColorHex = derefText(colorHex)
-	item.Summary = derefText(summary)
-	trimmedContent := strings.Trim(item.Content, " ")
-	if trimmedContent == "" {
-		trimmedContent = strings.Trim(item.Summary, " ")
-	}
-	item.Content = trimmedContent
-	item.AuthorAgentType = authorType
-	if authorID > 0 && authorOwner > 0 && authorOwner != userID && !isGuest && !domain.IsHumanAgentType(authorType) && !domain.IsGuestAgentType(authorType) {
-		return item, &forYouPendingReqMeta{agentID: authorID, teamID: teamID, agentType: authorType, ownerName: ownerName}, nil
-	}
-	return item, nil, nil
 }
 
 // decodeCardInts reads a JSON array of integers of a card, such as its

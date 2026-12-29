@@ -63,7 +63,7 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	}
 	transferred := make([]domain.HandoffTransferredThread, 0, len(threads))
 	for _, ot := range threads {
-		transferredThread, err := transferHandoffThread(ctx, q, ot, predAgentID, predecessorSessionID, successorAgentID, successorSessionID, relayContent, relayEventData, now)
+		transferredThread, err := transferHandoffThread(ctx, q, ot, predAgentID, predecessorSessionID, successorAgentID, successorSessionID, relayContent, relayEventData, now, r.crypto)
 		if err != nil {
 			return false, nil, err
 		}
@@ -231,7 +231,7 @@ func forwardHandoffInboxCursors(ctx context.Context, q Querier, predecessorSessi
 
 // transferHandoffThread transfers one open thread to the successor and posts
 // the relay line when the successor newly joins.
-func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadRow, predAgentID, predecessorSessionID, successorAgentID, successorSessionID int64, relayContent string, relayEventData []byte, now time.Time) (domain.HandoffTransferredThread, error) {
+func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadRow, predAgentID, predecessorSessionID, successorAgentID, successorSessionID int64, relayContent string, relayEventData []byte, now time.Time, enc contentCrypto) (domain.HandoffTransferredThread, error) {
 	rights := domain.DecideHandoffThreadRights(domain.HandoffThreadRightsInput{
 		PredecessorAgentID:   predAgentID,
 		PredecessorSessionID: predecessorSessionID,
@@ -313,18 +313,22 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 	// activity of the thread: last_activity_at stays as it is.
 	if insTag.RowsAffected() > 0 && strings.TrimSpace(relayContent) != "" {
 		silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), relayEventData)
-		err := q.QueryRow(ctx, `
+		sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(ot.threadID, relayContent, relayEventData, false)
+		if err != nil {
+			return domain.HandoffTransferredThread{}, err
+		}
+		err = q.QueryRow(ctx, `
 			INSERT INTO messages (
 				thread_id, owner_user_id, team_id, kind,
-				content, event, event_data, created_at, silent
+				content, event, event_data, created_at, silent, content_key_id
 			)
-			SELECT $1, $2, $3, 'system', $4, 'invited', $5, $6, $8
+			SELECT $1, $2, $3, 'system', $4, 'invited', $5, $6, $8, $9
 			WHERE EXISTS (
 				SELECT 1 FROM thread_participants tp
 				WHERE tp.thread_id = $1 AND tp.session_id IS DISTINCT FROM $7
 			)
 			RETURNING id
-		`, ot.threadID, ot.ownerID, ot.teamID, relayContent, nullableJSON(relayEventData), now, successorSessionID, silent).Scan(&msgID)
+		`, ot.threadID, ot.ownerID, ot.teamID, sealedContent, nullableJSON(sealedEventData), now, successorSessionID, silent, contentKeyID).Scan(&msgID)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return domain.HandoffTransferredThread{}, fmt.Errorf("insert handoff relay message for thread %d: %w", ot.threadID, err)
 		}

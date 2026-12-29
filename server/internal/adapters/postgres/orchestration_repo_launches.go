@@ -233,22 +233,42 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 		return existingMsgID, nil
 	}
 
+	sealed, err := r.crypto.sealMessageFields(messageContentInput{
+		threadID: threadID, ownerUserID: thOwner, teamID: thTeam,
+		kind: domain.MessageKindMessage, content: brief, summary: nullableText(summary),
+	})
+	if err != nil {
+		return 0, err
+	}
 	var msgID int64
 	if err := query.QueryRow(ctx, `
 		INSERT INTO messages (
-			thread_id, owner_user_id, team_id, kind,
-			author_agent, author_session, content, summary, launch_brief_fingerprint, created_at
-		)
-		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, $8, $9)
-		RETURNING id
-	`, threadID, thOwner, thTeam, authorAgentID, authorSessionID, brief, nullableText(summary), fingerprint, now).Scan(&msgID); err != nil {
+			thread_id, owner_user_id, team_id, kind, author_agent, author_session,
+			content, summary, launch_brief_fingerprint, created_at, content_key_id, search_marks
+		) VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id
+	`, threadID, thOwner, thTeam, authorAgentID, authorSessionID, sealed.content, sealed.summary, fingerprint, now, sealed.contentKeyID, sealed.searchMarks).Scan(&msgID); err != nil {
 		return 0, fmt.Errorf("insert launch brief message: %w", err)
 	}
-	if _, err := query.Exec(ctx, `
-		UPDATE threads
-		SET last_activity_at = GREATEST(last_activity_at, $2)
-		WHERE id = $1
-	`, threadID, now); err != nil {
+	if _, err := query.Exec(ctx, `UPDATE threads SET last_activity_at = GREATEST(last_activity_at, $2) WHERE id = $1`, threadID, now); err != nil {
+		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	}
+	return msgID, nil
+}
+
+func (r *OrchestrationRepo) insertLaunchSystemMessage(ctx context.Context, query Querier, threadID int64, ownerID, teamID *int64, content string, evPtr *string, eventName string, eventData []byte, now time.Time) (int64, error) {
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, eventName, eventData)
+	sealedContent, sealedEventData, contentKeyID, err := r.crypto.sealSystemMessage(threadID, content, eventData, false)
+	if err != nil {
+		return 0, err
+	}
+	var msgID int64
+	if err := query.QueryRow(ctx, `
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at, silent, content_key_id)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9) RETURNING id
+	`, threadID, ownerID, teamID, sealedContent, evPtr, nullableJSON(sealedEventData), now, silent, contentKeyID).Scan(&msgID); err != nil {
+		return 0, fmt.Errorf("insert system message for thread %d: %w", threadID, err)
+	}
+	if _, err := query.Exec(ctx, `UPDATE threads SET last_activity_at = GREATEST(last_activity_at, $2) WHERE id = $1`, threadID, now); err != nil {
 		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
 	}
 	return msgID, nil
@@ -293,26 +313,7 @@ func (r *OrchestrationRepo) PostThreadSystemMessage(
 	if trimmed != "" {
 		evPtr = &trimmed
 	}
-	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, trimmed, eventData)
-	var msgID int64
-	if err := query.QueryRow(ctx, `
-		INSERT INTO messages (
-			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at, silent
-		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8)
-		RETURNING id
-	`, threadID, thOwner, thTeam, content, evPtr, nullableJSON(eventData), now, silent).Scan(&msgID); err != nil {
-		return 0, fmt.Errorf("insert system message for thread %d: %w", threadID, err)
-	}
-	if _, err := query.Exec(ctx, `
-		UPDATE threads
-		SET last_activity_at = GREATEST(last_activity_at, $2)
-		WHERE id = $1
-	`, threadID, now); err != nil {
-		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
-	}
-	return msgID, nil
+	return r.insertLaunchSystemMessage(ctx, query, threadID, thOwner, thTeam, content, evPtr, trimmed, eventData, now)
 }
 
 func (r *OrchestrationRepo) LinkAvailabilityLiaison(ctx context.Context, availabilityID, sessionID int64) error {
@@ -411,24 +412,10 @@ func (r *OrchestrationRepo) AutoJoinSpawnedSession(
 		}
 	}
 
-	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventJoined), eventData)
-	var msgID int64
-	if err := query.QueryRow(ctx, `
-		INSERT INTO messages (
-			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at, silent
-		)
-		VALUES ($1, $2, $3, 'system', $4, 'joined', $5, $6, $7)
-		RETURNING id
-	`, threadID, thOwner, thTeam, systemContent, nullableJSON(eventData), now, silent).Scan(&msgID); err != nil {
-		return false, 0, fmt.Errorf("insert auto-join system message for thread %d: %w", threadID, err)
-	}
-	if _, err := query.Exec(ctx, `
-		UPDATE threads
-		SET last_activity_at = GREATEST(last_activity_at, $2)
-		WHERE id = $1
-	`, threadID, now); err != nil {
-		return false, 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	joinedEv := string(domain.MessageEventJoined)
+	msgID, err := r.insertLaunchSystemMessage(ctx, query, threadID, thOwner, thTeam, systemContent, &joinedEv, joinedEv, eventData, now)
+	if err != nil {
+		return false, 0, err
 	}
 	return true, msgID, nil
 }

@@ -19,9 +19,10 @@ var (
 
 func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64) (messagingports.RequestDetailRow, error) {
 	var (
-		q           messagingports.RequestDetailRow
-		threadKeyID *string
-		answerMode  string
+		q            messagingports.RequestDetailRow
+		threadKeyID  *string
+		answerMode   string
+		contentKeyID *string
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.thread_id, t.subject, t.content_key_id, m.content, m.summary, m.options, m.recommended,
@@ -33,7 +34,8 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		       aa.agent_type, ans.code, ans.role,
 		       COALESCE(au.id, 0), COALESCE(aa.id, 0),
 		       m.confidences, COALESCE(m.stakes, ''),
-		       EXISTS (SELECT 1 FROM auto_answers ans_auto WHERE ans_auto.message_id = m.id AND ans_auto.status IN ('sent', 'corrected'))
+		       EXISTS (SELECT 1 FROM auto_answers ans_auto WHERE ans_auto.message_id = m.id AND ans_auto.status IN ('sent', 'corrected')),
+		       m.content_key_id
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		LEFT JOIN agents au ON au.id = m.author_agent
@@ -60,6 +62,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		&q.AnsweredByType, &q.AnsweredByCode, &q.AnsweredByRole,
 		&q.AuthorID, &q.AnsweredByID,
 		&q.ConfidencesRaw, &q.Stakes, &q.IsAutomaticAnswer,
+		&contentKeyID,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return q, domain.ErrNotFound
@@ -70,6 +73,21 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 	q.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
 	if q.ThreadSubject, err = r.crypto.readThreadText(q.ThreadID, "subject", threadKeyID, q.ThreadSubject); err != nil {
 		return q, fmt.Errorf("open thread %d subject: %w", q.ThreadID, err)
+	}
+	if q.Content, err = r.crypto.openMessageText(q.ThreadID, "content", contentKeyID, q.Content); err != nil {
+		return q, err
+	}
+	if q.Summary, err = r.crypto.openMessageOptText(q.ThreadID, "summary", contentKeyID, q.Summary); err != nil {
+		return q, err
+	}
+	if q.OptionsRaw, err = r.crypto.openMessageJSON(q.ThreadID, "options", contentKeyID, q.OptionsRaw); err != nil {
+		return q, err
+	}
+	if q.AnswerText, err = r.crypto.openMessageOptText(q.ThreadID, "answer_text", contentKeyID, q.AnswerText); err != nil {
+		return q, err
+	}
+	if q.WithdrawnReason, err = r.crypto.openMessageOptText(q.ThreadID, "withdrawn_reason", contentKeyID, q.WithdrawnReason); err != nil {
+		return q, err
 	}
 	return q, nil
 }

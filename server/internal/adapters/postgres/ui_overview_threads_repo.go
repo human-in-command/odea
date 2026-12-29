@@ -129,10 +129,10 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 		       COALESCE(a.user_id, mc.owner_user_id, 0),
 		       COALESCE(a.agent_type, ''),
 		       m.created_at,
-		       COALESCE(m.summary, ''), m.content
+		       m.summary, m.content, m.content_key_id
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
-		    SELECT id, author_session, author_agent, created_at, summary, content
+		    SELECT id, author_session, author_agent, created_at, summary, content, content_key_id
 		    FROM messages
 		    WHERE thread_id = t.tid AND kind != 'system' AND deleted_at IS NULL AND archived_at IS NULL
 		    ORDER BY id DESC
@@ -152,17 +152,29 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 	var out []uiports.UIOverviewLast3Row
 	for rows.Next() {
 		var (
-			row     uiports.UIOverviewLast3Row
-			content string
+			row          uiports.UIOverviewLast3Row
+			summary      *string
+			content      string
+			contentKeyID *string
 		)
-		if rows.Scan(
+		if err := rows.Scan(
 			&row.ThreadID, &row.MessageID, &row.AuthorCode, &row.AgentID,
 			&row.AuthorName, &row.AuthorOwner, &row.AgentType, &row.CreatedAt,
-			&row.Summary, &content,
-		) == nil {
-			row.Excerpt = domain.TruncateRunes(content, 160)
-			out = append(out, row)
+			&summary, &content, &contentKeyID,
+		); err != nil {
+			return nil, fmt.Errorf("scan overview thread last3: %w", err)
 		}
+		if row.Summary, err = r.crypto.openMessageOptString(row.ThreadID, "summary", contentKeyID, summary); err != nil {
+			return nil, err
+		}
+		if content, err = r.crypto.openMessageText(row.ThreadID, "content", contentKeyID, content); err != nil {
+			return nil, err
+		}
+		row.Excerpt = domain.TruncateRunes(content, 160)
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate overview thread last3: %w", err)
 	}
 	return out, nil
 }

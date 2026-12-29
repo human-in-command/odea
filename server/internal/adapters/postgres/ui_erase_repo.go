@@ -79,7 +79,7 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p uiports.EraseDocumentPar
 			Detail:  p.Reason,
 			Title:   title,
 		}
-		if _, err := insertEraseDeckSystemMessage(txCtx, q, p.Thread, p.HumanAgentID, sysContent, eventData, p.Now); err != nil {
+		if _, err := insertEraseDeckSystemMessage(txCtx, q, p.Thread, p.HumanAgentID, sysContent, eventData, p.Now, r.crypto); err != nil {
 			return fmt.Errorf("insert document erase line: %w", err)
 		}
 
@@ -96,7 +96,7 @@ func (r *UIRepo) EraseDocumentTx(ctx context.Context, p uiports.EraseDocumentPar
 				ThreadID:       attTh.ID,
 				Title:          title,
 			}
-			mid, err := insertEraseDeckSystemMessage(txCtx, q, attTh, p.HumanAgentID, attContent, attEvent, p.Now)
+			mid, err := insertEraseDeckSystemMessage(txCtx, q, attTh, p.HumanAgentID, attContent, attEvent, p.Now, r.crypto)
 			if err != nil {
 				return fmt.Errorf("insert document erase notice in thread %d: %w", attTh.ID, err)
 			}
@@ -176,18 +176,22 @@ func (r *UIRepo) purgeDocumentDeck(ctx context.Context, docID, deckID, threadID 
 	return nil
 }
 
-func insertEraseDeckSystemMessage(ctx context.Context, q Querier, th domain.ThreadSummary, causedByAgent int64, content string, ev domain.DocumentEvent, now time.Time) (int64, error) {
+func insertEraseDeckSystemMessage(ctx context.Context, q Querier, th domain.ThreadSummary, causedByAgent int64, content string, ev domain.DocumentEvent, now time.Time, enc contentCrypto) (int64, error) {
 	event, rawEventData, err := domain.EncodeEventFields(ev)
 	if err != nil {
 		return 0, fmt.Errorf("encode event_data: %w", err)
 	}
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, rawEventData)
+	sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(th.ID, content, rawEventData, false)
+	if err != nil {
+		return 0, err
+	}
 	var msgID int64
 	err = q.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at, silent)
-		VALUES ($1, $2, $3, 'system', NULL, $4, $5, $6, $7::jsonb, $8, $9)
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, caused_by_agent, content, event, event_data, created_at, silent, content_key_id)
+		VALUES ($1, $2, $3, 'system', NULL, $4, $5, $6, $7::jsonb, $8, $9, $10)
 		RETURNING id
-	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, content, event, rawEventData, now, silent).Scan(&msgID)
+	`, th.ID, th.OwnerUserID, th.TeamID, causedByAgent, sealedContent, event, sealedEventData, now, silent, contentKeyID).Scan(&msgID)
 	if err != nil {
 		return 0, fmt.Errorf("insert deck system message: %w", err)
 	}
@@ -225,19 +229,8 @@ func (r *UIRepo) MarkAttachmentErasedTx(ctx context.Context, p uiports.MarkAttac
 			return fmt.Errorf("mark attachment %d erased: %w", p.AttachmentID, err)
 		}
 		if p.MessageID != nil {
-			carrierReason := "Attachment deleted: " + p.Reason
-			if _, err := q.Exec(txCtx, `
-				UPDATE messages
-				SET content = '',
-				    summary = NULL,
-				    evidence = NULL,
-				    secret_like = NULL,
-				    deleted_at = COALESCE(deleted_at, $1),
-				    deleted_by = COALESCE(deleted_by, $2),
-				    deleted_reason = COALESCE(deleted_reason, $3)
-				WHERE id = $4 AND thread_id = $5
-			`, p.Now, p.Signer, carrierReason, *p.MessageID, p.ThreadID); err != nil {
-				return fmt.Errorf("erase carrier message %d: %w", *p.MessageID, err)
+			if err := r.eraseCarrierMessageRow(txCtx, q, p); err != nil {
+				return err
 			}
 		}
 		if p.BeforeCommit != nil {
@@ -245,6 +238,54 @@ func (r *UIRepo) MarkAttachmentErasedTx(ctx context.Context, p uiports.MarkAttac
 		}
 		return nil
 	})
+}
+
+func (r *UIRepo) eraseCarrierMessageRow(ctx context.Context, querier Querier, params uiports.MarkAttachmentErasedParams) error {
+	var existingDeletedAt *time.Time
+	err := querier.QueryRow(ctx, `
+		SELECT deleted_at FROM messages WHERE id = $1 AND thread_id = $2 FOR UPDATE
+	`, *params.MessageID, params.ThreadID).Scan(&existingDeletedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("lock carrier message %d: %w", *params.MessageID, err)
+	}
+	if existingDeletedAt != nil {
+		if _, err := querier.Exec(ctx, `
+			UPDATE messages SET search_marks = NULL WHERE id = $1 AND thread_id = $2
+		`, *params.MessageID, params.ThreadID); err != nil {
+			return fmt.Errorf("clear search marks on erased carrier message %d: %w", *params.MessageID, err)
+		}
+		return nil
+	}
+	carrierReason := "Attachment deleted: " + params.Reason
+	sealedContent, sealedReason, contentKeyID, err := r.crypto.sealErasedMessage(params.ThreadID, carrierReason)
+	if err != nil {
+		return fmt.Errorf("seal erased carrier message %d: %w", *params.MessageID, err)
+	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindMessage, "", nil)
+	if _, err := querier.Exec(ctx, `
+		UPDATE messages
+		SET content = $1,
+		    summary = NULL,
+		    evidence = NULL,
+		    secret_like = NULL,
+		    options = NULL,
+		    answer_text = NULL,
+		    withdrawn_reason = NULL,
+		    event_data = NULL,
+		    silent = $8,
+		    search_marks = NULL,
+		    content_key_id = $2,
+		    deleted_at = $3,
+		    deleted_by = $4,
+		    deleted_reason = $5
+		WHERE id = $6 AND thread_id = $7
+	`, sealedContent, contentKeyID, params.Now, params.Signer, sealedReason, *params.MessageID, params.ThreadID, silent); err != nil {
+		return fmt.Errorf("erase carrier message %d: %w", *params.MessageID, err)
+	}
+	return nil
 }
 
 func (r *UIRepo) EraseMessageTx(ctx context.Context, p uiports.EraseMessageParams) (uiports.EraseMessageResult, error) {
@@ -261,15 +302,16 @@ func (r *UIRepo) EraseMessageTx(ctx context.Context, p uiports.EraseMessageParam
 			deletedReason *string
 			archivedAt    *time.Time
 			archivedBy    *string
+			contentKeyID  *string
 		)
 		err := q.QueryRow(txCtx, `
 			SELECT kind, author_agent, reply_to, created_at,
-			       deleted_at, deleted_by, deleted_reason, archived_at, archived_by
+			       deleted_at, deleted_by, deleted_reason, archived_at, archived_by, content_key_id
 			FROM messages
 			WHERE id = $1 AND thread_id = $2
 		`, p.MessageID, p.ThreadID).Scan(
 			&kind, &authorAgent, &replyTo, &createdAt,
-			&deletedAt, &deletedBy, &deletedReason, &archivedAt, &archivedBy,
+			&deletedAt, &deletedBy, &deletedReason, &archivedAt, &archivedBy, &contentKeyID,
 		)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -282,50 +324,13 @@ func (r *UIRepo) EraseMessageTx(ctx context.Context, p uiports.EraseMessageParam
 		}
 
 		alreadyDeleted := deletedAt != nil
-		if !alreadyDeleted {
-			if _, err := q.Exec(txCtx, `
-				UPDATE messages
-				SET content = '',
-				    summary = NULL,
-				    evidence = NULL,
-				    secret_like = NULL,
-				    options = NULL,
-				    recommended = NULL,
-				    answer_options = NULL,
-				    answer_text = NULL,
-				    withdrawn_reason = NULL,
-				    confidences = NULL,
-				    stakes = NULL,
-				    search_marks = NULL,
-				    content_key_id = NULL,
-				    deleted_at = $1,
-				    deleted_by = $2,
-				    deleted_reason = $3
-				WHERE id = $4 AND thread_id = $5
-			`, p.Now, p.Signer, p.Reason, p.MessageID, p.ThreadID); err != nil {
-				return fmt.Errorf("erase message %d: %w", p.MessageID, err)
+		if alreadyDeleted {
+			if deletedReason, err = r.crypto.openMessageOptText(p.ThreadID, "deleted_reason", contentKeyID, deletedReason); err != nil {
+				return err
 			}
-			if _, err := q.Exec(txCtx, `
-				UPDATE request_statuses
-				SET answer_options = NULL,
-				    answer_text = NULL
-				WHERE message_id = $1
-			`, p.MessageID); err != nil {
-				return fmt.Errorf("erase message %d request answers: %w", p.MessageID, err)
-			}
-			if _, err := q.Exec(txCtx, `
-				DELETE FROM secret_plaintexts
-				WHERE secret_id IN (SELECT id FROM secrets WHERE message_id = $1)
-			`, p.MessageID); err != nil {
-				return fmt.Errorf("erase message secret plaintexts: %w", err)
-			}
-			if _, err := q.Exec(txCtx, `
-				UPDATE secrets
-				SET erased_at = $1,
-				    erased_reason = 'message_deleted'
-				WHERE message_id = $2 AND erased_at IS NULL
-			`, p.Now, p.MessageID); err != nil {
-				return fmt.Errorf("mark message secret erased: %w", err)
+		} else {
+			if err := r.applyMessageEraseWrites(txCtx, q, p, kind); err != nil {
+				return err
 			}
 			now := p.Now
 			signer := p.Signer
@@ -354,4 +359,59 @@ func (r *UIRepo) EraseMessageTx(ctx context.Context, p uiports.EraseMessageParam
 		return uiports.EraseMessageResult{}, err
 	}
 	return out, nil
+}
+
+func (r *UIRepo) applyMessageEraseWrites(ctx context.Context, querier Querier, params uiports.EraseMessageParams, kind string) error {
+	sealedContent, sealedReason, newKeyID, err := r.crypto.sealErasedMessage(params.ThreadID, params.Reason)
+	if err != nil {
+		return fmt.Errorf("seal erased message %d: %w", params.MessageID, err)
+	}
+	silent := domain.IsSilentSystemMessage(kind, "", nil)
+	if _, err := querier.Exec(ctx, `
+		UPDATE messages
+		SET content = $6,
+		    summary = NULL,
+		    evidence = NULL,
+		    secret_like = NULL,
+		    options = NULL,
+		    recommended = NULL,
+		    answer_options = NULL,
+		    answer_text = NULL,
+		    withdrawn_reason = NULL,
+		    event_data = NULL,
+		    silent = $8,
+		    confidences = NULL,
+		    stakes = NULL,
+		    search_marks = NULL,
+		    content_key_id = $7,
+		    deleted_at = $1,
+		    deleted_by = $2,
+		    deleted_reason = $3
+		WHERE id = $4 AND thread_id = $5
+	`, params.Now, params.Signer, sealedReason, params.MessageID, params.ThreadID, sealedContent, newKeyID, silent); err != nil {
+		return fmt.Errorf("erase message %d: %w", params.MessageID, err)
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE request_statuses
+		SET answer_options = NULL,
+		    answer_text = NULL
+		WHERE message_id = $1
+	`, params.MessageID); err != nil {
+		return fmt.Errorf("erase message %d request answers: %w", params.MessageID, err)
+	}
+	if _, err := querier.Exec(ctx, `
+		DELETE FROM secret_plaintexts
+		WHERE secret_id IN (SELECT id FROM secrets WHERE message_id = $1)
+	`, params.MessageID); err != nil {
+		return fmt.Errorf("erase message secret plaintexts: %w", err)
+	}
+	if _, err := querier.Exec(ctx, `
+		UPDATE secrets
+		SET erased_at = $1,
+		    erased_reason = 'message_deleted'
+		WHERE message_id = $2 AND erased_at IS NULL
+	`, params.Now, params.MessageID); err != nil {
+		return fmt.Errorf("mark message secret erased: %w", err)
+	}
+	return nil
 }

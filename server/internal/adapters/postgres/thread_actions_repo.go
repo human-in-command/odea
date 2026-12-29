@@ -87,23 +87,32 @@ func (r *MessagingRepo) SetThreadAccessMode(ctx context.Context, threadID int64,
 }
 
 func (r *MessagingRepo) LoadMessageHideTarget(ctx context.Context, threadID, messageID int64) (messagingports.MessageHideTarget, error) {
-	var target messagingports.MessageHideTarget
+	var (
+		target       messagingports.MessageHideTarget
+		contentKeyID *string
+	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.kind, m.author_agent, m.author_session, a.user_id, m.deleted_at, m.archived_at, m.archived_by,
-		       m.content, m.summary, m.reply_to, m.created_at, a.name, mach.name
+		       m.content, m.summary, m.content_key_id, m.reply_to, m.created_at, a.name, mach.name
 		FROM messages m
 		LEFT JOIN agents a ON a.id = m.author_agent
 		LEFT JOIN machines mach ON mach.id = a.machine_id
 		WHERE m.id = $1 AND m.thread_id = $2
 	`, messageID, threadID).Scan(
 		&target.Kind, &target.AuthorAgent, &target.AuthorSession, &target.AuthorUserID, &target.DeletedAt, &target.ArchivedAt, &target.ArchivedBy,
-		&target.Content, &target.Summary, &target.ReplyTo, &target.CreatedAt, &target.AuthorName, &target.AuthorMach,
+		&target.Content, &target.Summary, &contentKeyID, &target.ReplyTo, &target.CreatedAt, &target.AuthorName, &target.AuthorMach,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return target, domain.ErrNotFound
 	}
 	if err != nil {
 		return target, fmt.Errorf("load message %d: %w", messageID, err)
+	}
+	if target.Content, err = r.crypto.openMessageText(threadID, "content", contentKeyID, target.Content); err != nil {
+		return target, err
+	}
+	if target.Summary, err = r.crypto.openMessageOptText(threadID, "summary", contentKeyID, target.Summary); err != nil {
+		return target, err
 	}
 	return target, nil
 }

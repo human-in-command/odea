@@ -123,11 +123,11 @@ func (r *UIRepo) appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIFor
 		b1                 bool
 		ts1, ts2           *time.Time
 		s1, s2, s3, s4, s5 *string
-		s6, s7, s8         *string
+		s6, s7, s8, s9     *string
 	)
 	if err := rows.Scan(
 		&section, &ord, &tid, &msgID, &id1, &id2, &id3, &id4,
-		&b1, &ts1, &ts2, &s1, &s2, &s3, &s4, &s5, &s6, &s7, &s8,
+		&b1, &ts1, &ts2, &s1, &s2, &s3, &s4, &s5, &s6, &s7, &s8, &s9,
 	); err != nil {
 		return err
 	}
@@ -161,9 +161,16 @@ func (r *UIRepo) appendForYouOpenThreadCardRow(rows pgx.Rows, out *uiports.UIFor
 			Author: author, AgentID: id1, AgentName: derefText(s3), AgentType: derefText(s4), OwnerUserID: id2,
 		})
 	case "excerpt":
-		excerpt := derefText(s7)
+		excerpt, err := r.crypto.openMessageOptString(tid, "summary", s9, s7)
+		if err != nil {
+			return err
+		}
 		if excerpt == "" {
-			excerpt = domain.TruncateRunes(derefText(s8), 160)
+			plainContent, err := r.crypto.openMessageOptString(tid, "content", s9, s8)
+			if err != nil {
+				return err
+			}
+			excerpt = domain.TruncateRunes(plainContent, 160)
 		}
 		out.Excerpts = append(out.Excerpts, uiports.UIForYouExcerptRow{
 			ThreadID: tid, MessageID: msgID, AutoRequestID: id3, ReplyTo: id4,

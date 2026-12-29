@@ -154,7 +154,7 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uip
 		SELECT an.message_id, m.thread_id, t.subject, t.content_key_id, m.author_agent,
 		       COALESCE(a.user_id, mach.owner_user_id, 0), COALESCE(a.agent_type, ''),
 		       COALESCE(a.name, ''), COALESCE(NULLIF(u.display_name, ''), u.login),
-		       m.created_at, m.summary, m.content
+		       m.created_at, m.summary, m.content, m.content_key_id
 		FROM announcements an
 		JOIN messages m ON m.id = an.message_id
 		JOIN threads t ON t.id = m.thread_id
@@ -172,15 +172,16 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uip
 	out := make([]uiports.UIAnnouncementRow, 0)
 	for rows.Next() {
 		var (
-			row         uiports.UIAnnouncementRow
-			threadKeyID *string
-			summary     *string
-			content     *string
+			row          uiports.UIAnnouncementRow
+			threadKeyID  *string
+			summary      *string
+			content      *string
+			contentKeyID *string
 		)
 		if err := rows.Scan(
 			&row.MessageID, &row.ThreadID, &row.Subject, &threadKeyID, &row.AuthorAgent,
 			&row.AuthorOwnerID, &row.AuthorType, &row.AuthorName, &row.AuthorOwner,
-			&row.CreatedAt, &summary, &content,
+			&row.CreatedAt, &summary, &content, &contentKeyID,
 		); err != nil {
 			return nil, fmt.Errorf("scan announcement: %w", err)
 		}
@@ -189,9 +190,13 @@ func (r *UIRepo) ListTeamAnnouncements(ctx context.Context, teamID int64) ([]uip
 		}
 		var raw string
 		if summary != nil {
-			raw = *summary
+			if raw, err = r.crypto.openMessageText(row.ThreadID, "summary", contentKeyID, *summary); err != nil {
+				return nil, err
+			}
 		} else if content != nil {
-			raw = *content
+			if raw, err = r.crypto.openMessageText(row.ThreadID, "content", contentKeyID, *content); err != nil {
+				return nil, err
+			}
 		}
 		row.Excerpt = domain.TruncateRunes(raw, 160)
 		out = append(out, row)

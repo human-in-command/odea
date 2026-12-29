@@ -220,7 +220,7 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 		sessionSecrets: postgres.NewSessionSecretRepo(pool),
 		gateway:        postgres.NewGatewayRepo(pool),
 		messaging:      postgres.NewMessagingRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
-		memoryRecall:   postgres.NewMemoryRecallRepo(pool),
+		memoryRecall:   postgres.NewMemoryRecallRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		content:        postgres.NewContentRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		orchestration:  postgres.NewOrchestrationRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		projects:       postgres.NewProjectsRepo(pool),

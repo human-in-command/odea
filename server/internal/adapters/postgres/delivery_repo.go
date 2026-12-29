@@ -32,6 +32,7 @@ var undeliveredMessagesSQL = `
 		       COALESCE(m.caused_by_agent, 0),
 		       COALESCE(m.event, ''),
 		       m.event_data,
+		       m.content_key_id,
 		       CASE WHEN m.reply_to IS NOT NULL AND NOT m.reply_to_defaulted THEN m.reply_to ELSE 0 END,
 		       COALESCE(
 		           NOT m.reply_to_defaulted
@@ -194,10 +195,11 @@ func (r *OrchestrationRepo) fetchUndeliveredMessages(
 
 func (r *OrchestrationRepo) scanUndeliveredMessage(rows interface{ Scan(dest ...any) error }) (domain.DeliveryItem, deliverySystemMeta, error) {
 	var (
-		it          domain.DeliveryItem
-		meta        deliverySystemMeta
-		machine     string
-		threadKeyID *string
+		it           domain.DeliveryItem
+		meta         deliverySystemMeta
+		machine      string
+		threadKeyID  *string
+		contentKeyID *string
 	)
 	it.Kind = "message"
 	if err := rows.Scan(
@@ -205,7 +207,7 @@ func (r *OrchestrationRepo) scanUndeliveredMessage(rows interface{ Scan(dest ...
 		&it.Content, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
 		&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
 		&it.AuthorOwnerUserID, &it.AuthorOwnerName, &it.RequestForMe,
-		&meta.causedByAgent, &meta.event, &meta.eventData,
+		&meta.causedByAgent, &meta.event, &meta.eventData, &contentKeyID,
 		&it.ReplyTo, &it.AnsweredRequest,
 	); err != nil {
 		return domain.DeliveryItem{}, deliverySystemMeta{}, err
@@ -213,6 +215,12 @@ func (r *OrchestrationRepo) scanUndeliveredMessage(rows interface{ Scan(dest ...
 	var err error
 	if it.ThreadSubject, err = r.crypto.readThreadText(it.ThreadID, "subject", threadKeyID, it.ThreadSubject); err != nil {
 		return domain.DeliveryItem{}, deliverySystemMeta{}, fmt.Errorf("open thread %d subject: %w", it.ThreadID, err)
+	}
+	if it.Content, err = r.crypto.openMessageText(it.ThreadID, "content", contentKeyID, it.Content); err != nil {
+		return domain.DeliveryItem{}, deliverySystemMeta{}, err
+	}
+	if meta.eventData, err = r.crypto.openMessageEventData(it.ThreadID, contentKeyID, meta.eventData); err != nil {
+		return domain.DeliveryItem{}, deliverySystemMeta{}, err
 	}
 	it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 	it.IsRequest = it.MessageKind == domain.MessageKindRequest
@@ -497,7 +505,7 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	limit int,
 ) ([]domain.DeliveryItem, error) {
 	rows, err := q.Query(ctx, `
-		SELECT m.id, m.thread_id, th.subject, th.content_key_id, m.kind, m.content, m.created_at,
+		SELECT m.id, m.thread_id, th.subject, th.content_key_id, m.kind, m.content, m.content_key_id, m.created_at,
 		       COALESCE(aa.id, 0),
 		       COALESCE(am.name, ''),
 		       COALESCE(aa.name, ''),
@@ -523,14 +531,15 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 	var out []domain.DeliveryItem
 	for rows.Next() {
 		var (
-			it          domain.DeliveryItem
-			machine     string
-			threadKeyID *string
+			it           domain.DeliveryItem
+			machine      string
+			threadKeyID  *string
+			contentKeyID *string
 		)
 		it.Kind = "message"
 		if err := rows.Scan(
 			&it.MessageID, &it.ThreadID, &it.ThreadSubject, &threadKeyID, &it.MessageKind,
-			&it.Content, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
+			&it.Content, &contentKeyID, &it.CreatedAt, &it.AuthorAgentID, &machine, &it.AuthorName,
 			&it.AuthorType, &it.AuthorRepo, &it.AuthorRole, &it.AuthorCode,
 			&it.AuthorOwnerUserID, &it.AuthorOwnerName,
 		); err != nil {
@@ -538,6 +547,9 @@ func (r *OrchestrationRepo) fetchAnnouncementItems(
 		}
 		if it.ThreadSubject, err = r.crypto.readThreadText(it.ThreadID, "subject", threadKeyID, it.ThreadSubject); err != nil {
 			return nil, fmt.Errorf("open thread %d subject: %w", it.ThreadID, err)
+		}
+		if it.Content, err = r.crypto.openMessageText(it.ThreadID, "content", contentKeyID, it.Content); err != nil {
+			return nil, err
 		}
 		it.AuthorHandle = domain.FormatAgentHandle(it.AuthorName, machine, it.AuthorType == domain.AgentTypeHuman)
 		it.IsRequest = true

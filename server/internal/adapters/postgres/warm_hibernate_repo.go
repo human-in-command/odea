@@ -433,11 +433,11 @@ func (r *OrchestrationRepo) PostHandoffStageLines(
 		}
 		msgID := existingID
 		if msgID > 0 {
-			if err := updateHandoffStageLine(ctx, q, msgID, tgt.threadID, content, eventData); err != nil {
+			if err := updateHandoffStageLine(ctx, q, msgID, tgt.threadID, content, eventData, r.crypto); err != nil {
 				return nil, err
 			}
 		} else {
-			msgID, err = insertHandoffStageLine(ctx, q, tgt, content, eventData, now)
+			msgID, err = insertHandoffStageLine(ctx, q, tgt, content, eventData, now, r.crypto)
 			if err != nil {
 				return nil, err
 			}
@@ -512,13 +512,21 @@ func handoffStageLineID(ctx context.Context, q Querier, threadID, handoffID int6
 }
 
 // updateHandoffStageLine moves an existing handoff line to the new stage.
-func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID int64, content string, eventData []byte) error {
+func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID int64, content string, eventData []byte, enc contentCrypto) error {
+	var existingKeyID *string
+	if err := q.QueryRow(ctx, `SELECT content_key_id FROM messages WHERE id = $1 AND thread_id = $2`, messageID, threadID).Scan(&existingKeyID); err != nil {
+		return fmt.Errorf("load handoff stage line %d of thread %d: %w", messageID, threadID, err)
+	}
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), eventData)
+	sealedContent, sealedEventData, newKeyID, err := enc.sealSystemMessage(threadID, content, eventData, existingKeyID != nil)
+	if err != nil {
+		return err
+	}
 	if _, err := q.Exec(ctx, `
 		UPDATE messages
-		SET content = $1, event_data = $2, silent = $5
+		SET content = $1, event_data = $2, silent = $5, content_key_id = $6
 		WHERE id = $3 AND thread_id = $4
-	`, content, nullableJSON(eventData), messageID, threadID, silent); err != nil {
+	`, sealedContent, nullableJSON(sealedEventData), messageID, threadID, silent, newKeyID); err != nil {
 		return fmt.Errorf("update handoff stage line %d of thread %d: %w", messageID, threadID, err)
 	}
 	return nil
@@ -526,17 +534,21 @@ func updateHandoffStageLine(ctx context.Context, q Querier, messageID, threadID 
 
 // insertHandoffStageLine inserts a new handoff stage system message and
 // returns its id.
-func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTargetThread, content string, eventData []byte, now time.Time) (int64, error) {
+func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTargetThread, content string, eventData []byte, now time.Time, enc contentCrypto) (int64, error) {
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, string(domain.MessageEventInvited), eventData)
+	sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(tgt.threadID, content, eventData, false)
+	if err != nil {
+		return 0, err
+	}
 	var id int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at, silent
+			content, event, event_data, created_at, silent, content_key_id
 		)
-		VALUES ($1, $2, $3, 'system', $4, 'invited', $5, $6, $7)
+		VALUES ($1, $2, $3, 'system', $4, 'invited', $5, $6, $7, $8)
 		RETURNING id
-	`, tgt.threadID, tgt.ownerUserID, tgt.teamID, content, nullableJSON(eventData), now, silent).Scan(&id)
+	`, tgt.threadID, tgt.ownerUserID, tgt.teamID, sealedContent, nullableJSON(sealedEventData), now, silent, contentKeyID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("insert handoff stage line of thread %d: %w", tgt.threadID, err)
 	}

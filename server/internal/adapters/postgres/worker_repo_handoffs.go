@@ -206,7 +206,7 @@ func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64,
 }
 
 func (r *WorkerRepo) maybeExcludeAfterRepeatedAbandons(ctx context.Context, sessionID int64, now time.Time) error {
-	return suspendAutoHandoffsAfterAbandon(ctx, QuerierFromContext(ctx, r.pool), sessionID, now)
+	return suspendAutoHandoffsAfterAbandon(ctx, QuerierFromContext(ctx, r.pool), sessionID, now, r.crypto)
 }
 
 // autoHandoffBreakerLine is the thread line that says automatic handoffs stop.
@@ -223,7 +223,7 @@ func autoHandoffBreakerLine(sessionID int64, label string, abandoned int) (strin
 // each of its open threads is told once, and a visible incident is
 // persisted. The persisted incident is the once-only marker: later
 // abandonments of an already-suspended session stay silent.
-func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID int64, now time.Time) error {
+func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID int64, now time.Time, enc contentCrypto) error {
 	s, err := loadAutoBreakerSession(ctx, q, sessionID)
 	if err != nil {
 		return err
@@ -240,7 +240,7 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	}
 
 	label := domain.AutoHandoffBreakerLabel(s.agentName, s.machineName, s.code, s.role)
-	if err := tellAutoBreakerThread(ctx, q, sessionID, s.agentID, label, s.abandoned, now); err != nil {
+	if err := tellAutoBreakerThread(ctx, q, sessionID, s.agentID, label, s.abandoned, now, enc); err != nil {
 		return err
 	}
 
@@ -311,7 +311,7 @@ func autoBreakerRecorded(ctx context.Context, q Querier, sessionID int64, code s
 }
 
 // tellAutoBreakerThread posts the suspension line of the session.
-func tellAutoBreakerThread(ctx context.Context, q Querier, sessionID, agentID int64, label string, abandoned int, now time.Time) error {
+func tellAutoBreakerThread(ctx context.Context, q Querier, sessionID, agentID int64, label string, abandoned int, now time.Time, enc contentCrypto) error {
 	content, launchEvent, data, err := autoHandoffBreakerLine(sessionID, label, abandoned)
 	if err != nil {
 		return err
@@ -329,7 +329,7 @@ func tellAutoBreakerThread(ctx context.Context, q Querier, sessionID, agentID in
 	for _, threadID := range domain.HandoffAlertThreads(threadIDs, originThreadID) {
 		// The launch_failed event covers the outcome of the failed launches;
 		// the event vocabulary is closed by a schema check.
-		if _, _, err := insertSystemMessage(ctx, q, threadID, content, launchEvent, data, &agentID, &sessionID, now); err != nil {
+		if _, _, err := insertSystemMessage(ctx, q, threadID, content, launchEvent, data, &agentID, &sessionID, now, enc); err != nil {
 			return err
 		}
 	}

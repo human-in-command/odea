@@ -18,18 +18,6 @@ import (
 
 func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, sessionID int64, now time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	type pendingRow struct {
-		id             int64
-		threadID       int64
-		ownerUserID    *int64
-		teamID         *int64
-		invitedBy      *int64
-		invitedByKind  string
-		invitedByLabel string
-		includeHistory bool
-		readsFrom      int64
-		createdAt      time.Time
-	}
 	rows, err := q.Query(ctx, `
 		SELECT pi.id, pi.thread_id, t.owner_user_id, t.team_id,
 		       pi.invited_by, pi.invited_by_kind, pi.invited_by_label,
@@ -45,9 +33,9 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 	if err != nil {
 		return 0, fmt.Errorf("list pending invitations for agent %d: %w", agentID, err)
 	}
-	var pending []pendingRow
+	var pending []pendingInviteRow
 	for rows.Next() {
-		var p pendingRow
+		var p pendingInviteRow
 		if err := rows.Scan(
 			&p.id, &p.threadID, &p.ownerUserID, &p.teamID,
 			&p.invitedBy, &p.invitedByKind, &p.invitedByLabel,
@@ -88,28 +76,9 @@ func (r *SessionRepo) AcceptPendingInvitations(ctx context.Context, agentID, ses
 			}
 		}
 
-		historyNote := ""
-		if !p.includeHistory {
-			historyNote = " (without history)"
-		}
-		sinceStr := p.createdAt.UTC().Format("2006-01-02 15:04")
-		content := fmt.Sprintf("%s joined: invitation from %s pending since %s%s", inviteRef, p.invitedByLabel, sinceStr, historyNote)
-		acceptedEvent := domain.PendingInviteAcceptedEvent(p.invitedByKind, p.invitedByLabel, inviteRef, agentID, sessionID, p.includeHistory)
-		event, evRaw, err := domain.EncodeEventFields(acceptedEvent)
+		sysMsgID, err := r.insertPendingInvitationAcceptedMessage(ctx, q, p, inviteRef, agentID, sessionID, now)
 		if err != nil {
-			return accepted, fmt.Errorf("encode pending invitation accepted message for thread %d: %w", p.threadID, err)
-		}
-		silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evRaw)
-		var sysMsgID int64
-		if err := q.QueryRow(ctx, `
-			INSERT INTO messages (
-				thread_id, owner_user_id, team_id, kind,
-				caused_by_agent, caused_by_session, content, event, event_data, created_at, silent
-			)
-			VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10)
-			RETURNING id
-		`, p.threadID, p.ownerUserID, p.teamID, agentID, sessionID, content, event, evRaw, now, silent).Scan(&sysMsgID); err != nil {
-			return accepted, fmt.Errorf("emit pending invitation accepted message for thread %d: %w", p.threadID, err)
+			return accepted, err
 		}
 
 		if _, err := q.Exec(ctx, `
@@ -249,7 +218,7 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 		return err
 	}
 	for _, th := range threads {
-		if err := cleanupEndedSessionThread(ctx, q, th, sess, sessLabel, sessionID, endReason, now); err != nil {
+		if err := cleanupEndedSessionThread(ctx, q, th, sess, sessLabel, sessionID, endReason, now, r.crypto); err != nil {
 			return err
 		}
 	}
@@ -258,7 +227,7 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 
 // cleanupEndedSessionThread removes the ended session from one thread,
 // transferring creator/mandate coverage and notifying remaining peers.
-func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionThreadRow, sess domain.SessionDetail, sessLabel string, sessionID int64, endReason apiv3.SessionEndReason, now time.Time) error {
+func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionThreadRow, sess domain.SessionDetail, sessLabel string, sessionID int64, endReason apiv3.SessionEndReason, now time.Time, enc contentCrypto) error {
 	remaining, err := listRemainingThreadParticipants(ctx, q, th.id, sessionID)
 	if err != nil {
 		return err
@@ -288,7 +257,7 @@ func cleanupEndedSessionThread(ctx context.Context, q Querier, th endedSessionTh
 	if th.state != domain.ThreadStateOpen {
 		return nil
 	}
-	if err := emitSessionRemovedMessage(ctx, q, th, sessLabel, endReason, successorLabel, coversMandate, now); err != nil {
+	if err := emitSessionRemovedMessage(ctx, q, th, sessLabel, endReason, successorLabel, coversMandate, now, enc); err != nil {
 		return err
 	}
 	return notifySoleRemainingParticipant(ctx, q, th, remaining, now)
@@ -511,22 +480,26 @@ func formatSessionRemovedMessage(sessLabel string, endReason apiv3.SessionEndRea
 
 // emitSessionRemovedMessage posts the system removal message on an open
 // thread and refreshes its last-activity pointers.
-func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionThreadRow, sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool, now time.Time) error {
+func emitSessionRemovedMessage(ctx context.Context, q Querier, th endedSessionThreadRow, sessLabel string, endReason apiv3.SessionEndReason, successorLabel string, coversMandate bool, now time.Time, enc contentCrypto) error {
 	line, removed := formatSessionRemovedMessage(sessLabel, endReason, successorLabel, coversMandate)
 	event, evRaw, err := domain.EncodeEventFields(removed)
 	if err != nil {
 		return fmt.Errorf("encode removed message on thread %d: %w", th.id, err)
 	}
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evRaw)
+	sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(th.id, line, evRaw, false)
+	if err != nil {
+		return err
+	}
 	var sysMsgID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
-			content, event, event_data, created_at, silent
+			content, event, event_data, created_at, silent, content_key_id
 		)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9)
 		RETURNING id
-	`, th.id, th.ownerUserID, th.teamID, line, event, evRaw, now, silent).Scan(&sysMsgID); err != nil {
+	`, th.id, th.ownerUserID, th.teamID, sealedContent, event, sealedEventData, now, silent, contentKeyID).Scan(&sysMsgID); err != nil {
 		return fmt.Errorf("emit removed message on thread %d: %w", th.id, err)
 	}
 	if _, err := q.Exec(ctx, `

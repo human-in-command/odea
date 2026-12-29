@@ -139,7 +139,7 @@ func (r *MessagingRepo) ListUnreceivedMessages(ctx context.Context, sessionID, a
 		return nil, 0, nil
 	}
 	rows, err := q.Query(ctx, `
-		SELECT m.id, m.kind, m.content,
+		SELECT m.id, m.kind, m.content, m.content_key_id,
 		       COALESCE(m.author_agent, 0), COALESCE(mc.owner_user_id, 0),
 		       COALESCE(a.name, ''), COALESCE(a.agent_type, ''), COALESCE(mc.name, '')
 		`+whereClause+`
@@ -153,14 +153,21 @@ func (r *MessagingRepo) ListUnreceivedMessages(ctx context.Context, sessionID, a
 	out := make([]domain.UnreceivedMessage, 0, limit)
 	var authorIDs []int64
 	for rows.Next() {
-		var u domain.UnreceivedMessage
+		var (
+			u            domain.UnreceivedMessage
+			contentKeyID *string
+		)
 		if err := rows.Scan(
-			&u.ID, &u.Kind, &u.Content,
+			&u.ID, &u.Kind, &u.Content, &contentKeyID,
 			&u.AuthorAgentID, &u.AuthorOwnerUserID,
 			&u.AuthorName, &u.AuthorType, &u.AuthorMachine,
 		); err != nil {
 			rows.Close()
 			return nil, 0, fmt.Errorf("scan unreceived message: %w", err)
+		}
+		if u.Content, err = r.crypto.openMessageText(threadID, "content", contentKeyID, u.Content); err != nil {
+			rows.Close()
+			return nil, 0, err
 		}
 		if u.AuthorAgentID > 0 {
 			authorIDs = append(authorIDs, u.AuthorAgentID)

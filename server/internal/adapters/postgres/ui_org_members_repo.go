@@ -427,7 +427,7 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 	if liftMandate {
 		content += fmt.Sprintf(" Mandate lifted: %s, who held it, is gone. The mandate is free (floating).", agentName)
 	}
-	unblocked, err := unblockQuestionsOnLeave(ctx, q, p.threadID, p.agentID, nil, now)
+	unblocked, err := unblockQuestionsOnLeave(ctx, q, p.threadID, p.agentID, nil, now, r.crypto)
 	if err != nil {
 		return err
 	}
@@ -452,11 +452,15 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 		return fmt.Errorf("encode withdrawal line in thread %d: %w", p.threadID, err)
 	}
 	silent := len(unblockedIDs) == 0 && domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evData)
+	sealedContent, sealedEventData, contentKeyID, err := r.crypto.sealSystemMessage(p.threadID, content, evData, false)
+	if err != nil {
+		return err
+	}
 	var msgID int64
 	if err := q.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at, silent)
-		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8) RETURNING id`,
-		p.threadID, ownerUserID, teamID, content, event, evData, now, silent).Scan(&msgID); err != nil {
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at, silent, content_key_id)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9) RETURNING id`,
+		p.threadID, ownerUserID, teamID, sealedContent, event, sealedEventData, now, silent, contentKeyID).Scan(&msgID); err != nil {
 		return fmt.Errorf("write withdrawal line in thread %d: %w", p.threadID, err)
 	}
 	if _, err := q.Exec(ctx, `

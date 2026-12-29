@@ -34,7 +34,7 @@ var askedHumansSQL = `
 var autoAnswerFactsSQL = `
 	SELECT m.id, m.thread_id, t.state, t.owner_user_id, t.team_id,
 	       COALESCE(asked.user_id, 0), COALESCE(asked.agent_id, 0), m.created_at,
-	       m.options, m.recommended, m.confidences, COALESCE(m.stakes, ''), m.answer_mode,
+	       m.options, m.content_key_id, m.recommended, m.confidences, COALESCE(m.stakes, ''), m.answer_mode,
 	       m.kind = 'request' AND m.answered_at IS NULL AND m.withdrawn_at IS NULL AND m.deleted_at IS NULL,
 	       EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id)
 	         OR EXISTS (SELECT 1 FROM question_reminders qr WHERE qr.message_id = m.id),
@@ -70,7 +70,7 @@ var autoAnswerFactsSQL = `
 	LEFT JOIN machines aum ON aum.id = au.machine_id
 	WHERE m.id = ANY($1::bigint[])`
 
-func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (map[int64]domain.AutoAnswerFacts, error) {
+func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64, enc contentCrypto) (map[int64]domain.AutoAnswerFacts, error) {
 	out := make(map[int64]domain.AutoAnswerFacts, len(requestIDs))
 	if len(requestIDs) == 0 {
 		return out, nil
@@ -84,6 +84,7 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (ma
 		var (
 			f                                   domain.AutoAnswerFacts
 			options, confidences, participants  []byte
+			contentKeyID                        *string
 			stakes, answerMode, global, project string
 			globalSetAt, projectSetAt           *time.Time
 			projectID                           *int64
@@ -91,12 +92,15 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64) (ma
 		if err := rows.Scan(
 			&f.RequestID, &f.ThreadID, &f.ThreadState, &f.ThreadOwnerUserID, &f.ThreadTeamID,
 			&f.AskedUserID, &f.HumanAgentID, &f.CreatedAt,
-			&options, &f.Recommended, &confidences, &stakes, &answerMode, &f.Pending, &f.Held,
+			&options, &contentKeyID, &f.Recommended, &confidences, &stakes, &answerMode, &f.Pending, &f.Held,
 			&global, &globalSetAt, &projectID, &project, &projectSetAt,
 			&f.AuthorUserID, &f.AuthorAgentType, &f.AuthorGateway, &f.AuthorAgentID, &f.AuthorSessionID,
 			&participants,
 		); err != nil {
 			return nil, fmt.Errorf("scan auto answer facts: %w", err)
+		}
+		if options, err = enc.openMessageJSON(f.ThreadID, "options", contentKeyID, options); err != nil {
+			return nil, err
 		}
 		// Unreadable options or confidences leave the card without them, so
 		// with the person.
@@ -218,7 +222,7 @@ func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, deci
 	if err := lockAutoAnswerSettings(ctx, tx, requestID, threadID); err != nil {
 		return none, false, err
 	}
-	facts, err := loadAutoAnswerFacts(ctx, tx, []int64{requestID})
+	facts, err := loadAutoAnswerFacts(ctx, tx, []int64{requestID}, r.crypto)
 	if err != nil {
 		return none, false, err
 	}
@@ -245,7 +249,7 @@ func (r *WorkerRepo) SendAutoAnswerTx(ctx context.Context, requestID int64, deci
 		MessageContent:    send.Content,
 		ResultSummary:     send.Result,
 		Now:               send.Now,
-	}, domain.MessageEventAnswerAutomatic, send.EventData)
+	}, domain.MessageEventAnswerAutomatic, send.EventData, r.crypto)
 	if err != nil || outcome.AlreadyResolved || outcome.NotRecipient {
 		return none, false, err
 	}
@@ -312,7 +316,7 @@ func (r *UIRepo) LoadAutoAnswerSettings(ctx context.Context, requestID, userID i
 
 // LoadAutoAnswerFacts implements uiports.AutoAnswerRepository.
 func (r *UIRepo) LoadAutoAnswerFacts(ctx context.Context, requestIDs []int64) (map[int64]domain.AutoAnswerFacts, error) {
-	return loadAutoAnswerFacts(ctx, r.q(ctx), requestIDs)
+	return loadAutoAnswerFacts(ctx, r.q(ctx), requestIDs, r.crypto)
 }
 
 // HoldAutoAnswerTx implements uiports.AutoAnswerRepository.
@@ -512,13 +516,24 @@ func (r *UIRepo) CorrectAutoAnswerTx(ctx context.Context, p uiports.CorrectAutoA
 	`, p.ResultSummary, p.RequestID, p.HumanAgentID); err != nil {
 		return 0, false, fmt.Errorf("update result of card %d: %w", p.RequestID, err)
 	}
+	sealed, err := r.crypto.sealMessageFields(messageContentInput{
+		threadID:    p.ThreadID,
+		ownerUserID: p.ThreadOwnerUserID,
+		teamID:      p.ThreadTeamID,
+		kind:        domain.MessageKindMessage,
+		content:     p.MessageContent,
+		eventData:   p.EventDataJSON,
+	})
+	if err != nil {
+		return 0, false, err
+	}
 	var messageID int64
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, content, reply_to, event, event_data, created_at)
-		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, $8, $9)
+		INSERT INTO messages (thread_id, owner_user_id, team_id, kind, author_agent, content, reply_to, event, event_data, created_at, content_key_id, search_marks)
+		VALUES ($1, $2, $3, 'message', $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id
-	`, p.ThreadID, p.ThreadOwnerUserID, p.ThreadTeamID, p.HumanAgentID, p.MessageContent, p.RequestID,
-		domain.MessageEventAnswerCorrected, p.EventDataJSON, p.Now).Scan(&messageID); err != nil {
+	`, p.ThreadID, p.ThreadOwnerUserID, p.ThreadTeamID, p.HumanAgentID, sealed.content, p.RequestID,
+		domain.MessageEventAnswerCorrected, sealed.eventData, p.Now, sealed.contentKeyID, sealed.searchMarks).Scan(&messageID); err != nil {
 		return 0, false, fmt.Errorf("insert correction message: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `

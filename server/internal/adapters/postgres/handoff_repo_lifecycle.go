@@ -59,7 +59,7 @@ func (r *OrchestrationRepo) AbandonHandoff(ctx context.Context, handoffID int64,
 		return false, fmt.Errorf("abandon handoff %d: %w", handoffID, err)
 	}
 	if triggerKind == "auto" {
-		if err := suspendAutoHandoffsAfterAbandon(ctx, q, sessionID, now); err != nil {
+		if err := suspendAutoHandoffsAfterAbandon(ctx, q, sessionID, now, r.crypto); err != nil {
 			return false, err
 		}
 	}

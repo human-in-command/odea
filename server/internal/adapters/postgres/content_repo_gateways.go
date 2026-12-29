@@ -229,6 +229,7 @@ const listGatewayMessagesSQL = `
 			COALESCE(msg.kind <> 'system' AND a.id IS NOT NULL AND gw.id IS NULL AND (a.agent_type = 'human' OR m.is_interface), FALSE),
 			COALESCE(msg.event, ''),
 			msg.event_data,
+			msg.content_key_id,
 			COALESCE(msg.caused_by_agent, 0),
 			COALESCE(msg.author_agent, 0),
 			msg.viewing_doc,
@@ -238,7 +239,8 @@ const listGatewayMessagesSQL = `
 			reply.id,
 			COALESCE(reply.kind, ''),
 			COALESCE(reply.event, ''),
-			reply.event_data
+			reply.event_data,
+			reply.content_key_id
 		FROM messages msg
 		LEFT JOIN agents a ON a.id = msg.author_agent
 		LEFT JOIN machines m ON m.id = a.machine_id
@@ -285,7 +287,7 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 		sysBatch []systemMessageToSanitize
 	)
 	for rows.Next() {
-		row, evtRaw, causedByAgent, err := scanGatewayMessage(rows)
+		row, evtRaw, causedByAgent, err := scanGatewayMessage(rows, threadID, r.crypto)
 		if err != nil {
 			rows.Close()
 			return nil, err
@@ -318,18 +320,20 @@ func (r *ContentRepo) ListGatewayMessages(ctx context.Context, threadID int64, s
 
 // scanGatewayMessage reads one row of listGatewayMessagesSQL, with the raw event
 // data and the causing agent the system line rewriting needs.
-func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, int64, error) {
+func scanGatewayMessage(rows pgx.Rows, threadID int64, enc contentCrypto) (contentports.GatewayMessageRow, []byte, int64, error) {
 	var (
 		row           contentports.GatewayMessageRow
 		agentType     string
 		sessRole      string
 		humanAddress  bool
 		evtRaw        []byte
+		msgKeyID      *string
 		causedByAgent int64
 		replyID       *int64
 		replyKind     string
 		replyEvent    string
 		replyEvtRaw   []byte
+		replyKeyID    *string
 	)
 	if err := rows.Scan(
 		&row.Message.ID,
@@ -344,6 +348,7 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		&humanAddress,
 		&row.Event,
 		&evtRaw,
+		&msgKeyID,
 		&causedByAgent,
 		&row.AuthorAgentID,
 		&row.ViewingDoc,
@@ -354,8 +359,21 @@ func scanGatewayMessage(rows pgx.Rows) (contentports.GatewayMessageRow, []byte, 
 		&replyKind,
 		&replyEvent,
 		&replyEvtRaw,
+		&replyKeyID,
 	); err != nil {
 		return contentports.GatewayMessageRow{}, nil, 0, fmt.Errorf("scan gateway message: %w", err)
+	}
+	var err error
+	if row.Message.Content, err = enc.openMessageText(threadID, "content", msgKeyID, row.Message.Content); err != nil {
+		return contentports.GatewayMessageRow{}, nil, 0, err
+	}
+	if evtRaw, err = enc.openMessageEventData(threadID, msgKeyID, evtRaw); err != nil {
+		return contentports.GatewayMessageRow{}, nil, 0, err
+	}
+	if replyID != nil {
+		if replyEvtRaw, err = enc.openMessageEventData(threadID, replyKeyID, replyEvtRaw); err != nil {
+			return contentports.GatewayMessageRow{}, nil, 0, err
+		}
 	}
 	if humanAddress {
 		row.Message.AuthorHandle = domain.FormatHumanHandle(row.Message.AuthorHandle)

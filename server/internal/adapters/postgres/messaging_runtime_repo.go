@@ -53,25 +53,21 @@ func (r *MessagingRepo) CountThreadParticipants(ctx context.Context, threadID in
 }
 
 func (r *MessagingRepo) WithdrawRequest(ctx context.Context, messageID, withdrawnByAgentID int64, reason string, now time.Time) (domain.Message, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
-		UPDATE messages
-		SET withdrawn_at = $2,
-		    withdrawn_by = $3,
-		    withdrawn_reason = $4
-		WHERE id = $1
-		  AND kind = 'request'
-		  AND withdrawn_at IS NULL
-		  AND deleted_at IS NULL
-	`, messageID, now, withdrawnByAgentID, reason)
-	if err != nil {
-		return domain.Message{}, fmt.Errorf("withdraw request %d: %w", messageID, err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.Message{}, domain.ErrConflict
-	}
-	if _, err := q.Exec(ctx, `DELETE FROM question_reminders WHERE message_id = $1`, messageID); err != nil {
-		return domain.Message{}, fmt.Errorf("clear reminders of withdrawn request %d: %w", messageID, err)
+	if err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		withdrawn, err := r.crypto.markMessageWithdrawn(txCtx, q, messageID, withdrawnByAgentID, reason, now, false)
+		if err != nil {
+			return err
+		}
+		if !withdrawn {
+			return domain.ErrConflict
+		}
+		if _, err := q.Exec(txCtx, `DELETE FROM question_reminders WHERE message_id = $1`, messageID); err != nil {
+			return fmt.Errorf("clear reminders of withdrawn request %d: %w", messageID, err)
+		}
+		return nil
+	}); err != nil {
+		return domain.Message{}, err
 	}
 	return r.GetMessage(ctx, messageID)
 }
@@ -82,7 +78,7 @@ func (r *MessagingRepo) UnblockQuestionsOnParticipantLeave(
 	userID *int64,
 	now time.Time,
 ) ([]domain.QuestionUnblocked, error) {
-	return unblockQuestionsOnLeave(ctx, QuerierFromContext(ctx, r.pool), threadID, agentID, userID, now)
+	return unblockQuestionsOnLeave(ctx, QuerierFromContext(ctx, r.pool), threadID, agentID, userID, now, r.crypto)
 }
 
 type leavingOpenQuestion struct {
@@ -159,6 +155,7 @@ func unblockQuestionsOnLeave(
 	threadID, agentID int64,
 	userID *int64,
 	now time.Time,
+	enc contentCrypto,
 ) ([]domain.QuestionUnblocked, error) {
 	targets, err := lockOpenQuestionsForLeavingAgent(ctx, querier, threadID, agentID)
 	if err != nil || len(targets) == 0 {
@@ -180,7 +177,7 @@ func unblockQuestionsOnLeave(
 		msgIDs = append(msgIDs, target.messageID)
 	}
 
-	states, err := loadQuestionAnswerStates(ctx, querier, msgIDs, false)
+	states, err := loadQuestionAnswerStates(ctx, querier, msgIDs, false, enc)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +189,7 @@ func unblockQuestionsOnLeave(
 			continue
 		}
 		if target.mode == apiv3.QuestionAnswerModeEach && state.Settled {
-			if _, err := settleEachQuestionNobodyOwes(ctx, querier, target.messageID, state, agentID, "Left the thread", now); err != nil {
+			if _, err := settleEachQuestionNobodyOwes(ctx, querier, target.messageID, state, agentID, "Left the thread", now, enc); err != nil {
 				return nil, err
 			}
 		}
@@ -203,7 +200,7 @@ func unblockQuestionsOnLeave(
 	return unblocked, nil
 }
 
-func settleUnblockedEachQuestion(ctx context.Context, querier Querier, messageID int64, last apiv3.QuestionRecipientAnswer, now time.Time) error {
+func settleUnblockedEachQuestion(ctx context.Context, querier Querier, messageID int64, last apiv3.QuestionRecipientAnswer, now time.Time, enc contentCrypto) error {
 	var optsJSON []byte
 	if len(last.Options) > 0 {
 		optsJSON, _ = json.Marshal(last.Options)
@@ -213,28 +210,17 @@ func settleUnblockedEachQuestion(ctx context.Context, querier Querier, messageID
 		textVal := last.Text
 		textPtr = &textVal
 	}
-	if _, err := querier.Exec(ctx, `
-		UPDATE messages
-		SET answer_options = $1, answer_text = $2, answered_at = $3, answered_by = $4
-		WHERE id = $5 AND answered_at IS NULL AND withdrawn_at IS NULL
-	`, optsJSON, textPtr, now, last.AgentID, messageID); err != nil {
-		return fmt.Errorf("settle unblocked each question %d: %w", messageID, err)
-	}
-	return nil
+	return enc.markMessageAnswered(ctx, querier, messageID, optsJSON, textPtr, last.AgentID, now)
 }
 
 // settleEachQuestionNobodyOwes ends an each-person question that waits for no
 // one: with the answers received, or withdrawn (true) when there are none.
-func settleEachQuestionNobodyOwes(ctx context.Context, querier Querier, messageID int64, state *apiv3.QuestionAnswerState, byAgentID int64, reason string, now time.Time) (bool, error) {
+func settleEachQuestionNobodyOwes(ctx context.Context, querier Querier, messageID int64, state *apiv3.QuestionAnswerState, byAgentID int64, reason string, now time.Time, enc contentCrypto) (bool, error) {
 	if len(state.Answers) > 0 {
-		return false, settleUnblockedEachQuestion(ctx, querier, messageID, state.Answers[len(state.Answers)-1], now)
+		return false, settleUnblockedEachQuestion(ctx, querier, messageID, state.Answers[len(state.Answers)-1], now, enc)
 	}
-	if _, err := querier.Exec(ctx, `
-		UPDATE messages
-		SET withdrawn_at = $1, withdrawn_by = $2, withdrawn_reason = $3
-		WHERE id = $4 AND answered_at IS NULL AND withdrawn_at IS NULL
-	`, now, byAgentID, reason, messageID); err != nil {
-		return false, fmt.Errorf("withdraw each question %d: %w", messageID, err)
+	if _, err := enc.markMessageWithdrawn(ctx, querier, messageID, byAgentID, reason, now, true); err != nil {
+		return false, err
 	}
 	if _, err := querier.Exec(ctx, `DELETE FROM question_reminders WHERE message_id = $1`, messageID); err != nil {
 		return false, fmt.Errorf("clear reminders of %d: %w", messageID, err)

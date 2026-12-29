@@ -4,12 +4,64 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	sessionports "odea/server/internal/ports/session"
 )
+
+type pendingInviteRow struct {
+	id             int64
+	threadID       int64
+	ownerUserID    *int64
+	teamID         *int64
+	invitedBy      *int64
+	invitedByKind  string
+	invitedByLabel string
+	includeHistory bool
+	readsFrom      int64
+	createdAt      time.Time
+}
+
+func (r *SessionRepo) insertPendingInvitationAcceptedMessage(
+	ctx context.Context,
+	querier Querier,
+	invite pendingInviteRow,
+	inviteRef string,
+	agentID, sessionID int64,
+	now time.Time,
+) (int64, error) {
+	historyNote := ""
+	if !invite.includeHistory {
+		historyNote = " (without history)"
+	}
+	sinceStr := invite.createdAt.UTC().Format("2006-01-02 15:04")
+	content := fmt.Sprintf("%s joined: invitation from %s pending since %s%s", inviteRef, invite.invitedByLabel, sinceStr, historyNote)
+	acceptedEvent := domain.PendingInviteAcceptedEvent(invite.invitedByKind, invite.invitedByLabel, inviteRef, agentID, sessionID, invite.includeHistory)
+	event, evRaw, err := domain.EncodeEventFields(acceptedEvent)
+	if err != nil {
+		return 0, fmt.Errorf("encode pending invitation accepted message for thread %d: %w", invite.threadID, err)
+	}
+	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, evRaw)
+	sealedContent, sealedEventData, contentKeyID, err := r.crypto.sealSystemMessage(invite.threadID, content, evRaw, false)
+	if err != nil {
+		return 0, err
+	}
+	var sysMsgID int64
+	if err := querier.QueryRow(ctx, `
+		INSERT INTO messages (
+			thread_id, owner_user_id, team_id, kind,
+			caused_by_agent, caused_by_session, content, event, event_data, created_at, silent, content_key_id
+		)
+		VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10, $11)
+		RETURNING id
+	`, invite.threadID, invite.ownerUserID, invite.teamID, agentID, sessionID, sealedContent, event, sealedEventData, now, silent, contentKeyID).Scan(&sysMsgID); err != nil {
+		return 0, fmt.Errorf("emit pending invitation accepted message for thread %d: %w", invite.threadID, err)
+	}
+	return sysMsgID, nil
+}
 
 var _ sessionports.SessionSupportRepository = (*SessionRepo)(nil)
 var _ sessionports.SessionCandidatesRepository = (*SessionRepo)(nil)
@@ -21,7 +73,7 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT m.id, m.kind, m.event, m.event_data,
+		SELECT m.id, m.thread_id, m.kind, m.event, m.event_data, m.content_key_id,
 		       COALESCE(a.agent_type, ''), COALESCE(a.name, ''),
 		       COALESCE(u.display_name, '')
 		FROM messages m
@@ -36,12 +88,19 @@ func (r *SessionRepo) ListGuestMessageMeta(ctx context.Context, messageIDs []int
 
 	var out []sessionports.GuestMessageMetaRow
 	for rows.Next() {
-		var row sessionports.GuestMessageMetaRow
+		var (
+			row          sessionports.GuestMessageMetaRow
+			threadID     int64
+			contentKeyID *string
+		)
 		if err := rows.Scan(
-			&row.ID, &row.Kind, &row.Event, &row.EventData,
+			&row.ID, &threadID, &row.Kind, &row.Event, &row.EventData, &contentKeyID,
 			&row.AgentType, &row.AgentName, &row.UserDisplayName,
 		); err != nil {
 			return nil, fmt.Errorf("scan guest message meta: %w", err)
+		}
+		if row.EventData, err = r.crypto.openMessageEventData(threadID, contentKeyID, row.EventData); err != nil {
+			return nil, err
 		}
 		out = append(out, row)
 	}

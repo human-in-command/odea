@@ -17,26 +17,14 @@ import (
 func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (domain.Message, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
-		summaryParam any
 		eventParam   any
-		eventData    any
 		displayParam any
-		optionsParam any
 	)
-	if m.Summary != "" {
-		summaryParam = m.Summary
-	}
 	if m.Event != "" {
 		eventParam = m.Event
 	}
-	if len(m.EventData) > 0 {
-		eventData = m.EventData
-	}
 	if m.Display != "" {
 		displayParam = m.Display
-	}
-	if len(m.Options) > 0 {
-		optionsParam = m.Options
 	}
 	var confidencesParam, stakesParam any
 	if len(m.Confidences) > 0 {
@@ -52,17 +40,31 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 
 	silent := domain.IsSilentSystemMessage(m.Kind, m.Event, m.EventData)
 	answerMode := string(m.AnswerMode.Effective())
+	sealed, err := r.crypto.sealMessageFields(messageContentInput{
+		threadID:    m.ThreadID,
+		ownerUserID: m.OwnerUserID,
+		teamID:      m.TeamID,
+		kind:        m.Kind,
+		content:     m.Content,
+		summary:     nonEmptyStringPtr(m.Summary),
+		options:     m.Options,
+		eventData:   m.EventData,
+	})
+	if err != nil {
+		return domain.Message{}, err
+	}
 	var id int64
 	// project_id copies the posting session's repository only when the domain asks
 	// for it (a card with a confidence); the session is read in the same statement.
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			author_agent, author_session, caused_by_agent, caused_by_session,
 			content, summary, reply_to, reply_to_defaulted,
 			for_agent, for_session, viewing_doc,
 			event, event_data, display, options, recommended, created_at,
-			confidences, stakes, project_id, reply_to_attachment_id, silent, answer_mode
+			confidences, stakes, project_id, reply_to_attachment_id, silent, answer_mode,
+			content_key_id, search_marks
 		)
 		VALUES (
 			$1, $2, $3, $4,
@@ -72,16 +74,18 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			$16, $17, $18, $19, $20, $21,
 			$22, $23,
 			CASE WHEN $24::boolean THEN (SELECT s.repository_id FROM sessions s WHERE s.id = $6) END,
-			$25, $26, $27
+			$25, $26, $27,
+			$28, $29
 		)
 		RETURNING id
 	`, m.ThreadID, m.OwnerUserID, m.TeamID, m.Kind,
 		m.AuthorAgent, m.AuthorSession, m.CausedByAgent, m.CausedBySession,
-		m.Content, summaryParam, m.ReplyTo, m.ReplyToDefaulted,
+		sealed.content, sealed.summary, m.ReplyTo, m.ReplyToDefaulted,
 		m.ForAgent, m.ForSession, m.ViewingDoc,
-		eventParam, eventData, displayParam, optionsParam, m.Recommended, m.CreatedAt,
+		eventParam, sealed.eventData, displayParam, sealed.options, m.Recommended, m.CreatedAt,
 		confidencesParam, stakesParam, m.ProjectFromSession,
 		m.ReplyToFile, silent, answerMode,
+		sealed.contentKeyID, sealed.searchMarks,
 	).Scan(&id)
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("insert message in thread %d: %w", m.ThreadID, err)
@@ -210,7 +214,7 @@ func (r *MessagingRepo) ListMessageFiles(ctx context.Context, messageIDs []int64
 
 func (r *MessagingRepo) GetMessage(ctx context.Context, messageID int64) (domain.Message, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return scanMessage(q.QueryRow(ctx, messageSelect+` WHERE msg.id = $1`, messageID))
+	return scanMessage(q.QueryRow(ctx, messageSelect+` WHERE msg.id = $1`, messageID), r.crypto)
 }
 
 func (r *MessagingRepo) ListMessages(ctx context.Context, filter domain.MessageFilter) ([]domain.Message, int, error) {
@@ -252,7 +256,7 @@ func (r *MessagingRepo) ListMessages(ctx context.Context, filter domain.MessageF
 
 	out := make([]domain.Message, 0)
 	for rows.Next() {
-		item, err := scanMessage(rows)
+		item, err := scanMessage(rows, r.crypto)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -304,7 +308,7 @@ func (r *MessagingRepo) ListRecentMessagesForConduct(ctx context.Context, thread
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT m.id, m.kind, m.author_agent, m.author_session,
-		       COALESCE(m.content, ''), COALESCE(m.event, ''), m.options,
+		       m.content, COALESCE(m.event, ''), m.options, m.content_key_id,
 		       EXISTS (
 		           SELECT 1
 		           FROM request_statuses rs
@@ -327,12 +331,21 @@ func (r *MessagingRepo) ListRecentMessagesForConduct(ctx context.Context, thread
 
 	out := make([]domain.ConductRecentMessage, 0, limit)
 	for rows.Next() {
-		var m domain.ConductRecentMessage
+		var (
+			m            domain.ConductRecentMessage
+			contentKeyID *string
+		)
 		if err := rows.Scan(
 			&m.ID, &m.Kind, &m.AuthorAgent, &m.AuthorSession,
-			&m.Content, &m.Event, &m.Options, &m.ForHuman, &m.CreatedAt,
+			&m.Content, &m.Event, &m.Options, &contentKeyID, &m.ForHuman, &m.CreatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan conduct recent message: %w", err)
+		}
+		if m.Content, err = r.crypto.openMessageText(threadID, "content", contentKeyID, m.Content); err != nil {
+			return nil, err
+		}
+		if m.Options, err = r.crypto.openMessageJSON(threadID, "options", contentKeyID, m.Options); err != nil {
+			return nil, err
 		}
 		out = append(out, m)
 	}

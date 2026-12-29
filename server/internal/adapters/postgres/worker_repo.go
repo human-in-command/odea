@@ -113,7 +113,7 @@ func (r *WorkerRepo) InsertSystemMessage(
 	causedByAgent, causedBySession *int64,
 	now time.Time,
 ) (int64, bool, error) {
-	return insertSystemMessage(ctx, QuerierFromContext(ctx, r.pool), threadID, content, event, eventData, causedByAgent, causedBySession, now)
+	return insertSystemMessage(ctx, QuerierFromContext(ctx, r.pool), threadID, content, event, eventData, causedByAgent, causedBySession, now, r.crypto)
 }
 
 func insertSystemMessage(
@@ -124,6 +124,7 @@ func insertSystemMessage(
 	eventData []byte,
 	causedByAgent, causedBySession *int64,
 	now time.Time,
+	enc contentCrypto,
 ) (int64, bool, error) {
 	var (
 		state       string
@@ -155,21 +156,24 @@ func insertSystemMessage(
 	if event != "" {
 		evPtr = &event
 	}
-	var dataArg any
-	if len(eventData) > 0 {
-		dataArg = eventData
-	}
-
 	silent := domain.IsSilentSystemMessage(domain.MessageKindSystem, event, eventData)
+	sealedContent, sealedEventData, contentKeyID, err := enc.sealSystemMessage(threadID, content, eventData, false)
+	if err != nil {
+		return 0, false, err
+	}
+	var dataArg any
+	if len(sealedEventData) > 0 {
+		dataArg = sealedEventData
+	}
 	var msgID int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO messages (
 			thread_id, owner_user_id, team_id, kind,
 			caused_by_agent, caused_by_session,
-			content, event, event_data, created_at, silent
-		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10)
+			content, event, event_data, created_at, silent, content_key_id
+		) VALUES ($1, $2, $3, 'system', $4, $5, $6, $7, $8, $9, $10, $11)
 		RETURNING id
-	`, threadID, ownerUserID, teamID, causedByAgent, causedBySession, content, evPtr, dataArg, now, silent).Scan(&msgID)
+	`, threadID, ownerUserID, teamID, causedByAgent, causedBySession, sealedContent, evPtr, dataArg, now, silent, contentKeyID).Scan(&msgID)
 	if err != nil {
 		return 0, false, fmt.Errorf("insert system message in thread %d: %w", threadID, err)
 	}
