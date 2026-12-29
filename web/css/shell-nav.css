@@ -139,7 +139,14 @@ main { padding: 0; }
 }
 .empty { color: var(--muted); font-size: 13.5px; padding: 18px 4px; text-align: center; }
 .error-line { color: var(--bad); font-size: 13px; margin-top: 8px; }
-.error-line .waiting-list { margin: 4px 0 6px; padding-left: 20px; }
+.error-line .waiting-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.error-line .waiting-head-text { flex: 1 1 200px; min-width: 0; }
+.error-line .waiting-list { margin: 4px 0 0; padding-left: 18px; max-height: 200px; overflow-y: auto; }
+.error-line .waiting-item { margin-bottom: 6px; min-width: 0; }
+.error-line .waiting-item:last-child { margin-bottom: 0; }
+.error-line .waiting-who { color: var(--text); font-weight: 500; overflow-wrap: anywhere; }
+.error-line .waiting-age { color: var(--muted); font-weight: 400; font-size: 12px; }
+.error-line .waiting-excerpt { color: var(--muted); font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
 .ok-line { color: var(--live); font-size: 13px; margin-top: 8px; }
 
 .st { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 12px; white-space: nowrap; }

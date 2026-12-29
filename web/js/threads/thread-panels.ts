@@ -1,10 +1,12 @@
 
 import { $, $$, api, clear, errorBox, h, navigate } from '../core/core.ts';
+import { ago } from '../core/core-dom.ts';
 import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { bindMenu, hasOpenMenu } from '../core/menu.ts';
 import { accessAction, accessBody } from './access-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { openLabel } from './one-to-one-thread-pure.ts';
+import { formatPendingRequest, type PendingRequest } from './thread-close-warning-pure.ts';
 import { orphelinesEndPropose } from '../participants/participants.ts';
 import { ic, iTakePart } from './thread-prefs.ts';
 import { agentInline, closeRail, onPhone, openRail, sheetInRail } from './thread-rail.ts';
@@ -16,7 +18,6 @@ export type MenuAction = {button: HTMLButtonElement};
 export type ActionPanel = MenuAction & {panel: HTMLElement};
 export type AccessPanel = ActionPanel & {update: (fresh: ThreadDetail) => void};
 export type ThreadRequests = import('../../../tests/front/types/api.generated.js').Apiv3ThreadRequestsResponse;
-export type PendingRequest = {request_id: number, recipients?: string[]|null};
 
 export function backButton() {
   return h('button', { class: 'thread-back', type: 'button', 'aria-label': tp('fil.back_to_threads'),
@@ -91,11 +92,19 @@ function waitingBox(pending: PendingRequest[], send: (btn: HTMLButtonElement, co
   const sameWhen = h('button', { class: 'btn danger', type: 'button', text: tp('fil.close_anyway') });
   sameWhen.addEventListener('click', () => send(sameWhen, true));
   return h('div', { class: 'error-line', role: 'alert' },
-    tn('fil.n_requests_waiting', n),
-    h('ul', { class: 'waiting-list' }, pending.map((a) => h('li', null,
-      tp('fil.request_line', { n: a.request_id, qui: (a.recipients || []).join(', ') })))),
-    h('div', { class: 'faint', text: tp('fil.close_anyway_hint') }),
-    h('div', { class: 'cmp-act' }, h('span', { class: 'pt-fill' }), sameWhen));
+    h('div', { class: 'waiting-head' },
+      h('div', { class: 'waiting-head-text' },
+        h('div', { class: 'waiting-count' }, tn('fil.n_requests_waiting', n)),
+        h('div', { class: 'faint', text: tp('fil.close_anyway_hint') })),
+      sameWhen),
+    h('ul', { class: 'waiting-list' }, pending.map((a) => {
+      const item = formatPendingRequest(a, ago);
+      return h('li', { class: 'waiting-item' },
+        h('div', { class: 'waiting-who' },
+          item.recipients,
+          item.age ? h('span', { class: 'waiting-age', text: ` · ${item.age}` }) : null),
+        item.excerpt ? h('div', { class: 'waiting-excerpt', text: item.excerpt }) : null);
+    })));
 }
 
 export function closePanel(t: ThreadDetail): ActionPanel {
