@@ -12,7 +12,7 @@ import (
 )
 
 // A panel holds a title and two texts, with a single decision: the contents follow the
-// block that opens it, and an edited content asks the decision again.
+// block that opens it, and a content the reader corrects keeps their decision.
 func TestPanelHoldsSeveralContents(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -94,7 +94,7 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 		t.Errorf("order after the moves: %s", s.order)
 	}
 
-	// decided, then a content is edited: the decision is asked again
+	// decided, then the reader corrects a content: their decision stays
 	version := func(id int64) any { return read().byID[id]["version"] }
 	send(http.MethodPost, fmt.Sprintf("/blocks/%d/status", opening.ID), map[string]any{"status": "kept", "version": version(opening.ID)}, http.StatusOK)
 	if s = read(); s.byID[opening.ID]["status"] != "kept" || s.waiting != 0 {
@@ -102,9 +102,8 @@ func TestPanelHoldsSeveralContents(t *testing.T) {
 	}
 	send(http.MethodPatch, fmt.Sprintf("/blocks/%d", second.ID), map[string]any{"content": "Second, better", "version": version(second.ID)}, http.StatusOK)
 	s = read()
-	previous, _ := s.byID[opening.ID]["previous_verdict"].(map[string]any)
-	if s.byID[opening.ID]["status"] != "to_review" || s.waiting != 1 || previous["status"] != "kept" {
-		t.Errorf("after the edit: %v, %v awaited, previous %v", s.byID[opening.ID]["status"], s.waiting, previous)
+	if s.byID[opening.ID]["status"] != "kept" || s.waiting != 0 || s.byID[opening.ID]["previous_verdict"] != nil {
+		t.Errorf("after the correction: %v, %v awaited, previous %v", s.byID[opening.ID]["status"], s.waiting, s.byID[opening.ID]["previous_verdict"])
 	}
 
 	// the contents leave and come back with the block that opens the panel
