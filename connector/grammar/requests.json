@@ -317,7 +317,7 @@
       "name": "status",
       "former": "statut",
       "family": "Requests",
-      "summary": "where I stand on a request I received",
+      "summary": "where I stand on a request I received (in_progress optional; --reply-to closes in one step)",
       "main": {
         "rank": 8,
         "keep": [
@@ -371,7 +371,7 @@
       ],
       "text_name": "text",
       "writes": true,
-      "example": "odea status 2741 done --result \"lot delivered, tests green\"",
+      "example": "odea status 2741 in_progress --eta 10  # optional ack for long tasks\nodea write 35 --reply-to 2741 <<'EOF'  # closes the request in one step\nlot delivered, tests green\nEOF\nodea status 2741 done --result \"lot delivered, tests green\"  # when closing without a reply",
       "former_aliases": [
         {
           "from": "fait",

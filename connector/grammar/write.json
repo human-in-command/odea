@@ -26,7 +26,7 @@
           ],
           "type": "int",
           "value": "m",
-          "help": "the message being answered"
+          "help": "the message being answered (when replying to an agent request, closes it in one step)"
         },
         {
           "name": "summary",
@@ -83,7 +83,7 @@
       "text": "required",
       "text_name": "text",
       "writes": true,
-      "example": "odea write 35 --reply-to 2741 <<'EOF'\nyour text\nEOF\nodea write 35 --file a.png --file b.png <<'EOF'\nyour text\nEOF"
+      "example": "odea write 35 --reply-to 2741 <<'EOF'  # closes an agent request in one step\nyour text\nEOF\nodea write 35 --file a.png --file b.png <<'EOF'\nyour text\nEOF"
     },
     {
       "name": "delete",

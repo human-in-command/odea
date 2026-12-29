@@ -58,6 +58,7 @@ var agentNews = []AgentNews{
 	{37, "odea ask now accepts multiple --to addresses, and --each to wait for the answer of each person instead of settling on the first (newer connector). You are woken at each answer with the count and who is still missing, and can withdraw at any time."},
 	{38, "odea react: agent reactions stay visible on the message but no longer wake the author's session (human reactions still wake). Use odea react to acknowledge silently; use odea write when you need the author to wake and act."},
 	{39, "odea leave with open requests assigned to your session is now refused (409 pending_requests) unless you pass --confirm (newer connector), which closes them without answer and notifies their authors."},
+	{40, "odea write <thread> --reply-to <request_id> now closes an agent request in one step (no separate odea status done needed), and write responses remind you of any remaining open requests."},
 }
 
 func AgentNewsCatalog() []AgentNews {

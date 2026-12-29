@@ -169,9 +169,9 @@ func renderWelcomeRequests(rq WelcomeRequests, cmd bool) []string {
 	}
 	lines = append(lines, fmt.Sprintf("Waiting on you (%d): %s%s", rq.Total, strings.Join(parts, " · "), more))
 	if cmd {
-		lines = append(lines, `  → odea status <id> in_progress [--eta <min>] then odea status <id> done --result "..."`)
+		lines = append(lines, `  → odea write <thread> --reply-to <id> (closes the request); long task: odea status <id> in_progress [--eta <min>]`)
 	} else {
-		lines = append(lines, `  → POST /api/v3/requests/<id>/status {"state": "in_progress", "eta_minutes"?} then {"state": "done", "result": "..."}`)
+		lines = append(lines, `  → POST /api/v3/threads/<thread>/messages {"reply_to": <id>, ...} (closes the request); long task: POST /api/v3/requests/<id>/status {"state": "in_progress", "eta_minutes"?}`)
 	}
 	return lines
 }
