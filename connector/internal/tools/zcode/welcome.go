@@ -271,20 +271,6 @@ type fallbackDeclare struct {
 	} `json:"ignored"`
 }
 
-func marshalAnyJSON(r any) ([]byte, bool) {
-	if r == nil {
-		return nil, false
-	}
-	switch v := r.(type) {
-	case json.RawMessage:
-		return v, len(v) > 0
-	case []byte:
-		return v, len(v) > 0
-	}
-	b, err := json.Marshal(r)
-	return b, err == nil
-}
-
 func decodedFromDeclareResp(resp apiv3.DeclareSessionResponse) decodedZCodeDeclare {
 	var ignored []apiv3.SessionIgnoredField
 	if resp.Ignored != nil {
@@ -307,20 +293,8 @@ func decodedFromDeclareResp(resp apiv3.DeclareSessionResponse) decodedZCodeDecla
 	}
 }
 
-func decodeDeclareSession(r any) decodedZCodeDeclare {
-	switch v := r.(type) {
-	case nil:
-		return decodedZCodeDeclare{}
-	case apiv3.DeclareSessionResponse:
-		return decodedFromDeclareResp(v)
-	case *apiv3.DeclareSessionResponse:
-		if v == nil {
-			return decodedZCodeDeclare{}
-		}
-		return decodedFromDeclareResp(*v)
-	}
-	b, ok := marshalAnyJSON(r)
-	if !ok {
+func decodeDeclareSession(b []byte) decodedZCodeDeclare {
+	if len(b) == 0 {
 		return decodedZCodeDeclare{}
 	}
 	var resp apiv3.DeclareSessionResponse
@@ -362,20 +336,8 @@ func decodeDeclareSession(r any) decodedZCodeDeclare {
 	}
 }
 
-func decodeWelcomeText(r any) string {
-	switch v := r.(type) {
-	case nil:
-		return ""
-	case apiv3.SessionWelcomeResponse:
-		return strings.TrimRight(v.Text, "\n")
-	case *apiv3.SessionWelcomeResponse:
-		if v == nil {
-			return ""
-		}
-		return strings.TrimRight(v.Text, "\n")
-	}
-	b, ok := marshalAnyJSON(r)
-	if !ok {
+func decodeWelcomeText(b []byte) string {
+	if len(b) == 0 {
 		return ""
 	}
 	var resp apiv3.SessionWelcomeResponse

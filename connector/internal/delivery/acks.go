@@ -43,10 +43,7 @@ func strPtrOrNone(s *string) string {
 	return *s
 }
 
-func decodeConnectorAcks(raw []byte, rep any) []decodedAckEntry {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodeConnectorAcks(raw []byte) []decodedAckEntry {
 	if len(raw) == 0 {
 		return nil
 	}
@@ -125,13 +122,13 @@ func (l *Deliverer) SendAcks() {
 		bySid[a.sid] = a.upTo
 		idsOf[a.sid] = a.ids
 	}
-	raw, r, err := l.callRaw("POST", "/api/v3/connector/acks", acksRequest{Acks: body}, 15*time.Second, 0)
+	raw, err := l.send("POST", "/api/v3/connector/acks", acksRequest{Acks: body}, 15*time.Second, 0)
 	if err != nil {
 		l.journal(fmt.Sprintf("acks deferred (%s)", err))
 		return
 	}
 	updated := false
-	for _, entry := range decodeConnectorAcks(raw, r) {
+	for _, entry := range decodeConnectorAcks(raw) {
 		sid := entry.sessionID
 		if !entry.taken {
 			l.journal(fmt.Sprintf("ack refused for session %s: %s (%s)", entry.idLabel, entry.code, entry.cause))

@@ -125,7 +125,7 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 	mach := fakeMachine{parents: map[int]int{999: 4242}}
 	now := 1000.0
 
-	l1 := NewDeliverer(c.call, []contract.Tool{tool1}, mach)
+	l1 := NewDeliverer(rawCall(c.call), []contract.Tool{tool1}, mach)
 	l1.File = stateFile
 	l1.Clock = func() float64 { return now }
 	if _, err := l1.serve(contract.Signal{Tool: "claude-code", SessionID: 61, WithSessionID: true, Key: "k1", PID: 4242, WithPID: true}, 999, true, false); err != nil {
@@ -152,7 +152,7 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 
 	// Restart connector on the same state file while /acks fails once more and /wait replays msg 10.
 	tool2 := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-	l2 := NewDeliverer(c.call, []contract.Tool{tool2}, mach)
+	l2 := NewDeliverer(rawCall(c.call), []contract.Tool{tool2}, mach)
 	l2.File = stateFile
 	l2.Clock = func() float64 { return now }
 	if resumed := l2.Resume(); !reflect.DeepEqual(resumed, []int64{61}) {
@@ -197,7 +197,7 @@ func TestPersistedPendingAckNonAckToolSurvivesRestartAndGuardsWait(t *testing.T)
 	mach := fakeMachine{parents: map[int]int{999: 4242}}
 	now := 1000.0
 
-	l1 := NewDeliverer(c.call, []contract.Tool{tool1}, mach)
+	l1 := NewDeliverer(rawCall(c.call), []contract.Tool{tool1}, mach)
 	l1.File = stateFile
 	l1.Clock = func() float64 { return now }
 	if _, err := l1.serve(contract.Signal{Tool: "codex", SessionID: 71, WithSessionID: true, Key: "k1", PID: 4242, WithPID: true}, 999, true, false); err != nil {
@@ -217,7 +217,7 @@ func TestPersistedPendingAckNonAckToolSurvivesRestartAndGuardsWait(t *testing.T)
 
 	// Restart while /acks still fails once and /wait still replays msg 10.
 	tool2 := &enteringAckTool{fakeTool: fakeTool{name: "codex"}, ackOnInput: false}
-	l2 := NewDeliverer(c.call, []contract.Tool{tool2}, mach)
+	l2 := NewDeliverer(rawCall(c.call), []contract.Tool{tool2}, mach)
 	l2.File = stateFile
 	l2.Clock = func() float64 { return now }
 	l2.Resume()
@@ -254,7 +254,7 @@ func TestRefusedAckAfterRestartIsDropped(t *testing.T) {
 
 	c := &persistFakeCall{ackTaken: false, ackCode: "session_ended", ackCause: "ended"}
 	tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-	l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 	l.File = stateFile
 	l.Resume()
 	l.OneTurn()
@@ -278,7 +278,7 @@ func TestIdempotentResendAfterCrashBeforePersist(t *testing.T) {
 
 	c := &persistFakeCall{ackTaken: true, pages: nil}
 	tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-	l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 	l.File = stateFile
 	l.Resume()
 	l.OneTurn()
@@ -306,7 +306,7 @@ func TestPendingAckPreservedAcrossToResumeDeferral(t *testing.T) {
 			ackTaken:    true,
 		}
 		tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-		l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+		l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 		l.File = stateFile
 
 		l.Resume()
@@ -339,7 +339,7 @@ func TestPendingAckPreservedAcrossToResumeDeferral(t *testing.T) {
 		excluded := false
 		start := func() *Deliverer {
 			tool := &enteringAckTool{fakeTool: fakeTool{name: "zcode", multi: true}, ackOnInput: true}
-			l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{parents: map[int]int{999: 4242}})
+			l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{parents: map[int]int{999: 4242}})
 			l.File = stateFile
 			l.ToolState = func(string) string {
 				if excluded {
@@ -395,7 +395,7 @@ func TestPendingAckPreservedAcrossToResumeDeferral(t *testing.T) {
 
 		c := &persistFakeCall{deliveryErr: &api.Refusal{Code: 503, ErrorName: "http_503"}, ackTaken: true}
 		tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-		l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{parents: map[int]int{999: 4242}})
+		l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{parents: map[int]int{999: 4242}})
 		l.File = stateFile
 		l.Resume()
 
@@ -422,7 +422,7 @@ func TestShutdownFlushesEnteredAndPersists(t *testing.T) {
 	tool1 := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
 	mach := fakeMachine{parents: map[int]int{999: 4242}}
 
-	l1 := NewDeliverer(c.call, []contract.Tool{tool1}, mach)
+	l1 := NewDeliverer(rawCall(c.call), []contract.Tool{tool1}, mach)
 	l1.File = stateFile
 	if _, err := l1.serve(contract.Signal{Tool: "claude-code", SessionID: 61, WithSessionID: true, Key: "k1", PID: 4242, WithPID: true}, 999, true, false); err != nil {
 		t.Fatalf("serve: %v", err)
@@ -441,7 +441,7 @@ func TestShutdownFlushesEnteredAndPersists(t *testing.T) {
 	}
 
 	tool2 := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-	l2 := NewDeliverer(c.call, []contract.Tool{tool2}, mach)
+	l2 := NewDeliverer(rawCall(c.call), []contract.Tool{tool2}, mach)
 	l2.File = stateFile
 	l2.Resume()
 	l2.OneTurn()
@@ -459,7 +459,7 @@ func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 		}
 		c := &persistFakeCall{ackTaken: true}
 		tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-		l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+		l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 		l.File = stateFile
 		if resumed := l.Resume(); !reflect.DeepEqual(resumed, []int64{61}) {
 			t.Fatalf("Resume = %v", resumed)
@@ -478,7 +478,7 @@ func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 		}
 		c := &persistFakeCall{ackTaken: true}
 		tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-		l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+		l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 		l.File = stateFile
 		if resumed := l.Resume(); !reflect.DeepEqual(resumed, []int64{61}) {
 			t.Fatalf("Resume = %v", resumed)
@@ -513,7 +513,7 @@ func TestOlderStateMigrationAndCorruptPendingAcks(t *testing.T) {
 			}
 			c := &persistFakeCall{ackTaken: true}
 			tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
-			l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+			l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 			l.File = stateFile
 			if resumed := l.Resume(); !reflect.DeepEqual(resumed, []int64{61}) {
 				t.Fatalf("Resume = %v", resumed)
@@ -542,7 +542,7 @@ func TestSessionIDChangeClearsOldReceipts(t *testing.T) {
 	c := &persistFakeCall{ackTaken: true}
 	tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
 	mach := fakeMachine{parents: map[int]int{999: 4242}}
-	l := NewDeliverer(c.call, []contract.Tool{tool}, mach)
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, mach)
 	l.File = stateFile
 
 	if _, err := l.serve(contract.Signal{Tool: "claude-code", SessionID: 61, WithSessionID: true, Key: "k1", PID: 4242, WithPID: true}, 999, true, false); err != nil {
@@ -578,7 +578,7 @@ func TestPartialAcksResponseAndConcurrentCollectEntries(t *testing.T) {
 		c := &persistFakeCall{ackTaken: true, omitAckSids: map[int64]bool{62: true}}
 		tool := &enteringAckTool{fakeTool: fakeTool{name: "zcode", multi: true}, ackOnInput: true}
 		mach := fakeMachine{parents: map[int]int{999: 4242}}
-		l := NewDeliverer(c.call, []contract.Tool{tool}, mach)
+		l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, mach)
 		l.File = stateFile
 
 		for _, sid := range []int64{61, 62} {
@@ -617,7 +617,7 @@ func TestPartialAcksResponseAndConcurrentCollectEntries(t *testing.T) {
 		c := &persistFakeCall{ackTaken: true}
 		tool := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
 		mach := fakeMachine{parents: map[int]int{999: 4242}}
-		l := NewDeliverer(c.call, []contract.Tool{tool}, mach)
+		l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, mach)
 		l.File = stateFile
 
 		if _, err := l.serve(contract.Signal{Tool: "claude-code", SessionID: 61, WithSessionID: true, Key: "k1", PID: 4242, WithPID: true}, 999, true, false); err != nil {

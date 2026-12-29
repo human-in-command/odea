@@ -92,9 +92,7 @@ type permissionPutBody struct {
 // Permissions: the state of the long "permission" command.
 type Permissions struct {
 	// Call: a call to Odea with the machine's token.
-	Call func(method, path string, body any, timeout time.Duration) (any, error)
-	// CallRaw: like Call, also returning the raw HTTP response bytes.
-	CallRaw func(method, path string, body any, timeout time.Duration) ([]byte, any, error)
+	Call func(method, path string, body any, timeout time.Duration) (json.RawMessage, error)
 	// Identifier: the Odea session (number, agent type) of process `pid`
 	// (ancestry is authoritative, as for any `odea` command).
 	Identifier func(pid int, aPID bool) (int64, string, error)
@@ -143,15 +141,11 @@ func refusalCode(err error) (int, string) {
 	return 0, ""
 }
 
-func (p *Permissions) callRaw(method, path string, body any, timeout time.Duration) ([]byte, any, error) {
-	if p.CallRaw != nil {
-		return p.CallRaw(method, path, body, timeout)
+func (p *Permissions) send(method, path string, body any, timeout time.Duration) (json.RawMessage, error) {
+	if p.Call == nil {
+		return nil, fmt.Errorf("permissions call handler is nil")
 	}
-	if p.Call != nil {
-		v, err := p.Call(method, path, body, timeout)
-		return nil, v, err
-	}
-	return nil, nil, fmt.Errorf("permissions call handler is nil")
+	return p.Call(method, path, body, timeout)
 }
 
 func decodePutPermissionResponse(raw []byte) (apiv3.PutPermissionResponse, bool) {
@@ -165,8 +159,8 @@ func decodePutPermissionResponse(raw []byte) (apiv3.PutPermissionResponse, bool)
 	return resp, true
 }
 
-func decodePermissionAnswerResponse(raw []byte, rep any) (apiv3.PermissionRequestState, *PermissionAnswerFields) {
-	payload := marshalRawFallback(raw, rep)
+func decodePermissionAnswerResponse(raw []byte) (apiv3.PermissionRequestState, *PermissionAnswerFields) {
+	payload := raw
 	if len(payload) == 0 {
 		return "", nil
 	}
@@ -270,7 +264,7 @@ func (p *Permissions) handle(req PermissionRequest, pid int, aPID bool, c net.Co
 		Since:          rawOrNull(sig.Since),
 		ExpiresOn:      rawOrNull(sig.ExpiresOn),
 	}
-	if raw, _, err := p.callRaw("PUT", "/api/v3/connector/permissions", body, permissionPUTTimeout); err != nil {
+	if raw, err := p.send("PUT", "/api/v3/connector/permissions", body, permissionPUTTimeout); err != nil {
 		if code, e := refusalCode(err); code == 403 && e == "permission_answers_disabled" {
 			p.mu.Lock()
 			p.truncated = p.now().Add(cutPermissionTTL)
@@ -286,8 +280,8 @@ func (p *Permissions) handle(req PermissionRequest, pid int, aPID bool, c net.Co
 	return p.waitForAnswer(did, deadline, c)
 }
 
-func (p *Permissions) interpretPermissionAnswer(did string, raw []byte, v any) (*PermissionReply, bool) {
-	state, ans := decodePermissionAnswerResponse(raw, v)
+func (p *Permissions) interpretPermissionAnswer(did string, raw []byte) (*PermissionReply, bool) {
+	state, ans := decodePermissionAnswerResponse(raw)
 	switch state {
 	case apiv3.PermissionRequestStateOpen:
 		return nil, false
@@ -309,13 +303,12 @@ func (p *Permissions) waitForAnswer(did string, deadline time.Time, c net.Conn) 
 	go func() { _, _ = io.Copy(io.Discard, c); close(partie) }()
 	path := "/api/v3/connector/permissions/" + url.PathEscape(did)
 	remove := func(reason string) {
-		if _, _, err := p.callRaw("DELETE", path+"?reason="+reason, nil, permissionPUTTimeout); err != nil {
+		if _, err := p.send("DELETE", path+"?reason="+reason, nil, permissionPUTTimeout); err != nil {
 			p.journal(fmt.Sprintf("permission %s: withdrawal (%s) not reported to Odea: %v", did, reason, err))
 		}
 	}
 	type res struct {
 		raw []byte
-		v   any
 		err error
 	}
 	for {
@@ -328,8 +321,8 @@ func (p *Permissions) waitForAnswer(did string, deadline time.Time, c net.Conn) 
 		decided := min(PermissionDecided, rest)
 		ch := make(chan res, 1)
 		go func(t time.Duration) {
-			raw, v, err := p.callRaw("GET", fmt.Sprintf("%s/answer?wait=%d", path, int(t.Seconds())), nil, t+10*time.Second)
-			ch <- res{raw, v, err}
+			raw, err := p.send("GET", fmt.Sprintf("%s/answer?wait=%d", path, int(t.Seconds())), nil, t+10*time.Second)
+			ch <- res{raw, err}
 		}(decided)
 		select {
 		case <-partie:
@@ -349,7 +342,7 @@ func (p *Permissions) waitForAnswer(did string, deadline time.Time, c net.Conn) 
 				}
 				continue
 			}
-			if reply, done := p.interpretPermissionAnswer(did, r.raw, r.v); done {
+			if reply, done := p.interpretPermissionAnswer(did, r.raw); done {
 				return reply
 			}
 		}

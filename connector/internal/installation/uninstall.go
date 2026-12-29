@@ -148,7 +148,7 @@ func detachSessions(c state.Paths) []string {
 				cl.SessionSecret = apiv3.SessionSecret(entry.Current.Reveal())
 			}
 		}
-		_, err := cl.Do("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
+		_, err := cl.Raw("DELETE", fmt.Sprintf("/api/v3/sessions/%d", s.SessionID),
 			struct {
 				Reason string `json:"reason"`
 			}{Reason: "machine uninstalled (odea uninstall)"}, fmt.Sprint(s.SessionID))

@@ -19,34 +19,8 @@ func isJSONObjectRaw(raw json.RawMessage) bool {
 	return len(trimmed) > 0 && trimmed[0] == '{'
 }
 
-func orElseRaw(raw any) any {
-	if raw == nil {
-		return json.RawMessage("{}")
-	}
-	if b, ok := raw.(bool); ok && !b {
-		return json.RawMessage("{}")
-	}
-	return raw
-}
-
-func (g *Operations) getRuntime(path string, dst any) (any, error) {
-	r, err := g.call("GET", path, nil)
-	if err != nil {
-		return nil, err
-	}
-	if isFalsyJSONRaw(rawBytesOf(r)) {
-		if dst != nil {
-			_ = decodeRawJSON(json.RawMessage("{}"), dst)
-		}
-		return json.RawMessage("{}"), nil
-	}
-	if r != nil && !isJSONObjectRaw(rawBytesOf(r)) {
-		return nil, &OperationError{"AttributeError"}
-	}
-	if dst != nil {
-		_ = decodeRawJSON(rawBytesOf(r), dst)
-	}
-	return orElseRaw(r), nil
+func (g *Operations) getRuntime(path string, dst any) (json.RawMessage, error) {
+	return g.sendRuntime("GET", path, nil, dst)
 }
 
 func isFalsyJSONRaw(raw json.RawMessage) bool {

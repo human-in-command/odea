@@ -124,17 +124,12 @@ func normalizeStatusFlag(raw string) string {
 	}
 }
 
-func (g *Operations) projectReply(method, path string, body any) (json.RawMessage, error) {
-	_, answer, err := answeredRuntime[struct{}](g, method, path, body)
-	return answer, err
-}
-
 func (g *Operations) resolveRepo(target string) (*apiv3.ProjectView, *orderedMap[json.RawMessage], json.RawMessage, error) {
 	path := "/api/v3/projects/by-name?name=" + url.QueryEscape(target)
 	if _, convErr := strconv.Atoi(target); convErr == nil {
 		path = "/api/v3/projects/" + target
 	}
-	raw, err := g.projectReply("GET", path, nil)
+	raw, err := g.sendRuntime("GET", path, nil, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -206,7 +201,7 @@ func (g *Operations) reposList(query, status string) (Output, error) {
 	if st := normalizeStatusFlag(status); st != "" {
 		params = append(params, Param{"status", st})
 	}
-	raw, err := g.projectReply("GET", "/api/v3/projects"+Q(params...), nil)
+	raw, err := g.sendRuntime("GET", "/api/v3/projects"+Q(params...), nil, nil)
 	if err != nil {
 		return Output{}, err
 	}

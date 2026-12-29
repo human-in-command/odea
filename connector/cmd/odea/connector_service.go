@@ -131,7 +131,7 @@ func newUsageCollector(c *connector.Connector) *cmdusage.Collector {
 				Uses:      t.Uses,
 			}
 		}
-		raw, _, err := c.CallRaw("POST", "/api/v3/connector/usage", usageTotalsBody{Totals: list}, 10*time.Second, 0)
+		raw, err := c.CallRaw("POST", "/api/v3/connector/usage", usageTotalsBody{Totals: list}, 10*time.Second, 0)
 		if err != nil {
 			return err
 		}
@@ -334,7 +334,7 @@ func serveLocal(service *operations.Service, c *connector.Connector, g *grammar.
 	// (internal/connector/permissions.go). The session: that of the hook
 	// shim's ancestry.
 	permissions := &connector.Permissions{
-		CallRaw: func(m, ch string, body any, d time.Duration) ([]byte, any, error) {
+		Call: func(m, ch string, body any, d time.Duration) (json.RawMessage, error) {
 			return c.CallRaw(m, ch, body, d, 0)
 		},
 		Identifier: func(pid int, aPID bool) (int64, string, error) {
@@ -551,11 +551,8 @@ func quietOutage() float64 {
 // is ~/.odea/etat/livraisons.json (0600), messaging tokens included (on
 // disk, purged when the session dies).
 func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, ch state.Paths, log func(string)) (*delivery.Deliverer, *delivery.Welcome, *delivery.Watches) {
-	call := func(m, ch string, body any, d time.Duration, s int64) (any, error) {
-		return c.AgentCall(delivery.Agent, m, ch, body, d, s)
-	}
-	callRaw := func(m, ch string, body any, d time.Duration, s int64) ([]byte, any, error) {
-		return c.AgentCallRaw(delivery.Agent, m, ch, body, d, s)
+	call := func(m, ch string, body any, d time.Duration, s int64) (json.RawMessage, error) {
+		return c.AgentAnswer(delivery.Agent, m, ch, body, d, s)
 	}
 	watches := &delivery.Watches{}
 	var l *delivery.Deliverer
@@ -563,7 +560,6 @@ func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, ch stat
 		log("delivery disabled (\"livraison\": false): no push, sessions read their threads")
 	} else {
 		l = delivery.NewDeliverer(call, c.Tools, c.Machine)
-		l.CallRaw = callRaw
 		l.ToolState, l.Journal, l.QuietOutageS, l.WatchUp = c.ToolState, log, quietOutage(), watches.Up
 		l.OnActivity = c.WakeSessions
 		if ch.Deliveries != "" {
@@ -571,7 +567,6 @@ func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, ch stat
 		}
 	}
 	a := delivery.NewWelcome(call, c.Machine, l)
-	a.CallRaw = callRaw
 	a.Tools = c.Tools
 	a.Project = c.DeclaredProjectRoot
 	a.ToolState, a.Journal, a.URL = c.ToolState, log, c.URL

@@ -9,7 +9,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func withMemorySessionsResponse(t *testing.T, raw string, fn func(*Connector)) {
@@ -150,11 +149,7 @@ func TestReadSessionsTolerance(t *testing.T) {
 			})
 
 			if tc.wantKey != "" {
-				parsed, err := pyjson.Load([]byte(tc.raw))
-				if err != nil {
-					t.Fatalf("pyjson.Load: %v", err)
-				}
-				gotID, gotOK := sessionIDOfKey(servedSessions([]byte(tc.raw), parsed), tc.wantKey)
+				gotID, gotOK := sessionIDOfKey(servedSessions([]byte(tc.raw)), tc.wantKey)
 				if gotOK != tc.wantFound || gotID != tc.wantID {
 					t.Fatalf("sessionIDOfKey(%q) = (%d, %v), want (%d, %v)",
 						tc.wantKey, gotID, gotOK, tc.wantID, tc.wantFound)

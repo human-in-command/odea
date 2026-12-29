@@ -40,7 +40,7 @@ func (a *Welcome) Retry() []int64 {
 			case errors.As(err, &rf):
 				a.journal(fmt.Sprintf("pending declaration refused (%s…: %s)", contract.Prefix(x.sig.Key, 8), rf.ErrorName))
 			case err == nil:
-				dec := decodeDeclareSession(nil, r)
+				dec := decodeDeclareSession(r)
 				if dec.hasSID {
 					_, lines := a.Deliver(x.sig, dec.sid, dec.name, x.repo, dec.wake, 0, false, true)
 					a.journal(fmt.Sprintf("session %d declared on Odea reconnect; %s", dec.sid, strings.Join(lines, " ")))

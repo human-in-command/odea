@@ -129,10 +129,7 @@ func (l *Deliverer) AnnounceWaits() {
 	}
 }
 
-func decodePendingLineID(raw []byte, rep any) (int64, bool) {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodePendingLineID(raw []byte) (int64, bool) {
 	if len(raw) == 0 {
 		return 0, false
 	}
@@ -150,13 +147,13 @@ func decodePendingLineID(raw []byte, rep any) (int64, bool) {
 }
 
 func (l *Deliverer) announce(s *Served, thread string, ids []int64, since time.Time) {
-	raw, r, err := l.callRaw("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s.SessionID),
+	raw, err := l.send("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending", s.SessionID),
 		pendingLineRequest{MessageIDs: ids, Since: since.UTC().Format(time.RFC3339)}, 15*time.Second, 0)
 	if err != nil {
 		l.journal(fmt.Sprintf("⏳ line for session %d (thread %s) refused: %s", s.SessionID, thread, err))
 		return
 	}
-	line, ok := decodePendingLineID(raw, r)
+	line, ok := decodePendingLineID(raw)
 	if !ok || line == 0 {
 		return // closed thread: nothing written
 	}

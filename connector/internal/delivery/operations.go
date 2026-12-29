@@ -26,10 +26,7 @@ type decodedDeclareSession struct {
 	secretOutcome apiv3.SessionSecretOutcome
 }
 
-func decodeDeclareSession(raw []byte, rep any) decodedDeclareSession {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodeDeclareSession(raw []byte) decodedDeclareSession {
 	if len(raw) == 0 {
 		return decodedDeclareSession{}
 	}
@@ -183,7 +180,7 @@ func (a *Welcome) startTyped(raw any, peerPID int, aPID bool) startReply {
 		return startReply{fields: fields}
 	}
 	repo := machine.EffectiveRepository(sig.Cwd, sig.Repository, a.projectRoot)
-	rawDecl, r, err := a.declareRaw(*sig, repo)
+	rawDecl, err := a.declareRaw(*sig, repo)
 	if err != nil {
 		var inj *api.Unreachable
 		var rf *api.Refusal
@@ -215,7 +212,7 @@ func (a *Welcome) startTyped(raw any, peerPID int, aPID bool) startReply {
 			{"code", 0}, {"served", false}, {"output", fmt.Sprintf("Odea — connector error (%T).", err)},
 		}}
 	}
-	dec := decodeDeclareSession(rawDecl, r)
+	dec := decodeDeclareSession(rawDecl)
 	if !dec.hasSID {
 		return startReply{fields: []startField{
 			{"code", 0}, {"served", false}, {"output", "Odea — unexpected response from Odea on declaration."},
@@ -303,14 +300,13 @@ func (a *Welcome) Start(raw any, peerPID int, aPID bool) json.RawMessage {
 }
 
 // Declare: `POST /api/v3/sessions` with the machine's token.
-func (a *Welcome) Declare(sig contract.Signal, repo string) (any, error) {
-	_, r, err := a.declareRaw(sig, repo)
-	return r, err
+func (a *Welcome) Declare(sig contract.Signal, repo string) (json.RawMessage, error) {
+	return a.declareRaw(sig, repo)
 }
 
-func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, error) {
+func (a *Welcome) declareRaw(sig contract.Signal, repo string) (json.RawMessage, error) {
 	if repo == "" {
-		return nil, nil, api.NewRefusal(409, map[string]any{"error": "outside_project",
+		return nil, api.NewRefusal(409, map[string]any{"error": "outside_project",
 			"why":        "this folder is not inside a project approved on this machine",
 			"what_to_do": "approve the folder in the Machines view (odea install --review), then start the session again"})
 	}
@@ -338,19 +334,10 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, err
 		}
 	}
 	body := DeclarationBody(sig, repo, sy, a.tool(sig.Tool))
-	prepared := false
-	if a.Secrets != nil && !a.onTrial() && sig.Tool != "" && sig.Key != "" && a.canProtectTool(sig.Tool) {
-		pair, err := a.Secrets.Prepare(sig.Tool, sig.Key)
-		if err != nil {
-			a.journal(fmt.Sprintf("session secrets: prepare skipped (%v)", err))
-		} else {
-			body = body.WithSecrets(pair)
-			prepared = true
-		}
-	}
-	raw, r, err := a.callRaw("POST", "/api/v3/sessions", body, 10*time.Second, 0)
+	body, prepared := a.withPreparedSecrets(body, sig)
+	raw, err := a.send("POST", "/api/v3/sessions", body, 10*time.Second, 0)
 	if err == nil {
-		dec := decodeDeclareSession(raw, r)
+		dec := decodeDeclareSession(raw)
 		if prepared && dec.hasSID && dec.sid > 0 {
 			a.settleDeclarationSecret(sig.Tool, sig.Key, dec.sid, dec.secretOutcome)
 		}
@@ -361,7 +348,19 @@ func (a *Welcome) declareRaw(sig contract.Signal, repo string) ([]byte, any, err
 			a.OnDeclaration()
 		}
 	}
-	return raw, r, err
+	return raw, err
+}
+
+func (a *Welcome) withPreparedSecrets(body DeclarationPayload, sig contract.Signal) (DeclarationPayload, bool) {
+	if a.Secrets == nil || a.onTrial() || sig.Tool == "" || sig.Key == "" || !a.canProtectTool(sig.Tool) {
+		return body, false
+	}
+	pair, err := a.Secrets.Prepare(sig.Tool, sig.Key)
+	if err != nil {
+		a.journal(fmt.Sprintf("session secrets: prepare skipped (%v)", err))
+		return body, false
+	}
+	return body.WithSecrets(pair), true
 }
 
 func (a *Welcome) canProtectTool(tool string) bool {
@@ -431,11 +430,11 @@ func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wak
 func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error) {
 	var d contract.Declared
 	repo := machine.EffectiveRepository(sig.Cwd, sig.Repository, a.projectRoot)
-	rawDecl, r, err := a.declareRaw(sig, repo)
+	rawDecl, err := a.declareRaw(sig, repo)
 	if err != nil {
 		return d, err
 	}
-	dec := decodeDeclareSession(rawDecl, r)
+	dec := decodeDeclareSession(rawDecl)
 	if !dec.hasSID || dec.sid <= 0 {
 		return d, fmt.Errorf("unexpected response from Odea on declaration")
 	}

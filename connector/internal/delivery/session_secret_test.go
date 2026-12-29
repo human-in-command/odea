@@ -61,7 +61,7 @@ func TestDeclarationPreparesConfirmsAdoptedAndChainsPrevious(t *testing.T) {
 	var nextSID int64 = 61
 	var sawPendingOnDisk bool
 
-	a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+	a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 		p := decodePayload(t, body)
 		sent = append(sent, p)
 		e, ok, err := store.ByKey("claude-code", "conv-1")
@@ -75,7 +75,7 @@ func TestDeclarationPreparesConfirmsAdoptedAndChainsPrevious(t *testing.T) {
 			"code":                   "dalor",
 			"session_secret_outcome": string(apiv3.SessionSecretAdopted),
 		}, nil
-	}, fakeMachine{}, nil)
+	}), fakeMachine{}, nil)
 	a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 	a.Secrets = store
 
@@ -111,7 +111,7 @@ func TestDeclarationLostResponseThenRetrySendsSamePairForAdoptedAndKept(t *testi
 		store, _ := newTestSecretStore(t)
 		var sent []DeclarationPayload
 		failFirst := true
-		a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 			sent = append(sent, decodePayload(t, body))
 			if failFirst {
 				failFirst = false
@@ -121,7 +121,7 @@ func TestDeclarationLostResponseThenRetrySendsSamePairForAdoptedAndKept(t *testi
 				"session_id":             71,
 				"session_secret_outcome": string(apiv3.SessionSecretAdopted),
 			}, nil
-		}, fakeMachine{}, nil)
+		}), fakeMachine{}, nil)
 		a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 		a.Secrets = store
 
@@ -149,7 +149,7 @@ func TestDeclarationLostResponseThenRetrySendsSamePairForAdoptedAndKept(t *testi
 		}
 		var sent []DeclarationPayload
 		failFirst := true
-		a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 			sent = append(sent, decodePayload(t, body))
 			if failFirst {
 				failFirst = false
@@ -159,7 +159,7 @@ func TestDeclarationLostResponseThenRetrySendsSamePairForAdoptedAndKept(t *testi
 				"session_id":             80,
 				"session_secret_outcome": string(apiv3.SessionSecretKept),
 			}, nil
-		}, fakeMachine{}, nil)
+		}), fakeMachine{}, nil)
 		a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 		a.Secrets = store
 
@@ -192,13 +192,13 @@ func TestDeclarationOlderServerLeavesSessionUnprotected(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store, _ := newTestSecretStore(t)
-			a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+			a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 				resp := map[string]any{"session_id": 91}
 				if tc.outcome != "" {
 					resp["session_secret_outcome"] = tc.outcome
 				}
 				return resp, nil
-			}, fakeMachine{}, nil)
+			}), fakeMachine{}, nil)
 			a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 			a.Secrets = store
 
@@ -221,13 +221,13 @@ func TestDeclarationDuringUpdateTrialProtectsNothing(t *testing.T) {
 	store, _ := newTestSecretStore(t)
 	onTrial := true
 	var sent []DeclarationPayload
-	a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+	a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 		sent = append(sent, decodePayload(t, body))
 		return map[string]any{
 			"session_id":             101,
 			"session_secret_outcome": string(apiv3.SessionSecretNone),
 		}, nil
-	}, fakeMachine{}, nil)
+	}), fakeMachine{}, nil)
 	a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 	a.Secrets = store
 	a.UpdateOnTrial = func() bool { return onTrial }
@@ -260,10 +260,10 @@ func TestDeclarationUnreadableSecretsFileContinuesAndLogsWithoutSecret(t *testin
 	}
 	var logs []string
 	var got DeclarationPayload
-	a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+	a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 		got = decodePayload(t, body)
 		return map[string]any{"session_id": 111}, nil
-	}, fakeMachine{}, nil)
+	}), fakeMachine{}, nil)
 	a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 	a.Secrets = store
 	a.Journal = func(m string) { logs = append(logs, m) }
@@ -312,7 +312,7 @@ func TestStartEnvIncludesSessionProofWhenPresentAndOmitsWhenAbsent(t *testing.T)
 		t.Run(tc.name, func(t *testing.T) {
 			store, _ := newTestSecretStore(t)
 			var logs []string
-			a := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+			a := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 				if strings.HasSuffix(path, "/welcome") {
 					return map[string]any{"text": "Welcome"}, nil
 				}
@@ -321,7 +321,7 @@ func TestStartEnvIncludesSessionProofWhenPresentAndOmitsWhenAbsent(t *testing.T)
 					"code":                   "dalor",
 					"session_secret_outcome": tc.outcome,
 				}, nil
-			}, fakeMachine{parents: map[int]int{999: 4242}}, nil)
+			}), fakeMachine{parents: map[int]int{999: 4242}}, nil)
 			a.Tools = []contract.Tool{&fakeTool{name: "claude-code"}}
 			a.Root = func(string) string { return "/srv/app" }
 			a.Journal = func(m string) { logs = append(logs, m) }
@@ -384,7 +384,7 @@ func (o *shellLinkTestTool) ShellLink() contract.ShellLink { return o.link }
 func TestShellLinkControlsSessionProofAndSecretPreparation(t *testing.T) {
 	t.Run("tool_variable_omits_start_env_proof", func(t *testing.T) {
 		store, _ := newTestSecretStore(t)
-		welcome := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		welcome := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 			if strings.HasSuffix(path, "/welcome") {
 				return map[string]any{"text": "Welcome"}, nil
 			}
@@ -393,7 +393,7 @@ func TestShellLinkControlsSessionProofAndSecretPreparation(t *testing.T) {
 				"code":                   "dalor",
 				"session_secret_outcome": string(apiv3.SessionSecretAdopted),
 			}, nil
-		}, fakeMachine{parents: map[int]int{999: 4242}}, nil)
+		}), fakeMachine{parents: map[int]int{999: 4242}}, nil)
 		welcome.Tools = []contract.Tool{&shellLinkTestTool{fakeTool: fakeTool{name: "codex"}, link: contract.ShellLinkToolVariable}}
 		welcome.Root = func(string) string { return "/srv/app" }
 		welcome.Secrets = store
@@ -415,10 +415,10 @@ func TestShellLinkControlsSessionProofAndSecretPreparation(t *testing.T) {
 	t.Run("none_skips_secret_preparation", func(t *testing.T) {
 		store, _ := newTestSecretStore(t)
 		var sent []DeclarationPayload
-		welcome := NewWelcome(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
+		welcome := NewWelcome(rawCall(func(m, path string, body any, _ time.Duration, _ int64) (any, error) {
 			sent = append(sent, decodePayload(t, body))
 			return map[string]any{"session_id": 62, "session_secret_outcome": string(apiv3.SessionSecretNone)}, nil
-		}, fakeMachine{}, nil)
+		}), fakeMachine{}, nil)
 		welcome.Tools = []contract.Tool{&shellLinkTestTool{fakeTool: fakeTool{name: "cursor-ide"}, link: contract.ShellLinkNone}}
 		welcome.Secrets = store
 

@@ -13,7 +13,6 @@ import (
 
 	"odea/connector/internal/grammar"
 	"odea/connector/internal/local"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -125,33 +124,15 @@ type OperationError struct{ Type string }
 
 func (e *OperationError) Error() string { return e.Type }
 
-func (g *Operations) sendRuntime(method, path string, body any, dst any) (any, error) {
-	if body != nil {
-		if _, ok := body.(*pyjson.Object); !ok {
-			if rawBody, mErr := json.Marshal(body); mErr == nil {
-				if loaded, lErr := pyjson.Load(rawBody); lErr == nil {
-					body = loaded
-				}
-			}
-		}
-	}
-	r, err := g.call(method, path, body)
+func (g *Operations) sendRuntime(method, path string, body any, dst any) (json.RawMessage, error) {
+	_, answer, err := answeredRuntime[struct{}](g, method, path, body)
 	if err != nil {
 		return nil, err
 	}
-	if isFalsyJSONRaw(rawBytesOf(r)) {
-		if dst != nil {
-			_ = decodeRawJSON(json.RawMessage("{}"), dst)
-		}
-		return json.RawMessage("{}"), nil
-	}
-	if r != nil && !isJSONObjectRaw(rawBytesOf(r)) {
-		return nil, &OperationError{"AttributeError"}
-	}
 	if dst != nil {
-		_ = decodeRawJSON(rawBytesOf(r), dst)
+		_ = decodeRawJSON(answer, dst)
 	}
-	return orElseRaw(r), nil
+	return answer, nil
 }
 
 func usage(why, what string) error {

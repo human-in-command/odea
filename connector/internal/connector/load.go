@@ -79,7 +79,7 @@ func (o *loadOutbox) send(now time.Time) {
 func (c *Connector) LoadLoop() {
 	sampler := &load.Sampler{Reader: load.SystemReader(), Log: c.Journal}
 	outbox := &loadOutbox{log: c.Journal, put: func(batch apiv3.MachineLoadBatchRequest) error {
-		_, _, err := c.CallRaw("PUT", loadRoute, batch, loadSendTimeout, 0)
+		_, err := c.CallRaw("PUT", loadRoute, batch, loadSendTimeout, 0)
 		return err
 	}}
 	for {

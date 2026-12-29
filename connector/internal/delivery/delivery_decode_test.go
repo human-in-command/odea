@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"io"
 	"net/http"
 	"reflect"
@@ -16,7 +17,7 @@ type memoryRoundTripper func(*http.Request) (*http.Response, error)
 
 func (f memoryRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func withMemoryDeliveryCallRaw(t *testing.T, handler func(*http.Request) (int, string)) CallRaw {
+func withMemoryDeliveryCall(t *testing.T, handler func(*http.Request) (int, string)) Call {
 	t.Helper()
 	before := api.Transport
 	api.Transport = &http.Transport{}
@@ -31,13 +32,13 @@ func withMemoryDeliveryCallRaw(t *testing.T, handler func(*http.Request) (int, s
 	}))
 	cl := api.New("memory://odea.invalid", "tok")
 	cl.Ordered = true
-	return func(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
+	return func(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
 		cl.Timeout = timeout
 		sess := ""
 		if session != 0 {
 			sess = "61"
 		}
-		return cl.DoRaw(method, path, body, sess)
+		return cl.Raw(method, path, body, sess)
 	}
 }
 
@@ -267,24 +268,11 @@ func TestDecodeConnectorWaitTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed := decodeTestAny(t, tc.raw)
-			newRej, newPages := decodeConnectorWait([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newRej, tc.wantRej) {
-				t.Fatalf("rejections with parsed mismatch:\n got: %#v\nwant: %#v", newRej, tc.wantRej)
+			rejected, pages := decodeConnectorWait([]byte(tc.raw))
+			if !reflect.DeepEqual(rejected, tc.wantRej) {
+				t.Fatalf("rejections mismatch:\n got: %#v\nwant: %#v", rejected, tc.wantRej)
 			}
-			assertWaitPagesParity(t, "pages with parsed", newPages, tc.wantPages)
-
-			rawOnlyRej, rawOnlyPages := decodeConnectorWait([]byte(tc.raw), nil)
-			if !reflect.DeepEqual(rawOnlyRej, tc.wantRej) {
-				t.Fatalf("rejections raw-only mismatch:\n got: %#v\nwant: %#v", rawOnlyRej, tc.wantRej)
-			}
-			assertWaitPagesParity(t, "pages raw-only", rawOnlyPages, tc.wantPages)
-
-			parsedOnlyRej, parsedOnlyPages := decodeConnectorWait(nil, parsed)
-			if !reflect.DeepEqual(parsedOnlyRej, tc.wantRej) {
-				t.Fatalf("rejections parsed-only mismatch:\n got: %#v\nwant: %#v", parsedOnlyRej, tc.wantRej)
-			}
-			assertWaitPagesParity(t, "pages parsed-only", parsedOnlyPages, tc.wantPages)
+			assertWaitPagesParity(t, "pages", pages, tc.wantPages)
 		})
 	}
 }
@@ -333,12 +321,8 @@ func TestDecodeConnectorAcksTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed := decodeTestAny(t, tc.raw)
-			if got := decodeConnectorAcks([]byte(tc.raw), parsed); !reflect.DeepEqual(got, tc.want) {
+			if got := decodeConnectorAcks([]byte(tc.raw)); !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("acks mismatch:\n got: %#v\nwant: %#v", got, tc.want)
-			}
-			if got := decodeConnectorAcks(nil, parsed); !reflect.DeepEqual(got, tc.want) {
-				t.Fatalf("acks parsed-only mismatch:\n got: %#v\nwant: %#v", got, tc.want)
 			}
 		})
 	}
@@ -358,12 +342,8 @@ func TestDecodeClaimAndPendingTolerance(t *testing.T) {
 	}
 	for _, tc := range claimCases {
 		t.Run("claim_"+tc.name, func(t *testing.T) {
-			parsed := decodeTestAny(t, tc.raw)
-			if got := decodeClaimDeliverer([]byte(tc.raw), parsed); got != tc.want {
+			if got := decodeClaimDeliverer([]byte(tc.raw)); got != tc.want {
 				t.Fatalf("decodeClaimDeliverer = %v, want %v", got, tc.want)
-			}
-			if got := decodeClaimDeliverer(nil, parsed); got != tc.want {
-				t.Fatalf("decodeClaimDeliverer(parsed) = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -384,12 +364,8 @@ func TestDecodeClaimAndPendingTolerance(t *testing.T) {
 	}
 	for _, tc := range pendingCases {
 		t.Run("pending_"+tc.name, func(t *testing.T) {
-			parsed := decodeTestAny(t, tc.raw)
-			if id, ok := decodePendingLineID([]byte(tc.raw), parsed); id != tc.wantID || ok != tc.wantOK {
+			if id, ok := decodePendingLineID([]byte(tc.raw)); id != tc.wantID || ok != tc.wantOK {
 				t.Fatalf("decodePendingLineID = (%d, %v), want (%d, %v)", id, ok, tc.wantID, tc.wantOK)
-			}
-			if id, ok := decodePendingLineID(nil, parsed); id != tc.wantID || ok != tc.wantOK {
-				t.Fatalf("decodePendingLineID(parsed) = (%d, %v), want (%d, %v)", id, ok, tc.wantID, tc.wantOK)
 			}
 		})
 	}
@@ -398,7 +374,7 @@ func TestDecodeClaimAndPendingTolerance(t *testing.T) {
 func TestConnectorDeliveryViaMemoryHTTP(t *testing.T) {
 	var acked bool
 	var pendingSent bool
-	callRaw := withMemoryDeliveryCallRaw(t, func(r *http.Request) (int, string) {
+	call := withMemoryDeliveryCall(t, func(r *http.Request) (int, string) {
 		switch r.URL.Path {
 		case "/api/v3/connector/sessions/61/delivery":
 			return http.StatusOK, `{"ok":true,"session_id":61,"deliverer":"connector","claimed_at":"2026-12-20T12:00:00Z"}`
@@ -420,7 +396,7 @@ func TestConnectorDeliveryViaMemoryHTTP(t *testing.T) {
 	tool := &fakeTool{name: "claude-code"}
 	mach := fakeMachine{parents: map[int]int{999: 4242}}
 	l := NewDeliverer(nil, []contract.Tool{tool}, mach)
-	l.CallRaw = callRaw
+	l.Call = call
 	l.Journal = func(s string) { journal = append(journal, s) }
 
 	res, err := l.ServeSignal(contract.Signal{

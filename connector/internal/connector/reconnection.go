@@ -56,7 +56,7 @@ func (c *Connector) reconnectableTool(name string) contract.Reconnection {
 // reportReconnection: a step reported to Odea; a 4xx error says the flow is
 // no longer current (cancelled, expired, Odea restarted).
 func (c *Connector) reportReconnection(id string, body reconnectStepBody) error {
-	raw, _, err := c.CallRaw("POST", "/api/v3/connector/reconnect/"+url.PathEscape(id), body, 30*time.Second, 0)
+	raw, err := c.CallRaw("POST", "/api/v3/connector/reconnect/"+url.PathEscape(id), body, 30*time.Second, 0)
 	if err != nil {
 		return err
 	}
@@ -64,8 +64,8 @@ func (c *Connector) reportReconnection(id string, body reconnectStepBody) error 
 	return nil
 }
 
-func decodeReconnectFlowResponse(raw []byte, rep any) (apiv3.ReconnectStream, bool) {
-	payload := marshalRawFallback(raw, rep)
+func decodeReconnectFlowResponse(raw []byte) (apiv3.ReconnectStream, bool) {
+	payload := raw
 	if len(payload) == 0 {
 		return apiv3.ReconnectStream{}, false
 	}
@@ -144,7 +144,7 @@ func (c *Connector) ReconnectionLoop() {
 		if known != "" {
 			path += "&known=" + url.QueryEscape(known)
 		}
-		raw, r, err := c.CallRaw("GET", path, nil, time.Duration(ReconnectionWaitS+15)*time.Second, 0)
+		raw, err := c.CallRaw("GET", path, nil, time.Duration(ReconnectionWaitS+15)*time.Second, 0)
 		if err != nil {
 			if missingRoute(err) {
 				if agedAt.IsZero() {
@@ -159,7 +159,7 @@ func (c *Connector) ReconnectionLoop() {
 			continue
 		}
 		pause, agedAt = time.Second, time.Time{}
-		f, ok := decodeReconnectFlowResponse(raw, r)
+		f, ok := decodeReconnectFlowResponse(raw)
 		if !ok {
 			abandon("no longer reconnecting on Odea")
 			known = ""

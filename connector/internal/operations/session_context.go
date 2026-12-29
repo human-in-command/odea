@@ -20,9 +20,9 @@ func (g *Operations) context(_ A, _ *string) (Output, error) {
 	// under the measurement, what the session knows about itself besides —
 	// its tokens and its account's quota. An older server does not serve
 	// `effort`: nothing is said about it.
-	_, hasEffort := rawObjectField(rawBytesOf(raw), "effort")
-	rawPct, hasRawPct := rawFloatField(rawBytesOf(raw), "metrics", "percent")
-	rawUsage, _ := rawObjectField(rawBytesOf(raw), "usage")
+	_, hasEffort := rawObjectField(raw, "effort")
+	rawPct, hasRawPct := rawFloatField(raw, "metrics", "percent")
+	rawUsage, _ := rawObjectField(raw, "usage")
 	lines := []string{metricLineWithPercent(r.Metrics, r.Effort, hasEffort, rawPct, hasRawPct)}
 	loc := g.tzLocation()
 	for _, l := range []string{tokensLineWithRaw(r.Usage, rawUsage, loc), quotaLine(r.Quota, loc)} {
@@ -208,7 +208,7 @@ func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	rawCaps, _ := rawObjectField(rawBytesOf(raw), "capabilities")
+	rawCaps, _ := rawObjectField(raw, "capabilities")
 	var yes, no []string
 	for _, k := range orderedCapabilityKeys(r.Capabilities, rawCaps) {
 		v := r.Capabilities[k]
@@ -256,7 +256,7 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 	id := "?"
 	if r.ID != 0 {
 		id = strconv.FormatInt(r.ID, 10)
-	} else if s := rawStringField(rawBytesOf(raw), "id"); s != "" {
+	} else if s := rawStringField(raw, "id"); s != "" {
 		id = s
 	}
 	state := string(r.State)

@@ -260,9 +260,9 @@ type rawAckSessionsResponse struct {
 	Sessions []json.RawMessage `json:"sessions"`
 }
 
-func rawAckRefusals(raw []byte, rep any) map[string]ackRefusal {
+func rawAckRefusals(raw []byte) map[string]ackRefusal {
 	refusal := map[string]ackRefusal{}
-	payload := marshalRawFallback(raw, rep)
+	payload := raw
 	if len(payload) == 0 {
 		return refusal
 	}
@@ -306,7 +306,7 @@ func collectTypedAckRefusals[T any](items []T, fields func(T) (int64, bool, *api
 	return refusal, true
 }
 
-func decodeMetricAckRefusals(raw []byte, rep any) map[string]ackRefusal {
+func decodeMetricAckRefusals(raw []byte) map[string]ackRefusal {
 	if len(raw) > 0 {
 		var resp apiv3.SessionsMetricsResponse
 		if json.Unmarshal(raw, &resp) == nil {
@@ -317,10 +317,10 @@ func decodeMetricAckRefusals(raw []byte, rep any) map[string]ackRefusal {
 			}
 		}
 	}
-	return rawAckRefusals(raw, rep)
+	return rawAckRefusals(raw)
 }
 
-func decodeActivityAckRefusals(raw []byte, rep any) map[string]ackRefusal {
+func decodeActivityAckRefusals(raw []byte) map[string]ackRefusal {
 	if len(raw) > 0 {
 		var resp apiv3.ConnectorActivityResponse
 		if json.Unmarshal(raw, &resp) == nil {
@@ -331,7 +331,7 @@ func decodeActivityAckRefusals(raw []byte, rep any) map[string]ackRefusal {
 			}
 		}
 	}
-	return rawAckRefusals(raw, rep)
+	return rawAckRefusals(raw)
 }
 
 type putSessionsMetricsBody struct {
@@ -347,11 +347,11 @@ func (c *Connector) sendMetrics(batch []*Item, sentOnes map[string]sentOk, now t
 	for i, el := range batch {
 		views[i] = el.View()
 	}
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/sessions/metrics", putSessionsMetricsBody{Sessions: views})
+	raw, err := c.callRaw("PUT", "/api/v3/connector/sessions/metrics", putSessionsMetricsBody{Sessions: views})
 	if err != nil {
 		return err
 	}
-	refusal := decodeMetricAckRefusals(raw, r)
+	refusal := decodeMetricAckRefusals(raw)
 	for _, el := range batch {
 		k := sessionIDKey(el.SessionID)
 		if x, ok := refusal[k]; ok {
@@ -426,8 +426,8 @@ func decodeConnectorSessionEntry(raw json.RawMessage) (ServedSession, bool) {
 	return ServedSession{Session: s, hasIntID: hasIntID, idKey: idKey}, true
 }
 
-func decodeConnectorSessions(raw []byte, rep any) []ServedSession {
-	payload := marshalRawFallback(raw, rep)
+func decodeConnectorSessions(raw []byte) []ServedSession {
+	payload := raw
 	if len(payload) == 0 {
 		return nil
 	}
@@ -467,9 +467,9 @@ func decodeConnectorSessions(raw []byte, rep any) []ServedSession {
 
 // ReadSessions follows `lire_sessions`.
 func (c *Connector) ReadSessions() ([]ServedSession, error) {
-	raw, r, err := c.callRaw("GET", "/api/v3/connector/sessions", nil)
+	raw, err := c.callRaw("GET", "/api/v3/connector/sessions", nil)
 	if err != nil {
 		return nil, err
 	}
-	return decodeConnectorSessions(raw, r), nil
+	return decodeConnectorSessions(raw), nil
 }

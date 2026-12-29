@@ -65,7 +65,7 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 		}
 	}
 
-	w := NewWelcome(call, fakeMachine{}, nil)
+	w := NewWelcome(rawCall(call), fakeMachine{}, nil)
 	w.Root = func(string) string { return "/home/dev/alpha" }
 	w.Remote = func(string) string { return "forge.example.org/team/alpha" }
 	w.Head = func(string) (string, string) {

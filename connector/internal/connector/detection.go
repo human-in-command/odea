@@ -263,8 +263,8 @@ func (c *Connector) InstallationCapabilities(name string) map[string]contract.St
 	return states
 }
 
-func decodeSessionFolders(raw []byte, rep any) []string {
-	payload := marshalRawFallback(raw, rep)
+func decodeSessionFolders(raw []byte) []string {
+	payload := raw
 	if len(payload) == 0 {
 		return nil
 	}
@@ -296,12 +296,12 @@ func (c *Connector) sessionFolders() ([]string, bool) {
 	if r == nil || !r.Sessions {
 		return []string{}, true
 	}
-	raw, rep, err := c.callRaw("GET", "/api/v3/connector/folders", nil)
+	raw, err := c.callRaw("GET", "/api/v3/connector/folders", nil)
 	if err != nil {
 		c.Journal(fmt.Sprintf("discovery: session folders unreadable (%s)", agoraErrorName(err)))
 		return nil, false
 	}
-	return decodeSessionFolders(raw, rep), true
+	return decodeSessionFolders(raw), true
 }
 
 func agoraErrorName(err error) string {

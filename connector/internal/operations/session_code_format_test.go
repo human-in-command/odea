@@ -104,6 +104,7 @@ func TestWhoamiCanonicalAddress(t *testing.T) {
 		Machine: fakeMachine{},
 		Grammar: gr,
 	}
+	sv.APIRaw = rawAPI(sv.API)
 	rep := callHandle(t, sv, wireRequest{
 		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
 		Hints: map[string]string{"ODEA_SESSION_ID": "4971"},

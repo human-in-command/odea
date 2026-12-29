@@ -57,7 +57,6 @@ type Served struct {
 // acknowledgements, the life of the sessions.
 type Deliverer struct {
 	Call         Call
-	CallRaw      CallRaw
 	Tools        map[string]contract.Tool
 	Machine      contract.Machine
 	ToolState    func(string) string
@@ -120,15 +119,11 @@ func NewDeliverer(call Call, tools []contract.Tool, m contract.Machine) *Deliver
 	return l
 }
 
-func (l *Deliverer) callRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
-	if l.CallRaw != nil {
-		return l.CallRaw(method, path, body, timeout, session)
-	}
+func (l *Deliverer) send(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
 	if l.Call == nil {
-		return nil, nil, nil
+		return nil, nil
 	}
-	v, err := l.Call(method, path, body, timeout, session)
-	return nil, v, err
+	return l.Call(method, path, body, timeout, session)
 }
 
 func (l *Deliverer) journal(m string) {
@@ -325,7 +320,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		}
 		fresh = true
 	}
-	raw, r, err := l.callRaw("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sid),
+	raw, err := l.send("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/delivery", sid),
 		claimDeliveryRequest{Deliverer: apiv3.DelivererConnector}, 5*time.Second, 0)
 	if err != nil {
 		if !isAgora(err) {
@@ -350,7 +345,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 		what = "resumed"
 	}
 	end := ""
-	if !decodeClaimDeliverer(raw, r) {
+	if !decodeClaimDeliverer(raw) {
 		end = " (Odea response without deliverer)"
 	}
 	l.journal(fmt.Sprintf("session %d (%s) %s by connector%s", sid, name, what, end))
@@ -361,10 +356,7 @@ func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed b
 	return "delivered " + p, nil
 }
 
-func decodeClaimDeliverer(raw []byte, rep any) bool {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodeClaimDeliverer(raw []byte) bool {
 	if len(raw) == 0 {
 		return false
 	}

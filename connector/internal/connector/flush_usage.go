@@ -76,12 +76,12 @@ func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 	// action does not always carry it, so it is read back from the served
 	// sessions (bounded like the rest of the flush).
 	if sid == nil {
-		raw, r, err := c.CallRaw("GET", "/api/v3/connector/sessions", nil, FlushUsageS, 0)
+		raw, err := c.CallRaw("GET", "/api/v3/connector/sessions", nil, FlushUsageS, 0)
 		if err != nil {
 			c.Journal(fmt.Sprintf("final usage flush of %s %s: sessions unreadable: %v", name, key, err))
 			return
 		}
-		n, found := sessionIDOfKey(servedSessions(raw, r), key)
+		n, found := sessionIDOfKey(servedSessions(raw), key)
 		if !found {
 			c.Journal(fmt.Sprintf("final usage flush of %s %s: session not served by Odea", name, key))
 			return
@@ -104,7 +104,7 @@ func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 		return // identical reading already sent
 	}
 	body := activitySessionsBody{Sessions: []*SessionActivityView{a.View()}}
-	if _, err := c.Call("PUT", "/api/v3/connector/activity", body, FlushUsageS, 0); err != nil {
+	if _, err := c.CallRaw("PUT", "/api/v3/connector/activity", body, FlushUsageS, 0); err != nil {
 		c.Journal(fmt.Sprintf("final usage flush of %s %s: unsent: %v", name, key, err))
 		return
 	}
@@ -117,8 +117,8 @@ func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 
 // servedSessions: the sessions of a GET /api/v3/connector/sessions answer
 // (the same filter as ReadSessions).
-func servedSessions(raw []byte, r any) []ServedSession {
-	return decodeConnectorSessions(raw, r)
+func servedSessions(raw []byte) []ServedSession {
+	return decodeConnectorSessions(raw)
 }
 
 func terminateTarget(p apiv3.TerminateParameters, oc *config.ToolConfig) contract.TerminateTarget {

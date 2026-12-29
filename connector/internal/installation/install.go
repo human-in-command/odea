@@ -87,7 +87,7 @@ func (in *installation) legacyEnv() *LegacyEnv {
 			return "", TokenUnverifiable
 		},
 		Revoke: func(token string) error {
-			_, err := api.New(in.url, token).Do("POST", "/api/v3/connector/revoke",
+			_, err := api.New(in.url, token).Raw("POST", "/api/v3/connector/revoke",
 				struct {
 					Reason string `json:"reason"`
 				}{Reason: "legacy installation removed by odea install"}, "")

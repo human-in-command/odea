@@ -258,7 +258,7 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 	for i, a := range batch {
 		views[i] = a.View()
 	}
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/activity", activitySessionsBody{Sessions: views})
+	raw, err := c.callRaw("PUT", "/api/v3/connector/activity", activitySessionsBody{Sessions: views})
 	if err != nil {
 		if ok, code := isAgora(err); ok && code == 404 {
 			c.silentActivity = now.Add(SilentActivityS)
@@ -267,7 +267,7 @@ func (c *Connector) sendActivitiesAfter(readOnes []*SessionActivity, opened map[
 		}
 		return err
 	}
-	refusal := decodeActivityAckRefusals(raw, r)
+	refusal := decodeActivityAckRefusals(raw)
 	// A refusal is not retried at each round: at the next change, or after
 	// RepeatS, like a send.
 	for _, a := range batch {

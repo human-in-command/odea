@@ -28,21 +28,14 @@ const (
 	maxServedText = 64000
 )
 
-func (a *Welcome) callRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
-	if a.CallRaw != nil {
-		return a.CallRaw(method, path, body, timeout, session)
-	}
+func (a *Welcome) send(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
 	if a.Call == nil {
-		return nil, nil, nil
+		return nil, nil
 	}
-	v, err := a.Call(method, path, body, timeout, session)
-	return nil, v, err
+	return a.Call(method, path, body, timeout, session)
 }
 
-func decodeSessionWelcomeText(raw []byte, rep any) string {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodeSessionWelcomeText(raw []byte) string {
 	if len(raw) == 0 {
 		return ""
 	}
@@ -62,11 +55,11 @@ func decodeSessionWelcomeText(raw []byte, rep any) string {
 // readSheet: the text of the session's welcome sheet, without its trailing
 // line breaks.
 func (a *Welcome) readSheet(sid int64, short bool) (string, error) {
-	raw, sheet, err := a.callRaw("GET", welcomeSheetPath(sid, short), nil, 10*time.Second, sid)
+	raw, err := a.send("GET", welcomeSheetPath(sid, short), nil, 10*time.Second, sid)
 	if err != nil {
 		return "", err
 	}
-	return decodeSessionWelcomeText(raw, sheet), nil
+	return decodeSessionWelcomeText(raw), nil
 }
 
 // ReadWelcomeSheet: contract.WelcomeSheetByConnector — the welcome sheet of a session,

@@ -93,11 +93,7 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed := decodeTestAny(t, tc.raw)
-			for _, got := range []decodedDeclareSession{
-				decodeDeclareSession([]byte(tc.raw), parsed),
-				decodeDeclareSession(nil, parsed),
-			} {
+			for _, got := range []decodedDeclareSession{decodeDeclareSession([]byte(tc.raw))} {
 				if got.hasSID != tc.wantHasSID {
 					t.Fatalf("hasSID = %v, want %v", got.hasSID, tc.wantHasSID)
 				}
@@ -116,16 +112,16 @@ func TestDecodeDeclareSessionTolerance(t *testing.T) {
 	}
 }
 
-func TestWelcomeReadSheetAndEndCheckCallRawRoundTrip(t *testing.T) {
-	t.Run("readSheet_via_CallRaw", func(t *testing.T) {
+func TestWelcomeReadSheetAndEndCheckRoundTrip(t *testing.T) {
+	t.Run("readSheet_round_trip", func(t *testing.T) {
 		rawBody := `{"session_id":61,"code":"c1","text":"Hello sheet\n\n","welcome":"Hello sheet\n\n","access":"command","extra":1}`
-		callRaw := withMemoryDeliveryCallRaw(t, func(r *http.Request) (int, string) {
+		call := withMemoryDeliveryCall(t, func(r *http.Request) (int, string) {
 			if r.Method != http.MethodGet || !strings.HasPrefix(r.URL.Path, "/api/v3/sessions/61/welcome") {
 				t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 			}
 			return http.StatusOK, rawBody
 		})
-		w := &Welcome{CallRaw: callRaw}
+		w := &Welcome{Call: call}
 		got, err := w.ReadWelcomeSheet(61, false)
 		if err != nil {
 			t.Fatalf("ReadWelcomeSheet: %v", err)
@@ -137,10 +133,10 @@ func TestWelcomeReadSheetAndEndCheckCallRawRoundTrip(t *testing.T) {
 
 	t.Run("readSheet_wrong_type_falls_back_to_tolerant", func(t *testing.T) {
 		rawBody := `{"session_id":61,"text":12345}`
-		callRaw := withMemoryDeliveryCallRaw(t, func(r *http.Request) (int, string) {
+		call := withMemoryDeliveryCall(t, func(r *http.Request) (int, string) {
 			return http.StatusOK, rawBody
 		})
-		w := &Welcome{CallRaw: callRaw}
+		w := &Welcome{Call: call}
 		got, err := w.ReadWelcomeSheet(61, false)
 		if err != nil {
 			t.Fatalf("ReadWelcomeSheet: %v", err)
@@ -150,14 +146,14 @@ func TestWelcomeReadSheetAndEndCheckCallRawRoundTrip(t *testing.T) {
 		}
 	})
 
-	t.Run("end_check_via_CallRaw", func(t *testing.T) {
+	t.Run("end_check_round_trip", func(t *testing.T) {
 		responses := []string{
 			`{"ask":true,"question":"Update project sheet?","repository_id":9,"display_name":"odea","current_version":0,"describe":"d","edit":"e","verify":"v","extra":1}`,
 			`{"ask":false,"reason":"already_asked","question":null}`,
 			`{"ask":1,"question":999}`,
 		}
 		idx := 0
-		callRaw := withMemoryDeliveryCallRaw(t, func(r *http.Request) (int, string) {
+		call := withMemoryDeliveryCall(t, func(r *http.Request) (int, string) {
 			if r.Method != http.MethodPost || r.URL.Path != "/api/v3/sessions/77/repository-end-check" {
 				t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 			}
@@ -174,7 +170,7 @@ func TestWelcomeReadSheetAndEndCheckCallRawRoundTrip(t *testing.T) {
 			{true, "999"},
 		} {
 			w := &Welcome{
-				CallRaw: callRaw,
+				Call:    call,
 				Machine: machine.LocalePath(),
 				Head:    func(string) (string, string) { return "main", "abc" },
 				Merged:  func(string, string, string) (bool, string, int) { return true, "main", 1 },
@@ -188,15 +184,15 @@ func TestWelcomeReadSheetAndEndCheckCallRawRoundTrip(t *testing.T) {
 	})
 }
 
-func TestDeclareSessionEndToEndCallRaw(t *testing.T) {
-	callRaw := withMemoryDeliveryCallRaw(t, func(r *http.Request) (int, string) {
+func TestDeclareSessionEndToEnd(t *testing.T) {
+	call := withMemoryDeliveryCall(t, func(r *http.Request) (int, string) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/v3/sessions" {
 			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
 		return http.StatusOK, `{"session_id":88,"code":"zz99a","outcome":"created","adapter":"claude-code","wake_mode":"push","role":"dev","relaunch_state":"none","relaunch_of":null,"relaunch_of_code":null,"repository_id":5,"identity":{"handle":"dev@m","name":"dev","machine":"m","agent_type":"claude-code","repo":"odea"}}`
 	})
 	w := &Welcome{
-		CallRaw: callRaw,
+		Call:    call,
 		Machine: machine.LocalePath(),
 		Root:    func(string) string { return "/repo" },
 		Remote:  func(string) string { return "origin" },
@@ -204,11 +200,11 @@ func TestDeclareSessionEndToEndCallRaw(t *testing.T) {
 		Tools:   []contract.Tool{},
 	}
 	sig := contract.Signal{Tool: "claude-code", Key: "k-88", Cwd: "/repo", PID: 4242, WithPID: true}
-	raw, rep, err := w.declareRaw(sig, "odea")
+	raw, err := w.declareRaw(sig, "odea")
 	if err != nil {
 		t.Fatalf("declareRaw: %v", err)
 	}
-	dec := decodeDeclareSession(raw, rep)
+	dec := decodeDeclareSession(raw)
 	if !dec.hasSID || dec.sid != 88 || dec.code != "zz99a" {
 		t.Fatalf("unexpected decoded session: %+v", dec)
 	}
@@ -219,8 +215,7 @@ func TestDeclareSessionEndToEndCallRaw(t *testing.T) {
 
 func TestDeliveryDecodeMissingIdentity(t *testing.T) {
 	for _, raw := range []string{`{"session_id":80}`, `{"session_id":80,"identity":null}`} {
-		decl := decodeTestAny(t, raw)
-		ident := decodeDeclareSession([]byte(raw), decl).ident
+		ident := decodeDeclareSession([]byte(raw)).ident
 		if ident.Name != "" || ident.Handle != "" || ident.Machine != "" {
 			t.Fatalf("raw %s: identity rebuilt: %+v", raw, ident)
 		}

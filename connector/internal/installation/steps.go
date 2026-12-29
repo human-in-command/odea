@@ -158,7 +158,7 @@ func (in *installation) sendChoices(d *Detection, dc Decisions, av *Progress) {
 	av.Start("Choices sent to Odea")
 	body := ChoicesBody(d, dc)
 	cl := api.New(in.url, in.token)
-	if _, err := cl.Do("PUT", "/api/v3/connector/choices", body, ""); err != nil {
+	if _, err := cl.Raw("PUT", "/api/v3/connector/choices", body, ""); err != nil {
 		av.Fail(fmt.Errorf("PUT /api/v3/connector/choices: %v (choices can still be made in the Machines view)", err))
 		return
 	}

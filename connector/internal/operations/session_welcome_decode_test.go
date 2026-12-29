@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -20,6 +21,7 @@ func TestWelcomeSheetDecodeAndRawPreservation(t *testing.T) {
 			}
 			return payload, nil
 		}, &local.Identification{SessionID: 42}, nil)
+		g.raw = rawOf(g.call)
 		g.wakeupLines = func() []string { return []string{"wake-line"} }
 
 		out, err := g.sheet(A{}, nil)
@@ -29,7 +31,7 @@ func TestWelcomeSheetDecodeAndRawPreservation(t *testing.T) {
 		if out.Text != "Hello welcome\nwake-line" {
 			t.Fatalf("Text = %q, want %q", out.Text, "Hello welcome\nwake-line")
 		}
-		if out.Raw != payload {
+		if !reflect.DeepEqual(asBody(out.Raw), asBody(payload)) {
 			t.Fatal("expected Raw payload to be preserved for --json")
 		}
 	})
@@ -42,6 +44,7 @@ func TestWelcomeSheetDecodeAndRawPreservation(t *testing.T) {
 		g := NewOnes(func(method, path string, body any) (any, error) {
 			return payload, nil
 		}, &local.Identification{SessionID: 42}, nil)
+		g.raw = rawOf(g.call)
 
 		out, err := g.sheet(A{}, nil)
 		if err != nil {

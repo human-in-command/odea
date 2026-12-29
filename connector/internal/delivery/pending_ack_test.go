@@ -84,7 +84,7 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 	for _, name := range []string{"claude-code", "gemini", "cursor-agent", "opencode", "vibe", "grok"} {
 		t.Run(name, func(t *testing.T) {
 			c := &v3Call{ackTaken: true}
-			l := NewDeliverer(c.call, []contract.Tool{&ackTool{fakeTool{name: name}}}, fakeMachine{})
+			l := NewDeliverer(rawCall(c.call), []contract.Tool{&ackTool{fakeTool{name: name}}}, fakeMachine{})
 			now := 1000.0
 			l.Clock = func() float64 { return now }
 			f := &enteringDelivery{fakeDelivery: fakeDelivery{alive: true}}
@@ -134,7 +134,7 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 
 func TestRefusedAcknowledgementLetsTheMessageGoAgain(t *testing.T) {
 	c := &v3Call{ackTaken: false}
-	l := NewDeliverer(c.call, []contract.Tool{&ackTool{fakeTool{name: "claude-code"}}}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{&ackTool{fakeTool{name: "claude-code"}}}, fakeMachine{})
 	l.Clock = func() float64 { return 1000 }
 	f := &enteringDelivery{fakeDelivery: fakeDelivery{alive: true}}
 	s := newServed(61, "claude-code", f)
@@ -151,7 +151,7 @@ func TestRefusedAcknowledgementLetsTheMessageGoAgain(t *testing.T) {
 func TestRealFailureRetryIsNotDelayedByTheLongPoll(t *testing.T) {
 	c := &v3Call{}
 	o := &ackTool{fakeTool{name: "claude-code"}}
-	l := NewDeliverer(c.call, []contract.Tool{o}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{o}, fakeMachine{})
 	now := 1000.0
 	l.Clock = func() float64 { return now }
 	bad := &enteringDelivery{fakeDelivery: fakeDelivery{alive: true,
@@ -216,7 +216,7 @@ func TestPollWait(t *testing.T) {
 // still carries the message: it is not written again.
 func TestPageOfAPollOlderThanTheAcknowledgementIsNotWrittenAgain(t *testing.T) {
 	c := &v3Call{ackTaken: true}
-	l := NewDeliverer(c.call, []contract.Tool{&ackTool{fakeTool{name: "claude-code"}}}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{&ackTool{fakeTool{name: "claude-code"}}}, fakeMachine{})
 	now := 1000.0
 	l.Clock = func() float64 { return now }
 	f := &enteringDelivery{fakeDelivery: fakeDelivery{alive: true}}

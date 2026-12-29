@@ -16,11 +16,11 @@ type zcodeDecodeCtx struct {
 	records     *[]string
 }
 
-func (a zcodeDecodeCtx) Declare(contract.Signal, string) (any, error) {
-	return a.declareResp, nil
+func (a zcodeDecodeCtx) Declare(contract.Signal, string) (json.RawMessage, error) {
+	return rawAnswer(a.declareResp)
 }
-func (a zcodeDecodeCtx) Do(string, string, any, time.Duration, int64) (any, error) {
-	return a.sheetResp, nil
+func (a zcodeDecodeCtx) Do(string, string, any, time.Duration, int64) (json.RawMessage, error) {
+	return rawAnswer(a.sheetResp)
 }
 func (a zcodeDecodeCtx) Record(m string) {
 	if a.records != nil {
@@ -101,7 +101,7 @@ func TestZCodeDecodeMissingFields(t *testing.T) {
 			t.Fatalf("raw %s: identity rebuilt: %+v", raw, ident)
 		}
 	}
-	for _, raw := range []any{nil, json.RawMessage(`{}`)} {
+	for _, raw := range []json.RawMessage{nil, json.RawMessage(`{}`)} {
 		dec := decodeDeclareSession(raw)
 		if dec.code != "" || dec.role != "" || dec.name != "" {
 			t.Fatalf("missing fields read as %q", []string{dec.code, dec.role, dec.name})

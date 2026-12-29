@@ -12,6 +12,7 @@
 package delivery
 
 import (
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -30,7 +31,6 @@ var (
 // Welcome: what the hook shims send to the service.
 type Welcome struct {
 	Call      Call
-	CallRaw   CallRaw
 	Machine   contract.Machine
 	Deliverer *Deliverer // nil: "livraison": false
 	// Tools: the registry of adapters, available even without delivery
@@ -147,7 +147,7 @@ func (a *Welcome) projectRoot(cwd string) string {
 }
 
 // Do: contract.WelcomeContext — a call to Odea (the Call field).
-func (a *Welcome) Do(method, path string, body any, timeout time.Duration, session int64) (any, error) {
+func (a *Welcome) Do(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
 	return a.Call(method, path, body, timeout, session)
 }
 

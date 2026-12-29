@@ -14,9 +14,9 @@ import (
 func TestWatchesWaitRawLongCommand(t *testing.T) {
 	listening := make(chan struct{}, 1)
 	stopped := make(chan struct{}, 1)
-	d := NewDeliverer(func(string, string, any, time.Duration, int64) (any, error) {
+	d := NewDeliverer(rawCall(func(string, string, any, time.Duration, int64) (any, error) {
 		return nil, nil
-	}, []contract.Tool{&fakeTool{name: "zcode"}}, fakeMachine{})
+	}), []contract.Tool{&fakeTool{name: "zcode"}}, fakeMachine{})
 	d.Journal = func(msg string) {
 		if strings.Contains(msg, "listening") {
 			select {
@@ -85,10 +85,10 @@ func TestWatchesWaitRawLongCommand(t *testing.T) {
 func TestUnsubscriptionOffWithSessionEntries(t *testing.T) {
 	var deletedPaths []string
 	unsub := &Unsubscription{
-		Call: func(method, path string, _ any, _ time.Duration, _ int64) (any, error) {
+		Call: rawCall(func(method, path string, _ any, _ time.Duration, _ int64) (any, error) {
 			deletedPaths = append(deletedPaths, method+" "+path)
 			return nil, nil
-		},
+		}),
 		Sessions: func() ([]local.SessionEntry, error) {
 			return []local.SessionEntry{
 				{SessionID: 11, SessionKey: "k-11", HasKey: true},

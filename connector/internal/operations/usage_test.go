@@ -61,6 +61,7 @@ func TestHandleCountsCommandsAndNothingTyped(t *testing.T) {
 			sent = append(sent, l...)
 			return nil
 		}}}
+	sv.APIRaw = rawAPI(sv.API)
 	ask := func(command string, operation ...any) {
 		args := commandArgs{}
 		if len(operation) > 0 {
@@ -98,6 +99,7 @@ func TestCountUnreadableRawJSON(t *testing.T) {
 			return nil
 		}},
 	}
+	sv.APIRaw = rawAPI(sv.API)
 	rep, err := sv.CountUnreadable(json.RawMessage(`{"command":"unknown-cmd","hints":{"ODEA_SESSION_ID":"999"}}`), 0, false)
 	if err != nil {
 		t.Fatalf("CountUnreadable error: %v", err)
@@ -131,6 +133,7 @@ func TestCountUnreadableKeepsOnlyKnownReasons(t *testing.T) {
 				sent = append(sent, l...)
 				return nil
 			}}}
+		sv.APIRaw = rawAPI(sv.API)
 		if _, err := sv.CountUnreadable(json.RawMessage(c.signal), 0, false); err != nil {
 			t.Fatal(err)
 		}

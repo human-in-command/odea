@@ -332,8 +332,8 @@ func hasLegacyAccountIgnored(raw []byte) bool {
 	return false
 }
 
-func decodePutToolAccounts(raw []byte, rep any) ([]apiv3.ToolAccountSaved, bool) {
-	payload := marshalRawFallback(raw, rep)
+func decodePutToolAccounts(raw []byte) ([]apiv3.ToolAccountSaved, bool) {
+	payload := raw
 	if len(payload) == 0 || hasLegacyAccountIgnored(payload) {
 		return nil, false
 	}
@@ -360,11 +360,11 @@ func (c *Connector) logAccountsSummary(b []string) {
 // sendAccounts: the push and the reading of the response; a probe writes
 // nothing to the log (the push that reads follows at once).
 func (c *Connector) sendAccounts(items []AccountItem, keys []string, probe bool) error {
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/tool-accounts", putToolAccountsBody{ToolAccounts: items})
+	raw, err := c.callRaw("PUT", "/api/v3/connector/tool-accounts", putToolAccountsBody{ToolAccounts: items})
 	if err != nil {
 		return err
 	}
-	if typed, ok := decodePutToolAccounts(raw, r); ok {
+	if typed, ok := decodePutToolAccounts(raw); ok {
 		if len(typed) == len(keys) {
 			// when to read each account again (an older Odea: nothing).
 			for i, acc := range typed {
@@ -393,7 +393,7 @@ func (c *Connector) sendAccounts(items []AccountItem, keys []string, probe bool)
 			return nil
 		}
 	}
-	return c.handleFallbackAccountsResponse(items, keys, probe, marshalRawFallback(raw, r))
+	return c.handleFallbackAccountsResponse(items, keys, probe, raw)
 }
 
 func (c *Connector) handleFallbackAccountsResponse(items []AccountItem, keys []string, probe bool, payload []byte) error {
@@ -580,7 +580,7 @@ func (c *Connector) ReportOutOfCreditEvent(event contract.OutOfCreditEvent) {
 		body.Detail = contract.Prefix(event.Detail, 200)
 	}
 	go func() {
-		raw, _, err := c.callRaw("POST", "/api/v3/connector/out-of-credit", body)
+		raw, err := c.callRaw("POST", "/api/v3/connector/out-of-credit", body)
 		if err != nil {
 			c.Journal(fmt.Sprintf("%s credit exhausted: report to Odea refused (%v)", provider, err))
 			return

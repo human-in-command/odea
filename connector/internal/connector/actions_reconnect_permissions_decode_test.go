@@ -106,11 +106,7 @@ func TestConnectorActionsDecodeTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			cfg, hasCfg, served, actions := decodeConnectorActionsResponse([]byte(tc.raw), parsed)
+			cfg, hasCfg, served, actions := decodeConnectorActionsResponse([]byte(tc.raw))
 			if hasCfg != tc.wantHasCfg {
 				t.Fatalf("hasCfg = %v, want %v", hasCfg, tc.wantHasCfg)
 			}
@@ -173,7 +169,7 @@ func TestHandleDecodedActionAndReportActionRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	rawAction := []byte(`{"id":51,"type":"odea/host.session.spawn","target_session_id":null,"target_installation_id":7,"target_tool_account_id":null,"requester_kind":"agent","requester_handle":"a@m","origin_thread_id":10,"depth":0,"state":"requested","parameters":{"tool":"cursor-agent","folder":` + string(folderJSON) + `,"name":"n","instruction":"Accueil"},"result":null,"requested_at":"2026-12-20T10:00:00Z","finished_at":null}`)
-	_, _, _, actions := decodeConnectorActionsResponse([]byte(`{"actions":[`+string(rawAction)+`]}`), nil)
+	_, _, _, actions := decodeConnectorActionsResponse([]byte(`{"actions":[` + string(rawAction) + `]}`))
 	if len(actions) != 1 {
 		t.Fatalf("expected 1 decoded action, got %d", len(actions))
 	}
@@ -245,11 +241,7 @@ func TestReconnectDecodeTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, ok := decodeReconnectFlowResponse([]byte(tc.raw), parsed)
+			got, ok := decodeReconnectFlowResponse([]byte(tc.raw))
 			if ok != tc.wantOK {
 				t.Fatalf("ok = %v, want %v", ok, tc.wantOK)
 			}
@@ -312,11 +304,7 @@ func TestRotationDecodeAndRoundTripTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatal(err)
-			}
-			renewed, tok := decodeRotationResponse([]byte(tc.raw), parsed)
+			renewed, tok := decodeRotationResponse([]byte(tc.raw))
 			if renewed != tc.wantRenewed || tok != tc.wantToken {
 				t.Fatalf("got (%v, %q), want (%v, %q)", renewed, tok, tc.wantRenewed, tc.wantToken)
 			}
@@ -376,11 +364,7 @@ func TestPermissionsDecodeAndHTTPRoundTripTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatal(err)
-			}
-			state, ans := decodePermissionAnswerResponse([]byte(tc.raw), parsed)
+			state, ans := decodePermissionAnswerResponse([]byte(tc.raw))
 			if state != tc.wantState {
 				t.Fatalf("state = %q, want %q", state, tc.wantState)
 			}
@@ -420,7 +404,7 @@ func TestPermissionsDecodeAndHTTPRoundTripTolerance(t *testing.T) {
 	}))
 	c := &Connector{Journal: func(string) {}, token: "tok", URL: "memory://odea.invalid"}
 	p := &Permissions{
-		CallRaw: func(m, path string, body any, d time.Duration) ([]byte, any, error) {
+		Call: func(m, path string, body any, d time.Duration) (json.RawMessage, error) {
 			return c.CallRaw(m, path, body, d, 0)
 		},
 		Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
@@ -476,9 +460,9 @@ func TestConnectorActionResultAndPutPermissionDecodeTolerance(t *testing.T) {
 	t.Run("permissions_handle_signal_edge_cases", func(t *testing.T) {
 		called := false
 		p := &Permissions{
-			CallRaw: func(string, string, any, time.Duration) ([]byte, any, error) {
+			Call: func(string, string, any, time.Duration) (json.RawMessage, error) {
 				called = true
-				return nil, nil, nil
+				return nil, nil
 			},
 			Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
 			Journal:    func(string) {},
@@ -521,7 +505,7 @@ func TestPermissionsLongRawCommand(t *testing.T) {
 	c := &Connector{Journal: func(string) {}, token: "tok", URL: "memory://odea.invalid"}
 	p := &Permissions{
 		Protocol: 2,
-		CallRaw: func(m, path string, body any, d time.Duration) ([]byte, any, error) {
+		Call: func(m, path string, body any, d time.Duration) (json.RawMessage, error) {
 			return c.CallRaw(m, path, body, d, 0)
 		},
 		Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },

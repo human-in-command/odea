@@ -37,7 +37,7 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 			Machine:     a.String("machine"),
 			Status:      normalizeStatusFlag(a.String("status")),
 		}
-		rawCreated, err := g.projectReply("POST", "/api/v3/projects", createBody)
+		rawCreated, err := g.sendRuntime("POST", "/api/v3/projects", createBody, nil)
 		if err != nil {
 			return Output{}, err
 		}
@@ -73,7 +73,7 @@ func sheetWriteBodyForDescribe(a A, text *string, existing *apiv3.ProjectView, e
 
 // putSheet writes a sheet and returns the standard success line.
 func (g *Operations) putSheet(repo *apiv3.ProjectView, body *orderedSheetBody) (Output, error) {
-	raw, err := g.projectReply("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body)
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -97,7 +97,7 @@ func (g *Operations) reposEdit(target string, a A, text *string) (Output, error)
 	if v := strings.TrimSpace(a.String("name")); v != "" {
 		body.set("display_name", v)
 	}
-	raw, err := g.projectReply("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body)
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -118,7 +118,7 @@ func (g *Operations) reposCheck(target string, a A, text *string) (Output, error
 	if err != nil {
 		return Output{}, err
 	}
-	raw, err := g.projectReply("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet/check", body)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet/check", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -139,7 +139,7 @@ func (g *Operations) reposVerify(target string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	raw, err := g.projectReply("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/verify", struct{}{})
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/verify", struct{}{}, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -164,9 +164,9 @@ func (g *Operations) reposDispute(target string, a A, text *string) (Output, err
 	if err != nil {
 		return Output{}, err
 	}
-	raw, err := g.projectReply("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/dispute", struct {
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/dispute", struct {
 		Reason string `json:"reason"`
-	}{Reason: reason})
+	}{Reason: reason}, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -196,7 +196,7 @@ func (g *Operations) reposSame(target string) (Output, error) {
 		FirstRepositoryID  int64 `json:"first_repository_id"`
 		SecondRepositoryID int64 `json:"second_repository_id"`
 	}{FirstRepositoryID: first.ID, SecondRepositoryID: second.ID}
-	raw, err := g.projectReply("POST", "/api/v3/projects/same", body)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/same", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -221,7 +221,7 @@ func (g *Operations) reposUnmerge(target string) (Output, error) {
 		return Output{}, usage("unmerge requires the numeric id of the absorbed project",
 			"odea projects unmerge <id>")
 	}
-	raw, err := g.projectReply("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{})
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{}, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -258,7 +258,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 		Role      string `json:"role"`
 		Confirmed bool   `json:"confirmed,omitempty"`
 	}{Path: pathVal, Role: strings.TrimSpace(a.String("role")), Confirmed: a.Bool("confirm")}
-	raw, err := g.projectReply("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/presences/"+url.PathEscape(machineName), body)
+	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/presences/"+url.PathEscape(machineName), body, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -289,7 +289,7 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 		Machine: machineName,
 		Name:    nameVal,
 	}
-	raw, err := g.projectReply("POST", "/api/v3/projects/propose", body)
+	raw, err := g.sendRuntime("POST", "/api/v3/projects/propose", body, nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -318,7 +318,7 @@ func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
 	if topic == "" {
 		return Output{}, usage("topic is missing", "odea who-handles <topic>")
 	}
-	raw, err := g.projectReply("GET", "/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), nil)
+	raw, err := g.sendRuntime("GET", "/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), nil, nil)
 	if err != nil {
 		return Output{}, err
 	}

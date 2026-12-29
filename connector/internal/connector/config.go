@@ -508,17 +508,17 @@ func (c *Connector) ApplyConfig(cfg any) bool {
 
 // ReadConfig follows `lire_configuration`.
 func (c *Connector) ReadConfig() (bool, error) {
-	raw, cfg, err := c.callRaw("GET", "/api/v3/connector/config", nil)
+	raw, err := c.callRaw("GET", "/api/v3/connector/config", nil)
 	if err != nil {
 		var r *api.Refusal
 		if !errors.As(err, &r) || r.Code != 404 {
 			return false, err
 		}
 		c.Journal("config: not served by Odea (legacy server) — everything remains pending confirmation")
-		raw, cfg = nil, nil
+		raw = nil
 	}
-	choices, name, version, pubKey := decodeConnectorConfig(raw, cfg)
-	c.setTimezone(decodeConnectorTimezone(raw, cfg))
+	choices, name, version, pubKey := decodeConnectorConfig(raw, nil)
+	c.setTimezone(decodeConnectorTimezone(raw, nil))
 	change := c.applyConfigValues(choices, name, version)
 	if c.ConfigFile != "" && strings.TrimSpace(pubKey) != "" {
 		if pinnedOne, err := update.PinPublicationKey(c.ConfigFile, pubKey); err != nil {

@@ -321,12 +321,8 @@ func rawInt64(raw json.RawMessage) (int64, bool) {
 	return 0, false
 }
 
-func decodeCursorDeclareSession(r any) (sid int64, ok bool, code, role, name string, ident contract.WelcomeIdentity) {
-	if r == nil {
-		return 0, false, "", "", "", contract.WelcomeIdentity{}
-	}
-	b, err := json.Marshal(r)
-	if err != nil {
+func decodeCursorDeclareSession(b []byte) (sid int64, ok bool, code, role, name string, ident contract.WelcomeIdentity) {
+	if len(b) == 0 {
 		return 0, false, "", "", "", contract.WelcomeIdentity{}
 	}
 	var resp apiv3.DeclareSessionResponse
@@ -353,12 +349,8 @@ func decodeCursorDeclareSession(r any) (sid int64, ok bool, code, role, name str
 	return sidVal, sidOK && sidVal > 0, rawScalarString(tol.Code), rawScalarString(tol.Role), id.Name, id
 }
 
-func decodeCursorWelcomeText(r any) string {
-	if r == nil {
-		return ""
-	}
-	b, err := json.Marshal(r)
-	if err != nil {
+func decodeCursorWelcomeText(b []byte) string {
+	if len(b) == 0 {
 		return ""
 	}
 	var resp apiv3.SessionWelcomeResponse

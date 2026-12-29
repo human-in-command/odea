@@ -296,7 +296,7 @@ type ConfigView struct {
 
 func configurationRaw(url, token string) ([]byte, *ConfigView, error) {
 	cl := api.New(url, token)
-	raw, _, err := cl.DoRaw("GET", "/api/v3/connector/config", nil, "")
+	raw, err := cl.Raw("GET", "/api/v3/connector/config", nil, "")
 	if err != nil {
 		return nil, nil, err
 	}

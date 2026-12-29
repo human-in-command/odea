@@ -15,11 +15,11 @@ type codexTrialWelcomeContext struct {
 }
 
 func (codexTrialWelcomeContext) RootOf(string) string { return "/repo" }
-func (a codexTrialWelcomeContext) Declare(contract.Signal, string) (any, error) {
-	return a.declareResp, nil
+func (a codexTrialWelcomeContext) Declare(contract.Signal, string) (json.RawMessage, error) {
+	return rawAnswer(a.declareResp)
 }
-func (a codexTrialWelcomeContext) Do(string, string, any, time.Duration, int64) (any, error) {
-	return a.sheetResp, nil
+func (a codexTrialWelcomeContext) Do(string, string, any, time.Duration, int64) (json.RawMessage, error) {
+	return rawAnswer(a.sheetResp)
 }
 func (codexTrialWelcomeContext) WelcomeSheetPath(sid int64, source string) string {
 	return "/api/v3/sessions/80/welcome"
@@ -82,7 +82,7 @@ func TestCodexDecodeMissingFields(t *testing.T) {
 			t.Fatalf("raw %s: identity rebuilt: %+v", raw, ident)
 		}
 	}
-	for _, raw := range []any{nil, json.RawMessage(`{}`)} {
+	for _, raw := range []json.RawMessage{nil, json.RawMessage(`{}`)} {
 		_, _, code, role, ident := decodeDeclareSession(raw)
 		if code != "" || role != "" || ident.Name != "" {
 			t.Fatalf("missing fields read as %q", []string{code, role, ident.Name})
@@ -91,4 +91,11 @@ func TestCodexDecodeMissingFields(t *testing.T) {
 			t.Fatalf("missing welcome sheet read as %q", got)
 		}
 	}
+}
+
+func rawAnswer(answer any) (json.RawMessage, error) {
+	if answer == nil {
+		return nil, nil
+	}
+	return json.Marshal(answer)
 }

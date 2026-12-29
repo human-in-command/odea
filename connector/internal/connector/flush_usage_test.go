@@ -10,7 +10,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -82,8 +81,7 @@ func TestSessionIDOfKey(t *testing.T) {
 // TestServedSessions: the filter of the GET /api/v3/connector/sessions
 // answer (same as ReadSessions).
 func TestServedSessions(t *testing.T) {
-	r := pyjson.O("sessions", []any{pyjson.O("session_id", 1), pyjson.O("session_key", "x"), 3, "noise"})
-	got := servedSessions(nil, r)
+	got := servedSessions([]byte(`{"sessions":[{"session_id":1},{"session_key":"x"},3,"noise"]}`))
 	if len(got) != 1 {
 		t.Fatalf("%d sessions kept, want 1", len(got))
 	}

@@ -13,7 +13,6 @@ import (
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -64,16 +63,7 @@ func TestReadConfigDecodeTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			oldChoices, oldName, oldVer, oldPK := decodeConnectorConfig(nil, parsed)
-			newChoices, newName, newVer, newPK := decodeConnectorConfig([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newChoices, oldChoices) || newName != oldName || newPK != oldPK || !newVer.Equal(oldVer) {
-				t.Fatalf("parity mismatch: new=(%v,%q,%#v,%q) old=(%v,%q,%#v,%q)",
-					newChoices, newName, newVer, newPK, oldChoices, oldName, oldVer, oldPK)
-			}
+			newChoices, newName, newVer, newPK := decodeConnectorConfig([]byte(tc.raw), nil)
 			if !newVer.Equal(tc.wantVersion) {
 				t.Fatalf("version = %q, want %q", newVer.String(), tc.wantVersion.String())
 			}
@@ -154,15 +144,7 @@ func TestDeclareDecodeTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			oldLines, oldIgnored := decodeDeclaredInstallations(nil, parsed)
-			newLines, newIgnored := decodeDeclaredInstallations([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newLines, oldLines) || !reflect.DeepEqual(newIgnored, oldIgnored) {
-				t.Fatalf("parity mismatch: new=(%v,%v) old=(%v,%v)", newLines, newIgnored, oldLines, oldIgnored)
-			}
+			newLines, newIgnored := decodeDeclaredInstallations([]byte(tc.raw))
 			if !reflect.DeepEqual(newLines, tc.wantLines) || !reflect.DeepEqual(newIgnored, tc.wantIgnored) {
 				t.Fatalf("got (%v,%v), want (%v,%v)", newLines, newIgnored, tc.wantLines, tc.wantIgnored)
 			}
@@ -281,14 +263,9 @@ func TestOutOfCreditAndTurnDecodeTolerance(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				parsed, err := pyjson.Load([]byte(tc.raw))
-				if err != nil {
-					t.Fatal(err)
-				}
-				oldGot := decodeTurnFailureWait(nil, parsed)
-				newGot := decodeTurnFailureWait([]byte(tc.raw), parsed)
-				if newGot != oldGot || newGot != tc.want {
-					t.Fatalf("got=%v old=%v want=%v", newGot, oldGot, tc.want)
+				newGot := decodeTurnFailureWait([]byte(tc.raw))
+				if newGot != tc.want {
+					t.Fatalf("got=%v want=%v", newGot, tc.want)
 				}
 			})
 		}

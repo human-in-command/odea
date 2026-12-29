@@ -43,6 +43,7 @@ func TestAttachmentReceivesTheCommandTempFolder(t *testing.T) {
 		Tools:   []contract.Tool{fakeTool{}}, Grammar: g,
 		Download: func(path string, _ int64) (*api.File, error) { return file(path) },
 	}
+	sv.APIRaw = rawAPI(sv.API)
 	rep := callHandle(t, sv, toMap(t, pyjson.O("v", g.Protocol, "command", "attachment",
 		"args", pyjson.O("thread", int64(88), "n", int64(12)), "tmp", tmp)), 4242, true)
 	output := pyjson.Str(rep.Get("output"))

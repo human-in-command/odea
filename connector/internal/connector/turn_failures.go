@@ -153,8 +153,8 @@ func decodeTurnSuccessResponse(raw []byte) (apiv3.TurnSuccessResponse, bool) {
 	return resp, true
 }
 
-func decodeTurnFailureWait(raw []byte, rep any) bool {
-	payload := marshalRawFallback(raw, rep)
+func decodeTurnFailureWait(raw []byte) bool {
+	payload := raw
 	if len(payload) == 0 {
 		return false
 	}
@@ -193,7 +193,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		}
 		seqSent := c.turns.beginSuccess(id)
 		go func() {
-			raw, _, err := c.CallRaw("POST", "/api/v3/connector/turn-success",
+			raw, err := c.CallRaw("POST", "/api/v3/connector/turn-success",
 				turnSuccessBody{SessionKey: r.Key}, 5*time.Second, 0)
 			if err != nil {
 				// not marked: the next success reports again
@@ -218,13 +218,13 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 			FirstTurn:  r.First,
 			GaveUp:     r.GaveUp,
 		}
-		raw, answer, err := c.CallRaw("POST", "/api/v3/connector/turn-failures", body, 5*time.Second, 0)
+		raw, err := c.CallRaw("POST", "/api/v3/connector/turn-failures", body, 5*time.Second, 0)
 		if err != nil {
 			c.turns.unsent(id)
 			c.Journal(fmt.Sprintf("%s: failed turn not reported to Odea (%v)", tool, err))
 			return
 		}
-		if decodeTurnFailureWait(raw, answer) {
+		if decodeTurnFailureWait(raw) {
 			c.turns.wait(id)
 		}
 	}

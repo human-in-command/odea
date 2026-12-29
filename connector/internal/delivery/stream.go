@@ -129,7 +129,7 @@ func (l *Deliverer) OneTurn() bool {
 		requests[i] = l.Request(s)
 	}
 	wait := PollWait(now, later)
-	raw, r, err := l.callRaw("POST", "/api/v3/connector/wait", waitRequest{Wait: wait, Sessions: requests},
+	raw, err := l.send("POST", "/api/v3/connector/wait", waitRequest{Wait: wait, Sessions: requests},
 		time.Duration(wait+20)*time.Second, 0)
 	if err != nil {
 		var rf *api.Refusal
@@ -146,7 +146,7 @@ func (l *Deliverer) OneTurn() bool {
 		return true
 	}
 	l.endOfOutage()
-	rejections, pages := decodeConnectorWait(raw, r)
+	rejections, pages := decodeConnectorWait(raw)
 	for _, rej := range rejections {
 		l.applyWaitRejection(rej)
 	}
@@ -292,10 +292,7 @@ func decodeWaitPagesRaw(rawList []json.RawMessage) []decodedWaitPage {
 	return out
 }
 
-func decodeConnectorWait(raw []byte, rep any) ([]decodedWaitRejection, []decodedWaitPage) {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodeConnectorWait(raw []byte) ([]decodedWaitRejection, []decodedWaitPage) {
 	if len(raw) == 0 {
 		return nil, nil
 	}

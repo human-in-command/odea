@@ -17,6 +17,12 @@ func rawOf(call Call) RawCall {
 	}
 }
 
+func rawAPI(call func(method, path string, body any, session int64) (any, error)) func(alias, method, path string, body any, session int64) (json.RawMessage, error) {
+	return func(_, method, path string, body any, session int64) (json.RawMessage, error) {
+		return rawOf(func(method, path string, body any) (any, error) { return call(method, path, body, session) })(method, path, body)
+	}
+}
+
 func asBody(sent any) *pyjson.Object {
 	data, err := json.Marshal(sent)
 	if err != nil {

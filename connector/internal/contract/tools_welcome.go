@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"encoding/json"
 	"io"
 	"time"
 	"unicode/utf16"
@@ -36,9 +37,9 @@ type WelcomeContext interface {
 	// already done (formerly machine.EffectiveRepository).
 	RootOf(cwd string) string
 	// Declare: POST /api/v3/sessions with the machine's token.
-	Declare(sig Signal, repo string) (any, error)
+	Declare(sig Signal, repo string) (json.RawMessage, error)
 	// Do: a direct call to Odea (welcome sheet, status…).
-	Do(method, path string, body any, timeout time.Duration, session int64) (any, error)
+	Do(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error)
 	// WelcomeSheetPath: the path of the welcome sheet, the same for all tools
 	// (`livraison.WelcomeSheetPath`: the `commande` sheet, short outside
 	// startup). ZCode asked for the `api` sheet (55,000 characters with the

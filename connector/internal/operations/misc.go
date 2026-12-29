@@ -434,7 +434,7 @@ func nextBreadcrumbCursor(r *apiv3.BreadcrumbsPageResponse, raw json.RawMessage)
 	if r.NextCursor != nil {
 		return strconv.FormatInt(*r.NextCursor, 10)
 	}
-	return rawStringField(rawBytesOf(raw), "next_cursor")
+	return rawStringField(raw, "next_cursor")
 }
 
 func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
@@ -449,11 +449,11 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 			return Output{}, err
 		}
 		items = append(items, r.Items...)
-		if rawList, ok := rawObjectField(rawBytesOf(rawPage), "items"); ok {
+		if rawList, ok := rawObjectField(escapedRaw(rawPage), "items"); ok {
 			rawItems = append(rawItems, rawJSONObjects(rawList)...)
 		}
 		if r.HasMore {
-			tail = nextBreadcrumbCursor(&r, rawBytesOf(rawPage))
+			tail = nextBreadcrumbCursor(&r, rawPage)
 		}
 	} else {
 		var cursorMark any
@@ -464,10 +464,10 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 				return Output{}, err
 			}
 			items = append(items, r.Items...)
-			if rawList, ok := rawObjectField(rawBytesOf(rawPage), "items"); ok {
+			if rawList, ok := rawObjectField(escapedRaw(rawPage), "items"); ok {
 				rawItems = append(rawItems, rawJSONObjects(rawList)...)
 			}
-			nextCur := nextBreadcrumbCursor(&r, rawBytesOf(rawPage))
+			nextCur := nextBreadcrumbCursor(&r, rawPage)
 			if !r.HasMore || nextCur == "" {
 				break
 			}

@@ -184,8 +184,8 @@ type rawConnectorActionsResponse struct {
 	ServedVersion json.RawMessage      `json:"served_version"`
 }
 
-func decodeConnectorActionsResponse(raw []byte, rep any) (cfgVersion configVersion, hasCfgVersion bool, servedVersion string, actions []decodedAction) {
-	payload := marshalRawFallback(raw, rep)
+func decodeConnectorActionsResponse(raw []byte) (cfgVersion configVersion, hasCfgVersion bool, servedVersion string, actions []decodedAction) {
+	payload := raw
 	if cfg, hasCfg, served, acts, ok := decodeTypedConnectorActions(payload); ok {
 		return cfg, hasCfg, served, acts
 	}
@@ -291,7 +291,7 @@ func (c *Connector) reportAction(id string, res *ActionResult) {
 	pause := time.Second
 	start := time.Now()
 	for {
-		raw, _, err := c.callRaw("POST", "/api/v3/connector/actions/"+id+"/result", res)
+		raw, err := c.callRaw("POST", "/api/v3/connector/actions/"+id+"/result", res)
 		if err == nil {
 			_, _ = decodeConnectorActionResultResponse(raw)
 			return

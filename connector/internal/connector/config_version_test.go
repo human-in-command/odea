@@ -75,7 +75,7 @@ func TestConfigVersionParityAndComparison(t *testing.T) {
 		}
 
 		actRaw := []byte(`{"actions":[],"configuration":11.0,"served_version":"0.2.0","future_field":[1,2]}`)
-		cfgVer, hasCfg, served, _ := decodeConnectorActionsResponse(actRaw, nil)
+		cfgVer, hasCfg, served, _ := decodeConnectorActionsResponse(actRaw)
 		if !hasCfg || served != "0.2.0" {
 			t.Fatalf("decodeConnectorActionsResponse = (%v, %q)", hasCfg, served)
 		}

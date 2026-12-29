@@ -306,6 +306,7 @@ func TestServiceSessionsTypedAndSkipsInvalid(t *testing.T) {
 			}), nil
 		},
 	}
+	sv.APIRaw = rawAPI(sv.API)
 
 	got, err := sv.Sessions(FreshSessionsS)
 	if err != nil {
@@ -430,6 +431,7 @@ func TestServiceSessionsLegacySkipInvalid(t *testing.T) {
 			return json.RawMessage(`{"sessions":[null,{},{"code":"ab12"},{"session_id":15,"code":"ok15"}]}`), nil
 		},
 	}
+	sv.APIRaw = rawAPI(sv.API)
 	got, err := sv.Sessions(0)
 	if err != nil {
 		t.Fatal(err)
@@ -446,6 +448,7 @@ func TestRoleLegacySessionResponse(t *testing.T) {
 			return json.RawMessage(`{"session_id":"61","role":"reviewer"}`), nil
 		}),
 	}
+	g.raw = rawOf(g.call)
 	out, err := g.role(A{"role": grammar.Str("reviewer")}, nil)
 	if err != nil {
 		t.Fatal(err)

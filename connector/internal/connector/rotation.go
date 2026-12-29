@@ -51,8 +51,8 @@ func (c *Connector) setToken(j string) {
 	c.tokenMu.Unlock()
 }
 
-func decodeRotationResponse(raw []byte, rep any) (bool, string) {
-	payload := marshalRawFallback(raw, rep)
+func decodeRotationResponse(raw []byte) (bool, string) {
+	payload := raw
 	if len(payload) == 0 {
 		return false, ""
 	}
@@ -86,11 +86,11 @@ func (c *Connector) Renew() (bool, error) {
 	if c.TokenPath == "" {
 		return false, fmt.Errorf("unknown token file path")
 	}
-	raw, rep, err := c.CallRaw("POST", "/api/v3/connector/rotation", struct{}{}, 0, 0)
+	raw, err := c.CallRaw("POST", "/api/v3/connector/rotation", struct{}{}, 0, 0)
 	if err != nil {
 		return false, err
 	}
-	renewed, token := decodeRotationResponse(raw, rep)
+	renewed, token := decodeRotationResponse(raw)
 	if !renewed {
 		return false, nil
 	}

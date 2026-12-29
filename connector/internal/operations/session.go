@@ -23,6 +23,12 @@ func optStrPtr(v string) *string {
 	return &v
 }
 
+func escapedRaw(raw json.RawMessage) json.RawMessage {
+	var escaped bytes.Buffer
+	json.HTMLEscape(&escaped, raw)
+	return escaped.Bytes()
+}
+
 type selfRawOutput struct {
 	SessionID int64           `json:"session_id"`
 	Code      *string         `json:"code"`
@@ -108,8 +114,8 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 	if self != nil {
 		m = self.Metrics
 	}
-	rawMetrics, _ := rawObjectField(rawBody, "metrics")
-	rawLaunched, _ := rawObjectField(rawBody, "launched")
+	rawMetrics, _ := rawObjectField(escapedRaw(rawBody), "metrics")
+	rawLaunched, _ := rawObjectField(escapedRaw(rawBody), "launched")
 	canMeasure := sessionCanMeasureContext(self)
 	var mesuresRaw any = rawMetrics
 	if err == nil && !contextMetricPresent(m) && g.localMetric != nil {
@@ -272,7 +278,7 @@ func (g *Operations) selfOf() (*apiv3.SessionCapabilitiesResponse, json.RawMessa
 			c <- rep{err: err}
 			return
 		}
-		c <- rep{m: &resp, raw: rawBytesOf(raw)}
+		c <- rep{m: &resp, raw: raw}
 	}()
 	select {
 	case r := <-c:
@@ -341,7 +347,7 @@ func metricAge(age *int) string {
 	return " · measured " + HumanDuration(int64(*age)) + " ago"
 }
 
-func (g *Operations) settle(body any, dst any) (any, error) {
+func (g *Operations) settle(body any, dst any) (json.RawMessage, error) {
 	return g.sendRuntime("PATCH", fmt.Sprintf("/api/v3/sessions/%d", g.sid), body, dst)
 }
 
@@ -421,7 +427,7 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 	}
 	text := strings.TrimRight(resp.Text, "\n")
 	if text == "" {
-		if fb := rawStringField(rawBytesOf(raw), "text"); fb != "" {
+		if fb := rawStringField(raw, "text"); fb != "" {
 			text = strings.TrimRight(fb, "\n")
 		}
 	}
@@ -450,7 +456,7 @@ func (g *Operations) servedSheet() (Output, error) {
 		ceiling = fmt.Sprintf("cap %d", r.MaxCharacters)
 	}
 	chars := ""
-	if _, hasChars := rawObjectField(rawBytesOf(raw), "characters"); hasChars {
+	if _, hasChars := rawObjectField(raw, "characters"); hasChars {
 		chars = strconv.Itoa(r.Characters)
 	}
 	line := fmt.Sprintf("served at %s by %s: %s char. / %s", g.hm(r.ServedAt), r.Tool,

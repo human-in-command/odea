@@ -225,6 +225,7 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		Tools:   []contract.Tool{trialContextTool{used: 18845, model: "gemini-4-argon-high", window: 1_048_576}},
 		Grammar: gr,
 	}
+	svDirect.APIRaw = rawAPI(svDirect.API)
 	rep1 := callHandle(t, svDirect, wireRequest{
 		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
 		Hints: map[string]string{"ODEA_SESSION_ID": "61"},
@@ -242,6 +243,7 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 		Tools:   []contract.Tool{trialContextTool{used: 0}},
 		Grammar: gr,
 	}
+	svWait.APIRaw = rawAPI(svWait.API)
 	rep2 := callHandle(t, svWait, wireRequest{
 		V: int64(gr.Protocol), Command: "whoami", Args: commandArgs{},
 		Hints: map[string]string{"ODEA_SESSION_ID": "61"},
@@ -287,6 +289,7 @@ func TestWhoamiJSONAndLogsNeverLeakSessionProof(t *testing.T) {
 		Grammar: gr,
 		Journal: func(m string) { logs = append(logs, m) },
 	}
+	sv.APIRaw = rawAPI(sv.API)
 	type jsonWireRequest struct {
 		V       int64             `json:"v"`
 		Command string            `json:"command"`
@@ -348,6 +351,7 @@ func TestHandleEnforcesSessionProtection(t *testing.T) {
 			return local.ProtectionState{Status: local.ProtectionNone}
 		},
 	}
+	svc.APIRaw = rawAPI(svc.API)
 	type wireReq struct {
 		V       int64             `json:"v"`
 		Command string            `json:"command"`

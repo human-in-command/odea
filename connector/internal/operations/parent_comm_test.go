@@ -108,6 +108,7 @@ func TestUnknownSessionLogsParentComm(t *testing.T) {
 		Grammar: g,
 		Journal: func(m string) { logs = append(logs, m) },
 	}
+	sv.APIRaw = rawAPI(sv.API)
 
 	req := wireRequest{V: int64(g.Protocol), Command: "whoami", Args: commandArgs{}}
 	resp := callHandle(t, sv, req, myPID, true)

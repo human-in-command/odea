@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,8 +42,18 @@ func toFakeBody(body any) any {
 func v3TimedCall(t *testing.T, fake func(method, path string, body any, timeout time.Duration, session int64) (any, error)) Call {
 	t.Helper()
 	tc := v3fake.TimedCall(t, fake)
-	return func(method, path string, body any, timeout time.Duration, session int64) (any, error) {
+	return rawCall(func(method, path string, body any, timeout time.Duration, session int64) (any, error) {
 		return tc(method, path, toFakeBody(body), timeout, session)
+	})
+}
+
+func rawCall(fake func(method, path string, body any, timeout time.Duration, session int64) (any, error)) Call {
+	return func(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
+		answer, err := fake(method, path, body, timeout, session)
+		if err != nil || answer == nil {
+			return nil, err
+		}
+		return encodeJSON(answer)
 	}
 }
 
@@ -110,15 +119,4 @@ type testStartReply struct {
 	SessionID int64             `json:"session_id"`
 	Served    bool              `json:"served"`
 	Refusal   string            `json:"refusal"`
-}
-
-func decodeTestAny(t *testing.T, raw string) any {
-	t.Helper()
-	var out any
-	dec := json.NewDecoder(strings.NewReader(raw))
-	dec.UseNumber()
-	if err := dec.Decode(&out); err != nil {
-		t.Fatalf("decodeTestAny: %v", err)
-	}
-	return out
 }

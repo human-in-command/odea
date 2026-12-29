@@ -10,7 +10,6 @@ import (
 
 	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/pyjson"
 )
 
 func withMemoryConnectorEndpoint(t *testing.T, wantMethod, wantPath, raw string, fn func(*Connector, *[]string)) {
@@ -79,16 +78,8 @@ func TestSessionFoldersTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			oldGot := decodeSessionFolders(nil, parsed)
-			if !reflect.DeepEqual(oldGot, tc.want) {
-				t.Fatalf("old reader = %#v, want %#v", oldGot, tc.want)
-			}
-			if newGot := decodeSessionFolders([]byte(tc.raw), parsed); !reflect.DeepEqual(newGot, oldGot) {
-				t.Fatalf("new reader = %#v, old = %#v", newGot, oldGot)
+			if got := decodeSessionFolders([]byte(tc.raw)); !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("folders = %#v, want %#v", got, tc.want)
 			}
 			withMemoryConnectorEndpoint(t, http.MethodGet, "/api/v3/connector/folders", tc.raw, func(c *Connector, journal *[]string) {
 				got, ok := c.sessionFolders()
@@ -165,15 +156,6 @@ func TestSendMetricsTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			oldRef := decodeMetricAckRefusals(nil, parsed)
-			newRef := decodeMetricAckRefusals([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newRef, oldRef) {
-				t.Fatalf("new refusals = %#v, old = %#v", newRef, oldRef)
-			}
 			withMemoryConnectorEndpoint(t, http.MethodPut, "/api/v3/connector/sessions/metrics", tc.raw, func(c *Connector, journal *[]string) {
 				var batch []*Item
 				sentOnes := map[string]sentOk{}
@@ -235,15 +217,6 @@ func TestSendActivityTolerance(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			parsed, err := pyjson.Load([]byte(tc.raw))
-			if err != nil {
-				t.Fatalf("pyjson.Load: %v", err)
-			}
-			oldRef := decodeActivityAckRefusals(nil, parsed)
-			newRef := decodeActivityAckRefusals([]byte(tc.raw), parsed)
-			if !reflect.DeepEqual(newRef, oldRef) {
-				t.Fatalf("new refusals = %#v, old = %#v", newRef, oldRef)
-			}
 			withMemoryConnectorEndpoint(t, http.MethodPut, "/api/v3/connector/activity", tc.raw, func(c *Connector, journal *[]string) {
 				var batch []*SessionActivity
 				opened := map[string]bool{}

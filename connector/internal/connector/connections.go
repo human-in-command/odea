@@ -170,7 +170,7 @@ func (c *Connector) ConnectionsLoop() {
 		now := time.Now()
 		ready := agedAt.IsZero() || now.Sub(agedAt) >= ConnectionsAgeS
 		if len(view) > 0 && ready && (sig != said || now.Sub(saidAt) >= ConnectionsReminderS) {
-			_, err := c.call("PUT", "/api/v3/connector/tool-connections", putToolConnectionsBody{ToolConnections: view})
+			_, err := c.callRaw("PUT", "/api/v3/connector/tool-connections", putToolConnectionsBody{ToolConnections: view})
 			switch {
 			case err == nil:
 				said, saidAt, agedAt = sig, now, time.Time{}

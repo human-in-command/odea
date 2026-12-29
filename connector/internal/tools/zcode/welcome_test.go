@@ -15,6 +15,7 @@ package zcode
 // not ZCode's.
 
 import (
+	"encoding/json"
 	"fmt"
 	"odea/connector/internal/testhome"
 	"odea/connector/internal/v3fake"
@@ -49,29 +50,29 @@ type trialWelcomeContext struct {
 }
 
 func (a trialWelcomeContext) RootOf(string) string { return a.root }
-func (a trialWelcomeContext) Declare(sig contract.Signal, repo string) (any, error) {
+func (a trialWelcomeContext) Declare(sig contract.Signal, repo string) (json.RawMessage, error) {
 	if a.declared != nil {
 		*a.declared = append(*a.declared, sig)
 	}
-	return apiv3.DeclareSessionResponse{
+	return rawAnswer(apiv3.DeclareSessionResponse{
 		SessionID: 80,
 		Code:      "abc",
 		Identity: apiv3.DeclareSessionIdentity{
 			Name:   "d-zcode",
 			Handle: "d-zcode@m",
 		},
-	}, nil
+	})
 }
-func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, _ int64) (any, error) {
+func (a trialWelcomeContext) Do(method, path string, body any, _ time.Duration, _ int64) (json.RawMessage, error) {
 	// fails on a call the server contract would not understand.
 	v3fake.Route(nil, method, path)
 	if a.paths != nil {
 		*a.paths = append(*a.paths, path)
 	}
 	if strings.Contains(path, "/welcome") {
-		return apiv3.SessionWelcomeResponse{Text: "fiche"}, nil
+		return rawAnswer(apiv3.SessionWelcomeResponse{Text: "fiche"})
 	}
-	return struct{}{}, nil
+	return rawAnswer(struct{}{})
 }
 func (trialWelcomeContext) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
 	return fmt.Sprintf("identité %s (session %d)", ident.Name, sid)
@@ -205,4 +206,11 @@ func TestZCodeWelcomeSingleIdentity(t *testing.T) {
 	if r := z.StartWelcome(a, sig, 999, true, false); !strings.HasPrefix(r.Output, "identité d-zcode (session 80)\nResumed (compact)") {
 		t.Errorf("reprise : %s", r.Output)
 	}
+}
+
+func rawAnswer(answer any) (json.RawMessage, error) {
+	if answer == nil {
+		return nil, nil
+	}
+	return json.Marshal(answer)
 }

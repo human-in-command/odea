@@ -336,6 +336,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{}}, nil
 			},
 		}
+		sv.APIRaw = rawAPI(sv.API)
 		rep := callHandle(t, sv, wireRequest{V: int64(g.Protocol), Command: "usage", Args: commandArgs{}}, 4242, true)
 		if code, _ := pyjson.IntValue(rep.Get("code")); code != grammar.REFUSAL {
 			t.Fatalf("expected REFUSAL, got %+v", rep)

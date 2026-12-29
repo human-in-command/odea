@@ -135,7 +135,7 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 	var declared map[string]any
 	p := &Permissions{
 		Identifier: func(int, bool) (int64, string, error) { return 3, "claude-code", nil },
-		Call: func(method, path string, body any, _ time.Duration) (any, error) {
+		Call: rawPermissionCall(func(method, path string, body any, _ time.Duration) (any, error) {
 			calls = append(calls, method+" "+path)
 			if method == "PUT" {
 				v3fake.Route(t, method, path)
@@ -145,7 +145,7 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 			decision, reason, digest := apiv3.PermissionDecisionAllow, "m", "h"
 			return v3fake.Reply(t, method+" "+path, apiv3.PermissionAnswerResponse{
 				State: apiv3.PermissionRequestStateAllowed, Decision: &decision, Reason: &reason, InputSHA256: &digest}), nil
-		},
+		}),
 	}
 	shim, other := net.Pipe()
 	defer shim.Close()
@@ -166,5 +166,15 @@ func TestPermissionFollowsServerContract(t *testing.T) {
 	if got := strings.Join(calls, " | "); !strings.HasPrefix(got,
 		"PUT /api/v3/connector/permissions | GET /api/v3/connector/permissions/d1/answer?wait=") {
 		t.Errorf("calls: %s", got)
+	}
+}
+
+func rawPermissionCall(fake func(method, path string, body any, timeout time.Duration) (any, error)) func(string, string, any, time.Duration) (json.RawMessage, error) {
+	return func(method, path string, body any, timeout time.Duration) (json.RawMessage, error) {
+		answer, err := fake(method, path, body, timeout)
+		if err != nil || answer == nil {
+			return nil, err
+		}
+		return json.Marshal(answer)
 	}
 }

@@ -111,12 +111,12 @@ func (c *Connector) loopStep(state *loopState, watchdog *loopWatchdog) error {
 	if cfgVersion.Truthy() {
 		path += "&configuration=" + cfgVersion.String()
 	}
-	raw, resp, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
+	raw, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
 	watchdog.beat()
 	if err != nil {
 		return err
 	}
-	nextVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw, resp)
+	nextVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw)
 	if hasCfgVersion && !nextVersion.Equal(cfgVersion) {
 		c.mu.Lock()
 		c.configToReread = true

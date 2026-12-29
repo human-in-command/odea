@@ -32,7 +32,7 @@ func (d *syncEnteringDelivery) SetOnEntry(fn func()) {
 
 func TestOneTurnCollectsSynchronousEntriesBeforeSendAcks(t *testing.T) {
 	c := &v3Call{ackTaken: true}
-	l := NewDeliverer(c.call, []contract.Tool{&ackTool{fakeTool{name: "opencode"}}}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{&ackTool{fakeTool{name: "opencode"}}}, fakeMachine{})
 	l.Clock = func() float64 { return 1000.0 }
 	f := &syncEnteringDelivery{enteringDelivery: enteringDelivery{fakeDelivery: fakeDelivery{alive: true}}}
 	s := newServed(61, "opencode", f)
@@ -110,7 +110,7 @@ func (d *asyncNotifyingDelivery) markEntered(id string) {
 func TestEntriesLoopWakesImmediatelyOnNotifyEntered(t *testing.T) {
 	c := &asyncAckCall{ackCh: make(chan struct{}, 4)}
 	tool := &ackTool{fakeTool{name: "opencode"}}
-	l := NewDeliverer(c.call, []contract.Tool{tool}, fakeMachine{})
+	l := NewDeliverer(rawCall(c.call), []contract.Tool{tool}, fakeMachine{})
 	l.Clock = func() float64 { return 1000.0 }
 	d := &asyncNotifyingDelivery{fakeDelivery: fakeDelivery{alive: true}}
 	if _, err := l.commitServed(nil, tool, &contract.LocalSession{Tool: "opencode", Key: "k"}, d, contract.Signal{

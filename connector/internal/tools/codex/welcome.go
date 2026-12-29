@@ -72,22 +72,7 @@ func (f *flexibleString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-func marshalRaw(r any) []byte {
-	if r == nil {
-		return nil
-	}
-	if raw, ok := r.(json.RawMessage); ok {
-		return raw
-	}
-	b, err := json.Marshal(r)
-	if err != nil {
-		return nil
-	}
-	return b
-}
-
-func decodeDeclareSession(r any) (sid int64, ok bool, code, role string, ident contract.WelcomeIdentity) {
-	b := marshalRaw(r)
+func decodeDeclareSession(b []byte) (sid int64, ok bool, code, role string, ident contract.WelcomeIdentity) {
 	if len(b) == 0 {
 		return 0, false, "", "", contract.WelcomeIdentity{}
 	}
@@ -125,8 +110,7 @@ func decodeDeclareSession(r any) (sid int64, ok bool, code, role string, ident c
 	}
 }
 
-func decodeWelcomeText(r any) string {
-	b := marshalRaw(r)
+func decodeWelcomeText(b []byte) string {
 	if len(b) == 0 {
 		return ""
 	}

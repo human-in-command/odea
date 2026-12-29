@@ -471,19 +471,9 @@ func (c *Connector) CallWithAlias(alias, method, path string, body any, timeout 
 	return c.agentCallWithAlias("", alias, method, path, body, timeout, session)
 }
 
-// AgentCall: like Call, with a given User-Agent ("": the default).
-func (c *Connector) AgentCall(agent, method, path string, body any, timeout time.Duration, session int64) (any, error) {
-	return c.agentCallWithAlias(agent, "", method, path, body, timeout, session)
-}
-
-// AgentCallRaw: like AgentCall, also returning the raw HTTP response bytes.
-func (c *Connector) AgentCallRaw(agent, method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
-	return c.agentCallRaw(agent, "", method, path, body, timeout, session)
-}
-
-// CallRaw: like Call, also returning the raw HTTP response bytes.
-func (c *Connector) CallRaw(method, path string, body any, timeout time.Duration, session int64) ([]byte, any, error) {
-	return c.agentCallRaw("", "", method, path, body, timeout, session)
+// CallRaw: like Call, returning the response bytes as received.
+func (c *Connector) CallRaw(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
+	return c.Answer("", method, path, body, timeout, session)
 }
 
 func (c *Connector) agentCallWithAlias(agent, alias, method, path string, body any, timeout time.Duration, session int64) (any, error) {
@@ -504,7 +494,15 @@ func (c *Connector) agentCallRaw(agent, alias, method, path string, body any, ti
 }
 
 func (c *Connector) Answer(alias, method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
-	client, sess := c.sessionClient("", alias, timeout, session)
+	return c.answer("", alias, method, path, body, timeout, session)
+}
+
+func (c *Connector) AgentAnswer(agent, method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
+	return c.answer(agent, "", method, path, body, timeout, session)
+}
+
+func (c *Connector) answer(agent, alias, method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
+	client, sess := c.sessionClient(agent, alias, timeout, session)
 	var raw json.RawMessage
 	_, err := c.keepAccount(func() (any, error) {
 		var err error
@@ -580,10 +578,6 @@ func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ s
 	return c.keepAccount(func() (any, error) { return cl.Deposit(path, sess, bytesList, typ) })
 }
 
-func (c *Connector) call(method, path string, body any) (any, error) {
-	return c.Call(method, path, body, 0, 0)
-}
-
-func (c *Connector) callRaw(method, path string, body any) ([]byte, any, error) {
+func (c *Connector) callRaw(method, path string, body any) (json.RawMessage, error) {
 	return c.CallRaw(method, path, body, 0, 0)
 }

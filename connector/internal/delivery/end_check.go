@@ -114,10 +114,7 @@ func (a *Welcome) markBaselinePrompted(sid int64) {
 	}
 }
 
-func decodeRepositoryEndCheck(raw []byte, rep any) (bool, string) {
-	if len(raw) == 0 && rep != nil {
-		raw, _ = encodeJSON(rep)
-	}
+func decodeRepositoryEndCheck(raw []byte) (bool, string) {
 	if len(raw) == 0 {
 		return false, ""
 	}
@@ -151,7 +148,7 @@ func decodeRepositoryEndCheck(raw []byte, rep any) (bool, string) {
 // Returns `(false, "")` immediately without any HTTP call if no baseline exists,
 // the session was already checked, or the main branch has not advanced.
 func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
-	if a.Merged == nil || (a.Call == nil && a.CallRaw == nil) {
+	if a.Merged == nil || a.Call == nil {
 		return false, ""
 	}
 	b := a.lookupBaseline(sid, key)
@@ -168,12 +165,12 @@ func (a *Welcome) EndCheckForSession(sid int64, key string) (bool, string) {
 		CommitsCount:  commits,
 		CommandAccess: true,
 	}
-	raw, r, err := a.callRaw("POST", fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", b.SessionID), body, 5*time.Second, b.SessionID)
+	raw, err := a.send("POST", fmt.Sprintf("/api/v3/sessions/%d/repository-end-check", b.SessionID), body, 5*time.Second, b.SessionID)
 	if err != nil {
 		return false, ""
 	}
 	a.markBaselinePrompted(b.SessionID)
-	return decodeRepositoryEndCheck(raw, r)
+	return decodeRepositoryEndCheck(raw)
 }
 
 func (a *Welcome) endCheck(raw any) (bool, string) {

@@ -258,8 +258,8 @@ func hasLegacyDeclarationExtras(raw []byte) bool {
 	return false
 }
 
-func decodeDeclaredInstallations(raw []byte, rep any) (lines, ignored []string) {
-	payload := marshalRawFallback(raw, rep)
+func decodeDeclaredInstallations(raw []byte) (lines, ignored []string) {
+	payload := raw
 	if len(payload) == 0 {
 		return nil, nil
 	}
@@ -292,12 +292,12 @@ func decodeDeclaredInstallations(raw []byte, rep any) (lines, ignored []string) 
 func (c *Connector) Declare() error {
 	body := c.DeclarationBody()
 	c.journalLeftovers(body.Scopes)
-	raw, r, err := c.callRaw("PUT", "/api/v3/connector/installations", body)
+	raw, err := c.callRaw("PUT", "/api/v3/connector/installations", body)
 	if err != nil {
 		return err
 	}
 	c.noteDeclaredConsents(body)
-	l, ignored := decodeDeclaredInstallations(raw, r)
+	l, ignored := decodeDeclaredInstallations(raw)
 	if len(l) == 0 {
 		c.Journal("declare: no tool")
 	} else {
