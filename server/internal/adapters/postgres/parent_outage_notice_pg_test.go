@@ -280,12 +280,6 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	if _, err := pool.Exec(ctx, `UPDATE users SET auto_switch_on_unavailable = TRUE WHERE id = $1`, user.ID); err != nil {
 		t.Fatalf("enable auto_switch_on_unavailable: %v", err)
 	}
-	if _, err := orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
-		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic"},
-		{Tool: "gemini", Version: "1.4.2", Provider: "google"},
-	}, nil); err != nil {
-		t.Fatalf("DeclareInstallations with google: %v", err)
-	}
 	if _, err := orchSvc.PutConnectorToolAccounts(ctx, machineActor, []orchestrationapp.ConnectorToolAccountInput{
 		{
 			Provider:    "anthropic",
@@ -293,6 +287,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 			Type:        "subscription",
 			Identifier:  "anthropic:default",
 			Reliability: "official",
+			State:       string(domain.ToolAccountStateConfirmed),
 			Quotas:      []orchestrationapp.ConnectorToolAccountQuotaInput{{Window: "5h", Utilization: &u100, ResetsAt: &resetAt}},
 		},
 		{
@@ -301,10 +296,18 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 			Type:        "subscription",
 			Identifier:  "google:default",
 			Reliability: "official",
+			State:       string(domain.ToolAccountStateConfirmed),
 			Quotas:      []orchestrationapp.ConnectorToolAccountQuotaInput{{Window: "5h", Utilization: &u10, ResetsAt: &resetAt}},
 		},
 	}); err != nil {
 		t.Fatalf("PutConnectorToolAccounts google: %v", err)
+	}
+	confirmedCaps := map[string]json.RawMessage{"state": json.RawMessage(`"confirmed"`)}
+	if _, err := orchSvc.DeclareInstallations(ctx, machineActor, []orchestrationapp.InstallationItemInput{
+		{Tool: "claude-code", Version: "2.5.0", Provider: "anthropic", Capabilities: confirmedCaps},
+		{Tool: "gemini", Version: "1.4.2", Provider: "google", Capabilities: confirmedCaps},
+	}, nil); err != nil {
+		t.Fatalf("DeclareInstallations with google: %v", err)
 	}
 
 	child2Agent, err := sessionRepo.GetOrCreateAgent(ctx, mach.ID, "claude-code", "worker-child-2", "agora", startedAt)
