@@ -214,6 +214,20 @@ func UnderPowerShell(goos, shell string) bool {
 // welcome sheet say the same).
 const NoReply = "No answer expected — end your turn with the single word \"Done.\""
 
+func requestFooter(thread, msgID, access string, powershell bool) string {
+	switch {
+	case access == "commande" && powershell:
+		return "If the work will take time: odea status " + msgID + " in_progress [--eta <min>]\n" +
+			"To answer and close the request (PowerShell, UTF-8 file): odea write " + thread + " --reply-to " + msgID + " --text-file <path> — then end your turn with \"Done.\""
+	case access == "commande":
+		return "If the work will take time: odea status " + msgID + " in_progress [--eta <min>]\n" +
+			"To answer and close the request: odea write " + thread + " --reply-to " + msgID + " <<'EOF' … EOF — then end your turn with \"Done.\""
+	default:
+		return "If the work will take time: POST /api/v3/requests/" + msgID + "/status {\"state\": \"in_progress\"}\n" +
+			"To answer and close the request: POST /api/v3/threads/" + thread + "/messages {\"content\": \"…\", \"reply_to\": " + msgID + "} (X-Odea-Token headers of the token file + X-Odea-Session) — then end your turn with \"Done.\""
+	}
+}
+
 func answerFooter(thread, access string, powershell bool) string {
 	how := "POST /api/v3/threads/" + thread + "/messages"
 	switch {
@@ -294,6 +308,8 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		}
 		response = "\nIf it concerns you: " + take + " (a single session takes it); otherwise, do " +
 			"not answer in the thread and end your turn with \"Done.\""
+	case m.Request != nil && m.Request.Present && m.Request.ForMe && notice == nil:
+		response = "\n" + requestFooter(m.Thread, m.ID, access, powershell)
 	case access == "commande" && powershell:
 		response = "\nAnswer in the thread, without a pipe (PowerShell): the text in a UTF-8 file, then odea write " +
 			m.Thread + " --text-file <path> — one line is enough, before any work; end your turn with \"Done.\""

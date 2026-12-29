@@ -289,7 +289,7 @@
     "author": "demo-ops-claude",
     "content": "Bonjour é — ligne 2\nfin"
    },
-   "texte": "[Odea \"Le client Go\" (thread 35) · msg 2680] demo-ops-claude \"pilote\" · request (POST /api/v3/requests/2680/status)\nBonjour é — ligne 2\nfin\nAnswer in the thread: POST /api/v3/threads/35/messages {\"content\": \"…\"} (X-Odea-Token headers of the token file + X-Odea-Session) — one line is enough, before any work; end your turn with \"Done.\""
+   "texte": "[Odea \"Le client Go\" (thread 35) · msg 2680] demo-ops-claude \"pilote\" · request (POST /api/v3/requests/2680/status)\nBonjour é — ligne 2\nfin\nIf the work will take time: POST /api/v3/requests/2680/status {\"state\": \"in_progress\"}\nTo answer and close the request: POST /api/v3/threads/35/messages {\"content\": \"…\", \"reply_to\": 2680} (X-Odea-Token headers of the token file + X-Odea-Session) — then end your turn with \"Done.\""
   },
   {
    "item": {
@@ -324,7 +324,7 @@
     "author": "demo-ops-claude",
     "content": "Bonjour é — ligne 2\nfin"
    },
-   "texte": "[Odea \"Le client Go\" (thread 35) · msg 2680] demo-ops-claude \"pilote\" · request (odea status 2680 in_progress|done)\nBonjour é — ligne 2\nfin\nAnswer in the thread: odea write 35 <<'EOF' … EOF — one line is enough, before any work; end your turn with \"Done.\""
+   "texte": "[Odea \"Le client Go\" (thread 35) · msg 2680] demo-ops-claude \"pilote\" · request (odea status 2680 in_progress|done)\nBonjour é — ligne 2\nfin\nIf the work will take time: odea status 2680 in_progress [--eta <min>]\nTo answer and close the request: odea write 35 --reply-to 2680 <<'EOF' … EOF — then end your turn with \"Done.\""
   },
   {
    "item": {
@@ -429,7 +429,7 @@
     "author": "demo-ops-claude",
     "content": "Bonjour é — ligne 2\nfin"
    },
-   "texte": "[Odea thread 35 · msg 2680] demo-ops-claude \"pilote\" · request (POST /api/v3/requests/2680/status)\nBonjour é — ligne 2\nfin\nAnswer in the thread: POST /api/v3/threads/35/messages {\"content\": \"…\"} (X-Odea-Token headers of the token file + X-Odea-Session) — one line is enough, before any work; end your turn with \"Done.\""
+   "texte": "[Odea thread 35 · msg 2680] demo-ops-claude \"pilote\" · request (POST /api/v3/requests/2680/status)\nBonjour é — ligne 2\nfin\nIf the work will take time: POST /api/v3/requests/2680/status {\"state\": \"in_progress\"}\nTo answer and close the request: POST /api/v3/threads/35/messages {\"content\": \"…\", \"reply_to\": 2680} (X-Odea-Token headers of the token file + X-Odea-Session) — then end your turn with \"Done.\""
   },
   {
    "item": {
@@ -464,7 +464,7 @@
     "author": "demo-ops-claude",
     "content": "Bonjour é — ligne 2\nfin"
    },
-   "texte": "[Odea thread 35 · msg 2680] demo-ops-claude \"pilote\" · request (odea status 2680 in_progress|done)\nBonjour é — ligne 2\nfin\nAnswer in the thread: odea write 35 <<'EOF' … EOF — one line is enough, before any work; end your turn with \"Done.\""
+   "texte": "[Odea thread 35 · msg 2680] demo-ops-claude \"pilote\" · request (odea status 2680 in_progress|done)\nBonjour é — ligne 2\nfin\nIf the work will take time: odea status 2680 in_progress [--eta <min>]\nTo answer and close the request: odea write 35 --reply-to 2680 <<'EOF' … EOF — then end your turn with \"Done.\""
   },
   {
    "item": {
