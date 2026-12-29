@@ -511,3 +511,36 @@ test('cached placement matches forced full recomputation identically at rest, du
     restoreProject();
   }
 });
+
+test('toggling dataset.ctxNature without changing text invalidates the dirty-check cache', () => {
+  const restoreProject = installRealisticProject();
+  const realNow = performance.now;
+  const clock = { now: 8000 };
+  performance.now = () => clock.now;
+
+  try {
+    makeScene(clock);
+    const tower = makeTower('s:1', { x: -120, z: -60, lit: true, width: 0.6, nx: 300, ny: 240 });
+    tower.el.dataset.ctxNature = 'fill';
+    const pending = [tower.pending];
+    const plates = [{ g: 40, d: 150, h2: 60, b: 86 }];
+
+    resolveCircuitNames(pending, 1200, 800, null, plates);
+    const firstSnap = graph.circuitNamesCache.snapshot;
+    assert.equal(firstSnap.pending[0].datasetCtxNature, 'fill');
+
+    clock.now += 16;
+    resolveCircuitNames(pending, 1200, 800, null, plates);
+    assert.equal(graph.circuitNamesCache.snapshot, firstSnap, 'unchanged ctxNature should hit cache');
+
+    clock.now += 16;
+    tower.el.dataset.ctxNature = 'cumulative';
+    resolveCircuitNames(pending, 1200, 800, null, plates);
+    const secondSnap = graph.circuitNamesCache.snapshot;
+    assert.notEqual(secondSnap, firstSnap, 'toggling ctxNature must invalidate dirty-check cache');
+    assert.equal(secondSnap.pending[0].datasetCtxNature, 'cumulative');
+  } finally {
+    performance.now = realNow;
+    restoreProject();
+  }
+});

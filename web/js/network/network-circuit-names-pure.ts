@@ -151,6 +151,7 @@ export interface CircuitPendingSnapshot {
   className: string;
   text: string;
   datasetCircuit: string | undefined;
+  datasetCtxNature: string | undefined;
   datasetTie: string | undefined;
   datasetSign: string | undefined;
   overflow: string;
@@ -283,6 +284,7 @@ function samePending(a: readonly CircuitPendingSnapshot[], b: readonly CircuitPe
       || x.className !== y.className
       || x.text !== y.text
       || x.datasetCircuit !== y.datasetCircuit
+      || x.datasetCtxNature !== y.datasetCtxNature
       || x.datasetTie !== y.datasetTie
       || x.datasetSign !== y.datasetSign
       || x.overflow !== y.overflow

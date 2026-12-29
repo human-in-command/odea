@@ -178,6 +178,7 @@ function readLabelFields(el: SizedEl, key: string, hover: string | null, leftAt:
     className: el.className || '',
     text,
     datasetCircuit: el.dataset.circuit,
+    datasetCtxNature: el.dataset.ctxNature,
     datasetTie: el.dataset.tie,
     datasetSign: name ? (name.dataset.sign ?? '') : undefined,
     overflow: el.style.overflow || '',
