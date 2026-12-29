@@ -23,6 +23,7 @@ type CreditSession struct {
 	MachineID        int64
 	MachineName      string
 	OwnerUserID      int64
+	OwnerDisplayName string
 	Code             string
 	Role             string
 	Adapter          string
@@ -53,6 +54,8 @@ type CreditSession struct {
 	HasHumanThread        bool
 	LaunchedByAgora       bool
 	LaunchOriginThreadID  *int64
+	ParentSessionID       *int64
+	ParentOutageEpisode   string
 	LaunchBrief           string
 	// NeverWorked: the session never wrote a message and never finished a turn
 	// (no own non-system message, no token request recorded). Only such a session

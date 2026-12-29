@@ -25,6 +25,7 @@ var listOpenCreditSessionsSQL = `
 		    WHERE h.successor_session_id IS NOT NULL
 		)
 		SELECT s.id, a.id, a.name, a.agent_type, m.id, m.name, m.owner_user_id,
+		       COALESCE(NULLIF(u.display_name, ''), u.login, ''),
 		       s.code, COALESCE(s.role, ''), s.adapter, s.tool_account_id, s.installation_id, COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
 		       COALESCE(a.repo, ''), COALESCE(s.cwd, ''), COALESCE(s.session_key, ''),
 		       s.started_at,
@@ -110,13 +111,17 @@ var listOpenCreditSessionsSQL = `
 		       ),
 		       spawn_launch.parameters,
 		       spawn_launch.content_key_id,
-		       COALESCE(spawn_launch.owner_user_id, 0)
+		       COALESCE(spawn_launch.owner_user_id, 0),
+		       spawn_launch.requester_session_id,
+		       COALESCE(s.parent_outage_episode, '')
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
+		LEFT JOIN users u ON u.id = m.owner_user_id
 		LEFT JOIN handoffs h ON h.session_id = s.id AND h.state IN ('handoff_note', 'launch')
 		LEFT JOIN LATERAL (
-		    SELECT la.parameters, la.content_key_id, ` + actionOwnerUserIDSQL("la") + ` AS owner_user_id
+		    SELECT la.parameters, la.content_key_id, ` + actionOwnerUserIDSQL("la") + ` AS owner_user_id,
+		           la.requester_session_id
 		    FROM actions la
 		    WHERE la.target_session_id = s.id
 		      AND la.type = $3
@@ -124,7 +129,8 @@ var listOpenCreditSessionsSQL = `
 		    LIMIT 1
 		) latest_launch ON TRUE
 		LEFT JOIN LATERAL (
-		    SELECT la.parameters, la.content_key_id, ` + actionOwnerUserIDSQL("la") + ` AS owner_user_id
+		    SELECT la.parameters, la.content_key_id, ` + actionOwnerUserIDSQL("la") + ` AS owner_user_id,
+		           la.requester_session_id
 		    FROM actions la
 		    WHERE (s.spawn_action_id IS NOT NULL AND la.id = s.spawn_action_id AND la.type = $3)
 		       OR (s.spawn_action_id IS NULL AND la.target_session_id = s.id AND la.type = $3)

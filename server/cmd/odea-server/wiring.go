@@ -343,6 +343,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		CreditArbitration:  repos.worker,
 		CreditRescue:       repos.worker,
 		CreditHandoffCtx:   repos.worker,
+		ParentOutage:       repos.worker,
 		ThreadlessSessions: repos.worker,
 		SilentLaunches:     repos.worker,
 		DeckFilings:        repos.worker,

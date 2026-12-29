@@ -67,12 +67,14 @@ func (s *Service) evaluateOwnerCreditFailover(
 		return 0, nil, nil, err
 	}
 	if inputs == nil {
+		s.clearRecoveredParentOutageEpisodes(ctx, ownerID, nil)
 		return 0, nil, nil, nil
 	}
 	effects, machineEvents := s.wakeCreditResetMachines(ctx, ownerID, inputs, now)
 	var threadEvents []pendingThreadEvent
 	blocked := s.collectCreditBlockedSessions(ctx, ownerID, inputs, now)
 	if len(blocked) == 0 {
+		s.clearRecoveredParentOutageEpisodes(ctx, ownerID, nil)
 		return effects, threadEvents, machineEvents, nil
 	}
 	arbiterCtx, err := s.buildCreditFailoverArbiter(ctx, ownerID, inputs, now)
@@ -85,13 +87,18 @@ func (s *Service) evaluateOwnerCreditFailover(
 		return effects, threadEvents, machineEvents, nil
 	}
 	switched := false
+	stillBlockedIDs := make([]int64, 0, len(blocked))
 	for _, c := range blocked {
 		out := s.handleCreditBlockedSession(ctx, ownerID, c, inputs, arbiterCtx, switched, now)
 		effects += out.effects
 		threadEvents = append(threadEvents, out.threadEvents...)
 		machineEvents = append(machineEvents, out.machineEvents...)
 		switched = switched || out.switched
+		if !out.ended && !out.switched {
+			stillBlockedIDs = append(stillBlockedIDs, c.sess.SessionID)
+		}
 	}
+	s.clearRecoveredParentOutageEpisodes(ctx, ownerID, stillBlockedIDs)
 	return effects, threadEvents, machineEvents, nil
 }
 
@@ -100,6 +107,7 @@ type creditSessionOutcome struct {
 	threadEvents  []pendingThreadEvent
 	machineEvents []pendingMachineEvent
 	switched      bool
+	ended         bool
 }
 
 // handleCreditBlockedSession ends, switches or pauses one blocked session. No
@@ -141,6 +149,7 @@ func (s *Service) handleCreditBlockedSession(
 			out.machineEvents = append(out.machineEvents, *me)
 		}
 		out.effects++
+		out.ended = true
 		return out
 	}
 	if c.turnCut && inputs.autoSwitch && c.cause != domain.UnavailableCauseSuspended {
@@ -163,11 +172,15 @@ func (s *Service) handleCreditBlockedSession(
 	if chosen != nil {
 		chosenTarget = &domain.ArbitrationChoice{Model: chosen.model}
 	}
-	// Two sessions never work in the same files at once: without proof that this
-	// one is between two turns, it is not switched. When the circuit breaker
-	// decides to pause (no healthy target or lineage already relayed), post the
-	// deduplicated pause line and leave the session paused cleanly.
-	if domain.DecideCreditSwitchAction(switchHistory, chosenTarget, now) == domain.CreditSwitchActionPause || !idleKnown {
+	action := domain.DecideCreditSwitchAction(switchHistory, chosenTarget, now)
+	if action == domain.CreditSwitchActionPause || !idleKnown {
+		if action == domain.CreditSwitchActionPause {
+			noticeCount, machineEvent := s.notifyParentOutageIfNeeded(ctx, c, inputs, now)
+			out.effects += noticeCount
+			if machineEvent != nil {
+				out.machineEvents = append(out.machineEvents, *machineEvent)
+			}
+		}
 		if c.cause == domain.UnavailableCauseLaunchFailures {
 			return out
 		}
@@ -215,6 +228,7 @@ type creditBlockedSession struct {
 	window         domain.QuotaWindow // exhausted, when cause == UnavailableCauseExhausted
 	suspendedAt    *time.Time
 	handoffWaiting bool
+	awaited        bool
 	project        domain.ProjectMarks
 	// turnCut: a usage limit cut the session's last turn; tried: the accounts its
 	// lineage left in the last day, no target for it.
@@ -259,7 +273,8 @@ func (s *Service) classifyCreditBlockedSession(ctx context.Context, sess workerp
 	}
 	// A suspension moves the session as soon as its turn ends, with nothing
 	// waiting; a turn a limit cut is unfinished work whatever the cause found.
-	awaited := domain.MessageAwaitsSession(sess.WaitingSince, now) || c.turnCut || c.cause == domain.UnavailableCauseSuspended
+	c.awaited = domain.MessageAwaitsSession(sess.WaitingSince, now) || c.turnCut || c.handoffWaiting
+	awaited := c.awaited || c.cause == domain.UnavailableCauseSuspended
 	if !c.handoffWaiting && !awaited {
 		return creditBlockedSession{}, false
 	}

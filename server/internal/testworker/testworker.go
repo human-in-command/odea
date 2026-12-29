@@ -35,6 +35,7 @@ func New(
 		CreditArbitration:  repo,
 		CreditRescue:       repo,
 		CreditHandoffCtx:   repo,
+		ParentOutage:       repo,
 		ThreadlessSessions: repo,
 		SilentLaunches:     repo,
 		DeckFilings:        repo,

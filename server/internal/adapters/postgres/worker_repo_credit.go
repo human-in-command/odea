@@ -331,7 +331,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 		)
 		if err := rows.Scan(
 			&cs.SessionID, &cs.AgentID, &cs.AgentName, &cs.AgentType,
-			&cs.MachineID, &cs.MachineName, &cs.OwnerUserID,
+			&cs.MachineID, &cs.MachineName, &cs.OwnerUserID, &cs.OwnerDisplayName,
 			&cs.Code, &cs.Role, &cs.Adapter, &cs.ToolAccountID, &cs.InstallationID, &cs.Model, &cs.Reasoning,
 			&cs.Repo, &cs.CWD, &cs.SessionKey,
 			&cs.StartedAt,
@@ -345,6 +345,7 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			&cs.ChainRunning,
 			&cs.TurnCutAt, &cs.TurnWaitUntil, &cs.WorkThreadIDs,
 			&cs.LaunchParams, &launchParamsKey, &launchParamsOwner,
+			&cs.ParentSessionID, &cs.ParentOutageEpisode,
 		); err != nil {
 			return nil, fmt.Errorf("scan credit session: %w", err)
 		}

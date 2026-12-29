@@ -198,6 +198,7 @@ type Stores struct {
 	CreditArbitration  workerports.CreditArbitrationRepository
 	CreditRescue       workerports.CreditRescueRepository
 	CreditHandoffCtx   workerports.CreditHandoffContextRepository
+	ParentOutage       workerports.ParentOutageRepository
 	ThreadlessSessions workerports.ThreadlessSessionRepository
 	SilentLaunches     workerports.SilentLaunchRepository
 	DeckFilings        workerports.DeckFilingRepository
