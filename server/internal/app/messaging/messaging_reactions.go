@@ -64,7 +64,7 @@ func (s *Service) mutateReactionInTx(ctx context.Context, actor domain.Actor, in
 		if err != nil {
 			return err
 		}
-		changedValue, err := s.applyReactionMutation(txCtx, th, msg, ident, isOwnMsg, emoji, add, now)
+		changedValue, err := s.applyReactionMutation(txCtx, actor, th, msg, ident, isOwnMsg, emoji, add, now)
 		if err != nil {
 			return err
 		}
@@ -150,7 +150,7 @@ func checkOwnMessageReaction(actor domain.Actor, ident resolvedActorIdentity, ms
 	return isOwnMsg, nil
 }
 
-func (s *Service) applyReactionMutation(txCtx context.Context, th domain.Thread, msg domain.Message, ident resolvedActorIdentity, isOwnMsg bool, emoji string, add bool, now time.Time) (bool, error) {
+func (s *Service) applyReactionMutation(txCtx context.Context, actor domain.Actor, th domain.Thread, msg domain.Message, ident resolvedActorIdentity, isOwnMsg bool, emoji string, add bool, now time.Time) (bool, error) {
 	if add {
 		_, wasAdded, err := s.stores.Reactions.AddReaction(txCtx, domain.Reaction{
 			MessageID: msg.ID,
@@ -164,7 +164,7 @@ func (s *Service) applyReactionMutation(txCtx context.Context, th domain.Thread,
 		if err != nil {
 			return false, err
 		}
-		if wasAdded && msg.AuthorAgent != nil && !isOwnMsg {
+		if wasAdded && msg.AuthorAgent != nil && !isOwnMsg && actor.IsHuman() {
 			if err := s.createReactionBreadcrumb(txCtx, th.ID, msg, ident.agentID, ident.handle, emoji, now); err != nil {
 				return false, err
 			}

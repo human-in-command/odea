@@ -38,3 +38,25 @@ func TestFormatViewedAgentHandle(t *testing.T) {
 		}
 	}
 }
+
+func TestActorIsHuman(t *testing.T) {
+	cases := []struct {
+		name  string
+		actor Actor
+		want  bool
+	}{
+		{"operator", Actor{Kind: ActorOperator, UserID: 1, UserLogin: "owner"}, true},
+		{"human agent type", Actor{Kind: ActorSession, AgentID: 2, AgentType: "human"}, true},
+		{"session tool", Actor{Kind: ActorSession, AgentID: 3, SessionID: 30, AgentType: "gemini"}, false},
+		{"session empty type", Actor{Kind: ActorSession, AgentID: 4, SessionID: 40}, false},
+		{"machine", Actor{Kind: ActorMachine, MachineID: 5}, false},
+		{"anonymous", Actor{Kind: ActorAnonymous}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.actor.IsHuman(); got != tc.want {
+				t.Fatalf("Actor.IsHuman() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

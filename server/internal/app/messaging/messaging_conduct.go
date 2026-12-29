@@ -35,7 +35,7 @@ func (s *Service) evaluateLongReminder(
 }
 
 // createReactionBreadcrumb records the reaction notification breadcrumb for
-// the message author's session so reactions continue to wake listeners.
+// the message author's session when a human reacts so human signals still wake listeners.
 func (s *Service) createReactionBreadcrumb(
 	ctx context.Context,
 	threadID int64,

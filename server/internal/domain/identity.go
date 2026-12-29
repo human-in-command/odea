@@ -115,6 +115,10 @@ func (a Actor) IsAuthenticated() bool {
 	return a.Kind != "" && a.Kind != ActorAnonymous
 }
 
+func (a Actor) IsHuman() bool {
+	return a.Kind == ActorOperator || IsHumanAgentType(a.AgentType)
+}
+
 // CanAdmin reports whether the actor is the platform administrator, signed in to
 // the interface. No machine token carries this right.
 func (a Actor) CanAdmin() bool {

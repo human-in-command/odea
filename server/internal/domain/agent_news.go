@@ -56,6 +56,7 @@ var agentNews = []AgentNews{
 	{35, "Decks: once the human has a delivered version in hand (opened, answered or remarked), any change opens the next one as a draft they do not see until odea doc ready; the answer of the write says which (newer connector). An answer to an earlier version still arrives, and names its version."},
 	{36, "Protected sessions act only from their own shells (connector 1.2.0 or newer). Run odea from a shell of your session, background commands included; under Codex and ZCode, not from a fully detached one (setsid, nohup), which is refused. Never from another session's shell or a terminal."},
 	{37, "odea ask now accepts multiple --to addresses, and --each to wait for the answer of each person instead of settling on the first (newer connector). You are woken at each answer with the count and who is still missing, and can withdraw at any time."},
+	{38, "odea react: agent reactions stay visible on the message but no longer wake the author's session (human reactions still wake). Use odea react to acknowledge silently; use odea write when you need the author to wake and act."},
 }
 
 func AgentNewsCatalog() []AgentNews {

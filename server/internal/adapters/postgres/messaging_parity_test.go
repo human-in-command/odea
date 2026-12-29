@@ -449,6 +449,38 @@ func TestMessagingParitySuite(t *testing.T) {
 		if rxRes.Emoji != "🙏" {
 			t.Fatalf("resolved emoji = %q, want 🙏", rxRes.Emoji)
 		}
+		var agentReactionBreadcrumbs int
+		if err := pool.QueryRow(ctx, `
+			SELECT COUNT(*) FROM breadcrumbs WHERE thread_id = $1 AND kind = 'reaction'
+		`, th.ID).Scan(&agentReactionBreadcrumbs); err != nil {
+			t.Fatalf("count reaction breadcrumbs after agent reaction: %v", err)
+		}
+		if agentReactionBreadcrumbs != 0 {
+			t.Fatalf("agent reaction created %d breadcrumbs, want 0", agentReactionBreadcrumbs)
+		}
+
+		// Human reaction to an agent's message keeps creating a reaction breadcrumb.
+		actorHumanA := domain.Actor{Kind: domain.ActorOperator, UserID: userA.ID, UserLogin: userA.Login}
+		rxHuman, err := svc.AddReaction(ctx, actorHumanA, messagingapp.ReactionInput{
+			ThreadID:  th.ID,
+			MessageID: msg.ID,
+			Emoji:     "👍",
+		})
+		if err != nil {
+			t.Fatalf("human AddReaction(👍): %v", err)
+		}
+		if !rxHuman.Changed || len(rxHuman.Groups) != 2 {
+			t.Fatalf("human AddReaction result = %+v, want Changed=true and 2 groups", rxHuman)
+		}
+		var humanReactionBreadcrumbs int
+		if err := pool.QueryRow(ctx, `
+			SELECT COUNT(*) FROM breadcrumbs WHERE thread_id = $1 AND kind = 'reaction' AND to_agent = $2
+		`, th.ID, actorA1.AgentID).Scan(&humanReactionBreadcrumbs); err != nil {
+			t.Fatalf("count reaction breadcrumbs after human reaction: %v", err)
+		}
+		if humanReactionBreadcrumbs != 1 {
+			t.Fatalf("human reaction created %d breadcrumbs, want 1", humanReactionBreadcrumbs)
+		}
 
 		// Self-reaction by same agent session -> 409 own_message.
 		_, err = svc.AddReaction(ctx, actorA1, messagingapp.ReactionInput{
