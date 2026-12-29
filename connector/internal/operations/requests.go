@@ -68,15 +68,15 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	if len(recipients) > 0 {
 		requested.Recipients = recipients
 	}
-	opts := extractArgStringList(a.Any("option"))
+	opts := argStrings(a, "option")
 	if len(opts) > 0 {
 		requested.Options = opts
 	}
-	if a.Any("recommend") != nil {
+	if a.Has("recommend") {
 		if len(opts) == 0 {
 			return Output{}, usage("--recommend without --option", "provide options first")
 		}
-		reco, _ := strictArgInt64(a.Any("recommend"))
+		reco, _ := a.Int64("recommend")
 		if reco < 1 || reco > int64(len(opts)) {
 			return Output{}, usage(fmt.Sprintf("--recommend %d: there are %d option(s), numbered from 1", reco, len(opts)),
 				"fix --recommend")
@@ -84,15 +84,15 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 		val := reco - 1
 		requested.Recommended = &val
 	}
-	if a.Any("confidence") != nil {
+	if a.Has("confidence") {
 		v := a.String("confidence")
 		requested.Confidence = &v
 	}
-	if a.Any("stakes") != nil {
+	if a.Has("stakes") {
 		v := a.String("stakes")
 		requested.Stakes = &v
 	}
-	if rems := extractArgInt64List(a.Any("replaces")); len(rems) > 0 {
+	if rems := argInts(a, "replaces"); len(rems) > 0 {
 		requested.Replaces = rems
 	}
 	if a.Bool("additional") {
@@ -112,7 +112,7 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 		sum := a.String("summary")
 		body.Summary = &sum
 	}
-	r, raw, err := g.post(a.String("thread"), body, false)
+	r, raw, err := answered[apiv3.PostMessageResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/messages", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -127,7 +127,7 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 			lines = append(lines, "to: "+strings.Join(dest, " · "))
 		}
 	}
-	if msgRaw := msgRawNestedObject(rawBytesOf(raw), "message"); len(msgRaw) > 0 {
+	if msgRaw := msgRawNestedObject(raw, "message"); len(msgRaw) > 0 {
 		if reqRaw := msgRawNestedObject(msgRaw, "request"); len(reqRaw) > 0 {
 			if teamName, annLine, hasAnn := rawAnnouncementFromNested(reqRaw); hasAnn {
 				if annLine == "" && m.Request != nil && m.Request.Announcement != nil {
@@ -144,30 +144,8 @@ func (g *Operations) commonRequest(a A, text *string, recipients []string, quest
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-func extractArgInt64List(v any) []int64 {
-	switch x := v.(type) {
-	case []int64:
-		return x
-	case []int:
-		out := make([]int64, len(x))
-		for i, n := range x {
-			out[i] = int64(n)
-		}
-		return out
-	case []any:
-		out := make([]int64, 0, len(x))
-		for _, item := range x {
-			if n, ok := strictArgInt64(item); ok {
-				out = append(out, n)
-			}
-		}
-		return out
-	}
-	return nil
-}
-
 func (g *Operations) ask(a A, text *string) (Output, error) {
-	return g.commonRequest(a, text, extractArgStringList(a.Any("to")), false)
+	return g.commonRequest(a, text, argStrings(a, "to"), false)
 }
 
 // question asks a human of the thread a question: `--to` names them; without
@@ -175,7 +153,7 @@ func (g *Operations) ask(a A, text *string) (Output, error) {
 // destinataire_requis, with the list). Nothing is hardcoded on the machine
 // side.
 func (g *Operations) question(a A, text *string) (Output, error) {
-	return g.commonRequest(a, text, extractArgStringList(a.Any("to")), true)
+	return g.commonRequest(a, text, argStrings(a, "to"), true)
 }
 
 func (g *Operations) requests(a A, _ *string) (Output, error) {
@@ -184,14 +162,14 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 		currentState = "all"
 	}
 	path := "/api/v3/me/requests"
-	if a.Any("thread") != nil {
+	if a.Has("thread") {
 		path = "/api/v3/threads/" + a.String("thread") + "/requests"
 	}
-	r, raw, err := getMessagingTyped[apiv3.MyRequestsResponse](g, path+Q(Param{"state", currentState}, Param{"limit", apiv3.PageLimitMax}))
+	r, raw, err := answered[apiv3.MyRequestsResponse](g, "GET", path+Q(Param{"state", currentState}, Param{"limit", apiv3.PageLimitMax}), nil)
 	if err != nil {
 		return Output{}, err
 	}
-	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
 	for i, d := range r.Items {
 		var rawItem json.RawMessage
@@ -263,7 +241,7 @@ func answerOptionsStrings(opts []int, raw json.RawMessage) []string {
 		}
 		return out
 	}
-	ansRaw := msgRawNestedObject(rawBytesOf(raw), "answer")
+	ansRaw := msgRawNestedObject(raw, "answer")
 	if len(ansRaw) == 0 {
 		return nil
 	}
@@ -275,7 +253,7 @@ func answerOptionsStrings(opts []int, raw json.RawMessage) []string {
 }
 
 func (g *Operations) requested(a A, _ *string) (Output, error) {
-	d, raw, err := getMessagingTyped[apiv3.RequestDetailResponse](g, "/api/v3/requests/"+a.String("message"))
+	d, raw, err := answered[apiv3.RequestDetailResponse](g, "GET", "/api/v3/requests/"+a.String("message"), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -292,7 +270,7 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 	if d.AnswerMode == apiv3.QuestionAnswerModeEach && d.AnswerState != nil {
 		lines = append(lines, g.formatEachAnswerState(d.AnswerState)...)
 	} else if d.Answer != nil {
-		lines = append(lines, g.formatSingleRequestAnswer(d.Answer, rawBytesOf(raw)))
+		lines = append(lines, g.formatSingleRequestAnswer(d.Answer, raw))
 	}
 	if d.Removal != nil {
 		ret := d.Removal
@@ -353,14 +331,16 @@ func (g *Operations) formatEachAnswerState(state *apiv3.QuestionAnswerState) []s
 
 func (g *Operations) status(a A, _ *string) (Output, error) {
 	body := statusRequest{
-		State:      a.String("state"),
-		EtaMinutes: strictArgInt64Ptr(a.Any("eta")),
+		State: a.String("state"),
+	}
+	if eta, ok := a.Int64("eta"); ok {
+		body.EtaMinutes = &eta
 	}
 	if a.Bool("result") {
 		res := a.String("result")
 		body.Result = &res
 	}
-	r, raw, err := sendingMessagingTyped[apiv3.UpdateRequestStatusResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/status", body)
+	r, raw, err := answered[apiv3.UpdateRequestStatusResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/status", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -372,7 +352,7 @@ func (g *Operations) status(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) withdrawRequest(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.WithdrawRequestResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/withdraw", withdrawRequestBody{Reason: a.String("reason")})
+	r, raw, err := answered[apiv3.WithdrawRequestResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/withdraw", withdrawRequestBody{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -392,7 +372,7 @@ func AnnouncementLine(teamName, line string) string {
 }
 
 func announcementLineFromRawOrState(raw json.RawMessage, state, takenBy string) string {
-	if line := msgRawObjectFieldString(rawBytesOf(raw), "announcement", "line"); line != "" {
+	if line := msgRawObjectFieldString(raw, "announcement", "line"); line != "" {
 		return line
 	}
 	if takenBy != "" {
@@ -406,11 +386,11 @@ func announcementLineFromRawOrState(raw json.RawMessage, state, takenBy string) 
 
 // take: volunteer for an announcement.
 func (g *Operations) take(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.TakeAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/take", struct{}{})
+	r, raw, err := answered[apiv3.TakeAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/take", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
-	line := announcementLineFromRawOrState(rawBytesOf(raw), string(r.Announcement.State), r.Announcement.TakenBy)
+	line := announcementLineFromRawOrState(raw, string(r.Announcement.State), r.Announcement.TakenBy)
 	return Output{Text: TakenLine(a.String("message"), r, line), Raw: raw}, nil
 }
 
@@ -430,10 +410,10 @@ func TakenLine(m string, r apiv3.TakeAnnouncementResponse, announcementLine stri
 
 // release: give back a taken announcement; it becomes available again.
 func (g *Operations) release(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.ReleaseAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/release", struct{}{})
+	r, raw, err := answered[apiv3.ReleaseAnnouncementResponse](g, "POST", "/api/v3/requests/"+a.String("message")+"/release", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
-	annLine := announcementLineFromRawOrState(rawBytesOf(raw), string(r.Announcement.State), "")
+	annLine := announcementLineFromRawOrState(raw, string(r.Announcement.State), "")
 	return Output{Text: "ok announcement #" + a.String("message") + " released · " + AnnouncementLine(r.Announcement.Team.Name, annLine), Raw: raw}, nil
 }

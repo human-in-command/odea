@@ -216,7 +216,11 @@ func TestPythonWitnesses(t *testing.T) {
 				}
 				return r.Get("ok"), nil
 			})
-			sv := &Service{API: wrongOne, Machine: fakeMachine{map[int]int{4242: 1000, 1000: 1, 3333: 3000, 3000: 1}},
+			sv := &Service{API: wrongOne, APIRaw: func(_, method, path string, body any, session int64) (json.RawMessage, error) {
+				return rawOf(func(method, path string, body any) (any, error) {
+					return wrongOne(method, path, body, session)
+				})(method, path, body)
+			}, Machine: fakeMachine{map[int]int{4242: 1000, 1000: 1, 3333: 3000, 3000: 1}},
 				Tools: []contract.Tool{fakeTool{}}, Grammar: g}
 			if e, ok := c.Get("etat_outil").(string); ok {
 				sv.ToolState = func(string) string { return e }

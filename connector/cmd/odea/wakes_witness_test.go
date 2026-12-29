@@ -1,49 +1,11 @@
 package main
 
-import (
-	"encoding/json"
-	"io"
-	"net/http"
-	"strings"
-	"testing"
-
-	"odea/connector/internal/api"
-	"odea/connector/internal/config"
-	"odea/connector/internal/connector"
-	"odea/connector/internal/grammar"
-	"odea/connector/internal/machine"
-	"odea/connector/internal/state"
-)
+import "testing"
 
 // The witness of the wake-up commands (#2029): from the bytes Odea answers to
 // the bytes `odea` prints, with and without --json.
 func TestWakeCommandsOutputWitness(t *testing.T) {
-	var status int
-	var answer, sent string
-	before := api.Transport
-	defer func() { api.Transport = before }()
-	transport := &http.Transport{}
-	transport.RegisterProtocol("memory", usageRoundTripFunc(func(request *http.Request) (*http.Response, error) {
-		code, body := status, answer
-		if request.URL.Path == "/api/v3/connector/sessions" {
-			code, body = 200, `{"sessions":[{"session_id":7,"code":"ab2cd","handle":"pal@host","agent_type":"claude-code"}]}`
-		} else {
-			sent = request.Method + " " + request.URL.RequestURI()
-			if request.Body != nil {
-				sentBody, _ := io.ReadAll(request.Body)
-				sent += " " + strings.TrimSpace(string(sentBody))
-			}
-		}
-		return &http.Response{StatusCode: code, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
-	}))
-	api.Transport = transport
-
-	words, err := grammar.Embedded()
-	if err != nil {
-		t.Fatal(err)
-	}
-	machineConnector := connector.New(&config.MachineConfig{URL: "memory://odea.invalid"}, "tok", machine.LocalePath(), func(string) {})
-	service := newOperationsService(machineConnector, words, state.Paths{State: t.TempDir()}, nil, func(string) {})
+	odea := newWitness(t)
 
 	const list = `{"thread_id":88,"items":[{"state":"active","number":1,"id":4,"thread_id":88,"body":"watch <run> & \"report\" é\u2028next \\u2028 kept","next_label":"20:40","cadence":"every 20 min","times":2,"max_times":9,"set_by":"pal@host","unlisted":{"z":1,"a":[]}},` +
 		`{"id":5,"thread_id":88,"number":2,"body":"t","state":"withdrawn","end_reason":"removed","cadence":"once","times":0,"max_times":1,"withdrawn_by":"pal@host"}]}` + "\n"
@@ -88,23 +50,13 @@ func TestWakeCommandsOutputWitness(t *testing.T) {
 		{"refused", "wake", `{"thread":88,"text":"t","at":"01/10 10:00"}`, true, 422, `{"error":"invalid_field","why":"already past","what_to_do":"give a later time"}`, "",
 			"refusal invalid_field: already past → give a later time"},
 	} {
-		status, answer, sent = tc.status, tc.answer, ""
-		raw, err := json.Marshal(map[string]any{"v": words.Protocol, "command": tc.command, "session": "ab2cd",
-			"args": json.RawMessage(tc.args), "json": tc.json})
-		if err != nil {
-			t.Fatal(err)
+		odea.status, odea.answer, odea.sent = tc.status, tc.answer, ""
+		output := odea.run(tc.command, tc.args, "", tc.json)
+		if output != tc.want {
+			t.Errorf("%s: output\n got %q\nwant %q", tc.name, output, tc.want)
 		}
-		var got struct {
-			Output string `json:"output"`
-		}
-		if err := json.Unmarshal(service.Handle(raw, 0, false), &got); err != nil {
-			t.Fatal(err)
-		}
-		if got.Output != tc.want {
-			t.Errorf("%s: output\n got %q\nwant %q", tc.name, got.Output, tc.want)
-		}
-		if tc.sent != "" && sent != tc.sent {
-			t.Errorf("%s: request\n got %s\nwant %s", tc.name, sent, tc.sent)
+		if tc.sent != "" && odea.sent != tc.sent {
+			t.Errorf("%s: request\n got %s\nwant %s", tc.name, odea.sent, tc.sent)
 		}
 	}
 }

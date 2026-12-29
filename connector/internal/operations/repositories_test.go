@@ -11,11 +11,13 @@ import (
 
 func testOps(t *testing.T, handler func(method, path string, body any) (any, error)) *Operations {
 	t.Helper()
-	g, err := grammar.Embedded()
+	words, err := grammar.Embedded()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewOnes(handler, &local.Identification{SessionID: 42}, g)
+	ops := NewOnes(handler, &local.Identification{SessionID: 42}, words)
+	ops.raw = rawOf(handler)
+	return ops
 }
 
 func TestProjectsListShowCheckAndWhoHandles(t *testing.T) {
