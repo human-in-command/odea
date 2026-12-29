@@ -113,3 +113,21 @@ test('the cache lifetime is read in one place, from the catalog entry of the too
     delete TOOLS.test_tool;
   }
 });
+
+test('background task sign table: background is distinct from working, warm, cold and hibernated, and cleared by work, hibernation or end', () => {
+  const cases = [
+    ['background alone', { working: false, background: true, lastCallAt: ago(1) }, 5, 'background'],
+    ['background with expired cache stays background', { working: false, background: true, lastCallAt: ago(60) }, 5, 'background'],
+    ['working wins over background', { working: true, background: true, lastCallAt: ago(1) }, 5, 'working'],
+    ['note wins over background', { working: true, background: true, handoffAwaitingNote: true }, 5, 'note'],
+    ['hibernated wins over background', { hibernated: true, background: true, lastCallAt: ago(0) }, 5, 'hibernated'],
+    ['background cleared -> warm', { working: false, background: false, lastCallAt: ago(1) }, 5, 'warm'],
+    ['background cleared with expired cache -> cold', { working: false, background: false, lastCallAt: ago(10) }, 5, 'cold'],
+  ];
+  for (const [label, facts, lifetime, expected] of cases) {
+    assert.equal(sessionSign(facts, lifetime, NOW), expected, label);
+  }
+  assert.equal(sessionSign(signFactsOf(served({ state: 'ended', ended_at: ago(0) }), false, true), 5, NOW), 'warm');
+  assert.equal(sessionSign(signFactsOf(served({ state: 'hibernated', hibernated: true }), false, true), 5, NOW), 'hibernated');
+  assert.equal(sessionSign(signFactsOf(served({ state: 'active' }), false, true), 5, NOW), 'background');
+});

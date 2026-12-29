@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceOpening, bandFloor, bandPasses, crowdedSeconds, opened, OPENING_S, retarget, settled, step }
+import { advanceOpening, backgroundRun, bandFloor, bandPasses, bandPulse, crowdedSeconds, opened, OPENING_S, retarget, settled, step }
   from '../../../web/js/network/network-circuit-motion-pure.ts';
 import { sessionSign, signFactsOf } from '../../../web/js/network/network-signs-pure.ts';
 
@@ -137,4 +137,50 @@ test('the opening advances by real elapsed time even across slow frames', () => 
 test('a still band stands inside a floor, never on the edge between two', () => {
   const m = settled('working', 70, 7);
   assert.equal(bandFloor(m, { block: 7, pause: 3, still: true }) % 1, 0.5);
+});
+
+test('background task climbs to the stoppedAt floor, pulses slowly on a resting tower, and stays still with reduced motion', () => {
+  const stoppedAt = '2026-12-24T11:55:00Z';
+  const ref = settled('background', 70, block, stoppedAt);
+  const expectedFloor = bandFloor(ref, o);
+
+  const m1 = settled('working', 70, block);
+  m1.run = 0.05;
+  const m2 = settled('working', 70, block);
+  m2.run = 0.85;
+  retarget(m1, 'background', 70, { ...o, stoppedAt });
+  retarget(m2, 'background', 70, { ...o, stoppedAt });
+  assert.equal(m1.glass, false);
+  assert.equal(bandFloor(m1, { ...o, still: true }), expectedFloor);
+
+  run(m1, 5);
+  run(m2, 5);
+  assert.equal(m1.aim, null);
+  assert.equal(m2.aim, null);
+  assert.equal(bandFloor(m1, o), expectedFloor);
+  assert.equal(bandFloor(m2, o), expectedFloor);
+
+  run(m1, 3);
+  assert.equal(bandFloor(m1, o), expectedFloor);
+  assert.equal(bandFloor(m2, o), expectedFloor);
+
+  const p0 = bandPulse(m1);
+  run(m1, 2);
+  const p2 = bandPulse(m1);
+  assert.ok(p0 !== p2 && p2 >= 0.24 && p0 <= 0.91, `pulses slowly between ${p0} and ${p2}`);
+  run(m1, 2);
+  assert.ok(Math.abs(bandPulse(m1) - p0) < 0.02, 'returns to same phase after 4s');
+  assert.equal(bandPulse(m1, { still: true }), 0.65);
+
+  const b = settled('background', 70, block, stoppedAt);
+  assert.equal(bandFloor(b, o), expectedFloor);
+  assert.equal(bandFloor(b, { ...o, still: true }), expectedFloor);
+  assert.equal(backgroundRun(null), 0.5);
+
+  retarget(b, 'warm', 70, o);
+  assert.deepEqual([bandFloor(b, o), bandPulse(b)], [-9, 0]);
+  retarget(b, 'background', 70, { ...o, stoppedAt });
+  assert.equal(bandFloor(b, o), expectedFloor);
+  retarget(b, 'hibernated', 70, o);
+  assert.equal(bandPulse(b), 0);
 });
