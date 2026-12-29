@@ -23,7 +23,7 @@ func (r *UIRepo) ListForYouSessionCards(ctx context.Context, userID int64) (uipo
 	defer rows.Close()
 
 	for rows.Next() {
-		if err := appendForYouSessionCardRow(rows, &out); err != nil {
+		if err := r.appendForYouSessionCardRow(rows, &out); err != nil {
 			return out, fmt.Errorf("scan for-you session card: %w", err)
 		}
 	}
@@ -33,12 +33,14 @@ func (r *UIRepo) ListForYouSessionCards(ctx context.Context, userID int64) (uipo
 	return out, nil
 }
 
-func appendForYouSessionCardRow(rows pgx.Rows, out *uiports.UIForYouSessionCardsData) error {
+func (r *UIRepo) appendForYouSessionCardRow(rows pgx.Rows, out *uiports.UIForYouSessionCardsData) error {
 	var (
 		section                            string
 		ord, actionID, sessionID           int64
 		actionType, actionState, reqHandle string
 		paramsRaw                          []byte
+		paramsKeyID                        *string
+		actionOwnerID                      int64
 		sessionCode                        string
 		sessionRole                        *string
 		handle, repo                       string
@@ -46,7 +48,7 @@ func appendForYouSessionCardRow(rows pgx.Rows, out *uiports.UIForYouSessionCards
 		measure                            uiports.UIForYouSessionMeasure
 	)
 	if err := rows.Scan(
-		&section, &ord, &actionID, &sessionID, &actionType, &actionState, &reqHandle, &paramsRaw,
+		&section, &ord, &actionID, &sessionID, &actionType, &actionState, &reqHandle, &paramsRaw, &paramsKeyID, &actionOwnerID,
 		&sessionCode, &sessionRole, &handle, &repo, &measure.MachineID, &measure.AgentType,
 		&measure.Model, &measure.LastSeenAt, &requestedAt, &measure.ContextUsed, &measure.ContextMax,
 		&measure.Nature, &measure.MetricState, &measure.Reason, &measure.MeasuredAt, &measure.MeasuredFor,
@@ -55,6 +57,10 @@ func appendForYouSessionCardRow(rows pgx.Rows, out *uiports.UIForYouSessionCards
 	}
 	switch section {
 	case "compaction":
+		var err error
+		if paramsRaw, err = r.crypto.openActionJSON(actionOwnerID, "parameters", paramsKeyID, paramsRaw); err != nil {
+			return err
+		}
 		out.Compactions = append(out.Compactions, uiports.UIForYouCompactionRow{
 			ActionID:        actionID,
 			SessionID:       sessionID,

@@ -11,7 +11,7 @@ import "odea/shared/apiv3"
 // domain.ChainAliveMaxAge), $3 and $4 the spawn and terminate action types;
 // the first-turn-over fragment is shared with FindAliveChainLaunch
 // (firstTurnOverSQL).
-const listOpenCreditSessionsSQL = `
+var listOpenCreditSessionsSQL = `
 
 		WITH RECURSIVE switched AS (
 		    SELECT h.successor_session_id AS id
@@ -74,10 +74,9 @@ const listOpenCreditSessionsSQL = `
 		        WHERE la.target_session_id = s.id
 		          AND la.type = $3
 		        ORDER BY la.id DESC LIMIT 1),
-		       (SELECT la.parameters FROM actions la
-		        WHERE la.target_session_id = s.id
-		          AND la.type = $3
-		        ORDER BY la.id DESC LIMIT 1),
+		       latest_launch.parameters,
+		       latest_launch.content_key_id,
+		       COALESCE(latest_launch.owner_user_id, 0),
 		       NOT ` +
 	firstTurnOverSQL +
 	`,
@@ -109,18 +108,29 @@ const listOpenCreditSessionsSQL = `
 		           ORDER BY wt.last_activity_at DESC, wt.id DESC
 		           LIMIT 3
 		       ),
-		       COALESCE(
-		         (SELECT la.parameters FROM actions la
-		          WHERE la.id = s.spawn_action_id
-		            AND la.type = $3),
-		         (SELECT la.parameters FROM actions la
-		          WHERE s.spawn_action_id IS NULL AND la.target_session_id = s.id
-		            AND la.type = $3
-		          ORDER BY la.id DESC LIMIT 1))
+		       spawn_launch.parameters,
+		       spawn_launch.content_key_id,
+		       COALESCE(spawn_launch.owner_user_id, 0)
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN handoffs h ON h.session_id = s.id AND h.state IN ('handoff_note', 'launch')
+		LEFT JOIN LATERAL (
+		    SELECT la.parameters, la.content_key_id, ` + actionOwnerUserIDSQL("la") + ` AS owner_user_id
+		    FROM actions la
+		    WHERE la.target_session_id = s.id
+		      AND la.type = $3
+		    ORDER BY la.id DESC
+		    LIMIT 1
+		) latest_launch ON TRUE
+		LEFT JOIN LATERAL (
+		    SELECT la.parameters, la.content_key_id, ` + actionOwnerUserIDSQL("la") + ` AS owner_user_id
+		    FROM actions la
+		    WHERE (s.spawn_action_id IS NOT NULL AND la.id = s.spawn_action_id AND la.type = $3)
+		       OR (s.spawn_action_id IS NULL AND la.target_session_id = s.id AND la.type = $3)
+		    ORDER BY la.id DESC
+		    LIMIT 1
+		) spawn_launch ON TRUE
 		LEFT JOIN LATERAL (
 		    SELECT MAX(msg.created_at) AS at
 		    FROM messages msg

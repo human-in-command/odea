@@ -163,21 +163,28 @@ func (r *UIRepo) GetSessionForCompact(ctx context.Context, sessionID int64) (uip
 }
 
 func (r *UIRepo) FindOpenCompactAction(ctx context.Context, sessionID int64) (*uiports.CompactActionRow, error) {
-	var row uiports.CompactActionRow
+	var (
+		row         uiports.CompactActionRow
+		keyID       *string
+		ownerUserID int64
+	)
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT id, type, state, requested_at, parameters
+		SELECT id, type, state, requested_at, parameters, content_key_id, `+actionOwnerUserIDSQL("")+`
 		FROM actions
 		WHERE target_session_id = $1
 		  AND type = $2
 		  AND state IN ('requested', 'in_progress')
 		ORDER BY id DESC
 		LIMIT 1
-	`, sessionID, domain.ActionTypeSessionCompact).Scan(&row.ID, &row.Type, &row.State, &row.RequestedAt, &row.Parameters)
+	`, sessionID, domain.ActionTypeSessionCompact).Scan(&row.ID, &row.Type, &row.State, &row.RequestedAt, &row.Parameters, &keyID, &ownerUserID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("find open compact action for session %d: %w", sessionID, err)
+	}
+	if row.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, row.Parameters); err != nil {
+		return nil, fmt.Errorf("open compact action %d parameters: %w", row.ID, err)
 	}
 	return &row, nil
 }
@@ -186,15 +193,20 @@ func (r *UIRepo) CreateCompactAction(ctx context.Context, params uiports.CreateC
 	if err := domain.CheckGenericActionType(params.ActionType); err != nil {
 		return 0, err
 	}
+	q := r.q(ctx)
+	sealed, err := r.crypto.sealActionInsert(ctx, q, nil, &params.SessionID, nil, params.Parameters, nil)
+	if err != nil {
+		return 0, fmt.Errorf("create compaction action for session %d: %w", params.SessionID, err)
+	}
 	var actID int64
-	err := r.q(ctx).QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, state, target_session_id, origin_thread_id,
-			requester_handle, requester_kind, depth, parameters, requested_at
+			requester_handle, requester_kind, depth, parameters, content_key_id, requested_at
 		)
-		VALUES ($1, 'requested', $2, $3, $4, 'operator', 1, $5::jsonb, $6)
+		VALUES ($1, 'requested', $2, $3, $4, 'operator', 1, $5::jsonb, $7, $6)
 		RETURNING id
-	`, params.ActionType, params.SessionID, params.OriginThreadID, params.RequesterHandle, params.Parameters, params.RequestedAt).Scan(&actID)
+	`, params.ActionType, params.SessionID, params.OriginThreadID, params.RequesterHandle, nullableJSON(sealed.parameters), params.RequestedAt, sealed.keyID).Scan(&actID)
 	if err != nil {
 		return 0, fmt.Errorf("create compaction action for session %d: %w", params.SessionID, err)
 	}

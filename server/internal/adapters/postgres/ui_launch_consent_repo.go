@@ -58,11 +58,11 @@ func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUser
 // that has one.
 func (r *UIRepo) ListLastConsentActions(ctx context.Context, installationIDs []int64) ([]uiports.ConsentActionRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT ON (target_installation_id)
-		       target_installation_id, id, state, finished_at, result
-		FROM actions
-		WHERE target_installation_id = ANY($1::bigint[]) AND type = $2
-		ORDER BY target_installation_id, id DESC
+		SELECT DISTINCT ON (a.target_installation_id)
+		       a.target_installation_id, a.id, a.state, a.finished_at, a.result, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
+		FROM actions a
+		WHERE a.target_installation_id = ANY($1::bigint[]) AND a.type = $2
+		ORDER BY a.target_installation_id, a.id DESC
 	`, installationIDs, apiv3.ActionLaunchConsentGive)
 	if err != nil {
 		return nil, fmt.Errorf("query consent actions: %w", err)
@@ -71,9 +71,16 @@ func (r *UIRepo) ListLastConsentActions(ctx context.Context, installationIDs []i
 
 	out := make([]uiports.ConsentActionRow, 0, len(installationIDs))
 	for rows.Next() {
-		var row uiports.ConsentActionRow
-		if err := rows.Scan(&row.InstallationID, &row.ActionID, &row.State, &row.FinishedAt, &row.Result); err != nil {
+		var (
+			row         uiports.ConsentActionRow
+			keyID       *string
+			ownerUserID int64
+		)
+		if err := rows.Scan(&row.InstallationID, &row.ActionID, &row.State, &row.FinishedAt, &row.Result, &keyID, &ownerUserID); err != nil {
 			return nil, fmt.Errorf("scan consent action: %w", err)
+		}
+		if row.Result, err = r.crypto.openActionJSON(ownerUserID, "result", keyID, row.Result); err != nil {
+			return nil, fmt.Errorf("open consent action %d result: %w", row.ActionID, err)
 		}
 		out = append(out, row)
 	}
@@ -86,15 +93,20 @@ func (r *UIRepo) ListLastConsentActions(ctx context.Context, installationIDs []i
 // CreateConsentAction records the owner's consent for the connector to carry
 // out. The type is written here and nowhere else (domain.CheckGenericActionType).
 func (r *UIRepo) CreateConsentAction(ctx context.Context, installationID int64, requesterHandle string, parameters []byte, now time.Time) (int64, error) {
+	q := r.q(ctx)
+	sealed, err := r.crypto.sealActionInsert(ctx, q, &installationID, nil, nil, parameters, nil)
+	if err != nil {
+		return 0, fmt.Errorf("create consent action: %w", err)
+	}
 	var actionID int64
-	err := r.q(ctx).QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_installation_id, requester_kind, requester_handle,
-			depth, state, parameters, requested_at
+			depth, state, parameters, content_key_id, requested_at
 		)
-		VALUES ($1, $2, 'operator', $3, 1, 'requested', $4, $5)
+		VALUES ($1, $2, 'operator', $3, 1, 'requested', $4, $6, $5)
 		RETURNING id
-	`, apiv3.ActionLaunchConsentGive, installationID, requesterHandle, parameters, now).Scan(&actionID)
+	`, apiv3.ActionLaunchConsentGive, installationID, requesterHandle, nullableJSON(sealed.parameters), now, sealed.keyID).Scan(&actionID)
 	if err != nil {
 		return 0, fmt.Errorf("create consent action: %w", err)
 	}

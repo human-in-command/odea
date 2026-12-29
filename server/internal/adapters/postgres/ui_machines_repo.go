@@ -106,22 +106,27 @@ func (r *UIRepo) ListOwnedHandoffIDs(ctx context.Context, handoffIDs []int64, vi
 
 func (r *UIRepo) GetUIHandoffNote(ctx context.Context, handoffID, viewerUserID int64) (uiports.UIHandoffNoteRow, error) {
 	var (
-		row   uiports.UIHandoffNoteRow
-		state string
+		row         uiports.UIHandoffNoteRow
+		state       string
+		keyID       *string
+		ownerUserID int64
 	)
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT h.session_id, h.state, h.handoff_note, h.deposited_at
+		SELECT h.session_id, h.state, h.handoff_note, h.content_key_id, `+handoffOwnerUserIDSQL("h")+`, h.deposited_at
 		FROM handoffs h
 		JOIN sessions s ON s.id = h.session_id
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
 		WHERE h.id = $1 AND (h.owner_user_id = $2 OR m.owner_user_id = $2)
-	`, handoffID, viewerUserID).Scan(&row.SessionID, &state, &row.Note, &row.DepositedAt)
+	`, handoffID, viewerUserID).Scan(&row.SessionID, &state, &row.Note, &keyID, &ownerUserID, &row.DepositedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return uiports.UIHandoffNoteRow{}, domain.ErrNotFound
 		}
 		return uiports.UIHandoffNoteRow{}, fmt.Errorf("read handoff note %d: %w", handoffID, err)
+	}
+	if row.Note, err = r.crypto.openHandoffOptText(ownerUserID, "handoff_note", keyID, row.Note); err != nil {
+		return uiports.UIHandoffNoteRow{}, fmt.Errorf("open handoff %d note: %w", handoffID, err)
 	}
 	row.State = domain.HandoffState(state)
 	return row, nil

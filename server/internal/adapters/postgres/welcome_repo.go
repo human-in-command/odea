@@ -92,6 +92,8 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 		out           sessionports.WelcomeLaunchAction
 		originSubject *string
 		originKeyID   *string
+		actionKeyID   *string
+		ownerUserID   int64
 	)
 	err := q.QueryRow(ctx, `
 		SELECT act.id,
@@ -108,7 +110,9 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 		                 AND (tp.session_id IS NULL OR tp.session_id = $1)
 		           )
 		       END AS is_participant,
-		       act.parameters
+		       act.parameters,
+		       act.content_key_id,
+		       `+actionOwnerUserIDSQL("act")+`
 		FROM actions act
 		LEFT JOIN threads t ON t.id = act.origin_thread_id
 		WHERE act.target_session_id = $1
@@ -123,12 +127,17 @@ func (r *SessionRepo) GetAttachedLaunchAction(ctx context.Context, sessionID, ag
 		&originKeyID,
 		&out.IsParticipant,
 		&out.Parameters,
+		&actionKeyID,
+		&ownerUserID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("attached launch action for session %d: %w", sessionID, err)
+	}
+	if out.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", actionKeyID, out.Parameters); err != nil {
+		return nil, fmt.Errorf("open attached launch action %d parameters: %w", out.ActionID, err)
 	}
 	if out.OriginThreadID != nil && originSubject != nil {
 		if out.OriginSubject, err = r.crypto.readThreadText(*out.OriginThreadID, "subject", originKeyID, *originSubject); err != nil {

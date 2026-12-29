@@ -64,6 +64,7 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 		int3, int4              int
 		colorHex                *string
 		resultJSON              []byte
+		resultKeyID             *string
 	)
 	if err := rows.Scan(
 		&kindStr, &row.ID, &row.SubState, &rawOutcome,
@@ -75,7 +76,7 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 		&row.RepositoryID, &row.RepositoryKey, &row.Spaces, &row.AllSpaces,
 		&int1, &int2, &int3, &int4,
 		&row.UserCode, &row.RequestedIP,
-		&row.ColorSlot, &colorHex, &row.CreatedAt, &row.DecidedAt, &resultJSON,
+		&row.ColorSlot, &colorHex, &row.CreatedAt, &row.DecidedAt, &resultJSON, &resultKeyID,
 	); err != nil {
 		return uiports.UIForYouHistoryEntryRow{}, nil, fmt.Errorf("scan for-you history entry: %w", err)
 	}
@@ -91,6 +92,10 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 		}
 	}
 	if row.Kind == apiv3.ForYouHistoryKindLaunchConsent && len(resultJSON) > 0 {
+		var err error
+		if resultJSON, err = r.crypto.openActionJSON(actorOwnerID, "result", resultKeyID, resultJSON); err != nil {
+			return uiports.UIForYouHistoryEntryRow{}, nil, fmt.Errorf("open consent action %d result: %w", row.ID, err)
+		}
 		applyLaunchConsentSummary(&row, resultJSON)
 	}
 	row.ActorAgentType = actorType

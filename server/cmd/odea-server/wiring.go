@@ -214,8 +214,8 @@ type repositories struct {
 func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncryptionMode, secretKeys domain.SecretKeyRing) repositories {
 	return repositories{
 		txMgr:          postgres.NewTxManager(pool),
-		auth:           postgres.NewAuthRepo(pool),
-		machine:        postgres.NewMachineRepo(pool),
+		auth:           postgres.NewAuthRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
+		machine:        postgres.NewMachineRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		session:        postgres.NewSessionRepo(pool).WithContentEncryption(contentEncryption, secretKeys),
 		sessionSecrets: postgres.NewSessionSecretRepo(pool),
 		gateway:        postgres.NewGatewayRepo(pool),

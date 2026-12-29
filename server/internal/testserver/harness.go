@@ -342,8 +342,8 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 
 	clk := &testhttp.MutableClock{Current: time.Date(2026, 12, 7, 16, 0, 0, 0, time.UTC)}
 	tx := postgres.NewTxManager(pool)
-	authRepo := postgres.NewAuthRepo(pool)
-	machRepo := postgres.NewMachineRepo(pool)
+	authRepo := postgres.NewAuthRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
+	machRepo := postgres.NewMachineRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
 	sessRepo := postgres.NewSessionRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
 	gwRepo := postgres.NewGatewayRepo(pool)
 	msgRepo := postgres.NewMessagingRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)

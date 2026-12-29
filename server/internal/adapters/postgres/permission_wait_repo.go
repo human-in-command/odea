@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	workerports "odea/server/internal/ports/worker"
@@ -27,10 +29,10 @@ func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64)
 func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, COALESCE(parameters->>'since', ''), parameters
-		FROM actions
-		WHERE type = $1 AND target_session_id = $2 AND state = 'requested'
-		ORDER BY id
+		SELECT a.id, COALESCE(a.parameters->>'since', ''), a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
+		FROM actions a
+		WHERE a.type = $1 AND a.target_session_id = $2 AND a.state = 'requested'
+		ORDER BY a.id
 	`, domain.ActionTypePermissionWait, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("list open permission waits: %w", err)
@@ -39,10 +41,15 @@ func (r *OrchestrationRepo) ListOpenPermissionWaits(ctx context.Context, session
 	var out []domain.OpenPermissionWait
 	for rows.Next() {
 		var (
-			o      domain.OpenPermissionWait
-			rawPar []byte
+			o           domain.OpenPermissionWait
+			rawPar      []byte
+			keyID       *string
+			ownerUserID int64
 		)
-		if err := rows.Scan(&o.ID, &o.Key, &rawPar); err != nil {
+		if err := rows.Scan(&o.ID, &o.Key, &rawPar, &keyID, &ownerUserID); err != nil {
+			return nil, err
+		}
+		if rawPar, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, rawPar); err != nil {
 			return nil, err
 		}
 		if len(rawPar) > 0 {
@@ -99,12 +106,16 @@ func (r *OrchestrationRepo) CreatePermissionWait(ctx context.Context, sessionID 
 	if err != nil {
 		return 0, err
 	}
+	sealed, err := r.crypto.sealActionInsert(ctx, q, nil, &sessionID, nil, raw, nil)
+	if err != nil {
+		return 0, fmt.Errorf("create permission wait: %w", err)
+	}
 	var id int64
 	err = q.QueryRow(ctx, `
-		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
-		VALUES ($1, $2, 'operator', 'odea', 1, 'requested', $3::jsonb, $4)
+		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, content_key_id, requested_at)
+		VALUES ($1, $2, 'operator', 'odea', 1, 'requested', $3::jsonb, $5, $4)
 		RETURNING id
-	`, domain.ActionTypePermissionWait, sessionID, raw, now).Scan(&id)
+	`, domain.ActionTypePermissionWait, sessionID, sealed.parameters, now, sealed.keyID).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("create permission wait: %w", err)
 	}
@@ -115,15 +126,32 @@ func (r *OrchestrationRepo) SetPermissionWaitDescription(ctx context.Context, id
 	if perm.IsEmpty() {
 		return nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
 	raw, err := json.Marshal(permissionWaitDetail{Description: perm.Description, Tool: perm.Tool})
 	if err != nil {
 		return err
 	}
-	_, err = q.Exec(ctx, `
-		UPDATE actions SET parameters = COALESCE(parameters, '{}'::jsonb) || $2::jsonb
-		WHERE id = $1 AND type = $3 AND state = 'requested'
-	`, id, raw, domain.ActionTypePermissionWait)
+	err = withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockActionForUpdate(txCtx, q,
+			`a.id = $1 AND a.type = $2 AND a.state = 'requested'`, id, domain.ActionTypePermissionWait)
+		if err != nil || !found {
+			return err
+		}
+		nextParams, err := mergeJSONObject(locked.parameters, raw)
+		if err != nil {
+			return err
+		}
+		sealed, err := r.crypto.sealActionFields(locked.ownerUserID, locked.keyID, nextParams, locked.result)
+		if err != nil {
+			return err
+		}
+		_, err = q.Exec(txCtx, `
+			UPDATE actions
+			SET parameters = $2, result = $3, content_key_id = $4
+			WHERE id = $1
+		`, id, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("set permission wait description: %w", err)
 	}
@@ -131,48 +159,128 @@ func (r *OrchestrationRepo) SetPermissionWaitDescription(ctx context.Context, id
 }
 
 func (r *OrchestrationRepo) ClosePermissionWait(ctx context.Context, id int64, state string, result domain.PermissionWaitResult, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	raw, err := json.Marshal(result)
 	if err != nil {
 		return false, err
 	}
-	tag, err := q.Exec(ctx, `
-		UPDATE actions
-		SET state = $2, result = $3::jsonb, finished_at = $4,
-		    parameters = COALESCE(parameters, '{}'::jsonb) - 'description'
-		WHERE id = $1 AND type = $5 AND state = 'requested'
-	`, id, state, raw, now, domain.ActionTypePermissionWait)
+	var closed bool
+	err = withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockActionForUpdate(txCtx, q,
+			`a.id = $1 AND a.type = $2 AND a.state = 'requested'`, id, domain.ActionTypePermissionWait)
+		if err != nil || !found {
+			return err
+		}
+		nextParams, err := deleteJSONObjectKey(locked.parameters, "description")
+		if err != nil {
+			return err
+		}
+		sealed, err := r.crypto.sealActionFields(locked.ownerUserID, locked.keyID, nextParams, raw)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE actions
+			SET state = $2, parameters = $3, result = $4, content_key_id = $5, finished_at = $6
+			WHERE id = $1
+		`, id, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID, now); err != nil {
+			return err
+		}
+		closed = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("close permission wait %d: %w", id, err)
 	}
-	return tag.RowsAffected() == 1, nil
+	return closed, nil
 }
 
-func closePermissionWaitsOfEndedSessions(ctx context.Context, q Querier, now time.Time) ([]int64, error) {
-	rows, err := q.Query(ctx, `
-		UPDATE actions a
-		SET state = 'cancelled',
-		    result = jsonb_build_object('constate', 'session_ended', 'par', 'sweeper', 'session_ended_at', s.ended_at),
-		    finished_at = $2,
-		    parameters = COALESCE(a.parameters, '{}'::jsonb) - 'description'
-		FROM sessions s
-		WHERE s.id = a.target_session_id AND s.ended_at IS NOT NULL
-		  AND a.type = $1 AND a.state = 'requested'
-		RETURNING a.id
-	`, domain.ActionTypePermissionWait, now)
+type lockedEndedPermissionWait struct {
+	id          int64
+	params      []byte
+	keyID       *string
+	ownerUserID int64
+	endedAt     time.Time
+}
+
+func closePermissionWaitsOfEndedSessions(ctx context.Context, pool *pgxpool.Pool, crypto contentCrypto, now time.Time) ([]int64, error) {
+	var ids []int64
+	err := withinTxIfNeeded(ctx, pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, pool)
+		list, err := lockEndedSessionPermissionWaits(txCtx, q)
+		if err != nil {
+			return err
+		}
+		for _, w := range list {
+			if err := cancelOneEndedPermissionWait(txCtx, q, crypto, w, now); err != nil {
+				return err
+			}
+			ids = append(ids, w.id)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("close permission waits of ended sessions: %w", err)
 	}
+	return ids, nil
+}
+
+func lockEndedSessionPermissionWaits(ctx context.Context, q Querier) ([]lockedEndedPermissionWait, error) {
+	rows, err := q.Query(ctx, `
+		SELECT a.id, a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`, s.ended_at
+		FROM actions a
+		JOIN sessions s ON s.id = a.target_session_id
+		WHERE s.ended_at IS NOT NULL
+		  AND a.type = $1 AND a.state = 'requested'
+		ORDER BY a.id ASC
+		FOR UPDATE OF a
+	`, domain.ActionTypePermissionWait)
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
-	var ids []int64
+	var list []lockedEndedPermissionWait
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var w lockedEndedPermissionWait
+		if err := rows.Scan(&w.id, &w.params, &w.keyID, &w.ownerUserID, &w.endedAt); err != nil {
 			return nil, err
 		}
-		ids = append(ids, id)
+		list = append(list, w)
 	}
-	return ids, rows.Err()
+	return list, rows.Err()
+}
+
+func cancelOneEndedPermissionWait(ctx context.Context, q Querier, crypto contentCrypto, w lockedEndedPermissionWait, now time.Time) error {
+	plainParams, err := crypto.openActionJSON(w.ownerUserID, "parameters", w.keyID, w.params)
+	if err != nil {
+		return err
+	}
+	nextParams, err := deleteJSONObjectKey(plainParams, "description")
+	if err != nil {
+		return err
+	}
+	resJSON, err := json.Marshal(struct {
+		Constate       string    `json:"constate"`
+		Par            string    `json:"par"`
+		SessionEndedAt time.Time `json:"session_ended_at"`
+	}{
+		Constate:       "session_ended",
+		Par:            "sweeper",
+		SessionEndedAt: w.endedAt,
+	})
+	if err != nil {
+		return err
+	}
+	sealed, err := crypto.sealActionFields(w.ownerUserID, w.keyID, nextParams, resJSON)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `
+		UPDATE actions
+		SET state = 'cancelled', parameters = $2, result = $3, content_key_id = $4, finished_at = $5
+		WHERE id = $1
+	`, w.id, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID, now)
+	return err
 }
 
 var _ orchestrationports.PermissionRequestLifecycleRepository = (*OrchestrationRepo)(nil)
@@ -246,7 +354,7 @@ func sweepPermissionRequests(ctx context.Context, q Querier, now time.Time) ([]w
 }
 
 func (r *WorkerRepo) ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error) {
-	return closePermissionWaitsOfEndedSessions(ctx, QuerierFromContext(ctx, r.pool), now)
+	return closePermissionWaitsOfEndedSessions(ctx, r.pool, r.crypto, now)
 }
 
 func (r *WorkerRepo) SweepPermissionRequests(ctx context.Context, now time.Time) ([]workerports.SweptPermissionRequest, error) {

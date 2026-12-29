@@ -85,5 +85,5 @@ func (r *OrchestrationRepo) ResolveHandoffOriginalContext(ctx context.Context, s
 
 // ResolveHandoffOriginalContext delegates lineage lookup for rescue instructions.
 func (r *WorkerRepo) ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error) {
-	return (&OrchestrationRepo{pool: r.pool}).ResolveHandoffOriginalContext(ctx, sessionID)
+	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).ResolveHandoffOriginalContext(ctx, sessionID)
 }

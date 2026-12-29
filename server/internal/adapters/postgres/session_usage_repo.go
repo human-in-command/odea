@@ -106,20 +106,17 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT session_id, result, requester_handle, origin_thread_id, parameters
+		SELECT session_id, result, requester_handle, origin_thread_id, parameters, content_key_id, owner_user_id
 		FROM (
-			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
+			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+` AS owner_user_id
 			FROM sessions s
 			JOIN actions a ON a.id = s.spawn_action_id
-			WHERE s.id = ANY($1::bigint[])
-			  AND a.type = $2
+			WHERE s.id = ANY($1::bigint[]) AND a.type = $2
 			UNION ALL
-			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters
+			SELECT s.id AS session_id, a.id AS action_id, a.result, a.requester_handle, a.origin_thread_id, a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+` AS owner_user_id
 			FROM sessions s
 			JOIN actions a ON a.target_session_id = s.id
-			WHERE s.id = ANY($1::bigint[])
-			  AND s.spawn_action_id IS NULL
-			  AND a.type = $2
+			WHERE s.id = ANY($1::bigint[]) AND s.spawn_action_id IS NULL AND a.type = $2
 		) sub
 		ORDER BY session_id ASC, action_id ASC
 	`, sessionIDs, domain.ActionTypeSessionSpawn)
@@ -131,8 +128,16 @@ func (r *SessionRepo) ListSessionSpawnActions(ctx context.Context, sessionIDs []
 	var out []sessionports.SessionSpawnActionRow
 	for rows.Next() {
 		var row sessionports.SessionSpawnActionRow
-		if err := rows.Scan(&row.SessionID, &row.ResultRaw, &row.RequesterHandle, &row.OriginThreadID, &row.ParametersRaw); err != nil {
+		var keyID *string
+		var ownerUserID int64
+		if err := rows.Scan(&row.SessionID, &row.ResultRaw, &row.RequesterHandle, &row.OriginThreadID, &row.ParametersRaw, &keyID, &ownerUserID); err != nil {
 			return nil, fmt.Errorf("scan session spawn action: %w", err)
+		}
+		if row.ResultRaw, err = r.crypto.openActionJSON(ownerUserID, "result", keyID, row.ResultRaw); err != nil {
+			return nil, err
+		}
+		if row.ParametersRaw, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, row.ParametersRaw); err != nil {
+			return nil, err
 		}
 		out = append(out, row)
 	}

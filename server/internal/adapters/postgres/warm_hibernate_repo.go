@@ -199,42 +199,41 @@ func (r *OrchestrationRepo) UpdateHandoffNoteAndHibernate(
 	noteText string,
 	depositedAt time.Time,
 ) (domain.Handoff, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
-		UPDATE handoffs
-		SET state = 'hibernated',
-		    handoff_note = $2,
-		    deposited_at = $3,
-		    due_at = NULL
-		WHERE id = $1 AND state = 'handoff_note'
-		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, handoff_note, action_id, successor_session_id, end_mode,
-		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
-	`, handoffID, noteText, depositedAt).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+	var out domain.Handoff
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockHandoffForUpdate(txCtx, q,
+			`h.id = $1 AND h.state = 'handoff_note'`, handoffID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return domain.ErrConflict
+		}
+		sealed, err := r.crypto.sealHandoffFields(locked.ownerUserID, locked.keyID, &noteText, locked.reason, locked.parameters)
+		if err != nil {
+			return err
+		}
+		out, err = r.crypto.scanHandoffRow(q.QueryRow(txCtx, `
+			UPDATE handoffs
+			SET state = 'hibernated',
+			    handoff_note = $2,
+			    reason = $3,
+			    parameters = $4,
+			    content_key_id = $5,
+			    deposited_at = $6,
+			    due_at = NULL
+			WHERE id = $1
+			RETURNING `+handoffSelectColumns("")+`
+		`, handoffID, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, depositedAt))
+		return err
+	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, domain.ErrConflict) {
 			return domain.Handoff{}, domain.ErrConflict
 		}
 		return domain.Handoff{}, fmt.Errorf("update handoff %d note and hibernate: %w", handoffID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
@@ -318,39 +317,19 @@ func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(
 	dueAt time.Time,
 ) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		UPDATE handoffs
 		SET state = 'launch',
 		    due_at = $2
 		WHERE id = $1 AND state = 'hibernated'
-		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, handoff_note, action_id, successor_session_id, end_mode,
-		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
-	`, handoffID, dueAt).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+		RETURNING `+handoffSelectColumns("")+`
+	`, handoffID, dueAt))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, domain.ErrConflict
 		}
 		return domain.Handoff{}, fmt.Errorf("claim hibernated handoff %d for launch: %w", handoffID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
@@ -358,38 +337,18 @@ func (r *OrchestrationRepo) ClaimHibernatedHandoffForLaunch(
 // already claimed in state = 'launch'.
 func (r *OrchestrationRepo) SetHandoffLaunchAction(ctx context.Context, handoffID, actionID int64) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		UPDATE handoffs
 		SET action_id = $2
 		WHERE id = $1 AND state = 'launch'
-		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, handoff_note, action_id, successor_session_id, end_mode,
-		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
-	`, handoffID, actionID).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+		RETURNING `+handoffSelectColumns("")+`
+	`, handoffID, actionID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, domain.ErrConflict
 		}
 		return domain.Handoff{}, fmt.Errorf("set launch action %d on handoff %d: %w", actionID, handoffID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
@@ -572,21 +531,48 @@ func (r *OrchestrationRepo) HibernatedHandoffExists(ctx context.Context, session
 // a wake-up that claimed it first is never undone: the caller learns it from the
 // false answer and refuses the gesture.
 func (r *OrchestrationRepo) AbandonHibernatedHandoff(ctx context.Context, sessionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	trimmed := domain.TruncateRunes(strings.TrimSpace(reason), 500)
-	tag, err := q.Exec(ctx, `
-		UPDATE handoffs
-		SET state = 'abandoned',
-		    due_at = NULL,
-		    abandoned_at = COALESCE(abandoned_at, $2),
-		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE($3, reason, 'sleep ended'),
-		    abandon_cause = $4
-		WHERE session_id = $1
-		  AND state = 'hibernated'
-	`, sessionID, now, nullableText(trimmed), string(cause))
+	var abandoned bool
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, err := r.crypto.lockHandoffsForUpdate(txCtx, q, `h.session_id = $1 AND h.state = 'hibernated'`, sessionID)
+		if err != nil {
+			return err
+		}
+		for _, row := range locked {
+			nextReason := nullableText(trimmed)
+			if nextReason == nil {
+				nextReason = row.reason
+			}
+			if nextReason == nil {
+				def := "sleep ended"
+				nextReason = &def
+			}
+			sealed, err := r.crypto.sealHandoffFields(row.ownerUserID, row.keyID, row.handoffNote, nextReason, row.parameters)
+			if err != nil {
+				return err
+			}
+			if _, err := q.Exec(txCtx, `
+				UPDATE handoffs
+				SET state = 'abandoned',
+				    due_at = NULL,
+				    abandoned_at = COALESCE(abandoned_at, $2),
+				    seen_at = COALESCE(seen_at, $2),
+				    handoff_note = $3,
+				    reason = $4,
+				    parameters = $5,
+				    content_key_id = $6,
+				    abandon_cause = $7
+				WHERE id = $1
+			`, row.id, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)); err != nil {
+				return err
+			}
+			abandoned = true
+		}
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("abandon hibernated handoff of session %d: %w", sessionID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return abandoned, nil
 }

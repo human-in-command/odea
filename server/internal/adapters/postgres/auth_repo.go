@@ -17,7 +17,8 @@ import (
 
 // AuthRepo implements the auth domain port interfaces backed by PostgreSQL.
 type AuthRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 var (
@@ -33,6 +34,11 @@ var (
 // NewAuthRepo creates an AuthRepo bound to pool.
 func NewAuthRepo(pool *pgxpool.Pool) *AuthRepo {
 	return &AuthRepo{pool: pool}
+}
+
+func (r *AuthRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *AuthRepo {
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 func (r *AuthRepo) CountUsers(ctx context.Context) (int64, error) {

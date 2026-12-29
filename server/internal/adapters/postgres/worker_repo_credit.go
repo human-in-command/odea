@@ -169,6 +169,8 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 		       COALESCE(a.parameters->>'`+apiv3.ParamTool+`', ''),
 		       a.state,
 		       a.result,
+		       a.content_key_id,
+		       `+actionOwnerUserIDSQL("a")+`,
 		       COALESCE(a.finished_at, a.requested_at)
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
@@ -192,16 +194,21 @@ func (r *WorkerRepo) ListRecentProviderLaunchOutcomes(
 	var out []domain.ProviderLaunchOutcome
 	for rows.Next() {
 		var (
-			provider   string
-			accountID  int64
-			instTool   string
-			paramTool  string
-			state      string
-			result     []byte
-			finishedAt time.Time
+			provider      string
+			accountID     int64
+			instTool      string
+			paramTool     string
+			state         string
+			result        []byte
+			keyID         *string
+			actionOwnerID int64
+			finishedAt    time.Time
 		)
-		if err := rows.Scan(&provider, &accountID, &instTool, &paramTool, &state, &result, &finishedAt); err != nil {
+		if err := rows.Scan(&provider, &accountID, &instTool, &paramTool, &state, &result, &keyID, &actionOwnerID, &finishedAt); err != nil {
 			return nil, fmt.Errorf("scan provider launch outcome: %w", err)
+		}
+		if result, err = r.crypto.openActionJSON(actionOwnerID, "result", keyID, result); err != nil {
+			return nil, fmt.Errorf("open provider launch outcome result: %w", err)
 		}
 		if provider == "" {
 			provider = domain.ToolProvider(instTool)
@@ -315,8 +322,12 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 	var out []workerports.CreditSession
 	for rows.Next() {
 		var (
-			cs              workerports.CreditSession
-			launchBriefJSON []byte
+			cs                workerports.CreditSession
+			launchBriefJSON   []byte
+			launchBriefKeyID  *string
+			launchBriefOwner  int64
+			launchParamsKey   *string
+			launchParamsOwner int64
 		)
 		if err := rows.Scan(
 			&cs.SessionID, &cs.AgentID, &cs.AgentName, &cs.AgentType,
@@ -329,13 +340,19 @@ func (r *WorkerRepo) ListOpenCreditSessions(ctx context.Context, ownerUserID int
 			&cs.AlreadyRelayed, &cs.CreditSwitchedLineage, &cs.HasPendingTerminate,
 			&cs.AbandonedAutoCount, &cs.LastAbandonedAt, &cs.LastOwnerAutoAt,
 			&cs.HasHumanThread,
-			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &launchBriefJSON,
+			&cs.LaunchedByAgora, &cs.LaunchOriginThreadID, &launchBriefJSON, &launchBriefKeyID, &launchBriefOwner,
 			&cs.NeverWorked,
 			&cs.ChainRunning,
 			&cs.TurnCutAt, &cs.TurnWaitUntil, &cs.WorkThreadIDs,
-			&cs.LaunchParams,
+			&cs.LaunchParams, &launchParamsKey, &launchParamsOwner,
 		); err != nil {
 			return nil, fmt.Errorf("scan credit session: %w", err)
+		}
+		if launchBriefJSON, err = r.crypto.openActionJSON(launchBriefOwner, "parameters", launchBriefKeyID, launchBriefJSON); err != nil {
+			return nil, fmt.Errorf("open credit session %d launch brief: %w", cs.SessionID, err)
+		}
+		if cs.LaunchParams, err = r.crypto.openActionJSON(launchParamsOwner, "parameters", launchParamsKey, cs.LaunchParams); err != nil {
+			return nil, fmt.Errorf("open credit session %d launch params: %w", cs.SessionID, err)
 		}
 		if len(launchBriefJSON) > 0 {
 			var p struct {
@@ -406,10 +423,6 @@ func (r *WorkerRepo) ListInventoryChoicesByMachine(ctx context.Context, machineI
 
 func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var paramsArg any
-	if len(h.Parameters) > 0 {
-		paramsArg = h.Parameters
-	}
 	var notePtr *string
 	if h.HandoffNote != "" {
 		notePtr = &h.HandoffNote
@@ -424,27 +437,31 @@ func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (d
 	}
 
 	creditSwitch := handoffCreditSwitchValue(h.CreditSwitch, h.Parameters)
-	err := q.QueryRow(ctx, `
+	sealed, err := r.crypto.sealHandoffInsert(ctx, q, h.OwnerUserID, h.AgentID, notePtr, reasonPtr, h.Parameters)
+	if err != nil {
+		return domain.Handoff{}, fmt.Errorf("create auto handoff: %w", err)
+	}
+	err = q.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state,
 			requester_kind, requester_agent_id, requester_session_id,
 			requester_handle, requester_name, owner_user_id,
 			parameters, credit_switch, handoff_note, action_id, reason,
-			requested_at, due_at, deposited_at, trigger_kind
+			requested_at, due_at, deposited_at, trigger_kind, content_key_id
 		) VALUES (
 			$1, $2, $3,
 			$4, $5, $6,
 			$7, $8, $9,
 			$10, $18, $11, $12, $13,
-			$14, $15, $16, $17
+			$14, $15, $16, $17, $19
 		)
 		RETURNING id
 	`,
 		h.SessionID, h.AgentID, h.State,
 		h.RequesterKind, h.RequesterAgentID, h.RequesterSessionID,
 		h.RequesterHandle, reqNamePtr, h.OwnerUserID,
-		paramsArg, notePtr, h.ActionID, reasonPtr,
-		h.RequestedAt, h.DueAt, h.DepositedAt, h.TriggerKind, creditSwitch,
+		nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
+		h.RequestedAt, h.DueAt, h.DepositedAt, h.TriggerKind, creditSwitch, sealed.keyID,
 	).Scan(&h.ID)
 	if err != nil {
 		return domain.Handoff{}, fmt.Errorf("create auto handoff: %w", err)
@@ -454,23 +471,45 @@ func (r *WorkerRepo) CreateAutoHandoff(ctx context.Context, h domain.Handoff) (d
 }
 
 func (r *WorkerRepo) UpdateHandoffRescueLaunch(ctx context.Context, handoffID int64, note string, actionID int64, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	dueAt := now.Add(15 * time.Minute)
-	tag, err := q.Exec(ctx, `
-		UPDATE handoffs
-		SET state = 'launch',
-		    handoff_note = $1,
-		    action_id = $2,
-		    deposited_at = $3,
-		    due_at = $4,
-		    credit_switch = TRUE,
-		    parameters = COALESCE(parameters, '{}'::jsonb) || '{"credit_switch": true}'::jsonb
-		WHERE id = $5 AND state = 'handoff_note'
-	`, note, actionID, now, dueAt, handoffID)
+	var updated bool
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockHandoffForUpdate(txCtx, q,
+			`h.id = $1 AND h.state = 'handoff_note'`, handoffID)
+		if err != nil || !found {
+			return err
+		}
+		nextParams, err := mergeJSONObjectKey(locked.parameters, "credit_switch", true)
+		if err != nil {
+			return err
+		}
+		sealed, err := r.crypto.sealHandoffFields(locked.ownerUserID, locked.keyID, &note, locked.reason, nextParams)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE handoffs
+			SET state = 'launch',
+			    handoff_note = $2,
+			    reason = $3,
+			    parameters = $4,
+			    content_key_id = $5,
+			    action_id = $6,
+			    deposited_at = $7,
+			    due_at = $8,
+			    credit_switch = TRUE
+			WHERE id = $1
+		`, handoffID, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, actionID, now, dueAt); err != nil {
+			return err
+		}
+		updated = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("update handoff %d rescue launch: %w", handoffID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return updated, nil
 }
 
 func (r *WorkerRepo) CreateWorkerAction(ctx context.Context, a domain.Action) (domain.Action, error) {
@@ -478,10 +517,6 @@ func (r *WorkerRepo) CreateWorkerAction(ctx context.Context, a domain.Action) (d
 		return domain.Action{}, err
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	var paramsArg any
-	if len(a.Parameters) > 0 {
-		paramsArg = a.Parameters
-	}
 	depth := a.Depth
 	if depth < 1 {
 		depth = 1
@@ -490,17 +525,21 @@ func (r *WorkerRepo) CreateWorkerAction(ctx context.Context, a domain.Action) (d
 	if state == "" {
 		state = domain.ActionStateRequested
 	}
-	err := q.QueryRow(ctx, `
+	sealed, err := r.crypto.sealActionInsert(ctx, q, a.TargetInstallationID, a.TargetSessionID, a.TargetToolAccountID, a.Parameters, nil)
+	if err != nil {
+		return domain.Action{}, fmt.Errorf("create worker action: %w", err)
+	}
+	err = q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, target_installation_id, target_tool_account_id,
 			requester_kind, requester_agent_id, requester_session_id, requester_handle,
-			origin_thread_id, parent_action_id, depth, state, parameters, requested_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+			origin_thread_id, parent_action_id, depth, state, parameters, content_key_id, requested_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $15, $14)
 		RETURNING id
 	`,
 		a.Type, a.TargetSessionID, a.TargetInstallationID, a.TargetToolAccountID,
 		a.RequesterKind, a.RequesterAgentID, a.RequesterSessionID, a.RequesterHandle,
-		a.OriginThreadID, a.ParentActionID, depth, state, paramsArg, a.RequestedAt,
+		a.OriginThreadID, a.ParentActionID, depth, state, nullableJSON(sealed.parameters), a.RequestedAt, sealed.keyID,
 	).Scan(&a.ID)
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create worker action: %w", err)
@@ -511,5 +550,5 @@ func (r *WorkerRepo) CreateWorkerAction(ctx context.Context, a domain.Action) (d
 }
 
 func (r *WorkerRepo) FindSpawnActionForSession(ctx context.Context, sessionID, machineID int64, sessionKey string) (domain.Action, error) {
-	return NewOrchestrationRepo(r.pool).FindSpawnActionForSession(ctx, sessionID, machineID, sessionKey)
+	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).FindSpawnActionForSession(ctx, sessionID, machineID, sessionKey)
 }

@@ -79,7 +79,7 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.
 		if _, err := lockMachineReturn(txCtx, q, machineID); err != nil {
 			return err
 		}
-		if err := closeMachinePending(txCtx, q, machineID, now); err != nil {
+		if err := closeMachinePending(txCtx, q, r.crypto, machineID, now); err != nil {
 			return err
 		}
 		n, err := revokeMachineTokensAndSessions(txCtx, q, machineID, now, revokedBy, reason)
@@ -102,7 +102,7 @@ func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID in
 		if _, err := lockMachineReturn(txCtx, q, srcMachineID); err != nil {
 			return err
 		}
-		if err := closeMachinePending(txCtx, q, srcMachineID, now); err != nil {
+		if err := closeMachinePending(txCtx, q, r.crypto, srcMachineID, now); err != nil {
 			return err
 		}
 		n, err := revokeMachineTokensAndSessions(txCtx, q, srcMachineID, now, revokedBy, reason)

@@ -155,7 +155,7 @@ func (r *UIRepo) appendForYouMainRow(
 			DeliveredAt:     row.ts5,
 		})
 	case "handoff":
-		appendForYouMainHandoff(row, now, out)
+		return false, r.appendForYouMainHandoff(row, userID, now, out)
 	case "alert":
 		out.ProjectAlerts = append(out.ProjectAlerts, uiports.UIProjectAlert{
 			ID:             row.id1,
@@ -266,9 +266,13 @@ func (r *UIRepo) appendForYouMainRequest(
 	return nil
 }
 
-func appendForYouMainHandoff(row forYouMainScanRow, now time.Time, out *uiports.UIForYouData) {
+func (r *UIRepo) appendForYouMainHandoff(row forYouMainScanRow, userID int64, now time.Time, out *uiports.UIForYouData) error {
 	if len(out.UnseenHandoffs) >= forYouUnseenHandoffsMax {
-		return
+		return nil
+	}
+	reason, err := r.crypto.openHandoffOptText(userID, "reason", row.tk1, row.s4)
+	if err != nil {
+		return fmt.Errorf("open handoff %d reason: %w", row.id1, err)
 	}
 	item := uiports.UIUnseenHandoff{
 		ID:                    row.id1,
@@ -276,7 +280,7 @@ func appendForYouMainHandoff(row forYouMainScanRow, now time.Time, out *uiports.
 		SessionCode:           derefText(row.s1),
 		State:                 derefText(row.s2),
 		TriggerKind:           derefText(row.s3),
-		Reason:                derefText(row.s4),
+		Reason:                derefText(reason),
 		RequestedAt:           derefTime(row.ts1),
 		AbandonedAt:           row.ts2,
 		DoneAt:                row.ts3,
@@ -301,10 +305,11 @@ func appendForYouMainHandoff(row forYouMainScanRow, now time.Time, out *uiports.
 		SuccessorWorked:       item.SuccessorWorked,
 	}, now)
 	if !dec.Show {
-		return
+		return nil
 	}
 	item.Silent = dec.Silent
 	out.UnseenHandoffs = append(out.UnseenHandoffs, item)
+	return nil
 }
 
 func derefInt(v *int) int {
@@ -441,7 +446,7 @@ const (
 
 const forYouUnseenHandoffsQuery = `
 		SELECT h.id, h.session_id, s.code, h.state, h.trigger_kind,
-		       h.reason, h.requested_at, h.abandoned_at, h.done_at, h.seen_at,
+		       h.reason, h.content_key_id, h.requested_at, h.abandoned_at, h.done_at, h.seen_at,
 		       COALESCE(h.action_id, 0) AS action_id, COALESCE(h.abandon_cause, '') AS abandon_cause,
 		       (s.ended_at IS NOT NULL) AS session_ended,
 		       CASE

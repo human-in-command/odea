@@ -310,29 +310,68 @@ func (r *OrchestrationRepo) CompleteOpenCompactionsForSession(
 	contextBefore, contextAfter int,
 	now time.Time,
 ) ([]int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	resJSON, _ := json.Marshal(compactionResult{ContextAfter: contextAfter, ContextBefore: contextBefore, Observed: "metrics"})
-	rows, err := q.Query(ctx, `
-		UPDATE actions
-		SET state = 'done',
-		    finished_at = $2,
-		    result = $3::jsonb
-		WHERE target_session_id = $1
-		  AND type = $4
-		  AND state IN ('requested', 'in_progress')
-		RETURNING id
-	`, sessionID, now, resJSON, domain.ActionTypeSessionCompact)
+	var ids []int64
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		rows, err := q.Query(txCtx, `
+			SELECT a.id, a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
+			FROM actions a
+			WHERE a.target_session_id = $1
+			  AND a.type = $2
+			  AND a.state IN ('requested', 'in_progress')
+			ORDER BY a.id ASC
+			FOR UPDATE OF a
+		`, sessionID, domain.ActionTypeSessionCompact)
+		if err != nil {
+			return err
+		}
+		type lockedCompaction struct {
+			id          int64
+			params      []byte
+			keyID       *string
+			ownerUserID int64
+		}
+		var list []lockedCompaction
+		for rows.Next() {
+			var item lockedCompaction
+			if err := rows.Scan(&item.id, &item.params, &item.keyID, &item.ownerUserID); err != nil {
+				rows.Close()
+				return fmt.Errorf("scan completed compaction id: %w", err)
+			}
+			list = append(list, item)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+		for _, item := range list {
+			plainParams, err := r.crypto.openActionJSON(item.ownerUserID, "parameters", item.keyID, item.params)
+			if err != nil {
+				return err
+			}
+			sealed, err := r.crypto.sealActionFields(item.ownerUserID, item.keyID, plainParams, resJSON)
+			if err != nil {
+				return err
+			}
+			if _, err := q.Exec(txCtx, `
+				UPDATE actions
+				SET state = 'done',
+				    finished_at = $2,
+				    parameters = $3,
+				    result = $4,
+				    content_key_id = $5
+				WHERE id = $1
+			`, item.id, now, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID); err != nil {
+				return err
+			}
+			ids = append(ids, item.id)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("complete open compactions for session %d: %w", sessionID, err)
 	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan completed compaction id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return ids, nil
 }

@@ -36,7 +36,7 @@ func lockMachineReturn(ctx context.Context, querier Querier, machineID int64) (d
 	return machine, nil
 }
 
-func closeMachinePending(ctx context.Context, querier Querier, machineID int64, now time.Time) error {
+func closeMachinePending(ctx context.Context, querier Querier, crypto contentCrypto, machineID int64, now time.Time) error {
 	args := []any{machineID, now}
 	for _, s := range []struct {
 		what, sql string
@@ -54,18 +54,6 @@ func closeMachinePending(ctx context.Context, querier Querier, machineID int64, 
 			FROM machines m
 			WHERE m.id = $1 AND e.owner_user_id = m.owner_user_id
 			  AND e.machine_name = m.name AND e.state = 'approved'`, args},
-		{"orders", `
-			UPDATE actions a
-			SET state = 'cancelled', finished_at = $2,
-			    result = COALESCE(a.result, '{}'::jsonb) || jsonb_build_object('reason', 'machine_retired')
-			WHERE a.state = 'requested'
-			  AND a.type = ANY($3::text[])
-			  AND (
-			      EXISTS (SELECT 1 FROM installations i WHERE i.id = a.target_installation_id AND i.machine_id = $1)
-			      OR EXISTS (SELECT 1 FROM sessions s JOIN agents ag ON ag.id = s.agent_id
-			                 WHERE s.id = a.target_session_id AND ag.machine_id = $1)
-			      OR a.parameters->>'` + apiv3.ParamMachineID + `' = ($1::bigint)::text
-			  )`, append(args, domain.ConnectorActionTypes())},
 		{"tool reconnections", `
 			UPDATE reconnect_streams
 			SET step = 'cancelled', code = NULL, finished_at = $2, updated_at = $2
@@ -75,17 +63,29 @@ func closeMachinePending(ctx context.Context, querier Querier, machineID int64, 
 			return fmt.Errorf("close pending %s of machine %d: %w", s.what, machineID, err)
 		}
 	}
+	if err := cancelActionsWithReason(ctx, querier, crypto, `
+		a.state = 'requested'
+		AND a.type = ANY($2::text[])
+		AND (
+		    EXISTS (SELECT 1 FROM installations i WHERE i.id = a.target_installation_id AND i.machine_id = $1)
+		    OR EXISTS (SELECT 1 FROM sessions s JOIN agents ag ON ag.id = s.agent_id
+		               WHERE s.id = a.target_session_id AND ag.machine_id = $1)
+		    OR a.parameters->>'`+apiv3.ParamMachineID+`' = ($1::bigint)::text
+		)
+	`, []any{machineID, domain.ConnectorActionTypes()}, "machine_retired", now); err != nil {
+		return fmt.Errorf("close pending orders of machine %d: %w", machineID, err)
+	}
 	return nil
 }
 
-func bringMachineBack(ctx context.Context, querier Querier, machineID int64, now time.Time) error {
+func bringMachineBack(ctx context.Context, querier Querier, crypto contentCrypto, machineID int64, now time.Time) error {
 	if _, err := querier.Exec(ctx, `
 		UPDATE machine_tokens SET revoked_at = $2, revoked_by = 'odea', revoked_reason = 'machine retired'
 		WHERE machine_id = $1 AND revoked_at IS NULL
 	`, machineID, now); err != nil {
 		return fmt.Errorf("revoke tokens of machine %d: %w", machineID, err)
 	}
-	if err := closeMachinePending(ctx, querier, machineID, now); err != nil {
+	if err := closeMachinePending(ctx, querier, crypto, machineID, now); err != nil {
 		return err
 	}
 	if _, err := querier.Exec(ctx, `UPDATE machines SET retired_at = NULL WHERE id = $1`, machineID); err != nil {

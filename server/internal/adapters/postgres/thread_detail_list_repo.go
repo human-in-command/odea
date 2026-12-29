@@ -119,12 +119,12 @@ func (r *MessagingRepo) ListThreadGuestsRaw(ctx context.Context, threadID int64)
 
 func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs []int64) ([]messagingports.HibernatedHandoffRaw, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-			SELECT DISTINCT ON (session_id) session_id, id, state,
-			       handoff_note,
-			       trigger_kind
-			FROM handoffs
-			WHERE session_id = ANY($1::bigint[]) AND state = 'hibernated'
-			ORDER BY session_id, id DESC
+			SELECT DISTINCT ON (h.session_id) h.session_id, h.id, h.state,
+			       h.handoff_note, h.content_key_id, `+handoffOwnerUserIDSQL("h")+`,
+			       h.trigger_kind
+			FROM handoffs h
+			WHERE h.session_id = ANY($1::bigint[]) AND h.state = 'hibernated'
+			ORDER BY h.session_id, h.id DESC
 		`, sessionIDs)
 	if err != nil {
 		return nil, err
@@ -136,9 +136,15 @@ func (r *MessagingRepo) ListHibernatedHandoffs(ctx context.Context, sessionIDs [
 		var (
 			row         messagingports.HibernatedHandoffRaw
 			handoffNote *string
+			keyID       *string
+			ownerUserID int64
 		)
-		if rows.Scan(&row.SessionID, &row.ID, &row.State, &handoffNote, &row.Trigger) == nil {
-			row.HasNote = handoffNote != nil && *handoffNote != ""
+		if rows.Scan(&row.SessionID, &row.ID, &row.State, &handoffNote, &keyID, &ownerUserID, &row.Trigger) == nil {
+			plainNote, err := r.crypto.openHandoffOptText(ownerUserID, "handoff_note", keyID, handoffNote)
+			if err != nil {
+				return nil, fmt.Errorf("open hibernated handoff %d note: %w", row.ID, err)
+			}
+			row.HasNote = plainNote != nil && *plainNote != ""
 			out = append(out, row)
 		}
 	}

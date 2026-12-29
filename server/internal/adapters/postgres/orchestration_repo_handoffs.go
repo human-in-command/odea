@@ -24,39 +24,24 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 	if triggerKind == "" {
 		triggerKind = "manual"
 	}
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
 	creditSwitch := handoffCreditSwitchValue(h.CreditSwitch, h.Parameters)
-	err := q.QueryRow(ctx, `
+	sealed, err := r.crypto.sealHandoffInsert(ctx, q, h.OwnerUserID, h.AgentID, nullableText(h.HandoffNote), nullableText(h.Reason), h.Parameters)
+	if err != nil {
+		return domain.Handoff{}, fmt.Errorf("create handoff for session %d: %w", h.SessionID, err)
+	}
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		INSERT INTO handoffs (
 			session_id, agent_id, state, requester_kind, requester_agent_id,
 			requester_session_id, requester_handle, requester_name, owner_user_id,
 			parameters, credit_switch, handoff_note, action_id, reason, requested_at, due_at,
-			deposited_at, trigger_kind, trigger_context, trigger_threshold
+			deposited_at, trigger_kind, trigger_context, trigger_threshold, content_key_id
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19)
-		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, credit_switch, handoff_note, action_id, successor_session_id, end_mode,
-		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $20, $11, $12, $13, $14, $15, $16, $17, $18, $19, $21)
+		RETURNING `+handoffSelectColumns("")+`
 	`, h.SessionID, h.AgentID, state, h.RequesterKind, h.RequesterAgentID,
 		h.RequesterSessionID, h.RequesterHandle, nullableText(h.RequesterName), h.OwnerUserID,
-		nullableJSON(h.Parameters), nullableText(h.HandoffNote), h.ActionID, nullableText(h.Reason),
-		h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &out.CreditSwitch, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+		nullableJSON(sealed.parameters), sealed.handoffNote, h.ActionID, sealed.reason,
+		h.RequestedAt, h.DueAt, h.DepositedAt, triggerKind, h.TriggerContext, h.TriggerThreshold, creditSwitch, sealed.keyID))
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -64,80 +49,39 @@ func (r *OrchestrationRepo) CreateHandoff(ctx context.Context, h domain.Handoff)
 		}
 		return domain.Handoff{}, fmt.Errorf("create handoff for session %d: %w", h.SessionID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
 func (r *OrchestrationRepo) GetHandoffByID(ctx context.Context, id int64) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
-		SELECT id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		       requester_session_id, requester_handle, requester_name, owner_user_id,
-		       parameters, handoff_note, action_id, successor_session_id, end_mode,
-		       end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		       abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		       wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
+		SELECT `+handoffSelectColumns("")+`
 		FROM handoffs
 		WHERE id = $1
-	`, id).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+	`, id))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, domain.ErrNotFound
 		}
 		return domain.Handoff{}, fmt.Errorf("get handoff %d: %w", id, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
 func (r *OrchestrationRepo) GetActiveHandoffBySession(ctx context.Context, sessionID int64) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
-		SELECT id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		       requester_session_id, requester_handle, requester_name, owner_user_id,
-		       parameters, handoff_note, action_id, successor_session_id, end_mode,
-		       end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		       abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		       wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
+		SELECT `+handoffSelectColumns("")+`
 		FROM handoffs
 		WHERE session_id = $1 AND state IN ('handoff_note', 'launch')
 		LIMIT 1
-	`, sessionID).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+	`, sessionID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, domain.ErrNotFound
 		}
 		return domain.Handoff{}, fmt.Errorf("get active handoff for session %d: %w", sessionID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
@@ -147,12 +91,7 @@ func (r *OrchestrationRepo) ListHandoffsByOwner(ctx context.Context, ownerUserID
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT h.id, h.session_id, h.agent_id, h.state, h.requester_kind, h.requester_agent_id,
-		       h.requester_session_id, h.requester_handle, h.requester_name, h.owner_user_id,
-		       h.parameters, h.handoff_note, h.action_id, h.successor_session_id, h.end_mode,
-		       h.end_action_id, h.reason, h.requested_at, h.due_at, h.deposited_at, h.done_at,
-		       h.abandoned_at, h.seen_at, h.trigger_kind, h.trigger_context, h.trigger_threshold,
-		       h.wait_ends_at, h.note_signal_bc_id, h.note_signal_acked_at, h.note_reminded_at
+		SELECT `+handoffSelectColumns("h")+`
 		FROM handoffs h
 		JOIN agents a ON a.id = h.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -168,24 +107,10 @@ func (r *OrchestrationRepo) ListHandoffsByOwner(ctx context.Context, ownerUserID
 
 	out := make([]domain.Handoff, 0)
 	for rows.Next() {
-		var (
-			h       domain.Handoff
-			reqName *string
-			note    *string
-			endMode *string
-			reason  *string
-		)
-		if err := rows.Scan(
-			&h.ID, &h.SessionID, &h.AgentID, &h.State, &h.RequesterKind, &h.RequesterAgentID,
-			&h.RequesterSessionID, &h.RequesterHandle, &reqName, &h.OwnerUserID,
-			&h.Parameters, &note, &h.ActionID, &h.SuccessorSessionID, &endMode,
-			&h.EndActionID, &reason, &h.RequestedAt, &h.DueAt, &h.DepositedAt, &h.DoneAt,
-			&h.AbandonedAt, &h.SeenAt, &h.TriggerKind, &h.TriggerContext, &h.TriggerThreshold,
-			&h.WaitEndsAt, &h.NoteSignalBCID, &h.NoteSignalAckedAt, &h.NoteRemindedAt,
-		); err != nil {
+		h, err := r.crypto.scanHandoffRow(rows)
+		if err != nil {
 			return nil, fmt.Errorf("scan handoff: %w", err)
 		}
-		fillHandoffNullables(&h, reqName, note, endMode, reason)
 		out = append(out, h)
 	}
 	if err := rows.Err(); err != nil {
@@ -196,14 +121,7 @@ func (r *OrchestrationRepo) ListHandoffsByOwner(ctx context.Context, ownerUserID
 
 func (r *OrchestrationRepo) MarkHandoffSeen(ctx context.Context, handoffID int64, ownerUserID int64, seenAt time.Time) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		UPDATE handoffs h
 		SET seen_at = COALESCE(h.seen_at, $3)
 		FROM agents a
@@ -211,108 +129,74 @@ func (r *OrchestrationRepo) MarkHandoffSeen(ctx context.Context, handoffID int64
 		WHERE h.id = $1
 		  AND a.id = h.agent_id
 		  AND (h.owner_user_id = $2 OR m.owner_user_id = $2)
-		RETURNING h.id, h.session_id, h.agent_id, h.state, h.requester_kind, h.requester_agent_id,
-		          h.requester_session_id, h.requester_handle, h.requester_name, h.owner_user_id,
-		          h.parameters, h.handoff_note, h.action_id, h.successor_session_id, h.end_mode,
-		          h.end_action_id, h.reason, h.requested_at, h.due_at, h.deposited_at, h.done_at,
-		          h.abandoned_at, h.seen_at, h.trigger_kind, h.trigger_context, h.trigger_threshold,
-		          h.wait_ends_at, h.note_signal_bc_id, h.note_signal_acked_at, h.note_reminded_at
-	`, handoffID, ownerUserID, seenAt).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+		RETURNING `+handoffSelectColumns("h")+`
+	`, handoffID, ownerUserID, seenAt))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, domain.ErrNotFound
 		}
 		return domain.Handoff{}, fmt.Errorf("mark handoff %d seen: %w", handoffID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
 func (r *OrchestrationRepo) UpdateHandoffNoteAndLaunch(ctx context.Context, handoffID int64, noteText string, actionID int64, depositedAt time.Time) (domain.Handoff, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
 	newDueAt := depositedAt.Add(15 * time.Minute)
-	err := q.QueryRow(ctx, `
-		UPDATE handoffs
-		SET state = 'launch',
-		    handoff_note = $2,
-		    action_id = $3,
-		    requested_at = CASE WHEN trigger_kind = 'auto' AND deposited_at IS NOT NULL THEN $4 ELSE requested_at END,
-		    deposited_at = COALESCE(deposited_at, $4),
-		    due_at = $5
-		WHERE id = $1 AND state = 'handoff_note'
-		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, handoff_note, action_id, successor_session_id, end_mode,
-		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
-	`, handoffID, noteText, actionID, depositedAt, newDueAt).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+	var out domain.Handoff
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockHandoffForUpdate(txCtx, q,
+			`h.id = $1 AND h.state = 'handoff_note'`, handoffID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return domain.ErrConflict
+		}
+		sealed, err := r.crypto.sealHandoffFields(locked.ownerUserID, locked.keyID, &noteText, locked.reason, locked.parameters)
+		if err != nil {
+			return err
+		}
+		out, err = r.crypto.scanHandoffRow(q.QueryRow(txCtx, `
+			UPDATE handoffs
+			SET state = 'launch',
+			    handoff_note = $2,
+			    reason = $3,
+			    parameters = $4,
+			    content_key_id = $5,
+			    action_id = $6,
+			    requested_at = CASE WHEN trigger_kind = 'auto' AND deposited_at IS NOT NULL THEN $7 ELSE requested_at END,
+			    deposited_at = COALESCE(deposited_at, $7),
+			    due_at = $8
+			WHERE id = $1
+			RETURNING `+handoffSelectColumns("")+`
+		`, handoffID, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, actionID, depositedAt, newDueAt))
+		return err
+	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, domain.ErrConflict) {
 			return domain.Handoff{}, domain.ErrConflict
 		}
 		return domain.Handoff{}, fmt.Errorf("update handoff %d note and launch: %w", handoffID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 
 func (r *OrchestrationRepo) GetHandoffByActionID(ctx context.Context, actionID int64) (domain.Handoff, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
-		SELECT id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		       requester_session_id, requester_handle, requester_name, owner_user_id,
-		       parameters, handoff_note, action_id, successor_session_id, end_mode,
-		       end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		       abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		       wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
+		SELECT `+handoffSelectColumns("")+`
 		FROM handoffs
 		WHERE action_id = $1
 		ORDER BY id DESC
 		LIMIT 1
-	`, actionID).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+	`, actionID))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, domain.ErrNotFound
 		}
 		return domain.Handoff{}, fmt.Errorf("get handoff by action %d: %w", actionID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, nil
 }
 

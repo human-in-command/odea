@@ -149,7 +149,7 @@ const forYouMainHandoffSQL = `
 		       ho_src.code AS s1, ho_src.state AS s2, ho_src.trigger_kind AS s3, ho_src.reason AS s4,
 		       ho_src.abandon_cause AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
 		       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, NULL::text AS tk1
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, ho_src.content_key_id AS tk1
 		FROM (
 			` + forYouUnseenHandoffsQuery + `
 		) AS ho_src`
@@ -403,14 +403,15 @@ const forYouSectionsPermissionSQL = forYouSectionsSelectHead + `
 func forYouSessionCardsQuery() string {
 	return `
 		SELECT section, ord, action_id, session_id, action_type, action_state, requester_handle,
-		       parameters, session_code, session_role, handle, repo, machine_id, agent_type,
+		       parameters, parameters_key_id, action_owner_user_id, session_code, session_role, handle, repo, machine_id, agent_type,
 		       model, last_seen_at, requested_at, context_used, context_max, nature, metric_state,
 		       metric_reason, measured_at, measured_for
 		FROM (
 			SELECT 'compaction'::text AS section,
 			       row_number() OVER (ORDER BY act.requested_at ASC, act.id ASC) AS ord,
 			       act.id AS action_id, s.id AS session_id, act.type AS action_type,
-			       act.state AS action_state, act.requester_handle, act.parameters,
+			       act.state AS action_state, act.requester_handle, act.parameters, act.content_key_id AS parameters_key_id,
+			       ` + actionOwnerUserIDSQL("act") + ` AS action_owner_user_id,
 			       s.code AS session_code, s.role AS session_role, a.name || '@' || m.name AS handle,
 			       '' AS repo, m.id AS machine_id, a.agent_type, s.model, s.last_seen_at,
 			       act.requested_at,
@@ -430,14 +431,15 @@ func forYouSessionCardsQuery() string {
 		) AS comp
 		UNION ALL
 		SELECT section, ord, action_id, session_id, action_type, action_state, requester_handle,
-		       parameters, session_code, session_role, handle, repo, machine_id, agent_type,
+		       parameters, parameters_key_id, action_owner_user_id, session_code, session_role, handle, repo, machine_id, agent_type,
 		       model, last_seen_at, requested_at, context_used, context_max, nature, metric_state,
 		       metric_reason, measured_at, measured_for
 		FROM (
 			SELECT 'context'::text AS section,
 			       row_number() OVER (ORDER BY s.id ASC) AS ord,
 			       0::bigint AS action_id, s.id AS session_id, '' AS action_type,
-			       '' AS action_state, '' AS requester_handle, NULL::jsonb AS parameters,
+			       '' AS action_state, '' AS requester_handle, NULL::jsonb AS parameters, NULL::text AS parameters_key_id,
+			       0::bigint AS action_owner_user_id,
 			       s.code AS session_code, s.role AS session_role, a.name || '@' || m.name AS handle,
 			       ` + uiSessionRepoSQLExpr("''") + ` AS repo, m.id AS machine_id, a.agent_type,
 			       s.model, s.last_seen_at,

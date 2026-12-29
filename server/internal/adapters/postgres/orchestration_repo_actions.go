@@ -28,31 +28,26 @@ func (r *OrchestrationRepo) CreateAction(ctx context.Context, a domain.Action) (
 		state = domain.ActionStateRequested
 	}
 	resultSessionID := resolveActionResultSessionID(a.ResultSessionID, a.Result)
-	var out domain.Action
-	err := q.QueryRow(ctx, `
+	sealed, err := r.crypto.sealActionInsert(ctx, q, a.TargetInstallationID, a.TargetSessionID, a.TargetToolAccountID, a.Parameters, a.Result)
+	if err != nil {
+		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
+	}
+	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
 		INSERT INTO actions (
 			type, target_session_id, target_installation_id, target_tool_account_id,
 			requester_kind, requester_agent_id, requester_session_id, requester_handle,
 			origin_thread_id, parent_action_id, depth, state, parameters, result,
-			result_session_id, requested_at, finished_at
+			result_session_id, requested_at, finished_at, content_key_id
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16
+			(SELECT s.id FROM sessions s WHERE s.id = $17::bigint), $15, $16, $18
 		)
-		RETURNING id, type, target_session_id, target_installation_id, target_tool_account_id,
-		          requester_kind, requester_agent_id, requester_session_id, requester_handle,
-		          origin_thread_id, parent_action_id, depth, state, parameters, result,
-		          result_session_id, requested_at, finished_at
+		RETURNING `+actionSelectColumns("")+`
 	`, a.Type, a.TargetSessionID, a.TargetInstallationID, a.TargetToolAccountID,
 		a.RequesterKind, a.RequesterAgentID, a.RequesterSessionID, a.RequesterHandle,
-		a.OriginThreadID, a.ParentActionID, depth, state, nullableJSON(a.Parameters), nullableJSON(a.Result),
-		a.RequestedAt, a.FinishedAt, resultSessionID).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
-	)
+		a.OriginThreadID, a.ParentActionID, depth, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result),
+		a.RequestedAt, a.FinishedAt, resultSessionID, sealed.keyID))
 	if err != nil {
 		return domain.Action{}, fmt.Errorf("create action %q: %w", a.Type, err)
 	}
@@ -61,20 +56,11 @@ func (r *OrchestrationRepo) CreateAction(ctx context.Context, a domain.Action) (
 
 func (r *OrchestrationRepo) GetActionByID(ctx context.Context, id int64) (domain.Action, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out domain.Action
-	err := q.QueryRow(ctx, `
-		SELECT id, type, target_session_id, target_installation_id, target_tool_account_id,
-		       requester_kind, requester_agent_id, requester_session_id, requester_handle,
-		       origin_thread_id, parent_action_id, depth, state, parameters, result,
-		       result_session_id, requested_at, finished_at
+	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
+		SELECT `+actionSelectColumns("")+`
 		FROM actions
 		WHERE id = $1
-	`, id).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
-	)
+	`, id))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Action{}, domain.ErrNotFound
@@ -139,10 +125,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 		SET state = 'in_progress'
 		FROM candidate c
 		WHERE a.id = c.id
-		RETURNING a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
-		          a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
-		          a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		          a.result_session_id, a.requested_at, a.finished_at
+		RETURNING `+actionSelectColumns("a")+`
 	`, machineID, limit, domain.ConnectorActionTypes())
 	if err != nil {
 		return nil, fmt.Errorf("claim pending actions for machine %d: %w", machineID, err)
@@ -151,13 +134,8 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 
 	out := make([]domain.Action, 0)
 	for rows.Next() {
-		var a domain.Action
-		if err := rows.Scan(
-			&a.ID, &a.Type, &a.TargetSessionID, &a.TargetInstallationID, &a.TargetToolAccountID,
-			&a.RequesterKind, &a.RequesterAgentID, &a.RequesterSessionID, &a.RequesterHandle,
-			&a.OriginThreadID, &a.ParentActionID, &a.Depth, &a.State, &a.Parameters, &a.Result,
-			&a.ResultSessionID, &a.RequestedAt, &a.FinishedAt,
-		); err != nil {
+		a, err := r.crypto.scanActionRow(rows)
+		if err != nil {
 			return nil, fmt.Errorf("scan claimed action: %w", err)
 		}
 		out = append(out, a)
@@ -169,36 +147,46 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 }
 
 func (r *OrchestrationRepo) CompleteAction(ctx context.Context, actionID int64, state string, result []byte, finishedAt time.Time) (domain.Action, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	resultSessionID, hasSessionIDKey := parseActionResultSessionID(result)
 	var out domain.Action
-	err := q.QueryRow(ctx, `
-		UPDATE actions
-		SET state = $2,
-		    result = CASE
-		        WHEN actions.result_session_id IS NOT NULL AND NOT $6
-		        THEN COALESCE($3::jsonb, '{}'::jsonb) || jsonb_build_object('session_id', actions.result_session_id)
-		        ELSE $3::jsonb
-		    END,
-		    result_session_id = COALESCE(
-		        (SELECT s.id FROM sessions s WHERE s.id = $5::bigint),
-		        actions.result_session_id
-		    ),
-		    finished_at = $4
-		WHERE id = $1
-		  AND state IN ('requested', 'in_progress')
-		RETURNING id, type, target_session_id, target_installation_id, target_tool_account_id,
-		          requester_kind, requester_agent_id, requester_session_id, requester_handle,
-		          origin_thread_id, parent_action_id, depth, state, parameters, result,
-		          result_session_id, requested_at, finished_at
-	`, actionID, state, nullableJSON(result), finishedAt, resultSessionID, hasSessionIDKey).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
-	)
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockActionForUpdate(txCtx, q, `a.id = $1 AND a.state IN ('requested', 'in_progress')`, actionID)
+		if err != nil {
+			return err
+		}
+		if !found {
+			return domain.ErrConflict
+		}
+		nextResult := result
+		if locked.resultSessionID != nil && !hasSessionIDKey {
+			nextResult, err = mergeJSONObjectKey(result, "session_id", *locked.resultSessionID)
+			if err != nil {
+				return err
+			}
+		}
+		sealed, err := r.crypto.sealActionFields(locked.ownerUserID, locked.keyID, locked.parameters, nextResult)
+		if err != nil {
+			return err
+		}
+		out, err = r.crypto.scanActionRow(q.QueryRow(txCtx, `
+			UPDATE actions
+			SET state = $2,
+			    parameters = $3,
+			    result = $4,
+			    content_key_id = $5,
+			    result_session_id = COALESCE(
+			        (SELECT s.id FROM sessions s WHERE s.id = $7::bigint),
+			        actions.result_session_id
+			    ),
+			    finished_at = $6
+			WHERE id = $1
+			RETURNING `+actionSelectColumns("")+`
+		`, actionID, state, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID, finishedAt, resultSessionID))
+		return err
+	})
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, domain.ErrConflict) {
 			return domain.Action{}, domain.ErrConflict
 		}
 		return domain.Action{}, fmt.Errorf("complete action %d: %w", actionID, err)
@@ -208,12 +196,8 @@ func (r *OrchestrationRepo) CompleteAction(ctx context.Context, actionID int64, 
 
 func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Context, machineID int64, sessionKey string) (domain.Action, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out domain.Action
-	err := q.QueryRow(ctx, `
-		SELECT a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
-		       a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
-		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		       a.result_session_id, a.requested_at, a.finished_at
+	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
+		SELECT `+actionSelectColumns("a")+`
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		WHERE a.type = $3
@@ -227,12 +211,7 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 		  )
 		ORDER BY a.id DESC
 		LIMIT 1
-	`, machineID, sessionKey, domain.ActionTypeSessionSpawn).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
-	)
+	`, machineID, sessionKey, domain.ActionTypeSessionSpawn))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Action{}, domain.ErrNotFound
@@ -244,12 +223,8 @@ func (r *OrchestrationRepo) FindUnattachedSpawnActionBySessionKey(ctx context.Co
 
 func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessionID, machineID int64, sessionKey string) (domain.Action, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out domain.Action
-	err := q.QueryRow(ctx, `
-		SELECT a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
-		       a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
-		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		       a.result_session_id, a.requested_at, a.finished_at
+	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
+		SELECT `+actionSelectColumns("a")+`
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		WHERE a.type = $4
@@ -281,12 +256,7 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 		    ELSE 2
 		END, a.id DESC
 		LIMIT 1
-	`, sessionID, machineID, strings.TrimSpace(sessionKey), domain.ActionTypeSessionSpawn).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
-	)
+	`, sessionID, machineID, strings.TrimSpace(sessionKey), domain.ActionTypeSessionSpawn))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Action{}, domain.ErrNotFound
@@ -304,16 +274,12 @@ func (r *OrchestrationRepo) FindSpawnActionForSession(ctx context.Context, sessi
 // ChainAliveMaxAge ago.
 func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterKind domain.RequesterKind, requesterAgentID, requesterSessionID *int64, threadID int64, role string, now time.Time) (domain.Action, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out domain.Action
 	// The chain-alive rule is the domain's (FirstTurnOver + ChainAliveMaxAge); the
 	// first-turn-over fragment is shared with ListOpenCreditSessions, and $6 is the
 	// cutoff, now minus ChainAliveMaxAge.
 	cutoff := now.Add(-domain.ChainAliveMaxAge).UTC()
-	err := q.QueryRow(ctx, `
-		SELECT a.id, a.type, a.target_session_id, a.target_installation_id, a.target_tool_account_id,
-		       a.requester_kind, a.requester_agent_id, a.requester_session_id, a.requester_handle,
-		       a.origin_thread_id, a.parent_action_id, a.depth, a.state, a.parameters, a.result,
-		       a.result_session_id, a.requested_at, a.finished_at
+	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
+		SELECT `+actionSelectColumns("a")+`
 		FROM actions a
 		WHERE a.type = $7
 		  AND a.parameters->>'`+apiv3.ParamChoice+`' = 'odea'
@@ -342,12 +308,7 @@ func (r *OrchestrationRepo) FindAliveChainLaunch(ctx context.Context, requesterK
 		  )
 		ORDER BY a.id DESC
 		LIMIT 1
-	`, requesterKind, requesterAgentID, requesterSessionID, threadID, role, cutoff, domain.ActionTypeSessionSpawn).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.ResultSessionID, &out.RequestedAt, &out.FinishedAt,
-	)
+	`, requesterKind, requesterAgentID, requesterSessionID, threadID, role, cutoff, domain.ActionTypeSessionSpawn))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Action{}, false, nil

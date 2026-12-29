@@ -133,18 +133,7 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 	// Silently cancel pending handoff_note handoffs without notifying the
 	// operator (seen_at is set so "For You" never claims a closed session
 	// "remains in place"). Never touch hibernated or launch-state handoffs.
-	if _, err := q.Exec(ctx, `
-		UPDATE handoffs
-		SET state = 'abandoned',
-		    due_at = NULL,
-		    abandoned_at = COALESCE(abandoned_at, $2),
-		    seen_at = COALESCE(seen_at, $2),
-		    reason = COALESCE(reason, 'session ended'),
-		    abandon_cause = COALESCE(abandon_cause, 'session_ended')
-		WHERE session_id = $1
-		  AND state = 'handoff_note'
-		  AND successor_session_id IS NULL
-	`, sessionID, now); err != nil {
+	if _, err := silentlyCancelPendingHandoffNotesTx(ctx, r.pool, r.crypto, sessionID, domain.HandoffAbandonCause("session_ended"), "session ended", now); err != nil {
 		return domain.SessionDetail{}, fmt.Errorf("abandon handoff_note handoffs for session %d: %w", sessionID, err)
 	}
 	return r.GetSessionByID(ctx, sessionID)
@@ -152,12 +141,8 @@ func (r *SessionRepo) CloseSession(ctx context.Context, sessionID int64, reason 
 
 func (r *SessionRepo) FindOpenTerminateAction(ctx context.Context, sessionID int64) (*domain.Action, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out domain.Action
-	err := q.QueryRow(ctx, `
-		SELECT id, type, target_session_id, target_installation_id, target_tool_account_id,
-		       requester_kind, requester_agent_id, requester_session_id, requester_handle,
-		       origin_thread_id, parent_action_id, depth, state, parameters, result,
-		       requested_at, finished_at
+	out, err := r.crypto.scanActionRow(q.QueryRow(ctx, `
+		SELECT `+actionSelectColumns("")+`
 		FROM actions
 		WHERE type = $2
 		  AND state IN ('requested', 'in_progress')
@@ -167,12 +152,7 @@ func (r *SessionRepo) FindOpenTerminateAction(ctx context.Context, sessionID int
 		  )
 		ORDER BY id DESC
 		LIMIT 1
-	`, sessionID, domain.ActionTypeSessionTerminate).Scan(
-		&out.ID, &out.Type, &out.TargetSessionID, &out.TargetInstallationID, &out.TargetToolAccountID,
-		&out.RequesterKind, &out.RequesterAgentID, &out.RequesterSessionID, &out.RequesterHandle,
-		&out.OriginThreadID, &out.ParentActionID, &out.Depth, &out.State, &out.Parameters, &out.Result,
-		&out.RequestedAt, &out.FinishedAt,
-	)
+	`, sessionID, domain.ActionTypeSessionTerminate))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil

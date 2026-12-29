@@ -148,7 +148,7 @@ func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT s.id, a.parameters
+		SELECT s.id, a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
 		FROM sessions s
 		JOIN actions a ON a.id = s.spawn_action_id
 		WHERE s.id = ANY($1::bigint[])
@@ -161,9 +161,16 @@ func (r *SessionRepo) ListSessionSpawnParameters(ctx context.Context, sessionIDs
 
 	var out []sessionports.SessionLaunchParamsRow
 	for rows.Next() {
-		var row sessionports.SessionLaunchParamsRow
-		if err := rows.Scan(&row.SessionID, &row.Parameters); err != nil {
+		var (
+			row         sessionports.SessionLaunchParamsRow
+			keyID       *string
+			ownerUserID int64
+		)
+		if err := rows.Scan(&row.SessionID, &row.Parameters, &keyID, &ownerUserID); err != nil {
 			return nil, fmt.Errorf("scan session spawn parameters: %w", err)
+		}
+		if row.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, row.Parameters); err != nil {
+			return nil, fmt.Errorf("open session %d spawn parameters: %w", row.SessionID, err)
 		}
 		out = append(out, row)
 	}

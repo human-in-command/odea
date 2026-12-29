@@ -193,7 +193,7 @@ func (r *WorkerRepo) ClearWithoutThreadWarnedForActiveThreadSessions(ctx context
 func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerThan time.Time) ([]workerports.SilentLaunch, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT a.id, a.origin_thread_id, COALESCE(m.name, '?'), a.parameters, a.finished_at
+		SELECT a.id, a.origin_thread_id, COALESCE(m.name, '?'), a.parameters, a.content_key_id, `+actionOwnerUserIDSQL("a")+`, a.finished_at
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		LEFT JOIN machines m ON m.id = i.machine_id
@@ -225,9 +225,16 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 
 	var out []workerports.SilentLaunch
 	for rows.Next() {
-		var sl workerports.SilentLaunch
-		if err := rows.Scan(&sl.ActionID, &sl.OriginThreadID, &sl.MachineName, &sl.Parameters, &sl.FinishedAt); err != nil {
+		var (
+			sl          workerports.SilentLaunch
+			keyID       *string
+			ownerUserID int64
+		)
+		if err := rows.Scan(&sl.ActionID, &sl.OriginThreadID, &sl.MachineName, &sl.Parameters, &keyID, &ownerUserID, &sl.FinishedAt); err != nil {
 			return nil, fmt.Errorf("scan silent launch: %w", err)
+		}
+		if sl.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, sl.Parameters); err != nil {
+			return nil, fmt.Errorf("open silent launch %d parameters: %w", sl.ActionID, err)
 		}
 		out = append(out, sl)
 	}
@@ -235,33 +242,30 @@ func (r *WorkerRepo) ListSilentLaunches(ctx context.Context, olderThan, newerTha
 }
 
 func (r *WorkerRepo) MarkSilentLaunchReported(ctx context.Context, actionID int64, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	patch, _ := json.Marshal(silentLaunchPatch{SilentReported: true, SilentReportedAt: now.UTC().Format(time.RFC3339)})
-	tag, err := q.Exec(ctx, `
-		UPDATE actions a
-		SET result = COALESCE(a.result, '{}'::jsonb) || $1::jsonb
-		WHERE a.id = $2
-		  AND a.state = 'done'
-		  AND a.target_session_id IS NULL
-		  AND a.result_session_id IS NULL
-		  AND COALESCE((a.result->>'silent_reported')::boolean, FALSE) = FALSE
-		  AND NOT EXISTS (
-		      SELECT 1
-		      FROM sessions s
-		      JOIN agents ag ON ag.id = s.agent_id
-		      LEFT JOIN installations i ON i.id = a.target_installation_id
-		      WHERE NULLIF(COALESCE(a.result->>'session_key', ''), '') IS NOT NULL
-		        AND s.session_key = a.result->>'session_key'
-		        AND (
-		            (i.machine_id IS NOT NULL AND ag.machine_id = i.machine_id)
-		            OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND ag.machine_id = (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint)
-		        )
-		  )
-	`, patch, actionID)
+	updated, err := mergeActionResultWhereTx(ctx, r.pool, r.crypto, `
+		a.id = $1
+		AND a.state = 'done'
+		AND a.target_session_id IS NULL
+		AND a.result_session_id IS NULL
+		AND COALESCE((a.result->>'silent_reported')::boolean, FALSE) = FALSE
+		AND NOT EXISTS (
+			SELECT 1
+			FROM sessions s
+			JOIN agents ag ON ag.id = s.agent_id
+			LEFT JOIN installations i ON i.id = a.target_installation_id
+			WHERE NULLIF(COALESCE(a.result->>'session_key', ''), '') IS NOT NULL
+			  AND s.session_key = a.result->>'session_key'
+			  AND (
+			      (i.machine_id IS NOT NULL AND ag.machine_id = i.machine_id)
+			      OR (a.parameters ? '`+apiv3.ParamMachineID+`' AND ag.machine_id = (a.parameters->>'`+apiv3.ParamMachineID+`')::bigint)
+			  )
+		)
+	`, []any{actionID}, patch)
 	if err != nil {
 		return false, fmt.Errorf("mark silent launch %d reported: %w", actionID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return updated, nil
 }
 
 // --- 7. Deck Reading Filings ---
@@ -541,34 +545,5 @@ func (r *WorkerRepo) ListOpenSessionsForStuckCheck(ctx context.Context) ([]worke
 // CancelCompactionsOfEndedSessions cancels open manual compaction actions whose
 // target session has ended, returning the cancelled action IDs.
 func (r *WorkerRepo) CancelCompactionsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		UPDATE actions a
-		SET state = 'cancelled',
-		    finished_at = $1,
-		    result = jsonb_build_object(
-		        'observed', 'session_ended',
-		        'by', 'sweeper',
-		        'session_ended_at', to_char(s.ended_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-		    )
-		FROM sessions s
-		WHERE a.target_session_id = s.id
-		  AND s.ended_at IS NOT NULL
-		  AND a.type = $2
-		  AND a.state IN ('requested', 'in_progress')
-		RETURNING a.id
-	`, now, domain.ActionTypeSessionCompact)
-	if err != nil {
-		return nil, fmt.Errorf("cancel compactions of ended sessions: %w", err)
-	}
-	defer rows.Close()
-	var ids []int64
-	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("scan cancelled compaction id: %w", err)
-		}
-		ids = append(ids, id)
-	}
-	return ids, rows.Err()
+	return cancelCompactionsOfEndedSessionsTx(ctx, r.pool, r.crypto, now)
 }

@@ -96,15 +96,17 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 	var out []uiports.UIOverviewSessionRow
 	for rows.Next() {
 		var (
-			sr            uiports.UIOverviewSessionRow
-			wakeMode      string
-			handoffNote   *string
-			extraRepoID   *int64
-			extraRemote   string
-			extraRepoRoot string
-			extraCWD      string
-			extraAgRepo   string
-			extraParams   []byte
+			sr             uiports.UIOverviewSessionRow
+			wakeMode       string
+			handoffNote    *string
+			handoffKeyID   *string
+			handoffOwnerID int64
+			extraRepoID    *int64
+			extraRemote    string
+			extraRepoRoot  string
+			extraCWD       string
+			extraAgRepo    string
+			extraParams    []byte
 		)
 		dest := []any{
 			&sr.ID, &sr.AgentID, &sr.MachineID, &sr.OwnerUserID, &sr.OwnerDisplayName,
@@ -114,7 +116,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			&sr.Deliverer, &sr.DelivererAt, &sr.HeartbeatAt,
 			&sr.ContextUsed, &sr.ContextMax, &sr.MetricNature, &sr.MetricState, &sr.MetricReason, &sr.MeasuredAt, &sr.MeasuredFor,
 			&sr.RelaunchOf, &sr.Machine, &sr.ToolAccountID, &sr.AccountProvider, &sr.AccountLabel,
-			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &handoffNote, &sr.HandoffState,
+			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &handoffNote, &handoffKeyID, &handoffOwnerID, &sr.HandoffState,
 		}
 		if withExtras {
 			dest = append(dest, &extraRepoID, &extraRemote, &extraRepoRoot, &extraCWD, &extraAgRepo, &extraParams)
@@ -123,6 +125,9 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			sr.Handle = domain.FormatAgentHandle(sr.AgentName, sr.Machine, sr.AgentType == domain.AgentTypeHuman)
 			sr.WakeMode = domain.WakeMode(wakeMode)
 			if handoffNote != nil {
+				if handoffNote, err = r.crypto.openHandoffOptText(handoffOwnerID, "handoff_note", handoffKeyID, handoffNote); err != nil {
+					return nil, fmt.Errorf("open overview session %d handoff note: %w", sr.ID, err)
+				}
 				n := utf8.RuneCountInString(*handoffNote)
 				sr.HandoffNoteChars = &n
 			}

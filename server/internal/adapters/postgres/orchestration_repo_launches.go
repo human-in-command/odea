@@ -526,25 +526,7 @@ func (r *OrchestrationRepo) RecordArbitrationDecision(ctx context.Context, entry
 // FailSpawnAction marks a spawn failed even after it was reported done: its
 // first turn failed. False when it had already failed.
 func (r *OrchestrationRepo) FailSpawnAction(ctx context.Context, actionID int64, result []byte, now time.Time) (bool, error) {
-	query := QuerierFromContext(ctx, r.pool)
-	resultSessionID, _ := parseActionResultSessionID(result)
-	tag, err := query.Exec(ctx, `
-		UPDATE actions
-		SET state = 'failed',
-		    result = COALESCE(result, '{}'::jsonb) || $2::jsonb,
-		    result_session_id = COALESCE(
-		        (SELECT s.id FROM sessions s WHERE s.id = $5::bigint),
-		        result_session_id
-		    ),
-		    finished_at = $3
-		WHERE id = $1
-		  AND type = $4
-		  AND state IN ('requested', 'in_progress', 'done')
-	`, actionID, result, now, domain.ActionTypeSessionSpawn, resultSessionID)
-	if err != nil {
-		return false, fmt.Errorf("fail spawn action %d: %w", actionID, err)
-	}
-	return tag.RowsAffected() > 0, nil
+	return failSpawnActionTx(ctx, r.pool, r.crypto, actionID, result, now)
 }
 
 // ThreadForWakeFailure returns the open thread that last moved among those of

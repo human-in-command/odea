@@ -13,51 +13,53 @@ import (
 )
 
 type bundleSessionJSONRow struct {
-	ID               int64            `json:"id"`
-	AgentID          int64            `json:"agent_id"`
-	MachineID        int64            `json:"machine_id"`
-	OwnerUserID      int64            `json:"owner_user_id"`
-	OwnerDisplayName string           `json:"owner_display_name"`
-	Code             string           `json:"code"`
-	Role             string           `json:"role"`
-	AgentName        string           `json:"agent_name"`
-	Repo             string           `json:"repo"`
-	AgentType        string           `json:"agent_type"`
-	StartedAt        time.Time        `json:"started_at"`
-	EndedAt          *time.Time       `json:"ended_at"`
-	LastSeenAt       time.Time        `json:"last_seen_at"`
-	WakeMode         string           `json:"wake_mode"`
-	Model            *string          `json:"model"`
-	Reasoning        *string          `json:"reasoning"`
-	DeliveryBlocked  *string          `json:"delivery_blocked"`
-	Deliverer        *string          `json:"deliverer"`
-	DelivererAt      *time.Time       `json:"deliverer_at"`
-	HeartbeatAt      *time.Time       `json:"heartbeat_at"`
-	ContextUsed      *int             `json:"context_used"`
-	ContextMax       *int             `json:"context_max"`
-	MetricNature     *string          `json:"metric_nature"`
-	MetricState      *string          `json:"metric_state"`
-	MetricReason     *string          `json:"metric_reason"`
-	MeasuredAt       *time.Time       `json:"measured_at"`
-	MeasuredFor      *time.Time       `json:"measured_for"`
-	RelaunchOf       *int64           `json:"relaunch_of"`
-	Machine          string           `json:"machine"`
-	ToolAccountID    *int64           `json:"tool_account_id"`
-	AccountProvider  string           `json:"account_provider"`
-	AccountLabel     string           `json:"account_label"`
-	Hibernated       bool             `json:"hibernated"`
-	HibernatedAt     *time.Time       `json:"hibernated_at"`
-	SpawnParentCode  *string          `json:"spawn_parent_code"`
-	HandoffNote      *string          `json:"handoff_note"`
-	HandoffState     string           `json:"handoff_state"`
-	RepositoryID     *int64           `json:"repository_id"`
-	RepoRemote       string           `json:"repo_remote"`
-	RepoRoot         string           `json:"repo_root"`
-	CWD              string           `json:"cwd"`
-	AgentRepo        string           `json:"agent_repo"`
-	Parameters       *json.RawMessage `json:"parameters"`
-	Adapter          string           `json:"adapter"`
-	InstallationID   *int64           `json:"installation_id"`
+	ID                 int64            `json:"id"`
+	AgentID            int64            `json:"agent_id"`
+	MachineID          int64            `json:"machine_id"`
+	OwnerUserID        int64            `json:"owner_user_id"`
+	OwnerDisplayName   string           `json:"owner_display_name"`
+	Code               string           `json:"code"`
+	Role               string           `json:"role"`
+	AgentName          string           `json:"agent_name"`
+	Repo               string           `json:"repo"`
+	AgentType          string           `json:"agent_type"`
+	StartedAt          time.Time        `json:"started_at"`
+	EndedAt            *time.Time       `json:"ended_at"`
+	LastSeenAt         time.Time        `json:"last_seen_at"`
+	WakeMode           string           `json:"wake_mode"`
+	Model              *string          `json:"model"`
+	Reasoning          *string          `json:"reasoning"`
+	DeliveryBlocked    *string          `json:"delivery_blocked"`
+	Deliverer          *string          `json:"deliverer"`
+	DelivererAt        *time.Time       `json:"deliverer_at"`
+	HeartbeatAt        *time.Time       `json:"heartbeat_at"`
+	ContextUsed        *int             `json:"context_used"`
+	ContextMax         *int             `json:"context_max"`
+	MetricNature       *string          `json:"metric_nature"`
+	MetricState        *string          `json:"metric_state"`
+	MetricReason       *string          `json:"metric_reason"`
+	MeasuredAt         *time.Time       `json:"measured_at"`
+	MeasuredFor        *time.Time       `json:"measured_for"`
+	RelaunchOf         *int64           `json:"relaunch_of"`
+	Machine            string           `json:"machine"`
+	ToolAccountID      *int64           `json:"tool_account_id"`
+	AccountProvider    string           `json:"account_provider"`
+	AccountLabel       string           `json:"account_label"`
+	Hibernated         bool             `json:"hibernated"`
+	HibernatedAt       *time.Time       `json:"hibernated_at"`
+	SpawnParentCode    *string          `json:"spawn_parent_code"`
+	HandoffNote        *string          `json:"handoff_note"`
+	HandoffKeyID       *string          `json:"handoff_key_id"`
+	HandoffOwnerUserID int64            `json:"handoff_owner_user_id"`
+	HandoffState       string           `json:"handoff_state"`
+	RepositoryID       *int64           `json:"repository_id"`
+	RepoRemote         string           `json:"repo_remote"`
+	RepoRoot           string           `json:"repo_root"`
+	CWD                string           `json:"cwd"`
+	AgentRepo          string           `json:"agent_repo"`
+	Parameters         *json.RawMessage `json:"parameters"`
+	Adapter            string           `json:"adapter"`
+	InstallationID     *int64           `json:"installation_id"`
 }
 
 type bundleCreditJSONRow struct {
@@ -131,14 +133,14 @@ func (r *UIRepo) LoadOverviewSessionsBundle(ctx context.Context, req uiports.UIO
 	if err != nil {
 		return uiports.UIOverviewSessionsBundle{}, fmt.Errorf("load overview sessions bundle: %w", err)
 	}
-	return decodeOverviewSessionsBundle(ctx, req, raw)
+	return decodeOverviewSessionsBundle(ctx, req, raw, r.crypto)
 }
 
-func decodeOverviewSessionsBundle(ctx context.Context, req uiports.UIOverviewSessionsBundleRequest, raw bundleOverviewRawPayloads) (uiports.UIOverviewSessionsBundle, error) {
+func decodeOverviewSessionsBundle(ctx context.Context, req uiports.UIOverviewSessionsBundleRequest, raw bundleOverviewRawPayloads, crypto contentCrypto) (uiports.UIOverviewSessionsBundle, error) {
 	bundle := uiports.UIOverviewSessionsBundle{Loaded: true}
 	var metas []deliverySessionMeta
 	var err error
-	bundle.Sessions, bundle.SessionExtras, metas, err = decodeBundleSessions(raw.sessions, reqcache.SessionExtrasFrom(ctx))
+	bundle.Sessions, bundle.SessionExtras, metas, err = decodeBundleSessions(raw.sessions, reqcache.SessionExtrasFrom(ctx), crypto)
 	if err != nil {
 		return uiports.UIOverviewSessionsBundle{}, err
 	}
@@ -163,7 +165,7 @@ func decodeOverviewSessionsBundle(ctx context.Context, req uiports.UIOverviewSes
 	return bundle, nil
 }
 
-func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras) ([]uiports.UIOverviewSessionRow, []uiports.OverviewSessionExtraRow, []deliverySessionMeta, error) {
+func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras, crypto contentCrypto) ([]uiports.UIOverviewSessionRow, []uiports.OverviewSessionExtraRow, []deliverySessionMeta, error) {
 	var parsed []bundleSessionJSONRow
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return nil, nil, nil, fmt.Errorf("decode bundle sessions: %w", err)
@@ -175,7 +177,11 @@ func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras) ([]uiports.
 	for _, r := range parsed {
 		var handoffNoteChars *int
 		if r.HandoffNote != nil {
-			n := utf8.RuneCountInString(*r.HandoffNote)
+			plainNote, err := crypto.openHandoffOptText(r.HandoffOwnerUserID, "handoff_note", r.HandoffKeyID, r.HandoffNote)
+			if err != nil {
+				return nil, nil, nil, fmt.Errorf("open bundle session %d handoff note: %w", r.ID, err)
+			}
+			n := utf8.RuneCountInString(*plainNote)
 			handoffNoteChars = &n
 		}
 		sr := uiports.UIOverviewSessionRow{

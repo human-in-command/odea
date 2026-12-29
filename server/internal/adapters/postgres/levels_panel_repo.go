@@ -1,15 +1,17 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
-	"odea/shared/apiv3"
 )
 
 var _ orchestrationports.LevelsPanelRepository = (*OrchestrationRepo)(nil)
@@ -97,7 +99,7 @@ func (r *OrchestrationRepo) ListRecentLaunches(ctx context.Context, ownerUserID 
 	rows, err := q.Query(ctx, `
 		WITH latest AS MATERIALIZED (
 			SELECT a.id, COALESCE(a.finished_at, a.requested_at) AS at,
-			       a.origin_thread_id, a.parameters, a.result_session_id
+			       a.origin_thread_id, a.parameters, a.content_key_id, a.result_session_id
 			FROM actions a
 			JOIN installations i ON i.id = a.target_installation_id
 			JOIN machines m ON m.id = i.machine_id
@@ -108,31 +110,76 @@ func (r *OrchestrationRepo) ListRecentLaunches(ctx context.Context, ownerUserID 
 			LIMIT 4 * $3::int
 		)
 		SELECT l.id, l.at,
-		       COALESCE(NULLIF(s.role, ''), NULLIF(p.`+apiv3.ParamRole+`, ''), s.code),
-		       COALESCE(p.`+apiv3.ParamLevel+`, ''),
-		       COALESCE(NULLIF(p.`+apiv3.ParamModel+`, ''), s.model, ''),
-		       COALESCE(NULLIF(p.`+apiv3.ParamReasoning+`, ''), s.reasoning, ''),
-		COALESCE(jsonb_typeof(p.`+apiv3.ParamLevelFallback+`) = 'object', FALSE),
+		       COALESCE(s.role, ''), s.code,
+		       COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
+		       l.parameters, l.content_key_id,
 		       l.origin_thread_id, s.id
 		FROM latest l
-		CROSS JOIN LATERAL jsonb_to_record(l.parameters) AS p(
-			`+apiv3.ParamRole+` text, `+apiv3.ParamLevel+` text, `+apiv3.ParamModel+` text, `+apiv3.ParamReasoning+` text,
-			`+apiv3.ParamLevelFallback+` jsonb, `+apiv3.ParamHandoffID+` text)
 		JOIN sessions s ON s.id = l.result_session_id
-		WHERE COALESCE(p.`+apiv3.ParamHandoffID+`, '0') = '0'
 		ORDER BY l.id DESC
-		LIMIT $3
 	`, ownerUserID, domain.ActionTypeSessionSpawn, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list recent launches for owner %d: %w", ownerUserID, err)
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.LevelsPanelLaunch, error) {
-		var l domain.LevelsPanelLaunch
-		err := row.Scan(&l.ActionID, &l.At, &l.Name, &l.Level, &l.Model, &l.Effort,
-			&l.Fallback, &l.ThreadID, &l.SessionID)
-		l.RequestedLevel = l.Level
-		return l, err
-	})
+	defer rows.Close()
+	out := make([]domain.LevelsPanelLaunch, 0, limit)
+	for rows.Next() {
+		var (
+			l                        domain.LevelsPanelLaunch
+			sessRole, sessCode       string
+			sessModel, sessReasoning string
+			rawParams                []byte
+			keyID                    *string
+		)
+		if err := rows.Scan(&l.ActionID, &l.At, &sessRole, &sessCode, &sessModel, &sessReasoning,
+			&rawParams, &keyID, &l.ThreadID, &l.SessionID); err != nil {
+			return nil, err
+		}
+		plainParams, err := r.crypto.openActionJSON(ownerUserID, "parameters", keyID, rawParams)
+		if err != nil {
+			return nil, err
+		}
+		var parsed struct {
+			Role          string          `json:"role"`
+			Level         string          `json:"level"`
+			Model         string          `json:"model"`
+			Reasoning     string          `json:"reasoning"`
+			LevelFallback json.RawMessage `json:"level_fallback"`
+			HandoffID     json.RawMessage `json:"handoff_id"`
+		}
+		if len(plainParams) > 0 {
+			_ = json.Unmarshal(plainParams, &parsed)
+		}
+		if isNonZeroJSONValue(parsed.HandoffID) {
+			continue
+		}
+		l.Name = firstNonEmpty(sessRole, parsed.Role, sessCode)
+		l.Level = parsed.Level
+		l.RequestedLevel = parsed.Level
+		l.Model = firstNonEmpty(parsed.Model, sessModel)
+		l.Effort = firstNonEmpty(parsed.Reasoning, sessReasoning)
+		trimmedFallback := bytes.TrimSpace(parsed.LevelFallback)
+		l.Fallback = len(trimmedFallback) > 0 && trimmedFallback[0] == '{'
+		out = append(out, l)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out, rows.Err()
+}
+
+func isNonZeroJSONValue(raw json.RawMessage) bool {
+	trimmed := strings.TrimSpace(string(raw))
+	return trimmed != "" && trimmed != "null" && trimmed != "0" && trimmed != `""` && trimmed != `"0"`
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 // ListRecentHandoffs returns the latest completed handoffs between the owner's
@@ -181,7 +228,7 @@ func (r *OrchestrationRepo) ListOpenSessionModels(ctx context.Context, ownerUser
 	rows, err := q.Query(ctx, `
 		SELECT s.id, s.code, COALESCE(s.role, ''), a.agent_type,
 		       COALESCE(s.model, ''), COALESCE(s.reasoning, ''),
-		       act.parameters
+		       act.parameters, act.content_key_id
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -193,11 +240,20 @@ func (r *OrchestrationRepo) ListOpenSessionModels(ctx context.Context, ownerUser
 		return nil, fmt.Errorf("list open session models for owner %d: %w", ownerUserID, err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.LevelsPanelSession, error) {
-		var s domain.LevelsPanelSession
-		var params []byte
-		err := row.Scan(&s.ID, &s.Code, &s.Name, &s.Tool, &s.Model, &s.Effort, &params)
-		s.RequestedLevel = domain.ParseActionLaunchLevel(params)
-		return s, err
+		var (
+			s      domain.LevelsPanelSession
+			params []byte
+			keyID  *string
+		)
+		if err := row.Scan(&s.ID, &s.Code, &s.Name, &s.Tool, &s.Model, &s.Effort, &params, &keyID); err != nil {
+			return s, err
+		}
+		plainParams, err := r.crypto.openActionJSON(ownerUserID, "parameters", keyID, params)
+		if err != nil {
+			return s, err
+		}
+		s.RequestedLevel = domain.ParseActionLaunchLevel(plainParams)
+		return s, nil
 	})
 }
 

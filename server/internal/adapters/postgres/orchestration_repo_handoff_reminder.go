@@ -73,14 +73,7 @@ func (r *OrchestrationRepo) ListHandoffNoteReminderCandidates(ctx context.Contex
 // sweeper) won the race.
 func (r *OrchestrationRepo) ClaimHandoffNoteReminder(ctx context.Context, handoffID int64, now, graceDueAt time.Time) (domain.Handoff, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var (
-		out     domain.Handoff
-		reqName *string
-		note    *string
-		endMode *string
-		reason  *string
-	)
-	err := q.QueryRow(ctx, `
+	out, err := r.crypto.scanHandoffRow(q.QueryRow(ctx, `
 		UPDATE handoffs
 		SET note_reminded_at = $2,
 		    due_at = GREATEST(due_at, $3)
@@ -88,26 +81,13 @@ func (r *OrchestrationRepo) ClaimHandoffNoteReminder(ctx context.Context, handof
 		  AND state = 'handoff_note'
 		  AND note_signal_acked_at IS NOT NULL
 		  AND note_reminded_at IS NULL
-		RETURNING id, session_id, agent_id, state, requester_kind, requester_agent_id,
-		          requester_session_id, requester_handle, requester_name, owner_user_id,
-		          parameters, handoff_note, action_id, successor_session_id, end_mode,
-		          end_action_id, reason, requested_at, due_at, deposited_at, done_at,
-		          abandoned_at, seen_at, trigger_kind, trigger_context, trigger_threshold,
-		          wait_ends_at, note_signal_bc_id, note_signal_acked_at, note_reminded_at
-	`, handoffID, now, graceDueAt).Scan(
-		&out.ID, &out.SessionID, &out.AgentID, &out.State, &out.RequesterKind, &out.RequesterAgentID,
-		&out.RequesterSessionID, &out.RequesterHandle, &reqName, &out.OwnerUserID,
-		&out.Parameters, &note, &out.ActionID, &out.SuccessorSessionID, &endMode,
-		&out.EndActionID, &reason, &out.RequestedAt, &out.DueAt, &out.DepositedAt, &out.DoneAt,
-		&out.AbandonedAt, &out.SeenAt, &out.TriggerKind, &out.TriggerContext, &out.TriggerThreshold,
-		&out.WaitEndsAt, &out.NoteSignalBCID, &out.NoteSignalAckedAt, &out.NoteRemindedAt,
-	)
+		RETURNING `+handoffSelectColumns("")+`
+	`, handoffID, now, graceDueAt))
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.Handoff{}, false, nil
 		}
 		return domain.Handoff{}, false, fmt.Errorf("claim handoff %d note reminder: %w", handoffID, err)
 	}
-	fillHandoffNullables(&out, reqName, note, endMode, reason)
 	return out, true, nil
 }

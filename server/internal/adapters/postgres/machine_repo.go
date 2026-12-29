@@ -18,7 +18,8 @@ import (
 
 // MachineRepo implements the machine domain port interfaces backed by PostgreSQL.
 type MachineRepo struct {
-	pool *pgxpool.Pool
+	pool   *pgxpool.Pool
+	crypto contentCrypto
 }
 
 var (
@@ -34,6 +35,11 @@ var (
 // NewMachineRepo creates a MachineRepo bound to pool.
 func NewMachineRepo(pool *pgxpool.Pool) *MachineRepo {
 	return &MachineRepo{pool: pool}
+}
+
+func (r *MachineRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring domain.SecretKeyRing) *MachineRepo {
+	r.crypto.configure(mode, ring)
+	return r
 }
 
 func (r *MachineRepo) GetMachineByTokenHash(ctx context.Context, tokenHash string) (domain.Machine, domain.MachineToken, domain.User, error) {
@@ -366,7 +372,9 @@ func (r *MachineRepo) LockMachineReturn(ctx context.Context, machineID int64) (d
 
 // BringMachineBack makes a retired machine active again.
 func (r *MachineRepo) BringMachineBack(ctx context.Context, machineID int64, now time.Time) error {
-	return bringMachineBack(ctx, QuerierFromContext(ctx, r.pool), machineID, now)
+	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		return bringMachineBack(txCtx, QuerierFromContext(txCtx, r.pool), r.crypto, machineID, now)
+	})
 }
 
 func (r *MachineRepo) DenyEnrollment(ctx context.Context, id int64, decidedBy, note string, now time.Time) (domain.Enrollment, error) {

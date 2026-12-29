@@ -24,8 +24,12 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 	var out []sessionports.UISessionListRow
 	for rows.Next() {
 		var (
-			sr          sessionports.UISessionListRow
-			handoffNote *string
+			sr             sessionports.UISessionListRow
+			handoffNote    *string
+			handoffKeyID   *string
+			handoffOwnerID int64
+			spawnKeyID     *string
+			spawnOwnerID   int64
 		)
 		if err := rows.Scan(
 			&sr.ID, &sr.AgentID, &sr.MachineID, &sr.InstallationID,
@@ -37,15 +41,24 @@ func (r *SessionRepo) ListUISessions(ctx context.Context, ownerUserID int64) ([]
 			&sr.Deliverer, &sr.HeartbeatAt, &sr.Caps,
 			&sr.CtxUsed, &sr.CtxMax, &sr.MNature, &sr.MState, &sr.MReason, &sr.MMeasuredAt, &sr.MMeasuredFor,
 			&sr.TokensInput, &sr.TokensOutput, &sr.TokensCacheRead, &sr.TokensCacheWrite, &sr.TokensCacheWrite5m, &sr.TokensCacheWrite1h, &sr.TokensRequests,
-			&sr.HandoffID, &sr.HandoffState, &handoffNote, &sr.HandoffTrigger, &sr.HandoffReason,
-			&sr.SpawnActionID, &sr.SpawnActionType, &sr.SpawnParameters,
+			&sr.HandoffID, &sr.HandoffState, &handoffNote, &sr.HandoffTrigger, &sr.HandoffReason, &handoffKeyID, &handoffOwnerID,
+			&sr.SpawnActionID, &sr.SpawnActionType, &sr.SpawnParameters, &spawnKeyID, &spawnOwnerID,
 			&sr.SecretBound,
 		); err != nil {
 			return nil, fmt.Errorf("scan ui session row: %w", err)
 		}
 		if sr.HandoffID != nil {
+			if handoffNote, err = r.crypto.openHandoffOptText(handoffOwnerID, "handoff_note", handoffKeyID, handoffNote); err != nil {
+				return nil, fmt.Errorf("open handoff %d note: %w", *sr.HandoffID, err)
+			}
+			if sr.HandoffReason, err = r.crypto.openHandoffOptText(handoffOwnerID, "reason", handoffKeyID, sr.HandoffReason); err != nil {
+				return nil, fmt.Errorf("open handoff %d reason: %w", *sr.HandoffID, err)
+			}
 			hasNote := handoffNote != nil && *handoffNote != ""
 			sr.HandoffHasNote = &hasNote
+		}
+		if sr.SpawnParameters, err = r.crypto.openActionJSON(spawnOwnerID, "parameters", spawnKeyID, sr.SpawnParameters); err != nil {
+			return nil, fmt.Errorf("open session %d spawn parameters: %w", sr.ID, err)
 		}
 		out = append(out, sr)
 	}
@@ -134,20 +147,20 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	query := `
-		SELECT target_session_id, id, type, state, parameters, requested_at, (finished_at IS NOT NULL) AS is_finished
-		FROM actions
-		WHERE target_session_id = ANY($1::bigint[])
-		  AND finished_at IS NULL
-		ORDER BY id DESC
+		SELECT a.target_session_id, a.id, a.type, a.state, a.parameters, a.content_key_id, ` + actionOwnerUserIDSQL("a") + `, a.requested_at, (a.finished_at IS NOT NULL) AS is_finished
+		FROM actions a
+		WHERE a.target_session_id = ANY($1::bigint[])
+		  AND a.finished_at IS NULL
+		ORDER BY a.id DESC
 	`
 	args := []any{sessionIDs}
 	if len(legacySpawnSessionIDs) > 0 {
 		query = `
-			SELECT target_session_id, id, type, state, parameters, requested_at, (finished_at IS NOT NULL) AS is_finished
-			FROM actions
-			WHERE (target_session_id = ANY($1::bigint[]) AND finished_at IS NULL)
-			   OR (target_session_id = ANY($2::bigint[]) AND type = $3)
-			ORDER BY id DESC
+			SELECT a.target_session_id, a.id, a.type, a.state, a.parameters, a.content_key_id, ` + actionOwnerUserIDSQL("a") + `, a.requested_at, (a.finished_at IS NOT NULL) AS is_finished
+			FROM actions a
+			WHERE (a.target_session_id = ANY($1::bigint[]) AND a.finished_at IS NULL)
+			   OR (a.target_session_id = ANY($2::bigint[]) AND a.type = $3)
+			ORDER BY a.id DESC
 		`
 		args = append(args, legacySpawnSessionIDs, domain.ActionTypeSessionSpawn)
 	}
@@ -159,9 +172,16 @@ func (r *SessionRepo) ListUISessionActions(ctx context.Context, sessionIDs, lega
 
 	var out []sessionports.SessionOpenActionRow
 	for rows.Next() {
-		var row sessionports.SessionOpenActionRow
-		if err := rows.Scan(&row.TargetSessionID, &row.ID, &row.Type, &row.State, &row.Parameters, &row.RequestedAt, &row.IsFinished); err != nil {
+		var (
+			row         sessionports.SessionOpenActionRow
+			keyID       *string
+			ownerUserID int64
+		)
+		if err := rows.Scan(&row.TargetSessionID, &row.ID, &row.Type, &row.State, &row.Parameters, &keyID, &ownerUserID, &row.RequestedAt, &row.IsFinished); err != nil {
 			return nil, fmt.Errorf("scan ui session action: %w", err)
+		}
+		if row.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, row.Parameters); err != nil {
+			return nil, fmt.Errorf("open ui session action %d parameters: %w", row.ID, err)
 		}
 		out = append(out, row)
 	}
@@ -248,8 +268,9 @@ func uiSessionsListQuery() string {
 		       s.capabilities,
 		       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 		       sm.tokens_input, sm.tokens_output, sm.tokens_cache_read, sm.tokens_cache_write, sm.tokens_cache_write_5m, sm.tokens_cache_write_1h, sm.tokens_request_count,
-		       h.id, h.state, h.handoff_note, h.trigger_kind, h.reason,
-		       s.spawn_action_id, COALESCE(sa.type, ''), sa.parameters,
+		       h.id, h.state, h.handoff_note, h.trigger_kind, h.reason, h.content_key_id, COALESCE(h.resolved_owner_user_id, 0),
+		       s.spawn_action_id, COALESCE(sa.type, ''), sa.parameters, sa.content_key_id,
+		       CASE WHEN sa.id IS NOT NULL THEN ` + actionOwnerUserIDSQL("sa") + ` ELSE 0 END,
 		       s.secret_hash IS NOT NULL
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
@@ -259,10 +280,11 @@ func uiSessionsListQuery() string {
 		LEFT JOIN session_metrics sm ON sm.session_id = s.id
 		LEFT JOIN actions sa ON sa.id = s.spawn_action_id
 		LEFT JOIN LATERAL (
-			SELECT id, state, handoff_note, trigger_kind, reason
-			FROM handoffs
-			WHERE session_id = s.id AND state IN ('handoff_note', 'launch', 'hibernated')
-			ORDER BY id DESC
+			SELECT ho.id, ho.state, ho.handoff_note, ho.trigger_kind, ho.reason, ho.content_key_id,
+			       ` + handoffOwnerUserIDSQL("ho") + ` AS resolved_owner_user_id
+			FROM handoffs ho
+			WHERE ho.session_id = s.id AND ho.state IN ('handoff_note', 'launch', 'hibernated')
+			ORDER BY ho.id DESC
 			LIMIT 1
 		) h ON TRUE
 		WHERE m.owner_user_id = $1

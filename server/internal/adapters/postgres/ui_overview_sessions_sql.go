@@ -124,6 +124,8 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		       CASE WHEN hs.state = 'hibernated' THEN hs.deposited_at END AS hibernated_at,
 		       psp.code AS spawn_parent_code,
 		       CASE WHEN hs.state = 'hibernated' THEN hs.handoff_note END AS handoff_note,
+		       CASE WHEN hs.state = 'hibernated' THEN hs.content_key_id END AS handoff_key_id,
+		       CASE WHEN hs.state = 'hibernated' THEN ` + handoffOwnerUserIDSQL("hs") + ` ELSE 0::bigint END AS handoff_owner_user_id,
 		       COALESCE(hs.state, '') AS handoff_state` + extraCols + deliveryCols + `
 		FROM visible_sessions v
 		JOIN sessions s ON s.id = v.id

@@ -28,7 +28,7 @@ func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]workerports.OrphanA
 		SELECT a.id, a.type, a.state, a.target_session_id, a.target_installation_id,
 		       a.origin_thread_id,
 		       COALESCE(mi.name, ms.name, ''),
-		       a.parameters, a.result, a.requested_at
+		       a.parameters, a.result, a.content_key_id, `+actionOwnerUserIDSQL("a")+`, a.requested_at
 		FROM actions a
 		LEFT JOIN installations i ON i.id = a.target_installation_id
 		LEFT JOIN machines mi ON mi.id = i.machine_id
@@ -46,12 +46,22 @@ func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]workerports.OrphanA
 
 	var out []workerports.OrphanAction
 	for rows.Next() {
-		var a workerports.OrphanAction
+		var (
+			a           workerports.OrphanAction
+			keyID       *string
+			ownerUserID int64
+		)
 		if err := rows.Scan(
 			&a.ID, &a.Type, &a.State, &a.TargetSessionID, &a.TargetInstallationID,
-			&a.OriginThreadID, &a.MachineName, &a.Parameters, &a.Result, &a.RequestedAt,
+			&a.OriginThreadID, &a.MachineName, &a.Parameters, &a.Result, &keyID, &ownerUserID, &a.RequestedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan open action: %w", err)
+		}
+		if a.Parameters, err = r.crypto.openActionJSON(ownerUserID, "parameters", keyID, a.Parameters); err != nil {
+			return nil, fmt.Errorf("open action %d parameters: %w", a.ID, err)
+		}
+		if a.Result, err = r.crypto.openActionJSON(ownerUserID, "result", keyID, a.Result); err != nil {
+			return nil, fmt.Errorf("open action %d result: %w", a.ID, err)
 		}
 		out = append(out, a)
 	}
@@ -59,49 +69,49 @@ func (r *WorkerRepo) ListOpenActions(ctx context.Context) ([]workerports.OrphanA
 }
 
 func (r *WorkerRepo) FailOrphanAction(ctx context.Context, actionID int64, expectedState string, result []byte, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
-		UPDATE actions
-		SET state = 'failed',
-		    result = $1,
-		    finished_at = $2
-		WHERE id = $3 AND state = $4
-	`, result, now, actionID, expectedState)
+	var updated bool
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockActionForUpdate(txCtx, q, `a.id = $1 AND a.state = $2`, actionID, expectedState)
+		if err != nil || !found {
+			return err
+		}
+		sealed, err := r.crypto.sealActionFields(locked.ownerUserID, locked.keyID, locked.parameters, result)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE actions
+			SET state = 'failed', parameters = $2, result = $3, content_key_id = $4, finished_at = $5
+			WHERE id = $1
+		`, actionID, nullableJSON(sealed.parameters), nullableJSON(sealed.result), sealed.keyID, now); err != nil {
+			return err
+		}
+		updated = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("fail orphan action %d: %w", actionID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return updated, nil
 }
 
 func (r *WorkerRepo) AbandonHandoffByLaunchAction(ctx context.Context, actionID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (int64, bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		handoffID   int64
-		sessionID   int64
-		triggerKind string
-	)
-	err := q.QueryRow(ctx, `
-		UPDATE handoffs
-		SET state = 'abandoned',
-		    abandoned_at = $1,
-		    due_at = NULL,
-		    reason = $2,
-		    abandon_cause = $4
-		WHERE action_id = $3 AND state = 'launch'
-		RETURNING id, session_id, COALESCE(trigger_kind, 'manual')
-	`, now, reason, actionID, string(cause)).Scan(&handoffID, &sessionID, &triggerKind)
+	locked, found, err := abandonHandoffTx(ctx, r.pool, r.crypto,
+		`h.action_id = $1 AND h.state = 'launch'`, []any{actionID},
+		cause, &reason, now)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return 0, false, nil
-		}
 		return 0, false, fmt.Errorf("abandon handoff by launch action %d: %w", actionID, err)
 	}
-	if triggerKind == "auto" {
-		if err := r.maybeExcludeAfterRepeatedAbandons(ctx, sessionID, now); err != nil {
+	if !found {
+		return 0, false, nil
+	}
+	if locked.triggerKind == "auto" {
+		if err := r.maybeExcludeAfterRepeatedAbandons(ctx, locked.sessionID, now); err != nil {
 			return 0, false, err
 		}
 	}
-	return handoffID, true, nil
+	return locked.id, true, nil
 }
 
 func (r *WorkerRepo) MarkHandoffEndFailedByAction(ctx context.Context, actionID int64) error {
@@ -122,7 +132,7 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT h.id, h.session_id, h.agent_id, h.state,
-		       h.action_id, COALESCE(a.state, ''), a.result,
+		       h.action_id, COALESCE(a.state, ''), a.result, a.content_key_id, `+actionOwnerUserIDSQL("a")+`,
 		       (s.ended_at IS NOT NULL) AS session_ended,
 		       h.due_at, COALESCE(h.trigger_kind, 'manual'),
 		       (h.deposited_at IS NOT NULL) AS note_deposited
@@ -139,13 +149,22 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 
 	var out []workerports.ActiveHandoff
 	for rows.Next() {
-		var h workerports.ActiveHandoff
+		var (
+			h           workerports.ActiveHandoff
+			actionKeyID *string
+			ownerUserID int64
+		)
 		if err := rows.Scan(
 			&h.ID, &h.SessionID, &h.AgentID, &h.State,
-			&h.ActionID, &h.ActionState, &h.ActionResult,
+			&h.ActionID, &h.ActionState, &h.ActionResult, &actionKeyID, &ownerUserID,
 			&h.SessionEnded, &h.DueAt, &h.TriggerKind, &h.NoteDeposited,
 		); err != nil {
 			return nil, fmt.Errorf("scan active handoff: %w", err)
+		}
+		if len(h.ActionResult) > 0 {
+			if h.ActionResult, err = r.crypto.openActionJSON(ownerUserID, "result", actionKeyID, h.ActionResult); err != nil {
+				return nil, fmt.Errorf("open active handoff %d action result: %w", h.ID, err)
+			}
 		}
 		out = append(out, h)
 	}
@@ -153,29 +172,17 @@ func (r *WorkerRepo) ListActiveHandoffs(ctx context.Context) ([]workerports.Acti
 }
 
 func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var (
-		sessionID   int64
-		triggerKind string
-	)
-	err := q.QueryRow(ctx, `
-		UPDATE handoffs
-		SET state = 'abandoned',
-		    abandoned_at = $1,
-		    due_at = NULL,
-		    reason = $2,
-		    abandon_cause = $4
-		WHERE id = $3 AND state IN ('handoff_note', 'launch')
-		RETURNING session_id, COALESCE(trigger_kind, 'manual')
-	`, now, reason, handoffID, string(cause)).Scan(&sessionID, &triggerKind)
+	locked, found, err := abandonHandoffTx(ctx, r.pool, r.crypto,
+		`h.id = $1 AND h.state IN ('handoff_note', 'launch')`, []any{handoffID},
+		cause, &reason, now)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return false, nil
-		}
 		return false, fmt.Errorf("abandon handoff %d: %w", handoffID, err)
 	}
-	if triggerKind == "auto" {
-		if err := r.maybeExcludeAfterRepeatedAbandons(ctx, sessionID, now); err != nil {
+	if !found {
+		return false, nil
+	}
+	if locked.triggerKind == "auto" {
+		if err := r.maybeExcludeAfterRepeatedAbandons(ctx, locked.sessionID, now); err != nil {
 			return false, err
 		}
 	}
@@ -186,23 +193,45 @@ func (r *WorkerRepo) AbandonHandoff(ctx context.Context, handoffID int64, cause 
 // already-ended session to abandoned with seen_at set, without running the
 // automatic handoff circuit breaker or alerting the operator.
 func (r *WorkerRepo) SilentlyCancelHandoff(ctx context.Context, handoffID int64, cause domain.HandoffAbandonCause, reason string, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
-		UPDATE handoffs
-		SET state = 'abandoned',
-		    abandoned_at = COALESCE(abandoned_at, $1),
-		    seen_at = COALESCE(seen_at, $1),
-		    due_at = NULL,
-		    reason = COALESCE(reason, $2),
-		    abandon_cause = COALESCE(abandon_cause, $4)
-		WHERE id = $3
-		  AND state = 'handoff_note'
-		  AND successor_session_id IS NULL
-	`, now, reason, handoffID, string(cause))
+	var cancelled bool
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		locked, found, err := r.crypto.lockHandoffForUpdate(txCtx, q,
+			`h.id = $1 AND h.state = 'handoff_note' AND h.successor_session_id IS NULL`, handoffID)
+		if err != nil || !found {
+			return err
+		}
+		nextReason := locked.reason
+		if nextReason == nil {
+			rCopy := reason
+			nextReason = &rCopy
+		}
+		sealed, err := r.crypto.sealHandoffFields(locked.ownerUserID, locked.keyID, locked.handoffNote, nextReason, locked.parameters)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE handoffs
+			SET state = 'abandoned',
+			    abandoned_at = COALESCE(abandoned_at, $2),
+			    seen_at = COALESCE(seen_at, $2),
+			    due_at = NULL,
+			    handoff_note = $3,
+			    reason = $4,
+			    parameters = $5,
+			    content_key_id = $6,
+			    abandon_cause = COALESCE(abandon_cause, $7)
+			WHERE id = $1
+		`, handoffID, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID, string(cause)); err != nil {
+			return err
+		}
+		cancelled = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("silently cancel handoff %d: %w", handoffID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return cancelled, nil
 }
 
 func (r *WorkerRepo) maybeExcludeAfterRepeatedAbandons(ctx context.Context, sessionID int64, now time.Time) error {
@@ -525,17 +554,17 @@ func (r *WorkerRepo) CompletePendingHandoffEnd(ctx context.Context, handoffID in
 // BuildSessionThreadInventory delegates to OrchestrationRepo for emergency
 // credit-rescue handoff instruction generation.
 func (r *WorkerRepo) BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error) {
-	return (&OrchestrationRepo{pool: r.pool}).BuildSessionThreadInventory(ctx, sessionID, agentID, now)
+	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).BuildSessionThreadInventory(ctx, sessionID, agentID, now)
 }
 
 // TakesPartInTeamThread delegates to OrchestrationRepo for emergency
 // credit-rescue handoff instruction generation.
 func (r *WorkerRepo) TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error) {
-	return (&OrchestrationRepo{pool: r.pool}).TakesPartInTeamThread(ctx, sessionID)
+	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).TakesPartInTeamThread(ctx, sessionID)
 }
 
 // ListAliveSpawnedSessions delegates to OrchestrationRepo for emergency
 // credit-rescue handoff instruction generation.
 func (r *WorkerRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error) {
-	return (&OrchestrationRepo{pool: r.pool}).ListAliveSpawnedSessions(ctx, sessionID)
+	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).ListAliveSpawnedSessions(ctx, sessionID)
 }

@@ -133,11 +133,11 @@ func (r *AuthRepo) GetHandoffsTelemetry(ctx context.Context, recentLimit int) (a
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT id, session_id, agent_id, state, requester_kind, requester_handle,
-		       COALESCE(end_mode, ''), COALESCE(reason, ''),
-		       requested_at, deposited_at, done_at, successor_session_id
-		FROM handoffs
-		ORDER BY requested_at DESC, id DESC
+		SELECT h.id, h.session_id, h.agent_id, h.state, h.requester_kind, h.requester_handle,
+		       COALESCE(h.end_mode, ''), h.reason, h.content_key_id, `+handoffOwnerUserIDSQL("h")+`,
+		       h.requested_at, h.deposited_at, h.done_at, h.successor_session_id
+		FROM handoffs h
+		ORDER BY h.requested_at DESC, h.id DESC
 		LIMIT $1
 	`, recentLimit)
 	if err != nil {
@@ -146,12 +146,23 @@ func (r *AuthRepo) GetHandoffsTelemetry(ctx context.Context, recentLimit int) (a
 	defer rows.Close()
 
 	for rows.Next() {
-		var row authports.AdminHandoffRecentRow
+		var (
+			row         authports.AdminHandoffRecentRow
+			reason      *string
+			keyID       *string
+			ownerUserID int64
+		)
 		if scanErr := rows.Scan(
 			&row.ID, &row.SessionID, &row.AgentID, &row.State, &row.RequesterKind, &row.RequesterHandle,
-			&row.EndMode, &row.Reason, &row.RequestedAt, &row.DepositedAt, &row.DoneAt, &row.SuccessorSessionID,
+			&row.EndMode, &reason, &keyID, &ownerUserID, &row.RequestedAt, &row.DepositedAt, &row.DoneAt, &row.SuccessorSessionID,
 		); scanErr != nil {
 			return out, fmt.Errorf("scan recent handoff: %w", scanErr)
+		}
+		if reason, err = r.crypto.openHandoffOptText(ownerUserID, "reason", keyID, reason); err != nil {
+			return out, fmt.Errorf("open recent handoff %d reason: %w", row.ID, err)
+		}
+		if reason != nil {
+			row.Reason = *reason
 		}
 		out.Recent = append(out.Recent, row)
 	}

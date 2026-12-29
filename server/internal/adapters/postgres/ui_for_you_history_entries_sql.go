@@ -83,7 +83,8 @@ var forYouHistoryDecksBranchSQL = `
 	           'deck_thread_id', d.thread_id,
 	           'content_key_id', d.content_key_id,
 	           'has_question', d.question IS NOT NULL
-	       ) AS result_json
+	       ) AS result_json,
+	       NULL::text AS result_key_id
 	FROM decks d
 	JOIN LATERAL (
 	    SELECT dt.thread_id, t2.subject, t2.content_key_id, t2.team_id, t2.state, t2.closed_at
@@ -160,7 +161,8 @@ const forYouHistoryPermissionsBranchSQL = `
 	       rc.color AS color_hex,
 	       COALESCE(pr.since, pr.created_at) AS created_at,
 	       COALESCE(pr.decided_at, pr.updated_at, pr.created_at) AS decided_at,
-	       NULL::jsonb AS result_json
+	       NULL::jsonb AS result_json,
+	       NULL::text AS result_key_id
 	FROM permission_requests pr
 	JOIN sessions s ON s.id = pr.session_id
 	JOIN agents a ON a.id = s.agent_id
@@ -215,7 +217,8 @@ const forYouHistoryConsentsBranchSQL = `
 	       NULL::text AS color_hex,
 	       act.requested_at AS created_at,
 	       COALESCE(act.finished_at, act.requested_at) AS decided_at,
-	       act.result AS result_json
+	       act.result AS result_json,
+	       act.content_key_id AS result_key_id
 	FROM actions act
 	JOIN installations i ON i.id = act.target_installation_id
 	JOIN machines m ON m.id = i.machine_id
@@ -269,7 +272,8 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	       rc.color AS color_hex,
 	       er.created_at AS created_at,
 	       er.resolved_at AS decided_at,
-	       NULL::jsonb AS result_json
+	       NULL::jsonb AS result_json,
+	       NULL::text AS result_key_id
 	FROM entry_requests er
 	JOIN threads t ON t.id = er.thread_id
 	JOIN agents a ON a.id = er.agent_id
@@ -333,7 +337,8 @@ const forYouHistoryEnrollmentsBranchSQL = `
 	       NULL::text AS color_hex,
 	       e.requested_at AS created_at,
 	       COALESCE(e.decided_at, e.delivered_at, e.expires_at, e.requested_at) AS decided_at,
-	       NULL::jsonb AS result_json
+	       NULL::jsonb AS result_json,
+	       NULL::text AS result_key_id
 	FROM enrollments e
 	LEFT JOIN users u1 ON u1.id = $1
 	WHERE e.state <> 'pending'
@@ -385,7 +390,8 @@ const forYouHistoryAgentInvitesBranchSQL = `
 	       rc.color AS color_hex,
 	       p.created_at AS created_at,
 	       COALESCE(p.decided_at, p.created_at) AS decided_at,
-	       NULL::jsonb AS result_json
+	       NULL::jsonb AS result_json,
+	       NULL::text AS result_key_id
 	FROM pending_agent_invites p
 	JOIN threads t ON t.id = p.thread_id
 	JOIN teams tm ON tm.id = p.team_id
@@ -444,7 +450,8 @@ const forYouHistoryGatewaysBranchSQL = `
 	       NULL::text AS color_hex,
 	       g.created_at AS created_at,
 	       COALESCE(g.decided_at, g.created_at) AS decided_at,
-	       NULL::jsonb AS result_json
+	       NULL::jsonb AS result_json,
+	       NULL::text AS result_key_id
 	FROM gateway_proposals g
 	JOIN threads t ON t.id = g.thread_id
 	LEFT JOIN users du ON du.id = g.decided_by
@@ -498,7 +505,8 @@ const forYouHistoryAlertsBranchSQL = `
 	       rc.color AS color_hex,
 	       a.created_at AS created_at,
 	       a.resolved_at AS decided_at,
-	       NULL::jsonb AS result_json
+	       NULL::jsonb AS result_json,
+	       NULL::text AS result_key_id
 	FROM repository_alerts a
 	JOIN repositories r ON r.id = a.repository_id
 	LEFT JOIN repo_colors rc ON rc.owner_user_id = $1 AND rc.repo = r.display_name

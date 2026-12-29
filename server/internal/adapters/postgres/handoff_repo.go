@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
@@ -36,7 +37,7 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	now time.Time,
 ) (bool, []domain.HandoffTransferredThread, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	done, err := completeHandoffTransition(ctx, q, handoffID, successorSessionID, now)
+	done, err := completeHandoffTransition(ctx, r.pool, r.crypto, handoffID, successorSessionID, now)
 	if err != nil {
 		return false, nil, err
 	}
@@ -98,22 +99,46 @@ type handoffOpenThreadRow struct {
 }
 
 // completeHandoffTransition atomically transitions a pending handoff to done.
-func completeHandoffTransition(ctx context.Context, q Querier, handoffID, successorSessionID int64, now time.Time) (bool, error) {
-	tag, err := q.Exec(ctx, `
-		UPDATE handoffs
-		SET state = 'done',
-		    successor_session_id = $2,
-		    done_at = $3,
-		    due_at = NULL,
-		    handoff_note = COALESCE(handoff_note, ''),
-		    wait_ends_at = $3
-		WHERE id = $1
-		  AND state IN ('launch', 'handoff_note')
-	`, handoffID, successorSessionID, now)
+func completeHandoffTransition(ctx context.Context, pool *pgxpool.Pool, crypto contentCrypto, handoffID, successorSessionID int64, now time.Time) (bool, error) {
+	var done bool
+	err := withinTxIfNeeded(ctx, pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, pool)
+		locked, found, err := crypto.lockHandoffForUpdate(txCtx, q,
+			`h.id = $1 AND h.state IN ('launch', 'handoff_note')`, handoffID)
+		if err != nil || !found {
+			return err
+		}
+		note := locked.handoffNote
+		if note == nil {
+			empty := ""
+			note = &empty
+		}
+		sealed, err := crypto.sealHandoffFields(locked.ownerUserID, locked.keyID, note, locked.reason, locked.parameters)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE handoffs
+			SET state = 'done',
+			    successor_session_id = $2,
+			    done_at = $3,
+			    due_at = NULL,
+			    handoff_note = $4,
+			    reason = $5,
+			    parameters = $6,
+			    content_key_id = $7,
+			    wait_ends_at = $3
+			WHERE id = $1
+		`, handoffID, successorSessionID, now, sealed.handoffNote, sealed.reason, nullableJSON(sealed.parameters), sealed.keyID); err != nil {
+			return err
+		}
+		done = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("complete handoff %d attachment: %w", handoffID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return done, nil
 }
 
 // transferHandoffLineageAndRole links lineage and transfers the predecessor's
