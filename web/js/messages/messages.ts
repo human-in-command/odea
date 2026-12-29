@@ -445,17 +445,19 @@ streamApi = createMessageStream({
   hiddenParam: actions.hiddenParam,
   pillDocumentState: eventPills.pillDocumentState,
   pillEl: eventPills.pillEl,
+  seriesEl: eventPills.seriesEl,
   addEvent: eventPills.addEvent,
+  rebuildEventEl: eventPills.rebuildEventEl,
   messageEl: cardApi.messageEl,
   renderMermaid,
 });
 
-export function clearMsgsById() {
+export function clearMsgsById(preserveExpanded = false) {
   msgsById = new Map();
-  eventPills.resetThreadDocs();
+  eventPills.resetThreadDocs(preserveExpanded);
 }
 
-export const { refreshPillsDocuments } = eventPills;
+export const { refreshPillsDocuments, expandEventMid, rebuildEventEl } = eventPills;
 export const { viewHidden, hiddenParam, recordParticipation } = actions;
 export const { messageEl } = cardApi;
 export const { loadMessages, elementsOf, addMessage } = streamApi;

@@ -406,7 +406,7 @@ export function followReactions(box: HTMLElement, card: Record<number, import('.
     redraw(m);
   }
   // System waiting_turn pills show a delivered tag once the target session reacts.
-  for (const el of box.querySelectorAll('.msg-sys.evt-waiting_turn[data-mid], .msg-sys.evt-attente_tour[data-mid]')) {
+  for (const el of box.querySelectorAll('.msg-sys.evt-waiting_turn[data-mid], .msg-sys.evt-attente_tour[data-mid], .msg-sys-quiet-row.evt-waiting_turn[data-mid], .msg-sys-quiet-row.evt-attente_tour[data-mid]')) {
     const id = Number((el as HTMLElement).dataset.mid);
     const m = byId.get(id);
     const text = el.querySelector('.msg-sys-x');

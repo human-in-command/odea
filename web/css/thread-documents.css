@@ -55,13 +55,13 @@
 .doc-del-q { margin: 0 0 8px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
 .doc-del-act { display: flex; flex-wrap: wrap; gap: 8px; }
 .doc-del-err { margin-top: 6px; }
-.msg.ancre > .msg-body, .msg-sys.ancre { animation: msg-anchor 2.4s ease-out 1; }
+.msg.ancre > .msg-body, .msg-sys.ancre, .msg-sys-quiet-row.ancre { animation: msg-anchor 2.4s ease-out 1; }
 @keyframes msg-anchor {
   from { background: rgba(var(--accent-rgb), .40);
     box-shadow: 0 0 0 6px rgba(var(--accent-rgb), .22); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .msg.ancre > .msg-body, .msg-sys.ancre { animation: none;
+  .msg.ancre > .msg-body, .msg-sys.ancre, .msg-sys-quiet-row.ancre { animation: none;
     background: rgba(var(--accent-rgb), .32); }
 }
 .msg-anchor-rat { margin: 0 0 10px; font-size: 12.5px; }

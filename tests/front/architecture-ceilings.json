@@ -105,7 +105,7 @@
     "js/messages/messages-actions.ts": 29,
     "js/messages/messages-card-parts.ts": 2,
     "js/messages/messages-card.ts": 14,
-    "js/messages/messages-events.ts": 18,
+    "js/messages/messages-events.ts": 17,
     "js/messages/messages-stream.ts": 7,
     "js/messages/messages.ts": 1,
     "js/messages/mounting-pure.ts": 1,

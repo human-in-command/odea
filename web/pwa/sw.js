@@ -137,6 +137,7 @@ const MODULES = [
   'events/events-lifecycle-pure.ts',
   'events/events-notices-pure.ts',
   'events/events-pure.ts',
+  'events/events-series-pure.ts',
   'events/events-shared-pure.ts',
   'events/handoff-events-pure.ts',
   'for-you/auto-answers-pure.ts',

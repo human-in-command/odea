@@ -269,6 +269,7 @@ export const TEXTS = {
     'ev.repository_approve_here': 'Le projet {repository} n’est pas encore approuvé sur {machine}.',
     'ev.account_exhausted': 'L’abonnement {label} n’a plus de crédit pour {outil} : laisse Odea choisir avec un niveau, attends la remise à zéro, ou confirme le lancement malgré l’épuisement.',
     'ev.account_exhausted_reset': 'Remise à {reset}.',
+    'ev.quiet_more_events': 'et {n} autres',
   },
   en: {
     'ev.guest_code': '{par} invited {qui}',
@@ -540,5 +541,6 @@ export const TEXTS = {
     'ev.repository_approve_here': 'Project {repository} is not yet approved on {machine}.',
     'ev.account_exhausted': 'The {label} subscription has no credit left for {outil}: let Odea choose with a level, wait for the reset, or confirm the launch anyway.',
     'ev.account_exhausted_reset': 'It resets at {reset}.',
+    'ev.quiet_more_events': 'and {n} more',
   },
 };

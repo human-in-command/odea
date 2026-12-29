@@ -6,7 +6,7 @@ import { readActivity } from '../activity/activity.ts';
 import { pendingLineIds } from '../decks/decks-pure.ts';
 import { readWorksRail, setDocuments } from '../documents/documents-rail-store.ts';
 import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
-  rememberMessagePageRefs, renderMermaid } from '../messages/messages.ts';
+  rebuildEventEl, rememberMessagePageRefs, renderMermaid } from '../messages/messages.ts';
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.ts';
 import { questionIdsToReread } from '../messages/question-answers-pure.ts';
 import { readListening } from '../participants/participants.ts';
@@ -156,6 +156,11 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
       const sigChanged = curEl ? shouldRebuildMessage(curEl.dataset?.renderSig, m, true) : false;
       const eventChanged = Boolean(before && JSON.stringify(before.event_data ?? null) !== JSON.stringify(m.event_data ?? null));
       if (curEl && (sigChanged || eventChanged)) {
+        const sysEl = (curEl.closest('.msg-sys') as HTMLElement | null);
+        if (sysEl) {
+          rebuildEventEl(sysEl);
+          continue;
+        }
         const freshEl = messageEl(m, msgsById);
         const activeForm = curEl.querySelector('.pt-q-thread');
         if (activeForm && document.activeElement && activeForm.contains(document.activeElement)) {

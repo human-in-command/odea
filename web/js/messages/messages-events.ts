@@ -6,6 +6,7 @@ import { indexThreadDocuments, isArchiveLine, isDepositLine, isPinLine, threadDo
   threadLineDocumentStatus, threadLineSign } from '../documents/documents-pure.ts';
 import { classifyEvent, eventRendering, isBlockLine, isDocumentRemarkLine,
   isPendingInviteForCurrentUser, mergeEvents, withdrawnQuestion } from '../events/events-pure.ts';
+import { groupEventSeries, seriesSummaryText } from '../events/events-series-pure.ts';
 import { payload } from '../events/events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
@@ -17,6 +18,8 @@ export type EventRendering = import('../events/events-shared-pure.ts').EventRend
 export type ThreadGroup = import('../events/events-pure.ts').ThreadGroup;
 export type DocState = import('../events/events-pure.ts').DocState;
 export type EventLevel = import('../events/events-pure.ts').EventLevel;
+export type QuietSeries = import('../events/events-series-pure.ts').QuietSeries;
+export type QuietEntry = import('../events/events-series-pure.ts').QuietEntry;
 export type ThreadDocsIndex = ReturnType<typeof indexThreadDocuments>;
 
 export type ThreadDocLineView = { key?: string | null, archived_at?: string | null, state?: string | null,
@@ -30,7 +33,7 @@ export type PillDeps = {
   renderText: (text: string) => Node[],
   renderMessageEl: (m: ThreadLine, byId: Map<number, ThreadLine>, group: null,
     withdrawal: { qui?: string | null, raison?: string | null } | null) => HTMLElement,
-  state: { threadDocs: { tid: number | null, index: ThreadDocsIndex | null, sig: string } }
+  state: { threadDocs: { tid: number | null, index: ThreadDocsIndex | null, sig: string }, expandedMids: Set<number> }
 };
 
 export const NS_SVG = 'http://www.w3.org/2000/svg';
@@ -45,6 +48,7 @@ const EVENT_STROKES: Record<string, string[]> = {
     'M9.5 12h11', 'M17 8.5 20.5 12 17 15.5'],
   echec: ['M12 4 2.8 19.5h18.4z', 'M12 10v4.6', 'M12 17.4v.4'],
   document: ['M7 3.5h7l4 4v13H7z', 'M14 3.5V8h4', 'M10 12.5h5M10 16h5'],
+  feedback: ['M5.5 4.5h13a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V15.5h-.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z'],
   reveil: ['M12 6a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z', 'M12 9.5V13l2.5 2M5 4 2.5 6.5M19 4l2.5 2.5'],
   fermeture: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M9.5 9.5l5 5M14.5 9.5l-5 5'],
   question: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.6',
@@ -224,24 +228,38 @@ function levelPillEl(p: { m: ThreadLine, cls: string, marks: Record<string, stri
     detail);
 }
 
+function eventTextEl(r: EventRendering): HTMLElement {
+  return h('span', { class: 'msg-sys-x' },
+    r.qui ? [h('b', { class: 'msg-sys-who', text: r.qui }),
+      r.texte.startsWith(r.qui) ? r.texte.slice(r.qui.length) : null]
+      : r.texte);
+}
+
+function discreetSignSpec(m: ThreadLine, docState: DocState | null) {
+  const threadSign = threadLineSign(m);
+  return docState && docState.label
+    ? { cls: docState.classe, text: docState.label }
+    : { cls: threadSign === tp('msg.to_decide') ? 'trancher' : 'lire', text: threadSign };
+}
+
+function tagBadgeEl(r: EventRendering): HTMLElement | null {
+  return r.libelle ? h('span', { class: 'doc-sign msg-sys-tag', text: r.libelle }) : null;
+}
+
 function discreetPillEl(p: { m: ThreadLine, cls: string, marks: Record<string, string>, r: EventRendering,
   icon: SVGSVGElement, textValue: HTMLElement, link: HTMLElement, detail: HTMLElement,
   detailButton: HTMLElement, time: HTMLElement, opensDoc: boolean, docState: DocState | null,
   roundBadge: HTMLElement | null }) {
   const { m, r, docState } = p;
-  const threadSign = threadLineSign(m);
-  const discreetSign = docState && docState.label
-    ? { cls: docState.classe, texte: docState.label }
-    : { cls: threadSign === tp('msg.to_decide') ? 'trancher' : 'lire',
-      texte: threadSign };
+  const discreetSign = discreetSignSpec(m, docState);
   return h('div', { class: p.cls, dataset: p.marks, role: 'note' },
     h('span', { class: 'msg-sys-rang' },
       h('span', { class: 'msg-sys-pill' },
         p.icon, p.textValue,
-        r.libelle ? h('span', { class: 'doc-sign msg-sys-tag', text: r.libelle }) : null,
+        tagBadgeEl(r),
         p.opensDoc && !payload(m).feedback ? h('span', {
           class: `doc-sign ${discreetSign.cls}`,
-          text: discreetSign.texte }) : null,
+          text: discreetSign.text }) : null,
         p.roundBadge,
         p.link,
         payload(m).feedback && payload(m).detail ? p.detailButton : null,
@@ -261,10 +279,7 @@ function pillEl(deps: PillDeps, group: ThreadGroup): HTMLElement {
     renderSig: messageRenderSig(m),
   };
   const icon = h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(r.famille));
-  const textValue = h('span', { class: 'msg-sys-x' },
-    r.qui ? [h('b', { class: 'msg-sys-who', text: r.qui }),
-      r.texte.startsWith(r.qui) ? r.texte.slice(r.qui.length) : null]
-      : r.texte);
+  const textValue = eventTextEl(r);
   const time = h('span', { class: 'msg-sys-t', text: when(m.created_at) });
   const { detail, detailButton } = detailPanel(group, deps.renderText);
   const link = pillLink(m, detailButton);
@@ -282,6 +297,96 @@ function pillEl(deps: PillDeps, group: ThreadGroup): HTMLElement {
     opensDoc, docState, roundBadge: signs.roundBadge });
 }
 
+function quietRowEl(deps: PillDeps, entry: QuietEntry): HTMLElement {
+  const m = entry.msg;
+  const r = entry.rendering;
+  const docState = entry.docState;
+  const icon = h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(entry.iconKind));
+  const textValue = eventTextEl(r);
+  const time = h('span', { class: 'msg-sys-t', text: when(m.created_at) });
+  const { detail, detailButton } = detailPanel(entry.group, deps.renderText);
+  const link = pillLink(m, detailButton);
+  const opensDoc = opensDocLine(m);
+  const discreetSign = discreetSignSpec(m, docState);
+  const signs = eventSigns(m, null, docState);
+  const body = h('span', { class: 'msg-sys-quiet-body' },
+    textValue,
+    tagBadgeEl(r),
+    opensDoc && !payload(m).feedback ? h('span', { class: `doc-sign ${discreetSign.cls}`, text: discreetSign.text }) : null,
+    signs.roundBadge,
+    time,
+    link,
+    payload(m).feedback && payload(m).detail ? detailButton : null,
+    detail);
+  const extraAnchors = entry.group.members
+    .filter((x) => typeof x.id === 'number' && x.id !== m.id)
+    .map((x) => h('span', { class: 'msg-ancre', dataset: { mid: x.id }, 'aria-hidden': 'true' }));
+  const rowCls = 'msg-sys-quiet-row'
+    + (m.event ? ` evt-${m.event}` : '');
+  const rowMarks: Record<string, string> = { mid: String(m.id) };
+  if (m.event === 'document') rowMarks.docStatut = pillStatusKey(docState);
+  return h('div', { class: rowCls, dataset: rowMarks }, icon, body, ...extraAnchors);
+}
+
+function seriesEl(deps: PillDeps, series: QuietSeries): HTMLElement {
+  const isExpanded = series.memberIds.some((id) => deps.state.expandedMids.has(id));
+  const timeText = when(series.lastCreatedAt);
+  const summary = seriesSummaryText(series, timeText);
+  const btn = h('button', {
+    class: 'msg-sys-quiet-btn',
+    type: 'button',
+    'aria-expanded': String(isExpanded),
+    'aria-label': summary,
+    title: summary,
+  },
+    ...series.icons.map((ic) => h('span', { class: 'msg-sys-ic', 'aria-hidden': 'true' }, eventIcon(ic))),
+    series.repeatCount > 1 ? h('span', { class: 'msg-sys-quiet-count', text: `×${series.repeatCount}` }) : null,
+    h('span', { class: 'msg-sys-t', text: timeText }));
+  const list = h('div', { class: 'msg-sys-quiet-list', hidden: !isExpanded },
+    ...series.entries.map((entry) => quietRowEl(deps, entry)));
+  btn.onclick = () => {
+    const nextOpen = list.hidden;
+    list.hidden = !nextOpen;
+    btn.setAttribute('aria-expanded', String(nextOpen));
+    for (const id of series.memberIds) {
+      if (nextOpen) deps.state.expandedMids.add(id);
+      else deps.state.expandedMids.delete(id);
+    }
+  };
+  const docEntries = series.entries.filter((e) => e.msg.event === 'document');
+  const hasDoc = docEntries.length > 0;
+  const cls = 'msg-sys msg-sys-quiet' + (hasDoc ? ' evt-document' : '');
+  const lastEntry = series.entries[series.entries.length - 1];
+  const marks: Record<string, string> = {
+    mid: String(series.primaryId),
+    fus: series.memberIds.join(','),
+    renderSig: messageRenderSig(lastEntry.msg),
+  };
+  if (hasDoc) {
+    marks.docStatut = docEntries.map((e) => pillStatusKey(e.docState)).join(',');
+  }
+  return h('div', { class: cls, dataset: marks, role: 'note' }, btn, list);
+}
+
+function renderStreamItemEl(deps: PillDeps, item: import('../events/events-series-pure.ts').ThreadStreamItem): HTMLElement {
+  return item.kind === 'series' ? seriesEl(deps, item) : pillEl(deps, item.group);
+}
+
+function rebuildEventEl(deps: PillDeps, target: HTMLElement): HTMLElement | null {
+  const sys = (target.closest('.msg-sys') as HTMLElement | null);
+  if (!sys) return null;
+  const msgsById = deps.getMsgsById();
+  const mid = Number(sys.dataset.mid);
+  const fusIds = sys.dataset.fus ? sys.dataset.fus.split(',').map(Number) : [mid];
+  const members = fusIds.map((id: number) => msgsById.get(id)).filter((x: ThreadLine | undefined): x is ThreadLine => Boolean(x));
+  if (!members.length) return null;
+  const items = groupEventSeries(mergeEvents(members), (x) => pillDocumentState(deps, x));
+  if (!items.length) return null;
+  const els = items.map((item) => renderStreamItemEl(deps, item));
+  sys.replaceWith(...els);
+  return els[0];
+}
+
 function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLineView[] | null | undefined) {
   const sig = threadDocsSignature(lines);
   if (deps.state.threadDocs.tid === tid && deps.state.threadDocs.sig === sig) return;
@@ -291,12 +396,18 @@ function refreshPillsDocuments(deps: PillDeps, tid: number, lines: ThreadDocLine
     const mid = Number(el.dataset.mid);
     const m = msgsById.get(mid);
     if (!m || m.thread_id !== tid) continue;
-    const status = pillStatusKey(pillDocumentState(deps, m));
-    if ((el.dataset.docStatut || '') === status) continue;
     const fusIds = el.dataset.fus ? el.dataset.fus.split(',').map(Number) : [mid];
-    const members = fusIds.map((id: number) => msgsById.get(id)).filter(Boolean);
-    const group = members.length > 1 ? mergeEvents(members)[0] : { m, members: [m], rendering: eventRendering(m) };
-    el.replaceWith(pillEl(deps, group));
+    const members = fusIds.map((id: number) => msgsById.get(id)).filter((x: ThreadLine | undefined): x is ThreadLine => Boolean(x));
+    const docStatus = members
+      .filter((x: ThreadLine) => x.event === 'document')
+      .map((x: ThreadLine) => pillStatusKey(pillDocumentState(deps, x)))
+      .join(',');
+    if ((el.dataset.docStatut || '') === docStatus) continue;
+    const merged = members.length > 1 ? mergeEvents(members) : [{ m, members: [m], rendering: eventRendering(m) }];
+    const items = groupEventSeries(merged, (x) => pillDocumentState(deps, x));
+    if (items.length) {
+      el.replaceWith(...items.map((item) => renderStreamItemEl(deps, item)));
+    }
   }
 }
 
@@ -316,43 +427,71 @@ function withdrawalCardEl(deps: PillDeps, box: HTMLElement, m: ThreadLine): HTML
   return el;
 }
 
-function addEvent(deps: PillDeps, box: HTMLElement, m: ThreadLine): HTMLElement {
+function addEvent(deps: PillDeps, box: HTMLElement, m: ThreadLine, beforeEl: Element | null = null): HTMLElement {
   if (m.event === 'request_withdrawn') {
     const el = withdrawalCardEl(deps, box, m);
     if (el) return el;
   }
   const msgsById = deps.getMsgsById();
-  const last = (box.lastElementChild as HTMLElement | null);
+  const last = (beforeEl ? beforeEl.previousElementSibling : box.lastElementChild) as HTMLElement | null;
   const ids = last && last.matches('.msg-sys') && last.dataset.fus
     ? last.dataset.fus.split(',').map(Number) : null;
   const members = ids && ids.every((id) => msgsById.get(id))
     ? ids.map((id) => (msgsById.get(id) as ThreadLine)) : null;
   if (members && last) {
-    const groups = mergeEvents([...members, m]);
-    const only = groups.length === 1 ? groups[0] : null;
-    if (only && only.rendering) {
-      const el = pillEl(deps, only);
+    const wasExpanded = last.querySelector('.msg-sys-quiet-btn')?.getAttribute('aria-expanded') === 'true';
+    const items = groupEventSeries(mergeEvents([...members, m]), (x) => pillDocumentState(deps, x));
+    const only = items.length === 1 ? items[0] : null;
+    if (only && (only.kind === 'series' || only.group.rendering)) {
+      if (only.kind === 'series' && only.level === 'grouped') {
+        const prev = (last.previousElementSibling as HTMLElement | null);
+        const prevIds = prev && prev.matches('.msg-sys-quiet') && prev.dataset.fus
+          ? prev.dataset.fus.split(',').map(Number) : null;
+        const prevMembers = prevIds && prevIds.every((id) => msgsById.get(id))
+          ? prevIds.map((id) => (msgsById.get(id) as ThreadLine)) : null;
+        if (prevMembers && prev) {
+          const combinedItems = groupEventSeries(mergeEvents([...prevMembers, ...members, m]), (x) => pillDocumentState(deps, x));
+          if (combinedItems.length === 1) {
+            const prevExpanded = prev.querySelector('.msg-sys-quiet-btn')?.getAttribute('aria-expanded') === 'true';
+            if ((wasExpanded || prevExpanded) && typeof m.id === 'number') deps.state.expandedMids.add(m.id);
+            const combinedEl = renderStreamItemEl(deps, combinedItems[0]);
+            prev.replaceWith(combinedEl);
+            last.remove();
+            return combinedEl;
+          }
+        }
+      }
+      if (wasExpanded && typeof m.id === 'number') deps.state.expandedMids.add(m.id);
+      const el = renderStreamItemEl(deps, only);
       last.replaceWith(el);
       return el;
     }
   }
-  const el = pillEl(deps, { m, members: [m], rendering: eventRendering(m) });
-  box.appendChild(el);
+  const single = groupEventSeries(mergeEvents([m]), (x) => pillDocumentState(deps, x))[0];
+  const el = single
+    ? renderStreamItemEl(deps, single)
+    : pillEl(deps, { m, members: [m], rendering: eventRendering(m) });
+  if (beforeEl) box.insertBefore(el, beforeEl);
+  else box.appendChild(el);
   return el;
 }
 
 export function createEventPills({ getMsgsById, renderText, renderMessageEl }: Omit<PillDeps, 'state'>) {
   const pillDeps: PillDeps = {
     getMsgsById, renderText, renderMessageEl,
-    state: { threadDocs: { tid: null, index: null, sig: '' } },
+    state: { threadDocs: { tid: null, index: null, sig: '' }, expandedMids: new Set() },
   };
   return {
     pillEl: (group: ThreadGroup) => pillEl(pillDeps, group),
-    addEvent: (box: HTMLElement, m: ThreadLine) => addEvent(pillDeps, box, m),
+    seriesEl: (series: QuietSeries) => seriesEl(pillDeps, series),
+    addEvent: (box: HTMLElement, m: ThreadLine, beforeEl?: Element | null) => addEvent(pillDeps, box, m, beforeEl),
+    rebuildEventEl: (target: HTMLElement) => rebuildEventEl(pillDeps, target),
     pillDocumentState: (m: ThreadLine) => pillDocumentState(pillDeps, m),
     refreshPillsDocuments: (tid: number, lines: ThreadDocLineView[]) => refreshPillsDocuments(pillDeps, tid, lines),
-    resetThreadDocs() {
+    expandEventMid: (mid: number) => { pillDeps.state.expandedMids.add(mid); },
+    resetThreadDocs(preserveExpanded = false) {
       pillDeps.state.threadDocs = { tid: null, index: null, sig: '' };
+      if (!preserveExpanded) pillDeps.state.expandedMids.clear();
     },
   };
 }

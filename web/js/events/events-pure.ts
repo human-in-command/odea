@@ -35,6 +35,17 @@ const KIND_RENDERERS = { ...LIFECYCLE_RENDERERS, ...DOCUMENT_RENDERERS, ...NOTIC
 
 const invitationByLaunch = (m: ThreadLine | null | undefined): boolean =>
   !!m && m.event === 'invited' && payload(m).cause === 'launch';
+const isHandoffLaunchRequested = (m: ThreadLine | null | undefined): boolean => {
+  if (!m || m.event !== 'invited') return false;
+  const d = payload(m);
+  return d.cause === 'handoff' && d.handoff?.stage === 'launch_requested' && Number(d.handoff?.handoff_id) > 0;
+};
+const isHandoffTakeover = (m: ThreadLine | null | undefined): boolean => {
+  if (!m || m.event !== 'invited') return false;
+  const d = payload(m);
+  const stage = d.handoff?.stage;
+  return d.cause === 'handoff' && stage !== 'launch_requested' && stage !== 'note_deposited';
+};
 const withdrawalBySystem = (m: ThreadLine | null | undefined): boolean =>
   !!m && m.event === 'removed' && removedBySystem(payload(m));
 const isDeckFileAddition = (m: ThreadLine | null | undefined): boolean => {
@@ -92,6 +103,13 @@ function groupRendering(members: ThreadLine[]): EventRendering | null {
     const who = readableName(actorName(d));
     return { famille: 'fil', ton: null, qui: who,
       texte: tp('ev.opened_thread_goal', { qui: who, but: payload(goal).goal }) };
+  }
+  if (members.length > 1 && isHandoffLaunchRequested(first)) {
+    const takeover = [...members].reverse().find(isHandoffTakeover);
+    if (takeover) {
+      const takeoverData = payload(takeover);
+      return KIND_RENDERERS.invited(takeoverData, takeover);
+    }
   }
   if (first.event === 'request_withdrawn') return loneWithdrawnQuestionRendering(first);
   if (first.kind === 'request' && members.length > 1) {
@@ -152,6 +170,21 @@ export function mergeEvents(items: ThreadLine[] | null | undefined): ThreadGroup
       latest.rendering = groupRendering(latest.members);
       continue;
     }
+    const handoffId = isHandoffTakeover(m) ? Number(payload(m).handoff?.handoff_id) : 0;
+    if (handoffId > 0) {
+      let matched = false;
+      for (let i = out.length - 1; i >= 0 && out[i].rendering !== null; i--) {
+        const g = out[i];
+        if (g.members.length === 1 && isHandoffLaunchRequested(g.members[0])
+          && Number(payload(g.members[0]).handoff?.handoff_id) === handoffId) {
+          g.members.push(m);
+          g.rendering = groupRendering(g.members);
+          matched = true;
+          break;
+        }
+      }
+      if (matched) continue;
+    }
     out.push({ m, members: [m], rendering: eventRendering(m) });
   }
   return out;
@@ -211,6 +244,9 @@ function groupAccepts(group: ThreadGroup, m: ThreadLine): boolean {
   }
   if (withdrawalBySystem(first)) return false;
   if (first.event === 'opened') return firstOnes.length === 1 && m.event === 'goal';
+  if (isHandoffLaunchRequested(first) && firstOnes.length === 1 && isHandoffTakeover(m)) {
+    return Number(payload(first).handoff?.handoff_id) === Number(payload(m).handoff?.handoff_id);
+  }
   if (first.kind === 'request') {
     return firstOnes.length === 1 && m.event === 'request_withdrawn'
       && payload(m).request_id === first.id;

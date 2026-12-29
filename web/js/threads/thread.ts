@@ -7,7 +7,7 @@ import { unreadSentence } from '../core/unread-pure.ts';
 import { applyThreadValues, concerns } from '../core/session-values-pure.ts';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { clearMsgsById, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.ts';
+import { clearMsgsById, expandEventMid, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.ts';
 import { atBottom, newOnesLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, readListening, updateParticipantGauge } from '../participants/participants.ts';
 import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from '../messages/secret.ts';
@@ -129,7 +129,7 @@ addEventListener('odea:thread-reveal', () => {
   const f = trackingThread;
   if (!f) return;
   goAtBottom(f.stream, true);
-  const last = ([...f.box.querySelectorAll('[data-mid]')].pop() as HTMLElement|undefined);
+  const last = ([...f.box.querySelectorAll(':scope > [data-mid]')].pop() as HTMLElement|undefined);
   if (!last) return;
   last.classList.remove('ancre');
   void last.offsetWidth;
@@ -142,11 +142,30 @@ function flash(el: HTMLElement) {
   setTimeout(() => el.classList.remove('ancre'), 2600);
 }
 
+function openQuietAncestor(el: HTMLElement): HTMLElement {
+  const sys = (el.closest('.msg-sys-quiet') as HTMLElement | null);
+  if (!sys) return el;
+  const btn = (sys.querySelector('.msg-sys-quiet-btn') as HTMLButtonElement | null);
+  const list = (sys.querySelector('.msg-sys-quiet-list') as HTMLElement | null);
+  if (list && list.hidden) {
+    list.hidden = false;
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  }
+  const fus = sys.dataset.fus ? sys.dataset.fus.split(',').map(Number) : [];
+  for (const id of fus) {
+    if (Number.isFinite(id) && id > 0) expandEventMid(id);
+  }
+  const mid = Number(el.dataset.mid || sys.dataset.mid);
+  if (Number.isFinite(mid) && mid > 0) expandEventMid(mid);
+  return (el.closest('.msg-sys-quiet-row') as HTMLElement | null) || el;
+}
+
 function highlightAnchor(el: HTMLElement, soft?: boolean) {
-  skipA(el, soft);
-  el.classList.remove('ancre');
-  void el.offsetWidth;
-  flash(el);
+  const target = openQuietAncestor(el);
+  skipA(target, soft);
+  target.classList.remove('ancre');
+  void target.offsetWidth;
+  flash(target);
 }
 
 const messageCard = (box: HTMLElement, mid: number|string) => (box.querySelector(`[data-mid="${mid}"]`) as HTMLElement|null);
@@ -232,8 +251,9 @@ function scrollShown(stream: Stream, msgs: HTMLElement, anchor: number|string|nu
   if (!anchor) return;
   const el = messageCard(msgs, anchor);
   if (el) {
-    skipA(el, false);
-    flash(el);
+    const target = openQuietAncestor(el);
+    skipA(target, false);
+    flash(target);
   } else {
     msgs.insertBefore(h('div', { class: 'faint msg-anchor-rat', role: 'status',
       text: tp('fil.message_not_found') }), msgs.firstChild);
@@ -311,7 +331,7 @@ export async function loadThread(id: number, keep?: boolean) {
     return;
   }
   if (stale() || followRenumbered(t, id)) return;
-  clearMsgsById();
+  clearMsgsById(same);
   // Generated tints are wider than what clearTints declares.
   clearTints(((t.tints as unknown) as Parameters<typeof clearTints>[0]));
   trackingThread = null;

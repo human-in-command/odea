@@ -5,6 +5,7 @@ import { anchorStep } from '../core/anchor-pure.ts';
 import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.ts';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.ts';
+import { groupEventSeries } from '../events/events-series-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.ts';
 import { shouldRebuildMessage } from './message-diff-pure.ts';
@@ -25,7 +26,9 @@ export type StreamDeps = {
   hiddenParam: (tid: number) => string,
   pillDocumentState: (m: ThreadLine) => DocState | null,
   pillEl: (group: ThreadGroup) => HTMLElement,
-  addEvent: (box: HTMLElement, m: ThreadLine) => HTMLElement,
+  seriesEl?: (series: import('../events/events-series-pure.ts').QuietSeries) => HTMLElement,
+  addEvent: (box: HTMLElement, m: ThreadLine, beforeEl?: Element | null) => HTMLElement,
+  rebuildEventEl?: (target: HTMLElement) => HTMLElement | null,
   messageEl: (m: CardMessage, byId?: Map<number, CardMessage> | null, group?: CardMessage[] | null,
     withdrawal?: StreamWithdrawal) => HTMLElement,
   renderMermaid: () => void
@@ -83,7 +86,13 @@ function rendersOf(items: ThreadLine[] | null | undefined, byId: Map<number, Car
     groups.push(g);
   }
   const { valeurs: values, absorbees: absorbed } = pageWithdrawals(groups);
-  return groups.filter((g) => !absorbed.has(g.m.id)).map((g) => renderOf(g, byId, values, deps));
+  const kept = groups.filter((g) => !absorbed.has(g.m.id));
+  return groupEventSeries(kept, deps.pillDocumentState).map((item) => {
+    if (item.kind === 'series') {
+      return () => (deps.seriesEl ? deps.seriesEl(item) : deps.pillEl(item.entries[0].group));
+    }
+    return renderOf(item.group, byId, values, deps);
+  });
 }
 
 async function loadMessages(deps: StreamDeps, t: { id: number, last_message_id?: number | null }, box: HTMLElement, before: number | null, anchor: number | null, isStale?: () => boolean, integer?: boolean): Promise<boolean | void> {
@@ -193,10 +202,17 @@ function carrierMergeEl(deps: StreamDeps, box: HTMLElement, m: CardMessage, msgs
 function addMessage(deps: StreamDeps, box: HTMLElement, m: CardMessage): HTMLElement | null {
   const msgsById = deps.getMsgsById();
   if (isDeckCarrierBubble(m) || isDraftFilePill(m, deps.pillDocumentState(m))) return null;
-  const existing = m && typeof m.id === 'number'
+  let existing = m && typeof m.id === 'number'
     ? (box.querySelector(`.msg[data-mid="${m.id}"], .msg-sys[data-mid="${m.id}"]`) as HTMLElement | null)
     : null;
+  if (!existing && m && typeof m.id === 'number') {
+    const inner = (box.querySelector(`.msg-sys [data-mid="${m.id}"]`) as HTMLElement | null);
+    existing = inner ? (inner.closest('.msg-sys') as HTMLElement | null) : null;
+  }
   if (existing) {
+    if (existing.classList.contains('msg-sys') && deps.rebuildEventEl) {
+      return deps.rebuildEventEl(existing) || existing;
+    }
     if (!shouldRebuildMessage(existing.dataset?.renderSig, m, true)) return existing;
     const fresh = deps.messageEl(m, msgsById);
     existing.replaceWith(fresh);
@@ -212,10 +228,7 @@ function addMessage(deps: StreamDeps, box: HTMLElement, m: CardMessage): HTMLEle
   const pointInsertion = largeMoreNext || localFirst || null;
 
   if (m.kind === 'system') {
-    if (!pointInsertion) return deps.addEvent(box, m);
-    const elSys = deps.messageEl(m, msgsById);
-    box.insertBefore(elSys, pointInsertion);
-    return elSys;
+    return deps.addEvent(box, m, pointInsertion);
   }
   if (!pointInsertion) {
     const merged = carrierMergeEl(deps, box, m, msgsById);
