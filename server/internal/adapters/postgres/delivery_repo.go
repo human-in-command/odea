@@ -410,7 +410,7 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 		idx[items[i].MessageID] = i
 	}
 	rows, err := q.Query(ctx, `
-		SELECT s.message_id, s.id, s.note, p.ciphertext, p.nonce, p.key_id
+		SELECT s.message_id, s.thread_id, s.id, s.note, s.content_key_id, p.ciphertext, p.nonce, p.key_id
 		FROM secrets s
 		JOIN secret_recipients sr ON sr.secret_id = s.id AND sr.session_id = $2
 		LEFT JOIN secret_plaintexts p ON p.secret_id = s.id AND s.erased_at IS NULL
@@ -422,14 +422,19 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			msgID  int64
-			ds     domain.DeliverySecret
-			cipher []byte
-			nonce  []byte
-			keyID  *string
+			msgID     int64
+			threadID  int64
+			ds        domain.DeliverySecret
+			noteKeyID *string
+			cipher    []byte
+			nonce     []byte
+			keyID     *string
 		)
-		if err := rows.Scan(&msgID, &ds.SecretID, &ds.Note, &cipher, &nonce, &keyID); err != nil {
+		if err := rows.Scan(&msgID, &threadID, &ds.SecretID, &ds.Note, &noteKeyID, &cipher, &nonce, &keyID); err != nil {
 			return fmt.Errorf("scan delivery secret: %w", err)
+		}
+		if ds.Note, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", threadID), noteKeyID, ds.Note); err != nil {
+			return fmt.Errorf("open delivery secret %d note: %w", ds.SecretID, err)
 		}
 		if cipher != nil && keyID != nil {
 			ds.HasPlaintext = true

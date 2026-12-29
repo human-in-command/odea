@@ -124,8 +124,22 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 	if s.RepoRoot != "" {
 		rootParam = s.RepoRoot
 	}
+	var contractKeyID *string
 	if len(s.TaskContract) > 0 {
-		contractParam = s.TaskContract
+		if r.crypto.mode == domain.ContentEncryptionOn {
+			ownerUserID, err := loadAgentOwnerUserID(ctx, q, s.AgentID)
+			if err != nil {
+				return domain.Session{}, fmt.Errorf("create session: %w", err)
+			}
+			sealedContract, keyID, err := r.crypto.sealSessionTaskContract(ownerUserID, nil, s.TaskContract)
+			if err != nil {
+				return domain.Session{}, fmt.Errorf("create session: %w", err)
+			}
+			contractParam = sealedContract
+			contractKeyID = keyID
+		} else {
+			contractParam = s.TaskContract
+		}
 	}
 	wakeMode := s.WakeMode
 	if !wakeMode.Valid() {
@@ -145,25 +159,25 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		INSERT INTO sessions (
 			agent_id, code, role, session_key, adapter, wake_mode,
 			started_at, last_seen_at, inbox_msg_cursor, inbox_bc_cursor,
-			pid, cwd, repo_remote, repo_root, news_through, task_contract,
+			pid, cwd, repo_remote, repo_root, news_through, task_contract, content_key_id,
 			installation_id, tool_account_id, secret_hash
 		)
 		VALUES (
 			$1, $2, $3, $4, $5, $6, $7, $7,
 			COALESCE((SELECT max(id) FROM messages), 0),
 			COALESCE((SELECT max(id) FROM breadcrumbs), 0),
-			$8, $9, $10, $11, $12, $13, $14, $15, $16
+			$8, $9, $10, $11, $12, $13, $17, $14, $15, $16
 		)
 		RETURNING id, agent_id, code, role, session_key, adapter, wake_mode,
 		          started_at, last_seen_at, ended_at, end_reason, relaunch_state,
-		          pid, cwd, repo_remote, repo_root, task_contract,
+		          pid, cwd, repo_remote, repo_root,
 		          installation_id, tool_account_id
 	`, s.AgentID, s.Code, roleParam, keyParam, s.Adapter, wakeMode,
 		s.StartedAt, s.PID, cwdParam, remoteParam, rootParam, s.NewsThrough, contractParam,
-		s.InstallationID, s.ToolAccountID, hashParam).Scan(
+		s.InstallationID, s.ToolAccountID, hashParam, contractKeyID).Scan(
 		&out.ID, &out.AgentID, &out.Code, &role, &sessKey, &out.Adapter, &out.WakeMode,
 		&out.StartedAt, &out.LastSeenAt, &out.EndedAt, &endRsn, &out.RelaunchState,
-		&out.PID, &cwd, &remote, &repoRoot, &out.TaskContract,
+		&out.PID, &cwd, &remote, &repoRoot,
 		&out.InstallationID, &out.ToolAccountID,
 	)
 	if err != nil {
@@ -173,23 +187,24 @@ func (r *SessionRepo) CreateSession(ctx context.Context, s domain.Session) (doma
 		return domain.Session{}, fmt.Errorf("create session: %w", err)
 	}
 	fillSessionOptionals(&out, role, sessKey, endRsn, cwd, remote, repoRoot)
+	out.TaskContract = nilIfEmptyBytes(s.TaskContract)
 	out.SecretHash = s.SecretHash
 	return out, nil
 }
 
 func (r *SessionRepo) GetSessionByID(ctx context.Context, id int64) (domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+` WHERE s.id = $1`, id))
+	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+` WHERE s.id = $1`, id))
 }
 
 func (r *SessionRepo) GetSessionByCode(ctx context.Context, code string) (domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+` WHERE lower(s.code) = lower($1)`, code))
+	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+` WHERE lower(s.code) = lower($1)`, code))
 }
 
 func (r *SessionRepo) FindActiveSessionByKey(ctx context.Context, machineID int64, sessionKey string) (domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
+	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
 		WHERE a.machine_id = $1 AND s.session_key = $2 AND s.ended_at IS NULL
 		ORDER BY s.started_at DESC
 		LIMIT 1
@@ -215,7 +230,7 @@ func (r *SessionRepo) FindRoleHolder(ctx context.Context, agentID int64, role st
 	defer rows.Close()
 
 	for rows.Next() {
-		item, err := scanSessionDetail(rows)
+		item, err := r.crypto.scanSessionDetail(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -282,7 +297,7 @@ func (r *SessionRepo) FindResumableSession(ctx context.Context, agentID int64, s
 		reasons[i] = string(reason)
 	}
 	q := QuerierFromContext(ctx, r.pool)
-	return scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
+	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
 		WHERE s.agent_id = $1
 		  AND s.session_key = $2
 		  AND s.end_reason = ANY($3::text[])
@@ -343,7 +358,7 @@ func (r *SessionRepo) ListActiveSessions(ctx context.Context, filter domain.Sess
 
 	out := make([]domain.SessionDetail, 0)
 	for rows.Next() {
-		item, err := scanSessionDetail(rows)
+		item, err := r.crypto.scanSessionDetail(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -386,23 +401,54 @@ func (r *SessionRepo) UpdateSessionReasoning(ctx context.Context, sessionID int6
 }
 
 func (r *SessionRepo) SetSessionTaskContract(ctx context.Context, sessionID int64, contractJSON []byte) error {
-	q := QuerierFromContext(ctx, r.pool)
-	var param any
-	if len(contractJSON) > 0 {
-		param = contractJSON
+	if len(contractJSON) == 0 {
+		tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+			UPDATE sessions
+			SET task_contract = NULL,
+			    content_key_id = NULL
+			WHERE id = $1
+		`, sessionID)
+		if err != nil {
+			return fmt.Errorf("set task_contract for session %d: %w", sessionID, err)
+		}
+		if tag.RowsAffected() == 0 {
+			return domain.ErrNotFound
+		}
+		return nil
 	}
-	tag, err := q.Exec(ctx, `
-		UPDATE sessions
-		SET task_contract = $2
-		WHERE id = $1
-	`, sessionID, param)
-	if err != nil {
-		return fmt.Errorf("set task_contract for session %d: %w", sessionID, err)
-	}
-	if tag.RowsAffected() == 0 {
-		return domain.ErrNotFound
-	}
-	return nil
+	return withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var (
+			existingKeyID *string
+			ownerUserID   int64
+		)
+		if err := q.QueryRow(txCtx, `
+			SELECT s.content_key_id, COALESCE(a.user_id, m.owner_user_id, 0)
+			FROM sessions s
+			JOIN agents a ON a.id = s.agent_id
+			LEFT JOIN machines m ON m.id = a.machine_id
+			WHERE s.id = $1
+			FOR UPDATE OF s
+		`, sessionID).Scan(&existingKeyID, &ownerUserID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.ErrNotFound
+			}
+			return fmt.Errorf("lock session %d task_contract: %w", sessionID, err)
+		}
+		sealed, keyID, err := r.crypto.sealSessionTaskContract(ownerUserID, existingKeyID, contractJSON)
+		if err != nil {
+			return fmt.Errorf("set task_contract for session %d: %w", sessionID, err)
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE sessions
+			SET task_contract = $2,
+			    content_key_id = $3
+			WHERE id = $1
+		`, sessionID, sealed, keyID); err != nil {
+			return fmt.Errorf("set task_contract for session %d: %w", sessionID, err)
+		}
+		return nil
+	})
 }
 
 const sessionDetailSelect = `
@@ -412,22 +458,24 @@ const sessionDetailSelect = `
 	       s.installation_id, s.tool_account_id, COALESCE(s.model, ''),
 	       a.name, a.agent_type, a.repo,
 	       m.id, m.name, m.owner_user_id, EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state IN ('hibernated', 'launch')),
-	       s.secret_hash
+	       s.secret_hash, s.content_key_id, COALESCE(a.user_id, m.owner_user_id, 0)
 	FROM sessions s
 	JOIN agents a ON a.id = s.agent_id
 	JOIN machines m ON m.id = a.machine_id
 `
 
-func scanSessionDetail(row rowScanner) (domain.SessionDetail, error) {
+func (c contentCrypto) scanSessionDetail(row rowScanner) (domain.SessionDetail, error) {
 	var (
-		out        domain.SessionDetail
-		role       *string
-		sessKey    *string
-		endRsn     *string
-		cwd        *string
-		remote     *string
-		repoRoot   *string
-		secretHash *string
+		out         domain.SessionDetail
+		role        *string
+		sessKey     *string
+		endRsn      *string
+		cwd         *string
+		remote      *string
+		repoRoot    *string
+		secretHash  *string
+		keyID       *string
+		taskOwnerID int64
 	)
 	err := row.Scan(
 		&out.ID, &out.AgentID, &out.Code, &role, &sessKey, &out.Adapter, &out.WakeMode,
@@ -436,13 +484,16 @@ func scanSessionDetail(row rowScanner) (domain.SessionDetail, error) {
 		&out.InstallationID, &out.ToolAccountID, &out.Model,
 		&out.AgentName, &out.AgentType, &out.Repo,
 		&out.MachineID, &out.MachineName, &out.OwnerUserID, &out.Hibernated,
-		&secretHash,
+		&secretHash, &keyID, &taskOwnerID,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.SessionDetail{}, domain.ErrNotFound
 		}
 		return domain.SessionDetail{}, fmt.Errorf("scan session detail: %w", err)
+	}
+	if out.TaskContract, err = c.openSessionTaskContract(taskOwnerID, keyID, out.TaskContract); err != nil {
+		return domain.SessionDetail{}, err
 	}
 	fillSessionOptionals(&out.Session, role, sessKey, endRsn, cwd, remote, repoRoot)
 	if secretHash != nil {

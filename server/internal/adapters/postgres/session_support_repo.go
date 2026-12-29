@@ -282,13 +282,18 @@ func (r *SessionRepo) GetSessionOwnerUserID(ctx context.Context, sessionID int64
 // GetServedWelcome returns the persisted served welcome sheet for sessionID, or domain.ErrNotFound.
 func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (sessionports.ServedWelcomeRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var row sessionports.ServedWelcomeRow
+	var (
+		row         sessionports.ServedWelcomeRow
+		keyID       *string
+		ownerUserID int64
+	)
 	err := q.QueryRow(ctx, `
-		SELECT session_id, tool, source, body, characters, bytes, max_characters, max_bytes, is_short, served_at
-		FROM served_welcomes
-		WHERE session_id = $1
+		SELECT sw.session_id, sw.tool, sw.source, sw.body, sw.content_key_id, `+sessionOwnerUserIDSQL("sw.session_id")+`,
+		       sw.characters, sw.bytes, sw.max_characters, sw.max_bytes, sw.is_short, sw.served_at
+		FROM served_welcomes sw
+		WHERE sw.session_id = $1
 	`, sessionID).Scan(
-		&row.SessionID, &row.Tool, &row.Source, &row.Body,
+		&row.SessionID, &row.Tool, &row.Source, &row.Body, &keyID, &ownerUserID,
 		&row.Characters, &row.Bytes, &row.MaxCharacters, &row.MaxBytes,
 		&row.IsShort, &row.ServedAt,
 	)
@@ -297,6 +302,9 @@ func (r *SessionRepo) GetServedWelcome(ctx context.Context, sessionID int64) (se
 			return sessionports.ServedWelcomeRow{}, domain.ErrNotFound
 		}
 		return sessionports.ServedWelcomeRow{}, fmt.Errorf("query served_welcomes for session %d: %w", sessionID, err)
+	}
+	if row.Body, err = r.crypto.readContentText(domain.OwnerContentScope("served_welcomes", "body", ownerUserID), keyID, row.Body); err != nil {
+		return sessionports.ServedWelcomeRow{}, fmt.Errorf("open served_welcomes for session %d: %w", sessionID, err)
 	}
 	return row, nil
 }

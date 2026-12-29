@@ -165,7 +165,7 @@ func (r *MessagingRepo) FindParticipant(ctx context.Context, threadID, agentID i
 const pendingInviteSelect = `
 	SELECT p.id, p.thread_id, p.team_id, p.target_agent_id, p.target_session_id,
 	       p.owner_user_id, p.requester_agent_id, p.requester_session_id,
-	       p.requester_handle, p.reason, p.state, p.created_at, p.decided_at, p.decided_by,
+	       p.requester_handle, p.reason, p.content_key_id, p.state, p.created_at, p.decided_at, p.decided_by,
 	       th.subject, th.content_key_id, tm.name, a.name, m.name, m.id,
 	       COALESCE(NULLIF(u.display_name, ''), u.login)
 	FROM pending_agent_invites p
@@ -179,12 +179,13 @@ const pendingInviteSelect = `
 func (r *MessagingRepo) scanPendingAgentInvite(row pgx.Row) (domain.PendingAgentInvite, error) {
 	var (
 		inv         domain.PendingAgentInvite
+		inviteKeyID *string
 		threadKeyID *string
 	)
 	err := row.Scan(
 		&inv.ID, &inv.ThreadID, &inv.TeamID, &inv.TargetAgentID, &inv.TargetSessionID,
 		&inv.OwnerUserID, &inv.RequesterAgentID, &inv.RequesterSessionID,
-		&inv.RequesterHandle, &inv.Reason, &inv.State, &inv.CreatedAt, &inv.DecidedAt, &inv.DecidedBy,
+		&inv.RequesterHandle, &inv.Reason, &inviteKeyID, &inv.State, &inv.CreatedAt, &inv.DecidedAt, &inv.DecidedBy,
 		&inv.ThreadSubject, &threadKeyID, &inv.TeamName, &inv.TargetAgentName, &inv.TargetMachineName, &inv.TargetMachineID,
 		&inv.OwnerName,
 	)
@@ -194,6 +195,9 @@ func (r *MessagingRepo) scanPendingAgentInvite(row pgx.Row) (domain.PendingAgent
 		}
 		return domain.PendingAgentInvite{}, err
 	}
+	if inv.Reason, err = r.crypto.readContentText(domain.ThreadContentScope("pending_agent_invites", "reason", inv.ThreadID), inviteKeyID, inv.Reason); err != nil {
+		return domain.PendingAgentInvite{}, fmt.Errorf("open pending_agent_invites.reason: %w", err)
+	}
 	if inv.ThreadSubject, err = r.crypto.readThreadText(inv.ThreadID, "subject", threadKeyID, inv.ThreadSubject); err != nil {
 		return domain.PendingAgentInvite{}, fmt.Errorf("open thread %d subject: %w", inv.ThreadID, err)
 	}
@@ -202,20 +206,24 @@ func (r *MessagingRepo) scanPendingAgentInvite(row pgx.Row) (domain.PendingAgent
 
 func (r *MessagingRepo) CreateOrReusePendingAgentInvite(ctx context.Context, inv domain.PendingAgentInvite) (domain.PendingAgentInvite, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	storedReason, keyID, err := r.crypto.sealContentText(domain.ThreadContentScope("pending_agent_invites", "reason", inv.ThreadID), inv.Reason)
+	if err != nil {
+		return domain.PendingAgentInvite{}, false, fmt.Errorf("create pending agent invite: %w", err)
+	}
 	var insertedID int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO pending_agent_invites (
 			thread_id, team_id, target_agent_id, target_session_id,
 			owner_user_id, requester_agent_id, requester_session_id,
-			requester_handle, reason, state, created_at
+			requester_handle, reason, content_key_id, state, created_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending', $11)
 		ON CONFLICT (thread_id, target_agent_id) WHERE state = 'pending' DO NOTHING
 		RETURNING id
 	`,
 		inv.ThreadID, inv.TeamID, inv.TargetAgentID, inv.TargetSessionID,
 		inv.OwnerUserID, inv.RequesterAgentID, inv.RequesterSessionID,
-		inv.RequesterHandle, inv.Reason, inv.CreatedAt,
+		inv.RequesterHandle, storedReason, keyID, inv.CreatedAt,
 	).Scan(&insertedID)
 	created := true
 	if err != nil {

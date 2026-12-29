@@ -419,30 +419,43 @@ func scanGatewayRow(row gatewayRowScanner) (domain.GatewayRecord, error) {
 
 const gatewayProposalColumns = `id, thread_id, action, target_gateway_id, name, duration_h, include_history, permissions,
 	requester_agent_id, requester_session_id, requester_handle,
-	state, reason, gateway_id, created_at, decided_at`
+	state, reason, gateway_id, created_at, decided_at, content_key_id`
 
-func scanGatewayProposal(row pgx.Row) (domain.GatewayProposal, error) {
-	var p domain.GatewayProposal
+func (r *ContentRepo) scanGatewayProposal(row pgx.Row) (domain.GatewayProposal, error) {
+	var (
+		p     domain.GatewayProposal
+		keyID *string
+	)
 	err := row.Scan(
 		&p.ID, &p.ThreadID, &p.Action, &p.TargetGatewayID, &p.Name, &p.DurationHours, &p.IncludeHistory, &p.Permissions,
 		&p.RequesterAgentID, &p.RequesterSession, &p.RequesterHandle,
-		&p.State, &p.Reason, &p.GatewayID, &p.CreatedAt, &p.DecidedAt,
+		&p.State, &p.Reason, &p.GatewayID, &p.CreatedAt, &p.DecidedAt, &keyID,
 	)
-	return p, err
+	if err != nil {
+		return p, err
+	}
+	if p.Reason, err = r.crypto.readContentText(domain.ThreadContentScope("gateway_proposals", "reason", p.ThreadID), keyID, p.Reason); err != nil {
+		return domain.GatewayProposal{}, fmt.Errorf("open gateway_proposals.reason: %w", err)
+	}
+	return p, nil
 }
 
 func (r *ContentRepo) CreateGatewayProposal(ctx context.Context, p domain.GatewayProposal, now time.Time) (domain.GatewayProposal, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	action := p.NormalizedAction()
+	storedReason, keyID, err := r.crypto.sealContentText(domain.ThreadContentScope("gateway_proposals", "reason", p.ThreadID), p.Reason)
+	if err != nil {
+		return domain.GatewayProposal{}, fmt.Errorf("insert gateway proposal: %w", err)
+	}
 	row := q.QueryRow(ctx, `
 		INSERT INTO gateway_proposals (
 			thread_id, action, target_gateway_id, name, duration_h, include_history, permissions,
-			requester_agent_id, requester_session_id, requester_handle, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			requester_agent_id, requester_session_id, requester_handle, reason, content_key_id, created_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		RETURNING `+gatewayProposalColumns,
 		p.ThreadID, action, p.TargetGatewayID, p.Name, p.DurationHours, p.IncludeHistory, p.NormalizedPermissions(),
-		p.RequesterAgentID, p.RequesterSession, p.RequesterHandle, now)
-	out, err := scanGatewayProposal(row)
+		p.RequesterAgentID, p.RequesterSession, p.RequesterHandle, storedReason, keyID, now)
+	out, err := r.scanGatewayProposal(row)
 	if err != nil {
 		return domain.GatewayProposal{}, fmt.Errorf("insert gateway proposal: %w", err)
 	}
@@ -452,7 +465,7 @@ func (r *ContentRepo) CreateGatewayProposal(ctx context.Context, p domain.Gatewa
 func (r *ContentRepo) GetGatewayProposal(ctx context.Context, id int64) (domain.GatewayProposal, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	row := q.QueryRow(ctx, `SELECT `+gatewayProposalColumns+` FROM gateway_proposals WHERE id = $1 FOR UPDATE`, id)
-	out, err := scanGatewayProposal(row)
+	out, err := r.scanGatewayProposal(row)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return domain.GatewayProposal{}, domain.ErrNotFound
@@ -463,12 +476,35 @@ func (r *ContentRepo) GetGatewayProposal(ctx context.Context, id int64) (domain.
 }
 
 func (r *ContentRepo) DecideGatewayProposal(ctx context.Context, id int64, state, reason string, gatewayID *int64, decidedBy *int64, now time.Time) error {
-	q := QuerierFromContext(ctx, r.pool)
-	_, err := q.Exec(ctx, `
-		UPDATE gateway_proposals
-		SET state = $2, reason = $3, gateway_id = $4, decided_by = $5, decided_at = $6
-		WHERE id = $1
-	`, id, state, reason, gatewayID, decidedBy, now)
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var (
+			threadID      int64
+			existingKeyID *string
+		)
+		if err := q.QueryRow(txCtx, `
+			SELECT thread_id, content_key_id
+			FROM gateway_proposals
+			WHERE id = $1
+			FOR UPDATE
+		`, id).Scan(&threadID, &existingKeyID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		mode := r.crypto.effectiveMode(existingKeyID, false)
+		storedReason, keyID, err := domain.WriteStoredContent(mode, r.crypto.ring, domain.ThreadContentScope("gateway_proposals", "reason", threadID), reason)
+		if err != nil {
+			return fmt.Errorf("seal gateway_proposals.reason: %w", err)
+		}
+		_, err = q.Exec(txCtx, `
+			UPDATE gateway_proposals
+			SET state = $2, reason = $3, gateway_id = $4, decided_by = $5, decided_at = $6, content_key_id = $7
+			WHERE id = $1
+		`, id, state, storedReason, gatewayID, decidedBy, now, keyID)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("decide gateway proposal %d: %w", id, err)
 	}

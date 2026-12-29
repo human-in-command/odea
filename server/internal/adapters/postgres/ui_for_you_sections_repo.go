@@ -52,7 +52,7 @@ type forYouSectionScanRow struct {
 	s7, s8, s9                *string
 	s10, s11                  string
 	j1, j2                    []byte
-	tk1                       *string
+	tk1, tk2                  *string
 }
 
 func (u *UIRepo) appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSectionsData) error {
@@ -61,7 +61,7 @@ func (u *UIRepo) appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSect
 		&r.section, &r.ord, &r.id, &r.ref1, &r.ref2, &r.ref3, &r.opt1, &r.opt2, &r.intVal,
 		&r.ts, &r.ts2, &r.ts3, &r.b1, &r.b2,
 		&r.s1, &r.s2, &r.s3, &r.s4, &r.s5, &r.s6, &r.s7, &r.s8, &r.s9, &r.s10, &r.s11,
-		&r.j1, &r.j2, &r.tk1,
+		&r.j1, &r.j2, &r.tk1, &r.tk2,
 	); err != nil {
 		return err
 	}
@@ -75,10 +75,14 @@ func (u *UIRepo) appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSect
 		if err != nil {
 			return fmt.Errorf("open thread %d subject: %w", r.ref1, err)
 		}
+		reason, err := u.crypto.readContentText(domain.ThreadContentScope("pending_agent_invites", "reason", r.ref1), r.tk2, r.s3)
+		if err != nil {
+			return fmt.Errorf("open pending invite %d reason: %w", r.id, err)
+		}
 		out.PendingInvites = append(out.PendingInvites, uiports.UIForYouAgentInviteRow{
 			ID: r.id, ThreadID: r.ref1, ThreadSubject: subject, TeamID: r.ref2, TeamName: r.s2,
 			TargetAgentID: r.ref3, TargetAgentName: r.s4, TargetMachineName: r.s5, TargetSessionID: r.opt1,
-			RequesterHandle: r.s6, Reason: r.s3, CreatedAt: derefTime(r.ts),
+			RequesterHandle: r.s6, Reason: reason, CreatedAt: derefTime(r.ts),
 		})
 	case "gateway":
 		subject, err := u.crypto.readThreadText(r.ref1, "subject", r.tk1, r.s1)
@@ -109,17 +113,29 @@ func (u *UIRepo) appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSect
 		if err != nil {
 			return fmt.Errorf("open thread %d subject: %w", r.ref1, err)
 		}
+		reason, err := u.crypto.readContentText(domain.ThreadContentScope("entry_requests", "reason", r.ref1), r.tk2, r.s6)
+		if err != nil {
+			return fmt.Errorf("open join request %d reason: %w", r.id, err)
+		}
 		out.JoinRequests = append(out.JoinRequests, uiports.UIForYouJoinRequestRow{
 			ID: r.id, ThreadID: r.ref1, Subject: subject, TeamID: r.opt1, AgentID: r.ref2,
 			AgentName: r.s2, AgentType: r.s3, MachineName: r.s4, OwnerUserID: r.opt2, OwnerName: r.s5,
-			SessionCode: r.s7, SessionRole: r.s8, Repo: r.s9, Reason: r.s6, CreatedAt: derefTime(r.ts),
+			SessionCode: r.s7, SessionRole: r.s8, Repo: r.s9, Reason: reason, CreatedAt: derefTime(r.ts),
 			ThreadScope: r.s10, ThreadOwnerUserID: r.ref3, TeamVisibility: r.s11, ViewerIsTeamMember: r.b1,
 		})
 	case "permission":
+		inputRaw, err := u.crypto.openPermissionJSON(r.ref2, "input", r.tk2, r.j1)
+		if err != nil {
+			return fmt.Errorf("open permission request %d input: %w", r.id, err)
+		}
+		optionsRaw, err := u.crypto.openPermissionJSON(r.ref2, "options", r.tk2, r.j2)
+		if err != nil {
+			return fmt.Errorf("open permission request %d options: %w", r.id, err)
+		}
 		out.OpenPermissions = append(out.OpenPermissions, uiports.UIForYouPermissionRow{
 			ID: r.id, RequestID: r.s1, SessionID: r.ref1, Kind: r.s2, Tool: r.s3,
-			InputRaw: r.j1, InputTruncated: r.b1, InputSHA256: r.s4,
-			OptionsRaw: r.j2, State: r.s5, Since: r.ts, ExpiresOn: r.ts2, CreatedAt: derefTime(r.ts3),
+			InputRaw: inputRaw, InputTruncated: r.b1, InputSHA256: r.s4,
+			OptionsRaw: optionsRaw, State: r.s5, Since: r.ts, ExpiresOn: r.ts2, CreatedAt: derefTime(r.ts3),
 			SessionCode: r.s6, SessionRole: r.s7, Handle: derefText(r.s8), AgentType: derefText(r.s9),
 			Repo: r.s10, Machine: r.s11,
 		})

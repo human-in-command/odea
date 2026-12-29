@@ -20,19 +20,35 @@ func (r *OrchestrationRepo) UpsertPermissionRequest(ctx context.Context, pr doma
 	if len(opts) == 0 {
 		opts = []byte("[]")
 	}
+	var (
+		sealed sealedPermissionRequestFields
+		err    error
+	)
+	if r.crypto.mode == domain.ContentEncryptionOn {
+		ownerUserID, err := loadMachineOwnerUserID(ctx, q, pr.MachineID)
+		if err != nil {
+			return domain.PermissionRequest{}, err
+		}
+		sealed, err = r.crypto.sealPermissionRequestFields(ownerUserID, nil, pr.Input, opts, nil)
+		if err != nil {
+			return domain.PermissionRequest{}, err
+		}
+	} else {
+		sealed = sealedPermissionRequestFields{input: nilIfEmptyBytes(pr.Input), options: opts}
+	}
 	row := q.QueryRow(ctx, `
 		INSERT INTO permission_requests (
 			request_id, machine_id, session_id, kind, tool, input, input_truncated,
-			input_sha256, options, state, since, expires_on, created_at, updated_at
+			input_sha256, options, content_key_id, state, since, expires_on, created_at, updated_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'open', $10, $11, $12, $12)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open', $11, $12, $13, $13)
 		ON CONFLICT (request_id) DO NOTHING
 		RETURNING id, request_id, machine_id, session_id, kind, tool, input, input_truncated,
 		          input_sha256, options, state, decision, reason, decided_by,
-		          since, expires_on, decided_at, created_at, updated_at
-	`, pr.RequestID, pr.MachineID, pr.SessionID, pr.Kind, pr.Tool, nullableJSON(pr.Input),
-		pr.InputTruncated, nullableText(pr.InputSHA256), opts, pr.Since, pr.ExpiresOn, pr.UpdatedAt)
-	created, err := scanPermissionRequest(row)
+		          since, expires_on, decided_at, created_at, updated_at, content_key_id, `+permissionRequestOwnerUserIDSQL("")+`
+	`, pr.RequestID, pr.MachineID, pr.SessionID, pr.Kind, pr.Tool, nullableJSON(sealed.input),
+		pr.InputTruncated, nullableText(pr.InputSHA256), sealed.options, sealed.keyID, pr.Since, pr.ExpiresOn, pr.UpdatedAt)
+	created, err := r.crypto.scanPermissionRequest(row)
 	if err == nil {
 		return created, nil
 	}
@@ -43,11 +59,11 @@ func (r *OrchestrationRepo) UpsertPermissionRequest(ctx context.Context, pr doma
 	existingRow := q.QueryRow(ctx, `
 		SELECT id, request_id, machine_id, session_id, kind, tool, input, input_truncated,
 		       input_sha256, options, state, decision, reason, decided_by,
-		       since, expires_on, decided_at, created_at, updated_at
+		       since, expires_on, decided_at, created_at, updated_at, content_key_id, `+permissionRequestOwnerUserIDSQL("")+`
 		FROM permission_requests
 		WHERE request_id = $1
 	`, pr.RequestID)
-	existing, err := scanPermissionRequest(existingRow)
+	existing, err := r.crypto.scanPermissionRequest(existingRow)
 	if err != nil {
 		return domain.PermissionRequest{}, err
 	}
@@ -63,21 +79,21 @@ func (r *OrchestrationRepo) GetPermissionRequest(ctx context.Context, requestRef
 		row := q.QueryRow(ctx, `
 			SELECT id, request_id, machine_id, session_id, kind, tool, input, input_truncated,
 			       input_sha256, options, state, decision, reason, decided_by,
-			       since, expires_on, decided_at, created_at, updated_at
+			       since, expires_on, decided_at, created_at, updated_at, content_key_id, `+permissionRequestOwnerUserIDSQL("")+`
 			FROM permission_requests
 			WHERE request_id = $1 OR id = $2
 			LIMIT 1
 		`, requestRef, numID)
-		return scanPermissionRequest(row)
+		return r.crypto.scanPermissionRequest(row)
 	}
 	row := q.QueryRow(ctx, `
 		SELECT id, request_id, machine_id, session_id, kind, tool, input, input_truncated,
 		       input_sha256, options, state, decision, reason, decided_by,
-		       since, expires_on, decided_at, created_at, updated_at
+		       since, expires_on, decided_at, created_at, updated_at, content_key_id, `+permissionRequestOwnerUserIDSQL("")+`
 		FROM permission_requests
 		WHERE request_id = $1
 	`, requestRef)
-	return scanPermissionRequest(row)
+	return r.crypto.scanPermissionRequest(row)
 }
 
 func (r *OrchestrationRepo) GetPermissionOwner(ctx context.Context, requestRef string) (int64, error) {
@@ -130,46 +146,116 @@ func (r *OrchestrationRepo) GetMachineOwnership(ctx context.Context, machineID i
 }
 
 func (r *OrchestrationRepo) DecidePermissionRequest(ctx context.Context, requestID, state, decision, reason, decidedBy string, now time.Time) (domain.PermissionRequest, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	row := q.QueryRow(ctx, `
-		UPDATE permission_requests
-		SET state = $2,
-		    decision = $3,
-		    reason = $4,
-		    decided_by = $5,
-		    decided_at = $6,
-		    updated_at = $6,
-		    input = NULL
-		WHERE request_id = $1
-		  AND state = 'open'
-		RETURNING id, request_id, machine_id, session_id, kind, tool, input, input_truncated,
-		          input_sha256, options, state, decision, reason, decided_by,
-		          since, expires_on, decided_at, created_at, updated_at
-	`, requestID, state, nullableText(decision), nullableText(reason), nullableText(decidedBy), now)
-	pr, err := scanPermissionRequest(row)
-	if errors.Is(err, domain.ErrNotFound) {
-		return domain.PermissionRequest{}, domain.ErrConflict
+	var decided domain.PermissionRequest
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var (
+			permID      int64
+			storedOpts  []byte
+			keyID       *string
+			ownerUserID int64
+		)
+		if err := q.QueryRow(txCtx, `
+			SELECT pr.id, pr.options, pr.content_key_id, `+permissionRequestOwnerUserIDSQL("pr")+`
+			FROM permission_requests pr
+			WHERE pr.request_id = $1 AND pr.state = 'open'
+			FOR UPDATE OF pr
+		`, requestID).Scan(&permID, &storedOpts, &keyID, &ownerUserID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.ErrConflict
+			}
+			return err
+		}
+		plainOpts, err := r.crypto.openPermissionJSON(ownerUserID, "options", keyID, storedOpts)
+		if err != nil {
+			return err
+		}
+		sealed, err := r.crypto.sealPermissionRequestFields(ownerUserID, keyID, nil, plainOpts, nullableText(reason))
+		if err != nil {
+			return err
+		}
+		row := q.QueryRow(txCtx, `
+			UPDATE permission_requests
+			SET state = $2,
+			    decision = $3,
+			    reason = $4,
+			    decided_by = $5,
+			    decided_at = $6,
+			    updated_at = $6,
+			    input = NULL,
+			    options = $7,
+			    content_key_id = $8
+			WHERE id = $1
+			RETURNING id, request_id, machine_id, session_id, kind, tool, input, input_truncated,
+			          input_sha256, options, state, decision, reason, decided_by,
+			          since, expires_on, decided_at, created_at, updated_at, content_key_id, `+permissionRequestOwnerUserIDSQL("")+`
+		`, permID, state, nullableText(decision), sealed.reason, nullableText(decidedBy), now, sealed.options, sealed.keyID)
+		decided, err = r.crypto.scanPermissionRequest(row)
+		return err
+	})
+	if err != nil {
+		return domain.PermissionRequest{}, err
 	}
-	return pr, err
+	return decided, nil
 }
 
 func (r *OrchestrationRepo) ClosePermissionRequest(ctx context.Context, requestID string, machineID int64, state, reason string, now time.Time) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
-		UPDATE permission_requests
-		SET state = $3,
-		    reason = COALESCE($4, reason),
-		    decided_at = COALESCE(decided_at, $5),
-		    updated_at = $5,
-		    input = NULL
-		WHERE request_id = $1
-		  AND machine_id = $2
-		  AND state = 'open'
-	`, requestID, machineID, state, nullableText(reason), now)
+	var closed bool
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var (
+			permID       int64
+			storedOpts   []byte
+			storedReason *string
+			keyID        *string
+			ownerUserID  int64
+		)
+		if err := q.QueryRow(txCtx, `
+			SELECT pr.id, pr.options, pr.reason, pr.content_key_id, `+permissionRequestOwnerUserIDSQL("pr")+`
+			FROM permission_requests pr
+			WHERE pr.request_id = $1 AND pr.machine_id = $2 AND pr.state = 'open'
+			FOR UPDATE OF pr
+		`, requestID, machineID).Scan(&permID, &storedOpts, &storedReason, &keyID, &ownerUserID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		plainOpts, err := r.crypto.openPermissionJSON(ownerUserID, "options", keyID, storedOpts)
+		if err != nil {
+			return err
+		}
+		nextReason := nullableText(reason)
+		if nextReason == nil {
+			nextReason, err = r.crypto.readOptionalContentTextPtr(domain.OwnerContentScope("permission_requests", "reason", ownerUserID), keyID, storedReason)
+			if err != nil {
+				return fmt.Errorf("open permission_requests.reason: %w", err)
+			}
+		}
+		sealed, err := r.crypto.sealPermissionRequestFields(ownerUserID, keyID, nil, plainOpts, nextReason)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE permission_requests
+			SET state = $2,
+			    reason = $3,
+			    decided_at = COALESCE(decided_at, $4),
+			    updated_at = $4,
+			    input = NULL,
+			    options = $5,
+			    content_key_id = $6
+			WHERE id = $1
+		`, permID, state, sealed.reason, now, sealed.options, sealed.keyID); err != nil {
+			return err
+		}
+		closed = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("close permission request %q: %w", requestID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return closed, nil
 }
 
 func (r *OrchestrationRepo) RecordAuditLog(ctx context.Context, entry domain.AuditLogEntry) error {
@@ -201,41 +287,6 @@ func (r *OrchestrationRepo) RecordAuditLog(ctx context.Context, entry domain.Aud
 		return fmt.Errorf("record audit log %q: %w", entry.Action, err)
 	}
 	return nil
-}
-
-func scanPermissionRequest(row rowScanner) (domain.PermissionRequest, error) {
-	var (
-		pr        domain.PermissionRequest
-		sha       *string
-		decision  *string
-		reason    *string
-		decidedBy *string
-	)
-	err := row.Scan(
-		&pr.ID, &pr.RequestID, &pr.MachineID, &pr.SessionID, &pr.Kind, &pr.Tool,
-		&pr.Input, &pr.InputTruncated, &sha, &pr.Options, &pr.State,
-		&decision, &reason, &decidedBy,
-		&pr.Since, &pr.ExpiresOn, &pr.DecidedAt, &pr.CreatedAt, &pr.UpdatedAt,
-	)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return domain.PermissionRequest{}, domain.ErrNotFound
-		}
-		return domain.PermissionRequest{}, fmt.Errorf("scan permission request: %w", err)
-	}
-	if sha != nil {
-		pr.InputSHA256 = *sha
-	}
-	if decision != nil {
-		pr.Decision = *decision
-	}
-	if reason != nil {
-		pr.Reason = *reason
-	}
-	if decidedBy != nil {
-		pr.DecidedBy = *decidedBy
-	}
-	return pr, nil
 }
 
 func (r *OrchestrationRepo) UpsertReconnectStream(ctx context.Context, rs domain.ReconnectStream) (domain.ReconnectStream, error) {

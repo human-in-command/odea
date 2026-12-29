@@ -131,7 +131,7 @@ func (r *MessagingRepo) ResolveAgentByHandle(ctx context.Context, ownerUserID in
 
 func (r *MessagingRepo) ResolveSessionByCode(ctx context.Context, ownerUserID int64, code string) (domain.SessionDetail, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	return scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
+	return r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
 		WHERE lower(s.code) = lower($1)
 		  AND (
 			m.owner_user_id = $2
@@ -160,7 +160,7 @@ func (r *MessagingRepo) ResolveSessionByCode(ctx context.Context, ownerUserID in
 // sessionID visible to ownerUserID, or (zero, false, nil) when none exists.
 func (r *MessagingRepo) ResolveHandoffSuccessor(ctx context.Context, ownerUserID, sessionID int64) (domain.SessionDetail, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	detail, err := scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
+	detail, err := r.crypto.scanSessionDetail(q.QueryRow(ctx, sessionDetailSelect+`
 		JOIN handoffs ho ON ho.successor_session_id = s.id
 		WHERE ho.session_id = $1
 		  AND ho.state = 'done'
@@ -230,7 +230,7 @@ func (r *MessagingRepo) ListLiveSessionsByAgent(ctx context.Context, ownerUserID
 	defer rows.Close()
 	var out []domain.SessionDetail
 	for rows.Next() {
-		d, err := scanSessionDetail(rows)
+		d, err := r.crypto.scanSessionDetail(rows)
 		if err != nil {
 			return nil, err
 		}

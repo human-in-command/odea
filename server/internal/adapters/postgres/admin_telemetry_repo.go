@@ -21,26 +21,48 @@ type feedbackRowScanner interface {
 	Scan(dest ...any) error
 }
 
-func scanAgentFeedbackRow(s feedbackRowScanner) (authports.AgentFeedbackRow, error) {
-	var row authports.AgentFeedbackRow
+func (r *AuthRepo) scanAgentFeedbackRow(s feedbackRowScanner) (authports.AgentFeedbackRow, error) {
+	var (
+		row         authports.AgentFeedbackRow
+		keyID       *string
+		ownerUserID int64
+	)
 	err := s.Scan(
 		&row.ID, &row.OwnerUserID, &row.SessionID, &row.ActorHandle,
 		&row.Category, &row.Title, &row.Detail, &row.Command,
 		&row.ThreadID, &row.Status, &row.TriageNote, &row.CreatedAt, &row.UpdatedAt,
+		&keyID, &ownerUserID,
 	)
+	if err != nil {
+		return row, err
+	}
+	row.Title, row.Detail, row.TriageNote, err = r.crypto.openAgentFeedbackFields(ownerUserID, row.ThreadID, keyID, row.Title, row.Detail, row.TriageNote)
 	return row, err
 }
 
 func (r *AuthRepo) CreateAgentFeedback(ctx context.Context, p authports.CreateAgentFeedbackParams) (authports.AgentFeedbackRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	row, err := scanAgentFeedbackRow(q.QueryRow(ctx, `
+	var sealed sealedAgentFeedbackFields
+	if r.crypto.mode == domain.ContentEncryptionOn {
+		ownerUserID, err := resolveFeedbackOwnerUserID(ctx, q, p.OwnerUserID, p.SessionID)
+		if err != nil {
+			return authports.AgentFeedbackRow{}, fmt.Errorf("insert agent_feedback: %w", err)
+		}
+		sealed, err = r.crypto.sealAgentFeedbackFields(nil, ownerUserID, p.ThreadID, p.Title, p.Detail, "")
+		if err != nil {
+			return authports.AgentFeedbackRow{}, fmt.Errorf("insert agent_feedback: %w", err)
+		}
+	} else {
+		sealed = sealedAgentFeedbackFields{title: p.Title, detail: p.Detail}
+	}
+	row, err := r.scanAgentFeedbackRow(q.QueryRow(ctx, `
 		INSERT INTO agent_feedback (
-			owner_user_id, session_id, actor_handle, category, title, detail, command, thread_id
+			owner_user_id, session_id, actor_handle, category, title, detail, command, thread_id, triage_note, content_key_id
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 		RETURNING id, owner_user_id, session_id, actor_handle, category, title, detail, command,
-		          thread_id, status, triage_note, created_at, updated_at
-	`, p.OwnerUserID, p.SessionID, p.ActorHandle, p.Category, p.Title, p.Detail, p.Command, p.ThreadID))
+		          thread_id, status, triage_note, created_at, updated_at, content_key_id, `+feedbackOwnerUserIDSQL("")+`
+	`, p.OwnerUserID, p.SessionID, p.ActorHandle, p.Category, sealed.title, sealed.detail, p.Command, p.ThreadID, sealed.triageNote, sealed.keyID))
 	if err != nil {
 		return authports.AgentFeedbackRow{}, fmt.Errorf("insert agent_feedback: %w", err)
 	}
@@ -55,19 +77,19 @@ func (r *AuthRepo) ListAgentFeedback(ctx context.Context, statusFilter string, l
 	)
 	if statusFilter != "" {
 		rows, err = q.Query(ctx, `
-			SELECT id, owner_user_id, session_id, actor_handle, category, title, detail, command,
-			       thread_id, status, triage_note, created_at, updated_at
-			FROM agent_feedback
-			WHERE status = $1
-			ORDER BY created_at DESC, id DESC
+			SELECT af.id, af.owner_user_id, af.session_id, af.actor_handle, af.category, af.title, af.detail, af.command,
+			       af.thread_id, af.status, af.triage_note, af.created_at, af.updated_at, af.content_key_id, `+feedbackOwnerUserIDSQL("af")+`
+			FROM agent_feedback af
+			WHERE af.status = $1
+			ORDER BY af.created_at DESC, af.id DESC
 			LIMIT $2
 		`, statusFilter, limit)
 	} else {
 		rows, err = q.Query(ctx, `
-			SELECT id, owner_user_id, session_id, actor_handle, category, title, detail, command,
-			       thread_id, status, triage_note, created_at, updated_at
-			FROM agent_feedback
-			ORDER BY created_at DESC, id DESC
+			SELECT af.id, af.owner_user_id, af.session_id, af.actor_handle, af.category, af.title, af.detail, af.command,
+			       af.thread_id, af.status, af.triage_note, af.created_at, af.updated_at, af.content_key_id, `+feedbackOwnerUserIDSQL("af")+`
+			FROM agent_feedback af
+			ORDER BY af.created_at DESC, af.id DESC
 			LIMIT $1
 		`, limit)
 	}
@@ -78,7 +100,7 @@ func (r *AuthRepo) ListAgentFeedback(ctx context.Context, statusFilter string, l
 
 	items := make([]authports.AgentFeedbackRow, 0)
 	for rows.Next() {
-		item, scanErr := scanAgentFeedbackRow(rows)
+		item, scanErr := r.scanAgentFeedbackRow(rows)
 		if scanErr != nil {
 			return nil, fmt.Errorf("scan agent_feedback: %w", scanErr)
 		}
@@ -91,23 +113,62 @@ func (r *AuthRepo) ListAgentFeedback(ctx context.Context, statusFilter string, l
 }
 
 func (r *AuthRepo) UpdateAgentFeedback(ctx context.Context, id int64, status, triageNote *string) (authports.AgentFeedbackRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	row, err := scanAgentFeedbackRow(q.QueryRow(ctx, `
-		UPDATE agent_feedback
-		SET status = COALESCE($2, status),
-		    triage_note = COALESCE($3, triage_note),
-		    updated_at = NOW()
-		WHERE id = $1
-		RETURNING id, owner_user_id, session_id, actor_handle, category, title, detail, command,
-		          thread_id, status, triage_note, created_at, updated_at
-	`, id, status, triageNote))
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return authports.AgentFeedbackRow{}, domain.ErrNotFound
+	var updated authports.AgentFeedbackRow
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var (
+			title       string
+			detail      string
+			curTriage   string
+			threadID    *int64
+			keyID       *string
+			ownerUserID int64
+		)
+		if err := q.QueryRow(txCtx, `
+			SELECT af.title, af.detail, af.triage_note, af.thread_id, af.content_key_id, `+feedbackOwnerUserIDSQL("af")+`
+			FROM agent_feedback af
+			WHERE af.id = $1
+			FOR UPDATE OF af
+		`, id).Scan(&title, &detail, &curTriage, &threadID, &keyID, &ownerUserID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return domain.ErrNotFound
+			}
+			return fmt.Errorf("lock agent_feedback %d: %w", id, err)
 		}
-		return authports.AgentFeedbackRow{}, fmt.Errorf("update agent_feedback: %w", err)
+		var err error
+		title, detail, curTriage, err = r.crypto.openAgentFeedbackFields(ownerUserID, threadID, keyID, title, detail, curTriage)
+		if err != nil {
+			return err
+		}
+		nextTriage := curTriage
+		if triageNote != nil {
+			nextTriage = *triageNote
+		}
+		sealed, err := r.crypto.sealAgentFeedbackFields(keyID, ownerUserID, threadID, title, detail, nextTriage)
+		if err != nil {
+			return err
+		}
+		updated, err = r.scanAgentFeedbackRow(q.QueryRow(txCtx, `
+			UPDATE agent_feedback
+			SET status = COALESCE($2, status),
+			    title = $3,
+			    detail = $4,
+			    triage_note = $5,
+			    content_key_id = $6,
+			    updated_at = NOW()
+			WHERE id = $1
+			RETURNING id, owner_user_id, session_id, actor_handle, category, title, detail, command,
+			          thread_id, status, triage_note, created_at, updated_at, content_key_id, `+feedbackOwnerUserIDSQL("")+`
+		`, id, status, sealed.title, sealed.detail, sealed.triageNote, sealed.keyID))
+		if err != nil {
+			return fmt.Errorf("update agent_feedback: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return authports.AgentFeedbackRow{}, err
 	}
-	return row, nil
+	return updated, nil
 }
 
 func (r *AuthRepo) GetHandoffsTelemetry(ctx context.Context, recentLimit int) (authports.AdminHandoffsTelemetryRow, error) {
@@ -293,10 +354,10 @@ func (r *AuthRepo) GetFeedbackTelemetry(ctx context.Context, recentLimit int) (a
 	}
 
 	rows, err := q.Query(ctx, `
-		SELECT id, owner_user_id, session_id, actor_handle, category, title, detail, command,
-		       thread_id, status, triage_note, created_at, updated_at
-		FROM agent_feedback
-		ORDER BY created_at DESC, id DESC
+		SELECT af.id, af.owner_user_id, af.session_id, af.actor_handle, af.category, af.title, af.detail, af.command,
+		       af.thread_id, af.status, af.triage_note, af.created_at, af.updated_at, af.content_key_id, `+feedbackOwnerUserIDSQL("af")+`
+		FROM agent_feedback af
+		ORDER BY af.created_at DESC, af.id DESC
 		LIMIT $1
 	`, recentLimit)
 	if err != nil {
@@ -305,7 +366,7 @@ func (r *AuthRepo) GetFeedbackTelemetry(ctx context.Context, recentLimit int) (a
 	defer rows.Close()
 
 	for rows.Next() {
-		item, scanErr := scanAgentFeedbackRow(rows)
+		item, scanErr := r.scanAgentFeedbackRow(rows)
 		if scanErr != nil {
 			return out, fmt.Errorf("scan recent feedback: %w", scanErr)
 		}

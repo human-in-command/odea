@@ -266,28 +266,53 @@ func (r *OrchestrationRepo) GetUserAutoSuccessorConfig(ctx context.Context, user
 }
 
 func (r *OrchestrationRepo) UpsertServedWelcome(ctx context.Context, sw domain.ServedWelcome) (domain.ServedWelcome, error) {
-	q := QuerierFromContext(ctx, r.pool)
 	var out domain.ServedWelcome
-	err := q.QueryRow(ctx, `
-		INSERT INTO served_welcomes (
-			session_id, tool, source, body, characters, bytes, max_characters, max_bytes, is_short, served_at
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var existingKeyID *string
+		if err := q.QueryRow(txCtx, `SELECT content_key_id FROM served_welcomes WHERE session_id = $1 FOR UPDATE`, sw.SessionID).Scan(&existingKeyID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		mode := r.crypto.effectiveMode(existingKeyID, false)
+		storedBody := sw.Body
+		var keyID *string
+		if mode == domain.ContentEncryptionOn {
+			ownerUserID, err := loadSessionOwnerUserID(txCtx, q, sw.SessionID)
+			if err != nil {
+				return err
+			}
+			storedBody, keyID, err = domain.WriteStoredContent(mode, r.crypto.ring, domain.OwnerContentScope("served_welcomes", "body", ownerUserID), sw.Body)
+			if err != nil {
+				return fmt.Errorf("seal served_welcomes.body: %w", err)
+			}
+		}
+		err := q.QueryRow(txCtx, `
+			INSERT INTO served_welcomes (
+				session_id, tool, source, body, content_key_id, characters, bytes, max_characters, max_bytes, is_short, served_at
+			)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			ON CONFLICT (session_id) DO UPDATE
+			SET tool = EXCLUDED.tool,
+			    source = EXCLUDED.source,
+			    body = EXCLUDED.body,
+			    content_key_id = EXCLUDED.content_key_id,
+			    characters = EXCLUDED.characters,
+			    bytes = EXCLUDED.bytes,
+			    max_characters = EXCLUDED.max_characters,
+			    max_bytes = EXCLUDED.max_bytes,
+			    is_short = EXCLUDED.is_short,
+			    served_at = EXCLUDED.served_at
+			RETURNING session_id, tool, source, characters, bytes, max_characters, max_bytes, is_short, served_at
+		`, sw.SessionID, sw.Tool, sw.Source, storedBody, keyID, sw.Characters, sw.Bytes, sw.MaxCharacters, sw.MaxBytes, sw.IsShort, sw.ServedAt).Scan(
+			&out.SessionID, &out.Tool, &out.Source, &out.Characters,
+			&out.Bytes, &out.MaxCharacters, &out.MaxBytes, &out.IsShort, &out.ServedAt,
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-		ON CONFLICT (session_id) DO UPDATE
-		SET tool = EXCLUDED.tool,
-		    source = EXCLUDED.source,
-		    body = EXCLUDED.body,
-		    characters = EXCLUDED.characters,
-		    bytes = EXCLUDED.bytes,
-		    max_characters = EXCLUDED.max_characters,
-		    max_bytes = EXCLUDED.max_bytes,
-		    is_short = EXCLUDED.is_short,
-		    served_at = EXCLUDED.served_at
-		RETURNING session_id, tool, source, body, characters, bytes, max_characters, max_bytes, is_short, served_at
-	`, sw.SessionID, sw.Tool, sw.Source, sw.Body, sw.Characters, sw.Bytes, sw.MaxCharacters, sw.MaxBytes, sw.IsShort, sw.ServedAt).Scan(
-		&out.SessionID, &out.Tool, &out.Source, &out.Body, &out.Characters,
-		&out.Bytes, &out.MaxCharacters, &out.MaxBytes, &out.IsShort, &out.ServedAt,
-	)
+		if err != nil {
+			return err
+		}
+		out.Body = sw.Body
+		return nil
+	})
 	if err != nil {
 		return domain.ServedWelcome{}, fmt.Errorf("upsert served welcome for session %d: %w", sw.SessionID, err)
 	}

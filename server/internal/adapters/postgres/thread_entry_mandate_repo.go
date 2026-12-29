@@ -109,12 +109,16 @@ func (r *MessagingRepo) CountRecentEntryRequests(ctx context.Context, threadID, 
 // CreateEntryRequest inserts a new entry request and returns its generated ID.
 func (r *MessagingRepo) CreateEntryRequest(ctx context.Context, threadID, agentID, sessionID int64, reason string, now time.Time) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	sealed, err := r.crypto.sealEntryRequestFields(nil, threadID, reason, nil)
+	if err != nil {
+		return 0, fmt.Errorf("insert entry_request: %w", err)
+	}
 	var reqID int64
-	err := q.QueryRow(ctx, `
-		INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at)
-		VALUES ($1, $2, $3, $4, $5)
+	err = q.QueryRow(ctx, `
+		INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at, content_key_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id
-	`, threadID, agentID, sessionID, reason, now).Scan(&reqID)
+	`, threadID, agentID, sessionID, sealed.reason, now, sealed.keyID).Scan(&reqID)
 	if err != nil {
 		return 0, fmt.Errorf("insert entry_request: %w", err)
 	}
@@ -207,19 +211,52 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 // RejectPendingEntryRequest marks a pending entry request as rejected instead
 // of deleting it so For You history retains its outcome (matching DismissJoinRequest).
 func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64, note *string) (bool, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	tag, err := q.Exec(ctx, `
-		UPDATE entry_requests
-		SET state = 'rejected',
-		    resolved_at = now(),
-		    decided_by = COALESCE($2, decided_by),
-		    decision_note = $3
-		WHERE id = $1 AND resolved_at IS NULL
-	`, requestID, decidedByUserID, note)
+	var updated bool
+	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, r.pool)
+		var (
+			threadID     int64
+			storedReason string
+			keyID        *string
+		)
+		if err := q.QueryRow(txCtx, `
+			SELECT thread_id, reason, content_key_id
+			FROM entry_requests
+			WHERE id = $1 AND resolved_at IS NULL
+			FOR UPDATE
+		`, requestID).Scan(&threadID, &storedReason, &keyID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		plainReason, err := r.crypto.readContentText(domain.ThreadContentScope("entry_requests", "reason", threadID), keyID, storedReason)
+		if err != nil {
+			return fmt.Errorf("open entry_requests.reason: %w", err)
+		}
+		sealed, err := r.crypto.sealEntryRequestFields(keyID, threadID, plainReason, note)
+		if err != nil {
+			return err
+		}
+		if _, err := q.Exec(txCtx, `
+			UPDATE entry_requests
+			SET state = 'rejected',
+			    resolved_at = now(),
+			    decided_by = COALESCE($2, decided_by),
+			    reason = $3,
+			    decision_note = $4,
+			    content_key_id = $5
+			WHERE id = $1
+		`, requestID, decidedByUserID, sealed.reason, sealed.decisionNote, sealed.keyID); err != nil {
+			return err
+		}
+		updated = true
+		return nil
+	})
 	if err != nil {
 		return false, fmt.Errorf("reject entry_request %d: %w", requestID, err)
 	}
-	return tag.RowsAffected() > 0, nil
+	return updated, nil
 }
 
 // DismissPendingEntryRequest settles a pending join request as dismissed.

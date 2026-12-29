@@ -124,7 +124,7 @@ const forYouHistoryPermissionsBranchSQL = `
 	       pr.kind AS sub_state,
 	       pr.state AS raw_outcome,
 	       COALESCE(NULLIF(pr.tool, ''), pr.kind) AS title,
-	       COALESCE(pr.reason, '') AS summary,
+	       pr.reason AS summary,
 	       COALESCE(pr.decision, '') AS detail,
 	       a.name AS actor_handle,
 	       m.name AS actor_machine,
@@ -162,7 +162,7 @@ const forYouHistoryPermissionsBranchSQL = `
 	       COALESCE(pr.since, pr.created_at) AS created_at,
 	       COALESCE(pr.decided_at, pr.updated_at, pr.created_at) AS decided_at,
 	       NULL::jsonb AS result_json,
-	       NULL::text AS result_key_id
+	       pr.content_key_id AS result_key_id
 	FROM permission_requests pr
 	JOIN sessions s ON s.id = pr.session_id
 	JOIN agents a ON a.id = s.agent_id
@@ -236,7 +236,7 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	       er.state AS raw_outcome,
 	       t.subject AS title,
 	       er.reason AS summary,
-	       COALESCE(er.decision_note, '') AS detail,
+	       er.decision_note AS detail,
 	       CASE WHEN gw.id IS NOT NULL THEN gw.name ELSE a.name END AS actor_handle,
 	       m.name AS actor_machine,
 	       COALESCE(m.owner_user_id <> $1, TRUE) AS actor_hidden,
@@ -273,7 +273,7 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	       er.created_at AS created_at,
 	       er.resolved_at AS decided_at,
 	       NULL::jsonb AS result_json,
-	       NULL::text AS result_key_id
+	       er.content_key_id AS result_key_id
 	FROM entry_requests er
 	JOIN threads t ON t.id = er.thread_id
 	JOIN agents a ON a.id = er.agent_id
@@ -391,7 +391,7 @@ const forYouHistoryAgentInvitesBranchSQL = `
 	       p.created_at AS created_at,
 	       COALESCE(p.decided_at, p.created_at) AS decided_at,
 	       NULL::jsonb AS result_json,
-	       NULL::text AS result_key_id
+	       p.content_key_id AS result_key_id
 	FROM pending_agent_invites p
 	JOIN threads t ON t.id = p.thread_id
 	JOIN teams tm ON tm.id = p.team_id
@@ -451,7 +451,7 @@ const forYouHistoryGatewaysBranchSQL = `
 	       g.created_at AS created_at,
 	       COALESCE(g.decided_at, g.created_at) AS decided_at,
 	       NULL::jsonb AS result_json,
-	       NULL::text AS result_key_id
+	       g.content_key_id AS result_key_id
 	FROM gateway_proposals g
 	JOIN threads t ON t.id = g.thread_id
 	LEFT JOIN users du ON du.id = g.decided_by

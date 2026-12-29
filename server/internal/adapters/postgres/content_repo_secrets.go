@@ -14,13 +14,17 @@ import (
 
 func (r *ContentRepo) CreateSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope, recipientSessionIDs []int64) (domain.SecretRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	storedNote, noteKeyID, err := r.crypto.sealOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", rec.ThreadID), rec.Note)
+	if err != nil {
+		return domain.SecretRecord{}, fmt.Errorf("seal secret note: %w", err)
+	}
 	var id int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO secrets (
-			message_id, thread_id, note, entrusted_by, entrusted_at, expires_at, recipient_count, received_count
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, 0)
+			message_id, thread_id, note, content_key_id, entrusted_by, entrusted_at, expires_at, recipient_count, received_count
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)
 		RETURNING id
-	`, rec.MessageID, rec.ThreadID, rec.Note, rec.EntrustedBy, rec.EntrustedAt, rec.ExpiresAt, len(recipientSessionIDs)).Scan(&id)
+	`, rec.MessageID, rec.ThreadID, storedNote, noteKeyID, rec.EntrustedBy, rec.EntrustedAt, rec.ExpiresAt, len(recipientSessionIDs)).Scan(&id)
 	if err != nil {
 		return domain.SecretRecord{}, fmt.Errorf("insert secret: %w", err)
 	}
@@ -51,14 +55,18 @@ func (r *ContentRepo) CreateSecret(ctx context.Context, rec domain.SecretRecord,
 
 func (r *ContentRepo) CreateHumanSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope) (domain.SecretRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	storedNote, noteKeyID, err := r.crypto.sealOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", rec.ThreadID), rec.Note)
+	if err != nil {
+		return domain.SecretRecord{}, fmt.Errorf("seal human secret note: %w", err)
+	}
 	var id int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO secrets (
-			message_id, thread_id, note, entrusted_by, entrusted_at, expires_at,
+			message_id, thread_id, note, content_key_id, entrusted_by, entrusted_at, expires_at,
 			recipient_count, received_count, for_human, author_agent, author_session
-		) VALUES ($1, $2, $3, $4, $5, $6, 1, 0, TRUE, $7, $8)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, 1, 0, TRUE, $8, $9)
 		RETURNING id
-	`, rec.MessageID, rec.ThreadID, rec.Note, rec.EntrustedBy, rec.EntrustedAt, rec.ExpiresAt,
+	`, rec.MessageID, rec.ThreadID, storedNote, noteKeyID, rec.EntrustedBy, rec.EntrustedAt, rec.ExpiresAt,
 		rec.AuthorAgent, rec.AuthorSession,
 	).Scan(&id)
 	if err != nil {
@@ -85,7 +93,8 @@ func (r *ContentRepo) ListHumanSecrets(ctx context.Context, threadID int64, now 
 		SELECT
 			s.id,
 			s.thread_id,
-			COALESCE(s.note, ''),
+			s.note,
+			s.content_key_id,
 			COALESCE(a.name, ''),
 			COALESCE(m.name, ''),
 			sess.role,
@@ -112,19 +121,24 @@ func (r *ContentRepo) ListHumanSecrets(ctx context.Context, threadID int64, now 
 	for rows.Next() {
 		var (
 			item         domain.HumanSecretMeta
+			note         *string
+			noteKeyID    *string
 			agentName    string
 			machineName  string
 			erasedAt     *time.Time
 			erasedReason *string
 		)
 		if err := rows.Scan(
-			&item.ID, &item.ThreadID, &item.Label,
+			&item.ID, &item.ThreadID, &note, &noteKeyID,
 			&agentName, &machineName, &item.AuthorRole,
 			&item.CreatedAt, &item.ExpiresAt,
 			&item.ConsumedAt, &item.DestroyedAt,
 			&erasedAt, &erasedReason,
 		); err != nil {
 			return nil, fmt.Errorf("scan human secret: %w", err)
+		}
+		if item.Label, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("secrets", "note", item.ThreadID), noteKeyID, note); err != nil {
+			return nil, fmt.Errorf("open human secret %d note: %w", item.ID, err)
 		}
 		if agentName != "" && machineName != "" {
 			item.AuthorHandle = agentName + "@" + machineName
@@ -145,13 +159,14 @@ func (r *ContentRepo) GetHumanSecretForUpdate(ctx context.Context, threadID, sec
 	var (
 		rec        domain.SecretRecord
 		env        domain.SecretEnvelope
+		noteKeyID  *string
 		ciphertext []byte
 		nonce      []byte
 		keyID      *string
 	)
 	err := q.QueryRow(ctx, `
 		SELECT
-			s.id, s.message_id, s.thread_id, s.note, s.entrusted_by, s.entrusted_at,
+			s.id, s.message_id, s.thread_id, s.note, s.content_key_id, s.entrusted_by, s.entrusted_at,
 			s.expires_at, s.recipient_count, s.received_count, s.erased_at, s.erased_reason,
 			s.for_human, s.author_agent, s.author_session,
 			s.consumed_at, s.consumed_by, s.destroyed_at, s.destroyed_by,
@@ -161,7 +176,7 @@ func (r *ContentRepo) GetHumanSecretForUpdate(ctx context.Context, threadID, sec
 		WHERE s.thread_id = $1 AND s.id = $2 AND s.for_human = TRUE
 		FOR UPDATE OF s
 	`, threadID, secretID).Scan(
-		&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Note, &rec.EntrustedBy, &rec.EntrustedAt,
+		&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Note, &noteKeyID, &rec.EntrustedBy, &rec.EntrustedAt,
 		&rec.ExpiresAt, &rec.RecipientCount, &rec.ReceivedCount, &rec.ErasedAt, &rec.ErasedReason,
 		&rec.ForHuman, &rec.AuthorAgent, &rec.AuthorSession,
 		&rec.ConsumedAt, &rec.ConsumedBy, &rec.DestroyedAt, &rec.DestroyedBy,
@@ -172,6 +187,9 @@ func (r *ContentRepo) GetHumanSecretForUpdate(ctx context.Context, threadID, sec
 			return domain.SecretRecord{}, domain.SecretEnvelope{}, domain.ErrNotFound
 		}
 		return domain.SecretRecord{}, domain.SecretEnvelope{}, fmt.Errorf("get human secret %d for update: %w", secretID, err)
+	}
+	if rec.Note, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", rec.ThreadID), noteKeyID, rec.Note); err != nil {
+		return domain.SecretRecord{}, domain.SecretEnvelope{}, fmt.Errorf("open human secret %d note: %w", secretID, err)
 	}
 	if keyID != nil {
 		env = domain.SecretEnvelope{
@@ -225,6 +243,7 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 	var (
 		rec        domain.SecretRecord
 		env        domain.SecretEnvelope
+		noteKeyID  *string
 		receivedAt *time.Time
 		ciphertext []byte
 		nonce      []byte
@@ -232,7 +251,7 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 	)
 	err := q.QueryRow(ctx, `
 		SELECT
-			s.id, s.message_id, s.thread_id, s.note, s.entrusted_by, s.entrusted_at,
+			s.id, s.message_id, s.thread_id, s.note, s.content_key_id, s.entrusted_by, s.entrusted_at,
 			s.expires_at, s.recipient_count, s.received_count, s.erased_at, s.erased_reason,
 			sp.ciphertext, sp.nonce, sp.key_id,
 			sr.received_at
@@ -241,7 +260,7 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 		LEFT JOIN secret_plaintexts sp ON sp.secret_id = s.id
 		WHERE s.thread_id = $1 AND s.id = $2
 	`, threadID, secretID, sessionID).Scan(
-		&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Note, &rec.EntrustedBy, &rec.EntrustedAt,
+		&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Note, &noteKeyID, &rec.EntrustedBy, &rec.EntrustedAt,
 		&rec.ExpiresAt, &rec.RecipientCount, &rec.ReceivedCount, &rec.ErasedAt, &rec.ErasedReason,
 		&ciphertext, &nonce, &keyID,
 		&receivedAt,
@@ -251,6 +270,9 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 			return domain.SecretRecord{}, domain.SecretEnvelope{}, nil, domain.ErrNotFound
 		}
 		return domain.SecretRecord{}, domain.SecretEnvelope{}, nil, fmt.Errorf("get secret %d for session %d: %w", secretID, sessionID, err)
+	}
+	if rec.Note, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", rec.ThreadID), noteKeyID, rec.Note); err != nil {
+		return domain.SecretRecord{}, domain.SecretEnvelope{}, nil, fmt.Errorf("open secret %d note: %w", secretID, err)
 	}
 	if keyID != nil {
 		env = domain.SecretEnvelope{

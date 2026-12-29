@@ -22,7 +22,7 @@ func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerU
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT pr.id, pr.request_id, pr.session_id, pr.kind, COALESCE(pr.tool, ''),
 		       pr.input, pr.input_truncated, COALESCE(pr.input_sha256, ''),
-		       pr.options, pr.state, pr.since, pr.expires_on, pr.created_at,
+		       pr.options, pr.content_key_id, `+permissionRequestOwnerUserIDSQL("pr")+`, pr.state, pr.since, pr.expires_on, pr.created_at,
 		       s.code, s.role, a.name || '@' || m.name, COALESCE(a.agent_type, ''),
 		       COALESCE(a.repo, ''), m.name
 		FROM permission_requests pr
@@ -49,15 +49,25 @@ func (r *UIRepo) ListOpenThreadPermissions(ctx context.Context, threadID, ownerU
 
 	var out []uiports.ThreadPermissionRow
 	for rows.Next() {
-		var row uiports.ThreadPermissionRow
+		var (
+			row         uiports.ThreadPermissionRow
+			keyID       *string
+			permOwnerID int64
+		)
 		if err := rows.Scan(
 			&row.ID, &row.RequestID, &row.SessionID, &row.Kind, &row.Tool,
 			&row.InputRaw, &row.InputTruncated, &row.InputSHA256,
-			&row.OptionsRaw, &row.State, &row.Since, &row.ExpiresOn, &row.CreatedAt,
+			&row.OptionsRaw, &keyID, &permOwnerID, &row.State, &row.Since, &row.ExpiresOn, &row.CreatedAt,
 			&row.SessionCode, &row.SessionRole, &row.Handle, &row.AgentType,
 			&row.Repo, &row.Machine,
 		); err != nil {
 			return nil, fmt.Errorf("scan permission request: %w", err)
+		}
+		if row.InputRaw, err = r.crypto.openPermissionJSON(permOwnerID, "input", keyID, row.InputRaw); err != nil {
+			return nil, fmt.Errorf("open permission request %d input: %w", row.ID, err)
+		}
+		if row.OptionsRaw, err = r.crypto.openPermissionJSON(permOwnerID, "options", keyID, row.OptionsRaw); err != nil {
+			return nil, fmt.Errorf("open permission request %d options: %w", row.ID, err)
 		}
 		out = append(out, row)
 	}

@@ -218,7 +218,7 @@ func forYouSectionsQuery() string {
 
 const forYouSectionsSelectHead = `
 		SELECT section, ord, id, ref1, ref2, ref3, opt1, opt2, int_val, ts, ts2, ts3, b1, b2,
-		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, j1, j2, tk1`
+		       s1, s2, s3, s4, s5, s6, s7, s8, s9, s10, s11, j1, j2, tk1, tk2`
 
 const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 		FROM (
@@ -232,7 +232,7 @@ const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 			       m.name AS s1, tc.tool AS s2, COALESCE(tc.reason, '') AS s3,
 			       '' AS s4, '' AS s5, '' AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1, NULL::text AS tk2
 			FROM tool_connections tc
 			JOIN machines m ON m.id = tc.machine_id
 			WHERE ` + toolOutageSQL + `
@@ -251,7 +251,7 @@ const forYouSectionsDisconnectInviteSQL = forYouSectionsSelectHead + `
 			       th.subject AS s1, tm.name AS s2, p.reason AS s3,
 			       a.name AS s4, m.name AS s5, p.requester_handle AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2, th.content_key_id AS tk1
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, th.content_key_id AS tk1, p.content_key_id AS tk2
 			FROM pending_agent_invites p
 			JOIN threads th ON th.id = p.thread_id
 			JOIN teams tm ON tm.id = p.team_id
@@ -276,7 +276,7 @@ func forYouSectionsGatewaySQL() string {
 			       th.subject AS s1, g.name AS s2, g.permissions AS s3,
 			       g.requester_handle AS s4, g.action AS s5, '' AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2, th.content_key_id AS tk1
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, th.content_key_id AS tk1, NULL::text AS tk2
 			FROM gateway_proposals g
 			JOIN threads th ON th.id = g.thread_id
 			LEFT JOIN gateways gw ON gw.id = g.target_gateway_id
@@ -299,7 +299,7 @@ const forYouSectionsLoginFactorSQL = forYouSectionsSelectHead + `
 			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
 			       COALESCE(method, '') AS s4, '' AS s5, '' AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1, NULL::text AS tk2
 			FROM ui_logins
 			WHERE user_id = $1 AND ok = TRUE AND new_ip = TRUE AND seen_at IS NULL
 			ORDER BY at DESC, id DESC
@@ -316,7 +316,7 @@ const forYouSectionsLoginFactorSQL = forYouSectionsSelectHead + `
 			       COALESCE(ip, '') AS s1, COALESCE(origin, '') AS s2, COALESCE(browser, '') AS s3,
 			       action AS s4, kind AS s5, COALESCE(label, '') AS s6,
 			       NULL::text AS s7, NULL::text AS s8, NULL::text AS s9, '' AS s10, '' AS s11,
-			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1
+			       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text AS tk1, NULL::text AS tk2
 			FROM ui_factor_alerts
 			WHERE user_id = $1 AND seen_at IS NULL
 			ORDER BY at DESC, id DESC
@@ -334,10 +334,10 @@ func forYouSectionsJoinRequestSQL() string {
 		       jr_src.subject AS s1, jr_src.agent_name AS s2, jr_src.agent_type AS s3,
 		       jr_src.machine_name AS s4, jr_src.owner_name AS s5, jr_src.reason AS s6,
 		       jr_src.code AS s7, jr_src.role AS s8, jr_src.repo AS s9, jr_src.scope AS s10, jr_src.team_visibility AS s11,
-		       NULL::jsonb AS j1, NULL::jsonb AS j2, jr_src.thread_key_id AS tk1
+		       NULL::jsonb AS j1, NULL::jsonb AS j2, jr_src.thread_key_id AS tk1, jr_src.entry_key_id AS tk2
 		FROM (
 			SELECT DISTINCT ON (er.thread_id, COALESCE(er.session_id, 0), er.agent_id)
-			       er.id, er.thread_id, COALESCE(er.session_id, 0) AS sid_key, t.subject, t.content_key_id AS thread_key_id, t.team_id,
+			       er.id, er.thread_id, COALESCE(er.session_id, 0) AS sid_key, t.subject, t.content_key_id AS thread_key_id, er.content_key_id AS entry_key_id, t.team_id,
 			       a.id AS agent_id, a.name AS agent_name, a.agent_type, m.name AS machine_name,
 			       m.owner_user_id, COALESCE(NULLIF(ou.display_name, ''), ou.login, '') AS owner_name,
 			       s.code, s.role, ` + uiSessionRepoSQLExpr("NULL") + ` AS repo,
@@ -377,7 +377,7 @@ const forYouSectionsPermissionSQL = forYouSectionsSelectHead + `
 		FROM (
 			SELECT 'permission'::text AS section,
 			       row_number() OVER (ORDER BY COALESCE(pr.since, pr.created_at) ASC, pr.id ASC) AS ord,
-			       pr.id, pr.session_id AS ref1, 0::bigint AS ref2, 0::bigint AS ref3,
+			       pr.id, pr.session_id AS ref1, m.owner_user_id AS ref2, 0::bigint AS ref3,
 			       NULL::bigint AS opt1, NULL::bigint AS opt2, 0 AS int_val,
 			       pr.since AS ts, pr.expires_on AS ts2, pr.created_at AS ts3,
 			       pr.input_truncated AS b1, FALSE AS b2,
@@ -385,7 +385,7 @@ const forYouSectionsPermissionSQL = forYouSectionsSelectHead + `
 			       COALESCE(pr.input_sha256, '') AS s4, pr.state AS s5, s.code AS s6,
 			       s.role AS s7, a.name || '@' || m.name AS s8, COALESCE(a.agent_type, '') AS s9,
 			       COALESCE(a.repo, '') AS s10, m.name AS s11,
-			       pr.input AS j1, pr.options AS j2, NULL::text AS tk1
+			       pr.input AS j1, pr.options AS j2, NULL::text AS tk1, pr.content_key_id AS tk2
 			FROM permission_requests pr
 			JOIN sessions s ON s.id = pr.session_id
 			JOIN agents a ON a.id = s.agent_id

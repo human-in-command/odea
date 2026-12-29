@@ -285,9 +285,9 @@ func cancelOneEndedPermissionWait(ctx context.Context, q Querier, crypto content
 
 var _ orchestrationports.PermissionRequestLifecycleRepository = (*OrchestrationRepo)(nil)
 
-const permissionRequestColumns = `pr.id, pr.request_id, pr.machine_id, pr.session_id, pr.kind, pr.tool, pr.input, pr.input_truncated,
+var permissionRequestColumns = `pr.id, pr.request_id, pr.machine_id, pr.session_id, pr.kind, pr.tool, pr.input, pr.input_truncated,
 	pr.input_sha256, pr.options, pr.state, pr.decision, pr.reason, pr.decided_by,
-	pr.since, pr.expires_on, pr.decided_at, pr.created_at, pr.updated_at`
+	pr.since, pr.expires_on, pr.decided_at, pr.created_at, pr.updated_at, pr.content_key_id, ` + permissionRequestOwnerUserIDSQL("pr")
 
 func (r *OrchestrationRepo) ListOpenPermissionRequestsForSession(ctx context.Context, sessionID int64) ([]domain.PermissionRequest, error) {
 	q := QuerierFromContext(ctx, r.pool)
@@ -301,7 +301,7 @@ func (r *OrchestrationRepo) ListOpenPermissionRequestsForSession(ctx context.Con
 	defer rows.Close()
 	var out []domain.PermissionRequest
 	for rows.Next() {
-		pr, err := scanPermissionRequest(rows)
+		pr, err := r.crypto.scanPermissionRequest(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -325,32 +325,78 @@ func (r *OrchestrationRepo) MarkPermissionRequestDelivered(ctx context.Context, 
 // SweepPermissionRequests closes the open permission requests whose session
 // has ended (cancelled) or whose deadline has passed (expired) and returns the
 // closed request IDs with their final state.
-func sweepPermissionRequests(ctx context.Context, q Querier, now time.Time) ([]workerports.SweptPermissionRequest, error) {
-	rows, err := q.Query(ctx, `
-		UPDATE permission_requests pr
-		SET state = CASE WHEN s.ended_at IS NOT NULL THEN 'cancelled' ELSE 'expired' END,
-		    reason = CASE WHEN s.ended_at IS NOT NULL THEN 'session_ended' ELSE 'expired' END,
-		    decided_at = COALESCE(pr.decided_at, $1),
-		    updated_at = $1,
-		    input = NULL
-		FROM sessions s
-		WHERE s.id = pr.session_id AND pr.state = 'open'
-		  AND (s.ended_at IS NOT NULL OR pr.expires_on <= $1)
-		RETURNING pr.id, pr.request_id, pr.machine_id, pr.session_id, pr.state
-	`, now)
+func sweepPermissionRequests(ctx context.Context, pool *pgxpool.Pool, crypto contentCrypto, now time.Time) ([]workerports.SweptPermissionRequest, error) {
+	var out []workerports.SweptPermissionRequest
+	err := withinTxIfNeeded(ctx, pool, func(txCtx context.Context) error {
+		q := QuerierFromContext(txCtx, pool)
+		rows, err := q.Query(txCtx, `
+			SELECT pr.id, pr.request_id, pr.machine_id, pr.session_id,
+			       CASE WHEN s.ended_at IS NOT NULL THEN 'cancelled' ELSE 'expired' END,
+			       CASE WHEN s.ended_at IS NOT NULL THEN 'session_ended' ELSE 'expired' END,
+			       pr.options, pr.content_key_id, `+permissionRequestOwnerUserIDSQL("pr")+`
+			FROM permission_requests pr
+			JOIN sessions s ON s.id = pr.session_id
+			WHERE pr.state = 'open'
+			  AND (s.ended_at IS NOT NULL OR pr.expires_on <= $1)
+			ORDER BY pr.id ASC
+			FOR UPDATE OF pr
+		`, now)
+		if err != nil {
+			return err
+		}
+		type lockedPerm struct {
+			sw          workerports.SweptPermissionRequest
+			reason      string
+			options     []byte
+			keyID       *string
+			ownerUserID int64
+		}
+		var list []lockedPerm
+		for rows.Next() {
+			var item lockedPerm
+			if err := rows.Scan(&item.sw.ID, &item.sw.RequestID, &item.sw.MachineID, &item.sw.SessionID,
+				&item.sw.State, &item.reason, &item.options, &item.keyID, &item.ownerUserID); err != nil {
+				rows.Close()
+				return err
+			}
+			list = append(list, item)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return err
+		}
+		rows.Close()
+		for _, item := range list {
+			plainOpts, err := crypto.openPermissionJSON(item.ownerUserID, "options", item.keyID, item.options)
+			if err != nil {
+				return err
+			}
+			reasonCopy := item.reason
+			sealed, err := crypto.sealPermissionRequestFields(item.ownerUserID, item.keyID, nil, plainOpts, &reasonCopy)
+			if err != nil {
+				return err
+			}
+			if _, err := q.Exec(txCtx, `
+				UPDATE permission_requests
+				SET state = $2,
+				    reason = $3,
+				    decided_at = COALESCE(decided_at, $4),
+				    updated_at = $4,
+				    input = NULL,
+				    options = $5,
+				    content_key_id = $6
+				WHERE id = $1
+			`, item.sw.ID, item.sw.State, sealed.reason, now, sealed.options, sealed.keyID); err != nil {
+				return err
+			}
+			out = append(out, item.sw)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("sweep permission requests: %w", err)
 	}
-	defer rows.Close()
-	var out []workerports.SweptPermissionRequest
-	for rows.Next() {
-		var sw workerports.SweptPermissionRequest
-		if err := rows.Scan(&sw.ID, &sw.RequestID, &sw.MachineID, &sw.SessionID, &sw.State); err != nil {
-			return nil, err
-		}
-		out = append(out, sw)
-	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (r *WorkerRepo) ClosePermissionWaitsOfEndedSessions(ctx context.Context, now time.Time) ([]int64, error) {
@@ -358,5 +404,5 @@ func (r *WorkerRepo) ClosePermissionWaitsOfEndedSessions(ctx context.Context, no
 }
 
 func (r *WorkerRepo) SweepPermissionRequests(ctx context.Context, now time.Time) ([]workerports.SweptPermissionRequest, error) {
-	return sweepPermissionRequests(ctx, QuerierFromContext(ctx, r.pool), now)
+	return sweepPermissionRequests(ctx, r.pool, r.crypto, now)
 }

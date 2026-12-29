@@ -52,6 +52,7 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 	var (
 		row                     uiports.UIForYouHistoryEntryRow
 		kindStr, rawOutcome     string
+		summaryPtr, detailPtr   *string
 		actorID, actorOwnerID   int64
 		actorType, actorOwnName string
 		actorIsGuest            bool
@@ -68,7 +69,7 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 	)
 	if err := rows.Scan(
 		&kindStr, &row.ID, &row.SubState, &rawOutcome,
-		&row.Title, &row.Summary, &row.Detail,
+		&row.Title, &summaryPtr, &detailPtr,
 		&rawActor, &actorMachine, &actorHidden, &actorID, &actorType, &actorOwnerID, &actorOwnName, &actorIsGuest,
 		&row.ActorSessionCode, &row.ActorSessionRole, &row.ActorRepo,
 		&row.DecidedBy, &row.DecidedByMe, &row.MachineID, &row.MachineName, &row.Tool,
@@ -80,6 +81,8 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 	); err != nil {
 		return uiports.UIForYouHistoryEntryRow{}, nil, fmt.Errorf("scan for-you history entry: %w", err)
 	}
+	row.Summary = derefText(summaryPtr)
+	row.Detail = derefText(detailPtr)
 	row.ActorHandle = historyActorHandle(rawActor, actorMachine, actorType, actorIsGuest, actorHidden)
 	row.Kind = apiv3.ForYouHistoryKind(kindStr)
 	if row.ThreadID != nil && threadKeyID != nil {
@@ -90,6 +93,9 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 		if row.Kind == apiv3.ForYouHistoryKindJoinRequest {
 			row.Title = row.ThreadSubject
 		}
+	}
+	if err := r.openForYouHistoryEntryContent(&row, actorOwnerID, summaryPtr, detailPtr, resultKeyID); err != nil {
+		return uiports.UIForYouHistoryEntryRow{}, nil, err
 	}
 	if row.Kind == apiv3.ForYouHistoryKindLaunchConsent && len(resultJSON) > 0 {
 		var err error
@@ -128,6 +134,45 @@ func applyLaunchConsentSummary(row *uiports.UIForYouHistoryEntryRow, resultJSON 
 			row.Summary = res.Message
 		}
 	}
+}
+
+func (r *UIRepo) openForYouHistoryEntryContent(
+	row *uiports.UIForYouHistoryEntryRow,
+	actorOwnerID int64,
+	summaryPtr, detailPtr, keyID *string,
+) error {
+	var err error
+	switch row.Kind {
+	case apiv3.ForYouHistoryKindPermission:
+		if row.Summary, err = r.crypto.readOptionalContentText(domain.OwnerContentScope("permission_requests", "reason", actorOwnerID), keyID, summaryPtr); err != nil {
+			return fmt.Errorf("open permission %d reason: %w", row.ID, err)
+		}
+	case apiv3.ForYouHistoryKindJoinRequest:
+		if row.ThreadID == nil {
+			return nil
+		}
+		if row.Summary, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("entry_requests", "reason", *row.ThreadID), keyID, summaryPtr); err != nil {
+			return fmt.Errorf("open entry request %d reason: %w", row.ID, err)
+		}
+		if row.Detail, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("entry_requests", "decision_note", *row.ThreadID), keyID, detailPtr); err != nil {
+			return fmt.Errorf("open entry request %d decision_note: %w", row.ID, err)
+		}
+	case apiv3.ForYouHistoryKindAgentInvite:
+		if row.ThreadID == nil {
+			return nil
+		}
+		if row.Summary, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("pending_agent_invites", "reason", *row.ThreadID), keyID, summaryPtr); err != nil {
+			return fmt.Errorf("open pending agent invite %d reason: %w", row.ID, err)
+		}
+	case apiv3.ForYouHistoryKindGatewayProposal:
+		if row.ThreadID == nil {
+			return nil
+		}
+		if row.Summary, err = r.crypto.readOptionalContentText(domain.ThreadContentScope("gateway_proposals", "reason", *row.ThreadID), keyID, summaryPtr); err != nil {
+			return fmt.Errorf("open gateway proposal %d reason: %w", row.ID, err)
+		}
+	}
+	return nil
 }
 
 func isForeignHistoryActor(kind apiv3.ForYouHistoryKind, actorID, actorOwnerID, userID int64, isGuest bool, actorType string) bool {
