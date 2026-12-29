@@ -88,8 +88,8 @@ func (s *Service) WakeHibernatedHandoffsForThread(ctx context.Context, threadID 
 }
 
 // WakeHibernatedHandoffsForMessage wakes the hibernated handoffs of a thread
-// after a message. A human message wakes all of them. An agent message wakes
-// only the sessions it addresses or answers (domain.MessageWakesHibernatedSession).
+// after a message (all on a human or untargeted agent message; only addressed
+// or mentioned ones on a targeted agent message).
 func (s *Service) WakeHibernatedHandoffsForMessage(
 	ctx context.Context,
 	threadID int64,

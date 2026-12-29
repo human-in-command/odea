@@ -25,9 +25,9 @@ func (s *Service) wakeHibernatedForOpenThread(
 }
 
 // wakeHibernatedForMessage wakes the hibernated handoffs of a thread after a
-// message. A human message wakes them all; an agent message wakes only the
-// session it asks something (see domain.MessageWakesHibernatedSession). It
-// returns the notice naming those an agent message left asleep.
+// message (all on a human or untargeted agent message; only addressed/mentioned
+// ones on a targeted agent message, see domain.MessageWakesHibernatedSession).
+// It returns the notice naming those an agent message left asleep.
 func (s *Service) wakeHibernatedForMessage(
 	ctx context.Context,
 	thread domain.Thread,

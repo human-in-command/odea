@@ -17,15 +17,18 @@ type SleepingSession struct {
 
 // MessageWakesHibernatedSession reports whether a message posted in a thread
 // wakes a hibernated session. A human message always wakes it. An agent message
-// wakes it only when it asks the session something: a request addressed to the
-// session (or to its agent), a reply to one of its messages, or a mention of its
-// exact identifier. A default reply target is not a reply the author chose, so
-// it does not count.
+// wakes it unless the message is explicitly targeted elsewhere (an explicit
+// non-defaulted reply to another session or a request addressed to other
+// session(s)/agent(s)) without mentioning the hibernated session.
 func MessageWakesHibernatedSession(humanAuthor bool, msg Message, who SleepingSession, replyParentSession *int64) bool {
+	if msg.Kind == MessageKindSystem {
+		return false
+	}
 	if humanAuthor {
 		return true
 	}
-	if replyParentSession != nil && !msg.ReplyToDefaulted && *replyParentSession == who.SessionID {
+	hasExplicitReply := replyParentSession != nil && !msg.ReplyToDefaulted
+	if hasExplicitReply && *replyParentSession == who.SessionID {
 		return true
 	}
 	for _, rs := range msg.RequestStatuses {
@@ -39,7 +42,10 @@ func MessageWakesHibernatedSession(humanAuthor bool, msg Message, who SleepingSe
 			return true
 		}
 	}
-	return MessageMentionsSession(msg.Content, who)
+	if MessageMentionsSession(msg.Content, who) {
+		return true
+	}
+	return !hasExplicitReply && len(msg.RequestStatuses) == 0
 }
 
 // MessageMentionsSession reports whether a text mentions the session or its

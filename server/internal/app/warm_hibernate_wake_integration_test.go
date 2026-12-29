@@ -22,8 +22,8 @@ import (
 //  2. The same session, with its tool out of credit, wakes on another tool.
 //  3. Out of credit with no other tool, the wake is refused and the handoff stays
 //     hibernated.
-//  4. An agent message that asks the session nothing does not wake it; a human
-//     message does.
+//  4. An untargeted agent message wakes it; an explicit reply to another
+//     session leaves it asleep, and a human message wakes it.
 func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	pool := startWorkerTestPostgres(t)
 	ctx := context.Background()
@@ -216,7 +216,7 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 		t.Fatalf("out of credit: successor tool = %q, want codex (the fallback)", got)
 	}
 
-	// 4. An agent message that asks nothing does not wake; a human message does.
+	// 4. An untargeted agent message wakes the hibernated participant.
 	_, thread4, h4 := seedHibernated("hw004")
 	var otherSessID int64
 	if err := pool.QueryRow(ctx, `
@@ -243,22 +243,14 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	if err != nil {
 		t.Fatalf("agent PostMessage: %v", err)
 	}
-	if !strings.Contains(note.UnwokenNote, "#hw004") {
-		t.Fatalf("unaddressed agent message: unwoken note = %q, want it to name #hw004", note.UnwokenNote)
-	}
-	if got := handoffState(h4); got != domain.HandoffStateHibernated {
-		t.Fatalf("unaddressed agent message: handoff state = %q, want hibernated", got)
-	}
-	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "hib_wake"}
-	human, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{ThreadID: thread4, Content: "A human wakes it."})
-	if err != nil || human.UnwokenNote != "" {
-		t.Fatalf("human PostMessage: note = %q, err = %v", human.UnwokenNote, err)
+	if note.UnwokenNote != "" {
+		t.Fatalf("untargeted agent message: unwoken note = %q, want empty", note.UnwokenNote)
 	}
 	if got := handoffState(h4); got != domain.HandoffStateLaunch {
-		t.Fatalf("human message: handoff state = %q, want launch", got)
+		t.Fatalf("untargeted agent message: handoff state = %q, want launch", got)
 	}
 
-	// An agent message that addresses the session wakes it and names nobody.
+	// An explicit reply to another session leaves the hibernated bystander asleep; a human wakes it.
 	_, thread5, h5 := seedHibernated("hw005")
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
@@ -266,15 +258,35 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 	`, thread5, claudeAgentID, otherSessID, baseNow.Add(-30*time.Minute)); err != nil {
 		t.Fatalf("seed live session participant: %v", err)
 	}
-	addressed, err := msgSvc.PostMessage(ctx, otherActor, messagingapp.PostMessageInput{
+	var otherMsgID int64
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
+		VALUES ($1, $2, 'message', $3, $4, 'Earlier note from live session.', $5)
+		RETURNING id
+	`, thread5, ownerID, claudeAgentID, otherSessID, baseNow.Add(-10*time.Minute)).Scan(&otherMsgID); err != nil {
+		t.Fatalf("seed live session message: %v", err)
+	}
+	targeted, err := msgSvc.PostMessage(ctx, otherActor, messagingapp.PostMessageInput{
 		ThreadID: thread5,
-		Content:  "@hib-wake-worker#hw005 your turn.",
+		Content:  "Replying only to the live session.",
+		ReplyTo:  &otherMsgID,
 	})
-	if err != nil || addressed.UnwokenNote != "" {
-		t.Fatalf("addressed PostMessage: note = %q, err = %v", addressed.UnwokenNote, err)
+	if err != nil {
+		t.Fatalf("targeted PostMessage: %v", err)
+	}
+	if !strings.Contains(targeted.UnwokenNote, "#hw005") {
+		t.Fatalf("targeted agent reply: unwoken note = %q, want it to name #hw005", targeted.UnwokenNote)
+	}
+	if got := handoffState(h5); got != domain.HandoffStateHibernated {
+		t.Fatalf("targeted agent reply: handoff state = %q, want hibernated", got)
+	}
+	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "hib_wake"}
+	human, err := msgSvc.PostMessage(ctx, opActor, messagingapp.PostMessageInput{ThreadID: thread5, Content: "A human wakes it."})
+	if err != nil || human.UnwokenNote != "" {
+		t.Fatalf("human PostMessage: note = %q, err = %v", human.UnwokenNote, err)
 	}
 	if got := handoffState(h5); got != domain.HandoffStateLaunch {
-		t.Fatalf("addressed agent message: handoff state = %q, want launch", got)
+		t.Fatalf("human message: handoff state = %q, want launch", got)
 	}
 
 	// 3. Out of credit with no other tool: the wake is refused, the handoff stays hibernated.

@@ -20,7 +20,20 @@ func TestMessageWakesHibernatedSession(t *testing.T) {
 		want   bool
 	}{
 		{name: "human message always wakes", human: true, msg: Message{}, want: true},
-		{name: "agent message without request or reply stays asleep", msg: Message{}, want: false},
+		{name: "system message never wakes", msg: Message{Kind: MessageKindSystem}, want: false},
+		{name: "untargeted agent message wakes", msg: Message{}, want: true},
+		{
+			name:   "defaulted reply target to another session is untargeted and wakes",
+			msg:    Message{ReplyTo: &other, ReplyToDefaulted: true},
+			parent: parentOther,
+			want:   true,
+		},
+		{
+			name:   "defaulted reply target to own message is untargeted and wakes",
+			msg:    Message{ReplyTo: &mine, ReplyToDefaulted: true},
+			parent: parentMine,
+			want:   true,
+		},
 		{
 			name: "request addressed to the session wakes it",
 			msg:  Message{RequestStatuses: []RequestStatus{{SessionID: &mine}}},
@@ -30,6 +43,11 @@ func TestMessageWakesHibernatedSession(t *testing.T) {
 			name: "request addressed to another session does not",
 			msg:  Message{RequestStatuses: []RequestStatus{{SessionID: &other}}},
 			want: false,
+		},
+		{
+			name: "request addressed to another session with mention wakes it",
+			msg:  Message{Content: "cc @wake-worker", RequestStatuses: []RequestStatus{{SessionID: &other}}},
+			want: true,
 		},
 		{
 			name: "request addressed to the agent of the session wakes it",
@@ -49,10 +67,10 @@ func TestMessageWakesHibernatedSession(t *testing.T) {
 			want:   false,
 		},
 		{
-			name:   "defaulted reply target is not a reply",
-			msg:    Message{ReplyTo: &mine, ReplyToDefaulted: true},
-			parent: parentMine,
-			want:   false,
+			name:   "reply to another author's message with mention wakes it",
+			msg:    Message{Content: "cc @wake-worker", ReplyTo: &other},
+			parent: parentOther,
+			want:   true,
 		},
 	}
 	for _, tc := range cases {
