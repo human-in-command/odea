@@ -15,13 +15,20 @@ name: odea
 
 services:
   bootstrap:
-    image: alpine:3.21
+    image: ${ODEA_IMAGE:-ghcr.io/human-in-command/odea:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    user: "0:0"
     restart: "no"
+    healthcheck:
+      disable: true
     volumes:
       - agora-secrets:/secrets
       - agora-minio:/minio-data
-    command:
+    entrypoint:
       - /bin/sh
+    command:
       - -eu
       - -c
       - |
@@ -35,7 +42,7 @@ services:
         fi
 
   postgres:
-    image: postgres:17-alpine
+    image: ${ODEA_POSTGRES_IMAGE:-postgres:17-alpine}
     restart: unless-stopped
     depends_on:
       bootstrap:

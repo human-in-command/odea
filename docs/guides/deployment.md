@@ -205,6 +205,18 @@ docker compose -f deploy/docker-compose.prod.yml up -d --build
 curl -fsS http://127.0.0.1:7820/healthz   # the port depends on the file
 ```
 
+## Installing without Docker Hub
+
+By default, `docker-compose.yml` pulls the Odea image from `ghcr.io`, MinIO from `cgr.dev`, and PostgreSQL from Docker Hub (`postgres:17-alpine`). The `bootstrap` (`docker-compose.yml`) and `minio-init` (`deploy/docker-compose.prod.yml`) services reuse the Odea image, so they do not pull from Docker Hub either.
+
+Where Docker Hub cannot be reached, set `ODEA_POSTGRES_IMAGE` in `.env` (next to the Compose file you use) to a reachable mirror of PostgreSQL 17, for example:
+
+```bash
+ODEA_POSTGRES_IMAGE=public.ecr.aws/docker/library/postgres:17-alpine
+```
+
+The one-off `docker run ... alpine:3.21` commands in [Backup and restore](#backup-and-restore) can likewise use any reachable image that provides `sh` and `tar` (for example `ghcr.io/human-in-command/odea:latest` with `--user 0:0 --entrypoint ""`, or an `alpine:3.21` mirror).
+
 ## Settings to check
 
 - `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.

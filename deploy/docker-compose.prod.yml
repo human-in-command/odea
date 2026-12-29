@@ -16,7 +16,7 @@ name: odea-prod
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: ${ODEA_POSTGRES_IMAGE:-postgres:17-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-agora}
@@ -34,12 +34,19 @@ services:
       start_period: 10s
 
   minio-init:
-    image: alpine:3.21
+    image: ${ODEA_GO_IMAGE:-odea-go:latest}
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    user: "0:0"
     restart: "no"
+    healthcheck:
+      disable: true
     volumes:
       - agora-minio:/minio-data
-    command:
+    entrypoint:
       - /bin/sh
+    command:
       - -eu
       - -c
       - |
