@@ -65,9 +65,13 @@ export function cityWorkShare(halfHours: number[] | null | undefined, nowMs: num
 }
 
 export const CITY_CONTEXT_CAP = 300_000;
+export const CITY_CUMULATIVE_SHARE = 10;
 const ASLEEP = 4, NOTE_ADDS = 14, LONG_NOTE = 16_000;
 
-export function cityContextShare(tokens: number | null | undefined) {
+export function cityContextShare(tokens: number | null | undefined, nature?: string | null) {
+  if (nature === 'cumulative') {
+    return tokens != null && Number.isFinite(tokens) && tokens > 0 ? CITY_CUMULATIVE_SHARE : 0;
+  }
   return Math.max(0, Math.min(100, (tokens || 0) / CITY_CONTEXT_CAP * 100));
 }
 
@@ -86,9 +90,9 @@ export function contextTokensAt(halfHours: (number | null)[] | null | undefined,
   return null;
 }
 
-export function cityContextAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number) {
+export function cityContextAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number, nature?: string | null) {
   const tokens = contextTokensAt(halfHours, nowMs, atMs);
-  return tokens === null ? null : cityContextShare(tokens);
+  return tokens === null ? null : cityContextShare(tokens, nature);
 }
 
 const CITY_WORKED_S = 300;
@@ -105,6 +109,7 @@ export function markThen(
   sessions: Array<{
     work_half_hours?: number[] | null;
     context_half_hours?: (number | null)[] | null;
+    metrics?: { nature?: string | null } | null;
     started_at?: string;
     __then?: unknown;
   }>,
@@ -114,7 +119,7 @@ export function markThen(
   for (const s of sessions) {
     if (atMs === null) { delete s.__then; continue; }
     const then = cityWorkAt(s.work_half_hours, nowMs, atMs);
-    s.__then = { ...then, context: cityContextAt(s.context_half_hours, nowMs, atMs), tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at!) >= atMs && !then.pct && !then.works };
+    s.__then = { ...then, context: cityContextAt(s.context_half_hours, nowMs, atMs, s.metrics?.nature), tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at!) >= atMs && !then.pct && !then.works };
   }
 }
 

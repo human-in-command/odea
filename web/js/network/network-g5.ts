@@ -104,8 +104,9 @@ const cityMeasures = (tallest: number) => rendered().circuit ? { maxHeight: tall
   : { maxHeight: CITY_HEIGHT };
 
 function circuitTower(s: NonNullable<GNode['sess']>) {
-  if (replayCut() !== null && s.__then) return circuitHeight(s.__then.tokens, false);
-  return circuitHeight(liveContextMetrics(s)?.context_used, isHibernatedSession(s) || s.state === 'hibernated');
+  if (replayCut() !== null && s.__then) return circuitHeight(s.__then.tokens, false, s.metrics?.nature);
+  const cm = liveContextMetrics(s);
+  return circuitHeight(cm?.context_used, isHibernatedSession(s) || s.state === 'hibernated', cm?.nature);
 }
 
 const widthOf = (threads: number) => rendered().circuit ? circuitRadius(threads) / G5.columnRadius : cityWidth(threads);
@@ -119,7 +120,8 @@ export function liftSessions() {
 
 function towerShare(s: SceneSession) {
   if (isHibernatedSession(s) || s.state === 'hibernated') return citySleepShare(s.handoff_note_chars);
-  return cityContextShare(liveContextMetrics(s)?.context_used);
+  const cm = liveContextMetrics(s);
+  return cityContextShare(cm?.context_used, cm?.nature);
 }
 
 function entryOf(n: { id: string; sess: SceneSession }) {

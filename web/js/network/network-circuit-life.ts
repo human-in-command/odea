@@ -2,7 +2,7 @@
 import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-pure.ts';
-import { BLOCK_HEIGHT, circuitHeight } from './network-circuit-size-pure.ts';
+import { BLOCK_HEIGHT, circuitHeight, isCumulativeContext } from './network-circuit-size-pure.ts';
 import { advanceOpening, bandFloor, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.ts';
 import { theHuman } from './network-city-rings.ts';
 import { CITY_PAUSE, outputRate } from './network-city-rise-pure.ts';
@@ -24,7 +24,8 @@ interface LifeState {
 interface LifeSession {
   session_id: number;
   agent_type?: string;
-  __then?: { tokens?: number };
+  metrics?: { context_used?: number | null; nature?: string | null } | null;
+  __then?: { tokens?: number | null };
 }
 interface LifeNode {
   id: string;
@@ -65,8 +66,11 @@ function lifeOf(g: LifeGraph): LifeState {
   return life;
 }
 
-const contextHeight = (s: LifeSession, replayed: boolean): number =>
-  circuitHeight(replayed && s.__then ? s.__then.tokens : liveContextMetrics(s as unknown as Parameters<typeof liveContextMetrics>[0])?.context_used, false);
+const contextReading = (s: LifeSession, replayed: boolean) => {
+  if (replayed && s.__then) return { tokens: s.__then.tokens, nature: s.metrics?.nature };
+  const cm = liveContextMetrics(s as unknown as Parameters<typeof liveContextMetrics>[0]);
+  return { tokens: cm?.context_used, nature: cm?.nature };
+};
 
 function signOf(v: { n: LifeNode }, then: number | null) {
   const s = v.n.sess, lifetime = cacheLifetimeMinutes(s.agent_type), works = !!v.n.__lit;
@@ -99,11 +103,13 @@ export function liveCircuit(
   life.reach = life.opening === null ? 1e5 : life.opening / 1.9 * farthest;
   const lift = columnHead(0).ts * 0.42;
   const flash = new V.THREE.Color(light ? CIRCUIT_FLASH.light : CIRCUIT_FLASH.dark), dimmer = light ? 0.35 : 1;
-  const towers: Array<{ x: number; z: number; r: number; h: number; color: LifeColor; level: string; dimmed: boolean; glass: boolean; band: number; way: number; white: number; flash: number }> = [];
+  const towers: Array<{ x: number; z: number; r: number; h: number; color: LifeColor; level: string; dimmed: boolean; glass: boolean; cumulative: boolean; band: number; way: number; white: number; flash: number }> = [];
   const glows: Array<{ x: number; y: number; z: number; size: number; flat: boolean; color: LifeColor; opacity: number }> = [];
   const motions = new Map<string, Motion>();
   for (const { v, shaft, sign, end } of stand) {
-    const s = v.n.sess, full = contextHeight(s, then !== null);
+    const s = v.n.sess, reading = contextReading(s, then !== null);
+    const full = circuitHeight(reading.tokens, false, reading.nature);
+    const cumulative = sign !== 'hibernated' && isCumulativeContext(reading.tokens, reading.nature);
     let m = life.motions.get(v.n.id);
     if (!m || quiet) m = settled(sign, full, BLOCK_HEIGHT);
     else {
@@ -117,7 +123,7 @@ export function liveCircuit(
     const color = colorOf(v, shaft), r = G5.columnRadius * shaft.w;
     const band = bandFloor(m, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, still });
     towers.push({ x: shaft.x, z: shaft.z, r, h, color, level: sessionLevelInfo(s as unknown as Parameters<typeof sessionLevelInfo>[0])?.key || 'basic', dimmed: !!v.dim,
-      glass: m.glass, band, way: m.way, white: m.white, flash: m.flash });
+      glass: m.glass, cumulative, band, way: m.way, white: m.white, flash: m.flash });
     const on = (m.sign === 'working' || m.sign === 'note') && !v.dim ? born : 0;
     const whiten = Math.max(m.white, m.flash);
     const tint = whiten > 0.02 ? color.clone().lerp(flash, whiten) : color;

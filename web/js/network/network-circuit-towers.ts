@@ -10,6 +10,7 @@ export interface CircuitTower {
   color: { r: number; g: number; b: number };
   dimmed: boolean;
   glass: boolean;
+  cumulative?: boolean;
   band: number;
   way: number;
   white: number;
@@ -96,23 +97,25 @@ function towerShape(T: TowerThree, level: string) {
 }
 
 const VERTEX = `attribute vec4 iPlace; attribute vec3 iColor; attribute vec4 iRun, iState; attribute float cap, hol;
-  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH;
-  void main(){ vC=iColor; vR=iRun; vS=iState; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=position.y*vH;
+  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying vec2 vPos; varying float vCap, vHol, vY, vH;
+  void main(){ vC=iColor; vR=iRun; vS=iState; vPos=position.xz; vCap=cap; vHol=hol; vN=normal; vH=iPlace.w; vY=position.y*vH;
     vec3 p=vec3(position.x*iPlace.z,vY,position.z*iPlace.z)+vec3(iPlace.x,0.0,iPlace.y); vV=cameraPosition-p;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.0); if(vH<0.05) gl_Position=vec4(2.0,2.0,2.0,1.0); }`;
 
 const HEAD = `uniform float uLight; uniform vec3 uPaper;
-  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying float vCap, vHol, vY, vH;
+  varying vec3 vC, vN, vV; varying vec4 vR, vS; varying vec2 vPos; varying float vCap, vHol, vY, vH;
   const float FL=${BLOCK_HEIGHT.toFixed(1)};
   float ln(float d, float w){ return 1.0-smoothstep(w-0.6,w+0.6,d); }
-  void main(){ vec3 n=normalize(vN), v=normalize(vV); bool roof=vCap>0.5; float up=vY/max(vH,0.01), fy=max(fwidth(vY),1e-4), face=abs(dot(n,v));
+  void main(){ vec3 n=normalize(vN), v=normalize(vV); bool roof=vCap>0.5, cumul=vS.y>0.5; float up=vY/max(vH,0.01), fy=max(fwidth(vY),1e-4), face=abs(dot(n,v));
     float shade=roof?1.0:0.42+0.58*max(0.0,dot(n,normalize(vec3(-0.80,0.0,0.60)))); shade*=roof?1.0:mix(0.62,1.0,smoothstep(0.62,0.98,vHol));
     float rim=roof?ln((vCap-1.0>0.0?(2.0-vCap)/max(fwidth(vCap),1e-5):99.0),1.2):0.0;
-    float foot=roof?0.0:ln(vY/fy,1.1), turn=roof?0.0:smoothstep(0.34,0.12,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
+    float ring=cumul&&roof?ln(abs(vCap-1.55)/max(fwidth(vCap),1e-5),1.1):0.0;
+    float hatch=cumul&&!roof?smoothstep(0.25,0.55,sin(6.0*atan(vPos.y,abs(vPos.x)+abs(vPos.y)>1e-4?vPos.x:1.0)+vY*0.9)):0.0;
+    float foot=roof?0.0:ln(vY/fy,1.1), turn=roof?0.0:smoothstep(0.34,0.12,face), y=vY/FL, count=max(1.0,ceil(vH/FL-0.01)), k=min(floor(y),count-1.0), joint=roof||cumul?0.0:ln(min(fract(y),1.0-fract(y))/max(fwidth(y),1e-5),0.8)*(1.0-smoothstep(0.12,0.4,fwidth(y))); if(vY<0.3||vH-vY<0.3) joint=0.0;
     vec3 white=vec3(1.0), col;`;
 
 const GLASS = `
-    float e=max(max(rim,foot),max(turn*0.9,roof?0.0:joint*0.22)), a=mix(uLight>0.5?0.13:0.10,uLight>0.5?0.95:0.85,e);
+    float e=max(max(max(rim,ring*0.85),foot),max(turn*0.9,roof?0.0:max(joint*0.22,hatch*0.28))), a=mix(uLight>0.5?0.13:0.10,uLight>0.5?0.95:0.85,e);
     vec3 line=uLight>0.5?mix(vC,vec3(0.25,0.28,0.33),0.35):mix(vC,white,0.35); col=mix(uLight>0.5?vC:vC*0.55,line,e);
     { float f=vS.x*0.92*(1.0-e); col=mix(col,uLight>0.5?mix(vC,white,0.72):white,f); a=mix(a,1.0,vS.x*0.8); }
     col=mix(col,uPaper,vS.z*0.80); a*=1.0-0.6*vS.z;`;
@@ -123,10 +126,11 @@ const SOLID = `
     float lev=vR.x, d=(vR.y>0.0?lev-y:y-lev), here=work*step(0.0,lev)*step(abs(k-floor(lev)),0.5)*(roof?0.0:1.0), trail=roof?0.0:exp(-max(0.0,d)*0.55)*step(0.0,d), ahead=d<0.0?1.0:0.0;
     lit*=1.0-0.24*ahead*(roof?0.0:1.0); lit=mix(lit,white,(uLight>0.5?0.22:0.30)*trail);
     col=mix(rest,lit,work); col*=1.0-(uLight>0.5?0.30:0.34)*joint;
+    col=mix(col,uLight>0.5?mix(col,uPaper,0.34):col*0.65,hatch*0.72);
     col=mix(col,white,here*(uLight>0.5?0.80:0.74)*(0.80+0.20*shade)); if(roof){ float t=work*step(count-1.0,floor(lev))*step(floor(lev),count-0.5); col=mix(col,white,t*(uLight>0.5?0.22:0.50)); }
     col=mix(col,white,(roof?0.0:1.0)*step(k,0.5)*vR.w*(uLight>0.5?0.75:0.8));
     col=mix(col,uLight>0.5?mix(vC,white,0.72):white,vS.x*0.92);
-    float e=max(rim,max(foot*(0.7+0.3*vR.w),turn*(uLight>0.5?0.75+0.25*vR.w*step(k,0.5):0.0))); vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45);
+    float e=max(max(rim,ring*0.85),max(foot*(0.7+0.3*vR.w),turn*(uLight>0.5?0.75+0.25*vR.w*step(k,0.5):0.0))); vec3 edge=uLight>0.5?vC*0.52:mix(vC,white,0.45);
     col=mix(col,edge,e*(uLight>0.5?0.9:0.55)*(uLight>0.5?1.0:max(0.45,work))); float a=1.0;
     col=mix(col,uPaper,vS.z*0.80);`;
 
@@ -180,4 +184,4 @@ function set(attribute: TowerAttribute, at: number, value: number) {
 
 function runOf(s: CircuitTower) { return [s.band, s.way, s.band > -9 ? 1 : 0, s.white]; }
 
-function stateOf(s: CircuitTower) { return [s.flash, 0, s.dimmed ? 1 : 0, 0]; }
+function stateOf(s: CircuitTower) { return [s.flash, s.cumulative ? 1 : 0, s.dimmed ? 1 : 0, 0]; }

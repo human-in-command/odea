@@ -605,3 +605,70 @@ test('wide Circuit view compacts dormant project plates without PLATE_MIN_PX or 
     readZoom();
   }
 });
+
+test('liveCircuit keeps cumulative-only sessions bounded and marks their tower state distinctly from fill and absent readings', async () => {
+  const { liveCircuit } = await load('network/network-circuit-life.ts');
+  const { BLOCK_HEIGHT, CUMULATIVE_HEIGHT } = await load('network/network-circuit-size-pure.ts');
+  const { circuitTowers, moveCircuitTowers } = await load('network/network-circuit-towers.ts');
+  scene();
+  graph.circuitLife = undefined;
+  const makeCol = (id, x, sess) => ({
+    v: { n: { id, x, y: 0, z: 0, sess, __lit: true }, grp: { position: { y: 0 } }, dim: false },
+    shaft: { w: 1, x, z: 0 },
+  });
+  const columns = [
+    makeCol('s:cumul', 0, { session_id: 1, state: 'working', metrics: { context_used: 950_000, nature: 'cumulative' } }),
+    makeCol('s:fill', 40, { session_id: 2, state: 'working', metrics: { context_used: 300_000, nature: 'fill' } }),
+    makeCol('s:absent', 80, { session_id: 3, state: 'working', metrics: null }),
+    makeCol('s:hib-cumul', 120, { session_id: 4, state: 'hibernated', hibernated: true, metrics: { context_used: 950_000, nature: 'cumulative' } }),
+  ];
+  const { towers } = liveCircuit(graph, columns, {
+    then: null,
+    still: true,
+    light: false,
+    V: { THREE: T },
+    unborn: new Set(),
+    colorOf: () => new T.Color('#4488cc'),
+  });
+  const byX = new Map(towers.map((t) => [t.x, t]));
+  assert.equal(byX.get(0).h, CUMULATIVE_HEIGHT);
+  assert.equal(byX.get(0).cumulative, true);
+  assert.equal(byX.get(40).h, 105);
+  assert.equal(byX.get(40).cumulative, false);
+  assert.equal(byX.get(80).h, BLOCK_HEIGHT);
+  assert.equal(byX.get(80).cumulative, false);
+  assert.equal(byX.get(120).h, BLOCK_HEIGHT);
+  assert.equal(byX.get(120).cumulative, false);
+
+  const towerThree = {
+    InstancedBufferGeometry: class {
+      constructor() { this.attributes = {}; this.instanceCount = 0; }
+      setAttribute(name, attr) { this.attributes[name] = attr; }
+      setIndex(idx) { this.index = idx; }
+    },
+    Float32BufferAttribute: class { constructor(arr, size) { this.array = arr; this.size = size; } },
+    InstancedBufferAttribute: class {
+      constructor(arr, size) { this.array = arr; this.size = size; this.needsUpdate = false; }
+      setUsage() {}
+    },
+    DynamicDrawUsage: 1,
+    Mesh: class { constructor(geometry, material) { this.geometry = geometry; this.material = material; } },
+    ShaderMaterial: class { constructor(opts) { Object.assign(this, opts); } },
+    Color: T.Color,
+    DoubleSide: 2,
+    FrontSide: 0,
+  };
+  for (const light of [false, true]) {
+    for (const glass of [false, true]) {
+      const items = [byX.get(0), byX.get(40)].map((t) => ({ ...t, color: { r: 0.2, g: 0.5, b: 0.8 }, glass }));
+      const mesh = circuitTowers(towerThree, items, { glass, light, paper: light ? '#f4f1ea' : '#0d0e10' });
+      assert.equal(mesh.geometry.attributes.iState.array[1], 1, `cumulative flag encoded (light=${light}, glass=${glass})`);
+      assert.equal(mesh.geometry.attributes.iState.array[5], 0, `fill flag encoded (light=${light}, glass=${glass})`);
+      const flipped = [{ ...items[0], cumulative: false }, { ...items[1], cumulative: true }];
+      moveCircuitTowers(mesh, flipped);
+      assert.equal(mesh.geometry.attributes.iState.array[1], 0);
+      assert.equal(mesh.geometry.attributes.iState.array[5], 1);
+    }
+  }
+  graph.circuitLife = undefined;
+});

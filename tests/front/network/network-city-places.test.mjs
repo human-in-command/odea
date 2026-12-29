@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { markThen, cityWorkAt, CITY_WIDTHS, cityWorkShare, families, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.ts';
+import { markThen, cityWorkAt, CITY_CUMULATIVE_SHARE, CITY_WIDTHS, cityWorkShare, families, seatCity, cityContextAt, cityContextShare, citySleepShare, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.ts';
 import { G5, projectRadius } from '../../../web/js/network/network-g5-pure.ts';
 
 let born = 0;
@@ -175,6 +175,11 @@ test('a column is as tall as the context of its session, the same for every mode
   assert.equal(cityContextShare(150_000), 50);
   assert.equal(cityContextShare(900_000), 100);
   assert.equal(cityContextShare(null), 0);
+  assert.equal(cityContextShare(900_000, 'fill'), 100);
+  assert.equal(cityContextShare(900_000, 'cumulative'), CITY_CUMULATIVE_SHARE);
+  assert.equal(cityContextShare(2_253_319, 'cumulative'), CITY_CUMULATIVE_SHARE);
+  assert.equal(cityContextShare(0, 'cumulative'), 0);
+  assert.equal(cityContextShare(null, 'cumulative'), 0);
 });
 
 test('a hibernated column is low, a little taller for a longer note', () => {
@@ -188,6 +193,7 @@ test('in the past a column has the last context known by then, none without the 
   assert.equal(cityContextAt(halfHours, now, now), 30);
   assert.equal(cityContextAt(halfHours, now, 9 * half + 5), 20);
   assert.equal(cityContextAt(halfHours, now, 8 * half + 5), 10);
+  assert.equal(cityContextAt(halfHours, now, now, 'cumulative'), CITY_CUMULATIVE_SHARE);
   assert.equal(cityContextAt(undefined, now, now), null);
 });
 

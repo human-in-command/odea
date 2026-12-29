@@ -53,7 +53,7 @@
         "source": "https://developers.openai.com/api/docs/guides/prompt-caching"
       },
       "auto_read": false,
-      "default_metric_nature": "cumulative",
+      "default_metric_nature": "fill",
       "accepted_efforts": ["low", "medium", "high", "xhigh"]
     },
     "cursor-agent": {

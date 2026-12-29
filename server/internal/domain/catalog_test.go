@@ -479,14 +479,17 @@ func TestCatalogQuotaReadIntervalAndToolMetadata(t *testing.T) {
 	if got := NormalizeMetricNature("", "cursor-agent"); got != MetricNatureCumulative {
 		t.Errorf("NormalizeMetricNature('', cursor-agent) = %q, want cumulative", got)
 	}
-	if got := NormalizeMetricNature("", "codex"); got != MetricNatureCumulative {
-		t.Errorf("NormalizeMetricNature('', codex) = %q, want cumulative", got)
+	if got := NormalizeMetricNature("", "codex"); got != MetricNatureFill {
+		t.Errorf("NormalizeMetricNature('', codex) = %q, want fill", got)
 	}
 	if got := NormalizeMetricNature("", "claude-code"); got != MetricNatureFill {
 		t.Errorf("NormalizeMetricNature('', claude-code) = %q, want fill", got)
 	}
-	if got := NormalizeMetricNature(" Fill ", "codex"); got != MetricNatureFill {
-		t.Errorf("NormalizeMetricNature( Fill , codex) = %q, want fill", got)
+	if got := NormalizeMetricNature(" Fill ", "cursor-agent"); got != MetricNatureFill {
+		t.Errorf("NormalizeMetricNature( Fill , cursor-agent) = %q, want fill", got)
+	}
+	if got := NormalizeMetricNature(" cumulative ", "codex"); got != MetricNatureCumulative {
+		t.Errorf("NormalizeMetricNature( cumulative , codex) = %q, want cumulative", got)
 	}
 
 	fsys := fstest.MapFS{

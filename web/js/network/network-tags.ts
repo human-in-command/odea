@@ -9,7 +9,8 @@ import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
 import { activitySession } from '../activity/activity.ts';
 import { sessionWorks, backgroundJob } from './network-session-state.ts';
-import { contextText, measureState } from '../sessions/sessions-pure.ts';
+import { contextText, contextTitle, measureState } from '../sessions/sessions-pure.ts';
+import { cumulativeContextLabel } from './network-texts-pure.ts';
 import { currentZone } from './network-zone.ts';
 import { detailSig, readCurves, readCurvesDay, tokensCurve } from './network-curves.ts';
 import { detailsSession } from './network-tips.ts';
@@ -386,13 +387,15 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
   } else if (!working && !emptyTime) {
     tokens = tokensPerHourText(act);
   }
+  const cumulTokens = em === 'cumul' ? cm?.context_used ?? '' : '';
   const circuitSig = `${state}|${doSessionName(s)}|${working}|${em}|${model}|${pm ? pm.titre : ''}|${machineName}|${account}`;
-  const sig = `${circuitSig}|${pct}|${age}|${tokens}|${seriesEntry ? seriesEntry.join(',') : ''}|${job}|${detailSig(s)}`;
+  const sig = `${circuitSig}|${pct}|${cumulTokens}|${age}|${tokens}|${seriesEntry ? seriesEntry.join(',') : ''}|${job}|${detailSig(s)}`;
   if (el.dataset.sig === sig) return;
   const applyBase = () => {
     el.classList.add('carte');
     el.classList.toggle('repos', !working);
     if (pct != null) el.dataset.pct = String(pct); else delete el.dataset.pct;
+    if (em === 'cumul') el.dataset.ctxNature = 'cumulative'; else delete el.dataset.ctxNature;
     el.style.setProperty('--compte', paletteScene().comptes[account] || paletteScene().comptes.autre);
   };
   if (rendered().circuit && !el.classList.contains('hovered') && el.dataset.sig && el.dataset.circuitSig === circuitSig) {
@@ -408,7 +411,8 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
     h('span', { class: 'gl-l1' },
       h('span', { class: `gl-st ${state}`, 'aria-hidden': 'true' }),
       h('span', { class: 'gl-name', text: doSessionName(s) }),
-      pct != null ? h('span', { class: 'gl-pct', text: `${pct} %`, title: tp('net.ctx_used_tip') }) : null,
+      pct != null ? h('span', { class: 'gl-pct', text: `${pct} %`, title: tp('net.ctx_used_tip') })
+        : em === 'cumul' ? h('span', { class: 'gl-cumul', text: tp('net.ctx_cumul_badge'), title: tp('net.ctx_cumul_tip'), 'aria-label': tp('net.ctx_cumul_tip') }) : null,
       tokensCurve(seriesEntry, curveTitle),
       job !== null ? h('span', { class: 'gl-job', text: job ? `⋯ ${job}` : '⋯',
         title: `${tp('act.thread_bg_job_agents', { agents: doSessionName(s) })} — ${tp('net.bg_job_tip')}` }) : null),
@@ -420,8 +424,8 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
         h('i', { style: `width:${Math.max(3, Math.min(100, pct))}%` }))
         // Cumulative token totals cannot yield %; show unmeasurable or error state instead.
         : em === 'echec' || em === 'cumul'
-          ? h('span', { class: `gl-jg ${em}`, title: contextText(cm),
-            text: em === 'cumul' ? tp('ss.ctx_unmeasurable') : contextText(cm) }) : null,
+          ? h('span', { class: `gl-jg ${em}`, title: em === 'cumul' ? tp('net.ctx_cumul_tip') : contextTitle(cm),
+            text: em === 'cumul' ? cumulativeContextLabel(cm) : contextText(cm) }) : null,
       pct != null && age ? h('span', { class: 'gl-age', text: `${pct} % · ${age}` }) : null),
     h('span', { class: 'gl-more' }, detailsSession(s))]);
 }

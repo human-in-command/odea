@@ -11,6 +11,9 @@ import { humanDrawnThreads, recentMin, relayedText, sessionDrawnThreads } from '
 import { humanLastMessageText, humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { noticeText, tn, tp } from '../i18n/i18n-pure.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
+import { measureState } from '../sessions/sessions-pure.ts';
+import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
+import { cumulativeContextDetail } from './network-texts-pure.ts';
 import { teamLabel, who } from '../threads/share-pure.ts';
 import { wakeupTip } from '../wakeups/wakeups-display-pure.ts';
 
@@ -140,6 +143,8 @@ export function showTipNode(n: SceneNode, inFinger = false) {
 export function detailsSession(s: NodeSession) {
   const view = agoView(s);
   const state = sessionState(s);
+  const cm = liveContextMetrics(s);
+  const isCumulative = measureState(cm) === 'cumul';
   return [
     h('div', { class: 'tt-ident', text: formatAgentAddress(s, { shortModel: false }) || [sessionAddress(s), toolLabel(s)].filter(Boolean).join(' · ') }),
     (s.liaisons || []).length ? h('div', { class: 'tt-ident',
@@ -147,6 +152,7 @@ export function detailsSession(s: NodeSession) {
     h('div', { class: 'tt-state' }, statePill(state),
       textPresence(s) ? ` · ${textPresence(s)}` : '',
       view && s.state !== 'ended' ? ` · ${view}` : ''),
+    isCumulative ? h('div', { class: 'tt-cumul', text: cumulativeContextDetail(cm), title: tp('net.ctx_cumul_tip') }) : null,
     // One state and its reason when a session cannot answer (#895).
     sessionAnswerLine(s.answer) ? h('div', { class: 'tt-ident', text: sessionAnswerLine(s.answer) }) : null,
     s.waiting ? h('div', { class: 'tt-waiting', text: s.waiting }) : null,
