@@ -406,6 +406,24 @@ These belong to functions whose screens are already gone ([#1789](https://github
 | `GET /api/v3/services/published` | published project services | HTTP API |
 | `PUT /api/v3/services/{service_id}/exposure` | published project services | HTTP API |
 
+## Document names waiting for 2.0
+
+These names belong to the document model ([#1906](https://github.com/human-in-command/odea/issues/1906)). They stay in use until 2.0.
+
+| Current name | Name to use | Since | Where |
+|---|---|---|---|
+| `/decks` | not yet available; keep using `/decks` | 0.1.0 | HTTP API route |
+| `/blocks` | not yet available; keep using `/blocks` | 0.1.0 | HTTP API route |
+| `deck_id` | not yet available; keep using `deck_id` | 0.1.0 | JSON field |
+| `round` | not yet available; keep using `round` | 0.1.0 | JSON field |
+| `deck` | `doc` | 0.1.0 | hidden command |
+| `block` | `doc` | 0.1.0 | hidden command |
+| `proposal` | none: change proposals go away, remarks do this work | 0.1.0 | hidden command |
+| `deposit` | `doc`; keep using `deposit --replaces` for a new version, `doc` has no equivalent yet | 0.1.0 | hidden command |
+| `documents` | `doc` | 0.1.0 | hidden command |
+| `document` | `doc` | 0.1.0 | hidden command |
+| second number of a deposited document | not yet available; keep using both numbers | 0.1.0 | `odea deposit` / `odea doc` |
+
 ## Keeping this page right
 
 When a command, option or value is added or renamed, check the grammar against this page: a French or doubled name without a row is a gap. This page is maintained by hand; no test checks it.
