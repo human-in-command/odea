@@ -103,10 +103,13 @@ func (r *ContentRepo) GetThreadDeckPolicy(ctx context.Context, threadID int64, n
 
 func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now time.Time) (contentports.DeckPolicyInfo, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var info contentports.DeckPolicyInfo
+	var (
+		info      contentports.DeckPolicyInfo
+		deckKeyID *string
+	)
 	err := q.QueryRow(ctx, `
 		SELECT
-			dk.id, dk.title, COALESCE(NULLIF(dk.audience, ''), 'human'), dk.archived_at, dk.owner_agent,
+			dk.id, dk.title, dk.content_key_id, COALESCE(NULLIF(dk.audience, ''), 'human'), dk.archived_at, dk.owner_agent,
 			t.id, t.state, t.scope, COALESCE(t.access, 'free'), COALESCE(t.team_visibility, 'team'),
 			t.owner_user_id, t.team_id, t.created_by,
 			EXISTS (
@@ -119,7 +122,7 @@ func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now t
 		JOIN threads t ON t.id = dk.thread_id
 		WHERE dk.id = $1
 	`, deckID, now).Scan(
-		&info.DeckID, &info.Title, &info.Audience, &info.ArchivedAt, &info.OwnerAgent,
+		&info.DeckID, &info.Title, &deckKeyID, &info.Audience, &info.ArchivedAt, &info.OwnerAgent,
 		&info.OriginThread.ID, &info.OriginThread.State, &info.OriginThread.Scope,
 		&info.OriginThread.Access, &info.OriginThread.TeamVisibility,
 		&info.OriginThread.OwnerUserID, &info.OriginThread.TeamID,
@@ -130,6 +133,9 @@ func (r *ContentRepo) GetDeckPolicyInfo(ctx context.Context, deckID int64, now t
 			return contentports.DeckPolicyInfo{}, domain.ErrNotFound
 		}
 		return contentports.DeckPolicyInfo{}, fmt.Errorf("get deck policy info %d: %w", deckID, err)
+	}
+	if info.Title, err = r.crypto.openText("decks", "title", info.OriginThread.ID, deckKeyID, info.Title); err != nil {
+		return contentports.DeckPolicyInfo{}, fmt.Errorf("decrypt deck %d policy title: %w", deckID, err)
 	}
 
 	rows, err := q.Query(ctx, `SELECT thread_id FROM deck_threads WHERE deck_id = $1 ORDER BY is_origin DESC, attached_at ASC`, deckID)

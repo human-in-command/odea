@@ -79,7 +79,10 @@ var forYouHistoryDecksBranchSQL = `
 	           'answered_round', d.answered_round,
 	           'read_answered_round', dr.answered_round,
 	           'thread_state', t.state,
-	           'filed', dr.filed_at IS NOT NULL
+	           'filed', dr.filed_at IS NOT NULL,
+	           'deck_thread_id', d.thread_id,
+	           'content_key_id', d.content_key_id,
+	           'has_question', d.question IS NOT NULL
 	       ) AS result_json
 	FROM decks d
 	JOIN LATERAL (

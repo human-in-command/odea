@@ -34,20 +34,32 @@ func (r *ContentRepo) LockBlockDeckAttachment(ctx context.Context, threadID, blo
 
 func (r *ContentRepo) LoadBlockForMove(ctx context.Context, blockID int64) (contentports.BlockMoveTarget, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	var out contentports.BlockMoveTarget
+	var (
+		out      contentports.BlockMoveTarget
+		threadID int64
+		keyID    *string
+	)
 	err := q.QueryRow(ctx, `
 		SELECT b.type, b.version, b.archived_at, d.archived_at,
-		       b.content, b.attachment_id, b.caption, b.status
+		       b.content, b.attachment_id, b.caption, b.status,
+		       b.thread_id, b.content_key_id
 		FROM blocks b
 		JOIN decks d ON d.id = b.deck_id
 		WHERE b.id = $1
 		FOR UPDATE OF b
-	`, blockID).Scan(&out.BlkType, &out.BlkVer, &out.BlkArchived, &out.DeckArchived, &out.BlkContent, &out.BlkAttID, &out.BlkCaption, &out.BlkStatus)
+	`, blockID).Scan(&out.BlkType, &out.BlkVer, &out.BlkArchived, &out.DeckArchived,
+		&out.BlkContent, &out.BlkAttID, &out.BlkCaption, &out.BlkStatus, &threadID, &keyID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return out, domain.ErrNotFound
 		}
 		return out, fmt.Errorf("load block for move: %w", err)
+	}
+	if out.BlkContent, err = r.crypto.openOptText("blocks", "content", threadID, keyID, out.BlkContent); err != nil {
+		return out, fmt.Errorf("decrypt block %d content for move: %w", blockID, err)
+	}
+	if out.BlkCaption, err = r.crypto.openOptText("blocks", "caption", threadID, keyID, out.BlkCaption); err != nil {
+		return out, fmt.Errorf("decrypt block %d caption for move: %w", blockID, err)
 	}
 	return out, nil
 }
@@ -97,11 +109,22 @@ func (r *ContentRepo) BumpMovedBlockVersion(ctx context.Context, blockID int64, 
 
 func (r *ContentRepo) InsertMoveBlockVersion(ctx context.Context, blockID int64, version int, content *string, attID *int64, caption *string, position int, status *string, agentID int64, sessionID *int64, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
+	threadID, round, err := loadBlockThreadAndRound(ctx, q, blockID)
+	if err != nil {
+		return err
+	}
+	verContent, vk1, err := r.crypto.sealOptText("block_versions", "content", threadID, content)
+	if err != nil {
+		return fmt.Errorf("seal move block version content: %w", err)
+	}
+	verCaption, vk2, err := r.crypto.sealOptText("block_versions", "caption", threadID, caption)
+	if err != nil {
+		return fmt.Errorf("seal move block version caption: %w", err)
+	}
 	if _, err := q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, by_agent, by_session, at, round)
-		VALUES ($1, $2, 'move', $3, $4, $5, $6, FALSE, $7, $8, $9, $10,
-			(SELECT d.round FROM blocks b JOIN decks d ON d.id = b.deck_id WHERE b.id = $1))
-	`, blockID, version, content, attID, caption, position, status, agentID, sessionID, now); err != nil {
+		INSERT INTO block_versions (block_id, version, operation, content, attachment_id, caption, position, archived, status, by_agent, by_session, at, round, content_key_id)
+		VALUES ($1, $2, 'move', $3, $4, $5, $6, FALSE, $7, $8, $9, $10, $11, $12)
+	`, blockID, version, verContent, attID, verCaption, position, status, agentID, sessionID, now, round, firstKeyID(vk1, vk2)); err != nil {
 		return fmt.Errorf("insert move block version: %w", err)
 	}
 	return nil

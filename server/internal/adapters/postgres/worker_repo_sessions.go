@@ -273,7 +273,7 @@ func (r *WorkerRepo) DoneSessionChain(ctx context.Context, sessionID int64) ([]d
 func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time) ([]workerports.PendingFiling, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT dr.user_id, u.display_name, d.id, d.title, d.audience,
+		SELECT dr.user_id, u.display_name, d.id, d.title, d.content_key_id, d.audience,
 		       d.created_session, d.thread_id, t.subject, t.content_key_id, t.state,
 		       dr.filed_at, COALESCE(dr.filed_comment, '')
 		FROM deck_reads dr
@@ -294,10 +294,11 @@ func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time
 	for rows.Next() {
 		var (
 			f           workerports.PendingFiling
+			deckKeyID   *string
 			threadKeyID *string
 		)
 		if err := rows.Scan(
-			&f.UserID, &f.UserName, &f.DeckID, &f.DeckTitle, &f.DeckAudience,
+			&f.UserID, &f.UserName, &f.DeckID, &f.DeckTitle, &deckKeyID, &f.DeckAudience,
 			&f.CreatedSession, &f.ThreadID, &f.ThreadSubject, &threadKeyID, &f.ThreadState,
 			&f.FiledAt, &f.FiledComment,
 		); err != nil {
@@ -305,6 +306,9 @@ func (r *WorkerRepo) ListPendingFilings(ctx context.Context, olderThan time.Time
 		}
 		if f.ThreadSubject, err = r.crypto.readThreadText(f.ThreadID, "subject", threadKeyID, f.ThreadSubject); err != nil {
 			return nil, fmt.Errorf("open thread %d subject: %w", f.ThreadID, err)
+		}
+		if f.DeckTitle, err = r.crypto.openText("decks", "title", f.ThreadID, deckKeyID, f.DeckTitle); err != nil {
+			return nil, fmt.Errorf("decrypt pending filing deck %d title: %w", f.DeckID, err)
 		}
 		out = append(out, f)
 	}

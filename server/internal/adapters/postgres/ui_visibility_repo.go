@@ -184,6 +184,8 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		SELECT 'thread' AS kind,
 		       t.id AS id,
 		       t.id AS thread_id,
+		       0::bigint AS content_thread_id,
+		       NULL::text AS content_key_id,
 		       t.subject AS title,
 		       '' AS thread_title,
 		       t.content_key_id AS thread_key_id,
@@ -199,6 +201,8 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		SELECT 'msg' AS kind,
 		       m.id AS id,
 		       m.thread_id AS thread_id,
+		       0::bigint AS content_thread_id,
+		       NULL::text AS content_key_id,
 		       '' AS title,
 		       t.subject AS thread_title,
 		       t.content_key_id AS thread_key_id,
@@ -219,6 +223,8 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		SELECT 'doc' AS kind,
 		       d.id AS id,
 		       d.thread_id AS thread_id,
+		       d.thread_id AS content_thread_id,
+		       d.content_key_id AS content_key_id,
 		       d.title AS title,
 		       t.subject AS thread_title,
 		       t.content_key_id AS thread_key_id,
@@ -235,6 +241,8 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		SELECT CASE WHEN dt.is_origin THEN 'deck_origin' ELSE 'deck' END AS kind,
 		       dk.id AS id,
 		       dt.thread_id AS thread_id,
+		       dk.thread_id AS content_thread_id,
+		       dk.content_key_id AS content_key_id,
 		       dk.title AS title,
 		       t.subject AS thread_title,
 		       t.content_key_id AS thread_key_id,
@@ -255,24 +263,9 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 	defer rows.Close()
 	var out []uiports.UITextRefRow
 	for rows.Next() {
-		var (
-			row         uiports.UITextRefRow
-			threadKeyID *string
-		)
-		if err := rows.Scan(
-			&row.Kind, &row.ID, &row.ThreadID, &row.Title, &row.ThreadTitle, &threadKeyID,
-			&row.AuthorName, &row.AgentType, &row.OwnerUserID, &row.OwnerDisplayName, &row.CreatedAt,
-		); err != nil {
-			return nil, fmt.Errorf("scan text ref: %w", err)
-		}
-		if row.Kind == "thread" {
-			if row.Title, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.Title); err != nil {
-				return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
-			}
-		} else {
-			if row.ThreadTitle, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.ThreadTitle); err != nil {
-				return nil, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
-			}
+		row, err := r.scanTextRefRow(rows)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, row)
 	}
@@ -280,4 +273,40 @@ func (r *UIRepo) ResolveTextRefs(ctx context.Context, viewerUserID int64, t uipo
 		return nil, fmt.Errorf("iterate text refs: %w", err)
 	}
 	return out, nil
+}
+
+func (r *UIRepo) scanTextRefRow(rows pgx.Rows) (uiports.UITextRefRow, error) {
+	var (
+		row             uiports.UITextRefRow
+		contentThreadID int64
+		contentKeyID    *string
+		threadKeyID     *string
+	)
+	if err := rows.Scan(
+		&row.Kind, &row.ID, &row.ThreadID, &contentThreadID, &contentKeyID, &row.Title, &row.ThreadTitle, &threadKeyID,
+		&row.AuthorName, &row.AgentType, &row.OwnerUserID, &row.OwnerDisplayName, &row.CreatedAt,
+	); err != nil {
+		return uiports.UITextRefRow{}, fmt.Errorf("scan text ref: %w", err)
+	}
+	var err error
+	if row.Kind == "thread" {
+		if row.Title, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.Title); err != nil {
+			return uiports.UITextRefRow{}, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+		}
+		return row, nil
+	}
+	if row.ThreadTitle, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.ThreadTitle); err != nil {
+		return uiports.UITextRefRow{}, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+	}
+	switch row.Kind {
+	case "doc":
+		if row.Title, err = r.crypto.openText("documents", "title", contentThreadID, contentKeyID, row.Title); err != nil {
+			return uiports.UITextRefRow{}, fmt.Errorf("decrypt document %d ref title: %w", row.ID, err)
+		}
+	case "deck", "deck_origin":
+		if row.Title, err = r.crypto.openText("decks", "title", contentThreadID, contentKeyID, row.Title); err != nil {
+			return uiports.UITextRefRow{}, fmt.Errorf("decrypt deck %d ref title: %w", row.ID, err)
+		}
+	}
+	return row, nil
 }

@@ -60,7 +60,7 @@ func encryptedMatchesBatchSQL(branches string, n int) string {
 	return fmt.Sprintf(`
 		WITH searched AS (%s)
 		SELECT f.kind, f.id, f.sub_id, f.sub_pos, f.thread_id, f.content_thread_id, f.subject, f.thread_key_id,
-		       f.at, f.last_activity_at, f.author, f.title, f.deck_state, f.row_key_id, f.field1, f.field2, f.field3
+		       f.at, f.last_activity_at, f.author, f.title, f.deck_key_id, f.deck_state, f.row_key_id, f.field1, f.field2, f.field3
 		FROM (%s) f
 		WHERE ($%d::timestamptz IS NULL OR (f.at, f.kind COLLATE "C", f.id) < ($%d::timestamptz, $%d::text COLLATE "C", $%d::bigint))
 		  AND ($%d::timestamptz IS NULL OR (f.at, f.kind COLLATE "C", f.id, -f.sub_pos::bigint, -f.sub_id) < ($%d::timestamptz, $%d::text COLLATE "C", $%d::bigint, $%d::bigint, $%d::bigint))
@@ -154,7 +154,7 @@ func plainDocumentExcludeSQL(scope domain.MemorySearchScope, plainMatch string) 
 		return ""
 	}
 	return `
-		  AND NOT (to_tsvector('agora_search', dk.title) @@ ` + plainMatch + `)
+		  AND NOT (dk.content_key_id IS NULL AND to_tsvector('agora_search', dk.title) @@ ` + plainMatch + `)
 		  AND NOT EXISTS (
 			  SELECT 1 FROM blocks pb
 			  WHERE pb.deck_id = dk.id AND pb.archived_at IS NULL
@@ -166,7 +166,7 @@ func encryptedJoinableBatchSQL(branches string, n int) string {
 	return fmt.Sprintf(`
 		WITH searched AS (%s)
 		SELECT f.kind, f.id, f.sub_id, f.sub_pos, f.thread_id, f.content_thread_id, f.subject, f.thread_key_id,
-		       f.at, f.last_activity_at, f.author, f.title, f.deck_state, f.row_key_id, f.field1, f.field2, f.field3
+		       f.at, f.last_activity_at, f.author, f.title, f.deck_key_id, f.deck_state, f.row_key_id, f.field1, f.field2, f.field3
 		FROM (%s) f
 		WHERE $%d::timestamptz IS NULL
 		   OR (f.at, f.kind COLLATE "C", f.id, f.thread_id, -f.sub_pos::bigint, -f.sub_id) < ($%d::timestamptz, $%d::text COLLATE "C", $%d::bigint, $%d::bigint, $%d::bigint, $%d::bigint)
@@ -266,7 +266,7 @@ func queryEncryptedCandidates(ctx context.Context, q Querier, sql string, args .
 		err := row.Scan(
 			&c.kind, &c.id, &c.subID, &c.subPos, &c.threadID, &c.contentThreadID,
 			&c.threadSubject, &c.threadKeyID, &c.at, &c.lastActivityAt, &c.author,
-			&c.title, &c.deckState, &c.rowKeyID, &c.field1, &c.field2, &c.field3,
+			&c.title, &c.deckKeyID, &c.deckState, &c.rowKeyID, &c.field1, &c.field2, &c.field3,
 		)
 		return c, err
 	})

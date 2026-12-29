@@ -87,7 +87,7 @@ func memorySearchThreadsSQL(match string) string {
 	return `
 	SELECT 'thread'::text AS kind, t.id, s.thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', t.last_activity_at) AS at, t.created_by AS author,
-	       ''::text AS title,
+	       ''::text AS title, 0::bigint AS deck_thread_id, NULL::text AS deck_key_id,
 	       concat_ws(' — ', NULLIF(t.goal, ''), NULLIF(t.conclusion, ''), t.subject) AS body,
 	       ''::text AS deck_state
 	FROM searched s
@@ -101,7 +101,7 @@ func memorySearchMessagesSQL(match string) string {
 	return `
 	SELECT 'message'::text AS kind, m.id, s.thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', m.created_at) AS at, m.author_agent AS author,
-	       ''::text AS title,
+	       ''::text AS title, 0::bigint AS deck_thread_id, NULL::text AS deck_key_id,
 	       concat_ws(' — ', NULLIF(m.summary, ''), m.content) AS body,
 	       ''::text AS deck_state
 	FROM searched s
@@ -120,7 +120,7 @@ func memorySearchDocumentsSQL(match, links string) string {
 	       date_trunc('milliseconds', COALESCE(
 	           (SELECT max(b.updated_at) FROM blocks b WHERE b.deck_id = dk.id AND b.archived_at IS NULL),
 	           dk.created_at)) AS at,
-	       dk.owner_agent AS author, dk.title,
+	       dk.owner_agent AS author, dk.title, dk.thread_id AS deck_thread_id, dk.content_key_id AS deck_key_id,
 	       COALESCE(hit.body, '') AS body, dk.state AS deck_state
 	FROM (` + links + `) link
 	JOIN decks dk ON dk.id = link.deck_id AND dk.archived_at IS NULL
@@ -130,7 +130,7 @@ func memorySearchDocumentsSQL(match, links string) string {
 		WHERE b.archived_at IS NULL AND b.content_key_id IS NULL AND b.search_vector @@ ` + match + `
 		ORDER BY b.deck_id, b.position, b.id
 	) hit ON hit.deck_id = dk.id
-	WHERE (hit.deck_id IS NOT NULL OR to_tsvector('agora_search', dk.title) @@ ` + match + `)
+	WHERE (hit.deck_id IS NOT NULL OR (dk.content_key_id IS NULL AND to_tsvector('agora_search', dk.title) @@ ` + match + `))
 	  AND (NOT $5::boolean OR dk.created_session = ANY($6::bigint[]))`
 }
 
@@ -184,7 +184,7 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	args = append(args, beforeAt, beforeKind, beforeID, query.Limit)
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, fmt.Sprintf(`
 		WITH searched AS (%s)
-		SELECT f.kind, f.id, f.thread_id, f.subject, f.thread_key_id, f.at, COALESCE(f.author, 0), f.title, f.body, f.deck_state
+		SELECT f.kind, f.id, f.thread_id, f.subject, f.thread_key_id, f.at, COALESCE(f.author, 0), f.title, f.deck_thread_id, f.deck_key_id, f.body, f.deck_state
 		FROM (%s) f
 		WHERE $%d::timestamptz IS NULL
 		   OR (f.at, f.kind COLLATE "C", f.id) < ($%d::timestamptz, $%d::text COLLATE "C", $%d::bigint)
@@ -194,10 +194,14 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 		return nil, fmt.Errorf("search memory: %w", err)
 	}
 	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryMatch, error) {
-		var m domain.MemoryMatch
-		var threadKeyID *string
+		var (
+			m            domain.MemoryMatch
+			threadKeyID  *string
+			deckThreadID int64
+			deckKeyID    *string
+		)
 		if err := row.Scan(&m.Kind, &m.ID, &m.ThreadID, &m.ThreadSubject, &threadKeyID, &m.At, &m.AuthorAgentID,
-			&m.Title, &m.Text, &m.DeckState); err != nil {
+			&m.Title, &deckThreadID, &deckKeyID, &m.Text, &m.DeckState); err != nil {
 			return m, err
 		}
 		subject, err := domain.ReadStoredContent(r.secretKeys, domain.ThreadContentScope("threads", "subject", m.ThreadID), threadKeyID, m.ThreadSubject)
@@ -205,6 +209,13 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 			return m, err
 		}
 		m.ThreadSubject = subject
+		if m.Kind == domain.MemoryResultKindDocument && deckKeyID != nil {
+			title, err := domain.ReadStoredContent(r.secretKeys, domain.ThreadContentScope("decks", "title", deckThreadID), deckKeyID, m.Title)
+			if err != nil {
+				return m, err
+			}
+			m.Title = title
+		}
 		return m, nil
 	})
 	if err != nil {

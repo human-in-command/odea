@@ -18,8 +18,9 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	blockRows, err := q.Query(ctx, `
-		SELECT b.id, b.deck_id, b.type, b.content, b.status, b.panel_id,
-		       b.choices, dk.nature, dk.choice, b.caption, b.attachment_id, b.updated_by, b.updated_at, COALESCE(ua.agent_type, '')
+		SELECT b.id, b.deck_id, b.thread_id, b.type, b.content, b.status, b.panel_id,
+		       b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id,
+		       b.caption, b.attachment_id, b.updated_by, b.updated_at, COALESCE(ua.agent_type, '')
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		LEFT JOIN agents ua ON ua.id = b.updated_by
@@ -29,7 +30,7 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 	if err != nil {
 		return nil, fmt.Errorf("list deck turn blocks: %w", err)
 	}
-	blockIndex, err := scanDeckTurnBlocks(blockRows, out)
+	blockIndex, err := r.scanDeckTurnBlocks(blockRows, out)
 	blockRows.Close()
 	if err != nil {
 		return nil, err
@@ -58,18 +59,20 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 
 // scanDeckTurnBlocks appends each live block to its deck in out and returns the position of
 // every block by its ID, so its remarks can be attached.
-func scanDeckTurnBlocks(rows pgx.Rows, out map[int64]domain.Deck) (map[int64]int, error) {
+func (r *ContentRepo) scanDeckTurnBlocks(rows pgx.Rows, out map[int64]domain.Deck) (map[int64]int, error) {
 	index := map[int64]int{}
 	for rows.Next() {
 		var b domain.Block
-		var choices, deckChoices []byte
-		var deckNature string
-		if err := rows.Scan(&b.ID, &b.DeckID, &b.Type, &b.Content, &b.Status, &b.PanelID,
-			&choices, &deckNature, &deckChoices, &b.Caption, &b.AttachmentID, &b.UpdatedBy, &b.UpdatedAt, &b.UpdatedByActor.AgentType); err != nil {
+		var own blockChoiceColumns
+		if err := rows.Scan(&b.ID, &b.DeckID, &b.ThreadID, &b.Type, &b.Content, &b.Status, &b.PanelID,
+			&own.choices, &own.blockKeyID, &own.deckNature, &own.deckChoices, &own.deckThreadID, &own.deckKeyID,
+			&b.Caption, &b.AttachmentID, &b.UpdatedBy, &b.UpdatedAt, &b.UpdatedByActor.AgentType); err != nil {
 			return nil, fmt.Errorf("scan deck turn block: %w", err)
 		}
-		cols := blockChoiceColumns{choices: choices, deckNature: deckNature, deckChoices: deckChoices}
-		b.Choices = cols.resolve(b)
+		if err := r.decryptScannedBlock(&b, &own); err != nil {
+			return nil, fmt.Errorf("decrypt deck turn block %d: %w", b.ID, err)
+		}
+		b.Choices = own.resolve(b)
 		dk := out[b.DeckID]
 		dk.ID = b.DeckID
 		dk.Blocks = append(dk.Blocks, b)

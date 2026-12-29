@@ -19,14 +19,18 @@ func (r *ContentRepo) CreateDocument(ctx context.Context, doc domain.Document, p
 	if audience == "" {
 		audience = "human"
 	}
+	deckTitle, deckKeyID, err := r.crypto.sealText("decks", "title", doc.ThreadID, doc.Title)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal backing deck title: %w", err)
+	}
 	var deckID int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO decks (
 			thread_id, title, owner_agent, created_session, created_at,
-			nature, audience, state, round, ready_at, ready_by, ready_session
-		) VALUES ($1, $2, $3, $4, $5, 'read', $6, 'ready', 1, $5, $3, $4)
+			nature, audience, state, round, ready_at, ready_by, ready_session, content_key_id
+		) VALUES ($1, $2, $3, $4, $5, 'read', $6, 'ready', 1, $5, $3, $4, $7)
 		RETURNING id
-	`, doc.ThreadID, doc.Title, doc.CreatedBy, doc.CreatedSession, now, audience).Scan(&deckID)
+	`, doc.ThreadID, deckTitle, doc.CreatedBy, doc.CreatedSession, now, audience, deckKeyID).Scan(&deckID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("create backing deck for document: %w", err)
 	}
@@ -36,33 +40,50 @@ func (r *ContentRepo) CreateDocument(ctx context.Context, doc domain.Document, p
 		}
 	}
 
+	sb, err := r.crypto.sealBlock(ctx, q, doc.ThreadID, &doc.Content, nil, []byte("[]"))
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal backing block for document: %w", err)
+	}
 	var blockID int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO blocks (
 			deck_id, thread_id, position, round, type, content, version,
 			created_by, created_session, created_at,
-			owner_agent, updated_by, updated_session, updated_at, choices, beside
-		) VALUES ($1, $2, 1, 1, 'text', $3, 1, $4, $5, $6, $4, $4, $5, $6, '[]', FALSE)
+			owner_agent, updated_by, updated_session, updated_at, choices, beside,
+			content_key_id, search_marks
+		) VALUES ($1, $2, 1, 1, 'text', $3, 1, $4, $5, $6, $4, $4, $5, $6, $7, FALSE, $8, $9)
 		RETURNING id
-	`, deckID, doc.ThreadID, doc.Content, doc.CreatedBy, doc.CreatedSession, now).Scan(&blockID)
+	`, deckID, doc.ThreadID, sb.content, doc.CreatedBy, doc.CreatedSession, now, sb.choices, sb.keyID, sb.marks).Scan(&blockID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("create backing block for document: %w", err)
 	}
 
+	sv, err := r.crypto.sealBlockVersion(doc.ThreadID, &doc.Content, nil)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal initial document block version: %w", err)
+	}
 	_, err = q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, round, operation, content, position, archived, by_agent, by_session, at)
-		VALUES ($1, 1, 1, 'add', $2, 1, FALSE, $3, $4, $5)
-	`, blockID, doc.Content, doc.CreatedBy, doc.CreatedSession, now)
+		INSERT INTO block_versions (block_id, version, round, operation, content, position, archived, by_agent, by_session, at, content_key_id)
+		VALUES ($1, 1, 1, 'add', $2, 1, FALSE, $3, $4, $5, $6)
+	`, blockID, sv.content, doc.CreatedBy, doc.CreatedSession, now, sv.keyID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("create initial document block version: %w", err)
 	}
 
+	docTitle, docTitleKeyID, err := r.crypto.sealText("documents", "title", doc.ThreadID, doc.Title)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal document title: %w", err)
+	}
+	docContent, docContentKeyID, err := r.crypto.sealText("documents", "content", doc.ThreadID, doc.Content)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal document content: %w", err)
+	}
 	var docID int64
 	err = q.QueryRow(ctx, `
-		INSERT INTO documents (thread_id, deck_id, title, content, created_by, created_session, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO documents (thread_id, deck_id, title, content, created_by, created_session, created_at, content_key_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id
-	`, doc.ThreadID, deckID, doc.Title, doc.Content, doc.CreatedBy, doc.CreatedSession, now).Scan(&docID)
+	`, doc.ThreadID, deckID, docTitle, docContent, doc.CreatedBy, doc.CreatedSession, now, firstKeyID(docTitleKeyID, docContentKeyID)).Scan(&docID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("insert document: %w", err)
 	}
@@ -74,6 +95,11 @@ func (r *ContentRepo) GetDocument(ctx context.Context, threadID, docID int64) (d
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		out         domain.Document
+		docContent  string
+		docKeyID    *string
+		fbContent   *string
+		fbThreadID  *int64
+		fbKeyID     *string
 		pinnedBy    *string
 		archivedBy  *string
 		audience    *string
@@ -83,24 +109,32 @@ func (r *ContentRepo) GetDocument(ctx context.Context, threadID, docID int64) (d
 	)
 	err := q.QueryRow(ctx, `
 		SELECT
-			d.id, d.thread_id, d.deck_id, d.title,
-			COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
+			d.id, d.thread_id, d.deck_id, d.title, d.content, d.content_key_id,
+			fb.content, fb.thread_id, fb.content_key_id,
 			d.created_by, d.created_session, d.created_at, dt.attached_at, d.archived_at, d.archived_by,
 			dk.audience,
 			dt.pinned_at,
 			dt.pinned_by,
-			COALESCE((SELECT b.version FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), 1),
+			COALESCE(fb.version, 1),
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
 		FROM documents d
 		LEFT JOIN decks dk ON dk.id = d.deck_id
 		LEFT JOIN deck_threads dt ON dt.deck_id = d.deck_id AND dt.thread_id = $1
+		LEFT JOIN LATERAL (
+			SELECT b.content, b.thread_id, b.content_key_id, b.version
+			FROM blocks b
+			WHERE b.deck_id = d.deck_id
+			ORDER BY b.position ASC
+			LIMIT 1
+		) fb ON d.deck_id IS NOT NULL
 		JOIN agents a ON a.id = d.created_by
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = d.created_session
 		WHERE (d.thread_id = $1 OR dt.thread_id = $1) AND d.id = $2
 	`, threadID, docID).Scan(
-		&out.ID, &out.ThreadID, &out.DeckID, &out.Title, &out.Content,
+		&out.ID, &out.ThreadID, &out.DeckID, &out.Title, &docContent, &docKeyID,
+		&fbContent, &fbThreadID, &fbKeyID,
 		&out.CreatedBy, &out.CreatedSession, &out.CreatedAt, &out.AttachedAt, &out.ArchivedAt, &archivedBy,
 		&audience, &out.PinnedAt, &pinnedBy,
 		&version,
@@ -112,6 +146,12 @@ func (r *ContentRepo) GetDocument(ctx context.Context, threadID, docID int64) (d
 			return domain.Document{}, domain.ErrNotFound
 		}
 		return domain.Document{}, fmt.Errorf("get document (%d, %d): %w", threadID, docID, err)
+	}
+	if out.Title, err = r.crypto.openText("documents", "title", out.ThreadID, docKeyID, out.Title); err != nil {
+		return domain.Document{}, fmt.Errorf("decrypt document %d title: %w", docID, err)
+	}
+	if out.Content, err = r.crypto.decryptDocumentBody(out.ThreadID, docContent, docKeyID, fbContent, fbThreadID, fbKeyID); err != nil {
+		return domain.Document{}, fmt.Errorf("decrypt document %d content: %w", docID, err)
 	}
 	out.Author.AgentID = out.CreatedBy
 	out.Author.SessionID = out.CreatedSession
@@ -156,11 +196,11 @@ func (r *ContentRepo) listDocuments(ctx context.Context, threadID int64, include
 	if limit <= 0 {
 		limit = apiv3.PageLimitDefault
 	}
-	contentExpr, versionExpr, blockJoin := "''", "1", ""
+	contentExpr, versionExpr, blockJoin := "'', NULL::text, NULL::bigint, NULL::text", "1", ""
 	if withContent {
-		contentExpr, versionExpr = "COALESCE(fb.content, d.content)", "COALESCE(fb.version, 1)"
+		contentExpr, versionExpr = "d.content, fb.content, fb.thread_id, fb.content_key_id", "COALESCE(fb.version, 1)"
 		blockJoin = `LEFT JOIN LATERAL (
-			SELECT b.content, b.version
+			SELECT b.content, b.thread_id, b.content_key_id, b.version
 			FROM blocks b
 			WHERE b.deck_id = d.deck_id
 			ORDER BY b.position ASC
@@ -169,7 +209,7 @@ func (r *ContentRepo) listDocuments(ctx context.Context, threadID int64, include
 	}
 	rows, err := q.Query(ctx, `
 		SELECT
-			d.id, d.thread_id, d.deck_id, d.title,
+			d.id, d.thread_id, d.deck_id, d.title, d.content_key_id,
 			`+contentExpr+`,
 			d.created_by, d.created_session, d.created_at, dt.attached_at, d.archived_at, d.archived_by,
 			dk.audience,
@@ -197,52 +237,75 @@ func (r *ContentRepo) listDocuments(ctx context.Context, threadID int64, include
 
 	var out []domain.Document
 	for rows.Next() {
-		var (
-			d           domain.Document
-			pinnedBy    *string
-			archivedBy  *string
-			audience    *string
-			sessionCode *string
-			sessionRole *string
-			version     *int
-		)
-		if err := rows.Scan(
-			&d.ID, &d.ThreadID, &d.DeckID, &d.Title, &d.Content,
-			&d.CreatedBy, &d.CreatedSession, &d.CreatedAt, &d.AttachedAt, &d.ArchivedAt, &archivedBy,
-			&audience, &d.PinnedAt, &pinnedBy,
-			&version,
-			&d.Author.Name, &d.Author.Machine, &d.Author.AgentType, &d.Author.Repo,
-			&sessionCode, &sessionRole,
-		); err != nil {
-			return nil, fmt.Errorf("scan document: %w", err)
-		}
-		d.Author.AgentID = d.CreatedBy
-		d.Author.SessionID = d.CreatedSession
-		if sessionCode != nil {
-			d.Author.SessionCode = *sessionCode
-		}
-		if sessionRole != nil {
-			d.Author.SessionRole = *sessionRole
-		}
-		if audience != nil {
-			d.Audience = *audience
-		} else {
-			d.Audience = "human"
-		}
-		if pinnedBy != nil {
-			d.PinnedBy = *pinnedBy
-		}
-		if archivedBy != nil {
-			d.ArchivedBy = *archivedBy
-		}
-		if version != nil && *version > 0 {
-			d.Version = *version
-		} else {
-			d.Version = 1
+		d, err := r.scanDocumentListRow(rows, withContent)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+func (r *ContentRepo) scanDocumentListRow(rows pgx.Rows, withContent bool) (domain.Document, error) {
+	var (
+		d           domain.Document
+		docKeyID    *string
+		docContent  string
+		fbContent   *string
+		fbThreadID  *int64
+		fbKeyID     *string
+		pinnedBy    *string
+		archivedBy  *string
+		audience    *string
+		sessionCode *string
+		sessionRole *string
+		version     *int
+	)
+	if err := rows.Scan(
+		&d.ID, &d.ThreadID, &d.DeckID, &d.Title, &docKeyID,
+		&docContent, &fbContent, &fbThreadID, &fbKeyID,
+		&d.CreatedBy, &d.CreatedSession, &d.CreatedAt, &d.AttachedAt, &d.ArchivedAt, &archivedBy,
+		&audience, &d.PinnedAt, &pinnedBy,
+		&version,
+		&d.Author.Name, &d.Author.Machine, &d.Author.AgentType, &d.Author.Repo,
+		&sessionCode, &sessionRole,
+	); err != nil {
+		return domain.Document{}, fmt.Errorf("scan document: %w", err)
+	}
+	var err error
+	if d.Title, err = r.crypto.openText("documents", "title", d.ThreadID, docKeyID, d.Title); err != nil {
+		return domain.Document{}, fmt.Errorf("decrypt document %d title: %w", d.ID, err)
+	}
+	if withContent {
+		if d.Content, err = r.crypto.decryptDocumentBody(d.ThreadID, docContent, docKeyID, fbContent, fbThreadID, fbKeyID); err != nil {
+			return domain.Document{}, fmt.Errorf("decrypt document %d content: %w", d.ID, err)
+		}
+	}
+	d.Author.AgentID = d.CreatedBy
+	d.Author.SessionID = d.CreatedSession
+	if sessionCode != nil {
+		d.Author.SessionCode = *sessionCode
+	}
+	if sessionRole != nil {
+		d.Author.SessionRole = *sessionRole
+	}
+	if audience != nil {
+		d.Audience = *audience
+	} else {
+		d.Audience = "human"
+	}
+	if pinnedBy != nil {
+		d.PinnedBy = *pinnedBy
+	}
+	if archivedBy != nil {
+		d.ArchivedBy = *archivedBy
+	}
+	if version != nil && *version > 0 {
+		d.Version = *version
+	} else {
+		d.Version = 1
+	}
+	return d, nil
 }
 
 func (r *ContentRepo) UpdateDocumentVersion(
@@ -261,20 +324,28 @@ func (r *ContentRepo) UpdateDocumentVersion(
 		return domain.Document{}, err
 	}
 
+	docTitle, docTitleKeyID, err := r.crypto.sealText("documents", "title", cur.ThreadID, title)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal document %d title: %w", docID, err)
+	}
+	docContent, docContentKeyID, err := r.crypto.sealText("documents", "content", cur.ThreadID, content)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("seal document %d content: %w", docID, err)
+	}
 	_, err = q.Exec(ctx, `
 		UPDATE documents
-		SET title = $1, content = $2
-		WHERE id = $3
-	`, title, content, docID)
+		SET title = $1, content = $2, content_key_id = $3
+		WHERE id = $4
+	`, docTitle, docContent, firstKeyID(docTitleKeyID, docContentKeyID), docID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("update document %d: %w", docID, err)
 	}
 
 	if cur.DeckID != nil {
-		if err := syncBackingDeckOnDocumentUpdate(ctx, q, *cur.DeckID, threadID, title, pinned, actorLabel, now); err != nil {
+		if err := r.syncBackingDeckOnDocumentUpdate(ctx, q, *cur.DeckID, threadID, title, pinned, actorLabel, now); err != nil {
 			return domain.Document{}, err
 		}
-		if err := bumpDocumentBlockVersion(ctx, q, *cur.DeckID, content, actorAgentID, actorSessionID, now); err != nil {
+		if err := r.bumpDocumentBlockVersion(ctx, q, *cur.DeckID, content, actorAgentID, actorSessionID, now); err != nil {
 			return domain.Document{}, err
 		}
 	}
@@ -284,8 +355,8 @@ func (r *ContentRepo) UpdateDocumentVersion(
 
 // syncBackingDeckOnDocumentUpdate mirrors a document edit onto its backing deck
 // (title, pin state) when the document is deck-backed.
-func syncBackingDeckOnDocumentUpdate(ctx context.Context, q Querier, deckID, threadID int64, title string, pinned *bool, actorLabel string, now time.Time) error {
-	if _, err := q.Exec(ctx, `UPDATE decks SET title = $1 WHERE id = $2`, title, deckID); err != nil {
+func (r *ContentRepo) syncBackingDeckOnDocumentUpdate(ctx context.Context, q Querier, deckID, threadID int64, title string, pinned *bool, actorLabel string, now time.Time) error {
+	if err := r.crypto.updateDeckPreservingRow(ctx, q, deckID, &title, false, nil); err != nil {
 		return fmt.Errorf("update backing deck %d: %w", deckID, err)
 	}
 	if pinned == nil {
@@ -304,17 +375,46 @@ func syncBackingDeckOnDocumentUpdate(ctx context.Context, q Querier, deckID, thr
 
 // bumpDocumentBlockVersion increments the deck-backed document's first block and
 // records the edit in its version history.
-func bumpDocumentBlockVersion(ctx context.Context, q Querier, deckID int64, content string, actorAgentID int64, actorSessionID *int64, now time.Time) error {
-	var blockID int64
+func (r *ContentRepo) bumpDocumentBlockVersion(ctx context.Context, q Querier, deckID int64, content string, actorAgentID int64, actorSessionID *int64, now time.Time) error {
+	var (
+		blockID       int64
+		blockThreadID int64
+		oldCaption    *string
+		oldChoices    []byte
+		oldKeyID      *string
+	)
+	if err := q.QueryRow(ctx, `
+		SELECT id, thread_id, caption, choices, content_key_id
+		FROM blocks
+		WHERE deck_id = $1
+		ORDER BY position ASC
+		LIMIT 1
+		FOR UPDATE
+	`, deckID).Scan(&blockID, &blockThreadID, &oldCaption, &oldChoices, &oldKeyID); err != nil {
+		return fmt.Errorf("load document block for update: %w", err)
+	}
+	plainCaption, err := r.crypto.openOptText("blocks", "caption", blockThreadID, oldKeyID, oldCaption)
+	if err != nil {
+		return fmt.Errorf("decrypt document block %d caption: %w", blockID, err)
+	}
+	plainChoices, err := r.crypto.openOptJSON("blocks", "choices", blockThreadID, oldKeyID, oldChoices)
+	if err != nil {
+		return fmt.Errorf("decrypt document block %d choices: %w", blockID, err)
+	}
+	sb, err := r.crypto.sealBlock(ctx, q, blockThreadID, &content, plainCaption, plainChoices)
+	if err != nil {
+		return fmt.Errorf("seal document block %d: %w", blockID, err)
+	}
+
 	var newVersion, deckRound int
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		UPDATE blocks
-		SET content = $1, version = version + 1, updated_by = $2, updated_session = $3, updated_at = $4
-		WHERE id = (
-			SELECT id FROM blocks WHERE deck_id = $5 ORDER BY position ASC LIMIT 1
-		)
-		RETURNING id, version, (SELECT round FROM decks WHERE id = $5)
-	`, content, actorAgentID, actorSessionID, now, deckID).Scan(&blockID, &newVersion, &deckRound)
+		SET content = $1, caption = $2, choices = $3, content_key_id = $4, search_marks = $5,
+		    version = version + 1, updated_by = $6, updated_session = $7, updated_at = $8
+		WHERE id = $9
+		RETURNING version, (SELECT round FROM decks WHERE id = $10)
+	`, sb.content, sb.caption, sb.choices, sb.keyID, sb.marks,
+		actorAgentID, actorSessionID, now, blockID, deckID).Scan(&newVersion, &deckRound)
 	if err != nil {
 		return fmt.Errorf("increment document block version: %w", err)
 	}
@@ -322,10 +422,14 @@ func bumpDocumentBlockVersion(ctx context.Context, q Querier, deckID int64, cont
 		deckRound = 1
 	}
 
+	sv, err := r.crypto.sealBlockVersion(blockThreadID, &content, plainCaption)
+	if err != nil {
+		return fmt.Errorf("seal document block version %d: %w", newVersion, err)
+	}
 	_, err = q.Exec(ctx, `
-		INSERT INTO block_versions (block_id, version, round, operation, content, position, archived, by_agent, by_session, at)
-		VALUES ($1, $2, $3, 'edit', $4, 1, FALSE, $5, $6, $7)
-	`, blockID, newVersion, deckRound, content, actorAgentID, actorSessionID, now)
+		INSERT INTO block_versions (block_id, version, round, operation, content, caption, position, archived, by_agent, by_session, at, content_key_id)
+		VALUES ($1, $2, $3, 'edit', $4, $5, 1, FALSE, $6, $7, $8, $9)
+	`, blockID, newVersion, deckRound, sv.content, sv.caption, actorAgentID, actorSessionID, now, sv.keyID)
 	if err != nil {
 		return fmt.Errorf("insert document block version %d: %w", newVersion, err)
 	}

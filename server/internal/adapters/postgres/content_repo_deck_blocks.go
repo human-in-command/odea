@@ -53,8 +53,26 @@ func blockFixedScanTargets(b *domain.Block) []any {
 // scanBlockRow scans one block row in the fixed column order of the block SELECTs.
 func scanBlockRow(row blockRowScanner, b *domain.Block, c *blockNullableColumns, own *blockChoiceColumns) error {
 	targets := append(append([]any{}, blockFixedScanTargets(b)...), c.scanTargets()...)
-	targets = append(targets, &b.PanelID, &b.HasContents, &b.Beside, &b.Recommended, &own.choices, &own.deckNature, &own.deckChoices)
+	targets = append(targets, &b.PanelID, &b.HasContents, &b.Beside, &b.Recommended,
+		&own.choices, &own.blockKeyID, &own.deckNature, &own.deckChoices, &own.deckThreadID, &own.deckKeyID)
 	return row.Scan(targets...)
+}
+
+func (r *ContentRepo) decryptScannedBlock(b *domain.Block, own *blockChoiceColumns) error {
+	var err error
+	if b.Content, err = r.crypto.openOptText("blocks", "content", b.ThreadID, own.blockKeyID, b.Content); err != nil {
+		return err
+	}
+	if b.Caption, err = r.crypto.openOptText("blocks", "caption", b.ThreadID, own.blockKeyID, b.Caption); err != nil {
+		return err
+	}
+	if own.choices, err = r.crypto.openOptJSON("blocks", "choices", b.ThreadID, own.blockKeyID, own.choices); err != nil {
+		return err
+	}
+	if own.deckChoices, err = r.crypto.openOptJSON("decks", "choice", own.deckThreadID, own.deckKeyID, own.deckChoices); err != nil {
+		return err
+	}
+	return nil
 }
 
 // hydrateBlockActors fills a scanned block's author, owner, updater and attachment
@@ -160,7 +178,7 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 			us.code, us.role,
 			att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id,
 			b.panel_id, EXISTS (SELECT 1 FROM blocks c WHERE c.panel_id = b.id AND c.archived_at IS NULL),
-			b.beside, b.recommended, b.choices, dk.nature, dk.choice
+			b.beside, b.recommended, b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id
 		FROM blocks b
 		JOIN decks dk ON dk.id = b.deck_id
 		JOIN agents a ON a.id = b.created_by
@@ -194,6 +212,9 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 		if err := scanBlockRow(rows, &b, &c, &own); err != nil {
 			return nil, fmt.Errorf("scan block: %w", err)
 		}
+		if err := r.decryptScannedBlock(&b, &own); err != nil {
+			return nil, fmt.Errorf("decrypt block %d: %w", b.ID, err)
+		}
 		b.Choices = own.resolve(b)
 		hydrateBlockActors(&b, c)
 		if b.Type == "section" {
@@ -218,65 +239,19 @@ func (r *ContentRepo) listDeckBlocks(ctx context.Context, threadID, deckID int64
 }
 
 func (r *ContentRepo) listDeckGlobalRemarks(ctx context.Context, deckID int64) ([]domain.BlockRemark, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT
-			br.id, br.block_id, br.deck_id, br.thread_id, br.round, br.reply_to, br.body,
-			br.by_agent, br.by_session, br.at, br.anchor, br.anchor_version,
-			br.resolved_at, br.resolved_by,
-			a.name, m.name, a.agent_type, a.repo,
-			s.code, s.role
-		FROM block_remarks br
-		JOIN agents a ON a.id = br.by_agent
-		JOIN machines m ON m.id = a.machine_id
-		LEFT JOIN sessions s ON s.id = br.by_session
-		WHERE br.deck_id = $1 AND br.block_id IS NULL
-		ORDER BY br.id ASC
-	`, deckID)
-	if err != nil {
-		return nil, fmt.Errorf("list global remarks for deck %d: %w", deckID, err)
-	}
-	defer rows.Close()
-
-	var out []domain.BlockRemark
-	for rows.Next() {
-		var (
-			rm          domain.BlockRemark
-			resolvedBy  *string
-			sessionCode *string
-			sessionRole *string
-		)
-		if err := rows.Scan(
-			&rm.ID, &rm.BlockID, &rm.DeckID, &rm.ThreadID, &rm.Round, &rm.ReplyTo, &rm.Body,
-			&rm.ByAgent, &rm.BySession, &rm.At, &rm.Anchor, &rm.AnchorVersion,
-			&rm.ResolvedAt, &resolvedBy,
-			&rm.Author.Name, &rm.Author.Machine, &rm.Author.AgentType, &rm.Author.Repo,
-			&sessionCode, &sessionRole,
-		); err != nil {
-			return nil, fmt.Errorf("scan global remark: %w", err)
-		}
-		rm.Author.AgentID = rm.ByAgent
-		rm.Author.SessionID = rm.BySession
-		if sessionCode != nil {
-			rm.Author.SessionCode = *sessionCode
-		}
-		if sessionRole != nil {
-			rm.Author.SessionRole = *sessionRole
-		}
-		if resolvedBy != nil {
-			rm.ResolvedBy = *resolvedBy
-		}
-		out = append(out, rm)
-	}
-	return out, rows.Err()
+	return r.listRemarksByFilter(ctx, `WHERE br.deck_id = $1 AND br.block_id IS NULL`, deckID, "global")
 }
 
 func (r *ContentRepo) listBlockRemarks(ctx context.Context, blockID int64) ([]domain.BlockRemark, error) {
+	return r.listRemarksByFilter(ctx, `WHERE br.block_id = $1`, blockID, "block")
+}
+
+func (r *ContentRepo) listRemarksByFilter(ctx context.Context, whereClause string, arg int64, label string) ([]domain.BlockRemark, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT
 			br.id, br.block_id, br.deck_id, br.thread_id, br.round, br.reply_to, br.body,
-			br.by_agent, br.by_session, br.at, br.anchor, br.anchor_version,
+			br.by_agent, br.by_session, br.at, br.anchor, br.anchor_version, br.content_key_id,
 			br.resolved_at, br.resolved_by,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -284,11 +259,11 @@ func (r *ContentRepo) listBlockRemarks(ctx context.Context, blockID int64) ([]do
 		JOIN agents a ON a.id = br.by_agent
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = br.by_session
-		WHERE br.block_id = $1
+		`+whereClause+`
 		ORDER BY br.id ASC
-	`, blockID)
+	`, arg)
 	if err != nil {
-		return nil, fmt.Errorf("list block remarks for block %d: %w", blockID, err)
+		return nil, fmt.Errorf("list %s remarks for %d: %w", label, arg, err)
 	}
 	defer rows.Close()
 
@@ -296,18 +271,25 @@ func (r *ContentRepo) listBlockRemarks(ctx context.Context, blockID int64) ([]do
 	for rows.Next() {
 		var (
 			rm          domain.BlockRemark
+			keyID       *string
 			resolvedBy  *string
 			sessionCode *string
 			sessionRole *string
 		)
 		if err := rows.Scan(
 			&rm.ID, &rm.BlockID, &rm.DeckID, &rm.ThreadID, &rm.Round, &rm.ReplyTo, &rm.Body,
-			&rm.ByAgent, &rm.BySession, &rm.At, &rm.Anchor, &rm.AnchorVersion,
+			&rm.ByAgent, &rm.BySession, &rm.At, &rm.Anchor, &rm.AnchorVersion, &keyID,
 			&rm.ResolvedAt, &resolvedBy,
 			&rm.Author.Name, &rm.Author.Machine, &rm.Author.AgentType, &rm.Author.Repo,
 			&sessionCode, &sessionRole,
 		); err != nil {
-			return nil, fmt.Errorf("scan block remark: %w", err)
+			return nil, fmt.Errorf("scan %s remark: %w", label, err)
+		}
+		if rm.Body, err = r.crypto.openText("block_remarks", "body", rm.ThreadID, keyID, rm.Body); err != nil {
+			return nil, fmt.Errorf("decrypt remark %d body: %w", rm.ID, err)
+		}
+		if rm.Anchor, err = r.crypto.openOptJSON("block_remarks", "anchor", rm.ThreadID, keyID, rm.Anchor); err != nil {
+			return nil, fmt.Errorf("decrypt remark %d anchor: %w", rm.ID, err)
 		}
 		rm.Author.AgentID = rm.ByAgent
 		rm.Author.SessionID = rm.BySession
@@ -328,9 +310,12 @@ func (r *ContentRepo) listBlockRemarks(ctx context.Context, blockID int64) ([]do
 // blockChoiceColumns carries the columns domain.BlockChoices needs: the block's own
 // choices, and the deck's, which still rule the blocks that predate per-panel choices.
 type blockChoiceColumns struct {
-	choices     []byte
-	deckNature  string
-	deckChoices []byte
+	choices      []byte
+	blockKeyID   *string
+	deckNature   string
+	deckChoices  []byte
+	deckThreadID int64
+	deckKeyID    *string
 }
 
 // hydrateBlockExtras loads each block's remarks and open proposals in place.
@@ -366,27 +351,68 @@ func (c blockChoiceColumns) resolve(b domain.Block) []domain.DeckChoice {
 // decide: that is written on them first.
 func (r *ContentRepo) RefreshDeckNature(ctx context.Context, deckID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
-		UPDATE blocks b SET choices = '[]'
-		FROM decks d
-		WHERE d.id = b.deck_id AND d.id = $1 AND d.nature = 'read' AND b.choices IS NULL
-	`, deckID); err != nil {
-		return fmt.Errorf("settle older blocks of deck %d: %w", deckID, err)
+	var deckNature string
+	err := q.QueryRow(ctx, `SELECT nature FROM decks WHERE id = $1`, deckID).Scan(&deckNature)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
 	}
-	if _, err := q.Exec(ctx, `
-		UPDATE decks d SET nature = CASE
-			WHEN EXISTS (
-				SELECT 1 FROM blocks b
-				WHERE b.deck_id = d.id AND b.archived_at IS NULL AND jsonb_array_length(b.choices) > 0
-			) THEN 'decide'
-			WHEN d.nature = 'decide' AND EXISTS (
-				SELECT 1 FROM blocks b
-				WHERE b.deck_id = d.id AND b.type <> 'section' AND b.choices IS NULL
-			) THEN 'decide'
-			ELSE 'read'
-		END
-		WHERE d.id = $1
-	`, deckID); err != nil {
+	if err != nil {
+		return fmt.Errorf("load nature of deck %d: %w", deckID, err)
+	}
+	if deckNature == "read" {
+		if err := r.settleOlderReadBlocks(ctx, q, deckID); err != nil {
+			return err
+		}
+	}
+	rows, err := q.Query(ctx, `
+		SELECT id, thread_id, type, choices, content_key_id, archived_at IS NOT NULL
+		FROM blocks
+		WHERE deck_id = $1
+	`, deckID)
+	if err != nil {
+		return fmt.Errorf("load blocks for nature of deck %d: %w", deckID, err)
+	}
+	defer rows.Close()
+
+	hasLiveChoices := false
+	hasLegacyUndecided := false
+	for rows.Next() {
+		var (
+			blockID  int64
+			threadID int64
+			bType    string
+			choices  []byte
+			keyID    *string
+			archived bool
+		)
+		if err := rows.Scan(&blockID, &threadID, &bType, &choices, &keyID, &archived); err != nil {
+			return fmt.Errorf("scan block for nature of deck %d: %w", deckID, err)
+		}
+		if choices == nil {
+			if bType != "section" {
+				hasLegacyUndecided = true
+			}
+			continue
+		}
+		if archived {
+			continue
+		}
+		plainChoices, err := r.crypto.openOptJSON("blocks", "choices", threadID, keyID, choices)
+		if err != nil {
+			return fmt.Errorf("decrypt block %d choices for deck %d nature: %w", blockID, deckID, err)
+		}
+		if len(domain.ParseDeckChoices(plainChoices)) > 0 {
+			hasLiveChoices = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate blocks for nature of deck %d: %w", deckID, err)
+	}
+	nextNature := "read"
+	if hasLiveChoices || (deckNature == "decide" && hasLegacyUndecided) {
+		nextNature = "decide"
+	}
+	if _, err := q.Exec(ctx, `UPDATE decks SET nature = $2 WHERE id = $1`, deckID, nextNature); err != nil {
 		return fmt.Errorf("refresh nature of deck %d: %w", deckID, err)
 	}
 	return nil
@@ -418,7 +444,7 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 			dk.nature, dk.choice, dk.audience,
 			dt.pinned_at,
 			dt.pinned_by,
-			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at, dk.question,
+			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at, dk.question, dk.content_key_id,
 			ld.id AS legacy_document_id,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -448,32 +474,10 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 	var out []domain.Deck
 	var deckIDs []int64
 	for rows.Next() {
-		var (
-			dk          domain.Deck
-			originKeyID *string
-			choiceJSON  []byte
-			archivedBy  *string
-			pinnedBy    *string
-			sessionCode *string
-			sessionRole *string
-		)
-		if err := rows.Scan(
-			&dk.ID, &dk.ThreadID, &dk.OriginThreadSubject, &originKeyID, &dk.IsOrigin, &dk.AccessMode,
-			&dk.Title, &dk.OwnerAgent, &dk.CreatedSession,
-			&dk.CreatedAt, &dk.ArchivedAt, &archivedBy,
-			&dk.Nature, &choiceJSON, &dk.Audience, &dk.PinnedAt, &pinnedBy,
-			&dk.State, &dk.Round, &dk.ReadyAt, &dk.ReadyBy, &dk.ReadySession, &dk.ReviewedAt, &dk.Question,
-			&dk.LegacyDocumentID,
-			&dk.Owner.Name, &dk.Owner.Machine, &dk.Owner.AgentType, &dk.Owner.Repo,
-			&sessionCode, &sessionRole,
-		); err != nil {
-			return nil, fmt.Errorf("scan deck: %w", err)
+		dk, err := r.scanDeckListRow(rows)
+		if err != nil {
+			return nil, err
 		}
-		var err error
-		if dk.OriginThreadSubject, err = r.crypto.readThreadText(dk.ThreadID, "subject", originKeyID, dk.OriginThreadSubject); err != nil {
-			return nil, fmt.Errorf("open origin thread %d subject: %w", dk.ThreadID, err)
-		}
-		completeDeckRow(&dk, sessionCode, sessionRole, archivedBy, pinnedBy, choiceJSON)
 		out = append(out, dk)
 		deckIDs = append(deckIDs, dk.ID)
 	}
@@ -492,10 +496,50 @@ func (r *ContentRepo) ListDecks(ctx context.Context, threadID int64, includeArch
 	return out, nil
 }
 
+func (r *ContentRepo) scanDeckListRow(rows pgx.Rows) (domain.Deck, error) {
+	var (
+		dk          domain.Deck
+		originKeyID *string
+		choiceJSON  []byte
+		deckKeyID   *string
+		archivedBy  *string
+		pinnedBy    *string
+		sessionCode *string
+		sessionRole *string
+	)
+	if err := rows.Scan(
+		&dk.ID, &dk.ThreadID, &dk.OriginThreadSubject, &originKeyID, &dk.IsOrigin, &dk.AccessMode,
+		&dk.Title, &dk.OwnerAgent, &dk.CreatedSession,
+		&dk.CreatedAt, &dk.ArchivedAt, &archivedBy,
+		&dk.Nature, &choiceJSON, &dk.Audience, &dk.PinnedAt, &pinnedBy,
+		&dk.State, &dk.Round, &dk.ReadyAt, &dk.ReadyBy, &dk.ReadySession, &dk.ReviewedAt, &dk.Question, &deckKeyID,
+		&dk.LegacyDocumentID,
+		&dk.Owner.Name, &dk.Owner.Machine, &dk.Owner.AgentType, &dk.Owner.Repo,
+		&sessionCode, &sessionRole,
+	); err != nil {
+		return domain.Deck{}, fmt.Errorf("scan deck: %w", err)
+	}
+	var err error
+	if dk.OriginThreadSubject, err = r.crypto.readThreadText(dk.ThreadID, "subject", originKeyID, dk.OriginThreadSubject); err != nil {
+		return domain.Deck{}, fmt.Errorf("open origin thread %d subject: %w", dk.ThreadID, err)
+	}
+	if dk.Title, err = r.crypto.openText("decks", "title", dk.ThreadID, deckKeyID, dk.Title); err != nil {
+		return domain.Deck{}, fmt.Errorf("decrypt deck %d title: %w", dk.ID, err)
+	}
+	if dk.Question, err = r.crypto.openOptText("decks", "question", dk.ThreadID, deckKeyID, dk.Question); err != nil {
+		return domain.Deck{}, fmt.Errorf("decrypt deck %d question: %w", dk.ID, err)
+	}
+	if choiceJSON, err = r.crypto.openOptJSON("decks", "choice", dk.ThreadID, deckKeyID, choiceJSON); err != nil {
+		return domain.Deck{}, fmt.Errorf("decrypt deck %d choice: %w", dk.ID, err)
+	}
+	completeDeckRow(&dk, sessionCode, sessionRole, archivedBy, pinnedBy, choiceJSON)
+	return dk, nil
+}
+
 // SetDeckQuestion writes what the deck asks; nil removes it.
 func (r *ContentRepo) SetDeckQuestion(ctx context.Context, deckID int64, question *string) error {
 	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `UPDATE decks SET question = $1 WHERE id = $2`, question, deckID); err != nil {
+	if err := r.crypto.updateDeckPreservingRow(ctx, q, deckID, nil, true, question); err != nil {
 		return fmt.Errorf("set deck %d question: %w", deckID, err)
 	}
 	return nil

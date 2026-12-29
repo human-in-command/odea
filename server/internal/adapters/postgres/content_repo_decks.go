@@ -58,17 +58,21 @@ func (r *ContentRepo) CreateDeck(ctx context.Context, deck domain.Deck, pinned b
 		}
 	}
 
+	sealed, err := r.crypto.sealDeck(deck.ThreadID, deck.Title, deck.Question, choiceJSON, nil)
+	if err != nil {
+		return domain.Deck{}, fmt.Errorf("seal deck: %w", err)
+	}
 	var id int64
-	err := q.QueryRow(ctx, `
+	err = q.QueryRow(ctx, `
 		INSERT INTO decks (
 			thread_id, title, owner_agent, created_session, created_at,
 			nature, choice, audience,
-			state, round, ready_at, ready_by, ready_session, reviewed_at, question
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			state, round, ready_at, ready_by, ready_session, reviewed_at, question, content_key_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 		RETURNING id
-	`, deck.ThreadID, deck.Title, deck.OwnerAgent, deck.CreatedSession, now,
-		nature, choiceJSON, audience,
-		state, round, readyAt, readyBy, readySession, deck.ReviewedAt, deck.Question,
+	`, deck.ThreadID, sealed.title, deck.OwnerAgent, deck.CreatedSession, now,
+		nature, sealed.choice, audience,
+		state, round, readyAt, readyBy, readySession, deck.ReviewedAt, sealed.question, sealed.keyID,
 	).Scan(&id)
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("insert deck: %w", err)
@@ -89,7 +93,7 @@ const getDeckSQL = `
 			dk.nature, dk.choice, dk.audience,
 			dt.pinned_at,
 			dt.pinned_by,
-			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at, dk.question,
+			dk.state, dk.round, dk.ready_at, dk.ready_by, dk.ready_session, dk.reviewed_at, dk.question, dk.content_key_id,
 			(SELECT d.id FROM documents d WHERE d.thread_id = dk.thread_id AND d.deck_id = dk.id ORDER BY d.id ASC LIMIT 1) AS legacy_document_id,
 			a.name, m.name, a.agent_type, a.repo,
 			s.code, s.role
@@ -132,6 +136,7 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 		out         domain.Deck
 		originKeyID *string
 		choiceJSON  []byte
+		deckKeyID   *string
 		archivedBy  *string
 		pinnedBy    *string
 		sessionCode *string
@@ -142,7 +147,7 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 		&out.Title, &out.OwnerAgent, &out.CreatedSession,
 		&out.CreatedAt, &out.ArchivedAt, &archivedBy,
 		&out.Nature, &choiceJSON, &out.Audience, &out.PinnedAt, &pinnedBy,
-		&out.State, &out.Round, &out.ReadyAt, &out.ReadyBy, &out.ReadySession, &out.ReviewedAt, &out.Question,
+		&out.State, &out.Round, &out.ReadyAt, &out.ReadyBy, &out.ReadySession, &out.ReviewedAt, &out.Question, &deckKeyID,
 		&out.LegacyDocumentID,
 		&out.Owner.Name, &out.Owner.Machine, &out.Owner.AgentType, &out.Owner.Repo,
 		&sessionCode, &sessionRole,
@@ -155,6 +160,15 @@ func (r *ContentRepo) getDeckRow(ctx context.Context, threadID, deckID int64) (d
 	}
 	if out.OriginThreadSubject, err = r.crypto.readThreadText(out.ThreadID, "subject", originKeyID, out.OriginThreadSubject); err != nil {
 		return domain.Deck{}, fmt.Errorf("open origin thread %d subject: %w", out.ThreadID, err)
+	}
+	if out.Title, err = r.crypto.openText("decks", "title", out.ThreadID, deckKeyID, out.Title); err != nil {
+		return domain.Deck{}, fmt.Errorf("decrypt deck %d title: %w", deckID, err)
+	}
+	if out.Question, err = r.crypto.openOptText("decks", "question", out.ThreadID, deckKeyID, out.Question); err != nil {
+		return domain.Deck{}, fmt.Errorf("decrypt deck %d question: %w", deckID, err)
+	}
+	if choiceJSON, err = r.crypto.openOptJSON("decks", "choice", out.ThreadID, deckKeyID, choiceJSON); err != nil {
+		return domain.Deck{}, fmt.Errorf("decrypt deck %d choice: %w", deckID, err)
 	}
 	completeDeckRow(&out, sessionCode, sessionRole, archivedBy, pinnedBy, choiceJSON)
 	return out, nil
@@ -244,7 +258,7 @@ func deckRoundSummaries(ctx context.Context, q Querier, deck domain.Deck, deckID
 
 // rewriteBlockForRound replaces a block's content with its latest version at or
 // before targetRound; without a stored version the block is left untouched.
-func rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targetRound int) {
+func (r *ContentRepo) rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targetRound int) error {
 	var (
 		vVer     int
 		vContent *string
@@ -254,16 +268,27 @@ func rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targe
 		vArch    bool
 		vStatus  *string
 		vAt      time.Time
+		vKeyID   *string
 	)
 	vErr := q.QueryRow(ctx, `
-		SELECT version, content, attachment_id, caption, position, archived, status, at
+		SELECT version, content, attachment_id, caption, position, archived, status, at, content_key_id
 		FROM block_versions
 		WHERE block_id = $1 AND round <= $2
 		ORDER BY version DESC
 		LIMIT 1
-	`, b.ID, targetRound).Scan(&vVer, &vContent, &vAttID, &vCaption, &vPos, &vArch, &vStatus, &vAt)
+	`, b.ID, targetRound).Scan(&vVer, &vContent, &vAttID, &vCaption, &vPos, &vArch, &vStatus, &vAt, &vKeyID)
+	if errors.Is(vErr, pgx.ErrNoRows) {
+		return nil
+	}
 	if vErr != nil {
-		return
+		return fmt.Errorf("load block %d version for round %d: %w", b.ID, targetRound, vErr)
+	}
+	var err error
+	if vContent, err = r.crypto.openOptText("block_versions", "content", b.ThreadID, vKeyID, vContent); err != nil {
+		return fmt.Errorf("decrypt block %d version %d content: %w", b.ID, vVer, err)
+	}
+	if vCaption, err = r.crypto.openOptText("block_versions", "caption", b.ThreadID, vKeyID, vCaption); err != nil {
+		return fmt.Errorf("decrypt block %d version %d caption: %w", b.ID, vVer, err)
 	}
 	b.Version = vVer
 	b.Content = vContent
@@ -278,6 +303,7 @@ func rewriteBlockForRound(ctx context.Context, q Querier, b *domain.Block, targe
 	} else {
 		b.ArchivedAt = nil
 	}
+	return nil
 }
 
 func remarksOfRound(remarks []domain.BlockRemark, round int) []domain.BlockRemark {
@@ -308,43 +334,19 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 
 	var record *deckRoundRecord
 	if targetRound < deck.Round {
-		if record, err = loadDeckRoundRecord(ctx, q, deckID, targetRound); err != nil {
+		if record, err = r.loadDeckRoundRecord(ctx, q, deckID, deck.ThreadID, targetRound); err != nil {
 			return domain.Deck{}, nil, err
 		}
 	}
 	if record != nil {
-		current, err := r.listDeckBlocks(ctx, threadID, deckID, true)
-		if err != nil {
+		if err := r.applyDeckRoundRecord(ctx, q, threadID, deckID, targetRound, record, &deck); err != nil {
 			return domain.Deck{}, nil, err
-		}
-		if record.nature == "decide" && len(deck.Choices) == 0 {
-			deck.Choices = domain.DefaultDeckChoices()
-		}
-		if deck.Blocks, err = recordedRoundBlocks(ctx, q, record, current, deck.Choices); err != nil {
-			return domain.Deck{}, nil, err
-		}
-		deck.Title, deck.Question, deck.Nature = record.title, record.question, record.nature
-		if deck.State == string(domain.DeckStateDraft) && targetRound == deck.Round-1 {
-			humans, err := humanAuthors(ctx, q, current)
-			if err != nil {
-				return domain.Deck{}, nil, err
-			}
-			deck.Blocks = domain.WithReaderGestures(deck.Blocks, current, humans)
 		}
 	}
 
-	filteredBlocks := make([]domain.Block, 0, len(deck.Blocks))
-	for _, b := range deck.Blocks {
-		if record == nil {
-			if max(b.Round, 1) > targetRound {
-				continue
-			}
-			if targetRound < deck.Round {
-				rewriteBlockForRound(ctx, q, &b, targetRound)
-			}
-		}
-		b.Remarks = remarksOfRound(b.Remarks, targetRound)
-		filteredBlocks = append(filteredBlocks, b)
+	filteredBlocks, err := r.projectBlocksForRound(ctx, q, deck.Blocks, deck.Round, targetRound, record != nil)
+	if err != nil {
+		return domain.Deck{}, nil, err
 	}
 	if targetRound < deck.Round {
 		if err := applyRoundAnswers(ctx, q, deckID, targetRound, filteredBlocks); err != nil {
@@ -363,8 +365,63 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 	return deck, rounds, nil
 }
 
+func (r *ContentRepo) applyDeckRoundRecord(ctx context.Context, q Querier, threadID, deckID int64, targetRound int, record *deckRoundRecord, deck *domain.Deck) error {
+	current, err := r.listDeckBlocks(ctx, threadID, deckID, true)
+	if err != nil {
+		return err
+	}
+	if record.nature == "decide" && len(deck.Choices) == 0 {
+		deck.Choices = domain.DefaultDeckChoices()
+	}
+	if deck.Blocks, err = r.recordedRoundBlocks(ctx, q, record, current, deck.Choices); err != nil {
+		return err
+	}
+	deck.Title, deck.Question, deck.Nature = record.title, record.question, record.nature
+	if deck.State == string(domain.DeckStateDraft) && targetRound == deck.Round-1 {
+		humans, err := humanAuthors(ctx, q, current)
+		if err != nil {
+			return err
+		}
+		deck.Blocks = domain.WithReaderGestures(deck.Blocks, current, humans)
+	}
+	return nil
+}
+
+func (r *ContentRepo) projectBlocksForRound(ctx context.Context, q Querier, blocks []domain.Block, deckRound, targetRound int, hasRecord bool) ([]domain.Block, error) {
+	filtered := make([]domain.Block, 0, len(blocks))
+	for _, b := range blocks {
+		if !hasRecord {
+			if max(b.Round, 1) > targetRound {
+				continue
+			}
+			if targetRound < deckRound {
+				if err := r.rewriteBlockForRound(ctx, q, &b, targetRound); err != nil {
+					return nil, err
+				}
+			}
+		}
+		b.Remarks = remarksOfRound(b.Remarks, targetRound)
+		filtered = append(filtered, b)
+	}
+	return filtered, nil
+}
+
 func (r *ContentRepo) OpenNextRoundIfReviewed(ctx context.Context, deckID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	var state string
+	err := q.QueryRow(ctx, `SELECT state FROM decks WHERE id = $1 FOR UPDATE`, deckID).Scan(&state)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("lock deck %d for next round: %w", deckID, err)
+	}
+	if state != string(domain.DeckStateReviewed) {
+		return false, nil
+	}
+	if err := r.recordDeckRound(ctx, q, deckID); err != nil {
+		return false, err
+	}
 	tag, err := q.Exec(ctx, `
 		UPDATE decks SET round = round + 1, state = 'draft' WHERE id = $1 AND state = 'reviewed'
 	`, deckID)
@@ -405,6 +462,9 @@ func (r *ContentRepo) LockDeckVersion(ctx context.Context, deckID int64) (conten
 
 func (r *ContentRepo) AdvanceDeckToNextRound(ctx context.Context, deckID int64) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
+	if err := r.recordDeckRound(ctx, q, deckID); err != nil {
+		return 0, err
+	}
 	var newRound int
 	if err := q.QueryRow(ctx, `
 		UPDATE decks

@@ -37,20 +37,34 @@ func (r *UIRepo) FindParticipatingHumanForErase(ctx context.Context, threadID, u
 	return agentID, domain.FormatHumanHandle(agentName), nil
 }
 
+func (r *UIRepo) loadDocumentForErase(ctx context.Context, q Querier, docID, threadID int64) (string, *int64, error) {
+	var (
+		title  string
+		deckID *int64
+		keyID  *string
+	)
+	err := q.QueryRow(ctx, `
+		SELECT title, deck_id, content_key_id FROM documents WHERE id = $1 AND thread_id = $2
+	`, docID, threadID).Scan(&title, &deckID, &keyID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", nil, domain.ErrNotFound
+		}
+		return "", nil, fmt.Errorf("load document %d: %w", docID, err)
+	}
+	if title, err = r.crypto.openText("documents", "title", threadID, keyID, title); err != nil {
+		return "", nil, fmt.Errorf("decrypt document %d title for erase: %w", docID, err)
+	}
+	return title, deckID, nil
+}
+
 func (r *UIRepo) EraseDocumentTx(ctx context.Context, p uiports.EraseDocumentParams) (uiports.EraseDocumentResult, error) {
 	var out uiports.EraseDocumentResult
 	if err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
-		var title string
-		var deckID *int64
-		err := q.QueryRow(txCtx, `
-			SELECT title, deck_id FROM documents WHERE id = $1 AND thread_id = $2
-		`, p.DocID, p.Thread.ID).Scan(&title, &deckID)
+		title, deckID, err := r.loadDocumentForErase(txCtx, q, p.DocID, p.Thread.ID)
 		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return domain.ErrNotFound
-			}
-			return fmt.Errorf("load document %d: %w", p.DocID, err)
+			return err
 		}
 		if _, err := q.Exec(txCtx, `UPDATE messages SET viewing_doc = NULL WHERE viewing_doc = $1`, p.DocID); err != nil {
 			return fmt.Errorf("clear viewing_doc references: %w", err)

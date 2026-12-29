@@ -96,7 +96,7 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 	row.ActorAgentType = actorType
 	row.ColorHex = derefText(colorHex)
 	if row.Kind == apiv3.ForYouHistoryKindDeck {
-		if err := applyDeckHistoryFacts(&row, rawOutcome, resultJSON); err != nil {
+		if err := r.applyDeckHistoryFacts(&row, rawOutcome, resultJSON); err != nil {
 			return uiports.UIForYouHistoryEntryRow{}, nil, err
 		}
 	} else {
@@ -132,17 +132,31 @@ func isForeignHistoryActor(kind apiv3.ForYouHistoryKind, actorID, actorOwnerID, 
 }
 
 type deckHistoryRawFacts struct {
-	Round             int    `json:"round"`
-	AnsweredRound     *int   `json:"answered_round"`
-	ReadAnsweredRound *int   `json:"read_answered_round"`
-	ThreadState       string `json:"thread_state"`
-	Filed             bool   `json:"filed"`
+	Round             int     `json:"round"`
+	AnsweredRound     *int    `json:"answered_round"`
+	ReadAnsweredRound *int    `json:"read_answered_round"`
+	ThreadState       string  `json:"thread_state"`
+	Filed             bool    `json:"filed"`
+	DeckThreadID      int64   `json:"deck_thread_id"`
+	ContentKeyID      *string `json:"content_key_id"`
+	HasQuestion       bool    `json:"has_question"`
 }
 
-func applyDeckHistoryFacts(row *uiports.UIForYouHistoryEntryRow, state string, resultJSON []byte) error {
+func (r *UIRepo) applyDeckHistoryFacts(row *uiports.UIForYouHistoryEntryRow, state string, resultJSON []byte) error {
 	var raw deckHistoryRawFacts
 	if len(resultJSON) == 0 || json.Unmarshal(resultJSON, &raw) != nil {
 		return fmt.Errorf("read the facts of for-you history deck %d", row.ID)
+	}
+	var err error
+	if raw.ContentKeyID != nil {
+		if row.Title, err = r.crypto.openText("decks", "title", raw.DeckThreadID, raw.ContentKeyID, row.Title); err != nil {
+			return fmt.Errorf("decrypt for-you history deck %d title: %w", row.ID, err)
+		}
+		if raw.HasQuestion {
+			if row.Summary, err = r.crypto.openText("decks", "question", raw.DeckThreadID, raw.ContentKeyID, row.Summary); err != nil {
+				return fmt.Errorf("decrypt for-you history deck %d question: %w", row.ID, err)
+			}
+		}
 	}
 	facts := domain.DeckHistoryFacts{
 		State:             state,
@@ -169,9 +183,9 @@ func (r *UIRepo) applyDeckHistoryTallies(ctx context.Context, entries []uiports.
 		ids = append(ids, id)
 	}
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT b.deck_id, b.type, b.status, b.choices,
+		SELECT b.deck_id, b.thread_id, b.type, b.status, b.choices, b.content_key_id,
 		       CASE WHEN b.type = 'text' AND b.choices IS NULL AND d.nature = 'decide' THEN b.content END,
-		       d.nature, d.choice, b.archived_at, b.panel_id
+		       d.thread_id, d.nature, d.choice, d.content_key_id, b.archived_at, b.panel_id
 		FROM blocks b
 		JOIN decks d ON d.id = b.deck_id
 		WHERE b.deck_id = ANY($1::bigint[])
@@ -183,18 +197,31 @@ func (r *UIRepo) applyDeckHistoryTallies(ctx context.Context, entries []uiports.
 	blocksByDeck := make(map[int64][]domain.Block, len(ids))
 	for rows.Next() {
 		var (
-			deckID      int64
-			blockType   string
-			status      *string
-			stored      []byte
-			content     *string
-			nature      string
-			deckChoices []byte
-			archivedAt  *time.Time
-			panelID     *int64
+			deckID        int64
+			blockThreadID int64
+			blockType     string
+			status        *string
+			stored        []byte
+			blockKeyID    *string
+			content       *string
+			deckThreadID  int64
+			nature        string
+			deckChoices   []byte
+			deckKeyID     *string
+			archivedAt    *time.Time
+			panelID       *int64
 		)
-		if err := rows.Scan(&deckID, &blockType, &status, &stored, &content, &nature, &deckChoices, &archivedAt, &panelID); err != nil {
+		if err := rows.Scan(&deckID, &blockThreadID, &blockType, &status, &stored, &blockKeyID, &content, &deckThreadID, &nature, &deckChoices, &deckKeyID, &archivedAt, &panelID); err != nil {
 			return fmt.Errorf("scan for-you history deck block: %w", err)
+		}
+		if stored, err = r.crypto.openOptJSON("blocks", "choices", blockThreadID, blockKeyID, stored); err != nil {
+			return fmt.Errorf("decrypt for-you history deck %d block choices: %w", deckID, err)
+		}
+		if content, err = r.crypto.openOptText("blocks", "content", blockThreadID, blockKeyID, content); err != nil {
+			return fmt.Errorf("decrypt for-you history deck %d block content: %w", deckID, err)
+		}
+		if deckChoices, err = r.crypto.openOptJSON("decks", "choice", deckThreadID, deckKeyID, deckChoices); err != nil {
+			return fmt.Errorf("decrypt for-you history deck %d choice: %w", deckID, err)
 		}
 		blk := domain.Block{
 			DeckID:     deckID,

@@ -108,7 +108,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	query := fmt.Sprintf(`
 		%s d.id, dt.thread_id, t.subject, t.content_key_id, d.thread_id, ot.subject, ot.content_key_id, dt.is_origin, dt.access_mode,
 		       d.title, d.nature, d.audience,
-		       COALESCE(NULLIF(d.state, ''), 'published'), COALESCE(d.round, 1), d.ready_at, d.question, d.answered_round,
+		       COALESCE(NULLIF(d.state, ''), 'published'), COALESCE(d.round, 1), d.ready_at, d.question, d.content_key_id, d.answered_round,
 		       d.created_at, d.archived_at, dt.pinned_at, dt.pinned_by, d.owner_agent,
 		       t.state, t.closed_at,
 		       COALESCE(oa.name, ''), COALESCE(oa.agent_type, ''), COALESCE(oa.user_id, om.owner_user_id, 0),
@@ -159,11 +159,12 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 			row         contentports.DeckInboxQueryRow
 			threadKeyID *string
 			originKeyID *string
+			deckKeyID   *string
 		)
 		if err := rows.Scan(
 			&row.ID, &row.ThreadID, &row.ThreadSubject, &threadKeyID, &row.OriginThreadID, &row.OriginThreadSubject, &originKeyID, &row.IsOrigin, &row.AccessMode,
 			&row.Title, &row.Nature, &row.Audience,
-			&row.DeckState, &row.Round, &row.ReadyAt, &row.Question, &row.AnsweredRound,
+			&row.DeckState, &row.Round, &row.ReadyAt, &row.Question, &deckKeyID, &row.AnsweredRound,
 			&row.CreatedAt, &row.ArchivedAt, &row.PinnedAt, &row.PinnedBy, &row.OwnerAgent,
 			&row.ThreadState, &row.ThreadClosedAt,
 			&row.Author, &row.OwnerAgentType, &row.OwnerUserID, &row.OwnerDisplayName, &row.AuthorRole,
@@ -180,6 +181,12 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 		}
 		if row.OriginThreadSubject, err = r.crypto.readThreadText(row.OriginThreadID, "subject", originKeyID, row.OriginThreadSubject); err != nil {
 			return nil, fmt.Errorf("open origin thread %d subject: %w", row.OriginThreadID, err)
+		}
+		if row.Title, err = r.crypto.openText("decks", "title", row.OriginThreadID, deckKeyID, row.Title); err != nil {
+			return nil, fmt.Errorf("decrypt deck %d inbox title: %w", row.ID, err)
+		}
+		if row.Question, err = r.crypto.openOptText("decks", "question", row.OriginThreadID, deckKeyID, row.Question); err != nil {
+			return nil, fmt.Errorf("decrypt deck %d inbox question: %w", row.ID, err)
 		}
 		out = append(out, row)
 	}
@@ -198,7 +205,8 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 	// choices: a long or plain text is not carried over.
 	// Two NOT EXISTS rather than one with an OR, which would rule out the indexes.
 	rows, err := q.Query(ctx, `
-		SELECT b.deck_id, b.type, b.status, b.choices, d.nature, d.choice,
+		SELECT b.deck_id, b.thread_id, b.type, b.status, b.choices, b.content_key_id,
+		       d.thread_id, d.nature, d.choice, d.content_key_id,
 		       CASE
 		         WHEN b.type = 'text' AND b.choices IS NULL AND d.nature = 'decide'
 		         THEN b.content
@@ -207,7 +215,11 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 		JOIN decks d ON d.id = b.deck_id
 		WHERE b.deck_id = ANY($1::bigint[])
 		  AND b.archived_at IS NULL
-		  AND (jsonb_array_length(b.choices) > 0 OR (b.choices IS NULL AND d.nature = 'decide'))
+		  AND (
+		    (b.content_key_id IS NOT NULL AND b.choices IS NOT NULL)
+		    OR (b.content_key_id IS NULL AND jsonb_array_length(b.choices) > 0)
+		    OR (b.choices IS NULL AND d.nature = 'decide')
+		  )
 		  AND COALESCE(b.status, '') IN ('', 'to_review', 'a_voir')
 		  AND NOT EXISTS (
 		    SELECT 1 FROM block_remarks r
@@ -228,9 +240,30 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 
 	out := make([]contentports.DeckToReviewBlockRow, 0)
 	for rows.Next() {
-		var row contentports.DeckToReviewBlockRow
-		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Status, &row.ChoicesJSON, &row.DeckNature, &row.DeckChoicesJSON, &row.Content); err != nil {
+		var (
+			row           contentports.DeckToReviewBlockRow
+			blockThreadID int64
+			blockKeyID    *string
+			deckThreadID  int64
+			deckKeyID     *string
+		)
+		if err := rows.Scan(
+			&row.DeckID, &blockThreadID, &row.BlockType, &row.Status, &row.ChoicesJSON, &blockKeyID,
+			&deckThreadID, &row.DeckNature, &row.DeckChoicesJSON, &deckKeyID, &row.Content,
+		); err != nil {
 			return nil, fmt.Errorf("scan block to review: %w", err)
+		}
+		if row.ChoicesJSON, err = r.crypto.openOptJSON("blocks", "choices", blockThreadID, blockKeyID, row.ChoicesJSON); err != nil {
+			return nil, fmt.Errorf("decrypt deck %d block choices: %w", row.DeckID, err)
+		}
+		if row.DeckChoicesJSON, err = r.crypto.openOptJSON("decks", "choice", deckThreadID, deckKeyID, row.DeckChoicesJSON); err != nil {
+			return nil, fmt.Errorf("decrypt deck %d choices: %w", row.DeckID, err)
+		}
+		if row.ChoicesJSON != nil && len(domain.ParseDeckChoices(row.ChoicesJSON)) == 0 {
+			continue
+		}
+		if row.Content, err = r.crypto.openOptText("blocks", "content", blockThreadID, blockKeyID, row.Content); err != nil {
+			return nil, fmt.Errorf("decrypt deck %d block content: %w", row.DeckID, err)
 		}
 		if row.Content != nil && !isShortDeckHeading(*row.Content) {
 			row.Content = nil
@@ -302,8 +335,9 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT b.deck_id, b.type,
-		       CASE WHEN b.type = 'text' THEN COALESCE(b.content, '') ELSE '' END,
+		SELECT b.deck_id, b.thread_id, b.type,
+		       CASE WHEN b.type = 'text' THEN b.content END,
+		       b.content_key_id,
 		       b.attachment_id, COALESCE(a.thread_id, 0), COALESCE(a.name, ''), COALESCE(a.content_type, ''), a.content_key_id
 		FROM blocks b
 		LEFT JOIN attachments a ON a.id = b.attachment_id
@@ -318,12 +352,21 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 
 	out := make([]contentports.DeckPreviewBlockRow, 0)
 	for rows.Next() {
-		var row contentports.DeckPreviewBlockRow
-		if err := rows.Scan(&row.DeckID, &row.BlockType, &row.Content, &row.AttachmentID, &row.AttachmentThreadID, &row.AttachmentName, &row.AttachmentContentType, &row.AttachmentContentKeyID); err != nil {
+		var (
+			row           contentports.DeckPreviewBlockRow
+			blockThreadID int64
+			rawContent    *string
+			blockKeyID    *string
+		)
+		if err := rows.Scan(&row.DeckID, &blockThreadID, &row.BlockType, &rawContent, &blockKeyID, &row.AttachmentID, &row.AttachmentThreadID, &row.AttachmentName, &row.AttachmentContentType, &row.AttachmentContentKeyID); err != nil {
 			return nil, fmt.Errorf("scan deck preview block: %w", err)
 		}
-		if row.BlockType == "text" {
-			row.Content = domain.TruncateRunes(row.Content, 2048)
+		if row.BlockType == "text" && rawContent != nil {
+			plain, err := r.crypto.openText("blocks", "content", blockThreadID, blockKeyID, *rawContent)
+			if err != nil {
+				return nil, fmt.Errorf("decrypt deck %d preview content: %w", row.DeckID, err)
+			}
+			row.Content = domain.TruncateRunes(plain, 2048)
 		}
 		out = append(out, row)
 	}
@@ -341,7 +384,7 @@ func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentI
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (b.attachment_id)
-		       b.attachment_id, d.id, d.title
+		       b.attachment_id, d.id, d.thread_id, d.title, d.content_key_id
 		FROM blocks b
 		JOIN decks d ON d.id = b.deck_id
 		WHERE b.attachment_id = ANY($1::bigint[])
@@ -355,11 +398,16 @@ func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentI
 
 	for rows.Next() {
 		var (
-			attID int64
-			info  contentports.AttachmentDeckInfo
+			attID        int64
+			deckThreadID int64
+			deckKeyID    *string
+			info         contentports.AttachmentDeckInfo
 		)
-		if err := rows.Scan(&attID, &info.DeckID, &info.DocumentTitle); err != nil {
+		if err := rows.Scan(&attID, &info.DeckID, &deckThreadID, &info.DocumentTitle, &deckKeyID); err != nil {
 			return nil, fmt.Errorf("scan attachment parent deck: %w", err)
+		}
+		if info.DocumentTitle, err = r.crypto.openText("decks", "title", deckThreadID, deckKeyID, info.DocumentTitle); err != nil {
+			return nil, fmt.Errorf("decrypt parent deck %d title: %w", info.DeckID, err)
 		}
 		out[attID] = info
 	}

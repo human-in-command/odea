@@ -19,25 +19,38 @@ func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (
 	var (
 		row         uiports.UIDocumentDetailRow
 		threadKeyID *string
+		docContent  string
+		docKeyID    *string
+		fbContent   *string
+		fbThreadID  *int64
+		fbKeyID     *string
 	)
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT d.id, d.thread_id, t.subject, t.content_key_id, d.deck_id, d.title,
-		       COALESCE((SELECT b.content FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), d.content),
+		SELECT d.id, d.thread_id, t.subject, t.content_key_id, d.deck_id, d.title, d.content, d.content_key_id,
+		       fb.content, fb.thread_id, fb.content_key_id,
 		       COALESCE(a.name || '@' || m.name, ''), a.name, m.name, a.agent_type,
 		       COALESCE(a.user_id, m.owner_user_id, 0),
 		       d.created_at, d.archived_at, d.archived_by,
 		       dk.audience, dt.pinned_at, dt.pinned_by,
-		       COALESCE((SELECT b.version FROM blocks b WHERE b.deck_id = d.deck_id ORDER BY b.position ASC LIMIT 1), 1)
+		       COALESCE(fb.version, 1)
 		FROM documents d
 		JOIN threads t ON t.id = d.thread_id
 		LEFT JOIN decks dk ON dk.id = d.deck_id
 		LEFT JOIN deck_threads dt ON dt.deck_id = d.deck_id AND dt.thread_id = d.thread_id
+		LEFT JOIN LATERAL (
+			SELECT b.content, b.thread_id, b.content_key_id, b.version
+			FROM blocks b
+			WHERE b.deck_id = d.deck_id
+			ORDER BY b.position ASC
+			LIMIT 1
+		) fb ON d.deck_id IS NOT NULL
 		JOIN agents a ON a.id = d.created_by
 		JOIN machines m ON m.id = a.machine_id
 		WHERE d.id = $1
 		  AND `+strings.ReplaceAll(uiUserSeesThreadSQL, "$1", "$2")+`
 	`, docID, viewerUserID).Scan(
-		&row.ID, &row.ThreadID, &row.ThreadSubject, &threadKeyID, &row.DeckID, &row.Title, &row.Content,
+		&row.ID, &row.ThreadID, &row.ThreadSubject, &threadKeyID, &row.DeckID, &row.Title, &docContent, &docKeyID,
+		&fbContent, &fbThreadID, &fbKeyID,
 		&row.Handle, &row.AgentName, &row.MachineName, &row.AgentType,
 		&row.OwnerUserID,
 		&row.CreatedAt, &row.ArchivedAt, &row.ArchivedBy,
@@ -51,6 +64,16 @@ func (r *UIRepo) GetUIDocument(ctx context.Context, docID, viewerUserID int64) (
 	}
 	if row.ThreadSubject, err = r.crypto.readThreadText(row.ThreadID, "subject", threadKeyID, row.ThreadSubject); err != nil {
 		return uiports.UIDocumentDetailRow{}, fmt.Errorf("open thread %d subject: %w", row.ThreadID, err)
+	}
+	if row.Title, err = r.crypto.openText("documents", "title", row.ThreadID, docKeyID, row.Title); err != nil {
+		return uiports.UIDocumentDetailRow{}, fmt.Errorf("decrypt ui document %d title: %w", docID, err)
+	}
+	if fbContent != nil && fbThreadID != nil {
+		if row.Content, err = r.crypto.openText("blocks", "content", *fbThreadID, fbKeyID, *fbContent); err != nil {
+			return uiports.UIDocumentDetailRow{}, fmt.Errorf("decrypt ui document %d block content: %w", docID, err)
+		}
+	} else if row.Content, err = r.crypto.openText("documents", "content", row.ThreadID, docKeyID, docContent); err != nil {
+		return uiports.UIDocumentDetailRow{}, fmt.Errorf("decrypt ui document %d content: %w", docID, err)
 	}
 	return row, nil
 }

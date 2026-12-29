@@ -67,8 +67,13 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 		loadInventoryParticipants(ctx, q, &inv, s.id, agentID, sessionID)
 		loadInventoryRequests(ctx, q, &inv, s, agentID, sessionID, lineage)
 		loadInventoryWakeups(ctx, q, &inv, s.id)
-		pinnedDeckIDs := loadInventoryPinnedDocs(ctx, q, &inv, s.id)
-		loadInventoryActiveDocs(ctx, q, &inv, s.id, pinnedDeckIDs)
+		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id)
+		if err != nil {
+			return nil, err
+		}
+		if err := r.loadInventoryActiveDocs(ctx, q, &inv, s.id, pinnedDeckIDs); err != nil {
+			return nil, err
+		}
 		loadInventoryAttachments(ctx, q, &inv, s.id)
 		if err := applyInventoryGoalStaleness(ctx, q, &inv, s, now); err != nil {
 			return nil, err
@@ -351,10 +356,10 @@ func inventoryWakeupCadence(intervalSec *int, days *string) string {
 }
 
 // loadInventoryPinnedDocs fills pinned documents/decks and returns their deck ids.
-func loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) map[int64]bool {
+func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) (map[int64]bool, error) {
 	pinnedDeckIDs := make(map[int64]bool)
 	pinRows, pinErr := q.Query(ctx, `
-		SELECT d.id, d.title, d.round, doc.id,
+		SELECT d.id, d.thread_id, d.title, d.content_key_id, d.round, doc.id,
 		       COALESCE(doc.created_at,
 		                (SELECT MAX(b.updated_at) FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL),
 		                d.ready_at, d.created_at) AS doc_date
@@ -371,18 +376,25 @@ func loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.Handoff
 		ORDER BY dt.pinned_at DESC, d.id DESC
 	`, threadID)
 	if pinErr != nil {
-		return pinnedDeckIDs
+		return pinnedDeckIDs, nil
 	}
+	defer pinRows.Close()
 	for pinRows.Next() {
 		var (
-			deckID  int64
-			title   string
-			round   int
-			docID   *int64
-			docDate *time.Time
+			deckID       int64
+			deckThreadID int64
+			title        string
+			deckKeyID    *string
+			round        int
+			docID        *int64
+			docDate      *time.Time
 		)
-		if pinRows.Scan(&deckID, &title, &round, &docID, &docDate) != nil {
+		if pinRows.Scan(&deckID, &deckThreadID, &title, &deckKeyID, &round, &docID, &docDate) != nil {
 			continue
+		}
+		var err error
+		if title, err = r.crypto.openText("decks", "title", deckThreadID, deckKeyID, title); err != nil {
+			return nil, fmt.Errorf("decrypt pinned deck %d title: %w", deckID, err)
 		}
 		pinnedDeckIDs[deckID] = true
 		if round < 1 {
@@ -390,8 +402,7 @@ func loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.Handoff
 		}
 		inv.PinnedDocs = append(inv.PinnedDocs, inventoryPinnedDoc(deckID, title, round, docID, docDate))
 	}
-	pinRows.Close()
-	return pinnedDeckIDs
+	return pinnedDeckIDs, nil
 }
 
 // inventoryPinnedDoc builds the summary for a pinned document or deck.
@@ -415,9 +426,9 @@ func inventoryPinnedDoc(deckID int64, title string, round int, docID *int64, doc
 }
 
 // loadInventoryActiveDocs fills active non-pinned documents and decision decks.
-func loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, pinnedDeckIDs map[int64]bool) {
+func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, pinnedDeckIDs map[int64]bool) error {
 	dRows, dErr := q.Query(ctx, `
-		SELECT doc.id, doc.title, doc.deck_id, COALESCE(d.audience, 'human'), doc.created_at AS doc_date
+		SELECT doc.id, doc.thread_id, doc.title, doc.content_key_id, doc.deck_id, COALESCE(d.audience, 'human'), doc.created_at AS doc_date
 		FROM documents doc
 		LEFT JOIN decks d ON d.id = doc.deck_id
 		LEFT JOIN deck_threads dt ON dt.deck_id = doc.deck_id AND dt.thread_id = $1
@@ -430,17 +441,24 @@ func loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.Handoff
 	if dErr == nil {
 		for dRows.Next() {
 			var (
-				docID    int64
-				title    string
-				deckID   *int64
-				audience string
-				docDate  *time.Time
+				docID       int64
+				docThreadID int64
+				title       string
+				docKeyID    *string
+				deckID      *int64
+				audience    string
+				docDate     *time.Time
 			)
-			if dRows.Scan(&docID, &title, &deckID, &audience, &docDate) != nil {
+			if dRows.Scan(&docID, &docThreadID, &title, &docKeyID, &deckID, &audience, &docDate) != nil {
 				continue
 			}
 			if deckID != nil && pinnedDeckIDs[*deckID] {
 				continue
+			}
+			var err error
+			if title, err = r.crypto.openText("documents", "title", docThreadID, docKeyID, title); err != nil {
+				dRows.Close()
+				return fmt.Errorf("decrypt active document %d title: %w", docID, err)
 			}
 			kind := "doc"
 			if audience == "agents" {
@@ -455,13 +473,13 @@ func loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.Handoff
 		}
 		dRows.Close()
 	}
-	loadInventoryDecisionDecks(ctx, q, inv, threadID)
+	return r.loadInventoryDecisionDecks(ctx, q, inv, threadID)
 }
 
 // loadInventoryDecisionDecks fills active decision decks (including attached).
-func loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) {
+func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) error {
 	dkRows, dkErr := q.Query(ctx, `
-		SELECT d.id, d.title,
+		SELECT d.id, d.thread_id, d.title, d.content_key_id,
 		       COALESCE((SELECT MAX(b.updated_at) FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL),
 		                d.ready_at, d.created_at) AS doc_date
 		FROM deck_threads dt
@@ -474,16 +492,23 @@ func loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.Hand
 		LIMIT 8
 	`, threadID)
 	if dkErr != nil {
-		return
+		return nil
 	}
+	defer dkRows.Close()
 	for dkRows.Next() {
 		var (
-			deckID  int64
-			title   string
-			docDate *time.Time
+			deckID       int64
+			deckThreadID int64
+			title        string
+			deckKeyID    *string
+			docDate      *time.Time
 		)
-		if dkRows.Scan(&deckID, &title, &docDate) != nil {
+		if dkRows.Scan(&deckID, &deckThreadID, &title, &deckKeyID, &docDate) != nil {
 			continue
+		}
+		var err error
+		if title, err = r.crypto.openText("decks", "title", deckThreadID, deckKeyID, title); err != nil {
+			return fmt.Errorf("decrypt active decision deck %d title: %w", deckID, err)
 		}
 		inv.ActiveDocs = append(inv.ActiveDocs, domain.HandoffDocSummary{
 			ID:        deckID,
@@ -492,7 +517,7 @@ func loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.Hand
 			DateLabel: handoffDocDateLabel(docDate),
 		})
 	}
-	dkRows.Close()
+	return nil
 }
 
 // loadInventoryAttachments fills the thread's unarchived attachments.

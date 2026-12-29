@@ -97,15 +97,14 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 	if actor.Kind == domain.ActorOperator {
 		handed = " AND " + handedDeckSQL
 	}
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT COALESCE(doc.id, d.id), d.title, GREATEST(d.round, 1),
-		       ARRAY(SELECT b.content FROM blocks b
-		             WHERE b.deck_id = d.id AND b.archived_at IS NULL AND b.content IS NOT NULL),
-		       doc.content
+	q := QuerierFromContext(ctx, r.pool)
+	rows, err := q.Query(ctx, `
+		SELECT d.id, d.thread_id, COALESCE(doc.id, d.id), d.title, d.content_key_id, GREATEST(d.round, 1),
+		       doc.thread_id, doc.content, doc.content_key_id
 		FROM deck_threads dt
 		JOIN decks d ON d.id = dt.deck_id
 		LEFT JOIN LATERAL (
-			SELECT id, content FROM documents
+			SELECT id, thread_id, content, content_key_id FROM documents
 			WHERE deck_id = d.id AND archived_at IS NULL
 			ORDER BY id DESC LIMIT 1
 		) doc ON true
@@ -116,29 +115,88 @@ func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Act
 	if err != nil {
 		return nil, fmt.Errorf("list pinned documents: %w", err)
 	}
-	docs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.MemoryPinnedDocument, error) {
+	type pinnedRow struct {
+		deckID      int64
+		doc         domain.MemoryPinnedDocument
+		docThreadID *int64
+		docContent  *string
+		docKeyID    *string
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (pinnedRow, error) {
 		var (
-			d             domain.MemoryPinnedDocument
-			blockContents []string
-			docContent    *string
+			p            pinnedRow
+			deckThreadID int64
+			deckKeyID    *string
 		)
-		err := row.Scan(&d.ID, &d.Title, &d.Version, &blockContents, &docContent)
-		if err != nil {
-			return d, err
+		if err := row.Scan(&p.deckID, &deckThreadID, &p.doc.ID, &p.doc.Title, &deckKeyID, &p.doc.Version, &p.docThreadID, &p.docContent, &p.docKeyID); err != nil {
+			return p, err
 		}
-		if len(blockContents) > 0 {
-			for _, c := range blockContents {
-				d.Runes += utf8.RuneCountInString(c)
-			}
-		} else if docContent != nil {
-			d.Runes = utf8.RuneCountInString(*docContent)
+		var err error
+		if p.doc.Title, err = r.crypto.openText("decks", "title", deckThreadID, deckKeyID, p.doc.Title); err != nil {
+			return p, fmt.Errorf("decrypt pinned deck %d title: %w", p.deckID, err)
 		}
-		return d, nil
+		return p, nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("read pinned documents: %w", err)
 	}
+	if len(items) == 0 {
+		return nil, nil
+	}
+	deckIDs := make([]int64, len(items))
+	for i, it := range items {
+		deckIDs[i] = it.deckID
+	}
+	blockRunes, hasBlocks, err := r.pinnedDeckBlockRunes(ctx, q, deckIDs)
+	if err != nil {
+		return nil, err
+	}
+	docs := make([]domain.MemoryPinnedDocument, 0, len(items))
+	for _, it := range items {
+		if hasBlocks[it.deckID] {
+			it.doc.Runes = blockRunes[it.deckID]
+		} else if it.docContent != nil && it.docThreadID != nil {
+			plain, err := r.crypto.openText("documents", "content", *it.docThreadID, it.docKeyID, *it.docContent)
+			if err != nil {
+				return nil, fmt.Errorf("decrypt pinned document %d content: %w", it.doc.ID, err)
+			}
+			it.doc.Runes = utf8.RuneCountInString(plain)
+		}
+		docs = append(docs, it.doc)
+	}
 	return docs, nil
+}
+
+func (r *MemoryRecallRepo) pinnedDeckBlockRunes(ctx context.Context, q Querier, deckIDs []int64) (map[int64]int, map[int64]bool, error) {
+	rows, err := q.Query(ctx, `
+		SELECT deck_id, thread_id, content, content_key_id
+		FROM blocks
+		WHERE deck_id = ANY($1::bigint[]) AND archived_at IS NULL AND content IS NOT NULL
+	`, deckIDs)
+	if err != nil {
+		return nil, nil, fmt.Errorf("list pinned document blocks: %w", err)
+	}
+	defer rows.Close()
+	runes := make(map[int64]int, len(deckIDs))
+	has := make(map[int64]bool, len(deckIDs))
+	for rows.Next() {
+		var (
+			deckID   int64
+			threadID int64
+			content  string
+			keyID    *string
+		)
+		if err := rows.Scan(&deckID, &threadID, &content, &keyID); err != nil {
+			return nil, nil, fmt.Errorf("scan pinned document block: %w", err)
+		}
+		plain, err := r.crypto.openText("blocks", "content", threadID, keyID, content)
+		if err != nil {
+			return nil, nil, fmt.Errorf("decrypt pinned deck %d block content: %w", deckID, err)
+		}
+		has[deckID] = true
+		runes[deckID] += utf8.RuneCountInString(plain)
+	}
+	return runes, has, rows.Err()
 }
 
 // LatestMessages returns the latest messages of the thread a recall may show.

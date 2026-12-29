@@ -18,10 +18,11 @@ func (r *ContentRepo) ListBlockVersionSnapshots(ctx context.Context, blockIDs []
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT block_id, version, status, content
-		FROM block_versions
-		WHERE block_id = ANY($1)
-		ORDER BY block_id, version DESC
+		SELECT bv.block_id, b.thread_id, bv.version, bv.status, bv.content, bv.content_key_id
+		FROM block_versions bv
+		JOIN blocks b ON b.id = bv.block_id
+		WHERE bv.block_id = ANY($1)
+		ORDER BY bv.block_id, bv.version DESC
 	`, blockIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list block version snapshots: %w", err)
@@ -30,12 +31,20 @@ func (r *ContentRepo) ListBlockVersionSnapshots(ctx context.Context, blockIDs []
 
 	var out []contentports.BlockVersionSnapshot
 	for rows.Next() {
-		var sn contentports.BlockVersionSnapshot
-		if rows.Scan(&sn.BlockID, &sn.Version, &sn.Status, &sn.Content) == nil {
-			out = append(out, sn)
+		var (
+			sn       contentports.BlockVersionSnapshot
+			threadID int64
+			keyID    *string
+		)
+		if err := rows.Scan(&sn.BlockID, &threadID, &sn.Version, &sn.Status, &sn.Content, &keyID); err != nil {
+			return nil, fmt.Errorf("scan block version snapshot: %w", err)
 		}
+		if sn.Content, err = r.crypto.openOptText("block_versions", "content", threadID, keyID, sn.Content); err != nil {
+			return nil, fmt.Errorf("decrypt block %d version %d content: %w", sn.BlockID, sn.Version, err)
+		}
+		out = append(out, sn)
 	}
-	return out, nil
+	return out, rows.Err()
 }
 
 func (r *ContentRepo) ListBlockVersions(ctx context.Context, blockID int64) ([]domain.BlockVersion, error) {
@@ -44,9 +53,11 @@ func (r *ContentRepo) ListBlockVersions(ctx context.Context, blockID int64) ([]d
 		SELECT
 			bv.version, bv.operation, bv.content, bv.attachment_id, bv.caption,
 			bv.position, bv.archived, bv.status, bv.proposal_id, bv.at,
+			b.thread_id, bv.content_key_id,
 			a.id, a.name, m.name, a.agent_type, a.repo,
 			bv.by_session, s.code, s.role
 		FROM block_versions bv
+		JOIN blocks b ON b.id = bv.block_id
 		JOIN agents a ON a.id = bv.by_agent
 		JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = bv.by_session
@@ -62,16 +73,25 @@ func (r *ContentRepo) ListBlockVersions(ctx context.Context, blockID int64) ([]d
 	for rows.Next() {
 		var (
 			v           domain.BlockVersion
+			threadID    int64
+			keyID       *string
 			sessionCode *string
 			sessionRole *string
 		)
 		if err := rows.Scan(
 			&v.Version, &v.Operation, &v.Content, &v.AttachmentID, &v.Caption,
 			&v.Position, &v.Archived, &v.Status, &v.ProposalID, &v.At,
+			&threadID, &keyID,
 			&v.Author.AgentID, &v.Author.Name, &v.Author.Machine, &v.Author.AgentType, &v.Author.Repo,
 			&v.Author.SessionID, &sessionCode, &sessionRole,
 		); err != nil {
 			return nil, fmt.Errorf("scan block version: %w", err)
+		}
+		if v.Content, err = r.crypto.openOptText("block_versions", "content", threadID, keyID, v.Content); err != nil {
+			return nil, fmt.Errorf("decrypt block %d version %d content: %w", blockID, v.Version, err)
+		}
+		if v.Caption, err = r.crypto.openOptText("block_versions", "caption", threadID, keyID, v.Caption); err != nil {
+			return nil, fmt.Errorf("decrypt block %d version %d caption: %w", blockID, v.Version, err)
 		}
 		if sessionCode != nil {
 			v.Author.SessionCode = *sessionCode
@@ -91,6 +111,7 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		b           domain.Block
+		keyID       *string
 		ownerName   string
 		updName     string
 		attID       *int64
@@ -104,7 +125,7 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 	err := q.QueryRow(ctx, `
 		SELECT b.id, b.deck_id, b.thread_id, b.position, b.round, b.type, b.content, b.attachment_id,
 		       b.caption, b.status, b.version, b.created_by, b.created_session, b.created_at,
-		       b.owner_agent, b.updated_by, b.updated_session, b.updated_at, b.archived_at,
+		       b.owner_agent, b.updated_by, b.updated_session, b.updated_at, b.archived_at, b.content_key_id,
 		       COALESCE(ao.name, ''), COALESCE(au.name, ''),
 		       att.id, att.thread_id, att.name, att.content_type, att.size_bytes, att.content_key_id, att.archived_at
 		FROM blocks b
@@ -116,7 +137,7 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 	`, blockID, threadID).Scan(
 		&b.ID, &b.DeckID, &b.ThreadID, &b.Position, &b.Round, &b.Type, &b.Content, &b.AttachmentID,
 		&b.Caption, &b.Status, &b.Version, &b.CreatedBy, &b.CreatedSession, &b.CreatedAt,
-		&b.OwnerAgent, &b.UpdatedBy, &b.UpdatedSession, &b.UpdatedAt, &b.ArchivedAt,
+		&b.OwnerAgent, &b.UpdatedBy, &b.UpdatedSession, &b.UpdatedAt, &b.ArchivedAt, &keyID,
 		&ownerName, &updName,
 		&attID, &attThreadID, &attName, &attType, &attSize, &attKeyID, &attDelAt,
 	)
@@ -125,6 +146,12 @@ func (r *ContentRepo) GetBlockView(ctx context.Context, threadID, blockID int64)
 			return domain.Block{}, domain.ErrNotFound
 		}
 		return domain.Block{}, fmt.Errorf("load block %d: %w", blockID, err)
+	}
+	if b.Content, err = r.crypto.openOptText("blocks", "content", b.ThreadID, keyID, b.Content); err != nil {
+		return domain.Block{}, fmt.Errorf("decrypt block %d content: %w", blockID, err)
+	}
+	if b.Caption, err = r.crypto.openOptText("blocks", "caption", b.ThreadID, keyID, b.Caption); err != nil {
+		return domain.Block{}, fmt.Errorf("decrypt block %d caption: %w", blockID, err)
 	}
 	b.Owner = domain.ActorIdentity{AgentID: b.OwnerAgent, Name: ownerName}
 	b.UpdatedByActor = domain.ActorIdentity{AgentID: b.UpdatedBy, Name: updName}

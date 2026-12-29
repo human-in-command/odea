@@ -41,6 +41,7 @@ type encryptedSearchCandidate struct {
 	lastActivityAt  time.Time
 	author          int64
 	title           string
+	deckKeyID       *string
 	deckState       domain.DeckState
 	rowKeyID        string
 	field1          *string
@@ -170,7 +171,7 @@ func memorySearchEncryptedThreadsSQL(firstArg, lookupCount int) string {
 	SELECT 'thread'::text AS kind, t.id, 0::bigint AS sub_id, 0::int AS sub_pos,
 	       s.thread_id, t.id AS content_thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', t.last_activity_at) AS at, s.last_activity_at,
-	       COALESCE(t.created_by, 0) AS author, ''::text AS title, ''::text AS deck_state,
+	       COALESCE(t.created_by, 0) AS author, ''::text AS title, NULL::text AS deck_key_id, ''::text AS deck_state,
 	       t.content_key_id AS row_key_id, t.subject AS field1, t.goal AS field2, t.conclusion AS field3
 	FROM searched s
 	JOIN threads t ON t.id = s.thread_id
@@ -184,7 +185,7 @@ func memorySearchEncryptedMessagesSQL(firstArg, lookupCount int) string {
 	SELECT 'message'::text AS kind, m.id, 0::bigint AS sub_id, 0::int AS sub_pos,
 	       s.thread_id, m.thread_id AS content_thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', m.created_at) AS at, s.last_activity_at,
-	       COALESCE(m.author_agent, 0) AS author, ''::text AS title, ''::text AS deck_state,
+	       COALESCE(m.author_agent, 0) AS author, ''::text AS title, NULL::text AS deck_key_id, ''::text AS deck_state,
 	       m.content_key_id AS row_key_id, m.content AS field1, m.summary AS field2, NULL::text AS field3
 	FROM searched s
 	JOIN messages m ON m.thread_id = s.thread_id AND m.id >= s.reads_from
@@ -204,7 +205,7 @@ func memorySearchEncryptedDocumentsSQL(links string, firstArg, lookupCount int, 
 	           (SELECT max(ab.updated_at) FROM blocks ab WHERE ab.deck_id = dk.id AND ab.archived_at IS NULL),
 	           dk.created_at)) AS at,
 	       link.last_activity_at,
-	       COALESCE(dk.owner_agent, 0) AS author, dk.title, dk.state AS deck_state,
+	       COALESCE(dk.owner_agent, 0) AS author, dk.title, dk.content_key_id AS deck_key_id, dk.state AS deck_state,
 	       b.content_key_id AS row_key_id, b.content AS field1, b.caption AS field2, NULL::text AS field3
 	FROM (` + links + `) link
 	JOIN decks dk ON dk.id = link.deck_id AND dk.archived_at IS NULL
@@ -280,6 +281,13 @@ func (r *MemorySearchRepo) decryptAndVerifyCandidate(c encryptedSearchCandidate,
 	if err != nil {
 		return domain.MemoryMatch{}, false, err
 	}
+	title := c.title
+	if c.kind == domain.MemoryResultKindDocument && c.deckKeyID != nil {
+		title, err = domain.ReadStoredContent(r.secretKeys, domain.ThreadContentScope("decks", "title", c.contentThreadID), c.deckKeyID, c.title)
+		if err != nil {
+			return domain.MemoryMatch{}, false, err
+		}
+	}
 	return domain.MemoryMatch{
 		Kind:          c.kind,
 		ID:            c.id,
@@ -287,7 +295,7 @@ func (r *MemorySearchRepo) decryptAndVerifyCandidate(c encryptedSearchCandidate,
 		ThreadSubject: threadSubject,
 		At:            c.at,
 		AuthorAgentID: c.author,
-		Title:         c.title,
+		Title:         title,
 		Text:          body,
 		DeckState:     c.deckState,
 	}, true, nil
