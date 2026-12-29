@@ -8,6 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -53,6 +55,14 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 		return nil, nil
 	}
 	lineage := collectInventoryLineage(ctx, q, sessionID)
+	var ownerUserID int64
+	if err := q.QueryRow(ctx, `
+		SELECT COALESCE(a.user_id, m.owner_user_id, 0)
+		FROM agents a JOIN machines m ON m.id = a.machine_id
+		WHERE a.id = $1
+	`, agentID).Scan(&ownerUserID); err != nil {
+		return nil, fmt.Errorf("read the owner of agent %d: %w", agentID, err)
+	}
 	out := make([]domain.HandoffThreadInventory, 0, len(seeds))
 	for _, s := range seeds {
 		la := s.lastActivityAt.UTC()
@@ -65,7 +75,11 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 			Outside:        s.outside,
 		}
 		loadInventoryParticipants(ctx, q, &inv, s.id, agentID, sessionID)
-		loadInventoryRequests(ctx, q, &inv, s, agentID, sessionID, lineage)
+		if err := loadInventoryRequests(ctx, q, r.crypto, &inv, s, ownerUserID, agentID, sessionID, lineage); err != nil {
+			inv.RequestsUnread = true
+			slog.WarnContext(ctx, "handoff inventory: requests could not be read",
+				slog.Int64("session", sessionID), slog.String("error", err.Error()))
+		}
 		loadInventoryWakeups(ctx, q, r.crypto, &inv, s.id)
 		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id)
 		if err != nil {
@@ -225,80 +239,56 @@ func loadInventoryParticipants(ctx context.Context, q Querier, inv *domain.Hando
 }
 
 // loadInventoryRequests fills open requests for me and from my lineage.
-func loadInventoryRequests(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, agentID, sessionID int64, lineage map[int64]bool) {
-	rRows, rErr := q.Query(ctx, `
-		SELECT m.id, m.author_session,
-		       COALESCE(a.name || CASE WHEN mach.name IS NOT NULL AND mach.name <> '' THEN '@' || mach.name ELSE '' END, 'Odea') AS author_handle,
-		       rs.agent_id, rs.session_id, rs.started_at, rs.received_at,
-		       COALESCE(ta.name || CASE WHEN tmach.name IS NOT NULL AND tmach.name <> '' THEN '@' || tmach.name ELSE '' END, '?') AS target_handle
+// ownerUserID is who reads the brief: authors are named as they may read them.
+func loadInventoryRequests(ctx context.Context, q Querier, crypto contentCrypto, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, ownerUserID, agentID, sessionID int64, lineage map[int64]bool) error {
+	forMe, err := loadOpenRequestResumes(ctx, q, crypto, ownerUserID, seed.id,
+		`rs.agent_id = $3 AND (rs.session_id IS NULL OR rs.session_id = $4)`,
+		[]any{seed.id, seed.readsFrom, agentID, sessionID})
+	if err != nil {
+		return err
+	}
+	inv.RequestsForMe = forMe
+	lineageIDs := slices.Collect(maps.Keys(lineage))
+	rows, err := q.Query(ctx, `
+		SELECT m.id,
+		       COALESCE(ta.name || CASE WHEN tmach.name IS NOT NULL AND tmach.name <> '' THEN '@' || tmach.name ELSE '' END, '?')
 		FROM messages m
 		JOIN request_statuses rs ON rs.message_id = m.id
-		LEFT JOIN agents a ON a.id = m.author_agent
-		LEFT JOIN machines mach ON mach.id = a.machine_id
 		LEFT JOIN agents ta ON ta.id = rs.agent_id
 		LEFT JOIN machines tmach ON tmach.id = ta.machine_id
 		WHERE m.thread_id = $1
 		  AND m.kind = 'request'
 		  AND m.id >= $2
+		  AND m.author_session = ANY($3::bigint[])
 		  AND m.deleted_at IS NULL
+		  AND m.archived_at IS NULL
 		  AND m.withdrawn_at IS NULL
 		  AND `+openRequestRowSQL("m", "rs")+`
 		ORDER BY m.id DESC
 		LIMIT 40
-	`, seed.id, seed.readsFrom)
-	if rErr != nil {
-		return
+	`, seed.id, seed.readsFrom, lineageIDs)
+	if err != nil {
+		return fmt.Errorf("list requests from the lineage in thread %d: %w", seed.id, err)
 	}
-	fromMeByMsg := make(map[int64][]string)
-	var fromMeOrder []int64
-	forMeSeen := make(map[int64]bool)
-	for rRows.Next() {
+	defer rows.Close()
+	for rows.Next() {
 		var (
-			msgID        int64
-			authorSess   *int64
-			authorHandle string
-			rsAgentID    int64
-			rsSessionID  *int64
-			startedAt    *time.Time
-			receivedAt   *time.Time
-			targetHandle string
+			msgID  int64
+			target string
 		)
-		if rRows.Scan(&msgID, &authorSess, &authorHandle, &rsAgentID, &rsSessionID, &startedAt, &receivedAt, &targetHandle) != nil {
+		if err := rows.Scan(&msgID, &target); err != nil {
+			return fmt.Errorf("scan request from the lineage in thread %d: %w", seed.id, err)
+		}
+		if n := len(inv.RequestsFromMe); n > 0 && inv.RequestsFromMe[n-1].ID == msgID {
+			inv.RequestsFromMe[n-1].WaitingOn = append(inv.RequestsFromMe[n-1].WaitingOn, target)
 			continue
 		}
-		if rsAgentID == agentID && (rsSessionID == nil || *rsSessionID == sessionID) && !forMeSeen[msgID] {
-			forMeSeen[msgID] = true
-			inv.RequestsForMe = append(inv.RequestsForMe, domain.HandoffRequestSummary{
-				ID:    msgID,
-				From:  authorHandle,
-				State: inventoryRequestState(startedAt, receivedAt),
-			})
-		}
-		if authorSess != nil && lineage[*authorSess] {
-			if _, exists := fromMeByMsg[msgID]; !exists {
-				fromMeOrder = append(fromMeOrder, msgID)
-			}
-			fromMeByMsg[msgID] = append(fromMeByMsg[msgID], targetHandle)
-		}
+		inv.RequestsFromMe = append(inv.RequestsFromMe, domain.HandoffRequestSummary{ID: msgID, WaitingOn: []string{target}})
 	}
-	rRows.Close()
-	for _, msgID := range fromMeOrder {
-		inv.RequestsFromMe = append(inv.RequestsFromMe, domain.HandoffRequestSummary{
-			ID:        msgID,
-			WaitingOn: fromMeByMsg[msgID],
-		})
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate requests from the lineage in thread %d: %w", seed.id, err)
 	}
-}
-
-// inventoryRequestState derives the display state of a request status row.
-func inventoryRequestState(startedAt, receivedAt *time.Time) string {
-	if startedAt != nil {
-		return "in_progress"
-	}
-	if receivedAt != nil {
-		return "received"
-	}
-	return "open"
+	return nil
 }
 
 // loadInventoryWakeups fills the active scheduled wake-ups of a thread.

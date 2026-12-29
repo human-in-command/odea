@@ -26,6 +26,8 @@ func (s briefStores) err(read string) error {
 
 func (s briefStores) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {
 	return []domain.HandoffThreadInventory{{ID: 7, Subject: "Lists",
+		RequestsForMe: []domain.OpenRequestResume{{ID: 69, State: domain.WelcomeRequestStateInProgress, Author: "coord@box",
+			At: time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC), Content: "Please:\n\n- sort the list\n- add a test"}},
 		OpenCards: []domain.HandoffCardSummary{{MessageID: 70}}, CorrectedCards: []domain.HandoffCardSummary{{MessageID: 71}},
 		OpenCardsUnread: s.failing == "open_cards", CorrectedCardsUnread: s.failing == "corrected_cards",
 	}}, s.err("threads")

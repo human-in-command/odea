@@ -53,8 +53,12 @@ func memoryRecallHugeInput(huge string) MemoryRecallInput {
 	for i := range ids {
 		ids[i] = int64(900_000 + i)
 	}
+	waiting := make([]OpenRequestResume, len(ids))
+	for i, id := range ids {
+		waiting[i] = OpenRequestResume{ID: id, State: WelcomeRequestStatePending, At: memoryRecallT0, Author: "dev@laptop", Content: "short"}
+	}
 	in := MemoryRecallInput{
-		Thread:           MemoryRecallThread{ID: 259, Subject: huge, Goal: huge, State: huge, OpenCards: ids, WaitingRequests: ids},
+		Thread:           MemoryRecallThread{ID: 259, Subject: huge, Goal: huge, State: huge, OpenCards: ids, WaitingRequests: waiting},
 		ThreadDecisions:  memoryRecallDecisions(500, "short"),
 		ProjectDecisions: memoryRecallDecisions(500, "short"),
 		Messages:         memoryRecallMessages(500, "short"),
@@ -234,9 +238,9 @@ func TestMemoryRecallNamesOnlyExistingCommands(t *testing.T) {
 		ThreadDecisions:  memoryRecallDecisions(20, huge),
 		ProjectDecisions: memoryRecallDecisions(20, huge),
 		Pinned:           []MemoryPinnedDocument{{ID: 1, Title: huge}},
-		Messages:         memoryRecallMessages(20, huge),
+		Messages:         append(memoryRecallMessages(20, huge), MemoryRecallMessage{ID: 2000, Kind: MessageKindMessage, Human: true, Content: huge}),
 	})
-	allowed := map[string]bool{"thread": true, "decisions": true, "show-request": true, "doc": true, "read": true}
+	allowed := map[string]bool{"thread": true, "decisions": true, "show-request": true, "doc": true, "read": true, "message": true, "requests": true}
 	for _, field := range strings.Split(r.Text, "odea ")[1:] {
 		verb, _, _ := strings.Cut(field, " ")
 		if !allowed[verb] {
@@ -393,7 +397,7 @@ func TestMemoryRecallHumanTextKeepsItsEnd(t *testing.T) {
 	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: []MemoryRecallMessage{
 		{ID: 1, Kind: MessageKindMessage, Author: "Sam", Human: true, Content: text},
 	}})
-	if !strings.Contains(r.Text, "oui") || !strings.Contains(r.Text, memoryRecallCutMark+"blabla") || !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea read 7 --since 0 -n 1\n") {
+	if !strings.Contains(r.Text, "oui") || !strings.Contains(r.Text, memoryRecallCutMark+"blabla") || !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea message 1\n") {
 		t.Fatalf("human text must keep its start and its end:\n%s", r.Text)
 	}
 	if !slices.Contains(r.Cut, MemoryRecallBlockMessages) {
@@ -420,10 +424,10 @@ func TestMemoryRecallCardNamesItsShowCommandWhenCut(t *testing.T) {
 		{ID: 1002, Kind: MessageKindRequest, Author: "Sam", Human: true, Content: "Quel choix ?"},
 		{ID: 1003, Kind: MessageKindMessage, Author: "Sam", Human: true, Content: long},
 	}})
-	if !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea show-request 1001\n") {
+	if !strings.Contains(r.Text, "non"+memoryRecallIncomplete+"odea message 1001\n") {
 		t.Fatalf("a cut card must name its show command:\n%s", r.Text)
 	}
-	if strings.Contains(r.Text, "show-request 1002") || strings.Contains(r.Text, "show-request 1003") {
+	if strings.Contains(r.Text, "message 1002") || !strings.Contains(r.Text, "odea message 1003") {
 		t.Fatalf("a card kept whole, or a plain message, names no show command:\n%s", r.Text)
 	}
 }
@@ -505,7 +509,7 @@ func TestMemoryRecallNeverClipsAHumanLineSilently(t *testing.T) {
 			t.Errorf("human line lost its end or its warning: %q", line)
 		}
 	}
-	if !strings.Contains(r.Text, "show-request 6 --json") || !strings.Contains(r.Text, "--since 105 -n 1") {
+	if !strings.Contains(r.Text, "show-request 6 --json") || !strings.Contains(r.Text, "odea message 106\n") {
 		t.Fatalf("the latest decision and message must stay:\n%s", r.Text)
 	}
 }
@@ -524,5 +528,46 @@ func TestFitMemoryRecallEntriesShortensTheLatestHumanLine(t *testing.T) {
 	}
 	if !strings.HasSuffix(p.lines[1], "non"+memoryRecallIncomplete+"odea read 7") {
 		t.Fatalf("got %q", p.lines[1])
+	}
+}
+
+func TestMemoryRecallOpenRequestsHaveTheirOwnBudget(t *testing.T) {
+	t.Parallel()
+	input := MemoryRecallInput{
+		Thread:          MemoryRecallThread{ID: 7, Subject: "s"},
+		ThreadDecisions: memoryRecallDecisions(20, strings.Repeat("d", 500)),
+		Messages:        memoryRecallMessages(9, strings.Repeat("m", 500)),
+	}
+	without := RenderMemoryRecall(input)
+	body := "first line\n\nsecond line " + strings.Repeat("z", 6000)
+	input.Thread.WaitingRequests = []OpenRequestResume{openRequest(1008, body)}
+	with := RenderMemoryRecall(input)
+	memoryRecallRunes(t, with)
+	if !strings.Contains(with.Text, "Open requests waiting for you, verbatim:\n--- request #1008") || !strings.Contains(with.Text, body+"\n--- end of request #1008") {
+		t.Fatalf("request not copied:\n%s", with.Text)
+	}
+	if !strings.Contains(with.Text, "- #1008 2026-12-22 08:08 dev@laptop: open request, in full above") {
+		t.Fatalf("latest messages must only place it:\n%s", with.Text)
+	}
+	if i, j := strings.Index(with.Text, "Open requests waiting"), strings.Index(with.Text, "Latest messages"); i < strings.Index(with.Text, "Pinned documents") || i > j {
+		t.Fatalf("block order:\n%s", with.Text)
+	}
+	if !slices.Equal(with.Cut, without.Cut) || strings.Contains(without.Text, "Open requests") {
+		t.Fatalf("cut %v, without requests %v", with.Cut, without.Cut)
+	}
+}
+
+func TestMemoryRecallNamesTheOpenRequestsItCannotCopy(t *testing.T) {
+	t.Parallel()
+	recall := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{
+		ID: 7, WaitingRequests: []OpenRequestResume{openRequest(5, strings.Repeat("z", 20_000)), openRequest(9, "short")},
+	}})
+	for _, want := range []string{
+		"Requests waiting for you: #9, #5", "20000 characters, not copied here", "odea show-request 5",
+		"Cut to fit: open_requests.\nRead in full: odea requests --thread 7",
+	} {
+		if !strings.Contains(recall.Text, want) {
+			t.Errorf("missing %q in:\n%s", want, recall.Text)
+		}
 	}
 }

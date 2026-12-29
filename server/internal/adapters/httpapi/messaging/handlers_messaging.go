@@ -2,7 +2,6 @@ package messaging
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -178,27 +177,6 @@ func (h *Handler) recordWriteRefusal(ctx context.Context, r *http.Request, actor
 			slog.Any("error", recErr),
 		)
 	}
-}
-
-func parseRawRequestOptions(raw []json.RawMessage) []string {
-	if len(raw) == 0 {
-		return nil
-	}
-	parsed := make([]string, 0, len(raw))
-	for _, rawOpt := range raw {
-		var s string
-		if err := json.Unmarshal(rawOpt, &s); err == nil {
-			parsed = append(parsed, strings.TrimSpace(s))
-			continue
-		}
-		var obj struct {
-			Label string `json:"label"`
-		}
-		if err := json.Unmarshal(rawOpt, &obj); err == nil {
-			parsed = append(parsed, strings.TrimSpace(obj.Label))
-		}
-	}
-	return parsed
 }
 
 func (h *Handler) handleListMessages(w http.ResponseWriter, r *http.Request) {

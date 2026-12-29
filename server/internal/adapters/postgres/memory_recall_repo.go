@@ -58,24 +58,15 @@ func (r *MemoryRecallRepo) OpenCards(ctx context.Context, threadID, readsFrom in
 }
 
 // WaitingRequests returns the requests waiting for the calling session, or for
-// the signed-in human.
-func (r *MemoryRecallRepo) WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]int64, error) {
+// the signed-in human, with their whole text.
+func (r *MemoryRecallRepo) WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]domain.OpenRequestResume, error) {
 	target := `rs.agent_id = $3 AND (rs.session_id IS NULL OR rs.session_id = $4)`
 	args := []any{threadID, readsFrom, actor.AgentID, actor.SessionID}
 	if actor.Kind == domain.ActorOperator {
 		target = `rs.agent_id IN (SELECT id FROM agents WHERE user_id = $3 AND agent_type = 'human')`
 		args = []any{threadID, readsFrom, actor.UserID}
 	}
-	return r.messageIDs(ctx, "list waiting requests", `
-		SELECT DISTINCT m.id
-		FROM messages m
-		JOIN request_statuses rs ON rs.message_id = m.id
-		WHERE m.thread_id = $1 AND m.id >= $2 AND m.kind = 'request'
-		  AND m.deleted_at IS NULL AND m.archived_at IS NULL AND m.withdrawn_at IS NULL
-		  AND `+target+`
-		  AND `+openRequestRowSQL("m", "rs")+`
-		ORDER BY m.id DESC
-		LIMIT `+fmt.Sprint(memoryRecallIDLimit), args...)
+	return loadOpenRequestResumes(ctx, QuerierFromContext(ctx, r.pool), r.crypto, actor.UserID, threadID, target, args)
 }
 
 func (r *MemoryRecallRepo) messageIDs(ctx context.Context, what, query string, args ...any) ([]int64, error) {

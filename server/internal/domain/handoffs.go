@@ -123,8 +123,6 @@ const (
 
 type HandoffRequestSummary struct {
 	ID        int64
-	From      string
-	State     string
 	WaitingOn []string
 }
 
@@ -168,7 +166,7 @@ type HandoffThreadInventory struct {
 	// Outside: a guest, a team or another human than the owner reads the thread.
 	Outside        bool
 	Participants   []string
-	RequestsForMe  []HandoffRequestSummary
+	RequestsForMe  []OpenRequestResume
 	RequestsFromMe []HandoffRequestSummary
 	Wakeups        []HandoffWakeupSummary
 	PinnedDocs     []HandoffDocSummary
@@ -177,6 +175,7 @@ type HandoffThreadInventory struct {
 	OpenCards      []HandoffCardSummary
 	// CorrectedCards are the cards whose answer the human corrected.
 	CorrectedCards []HandoffCardSummary
+	RequestsUnread bool
 	// OpenCardsUnread and CorrectedCardsUnread: the read of those cards failed.
 	OpenCardsUnread      bool
 	CorrectedCardsUnread bool

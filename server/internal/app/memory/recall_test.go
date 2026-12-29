@@ -43,10 +43,14 @@ func (f *fakeRecallRecords) OpenCards(_ context.Context, _, readsFrom int64) ([]
 	return f.ids, f.err
 }
 
-func (f *fakeRecallRecords) WaitingRequests(_ context.Context, _ domain.Actor, _, readsFrom int64) ([]int64, error) {
+func (f *fakeRecallRecords) WaitingRequests(_ context.Context, _ domain.Actor, _, readsFrom int64) ([]domain.OpenRequestResume, error) {
 	f.calls++
 	f.readsFrom = append(f.readsFrom, readsFrom)
-	return f.ids, f.err
+	var requests []domain.OpenRequestResume
+	for _, id := range f.ids {
+		requests = append(requests, domain.OpenRequestResume{ID: id})
+	}
+	return requests, f.err
 }
 
 func (f *fakeRecallRecords) PinnedDocuments(context.Context, domain.Actor, int64) ([]domain.MemoryPinnedDocument, error) {

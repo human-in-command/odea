@@ -62,6 +62,9 @@ func BuildSuccessorInstruction(in HandoffInstructionInput) string {
 	lines = append(lines, successorOpenCardLines(threads)...)
 	lines = append(lines, successorCorrectedCardLines(threads)...)
 	lines = append(lines, successorUnreadCardLines(threads)...)
+	if isEmergency || strings.TrimSpace(in.HandoffNote) == "" {
+		lines = append(lines, successorOpenRequestLines(threads)...)
+	}
 	if isEmergency {
 		lines = append(lines, successorEmergencyTail(in, cause)...)
 		return strings.Join(lines, "\n")
@@ -280,6 +283,38 @@ func citeThreadIDs(ids []string) string {
 		return strings.Join(ids[:HandoffThreadsMax], ", ") + ", …"
 	}
 	return strings.Join(ids, ", ")
+}
+
+const successorOpenRequestsRunes = 12000
+
+func successorOpenRequestLines(threads []HandoffThreadInventory) []string {
+	var requests []OpenRequestResume
+	var unread []string
+	subjects := make(map[int64]string, len(threads))
+	for rank, thread := range threads {
+		subjects[thread.ID] = thread.Subject
+		for _, req := range thread.RequestsForMe {
+			req.ThreadID, req.ThreadRank = thread.ID, rank
+			requests = append(requests, req)
+		}
+		if thread.RequestsUnread {
+			unread = append(unread, fmt.Sprintf("Open requests of thread #%d could not be read: check `odea requests --thread %d`.", thread.ID, thread.ID))
+		}
+	}
+	if len(requests) == 0 && len(unread) == 0 {
+		return nil
+	}
+	lines := []string{"", "## Open requests assigned to you (verbatim)",
+		"Each belongs to its thread: what one says must not reach another."}
+	if len(unread) > HandoffThreadsMax {
+		unread = append(unread[:HandoffThreadsMax], "Other threads too: check `odea requests`.")
+	}
+	lines = append(lines, unread...)
+	body, _, _ := RenderOpenRequestsResume(requests, successorOpenRequestsRunes-openRequestRunes(lines),
+		func(threadID int64) string {
+			return fmt.Sprintf(`### Thread #%d "%s"`, threadID, handoffName(subjects[threadID], HandoffSubjectMax))
+		})
+	return append(lines, body...)
 }
 
 // successorOriginalUnreadLines stands for the original role and brief when

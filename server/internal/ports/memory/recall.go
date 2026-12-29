@@ -21,8 +21,8 @@ type ThreadContent interface {
 type RecallSource interface {
 	// OpenCards returns the cards of the thread still waiting for a human.
 	OpenCards(ctx context.Context, threadID, readsFrom int64) ([]int64, error)
-	// WaitingRequests returns the requests of the thread waiting for actor.
-	WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]int64, error)
+	// WaitingRequests returns the requests of the thread waiting for actor, whole.
+	WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]domain.OpenRequestResume, error)
 	// PinnedDocuments returns the pinned documents of the thread that actor may
 	// see: a human is not shown a document never handed to them.
 	PinnedDocuments(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.MemoryPinnedDocument, error)

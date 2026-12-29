@@ -20,11 +20,12 @@ const (
 	MemoryRecallBlockThreadDecisions  = apiv3.MemoryRecallBlockThreadDecisions
 	MemoryRecallBlockProjectDecisions = apiv3.MemoryRecallBlockProjectDecisions
 	MemoryRecallBlockPinnedDocuments  = apiv3.MemoryRecallBlockPinnedDocuments
+	MemoryRecallBlockOpenRequests     = apiv3.MemoryRecallBlockOpenRequests
 	MemoryRecallBlockMessages         = apiv3.MemoryRecallBlockMessages
 	MemoryRecallBlockContinuation     = apiv3.MemoryRecallBlockContinuation
 )
 
-const MemoryRecallMaxRunes = 8000
+const MemoryRecallMaxRunes = memoryRecallBlocksRunes + memoryRecallOpenRequestsBudget
 
 // Item counts of a recall.
 const (
@@ -33,9 +34,11 @@ const (
 	MemoryRecallMessages         = 6
 )
 
-// Rune budget of each block; they add up to MemoryRecallMaxRunes. A block's
-// unused budget goes to the messages.
+// Rune budget of each block; all but the open requests add up to
+// memoryRecallBlocksRunes, and what one of those leaves goes to the messages.
 const (
+	memoryRecallBlocksRunes            = 8000
+	memoryRecallOpenRequestsBudget     = 8000
 	memoryRecallHeaderBudget           = 800
 	memoryRecallThreadDecisionsBudget  = 2500
 	memoryRecallProjectDecisionsBudget = 1400
@@ -66,7 +69,7 @@ type MemoryRecallThread struct {
 	Goal            string
 	State           string
 	OpenCards       []int64
-	WaitingRequests []int64
+	WaitingRequests []OpenRequestResume
 }
 
 // MemoryPinnedDocument is a pinned document: its size, never its content.
@@ -130,6 +133,7 @@ func RenderMemoryRecall(in MemoryRecallInput) MemoryRecall {
 	projectDecisions := renderMemoryRecallDecisions("Decisions of the same project in other threads:",
 		in.ProjectDecisions, MemoryRecallProjectDecisions, true, memoryRecallProjectDecisionsBudget, nil)
 	pinned := renderMemoryRecallPinned(in.Pinned, memoryRecallPinnedBudget)
+	openRequests, inFull := renderMemoryRecallOpenRequests(in.Thread.WaitingRequests, memoryRecallOpenRequestsBudget)
 	spare := memoryRecallHeaderBudget - header.runes +
 		memoryRecallThreadDecisionsBudget - threadDecisions.runes +
 		memoryRecallProjectDecisionsBudget - projectDecisions.runes +
@@ -139,13 +143,14 @@ func RenderMemoryRecall(in MemoryRecallInput) MemoryRecall {
 		MemoryRecallBlockThreadDecisions:  threadDecisions,
 		MemoryRecallBlockProjectDecisions: projectDecisions,
 		MemoryRecallBlockPinnedDocuments:  pinned,
+		MemoryRecallBlockOpenRequests:     openRequests,
 	}
 	// Without any cut the continuation stays empty and its budget goes to
 	// the messages too.
-	parts[MemoryRecallBlockMessages] = renderMemoryRecallMessages(threadID, in.Messages,
+	parts[MemoryRecallBlockMessages] = renderMemoryRecallMessages(in.Messages, inFull,
 		memoryRecallMessagesBudget+spare+memoryRecallContinuationBudget)
 	if cut := memoryRecallCutBlocks(parts); len(cut) > 0 {
-		parts[MemoryRecallBlockMessages] = renderMemoryRecallMessages(threadID, in.Messages, memoryRecallMessagesBudget+spare)
+		parts[MemoryRecallBlockMessages] = renderMemoryRecallMessages(in.Messages, inFull, memoryRecallMessagesBudget+spare)
 		cut = memoryRecallCutBlocks(parts)
 		parts[MemoryRecallBlockContinuation] = renderMemoryRecallContinuation(threadID, cut, memoryRecallContinuationBudget)
 		return MemoryRecall{Text: joinMemoryRecallParts(parts), Cut: cut}
@@ -184,7 +189,7 @@ func renderMemoryRecallHeader(th MemoryRecallThread, budget int) memoryRecallPar
 		lines = append(lines, "Open cards: "+memoryRecallRefs(th.OpenCards, budget, &f))
 	}
 	if len(th.WaitingRequests) > 0 {
-		lines = append(lines, "Requests waiting for you: "+memoryRecallRefs(th.WaitingRequests, budget, &f))
+		lines = append(lines, "Requests waiting for you: "+memoryRecallRefs(openRequestIDs(th.WaitingRequests), budget, &f))
 	}
 	p := fitMemoryRecallLines(lines, budget)
 	p.cut = p.cut || f.cut
@@ -298,7 +303,7 @@ func renderMemoryRecallPinned(docs []MemoryPinnedDocument, budget int) memoryRec
 
 // renderMemoryRecallMessages keeps the latest non-system messages, newest
 // first while space lasts, and shows them oldest first.
-func renderMemoryRecallMessages(threadID int64, messages []MemoryRecallMessage, budget int) memoryRecallPart {
+func renderMemoryRecallMessages(messages []MemoryRecallMessage, inFull map[int64]bool, budget int) memoryRecallPart {
 	kept := make([]MemoryRecallMessage, 0, len(messages))
 	for _, m := range messages {
 		if m.Kind != MessageKindSystem {
@@ -315,7 +320,7 @@ func renderMemoryRecallMessages(threadID int64, messages []MemoryRecallMessage, 
 	title := "Latest messages, oldest first:"
 	newestFirst := make([]memoryRecallEntry, 0, len(kept))
 	for _, m := range kept {
-		newestFirst = append(newestFirst, memoryRecallMessageEntry(threadID, m, &f))
+		newestFirst = append(newestFirst, memoryRecallMessageEntry(m, inFull[m.ID], &f))
 	}
 	titleRunes := utf8.RuneCountInString(title) + 1
 	body := fitMemoryRecallEntries(newestFirst, budget-titleRunes, &f)
@@ -331,16 +336,16 @@ func renderMemoryRecallMessages(threadID int64, messages []MemoryRecallMessage, 
 }
 
 // memoryRecallMessageEntry is the line of one message. A human's line shows
-// their own words, never a summary of them.
-func memoryRecallMessageEntry(threadID int64, m MemoryRecallMessage, f *memoryRecallFields) memoryRecallEntry {
+// their own words, never a summary of them; a request copied whole above is
+// only placed.
+func memoryRecallMessageEntry(m MemoryRecallMessage, copiedAbove bool, f *memoryRecallFields) memoryRecallEntry {
 	head := fmt.Sprintf("- #%d %s %s: ", m.ID,
 		m.At.UTC().Format("2006-01-02 15:04"), f.clip(m.Author, memoryRecallAuthorRunes))
+	if copiedAbove {
+		return memoryRecallEntry{line: head + "open request, in full above"}
+	}
 	if m.Human {
-		command := fmt.Sprintf("odea read %d --since %d -n 1", threadID, m.ID-1)
-		if m.Kind == MessageKindRequest {
-			command = fmt.Sprintf("odea show-request %d", m.ID)
-		}
-		return humanMemoryRecallEntry(head, m.Content, command, f)
+		return humanMemoryRecallEntry(head, m.Content, fmt.Sprintf("odea message %d", m.ID), f)
 	}
 	text := m.Summary
 	if strings.TrimSpace(text) == "" {
@@ -370,6 +375,8 @@ func renderMemoryRecallContinuation(threadID int64, cut []MemoryRecallBlock, bud
 			}
 		case MemoryRecallBlockPinnedDocuments:
 			cmd = fmt.Sprintf("odea doc %d <document>", threadID)
+		case MemoryRecallBlockOpenRequests:
+			cmd = fmt.Sprintf("odea requests --thread %d", threadID)
 		case MemoryRecallBlockMessages:
 			cmd = fmt.Sprintf("odea read %d", threadID)
 		}

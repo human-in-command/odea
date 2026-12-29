@@ -103,6 +103,7 @@ const (
 	MemoryRecallBlockThreadDecisions  MemoryRecallBlock = "thread_decisions"
 	MemoryRecallBlockProjectDecisions MemoryRecallBlock = "project_decisions"
 	MemoryRecallBlockPinnedDocuments  MemoryRecallBlock = "pinned_documents"
+	MemoryRecallBlockOpenRequests     MemoryRecallBlock = "open_requests"
 	MemoryRecallBlockMessages         MemoryRecallBlock = "messages"
 	MemoryRecallBlockContinuation     MemoryRecallBlock = "continuation"
 )
@@ -114,6 +115,7 @@ func AllMemoryRecallBlocks() []MemoryRecallBlock {
 		MemoryRecallBlockThreadDecisions,
 		MemoryRecallBlockProjectDecisions,
 		MemoryRecallBlockPinnedDocuments,
+		MemoryRecallBlockOpenRequests,
 		MemoryRecallBlockMessages,
 		MemoryRecallBlockContinuation,
 	}
@@ -126,6 +128,7 @@ func (b MemoryRecallBlock) Valid() bool {
 		MemoryRecallBlockThreadDecisions,
 		MemoryRecallBlockProjectDecisions,
 		MemoryRecallBlockPinnedDocuments,
+		MemoryRecallBlockOpenRequests,
 		MemoryRecallBlockMessages,
 		MemoryRecallBlockContinuation:
 		return true

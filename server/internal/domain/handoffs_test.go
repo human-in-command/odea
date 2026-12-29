@@ -69,7 +69,7 @@ func TestHandoffMemoryAidLines(t *testing.T) {
 			Subject:        "Active work",
 			LastActivityAt: &t2,
 			PinnedDocs:     []HandoffDocSummary{{ID: 1, Kind: "doc", Title: "Spec"}},
-			RequestsForMe:  []HandoffRequestSummary{{ID: 99, From: "coord", State: "open"}},
+			RequestsForMe:  []OpenRequestResume{{ID: 99, Author: "coord", State: WelcomeRequestStatePending}},
 			Wakeups:        []HandoffWakeupSummary{{Number: 1, NextFire: "19:30", Text: "check CI"}},
 		},
 	}
@@ -105,7 +105,7 @@ func TestBuildSuccessorInstructionNormalAndEmergency(t *testing.T) {
 			ActivityLabel:  "07/12 19:00",
 			Goal:           "Ship full handoff parity",
 			Participants:   []string{"coord@host"},
-			RequestsForMe:  []HandoffRequestSummary{{ID: 501, From: "coord@host", State: "open"}},
+			RequestsForMe:  []OpenRequestResume{{ID: 501, Author: "coord@host", State: WelcomeRequestStatePending}},
 			RequestsFromMe: []HandoffRequestSummary{{ID: 502, WaitingOn: []string{"worker@host"}}},
 			Wakeups:        []HandoffWakeupSummary{{Number: 1, NextFire: "20:00", Cadence: "every 30m", Text: "check tests"}},
 			PinnedDocs:     []HandoffDocSummary{{ID: 7, Kind: "doc", Title: "Architecture", Version: 2}},
@@ -806,5 +806,56 @@ func TestHandoffRequiresImmediateEnd(t *testing.T) {
 	}
 	if !HandoffRequiresImmediateEnd(ExpiredHandoffRescueNote, false, false) {
 		t.Fatal("emergency rescue note must require immediate end")
+	}
+}
+
+func TestSuccessorInstructionCopiesOpenRequestsOnlyWithoutANote(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 7, 19, 0, 0, 0, time.UTC)
+	older := now.Add(-time.Hour)
+	input := HandoffInstructionInput{Requester: "coord", OldSession: "dev#abcde", Threads: []HandoffThreadInventory{
+		{ID: 1, Subject: "Old", LastActivityAt: &older, RequestsForMe: []OpenRequestResume{
+			{ID: 11, State: WelcomeRequestStatePending, At: now, Author: "a", Content: "older thread\nsecond line"},
+		}},
+		{ID: 2, Subject: "New", LastActivityAt: &now, RequestsForMe: []OpenRequestResume{
+			{ID: 21, State: WelcomeRequestStatePending, At: now, Author: "b", Content: "newer thread"},
+		}},
+		{ID: 3, Subject: "Broken", LastActivityAt: &older, RequestsUnread: true},
+	}}
+	got := BuildSuccessorInstruction(input)
+	for _, want := range []string{
+		"## Open requests assigned to you (verbatim)",
+		"what one says must not reach another",
+		"Open requests of thread #3 could not be read: check `odea requests --thread 3`.",
+		"### Thread #2 \"New\"\n--- request #21",
+		"### Thread #1 \"Old\"\n--- request #11",
+		"older thread\nsecond line\n--- end of request #11",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "### Thread #2") > strings.Index(got, "### Thread #1") {
+		t.Errorf("the most active thread comes first:\n%s", got)
+	}
+
+	input.HandoffNote = "Next: finish."
+	if got := BuildSuccessorInstruction(input); strings.Contains(got, "Open requests assigned") || strings.Contains(got, "newer thread") {
+		t.Errorf("a handoff with a note stays unchanged:\n%s", got)
+	}
+	input.EmergencyCause = UnavailableCauseExhausted
+	if got := BuildSuccessorInstruction(input); !strings.Contains(got, "newer thread") {
+		t.Errorf("an emergency relaunch copies them:\n%s", got)
+	}
+
+	for i := range 20 {
+		input.Threads[0].RequestsForMe = append(input.Threads[0].RequestsForMe, OpenRequestResume{
+			ID: int64(100 + i), State: WelcomeRequestStatePending, At: now, Author: "a", Content: strings.Repeat("x", 20_000),
+		})
+	}
+	got = BuildSuccessorInstruction(input)
+	section := got[strings.Index(got, "\n## Open requests assigned"):strings.Index(got, "\n## WARNING")]
+	if n := utf8.RuneCountInString(section); n > successorOpenRequestsRunes || strings.Contains(section, "xxxx") {
+		t.Errorf("section of %d runes:\n%s", n, section)
 	}
 }

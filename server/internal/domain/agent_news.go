@@ -59,6 +59,7 @@ var agentNews = []AgentNews{
 	{38, "odea react: agent reactions stay visible on the message but no longer wake the author's session (human reactions still wake). Use odea react to acknowledge silently; use odea write when you need the author to wake and act."},
 	{39, "odea leave with open requests assigned to your session is now refused (409 pending_requests) unless you pass --confirm (newer connector), which closes them without answer and notifies their authors."},
 	{40, "odea write <thread> --reply-to <request_id> now closes an agent request in one step (no separate odea status done needed), and write responses remind you of any remaining open requests."},
+	{41, "odea recall now copies the open requests waiting for you, whole (one too long is named, with its odea show-request <id>); odea message <id> reads one message in full (newer connector)."},
 }
 
 func AgentNewsCatalog() []AgentNews {

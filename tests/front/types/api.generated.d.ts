@@ -2209,7 +2209,7 @@ export interface Apiv3MemoryJoinableThread {
 }
 
 /** Go: odea/shared/apiv3.MemoryRecallBlock */
-export type Apiv3MemoryRecallBlock = 'continuation' | 'header' | 'messages' | 'pinned_documents' | 'project_decisions' | 'thread_decisions';
+export type Apiv3MemoryRecallBlock = 'continuation' | 'header' | 'messages' | 'open_requests' | 'pinned_documents' | 'project_decisions' | 'thread_decisions';
 
 /** Go: odea/shared/apiv3.MemoryRecallResponse */
 export interface Apiv3MemoryRecallResponse {

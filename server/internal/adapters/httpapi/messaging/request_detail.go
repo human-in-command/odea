@@ -290,7 +290,7 @@ func buildRequestDetail(actor domain.Actor, messageID int64, q requestRow, statu
 		Content:     q.content,
 		CreatedAt:   q.createdAt.UTC().Format(time.RFC3339Nano),
 		ID:          messageID,
-		Options:     parseRequestOptions(q.optionsRaw),
+		Options:     domain.ParseRequestOptions(q.optionsRaw),
 		Recommended: q.recommended,
 		Removal:     buildRequestRemoval(q),
 		Request:     statuses,
@@ -300,23 +300,6 @@ func buildRequestDetail(actor domain.Actor, messageID int64, q requestRow, statu
 		Thread:      requestThreadResponse{ID: q.threadID, Subject: q.threadSubject},
 		ThreadID:    q.threadID,
 	}
-}
-
-// parseRequestOptions reads the stored options, either plain strings or
-// objects; unreadable options are absent.
-func parseRequestOptions(raw []byte) []string {
-	if len(raw) == 0 {
-		return nil
-	}
-	var parsed []string
-	if err := json.Unmarshal(raw, &parsed); err == nil {
-		return parsed
-	}
-	var rawItems []json.RawMessage
-	if err := json.Unmarshal(raw, &rawItems); err == nil {
-		return parseRawRequestOptions(rawItems)
-	}
-	return nil
 }
 
 func buildRequestAnswer(actor domain.Actor, q requestRow) *requestAnswerResponse {
@@ -345,7 +328,7 @@ func buildRequestAnswer(actor domain.Actor, q requestRow) *requestAnswerResponse
 	// The person sees the automatic mark in the field; anyone else reads the
 	// answer as automatic in its text, since the field is not theirs.
 	if q.automatic && actor.Kind != domain.ActorOperator {
-		ans.Body = domain.AutomaticAnswerBody(parseRequestOptions(q.optionsRaw), opts, text)
+		ans.Body = domain.AutomaticAnswerBody(domain.ParseRequestOptions(q.optionsRaw), opts, text)
 	} else {
 		ans.Body = text
 	}
