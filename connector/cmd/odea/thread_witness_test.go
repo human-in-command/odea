@@ -3,6 +3,9 @@ package main
 import (
 	"slices"
 	"testing"
+	"time"
+
+	"odea/connector/internal/operations"
 )
 
 const (
@@ -44,6 +47,9 @@ const (
 )
 
 func TestThreadCommandsOutputWitness(t *testing.T) {
+	clock := operations.Now
+	operations.Now = func() time.Time { return time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { operations.Now = clock })
 	for _, tc := range []struct {
 		name, command, args, body string
 		json                      bool
