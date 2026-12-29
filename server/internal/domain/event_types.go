@@ -18,6 +18,7 @@ type EventKind string
 
 const (
 	EventKindOpened                 EventKind = "opened"
+	EventKindAccessChanged          EventKind = "access_changed"
 	EventKindClosed                 EventKind = "closed"
 	EventKindClosedCold             EventKind = "closed_cold"
 	EventKindClosedNoAgent          EventKind = "closed_no_agent"
@@ -57,6 +58,7 @@ const (
 
 var allEventKinds = []EventKind{
 	EventKindOpened,
+	EventKindAccessChanged,
 	EventKindClosed,
 	EventKindClosedCold,
 	EventKindClosedNoAgent,

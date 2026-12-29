@@ -468,7 +468,8 @@
       "event_data": {
         "actor": {},
         "cause": "turn_cut_resume",
-        "text": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished."
+        "text": "The usage limit of a@m#x (anthropic) is lifted: resume the work your last turn left unfinished.",
+        "what": "occurrence"
       }
     }
   },
@@ -561,6 +562,22 @@
         },
         "new": "B",
         "old": "A"
+      }
+    }
+  },
+  {
+    "name": "access changed",
+    "content": "Thread access changed from free to invitation.",
+    "row": {
+      "content": "Thread access changed from free to invitation.",
+      "event": "access_changed",
+      "event_data": {
+        "actor": {
+          "kind": "human",
+          "name": "alice@odea"
+        },
+        "from": "free",
+        "to": "invitation"
       }
     }
   },

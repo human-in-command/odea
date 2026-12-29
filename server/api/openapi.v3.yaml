@@ -37939,6 +37939,25 @@ components:
           type: integer
         replies:
           type: integer
+    DomainAccessChangedEvent:
+      type: object
+      required:
+        - actor
+        - from
+        - to
+      properties:
+        actor:
+          $ref: '#/components/schemas/DomainEventActor'
+        from:
+          type: string
+          enum:
+            - free
+            - invitation
+        to:
+          type: string
+          enum:
+            - free
+            - invitation
     DomainAccountQuotaDelta:
       type: object
       required:
@@ -38699,6 +38718,14 @@ components:
         - actor
         - goal
       properties:
+        action:
+          type: string
+          enum:
+            - achieved
+            - clear
+            - confirm
+            - replace
+            - set
         actor:
           $ref: '#/components/schemas/DomainEventActor'
         confirmed:
@@ -39810,6 +39837,7 @@ components:
           type: string
     EventData:
       oneOf:
+        - $ref: '#/components/schemas/DomainAccessChangedEvent'
         - $ref: '#/components/schemas/DomainAnswerAutomaticEvent'
         - $ref: '#/components/schemas/DomainAnswerCorrectedEvent'
         - $ref: '#/components/schemas/DomainBlockRemarkEvent'
@@ -40429,6 +40457,7 @@ components:
         event:
           type: string
           enum:
+            - access_changed
             - answer_automatic
             - answer_corrected
             - block_remark

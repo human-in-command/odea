@@ -48,18 +48,24 @@ function stopText(d: EventDataOf<'wake'>) {
 
 export const NOTICE_RENDERERS = {
   wake: (d: EventDataOf<'wake'>, first: ThreadLine) => {
+    if (d.what === 'set' && d.number != null) {
+      return sysLine('reveil', null, null,
+        tp('ev.wakeup_set', { n: d.number, qui: readableName(actorName(d)), texte: d.text, cadence: cadenceText(d.cadence) }));
+    }
+    if (d.what === 'stop' && d.number != null) {
+      return sysLine('reveil', null, null, stopText(d));
+    }
+    if (d.what === 'occurrence' || d.cause === 'turn_cut_resume') {
+      if (d.number != null) {
+        return sysLine('reveil', null, null, tp('ev.wakeup', { n: d.number, texte: d.text }));
+      }
+      return sysLine('reveil', null, null, d.text || first.content || '');
+    }
     if (d.number == null) {
       return scheduledWakeupRendering(first)
-        || { famille: 'reveil', ton: null, qui: null, texte: first.content || '' };
+        || sysLine('reveil', null, null, d.text || first.content || '');
     }
-    if (d.what === 'set') {
-      return { famille: 'reveil', ton: null, qui: null,
-        texte: tp('ev.wakeup_set', { n: d.number, qui: readableName(actorName(d)), texte: d.text, cadence: cadenceText(d.cadence) }) };
-    }
-    if (d.what === 'stop') {
-      return { famille: 'reveil', ton: null, qui: null, texte: stopText(d) };
-    }
-    return { famille: 'reveil', ton: null, qui: null, texte: tp('ev.wakeup', { n: d.number, texte: d.text }) };
+    return sysLine('reveil', null, null, tp('ev.wakeup', { n: d.number, texte: d.text }));
   },
   question_reminder: (d: EventDataOf<'question_reminder'>, first: ThreadLine) => {
     // Prefer structured `remind_at` in local time; fall back to raw content.

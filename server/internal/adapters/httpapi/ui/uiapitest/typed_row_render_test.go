@@ -109,6 +109,8 @@ func renderRows() []renderCase {
 			legacy: `{"reason":"more work"}`, content: "Thread reopened by operator: more work", causedBy: "louis@odea"},
 		{name: "renamed", typed: domain.RenamedEvent{Actor: human("louis@odea"), Old: "A", New: "B"},
 			legacy: `{"old":"A","new":"B"}`, content: `Thread renamed to "B".`, causedBy: "louis@odea"},
+		{name: "access changed", improved: true, typed: domain.AccessChangedEvent{Actor: human("alice@odea"), From: domain.ThreadAccessFree, To: domain.ThreadAccessInvitation},
+			content: "Thread access changed from free to invitation."},
 		{name: "mandate", typed: domain.MandateEvent{Actor: agent("a@m"), HumanSpokeAt: "2026-12-19T10:00:00Z", Line: "go"},
 			legacy: `{"holder":"a@m","human_spoke_at":"2026-12-19T10:00:00Z","line":"go"}`, content: "a@m holds the mandate."},
 		{name: "question closed", typed: domain.QuestionClosedEvent{Actor: human("louis@odea"), RequestID: 5},

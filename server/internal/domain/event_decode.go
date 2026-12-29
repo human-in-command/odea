@@ -19,6 +19,8 @@ func DecodeThreadEvent(kind string, raw json.RawMessage, content, causedBy strin
 	switch canonical {
 	case EventKindOpened:
 		return decodeOpenedEvent(raw, content, causedBy)
+	case EventKindAccessChanged:
+		return decodeAccessChangedEvent(raw, causedBy)
 	case EventKindGoal:
 		return decodeGoalEvent(raw, content, causedBy)
 	case EventKindClosed:

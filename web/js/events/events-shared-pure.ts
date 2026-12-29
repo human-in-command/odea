@@ -98,8 +98,10 @@ export interface EventPayload {
   permissions?: import('../../../tests/front/types/api.generated.js').Apiv3GatewayPermission;
   target_gateway_id?: number;
   confirmed?: boolean;
+  from?: import('../../../tests/front/types/api.generated.js').Apiv3ThreadAccess;
   goal?: string;
   previous?: string;
+  to?: import('../../../tests/front/types/api.generated.js').Apiv3ThreadAccess;
   agent_id?: number;
   agent_name?: string;
   direction?: string;

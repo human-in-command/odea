@@ -206,7 +206,14 @@ func (s *Service) lockAuthorizedThreadForGoalAction(txCtx context.Context, actor
 }
 
 func buildThreadGoalEvent(actor domain.Actor, decision domain.GoalUpdateDecision, authorHandle string) (string, []byte, error) {
+	action := domain.GoalActionSet
+	if decision.Confirmed {
+		action = domain.GoalActionConfirm
+	} else if decision.OldGoal != "" {
+		action = domain.GoalActionReplace
+	}
 	ev := domain.GoalEvent{
+		Action:    action,
 		Actor:     domain.EventActorOf(actor, authorHandle),
 		Confirmed: decision.Confirmed,
 		Goal:      decision.TargetGoal,

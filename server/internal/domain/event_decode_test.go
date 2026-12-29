@@ -10,8 +10,8 @@ func TestClosedListsAndActorKinds(t *testing.T) {
 	t.Parallel()
 
 	kinds := AllEventKinds()
-	if len(kinds) != 36 {
-		t.Fatalf("AllEventKinds len = %d, want 36", len(kinds))
+	if len(kinds) != 37 {
+		t.Fatalf("AllEventKinds len = %d, want 37", len(kinds))
 	}
 	seen := make(map[EventKind]bool, len(kinds))
 	for _, k := range kinds {
@@ -62,6 +62,7 @@ func TestDecodeAndEncodeAllEventKinds(t *testing.T) {
 		want    EventKind
 	}{
 		{"ouverture", `{"qui":"alice@m","avec":["bob@m"],"hors":true}`, "", "", EventKindOpened},
+		{"access_changed", `{"actor":{"name":"alice@odea"},"from":"free","to":"invitation"}`, "", "", EventKindAccessChanged},
 		{"fermeture", `{"par":"operateur","qui":"louis@m","conclusion":"done"}`, "", "", EventKindClosed},
 		{"closed_cold", `{"jours":21}`, "", "", EventKindClosedCold},
 		{"closed_no_agent", `{"reason":"no_agent","wakeups":[{"number":7,"start":"Morning"}]}`, "", "", EventKindClosedNoAgent},
@@ -295,4 +296,98 @@ func TestDecodeRetainedScreenFields(t *testing.T) {
 	if !ok || inv.Credit == nil || inv.Credit.ResetTime != "01:29" || inv.Credit.ResetsAt != "" {
 		t.Fatalf("legacy credit_exhausted got %+v", creditEv)
 	}
+}
+
+func TestIssue3050TypedSystemEvents(t *testing.T) {
+	t.Parallel()
+
+	t.Run("goal action closed list and decode", func(t *testing.T) {
+		for _, act := range AllGoalActions() {
+			if !act.Valid() {
+				t.Fatalf("GoalAction %q should be valid", act)
+			}
+		}
+		if GoalAction("bogus").Valid() {
+			t.Fatal("bogus GoalAction should not be valid")
+		}
+
+		for _, tc := range []struct {
+			raw  string
+			want GoalAction
+		}{
+			{`{"actor":{"name":"op@a"},"action":"set","goal":"Ship"}`, GoalActionSet},
+			{`{"actor":{"name":"op@a"},"action":"replace","goal":"Ship v2","previous":"Ship"}`, GoalActionReplace},
+			{`{"actor":{"name":"op@a"},"action":"confirm","confirmed":true,"goal":"Ship v2"}`, GoalActionConfirm},
+			{`{"actor":{"name":"op@a"},"action":"achieved","goal":"Ship v2"}`, GoalActionAchieved},
+			{`{"actor":{"name":"op@a"},"action":"clear"}`, GoalActionClear},
+			{`{"actor":{"name":"op@a"},"goal":"Historical"}`, ""},
+		} {
+			decoded, err := DecodeThreadEvent("goal", json.RawMessage(tc.raw), "", "")
+			if err != nil {
+				t.Fatalf("decode goal %s: %v", tc.raw, err)
+			}
+			if goalEv := decoded.(GoalEvent); goalEv.Action != tc.want {
+				t.Fatalf("goal %s: action = %q, want %q", tc.raw, goalEv.Action, tc.want)
+			}
+		}
+
+		if _, err := DecodeThreadEvent("goal", json.RawMessage(`{"actor":{"name":"op@a"},"action":"set"}`), "", ""); !errors.Is(err, ErrIncompleteEvent) {
+			t.Fatalf("expected ErrIncompleteEvent for set without goal, got %v", err)
+		}
+	})
+
+	t.Run("access_changed encode, decode, and validation", func(t *testing.T) {
+		event := AccessChangedEvent{
+			Actor: HumanEventActor("alice@odea"),
+			From:  ThreadAccessFree,
+			To:    ThreadAccessInvitation,
+		}
+		kind, raw, err := EncodeThreadEvent(event)
+		if err != nil || kind != EventKindAccessChanged {
+			t.Fatalf("EncodeThreadEvent = (%q, %v)", kind, err)
+		}
+		decoded, err := DecodeThreadEvent(string(kind), raw, "", "")
+		if err != nil {
+			t.Fatalf("DecodeThreadEvent: %v", err)
+		}
+		accessEv := decoded.(AccessChangedEvent)
+		if accessEv.Actor.Name != "alice@odea" || accessEv.From != ThreadAccessFree || accessEv.To != ThreadAccessInvitation {
+			t.Fatalf("decoded = %+v", accessEv)
+		}
+		for _, bad := range []string{
+			`{"actor":{"name":"alice@odea"},"from":"free","to":"free"}`,
+			`{"actor":{"name":"alice@odea"},"from":"bogus","to":"free"}`,
+			`{"from":"free","to":"invitation"}`,
+		} {
+			if _, err := DecodeThreadEvent("access_changed", json.RawMessage(bad), "", ""); !errors.Is(err, ErrIncompleteEvent) {
+				t.Fatalf("bad %s: got %v, want ErrIncompleteEvent", bad, err)
+			}
+		}
+	})
+
+	t.Run("turn_cut_resume wake sets what and cause", func(t *testing.T) {
+		event := TurnCutResumeEvent("Usage limit lifted: resume.")
+		if event.What != WakeWhatOccurrence || event.Cause != "turn_cut_resume" {
+			t.Fatalf("TurnCutResumeEvent = %+v", event)
+		}
+		_, raw, err := EncodeThreadEvent(event)
+		if err != nil {
+			t.Fatalf("EncodeThreadEvent: %v", err)
+		}
+		decoded, err := DecodeThreadEvent("wake", raw, "", "")
+		if err != nil {
+			t.Fatalf("DecodeThreadEvent: %v", err)
+		}
+		wakeEv := decoded.(WakeEvent)
+		if wakeEv.What != WakeWhatOccurrence || wakeEv.Cause != "turn_cut_resume" || wakeEv.Text != "Usage limit lifted: resume." {
+			t.Fatalf("decoded wake = %+v", wakeEv)
+		}
+		hist, err := DecodeThreadEvent("wake", json.RawMessage(`{"cause":"turn_cut_resume","text":"Old resume"}`), "", "")
+		if err != nil {
+			t.Fatalf("DecodeThreadEvent historical: %v", err)
+		}
+		if hist.(WakeEvent).What != WakeWhatOccurrence {
+			t.Fatalf("historical wake What = %q, want occurrence", hist.(WakeEvent).What)
+		}
+	})
 }

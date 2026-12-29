@@ -63,12 +63,49 @@ func (s *Service) writeThreadRename(ctx context.Context, actor domain.Actor, cha
 	return messageID, err
 }
 
-func (s *Service) writeThreadAccess(ctx context.Context, threadID int64, current, access string) (domain.ThreadAccessOutcome, error) {
-	res := domain.ThreadAccessOutcome{Access: domain.ThreadAccess(access)}
-	if current == access {
+type threadAccessChange struct {
+	threadID    int64
+	ownerUserID *int64
+	teamID      *int64
+	current     string
+	access      string
+}
+
+func (s *Service) writeThreadAccess(ctx context.Context, actor domain.Actor, change threadAccessChange) (domain.ThreadAccessOutcome, error) {
+	res := domain.ThreadAccessOutcome{Access: domain.ThreadAccess(change.access)}
+	if change.current == change.access {
 		return res, nil
 	}
-	if err := s.stores.ThreadMetadataActions.SetThreadAccessMode(ctx, threadID, access); err != nil {
+	event, data, err := domain.EncodeEventFields(domain.AccessChangedEvent{
+		Actor: domain.EventActorOf(actor, actor.Handle()),
+		From:  domain.ThreadAccess(change.current),
+		To:    domain.ThreadAccess(change.access),
+	})
+	if err != nil {
+		return domain.ThreadAccessOutcome{}, fmt.Errorf("encode access_changed event: %w", err)
+	}
+	content := fmt.Sprintf("Thread access changed from %s to %s.", change.current, change.access)
+	now := s.clock.Now().UTC()
+	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		if err := s.stores.ThreadMetadataActions.SetThreadAccessMode(txCtx, change.threadID, change.access); err != nil {
+			return err
+		}
+		msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
+			ThreadID:    change.threadID,
+			OwnerUserID: change.ownerUserID,
+			TeamID:      change.teamID,
+			Kind:        domain.MessageKindSystem,
+			Content:     content,
+			Event:       event,
+			EventData:   data,
+			CreatedAt:   now,
+		})
+		if err != nil {
+			return err
+		}
+		return s.stores.ThreadWrites.UpdateThreadLastActivity(txCtx, change.threadID, &msg.ID, now)
+	})
+	if err != nil {
 		return domain.ThreadAccessOutcome{}, err
 	}
 	res.Changed = true

@@ -272,7 +272,7 @@ func IsSilentSystemEvent(event string, eventData []byte) bool {
 	if event == "" {
 		return false
 	}
-	if event == "waiting_turn" {
+	if event == "waiting_turn" || event == string(EventKindAccessChanged) {
 		return true
 	}
 	// Each event reads its own keys: the values stay undecoded until one is asked.

@@ -203,6 +203,9 @@ func decodeWakeEvent(raw json.RawMessage, content, causedBy string) (WakeEvent, 
 	} else {
 		fillWakeFromProse(&ev, content)
 	}
+	if ev.What == "" && ev.Cause == "turn_cut_resume" {
+		ev.What = WakeWhatOccurrence
+	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
 }

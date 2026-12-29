@@ -54,6 +54,11 @@ export const closedColdDays = (d: { days_text?: string | number | null; days?: n
   (d.days_text ? d.days_text : ((d.days as number) > 0 ? d.days! : undefined));
 
 const THREAD_RENDERERS = {
+  access_changed: (d: EventDataOf<'access_changed'>) => {
+    const who = readableName(actorName(d));
+    const key = d.to === 'invitation' ? 'ev.access_changed_invitation' : 'ev.access_changed_free';
+    return sysLine('fil', null, who, tp(key, { qui: who }));
+  },
   opened: (d: EventDataOf<'opened'>) => {
     const link = d.outside ? tp('ev.for') : tp('ev.with');
     const withIt = Array.isArray(d.with) ? `${link}${d.with.map(readableName).join(', ')}` : '';
@@ -63,12 +68,17 @@ const THREAD_RENDERERS = {
   },
   goal: (d: EventDataOf<'goal'>) => {
     const who = readableName(actorName(d));
-    if (d.confirmed) {
-      return { famille: 'fil', ton: null, qui: who,
-        texte: tp('ev.goal_confirmed', { qui: who, but: d.goal }) };
+    const action = d.action || (d.confirmed ? 'confirm' : (d.previous ? 'replace' : 'set'));
+    if (action === 'confirm') {
+      return sysLine('fil', null, who, tp('ev.goal_confirmed', { qui: who, but: d.goal }));
     }
-    return { famille: 'fil', ton: null, qui: who,
-      texte: tp(d.previous ? 'ev.goal_replaced' : 'ev.goal_set', { qui: who, but: d.goal }) };
+    if (action === 'achieved') {
+      return sysLine('fil', 'live', who, tp('ev.goal_achieved', { qui: who, but: d.goal }));
+    }
+    if (action === 'clear') {
+      return sysLine('fil', null, who, tp('ev.goal_cleared', { qui: who }));
+    }
+    return sysLine('fil', null, who, tp(action === 'replace' ? 'ev.goal_replaced' : 'ev.goal_set', { qui: who, but: d.goal }));
   },
   closed: (d: EventDataOf<'closed'>) => {
     const who = readableName(actorName(d));

@@ -15,7 +15,7 @@ func TurnCutWaitEvent(provider, session string) InvitedEvent {
 // TurnCutResumeEvent is the line that wakes a session once its usage limit lifted.
 // It has no occurrence number: it is not one of a wake-up's own.
 func TurnCutResumeEvent(text string) WakeEvent {
-	return WakeEvent{Cause: "turn_cut_resume", Text: text}
+	return WakeEvent{Cause: "turn_cut_resume", Text: text, What: WakeWhatOccurrence}
 }
 
 func CreditMovedLineEvent(session, provider, tool, model, cause string) InvitedEvent {

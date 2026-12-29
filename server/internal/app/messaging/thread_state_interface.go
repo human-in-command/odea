@@ -142,7 +142,13 @@ func (s *Service) SetThreadAccessFromInterface(ctx context.Context, actor domain
 	if ref := domain.ValidateThreadAccessChange(visible.State, visible.Scope, access); ref != nil {
 		return domain.ThreadAccessOutcome{}, ref
 	}
-	return s.writeThreadAccess(ctx, threadID, visible.Access, access)
+	return s.writeThreadAccess(ctx, actor, threadAccessChange{
+		threadID:    threadID,
+		ownerUserID: visible.OwnerUserID,
+		teamID:      visible.TeamID,
+		current:     visible.Access,
+		access:      access,
+	})
 }
 
 func (s *Service) OpenThreadToTeam(ctx context.Context, actor domain.Actor, threadID int64, confirm bool) error {

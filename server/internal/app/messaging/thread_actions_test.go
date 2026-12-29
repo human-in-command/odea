@@ -2,6 +2,7 @@ package messaging
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -93,8 +94,15 @@ func TestSetThreadAccessParity(t *testing.T) {
 
 	repo := &stubThreadActionsRepo{accessInfo: messagingports.ThreadAccessInfo{Scope: "team", Access: "invitation", State: "open", CreatedBy: 5}}
 	owned, _ := newThreadStateCase(domain.ThreadStateOpen)
-	svc := NewService(nil, Stores{ThreadMetadataActions: repo, MessageHide: repo, ThreadRead: owned.stores.ThreadRead}, nil, nil, clk)
-	op := domain.Actor{Kind: domain.ActorOperator, UserID: caseOwner}
+	lines := &stubLifecycleLeaveRepo{nextMsgID: 80}
+	svc := NewService(stubInlineTx{}, Stores{
+		ThreadMetadataActions: repo,
+		MessageHide:           repo,
+		ThreadRead:            owned.stores.ThreadRead,
+		MessageWrites:         lines,
+		ThreadWrites:          lines,
+	}, nil, nil, clk)
+	op := domain.Actor{Kind: domain.ActorOperator, UserID: caseOwner, UserLogin: "alice@odea"}
 	th := domain.ThreadSummary{ID: 10, State: domain.ThreadStateOpen}
 
 	if _, err := svc.SetThreadAccessParity(context.Background(), op, th, 10, domain.ThreadAccessFree); !errors.Is(err, domain.ErrConflict) {
@@ -105,6 +113,38 @@ func TestSetThreadAccessParity(t *testing.T) {
 	res, err := svc.SetThreadAccessParity(context.Background(), op, th, 10, domain.ThreadAccessFree)
 	if err != nil || !res.Changed || repo.updatedAcc != domain.ThreadAccessFree {
 		t.Fatalf("SetThreadAccessParity() = (%+v, %v, updated=%q)", res, err, repo.updatedAcc)
+	}
+	if len(lines.createdMessages) != 1 || lines.createdMessages[0].Event != string(domain.EventKindAccessChanged) {
+		t.Fatalf("createdMessages = %+v, want 1 access_changed system message", lines.createdMessages)
+	}
+}
+
+func TestBuildThreadGoalEventAction(t *testing.T) {
+	t.Parallel()
+	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "alice@odea"}
+	cases := []struct {
+		name     string
+		decision domain.GoalUpdateDecision
+		want     domain.GoalAction
+	}{
+		{"set", domain.GoalUpdateDecision{TargetGoal: "Ship v1"}, domain.GoalActionSet},
+		{"replace", domain.GoalUpdateDecision{TargetGoal: "Ship v2", OldGoal: "Ship v1"}, domain.GoalActionReplace},
+		{"confirm", domain.GoalUpdateDecision{TargetGoal: "Ship v2", OldGoal: "Ship v2", Confirmed: true}, domain.GoalActionConfirm},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, raw, err := buildThreadGoalEvent(operator, tc.decision, "alice@odea")
+			if err != nil {
+				t.Fatalf("buildThreadGoalEvent: %v", err)
+			}
+			var decoded domain.GoalEvent
+			if err := json.Unmarshal(raw, &decoded); err != nil {
+				t.Fatalf("unmarshal: %v", err)
+			}
+			if decoded.Action != tc.want {
+				t.Fatalf("action = %q, want %q", decoded.Action, tc.want)
+			}
+		})
 	}
 }
 

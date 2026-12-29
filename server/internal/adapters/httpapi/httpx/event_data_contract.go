@@ -43,6 +43,7 @@ func (unknownEventData) WebContractType() string { return "Record<string, Untype
 
 // EventDataByName is the shape of event_data for each event name the server serves.
 type EventDataByName struct {
+	AccessChanged          domain.AccessChangedEvent          `json:"access_changed"`
 	AnswerAutomatic        domain.AnswerAutomaticEvent        `json:"answer_automatic"`
 	AnswerCorrected        domain.AnswerCorrectedEvent        `json:"answer_corrected"`
 	BlockRemark            domain.BlockRemarkEvent            `json:"block_remark"`

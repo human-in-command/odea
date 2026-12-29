@@ -60,6 +60,7 @@ func decodeOpenedEvent(raw json.RawMessage, content, causedBy string) (OpenedEve
 
 func decodeGoalEvent(raw json.RawMessage, content, causedBy string) (GoalEvent, error) {
 	var r struct {
+		Action     string    `json:"action"`
 		Actor      flexActor `json:"actor"`
 		AltBy      string    `json:"par"`
 		AltConfirm bool      `json:"reconfirme"`
@@ -78,7 +79,12 @@ func decodeGoalEvent(raw json.RawMessage, content, causedBy string) (GoalEvent, 
 			return GoalEvent{}, err
 		}
 	}
+	var action GoalAction
+	if cand := GoalAction(r.Action); cand.Valid() {
+		action = cand
+	}
 	ev := GoalEvent{
+		Action:    action,
 		Actor:     resolveActor(r.Actor, r.By, r.AltBy, r.AltWho, r.Who),
 		Confirmed: r.Confirmed || r.AltConfirm,
 		Goal:      firstNonEmpty(r.AltGoal, r.Goal),
@@ -348,4 +354,24 @@ func decodeMandateEvent(raw json.RawMessage, content, causedBy string) (MandateE
 	}
 	applyCausedBy(&ev.Actor, causedBy)
 	return ev, ev.Required()
+}
+
+func decodeAccessChangedEvent(raw json.RawMessage, causedBy string) (AccessChangedEvent, error) {
+	var rawFields struct {
+		Actor flexActor `json:"actor"`
+		From  string    `json:"from"`
+		To    string    `json:"to"`
+	}
+	if !isEmptyJSON(raw) {
+		if err := json.Unmarshal(raw, &rawFields); err != nil {
+			return AccessChangedEvent{}, err
+		}
+	}
+	event := AccessChangedEvent{
+		Actor: resolveActor(rawFields.Actor, "", ""),
+		From:  ThreadAccess(rawFields.From),
+		To:    ThreadAccess(rawFields.To),
+	}
+	applyCausedBy(&event.Actor, causedBy)
+	return event, event.Required()
 }

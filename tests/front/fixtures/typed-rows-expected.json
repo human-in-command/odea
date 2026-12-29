@@ -238,5 +238,9 @@
  "document deposited": {
   "fr": "A a déposé le document « Plan »",
   "en": "A added the document “Plan”"
+ },
+ "access changed": {
+  "fr": "Alice a restreint l’accès au fil (sur invitation)",
+  "en": "Alice restricted thread access (by invitation)"
  }
 }

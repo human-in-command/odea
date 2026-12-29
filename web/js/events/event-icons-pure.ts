@@ -3,6 +3,7 @@ import type { EventRendering, ThreadLine } from './events-shared-pure.ts';
 
 export type EventIconKind =
   | 'fil_ouvert'
+  | 'access_changed'
   | 'fil_renomme'
   | 'fil_rouvert'
   | 'fermeture'
@@ -31,6 +32,8 @@ export type EventIconKind =
 
 export const EVENT_ICON_STROKES = new Map<EventIconKind, string[]>([
   ['fil_ouvert', ['M6 21V3.5', 'M6 4.5h11.5l-3 4 3 4H6']],
+  ['access_changed', ['M5.5 11h13a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-7A1.5 1.5 0 0 1 5.5 11z',
+    'M8 11V8a4 4 0 0 1 7.6-1.7']],
   ['fil_renomme', ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z']],
   ['fil_rouvert', ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5']],
   ['fermeture', ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z', 'M9.5 9.5l5 5M14.5 9.5l-5 5']],
@@ -69,6 +72,7 @@ export const EVENT_ICON_STROKES = new Map<EventIconKind, string[]>([
 ]);
 
 const DIRECT_EVENT_ICONS: Record<string, EventIconKind> = {
+  access_changed: 'access_changed',
   opened: 'fil_ouvert',
   renamed: 'fil_renomme',
   reopened: 'fil_rouvert',
@@ -122,7 +126,12 @@ const FAMILY_FALLBACK_ICONS = new Map<string, EventIconKind>([
 export function eventIconKind(m: ThreadLine, rendering: EventRendering): EventIconKind {
   const ev = m.event || '';
   const d = payload(m);
-  if (ev === 'goal') return d.confirmed ? 'goal_confirmed' : 'goal_set';
+  if (ev === 'goal') {
+    const action = d.action || (d.confirmed ? 'confirm' : (d.previous ? 'replace' : 'set'));
+    if (action === 'confirm' || action === 'achieved') return 'goal_confirmed';
+    if (action === 'clear') return 'fermeture';
+    return 'goal_set';
+  }
   if (ev === 'document') {
     if (d.feedback) return 'feedback';
     if (d.pin_action) return 'doc_pin';

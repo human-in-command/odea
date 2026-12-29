@@ -193,6 +193,8 @@ func TestIsSilentSystemEvent(t *testing.T) {
 		{"goal", `{"reconfirme":true,"but":"Ship v1","qui":"worker@box"}`},
 		{"waiting_turn", `{"session":"worker#abc"}`},
 		{"waiting_turn", ``},
+		{"access_changed", `{}`},
+		{"access_changed", `{"actor":{"name":"alice@odea"},"from":"free","to":"invitation"}`},
 		{"invited", `{"successor":"worker#xyz"}`},
 		{"invited", `{"releve":"worker#xyz"}`},
 		{"invited", `{"handoff_id":42,"successor_session_id":99,"by":"handoff"}`},

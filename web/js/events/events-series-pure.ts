@@ -29,6 +29,7 @@ function classifyInvitedDisplayLevel(d: EventPayload, docState: DocState | null,
 }
 
 export const EVENT_DISPLAY_LEVEL: Record<EventName, LevelRule> = {
+  access_changed: 'quiet',
   answer_automatic: 'grouped',
   answer_corrected: 'grouped',
   block_remark: 'grouped',
@@ -208,7 +209,11 @@ export function seriesInlineLabel(series: QuietSeries): string | null {
     const d = payload(m);
     const who = renderingField(entry.rendering, 'qui');
     if (m.event === 'goal') {
-      return d.confirmed ? tp('ev.quiet_goal_confirmed') : tp('ev.quiet_goal_updated');
+      const action = d.action || (d.confirmed ? 'confirm' : (d.previous ? 'replace' : 'set'));
+      if (action === 'confirm') return tp('ev.quiet_goal_confirmed');
+      if (action === 'achieved') return tp('ev.quiet_goal_achieved');
+      if (action === 'clear') return tp('ev.quiet_goal_cleared');
+      return tp('ev.quiet_goal_updated');
     }
     if (entry.iconKind === 'handoff_relais') {
       return who ? tp('ev.quiet_handoff_relay', { qui: who }) : null;

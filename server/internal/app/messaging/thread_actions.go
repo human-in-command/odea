@@ -118,7 +118,13 @@ func (s *Service) SetThreadAccessParity(
 	if ref := domain.ValidateThreadAccessChange(info.State, info.Scope, acc); ref != nil {
 		return domain.ThreadAccessOutcome{}, ref
 	}
-	return s.writeThreadAccess(ctx, threadID, info.Access, acc)
+	return s.writeThreadAccess(ctx, actor, threadAccessChange{
+		threadID:    threadID,
+		ownerUserID: th.OwnerUserID,
+		teamID:      th.TeamID,
+		current:     info.Access,
+		access:      acc,
+	})
 }
 
 // SetMessageHiddenParity hides or unhides a participant message after checking permissions.

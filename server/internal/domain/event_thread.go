@@ -21,6 +21,7 @@ func (e OpenedEvent) Required() error {
 }
 
 type GoalEvent struct {
+	Action    GoalAction `json:"action,omitempty"`
 	Actor     EventActor `json:"actor"`
 	Confirmed bool       `json:"confirmed,omitempty"`
 	Goal      string     `json:"goal"`
@@ -31,7 +32,10 @@ func (GoalEvent) Kind() EventKind { return EventKindGoal }
 func (GoalEvent) threadEvent()    {}
 
 func (e GoalEvent) Required() error {
-	if strings.TrimSpace(e.Actor.Name) == "" || strings.TrimSpace(e.Goal) == "" {
+	if strings.TrimSpace(e.Actor.Name) == "" {
+		return ErrIncompleteEvent
+	}
+	if e.Action != GoalActionClear && strings.TrimSpace(e.Goal) == "" {
 		return ErrIncompleteEvent
 	}
 	return nil
