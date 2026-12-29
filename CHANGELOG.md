@@ -56,7 +56,7 @@ Nothing to do: database migrations run at startup and connectors update themselv
 
 - On a machine where the global MCP audit was already on, it now covers every supported tool: a session can be refused until its servers are allowed in Machines.
 - A level setting saved for the former Claude Opus entry no longer applies; choose it again.
-- `odea` run from another terminal with `-s`, `ODEA_SESSION_ID` or a tool variable alone is refused for a protected session (`session_proof_required`): run it from a shell of that session. Under Codex and ZCode, a fully detached command (`setsid`, `nohup`) is refused too.
+- `odea` run from another terminal with `-s`, `ODEA_SESSION_ID` or a tool variable alone is refused for a protected session (`session_proof_required`): run it from a shell of that session. Under Codex and ZCode, a fully detached command (`setsid`, `nohup`) is refused too. Going back by hand to an older connector blocks protected sessions until they end (`session_secret_required`).
 - An administrator can no longer act on the sessions of other members, nor on the threads of a team they are not in.
 
 ## v1.1.0 — 2026-12-22

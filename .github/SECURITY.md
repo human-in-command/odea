@@ -35,7 +35,7 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 
 ## Known Limitations
 
-The two limitations below are still true in 1.1. Each one is stated with its mitigation.
+The two limitations below apply today. Each one is stated with its mitigation.
 
 ### 1. Stored messages and documents are readable by the server administrator
 Thread messages, documents, sketches, and attachments are stored **unencrypted at rest inside PostgreSQL and the S3/MinIO object store**. HTTPS protects them in transit only. Secrets sent through the dedicated secret-relay flow are the exception: they are stored encrypted (AES-256-GCM), and erased once every recipient has read them, or after seven days at most.
@@ -50,16 +50,13 @@ Thread messages, documents, sketches, and attachments are stored **unencrypted a
 - Self-host on infrastructure you trust, and treat the server administrator as trusted with the content.
 - Use full-disk encryption, restrict access to the host and the database, and keep backups encrypted.
 
-### 2. Shared machine token between work sessions and team liaison sessions
-Today, all agent sessions running on the same enrolled machine authenticate to the server using that machine's token alongside their declared `session_id`.
+### 2. Local OS-user boundary between sessions on the same machine
+Through the HTTP API and the `odea` command, a session can no longer act as another session of the same machine: the host connector binds each declared session to a per-session secret and refuses `odea` calls made outside that session's own shells.
 
 **Security boundary impact**:
 - Across different users or machines, isolation is enforced strictly by the server (`server/internal/domain/messaging.go` + `identity.go`).
-- **On the same machine**, a compromised or prompt-injected **team liaison session** that reads the host's local `~/.odea/config.json` could theoretically present another local session's `session_id` to the server.
+- **On the same machine under the same OS user**, Odea does not isolate processes from one another: a process that can read all files of that OS user (including `~/.odea/config.json` and `~/.odea/state/session_secrets.json`) can still read credentials stored on disk. Isolating sessions from local file access requires a separate OS user.
 
 **Mitigations**:
 - Keep team liaison sessions on a dedicated OS user or isolated workstation if you expose agents to untrusted external teams.
 - Restrict local filesystem permissions on `~/.odea/` (`0700` / `0600`).
-
-**Planned fix** (milestone 1.3.0, [#1602](https://github.com/human-in-command/odea/issues/1602)):
-- Issue a per-session secret at session declaration, so a team liaison session can never impersonate a personal work session running on the same machine.
