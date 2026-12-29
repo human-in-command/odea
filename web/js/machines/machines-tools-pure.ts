@@ -1,7 +1,7 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { prevails } from '../plans/plan-metering.ts';
 import { quotaLevelTier, worstLevel } from '../plans/account-quota-pure.ts';
-import type { QuotaWindow } from '../../../tests/front/types/api.js';
+import type { QuotaWindow } from '../plans/plan-metering-core-pure.ts';
 
 export type QuotaAccount = {
   machines?: { machine?: string; state?: string; tools?: string[] | null }[] | null;

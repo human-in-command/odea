@@ -1,6 +1,21 @@
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+import type {
+  Apiv3QuotaLevel,
+  Apiv3QuotaReadCode,
+  Apiv3QuotaUnit,
+  UiQuotaWindowItem,
+} from '../../../tests/front/types/api.generated.js';
+
+export type QuotaWindow = Pick<
+  UiQuotaWindowItem,
+  'scope' | 'window' | 'utilization' | 'used' | 'limit' | 'resets_at'
+> & {
+  unit: Apiv3QuotaUnit | 'requests';
+  level?: Apiv3QuotaLevel | null;
+  outdated?: boolean;
+  measured_at: string | null;
+};
 export type QuotaAccount = import('./account-quota-pure.ts').SubscriptionAccount;
-export type QuotaReadCode = import('../../../tests/front/types/api.js').QuotaReadCode;
+export type QuotaReadCode = Apiv3QuotaReadCode;
 
 import { tp } from '../i18n/i18n-pure.ts';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';

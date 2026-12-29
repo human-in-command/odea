@@ -6,8 +6,10 @@ import { t as tr } from '../i18n/i18n.ts';
 import { ACCEPT, addHelp, depositPath, fileKind, readDisplay, pasteName,
   refusalBeforeSend, readableSize } from './attachments-pure.ts';
 import { icon, readDataUrl } from './attachments-media.ts';
-import type { PendingFile } from '../../../tests/front/types/api.js';
+import type { PendingFile as GenericPendingFile } from './attachments-types-pure.ts';
 import type { Apiv3MessageDisplay, Reply, Routes } from '../../../tests/front/types/api.generated.js';
+
+export type PendingFile = GenericPendingFile<File>;
 
 export type Display = Apiv3MessageDisplay;
 

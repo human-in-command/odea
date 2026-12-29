@@ -1,5 +1,8 @@
-import type { CapabilityDeclaration } from '../../../tests/front/types/api.js';
-import type { Apiv3CatalogPromptCache } from '../../../tests/front/types/api.generated.js';
+import type { Apiv3CapabilityEntry, Apiv3CatalogPromptCache } from '../../../tests/front/types/api.generated.js';
+
+export type CapabilityDeclaration = {
+  [K in 'kind' | 'state' | 'reason' | 'reason_code']?: Apiv3CapabilityEntry[K] | null;
+};
 
 export type SheetMachine = {
   machine?: string;

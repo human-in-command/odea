@@ -2,9 +2,8 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatSize, instanceParts } from '../core/formats-pure.ts';
 
 import { GENERIC, rendered } from './attachments-types-pure.ts';
-import type { Attachment } from './attachments-types-pure.ts';
+import type { Attachment, PendingFile } from './attachments-types-pure.ts';
 import type { Apiv3MessagePageFile, MessagingMessageItemResponse } from '../../../tests/front/types/api.generated.js';
-import type { PendingFile } from '../../../tests/front/types/api.js';
 
 export type ServerMessage = MessagingMessageItemResponse;
 export type PageFile = Apiv3MessagePageFile;

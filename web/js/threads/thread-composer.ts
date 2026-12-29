@@ -2,6 +2,7 @@
 import { $, $$, clear, h } from '../core/core.ts';
 import { attachmentsZone, wireRepo } from '../attachments/attachments.ts';
 import { pendingAttachments, readableSize, SIZE_MAX } from '../attachments/attachments-pure.ts';
+import type { PendingFile } from '../attachments/attachments-composer.ts';
 import { forAgents, forPicker, forTargets, forValue, lengthWarning, loadPresets,
   presetsBus, zoneEmojis } from '../composer/composer.ts';
 import { t as tr } from '../i18n/i18n.ts';
@@ -30,7 +31,7 @@ export type ComposerZone = HTMLElement & {
 };
 export type Shortcut = ReturnType<typeof shortcutRow>[number];
 
-const composerWaiting = pendingAttachments();
+const composerWaiting = pendingAttachments<PendingFile>();
 
 function draftArea(t: ThreadDetail) {
   const ta = (h('textarea', { class: 'cmp-text', rows: '1',

@@ -44,7 +44,7 @@ function quotaValue(state: string, a: AllowanceView, nowMs: number): {base: stri
   if (state === 'unmeasured' || a.used_share == null || !Number.isFinite(Number(a.used_share))) {
     return { base: stateText, wait: null };
   }
-  const base = quotaDisplay((({ unit: 'percent', utilization: Number(a.used_share) }) as import('../../../tests/front/types/api.js').QuotaWindow), { style: 'tight' }).main;
+  const base = quotaDisplay((({ unit: 'percent' as const, utilization: Number(a.used_share) }) as import('./plan-metering-core-pure.ts').QuotaWindow), { style: 'tight' }).main;
   return { base, wait: null };
 }
 

@@ -9,7 +9,7 @@ import { ribbonCardModel, volumeLine } from './ribbon-card-pure.ts';
 import { burnPill, dayRequestsCurve, usageCurveSvg, weekCurve, weekCurveScopes } from './plans-curves.ts';
 
 export type SeriesPoint = import('./plan-metering.ts').SeriesPoint;
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 
 export type PopoverEntry = import('./plans-model-pure.ts').PopoverEntry;
 export type QuotaGroup = import('./plans-model-pure.ts').QuotaGroup;

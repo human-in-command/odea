@@ -7,12 +7,12 @@ import { declaredQuotaRows, ribbonCardModel } from './ribbon-card-pure.ts';
 
 export type EntryView = import('./account-quota-pure.ts').RibbonEntry & {
   name: string,
-  qs?: import('../../../tests/front/types/api.js').QuotaWindow[],
+  qs?: import('./plan-metering-core-pure.ts').QuotaWindow[],
   manualOnly?: boolean,
   backup?: boolean,
   unmeasured?: boolean,
   unconnected?: boolean,
-  longWindow?: import('../../../tests/front/types/api.js').QuotaWindow|null,
+  longWindow?: import('./plan-metering-core-pure.ts').QuotaWindow|null,
   longState?: string,
   longPct?: number|null,
   secondaryCount?: number,

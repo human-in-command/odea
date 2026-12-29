@@ -2,7 +2,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { quotaLevelTier } from './account-quota-pure.ts';
 import { quotaPercent, scopeLabel } from './plan-metering-core-pure.ts';
 
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 
 export type QuotaWindowLike = {
   scope?: string;

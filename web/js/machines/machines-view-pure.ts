@@ -1,7 +1,11 @@
 import { foldCard, underRoot } from './machines-pure.ts';
 import { formatDateTime } from '../core/formats-pure.ts';
-import type { Apiv3MachineOverview, Apiv3MachineRepository } from '../../../tests/front/types/api.generated.js';
-import type { MachineChoiceBody } from '../../../tests/front/types/api.js';
+import type { Apiv3MachineOverview, Apiv3MachineRepository, DomainChoiceKind } from '../../../tests/front/types/api.generated.js';
+
+export interface MachineChoiceBody {
+  kind: DomainChoiceKind;
+  key: string;
+}
 
 /** A machine of the Machines directory, as \`GET /api/v3/machines\` serves it. */
 export type DirectoryMachine = Apiv3MachineOverview;

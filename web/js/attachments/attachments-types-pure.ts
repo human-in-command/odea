@@ -5,6 +5,12 @@ export type MessageAttachment = Apiv3MessageAttachment;
 export type Attachment = Pick<MessageAttachment, 'id' | 'name' | 'type' | 'size'>
   & Partial<Pick<MessageAttachment, 'archived' | 'in_deck'>> & { deck_id?: number | null };
 
+export interface PendingFile<F = { readonly name: string; readonly type: string; readonly size: number }> {
+  file: F;
+  name: string;
+  isSketch?: boolean;
+}
+
 export const GENERIC = 'application/octet-stream';
 
 export const TYPES: Record<string, string[] | undefined> = {

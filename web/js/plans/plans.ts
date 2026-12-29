@@ -20,7 +20,7 @@ export type QuotaHistory = import('./plan-metering.ts').QuotaHistory;
 export type SubscriptionAccount = import('./account-quota-pure.ts').SubscriptionAccount;
 export type LevelsView = import('./levels-cascade-pure.ts').LevelsView;
 export type ForecastData = import('./quota-forecast-pure.ts').ForecastData;
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 
 export type ModelSelection = {levels?: Record<string, unknown>, tool_accounts?: Array<{id?: number|null, manual_only?: boolean}>};
 

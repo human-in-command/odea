@@ -1,4 +1,4 @@
-import type { MachineChoiceBody } from '../../../tests/front/types/api.js';
+import type { MachineChoiceBody } from './machines-view-pure.ts';
 
 export type PendingDecisionItem = {
   id: string;

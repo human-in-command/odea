@@ -3,7 +3,7 @@ import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pur
 import { type compactTokens } from './plan-metering-ribbon-pure.ts';
 import { normalizeScope, parseIsoTime, quotaOrderValue,
          quotaRequestCount, windowLengthRank } from './plan-metering-core-pure.ts';
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 export type RibbonEntry = import('./account-quota-pure.ts').RibbonEntry;
 
 const BILLING_TIER_GROUP: Record<string, number> = { local: 0, free: 1, paid: 2 };

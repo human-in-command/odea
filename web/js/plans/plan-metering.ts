@@ -7,7 +7,7 @@ import {
 } from './plan-metering-core-pure.ts';
 
 export type SubscriptionAccount = import('./account-quota-pure.ts').SubscriptionAccount;
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 
 export type Measurement = QuotaWindow & {tool_account_id: number, measured_at: string, utilization: number};
 
@@ -90,8 +90,7 @@ export const REQUEST_HIST_MIN = 2 * SINCE_HIST_MIN + 60;
 const TREND_ORDER = ['5h', 'week', 'cycle'];
 
 export function shortWindow(cs: SubscriptionAccount[], now: number|null, scope: string|null = null): string|null {
-  const accounts = (cs as import('../../../tests/front/types/api.js').QuotaAccount[]);
-  const target = scope == null ? mainScope(accounts, now) : normalizeScope(scope);
+  const target = scope == null ? mainScope(cs, now) : normalizeScope(scope);
   const measured = new Set();
   const fresh = new Set();
   const collect = (filterScope: boolean) => {

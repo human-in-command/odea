@@ -15,7 +15,7 @@ import { isMultiQuota } from '../plans/subscription-quotas-pure.ts';
 
 export type SubscriptionAccount = import('../plans/account-quota-pure.ts').SubscriptionAccount;
 
-type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+type QuotaWindow = import('../plans/plan-metering-core-pure.ts').QuotaWindow;
 
 export type DuplicateMergeSuggestion = {
   source: SubscriptionAccount;

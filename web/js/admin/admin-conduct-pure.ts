@@ -1,8 +1,8 @@
-export type AdminConductTelemetry = import('../../../tests/front/types/api.js').AdminConductTelemetry;
-export type ConductWindowReport = import('../../../tests/front/types/api.js').ConductWindowReport;
-export type ConductTotals = import('../../../tests/front/types/api.js').ConductTotals;
-export type ConductRuleStats = import('../../../tests/front/types/api.js').ConductRuleStats;
-export type ConductAgentStats = import('../../../tests/front/types/api.js').ConductAgentStats;
+export type AdminConductTelemetry = import('../../../tests/front/types/api.generated.js').DomainConductTelemetryReport;
+export type ConductWindowReport = import('../../../tests/front/types/api.generated.js').DomainConductWindowReport;
+export type ConductTotals = import('../../../tests/front/types/api.generated.js').DomainConductTotals;
+export type ConductRuleStats = import('../../../tests/front/types/api.generated.js').DomainConductRuleStats;
+export type ConductAgentStats = import('../../../tests/front/types/api.generated.js').DomainConductAgentStats;
 
 import { currentAppLanguage } from '../i18n/i18n-pure.ts';
 
@@ -257,9 +257,11 @@ export function buildConductCardModel(sanitized: AdminConductTelemetry|null, win
   }
   const win = activeKey === '30d' ? sanitized.window_30d : sanitized.window_7d;
   const totals = win.totals;
-  const hasAny = (totals.reminded + totals.blocked) > 0 || win.by_rule.length > 0;
+  const byRule = win.by_rule || [];
+  const byAgent = win.by_agent || [];
+  const hasAny = (totals.reminded + totals.blocked) > 0 || byRule.length > 0;
 
-  const rules = [...win.by_rule]
+  const rules = [...byRule]
     .sort((a, b) => ((b.reminded + b.blocked) - (a.reminded + a.blocked)) || a.rule.localeCompare(b.rule))
     .map((r) => ({
       rule: r.rule,
@@ -273,7 +275,7 @@ export function buildConductCardModel(sanitized: AdminConductTelemetry|null, win
       blockedTone: blockedTone(r.blocked),
     }));
 
-  const sortedAgents = [...win.by_agent]
+  const sortedAgents = [...byAgent]
     .sort((a, b) => ((b.reminded + b.blocked) - (a.reminded + a.blocked))
       || a.agent_handle.localeCompare(b.agent_handle)
       || (a.agent_id - b.agent_id));

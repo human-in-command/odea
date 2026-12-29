@@ -9,7 +9,7 @@ export type SubscriptionAccount = import('./account-quota-pure.ts').Subscription
 export type QuotaHistory = import('./plan-metering.ts').QuotaHistory;
 export type ForecastData = import('./quota-forecast-pure.ts').ForecastData;
 export type RibbonEntry = import('./account-quota-pure.ts').RibbonEntry;
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 
 const MONTH_WINDOWS = new Set(['cycle', 'month']);
 
@@ -33,7 +33,7 @@ export type PopoverEntry = RibbonEntry & {
   deltas?: Array<[number, string]>,
   forecasts?: Array<{scope?: string|null, text: string, sub?: string|null}>,
   tokens7d?: number,
-  fresh?: (import('../../../tests/front/types/api.js').QuotaWindow & {machine?: string|null, reliability?: string|null})|null,
+  fresh?: (import('./plan-metering-core-pure.ts').QuotaWindow & {machine?: string|null, reliability?: string|null})|null,
   lastObserved?: boolean,
   cause?: string|null,
   causeDetail?: string|null,

@@ -24,14 +24,14 @@ export type SubscriptionAccount = {
   local_to?: string|null;
   attach_suggestion?: {target_id: number, matched_scope?: string, matched_window?: string}|null;
   attached?: Array<{machine: string, set_at: string, set_by: string}>;
-  quota_readable?: import('../../../tests/front/types/api.js').QuotaReadable|null;
+  quota_readable?: import('../../../tests/front/types/api.generated.js').Apiv3QuotaReadable|null;
   usage_24h?: UsageBucket|null;
   usage_7d?: UsageBucket|null;
   idle_sessions?: number|null;
   local_bindings?: Array<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>;
-  machines?: Array<import('../../../tests/front/types/api.js').QuotaMachine & {tools?: string[]|null}>;
+  machines?: Array<Partial<import('../../../tests/front/types/api.generated.js').UiQuotaMachineItem> & {tools?: string[]|null}>;
   installations?: Array<{id?: number|null, tool?: string|null, tool_account_id?: number|null, accounts?: Array<{tool_account_id?: number|null, max_slots?: number|null, available_slots?: number|null, status?: string|null, available?: boolean, warm?: boolean}>}>;
-  quotas?: Array<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}>;
+  quotas?: Array<import('./plan-metering-core-pure.ts').QuotaWindow & {source?: string|null}>;
   availability?: {available: boolean, excluded: boolean, reason: string, retry_at?: string|null, resets_at?: string|null}|null;
   allowances?: Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null;
 };
@@ -72,7 +72,7 @@ export type RibbonEntry = SubscriptionAccount & {
   manualOnly?: boolean,
   longPct?: number|null,
   longState?: string,
-  longWindow?: import('../../../tests/front/types/api.js').QuotaWindow|null,
+  longWindow?: import('./plan-metering-core-pure.ts').QuotaWindow|null,
 };
 
 import { providerName } from '../core/tools.ts';
@@ -120,7 +120,7 @@ export function isUnmeasuredConnected(csOrAccount: object|object[]|null|undefine
 }
 
 function accountHasMeter(account: SubscriptionAccount|null|undefined): boolean {
-  const rows: Array<import('../../../tests/front/types/api.js').QuotaWindow & {source?: string|null}> = account && Array.isArray(account.quotas) ? account.quotas : [];
+  const rows: Array<import('./plan-metering-core-pure.ts').QuotaWindow & {source?: string|null}> = account && Array.isArray(account.quotas) ? account.quotas : [];
   return rows.some((q) => q && q.source !== 'out_of_credit');
 }
 

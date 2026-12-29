@@ -1,5 +1,5 @@
-export type QuotaAccount = import('../../../tests/front/types/api.js').QuotaAccount;
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaAccount = import('../../../tests/front/types/api.generated.js').UiQuotaAccountItem;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 
 export type QuotaForecast = {
   verdict: string;

@@ -1,8 +1,9 @@
 import type { SessionLine } from './session-row-pure.ts';
-import type { BillingTier } from '../../../tests/front/types/api.js';
+import type { Apiv3BillingTier } from '../../../tests/front/types/api.generated.js';
 import { tp } from '../i18n/i18n-pure.ts';
 
-export type { SessionLine, BillingTier };
+export type BillingTier = Apiv3BillingTier;
+export type { SessionLine };
 
 export function sessionAccountKey(s: SessionLine|null|undefined): string { return (s && (s.account_label || s.provider)) || ''; }
 

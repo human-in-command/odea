@@ -1,4 +1,4 @@
-import type { MachineChoiceBody, MachineRepository } from '../../../tests/front/types/api.js';
+import type { MachineChoiceBody } from './machines-view-pure.ts';
 import type { BoardColumn, BoardHost } from './machines-board-pure.ts';
 
 export type MachineListViewState = {

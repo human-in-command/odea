@@ -6,7 +6,7 @@ import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from '
 export type SubscriptionAccount = import('./account-quota-pure.ts').SubscriptionAccount;
 export type RibbonEntry = import('./account-quota-pure.ts').RibbonEntry;
 export type UsageBucket = import('./account-quota-pure.ts').UsageBucket;
-export type QuotaWindow = import('../../../tests/front/types/api.js').QuotaWindow;
+export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
 export type KeyValueStore = {getItem: (key: string) => string|null, setItem: (key: string, value: string) => void};
 
 import {

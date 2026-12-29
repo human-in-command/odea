@@ -1,4 +1,4 @@
-export type AdminCommandsTelemetry = import('../../../tests/front/types/api.js').AdminCommandsTelemetry;
+export type AdminCommandsTelemetry = import('../../../tests/front/types/api.generated.js').DomainCommandUsageReport;
 
 export type SanitizedCommandWindow = {
   days: number;

@@ -11,7 +11,9 @@ import type { BackgroundImage } from './sketch-render.ts';
 import { sketchPalette, TOOLS } from './sketch-palette.ts';
 import { floatingTextField } from './sketch-text-field.ts';
 import { wireGestures } from './sketch-gestures.ts';
-import type { PendingFile } from '../../../tests/front/types/api.js';
+import type { PendingFile as GenericPendingFile } from '../attachments/attachments-types-pure.ts';
+
+type PendingFile = GenericPendingFile<File>;
 
 const WIDTH = DEFAULT_CANVAS[0];
 const HEIGHT = DEFAULT_CANVAS[1];
