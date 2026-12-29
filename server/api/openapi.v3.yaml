@@ -2746,6 +2746,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/messages/{message_id}:
+    get:
+      operationId: get_messages_message_id
+      summary: Get messages/<message_id>
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Message Id
+        - name: hidden
+          in: query
+          required: false
+          schema:
+            anyOf:
+              - type: boolean
+              - type: 'null'
+            title: Hidden
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessagingMessageDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/onboarding:
     get:
       operationId: get_onboarding
@@ -28104,6 +28142,23 @@ components:
           type: boolean
         remis:
           type: boolean
+    Apiv3MessageDetailThread:
+      type: object
+      required:
+        - id
+        - state
+        - subject
+      properties:
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - archived
+            - closed
+            - open
+        subject:
+          type: string
     Apiv3MessageEvidence:
       type: object
       properties:
@@ -40443,6 +40498,222 @@ components:
         retired:
           type: boolean
         retired_at:
+          type:
+            - string
+            - 'null'
+    MessagingMessageDetailResponse:
+      type: object
+      required:
+        - author
+        - carrier
+        - content
+        - created_at
+        - deleted
+        - deleted_at
+        - deleted_by
+        - deleted_reason
+        - evidence
+        - files
+        - for
+        - hidden
+        - hidden_at
+        - hidden_by
+        - id
+        - kind
+        - options
+        - reactions
+        - recommended
+        - removed_at
+        - reply_to
+        - reply_to_defaulted
+        - request
+        - secret_like
+        - summary
+        - thread
+        - thread_id
+        - withdrawn_at
+      properties:
+        answer:
+          $ref: '#/components/schemas/Apiv3RequestAnswer'
+        attachment:
+          $ref: '#/components/schemas/Apiv3MessageAttachment'
+        author:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3AgentIdentity'
+            - type: 'null'
+        automatic:
+          type: boolean
+        carrier:
+          type: boolean
+        confidences:
+          type: array
+          items:
+            type: integer
+        content:
+          type: string
+        created_at:
+          type: string
+        deleted:
+          type: boolean
+        deleted_at:
+          type:
+            - string
+            - 'null'
+        deleted_by:
+          type:
+            - string
+            - 'null'
+        deleted_reason:
+          type:
+            - string
+            - 'null'
+        delivery:
+          $ref: '#/components/schemas/Apiv3MessageDelivery'
+        display:
+          type: string
+          enum:
+            - inline
+            - large
+        event:
+          type: string
+          enum:
+            - access_changed
+            - answer_automatic
+            - answer_corrected
+            - block_remark
+            - block_status
+            - closed
+            - closed_cold
+            - closed_no_agent
+            - document
+            - document_remark
+            - effort
+            - end_done
+            - end_failed
+            - end_requested
+            - end_warned
+            - gateway_proposal
+            - gateway_proposal_decided
+            - goal
+            - invite_approved
+            - invite_pending
+            - invite_refused
+            - invited
+            - joined
+            - launch
+            - launch_done
+            - launch_failed
+            - left
+            - mandate
+            - opened
+            - question_closed
+            - question_reminder
+            - removed
+            - renamed
+            - reopened
+            - request_withdrawn
+            - secret_for_human
+            - step_added
+            - step_removed
+            - step_status
+            - waiting_turn
+            - wake
+        event_data:
+          $ref: '#/components/schemas/EventData'
+        evidence:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MessageEvidence'
+        external:
+          $ref: '#/components/schemas/Apiv3MessageExternal'
+        files:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3MessagePageFile'
+        for:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3AgentIdentity'
+            - type: 'null'
+        hidden:
+          type: boolean
+        hidden_at:
+          type:
+            - string
+            - 'null'
+        hidden_by:
+          type:
+            - string
+            - 'null'
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - message
+            - request
+            - system
+        options: {}
+        project:
+          type: integer
+        reactions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ReactionGroup'
+        recommended:
+          type:
+            - integer
+            - 'null'
+        removal:
+          $ref: '#/components/schemas/Apiv3RequestRemoval'
+        removed_at:
+          type:
+            - string
+            - 'null'
+        reply_to:
+          type:
+            - integer
+            - 'null'
+        reply_to_defaulted:
+          type: boolean
+        reply_to_file:
+          $ref: '#/components/schemas/Apiv3ReplyFile'
+        request:
+          anyOf:
+            - $ref: '#/components/schemas/Apiv3MessagePageRequest'
+            - type: 'null'
+        secret:
+          $ref: '#/components/schemas/MessagingMessageSecretResponse'
+        secret_like:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        stakes:
+          type: string
+          enum:
+            - access
+            - deletion
+            - max_level
+            - none
+            - other
+            - publication
+            - spending
+        summary:
+          type:
+            - string
+            - 'null'
+        thread:
+          $ref: '#/components/schemas/Apiv3MessageDetailThread'
+        thread_id:
+          type: integer
+        withdrawn_at:
           type:
             - string
             - 'null'

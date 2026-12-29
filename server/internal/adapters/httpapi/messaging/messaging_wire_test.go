@@ -442,6 +442,7 @@ func TestThreadDetailAndMessagesPageSharedParity(t *testing.T) {
 	assertJSONTagSubset(t, reflect.TypeOf(apiv3.ThreadDetailParticipant{}), reflect.TypeOf(threadDetailParticipantResponse{}))
 	assertJSONTagSubset(t, reflect.TypeOf(apiv3.MessagesPageResponse{}), reflect.TypeOf(messagesPageResponse{}))
 	assertJSONTagSubset(t, reflect.TypeOf(apiv3.MessagePageItem{}), reflect.TypeOf(messageItemResponse{}))
+	assertJSONTagSubset(t, reflect.TypeOf(apiv3.MessageDetailResponse{}), reflect.TypeOf(messageDetailResponse{}))
 
 	s := func(v string) *string { return &v }
 	i64 := func(v int64) *int64 { return &v }

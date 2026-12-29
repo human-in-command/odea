@@ -624,6 +624,19 @@
         }
       ],
       "example": "odea recall 12"
+    },
+    {
+      "name": "message",
+      "family": "Read",
+      "summary": "a single message in full, with its thread, reply_to, files, reactions, and request state",
+      "args": [
+        {
+          "name": "id",
+          "type": "int",
+          "help": "message number"
+        }
+      ],
+      "example": "odea message 335624"
     }
   ]
 }

@@ -81,7 +81,8 @@ type action func(g *Operations, a A, text *string) (Output, error)
 // session.
 var Table = map[string]action{
 	"threads": (*Operations).threads, "thread": (*Operations).thread, "read": (*Operations).read,
-	"write": (*Operations).write, "delete": (*Operations).hide,
+	"message": (*Operations).message,
+	"write":   (*Operations).write, "delete": (*Operations).hide,
 	"hide": (*Operations).hide, "unhide": (*Operations).unhide,
 	"react": (*Operations).react, "secret": (*Operations).secret, "feedback": (*Operations).feedback,
 	"request": (*Operations).ask, "ask": (*Operations).question,

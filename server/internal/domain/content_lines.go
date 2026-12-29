@@ -202,20 +202,20 @@ func deckReadHint(threadID, deckID int64) string {
 }
 
 func LineBlockRemark(who string, blockID, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("Remark from %s on your block #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
+	return BreadcrumbLine(fmt.Sprintf("Remark from %s on your panel #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }
 
 func LineDeckRemark(who string, deckID, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("Remark from %s on your deck #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
+	return BreadcrumbLine(fmt.Sprintf("Remark from %s on your document #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
 }
 
 func LineBlockStatus(who string, blockID int64, statusLabel string, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("%s marked your block #%d \"%s\", thread", who, blockID, statusLabel), threadID, subject, blockReadHint(threadID, blockID))
+	return BreadcrumbLine(fmt.Sprintf("%s marked your panel #%d \"%s\", thread", who, blockID, statusLabel), threadID, subject, blockReadHint(threadID, blockID))
 }
 
 // LineBlockCorrection is the breadcrumb line for a human correction of the author's block.
 func LineBlockCorrection(who string, blockID, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("%s corrected your block #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
+	return BreadcrumbLine(fmt.Sprintf("%s corrected your panel #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }
 
 func LineDeckReclassified(who, title string, toAgents bool, deckID, threadID int64, subject string) string {
@@ -231,11 +231,11 @@ func LineProposalDecision(who string, proposalID, blockID int64, accepted bool, 
 	if accepted {
 		verb = "accepted"
 	}
-	return BreadcrumbLine(fmt.Sprintf("%s %s your proposal #%d on block #%d, thread", who, verb, proposalID, blockID), threadID, subject, blockReadHint(threadID, blockID))
+	return BreadcrumbLine(fmt.Sprintf("%s %s your proposal #%d on panel #%d, thread", who, verb, proposalID, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }
 
 func LineDeckFeedback(who string, deckID, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("%s sent feedback on your deck #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
+	return BreadcrumbLine(fmt.Sprintf("%s sent feedback on your document #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
 }
 
 // DoneTallyMax bounds the tally embedded in an end-of-review line.
@@ -406,5 +406,5 @@ func DecisionTally(blocks []Block) string {
 }
 
 func LineBlockProposal(who string, proposalID, blockID, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("%s proposed a change #%d to your block #%d, thread", who, proposalID, blockID), threadID, subject, blockReadHint(threadID, blockID))
+	return BreadcrumbLine(fmt.Sprintf("%s proposed a change #%d to your panel #%d, thread", who, proposalID, blockID), threadID, subject, blockReadHint(threadID, blockID))
 }

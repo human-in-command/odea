@@ -13,6 +13,8 @@ export interface CircuitTower {
   cumulative?: boolean;
   band: number;
   way: number;
+  work?: boolean;
+  bandAlpha?: number;
   white: number;
   flash: number;
 }
@@ -123,7 +125,7 @@ const GLASS = `
 const SOLID = `
     float work=vR.z; vec3 base=uLight>0.5?vC*(0.60+0.40*shade)*(0.94+0.12*up):vC*shade*(0.60+0.40*up);
     vec3 rest=uLight>0.5?mix(base,uPaper,0.14):base*0.62; vec3 lit=uLight>0.5?base:mix(base*1.18,white,0.04+0.12*up*up); if(roof&&uLight<0.5) lit=mix(vC,white,0.22);
-    float lev=vR.x, d=(vR.y>0.0?lev-y:y-lev), here=work*step(0.0,lev)*step(abs(k-floor(lev)),0.5)*(roof?0.0:1.0), trail=roof?0.0:exp(-max(0.0,d)*0.55)*step(0.0,d), ahead=d<0.0?1.0:0.0;
+    float lev=vR.x, d=(vR.y>0.0?lev-y:y-lev), here=vS.w*step(0.0,lev)*step(abs(k-floor(lev)),0.5)*(roof?0.0:1.0), trail=roof?0.0:exp(-max(0.0,d)*0.55)*step(0.0,d), ahead=d<0.0?1.0:0.0;
     lit*=1.0-0.24*ahead*(roof?0.0:1.0); lit=mix(lit,white,(uLight>0.5?0.22:0.30)*trail);
     col=mix(rest,lit,work); col*=1.0-(uLight>0.5?0.30:0.34)*joint;
     col=mix(col,uLight>0.5?mix(col,uPaper,0.34):col*0.65,hatch*0.72);
@@ -182,6 +184,12 @@ function set(attribute: TowerAttribute, at: number, value: number) {
   attribute.needsUpdate = true;
 }
 
-function runOf(s: CircuitTower) { return [s.band, s.way, s.band > -9 ? 1 : 0, s.white]; }
+function runOf(s: CircuitTower) {
+  const work = s.work ?? (s.band > -9);
+  return [s.band, s.way, work ? 1 : 0, s.white];
+}
 
-function stateOf(s: CircuitTower) { return [s.flash, s.cumulative ? 1 : 0, s.dimmed ? 1 : 0, 0]; }
+function stateOf(s: CircuitTower) {
+  const bandAlpha = s.bandAlpha ?? (s.band > -9 ? 1 : 0);
+  return [s.flash, s.cumulative ? 1 : 0, s.dimmed ? 1 : 0, bandAlpha];
+}

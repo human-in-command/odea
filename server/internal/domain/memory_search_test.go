@@ -86,11 +86,11 @@ func TestSortMemoryMatchesFollowsTheCursor(t *testing.T) {
 func TestMemoryMatchCommands(t *testing.T) {
 	t.Parallel()
 	for want, m := range map[string]MemoryMatch{
-		"odea thread 7":          {Kind: MemoryResultKindThread, ID: 7, ThreadID: 7},
-		"odea read 7 --since 41": {Kind: MemoryResultKindMessage, ID: 42, ThreadID: 7},
-		"odea doc 7 3":           {Kind: MemoryResultKindDocument, ID: 3, ThreadID: 7},
-		"odea show-request 42":   MemoryMatchFromDecision(MemoryDecision{Source: MemoryDecisionSourceCard, ID: 42, ThreadID: 7}),
-		"odea decisions 7":       MemoryMatchFromDecision(MemoryDecision{Source: MemoryDecisionSourceRegister, ID: 5, ThreadID: 7}),
+		"odea thread 7":        {Kind: MemoryResultKindThread, ID: 7, ThreadID: 7},
+		"odea message 42":      {Kind: MemoryResultKindMessage, ID: 42, ThreadID: 7},
+		"odea doc 7 3":         {Kind: MemoryResultKindDocument, ID: 3, ThreadID: 7},
+		"odea show-request 42": MemoryMatchFromDecision(MemoryDecision{Source: MemoryDecisionSourceCard, ID: 42, ThreadID: 7}),
+		"odea decisions 7":     MemoryMatchFromDecision(MemoryDecision{Source: MemoryDecisionSourceRegister, ID: 5, ThreadID: 7}),
 	} {
 		if got := m.OpenCommand(); got != want {
 			t.Errorf("open = %q, want %q", got, want)

@@ -2320,6 +2320,13 @@ export interface Apiv3MessageDelivery {
   remis: boolean;
 }
 
+/** Go: odea/shared/apiv3.MessageDetailThread */
+export interface Apiv3MessageDetailThread {
+  id: number;
+  subject: string;
+  state: Apiv3ThreadState;
+}
+
 /** Go: odea/shared/apiv3.MessageDisplay */
 export type Apiv3MessageDisplay = 'inline' | 'large';
 
@@ -7529,6 +7536,52 @@ export interface MachinesMachineRecordJSON {
   mine?: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/messaging.messageDetailResponse */
+export interface MessagingMessageDetailResponse {
+  attachment?: Apiv3MessageAttachment;
+  author: Apiv3AgentIdentity | null;
+  automatic?: boolean;
+  carrier: boolean;
+  confidences?: number[];
+  content: string;
+  created_at: string;
+  deleted: boolean;
+  deleted_at: string | null;
+  deleted_by: string | null;
+  deleted_reason: string | null;
+  delivery?: Apiv3MessageDelivery;
+  display?: Apiv3MessageDisplay;
+  event?: DomainMessageEvent;
+  event_data?: DomainThreadEvent;
+  evidence: Apiv3MessageEvidence[] | null;
+  external?: Apiv3MessageExternal;
+  files: Apiv3MessagePageFile[] | null;
+  for: Apiv3AgentIdentity | null;
+  hidden: boolean;
+  hidden_at: string | null;
+  hidden_by: string | null;
+  id: number;
+  kind: Apiv3MessageKind;
+  options: Untyped;
+  project?: number;
+  reactions: Apiv3ReactionGroup[] | null;
+  recommended: number | null;
+  removed_at: string | null;
+  reply_to: number | null;
+  reply_to_defaulted: boolean;
+  reply_to_file?: Apiv3ReplyFile;
+  request: Apiv3MessagePageRequest | null;
+  secret?: MessagingMessageSecretResponse;
+  secret_like: string[] | null;
+  stakes?: Apiv3CardStakes;
+  summary: string | null;
+  thread_id: number;
+  withdrawn_at: string | null;
+  thread: Apiv3MessageDetailThread;
+  answer?: Apiv3RequestAnswer;
+  removal?: Apiv3RequestRemoval;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/messaging.messageItemResponse */
 export interface MessagingMessageItemResponse {
   attachment?: Apiv3MessageAttachment;
@@ -11305,6 +11358,7 @@ export interface Routes {
   'GET /api/v3/me': Apiv3CallerMeResponse;
   'GET /api/v3/me/display': Apiv3DisplayPreferenceResponse;
   'GET /api/v3/me/requests': Apiv3MyRequestsResponse;
+  'GET /api/v3/messages/{message_id}': MessagingMessageDetailResponse;
   'GET /api/v3/onboarding/agora/versions': Apiv3OnboardingVersions;
   'GET /api/v3/projects': Apiv3ProjectListResponse;
   'GET /api/v3/projects/by-name': Apiv3ProjectView;

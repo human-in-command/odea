@@ -3,7 +3,8 @@ import { sessionLevelInfo } from '../participants/model-pure.ts';
 import { liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-pure.ts';
 import { BLOCK_HEIGHT, circuitHeight, isCumulativeContext } from './network-circuit-size-pure.ts';
-import { advanceOpening, bandFloor, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.ts';
+import { advanceOpening, bandFloor, bandPulse, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.ts';
+import { backgroundJob } from './network-session-state.ts';
 import { theHuman } from './network-city-rings.ts';
 import { CITY_PAUSE, outputRate } from './network-city-rise-pure.ts';
 import { pastLastCall } from './network-city-past.ts';
@@ -74,9 +75,12 @@ const contextReading = (s: LifeSession, replayed: boolean) => {
 
 function signOf(v: { n: LifeNode }, then: number | null) {
   const s = v.n.sess, lifetime = cacheLifetimeMinutes(s.agent_type), works = !!v.n.__lit;
-  const facts = then === null ? signFactsOf(s as unknown as Parameters<typeof signFactsOf>[0], works) : { working: works, lastCallAt: pastLastCall(s as unknown as Parameters<typeof pastLastCall>[0], then) };
+  const jobSince = then === null ? backgroundJob(s as unknown as Parameters<typeof backgroundJob>[0]) : null;
+  const facts = then === null
+    ? signFactsOf(s as unknown as Parameters<typeof signFactsOf>[0], works, jobSince !== null)
+    : { working: works, lastCallAt: pastLastCall(s as unknown as Parameters<typeof pastLastCall>[0], then) };
   const end = lifetime && facts.lastCallAt ? Date.parse(facts.lastCallAt) + lifetime * 60_000 : NaN;
-  return { sign: sessionSign(facts, lifetime, then ?? Date.now()), end };
+  return { sign: sessionSign(facts, lifetime, then ?? Date.now()), end, jobSince };
 }
 
 export function liveCircuit(
@@ -103,17 +107,17 @@ export function liveCircuit(
   life.reach = life.opening === null ? 1e5 : life.opening / 1.9 * farthest;
   const lift = columnHead(0).ts * 0.42;
   const flash = new V.THREE.Color(light ? CIRCUIT_FLASH.light : CIRCUIT_FLASH.dark), dimmer = light ? 0.35 : 1;
-  const towers: Array<{ x: number; z: number; r: number; h: number; color: LifeColor; level: string; dimmed: boolean; glass: boolean; cumulative: boolean; band: number; way: number; white: number; flash: number }> = [];
+  const towers: Array<{ x: number; z: number; r: number; h: number; color: LifeColor; level: string; dimmed: boolean; glass: boolean; cumulative: boolean; band: number; way: number; work: boolean; bandAlpha: number; white: number; flash: number }> = [];
   const glows: Array<{ x: number; y: number; z: number; size: number; flat: boolean; color: LifeColor; opacity: number }> = [];
   const motions = new Map<string, Motion>();
-  for (const { v, shaft, sign, end } of stand) {
+  for (const { v, shaft, sign, end, jobSince } of stand) {
     const s = v.n.sess, reading = contextReading(s, then !== null);
     const full = circuitHeight(reading.tokens, false, reading.nature);
     const cumulative = sign !== 'hibernated' && isCumulativeContext(reading.tokens, reading.nature);
     let m = life.motions.get(v.n.id);
-    if (!m || quiet) m = settled(sign, full, BLOCK_HEIGHT);
+    if (!m || quiet) m = settled(sign, full, BLOCK_HEIGHT, jobSince);
     else {
-      retarget(m, sign, full, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, flash: !crowded.has(Math.floor(end / 1000)) });
+      retarget(m, sign, full, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, flash: !crowded.has(Math.floor(end / 1000)), stoppedAt: jobSince });
       step(m, dt, { rate: outputRate(g.courbes?.get(s.session_id)), block: BLOCK_HEIGHT });
     }
     motions.set(v.n.id, m);
@@ -122,8 +126,10 @@ export function liveCircuit(
     v.n.y = v.n.fy = v.grp.position.y = h + lift;
     const color = colorOf(v, shaft), r = G5.columnRadius * shaft.w;
     const band = bandFloor(m, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, still });
+    const bandAlpha = bandPulse(m, { still });
+    const work = m.sign === 'working' || m.sign === 'note';
     towers.push({ x: shaft.x, z: shaft.z, r, h, color, level: sessionLevelInfo(s as unknown as Parameters<typeof sessionLevelInfo>[0])?.key || 'basic', dimmed: !!v.dim,
-      glass: m.glass, cumulative, band, way: m.way, white: m.white, flash: m.flash });
+      glass: m.glass, cumulative, band, way: m.way, work, bandAlpha, white: m.white, flash: m.flash });
     const on = (m.sign === 'working' || m.sign === 'note') && !v.dim ? born : 0;
     const whiten = Math.max(m.white, m.flash);
     const tint = whiten > 0.02 ? color.clone().lerp(flash, whiten) : color;

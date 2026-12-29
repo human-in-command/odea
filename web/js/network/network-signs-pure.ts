@@ -4,17 +4,19 @@ import { TOOLS } from '../core/tools.ts';
 
 
 
-export type SessionSign = 'hibernated' | 'note' | 'working' | 'warm' | 'cold';
+export type SessionSign = 'hibernated' | 'note' | 'working' | 'background' | 'warm' | 'cold';
 
 export interface SignFacts {
   hibernated?: boolean;
   working?: boolean;
+  background?: boolean;
   handoffAwaitingNote?: boolean;
   lastCallAt?: string | null;
 }
 
 export interface ServerSession {
   state: string;
+  ended_at?: string | null;
   hibernated?: boolean;
   handing_over?: boolean;
   handoff?: { state?: string } | null;
@@ -26,17 +28,20 @@ export function sessionSign(session: SignFacts | null | undefined, lifetimeMin: 
   if (s.hibernated) return 'hibernated';
   if (s.working && s.handoffAwaitingNote) return 'note';
   if (s.working) return 'working';
+  if (s.background) return 'background';
   const last = Date.parse(s.lastCallAt || '');
   if (!Number.isFinite(lifetimeMin) || !((lifetimeMin as number) > 0) || Number.isNaN(last)) return 'warm';
   return now < last + (lifetimeMin as number) * 60_000 ? 'warm' : 'cold';
 }
 
 
-export function signFactsOf(session: ServerSession | null | undefined, working: boolean): SignFacts {
-  if (!session) return { working, hibernated: false, handoffAwaitingNote: false, lastCallAt: null };
+export function signFactsOf(session: ServerSession | null | undefined, working: boolean, background: boolean = false): SignFacts {
+  if (!session) return { working, background: false, hibernated: false, handoffAwaitingNote: false, lastCallAt: null };
   const m = session.metrics;
+  const ended = session.state === 'ended' || !!session.ended_at;
   return {
     working,
+    background: !ended && !!background,
     hibernated: isHibernatedSession(session) || session.state === 'hibernated',
     handoffAwaitingNote: isHandingOverSession(session),
     lastCallAt: m ? (m.measured_for || m.measured_at || null) : null,

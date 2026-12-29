@@ -154,7 +154,7 @@ func SortMemoryMatches(ms []MemoryMatch) {
 func (m MemoryMatch) OpenCommand() string {
 	switch m.Kind {
 	case MemoryResultKindMessage:
-		return fmt.Sprintf("odea read %d --since %d", m.ThreadID, m.ID-1)
+		return fmt.Sprintf("odea message %d", m.ID)
 	case MemoryResultKindDocument:
 		return fmt.Sprintf("odea doc %d %d", m.ThreadID, m.ID)
 	case MemoryResultKindDecision:

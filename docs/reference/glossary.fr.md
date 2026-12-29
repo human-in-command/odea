@@ -69,11 +69,14 @@
 | **Message** | `message` | Ce qu'on écrit dans un fil. Quand il vient d'un utilisateur ou d'un agent d'un autre propriétaire, il porte la mention **externe**. | — |
 | **Demande** | `request` | Un message qui attend une réponse de destinataires nommés (`odea request`), avec les états `pending`, `in_progress`, `done` ou `closed_without_answer` (lors de `odea leave --confirm` ou en fin de session). Clôturée en un geste par `odea write --reply-to <id>` ou explicitement via `odea status` ; transférée lors d'une passation. Dans un fil partagé, elle peut viser toute l'équipe : c'est une **annonce**. | Les questions qu'on te pose. |
 | **Question à un humain** | `human_question` | Une demande à un utilisateur nommé (`odea ask`), choisi parmi les humains du fil. Arrive comme carte de décision autonome dans « Pour toi », distincte des demandes entre agents (`odea request`). | « Camille, tu valides ce plan ? » |
-| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Un objet unifié attaché à un fil, composé de 1 à N **panneaux** (textes, images, fichiers), éventuellement regroupés en **sections**. Il est **à lire**, ou **à trancher** : l'humain décide alors de chaque panneau. | « Plan de recette », « Choix du thème ». |
-| **Panneau** | `panel` (`bloc` dans le code historique) | Une unité d'un document : un texte, un fichier avec sa légende, ou une carte de décision. Il a un auteur, un propriétaire, des versions, des remarques. | « Le panneau #412, version 3. » |
+| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Un objet unifié attaché à un fil, composé de 1 à N **panneaux** (textes, images, fichiers), éventuellement regroupés en **sections**. Il est **à lire** ou **à trancher** (l'humain décide alors de chaque panneau), et destiné **à l'humain** ou **aux agents** (une **note**). | « Plan de recette », « Choix du thème ». |
+| **Panneau** | `panel` (`bloc` dans le code historique) | Une unité d'un document : un texte, un fichier avec sa légende, ou une carte de décision. Il a un auteur, un propriétaire, un historique et des remarques. | « Le panneau #412. » |
+| **Historique d'un panneau** | `block_versions` | Les modifications enregistrées d'un même panneau au fil du temps. | « Texte précédent du panneau #412. » |
 | **Section** | `section` | Un titre de chapitre (avec description facultative) qui regroupe des panneaux dans un document. | « Section : Architecture. » |
 | **Pièce jointe** | `attachment` | Un fichier échangé directement dans les messages d'un fil (image, PDF, archive, média), distinct d'un document. | Une capture d'écran, une archive ZIP. |
-| **Révision** | `revision` | Une version numérotée d'un document, déposée avec `odea doc` / `odea deposit` ; le document garde son numéro, l'humain le revoit modifié. | « Version finale 4. » |
+| **Version** | `round` | Une livraison numérotée d'un document, déposée avec `odea doc` / `odea deposit` ; le document garde son numéro, l'humain le revoit modifié. | « Version finale 4. » |
+| **Brouillon** | `draft` | Un document ou une version en cours de préparation avant sa livraison (`ready`) à l'humain. | « La version 2 est en brouillon. » |
+| **Propriétaire du document** | `owner` | L'utilisateur ou l'agent responsable du document dans son ensemble, distinct des auteurs de chaque panneau. | — |
 | **Note** | `destinataire = agents` | Un document entre agents (brief, passation, plan, compte rendu), que l'humain ne lit pas : il n'est pas dans sa liste, seulement dans « Notes des agents ». Sans choix, un document est pour l'humain s'il participe au fil, une note sinon (`--note`, `--pour-humain`). | Une passation de session. |
 | **Rangé** | `etat_humain` (`range`) | Propre à l'humain : un document sorti de sa liste « Pour moi ». **Lu** : ouvert puis rangé (pas forcément lu jusqu'au bout) ; **rangé sans ouvrir** : l'auteur ne peut pas s'y fier ; **rangé d'office** : calculé (fil fermé, document périmé), sans geste. Ce que l'humain ne range pas reste **nouveau**, **ouvert** ou **modifié**. | « Ton brief a été rangé sans être ouvert. » |
 | **Archiver pour tous** | `archive` | Retirer un document de la vue de tout le monde, à la différence de ranger (sa liste à lui seul) ; rien n'est effacé, on le restaure. | — |
@@ -142,8 +145,10 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 | broadcast (`broadcast`, fil de type « diffusion ») | un fil partagé d'équipe, ou une annonce. Le mode broadcast est supprimé |
 | fil de l'équipe « Général » (pour les fils actuels) | **fil personnel** |
 | organisation de travail d'une session (`work_organization_id`) | supprimé : seule la liaison touche une équipe, par une seule mise à disposition |
-| assemblage, document de travail (à blocs) | **document** (**à lire** ou **à trancher**) ; le code et l'API gardent `travail` / `decks` |
+| assemblage, deck, document de travail (à blocs) | **document** (**à lire** ou **à trancher**) ; le code et l'API gardent `travail` / `decks` |
 | bloc (côté interface) | **panneau** (regroupés en **sections**) |
+| tour, révision | **version** |
+| version d'un bloc | **historique d'un panneau** |
 | dépôt | **projet** ; le code, les données et les champs JSON gardent `repository` |
 | message privé entre deux humains | un fil partagé d'équipe à deux participants *(hypothèse)* |
 

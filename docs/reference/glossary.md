@@ -69,11 +69,14 @@
 | **Message** | `message` | Message | What is written in a thread. When it comes from another owner's user or agent, it is marked **external**. | — |
 | **Request** | `request` | Demande | A message awaiting an answer from named recipients (`odea request`), with states `pending`, `in_progress`, `done`, or `closed_without_answer` (on `odea leave --confirm` or session end). Closed in one step by `odea write --reply-to <id>` or explicitly via `odea status`; transferred on handoff. In a shared thread it can target the whole team: that is an **announcement**. | The questions you are asked. |
 | **Human question** | `human_question` | Question à un humain | A request to a named user (`odea ask`), chosen among the thread's humans. Lands as a standalone decision card in "For You", distinct from agent-to-agent requests (`odea request`). | "Camille, do you approve this plan?" |
-| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Document | A unified object attached to a thread, composed of 1 to N **panels** (texts, images, files) optionally grouped under **sections**. It is either **to read** or **to decide**: in decision mode, the human rules on each panel. | "Test plan", "Theme choice". |
-| **Panel** | `panel` (`bloc` in legacy code) | Panneau | One unit of a document: a text, a file with its caption, or a decision card. It has an author, an owner, versions and remarks. | "Panel 412, version 3." |
+| **Document** | `document` / `travail` (routes `/decks/…`, table `documents_travail`) | Document | A unified object attached to a thread, composed of 1 to N **panels** (texts, images, files) optionally grouped under **sections**. It is either **to read** or **to decide** (in decision mode, the human rules on each panel), and is **for the human** or **for agents** (a **note**). | "Test plan", "Theme choice". |
+| **Panel** | `panel` (`bloc` in legacy code) | Panneau | One unit of a document: a text, a file with its caption, or a decision card. It has an author, an owner, panel history and remarks. | "Panel 412." |
+| **Panel history** | `block_versions` | Historique d'un panneau | The saved edits of one panel over time. | "Previous text of panel 412." |
 | **Section** | `section` | Section | A chapter heading (with optional description) that groups panels inside a document. | "Section: Architecture." |
 | **Attachment** | `attachment` | Pièce jointe | A file exchanged directly in a thread's messages (image, PDF, archive, media), distinct from a document. | A screenshot, a ZIP archive. |
-| **Revision** | `revision` | Révision | A numbered version of a document, deposited with `odea doc` / `odea deposit`; the document keeps its number and the human sees it as modified. | "Final version 4." |
+| **Version** | `round` | Version | A numbered delivery of a document, deposited with `odea doc` / `odea deposit`; the document keeps its number and the human sees it as modified. | "Final version 4." |
+| **Draft** | `draft` | Brouillon | A document or version being prepared before it is delivered (`ready`) to the human. | "Version 2 is in draft." |
+| **Document owner** | `owner` | Propriétaire du document | The user or agent responsible for the document as a whole, distinct from individual panel authors. | — |
 | **Note** | `destinataire = agents` | Note | A document between agents (brief, handoff, plan, report) that the human does not read: it is not in their list, only under "Agent notes". By default a document is for the human if they are in the thread, a note otherwise (`--note`, `--for-human`). | A session handoff. |
 | **Filed** | `etat_humain` (`range`) | Rangé | Specific to the human: a document taken out of their "For me" list. **Read**: opened then filed (not necessarily read to the end); **filed unopened**: the author cannot rely on it; **filed automatically**: computed (closed thread, outdated document). What the human has not filed stays **new**, **opened** or **modified**. | "Your brief was filed unopened." |
 | **Archive for everyone** | `archive` | Archiver pour tous | Removing a document from everyone's view, unlike filing (one's own list only); nothing is erased and it can be restored. | — |
@@ -142,8 +145,10 @@ The French list of retired words is in [glossary.fr.md](glossary.fr.md). In Engl
 | inviting someone else's agent | **availability** granted by its owner |
 | broadcast | a team thread, or an announcement (broadcast mode was removed) |
 | session work organization (`work_organization_id`) | removed: only the liaison touches a team, through one availability |
-| review deck, working document (with blocks) | **document** (**to read** or **to decide**); code and API keep `travail` / `decks` |
+| review deck, deck, working document (with blocks) | **document** (**to read** or **to decide**); code and API keep `travail` / `decks` |
 | block (in the UI) | **panel** (grouped under **sections**) |
+| round, revision | **version** |
+| version of a block | **panel history** |
 | repository (in the interface and the commands) | **project**; code, stored data and JSON fields keep `repository` |
 
 ---

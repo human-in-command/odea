@@ -118,6 +118,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	}
 
 	// Request status transitions, personal request listing, withdrawal, announcement claims, and breadcrumbs.
+	mux.HandleFunc("GET /api/v3/messages/{message_id}", h.handleGetMessage)
 	mux.HandleFunc("GET /api/v3/me/requests", h.handleListMyRequests)
 	mux.HandleFunc("POST /api/v3/requests/{request_id}/status", h.handleUpdateRequestStatus)
 	mux.HandleFunc("POST /api/v3/requests/{message_id}/withdraw", h.handleWithdrawRequest)

@@ -34,6 +34,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea usage` | — | `--window <15m\|1h\|5h\|24h\|7d\|30d\|90d\|all>`, `--from <time>`, `--to <time>`, `--slice <range>`, `--billing-tier <all\|paid\|free\|local>`, `--account <id>`, `--tool <name>`, `--project <name>`, `--level <basic\|standard\|advanced\|expert\|max>`, `--metric <calls\|input\|cache_write\|cache_read\|output>`, `--group-by <level\|billing_tier\|tool\|account\|model\|project\|thread\|session>`, `--handoffs`, `--usage-session <id>`, `--minutes` | usage, quotas, handoffs, rhythm, and per-session detail | — |
 | `odea search` | `[<words>…]` | `--in <threads\|messages\|documents\|decisions>`, `--thread <n>`, `--project <name>`, `--before <cursor>`, `-n <count>` | search the messages, threads, documents and decisions you may read: one line per result, and the cursor of the next page | — |
 | `odea recall` | `<thread>` | — | the recall of a thread as served: its decisions, pinned documents and last messages, in a bounded text | — |
+| `odea message` | `<id>` | — | a single message in full, with its thread, reply_to, files, reactions, and request state | — |
 
 ## Write
 

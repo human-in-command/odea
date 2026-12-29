@@ -14,6 +14,66 @@ import (
 	"odea/shared/apiv3"
 )
 
+func messageNotFoundError(messageID int64) error {
+	return domain.NotFound(
+		apiv3.CodeNotFound,
+		fmt.Sprintf("Message %d was not found.", messageID),
+		"Verify the message identifier.",
+	)
+}
+
+func (s *Service) GetSingleMessage(ctx context.Context, actor domain.Actor, messageID int64, includeHidden bool) (SingleMessageResult, error) {
+	if !actor.IsAuthenticated() {
+		return SingleMessageResult{}, domain.ErrUnauthorized
+	}
+	switch actor.Kind {
+	case domain.ActorSession, domain.ActorOperator:
+	case domain.ActorMachine:
+		return SingleMessageResult{}, domain.Forbidden(
+			apiv3.CodeSessionRequired,
+			"An active session header is required to read a message.",
+			"Provide X-Odea-Session alongside X-Odea-Token.",
+		)
+	default:
+		return SingleMessageResult{}, domain.Forbidden(
+			apiv3.CodeOutOfScope,
+			"This credential does not give access to messages.",
+			"Read the message with the access you were given.",
+		)
+	}
+	msg, err := s.stores.MessageReads.GetMessage(ctx, messageID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return SingleMessageResult{}, messageNotFoundError(messageID)
+		}
+		return SingleMessageResult{}, err
+	}
+	thread, access, err := s.AuthorizeThreadContent(ctx, actor, msg.ThreadID)
+	if err != nil {
+		var ref *domain.Refusal
+		if errors.Is(err, domain.ErrNotFound) || (errors.As(err, &ref) && (ref.Status == 404 || ref.Status == 403)) {
+			return SingleMessageResult{}, messageNotFoundError(messageID)
+		}
+		return SingleMessageResult{}, err
+	}
+	if !access.CanReadMessage(msg.ID) {
+		return SingleMessageResult{}, messageNotFoundError(messageID)
+	}
+	if msg.ArchivedAt != nil && !includeHidden {
+		msg.Content = ""
+		msg.Summary = ""
+	}
+	msgs := []domain.Message{msg}
+	if err := s.enrichMessages(ctx, msgs); err != nil {
+		return SingleMessageResult{}, err
+	}
+	return SingleMessageResult{
+		Message:   msgs[0],
+		Thread:    thread,
+		ReadsFrom: access.ReadsFrom,
+	}, nil
+}
+
 func (s *Service) ListMessages(ctx context.Context, actor domain.Actor, in ListMessagesInput) (MessagePage, error) {
 	thread, part, err := s.loadAuthorizedThread(ctx, actor, in.ThreadID, false)
 	if err != nil {

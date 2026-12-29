@@ -35,6 +35,7 @@ func TestSubagentReadOperations(t *testing.T) {
 		{"odea bloc remarque 88 412 <<'FIN'\nflou\nFIN", true},
 		{"odea bloc lire", true}, // unreadable: fail closed, like a write
 		{"odea fil 88", false},
+		{"odea message 335624", false},
 		{"odea ecrire 88 <<'FIN'\nx\nFIN", true},
 	} {
 		in := subagentInput{AgentID: "a1", ToolName: "Bash", ToolInput: subagentToolInput{Command: c.cmd}}

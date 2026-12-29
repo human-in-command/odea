@@ -326,3 +326,47 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
+
+func formatReactionLine(reactions []apiv3.ReactionGroup) string {
+	if len(reactions) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(reactions))
+	for _, rx := range reactions {
+		entry := rx.Emoji + " " + strconv.Itoa(rx.Count)
+		if len(rx.Actors) > 0 {
+			entry += " (" + strings.Join(rx.Actors, ", ") + ")"
+		}
+		parts = append(parts, entry)
+	}
+	return "reactions: " + strings.Join(parts, " · ")
+}
+
+func (g *Operations) message(args A, _ *string) (Output, error) {
+	detail, raw, err := getMessagingTyped[apiv3.MessageDetailResponse](g, "/api/v3/messages/"+args.String("id"))
+	if err != nil {
+		return Output{}, err
+	}
+	forMe := msgRawObjectFieldBool(rawBytesOf(raw), "for", "for_me")
+	reqText := msgRawObjectFieldString(rawBytesOf(raw), "request", "text")
+	head := "thread " + strconv.FormatInt(detail.Thread.ID, 10) + " \"" + OneLine(detail.Thread.Subject, 60) + "\""
+	if detail.Thread.State != "" {
+		head += " (" + string(detail.Thread.State) + ")"
+	}
+	lines := []string{head, MessageWithLegacy(detail.MessagePageItem, forMe, reqText, g.tzLocation())}
+	if detail.Hidden && detail.Content == "" && !detail.Deleted {
+		lines = append(lines, "(hidden)")
+	}
+	if rxLine := formatReactionLine(detail.Reactions); rxLine != "" {
+		lines = append(lines, rxLine)
+	}
+	if detail.Request != nil && detail.Request.AnswerMode == apiv3.QuestionAnswerModeEach && detail.Request.AnswerState != nil {
+		lines = append(lines, g.formatEachAnswerState(detail.Request.AnswerState)...)
+	} else if detail.Answer != nil {
+		lines = append(lines, g.formatSingleRequestAnswer(detail.Answer, rawBytesOf(raw)))
+	}
+	if detail.Removal != nil {
+		lines = append(lines, "withdrawn "+g.hm(detail.Removal.RemovedAt)+": "+OneLine(detail.Removal.Reason, 120))
+	}
+	return Output{Text: attached(lines), Raw: raw}, nil
+}
