@@ -100,6 +100,8 @@ export function sessionSheetSig(s: OverviewSession, ctx: PanelsCtx): string {
     sessionState(s),
     sessionAnswerLine(s.answer),
     blockedText(s),
+    s.is_mine,
+    s.cache_lifetime ? `${s.cache_lifetime.origin}:${s.cache_lifetime.lifetime?.minutes ?? ''}:${s.cache_lifetime.lifetime?.precision ?? ''}` : null,
     s.model,
     s.effort,
     s.level,

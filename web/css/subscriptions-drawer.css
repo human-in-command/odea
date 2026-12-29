@@ -217,3 +217,16 @@
     padding-top: 8px;
   }
 }
+#view-abonnements .sp-dr-cache-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+#view-abonnements .sp-dr-cache-rows dt { color: var(--faint); }
+#view-abonnements .sp-dr-cache-rows dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+#view-abonnements .sp-dr-cache-origin { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  #view-abonnements .sp-dr-cache-rows { grid-template-columns: minmax(0, 1fr); }
+}

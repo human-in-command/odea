@@ -209,6 +209,7 @@ type CatalogProvider struct {
 	DefaultScope string                                   `json:"default_scope,omitempty"`
 	OfferPolicy  *CatalogOfferPolicy                      `json:"offer_policy,omitempty"`
 	PromptCache  map[ToolAccountType]CatalogProviderCache `json:"prompt_cache,omitempty"`
+	CacheRatios  *CatalogCacheRatios                      `json:"cache_ratios,omitempty"`
 }
 
 // CatalogTool holds the screen- and connector-facing metadata of a coding tool.

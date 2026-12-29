@@ -590,6 +590,13 @@ export type Apiv3CapabilityStaleKind = 'guide' | 'skill';
 /** Go: odea/shared/apiv3.CardStakes */
 export type Apiv3CardStakes = 'access' | 'deletion' | 'max_level' | 'none' | 'other' | 'publication' | 'spending';
 
+/** Go: odea/shared/apiv3.CatalogCacheRatios */
+export interface Apiv3CatalogCacheRatios {
+  write_5m?: Apiv3CatalogRatioRange;
+  write_1h?: Apiv3CatalogRatioRange;
+  read?: Apiv3CatalogRatioRange;
+}
+
 /** Go: odea/shared/apiv3.CatalogContextWindow */
 export interface Apiv3CatalogContextWindow {
   tokens: number;
@@ -640,6 +647,7 @@ export interface Apiv3CatalogProvider {
   default_scope?: string;
   offer_policy?: Apiv3CatalogOfferPolicy;
   prompt_cache?: Record<string, Apiv3CatalogProviderCache>;
+  cache_ratios?: Apiv3CatalogCacheRatios;
 }
 
 /** Go: odea/shared/apiv3.CatalogProviderCache */
@@ -649,6 +657,12 @@ export interface Apiv3CatalogProviderCache {
   choices?: Apiv3PromptCacheChoice[];
   past_limit?: Apiv3CacheLifetime;
   source?: string;
+}
+
+/** Go: odea/shared/apiv3.CatalogRatioRange */
+export interface Apiv3CatalogRatioRange {
+  min: number;
+  max: number;
 }
 
 /** Go: odea/shared/apiv3.CatalogReliability */

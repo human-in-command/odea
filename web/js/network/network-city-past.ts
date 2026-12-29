@@ -1,7 +1,7 @@
 import { api } from '../core/core.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { contextMode } from '../core/context-filter-pure.ts';
-import { blockOf, callsOf, lastCall, pastRead } from './network-city-past-pure.ts';
+import { blockOf, callsOf, lastCall, pastRead, readStillCurrent } from './network-city-past-pure.ts';
 import type { Block } from './network-city-past-pure.ts';
 import { cacheLifetimeMinutes } from './network-signs-pure.ts';
 import { cacheWarmth } from './network-city-rise-pure.ts';
@@ -17,10 +17,11 @@ function readPast(at: number) {
   if (!read) return;
   reading = true;
   const through = mode;
+  const reach = longest;
   api('GET', `/api/v3/ui/message-history?window_h=${read.hours}&until=${new Date(read.until).toISOString()}&with_context=true`).then((r) => {
     const reply = r as Reply<'GET /api/v3/ui/message-history'>;
     failures = 0;
-    if (through === mode) blocks.set(read.start, { to: read.until, calls: callsOf(reply.context) });
+    if (readStillCurrent({ mode: through, reach }, { mode, reach: longest })) blocks.set(read.start, { to: read.until, calls: callsOf(reply.context) });
   }).catch(() => { retryAt = performance.now() + retryDelay(++failures); }).finally(() => { reading = false; });
 }
 

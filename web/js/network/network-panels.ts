@@ -23,6 +23,7 @@ import { agentColor, fmtNum } from './network-palette.ts';
 import { replayCut } from './network-timeline.ts';
 import { hibernatedBadge, showsHibernatedBadge } from '../sessions/warm-hibernate-pure.ts';
 import { showsHandingOverBadge } from '../sessions/handoff-pure.ts';
+import { sessionCacheText } from '../plans/prompt-cache-pure.ts';
 import { sessionAnswerLine } from '../sessions/session-answer-pure.ts';
 
 const NS_SVG = 'http://www.w3.org/2000/svg';
@@ -488,6 +489,7 @@ function sheetSession(s: OverviewSession, ctx: PanelsCtx) {
     (s.model || s.level || (ui && ui.level))
       ? kv(tp('net.kv_model'), modelBadge(s.model, s.effort, { requested_level: s.requested_level, level: s.level || (ui && ui.level) }))
       : (s.session_id ? kv(tp('net.kv_model'), tp('net.unknown')) : null),
+    s.is_mine ? kv(tp('cache.lbl_session'), sessionCacheText(s.cache_lifetime)) : null,
     s.handed_off ? kv(tp('net.kv_handoff'), h('span', {
       title: (s.handoff_codes || []).length
         ? tp('net.prev_sessions_tip', { codes: (s.handoff_codes || []).join(', ') }) : '',

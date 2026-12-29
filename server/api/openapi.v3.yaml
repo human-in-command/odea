@@ -23524,6 +23524,15 @@ components:
             - yes
         via:
           type: string
+    Apiv3CatalogCacheRatios:
+      type: object
+      properties:
+        read:
+          $ref: '#/components/schemas/Apiv3CatalogRatioRange'
+        write_1h:
+          $ref: '#/components/schemas/Apiv3CatalogRatioRange'
+        write_5m:
+          $ref: '#/components/schemas/Apiv3CatalogRatioRange'
     Apiv3CatalogContextWindow:
       type: object
       required:
@@ -23628,6 +23637,8 @@ components:
       required:
         - display_name
       properties:
+        cache_ratios:
+          $ref: '#/components/schemas/Apiv3CatalogCacheRatios'
         default_scope:
           type: string
         display_name:
@@ -23663,6 +23674,16 @@ components:
           type: string
         usual:
           $ref: '#/components/schemas/Apiv3CacheLifetime'
+    Apiv3CatalogRatioRange:
+      type: object
+      required:
+        - max
+        - min
+      properties:
+        max:
+          type: number
+        min:
+          type: number
     Apiv3CatalogTool:
       type: object
       required:

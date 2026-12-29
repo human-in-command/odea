@@ -56,6 +56,8 @@ import {
   reliability,
 } from '../machines/machines-pure.ts';
 import { refreshPlans } from '../plans/plans.ts';
+import { subscriptionCacheBlock } from '../plans/prompt-cache-pure.ts';
+import { providerCache } from '../core/tools.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
 import {
@@ -299,6 +301,17 @@ function accountMarks(c: SubAccount, msg: HTMLElement, onReload: () => Promise<v
     marks.supervised.on ? h('span', { class: 'cp-mark-name', text: tp('abonnements.supervised_note') }) : null);
 }
 
+function cacheSection(c: SubAccount) {
+  const cache = providerCache(c.provider);
+  const block = subscriptionCacheBlock(cache?.promptCache?.[c.type ?? ''], cache?.cacheRatios, isLocalAccount(c));
+  return h('div', { class: 'sp-dr-sec sp-dr-cache' },
+    h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.drawer_cache') })),
+    h('dl', { class: 'sp-dr-cache-rows' }, ...block.rows.flatMap((r) => [h('dt', { text: r.label }), h('dd', { text: r.text })])),
+    h('p', { class: 'sp-dr-cache-origin faint' },
+      h('span', { text: block.origin.source ? `${block.origin.text} ` : block.origin.text }),
+      block.origin.source ? h('a', { href: block.origin.source, target: '_blank', rel: 'noopener noreferrer', text: tp('cache.source') }) : null));
+}
+
 function fillingHistoryBlock(c: SubAccount, view: PanelView | null, live: ReturnType<typeof accountLiveUsage>) {
   const p = accountFilling(asLevelsView(view), c.id, c.provider);
   const u7 = live.usage7d;
@@ -459,6 +472,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
     arbitrationSelector(c, manualMsg, onReload)),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
+  cacheSection(c),
   h('div', { class: 'sp-dr-sec' },
     preferredToolSelector(c, all, manualMsg, onReload),
     all.find((x) => x.id === c.id) === c ? levelBoxes(c, view, manualMsg, onReload) : null),

@@ -40,3 +40,7 @@ export function lastCall(calls: Calls, codes: Array<string | null | undefined>, 
   }
   return last;
 }
+
+export function readStillCurrent(started: { mode: string; reach: number }, now: { mode: string; reach: number }): boolean {
+  return started.mode === now.mode && started.reach === now.reach;
+}

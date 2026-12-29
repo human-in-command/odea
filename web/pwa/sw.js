@@ -500,6 +500,7 @@ const MODULES = [
   'plans/plans-shared.ts',
   'plans/plans-tiles.ts',
   'plans/plans.ts',
+  'plans/prompt-cache-pure.ts',
   'plans/quota-forecast-pure.ts',
   'plans/ribbon-card-pure.ts',
   'plans/ribbon-quota-pure.ts',

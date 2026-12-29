@@ -36,7 +36,9 @@ func (c *ModelCatalog) ToAPIV3() apiv3.ModelCatalogResponse {
 
 	providers := make(map[string]apiv3.CatalogProvider, len(c.Providers))
 	for key, prov := range c.Providers {
-		providers[key] = projectProvider(prov)
+		out := projectProvider(prov)
+		out.CacheRatios = c.providerCacheRatios(key)
+		providers[key] = out
 	}
 
 	tools := make(map[string]apiv3.CatalogTool, len(c.Tools))

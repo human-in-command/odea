@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blockOf, callsOf, lastCall, pastRead } from '../../../web/js/network/network-city-past-pure.ts';
+import { blockOf, callsOf, lastCall, pastRead, readStillCurrent } from '../../../web/js/network/network-city-past-pure.ts';
 
 const HOUR = 3_600_000;
 const start = Date.parse('2026-12-23T12:00:00Z'), later = start + 48 * HOUR;
@@ -28,4 +28,11 @@ test('the last call of a chain, at or before the instant', () => {
   assert.equal(lastCall(calls, ['new', 'old'], start + 15 * 60_000), start + 10 * 60_000);
   assert.equal(lastCall(calls, ['new'], start), null);
   assert.equal(lastCall(callsOf(null), ['new', undefined], later), null);
+});
+
+test('a past read is stored only if the mode and the longest reach did not change while it was in flight', () => {
+  const started = { mode: 'all', reach: 60 };
+  assert.equal(readStillCurrent(started, { mode: 'all', reach: 60 }), true);
+  assert.equal(readStillCurrent(started, { mode: 'all', reach: 300 }), false, 'a longer reach grew during the read');
+  assert.equal(readStillCurrent(started, { mode: 'fils', reach: 60 }), false, 'the mode changed during the read');
 });

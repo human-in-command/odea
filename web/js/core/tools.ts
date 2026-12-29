@@ -79,6 +79,11 @@ export const TOOLS: Record<string, ToolSheet> = {};
 export const FAMILIES: Record<string, { effort_tool?: string }> = {};
 export const ICONS: Record<string, { account: string }> = {};
 const PROVIDERS: Record<string, string> = {};
+export type ProviderCache = {
+  promptCache?: Record<string, import('../../../tests/front/types/api.generated.js').Apiv3CatalogProviderCache>;
+  cacheRatios?: import('../../../tests/front/types/api.generated.js').Apiv3CatalogCacheRatios;
+};
+const PROVIDER_CACHE: Record<string, ProviderCache> = {};
 let loadedVersion: string | null = null;
 
 export function resetCatalog() {
@@ -86,6 +91,7 @@ export function resetCatalog() {
   resetEntries(FAMILIES, DEFAULT_FAMILIES);
   resetEntries(ICONS, DEFAULT_ICONS);
   resetEntries(PROVIDERS, DEFAULT_PROVIDERS);
+  for (const key of Object.keys(PROVIDER_CACHE)) delete PROVIDER_CACHE[key];
   loadedVersion = null;
 }
 
@@ -106,6 +112,10 @@ export function hydrateCatalog(catalog: import('../../../tests/front/types/api.g
       if (!spec || typeof spec !== 'object') continue;
       const name = typeof spec.display_name === 'string' ? spec.display_name.trim() : '';
       if (name) PROVIDERS[id] = name;
+      const cache: ProviderCache = {};
+      if (spec.prompt_cache) cache.promptCache = spec.prompt_cache;
+      if (spec.cache_ratios) cache.cacheRatios = spec.cache_ratios;
+      if (cache.promptCache || cache.cacheRatios) PROVIDER_CACHE[id] = cache;
     }
   }
   if (catalog.tools && typeof catalog.tools === 'object') {
@@ -147,6 +157,10 @@ export function connectableTools() {
       .filter((f) => f && (f.connectable === true || (f.connectable === undefined && f.provider)))
       .map((f) => f.name.replace(/ \(.*\)$/, '')),
   )];
+}
+
+export function providerCache(provider: string | null | undefined): ProviderCache | null {
+  return (provider && Object.hasOwn(PROVIDER_CACHE, provider) && PROVIDER_CACHE[provider]) || null;
 }
 
 export function providerName(provider: string | null | undefined): string {
