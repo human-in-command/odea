@@ -384,6 +384,12 @@ func (s *Service) resolveNamedPostRecipients(txCtx context.Context, actor domain
 				apiv3.FieldProblem{Name: "request.recipients", Problem: "must target a human when question is true"},
 			)
 		}
+		if t.sessionID == nil && !isHumanAgentType(t.agentType) {
+			t, err = bindParticipatingSessionTarget(txCtx, t, loader)
+			if err != nil {
+				return nil, nil, err
+			}
+		}
 		_, isPart, err := s.stores.ParticipantReads.FindParticipant(txCtx, th.ID, t.agentID, t.sessionID)
 		if err != nil {
 			return nil, nil, err
@@ -539,20 +545,28 @@ func (s *Service) resolveAllPostRecipients(txCtx context.Context, th domain.Thre
 	if err != nil {
 		return nil, err
 	}
+	soleSessions := soleParticipatingSessions(parts)
 	recipients := make([]resolvedTarget, 0, len(parts))
 	seen := make(map[string]struct{}, len(parts))
 	for _, p := range parts {
-		if p.AgentID == author.agentID && (p.SessionID == nil || (author.sessionID != nil && *p.SessionID == *author.sessionID)) {
+		sessionID := p.SessionID
+		if sessionID == nil && !isHumanAgentType(p.AgentType) {
+			if sole := soleSessions[p.AgentID]; sole != nil && sole.SessionID != nil {
+				sid := *sole.SessionID
+				sessionID = &sid
+			}
+		}
+		if p.AgentID == author.agentID && (sessionID == nil || (author.sessionID != nil && *sessionID == *author.sessionID)) {
 			continue
 		}
-		k := participantKey(p.AgentID, p.SessionID)
+		k := participantKey(p.AgentID, sessionID)
 		if _, dup := seen[k]; dup {
 			continue
 		}
 		seen[k] = struct{}{}
 		recipients = append(recipients, resolvedTarget{
 			agentID:   p.AgentID,
-			sessionID: p.SessionID,
+			sessionID: sessionID,
 			agentName: p.AgentName,
 			agentType: p.AgentType,
 		})

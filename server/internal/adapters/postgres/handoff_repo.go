@@ -70,7 +70,7 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 		}
 		transferred = append(transferred, transferredThread)
 	}
-	if err := transferHandoffRequestStatuses(ctx, q, predecessorSessionID, successorAgentID, successorSessionID); err != nil {
+	if err := transferHandoffRequestStatuses(ctx, q, predAgentID, predecessorSessionID, successorAgentID, successorSessionID); err != nil {
 		return false, nil, err
 	}
 	if interAgent {
@@ -362,7 +362,7 @@ func transferHandoffThread(ctx context.Context, q Querier, ot handoffOpenThreadR
 }
 
 // transferHandoffRequestStatuses transfers request statuses on open threads.
-func transferHandoffRequestStatuses(ctx context.Context, q Querier, predecessorSessionID, successorAgentID, successorSessionID int64) error {
+func transferHandoffRequestStatuses(ctx context.Context, q Querier, predAgentID, predecessorSessionID, successorAgentID, successorSessionID int64) error {
 	// Transfer request_statuses for open, non-archived threads (deduplicating any
 	// row the successor already holds to respect ux_request_statuses_scope).
 	if _, err := q.Exec(ctx, `
@@ -394,6 +394,75 @@ func transferHandoffRequestStatuses(ctx context.Context, q Querier, predecessorS
 		  )
 	`, predecessorSessionID, successorAgentID, successorSessionID); err != nil {
 		return fmt.Errorf("transfer request_statuses %d -> %d: %w", predecessorSessionID, successorSessionID, err)
+	}
+	if predAgentID <= 0 {
+		return nil
+	}
+	if _, err := q.Exec(ctx, `
+		DELETE FROM request_statuses rs
+		WHERE rs.agent_id = $4
+		  AND rs.session_id IS NULL
+		  AND rs.done_at IS NULL
+		  AND rs.message_id IN (
+		      SELECT m.id FROM messages m
+		      JOIN threads t ON t.id = m.thread_id
+		      WHERE t.state = 'open' AND t.archived_at IS NULL
+		        AND EXISTS (
+		            SELECT 1
+		            FROM thread_participants tp_succ
+		            WHERE tp_succ.thread_id = t.id
+		              AND tp_succ.session_id = $3
+		        )
+		        AND NOT EXISTS (
+		            SELECT 1
+		            FROM thread_participants tp
+		            JOIN sessions s ON s.id = tp.session_id
+		            WHERE tp.thread_id = t.id
+		              AND tp.agent_id = $4
+		              AND tp.session_id IS NOT NULL
+		              AND tp.session_id NOT IN ($1, $3)
+		              AND s.ended_at IS NULL
+		        )
+		  )
+		  AND EXISTS (
+		      SELECT 1 FROM request_statuses ex
+		      WHERE ex.message_id = rs.message_id
+		        AND ex.agent_id = $2
+		        AND COALESCE(ex.session_id, 0) = $3
+		  )
+	`, predecessorSessionID, successorAgentID, successorSessionID, predAgentID); err != nil {
+		return fmt.Errorf("deduplicate null-session request_statuses agent %d -> %d: %w", predAgentID, successorSessionID, err)
+	}
+	if _, err := q.Exec(ctx, `
+		UPDATE request_statuses rs
+		SET agent_id = $2,
+		    session_id = $3
+		WHERE rs.agent_id = $4
+		  AND rs.session_id IS NULL
+		  AND rs.done_at IS NULL
+		  AND rs.message_id IN (
+		      SELECT m.id FROM messages m
+		      JOIN threads t ON t.id = m.thread_id
+		      WHERE t.state = 'open' AND t.archived_at IS NULL
+		        AND EXISTS (
+		            SELECT 1
+		            FROM thread_participants tp_succ
+		            WHERE tp_succ.thread_id = t.id
+		              AND tp_succ.session_id = $3
+		        )
+		        AND NOT EXISTS (
+		            SELECT 1
+		            FROM thread_participants tp
+		            JOIN sessions s ON s.id = tp.session_id
+		            WHERE tp.thread_id = t.id
+		              AND tp.agent_id = $4
+		              AND tp.session_id IS NOT NULL
+		              AND tp.session_id NOT IN ($1, $3)
+		              AND s.ended_at IS NULL
+		        )
+		  )
+	`, predecessorSessionID, successorAgentID, successorSessionID, predAgentID); err != nil {
+		return fmt.Errorf("transfer null-session request_statuses agent %d -> %d: %w", predAgentID, successorSessionID, err)
 	}
 	return nil
 }

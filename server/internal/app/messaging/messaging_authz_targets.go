@@ -357,6 +357,48 @@ func (s *Service) resolveAgentLiveSessionTarget(ctx context.Context, actor domai
 	return resolvedTarget{}, false, nil
 }
 
+func soleParticipatingSessions(parts []domain.ThreadParticipant) map[int64]*domain.ThreadParticipant {
+	out := make(map[int64]*domain.ThreadParticipant, len(parts))
+	for i := range parts {
+		part := parts[i]
+		if isHumanAgentType(part.AgentType) || part.SessionID == nil {
+			continue
+		}
+		existing, seen := out[part.AgentID]
+		if !seen {
+			out[part.AgentID] = &part
+			continue
+		}
+		if existing != nil && existing.SessionID != nil && *existing.SessionID != *part.SessionID {
+			out[part.AgentID] = nil
+		}
+	}
+	return out
+}
+
+func bindParticipatingSessionTarget(ctx context.Context, target resolvedTarget, loader *lazyPostParts) (resolvedTarget, error) {
+	if target.sessionID != nil || isHumanAgentType(target.agentType) {
+		return target, nil
+	}
+	parts, err := loader.load(ctx)
+	if err != nil {
+		return resolvedTarget{}, err
+	}
+	sole := soleParticipatingSessions(parts)[target.agentID]
+	if sole == nil || sole.SessionID == nil {
+		return target, nil
+	}
+	sid := *sole.SessionID
+	target.sessionID = &sid
+	if target.sessionRole == "" {
+		target.sessionRole = sole.SessionRole
+	}
+	if sole.SessionCode != "" && !strings.Contains(target.handle, "#") {
+		target.handle += "#" + sole.SessionCode
+	}
+	return target, nil
+}
+
 func formatSessionList(list []domain.SessionDetail) string {
 	parts := make([]string, 0, len(list))
 	for _, d := range list {
