@@ -140,7 +140,7 @@ export const TEXTS: Record<string, string> = {
   'frise.hist_invite_title': 'Invitation de {agent}',
   'frise.hist_gateway_title': 'Passerelle « {name} »',
   'frise.hist_alert_title': 'Fiche de {repo}',
-  'frise.hist_deck_round': 'Tour {n}',
+  'frise.hist_deck_round': 'Version {n}',
   'frise.hist_deck_blocks': '{decided}/{total} panneaux tranchés',
   'frise.hist_invite_thread': 'Autorisé dans ce fil',
   'frise.hist_invite_team': 'Prêté à l’équipe',

@@ -74,7 +74,7 @@ test('createDeckCardHead renders null for 0 actions, direct button for 1 action,
     assert.equal(archV2Actions.querySelector('.trv-menu3'), null);
     const directHist = archV2Actions.querySelector('[data-f="x11-history"]');
     assert.ok(directHist && directHist.classList.contains('trv-menu3-direct'));
-    assert.equal(directHist.getAttribute('aria-label'), 'History (version 2)');
+    assert.equal(directHist.getAttribute('aria-label'), 'History');
 
     const v2Actions = head.blockActions({ id: 12, type: 'text', content: 'Panel v2', version: 2, open_proposals: [] });
     assert.ok(v2Actions);

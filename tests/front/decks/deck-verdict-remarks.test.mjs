@@ -497,7 +497,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
       previousVerdictAndDiff: () => null,
-      versionsButton: () => null,
       blockActions: () => null,
       openPassageDiscussion: () => {},
       choose: () => {},
@@ -792,7 +791,6 @@ test('each further content has its own comment button, and what is written on it
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
       previousVerdictAndDiff: () => null,
-      versionsButton: () => null,
       blockActions: () => {
         const actions = globalThis.document.createElement('span');
         actions.className = 'trv-gb';

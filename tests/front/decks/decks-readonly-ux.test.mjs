@@ -332,7 +332,6 @@ test('deck and document screens wire reopen banner, read-only footer, and modal 
       isNatureReading: () => false,
       pill: () => globalThis.document.createElement('span'),
       previousVerdictAndDiff: () => null,
-      versionsButton: () => null,
       blockActions: () => null,
       openPassageDiscussion: () => {},
       choose: () => {},

@@ -195,14 +195,14 @@ test('stackBottom: all decided, or what remains and what was set aside for later
   assert.deepEqual(T.stackBottom(tout, new Set()), { title: 'Tout est tranché.', subtitle: '2 panneaux tranchés sur 2.', later: [] });
   const reste = [piece(1, { status: 'kept' }), piece(2), texte(4, 'avis'), piece(5, { archived: true })];
   const f = T.stackBottom(reste, new Set([2, 1]));
-  assert.equal(f.title, 'Fin de la pile.');
+  assert.equal(f.title, 'Fin du document.');
   assert.equal(f.subtitle, '1 panneau tranché sur 3 · 2 à voir.');
   assert.deepEqual(f.later.map((b) => b.id), [2]);
   const remarksOnly = [
     piece(1, { remarks: [{ author: { agent_type: 'human' } }] }),
     piece(2, { remarks: [{ author: { agent_type: 'human' } }] }),
   ];
-  assert.deepEqual(T.stackBottom(remarksOnly, new Set()), { title: 'Fin de la pile.', subtitle: '0 panneau tranché sur 2.', later: [] });
+  assert.deepEqual(T.stackBottom(remarksOnly, new Set()), { title: 'Fin du document.', subtitle: '0 panneau tranché sur 2.', later: [] });
 });
 
 test('real headers (a real document): neither in summary, nor in filters, nor in Captures only', () => {
@@ -297,7 +297,7 @@ test('a panel without choices: shown, but neither to_review, nor counted, nor si
   assert.equal(T.blockSign(blocs[0]), null);
   assert.equal(T.blockSign(blocs[3]), null);
   assert.deepEqual(T.doneForm({ nature: 'decide' }, [blocs[0], blocs[1]]), { shape: 'grand', remaining: 0 });
-  assert.deepEqual(T.stackBottom([sansChoix(1)], new Set([1])), { title: 'Fin de la pile.', subtitle: '', later: [] });
+  assert.deepEqual(T.stackBottom([sansChoix(1)], new Set([1])), { title: 'Fin du document.', subtitle: '', later: [] });
 });
 
 test('panel choices: its own only; no decision shortcut without choices', () => {

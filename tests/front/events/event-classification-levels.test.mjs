@@ -23,7 +23,7 @@ test('Level 1 (action) — files added, deck opened, document deposited, new ver
 
   const v = classifyEvent(sys('document', { actor: { name: 'agora-gemini@host' }, title: 'Plan', version: 2 }));
   assert.equal(v.niveau, 'action');
-  assert.match(v.action, /v2/);
+  assert.match(v.action, /version 2/);
 });
 
 test('Level 2 (alert) — credit exhausted, launch/end failure, cold close, expired invite', () => {

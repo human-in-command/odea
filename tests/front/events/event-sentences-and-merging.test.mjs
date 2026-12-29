@@ -445,7 +445,7 @@ cas('merging a page mixes events and normal messages', () => {
 cas('a document update states the version, like the server', () => {
   const d = { actor: { name: 'nexus@host' }, title: 'Plan', document_id: 12, version: 3,
     updates: 1, last_at: '2026-10-30T10:00:00Z' };
-  assert.equal(phrase('document', d), 'Nexus a mis à jour « Plan » (v3)');
+  assert.equal(phrase('document', d), 'Nexus a mis à jour « Plan » (version 3)');
   assert.equal(phrase('document', { actor: { name: 'nexus@host' }, title: 'Plan' }),
     'Nexus a déposé le document « Plan »');
 });

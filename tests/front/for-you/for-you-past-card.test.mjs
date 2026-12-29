@@ -75,7 +75,7 @@ test('pastCard renders settled questions and all non-question history entry kind
       all_spaces: false,
       spaces: null,
     });
-    assert.ok(deckCard.textContent.includes('Round 2'));
+    assert.ok(deckCard.textContent.includes('Version 2'));
     assert.ok(deckCard.textContent.includes('4/4 panels decided'));
     assert.ok(deckCard.querySelector('.pt-fr-deck-meta'), 'past deck renders compact meta line instead of table');
     assert.equal(deckCard.querySelector('.pt-fr-facts'), null);

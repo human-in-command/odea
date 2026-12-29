@@ -88,14 +88,14 @@ export function mountWork(hostName: HTMLElement, { tid, docId, thread, retour: l
     state, stack: dom.stack, openSheet, actionsM: dom.actionsM, selBar: dom.selBar, selQ: dom.selQ, bModal: dom.bModal, block, visible, tid, content, fullScreen: (b) => fullScreen(b), renders, blockBody: (...a) => blockBody(...a), passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision: (...a) => decision(...a), panelOf,
   });
   bindSelectionBar(dom, state, { showBar, commentPassage });
-  const { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer, fullScreen } = createDeckCardHead({
+  const { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen } = createDeckCardHead({
     boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark, drawTable: (...a) => drawTable(...a),
   });
   const { drawTable } = createDeckTable({
     state, brs, choose: (...a) => choose(...a), decide: (...a) => decide(...a), decideMany: (...a) => decideMany(...a), openBlockModal, readOnlyReasonFor, propositionsMark,
   });
   const { blockBody, card, note, decision } = createDeckCard({
-    sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose: (...a) => choose(...a), brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center: dom.center, openSheet, focusInput: () => focusInput(), decide: (...a) => decide(...a),
+    sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose: (...a) => choose(...a), brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center: dom.center, openSheet, focusInput: () => focusInput(), decide: (...a) => decide(...a),
   });
   function openInlineField(id: number) {
     openFieldOf(state, brs, id);

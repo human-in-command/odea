@@ -16,7 +16,7 @@ export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
-export type DeckCardArgs = Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'versionsButton' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide'>;
+export type DeckCardArgs = Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide'>;
 export type DeckCardCtx = DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock, name?: string | null) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
    part: (b: DeckBlock, rank: import('./decks-fields-pure.ts').PartRank) => ReturnType<typeof partOf>,
    underRemarks: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof underRemarksOf>,
@@ -51,7 +51,7 @@ function blockTagOf(ctx: DeckCardCtx, b: DeckBlock) {
 }
 
 function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
-  const { state, isNatureReading, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, blockBody, part, underRemarks, note, inputUnderCard, decision, remarkButton } = ctx;
+  const { state, isNatureReading, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, blockBody, part, underRemarks, note, inputUnderCard, decision, remarkButton } = ctx;
   const tileMode = asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
   const decided = b.status && b.status !== 'to_review';
   const undecided = !blockChoices(b).length;
@@ -78,7 +78,7 @@ function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
       underRemarks(b),
       inputUnderCard(b),
       h('div', { class: 'trv-meta trv-tile-meta' },
-        h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)} · `, versionsButton(b),
+        h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)}`,
           b.archived ? ` · ${tp('core.palier_archive')}` : ''),
         actions),
     ].filter(Boolean));
@@ -89,7 +89,7 @@ function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
       b.type === 'attachment' && b.caption ? h('div', { class: 'trv-leg' }, renderInline(b.caption)) : null,
       underRemarks(b),
       ...(b.contents || []).map((c, i, all) => part(c, partRank(all, i))),
-      h('div', { class: 'trv-meta' }, h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)} · `, versionsButton(b),
+      h('div', { class: 'trv-meta' }, h('span', {}, `${authorName(b.author)} · ${when(b.modified_at || b.created_at)}`,
         b.archived ? ` · ${tp('core.palier_archive')}` : ''), actions),
       note(b), undecided ? null : decision(b), inputUnderCard(b),
     ].filter(Boolean));
@@ -321,9 +321,9 @@ function decisionOf(ctx: DeckCardCtx, b: DeckBlock, comment: boolean = true, nam
 }
 
 export function createDeckCard({
-  sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide,
+  sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide,
 }: DeckCardArgs) {
-  const ctx = ({ sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, versionsButton, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide } as DeckCardCtx);
+  const ctx = ({ sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide } as DeckCardCtx);
   const blockBody: DeckDeps['blockBody'] = (b) => blockBodyOf(ctx, b);
   const blockTag: DeckCardCtx['blockTag'] = (b) => blockTagOf(ctx, b);
   const card: Forwarded = (b, asTile) => cardOf(ctx, b, asTile);

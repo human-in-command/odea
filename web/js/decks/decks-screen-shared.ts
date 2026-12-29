@@ -154,7 +154,6 @@ export type DeckDeps = {
   textModel: (body: Element) => RenderedText & { nodes: Text[] };
   togglePin: () => unknown;
   updateHelp: () => void;
-  versionsButton: (b: DeckBlock) => Node;
   mediaViewer: (b: DeckBlock) => Record<string, unknown>;
   content: (b: DeckBlock, size: 'm' | 'l', write?: DeckDeps['renderedText']) => HTMLElement;
   fullScreen: (b: DeckBlock) => void;

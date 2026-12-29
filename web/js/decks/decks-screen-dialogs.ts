@@ -228,7 +228,7 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
       const showCurrent = (b: ScreenBlock) => {
         const takeBack = h('button', { class: 'btn small', type: 'button', text: tp('te.reset_current') });
         takeBack.addEventListener('click', () => { input.value = textToCorrect(b); input.focus(); });
-        clear(current).append(h('div', { class: 'trv-fen-current-h' }, h('span', { text: tp('te.current_text_v', { v: b.version }) }), takeBack),
+        clear(current).append(h('div', { class: 'trv-fen-current-h' }, h('span', { text: tp('te.current_text_v') }), takeBack),
           h('pre', { class: 'trv-fen-pre', text: textToCorrect(b) || tp('te.empty_paren') }));
         current.hidden = false;
       };
@@ -240,7 +240,7 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
           const after = r && 'block' in r ? screenBlock(r.block) : null;
           if (after) state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), after));
           closeWindow();
-          const v = after ? tp('te.block_now_v', { id, v: after.version }) : '';
+          const v = after ? tp('te.block_now_v', { id }) : '';
           doSignal(tp('te.edit_applied', { v }) + (r && r.woken ? ` ${tp('te.notified', { qui: author || tp('te.block_author_cap') })}` : ''), 'ok');
           draw(true);
           read();
@@ -253,7 +253,7 @@ function createCorrectDialog({ state, tid, block, words, canCorrect, draw, read,
             state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), p.bloc));
             draw();
             showCurrent(p.bloc);
-            return tp('te.edit_conflict', { qui: nameIt(p.bloc.modified_by) || tp('trv.someone_cap'), v: p.version });
+            return tp('te.edit_conflict', { qui: nameIt(p.bloc.modified_by) || tp('trv.someone_cap') });
           }
           if (archivedDocumentMessage(e)) read();
           return proposalRefusal(e, words());
@@ -308,7 +308,7 @@ function createProposalDialogs({ state, tid, canWrite, block, words, draw, read,
         else if (x) state.blocks = replaceBlock(state.blocks, { ...x, open_proposals: openOnesOf(x).filter((n: number) => n !== p.id) });
         closeWindow();
         const what = action === 'accept'
-          ? tp('te.prop_accepted_msg', { pid: p.id, v: accepted ? tp('te.block_now_v', { id, v: accepted.version }) : '' })
+          ? tp('te.prop_accepted_msg', { pid: p.id, v: accepted ? tp('te.block_now_v', { id }) : '' })
           : tp('te.prop_refused_msg', { pid: p.id });
         doSignal(what + (rep && rep.woken ? ` ${tp('te.notified', { qui: author[0].toUpperCase() + author.slice(1) })}` : ''), 'ok');
         draw(true);

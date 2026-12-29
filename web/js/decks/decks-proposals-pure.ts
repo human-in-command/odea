@@ -225,7 +225,7 @@ export function staleNotice(
   p: { stale?: boolean, base_version?: number, block_version?: number } | null | undefined,
 ): string | null {
   if (!p || !p.stale) return null;
-  return tp('trv.prop_stale', { base: p.base_version, cur: p.block_version });
+  return tp('trv.prop_stale');
 }
 
 

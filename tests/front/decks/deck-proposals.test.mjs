@@ -98,7 +98,7 @@ test('a read proposal: what it proposes, stated plainly', () => {
   assert.equal(T.proposalTitle({ ...p, operation: 'archive' }, nommer), 'Nexus propose d’archiver ce panneau');
   assert.equal(T.proposalTitle({ ...p, author: null }, nommer), 'Quelqu’un propose une modification');
   assert.equal(T.staleNotice(p), null);
-  assert.match(T.staleNotice({ ...p, stale: true, block_version: 5 }), /version 3.*version 5/);
+  assert.match(T.staleNotice({ ...p, stale: true, block_version: 5 }), /texte antérieur du panneau/);
   assert.equal(T.decidableItem(p), true);
   assert.equal(T.decidableItem({ ...p, state: 'accepted' }), false);
 });

@@ -25,7 +25,7 @@ export type Routes = import('../../../tests/front/types/api.generated.js').Route
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
 export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable'>;
-export type DeckCardHeadCtx = DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'versionsButton' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> };
+export type DeckCardHeadCtx = DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> };
 
 // Preserve scroll position on the active reading marker across redraws.
 const MARKERS_SEL = '.trv-bl[data-bloc], .trv-card[data-bloc], .trv-part[data-bloc], .trv-trow[data-bloc], mark.trv-pas[data-p], '
@@ -110,7 +110,7 @@ function drawCenterOf(ctx: DeckCardHeadCtx, v: DeckView) {
 }
 
 function headerOf(ctx: DeckCardHeadCtx, b: DeckBlock, s: DeckSection | null = null) {
-  const { state, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, chooseHeader, sectionBody, blockActions, versionsButton } = ctx;
+  const { state, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, chooseHeader, sectionBody, blockActions } = ctx;
   const n = (b.remarks || []).length;
   const roReason = readOnlyReasonFor(b);
   const rqState = blockCommentButtonState({ readOnlyReason: roReason || undefined, remarkCount: n });
@@ -133,7 +133,7 @@ function headerOf(ctx: DeckCardHeadCtx, b: DeckBlock, s: DeckSection | null = nu
   section ? sectionBody(b) : renderedText(b.id, b.content, 'msg-body trv-md'),
   h('div', { class: 'trv-header-footer' },
     h('div', { class: 'trv-meta' }, [section ? (count !== null ? `${tn('docs.blocks', count)} · ` : 'section · ') : null,
-      `#${b.id} · ${authorName(b.author)} · `, versionsButton(b), b.archived ? tp('te.archived_suffix') : null]),
+      `#${b.id} · ${authorName(b.author)}`, b.archived ? tp('te.archived_suffix') : null]),
     h('div', { class: 'trv-header-g' }, blockActions(b), rq)));
   el.addEventListener('click', (ev: MouseEvent) => {
     if ((ev.target as Element).closest('button, a')) return;
@@ -183,7 +183,7 @@ function blockMenuButtonOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
   if (!actions.length) return null;
   const defs = {
     full: { key: 'full', icon: 'agrandir', label: tp('te.full_screen'), run: () => fullScreenOf(ctx, b) },
-    history: { key: 'history', icon: 'doc', label: tp('te.history_ver', { v: b.version || 1 }),
+    history: { key: 'history', icon: 'doc', label: tp('te.history_ver'),
       run: () => historyDialog(b.id) },
   };
   if (actions.length === 1) {
@@ -260,10 +260,6 @@ function previousVerdictAndDiffOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
     }
   }
   return nodes.length ? h('div', { class: 'trv-ver-banner' }, ...nodes) : null;
-}
-
-function versionsButtonOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
-  return h('span', { text: `version ${b.version}` });
 }
 
 function historyDialogOf(ctx: DeckCardHeadCtx, id: number) {
@@ -360,15 +356,14 @@ export function createDeckCardHead({
   const blockMenuButton: DeckCardHeadCtx['blockMenuButton'] = (b) => blockMenuButtonOf(ctx, b);
   const propositionsMark: DeckDeps['propositionsMark'] = (b) => propositionsMarkOf(ctx, b);
   const previousVerdictAndDiff: DeckDeps['previousVerdictAndDiff'] = (b) => previousVerdictAndDiffOf(ctx, b);
-  const versionsButton: DeckDeps['versionsButton'] = (b) => versionsButtonOf(ctx, b);
   const historyDialog: DeckDeps['historyDialog'] = (id) => historyDialogOf(ctx, id);
   const mediaViewer: DeckDeps['mediaViewer'] = (b) => mediaViewerOf(ctx, b);
   const fullScreen: DeckDeps['fullScreen'] = (b) => fullScreenOf(ctx, b);
-  Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer, fullScreen });
+  Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, propositionsMark, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen });
 
 
 
 
 
-  return { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, versionsButton, historyDialog, mediaViewer, fullScreen };
+  return { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen };
 }
