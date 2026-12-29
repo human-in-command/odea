@@ -124,20 +124,23 @@ func normalizeStatusFlag(raw string) string {
 	}
 }
 
-func (g *Operations) resolveRepo(target string) (*apiv3.ProjectView, *orderedMap[json.RawMessage], any, error) {
-	var raw any
-	var err error
+func (g *Operations) projectReply(method, path string, body any) (json.RawMessage, error) {
+	_, answer, err := answeredRuntime[struct{}](g, method, path, body)
+	return answer, err
+}
+
+func (g *Operations) resolveRepo(target string) (*apiv3.ProjectView, *orderedMap[json.RawMessage], json.RawMessage, error) {
+	path := "/api/v3/projects/by-name?name=" + url.QueryEscape(target)
 	if _, convErr := strconv.Atoi(target); convErr == nil {
-		raw, err = g.getRuntime("/api/v3/projects/"+target, nil)
-	} else {
-		raw, err = g.getRuntime("/api/v3/projects/by-name?name="+url.QueryEscape(target), nil)
+		path = "/api/v3/projects/" + target
 	}
+	raw, err := g.projectReply("GET", path, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	var item apiv3.ProjectView
-	decodeProjectReply(rawBytesOf(raw), &item)
-	return &item, extractProjectSheetRaw(rawBytesOf(raw)), raw, nil
+	decodeProjectReply(raw, &item)
+	return &item, extractProjectSheetRaw(raw), raw, nil
 }
 
 func derefStr(p *string) string {
@@ -203,13 +206,13 @@ func (g *Operations) reposList(query, status string) (Output, error) {
 	if st := normalizeStatusFlag(status); st != "" {
 		params = append(params, Param{"status", st})
 	}
-	raw, err := g.getRuntime("/api/v3/projects"+Q(params...), nil)
+	raw, err := g.projectReply("GET", "/api/v3/projects"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
 	var resp apiv3.ProjectListResponse
-	decodeProjectReply(rawBytesOf(raw), &resp)
-	rawItems := rawArrayObjects(rawBytesOf(raw), "items")
+	decodeProjectReply(raw, &resp)
+	rawItems := rawArrayObjects(raw, "items")
 	var lines []string
 	for i, repo := range resp.Items {
 		line := "#" + strconv.FormatInt(repo.ID, 10) + " " + repo.DisplayName
@@ -367,7 +370,7 @@ func (g *Operations) reposShow(target string) (Output, error) {
 	if repo.CanonicalKey != "" {
 		lines = append(lines, "key: "+repo.CanonicalKey)
 	}
-	if rawHasNonNullField(rawBytesOf(raw), "client_zdr") {
+	if rawHasNonNullField(raw, "client_zdr") {
 		if repo.ClientZDR {
 			lines = append(lines, "client_zdr: true")
 		} else {
@@ -382,7 +385,7 @@ func (g *Operations) reposShow(target string) (Output, error) {
 		lines = append(lines, markLine)
 	}
 	lines = appendRepoSheetLines(lines, repo.Sheet)
-	lines = appendRepoMetaLines(lines, repo, rawArrayFieldFlags(rawBytesOf(raw), "presences", "machine_online"))
+	lines = appendRepoMetaLines(lines, repo, rawArrayFieldFlags(raw, "presences", "machine_online"))
 	t := prependConfidentialityNotice(attached(lines), repo.ConfidentialityNotice)
 	return Output{Text: t, Raw: raw}, nil
 }
@@ -430,7 +433,7 @@ func (b *orderedSheetBody) MarshalJSON() ([]byte, error) {
 		buf.Write(b.vals[k])
 	}
 	buf.WriteByte('}')
-	return buf.Bytes(), nil
+	return asShown(buf.Bytes()), nil
 }
 
 func stringListFromAny(v any) []string {

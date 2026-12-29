@@ -63,6 +63,7 @@ func TestMeWithoutMetric(t *testing.T) {
 		return object(t, `{"metrics": null}`), nil
 	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
 		Source: "ascendance", Detail: "process claude-code 1000"}, nil)
+	g.raw = rawOf(g.call)
 	s, err := g.self(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -86,6 +87,7 @@ func TestMeLaunched(t *testing.T) {
 		   "depuis_s": 30, "declared": false, "activite_s": null}]}`), nil
 	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "claude-code",
 		Source: "ascendance", Detail: "process claude-code 1000"}, nil)
+	g.raw = rawOf(g.call)
 	s, err := g.self(A{}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -125,6 +127,7 @@ func TestTimingMeasure(t *testing.T) {
 		return object(t, `{"metrics": null}`), nil
 	})
 	g := NewOnes(blocked, &local.Identification{SessionID: 61}, nil)
+	g.raw = rawOf(g.call)
 	m, _, err := g.selfOf()
 	if err != errMeasureTimeout || m != nil {
 		t.Fatalf("soiDe : (%v, %v), veut (nil, errMesureDelai)", m, err)
@@ -253,6 +256,7 @@ func TestMeLocalMetricOnFirstTurnAndFirstPollWait(t *testing.T) {
 	gCap := NewOnes(v3fake.Call(t, func(meth, path string, body any) (any, error) {
 		return object(t, `{"metrics": null, "capabilities": {"odea/session.context.read": {"state": "yes"}}}`), nil
 	}), &local.Identification{SessionID: 61, Code: "ralab", AgentType: "zcode", Source: "variable", Detail: "ODEA_SESSION_ID"}, nil)
+	gCap.raw = rawOf(gCap.call)
 	sCap, err := gCap.self(A{}, nil)
 	if err != nil {
 		t.Fatal(err)

@@ -39,24 +39,6 @@ func decodeMessagingReply[T any](r any) (T, any, error) {
 	return out, r, nil
 }
 
-func getMessagingTyped[T any](g *Operations, path string) (T, any, error) {
-	var zero T
-	r, err := g.call("GET", path, nil)
-	if err != nil {
-		return zero, nil, err
-	}
-	return decodeMessagingReply[T](r)
-}
-
-func sendingMessagingTyped[T any](g *Operations, method, path string, body any) (T, any, error) {
-	var zero T
-	r, err := g.callTyped(method, path, body)
-	if err != nil {
-		return zero, nil, err
-	}
-	return decodeMessagingReply[T](r)
-}
-
 var (
 	msgRawMessageType       = reflect.TypeOf(json.RawMessage(nil))
 	messageAuthorType       = reflect.TypeOf((*apiv3.MessageAuthor)(nil)).Elem()

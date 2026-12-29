@@ -37,12 +37,12 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 			Machine:     a.String("machine"),
 			Status:      normalizeStatusFlag(a.String("status")),
 		}
-		rawCreated, err := g.sendRuntime("POST", "/api/v3/projects", createBody, nil)
+		rawCreated, err := g.projectReply("POST", "/api/v3/projects", createBody)
 		if err != nil {
 			return Output{}, err
 		}
 		var created apiv3.ProjectView
-		decodeProjectReply(rawBytesOf(rawCreated), &created)
+		decodeProjectReply(rawCreated, &created)
 		return g.putSheet(&created, body)
 	}
 	body, err := sheetWriteBodyForDescribe(a, text, repo, sheetRaw, "")
@@ -73,12 +73,12 @@ func sheetWriteBodyForDescribe(a A, text *string, existing *apiv3.ProjectView, e
 
 // putSheet writes a sheet and returns the standard success line.
 func (g *Operations) putSheet(repo *apiv3.ProjectView, body *orderedSheetBody) (Output, error) {
-	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
+	raw, err := g.projectReply("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body)
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	return Output{
 		Text: fmt.Sprintf("ok project #%d %s · v%d", r.ID, r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
@@ -97,12 +97,12 @@ func (g *Operations) reposEdit(target string, a A, text *string) (Output, error)
 	if v := strings.TrimSpace(a.String("name")); v != "" {
 		body.set("display_name", v)
 	}
-	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
+	raw, err := g.projectReply("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body)
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	return Output{
 		Text: fmt.Sprintf("ok project #%d %s · v%d", r.ID, r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
@@ -118,12 +118,12 @@ func (g *Operations) reposCheck(target string, a A, text *string) (Output, error
 	if err != nil {
 		return Output{}, err
 	}
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet/check", body, nil)
+	raw, err := g.projectReply("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet/check", body)
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.CheckSheetResponse
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	if r.OK {
 		return Output{Text: "ok pre-flight passed (0 issues)", Raw: raw}, nil
 	}
@@ -139,12 +139,12 @@ func (g *Operations) reposVerify(target string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/verify", struct{}{}, nil)
+	raw, err := g.projectReply("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/verify", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	return Output{
 		Text: fmt.Sprintf("ok verified %s (v%d)", r.DisplayName, r.CurrentVersion),
 		Raw:  raw,
@@ -164,14 +164,14 @@ func (g *Operations) reposDispute(target string, a A, text *string) (Output, err
 	if err != nil {
 		return Output{}, err
 	}
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/dispute", struct {
+	raw, err := g.projectReply("POST", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/dispute", struct {
 		Reason string `json:"reason"`
-	}{Reason: reason}, nil)
+	}{Reason: reason})
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.ProjectView
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	return Output{
 		Text: fmt.Sprintf("ok disputed #%d %s: %s", r.ID, r.DisplayName, reason),
 		Raw:  raw,
@@ -196,12 +196,12 @@ func (g *Operations) reposSame(target string) (Output, error) {
 		FirstRepositoryID  int64 `json:"first_repository_id"`
 		SecondRepositoryID int64 `json:"second_repository_id"`
 	}{FirstRepositoryID: first.ID, SecondRepositoryID: second.ID}
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/same", body, nil)
+	raw, err := g.projectReply("POST", "/api/v3/projects/same", body)
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.DeclareSameResponse
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	keptID, keptName := "", ""
 	if r.Kept.ID > 0 {
 		keptID = strconv.FormatInt(r.Kept.ID, 10)
@@ -221,12 +221,12 @@ func (g *Operations) reposUnmerge(target string) (Output, error) {
 		return Output{}, usage("unmerge requires the numeric id of the absorbed project",
 			"odea projects unmerge <id>")
 	}
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{}, nil)
+	raw, err := g.projectReply("POST", "/api/v3/projects/"+id+"/unmerge", struct{}{})
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.UnmergeResponse
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	return Output{
 		Text: fmt.Sprintf("ok unmerged #%s %s", id, r.Restored.DisplayName),
 		Raw:  raw,
@@ -245,8 +245,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 	}
 	machineName := strings.TrimSpace(a.String("machine"))
 	if machineName == "" {
-		var me apiv3.CallerMeResponse
-		if _, err := g.getRuntime("/api/v3/me", &me); err == nil {
+		if me, _, err := answeredRuntime[apiv3.CallerMeResponse](g, "GET", "/api/v3/me", nil); err == nil {
 			machineName = me.Machine
 		}
 	}
@@ -259,7 +258,7 @@ func (g *Operations) reposPresence(target string, a A) (Output, error) {
 		Role      string `json:"role"`
 		Confirmed bool   `json:"confirmed,omitempty"`
 	}{Path: pathVal, Role: strings.TrimSpace(a.String("role")), Confirmed: a.Bool("confirm")}
-	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/presences/"+url.PathEscape(machineName), body, nil)
+	raw, err := g.projectReply("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/presences/"+url.PathEscape(machineName), body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -290,12 +289,12 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 		Machine: machineName,
 		Name:    nameVal,
 	}
-	raw, err := g.sendRuntime("POST", "/api/v3/projects/propose", body, nil)
+	raw, err := g.projectReply("POST", "/api/v3/projects/propose", body)
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.ProposeRepositoryResponse
-	decodeProjectReply(rawBytesOf(raw), &r)
+	decodeProjectReply(raw, &r)
 	displayPath := cmp.Or(r.Path, pathVal)
 	displayMachine := cmp.Or(r.Machine, machineName)
 	where := ""
@@ -319,13 +318,13 @@ func (g *Operations) whoHandles(a A, _ *string) (Output, error) {
 	if topic == "" {
 		return Output{}, usage("topic is missing", "odea who-handles <topic>")
 	}
-	raw, err := g.getRuntime("/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), nil)
+	raw, err := g.projectReply("GET", "/api/v3/projects/who-handles?topic="+url.QueryEscape(topic), nil)
 	if err != nil {
 		return Output{}, err
 	}
 	var r apiv3.WhoHandlesResponse
-	decodeProjectReply(rawBytesOf(raw), &r)
-	rawResults := rawArrayObjects(rawBytesOf(raw), "results")
+	decodeProjectReply(raw, &r)
+	rawResults := rawArrayObjects(raw, "results")
 	var lines []string
 	for i, hit := range r.Results {
 		line := "[" + hit.MatchKind + "] " + hit.DisplayName

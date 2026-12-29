@@ -2,6 +2,7 @@ package operations
 
 import (
 	"odea/connector/internal/grammar"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -67,6 +68,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 			gotPath = path
 			return payload, nil
 		}, &local.Identification{SessionID: 1}, nil)
+		g.raw = rawOf(g.call)
 
 		out, err := g.pulse(A{"project": grammar.Str("odea"), "all": grammar.Bool(true)}, nil)
 		if err != nil {
@@ -85,7 +87,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 		if out.Text != want {
 			t.Errorf("pulse tree output:\ngot:\n%s\n\nwant:\n%s", out.Text, want)
 		}
-		if out.Raw != payload {
+		if want := asBody(out.Raw); !reflect.DeepEqual(want, asBody(payload)) {
 			t.Errorf("expected raw payload to be preserved for --json")
 		}
 	})
@@ -94,6 +96,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 		g := NewOnes(func(method, path string, body any) (any, error) {
 			return v3fake.PulseTrees(), nil
 		}, &local.Identification{SessionID: 1}, nil)
+		g.raw = rawOf(g.call)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -126,6 +129,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 		g := NewOnes(func(method, path string, body any) (any, error) {
 			return payload, nil
 		}, &local.Identification{SessionID: 1}, nil)
+		g.raw = rawOf(g.call)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -138,7 +142,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 		if out.Text != want {
 			t.Errorf("got:\n%s\n\nwant:\n%s", out.Text, want)
 		}
-		if out.Raw != payload {
+		if want := asBody(out.Raw); !reflect.DeepEqual(want, asBody(payload)) {
 			t.Errorf("expected raw payload preserved for --json")
 		}
 	})
@@ -153,6 +157,7 @@ func TestPulseTreeFormattingAndFlags(t *testing.T) {
 		g := NewOnes(func(method, path string, body any) (any, error) {
 			return payload, nil
 		}, &local.Identification{SessionID: 1}, nil)
+		g.raw = rawOf(g.call)
 		out, err := g.pulse(A{}, nil)
 		if err != nil {
 			t.Fatal(err)

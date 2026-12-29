@@ -9,7 +9,6 @@
 package operations
 
 import (
-	"encoding/json"
 	"fmt"
 	"net/url"
 	"reflect"
@@ -22,7 +21,6 @@ import (
 	"odea/connector/internal/delivery"
 
 	"odea/connector/internal/api"
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -373,23 +371,6 @@ func fileLines(m apiv3.MessagePageItem) []string {
 		out = append(out, "File \""+OneLine(f.Name, 120)+"\" (#"+n+") — to read it: odea file "+tid+" "+n)
 	}
 	return out
-}
-
-// callTyped encodes a typed request struct into the *pyjson.Object boundary
-// expected by v3fake and untouched callers, then invokes g.call.
-func (g *Operations) callTyped(method, path string, body any) (any, error) {
-	if body == nil {
-		return g.call(method, path, nil)
-	}
-	b, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	v, err := pyjson.Load(b)
-	if err != nil {
-		return nil, err
-	}
-	return g.call(method, path, v)
 }
 
 // SplitLines follows `str.splitlines()`.

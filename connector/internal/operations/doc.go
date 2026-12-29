@@ -80,13 +80,6 @@ func int64Arg(v any) (int64, bool) {
 
 func stringArgs(a A) []string { return stringSliceArg(a.Any("args")) }
 
-func rawOrEmpty(r any) any {
-	if r == nil {
-		return json.RawMessage("{}")
-	}
-	return r
-}
-
 func (g *Operations) getTyped(path string, dst any) (json.RawMessage, error) {
 	return g.sendTyped("GET", path, nil, dst)
 }

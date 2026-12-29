@@ -19,7 +19,7 @@ import (
 // -- threads --
 
 func legacyOpenReminders(raw json.RawMessage) []apiv3.ConductReminder {
-	rawRems := rawArrayObjects(rawBytesOf(raw), "reminders")
+	rawRems := rawArrayObjects(raw, "reminders")
 	if len(rawRems) == 0 {
 		return nil
 	}
@@ -69,7 +69,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		body.DocIDs = docIDs
 		body.DocReadonly = a.Bool("readonly")
 	}
-	t, raw, err := sendingMessagingTyped[apiv3.Thread](g, "POST", "/api/v3/threads", body)
+	t, raw, err := answered[apiv3.Thread](g, "POST", "/api/v3/threads", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -81,13 +81,14 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 	if t.Hint != nil && *t.Hint != "" {
 		lines = append(lines, "  hint: "+OneLine(*t.Hint, 300))
 	}
-	for _, xo := range legacyOpenReminders(rawBytesOf(raw)) {
+	for _, xo := range legacyOpenReminders(raw) {
 		if xo.Rule == "sans_but" {
 			lines = append(lines, "reminder sans_but: this thread has no goal — odea goal "+idStr+" <a measurable sentence>")
 		} else {
 			lines = append(lines, "reminder "+xo.Rule+": "+OneLine(xo.Line, 300))
 		}
 	}
+	var shown any = raw
 	// The first message leaves after the opening; a refusal there cancels
 	// nothing (the thread exists), the output says both — the thread has to
 	// be recalled by hand, it has no number in the error.
@@ -103,9 +104,9 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		}
 		lines = append(lines, "  message #"+strconv.FormatInt(rm.Message.ID, 10)+": the text received on the input")
 		lines = append(lines, formatReminders(rm.Reminders)...)
-		raw = threadMessagePairRaw{Thread: raw, Message: rawM}
+		shown = threadMessagePairRaw{Thread: raw, Message: rawM}
 	}
-	return Output{Text: attached(lines), Raw: raw}, nil
+	return Output{Text: attached(lines), Raw: shown}, nil
 }
 
 type inviteOutcome struct {
@@ -133,24 +134,20 @@ func formatSessionRedirectSuffix(redirects []apiv3.SessionRedirect) string {
 	return " (" + strings.Join(parts, ", ") + ")"
 }
 
-func decodeInviteOutcome(rawResp any, address string) (inviteOutcome, any, error) {
-	addedResp, raw, err := decodeMessagingReply[apiv3.InviteAddedResponse](rawResp)
-	if err != nil {
-		return inviteOutcome{}, nil, err
-	}
+func decodeInviteOutcome(addedResp apiv3.InviteAddedResponse, raw json.RawMessage, address string) inviteOutcome {
 	out := inviteOutcome{
 		name:      address,
 		added:     addedResp.Added,
 		warning:   addedResp.Warning,
 		redirects: addedResp.SessionRedirects,
 	}
-	_, out.addedSet = msgRawBool(rawBytesOf(raw), "added")
+	_, out.addedSet = msgRawBool(raw, "added")
 	hasParticipant := false
 	if got := Who(addedResp.Participant); got != "?" && got != "Odea" {
 		out.name = got
 		hasParticipant = true
 	}
-	if pendFlag, ok := msgRawBool(rawBytesOf(raw), "pending"); ok && pendFlag {
+	if pendFlag, ok := msgRawBool(raw, "pending"); ok && pendFlag {
 		out.pending = true
 	}
 	if pendResp, _, err := decodeMessagingReply[apiv3.InvitePendingResponse](raw); err == nil {
@@ -169,7 +166,7 @@ func decodeInviteOutcome(rawResp any, address string) (inviteOutcome, any, error
 			out.warning = offResp.Warning
 		}
 	}
-	return out, raw, nil
+	return out
 }
 
 func (g *Operations) invite(a A, _ *string) (Output, error) {
@@ -184,7 +181,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 	raws := []any{}
 	code := grammar.OK
 	for _, address := range extractArgStringList(a.Any("addresses")) {
-		rawResp, err := g.callTyped("POST", "/api/v3/threads/"+a.String("thread")+"/participants",
+		added, raw, err := answered[apiv3.InviteAddedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/participants",
 			inviteRequest{Agent: address, History: !a.Bool("no_history"), Reason: because})
 		if err != nil {
 			if refusal, ok := err.(*api.Refusal); ok {
@@ -195,10 +192,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 			}
 			return Output{}, err
 		}
-		r, raw, err := decodeInviteOutcome(rawResp, address)
-		if err != nil {
-			return Output{}, err
-		}
+		r := decodeInviteOutcome(added, raw, address)
 		raws = append(raws, raw)
 		// The answer names who was brought in — its role, or the address that was
 		// typed when the response carries no name (a pending invitation does not).
@@ -226,7 +220,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) remove(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.RemoveParticipantResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/participants/removal", removeRequest{Agent: a.String("address")})
+	r, raw, err := answered[apiv3.RemoveParticipantResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/participants/removal", removeRequest{Agent: a.String("address")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -246,7 +240,7 @@ func (g *Operations) join(a A, _ *string) (Output, error) {
 		return Output{}, usage("a reason is required: say in one line why you enter",
 			"odea join "+a.String("thread")+" \"why you enter, 200 characters at most\"")
 	}
-	_, raw, err := sendingMessagingTyped[apiv3.JoinThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/join", reasonRequest{Reason: reason})
+	_, raw, err := answered[apiv3.JoinThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/join", reasonRequest{Reason: reason})
 	if err != nil {
 		return Output{}, err
 	}
@@ -254,7 +248,7 @@ func (g *Operations) join(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) askEntry(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.JoinRequestCreatedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/join-requests", reasonRequest{Reason: a.String("reason")})
+	r, raw, err := answered[apiv3.JoinRequestCreatedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/join-requests", reasonRequest{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -278,7 +272,7 @@ func (g *Operations) askEntry(a A, _ *string) (Output, error) {
 		return Output{Text: t + " ; they invite you or not", Raw: raw}, nil
 	}
 	t := "ok entry request for thread " + a.String("thread")
-	if count := warnedCountText(r.Warned, rawBytesOf(raw)); count != "" {
+	if count := warnedCountText(r.Warned, raw); count != "" {
 		t += ": " + count + " participant(s) notified"
 	}
 	return Output{Text: t, Raw: raw}, nil
@@ -289,7 +283,7 @@ func warnedCountText(warned []string, raw json.RawMessage) string {
 		return strconv.Itoa(len(warned))
 	}
 	var obj map[string]json.RawMessage
-	if json.Unmarshal(rawBytesOf(raw), &obj) != nil {
+	if json.Unmarshal(raw, &obj) != nil {
 		return ""
 	}
 	rawVal := bytes.TrimSpace(obj["warned"])
@@ -315,7 +309,7 @@ func (g *Operations) rejectEntry(a A, _ *string) (Output, error) {
 		Target: a.String("target"),
 		Reason: a.String("reason"),
 	}
-	r, raw, err := sendingMessagingTyped[apiv3.ThreadJoinRejectedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/reject-join", body)
+	r, raw, err := answered[apiv3.ThreadJoinRejectedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/reject-join", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -327,7 +321,7 @@ func (g *Operations) rejectEntry(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) shut(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.Thread](g, "POST", "/api/v3/threads/"+a.String("thread")+"/close",
+	r, raw, err := answered[apiv3.Thread](g, "POST", "/api/v3/threads/"+a.String("thread")+"/close",
 		closeThreadRequest{Conclusion: a.String("conclusion"), Confirm: a.Bool("confirm")})
 	if err != nil {
 		return Output{}, err
@@ -336,7 +330,7 @@ func (g *Operations) shut(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) reopen(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.Thread](g, "POST", "/api/v3/threads/"+a.String("thread")+"/reopen", reasonRequest{Reason: a.String("reason")})
+	r, raw, err := answered[apiv3.Thread](g, "POST", "/api/v3/threads/"+a.String("thread")+"/reopen", reasonRequest{Reason: a.String("reason")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -344,7 +338,7 @@ func (g *Operations) reopen(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) rename(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.ThreadRenameResponse](g, "PATCH", "/api/v3/threads/"+a.String("thread"), renameThreadRequest{Subject: a.String("subject")})
+	r, raw, err := answered[apiv3.ThreadRenameResponse](g, "PATCH", "/api/v3/threads/"+a.String("thread"), renameThreadRequest{Subject: a.String("subject")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -358,7 +352,7 @@ func (g *Operations) rename(a A, _ *string) (Output, error) {
 // access: set the access of a thread, open or invitation — the creator; a
 // line of the thread says it.
 func (g *Operations) access(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.ThreadAccessSetResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/access", accessThreadRequest{Access: a.String("access")})
+	r, raw, err := answered[apiv3.ThreadAccessSetResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/access", accessThreadRequest{Access: a.String("access")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -383,13 +377,13 @@ type legacyLeaveFields struct {
 // creation. The reason is mandatory (the grammar requires it), it is
 // displayed in the thread.
 func (g *Operations) leave(a A, _ *string) (Output, error) {
-	r, raw, err := sendingMessagingTyped[apiv3.LeaveThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/leave",
+	r, raw, err := answered[apiv3.LeaveThreadResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/leave",
 		leaveThreadRequest{Reason: a.String("reason"), Confirm: a.Bool("confirm")})
 	if err != nil {
 		return Output{}, err
 	}
 	var legacy legacyLeaveFields
-	_ = json.Unmarshal(rawBytesOf(raw), &legacy)
+	_ = json.Unmarshal(raw, &legacy)
 	t := "ok thread " + a.String("thread") + " left (you can be invited again)"
 	// The line of your agent (before v15) left with you: the other sessions
 	// that participated through it leave too.
@@ -430,7 +424,7 @@ func (g *Operations) goal(a A, _ *string) (Output, error) {
 			return Output{}, usage("cannot combine <goal> with --confirm",
 				"odea goal <thread> --confirm  OR  odea goal <thread> \"<goal>\"")
 		}
-		r, raw, err := sendingMessagingTyped[apiv3.ThreadGoalResultResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/goal/confirm", nil)
+		r, raw, err := answered[apiv3.ThreadGoalResultResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/goal/confirm", nil)
 		if err != nil {
 			return Output{}, err
 		}
@@ -444,7 +438,7 @@ func (g *Operations) goal(a A, _ *string) (Output, error) {
 		return Output{}, usage("<goal> is missing (or pass --confirm to confirm the current goal)",
 			"odea goal <thread> \"<goal>\"  OR  odea goal <thread> --confirm")
 	}
-	r, raw, err := sendingMessagingTyped[apiv3.ThreadGoalResultResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/goal", goalSetRequest{Goal: a.String("goal")})
+	r, raw, err := answered[apiv3.ThreadGoalResultResponse](g, "PUT", "/api/v3/threads/"+a.String("thread")+"/goal", goalSetRequest{Goal: a.String("goal")})
 	if err != nil {
 		return Output{}, err
 	}
@@ -466,7 +460,7 @@ func (g *Operations) goal(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) decisions(a A, _ *string) (Output, error) {
-	r, raw, err := getMessagingTyped[apiv3.ThreadDecisionListResponse](g, "/api/v3/threads/"+a.String("thread")+"/decisions"+Q(Param{"limit", 200}))
+	r, raw, err := answered[apiv3.ThreadDecisionListResponse](g, "GET", "/api/v3/threads/"+a.String("thread")+"/decisions"+Q(Param{"limit", 200}), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -513,7 +507,7 @@ func (g *Operations) decide(a A, _ *string) (Output, error) {
 	if a.Any("message") != nil {
 		body.MessageID = strictArgInt64Ptr(a.Any("message"))
 	}
-	r, raw, err := sendingMessagingTyped[apiv3.DecisionCreatedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/decisions", body)
+	r, raw, err := answered[apiv3.DecisionCreatedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/decisions", body)
 	if err != nil {
 		return Output{}, err
 	}
@@ -521,7 +515,7 @@ func (g *Operations) decide(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) mandate(a A, _ *string) (Output, error) {
-	_, raw, err := sendingMessagingTyped[apiv3.ThreadDetail](g, "POST", "/api/v3/threads/"+a.String("thread")+"/mandate",
+	_, raw, err := answered[apiv3.ThreadDetail](g, "POST", "/api/v3/threads/"+a.String("thread")+"/mandate",
 		mandateRequest{HumanSpokeAt: g.humanTime(a.String("human")), Line: a.String("line")})
 	if err != nil {
 		return Output{}, err

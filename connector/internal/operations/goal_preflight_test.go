@@ -144,6 +144,7 @@ func TestGoalConfirmFlag(t *testing.T) {
 				"confirmed", true,
 			), nil
 		}}
+		g.raw = rawOf(g.call)
 		out, err := g.goal(A(req.Args), nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal --confirm: err=%v code=%d out=%s", err, out.Code, out.Text)
@@ -201,6 +202,7 @@ func TestGoalConfirmFlag(t *testing.T) {
 			calls = append(calls, recordedCall{method: m, path: p, body: body})
 			return v3fake.JSON(apiv3.ThreadGoalResultResponse{ID: 42, Goal: "Deliver stable release", Confirmed: true}), nil
 		}}
+		g.raw = rawOf(g.call)
 		out, err := g.goal(A{"thread": grammar.Int64(42), "goal": grammar.Str("Deliver stable release")}, nil)
 		if err != nil || out.Code != grammar.OK {
 			t.Fatalf("goal same: err=%v code=%d out=%s", err, out.Code, out.Text)

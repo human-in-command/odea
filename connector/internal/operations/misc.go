@@ -140,12 +140,11 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	if th := a.Any("thread"); th != nil {
 		params = append(params, Param{"thread", th})
 	}
-	var resp apiv3.PulseResponse
-	raw, err := g.getRuntime("/api/v3/pulse"+Q(params...), &resp)
+	resp, raw, err := answeredRuntime[apiv3.PulseResponse](g, "GET", "/api/v3/pulse"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
-	if rawTrees, hasTrees := rawObjectField(rawBytesOf(raw), "trees"); hasTrees {
+	if rawTrees, hasTrees := rawObjectField(raw, "trees"); hasTrees {
 		var trees []apiv3.PulsePersonTree
 		if !bytes.Equal(rawTrees, []byte("null")) {
 			if err := json.Unmarshal(rawTrees, &trees); err != nil {
@@ -164,7 +163,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 		}
 		return Output{Text: t, Raw: raw}, nil
 	}
-	rawItemsField, _ := rawObjectField(rawBytesOf(raw), "items")
+	rawItemsField, _ := rawObjectField(raw, "items")
 	rawAgents := rawJSONObjects(rawItemsField)
 	var lines []string
 	without := 0
