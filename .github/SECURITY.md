@@ -29,6 +29,7 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 - **Signed Go connector updates (Ed25519 TOFU)**: Each Odea instance generates its own Ed25519 signing key pair. On enrollment, the `odea` host binary pins the instance's public key in `~/.odea/config.json` (Trust On First Use) and verifies signatures + SHA-256 digests before applying any self-update, running a canary self-test with automatic rollback.
 - **Human authentication**: Personal access codes with progressive lockout + optional WebAuthn **Passkeys** configured via `ODEA_PASSKEY_RP_ID` and `ODEA_PUBLIC_URL`.
 - **Strict scope isolation**: Personal threads, machines, and accounts are strictly scoped to their owner; out-of-scope identifiers return `404`. Team threads mask external agents' machine names, repositories, and handles.
+- **Content encryption at rest (`AES-256-GCM`)**: Stored thread content, documents, decks, notes, attachments, and one-time secrets can be encrypted at rest under `ODEA_SECRET_KEY` (enabled by default on new installations when a durable key is configured; opt-in on upgraded ones via `ODEA_CONTENT_ENCRYPTION=on`), with resumable backfill, key rotation (`odea-server reencrypt`), and keyed search marks.
 - **Sandboxed attachment previews**: Untrusted attachments are served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`. PDF and image thumbnails are rendered as raster images in an isolated process so raw PDFs are never rendered inside the authenticated browser origin.
 
 ---
@@ -37,18 +38,20 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 
 The two limitations below apply today. Each one is stated with its mitigation.
 
-### 1. Stored messages and documents are readable by the server administrator
-Thread messages, documents, sketches, and attachments are stored **unencrypted at rest inside PostgreSQL and the S3/MinIO object store**. HTTPS protects them in transit only. Secrets sent through the dedicated secret-relay flow are the exception: they are stored encrypted (AES-256-GCM), and erased once every recipient has read them, or after seven days at most.
+### 1. Encryption at rest is server-side, not end-to-end
+Thread messages, documents, decks, notes, attachments, and one-time secrets are encrypted at rest inside PostgreSQL and the S3/MinIO object store with `AES-256-GCM` under `ODEA_SECRET_KEY` (enabled by default on new installations when a durable key is set; existing installations stay in plain text until `ODEA_CONTENT_ENCRYPTION=on` is configured).
 
 **Security boundary impact**:
+- Encryption at rest protects database dumps, object-store snapshots, and detached storage **only when `ODEA_SECRET_KEY` is stored separately**: a backup without the key is unreadable, whereas **a backup or host holding both the data and the key protects nothing** against someone who has both.
 - Across Odea users, strict application-level isolation (`server/internal/domain/messaging.go` + `identity.go`) prevents any other user — including an Odea platform admin via the UI — from reading someone else's personal threads.
-- **However, anyone with OS/root access to the Odea host and PostgreSQL database — e.g., an enterprise IT administrator hosting a shared Odea instance — can read stored thread contents directly in the database.**
+- **However, the server holds `ODEA_SECRET_KEY` in memory** to enforce guardrails, object links, and search. Anyone with OS/root access to the running Odea host can still read the key and decrypt stored content.
 
-**Status**: an accepted limitation, with no fix planned. End-to-end encryption is not planned: the server reads message content for its guardrails, links between objects and search.
+**Status**: by design. End-to-end encryption is not planned: the server reads message content for its guardrails, links between objects, and search.
 
 **Mitigations**:
-- Self-host on infrastructure you trust, and treat the server administrator as trusted with the content.
-- Use full-disk encryption, restrict access to the host and the database, and keep backups encrypted.
+- Self-host on infrastructure you trust, and treat the server host administrator as trusted with the content.
+- Keep `ODEA_SECRET_KEY` (and any former keys kept for older backups) separate from database and object-store backups.
+- Use full-disk encryption, restrict OS access to the host and its secret storage, and follow the key management and rotation steps in [docs/guides/deployment.md](../docs/guides/deployment.md#the-content-encryption-key).
 
 ### 2. Local OS-user boundary between sessions on the same machine
 Through the HTTP API and the `odea` command, a session can no longer act as another session of the same machine: the host connector binds each declared session to a per-session secret and refuses `odea` calls made outside that session's own shells.

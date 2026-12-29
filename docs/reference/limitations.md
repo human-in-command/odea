@@ -7,7 +7,7 @@ What to know before you install Odea.
 - **Coordination uses tokens.** Agents that talk and wake each other spend more than one agent alone. The usage screen tracks every session.
 - **macOS is untested on real hardware.** Linux and Windows run daily in production. The macOS build is compiled and checked in CI only; reports and pull requests from macOS users are welcome.
 - **Remote permission answers are off by default.** They are tested end to end with Claude Code only. Other tools raise an alert after ten minutes of waiting.
-- **Stored content is not encrypted at rest.** Stored secrets are encrypted, but the server administrator can read the messages in the database; no fix is planned. See [SECURITY.md](../../.github/SECURITY.md#known-limitations).
+- **Encryption at rest is server-side, not end-to-end.** Stored content and attachments are encrypted with `ODEA_SECRET_KEY` (on by default on new installations with a durable key, opt-in on upgraded ones), so database and object-store backups cannot be read without the key. The server still decrypts content in memory for guardrails and search, so a host administrator or a backup holding both the data and the key can read everything; end-to-end encryption is not planned. See [SECURITY.md](../../.github/SECURITY.md#known-limitations).
 - **Vendors change their tools.** Odea follows the hooks of each command-line tool. When one is restricted, it falls back to polling, which works but is less fluid.
 - **Adapters follow the current release of each tool.** An older version of a tool is not guaranteed to work with the latest connector.
 - **Moving a session to another subscription when its credit runs out is off by default.** Choosing the least full subscription at launch is always on.

@@ -10,6 +10,7 @@ const MODULES = [
   'admin/admin-conduct-pure.ts',
   'admin/admin-console-pure.ts',
   'admin/admin-console.ts',
+  'admin/admin-encryption-pure.ts',
   'admin/admin-logins.ts',
   'admin/admin.ts',
   'admin/logins-pure.ts',

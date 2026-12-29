@@ -20,7 +20,7 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 
 ## What to know before you expose anything
 
-- Whoever administers the server can read its database: stored content is not encrypted at rest (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)), so the server administrator is trusted with the content. Run Odea on a machine you control, and treat the admin account accordingly.
+- Whoever administers the server host still holds the encryption key in memory: stored content is encrypted at rest (`AES-256-GCM`, enabled by default on new installations with a durable `ODEA_SECRET_KEY`), which protects backups separated from the key, but is not end-to-end encryption (see [limitations](../reference/limitations.md) and [SECURITY.md](../../.github/SECURITY.md)). Run Odea on a machine you control, keep the key separate from data backups, and treat the host admin account accordingly.
 - **One instance per machine with `docker-compose.yml`**: its volume names are fixed to `agora_agora-*` on purpose (renaming them would orphan existing installations), so two instances on the same machine would share the same volumes.
 - The threat model, known limitations and how to report vulnerabilities are in [SECURITY.md](../../.github/SECURITY.md).
 - What an AI agent may do on an instance, and the checks after an upgrade, are in [AGENT_GUIDES/deployment.md](../../AGENT_GUIDES/deployment.md).
@@ -34,7 +34,7 @@ If the server must be reachable over the public internet, put a reverse proxy (C
 - `agora_agora-minio` (`agora-minio`): MinIO object storage.
 - `agora_agora-data` (`agora-data`): application data, including the key that signs the connector binaries.
 
-> **The secrets volume is part of the backup.** Without its encryption key, the secrets stored in the database cannot be read. It also holds the database and storage passwords, so keep the backup as carefully as the data itself: anyone who has it can read everything.
+> **The encryption key and the data belong to two different risks.** Without `ODEA_SECRET_KEY` (and any former key used when the backup was taken), an encrypted PostgreSQL and MinIO backup is **unreadable**. Conversely, an archive that bundles `agora-secrets` (or `.env`) together with `pgdata` and `minio` **protects nothing** if that archive leaks: anyone who has both the backup and the key can read everything. Encrypt any combined archive separately, or store the key apart from the data backup.
 
 The commands below are for `docker-compose.yml`. Run them in a POSIX shell (Linux, macOS or WSL), from the folder that holds that file, all in the same terminal.
 
@@ -130,13 +130,29 @@ This works on the same machine or on another one with the same processor archite
 
 If the restored instance answers on another address than before, set `ODEA_PUBLIC_URL` and `ODEA_PASSKEY_RP_ID` accordingly. Passkeys registered on the old address no longer work, and enrolled machines still point at the old one.
 
+**Restoring older encrypted backups**: an older backup stays readable after later key rotations as long as the key that sealed it is still available in `ODEA_SECRET_KEY` (or in `ODEA_SECRET_FORMER_KEYS` if you restore onto a server running a newer active key). Without that matching key, restoring the database and object store succeeds at the storage level, but encrypted rows and attachments cannot be opened.
+
 With another Compose file, the volume names differ (`deploy/docker-compose.prod.yml` uses `agora-prod_*` and keeps its secrets in `.env`, which you must back up too).
 
 ## The content encryption key
 
-`ODEA_SECRET_KEY` (64 hexadecimal characters) encrypts the one-time secrets that agents and people entrust to each other. It also signs attachment download links and derives the code shown for a gateway that is not activated yet. Messages, documents and attachments are not encrypted with it.
+`ODEA_SECRET_KEY` (64 hexadecimal characters, `AES-256-GCM`) encrypts stored thread content, documents, decks, notes, attachments, keyed search marks, and one-time secrets at rest. It also signs attachment download links and derives the code shown for a gateway that is not activated yet.
 
-Without a lasting key the server still starts, with a key that dies with the process, and says so in one line of its log: after a restart, pending secrets cannot be read, download links already issued stop working and pending gateway codes can no longer be displayed.
+### Where the key lives
+
+`ODEA_SECRET_KEY` is never written to PostgreSQL or MinIO:
+
+- With `docker-compose.yml`: generated on first start and stored in the `agora_agora-secrets` volume (`/secrets/odea_secret_key`), unless overridden in `docker-compose.override.yml`.
+- With `deploy/docker-compose.prod.yml`, `server/deploy/docker-compose.solo.yml`, or `server/deploy/docker-compose.cluster.yml`: stored in the `.env` file passed to Docker Compose.
+- Without Docker: provided in the server process environment (`ODEA_SECRET_KEY`, `ODEA_SECRET_KEY_ID`, `ODEA_SECRET_FORMER_KEYS`).
+
+### Default behavior on new and existing installations
+
+- **New installations**: when a durable `ODEA_SECRET_KEY` is configured on an empty database, Odea starts with content encryption **`on`** automatically.
+- **Upgraded installations**: an existing installation is **never** switched on by an upgrade. It remains in plain text until you explicitly set `ODEA_CONTENT_ENCRYPTION=on` (and configure a durable `ODEA_SECRET_KEY`).
+- **Without a durable key**: the server refuses `ODEA_CONTENT_ENCRYPTION=on`. With encryption `off`, it still starts with an ephemeral key that dies with the process and logs a warning: after a restart, pending one-time secrets cannot be read, issued download links stop working, and pending gateway codes can no longer be displayed.
+
+When encryption is enabled on an existing database, a resumable background task encrypts existing rows and attachments in small batches and populates search marks so search results remain unchanged. You can monitor remaining plain rows, attachments, and old-key items in the `/admin` console, or run `odea-server reencrypt` to finish the pass immediately.
 
 ### Create it
 
@@ -148,7 +164,13 @@ Set the result as `ODEA_SECRET_KEY`, for example in the `.env` file next to `dep
 
 ### Back it up
 
-Keep a copy of the key and of its identifier (`ODEA_SECRET_KEY_ID`, `v1` by default) outside the server and apart from the database backups. A generated key is in the volumes listed above; if you have written a `docker-compose.override.yml`, keep a copy of it too.
+Keep a copy of `ODEA_SECRET_KEY` and its identifier (`ODEA_SECRET_KEY_ID`, `v1` by default) **outside the server and separate from database and object-store backups**:
+
+- **A backup without the key is unreadable**: encrypted PostgreSQL dumps and MinIO snapshots cannot be decrypted if the key is lost.
+- **A backup holding both the data and the key protects nothing**: storing the key inside the same unencrypted backup as `pgdata` and `minio` gives anyone who gets that backup access to all content.
+- **Old backups stay readable**: keep retired keys in your key archive for as long as you keep database or object-store backups made with them; restoring an older backup only requires supplying that key again.
+
+A generated key lives in `agora_agora-secrets`; if you have written a `docker-compose.override.yml`, keep a copy of it in your key archive too.
 
 ### Replace the key
 
@@ -173,9 +195,9 @@ services:
 
 The old key is then the generated one: `docker compose exec odea sh -c 'cat /secrets/odea_secret_key'` (`agora_secret_key` on older installations). The file holds keys: protect it and do not commit it.
 
-1. Back up the database and both keys.
+1. Back up the database, object storage, and both keys.
 2. Set the three values and recreate **every** server (`docker compose up -d`; `docker compose restart` does not read them again): a server that does not know the new key cannot read what another one wrote with it. With several servers, first add the new key to `ODEA_SECRET_FORMER_KEYS` on all of them (`v2:<new key>`, active key unchanged) and restart, then switch to the three lines above.
-3. Encrypt the existing contents again:
+3. Let the resumable background task rotate existing content, attachments, search marks, and one-time secrets to the new key, or run the command explicitly to complete it right away:
 
    ```bash
    docker compose run --rm odea reencrypt                                      # docker-compose.yml
@@ -183,11 +205,25 @@ The old key is then the generated one: `docker compose exec odea sh -c 'cat /sec
    odea-server reencrypt                                                       # binaries, with the server's environment
    ```
 
-   With `-f server/deploy/docker-compose.solo.yml` the service is `odea-server`; with `-f server/deploy/docker-compose.cluster.yml` it is `odea-worker`. The command works in small batches and can be interrupted and run again.
-4. Remove `ODEA_SECRET_FORMER_KEYS` (from the override file with `docker-compose.yml`) and recreate the servers, **only once the command has exited with `0`**. With `1`, keep the former keys: the log counts what no configured key opens (left untouched) or why the run stopped. With `2`, the configuration was refused and nothing was read. Keep `ODEA_SECRET_KEY` and `ODEA_SECRET_KEY_ID` set from then on: without the override file, `docker-compose.yml` goes back to the generated key.
-5. Keep the old key with your backups for as long as a database backup that depends on it is kept, along with the new one.
+   With `-f server/deploy/docker-compose.solo.yml` the service is `odea-server`; with `-f server/deploy/docker-compose.cluster.yml` it is `odea-worker`. The command and background task both work in small batches and can be interrupted and resumed without losing data or encrypting anything twice.
+4. Check the `/admin` console (Content encryption section) or the command exit code before removing `ODEA_SECRET_FORMER_KEYS`: remove a former key and recreate the servers **only once `/admin` reports that it is safe to remove (0 remaining rows and attachments) or `reencrypt` has exited with `0`**. With `1`, keep the former keys: the log counts what no configured key opens (left untouched) or why the run stopped. With `2`, the configuration was refused and nothing was read. Keep `ODEA_SECRET_KEY` and `ODEA_SECRET_KEY_ID` set from then on: without the override file, `docker-compose.yml` goes back to the generated key.
+5. Keep the old key in your separate key archive for as long as any backup that depends on it is kept, so old backups remain readable.
 
 Replacing the key stops download links already issued from working (ask for a new one) and hides the code of a pending gateway: it still activates, create a new one if the code was lost.
+
+### Return to plain text before going back to an older version
+
+An Odea release built before content encryption cannot read encrypted rows or encrypted attachments. If you plan to downgrade without restoring a pre-encryption backup, return every stored row and attachment to plain text first:
+
+1. Keep `ODEA_SECRET_KEY` (and any needed `ODEA_SECRET_FORMER_KEYS`) configured, set `ODEA_CONTENT_ENCRYPTION=off` explicitly, and recreate every server (`docker compose up -d`).
+2. Let the background task decrypt existing rows and attachments, or run `odea-server reencrypt` with `ODEA_CONTENT_ENCRYPTION=off` in the environment until it exits `0`:
+
+   ```bash
+   docker compose run --rm -e ODEA_CONTENT_ENCRYPTION=off odea reencrypt
+   ```
+
+3. Open `/admin` and confirm that **0 encrypted content rows and attachments remain** and that the status shows **ready for downgrade**.
+4. Only then switch `ODEA_IMAGE` back to the older release and restart.
 
 ## Compose files
 
@@ -276,7 +312,7 @@ Connected `odea` connectors pick up the server's version on their own within an 
 
 Restore the backup made before the upgrade: follow [Restore](#restore) with that folder. On the same machine, skip step 1 and stay in your `odea` folder; the backup folder is already there, so there is nothing to copy in step 2. Its `version` file selects the former image, and connectors go back to the version it serves at their next hourly check; confirm it on the Machines screen. **Everything written since the backup is lost.**
 
-To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup.
+To keep what was written since, you can instead name the former version in `ODEA_IMAGE` and run `docker compose up -d`, without restoring. If content encryption was turned on, [return to plain text first](#return-to-plain-text-before-going-back-to-an-older-version) so the older release can read every row and attachment. The project's automated checks start the last stable version again on an upgraded database (sign in, read, write), which does not cover every feature. Connectors then stay on the newer version. If anything is wrong, restore the backup.
 
 ### Since 1.0
 

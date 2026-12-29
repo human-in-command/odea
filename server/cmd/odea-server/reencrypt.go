@@ -7,8 +7,10 @@ import (
 	"log/slog"
 
 	"odea/server/internal/adapters/postgres"
+	"odea/server/internal/adapters/s3"
 	contentapp "odea/server/internal/app/content"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // reencryptCommand is the maintenance argument that replaces the content key.
@@ -46,22 +48,54 @@ func runReencrypt(ctx context.Context, args []string, getenv func(string) string
 		logger.Error("invalid server configuration", slog.String("error", err.Error()))
 		return reencryptBadConfig
 	}
-	report, err := reencryptDatabase(ctx, cfg.DatabaseURL, ring)
+	report, err := reencryptDatabase(ctx, cfg, ring)
 	return finishReencrypt(logger, report, err)
 }
 
-func reencryptDatabase(ctx context.Context, databaseURL string, ring domain.SecretKeyRing) (contentapp.ReencryptReport, error) {
-	pool, err := postgres.NewPool(ctx, databaseURL)
+func reencryptDatabase(ctx context.Context, cfg config, ring domain.SecretKeyRing) (contentapp.ReencryptReport, error) {
+	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return contentapp.ReencryptReport{}, fmt.Errorf("connect database: %w", err)
 	}
 	defer pool.Close()
-	return contentapp.NewReencryptor(postgres.NewTxManager(pool), postgres.NewContentRepo(pool), ring).Run(ctx)
+
+	keyState := domain.ContentKeyStateOf(cfg.SecretKeyHex)
+	effectiveMode, err := postgres.ResolveContentEncryptionInstallSetting(ctx, pool, cfg.ContentEncryptionExplicit, cfg.ContentEncryption, keyState)
+	if err != nil {
+		return contentapp.ReencryptReport{}, fmt.Errorf("resolve content encryption setting: %w", err)
+	}
+	target := domain.ResolveContentReencryptTarget(effectiveMode, cfg.ContentEncryptionExplicit)
+
+	var objects ports.ObjectStore
+	if cfg.S3Endpoint != "" {
+		s3Store, err := s3.NewObjectStore(s3.Config{
+			Endpoint:  cfg.S3Endpoint,
+			AccessKey: cfg.S3AccessKey,
+			SecretKey: cfg.S3SecretKey,
+			Bucket:    cfg.S3Bucket,
+			Region:    cfg.S3Region,
+			UseSSL:    cfg.S3UseSSL,
+		})
+		if err != nil {
+			return contentapp.ReencryptReport{}, fmt.Errorf("init s3 object store: %w", err)
+		}
+		defer s3Store.CloseIdleConnections()
+		objects = s3Store
+	}
+
+	repo := postgres.NewContentRepo(pool).WithContentEncryption(effectiveMode, ring)
+	pass := contentapp.NewReencryptor(postgres.NewTxManager(pool), repo, ring).
+		WithContentStore(repo).
+		WithObjectStore(objects).
+		WithTarget(target).
+		WithKeyState(keyState)
+	return pass.Run(ctx)
 }
 
 func finishReencrypt(logger *slog.Logger, report contentapp.ReencryptReport, err error) int {
 	counts := []any{
 		slog.Int("resealed", report.Resealed),
+		slog.Int("decrypted", report.Decrypted),
 		slog.Int("already_current", report.Current),
 		slog.Int("unreadable", report.Unreadable),
 		slog.Int("erased_meanwhile", report.Gone),

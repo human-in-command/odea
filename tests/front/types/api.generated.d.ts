@@ -4855,6 +4855,37 @@ export interface Apiv3Withdrawal {
   withdrawn_by: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleEncryptionJSON */
+export interface AuthAdminConsoleEncryptionJSON {
+  mode: DomainContentEncryptionMode;
+  target: DomainContentReencryptTarget;
+  key_state: DomainContentKeyState;
+  active_key_id: string;
+  state: DomainContentEncryptionProgressState;
+  plain_rows: number;
+  plain_attachments: number;
+  active_key_rows: number;
+  active_key_attachments: number;
+  old_key_rows: number;
+  old_key_attachments: number;
+  encrypted_content_rows: number;
+  encrypted_content_attachments: number;
+  unknown_key_items: number;
+  unknown_key_ids: string[] | null;
+  former_keys: AuthAdminConsoleFormerKeyJSON[] | null;
+  former_key_removal: DomainFormerKeyRemovalState;
+  can_remove_former_keys: boolean;
+  ready_for_downgrade: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleFormerKeyJSON */
+export interface AuthAdminConsoleFormerKeyJSON {
+  key_id: string;
+  remaining_rows: number;
+  remaining_attachments: number;
+  safe_to_remove: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleMachineJSON */
 export interface AuthAdminConsoleMachineJSON {
   name: string;
@@ -4876,6 +4907,7 @@ export interface AuthAdminConsoleOrganizationJSON {
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleOverviewJSON */
 export interface AuthAdminConsoleOverviewJSON {
   system: AuthAdminConsoleSystemJSON;
+  encryption?: AuthAdminConsoleEncryptionJSON;
   users: AuthAdminConsoleUserJSON[] | null;
   organizations: AuthAdminConsoleOrganizationJSON[] | null;
   machines: AuthAdminConsoleMachineJSON[] | null;
@@ -5988,6 +6020,18 @@ export interface DomainConnectorIncident {
   created_at: string;
 }
 
+/** Go: odea/server/internal/domain.ContentEncryptionMode */
+export type DomainContentEncryptionMode = 'off' | 'on';
+
+/** Go: odea/server/internal/domain.ContentEncryptionProgressState */
+export type DomainContentEncryptionProgressState = 'decrypting' | 'encrypted' | 'encrypting' | 'plain' | 'rotating' | 'unknown_key';
+
+/** Go: odea/server/internal/domain.ContentKeyState */
+export type DomainContentKeyState = 'ephemeral' | 'lasting';
+
+/** Go: odea/server/internal/domain.ContentReencryptTarget */
+export type DomainContentReencryptTarget = 'encrypt' | 'plain' | 'secrets';
+
 /** Go: odea/server/internal/domain.CreditExhaustedDetail */
 export interface DomainCreditExhaustedDetail {
   client_zdr?: boolean;
@@ -6131,6 +6175,9 @@ export interface DomainEventTally {
 
 /** Go: odea/server/internal/domain.ForYouItemState */
 export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
+
+/** Go: odea/server/internal/domain.FormerKeyRemovalState */
+export type DomainFormerKeyRemovalState = 'keep' | 'none' | 'safe';
 
 /** Go: odea/server/internal/domain.FrontTelemetryKind */
 export type DomainFrontTelemetryKind = 'appel_lent' | 'delai_poll' | 'freeze_boucle' | 'freeze_longtask' | 'js_error' | 'js_unhandled_rejection' | 'longtask' | 'network_open' | 'network_open_stalled' | 'rendu_lent' | 'webgl_context_lost' | 'webgl_context_restored';

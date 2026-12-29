@@ -149,4 +149,5 @@ type AdminConsole interface {
 	ListAdminConsoleUsers(ctx context.Context) ([]AdminConsoleUserRow, error)
 	ListAdminConsoleOrganizations(ctx context.Context) ([]AdminConsoleOrgRow, error)
 	ListAdminConsoleMachines(ctx context.Context, pulseCutoff time.Time) ([]AdminConsoleMachineRow, error)
+	GetContentEncryptionUsage(ctx context.Context) ([]domain.ContentKeyUsageCount, error)
 }

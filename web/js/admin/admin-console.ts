@@ -6,8 +6,11 @@ import { admT, adminViewState, filterMachines, filterUsers, functionalRows, heal
   readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.ts';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.ts';
 import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUsage } from './admin-commands-pure.ts';
+import { buildEncryptionCardModel, encryptionT, sanitizeEncryption } from './admin-encryption-pure.ts';
+import type { Reply } from '../../../tests/front/types/api.generated.js';
 
 export type Overview = ReturnType<typeof sanitizeOverview>;
+export type EncryptionStatus = ReturnType<typeof sanitizeEncryption>;
 export type ConductTelemetry = ReturnType<typeof sanitizeConductTelemetry>;
 export type CommandsTelemetry = ReturnType<typeof sanitizeCommandUsage>;
 export type AdmSystem = import('./admin-console-pure.ts').AdmSystem;
@@ -72,6 +75,7 @@ function currentUserSession(): {platform_admin?: boolean}|null {
 
 // Cache last payloads so filter and window toggles redraw without refetching.
 let lastOverview: Overview|null = null;
+let lastEncryption: EncryptionStatus = null;
 let lastConduct: ConductTelemetry|null = null;
 let lastCommands: CommandsTelemetry|null = null;
 
@@ -96,7 +100,8 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
     const readTelemetry = api('GET', '/api/v3/admin/telemetry/functional', undefined, opts)
       .catch((e) => (missedTick(e) ? Promise.reject(e) : null));
     [raw, telemetry] = await Promise.all([
-      api('GET', '/api/v3/admin/overview', undefined, opts), readTelemetry]);
+      api('GET', '/api/v3/admin/overview', undefined, opts) as Promise<Reply<'GET /api/v3/admin/overview'>>,
+      readTelemetry]);
   } catch (e) {
     if (missedTick(e)) return; // keep existing view until next poll
     if (errorStatus(e) === 403) {
@@ -109,12 +114,14 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
     return;
   }
   lastOverview = sanitizeOverview(raw);
+  lastEncryption = sanitizeEncryption(raw?.encryption);
   lastConduct = sanitizeConductTelemetry(telemetry);
   lastCommands = sanitizeCommandUsage(telemetry);
   const stampEl = $('[data-adm-stamp]', page);
   if (stampEl) stampEl.textContent = stamp();
 
   drawHealth(zones.health, lastOverview.system);
+  drawEncryption(zones.encryption, lastEncryption);
   redrawLists(page, lastOverview);
   drawConduct(zones.conduct, lastConduct);
   drawCommands(zones.commands, lastCommands);
@@ -184,6 +191,9 @@ function mountConsole(el: HTMLElement) {
       h('section', { class: 'panel adm-section', 'aria-label': admT('adm.health') },
         h('div', { class: 'section-title' }, h('span', { text: admT('adm.health') })),
         h('div', { 'data-adm-zone': 'health' })),
+      h('section', { class: 'panel adm-section', 'aria-label': encryptionT('enc.title') },
+        h('div', { class: 'section-title' }, h('span', { text: encryptionT('enc.title') })),
+        h('div', { 'data-adm-zone': 'encryption' })),
       h('section', { class: 'panel adm-section adm-conduct-section', 'aria-label': conductT('cond.title') },
         h('div', { class: 'adm-conduct-head' },
           h('div', { class: 'section-title' }, h('span', { text: conductT('cond.title') })),
@@ -219,6 +229,39 @@ function drawHealth(zone: HTMLElement, system: AdmSystem) {
     cards.map((c) => h('div', { class: `adm-card${c.tone ? ' ' + c.tone : ''}` },
       h('span', { class: 'adm-card-label', text: c.label }),
       h('span', { class: 'adm-card-value', text: c.value })))));
+}
+
+function drawEncryption(zone: HTMLElement|null, status: EncryptionStatus) {
+  if (!zone) return;
+  const section = zone.closest('section');
+  const model = buildEncryptionCardModel(status);
+  if (section) section.hidden = !model.available;
+  clear(zone);
+  if (!model.available) return;
+  zone.appendChild(h('div', { class: 'adm-cards' },
+    model.cards.map((card) => h('div', { class: `adm-card${card.tone ? ' ' + card.tone : ''}` },
+      h('span', { class: 'adm-card-label', text: card.label }),
+      h('span', { class: 'adm-card-value', text: card.value })))));
+  if (model.unknownAlert) {
+    zone.appendChild(h('div', { class: 'adm-conduct-more bad', text: model.unknownAlert }));
+  }
+  if (model.decryptHint) {
+    zone.appendChild(h('div', { class: 'adm-conduct-more faint', text: model.decryptHint }));
+  }
+  if (model.formerKeys.length) {
+    zone.appendChild(h('div', { class: 'adm-conduct-sub faint', text: encryptionT('enc.former_table_title') }));
+    zone.appendChild(h('div', { class: 'adm-scroll' }, h('table', { class: 'adm-conduct-table' },
+      h('thead', null, h('tr', null,
+        h('th', { text: encryptionT('enc.col_key_id') }),
+        h('th', { class: 'num', text: encryptionT('enc.col_rows') }),
+        h('th', { class: 'num', text: encryptionT('enc.col_attachments') }),
+        h('th', { text: encryptionT('enc.col_removal') }))),
+      h('tbody', null, model.formerKeys.map((item) => h('tr', null,
+        h('td', { class: 'adm-conduct-name mono', text: item.keyID }),
+        h('td', { class: 'num mono', text: String(item.remainingRows) }),
+        h('td', { class: 'num mono', text: String(item.remainingAttachments) }),
+        h('td', { class: item.statusTone, text: item.statusLabel })))))));
+  }
 }
 
 function userLine(u: AdmUser) {

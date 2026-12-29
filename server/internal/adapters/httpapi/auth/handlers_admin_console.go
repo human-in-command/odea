@@ -43,12 +43,42 @@ func (h *handler) requireAdminConsoleOperator(r *http.Request) (domain.Actor, er
 
 type adminConsoleOverviewJSON struct {
 	System        adminConsoleSystemJSON         `json:"system"`
+	Encryption    *adminConsoleEncryptionJSON    `json:"encryption,omitempty"`
 	Users         []adminConsoleUserJSON         `json:"users"`
 	Organizations []adminConsoleOrganizationJSON `json:"organizations"`
 	Machines      []adminConsoleMachineJSON      `json:"machines"`
 	GeneratedAt   string                         `json:"generated_at"`
 	TotalUsers    int                            `json:"total_users"`
 	TotalMachines int                            `json:"total_machines"`
+}
+
+type adminConsoleEncryptionJSON struct {
+	Mode                        domain.ContentEncryptionMode          `json:"mode"`
+	Target                      domain.ContentReencryptTarget         `json:"target"`
+	KeyState                    domain.ContentKeyState                `json:"key_state"`
+	ActiveKeyID                 string                                `json:"active_key_id"`
+	State                       domain.ContentEncryptionProgressState `json:"state"`
+	PlainRows                   int64                                 `json:"plain_rows"`
+	PlainAttachments            int64                                 `json:"plain_attachments"`
+	ActiveKeyRows               int64                                 `json:"active_key_rows"`
+	ActiveKeyAttachments        int64                                 `json:"active_key_attachments"`
+	OldKeyRows                  int64                                 `json:"old_key_rows"`
+	OldKeyAttachments           int64                                 `json:"old_key_attachments"`
+	EncryptedContentRows        int64                                 `json:"encrypted_content_rows"`
+	EncryptedContentAttachments int64                                 `json:"encrypted_content_attachments"`
+	UnknownKeyItems             int64                                 `json:"unknown_key_items"`
+	UnknownKeyIDs               []string                              `json:"unknown_key_ids"`
+	FormerKeys                  []adminConsoleFormerKeyJSON           `json:"former_keys"`
+	FormerKeyRemoval            domain.FormerKeyRemovalState          `json:"former_key_removal"`
+	CanRemoveFormerKeys         bool                                  `json:"can_remove_former_keys"`
+	ReadyForDowngrade           bool                                  `json:"ready_for_downgrade"`
+}
+
+type adminConsoleFormerKeyJSON struct {
+	KeyID                string `json:"key_id"`
+	RemainingRows        int64  `json:"remaining_rows"`
+	RemainingAttachments int64  `json:"remaining_attachments"`
+	SafeToRemove         bool   `json:"safe_to_remove"`
 }
 
 type adminConsoleSystemJSON struct {
@@ -154,6 +184,7 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 
 	httpx.WriteJSON(w, http.StatusOK, adminConsoleOverviewJSON{
 		System:        system,
+		Encryption:    adminConsoleEncryptionFromDomain(ov.Encryption),
 		Users:         users,
 		Organizations: organizations,
 		Machines:      machines,
@@ -161,6 +192,46 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 		TotalUsers:    len(users),
 		TotalMachines: len(machines),
 	})
+}
+
+func adminConsoleEncryptionFromDomain(status *domain.ContentEncryptionStatus) *adminConsoleEncryptionJSON {
+	if status == nil {
+		return nil
+	}
+	unknownKeyIDs := status.UnknownKeyIDs
+	if unknownKeyIDs == nil {
+		unknownKeyIDs = []string{}
+	}
+	formerKeys := make([]adminConsoleFormerKeyJSON, 0, len(status.FormerKeys))
+	for _, item := range status.FormerKeys {
+		formerKeys = append(formerKeys, adminConsoleFormerKeyJSON{
+			KeyID:                item.KeyID,
+			RemainingRows:        item.RemainingRows,
+			RemainingAttachments: item.RemainingAttachments,
+			SafeToRemove:         item.SafeToRemove,
+		})
+	}
+	return &adminConsoleEncryptionJSON{
+		Mode:                        status.Mode,
+		Target:                      status.Target,
+		KeyState:                    status.KeyState,
+		ActiveKeyID:                 status.ActiveKeyID,
+		State:                       status.State,
+		PlainRows:                   status.PlainRows,
+		PlainAttachments:            status.PlainAttachments,
+		ActiveKeyRows:               status.ActiveKeyRows,
+		ActiveKeyAttachments:        status.ActiveKeyAttachments,
+		OldKeyRows:                  status.OldKeyRows,
+		OldKeyAttachments:           status.OldKeyAttachments,
+		EncryptedContentRows:        status.EncryptedContentRows,
+		EncryptedContentAttachments: status.EncryptedContentAttachments,
+		UnknownKeyItems:             status.UnknownKeyItems,
+		UnknownKeyIDs:               unknownKeyIDs,
+		FormerKeys:                  formerKeys,
+		FormerKeyRemoval:            status.FormerKeyRemoval,
+		CanRemoveFormerKeys:         status.CanRemoveFormerKeys,
+		ReadyForDowngrade:           status.ReadyForDowngrade,
+	}
 }
 
 func trimOrDefault(raw, fallback string) string {

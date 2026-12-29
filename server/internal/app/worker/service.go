@@ -260,6 +260,7 @@ type Service struct {
 	handoffRescuer      orchestrationapp.ExpiredHandoffRescuer
 	handoffNoteReminder orchestrationapp.HandoffNoteReminderSweeper
 	autoHandoffDrainer  AutoHandoffQueueDrainer
+	contentEncryption   ContentEncryptionRunner
 	ticks               workerports.TickMetrics
 
 	mu                   sync.Mutex
@@ -368,6 +369,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "warm_hibernate", interval: s.cfg.FastInterval, fn: s.RunWarmHibernateTick},
 		{name: "auto_answers", interval: s.cfg.FastInterval, fn: s.RunAutoAnswerTick},
 		{name: "deferred_retries", interval: s.cfg.FastInterval, fn: s.RunDeferredRetriesTick},
+		{name: "content_encryption", interval: s.cfg.FastInterval, fn: s.RunContentEncryptionTick},
 	}
 
 	if s.cfg.StaggerLoops && len(fastLoops) > 1 {

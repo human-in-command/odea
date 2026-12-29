@@ -26,32 +26,33 @@ const (
 )
 
 type config struct {
-	Mode                  runMode
-	Profile               deployProfile
-	ListenAddr            string
-	DatabaseURL           string
-	ValkeyAddr            string
-	S3Endpoint            string
-	S3AccessKey           string
-	S3SecretKey           string
-	S3Bucket              string
-	S3Region              string
-	S3UseSSL              bool
-	SecretKeyHex          string
-	SecretKeyID           string
-	SecretFormerKeys      string
-	ContentEncryption     domain.ContentEncryptionMode
-	PasskeyRPID           string
-	PublicURL             string
-	StaticDir             string
-	BinariesDir           string
-	ModelsDir             string
-	ThumbnailCacheDir     string
-	AutoMigrate           bool
-	ShutdownTimeout       time.Duration
-	WorkerFastInterval    time.Duration
-	SessionExpireAfter    time.Duration
-	StuckSessionThreshold time.Duration
+	Mode                      runMode
+	Profile                   deployProfile
+	ListenAddr                string
+	DatabaseURL               string
+	ValkeyAddr                string
+	S3Endpoint                string
+	S3AccessKey               string
+	S3SecretKey               string
+	S3Bucket                  string
+	S3Region                  string
+	S3UseSSL                  bool
+	SecretKeyHex              string
+	SecretKeyID               string
+	SecretFormerKeys          string
+	ContentEncryption         domain.ContentEncryptionMode
+	ContentEncryptionExplicit bool
+	PasskeyRPID               string
+	PublicURL                 string
+	StaticDir                 string
+	BinariesDir               string
+	ModelsDir                 string
+	ThumbnailCacheDir         string
+	AutoMigrate               bool
+	ShutdownTimeout           time.Duration
+	WorkerFastInterval        time.Duration
+	SessionExpireAfter        time.Duration
+	StuckSessionThreshold     time.Duration
 	// Location is the instance time zone (ODEA_TIMEZONE, default UTC).
 	Location *time.Location
 }
@@ -189,33 +190,34 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	}
 
 	return config{
-		Mode:                  mode,
-		Profile:               profile,
-		ListenAddr:            *listenFlag,
-		DatabaseURL:           strings.TrimSpace(*dbFlag),
-		ValkeyAddr:            strings.TrimSpace(*valkeyFlag),
-		S3Endpoint:            s3Settings.endpoint,
-		S3AccessKey:           s3Settings.accessKey,
-		S3SecretKey:           s3Settings.secretKey,
-		S3Bucket:              s3Settings.bucket,
-		S3Region:              s3Settings.region,
-		S3UseSSL:              s3Settings.useSSL,
-		SecretKeyHex:          secretKeys.active,
-		SecretKeyID:           secretKeys.activeID,
-		SecretFormerKeys:      secretKeys.former,
-		ContentEncryption:     secretKeys.contentEncryption,
-		PasskeyRPID:           strings.TrimSpace(*passkeyRPIDFlag),
-		PublicURL:             strings.TrimRight(strings.TrimSpace(*publicURLFlag), "/"),
-		StaticDir:             strings.TrimSpace(*staticDirFlag),
-		BinariesDir:           strings.TrimSpace(*binariesDirFlag),
-		ModelsDir:             strings.TrimSpace(*modelsDirFlag),
-		ThumbnailCacheDir:     strings.TrimSpace(*thumbnailCacheDirFlag),
-		AutoMigrate:           *migrateFlag,
-		ShutdownTimeout:       *shutdownFlag,
-		WorkerFastInterval:    *workerFastFlag,
-		SessionExpireAfter:    *sessionExpiryFlag,
-		StuckSessionThreshold: *stuckThresholdFlag,
-		Location:              location,
+		Mode:                      mode,
+		Profile:                   profile,
+		ListenAddr:                *listenFlag,
+		DatabaseURL:               strings.TrimSpace(*dbFlag),
+		ValkeyAddr:                strings.TrimSpace(*valkeyFlag),
+		S3Endpoint:                s3Settings.endpoint,
+		S3AccessKey:               s3Settings.accessKey,
+		S3SecretKey:               s3Settings.secretKey,
+		S3Bucket:                  s3Settings.bucket,
+		S3Region:                  s3Settings.region,
+		S3UseSSL:                  s3Settings.useSSL,
+		SecretKeyHex:              secretKeys.active,
+		SecretKeyID:               secretKeys.activeID,
+		SecretFormerKeys:          secretKeys.former,
+		ContentEncryption:         secretKeys.contentEncryption,
+		ContentEncryptionExplicit: secretKeys.contentEncryptionExplicit,
+		PasskeyRPID:               strings.TrimSpace(*passkeyRPIDFlag),
+		PublicURL:                 strings.TrimRight(strings.TrimSpace(*publicURLFlag), "/"),
+		StaticDir:                 strings.TrimSpace(*staticDirFlag),
+		BinariesDir:               strings.TrimSpace(*binariesDirFlag),
+		ModelsDir:                 strings.TrimSpace(*modelsDirFlag),
+		ThumbnailCacheDir:         strings.TrimSpace(*thumbnailCacheDirFlag),
+		AutoMigrate:               *migrateFlag,
+		ShutdownTimeout:           *shutdownFlag,
+		WorkerFastInterval:        *workerFastFlag,
+		SessionExpireAfter:        *sessionExpiryFlag,
+		StuckSessionThreshold:     *stuckThresholdFlag,
+		Location:                  location,
 	}, nil
 }
 
@@ -241,8 +243,9 @@ func readS3Settings(getenv func(string) string) s3EnvSettings {
 
 // secretKeySettings are the content key settings, read from the environment only.
 type secretKeySettings struct {
-	active, activeID, former string
-	contentEncryption        domain.ContentEncryptionMode
+	active, activeID, former  string
+	contentEncryption         domain.ContentEncryptionMode
+	contentEncryptionExplicit bool
 }
 
 func readSecretKeySettings(getenv func(string) string) (secretKeySettings, error) {
@@ -251,7 +254,8 @@ func readSecretKeySettings(getenv func(string) string) (secretKeySettings, error
 		id = "v1"
 	}
 	active := strings.TrimSpace(getenv("ODEA_SECRET_KEY"))
-	mode, err := domain.ParseContentEncryptionMode(getenv("ODEA_CONTENT_ENCRYPTION"))
+	rawMode := getenv("ODEA_CONTENT_ENCRYPTION")
+	mode, err := domain.ParseContentEncryptionMode(rawMode)
 	if err != nil {
 		return secretKeySettings{}, err
 	}
@@ -259,10 +263,11 @@ func readSecretKeySettings(getenv func(string) string) (secretKeySettings, error
 		return secretKeySettings{}, err
 	}
 	return secretKeySettings{
-		active:            active,
-		activeID:          strings.TrimSpace(id),
-		former:            strings.TrimSpace(getenv("ODEA_SECRET_FORMER_KEYS")),
-		contentEncryption: mode,
+		active:                    active,
+		activeID:                  strings.TrimSpace(id),
+		former:                    strings.TrimSpace(getenv("ODEA_SECRET_FORMER_KEYS")),
+		contentEncryption:         mode,
+		contentEncryptionExplicit: strings.TrimSpace(rawMode) != "",
 	}, nil
 }
 

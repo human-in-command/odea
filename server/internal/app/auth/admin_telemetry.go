@@ -48,6 +48,7 @@ type UpdateAgentFeedbackInput struct {
 // machine metadata for the platform admin console overview.
 type AdminConsoleOverview struct {
 	System        authports.AdminConsoleSystemStatsRow
+	Encryption    *domain.ContentEncryptionStatus
 	Users         []authports.AdminConsoleUserRow
 	Organizations []authports.AdminConsoleOrgRow
 	Machines      []authports.AdminConsoleMachineRow
@@ -266,6 +267,21 @@ func (s *Service) GetAdminConsoleOverview(ctx context.Context, now, pulseCutoff 
 	}
 	if machines != nil {
 		out.Machines = machines
+	}
+	if s.encryption.configured {
+		counts, err := s.stores.Console.GetContentEncryptionUsage(ctx)
+		if err != nil {
+			return AdminConsoleOverview{}, fmt.Errorf("get content encryption usage: %w", err)
+		}
+		status := domain.EvaluateContentEncryptionStatus(
+			s.encryption.mode,
+			s.encryption.target,
+			s.encryption.keyState,
+			s.encryption.activeKeyID,
+			s.encryption.formerKeyIDs,
+			counts,
+		)
+		out.Encryption = &status
 	}
 	return out, nil
 }

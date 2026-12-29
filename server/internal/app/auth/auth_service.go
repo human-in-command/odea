@@ -108,16 +108,26 @@ type Stores struct {
 
 // Service resolves request actors and handles initial setup, UI login, passkeys, and admin telemetry.
 type Service struct {
-	tx        ports.TxManager
-	stores    Stores
-	ephemeral ports.RateLimitStore
-	clock     ports.Clock
+	tx         ports.TxManager
+	stores     Stores
+	ephemeral  ports.RateLimitStore
+	clock      ports.Clock
+	encryption contentEncryptionConfig
 
 	touchMu     sync.Mutex
 	lastTouched map[int64]time.Time
 
 	loginMu   sync.Mutex
 	memLimits map[string]ports.RateLimitState
+}
+
+type contentEncryptionConfig struct {
+	configured   bool
+	mode         domain.ContentEncryptionMode
+	target       domain.ContentReencryptTarget
+	keyState     domain.ContentKeyState
+	activeKeyID  string
+	formerKeyIDs []string
 }
 
 // NewService wires an auth Service with its required ports.
@@ -139,6 +149,25 @@ func NewService(
 // brute-force lockout tracking. When unset, an in-memory fallback is used.
 func (s *Service) SetEphemeralStore(ephemeral ports.RateLimitStore) {
 	s.ephemeral = ephemeral
+}
+
+func (s *Service) SetContentEncryptionConfig(
+	mode domain.ContentEncryptionMode,
+	target domain.ContentReencryptTarget,
+	keyState domain.ContentKeyState,
+	activeKeyID string,
+	formerKeyIDs []string,
+) {
+	copied := make([]string, len(formerKeyIDs))
+	copy(copied, formerKeyIDs)
+	s.encryption = contentEncryptionConfig{
+		configured:   true,
+		mode:         mode,
+		target:       target,
+		keyState:     keyState,
+		activeKeyID:  activeKeyID,
+		formerKeyIDs: copied,
+	}
 }
 
 // ResolveActor resolves transport credentials into a domain.Actor.

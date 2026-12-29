@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -198,6 +199,18 @@ func (r *SecretKeyRing) AddKey(keyID string, key []byte, makeActive bool) error 
 		r.ActiveKeyID = keyID
 	}
 	return nil
+}
+
+func (r SecretKeyRing) FormerKeyIDs() []string {
+	out := make([]string, 0, len(r.Keys))
+	for keyID := range r.Keys {
+		if keyID == r.ActiveKeyID {
+			continue
+		}
+		out = append(out, keyID)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // SecretAAD returns the AES-GCM additional authenticated data binding a secret to its thread.

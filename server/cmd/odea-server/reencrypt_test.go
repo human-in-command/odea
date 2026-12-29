@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	contentapp "odea/server/internal/app/content"
+	"odea/server/internal/domain"
 )
 
 func TestReencryptRefusesBadConfiguration(t *testing.T) {
@@ -39,6 +40,7 @@ func TestReencryptExitCode(t *testing.T) {
 		want   int
 	}{
 		"done":            {report: contentapp.ReencryptReport{Resealed: 2, Gone: 1}, want: reencryptDone},
+		"decrypted":       {report: contentapp.ReencryptReport{Decrypted: 5, Current: 1}, want: reencryptDone},
 		"unreadable rows": {report: contentapp.ReencryptReport{Unreadable: 1}, want: reencryptIncomplete},
 		"interrupted":     {err: errors.New("connection lost"), want: reencryptIncomplete},
 	} {
@@ -57,5 +59,46 @@ func TestParseConfigReadsFormerKeys(t *testing.T) {
 	})
 	if err != nil || cfg.SecretFormerKeys != "v1:abc" {
 		t.Fatalf("former keys = %q, %v", cfg.SecretFormerKeys, err)
+	}
+}
+
+func TestParseConfigTracksExplicitContentEncryption(t *testing.T) {
+	key := strings.Repeat("a1", 32)
+	implicitCfg, err := parseConfig(nil, func(name string) string {
+		if name == "ODEA_SECRET_KEY" {
+			return key
+		}
+		return ""
+	})
+	if err != nil || implicitCfg.ContentEncryptionExplicit || implicitCfg.ContentEncryption != domain.ContentEncryptionOff {
+		t.Fatalf("implicit config = (%+v, %v)", implicitCfg, err)
+	}
+
+	explicitOff, err := parseConfig(nil, func(name string) string {
+		switch name {
+		case "ODEA_SECRET_KEY":
+			return key
+		case "ODEA_CONTENT_ENCRYPTION":
+			return "off"
+		default:
+			return ""
+		}
+	})
+	if err != nil || !explicitOff.ContentEncryptionExplicit || explicitOff.ContentEncryption != domain.ContentEncryptionOff {
+		t.Fatalf("explicit off config = (%+v, %v)", explicitOff, err)
+	}
+
+	explicitOn, err := parseConfig(nil, func(name string) string {
+		switch name {
+		case "ODEA_SECRET_KEY":
+			return key
+		case "ODEA_CONTENT_ENCRYPTION":
+			return "on"
+		default:
+			return ""
+		}
+	})
+	if err != nil || !explicitOn.ContentEncryptionExplicit || explicitOn.ContentEncryption != domain.ContentEncryptionOn {
+		t.Fatalf("explicit on config = (%+v, %v)", explicitOn, err)
 	}
 }

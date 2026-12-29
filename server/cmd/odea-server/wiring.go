@@ -264,6 +264,14 @@ type stores struct {
 
 func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos repositories, st stores) services {
 	authSvc := newAuthService(clk, repos.txMgr, repos.auth, repos.machine, repos.session, repos.gateway)
+	keyState := domain.ContentKeyStateOf(cfg.SecretKeyHex)
+	authSvc.SetContentEncryptionConfig(
+		st.contentEncryption,
+		domain.ResolveContentReencryptTarget(st.contentEncryption, cfg.ContentEncryptionExplicit),
+		keyState,
+		st.secretKeys.ActiveKeyID,
+		st.secretKeys.FormerKeyIDs(),
+	)
 	enrollSvc := newEnrollmentService(clk, repos.txMgr, repos.auth, repos.machine)
 	machineSvc := newMachinesService(logger, repos.machine)
 	sessionSvc := newSessionService(clk, repos.txMgr, repos.session, repos.sessionSecrets, repos.orchestration, st.ephemeral)
@@ -355,6 +363,17 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.orchestration)
 	workerSvc.SetAutoHandoffQueueDrainer(svcs.orchestration)
+	keyState := domain.ContentKeyStateOf(cfg.SecretKeyHex)
+	target := domain.ResolveContentReencryptTarget(st.contentEncryption, cfg.ContentEncryptionExplicit)
+	if target != domain.ContentReencryptTargetSecrets || (keyState == domain.ContentKeyLasting && len(st.secretKeys.Keys) > 1) {
+		workerSvc.SetContentEncryptionRunner(
+			contentapp.NewReencryptor(repos.txMgr, repos.content, st.secretKeys).
+				WithContentStore(repos.content).
+				WithObjectStore(st.objStore).
+				WithTarget(target).
+				WithKeyState(keyState),
+		)
+	}
 
 	metrics := httpx.NewMetrics(func() httpx.DBPoolStats {
 		if pool == nil {
@@ -394,6 +413,13 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 		return nil, nil, err
 	}
 	build.unknownMigrations = warnNewerDatabase(ctx, pool, logger)
+	effectiveEncryption, err := postgres.ResolveContentEncryptionInstallSetting(
+		ctx, pool, cfg.ContentEncryptionExplicit, cfg.ContentEncryption, domain.ContentKeyStateOf(cfg.SecretKeyHex),
+	)
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg.ContentEncryption = effectiveEncryption
 	eventBus, ephemeral, err := openEventBackends(ctx, cfg, pool, clk, cleanups)
 	if err != nil {
 		return nil, nil, err

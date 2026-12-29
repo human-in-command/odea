@@ -6,10 +6,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	authports "odea/server/internal/ports/auth"
 )
 
 // Sealing of the cloisonned /admin console overview, without a database: the
@@ -125,5 +128,73 @@ func TestAdminConsoleOverviewNamesUnknownMigrations(t *testing.T) {
 	got, _ := system["unknown_migrations"].([]any)
 	if len(got) != 1 || got[0] != "999999_later.sql" {
 		t.Fatalf("unknown_migrations = %v", system["unknown_migrations"])
+	}
+}
+
+type stubAdminConsoleStore struct {
+	usage []domain.ContentKeyUsageCount
+}
+
+func (s stubAdminConsoleStore) GetAdminConsoleSystemStats(context.Context, time.Time) authports.AdminConsoleSystemStatsRow {
+	return authports.AdminConsoleSystemStatsRow{DBOK: true}
+}
+
+func (s stubAdminConsoleStore) ListAdminConsoleUsers(context.Context) ([]authports.AdminConsoleUserRow, error) {
+	return nil, nil
+}
+
+func (s stubAdminConsoleStore) ListAdminConsoleOrganizations(context.Context) ([]authports.AdminConsoleOrgRow, error) {
+	return nil, nil
+}
+
+func (s stubAdminConsoleStore) ListAdminConsoleMachines(context.Context, time.Time) ([]authports.AdminConsoleMachineRow, error) {
+	return nil, nil
+}
+
+func (s stubAdminConsoleStore) GetContentEncryptionUsage(context.Context) ([]domain.ContentKeyUsageCount, error) {
+	return s.usage, nil
+}
+
+func TestAdminConsoleOverviewIncludesEncryptionStatus(t *testing.T) {
+	keyV2 := "v2"
+	clk := ports.NewFakeClock(time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC))
+	authSvc := authapp.NewService(nil, authapp.Stores{
+		Console: stubAdminConsoleStore{
+			usage: []domain.ContentKeyUsageCount{
+				{Table: "messages", KeyID: &keyV2, Count: 5},
+			},
+		},
+	}, clk)
+	authSvc.SetContentEncryptionConfig(
+		domain.ContentEncryptionOn,
+		domain.ContentReencryptTargetEncrypt,
+		domain.ContentKeyLasting,
+		"v2",
+		[]string{"v1"},
+	)
+	consoleHandler := &handler{deps: Deps{
+		Version: "1.3.0",
+		Commit:  "abc1234",
+		Clock:   clk,
+		Auth:    authSvc,
+	}}
+	admin := &domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "owner", PlatformAdmin: true}
+	rec, body := callAdminOverview(consoleHandler, admin)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (body: %s)", rec.Code, rec.Body.String())
+	}
+	enc, ok := body["encryption"].(map[string]any)
+	if !ok {
+		t.Fatalf("missing encryption payload: %v", body)
+	}
+	if enc["mode"] != "on" || enc["state"] != "encrypted" || enc["active_key_id"] != "v2" {
+		t.Fatalf("unexpected encryption payload: %v", enc)
+	}
+	if enc["former_key_removal"] != "safe" || enc["can_remove_former_keys"] != true {
+		t.Fatalf("expected safe former key removal: %v", enc)
+	}
+	formerKeys, ok := enc["former_keys"].([]any)
+	if !ok || len(formerKeys) != 1 {
+		t.Fatalf("unexpected former_keys: %v", enc["former_keys"])
 	}
 }

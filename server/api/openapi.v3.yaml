@@ -35411,6 +35411,112 @@ components:
           type: string
         withdrawn_by:
           type: string
+    AuthAdminConsoleEncryptionJSON:
+      type: object
+      required:
+        - active_key_attachments
+        - active_key_id
+        - active_key_rows
+        - can_remove_former_keys
+        - encrypted_content_attachments
+        - encrypted_content_rows
+        - former_key_removal
+        - former_keys
+        - key_state
+        - mode
+        - old_key_attachments
+        - old_key_rows
+        - plain_attachments
+        - plain_rows
+        - ready_for_downgrade
+        - state
+        - target
+        - unknown_key_ids
+        - unknown_key_items
+      properties:
+        active_key_attachments:
+          type: integer
+        active_key_id:
+          type: string
+        active_key_rows:
+          type: integer
+        can_remove_former_keys:
+          type: boolean
+        encrypted_content_attachments:
+          type: integer
+        encrypted_content_rows:
+          type: integer
+        former_key_removal:
+          type: string
+          enum:
+            - keep
+            - none
+            - safe
+        former_keys:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAdminConsoleFormerKeyJSON'
+        key_state:
+          type: string
+          enum:
+            - ephemeral
+            - lasting
+        mode:
+          type: string
+          enum:
+            - off
+            - on
+        old_key_attachments:
+          type: integer
+        old_key_rows:
+          type: integer
+        plain_attachments:
+          type: integer
+        plain_rows:
+          type: integer
+        ready_for_downgrade:
+          type: boolean
+        state:
+          type: string
+          enum:
+            - decrypting
+            - encrypted
+            - encrypting
+            - plain
+            - rotating
+            - unknown_key
+        target:
+          type: string
+          enum:
+            - encrypt
+            - plain
+            - secrets
+        unknown_key_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        unknown_key_items:
+          type: integer
+    AuthAdminConsoleFormerKeyJSON:
+      type: object
+      required:
+        - key_id
+        - remaining_attachments
+        - remaining_rows
+        - safe_to_remove
+      properties:
+        key_id:
+          type: string
+        remaining_attachments:
+          type: integer
+        remaining_rows:
+          type: integer
+        safe_to_remove:
+          type: boolean
     AuthAdminConsoleMachineJSON:
       type: object
       required:
@@ -35462,6 +35568,8 @@ components:
         - total_users
         - users
       properties:
+        encryption:
+          $ref: '#/components/schemas/AuthAdminConsoleEncryptionJSON'
         generated_at:
           type: string
         machines:

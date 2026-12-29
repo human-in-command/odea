@@ -40,6 +40,8 @@ type adminTelemetryFakeRepo struct {
 	consoleOrgsErr  error
 	consoleMachines []authports.AdminConsoleMachineRow
 	consoleMachErr  error
+	encryptionUsage []domain.ContentKeyUsageCount
+	encryptionErr   error
 }
 
 func (f *adminTelemetryFakeRepo) CreateAgentFeedback(_ context.Context, p authports.CreateAgentFeedbackParams) (authports.AgentFeedbackRow, error) {
@@ -94,6 +96,9 @@ func (f *adminTelemetryFakeRepo) ListAdminConsoleOrganizations(context.Context) 
 }
 func (f *adminTelemetryFakeRepo) ListAdminConsoleMachines(context.Context, time.Time) ([]authports.AdminConsoleMachineRow, error) {
 	return f.consoleMachines, f.consoleMachErr
+}
+func (f *adminTelemetryFakeRepo) GetContentEncryptionUsage(context.Context) ([]domain.ContentKeyUsageCount, error) {
+	return f.encryptionUsage, f.encryptionErr
 }
 
 func assertAdminTelemetryRefusal(t *testing.T, err error, wantStatus int, wantCode apiv3.RefusalCode) {
@@ -245,8 +250,42 @@ func TestAdminTelemetry_GracefulDefaultsAndHappyPaths(t *testing.T) {
 		t.Fatalf("expected the failed user list to fail the overview, got %v", err)
 	}
 	repo.consoleUsersErr = nil
-	ov, err := svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second))
-	if err != nil || !ov.System.DBOK || ov.System.ActiveSessions != 5 || len(ov.Users) != 0 || len(ov.Organizations) != 1 || ov.Machines == nil {
-		t.Fatalf("unexpected console overview: %+v", ov)
+	overview, err := svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second))
+	if err != nil || !overview.System.DBOK || overview.System.ActiveSessions != 5 || len(overview.Users) != 0 || len(overview.Organizations) != 1 || overview.Machines == nil {
+		t.Fatalf("unexpected console overview: %+v", overview)
+	}
+	if overview.Encryption != nil {
+		t.Fatalf("expected nil encryption status before config, got %+v", overview.Encryption)
+	}
+
+	keyV1 := "v1"
+	keyV2 := "v2"
+	repo.encryptionUsage = []domain.ContentKeyUsageCount{
+		{Table: "messages", KeyID: nil, Count: 3},
+		{Table: "messages", KeyID: &keyV2, Count: 10},
+		{Table: "attachments", KeyID: &keyV1, Count: 2},
+	}
+	svc.SetContentEncryptionConfig(
+		domain.ContentEncryptionOn,
+		domain.ContentReencryptTargetEncrypt,
+		domain.ContentKeyLasting,
+		"v2",
+		[]string{"v1"},
+	)
+	overview, err = svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second))
+	if err != nil || overview.Encryption == nil {
+		t.Fatalf("expected encryption status, got ov=%+v err=%v", overview, err)
+	}
+	if overview.Encryption.State != domain.ContentEncryptionStateEncrypting ||
+		overview.Encryption.PlainRows != 3 ||
+		overview.Encryption.ActiveKeyRows != 10 ||
+		overview.Encryption.OldKeyAttachments != 2 ||
+		overview.Encryption.CanRemoveFormerKeys {
+		t.Fatalf("unexpected encryption status: %+v", overview.Encryption)
+	}
+
+	repo.encryptionErr = errors.New("usage failed")
+	if _, err := svc.GetAdminConsoleOverview(ctx, now, now.Add(-90*time.Second)); !errors.Is(err, repo.encryptionErr) {
+		t.Fatalf("expected encryption usage error to fail overview, got %v", err)
 	}
 }
