@@ -407,6 +407,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("sessions", "delivery_blocked_author", "actor handle that set delivery block"),
 	clearText("sessions", "end_reason", "closed session end reason enum"),
 	clearText("sessions", "model", "model identifier running the session"),
+	clearText("sessions", "parent_outage_episode", "outage episode deduplication key"),
 	clearText("sessions", "reasoning", "reasoning effort code for the session"),
 	clearText("sessions", "relaunch_state", "closed relaunch state enum"),
 	clearText("sessions", "repo_remote", "git remote URL for repository matching"),

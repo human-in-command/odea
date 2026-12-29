@@ -158,7 +158,7 @@ func TestParentOutageNoticePG17_HandoffDeduplicationRecoveryAndFailover(t *testi
 	if err != nil {
 		t.Fatalf("create parentSucc: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, parentOrig.ID, startedAt.Add(time.Minute)); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'handoff' WHERE id = $1`, parentOrig.ID, startedAt.Add(time.Minute)); err != nil {
 		t.Fatalf("end parentOrig: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
