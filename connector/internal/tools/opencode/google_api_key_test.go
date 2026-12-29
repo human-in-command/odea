@@ -54,6 +54,7 @@ type fakeOpenCodeRuntime struct {
 	journals    []string
 	turns       []contract.TurnResult
 	credits     []contract.OutOfCreditEvent
+	afterTurns  int
 	mode        string
 	nextTurn    func(inv recordedOpenCodeInvocation) (string, string, error)
 	notify      chan struct{}
@@ -87,6 +88,12 @@ func (f *fakeOpenCodeRuntime) snapshotCredits() []contract.OutOfCreditEvent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]contract.OutOfCreditEvent(nil), f.credits...)
+}
+
+func (f *fakeOpenCodeRuntime) afterTurnsCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.afterTurns
 }
 
 func signalChan(ch chan struct{}) {
@@ -212,6 +219,9 @@ func newGoogleAPITestAgent(
 		signalChan(runtimeFake.notify)
 	})
 	agent.AfterTurn = func(*conversation) {
+		runtimeFake.mu.Lock()
+		runtimeFake.afterTurns++
+		runtimeFake.mu.Unlock()
 		signalChan(runtimeFake.notify)
 	}
 	agent.WireAccountSecrets(
@@ -249,6 +259,9 @@ func newGoogleAPITestAgent(
 		return &fakeTurn{output: out, errs: errs, err: err, done: closedChan()}, nil
 	}
 	agent.Load()
+	t.Cleanup(func() {
+		agent.Jobs.Wait()
+	})
 	return agent
 }
 
@@ -412,9 +425,12 @@ func TestGoogleAPIKeyNonAPIQueriesAndSiblingSessionsAreIsolated(t *testing.T) {
 
 	awaitUntil(t, runtimeFake.notify, "2 sibling/API invocations", func() bool {
 		runtimeFake.mu.Lock()
-		defer runtimeFake.mu.Unlock()
-		return len(runtimeFake.invocations) >= 2
+		invCount := len(runtimeFake.invocations)
+		afterCount := runtimeFake.afterTurns
+		runtimeFake.mu.Unlock()
+		return invCount >= 2 && afterCount >= 2
 	})
+	agent.Jobs.Wait()
 
 	runtimeFake.mu.Lock()
 	defer runtimeFake.mu.Unlock()
@@ -503,8 +519,9 @@ func TestGoogleAPIKeyLaunchRestartWakeAndNoLeak(t *testing.T) {
 		conv := agent.Convs[sess.Job]
 		attached := conv != nil && conv.Conversation == "ses_googleapi1234"
 		agent.Mu.Unlock()
-		return attached
+		return attached && runtimeFake.afterTurnsCount() >= 1
 	})
+	agent.Jobs.Wait()
 
 	restarted := newGoogleAPITestAgent(t, dir, bin, repo, &config.ToolConfig{}, prov, runtimeFake)
 	del, err := restarted.OpenDelivery(&contract.LocalSession{
@@ -516,6 +533,9 @@ func TestGoogleAPIKeyLaunchRestartWakeAndNoLeak(t *testing.T) {
 		t.Fatalf("OpenDelivery after restart failed: %v", err)
 	}
 	t.Cleanup(func() {
+		_ = del.Close()
+	})
+	t.Cleanup(func() {
 		_, _ = restarted.Terminate(contract.TerminateTarget{Job: sess.Job})
 	})
 	if err := del.Deliver("wake up", &contract.DeliveryMessage{ID: "msg-1"}); err != nil {
@@ -524,9 +544,12 @@ func TestGoogleAPIKeyLaunchRestartWakeAndNoLeak(t *testing.T) {
 
 	awaitUntil(t, runtimeFake.notify, "2 invocations (launch + wake)", func() bool {
 		runtimeFake.mu.Lock()
-		defer runtimeFake.mu.Unlock()
-		return len(runtimeFake.invocations) >= 2
+		invCount := len(runtimeFake.invocations)
+		afterCount := runtimeFake.afterTurns
+		runtimeFake.mu.Unlock()
+		return invCount >= 2 && afterCount >= 2
 	})
+	restarted.Jobs.Wait()
 
 	runtimeFake.mu.Lock()
 	if len(runtimeFake.invocations) != 2 {
@@ -645,8 +668,9 @@ func TestGoogleAPIKeyMissingUnsafeRefusedAndExhaustedErrors(t *testing.T) {
 		_, _ = agent.Terminate(contract.TerminateTarget{Job: sess.Job})
 	})
 	awaitUntil(t, runtimeFake.notify, "refused turn result", func() bool {
-		return len(runtimeFake.snapshotTurns()) >= 1
+		return len(runtimeFake.snapshotTurns()) >= 1 && runtimeFake.afterTurnsCount() >= 1
 	})
+	agent.Jobs.Wait()
 	turns := runtimeFake.snapshotTurns()
 	if len(turns) == 0 || !contract.SignInNeeded(turns[0].Cause) || contract.ClassifyFailure(turns[0].Cause) != apiv3.TurnFailureSignIn {
 		t.Fatalf("refused key turn = %+v, want SignInNeeded", turns)
@@ -665,12 +689,16 @@ func TestGoogleAPIKeyMissingUnsafeRefusedAndExhaustedErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenDelivery failed: %v", err)
 	}
+	t.Cleanup(func() {
+		_ = del.Close()
+	})
 	if err := del.Deliver("go", &contract.DeliveryMessage{ID: "msg-429"}); err != nil {
 		t.Fatalf("Deliver failed: %v", err)
 	}
 	awaitUntil(t, runtimeFake.notify, "429 credit + turn result", func() bool {
-		return len(runtimeFake.snapshotCredits()) >= 1 && len(runtimeFake.snapshotTurns()) >= 2
+		return len(runtimeFake.snapshotCredits()) >= 1 && len(runtimeFake.snapshotTurns()) >= 2 && runtimeFake.afterTurnsCount() >= 2
 	})
+	agent.Jobs.Wait()
 	credits := runtimeFake.snapshotCredits()
 	turns = runtimeFake.snapshotTurns()
 	if len(credits) == 0 || credits[0].Provider != "google" || credits[0].Tool != Tool || credits[0].SessionID != 777 {
@@ -714,8 +742,9 @@ func TestGoogleAPIKeyMissingUnsafeRefusedAndExhaustedErrors(t *testing.T) {
 		missingConv := aMissing.Convs[sessMissing.Job]
 		attached := missingConv != nil && missingConv.Conversation == "ses_ok12345678"
 		aMissing.Mu.Unlock()
-		return attached
+		return attached && rtMissing.afterTurnsCount() >= 1
 	})
+	aMissing.Jobs.Wait()
 	if err := os.Remove(keyPathMissing); err != nil {
 		t.Fatal(err)
 	}
@@ -727,6 +756,9 @@ func TestGoogleAPIKeyMissingUnsafeRefusedAndExhaustedErrors(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenDelivery for missing-wake test failed: %v", err)
 	}
+	t.Cleanup(func() {
+		_ = delMissing.Close()
+	})
 	rtMissing.mu.Lock()
 	beforeWake := len(rtMissing.invocations)
 	rtMissing.mu.Unlock()
@@ -736,6 +768,7 @@ func TestGoogleAPIKeyMissingUnsafeRefusedAndExhaustedErrors(t *testing.T) {
 	awaitUntil(t, rtMissing.notify, "missing-key wake turn result", func() bool {
 		return len(rtMissing.snapshotTurns()) >= 1
 	})
+	aMissing.Jobs.Wait()
 	rtMissing.mu.Lock()
 	afterWake := len(rtMissing.invocations)
 	rtMissing.mu.Unlock()
