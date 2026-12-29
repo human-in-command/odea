@@ -1,3 +1,4 @@
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -60,6 +61,26 @@ class OneSourceTest(unittest.TestCase):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         for module in pc.GO_MODULES:
             self.assertIn(f"working-directory: {module}\n        run: golangci-lint run", ci)
+
+    def test_area_filter_exact_paths_exist(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        exact_paths = set()
+        for group in re.findall(r"match '\^\(([^']+)\)'", ci):
+            for alt in re.split(r"\|(?![^()]*\))", group):
+                if not alt.endswith("$"):
+                    continue
+                candidate = alt[:-1].replace(r"\.", ".")
+                if any(ch in candidate for ch in "*?+[]{}^\\"):
+                    continue
+                m = re.fullmatch(r"([^()]*)\(([^()]+)\)([^()]*)", candidate)
+                if m:
+                    for opt in m.group(2).split("|"):
+                        exact_paths.add(f"{m.group(1)}{opt}{m.group(3)}")
+                elif "(" not in candidate and ")" not in candidate:
+                    exact_paths.add(candidate)
+        self.assertTrue(exact_paths, "no exact file paths extracted from ci.yml area filters")
+        for path in sorted(exact_paths):
+            self.assertTrue((ROOT / path).is_file(), path)
 
 
 class PushedCommitTest(unittest.TestCase):
