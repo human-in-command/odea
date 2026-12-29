@@ -45,9 +45,6 @@ func TestGetSingleMessageIntegration(t *testing.T) {
 	}
 	msgID := firstPost.Message.ID
 
-	resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%%F0%%9F%%91%%8D", tid, msgID), nil, harness.SessionHeaders(aCode))
-	testhttp.MustStatus(t, resp, raw, http.StatusOK)
-
 	resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", tid), map[string]any{
 		"content":  "Please review this",
 		"reply_to": msgID,
@@ -100,7 +97,10 @@ func TestGetSingleMessageIntegration(t *testing.T) {
 		t.Fatal("expected request_statuses.received_at to remain NULL after GET /api/v3/messages/{id}")
 	}
 
-	// 2. Reactions on first message.
+	// 2. B reacts to A's first message after zero-receipt checks, then reads it.
+	resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%%F0%%9F%%91%%8D", tid, msgID), nil, harness.SessionHeaders(bCode))
+	testhttp.MustStatus(t, resp, raw, http.StatusOK)
+
 	resp, raw = testhttp.RtJSON(t, harness.Srv, http.MethodGet, fmt.Sprintf("/api/v3/messages/%d", msgID), nil, harness.SessionHeaders(bCode))
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var msgDetail apiv3.MessageDetailResponse
