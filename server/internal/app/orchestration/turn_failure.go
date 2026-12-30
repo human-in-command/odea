@@ -1,6 +1,7 @@
 package orchestration
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,8 @@ type TurnFailureInput struct {
 	SignIn     bool   // the tool must be signed in again
 	FirstTurn  bool   // the first turn of a spawn
 	GaveUp     bool   // the connector will not try again
+
+	CredentialFingerprint string
 }
 
 type TurnFailureResult struct {
@@ -128,6 +131,11 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 // ReportTurnFailure persists the failure state and records any visible notification
 // or retry chain action.
 func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in TurnFailureInput) (TurnFailureResult, error) {
+	if err := s.recordTurnCredential(ctx, actor, turnCredentialReport{
+		SessionKey: in.SessionKey, Fingerprint: in.CredentialFingerprint, Failure: cmp.Or(in.Kind, string(apiv3.TurnFailureOther)),
+	}); err != nil {
+		return TurnFailureResult{}, err
+	}
 	target, err := s.resolveTurnFailureTarget(ctx, actor, in)
 	if err != nil {
 		return TurnFailureResult{}, err
@@ -441,7 +449,10 @@ func failureLine(cause, tool, machine string, signIn bool, kind apiv3.TurnFailur
 // ReportTurnSuccess: a connector reports a turn that really succeeded. Only
 // this clears a 'turn' failure state on the session; clearing nothing (unknown
 // or ended session, no state, a 'delivery' state) is a no-op.
-func (s *Service) ReportTurnSuccess(ctx context.Context, actor domain.Actor, sessionKey string) error {
+func (s *Service) ReportTurnSuccess(ctx context.Context, actor domain.Actor, sessionKey, fingerprint string) error {
+	if err := s.recordTurnCredential(ctx, actor, turnCredentialReport{SessionKey: sessionKey, Fingerprint: fingerprint}); err != nil {
+		return err
+	}
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.Forbidden(
 			apiv3.CodeConnectorOnly,

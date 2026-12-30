@@ -95,6 +95,7 @@ type Service struct {
 	version         string
 	secretKeys      domain.SecretKeyRing
 	contentKeyState domain.ContentKeyState
+	probeCredential func(ctx context.Context, ownerUserID, accountID int64)
 }
 
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {

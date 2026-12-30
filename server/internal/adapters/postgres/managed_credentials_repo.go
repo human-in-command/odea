@@ -54,9 +54,9 @@ func (r *OrchestrationRepo) LastCredentialProbeAt(ctx context.Context, accountID
 		SELECT MAX(a.requested_at)
 		FROM actions a
 		JOIN tool_accounts ta ON ta.id = a.target_tool_account_id
-		WHERE a.target_tool_account_id = $1 AND a.type = '`+apiv3.ActionAccountCredentialProbe+`'
+		WHERE a.target_tool_account_id = $1 AND a.type = $2
 		  AND a.requested_at >= COALESCE(ta.credential_updated_at, '-infinity'::timestamptz)
-	`, accountID).Scan(&last); err != nil {
+	`, accountID, apiv3.ActionAccountCredentialProbe).Scan(&last); err != nil {
 		return nil, fmt.Errorf("read last credential probe of account %d: %w", accountID, err)
 	}
 	return utcTimePtr(last), nil

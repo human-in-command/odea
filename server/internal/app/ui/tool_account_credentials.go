@@ -18,6 +18,16 @@ func (s *Service) SetContentKeyState(state domain.ContentKeyState) {
 	s.contentKeyState = state
 }
 
+func (s *Service) SetCredentialProbeRequester(request func(ctx context.Context, ownerUserID, accountID int64)) {
+	s.probeCredential = request
+}
+
+func (s *Service) requestProbe(ctx context.Context, ownerUserID, accountID int64) {
+	if s.probeCredential != nil {
+		s.probeCredential(ctx, ownerUserID, accountID)
+	}
+}
+
 func (s *Service) CreateAPIKeySubscription(ctx context.Context, actor domain.Actor, provider, label string, key domain.APIKey) (domain.ManagedCredentialStatus, error) {
 	write, err := s.credentialWrite(actor, key)
 	if err != nil {
@@ -31,7 +41,11 @@ func (s *Service) CreateAPIKeySubscription(ctx context.Context, actor domain.Act
 	if ref != nil {
 		return domain.ManagedCredentialStatus{}, ref
 	}
-	return s.stores.ToolAccountCredentials.CreateManagedToolAccount(ctx, acc, write)
+	status, err := s.stores.ToolAccountCredentials.CreateManagedToolAccount(ctx, acc, write)
+	if err == nil {
+		s.requestProbe(ctx, write.OwnerUserID, status.AccountID)
+	}
+	return status, err
 }
 
 func (s *Service) StoreToolAccountCredential(ctx context.Context, actor domain.Actor, accountID int64, key domain.APIKey) (domain.ManagedCredentialStatus, error) {
@@ -40,6 +54,9 @@ func (s *Service) StoreToolAccountCredential(ctx context.Context, actor domain.A
 		return domain.ManagedCredentialStatus{}, err
 	}
 	status, err := s.stores.ToolAccountCredentials.StoreToolAccountCredential(ctx, accountID, write)
+	if err == nil {
+		s.requestProbe(ctx, write.OwnerUserID, status.AccountID)
+	}
 	return status, unknownToolAccount(err)
 }
 

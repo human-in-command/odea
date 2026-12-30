@@ -1,7 +1,6 @@
 package orchestration
 
 import (
-	"cmp"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -113,14 +112,9 @@ func (h *Handler) handlePostConnectorTurnFailure(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if err := h.deps.Orchestration.RecordTurnCredential(r.Context(), actor, orchestrationapp.TurnCredentialReport{
-		SessionKey: body.SessionKey, Fingerprint: body.CredentialFingerprint, Failure: cmp.Or(body.Kind, string(apiv3.TurnFailureOther)),
-	}); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	res, err := h.deps.Orchestration.ReportTurnFailure(r.Context(), actor, orchestrationapp.TurnFailureInput{
 		SessionKey: body.SessionKey, Cause: body.Cause, Kind: body.Kind, SignIn: body.SignIn, FirstTurn: body.FirstTurn, GaveUp: body.GaveUp,
+		CredentialFingerprint: body.CredentialFingerprint,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
@@ -138,13 +132,7 @@ func (h *Handler) handlePostConnectorTurnSuccess(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if err := h.deps.Orchestration.RecordTurnCredential(r.Context(), actor, orchestrationapp.TurnCredentialReport{
-		SessionKey: body.SessionKey, Fingerprint: body.CredentialFingerprint,
-	}); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if err := h.deps.Orchestration.ReportTurnSuccess(r.Context(), actor, body.SessionKey); err != nil {
+	if err := h.deps.Orchestration.ReportTurnSuccess(r.Context(), actor, body.SessionKey, body.CredentialFingerprint); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}

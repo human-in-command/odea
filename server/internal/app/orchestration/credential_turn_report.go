@@ -9,13 +9,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-type TurnCredentialReport struct {
+type turnCredentialReport struct {
 	SessionKey  string
 	Fingerprint string
 	Failure     string
 }
 
-func (s *Service) RecordTurnCredential(ctx context.Context, actor domain.Actor, report TurnCredentialReport) error {
+func (s *Service) recordTurnCredential(ctx context.Context, actor domain.Actor, report turnCredentialReport) error {
 	fingerprint := strings.TrimSpace(report.Fingerprint)
 	if fingerprint == "" || actor.Kind != domain.ActorMachine || actor.MachineID <= 0 || s.stores.ManagedCredentials == nil {
 		return nil

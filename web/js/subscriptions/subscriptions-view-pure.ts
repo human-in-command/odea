@@ -138,7 +138,7 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
   });
 }
 
-function accessFacts(src: QuotaTelemetryAccount): AccessAccount {
+function accessFacts(src: QuotaTelemetryAccount): Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> {
   const {
     access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
     measurement_capabilities, machine_access,

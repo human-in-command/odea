@@ -281,7 +281,9 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 		return
 	}
 	d.NotifyMachineConfigChanged = rt.deps.Orchestration.NotifyMachineConfigChanged
-	d.RequestCredentialProbe = rt.deps.Orchestration.RequestCredentialProbe
+	if rt.deps.UI != nil {
+		rt.deps.UI.SetCredentialProbeRequester(rt.deps.Orchestration.RequestCredentialProbe)
+	}
 	d.WakeHibernatedHandoffsForThread = func(ctx context.Context, threadID int64) error {
 		_, err := rt.deps.Orchestration.WakeHibernatedHandoffsForThread(ctx, threadID, nil)
 		return err
