@@ -26,7 +26,7 @@
   "connector/internal/reaper": 34,
   "connector/internal/sessionsecrets": 59,
   "connector/internal/shim": 114,
-  "connector/internal/stale": 105,
+  "connector/internal/stale": 37,
   "connector/internal/state": 72,
   "connector/internal/testguard": 12,
   "connector/internal/testhome": 13,
