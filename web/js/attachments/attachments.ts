@@ -50,7 +50,6 @@ export function attachmentEl(m: CardMessage): HTMLElement | null {
     return h('div', { class: 'piece piece-video' }, zoneVideo(m.thread_id, p), footer, status);
   }
   if (kind === 'audio') {
-    // Native bar fits in the card without thumbnail; nothing auto-plays.
     return h('div', { class: 'piece piece-audio' }, audioReader(m.thread_id, p), footer, status);
   }
   if (kind !== 'image' && readingInfo) {
@@ -69,12 +68,10 @@ export function attachmentEl(m: CardMessage): HTMLElement | null {
     return h('div', { class: `piece piece-pdf piece-${kind}` }, icEl, footer, status);
   }
   if (kind === 'texte') {
-    // Text is read escaped; filename only picks Markdown vs plain pre.
     const zone = h('div', { class: 'piece-texte' });
     textReader(m.thread_id, p).then((el) => clear(zone).appendChild(el));
     return h('div', { class: 'piece attachment-text-host' }, zone, footer, status);
   }
-  // Register thread images so the viewer steps across them.
   recordImages(m.thread_id, [{ ...p, message_id: m.id, auteur: m.author, created_at: m.created_at }]);
   return h('div', { class: 'piece piece-image' }, imageFrame(m.thread_id, p), footer, status);
 }
@@ -134,7 +131,6 @@ function openAttachment(m: LineMessage, status: Element, hostName: HTMLElement, 
 
 function thumbnailMini(tid: number, p: Pick<Attachment, 'id'>) {
   const ic = icon('video', '15');
-  // Keep kind icon when server thumbnail is unavailable.
   thumbnail(tid, p.id, 's').then((url) => {
     ic.replaceWith(h('img', { class: 'pl-thumb-img', alt: '', src: url }));
   }, () => {});
@@ -174,7 +170,6 @@ export function lineEl(ms: LineMessage[]) {
   const attachments = ms.map((m) => m.attachment);
   const kinds = new Set(attachments.map(lineKind));
   const kind = kinds.size === 1 ? [...kinds][0] : 'fichier';
-  // Register thread images so the viewer steps across them.
   const images = ms.filter((m) => lineKind(m.attachment) === 'image')
     .map((m) => ({ ...m.attachment, message_id: m.id, auteur: m.author, created_at: m.created_at }));
   if (images.length) recordImages(tid, images);
@@ -207,7 +202,6 @@ export function lineEl(ms: LineMessage[]) {
       names.appendChild(wire(h('button', { class: 'pl-name-b', type: 'button', text: m.attachment.name,
         title: `${OPEN[lineKind(m.attachment)]} — ${m.attachment.name} · ${readableSize(m.attachment.size)}` }), m));
     });
-    // Group head opens a thumbnail grid when multiple videos arrive together; names still play individually.
     if (ms.length > 1 && kind === 'video' && kinds.size === 1) {
       const bHead = h('button', { class: 'pl-b pl-head-b', type: 'button',
         title: tp('pieces.msg_videos_tip'), 'aria-expanded': 'false' },

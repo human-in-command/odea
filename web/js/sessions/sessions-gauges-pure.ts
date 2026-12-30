@@ -45,7 +45,6 @@ export function measureState(m: SessionMetrics|null|undefined): string|null {
 
 export function contextText(m: SessionMetrics|null): string {
   const e = measureState(m);
-  // `m` is non-null past this line: measureState answers null only for a missing `m`.
   if (e == null || e === 'non_mesuree') return '—';
   if (e === 'echec') return tp('ss.ctx_fail');
   if (e === 'cumul') return tp('ss.ctx_unmeasurable');
@@ -81,7 +80,6 @@ export function workGauge(part: number|null): GaugeView {
     titre: tp('ss.gauge_work_tip', { min }) };
 }
 
-// Hide context share when unreachable; cumulative counters are unmeasurable.
 export function contextGauge(m: SessionMetrics|null, unreachable: boolean = false): GaugeView {
   const name = tp('ss.gauge_ctx');
   const e = measureState(m);
@@ -93,7 +91,6 @@ export function contextGauge(m: SessionMetrics|null, unreachable: boolean = fals
   if (e === 'sans_fenetre' || e === 'depasse') {
     return { nom: name, texte: tp('ss.ctx_no_win', { val: contextText(m) }), niveau: 'inconnu', part: 0, titre: contextTitle(m) };
   }
-  // `m` is non-null past the unmeasured branch; `Number(p)` is the coercion `p / 100` already did.
   const p = m?.percent;
   return { nom: name, texte: `${p} %`, niveau: e === 'perimee' ? 'perimee' : ringLevel(p),
     part: Math.max(0, Math.min(1, Number(p) / 100)), titre: contextTitle(m) || tp('ss.ctx_pct', { p }) };

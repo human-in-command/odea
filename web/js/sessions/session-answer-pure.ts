@@ -1,7 +1,6 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { formatDateTime, formatHourMinute, instanceDayKey } from '../core/formats-pure.ts';
 
-// Return null when absent or unreadable; never guess a time.
 export function answerMoment(iso: unknown, nowMs: number): string | null {
   const ms = typeof iso === 'string' ? Date.parse(iso) : NaN;
   if (!Number.isFinite(ms)) return null;

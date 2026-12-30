@@ -79,7 +79,6 @@ function openLine(ctx: ViewContext, s: SessionRow): HTMLElement {
   const presence = unreachable ? null : textPresence(s);
   const blocking = blockedText(s);
   const answer = sessionAnswerLine(s.answer);
-  // Open session that will not answer shows why in its state, not "Available".
   const saidState = blocking ? tp('ss.delivery_blocked') : (!unreachable && sessionAnswerState(s.answer)) || V2_STATE[e];
   const aT = activitySession(s.id);
   const mpill = modelPill(s.model, s.effort, s);

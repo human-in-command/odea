@@ -10,7 +10,6 @@ export type ContextCell = {
   title: string
 };
 
-// Show failure reason even when unreachable; show dash only for non-failed unreachable.
 export function contextCell(m: Apiv3SessionMetricsView | null, unreachable: boolean, p: number | null): ContextCell {
   const em = measureState(m);
   const max = m ? maxText(m.context_max) : null;

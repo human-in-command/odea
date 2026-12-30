@@ -37,7 +37,6 @@ function pdfCard(tid: Id, p: Attachment, a: Preview & Required<Pick<Preview, 'pd
       h('div', { class: 'pfc-a' }, read, downloadButton(tid, p, status)), status));
 }
 
-/** Archive line. */
 function zipLine(f: TreeFile, cls = '') {
   const m = entryMarks(f);
   return h('li', { class: `pfc-f${cls}${m.length ? ' alerte' : ''}`, title: f.name },
@@ -46,7 +45,6 @@ function zipLine(f: TreeFile, cls = '') {
     h('span', { class: 't', text: readableSize(f.size) }));
 }
 
-/** Folder files. */
 function zipFiles(files: TreeFile[]) {
   const ul = h('ul', { class: 'pfc-fs' });
   ul.append(...files.slice(0, SEEN_FILES).map((f) => zipLine(f)));

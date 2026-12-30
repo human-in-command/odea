@@ -36,7 +36,6 @@ export function welcomeFacts(w: ServedWelcome, languageCode: string|null = curre
   };
 }
 
-// Keep 404 welcome_not_served as a neutral notice rather than an error.
 export function welcomeOutcome(e: {status?: number, body?: {error?: string}|null}|null|undefined): WelcomeOutcome {
   if (!e) return 'error';
   if (e.status === 401) return 'signed_out';

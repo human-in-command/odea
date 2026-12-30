@@ -12,7 +12,6 @@ export type HibernationProbe = {hibernated?: boolean, state?: string|null, hando
 
 export type WarmHibernatePayload = {warm_hibernate_idle_minutes: number, warm_hibernate_context_min: number, warm_hibernate_fallback_requests?: number, warm_hibernate_fallback_tokens?: number};
 
-// The server's bounds, read from the generated limits module.
 export const WARM_HIBERNATE_BOUNDS = Object.freeze({
   idleMinutes: Object.freeze({ min: LIMITS.warmHibernateMinIdleMinutes, max: LIMITS.warmHibernateMaxIdleMinutes, default: LIMITS.warmHibernateDefaultIdleMinutes }),
   contextMin: Object.freeze({ min: LIMITS.warmHibernateMinContextMin, max: LIMITS.warmHibernateMaxContextMin, default: LIMITS.warmHibernateDefaultContextMin }),

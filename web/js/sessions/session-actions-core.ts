@@ -20,16 +20,12 @@ export type TerminateResult = { session_id: number, ok: boolean, mode?: string, 
 
 export type TerminateLine = TerminateResult & { name: string, text: string };
 
-/** A line of an outcome: one session's result. */
 export type ResultLine = { name: string, ok: boolean, text: string };
 
-/** A line of the strip's list: what a session gets. */
 export type StripLine = { name: string, effect: string, mode: string };
 
-/** What `envoyer` gives back: a sentence, nothing (the strip closes), or the rows of the result (a strip's lines, or the results of an end or a handoff request). */
 export type StripResult = ResultLine[] | TerminateLine[] | string | null;
 
-/** A confirmation strip: its root, with the `focusGeste` hook of the menu. */
 export type Strip = HTMLDivElement & { focusGeste: () => void };
 
 export type StripOptions = {
@@ -61,7 +57,6 @@ export async function readSessions(force?: boolean, opts?: ReadOptions): Promise
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
-      // Never filtered: gives session state and actions wherever a session appears.
       const data = (
         await api('GET', unfilteredPath('/api/v3/ui/sessions'), undefined, opts)) as Reply<'GET /api/v3/ui/sessions'>;
       cache = { at: Date.now(), data, parId: sessionsById(data) };
@@ -76,7 +71,6 @@ export async function readSessions(force?: boolean, opts?: ReadOptions): Promise
 
 export function forgetSessions() { cache = null; }
 
-// Uncached and context-filtered for the Sessions screen list.
 export async function readScreenSessions(opts?: ReadOptions): Promise<SessionsRead> {
   const data = (
     await api('GET', '/api/v3/ui/sessions', undefined, opts)) as Reply<'GET /api/v3/ui/sessions'>;

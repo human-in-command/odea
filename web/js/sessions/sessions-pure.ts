@@ -19,15 +19,14 @@ export {
   sessionUsageTokens, sessionUsageText, sessionUsageTitle, usageCostText, usageTokensText,
 } from './sessions-usage-pure.ts';
 
-/** A session of GET /api/v3/ui/overview: its repository and its palette slot or colour. */ export type OverviewSession = {repo?: string|null, color_slot?: number|null, color_hex?: string|null};
-/** A thread of GET /api/v3/ui/overview, as generated. */ export type OverviewThread = UiOverviewThread;
+export type OverviewSession = {repo?: string|null, color_slot?: number|null, color_hex?: string|null};
+export type OverviewThread = UiOverviewThread;
 export type ThreadRef = {id: number, subject?: string|null};
-/** A group of "At work": its thread (null without one), its heat, its sessions. */ export type ThreadGroup = {fil: ThreadRef|null, recents: number, sessions: SessionLine[]};
-/** The three columns of the open sessions. */ export type Filing = {nettoyer: Array<{s: SessionLine, raison: string}>, travail: SessionLine[], veille: SessionLine[]};
-/** One dimension of the filter bar: the value(s) of a session (`of`), and its words (`name`). */ export type SessionDim = {key: string, label: string, of: (s: SessionLine) => string|string[]|null, name: (value: string) => string};
-/** The words of the filter bar's values. */ export type DimNames = {tool: (value: string) => string, model: (value: string) => string, baseModel: (value: string|null) => string, end: (value: string|null) => string};
+export type ThreadGroup = {fil: ThreadRef|null, recents: number, sessions: SessionLine[]};
+export type Filing = {nettoyer: Array<{s: SessionLine, raison: string}>, travail: SessionLine[], veille: SessionLine[]};
+export type SessionDim = {key: string, label: string, of: (s: SessionLine) => string|string[]|null, name: (value: string) => string};
+export type DimNames = {tool: (value: string) => string, model: (value: string) => string, baseModel: (value: string|null) => string, end: (value: string|null) => string};
 
-// Single shared formatter; include repo with random code unless repo is absent/'aucun'.
 export function displayName(roleName: string|null|undefined, code: string|null|undefined, repo: string|null|undefined): string|null {
   if (roleName) return roleName;
   if (!code) return null;
@@ -75,7 +74,7 @@ export function groupOpen(lines: SessionLine[]|null|undefined): {joignables: Ses
   return { joignables: reachable, injoignables: unreachableOnes };
 }
 
-/** Open-session summary. */ export function openSummary(lines: SessionLine[]|null|undefined) {
+export function openSummary(lines: SessionLine[]|null|undefined) {
   const openOnes = (lines || []).filter((s) => !s.ended_at && !isHibernatedSession(s));
   let highest: {nom: string, pourcentage: number}|null = null;
   for (const s of openOnes) {
@@ -101,7 +100,7 @@ export function shortenedThreads<T>(threads: T[]|null|undefined, max: number): {
 
 const MACHINE_PREFIX = '/sessions/machine/';
 
-/** Machine route path. */ export function machineSessionsPath(machineName: string): string {
+export function machineSessionsPath(machineName: string): string {
   return MACHINE_PREFIX + encodeURIComponent(machineName);
 }
 
@@ -113,11 +112,11 @@ export function machineFromPath(filePath: string|null|undefined): string|null {
   try { return decodeURIComponent(raw); } catch (e) { return raw; }
 }
 
-/** End-in-Odea-only tag. */ export function endException(mode: string|null|undefined): string|null {
+export function endException(mode: string|null|undefined): string|null {
   return mode === 'odea_only' ? tp('ss.end_odea_only') : null;
 }
 
-/** Group open sessions by machine. */ export function groupByMachine(lines: SessionLine[]|null|undefined) {
+export function groupByMachine(lines: SessionLine[]|null|undefined) {
   const byHost: Map<string, SessionLine[]> = new Map();
   for (const s of lines || []) {
     const machineEntry = s.machine || '';
@@ -130,8 +129,7 @@ export function machineFromPath(filePath: string|null|undefined): string|null {
     .map(([machineEntry, l]) => ({ cle: `poste:${machineEntry}`, titre: machineEntry || tp('ss.no_host'), lignes: l }));
 }
 
-// Group by machine only when >= 2 machines exist so single-host views stay flat.
-/** True with >= 2 machines. */ export function regroup(lines: SessionLine[]|null|undefined): boolean {
+export function regroup(lines: SessionLine[]|null|undefined): boolean {
   return new Set((lines || []).map((s) => s.machine || '')).size > 1;
 }
 
@@ -150,7 +148,7 @@ export function toggleSelection(lines: SessionLine[]|null|undefined, selected: S
   return after;
 }
 
-/** Stored folded group keys. */ export function readFolds(text: string|null|undefined): Set<string> {
+export function readFolds(text: string|null|undefined): Set<string> {
   try {
     // JSON.parse coerces non-strings; String() keeps null/undefined handled as invalid JSON.
     const v = JSON.parse(String(text));
@@ -158,28 +156,26 @@ export function toggleSelection(lines: SessionLine[]|null|undefined, selected: S
   } catch (e) { return new Set(); }
 }
 
-/** The folded groups, ready to be stored (stable order). */ export function writtenFolds(folded: Set<string>): string { return JSON.stringify([...folded].sort()); }
+export function writtenFolds(folded: Set<string>): string { return JSON.stringify([...folded].sort()); }
 
-/** The folds after a group is opened or folded; a copy. */ export function withFold(folded: Set<string>, key: string, opened: boolean): Set<string> {
+export function withFold(folded: Set<string>, key: string, opened: boolean): Set<string> {
   const after = new Set(folded);
   if (opened) after.delete(key); else after.add(key);
   return after;
 }
 
-/** A group is open while it has not been folded. */ export function isOpen(folded: Set<string>, key: string): boolean { return !folded.has(key); }
+export function isOpen(folded: Set<string>, key: string): boolean { return !folded.has(key); }
 
 const CONTEXT_THRESHOLDS = [50, 75];
 
 const NO_ACCOUNT = 'no-account';
 
-// Context and period buckets are cumulative (>=50% also matches >=75%, 24h<=7d<=30d).
 export function sessionDims(ended: boolean, names: DimNames, nowMs: number = Date.now()): SessionDim[] {
   return [
     { key: 'machine', label: tp('ss.machine'), of: (s) => s.machine || NO_MACHINE,
       name: (m) => (m === NO_MACHINE ? tp('ss.no_host') : m) },
     { key: 'project', label: tp('usage.repo'), of: (s) => s.repo || NO_REPO,
       name: (r) => (r === NO_REPO ? tp('ss.no_repo') : r) },
-    // `null` for `undefined`: the filter bar drops both (`x != null`).
     { key: 'tool', label: tp('ss.tool'), of: (s) => s.tool || s.agent_type || null, name: names.tool },
     { key: 'model', label: tp('usage.model'), of: (s) => names.baseModel(s.model), name: names.model },
     { key: 'account', label: tp('ss.f_account'), of: (s) => sessionAccountKey(s) || NO_ACCOUNT,
@@ -193,8 +189,7 @@ export function sessionDims(ended: boolean, names: DimNames, nowMs: number = Dat
   ];
 }
 
-// Leaving a machine route clears only the machine filter that route set.
-/** Machine filter update. */ export function machineFilter(held: string[]|null|undefined, before: string|null|undefined, now: string|null|undefined): string[] {
+export function machineFilter(held: string[]|null|undefined, before: string|null|undefined, now: string|null|undefined): string[] {
   if (before === now) return held || [];
   if (now) return [now];
   return held && held.length === 1 && held[0] === before ? [] : held || [];
@@ -202,7 +197,7 @@ export function sessionDims(ended: boolean, names: DimNames, nowMs: number = Dat
 
 const inTurn = (s: SessionLine|null|undefined): boolean => !!(s && s.metrics && s.metrics.in_turn);
 
-/** Cleanup cause. */ function cleanCause(s: SessionLine): string|null {
+function cleanCause(s: SessionLine): string|null {
   if (lineState(s) === 'injoignable') return 'injoignable';
   if (s.no_open_thread) return 'sans_fil';
   return null;
@@ -212,7 +207,7 @@ const inTurn = (s: SessionLine|null|undefined): boolean => !!(s && s.metrics && 
 const REASON_ORDER: Record<string, number> = { injoignable: 0, sans_fil: 1 };
 
 // Waiting sessions stay on standby (never cleanup); working beats missing open thread.
-/** Open sessions filed into columns. */ export function arrangeSessions(lines: SessionLine[]|null|undefined, now: number, workingOnes: Set<number>|null = null, states: Map<number, string>|null = null): Filing {
+export function arrangeSessions(lines: SessionLine[]|null|undefined, now: number, workingOnes: Set<number>|null = null, states: Map<number, string>|null = null): Filing {
   const clean: Array<{s: SessionLine, raison: string}> = [];
   const deck: SessionLine[] = [];
   const eve: SessionLine[] = [];
@@ -229,7 +224,7 @@ const REASON_ORDER: Record<string, number> = { injoignable: 0, sans_fil: 1 };
   return { nettoyer: clean, travail: deck, veille: eve };
 }
 
-/** Displayed state with mid-turn precedence. */ export function shownState(s: SessionLine|null|undefined): string {
+export function shownState(s: SessionLine|null|undefined): string {
   const e = lineState(s);
   if (e === 'sans_reponse') return e;
   if (e !== 'injoignable' && isHandingOverSession(s)) return 'passation';
@@ -238,7 +233,7 @@ const REASON_ORDER: Record<string, number> = { injoignable: 0, sans_fil: 1 };
 
 const threadsOf = (s: SessionLine|null|undefined) => ((s && s.threads && s.threads.open) || []).filter((f) => f.participating);
 
-/** At-work sessions grouped by thread. */ export function groupByThread(sessions: SessionLine[]|null|undefined, threadList: OverviewThread[]|null|undefined): ThreadGroup[] {
+export function groupByThread(sessions: SessionLine[]|null|undefined, threadList: OverviewThread[]|null|undefined): ThreadGroup[] {
   const byId: Map<number, OverviewThread> = new Map();
   for (const t of threadList || []) byId.set(t.id, t);
   const groups: Map<number|null, ThreadGroup & {lastActivity: number}> = new Map();
@@ -271,7 +266,7 @@ const threadsOf = (s: SessionLine|null|undefined) => ((s && s.threads && s.threa
     .map(({ fil: thread, recents: recentOnes, sessions: l }) => ({ fil: thread, recents: recentOnes, sessions: l }));
 }
 
-/** Flattened at-work sessions in thread order. */ export function flattenByThread(groups: ThreadGroup[]|null|undefined): Array<{s: SessionLine, fil: ThreadRef|null}> {
+export function flattenByThread(groups: ThreadGroup[]|null|undefined): Array<{s: SessionLine, fil: ThreadRef|null}> {
   return (groups || []).flatMap((g) => g.sessions.map((s) => ({ s, fil: g.fil })));
 }
 
@@ -289,7 +284,7 @@ export function groupByRepo(sessions: SessionLine[]|null|undefined): Array<{depo
     .map(([repo, l]) => ({ depot: repo, sessions: l }));
 }
 
-/** How many sessions are in each column, and in all. */ export function filedCounts(filing: Filing) {
+export function filedCounts(filing: Filing) {
   const n = { nettoyer: filing.nettoyer.length, travail: filing.travail.length, veille: filing.veille.length };
   return { '': n.nettoyer + n.travail + n.veille, ...n };
 }
@@ -335,7 +330,7 @@ export function repoColors(ovSessions: OverviewSession[]|null|undefined): Map<st
   return m;
 }
 
-/** Selection end effect summary. */ export function selectionEffect(modes: string[]|null|undefined): string {
+export function selectionEffect(modes: string[]|null|undefined): string {
   const n: Record<string, number> = { process: 0, odea_only: 0, requested: 0, none: 0 };
   for (const m of modes || []) n[m in n ? m : 'none'] += 1;
   return [
@@ -346,7 +341,7 @@ export function repoColors(ovSessions: OverviewSession[]|null|undefined): Map<st
   ].filter(Boolean).join(' · ');
 }
 
-/** Cleanup group button state. */ export function cleanButton(modes: string[]|null|undefined): {n: number, libelle: string, desactive: boolean} {
+export function cleanButton(modes: string[]|null|undefined): {n: number, libelle: string, desactive: boolean} {
   const n = (modes || []).filter((m) => m === 'process' || m === 'odea_only').length;
   if (!n) return { n, libelle: tp('ss.none_endable'), desactive: true };
   return { n, libelle: n === 1 ? tp('ss.end_one') : tp('ss.end_many', { n }), desactive: false };

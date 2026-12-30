@@ -31,7 +31,6 @@ import { createSessionTables } from './sessions-tables.ts';
 
 export type SessionsReply = Reply<'GET /api/v3/ui/sessions'>;
 export type OverviewReply = Reply<'GET /api/v3/ui/overview'>;
-// A line of an outcome: a strip line carries no session id, a terminate or handoff row does.
 const isTerminateLine = (r: unknown): r is TerminateLine => !!r && typeof r === 'object' && 'session_id' in r;
 export type ScreenRead = { at: number, data: SessionsReply, parId: Map<number, SessionRow> };
 
@@ -60,21 +59,19 @@ let pathMachine: string | null = null;
 let manyMachines = false;
 const selected: Set<number> = new Set();
 const expanded: Set<string> = new Set();
-// Track local end requests until the server reread reports requested_end.
 const requested: Set<number> = new Set();
 let stripEl: StripElement | null = null;
 let last: ScreenRead | null = null;
 let setView: OverviewReply | null = null;
-// Silent-ones button and panel survive screen rereads.
 let silentOnes: SilentOnes | null = null;
 let folded: Set<string> = readFolds(readStore(FOLDS_STORE));
 
 function readStore(key: string): string | null { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function writeStore(key: string, v: string) {
-  try { localStorage.setItem(key, v); } catch (e) { /* storage refused: in memory */ }
+  try { localStorage.setItem(key, v); } catch (e) {}
 }
 
-try { window.matchMedia('(max-width: 640px)').addEventListener('change', () => render()); } catch (e) { /* old browser */ }
+try { window.matchMedia('(max-width: 640px)').addEventListener('change', () => render()); } catch (e) {}
 
 function view(): HTMLElement | null { return $('#view-sessions'); }
 addEventListener('odea:context-filter', async () => {
@@ -105,7 +102,6 @@ export async function loadSessions(full: boolean, opts?: ReadOptions) {
     const e = rs.reason;
     if (e && e.status === 401) return;
     if (!last && !missedTick(e)) { clear(el).appendChild(errorBox(e)); return; }
-    // `last` is null only before any read: the code below then fails, as it always did.
     r = (last as ScreenRead);
   }
   last = r;
@@ -128,7 +124,6 @@ function showLinkedSession() {
   if (!m) { linkedShown = ''; return; }
   let line = $(`[data-id="${m[1]}"]`, view() || undefined);
   if (!line) {
-    // Target session may be on another tab, filtered out, or collapsed under "+ N others".
     const s = last && last.parId.get(Number(m[1]));
     if (!s || linkedShown === m[0]) return;
     tab = isHibernatedSession(s) ? 'hibernees' : s.ended_at ? 'terminees' : 'ouvertes';
@@ -145,7 +140,6 @@ function showLinkedSession() {
   line.scrollIntoView({ block: 'center' });
 }
 
-// Follow server end.mode (hibernated stays endable, finished does not) or handoff-ability.
 function checkable(s: SessionRow): boolean {
   if (requested.has(s.id)) return false;
   return endEffect(s).actif || (!s.ended_at && !noHandoffCause(s));
@@ -207,7 +201,6 @@ const viewCtx: ViewContext = {
   getManyMachines: () => manyMachines,
   getSortBy: () => sortBy,
   getSetView: () => setView,
-  // Set by mountPage before any render reads it.
   getSilentOnes: () => (silentOnes as SilentOnes),
   getStripEl: () => stripEl,
   getFolded: () => folded,
@@ -264,7 +257,6 @@ function render() {
   const file = (l: SessionRow[]) => arrangeSessions(l, now, workingOnes(), knownStates());
   const only = (l: SessionRow[]) => {
     if (!inOpen || !oneColumn) return l;
-    // oneColumn is one of the three column keys of arrangeSessions.
     const ids = new Set(file(l)[(oneColumn as 'nettoyer' | 'travail' | 'veille')].map((x) => ('s' in x ? x.s : x).id));
     return l.filter((s) => ids.has(s.id));
   };
@@ -412,10 +404,8 @@ function afterHandoff(results: StripResult | undefined) {
   reread();
 }
 
-// Keep requested end in requested until server reread reports requested_end or session closes.
 function afterEnd(results: StripResult | undefined) {
   for (const r of Array.isArray(results) ? results : []) {
-    // Strip-only rows carry no session_id and leave selection unchanged.
     if (!isTerminateLine(r) || !r.ok) continue;
     selected.delete(r.session_id);
     if (r.mode === 'process') requested.add(r.session_id);

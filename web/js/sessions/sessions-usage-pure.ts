@@ -52,7 +52,6 @@ export function sessionUsageTitle(s: SessionLine|null|undefined): string|null {
 
 export const SESSION_PERIODS = [['24h', 'ss.period_24h'], ['7d', 'ss.period_7d'], ['30d', 'ss.period_30d']];
 
-// Cumulative buckets (24h <= 7d <= 30d); empty filter already shows all sessions.
 export function sessionPeriods(s: SessionLine|null|undefined, nowMs: number): string[] {
   const at = Date.parse((s && (s.ended_at || s.last_seen_at || s.started_at)) || '');
   if (!Number.isFinite(at)) return [];

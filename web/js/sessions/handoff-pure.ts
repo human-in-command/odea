@@ -97,7 +97,6 @@ export function handoffNoteThreadsText(threads: Array<{id: number, subject?: str
   return tp('rl.threads_taken_over', { n: list.length, fils: quoted.join(', '), reste: remainder });
 }
 
-// Hide abandoned tag once seen in "For You".
 export function handoffTag(r: HandoffRef|null|undefined): {texte: string, titre: string}|null {
   if (!r) return null;
   if (r.state === 'handoff_note') {
@@ -193,7 +192,6 @@ export const HANDOFF_BATCH_MAX = 10;
 export function noHandoffCause(s: SessionLine|null|undefined): string|null {
   if (!s || s.ended_at) return tp('rl.ended');
   const it = handoffItem(s);
-  // `handoffItem` is null only for an ended or unknown session, both excluded above.
   if (!it || !it.desactive) return null;
   return isActive(s.handoff) ? tp('rl.in_progress_short') : tp('rl.done_lower');
 }
@@ -237,5 +235,3 @@ export function handoffResult(r: HandoffBatchResult|null|undefined): string {
   const why = String((r && (r.reason || r.code)) || tp('rl.refused_short')).replace(/\.$/, '');
   return tp('rl.refused', { why });
 }
-
-// Automatic hibernation or handoff must never be labeled as requested by a human.

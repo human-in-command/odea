@@ -33,7 +33,6 @@ export function readCarrier(text: string | null | undefined) {
   return null;
 }
 
-// Agent-only spatial line under PNG sketches, hidden from human UI.
 export function isAgentSketchLine(line: string | null | undefined) {
   return /^  \[croquis\] /.test(String(line || ''));
 }
@@ -46,7 +45,6 @@ export function noCarrierText(text: string | null | undefined) {
     .trim();
 }
 
-// Default to inline for older messages/servers without display field.
 export function displayOf(m: ThreadMessage | null | undefined) {
   const a = (m && m.display) || (m && m.attachment && m.attachment.display);
   return a === 'large' ? 'large' : 'inline';
@@ -63,7 +61,6 @@ export function lineHead(attachments: { type?: string }[] | null | undefined) {
   return tn(`pieces.word_${g}`, l.length);
 }
 
-/** Line label. */
 export function lineLabel(attachments: { name?: string; type?: string }[] | null | undefined) {
   return `${lineHead(attachments)} : ${(attachments || []).map((p) => p.name).join(', ')}`;
 }
@@ -74,7 +71,6 @@ export function singleAttachment(m: ThreadMessage | null | undefined) {
     && !(m.evidence && m.evidence.length) && displayOf(m) === 'inline' && !noCarrierText(m.content);
 }
 
-// Hide textless carrier bubbles already in a deck to avoid duplicating its pill.
 export function isDeckCarrierBubble(m: ThreadMessage | null | undefined) {
   if (!m || m.kind !== 'message') return false;
   if (m.deleted || m.hidden || m.secret || m.reply_to || m.summary || m.viewed_doc
@@ -133,7 +129,6 @@ export function messageFiles(m: ThreadMessage | null | undefined) {
   return out;
 }
 
-/** Human author. */
 export function isHumanAuthor(m: ThreadMessage | null | undefined) {
   const t = m && m.author && (m.author.agent_type || m.author.type);
   return t === 'human' || t === 'operator';
@@ -236,7 +231,6 @@ export function carrierSummary(text: string | null | undefined) {
 export function pendingAttachments<T = PendingFile>() {
   const perThread: Map<number | string, T[]> = new Map();
   return {
-    // Mutate the shared per-thread array in place across rebuilt composers.
     of(tid: number | string) {
       let waiting = perThread.get(tid);
       if (!waiting) { waiting = []; perThread.set(tid, waiting); }

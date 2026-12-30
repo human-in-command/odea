@@ -20,10 +20,8 @@ export const TYPES: Record<string, string[] | undefined> = {
   'image/webp': ['webp'],
   'application/pdf': ['pdf'],
   'application/zip': ['zip'],
-  // QuickTime .mov and .m4v are MP4s.
   'video/mp4': ['mp4', 'm4v', 'mov'],
   'video/webm': ['webm'],
-  // OGG carries Opus; M4A and .m4b audiobooks are MP4 with AAC.
   'audio/mpeg': ['mp3'],
   'audio/wav': ['wav'],
   'audio/mp4': ['m4a', 'm4b'],

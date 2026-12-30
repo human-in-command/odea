@@ -32,7 +32,6 @@ const TRACES: Record<string, string[]> = {
   epingle: ['M10.2 1.6 14.4 5.8 12.9 6.4 10.6 8.7 10.9 11.6 9.9 12.6 7 9.7 3.1 13.6 2.4 12.9 6.3 9 3.4 6.1 4.4 5.1 7.3 5.4 9.6 3.1Z'],
 };
 
-/** Line icon. */
 export function icon(kind: string, size: number | string) {
   return svgIcon(TRACES[kind], { viewBox: '0 0 16 16', size, className: 'ic-attachment ic-' + kind, strokeWidth: 1.2 });
 }
@@ -49,7 +48,6 @@ export function pinIcon(full: boolean, size = 13) {
   return svg;
 }
 
-// Cached in memory per attachment so thread redraws do not re-fetch bytes.
 const previews: Map<string, Promise<string>> = new Map();
 const read: Map<string, Promise<Preview | null>> = new Map();
 const thumbnails: Map<string, Promise<string>> = new Map();
@@ -70,7 +68,7 @@ export function preview(tid: Id, id: Id) {
   if (!p) {
     p = readFile(attachmentPath(tid, id)).then(readDataUrl);
     previews.set(key, p);
-    p.catch(() => previews.delete(key)); // Retry on failure.
+    p.catch(() => previews.delete(key));
   }
   return p;
 }
@@ -98,7 +96,6 @@ export function imageFrame(tid: Id, p: Attachment, { viewer, size }: { viewer?: 
   const frame = h('button', { class: 'attachment-frame', type: 'button',
     'aria-label': tp('pieces.enlarge_aria', { nom: p.name }) }, img);
   frame.addEventListener('click', () => enlargeImage(tid, p, viewer ? viewer() : undefined));
-  // Prefer thumbnail; fall back to full image if missing or on older server.
   (size ? thumbnail(tid, p.id, size).catch(() => preview(tid, p.id)) : preview(tid, p.id))
     .then((url) => { img.src = url; })
     .catch((e) => { frame.replaceWith(h('div', { class: 'piece-manque' }, errorBox(e))); });
@@ -112,7 +109,6 @@ export function readPreview(tid: Id, id: Id) {
     const previewRoute = previewPath(tid, id);
     const reply = api('GET', previewRoute) as Promise<Reply<'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview' & keyof Routes>>;
     p = reply.catch((e) => {
-      // Retry only on network failure (no HTTP status), not 403/404.
       if (!e || !e.status) read.delete(key);
       return null;
     });
@@ -163,7 +159,6 @@ export function videoReader(tid: Id, p: Pick<Attachment, 'id' | 'name'>, { play 
     }
     pendingWait.remove();
     video.src = `${attachmentPath(tid, p.id)}?token=${encodeURIComponent(r.token)}`;
-    // Explicit thumbnail click starts play; catch browser autoplay refusal.
     if (play) video.play().catch(() => {});
   }, (e) => pendingWait.replaceWith(errorBox(e)));
   return h('div', { class: 'pfc-video' }, video, pendingWait);
@@ -193,7 +188,6 @@ export function audioReader(tid: Id, p: Pick<Attachment, 'id' | 'name'>) {
   return h('div', { class: 'pfc-audio' }, audio, pendingWait);
 }
 
-/** Stop audio. */
 function cutLeAudio(hostName: Element): void {
   hostName.querySelectorAll('audio').forEach((a) => a.pause());
 }
@@ -214,7 +208,6 @@ export function wireMarkdown(fn: MarkdownRenderer | null | undefined): void {
   wireMarkdownReader(renderMarkdown);
 }
 
-// Rendered via DOM/textContent (never raw HTML); name picks Markdown vs escaped pre.
 export async function textReader(tid: Id, p: Pick<Attachment, 'id' | 'name' | 'size'>) {
   const hostName = h('div', { class: 'pfc-text' });
   const pendingWait = h('p', { class: 'pfc-text-waiting faint', role: 'status',
@@ -243,7 +236,6 @@ export async function textReader(tid: Id, p: Pick<Attachment, 'id' | 'name' | 's
   return hostName;
 }
 
-// Prefer server frame; fall back to video #t=0.1 if thumbnail missing.
 async function paintThumbnail(tid: Id, p: Pick<Attachment, 'id'>, background: Element, box: HTMLElement): Promise<void> {
   const putDown = (content: Parameters<typeof ratioOf>[0]) => {
     const r = ratioOf(content);
@@ -255,7 +247,7 @@ async function paintThumbnail(tid: Id, p: Pick<Attachment, 'id'>, background: El
     img.src = await thumbnail(tid, p.id, 'm');
     background.replaceWith(img);
     return;
-  } catch (e) { /* no server thumbnail: fall back to video first frame */ }
+  } catch (e) {}
   try {
     const tokenRoute = tokenPath(tid, p.id);
     const r = await (api('GET', tokenRoute) as Promise<Reply<'GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token' & keyof Routes>>);
@@ -265,7 +257,7 @@ async function paintThumbnail(tid: Id, p: Pick<Attachment, 'id'>, background: El
       src: `${attachmentPath(tid, p.id)}?token=${encodeURIComponent(r.token)}#t=0.1` });
     v.addEventListener('loadedmetadata', () => putDown(v));
     background.replaceWith(v);
-  } catch (e2) { /* play button frame suffices */ }
+  } catch (e2) {}
 }
 
 export function zoneVideo(tid: Id, p: Pick<Attachment, 'id' | 'name'>) {

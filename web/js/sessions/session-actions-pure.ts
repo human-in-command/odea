@@ -76,7 +76,6 @@ export function openThreads(s: SessionLine|null|undefined): SessionOpenThread[] 
 
 const VIA: Record<string, string> = { launch: 'gs.via_launch', key: 'gs.via_key', pid: 'gs.via_pid' };
 
-// Server sends reason_code, never prose; translate to reader's language here.
 const CAUSE: Record<string, string> = { session_ended: 'gs.already_ended_long' };
 
 // Follow server end.mode rather than ended_at: hibernated sessions remain endable.
@@ -86,7 +85,6 @@ export function endEffect(s: SessionLine|null|undefined): {mode: string, actif: 
   if (s.requested_end) return { mode: 'requested', actif: false, court: tp('gs.end_requested'),
     long: tp('gs.end_requested_long') };
   const f = (s.end || { mode: 'none' }) as {mode?: string, via?: string, reason_code?: string};
-  // Only leave threads joined by session; agent-level rows remain.
   const n = openThreads(s).filter((x) => x.by_session !== false).length;
   const leaves = n ? tp('gs.will_leave', { n, fils: tn('gs.n_open_threads', n) }) : '';
   if (f.mode === 'process') {
@@ -118,7 +116,6 @@ function item(label: string, action: (() => void)|null|undefined, help: string|n
     : { label, desactive: false, aide: help ?? '', action, ...extra };
 }
 
-// Unknown tool falls back to its own family; effort_tool names spawn-configured families.
 export function noHotEffortCause(tool: string|null|undefined): string {
   const family = (tool && TOOLS[tool] && TOOLS[tool].family) || tool || '';
   const name = FAMILIES[family] && FAMILIES[family].effort_tool;
@@ -163,7 +160,6 @@ export function sessionItems(s: SessionLine|null|undefined, ctx: SessionActionCo
       ctx.retirerAide || tp('gs.remove_tip'),
       ctx.retirer ? null : tp('gs.remove_outside')));
   items.push('-');
-  // Follow server end.mode rather than ended_at: hibernated sessions remain endable.
   if (agent) {
     items.push(item(tp('gs.end_session'), null, null, fullAgent(), { danger: true }));
   } else {
@@ -270,7 +266,6 @@ export function orphanSessions(t: ThreadRow|null|undefined, sessions: SessionLin
     && !openThreads(s).some((f) => f.id !== t.id));
 }
 
-// Require both human selection and active endability; never end automatically.
 export function toTerminate(sessions: SessionLine[]|null, checkedOnes: Set<number>): SessionLine[] {
   return (sessions || []).filter((s) => checkedOnes.has(s.id) && endEffect(s).actif);
 }

@@ -188,7 +188,7 @@ function arm() {
 async function readSuccessorAuto(opts?: ReadOptions): Promise<Setting | null> {
   try {
     setting = (await api('GET', PATH, undefined, opts)) as Reply<'GET /api/v3/ui/settings/auto-handoff'>;
-  } catch (e) { /* Keep last display on failure. */ }
+  } catch (e) {}
   render();
   return setting;
 }

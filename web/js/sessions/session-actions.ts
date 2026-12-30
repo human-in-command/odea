@@ -28,7 +28,6 @@ export function closeMenu() {
   if (openMenuCtrl) openMenuCtrl.close(false);
 }
 
-// Re-read "end" effect when opening the menu, not at card render.
 export function menuButton(label: string, fill: MenuFill): HTMLButtonElement {
   const b: HTMLButtonElement = h('button', { class: 'gs-more', type: 'button', 'aria-haspopup': 'menu',
     'aria-expanded': 'false', title: tp('gs.actions_on', { nom: label }), 'aria-label': tp('gs.actions_on', { nom: label }) },

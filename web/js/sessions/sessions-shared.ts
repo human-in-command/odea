@@ -31,7 +31,6 @@ export type { SessionOpenThread };
 export type SilentOnes = ReturnType<typeof sessionsSilent>;
 export type StripElement = HTMLElement & { focusGeste: () => void };
 
-/** A row of the Sessions list as the screens read it (see session-row-pure.ts). */
 export type SessionRow = SessionLine;
 
 export type ViewContext = {

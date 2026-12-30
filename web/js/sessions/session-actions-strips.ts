@@ -151,7 +151,6 @@ export function handoffStrip(s: ActionSession, o: CloseOptions): Strip {
         forgetSessions();
         return r.line || tp('gs.handoff_requested_dot');
       } catch (e) {
-        // 409 account_exhausted: offer to hand off anyway (confirm_exhausted).
         const ex = exhaustedRefusal(e);
         if (ex && b) offerExhaustedLaunch(b, s, body, o, ex.why);
         throw e;
@@ -162,7 +161,6 @@ export function handoffStrip(s: ActionSession, o: CloseOptions): Strip {
 
   // Handoff is scoped to this session: offers are never filtered by context.
   api('GET', unfilteredPath('/api/v3/ui/launch')).then((d: Reply<'GET /api/v3/ui/launch'>) => {
-    // sessionHandoffOffers reads SpawnOffer fields and returns the original ServerLaunchOffer objects.
     offers = (sessionHandoffOffers(
       (d && d.offers) as SpawnOffer[] | null, s) as ServerLaunchOffer[]);
     if (offers.length) fillToolOptions(toolSel, initialTool, offers);

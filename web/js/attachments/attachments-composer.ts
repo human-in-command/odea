@@ -105,7 +105,6 @@ export function displayGroup() {
   });
   if (typeof addEventListener === 'function') {
     addEventListener('odea:lang', updateLabels);
-    // Retry once navigation occurs if preference was read before session opened.
     addEventListener('odea:navigation', () => { if (g.hidden) readPreference(); });
   }
   readPreference();
@@ -149,7 +148,6 @@ function wireComposerDrop(textZone: HTMLElement, repoZone: HTMLElement, append: 
     repoZone.classList.add('depot');
   });
   repoZone.addEventListener('dragleave', (ev) => {
-    // relatedTarget is null when leaving the window.
     if (!repoZone.contains(ev.relatedTarget as Node | null)) repoZone.classList.remove('depot');
   });
   repoZone.addEventListener('drop', (ev) => {
@@ -177,11 +175,9 @@ export function attachmentsZone(
   onChange: (() => void) | null,
   opts?: { pending?: PendingFile[]; onEditImage?: (entry: PendingFile) => void },
 ): AttachmentsZone {
-  // Caller (thread.ts) may pass per-thread pending array so rebuilt composers keep drafts.
   const inWaiting = (opts && opts.pending) || [];
   const list = h('div', { class: 'cmp-attachments', hidden: true });
   const input = h('input', { type: 'file', accept: ACCEPT, multiple: true, hidden: true });
-  // Label is "Add a file…", not "Attach…", which read like "Join the thread".
   const button = h('button', { class: 'btn cmp-joindre', type: 'button', text: tr('threads.attach'),
     title: tp('pieces.add_help_full', { aide: addHelp() }) });
   button.addEventListener('click', () => input.click());
@@ -253,7 +249,6 @@ export function attachmentsZone(
     return true;
   };
 
-  // Redraw immediately when a rebuilt composer mounts with already-pending files.
   redraw();
   const wire = (textZone: HTMLElement, repoZone: HTMLElement) => wireComposerDrop(textZone, repoZone, append);
   return { list, input, button, wire, send, add: append, replaceOrAdd,
@@ -282,7 +277,6 @@ export function wireRepo<C>({ host = document, veil, accept, describe, deposit }
   function show() {
     if (shows) return;
     shows = true;
-    // Mount detached veil on first hover.
     if (!veil.isConnected && document.body) document.body.appendChild(veil);
     veil.hidden = false;
     document.addEventListener('keydown', onEscape, true);
@@ -308,7 +302,7 @@ export function wireRepo<C>({ host = document, veil, accept, describe, deposit }
   });
   zone.addEventListener('drop', (ev) => {
     hide();
-    if (ev.defaultPrevented) return; // Already handled by an inner drop zone (e.g. composer).
+    if (ev.defaultPrevented) return;
     const files = [...((ev.dataTransfer && ev.dataTransfer.files) || [])];
     if (!files.length) return;
     const ctx = accept ? accept(ev) : true;
@@ -316,6 +310,5 @@ export function wireRepo<C>({ host = document, veil, accept, describe, deposit }
     ev.preventDefault();
     deposit(ctx, files);
   });
-  // Drag started inside page and cancelled or dropped outside.
   zone.addEventListener('dragend', hide);
 }

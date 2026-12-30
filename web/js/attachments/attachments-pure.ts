@@ -27,13 +27,11 @@ export type TreeGroup = { name: string; files: TreeFile[] };
 // Office files are ZIP archives; attached as archive under their own name.
 const OFFICE = ['docx', 'docm', 'dotx', 'dotm', 'xlsx', 'xlsm', 'xlsb', 'xltx', 'xltm', 'pptx', 'pptm',
   'potx', 'potm', 'ppsx', 'ppsm', 'odt', 'ods', 'odp', 'odg'];
-// Browser MIME is advisory; server decides type from content.
 const ZIP_ADVERTISED = new Set(['application/zip', 'application/x-zip-compressed',
   'application/x-zip']);
 const OFFICE_ADVERTISED = /^application\/vnd\.(openxmlformats-officedocument\.|oasis\.opendocument\.|ms-(word|excel|powerpoint)\.[a-z.]*macroenabled\.)/i;
 function advertisedArchive(type: string) { return ZIP_ADVERTISED.has(type) || OFFICE_ADVERTISED.test(type); }
 export const ACCEPT = '';
-// Server attachment max size (100 MB).
 export const SIZE_MAX = LIMITS.attachmentMaxBytes;
 const SHORT_KEY: Record<string, string | undefined> = {
   'application/zip': 'pieces.type_zip',
@@ -45,7 +43,6 @@ const SHORT_KEY: Record<string, string | undefined> = {
 const SHORT: Record<string, string | undefined> = { 'image/png': 'PNG', 'image/jpeg': 'JPEG', 'image/gif': 'GIF',
   'image/webp': 'WebP', 'application/pdf': 'PDF' };
 
-/** Short label. */
 export function brief(type: string) {
   const key = SHORT_KEY[type];
   if (key) return tp(key);
@@ -69,12 +66,10 @@ const EXT_TEXT = new RegExp('\\.(md|markdown|txt|text|log|patch|diff|csv|tsv|jso
   + '|ini|cfg|conf|js|mjs|cjs|ts|py|pyw|sh|bash|zsh|go|rs|java|rb|php|c|h|cpp|hpp|cs|swift|kt'
   + '|sql|css|scss|html?|xml|svg|vue|svelte|env|gitignore|dockerfile|makefile|lock)$', 'i');
 
-// Name picks rendering (Markdown vs escaped pre), never type; server checks bytes.
 export function isMarkdown(name: string | null | undefined) {
   return /\.(md|markdown)$/i.test(name || '');
 }
 
-/** Readable size. */
 export function readableSize(n: number) {
   return formatSize(n);
 }
@@ -83,7 +78,6 @@ export function addHelp() {
   return tp('pieces.add_help', { max: readableSize(SIZE_MAX) });
 }
 
-// Any type sends (server checks bytes); only emptiness and size cap reject client-side.
 export function refusalBeforeSend(f: LocalFile) {
   const name = (f && f.name) || tp('pieces.this_file');
   if (!f || !f.size) return tp('pieces.err_empty', { nom: name });
@@ -105,7 +99,6 @@ export function pasteName(f: LocalFile, date: Date) {
     `${two(shares.hour)}${shares.minute}${shares.second}.${ext}`;
 }
 
-// No server preview for generic, audio, or text; video needs one for dimensions/thumbnail.
 export function hasPreview(attachment: { type?: string } | null | undefined) {
   return !!attachment && !!attachment.type && !!TYPES[attachment.type] && !attachment.type.startsWith('audio/')
     && attachment.type !== 'text/plain';
@@ -135,22 +128,18 @@ function advertisedVideo(type: string) {
   return VIDEO_ADVERTISED.has(type);
 }
 
-/** Audio MIME. */
 function advertisedAudio(type: string) {
   return AUDIO_ADVERTISED.has(type);
 }
 
-/** Text MIME. */
 function advertisedText(type: string) {
   return TEXT_ADVERTISED.has(type);
 }
 
-/** Label. */
 export function label(attachment: { name: string; size: number; type: string }) {
   return `${attachment.name} · ${readableSize(attachment.size)} · ${brief(attachment.type)}`;
 }
 
-/** Archived label. */
 export function archivedLabel(attachment: { name?: string } | null | undefined) {
   return attachment && attachment.name ? tp('pieces.archived_named', { nom: attachment.name }) : tp('pieces.archived');
 }
@@ -184,7 +173,6 @@ export function showablePreview(a: Preview | null | undefined) {
   return !!a.image;
 }
 
-/** Pages label. */
 export function pagesLabel(n: number) {
   return tn('pieces.pages', n);
 }
@@ -228,12 +216,10 @@ export function zipTree(list: Partial<ZipEntry>[] | null | undefined) {
   return { folders: out, root };
 }
 
-/** Files label. */
 export function filesLabel(n: number) {
   return n ? tn('pieces.files', n) : tp('pieces.empty');
 }
 
-/** Marks. */
 export function entryMarks(f: TreeFile) {
   return [f.encrypted ? tp('pieces.encrypted') : null, f.suspect ? tp('pieces.suspicious_path') : null].filter(Boolean);
 }
