@@ -7,6 +7,7 @@ import { QUOTABLE_SELECTOR } from '../../../web/js/composer/quote-pure.ts';
 const APP_JS = fileURLToPath(new URL('../../../web/js/app.ts', import.meta.url));
 const MESSAGES_JS = fileURLToPath(new URL('../../../web/js/messages/messages.ts', import.meta.url));
 const COMPOSER_JS = fileURLToPath(new URL('../../../web/js/threads/thread-composer.ts', import.meta.url));
+const THREAD_QUOTE_JS = fileURLToPath(new URL('../../../web/js/threads/thread-quote.ts', import.meta.url));
 
 class FakeNode {
   constructor(doc, tag) {
@@ -272,6 +273,7 @@ function installWorld() {
 
   return {
     doc,
+    citerWired: () => (winListeners.get('odea:citer')?.size || 0) > 0,
     select(node, text) {
       const rect = { top: 200, bottom: 220, left: 40, right: 240 };
       selection = {
@@ -308,8 +310,9 @@ test('folded summary, expanded full body, fallback odea:citer without tid, and F
   world = installWorld();
   const { doc } = world;
   await import(APP_JS);
-  const { messageEl, recordParticipation } = await import(MESSAGES_JS);
+  const { messageEl, recordParticipation } = await import(`${MESSAGES_JS}?world=summary-quote-selection`);
   await import(COMPOSER_JS);
+  if (!world.citerWired()) await import(`${THREAD_QUOTE_JS}?world=summary-quote-selection`);
   recordParticipation(77, true, true);
 
   const threadView = doc.createElement('section');
