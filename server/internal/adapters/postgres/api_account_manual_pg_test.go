@@ -54,12 +54,12 @@ func TestAPIAccountStartsManualAndKeepsTheOwnerChoice(t *testing.T) {
 	}
 }
 
-func TestAPIAccountsManualMigration000137(t *testing.T) {
+func TestAPIAccountsManualMigration000136(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000137_")); err != nil {
-		t.Fatalf("migrate pre-000137: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000136_")); err != nil {
+		t.Fatalf("migrate pre-000136: %v", err)
 	}
 	userID := pgSeedOne(t, ctx, pool, `
 		INSERT INTO users (login, display_name, email)
@@ -82,14 +82,14 @@ func TestAPIAccountsManualMigration000137(t *testing.T) {
 	}
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000137: %v", err)
+		t.Fatalf("migrate 000136: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000137_api_accounts_manual_by_default.sql")
+	body, err := fs.ReadFile(migrations.FS, "000136_api_accounts_manual_by_default.sql")
 	if err != nil {
-		t.Fatalf("read 000137: %v", err)
+		t.Fatalf("read 000136: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000137: %v", err)
+		t.Fatalf("re-run 000136: %v", err)
 	}
 	for accountID, want := range map[int64]string{unsaid: "confirmed", chosen: "excluded", plan: ""} {
 		var state string
