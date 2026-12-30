@@ -1,30 +1,36 @@
 // Regression #2108: buildLaunchPanel reads ctx.modelPicker during construction, so it must already be set.
 
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from '../network/network-test-helpers.mjs';
 
-installFakeDom({
-  fetchHandler: async (url) => {
-    const body = String(url).includes('/api/v3/ui/people')
-      ? { me: { login: 'moi@odea' }, organizations: [] }
-      : {};
-    return { ok: true, status: 200, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
-  },
-});
+const { participantsWindow } = await import('../../../web/js/participants/participant-picker.ts');
 
-// The fake <select> has no `options` list: a real one lists its <option> children.
-const { document } = globalThis;
-const createFake = document.createElement.bind(document);
-document.createElement = (tag) => {
-  const el = createFake(tag);
-  if (String(tag).toLowerCase() === 'select') {
-    Object.defineProperty(el, 'options', { get() { return this.children.filter((c) => c.tagName === 'OPTION'); } });
-  }
-  return el;
+let doc;
+const installDom = () => {
+  installFakeDom({
+    fetchHandler: async (url) => {
+      const body = String(url).includes('/api/v3/ui/people')
+        ? { me: { login: 'moi@odea' }, organizations: [] }
+        : {};
+      return { ok: true, status: 200, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
+    },
+  });
+  doc = globalThis.document;
+  const createFake = doc.createElement.bind(doc);
+  doc.createElement = (tag) => {
+    const el = createFake(tag);
+    if (String(tag).toLowerCase() === 'select') {
+      Object.defineProperty(el, 'options', { get() { return this.children.filter((c) => c.tagName === 'OPTION'); } });
+    }
+    return el;
+  };
 };
 
-const { participantsWindow } = await import('../../../web/js/participants/participant-picker.ts');
+const test = (name, body) => nodeTest(name, async () => {
+  installDom();
+  return body();
+});
 
 const NO_DATA = async () => null;
 const NO_CANDIDATES = async () => ({ sessions: [], agents: [], equipe: [] });
@@ -72,13 +78,13 @@ test('participant picker displays unread from candidates and quotas, and addButt
     const btn = addButton({ id: 9, subject: 'Team', scope: 'team', team: { id: 4, name: 'Core' }, participants: [] });
     btn.click();
     await new Promise((r) => setTimeout(r, 30));
-    const launchLines = document.body.querySelectorAll('.error-line').map((n) => n.textContent);
+    const launchLines = doc.body.querySelectorAll('.error-line').map((n) => n.textContent);
     assert.ok(launchLines.includes(unreadSentence(['account_usage'])), 'quotas unread shown in tools grid');
-    const doors = document.body.querySelectorAll('.fp-door');
+    const doors = doc.body.querySelectorAll('.fp-door');
     const sessionsBtn = doors[1];
     assert.ok(sessionsBtn, 'sessions door button rendered');
     sessionsBtn.click();
-    const sessionLines = document.body.querySelectorAll('.error-line').map((n) => n.textContent);
+    const sessionLines = doc.body.querySelectorAll('.error-line').map((n) => n.textContent);
     assert.ok(sessionLines.includes(unreadSentence(['project_index'])), 'candidates unread shown on team thread');
   } finally {
     globalThis.fetch = origFetch;
