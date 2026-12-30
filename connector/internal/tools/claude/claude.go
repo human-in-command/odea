@@ -68,7 +68,8 @@ var (
 	endTranscript = []int64{256 * 1024, 2 * 1024 * 1024}
 	Permissions   = []string{"bypassPermissions", "acceptEdits", "default", "plan", "auto", "dontAsk"}
 	// discardedEnv: what must not leak from the connector into a spawned session.
-	discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF"}
+	discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
+		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}
 )
 
 // Claude: the adapter.

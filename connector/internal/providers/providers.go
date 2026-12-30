@@ -54,7 +54,7 @@ var (
 // this single constant); "" if the tool is not registered.
 func All(conf *config.MachineConfig, zcodeCredentials string) []contract.Provider {
 	return []contract.Provider{
-		&Anthropic{conf: conf.AccountSection("anthropic")},
+		newAnthropic(conf.AccountSection("anthropic")),
 		&Zai{conf: conf.AccountSection("zai"), zcodeCredentials: zcodeCredentials},
 		newCursor(conf.AccountSection("cursor")),
 		newGoogle(conf.AccountSection("google")),
@@ -348,9 +348,11 @@ func ZaiNoWindowReason(snap *ZaiQuotaSnapshot) string {
 
 // -- Anthropic ------------------------------------------------------------
 
-// Anthropic: the Claude subscription.
+// Anthropic: the Claude subscription and the Anthropic API keys.
 type Anthropic struct {
-	conf *config.AccountConfig
+	conf     *config.AccountConfig
+	home     string
+	keyCache apiKeyCache
 	// SessionQuotas: optional status-line rate_limits source from the Claude
 	// adapter, used when DisableStoredLoginQuota is true.
 	SessionQuotas func() *contract.Quotas
@@ -378,13 +380,22 @@ func (a *Anthropic) AllMeans() map[string]contract.Means {
 		Via: "GET api.anthropic.com/api/oauth/usage (internal endpoint, 5h and 7d windows)", Reliability: contract.Observed}}
 }
 
-// MachineAccounts: the subscription's account if Claude Code's credentials
+func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
+	var out []contract.LocalAccount
+	subscription, ok := a.subscriptionAccount()
+	if ok {
+		out = append(out, subscription)
+	}
+	return append(out, a.apiMachineAccounts()...), nil
+}
+
+// subscriptionAccount: the subscription's account if Claude Code's credentials
 // file exists (its presence only), or if the configuration names it. When
 // DisableStoredLoginQuota is true, an identifiable ~/.claude.json account or a
 // recent status-line snapshot also surfaces the account.
-func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
+func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
 	label, tools, creds, cfg, usageURL := "Claude", []string{"claude-code"}, claude.Credentials, claude.ConfigJSON, ""
-	configured := a.conf != nil && !a.conf.Disabled
+	configured := a.conf != nil && !a.conf.Disabled && !keysOnlySection(a.conf)
 	if configured {
 		if a.conf.Label != "" {
 			label = a.conf.Label
@@ -413,10 +424,10 @@ func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 	if !configured && !machine.IsRegularFile(machine.Expand(creds)) {
 		if !a.DisableStoredLoginQuota || (a.Identifier(acc) == "" && (a.SessionQuotas == nil || a.SessionQuotas() == nil)) {
-			return nil, nil
+			return contract.LocalAccount{}, false
 		}
 	}
-	return []contract.LocalAccount{acc}, nil
+	return acc, true
 }
 
 type claudeConfigDoc struct {
@@ -428,6 +439,9 @@ type claudeConfigDoc struct {
 
 // Identifier: `anthropic:<organizationUuid>:<accountUuid>`; "" if missing.
 func (a *Anthropic) Identifier(c contract.LocalAccount) string {
+	if isAPIAccount(c) {
+		return c.Conf.IdentityKey
+	}
 	var doc claudeConfigDoc
 	if !readJSONInto(valueOr(c.Conf.ConfigPath, claude.ConfigJSON), &doc) || doc.OAuthAccount == nil {
 		return ""
@@ -449,6 +463,10 @@ type claudeCredentialsDoc struct {
 
 // ReadQuotas: the 5-hour and 7-day windows; *contract.Failure otherwise.
 func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
+	if isAPIAccount(c) {
+		reason, code := a.apiKeys().quotaCondition(c)
+		return nil, &contract.Failure{Reason: reason, Code: code}
+	}
 	if a.DisableStoredLoginQuota {
 		if a.SessionQuotas == nil {
 			return nil, &contract.Failure{Reason: "no Claude Code status line quota source", Code: apiv3.QuotaReadNoRecentRateLimit}

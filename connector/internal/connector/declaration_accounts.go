@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"strings"
 
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // toolSubscriptions: tool -> a fingerprint of the account it runs on, for the tools whose
@@ -160,6 +162,9 @@ func buildInstallationAccountEntry(
 	case singleAccount && len(fallbackModels) > 0:
 		accModels = fallbackModels
 	}
+	if isAPIAccountType(accType) {
+		accModels = withoutDefaultModel(accModels)
+	}
 	if len(accModels) > 0 {
 		entry.Models = modelsView(accModels)
 	}
@@ -167,9 +172,24 @@ func buildInstallationAccountEntry(
 	return entry, accModels
 }
 
+func isAPIAccountType(accountType string) bool {
+	return strings.EqualFold(strings.TrimSpace(accountType), string(apiv3.ToolAccountTypeAPI))
+}
+
+// withoutDefaultModel copies an API account's models with none marked as the
+// default: an API key is only used when explicitly asked for.
+func withoutDefaultModel(models []contract.CatalogModel) []contract.CatalogModel {
+	out := slices.Clone(models)
+	for index := range out {
+		out[index].Default = false
+	}
+	return out
+}
+
 // buildInstallationAccounts builds the `accounts[]` payload expected by
 // PUT /api/v3/connector/installations (#462), including per-account model
-// catalogs and local capacity/readiness metadata.
+// catalogs and local capacity/readiness metadata. The catalogs of API accounts
+// come last, so that they never precede the others once merged.
 func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAccount, fallbackModels []contract.CatalogModel) ([]InstallationAccountPayload, [][]contract.CatalogModel) {
 	if len(toolAccounts) == 0 {
 		return nil, nil
@@ -178,13 +198,18 @@ func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAc
 	multiCat, hasMultiCat := tool.(contract.MultiAccountCatalog)
 	out := make([]InstallationAccountPayload, 0, len(toolAccounts))
 	perAccountModels := make([][]contract.CatalogModel, 0, len(toolAccounts))
+	var apiAccountModels [][]contract.CatalogModel
 	single := len(toolAccounts) == 1
 	for _, ra := range toolAccounts {
 		entry, accModels := buildInstallationAccountEntry(ra, accountCat, hasAccountCat, multiCat, hasMultiCat, single, fallbackModels)
-		if len(accModels) > 0 {
+		switch {
+		case len(accModels) == 0:
+		case isAPIAccountType(entry.AccountType):
+			apiAccountModels = append(apiAccountModels, accModels)
+		default:
 			perAccountModels = append(perAccountModels, accModels)
 		}
 		out = append(out, entry)
 	}
-	return out, perAccountModels
+	return out, append(perAccountModels, apiAccountModels...)
 }
