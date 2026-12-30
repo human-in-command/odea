@@ -243,6 +243,7 @@ func (rt *Router) registerRoutes() {
 		BuildAutoHandoffPayload:           rt.buildAutoHandoffPayload,
 		GetOwnerCreditAndSuspensionStates: getOwnerCreditStates,
 		PulseForeignSessionsVisible:       rt.pulseForeignSessionsVisible,
+		ComputeUsageSubscriptions:         rt.ui().ComputeUsageSubscriptions,
 	})
 
 	authhttp.Register(rt.mux, authhttp.Deps{

@@ -48,6 +48,13 @@ import {
 } from './subscriptions-view-pure.ts';
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
+import {
+  readSubscriptionSettings,
+  renderSubscriptionSettingsBlock,
+  resetSubscriptionSettingsDraft,
+  restoreSettingsFocus,
+  subscriptionSettingsSnapshot,
+} from './subscription-settings.ts';
 import { refreshPlans } from '../plans/plans.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -395,6 +402,7 @@ function drawSubscriptions(el: HTMLElement, accounts: SubAccount[], view: PanelV
   };
 
   const mainPane = h('div', { class: 'sp-main-pane' },
+    renderSubscriptionSettingsBlock(),
     duplicateSuggestionsBanner(accounts, () => loadSubscriptions()),
     accounts.length ? [
       sectionBlock('abonnements.sec_local', sections.local, accounts, view, { isLocal: true, onSelect }),
@@ -421,12 +429,14 @@ function drawSubscriptions(el: HTMLElement, accounts: SubAccount[], view: PanelV
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
     levelSummaryTable(accounts, view, onPickAccount),
     h('div', { class: `sp-workspace${drawer ? ' has-drawer' : ''}` }, mainPane, drawer)));
+  restoreSettingsFocus();
 
   const wrap = (el.querySelector('.sp-matrix-wrap') as HTMLElement | null);
   if (wrap && matrixScroll != null) wrap.scrollLeft = matrixScroll;
 }
 
-export async function loadSubscriptions(opts?: import('../core/core-pure.ts').ReadOptions) {
+export async function loadSubscriptions(opts?: import('../core/core-pure.ts').ReadOptions, entering = false) {
+  if (entering) resetSubscriptionSettingsDraft();
   wireEscape();
   const el = ($('#view-abonnements') as HTMLElement);
   let data: import('../../../tests/front/types/api.generated.js').Apiv3MachinesOverviewResponse;
@@ -439,6 +449,7 @@ export async function loadSubscriptions(opts?: import('../core/core-pure.ts').Re
       (api('GET', '/api/v3/ui/model-selection/panel', undefined, opts) as Promise<Reply<'GET /api/v3/ui/model-selection/panel'>>).catch((e) => { if (missedTick(e)) throw e; return null; }),
       (api('GET', '/api/v3/ui/tool-accounts', undefined, opts) as Promise<Reply<'GET /api/v3/ui/tool-accounts'>>).catch((e) => { if (missedTick(e)) throw e; return null; }),
       (api('GET', '/api/v3/ui/quotas', undefined, opts) as Promise<Reply<'GET /api/v3/ui/quotas'>>).catch((e) => { if (missedTick(e)) throw e; return null; }),
+      readSubscriptionSettings(opts),
     ]);
   } catch (e) {
     if (missedTick(e)) return;
@@ -446,7 +457,7 @@ export async function loadSubscriptions(opts?: import('../core/core-pure.ts').Re
     return;
   }
   // contains(null) is false, so activeElement is guaranteed non-null when busy is true.
-  const busy = el.contains(document.activeElement) && (document.activeElement as Element).matches('select');
+  const busy = el.contains(document.activeElement) && (document.activeElement as Element).matches('select, input, textarea');
   if (opts && busy) return;
   const detailAccounts = (details && (details.tool_accounts || details.items)) || [];
   const quotaAccounts = (((quotas && quotas.tool_accounts) || []) as QuotaTelemetryAccount[]);
@@ -458,7 +469,16 @@ export async function loadSubscriptions(opts?: import('../core/core-pure.ts').Re
   );
   const accounts = (orderSubscriptionAccounts(shownAccounts(mergedAccounts)) as SubAccount[]);
   const unread = [...new Set([...(data.unread || []), ...(view?.unread || []), ...(quotas?.unread || [])])];
-  const snap = stableSnapshot({ accounts, view, unread, selectedAccountId, matrixOpen, inactiveOpen, lang: currentAppLanguage() });
+  const snap = stableSnapshot({
+    accounts,
+    view,
+    unread,
+    selectedAccountId,
+    matrixOpen,
+    inactiveOpen,
+    settings: subscriptionSettingsSnapshot(),
+    lang: currentAppLanguage(),
+  });
   if (opts && subsMounted && snap === lastSubsSnap) return;
   drawSubscriptions(el, accounts, view, unread);
   await refreshPlans();

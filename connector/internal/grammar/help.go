@@ -38,7 +38,7 @@ func (c *Command) Synopsis() string {
 		parts = append(parts, argSynopsis(&c.Args[i]))
 	}
 	for i := range c.Opts {
-		if c.Opts[i].Name != "secret_ok" {
+		if !c.Opts[i].Hidden && c.Opts[i].Name != "secret_ok" {
 			parts = append(parts, optSynopsis(&c.Opts[i]))
 		}
 	}
@@ -67,7 +67,7 @@ func (c *Command) ShortSynopsis() string {
 		parts = append(parts, argSynopsis(&c.Args[i]))
 	}
 	for i := range c.Opts {
-		if c.Opts[i].Required || keep[c.Opts[i].Name] {
+		if !c.Opts[i].Hidden && (c.Opts[i].Required || keep[c.Opts[i].Name]) {
 			parts = append(parts, optSynopsis(&c.Opts[i]))
 		}
 	}
@@ -142,6 +142,9 @@ func (g *Grammar) Help(name string) (string, error) {
 		}
 		for i := range opts {
 			o := &opts[i]
+			if o.Hidden {
+				continue
+			}
 			detail := o.Help
 			if detail == "" && o.Required {
 				detail = "required"

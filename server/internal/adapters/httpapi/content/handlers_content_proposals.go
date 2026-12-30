@@ -22,21 +22,30 @@ type parsedProposalRequest struct {
 	reason      *string
 }
 
-func (h *Handler) decodeProposalRequest(writer http.ResponseWriter, request *http.Request) (parsedProposalRequest, bool) {
+// parseBlockProposalPath reads the path before the body, as the public route always did.
+func (h *Handler) parseBlockProposalPath(writer http.ResponseWriter, request *http.Request) (int64, int64, bool) {
 	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return parsedProposalRequest{}, false
+		return 0, 0, false
 	}
 	blockID, err := httpx.ParsePositiveID(request.PathValue("block_id"), "block_id")
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return parsedProposalRequest{}, false
+		return 0, 0, false
+	}
+	return threadID, blockID, true
+}
+
+func (h *Handler) handleCreateBlockProposal(writer http.ResponseWriter, request *http.Request) {
+	threadID, blockID, ok := h.parseBlockProposalPath(writer, request)
+	if !ok {
+		return
 	}
 	var body proposeBody
 	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return parsedProposalRequest{}, false
+		return
 	}
 	versionBase := body.VersionBase
 	if versionBase <= 0 && body.Version > 0 {
@@ -50,7 +59,7 @@ func (h *Handler) decodeProposalRequest(writer http.ResponseWriter, request *htt
 			operation = "edit"
 		}
 	}
-	return parsedProposalRequest{
+	h.createBlockProposal(writer, request, parsedProposalRequest{
 		threadID:    threadID,
 		blockID:     blockID,
 		operation:   operation,
@@ -58,19 +67,41 @@ func (h *Handler) decodeProposalRequest(writer http.ResponseWriter, request *htt
 		content:     body.Content,
 		caption:     body.Caption,
 		reason:      body.Reason,
-	}, true
+	})
 }
 
-func (h *Handler) handleCreateBlockProposal(writer http.ResponseWriter, request *http.Request) {
-	actor, _ := httpx.ActorFromContext(request.Context())
-	req, ok := h.decodeProposalRequest(writer, request)
+func (h *Handler) handleUICreateBlockProposal(writer http.ResponseWriter, request *http.Request) {
+	threadID, blockID, ok := h.parseBlockProposalPath(writer, request)
 	if !ok {
 		return
 	}
+	var body uiProposeBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	operation := "edit"
+	if body.Archive {
+		operation = "archive"
+	}
+	h.createBlockProposal(writer, request, parsedProposalRequest{
+		threadID:    threadID,
+		blockID:     blockID,
+		operation:   operation,
+		versionBase: body.Version,
+		content:     body.Content,
+		caption:     body.Caption,
+		reason:      body.Reason,
+	})
+}
+
+func (h *Handler) createBlockProposal(writer http.ResponseWriter, request *http.Request, req parsedProposalRequest) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, blockID := req.threadID, req.blockID
 	applyImmediately := actor.Kind == domain.ActorOperator && strings.HasPrefix(request.URL.Path, "/api/v3/ui/") && h.deps.DBReady
 	prop, propID, woken, err := h.deps.Content.SubmitBlockProposal(request.Context(), actor, contentapp.SubmitBlockProposalInput{
-		ThreadID:         req.threadID,
-		BlockID:          req.blockID,
+		ThreadID:         threadID,
+		BlockID:          blockID,
 		Operation:        req.operation,
 		Content:          req.content,
 		Caption:          req.caption,
@@ -85,7 +116,7 @@ func (h *Handler) handleCreateBlockProposal(writer http.ResponseWriter, request 
 		return
 	}
 	if applyImmediately {
-		h.writeBlockCorrectedResponse(writer, request, actor, req.threadID, req.blockID, propID, woken)
+		h.writeBlockCorrectedResponse(writer, request, actor, threadID, blockID, propID, woken)
 		return
 	}
 	httpx.WriteJSON(writer, http.StatusCreated, proposalCreateResponse{

@@ -127,7 +127,7 @@ func (h *Handler) handleUISetBlockStatus(writer http.ResponseWriter, request *ht
 }
 
 func (h *Handler) handleUIAddBlockRemark(writer http.ResponseWriter, request *http.Request) {
-	created, gesture, ok := h.addBlockRemark(writer, request)
+	created, gesture, ok := h.addUIBlockRemark(writer, request)
 	if !ok {
 		return
 	}
@@ -212,7 +212,7 @@ func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stat
 }
 
 func (h *Handler) handleUIAddDeckRemark(writer http.ResponseWriter, request *http.Request) {
-	created, gesture, ok := h.addDeckRemark(writer, request)
+	created, gesture, ok := h.addUIDeckRemark(writer, request)
 	if !ok {
 		return
 	}

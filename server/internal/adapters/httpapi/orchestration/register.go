@@ -95,12 +95,12 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 
 	// Session launches (existing thread and new thread).
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/sessions", h.handleLaunchThreadSession)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/sessions", h.handleLaunchThreadSession)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/sessions", h.handleUILaunchThreadSession)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/launch", h.handleLaunchThreadSession)
 	mux.HandleFunc("POST /api/v3/sessions/launch", h.handleLaunchNewThreadSession)
-	mux.HandleFunc("POST /api/v3/ui/sessions/launch", h.handleLaunchNewThreadSession)
+	mux.HandleFunc("POST /api/v3/ui/sessions/launch", h.handleUILaunchNewThreadSession)
 	mux.HandleFunc("POST /api/v3/sessions/spawn", h.handleLaunchNewThreadSession)
-	mux.HandleFunc("POST /api/v3/ui/sessions/spawn", h.handleLaunchNewThreadSession)
+	mux.HandleFunc("POST /api/v3/ui/sessions/spawn", h.handleUILaunchNewThreadSession)
 	mux.HandleFunc("GET /api/v3/sessions/spawn/offers", h.handleLaunchOffers)
 
 	// Event-driven connector action delivery, wait loop, config, and results.
@@ -141,7 +141,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	// Session handoffs / relays.
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/handoff", h.handleRequestHandoff)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/handoffs", h.handleRequestHandoff)
-	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/handoffs", h.handleRequestHandoff)
+	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/handoffs", h.handleUIRequestHandoff)
 	mux.HandleFunc("GET /api/v3/ui/handoffs", h.handleListUIHandoffs)
 	mux.HandleFunc("GET /api/v3/ui/sessions/handoffs", h.handleListUIHandoffs)
 	mux.HandleFunc("POST /api/v3/ui/handoffs/{handoff_id}/seen", h.handleMarkHandoffSeen)

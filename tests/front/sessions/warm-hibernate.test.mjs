@@ -452,18 +452,14 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   elementsById.get('releve-auto-btn').listeners.click[0]({ stopPropagation() {} });
   const pop = elementsById.get('releve-auto-pop');
   const inputNames = findAll(pop, (n) => n.tagName === 'INPUT').map((n) => n.name || n.attributes.name);
-  for (const field of [
-    'warm_hibernate_idle_minutes',
-    'warm_hibernate_context_min',
-    'warm_hibernate_fallback_requests',
-    'warm_hibernate_fallback_tokens',
-  ]) {
-    assert.ok(inputNames.includes(field), `${field} input must be rendered`);
-  }
-  const whToggle = findAll(pop, (n) => n.tagName === 'BUTTON' && n.getAttribute('role') === 'switch' && n.getAttribute('aria-label') === I.tp('wh.title'))[0];
-  assert.ok(whToggle, 'warm hibernate switch must be rendered');
-  await whToggle.listeners.click[0]({ stopPropagation() {} });
-  assert.deepEqual(putBodies[0], { warm_hibernate_enabled: true });
+  assert.equal(inputNames.length, 0, 'top bar panel must not render warm hibernation inputs');
+  const switches = findAll(pop, (n) => n.tagName === 'BUTTON' && n.getAttribute('role') === 'switch')
+    .map((n) => n.getAttribute('aria-label'));
+  assert.ok(!switches.includes(I.tp('wh.title')), 'top bar panel must not render warm hibernate switch');
+  assert.ok(!switches.includes(I.tp('ra.unavailable_title')), 'top bar panel must not render unavailable-subscription switch');
+  assert.ok(switches.includes(I.tp('ra.title')), 'top bar panel must keep auto-handoff switch');
+  assert.ok(switches.includes(I.tp('ra.wakeups_pause_title')), 'top bar panel must keep wake-ups pause switch');
+  assert.equal(putBodies.length, 0);
 
   await loadSessions(true);
   const viewSessions = elementsById.get('view-sessions');

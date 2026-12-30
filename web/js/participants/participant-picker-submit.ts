@@ -57,7 +57,6 @@ function threadRequest(ctx: PickerContext, subject: string, team: number | null)
     { launchBody: ctx.launchBody, autoRole: ctx.draftAutoRole });
   const reqBody = {
     subject,
-    type: 'closed',
     ...(goal.value.trim() ? { goal: goal.value.trim() } : {}),
     ...(team !== null ? { team_id: team } : {}),
     participants: v.participants,
@@ -144,7 +143,7 @@ async function addParticipants(ctx: PickerContext, entries: { line: number, ref:
   const { opts, histo } = ctx;
   let refusal = 0;
   for (const e of entries) {
-    const reqBody = { participant: e.ref, history: histo.checked };
+    const reqBody = { agent: e.ref, history: histo.checked };
     try {
       await api('POST', `/api/v3/ui/threads/${opts.tid}/participants`, reqBody);
       ctx.withdraw(e.line);

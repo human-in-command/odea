@@ -100,7 +100,7 @@ export function zoneSecret(tid: number | string) {
     }
     entrust.disabled = true;
     try {
-      const body: { secret: string, note?: string } = { secret: field.value };
+      const body: { value: string, note?: string } = { value: field.value };
       if (note.value.trim()) body.note = note.value;
       await api('POST', `/api/v3/ui/threads/${tid}/secrets`, body);
       close(); // Wait for action signal to render the masked message.

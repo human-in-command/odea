@@ -221,7 +221,6 @@ type uiLaunchBody struct {
 	Level         string   `json:"level" api:"null,max=20"`
 	ToolAccountID *int64   `json:"tool_account_id" api:"null"`
 	Reasoning     string   `json:"reasoning" api:"null,max=40"`
-	Effort        string   `json:"effort" api:"hidden"`
 	Isolation     string   `json:"isolation" api:"null,max=20"`
 	// ConfirmExhausted approves the launch on an exhausted or quota-paused
 	// subscription (409 account_exhausted otherwise, #912).
@@ -230,8 +229,7 @@ type uiLaunchBody struct {
 	ConfirmExhausted bool `json:"confirm_exhausted" api:"default=false"`
 	// ConfirmRunning approves the launch while a chain of this requester is
 	// still alive for the same thread and role (#1007 C).
-	ConfirmRunning bool   `json:"confirm_running" api:"hidden"`
-	_              string `api:"unread,name=mode,null,max=20"`
+	ConfirmRunning bool `json:"confirm_running" api:"hidden"`
 }
 
 type previewBody struct {

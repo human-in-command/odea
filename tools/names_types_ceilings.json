@@ -181,7 +181,7 @@
   },
   "server/internal/adapters/httpapi/content": {
     "extra_exported_types": 5,
-    "short_names": 409
+    "short_names": 406
   },
   "server/internal/adapters/httpapi/httpx": {
     "extra_exported_types": 108,
@@ -199,7 +199,7 @@
   },
   "server/internal/adapters/httpapi/messaging": {
     "extra_exported_types": 1,
-    "short_names": 330
+    "short_names": 324
   },
   "server/internal/adapters/httpapi/orchestration": {
     "extra_exported_types": 5,

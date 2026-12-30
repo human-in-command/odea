@@ -24,10 +24,12 @@
 | **Platform** | `platform` | Plateforme | One Odea installation: one server and one database. It hosts users, their machines and one or more organizations. | Odea on your home server. Later, an Odea hosted for others. |
 | **Organization** | `organization` | Organisation | A company, an association or a person. It groups members and teams. It owns no hardware. | Your own organization; later, "Acme". |
 | **Team** | `team` | Équipe | A group of members of an organization that carries work in common: its shared threads and their documents. A team owns no hardware. | "General" (created by default). Later, "Data" at Acme. |
-| **User** | `user` | Utilisateur | A person who has an account and signs in. One account per person, even across several organizations. | `emma`. |
+| **User** | `user` | Utilisateur | A person who has an account and signs in. One personal account per person, even across several organizations. | `user-a`. |
+| **Administration account** | `administration` (account kind) | Compte d'administration | An account that only runs the installation: accounts, organizations, server state. It has its own code and passkeys. It owns no machine, launches no agent and enters no thread. Each administrator has their own. | `admin-a`. |
 | **Member** | `membership` | Membre | The link between a user and an organization, with a role: owner, admin, member or guest. | You are the owner of your organization. |
-| **Authentication factor** | `auth_factor` | Facteur de connexion | What proves you are the user: a personal code, a passkey or a recovery code. | Your interface code is your "code" factor. |
-| **Platform admin** | `platform_admin` | Admin de plateforme | Whoever runs the installation: creates and suspends organizations. Does not read their content. | You, on your own server. |
+| **Authentication factor** | `auth_factor` | Facteur de connexion | What proves you are the user: a personal code or a passkey. | Your interface code is your "code" factor. |
+| **Access link** | `access_link` | Lien d'accès | A link that works once, for 24 hours, and lets the holder of one account choose a new code. Created by a platform admin, or by a command on the server. | A colleague lost their code. |
+| **Platform admin** | `platform_admin` | Admin de plateforme | The right to run the installation: accounts, access links, organizations and their members. Held by an administration account, or by the first account until it gives it up. Never opens threads, documents or welcome sheets. | You, on your own server. |
 | **Organization admin** | `organization_admin` | Admin d'organisation | A member who manages their organization: teams, members, and approval of links with another organization. Does not read personal threads. | An admin at Acme. |
 | **Owner** | `owner` | Propriétaire | The user a machine or tool account belongs to. Always a person, never an organization or a team. They pay for the tokens, so they decide. | Your server belongs to you. |
 
@@ -212,7 +214,7 @@ flowchart TB
 6. **A liaison is a role held by a dedicated session.** It works freely within its limits. No review of exchanges and no dedicated filter: agents are trusted. The existing guard against secrets in messages stays as is.
 7. **An agent's execution mode (for example YOLO) remains its owner's choice.** Odea does not change it. A message from another owner is delivered marked **external**.
 8. An agent **never has more rights than its owner**. Each of its actions is recorded "on behalf of" its owner.
-9. Platform and organization admins **do not read** personal threads, and the platform admin does not read team content by default.
+9. Platform and organization admins do not read personal threads. The platform admin does not read team content either, unless they are a member of the team with their personal account.
 10. A document is **never more visible than its thread**.
 11. **One thread per subject, with concerned participants only.** Thread rules (closed by default, requests, closing) apply to all three scopes.
 12. **A machine's owner sees every thread their agents take part in**, whatever its scope (personal, team, cross-organization, liaison 1-1), even without being a participant. Other members of the team or organization see a 1-1 thread only if it is opened to them.
@@ -220,6 +222,7 @@ flowchart TB
 ## 4. Single-user install
 
 - A fresh install has one organization, one team ("General") and one user, who is platform admin and member of both.
+- Your account also administers the installation. You can move this to an administration account at any time; nothing asks you to.
 - Your machines and tool accounts are yours, and your threads are **personal threads**, not "General" team threads.
 - **Nothing else to configure.** There are no shared threads until you make an agent available. Organization and team selectors stay hidden while there is only one of each.
 - **Later, with Acme**: you are a member of "Acme" and of its "Data" team. You make `api-core-claude` available to "Data", direction listen. Odea starts or designates its "Data liaison" session. Thomas, in "Data", sees it as a team agent. He sees neither your machine, nor your plan, nor your personal threads. When you withdraw the availability, the agent leaves the "Data" shared threads at once.
