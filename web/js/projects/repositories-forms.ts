@@ -32,12 +32,14 @@ function sheetInputs(repo: ProjectView) {
   );
   const refsIn = h('textarea', { class: 'rp-textarea', rows: '3', placeholder: tp('repos.refs_ph') },
     formatReferenceLines(sh.references));
+  const lastingIn = h('input', { class: 'rp-input', type: 'text', value: sh.lasting_knowledge || '', maxlength: '300',
+    placeholder: tp('repos.lasting_ph') });
   const projIn = h('input', { class: 'rp-input', type: 'text', value: sh.project_key || '', maxlength: '40' });
   const reasonIn = h('input', { class: 'rp-input', type: 'text', placeholder: tp('repos.reason_ph'), maxlength: '300' });
-  return { titleIn, missionIn, purposeIn, askIn, respIn, oosIn, statusIn, refsIn, projIn, reasonIn };
+  return { titleIn, missionIn, purposeIn, askIn, respIn, oosIn, statusIn, refsIn, lastingIn, projIn, reasonIn };
 }
 
-function sheetBody(repo: ProjectView, { titleIn, missionIn, purposeIn, askIn, respIn, oosIn, statusIn, refsIn, projIn, reasonIn }: ReturnType<typeof sheetInputs>) {
+function sheetBody(repo: ProjectView, { titleIn, missionIn, purposeIn, askIn, respIn, oosIn, statusIn, refsIn, lastingIn, projIn, reasonIn }: ReturnType<typeof sheetInputs>) {
   return {
     base_version: repo.current_version || 0,
     title: titleIn.value.trim(),
@@ -48,6 +50,7 @@ function sheetBody(repo: ProjectView, { titleIn, missionIn, purposeIn, askIn, re
     out_of_scope: parseLines(oosIn.value),
     status: statusIn.value,
     references: parseReferenceLines(refsIn.value),
+    lasting_knowledge: lastingIn.value.trim(),
     project_key: projIn.value.trim() || null,
     reason: reasonIn.value.trim(),
   };
@@ -72,7 +75,7 @@ function paintPreflightBox(pfHost: HTMLElement, res: Preflight | null) {
 
 function renderEditForm(ctx: Ctx, repo: ProjectView) {
   const inputs = sheetInputs(repo);
-  const { titleIn, missionIn, purposeIn, askIn, respIn, oosIn, statusIn, refsIn, projIn, reasonIn } = inputs;
+  const { titleIn, missionIn, purposeIn, askIn, respIn, oosIn, statusIn, refsIn, lastingIn, projIn, reasonIn } = inputs;
   const collect = () => sheetBody(repo, inputs);
   const pfHost = h('div', { class: 'rp-pf-box' });
   const paintPreflight = (res: Preflight | null) => paintPreflightBox(pfHost, res);
@@ -119,6 +122,7 @@ function renderEditForm(ctx: Ctx, repo: ProjectView) {
     h('hr', { class: 'rp-sep' }),
     h('div', { class: 'rp-sub-label', text: tp('repos.internal_title') }),
     row('repos.field_references_lines', refsIn),
+    row('repos.field_lasting', lastingIn),
     row('repos.field_project', projIn),
     row('repos.field_reason', reasonIn),
     h('div', { class: 'rp-form-actions' },

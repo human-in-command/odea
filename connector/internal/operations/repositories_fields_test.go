@@ -254,3 +254,64 @@ func TestProjectsSheetCheckAcceptsEveryKnownField(t *testing.T) {
 		}
 	}
 }
+
+func TestProjectsLastingOptionWritesClearsAndLeavesAlone(t *testing.T) {
+	project := pyjson.O(
+		"id", int64(7),
+		"display_name", "personal/alpha",
+		"current_version", int64(2),
+		"sheet", pyjson.O("title", "Alpha", "mission", "Serve users.", "lasting_knowledge", "docs/adr"),
+	)
+	tests := []struct {
+		name   string
+		option A
+		want   any
+		sent   bool
+	}{
+		{"absent", A{"title": grammar.Str("New")}, nil, false},
+		{"given", A{"lasting": grammar.Str("docs/decisions")}, "docs/decisions", true},
+		{"empty", A{"lasting": grammar.Str("")}, "", true},
+	}
+	for _, operation := range []string{"edit", "describe"} {
+		for _, tt := range tests {
+			t.Run(operation+" "+tt.name, func(t *testing.T) {
+				var sent *pyjson.Object
+				ops := testOps(t, func(method, path string, body any) (any, error) {
+					if method == "PUT" {
+						sent = asBody(body)
+					}
+					return project, nil
+				})
+				args := A{"operation": grammar.Str(operation), "target": grammar.Str("personal/alpha")}
+				for key, value := range tt.option {
+					args[key] = value
+				}
+				if _, err := ops.projects(args, nil); err != nil {
+					t.Fatalf("%s failed: %v", operation, err)
+				}
+				if sent == nil || sent.Has("lasting_knowledge") != tt.sent {
+					t.Fatalf("lasting_knowledge sent = %v, want %v", sent != nil && sent.Has("lasting_knowledge"), tt.sent)
+				}
+				if got := sent.Get("lasting_knowledge"); tt.sent && got != tt.want {
+					t.Errorf("lasting_knowledge = %v, want %q", got, tt.want)
+				}
+			})
+		}
+	}
+}
+
+func TestProjectsShowPrintsLastingKnowledge(t *testing.T) {
+	project := pyjson.O(
+		"id", int64(7),
+		"display_name", "personal/alpha",
+		"sheet", pyjson.O("title", "Alpha", "lasting_knowledge", "docs/adr"),
+	)
+	ops := testOps(t, func(method, path string, body any) (any, error) { return project, nil })
+	out, err := ops.projects(A{"operation": grammar.Str("show"), "target": grammar.Str("personal/alpha")}, nil)
+	if err != nil {
+		t.Fatalf("show failed: %v", err)
+	}
+	if want := "lasting decisions and tasks: docs/adr"; !strings.Contains(out.Text, want) {
+		t.Errorf("output = %q, want it to contain %q", out.Text, want)
+	}
+}

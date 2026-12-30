@@ -140,7 +140,7 @@ jobs:
           SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|connector/grammar/|tests/front/fixtures/|web/js/i18n/locales/en/machines-pure\.ts$|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|docs/|AGENT_GUIDES/|\.github/[^/]+\.md$|\.github/workflows/ci\.yml$)')
-          COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|\.github/workflows/ci\.yml$)')
+          COMPOSE=$(match '^(docker-compose\.yml$|deploy/docker-compose\.prod\.yml$|server/deploy/docker-compose\.(solo|cluster)\.yml$|Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/(backup|restore)\.sh$|\.github/workflows/ci\.yml$)')
           # A pull request builds the image only when it changes how the image is built or checked, or
           # adds a migration (the job also upgrades from the last stable release).
           DOCKER_PR=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/db/migrations/|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
@@ -738,7 +738,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.compose == 'true'
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -821,6 +821,67 @@ jobs:
             test "$owner" = "65532:65532"
           '
           echo "Resumed root:root volume Compose startup + /readyz + mc cat + 65532:65532 OK"
+
+      - name: Back up and restore (deploy/backup.sh, deploy/restore.sh)
+        run: |
+          set -eu
+          shellcheck deploy/backup.sh deploy/restore.sh
+          export ODEA_IMAGE=odea:ci
+          wait_ready() {
+            for i in $(seq 1 60); do
+              if curl -fsS http://127.0.0.1:7820/readyz >/dev/null 2>&1; then
+                return 0
+              fi
+              sleep 2
+            done
+            echo "Timed out waiting for http://127.0.0.1:7820/readyz" >&2
+            return 1
+          }
+          started_at() {
+            docker inspect --format='{{.State.StartedAt}}' "$(docker compose ps -q odea)"
+          }
+          sign_in() {
+            curl -fsS -H "Content-Type: application/json" -H "X-Odea-Interface: 1" \
+              -d '{"login":"operator","code":"ci-secret-pass-99"}' \
+              http://127.0.0.1:7820/api/v3/ui/login >/dev/null
+          }
+          refused() {
+            if deploy/restore.sh "$@"; then
+              echo "restore.sh accepted: $*" >&2
+              return 1
+            fi
+          }
+
+          curl -fsS -H "Content-Type: application/json" -H "X-Odea-Interface: 1" \
+            -d '{"login":"operator","email":"op@example.test","display_name":"Operator","organization_name":"CI Org","personal_code":"ci-secret-pass-99"}' \
+            http://127.0.0.1:7820/api/v3/ui/setup >/dev/null
+
+          folder="$(mktemp -d)"
+          deploy/backup.sh "$folder"
+          wait_ready
+          archive="$(ls "$folder"/odea-backup-*.tar.gz)"
+          test "$(stat -c %a "$archive")" = "600"
+
+          mkdir "$folder/altered"
+          altered="$folder/altered/$(basename "$archive")"
+          cp "$archive" "$altered"
+          cp "$archive.sha256" "$altered.sha256"
+          truncate -s -100 "$altered"
+          before="$(started_at)"
+          refused --force "$altered"
+          refused "$archive"
+          test "$(started_at)" = "$before"
+          sign_in
+
+          docker compose down -v
+          deploy/restore.sh "$archive"
+          wait_ready
+          sign_in
+          docker compose exec -T minio /bin/sh -eu -c '
+            mc alias set smoke http://127.0.0.1:9000 "${MINIO_ROOT_USER:-agora}" "$(tr -d "\r\n" < /secrets/minio_password)" >/dev/null
+            test "$(mc cat smoke/agora-attachments/smoke-canary.txt)" = "odea-compose-smoke-ok"
+          '
+          echo "Backup, refused restores, restore on empty volumes OK"
 
       - name: Print Compose logs on failure
         if: failure()

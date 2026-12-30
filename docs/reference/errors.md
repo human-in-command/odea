@@ -220,6 +220,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `session_waking` | `CodeSessionWaking` |
 | `foreign_session` | `CodeForeignSession` |
+| `termination_allowed` | `CodeTerminationAllowed` |
 | `other_session` | `CodeOtherSession` |
 | `too_many_sessions` | `CodeTooManySessions` |
 | `machine_required` | `CodeMachineRequired` |

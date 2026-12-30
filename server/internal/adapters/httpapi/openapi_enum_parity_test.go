@@ -183,6 +183,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "turn", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckTurns())}},
 		{property: "state", minEnums: 10, closedUniverse: true, lists: []map[string]bool{
 			valuesOf(domain.AllThreadStates()), valuesOf(apiv3.AllActionStates()),
+			valuesOf(apiv3.AllSessionTerminationRequestStates()),
 			valuesOf(domain.AllHandoffStates()), valuesOf(domain.AllSessionStates()),
 			valuesOf(apiv3.AllPermissionRequestStates()), valuesOf(apiv3.AllEnrollRepoStates()),
 			valuesOf(domain.AllForYouItemStates()), valuesOf(domain.AllToolAccountStates()),
@@ -198,6 +199,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllOrgAccountStates()),
 			valuesOf(domain.AllActivityStates()),
 			valuesOf(domain.AllAccountCreditStates()),
+			valuesOf(domain.AllUpdateCheckStates()),
 			valuesOf(domain.AllAllowanceStates()),
 			valuesOf(domain.AllDeckStates()),
 			valuesOf(apiv3.AllDeckReaderStates()),

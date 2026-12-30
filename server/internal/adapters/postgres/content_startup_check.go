@@ -152,6 +152,12 @@ func threadProbeSpec(table string, cols ...string) contentProbeSpec {
 }
 
 var contentProbeSpecs = map[string]contentProbeSpec{
+	"session_termination_requests": {
+		fromSQL:     "session_termination_requests",
+		scopeKind:   domain.ContentScopeOwner,
+		scopeIDExpr: "owner_user_id",
+		cols:        []contentProbeColumn{{column: "reason"}},
+	},
 	"actions": {
 		fromSQL:     "actions a",
 		alias:       "a.",

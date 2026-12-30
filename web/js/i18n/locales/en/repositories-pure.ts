@@ -110,6 +110,8 @@ export const TEXTS: Record<string, string> = {
   'repos.field_key': 'Canonical key',
   'repos.field_aliases': 'Key aliases',
   'repos.field_aliases_lines': 'Key aliases (one per line)',
+  'repos.field_lasting': 'Where decisions and tasks are kept',
+  'repos.lasting_ph': 'E.g. decisions in docs/adr, tasks in the ticket tracker',
   'repos.field_project': 'Project (ticket tracker)',
   'repos.field_references': 'Cross-references to other projects',
   'repos.field_references_lines': 'Internal references (one per line: topic | project/display/name)',

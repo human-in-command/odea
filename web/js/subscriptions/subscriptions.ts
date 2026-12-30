@@ -20,6 +20,7 @@ import {
   stableSnapshot,
 } from '../plans/account-quota-pure.ts';
 import { isLocalAccount, quotaUnmeasured, shownAccounts, subscriptionsSubtitle } from '../machines/machines-pure.ts';
+import { awaitsToolConfirmation } from '../plans/account-quota-pure.ts';
 import { accountLiveUsage, compactTokens, isUnmeasuredConnected, quotaDisplay, scopeLabel } from '../plans/plan-metering.ts';
 import { handoffLines, launchLines } from '../plans/levels-panel-pure.ts';
 import {
@@ -114,7 +115,8 @@ function restingGaugeBlock(c: SubAccount, primaryInfo: PoolView, live: ReturnTyp
   // Refusal-only accounts have no meter (#910): never guess a gauge.
   const noMeter = noMeterRestLine(c);
   if (noMeter) {
-    return h('div', { class: 'cp-unmeasured sp-card-unm', text: noMeter.text });
+    const title = awaitsToolConfirmation(c) ? tp('forfaits.tool_unconfirmed_tip') : null;
+    return h('div', { class: 'cp-unmeasured sp-card-unm', title, text: noMeter.text });
   }
   if (isMultiQuota(c)) return h('div', { class: 'sp-card-quotas' }, quotaGaugeBlocks(c));
   if (primaryInfo.primary) {
@@ -168,7 +170,7 @@ function restingCard(c: SubAccount, all: SubAccount[], view: PanelView | null, {
   const unconnected = quotaUnmeasured(c) && !isUnmeasuredConnected(c);
   const sparkTone = primaryInfo.tier === 'haut' ? 'bad'
     : primaryInfo.tier === 'moyen' ? 'warn'
-      : isLocalAccount(c) || (quotaUnmeasured(c) && !unconnected) ? 'live' : 'accent';
+      : isLocalAccount(c) || (quotaUnmeasured(c) && !unconnected && !awaitsToolConfirmation(c)) ? 'live' : 'accent';
 
   const card = h('button', {
     id: subscriptionCardId(c.id),

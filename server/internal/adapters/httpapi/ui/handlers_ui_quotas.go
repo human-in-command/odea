@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"net/http"
 	"sort"
@@ -31,6 +32,7 @@ type quotaAccount struct {
 	billingTierOverride domain.BillingTier
 	allowances          []domain.SubscriptionAllowance
 	marks               accountMarks
+	toolChoices         map[string][]domain.InventoryChoice
 }
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
@@ -96,6 +98,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			billingTierOverride: s.BillingTierOverride,
 			allowances:          s.Allowances,
 			marks:               s.Marks,
+			toolChoices:         s.ToolChoices,
 		})
 	}
 	return accounts, nil
@@ -232,11 +235,9 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 		}
 	}
 	for _, machine := range acc.entry.Machines {
-		var code apiv3.QuotaReadCode
-		if machine.ErrorCode != nil {
-			code = *machine.ErrorCode
-		}
-		facts.Connected = facts.Connected || domain.MachineServesAccount(string(machine.State), code)
+		service := accountServiceOn(machine, acc.toolChoices[machine.Machine])
+		facts.Connected = facts.Connected || service == domain.MachineServes
+		facts.AwaitsTool = facts.AwaitsTool || service == domain.MachineAwaitsTool
 	}
 	if pause := domain.ActiveAccountBackoff(acc.capsRaw, domain.PauseKeys(acc.capsRaw), now); pause != nil {
 		facts.PausedUntil = &pause.Until
@@ -270,6 +271,18 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 		RetryAt:   httpx.NullableTimeStr(retryAt),
 		ResetsAt:  httpx.NullableTimeStr(resetsAt),
 	}
+}
+
+func accountServiceOn(machine httpx.UiQuotaMachineItem, choices []domain.InventoryChoice) domain.MachineService {
+	var code apiv3.QuotaReadCode
+	if machine.ErrorCode != nil {
+		code = *machine.ErrorCode
+	}
+	var tools []string
+	if err := json.Unmarshal(machine.Tools, &tools); err != nil {
+		tools = nil
+	}
+	return domain.AccountServiceOnMachine(string(machine.State), code, tools, domain.ToolDecisionsOf(choices))
 }
 
 // assembleQuotaAccounts fills windows, readability, marks and usage of each

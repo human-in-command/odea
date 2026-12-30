@@ -3,7 +3,7 @@ import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when 
 import { missedTick, errorStatus } from '../core/core-pure.ts';
 import { getCurrentUser, stamp } from '../shell/state.ts';
 import { admT, adminViewState, filterMachines, filterUsers, functionalRows, healthCards,
-  readViewMode, sanitizeOverview, writeViewMode } from './admin-console-pure.ts';
+  readViewMode, sanitizeOverview, updateLine, writeViewMode } from './admin-console-pure.ts';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.ts';
 import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUsage } from './admin-commands-pure.ts';
 import { buildEncryptionCardModel, encryptionT, sanitizeEncryption } from './admin-encryption-pure.ts';
@@ -13,6 +13,7 @@ export type Overview = ReturnType<typeof sanitizeOverview>;
 export type EncryptionStatus = ReturnType<typeof sanitizeEncryption>;
 export type ConductTelemetry = ReturnType<typeof sanitizeConductTelemetry>;
 export type CommandsTelemetry = ReturnType<typeof sanitizeCommandUsage>;
+export type AdmUpdate = import('./admin-console-pure.ts').AdmUpdate;
 export type AdmSystem = import('./admin-console-pure.ts').AdmSystem;
 export type AdmUser = import('./admin-console-pure.ts').AdmUser;
 export type AdmOrg = import('./admin-console-pure.ts').AdmOrg;
@@ -121,6 +122,7 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
   if (stampEl) stampEl.textContent = stamp();
 
   drawHealth(zones.health, lastOverview.system);
+  drawUpdate(zones.update, lastOverview.update);
   drawEncryption(zones.encryption, lastEncryption);
   redrawLists(page, lastOverview);
   drawConduct(zones.conduct, lastConduct);
@@ -190,7 +192,8 @@ function mountConsole(el: HTMLElement) {
     h('div', { class: 'adm-grid' },
       h('section', { class: 'panel adm-section', 'aria-label': admT('adm.health') },
         h('div', { class: 'section-title' }, h('span', { text: admT('adm.health') })),
-        h('div', { 'data-adm-zone': 'health' })),
+        h('div', { 'data-adm-zone': 'health' }),
+        h('div', { 'data-adm-zone': 'update' })),
       h('section', { class: 'panel adm-section', 'aria-label': encryptionT('enc.title') },
         h('div', { class: 'section-title' }, h('span', { text: encryptionT('enc.title') })),
         h('div', { 'data-adm-zone': 'encryption' })),
@@ -229,6 +232,15 @@ function drawHealth(zone: HTMLElement, system: AdmSystem) {
     cards.map((c) => h('div', { class: `adm-card${c.tone ? ' ' + c.tone : ''}` },
       h('span', { class: 'adm-card-label', text: c.label }),
       h('span', { class: 'adm-card-value', text: c.value })))));
+}
+
+function drawUpdate(zone: HTMLElement, update: AdmUpdate|null) {
+  const line = updateLine(update);
+  clear(zone);
+  if (!line) return;
+  zone.appendChild(h('p', { class: `adm-release${line.tone ? ' ' + line.tone : ''}` },
+    h('span', { text: line.text }),
+    line.link ? h('a', { href: line.link.href, target: '_blank', rel: 'noopener noreferrer', text: line.link.label }) : null));
 }
 
 function drawEncryption(zone: HTMLElement|null, status: EncryptionStatus) {

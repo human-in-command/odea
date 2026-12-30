@@ -94,6 +94,7 @@ services:
     environment:
       ODEA_MODE: ${ODEA_MODE:-all}
       ODEA_TIMEZONE: ${ODEA_TIMEZONE:-UTC}
+      ODEA_UPDATE_CHECK: ${ODEA_UPDATE_CHECK:-false}
       ODEA_PROFILE: ${ODEA_PROFILE:-solo}
       ODEA_LISTEN_ADDR: 0.0.0.0:8080
       ODEA_DATABASE_URL: postgres://${POSTGRES_USER:-agora}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-agora}?sslmode=disable

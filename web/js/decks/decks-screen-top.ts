@@ -6,6 +6,7 @@ import { choiceShortcut } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { keepBoardColumns } from './decks-pure.ts';
 import { ic, localStorage } from './decks-screen-shared.ts';
+import { ONE_AT_A_TIME_KEY } from './decks-screen-work.ts';
 
 export type DeckState = import('./decks-screen-work.ts').DeckState;
 export type DeckChoice = import('./decks-choices-pure.ts').DeckChoice;
@@ -94,5 +95,15 @@ export function createDeckTop({
     draw(true);
   });
 
-  return { backB, onTitle, title, segG, seg, bMenu, menu, menuCtrl, help, helpCtrl, SHORTCUTS, closeHelp, destroyTop, corner, docActions, colsBar, sizeBar, bDiff };
+  const bOne = h('button', { class: 'trv-toggle-b trv-one-btn', type: 'button', hidden: true, 'aria-pressed': 'false',
+    'aria-label': tp('te.one_at_a_time'), title: tp('te.one_at_a_time_tip') }, ic('agrandir'), h('span', { text: tp('te.one_at_a_time') }));
+  bOne.addEventListener('click', () => {
+    state.oneAtATime = !state.oneAtATime;
+    state.atEnd = false;
+    state.sectionHeader = null;
+    try { localStorage()?.setItem(ONE_AT_A_TIME_KEY, state.oneAtATime ? '1' : '0'); } catch (e) {}
+    draw(true);
+  });
+
+  return { bOne, backB, onTitle, title, segG, seg, bMenu, menu, menuCtrl, help, helpCtrl, SHORTCUTS, closeHelp, destroyTop, corner, docActions, colsBar, sizeBar, bDiff };
 }

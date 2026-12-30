@@ -49,6 +49,7 @@ function quotaValue(state: string, a: AllowanceView, nowMs: number): {base: stri
 }
 
 export function declaredQuotaRows(item: RibbonEntry|null|undefined, nowMs: number = Date.now()): QuotaRow[] {
+  if (subscriptionAvailable(item).reason === 'tool_unconfirmed') return [];
   const worst: Map<string, AllowanceView> = new Map();
   for (const c of entryAccounts(item)) {
     const allowances = (((c as {allowances?: AllowanceView[]|null}).allowances || []) as AllowanceView[]);
@@ -113,6 +114,8 @@ export function ribbonCardModel(item: RibbonEntry|null|undefined, nowMs: number 
     state = 'suspended'; tone = 'stale'; stateText = tp('forfaits.suspended_tag');
   } else if (verdict.reason === 'unconnected') {
     state = 'unconnected'; tone = 'stale'; stateText = tp('forfaits.unconnected_tag');
+  } else if (verdict.reason === 'tool_unconfirmed') {
+    state = 'tool_unconfirmed'; tone = 'stale'; stateText = tp('forfaits.tool_unconfirmed_tag');
   } else if (verdict.reason === 'offline') {
     state = 'offline'; tone = 'stale'; stateText = tp('abonnements.local_offline');
   } else if (verdict.reason === 'paused') {

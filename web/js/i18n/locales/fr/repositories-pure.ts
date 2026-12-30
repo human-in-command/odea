@@ -110,6 +110,8 @@ export const TEXTS: Record<string, string> = {
   'repos.field_key': 'Clé canonique',
   'repos.field_aliases': 'Alias de clé',
   'repos.field_aliases_lines': 'Alias de clé (un par ligne)',
+  'repos.field_lasting': 'Où sont gardées les décisions et les tâches',
+  'repos.lasting_ph': 'Ex. : décisions dans docs/adr, tâches dans le suivi de tickets',
   'repos.field_project': 'Projet du traceur de tickets',
   'repos.field_references': 'Renvois vers d’autres projets',
   'repos.field_references_lines': 'Renvois internes (une ligne : sujet | nom/du/projet)',
