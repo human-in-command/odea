@@ -291,12 +291,6 @@ func seedDecksAndBlocks(
 		VALUES ($1, 'Plain deck', $2, 'ready', $3)
 		RETURNING id
 	`, seed.plainThreadID, seed.agentID, now.Add(6*time.Minute))
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO deck_threads (deck_id, thread_id, is_origin)
-		VALUES ($1, $2, TRUE)
-	`, seed.plainDeckID, seed.plainThreadID); err != nil {
-		t.Fatalf("link plain deck: %v", err)
-	}
 	seed.plainBlockID = pgSeedOne(t, ctx, pool, `
 		INSERT INTO blocks (deck_id, thread_id, position, type, content, version, created_by, owner_agent, updated_by, updated_at)
 		VALUES ($1, $2, 1, 'text', 'plain alpha block body', 1, $3, $3, $3, $4)
@@ -309,12 +303,6 @@ func seedDecksAndBlocks(
 		VALUES ($1, $2, $3, $4, 'ready', $5)
 		RETURNING id
 	`, seed.encThreadID, sealedDeckTitle.Value, sealedDeckTitle.KeyID, seed.agentID, now.Add(7*time.Minute))
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO deck_threads (deck_id, thread_id, is_origin)
-		VALUES ($1, $2, TRUE)
-	`, seed.encDeckID, seed.encThreadID); err != nil {
-		t.Fatalf("link encrypted deck: %v", err)
-	}
 	sealedBlock := mustSealText(t, ring, domain.ThreadContentScope("blocks", "content", seed.encThreadID), "encrypted beta block body")
 	blockMarks := mustMarks(t, ring, ownerScope, "encrypted beta block body")
 	seed.encBlockID = pgSeedOne(t, ctx, pool, `
