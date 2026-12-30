@@ -14,7 +14,6 @@ type endCheckTestReply struct {
 }
 
 func TestDeclarationBodyRemoteAndWorktreeRoot(t *testing.T) {
-	// Worktree path differs from main repo root: both normalized remote and repo_root are sent.
 	sig := contract.Signal{
 		Tool:     "claude-code",
 		Key:      "sess-wt",
@@ -30,7 +29,6 @@ func TestDeclarationBodyRemoteAndWorktreeRoot(t *testing.T) {
 		t.Fatalf("repo_root = %q, want /home/dev/alpha", body.RepoRoot)
 	}
 
-	// Main repository root equals cwd: repo_root is omitted as redundant, remote stays.
 	mainSig := contract.Signal{
 		Tool:     "claude-code",
 		Key:      "sess-main",
@@ -86,7 +84,6 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 	if _, err := w.Declare(sig, "alpha"); err != nil {
 		t.Fatalf("Declare: %v", err)
 	}
-	// Re-attaching must not overwrite the baseline or re-query Head.
 	if _, err := w.Declare(sig, "alpha"); err != nil {
 		t.Fatalf("re-Declare: %v", err)
 	}
@@ -101,7 +98,6 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 		t.Fatalf("declared repo_root = %q", declBody.RepoRoot)
 	}
 
-	// Before merge: EndCheck makes zero HTTP calls.
 	before := len(calls)
 	var rep endCheckTestReply
 	decodeTestJSON(t, w.EndCheck(map[string]any{"key": "k-77"}, 0, false), &rep)
@@ -109,7 +105,6 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 		t.Fatalf("before merge: rep=%+v calls=%d->%d", rep, before, len(calls))
 	}
 
-	// After merge on main: EndCheck calls repository-end-check once and returns the question.
 	mergedNow = true
 	var repAfter endCheckTestReply
 	decodeTestJSON(t, w.EndCheck(map[string]any{"key": "k-77"}, 0, false), &repAfter)
@@ -120,7 +115,6 @@ func TestDeclareRecordsBaselineAndEndCheckFiresOnce(t *testing.T) {
 		t.Fatalf("expected one end-check HTTP call, got %+v", calls[before:])
 	}
 
-	// Second EndCheck for the same session makes zero HTTP calls (at most once).
 	afterFirst := len(calls)
 	var rep2 endCheckTestReply
 	decodeTestJSON(t, w.EndCheck(map[string]any{"key": "k-77"}, 0, false), &rep2)

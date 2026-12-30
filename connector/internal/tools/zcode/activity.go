@@ -19,11 +19,11 @@ const turnFrozenAfter = 20 * time.Minute
 // milliseconds, 0 unknown.
 type Last struct {
 	WithMessage       bool
-	Role, Finish      string // `$.role`, `$.finish` of the last message
-	Created, Modified int64  // time_created, time_updated of the last message
-	Terminated        int64  // `$.time.completed` of the last message
-	TurnStart         int64  // time_created of the last user message
-	LastTurnEnd       int64  // max(turn_usage.completed_at)
+	Role, Finish      string
+	Created, Modified int64
+	Terminated        int64
+	TurnStart         int64
+	LastTurnEnd       int64
 }
 
 // ActivityOf (pure): the activity of the session and whether it is in a turn.
@@ -34,7 +34,7 @@ func ActivityOf(d Last, now time.Time) (a contract.Activity, inTurn, known bool)
 	}
 	inTurn = d.Role == "user" || (d.Role == "assistant" && (d.Terminated == 0 || d.Finish == "tool-calls"))
 	if d.LastTurnEnd > 0 && d.LastTurnEnd >= d.Created {
-		inTurn = false // the turn was closed after this message (finished, cancelled)
+		inTurn = false
 	}
 	if !inTurn {
 		a = contract.Activity{State: contract.ActivityIdle}
@@ -72,7 +72,6 @@ func maxI(a, b int64) int64 {
 	return b
 }
 
-// ReadActivity: contract.ReadsActivity.
 func (z *ZCode) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	m, _ := z.metric(s)
 	return m.Activity, m.WithActivity, nil

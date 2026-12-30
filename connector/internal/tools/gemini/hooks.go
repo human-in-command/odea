@@ -207,7 +207,6 @@ func (a *Agent) hooksInPlace() bool {
 	return inPlace
 }
 
-// Install: contrat.Hooks.
 func (a *Agent) Install(binary string) (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -287,7 +286,6 @@ func removeEmptyHookBatch(path, key string, deleteIfEmpty bool) (bool, error) {
 	return false, nil
 }
 
-// Verify: contrat.Hooks.
 func (a *Agent) Verify() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

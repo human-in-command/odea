@@ -2,10 +2,7 @@
 
 package machine
 
-// Pointer 1 on Linux: the systemd user unit `odea.service`. A merge of the
-// former `contrat.Service` (start, state — here) and `installation.Service`
-// (setting, removal, with backup — formerly in
-// `installation/service_linux.go`): a single implementation.
+// Pointer 1 on Linux: the systemd user unit `odea.service`.
 //
 // ODEA_NO_SYSTEMCTL=1: no call to systemctl (trials in a temporary HOME);
 // each start/restart call returns ErrNoSystemctl, setting/removal only
@@ -24,7 +21,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// SystemdUnit: the name of the service's user unit.
 const SystemdUnit = "odea.service"
 
 type systemdService struct{}

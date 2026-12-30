@@ -17,7 +17,6 @@ export const graph: NetworkGraph = {
   hoverNode: null, hoverLink: null,
   rotT: null,
   thr: null,
-  // Max volume across sessions and threads, excluding humans and aggregated balls.
   nmax: 1,
   longue: false,
   permanentes: null,

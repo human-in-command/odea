@@ -188,7 +188,7 @@ type viewsRepo struct{ uiports.ViewsRepository }
 func (r *viewsRepo) GetUserProfile(context.Context, int64) (uiports.UIUserProfile, error) {
 	return uiports.UIUserProfile{}, nil
 }
-func (r *viewsRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (r *viewsRepo) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return uiports.UIForYouData{}, nil
 }
 

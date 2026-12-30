@@ -24,7 +24,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// TokenState: what Agora says of an old token.
 type TokenState int
 
 const (
@@ -33,13 +32,11 @@ const (
 	TokenRejected                       // refused (401/403): already without effect
 )
 
-// Process: a process of the user.
 type Process struct {
 	PID     int
 	Command string
 }
 
-// NamedHooks: the old hooks of a tool.
 type NamedHooks struct {
 	Name  string
 	Hooks contract.OldHooksCleaner
@@ -79,7 +76,6 @@ type Legacy struct {
 	Machine string
 }
 
-// LegacyInstall: what detection found, and what is kept (notes).
 type LegacyInstall struct {
 	Items []Legacy
 	Notes []string
@@ -94,7 +90,6 @@ func summarizeList(l []string) string {
 	return strings.Join(l, "\n")
 }
 
-// DetectLegacyInstall: read only.
 func DetectLegacyInstall(env *LegacyEnv) *LegacyInstall {
 	a := &LegacyInstall{}
 	if env == nil || env.Home == "" {

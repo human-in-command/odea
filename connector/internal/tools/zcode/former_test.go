@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// Each former name maps to a name ZCode's hooks emit today.
 func TestFormerNamesMapToCurrentHooks(t *testing.T) {
 	current := map[string]bool{}
 	for _, h := range ZCodeHooks("/home/u/.odea/bin/odea") {
@@ -20,8 +19,6 @@ func TestFormerNamesMapToCurrentHooks(t *testing.T) {
 	}
 }
 
-// ZCode's config: a former hook of ours is rewritten, the user's hook and the
-// other settings stay as they are.
 func TestZCodeFileFormerRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	body := `{"model":"m","hooks":{"enabled":true,"events":{"SessionStart":[{"matcher":"","hooks":[` +

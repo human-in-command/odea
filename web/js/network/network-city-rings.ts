@@ -60,7 +60,6 @@ export const theHuman = () =>
   [...(graph as unknown as RingsGraph).hviz.values()].map((v) => v.n).find((n) => !n.invite && !n.teammate)
   || [...((graph as unknown as RingsGraph).nodes?.values() || [])].find((n) => n.id?.startsWith('h:') && !n.invite && !n.teammate);
 
-// Place rings.
 export function askRings(
   threads: { id: string; ends: string[]; wrote: Map<string, number> }[],
   towers: Array<{ id: string; x: number; z: number }>,

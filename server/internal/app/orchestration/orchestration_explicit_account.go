@@ -122,7 +122,7 @@ func (s *Service) launchPrepareExplicitAccount(
 	if sel.Provider == "" {
 		sel.Provider = strings.ToLower(strings.TrimSpace(acc.Provider))
 	}
-	if !domain.IsAccountExplicitOnly(acc) {
+	if !domain.IsAPIAccount(acc) {
 		return sel, nil
 	}
 	if ref := domain.CheckExplicitAccountLaunch(acc, mach.Name, sel.Tool, sel.Model, nil, s.clock.Now().UTC()); ref != nil {
@@ -175,7 +175,7 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	if !ok {
 		return preparedHandoff{}, true, fmt.Errorf("explicit tool account %d missing for session %d: %w", *sess.ToolAccountID, sess.ID, domain.ErrConflict)
 	}
-	if !domain.IsAccountExplicitOnly(acc) {
+	if domain.IsAutoPickableAccount(acc) {
 		return preparedHandoff{}, false, nil
 	}
 	tool := strings.TrimSpace(handoffParams.Tool)

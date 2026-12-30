@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// serviceJournal: an unavailable contract.ShimService, which keeps its log.
 type serviceJournal struct{ lines *[]string }
 
 func (serviceJournal) Send(string, contract.Signal, time.Duration, bool) *contract.ShimReply {
@@ -46,7 +45,6 @@ func TestCutAtHookCeiling(t *testing.T) {
 	if !strings.HasSuffix(c, "\n"+CutLine) || !strings.HasPrefix(c, l[0]+"\n") {
 		t.Errorf("coupe : …%q", c[len(c)-120:])
 	}
-	// Negative proof: under the ceiling, nothing moves.
 	w.Reset()
 	sayContext(&w, l[:3])
 	if c := contextOf(t, w.String()); c != strings.Join(l[:3], "\n") {
@@ -78,7 +76,6 @@ func TestSilentSubagent(t *testing.T) {
 	if len(j) != 1 || !strings.Contains(j[0], "subagent") {
 		t.Errorf("journal : %v", j)
 	}
-	// ODEA_OFF=1: silent too.
 	w.Reset()
 	welcomeShim(zcodeHookInput{SessionID: "sess_x"}, map[string]string{"ODEA_OFF": "1"}, false,
 		serviceJournal{&j}, &w, &e, &simulatedMachine{})

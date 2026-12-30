@@ -39,14 +39,12 @@ func (trialLock) Release() error { return nil }
 // Lock: always free (OpenDelivery needs it).
 func (m *simulatedMachine) Lock(string) (contract.Lock, error) { return trialLock{}, nil }
 
-// trialWelcomeContext: contract.WelcomeContext, a light double of
-// `*delivery.Welcome` — what StartWelcome reads from it, without the core.
 type trialWelcomeContext struct {
 	root      string
 	deliverer contract.DelivererWelcome
-	paths     *[]string          // the paths requested from Odea, if they need re-reading
-	declared  *[]contract.Signal // the declared signals, if they need re-reading
-	tool      contract.Tool      // what it receives at rest (PartialWakeup)
+	paths     *[]string
+	declared  *[]contract.Signal
+	tool      contract.Tool
 }
 
 func (a trialWelcomeContext) RootOf(string) string { return a.root }
@@ -106,8 +104,6 @@ func (a trialWelcomeContext) WakeupLines(sig contract.Signal, _ int64, wasDelive
 	return []string{contract.NoWakeupLine(reason)}
 }
 
-// trialDelivererWelcome: contract.DelivererWelcome, a light double of
-// `*delivery.Deliverer`.
 type trialDelivererWelcome struct {
 	calls []contract.Signal
 }

@@ -130,7 +130,6 @@ func PeerKeyFile(root string, pid int, socket string) string {
 	return filepath.Join(root, "sessions", fmt.Sprintf("%d.%s.key", pid, hex.EncodeToString(h[:])))
 }
 
-// ReadPeerKey: the `peerToken` of that file (32 hexadecimal characters), or "".
 func ReadPeerKey(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -150,7 +149,6 @@ func ReadPeerKey(path string) string {
 	return v.PeerToken
 }
 
-// claudeDelivery: a Claude Code session served by the connector.
 type claudeDelivery struct {
 	tool     *Claude
 	key      string
@@ -231,8 +229,6 @@ func (l *claudeDelivery) Deliver(text string, msg *contract.DeliveryMessage) err
 	return nil
 }
 
-// channel: the connection to a session's messaging (Unix socket, or named pipe on
-// Windows).
 type channel interface {
 	io.ReadWriteCloser
 	SetDeadline(time.Time) error

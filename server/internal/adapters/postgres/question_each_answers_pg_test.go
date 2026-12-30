@@ -80,7 +80,7 @@ func TestEachPersonQuestionWaitsForEveryone(t *testing.T) {
 
 	forYou := func(userID int64) map[int64]uiports.UIPendingRequest {
 		t.Helper()
-		data, err := uiRepo.GetForYouWithoutAlerts(ctx, userID, false, now.Add(2*time.Hour))
+		data, err := uiRepo.GetForYouWithoutAlerts(ctx, userID, now.Add(2*time.Hour))
 		if err != nil {
 			t.Fatalf("GetForYouWithoutAlerts(%d): %v", userID, err)
 		}
@@ -248,7 +248,7 @@ func TestEachPersonQuestionWaitsForEveryone(t *testing.T) {
 	batched := ask("each", humanA, humanC)
 	answer(batched, humanA, userA, "yes for C", now.Add(time.Hour))
 	fyCtx, fyCounter := dbtrace.WithCounter(ctx)
-	fyData, err := uiRepo.GetForYouWithoutAlerts(fyCtx, userC, false, now.Add(2*time.Hour))
+	fyData, err := uiRepo.GetForYouWithoutAlerts(fyCtx, userC, now.Add(2*time.Hour))
 	if err != nil {
 		t.Fatalf("GetForYouWithoutAlerts(userC): %v", err)
 	}

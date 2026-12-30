@@ -335,7 +335,7 @@ function installFakeDom(fetchHandler) {
 
 afterEach(() => setAppLanguage('fr'));
 
-test('mergeBlockUpdate preserves saved remarks, previous_verdict, and open_proposals on status update', () => {
+test('mergeBlockUpdate preserves saved remarks, and previous_verdict on status update', () => {
   const existingRemark = { id: 101, body: 'Tighten the crop on the left', author: { agent_type: 'human' } };
   const known = {
     id: 42,
@@ -343,7 +343,6 @@ test('mergeBlockUpdate preserves saved remarks, previous_verdict, and open_propo
     status: 'to_review',
     remarks: [existingRemark],
     previous_verdict: { round: 1, version: 1, status: 'to_redo' },
-    open_proposals: [7, 8],
   };
 
   const serverResponse = {
@@ -351,21 +350,18 @@ test('mergeBlockUpdate preserves saved remarks, previous_verdict, and open_propo
     version: 2,
     status: 'kept',
     remarks: [],
-    open_proposals: [],
   };
 
-  const merged = mergeBlockUpdate(known, serverResponse, { preserveProposals: true });
+  const merged = mergeBlockUpdate(known, serverResponse);
   assert.equal(merged.status, 'kept');
   assert.equal(merged.version, 2);
   assert.deepEqual(merged.remarks, [existingRemark]);
   assert.deepEqual(merged.previous_verdict, known.previous_verdict);
-  assert.deepEqual(merged.open_proposals, [7, 8]);
 
-  const toggled = mergeBlockUpdate(merged, { id: 42, version: 3, status: 'to_review', remarks: [] }, { preserveProposals: true });
+  const toggled = mergeBlockUpdate(merged, { id: 42, version: 3, status: 'to_review', remarks: [] });
   assert.equal(toggled.status, 'to_review');
   assert.equal(toggled.version, 3);
   assert.deepEqual(toggled.remarks, [existingRemark]);
-  assert.deepEqual(toggled.open_proposals, [7, 8]);
 });
 
 test('replaceBlock preserves existing remarks when incoming block omits or empties remarks', () => {
@@ -389,12 +385,11 @@ test('replaceBlock preserves existing remarks when incoming block omits or empti
 test('mergeBlockRemark keeps prior remarks and appends the new remark without duplicates', () => {
   const r1 = { id: 1, body: 'First comment' };
   const r2 = { id: 2, body: 'Second comment' };
-  const known = { id: 5, version: 1, status: 'to_review', remarks: [r1], open_proposals: [3] };
+  const known = { id: 5, version: 1, status: 'to_review', remarks: [r1] };
 
   const withPartialBlock = mergeBlockRemark(known, { id: 5, version: 2, status: 'to_redo', remarks: [] }, r2);
   assert.equal(withPartialBlock.status, 'to_redo');
   assert.deepEqual(withPartialBlock.remarks, [r1, r2]);
-  assert.deepEqual(withPartialBlock.open_proposals, [3]);
 
   const withFullBlock = mergeBlockRemark(known, { id: 5, version: 2, status: 'to_redo', remarks: [r1, r2] }, r2);
   assert.deepEqual(withFullBlock.remarks, [r1, r2]);
@@ -423,7 +418,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     return {
       status: 200,
       body: {
-        block: { id: 42, version: 2, status: 'kept', remarks: [], open_proposals: [] },
+        block: { id: 42, version: 2, status: 'kept', remarks: [] },
       },
     };
   });
@@ -459,7 +454,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
         archived: false,
         remarks: [existingRemark],
         previous_verdict: { round: 1, version: 1, status: 'to_redo' },
-        open_proposals: [7, 8],
       }],
       filter: 'tout',
       archives: false,
@@ -657,7 +651,6 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
     assert.equal(state.blocks[0].status, 'kept');
     assert.equal(state.blocks[0].version, 2);
     assert.deepEqual(state.blocks[0].remarks, [existingRemark]);
-    assert.deepEqual(state.blocks[0].open_proposals, [7, 8]);
     assert.deepEqual(state.blocks[0].previous_verdict, { round: 1, version: 1, status: 'to_redo' });
 
     modalApi.closeBlockModal(false);
@@ -694,7 +687,7 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     const brs = drafts(memoryStorage());
     const state = {
       doc: { id: 7, title: 'Deck', nature: 'decide' },
-      blocks: [{ id: 42, type: 'text', content: 'Text', version: 1, status: 'to_review', archived: false, remarks: [existingRemark], open_proposals: [3] }],
+      blocks: [{ id: 42, type: 'text', content: 'Text', version: 1, status: 'to_review', archived: false, remarks: [existingRemark] }],
       remarks: [],
       remarksError: null,
       marginThreads: [],
@@ -718,7 +711,6 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
 
     await send.envoyerRemarque(42, null, 'Margin note');
     assert.deepEqual(state.blocks[0].remarks.map((r) => r.id), [101, 201]);
-    assert.deepEqual(state.blocks[0].open_proposals, [3]);
 
     const composition = globalThis.document.createElement('div');
     const right = globalThis.document.createElement('aside');
@@ -766,7 +758,6 @@ test('sendRemark in decks-remark-send and decks-screen-remarks preserves prior r
     await new Promise((r) => setTimeout(r, 0));
 
     assert.deepEqual(state.blocks[0].remarks.map((r) => r.id), [101, 201, 202]);
-    assert.deepEqual(state.blocks[0].open_proposals, [3]);
   } finally {
     restore();
   }

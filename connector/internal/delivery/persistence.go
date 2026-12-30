@@ -1,5 +1,3 @@
-// The state on the machine: the persistence of the served sessions (for
-// resumption after a restart of the connector).
 package delivery
 
 import (
@@ -50,10 +48,6 @@ type persistedEntry struct {
 	Raw           json.RawMessage
 }
 
-// -- the state on the machine ----------------------------------------------
-
-// stateLine: a validated signal, as a state line (omitting untransmitted fields
-// and dropping token unless keep is true).
 func stateLine(sig contract.Signal, keep bool) persistedSession {
 	out := persistedSession{
 		Tool:       sig.Tool,
@@ -91,8 +85,6 @@ func stateLine(sig contract.Signal, keep bool) persistedSession {
 	return out
 }
 
-// sessionStateLine returns the serialized session line with optional unconfirmed
-// delivery receipts (omitted when toAck is empty or invalid).
 func sessionStateLine(sig contract.Signal, keep bool, toAck string, acking map[string]bool) persistedSession {
 	out := stateLine(sig, keep)
 	if _, _, ok := CursorMark(toAck); !ok {
@@ -114,7 +106,6 @@ func sessionStateLine(sig contract.Signal, keep bool, toAck string, acking map[s
 	return out
 }
 
-// readPendingAcksRaw parses and validates to_ack and acking from a persisted
 // session entry. If to_ack is missing or invalid, any orphan acking entries
 // are discarded.
 func readPendingAcksRaw(raw map[string]json.RawMessage) (string, map[string]bool) {
@@ -160,8 +151,7 @@ func entryFromRawObject(m map[string]json.RawMessage) persistedEntry {
 	}
 }
 
-// restorePendingAcks restores any persisted pending receipts matching s.SessionID
-// from l.toResume and consumes those entries. Caller must hold l.mu.
+// Caller must hold l.mu.
 func (l *Deliverer) restorePendingAcks(s *Served) {
 	var rest []persistedEntry
 	for _, entry := range l.toResume {
@@ -215,7 +205,6 @@ func (l *Deliverer) resumeLater(s *Served) {
 	l.toResume = append(rest, entry)
 }
 
-// Persist follows `persister`: the state (0600, atomic).
 // Lock order: persistMu -> mu (never reversed); mu is released before WriteAtomic.
 func (l *Deliverer) Persist() {
 	if l.File == "" {
@@ -256,8 +245,6 @@ func (l *Deliverer) Persist() {
 	}
 }
 
-// Resume follows `reprendre`: at startup, the sessions the connector was
-// serving (their cursors are at Odea's).
 func (l *Deliverer) Resume() []int64 {
 	if l.File == "" {
 		return nil
@@ -282,7 +269,6 @@ func (l *Deliverer) Resume() []int64 {
 	return l.ResumePending()
 }
 
-// ResumePending follows `reprendre_en_attente`.
 func (l *Deliverer) ResumePending() []int64 {
 	l.mu.Lock()
 	todo := append([]persistedEntry(nil), l.toResume...)

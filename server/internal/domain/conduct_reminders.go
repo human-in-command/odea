@@ -15,6 +15,7 @@ var conductPriority = map[ConductRule]int{
 	ConductRuleJournal:         3,
 	ConductRuleBurst:           4,
 	ConductRuleGoalStale:       5,
+	ConductRulePinnedDocStale:  6,
 }
 
 // JournalRunMessages computes the effective consecutive message run length for

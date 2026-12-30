@@ -16,20 +16,22 @@ import (
 
 const (
 	// Stable PostgreSQL advisory lock keys for multi-instance worker mutual exclusion.
-	lockKeyWakeups          int64 = 0x61676f7261000001
-	lockKeyGateways         int64 = 0x61676f7261000002
-	lockKeySecrets          int64 = 0x61676f7261000003
-	lockKeyCreditFailover   int64 = 0x61676f7261000004
-	lockKeyEndWithoutThread int64 = 0x61676f7261000005
-	lockKeySilentLaunch     int64 = 0x61676f7261000006
-	lockKeyDeckReading      int64 = 0x61676f7261000007
-	lockKeySweeper          int64 = 0x61676f7261000008
-	lockKeyStuckSessions    int64 = 0x61676f7261000009
-	lockKeyThreadZDR        int64 = 0x61676f726100000a
-	lockKeyWarmHibernate    int64 = 0x61676f726100000b
-	lockKeyAutoAnswers      int64 = 0x61676f726100000c
-	lockKeyAutoHandoffQueue int64 = 0x61676f726100000d
-	lockKeyRequestFollowup  int64 = 0x61676f726100000e
+	lockKeyWakeups           int64 = 0x61676f7261000001
+	lockKeyGateways          int64 = 0x61676f7261000002
+	lockKeySecrets           int64 = 0x61676f7261000003
+	lockKeyCreditFailover    int64 = 0x61676f7261000004
+	lockKeyEndWithoutThread  int64 = 0x61676f7261000005
+	lockKeySilentLaunch      int64 = 0x61676f7261000006
+	lockKeyDeckReading       int64 = 0x61676f7261000007
+	lockKeySweeper           int64 = 0x61676f7261000008
+	lockKeyStuckSessions     int64 = 0x61676f7261000009
+	lockKeyThreadZDR         int64 = 0x61676f726100000a
+	lockKeyWarmHibernate     int64 = 0x61676f726100000b
+	lockKeyAutoAnswers       int64 = 0x61676f726100000c
+	lockKeyAutoHandoffQueue  int64 = 0x61676f726100000d
+	lockKeyRequestFollowup   int64 = 0x61676f726100000e
+	lockKeyUpdateCheck       int64 = 0x61676f726100000f
+	lockKeyContentEncryption int64 = 0x61676f7261000010
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
 

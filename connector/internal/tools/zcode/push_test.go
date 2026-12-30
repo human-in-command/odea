@@ -41,7 +41,6 @@ func TestPushBuilt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("construire : %v", err)
 	}
-	// Two providers, one entitled.
 	if len(p.Providers) != 2 || len(p.States) != 2 {
 		t.Fatalf("deux fournisseurs attendus : %v", p.Providers)
 	}
@@ -53,7 +52,6 @@ func TestPushBuilt(t *testing.T) {
 	if team.Entitled || team.Availability != "unavailable" || team.Current {
 		t.Fatalf("le fournisseur sans clé : unavailable : %+v", team)
 	}
-	// The composite revision: zcode-builtin:<revision>:<sha256 of the path>.
 	abs, _ := filepath.Abs(builtin)
 	if !strings.HasPrefix(p.Revision, "zcode-builtin:30:") || !strings.Contains(p.Revision, hashed(abs)) {
 		t.Fatalf("révision composite inattendue : %s", p.Revision)
@@ -70,7 +68,6 @@ func TestPushBuilt(t *testing.T) {
 	if p.Providers["account:zai-individual-coding-plan"].BuiltinModelIDs == nil {
 		t.Fatal("builtinModelIds rendu quand le built-in les porte")
 	}
-	// Serializable as is for the call.
 	b, err := json.Marshal(p)
 	if err != nil || !strings.Contains(string(b), "zhipu-account") {
 		t.Fatalf("sérialisation : %v %s", err, b)
@@ -132,7 +129,6 @@ func TestPushOAuthVault(t *testing.T) {
 	if !ind.Entitled || ind.Availability != "available" || !ind.Current {
 		t.Fatalf("coffre OAuth : fournisseur attendu available/current : %+v", ind)
 	}
-	// the other provider, without identity: not entitled
 	team := p.States["account:zai-team-coding-plan"]
 	if team.Entitled {
 		t.Fatalf("sans identité, pas entitled : %+v", team)
@@ -150,7 +146,6 @@ func TestOAuthEntitleRequiresIdentity(t *testing.T) {
 	if !entitleOAuth(keys, "account:zai-individual-coding-plan") {
 		t.Fatal("identité + access_token : entitled")
 	}
-	// another family (bigmodel): its access_token, not that of zai
 	bigKeys := map[string]bool{"oauth:zai:access_token": true,
 		"account-provider:bigmodel-coding-plan:identity": true}
 	if entitleOAuth(bigKeys, "account:bigmodel-coding-plan") {
@@ -178,7 +173,6 @@ func TestPlanProviderID(t *testing.T) {
 	if pid := planProviderID(builtin); pid != "account:zai-individual-coding-plan" {
 		t.Fatalf("pid du plan : %q", pid)
 	}
-	// silent or absent built-in: "" (completion falls back to the measured form)
 	if pid := planProviderID(filepath.Join(d, "absent.json")); pid != "" {
 		t.Fatalf("built-in absent : %q", pid)
 	}

@@ -2,17 +2,8 @@
 // (formerly `agora_livraison.py`, ported as it was, function by function;
 // the texts served to the agents are in English).
 //
-// A single stream per machine: the connector waits for ALL the sessions it
-// serves (`POST /api/v3/connector/wait`), drops off each message through the
-// delivery the tool's adapter opened for the session (`Delivery.Deliver`),
-// then acknowledges in batches (`POST /api/v3/connector/acks`). The cursors stay
-// at Odea's: a connector stopped then resumed loses nothing (at most, what
-// was dropped off and not yet acknowledged is dropped off once more).
-//
-// The welcome (`Welcome`): what the hook shims send to the service
-// (`demarrer`); the service declares the session with the machine's
-// token, reads the welcome sheet and hands it over to the Deliverer. The hook
-// shim reads no token.
+// One stream per machine: the cursors stay at Odea's, so a connector stopped then resumed loses nothing; at most, what was
+// dropped off and not yet acknowledged is dropped off once more.
 package delivery
 
 import (
@@ -89,7 +80,6 @@ type Message struct {
 	AnswerProgress  *apiv3.DeliveryAnswerProgress
 }
 
-// LineFor follows `ligne_pour`: the "for" of a message.
 func LineFor(purpose *MessagePurpose) string {
 	if purpose == nil {
 		return ""
@@ -239,8 +229,7 @@ func answerFooter(thread, access string, powershell bool) string {
 	return "Say in the thread what you do with it: " + how
 }
 
-// Format follows `formater`: the text dropped into the session for a
-// message (or a trail entry). `acces`: `api` or `commande`.
+// Format: the text dropped into the session for a message (or a trail entry). `acces`: `api` or `commande`.
 func Format(m Message, topic, footer bool, access string) string {
 	return FormatFor(m, topic, footer, access, false)
 }
@@ -357,7 +346,6 @@ func withFiles(m Message, access string) string {
 	return text
 }
 
-// GuestType: the `agent_type` of the guest of a code gateway.
 const GuestType = "guest"
 
 // GuestReminder: the guest receives neither card nor structured question; one
@@ -388,7 +376,6 @@ func questionReminder(thread, access string) string {
 
 var reCursor = regexp.MustCompile(`^(\d{1,18})\.(\d{1,18})$`)
 
-// CursorMark follows `curseur`: `<msg>.<ariane>` → (msg, ariane), ok.
 func CursorMark(c string) (int64, int64, bool) {
 	r := reCursor.FindStringSubmatch(strings.TrimSpace(c))
 	if r == nil {
@@ -399,7 +386,6 @@ func CursorMark(c string) (int64, int64, bool) {
 	return a, b, true
 }
 
-// Further follows `plus_loin`: the more advanced of two cursors ("": None).
 func Further(a, b string) string {
 	a1, a2, oka := CursorMark(a)
 	b1, b2, okb := CursorMark(b)
@@ -418,7 +404,6 @@ func Further(a, b string) string {
 	return b
 }
 
-// AnnounceOutage follows `annonce_panne`: the notice of an Odea outage.
 func AnnounceOutage(kind, detail string, duration float64) string {
 	unit := fmt.Sprintf("%d s", int64(duration))
 	if duration >= 120 {

@@ -54,7 +54,6 @@ const isDeckFileAddition = (m: ThreadLine | null | undefined): boolean => {
   return Number(d.files) > 0 && d.document_id != null;
 };
 
-// Withdrawn question whose card is outside loaded pages: omit card title.
 function loneWithdrawnQuestionRendering(withdrawn: ThreadLine): EventRendering {
   const d = payload(withdrawn);
   const who = readableName(actorName(d));
@@ -143,7 +142,6 @@ function groupRendering(members: ThreadLine[]): EventRendering | null {
   const renderer = first.event && Object.hasOwn(KIND_RENDERERS, first.event) ? KIND_RENDERERS[first.event] : null;
   const rendered = renderer ? renderer(d, first) : null;
   if (rendered) return rendered;
-  // Unknown or legacy lines without `event` fall back to neutral server text.
   return { famille: 'neutre', ton: null, qui: null,
     texte: (first && first.content) || '' };
 }
@@ -279,7 +277,6 @@ function endFailedAlert(d: EventPayload) {
     subtitle: d.reason || null };
 }
 
-// Hide draft file additions in thread view; keep legacy pills lacking state.
 export function isDraftFilePill(m: ThreadLine | null | undefined, docState: DocState | null = null): boolean {
   if (!m || m.kind !== 'system' || m.event !== 'document') return false;
   const d = payload(m);
@@ -303,7 +300,6 @@ export function classifyEvent(m: ThreadLine | null | undefined, docState: DocSta
   if (m.event === 'document') {
     if (d.feedback || d.archive_action || d.pin_action || d.deleted || d.audience === 'note') return null;
     if (isDraftFilePill(m, docState)) return null;
-    // Demote settled docs/decks and followed deck openings to discreet pills.
     if (docState && docState.settled) return null;
     const who = readableName(actorName(d));
     const title = d.title || null;

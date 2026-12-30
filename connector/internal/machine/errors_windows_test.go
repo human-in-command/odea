@@ -1,4 +1,3 @@
-// Moved from internal/local/erreurs_win_test.go.
 package machine
 
 import "testing"

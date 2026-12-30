@@ -34,6 +34,10 @@ func (r *stubGoalReminderRepo) CountGoalRemindersSince(_ context.Context, _ int6
 	return r.reminded, nil
 }
 
+func (r *stubGoalReminderRepo) ListPinnedDocFreshness(context.Context, int64) ([]domain.PinnedDocFreshness, error) {
+	return nil, nil
+}
+
 func TestPostGoalStaleReminderAimsAtThePilot(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
@@ -46,7 +50,7 @@ func TestPostGoalStaleReminderAimsAtThePilot(t *testing.T) {
 	svc := NewService(stubInlineTx{}, Stores{
 		Conduct:          repo,
 		ParticipantReads: repo,
-		GoalReminders:    repo,
+		Reminders:        repo,
 	}, nil, nil, stubFixedClock{now: now})
 	th := domain.Thread{ID: 7, Goal: "Ship", GoalReviewedAt: &reviewed, CreatedBy: pilot}
 
@@ -111,7 +115,7 @@ func TestCheckPostGoalReview(t *testing.T) {
 		svc := NewService(stubInlineTx{}, Stores{
 			Conduct:          repo,
 			ParticipantReads: repo,
-			GoalReminders:    repo,
+			Reminders:        repo,
 		}, nil, nil, stubFixedClock{now: now})
 		svc.SetConductConfig(domain.ConductConfig{GoalReviewRefuseAt: tc.refuseAt})
 		thread := domain.Thread{ID: 7, Goal: "Ship", GoalReviewedAt: &reviewed, CreatedBy: pilot}

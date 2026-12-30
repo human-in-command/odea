@@ -82,10 +82,7 @@ function machineSignature(project: Project, machines: Machine[] | null | undefin
     .join('\n');
 }
 
-/**
- * Omit host chips when every catalog project shares identical online machines;
- * `projects` must be unfiltered.
- */
+/** `projects` must be unfiltered. */
 export function cardMachineChips(project: Project, machines: Machine[] | null | undefined, projects: Project[] = [project]): Array<{kind: string, machine?: string, online?: boolean, path?: string}> {
   const hosts = cardMachines(project, machines);
   if (hosts.length === 0) return [{ kind: 'none' }];

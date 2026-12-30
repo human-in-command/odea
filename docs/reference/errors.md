@@ -269,6 +269,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `document_archived` | `CodeDocumentArchived` |
 | `document_attachment` | `CodeDocumentAttachment` |
+| `document_not_pinned` | `CodeDocumentNotPinned` |
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
 | `panel_taken` | `CodePanelTaken` |
@@ -348,7 +349,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `account_credential_unavailable` | `CodeAccountCredentialUnavailable` |
 
-## (such as an API-key subscription) and therefore requires tool_account_id (#2324)
+## (such as an API-key subscription in Manual mode) and therefore requires tool_account_id (#2324)
 
 | Wire code | Go constant |
 |---|---|

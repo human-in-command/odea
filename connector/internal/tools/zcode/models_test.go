@@ -39,13 +39,11 @@ func TestBuiltinModels(t *testing.T) {
 	for _, m := range cat {
 		ids = append(ids, m.ID)
 	}
-	// team and bigmodel, without key: absent; individual first (sort of the pids)
 	if !reflect.DeepEqual(ids, []string{
 		"account:zai-individual-coding-plan/GLM-5.3",
 		"account:zai-individual-coding-plan/GLM-5.3-Flash"}) {
 		t.Fatalf("seuls les fournisseurs entitled : %v", ids)
 	}
-	// without a vault: nobody is entitled
 	if cat := builtinCatalog(builtin, func() string { return filepath.Join(d, "absent.json") }); len(cat) != 0 {
 		t.Fatalf("sans coffre : vide, %v", cat)
 	}
@@ -75,11 +73,11 @@ func TestRulesWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for model, want := range map[string]int{
-		"GLM-5.3":       1000000, // the specific rule overwrites the default, case ignored
-		"GLM-5.3-Flash": 1000000, // the rule without contextWindow does not overwrite
-		"glm-5.2":       200000,  // the default of the glm-5 rule
-		"gpt-9":         200000,  // the generic default (`.*`)
-		"GLM-5.3[1m]":   1000000, // the suffix unlocks nothing more here
+		"GLM-5.3":       1000000,
+		"GLM-5.3-Flash": 1000000,
+		"glm-5.2":       200000,
+		"gpt-9":         200000,
+		"GLM-5.3[1m]":   1000000,
 	} {
 		if f := rulesWindow(rules, model); f != want {
 			t.Fatalf("%s : %d attendus : %d", model, want, f)
@@ -138,7 +136,6 @@ func TestCatalogWindows(t *testing.T) {
 	}
 }
 
-// The server's bound holds: 32 entries at most, even with several providers.
 func TestBuiltinModelsBounded(t *testing.T) {
 	d := t.TempDir()
 	var rules []string
@@ -165,10 +162,8 @@ func TestBuiltinModelsBounded(t *testing.T) {
 	}
 }
 
-// CatalogModels: the default is the model of the CLI config when it is in the
-// catalog; the tool's section in the config replaces everything.
 func TestModelsCatalogDefaultAndConf(t *testing.T) {
-	outsideDevMachine(t) // throwaway HOME + fake built-in
+	outsideDevMachine(t)
 	home, _ := os.UserHomeDir()
 	write(t, filepath.Join(home, ".zcode", "v2", "credentials.json"),
 		`{"account-provider:coding-plan:account:zai-individual-coding-plan:account:405a:api-key": "enc:v1:x.y.z"}`)
@@ -180,7 +175,6 @@ func TestModelsCatalogDefaultAndConf(t *testing.T) {
 	if len(l) != 1 || l[0].ID != "account:zai-individual-coding-plan/GLM-5.3" || !l[0].Default {
 		t.Fatalf("défaut de la CLI marqué : %v", l)
 	}
-	// the tool config replaces everything
 	z.conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: "account:zai-team-coding-plan/GLM-5.3", Bare: true}}}
 	l = z.CatalogModels()
 	if len(l) != 1 || l[0].ID != "account:zai-team-coding-plan/GLM-5.3" || l[0].Default {

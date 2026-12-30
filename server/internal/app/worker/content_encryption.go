@@ -2,8 +2,6 @@ package worker
 
 import "context"
 
-const lockKeyContentEncryption int64 = 0x61676f726100000e
-
 type ContentEncryptionRunner interface {
 	RunNextBatch(ctx context.Context) (int, error)
 }

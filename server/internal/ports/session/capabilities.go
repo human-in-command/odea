@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// SessionCapabilitiesRow holds the session, agent, machine, installation, and
-// metrics fields needed to build a session's effective capability snapshot.
 type SessionCapabilitiesRow struct {
 	SessionID           int64
 	Code                string
@@ -43,8 +41,6 @@ type SessionCapabilitiesRow struct {
 	InstallationCapsRaw []byte
 }
 
-// SessionToolAccountSummary holds the resolved tool account metadata and
-// declared capabilities for a session.
 type SessionToolAccountSummary struct {
 	ID              int64
 	Provider        string
@@ -52,14 +48,11 @@ type SessionToolAccountSummary struct {
 	CapabilitiesRaw []byte
 }
 
-// InstallationDeclaredModelsRow holds the raw models JSON declared by an
-// installation on a machine.
 type InstallationDeclaredModelsRow struct {
 	Tool      string
 	ModelsRaw []byte
 }
 
-// SessionQuotaRow holds a single quota window measurement for a tool account.
 type SessionQuotaRow struct {
 	Scope       string
 	WindowName  string
@@ -68,7 +61,6 @@ type SessionQuotaRow struct {
 	MeasuredAt  time.Time
 }
 
-// SessionLaunchedActionRow holds a spawn/launch action initiated by a session.
 type SessionLaunchedActionRow struct {
 	ActionID        int64
 	TargetSessionID *int64
@@ -80,8 +72,6 @@ type SessionLaunchedActionRow struct {
 	LastActivityAt  *time.Time
 }
 
-// SessionCapabilitiesRepository loads the durable state required to assemble
-// a session's capability, metrics, quota, and launched-session snapshot.
 type SessionCapabilitiesRepository interface {
 	GetSessionCapabilitiesRow(ctx context.Context, sessionID int64) (SessionCapabilitiesRow, error)
 	ResolveSessionToolAccount(ctx context.Context, toolAccountID *int64, ownerUserID int64, provider string) (SessionToolAccountSummary, bool, error)

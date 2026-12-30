@@ -65,7 +65,7 @@ func (z *ZCode) launchHold(r *launchedConversation, instruction string) (string,
 	wait, err := mt.setTurn(key, instruction)
 	if err != nil {
 		z.firstTurnEnd(r, instruction, err)
-		return key, nil // the conversation exists: the instruction waits in its box
+		return key, nil
 	}
 	go func() { z.firstTurnEnd(r, instruction, wait()) }()
 	return key, nil
@@ -81,7 +81,7 @@ func (z *ZCode) firstTurnEnd(r *launchedConversation, instruction string, err er
 		r.FirstPID, r.FirstStart = 0, ""
 		key := r.Key
 		z.lmu.Unlock()
-		z.forgetInstruction(key) // returned, or dropped again into the box: the file is done
+		z.forgetInstruction(key)
 	}()
 	z.lmu.Lock()
 	finished := r.Terminated
@@ -90,7 +90,7 @@ func (z *ZCode) firstTurnEnd(r *launchedConversation, instruction string, err er
 	case err == nil:
 		z.lmu.Lock()
 		r.Turns++
-		r.resumeAttempts, r.busySince = 0, time.Time{} // a returned turn, the failure episode is over
+		r.resumeAttempts, r.busySince = 0, time.Time{}
 		z.persist()
 		z.lmu.Unlock()
 		z.journal("held conversation %s: first turn completed", r.Key)

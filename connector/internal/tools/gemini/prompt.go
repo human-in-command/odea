@@ -68,7 +68,6 @@ func startThatHolds(text string, n int, goos string) string {
 	return text[:i]
 }
 
-// WireWelcomeSheet: contract.WelcomeSheetByConnector.
 func (a *Agent) WireWelcomeSheet(read func(sid int64, short bool) (string, error)) {
 	a.mu.Lock()
 	a.sheet = read
@@ -108,7 +107,6 @@ func firstPrompt(welcome string, short func() string, instruction, resend, goos 
 	return turnspine.FirstPrompt(welcome, short, instruction, resend, goos)
 }
 
-// batchHeader: the line that opens the prompt of a batch of messages.
 func batchHeader(name string) string {
 	return fmt.Sprintf("Odea — message(s) for this conversation; your odea commands "+
 		"already target it (ODEA_SESSION_ID), otherwise: odea -s %s <command>.", name)

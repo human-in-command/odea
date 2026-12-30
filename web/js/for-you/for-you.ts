@@ -31,6 +31,7 @@ import { systemKeys } from './for-you-system-pure.ts';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.ts';
 import { deckEntries, plainDecks } from './for-you-deck-pure.ts';
 import { ptAlertsContext, updateForYouGauges, ptAssemblages, sessionsSilent } from './for-you-ops.ts';
+import { sessionEndsBox } from './for-you-session-end.ts';
 import { ptCodeShort } from './for-you-governance.ts';
 
 export type ForYouData = import('./for-you-sections-pure.ts').ForYouData;
@@ -122,12 +123,12 @@ function ptUpdateOnPlace(syncFrieze: boolean = true) {
     else if (zoneErr.firstChild) clear(zoneErr);
   }
   const title = $('.pt-h1', el);
-  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur } = waitingCounts(ptData,
+  const { nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nse } = waitingCounts(ptData,
     ptRemaining() + deckEntries(ptData).length);
   const nlc = awaitingClickCount(ptData.launch_consents || []);
-  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc), nq);
+  if (title) writeTitle(title, forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse), nq);
   const ctx = $('.pt-ctx', el);
-  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc));
+  if (ctx) write(ctx, heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse));
   for (const q of ptData.questions) {
     const m = $(`.pt-q[data-rid="${q.request_id}"] .pt-qmeta`, el);
     if (m) write(m, ageQuestion(q));
@@ -308,15 +309,15 @@ function updateHeroInPlace(hero: HTMLElement, heroTitle: string, decisions: numb
 }
 
 function buildMainSections(data: ForYouData, existingMain: HTMLElement | null = null) {
-  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards } = waitingCounts(data,
+  const { nq, nc, not, notAvailable, np, deco, nd, npa, npi, ngp, nur, nlc: nlcCards, nse } = waitingCounts(data,
     data.questions.filter((q) => !ptState.done.has(q.request_id)).length + deckEntries(data).length);
   const nlc = awaitingClickCount(data.launch_consents || []);
   const alerts = contextAlerts(data.context_sessions);
   const unreadNote = unreadSentence(data.unread);
-  const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards);
+  const hasWaiters = !!(nq || nc || not || notAvailable || np || nd || npa || npi || ngp || nur || nlcCards || nse);
 
-  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
-  let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc);
+  let heroTitle = forYouTitle(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse);
+  let heroLine = heroSentence(nq, nc, not, notAvailable, np, deco, npa, npi, ngp, nur, nlc, nse);
   if (data.guide && wholeTitle(heroTitle, nq) === t('pt.nothing')) {
     heroTitle = tp('guide.title', { nom: welcomeName(getCurrentUser()) });
     heroLine = tp('guide.sub');
@@ -360,7 +361,7 @@ function buildMainSections(data: ForYouData, existingMain: HTMLElement | null = 
   }
   const beforeZone = ([
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
-    hero, guide, errBox, then,
+    hero, guide, errBox, sessionEndsBox(data.session_ends || [], () => refreshForYou('geste')), then,
   ] as (Node | null)[]);
 
   const unlisted = [data.short_code ? ptCodeShort(data.code_to_set) : null, alerts.length ? ptAlertsContext(alerts) : null];

@@ -198,6 +198,10 @@ type newThreadBody struct {
 	Goal    string `json:"goal,omitempty"`
 }
 
+type endRequestBody struct {
+	Reason string `json:"reason"`
+}
+
 type handoffRequestBody struct {
 	Reason           string  `json:"reason,omitempty"`
 	Tool             string  `json:"tool,omitempty"`

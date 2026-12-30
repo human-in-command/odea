@@ -9,19 +9,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-func TestIsAccountExplicitOnlyAndAutoPickable(t *testing.T) {
+func TestAutoPickableFollowsTheManualMode(t *testing.T) {
 	t.Parallel()
-	if !IsAccountExplicitOnly(ToolAccount{Type: AccountTypeAPI}) {
-		t.Fatal("AccountTypeAPI must be explicit-only")
+	for _, kind := range []string{AccountTypeSubscription, AccountTypeLocal, " API "} {
+		if !IsAutoPickableAccount(ToolAccount{Type: kind}) {
+			t.Fatalf("%q account in Auto must be auto-pickable", kind)
+		}
 	}
-	if IsAutoPickableAccount(ToolAccount{Type: " API "}) {
-		t.Fatal("AccountTypeAPI must not be auto-pickable")
-	}
-	if IsAccountExplicitOnly(ToolAccount{Type: AccountTypeSubscription}) || !IsAutoPickableAccount(ToolAccount{Type: AccountTypeSubscription}) {
-		t.Fatal("AccountTypeSubscription must be auto-pickable")
-	}
-	if IsAccountExplicitOnly(ToolAccount{Type: AccountTypeLocal}) || !IsAutoPickableAccount(ToolAccount{Type: AccountTypeLocal}) {
-		t.Fatal("AccountTypeLocal must be auto-pickable")
+	if IsAutoPickableAccount(ToolAccount{Type: AccountTypeAPI, ManualOnly: true}) {
+		t.Fatal("an API account in Manual must not be auto-pickable")
 	}
 }
 
@@ -53,7 +49,7 @@ func TestCheckAPIAccountDeclaration_RejectsRawSecrets(t *testing.T) {
 	}
 }
 
-func TestArbiterNeverAutoPicksAPIAccount(t *testing.T) {
+func TestArbiterAutoPicksAPIAccountOnlyInAuto(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
 	apiAcc := ToolAccount{
@@ -62,22 +58,19 @@ func TestArbiterNeverAutoPicksAPIAccount(t *testing.T) {
 		Label:        "Google API",
 		Type:         AccountTypeAPI,
 		BillingTier:  BillingTierFree,
-		AutoPick:     true,
+		ManualOnly:   true,
 		Capabilities: []byte(`{"present":{"odea/account.quota.read":{"via":"api"}}}`),
 	}
 	util := 10.0
 	quotas := []QuotaWindow{{ToolAccountID: 10, Scope: "all", WindowName: "5h", Utilization: &util, MeasuredAt: now}}
 
-	if !AccountFillingUnknown(apiAcc, 1, quotas, now) {
-		t.Fatal("AccountFillingUnknown must return true for AccountTypeAPI even when alone, AutoPick=true, and measured")
-	}
 	manual := ManualOnlyAccounts([]ToolAccount{apiAcc})
 	if !manual[SubscriptionKey(10, "google")] || !manual["google"] {
 		t.Fatalf("ManualOnlyAccounts(%v) did not exclude API account", manual)
 	}
 	unknown := UnknownFillings([]ToolAccount{apiAcc}, quotas, now)
-	if !unknown[SubscriptionKey(10, "google")] {
-		t.Fatalf("UnknownFillings(%v) did not exclude API account", unknown)
+	if unknown[SubscriptionKey(10, "google")] {
+		t.Fatalf("UnknownFillings(%v) must leave an API account to its mode", unknown)
 	}
 
 	arb := NewDefaultArbiter()
@@ -113,15 +106,23 @@ func TestArbiterNeverAutoPicksAPIAccount(t *testing.T) {
 	}
 
 	insts := []Installation{{ID: 1, Tool: "pi", Accounts: []InstallationAccount{{InstallationID: 1, ToolAccountID: 10, Provider: "google"}}}}
-	if idx := FirstPickable(insts, []ToolAccount{apiAcc}, unknown); idx != -1 {
-		t.Fatalf("FirstPickable = %d, want -1 when only API account exists", idx)
+	if idx := FirstPickable(insts, []ToolAccount{apiAcc}, manual); idx != -1 {
+		t.Fatalf("FirstPickable = %d, want -1 when only a Manual API account exists", idx)
+	}
+
+	apiAcc.ManualOnly = false
+	arb.ManualOnly = ManualOnlyAccounts([]ToolAccount{apiAcc})
+	arb.Unknown = UnknownFillings([]ToolAccount{apiAcc}, nil, now)
+	arb.AccountTiers = BillingTiersOf([]ToolAccount{apiAcc})
+	if choice := arb.Choose(models, nil, StandardRank, nil); choice == nil || choice.Model.ToolAccountID != 10 {
+		t.Fatalf("Arbiter.Choose = %+v, want the API account in Auto", choice)
 	}
 }
 
 func TestResolveLaunchAccount_ExplicitAPIOnly(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
-	apiAcc := ToolAccount{ID: 10, Provider: "google", Label: "API Key", Type: AccountTypeAPI, Key: "google:api:fp-1"}
+	apiAcc := ToolAccount{ID: 10, Provider: "google", Label: "API Key", Type: AccountTypeAPI, Key: "google:api:fp-1", ManualOnly: true}
 	subAcc := ToolAccount{ID: 20, Provider: "google", Label: "Plan", Type: AccountTypeSubscription, Key: "google:plan"}
 	instOnlyAPI := Installation{
 		ID:          1,
@@ -140,6 +141,18 @@ func TestResolveLaunchAccount_ExplicitAPIOnly(t *testing.T) {
 	})
 	if res.AccountID != nil || res.OutOfCatalog == nil || res.OutOfCatalog.Code != apiv3.CodeExplicitAccountRequired {
 		t.Fatalf("expected explicit_account_required without PreferredAccountID, got %+v", res)
+	}
+
+	autoAcc := apiAcc
+	autoAcc.ManualOnly = false
+	res = ResolveLaunchAccount(LaunchAccountInput{
+		Installation: instOnlyAPI,
+		ModelID:      "gemini-2.5-pro",
+		Accounts:     []ToolAccount{autoAcc},
+		Now:          now,
+	})
+	if res.AccountID == nil || *res.AccountID != 10 {
+		t.Fatalf("expected the API account in Auto, got %+v", res)
 	}
 
 	prefAPI := int64(10)

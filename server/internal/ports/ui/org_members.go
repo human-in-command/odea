@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 var (
@@ -49,6 +51,16 @@ type OrgDepartureTxParams struct {
 	Now          time.Time
 }
 
+// ChangeOrgMemberRoleTxParams carries inputs for changing the role of an organization member.
+type ChangeOrgMemberRoleTxParams struct {
+	ActorUserID  int64
+	OrgID        int64
+	TargetUserID int64
+	TargetLogin  string
+	Role         domain.OrgRole
+	Now          time.Time
+}
+
 // SetOrgAccountStateTxParams carries inputs for enabling or suspending an organization account.
 type SetOrgAccountStateTxParams struct {
 	ActorUserID  int64
@@ -67,6 +79,7 @@ type UIOrgMembersRepository interface {
 	AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targetUserID int64, exactLogin string, now time.Time) error
 	RemoveTeamMemberTx(ctx context.Context, p RemoveTeamMemberTxParams) ([]int64, error)
 	OrgDepartureTx(ctx context.Context, p OrgDepartureTxParams) ([]int64, error)
+	ChangeOrgMemberRoleTx(ctx context.Context, p ChangeOrgMemberRoleTxParams) error
 }
 
 // UIOrgAccountStateRepository handles organization-scoped account state mutations.

@@ -14,13 +14,13 @@ import (
 
 type fakeDelivery struct {
 	depositedList []string
-	msgs          []*contract.DeliveryMessage // `id` and `fil` of each drop-off
+	msgs          []*contract.DeliveryMessage
 	alive         bool
 	endDecided    bool // termination already decided by an action (not an observed death)
 	closed        bool
 	sid           int64
 	failing       bool
-	err           error // returned by Deliver when set
+	err           error
 }
 
 func (f *fakeDelivery) Deliver(t string, msg *contract.DeliveryMessage) error {
@@ -57,7 +57,6 @@ type fakeTool struct {
 	wokenKeys map[string]bool
 }
 
-// WokenByConnector: contract.ConnectorWakeup.
 func (o *fakeTool) WokenByConnector(key string) bool { return o.wokenKeys[key] }
 
 func (o *fakeTool) Name() string      { return o.name }
@@ -130,7 +129,6 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	if r.Code != 0 || r.Output != "delivered par le connecteur de la machine, mode attesté bypass" {
 		t.Fatalf("servir : %+v", r)
 	}
-	// without pid: refused (no "without pid" path)
 	if r := l.Serve(map[string]any{"outil": "claude-code", "session_id": int64(62), "cle": "k2"}, 999, true); r.Refusal != "outside_session" {
 		t.Errorf("sans pid : %+v", r)
 	}
@@ -173,15 +171,12 @@ func TestDelivererServeDepositAck(t *testing.T) {
 	if l.ServedOf(70) == nil || l.ServedOf(71) == nil {
 		t.Error("ZCode : deux sessions du même processus servies")
 	}
-	// dead session: detached
 	z.opened[0].alive = false
 	calls = nil
 	l.OnePulse()
 	if l.ServedOf(70) != nil || len(calls) == 0 || !strings.HasPrefix(calls[0], "DELETE /api/v3/sessions/70") {
 		t.Errorf("pouls : %v", calls)
 	}
-	// The reason of the pulse leaves with the detachment (said in the
-	// threads).
 	if len(calls) > 0 && !strings.Contains(calls[0], `"reason":"processus de session 4242 mort"`) {
 		t.Errorf("motif : %q", calls[0])
 	}
@@ -224,7 +219,6 @@ func TestDropByKeyWithoutDetaching(t *testing.T) {
 			t.Errorf("pouls après LacherParCle : détachement en double : %q", a)
 		}
 	}
-	// Unknown key: nothing to release, without panic.
 	if l.DropByKey("zcode", "pas-une-cle", "x") {
 		t.Error("LacherParCle sur une clé inconnue : devrait rendre faux")
 	}
@@ -394,9 +388,6 @@ type serveTestReply struct {
 	Refusal string
 }
 
-// Serve (trial): hands a session over to the deliverer as the welcome of a
-// hook shim does. Returns `{code, sortie, servie}` and, when refused,
-// `refus`.
 func (l *Deliverer) Serve(raw any, peerPID int, aPID bool) serveTestReply {
 	sig, err := ReadSignal(raw)
 	line := ""

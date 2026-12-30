@@ -3,7 +3,6 @@ export const CITATION_MAX = 1000;
 export const CUT = ' […] ';
 const BOUT = 450;
 
-// Include folded summary text alongside rendered message body.
 export const QUOTABLE_SELECTOR = '.msg-body, .msg-flip-summary-text';
 
 export type QuotableMessage = {

@@ -25,8 +25,8 @@
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-copt,
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-reply .btn.primary { min-height: 44px; width: 100%; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .p2-scroll-body { display: block; overflow-y: auto; }
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-text { overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { max-height: none; overflow: visible; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-text { overflow: visible; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { flex: 0 1 auto; min-height: 0; max-height: calc(var(--p2-card-h, 520px) * 0.48); overflow-y: auto; }
   .pt-fr-sys .p2-reading-fade { display: none; }
   .pt-fr-sys .pt-sys-go, .pt-sys-seen .link { display: inline-flex; align-items: center; min-height: 44px; }
   .pt-sys-seen .btn, .pt-sys-details summary { min-height: 44px; }

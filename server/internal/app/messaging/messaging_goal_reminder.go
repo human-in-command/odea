@@ -22,10 +22,10 @@ func (s *Service) pilotGoalReview(txCtx context.Context, thread domain.Thread, w
 		return nil, err
 	}
 	participants, err := s.stores.ParticipantReads.ListParticipants(txCtx, thread.ID)
-	if err != nil || !domain.WritesAsGoalPilot(thread, participants, writer) {
+	if err != nil || !domain.WritesAsThreadPilot(thread, participants, writer) {
 		return nil, err
 	}
-	reminded, err := s.stores.GoalReminders.CountGoalRemindersSince(txCtx, thread.ID, *reviewedAt)
+	reminded, err := s.stores.Reminders.CountGoalRemindersSince(txCtx, thread.ID, *reviewedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (s *Service) checkPostGoalReview(txCtx context.Context, actor domain.Actor,
 	if replyDefaulted {
 		chosenReply = nil
 	}
-	answered, err := s.stores.GoalReminders.AnsweredAuthorType(txCtx, thread.ID, chosenReply)
+	answered, err := s.stores.Reminders.AnsweredAuthorType(txCtx, thread.ID, chosenReply)
 	if err != nil || domain.AnswersHuman(kind, answered) {
 		return err
 	}

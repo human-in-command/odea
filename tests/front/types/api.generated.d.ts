@@ -5455,6 +5455,13 @@ export interface AuthTechnicalTelemetryJSON {
   db_ok: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.uiAccountProfileResponseJSON */
+export interface AuthUiAccountProfileResponseJSON {
+  login: string;
+  display_name: string;
+  email: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
 export interface AuthUiCodeChangeResponseJSON {
   changed: boolean;
@@ -5647,13 +5654,6 @@ export interface ContentAttachmentTokenResponse {
   token: string;
   expires_at: string;
   expires_in_s: number;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/content.blockCorrectedResponse */
-export interface ContentBlockCorrectedResponse {
-  block: Apiv3BlockResponse;
-  proposal: ContentProposalDetailResponse;
-  woken: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/content.claimSecretResponse */
@@ -7335,6 +7335,9 @@ export interface DomainOpenedEvent {
 /** Go: odea/server/internal/domain.OrgAccountState */
 export type DomainOrgAccountState = 'active' | 'suspended';
 
+/** Go: odea/server/internal/domain.OrgRole */
+export type DomainOrgRole = 'admin' | 'guest' | 'member' | 'owner';
+
 /** Go: odea/server/internal/domain.PendingInviteState */
 export type DomainPendingInviteState = 'approved_team' | 'approved_thread' | 'cancelled' | 'pending' | 'refused';
 
@@ -7459,8 +7462,14 @@ export interface DomainSessionCacheEfficiency {
   gap_over_60m: DomainCacheGapBucket;
 }
 
+/** Go: odea/server/internal/domain.SessionEndCardState */
+export type DomainSessionEndCardState = 'ending' | 'pending' | 'stalled';
+
 /** Go: odea/server/internal/domain.SessionEndMode */
 export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
+
+/** Go: odea/server/internal/domain.SessionEndStep */
+export type DomainSessionEndStep = 'cancelled' | 'done' | 'failed' | 'in_progress' | 'none' | 'rejected' | 'requested';
 
 /** Go: odea/server/internal/domain.SessionSuccession */
 export type DomainSessionSuccession = 'handoff' | 'hibernation';
@@ -9854,6 +9863,7 @@ export interface UiForYouPayloadJSON {
   project_alerts: ForYouProjectAlertJSON[] | null;
   questions: UiForYouQuestionJSON[] | null;
   refs?: Apiv3TextRefsResponse;
+  session_ends: UiForYouSessionEndJSON[] | null;
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
   tints?: Apiv3ThreadTints;
@@ -9893,6 +9903,24 @@ export interface UiForYouQuestionJSON {
   summary: string;
   thread_id: number;
   thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouSessionEndJSON */
+export interface UiForYouSessionEndJSON {
+  id: number;
+  session_id: number;
+  session_code: string;
+  role: string | null;
+  tool: string;
+  machine: string;
+  last_activity_at: string | null;
+  thread_id: number | null;
+  thread_subject: string;
+  requester: string;
+  reason: string;
+  requested_at: string;
+  state: DomainSessionEndCardState;
+  connector_step: DomainSessionEndStep;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouSessionRef */
@@ -10448,6 +10476,13 @@ export interface UiOrgMemberRemovedJSON {
   organization_id: number;
   login: string;
   threads_left: number[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.orgMemberRoleChangedJSON */
+export interface UiOrgMemberRoleChangedJSON {
+  organization_id: number;
+  login: string;
+  role: DomainOrgRole;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.orgRenamedJSON */
@@ -11850,7 +11885,6 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/launch': UiLaunchOffersResponseJSON;
   'GET /api/v3/ui/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/ui/threads/{thread_id}/permissions': UiThreadPermissionsJSON;
-  'GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/requests': Apiv3ThreadRequestsResponse;
   'GET /api/v3/ui/threads/{thread_id}/secrets': ContentHumanSecretListResponse;
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
@@ -11871,9 +11905,11 @@ export interface Routes {
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
+  'PATCH /api/v3/ui/account': AuthUiAccountProfileResponseJSON;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationItemJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;
+  'PATCH /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRoleChangedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;
@@ -11948,7 +11984,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalCreateResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/release': Apiv3BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
@@ -11961,6 +11997,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/confirm': Apiv3DeckResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': Apiv3DeckDetachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;
@@ -12087,7 +12124,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentUiBlockChangedResponse;
@@ -12133,8 +12169,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/participants': Apiv3InviteAddedResponse | Apiv3InviteOfflineResponse | Apiv3InvitePendingResponse;
   'POST /api/v3/ui/threads/{thread_id}/participants/removal': Apiv3RemoveParticipantResponse;
   'POST /api/v3/ui/threads/{thread_id}/pin': UiThreadPinJSON;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reject-join': Apiv3ThreadJoinRejectedResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;

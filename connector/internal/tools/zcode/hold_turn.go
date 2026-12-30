@@ -12,7 +12,6 @@ import (
 	"odea/connector/internal/incidents"
 )
 
-// sendHold: a turn through the conversation's live engine.
 func (z *ZCode) sendHold(r *launchedConversation, text string) error {
 	z.holding.mu.Lock()
 	mt := z.holding.byFolder[r.Folder]
@@ -34,7 +33,6 @@ type emptyTurnDetails struct {
 	Event string `json:"event"`
 }
 
-// follow: route the turn ends to their senders.
 func (mt *heldEngine) follow() {
 	for ev := range mt.m.Events() {
 		if ev.Type != "turn.completed" && ev.Type != "turn.failed" {
