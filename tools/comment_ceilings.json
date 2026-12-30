@@ -61,7 +61,7 @@
   "server/internal/adapters/httpapi/memory": 16,
   "server/internal/adapters/httpapi/messaging": 993,
   "server/internal/adapters/httpapi/orchestration": 549,
-  "server/internal/adapters/httpapi/projects": 64,
+  "server/internal/adapters/httpapi/projects": 22,
   "server/internal/adapters/httpapi/session": 549,
   "server/internal/adapters/httpapi/ui": 1093,
   "server/internal/adapters/httpapi/ui/uiapitest": 390,
