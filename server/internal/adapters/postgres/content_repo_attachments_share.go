@@ -7,8 +7,8 @@ import (
 
 // ShareAttachment links an attachment to a message that did not upload it.
 func (r *ContentRepo) ShareAttachment(ctx context.Context, messageID, attID int64) error {
-	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	if _, err := querier.Exec(ctx, `
 		INSERT INTO message_files (message_id, attachment_id, position)
 		VALUES ($1, $2, 1)
 	`, messageID, attID); err != nil {

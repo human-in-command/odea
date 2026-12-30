@@ -8,13 +8,13 @@ import (
 
 // shareFile runs `odea file share <source-thread> <n> --to-thread <thread>`:
 // the file is not downloaded, the destination message points to it.
-func (g *Operations) shareFile(a A, rest []string) (Output, error) {
+func (g *Operations) shareFile(args A, rest []string) (Output, error) {
 	what := "odea file share <source-thread> <n> --to-thread <thread>"
-	destination, ok := a.Int64("to_thread")
+	destination, ok := args.Int64("to_thread")
 	if !ok || destination <= 0 || len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
 		return Output{}, usage("file share requires <source-thread> <n> and --to-thread <thread>", what)
 	}
-	if a.Has("to") || a.Bool("force") {
+	if args.Has("to") || args.Bool("force") {
 		return Output{}, usage("--to and --force are only valid when downloading a file", what)
 	}
 	source, err := strconv.ParseInt(rest[0], 10, 64)
@@ -26,15 +26,15 @@ func (g *Operations) shareFile(a A, rest []string) (Output, error) {
 		return Output{}, usage("attachment number is out of range", what)
 	}
 	thread := strconv.FormatInt(destination, 10)
-	var r apiv3.AttachmentUploadResponse
+	var response apiv3.AttachmentUploadResponse
 	raw, err := g.sendTyped("POST", "/api/v3/threads/"+thread+"/attachments/shared",
-		apiv3.AttachmentShareRequest{SourceThreadID: source, AttachmentID: attachment}, &r)
+		apiv3.AttachmentShareRequest{SourceThreadID: source, AttachmentID: attachment}, &response)
 	if err != nil {
 		return Output{}, err
 	}
-	line := "ok attachment #" + rest[1] + " · " + OneLine(r.Attachment.Name, 100) + " shared from thread " + rest[0] + " to thread " + thread
-	if r.Message != nil {
-		line += " (#" + strconv.FormatInt(r.Message.ID, 10) + ")"
+	line := "ok attachment #" + rest[1] + " · " + OneLine(response.Attachment.Name, 100) + " shared from thread " + rest[0] + " to thread " + thread
+	if response.Message != nil {
+		line += " (#" + strconv.FormatInt(response.Message.ID, 10) + ")"
 	}
 	return Output{Text: line, Raw: raw}, nil
 }

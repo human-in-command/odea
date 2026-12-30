@@ -12,7 +12,6 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// shareFake lets the author read every thread but hiddenThread.
 type shareFake struct {
 	personalThreads
 	contentports.ThreadAgentRepository
@@ -64,11 +63,15 @@ func TestShareAttachment(t *testing.T) {
 	live := domain.Attachment{ID: 20, ThreadID: 10, Name: "a.png", SizeBytes: 3, ContentType: "image/png"}
 	archived := live
 	archived.ArchivedAt = &now
-	share := func(f *shareFake, destination, source int64) (int64, error) {
+	share := func(f *shareFake, destination, source int64, attID ...int64) (int64, error) {
 		f.personalThreads = personalThreads{ownerUserID: 1}
 		stores := Stores{Threads: f, ThreadAgents: f, ThreadMessages: f, Attachments: f, AttachmentShare: f}
 		svc := NewService(f, stores, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
-		_, msgID, err := svc.ShareAttachment(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, destination, source, 20)
+		id := int64(20)
+		if len(attID) > 0 {
+			id = attID[0]
+		}
+		_, msgID, err := svc.ShareAttachment(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1}, destination, source, id)
 		return msgID, err
 	}
 
@@ -99,6 +102,18 @@ func TestShareAttachment(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("non-positive identifiers are invalid", func(t *testing.T) {
+		t.Parallel()
+		for _, ids := range [][2]int64{{0, 20}, {-1, 20}, {10, 0}} {
+			f := &shareFake{att: live}
+			_, err := share(f, 11, ids[0], ids[1])
+			var refusal *domain.Refusal
+			if !errors.As(err, &refusal) || refusal.Code != domain.AttachmentShareIDRefusal().Code || f.sharedOn != 0 {
+				t.Fatalf("ids %v: expected invalid input, got %v", ids, err)
+			}
+		}
+	})
 
 	t.Run("own thread is refused", func(t *testing.T) {
 		t.Parallel()

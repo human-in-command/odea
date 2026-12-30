@@ -7,12 +7,13 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ShareAttachment posts, in destinationID, a message that carries a file the
-// author reads in sourceID. It returns the attachment and that message's ID.
 func (s *Service) ShareAttachment(ctx context.Context, actor domain.Actor, destinationID, sourceID, attID int64) (domain.Attachment, int64, error) {
 	thread, agentID, sessionID, err := s.requireThreadWriter(ctx, actor, destinationID)
 	if err != nil {
 		return domain.Attachment{}, 0, err
+	}
+	if sourceID <= 0 || attID <= 0 {
+		return domain.Attachment{}, 0, domain.AttachmentShareIDRefusal()
 	}
 	if sourceID == destinationID {
 		return domain.Attachment{}, 0, domain.AttachmentShareSameThreadRefusal()
@@ -44,8 +45,6 @@ func (s *Service) ShareAttachment(ctx context.Context, actor domain.Actor, desti
 	return att, msgID, nil
 }
 
-// readShareSource reads the file in the source thread; every refusal becomes
-// the same one.
 func (s *Service) readShareSource(ctx context.Context, actor domain.Actor, sourceID, attID int64) (domain.Attachment, error) {
 	if _, err := s.requireThreadReadable(ctx, actor, sourceID); err != nil {
 		var refusal *domain.Refusal

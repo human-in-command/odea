@@ -10,14 +10,14 @@ import (
 
 func TestShareFilePostsReferenceToDestination(t *testing.T) {
 	var path, body string
-	g := &Operations{raw: rawOf(v3fake.Call(t, func(method, p string, b any) (any, error) {
-		path, body = method+" "+p, jsonBody(b)
+	ops := &Operations{raw: rawOf(v3fake.Call(t, func(method, route string, sent any) (any, error) {
+		path, body = method+" "+route, jsonBody(sent)
 		return apiv3.AttachmentUploadResponse{
 			Attachment: apiv3.AttachmentResponse{ID: 42, Name: "a.png"},
 			Message:    &apiv3.AttachmentUploadMessage{ID: 90},
 		}, nil
 	}))}
-	out, err := g.fileCmd(A{"target": grammar.Str("share"), "args": grammar.StrList("35", "42"), "to_thread": grammar.Int64(51)}, nil)
+	out, err := ops.fileCmd(A{"target": grammar.Str("share"), "args": grammar.StrList("35", "42"), "to_thread": grammar.Int64(51)}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,8 +30,8 @@ func TestShareFilePostsReferenceToDestination(t *testing.T) {
 }
 
 func TestShareFileNeedsADestination(t *testing.T) {
-	g := &Operations{}
-	if _, err := g.fileCmd(A{"target": grammar.Str("share"), "args": grammar.StrList("35", "42")}, nil); err == nil {
+	ops := &Operations{}
+	if _, err := ops.fileCmd(A{"target": grammar.Str("share"), "args": grammar.StrList("35", "42")}, nil); err == nil {
 		t.Fatal("share without --to-thread was accepted")
 	}
 }
