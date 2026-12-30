@@ -316,5 +316,7 @@ export const TEXTS: Record<string, string> = {
   'cache.billed_past_limit': 'Past the plan limit, the tool drops to {past} on billed usage credits; choosing {duration} keeps {duration} on billed usage credits.',
   'cache.measured_vs_requested': '{base} ({requested} requested)',
   'abonnements.drawer_cache': 'Prompt cache',
+  'abonnements.settings_title': 'General settings',
+  'abonnements.settings_failed': 'General settings cannot be read right now.',
   'cache.lbl_session': 'prompt cache',
 };

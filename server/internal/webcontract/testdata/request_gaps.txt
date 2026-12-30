@@ -18,7 +18,6 @@ PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | recommended | hidden
 PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id} | version | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
-PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
 PATCH /api/v3/ui/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/actions/{action_id}/terminate | reason | hidden
 POST /api/v3/connector/actions/{action_id}/result | error | hidden
@@ -295,11 +294,8 @@ POST /api/v3/ui/threads/{thread_id}/attachments | content_type | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | data_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | name | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive | version | hidden
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals | operation | hidden
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals | version_base | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | anchor_version | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | auto_resume | unread | screens
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | reply_to | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | silent | unread | screens
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore | version | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status | silent | unread | screens
@@ -311,16 +307,10 @@ POST /api/v3/ui/threads/{thread_id}/decisions | message_id | hidden
 POST /api/v3/ui/threads/{thread_id}/decisions | said_by | hidden
 POST /api/v3/ui/threads/{thread_id}/decisions | said_by_human | hidden
 POST /api/v3/ui/threads/{thread_id}/decisions | text | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/archive | fini | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/audience | destinataire | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach | target_thread_id | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/feedback | depuis_remarque_id | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | (multipart) | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | (raw) | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | carrier | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | content_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | content_type | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | data | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | data_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | name | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | withdraw | hidden
@@ -328,7 +318,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | anchor | unrea
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | auto_resume | unread | no
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | reply_ref | unread | no
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | silent | unread | screens
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | text | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | duration_h | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | history | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | mode | hidden

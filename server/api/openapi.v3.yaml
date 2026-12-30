@@ -13766,7 +13766,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProposeBody'
+              $ref: '#/components/schemas/UiProposeBody'
       responses:
         '201':
           description: Successful response
@@ -14228,7 +14228,7 @@ paths:
           application/json:
             schema:
               anyOf:
-                - $ref: '#/components/schemas/DoneBody'
+                - $ref: '#/components/schemas/UiDoneBody'
                 - type: 'null'
               title: Body
       responses:
@@ -14358,6 +14358,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiDetachDeckIn'
       responses:
         '200':
           description: Successful response
@@ -18772,15 +18778,6 @@ components:
         - title
         - content
       title: DocumentIn
-    DoneBody:
-      properties:
-        done:
-          type: boolean
-          title: Done
-          default: false
-      additionalProperties: false
-      type: object
-      title: DoneBody
     DriftItemIn:
       properties:
         repository_id:
@@ -22316,6 +22313,56 @@ components:
         - role
         - new_thread
       title: UiLaunchThreadNewIn
+    UiDoneBody:
+      properties:
+        done:
+          type: boolean
+          title: Done
+          default: false
+      additionalProperties: false
+      type: object
+      title: UiDoneBody
+    UiProposeBody:
+      properties:
+        content:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Content
+        caption:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Caption
+        archive:
+          type: boolean
+          title: Archive
+          default: false
+        reason:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Reason
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+        - version
+      title: UiProposeBody
+    UiDetachDeckIn:
+      properties:
+        target_thread_id:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Target Thread Id
+      additionalProperties: false
+      type: object
+      title: UiDetachDeckIn
     ReplaceThreadStepsBody:
       properties:
         version:

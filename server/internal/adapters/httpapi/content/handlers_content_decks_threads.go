@@ -93,9 +93,7 @@ func (h *Handler) handleDetachDeck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	var body struct {
-		TargetThreadID *int64 `json:"target_thread_id"`
-	}
+	var body uiDetachDeckBody
 	if r.Body != nil && r.ContentLength != 0 {
 		if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -172,21 +170,36 @@ func (h *Handler) handleListDeckThreads(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+// deckAttachmentPath is the thread, deck and attached thread an access mode is set on.
+type deckAttachmentPath struct {
+	threadID       int64
+	docID          int64
+	targetThreadID int64
+}
+
+// parseDeckAttachmentPath reads the path before the body, as the public route always did.
+func (h *Handler) parseDeckAttachmentPath(writer http.ResponseWriter, request *http.Request) (deckAttachmentPath, bool) {
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return deckAttachmentPath{}, false
+	}
+	docID, err := httpx.ParsePositiveID(request.PathValue("document_id"), "document_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return deckAttachmentPath{}, false
+	}
+	targetThreadID, err := httpx.ParsePositiveID(request.PathValue("target_thread_id"), "target_thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return deckAttachmentPath{}, false
+	}
+	return deckAttachmentPath{threadID: threadID, docID: docID, targetThreadID: targetThreadID}, true
+}
+
 func (h *Handler) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	docID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	targetThreadID, err := httpx.ParsePositiveID(r.PathValue("target_thread_id"), "target_thread_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	path, ok := h.parseDeckAttachmentPath(w, r)
+	if !ok {
 		return
 	}
 	var body struct {
@@ -205,8 +218,29 @@ func (h *Handler) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *ht
 			accessMode = domain.DeckAccessModeEdit
 		}
 	}
+	h.setDeckAttachmentAccessMode(w, r, path, accessMode)
+}
+
+func (h *Handler) handleUISetDeckAttachmentAccessMode(writer http.ResponseWriter, request *http.Request) {
+	path, ok := h.parseDeckAttachmentPath(writer, request)
+	if !ok {
+		return
+	}
+	var body struct {
+		AccessMode string `json:"access_mode"`
+	}
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	h.setDeckAttachmentAccessMode(writer, request, path, strings.TrimSpace(body.AccessMode))
+}
+
+func (h *Handler) setDeckAttachmentAccessMode(writer http.ResponseWriter, request *http.Request, path deckAttachmentPath, accessMode string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, docID, targetThreadID := path.threadID, path.docID, path.targetThreadID
 	if accessMode == "" {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(writer, request, h.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Field 'access_mode' is required.",
 			"Provide access_mode ('edit' or 'read') or readonly (boolean).",
@@ -214,15 +248,15 @@ func (h *Handler) handleSetDeckAttachmentAccessMode(w http.ResponseWriter, r *ht
 		))
 		return
 	}
-	res, err := h.deps.Content.SetDeckAttachmentAccessMode(r.Context(), actor, threadID, docID, targetThreadID, accessMode)
+	res, err := h.deps.Content.SetDeckAttachmentAccessMode(request.Context(), actor, threadID, docID, targetThreadID, accessMode)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	if res.MessageID > 0 {
-		h.deps.PublishThreadMessageWakeup(r.Context(), targetThreadID, res.MessageID, domain.MessageKindSystem)
+		h.deps.PublishThreadMessageWakeup(request.Context(), targetThreadID, res.MessageID, domain.MessageKindSystem)
 	}
-	httpx.WriteJSON(w, http.StatusOK, deckAccessModeResponse{
+	httpx.WriteJSON(writer, http.StatusOK, deckAccessModeResponse{
 		DocumentID:          res.DeckID,
 		DeckID:              res.DeckID,
 		Title:               res.Title,

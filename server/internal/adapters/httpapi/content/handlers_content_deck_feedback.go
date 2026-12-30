@@ -32,11 +32,7 @@ func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, 
 			apiv3.FieldProblem{Name: "action", Problem: "must be 'send'"},
 		)
 	}
-	sinceRemID := body.SinceRemarkID
-	if sinceRemID == nil {
-		sinceRemID = body.LegacySinceRemID
-	}
-	return action, sinceRemID, nil
+	return action, body.SinceRemarkID, nil
 }
 
 func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {

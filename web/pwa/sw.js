@@ -563,6 +563,8 @@ const MODULES = [
   'shell/state.ts',
   'shell/theme-pure.ts',
   'shell/theme.ts',
+  'subscriptions/subscription-settings-pure.ts',
+  'subscriptions/subscription-settings.ts',
   'subscriptions/subscriptions-drawer.ts',
   'subscriptions/subscriptions-levels-box.ts',
   'subscriptions/subscriptions-quota-rows.ts',

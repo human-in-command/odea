@@ -3,6 +3,7 @@ package content
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -100,35 +101,69 @@ func (h *Handler) handleAddDeckRemark(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) addDeckRemark(w http.ResponseWriter, r *http.Request) (globalRemarkCreatedResponse, deckGesture, bool) {
-	var none globalRemarkCreatedResponse
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+// deckRemarkPath is the thread and deck a deck remark is posted on.
+type deckRemarkPath struct {
+	threadID int64
+	deckID   int64
+}
+
+// parseDeckRemarkPath reads the path before the body: a bad identifier is refused
+// before the body is decoded, as the public route always did.
+func (h *Handler) parseDeckRemarkPath(writer http.ResponseWriter, request *http.Request) (deckRemarkPath, bool) {
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return deckRemarkPath{}, false
 	}
-	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
+	deckID, err := httpx.ParsePositiveID(request.PathValue("document_id"), "document_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return deckRemarkPath{}, false
+	}
+	return deckRemarkPath{threadID: threadID, deckID: deckID}, true
+}
+
+func (h *Handler) addDeckRemark(w http.ResponseWriter, r *http.Request) (globalRemarkCreatedResponse, deckGesture, bool) {
+	path, ok := h.parseDeckRemarkPath(w, r)
+	if !ok {
+		return globalRemarkCreatedResponse{}, deckGesture{}, false
 	}
 	var body deckRemarkBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
+		return globalRemarkCreatedResponse{}, deckGesture{}, false
 	}
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
 		text = strings.TrimSpace(body.Text)
 	}
-	round, ok := h.readerRound(w, r)
+	return h.finishAddDeckRemark(w, r, path, text)
+}
+
+func (h *Handler) addUIDeckRemark(writer http.ResponseWriter, request *http.Request) (globalRemarkCreatedResponse, deckGesture, bool) {
+	path, ok := h.parseDeckRemarkPath(writer, request)
+	if !ok {
+		return globalRemarkCreatedResponse{}, deckGesture{}, false
+	}
+	var body uiDeckRemarkBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return globalRemarkCreatedResponse{}, deckGesture{}, false
+	}
+	return h.finishAddDeckRemark(writer, request, path, strings.TrimSpace(body.Body))
+}
+
+func (h *Handler) finishAddDeckRemark(writer http.ResponseWriter, request *http.Request, path deckRemarkPath, text string) (globalRemarkCreatedResponse, deckGesture, bool) {
+	var none globalRemarkCreatedResponse
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, deckID := path.threadID, path.deckID
+	round, ok := h.readerRound(writer, request)
 	if !ok {
 		return none, deckGesture{}, false
 	}
-	res, err := h.deps.Content.AddDeckGlobalRemark(r.Context(), actor, deckID, threadID, text, round, h.deps.EnsureHumanAgent)
+	res, err := h.deps.Content.AddDeckGlobalRemark(request.Context(), actor, deckID, threadID, text, round, h.deps.EnsureHumanAgent)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return none, deckGesture{}, false
 	}
 	at := res.At.Format(time.RFC3339Nano)
@@ -153,34 +188,67 @@ func (h *Handler) handleAddBlockRemark(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) addBlockRemark(w http.ResponseWriter, r *http.Request) (blockRemarkCreatedResponse, deckGesture, bool) {
-	var none blockRemarkCreatedResponse
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+// blockRemarkPath is the thread and block a block remark is posted on.
+type blockRemarkPath struct {
+	threadID int64
+	blockID  int64
+}
+
+// parseBlockRemarkPath reads the path before the body, as the public route always did.
+func (h *Handler) parseBlockRemarkPath(writer http.ResponseWriter, request *http.Request) (blockRemarkPath, bool) {
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return blockRemarkPath{}, false
 	}
-	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(request.PathValue("block_id"), "block_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return blockRemarkPath{}, false
+	}
+	return blockRemarkPath{threadID: threadID, blockID: blockID}, true
+}
+
+func (h *Handler) addBlockRemark(w http.ResponseWriter, r *http.Request) (blockRemarkCreatedResponse, deckGesture, bool) {
+	path, ok := h.parseBlockRemarkPath(w, r)
+	if !ok {
+		return blockRemarkCreatedResponse{}, deckGesture{}, false
 	}
 	var body blockRemarkBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, deckGesture{}, false
-	}
-	var anchorBytes []byte
-	if trimmed := bytes.TrimSpace(body.Anchor); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
-		anchorBytes = trimmed
+		return blockRemarkCreatedResponse{}, deckGesture{}, false
 	}
 	replyTo := body.ReplyTo
 	if replyTo == nil && body.ReplyRef != nil {
 		replyTo = body.ReplyRef
 	}
-	if body.ReplyRef != nil && len(anchorBytes) > 0 {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
+	return h.finishAddBlockRemark(w, r, path, body.Body, body.Anchor, body.AnchorVersion, body.ReplyRef, replyTo)
+}
+
+func (h *Handler) addUIBlockRemark(writer http.ResponseWriter, request *http.Request) (blockRemarkCreatedResponse, deckGesture, bool) {
+	path, ok := h.parseBlockRemarkPath(writer, request)
+	if !ok {
+		return blockRemarkCreatedResponse{}, deckGesture{}, false
+	}
+	var body uiBlockRemarkBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return blockRemarkCreatedResponse{}, deckGesture{}, false
+	}
+	return h.finishAddBlockRemark(writer, request, path, body.Body, body.Anchor, body.AnchorVersion, body.ReplyRef, body.ReplyRef)
+}
+
+func (h *Handler) finishAddBlockRemark(writer http.ResponseWriter, request *http.Request, path blockRemarkPath, bodyText string, rawAnchor json.RawMessage, anchorVersion *int, replyRef, replyTo *int64) (blockRemarkCreatedResponse, deckGesture, bool) {
+	var none blockRemarkCreatedResponse
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, blockID := path.threadID, path.blockID
+	var anchorBytes []byte
+	if trimmed := bytes.TrimSpace(rawAnchor); len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+		anchorBytes = trimmed
+	}
+	if replyRef != nil && len(anchorBytes) > 0 {
+		httpx.WriteError(writer, request, h.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Cannot provide both 'anchor' and 'reply_ref'.",
 			"Omit 'anchor' when replying to an existing remark.",
@@ -188,24 +256,23 @@ func (h *Handler) addBlockRemark(w http.ResponseWriter, r *http.Request) (blockR
 		))
 		return none, deckGesture{}, false
 	}
-	anchorVersion := body.AnchorVersion
 	anchorResumed := false
 	if replyTo != nil && len(anchorBytes) == 0 {
-		anchorBytes, anchorVersion, anchorResumed = h.deps.Content.ResolveParentRemarkAnchor(r.Context(), actor, threadID, *replyTo, blockID, anchorVersion)
+		anchorBytes, anchorVersion, anchorResumed = h.deps.Content.ResolveParentRemarkAnchor(request.Context(), actor, threadID, *replyTo, blockID, anchorVersion)
 	}
-	round, ok := h.readerRound(w, r)
+	round, ok := h.readerRound(writer, request)
 	if !ok {
 		return none, deckGesture{}, false
 	}
-	rm, woken, err := h.deps.Content.AddBlockRemark(r.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
-		Body:          body.Body,
+	rm, woken, err := h.deps.Content.AddBlockRemark(request.Context(), actor, threadID, blockID, contentapp.AddBlockRemarkInput{
+		Body:          bodyText,
 		Anchor:        anchorBytes,
 		AnchorVersion: anchorVersion,
 		ReplyTo:       replyTo,
 		Round:         round,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return none, deckGesture{}, false
 	}
 	resp := blockRemarkCreatedResponse{BlockID: blockID, Remark: remarkToJSON(rm), Woken: woken}

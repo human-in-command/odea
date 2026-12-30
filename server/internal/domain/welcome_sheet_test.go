@@ -177,7 +177,7 @@ func TestWelcomeSheetAllBlocksCommandMode(t *testing.T) {
 		`Other open threads (1): "Older design topic" (#50) · +2 more: odea threads`,
 		`To read: 2 messages in "Release checklist" (#77) (odea read 77 --new); what precedes your arrival does not reach you on its own.`,
 		`Waiting on you (4): request #501 from lead@workstation in #77, 20 min ago — in progress (≈15 min) · +3 more: odea requests`,
-		`→ odea write <thread> --reply-to <id> (closes the request); long task: odea status <id> in_progress [--eta <min>]`,
+		`→ odea write <thread> --reply-to <id> (closes the request)`,
 		`Ariane thread (2): lead@workstation reacted 👍 in #77 · +1 more: odea breadcrumbs`,
 		`Odea rules:`,
 		`Main commands (all of them: odea help):`,
@@ -536,7 +536,7 @@ func TestWelcomeSheetRequestsHintAPI(t *testing.T) {
 		}},
 	}, false)
 	out := strings.Join(lines, "\n")
-	want := `POST /api/v3/threads/<thread>/messages {"reply_to": <id>, ...} (closes the request); long task: POST /api/v3/requests/<id>/status {"state": "in_progress", "eta_minutes"?}`
+	want := `POST /api/v3/threads/<thread>/messages {"reply_to": <id>, ...} (closes the request)`
 	if !strings.Contains(out, want) {
 		t.Errorf("expected API request hint %q in:\n%s", want, out)
 	}

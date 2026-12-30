@@ -31,6 +31,11 @@ type versionBody struct {
 	Pinned  *bool   `json:"pinned"`
 }
 
+type uiDetachDeckBody struct {
+	_              struct{} `api:"name=UiDetachDeckIn"`
+	TargetThreadID *int64   `json:"target_thread_id" api:"min=1.0"`
+}
+
 type attachDeckBody struct {
 	_ struct{} `api:"optional,plain"`
 	// Optional alternate target thread ID when resolving document_id from thread_id.
@@ -51,15 +56,18 @@ type doneBody struct {
 	LegacyDone bool     `json:"fini" api:"hidden"`
 }
 
+type uiDoneBody struct {
+	_    struct{} `api:"nullable"`
+	Done bool     `json:"done" api:"default=false"`
+}
+
 type recipientBody struct {
-	Audience       string `json:"audience" api:"null"`
-	LegacyAudience string `json:"destinataire" api:"hidden"`
+	Audience string `json:"audience" api:"null"`
 }
 
 type feedbackBody struct {
-	Action           string `json:"action" api:"required,enum=send|validate"`
-	SinceRemarkID    *int64 `json:"since_remark_id" api:"min=0.0"`
-	LegacySinceRemID *int64 `json:"depuis_remarque_id" api:"hidden"`
+	Action        string `json:"action" api:"required,enum=send|validate"`
+	SinceRemarkID *int64 `json:"since_remark_id" api:"min=0.0"`
 }
 
 type sectionBody struct {
@@ -78,24 +86,39 @@ type verdictsBody struct {
 
 // blockRemarkBody and deckRemarkBody share one documented body per surface.
 type blockRemarkBody struct {
-	_             struct{}        `api:"name=RemarkBody" apiui:"name=RemarkUiBody"`
+	_             struct{}        `api:"name=RemarkBody"`
 	Body          string          `json:"body" api:"required,min=1"`
 	Anchor        json.RawMessage `json:"anchor" api:"null,type=@anchorBody,title=-"`
 	AnchorVersion *int            `json:"anchor_version" api:"hidden"`
 	ReplyTo       *int64          `json:"reply_to" api:"hidden"`
 	ReplyRef      *int64          `json:"reply_ref" api:"min=1.0"`
-	_             bool            `apiui:"unread,name=silent,default=false"`
-	_             bool            `apiui:"unread,name=auto_resume,default=false"`
+}
+
+type uiBlockRemarkBody struct {
+	_             struct{}        `api:"name=RemarkUiBody"`
+	Body          string          `json:"body" api:"required,min=1"`
+	Anchor        json.RawMessage `json:"anchor" api:"null,type=@anchorBody,title=-"`
+	AnchorVersion *int            `json:"anchor_version" api:"hidden"`
+	ReplyRef      *int64          `json:"reply_ref" api:"min=1.0"`
+	_             bool            `api:"unread,name=silent,default=false"`
+	_             bool            `api:"unread,name=auto_resume,default=false"`
 }
 
 type deckRemarkBody struct {
-	_    struct{}    `api:"name=RemarkBody" apiui:"name=RemarkUiBody"`
+	_    struct{}    `api:"name=RemarkBody"`
 	Body string      `json:"body" api:"required,min=1"`
 	Text string      `json:"text" api:"hidden"`
 	_    *anchorBody `api:"unread,name=anchor,title=-"`
 	_    *int64      `api:"unread,name=reply_ref,min=1.0"`
-	_    bool        `apiui:"unread,name=silent,default=false"`
-	_    bool        `apiui:"unread,name=auto_resume,default=false"`
+}
+
+type uiDeckRemarkBody struct {
+	_    struct{}    `api:"name=RemarkUiBody"`
+	Body string      `json:"body" api:"required,min=1"`
+	_    *anchorBody `api:"unread,name=anchor,title=-"`
+	_    *int64      `api:"unread,name=reply_ref,min=1.0"`
+	_    bool        `api:"unread,name=silent,default=false"`
+	_    bool        `api:"unread,name=auto_resume,default=false"`
 }
 
 // entrustSecretBody is the request that entrusts a secret. The secret itself is stored

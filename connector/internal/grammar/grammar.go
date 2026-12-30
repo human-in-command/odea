@@ -75,6 +75,7 @@ type Opt struct {
 	Help          string   `json:"help"`
 	Required      bool     `json:"required"`
 	Multiple      bool     `json:"multiple"`
+	Hidden        bool     `json:"hidden"`
 	// Max, maximum length of each value (0: none); MaxCount, maximum number
 	// of values of a repeatable option; Truncates, the value that is too long
 	// is cut, with a warning, instead of being refused (the summary only,
