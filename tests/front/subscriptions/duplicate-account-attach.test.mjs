@@ -191,7 +191,7 @@ test('subscriptions drawer renders manual link for same-provider accounts withou
       {
         id: 10, provider: 'google', provider_label: 'Google', label: 'Google (Antigravity)',
         billing_tier: 'paid', effective_billing_tier: 'paid', stable_identifier: true, local_to: null,
-        attached: [{ machine: 'nomade', set_by: 'louis', set_at: nowIso }],
+        attached: [{ machine: 'nomade', set_by: 'alice', set_at: nowIso }],
         machines: [{ machine: 'sentinel', tools: ['gemini'], state: 'confirmed' }, { machine: 'nomade', tools: ['gemini'], state: 'detected', attached: true }],
         quotas: [{ scope: 'gemini', window: 'week', utilization: 70, resets_at: '2026-12-27T09:00:23Z', measured_at: nowIso }],
         quota_readable: { state: 'yes' },
