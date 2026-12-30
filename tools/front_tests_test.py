@@ -135,8 +135,8 @@ class RealProcessTest(unittest.TestCase):
         self.assertIn('isolated tests/front/for-you/late.test.mjs did not reach its end', output)
 
     def test_isolated_files_run_side_by_side_and_print_in_order(self):
-        if (os.cpu_count() or 1) < 2:
-            self.skipTest('needs two CPUs')
+        if (os.cpu_count() or 1) < 3:
+            self.skipTest('needs three CPUs')
         files = {}
         for name in ('a', 'b', 'c'):
             files[f'tests/front/for-you/{name}.test.mjs'] = (
