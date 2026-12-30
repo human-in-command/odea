@@ -13,7 +13,7 @@ This document explains how Odea is structured across its three components — **
   - `server/internal/domain/` — **Pure functional core** (zero SQL, zero HTTP): scope & authorization (`messaging.go`, `identity.go`), deterministic pre-flight rules, model/quota arbitrage (`orchestration.go`), handoffs (`handoffs.go`), welcome sheets (`welcome_sheet.go`), content & multi-thread review decks (`content.go`, `deck_threads.go`, `anchors.go`), and structured error payloads (`errors.go` with `why` + `what_to_do`).
   - `server/internal/ports/` — Storage, object-store, and event-bus interfaces decoupled from infrastructure.
   - `server/internal/app/` — Transactional orchestration combining domain rules and persistence.
-  - `server/internal/adapters/` — Concrete adapters for PostgreSQL 17 (`postgres/`), HTTP + SSE (`httpapi/`), S3/MinIO (`s3/`), and optional Valkey pub-sub (`valkey/`).
+  - `server/internal/adapters/` — Concrete adapters for PostgreSQL 17 (`postgres/`), HTTP + SSE (`httpapi/`), S3/MinIO (`s3/`), optional Valkey pub-sub (`valkey/`), and the opt-in read of published releases (`github/`).
   - `server/db/migrations/` — Sequential, additive, embedded SQL migrations (`000001_baseline.sql`, `000002_...`, etc.).
   - **Sandboxed preview rendering**: Image and PDF attachment previews are rendered as raster images in an isolated process so untrusted PDFs never execute inside the authenticated browser origin.
 

@@ -51,6 +51,7 @@ type config struct {
 	ModelsDir                 string
 	ThumbnailCacheDir         string
 	AutoMigrate               bool
+	UpdateCheck               bool
 	ShutdownTimeout           time.Duration
 	WorkerFastInterval        time.Duration
 	SessionExpireAfter        time.Duration
@@ -239,6 +240,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		ModelsDir:                 strings.TrimSpace(*modelsDirFlag),
 		ThumbnailCacheDir:         strings.TrimSpace(*thumbnailCacheDirFlag),
 		AutoMigrate:               *migrateFlag,
+		UpdateCheck:               parseBoolEnv(getenv("ODEA_UPDATE_CHECK")),
 		ShutdownTimeout:           *shutdownFlag,
 		WorkerFastInterval:        *workerFastFlag,
 		SessionExpireAfter:        *sessionExpiryFlag,

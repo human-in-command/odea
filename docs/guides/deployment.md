@@ -205,6 +205,7 @@ The [backup and restore](#backup-and-restore) scripts run their one-off containe
 ## Settings to check
 
 - `ODEA_TIMEZONE` is the IANA name of your time zone, such as `America/Montreal` (default `UTC`). The server reads wake-up times and weekdays, and writes local times, in that zone. Every server of a cluster must share it. An unknown name stops the startup.
+- `ODEA_UPDATE_CHECK` (default `false`) tells the administration screen when a newer version exists. When on, the server sends GitHub one ordinary web request a day for the latest stable release, carrying nothing about the instance, and nothing installs by itself. Every server of a cluster must share it; the cluster asks once.
 - `ODEA_GOAL_REVIEW_REFUSE_AT` is the number of ignored stale goal reminders after which the messages and requests of the thread's pilot are refused until the goal is changed or confirmed (default `10`, `0` turns the refusal off).
 - Every setting is an `ODEA_*` environment variable. The reference list is the settings table of the [server reference](../reference/server.md).
 
