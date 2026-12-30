@@ -422,7 +422,7 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 		if err := rows.Scan(
 			&qw.ID, &qw.ToolAccountID, &qw.Scope, &qw.WindowName, &qw.Utilization,
 			&qw.ResetsAt, &qw.MeasuredAt, &qw.Source, &qw.Reliability, &machine,
-			&qw.Used, &qw.Limit,
+			&qw.Used, &qw.Limit, &qw.StartsAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan quota window: %w", err)
 		}
