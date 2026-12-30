@@ -2,7 +2,7 @@
 // The translated refusal of a launch reads the error body as the server sends it: the facts
 // under `details` (#2176). Each `details` below is copied from the server's golden bytes.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { launchRefusalText } from '../../../web/js/participants/spawn-refusal-pure.ts';
 
@@ -12,6 +12,8 @@ const refusal = (/** @type {string} */ error, /** @type {string} */ details) =>
 const exhausted = '{"account_id":7,"label":"Anthropic Pro","provider":"anthropic","resets_at":"2026-01-01T14:00:00Z","tool":"claude-code","window":"week"}';
 const repository = '{"key":"/home/dev/app","machine":"host","machine_id":10,"path":"/home/dev/app","repository":"app","tool":"claude-code"}';
 const toConfirm = '{"machine":"host","reason_code":"tool_to_confirm","tool":"claude-code"}';
+
+afterEach(() => setAppLanguage('fr'));
 
 for (const [language, noCredit, reset, approve] of /** @type {const} */ ([
   ['fr', /plus de crédit/, /Remise à/, /approuve-le dans la vue Machines/],
