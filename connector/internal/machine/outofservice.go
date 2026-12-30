@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// SessionSlice is the dedicated systemd user slice for spawned session scopes.
 const SessionSlice = "odea-sessions.slice"
 
 // OutOfServiceCommand (pure): `cmd` wrapped in a transient scope in SessionSlice.

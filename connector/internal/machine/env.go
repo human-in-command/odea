@@ -16,7 +16,6 @@ type EnvBuilder struct {
 	values map[string]string
 }
 
-// NewEnvBuilder: empty.
 func NewEnvBuilder() *EnvBuilder { return &EnvBuilder{values: map[string]string{}} }
 
 // Set: a variable (replaces its value if already set, without moving its
@@ -46,7 +45,6 @@ func (b *EnvBuilder) Filter(base, excludedList []string) {
 	}
 }
 
-// Env: the list of `k=v`, in setting order.
 func (b *EnvBuilder) Env() []string {
 	out := make([]string, len(b.order))
 	for i, k := range b.order {

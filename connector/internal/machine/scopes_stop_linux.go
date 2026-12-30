@@ -16,7 +16,6 @@ const (
 	scopeKillGrace = 10 // steps after SIGKILL (2 s)
 )
 
-// SystemScopes: the scopes of the user's systemd.
 func SystemScopes() Scopes {
 	c := scopeControl{ctl: systemctl, sleep: time.Sleep, ownGroup: func() string {
 		b, _ := os.ReadFile("/proc/self/cgroup")
