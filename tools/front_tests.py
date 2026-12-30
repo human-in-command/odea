@@ -39,7 +39,6 @@ COUNT_KEYS = ("tests", "pass", "fail", "skipped", "todo")
 
 ISOLATED = {
     "tests/front/for-you/": "for-you.ts sets window.matchMedia when it loads and keeps state in for-you-shared.ts.",
-    "tests/front/machines/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
     "tests/front/network/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
     "tests/front/subscriptions/subscription-settings.test.mjs": "subscription-settings.ts keeps its settings block in module state (blockEl), reused by every later test.",
 }

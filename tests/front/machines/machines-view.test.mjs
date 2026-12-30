@@ -1,8 +1,10 @@
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { fileURLToPath } from 'node:url';
 
+const test = (name, body) => nodeTest(name, async (t) => { try { await body(t); } finally { setAppLanguage('fr'); } });
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const V = await import(STATIC + 'js/machines/machines-view-pure.ts');
 const { underRoot } = await import(STATIC + 'js/machines/machines-pure.ts');
@@ -176,7 +178,6 @@ test('filterVisible: from 8, and it does not vanish under the user\'s hands', ()
 
 
 test('a list filter is poll-free: busy() ignores it, the Machines view bounds its own wait', async () => {
-  const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
   setAppLanguage('en');
 
   class FakeNode {
@@ -260,15 +261,8 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
   viewEl.id = 'view-postes';
   viewEl.className = 'on';
 
-  const saved = {
-    document: globalThis.document,
-    window: globalThis.window,
-    Node: globalThis.Node,
-    localStorage: globalThis.localStorage,
-    fetch: globalThis.fetch,
-    addEventListener: globalThis.addEventListener,
-    dispatchEvent: globalThis.dispatchEvent,
-  };
+  const GLOBAL_KEYS = ['document', 'window', 'Node', 'localStorage', 'fetch', 'addEventListener', 'dispatchEvent'];
+  const saved = new Map(GLOBAL_KEYS.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const doc = {
     activeElement: null,
     createElement: (t) => makeEl(t),
@@ -314,9 +308,9 @@ test('a list filter is poll-free: busy() ignores it, the Machines view bounds it
     doc.activeElement = regularInput;
     assert.equal(busy(viewEl), true, 'busy() still blocks on focused regular input');
   } finally {
-    for (const [k, v] of Object.entries(saved)) {
-      if (v === undefined) delete globalThis[k];
-      else globalThis[k] = v;
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
     }
   }
 });

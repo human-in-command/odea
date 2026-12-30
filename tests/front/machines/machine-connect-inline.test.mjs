@@ -1,5 +1,5 @@
 
-import { test, after } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 
 class FakeNode {
@@ -95,7 +95,6 @@ class FakeDocument extends FakeNode {
 
 const GLOBALS = ['Node', 'document', 'navigator', 'fetch', 'localStorage', 'window',
   'dispatchEvent', 'CustomEvent', 'location', 'setInterval', 'clearInterval'];
-const savedGlobals = new Map(GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
 const realDateNow = Date.now;
 
 const intervals = new Map();
@@ -121,30 +120,30 @@ function installGlobal(name, value) {
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 }
 
-installGlobal('Node', FakeNode);
-installGlobal('document', new FakeDocument());
-installGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' });
-installGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} });
-installGlobal('window', globalThis);
-installGlobal('dispatchEvent', () => true);
-installGlobal('CustomEvent', class CustomEvent {
-  constructor(type, opts) { this.type = type; Object.assign(this, opts || {}); }
-});
-installGlobal('location', { origin: 'http://odea.test', pathname: '/', search: '', hash: '' });
-installGlobal('fetch', (path, query) => fetchHandler(path, query));
-installGlobal('setInterval', (fn, ms) => { const id = nextInterval++; intervals.set(id, { fn, ms }); return id; });
-installGlobal('clearInterval', (id) => { intervals.delete(id); });
-Date.now = () => clock;
+function installWorld() {
+  installGlobal('Node', FakeNode);
+  installGlobal('document', new FakeDocument());
+  installGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' });
+  installGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} });
+  installGlobal('window', globalThis);
+  installGlobal('dispatchEvent', () => true);
+  installGlobal('CustomEvent', class CustomEvent {
+    constructor(type, opts) { this.type = type; Object.assign(this, opts || {}); }
+  });
+  installGlobal('location', { origin: 'http://odea.test', pathname: '/', search: '', hash: '' });
+  installGlobal('fetch', (path, query) => fetchHandler(path, query));
+  installGlobal('setInterval', (fn, ms) => { const id = nextInterval++; intervals.set(id, { fn, ms }); return id; });
+  installGlobal('clearInterval', (id) => { intervals.delete(id); });
+  Date.now = () => clock;
+}
 
-const MC = await import('../../../web/js/machines/machine-connect.ts');
-
-after(() => {
+function restoreWorld(saved) {
   Date.now = realDateNow;
-  for (const [name, descriptor] of savedGlobals) {
+  for (const [name, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else delete globalThis[name];
   }
-});
+}
 
 let shown = null;
 
@@ -179,13 +178,27 @@ function tickOnce() {
 }
 
 function reset() {
-  MC.stopConnect();
+  if (MC) MC.stopConnect();
   document.body.replaceChildren();
   shown = null;
   intervals.clear();
   installAnswer = null;
   clock = 1_700_000_000_000;
 }
+
+let MC = null;
+
+const test = (name, body) => nodeTest(name, async (t) => {
+  const saved = new Map(GLOBALS.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  installWorld();
+  try {
+    MC = await import('../../../web/js/machines/machine-connect.ts');
+    await body(t);
+  } finally {
+    if (MC) MC.stopConnect();
+    restoreWorld(saved);
+  }
+});
 
 const CODE = { commands: { unix: 'INSTALL-LINE-XYZ', windows: 'WIN-LINE' }, expires_in: 600 };
 

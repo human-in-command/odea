@@ -172,10 +172,14 @@ test('classifyCapability carries the notice code the server sent and leaves the 
 test('promptCacheLine: the lifetimes a tool can ask for, else unknown', async () => {
   const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
   setAppLanguage('en');
-  const source = 'https://example.com/cache';
-  assert.deepEqual(T.promptCacheLine({ choices: ['5m', '1h'], source }),
-    { text: 'Prompt cache: the tool can ask for 5 min / 1 h.', source });
-  for (const cache of [undefined, null, {}]) {
-    assert.deepEqual(T.promptCacheLine(cache), { text: 'Prompt cache: unknown.', source: null });
+  try {
+    const source = 'https://example.com/cache';
+    assert.deepEqual(T.promptCacheLine({ choices: ['5m', '1h'], source }),
+      { text: 'Prompt cache: the tool can ask for 5 min / 1 h.', source });
+    for (const cache of [undefined, null, {}]) {
+      assert.deepEqual(T.promptCacheLine(cache), { text: 'Prompt cache: unknown.', source: null });
+    }
+  } finally {
+    setAppLanguage('fr');
   }
 });

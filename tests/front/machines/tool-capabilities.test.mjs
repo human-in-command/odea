@@ -72,12 +72,8 @@ function makeFakeDom() {
 
 async function withFakeDom(fn) {
   const dom = makeFakeDom();
-  const saved = {
-    document: globalThis.document,
-    window: globalThis.window,
-    Node: globalThis.Node,
-    localStorage: globalThis.localStorage,
-  };
+  const GLOBAL_KEYS = ['document', 'window', 'Node', 'localStorage'];
+  const saved = new Map(GLOBAL_KEYS.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = dom.document;
   globalThis.window = dom.window;
   globalThis.Node = dom.FakeNode;
@@ -85,9 +81,9 @@ async function withFakeDom(fn) {
   try {
     return await fn(dom);
   } finally {
-    for (const [k, v] of Object.entries(saved)) {
-      if (v === undefined) delete globalThis[k];
-      else globalThis[k] = v;
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
     }
   }
 }
@@ -197,43 +193,47 @@ test('reconcileCapFilters preserves valid selections across refreshes and resets
 test('toolSheet and toolComparison render zero SVGs, poll-free search, and What-it-does before Limits', async () => {
   const { setAppLanguage, tp } = await import(STATIC + 'js/i18n/i18n-pure.ts');
   setAppLanguage('en');
+  try {
 
-  const walk = (node, pred, out = []) => {
-    if (!node || node.nodeType !== 1) return out;
-    if (pred(node)) out.push(node);
-    for (const ch of node.children) walk(ch, pred, out);
-    return out;
-  };
+    const walk = (node, pred, out = []) => {
+      if (!node || node.nodeType !== 1) return out;
+      if (pred(node)) out.push(node);
+      for (const ch of node.children) walk(ch, pred, out);
+      return out;
+    };
 
-  await withFakeDom(async (dom) => {
-    const { toolSheet, toolComparison } = await import(STATIC + 'js/machines/tool-sheet.ts');
-    const columns = [{ id: 1, name: 'alpha', health: 'live', host: alpha }];
-    const tools = [
-      { tool: 'codex', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },
-      { tool: 'claude-code', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },
-    ];
-    const m = { columns, machines: [alpha], tools, accountsById: new Map() };
+    await withFakeDom(async (dom) => {
+      const { toolSheet, toolComparison } = await import(STATIC + 'js/machines/tool-sheet.ts');
+      const columns = [{ id: 1, name: 'alpha', health: 'live', host: alpha }];
+      const tools = [
+        { tool: 'codex', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },
+        { tool: 'claude-code', deprecated: false, cells: new Map([[1, { state: 'on', version: '1.0' }]]) },
+      ];
+      const m = { columns, machines: [alpha], tools, accountsById: new Map() };
 
-    const sheet = toolSheet('codex', m, { phone: false, toolSwitch: () => {}, msg: dom.document.createElement('div') });
-    assert.equal(walk(sheet, (n) => n.tagName === 'SVG').length, 0, 'zero decorative SVGs or spheres on toolSheet');
+      const sheet = toolSheet('codex', m, { phone: false, toolSwitch: () => {}, msg: dom.document.createElement('div') });
+      assert.equal(walk(sheet, (n) => n.tagName === 'SVG').length, 0, 'zero decorative SVGs or spheres on toolSheet');
 
-    const headings = walk(sheet, (n) => n.tagName === 'H2').map((n) => n.textContent);
-    const iSkills = headings.indexOf(tp('machines.sheet_what_it_does'));
-    const iLimits = headings.indexOf(tp('machines.sheet_limits'));
-    const iUnseen = headings.indexOf(tp('machines.unseen'));
-    assert.ok(iSkills >= 0 && iLimits > iSkills && iUnseen > iLimits,
-      `What it does (${iSkills}) < Limits (${iLimits}) < Not seen yet (${iUnseen})`);
+      const headings = walk(sheet, (n) => n.tagName === 'H2').map((n) => n.textContent);
+      const iSkills = headings.indexOf(tp('machines.sheet_what_it_does'));
+      const iLimits = headings.indexOf(tp('machines.sheet_limits'));
+      const iUnseen = headings.indexOf(tp('machines.unseen'));
+      assert.ok(iSkills >= 0 && iLimits > iSkills && iUnseen > iLimits,
+        `What it does (${iSkills}) < Limits (${iLimits}) < Not seen yet (${iUnseen})`);
 
-    const cmp = toolComparison(m, {
-      phone: false,
-      lit: null,
-      redraw: () => {},
-      toolCell: () => dom.document.createElement('td'),
-      message: () => dom.document.createElement('div'),
+      const cmp = toolComparison(m, {
+        phone: false,
+        lit: null,
+        redraw: () => {},
+        toolCell: () => dom.document.createElement('td'),
+        message: () => dom.document.createElement('div'),
+      });
+      assert.equal(walk(cmp, (n) => n.tagName === 'SVG').length, 0, 'zero decorative SVGs on toolComparison');
+      const capSearch = walk(cmp, (n) => n.tagName === 'INPUT' && n.dataset.key === 'filter|capabilities');
+      assert.equal(capSearch.length, 1, 'capability search input rendered');
+      assert.equal(capSearch[0].hasAttribute('data-poll-free'), true, 'capability search is poll-free');
     });
-    assert.equal(walk(cmp, (n) => n.tagName === 'SVG').length, 0, 'zero decorative SVGs on toolComparison');
-    const capSearch = walk(cmp, (n) => n.tagName === 'INPUT' && n.dataset.key === 'filter|capabilities');
-    assert.equal(capSearch.length, 1, 'capability search input rendered');
-    assert.equal(capSearch[0].hasAttribute('data-poll-free'), true, 'capability search is poll-free');
-  });
+  } finally {
+    setAppLanguage('fr');
+  }
 });

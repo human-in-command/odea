@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { isLocalAccount, shownAccounts } from '../../../web/js/machines/machines-pure.ts';
@@ -9,7 +9,10 @@ import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 
-beforeEach(() => setAppLanguage('en'));
+const test = (name, body) => nodeTest(name, async (t) => {
+  setAppLanguage('en');
+  try { await body(t); } finally { setAppLanguage('fr'); }
+});
 
 test('isLocalAccount and shownAccounts keep local provider accounts visible', () => {
   const local = { id: 1, provider: 'local-llm', type: 'local', billing_tier: 'local', filling_known: false, machines: [], quotas: [] };
@@ -106,16 +109,8 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
   const calls = [];
   let failNext = false;
 
-  const saved = {
-    document: globalThis.document,
-    window: globalThis.window,
-    Node: globalThis.Node,
-    localStorage: globalThis.localStorage,
-    fetch: globalThis.fetch,
-    addEventListener: globalThis.addEventListener,
-    dispatchEvent: globalThis.dispatchEvent,
-    getComputedStyle: globalThis.getComputedStyle,
-  };
+  const GLOBAL_KEYS = ['document', 'window', 'Node', 'localStorage', 'fetch', 'addEventListener', 'dispatchEvent', 'getComputedStyle'];
+  const saved = new Map(GLOBAL_KEYS.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = {
     documentElement: makeEl('html'),
     createElement: (t) => makeEl(t),
@@ -192,9 +187,9 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     assert.match(rows[0].attrs.title || '', /Claude Code · Claude/);
     await new Promise((r) => setTimeout(r, 20));
   } finally {
-    for (const [k, v] of Object.entries(saved)) {
-      if (v === undefined) delete globalThis[k];
-      else globalThis[k] = v;
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
     }
   }
 });

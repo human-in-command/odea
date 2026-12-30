@@ -70,12 +70,8 @@ function makeFakeDom() {
 
 async function withFakeDom(fn) {
   const dom = makeFakeDom();
-  const saved = {
-    document: globalThis.document,
-    window: globalThis.window,
-    Node: globalThis.Node,
-    localStorage: globalThis.localStorage,
-  };
+  const GLOBAL_KEYS = ['document', 'window', 'Node', 'localStorage'];
+  const saved = new Map(GLOBAL_KEYS.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   globalThis.document = dom.document;
   globalThis.window = dom.window;
   globalThis.Node = dom.FakeNode;
@@ -83,9 +79,9 @@ async function withFakeDom(fn) {
   try {
     return await fn();
   } finally {
-    for (const [k, v] of Object.entries(saved)) {
-      if (v === undefined) delete globalThis[k];
-      else globalThis[k] = v;
+    for (const [k, d] of saved) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
     }
   }
 }
@@ -275,29 +271,33 @@ test('tool accounts never appear in PENDING_KINDS and accountsLines never offers
   assert.equal(V.PENDING_KINDS.includes('tool_account'), false);
   const { setAppLanguage } = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.ts', import.meta.url)));
   setAppLanguage('en');
+  try {
 
-  const collectButtons = (node, out = []) => {
-    if (!node || node.nodeType !== 1) return out;
-    if (node.tagName === 'BUTTON') out.push(node);
-    for (const ch of node.children) collectButtons(ch, out);
-    return out;
-  };
+    const collectButtons = (node, out = []) => {
+      if (!node || node.nodeType !== 1) return out;
+      if (node.tagName === 'BUTTON') out.push(node);
+      for (const ch of node.children) collectButtons(ch, out);
+      return out;
+    };
 
-  await withFakeDom(async () => {
-    const { accountsLines } = await import(fileURLToPath(new URL('../../../web/js/machines/machines-inventory.ts', import.meta.url)));
-    const machine = { id: 1, machine: 'alpha', mine: true, connector: { alive: true } };
-    const lines = accountsLines(machine, [
-      { id: 7, provider_label: 'Anthropic', label: 'pro', stable_identifier: true, machines: [{ machine: 'alpha', state: 'detected' }] },
-      { id: 8, provider_label: 'OpenAI', label: 'team', stable_identifier: true, machines: [{ machine: 'alpha', state: 'excluded' }] },
-    ]);
-    assert.equal(lines.length, 2);
+    await withFakeDom(async () => {
+      const { accountsLines } = await import(fileURLToPath(new URL('../../../web/js/machines/machines-inventory.ts', import.meta.url)));
+      const machine = { id: 1, machine: 'alpha', mine: true, connector: { alive: true } };
+      const lines = accountsLines(machine, [
+        { id: 7, provider_label: 'Anthropic', label: 'pro', stable_identifier: true, machines: [{ machine: 'alpha', state: 'detected' }] },
+        { id: 8, provider_label: 'OpenAI', label: 'team', stable_identifier: true, machines: [{ machine: 'alpha', state: 'excluded' }] },
+      ]);
+      assert.equal(lines.length, 2);
 
-    const activeButtons = collectButtons(lines[0]);
-    assert.deepEqual(activeButtons.map((b) => b.dataset.etat), ['excluded']);
-    assert.equal(activeButtons.some((b) => /confirm/i.test(b.textContent)), false);
+      const activeButtons = collectButtons(lines[0]);
+      assert.deepEqual(activeButtons.map((b) => b.dataset.etat), ['excluded']);
+      assert.equal(activeButtons.some((b) => /confirm/i.test(b.textContent)), false);
 
-    const excludedButtons = collectButtons(lines[1]);
-    assert.deepEqual(excludedButtons.map((b) => b.dataset.etat), ['confirmed']);
-    assert.match(excludedButtons[0].textContent, /restore/i);
-  });
+      const excludedButtons = collectButtons(lines[1]);
+      assert.deepEqual(excludedButtons.map((b) => b.dataset.etat), ['confirmed']);
+      assert.match(excludedButtons[0].textContent, /restore/i);
+    });
+  } finally {
+    setAppLanguage('fr');
+  }
 });
