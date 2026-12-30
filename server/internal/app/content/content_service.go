@@ -67,6 +67,7 @@ type Stores struct {
 	RemarkResolves     contentports.RemarkResolveRepository
 	Secrets            contentports.SecretRepository
 	HumanSecrets       contentports.HumanSecretRepository
+	SecretShares       contentports.SecretShareRepository
 	Support            contentports.SupportRepository
 	Warnings           contentports.WarningRepository
 	UIDocActions       contentports.UIDocumentActionsRepository

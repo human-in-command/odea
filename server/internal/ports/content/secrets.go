@@ -11,8 +11,12 @@ import (
 type SecretRepository interface {
 	CreateSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope, recipientSessionIDs []int64) (domain.SecretRecord, error)
 	GetSecretForRecipient(ctx context.Context, threadID, secretID, sessionID int64) (domain.SecretRecord, domain.SecretEnvelope, *time.Time, error)
-	MarkSecretReceived(ctx context.Context, secretID, sessionID int64, now time.Time) (bool, error)
+	MarkSecretReceived(ctx context.Context, secretID, sessionID int64, now time.Time) (domain.SecretReceipt, error)
 	EraseSecret(ctx context.Context, secretID int64, reason string, now time.Time) error
+}
+
+type SecretShareRepository interface {
+	GetSecretShareParty(ctx context.Context, threadID, sessionID int64) (domain.SecretShareParty, error)
 }
 
 // HumanSecretRepository persists AEAD-encrypted secrets addressed to human operators.

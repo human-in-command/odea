@@ -30,7 +30,7 @@ func TestWave3Lot3A_SecretDeliveryAndAfterAckErasure(t *testing.T) {
 
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", tid), map[string]any{
 		"secret": w3Secret, "note": "ci token", "recipient_session_ids": []int64{bSID, cSID},
-	}, h.SessionHeaders(aCode))
+	}, h.OpHeaders)
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		t.Fatalf("entrust status=%d body=%s", resp.StatusCode, string(raw))
 	}
@@ -120,7 +120,7 @@ func TestWave3Lot3A_SecretReadTooLateSaysErased(t *testing.T) {
 	tid := h.OpenThread(t, "Late secret", 0, "late-author@workstation#"+aCode, "late-b@workstation#"+bCode)
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/secrets", tid), map[string]any{
 		"secret": w3Secret, "recipient_session_ids": []int64{bSID},
-	}, h.SessionHeaders(aCode))
+	}, h.OpHeaders)
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
 		t.Fatalf("entrust status=%d body=%s", resp.StatusCode, string(raw))
 	}

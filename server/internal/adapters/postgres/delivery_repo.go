@@ -420,10 +420,12 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 		idx[items[i].MessageID] = i
 	}
 	rows, err := q.Query(ctx, `
-		SELECT s.message_id, s.thread_id, s.id, s.note, s.content_key_id, p.ciphertext, p.nonce, p.key_id
+		SELECT s.message_id, s.thread_id, s.id, s.note, s.content_key_id, p.ciphertext, p.nonce, p.key_id,
+		       a.agent_type <> 'human', s.erased_at IS NOT NULL, s.expires_at
 		FROM secrets s
+		JOIN agents a ON a.id = s.entrusted_by
 		JOIN secret_recipients sr ON sr.secret_id = s.id AND sr.session_id = $2
-		LEFT JOIN secret_plaintexts p ON p.secret_id = s.id AND s.erased_at IS NULL
+		LEFT JOIN secret_plaintexts p ON p.secret_id = s.id AND s.erased_at IS NULL AND a.agent_type = 'human'
 		WHERE s.message_id = ANY($1) AND NOT s.for_human
 	`, ids, sessionID)
 	if err != nil {
@@ -440,7 +442,7 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 			nonce     []byte
 			keyID     *string
 		)
-		if err := rows.Scan(&msgID, &threadID, &ds.SecretID, &ds.Note, &noteKeyID, &cipher, &nonce, &keyID); err != nil {
+		if err := rows.Scan(&msgID, &threadID, &ds.SecretID, &ds.Note, &noteKeyID, &cipher, &nonce, &keyID, &ds.FromSession, &ds.Erased, &ds.ExpiresAt); err != nil {
 			return fmt.Errorf("scan delivery secret: %w", err)
 		}
 		if ds.Note, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", threadID), noteKeyID, ds.Note); err != nil {
@@ -474,6 +476,7 @@ func (r *OrchestrationRepo) MarkSecretsReceivedUpTo(ctx context.Context, session
 			  AND sr.session_id = $1
 			  AND sr.received_at IS NULL
 			  AND NOT s.for_human
+			  AND EXISTS (SELECT 1 FROM agents a WHERE a.id = s.entrusted_by AND a.agent_type = 'human')
 			  AND s.message_id <= $2
 			RETURNING sr.secret_id
 		),
