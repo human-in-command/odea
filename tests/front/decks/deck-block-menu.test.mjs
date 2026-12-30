@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import { blockMenuActions } from '../../../web/js/decks/decks-pure.ts';
 import { installFakeDom } from './fake-dom.mjs';
+
+afterEach(async () => { const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts'); setAppLanguage('fr'); });
 
 test('blockMenuActions computes 0, 1 (full-screen or history), or 2 actions without edit/move', () => {
   assert.deepEqual(blockMenuActions(null), []);
