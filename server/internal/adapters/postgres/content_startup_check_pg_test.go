@@ -376,11 +376,12 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 		{
 			name: "block_remarks",
 			setup: func(t *testing.T) func() {
-				sealed := sealText(domain.ThreadContentScope("block_remarks", "body", threadID), "Remark body")
+				sealedBody := sealText(domain.ThreadContentScope("block_remarks", "body", threadID), "Remark body")
+				sealedAnchor := sealJSON(domain.ThreadContentScope("block_remarks", "anchor", threadID), `{"quote":"line 1"}`)
 				id := pgSeedOne(t, ctx, pool, `
 					INSERT INTO block_remarks (block_id, deck_id, thread_id, round, body, by_agent, anchor, content_key_id)
-					VALUES ($1, $2, $3, 1, $4, $5, 'line 1', $6) RETURNING id
-				`, blockID, deckID, threadID, sealed.Value, agentID, sealed.KeyID)
+					VALUES ($1, $2, $3, 1, $4, $5, $6, $7) RETURNING id
+				`, blockID, deckID, threadID, sealedBody.Value, agentID, []byte(sealedAnchor.Value), sealedBody.KeyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM block_remarks WHERE id = $1`, id) }
 			},
 		},
