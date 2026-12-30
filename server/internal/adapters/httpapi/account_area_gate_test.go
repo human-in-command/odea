@@ -20,8 +20,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// routesWithoutSignIn answer before any account is known: the gate does not
-// apply to them.
 var routesWithoutSignIn = []string{
 	"GET /api/v3/capabilities.md",
 	"GET /api/v3/health",
@@ -48,8 +46,6 @@ var routesWithoutSignIn = []string{
 
 var pathVariable = regexp.MustCompile(`\{[^}]+\}`)
 
-// gatedStubRouter puts every registered route behind the real authentication
-// and the real gate, with a handler that only answers 204.
 func gatedStubRouter(patterns []string, kinds map[string]domain.AccountKind) http.Handler {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC))
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -74,7 +70,7 @@ func gatedStubRouter(patterns []string, kinds map[string]domain.AccountKind) htt
 	return authenticate(authSvc, logger)(http.HandlerFunc(rt.serveMuxWithJSONErrors))
 }
 
-func callPattern(h http.Handler, pattern, cookie string) *httptest.ResponseRecorder {
+func callPattern(router http.Handler, pattern, cookie string) *httptest.ResponseRecorder {
 	method, path, _ := strings.Cut(pattern, " ")
 	req := httptest.NewRequest(method, pathVariable.ReplaceAllString(path, "1"), nil)
 	if cookie != "" {
@@ -82,7 +78,7 @@ func callPattern(h http.Handler, pattern, cookie string) *httptest.ResponseRecor
 		req.Header.Set("X-Odea-Interface", "1")
 	}
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, req)
+	router.ServeHTTP(rec, req)
 	return rec
 }
 
@@ -107,26 +103,26 @@ func registeredPatterns(t *testing.T) []string {
 func TestAdministrationAccountOpensOnlyTheListedRoutes(t *testing.T) {
 	t.Parallel()
 	patterns := registeredPatterns(t)
-	h := gatedStubRouter(patterns, map[string]domain.AccountKind{
+	router := gatedStubRouter(patterns, map[string]domain.AccountKind{
 		"administration-cookie": domain.AccountKindAdministration,
 		"person-cookie":         domain.AccountKindPerson,
 	})
 	for _, pattern := range patterns {
-		// The router answers this one ahead of authentication.
-		if pattern == "GET /api/v3/onboarding" {
+		answeredAheadOfAuthentication := pattern == "GET /api/v3/onboarding"
+		if answeredAheadOfAuthentication {
 			continue
 		}
-		public := callPattern(h, pattern, "").Code == http.StatusNoContent
+		public := callPattern(router, pattern, "").Code == http.StatusNoContent
 		if public != slices.Contains(routesWithoutSignIn, pattern) {
 			t.Errorf("%s: answers without sign-in = %v, want %v", pattern, public, !public)
 		}
 		if public {
 			continue
 		}
-		if rec := callPattern(h, pattern, "person-cookie"); rec.Code != http.StatusNoContent {
+		if rec := callPattern(router, pattern, "person-cookie"); rec.Code != http.StatusNoContent {
 			t.Errorf("%s: a person gets %d %s", pattern, rec.Code, rec.Body)
 		}
-		rec := callPattern(h, pattern, "administration-cookie")
+		rec := callPattern(router, pattern, "administration-cookie")
 		if _, listed := accountAreaByRoute[pattern]; listed {
 			if rec.Code != http.StatusNoContent {
 				t.Errorf("%s: listed, but an administration account gets %d %s", pattern, rec.Code, rec.Body)

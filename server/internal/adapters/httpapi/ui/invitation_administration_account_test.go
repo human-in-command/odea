@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The route is public, so the route gate does not see the account signed in.
 func TestAdministrationAccountCannotAcceptAnInvitationForItself(t *testing.T) {
 	t.Parallel()
 	h := NewHandler(Deps{

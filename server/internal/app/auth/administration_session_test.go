@@ -36,15 +36,15 @@ func TestAdministrationSessionLastsTwelveHours(t *testing.T) {
 	start := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
 	_, base := newCodeTestService(t)
 	repo := administrationLoginRepo{base}
-	at := func(now time.Time) *Service {
+	serviceAt := func(now time.Time) *Service {
 		return NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, CodeChange: repo}, passkeyFakeClock{now: now})
 	}
 
-	byCode, err := at(start).Login(ctx, LoginInput{Login: "admin-a", Code: codeTestCurrent, RemoteIP: codeTestIP})
+	byCode, err := serviceAt(start).Login(ctx, LoginInput{Login: "admin-a", Code: codeTestCurrent, RemoteIP: codeTestIP})
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
-	byPasskey, err := at(start).IssueUISession(ctx, administrationUser(), codeTestIP, "", "passkey")
+	byPasskey, err := serviceAt(start).IssueUISession(ctx, administrationUser(), codeTestIP, "", "passkey")
 	if err != nil {
 		t.Fatalf("issue session: %v", err)
 	}
@@ -53,14 +53,30 @@ func TestAdministrationSessionLastsTwelveHours(t *testing.T) {
 			t.Errorf("%s: expires at %v, want %v", method, res.ExpiresAt, want)
 		}
 		creds := authports.NewAuthCredentials("", "", "", res.CookieToken, true, "", codeTestIP, "")
-		actor, err := at(start.Add(12*time.Hour-time.Second)).ResolveActor(ctx, creds)
+		actor, err := serviceAt(start.Add(12*time.Hour-time.Second)).ResolveActor(ctx, creds)
 		if err != nil || actor.AccountKind != domain.AccountKindAdministration {
 			t.Errorf("%s: before the end: kind %q, %v", method, actor.AccountKind, err)
 		}
-		_, err = at(start.Add(12*time.Hour)).ResolveActor(ctx, creds)
+		_, err = serviceAt(start.Add(12*time.Hour)).ResolveActor(ctx, creds)
 		var refusal *domain.Refusal
 		if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeExpiredToken {
 			t.Errorf("%s: after 12 hours: %v, want %s", method, err, apiv3.CodeExpiredToken)
 		}
+	}
+}
+
+type administrationMachines struct{ presentationMachines }
+
+func (administrationMachines) GetMachineByTokenHash(context.Context, string) (domain.Machine, domain.MachineToken, domain.User, error) {
+	return domain.Machine{ID: 3, Name: "workstation"}, domain.MachineToken{ID: 4}, administrationUser(), nil
+}
+
+func TestMachineTokenOfAnAdministrationAccountIsRefused(t *testing.T) {
+	t.Parallel()
+	svc := NewService(nil, Stores{Machines: administrationMachines{}}, passkeyFakeClock{now: time.Unix(1_700_000_000, 0)})
+	_, err := callAs(svc, "", "")
+	var refusal *domain.Refusal
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeAdministrationAccount {
+		t.Fatalf("err = %v, want %s", err, apiv3.CodeAdministrationAccount)
 	}
 }

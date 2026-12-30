@@ -10,6 +10,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 type stubUIMachinesRepo struct {
@@ -93,5 +94,18 @@ func TestUIMachinesAndSessions(t *testing.T) {
 	}
 	if id, handle, err := svc.EnsureHumanAgent(context.Background(), alice); err != nil || id != 7 || handle != "alice@agora" {
 		t.Fatalf("EnsureHumanAgent: id=%d handle=%q err=%v", id, handle, err)
+	}
+}
+
+func TestAdministrationAccountCreatesNoInstallationCode(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	repo := &stubUIMachinesRepo{}
+	svc := NewService(Stores{Machines: repo}, ports.NewFakeClock(now), "test")
+	administrator := domain.Actor{Kind: domain.ActorOperator, UserID: 3, UserLogin: "admin-a", PlatformAdmin: true, AccountKind: domain.AccountKindAdministration}
+	err := svc.CreateInstallationCode(context.Background(), administrator, "hash", nil, now, now.Add(time.Minute))
+	var refusal *domain.Refusal
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeAdministrationAccount || repo.createdBy != "" {
+		t.Fatalf("err = %v, code stored by %q", err, repo.createdBy)
 	}
 }

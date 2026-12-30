@@ -20,7 +20,6 @@ func (l loginLookup) GetUserByLogin(context.Context, string) (domain.User, error
 	return l.user, l.err
 }
 
-// Invitations and questions both find their recipient through resolveTarget.
 func TestAdministrationAccountIsAnUnknownRecipient(t *testing.T) {
 	t.Parallel()
 	repo := newStubEntryReceiptRepo(domain.Thread{ID: 100})

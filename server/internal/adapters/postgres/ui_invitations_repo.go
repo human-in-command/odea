@@ -158,7 +158,7 @@ func (r *UIRepo) applyInvitedAccount(
 		return uiports.ErrAlreadyOrganizationMember
 	}
 	var login, displayName, email string
-	if err := r.q(ctx).QueryRow(ctx, `SELECT login, display_name, email FROM users WHERE id = $1`, p.CurrentUserID).Scan(&login, &displayName, &email); err != nil {
+	if err := r.q(ctx).QueryRow(ctx, `SELECT login, display_name, COALESCE(email, '') FROM users WHERE id = $1`, p.CurrentUserID).Scan(&login, &displayName, &email); err != nil {
 		return fmt.Errorf("load current user: %w", err)
 	}
 	out.UserID = p.CurrentUserID

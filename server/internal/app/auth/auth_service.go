@@ -314,6 +314,9 @@ func (s *Service) resolveMachineActor(ctx context.Context, creds authports.AuthC
 			"Contact a platform administrator.",
 		)
 	}
+	if refusal := owner.Kind.AreaRefusal(domain.AccountAreaWork); refusal != nil {
+		return domain.Actor{}, refusal
+	}
 
 	// Best-effort usage touch; failure should not block the request.
 	_ = s.stores.Machines.TouchMachineToken(ctx, tok.ID, creds.RemoteIP, now)
@@ -323,6 +326,7 @@ func (s *Service) resolveMachineActor(ctx context.Context, creds authports.AuthC
 		UserID:             owner.ID,
 		UserLogin:          owner.Login,
 		PlatformAdmin:      false,
+		AccountKind:        owner.Kind,
 		MachineID:          machine.ID,
 		MachineName:        machine.Name,
 		MachineIsInterface: machine.IsInterface,

@@ -7,10 +7,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// accountAreaByRoute names the routes outside the work area. A route absent from
-// it is work, so a new route is closed to administration accounts until it is
-// added here. The /admin/ routes that act on the caller's own machines, threads
-// and presets are work too.
+// An /admin/ route absent from this list acts on the caller's own work (ADR 0004).
 var accountAreaByRoute = map[string]domain.AccountArea{
 	"GET /api/v3/admin/overview":             domain.AccountAreaAdministration,
 	"GET /api/v3/admin/machines":             domain.AccountAreaAdministration,
@@ -54,13 +51,11 @@ func accountAreaOf(pattern string) domain.AccountArea {
 	return domain.AccountAreaWork
 }
 
-// serveOpenRoute serves the matched route, unless its area is closed to the
-// account signed in.
-func (rt *Router) serveOpenRoute(w http.ResponseWriter, r *http.Request, pattern string) {
-	actor, _ := httpx.ActorFromContext(r.Context())
+func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Request, pattern string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
 	if refusal := actor.AccountKind.AreaRefusal(accountAreaOf(pattern)); refusal != nil {
-		httpx.WriteError(w, r, rt.deps.Logger, refusal)
+		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
 		return
 	}
-	rt.mux.ServeHTTP(w, r)
+	rt.mux.ServeHTTP(writer, request)
 }

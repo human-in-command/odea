@@ -1,6 +1,5 @@
 package domain
 
-// AccountArea is a part of Odea that an account opens or not.
 type AccountArea string
 
 const (

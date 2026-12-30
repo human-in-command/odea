@@ -160,7 +160,7 @@ type User struct {
 	ID            int64
 	Login         string
 	DisplayName   string
-	Email         string // empty only for an administration account
+	Email         string
 	PlatformAdmin bool
 	Kind          AccountKind
 	State         string
