@@ -15,19 +15,21 @@ type FileDocumentsInput struct {
 	Decks []FilingDeck
 	Named *int
 
-	LookupActor      func(ctx context.Context, actor domain.Actor) (agentID int64, sessionID *int64, name string, err error)
-	LoadThread       func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
-	BuildExitMessage func(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
-	PublishMessage   func(ctx context.Context, threadID, messageID int64)
-	WakeHibernated   func(ctx context.Context, threadID int64)
+	LookupActor        func(ctx context.Context, actor domain.Actor) (agentID int64, sessionID *int64, name string, err error)
+	LoadThread         func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
+	BuildExitMessage   func(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
+	PublishMessage     func(ctx context.Context, threadID, messageID int64)
+	WakeHibernated     func(ctx context.Context, threadID int64)
+	WakeHibernatedLine func(ctx context.Context, threadID, sessionID int64)
 }
 
 type filingExit struct {
-	thread  domain.ThreadSummary
-	deck    domain.Deck
-	remarks []domain.BlockRemark
-	silent  bool
-	unsaid  bool
+	thread   domain.ThreadSummary
+	deck     domain.Deck
+	remarks  []domain.BlockRemark
+	silent   bool
+	unsaid   bool
+	audience domain.FeedbackAudience
 }
 
 type filingAuthor struct {
@@ -77,7 +79,7 @@ func (s *Service) filingExits(ctx context.Context, input FileDocumentsInput) (fi
 	}
 	humanIDs := s.LoadOperatorHumanAgentIDs(ctx, input.Actor.UserID, agentID)
 	for _, candidate := range eligible {
-		exit, found, err := s.filingExit(ctx, input, candidate, humanIDs)
+		exit, found, err := s.filingExit(ctx, input, candidate, agentID, humanIDs)
 		if err != nil {
 			return filingAuthor{}, nil, err
 		}
@@ -88,7 +90,7 @@ func (s *Service) filingExits(ctx context.Context, input FileDocumentsInput) (fi
 	return filingAuthor{agentID: agentID, name: name}, exits, nil
 }
 
-func (s *Service) filingExit(ctx context.Context, input FileDocumentsInput, candidate FilingDeck, humanIDs []int64) (filingExit, bool, error) {
+func (s *Service) filingExit(ctx context.Context, input FileDocumentsInput, candidate FilingDeck, agentID int64, humanIDs []int64) (filingExit, bool, error) {
 	thread, err := input.LoadThread(ctx, input.Actor, candidate.ThreadID, true)
 	if err != nil {
 		if nothingToRead(err) {
@@ -111,13 +113,19 @@ func (s *Service) filingExit(ctx context.Context, input FileDocumentsInput, cand
 	if err != nil {
 		return filingExit{}, false, err
 	}
-	return filingExit{
+	out := filingExit{
 		thread:  thread,
 		deck:    deck,
 		remarks: remarks,
 		silent:  !tells,
 		unsaid:  tells && len(remarks) == 0 && len(deck.Corrections) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0),
-	}, true, nil
+	}
+	if !out.silent && !out.unsaid {
+		if out.audience, err = s.feedbackAudience(ctx, input.Actor, candidate.ThreadID, agentID, deck, remarks); err != nil {
+			return filingExit{}, false, err
+		}
+	}
+	return out, true, nil
 }
 
 func filingItem(candidate FilingDeck, exits map[int64]filingExit, author filingAuthor, input FileDocumentsInput) (UIFileDocumentItem, error) {
@@ -144,6 +152,7 @@ func filingItem(candidate FilingDeck, exits map[int64]filingExit, author filingA
 	if !emit {
 		return item, nil
 	}
+	event.Recipients = exit.audience.Recipients
 	_, raw, err := domain.EncodeEventFields(event)
 	if err != nil {
 		return item, fmt.Errorf("encode review exit event: %w", err)
@@ -161,20 +170,19 @@ func filingItem(candidate FilingDeck, exits map[int64]filingExit, author filingA
 func (s *Service) tellFiledDecks(ctx context.Context, input FileDocumentsInput, notifications []UIFileDocumentNotification, exits map[int64]filingExit) []string {
 	woken := make([]string, 0)
 	for _, n := range notifications {
+		var audience domain.FeedbackAudience
+		var filed *domain.Deck
+		if exit, ok := exits[n.DeckID]; ok {
+			filed, audience = &exit.deck, exit.audience
+		}
 		if n.MsgID > 0 {
 			if input.PublishMessage != nil {
 				input.PublishMessage(ctx, n.ThreadID, n.MsgID)
 			}
 			// Only a posted exit message wakes a hibernated session: a silent filing lets it sleep.
-			if input.WakeHibernated != nil {
-				input.WakeHibernated(ctx, n.ThreadID)
-			}
+			wakeFeedbackAudience(ctx, n.ThreadID, audience, input.WakeHibernated, input.WakeHibernatedLine)
 		}
-		var filed *domain.Deck
-		if exit, ok := exits[n.DeckID]; ok {
-			filed = &exit.deck
-		}
-		if names, err := s.WarnDeckEnd(ctx, input.Actor, n.ThreadID, n.DeckID, filed); err == nil {
+		if names, err := s.WarnDeckEnd(ctx, input.Actor, n.ThreadID, n.DeckID, filed, audience); err == nil {
 			woken = append(woken, names...)
 		}
 	}

@@ -5455,6 +5455,13 @@ export interface AuthTechnicalTelemetryJSON {
   db_ok: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.uiAccountProfileResponseJSON */
+export interface AuthUiAccountProfileResponseJSON {
+  login: string;
+  display_name: string;
+  email: string;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
 export interface AuthUiCodeChangeResponseJSON {
   changed: boolean;
@@ -6422,6 +6429,7 @@ export interface DomainDocumentEvent {
   summary?: string;
   thread_id?: number;
   tally?: DomainEventTally[];
+  recipients?: DomainFeedbackRecipient[];
   remarks?: number;
   title: string;
   updates?: number;
@@ -6486,6 +6494,12 @@ export interface DomainEventTally {
   key: string;
   label: string;
   count: number;
+}
+
+/** Go: odea/server/internal/domain.FeedbackRecipient */
+export interface DomainFeedbackRecipient {
+  agent_id: number;
+  session_id?: number;
 }
 
 /** Go: odea/server/internal/domain.ForYouItemState */
@@ -11874,6 +11888,7 @@ export interface Routes {
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
+  'PATCH /api/v3/ui/account': AuthUiAccountProfileResponseJSON;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationItemJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;

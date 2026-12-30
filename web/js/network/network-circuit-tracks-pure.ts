@@ -5,9 +5,31 @@ export const CIRCUIT_VIA = { out: 4.8, in: 2.9, hole: 3.1 };
 
 export const trackLift = (way: number, heat: number) => (way > 0 ? 0.55 : 0.45 * heat);
 
-export const circuitTrackWidth = (who: number) => 1.5 + Math.min(6, 2.5 + 1.8 * Math.max(0, who - 2));
+export const HEAT_TIERS = ['cold', 'warm', 'hot'] as const;
+export type HeatTier = (typeof HEAT_TIERS)[number];
+
+const TRACK_WIDTH_CAP = 11 / Math.SQRT2 - 0.1;
+const TIER_WIDTH: Record<HeatTier, number> = { cold: 0.72, warm: 1, hot: 1.04 };
+const TIER_FINISH: Record<HeatTier, { rough: number; metal: number; env: number; glow: number }> = {
+  cold: { rough: 2.4, metal: 0.55, env: 0.3, glow: 0 },
+  warm: { rough: 1, metal: 1, env: 1, glow: 1 },
+  hot: { rough: 0.8, metal: 1, env: 1.2, glow: 1.5 },
+};
+
+export const circuitTrackWidth = (who: number, tier: HeatTier = 'warm') => Math.min(TRACK_WIDTH_CAP, (1.5 + Math.min(6, 2.5 + 1.8 * Math.max(0, who - 2))) * TIER_WIDTH[tier]);
 
 export const trackHeat = (messages: number) => Math.round(Math.min(1, Math.sqrt(Math.max(0, messages) / 30)) * 5) / 5;
+
+export const heatTier = (heat: number): HeatTier => (heat < 0.3 ? 'cold' : heat < 0.7 ? 'warm' : 'hot');
+
+export const tierTrackOpacity = (tier: HeatTier, strong: boolean) => (tier === 'hot' ? 1 : tier === 'warm' ? (strong ? 0.98 : 0.86) : strong ? 0.55 : 0.4);
+
+export const tierPadOpacity = (tier: HeatTier) => (tier === 'cold' ? 0.45 : 1);
+
+export const tierFinish = (tier: HeatTier, base: { roughness: number; metalness: number; envMapIntensity: number; glow: number }) => {
+  const f = TIER_FINISH[tier];
+  return { roughness: Math.min(1, base.roughness * f.rough), metalness: base.metalness * f.metal, envMapIntensity: base.envMapIntensity * f.env, glow: base.glow * f.glow };
+};
 
 export const trackOpacity = (heat: number, human: boolean, light: boolean) => ((human ? 0.74 : 0.44) + (human ? 0.26 : 0.48) * heat) * (light ? 0.97 : 0.92);
 

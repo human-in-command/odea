@@ -31,6 +31,7 @@ type DocumentEvent struct {
 	Summary             string                `json:"summary,omitempty"`
 	ThreadID            int64                 `json:"thread_id,omitempty"`
 	Tally               []EventTally          `json:"tally,omitempty"`
+	Recipients          []FeedbackRecipient   `json:"recipients,omitempty"`
 	Remarks             int                   `json:"remarks,omitempty"`
 	Title               string                `json:"title"`
 	Updates             int                   `json:"updates,omitempty"`

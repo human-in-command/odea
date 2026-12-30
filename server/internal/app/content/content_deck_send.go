@@ -11,15 +11,16 @@ import (
 )
 
 type DeckFeedbackSend struct {
-	Actor          domain.Actor
-	Thread         domain.ThreadSummary
-	DeckID         int64
-	HumanAgentID   int64
-	Round          *int
-	SinceRemarkID  *int64
-	Compose        func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent)
-	PublishMessage func(ctx context.Context, threadID, messageID int64)
-	WakeHibernated func(ctx context.Context, threadID int64)
+	Actor              domain.Actor
+	Thread             domain.ThreadSummary
+	DeckID             int64
+	HumanAgentID       int64
+	Round              *int
+	SinceRemarkID      *int64
+	Compose            func(deck domain.Deck, remarks []domain.BlockRemark, accessMode string) (string, domain.DocumentEvent)
+	PublishMessage     func(ctx context.Context, threadID, messageID int64)
+	WakeHibernated     func(ctx context.Context, threadID int64)
+	WakeHibernatedLine func(ctx context.Context, threadID, sessionID int64)
 }
 
 // SendDeckFeedback locks the deck before reading the clock and what the message says:
@@ -37,6 +38,7 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 	var (
 		deck      domain.Deck
 		messageID *int64
+		audience  domain.FeedbackAudience
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		version, err := s.stores.DeckLifecycle.LockDeckVersion(txCtx, send.DeckID)
@@ -53,6 +55,10 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 			return nil
 		}
 		content, eventData := send.Compose(deck, reading.remarks, reading.mode)
+		if audience, err = s.feedbackAudience(txCtx, send.Actor, send.Thread.ID, send.HumanAgentID, deck, reading.remarks); err != nil {
+			return err
+		}
+		eventData.Recipients = audience.Recipients
 		id, err := s.postDeckFeedback(txCtx, userID, send, deck.ID, reading.mode, reading.standing, content, eventData, now)
 		if err != nil {
 			return err
@@ -68,12 +74,10 @@ func (s *Service) SendDeckFeedback(ctx context.Context, userID int64, send DeckF
 		if send.PublishMessage != nil {
 			send.PublishMessage(ctx, send.Thread.ID, *messageID)
 		}
-		if names, werr := s.WarnDeckFeedback(ctx, send.Actor, send.Thread.ID, deck.ID); werr == nil {
+		if names, werr := s.WarnDeckFeedback(ctx, send.Actor, send.Thread.ID, deck.ID, audience); werr == nil {
 			woken = append(woken, names...)
 		}
-		if send.WakeHibernated != nil {
-			send.WakeHibernated(ctx, send.Thread.ID)
-		}
+		wakeFeedbackAudience(ctx, send.Thread.ID, audience, send.WakeHibernated, send.WakeHibernatedLine)
 	}
 	return deck, messageID, woken, nil
 }

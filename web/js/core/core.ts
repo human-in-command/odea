@@ -140,7 +140,9 @@ type TypedRoute = 'GET /api/v3/ui/version' | 'GET /api/v3/admin/enrollments' | '
   | 'GET /api/v3/admin/telemetry/functional' | 'POST /api/v3/ui/account/code'
   | 'POST /api/v3/ui/passkeys/options' | 'POST /api/v3/ui/passkeys/register'
   | 'GET /api/v3/ui/decision-delegations' | 'POST /api/v3/ui/decision-delegations'
-  | 'GET /api/v3/ui/candidates' | 'PATCH /api/v3/ui/organizations/{org_id}/members/{login}';
+  | 'GET /api/v3/ui/candidates'
+  | 'PATCH /api/v3/ui/organizations/{org_id}/members/{login}'
+  | 'PATCH /api/v3/ui/account';
 
 type ApiReply<M extends string, P extends string> = RouteKey<M, P> extends TypedRoute
   ? import('../../../tests/front/types/api.generated.js').Routes[RouteKey<M, P>] : any;

@@ -24,6 +24,7 @@ type stubReactionRepo struct {
 	message      domain.Message
 	reactions    []domain.Reaction
 	breadcrumbs  []domain.Breadcrumb
+	chains       map[int64][]domain.SessionChainLink
 	humanUser    domain.User
 	humanAgent   domain.Agent
 }
@@ -87,6 +88,10 @@ func (r *stubReactionRepo) CreateBreadcrumb(_ context.Context, b domain.Breadcru
 	b.ID = int64(len(r.breadcrumbs) + 1)
 	r.breadcrumbs = append(r.breadcrumbs, b)
 	return b, nil
+}
+
+func (r *stubReactionRepo) DoneSessionChain(_ context.Context, sessionID int64) ([]domain.SessionChainLink, error) {
+	return r.chains[sessionID], nil
 }
 
 func (r *stubReactionRepo) GetUserByID(context.Context, int64) (domain.User, error) {
@@ -196,4 +201,136 @@ func TestAddAndRemoveReactionBreadcrumbsByActorKind(t *testing.T) {
 	if len(repo.breadcrumbs) != 1 {
 		t.Fatalf("expected breadcrumbs to stay at 1 after removal, got %d", len(repo.breadcrumbs))
 	}
+}
+
+func TestReactionBreadcrumbFollowsHandoffChain(t *testing.T) {
+	t.Parallel()
+	const (
+		authorAgentID    = int64(11)
+		successorAgentID = int64(12)
+		authorSessID     = int64(101)
+	)
+	ptr := func(v int64) *int64 { return &v }
+	cases := []struct {
+		name        string
+		authorSess  *int64
+		chain       []domain.SessionChainLink
+		wantAgent   int64
+		wantSession *int64
+	}{
+		{
+			name:        "live author session",
+			authorSess:  ptr(authorSessID),
+			chain:       []domain.SessionChainLink{{SessionID: 101, AgentID: 11, Alive: true}},
+			wantAgent:   11,
+			wantSession: ptr(101),
+		},
+		{
+			name:       "one handoff, same agent",
+			authorSess: ptr(authorSessID),
+			chain: []domain.SessionChainLink{
+				{SessionID: 101, AgentID: 11, Alive: false},
+				{SessionID: 102, AgentID: 11, Alive: true},
+			},
+			wantAgent:   11,
+			wantSession: ptr(102),
+		},
+		{
+			name:       "several handoffs, same agent",
+			authorSess: ptr(authorSessID),
+			chain: []domain.SessionChainLink{
+				{SessionID: 101, AgentID: 11, Alive: false},
+				{SessionID: 102, AgentID: 11, Alive: false},
+				{SessionID: 103, AgentID: 11, Alive: true},
+			},
+			wantAgent:   11,
+			wantSession: ptr(103),
+		},
+		{
+			name:       "handoff to another agent",
+			authorSess: ptr(authorSessID),
+			chain: []domain.SessionChainLink{
+				{SessionID: 101, AgentID: 11, Alive: false},
+				{SessionID: 201, AgentID: successorAgentID, Alive: true},
+			},
+			wantAgent:   successorAgentID,
+			wantSession: ptr(201),
+		},
+		{
+			name:       "chain fully ended keeps the author session",
+			authorSess: ptr(authorSessID),
+			chain: []domain.SessionChainLink{
+				{SessionID: 101, AgentID: 11, Alive: false},
+				{SessionID: 102, AgentID: 11, Alive: false},
+			},
+			wantAgent:   11,
+			wantSession: ptr(101),
+		},
+		{
+			name:        "no author session addresses the agent",
+			authorSess:  nil,
+			wantAgent:   11,
+			wantSession: nil,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			crumbs := reactionBreadcrumbsAfterHandoff(t, authorAgentID, tc.authorSess, tc.chain)
+			if len(crumbs) != 1 {
+				t.Fatalf("expected 1 reaction breadcrumb, got %d", len(crumbs))
+			}
+			got := crumbs[0]
+			if got.ToAgent != tc.wantAgent {
+				t.Fatalf("ToAgent = %d, want %d", got.ToAgent, tc.wantAgent)
+			}
+			switch {
+			case tc.wantSession == nil && got.ToSession != nil:
+				t.Fatalf("ToSession = %d, want none", *got.ToSession)
+			case tc.wantSession != nil && (got.ToSession == nil || *got.ToSession != *tc.wantSession):
+				t.Fatalf("ToSession = %v, want %d", got.ToSession, *tc.wantSession)
+			}
+		})
+	}
+}
+
+func reactionBreadcrumbsAfterHandoff(t *testing.T, authorAgentID int64, authorSess *int64, chain []domain.SessionChainLink) []domain.Breadcrumb {
+	t.Helper()
+	now := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	ownerID := int64(7)
+	humanAgentID := int64(13)
+	msg := domain.Message{
+		ID: 301, ThreadID: 56, Kind: domain.MessageKindMessage,
+		AuthorAgent: &authorAgentID, AuthorSession: authorSess, Content: "Handoff check",
+	}
+	var chains map[int64][]domain.SessionChainLink
+	if authorSess != nil {
+		chains = map[int64][]domain.SessionChainLink{*authorSess: chain}
+	}
+	repo := &stubReactionRepo{
+		thread: domain.Thread{
+			ID: 56, Subject: "Handoff", State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal,
+			OwnerUserID: &ownerID, CreatedBy: authorAgentID,
+		},
+		participants: []domain.ThreadParticipant{
+			{ID: 1, ThreadID: 56, AgentID: authorAgentID, OwnerUserID: ownerID, AgentName: "author", MachineName: "m", AgentType: "gemini"},
+		},
+		message:    msg,
+		chains:     chains,
+		humanUser:  domain.User{ID: ownerID, Login: "owner", State: "active"},
+		humanAgent: domain.Agent{ID: humanAgentID, Name: "owner", AgentType: "human"},
+	}
+	svc := NewService(stubInlineTx{}, Stores{
+		ThreadQueries:    &stubLifecycleLeaveRepo{thread: repo.thread, participants: repo.participants},
+		ParticipantReads: repo,
+		MessageReads:     repo,
+		Reactions:        repo,
+		Conduct:          repo,
+		AgentIdentity:    repo,
+	}, repo, &stubReactionBus{}, stubFixedClock{now: now})
+	humanActor := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "owner"}
+	if _, err := svc.AddReaction(context.Background(), humanActor, ReactionInput{ThreadID: 56, MessageID: 301, Emoji: "🚀"}); err != nil {
+		t.Fatalf("human AddReaction: %v", err)
+	}
+	return repo.breadcrumbs
 }

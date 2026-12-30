@@ -27,6 +27,7 @@ type panelDeposit struct {
 	recommend *int64      // the recommended choice, 1-based; nil when none
 	each      bool        // one panel per file, instead of one panel for all
 	beside    bool        // one panel: beside the previous one; several: side by side
+	into      string      // the block that already opens this panel: the files join it
 }
 
 func (p panelDeposit) empty() bool {
@@ -158,7 +159,7 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.setWarnings(br.Warnings)
 		d.labels = append(d.labels, "section \""+OneLine(p.section, 60)+"\"")
 	}
-	opening := "" // the block that opens the panel, once there
+	opening := p.into // the block that opens the panel, once there
 	if p.text != "" {
 		body := blockAddRequest{
 			Type:        "text",

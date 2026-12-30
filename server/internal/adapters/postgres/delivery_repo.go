@@ -134,6 +134,9 @@ func (r *OrchestrationRepo) FetchUndeliveredItems(
 		return nil, err
 	}
 	msgItems = domain.WithAnnouncements(msgItems, annItems, limit)
+	if err := quietFeedbackForOthers(ctx, q, st, msgItems, sysMeta); err != nil {
+		return nil, err
+	}
 	if err := r.attachDeliverySecrets(ctx, q, st.SessionID, msgItems); err != nil {
 		return nil, err
 	}

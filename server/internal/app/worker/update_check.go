@@ -11,8 +11,6 @@ import (
 	workerports "odea/server/internal/ports/worker"
 )
 
-const lockKeyUpdateCheck int64 = 0x61676f726100000f
-
 func (s *Service) SetUpdateChecker(checker *UpdateChecker) {
 	if s == nil {
 		return
