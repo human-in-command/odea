@@ -27,7 +27,6 @@ type blockStatusBody struct {
 	_       struct{} `apiui:"name=agora__v3__decks__StatusBody,title=StatusBody"`
 	Status  *string  `json:"status" apiui:"required,nonnull"`
 	Version int      `json:"version" apiui:"required,min=1.0"`
-	_       bool     `apiui:"unread,name=silent,default=false"`
 }
 
 type archiveBody struct {

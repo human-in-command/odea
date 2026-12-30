@@ -26,13 +26,11 @@ test('the remark body carries the anchor of the selected passage', () => {
   const text = 'The deadline is three days. We could extend it to five.';
   const d = text.indexOf('three days');
   const a = T.anchorOf(text, d, d + 'three days'.length);
-  const body = T.remarkBody('Too short.', a, { silent: true, auto_resume: true });
+  const body = T.remarkBody('Too short.', a);
   assert.equal(body.body, 'Too short.');
   assert.equal(body.anchor.quote, 'three days');
   assert.ok(body.anchor.before.endsWith('deadline is '));
   assert.ok(body.anchor.after.startsWith('. We could'));
-  assert.equal(body.silent, true);
-  assert.equal(body.auto_resume, true);
   assert.equal('anchor' in T.remarkBody('Global.', null), false);
 });
 

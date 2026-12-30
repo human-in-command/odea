@@ -39,9 +39,9 @@ test('rows(blocks, columns): 1 column by default, 2 or 3 cards side by side in m
 });
 
 
-test('remarkBody and pastLabel: silent pass and auto_resume', () => {
-  assert.deepEqual(T.remarkBody('Trop sombre', null, { silent: true, auto_resume: true }), {
-    body: 'Trop sombre', silent: true, auto_resume: true,
+test('remarkBody and pastLabel', () => {
+  assert.deepEqual(T.remarkBody('Trop sombre', null), {
+    body: 'Trop sombre',
   });
   assert.equal(T.pastLabel(0, 0), '');
   assert.equal(T.pastLabel(2, 1), 'Passe : 2 choix · 1 note');

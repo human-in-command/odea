@@ -252,7 +252,7 @@ function inputUnderCardOf(ctx: DeckCardCtx, b: DeckBlock) {
     ok.disabled = true;
     clear(err);
     try {
-      await sendRemark(b.id, passage ? passage.anchor : null, text, { auto_resume: asksDecision(b) });
+      await sendRemark(b.id, passage ? passage.anchor : null, text);
       if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
       state.openInputs.delete(b.id);
       if (passage && state.cardPassage === passage) state.cardPassage = null;

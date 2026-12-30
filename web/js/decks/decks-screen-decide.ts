@@ -120,7 +120,7 @@ export function createDeckDecide({
     state.notes.delete(id);
     draw();
     try {
-      const r: Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'> = await readerGesture(state, read, () => api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/status`, state.doc?.round), { status, version: b.version, silent: true }));
+      const r: Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'> = await readerGesture(state, read, () => api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/status`, state.doc?.round), { status, version: b.version }));
       if (r && r.block) {
         state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(id), screenBlock(r.block), { preserveProposals: true }));
       }

@@ -100,8 +100,6 @@ type uiBlockRemarkBody struct {
 	Anchor        json.RawMessage `json:"anchor" api:"null,type=@anchorBody,title=-"`
 	AnchorVersion *int            `json:"anchor_version" api:"hidden"`
 	ReplyRef      *int64          `json:"reply_ref" api:"min=1.0"`
-	_             bool            `api:"unread,name=silent,default=false"`
-	_             bool            `api:"unread,name=auto_resume,default=false"`
 }
 
 type deckRemarkBody struct {
@@ -113,12 +111,8 @@ type deckRemarkBody struct {
 }
 
 type uiDeckRemarkBody struct {
-	_    struct{}    `api:"name=RemarkUiBody"`
-	Body string      `json:"body" api:"required,min=1"`
-	_    *anchorBody `api:"unread,name=anchor,title=-"`
-	_    *int64      `api:"unread,name=reply_ref,min=1.0"`
-	_    bool        `api:"unread,name=silent,default=false"`
-	_    bool        `api:"unread,name=auto_resume,default=false"`
+	_    struct{} `api:"name=DeckRemarkUiBody"`
+	Body string   `json:"body" api:"required,min=1"`
 }
 
 // entrustSecretBody is the request that entrusts a secret. The secret itself is stored

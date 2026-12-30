@@ -132,7 +132,7 @@ function renderBlockModalOf(ctx: DeckBlockModalCtx) {
       ok.disabled = true;
       clear(err);
       try {
-        await sendRemark(b.id, null, text, { auto_resume: asksDecision(b) });
+        await sendRemark(b.id, null, text);
         if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
         draw(true);
         renderBlockModal();

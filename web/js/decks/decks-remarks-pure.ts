@@ -74,11 +74,9 @@ export const resolutionPath = (tid: string | number, rid: string | number, actio
 export const resolvedLabel = (by: string | null | undefined, whenAt: string | null | undefined): string => (by ? tp('trv.resolved_by', { par: by }) : tp('trv.resolved')) + (whenAt ? ` · ${whenAt}` : '');
 
 
-export function remarkBody(text: unknown, anchor: Partial<Anchor> | null | undefined, opts: { silent?: boolean, auto_resume?: boolean } | null = null): { body: string, anchor?: Anchor, silent?: boolean, auto_resume?: boolean } {
-  const body: { body: string, anchor?: Anchor, silent?: boolean, auto_resume?: boolean } = { body: String(text || '').trim() };
+export function remarkBody(text: unknown, anchor: Partial<Anchor> | null | undefined): { body: string, anchor?: Anchor } {
+  const body: { body: string, anchor?: Anchor } = { body: String(text || '').trim() };
   if (anchor && anchor.quote) body.anchor = { quote: anchor.quote, before: anchor.before || '', after: anchor.after || '' };
-  if (opts && opts.silent) body.silent = true;
-  if (opts && opts.auto_resume) body.auto_resume = true;
   return body;
 }
 

@@ -34,9 +34,8 @@ export function createRemarkSend({ state, tid, docId, block, read, words }: { st
     if (light) read();
   }
 
-  // Silent mode records remarks without waking the agent until the summary is sent.
-  async function sendRemark(blockId?: number | null, anchor?: any, text?: string, opts: { silent?: boolean, auto_resume?: boolean } | null = null) {
-    const body = remarkBody(text, anchor, ({ silent: true, ...(opts || {}) } as any));
+  async function sendRemark(blockId?: number | null, anchor?: any, text?: string) {
+    const body = remarkBody(text, anchor);
     const r = await readerGesture((state as import('./decks-answer-pure.ts').ReaderSync), read,
       () => api('POST', onVersion(remarkPath(tid, docId, blockId), state.doc?.round), body));
     if (state.unmounted || !r || !r.remark) return r;

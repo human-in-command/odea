@@ -650,7 +650,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
 
     assert.equal(requests.length, 1);
     assert.equal(requests[0].url, '/api/v3/ui/threads/9/blocks/42/status');
-    assert.deepEqual(requests[0].body, { status: 'kept', version: 1, silent: true });
+    assert.deepEqual(requests[0].body, { status: 'kept', version: 1 });
 
     assert.equal(brs.read(42), 'Modal draft before verdict');
     assert.equal(state.blocks[0].status, 'kept');

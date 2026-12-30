@@ -237,7 +237,6 @@ POST /api/v3/threads/{thread_id}/sessions | output_schema | hidden
 POST /api/v3/threads/{thread_id}/sessions | project | hidden
 POST /api/v3/threads/{thread_id}/sessions | readonly | hidden
 POST /api/v3/threads/{thread_id}/sessions | repo | hidden
-POST /api/v3/ui/answer | text | hidden
 POST /api/v3/ui/enroll/{user_code}/approve | machine | hidden
 POST /api/v3/ui/enroll/{user_code}/approve | replace | hidden
 POST /api/v3/ui/gateway-proposals/{id}/reject | reason | hidden
@@ -295,10 +294,7 @@ POST /api/v3/ui/threads/{thread_id}/attachments | data_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/attachments | name | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive | version | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | anchor_version | hidden
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | auto_resume | unread | screens
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks | silent | unread | screens
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore | version | hidden
-POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status | silent | unread | screens
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict | status | hidden
 POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict | version | hidden
 POST /api/v3/ui/threads/{thread_id}/close | conclusion | hidden
@@ -314,10 +310,6 @@ POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | content_type | h
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | data_base64 | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files | name | hidden
 POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready | withdraw | hidden
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | anchor | unread | no
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | auto_resume | unread | no
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | reply_ref | unread | no
-POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks | silent | unread | screens
 POST /api/v3/ui/threads/{thread_id}/gateways | duration_h | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | history | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | mode | hidden

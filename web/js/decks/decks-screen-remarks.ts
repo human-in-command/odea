@@ -132,7 +132,7 @@ function drawCompositionOf(ctx: DeckRemarksCtx) {
     showAck('');
     try {
       const r: Routes['POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks'] | Routes['POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/remarks'] = await readerGesture(state, read, () => api('POST', onVersion(remarkPath(tid, docId, onBlock ? b.id : null), state.doc?.round),
-        remarkBody(text, passage ? passage.anchor : null, { silent: true, auto_resume: onBlock && asksDecision(b) })));
+        remarkBody(text, passage ? passage.anchor : null)));
       if (passage && state.cardPassage === passage) state.cardPassage = null;
       if (onBlock) {
         if (sendClears(text, brs.read(b.id))) {

@@ -78,8 +78,6 @@ func (h *Handler) handleUIAnswerQuestion(w http.ResponseWriter, r *http.Request)
 	answerText := ""
 	if body.Body != nil {
 		answerText = *body.Body
-	} else if body.Text != nil {
-		answerText = *body.Text
 	}
 
 	res, err := h.deps.UI.AnswerUIQuestion(r.Context(), actor, uiapp.AnswerUIQuestionInput{

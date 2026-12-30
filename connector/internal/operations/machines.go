@@ -497,11 +497,10 @@ func HandoffBody(a A) *handoffRequestBody {
 	if !a.Bool("reason") && !a.Bool("tool") && !a.Has("model") && !a.Bool("effort") && !a.Bool("level") && !a.Bool("cache_ttl") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
 		return nil
 	}
-	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
+	confirm, confirmExhausted, _ := confirmFlags(a)
 	body := &handoffRequestBody{
 		Confirm:          confirm,
 		ConfirmExhausted: confirmExhausted,
-		ConfirmRunning:   confirmRunning,
 	}
 	if a.Bool("reason") {
 		body.Reason = a.String("reason")

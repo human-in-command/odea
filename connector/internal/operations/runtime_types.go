@@ -206,6 +206,5 @@ type handoffRequestBody struct {
 	PromptCacheTTL   string  `json:"prompt_cache_ttl,omitempty"`
 	Confirm          bool    `json:"confirm,omitempty"`
 	ConfirmExhausted bool    `json:"confirm_exhausted,omitempty"`
-	ConfirmRunning   bool    `json:"confirm_running,omitempty"`
 	ApprovedBy       int64   `json:"approved_by,omitempty"`
 }

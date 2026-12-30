@@ -63,7 +63,6 @@ type answerBody struct {
 	RequestID int64    `json:"request_id" api:"required"`
 	Options   []int    `json:"options" api:"null"`
 	Body      *string  `json:"body"`
-	Text      *string  `json:"text" api:"hidden"`
 }
 
 type availabilityBody struct {

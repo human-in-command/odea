@@ -14716,7 +14716,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RemarkUiBody'
+              $ref: '#/components/schemas/DeckRemarkUiBody'
       responses:
         '201':
           description: Successful response
@@ -20414,14 +20414,6 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Reply Ref
-        silent:
-          type: boolean
-          title: Silent
-          default: false
-        auto_resume:
-          type: boolean
-          title: Auto Resume
-          default: false
       additionalProperties: false
       type: object
       required:
@@ -21894,10 +21886,6 @@ components:
           type: integer
           minimum: 1.0
           title: Version
-        silent:
-          type: boolean
-          title: Silent
-          default: false
       additionalProperties: false
       type: object
       required:
@@ -22583,6 +22571,17 @@ components:
       additionalProperties: false
       type: object
       title: UpdateDecisionDelegationIn
+    DeckRemarkUiBody:
+      properties:
+        body:
+          type: string
+          minLength: 1
+          title: Body
+      additionalProperties: false
+      type: object
+      required:
+        - body
+      title: DeckRemarkUiBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
