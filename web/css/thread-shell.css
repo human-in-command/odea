@@ -327,6 +327,8 @@
   #thread-main .rail-ident-under .head-tags { margin: 0; }
   #thread-main .rail-ident-vis { margin: 8px 0 0; font-size: 12.5px; color: var(--faint); }
   #thread-main .rail-ident-vis .link { margin-left: 8px; }
+  #thread-main .th-step-edit-row { flex-wrap: wrap; }
+  #thread-main .th-step-input { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   #thread-main > .thread-rail, #thread-main > .thread-rail.ouvert, #thread-main .ligne > summary::after { transition: none; }
@@ -341,3 +343,44 @@ html.frame-window header.top,
 html.frame-window .thread-side,
 html.frame-window .thread-back { display: none !important; }
 html.frame-window .threads-layout { grid-template-columns: minmax(0, 1fr); }
+
+#thread-main .th-steps:not([hidden]) { display: block; margin-top: 6px; }
+#thread-main .th-steps-bar { display: flex; align-items: center; gap: 6px 8px; width: 100%; min-width: 0; padding: 3px 6px;
+  border: 1px solid var(--edging); border-radius: 10px; background: var(--panel); color: var(--muted);
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+#thread-main .th-steps-bar:hover, #thread-main .th-steps-bar:focus-visible { border-color: var(--line); color: var(--text); outline: none; }
+#thread-main .th-steps-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#thread-main .th-steps-items { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: 6px; overflow-x: auto;
+  scrollbar-width: none; }
+#thread-main .th-steps-items::-webkit-scrollbar { display: none; }
+#thread-main .th-step-chip { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; max-width: 220px; min-width: 0;
+  padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--muted); }
+#thread-main .th-step-chip.is-done { color: var(--faint); }
+#thread-main .th-step-chip.is-done .th-step-text { text-decoration: line-through; }
+#thread-main .th-step-chip.is-in_progress { border-color: rgba(var(--accent-rgb),.55); background: rgba(var(--accent-rgb),.12);
+  color: var(--text); font-weight: 600; }
+#thread-main .th-step-chip.is-in_progress .th-step-mark { color: var(--accent); }
+#thread-main .th-step-chip.is-done .th-step-mark { color: var(--live); }
+#thread-main .th-step-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#thread-main .th-steps-more, #thread-main .th-steps-updated, #thread-main .th-steps-chev { flex: none; white-space: nowrap;
+  color: var(--faint); font-size: 12px; }
+#thread-main .th-steps-updated.is-stale { color: var(--warn); }
+#thread-main .th-steps-panel { margin-top: 6px; padding: 10px; border: 1px solid var(--edging); border-radius: 12px;
+  background: var(--panel); max-height: 36dvh; overflow-y: auto; }
+#thread-main .th-steps-ro-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#thread-main .th-steps-ro-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; color: var(--text); }
+#thread-main .th-steps-ro-row.is-done { color: var(--faint); }
+#thread-main .th-steps-ro-row.is-in_progress { font-weight: 600; }
+#thread-main .th-steps-ro-state { flex: none; font-size: 11.5px; color: var(--muted); }
+#thread-main .th-steps-ro-body { min-width: 0; overflow-wrap: anywhere; }
+#thread-main .th-steps-edit-list { display: flex; flex-direction: column; gap: 6px; }
+#thread-main .th-step-edit-row, #thread-main .th-step-add-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#thread-main .th-step-add-row { margin-top: 8px; }
+#thread-main .th-step-status-sel { flex: none; min-height: 32px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 12.5px; }
+#thread-main .th-step-input, #thread-main .th-step-add-input { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 4px 8px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; }
+#thread-main .th-step-act, #thread-main .th-step-add-btn { flex: none; min-height: 32px; padding: 0 9px; }
+#thread-main .th-steps-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+#thread-main .th-steps-stat { flex: 1 1 auto; min-width: 0; font-size: 12.5px; }
+#thread-main .th-steps-conflict-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

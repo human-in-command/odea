@@ -16,6 +16,7 @@ import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } fr
 import { compose } from './thread-composer.ts';
 import { emptyRail, fillHead, fillRail, headActions } from './thread-head.ts';
 import { followThreadTeam } from './thread-delegations.ts';
+import { refreshThreadStepsLang } from './thread-steps.ts';
 import { createThreadLive } from './thread-live.ts';
 import { backButton } from './thread-panels.ts';
 import {
@@ -88,6 +89,9 @@ function syncOpenThreadTags() {
 
 addEventListener('odea:spaces-loaded', syncOpenThreadTags);
 addEventListener('odea:lang', syncOpenThreadTags);
+addEventListener('odea:lang', () => {
+  if (trackingThread) refreshThreadStepsLang($('.th-steps', trackingThread.col));
+});
 
 let streamObs: ResizeObserver|null = null;
 

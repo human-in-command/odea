@@ -8,6 +8,7 @@ import { peopleCard, updateGuestsOfThread, updateMarksListening, updateParticipa
 import { busy } from '../shell/state.ts';
 import { wakeupsSig } from '../wakeups/wakeups-pure.ts';
 import { iTakePart, threadEssence, threadWithoutAgent } from './thread-prefs.ts';
+import { updateThreadSteps, type ThreadStepsZone } from './thread-steps.ts';
 import { decisionsBlock, goalCard, guestsBadge, threadFacts, updateWakeups,
   wakeupBannerOf, wakeupPillOf } from './thread-rail.ts';
 import { codesSessions, decisionsSig, factsSig, threadParticipantsLayoutSig,
@@ -49,6 +50,7 @@ function refreshHead(f: TrackedThread, t: ThreadDetail, screen: RefreshScreen) {
   else if (beforeInv) beforeInv.remove();
   else if (afterInv && who && who.parentNode) who.after(afterInv);
   f.col.classList.toggle('without-agent', threadWithoutAgent(t));
+  updateThreadSteps($('.th-steps', f.col) as ThreadStepsZone | null, t);
 }
 
 function refreshGoal(f: TrackedThread, t: ThreadDetail) {

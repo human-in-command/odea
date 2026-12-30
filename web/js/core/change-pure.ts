@@ -63,6 +63,7 @@ const ACTIONS: Array<[string, RegExp, PartialScope]> = [
   ['POST', /^\/api\/v3\/admin\/threads\/(\d+)\/(?:close|reopen|rename|goal(?:\/confirm)?)$/,
     { threads: true, pourtoi: true, thread: 1 }],
   ['PUT', /^\/api\/v3\/ui\/threads\/(\d+)\/access$/, { threads: true, thread: 1 }],
+  ['PUT', /^\/api\/v3\/ui\/threads\/(\d+)\/steps$/, { threads: true, thread: 1 }],
   ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/launch$/,
     { threads: true, pourtoi: true, sessions: true, network: true, thread: 1 }],
   ['POST', /^\/api\/v3\/ui\/threads\/(\d+)\/participants(?:\/removal)?$/,

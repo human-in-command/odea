@@ -65,6 +65,11 @@ cas('open to team: this thread and the list', () => {
   assert.deepEqual([x.thread, x.threads], [9, true]);
 });
 
+cas('replace thread steps: this thread and the list', () => {
+  const x = p('PUT', '/api/v3/ui/threads/9/steps', { version: 'v1', steps: [] });
+  assert.deepEqual([x.thread, x.threads, x.pourtoi], [9, true, false]);
+});
+
 cas('create a thread: list, For You, Network', () => {
   const x = p('POST', '/api/v3/ui/threads', { subject: 'x' });
   assert.deepEqual([x.threads, x.pourtoi, x.network], [true, true, true]);
