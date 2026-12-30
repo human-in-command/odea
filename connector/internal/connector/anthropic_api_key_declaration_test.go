@@ -12,8 +12,8 @@ type declaredAccountCatalog struct {
 	models map[string][]contract.CatalogModel
 }
 
-func (c declaredAccountCatalog) CatalogModelsForAccount(_, accountKey, _ string) []contract.CatalogModel {
-	return c.models[accountKey]
+func (c declaredAccountCatalog) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
+	return c.models[spec.AccountKey]
 }
 
 func TestAnthropicAPIAccountNeverWinsDefaultNorPrecedes(t *testing.T) {

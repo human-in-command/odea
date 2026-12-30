@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -24,14 +23,10 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/tools/claude"
 	"odea/shared/apiv3"
 )
 
-// Constants taken from the Python. The ~/.claude path lives with its tool
-// (claude.Credentials, claude.ConfigJSON); that of ZCode (~/.zcode)
-// likewise, but resolved by the connector rather than imported here
-// (contract.CredentialsPath — `Zai.zcodeCredentials`).
+// Constants taken from the Python.
 const (
 	HTTPTimeout    = 15 * time.Second
 	Agent          = "odea-connector/1"
@@ -359,11 +354,30 @@ type Anthropic struct {
 	// DisableStoredLoginQuota turns off reading ~/.claude/.credentials.json
 	// and calling Anthropic's usage API; quotas come from SessionQuotas only.
 	DisableStoredLoginQuota bool
+	login                   contract.LoginReader
 	// fetchJSON: optional HTTP JSON fetcher (tests; nil defaults to getJSON).
 	fetchJSON func(url string, headers map[string]string) ([]byte, error)
 	// backoff: the wait after a 429 from the usage API; no call while it runs,
 	// back to the normal pace at the first success.
 	backoff Backoff
+}
+
+func (a *Anthropic) WireLoginReader(reader contract.LoginReader) { a.login = reader }
+
+func (a *Anthropic) WireSessionQuotas(read func() *contract.Quotas) { a.SessionQuotas = read }
+
+func (a *Anthropic) SetStoredLoginQuota(enabled bool) { a.DisableStoredLoginQuota = !enabled }
+
+func (a *Anthropic) loginPaths() (string, string) {
+	if a.login == nil {
+		return "", ""
+	}
+	return a.login.LoginPaths()
+}
+
+func (a *Anthropic) credentialsPath() string {
+	credentials, _ := a.loginPaths()
+	return credentials
 }
 
 func (*Anthropic) Name() string  { return "anthropic" }
@@ -394,7 +408,8 @@ func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 // DisableStoredLoginQuota is true, an identifiable ~/.claude.json account or a
 // recent status-line snapshot also surfaces the account.
 func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
-	label, creds, cfg, usageURL := "Claude", claude.Credentials, claude.ConfigJSON, ""
+	label, usageURL := "Claude", ""
+	creds, cfg := a.loginPaths()
 	var tools []string
 	configured := a.conf != nil && !a.conf.Disabled && !keysOnlySection(a.conf)
 	if configured {
@@ -431,35 +446,23 @@ func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
 	return acc, true
 }
 
-type claudeConfigDoc struct {
-	OAuthAccount *struct {
-		OrganizationUUID jsonString `json:"organizationUuid"`
-		AccountUUID      jsonString `json:"accountUuid"`
-	} `json:"oauthAccount"`
-}
-
 // Identifier: `anthropic:<organizationUuid>:<accountUuid>`; "" if missing.
 func (a *Anthropic) Identifier(c contract.LocalAccount) string {
 	if isAPIAccount(c) {
 		return c.Conf.IdentityKey
 	}
-	var doc claudeConfigDoc
-	if !readJSONInto(valueOr(c.Conf.ConfigPath, claude.ConfigJSON), &doc) || doc.OAuthAccount == nil {
+	if a.login == nil {
 		return ""
 	}
-	org := string(doc.OAuthAccount.OrganizationUUID)
-	acc := string(doc.OAuthAccount.AccountUUID)
+	identity, ok := a.login.ReadLoginIdentity(c.Conf.ConfigPath)
+	if !ok {
+		return ""
+	}
+	org, acc := identity.Organization, identity.Account
 	if reUUID.MatchString(org) && reUUID.MatchString(acc) {
 		return "anthropic:" + strings.ToLower(org) + ":" + strings.ToLower(acc)
 	}
 	return ""
-}
-
-type claudeCredentialsDoc struct {
-	ClaudeAIOAuth *struct {
-		AccessToken      jsonString `json:"accessToken"`
-		SubscriptionType jsonString `json:"subscriptionType"`
-	} `json:"claudeAiOauth"`
 }
 
 // ReadQuotas: the 5-hour and 7-day windows; *contract.Failure otherwise.
@@ -482,17 +485,20 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		}
 		return &out, nil
 	}
-	if r := claudeReconnection(c); r != "" {
+	if r := a.reconnection(c); r != "" {
 		return nil, &contract.Failure{Reason: r, Code: apiv3.QuotaReadAuthFailed}
 	}
-	var credsDoc claudeCredentialsDoc
-	if !readJSONInto(valueOr(c.Conf.CredentialsPath, claude.Credentials), &credsDoc) {
+	var stored contract.StoredLogin
+	var readable bool
+	if a.login != nil {
+		stored, readable = a.login.ReadStoredLogin(c.Conf.CredentialsPath)
+	}
+	if !readable {
 		return nil, &contract.Failure{Reason: "Claude credentials missing or unreadable", Code: apiv3.QuotaReadAuthFailed}
 	}
-	if credsDoc.ClaudeAIOAuth == nil || credsDoc.ClaudeAIOAuth.AccessToken == "" {
+	if stored.Token.Empty() {
 		return nil, &contract.Failure{Reason: "no Claude OAuth token on this machine", Code: apiv3.QuotaReadAuthFailed}
 	}
-	token := string(credsDoc.ClaudeAIOAuth.AccessToken)
 	if rest := a.backoff.Waiting(time.Now()); rest > 0 {
 		// One more call would keep the limit going: we do not make it, and
 		// the cause stays said identically (the interface keeps the last
@@ -504,8 +510,7 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 		fetch = getJSON
 	}
 	body, err := fetch(valueOr(c.Conf.UsageURL, AnthropicUsage), map[string]string{
-		"Authorization": "Bearer " + token, "anthropic-beta": "oauth-2025-04-20", "User-Agent": Agent})
-	token = ""
+		"Authorization": "Bearer " + stored.Token.Reveal(), "anthropic-beta": "oauth-2025-04-20", "User-Agent": Agent})
 	if err != nil {
 		var e *contract.Failure
 		if errors.As(err, &e) && e.Reason == Reason429 {
@@ -518,13 +523,13 @@ func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error
 	if len(fen) == 0 {
 		return nil, &contract.Failure{Reason: "unexpected response from Claude usage API", Code: apiv3.QuotaReadReadFailed}
 	}
-	return &contract.Quotas{Windows: fen, Plan: string(credsDoc.ClaudeAIOAuth.SubscriptionType)}, nil
+	return &contract.Quotas{Windows: fen, Plan: stored.Plan}, nil
 }
 
-// claudeReconnection: must the CLI run `claude login` again? The daemon's
-// state file is looked for next to the credentials (the same folder: a trial
-// with dummy credentials does not read the machine's one).
-func claudeReconnection(c contract.LocalAccount) string {
-	ident := machine.Expand(valueOr(c.Conf.CredentialsPath, claude.Credentials))
-	return claude.LoginToRedo(ident, filepath.Join(filepath.Dir(ident), "daemon-auth-status.json"))
+// reconnection: must the CLI sign in again?
+func (a *Anthropic) reconnection(c contract.LocalAccount) string {
+	if a.login == nil {
+		return ""
+	}
+	return a.login.LoginToRedoReason(c.Conf.CredentialsPath)
 }

@@ -40,8 +40,8 @@ func (s *stubMultiAccountTool) SupportsParallelAccounts() bool        { return s
 func (s *stubMultiAccountTool) CatalogModels() []contract.CatalogModel {
 	return s.catalogs["openrouter"]
 }
-func (s *stubMultiAccountTool) CatalogModelsFor(p string) []contract.CatalogModel {
-	return s.catalogs[p]
+func (s *stubMultiAccountTool) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
+	return s.catalogs[spec.Provider]
 }
 func (s *stubMultiAccountTool) LaunchCondition(*contract.Installation) string { return "" }
 func (s *stubMultiAccountTool) Launch(l contract.Launch) (*contract.LaunchedSession, error) {

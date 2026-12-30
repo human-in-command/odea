@@ -30,6 +30,7 @@ type BaseConv interface {
 	SpineRepository() string
 	SpineRole() string
 	SpineSID() int64
+	SpineToolAccountID() int64
 	SetSpineSID(int64)
 	SpineCode() string
 	SetSpineCode(string)

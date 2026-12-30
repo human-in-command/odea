@@ -20,7 +20,7 @@ func TestModelAllowedKiloFreeOnly(t *testing.T) {
 		"groq/llama-3.3-70b-versatile",
 		"opencode/big-pickle",
 	} {
-		if err := ModelAllowed(ok); err != nil {
+		if err := ModelAllowedFor(ok, true); err != nil {
 			t.Errorf("ModelAllowed(%q) = %v, want nil", ok, err)
 		}
 	}
@@ -36,7 +36,7 @@ func TestModelAllowedKiloFreeOnly(t *testing.T) {
 		"kilo/recursive/flint-v1.1",
 		"kilo/~z-ai/glm-latest:free",
 	} {
-		if err := ModelAllowed(no); err == nil {
+		if err := ModelAllowedFor(no, true); err == nil {
 			t.Errorf("ModelAllowed(%q) = nil, want refusal", no)
 		}
 	}
@@ -114,7 +114,7 @@ kilo/kilo-auto/frontier
 `
 
 func TestVerboseModelsForKiloFreeOnly(t *testing.T) {
-	l, err := VerboseModelsFor(KiloProvider, kiloVerbose)
+	l, err := VerboseModelsFor(KiloProvider, kiloVerbose, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestVerboseModelsForKiloFreeOnly(t *testing.T) {
 	}
 	// No paid Kilo model slips in through another provider's reading either:
 	// the same listing under the OpenRouter provider offers nothing.
-	if l, err := VerboseModelsFor(FreeProvider, kiloVerbose); err != nil || len(l) != 0 {
+	if l, err := VerboseModelsFor(FreeProvider, kiloVerbose, true); err != nil || len(l) != 0 {
 		t.Fatalf("openrouter reading of the kilo listing = (%+v, %v), want none", l, err)
 	}
 }

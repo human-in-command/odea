@@ -111,9 +111,10 @@ type Launch struct {
 	Action int64
 	// Provider, AccountKey, AccountType: the provider and account selected by
 	// Odea for this launch (empty when not specified by the server).
-	Provider    string
-	AccountKey  string
-	AccountType string
+	Provider      string
+	AccountKey    string
+	AccountType   string
+	ToolAccountID int64
 	// ColdStartMargin: extra startup grace when launching against a cold
 	// endpoint (warm == false); zero when already warm or not applicable.
 	ColdStartMargin time.Duration

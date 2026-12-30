@@ -2,8 +2,6 @@ package domain
 
 import "strings"
 
-// OfferModelAllowed lifts the free tier restrictions of the offer_policy only for a
-// subscription known to be paid.
 func (c *ModelCatalog) OfferModelAllowed(provider, modelID string, payer AllowancePayer, mode AccessMode) bool {
 	model := strings.ToLower(strings.TrimSpace(modelID))
 	if model == "" {

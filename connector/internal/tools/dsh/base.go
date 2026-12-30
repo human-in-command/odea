@@ -37,6 +37,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *c
 	conv.SetSpineProvider(provider)
 	conv.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	conv.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	conv.ToolAccountID = l.ToolAccountID
 	return conv
 }
 
@@ -133,7 +134,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err := a.nodeGuard(bin, guardEnv); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	patch, err := a.writePatch(id.Key, provider, id.Model)
+	patch, err := a.writePatch(id.Key, provider, id.Model, isAPIAccountType(id.AccountType))
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}

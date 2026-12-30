@@ -34,7 +34,6 @@ func (r *OrchestrationRepo) UpsertMachineAccountAccess(ctx context.Context, acce
 	return nil
 }
 
-// FindMachineAccountAccess returns nil when the machine never reported the account.
 func (r *OrchestrationRepo) FindMachineAccountAccess(ctx context.Context, machineID, toolAccountID int64) (*domain.MachineAccountAccess, error) {
 	access := domain.MachineAccountAccess{MachineID: machineID, ToolAccountID: toolAccountID}
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
@@ -53,8 +52,6 @@ func (r *OrchestrationRepo) FindMachineAccountAccess(ctx context.Context, machin
 	return &access, nil
 }
 
-// unmeasuredManagedAccounts lists the accounts Odea linked itself to an installation
-// and whose models no connector has measured yet, with the installation's tool.
 func unmeasuredManagedAccounts(ctx context.Context, querier Querier, installationID int64) (string, []domain.ToolAccount, error) {
 	rows, err := querier.Query(ctx, `
 		SELECT i.tool, ta.id, ta.provider, ta.type, ta.key, ta.billing_tier, COALESCE(ta.billing_tier_override, ''),
@@ -85,7 +82,6 @@ func unmeasuredManagedAccounts(ctx context.Context, querier Querier, installatio
 	return tool, accounts, nil
 }
 
-// fillManagedAccountModels gives them the models of the server catalog.
 func fillManagedAccountModels(ctx context.Context, querier Querier, installationID int64) error {
 	tool, accounts, err := unmeasuredManagedAccounts(ctx, querier, installationID)
 	if err != nil || len(accounts) == 0 {

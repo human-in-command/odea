@@ -63,7 +63,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		model = provider + "/" + model
 	}
 	if model != "" {
-		if err := ModelAllowed(model); err != nil {
+		if err := ModelAllowedFor(model, !isAPIAccountType(l.AccountType)); err != nil {
 			return nil, contract.NewRefusal("%v", err)
 		}
 	}
@@ -107,7 +107,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if provider != "" && !a.dshReadable(provider, env) {
 		return nil, contract.NewRefusal("no credential readable by dsh for provider %s (the route's environment variable in the launch environment, or a custom route in the headless profile): spawn refused", provider)
 	}
-	patch, err := a.writePatch(job, provider, model)
+	patch, err := a.writePatch(job, provider, model, isAPIAccountType(l.AccountType))
 	if err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}

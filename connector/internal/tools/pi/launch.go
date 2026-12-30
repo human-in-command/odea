@@ -30,7 +30,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	model := strings.TrimSpace(l.Model)
 	if model != "" {
-		if err := ModelAllowed(model); err != nil {
+		if err := ModelAllowedFor(model, !isAPIAccountType(l.AccountType)); err != nil {
 			return nil, contract.NewRefusal("%v", err)
 		}
 	}
@@ -90,6 +90,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		Args:       args,
 		Model:      model,
 		Thinking:   thinking,
+		PaidKey:    isAPIAccountType(l.AccountType),
 	}
 	if _, err := PiCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)
