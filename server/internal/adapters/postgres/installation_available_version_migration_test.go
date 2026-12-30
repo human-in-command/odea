@@ -13,8 +13,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestInstallationAvailableVersionMigration000139 upgrades a populated database,
-// then checks one open update per installation and who may claim it.
 func TestInstallationAvailableVersionMigration000139(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
