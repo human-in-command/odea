@@ -138,7 +138,7 @@ func (r *UIRepo) ListBreadcrumbs(ctx context.Context, q uiports.UIBreadcrumbQuer
 			keyID         *string
 			toOwnerUserID int64
 		)
-		if err := rows.Scan(&row.ID, &row.Kind, &row.Line, &keyID, &toOwnerUserID, &row.ThreadID, &row.CreatedAt, &row.FromName, &row.FromMachine); err != nil {
+		if err := rows.Scan(&row.ID, &row.Kind, &row.Line, &keyID, &toOwnerUserID, &row.ThreadID, &row.CreatedAt, &row.FromAgentID, &row.FromName, &row.FromMachine); err != nil {
 			return nil, fmt.Errorf("scan breadcrumb: %w", err)
 		}
 		if row.Line, err = r.crypto.readBreadcrumbLine(row.ThreadID, toOwnerUserID, keyID, row.Line); err != nil {
@@ -159,7 +159,7 @@ func breadcrumbsQuery(q uiports.UIBreadcrumbQuery) (string, []any) {
 	if q.ForSession {
 		return `
 			SELECT b.id, b.kind, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.thread_id, b.created_at,
-			       fa.name, fm.name
+			       b.from_agent, fa.name, fm.name
 			FROM breadcrumbs b
 			JOIN agents ta ON ta.id = b.to_agent
 			LEFT JOIN machines tm ON tm.id = ta.machine_id
@@ -174,7 +174,7 @@ func breadcrumbsQuery(q uiports.UIBreadcrumbQuery) (string, []any) {
 	}
 	return `
 		SELECT b.id, b.kind, b.line, b.content_key_id, COALESCE(ta.user_id, tm.owner_user_id, 0), b.thread_id, b.created_at,
-		       fa.name, fm.name
+		       b.from_agent, fa.name, fm.name
 		FROM breadcrumbs b
 		JOIN agents ta ON ta.id = b.to_agent
 		LEFT JOIN machines tm ON tm.id = ta.machine_id

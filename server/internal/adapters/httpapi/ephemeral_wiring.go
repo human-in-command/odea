@@ -34,7 +34,8 @@ func wireRouterEphemeral(deps Dependencies) {
 }
 
 type uiContentAdapter struct {
-	svc *contentapp.Service
+	svc   *contentapp.Service
+	reads *httpx.ReadModel
 }
 
 func (a uiContentAdapter) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error) {
@@ -87,6 +88,7 @@ func (a uiContentAdapter) GetDeckBlocks(ctx context.Context, actor domain.Actor,
 		return nil, false
 	}
 	blocks := make([]httpx.BlockResponse, 0, len(deck.Blocks))
+	httpx.MaskDeckIdentitiesForViewer(ctx, a.reads, actor.UserID, &deck)
 	for _, b := range deck.Blocks {
 		blocks = append(blocks, contenthttp.BlockToJSON(b))
 	}

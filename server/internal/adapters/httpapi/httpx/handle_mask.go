@@ -3,6 +3,8 @@ package httpx
 import (
 	"context"
 	"strings"
+
+	"odea/server/internal/domain"
 )
 
 // handleMask is the name a viewer may read for a handle written as text (`name@machine`,
@@ -76,6 +78,20 @@ func MaskFromRows(viewerUserID int64, rows map[int64]AgentIdentityRow) handleMas
 		}
 		return public
 	}
+}
+
+func (rd *ReadModel) ForeignTextMasks(ctx context.Context, viewerUserID int64, agentIDs []int64) map[int64]domain.AgentTextMask {
+	masks := map[int64]domain.AgentTextMask{}
+	if rd == nil || viewerUserID <= 0 || len(agentIDs) == 0 {
+		return masks
+	}
+	rows, _ := rd.LookupAgentIdentities(ctx, viewerUserID, agentIDs, nil)
+	for id, row := range rows {
+		if shownByPublicName(viewerUserID, row) {
+			masks[id] = domain.AgentLineMask(row.Handle, row.Name, "", row.PublicNameForForeign(), false)
+		}
+	}
+	return masks
 }
 
 // AgentNamerFor loads the agents once and builds their namer.
