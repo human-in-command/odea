@@ -8,7 +8,7 @@
   "connector/internal/connector": 1257,
   "connector/internal/contract": 1001,
   "connector/internal/deliveries": 10,
-  "connector/internal/delivery": 753,
+  "connector/internal/delivery": 448,
   "connector/internal/grammar": 284,
   "connector/internal/hooks": 140,
   "connector/internal/incidents": 28,

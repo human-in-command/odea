@@ -7,8 +7,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// trialWelcome: a welcome with its tool and the call recorded; returns the
-// welcome and the log of declarations.
 func trialWelcome(t *testing.T, tool contract.Tool) (*Welcome, *[][]any) {
 	t.Helper()
 	var journal [][]any

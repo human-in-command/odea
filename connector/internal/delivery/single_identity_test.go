@@ -17,8 +17,6 @@ import (
 const serverSheet = "Odea — tu es demo-ops-claude (Claude Code, dépôt demo-ops), " +
 	"session « dalor » · pilote (n° 61), réveil : poussée.\nNaissance : ouverte à la main.\nRègles d'Odea :\n"
 
-// welcomeSheetOf: a welcome for which Odea returns `fiche` (or the error
-// `err`).
 func welcomeSheetOf(t *testing.T, sheet string, err error) *Welcome {
 	t.Helper()
 	a := NewWelcome(v3TimedCall(t, func(m, ch string, _ any, _ time.Duration, _ int64) (any, error) {
@@ -75,7 +73,6 @@ func TestHookSingleIdentityLine(t *testing.T) {
 	if !strings.HasPrefix(output, "Odea — tu es") || !strings.Contains(output, "\nWake-up: ") {
 		t.Errorf("la fiche ouvre l'accueil, le réveil le ferme :\n%s", output)
 	}
-	// The session spawned by the connector (cursor-agent): likewise.
 	d, err := welcomeSheetOf(t, serverSheet, nil).DeclareLaunched(contract.Signal{Tool: "claude-code",
 		Key: "3c5d7e9f-aaaa-4bbb-8ccc-0123456789ab", Cwd: "/home/alice/demo-ops", Source: "startup"})
 	if err != nil {
