@@ -1,6 +1,6 @@
 import { $, api, clear, errorBox, h, navigate } from '../core/core.ts';
 import { missedTick, errorStatus } from '../core/core-pure.ts';
-import { getCurrentUser, stamp } from '../shell/state.ts';
+import { getAccountKind, getCurrentUser, stamp } from '../shell/state.ts';
 import { ADM_TABS, admT, adminViewState, readTab, readViewMode, sanitizeOverview,
   tabAfterKey, writeTab, writeViewMode } from './admin-console-pure.ts';
 import type { AdmData, AdmTab } from './admin-console-pure.ts';
@@ -31,7 +31,7 @@ function storage(): import('./admin-console-pure.ts').AdmStorage|null {
 }
 
 export function syncAdminChrome(session: {platform_admin?: boolean}|null|undefined) {
-  const view = adminViewState(session, storage());
+  const view = adminViewState({ ...session, kind: getAccountKind() }, storage());
   const tab = $('.tab[data-view="admin"]');
   if (tab) {
     tab.hidden = !view.adminTab;
@@ -111,7 +111,7 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
       view.read?.(opts)]);
   } catch (e) {
     if (missedTick(e)) return; // keep existing view until next poll
-    if (errorStatus(e) === 403) {
+    if (errorStatus(e) === 403 && getAccountKind() !== 'administration') {
       navigate('/');
       return;
     }
@@ -170,7 +170,7 @@ function mountConsole(el: HTMLElement): HTMLElement {
     h('div', { class: 'adm-title' },
       h('div', null, h('h1', { text: admT('adm.title') }),
         h('p', { class: 'faint', text: admT('adm.subtitle') })),
-      standardViewSwitch(),
+      getAccountKind() === 'administration' ? null : standardViewSwitch(),
       h('span', { class: 'adm-update faint', 'data-adm-stamp': '' })),
     tabBar(),
     h('div', { 'data-adm-error': '' }),

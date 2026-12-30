@@ -2,8 +2,8 @@ import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncovered
 import { loadCatalog } from './core/catalog.ts';
 import { listenProjectColor, setProjectPalette } from './projects/project-catalog.ts';
 import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.ts';
-import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
-  setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.ts';
+import { appEl, busy, current, getAccountKind, isPlatformAdmin, POLL_MS, setAccountKind, setBadge,
+  switchesAccountKind, setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.ts';
 import { registerPoll, unregisterPoll } from './core/poll.ts';
 import { viewNeedsFastBeat } from './core/poll-pure.ts';
 import { setSseAccount, signOutSse, startSse } from './core/sse.ts';
@@ -34,20 +34,22 @@ import { forbidOpeningFile } from './attachments/attachments.ts';
 import { cutLesMedia } from './attachments/attachments-media.ts';
 import { initAuth } from './shell/app-auth.ts';
 import { initChrome } from './shell/app-chrome.ts';
-import { routeOfScreen, viewForPathHead } from './shell/screens-pure.ts';
+import { redirectForAccount, routeOfScreen, viewForPathHead } from './shell/screens-pure.ts';
 import { followNetworkActivity, hasNetworkGraph, loadScreen, refreshBadgeDocuments,
   setProjectsTarget, syncAdminRole, syncNetworkScene, syncThreadsDocsLayer, parkThreadsDocsLayer } from './shell/screens.ts';
 import './composer/composer.ts';
 import './participants/participants.ts';
 import './messages/messages.ts';
+import type { DomainAccountKind } from '../../tests/front/types/api.generated.js';
 
 setProjectPalette({ colorOf: repoColor, slotCount: SLOT_COLORS.length, slotColor: repoSlot });
 
-type AppUser = { platform_admin?: boolean; login?: string; email?: string; id?: number | null; user_id?: number | null };
+type AppUser = { kind?: DomainAccountKind; platform_admin?: boolean; login?: string; email?: string; id?: number | null; user_id?: number | null };
 
 // state.ts keeps current/threadId untyped until shell is typed.
 const currentView = (): string | null => current;
 const openThreadId = (): number | null => threadId;
+const isAdministration = (): boolean => getAccountKind() === 'administration';
 
 let chromeApi: ReturnType<typeof initChrome> | null = null;
 const auth = initAuth({
@@ -97,6 +99,8 @@ async function followRef(ref: ReturnType<typeof parseGoPath>): Promise<void> {
 function route(ready?: unknown): void {
   const renamed = canonicalPath(location.pathname);
   if (renamed !== null) history.replaceState(null, '', renamed + location.search + location.hash);
+  const allowed = redirectForAccount(getAccountKind(), location.pathname);
+  if (allowed !== null) history.replaceState(null, '', allowed);
   const shares = pathParts(location.pathname);
   const [head, sub] = shares;
   if (head === 'go') { followRef(parseGoPath(location.pathname)); return; }
@@ -132,7 +136,7 @@ function route(ready?: unknown): void {
   syncNetworkScene(view);
   if (view === 'threads' && prevView === 'threads') return openThread({ prevView, prevThreadId });
   loadScreen(view, true, undefined, ready);
-  if (ready && view !== 'pourtoi') refreshForYou(undefined, undefined, ready);
+  if (ready && view !== 'pourtoi' && !isAdministration()) refreshForYou(undefined, undefined, ready);
 }
 
 const PT_POLL_MS = 5000;
@@ -154,7 +158,7 @@ function startPolling(): void {
   };
   registerPoll('views', () => {
     refreshBadge();
-    if (currentView() !== 'documents') refreshBadgeDocuments();
+    if (currentView() !== 'documents' && !isAdministration()) refreshBadgeDocuments();
     beatView();
   }, {
     intervalMs: POLL_MS,
@@ -179,7 +183,7 @@ function startPolling(): void {
     sseIntervalMs: 120000,
     respectHidden: true,
     respectResuming: true,
-    when: () => !appEl.hidden,
+    when: () => !appEl.hidden && !isAdministration(),
   });
 }
 
@@ -251,6 +255,11 @@ function stopPolling(): void {
 const RESUME_COVERED_KEYS = ['pourtoi', 'fil', 'liste', 'sessions', 'consommation', 'reseau'];
 
 function backFromDowntime(): void {
+  const shown = currentView();
+  if (isAdministration()) {
+    if (shown && !busy($('#view-' + shown))) loadScreen(shown, false);
+    return;
+  }
   // A closed stream (sleeping tab) or a missed frame is caught up from here (#2544, #2708).
   startSse();
   refreshForYou();
@@ -283,13 +292,15 @@ document.addEventListener('visibilitychange', () => {
 function applyRole(user: AppUser | null | undefined): void {
   setPlatformAdmin(!user || user.platform_admin !== false);
   setCurrentUser(user || null);
+  setAccountKind(user?.kind || 'person');
+  appEl.classList.toggle('administration-account', isAdministration());
   setHuman(user && user.login);
   syncAdminRole(user);
   setSseAccount(user);
 }
 
 async function refreshBadge(): Promise<void> {
-  if (!isPlatformAdmin()) return;
+  if (!isPlatformAdmin() || isAdministration()) return;
   try {
     const p = await api('GET', '/api/v3/admin/enrollments?limit=1', undefined, POLL_DELAY);
     setBadge(p.total);
@@ -303,25 +314,27 @@ addEventListener('odea:lang', () => {
 
 function showApp(user?: AppUser | null, ready?: unknown): void {
   reopenApi();
-  void loadCatalog();
-  listenProjectColor();
-  const hasAccount = accountKeyOfUser(user) !== null;
+  if (accountKeyOfUser(user) !== null) { openApp(user, ready); return; }
+  call('GET', '/api/v3/ui/session').then((s) => {
+    if (s.timezone) setInstanceTimeZone(s.timezone);
+    openApp(s.user || user, ready);
+  }, () => openApp(user, ready));
+}
+
+function openApp(user: AppUser | null | undefined, ready: unknown): void {
+  if (user && switchesAccountKind(user.kind || 'person')) { location.assign('/'); return; }
   if (user) applyRole(user);
-  if (!hasAccount) {
-    call('GET', '/api/v3/ui/session').then((s) => {
-      if (appEl.hidden) return;
-      if (s.timezone) setInstanceTimeZone(s.timezone);
-      applyRole(s.user);
-      refreshBadge();
-      startSse();
-    }, () => {
-      if (!appEl.hidden) startSse();
-    });
-  }
   verifyVersion();
   auth.lock.hidden = true;
   appEl.hidden = false;
   route(ready);
+  startPolling();
+  if (!isAdministration()) startWork();
+}
+
+function startWork(): void {
+  void loadCatalog();
+  listenProjectColor();
   refreshBadge();
   if (currentView() !== 'documents') refreshBadgeDocuments();
   startPlans();
@@ -330,8 +343,7 @@ function showApp(user?: AppUser | null, ready?: unknown): void {
   startContextFilter();
   startTelemetry();
   followMachines();
-  startPolling();
-  if (hasAccount) startSse();
+  startSse();
   armNotification();
 }
 

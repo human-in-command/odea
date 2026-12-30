@@ -152,3 +152,15 @@
 @media (max-width: 380px) {
   .top .nav .tab { font-size: 11px; }
 }
+
+.account-kind { display: none; }
+#app.administration-account .account-kind {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; min-width: 0;
+  border: 1px solid var(--accent); background: var(--panel-2); color: var(--text);
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.4;
+}
+#app.administration-account :is(.state-stack, #forfaits, #forfaits-conso, #plus-pop),
+#app.administration-account .top .nav .tab:not([data-view="admin"], .tab-menu-bottom) { display: none; }
+@media (max-width: 640px) {
+  #app.administration-account .top .nav .tab[data-view="admin"]:not([hidden]) { display: flex; }
+}
