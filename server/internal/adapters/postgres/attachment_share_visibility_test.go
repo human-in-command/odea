@@ -49,13 +49,25 @@ func TestSharedAttachmentIsVisibleOnlyThroughALiveMessage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
+	peer, err := sessionRepo.GetOrCreateAgent(ctx, machine.ID, "codex", "peer", "repo", now)
+	if err != nil {
+		t.Fatalf("create peer agent: %v", err)
+	}
+	peerSession, err := sessionRepo.CreateSession(ctx, domain.Session{
+		AgentID: peer.ID, Code: "shr02", Adapter: "codex", WakeMode: "poll", StartedAt: now,
+	})
+	if err != nil {
+		t.Fatalf("create peer session: %v", err)
+	}
 	actor := domain.Actor{
 		Kind: domain.ActorSession, UserID: user.ID, MachineID: machine.ID, MachineName: machine.Name,
 		SessionID: session.ID, SessionCode: session.Code, AgentID: agent.ID, AgentName: agent.Name,
 	}
 	threadIDs := make([]int64, 2)
 	for i, subject := range []string{"Source", "Destination"} {
-		thread, err := svc.CreateThread(ctx, actor, messagingapp.CreateThreadInput{Subject: subject, Goal: "Share a file"})
+		thread, err := svc.CreateThread(ctx, actor, messagingapp.CreateThreadInput{
+			Subject: subject, Goal: "Share a file", Participants: []string{"peer@box#" + peerSession.Code},
+		})
 		if err != nil {
 			t.Fatalf("create thread %s: %v", subject, err)
 		}
