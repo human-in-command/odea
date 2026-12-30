@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Run the front tests: one Node process per folder, then one process per isolated file.
 
+The isolated files run side by side, as many at a time as there are CPUs; their output
+is printed in the same order, file by file.
+
 Folders are found by the command, never listed here: only ISOLATED is written, with
 the reason of each entry. A process writes an end marker when it reaches the end of
 its test run; a test that ends the process early (process.exit) leaves no marker and
@@ -11,10 +14,12 @@ Usage: python3 tools/front_tests.py [--root DIR] [--reverse]
 
 import argparse
 import json
+import os
 import posixpath
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -96,6 +101,20 @@ def parse_output(output: str) -> tuple[bool, list[str], dict[str, int]]:
     return finished, failures, counts
 
 
+def account(label: str, code: int, output: str, totals: dict[str, int]) -> int:
+    print(output, end="" if output.endswith("\n") else "\n")
+    finished, _failures, counts = parse_output(output)
+    for key in COUNT_KEYS:
+        totals[key] += counts[key]
+    if not finished:
+        print(f"front tests: {label} did not reach its end: a test ended the process (exit {code})", file=sys.stderr)
+        return 1
+    if code != 0:
+        print(f"front tests: {label} exited with {code}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -108,23 +127,17 @@ def main(argv: list[str]) -> int:
         print(f"front tests: no test file under {FRONT}", file=sys.stderr)
         return 1
     folders, isolated = plan(expected, args.reverse)
-    passes = [(f"folder {folder}", files) for folder, files in folders]
-    passes += [(f"isolated {rel}", [rel]) for rel in isolated]
-
     status = 0
     totals = {key: 0 for key in COUNT_KEYS}
-    for label, files in passes:
+    for folder, files in folders:
+        label = f"folder {folder}"
         code, output = run_node(root, files, args.reverse)
-        print(output, end="" if output.endswith("\n") else "\n")
-        finished, _failures, counts = parse_output(output)
-        for key in COUNT_KEYS:
-            totals[key] += counts[key]
-        if not finished:
-            print(f"front tests: {label} did not reach its end: a test ended the process (exit {code})", file=sys.stderr)
-            status = 1
-        elif code != 0:
-            print(f"front tests: {label} exited with {code}", file=sys.stderr)
-            status = 1
+        status = max(status, account(label, code, output, totals))
+    with ThreadPoolExecutor(max_workers=max(1, os.cpu_count() or 1)) as pool:
+        running = [(f"isolated {rel}", pool.submit(run_node, root, [rel])) for rel in isolated]
+        for label, future in running:
+            code, output = future.result()
+            status = max(status, account(label, code, output, totals))
     print(f"front tests: {len(expected)} files in {len(folders)} folder processes "
           f"and {len(isolated)} isolated processes; {totals['tests']} tests: "
           f"{totals['pass']} passed, {totals['fail']} failed, {totals['skipped']} skipped, {totals['todo']} todo")

@@ -134,6 +134,31 @@ class RealProcessTest(unittest.TestCase):
         self.assertEqual(status, 1, output)
         self.assertIn('isolated tests/front/for-you/late.test.mjs did not reach its end', output)
 
+    def test_isolated_files_run_side_by_side_and_print_in_order(self):
+        if (os.cpu_count() or 1) < 2:
+            self.skipTest('needs two CPUs')
+        files = {}
+        for name in ('a', 'b', 'c'):
+            files[f'tests/front/for-you/{name}.test.mjs'] = (
+                "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\n"
+                "const log = new URL('../../../parallel.txt', import.meta.url);\n"
+                f"appendFileSync(log, 'start {name}\\n');\n"
+                f"test('order {name}', async () => {{\n"
+                "  await new Promise((resolve) => setTimeout(resolve, 2000));\n"
+                f"  appendFileSync(log, 'end {name}\\n');\n"
+                "});\n")
+        root = self.tree(files)
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 0, output)
+        lines = (root / 'parallel.txt').read_text(encoding='utf-8').split('\n')
+        starts = [i for i, line in enumerate(lines) if line.startswith('start ')]
+        ends = [i for i, line in enumerate(lines) if line.startswith('end ')]
+        self.assertEqual(len(starts), 3, lines)
+        self.assertLess(max(starts), min(ends), lines)
+        self.assertIn('3 tests: 3 passed', output)
+        positions = [output.index(f'order {name} (') for name in ('a', 'b', 'c')]
+        self.assertEqual(positions, sorted(positions), output)
+
     def test_a_file_without_node_test_counts_as_run(self):
         root = self.tree({'tests/front/plans/module-only.test.mjs':
                           "import assert from 'node:assert';\nassert.equal(1, 1);\n"})
