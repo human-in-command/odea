@@ -22,7 +22,7 @@ const (
 // ForYouHistoryPageInput asks for one page of the question history. At most one
 // of After, Before and Around is set; none starts at the newest question.
 type ForYouHistoryPageInput struct {
-	UserID        int64
+	UserID int64
 	// After asks for the questions older than this one.
 	After int64
 	// Before asks for the questions newer than this one.
