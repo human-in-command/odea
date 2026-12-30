@@ -176,8 +176,6 @@ func isAPIAccountType(accountType string) bool {
 	return strings.EqualFold(strings.TrimSpace(accountType), string(apiv3.ToolAccountTypeAPI))
 }
 
-// withoutDefaultModel copies an API account's models with none marked as the
-// default: an API key is only used when explicitly asked for.
 func withoutDefaultModel(models []contract.CatalogModel) []contract.CatalogModel {
 	out := slices.Clone(models)
 	for index := range out {
@@ -188,8 +186,7 @@ func withoutDefaultModel(models []contract.CatalogModel) []contract.CatalogModel
 
 // buildInstallationAccounts builds the `accounts[]` payload expected by
 // PUT /api/v3/connector/installations (#462), including per-account model
-// catalogs and local capacity/readiness metadata. The catalogs of API accounts
-// come last, so that they never precede the others once merged.
+// catalogs and local capacity/readiness metadata.
 func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAccount, fallbackModels []contract.CatalogModel) ([]InstallationAccountPayload, [][]contract.CatalogModel) {
 	if len(toolAccounts) == 0 {
 		return nil, nil
