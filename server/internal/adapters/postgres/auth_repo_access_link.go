@@ -132,7 +132,7 @@ func (r *AuthRepo) RecordAccessLinkEvent(ctx context.Context, event authports.Ac
 		return nil
 	}
 	ip := event.IP
-	if ip == "" {
+	if ip == "" && method.IsSignIn() {
 		ip = "127.0.0.1"
 	}
 	if _, err := querier.Exec(ctx, `

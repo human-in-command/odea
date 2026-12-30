@@ -4,7 +4,7 @@
 -- created it.
 -- Additive migration: single-transaction safe and idempotent.
 -- To go back: DROP TABLE access_links; delete the ui_logins rows of
--- the two access link methods, then restore the former method check.
+-- the two access link methods, then restore the former method, ip and origin checks.
 
 CREATE TABLE IF NOT EXISTS access_links (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -28,3 +28,11 @@ ALTER TABLE ui_logins ADD COLUMN IF NOT EXISTS actor_user_id BIGINT REFERENCES u
 ALTER TABLE ui_logins DROP CONSTRAINT IF EXISTS ui_logins_method_check;
 ALTER TABLE ui_logins ADD CONSTRAINT ui_logins_method_check
     CHECK (method IN ('code', 'passkey', 'access_link', 'access_link_created'));
+
+ALTER TABLE ui_logins DROP CONSTRAINT IF EXISTS ui_logins_ip_check;
+ALTER TABLE ui_logins ADD CONSTRAINT ui_logins_ip_check
+    CHECK (length(ip) <= 64 AND (ip <> '' OR method = 'access_link_created'));
+
+ALTER TABLE ui_logins DROP CONSTRAINT IF EXISTS ui_logins_origin_check;
+ALTER TABLE ui_logins ADD CONSTRAINT ui_logins_origin_check
+    CHECK (origin IN ('lan', 'public') OR (origin = '' AND method = 'access_link_created'));

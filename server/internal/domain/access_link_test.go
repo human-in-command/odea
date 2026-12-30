@@ -95,21 +95,30 @@ func TestAccessLinkRevocation(t *testing.T) {
 func TestAccessLinkUse(t *testing.T) {
 	active := domain.AccountStanding{UserID: 2, State: domain.OrgAccountStateActive}
 	link := pendingLink()
-	if err := domain.PlanAccessLinkUse(link, active, linkNow); err != nil {
+	creator := domain.AccountStanding{UserID: 1, PlatformAdmin: true, State: domain.OrgAccountStateActive}
+	if err := domain.PlanAccessLinkUse(link, active, creator, linkNow); err != nil {
 		t.Fatalf("pending: %v", err)
 	}
 	used := link
 	used.UsedAt = &linkNow
 	for name, unusable := range map[string]domain.AccessLink{"used": used, "revoked": link.Closed(1, linkNow)} {
-		if err := domain.PlanAccessLinkUse(unusable, active, linkNow); refusalCode(err) != apiv3.CodeInvalidAccessLink {
+		if err := domain.PlanAccessLinkUse(unusable, active, creator, linkNow); refusalCode(err) != apiv3.CodeInvalidAccessLink {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if err := domain.PlanAccessLinkUse(link, active, link.ExpiresAt); refusalCode(err) != apiv3.CodeInvalidAccessLink {
+	if err := domain.PlanAccessLinkUse(link, active, creator, link.ExpiresAt); refusalCode(err) != apiv3.CodeInvalidAccessLink {
 		t.Errorf("expired: %v", err)
 	}
 	suspended := domain.AccountStanding{UserID: 2, State: domain.OrgAccountStateSuspended}
-	if err := domain.PlanAccessLinkUse(link, suspended, linkNow); refusalCode(err) != apiv3.CodeAccountDisabled {
+	if err := domain.PlanAccessLinkUse(link, suspended, creator, linkNow); refusalCode(err) != apiv3.CodeAccountDisabled {
 		t.Errorf("suspended: %v", err)
+	}
+	demoted, disabled := creator, creator
+	demoted.PlatformAdmin = false
+	disabled.State = domain.OrgAccountStateSuspended
+	for name, lost := range map[string]domain.AccountStanding{"suspended creator": disabled, "creator without the right": demoted, "creator not found": {}} {
+		if err := domain.PlanAccessLinkUse(link, active, lost, linkNow); refusalCode(err) != apiv3.CodeInvalidAccessLink {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

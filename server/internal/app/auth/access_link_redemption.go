@@ -45,7 +45,7 @@ func (s *Service) RedeemAccessLink(ctx context.Context, redemption AccessLinkRed
 	if err != nil {
 		return "", fmt.Errorf("hash personal code: %w", err)
 	}
-	login, err := s.spendAccessLink(ctx, link.UserID, tokenHash, factor, redemption, now)
+	login, err := s.spendAccessLink(ctx, link, tokenHash, factor, redemption, now)
 	var refusal *domain.Refusal
 	if errors.As(err, &refusal) && refusal.Code == apiv3.CodeInvalidAccessLink {
 		return "", s.accessLinkRefusal(ctx, keys, &link.UserID, redemption, now)
@@ -53,10 +53,11 @@ func (s *Service) RedeemAccessLink(ctx context.Context, redemption AccessLinkRed
 	return login, err
 }
 
-func (s *Service) spendAccessLink(ctx context.Context, userID int64, tokenHash string, factor []byte, redemption AccessLinkRedemption, now time.Time) (string, error) {
+func (s *Service) spendAccessLink(ctx context.Context, found domain.AccessLink, tokenHash string, factor []byte, redemption AccessLinkRedemption, now time.Time) (string, error) {
 	var login string
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		account, err := s.lockAccessLinkAccount(txCtx, userID)
+		userID := found.UserID
+		account, creator, err := s.lockAccessLinkAccounts(txCtx, userID, found.CreatedByUserID)
 		if err != nil {
 			return err
 		}
@@ -64,7 +65,7 @@ func (s *Service) spendAccessLink(ctx context.Context, userID int64, tokenHash s
 		if err != nil {
 			return err
 		}
-		if err := domain.PlanAccessLinkUse(link, account, now); err != nil {
+		if err := domain.PlanAccessLinkUse(link, account, creator, now); err != nil {
 			return err
 		}
 		login = account.Login

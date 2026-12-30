@@ -49,7 +49,7 @@ func PlanAccessLinkCreation(actorUserID int64, target AccountStanding, open *Acc
 	case target.UserID == actorUserID:
 		return false, Conflict(
 			apiv3.CodeSelf,
-			"A access link is for an account that cannot sign in; yours is signed in.",
+			"An access link is for an account that cannot sign in; yours is signed in.",
 			"Change your personal code under My sign-in methods.",
 		)
 	case target.State != OrgAccountStateActive:
@@ -100,8 +100,9 @@ func UnusableAccessLink() *Refusal {
 	)
 }
 
-func PlanAccessLinkUse(link AccessLink, account AccountStanding, now time.Time) error {
-	if link.State(now) != AccessLinkPending || account.UserID != link.UserID {
+func PlanAccessLinkUse(link AccessLink, account, creator AccountStanding, now time.Time) error {
+	creatorMayGiveAccess := creator.UserID == link.CreatedByUserID && creator.PlatformAdmin && creator.State == OrgAccountStateActive
+	if link.State(now) != AccessLinkPending || account.UserID != link.UserID || !creatorMayGiveAccess {
 		return UnusableAccessLink()
 	}
 	if account.State != OrgAccountStateActive {

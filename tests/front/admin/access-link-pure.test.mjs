@@ -17,10 +17,11 @@ test('one pending link per account: create without one, revoke with one', () => 
 
 test('nothing is offered on one\'s own or a suspended account', () => {
   assert.equal(accessLinkAction(member, 'member', []).kind, 'none');
+  assert.equal(accessLinkAction(member, 'root', null).kind, 'none');
   assert.equal(accessLinkAction({ ...member, state: 'suspended' }, 'root', []).kind, 'none');
 });
 
-test('the code of a access link is read from the fragment only', () => {
+test('the code of an access link is read from the fragment only', () => {
   assert.equal(accessLinkToken('#access=abc123'), 'abc123');
   assert.equal(accessLinkToken('#invitation=abc123'), null);
   assert.equal(accessLinkToken(''), null);
@@ -35,6 +36,8 @@ test('refusals and log lines have their own words in both languages', async () =
       assert.notEqual(tp(accessLinkErrorKey(code)), accessLinkErrorKey(code), `${lang} ${code}`);
     }
     assert.equal(loginLine({ ok: true, method: 'access_link_created' }).status, tp('connex.access_link_created'));
+    const created = loginLine({ ok: true, method: 'access_link_created', ip: '', origin: '', browser: '' });
+    assert.deepEqual([created.ip, created.origin, created.browser], ['', '', '']);
     assert.equal(loginLine({ ok: true, method: 'access_link' }).status, tp('connex.access_link'));
     assert.equal(loginLine({ ok: true, method: 'code' }).status, tp('connex.succeeded'));
   }

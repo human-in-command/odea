@@ -73,7 +73,7 @@ export function loginLine(l: LoginRow): LoginLine {
     origin: l.origin && ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,
     newAddress: !!l.new_ip,
     ip: l.ip,
-    browser: browserSummary(l.browser),
+    browser: l.method === 'access_link_created' ? '' : browserSummary(l.browser),
   };
 }
 

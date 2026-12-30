@@ -37,7 +37,7 @@ func (s *Service) CreateAccessLink(ctx context.Context, request AccessLinkReques
 		ExpiresAt:       now.Add(domain.AccessLinkTTL),
 	}}
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		target, err := s.lockAccessLinkAccount(txCtx, request.TargetUserID)
+		target, _, err := s.lockAccessLinkAccounts(txCtx, request.TargetUserID, request.ActorUserID)
 		if err != nil {
 			return err
 		}
@@ -50,7 +50,7 @@ func (s *Service) CreateAccessLink(ctx context.Context, request AccessLinkReques
 			return err
 		}
 		return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(request.ActorUserID, created.Link,
-			domain.AccessLinkActionCreate, now, request.RemoteIP, request.UserAgent))
+			domain.AccessLinkActionCreate, now, "", ""))
 	})
 	if err != nil {
 		return CreatedAccessLink{}, err
@@ -58,17 +58,20 @@ func (s *Service) CreateAccessLink(ctx context.Context, request AccessLinkReques
 	return created, nil
 }
 
-func (s *Service) lockAccessLinkAccount(txCtx context.Context, userID int64) (domain.AccountStanding, error) {
-	accounts, err := s.stores.AccountStates.LockAccountStandings(txCtx, userID)
+func (s *Service) lockAccessLinkAccounts(txCtx context.Context, userID, creatorID int64) (account, creator domain.AccountStanding, err error) {
+	locked, err := s.stores.AccountStates.LockAccountStandings(txCtx, userID)
 	if err != nil {
-		return domain.AccountStanding{}, fmt.Errorf("lock account %d: %w", userID, err)
+		return account, creator, fmt.Errorf("lock account %d: %w", userID, err)
 	}
-	for _, account := range accounts {
-		if account.UserID == userID {
-			return account, nil
+	for _, standing := range locked {
+		if standing.UserID == userID {
+			account = standing
+		}
+		if standing.UserID == creatorID {
+			creator = standing
 		}
 	}
-	return domain.AccountStanding{}, nil
+	return account, creator, nil
 }
 
 func (s *Service) retireAccessLink(txCtx context.Context, actorUserID int64, target domain.AccountStanding, now time.Time) error {
@@ -88,11 +91,14 @@ func (s *Service) retireAccessLink(txCtx context.Context, actorUserID int64, tar
 }
 
 func accessLinkEvent(actorUserID int64, link domain.AccessLink, action domain.AccessLinkAction, now time.Time, remoteIP, userAgent string) authports.AccessLinkEvent {
-	ip := strings.TrimSpace(remoteIP)
-	return authports.AccessLinkEvent{
+	event := authports.AccessLinkEvent{
 		ActorUserID: actorUserID, Link: link, Action: action, At: now,
-		IP: ip, Origin: ClassifyOrigin(ip), Browser: userAgent,
+		IP: strings.TrimSpace(remoteIP), Browser: userAgent,
 	}
+	if event.IP != "" {
+		event.Origin = ClassifyOrigin(event.IP)
+	}
+	return event
 }
 
 func (s *Service) ListAccessLinks(ctx context.Context) ([]domain.AccessLink, error) {
@@ -110,7 +116,7 @@ func (s *Service) RevokeAccessLink(ctx context.Context, actorUserID, linkID int6
 		if err != nil {
 			return err
 		}
-		if _, err := s.lockAccessLinkAccount(txCtx, found.UserID); err != nil {
+		if _, _, err := s.lockAccessLinkAccounts(txCtx, found.UserID, actorUserID); err != nil {
 			return err
 		}
 		if link, err = s.stores.AccessLinks.AccessLinkByID(txCtx, linkID); err != nil {

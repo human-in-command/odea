@@ -132,7 +132,7 @@ func (h *handler) handleUIRedeemAccessLink(writer http.ResponseWriter, request *
 	if strings.TrimSpace(request.Header.Get("X-Odea-Interface")) != "1" {
 		httpx.WriteError(writer, request, h.deps.Logger, domain.Forbidden(
 			apiv3.CodeInterfaceHeaderMiss,
-			"The X-Odea-Interface: 1 header is required to use a access link.",
+			"The X-Odea-Interface: 1 header is required to use an access link.",
 			"Send X-Odea-Interface: 1 when calling POST /api/v3/ui/access-link.",
 		))
 		return

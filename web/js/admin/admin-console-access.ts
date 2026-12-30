@@ -5,10 +5,10 @@ import { admT, accessLinkAction } from './admin-console-pure.ts';
 import type { AdmUser, AccessLinkRow } from './admin-console-pure.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 
-let links: AccessLinkRow[] = [];
-// The link just created: its address is only ever known here.
+let links: AccessLinkRow[]|null = null;
 // The account whose link waits for the administrator's code.
 let asking: number|null = null;
+// The link just created: its address is only ever known here.
 let shown: { userId: number, url: string }|null = null;
 let failure: { userId: number, error: Parameters<typeof errorBox>[0] }|null = null;
 
@@ -17,7 +17,7 @@ export async function loadAccessLinks(): Promise<void> {
     const reply = await (api('GET', '/api/v3/admin/access-links') as Promise<Reply<'GET /api/v3/admin/access-links'>>);
     links = reply.items || [];
   } catch (error) {
-    links = [];
+    return;
   }
 }
 
@@ -75,8 +75,10 @@ function codeStrip(user: AdmUser, redraw: () => void) {
 export function accessLinkControls(user: AdmUser, redraw: () => void) {
   const action = accessLinkAction(user, getCurrentUser()?.login ?? null, links);
   const error = failure?.userId === user.id ? errorBox(failure.error) : null;
-  if (action.kind === 'none') return [error];
+  const strip = shown?.userId === user.id ? createdStrip(user, shown.url, redraw) : null;
+  if (action.kind === 'none') return [strip, error];
   if (action.kind === 'create') {
+    if (strip) return [strip, error];
     if (asking === user.id) return [codeStrip(user, redraw), error];
     return [h('button', { class: 'btn small', type: 'button', text: admT('adm.access_create'),
       onclick: () => { asking = user.id; failure = null; redraw(); } }), error];
@@ -90,7 +92,7 @@ export function accessLinkControls(user: AdmUser, redraw: () => void) {
           if (shown?.userId === user.id) shown = null;
         });
       } }),
-    shown?.userId === user.id ? createdStrip(user, shown.url, redraw) : null,
+    strip,
     error,
   ];
 }

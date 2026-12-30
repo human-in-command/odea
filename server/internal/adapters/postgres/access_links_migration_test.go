@@ -56,6 +56,18 @@ func TestAccountAccessLinksMigration000147(t *testing.T) {
 			t.Fatalf("record %s: %v", method, err)
 		}
 	}
+	withoutClient := func(method string) error {
+		_, err := pool.Exec(ctx, `
+			INSERT INTO ui_logins (ok, user_id, ip, origin, method) VALUES (TRUE, $1, '', '', $2)
+		`, userID, method)
+		return err
+	}
+	if err := withoutClient("access_link_created"); err != nil {
+		t.Fatalf("creation without a client: %v", err)
+	}
+	if err := withoutClient("code"); err == nil {
+		t.Fatal("sign-in without an address accepted")
+	}
 	if err := record("unknown"); err == nil {
 		t.Fatal("unknown method accepted")
 	}
@@ -74,7 +86,7 @@ func TestAccountAccessLinksMigration000147(t *testing.T) {
 	}
 }
 
-func TestTwoUsesOfAAccessLinkGiveOneSuccess(t *testing.T) {
+func TestTwoUsesOfAnAccessLinkGiveOneSuccess(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
@@ -141,7 +153,7 @@ func TestTwoUsesOfAAccessLinkGiveOneSuccess(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 		SELECT (SELECT COUNT(*) FROM ui_sessions WHERE user_id = $1),
 		       (SELECT COUNT(*) FROM ui_factor_alerts WHERE user_id = $1 AND action = 'changed'),
-		       (SELECT COUNT(*) FROM ui_logins WHERE user_id = $1 AND ok AND actor_user_id = $2 AND method IN ('access_link', 'access_link_created')),
+		       (SELECT COUNT(*) FROM ui_logins WHERE user_id = $1 AND ok AND actor_user_id = $2 AND (method = 'access_link' AND ip <> '' OR method = 'access_link_created' AND ip = '' AND origin = '' AND browser = '')),
 		       (SELECT COUNT(*) FROM audit_log WHERE action IN ('access_link.create', 'access_link.use') AND object_id = $1)
 	`, member, admin).Scan(&sessions, &alerts, &logged, &audited); err != nil {
 		t.Fatalf("read outcome: %v", err)
