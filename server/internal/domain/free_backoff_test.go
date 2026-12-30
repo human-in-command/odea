@@ -224,3 +224,129 @@ func TestResetIsStated(t *testing.T) {
 		}
 	}
 }
+
+func TestAdvanceAccountBackoffDuringRunningPause(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	earlier := now.Add(20 * time.Minute)
+	later := now.Add(3 * time.Hour)
+
+	cases := []struct {
+		name  string
+		steps []struct {
+			at          time.Time
+			reason      string
+			statedReset *time.Time
+		}
+		wantN      int
+		wantUntil  time.Time
+		wantReason string
+		wantStated bool
+	}{
+		{
+			name: "four_usage_limit_refusals_within_five_minutes",
+			steps: []struct {
+				at          time.Time
+				reason      string
+				statedReset *time.Time
+			}{
+				{at: now, reason: "usage limit reached"},
+				{at: now.Add(time.Minute), reason: "usage limit reached"},
+				{at: now.Add(2 * time.Minute), reason: "usage limit reached"},
+				{at: now.Add(4 * time.Minute), reason: "usage limit reached"},
+			},
+			wantN:      1,
+			wantUntil:  now.Add(time.Hour),
+			wantReason: "usage limit reached",
+		},
+		{
+			name: "refusal_after_pause_end_advances_to_two_hours",
+			steps: []struct {
+				at          time.Time
+				reason      string
+				statedReset *time.Time
+			}{
+				{at: now, reason: "usage limit reached"},
+				{at: now.Add(2 * time.Minute), reason: "usage limit reached"},
+				{at: now.Add(time.Hour + time.Minute), reason: "usage limit reached"},
+			},
+			wantN:      2,
+			wantUntil:  now.Add(3*time.Hour + time.Minute),
+			wantReason: "usage limit reached",
+		},
+		{
+			name: "stated_reset_during_pause_replaces_end_earlier",
+			steps: []struct {
+				at          time.Time
+				reason      string
+				statedReset *time.Time
+			}{
+				{at: now, reason: "usage limit reached"},
+				{at: now.Add(2 * time.Minute), reason: "usage limit reached", statedReset: &earlier},
+			},
+			wantN:      1,
+			wantUntil:  earlier,
+			wantReason: "usage limit reached",
+			wantStated: true,
+		},
+		{
+			name: "stated_reset_during_pause_replaces_end_later",
+			steps: []struct {
+				at          time.Time
+				reason      string
+				statedReset *time.Time
+			}{
+				{at: now, reason: "usage limit reached"},
+				{at: now.Add(2 * time.Minute), reason: "usage limit reached", statedReset: &later},
+			},
+			wantN:      1,
+			wantUntil:  later,
+			wantReason: "usage limit reached",
+			wantStated: true,
+		},
+		{
+			name: "overload_during_usage_limit_pause_leaves_it_unchanged",
+			steps: []struct {
+				at          time.Time
+				reason      string
+				statedReset *time.Time
+			}{
+				{at: now, reason: "usage limit reached"},
+				{at: now.Add(5 * time.Minute), reason: "model overloaded"},
+			},
+			wantN:      1,
+			wantUntil:  now.Add(time.Hour),
+			wantReason: "usage limit reached",
+		},
+		{
+			name: "transient_failures_dedup_during_pause_then_advance_after",
+			steps: []struct {
+				at          time.Time
+				reason      string
+				statedReset *time.Time
+			}{
+				{at: now, reason: "HTTP 503 Service Unavailable"},
+				{at: now.Add(2 * time.Minute), reason: "model overloaded"},
+				{at: now.Add(5 * time.Minute), reason: "HTTP 503 Service Unavailable"},
+				{at: now.Add(11 * time.Minute), reason: "HTTP 503 Service Unavailable"},
+			},
+			wantN:      2,
+			wantUntil:  now.Add(31 * time.Minute),
+			wantReason: "HTTP 503 Service Unavailable",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var prev *AccountBackoff
+			var got AccountBackoff
+			for _, step := range tc.steps {
+				got = AdvanceAccountBackoff(prev, step.reason, step.at, step.statedReset)
+				prev = &got
+			}
+			if got.N != tc.wantN || !got.Until.Equal(tc.wantUntil) || got.Reason != tc.wantReason || got.Stated != tc.wantStated {
+				t.Fatalf("got = %+v, want N=%d Until=%v Reason=%q Stated=%v", got, tc.wantN, tc.wantUntil, tc.wantReason, tc.wantStated)
+			}
+		})
+	}
+}
