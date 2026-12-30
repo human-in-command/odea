@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,7 +83,7 @@ func TestPlatformAdminOrganizationActionsAreAudited(t *testing.T) {
 		t.Fatalf("remove team member: %v", err)
 	}
 	invID, err := repo.CreateInvitationTx(ctx, uiports.CreateInvitationTxParams{
-		ActorUserID: admin, OrgID: orgID, Role: "owner", CodeHash: "hash-platform-admin", Now: now, ExpiresAt: now.Add(time.Hour),
+		ActorUserID: admin, OrgID: orgID, Role: "owner", CodeHash: strings.Repeat("e", 64), Now: now, ExpiresAt: now.Add(time.Hour),
 	})
 	if err != nil {
 		t.Fatalf("create invitation: %v", err)

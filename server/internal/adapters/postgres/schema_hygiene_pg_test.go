@@ -25,6 +25,8 @@ func TestSchemaIntegerIDColumnsHaveForeignKeys(t *testing.T) {
 		"agent_feedback.thread_id":            "telemetry",
 		"arbitration_audit_log.owner_user_id": "audit/telemetry",
 		"audit_log.object_id":                 "polymorphic audit",
+		"audit_log.details_organization_id":   "journal outlives the organization",
+		"audit_log.details_team_id":           "journal outlives the team",
 		"command_usage.agent_id":              "telemetry (0 sentinel)",
 		"conduct_events.thread_id":            "telemetry",
 		"deck_reads.max_block_id":             "high-water cursor",

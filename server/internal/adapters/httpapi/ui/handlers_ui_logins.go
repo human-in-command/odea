@@ -39,30 +39,30 @@ type loginSeenResponse struct {
 	OK bool  `json:"ok"`
 }
 
-func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
+func (h *Handler) handleUILogins(response http.ResponseWriter, request *http.Request) {
+	actor, err := h.requireUIOperator(request)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(response, request, h.deps.Logger, err)
 		return
 	}
-	limit := httpx.QueryInt(r, "limit", 100)
+	limit := httpx.QueryInt(request, "limit", 100)
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
-	scope := r.URL.Query().Get("scope")
+	scope := request.URL.Query().Get("scope")
 	if scope != "" && scope != "mine" {
-		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(http.StatusBadRequest, apiv3.CodeInvalidField,
+		httpx.WriteError(response, request, h.deps.Logger, domain.NewRefusal(http.StatusBadRequest, apiv3.CodeInvalidField,
 			"scope must be \"mine\" when set.", "Send scope=mine, or leave scope out.").
 			WithFields(apiv3.FieldProblem{Name: "scope", Problem: "must be \"mine\""}))
 		return
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.EnsureUIService(response, request) {
 		return
 	}
 	ownOnly := scope == "mine"
-	rows, err := h.deps.UI.ListUILogins(r.Context(), actor, ownOnly, limit)
+	rows, err := h.deps.UI.ListUILogins(request.Context(), actor, ownOnly, limit)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(response, request, h.deps.Logger, err)
 		return
 	}
 	items := make([]loginItem, 0, len(rows))
@@ -82,7 +82,7 @@ func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
 			SeenAt:      httpx.TimeTextOrNil(row.SeenAt),
 		})
 	}
-	httpx.WriteJSON(w, http.StatusOK, loginsResponse{
+	httpx.WriteJSON(response, http.StatusOK, loginsResponse{
 		Items: items,
 		All:   actor.CanAdmin() && !ownOnly,
 	})

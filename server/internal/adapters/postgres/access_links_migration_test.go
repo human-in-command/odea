@@ -107,7 +107,7 @@ func TestTwoUsesOfAnAccessLinkGiveOneSuccess(t *testing.T) {
 	admin, member := seed("root-admin", true), seed("recovered", false)
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO ui_sessions (token_hash, user_id, short_code, expires_at)
-		VALUES ('member-session', $1, FALSE, now() + interval '1 day')
+		VALUES (repeat('c', 64), $1, FALSE, now() + interval '1 day')
 	`, member); err != nil {
 		t.Fatalf("seed session: %v", err)
 	}

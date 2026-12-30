@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,9 +27,9 @@ func TestJournalHoldsOneEntryPerAdministrationAction(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	owner, err := auth.CreateUser(ctx, domain.User{Login: "journal-owner", DisplayName: "Owner"})
+	owner, err := auth.CreateUser(ctx, domain.User{Login: "journal-owner", DisplayName: "Owner", Email: "journal-owner@example.test"})
 	must(err)
-	other, err := auth.CreateUser(ctx, domain.User{Login: "journal-member", DisplayName: "Member"})
+	other, err := auth.CreateUser(ctx, domain.User{Login: "journal-member", DisplayName: "Member", Email: "journal-member@example.test"})
 	must(err)
 
 	org, err := ui.CreateOrganizationTx(ctx, uiports.CreateOrganizationTxParams{
@@ -48,7 +49,7 @@ func TestJournalHoldsOneEntryPerAdministrationAction(t *testing.T) {
 	})
 	must(err)
 	invitationID, err := ui.CreateInvitationTx(ctx, uiports.CreateInvitationTxParams{
-		ActorUserID: owner.ID, OrgID: org.OrgID, Role: "member", CodeHash: "journal-code",
+		ActorUserID: owner.ID, OrgID: org.OrgID, Role: "member", CodeHash: strings.Repeat("d", 64),
 		Now: now, ExpiresAt: now.Add(time.Hour),
 	})
 	must(err)
