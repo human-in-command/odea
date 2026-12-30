@@ -39,7 +39,7 @@
   "connector/internal/tools/grok": 519,
   "connector/internal/tools/opencode": 927,
   "connector/internal/tools/pi": 530,
-  "connector/internal/tools/turnspine": 695,
+  "connector/internal/tools/turnspine": 562,
   "connector/internal/tools/vibe": 288,
   "connector/internal/tools/zcode": 1687,
   "connector/internal/turnwatch": 15,

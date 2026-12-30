@@ -26,7 +26,6 @@ type SteerPort interface {
 	Markers() []HandSeen
 }
 
-// Steered: a batch handed to a turn, waiting to be seen entering.
 type Steered struct {
 	Key string
 	IDs []string
@@ -46,13 +45,11 @@ func NewHandBook() *HandBook {
 	return &HandBook{pending: map[string]*Steered{}, entered: map[string]*Steered{}}
 }
 
-// Hands: what a persisted turn recorded of its hands.
 type Hands struct {
 	Steered map[string][]string
 	Entered map[string][]string
 }
 
-// HandsOf: a copy of the hands a persisted turn recorded (nil: none).
 func HandsOf(ev *Persisted) Hands {
 	if ev == nil {
 		return Hands{}
@@ -99,7 +96,6 @@ func (b *HandBook) Add(hand string, s *Steered) {
 	b.mu.Unlock()
 }
 
-// Remove: the hand out of the book, what it held (nil if unknown).
 func (b *HandBook) Remove(hand string) *Steered {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -108,14 +104,12 @@ func (b *HandBook) Remove(hand string) *Steered {
 	return s
 }
 
-// MarkEntered: this hand was seen entering; it stays known to the book.
 func (b *HandBook) MarkEntered(hand string, s *Steered) {
 	b.mu.Lock()
 	b.entered[hand] = s
 	b.mu.Unlock()
 }
 
-// TakeAll: every pending hand, the book emptied.
 func (b *HandBook) TakeAll() map[string]*Steered {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -124,7 +118,6 @@ func (b *HandBook) TakeAll() map[string]*Steered {
 	return out
 }
 
-// IDs: the message ids of the hands sent and not yet seen.
 func (b *HandBook) IDs() map[string]bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -137,7 +130,6 @@ func (b *HandBook) IDs() map[string]bool {
 	return out
 }
 
-// EnteredIDs: the message ids of the hands seen entering.
 func (b *HandBook) EnteredIDs() map[string]bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -166,10 +158,8 @@ func (b *HandBook) Restore(key string, h Hands) {
 	b.mu.Unlock()
 }
 
-// MarkerIDRe: the message ids that can travel in a hand marker.
 var MarkerIDRe = regexp.MustCompile(`^[0-9A-Za-z_.-]+$`)
 
-// SteerSpec: what a tool says of its messages.
 type SteerSpec struct {
 	// Header: the batch header of the conversation's name.
 	Header func(name string) string
@@ -237,7 +227,6 @@ func SteerWaiting[C BaseConv](c *Core[C], key string, port SteerPort, book *Hand
 	return true
 }
 
-// ConfirmHand: this hand showed in the turn's record — its messages have entered.
 func ConfirmHand[C BaseConv](c *Core[C], book *HandBook, hand string) {
 	if s := book.Remove(hand); s != nil {
 		HandEntered(c, book, s, hand)
