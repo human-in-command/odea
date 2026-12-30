@@ -6,6 +6,9 @@ installDom();
 globalThis.window.addEventListener ??= () => {};
 globalThis.addEventListener ??= () => {};
 globalThis.removeEventListener ??= () => {};
+globalThis.document.documentElement = {};
+const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+await chooseLanguage('en');
 const { deckCard } = await import('../../../web/js/for-you/for-you-deck.ts');
 
 const card = (id, content) => ({ id, type: 'card', content, status: 'open', choices: [{ key: 'a', label: 'A' }] });

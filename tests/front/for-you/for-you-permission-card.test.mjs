@@ -1,6 +1,8 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
+const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+await chooseLanguage('en');
 
 globalThis.addEventListener ??= () => {};
 

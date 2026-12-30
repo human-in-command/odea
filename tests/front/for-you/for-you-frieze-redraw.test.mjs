@@ -14,6 +14,8 @@ globalThis.document.documentElement = { clientWidth: 1440 };
 globalThis.window.innerHeight = 900;
 globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 
+const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+await chooseLanguage('en');
 const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
 const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
 const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.ts');

@@ -77,6 +77,8 @@ const origDocQS = (sel) => (sel === '#view-pourtoi' ? view
   : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
 globalThis.document.querySelector = origDocQS;
 
+const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+await chooseLanguage('en');
 const { setCurrent } = await import('../../../web/js/shell/state.ts');
 const FY = await import('../../../web/js/for-you/for-you.ts');
 const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');

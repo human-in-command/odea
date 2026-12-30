@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
+const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+await chooseLanguage('en');
 
 const { dom } = installDom();
 const wide = (q = '') => ({ matches: !String(q).includes('reduced'), addEventListener() {}, removeEventListener() {} });
