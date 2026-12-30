@@ -10,9 +10,11 @@ Usage: python3 tools/front_tests.py [--root DIR] [--reverse]
 """
 
 import argparse
+import json
 import posixpath
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,9 +64,23 @@ def node_command(root: Path, files: list[str]) -> list[str]:
             f"--test-reporter={root / REPORTER}", "--test-reporter-destination=stderr", *files]
 
 
-def run_node(root: Path, files: list[str]) -> tuple[int, str]:
+def order_entry(root: Path, files: list[str]) -> str:
+    return "".join(f"await import({json.dumps((root / rel).as_uri())});\n" for rel in files)
+
+
+def run_files(root: Path, files: list[str]) -> tuple[int, str]:
     proc = subprocess.run(node_command(root, files), cwd=root, capture_output=True, text=True)
     return proc.returncode, proc.stdout + proc.stderr
+
+
+def run_node(root: Path, files: list[str], reverse: bool = False) -> tuple[int, str]:
+    if not reverse or len(files) < 2:
+        return run_files(root, files)
+    with tempfile.TemporaryDirectory(prefix="front-tests-") as tmp:
+        name = f"front-order-{posixpath.dirname(files[0]).replace('/', '-')}.mjs"
+        entry = Path(tmp) / name
+        entry.write_text(order_entry(root, files), encoding="utf-8")
+        return run_files(root, [entry.as_posix()])
 
 
 def parse_output(output: str) -> tuple[bool, list[str], dict[str, int]]:
@@ -98,7 +114,7 @@ def main(argv: list[str]) -> int:
     status = 0
     totals = {key: 0 for key in COUNT_KEYS}
     for label, files in passes:
-        code, output = run_node(root, files)
+        code, output = run_node(root, files, args.reverse)
         print(output, end="" if output.endswith("\n") else "\n")
         finished, _failures, counts = parse_output(output)
         for key in COUNT_KEYS:

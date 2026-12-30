@@ -168,6 +168,18 @@ class RealProcessTest(unittest.TestCase):
                           'tests/front/plans/b.test.mjs': "import test from 'node:test';\ntest('b', () => {});\n"})
         status, output = self.run_runner(root, '--reverse')
         self.assertEqual(status, 0, output)
+        self.assertIn('2 tests: 2 passed, 0 failed, 0 skipped, 0 todo', output)
+
+    def test_reverse_really_runs_the_files_of_a_folder_in_reverse_order(self):
+        files = {}
+        for name in ('a', 'b', 'c'):
+            files[f'tests/front/plans/{name}.test.mjs'] = (
+                "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\n"
+                f"test('{name}', () => appendFileSync(new URL('../../../order.txt', import.meta.url), '{name}\\n'));\n")
+        root = self.tree(files)
+        status, output = self.run_runner(root, '--reverse')
+        self.assertEqual(status, 0, output)
+        self.assertEqual((root / 'order.txt').read_text(encoding='utf-8').split(), ['c', 'b', 'a'])
 
 
 if __name__ == '__main__':
