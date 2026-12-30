@@ -95,8 +95,8 @@ func TestForYouSessionEndsPG(t *testing.T) {
 		t.Fatalf("insert old action: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
-		UPDATE session_termination_requests SET state = 'approved', closed_at = $2 WHERE id = $1
-	`, staleReq.ID, now); err != nil {
+		UPDATE session_termination_requests SET state = 'approved', closed_at = $2, answered_by = $3 WHERE id = $1
+	`, staleReq.ID, now, seed.userID); err != nil {
 		t.Fatalf("approve by hand: %v", err)
 	}
 	rows, err = repo.ListForYouSessionEnds(ctx, seed.userID)
