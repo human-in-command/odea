@@ -69,7 +69,8 @@ func SecretShareRecipient(requested []int64) (int64, *Refusal) {
 }
 
 func CheckSecretShareLabel(label, secret string) *Refusal {
-	if len(secret) < secretShareLeakMinLength || !strings.Contains(label, secret) {
+	value := strings.TrimSpace(secret)
+	if len(value) < secretShareLeakMinLength || !strings.Contains(label, value) {
 		return nil
 	}
 	_, refusal := refuseSecretShare(

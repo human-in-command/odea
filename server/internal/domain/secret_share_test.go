@@ -72,7 +72,7 @@ func TestSecretShareRecipient(t *testing.T) {
 }
 
 func TestSecretShareLabelNeverCarriesTheValue(t *testing.T) {
-	if refusal := CheckSecretShareLabel("the key is hunter22", "hunter22"); refusal == nil {
+	if refusal := CheckSecretShareLabel("the key is hunter22", "hunter22\n"); refusal == nil {
 		t.Fatal("a label quoting the value must be refused")
 	}
 	if refusal := CheckSecretShareLabel("deploy key", "hunter22"); refusal != nil {
