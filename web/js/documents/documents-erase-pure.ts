@@ -71,7 +71,6 @@ export function erasureCause(text: unknown): string | null {
 
 const WHAT_TO_ERASE: Record<string, string> = { message: 'docs.w_msg_ce', piece: 'docs.w_file_ce', document: 'docs.w_doc_ce' };
 
-// Agent messages cannot be hidden from the UI; remind human when hide/archive is available.
 export function eraseText(kind: string, name: unknown, fileable: boolean = true) {
   const what = tp(WHAT_TO_ERASE[kind] || 'docs.w_content_ce');
   const filed = !fileable ? '.' : tp(kind === 'message' ? 'docs.erase_hide_instead' : 'docs.erase_archive_instead');

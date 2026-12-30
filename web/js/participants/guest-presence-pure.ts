@@ -53,7 +53,6 @@ const isOnDemandPermission = (raw: string|null|undefined): boolean => {
   return p === 'read_ask' || p === 'write_only';
 };
 
-// Uses calm "Last call X ago" phrasing instead of alarmist "silent" when inactive or on demand.
 export function presenceLine(i: GuestGateway|null|undefined): GuestPresenceLine {
   const p = presenceOf(i);
   if (i && (i.state === 'to_activate' || i.state === 'a_activer')) return { etat: 'jamais', texte: tp('presence.code_unused') };
@@ -81,7 +80,6 @@ export function isGatewayParticipant(p: GuestParticipant|null|undefined): boolea
   return handle.endsWith('@gateway');
 }
 
-// Fingerprint of visible guest rendering: stays stable across 5 s ticks when nothing visible changed.
 export function guestsSig(guests: GuestGateway[]|null|undefined): string {
   const l = Array.isArray(guests) ? guests : [];
   if (!l.length) return '';

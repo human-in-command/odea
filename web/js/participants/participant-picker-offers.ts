@@ -37,7 +37,6 @@ export function applyOffersUpdate(ctx: PickerContext, data: OffersData | null) {
   ctx.machinesWithoutOffer = (data && data.machines_without_offer) || [];
   if (data && typeof data.has_thread === 'boolean') ctx.hasThread = data.has_thread;
   ctx.byName = repoIndex(ctx.offers);
-  // A tool that knows no model it may run would be refused: said here, before sending.
   const blocked = ((offersWithoutModel(ctx.offers)) as PickerContext['offers']);
   ctx.byName.outils = withoutBlockedTools(ctx.byName.outils, blocked);
   ctx.unavailableOnes = [...ctx.unavailableOnes, ...blocked.map((o) => ({

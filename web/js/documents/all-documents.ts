@@ -46,22 +46,18 @@ function tradUnderDoc(under: string | undefined): string | undefined {
   return under.replace(/ · ouvert\b/, ` · ${t('docs.state_ouvert')}`).replace(/ · fermé\b/, ` · ${t('docs.state_ferme')}`);
 }
 
-/** Non-leaving items. */
 function contextItems(v: View) {
   return v.items.filter((i) => !v.leaving.has(i.id));
 }
 
-/** Map by id. */
 function byId(v: View) {
   return new Map(v.items.map((i) => [i.id, i]));
 }
 
-/** Visible items. */
 function visible(v: View) {
   return filterBy(contextItems(v), v.e, v.clock());
 }
 
-/** Build view. */
 function createView(root: Element, opts: MountOptions): View {
   const column = el('div', { class: 'docs-all' });
   const head = el('div', { class: 'docs-tete' });
@@ -91,19 +87,16 @@ function createView(root: Element, opts: MountOptions): View {
 }
 
 // Redraw only when signature changes so polling preserves focus.
-/** Redraw zone. */
 function redraw(zone: HTMLElement, sig: string, build: () => Array<Node | string | null | false | undefined>) {
   if (zone.dataset.sig === sig) return;
   zone.dataset.sig = sig;
   fill(zone, ...build());
 }
 
-/** View chips. */
 function drawChips(v: View) {
   const list = chipList(v.accounts);
   redraw(v.chips, JSON.stringify([v.e.vue, list]), () => [
     choiceChips(list, v.e.vue, (vue) => choose(v, { ...v.e, vue }), tp('dt.aria_tabs'))]);
-  // Keep active chip scrolled into view on mobile.
   const seg = v.chips.firstElementChild;
   const on = seg && seg.querySelector('.on');
   if (seg && on instanceof HTMLElement && on.offsetLeft + on.offsetWidth > seg.clientWidth) seg.scrollLeft = on.offsetLeft;
@@ -122,7 +115,6 @@ function drawFilters(v: View) {
   v.bar.el.hidden = v.loadValue && !every.length && !activeFilter(v.e);
 }
 
-/** Sort bar. */
 function drawSort(v: View, n: number) {
   v.sortEl.hidden = !n;
   if (!n) return;
@@ -132,7 +124,6 @@ function drawSort(v: View, n: number) {
       (groupe) => choose(v, { ...v.e, groupe }), tp('dt.flt_group'))]);
 }
 
-/** Batch bar. */
 function drawBatch(v: View) {
   const m = byId(v);
   const chosenList = [...v.checkedList].map((id) => m.get(id)).filter(Boolean);
@@ -283,7 +274,6 @@ function drawList(v: View) {
   fill(v.body, unreadLine, ...groups, ...end);
 }
 
-/** Toast banner. */
 function drawToast(v: View) {
   v.toast.hidden = !v.banner;
   if (!v.banner) { fill(v.toast); return; }
@@ -292,7 +282,6 @@ function drawToast(v: View) {
     v.banner.annuler ? el('button', { class: 'docs-toast-undo', type: 'button', text: t('common.cancel') }) : null);
 }
 
-/** Draw view. */
 function draw(v: View) {
   if (v.loadValue) v.e = pruneDocumentFilters(v.e, contextItems(v));
   drawChips(v);
@@ -328,7 +317,6 @@ async function load(v: View, opts?: unknown, silent?: boolean) {
     }
   } catch (err) {
     if (g !== v.generation) return;
-    // Do not report missed poll ticks as errors; keep existing list.
     if (!missedTick((err as Parameters<typeof missedTick>[0]))) v.error = true;
     v.loadValue = v.loadValue || !silent;
     draw(v);
@@ -376,7 +364,6 @@ async function action(v: View, key: string, chosenList: Array<DocItem | null | u
   for (const r of requests) {
     try {
       const rep = await v.send(r.chemin, r.corps);
-      // Batch count excludes unknown IDs (already-filed docs count as done).
       ok += r.corps && r.corps.ids ? r.corps.ids.length - ((rep && rep.unknown) || []).length : 1;
     } catch (err) {}
   }
@@ -501,7 +488,6 @@ function onColumnClick(v: View, ev: MouseEvent) {
     const r = of('.docs-r');
     return r && toggleChecked(v, Number(r.getAttribute('data-id')), ev.shiftKey);
   }
-  // Shift+click on a line selects a range instead of opening the link.
   const r = of('.docs-r');
   if (r && ev.shiftKey && v.anchor != null) {
     ev.preventDefault();

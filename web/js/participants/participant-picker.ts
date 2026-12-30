@@ -206,7 +206,6 @@ function initialState(opts: PickerOptions, created: boolean) {
 
 function createPickerContext(opts: PickerOptions, base: Pick<PickerState, 'created' | 'inTeam' | 'lines' | 'draft' | 'teamNames' | 'inThread'>, header: import('./participant-picker-dom.ts').HeaderDom, place: import('./participant-picker-dom.ts').PlaceDom, shell: import('./participant-picker-dom.ts').ShellDom): PickerContext {
   const { headEl, ...head } = header;
-  // Factories mutate this shared object into a full PickerContext.
   const ctx = (((({
     ...base, opts,
     teamZone: () => base.created && !!header.scope && header.scope.value !== '',
@@ -262,8 +261,7 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
   };
 
   const onContextFilter = async () => {
-    // The candidates come filtered by the server: reread them.
-    try { ctx.latest = (await opts.candidats()) || ctx.latest; } catch (e) { /* keep the last read */ }
+    try { ctx.latest = (await opts.candidats()) || ctx.latest; } catch (e) {}
     if (ctx.lastOffersData) applyOffersUpdate(ctx, ctx.lastOffersData);
     else paintAll();
     if (created) loadPickerTeams(ctx);
@@ -329,7 +327,6 @@ export function participantsWindow(opts: PickerOptions): PickerWindow {
   return apiFen;
 }
 
-// Reopens the picker on the new thread for refused spawns so the user can fix and relaunch.
 function resumeAdd(tid: number, lines: Partial<Line>[], message: string, subject: string) {
   participantsWindow({
     adding: true, tid, subject, lines, message, inThread: tp('cp.this_thread'),

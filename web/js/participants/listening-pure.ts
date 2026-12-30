@@ -6,7 +6,6 @@ export function listeningFor<T>(list: ThreadListening<T> | null, shownId: number
   return list && list.threadId === shownId ? list.agents : null;
 }
 
-/** Drops late replies arriving after the screen moved to another thread. */
 export function keepListening<T>(previous: ThreadListening<T> | null, askedId: number, shownId: number | null, agents: T): ThreadListening<T> | null {
   return askedId === shownId ? { threadId: askedId, agents } : previous;
 }

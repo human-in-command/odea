@@ -1,4 +1,3 @@
-// Server serves the SPA shell for any screen route (/threads/<id>/doc/...), so direct reload works.
 
 export function validRef(ref: string|null|undefined): boolean {
   return ref === 'files' || ref === 'docs' || /^(t|d)\d+$/.test(String(ref || ''));

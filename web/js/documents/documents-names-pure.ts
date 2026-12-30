@@ -126,7 +126,6 @@ const WHATS_NEW = [
   ['replies', 'docs.new_replies'],
 ];
 
-// Empty string means no changes; drives the "modified" badge.
 export function whatsNewLabel(n: unknown): string {
   if (!n || typeof n !== 'object') return '';
   const shares = [];
@@ -160,7 +159,6 @@ export function finishedLabel(): string { return tp('docs.done_btn'); }
 
 export function doneHelp(): string { return tp('docs.done_tip'); }
 
-// Top-level state wins over thread-human human_state.
 export function lineState(l: DocLine | null | undefined): { state: string, comment: string | null, filed_at: string | null } | null {
   if (!l) return null;
   if (l.state) return { state: String(l.state), comment: strOrNull(l.comment), filed_at: strOrNull(l.filed_at) };

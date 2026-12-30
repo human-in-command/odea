@@ -122,7 +122,6 @@ function sectionOf(l: import('./documents-names-pure.ts').DocLine): 'pending' | 
   return deckStanding(l)?.section || 'pending';
 }
 
-// Answered decks await nothing until redelivered; pinned stay visible even when filed.
 export function classifyCard(lines: import('./documents-names-pure.ts').DocLine[] | null | undefined) {
   const pins: import('./documents-names-pure.ts').DocLine[] = [];
   const forYou: import('./documents-names-pure.ts').DocLine[] = [];
@@ -268,7 +267,6 @@ function documentStatusOf(l: import('./documents-names-pure.ts').DocLine) {
     return { settled: true, label: standing.sign.label, classe: standing.sign.classe, nature: natureKind };
   }
   if (isNote(l)) return { settled: true, label: tp('docs.state_note'), classe: 'note', nature: natureKind };
-  // Empty decks (0 blocks) stay discreet until blocks are deposited.
   if (l.genre === 'travail' && !l.blocks) {
     return { settled: true, empty: true, label: tp('docs.st_empty'), classe: 'range', nature: natureKind };
   }

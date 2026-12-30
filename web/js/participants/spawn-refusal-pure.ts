@@ -1,5 +1,3 @@
-// Tool-decision and missing-model refusals arrive as reason codes with tool/machine data (#971)
-// so sentences render in the UI language; unknown reasons pass through as received.
 
 import { errorInfo } from '../core/core-pure.ts';
 
@@ -30,7 +28,6 @@ export function formatSpawnRefusalHeadline(d: RefusalData) {
   const machine = String(d.machine || '').trim();
   const tool = String(d.tool || '').trim();
   const model = String(d.model || '').trim();
-  // A model already qualified by the tool's own provider (`opencode/muse…`) is not prefixed again.
   const toolModel = tool && model && !model.startsWith(`${tool}/`) ? `${tool}/${model}` : (model || tool);
   let headline = role
     ? tp(failed ? 'ev.spawn_failed_role' : 'ev.spawn_refused_role', { role })
@@ -55,7 +52,6 @@ export function failureReason(d: RefusalData) {
     const what = tp('ev.sign_in_again', { outil: d.tool || '', suite: d.machine ? tp('ev.on_machine', { machine: d.machine }) : '' });
     return reason ? `${reason}. ${what}` : what;
   }
-  // Known codes render in the UI language with remedy (#1039); unknown codes pass through raw.
   const code = String(d.reason_code || '').trim();
   if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model') {
     return tp(`ev.${code}`, { outil: d.tool || '', machine: d.machine || '' });
@@ -70,7 +66,6 @@ export function failureReason(d: RefusalData) {
   return reason;
 }
 
-// Synchronous launch refusal sentence in the UI language, or null if unknown (#1039).
 export function launchRefusalText(err: unknown, body?: object | null, approveHere?: boolean) {
   const b = errorInfo(err).body;
   if (!b) return null;
@@ -99,7 +94,6 @@ export function launchRefusalText(err: unknown, body?: object | null, approveHer
   return null;
 }
 
-// #1007: formats prior refusals collected along a launch chain.
 export function chainRefusalList(d: { refusals?: unknown } | null | undefined) {
   const refusals = ((d && Array.isArray(d.refusals) ? d.refusals : []) as NonNullable<RefusalData['refusals']>);
   return refusals
@@ -113,7 +107,6 @@ export function chainRefusalList(d: { refusals?: unknown } | null | undefined) {
 export function renderSpawnRefusal(d: RefusalData) {
   const headline = formatSpawnRefusalHeadline(d);
   let reason = failureReason(d);
-  // A chain's final failure also lists what was refused before (#1007 B).
   const refusals = chainRefusalList(d);
   if (refusals) reason = reason ? `${reason}. ${tp('ev.chain_failures', { liste: refusals })}` : tp('ev.chain_failures', { liste: refusals });
   const text = reason ? tp('ev.spawn_headline_reason', { headline, reason }) : headline;

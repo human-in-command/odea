@@ -134,7 +134,6 @@ async function launchExhausted(ctx: PickerContext, l: Line, { yes, no, state }: 
   launched(ctx, l);
 }
 
-// 409 account_exhausted: offers launching anyway with confirm_exhausted.
 function exhaustedRequest(ctx: PickerContext, l: Line) {
   const parts = requestParts(tp('cp.exhausted_launch'));
   const { yes, no, state } = parts;
@@ -158,7 +157,6 @@ function exhaustedRequest(ctx: PickerContext, l: Line) {
   return el;
 }
 
-// An agent at its post: name only. Roles and models belong to launched sessions, not add-agent requests.
 function postLine(l: Line) {
   const box = ((h('div', { class: 'fp-line poste' },
     h('div', { class: 'fp-line-t', text: agentName(l.c || { agent_type: null }) || l.ref }))) as HTMLElement);

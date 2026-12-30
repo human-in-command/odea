@@ -164,7 +164,6 @@ async function documentRemarks(d: RemarkDoc, opts?: import('../core/core-pure.ts
     read.push(...items);
     if (!items.length || !page.has_more) break;
     const oldMore = items.reduce((a, b) => (Number(a.id) < Number(b.id) ? a : b));
-    // Compare created_at only when both are strings.
     if (typeof oldMore.created_at === 'string' && typeof d.created_at === 'string' && oldMore.created_at < d.created_at) break;
     before = Number(oldMore.id);
   }

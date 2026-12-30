@@ -48,7 +48,6 @@ function threadHuman(t: ThreadRead | undefined) {
   return (t.participants || []).some((p) => p.agent_type === HUMAN_TYPE);
 }
 
-// Discreet poll steps aside while focus is in an input inside the layer.
 function activeInput() {
   const a = document.activeElement;
   return !!(layer && a && layer.racine.contains(a) && a.matches('input, textarea, select'));
@@ -148,7 +147,6 @@ function mount({ tid, ref }: { tid: number, ref: string }) {
   layout.appendChild(root);
   document.addEventListener('keydown', keyStroke);
   back.focus({ preventScroll: true });
-  // Seed breadcrumb from existing DOM title while thread fetch confirms it.
   const alreadyLa = $('.thread-title', main);
   if (alreadyLa && alreadyLa.textContent) threadTitle.textContent = alreadyLa.textContent;
   readThread(tid).then((t) => {
@@ -429,7 +427,6 @@ function unmount() {
   if (side) { side.inert = false; side.removeAttribute('aria-hidden'); }
   const main = $('#thread-main');
   if (main) { main.inert = false; main.removeAttribute('aria-hidden'); }
-  // Restore focus to the element that opened the layer.
   const avant = (c.avant as HTMLElement | null);
   if (avant && avant.isConnected && !avant.inert && typeof avant.focus === 'function') {
     avant.focus({ preventScroll: true });
@@ -437,7 +434,6 @@ function unmount() {
 }
 
 function keyStroke(ev: KeyboardEvent) {
-  // Respect viewer/video modal, active deck key handler, and text inputs before closing.
   if (!layer || ev.defaultPrevented) return;
   if (!layerKeysLive(layer.parked, layer.revealing)) return;
   if (document.documentElement.classList.contains('video-open')) return;
@@ -469,7 +465,6 @@ function mountWorkLayer(docId: number) {
         const rec = recordOf(d);
         if (rec && rec.title) layer.titreDoc.textContent = String(rec.title);
         layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Noun }));
-        // Progress counter lives in the deck screen; keep header minimal.
         const np = documentProposals(d);
         clear(layer.fin).append(...[
           np ? h('span', { class: 'doc-sign prop', text: proposalsLabel(np), title: tp('de.props_tip') }) : null]
@@ -478,7 +473,6 @@ function mountWorkLayer(docId: number) {
   });
 }
 
-// Recompute horizontal scroll fade affordances on resize.
 addEventListener('resize', () => {
   if (!layer) return;
   const zone = $('.doc-reading-g', layer.racine);

@@ -8,7 +8,6 @@ import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, inte
 import { nextVersionLabel, preparationAgentsLabel, preparationOf, preparationPanelsLabel, preparationProgressPct } from '../decks/decks-progress-pure.ts';
 import { dayLabel, day, inPeriod, whenAt } from './all-documents-dates-pure.ts';
 
-// Re-export split pure modules for existing callers.
 export * from './all-documents-dates-pure.ts';
 export * from './all-documents-keys-pure.ts';
 export * from './all-documents-batch-pure.ts';
@@ -91,7 +90,6 @@ export function line(item: DocItem | null | undefined, now: Date) {
     classe: sg.classe,
     aide: sg.aide,
     lecture: isReading(item && item.nature),
-    // Bold/dot only for unread human documents (excludes agent notes and drafts in preparation).
     nouveau: !inPrep && !!item && !!readerOf(item)?.unread && item.audience !== 'agents' && !item.archived_at,
     modifie: !inPrep && modified(n),
     nouveautes: whatsNew,
@@ -143,7 +141,6 @@ export function filterBy(items: Array<DocItem | null | undefined> | null | undef
   return (applyFilters(shown, documentDims(shown), x.filters) as DocItem[]);
 }
 
-// Group historical copies ("Mail X, v1".."v15") under the latest one.
 const RE_VERSION_COPY = /^(.*?)(?:\s*[,—–·(-]+\s*|\s+)v(\d+)\)?\s*$/i;
 
 export function titleSeriesKey(title: unknown): string | null {

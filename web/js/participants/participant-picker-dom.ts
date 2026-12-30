@@ -179,7 +179,6 @@ export function buildModalShell(created: boolean, headEl: HTMLElement): ShellDom
 
 export function buildLaunchPanel(ctx: PickerContext, created: boolean, inTeam: boolean): HTMLElement {
   const { barPlace, projectsBlock } = ctx;
-  // Folded behind its summary when arbitration levels lead; .no-levels keeps it open.
   const manualValue = h('span', { class: 'fp-manual-val' });
   const manualOverride = h('details', { class: 'fp-manual-override', open: true },
     h('summary', null, h('span', { class: 'fp-manual-lbl', text: tp('cp.manual_override') }), manualValue),

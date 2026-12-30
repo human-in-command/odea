@@ -62,7 +62,7 @@ function refuseLength(out: Outgoing, e: unknown) {
   if (!refusal) return;
   ctx.ta.value = content;
   keepThread(ctx.t.id, content);
-  ctx.warning.textContent = ''; // Status line carries the server bound; typing re-shows warning.
+  ctx.warning.textContent = '';
   ctx.adjust();
   if (el.isConnected) el.remove();
   showRefusal(ctx.status, refusal);
@@ -139,11 +139,10 @@ async function runSend(out: Outgoing): Promise<boolean> {
 
 export async function postFromComposer(ctx: SendContext, content: string, { btn, keepDraft, replyTo = null, keepPosition = false }: {btn: HTMLButtonElement|null, keepDraft: boolean, replyTo?: number|null, keepPosition?: boolean}): Promise<boolean> {
   const { t, status, warning, target } = ctx;
-  // Pre-check client cap before clearing composer; refuseLength handles stricter server bounds.
   const tooLong = messageTooLong(content);
   if (tooLong.tooLong) {
     showRefusal(status, tooLong.text);
-    warning.textContent = ''; // Status line carries the refusal; typing re-shows warning.
+    warning.textContent = '';
     return false;
   }
   const trackedThread = ctx.getTrackingThread();

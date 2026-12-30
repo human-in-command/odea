@@ -216,7 +216,6 @@ async function loadThreadList(opts?: ReadOptions) {
 
 function drawList(list: HTMLElement, items: ThreadRow[], total: number, complete: boolean) {
   lastRead = { total, complete };
-  // Work/Personal context filter is applied server-side via api().
   $('#threads-count').textContent = tn('threads.count', total);
   const shares = items.some((t) => t.scope === 'team');
   scopeBar.hidden = !shares;

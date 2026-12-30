@@ -10,7 +10,6 @@ export type Guide = import('./newcomer-guide-pure.ts').Guide;
 export type GuideTool = import('./newcomer-guide-pure.ts').GuideTool;
 export type GuideView = {redraw: () => void, reload: () => void};
 
-// Persists draft, busy state, and fold across For You redraws.
 const draft: { text: string, busy: boolean, error: Parameters<typeof errorBox>[0] | null, failure: string | null, othersOpen: boolean } = { text: '', busy: false, error: null, failure: null, othersOpen: false };
 
 const CHECK = () => {

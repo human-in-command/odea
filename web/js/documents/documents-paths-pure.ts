@@ -103,7 +103,6 @@ export function jumpLabel(documents: unknown, files: unknown, pendingWait: numbe
 
 export function lineAccount(line: import('./documents-names-pure.ts').DocLine, remarks: number): string {
   const r = tn('docs.remarks', remarks);
-  // Read-only docs have no blocks to decide; show remark count only.
   if (lineNature(line) !== 'decide') return r;
   const b = Number(line.blocks) || 0;
   return `${tn('docs.blocks', b)} · ${r}`;

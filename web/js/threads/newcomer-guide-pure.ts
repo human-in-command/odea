@@ -7,7 +7,6 @@ export type GuideTool = {tool: string, name: string, install: Record<string, str
 export type Guide = {steps: GuideStep[], machine: string, agents: GuideAgent[], recommended: GuideTool|null, others: GuideTool[],
   ask: {machine: string, tool: string, name: string}|null};
 
-/** The three steps, in order, with their i18n keys. */
 const STEP_TITLES: Record<string, string> = {
   connect: 'guide.step_connect',
   agent: 'guide.step_agent',
@@ -64,7 +63,6 @@ export function askBody(guide: Guide, text: string) {
   };
 }
 
-/** The thread a launch answer opened, or null. */
 export function launchedThread(res: any) {
   const id = res && ((res.action && res.action.thread_id) || res.thread_id);
   return Number(id) > 0 ? Number(id) : null;

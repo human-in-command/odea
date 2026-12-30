@@ -136,7 +136,6 @@ export function modelBaseKey(id: string | null | undefined): string {
 
 const DESCENDING_EFFORT_ORDER = ['xhigh', 'high', 'medium', 'low'];
 
-// Missing explicit effort steps down (xhigh -> high -> medium -> low); otherwise prefers default then -medium.
 export function resolveModelInCatalog(key: string | null | undefined, catalogue: unknown): string {
   const m = String(key || '').trim();
   if (!m || !Array.isArray(catalogue) || !catalogue.length) return '';
@@ -246,7 +245,6 @@ export function modelSelectionRoleCards(view: SelectionView | null | undefined, 
       outil: tool,
       modeleId: modelId,
       effort: target.effort || '',
-      // Reserved tier (rank 50) never falls back when saturated.
       disponible: available,
       // Hide server explanation (which names its model) when this machine cannot run the level.
       explication: available ? (entry.explanation || '') : '',
@@ -323,7 +321,6 @@ export function modelSelectionAccountSummary(view: SelectionView | null | undefi
       || (a.remplissage ?? 101) - (b.remplissage ?? 101));
 }
 
-// Drops unmeasured accounts: they stay on /subscriptions, not in the spawn flow.
 export function compactLaunchAccountSummary(view: SelectionView | null | undefined, nowMs = Date.now()) {
   const byKey = new Map();
   for (const cp of modelSelectionAccountSummary(view, nowMs)) {

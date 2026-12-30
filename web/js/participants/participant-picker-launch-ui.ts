@@ -134,7 +134,6 @@ export function renderToolsGrid(ctx: PickerContext) {
     const offer: Partial<LaunchOffer> = ctx.offers.find((x) => x.tool === o && (!draft.machine || x.machine === draft.machine)) || {};
     const cat = modelCatalog(offer.models || []);
     const effModel = on && draft.model ? draft.model : initialModel(offer);
-    // The honest label: the resolved model, never the obsolete "tool default" wording.
     const baseModTxt = stripDefault(chosenModelLabel(cat, on && draft.model ? draft.model : initialModel(offer)));
     const subTxt = (offer.accounts || []).length > 1 ? offerModelSubscription(offer, effModel) : '';
     const modTxt = subTxt ? `${subTxt} · ${baseModTxt}` : baseModTxt;
@@ -161,7 +160,6 @@ export function renderToolsGrid(ctx: PickerContext) {
   const quotasUnreadNote = unreadSentence(ctx.quotasUnread);
   if (quotasUnreadNote) toolsGrid.appendChild(h('div', { class: 'error-line', role: 'status', text: quotasUnreadNote }));
   if (ctx.manualValue) {
-    // The folded summary says the active manual choice — nothing when a level drives it.
     ctx.manualValue.textContent = !draft.level && draft.tool
       ? `${ctx.toolLib(draft.tool)}${draft.model ? ` · ${draft.model}` : ''}` : '';
   }
@@ -310,8 +308,6 @@ export function renderArbitrationUi(ctx: PickerContext, applyLevelCard: (c: Leve
   const { draft, arbitrationBlock } = ctx;
   clear(arbitrationBlock);
   const hasLevels = ctx.arbitrationView && ctx.arbitrationView.levels && Object.keys(ctx.arbitrationView.levels).length > 0;
-  // Progressive disclosure: with levels, the manual tool/model picker folds under its
-  // summary (closed once, then left to the user); without levels it stands wide open.
   if (ctx.manualOverride) {
     ctx.manualOverride.classList.toggle('no-levels', !hasLevels);
     if (!hasLevels) ctx.manualOverride.open = true;

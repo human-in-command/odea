@@ -117,7 +117,6 @@ function createLaunchSelection(ctx: PickerContext) {
   }
 
   function ensureToolValid() {
-    // An active arbitration level owns tool+model; re-resolve on project/machine change unless unavailable there.
     if (draft.level) {
       const c = levelCardOf(draft.level);
       const onMachine = !!(c && c.disponible && (!draft.machine

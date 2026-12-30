@@ -96,7 +96,6 @@ export function exhaustedRefusal(err: unknown): { why: string } | null {
   return { why: launchRefusalText(err) || (typeof body.why === 'string' ? body.why : '') };
 }
 
-// Agents added at their post carry no role or model (those belong to launched sessions, not threads).
 export function launchRequest(list: Line[], { launchBody, autoRole }: { launchBody: (l: Line) => LaunchBody, autoRole: (l: Line) => string }): LaunchRequest {
   const out: LaunchRequest = { participants: [], entries: [], launches: [] };
   for (const l of list) {

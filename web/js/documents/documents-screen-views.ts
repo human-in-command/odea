@@ -70,14 +70,12 @@ export async function mountMarkdown(ctx: ViewsCtx, id: number) {
   const activeAfterFetch = ctx.getLayer();
   if (!activeAfterFetch || activeAfterFetch.tid !== tid || activeAfterFetch.ref !== `d${id}`) return;
   rememberRefs(d && d.refs, d && d.content ? [d.content] : []);
-  // Redirect legacy doc IDs with deck_id to their deck view when server provides it.
   const ref = openingRef(id, d.deck_id);
   if (ref && ref !== `d${id}`) {
     navigate(layerPath(tid, ref), true);
     return;
   }
   paintMarkdown({ ctx, tid, id, actionError: h('div', { class: 'doc-archive-err', role: 'alert' }) }, d);
-  // Slow poll of remarks only; delayMs marks timeouts as missed ticks.
   activeAfterFetch.minuteur = registerPoll('doc-remarks', () => {
     if (ctx.getLayer() && !ctx.activeInput()) {
       const card = $('.layer-doc .doc-remarks');
@@ -99,7 +97,6 @@ function paintMarkdown(md: MarkdownView, doc: DocumentDetail) {
   clear(layer.outils);
   layer.titreDoc.textContent = doc.title;
   layer.fin.appendChild(h('span', { class: 'doc-sign lire', text: tp('msg.to_read') }));
-  // Docs are archived via "I'm done"; permanent secret erasure lives at bottom of menu.
   const mdBody = h('div', { class: 'msg-body doc-body' }, renderText(doc.content));
   const left = h('div', { class: 'doc-reading-g' },
     h('p', { class: 'doc-reading-meta', text: tp('de.posted_meta', { qui: doSessionName(doc.author), quand: when(doc.created_at), tid: doc.thread_id }) }),
@@ -142,7 +139,6 @@ function paintMarkdown(md: MarkdownView, doc: DocumentDetail) {
         onclick: () => archiveAction(md, doc, 'archive') }));
     }
     if (archivable || human) live.outils.append(menuArchiver(md, doc, archivable, human));
-    // Remarks follow thread composer rules; archived docs are read-only.
     if (archivable && human) right.appendChild(composeRemark(doc));
   });
 }
@@ -233,7 +229,6 @@ export async function mountFiles(ctx: ViewsCtx, back?: { texte?: string, annuler
   const { vivantes: aliveOnes, archivees: archivedOnes } = partitionAttachments(all);
   if (!archivedOnes.length) layer.archivees = false;
   const shown = layer.archivees ? archivedOnes : aliveOnes;
-  // Register visible thread images for the viewer sequence.
   recordImages(tid, shown.map((p) => ({ ...p, auteur: p.author })));
   const total = Math.max(aliveOnes.length, ((attachments && attachments.total) || 0) - archivedOnes.length);
   const account = h('p', { class: 'fich-account faint', role: 'status',

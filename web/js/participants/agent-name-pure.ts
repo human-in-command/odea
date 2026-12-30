@@ -72,7 +72,6 @@ export function neutralAgentLabel(owner: string|null|undefined, agentType: strin
   return tp('agent.neutral');
 }
 
-// Translates English server neutral labels into the active UI language.
 export function localizedPublicName(name: string): string {
   const m = /^(?:agent of (.+?)|external agent)(?: · (.+))?$/.exec(name);
   return m ? neutralAgentLabel(m[1], m[2]) : name;
@@ -84,7 +83,6 @@ export function publicNameSource(x: AgentNameSource|null|undefined): string {
   return String(raw).trim().toLowerCase();
 }
 
-// False on fallback labels, which already include the owner's name.
 export function shouldAppendOwner(x: AgentNameSource|null|undefined): boolean {
   if (!x || typeof x !== 'object') return true;
   if (publicNameSource(x) === 'fallback') return false;

@@ -43,7 +43,6 @@ export async function readLaunch(tid: number, force?: boolean): Promise<OffersDa
   } catch (e) { return c ? c.data : null; }
 }
 
-/** In a team thread, includes team members and lent agents (`dispo:<n>`, never a machine). */
 function openAdd(t: ThreadView, initialDoor: string | null = null) {
   const tid = t.id;
   const team = t.scope === 'team' && t.team ? t.team : null;
@@ -104,7 +103,6 @@ export function setStrip(tid: number, el: Strip) {
   el.focusGeste();
 }
 
-// Proposes ending sessions left with no open thread after closing; nothing is pre-checked or ended without confirmation.
 export async function orphelinesEndPropose(t: ThreadView) {
   let r;
   try { r = await readSessions(true); } catch (e) { return; }
@@ -113,7 +111,6 @@ export async function orphelinesEndPropose(t: ThreadView) {
   setStrip(t.id, orphelinesStrip(orphelines, { fermer: closeStrip, apres: () => { forgetSessions(); } }));
 }
 
-// Reads session actions from GET /api/v3/ui/sessions (not the thread view).
 export async function participantActions(t: ThreadView, p: Participant) {
   const after = () => { forgetSessions(); };
   let s = null;
@@ -153,7 +150,6 @@ export async function participantActions(t: ThreadView, p: Participant) {
   };
 }
 
-// Reason field is offered but optional when leaving a thread.
 export function leaveStrip(t: ThreadView) {
   const field = h('input', { type: 'text', class: 'gs-field', maxlength: CAUSE_MAX,
     placeholder: tp('ppl.leave_ph'),
@@ -205,7 +201,6 @@ function listeningLine(handle: string, sessionId: number | null) {
   const whenAt = state === 'injoignable' && (ses || sessionId == null) ? agoView(ses || a) : null;
   const blocking = sessionId != null ? blockedText(ses)
     : state === 'injoignable' ? [...a.sessions.values()].map(blockedText).find(Boolean) || null : null;
-  // one state, its reason: a session that will not answer for now says why (#895).
   const answer = sessionId != null ? sessionAnswerLine(ses && ses.answer) : null;
   const handingOver = !!(ses && showsHandingOverBadge(ses));
   return { etat: handingOver ? 'passation' : state, blocage: blocking,
@@ -240,7 +235,6 @@ export function updateMarksListening() {
     if (!blocked) { blocked = h('div', { class: 'ppl-blocked' }); chip.appendChild(blocked); }
     blocked.textContent = line.blocage;
   });
-  // The next read asks with these participants on the card, so it ends the rereads.
   if (joined) readListening();
 }
 

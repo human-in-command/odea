@@ -18,7 +18,7 @@ export function keepThread(tid: number, v: string) {
   try {
     if (v) localStorage.setItem(CMP_STORE + tid, v);
     else localStorage.removeItem(CMP_STORE + tid);
-  } catch (e) { /* in memory */ }
+  } catch (e) {}
 }
 
 function readJson<T>(key: string, fallback: T): T {
@@ -26,7 +26,7 @@ function readJson<T>(key: string, fallback: T): T {
 }
 
 function writeJson(key: string, v: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* memory */ }
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {}
 }
 
 function seenUpTo(tid: number): number {

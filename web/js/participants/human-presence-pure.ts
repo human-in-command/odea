@@ -61,7 +61,6 @@ export function presenceHaloOpacity(presence: HumanPresence|null|undefined, t: n
   return 0.16 + 0.06 * Math.sin((Number(t) || 0) * 1.6);
 }
 
-// Works without any agent or machine of that user.
 export function humanThreadIdsByUser(threads: OverviewThread[]|null|undefined): Map<number|string, Set<number>> {
   const out = new Map();
   for (const t of threads || []) {

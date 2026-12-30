@@ -360,7 +360,6 @@ function showUnreadThread(main: HTMLElement, parts: readonly string[]|null|undef
   if (text) main.prepend(h('div', { class: 'error-line thread-unread', role: 'status', text }));
 }
 
-// Rate-limit stream rereads and merge pending scopes so no route is lost.
 let waitingScope: import('../core/change-pure.ts').ChangeScope|null = null;
 const threadGate = createRereadGate({
   run: () => {

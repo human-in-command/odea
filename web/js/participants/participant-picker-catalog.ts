@@ -118,8 +118,6 @@ function updateSentenceAndFooter(ctx: PickerContext) {
   const nbInv = effective.length - nbLaunch;
 
   if (initialMsgBlock) {
-    // Shown when creating a thread with invitees without a spawn (for spawns, the "First
-    // instructions" field already serves as the 1st message).
     initialMsgBlock.hidden = team || !(nbInv > 0 && nbLaunch === 0);
   }
 

@@ -122,7 +122,6 @@ export function effortLevel(e: string|{level?: string, niveau?: string, source?:
   return s || null;
 }
 
-/** Tier label when known (raw model + effort in tooltip), else short model + effort; never "tool default". */
 export function modelPill(model: string|CatalogModel|null|undefined, effort?: string|{level?: string, niveau?: string, source?: string}|null|undefined, level: Parameters<typeof sessionLevelInfo>[0] = null): ModelPill|null {
   const id = typeof model === 'string' ? model : String((model && model.id) || '');
   const brief = model ? briefLabel(model) : '';

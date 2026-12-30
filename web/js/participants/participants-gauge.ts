@@ -7,7 +7,6 @@ import { decimalMark } from '../core/formats-pure.ts';
 import { GAUGE_THRESHOLD } from '../sessions/sessions-pure.ts';
 import { toolOf } from '../network/network-pure.ts';
 
-// Only measured sessions show a gauge; stale measures stay greyed with their age so they never read as fresh.
 export { GAUGE_THRESHOLD };
 const kTok = (n: number) => (n >= 1e6 ? `${decimalMark((n / 1e6).toFixed(n % 1e6 ? 2 : 0))} M`
   : n >= 1000 ? `${Math.round(n / 1000)} k` : String(n));
@@ -28,8 +27,6 @@ const WINDOW_SOURCE: Record<string, string> = { connector: 'ppl.source_host', ad
   catalogue: 'ppl.source_catalog', modele: 'ppl.source_suffix', family: 'ppl.source_family' };
 
 export function measuresText(m: Metrics) {
-  // states are never mute: a failure says its reason, a cumulative total does not compare to
-  // a window, an old value is said.
   if (m.state === 'failed') {
     return [tp('ppl.measure_failed', { raison: m.reason || tp('machines.reason_unknown') }),
       measureAge(m) ? tp('ppl.said', { age: measureAge(m) }) : null].filter(Boolean).join(' · ');
@@ -51,7 +48,6 @@ export function measuresText(m: Metrics) {
     m.value_stale ? tp('ppl.old_value') : null].filter(Boolean).join(' · ');
 }
 
-// Cumulative totals show only a bare value, never a progress bar; failures show a badge with the reason on hover.
 export function gauge(m: Metrics, short?: boolean, opts?: { sansAgeFrais?: boolean }) {
   const age = measureAge(m);
   const showAge = !!(age && (!(opts && opts.sansAgeFrais) || m.stale || m.state === 'failed'));

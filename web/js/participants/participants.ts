@@ -55,7 +55,6 @@ function cognitiveBadge(p: Participant) {
     title: t.tooltip || t.label, 'aria-label': t.tooltip || t.label });
 }
 
-// Patches tier badges in place once arbitration loads; unresolved models keep their raw pill.
 function applyCognitiveTiers() {
   const card = $('.thread-people');
   if (!card || !arbitration.view) return;

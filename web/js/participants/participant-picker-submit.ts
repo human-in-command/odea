@@ -75,7 +75,6 @@ async function launchInNewThread(threadId: number, launches: import('./participa
       const approval = approvalRequested(err);
       refused.push({
         ...l.resume, approval, exhausted: ex ? ex.why : null,
-        // The refused lines reopen in a window that can launch: it shows the button.
         error: ex ? ex.why : refusalText(err, l.body, !!approval)
           || (err.status === 401 ? tp('cp.session_expired') : tp('cp.launch_refused')),
       });

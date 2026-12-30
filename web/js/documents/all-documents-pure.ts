@@ -11,7 +11,6 @@ export { whatsNewLabel } from './documents-pure.ts';
 
 export const HEADING = 'Documents';
 export const UNDO_MS = 6000;
-// Page size cap matching the server ceiling.
 const LIMIT = 200;
 
 export const DOC_FILTERS = [

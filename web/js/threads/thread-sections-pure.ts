@@ -42,13 +42,11 @@ const QUIET_MS = 24 * 3600 * 1000;
 const SECTIONS = [
   { key: 'epingles', get title() { return tp('sec.pinned'); }, foldedByDefault: false },
   { key: 'miens', get title() { return tp('sec.mine'); }, foldedByDefault: false },
-  // Never fold open team threads under "Between agents".
   { key: 'equipe', get title() { return tp('sec.team_join'); }, foldedByDefault: false },
   { key: 'attente', get title() { return tp('sec.waiting'); }, foldedByDefault: true },
   { key: 'fond', get title() { return tp('sec.background'); }, foldedByDefault: true },
   { key: 'calmes', get title() { return tp('sec.quiet'); }, foldedByDefault: true },
   { key: 'clos', get title() { return tp('sec.closed'); }, foldedByDefault: false },
-  // Quiet threads between agents stay in agents, not calmes.
   { key: 'agents', get title() { return tp('sec.agents'); }, foldedByDefault: true },
 ];
 
