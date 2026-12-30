@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// CommandUsageRepository keeps the totals of the commands agents run.
 type CommandUsageRepository interface {
 	// AddCommandUsage adds totals to a day. A session of another machine than
 	// machineID is not followed: its uses are kept without an agent.
