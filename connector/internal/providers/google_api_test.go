@@ -132,7 +132,7 @@ func TestGoogleAPIKeyStrictPermissionsAndFailures(t *testing.T) {
 	if err != nil || len(accs) != 1 {
 		t.Fatalf("initial accounts = %+v err=%v", accs, err)
 	}
-	if accs[0].Label != googleDefaultAPILabel || strings.Contains(accs[0].Label, rawKey) {
+	if accs[0].Label != "Google API" || strings.Contains(accs[0].Label, rawKey) {
 		t.Fatalf("raw key in configured label must be sanitized: %q", accs[0].Label)
 	}
 	accountKey := prov.Identifier(accs[0])
