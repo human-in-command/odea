@@ -104,6 +104,16 @@ function ensureScreenChrome(nav: HTMLElement | null, main: HTMLElement | null, m
   }
 }
 
+function ensureAccountKindTag(): void {
+  const wordmark = $('.top .wordmark');
+  if (!wordmark || $('.top .account-kind')) return;
+  const tag = h('span', { class: 'account-kind' });
+  const label = () => { tag.textContent = tp('shell.administration_account'); };
+  label();
+  addEventListener('odea:lang', label);
+  wordmark.after(tag);
+}
+
 export function initChrome({ lock, onGuestArrival }: { lock: HTMLElement; onGuestArrival: (code: string, connected: null) => void }) {
   const menuBtn = $('#menu-btn');
   const menuBtnBottom = $('#menu-btn-bottom');
@@ -113,6 +123,7 @@ export function initChrome({ lock, onGuestArrival }: { lock: HTMLElement; onGues
   const moreBtn = $('#plus-btn');
   const popMore = $('#plus-pop');
   ensureScreenChrome(nav, main, popMore, menuPop);
+  ensureAccountKindTag();
 
   const menuEntries = () => $$('button, select', menuPop).filter((b) => !b.hidden && !b.hasAttribute('data-theme-choice'));
   const menuItemsForNav = () => {

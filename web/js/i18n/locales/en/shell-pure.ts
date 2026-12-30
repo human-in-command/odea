@@ -186,6 +186,7 @@ export const TEXTS: Record<string, string> = {
   'theme.palette': 'Palette',
   'theme.scene3d': '3D Scene',
   'theme.floor3d': '3D Floor',
+  'shell.administration_account': 'Administration account',
   'shell.activity_now': 'Activity now',
   'shell.auto_handoff': 'Automatic handoff',
   'shell.overview': 'Overview',

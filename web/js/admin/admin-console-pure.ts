@@ -1,7 +1,7 @@
 import { formatShortDayDateTime } from '../core/formats-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import type { sanitizeEncryption } from './admin-encryption-pure.ts';
-import type { Reply } from '../../../tests/front/types/api.generated.js';
+import type { DomainAccountKind, Reply } from '../../../tests/front/types/api.generated.js';
 
 export type AdmStorage = {
   getItem: ((k: string) => (string|null));
@@ -10,6 +10,7 @@ export type AdmStorage = {
 };
 export type AdminSession = {
   platform_admin?: boolean;
+  kind?: DomainAccountKind;
 };
 export type AdminViewState = {
   platformAdmin: boolean;
@@ -118,8 +119,9 @@ export function writeViewMode(storage: AdmStorage|null, mode: unknown): boolean 
 }
 
 export function adminViewState(session: AdminSession|null|undefined, storage: AdmStorage|null|undefined) {
-  const admin = !!session && session.platform_admin === true;
-  const mode = readViewMode(storage);
+  const own = session?.kind === 'administration';
+  const admin = own || (!!session && session.platform_admin === true);
+  const mode = own ? 'admin' : readViewMode(storage);
   return {
     platformAdmin: admin,
     mode,

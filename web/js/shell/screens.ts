@@ -61,8 +61,8 @@ function loadAdminMod(): Promise<AdminModule> {
   ));
 }
 
-export function syncAdminRole(user: { platform_admin?: boolean } | null | undefined): void {
-  if ((user && user.platform_admin !== false) || adminMod || adminP) {
+export function syncAdminRole(user: { platform_admin?: boolean; kind?: string } | null | undefined): void {
+  if ((user && (user.platform_admin !== false || user.kind === 'administration')) || adminMod || adminP) {
     void loadAdminMod().then((m) => m.syncAdminChrome(user || null)).catch(() => {});
   }
 }

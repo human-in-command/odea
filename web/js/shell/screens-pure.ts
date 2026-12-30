@@ -1,3 +1,5 @@
+import type { DomainAccountKind } from '../../../tests/front/types/api.generated.js';
+
 export type ScreenDefinition = {
   id: string;
   route: string;
@@ -11,6 +13,7 @@ export type ScreenDefinition = {
   more: boolean;
   menu: boolean;
   adminOnly?: boolean;
+  administration?: boolean;
   badge?: 'for_you' | 'documents' | 'enrollments' | null;
   insertAfter?: string | null;
   filtered: boolean;
@@ -19,6 +22,8 @@ export type ScreenDefinition = {
 };
 
 export const DEFAULT_SCREEN = 'pourtoi';
+
+export const ADMINISTRATION_SCREEN = 'admin';
 
 export const SCREENS: readonly ScreenDefinition[] = [
   {
@@ -184,6 +189,7 @@ export const SCREENS: readonly ScreenDefinition[] = [
     more: false,
     menu: true,
     adminOnly: true,
+    administration: true,
     badge: null,
     filtered: false,
     fastBeat: false,
@@ -200,6 +206,7 @@ export const SCREENS: readonly ScreenDefinition[] = [
     nav: false,
     more: false,
     menu: true,
+    administration: true,
     badge: null,
     filtered: false,
     fastBeat: false,
@@ -227,6 +234,12 @@ export function viewForPathHead(head: string | null | undefined): string {
 export function routeOfScreen(id: string | null | undefined): string {
   const found = screenById(id);
   return found ? found.route : '';
+}
+
+export function redirectForAccount(kind: DomainAccountKind, pathname: string): string | null {
+  if (kind !== 'administration') return null;
+  const head = pathname.split('/').find(Boolean) || '';
+  return screenByRoute(head)?.administration ? null : `/${routeOfScreen(ADMINISTRATION_SCREEN)}`;
 }
 
 export function formerScreenHeads(): Record<string, string> {
