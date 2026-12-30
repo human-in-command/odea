@@ -159,7 +159,7 @@ func (f *FakeAuthRepo) GetUserByEmail(context.Context, string) (domain.User, err
 	return domain.User{}, domain.ErrNotFound
 }
 
-func (f *FakeAuthRepo) GetSoleActiveUser(context.Context) (domain.User, error) {
+func (f *FakeAuthRepo) GetSoleActivePerson(context.Context) (domain.User, error) {
 	return domain.User{}, domain.ErrNotFound
 }
 

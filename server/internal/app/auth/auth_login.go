@@ -149,8 +149,8 @@ func wrongCurrentCode() *domain.Refusal {
 
 func (s *Service) lookupLoginUser(ctx context.Context, login string) (domain.User, error) {
 	if login == "" {
-		// On single-user instances (login_required: false), the lock screen omits the login field.
-		return s.stores.Users.GetSoleActiveUser(ctx)
+		// With one active personal account (login_required: false), the lock screen omits the login field.
+		return s.stores.Users.GetSoleActivePerson(ctx)
 	}
 	if strings.Contains(login, "@") {
 		return s.stores.EmailAuth.GetUserByEmail(ctx, login)
@@ -380,7 +380,11 @@ func (s *Service) SessionState(ctx context.Context, cookieToken string) (authpor
 	state := authports.UISessionState{
 		SetupRequired: userCount == 0,
 		CodeDefined:   userCount > 0,
-		LoginRequired: userCount > 1,
+	}
+	if userCount > 0 {
+		if state.LoginRequired, err = s.loginRequired(ctx); err != nil {
+			return authports.UISessionState{}, err
+		}
 	}
 	if strings.TrimSpace(cookieToken) == "" {
 		return state, nil
@@ -396,6 +400,17 @@ func (s *Service) SessionState(ctx context.Context, cookieToken string) (authpor
 	state.ShortCode = sess.ShortCode
 	state.User = &user
 	return state, nil
+}
+
+func (s *Service) loginRequired(ctx context.Context) (bool, error) {
+	_, err := s.stores.Users.GetSoleActivePerson(ctx)
+	if errors.Is(err, domain.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find sole active person: %w", err)
+	}
+	return false, nil
 }
 
 // BrowserSessionEnded reports that the session behind cookieToken is gone or

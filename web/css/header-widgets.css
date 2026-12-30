@@ -12,6 +12,8 @@
 .lock-msg.err { color: var(--bad); }
 .lock-go { width: 100%; max-width: 280px; min-height: 44px; }
 .lock-passkey { margin-bottom: 2px; }
+.lock-other { min-height: 44px; }
+.lock-other:disabled { color: var(--muted); cursor: default; }
 
 /* Wider box than login so example placeholders do not clip mid-word. */
 #setup-form.lock-box { max-width: 420px; gap: 14px; }

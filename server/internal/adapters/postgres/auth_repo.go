@@ -50,29 +50,29 @@ func (r *AuthRepo) CountUsers(ctx context.Context) (int64, error) {
 	return count, nil
 }
 
-func (r *AuthRepo) GetSoleActiveUser(ctx context.Context) (domain.User, error) {
+func (r *AuthRepo) GetSoleActivePerson(ctx context.Context) (domain.User, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, login, COALESCE(email, ''), display_name, platform_admin, kind, state, created_at
 		FROM users
-		WHERE state = 'active'
+		WHERE state = 'active' AND kind = $1
 		ORDER BY id ASC
 		LIMIT 2
-	`)
+	`, domain.AccountKindPerson)
 	if err != nil {
-		return domain.User{}, fmt.Errorf("query sole active user: %w", err)
+		return domain.User{}, fmt.Errorf("query sole active person: %w", err)
 	}
 	defer rows.Close()
 	var users []domain.User
 	for rows.Next() {
 		var u domain.User
 		if err := rows.Scan(&u.ID, &u.Login, &u.Email, &u.DisplayName, &u.PlatformAdmin, &u.Kind, &u.State, &u.CreatedAt); err != nil {
-			return domain.User{}, fmt.Errorf("scan sole active user: %w", err)
+			return domain.User{}, fmt.Errorf("scan sole active person: %w", err)
 		}
 		users = append(users, u)
 	}
 	if err := rows.Err(); err != nil {
-		return domain.User{}, fmt.Errorf("iterate sole active user: %w", err)
+		return domain.User{}, fmt.Errorf("iterate sole active person: %w", err)
 	}
 	if len(users) != 1 {
 		return domain.User{}, domain.ErrNotFound
