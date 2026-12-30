@@ -173,6 +173,8 @@ func (s *Service) createLoginUISession(ctx context.Context, user domain.User, ve
 			ShortCode: shortCode,
 			CreatedAt: now,
 			ExpiresAt: expiresAt,
+			Browser:   userAgent,
+			IP:        remoteIP,
 		}); err != nil {
 			return err
 		}
@@ -501,6 +503,8 @@ func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP
 			ShortCode: false,
 			CreatedAt: now,
 			ExpiresAt: expiresAt,
+			Browser:   userAgent,
+			IP:        remoteIP,
 		}); err != nil {
 			return err
 		}

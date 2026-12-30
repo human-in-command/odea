@@ -8965,6 +8965,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/browsers:
+    get:
+      operationId: get_ui_account_browsers
+      summary: List your open browsers (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiBrowsersResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/browsers/sign-out-others:
+    post:
+      operationId: post_ui_account_browsers_sign_out_others
+      summary: Sign out all your other browsers (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiBrowserSignOutResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/browsers/{browser_id}:
+    delete:
+      operationId: delete_ui_account_browsers_browser_id
+      summary: Sign out one of your other browsers (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: browser_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiBrowserSignOutResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/account/code:
     post:
       operationId: post_ui_account_code
@@ -38288,6 +38357,48 @@ components:
           type: string
         login:
           type: string
+    AuthUiBrowserJSON:
+      type: object
+      required:
+        - browser
+        - current
+        - id
+        - ip
+        - last_used_on
+        - signed_in_at
+      properties:
+        browser:
+          type: string
+        current:
+          type: boolean
+        id:
+          type: integer
+        ip:
+          type: string
+        last_used_on:
+          type:
+            - string
+            - 'null'
+        signed_in_at:
+          type: string
+    AuthUiBrowserSignOutResponseJSON:
+      type: object
+      required:
+        - signed_out
+      properties:
+        signed_out:
+          type: integer
+    AuthUiBrowsersResponseJSON:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthUiBrowserJSON'
     AuthUiCodeChangeResponseJSON:
       type: object
       required:
