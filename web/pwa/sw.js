@@ -444,6 +444,7 @@ const MODULES = [
   'network/network-renders.ts',
   'network/network-repo-colors.ts',
   'network/network-resumption-pure.ts',
+  'network/network-scene-split-pure.ts',
   'network/network-scene-state-pure.ts',
   'network/network-scene.ts',
   'network/network-session-state.ts',
