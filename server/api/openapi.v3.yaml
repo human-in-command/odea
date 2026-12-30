@@ -5115,6 +5115,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/attachments/shared:
+    post:
+      operationId: post_threads_thread_id_attachments_shared
+      summary: Create or trigger threads/<thread_id>/attachments/shared
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentShareBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AttachmentUploadResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/attachments/{attachment_id}:
     get:
       operationId: get_threads_thread_id_attachments_attachment_id
@@ -17936,6 +17971,22 @@ components:
       name: X-Odea-Gateway
       description: Time-limited guest gateway access token.
   schemas:
+    AttachmentShareBody:
+      properties:
+        source_thread_id:
+          type: integer
+          minimum: 1.0
+          title: Source Thread Id
+        attachment_id:
+          type: integer
+          minimum: 1.0
+          title: Attachment Id
+      additionalProperties: false
+      type: object
+      required:
+        - source_thread_id
+        - attachment_id
+      title: AttachmentShareBody
     ErrorResponse:
       type: object
       required:

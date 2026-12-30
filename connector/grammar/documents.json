@@ -251,12 +251,12 @@
           "name": "target",
           "former": "cible",
           "type": "string",
-          "help": "thread number (to download) or action: archive|restore"
+          "help": "thread number (to download) or action: archive|restore|share"
         },
         {
           "name": "args",
           "type": "string",
-          "help": "<n> (to download) or <thread> <n> (for archive|restore)",
+          "help": "<n> (to download), <thread> <n> (for archive|restore) or <source-thread> <n> (for share)",
           "optional": true,
           "multiple": true
         }
@@ -282,11 +282,20 @@
           ],
           "type": "flag",
           "help": "overwrite an existing regular file at --to (download only; refuses symlinks)"
+        },
+        {
+          "name": "to_thread",
+          "flags": [
+            "--to-thread"
+          ],
+          "type": "int",
+          "value": "thread",
+          "help": "with share: the thread that receives the file"
         }
       ],
       "text_name": "text",
       "writes": true,
-      "example": "odea file 35 42 --to /tmp/\nodea file archive 35 42\nodea file restore 35 42"
+      "example": "odea file 35 42 --to /tmp/\nodea file archive 35 42\nodea file restore 35 42\nodea file share 35 42 --to-thread 51"
     },
     {
       "name": "documents",

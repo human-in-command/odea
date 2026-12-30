@@ -510,6 +510,15 @@ func (r *ContentRepo) GetAttachment(ctx context.Context, threadID, attID int64) 
 				WHERE b.attachment_id = att.id
 				  AND dt.thread_id = $1
 			)
+			OR EXISTS (
+				SELECT 1
+				FROM message_files shared
+				JOIN messages msg ON msg.id = shared.message_id
+				WHERE shared.attachment_id = att.id
+				  AND msg.thread_id = $1
+				  AND msg.deleted_at IS NULL
+				  AND msg.archived_at IS NULL
+			)
 		  )
 	`, threadID, attID).Scan(
 		&out.ID, &out.ThreadID, &out.MessageID, &out.Name, &out.ContentType,
