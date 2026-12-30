@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+
+	"odea/connector/internal/api"
 )
 
 type RawCall func(method, path string, body any) (json.RawMessage, error)
@@ -74,6 +76,13 @@ func asShown(raw json.RawMessage) json.RawMessage {
 		}
 	}
 	return out
+}
+
+func shownRefusal(refusal *api.Refusal) json.RawMessage {
+	if refusal == nil || len(bytes.TrimSpace(refusal.Raw)) == 0 {
+		return json.RawMessage("{}")
+	}
+	return asShown(refusal.Raw)
 }
 
 func shownNumber(number string) string {

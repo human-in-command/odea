@@ -90,7 +90,6 @@ func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *
 	})
 	newClient := func(alias string) *api.Client {
 		cl := api.New("https://odea.test", "tok")
-		cl.Ordered = true
 		cl.Alias = alias
 		cl.Http = &http.Client{Transport: transport}
 		return cl
@@ -104,10 +103,10 @@ func mockService(t *testing.T, handler func(rec recordedHTTP, r *http.Request) *
 			}
 			return newClient(alias).Raw(m, path, body, sess)
 		},
-		Deposit: func(path string, data []byte, session int64) (any, error) {
+		Deposit: func(path string, data []byte, session int64) (json.RawMessage, error) {
 			return newClient("").Deposit(path, fmt.Sprint(session), data, RepositoryType)
 		},
-		DepositWithAlias: func(alias, path string, data []byte, session int64) (any, error) {
+		DepositWithAlias: func(alias, path string, data []byte, session int64) (json.RawMessage, error) {
 			return newClient(alias).Deposit(path, fmt.Sprint(session), data, RepositoryType)
 		},
 		Download: func(path string, session int64) (*api.File, error) {

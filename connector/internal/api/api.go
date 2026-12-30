@@ -22,7 +22,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/connector/internal/pyjson"
 	"odea/shared/apiv3"
 )
 
@@ -57,11 +56,11 @@ type Refusal struct {
 	ErrorName string
 	// Envelope: typed decode into apiv3.ErrorResponse when the error body
 	// matches the canonical shape; nil when the body is not JSON or a field has
-	// an unexpected shape (Body and PyBody still keep the decoded JSON).
+	// an unexpected shape (Body and Raw still keep the received JSON).
 	Envelope *apiv3.ErrorResponse
-	// PyBody: the same body, keys in the order received (for `--json`); an
-	// empty object if the body is not one.
-	PyBody *pyjson.Object
+	// Raw: the received JSON object (for `--json`); `{}` if the body is not
+	// one.
+	Raw json.RawMessage
 }
 
 // NewRefusal follows `RefusAgora.__init__`.
@@ -73,7 +72,7 @@ func NewRefusal(code int, body map[string]any) *Refusal { // free JSON by nature
 		Code:      code,
 		Body:      body,
 		ErrorName: refusalErrorName(code, body["error"]),
-		PyBody:    pyjson.New(),
+		Raw:       json.RawMessage("{}"),
 	}
 }
 
@@ -144,6 +143,10 @@ func DecodeRefusal(code int, raw []byte) *Refusal {
 		body = nil
 	}
 	r := NewRefusal(code, body)
+	trimmed := bytes.TrimSpace([]byte(text))
+	if len(trimmed) > 0 && trimmed[0] == '{' && json.Valid(trimmed) {
+		r.Raw = json.RawMessage(trimmed)
+	}
 	var env apiv3.ErrorResponse
 	if body != nil && json.Unmarshal([]byte(text), &env) == nil {
 		r.Envelope = &env
@@ -182,9 +185,6 @@ type Client struct {
 	Agent   string
 	Timeout time.Duration
 	Http    *http.Client
-	// Ordered: responses as pyjson values (ordered objects), as the Python
-	// reads them; otherwise maps.
-	Ordered bool
 	// Alias: when non-empty, sent in the X-Odea-Alias header to track
 	// retired command aliases.
 	Alias         string
@@ -282,9 +282,14 @@ func (c *Client) Raw(method, path string, body any, session string) (json.RawMes
 	if err != nil {
 		return nil, err
 	}
+	return received(status, raw)
+}
+
+// received: the body of an answer as it came, nil when blank; *Refusal or
+// *Unreachable otherwise.
+func received(status int, raw []byte) (json.RawMessage, error) {
 	if status >= 400 {
-		_, err := InterpretOrdered(status, raw)
-		return nil, err
+		return nil, DecodeRefusal(status, raw)
 	}
 	text := bytes.ToValidUTF8(raw, []byte("\uFFFD"))
 	if len(bytes.TrimSpace(text)) == 0 {
@@ -344,53 +349,8 @@ func (c *Client) send(method, path string, body any, session string) (int, []byt
 	return status, raw, nil
 }
 
-// InterpretOrdered: like Interpret, as pyjson values (ordered objects,
-// the Python's `json.loads`).
-func InterpretOrdered(status int, raw []byte) (any, error) {
-	text := strings.ToValidUTF8(string(raw), "\uFFFD")
-	if status >= 400 {
-		r, err := Interpret(status, raw)
-		var refusal *Refusal
-		if errors.As(err, &refusal) {
-			if v, e := pyjson.Load([]byte(text)); e == nil {
-				if o := pyjson.Obj(v); o != nil {
-					refusal.PyBody = o
-				}
-			}
-		}
-		return r, err
-	}
-	if strings.TrimSpace(text) == "" {
-		return nil, nil
-	}
-	v, err := pyjson.Load([]byte(text))
-	if err != nil {
-		return nil, &Unreachable{Reason: unreadableAnswer}
-	}
-	return v, nil
-}
-
-// Interpret: the HTTP code and the body → the value, *Refusal or
-// *Unreachable.
-func Interpret(status int, raw []byte) (any, error) {
-	text := strings.ToValidUTF8(string(raw), "�")
-	if status >= 400 {
-		return nil, DecodeRefusal(status, raw)
-	}
-	if strings.TrimSpace(text) == "" {
-		return nil, nil
-	}
-	d := json.NewDecoder(strings.NewReader(text))
-	d.UseNumber()
-	var v any
-	if d.Decode(&v) != nil {
-		return nil, &Unreachable{Reason: unreadableAnswer}
-	}
-	return v, nil
-}
-
 // Request: the machine's single point of HTTP execution — a request, without
-// token or Odea header: `Client.Do` uses it to talk to Odea, and
+// token or Odea header: `Client.Raw` uses it to talk to Odea, and
 // `installation.poster`, `fournisseurs.getJSON` and `update.ReadManifest` for
 // their own calls (installation code, third-party providers, update
 // manifest), each with its own headers and its own reading of the body; a

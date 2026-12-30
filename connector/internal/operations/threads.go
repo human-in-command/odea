@@ -178,7 +178,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 			"odea invite "+a.String("thread")+" <addresses> --because \"why you bring them in, 200 characters at most\"")
 	}
 	var lines []string
-	raws := []any{}
+	raws := []json.RawMessage{}
 	code := grammar.OK
 	for _, address := range extractArgStringList(a.Any("addresses")) {
 		added, raw, err := answered[apiv3.InviteAddedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/participants",
@@ -186,7 +186,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 		if err != nil {
 			if refusal, ok := err.(*api.Refusal); ok {
 				lines = append(lines, address+" : "+AgoraRefusal(refusal))
-				raws = append(raws, refusal.PyBody)
+				raws = append(raws, shownRefusal(refusal))
 				code = grammar.REFUSAL
 				continue
 			}

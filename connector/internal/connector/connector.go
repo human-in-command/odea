@@ -491,7 +491,6 @@ func (c *Connector) sessionClient(agent, alias string, timeout time.Duration, se
 		cl.Agent = agent
 	}
 	cl.Alias = alias
-	cl.Ordered = true
 	if timeout > 0 {
 		cl.Timeout = timeout
 	}
@@ -530,16 +529,15 @@ func (c *Connector) DownloadWithAlias(alias, path string, timeout time.Duration,
 	return f, err
 }
 
-// Deposit: a binary POST on behalf of the session; the JSON response, ordered like Call.
-func (c *Connector) Deposit(path string, bytesList []byte, typ string, timeout time.Duration, session int64) (any, error) {
+// Deposit: a binary POST on behalf of the session; the JSON response, as received.
+func (c *Connector) Deposit(path string, bytesList []byte, typ string, timeout time.Duration, session int64) (json.RawMessage, error) {
 	return c.DepositWithAlias("", path, bytesList, typ, timeout, session)
 }
 
 // DepositWithAlias: like Deposit, setting X-Odea-Alias when alias is non-empty.
-func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ string, timeout time.Duration, session int64) (any, error) {
+func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ string, timeout time.Duration, session int64) (json.RawMessage, error) {
 	cl := api.New(c.URL, c.theToken())
 	cl.Alias = alias
-	cl.Ordered = true
 	if timeout > 0 {
 		cl.Timeout = timeout
 	}
@@ -548,7 +546,13 @@ func (c *Connector) DepositWithAlias(alias, path string, bytesList []byte, typ s
 		sess = fmt.Sprint(session)
 		cl.SessionSecret = c.sessionSecret(session)
 	}
-	return c.keepAccount(func() (any, error) { return cl.Deposit(path, sess, bytesList, typ) })
+	var raw json.RawMessage
+	_, err := c.keepAccount(func() (any, error) {
+		var err error
+		raw, err = cl.Deposit(path, sess, bytesList, typ)
+		return nil, err
+	})
+	return raw, err
 }
 
 func (c *Connector) callRaw(method, path string, body any) (json.RawMessage, error) {

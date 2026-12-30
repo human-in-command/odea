@@ -54,8 +54,8 @@ type Service struct {
 	DownloadWithAlias func(alias, path string, session int64) (*api.File, error)
 	// Deposit: abinary POST on behalf of a session (`odea attach`); nil:
 	// the command answers that it is unavailable.
-	Deposit          func(path string, bytesList []byte, session int64) (any, error)
-	DepositWithAlias func(alias, path string, bytesList []byte, session int64) (any, error)
+	Deposit          func(path string, bytesList []byte, session int64) (json.RawMessage, error)
+	DepositWithAlias func(alias, path string, bytesList []byte, session int64) (json.RawMessage, error)
 	// BinaryVersion: the version of the binary, said by the ping in
 	// "version" ("": nothing, the response of the Python witness).
 	// "connector" remains the version of the local socket (0.1.39 had read
@@ -328,7 +328,7 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 		}
 	}
 	if sv.Deposit != nil || sv.DepositWithAlias != nil {
-		gs.depositFile = func(path string, bytesList []byte) (any, error) {
+		deposit := func(path string, bytesList []byte) (json.RawMessage, error) {
 			if aliasName != "" && sv.DepositWithAlias != nil {
 				return sv.DepositWithAlias(aliasName, path, bytesList, ident.SessionID)
 			}
@@ -336,6 +336,13 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 				return sv.Deposit(path, bytesList, ident.SessionID)
 			}
 			return sv.DepositWithAlias("", path, bytesList, ident.SessionID)
+		}
+		gs.depositFile = func(path string, bytesList []byte) (any, error) {
+			answer, err := deposit(path, bytesList)
+			if err != nil || answer == nil {
+				return nil, err
+			}
+			return asShown(answer), nil
 		}
 	}
 	if sv.Wakeup != nil {

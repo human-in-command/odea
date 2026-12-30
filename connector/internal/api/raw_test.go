@@ -42,7 +42,7 @@ func TestRawReturnsTheBytesReceived(t *testing.T) {
 	client.Http = answering(409, `{"error":"not_received","why":"w"}`)
 	_, err := client.Raw("GET", "/api/v3/x", nil, "")
 	var refusal *Refusal
-	if !errors.As(err, &refusal) || refusal.ErrorName != "not_received" || refusal.PyBody.Len() != 2 {
+	if !errors.As(err, &refusal) || refusal.ErrorName != "not_received" || string(refusal.Raw) != `{"error":"not_received","why":"w"}` {
 		t.Errorf("refusal: %v", err)
 	}
 }

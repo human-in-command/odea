@@ -176,7 +176,7 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 	if err != nil {
 		var ra *api.Refusal
 		if errors.As(err, &ra) && ra.Code == http.StatusConflict {
-			return Output{Code: grammar.REFUSAL, Text: FormatDeliverConflict(ra), Raw: ra.PyBody}, nil
+			return Output{Code: grammar.REFUSAL, Text: FormatDeliverConflict(ra), Raw: shownRefusal(ra)}, nil
 		}
 		return Output{}, err
 	}

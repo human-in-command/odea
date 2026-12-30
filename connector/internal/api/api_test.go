@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -27,24 +26,24 @@ func marshaled(t *testing.T, v any) string {
 	return string(b)
 }
 
-func TestInterpret(t *testing.T) {
-	v, err := Interpret(200, []byte(`{"id": 35}`))
-	if err != nil || marshaled(t, v) != `{"id":35}` {
-		t.Fatalf("%v %v", v, err)
+func TestReceived(t *testing.T) {
+	raw, err := received(200, []byte(`{"id": 35}`))
+	if err != nil || string(raw) != `{"id": 35}` {
+		t.Fatalf("%q %v", raw, err)
 	}
-	if v, err := Interpret(204, nil); v != nil || err != nil {
-		t.Errorf("vide : %v %v", v, err)
+	if raw, err := received(204, nil); raw != nil || err != nil {
+		t.Errorf("vide : %q %v", raw, err)
 	}
 	var inj *Unreachable
-	if _, err := Interpret(200, []byte("<html>")); !errors.As(err, &inj) {
+	if _, err := received(200, []byte("<html>")); !errors.As(err, &inj) {
 		t.Errorf("html : %v", err)
 	}
 	var r *Refusal
-	_, err = Interpret(409, []byte(`{"error": "non_recus", "why": "des messages", "what_to_do": "lire"}`))
+	_, err = received(409, []byte(`{"error": "non_recus", "why": "des messages", "what_to_do": "lire"}`))
 	if !errors.As(err, &r) || r.ErrorName != "non_recus" || r.Error() != "HTTP 409 non_recus : des messages" || r.WhatToDo() != "lire" {
 		t.Errorf("%#v", err)
 	}
-	_, err = Interpret(502, []byte("passerelle"))
+	_, err = received(502, []byte("passerelle"))
 	if !errors.As(err, &r) || r.ErrorName != "http_502" || r.Error() != "HTTP 502 http_502 :" {
 		t.Errorf("%#v / %q", err, err)
 	}
@@ -80,11 +79,7 @@ func TestHeadersWithoutServer(t *testing.T) {
 func TestDecodeRefusalTolerant(t *testing.T) {
 	t.Run("canonical envelope with object id and unknown field", func(t *testing.T) {
 		raw := []byte(`{"z_extra": 1, "error": "not_found", "why": "missing thread", "what_to_do": "check id", "resource": "thread", "id": {"kind": "thread", "n": 42}, "fields": [{"name": "thread", "problem": "unknown"}], "retry_after_s": 5, "details": {"scope": "public"}}`)
-		_, err := InterpretOrdered(404, raw)
-		var r *Refusal
-		if !errors.As(err, &r) {
-			t.Fatalf("expected *Refusal, got %v", err)
-		}
+		r := DecodeRefusal(404, raw)
 		if r.Code != 404 || r.ErrorName != "not_found" || r.Why() != "missing thread" || r.WhatToDo() != "check id" {
 			t.Fatalf("unexpected refusal fields: code=%d err=%q why=%q what=%q", r.Code, r.ErrorName, r.Why(), r.WhatToDo())
 		}
@@ -100,19 +95,14 @@ func TestDecodeRefusalTolerant(t *testing.T) {
 		if r.Body["z_extra"] != float64(1) {
 			t.Fatalf("expected Body to retain extra fields: %#v", r.Body)
 		}
-		wantOrder := []string{"z_extra", "error", "why", "what_to_do", "resource", "id", "fields", "retry_after_s", "details"}
-		if !reflect.DeepEqual(r.PyBody.Keys(), wantOrder) {
-			t.Fatalf("PyBody key order = %v, want %v", r.PyBody.Keys(), wantOrder)
+		if string(r.Raw) != string(raw) {
+			t.Fatalf("Raw = %q, want %q", r.Raw, raw)
 		}
 	})
 
 	t.Run("fallback to map when details has unexpected shape", func(t *testing.T) {
 		raw := []byte(`{"z_first": true, "error": "not_received", "why": "unread messages", "what_to_do": "read them", "details": "not an object", "a_last": 9}`)
-		_, err := InterpretOrdered(409, raw)
-		var r *Refusal
-		if !errors.As(err, &r) {
-			t.Fatalf("expected *Refusal, got %v", err)
-		}
+		r := DecodeRefusal(409, raw)
 		if r.Envelope != nil {
 			t.Fatalf("expected nil Envelope on fallback, got %+v", r.Envelope)
 		}
@@ -122,9 +112,8 @@ func TestDecodeRefusalTolerant(t *testing.T) {
 		if r.Body["details"] != "not an object" || r.Body["z_first"] != true {
 			t.Fatalf("Body lost raw fields: %#v", r.Body)
 		}
-		wantOrder := []string{"z_first", "error", "why", "what_to_do", "details", "a_last"}
-		if !reflect.DeepEqual(r.PyBody.Keys(), wantOrder) {
-			t.Fatalf("PyBody key order = %v, want %v", r.PyBody.Keys(), wantOrder)
+		if string(r.Raw) != string(raw) {
+			t.Fatalf("Raw = %q, want %q", r.Raw, raw)
 		}
 	})
 
@@ -156,31 +145,23 @@ func TestDecodeRefusalTolerant(t *testing.T) {
 		}
 		for _, tc := range cases {
 			t.Run(tc.name, func(t *testing.T) {
-				_, err := InterpretOrdered(422, []byte(tc.raw))
-				var r *Refusal
-				if !errors.As(err, &r) {
-					t.Fatalf("expected *Refusal, got %v", err)
-				}
+				r := DecodeRefusal(422, []byte(tc.raw))
 				if r.Envelope != nil {
 					t.Fatalf("expected nil Envelope, got %+v", r.Envelope)
 				}
 				if r.Code != 422 || r.ErrorName != tc.wantErr || r.Why() != tc.wantWhy || r.WhatToDo() == "" {
 					t.Fatalf("unexpected refusal: code=%d err=%q why=%q what=%q", r.Code, r.ErrorName, r.Why(), r.WhatToDo())
 				}
-				if r.PyBody == nil || len(r.PyBody.Keys()) == 0 {
-					t.Fatalf("expected PyBody populated, got %#v", r.PyBody)
+				if string(r.Raw) != tc.raw {
+					t.Fatalf("Raw = %q, want %q", r.Raw, tc.raw)
 				}
 			})
 		}
 	})
 
 	t.Run("null body stays empty refusal", func(t *testing.T) {
-		_, err := InterpretOrdered(500, []byte(`null`))
-		var r *Refusal
-		if !errors.As(err, &r) {
-			t.Fatalf("expected *Refusal, got %v", err)
-		}
-		if r.Envelope != nil || r.Code != 500 || r.ErrorName != "http_500" || len(r.Body) != 0 {
+		r := DecodeRefusal(500, []byte(`null`))
+		if r.Envelope != nil || r.Code != 500 || r.ErrorName != "http_500" || len(r.Body) != 0 || string(r.Raw) != "{}" {
 			t.Fatalf("unexpected null refusal: %+v", r)
 		}
 	})

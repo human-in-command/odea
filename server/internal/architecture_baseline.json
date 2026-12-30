@@ -1,7 +1,6 @@
 {
   "app_ports_assertions": {},
   "connector_pyjson_uses": {
-    "connector/internal/api/api.go": 5,
     "connector/internal/machine/system.go": 2,
     "connector/internal/v3fake/v3fake.go": 3
   },

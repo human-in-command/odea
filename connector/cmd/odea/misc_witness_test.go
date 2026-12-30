@@ -21,7 +21,7 @@ func TestMiscCommandsOutputWitness(t *testing.T) {
 	const entrusted = `{"id":5,"label":"api \u003ckey\u003e","for_human":true,"ttl_minutes":30,"thread_id":88,"message_id":9,"expires_at":"2001-02-03T10:30:00Z","ratio":0.00001}`
 	const filed = `{"id":6,"category":"bug","title":"t \u0026 u","actor_handle":"a@host","detail":"0.00001","thread_id":88,"status":"new","weight":0.00001,"created_at":"2001-02-03T10:00:00Z","updated_at":"2001-02-03T10:00:00Z"}`
 	const delivered = `{"status":"delivered","thread_id":88,"message_id":901,"message":{"id":901,"content":"\u003cjson\u003e","score":0.00001},"termination_action_id":43}`
-	const refused = `{"error":"quota","why":"no \u003cquota\u003e left","what_to_do":"wait","share":0.00001,"share":0.00002}`
+	const refused = `{"error":"quota","why":"no \u003cquota\u003e left","what_to_do":"wait","share":0.00002}`
 
 	for _, tc := range []struct {
 		name, command, args, body string

@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-
-	"odea/connector/internal/pyjson"
 )
 
 // Uploading an attachment (`odea joindre`), without a server (fake
@@ -18,13 +16,12 @@ func TestDeposit(t *testing.T) {
 		headers: http.Header{"Content-Type": {"application/json"}}}
 	c := New("http://odea.invalid:7820", "jeton-de-test")
 	c.Http = &http.Client{Transport: f}
-	c.Ordered = true
 	r, err := c.Deposit("/v2/threads/88/pieces?nom=a.png", "61", []byte("\x89PNG-octets"), "application/octet-stream")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := pyjson.Obj(pyjson.Obj(r).Get("piece")); p == nil || pyjson.Str(p.Get("id")) != "13" {
-		t.Errorf("%v", r)
+	if string(r) != f.body {
+		t.Errorf("%s", r)
 	}
 	v := f.seen
 	body, _ := io.ReadAll(v.Body)
@@ -44,7 +41,6 @@ func TestDepositRefusal(t *testing.T) {
 		headers: http.Header{"Content-Type": {"application/json"}}}
 	c := New("http://odea.invalid:7820", "jeton-de-test")
 	c.Http = &http.Client{Transport: f}
-	c.Ordered = true
 	_, err := c.Deposit("/v2/threads/88/pieces", "61", []byte("x"), "application/octet-stream")
 	var r *Refusal
 	if !errors.As(err, &r) || r.ErrorName != "piece_trop_grosse" || strings.Contains(err.Error(), "jeton") {

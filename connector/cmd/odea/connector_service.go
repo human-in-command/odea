@@ -166,10 +166,10 @@ func newOperationsService(c *connector.Connector, g *grammar.Grammar, ch state.P
 			return c.DownloadWithAlias(alias, ch, 300*time.Second, session, apiv3.AttachmentMaxBytes)
 		},
 		// `odea write --file` / `odea doc --file` / `odea attach`, same timeout (300 s: 100 MB at most).
-		Deposit: func(ch string, bytesList []byte, session int64) (any, error) {
+		Deposit: func(ch string, bytesList []byte, session int64) (json.RawMessage, error) {
 			return c.Deposit(ch, bytesList, operations.RepositoryType, 300*time.Second, session)
 		},
-		DepositWithAlias: func(alias, ch string, bytesList []byte, session int64) (any, error) {
+		DepositWithAlias: func(alias, ch string, bytesList []byte, session int64) (json.RawMessage, error) {
 			return c.DepositWithAlias(alias, ch, bytesList, operations.RepositoryType, 300*time.Second, session)
 		},
 	}

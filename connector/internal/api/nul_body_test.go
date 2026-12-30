@@ -52,7 +52,7 @@ func TestRawRefusesNULAndPassesLiteralEscape(t *testing.T) {
 
 // A NUL body on a /api/v3/connector/ path is sent to the server: the server
 // exempts these paths, and a NUL in a session must not lose the whole lot.
-func TestDoRawSendsNULBodyOnConnectorPath(t *testing.T) {
+func TestRawSendsNULBodyOnConnectorPath(t *testing.T) {
 	c := New("http://odea.invalid:7820/", "jeton-de-test")
 	f := &nulCapture{}
 	c.Http = &http.Client{Transport: f}

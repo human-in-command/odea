@@ -31,7 +31,6 @@ func withMemoryDeliveryCall(t *testing.T, handler func(*http.Request) (int, stri
 		}, nil
 	}))
 	cl := api.New("memory://odea.invalid", "tok")
-	cl.Ordered = true
 	return func(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
 		cl.Timeout = timeout
 		sess := ""

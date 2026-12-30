@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -68,8 +69,7 @@ func (c *Client) Download(path, session string, max int64) (*File, error) {
 	defer rep.Body.Close()
 	if rep.StatusCode >= 400 {
 		raw, _ := io.ReadAll(io.LimitReader(rep.Body, 64*1024))
-		_, err := Interpret(rep.StatusCode, raw)
-		return nil, err
+		return nil, DecodeRefusal(rep.StatusCode, raw)
 	}
 	bytesRead, err := io.ReadAll(io.LimitReader(rep.Body, max+1))
 	if err != nil {
@@ -89,8 +89,8 @@ func (c *Client) Download(path, session string, max int64) (*File, error) {
 // Deposit: a binary POST on behalf of the session (`odea joindre`) — the
 // bytes of a file as a raw body, `typ` as Content-Type, the length announced
 // (Odea refuses a file that is too big before reading it). Returns the JSON
-// response like Do; errors: *Refusal, *Unreachable.
-func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (any, error) {
+// response as received; errors: *Refusal, *Unreachable.
+func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (json.RawMessage, error) {
 	headers := map[string]string{"X-Odea-Token": c.Token, "Content-Type": typ}
 	if session != "" {
 		headers["X-Odea-Session"] = session
@@ -117,8 +117,5 @@ func (c *Client) Deposit(path, session string, bytesRead []byte, typ string) (an
 		}
 		return nil, unreachable(err)
 	}
-	if c.Ordered {
-		return InterpretOrdered(status, raw)
-	}
-	return Interpret(status, raw)
+	return received(status, raw)
 }

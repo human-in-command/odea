@@ -205,7 +205,7 @@ func TestPythonWitnesses(t *testing.T) {
 					}
 					e := api.NewRefusal(int(code), body)
 					if o := pyjson.Obj(l[1]); o != nil {
-						e.PyBody = o
+						e.Raw = json.RawMessage(pyjson.Dumps(o, -1))
 					}
 					return nil, e
 				case r.Has("injoignable"):
