@@ -185,14 +185,17 @@ test('a verdict, a remark, an archive and the answer name the version on screen'
 });
 
 test('a version without a question is offered to read, with no count and nothing to decide', async () => {
+  const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
   const restore = installFakeDom(async () => ({ body: {} }));
   try {
-    const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
     const { ptAssemblages } = await import('../../../web/js/for-you/for-you-ops.ts');
-    setAppLanguage('en');
+    await chooseLanguage('en');
     const text = (node) => `${node._textContent || ''} ${node.children.map(text).join(' ')}`;
     const read = text(ptAssemblages([{ id: 5, thread_id: 42, title: 'Notes', blocks: 3 }]));
     assert.match(read, /to read/);
     assert.doesNotMatch(read, /to decide|0 panels|\bReview\b(?! deck)/);
-  } finally { restore(); }
+  } finally {
+    await chooseLanguage('fr');
+    restore();
+  }
 });

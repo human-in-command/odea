@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 class FakeElement {
@@ -35,24 +35,38 @@ class FakeElement {
   before() {}
 }
 
-globalThis.Node = FakeElement;
-globalThis.document = {
-  body: new FakeElement('body'),
-  documentElement: new FakeElement('html'),
-  activeElement: null,
-  createElement: (tag) => new FakeElement(tag),
-  createElementNS: (_, tag) => new FakeElement(tag),
-  createTextNode: (text) => Object.assign(new FakeElement('#text'), { ownText: String(text) }),
-  querySelector: () => null,
-  querySelectorAll: () => [],
-  addEventListener() {},
-  removeEventListener() {},
-};
-globalThis.window = globalThis;
-globalThis.innerWidth = 390;
-globalThis.addEventListener = () => {};
-globalThis.removeEventListener = () => {};
-globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+function installDom() {
+  const names = ['Node', 'document', 'window', 'innerWidth', 'addEventListener', 'removeEventListener', 'matchMedia'];
+  const saved = names.map((n) => [n, Object.getOwnPropertyDescriptor(globalThis, n)]);
+  globalThis.Node = FakeElement;
+  globalThis.document = {
+    body: new FakeElement('body'),
+    documentElement: new FakeElement('html'),
+    activeElement: null,
+    createElement: (tag) => new FakeElement(tag),
+    createElementNS: (_, tag) => new FakeElement(tag),
+    createTextNode: (text) => Object.assign(new FakeElement('#text'), { ownText: String(text) }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  globalThis.window = globalThis;
+  globalThis.innerWidth = 390;
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  return () => {
+    for (const [n, d] of saved) {
+      if (d) Object.defineProperty(globalThis, n, d);
+      else delete globalThis[n];
+    }
+  };
+}
+installDom();
+let restoreDom = () => {};
+beforeEach(() => { restoreDom = installDom(); });
+afterEach(() => restoreDom());
 
 const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.ts');
 const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.ts');
