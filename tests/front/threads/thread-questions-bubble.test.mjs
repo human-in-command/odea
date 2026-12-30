@@ -49,8 +49,6 @@ function setup() {
   const prevFetch = globalThis.fetch;
   const restore = async () => {
     await new Promise((resolve) => setTimeout(resolve, 120));
-    // A reconnection loop started by a failed call polls /api/v3/health: answer it healthy
-    // so the loop ends here, instead of polling a fake server of another file.
     globalThis.fetch = healthyOnly;
     for (let i = 0; i < 80 && inResumption(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
     const ended = !inResumption();
