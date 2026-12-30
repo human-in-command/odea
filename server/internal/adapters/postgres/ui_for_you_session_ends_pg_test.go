@@ -113,7 +113,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 	if err != nil {
 		t.Fatalf("request ended: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, endedSession, now); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, endedSession, now); err != nil {
 		t.Fatalf("end session: %v", err)
 	}
 
