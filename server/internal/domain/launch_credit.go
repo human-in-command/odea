@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// Money a provider measured, paced against its expiry (#3259).
-
 const creditHorizon = 30 * 24 * time.Hour
 
 func IsOneOffCredit(window string) bool {
