@@ -279,6 +279,7 @@ jobs:
       - name: Run each front test folder in one process
         env:
           TZ: UTC
+          LANG: fr_FR.UTF-8
         run: |
           shopt -s globstar nullglob
           OUT="$RUNNER_TEMP/front-measure"
