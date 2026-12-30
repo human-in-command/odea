@@ -15,6 +15,7 @@ const MODULES = [
   'activity/activity.ts',
   'admin/admin-commands-pure.ts',
   'admin/admin-conduct-pure.ts',
+  'admin/admin-console-access.ts',
   'admin/admin-console-accounts.ts',
   'admin/admin-console-journal.ts',
   'admin/admin-console-machines.ts',

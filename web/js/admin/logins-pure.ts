@@ -1,5 +1,6 @@
 export type LoginRow = {
   ok?: boolean;
+  method?: string;
   display_name?: string|null;
   login?: string|null;
   origin?: string;
@@ -51,11 +52,22 @@ export function browserSummary(ua: string|null|undefined): string {
   return s.slice(0, 40);
 }
 
+const SUCCESS_STATUS: Record<string, string> = {
+  access_link: 'connex.access_link', access_link_created: 'connex.access_link_created' };
+
+const ACCESS_ERRORS: Record<string, string> = {
+  invalid_access_link: 'access.unusable', account_disabled: 'access.suspended',
+  code_too_short: 'setup.err_code_len', locked: 'access.locked' };
+
+export function accessLinkErrorKey(code: string | undefined): string {
+  return ACCESS_ERRORS[code || ''] || 'access.failed';
+}
+
 const ORIGINS: Record<string, string> = { lan: 'connex.origin_lan', public: 'connex.origin_public' };
 
 export function loginLine(l: LoginRow): LoginLine {
   return {
-    status: l.ok ? tp('connex.succeeded') : tp('connex.failed'),
+    status: l.ok ? tp(SUCCESS_STATUS[l.method || ''] || 'connex.succeeded') : tp('connex.failed'),
     ko: !l.ok,
     who: l.display_name || l.login || tp('connex.no_account'),
     origin: l.origin && ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,

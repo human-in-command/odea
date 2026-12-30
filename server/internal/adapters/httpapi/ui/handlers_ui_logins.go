@@ -12,6 +12,7 @@ import (
 // loginItem is one sign-in record in GET /api/v3/ui/logins. display_name,
 // login and seen_at are null when unset.
 type loginItem struct {
+	CreatedBy   *string `json:"created_by,omitempty"`
 	At          string  `json:"at"`
 	Browser     string  `json:"browser"`
 	DisplayName *string `json:"display_name"`
@@ -77,6 +78,7 @@ func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
 			Browser:     row.Browser,
 			NewIP:       row.NewIP,
 			Method:      row.Method,
+			CreatedBy:   httpx.TextOrNil(row.CreatedBy),
 			SeenAt:      httpx.TimeTextOrNil(row.SeenAt),
 		})
 	}

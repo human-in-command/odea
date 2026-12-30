@@ -38,6 +38,17 @@ type accountStateBody struct {
 	Confirm bool                   `json:"confirm"`
 }
 
+type accessLinkCreateBody struct {
+	_           struct{} `api:"name=AccessLinkCreateBody"`
+	CurrentCode string   `json:"current_code" api:"required,max=160"`
+}
+
+type accessLinkBody struct {
+	_       struct{} `api:"name=AccessLinkBody"`
+	Token   string   `json:"token" api:"required,max=128"`
+	NewCode string   `json:"new_code" api:"required,max=160"`
+}
+
 type loginBody struct {
 	_     struct{} `api:"name=agora__v3__ui__access__LoginBody,title=LoginBody"`
 	Login string   `json:"login" api:"null,max=254"`

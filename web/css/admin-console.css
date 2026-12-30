@@ -36,6 +36,8 @@
 .adm-own { font-size: 11.5px; }
 .adm-row .confirm, .adm-row .error-line { flex-basis: 100%; }
 .adm-faint { min-width: 0; }
+.adm-access-shown { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.adm-access-shown > .faint { flex-basis: 100%; }
 .adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .adm-tab { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;
   background: none; color: var(--muted); font: 13px var(--sans); }

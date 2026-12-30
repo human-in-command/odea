@@ -52,6 +52,7 @@ type UILoginRow struct {
 	Browser     string
 	NewIP       bool
 	Method      string
+	CreatedBy   string
 	SeenAt      *time.Time
 }
 

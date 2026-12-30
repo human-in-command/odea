@@ -254,6 +254,20 @@ export function accountAction(user: AdmUser, selfLogin: string|null): AccountAct
   };
 }
 
+export type AccessLinkRow = { id: number, user_id: number, state: string, expires_at: string };
+
+export type AccessLinkAction =
+  | { kind: 'none' }
+  | { kind: 'create' }
+  | { kind: 'revoke', linkId: number, expiresAt: string };
+
+export function accessLinkAction(user: AdmUser, selfLogin: string|null, links: AccessLinkRow[]): AccessLinkAction {
+  if (accountAction(user, selfLogin).ownAccount) return { kind: 'none' };
+  const pending = links.find((link) => link.user_id === user.id && link.state === 'pending');
+  if (pending) return { kind: 'revoke', linkId: pending.id, expiresAt: pending.expires_at };
+  return user.state === 'suspended' ? { kind: 'none' } : { kind: 'create' };
+}
+
 export function filterMachines(machines: AdmMachine[]|null|undefined, { query = '', filter = 'all' }: {query?: string, filter?: string} = {}): AdmMachine[] {
   return (machines || []).filter((m) => {
     if (filter === 'online' && !m.online) return false;

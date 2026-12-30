@@ -198,6 +198,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(domain.AllHumanReadStates()),
 			valuesOf(domain.AllAvailabilityActivityStates()),
 			valuesOf(domain.AllOrgAccountStates()),
+			valuesOf(domain.AllAccessLinkStates()),
 			valuesOf(domain.AllActivityStates()),
 			valuesOf(domain.AllAccountCreditStates()),
 			valuesOf(domain.AllUpdateCheckStates()),

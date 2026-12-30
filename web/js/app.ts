@@ -390,11 +390,12 @@ async function start(): Promise<void> {
   const converti = pathFromHash(location.hash);
   if (converti !== null && location.pathname === '/') history.replaceState(null, '', converti);
   const invitationData = invitationCode();
+  const openingLink = auth.openAccessLink();
   let s: StartAnswer;
   try {
     s = await startUp(() => call('GET', '/api/v3/ui/session'),
       () => call('GET', '/api/v3/ui/for-you'),
-      invitationData === null ? (answer, ready) => {
+      invitationData === null && !openingLink ? (answer, ready) => {
         const a = answer as StartAnswer;
         const launch = () => showApp(a.user, ready);
         if (a.lang) void setLanguageServer(a.lang).then(launch, launch);
@@ -417,7 +418,7 @@ async function start(): Promise<void> {
     arrival(invitationData, s.authenticated ? s.user : null);
     return;
   }
-  if (s.authenticated) return;
+  if (s.authenticated || openingLink) return;
   if (s.setup_required) {
     auth.showSetup();
     return;

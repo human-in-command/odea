@@ -163,6 +163,19 @@
     <p class="lock-msg" id="setup-msg" role="status" aria-live="polite"></p>
     <button class="btn primary lock-go" id="setup-go" type="submit">Initialiser Odea</button>
   </form>
+  <form class="lock-box" id="access-form" autocomplete="on" hidden novalidate>
+    <div class="wordmark"><img class="mark" src="/static/icons/icon-64.png?v=3" alt="" width="40" height="40"><span class="mot">Odea</span></div>
+    <p class="lock-title">Choisir un nouveau code</p>
+    <input class="lock-login lock-code" id="access-code" type="password" autocomplete="new-password"
+           autocapitalize="none" autocorrect="off" spellcheck="false"
+           placeholder="Nouveau code (8 caractères min.)" aria-label="Nouveau code">
+    <input class="lock-login lock-code" id="access-code2" type="password" autocomplete="new-password"
+           autocapitalize="none" autocorrect="off" spellcheck="false"
+           placeholder="Confirmer le nouveau code" aria-label="Confirmer le nouveau code">
+    <p class="lock-msg" id="access-msg" role="status" aria-live="polite"></p>
+    <button class="btn primary lock-go" id="access-go" type="submit">Enregistrer le code</button>
+    <button class="btn lock-go" id="access-back" type="button">Retour à la connexion</button>
+  </form>
 </div>
 
 <div id="app" hidden>

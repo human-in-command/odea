@@ -118,6 +118,21 @@ function applySetupLanguage() {
   if (setupGo) setupGo.textContent = t('setup.submit');
 }
 
+function applyAccessLinkLanguage() {
+  const texts = [
+    ['#access-form .lock-title', 'access.title'], ['#access-go', 'access.submit'],
+    ['#access-back', 'access.back'],
+  ];
+  for (const [sel, key] of texts) {
+    const el = $(sel);
+    if (el) el.textContent = t(key);
+  }
+  for (const [sel, key] of [['#access-code', 'access.code'], ['#access-code2', 'access.code2']]) {
+    const el = $(sel);
+    if (el) { el.placeholder = t(key); el.setAttribute('aria-label', t(key)); }
+  }
+}
+
 function applyMenuLanguage() {
   const menuBtn = $('#menu-btn');
   if (menuBtn) menuBtn.title = t('nav.options_title');
@@ -212,6 +227,7 @@ export function applyLanguageDom() {
   document.documentElement.lang = langActive;
   applyLockLanguage();
   applySetupLanguage();
+  applyAccessLinkLanguage();
   applyNavLanguage();
   applyMenuLanguage();
   applyThreadsLanguage();

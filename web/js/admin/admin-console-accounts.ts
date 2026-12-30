@@ -2,6 +2,7 @@ import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { getCurrentUser } from '../shell/state.ts';
 import { accountAction, admT, filterUsers } from './admin-console-pure.ts';
+import { loadAccessLinks, accessLinkControls } from './admin-console-access.ts';
 import type { AdmData, AdmUser } from './admin-console-pure.ts';
 
 // Kept across polls and tab switches so an active search is not lost.
@@ -17,7 +18,11 @@ export function drawAccountsTab(panel: HTMLElement, data: AdmData, onChange: () 
   reload = onChange;
   if (!panel.firstChild) mount(panel);
   // A poll never rebuilds the list under an open confirmation.
-  if (confirming === null || !$('.confirm', panel)) redraw(panel);
+  const repaint = () => {
+    if (!$('.adm-access-shown, .adm-access-confirm', panel) && (confirming === null || !$('.confirm', panel))) redraw(panel);
+  };
+  repaint();
+  void loadAccessLinks().then(repaint);
 }
 
 function mount(panel: HTMLElement) {
@@ -95,5 +100,6 @@ function userLine(panel: HTMLElement, u: AdmUser) {
     h('span', { class: 'adm-facts faint',
       text: `${admT('adm.user_machines', { n: u.machine_count || 0 })} · ${admT('adm.user_sessions', { n: u.session_count || 0 })}` }),
     h('span', { class: 'adm-when faint', text: when(u.created_at) }),
-    stateControls(panel, u));
+    stateControls(panel, u),
+    accessLinkControls(u, () => redraw(panel)));
 }

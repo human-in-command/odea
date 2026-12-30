@@ -42,6 +42,7 @@ var routesWithoutSignIn = []string{
 	"POST /api/v3/ui/login/passkey/options",
 	"POST /api/v3/ui/login/passkey/verify",
 	"POST /api/v3/ui/logout",
+	"POST /api/v3/ui/access-link",
 	"POST /api/v3/ui/setup",
 }
 

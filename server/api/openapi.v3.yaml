@@ -157,6 +157,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/access-links:
+    get:
+      operationId: get_admin_access_links
+      summary: List access links (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAccessLinksJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/access-links/{link_id}/revoke:
+    post:
+      operationId: post_admin_access_links_link_id_revoke
+      summary: Revoke a pending access link (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: link_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Link Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAccessLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/enrollments:
     get:
       operationId: get_admin_enrollments
@@ -896,6 +945,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiAdminThreadReopenedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/users/{user_id}/access-link:
+    post:
+      operationId: post_admin_users_user_id_access_link
+      summary: Create a one-time access link (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessLinkCreateBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthCreatedAccessLinkJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12352,6 +12435,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/access-link:
+    post:
+      operationId: post_ui_access_link
+      summary: Choose a new personal code with an access link
+      tags:
+        - interface
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccessLinkBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAccessLinkAccountJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/recent:
     get:
       operationId: get_ui_recent
@@ -22985,6 +23094,33 @@ components:
       required:
         - state
       title: AccountStateBody
+    AccessLinkBody:
+      properties:
+        token:
+          type: string
+          maxLength: 128
+          title: Token
+        new_code:
+          type: string
+          maxLength: 160
+          title: New Code
+      additionalProperties: false
+      type: object
+      required:
+        - token
+        - new_code
+      title: AccessLinkBody
+    AccessLinkCreateBody:
+      properties:
+        current_code:
+          type: string
+          maxLength: 160
+          title: Current Code
+      additionalProperties: false
+      type: object
+      required:
+        - current_code
+      title: AccessLinkCreateBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -37350,6 +37486,48 @@ components:
           type: string
         withdrawn_by:
           type: string
+    AuthAccessLinkAccountJSON:
+      type: object
+      required:
+        - login
+      properties:
+        login:
+          type: string
+    AuthAccessLinkJSON:
+      type: object
+      required:
+        - created_at
+        - expires_at
+        - id
+        - state
+        - user_id
+      properties:
+        created_at:
+          type: string
+        expires_at:
+          type: string
+        id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - expired
+            - pending
+            - revoked
+            - used
+        user_id:
+          type: integer
+    AuthAccessLinksJSON:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAccessLinkJSON'
     AuthAdminAccountStateJSON:
       type: object
       required:
@@ -37858,6 +38036,19 @@ components:
         source_ip:
           type: string
         subject:
+          type: string
+    AuthCreatedAccessLinkJSON:
+      type: object
+      required:
+        - link
+        - login
+        - url
+      properties:
+        link:
+          $ref: '#/components/schemas/AuthAccessLinkJSON'
+        login:
+          type: string
+        url:
           type: string
     AuthFeedbackTelemetryJSON:
       type: object
@@ -50848,6 +51039,8 @@ components:
         at:
           type: string
         browser:
+          type: string
+        created_by:
           type: string
         display_name:
           type:

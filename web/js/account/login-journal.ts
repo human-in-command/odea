@@ -26,6 +26,7 @@ export function drawLoginJournal(zone: HTMLElement, data: Reply<'GET /api/v3/ui/
         h('span', { class: 'cx-who', text: x.who }),
         tag(x.origin, l.origin === 'public' ? 'equipe' : 'hors'),
         l.method === 'passkey' ? tag('passkey', 'hors') : null,
+        l.created_by ? h('span', { class: 'faint', text: tp('connex.access_link_by', { login: l.created_by }) }) : null,
         x.newAddress ? tag(tp('admin.new_address'), 'tour') : null),
       h('div', { class: 'meta' },
         h('span', { text: x.ip }),

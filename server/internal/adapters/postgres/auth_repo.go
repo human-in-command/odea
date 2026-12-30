@@ -374,23 +374,23 @@ func (r *AuthRepo) RecordUILogin(ctx context.Context, userID *int64, ok bool, ip
 		origin = "lan"
 	}
 	browser = domain.TruncateRunes(browser, 200)
-	if method != "code" && method != "passkey" {
-		method = "code"
+	if !domain.LoginMethod(method).Valid() {
+		method = string(domain.LoginMethodCode)
 	}
 	newIP := false
-	if ok && userID != nil && *userID > 0 {
+	if ok && userID != nil && *userID > 0 && domain.LoginMethod(method).IsSignIn() {
 		var hasPrior, seen bool
 		err := q.QueryRow(ctx, `
 			SELECT EXISTS(
 				SELECT 1
 				FROM ui_logins
-				WHERE ok = TRUE AND user_id = $1
+				WHERE ok = TRUE AND user_id = $1 AND method <> $3
 			), EXISTS(
 				SELECT 1
 				FROM ui_logins
-				WHERE ok = TRUE AND user_id = $1 AND ip = $2
+				WHERE ok = TRUE AND user_id = $1 AND ip = $2 AND method <> $3
 			)
-		`, *userID, ip).Scan(&hasPrior, &seen)
+		`, *userID, ip, string(domain.LoginMethodAccessLinkCreated)).Scan(&hasPrior, &seen)
 		if err != nil {
 			return fmt.Errorf("check known login ip user=%d: %w", *userID, err)
 		}

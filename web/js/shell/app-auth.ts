@@ -3,8 +3,9 @@ import { appEl, registerLockHandler, setCurrent } from './state.ts';
 import { forgetForYou } from '../for-you/for-you.ts';
 import { applyLanguageDom, t } from '../i18n/i18n.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { codeMatches, isPrefilled, suggestShortLogin } from '../admin/logins-pure.ts';
+import { accessLinkErrorKey, codeMatches, isPrefilled, suggestShortLogin } from '../admin/logins-pure.ts';
 import { browserMessage, credentialJson, requestOptions } from '../admin/passkeys-pure.ts';
+import { accessLinkToken } from '../core/paths-pure.ts';
 
 const LOGIN_KEY = 'odea.login';
 
@@ -260,6 +261,77 @@ function wireSetupForm(lk: LockCtx): void {
   });
 }
 
+function setAccessLinkMsg(text: string, err?: boolean): void {
+  const line = $('#access-msg') as HTMLElement;
+  line.textContent = text;
+  line.classList.toggle('err', !!err);
+}
+
+function closeAccessLink(lk: LockCtx): void {
+  ($('#access-form') as HTMLFormElement).hidden = true;
+  if (lk.lockForm) lk.lockForm.hidden = false;
+}
+
+function showAccessLink(lk: LockCtx, codes: HTMLInputElement[], keep: (token: string) => void): boolean {
+  const token = accessLinkToken(location.hash);
+  if (token === null) return false;
+  history.replaceState(null, '', location.pathname + location.search);
+  keep(token);
+  lk.deps.stopPolling();
+  lk.deps.stopSse();
+  appEl.hidden = true;
+  lk.lock.hidden = false;
+  if (lk.lockForm) lk.lockForm.hidden = true;
+  if (lk.setupForm) lk.setupForm.hidden = true;
+  ($('#access-form') as HTMLFormElement).hidden = false;
+  for (const input of codes) input.value = '';
+  setAccessLinkMsg(tp('access.intro'));
+  codes[0].focus();
+  return true;
+}
+
+async function submitAccessLink(lk: LockCtx, token: string, codes: HTMLInputElement[]): Promise<void> {
+  const [first, second] = codes;
+  if (lk.sending) return;
+  if (!codeMatches(first.value)) { setAccessLinkMsg(tp('setup.err_code_len'), true); first.focus(); return; }
+  if (first.value !== second.value) { setAccessLinkMsg(tp('setup.err_code_match'), true); second.focus(); return; }
+  const go = $('#access-go') as HTMLButtonElement;
+  lk.sending = true;
+  go.disabled = true;
+  setAccessLinkMsg(tp('access.saving'));
+  try {
+    const done = await call('POST', '/api/v3/ui/access-link', { token, new_code: first.value });
+    for (const input of codes) input.value = '';
+    closeAccessLink(lk);
+    lk.loginEl.value = String(done.login || '');
+    showLock(lk, tp('access.done'));
+  } catch (e) {
+    const failure = e as ApiErr;
+    const seconds = failure.body?.retry_after_s || 60;
+    setAccessLinkMsg(tp(accessLinkErrorKey(failure.body?.error), { minutes: Math.ceil(seconds / 60) }), true);
+  } finally {
+    lk.sending = false;
+    go.disabled = false;
+  }
+}
+
+function wireAccessLink(lk: LockCtx): () => boolean {
+  const codes = [$('#access-code') as HTMLInputElement, $('#access-code2') as HTMLInputElement];
+  let token = '';
+  const open = () => showAccessLink(lk, codes, (found) => { token = found; });
+  ($('#access-form') as HTMLFormElement).addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    void submitAccessLink(lk, token, codes);
+  });
+  $('#access-back')!.addEventListener('click', () => {
+    token = '';
+    closeAccessLink(lk);
+    showLock(lk, tp('lock.enter_code'));
+  });
+  window.addEventListener('hashchange', open);
+  return open;
+}
+
 export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps) {
   const lockFormEl = $('#lock-form') as HTMLFormElement;
   const lk: LockCtx = {
@@ -287,6 +359,7 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
   });
 
   wireSetupForm(lk);
+  const openAccessLink = wireAccessLink(lk);
 
   lk.codeEl.addEventListener('input', () => {
     if (lk.lockMsg.classList.contains('err') && !lk.lockTimer) setLockMsg(lk, '');
@@ -306,5 +379,6 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
     countdown: (seconds: number) => countdown(lk, seconds),
     showLock: (message: string) => showLock(lk, message),
     showSetup: () => showSetup(lk),
+    openAccessLink,
   };
 }

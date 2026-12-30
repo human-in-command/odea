@@ -5133,6 +5133,25 @@ export interface Apiv3Withdrawal {
   withdrawn_by: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.accessLinkAccountJSON */
+export interface AuthAccessLinkAccountJSON {
+  login: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.accessLinkJSON */
+export interface AuthAccessLinkJSON {
+  id: number;
+  user_id: number;
+  state: DomainAccessLinkState;
+  created_at: string;
+  expires_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.accessLinksJSON */
+export interface AuthAccessLinksJSON {
+  items: AuthAccessLinkJSON[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.adminAccountStateJSON */
 export interface AuthAdminAccountStateJSON {
   user_id: number;
@@ -5322,6 +5341,13 @@ export interface AuthAuthRefusalEntryJSON {
   first_at: string;
   last_at: string;
   count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.createdAccessLinkJSON */
+export interface AuthCreatedAccessLinkJSON {
+  link: AuthAccessLinkJSON;
+  login: string;
+  url: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.feedbackTelemetryJSON */
@@ -6122,6 +6148,9 @@ export interface DomainAccessChangedEvent {
   from: Apiv3ThreadAccess;
   to: Apiv3ThreadAccess;
 }
+
+/** Go: odea/server/internal/domain.AccessLinkState */
+export type DomainAccessLinkState = 'expired' | 'pending' | 'revoked' | 'used';
 
 /** Go: odea/server/internal/domain.AccountCreditState */
 export type DomainAccountCreditState = 'ok' | 'preventive' | 'wall';
@@ -10223,6 +10252,7 @@ export interface UiLaunchUnavailableOfferJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.loginItem */
 export interface UiLoginItem {
+  created_by?: string;
   at: string;
   browser: string;
   display_name: string | null;
@@ -11743,6 +11773,7 @@ export interface Routes {
   'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
   'GET /api/v3/activity': SessionActivityResponseJSON;
   'GET /api/v3/activity/history': SessionActivityHistoryResponseJSON;
+  'GET /api/v3/admin/access-links': AuthAccessLinksJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
   'GET /api/v3/admin/feedback': AuthAdminFeedbackListJSON;
   'GET /api/v3/admin/machines': MachinesListAdminMachinesResponseJSON;
@@ -11925,6 +11956,7 @@ export interface Routes {
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
+  'POST /api/v3/admin/access-links/{link_id}/revoke': AuthAccessLinkJSON;
   'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': UiMachineMergedJSON;
@@ -11936,6 +11968,7 @@ export interface Routes {
   'POST /api/v3/admin/threads/{thread_id}/goal/confirm': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/admin/threads/{thread_id}/rename': UiAdminThreadRenamedJSON;
   'POST /api/v3/admin/threads/{thread_id}/reopen': UiAdminThreadReopenedJSON;
+  'POST /api/v3/admin/users/{user_id}/access-link': AuthCreatedAccessLinkJSON;
   'POST /api/v3/breadcrumbs': Apiv3SendBreadcrumbResponse;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
@@ -12047,6 +12080,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/ui/access-link': AuthAccessLinkAccountJSON;
   'POST /api/v3/ui/account/browsers/sign-out-others': AuthUiBrowserSignOutResponseJSON;
   'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;

@@ -18,6 +18,10 @@ func administrationUser() domain.User {
 	return domain.User{ID: 3, Login: "admin-a", PlatformAdmin: true, State: "active", Kind: domain.AccountKindAdministration}
 }
 
+func (r administrationLoginRepo) RecordBrowserSessionUse(context.Context, string, time.Time) error {
+	return nil
+}
+
 func (r administrationLoginRepo) GetUserByLogin(context.Context, string) (domain.User, error) {
 	return administrationUser(), nil
 }
@@ -37,7 +41,7 @@ func TestAdministrationSessionLastsTwelveHours(t *testing.T) {
 	_, base := newCodeTestService(t)
 	repo := administrationLoginRepo{base}
 	serviceAt := func(now time.Time) *Service {
-		return NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, CodeChange: repo}, passkeyFakeClock{now: now})
+		return NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, Browsers: repo, PasskeySecurity: repo}, passkeyFakeClock{now: now})
 	}
 
 	byCode, err := serviceAt(start).Login(ctx, LoginInput{Login: "admin-a", Code: codeTestCurrent, RemoteIP: codeTestIP})

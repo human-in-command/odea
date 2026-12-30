@@ -10,9 +10,14 @@ export function pathParts(filePath: string | null | undefined): string[] {
 }
 
 // #invitation=<code> stays client-side so the code never hits server logs.
+export function accessLinkToken(hash: string | null | undefined): string | null {
+  const found = /^#access(?:=(.*))?$/.exec(String(hash || ''));
+  return found ? found[1] || '' : null;
+}
+
 export function pathFromHash(hash: string | null | undefined): string | null {
   const raw = String(hash || '').replace(/^#/, '');
-  if (!raw || /^invitation(?:=|$)/.test(raw) || /^m\d+$/.test(raw)) return null;
+  if (!raw || /^(?:invitation|access)(?:=|$)/.test(raw) || /^m\d+$/.test(raw)) return null;
   return '/' + raw;
 }
 

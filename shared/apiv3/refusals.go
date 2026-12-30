@@ -125,6 +125,10 @@ const (
 	CodeAdministrationAccount    RefusalCode = "administration_account"
 	CodeUnknownAccount           RefusalCode = "unknown_account"
 	CodeInvalidAccount           RefusalCode = "invalid_account"
+	CodeAccessLinkPending        RefusalCode = "access_link_pending"
+	CodeAccessLinkClosed         RefusalCode = "access_link_closed"
+	CodeUnknownAccessLink        RefusalCode = "unknown_access_link"
+	CodeInvalidAccessLink        RefusalCode = "invalid_access_link"
 
 	// Threads, participants, messages, pre-flight, and mandates.
 	CodeThreadClosed             RefusalCode = "thread_closed"

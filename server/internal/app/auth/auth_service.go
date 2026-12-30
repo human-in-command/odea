@@ -105,6 +105,8 @@ type Stores struct {
 	SessionsLookup  authports.SessionLookup
 	Gateways        authports.GatewayLookup
 	AccountStates   authports.AccountStates
+	AccessLinks     authports.AccessLinks
+	AccessLinkAudit authports.AccessLinkAudit
 }
 
 // Service resolves request actors and handles initial setup, UI login, passkeys, and admin telemetry.

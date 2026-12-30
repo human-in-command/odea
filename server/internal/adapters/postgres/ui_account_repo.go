@@ -137,17 +137,19 @@ func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit
 	)
 	if all {
 		rows, err = r.q(ctx).Query(ctx, `
-			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
+			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at, COALESCE(a.login, '')
 			FROM ui_logins l
 			LEFT JOIN users u ON u.id = l.user_id
+			LEFT JOIN users a ON a.id = l.actor_user_id
 			ORDER BY l.at DESC, l.id DESC
 			LIMIT $1
 		`, limit)
 	} else {
 		rows, err = r.q(ctx).Query(ctx, `
-			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
+			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at, COALESCE(a.login, '')
 			FROM ui_logins l
 			LEFT JOIN users u ON u.id = l.user_id
+			LEFT JOIN users a ON a.id = l.actor_user_id
 			WHERE l.user_id = $1
 			ORDER BY l.at DESC, l.id DESC
 			LIMIT $2
@@ -160,7 +162,7 @@ func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit
 	items := make([]uiports.UILoginRow, 0)
 	for rows.Next() {
 		var row uiports.UILoginRow
-		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.Login, &row.DisplayName, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method, &row.SeenAt); err != nil {
+		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.Login, &row.DisplayName, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method, &row.SeenAt, &row.CreatedBy); err != nil {
 			return nil, fmt.Errorf("scan ui login: %w", err)
 		}
 		items = append(items, row)

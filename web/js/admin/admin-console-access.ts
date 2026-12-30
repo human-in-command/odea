@@ -1,0 +1,96 @@
+import { api, errorBox, h, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
+import { getCurrentUser } from '../shell/state.ts';
+import { admT, accessLinkAction } from './admin-console-pure.ts';
+import type { AdmUser, AccessLinkRow } from './admin-console-pure.ts';
+import type { Reply } from '../../../tests/front/types/api.generated.js';
+
+let links: AccessLinkRow[] = [];
+// The link just created: its address is only ever known here.
+// The account whose link waits for the administrator's code.
+let asking: number|null = null;
+let shown: { userId: number, url: string }|null = null;
+let failure: { userId: number, error: Parameters<typeof errorBox>[0] }|null = null;
+
+export async function loadAccessLinks(): Promise<void> {
+  try {
+    const reply = await (api('GET', '/api/v3/admin/access-links') as Promise<Reply<'GET /api/v3/admin/access-links'>>);
+    links = reply.items || [];
+  } catch (error) {
+    links = [];
+  }
+}
+
+async function act(userId: number, redraw: () => void, button: HTMLButtonElement, run: () => Promise<void>) {
+  button.disabled = true;
+  failure = null;
+  try {
+    await run();
+    await loadAccessLinks();
+  } catch (error) {
+    if (errorStatus(error) === 401) return;
+    failure = { userId, error: error as Parameters<typeof errorBox>[0] };
+  }
+  redraw();
+}
+
+function createdStrip(user: AdmUser, url: string, redraw: () => void) {
+  const field = h('input', { type: 'text', class: 'adm-search', readonly: true, value: url,
+    'aria-label': admT('adm.access_url'), onfocus: (ev: Event) => (ev.currentTarget as HTMLInputElement).select() }) as HTMLInputElement;
+  const copy = h('button', { class: 'btn small primary', type: 'button', text: admT('adm.access_copy'),
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = admT('adm.access_copied');
+      } catch (error) {
+        field.focus();
+      }
+    } });
+  return h('div', { class: 'adm-access-shown' },
+    h('div', { class: 'faint', text: admT('adm.access_once', { login: user.login || '' }) }),
+    field, copy,
+    h('button', { class: 'btn small', type: 'button', text: admT('adm.access_done'),
+      onclick: () => { shown = null; redraw(); } }));
+}
+
+function codeStrip(user: AdmUser, redraw: () => void) {
+  const code = h('input', { type: 'password', class: 'adm-search', autocomplete: 'current-password',
+    placeholder: admT('adm.access_code'), 'aria-label': admT('adm.access_code') }) as HTMLInputElement;
+  const submit = h('button', { class: 'btn small primary', type: 'submit', text: admT('adm.access_do') }) as HTMLButtonElement;
+  return h('form', { class: 'confirm adm-access-confirm', onsubmit: (ev: Event) => {
+    ev.preventDefault();
+    void act(user.id, redraw, submit, async () => {
+      const created = await (api('POST', `/api/v3/admin/users/${user.id}/access-link`,
+        { current_code: code.value }) as Promise<Reply<'POST /api/v3/admin/users/{user_id}/access-link'>>);
+      asking = null;
+      shown = { userId: user.id, url: created.url };
+    });
+  } },
+  h('div', { class: 'faint', text: admT('adm.access_confirm', { login: user.login || '' }) }),
+  h('div', { class: 'actions' }, code, submit,
+    h('button', { class: 'btn small', type: 'button', text: admT('adm.access_cancel'),
+      onclick: () => { asking = null; failure = null; redraw(); } })));
+}
+
+export function accessLinkControls(user: AdmUser, redraw: () => void) {
+  const action = accessLinkAction(user, getCurrentUser()?.login ?? null, links);
+  const error = failure?.userId === user.id ? errorBox(failure.error) : null;
+  if (action.kind === 'none') return [error];
+  if (action.kind === 'create') {
+    if (asking === user.id) return [codeStrip(user, redraw), error];
+    return [h('button', { class: 'btn small', type: 'button', text: admT('adm.access_create'),
+      onclick: () => { asking = user.id; failure = null; redraw(); } }), error];
+  }
+  return [
+    h('span', { class: 'faint adm-own', text: admT('adm.access_pending', { when: when(action.expiresAt) }) }),
+    h('button', { class: 'btn small danger', type: 'button', text: admT('adm.access_revoke'),
+      onclick: (ev: Event) => {
+        void act(user.id, redraw, ev.currentTarget as HTMLButtonElement, async () => {
+          await api('POST', `/api/v3/admin/access-links/${action.linkId}/revoke`);
+          if (shown?.userId === user.id) shown = null;
+        });
+      } }),
+    shown?.userId === user.id ? createdStrip(user, shown.url, redraw) : null,
+    error,
+  ];
+}
