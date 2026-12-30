@@ -2,7 +2,6 @@ package ui
 
 import (
 	"net/http"
-	"strings"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -74,15 +73,7 @@ func (h *Handler) handleUICreateForgeAlias(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	aliasHost := body.AliasHost
-	if strings.TrimSpace(aliasHost) == "" {
-		aliasHost = body.Alias
-	}
-	canonHost := body.CanonicalHost
-	if strings.TrimSpace(canonHost) == "" {
-		canonHost = body.Canonical
-	}
-	row, err := h.deps.UI.UpsertUIForgeAlias(r.Context(), actor, aliasHost, canonHost)
+	row, err := h.deps.UI.UpsertUIForgeAlias(r.Context(), actor, body.AliasHost, body.CanonicalHost)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

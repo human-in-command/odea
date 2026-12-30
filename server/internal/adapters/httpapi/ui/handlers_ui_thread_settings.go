@@ -201,21 +201,9 @@ func (h *Handler) handleUIWakeupPreview(w http.ResponseWriter, r *http.Request) 
 	now := h.deps.Clock.Now().UTC()
 
 	atVal := strings.TrimSpace(body.At)
-	if atVal == "" {
-		atVal = strings.TrimSpace(body.FirstFireAt)
-	}
 	untilVal := strings.TrimSpace(body.Until)
-	if untilVal == "" {
-		untilVal = strings.TrimSpace(body.EndsAt)
-	}
 	everyVal := strings.TrimSpace(body.Every)
 	everyIntervalVal := strings.TrimSpace(body.EveryInterval)
-	if everyVal == "" && body.Days != nil {
-		everyVal = strings.TrimSpace(*body.Days)
-	}
-	if everyIntervalVal == "" && body.IntervalSeconds != nil && *body.IntervalSeconds >= 60 {
-		everyIntervalVal = fmt.Sprintf("%ds", *body.IntervalSeconds)
-	}
 
 	inVal := strings.TrimSpace(body.In)
 	toVal := strings.TrimSpace(body.To)

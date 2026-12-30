@@ -432,7 +432,7 @@ func (s *Service) StartReconnectStream(ctx context.Context, actor domain.Actor, 
 		return domain.ReconnectStream{}, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"A valid machine is required to start a reconnection flow.",
-			"Provide machine_id or machine.",
+			"Provide machine_id.",
 			apiv3.FieldProblem{Name: "machine_id", Problem: "must be a positive machine ID"},
 		)
 	}

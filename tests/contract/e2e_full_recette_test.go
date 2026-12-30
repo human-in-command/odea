@@ -1495,11 +1495,23 @@ func TestE2EFullRecette(t *testing.T) {
 		}
 
 		// 7f. Reconnect flow.
+		rMachines := c.do(t, http.MethodGet, "/api/v3/ui/machines", c.authOperator(t))
+		rMachines.RequireStatus(t, http.StatusOK)
+		var connMachID int64
+		for _, rawMach := range mustSlice(t, rMachines.JSONMap(t), "machines") {
+			if m, ok := rawMach.(map[string]any); ok && m["name"] == connMachine {
+				connMachID = mustInt64(t, m, "id")
+				break
+			}
+		}
+		if connMachID <= 0 {
+			t.Fatalf("machine %q not found in /api/v3/ui/machines: %s", connMachine, string(rMachines.Body))
+		}
 		rStartReconn := c.do(t, http.MethodPost, "/api/v3/ui/reconnect",
 			c.authOperator(t),
 			withJSON(t, map[string]any{
-				"machine": connMachine,
-				"tool":    "claude-code",
+				"machine_id": connMachID,
+				"tool":       "claude-code",
 			}),
 		)
 		if rStartReconn.Status != http.StatusOK && rStartReconn.Status != http.StatusCreated {

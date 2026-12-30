@@ -152,9 +152,6 @@ type stubRoutingRepo struct {
 	gotOwner int64
 }
 
-func (r *stubRoutingRepo) FindActiveOwnedMachineIDByName(context.Context, int64, string) (int64, error) {
-	return 0, domain.ErrNotFound
-}
 func (r *stubRoutingRepo) ListSessionPathCandidates(_ context.Context, ownerUserID int64, _, _ string) ([]orchestrationports.SessionPathCandidateRow, error) {
 	r.gotOwner = ownerUserID
 	return nil, nil

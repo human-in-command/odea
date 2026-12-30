@@ -35,17 +35,10 @@ func (h *Handler) handleUIAttachToolAccount(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	targetID := body.To
-	if targetID <= 0 {
-		targetID = body.TargetID
-	}
-	if targetID <= 0 {
-		targetID = body.ToolAccountID
-	}
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	res, err := h.deps.UI.AttachToolAccount(r.Context(), actor, accountID, targetID)
+	res, err := h.deps.UI.AttachToolAccount(r.Context(), actor, accountID, body.To)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -139,9 +132,6 @@ func (h *Handler) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *
 		return
 	}
 	rawTool := strings.TrimSpace(body.PreferredTool)
-	if rawTool == "" {
-		rawTool = strings.TrimSpace(body.Tool)
-	}
 	if !h.EnsureUIService(w, r) {
 		return
 	}
@@ -190,14 +180,11 @@ func (h *Handler) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		return
 	}
 	var raw map[string]json.RawMessage
-	if err := httpx.DecodeJSONKeys(w, r, &raw, httpx.DefaultMaxJSONBytes, "billing_tier_override", "billing_tier"); err != nil {
+	if err := httpx.DecodeJSONKeys(w, r, &raw, httpx.DefaultMaxJSONBytes, "billing_tier_override"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
 	rawVal, hasKey := raw["billing_tier_override"]
-	if !hasKey {
-		rawVal, hasKey = raw["billing_tier"]
-	}
 	if !hasKey {
 		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,

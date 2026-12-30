@@ -296,7 +296,6 @@ type turnSuccessBody struct {
 
 type startReconnectBody struct {
 	MachineID int64  `json:"machine_id"`
-	Machine   string `json:"machine"`
 	ID        string `json:"id"`
 	Tool      string `json:"tool"`
 }

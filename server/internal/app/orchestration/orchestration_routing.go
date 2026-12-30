@@ -6,13 +6,6 @@ import (
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-// FindActiveOwnedMachineIDByName returns the owner's active machine of that name, false
-// when there is none (or on a read error: the caller then keeps its own value).
-func (s *Service) FindActiveOwnedMachineIDByName(ctx context.Context, ownerUserID int64, name string) (int64, bool) {
-	id, err := s.stores.Routing.FindActiveOwnedMachineIDByName(ctx, ownerUserID, name)
-	return id, err == nil
-}
-
 func (s *Service) ListSessionPathCandidates(ctx context.Context, ownerUserID int64, code, handle string) ([]orchestrationports.SessionPathCandidateRow, error) {
 	return s.stores.Routing.ListSessionPathCandidates(ctx, ownerUserID, code, handle)
 }

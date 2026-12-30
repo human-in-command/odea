@@ -241,8 +241,6 @@ POST /api/v3/threads/{thread_id}/sessions | repo | hidden
 POST /api/v3/ui/answer | text | hidden
 POST /api/v3/ui/enroll/{user_code}/approve | machine | hidden
 POST /api/v3/ui/enroll/{user_code}/approve | replace | hidden
-POST /api/v3/ui/forge-aliases | alias | hidden
-POST /api/v3/ui/forge-aliases | canonical | hidden
 POST /api/v3/ui/gateway-proposals/{id}/reject | reason | hidden
 POST /api/v3/ui/invitations/accept | email | hidden
 POST /api/v3/ui/machines/browse | wait_ms | hidden
@@ -255,7 +253,6 @@ POST /api/v3/ui/pending-invites/{invite_id}/decide | direction | hidden
 POST /api/v3/ui/projects | all_spaces | hidden
 POST /api/v3/ui/projects | spaces | hidden
 POST /api/v3/ui/reconnect | id | hidden
-POST /api/v3/ui/reconnect | machine | hidden
 POST /api/v3/ui/reconnect | machine_id | hidden
 POST /api/v3/ui/reconnect | tool | hidden
 POST /api/v3/ui/reconnects | machine_id | hidden
@@ -466,16 +463,8 @@ POST /api/v3/ui/threads/{thread_id}/sessions | repository | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | role | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | tool | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | tool_account_id | hidden
-POST /api/v3/ui/threads/{thread_id}/wakeups/preview | days | hidden
-POST /api/v3/ui/threads/{thread_id}/wakeups/preview | ends_at | hidden
-POST /api/v3/ui/threads/{thread_id}/wakeups/preview | first_fire_at | hidden
-POST /api/v3/ui/threads/{thread_id}/wakeups/preview | interval_seconds | hidden
-POST /api/v3/ui/tool-accounts/{account_id}/attach | target_id | hidden
-POST /api/v3/ui/tool-accounts/{account_id}/attach | tool_account_id | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/auto-pick | auto_pick | hidden
-POST /api/v3/ui/tool-accounts/{account_id}/billing-tier | billing_tier | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | preferred_tool | hidden
-POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | tool | hidden
 PUT /api/v3/connector/activity | sessions[].activity.permission.description | hidden
 PUT /api/v3/connector/activity | sessions[].activity.permission.outil | hidden
 PUT /api/v3/connector/activity | sessions[].tokens.prompt_tokens | hidden

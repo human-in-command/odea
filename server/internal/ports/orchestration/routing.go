@@ -17,9 +17,6 @@ type SessionPathCandidateRow struct {
 // name, a session by code or role, a thread subject, and records a machine's
 // declaration.
 type RoutingRepository interface {
-	// FindActiveOwnedMachineIDByName returns the id of the owner's active, unmerged machine
-	// of that name (case-insensitive), or domain.ErrNotFound.
-	FindActiveOwnedMachineIDByName(ctx context.Context, ownerUserID int64, name string) (int64, error)
 	// ListSessionPathCandidates lists the owner's sessions whose code, or whose role while live and
 	// no handle is given, matches code.
 	ListSessionPathCandidates(ctx context.Context, ownerUserID int64, code, handle string) ([]SessionPathCandidateRow, error)

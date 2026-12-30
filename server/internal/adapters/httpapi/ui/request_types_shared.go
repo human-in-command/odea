@@ -29,7 +29,6 @@ type availabilityEditBody struct {
 type billingTierBody struct {
 	_        struct{} `api:"inline"`
 	Override string   `json:"billing_tier_override" api:"enum=free|paid,title=-"`
-	Tier     string   `json:"billing_tier" api:"hidden"`
 }
 
 var (

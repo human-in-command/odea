@@ -13,22 +13,6 @@ import (
 
 var _ orchestrationports.RoutingRepository = (*OrchestrationRepo)(nil)
 
-func (r *OrchestrationRepo) FindActiveOwnedMachineIDByName(ctx context.Context, ownerUserID int64, name string) (int64, error) {
-	var id int64
-	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-			SELECT id FROM machines
-			WHERE LOWER(name) = LOWER($1)
-			  AND merged_into_machine_id IS NULL
-			  AND retired_at IS NULL
-			  AND owner_user_id = $2
-			LIMIT 1
-		`, name, ownerUserID).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, domain.ErrNotFound
-	}
-	return id, err
-}
-
 func (r *OrchestrationRepo) ListSessionPathCandidates(ctx context.Context, ownerUserID int64, code, handle string) ([]orchestrationports.SessionPathCandidateRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT s.id, a.name || '@' || m.name, s.code, COALESCE(s.role, ''),

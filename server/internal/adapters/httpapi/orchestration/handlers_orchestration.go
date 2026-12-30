@@ -22,13 +22,7 @@ func (h *Handler) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	machineID := body.MachineID
-	if machineID <= 0 && strings.TrimSpace(body.Machine) != "" && h.deps.Orchestration != nil {
-		if id, ok := h.deps.Orchestration.FindActiveOwnedMachineIDByName(r.Context(), actor.UserID, strings.TrimSpace(body.Machine)); ok {
-			machineID = id
-		}
-	}
-	created, err := h.deps.Orchestration.StartReconnectStream(r.Context(), actor, machineID, body.ID, body.Tool)
+	created, err := h.deps.Orchestration.StartReconnectStream(r.Context(), actor, body.MachineID, body.ID, body.Tool)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

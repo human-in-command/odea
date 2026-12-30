@@ -81,8 +81,6 @@ type forgeAliasBody struct {
 	_             struct{} `api:"name=ForgeAliasIn"`
 	AliasHost     string   `json:"alias_host" api:"required,max=255,min=1"`
 	CanonicalHost string   `json:"canonical_host" api:"required,max=255,min=1"`
-	Alias         string   `json:"alias" api:"hidden"`
-	Canonical     string   `json:"canonical" api:"hidden"`
 }
 
 type installationInstallationBody struct {
@@ -237,25 +235,19 @@ type uiLaunchBody struct {
 }
 
 type previewBody struct {
-	_               struct{} `api:"name=PreviewBody"`
-	In              string   `json:"in" api:"null,max=40"`
-	To              string   `json:"to" api:"null,max=40"`
-	At              string   `json:"at" api:"null,max=40"`
-	FirstFireAt     string   `json:"first_fire_at" api:"hidden"`
-	Every           string   `json:"every" api:"null,max=80"`
-	EveryInterval   string   `json:"every_interval" api:"null,max=40"`
-	IntervalSeconds *int     `json:"interval_seconds" api:"hidden"`
-	Until           string   `json:"until" api:"null,max=40"`
-	EndsAt          string   `json:"ends_at" api:"hidden"`
-	Times           *int     `json:"times" api:"max=10000.0,min=1.0"`
-	Days            *string  `json:"days" api:"hidden"`
+	_             struct{} `api:"name=PreviewBody"`
+	In            string   `json:"in" api:"null,max=40"`
+	To            string   `json:"to" api:"null,max=40"`
+	At            string   `json:"at" api:"null,max=40"`
+	Every         string   `json:"every" api:"null,max=80"`
+	EveryInterval string   `json:"every_interval" api:"null,max=40"`
+	Until         string   `json:"until" api:"null,max=40"`
+	Times         *int     `json:"times" api:"max=10000.0,min=1.0"`
 }
 
 type attachBody struct {
-	_             struct{} `api:"name=AttachIn"`
-	To            int64    `json:"to" api:"required"`
-	TargetID      int64    `json:"target_id" api:"hidden"`
-	ToolAccountID int64    `json:"tool_account_id" api:"hidden"`
+	_  struct{} `api:"name=AttachIn"`
+	To int64    `json:"to" api:"required"`
 }
 
 type setToolAccountAutoPickBody struct {
@@ -280,7 +272,6 @@ type accountMarksBody struct {
 
 type setToolAccountPreferredToolBody struct {
 	PreferredTool string `json:"preferred_tool"`
-	Tool          string `json:"tool"`
 }
 
 type promptCacheTTLBody struct {
