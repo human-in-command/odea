@@ -98,6 +98,8 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		entry := newQuotaAccountEntry(s, caps)
 		entry.AccessMode, entry.CredentialCustody = subscription.AccessMode, subscription.CredentialCustody
 		entry.CredentialState = subscription.CredentialState
+		entry.CredentialFingerprint = httpx.NullableStrPtr(s.CredentialFingerprint)
+		entry.CredentialUpdatedAt = httpx.NullableTimeStr(s.CredentialUpdatedAt)
 		accounts = append(accounts, quotaAccount{
 			entry:               entry,
 			subscription:        subscription,
@@ -241,6 +243,7 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 	for _, s := range slots {
 		if s.ToolAccountID == acc.entry.ID {
 			facts.LocalSlots = append(facts.LocalSlots, s)
+			facts.Connected = facts.Connected || acc.subscription.CredentialCustody == domain.CredentialCustodyOdeaManaged
 		}
 	}
 	for _, machine := range acc.entry.Machines {

@@ -181,7 +181,7 @@ func CheckExplicitAccountLaunch(acc ToolAccount, machineName, tool, model string
 	if acc.Suspended {
 		return SuspendedRefusal(acc.Provider, tool)
 	}
-	if mach := strings.TrimSpace(machineName); mach != "" {
+	if mach := strings.TrimSpace(machineName); mach != "" && acc.CredentialCustody != CredentialCustodyOdeaManaged {
 		if machDecl, ok := ReadAccountMachine(ReadCapabilities(acc.Capabilities).Machines[mach]); ok {
 			errCode := apiv3.NormalizeQuotaReadCode(machDecl.ErrorCode)
 			switch errCode {

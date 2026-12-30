@@ -10,6 +10,8 @@ export type AccessAccount = {
   access_mode?: Generated['access_mode']|null;
   credential_custody?: Generated['credential_custody']|null;
   credential_state?: Generated['credential_state']|null;
+  credential_fingerprint?: Generated['credential_fingerprint'];
+  credential_updated_at?: Generated['credential_updated_at'];
   measurement_capabilities?: Generated['measurement_capabilities']|null;
   machine_access?: MachineAccess[]|null;
   allowances?: Array<{quota_key?: string, kind?: string, remaining_amount?: number|null}>|null;
@@ -23,6 +25,7 @@ export type AccessRow = {
   state: AccessState;
   tone: string;
   stateText: string;
+  reason: AccessReason|null;
   reasonText: string|null;
   keyScope: boolean;
   scopeText: string|null;
@@ -75,6 +78,7 @@ export function machineAccessRows(c: AccessAccount): AccessRow[] {
       state: a.state,
       tone: TONES[a.state] || 'stale',
       stateText: tp(`abonnements.access_state_${a.state}`),
+      reason: a.reason_code,
       reasonText: cause || null,
       keyScope,
       scopeText: cause ? tp(keyScope ? 'abonnements.access_scope_key' : 'abonnements.access_scope_machine') : null,

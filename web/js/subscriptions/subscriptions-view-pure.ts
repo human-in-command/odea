@@ -38,6 +38,8 @@ export type QuotaTelemetryAccount = {
   access_mode?: AccessAccount['access_mode'];
   credential_custody?: AccessAccount['credential_custody'];
   credential_state?: AccessAccount['credential_state'];
+  credential_fingerprint?: AccessAccount['credential_fingerprint'];
+  credential_updated_at?: AccessAccount['credential_updated_at'];
   measurement_capabilities?: AccessAccount['measurement_capabilities'];
   machine_access?: AccessAccount['machine_access'];
   quotas?: Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null;
@@ -137,8 +139,14 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
 }
 
 function accessFacts(src: QuotaTelemetryAccount): AccessAccount {
-  const { access_mode, credential_custody, credential_state, measurement_capabilities, machine_access } = src;
-  return { access_mode, credential_custody, credential_state, measurement_capabilities, machine_access };
+  const {
+    access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
+    measurement_capabilities, machine_access,
+  } = src;
+  return {
+    access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
+    measurement_capabilities, machine_access,
+  };
 }
 
 function withQuotaFacts(windows: SubscriptionAccount['quotas'], sourceWindows: QuotaTelemetryAccount['quotas']): SubscriptionAccount['quotas'] {

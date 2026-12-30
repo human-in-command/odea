@@ -45,10 +45,15 @@ func (r *UIRepo) EndToolAccount(ctx context.Context, params uiports.EndToolAccou
 		}
 		if _, err := querier.Exec(txCtx, `
 			UPDATE tool_accounts
-			SET ended_at = $1, ended_by = $2
+			SET ended_at = $1, ended_by = $2,
+			    credential_state = CASE WHEN credential_custody = 'odea_managed' THEN 'absent' ELSE credential_state END,
+			    credential_fingerprint = CASE WHEN credential_custody = 'odea_managed' THEN NULL ELSE credential_fingerprint END
 			WHERE id = $3 AND owner_user_id = $4
 		`, endedAt, endedBy, params.AccountID, params.OwnerUserID); err != nil {
 			return fmt.Errorf("end tool account %d: %w", params.AccountID, err)
+		}
+		if err := eraseToolAccountCredential(txCtx, querier, params.AccountID); err != nil {
+			return err
 		}
 		if _, err := querier.Exec(txCtx, `DELETE FROM installation_accounts WHERE tool_account_id = $1`, params.AccountID); err != nil {
 			return fmt.Errorf("unlink installation accounts for ended account %d: %w", params.AccountID, err)

@@ -1,4 +1,5 @@
 import { h, when } from '../core/core.ts';
+import { machineChoiceButton } from './managed-key.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { reconnectZone } from '../for-you/for-you-system-reconnect.ts';
 import { balanceNotice, globalCredentialFailure, isUnverified, machineAccessRows } from './machine-access-pure.ts';
@@ -24,18 +25,19 @@ export function accessCardBadges(c: AccessAccount): HTMLElement|null {
     })));
 }
 
-function accessRow(row: AccessRow, onReload: () => Promise<void>) {
+function accessRow(c: AccessAccount & {id: number}, row: AccessRow, onReload: () => Promise<void>) {
   return h('li', { class: 'sp-access-row' },
     h('div', { class: 'sp-access-head' },
       h('b', { text: row.machine }),
-      h('span', { class: `sp-badge is-${row.tone}`, text: row.stateText })),
+      h('span', { class: `sp-badge is-${row.tone}`, text: row.stateText }),
+      machineChoiceButton(c, row, onReload)),
     row.reasonText ? h('div', { class: 'sp-access-cause', text: `${row.scopeText} · ${row.reasonText}` }) : null,
     row.checkedAt ? h('div', { class: 'sp-access-cause', text: tp('abonnements.access_checked', { when: when(row.checkedAt) }) }) : null,
     row.reconnect ? reconnectZone({ ...row.reconnect, reconnectable: true }, () => { onReload(); },
       { zone: `#view-abonnements .pt-reconnect[data-flow="${row.reconnect.id}"]`, removable: false }) : null);
 }
 
-export function accessDrawerSection(c: AccessAccount, onReload: () => Promise<void>): HTMLElement|null {
+export function accessDrawerSection(c: AccessAccount & {id: number}, onReload: () => Promise<void>): HTMLElement|null {
   const rows = machineAccessRows(c);
   const global = globalCredentialFailure(c);
   const balance = balanceNotice(c);
@@ -44,5 +46,5 @@ export function accessDrawerSection(c: AccessAccount, onReload: () => Promise<vo
     h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.access_title') }), unverifiedBadge(c)),
     global ? h('div', { class: 'error-line', role: 'status', text: tp('abonnements.access_global', { cause: global }) }) : null,
     balance ? h('div', { class: balance.kind === 'read_error' ? 'warn-line' : 'cp-unmeasured', text: balance.text }) : null,
-    rows.length ? h('ul', { class: 'sp-access-list' }, rows.map((r) => accessRow(r, onReload))) : null);
+    rows.length ? h('ul', { class: 'sp-access-list' }, rows.map((r) => accessRow(c, r, onReload))) : null);
 }

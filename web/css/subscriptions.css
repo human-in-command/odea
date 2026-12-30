@@ -480,3 +480,5 @@
 #view-abonnements .sp-access-row { display: flex; flex-direction: column; gap: 3px; }
 #view-abonnements .sp-access-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #view-abonnements .sp-access-cause { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+#view-abonnements .sp-key-add > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+#view-abonnements .sp-key-choice { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }

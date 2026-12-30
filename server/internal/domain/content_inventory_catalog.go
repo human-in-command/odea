@@ -469,6 +469,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("tool_account_choices", "decided_by", "actor handle that decided the account choice"),
 	clearText("tool_account_choices", "kind", "closed account choice kind enum"),
 	clearText("tool_account_choices", "state", "closed account choice state enum"),
+	clearText("tool_account_credentials", "key_id", "active encryption key identifier for a stored API key"),
 	clearText("tool_account_pauses", "backoff_reason", "sanitized failure reason of an account pause"),
 	clearText("tool_account_pauses", "quota_key", "normalized quota key within a tool account"),
 	clearText("tool_accounts", "access_mode", "closed subscription access mode enum"),

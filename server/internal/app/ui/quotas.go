@@ -33,6 +33,7 @@ func (s *Service) ListUIQuotaMachines(ctx context.Context, userID int64, now tim
 			Online:        domain.IsMachineOnline(liveness, now, domain.MachineConnectorWindow, domain.MachineSessionWindow),
 			Installations: row.Installations,
 			Observed:      row.Observed,
+			Choices:       row.Choices,
 		})
 		for _, inst := range row.Installations {
 			slots = append(slots, inst.Accounts...)

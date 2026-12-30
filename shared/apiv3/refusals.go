@@ -308,6 +308,9 @@ const (
 	// A spawn or action aimed at a subscription the owner has ended (#2328).
 	CodeAccountEnded RefusalCode = "account_ended"
 
+	// Storing an API key on a server without a lasting ODEA_SECRET_KEY (#3296).
+	CodeLastingSecretKeyRequired RefusalCode = "lasting_secret_key_required"
+
 	// Decision delegations (#3148).
 	CodeDelegationRequired  RefusalCode = "delegation_required"
 	CodeDelegationExpired   RefusalCode = "delegation_expired"

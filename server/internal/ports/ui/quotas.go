@@ -29,6 +29,8 @@ type UIQuotaAccountRow struct {
 	AccessMode            domain.AccessMode
 	CredentialCustody     domain.CredentialCustody
 	CredentialState       domain.CredentialState
+	CredentialFingerprint string
+	CredentialUpdatedAt   *time.Time
 }
 
 type UIQuotaMachineRow struct {
@@ -37,6 +39,7 @@ type UIQuotaMachineRow struct {
 	LastActivityAt *time.Time
 	Installations  []domain.Installation
 	Observed       []domain.MachineAccountAccess
+	Choices        []domain.InventoryChoice
 }
 
 // UIQuotaWindowRow holds a current quota reading row for /api/v3/ui/quotas.

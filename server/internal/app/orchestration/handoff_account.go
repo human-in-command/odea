@@ -52,7 +52,7 @@ func (s *Service) handoffAccount(ctx context.Context, sess domain.SessionDetail,
 }
 
 func isAPIKeyAccount(acc domain.ToolAccount) bool {
-	return strings.EqualFold(strings.TrimSpace(acc.Type), domain.AccountTypeAPI)
+	return domain.IsAPIAccount(acc) || acc.CredentialCustody == domain.CredentialCustodyOdeaManaged
 }
 
 func inheritsHandoffAccount(sess domain.SessionDetail, request RequestHandoffInput, currentTool string) bool {
@@ -68,7 +68,7 @@ func (s *Service) checkHandoffAccount(ctx context.Context, sess domain.SessionDe
 	}
 	inst := boundInstallation(insts, tool, acc.ID)
 	if inst == nil {
-		return domain.ExplicitAccountNotBoundRefusal(acc, sess.MachineName, tool), nil
+		return s.unboundAccountRefusal(ctx, acc, insts, tool, sess.MachineID, sess.MachineName)
 	}
 	declared := declaredModelsForAccount(*inst, acc.ID)
 	served := len(declared) == 0 || slices.ContainsFunc(declared, func(id string) bool {

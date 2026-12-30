@@ -85,7 +85,7 @@ The scripts do not handle another Compose file, whose volume names differ: back 
 
 ## The content encryption key
 
-`ODEA_SECRET_KEY` (64 hexadecimal characters, `AES-256-GCM`) encrypts stored thread content, documents, decks, notes, attachments, keyed search marks, and one-time secrets at rest. It also signs attachment download links and derives the code shown for a gateway that is not activated yet.
+`ODEA_SECRET_KEY` (64 hexadecimal characters, `AES-256-GCM`) encrypts stored thread content, documents, decks, notes, attachments, keyed search marks, one-time secrets, and the API keys entrusted to Odea (always, even with `ODEA_CONTENT_ENCRYPTION=off`) at rest. It also signs attachment download links and derives the code shown for a gateway that is not activated yet.
 
 ### Where the key lives
 
@@ -146,7 +146,7 @@ The old key is then the generated one: `docker compose exec odea sh -c 'cat /sec
 
 1. Back up the database, object storage, and both keys.
 2. Set the three values and recreate **every** server (`docker compose up -d`; `docker compose restart` does not read them again): a server that does not know the new key cannot read what another one wrote with it. With several servers, first add the new key to `ODEA_SECRET_FORMER_KEYS` on all of them (`v2:<new key>`, active key unchanged) and restart, then switch to the three lines above.
-3. Let the resumable background task rotate existing content, attachments, search marks, and one-time secrets to the new key, or run the command explicitly to complete it right away:
+3. Let the resumable background task rotate existing content, attachments, search marks, one-time secrets, and entrusted API keys to the new key, or run the command explicitly to complete it right away:
 
    ```bash
    docker compose run --rm odea reencrypt                                      # docker-compose.yml

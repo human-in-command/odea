@@ -574,6 +574,8 @@ const MODULES = [
   'shell/theme.ts',
   'subscriptions/machine-access-pure.ts',
   'subscriptions/machine-access.ts',
+  'subscriptions/managed-key-pure.ts',
+  'subscriptions/managed-key.ts',
   'subscriptions/subscription-settings-pure.ts',
   'subscriptions/subscription-settings.ts',
   'subscriptions/subscriptions-drawer.ts',

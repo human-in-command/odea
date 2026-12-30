@@ -24,9 +24,14 @@ func (s *Service) checkAccountAccess(ctx context.Context, acc domain.ToolAccount
 	if err != nil {
 		return nil, domain.ReadFailed(err)
 	}
+	choices, err := s.stores.ConnectorConfig.ListInventoryChoicesByMachine(ctx, machineID)
+	if err != nil {
+		return nil, domain.ReadFailed(err)
+	}
+	declaration := domain.ReadCapabilities(acc.Capabilities).Machines[machineName]
 	access := domain.EffectiveMachineAccountAccess(domain.MachineAccessFacts{
 		Account:        acc,
-		MachineAllowed: true,
+		MachineAllowed: domain.MachineAllowedForAccount(acc, declaration, choices),
 		MachineOnline:  true,
 		Installations:  []domain.Installation{inst},
 		Observed:       observed,
@@ -46,4 +51,24 @@ func boundInstallation(insts []domain.Installation, tool string, accountID int64
 		}
 	}
 	return nil
+}
+
+// unboundAccountRefusal says why Odea made no link for a key it manages: no key, a
+// machine set aside or a tool that takes none (#3296).
+func (s *Service) unboundAccountRefusal(ctx context.Context, acc domain.ToolAccount, insts []domain.Installation, tool string, machineID int64, machineName string) (*domain.Refusal, error) {
+	if acc.CredentialCustody == domain.CredentialCustodyOdeaManaged {
+		for _, inst := range insts {
+			if !servesTool(inst, tool) {
+				continue
+			}
+			if ref, err := s.checkAccountAccess(ctx, acc, inst, machineID, machineName); ref != nil || err != nil {
+				return ref, err
+			}
+		}
+	}
+	return domain.ExplicitAccountNotBoundRefusal(acc, machineName, tool), nil
+}
+
+func servesTool(inst domain.Installation, tool string) bool {
+	return tool == "" || strings.EqualFold(inst.Tool, tool) || strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), tool)
 }

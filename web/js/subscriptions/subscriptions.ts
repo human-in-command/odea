@@ -50,6 +50,7 @@ import {
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { accessCardBadges } from './machine-access.ts';
+import { addKeyBlock } from './managed-key.ts';
 import {
   readSubscriptionSettings,
   renderSubscriptionSettingsBlock,
@@ -407,6 +408,10 @@ function drawSubscriptions(el: HTMLElement, accounts: SubAccount[], view: PanelV
 
   const mainPane = h('div', { class: 'sp-main-pane' },
     renderSubscriptionSettingsBlock(),
+    addKeyBlock(async (id) => {
+      selectedAccountId = id;
+      await loadSubscriptions();
+    }),
     duplicateSuggestionsBanner(accounts, () => loadSubscriptions()),
     accounts.length ? [
       sectionBlock('abonnements.sec_local', sections.local, accounts, view, { isLocal: true, onSelect }),

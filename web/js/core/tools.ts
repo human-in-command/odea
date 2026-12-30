@@ -84,6 +84,7 @@ export type ProviderCache = {
   cacheRatios?: import('../../../tests/front/types/api.generated.js').Apiv3CatalogCacheRatios;
 };
 const PROVIDER_CACHE: Record<string, ProviderCache> = {};
+const API_KEY_PROVIDERS: Set<string> = new Set();
 let loadedVersion: string | null = null;
 
 export function resetCatalog() {
@@ -92,6 +93,7 @@ export function resetCatalog() {
   resetEntries(ICONS, DEFAULT_ICONS);
   resetEntries(PROVIDERS, DEFAULT_PROVIDERS);
   for (const key of Object.keys(PROVIDER_CACHE)) delete PROVIDER_CACHE[key];
+  API_KEY_PROVIDERS.clear();
   loadedVersion = null;
 }
 
@@ -112,6 +114,8 @@ export function hydrateCatalog(catalog: import('../../../tests/front/types/api.g
       if (!spec || typeof spec !== 'object') continue;
       const name = typeof spec.display_name === 'string' ? spec.display_name.trim() : '';
       if (name) PROVIDERS[id] = name;
+      if ((spec.access_modes || []).includes('api_key')) API_KEY_PROVIDERS.add(id);
+      else API_KEY_PROVIDERS.delete(id);
       const cache: ProviderCache = {};
       if (spec.prompt_cache) cache.promptCache = spec.prompt_cache;
       if (spec.cache_ratios) cache.cacheRatios = spec.cache_ratios;
@@ -165,6 +169,12 @@ export function providerCache(provider: string | null | undefined): ProviderCach
 
 export function providerName(provider: string | null | undefined): string {
   return (provider && PROVIDERS[provider]) || String(provider || '');
+}
+
+export function apiKeyProviders(): Array<{id: string, name: string}> {
+  return [...API_KEY_PROVIDERS]
+    .map((id) => ({ id, name: providerName(id) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function toolDisplayName(tool: string | null | undefined): string {

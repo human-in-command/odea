@@ -101,7 +101,7 @@ func (acc *encryptionStatusAccumulator) record(item ContentKeyUsageCount) {
 		return
 	}
 	isAttachment := item.Table == "attachments"
-	isSecretPayload := item.Table == "secret_plaintexts"
+	isSecretPayload := item.Table == "secret_plaintexts" || item.Table == "tool_account_credentials"
 	if item.KeyID == nil {
 		if !isSecretPayload {
 			addRowOrAttachment(isAttachment, item.Count, &acc.status.PlainRows, &acc.status.PlainAttachments)

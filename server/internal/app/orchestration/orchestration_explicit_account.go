@@ -110,7 +110,7 @@ func (s *Service) launchPrepareExplicitAccount(
 	if sel.Provider == "" {
 		sel.Provider = strings.ToLower(strings.TrimSpace(acc.Provider))
 	}
-	if !domain.IsAPIAccount(acc) {
+	if !isAPIKeyAccount(acc) {
 		return sel, nil
 	}
 	if ref := domain.CheckExplicitAccountLaunch(acc, mach.Name, sel.Tool, sel.Model, nil, s.clock.Now().UTC()); ref != nil {
@@ -120,17 +120,16 @@ func (s *Service) launchPrepareExplicitAccount(
 	var targetInst *domain.Installation
 	for i := range snap.available {
 		inst := &snap.available[i]
-		if sel.Tool != "" && !strings.EqualFold(inst.Tool, sel.Tool) &&
-			!strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), sel.Tool) {
-			continue
-		}
-		if domain.InstallationBindsAccount(*inst, accID) {
+		if servesTool(*inst, sel.Tool) && domain.InstallationBindsAccount(*inst, accID) {
 			targetInst = inst
 			break
 		}
 	}
 	if targetInst == nil {
-		ref := domain.ExplicitAccountNotBoundRefusal(acc, mach.Name, sel.Tool)
+		ref, err := s.unboundAccountRefusal(ctx, acc, snap.available, sel.Tool, mach.ID, mach.Name)
+		if err != nil {
+			return sel, err
+		}
 		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
 		return sel, ref
 	}

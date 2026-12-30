@@ -17247,6 +17247,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_tool_accounts
+      summary: Add an API-key subscription whose key Odea keeps (UI)
+      description: Creates the subscription in Manual mode and stores its key encrypted. The key is never returned. Without a lasting ODEA_SECRET_KEY the server answers 409 lasting_secret_key_required.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateToolAccountIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiToolAccountCredentialResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/attach:
     post:
       operationId: post_ui_tool_accounts_account_id_attach
@@ -17303,6 +17330,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSetAutoPickResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/credential:
+    put:
+      operationId: put_ui_tool_accounts_account_id_credential
+      summary: Store or replace the API key Odea keeps for a tool account (UI)
+      description: Stores the key encrypted and never returns it. An API-key subscription whose key was kept on the machines moves to Odea with its history; the files of the tools are not touched. Without a lasting ODEA_SECRET_KEY the server answers 409 lasting_secret_key_required.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreCredentialIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiToolAccountCredentialResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: delete_ui_tool_accounts_account_id_credential
+      summary: Remove the API key Odea keeps for a tool account (UI)
+      description: Erases the stored key. The subscription stays, with its history, and no machine can use it until a new key is stored.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiToolAccountCredentialResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -18351,6 +18441,44 @@ components:
         - thread_id
         - line
       title: ArianeBody
+    CreateToolAccountIn:
+      properties:
+        provider:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Provider
+        label:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Label
+        api_key:
+          type: string
+          maxLength: 4096
+          minLength: 8
+          title: Api Key
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+        - provider
+        - label
+        - api_key
+      title: CreateToolAccountIn
+    StoreCredentialIn:
+      properties:
+        api_key:
+          type: string
+          maxLength: 4096
+          minLength: 8
+          title: Api Key
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+        - api_key
+      title: StoreCredentialIn
     AttachIn:
       properties:
         to:
@@ -24614,6 +24742,15 @@ components:
       required:
         - display_name
       properties:
+        access_modes:
+          type: array
+          items:
+            type: string
+            enum:
+              - api_key
+              - keyless
+              - local
+              - login
         cache_ratios:
           $ref: '#/components/schemas/Apiv3CatalogCacheRatios'
         default_scope:
@@ -53244,7 +53381,9 @@ components:
         - billing_tier_override
         - billing_tier_override_at
         - credential_custody
+        - credential_fingerprint
         - credential_state
+        - credential_updated_at
         - detected_billing_tier
         - effective_billing_tier
         - id
@@ -53314,6 +53453,10 @@ components:
             - external_tool
             - none
             - odea_managed
+        credential_fingerprint:
+          type:
+            - string
+            - 'null'
         credential_state:
           type: string
           enum:
@@ -53322,6 +53465,10 @@ components:
             - revoked_by_provider
             - unverified
             - valid
+        credential_updated_at:
+          type:
+            - string
+            - 'null'
         detected_billing_tier:
           type: string
           enum:
@@ -55226,6 +55373,39 @@ components:
           type: boolean
         thread_id:
           type: integer
+    UiToolAccountCredentialResponse:
+      type: object
+      required:
+        - account_id
+        - credential_custody
+        - credential_fingerprint
+        - credential_state
+        - credential_updated_at
+      properties:
+        account_id:
+          type: integer
+        credential_custody:
+          type: string
+          enum:
+            - external_tool
+            - none
+            - odea_managed
+        credential_fingerprint:
+          type:
+            - string
+            - 'null'
+        credential_state:
+          type: string
+          enum:
+            - absent
+            - exhausted
+            - revoked_by_provider
+            - unverified
+            - valid
+        credential_updated_at:
+          type:
+            - string
+            - 'null'
     UiToolAccountMarksResponse:
       description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
       type: object

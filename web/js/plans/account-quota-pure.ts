@@ -12,6 +12,7 @@ export type SubscriptionAccount = {
   preferred_tool?: string|null;
   suspended?: boolean;
   manual_only?: boolean;
+  credential_custody?: import('../../../tests/front/types/api.generated.js').Apiv3CredentialCustody|null;
   backup?: boolean;
   filling_known?: boolean;
   auto_pick?: boolean;
@@ -103,6 +104,8 @@ const BLOCKING_CONN_ERROR_CODES = new Set(['auth_failed', 'no_machine', 'unauthe
 export function isUnmeasuredConnected(csOrAccount: object|object[]|null|undefined): boolean {
   const list = Array.isArray(csOrAccount) ? csOrAccount : (csOrAccount ? [csOrAccount] : []);
   if (!list.length) return false;
+  if (list.some((c) => c && c.credential_custody === 'odea_managed'
+    && (c.machine_access || []).some((a: {state?: string}) => a.state === 'ready'))) return true;
   const hasMachinesField = list.some((c) => c && Array.isArray(c.machines));
   if (!hasMachinesField) return true;
   for (const c of list) {
@@ -134,7 +137,7 @@ export function filterOrphanAccounts(accounts: SubscriptionAccount[]|null|undefi
   const boundProviders = new Set(all.filter((c) => c && c.suspended !== true
     && ((c.machines || []).length > 0 || (c.installations || []).length > 0)).map((c) => c.provider));
   const bound = boundProviders.size
-    ? all.filter((c) => !(c && boundProviders.has(c.provider) && c.suspended !== true
+    ? all.filter((c) => !(c && boundProviders.has(c.provider) && c.suspended !== true && c.credential_custody !== 'odea_managed'
       && (c.machines || []).length === 0 && (c.installations || []).length === 0))
     : all;
   if (keepUnconnectedSiblings) return bound;

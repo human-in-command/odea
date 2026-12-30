@@ -3,6 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -25,7 +26,7 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 		}
 		access := EffectiveMachineAccountAccess(MachineAccessFacts{
 			Account:        acc,
-			MachineAllowed: !machineExcluded(raw),
+			MachineAllowed: MachineAllowedForAccount(acc, raw, machine.Choices),
 			MachineOnline:  machine.Online,
 			Installations:  machine.Installations,
 			Observed:       observed,
@@ -40,9 +41,28 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 	return out
 }
 
-func machineExcluded(declaration []byte) bool {
-	machine, ok := ReadAccountMachine(declaration)
-	return ok && normalizeInventoryState(machine.State) == string(ToolAccountStateExcluded)
+func MachineAllowedForAccount(acc ToolAccount, declaration []byte, choices []InventoryChoice) bool {
+	machine, _ := ReadAccountMachine(declaration)
+	state := machine.State
+	var decided *InventoryChoice
+	for i, choice := range choices {
+		named := choice.Key != "" && (choice.Key == machine.Key || choice.Key == acc.Key || choice.Key == strconv.FormatInt(acc.ID, 10))
+		if !named || normalizeAccountChoiceKind(choice.Kind) != ChoiceKindToolAccount {
+			continue
+		}
+		if decided == nil || choice.DecidedAt.After(decided.DecidedAt) {
+			decided, state = &choices[i], choice.State
+		}
+	}
+	return normalizeInventoryState(state) != string(ToolAccountStateExcluded)
+}
+
+func normalizeAccountChoiceKind(kind string) ChoiceKind {
+	normalized := ChoiceKind(strings.ToLower(strings.TrimSpace(kind)))
+	if normalized == "compte" {
+		return ChoiceKindToolAccount
+	}
+	return normalized
 }
 
 func observedAccess(observed []MachineAccountAccess, accountID int64) *MachineAccountAccess {

@@ -117,6 +117,8 @@ type quotaAccountItem struct {
 	AccessMode              domain.AccessMode            `json:"access_mode"`
 	CredentialCustody       domain.CredentialCustody     `json:"credential_custody"`
 	CredentialState         domain.CredentialState       `json:"credential_state"`
+	CredentialFingerprint   *string                      `json:"credential_fingerprint"`
+	CredentialUpdatedAt     *string                      `json:"credential_updated_at"`
 	MeasurementCapabilities quotaMeasurementCapabilities `json:"measurement_capabilities"`
 	MachineAccess           []quotaMachineAccess         `json:"machine_access"`
 }

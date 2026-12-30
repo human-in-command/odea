@@ -85,6 +85,7 @@ func reencryptDatabase(ctx context.Context, cfg config, ring domain.SecretKeyRin
 
 	repo := postgres.NewContentRepo(pool).WithContentEncryption(effectiveMode, ring)
 	pass := contentapp.NewReencryptor(postgres.NewTxManager(pool), repo, ring).
+		WithCredentialStore(repo).
 		WithContentStore(repo).
 		WithObjectStore(objects).
 		WithTarget(target).

@@ -258,16 +258,24 @@ func (r *UIRepo) DecideGlobalMCP(ctx context.Context, machineID int64, state str
 }
 
 func (r *UIRepo) UpsertInventoryChoice(ctx context.Context, machineID int64, kind, key, state string, decidedAt time.Time, decidedBy string) error {
-	_, err := r.q(ctx).Exec(ctx, `
-		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (machine_id, kind, key)
-		DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by
-	`, machineID, kind, key, state, decidedAt, decidedBy)
-	if err != nil {
-		return fmt.Errorf("upsert inventory choice: %w", err)
-	}
-	return nil
+	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		if _, err := r.q(txCtx).Exec(txCtx, `
+			INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (machine_id, kind, key)
+			DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by
+		`, machineID, kind, key, state, decidedAt, decidedBy); err != nil {
+			return fmt.Errorf("upsert inventory choice: %w", err)
+		}
+		if domain.ChoiceKind(kind) != domain.ChoiceKindToolAccount {
+			return nil
+		}
+		var ownerUserID int64
+		if err := r.q(txCtx).QueryRow(txCtx, `SELECT owner_user_id FROM machines WHERE id = $1`, machineID).Scan(&ownerUserID); err != nil {
+			return fmt.Errorf("read owner of machine %d: %w", machineID, err)
+		}
+		return NewOrchestrationRepo(r.pool).linkManagedAccounts(txCtx, ownerUserID, 0)
+	})
 }
 
 func (r *UIRepo) SetIgnoredRepository(ctx context.Context, machineID int64, key string, ignored bool, ignoredAt time.Time, ignoredBy string) error {

@@ -43,6 +43,13 @@ func (r *UIRepo) ListUIQuotaMachines(ctx context.Context, userID int64) ([]uipor
 		           FROM machine_account_access a
 		           JOIN tool_accounts ta ON ta.id = a.tool_account_id AND ta.owner_user_id = $1
 		           WHERE a.machine_id = m.id
+		       ), '[]'::json),
+		       COALESCE((
+		           SELECT json_agg(json_build_object(
+		               'kind', ic.kind, 'key', ic.key, 'state', ic.state, 'decided_at', ic.decided_at
+		           ))
+		           FROM inventory_choices ic
+		           WHERE ic.machine_id = m.id AND ic.kind IN ('tool_account', 'compte')
 		       ), '[]'::json)
 		FROM machines m
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
@@ -56,16 +63,19 @@ func (r *UIRepo) ListUIQuotaMachines(ctx context.Context, userID int64) ([]uipor
 	var out []uiports.UIQuotaMachineRow
 	for rows.Next() {
 		var (
-			row                         uiports.UIQuotaMachineRow
-			installationsJSON, seenJSON []byte
+			row                                      uiports.UIQuotaMachineRow
+			installationsJSON, seenJSON, choicesJSON []byte
 		)
-		if err := rows.Scan(&row.MachineID, &row.Name, &row.LastActivityAt, &installationsJSON, &seenJSON); err != nil {
+		if err := rows.Scan(&row.MachineID, &row.Name, &row.LastActivityAt, &installationsJSON, &seenJSON, &choicesJSON); err != nil {
 			return nil, fmt.Errorf("scan quota machine: %w", err)
 		}
 		if row.Installations, err = decodeQuotaInstallations(installationsJSON, row.MachineID); err != nil {
 			return nil, fmt.Errorf("machine %d: %w", row.MachineID, err)
 		}
 		if row.Observed, err = decodeObservedAccess(seenJSON, row.MachineID); err != nil {
+			return nil, fmt.Errorf("machine %d: %w", row.MachineID, err)
+		}
+		if row.Choices, err = decodeAccountChoices(choicesJSON); err != nil {
 			return nil, fmt.Errorf("machine %d: %w", row.MachineID, err)
 		}
 		out = append(out, row)
@@ -132,6 +142,23 @@ func decodeObservedAccess(raw []byte, machineID int64) ([]domain.MachineAccountA
 			MachineID: machineID, ToolAccountID: row.ToolAccountID, State: row.State, ReasonCode: row.ReasonCode,
 			Source: row.Source, LocalConflict: row.LocalConflict, CheckedAt: row.CheckedAt,
 		})
+	}
+	return out, nil
+}
+
+func decodeAccountChoices(raw []byte) ([]domain.InventoryChoice, error) {
+	var parsed []struct {
+		Kind      string    `json:"kind"`
+		Key       string    `json:"key"`
+		State     string    `json:"state"`
+		DecidedAt time.Time `json:"decided_at"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("decode account choices: %w", err)
+	}
+	var out []domain.InventoryChoice
+	for _, row := range parsed {
+		out = append(out, domain.InventoryChoice{Kind: row.Kind, Key: row.Key, State: row.State, DecidedAt: row.DecidedAt})
 	}
 	return out, nil
 }

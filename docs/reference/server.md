@@ -53,7 +53,7 @@ All settings can be supplied via environment variables; core runtime options als
 | `ODEA_S3_BUCKET` | — | `agora-attachments` | Target bucket name (created automatically if missing). |
 | `ODEA_S3_REGION` | — | *(empty)* | Optional S3 region. |
 | `ODEA_S3_USE_SSL` | — | `false` | Enable TLS for S3 connections (`1`/`true`). |
-| `ODEA_SECRET_KEY` | — | *(ephemeral)* | 32-byte hex-encoded AEAD key (`AES-256-GCM`) for encrypting stored content, attachments, and one-time secrets at rest. Generate with `openssl rand -hex 32`. |
+| `ODEA_SECRET_KEY` | — | *(ephemeral)* | 32-byte hex-encoded AEAD key (`AES-256-GCM`) for encrypting stored content, attachments, one-time secrets and the API keys entrusted to Odea at rest. Without it, Odea refuses to store an API key. Generate with `openssl rand -hex 32`. |
 | `ODEA_SECRET_KEY_ID` | — | `v1` | Identifier of the active key, stored with each encrypted row and attachment. A new key needs a new identifier. |
 | `ODEA_SECRET_FORMER_KEYS` | — | *(empty)* | Replaced keys, for decryption only: `id:64hex[,id:64hex]`. Keep until `/admin` reports them safe to remove (or `odea-server reencrypt` exits `0`). See [replacing the key](../guides/deployment.md#replace-the-key). |
 | `ODEA_CONTENT_ENCRYPTION` | — | `on` *(new installs with durable key)* / `off` *(existing installs)* | Encrypt stored content and attachments at rest (`on` or `off`). Requires a durable `ODEA_SECRET_KEY` when `on`. Setting `off` explicitly decrypts stored content back to plain text before downgrading. |

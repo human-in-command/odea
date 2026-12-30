@@ -39,6 +39,7 @@ func (r *ReencryptReport) addBatch(batch contentports.ContentBatchResult) {
 type Reencryptor struct {
 	tx           ports.TxManager
 	store        contentports.SecretReencryptionStore
+	credentials  contentports.CredentialReencryptionStore
 	contentStore contentports.ContentReencryptionStore
 	objects      ports.ObjectStore
 	ring         domain.SecretKeyRing
@@ -111,8 +112,8 @@ func (r *Reencryptor) effectiveBatchSize() int {
 // batches.
 func (r *Reencryptor) Run(ctx context.Context) (ReencryptReport, error) {
 	var total ReencryptReport
-	if r.store != nil && r.keyState == domain.ContentKeyLasting {
-		if err := r.runSecretsPass(ctx, &total); err != nil {
+	for _, pass := range r.envelopePasses() {
+		if err := r.runEnvelopePass(ctx, pass, &total); err != nil {
 			return total, err
 		}
 	}
@@ -132,19 +133,14 @@ func (r *Reencryptor) Run(ctx context.Context) (ReencryptReport, error) {
 
 func (r *Reencryptor) RunNextBatch(ctx context.Context) (int, error) {
 	changed := 0
-	if r.store != nil && r.keyState == domain.ContentKeyLasting && len(r.ring.Keys) > 1 {
-		var after int64
-		for {
-			batch, last, err := r.runSecretBatch(ctx, after)
-			if err != nil {
-				return changed, fmt.Errorf("background re-encrypt secrets: %w", err)
+	if len(r.ring.Keys) > 1 {
+		var envelopes ReencryptReport
+		for _, pass := range r.envelopePasses() {
+			if err := r.runEnvelopePass(ctx, pass, &envelopes); err != nil {
+				return envelopes.Resealed, fmt.Errorf("background: %w", err)
 			}
-			changed += batch.Resealed
-			if last == after {
-				break
-			}
-			after = last
 		}
+		changed += envelopes.Resealed
 	}
 	if r.contentStore == nil || r.target == domain.ContentReencryptTargetSecrets {
 		return changed, nil
@@ -178,26 +174,6 @@ func (r *Reencryptor) RunNextBatch(ctx context.Context) (int, error) {
 	return changed, nil
 }
 
-func (r *Reencryptor) runSecretsPass(ctx context.Context, total *ReencryptReport) error {
-	var after int64
-	for {
-		batch, last, err := r.runSecretBatch(ctx, after)
-		if err != nil {
-			return fmt.Errorf("re-encrypt after secret %d: %w", after, err)
-		}
-		if last == after {
-			return nil
-		}
-		after = last
-		total.add(batch)
-		if r.afterBatch != nil {
-			if err := r.afterBatch("secret_plaintexts", *total); err != nil {
-				return err
-			}
-		}
-	}
-}
-
 func (r *Reencryptor) runTablePass(ctx context.Context, table string, total *ReencryptReport) error {
 	var cursor contentports.ContentBatchCursor
 	limit := r.effectiveBatchSize()
@@ -224,51 +200,6 @@ func (r *Reencryptor) runTablePass(ctx context.Context, table string, total *Ree
 			}
 		}
 	}
-}
-
-func (r *Reencryptor) runSecretBatch(ctx context.Context, after int64) (ReencryptReport, int64, error) {
-	var report ReencryptReport
-	last := after
-	limit := r.effectiveBatchSize()
-	err := r.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		report, last = ReencryptReport{}, after
-		rows, err := r.store.LockSecretEnvelopes(txCtx, after, limit)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			if err := r.reencryptRow(txCtx, row, &report); err != nil {
-				return err
-			}
-			last = row.SecretID
-		}
-		return nil
-	})
-	return report, last, err
-}
-
-func (r *Reencryptor) reencryptRow(ctx context.Context, row domain.StoredSecretEnvelope, report *ReencryptReport) error {
-	sealed, outcome, err := domain.ReencryptSecret(r.ring, domain.SecretAAD(row.ThreadID), row.Envelope)
-	if err != nil {
-		return fmt.Errorf("seal secret %d: %w", row.SecretID, err)
-	}
-	switch outcome {
-	case domain.ReencryptCurrent:
-		report.Current++
-	case domain.ReencryptUnreadable:
-		report.Unreadable++
-	case domain.ReencryptResealed:
-		written, err := r.store.ReplaceSecretEnvelope(ctx, row.SecretID, row.Envelope.KeyID, sealed)
-		if err != nil {
-			return err
-		}
-		if written {
-			report.Resealed++
-		} else {
-			report.Gone++
-		}
-	}
-	return nil
 }
 
 func nonAttachmentContentTables() []string {

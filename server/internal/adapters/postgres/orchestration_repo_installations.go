@@ -183,6 +183,9 @@ func (r *OrchestrationRepo) UpsertInstallationAccount(ctx context.Context, ia do
 	if err != nil {
 		return fmt.Errorf("upsert installation account (%d, %d): %w", ia.InstallationID, ia.ToolAccountID, err)
 	}
+	if ia.BindingOrigin != domain.BindingOriginOdeaManaged {
+		return r.relinkManagedAccounts(ctx, ia.InstallationID)
+	}
 	return nil
 }
 
@@ -192,7 +195,7 @@ func (r *OrchestrationRepo) SyncInstallationAccounts(ctx context.Context, instal
 		if _, err := q.Exec(ctx, `DELETE FROM installation_accounts WHERE installation_id = $1 AND binding_origin = 'connector'`, installationID); err != nil {
 			return fmt.Errorf("clear installation accounts for installation %d: %w", installationID, err)
 		}
-		return fillManagedAccountModels(ctx, q, installationID)
+		return r.relinkManagedAccounts(ctx, installationID)
 	}
 	if _, err := q.Exec(ctx, `
 		UPDATE installation_accounts
@@ -247,7 +250,7 @@ func (r *OrchestrationRepo) SyncInstallationAccounts(ctx context.Context, instal
 	`, installationID, keepIDs); err != nil {
 		return fmt.Errorf("prune installation accounts for installation %d: %w", installationID, err)
 	}
-	return fillManagedAccountModels(ctx, q, installationID)
+	return r.relinkManagedAccounts(ctx, installationID)
 }
 
 func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx context.Context, installationIDs []int64) (map[int64][]domain.InstallationAccount, error) {

@@ -683,6 +683,7 @@ export interface Apiv3CatalogProvider {
   offer_policy?: Apiv3CatalogOfferPolicy;
   prompt_cache?: Record<string, Apiv3CatalogProviderCache>;
   cache_ratios?: Apiv3CatalogCacheRatios;
+  access_modes?: Apiv3AccessMode[];
 }
 
 /** Go: odea/shared/apiv3.CatalogProviderCache */
@@ -11087,6 +11088,8 @@ export interface UiQuotaAccountItem {
   access_mode: Apiv3AccessMode;
   credential_custody: Apiv3CredentialCustody;
   credential_state: Apiv3CredentialState;
+  credential_fingerprint: string | null;
+  credential_updated_at: string | null;
   measurement_capabilities: UiQuotaMeasurementCapabilities;
   machine_access: UiQuotaMachineAccess[] | null;
 }
@@ -11656,6 +11659,15 @@ export interface UiThreadUnpinnedJSON {
   pinned: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.toolAccountCredentialResponse */
+export interface UiToolAccountCredentialResponse {
+  account_id: number;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
+  credential_fingerprint: string | null;
+  credential_updated_at: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.toolAccountMarksResponse */
 export interface UiToolAccountMarksResponse {
   account_id: number;
@@ -11748,6 +11760,7 @@ export interface Routes {
   'DELETE /api/v3/ui/threads/{thread_id}/pin': UiThreadUnpinnedJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}': ContentDestroyHumanSecretResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
+  'DELETE /api/v3/ui/tool-accounts/{account_id}/credential': UiToolAccountCredentialResponse;
   'GET /api/v3/activity': SessionActivityResponseJSON;
   'GET /api/v3/activity/history': SessionActivityHistoryResponseJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
@@ -12195,6 +12208,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
   'POST /api/v3/ui/threads/{thread_id}/wakeups/preview': UiWakeupPreviewJSON;
+  'POST /api/v3/ui/tool-accounts': UiToolAccountCredentialResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/attach': UiAttachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/auto-pick': UiSetAutoPickResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
@@ -12244,6 +12258,7 @@ export interface Routes {
   'PUT /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'PUT /api/v3/ui/threads/{thread_id}/pin': UiThreadPinSetJSON;
   'PUT /api/v3/ui/threads/{thread_id}/steps': Apiv3ReplaceThreadStepsResponse;
+  'PUT /api/v3/ui/tool-accounts/{account_id}/credential': UiToolAccountCredentialResponse;
 }
 
 /** The response type of one route: Reply<'GET /api/v3/ui/usage'>. */

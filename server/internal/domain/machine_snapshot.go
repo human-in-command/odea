@@ -6,4 +6,5 @@ type MachineSnapshot struct {
 	Online        bool
 	Installations []Installation
 	Observed      []MachineAccountAccess
+	Choices       []InventoryChoice
 }
