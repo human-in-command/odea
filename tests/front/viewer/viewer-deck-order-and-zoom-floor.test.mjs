@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let T, V;
-try {
-  T = await import(js('decks/decks-pure.ts'));
-  V = await import(js('viewer/viewer-pure.ts'));
-} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const T = await import(js('decks/decks-pure.ts'));
+const V = await import(js('viewer/viewer-pure.ts'));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -136,4 +133,4 @@ cas('title is caption, else section heading, never filename; counter only counts
 });
 
 console.log(`\n${n - failures}/${n} cases OK`);
-process.exit(failures ? 1 : 0);
+if (failures) throw new Error(`${failures} failure(s)`);

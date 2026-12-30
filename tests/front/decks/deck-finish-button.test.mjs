@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let T;
-try { T = await import(js('decks/decks-pure.ts')); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const T = await import(js('decks/decks-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -67,4 +66,4 @@ cas('to read: large button from the start, even if a block lingers, without unde
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

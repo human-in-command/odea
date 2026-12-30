@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-let P; let C;
-try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.ts', import.meta.url)));
-  C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
-} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
+const P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.ts', import.meta.url)));
+const C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -46,4 +43,4 @@ cas('removing a wake-up from the sheet: this thread and the thread list re-read'
 });
 
 console.log(`${n - failures}/${n} cases`);
-process.exit(failures ? 1 : 0);
+if (failures) throw new Error(`${failures} failure(s)`);

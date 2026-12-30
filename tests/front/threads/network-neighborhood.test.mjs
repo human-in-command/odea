@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/threads/neighborhood-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -59,5 +58,5 @@ cas('a neighbor thread of a thread is not added (never a 3rd level)', () => {
   assert.ok(!v.noeuds.has('t:1'));
 });
 
-if (echecs) { console.error(`${echecs}/${n} échec(s)`); process.exit(1); }
+if (echecs) throw new Error(`${echecs} failure(s)`);
 console.log(`ok : ${n} cas`);

@@ -398,4 +398,4 @@ await cas('the fetch listener answers the shell and the screens, and leaves the 
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

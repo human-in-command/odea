@@ -99,4 +99,4 @@ cas('erasure uses the active language only when no refusal or API message is ava
 });
 
 console.log(`${n - echecs}/${n} cases`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

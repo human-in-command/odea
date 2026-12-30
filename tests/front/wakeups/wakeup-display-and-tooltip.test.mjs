@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/wakeups/wakeups-display-pure.ts', import.meta.url));
-let R;
-try { R = await import(chemin); } catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
+const R = await import(chemin);
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -88,10 +87,7 @@ cas('unreadable or missing date: nothing to display', () => {
   assert.equal(R.dateTime('', LE_12_10), '');
 });
 
-if (failures) {
-  console.error(`${failures} failure(s) out of ${n} cases.`);
-  process.exit(1);
-}
+if (failures) throw new Error(`${failures} failure(s)`);
 console.log(`OK — ${n} cases.`);
 
 {

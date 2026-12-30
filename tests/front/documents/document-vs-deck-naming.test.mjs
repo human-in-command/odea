@@ -90,4 +90,4 @@ cas('refusals name what is being written', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

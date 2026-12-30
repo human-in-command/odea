@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/composer/';
-let M;
-try {
-  M = await import(fileURLToPath(new URL(dossier + 'markdown-pure.ts', import.meta.url)));
-} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const M = await import(fileURLToPath(new URL(dossier + 'markdown-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -174,4 +171,4 @@ cas('empty text and blank lines: nothing', () => {
 });
 
 console.log(`${n - echecs}/${n} cases`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

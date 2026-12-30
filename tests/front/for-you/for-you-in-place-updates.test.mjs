@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let P;
-try {
-  P = await import(js('for-you/for-you-pure.ts'));
-} catch (e) { console.error(`FAILED: ${e.message}`); process.exit(1); }
+const P = await import(js('for-you/for-you-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -105,5 +102,5 @@ cas('a question entering behind the card does not touch it (same card, its own s
   assert.equal(P.cardAction({ rid: 7, sig: dessus }, { rid: 7, sig: P.questionSignature({ ...Q, age_min: 9 }, 'but') }), 'garder');
 });
 
-if (echecs) { console.error(`${echecs} échec(s) sur ${n}`); process.exit(1); }
+if (echecs) throw new Error(`${echecs} failure(s)`);
 console.log(`ok — ${n} cas`);

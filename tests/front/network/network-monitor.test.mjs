@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-let R;
-try {
-  R = await import(fileURLToPath(new URL(dossier + 'network/network-pure.ts', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const R = await import(fileURLToPath(new URL(dossier + 'network/network-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -133,4 +130,4 @@ cas('axisMarkers: start, one-third, two-thirds of the period', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

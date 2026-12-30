@@ -182,4 +182,3 @@ function reply(body, status = 200) {
 const c = JSON.parse(process.argv[2]);
 const result = await runPage(c);
 process.stdout.write(`${JSON.stringify(result)}\n`);
-process.exit(0);

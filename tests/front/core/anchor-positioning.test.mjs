@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-let A; let C;
-try {
-  A = await import(fileURLToPath(new URL(dossier + 'core/anchor-pure.ts', import.meta.url)));
-  C = await import(fileURLToPath(new URL(dossier + 'core/paths-pure.ts', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const A = await import(fileURLToPath(new URL(dossier + 'core/anchor-pure.ts', import.meta.url)));
+const C = await import(fileURLToPath(new URL(dossier + 'core/paths-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -117,4 +114,4 @@ cas('oldestThreadMessageId: minimum id for the given thread', () => {
 });
 
 console.log(`${n - echecs}/${n} essais OK`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

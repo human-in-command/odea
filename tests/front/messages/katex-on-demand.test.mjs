@@ -130,6 +130,14 @@ function mondeNeuf() {
 // so app <-> core cycle resolves ($ TDZ).
 const CHEMIN_APP = fileURLToPath(
   new URL('../../../web/js/app.ts', import.meta.url));
+const intervals = new Set();
+const realSetInterval = globalThis.setInterval;
+globalThis.setInterval = (...args) => {
+  const id = realSetInterval(...args);
+  intervals.add(id);
+  return id;
+};
+
 let mondes = 0;
 async function monterMessages() {
   if (mondes === 0) await import(CHEMIN_APP);
@@ -267,6 +275,7 @@ await casAsync('le chargement passe par createElement, src same-origin, sans inl
   assert.equal(feuille.href, KATEX_CSS);
 });
 
+for (const id of intervals) clearInterval(id);
+globalThis.setInterval = realSetInterval;
 console.log(`katex-60 : ${n - echecs}/${n} cas verts`);
-// app.js registers background intervals that keep the event loop alive.
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

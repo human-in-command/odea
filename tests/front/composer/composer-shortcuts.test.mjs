@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/composer/';
-let R;
-try {
-  R = await import(fileURLToPath(new URL(dossier + 'shortcuts-pure.ts', import.meta.url)));
-} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const R = await import(fileURLToPath(new URL(dossier + 'shortcuts-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -95,4 +92,4 @@ cas('place: each location only shows its own presets; unset defaults to thread',
 });
 
 console.log(`${n - echecs}/${n} green cases`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

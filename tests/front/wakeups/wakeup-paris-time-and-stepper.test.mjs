@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-let P;
-try {
-  P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.ts', import.meta.url)));
-} catch (e) { console.error(`FAILURE: ${e.message}`); process.exit(1); }
+const P = await import(fileURLToPath(new URL(dossier + 'wakeups/wakeups-pure.ts', import.meta.url)));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -53,4 +50,4 @@ cas('Paris today, lower bound of date pickers', () => {
 });
 
 console.log(`${n - failures}/${n} cases`);
-if (failures) process.exit(1);
+if (failures) throw new Error(`${failures} failure(s)`);

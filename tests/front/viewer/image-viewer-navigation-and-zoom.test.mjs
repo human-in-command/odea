@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const modulePath = fileURLToPath(new URL(
   '../../../web/js/viewer/viewer-pure.ts', import.meta.url));
-let V;
-try { V = await import(modulePath); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const V = await import(modulePath);
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -278,4 +277,4 @@ cas('answerPossible: carrier message known or unknown', () => {
 });
 
 console.log(`${n - failures}/${n} cases passing`);
-if (failures) process.exit(1);
+if (failures) throw new Error(`${failures} failure(s)`);

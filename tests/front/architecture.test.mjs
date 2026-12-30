@@ -1801,3 +1801,35 @@ test('guardrail #2850: no module outside web/js/i18n/ tests fr or en directly', 
     ),
   );
 });
+
+function processExitCalls(source) {
+  const cleaned = stripComments(source);
+  return cleaned.split('\n').filter((line) => /\bprocess\.exit\s*\(/.test(line)).map((line) => line.trim());
+}
+
+test('guardrail #3139: tests/front/ files never call process.exit', () => {
+  for (const sample of ['process.exit(0);', 'if (echecs) process.exit(1);']) {
+    assert.ok(processExitCalls(sample).length > 0, `expected guardrail to catch: ${sample}`);
+  }
+  for (const clean of ['// process.exit(1) in comment', 'const exitCode = 0;']) {
+    assert.deepEqual(processExitCalls(clean), [], `false positive on: ${clean}`);
+  }
+  const testFiles = [
+    ...walkWithExt(TEST_DIR, '.mjs'),
+    ...walkWithExt(TEST_DIR, '.js'),
+    ...walkWithExt(TEST_DIR, '.ts'),
+  ].filter((f) => f !== 'architecture.test.mjs').sort();
+  const violations = testFiles.flatMap(
+    (f) => processExitCalls(readText(path.join(TEST_DIR, f))).map((hit) => `tests/front/${f}: ${hit}`),
+  );
+  assert.deepEqual(
+    violations,
+    [],
+    formatArchFailure(
+      violations.join('; '),
+      'front test files must not call process.exit (it terminates a shared-process run with false green)',
+      'let top-level await reject or throw an Error when cases fail instead of calling process.exit',
+      'AGENT_GUIDES/testing.md',
+    ),
+  );
+});

@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/admin/passkeys-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -87,4 +86,4 @@ cas('sign-in methods line: code, unused passkey, synced passkey', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

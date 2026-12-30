@@ -152,4 +152,4 @@ cas('free colors of repositories, read in the Network view', () => {
 });
 
 console.log(`${n - echecs}/${n} cases passed`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

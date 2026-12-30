@@ -96,6 +96,14 @@ function mondeNeuf() {
 }
 
 // app.js boot stops on /api/ui/session fetch that never answers; fresh messages.js per world.
+const intervals = new Set();
+const realSetInterval = globalThis.setInterval;
+globalThis.setInterval = (...args) => {
+  const id = realSetInterval(...args);
+  intervals.add(id);
+  return id;
+};
+
 let mondes = 0;
 async function monterMessages() {
   if (mondes === 0) await import(CHEMIN_APP);
@@ -172,6 +180,7 @@ egal('nombres courts : la virgule décimale suit la langue', () => {
   }
 });
 
+for (const id of intervals) clearInterval(id);
+globalThis.setInterval = realSetInterval;
 console.log(`legendes-373 : ${n - echecs}/${n} cas verts`);
-// app.js registers background intervals when mounting messages.js, so exit explicitly.
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

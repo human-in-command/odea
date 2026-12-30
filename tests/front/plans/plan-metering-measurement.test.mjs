@@ -527,4 +527,4 @@ egal('stackedScopeCurves: flat-zero curve falls back to scale 1, empty input ret
   ]);
 
 console.log(echecs ? `ROUGE — ${echecs} échec(s) sur ${cas}` : `VERT — ${cas} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);
