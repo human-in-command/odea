@@ -87,6 +87,11 @@ capacites:
     niveau: outil
     portee: installation
     methode: AdaptateurOutil.catalogue_modeles
+  odea/host.tool.update:
+    libelle: update a tool on the host
+    niveau: outil
+    portee: installation
+    methode: AdaptateurOutil.mettre_a_jour
   odea/host.fs.browse:
     # The subdirectories under the host's allowed roots, never outside the roots. At
     # MACHINE level.

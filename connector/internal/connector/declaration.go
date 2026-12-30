@@ -149,6 +149,9 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	entry.MCP = mcp
 	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
 	entry.LaunchConsent = consent
+	if !excluded {
+		c.declareAvailableVersion(&entry, name)
+	}
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
 	if mk != nil && mk.Len() > 0 {
 		entry.MissingKinds = mk

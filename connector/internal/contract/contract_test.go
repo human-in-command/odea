@@ -35,8 +35,8 @@ func TestAgreementWithCapabilitiesYaml(t *testing.T) {
 		yaml[m[1]] = row{field(m[2], "niveau"), field(m[2], "portee"), field(m[2], "methode")}
 		order = append(order, m[1])
 	}
-	if len(yaml) != 15 {
-		t.Fatalf("%d capacités lues dans capacites.yaml, 15 attendues", len(yaml))
+	if len(yaml) != 16 {
+		t.Fatalf("%d capacités lues dans capacites.yaml, 16 attendues", len(yaml))
 	}
 	if len(Vocabulary) != len(yaml) {
 		t.Errorf("vocabulaire Go : %d, yaml : %d", len(Vocabulary), len(yaml))
@@ -94,8 +94,8 @@ func (headlessCatalogTool) NotApplicable() map[string]string {
 
 func TestCapabilitiesOf(t *testing.T) {
 	e := CapabilitiesOf(bareTool{}, LevelTool, "", nil)
-	if len(e) != 13 { // 8 session + 5 installation (including odea/host.models.list)
-		t.Fatalf("%d tool capabilities, 13 expected", len(e))
+	if len(e) != 14 { // 8 session + 6 installation (including odea/host.models.list and odea/host.tool.update)
+		t.Fatalf("%d tool capabilities, 14 expected", len(e))
 	}
 	if n, ok := e["odea/session.context.read"].(No); !ok || n.Reason != "adapter nu does not implement lire_contexte()" || n.Kind != apiv3.CapabilityUnsupported {
 		t.Errorf("%#v", e["odea/session.context.read"])
@@ -103,7 +103,7 @@ func TestCapabilitiesOf(t *testing.T) {
 	if n := e["odea/session.compact.trigger"].(No); n.Reason != "adapter nu does not implement compacter() : pas de commande" || n.Kind != apiv3.CapabilityUnsupported {
 		t.Errorf("%#v", n)
 	}
-	if e := CapabilitiesOf(bareTool{}, LevelTool, ScopeInstallation, nil); len(e) != 5 {
+	if e := CapabilitiesOf(bareTool{}, LevelTool, ScopeInstallation, nil); len(e) != 6 {
 		t.Errorf("installation scope: %d", len(e))
 	}
 
@@ -146,5 +146,35 @@ func TestCapabilitiesOf(t *testing.T) {
 	}
 	if n, ok := hc["odea/host.sessions.list"].(No); !ok || n.Kind != apiv3.CapabilityNotApplicable {
 		t.Errorf("host.sessions.list = %#v, want not_applicable", hc["odea/host.sessions.list"])
+	}
+}
+
+type updatesTool struct {
+	bareTool
+	condition string
+}
+
+func (updatesTool) AvailableVersion(*Installation) (string, error)   { return "", nil }
+func (u updatesTool) AvailableVersionCondition(*Installation) string { return u.condition }
+func (updatesTool) Update(*Installation) (string, error)             { return "", nil }
+func (u updatesTool) UpdateCondition(*Installation) string           { return u.condition }
+
+func TestHostToolUpdateCapability(t *testing.T) {
+	const id = "odea/host.tool.update"
+	inst := &Installation{Tool: "nu", Binary: "/x", Version: "1.0.0"}
+
+	states := CapabilitiesOf(bareTool{}, LevelTool, ScopeInstallation, inst)
+	if n, ok := states[id].(No); !ok || n.Kind != apiv3.CapabilityUnsupported || n.Reason != "adapter nu does not implement mettre_a_jour()" {
+		t.Errorf("without interface: %#v, want unsupported", states[id])
+	}
+
+	states = CapabilitiesOf(updatesTool{condition: "managed by system package manager"}, LevelTool, ScopeInstallation, inst)
+	if n, ok := states[id].(No); !ok || n.Kind != apiv3.CapabilityUnavailable || n.Reason != "managed by system package manager" {
+		t.Errorf("condition: %#v, want unavailable with the reason", states[id])
+	}
+
+	states = CapabilitiesOf(updatesTool{}, LevelTool, ScopeInstallation, inst)
+	if y, ok := states[id].(Yes); !ok || y.Via != "mettre_a_jour" {
+		t.Errorf("interface and empty condition: %#v, want yes", states[id])
 	}
 }

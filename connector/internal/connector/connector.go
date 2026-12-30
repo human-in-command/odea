@@ -88,6 +88,8 @@ const (
 	CapTokens    = "odea/session.tokens.read"
 	CapQuota     = "odea/account.quota.read"
 
+	CapToolUpdate = "odea/host.tool.update"
+
 	// GitRepositoryS: the timeout of each git call of RepositoryAllowed — three at
 	// worst; the ZCode hook shim waits for its answer (depositTimeout, 3 s on
 	// the hook shim side) before declaring the session.
@@ -136,6 +138,8 @@ type Connector struct {
 	Metrics      *float64
 	Fingerprint  string
 	wakeup       chan struct{}
+
+	availableVersions availableVersions
 
 	// a reconnectable tool says it is disconnected (last heartbeat of the
 	// connections): ReconnectionLoop queries Odea.

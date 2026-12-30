@@ -60,8 +60,8 @@ func TestDeclarationModes(t *testing.T) {
 	if !ok || strings.Join(yes.Modes, ",") != "key,pid" {
 		t.Fatalf("%#v", states[CapTerminate])
 	}
-	if len(states) != 13 {
-		t.Errorf("%d installation capabilities, 13 expected (5 installation including host.models.list + 8 static session)", len(states))
+	if len(states) != 14 {
+		t.Errorf("%d installation capabilities, 14 expected (6 installation including host.models.list and host.tool.update + 8 static session)", len(states))
 	}
 	p, _ := ToOrderedDeclaration(states)
 	capTerm, ok := p.Get(CapTerminate)

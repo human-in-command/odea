@@ -65,6 +65,9 @@ type DeclarationInstallation struct {
 	// ParallelAccounts: whether the tool runs several accounts at once on this
 	// machine. Always sent, so that an absent fact means an old connector.
 	ParallelAccounts *bool `json:"parallel_accounts,omitempty"`
+
+	AvailableVersion   *string `json:"available_version,omitempty"`
+	AvailableCheckedAt *string `json:"available_checked_at,omitempty"`
 }
 
 // DeclarationBodyPayload is the typed body sent to PUT /api/v3/connector/installations.

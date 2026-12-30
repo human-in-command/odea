@@ -53,12 +53,14 @@
    "missing": {
     "odea/session.compact.trigger": "adapter claude-code does not implement compacter() : Claude Code only compacts externally in -p/SDK mode, no path for an interactive session",
     "odea/session.effort.set": "adapter claude-code does not implement poser_raisonnement()",
-    "odea/host.sessions.list": "sessions registry missing (~/.claude/sessions)"
+    "odea/host.sessions.list": "sessions registry missing (~/.claude/sessions)",
+    "odea/host.tool.update": "adapter claude-code does not implement mettre_a_jour()"
    },
    "missing_kinds": {
     "odea/session.compact.trigger": "unsupported",
     "odea/session.effort.set": "unsupported",
-    "odea/host.sessions.list": "unavailable"
+    "odea/host.sessions.list": "unavailable",
+    "odea/host.tool.update": "unsupported"
    },
    "repositories": [],
    "permission": "bypassPermissions",
@@ -143,12 +145,14 @@
    "missing": {
     "odea/session.permission.answer": "adapter zcode does not implement repondre_permission()",
     "odea/session.compact.trigger": "adapter zcode does not implement compacter() : session/compact only exists in app-server, for sessions of its own process",
-    "odea/host.sessions.list": "adapter zcode does not implement lister_sessions() : ZCode has no registry of live sessions"
+    "odea/host.sessions.list": "adapter zcode does not implement lister_sessions() : ZCode has no registry of live sessions",
+    "odea/host.tool.update": "adapter zcode does not implement mettre_a_jour()"
    },
    "missing_kinds": {
     "odea/session.permission.answer": "unsupported",
     "odea/session.compact.trigger": "unsupported",
-    "odea/host.sessions.list": "unsupported"
+    "odea/host.sessions.list": "unsupported",
+    "odea/host.tool.update": "unsupported"
    },
    "repositories": [],
    "permission": "bypassPermissions",
