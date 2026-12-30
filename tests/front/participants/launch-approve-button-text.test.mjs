@@ -21,13 +21,14 @@ document.createElement = (tag) => {
 };
 
 const { participantsWindow } = await import('../../../web/js/participants/participant-picker.ts');
-const { tp } = await import('../../../web/js/i18n/i18n-pure.ts');
+const { DICT } = await import('../../../web/js/i18n/i18n-pure.ts');
 
 const all = (node, out = []) => {
   out.push(node);
   for (const child of node.children || []) all(child, out);
   return out;
 };
+const approveLabels = () => Object.keys(DICT).map((lang) => DICT[lang]['cp.approve_launch']);
 const settle = async () => { for (let i = 0; i < 10; i += 1) await new Promise((r) => setTimeout(r, 0)); };
 
 test('a line refused for approval, with its button, does not send to the Machines view', async () => {
@@ -36,7 +37,6 @@ test('a line refused for approval, with its button, does not send to the Machine
     throw Object.assign(new Error('refused'), { status: 409, body: { error: 'repository_needs_approval', why: 'raw', details } });
   };
   const NO_DATA = async () => null;
-  const approveLabel = tp('cp.approve_launch');
   participantsWindow({
     mode: 'ajout', tid: 7, subject: 'Sujet', inThread: 'ce fil', team: false,
     threadParticipants: [], initialDoor: 'lancer',
@@ -46,8 +46,10 @@ test('a line refused for approval, with its button, does not send to the Machine
       approval: { machine_id: 10, machine: 'host', key: '/home/dev/app', path: '/home/dev/app' }, exhausted: null }],
   }).open();
   await settle();
-  const button = all(document.body).find((n) => n.tagName === 'BUTTON' && n.textContent === approveLabel);
+  const group = all(document.body).find((n) => String(n.className).includes('cp-request'));
+  const button = group && all(group).find((n) => n.tagName === 'BUTTON' && String(n.className).includes('primary'));
   assert.ok(button, 'the line offers to approve and launch again');
+  assert.ok(approveLabels().includes(button.textContent), button.textContent);
   button.click();
   await settle();
   const alerts = all(document.body).filter((n) => String(n.className).includes('cp-error') && !n.hidden);
