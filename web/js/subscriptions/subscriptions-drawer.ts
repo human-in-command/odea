@@ -516,7 +516,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
   manualMsg,
   h('div', { class: 'sp-dr-controls' },
     arbitrationSelector(c, manualMsg, onReload)),
-  accessDrawerSection(c),
+  accessDrawerSection(c, onReload),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
   cacheSection(c, all, manualMsg, onReload),

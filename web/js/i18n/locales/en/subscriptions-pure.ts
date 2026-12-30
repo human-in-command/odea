@@ -345,7 +345,7 @@ export const TEXTS: Record<string, string> = {
   'abonnements.access_scope_key': 'Key, on every machine',
   'abonnements.access_scope_machine': 'This machine',
   'abonnements.access_global': 'Key problem on every machine: {cause}',
-  'abonnements.access_checked': 'Checked {quand}',
+  'abonnements.access_checked': 'Checked {when}',
   'abonnements.unverified': 'Unverified',
   'abonnements.unverified_tip': 'Nothing has confirmed this credential yet.',
   'abonnements.balance_not_exposed': 'Balance not exposed',

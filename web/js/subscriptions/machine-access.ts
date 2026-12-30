@@ -24,18 +24,18 @@ export function accessCardBadges(c: AccessAccount): HTMLElement|null {
     })));
 }
 
-function accessRow(row: AccessRow) {
+function accessRow(row: AccessRow, onReload: () => Promise<void>) {
   return h('li', { class: 'sp-access-row' },
     h('div', { class: 'sp-access-head' },
       h('b', { text: row.machine }),
       h('span', { class: `sp-badge is-${row.tone}`, text: row.stateText })),
     row.reasonText ? h('div', { class: 'sp-access-cause', text: `${row.scopeText} · ${row.reasonText}` }) : null,
-    row.checkedAt ? h('div', { class: 'sp-access-cause', text: tp('abonnements.access_checked', { quand: when(row.checkedAt) }) }) : null,
-    row.reconnect ? reconnectZone({ ...row.reconnect, reconnectable: true }, () => {},
+    row.checkedAt ? h('div', { class: 'sp-access-cause', text: tp('abonnements.access_checked', { when: when(row.checkedAt) }) }) : null,
+    row.reconnect ? reconnectZone({ ...row.reconnect, reconnectable: true }, () => { onReload(); },
       { zone: `#view-abonnements .pt-reconnect[data-flow="${row.reconnect.id}"]`, removable: false }) : null);
 }
 
-export function accessDrawerSection(c: AccessAccount): HTMLElement|null {
+export function accessDrawerSection(c: AccessAccount, onReload: () => Promise<void>): HTMLElement|null {
   const rows = machineAccessRows(c);
   const global = globalCredentialFailure(c);
   const balance = balanceNotice(c);
@@ -44,5 +44,5 @@ export function accessDrawerSection(c: AccessAccount): HTMLElement|null {
     h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.access_title') }), unverifiedBadge(c)),
     global ? h('div', { class: 'error-line', role: 'status', text: tp('abonnements.access_global', { cause: global }) }) : null,
     balance ? h('div', { class: balance.kind === 'read_error' ? 'warn-line' : 'cp-unmeasured', text: balance.text }) : null,
-    rows.length ? h('ul', { class: 'sp-access-list' }, rows.map(accessRow)) : null);
+    rows.length ? h('ul', { class: 'sp-access-list' }, rows.map((r) => accessRow(r, onReload))) : null);
 }

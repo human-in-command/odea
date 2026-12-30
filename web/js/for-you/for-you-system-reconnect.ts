@@ -78,8 +78,10 @@ function paintReco(s: Reconnection) {
 function followReco(s: Reconnection) {
   const e = reconnectState(s.stream, s.d.machine);
   if (!e.follow) {
+    const finished = !s.removable && !!s.timer && e.view === 'fait';
     clearInterval(s.timer ?? undefined);
     s.timer = null;
+    if (finished) s.done();
     return;
   }
   if (s.timer) return;

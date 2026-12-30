@@ -48,7 +48,8 @@ test('a managed key failure is told apart from a machine problem', () => {
     const failed = ['absent', 'revoked_by_provider', 'exhausted'].includes(state);
     assert.equal(!!globalCredentialFailure({ credential_custody: 'odea_managed', credential_state: state }), failed, state);
     assert.equal(globalCredentialFailure({ credential_custody: 'external_tool', credential_state: state }), null, state);
-    assert.equal(isUnverified({ credential_state: state }), state === 'unverified', state);
+    assert.equal(isUnverified({ credential_custody: 'odea_managed', credential_state: state }), state === 'unverified', state);
+    assert.equal(isUnverified({ credential_custody: 'external_tool', credential_state: state }), false, state);
   }
   const refused = access('refused', { reason_code: 'key_refused_by_provider' });
   assert.equal(machineAccessRows({ credential_custody: 'odea_managed', machine_access: [refused] })[0].keyScope, true);

@@ -39,6 +39,18 @@ func TestAccountMachineAccesses(t *testing.T) {
 	}
 }
 
+func TestAccountMachineAccessesExcludedMachine(t *testing.T) {
+	t.Parallel()
+	login := ToolAccount{ID: 7, Provider: "anthropic", Type: AccountTypeSubscription, AccessMode: AccessModeLogin}
+	machines := []MachineSnapshot{{ID: 1, Name: "alpha", Online: true}}
+
+	got := AccountMachineAccesses(login, map[string]json.RawMessage{"alpha": json.RawMessage(`{"state":"excluded"}`)}, machines)
+
+	if len(got) != 1 || got[0].Access.State != AccessStateMissing || got[0].Access.ReasonCode != AccessReasonMachineNotAllowed {
+		t.Fatalf("accesses = %+v", got)
+	}
+}
+
 func TestAccountMeasurementCapabilities(t *testing.T) {
 	t.Parallel()
 	account := apiv3.Capabilities{Present: map[string]json.RawMessage{"odea/account.balance.read": json.RawMessage(`{}`)}}

@@ -17,7 +17,7 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 	out := make([]AccountMachineAccess, 0, len(machines))
 	for _, machine := range machines {
 		observed := observedAccess(machine.Observed, acc.ID)
-		_, named := declared[machine.Name]
+		raw, named := declared[machine.Name]
 		concerned := named || observed != nil || acc.CredentialCustody == CredentialCustodyOdeaManaged ||
 			anyInstallationBinds(machine.Installations, acc.ID)
 		if !concerned {
@@ -25,7 +25,7 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 		}
 		access := EffectiveMachineAccountAccess(MachineAccessFacts{
 			Account:        acc,
-			MachineAllowed: true,
+			MachineAllowed: !machineExcluded(raw),
 			MachineOnline:  machine.Online,
 			Installations:  machine.Installations,
 			Observed:       observed,
@@ -38,6 +38,11 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 		})
 	}
 	return out
+}
+
+func machineExcluded(declaration []byte) bool {
+	machine, ok := ReadAccountMachine(declaration)
+	return ok && normalizeInventoryState(machine.State) == string(ToolAccountStateExcluded)
 }
 
 func observedAccess(observed []MachineAccountAccess, accountID int64) *MachineAccountAccess {

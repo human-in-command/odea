@@ -56,7 +56,7 @@ export function globalCredentialFailure(c: AccessAccount): string|null {
 }
 
 export function isUnverified(c: AccessAccount): boolean {
-  return c.credential_state === 'unverified';
+  return c.credential_custody === 'odea_managed' && c.credential_state === 'unverified';
 }
 
 export function machineAccessRows(c: AccessAccount): AccessRow[] {
