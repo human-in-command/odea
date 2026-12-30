@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"odea/shared/apiv3"
 )
@@ -383,6 +384,27 @@ func CheckSheetPreflight(sheet ShowableSheet, opts PreflightOptions) []Preflight
 	}
 
 	return issues
+}
+
+func ValidateLastingKnowledge(text string) *Refusal {
+	trimmed := strings.TrimSpace(text)
+	if strings.ContainsAny(trimmed, "\r\n") {
+		return InvalidInput(
+			apiv3.CodeInvalidField,
+			"The lasting knowledge text must be a single line.",
+			"Write the lasting knowledge on one line, without line breaks.",
+			apiv3.FieldProblem{Name: "lasting_knowledge", Problem: "must be a single line"},
+		)
+	}
+	if utf8.RuneCountInString(trimmed) > ProjectLastingKnowledgeMax {
+		return InvalidInput(
+			apiv3.CodeInvalidField,
+			"The lasting knowledge text is too long.",
+			"Shorten the lasting knowledge text and retry.",
+			apiv3.FieldProblem{Name: "lasting_knowledge", Problem: fmt.Sprintf("at most %d characters", ProjectLastingKnowledgeMax)},
+		)
+	}
+	return nil
 }
 
 func ValidateSheetFields(sheet ShowableSheet, refs []ReferenceEntry, projectKey *string, reason string, allowEmptyTitle bool) *Refusal {

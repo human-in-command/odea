@@ -76,6 +76,7 @@ func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 		diffs = append(diffs, SheetDiffEntry{Field: "out_of_scope", Before: NewSheetDiffValue(before.OutOfScope), After: NewSheetDiffValue(after.OutOfScope)})
 	}
 	cmpStr("status", before.Status, after.Status)
+	cmpStr("lasting_knowledge", before.LastingKnowledge, after.LastingKnowledge)
 	bKey, aKey := "", ""
 	if before.ProjectKey != nil {
 		bKey = strings.TrimSpace(*before.ProjectKey)
@@ -91,6 +92,13 @@ func ComputeSheetDiff(before, after *RepositorySheetVersion) []SheetDiffEntry {
 		diffs = append(diffs, SheetDiffEntry{Field: "references", Before: NewSheetDiffValue(bRefs), After: NewSheetDiffValue(aRefs)})
 	}
 	return diffs
+}
+
+func ResolveLastingKnowledge(incoming *string, current string) string {
+	if incoming == nil {
+		return current
+	}
+	return strings.TrimSpace(*incoming)
 }
 
 type diffReference struct {

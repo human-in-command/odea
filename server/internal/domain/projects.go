@@ -30,6 +30,8 @@ const (
 	ProjectRoleMax         = 1000
 	ProjectRefsMax         = 40
 
+	ProjectLastingKnowledgeMax = 300
+
 	MeasuredItemsMax    = 200
 	MeasuredItemMax     = 255
 	DriftBatchMax       = 200
@@ -109,6 +111,7 @@ type RepositorySheetVersion struct {
 	WhatToAsk        []string
 	Responsibilities string
 	OutOfScope       []string
+	LastingKnowledge string
 	Status           string
 	References       []ReferenceEntry
 	ProjectKey       *string

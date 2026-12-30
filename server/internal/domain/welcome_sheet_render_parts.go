@@ -9,6 +9,14 @@ import (
 // Per-section renderers of the welcome sheet: birth, gaps, stale repositories
 // and external thread sharing.
 
+func FormatWelcomeLastingKnowledge(text string) string {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" {
+		return ""
+	}
+	return "Lasting decisions and tasks go: " + trimmed
+}
+
 func renderWelcomeBirthLaunched(b WelcomeBirth, role string, cmd bool, sid int64) string {
 	signer := b.Signer
 	if signer == "" {
