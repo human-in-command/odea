@@ -428,6 +428,11 @@ func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clo
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := postgres.VerifyConfiguredKeysOpenStoredContent(
+		ctx, pool, domain.ContentKeyStateOf(cfg.SecretKeyHex), secretKeys, logger,
+	); err != nil {
+		return nil, nil, err
+	}
 	repos := newRepositories(pool, cfg.ContentEncryption, secretKeys)
 	objStore, err := openObjectStore(ctx, cfg, logger, cleanups)
 	if err != nil {
