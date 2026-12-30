@@ -109,7 +109,7 @@ func (s *Service) answeredBefore(ctx context.Context, actor domain.Actor, thread
 // decide decks, the decision tally. For a multi-thread attached deck (!deck.IsOrigin), authors absent
 // from threadID are notified in deck.OriginThreadID. It returns the names of
 // the notified agents.
-func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck) ([]string, error) {
+func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID, deckID int64, filed *domain.Deck, audience domain.FeedbackAudience) ([]string, error) {
 	if s.stores.Decks == nil || s.stores.Breadcrumbs == nil {
 		return nil, nil
 	}
@@ -150,7 +150,7 @@ func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID,
 		return domain.LineDeckDone(who, deck.ID, deck.Title, at, subject, tally, note)
 	}
 	var warned []string
-	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, deck.Blocks) {
+	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, audience.Concerned(deck.Blocks)) {
 		name, werr := s.WarnAgent(ctx, actor, threadID, rcp.AgentID, rcp.SessionID, func(who, subject string) string {
 			return line(who, subject, threadID)
 		})
@@ -170,7 +170,7 @@ func (s *Service) WarnDeckEnd(ctx context.Context, actor domain.Actor, threadID,
 // agent, that the human sent feedback on the deck. An author who takes part in
 // threadID receives the thread message and is skipped; an absent one is notified in
 // the thread the deck comes from.
-func (s *Service) WarnDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64) ([]string, error) {
+func (s *Service) WarnDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64, audience domain.FeedbackAudience) ([]string, error) {
 	if s.stores.Decks == nil || s.stores.Breadcrumbs == nil {
 		return nil, nil
 	}
@@ -183,7 +183,7 @@ func (s *Service) WarnDeckFeedback(ctx context.Context, actor domain.Actor, thre
 		origin = deck.OriginThreadID
 	}
 	var warned []string
-	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, deck.Blocks) {
+	for _, rcp := range domain.ToWarnOfEnd(deck.OwnerAgent, deck.CreatedSession, audience.Concerned(deck.Blocks)) {
 		lines, err := s.stores.Breadcrumbs.ListAgentThreadSessions(ctx, threadID, rcp.AgentID)
 		if err == nil && len(lines) > 0 {
 			continue

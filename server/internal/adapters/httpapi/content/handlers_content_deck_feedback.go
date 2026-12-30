@@ -85,7 +85,8 @@ func (h *Handler) handleUIDeckFeedback(w http.ResponseWriter, r *http.Request) {
 		PublishMessage: func(ctx context.Context, tid, mid int64) {
 			h.deps.PublishThreadMessageWakeup(ctx, tid, mid, domain.MessageKindSystem)
 		},
-		WakeHibernated: h.deps.WakeHibernatedThread,
+		WakeHibernated:     h.deps.WakeHibernatedThread,
+		WakeHibernatedLine: h.deps.WakeHibernatedLine,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

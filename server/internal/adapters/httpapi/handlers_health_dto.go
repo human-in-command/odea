@@ -245,7 +245,6 @@ func (rt *Router) registerRoutes() {
 		PulseForeignSessionsVisible:       rt.pulseForeignSessionsVisible,
 		ComputeUsageSubscriptions:         rt.ui().ComputeUsageSubscriptions,
 	})
-
 	authhttp.Register(rt.mux, authhttp.Deps{
 		Version:           rt.deps.Version,
 		Commit:            rt.deps.Commit,
@@ -280,6 +279,7 @@ func (rt *Router) registerRoutes() {
 		LookupHumanDisplayName:     rt.lookupHumanDisplayName,
 		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
 		WakeHibernatedThread:       rt.wakeHibernatedThread,
+		WakeHibernatedLine:         rt.wakeHibernatedLine,
 		ListGuestMessageMeta:       rt.listGuestMessageMeta,
 		LoadDeckReaders:            rt.loadDeckReaders,
 	})

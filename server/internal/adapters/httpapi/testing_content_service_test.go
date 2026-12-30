@@ -24,6 +24,7 @@ func (rt *Router) registerTestContentRoutes() *contenthttp.Handler {
 		LookupHumanDisplayName:     rt.lookupHumanDisplayName,
 		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
 		WakeHibernatedThread:       rt.wakeHibernatedThread,
+		WakeHibernatedLine:         rt.wakeHibernatedLine,
 		ListGuestMessageMeta:       rt.listGuestMessageMeta,
 		LoadDeckReaders:            rt.loadDeckReaders,
 	})

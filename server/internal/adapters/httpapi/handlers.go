@@ -513,6 +513,10 @@ func (rt *Router) wakeHibernatedThread(ctx context.Context, threadID int64) {
 	rt.ui().WakeHibernatedThread(ctx, threadID)
 }
 
+func (rt *Router) wakeHibernatedLine(ctx context.Context, threadID, sessionID int64) {
+	rt.ui().WakeHibernatedLine(ctx, threadID, sessionID)
+}
+
 func (rt *Router) publishThreadMessageWakeup(ctx context.Context, threadID, messageID int64, kind string) {
 	rt.ui().PublishThreadMessageWakeup(ctx, threadID, messageID, kind)
 }
