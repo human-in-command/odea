@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// A message that holds nothing but files says which, and how to read them.
 func TestMessageFilesAreNamed(t *testing.T) {
 	raw := []byte(`{"kind":"message","cursor":"12.0","message":{` +
 		`"id":12,"kind":"message","content":"","created_at":"2026-01-01T00:00:00Z",` +

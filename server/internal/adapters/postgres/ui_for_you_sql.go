@@ -1,7 +1,7 @@
 package postgres
 
 // forYouMainQuery loads guide check, requests, enrollments, handoffs, alerts, and drifts.
-// Params: $1 userID, $2 silentCutoff, $3 unseenLimit, $4 admin, $5 includeAlerts, $6 nowUTC.
+// Params: $1 userID, $2 silentCutoff, $3 unseenLimit, $4 includeAlerts, $5 nowUTC.
 func forYouMainQuery() string {
 	return `WITH for_you_requests AS (` + forYouMainRequestsCTESQL + `)` + forYouMainSelectHead + `
 		FROM ( ` + forYouMainGuideRepliedSQL + ` ) AS guide_replied
@@ -131,7 +131,7 @@ const forYouMainEnrollmentSQL = `
 			       interval_seconds, last_poll_at, polls_count, decided_at,
 			       decided_by, decision_note, replace_active, delivered_at
 			FROM enrollments
-			WHERE $4 AND state = 'pending' AND expires_at > $6
+			WHERE owner_user_id = $1 AND state = 'pending' AND expires_at > $5
 			ORDER BY requested_at DESC
 			LIMIT 50
 		) AS enr_src`
@@ -175,7 +175,7 @@ const forYouMainAlertAndDriftSQL = `
 			       a.kind, a.base_version, a.new_version, a.actor_label, a.reason, a.created_at
 			FROM repository_alerts a
 			JOIN repositories r ON r.id = a.repository_id
-			WHERE $5 AND a.owner_user_id = $1 AND a.resolved_at IS NULL
+			WHERE $4 AND a.owner_user_id = $1 AND a.resolved_at IS NULL
 			ORDER BY a.created_at DESC
 			LIMIT 100
 		) AS alert_src
@@ -201,7 +201,7 @@ const forYouMainAlertAndDriftSQL = `
 			FROM repository_drifts d
 			JOIN repositories r ON r.id = d.repository_id
 			JOIN machines m ON m.id = d.machine_id
-			WHERE $5 AND d.owner_user_id = $1 AND d.resolved_at IS NULL
+			WHERE $4 AND d.owner_user_id = $1 AND d.resolved_at IS NULL
 			ORDER BY d.detected_at DESC
 			LIMIT 100
 		) AS drift_src`

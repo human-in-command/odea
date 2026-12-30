@@ -24,7 +24,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// Persisted: a started turn, found again after a connector restart.
 type Persisted struct {
 	PID        int      `json:"pid,omitempty"`
 	Start      string   `json:"start,omitempty"`
@@ -47,7 +46,6 @@ type Persisted struct {
 	Entered map[string][]string `json:"entered,omitempty"`
 }
 
-// Tail: what the persisted record of a turn says at connector startup.
 type Tail int
 
 const (
@@ -59,10 +57,8 @@ const (
 	ReadTurn
 )
 
-// ErrProcessExited: the turn's process is gone; its result is in the files.
 var ErrProcessExited = fmt.Errorf("process exited")
 
-// TurnTail (pure): the tail class of a persisted record.
 func TurnTail(pid int, persistedStart, seenStart string, alive bool) Tail {
 	if pid <= 0 {
 		return TurnMissing
@@ -73,7 +69,6 @@ func TurnTail(pid int, persistedStart, seenStart string, alive bool) Tail {
 	return ReadTurn
 }
 
-// TailOf: the tail class of a persisted record, against the live process.
 func TailOf(m interface {
 	ProcessAlive(pid int, start string) (bool, error)
 	ProcessStart(pid int) (string, error)
@@ -90,7 +85,6 @@ func TailOf(m interface {
 	return TurnTail(ev.PID, ev.Start, start, alive)
 }
 
-// Alive: whether pid is the process that was persisted (start time matches).
 func Alive(m interface {
 	ProcessAlive(pid int, start string) (bool, error)
 	ProcessStart(pid int) (string, error)
@@ -119,7 +113,6 @@ func TurnBusy[C Conv](s Spine[C], c C) bool {
 	return c.SpinePersisted() != nil && Alive(s.SpineMachine(), c.SpinePersisted().PID, c.SpinePersisted().Start)
 }
 
-// WouldBeCut: the turn would not survive a connector restart.
 func WouldBeCut[C Conv](s Spine[C], c C) bool {
 	if c.SpineTerminated() {
 		return false
@@ -130,7 +123,6 @@ func WouldBeCut[C Conv](s Spine[C], c C) bool {
 	return TurnBusy(s, c)
 }
 
-// TurnsInFlight: the names of the turns that would be cut by a restart.
 func TurnsInFlight[C Conv](s Spine[C], tool string) []string {
 	s.SpineLock()
 	list := s.SpineConvs()
@@ -163,7 +155,6 @@ func ResumeTurns[C Conv](s Spine[C]) {
 	}
 }
 
-// ResumeOne: re-adopt one persisted turn.
 func ResumeOne[C Conv](s Spine[C], c C) {
 	s.SpineLock()
 	ev := c.SpinePersisted()
@@ -190,7 +181,6 @@ func ResumeOne[C Conv](s Spine[C], c C) {
 	ConcludeTurn(s, c)
 }
 
-// ReapIfChild: reap the turn's child if it is ours, then conclude the turn.
 func ReapIfChild[C Conv](s Spine[C], c C, pid int) {
 	if err := ReapChild(pid); err != nil {
 		return
@@ -198,7 +188,6 @@ func ReapIfChild[C Conv](s Spine[C], c C, pid int) {
 	ConcludeTurn(s, c)
 }
 
-// FollowToEnd: follow a readopted turn until its process is gone.
 func FollowToEnd[C Conv](s Spine[C], c C) {
 	for {
 		s.SpineLock()
@@ -216,7 +205,6 @@ func FollowToEnd[C Conv](s Spine[C], c C) {
 	}
 }
 
-// WaitTail: the poll interval between two looks at a readopted turn.
 func WaitTail[C Conv](s Spine[C]) {
 	d := s.SpineFollowStep()
 	if d <= 0 {
@@ -225,10 +213,8 @@ func WaitTail[C Conv](s Spine[C]) {
 	time.Sleep(d)
 }
 
-// OutputStillness: an output file untouched for this long is finished.
 var OutputStillness = time.Minute
 
-// StillOutput (pure): whether an output file has been still for long enough.
 func StillOutput(path string) bool {
 	if path == "" {
 		return true
@@ -255,7 +241,6 @@ func ReconcileTurn[C Conv](s Spine[C], c C) {
 	ConcludeTurn(s, c)
 }
 
-// WaitQuietOutput: wait until an output file stops growing.
 func WaitQuietOutput(path string) {
 	if path == "" {
 		return
@@ -370,12 +355,10 @@ func LaunchProcess[C Conv](s Spine[C], argv []string, folder string, env []strin
 	return t, scope, nil
 }
 
-// DefaultTurnsRoot: <state>/<tool>-tours when the adapter sets none.
 func DefaultTurnsRoot(tool string) string {
 	return filepath.Join(machine.Expand(state.StateDir()), tool+"-tours")
 }
 
-// OutputPaths: the output/error file paths of a turn unit under turnsRoot.
 func OutputPaths(turnsRoot, unit string) (string, string, error) {
 	if err := os.MkdirAll(turnsRoot, 0o700); err != nil {
 		return "", "", err
@@ -411,7 +394,6 @@ func Memorize[C Conv](s Spine[C], c C, t Turn, scope string, first bool, message
 	}
 }
 
-// EraseTurn: the in-memory turn is over — drop it and its persisted record.
 func EraseTurn[C Conv](s Spine[C], c C, t Turn) {
 	s.SpineLock()
 	ev := c.SpinePersisted()
@@ -433,7 +415,6 @@ func EraseTurn[C Conv](s Spine[C], c C, t Turn) {
 	DeleteOutputs(ev)
 }
 
-// SameTurn (pure): whether the in-memory turn is the persisted one.
 func SameTurn(t Turn, ev *Persisted) bool {
 	if t == nil || ev == nil {
 		return false
@@ -442,13 +423,11 @@ func SameTurn(t Turn, ev *Persisted) bool {
 	return pid == ev.PID && so == ev.Output
 }
 
-// AbandonFiles: delete the output files of an abandoned turn.
 func AbandonFiles(t Turn, outputDir string) {
 	_, so, se := t.Fingerprint()
 	DeleteOutputs(&Persisted{Output: so, Errors: se, OutputDir: outputDir})
 }
 
-// DeleteOutputs: delete the output files of a persisted turn.
 func DeleteOutputs(ev *Persisted) {
 	if ev == nil {
 		return
@@ -467,7 +446,6 @@ func DeleteOutputs(ev *Persisted) {
 	}
 }
 
-// TurnUnitName: the unique unit name of a turn (scope, output files).
 func TurnUnitName(tool, name string) string {
 	return fmt.Sprintf("odea-%s-%s-%d", tool, name, time.Now().UnixNano())
 }

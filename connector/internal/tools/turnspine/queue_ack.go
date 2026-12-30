@@ -42,7 +42,6 @@ func AlreadyAcked[C Conv](h AckHooks[C], key, id string) bool {
 	return false
 }
 
-// RemoveAck: drop one persisted acknowledgement.
 func RemoveAck[C Conv](h AckHooks[C], key, id string) {
 	h.SpineLock()
 	c := h.ConvFor(key)

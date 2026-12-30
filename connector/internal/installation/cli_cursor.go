@@ -41,8 +41,6 @@ var (
 	errWriteAfterBackup     = errors.New("write failed after backup")
 )
 
-// CLIConfigPath: cursor-agent's `cli-config.json` for a home directory and
-// a system (`windows`: backslashes, the folder is `%USERPROFILE%`).
 func CLIConfigPath(home, goos string) string {
 	if goos == "windows" {
 		return strings.TrimRight(home, `\`) + `\.cursor\cli-config.json`
@@ -72,7 +70,6 @@ func RemoveCLIPermission(path, backups string) (string, error) {
 	return editCLIPermission(path, backups, false)
 }
 
-// RemoveMachinePermission: the removal on the machine's cli-config.json.
 func RemoveMachinePermission(backups string) (string, error) {
 	path, err := machineCLIConfigPath()
 	if err != nil {
@@ -124,7 +121,6 @@ func permissionFollowUp(l string, err error) (line string, fatal error) {
 	return fmt.Sprintf("permission %s: %s; add `Shell(odea)` manually", cursor.AgentTool, err.Error()), nil
 }
 
-// CLIPermissionStateLine: the line of the installation summary.
 func CLIPermissionStateLine() string {
 	path, err := machineCLIConfigPath()
 	if err != nil {

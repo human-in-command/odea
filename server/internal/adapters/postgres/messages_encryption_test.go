@@ -178,7 +178,7 @@ func TestMessagesEncryptionEndToEndOnOffMixedAndRotation(t *testing.T) {
 	}
 	assertNoPlaintextInMessageRow(t, ctx, pool, cardMsg.ID, "narwhal", "Use encrypted storage", "Encryption decision")
 
-	forYou, err := uiV2.GetForYou(ctx, fixture.userID, false, fixture.now.Add(3*time.Minute))
+	forYou, err := uiV2.GetForYou(ctx, fixture.userID, fixture.now.Add(3*time.Minute))
 	if err != nil || len(forYou.PendingRequests) != 1 || forYou.PendingRequests[0].Content != "Should narwhal messages be encrypted?" {
 		t.Fatalf("GetForYou = (%+v, %v)", forYou.PendingRequests, err)
 	}

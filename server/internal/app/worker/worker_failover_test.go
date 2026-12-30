@@ -724,14 +724,14 @@ func TestCreditFailoverRescueInstructionAndReasoningFilter(t *testing.T) {
 		},
 		inventory: []domain.HandoffThreadInventory{
 			{
-				ID:             originTID,
-				Subject:        "Credit rescue test thread",
-				Goal:           "Ship rescue instruction",
-				LastActivityAt: &lastAct,
-				Participants:   []string{"coordinator@host-a"},
-				PinnedDocs:     []domain.HandoffDocSummary{{ID: 12, Kind: "doc", Title: "Architecture spec", Version: 1}},
-				Wakeups:        []domain.HandoffWakeupSummary{{Cadence: "in 30m", Text: "Check status"}},
-				Attachments:    []domain.HandoffAttachment{{ID: 55, Name: "schema.sql", ContentType: "text/plain", SizeBytes: 1024}},
+				ID:                originTID,
+				Subject:           "Credit rescue test thread",
+				Goal:              "Ship rescue instruction",
+				LastActivityAt:    &lastAct,
+				Participants:      []string{"coordinator@host-a"},
+				StalePinnedDocIDs: []int64{12},
+				Wakeups:           []domain.HandoffWakeupSummary{{Cadence: "in 30m", Text: "Check status"}},
+				Attachments:       []domain.HandoffAttachment{{ID: 55, Name: "schema.sql", ContentType: "text/plain", SizeBytes: 1024}},
 			},
 		},
 	}

@@ -1,11 +1,22 @@
 [
   {
-    "Case": "not admin before code",
+    "Case": "not signed in before code",
     "Outcome": [
-      "error not_operator: Operator privileges are required to approve enrollments.",
+      "error not_operator: Only a signed-in person can decide an enrollment.",
       "status 403 code not_operator",
-      "why Operator privileges are required to approve enrollments.",
-      "what Authenticate as a platform operator and retry.",
+      "why Only a signed-in person can decide an enrollment.",
+      "what Sign in to the web interface and retry.",
+      "kind forbidden fields []"
+    ],
+    "Calls": null
+  },
+  {
+    "Case": "session before code",
+    "Outcome": [
+      "error not_operator: Only a signed-in person can decide an enrollment.",
+      "status 403 code not_operator",
+      "why Only a signed-in person can decide an enrollment.",
+      "what Sign in to the web interface and retry.",
       "kind forbidden fields []"
     ],
     "Calls": null
@@ -78,28 +89,13 @@
     ]
   },
   {
-    "Case": "bad name before account",
+    "Case": "too long name",
     "Outcome": [
-      "error invalid_account: This enrollment request does not name the target account.",
-      "status 409 code invalid_account",
-      "why This enrollment request does not name the target account.",
-      "what Deny this code and enroll again with an explicit account login.",
-      "kind conflict fields []"
-    ],
-    "Calls": [
-      "tx.begin",
-      "GetEnrollmentByUserCode ABC234",
-      "tx.rollback"
-    ]
-  },
-  {
-    "Case": "no account",
-    "Outcome": [
-      "error invalid_account: This enrollment request does not name the target account.",
-      "status 409 code invalid_account",
-      "why This enrollment request does not name the target account.",
-      "what Deny this code and enroll again with an explicit account login.",
-      "kind conflict fields []"
+      "error invalid_machine: Machine name must be between 1 and 63 characters.",
+      "status 422 code invalid_machine",
+      "why Machine name must be between 1 and 63 characters.",
+      "what Provide a non-empty machine name up to 63 characters.",
+      "kind invalid input fields [{machine must be between 1 and 63 characters}]"
     ],
     "Calls": [
       "tx.begin",
@@ -110,11 +106,11 @@
   {
     "Case": "other account",
     "Outcome": [
-      "error not_same_account: This enrollment request targets account \"bob\", not \"alice\".",
-      "status 409 code not_same_account",
-      "why This enrollment request targets account \"bob\", not \"alice\".",
-      "what Deny this code; the target account must install its own machine.",
-      "kind conflict fields []"
+      "error unknown_code: Enrollment code was not found.",
+      "status 404 code unknown_code",
+      "why Enrollment code was not found.",
+      "what Verify the code or start a new enrollment.",
+      "kind not found fields []"
     ],
     "Calls": [
       "tx.begin",
@@ -123,70 +119,60 @@
     ]
   },
   {
-    "Case": "login looked up",
+    "Case": "no owner",
+    "Outcome": [
+      "error unknown_code: Enrollment code was not found.",
+      "status 404 code unknown_code",
+      "why Enrollment code was not found.",
+      "what Verify the code or start a new enrollment.",
+      "kind not found fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "other account before state",
+    "Outcome": [
+      "error unknown_code: Enrollment code was not found.",
+      "status 404 code unknown_code",
+      "why Enrollment code was not found.",
+      "what Verify the code or start a new enrollment.",
+      "kind not found fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "admin not targeted",
+    "Outcome": [
+      "error unknown_code: Enrollment code was not found.",
+      "status 404 code unknown_code",
+      "why Enrollment code was not found.",
+      "what Verify the code or start a new enrollment.",
+      "kind not found fields []"
+    ],
+    "Calls": [
+      "tx.begin",
+      "GetEnrollmentByUserCode ABC234",
+      "tx.rollback"
+    ]
+  },
+  {
+    "Case": "owner without admin right",
     "Outcome": [
       "ok id=7 state=approved"
     ],
     "Calls": [
       "tx.begin",
       "GetEnrollmentByUserCode ABC234",
-      "GetUserByID 2",
       "GetMachineByOwnerAndName 2 devbox",
-      "ApproveEnrollmentWithOptions 7 2 devbox false",
-      "tx.commit"
-    ]
-  },
-  {
-    "Case": "login lookup fails",
-    "Outcome": [
-      "error boom"
-    ],
-    "Calls": [
-      "tx.begin",
-      "GetEnrollmentByUserCode ABC234",
-      "GetUserByID 2",
-      "tx.rollback"
-    ]
-  },
-  {
-    "Case": "no login no user",
-    "Outcome": [
-      "error not_same_account: This enrollment request targets account \"alice\", not \"\".",
-      "status 409 code not_same_account",
-      "why This enrollment request targets account \"alice\", not \"\".",
-      "what Deny this code; the target account must install its own machine.",
-      "kind conflict fields []"
-    ],
-    "Calls": [
-      "tx.begin",
-      "GetEnrollmentByUserCode ABC234",
-      "tx.rollback"
-    ]
-  },
-  {
-    "Case": "other owner",
-    "Outcome": [
-      "error not_same_account: This enrollment request belongs to another account.",
-      "status 409 code not_same_account",
-      "why This enrollment request belongs to another account.",
-      "what Deny this code; only the named account owner may approve it.",
-      "kind conflict fields []"
-    ],
-    "Calls": [
-      "tx.begin",
-      "GetEnrollmentByUserCode ABC234",
-      "tx.rollback"
-    ]
-  },
-  {
-    "Case": "no user id skips machine checks",
-    "Outcome": [
-      "ok id=7 state=approved"
-    ],
-    "Calls": [
-      "tx.begin",
-      "GetEnrollmentByUserCode ABC234",
-      "ApproveEnrollmentWithOptions 7 0 devbox false alice",
+      "ApproveEnrollmentWithOptions 7 2 devbox false alice",
       "tx.commit"
     ]
   },

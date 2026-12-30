@@ -24,7 +24,6 @@ export function startObject(pen: PenSettings, x: number, y: number): SketchObjec
   const { tool, tone: ton } = pen;
   const style = penStyle(pen);
   if (tool === 'crayon') return { t: 'trait', ton, pts: [[x, y]], ...style };
-  // Highlighters are never dashed.
   if (tool === 'surligneur') return { t: 'surligneur', ton, pts: [[x, y]], ...penStyle({ ...pen, dashed: false }) };
   if (tool === 'boite' || tool === 'ellipse') return { t: tool, ton, x, y, w: 0, h: 0, ...style };
   if (tool === 'ligne' || tool === 'fleche') return { t: tool, ton, x1: x, y1: y, x2: x, y2: y, ...style };

@@ -32,6 +32,10 @@ type ownerToolAccountRow struct {
 	ZDR                   domain.ZDRMark       `json:"zdr"`
 	Supervised            bool                 `json:"supervised"`
 	AutoPickState         string               `json:"auto_pick_state"`
+
+	AccessMode        domain.AccessMode        `json:"access_mode"`
+	CredentialCustody domain.CredentialCustody `json:"credential_custody"`
+	CredentialState   domain.CredentialState   `json:"credential_state"`
 }
 
 type ownerQuotaRow struct {
@@ -47,6 +51,7 @@ type ownerQuotaRow struct {
 	Machine       string     `json:"machine"`
 	Used          *float64   `json:"used"`
 	Limit         *float64   `json:"limit"`
+	StartsAt      *time.Time `json:"starts_at"`
 }
 
 type ownerInstAccountRow struct {
@@ -60,6 +65,8 @@ type ownerInstAccountRow struct {
 	Status         string          `json:"status"`
 	Warm           *bool           `json:"warm"`
 	MeasuredAt     *time.Time      `json:"measured_at"`
+
+	BindingOrigin domain.BindingOrigin `json:"binding_origin"`
 }
 
 type ownerInstallationRow struct {
@@ -110,7 +117,10 @@ const ownerToolAccountColumnsSQL = `
 			'resumed', COALESCE(tas.state = 'excluded', FALSE),
 			'zdr', CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 			'supervised', COALESCE(tasup.state = 'confirmed', FALSE),
-			'auto_pick_state', COALESCE(taap.state, '')
+			'auto_pick_state', COALESCE(taap.state, ''),
+			'access_mode', COALESCE(ta.access_mode, ''),
+			'credential_custody', COALESCE(ta.credential_custody, ''),
+			'credential_state', COALESCE(ta.credential_state, '')
 		) ORDER BY ta.id ASC)
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
@@ -138,7 +148,8 @@ const ownerToolAccountColumnsSQL = `
 			'reliability', q.reliability,
 			'machine', COALESCE(q.machine, ''),
 			'used', q.used_count,
-			'limit', q.limit_count
+			'limit', q.limit_count,
+			'starts_at', q.starts_at
 		) ORDER BY q.tool_account_id ASC, q.scope ASC, q.window_name ASC)
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
@@ -171,7 +182,8 @@ const ownerToolAccountColumnsSQL = `
 					'available', ia.available,
 					'status', COALESCE(ia.status, ''),
 					'warm', ia.warm,
-					'measured_at', ia.measured_at
+					'measured_at', ia.measured_at,
+					'binding_origin', ia.binding_origin
 				) ORDER BY ia.is_default DESC, ia.tool_account_id ASC)
 				FROM installation_accounts ia
 				JOIN tool_accounts ta ON ta.id = ia.tool_account_id
@@ -250,9 +262,12 @@ func decodeOwnerToolAccounts(raw []byte) ([]domain.ToolAccount, error) {
 			PreferredTool:         row.PreferredTool,
 			PromptCacheTTL:        row.PromptCacheTTL,
 			CreatedAt:             row.CreatedAt.UTC(),
+			AccessMode:            row.AccessMode,
+			CredentialCustody:     row.CredentialCustody,
+			CredentialState:       row.CredentialState,
 		}
 		ta.AutoPick = domain.EffectiveAutoPick(row.AutoPickState, domain.EffectiveAccountBillingTier(ta))
-		out = append(out, ta)
+		out = append(out, domain.WithSubscriptionAccess(ta))
 	}
 	return out, nil
 }
@@ -273,6 +288,7 @@ func decodeOwnerQuotas(raw []byte) ([]domain.QuotaWindow, error) {
 			Used:          row.Used,
 			Limit:         row.Limit,
 			ResetsAt:      utcTimePtr(row.ResetsAt),
+			StartsAt:      utcTimePtr(row.StartsAt),
 			MeasuredAt:    row.MeasuredAt.UTC(),
 			Source:        row.Source,
 			Reliability:   row.Reliability,
@@ -318,6 +334,7 @@ func decodeOwnerInstallations(raw []byte) ([]domain.Installation, error) {
 					Status:         ia.Status,
 					Warm:           ia.Warm,
 					MeasuredAt:     utcTimePtr(ia.MeasuredAt),
+					BindingOrigin:  ia.BindingOrigin,
 				})
 			}
 			inst.Accounts = accs

@@ -45,9 +45,6 @@ func shortThreadSummary(t HandoffThreadInventory) string {
 	if t.Alone {
 		tags = append(tags, "alone")
 	}
-	if len(t.PinnedDocs) > 0 {
-		tags = append(tags, fmt.Sprintf("%d pinned", len(t.PinnedDocs)))
-	}
 	nReq := len(t.RequestsForMe) + len(t.RequestsFromMe)
 	if nReq > 0 {
 		tags = append(tags, fmt.Sprintf("%d req.", nReq))
@@ -60,6 +57,26 @@ func shortThreadSummary(t HandoffThreadInventory) string {
 		info = " (" + strings.Join(tags, ", ") + ")"
 	}
 	return fmt.Sprintf(`"%s" (thread #%d)%s`, handoffName(t.Subject, 28), t.ID, info)
+}
+
+func handoffStalePinnedLine(threads []HandoffThreadInventory) string {
+	var parts []string
+	for _, thread := range threads {
+		if len(thread.StalePinnedDocIDs) == 0 {
+			continue
+		}
+		ids := make([]string, 0, len(thread.StalePinnedDocIDs))
+		for _, id := range thread.StalePinnedDocIDs {
+			ids = append(ids, fmt.Sprintf("#%d", id))
+		}
+		parts = append(parts, fmt.Sprintf("thread %d %s", thread.ID, strings.Join(ids, " ")))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	gestures := ". `odea doc confirm <thread> <n>`, edit it, or `odea doc unpin`."
+	head := "Stale pinned documents: " + strings.Join(parts, ", ")
+	return truncateRunes(head, HandoffMemoryAidMax-utf8.RuneCountInString(gestures)) + gestures
 }
 
 // HandoffLineThreadsUnread stands for the memory aid when the outgoing
@@ -76,6 +93,11 @@ func HandoffMemoryAidLines(threads []HandoffThreadInventory) []string {
 	}
 	header := fmt.Sprintf("Threads handed over automatically (%d, no need to list from memory): ", len(items))
 	var lines []string
+	maxLines := HandoffOutgoingReminderMax
+	staleLine := handoffStalePinnedLine(items)
+	if staleLine != "" {
+		maxLines--
+	}
 	current := header
 	remaining := 0
 	for idx, f := range items {
@@ -92,7 +114,7 @@ func HandoffMemoryAidLines(threads []HandoffThreadInventory) []string {
 			current += sep + chunk
 			continue
 		}
-		if len(lines)+1 >= HandoffOutgoingReminderMax {
+		if len(lines)+1 >= maxLines {
 			remaining = len(items) - idx
 			break
 		}
@@ -109,6 +131,9 @@ func HandoffMemoryAidLines(threads []HandoffThreadInventory) []string {
 	}
 	if current != "" && current != header {
 		lines = append(lines, truncateRunes(current, HandoffMemoryAidMax))
+	}
+	if staleLine != "" {
+		lines = append(lines, staleLine)
 	}
 	return lines
 }

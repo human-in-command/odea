@@ -48,6 +48,9 @@ export interface Apiv3AcceptFreeToolResponse {
   delegation_id: number;
 }
 
+/** Go: odea/shared/apiv3.AccessMode */
+export type Apiv3AccessMode = 'api_key' | 'keyless' | 'local' | 'login';
+
 /** Go: odea/shared/apiv3.Action */
 export interface Apiv3Action {
   id: number;
@@ -862,6 +865,12 @@ export interface Apiv3CreateWakeupResponse {
   system_message_id: number;
   line: string;
 }
+
+/** Go: odea/shared/apiv3.CredentialCustody */
+export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
+
+/** Go: odea/shared/apiv3.CredentialState */
+export type Apiv3CredentialState = 'absent' | 'exhausted' | 'revoked_by_provider' | 'unverified' | 'valid';
 
 /** Go: odea/shared/apiv3.DecisionCreatedResponse */
 export interface Apiv3DecisionCreatedResponse {
@@ -2654,6 +2663,9 @@ export interface Apiv3OverviewToolAccount {
   detected_billing_tier: Apiv3BillingTier;
   billing_tier_override: Apiv3BillingTier | null;
   effective_billing_tier: Apiv3BillingTier;
+  access_mode: Apiv3AccessMode;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   prompt_cache_ttl: Apiv3PromptCacheChoice | null;
@@ -5462,6 +5474,26 @@ export interface AuthUiAccountProfileResponseJSON {
   email: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowserJSON */
+export interface AuthUiBrowserJSON {
+  id: number;
+  browser: string;
+  ip: string;
+  signed_in_at: string;
+  last_used_on: string | null;
+  current: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowserSignOutResponseJSON */
+export interface AuthUiBrowserSignOutResponseJSON {
+  signed_out: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowsersResponseJSON */
+export interface AuthUiBrowsersResponseJSON {
+  items: AuthUiBrowserJSON[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
 export interface AuthUiCodeChangeResponseJSON {
   changed: boolean;
@@ -7335,6 +7367,9 @@ export interface DomainOpenedEvent {
 /** Go: odea/server/internal/domain.OrgAccountState */
 export type DomainOrgAccountState = 'active' | 'suspended';
 
+/** Go: odea/server/internal/domain.OrgRole */
+export type DomainOrgRole = 'admin' | 'guest' | 'member' | 'owner';
+
 /** Go: odea/server/internal/domain.PendingInviteState */
 export type DomainPendingInviteState = 'approved_team' | 'approved_thread' | 'cancelled' | 'pending' | 'refused';
 
@@ -7459,8 +7494,14 @@ export interface DomainSessionCacheEfficiency {
   gap_over_60m: DomainCacheGapBucket;
 }
 
+/** Go: odea/server/internal/domain.SessionEndCardState */
+export type DomainSessionEndCardState = 'ending' | 'pending' | 'stalled';
+
 /** Go: odea/server/internal/domain.SessionEndMode */
 export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
+
+/** Go: odea/server/internal/domain.SessionEndStep */
+export type DomainSessionEndStep = 'cancelled' | 'done' | 'failed' | 'in_progress' | 'none' | 'rejected' | 'requested';
 
 /** Go: odea/server/internal/domain.SessionSuccession */
 export type DomainSessionSuccession = 'handoff' | 'hibernation';
@@ -9854,6 +9895,7 @@ export interface UiForYouPayloadJSON {
   project_alerts: ForYouProjectAlertJSON[] | null;
   questions: UiForYouQuestionJSON[] | null;
   refs?: Apiv3TextRefsResponse;
+  session_ends: UiForYouSessionEndJSON[] | null;
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
   tints?: Apiv3ThreadTints;
@@ -9893,6 +9935,24 @@ export interface UiForYouQuestionJSON {
   summary: string;
   thread_id: number;
   thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouSessionEndJSON */
+export interface UiForYouSessionEndJSON {
+  id: number;
+  session_id: number;
+  session_code: string;
+  role: string | null;
+  tool: string;
+  machine: string;
+  last_activity_at: string | null;
+  thread_id: number | null;
+  thread_subject: string;
+  requester: string;
+  reason: string;
+  requested_at: string;
+  state: DomainSessionEndCardState;
+  connector_step: DomainSessionEndStep;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouSessionRef */
@@ -10448,6 +10508,13 @@ export interface UiOrgMemberRemovedJSON {
   organization_id: number;
   login: string;
   threads_left: number[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.orgMemberRoleChangedJSON */
+export interface UiOrgMemberRoleChangedJSON {
+  organization_id: number;
+  login: string;
+  role: DomainOrgRole;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.orgRenamedJSON */
@@ -11685,6 +11752,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}': Apiv3MessageHiddenResponse;
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
+  'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
@@ -11777,6 +11845,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;
   'GET /api/v3/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
+  'GET /api/v3/ui/account/browsers': AuthUiBrowsersResponseJSON;
   'GET /api/v3/ui/activity': UiActivityListResponse;
   'GET /api/v3/ui/auth-factors': UiAuthFactorsResponse;
   'GET /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
@@ -11874,6 +11943,7 @@ export interface Routes {
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationItemJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;
+  'PATCH /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRoleChangedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;
@@ -11944,6 +12014,7 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
   'POST /api/v3/threads': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
+  'POST /api/v3/threads/{thread_id}/attachments/shared': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
@@ -11961,6 +12032,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/confirm': Apiv3DeckResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': Apiv3DeckDetachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;
@@ -12004,6 +12076,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/ui/account/browsers/sign-out-others': AuthUiBrowserSignOutResponseJSON;
   'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;

@@ -6,11 +6,9 @@ import (
 	"odea/connector/internal/grammar"
 )
 
-// `odea travail` and `odea bloc` write, but their reading operations
-// (`travail liste|lire`, `bloc lire`) pass for a sub-agent, like the other
-// reads; their writes stay refused. The operation is read through the
-// grammar's analysis, not from the first word found: an option value that
-// equals "lire" does not make a read.
+// Reading operations of `odea travail` and `odea bloc` pass for a sub-agent; their
+// writes stay refused. The operation comes from the grammar's analysis, not the first
+// word found: an option value equal to "lire" is not a read.
 func TestSubagentReadOperations(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

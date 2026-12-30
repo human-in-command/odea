@@ -105,6 +105,12 @@ export function canManageMember(org: PeopleOrg | null | undefined, member: Peopl
   return member.role !== 'owner' || org.my_role === 'owner';
 }
 
+export function changeableMemberRoles(org: PeopleOrg | null | undefined, member: PeopleMember | null | undefined): string[] {
+  if (!canManageMember(org, member)) return [];
+  const isOwner = !!org && org.my_role === 'owner';
+  return availableInviteRoles(null, isOwner).filter((r) => r !== member?.role);
+}
+
 export function canLeaveOrganization(org: PeopleOrg | null | undefined): boolean {
   if (!org) return false;
   const owners = (org.members || []).filter((m) => m && m.role === 'owner').length;

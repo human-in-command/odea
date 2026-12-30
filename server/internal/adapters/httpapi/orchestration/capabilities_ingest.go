@@ -164,8 +164,7 @@ func mergeMachineDeclarationCaps(caps *machineDeclarationCaps, machine map[strin
 	}
 }
 
-// withParallelAccounts keeps the connector's declaration of parallel accounts
-// as sent; nil (a connector that does not send it yet) adds nothing.
+// Nil, a connector that does not send it yet, adds nothing.
 func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[string]json.RawMessage, error) {
 	if parallel == nil {
 		return caps, nil
@@ -175,6 +174,20 @@ func withParallelAccounts(caps map[string]json.RawMessage, parallel *bool) (map[
 		out = make(map[string]json.RawMessage, 1)
 	}
 	if err := marshalCapField(out, "parallel_accounts", *parallel); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func withAcceptedAccess(caps map[string]json.RawMessage, accepted *[]apiv3.AcceptedAccess) (map[string]json.RawMessage, error) {
+	if accepted == nil {
+		return caps, nil
+	}
+	out := maps.Clone(caps)
+	if out == nil {
+		out = make(map[string]json.RawMessage, 1)
+	}
+	if err := marshalCapField(out, "accepted_access", apiv3.NormalizeAcceptedAccess(*accepted)); err != nil {
 		return nil, err
 	}
 	return out, nil

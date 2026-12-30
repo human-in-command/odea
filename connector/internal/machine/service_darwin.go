@@ -5,12 +5,6 @@ package machine
 // Pointer 1 on macOS: the launchd agent
 // `~/Library/LaunchAgents/org.odea.poste.plist`, loaded by `launchctl
 // bootstrap gui/<uid>`.
-//
-// A merge of the former `contrat.Service`, which returned nothing on macOS
-// (`darwin.Service()` nil), and `installation.Service`, which set/removed
-// the agent (`installation/service_darwin.go`, before): a single
-// implementation, with Start/Restart in addition (not ported before,
-// for lack of an implementation to call).
 
 import (
 	"errors"

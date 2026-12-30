@@ -1,9 +1,5 @@
 package delivery
 
-// An announcement dropped into a listening liaison says the team and the
-// state ("à prendre", "prise par …"); to be taken, the footer says how to
-// volunteer, and to stay silent otherwise.
-
 import (
 	"strings"
 	"testing"

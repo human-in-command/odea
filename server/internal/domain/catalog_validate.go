@@ -51,6 +51,11 @@ func validateProviderEntry(key string, p ProviderSpec) error {
 	if p.OfferPolicy != nil && !p.OfferPolicy.Mode.Valid() {
 		return fmt.Errorf("provider %q: invalid offer_policy mode %q", key, p.OfferPolicy.Mode)
 	}
+	for _, mode := range p.AccessModes {
+		if !mode.Valid() {
+			return fmt.Errorf("provider %q: invalid access_modes entry %q", key, mode)
+		}
+	}
 	if err := validateProviderCache(key, p.PromptCache); err != nil {
 		return err
 	}

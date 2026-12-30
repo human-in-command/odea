@@ -55,7 +55,7 @@ func TestForYouMergedReadsStayOneStatementEach(t *testing.T) {
 	repo := postgres.NewUIRepo(pool)
 
 	mainCtx, mainCounter := dbtrace.WithCounter(ctx)
-	data, err := repo.GetForYouWithoutAlerts(mainCtx, owner, false, now)
+	data, err := repo.GetForYouWithoutAlerts(mainCtx, owner, now)
 	if err != nil {
 		t.Fatalf("GetForYouWithoutAlerts: %v", err)
 	}

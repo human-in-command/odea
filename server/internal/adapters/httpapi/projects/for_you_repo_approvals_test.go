@@ -103,7 +103,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		srv.Close()
 	})
 
-	// 1. Setup owner user and enroll machine.
 	setupResp, setupBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -161,7 +160,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("lookup machine id: %v", err)
 	}
 
-	// Register an agent session so we can trigger an agent spawn refusal (403 repository_not_approved).
 	sessResp, sessBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/sessions", map[string]any{
 		"name":        "coordinator",
 		"agent_type":  "claude-code",
@@ -197,10 +195,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		return out.Badge, out.UnapprovedRepositories
 	}
 
-	// 2. Declare claude-code installation with three repositories:
-	//    - /srv/work/alpha (unapproved -> must surface)
-	//    - /srv/trusted/beta (under confirmed trusted_root -> must NOT surface)
-	//    - /srv/work/ignored-repo (in ignored_repositories -> must NOT surface)
 	resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -222,7 +216,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("put installations status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// Confirm claude-code tool and trusted_root /srv/trusted.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"tools":         map[string]string{"claude-code": "confirmed"},
 		"trusted_roots": map[string]string{"/srv/trusted": "confirmed"},
@@ -231,7 +224,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("put choices status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// Mark /srv/work/ignored-repo as ignored.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/projects/dismiss", map[string]any{
 		"machine_id": machineID,
 		"key":        "/srv/work/ignored-repo",
@@ -241,7 +233,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("dismiss repo status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// Verify GET /api/v3/ui/for-you surfaces only /srv/work/alpha.
 	badge, repos := fetchForYou()
 	if len(repos) != 1 {
 		t.Fatalf("expected 1 unapproved repository, got %d: %+v", len(repos), repos)
@@ -253,8 +244,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("expected badge >= 1, got %d", badge)
 	}
 
-	// Verify GET /api/v3/machines also surfaces /srv/work/alpha from capabilities["repositories"]
-	// with declared=true, checked=false, and repositories_to_check >= 1.
 	machResp, machRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/machines", nil, opHeaders)
 	if machResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/machines status=%d body=%s", machResp.StatusCode, string(machRaw))
@@ -294,8 +283,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("expected /srv/work/alpha in GET /api/v3/machines response, got %s", string(machRaw))
 	}
 
-	// 3. Subscribe to owner's UI EventBus channel and trigger an agent spawn refusal
-	//    (403 repository_not_approved) -> must immediately emit a UI wake and stamp requested_at.
 	sub, err := bus.Subscribe(ctx, httpx.UIUserEventChannel(ownerUserID))
 	if err != nil {
 		t.Fatalf("subscribe user channel: %v", err)
@@ -328,7 +315,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("expected requested_at populated after refusal, got %+v", reposAfterRefusal)
 	}
 
-	// 4. Approve /srv/work/alpha via POST /api/v3/ui/machines/choices -> disappears immediately.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": machineID,
 		"kind":       "repository",
@@ -344,9 +330,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("expected 0 unapproved repositories after approval, got %+v", reposAfterApprove)
 	}
 
-	// 5. Add a second unapproved repo, exclude it via POST /api/v3/ui/machines/choices,
-	//    and verify that a subsequent repository_not_approved refusal does NOT overwrite
-	//    'excluded' or re-surface the card.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/installations", map[string]any{
 		"installations": []map[string]any{
 			{
@@ -404,10 +387,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("expected excluded repo NOT to re-surface after refusal, got %+v", reposAfterExcludedRefusal)
 	}
 
-	// 6. Propose a plain folder under trusted_root via POST /api/v3/projects/propose:
-	//    must persist state='detected', clear ignored_repositories, keep connector config
-	//    clean, surface in For You and Machines with requested_name, and remain idempotent
-	//    once confirmed.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/choices", map[string]any{
 		"roots": map[string]string{"/srv/trusted": "confirmed"},
 	}, machHeaders)
@@ -454,7 +433,6 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("timed out waiting for repository.approval_requested after propose")
 	}
 
-	// Connector config must not expose 'detected' state.
 	cfgResp, cfgRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/connector/config", nil, machHeaders)
 	if cfgResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/connector/config status=%d body=%s", cfgResp.StatusCode, string(cfgRaw))
@@ -463,13 +441,11 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("connector config leaked 'detected' state: %s", string(cfgRaw))
 	}
 
-	// For You must surface the proposed plain folder with requested_name even under trusted_root.
 	_, reposAfterPropose := fetchForYou()
 	if len(reposAfterPropose) != 1 || reposAfterPropose[0]["key"] != "/srv/trusted/deep/plain-proj" || reposAfterPropose[0]["name"] != "Plain Proposal" {
 		t.Fatalf("unexpected For You repos after propose: %+v", reposAfterPropose)
 	}
 
-	// Confirming it transitions to already_confirmed idempotently.
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/machines/choices", map[string]any{
 		"machine_id": machineID,
 		"kind":       "repository",

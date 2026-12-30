@@ -15,14 +15,11 @@ import (
 	"odea/connector/internal/config"
 )
 
-// horodatage: the suffix of backups (the machine's local time). timestampFormat:
-// the suffix of backups (the machine's local time).
+// timestampFormat: the suffix of backups (the machine's local time).
 var timestampFormat = func() string { return time.Now().Format("20060102-150405") }
 
-// ecrireAtomique: writes through a temporary file in the same folder, then
-// renames (never a half written file). WriteAtomic: writes through a
-// temporary file in the same folder, then renames (never a half written
-// file).
+// WriteAtomic: writes through a temporary file in the same folder, then
+// renames (never a half written file).
 func WriteAtomic(path string, body []byte, mode os.FileMode) error {
 	if strings.TrimSpace(path) == "" || filepath.Clean(path) == "." {
 		return fmt.Errorf("atomic write: invalid path %q", path)
@@ -76,9 +73,8 @@ func Copy(src, dst string) error {
 	return WriteAtomic(dst, b, st.Mode().Perm())
 }
 
-// sauvegarder: a dated copy of `chemin` in `dossier` (never overwritten);
-// returns its path. Backup: a dated copy of `chemin` in `dossier`
-// (never overwritten); returns its path.
+// Backup: a dated copy of `chemin` in `dossier` (never overwritten);
+// returns its path.
 func Backup(path, folder string) (string, error) {
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return "", err

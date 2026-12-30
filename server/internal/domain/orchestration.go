@@ -78,8 +78,11 @@ type ToolAccount struct {
 	// BillingTierOverrideAt records when BillingTierOverride was last updated by an operator.
 	BillingTierOverrideAt *time.Time
 	// PreferredTool is the optional tool assigned to this account by the operator.
-	PreferredTool  string
-	PromptCacheTTL CacheWriteTTL
+	PreferredTool     string
+	PromptCacheTTL    CacheWriteTTL
+	AccessMode        AccessMode
+	CredentialCustody CredentialCustody
+	CredentialState   CredentialState
 	// AutoPick enables automatic selection of an unmeasured free-tier account.
 	AutoPick   bool
 	Allowances []SubscriptionAllowance
@@ -112,6 +115,7 @@ type QuotaWindow struct {
 	WindowName    string
 	Utilization   *float64
 	ResetsAt      *time.Time
+	StartsAt      *time.Time
 	MeasuredAt    time.Time
 	Source        string
 	Reliability   string
@@ -225,6 +229,7 @@ type QuotaAccount struct {
 	Provider string
 	Quotas   map[string]float64
 	Resets   map[string]*time.Time
+	Starts   map[string]*time.Time
 	Now      time.Time
 	Scopes   map[string]QuotaAccount
 }

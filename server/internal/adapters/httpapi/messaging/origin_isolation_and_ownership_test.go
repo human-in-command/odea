@@ -112,7 +112,7 @@ func TestSecurityIsolationAndPermissionsIntegration(t *testing.T) {
 		Users:           authRepo,
 		Provisioning:    authRepo,
 		Sessions:        authRepo,
-		CodeChange:      authRepo,
+		Browsers:        authRepo,
 		EmailAuth:       authRepo,
 		Passkeys:        authRepo,
 		PasskeySecurity: authRepo,

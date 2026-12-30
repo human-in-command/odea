@@ -103,7 +103,6 @@ test('hydrateCatalog updates TOOLS, PROVIDERS, ICONS, connectableTools and reset
   const totals = { tools: [{ tool: 'nova', points: [[0, 20]] }] };
   assert.deepEqual([...tokensByProviderFromTotals(totals, 2).keys()], ['acme']);
 
-  // subscription-models-pure reads declared connectable from hydrated TOOLS.
   const opts = accountToolOptions(null).map((o) => o.value);
   assert.ok(opts.includes('nova'));
   assert.ok(!opts.includes('cursor-ide'));

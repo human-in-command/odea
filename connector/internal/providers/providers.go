@@ -394,7 +394,8 @@ func (a *Anthropic) MachineAccounts() ([]contract.LocalAccount, error) {
 // DisableStoredLoginQuota is true, an identifiable ~/.claude.json account or a
 // recent status-line snapshot also surfaces the account.
 func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
-	label, tools, creds, cfg, usageURL := "Claude", []string{"claude-code"}, claude.Credentials, claude.ConfigJSON, ""
+	label, creds, cfg, usageURL := "Claude", claude.Credentials, claude.ConfigJSON, ""
+	var tools []string
 	configured := a.conf != nil && !a.conf.Disabled && !keysOnlySection(a.conf)
 	if configured {
 		if a.conf.Label != "" {
@@ -419,8 +420,8 @@ func (a *Anthropic) subscriptionAccount() (contract.LocalAccount, bool) {
 	}
 	acc := contract.LocalAccount{
 		Provider: "anthropic", Label: contract.Truncate(label, 100), Type: "subscription",
-		Tools: tools,
-		Conf:  accConf,
+		AccessMode: apiv3.AccessModeLogin, ConfiguredTools: tools,
+		Conf: accConf,
 	}
 	if !configured && !machine.IsRegularFile(machine.Expand(creds)) {
 		if !a.DisableStoredLoginQuota || (a.Identifier(acc) == "" && (a.SessionQuotas == nil || a.SessionQuotas() == nil)) {

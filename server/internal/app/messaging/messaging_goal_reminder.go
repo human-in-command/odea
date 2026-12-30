@@ -20,10 +20,10 @@ func (s *Service) postGoalStaleReminder(txCtx context.Context, th domain.Thread,
 		return nil
 	}
 	participants, err := s.stores.ParticipantReads.ListParticipants(txCtx, th.ID)
-	if err != nil || !domain.WritesAsGoalPilot(th, participants, writer) {
+	if err != nil || !domain.WritesAsThreadPilot(th, participants, writer) {
 		return nil
 	}
-	reminded, err := s.stores.GoalReminders.CountGoalRemindersSince(txCtx, th.ID, *reviewedAt)
+	reminded, err := s.stores.Reminders.CountGoalRemindersSince(txCtx, th.ID, *reviewedAt)
 	if err != nil {
 		return nil
 	}

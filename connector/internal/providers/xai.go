@@ -421,16 +421,21 @@ func (x *XAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	if x.conf != nil && !x.conf.Disabled && x.conf.Label != "" {
 		label = contract.Truncate(x.conf.Label, 100)
 	}
-	tools := []string{"grok"}
+	var tools []string
 	if x.conf != nil && !x.conf.Disabled && len(x.conf.Tools) > 0 {
 		tools = append([]string(nil), x.conf.Tools...)
 	}
+	mode := apiv3.AccessModeLogin
+	if strings.HasPrefix(ident, "xai:key:") {
+		mode = apiv3.AccessModeAPIKey
+	}
 	return []contract.LocalAccount{{
-		Provider: "xai",
-		Label:    label,
-		Type:     "subscription",
-		Tools:    tools,
-		Conf:     contract.AccountConf{IdentityKey: ident},
+		Provider:        "xai",
+		Label:           label,
+		Type:            "subscription",
+		AccessMode:      mode,
+		ConfiguredTools: tools,
+		Conf:            contract.AccountConf{IdentityKey: ident},
 	}}, nil
 }
 

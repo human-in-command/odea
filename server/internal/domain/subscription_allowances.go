@@ -189,7 +189,7 @@ func enrichPersistedAllowance(accountID int64, allowance SubscriptionAllowance, 
 		if win, ok := matchQuotaWindowForKey(accountID, allowance.QuotaKey, windows, now, true); ok {
 			measured := win.MeasuredAt.UTC()
 			allowance.WindowName = win.WindowName
-			allowance.RemainingAmount = win.Utilization
+			allowance.RemainingAmount = CreditRemaining(win)
 			allowance.ExpiresAt = win.ResetsAt
 			allowance.MeasuredAt = &measured
 		}
@@ -244,14 +244,9 @@ func selectQuotaWindowsByScope(accountID int64, windows []QuotaWindow, now time.
 	return byScope
 }
 
-func isCreditBalanceWindow(win QuotaWindow) bool {
-	low := strings.ToLower(strings.TrimSpace(win.WindowName))
-	return strings.HasPrefix(low, "solde") || strings.HasPrefix(low, "balance")
-}
-
 func betterAllowanceWindow(candidate, prev QuotaWindow) bool {
-	candBalance := isCreditBalanceWindow(candidate)
-	prevBalance := isCreditBalanceWindow(prev)
+	candBalance := IsOneOffCredit(candidate.WindowName)
+	prevBalance := IsOneOffCredit(prev.WindowName)
 	if candBalance != prevBalance {
 		return !candBalance
 	}
@@ -279,7 +274,7 @@ func betterAllowanceWindow(candidate, prev QuotaWindow) bool {
 func matchQuotaWindowForKey(accountID int64, quotaKey string, windows []QuotaWindow, now time.Time, balance bool) (QuotaWindow, bool) {
 	var kind []QuotaWindow
 	for _, win := range windows {
-		if isCreditBalanceWindow(win) == balance {
+		if IsOneOffCredit(win.WindowName) == balance {
 			kind = append(kind, win)
 		}
 	}
@@ -289,7 +284,7 @@ func matchQuotaWindowForKey(accountID int64, quotaKey string, windows []QuotaWin
 
 func allowanceFromQuotaWindow(accountID int64, quotaKey string, payer AllowancePayer, win QuotaWindow) SubscriptionAllowance {
 	measured := win.MeasuredAt.UTC()
-	if isCreditBalanceWindow(win) {
+	if IsOneOffCredit(win.WindowName) {
 		return SubscriptionAllowance{
 			ToolAccountID:   accountID,
 			QuotaKey:        quotaKey,
@@ -297,7 +292,7 @@ func allowanceFromQuotaWindow(accountID int64, quotaKey string, payer AllowanceP
 			Payer:           payer,
 			MeasureOrigin:   AllowanceMeasureOriginRead,
 			WindowName:      win.WindowName,
-			RemainingAmount: win.Utilization,
+			RemainingAmount: CreditRemaining(win),
 			ExpiresAt:       win.ResetsAt,
 			MeasuredAt:      &measured,
 		}

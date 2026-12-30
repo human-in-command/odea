@@ -280,7 +280,8 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 	}
 	journalRem := domain.JournalReminder(run, s.conduct.JournalThreshold)
 	goalRem := s.postGoalStaleReminder(txCtx, th, cAuthor, now)
-	conductReminders := domain.SelectConductReminder(poorQ, longRem, journalRem, goalRem)
+	pinnedRem := s.postPinnedDocReminder(txCtx, th, cAuthor, now)
+	conductReminders := domain.SelectConductReminder(poorQ, longRem, journalRem, goalRem, pinnedRem)
 	var winnerRule domain.ConductRule
 	if len(conductReminders) > 0 {
 		winnerRule = conductReminders[0].Rule
@@ -300,7 +301,7 @@ func (s *Service) evaluatePostConduct(txCtx context.Context, actor domain.Actor,
 		GapSec:              domain.SecondsSinceAuthorLastMessage(recent, cAuthor, now),
 		PrevChars:           domain.PrevAuthorMessageChars(recent, cAuthor),
 		WinnerRule:          winnerRule,
-		AlsoTriggered:       domain.AlsoTriggeredConductRules(winnerRule, poorQ, longRem, journalRem, goalRem),
+		AlsoTriggered:       domain.AlsoTriggeredConductRules(winnerRule, poorQ, longRem, journalRem, goalRem, pinnedRem),
 		IsLongWithSummary:   hasHumanParticipant && kind == domain.MessageKindMessage && s.conduct.LongOver > 0 && contentLen > s.conduct.LongOver && summary != "",
 		IsGoodHumanQuestion: isReq && len(humanRecipientIDs) > 0 && (len(in.RequestRecipients) > 0 || in.Question) && poorQ == nil,
 		JournalWaited:       run == 1 && journalRem == nil,

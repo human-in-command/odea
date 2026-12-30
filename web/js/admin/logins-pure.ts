@@ -19,6 +19,7 @@ export type LoginLine = {
 };
 
 import { tp } from '../i18n/i18n-pure.ts';
+import { formatShortDay } from '../core/formats-pure.ts';
 
 const CODE_MIN = 8;
 const CODE_MAX = 160;
@@ -139,4 +140,24 @@ export function profileBody(initial: ProfileFields, form: ProfileForm): ProfileB
     body.current_code = form.currentCode;
   }
   return body;
+}
+
+export type BrowserRow = { id: number; browser: string; ip: string; last_used_on: string|null; current: boolean };
+export type BrowserLine = { id: number; name: string; detail: string; userAgent: string; current: boolean };
+
+export function browserLines(rows: BrowserRow[]): BrowserLine[] {
+  return [...rows]
+    .sort((left, right) => Number(right.current) - Number(left.current))
+    .map((row) => {
+      const used = row.last_used_on
+        ? tp('admin.browser_last_used', { day: formatShortDay(new Date(`${row.last_used_on}T12:00:00Z`)) })
+        : tp('admin.browser_use_unknown');
+      return {
+        id: row.id,
+        name: browserSummary(row.browser),
+        detail: row.ip ? `${row.ip} · ${used}` : used,
+        userAgent: row.browser,
+        current: row.current,
+      };
+    });
 }

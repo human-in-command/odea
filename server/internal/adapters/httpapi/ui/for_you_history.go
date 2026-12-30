@@ -275,7 +275,6 @@ func (h *Handler) handleUIForYouHistory(writer http.ResponseWriter, req *http.Re
 			return
 		}
 		in.UserID = actor.UserID
-		in.PlatformAdmin = actor.PlatformAdmin
 		if mode != "" && mode != domain.SpaceKeyAll {
 			in.Visible = h.threadsInSpace(actor.UserID, mode)
 		}

@@ -32,7 +32,6 @@ func Register(mux *http.ServeMux, svc *projectsapp.Service, reads *httpx.ReadMod
 }
 
 func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
-	// Project directory (agent & UI mirrors).
 	mux.HandleFunc("GET /api/v3/projects", h.handleListProjects)
 	mux.HandleFunc("POST /api/v3/projects", h.handleCreateProject)
 	mux.HandleFunc("GET /api/v3/projects/who-handles", h.handleWhoHandles)
@@ -53,7 +52,6 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/projects/{repo_id}/versions/{version}", h.handleGetVersion)
 	mux.HandleFunc("GET /api/v3/forge-aliases", h.handleListForgeAliases)
 
-	// UI mirrors and operator-only project directory actions.
 	mux.HandleFunc("GET /api/v3/ui/projects", h.handleListProjects)
 	mux.HandleFunc("POST /api/v3/ui/projects", h.handleCreateProject)
 	mux.HandleFunc("POST /api/v3/ui/projects/same", h.handleDeclareSame)
@@ -77,12 +75,10 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v3/ui/projects/{repo_id}/mandate", h.handleRevokeMandate)
 	h.registerSpaceRoutes(mux)
 
-	// Thread sheet isolation & visibility.
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/sheets", h.handleListThreadSheets)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/sheets", h.handleUIListThreadSheets)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}", h.handleUISetThreadSheetVisibility)
 
-	// Published services & collector exposure audit.
 	mux.HandleFunc("GET /api/v3/services", h.handleListServices)
 	mux.HandleFunc("POST /api/v3/services", h.handleCreateService)
 	mux.HandleFunc("GET /api/v3/services/published", h.handleListPublishedServicesCollector)

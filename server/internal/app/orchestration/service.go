@@ -22,6 +22,7 @@ type Stores struct {
 	Quotas              orchestrationports.QuotaArbitrationRepository
 	Installations       orchestrationports.InstallationRepository
 	InstallAccounts     orchestrationports.InstallationAccountsRepository
+	MachineAccess       orchestrationports.MachineAccountAccessRepository
 	Launches            orchestrationports.LaunchRepository
 	SpawnAttach         orchestrationports.SpawnAttachRepository
 	LaunchApprovals     orchestrationports.LaunchApprovalRepository

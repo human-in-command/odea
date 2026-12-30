@@ -54,7 +54,6 @@ func (a *Agent) wouldBeCut(c *conversation) bool {
 	return a.turnBusy(c)
 }
 
-// TurnsInFlight: contract.TurnsInFlight.
 func (a *Agent) TurnsInFlight() []string {
 	a.mu.Lock()
 	list := make([]*conversation, 0, len(a.convs))

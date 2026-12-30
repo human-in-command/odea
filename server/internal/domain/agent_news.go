@@ -67,6 +67,7 @@ var agentNews = []AgentNews{
 	{46, "A write may now remind you that a thread's steps are out of date (24 h without an update, or a session delegated from it ended): read them with odea steps <thread> (newer connector) and update what has moved. It never blocks."},
 	{47, "odea projects edit <name> --lasting \"…\" (newer connector): before writing something that must last, read the \"lasting decisions and tasks\" line of odea projects show <name>; when it is missing, fill it in with your human's agreement."},
 	{48, "API-key accounts start in Manual mode and the owner can switch one to Auto: odea spawn --level and handoffs may then pick it. --account on an API-key account still needs --model <id> (odea machines)."},
+	{49, "A write may now remind a thread's pilot that a pinned document was not reviewed for a while: odea doc confirm <thread> <n> (newer connector) if still right, edit it, or odea doc unpin <thread> <n>."},
 }
 
 func AgentNewsCatalog() []AgentNews {

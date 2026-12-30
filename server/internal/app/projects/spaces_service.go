@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListSpaces returns the caller's spaces (default space first, then alphabetical),
-// ensuring the user's default space exists.
 func (s *Service) ListSpaces(ctx context.Context, actor domain.Actor) ([]domain.Space, error) {
 	if actor.UserID <= 0 || actor.Kind == domain.ActorGateway {
 		return nil, domain.Forbidden(
@@ -25,7 +23,6 @@ func (s *Service) ListSpaces(ctx context.Context, actor domain.Actor) ([]domain.
 	return s.stores.Spaces.ListSpaces(ctx, actor.UserID)
 }
 
-// CreateSpace creates a new user-owned space from a human label (operator only).
 func (s *Service) CreateSpace(ctx context.Context, actor domain.Actor, label string) (domain.Space, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can create a space.", "Use the web interface to manage spaces."); ref != nil {
 		return domain.Space{}, ref

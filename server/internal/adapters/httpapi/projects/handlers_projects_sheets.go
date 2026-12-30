@@ -333,8 +333,6 @@ func (h *handler) handleResolveAlert(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, alertToJSON(alert))
 }
 
-// -- Thread sheet handlers ---------------------------------------------------
-
 func (h *handler) handleListThreadSheets(w http.ResponseWriter, r *http.Request) {
 	if !h.requireProjectsService(w, r) {
 		return

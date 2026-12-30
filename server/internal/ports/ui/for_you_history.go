@@ -87,5 +87,5 @@ type UIForYouHistoryRepository interface {
 	// ListForYouHistoryRows returns the questions requestIDs visible to userID,
 	// newest first.
 	ListForYouHistoryRows(ctx context.Context, userID int64, requestIDs []int64, now time.Time) ([]UIForYouHistoryRow, error)
-	ListForYouHistoryEntries(ctx context.Context, userID int64, platformAdmin bool, limit int, now time.Time) ([]UIForYouHistoryEntryRow, error)
+	ListForYouHistoryEntries(ctx context.Context, userID int64, limit int, now time.Time) ([]UIForYouHistoryEntryRow, error)
 }

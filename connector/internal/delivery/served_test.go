@@ -1,9 +1,5 @@
 package delivery
 
-// The served welcome, bounded to the tool's cap (short welcome sheet, then a
-// line), the fallback in the log, and its push to Odea, which the hook shim
-// does not wait for.
-
 import (
 	"fmt"
 	"strings"
@@ -15,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// fakeCapTool: a tool with a welcome cap (Claude Code: 10,000).
 type fakeCapTool struct {
 	*fakeTool
 	car, oct int
@@ -75,7 +70,6 @@ func TestTooLongSheetShortOneServed(t *testing.T) {
 	if strings.HasPrefix(output, "Odea — host › agora") || !strings.Contains(output, "\nWake-up: ") {
 		t.Errorf("fiche puis réveil : %.200q", output)
 	}
-	// The log gives the size of the full welcome, the one that exceeded.
 	complete := strings.Replace(output, "COURTE"+strings.Repeat("c", 3000-6), "COMPLETE"+strings.Repeat("x", 12000-8), 1)
 	car, _ := contract.MeasureWelcome(complete)
 	expected := fmt.Sprintf("full sheet %d chars > cap 10000 from Claude Code: short sheet served (session 61)", car)

@@ -108,18 +108,12 @@ func sanitizeAPIKeyLabel(label, rawKey, fallback string) string {
 	return contract.Truncate(trimmed, 100)
 }
 
-func apiKeyTools(configured []string) []string {
-	if len(configured) == 0 {
-		return []string{"pi", "opencode", "dsh"}
-	}
-	out := make([]string, 0, len(configured))
-	for _, toolName := range configured {
-		if trimmed := strings.TrimSpace(toolName); trimmed != "" {
+func configuredTools(names []string) []string {
+	var out []string
+	for _, name := range names {
+		if trimmed := strings.TrimSpace(name); trimmed != "" {
 			out = append(out, trimmed)
 		}
-	}
-	if len(out) == 0 {
-		return []string{"pi", "opencode", "dsh"}
 	}
 	return out
 }
@@ -236,11 +230,12 @@ func (s apiAccountStore) entries() []apiKeyEntry {
 
 func (s apiAccountStore) account(label string, entry apiKeyEntry, fingerprint string) contract.LocalAccount {
 	return contract.LocalAccount{
-		Provider: s.provider,
-		Label:    label,
-		Type:     string(apiv3.ToolAccountTypeAPI),
-		Tools:    apiKeyTools(entry.tools),
-		Conf:     contract.AccountConf{IdentityKey: fingerprint, CredentialsPath: entry.path},
+		Provider:        s.provider,
+		Label:           label,
+		Type:            string(apiv3.ToolAccountTypeAPI),
+		AccessMode:      apiv3.AccessModeAPIKey,
+		ConfiguredTools: configuredTools(entry.tools),
+		Conf:            contract.AccountConf{IdentityKey: fingerprint, CredentialsPath: entry.path},
 	}
 }
 

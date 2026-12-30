@@ -194,8 +194,8 @@ func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
 		if !signedOut && key != "" {
 			out = append(out, contract.LocalAccount{
 				Provider: "google", Label: "Google (Antigravity)", Type: "subscription",
-				Tools: []string{"gemini"},
-				Conf:  contract.AccountConf{IdentityKey: key},
+				AccessMode: apiv3.AccessModeLogin,
+				Conf:       contract.AccountConf{IdentityKey: key},
 			})
 		}
 	}

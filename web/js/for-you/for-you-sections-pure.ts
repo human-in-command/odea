@@ -1,4 +1,5 @@
 import { currentAppLanguage, tn, tp, translate, translatePlural } from '../i18n/i18n-pure.ts';
+import { sessionEndsSignature } from './for-you-session-end-pure.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
@@ -30,7 +31,7 @@ export type ForYouThread = Omit<PayloadThread, PayloadOnlyKey | 'next_wakeup' | 
 export type ListKey = 'abandoned_handoffs' | 'compactions' | 'context_sessions' | 'decks'
   | 'disconnections' | 'documents' | 'enrollments' | 'factor_changes' | 'gateway_proposals'
   | 'join_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
-  | 'questions' | 'unapproved_repositories';
+  | 'questions' | 'session_ends' | 'unapproved_repositories';
 export type ForYouData = {[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide' | 'unread'>
   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string,
     tints?: Payload['tints'] | null};
@@ -153,6 +154,7 @@ export function forYouTopSignature(d?: Partial<ForYouData> | null, done?: Set<nu
     deckEntries(x).map(({ deck: d }) => [deckSignature(d), d.spaces || [], !!d.all_spaces]),
     (x.permissions || []).map((p) => [permissionSignature(p), p.spaces || [], !!p.all_spaces]),
     x.launch_consents || [],
+    sessionEndsSignature(x.session_ends || []),
     (x.disconnections || []).map((d) => [d.id, d.reason]),
     (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
     (x.pending_agent_invites || []).map((i) => [i.id, i.thread_id, i.target_agent_id, i.team_id, i.reason, i.spaces || [], !!i.all_spaces]),

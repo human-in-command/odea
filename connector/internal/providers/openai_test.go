@@ -74,7 +74,7 @@ func TestOpenAIMachineAccounts(t *testing.T) {
 		t.Fatalf("auth.json: %+v %v", accs, err)
 	}
 	a := accs[0]
-	if a.Provider != "openai" || a.Label != "OpenAI (ChatGPT Free)" || a.BillingTier != "free" || len(a.Tools) != 1 || a.Tools[0] != "codex" {
+	if a.Provider != "openai" || a.Label != "OpenAI (ChatGPT Free)" || a.BillingTier != "free" || servingTools(a) != "codex" {
 		t.Fatalf("unexpected account: %+v", a)
 	}
 	if o.Identifier(a) != "openai:account:acct9" {
@@ -109,11 +109,11 @@ func TestOpenAIMachineAccounts(t *testing.T) {
 
 func TestOpenAIReadQuotas(t *testing.T) {
 	acc := contract.LocalAccount{
-		Provider: "openai",
-		Label:    "OpenAI (ChatGPT Plus)",
-		Type:     "subscription",
-		Tools:    []string{"codex"},
-		Conf:     contract.AccountConf{IdentityKey: "openai:account:acct1", Plan: "plus"},
+		Provider:   "openai",
+		Label:      "OpenAI (ChatGPT Plus)",
+		Type:       "subscription",
+		AccessMode: apiv3.AccessModeLogin,
+		Conf:       contract.AccountConf{IdentityKey: "openai:account:acct1", Plan: "plus"},
 	}
 
 	// No session quota source wired.

@@ -6,9 +6,7 @@ package machine
 // to the user's Path (HKCU\Environment, value "Path", without
 // administrator), then WM_SETTINGCHANGE broadcast so that Explorer, and the
 // terminals opened afterwards, see it. Terminals already open keep their
-// Path. Merged into `contract.Pointer`: before,
-// `installation.SetLink`/`RemoveLink`/`VerifyLink` worked outside any
-// interface.
+// Path.
 
 import (
 	"errors"

@@ -105,7 +105,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		Users:           authRepo,
 		Provisioning:    authRepo,
 		Sessions:        authRepo,
-		CodeChange:      authRepo,
+		Browsers:        authRepo,
 		EmailAuth:       authRepo,
 		Passkeys:        authRepo,
 		PasskeySecurity: authRepo,
@@ -280,7 +280,7 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 	}
 
 	// --- 1A. Admin Enrollments Auth ---
-	t.Run("admin enrollments requires platform admin", func(t *testing.T) {
+	t.Run("enrollments are listed to the targeted account only", func(t *testing.T) {
 		// Create a pending enrollment so the list is non-empty.
 		eResp, _ := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": "pending-box",
@@ -297,29 +297,25 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 			t.Fatalf("anonymous GET /api/v3/admin/enrollments status=%d, want 401", anonResp.StatusCode)
 		}
 
-		// Non-admin UI user -> 403 not_platform_admin.
-		memResp, memBody := doJSON(http.MethodGet, "/api/v3/admin/enrollments", nil, map[string]string{"X-Odea-Interface": "1"}, memberCookies)
-		if memResp.StatusCode != http.StatusForbidden {
-			t.Fatalf("non-admin GET /api/v3/admin/enrollments status=%d body=%v, want 403", memResp.StatusCode, memBody)
+		listed := func(cookies []*http.Cookie) int {
+			resp, body := doJSON(http.MethodGet, "/api/v3/admin/enrollments", nil, map[string]string{"X-Odea-Interface": "1"}, cookies)
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET /api/v3/admin/enrollments status=%d body=%v, want 200", resp.StatusCode, body)
+			}
+			items, _ := body["items"].([]any)
+			return len(items)
 		}
-		if memBody["error"] != string(apiv3.CodeNotPlatformAdmin) {
-			t.Fatalf("non-admin error=%v, want %q", memBody["error"], apiv3.CodeNotPlatformAdmin)
+		if got := listed(memberCookies); got != 0 {
+			t.Fatalf("another account lists %d enrollments, want 0", got)
 		}
-
-		// Platform admin -> 200.
-		admResp, admBody := doJSON(http.MethodGet, "/api/v3/admin/enrollments", nil, map[string]string{"X-Odea-Interface": "1"}, adminCookies)
-		if admResp.StatusCode != http.StatusOK {
-			t.Fatalf("admin GET /api/v3/admin/enrollments status=%d body=%v, want 200", admResp.StatusCode, admBody)
-		}
-		items, _ := admBody["items"].([]any)
-		if len(items) == 0 {
-			t.Fatalf("expected at least 1 pending enrollment for admin, got 0")
+		if got := listed(adminCookies); got == 0 {
+			t.Fatalf("targeted account lists no enrollment")
 		}
 	})
 
 	// --- 1B. Enrollment Approval Owner, Kind, and Replace Guards ---
 	t.Run("enrollment approval guards owner kind and replace", func(t *testing.T) {
-		// Foreign account approval must be rejected with 409 not_same_account.
+		// Another account, administrator included, is answered as for an unknown code.
 		forResp, forBody := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": "member-laptop",
 			"account": "memberuser",
@@ -330,8 +326,8 @@ func TestWave1Lot1B_AuthAndSecurityIntegration(t *testing.T) {
 		}
 		forCode := forBody["user_code"].(string)
 		badOwnerResp, badOwnerBody := doJSON(http.MethodPost, "/api/v3/admin/enrollments/"+forCode+"/approve", map[string]any{}, map[string]string{"X-Odea-Interface": "1"}, adminCookies)
-		if badOwnerResp.StatusCode != http.StatusConflict || badOwnerBody["error"] != string(apiv3.CodeNotSameAccount) {
-			t.Fatalf("foreign owner approve status=%d body=%v, want 409 %s", badOwnerResp.StatusCode, badOwnerBody, apiv3.CodeNotSameAccount)
+		if badOwnerResp.StatusCode != http.StatusNotFound || badOwnerBody["error"] != string(apiv3.CodeUnknownCode) {
+			t.Fatalf("foreign owner approve status=%d body=%v, want 404 %s", badOwnerResp.StatusCode, badOwnerBody, apiv3.CodeUnknownCode)
 		}
 
 		// Enroll "guard-box" as kind="machine" and open a session on it.

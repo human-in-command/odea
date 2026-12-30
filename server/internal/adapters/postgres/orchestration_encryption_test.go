@@ -306,11 +306,11 @@ func TestOrchestrationHandoffsAndActionsEncryption(t *testing.T) {
 	if err != nil || !abandoned {
 		t.Fatalf("AbandonHandoff = (%v, %v)", abandoned, err)
 	}
-	forYou, err := uiV1.GetForYou(ctx, userID, false, now.Add(3*time.Minute))
+	forYou, err := uiV1.GetForYou(ctx, userID, now.Add(3*time.Minute))
 	if err == nil {
 		t.Fatalf("expected v1 UI repo to fail reading v2-rotated handoff reason, got %+v", forYou.UnseenHandoffs)
 	}
-	forYouV2, err := uiV2.GetForYou(ctx, userID, false, now.Add(3*time.Minute))
+	forYouV2, err := uiV2.GetForYou(ctx, userID, now.Add(3*time.Minute))
 	if err != nil || len(forYouV2.UnseenHandoffs) != 1 || forYouV2.UnseenHandoffs[0].Reason != "UniqueAbandonReasonMarker1842" {
 		t.Fatalf("GetForYou unseen handoffs = (%+v, %v)", forYouV2.UnseenHandoffs, err)
 	}

@@ -1,7 +1,5 @@
 package claude
 
-// (A): Claude's login state, reported to Odea on each heartbeat.
-
 import (
 	"os"
 	"path/filepath"
@@ -82,7 +80,6 @@ func TestConnectionByAuthStatus(t *testing.T) {
 	if b.c.logout() == "" {
 		t.Fatal("la veille doit aussi le savoir")
 	}
-	// Reconnected: re-read after authLoggedOut.
 	old := authLoggedOut
 	authLoggedOut = 0
 	t.Cleanup(func() { authLoggedOut = old })

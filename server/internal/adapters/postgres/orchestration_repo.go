@@ -121,16 +121,21 @@ func (r *OrchestrationRepo) IsToolAccountEnded(ctx context.Context, accountID in
 }
 
 const upsertToolAccountSQL = `
-		INSERT INTO tool_accounts (owner_user_id, provider, label, type, billing_tier, preferred_tool, capabilities, key)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO tool_accounts (owner_user_id, provider, label, type, billing_tier, preferred_tool, capabilities, key,
+		                           access_mode, credential_custody, credential_state)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10, $11, $12)
 		ON CONFLICT (owner_user_id, key) DO UPDATE
 		SET provider = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.provider ELSE tool_accounts.provider END,
 		    label = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.label ELSE tool_accounts.label END,
 		    type = CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.type ELSE tool_accounts.type END,
 		    billing_tier = CASE WHEN tool_accounts.ended_at IS NULL AND $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
 		    preferred_tool = CASE WHEN tool_accounts.ended_at IS NULL THEN COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool) ELSE tool_accounts.preferred_tool END,
-		    capabilities = COALESCE(CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.capabilities END, tool_accounts.capabilities)
-		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, prompt_cache_ttl, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at, (xmax = 0)
+		    capabilities = COALESCE(CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.capabilities END, tool_accounts.capabilities),
+		    access_mode = CASE WHEN tool_accounts.ended_at IS NULL AND tool_accounts.credential_custody IS DISTINCT FROM 'odea_managed' THEN EXCLUDED.access_mode ELSE tool_accounts.access_mode END,
+		    credential_custody = CASE WHEN tool_accounts.ended_at IS NULL AND tool_accounts.credential_custody IS DISTINCT FROM 'odea_managed' THEN EXCLUDED.credential_custody ELSE tool_accounts.credential_custody END,
+		    credential_state = CASE WHEN tool_accounts.credential_custody IN ('odea_managed', EXCLUDED.credential_custody) THEN tool_accounts.credential_state ELSE EXCLUDED.credential_state END
+		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, prompt_cache_ttl, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at,
+		          COALESCE(access_mode, ''), COALESCE(credential_custody, ''), COALESCE(credential_state, ''), (xmax = 0)
 `
 
 const seedManualOnlySQL = `
@@ -152,6 +157,8 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	if !domain.IsValidAccountType(accType) {
 		accType = domain.AccountTypeSubscription
 	}
+	acc.Type = accType
+	declared := domain.WithSubscriptionAccess(acc)
 	tier := domain.NormalizeBillingTier(acc.BillingTier, accType)
 	document, pauses := acc.Capabilities, domain.AccountPauses{}
 	if len(document) > 0 {
@@ -168,9 +175,11 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		if err := querier.QueryRow(txCtx, upsertToolAccountSQL, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier),
-			nullableText(acc.PreferredTool), nullableJSON(document), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(
+			nullableText(acc.PreferredTool), nullableJSON(document), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "",
+			string(declared.AccessMode), string(declared.CredentialCustody), string(declared.CredentialState)).Scan(
 			&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
-			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt, &inserted,
+			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
+			&out.AccessMode, &out.CredentialCustody, &out.CredentialState, &inserted,
 		); err != nil {
 			return err
 		}
@@ -220,7 +229,8 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
-		       COALESCE(taap.state, '') AS auto_pick_state
+		       COALESCE(taap.state, '') AS auto_pick_state,
+		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, '')
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -254,6 +264,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 			&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
 			&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
+			&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
@@ -261,7 +272,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 		autoPickByID[ta.ID] = autoPickState
 		ids = append(ids, ta.ID)
-		out = append(out, ta)
+		out = append(out, domain.WithSubscriptionAccess(ta))
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate tool accounts: %w", err)
@@ -296,7 +307,8 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
-		       COALESCE(taap.state, '') AS auto_pick_state
+		       COALESCE(taap.state, '') AS auto_pick_state,
+		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, '')
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -324,6 +336,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
 		&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
+		&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -334,7 +347,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 	ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
 	ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 	ta.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(ta))
-	return ta, nil
+	return domain.WithSubscriptionAccess(ta), nil
 }
 
 func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, qw domain.QuotaWindow) (domain.QuotaWindow, error) {
@@ -354,9 +367,9 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 	err := q.QueryRow(ctx, `
 		INSERT INTO quotas (
 			tool_account_id, scope, window_name, utilization, resets_at,
-			measured_at, source, reliability, machine, used_count, limit_count
+			measured_at, source, reliability, machine, used_count, limit_count, starts_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (tool_account_id, scope, window_name) DO UPDATE
 		SET utilization = EXCLUDED.utilization,
 		    resets_at = EXCLUDED.resets_at,
@@ -365,13 +378,14 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 		    reliability = EXCLUDED.reliability,
 		    machine = EXCLUDED.machine,
 		    used_count = EXCLUDED.used_count,
-		    limit_count = EXCLUDED.limit_count
+		    limit_count = EXCLUDED.limit_count,
+		    starts_at = EXCLUDED.starts_at
 		RETURNING id, tool_account_id, scope, window_name, utilization,
-		          resets_at, measured_at, source, reliability, machine, used_count, limit_count
+		          resets_at, measured_at, source, reliability, machine, used_count, limit_count, starts_at
 	`, qw.ToolAccountID, qw.Scope, qw.WindowName, qw.Utilization, qw.ResetsAt,
-		qw.MeasuredAt, source, reliability, nullableText(qw.Machine), qw.Used, qw.Limit).Scan(
+		qw.MeasuredAt, source, reliability, nullableText(qw.Machine), qw.Used, qw.Limit, qw.StartsAt).Scan(
 		&out.ID, &out.ToolAccountID, &out.Scope, &out.WindowName, &out.Utilization,
-		&out.ResetsAt, &out.MeasuredAt, &out.Source, &out.Reliability, &machine, &out.Used, &out.Limit,
+		&out.ResetsAt, &out.MeasuredAt, &out.Source, &out.Reliability, &machine, &out.Used, &out.Limit, &out.StartsAt,
 	)
 	if err != nil {
 		return domain.QuotaWindow{}, fmt.Errorf("upsert quota window %s/%s: %w", qw.Scope, qw.WindowName, err)
@@ -401,7 +415,7 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 	rows, err := q.Query(ctx, `
 		SELECT q.id, q.tool_account_id, q.scope, q.window_name, q.utilization,
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine,
-		       q.used_count, q.limit_count
+		       q.used_count, q.limit_count, q.starts_at
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
 		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
@@ -421,7 +435,7 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 		if err := rows.Scan(
 			&qw.ID, &qw.ToolAccountID, &qw.Scope, &qw.WindowName, &qw.Utilization,
 			&qw.ResetsAt, &qw.MeasuredAt, &qw.Source, &qw.Reliability, &machine,
-			&qw.Used, &qw.Limit,
+			&qw.Used, &qw.Limit, &qw.StartsAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan quota window: %w", err)
 		}

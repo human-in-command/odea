@@ -1,10 +1,5 @@
 package delivery
 
-// The "Répondre dans le fil" footer at Claude Code, the "Pas de réponse
-// attendue — finis ton tour par « Terminé. »." line of system lines, the
-// "Réveil" line in simple words and that of permissions, only if the mode is
-// known.
-
 import (
 	"encoding/json"
 	"odea/connector/internal/testhome"
@@ -110,7 +105,7 @@ func TestWakeupTexts(t *testing.T) {
 func TestOnlyKnownPermissions(t *testing.T) {
 	a := NewWelcome(nil, fakeMachine{}, nil)
 	launched := &fakePartialTool{fakeTool: fakeTool{name: "claude-code"}}
-	noMode := &fakeTool{name: "cursor-agent"} // no spawn mode
+	noMode := &fakeTool{name: "cursor-agent"}
 	a.Tools = []contract.Tool{launched, noMode}
 	a.LaunchPermission = func(tool string) string { return "bypassPermissions" }
 	cases := []struct {
