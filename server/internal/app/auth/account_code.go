@@ -58,7 +58,7 @@ func (s *Service) ChangePersonalCode(ctx context.Context, in ChangeCodeInput) er
 		if err := s.stores.Sessions.UpsertCodeAuthFactor(txCtx, in.UserID, factor); err != nil {
 			return err
 		}
-		if err := s.stores.CodeChange.KeepOnlyUISession(txCtx, in.UserID, shared.SHA256Hex(in.CookieToken)); err != nil {
+		if err := s.stores.Browsers.KeepOnlyUISession(txCtx, in.UserID, shared.SHA256Hex(in.CookieToken)); err != nil {
 			return err
 		}
 		return s.stores.PasskeySecurity.InsertAuthFactorAlert(txCtx, authFactorAlert(in.UserID, s.clock.Now().UTC(),
@@ -69,7 +69,7 @@ func (s *Service) ChangePersonalCode(ctx context.Context, in ChangeCodeInput) er
 // codeStillStored reports whether the factor a code was verified against is
 // still the stored one, and holds it for the rest of the transaction.
 func (s *Service) codeStillStored(txCtx context.Context, userID int64, verified []byte) (bool, error) {
-	current, err := s.stores.CodeChange.LockCodeAuthFactor(txCtx, userID)
+	current, err := s.stores.Browsers.LockCodeAuthFactor(txCtx, userID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return false, nil
 	}

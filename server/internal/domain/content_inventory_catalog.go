@@ -489,6 +489,8 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("ui_logins", "ip", "client IP address for login history"),
 	clearText("ui_logins", "method", "closed login method enum"),
 	clearText("ui_logins", "origin", "HTTP origin for login history"),
+	clearText("ui_sessions", "browser", "client browser name of an open browser session"),
+	clearText("ui_sessions", "ip", "sign-in address of an open browser session"),
 	clearText("ui_sessions", "token_hash", "SHA-256 hash of browser session cookie"),
 	clearText("user_hidden_newer_models", "model_id", "model identifier hidden by user preference"),
 	clearText("user_hidden_newer_models", "provider", "provider identifier for hidden model preference"),
