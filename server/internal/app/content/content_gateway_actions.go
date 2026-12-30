@@ -12,7 +12,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Guest gateway extend and rearm actions, and the closed-gateway refusal.
+// Guest gateway extend and rearm actions.
 
 // proposeGatewayAction records a pending rearm, extend, or revoke proposal on an
 // existing gateway for operator approval.
@@ -168,7 +168,7 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 		sinceMsgID = thread.LastMessageID
 	}
 
-	gw, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, salt, codeHash, now.Add(dur), includeHistory, sinceMsgID)
+	gw, err := s.stores.GatewayManage.RearmGateway(ctx, threadID, gwID, salt, codeHash, now.Add(dur), includeHistory, sinceMsgID, actor.UserID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
 			return CreateGatewayResult{}, domain.NotFound(apiv3.CodeNotFound, "Gateway not found.", "Verify the gateway ID.")
@@ -183,14 +183,4 @@ func (s *Service) applyRearmGateway(ctx context.Context, actor domain.Actor, thr
 		Code:    formattedCode,
 		Action:  "rearm",
 	}, nil
-}
-
-const codeGatewayClosed apiv3.RefusalCode = "gateway_closed"
-
-func gatewayClosedErr() *domain.Refusal {
-	return domain.Unauthorized(
-		codeGatewayClosed,
-		"This guest code or token is invalid (already used, expired, revoked, or unknown).",
-		"Ask the person who invited you for a new code; they can find or recreate it from the thread.",
-	)
 }

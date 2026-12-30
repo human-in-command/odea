@@ -325,7 +325,7 @@ All errors return JSON with this shape. ` + "`error`" + `, ` + "`why`" + ` and `
 | HTTP | Error code | Meaning |
 | --- | --- | --- |
 | 400 | ` + "`invalid_field`" + ` | Invalid request field (e.g. empty/oversized message or document) |
-| 401 | ` + "`gateway_closed`" + ` | Activation code is invalid, unknown, expired, revoked, already used, or targets a closed/archived thread |
+| 401 | ` + "`gateway_closed`" + ` | Activation code is invalid, unknown, expired, revoked, already used, or targets a closed/archived thread; or the access is not open at the moment |
 | 401 | ` + "`missing_token`" + ` | Missing ` + "`X-Odea-Gateway`" + ` header |
 | 401 | ` + "`unknown_token`" + ` | Bearer token not recognized |
 | 401 | ` + "`token_revoked`" + ` | Gateway access was revoked |
