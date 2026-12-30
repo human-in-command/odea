@@ -641,7 +641,7 @@ jobs:
             ODEA_VERSION=0.4.0
           tags: odea:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
 
       - name: Verify Go container healthcheck and connector republication
         run: |
@@ -799,7 +799,7 @@ jobs:
             ODEA_VERSION=0.4.0
           tags: odea:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
 
       - name: Validate Compose file rendering
         run: |
