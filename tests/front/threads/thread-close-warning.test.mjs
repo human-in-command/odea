@@ -1,7 +1,9 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { currentAppLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 import { formatPendingRequest } from '../../../web/js/threads/thread-close-warning-pure.ts';
+
+afterEach(() => setAppLanguage('fr'));
 
 test('formatPendingRequest formats recipient_details, states, excerpt, and age in EN and FR', () => {
   const prev = currentAppLanguage();

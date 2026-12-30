@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const staticPath = (rel) => fileURLToPath(new URL(`../../../web/${rel}`, import.meta.url));
@@ -10,6 +10,8 @@ const GP = await import(staticPath('js/participants/guest-presence-pure.ts'));
 const HP = await import(staticPath('js/participants/human-presence-pure.ts'));
 const S = await import(staticPath('js/threads/share-pure.ts'));
 const G5 = await import(staticPath('js/network/network-g5-pure.ts'));
+
+afterEach(() => I.setAppLanguage('fr'));
 
 test('FR/EN i18n parity for new gateway history and human last-message keys', () => {
   const keys = [

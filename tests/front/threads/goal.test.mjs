@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { goalStaleLine, goalReminderLine, canConfirmGoal, goalCardSig } from '../../../web/js/threads/goal-pure.ts';
@@ -9,6 +9,8 @@ const tpFor = (lang) => (key, params) => {
   I.setAppLanguage(lang);
   return I.tp(key, params);
 };
+
+afterEach(() => I.setAppLanguage('fr'));
 
 test('goalStaleLine formats sober FR and EN status lines with date and message count', () => {
   try {
