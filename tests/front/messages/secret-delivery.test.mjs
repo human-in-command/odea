@@ -58,7 +58,7 @@ cas('nothing without block', () => {
 });
 
 cas('entrusting a secret reloads the thread and "For you"', () => {
-  const p = C.actionScope('POST', '/api/v3/ui/threads/12/secrets', { secret: 'x' });
+  const p = C.actionScope('POST', '/api/v3/ui/threads/12/secrets', { value: 'x' });
   assert.equal(p.thread, 12);
   assert.ok(p.threads && p.pourtoi);
 });

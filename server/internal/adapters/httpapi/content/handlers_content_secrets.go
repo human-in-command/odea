@@ -17,9 +17,8 @@ import (
 // --- Encrypted Secrets ---
 
 func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
+	// The path is checked before the body is read, as the public route always did.
+	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -38,7 +37,7 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 	if body.TTLS != 0 {
 		ttlSeconds = body.TTLS
 	}
-	res, err := h.deps.Content.EntrustSecret(r.Context(), actor, threadID, contentapp.EntrustSecretInput{
+	h.entrustSecret(w, r, contentapp.EntrustSecretInput{
 		Secret:              secretVal,
 		Note:                body.Note,
 		Label:               body.Label,
@@ -47,13 +46,39 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		TTLSeconds:          ttlSeconds,
 		TTLMinutes:          body.TTLMinutes,
 	})
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+}
+
+func (h *Handler) handleUIEntrustSecret(writer http.ResponseWriter, request *http.Request) {
+	var body uiEntrustSecretBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	h.deps.PublishThreadMessageWakeup(r.Context(), threadID, res.Record.MessageID, domain.MessageKindSystem)
-	if body.ForHuman {
-		h.publishSecretEvent(r.Context(), domain.LiveSecretEntrusted{
+	h.entrustSecret(writer, request, contentapp.EntrustSecretInput{
+		Secret:              string(body.Value),
+		Note:                body.Note,
+		Label:               body.Label,
+		ForHuman:            body.ForHuman,
+		RecipientSessionIDs: body.RecipientSessionIDs,
+		TTLMinutes:          body.TTLMinutes,
+	})
+}
+
+func (h *Handler) entrustSecret(writer http.ResponseWriter, request *http.Request, input contentapp.EntrustSecretInput) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.Content.EntrustSecret(request.Context(), actor, threadID, input)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	h.deps.PublishThreadMessageWakeup(request.Context(), threadID, res.Record.MessageID, domain.MessageKindSystem)
+	if input.ForHuman {
+		h.publishSecretEvent(request.Context(), domain.LiveSecretEntrusted{
 			SecretID:     res.Record.ID,
 			ThreadID:     res.Record.ThreadID,
 			Label:        res.Label,
@@ -62,11 +87,11 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 			TTLMinutes:   res.TTLMinutes,
 			MessageID:    res.Record.MessageID,
 		}, threadID, res.OwnerUserID, 0)
-		h.publishSecretEvent(r.Context(), domain.LiveMessagePosted{
+		h.publishSecretEvent(request.Context(), domain.LiveMessagePosted{
 			ThreadID:  res.Record.ThreadID,
 			MessageID: res.Record.MessageID,
 		}, threadID, res.OwnerUserID, 0)
-		httpx.WriteJSON(w, http.StatusCreated, entrustHumanSecretResponse{
+		httpx.WriteJSON(writer, http.StatusCreated, entrustHumanSecretResponse{
 			ID:         res.Record.ID,
 			ThreadID:   res.Record.ThreadID,
 			Label:      res.Label,
@@ -77,7 +102,7 @@ func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, entrustSecretResponse{
+	httpx.WriteJSON(writer, http.StatusCreated, entrustSecretResponse{
 		ID:             res.Record.ID,
 		MessageID:      res.Record.MessageID,
 		ThreadID:       res.Record.ThreadID,

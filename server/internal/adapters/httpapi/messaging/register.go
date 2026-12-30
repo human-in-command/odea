@@ -89,11 +89,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 
 	// Threads and participants (agent API + UI mirrors).
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
-		mux.HandleFunc("POST "+prefix, h.handleCreateThread)
 		mux.HandleFunc("GET "+prefix, h.handleListThreads)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}", h.handleGetThread)
-		mux.HandleFunc("POST "+prefix+"/{thread_id}/participants", h.handleInviteParticipant)
-		mux.HandleFunc("POST "+prefix+"/{thread_id}/participants/removal", h.handleRemoveParticipant)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/join", h.handleJoinThread)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/leave", h.handleLeaveThread)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/close", h.handleCloseThread)
@@ -103,19 +100,27 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/messages", h.handlePostMessage)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/messages", h.handleListMessages)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/decisions", h.handleListThreadDecisions)
-		mux.HandleFunc("POST "+prefix+"/{thread_id}/requests", h.handleCreateRequest)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/requests", h.handleListThreadRequests)
 
-		// Reactions (both PUT/DELETE /{reaction} and POST /reactions).
+		// Reactions (PUT/DELETE /{reaction}).
 		mux.HandleFunc("PUT "+prefix+"/{thread_id}/messages/{message_id}/reactions/{reaction}", h.handlePutReaction)
 		mux.HandleFunc("DELETE "+prefix+"/{thread_id}/messages/{message_id}/reactions/{reaction}", h.handleDeleteReaction)
-		mux.HandleFunc("POST "+prefix+"/{thread_id}/messages/{message_id}/reactions", h.handlePostReaction)
 
 		// Wakeups.
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/wakeups", h.handleCreateWakeup)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/wakeups", h.handleListWakeups)
 		mux.HandleFunc("DELETE "+prefix+"/{thread_id}/wakeups/{number}", h.handleDeleteWakeup)
 	}
+	mux.HandleFunc("POST /api/v3/threads", h.handleCreateThread)
+	mux.HandleFunc("POST /api/v3/ui/threads", h.handleUICreateThread)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/participants", h.handleInviteParticipant)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/participants", h.handleUIInviteParticipant)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/participants/removal", h.handleRemoveParticipant)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/participants/removal", h.handleUIRemoveParticipant)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/requests", h.handleCreateRequest)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/requests", h.handleUICreateRequest)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions", h.handlePostReaction)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions", h.handleUIPostReaction)
 
 	// Request status transitions, personal request listing, withdrawal, announcement claims, and breadcrumbs.
 	mux.HandleFunc("GET /api/v3/messages/{message_id}", h.handleGetMessage)

@@ -283,6 +283,34 @@ func (h *Handler) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 	if len(recipients) == 0 {
 		recipients = body.To
 	}
+	h.createRequest(w, r, actor, threadID, body.Content, body.Summary, body.ReplyTo, recipients, body.Options, body.Recommended)
+}
+
+func (h *Handler) handleUICreateRequest(writer http.ResponseWriter, request *http.Request) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		h.recordWriteRefusal(request.Context(), request, actor, 0, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	var body struct {
+		Content     string            `json:"content"`
+		Summary     string            `json:"summary"`
+		ReplyTo     *int64            `json:"reply_to"`
+		Recipients  []string          `json:"recipients"`
+		Options     []json.RawMessage `json:"options"`
+		Recommended *int              `json:"recommended"`
+	}
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		h.recordWriteRefusal(request.Context(), request, actor, threadID, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	h.createRequest(writer, request, actor, threadID, body.Content, body.Summary, body.ReplyTo, body.Recipients, body.Options, body.Recommended)
+}
+
+func (h *Handler) createRequest(writer http.ResponseWriter, request *http.Request, actor domain.Actor, threadID int64, content, summary string, replyTo *int64, recipients []string, rawOptions []json.RawMessage, recommended *int) {
 	if len(recipients) == 0 {
 		recErr := domain.InvalidInput(
 			apiv3.CodeRecipientRequired,
@@ -290,13 +318,13 @@ func (h *Handler) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 			"Specify one or more participant references in 'recipients'.",
 			apiv3.FieldProblem{Name: "recipients", Problem: "must contain at least one recipient"},
 		)
-		h.recordWriteRefusal(r.Context(), r, actor, threadID, recErr)
-		httpx.WriteError(w, r, h.deps.Logger, recErr)
+		h.recordWriteRefusal(request.Context(), request, actor, threadID, recErr)
+		httpx.WriteError(writer, request, h.deps.Logger, recErr)
 		return
 	}
 
 	var parsedOptions []string
-	for _, rawOpt := range body.Options {
+	for _, rawOpt := range rawOptions {
 		var s string
 		if err := json.Unmarshal(rawOpt, &s); err == nil {
 			if trimmed := strings.TrimSpace(s); trimmed != "" {
@@ -314,24 +342,24 @@ func (h *Handler) handleCreateRequest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	msg, err := h.deps.Messaging.PostMessage(r.Context(), actor, messagingapp.PostMessageInput{
+	msg, err := h.deps.Messaging.PostMessage(request.Context(), actor, messagingapp.PostMessageInput{
 		ThreadID:          threadID,
-		Content:           body.Content,
-		Summary:           body.Summary,
-		ReplyTo:           body.ReplyTo,
+		Content:           content,
+		Summary:           summary,
+		ReplyTo:           replyTo,
 		RequestRecipients: recipients,
 		Options:           parsedOptions,
-		Recommended:       body.Recommended,
+		Recommended:       recommended,
 	})
 	if err != nil {
-		h.recordWriteRefusal(r.Context(), r, actor, threadID, err)
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		h.recordWriteRefusal(request.Context(), request, actor, threadID, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, createRequestPayload{
-		Message:          h.singleMessageToJSONForViewer(r.Context(), msg, actor),
-		RecipientsStatus: h.recipientsStatusToJSONForViewer(r.Context(), msg.RecipientsStatus, actor.UserID),
-		Reminders:        conductRemindersToJSON(h.withAgentNews(r, actor, msg.Reminders)),
+	httpx.WriteJSON(writer, http.StatusCreated, createRequestPayload{
+		Message:          h.singleMessageToJSONForViewer(request.Context(), msg, actor),
+		RecipientsStatus: h.recipientsStatusToJSONForViewer(request.Context(), msg.RecipientsStatus, actor.UserID),
+		Reminders:        conductRemindersToJSON(h.withAgentNews(request, actor, msg.Reminders)),
 		UnwokenNote:      msg.UnwokenNote,
 	})
 }

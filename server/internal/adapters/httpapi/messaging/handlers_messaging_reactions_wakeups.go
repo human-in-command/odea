@@ -116,14 +116,12 @@ func (h *Handler) handleDeleteReaction(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handlePostReaction(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
+	// The path is checked before the body is read, as the public route always did.
+	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	messageID, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id")
-	if err != nil {
+	if _, err := httpx.ParsePositiveID(r.PathValue("message_id"), "message_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -141,22 +139,50 @@ func (h *Handler) handlePostReaction(w http.ResponseWriter, r *http.Request) {
 	if emoji == "" {
 		emoji = strings.TrimSpace(body.Reaction)
 	}
+	remove := body.Remove || strings.EqualFold(strings.TrimSpace(body.Action), "remove")
+	h.postReaction(w, r, emoji, remove)
+}
+
+func (h *Handler) handleUIPostReaction(writer http.ResponseWriter, request *http.Request) {
+	var body struct {
+		Emoji  string `json:"emoji"`
+		Remove bool   `json:"remove"`
+	}
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	h.postReaction(writer, request, strings.TrimSpace(body.Emoji), body.Remove)
+}
+
+func (h *Handler) postReaction(writer http.ResponseWriter, request *http.Request, emoji string, remove bool) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	messageID, err := httpx.ParsePositiveID(request.PathValue("message_id"), "message_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
 	in := messagingapp.ReactionInput{
 		ThreadID:  threadID,
 		MessageID: messageID,
 		Emoji:     emoji,
 	}
 	var res messagingapp.ReactionResult
-	if body.Remove || strings.EqualFold(strings.TrimSpace(body.Action), "remove") {
-		res, err = h.deps.Messaging.RemoveReaction(r.Context(), actor, in)
+	if remove {
+		res, err = h.deps.Messaging.RemoveReaction(request.Context(), actor, in)
 	} else {
-		res, err = h.deps.Messaging.AddReaction(r.Context(), actor, in)
+		res, err = h.deps.Messaging.AddReaction(request.Context(), actor, in)
 	}
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, reactionResultToJSON(res))
+	httpx.WriteJSON(writer, http.StatusOK, reactionResultToJSON(res))
 }
 
 func (h *Handler) handleCreateWakeup(w http.ResponseWriter, r *http.Request) {

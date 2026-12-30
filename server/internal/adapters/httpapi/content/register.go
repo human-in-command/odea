@@ -138,7 +138,7 @@ func (h *Handler) registerDocumentAndAttachmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token", h.handleAttachmentToken)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview", h.handleAttachmentPreview)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/thumbnail", h.handleAttachmentThumbnail)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/attachments", h.handleUploadAttachment)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/attachments", h.handleUIUploadAttachment)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/attachments", h.handleListAttachments)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}", h.handleDownloadAttachment)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/token", h.handleAttachmentToken)
@@ -242,7 +242,7 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/gateway/documents/{doc_id}", h.handleGetGatewayDocument)
 
 	// Encrypted Secrets (AEAD AES-256-GCM)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/secrets", h.handleEntrustSecret)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/secrets", h.handleUIEntrustSecret)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/secrets", h.handleEntrustSecret)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim", h.handleClaimSecret)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/secrets/{secret_id}", h.handleClaimSecret)

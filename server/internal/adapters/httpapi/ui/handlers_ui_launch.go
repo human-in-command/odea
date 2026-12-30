@@ -369,7 +369,7 @@ func (h *Handler) handleUILaunchInThread(w http.ResponseWriter, r *http.Request)
 			Model:            body.Model,
 			Level:            body.Level,
 			ToolAccountID:    body.ToolAccountID,
-			Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
+			Reasoning:        body.Reasoning,
 			Isolation:        body.Isolation,
 			ConfirmExhausted: body.ConfirmExhausted,
 			ConfirmRunning:   body.ConfirmRunning,
