@@ -58,12 +58,11 @@ func setting(d time.Duration) *atomic.Int64 {
 	return v
 }
 
-// The bounds of the relay and of the resume (tests shorten them).
 var (
-	maxBuffer    = setting(64 << 20)       // the ceiling of the buffer during absence
-	maxPatience  = setting(24 * time.Hour) // without a client: shutdown
+	maxBuffer    = setting(64 << 20)
+	maxPatience  = setting(24 * time.Hour)
 	patienceStep = setting(30 * time.Second)
-	cutTimeout   = setting(3 * time.Second) // SIGTERM→SIGKILL of a relay
+	cutTimeout   = setting(3 * time.Second)
 )
 
 // The error log kept by the relay: only the last keptErrors bytes (the tail is
@@ -73,8 +72,6 @@ const (
 	keptErrors = errSize
 )
 
-// RelayMain: the relay process, from start to the death of the engine. Only returns
-// when the engine is gone (or has been cut).
 func RelayMain(m contract.Machine, argv []string) int {
 	o, engine, err := readRelayArgs(argv)
 	if err != nil {
@@ -89,7 +86,6 @@ func RelayMain(m contract.Machine, argv []string) int {
 	return r.hold()
 }
 
-// relayOptions: the relay files, under the connector state.
 type relayOptions struct {
 	socket, errs, journal string
 	// firstLine: a file whose content is written to the engine as soon as it
@@ -136,7 +132,6 @@ func readRelayArgs(argv []string) (relayOptions, []string, error) {
 	return o, engine, nil
 }
 
-// relay: the state of the relay in flight.
 type relay struct {
 	m      contract.Machine
 	o      relayOptions
@@ -149,7 +144,7 @@ type relay struct {
 
 	ln      net.Listener
 	signals chan os.Signal
-	exited  chan struct{} // closed when reading the engine output ends
+	exited  chan struct{}
 
 	mu         sync.Mutex
 	buffer     []byte   // the undelivered lines (no client when they arrived)
@@ -160,7 +155,6 @@ type relay struct {
 	muJournal sync.Mutex
 }
 
-// setRelay: the socket, the files, the engine started.
 func setRelay(m contract.Machine, o relayOptions, engine []string) (*relay, error) {
 	if err := os.MkdirAll(filepath.Dir(o.socket), 0o700); err != nil {
 		return nil, err
@@ -210,7 +204,7 @@ func setRelay(m contract.Machine, o relayOptions, engine []string) (*relay, erro
 	r.signals = make(chan os.Signal, 1)
 	signal.Notify(r.signals, syscall.SIGTERM, os.Interrupt)
 	r.exited = make(chan struct{})
-	go func() { // the engine output: delivered, buffered, then "sorti"
+	go func() {
 		r.pump(output)
 		close(r.exited)
 	}()
@@ -277,7 +271,6 @@ func (r *relay) hold() int {
 	}
 }
 
-// closeSocket: the socket and its file go together.
 func (r *relay) closeSocket() {
 	if r.ln != nil {
 		_ = r.ln.Close()
@@ -330,7 +323,7 @@ func (r *relay) deliver(chunk []byte) bool {
 			return true
 		}
 		_ = r.client.Close()
-		r.client = nil // the chunk stays, buffered for the next one
+		r.client = nil
 	}
 	if int64(len(r.buffer))+int64(len(chunk)) > maxBuffer.Load() {
 		r.noteDown("buffer full (%d B without connector): stopping engine — turn lost",
@@ -364,7 +357,7 @@ func (r *relay) serve(conn net.Conn) {
 	r.lastClient = time.Now()
 	r.mu.Unlock()
 	if old != nil {
-		_ = old.Close() // evicted: the new one holds the place
+		_ = old.Close()
 	}
 	buf := make([]byte, 32*1024)
 	for {
@@ -390,7 +383,6 @@ func (r *relay) serve(conn net.Conn) {
 	}
 }
 
-// selfIdentity: the identity of the relay itself.
 func selfIdentity(m contract.Machine) processIdentity {
 	d, _ := m.ProcessStart(os.Getpid())
 	return processIdentity{PID: os.Getpid(), Start: d}
@@ -424,7 +416,6 @@ func (e *boundedWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// shrink: keep the tail of the file, throw away the head.
 func (e *boundedWriter) shrink() error {
 	if _, err := e.f.Seek(-keptErrors, io.SeekEnd); err != nil {
 		return err

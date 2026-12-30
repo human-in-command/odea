@@ -163,6 +163,10 @@ func (f *FakeAuthRepo) GetSoleActiveUser(context.Context) (domain.User, error) {
 	return domain.User{}, domain.ErrNotFound
 }
 
+func (f *FakeAuthRepo) UpdateUserProfile(context.Context, int64, *string, *string) (domain.User, error) {
+	return domain.User{}, domain.ErrNotFound
+}
+
 func (f *FakeAuthRepo) CreateOrganization(context.Context, string) (domain.Organization, error) {
 	return domain.Organization{}, domain.ErrNotFound
 }

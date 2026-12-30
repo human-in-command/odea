@@ -405,6 +405,14 @@ These belong to functions whose screens are already gone ([#1789](https://github
 | `POST /api/v3/services` | published project services | HTTP API |
 | `GET /api/v3/services/published` | published project services | HTTP API |
 | `PUT /api/v3/services/{service_id}/exposure` | published project services | HTTP API |
+| `odea proposal` | block change proposals | command (already answers `retired`) |
+| `propose` gesture of `odea block` | block change proposals | command (already answers `retired`) |
+| `POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals` | block change proposals | HTTP API |
+| `GET /api/v3/threads/{thread_id}/blocks/{block_id}/proposals` | block change proposals | HTTP API |
+| `GET /api/v3/threads/{thread_id}/proposals/{proposal_id}` | block change proposals | HTTP API |
+| `POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept` | block change proposals | HTTP API |
+| `POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject` | block change proposals | HTTP API |
+| `POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw` | block change proposals | HTTP API |
 
 ## Document names waiting for 2.0
 

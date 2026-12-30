@@ -12,8 +12,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// computerBuiltin: the built-in file requested by the environment, otherwise the most
-// recent of the ZCode runtime.
 func computerBuiltin() string {
 	if builtin := os.Getenv("ZCODE_BUILTIN_PROVIDER_CONFIG_FILE"); builtin != "" {
 		return builtin
@@ -21,8 +19,6 @@ func computerBuiltin() string {
 	return defaultBuiltin()
 }
 
-// computerPersonal: the personal configuration file, otherwise that of the ZCode
-// runtime.
 func computerPersonal() string {
 	if personal := os.Getenv("ZCODE_PERSONAL_PROVIDER_CONFIG_FILE"); personal != "" {
 		return personal
@@ -113,7 +109,7 @@ func (z *ZCode) setEngineRelay(cfg SentinelConfig, folder string) (*Client, erro
 	if err != nil {
 		return nil, err
 	}
-	go func() { _ = cmd.Wait() }() // reap: no zombie
+	go func() { _ = cmd.Wait() }()
 	pid := cmd.Process.Pid
 	start, err := z.machine.ProcessStart(pid)
 	if err != nil || start == "" {
@@ -157,12 +153,11 @@ func (z *ZCode) cutRelay(folder string, pid int, start string) {
 		return
 	}
 	if v, err := z.machine.ProcessAlive(pid, start); err != nil || !v {
-		return // gone, or another one lives at this pid: nothing to cut
+		return
 	}
 	killGroupOf(pid)
 }
 
-// relayUnit: the name of a relay's scope, unique at each start.
 func relayUnit(folder string) string {
 	return machine.UnitName(scopePrefix + shortHash(folder) + "-" +
 		strconv.FormatInt(time.Now().UnixNano(), 36))

@@ -23,7 +23,7 @@ func TestResumePossible(t *testing.T) {
 		&errTurn{payload: json.RawMessage(`{"retryable":null,"error":{"retryable":true}}`)},
 		errors.New("moteur parti en plein tour"),
 		errors.New("sentinelle : moteur parti pendant session/send"),
-		errors.New("envoi refusé (test)"), // without a hint: resumable, bounded
+		errors.New("envoi refusé (test)"),
 	}
 	no := []error{
 		&errTurn{payload: json.RawMessage(`{"error":{"message":"bad credentials","retryable":false}}`)},
@@ -97,7 +97,7 @@ func TestAutoResumeBoundedReasonedAbandon(t *testing.T) {
 		}
 		r.nextTry = time.Time{}
 	}
-	z.handleHold(r, l) // the 4th failure: abandonment
+	z.handleHold(r, l)
 	z.lmu.Lock()
 	abandonedOne, pattern, finished := r.Abandoned, r.AbandonReason, r.Terminated
 	z.lmu.Unlock()
@@ -139,7 +139,6 @@ func TestPulseLaunchedConversationJudgedByTable(t *testing.T) {
 	if ok, why, end := l.Pulse(); ok || end || why != "reprise abandonnée (test) : coupure" {
 		t.Fatalf("abandonnée : (%v %q %v)", ok, why, end)
 	}
-	// ended: end decided by the action, no detachment here
 	z.lmu.Lock()
 	r.Abandoned, r.AbandonReason, r.Terminated = false, "", true
 	z.lmu.Unlock()

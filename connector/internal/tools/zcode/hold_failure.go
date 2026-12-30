@@ -153,7 +153,7 @@ func (z *ZCode) holdFailure(r *launchedConversation, orElse string, why error) {
 		return
 	}
 	z.lmu.Lock()
-	r.busySince = time.Time{} // another failure: the wait for a turn is over
+	r.busySince = time.Time{}
 	z.lmu.Unlock()
 	if !resumePossible(why) {
 		z.abandonHold(r, fmt.Sprintf("resume not attempted, non-retryable failure (%s)", orElse), why)

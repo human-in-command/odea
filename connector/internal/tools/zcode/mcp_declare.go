@@ -14,7 +14,6 @@ func (*ZCode) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the files checkGlobalMCP reads.
 func (z *ZCode) GlobalMCPFiles() []contract.GlobalMCPFile {
 	if z.home == "" {
 		return nil

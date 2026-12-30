@@ -1,6 +1,5 @@
 package zcode
 
-// WireApproval: contract.RepositoryApproval.
 func (z *ZCode) WireApproval(checked func(repo string) bool) {
 	z.mu.Lock()
 	defer z.mu.Unlock()

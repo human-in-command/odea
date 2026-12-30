@@ -29,9 +29,6 @@ func (s *Service) spawnChainRetry(
 	if values == nil {
 		return nil, nil // unreadable parameters: no retry
 	}
-	if strings.EqualFold(strings.TrimSpace(params.AccountType), domain.AccountTypeAPI) {
-		return nil, nil // explicit API-key subscription never fails over to another subscription
-	}
 	in, prepared, reqActor, tried := chainRetryRequest(actor, failedAct, params, kind)
 	// A retry's refusal is not posted: the failure line is already said.
 	rc := launchRefusalContext{role: in.Role, machineName: in.Machine}

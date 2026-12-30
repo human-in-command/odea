@@ -45,8 +45,7 @@ import (
 
 const (
 	// zaiOrigin: the plan API for the zai family (xdo in zcode.cjs).
-	zaiOrigin = "https://api.z.ai"
-	// projectKeyName: the project API key the engine creates and looks for.
+	zaiOrigin      = "https://api.z.ai"
 	projectKeyName = "zcode-api-key"
 	// tokenMargin: the engine's renewal is 120 s ahead of expiry (Cfs/Zta); our cache
 	// returns the token up to that margin.
@@ -66,8 +65,6 @@ var exchangeClientVersion = "0.17.0"
 // `project-key-location:v1:…` — we, in memory only).
 type projectLocation struct{ Organization, Project, APIKey string }
 
-// projectToken: the project token returned to the callback — requestAuth.apiKey —
-// and the expiry of our cache.
 type projectToken struct {
 	Token    string
 	ApiKeyId string
@@ -444,7 +441,6 @@ func parseAccessToken(data json.RawMessage) (projectToken, error) {
 	return projectToken{Token: token, Finish: bound.Add(-tokenMargin)}, nil
 }
 
-// apiKeysPath: {origine}/api/biz/v1/organization/<org>/projects/<project>/api_keys.
 func apiKeysPath(origin string, loc projectLocation) string {
 	return origin + "/api/biz/v1/organization/" + url.PathEscape(loc.Organization) +
 		"/projects/" + url.PathEscape(loc.Project) + "/api_keys"
@@ -498,8 +494,6 @@ type authResponse struct {
 	AccountScope string `json:"accountScope,omitempty"`
 }
 
-// -- The callback: which form of authentication? ---------------------------------
-
 // accountAuthentication: the response to the headers callback, re-read on EACH
 // callback — the vault's plan key when it exists (0.16.x engines, and an accepted
 // form of 0.17.0), otherwise the OAuth exchange of the 0.17.0 vault. No secret goes
@@ -508,8 +502,6 @@ func accountAuthentication(params authRequestParams) (authResponse, error) {
 	return vaultAccountAuthentication(defaultVault(), zaiOrigin, params)
 }
 
-// vaultAccountAuthentication: the same, with the vault path and the API origin
-// injected for tests.
 func vaultAccountAuthentication(path, origin string, params authRequestParams) (authResponse, error) {
 	key, errKey := zcodevault.AccountKey(path)
 	if errKey == nil && key != "" {

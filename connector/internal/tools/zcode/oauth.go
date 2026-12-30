@@ -27,7 +27,6 @@ func familyOf(pid string) zcodeFamily {
 	return zaiFamily
 }
 
-// accessTokenEntry: the NAME of the family's access_token entry.
 func (f zcodeFamily) accessTokenEntry() string {
 	if f == bigmodelFamily {
 		return "oauth:bigmodel:access_token"

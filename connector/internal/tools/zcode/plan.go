@@ -30,7 +30,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// The business codes of the exhausted plan: 5 hours, week or month.
 var (
 	planRe   = regexp.MustCompile(`(?:\[|providerCode:\s*'|"code"\s*:\s*"?)(1308|1310)\b`)
 	resumeRe = regexp.MustCompile(`reset at (\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})`)
@@ -60,7 +59,6 @@ func PlanResume(output string, now time.Time) (time.Time, bool) {
 	if len(ms) == 0 {
 		return time.Time{}, false
 	}
-	// the last plan error, and what follows it (its headers)
 	queue := output[ms[len(ms)-1][0]:]
 	if m := resumeRe.FindStringSubmatch(queue); m != nil {
 		t, err := time.ParseInLocation("2006-01-02 15:04:05", strings.Replace(m[1], "T", " ", 1), chinaZone)
@@ -97,14 +95,12 @@ func newFrom(before, after string) string {
 	return after
 }
 
-// planSuspended: are wake-ups suspended by an exhausted plan?
 func (z *ZCode) planSuspended() bool {
 	z.lmu.Lock()
 	defer z.lmu.Unlock()
 	return time.Now().Before(z.planUntil)
 }
 
-// OnPlanExhausted: plugs in the callback called on a Z.ai 429.
 func (z *ZCode) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	z.lmu.Lock()
 	z.onPlan = fn

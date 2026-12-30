@@ -91,7 +91,6 @@ type sessionSetThoughtLevelParams struct {
 	PersistAsWorkspaceLastUsed bool   `json:"persistAsWorkspaceLastUsed"`
 }
 
-// engineMaker: start an engine (injected for tests).
 type engineMaker func(SentinelConfig) (EngineHold, error)
 
 type heldEngine struct {
@@ -113,7 +112,6 @@ func (mt *heldEngine) resolve(session, verdict string) {
 	}
 }
 
-// The holding lives on the ZCode tool.
 type holding struct {
 	mu       sync.Mutex
 	byFolder map[string]*heldEngine
@@ -121,8 +119,7 @@ type holding struct {
 	// offService: run a command outside the service group (a systemd scope; injected for
 	// tests, nil: never a detached relay).
 	offService func(cmd []string, unit string) []string
-	// scopes: the gestures on the scopes recorded on the conversations.
-	scopes machine.Scopes
+	scopes     machine.Scopes
 }
 
 // startHold: (re)put a conversation into its engine. Returns the engine, or an
@@ -236,7 +233,6 @@ func setLevel(m EngineHold, key, level string) error {
 	return err
 }
 
-// engineOf: the engine of the workspace, started and pushed if it does not exist yet.
 func (z *ZCode) engineOf(folder string) (*heldEngine, error) {
 	z.holding.mu.Lock()
 	defer z.holding.mu.Unlock()

@@ -101,7 +101,6 @@ export const TEXTS: Record<string, string> = {
   'abonnements.auto_pick_on_tip': 'Odea may pick this account automatically (unmeasured free tier).',
   'abonnements.auto_pick_off_tip': 'This account is not picked automatically while its quota is unmeasured. Click to allow it.',
   'abonnements.arb_auto': 'Auto',
-  'abonnements.arb_auto_api_tip': 'An API account is never picked automatically: name it at launch.',
   'abonnements.arb_manual': 'Manual',
   'abonnements.arb_suspended': 'Suspended',
   'abonnements.arb_aria': 'Arbitration mode of {account}',

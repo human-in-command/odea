@@ -22,7 +22,6 @@ export type DeckBlock = {
    choices?: NonNullable<import('./decks-choices-pure.ts').ChoiceHolder>['choices'],
    previous_verdict?: { status?: string | null, version?: number } | null,
    previous_content?: string,
-   open_proposals?: unknown[],
    modified_by?: unknown,
    beside?: boolean,
    attachment?: DeckAttachment | null,

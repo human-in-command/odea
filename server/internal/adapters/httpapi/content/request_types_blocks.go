@@ -47,14 +47,6 @@ type proposeBody struct {
 	Version     int     `json:"version" api:"required,min=1.0"`
 }
 
-type uiProposeBody struct {
-	Content *string `json:"content"`
-	Caption *string `json:"caption"`
-	Archive bool    `json:"archive" api:"default=false"`
-	Reason  *string `json:"reason"`
-	Version int     `json:"version" api:"required,min=1.0"`
-}
-
 type rejectBody struct {
 	_      struct{} `api:"nullable"`
 	Reason *string  `json:"reason"`

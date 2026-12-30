@@ -36,14 +36,10 @@ import (
 // (moved from `delivery`: nothing else read it).
 const PromptSource = "invite"
 
-// Adapter: contract.AdapterName.
 func (*ZCode) Adapter() string { return "zcode-boite" }
 
-// ValidSource: contract.ExtraSource — the welcome redone by the prompt
-// hook shim.
 func (*ZCode) ValidSource(source string) bool { return source == PromptSource }
 
-// IdentificationVariables: contract.IdentificationHints.
 func (*ZCode) IdentificationVariables() []string { return []string{"ZCODE_SESSION_ID"} }
 
 // ShellLink: contract.LinksShells — app-server sets ZCODE_SESSION_ID in each shell (#1641).
@@ -63,7 +59,6 @@ func IsZCode(argv []string) bool {
 	return false
 }
 
-// IsProcess: contract.ChecksProcess.
 func (*ZCode) IsProcess(argv []string) bool { return IsZCode(argv) }
 
 // watchCommand: the idle watch command of a ZCode session (local: without URL
@@ -171,8 +166,6 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	if !received {
 		before = append([]string{identity}, before...)
 	}
-	// the "Réveil" line of all tools (WakeupLines), and the permissions one if the
-	// mode is known.
 	var lines []string
 	mailbox := sig.Inbox
 	served := false
@@ -194,7 +187,6 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		var rl *local.DeliveryRefusal
 		switch {
 		case err == nil:
-			// Already served or just handed over: delivered.
 			served = true
 			lines = append(lines, a.WakeupLines(sig, sid, true, "")...)
 		case errors.As(err, &rl):
@@ -215,7 +207,7 @@ func (z *ZCode) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 	} else {
 		watchLineText = watchLine(a.BinaryPath(), sess, sid, mailbox)
 		if liveWatch {
-			watchLineText = "Idle watch: already running." // the command file, written again
+			watchLineText = "Idle watch: already running."
 		}
 	}
 	lines = append(lines, watchLineText)

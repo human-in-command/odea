@@ -19,7 +19,6 @@ import (
 	"time"
 )
 
-// captureStderr: what the log wrote during f (metricJournal goes there).
 func captureStderr(t *testing.T, f func()) string {
 	t.Helper()
 	old := os.Stderr
@@ -38,7 +37,6 @@ func captureStderr(t *testing.T, f func()) string {
 	return string(b)
 }
 
-// journalLines: the log lines, empty ones set aside.
 func journalLines(s string) []string {
 	var l []string
 	for _, x := range strings.Split(s, "\n") {
@@ -49,7 +47,6 @@ func journalLines(s string) []string {
 	return l
 }
 
-// errFakeRo: the exact error the fake driver returns to every query.
 var errFakeRo = errors.New("faux pilote : la lecture ro est refusée")
 
 // fakeDriverRo: a driver that fails every query — mode=ro failing (on Windows,
@@ -83,8 +80,6 @@ func refuseRo(t *testing.T) {
 	t.Cleanup(func() { openBase = old })
 }
 
-// readableBase: a ZCode database in order — a completed request, an assistant message,
-// a closed turn: enough to read a full measurement.
 func readableBase(t *testing.T) string {
 	t.Helper()
 	base := filepath.Join(t.TempDir(), "db.sqlite")
@@ -140,7 +135,7 @@ func TestReadMetricFailureLogged(t *testing.T) {
 		t.Fatalf("2 lignes attendues (mode=ro, repli), %d :\n%s", len(l), journal)
 	}
 	if !strings.Contains(l[0], "measure s: mode=ro read failed (") ||
-		!strings.Contains(l[0], "file://") { // the DSN used is said
+		!strings.Contains(l[0], "file://") {
 		t.Errorf("l'échec ro sans son erreur ni son DSN : %s", l[0])
 	}
 	if !strings.Contains(l[0], "unable to open database file") {

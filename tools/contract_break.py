@@ -40,6 +40,12 @@ STABLE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 SETTING = re.compile(r'"(ODEA_[A-Z0-9_]+)"')
 ADVICE = ("Keep the former name, type and optionality (add next to it instead), or mark the pull request "
           "breaking: `!` in its title and a `## Breaking` section (ADR 0002).")
+# Maintainer-approved false breaks (#1789), matched whole. Up to 1.3 the public proposal route documented a
+# second 201 shape, a human correction, that only its /ui/ twin could answer: nothing changes on the wire.
+# Delete once the last stable tag no longer documents it.
+_PROPOSAL_201 = "POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals response 201 "
+EXCEPTIONS = frozenset(f"{_PROPOSAL_201}{field}: field removed or renamed" for field in (
+    ".block", ".proposal.block_version", ".proposal.decided_by", ".proposal.diff", ".proposal.stale"))
 
 
 class Unreadable(Exception):
@@ -502,7 +508,7 @@ def is_breaking(title: str) -> bool:
     return parsed is not None and parsed.breaking
 
 
-def report(tag: str, new: list[str], accepted: list[str], allowed: bool) -> str:
+def report(tag: str, new: list[str], accepted: list[str], excepted: list[str], allowed: bool) -> str:
     lines = [f"## Public contract since {tag}", ""]
     if not new:
         lines.append("No new break.")
@@ -511,6 +517,8 @@ def report(tag: str, new: list[str], accepted: list[str], allowed: bool) -> str:
         lines += [""] + [f"- {b}" for b in new]
         if not allowed:
             lines += ["", ADVICE]
+    if excepted:
+        lines += ["", f"Accepted exceptions, listed in this check ({len(excepted)}):", ""] + [f"- {b}" for b in excepted]
     if accepted:
         lines += ["", f"Already on the base branch ({len(accepted)}):", ""] + [f"- {b}" for b in accepted]
     return "\n".join(lines) + "\n"
@@ -533,9 +541,10 @@ def main(argv: list[str] | None = None) -> int:
     except (Unreadable, ValueError, KeyError) as err:
         print(f"ERROR: the public contract could not be checked: {err}", file=sys.stderr)
         return 2
-    new = [b for b in found if b not in before]
+    excepted = [b for b in found if b in EXCEPTIONS and b not in before]
+    new = [b for b in found if b not in before and b not in EXCEPTIONS]
     allowed = any(is_breaking(t) for t in titles)
-    text = report(tag, new, [b for b in found if b in before], allowed)
+    text = report(tag, new, [b for b in found if b in before], excepted, allowed)
     print(text, end="")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:

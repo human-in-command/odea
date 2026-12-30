@@ -65,7 +65,6 @@ type modelSelectionOptions struct {
 	ReasoningLevel string `json:"reasoningLevel"`
 }
 
-// levelValues: the values of a list of levels ({value, label}).
 func levelValues(levels []reasoningLevelOption) []string {
 	var out []string
 	for _, n := range levels {
@@ -94,7 +93,6 @@ type reasoningFallback struct {
 	Reason    string
 }
 
-// effortRank orders known reasoning levels from least to most expensive.
 func effortRank(level string) (int, bool) {
 	switch strings.ToLower(strings.TrimSpace(level)) {
 	case "disabled", "none":
@@ -120,8 +118,6 @@ func isBinaryLevels(allowed []string) bool {
 	return len(allowed) == 2 && contains(allowed, "disabled") && contains(allowed, "enabled")
 }
 
-// lowestAllowedLevel returns the allowed level with the lowest known rank on the
-// ordered effort scale, or the first listed level when none has a known rank.
 func lowestAllowedLevel(allowed []string) string {
 	best := ""
 	bestRank := 0

@@ -41,7 +41,6 @@ func TestRealEngineFullChain(t *testing.T) {
 	}
 	defer c.Close()
 
-	// 1. the account push, BUILT.
 	p, err := BuildPush(builtin, defaultVault)
 	if err != nil {
 		t.Fatalf("construire la poussée : %v", err)
@@ -51,7 +50,6 @@ func TestRealEngineFullChain(t *testing.T) {
 	}
 	t.Logf("poussée acceptée (révision %s…)", p.Revision[:24])
 
-	// 2. a throwaway, bare session (the turn chooses its model, measured that way).
 	rawResp, err := c.Call(context.Background(), "session/create", sessionCreateParams{
 		Workspace: sessionWorkspace{WorkspaceKey: folder, WorkspacePath: folder}})
 	if err != nil {
@@ -66,7 +64,6 @@ func TestRealEngineFullChain(t *testing.T) {
 		t.Fatalf("s'abonner : %v", err)
 	}
 
-	// 3. a turn, and the end event captured by the protocol client.
 	events := c.Events()
 	if _, err := c.Call(context.Background(), "session/send", sessionSendParams{
 		SessionID: sess, Content: "Réponds juste : REEL"}); err != nil {
@@ -170,7 +167,6 @@ func TestRealEngineResumeOnOpenSession(t *testing.T) {
 		SessionID: sess, DeliveryKind: "desktop-continuous"}); err != nil {
 		t.Fatalf("s'abonner : %v", err)
 	}
-	// THE MEASUREMENT: resume the open session, in the same engine.
 	if _, err := c.Call(context.Background(), "session/resume", sessionIDParams{SessionID: sess}); err != nil {
 		t.Logf("MESURE : resume sur ouverte REFUSÉ (%v) — la reprise doit éviter le resume sur le même moteur", err)
 		return

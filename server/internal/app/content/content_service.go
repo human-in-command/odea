@@ -43,7 +43,6 @@ type Stores struct {
 	BlockPanels        contentports.BlockPanelRepository
 	PanelClaims        contentports.PanelClaimRepository
 	BlockArchives      contentports.BlockArchiveRepository
-	BlockCorrections   contentports.BlockCorrectionRepository
 	ProposalAccepts    contentports.ProposalAcceptRepository
 	BlockEditReads     contentports.BlockEditReadRepository
 	BlockEditWrites    contentports.BlockEditWriteRepository

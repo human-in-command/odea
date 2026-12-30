@@ -53,26 +53,24 @@ var (
 	ReSession = regexp.MustCompile(`^sess_[A-Za-z0-9._-]+$`)
 )
 
-// Metric: what the database says about a session (absent fields: unknown).
 type Metric struct {
 	Model          string
 	Context        int64
 	WithContext    bool
 	InTurn, WithTr bool
-	At             string // when the value was taken (ISO)
-	Reasoning      string // the reasoning level of the same turn (`variant`)
+	At             string
+	Reasoning      string
 	Activity       contract.Activity
 	WithActivity   bool
-	Tokens         *contract.Tokens // nil, no request
+	Tokens         *contract.Tokens
 }
 
 type datedMetric struct {
 	when    time.Time
 	m       *Metric
-	failure string // the reason of the last read failure ("": read)
+	failure string
 }
 
-// ZCode: the adapter.
 type ZCode struct {
 	contract.TurnReporter
 
@@ -90,10 +88,8 @@ type ZCode struct {
 	mu             sync.Mutex
 	metrics        map[string]datedMetric
 	allowedGlobals []string
-	// checked: the project's tick box in Odea (approval.go); nil: nothing is approved.
-	checked func(repo string) bool
-	// the sessions the connector serves, by key
-	deliveries deliveries.Deliveries
+	checked        func(repo string) bool
+	deliveries     deliveries.Deliveries
 
 	// The conversations spawned by the connector, by job (lmu), and what touches the
 	// system (replaceable by tests).
@@ -107,14 +103,12 @@ type ZCode struct {
 	// replace it).
 	gitRoot func(string) string
 
-	// holding: the live engines.
 	holding holding
 
 	// planUntil: exhausted GLM plan, wake-ups suspended until then (lmu; common to the
 	// account, hence to all conversations).
 	planUntil time.Time
-	// onPlan: immediately reports a 429 / exhausted plan to the server.
-	onPlan func(provider, window string, resumed time.Time, detail string)
+	onPlan    func(provider, window string, resumed time.Time, detail string)
 
 	location func() *time.Location
 
@@ -160,7 +154,7 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *ZCo
 			offService: machine.OutsideService,
 			scopes:     machine.SystemScopes()}}
 	z.loadLaunched()
-	z.loadPlan() // the suspension survives a restart
+	z.loadPlan()
 	return z
 }
 
@@ -198,14 +192,12 @@ func (*ZCode) WelcomeCap() (int, int) { return 24000, MaxHookOutput }
 // (`internal/providers`) without it importing the ZCode adapter.
 func (*ZCode) CredentialsPath() string { return Credentials }
 
-// Delivery attributes taken from the relay.
 const (
 	Listening   = false
 	AckOnInput  = true
 	ReplyFooter = true
 )
 
-// WhyNot: what ZCode cannot do, and why.
 func (*ZCode) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/session.compact.trigger": "session/compact only exists in app-server, for sessions of its " +
@@ -214,7 +206,6 @@ func (*ZCode) WhyNot() map[string]string {
 	}
 }
 
-// AllMeans: the `@implementation` of each capability.
 func (*ZCode) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/session.wake.push":    {Via: "ZCode mailbox (~/.zcode/mailbox/<session>/unread)", Reliability: contract.Observed},
@@ -234,7 +225,6 @@ func (*ZCode) AllMeans() map[string]contract.Means {
 	}
 }
 
-// Detail: `precision_livrer` (an open delivery only).
 func (z *ZCode) Detail(id string, ctx any) string {
 	s, _ := ctx.(*contract.LocalSession)
 	if id != "odea/session.wake.push" || s == nil {
@@ -245,8 +235,6 @@ func (z *ZCode) Detail(id string, ctx any) string {
 	}
 	return ""
 }
-
-// -- detection ---------------------------------------------------------------------
 
 // Binary: the configuration, otherwise `zcode` in the PATH or at the known locations, otherwise the ZCode app
 // at its known locations (on Windows, the desktop installation puts no CLI in the
@@ -278,7 +266,6 @@ func executable(p, goos string) bool {
 	return st.Mode()&0o111 != 0
 }
 
-// windowsExecutable: a name Windows executes (.exe, .cmd, .bat, .com).
 func windowsExecutable(p string) bool {
 	switch strings.ToLower(filepath.Ext(p)) {
 	case ".exe", ".cmd", ".bat", ".com":
@@ -304,7 +291,6 @@ func appCandidates(goos, localAppData string) []string {
 	return nil
 }
 
-// firstPresent: the first path that is a file ("": none).
 func firstPresent(paths []string) string {
 	for _, p := range paths {
 		if machine.IsRegularFile(p) {
@@ -368,7 +354,6 @@ func (z *ZCode) versionCLI(b string) string {
 	return ""
 }
 
-// LocalSession: the session in ZCode's database (`session_key` = sess_…).
 func (z *ZCode) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	key := ""
 	if v := ref.SessionKey; v != "" {
@@ -408,7 +393,6 @@ func (z *ZCode) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *
 	return s, nil
 }
 
-// Version: that of the session, otherwise that of the installation.
 func (z *ZCode) Version(s *contract.LocalSession) string {
 	if s != nil && s.Version != "" {
 		return s.Version
@@ -438,8 +422,6 @@ func (z *ZCode) DeadAfterS() float64 {
 	return f * 60
 }
 
-// -- session scope -------------------------------------------------------------------
-
 // DeliverCondition follows `condition_livrer`.
 func (z *ZCode) DeliverCondition(s *contract.LocalSession) string {
 	if liv, ok := z.deliveries.De(s).(*zcodeDelivery); ok && liv != nil {
@@ -467,7 +449,6 @@ func (z *ZCode) metric(s *contract.LocalSession) (*Metric, string) {
 	return md.m, md.failure
 }
 
-// Forget: the measurements of sessions no longer followed.
 func (z *ZCode) Forget(keptList map[string]bool) {
 	z.mu.Lock()
 	defer z.mu.Unlock()
@@ -507,7 +488,6 @@ func (z *ZCode) ReadModel(s *contract.LocalSession) (string, error) {
 }
 func (z *ZCode) ReadModelCondition(*contract.LocalSession) string { return z.baseCondition() }
 
-// ReadReasoning: contract.ReadsReasoning.
 func (z *ZCode) ReadReasoning(s *contract.LocalSession) string {
 	m, _ := z.metric(s)
 	return m.Reasoning
@@ -519,5 +499,4 @@ func (z *ZCode) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 }
 func (z *ZCode) ReadTurnStateCondition(*contract.LocalSession) string { return z.baseCondition() }
 
-// ExecutableName: contract.ExecutableName.
 func (z *ZCode) ExecutableName() string { return "zcode" }

@@ -65,7 +65,7 @@ func TestZCodeRepairRemovesLegacyAndDuplicates(t *testing.T) {
 		          {"hooks":[{"type":"command","command":"autre-hook","enabled":true}]},
 		          {"hooks":[{"type":"command","command":"`+old+` shim zcode stop","enabled":true}]}]}}}`)
 		backups := t.TempDir()
-		for i := 0; i < 2; i++ { // repairing twice stays stable
+		for i := 0; i < 2; i++ {
 			if _, err := ZCodeFile(dir).InstallHooks(ZCodeHooks("/home/alice/.odea/bin/odea"), backups); err != nil {
 				t.Fatal(err)
 			}

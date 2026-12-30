@@ -31,7 +31,6 @@ func NewTestContentService(tx ports.TxManager, repo *postgres.ContentRepo, objec
 			BlockPanels:        repo,
 			PanelClaims:        repo,
 			BlockArchives:      repo,
-			BlockCorrections:   repo,
 			ProposalAccepts:    repo,
 			BlockEditReads:     repo,
 			BlockEditWrites:    repo,

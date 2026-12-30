@@ -153,11 +153,3 @@ type blockVersionsResponse = apiv3.BlockVersionsResponse
 type blockCreatedResponse = apiv3.BlockCreatedResponse
 
 type blockChangedResponse = apiv3.BlockChangedResponse
-
-// blockCorrectedResponse is a human correction of a block: the accepted
-// proposal that records it, the block, and who was woken ([] when nobody).
-type blockCorrectedResponse struct {
-	Block    BlockResponse          `json:"block"`
-	Proposal proposalDetailResponse `json:"proposal"`
-	Woken    []string               `json:"woken"`
-}

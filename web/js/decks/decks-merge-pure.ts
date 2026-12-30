@@ -17,9 +17,9 @@ export type RemarkSource = { id?: number, block?: number | null, block_id?: numb
 
 export type ConflictRefusal = { status?: number, body?: { error?: string, block?: DeckBlock | null } | null } | null | undefined;
 
-// Single-block endpoints omit previous_verdict/open_proposals and send empty remarks;
+// Single-block endpoints omit previous_verdict and send empty remarks;
 // preserve known values unless incoming carries non-empty replacements.
-export function mergeBlockUpdate(known: DeckBlock | null | undefined, incoming: DeckBlock | null | undefined, { preserveProposals = false }: { preserveProposals?: boolean } = {}): DeckBlock | null | undefined {
+export function mergeBlockUpdate(known: DeckBlock | null | undefined, incoming: DeckBlock | null | undefined): DeckBlock | null | undefined {
   if (!incoming) return known;
   if (!known || known.id !== incoming.id) return incoming;
   const incomingRemarks = Array.isArray(incoming.remarks) ? incoming.remarks : [];
@@ -31,17 +31,12 @@ export function mergeBlockUpdate(known: DeckBlock | null | undefined, incoming: 
   }
   if (!merged.correction && known.correction && known.content === merged.content && known.caption === merged.caption) merged.correction = known.correction;
   if (known.favorite) merged.favorite = true;
-  if (preserveProposals) {
-    const incomingProps = Array.isArray(incoming.open_proposals) ? incoming.open_proposals : [];
-    const knownProps = Array.isArray(known.open_proposals) ? known.open_proposals : [];
-    if (!incomingProps.length && knownProps.length) merged.open_proposals = knownProps;
-  }
   return merged;
 }
 
 
 export function mergeBlockRemark(known: DeckBlock | null | undefined, incomingBlock: DeckBlock | null | undefined, remark: BlockRemark | null | undefined): DeckBlock | null | undefined {
-  const base = incomingBlock ? mergeBlockUpdate(known, incomingBlock, { preserveProposals: true }) : known;
+  const base = incomingBlock ? mergeBlockUpdate(known, incomingBlock) : known;
   if (!base) return incomingBlock || null;
   if (!remark) return base;
   const rs: BlockRemark[] = Array.isArray(base.remarks) ? base.remarks : [];
