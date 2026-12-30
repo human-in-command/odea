@@ -1,6 +1,7 @@
 
 import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { stamp } from '../shell/state.ts';
+import { loadBrowsers } from './admin-browsers.ts';
 import { codeChangeState, loginLine, profileBody, profileChangeState } from './logins-pure.ts';
 import type { ProfileFields, ProfileForm } from './logins-pure.ts';
 import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.ts';
@@ -15,15 +16,18 @@ export async function loadLogins(opts?: ReadOptions) {
   const view = $('#view-connexions');
   let profile = $('.cx-profil', view);
   let means = $('.cx-moyens', view);
+  let browsers = $('.cx-navigateurs', view);
   let el = $('.cx-journal-zone', view);
-  if (!profile || !means || !el) {
+  if (!profile || !means || !browsers || !el) {
     clear(view);
     profile = view.appendChild(h('div', { class: 'cx-profil' }));
     means = view.appendChild(h('div', { class: 'cx-moyens' }));
+    browsers = view.appendChild(h('div', { class: 'cx-navigateurs' }));
     el = view.appendChild(h('div', { class: 'cx-journal-zone' }));
   }
   if (!opts || !profile.childNodes.length) loadProfile(profile);
   if (!opts || !means.childNodes.length) loadMeans(means);
+  if (!opts || !browsers.childNodes.length) loadBrowsers(browsers);
   let data;
   try {
     data = await api('GET', '/api/v3/ui/logins?limit=200', undefined, opts);
@@ -123,7 +127,10 @@ async function loadMeans(zone: HTMLElement, notice?: string) {
   // No-DB fallback {kind: 'code'} lacks created_at: keep cast as factor view.
   const factors = ((d.items || []) as import('./passkeys-pure.ts').PasskeyFactor[]);
   const passkeys = factors.filter((f) => f.kind === 'passkey').length;
-  const changed = () => loadMeans(zone, tp('admin.code_changed'));
+  const changed = () => {
+    loadMeans(zone, tp('admin.code_changed'));
+    loadBrowsers($('.cx-navigateurs', $('#view-connexions')));
+  };
   const lines = factors.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
   const knows = d.passkeys_available && window.PublicKeyCredential && navigator.credentials;
   clear(zone).appendChild(h('div', { class: 'card cx-means-card' },

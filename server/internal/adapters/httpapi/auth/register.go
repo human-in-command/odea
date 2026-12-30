@@ -55,6 +55,9 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("POST /api/v3/ui/login", h.handleUILogin)
 	mux.HandleFunc("POST /api/v3/ui/account/code", h.handleUIChangeCode)
 	mux.HandleFunc("PATCH /api/v3/ui/account", h.handleUIUpdateAccount)
+	mux.HandleFunc("GET /api/v3/ui/account/browsers", h.handleUIListBrowsers)
+	mux.HandleFunc("DELETE /api/v3/ui/account/browsers/{browser_id}", h.handleUISignOutBrowser)
+	mux.HandleFunc("POST /api/v3/ui/account/browsers/sign-out-others", h.handleUISignOutOtherBrowsers)
 
 	// Caller identity
 	mux.HandleFunc("GET /api/v3/me", h.handleGetMe)
