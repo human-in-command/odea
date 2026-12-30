@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { documentSign } from '../../../web/js/documents/documents-names-pure.ts';
 import { classifyCard, indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-thread-pure.ts';
@@ -12,6 +12,8 @@ const lineStatus = (line) => threadLineDocumentStatus(delivered, indexThreadDocu
 const reader = (state, extra = {}) => ({ state, remaining: 0, unread: false, answered: false, ...extra });
 const sent = reader('answered', { answered: true });
 const sentThenFiled = reader('filed', { answered: true });
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a deck answered then filed stays "sent"; filed without answering never does', () => {
   setAppLanguage('en');

@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
@@ -179,6 +179,8 @@ async function withDeck(refuse, use, doc = {}) {
     restore();
   }
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a confirmed "Send my answers" closes the deck once; a refused one keeps it open, with its error', async () => {
   await withDeck(200, async ({ actions, counts, lineState, posts, state }) => {

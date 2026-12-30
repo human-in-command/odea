@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramRanks, followVerdicts, recommendedCounts, rowText, tableGroups, tableSegments } from '../../../web/js/decks/decks-table-pure.ts';
 import { PREVIEW_MAX, textPreview } from '../../../web/js/decks/decks-pure.ts';
@@ -9,6 +9,8 @@ const OTHER = [{ key: 'yes', label: 'Yes' }, { key: 'no', label: 'No' }];
 const panel = (id, choices = SORT, more = {}) => ({ id, type: 'text', content: `## Item ${id}\nWhy ${id}`, choices,
   status: choices.length ? 'to_review' : null, version: 1, recommended: 1, ...more });
 const ids = (groups) => [...groups.keys()];
+
+afterEach(() => setAppLanguage('fr'));
 
 test('three panels in a row with the same choices are one table, two are not', () => {
   assert.deepEqual(ids(tableGroups([panel(1), panel(2), panel(3)])), [1, 2, 3]);

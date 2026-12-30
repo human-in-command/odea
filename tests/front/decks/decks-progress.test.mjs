@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
@@ -6,6 +6,8 @@ const P = await import(fileURLToPath(new URL('../../../web/js/decks/decks-progre
 const R = await import(fileURLToPath(new URL('../../../web/js/decks/decks-review-pure.ts', import.meta.url)));
 const F = await import(fileURLToPath(new URL('../../../web/js/core/formats-pure.ts', import.meta.url)));
 const I18N = await import(fileURLToPath(new URL('../../../web/js/i18n/i18n-pure.ts', import.meta.url)));
+
+afterEach(() => I18N.setAppLanguage('fr'));
 
 test('isInPreparation relies strictly on server reader state', () => {
   assert.equal(P.isInPreparation({ reader: { state: 'in_preparation' } }), true);

@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
@@ -272,6 +272,8 @@ function installFakeDom() {
     }
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('"Your answers": the choice made, else a remark, else empty; a panel without choices is left out', () => {
   setAppLanguage('en');

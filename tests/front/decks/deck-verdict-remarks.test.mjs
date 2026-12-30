@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
@@ -332,6 +332,8 @@ function installFakeDom(fetchHandler) {
     }
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('mergeBlockUpdate preserves saved remarks, previous_verdict, and open_proposals on status update', () => {
   const existingRemark = { id: 101, body: 'Tighten the crop on the left', author: { agent_type: 'human' } };
