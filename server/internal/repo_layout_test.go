@@ -1,6 +1,4 @@
-// Repository layout guardrails shared by the human-in-command/* projects: a closed
-// allowlist of root entries and a check that every relative Markdown link resolves
-// to a file on disk.
+// Repository layout guardrails shared by the human-in-command/* projects.
 package internal_test
 
 import (
@@ -10,8 +8,6 @@ import (
 	"testing"
 )
 
-// localRootArtifacts are gitignored or machine-local entries that may sit at the
-// root of a checkout without belonging to the repository layout.
 var localRootArtifacts = map[string]bool{
 	".git": true, ".worktrees": true, ".claude": true, "AGENT.local.md": true,
 	"go.work.sum": true, ".env": true, ".DS_Store": true,
@@ -29,7 +25,6 @@ var rootDirAllowlist = map[string]bool{
 	"tests": true, "tools": true, "web": true,
 }
 
-// whereToPut names the destination directory a stray root entry likely belongs to.
 func whereToPut(name string) string {
 	switch {
 	case strings.HasSuffix(name, ".md"):
@@ -70,8 +65,6 @@ func TestRepositoryRootAllowlist(t *testing.T) {
 	}
 }
 
-// markdownLinkTargets extracts the relative link targets of a Markdown source,
-// skipping fenced code blocks.
 func markdownLinkTargets(src string) []string {
 	var targets []string
 	inCode := false
@@ -89,8 +82,6 @@ func markdownLinkTargets(src string) []string {
 	return targets
 }
 
-// inlineLinkTargets extracts the "(target)" part of every "[text](target)" of a
-// single line that is not a code span.
 func inlineLinkTargets(line string) []string {
 	var targets []string
 	for {
@@ -120,7 +111,6 @@ func isRelativeLinkTarget(target string) bool {
 		!strings.HasPrefix(target, "#")
 }
 
-// markdownFilesForLayoutCheck lists the Markdown files whose links are guarded.
 func markdownFilesForLayoutCheck(t *testing.T, root string) []string {
 	t.Helper()
 	files := []string{

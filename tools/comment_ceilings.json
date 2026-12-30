@@ -51,7 +51,7 @@
   "server/cmd/odea-migrate": 137,
   "server/cmd/odea-server": 68,
   "server/cmd/odea-webcontract": 5,
-  "server/internal": 86,
+  "server/internal": 74,
   "server/internal/adapters/httpapi": 240,
   "server/internal/adapters/httpapi/auth": 263,
   "server/internal/adapters/httpapi/content": 886,
