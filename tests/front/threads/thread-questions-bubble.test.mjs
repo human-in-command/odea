@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from '../for-you/for-you-fake-dom.mjs';
+import { inResumption } from '../../../web/js/core/core.ts';
 
 globalThis.addEventListener ??= () => {};
 
@@ -15,6 +16,11 @@ function fakeServer(routes) {
     const [status, body] = answer;
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   };
+}
+
+async function healthyOnly(path) {
+  if (String(path).split('?')[0] !== '/api/v3/health') throw new TypeError('network');
+  return new Response('{"status":"ok"}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
 const question = { request_id: 41, thread_id: 3, thread_subject: 'S', author_handle: 'a@host', content: 'Ok?',
@@ -40,9 +46,17 @@ function setup() {
     return false;
   };
   const flush = () => { while (frames.length) frames.shift()(); };
+  const prevFetch = globalThis.fetch;
   const restore = async () => {
     await new Promise((resolve) => setTimeout(resolve, 120));
+    // A reconnection loop started by a failed call polls /api/v3/health: answer it healthy
+    // so the loop ends here, instead of polling a fake server of another file.
+    globalThis.fetch = healthyOnly;
+    for (let i = 0; i < 80 && inResumption(); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    const ended = !inResumption();
+    globalThis.fetch = prevFetch;
     base.restore();
+    assert.equal(ended, true, 'the reconnection loop has ended');
   };
   return { dom, events, flush, restore };
 }
