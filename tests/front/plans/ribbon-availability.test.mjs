@@ -336,6 +336,7 @@ test('noMeterRestLine: the refused card shows its next try, else "Available", ne
 });
 
 test('the #910 keys read in FR and EN, the old group texts are gone', () => {
+  setAppLanguage('fr');
   for (const k of ['forfaits.group_avail_one', 'forfaits.group_avail_many',
     'forfaits.refusing_retry', 'abonnements.no_meter_available']) {
     assert.ok(DICT.fr[k], `missing FR key: ${k}`);
