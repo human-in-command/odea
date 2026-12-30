@@ -40,6 +40,12 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 		}
 		return g.attachment(dlArgs, nil)
 	}
+	if target == "share" {
+		return g.shareFile(a, rest)
+	}
+	if a.Has("to_thread") {
+		return Output{}, usage("--to-thread is only valid with share", "odea file share <source-thread> <n> --to-thread <thread>")
+	}
 	act := ""
 	switch target {
 	case "archive", "archiver":
@@ -47,7 +53,7 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 	case "restore", "restaurer":
 		act = "restore"
 	default:
-		return Output{}, usage("unknown file action "+target, "odea file <thread> <n> [--to <path>] | odea file archive|restore <thread> <n>")
+		return Output{}, usage("unknown file action "+target, "odea file <thread> <n> [--to <path>] | odea file archive|restore <thread> <n> | odea file share <source-thread> <n> --to-thread <thread>")
 	}
 	if a.Bool("force") {
 		return Output{}, usage("--force is only valid when downloading a file", "odea file "+act+" <thread> <n>")

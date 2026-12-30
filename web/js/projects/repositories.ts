@@ -90,7 +90,6 @@ export async function loadRepositories(opts?: import('../core/core-pure.ts').Rea
   let machines;
   let spacesRes;
   try {
-    // Show presences without approval checkboxes if machines fail to load.
     [directory, machines, spacesRes] = await Promise.all([
       ((api('GET', '/api/v3/ui/projects', undefined, opts)) as Promise<Reply<'GET /api/v3/ui/projects'>>),
       api('GET', '/api/v3/machines', undefined, opts).catch(() => null),
@@ -310,7 +309,6 @@ function render() {
   clear(root);
 
   const items = (overview && overview.items) || [];
-  // The Work / Personal filter applies on the server: items and summary come filtered.
   const scoped = items;
   const summary: Partial<import('../../../tests/front/types/api.generated.js').Apiv3ProjectListSummary> = (overview && overview.summary) || {};
   const counts = filterCounts(scoped);

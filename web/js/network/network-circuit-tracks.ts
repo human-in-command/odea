@@ -177,7 +177,6 @@ export const circuitGround = (V: TrackVendor, island: { x: number; z: number; R:
   flatUnlit(V, groundRing(island, island.R, 0.4, (island.R - 1.6) / island.R, 160), new V.THREE.Color(color), light ? 0.75 : 0.6, -1),
 ];
 
-// Returns the color of a project, without any agent shade.
 export function projectTints(g: TrackGraph, V: TrackVendor): (repo: string) => TrackColor {
   const P = paletteScene(), slots = !P.clair ? null : SLOT_COLORS_LIGHT;
   const sessions = new Map(slots ? [...g.aviz.values()].map((v) => [repoG5(v.n), v.n.sess]) : []);

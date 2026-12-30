@@ -1,4 +1,3 @@
-// Spawning, ending and listing sessions.
 package claude
 
 import (
@@ -121,7 +120,6 @@ func LaunchEnv(base []string, extra map[string]string, role string) []string {
 	return machine.LaunchEnv(base, discardedEnv, extra, role)
 }
 
-// ReadBgJob follows `lire_job_bg`.
 func ReadBgJob(output string) string {
 	if m := bgJobRe.FindStringSubmatch(output); m != nil {
 		return m[1]
@@ -136,7 +134,6 @@ func binaryCondition(i *contract.Installation) string {
 	return ""
 }
 
-// ErrorName: the `type(e).__name__` of a process start error.
 func ErrorName(err error) string {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
@@ -193,7 +190,6 @@ func execute(cmd []string, folder string, env []string, timeout time.Duration) (
 	return code, out.String(), errb.String(), nil
 }
 
-// runCLI: executer, or its simulation (tests).
 func (c *Claude) runCLI(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error) {
 	if c.runCmd != nil {
 		return c.runCmd(cmd, folder, env, timeout)

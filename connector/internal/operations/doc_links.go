@@ -165,7 +165,7 @@ func (g *Operations) docDetach(_ A, rest []string) (Output, error) {
 	return Output{Text: line, Raw: raw}, nil
 }
 
-// -- doc archive|restore|pin|unpin --
+// -- doc archive|restore|pin|unpin|confirm --
 
 func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) {
@@ -212,6 +212,7 @@ func (g *Operations) docStateAction(act string, rest []string) (Output, error) {
 		"restore": "restored",
 		"pin":     "pinned",
 		"unpin":   "unpinned",
+		"confirm": "confirmed still valid",
 	}[act]
 	title := OneLine(r.Title, 100)
 	if title != "" {

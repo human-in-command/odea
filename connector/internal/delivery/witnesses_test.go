@@ -151,7 +151,6 @@ func TestOutageAndCursorWitnesses(t *testing.T) {
 	}
 }
 
-// fakeMachine: the ancestry of the hook shim (999 → 4242 → …).
 type fakeMachine struct {
 	contract.Machine
 	parents map[int]int

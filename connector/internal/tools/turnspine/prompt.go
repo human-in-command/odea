@@ -15,7 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MaxPrompt: the prompt size limit per OS (bytes, or runes on Windows).
 func MaxPrompt(goos string) int {
 	if goos == "windows" {
 		return 20_000
@@ -23,7 +22,6 @@ func MaxPrompt(goos string) int {
 	return 120_000
 }
 
-// PromptSize: the size of text in the prompt unit of goos.
 func PromptSize(text, goos string) int {
 	if goos == "windows" {
 		return utf8.RuneCountInString(text)
@@ -31,7 +29,6 @@ func PromptSize(text, goos string) int {
 	return len(text)
 }
 
-// PromptUnit: the name of the prompt unit of goos.
 func PromptUnit(goos string) string {
 	if goos == "windows" {
 		return "car."
@@ -52,7 +49,6 @@ func CleanPrompt(text string) string {
 	return t
 }
 
-// ResendBrief: the pointer left when a brief is truncated.
 func ResendBrief(thread, briefMsg int64) string {
 	switch {
 	case thread > 0 && briefMsg > 0:
@@ -63,7 +59,6 @@ func ResendBrief(thread, briefMsg int64) string {
 	return "[… brief truncated: odea threads, then odea read <thread>]"
 }
 
-// JoinPrompt: the welcome sheet above the instruction, when there is one.
 func JoinPrompt(welcome, instruction string) string {
 	if welcome == "" {
 		return instruction
@@ -82,7 +77,6 @@ func isLaunchCommandFallback(instruction string) bool {
 	return strings.HasSuffix(strings.TrimSpace(instruction), apiv3.LaunchCommandFallbackNotice)
 }
 
-// FirstPrompt (pure): fits welcome + instruction within the OS prompt limit.
 func FirstPrompt(welcome string, short func() string, instruction, resend, goos string) (string, string) {
 	max := MaxPrompt(goos)
 	prompt := JoinPrompt(welcome, instruction)
@@ -120,7 +114,6 @@ func FirstPrompt(welcome string, short func() string, instruction, resend, goos 
 	return JoinPrompt(welcome, start+end), note
 }
 
-// JoinWelcome: the identity line above the sheet.
 func JoinWelcome(ident, sheet string) string {
 	if ident == "" {
 		return sheet
@@ -128,18 +121,15 @@ func JoinWelcome(ident, sheet string) string {
 	return ident + "\n" + sheet
 }
 
-// BatchHeader: the line a turn's prompt starts with.
 func BatchHeader(name string) string {
 	return fmt.Sprintf("Odea — message(s) for this conversation; your odea commands "+
 		"already target it (ODEA_SESSION_ID), otherwise: odea -s %s <command>.", name)
 }
 
-// BatchBudget: the room left for the messages once the header is counted.
 func BatchBudget(goos string) int {
 	return MaxPrompt(goos) - PromptSize(BatchHeader(strings.Repeat("0", 20))+"\n\n", goos)
 }
 
-// BatchThatFits (pure): prefix of `file` that fits within `budget`, plus the rest.
 func BatchThatFits(file []Entry, budget int, goos string) (batch, rest []Entry, note string) {
 	if len(file) == 0 {
 		return nil, nil, ""
@@ -173,7 +163,6 @@ func BatchThatFits(file []Entry, budget int, goos string) (batch, rest []Entry, 
 	return append([]Entry(nil), batch...), append([]Entry(nil), rest...), note
 }
 
-// OrNotice: the label of an entry without id in a truncation note.
 func OrNotice(id string) string {
 	if id == "" {
 		return "(avis)"
@@ -181,7 +170,6 @@ func OrNotice(id string) string {
 	return id
 }
 
-// CutMessage: one entry cut to the budget, with a pointer to read the rest.
 func CutMessage(e Entry, budget int, goos string) Entry {
 	total := len([]rune(e.Text))
 	mark := func(n int) string {
@@ -198,7 +186,6 @@ func CutMessage(e Entry, budget int, goos string) Entry {
 	return Entry{ID: e.ID, Thread: e.Thread, Text: start + mark(len([]rune(start)))}
 }
 
-// StartThatHolds: the longest prefix of text that fits in n prompt units.
 func StartThatHolds(text string, n int, goos string) string {
 	if n <= 0 {
 		return ""

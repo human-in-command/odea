@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Record: one conversation of a turn-based adapter.
 type Record struct {
 	Key                   string                  `json:"key"`
 	Job                   string                  `json:"job"`
@@ -58,7 +57,6 @@ func NewRecord(key, job, folder, repository, role, model string) Record {
 	}
 }
 
-// SignalFirstDone: closes FirstDone once (the caller must hold the lock).
 func (r *Record) SignalFirstDone() {
 	if r == nil || r.FirstDone == nil || r.firstSignaled {
 		return
@@ -332,5 +330,4 @@ func (r *Record) SetSpineLastTool(v string) {
 	r.LastTool = v
 }
 
-// NowISO: the timestamp format of the persisted turn times.
 func NowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }

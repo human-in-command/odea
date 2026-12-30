@@ -130,7 +130,6 @@ export function activateNode(n: SceneNode | null | undefined, double: boolean, e
   if (finger && ev) { showTipNode(n, true); placeTip(ev.clientX, ev.clientY); }
 }
 
-// Clicking a link resolves to its thread node.
 export function screenTarget(cx: number, cy: number, finger: boolean): SceneNode | null {
   if (!graph.G || !graph.V || !graph.host) return null;
   const rested = finger ? null : restedOn(cx, cy);

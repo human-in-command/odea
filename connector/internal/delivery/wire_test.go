@@ -11,7 +11,6 @@ import (
 	"odea/connector/internal/v3fake"
 )
 
-// wireItem: a mailbox item, held against the server's type.
 func wireItem(raw json.RawMessage) json.RawMessage {
 	v3fake.Reply(nil, "POST /api/v3/connector/wait",
 		map[string]any{"sessions": []any{map[string]any{"session_id": 1, "items": []any{raw}}}})

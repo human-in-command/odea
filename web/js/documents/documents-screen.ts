@@ -11,7 +11,7 @@ import { loadViewDocsThread } from './documents-rail-store.ts';
 import { setAffordanceScroll } from './documents-remarks.ts';
 import { pinIcon } from '../attachments/attachments.ts';
 import { authorName } from '../messages/messages.ts';
-import { proposalsLabel, documentProposals, threadBannerState, threadReopenPath } from '../decks/decks-pure.ts';
+import { threadBannerState, threadReopenPath } from '../decks/decks-pure.ts';
 import {
   DOC_FILTERS, CONTENT_TYPES, docProgress, docRound, docPreviewAttachmentIds, docExcerpt,
   matchesContentType, isDraftDocument, isAgentNote, isReading,
@@ -465,10 +465,7 @@ function mountWorkLayer(docId: number) {
         const rec = recordOf(d);
         if (rec && rec.title) layer.titreDoc.textContent = String(rec.title);
         layer.racine.setAttribute('aria-label', tp('de.kind_of_thread', { nom: m.Noun }));
-        const np = documentProposals(d);
-        clear(layer.fin).append(...[
-          np ? h('span', { class: 'doc-sign prop', text: proposalsLabel(np), title: tp('de.props_tip') }) : null]
-          .filter((n: HTMLElement | null): n is HTMLElement => Boolean(n)));
+        clear(layer.fin);
       } });
   });
 }

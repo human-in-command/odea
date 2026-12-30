@@ -70,7 +70,6 @@ func WithKeyPrefix(prefix string) EphemeralStoreOption {
 	}
 }
 
-// WithClock injects a deterministic clock for timestamp defaults.
 func WithClock(clock ports.Clock) EphemeralStoreOption {
 	return func(s *EphemeralStore) {
 		if clock != nil {
@@ -96,7 +95,6 @@ var (
 	_ ports.ExpiryPurger   = (*EphemeralStore)(nil)
 )
 
-// NewEphemeralStore creates a Valkey-backed EphemeralStore.
 func NewEphemeralStore(client vk.Client, opts ...EphemeralStoreOption) *EphemeralStore {
 	s := &EphemeralStore{
 		client: client,
@@ -240,7 +238,6 @@ func (s *EphemeralStore) GetPresences(ctx context.Context, sessionIDs []int64) (
 	return result, nil
 }
 
-// DeletePresence removes the presence hash for sessionID.
 func (s *EphemeralStore) DeletePresence(ctx context.Context, sessionID int64) error {
 	if err := s.client.Do(ctx, s.client.B().Del().Key(s.presenceKey(sessionID)).Build()).Error(); err != nil {
 		return fmt.Errorf("valkey ephemeral: delete presence %d: %w", sessionID, err)
@@ -292,7 +289,6 @@ func (s *EphemeralStore) SetRateLimit(ctx context.Context, key string, state por
 	return nil
 }
 
-// DeleteRateLimit deletes any rate-limit state stored for key.
 func (s *EphemeralStore) DeleteRateLimit(ctx context.Context, key string) error {
 	if err := s.client.Do(ctx, s.client.B().Del().Key(s.rateLimitKey(key)).Build()).Error(); err != nil {
 		return fmt.Errorf("valkey ephemeral: delete rate limit %q: %w", key, err)
@@ -322,7 +318,6 @@ func (s *EphemeralStore) AllowRateLimit(ctx context.Context, key string, limit i
 	return vals[0] == 1, int(vals[1]), now.Add(time.Duration(vals[2]) * time.Millisecond), nil
 }
 
-// SetKV stores a short-lived byte value under key with millisecond TTL.
 func (s *EphemeralStore) SetKV(ctx context.Context, key string, value []byte, ttl time.Duration) error {
 	if ttl <= 0 {
 		return fmt.Errorf("valkey ephemeral: ttl must be positive: %w", domain.ErrInvalidInput)
@@ -334,7 +329,6 @@ func (s *EphemeralStore) SetKV(ctx context.Context, key string, value []byte, tt
 	return nil
 }
 
-// GetKV retrieves a byte value for key.
 func (s *EphemeralStore) GetKV(ctx context.Context, key string) ([]byte, bool, error) {
 	b, err := s.client.Do(ctx, s.client.B().Get().Key(s.kvKey(key)).Build()).AsBytes()
 	if vk.IsValkeyNil(err) {

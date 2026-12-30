@@ -44,7 +44,6 @@ import (
 // see a turn in flight like any other. A setting: tests shorten it.
 var adoptionTimeout = setting(90 * time.Second)
 
-// Settings of spawn and wake-up.
 const (
 	launchedFile        = "zcode-lancees.json"
 	enginesFile         = "zcode-moteurs.json" // the surviving detached engines
@@ -77,7 +76,6 @@ const (
 // resumePauses: the backoff before each resume — 15 s, 1 min, 5 min.
 var resumePauses = [maxResumeAttempts]time.Duration{failurePause, time.Minute, 5 * time.Minute}
 
-// resumePause: the backoff of the n-th resume (1..maxResumeAttempts).
 func resumePause(n int) time.Duration {
 	if n < 1 {
 		n = 1
@@ -88,7 +86,6 @@ func resumePause(n int) time.Duration {
 	return resumePauses[n-1]
 }
 
-// ZCode permission modes.
 var zcodeModes = []string{"build", "edit", "plan", "yolo"}
 
 // discardedEnv: what must not leak from the connector into an engine.
@@ -102,7 +99,6 @@ func (z *ZCode) journal(format string, a ...any) {
 	}
 }
 
-// launchedConversation: a conversation the connector spawned.
 type launchedConversation struct {
 	Job    string `json:"job"`
 	Key    string `json:"key,omitempty"`
@@ -112,9 +108,9 @@ type launchedConversation struct {
 	// the reasoning level requested at spawn ("": the engine default for the model).
 	Reasoning  string   `json:"reasoning,omitempty"`
 	Role       string   `json:"role,omitempty"`
-	Ongoing    []string `json:"ongoing,omitempty"` // the messages handed to the turn in progress
+	Ongoing    []string `json:"ongoing,omitempty"`
 	Turns      int      `json:"turns"`
-	Hold       bool     `json:"hold,omitempty"` // live engine
+	Hold       bool     `json:"hold,omitempty"`
 	Terminated bool     `json:"terminated,omitempty"`
 	LaunchedAt float64  `json:"launched_at"`
 	// the number of the spawn action, which the session carries in its declaration

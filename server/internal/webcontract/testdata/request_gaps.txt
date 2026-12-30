@@ -328,7 +328,6 @@ POST /api/v3/ui/threads/{thread_id}/messages | summary | hidden
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | emoji | hidden
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | remove | hidden
 POST /api/v3/ui/threads/{thread_id}/participants | reason | hidden
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept | (body) | unread | no
 POST /api/v3/ui/threads/{thread_id}/reject-join | reason | hidden
 POST /api/v3/ui/threads/{thread_id}/reject-join | target | hidden
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen | (body) | unread | no

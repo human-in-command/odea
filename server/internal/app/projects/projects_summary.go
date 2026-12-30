@@ -48,8 +48,6 @@ func presenceOnMachine(pres []domain.RepositoryPresence, machine string) bool {
 	return false
 }
 
-// summaryItem builds the summary row of one repository; ok is false when the
-// status or machine filter excluded it.
 func summaryItem(st summaryState, r domain.Repository, filterStatus, filterMachine string) (ProjectSummaryItem, bool) {
 	if filterStatus != "all" && r.Status != filterStatus {
 		return ProjectSummaryItem{}, false

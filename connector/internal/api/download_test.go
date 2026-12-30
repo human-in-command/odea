@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// Downloading an attachment, without a server (fake transport).
-
 type fakeFile struct {
 	statut  int
 	body    string

@@ -1,8 +1,5 @@
 package delivery
 
-// The "externe" mark in the header of the dropped text, when Odea serves it
-// (`message.external`); nothing otherwise.
-
 import (
 	"encoding/json"
 	"strings"

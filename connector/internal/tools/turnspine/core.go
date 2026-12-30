@@ -19,7 +19,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Core: the shared agent core, embedded by an adapter's Agent.
 type Core[C BaseConv] struct {
 	contract.TurnReporter
 
@@ -83,7 +82,6 @@ type Core[C BaseConv] struct {
 	AfterTurn   func(c C) // after every turn is folded in (no lock held)
 }
 
-// NewCore: a core with the maps and standard plumbing wired.
 func NewCore[C BaseConv](tool string, m contract.Machine, conf *config.ToolConfig, journal func(string)) Core[C] {
 	if conf == nil {
 		conf = &config.ToolConfig{}
@@ -149,17 +147,14 @@ func (c *Core[C]) SpineLaunchFile() func(argv []string, folder string, env []str
 	return c.LaunchFile
 }
 
-// SpineConvs: call with the lock held.
 func (c *Core[C]) SpineConvs() []C { return Convs(c.Convs) }
 
 func (c *Core[C]) SpineNowISO() string { return NowISO() }
 
-// SpineRenderFirst: the first turn readopted from disk.
 func (c *Core[C]) SpineRenderFirst(cv C, output, errs string, startedAt time.Time, _ string) {
 	RenderFirstTurn(c, cv, output, ErrProcessExited, errs, startedAt)
 }
 
-// SpineRenderReadopted: a later turn readopted from disk.
 func (c *Core[C]) SpineRenderReadopted(cv C, ev *Persisted, output, errs string, startedAt time.Time) {
 	RenderReadopted(c, cv, ev, output, errs, startedAt)
 }
@@ -179,7 +174,6 @@ func (c *Core[C]) SpineAfterFirst(cv C) {
 	}
 }
 
-// SpineAfterTurn: every turn's end — no lock held.
 func (c *Core[C]) SpineAfterTurn(cv C) {
 	if c.AfterTurn != nil {
 		c.AfterTurn(cv)
@@ -197,7 +191,6 @@ func (c *Core[C]) SpineSettling(cv C, ev *Persisted) {
 	}
 }
 
-// SpineWatch: the adapter's watcher, when it declared one.
 func (c *Core[C]) SpineWatch(cv C, ev *Persisted) {
 	c.Mu.Lock()
 	w := c.Watch
@@ -220,18 +213,14 @@ func (c *Core[C]) Deliveries() *deliveries.Deliveries { return &c.Queues }
 
 func (c *Core[C]) Pulse(key string) (bool, string, bool) { return Pulse(c, key) }
 
-// FitBatch: the shared prompt-size batching over the queue's entries.
 func (c *Core[C]) FitBatch(file []Entry) ([]Entry, []Entry, string) {
 	return BatchThatFits(file, BatchBudget(c.Goos), c.Goos)
 }
 
-// RunBatch: one batch as one turn (the shared skeleton).
 func (c *Core[C]) RunBatch(key string, batch []Entry) BatchResult { return RunBatch(c, key, batch) }
 
-// TurnsInFlight: contract.TurnsInFlight.
 func (c *Core[C]) TurnsInFlight() []string { return TurnsInFlight(c, c.Tool) }
 
-// ResumeTurns: contract.ResumesTurns.
 func (c *Core[C]) ResumeTurns() { ResumeTurns(c) }
 
 func (c *Core[C]) Load()       { Load(c) }

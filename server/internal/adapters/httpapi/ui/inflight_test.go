@@ -356,7 +356,7 @@ type inflightViewsRepo struct {
 	gate *inflightGate
 }
 
-func (r *inflightViewsRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (r *inflightViewsRepo) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	r.gate.hit()
 	return uiports.UIForYouData{}, nil
 }
@@ -371,7 +371,7 @@ func (r *inflightForYouHistoryRepo) ListForYouHistoryKeys(context.Context, int64
 	return nil, nil
 }
 
-func (r *inflightForYouHistoryRepo) ListForYouHistoryEntries(context.Context, int64, bool, int, time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
+func (r *inflightForYouHistoryRepo) ListForYouHistoryEntries(context.Context, int64, int, time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
 	return nil, nil
 }
 

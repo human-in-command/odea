@@ -108,7 +108,6 @@ type conversation struct {
 	ToAcknowledge []string `json:"to_acknowledge,omitempty"`
 }
 
-// Agent: the adapter.
 type Agent struct {
 	contract.TurnReporter
 
@@ -241,14 +240,12 @@ func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "1.5.0", Max: "1.99.99"}
 }
 
-// WireTrust: contract.TrustByConnector.
 func (a *Agent) WireTrust(judge func(folder string) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.trust = judge
 }
 
-// WireApproval: contract.RepositoryApproval.
 func (a *Agent) WireApproval(checked func(repo string) bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -279,7 +276,6 @@ func (a *Agent) approved(repo string) error {
 // not started yet when the session declares itself).
 func (a *Agent) AddFields(contract.Signal) contract.ToolFields { return contract.ToolFields{} }
 
-// WireDeclaration: contract.DeclaredByConnector.
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
 	a.mu.Lock()
 	a.declare = f
@@ -352,7 +348,6 @@ func (a *Agent) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *
 	return s, nil
 }
 
-// Version: that of the installation.
 func (a *Agent) Version(*contract.LocalSession) string {
 	if i, _ := a.DetectInstallation(); i != nil {
 		return i.Version
@@ -367,7 +362,6 @@ func (*Agent) Listening() bool   { return true }
 func (*Agent) AckOnInput() bool  { return true }
 func (*Agent) ReplyFooter() bool { return true }
 
-// AllMeans: contract.AllMeans.
 func (*Agent) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{
 		"odea/host.session.spawn": {Via: "agy acp in the repository (held via relay outside the service on Linux), declared by the connector " +
@@ -388,7 +382,6 @@ func (*Agent) AllMeans() map[string]contract.Means {
 	}
 }
 
-// WhyNot: contract.WhyNot.
 func (*Agent) WhyNot() map[string]string {
 	return map[string]string{
 		"odea/session.compact.trigger": "no on-demand compaction known",
@@ -396,7 +389,6 @@ func (*Agent) WhyNot() map[string]string {
 	}
 }
 
-// LaunchCondition: contract.Launches.
 func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	if inst == nil || inst.Binary == "" {
 		return "agy (Antigravity CLI) not found on this machine"
@@ -404,12 +396,10 @@ func (a *Agent) LaunchCondition(inst *contract.Installation) string {
 	return ""
 }
 
-// TerminateCondition: contract.Terminates.
 func (a *Agent) TerminateCondition(inst *contract.Installation) string {
 	return a.LaunchCondition(inst)
 }
 
-// DeliverCondition: contract.Delivers.
 func (a *Agent) DeliverCondition(s *contract.LocalSession) string {
 	if a.deliveries.De(s) != nil {
 		return ""

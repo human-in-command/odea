@@ -43,67 +43,6 @@ type BlockArchiveRepository interface {
 	InsertBlockArchiveVersion(ctx context.Context, blockID int64, version, round int, operation string, st BlockArchiveState, archive bool, agentID int64, sessionID *int64, now time.Time) error
 }
 
-// BlockCorrectionState is the locked state a correction acts on.
-type BlockCorrectionState struct {
-	Type         string
-	Version      int
-	Position     int
-	Archived     *time.Time
-	DeckArchived *time.Time
-	Content      *string
-	AttachmentID *int64
-	Caption      *string
-	Status       *string
-}
-
-// BlockCorrectionProposal is the accepted proposal a correction records.
-type BlockCorrectionProposal struct {
-	BlockID, DeckID, ThreadID int64
-	Operation                 string
-	Content, Caption, Reason  *string
-	VersionBase               int
-	HumanAgentID              int64
-	At                        time.Time
-}
-
-// BlockCorrectionWrite is the new state a correction gives to the block.
-type BlockCorrectionWrite struct {
-	BlockID      int64
-	Content      *string
-	Caption      *string
-	Status       *string
-	ArchivedAt   *time.Time
-	ArchivedBy   *int64
-	Version      int
-	HumanAgentID int64
-	At           time.Time
-}
-
-// BlockCorrectionVersion is the history row a correction adds.
-type BlockCorrectionVersion struct {
-	BlockID      int64
-	Version      int
-	Operation    string
-	Content      *string
-	AttachmentID *int64
-	Caption      *string
-	Position     int
-	Archived     bool
-	Status       *string
-	ProposalID   int64
-	HumanAgentID int64
-	At           time.Time
-}
-
-// BlockCorrectionRepository persists a correction applied as an accepted proposal.
-type BlockCorrectionRepository interface {
-	LockCorrectionBlockDeck(ctx context.Context, threadID, blockID int64) (LockedBlockDeck, error)
-	LoadBlockCorrectionState(ctx context.Context, blockID int64) (BlockCorrectionState, error)
-	InsertAcceptedCorrectionProposal(ctx context.Context, p BlockCorrectionProposal) (int64, error)
-	ApplyBlockCorrection(ctx context.Context, w BlockCorrectionWrite) error
-	InsertCorrectionBlockVersion(ctx context.Context, v BlockCorrectionVersion) error
-}
-
 // ProposalAcceptTarget is what accepting a proposal reads under lock.
 type ProposalAcceptTarget struct {
 	DeckID       int64

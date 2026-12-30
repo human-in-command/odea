@@ -40,7 +40,6 @@ func DeclareLaunch[C BaseConv](c *Core[C], job, root string, l contract.Launch, 
 	return cv, d, nil
 }
 
-// Identity: the Odea session identity a turn's process carries.
 func Identity[C BaseConv](c *Core[C], cv C) [][2]string {
 	sid := cv.SpineSID()
 	out := [][2]string{{"ODEA_SESSION_ID", fmt.Sprint(sid)}}
@@ -207,7 +206,6 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 	reportSuccess(c, cv)
 }
 
-// RenderReadopted: folds a later turn readopted from disk in.
 func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs string, startedAt time.Time) {
 	defer c.SpineAfterTurn(cv) // every turn's end, also when the session was terminated during it
 	f, errs := foldFacts(c, cv, output, errs)
@@ -235,7 +233,6 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 
 // Done: the turn process has finished.
 
-// Done: whether a turn has finished.
 func Done(t Turn) bool {
 	select {
 	case <-t.Finished():
@@ -245,7 +242,6 @@ func Done(t Turn) bool {
 	}
 }
 
-// Terminate: contract.Terminates — the shared body.
 func Terminate[C BaseConv](c *Core[C], target contract.TerminateTarget) (string, error) {
 	job := target.Job
 	key := target.SessionKey
@@ -303,7 +299,6 @@ func endTurn[C BaseConv](c *Core[C], cv C, t Turn, ev *Persisted) (string, error
 	return "turn already finished, no process to stop", nil
 }
 
-// OpenDelivery: contract.Delivers — opens the shared queue of a conversation.
 func OpenDelivery[C BaseConv](c *Core[C], h QueueHooks[C], s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	c.Mu.Lock()
 	cv, ok := c.Convs[s.Key]
@@ -452,7 +447,6 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 	return BatchResult{Outcome: TurnEntered}
 }
 
-// DeliveriesSID: the session number the open queue holds for this key.
 func DeliveriesSID[C BaseConv](c *Core[C], key string) int64 {
 	if q, ok := c.Queues.ByKey(key).(*Queue[C]); ok {
 		return q.SessionID()
@@ -460,7 +454,6 @@ func DeliveriesSID[C BaseConv](c *Core[C], key string) int64 {
 	return 0
 }
 
-// Pulse: the queue's liveness, the shared wording.
 func Pulse[C BaseConv](c *Core[C], key string) (bool, string, bool) {
 	c.Mu.Lock()
 	cv, ok := c.Convs[key]

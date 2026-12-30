@@ -271,7 +271,7 @@ func TestSilentCancelHandoffOnSessionClosePG17(t *testing.T) {
 		t.Fatalf("swept ended session breadcrumbs = %d, want 0", sweepBreadcrumbs)
 	}
 
-	fy, err := uiRepo.GetForYou(ctx, ownerID, true, clk.Now().UTC())
+	fy, err := uiRepo.GetForYou(ctx, ownerID, clk.Now().UTC())
 	if err != nil {
 		t.Fatalf("GetForYou: %v", err)
 	}

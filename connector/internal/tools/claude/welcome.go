@@ -1,9 +1,5 @@
 package claude
 
-// What Claude Code adds to the declaration body (POST /api/v3/sessions) and the
-// environment variables that explicitly designate its session — moved from
-// `delivery.DeclarationBody` and `local.Pick`.
-
 import (
 	"path/filepath"
 	"strings"
@@ -11,7 +7,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// IdentificationVariables: contract.IdentificationHints.
 func (*Claude) IdentificationVariables() []string { return []string{"CLAUDE_CODE_SESSION_ID"} }
 
 // AddFields: contract.DeclarationFields — the pid and the shell (already

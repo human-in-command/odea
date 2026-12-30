@@ -1,4 +1,3 @@
-// Spawning and ending a conversation — through holding only.
 package zcode
 
 import (

@@ -16,21 +16,16 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// Prepare: the turn runs without a console window.
 func Prepare(c *exec.Cmd) { HideWindow(c) }
 
-// HideWindow: no console window for the turn's process.
 func HideWindow(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
-// ReapChild: no child to reap on Windows.
 func ReapChild(int) error { return errors.New("no child to reap on Windows") }
 
-// WaitWriters: no-op on Windows.
 func WaitWriters(int) {}
 
-// StopPid: taskkill /T /F on a pid.
 func StopPid(pid int) error {
 	if pid <= 0 {
 		return nil
@@ -44,7 +39,6 @@ func StopPid(pid int) error {
 	return k.Run()
 }
 
-// StopTree: taskkill /T /F on the turn's process tree.
 func StopTree(c *exec.Cmd, done <-chan struct{}) error {
 	tk := "taskkill.exe"
 	if r := os.Getenv("SystemRoot"); r != "" {
@@ -64,7 +58,6 @@ func StopTree(c *exec.Cmd, done <-chan struct{}) error {
 	return c.Process.Kill()
 }
 
-// ActiveTree: whether the turn's process is still running.
 func ActiveTree(c *exec.Cmd) bool {
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(c.Process.Pid))
 	if err != nil {

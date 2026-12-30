@@ -97,7 +97,6 @@ func ownerlessScope(s ScopeFacts, kind apiv3.ScopeKind) apiv3.OwnerlessScope {
 	return out
 }
 
-// scopeSources: what the listing asks of the system, injected in tests.
 type scopeSources struct {
 	ctl      func(args ...string) (string, error)
 	readFile func(path string) ([]byte, error)

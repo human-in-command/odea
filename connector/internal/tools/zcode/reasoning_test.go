@@ -58,7 +58,6 @@ func TestSelectionAllowedRequestedLevel(t *testing.T) {
 	}
 }
 
-// Without a requested level, keep the default announced by the engine for THIS model.
 func TestSelectionWithoutLevelEngineDefault(t *testing.T) {
 	s, fb, err := modelSelection(fakeSettings(), "account:zai-individual-coding-plan/GLM-5.3", "")
 	if err != nil {
@@ -72,7 +71,6 @@ func TestSelectionWithoutLevelEngineDefault(t *testing.T) {
 	}
 }
 
-// Without an announced default and without a requested level: the last level of the list.
 func TestSelectionDefaultLastLevel(t *testing.T) {
 	s, fb, err := modelSelection(fakeSettings(), "account:zai-individual-coding-plan/GLM-5.3-Flash", "")
 	if err != nil {
@@ -149,8 +147,6 @@ func TestSelectionBinaryModelFallback(t *testing.T) {
 	}
 }
 
-// Pure level chooser edge cases: equivalent rank 0 (disabled/none), reverse-ordered
-// allowed lists, unranked custom levels, and empty allowed lists.
 func TestChooseReasoningLevelEdgeCases(t *testing.T) {
 	cases := []struct {
 		name         string
@@ -238,7 +234,6 @@ func TestChooseReasoningLevelEdgeCases(t *testing.T) {
 	}
 }
 
-// A model without a reasoning level goes without options.
 func TestSelectionModelWithoutReasoning(t *testing.T) {
 	s, fb, err := modelSelection(fakeSettings(), "local/sans-raisonnement", "max")
 	if err != nil {
@@ -314,8 +309,6 @@ func TestSelectionModelUnknownToEngine(t *testing.T) {
 	}
 }
 
-// Without a requested model, a level alone: resolved with the same non-escalating
-// fallback, and set only when different from the current level.
 func TestLevelOnly(t *testing.T) {
 	r := fakeSettings()
 	if n, fb := levelOnly(r, "high"); n != "high" || fb != nil {

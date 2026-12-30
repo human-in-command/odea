@@ -44,7 +44,6 @@ function renderQuotaBar(r: PaidQuotaRow): HTMLElement {
     h('span', { class: 'ut-q-pct', text: r.utilText }));
 }
 
-/** Ground truth: omit drawer when model is null rather than guessing. */
 function renderQuotaDrawer(model: ReturnType<typeof buildQuotaDetailModel>): HTMLElement|null {
   if (!model) return null;
   const lines = model.lines.map((ln) => h('div', { class: 'ut-qdetail' },

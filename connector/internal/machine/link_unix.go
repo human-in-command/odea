@@ -3,9 +3,7 @@
 package machine
 
 // Pointer 3 on Unix: `~/.local/bin/odea` (or ODEA_BIN_DIR), a symbolic
-// link to the binary. Merged into `contract.Pointer`: before,
-// `installation.SetLink` / `RemoveLink` / `VerifyLink` worked outside
-// any interface.
+// link to the binary.
 
 import (
 	"fmt"

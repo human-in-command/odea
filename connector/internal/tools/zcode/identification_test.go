@@ -2,7 +2,6 @@ package zcode
 
 import "testing"
 
-// engineWithPID: a fake engine that knows its process, like the client.
 type engineWithPID struct {
 	*fakeEngine
 	pid int
@@ -52,7 +51,6 @@ func TestProcessSessionsSharedEngine(t *testing.T) {
 		t.Fatalf("sœur en cours de création sur le même dossier : attendu {}, obtenu %v", got)
 	}
 
-	// Once the sibling is ended, the only active conversation gets the PID fallback back.
 	z.launchedList["j1"].Key = "sess_befib"
 	z.launchedList["j1"].Terminated = true
 	if got := z.ProcessSessions(); len(got) != 1 || got[935083] != "sess_hagol" {

@@ -1,10 +1,7 @@
 package zcodevault
 
-// Test of the completion of the OAuth vault: dummy vaults encrypted with the
-// test secret — never the real vault, never a value in a log or a failure.
-// The form measured on a Windows machine: `oauth:active_provider` carries
-// the FAMILY ("zai"), not the providerId — the pid comes from the catalogue,
-// passed by the caller.
+// Dummy vaults encrypted with a test secret: never the real vault, never a value in a log.
+// oauth:active_provider holds the family ("zai"), not the providerId.
 
 import (
 	"encoding/json"
@@ -14,13 +11,11 @@ import (
 	"testing"
 )
 
-// alienOAuthVault: the vault as measured on that machine — the OAuth
-// entries of the desktop app, WITHOUT identity or auth-source.
 func alienOAuthVault(t *testing.T, secret string) (path, userIDSousTest string) {
 	t.Helper()
 	userID := "user-uuid-de-test"
 	entries := map[string]string{
-		ActiveProviderEntry:          EncryptVault(ZaiFamily, secret), // measured: the family, not a pid
+		ActiveProviderEntry:          EncryptVault(ZaiFamily, secret),
 		ZaiAccessTokenEntry:          EncryptVault("jeton-acces-factice", secret),
 		JWTEntry:                     EncryptVault("jeton-jwt-factice", secret),
 		ZaiUserInfoEntry:             EncryptVault(`{"user_id":"`+userID+`","email":"x@y.z"}`, secret),
@@ -38,7 +33,7 @@ func alienOAuthVault(t *testing.T, secret string) (path, userIDSousTest string) 
 	return path, userID
 }
 
-const catalogPID = "account:zai-individual-coding-plan" // planProviderID of the measured built-in
+const catalogPID = "account:zai-individual-coding-plan"
 
 func TestCompleteIdentityWritesMissingEntries(t *testing.T) {
 	const secret = "secret-de-test"
@@ -55,8 +50,6 @@ func TestCompleteIdentityWritesMissingEntries(t *testing.T) {
 		t.Fatalf("entrées écrites : %v", names)
 	}
 
-	// read back and decrypted: the identity is the user_id, the source is
-	// oauth
 	identity, err := OAuthIdentity(path, catalogPID)
 	if err != nil || identity != userID {
 		t.Fatalf("identité écrite : %q, %v", identity, err)
@@ -66,7 +59,6 @@ func TestCompleteIdentityWritesMissingEntries(t *testing.T) {
 		t.Fatalf("auth-source écrite : %q, %v", source, err)
 	}
 
-	// the safety backup exists, with the previous content
 	leftovers, _ := filepath.Glob(path + ".avant-completion-*")
 	if len(leftovers) != 1 {
 		t.Fatalf("sauvegarde attendue à côté du coffre : %v", leftovers)
@@ -77,9 +69,7 @@ func TestCompleteIdentityWritesMissingEntries(t *testing.T) {
 	}
 }
 
-// pid missing from the call (silent built-in): the measured form of the
-// family — NEVER the value of active_provider (found in acceptance testing:
-// it is "zai").
+// A missing pid falls back to the family's measured form, never to active_provider's value.
 func TestCompleteIdentityFallsBackToMeasuredShape(t *testing.T) {
 	const secret = "secret-de-test"
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", secret)
@@ -111,7 +101,6 @@ func TestCompleteIdentityIsIdempotent(t *testing.T) {
 	}
 	after, _ := os.ReadFile(path)
 
-	// second pass: nothing to write, the vault does not move
 	names, err := CompleteIdentity(path, catalogPID)
 	if err != nil || len(names) != 0 {
 		t.Fatalf("idempotence : %v écrites, %v", names, err)
@@ -122,13 +111,10 @@ func TestCompleteIdentityIsIdempotent(t *testing.T) {
 	}
 }
 
-// NEVER overwrite: an identity already set (even a wrong one) stays as it
-// is.
 func TestCompleteIdentityDoesNotOverwrite(t *testing.T) {
 	const secret = "secret-de-test"
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", secret)
 	path, _ := alienOAuthVault(t, secret)
-	// a pre-existing identity, set by the app or an earlier pass
 	raw, _ := os.ReadFile(path)
 	var vault map[string]string
 	json.Unmarshal(raw, &vault)
@@ -147,9 +133,7 @@ func TestCompleteIdentityDoesNotOverwrite(t *testing.T) {
 	}
 }
 
-// The misnamed entries of an earlier pass (account-provider:zai:*, found in
-// acceptance testing) are inert: the completion does not touch them and
-// writes the right ones next to them.
+// Misnamed entries of an earlier pass are inert: completion leaves them alone.
 func TestCompleteIdentityLeavesInertEntries(t *testing.T) {
 	const secret = "secret-de-test"
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", secret)
@@ -170,7 +154,6 @@ func TestCompleteIdentityLeavesInertEntries(t *testing.T) {
 	}
 }
 
-// Without access_token (vault of another form): nothing, vault intact.
 func TestCompleteIdentityWithoutOAuthDoesNothing(t *testing.T) {
 	const secret = "secret-de-test"
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", secret)
@@ -185,8 +168,6 @@ func TestCompleteIdentityWithoutOAuthDoesNothing(t *testing.T) {
 	}
 }
 
-// user_info missing or without user_id: clear error, vault intact, no
-// partial write.
 func TestCompleteIdentityWithoutDeducibleIdentity(t *testing.T) {
 	const secret = "secret-de-test"
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", secret)
@@ -211,8 +192,6 @@ func TestCompleteIdentityWithoutDeducibleIdentity(t *testing.T) {
 	}
 }
 
-// The written form is read by our reader and with the same derivation as
-// ZCode: round trip encryptFresh → DecryptVault.
 func TestEncryptFreshRoundTrip(t *testing.T) {
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", "secret-de-test")
 	encrypted, err := encryptFresh("une-valeur-fraiche")
@@ -223,7 +202,6 @@ func TestEncryptFreshRoundTrip(t *testing.T) {
 	if err != nil || plain != "une-valeur-fraiche" {
 		t.Fatalf("aller-retour : %q, %v", plain, err)
 	}
-	// two calls: fresh IVs, different ciphertexts
 	other, _ := encryptFresh("une-valeur-fraiche")
 	if other == encrypted {
 		t.Fatal("l'IV doit être frais à chaque écriture")

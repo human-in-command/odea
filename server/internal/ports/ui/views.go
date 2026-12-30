@@ -222,8 +222,8 @@ type UIActivityEntry struct {
 // ViewsRepository provides profile and For You read projections.
 type ViewsRepository interface {
 	GetUserProfile(ctx context.Context, userID int64) (UIUserProfile, error)
-	GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (UIForYouData, error)
-	GetForYouWithoutAlerts(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (UIForYouData, error)
+	GetForYou(ctx context.Context, userID int64, now time.Time) (UIForYouData, error)
+	GetForYouWithoutAlerts(ctx context.Context, userID int64, now time.Time) (UIForYouData, error)
 	ListForYouProjectAlerts(ctx context.Context, userID int64) ([]UIProjectAlert, error)
 }
 
