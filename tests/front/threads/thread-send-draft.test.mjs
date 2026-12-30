@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from '../network/network-test-helpers.mjs';
 
@@ -12,12 +12,13 @@ const MESSAGE = {
   created_at: '2026-12-23T10:00:00Z',
 };
 
-installFakeDom({
-  fetchHandler: async () => {
-    const body = { message: MESSAGE };
-    return { ok: true, status: 201, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
-  },
-});
+const fetchHandler = async () => {
+  const body = { message: MESSAGE };
+  return { ok: true, status: 201, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
+};
+
+installFakeDom({ fetchHandler });
+beforeEach(() => { globalThis.fetch = fetchHandler; });
 
 // The fake DOM has no `isConnected`: a node counts as connected when its root is the document.
 Object.defineProperty(globalThis.Node.prototype, 'isConnected', {
