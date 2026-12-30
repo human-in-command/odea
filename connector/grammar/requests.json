@@ -353,6 +353,7 @@
           ],
           "type": "int",
           "value": "min",
+          "hidden": true,
           "help": "estimate, with in_progress"
         },
         {
