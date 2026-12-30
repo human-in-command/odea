@@ -64,8 +64,8 @@ func (r *ContentRepo) ListGateways(ctx context.Context, threadID int64) ([]domai
 }
 
 func (r *ContentRepo) ListManagedGateways(ctx context.Context, userID int64) ([]domain.ManagedGateway, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
 		SELECT
 			g.id, g.thread_id, g.name, g.permissions, g.expires_at,
 			g.activated_at, g.last_seen_at, g.revoked_at,
@@ -81,20 +81,20 @@ func (r *ContentRepo) ListManagedGateways(ctx context.Context, userID int64) ([]
 	var out []domain.ManagedGateway
 	for rows.Next() {
 		var (
-			gw    domain.ManagedGateway
-			keyID *string
+			gateway domain.ManagedGateway
+			keyID   *string
 		)
 		if err := rows.Scan(
-			&gw.ID, &gw.ThreadID, &gw.Name, &gw.Permissions, &gw.ExpiresAt,
-			&gw.ActivatedAt, &gw.LastSeenAt, &gw.RevokedAt,
-			&gw.ThreadSubject, &keyID,
+			&gateway.ID, &gateway.ThreadID, &gateway.Name, &gateway.Permissions, &gateway.ExpiresAt,
+			&gateway.ActivatedAt, &gateway.LastSeenAt, &gateway.RevokedAt,
+			&gateway.ThreadSubject, &keyID,
 		); err != nil {
 			return nil, fmt.Errorf("scan managed gateway: %w", err)
 		}
-		if gw.ThreadSubject, err = r.crypto.readThreadText(gw.ThreadID, "subject", keyID, gw.ThreadSubject); err != nil {
-			return nil, fmt.Errorf("open thread %d subject: %w", gw.ThreadID, err)
+		if gateway.ThreadSubject, err = r.crypto.readThreadText(gateway.ThreadID, "subject", keyID, gateway.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", gateway.ThreadID, err)
 		}
-		out = append(out, gw)
+		out = append(out, gateway)
 	}
 	return out, rows.Err()
 }
