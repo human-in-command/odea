@@ -297,7 +297,7 @@ jobs:
             local start rc secs tests pass fail
             start=$(date +%s)
             rc=0
-            timeout 600 node --test --experimental-test-isolation=none --test-reporter=tap "${files[@]}" > "$log" 2>&1 || rc=$?
+            timeout 90 node --import ./tools/measure/front-hang-probe.mjs --test --experimental-test-isolation=none --test-reporter=tap "${files[@]}" > "$log" 2>&1 || rc=$?
             secs=$(( $(date +%s) - start ))
             tests=$(grep -m1 '^# tests ' "$log" | awk '{print $3}' || true)
             pass=$(grep -m1 '^# pass ' "$log" | awk '{print $3}' || true)
