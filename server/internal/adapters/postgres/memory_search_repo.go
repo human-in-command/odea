@@ -182,7 +182,7 @@ func (r *MemorySearchRepo) FindMatches(ctx context.Context, scope memoryports.Se
 	}
 	n := len(args)
 	args = append(args, beforeAt, beforeKind, beforeID, query.Limit)
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, fmt.Sprintf(`
+	rows, err := queryWithCacheDescribe(ctx, QuerierFromContext(ctx, r.pool), fmt.Sprintf(`
 		WITH searched AS (%s)
 		SELECT f.kind, f.id, f.thread_id, f.subject, f.thread_key_id, f.at, COALESCE(f.author, 0), f.title, f.deck_thread_id, f.deck_key_id, f.body, f.deck_state
 		FROM (%s) f
@@ -236,7 +236,7 @@ func (r *MemorySearchRepo) CountJoinable(ctx context.Context, scope memoryports.
 		return nil, nil
 	}
 	plainArgs := args[memorySearchFirstTermArg-1:]
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, fmt.Sprintf(`
+	rows, err := queryWithCacheDescribe(ctx, QuerierFromContext(ctx, r.pool), fmt.Sprintf(`
 		WITH searched AS (%s)
 		SELECT s.thread_id, s.subject, s.thread_key_id, s.last_activity_at, count(*)
 		FROM (%s) f
@@ -359,4 +359,9 @@ func (r *MemorySearchRepo) ProjectSessionIDs(ctx context.Context, userID int64, 
 		return nil, fmt.Errorf("sessions of user %d: %w", userID, err)
 	}
 	return out, nil
+}
+
+func queryWithCacheDescribe(ctx context.Context, querier Querier, sql string, args ...any) (pgx.Rows, error) {
+	queryArgs := append([]any{pgx.QueryExecModeCacheDescribe}, args...)
+	return querier.Query(ctx, sql, queryArgs...)
 }
