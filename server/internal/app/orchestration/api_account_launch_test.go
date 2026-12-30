@@ -187,6 +187,21 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 		t.Fatalf("unexpected spawn account params: %+v", spawnParams)
 	}
 
+	for _, model := range []string{"", "default"} {
+		svcNoModel, repoNoModel, _ := newEnv(healthyAPI, true)
+		_, err = svcNoModel.LaunchSession(ctx, operator, LaunchSessionInput{
+			Machine: "nomade", Tool: "pi", Level: "basic", Model: model, ToolAccountID: &apiAccID, Role: "Worker",
+		})
+		assertRefusal(t, err, http.StatusConflict, apiv3.CodeExplicitAccountModelRequired)
+		var ref *domain.Refusal
+		if !errors.As(err, &ref) || !strings.Contains(ref.WhatToDo, "--model <id>") || !strings.Contains(ref.WhatToDo, "gemini-2.5-pro") {
+			t.Fatalf("what_to_do does not name --model and the declared model: %+v", ref)
+		}
+		if len(repoNoModel.createdActions) != 0 {
+			t.Fatalf("model %q: %d launch actions created, want none", model, len(repoNoModel.createdActions))
+		}
+	}
+
 	// 3. Missing tool_account_id -> 404 unknown_account, never falls back.
 	missingID := int64(9999)
 	_, err = svcBoth.LaunchSession(ctx, operator, LaunchSessionInput{

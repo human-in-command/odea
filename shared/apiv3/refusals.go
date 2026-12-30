@@ -300,6 +300,8 @@ const (
 	// (such as an API-key subscription) and therefore requires tool_account_id (#2324).
 	CodeExplicitAccountRequired RefusalCode = "explicit_account_required"
 
+	CodeExplicitAccountModelRequired RefusalCode = "explicit_account_model_required"
+
 	// A spawn or action aimed at a subscription the owner has ended (#2328).
 	CodeAccountEnded RefusalCode = "account_ended"
 

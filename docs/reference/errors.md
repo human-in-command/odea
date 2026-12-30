@@ -349,6 +349,7 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `explicit_account_required` | `CodeExplicitAccountRequired` |
+| `explicit_account_model_required` | `CodeExplicitAccountModelRequired` |
 
 ## A spawn or action aimed at a subscription the owner has ended (#2328)
 

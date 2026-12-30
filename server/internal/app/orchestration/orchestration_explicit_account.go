@@ -95,18 +95,14 @@ func installationBindsAccount(inst domain.Installation, accountID int64) bool {
 	return false
 }
 
-func firstDeclaredModelForAccount(inst domain.Installation, accountID int64) string {
+func declaredModelsForAccount(inst domain.Installation, accountID int64) []string {
+	var ids []string
 	for _, ia := range inst.Accounts {
 		if ia.ToolAccountID == accountID {
-			if ids := domain.ExtractDeclaredModelIDsFromArray(ia.Models); len(ids) > 0 {
-				return ids[0]
-			}
+			ids = append(ids, domain.ExtractDeclaredModelIDsFromArray(ia.Models)...)
 		}
 	}
-	if ids := domain.InstallationAvailableModels(inst); len(ids) > 0 {
-		return ids[0]
-	}
-	return ""
+	return ids
 }
 
 func (s *Service) launchPrepareExplicitAccount(
@@ -155,10 +151,10 @@ func (s *Service) launchPrepareExplicitAccount(
 		id := targetInst.ID
 		sel.InstallationID = &id
 	}
-	if sel.Model == "" {
-		if m := firstDeclaredModelForAccount(*targetInst, accID); m != "" {
-			sel.Model = m
-		}
+	if domain.IsToolOwnPick(sel.Model) {
+		ref := domain.ExplicitAccountModelRequiredRefusal(acc, mach.Name, sel.Tool, declaredModelsForAccount(*targetInst, accID))
+		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
+		return sel, ref
 	}
 	return sel, nil
 }

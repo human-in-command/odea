@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -119,6 +120,37 @@ func ExplicitAccountRequiredRefusal(machineName, tool, model string) *Refusal {
 	).WithLaunchDetails(apiv3.LaunchRefusalDetails{
 		Machine: new(strings.TrimSpace(machineName)),
 		Tool:    new(strings.TrimSpace(tool)),
+	})
+}
+
+const explicitAccountModelHints = 5
+
+func ExplicitAccountModelRequiredRefusal(acc ToolAccount, machineName, tool string, declared []string) *Refusal {
+	label := strings.TrimSpace(acc.Label)
+	if label == "" {
+		label = strings.TrimSpace(acc.Provider)
+	}
+	prov := strings.ToLower(strings.TrimSpace(acc.Provider))
+	models := make([]string, 0, explicitAccountModelHints)
+	for _, id := range declared {
+		if len(models) < explicitAccountModelHints && !IsToolOwnPick(id) && !slices.Contains(models, id) {
+			models = append(models, id)
+		}
+	}
+	whatToDo := "Run the launch again with --model <id> (odea machines lists the models)."
+	if len(models) > 0 {
+		whatToDo = fmt.Sprintf("Run the launch again with --model <id>, for example one of: %s (odea machines lists the models).", strings.Join(models, ", "))
+	}
+	return Conflict(
+		apiv3.CodeExplicitAccountModelRequired,
+		fmt.Sprintf("API-key subscription %q (%s) is outside Odea's automatic pick and billed per use: its model must be named.", label, prov),
+		whatToDo,
+	).WithLaunchDetails(apiv3.LaunchRefusalDetails{
+		AccountID: new(acc.ID),
+		Provider:  new(prov),
+		Label:     new(label),
+		Machine:   new(strings.TrimSpace(machineName)),
+		Tool:      new(strings.TrimSpace(tool)),
 	})
 }
 

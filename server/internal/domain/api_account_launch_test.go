@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -216,5 +217,18 @@ func TestDefaultAccountMergeAndSoleAccountID_IgnoreAPIAccounts(t *testing.T) {
 	})
 	if ok {
 		t.Fatal("PlanDefaultAccountMerge must not merge default subscription into an API account")
+	}
+}
+
+func TestExplicitAccountModelRequiredRefusalHints(t *testing.T) {
+	t.Parallel()
+	acc := ToolAccount{ID: 7, Provider: "google", Label: "Google API", Type: AccountTypeAPI}
+	ref := ExplicitAccountModelRequiredRefusal(acc, "nomade", "pi", []string{"default", "m1", "m1", "m2", "m3", "m4", "m5", "m6"})
+	if ref.Code != apiv3.CodeExplicitAccountModelRequired || !strings.Contains(ref.WhatToDo, "one of: m1, m2, m3, m4, m5 (") {
+		t.Fatalf("unexpected refusal: %+v", ref)
+	}
+	bare := ExplicitAccountModelRequiredRefusal(acc, "nomade", "pi", nil)
+	if strings.Contains(bare.WhatToDo, "one of") || !strings.Contains(bare.WhatToDo, "odea machines") {
+		t.Fatalf("unexpected what_to_do without declared models: %q", bare.WhatToDo)
 	}
 }

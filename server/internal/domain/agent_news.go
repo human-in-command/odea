@@ -63,6 +63,7 @@ var agentNews = []AgentNews{
 	{42, "odea accept-tool <tool> [--machine <machine>] accepts a detected free or local tool when the owner granted your agent an active accept_free_tool delegation for that machine (newer connector)."},
 	{43, "odea steps <thread> shows and replaces a thread's steps (newer connector): one step per line on standard input replaces the list, --done <n> marks step n done, --current <n> marks it in progress; steps are numbered 1..N as shown."},
 	{44, "odea projects edit <project> --color <name> (newer connector): when a person asks, change the color of the project you were launched in. No other project; odea help projects lists the names."},
+	{45, "odea spawn --account on an API-key account now needs --model <id> (odea machines): without it, 409 explicit_account_model_required; Odea no longer picks the model."},
 }
 
 func AgentNewsCatalog() []AgentNews {
