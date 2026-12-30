@@ -30,8 +30,8 @@ var inheritedKeys = map[string]string{
 	"DEEPSEEK_API_KEY":             "inherited",
 }
 
-func wireTestSecrets(a *Agent) {
-	a.WireAccountSecrets(
+func wireTestSecrets(agent *Agent) {
+	agent.WireAccountSecrets(
 		func(provider, accountKey string) (contract.AccountSecret, error) {
 			value := managedKeys[accountKey]
 			if value == "" || !strings.HasPrefix(accountKey, provider+":") {
@@ -47,9 +47,9 @@ func wireTestSecrets(a *Agent) {
 
 func TestSessionEnvStripsManagedKeysFromOtherTurns(t *testing.T) {
 	t.Parallel()
-	a, _ := newTestAgent(t)
-	wireTestSecrets(a)
-	env, err := a.sessionEnv(inheritedKeys, "", "openrouter", "", "")
+	agent, _ := newTestAgent(t)
+	wireTestSecrets(agent)
+	env, err := agent.sessionEnv(inheritedKeys, "", "openrouter", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,12 +65,12 @@ func TestSessionEnvStripsManagedKeysFromOtherTurns(t *testing.T) {
 
 func TestSessionEnvInjectsOnlyTheRequestedKey(t *testing.T) {
 	t.Parallel()
-	a, _ := newTestAgent(t)
-	wireTestSecrets(a)
+	agent, _ := newTestAgent(t)
+	wireTestSecrets(agent)
 	for provider, wantVar := range map[string]string{
 		"anthropic": "ANTHROPIC_API_KEY", "google": "GEMINI_API_KEY", "deepseek-official": "DEEPSEEK_API_KEY",
 	} {
-		env, err := a.sessionEnv(inheritedKeys, "", provider, provider+":api:1", "api")
+		env, err := agent.sessionEnv(inheritedKeys, "", provider, provider+":api:1", "api")
 		if err != nil {
 			t.Fatalf("%s: %v", provider, err)
 		}
@@ -95,24 +95,24 @@ func TestAPILaunchRefusesAndLaunchesNothing(t *testing.T) {
 		"no provider":             {AccountKey: "anthropic:api:1"},
 		"local":                   {Provider: "local", Model: "ep0/demo", AccountKey: "anthropic:api:1"},
 	} {
-		a, _ := newTestAgent(t)
-		wireTestSecrets(a)
-		a.WireDeclaration(func(contract.Signal) (contract.Declared, error) {
+		agent, _ := newTestAgent(t)
+		wireTestSecrets(agent)
+		agent.WireDeclaration(func(contract.Signal) (contract.Declared, error) {
 			t.Errorf("%s: a refused launch was declared", name)
 			return contract.Declared{}, errors.New("unexpected")
 		})
-		a.LaunchFile = func([]string, string, []string, string, string) (currentTurn, error) {
+		agent.LaunchFile = func([]string, string, []string, string, string) (currentTurn, error) {
 			t.Errorf("%s: a refused launch started dsh", name)
 			return nil, errors.New("unexpected")
 		}
-		repo := filepath.Join(a.Home, "repo")
+		repo := filepath.Join(agent.Home, "repo")
 		if err := os.MkdirAll(repo, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		a.Trust = func(string) bool { return true }
-		a.versionOf = func(string, []string) string { return "0.3.0-rc.3" }
+		agent.Trust = func(string) bool { return true }
+		agent.versionOf = func(string, []string) string { return "0.3.0-rc.3" }
 		launch.Folder, launch.AccountType, launch.Instruction = repo, "api", "hi"
-		_, err := a.Launch(launch)
+		_, err := agent.Launch(launch)
 		if err == nil || !strings.Contains(err.Error(), "authentication required") {
 			t.Errorf("%s: err = %v", name, err)
 		}
@@ -121,45 +121,45 @@ func TestAPILaunchRefusesAndLaunchesNothing(t *testing.T) {
 
 func TestAPILaunchAndNextTurnKeepTheKeyOffDisk(t *testing.T) {
 	t.Parallel()
-	a, _ := newTestAgent(t)
-	wireTestSecrets(a)
+	agent, _ := newTestAgent(t)
+	wireTestSecrets(agent)
 	var journal []string
-	a.Journal = func(line string) { journal = append(journal, line) }
-	a.versionOf = func(string, []string) string { return "0.3.0-rc.3" }
-	a.Trust = func(string) bool { return true }
-	a.WireDeclaration(func(contract.Signal) (contract.Declared, error) {
+	agent.Journal = func(line string) { journal = append(journal, line) }
+	agent.versionOf = func(string, []string) string { return "0.3.0-rc.3" }
+	agent.Trust = func(string) bool { return true }
+	agent.WireDeclaration(func(contract.Signal) (contract.Declared, error) {
 		return contract.Declared{SessionID: 7}, nil
 	})
-	repo := filepath.Join(a.Home, "repo")
+	repo := filepath.Join(agent.Home, "repo")
 	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	var launchEnv []string
-	start := a.LaunchFile
-	a.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
+	start := agent.LaunchFile
+	agent.LaunchFile = func(argv []string, folder string, env []string, output, errs string) (currentTurn, error) {
 		launchEnv = env
 		return start(argv, folder, env, output, errs)
 	}
-	session, err := a.Launch(contract.Launch{
+	session, err := agent.Launch(contract.Launch{
 		Folder: repo, Model: "anthropic/demo", Instruction: "hi",
 		AccountKey: "anthropic:api:1", AccountType: "api",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.Mu.Lock()
-	c := a.Convs[session.SessionKey]
-	a.Mu.Unlock()
-	<-c.FirstDone
+	agent.Mu.Lock()
+	conv := agent.Convs[session.SessionKey]
+	agent.Mu.Unlock()
+	<-conv.FirstDone
 	secret := managedKeys["anthropic:api:1"]
 	if envValue(launchEnv, "ANTHROPIC_API_KEY") != secret {
 		t.Fatal("first turn without its key")
 	}
 
 	restarted, _ := newTestAgent(t)
-	restarted.FileState, restarted.patchesDir, restarted.homeDir = a.FileState, a.patchesDir, a.homeDir
-	restarted.Home, restarted.GitRoot, restarted.WorkRoot = a.Home, a.GitRoot, a.WorkRoot
-	restarted.Trust, restarted.versionOf = a.Trust, a.versionOf
+	restarted.FileState, restarted.patchesDir, restarted.homeDir = agent.FileState, agent.patchesDir, agent.homeDir
+	restarted.Home, restarted.GitRoot, restarted.WorkRoot = agent.Home, agent.GitRoot, agent.WorkRoot
+	restarted.Trust, restarted.versionOf = agent.Trust, agent.versionOf
 	restarted.load()
 	wireTestSecrets(restarted)
 	prep, outcome, ok := restarted.prepareTurn(session.SessionKey, []turnspine.Entry{{ID: "m1", Thread: "1", Text: "next"}})
@@ -172,7 +172,7 @@ func TestAPILaunchAndNextTurnKeepTheKeyOffDisk(t *testing.T) {
 	if strings.Contains(facts.ErrMessage+facts.Stderr, secret) {
 		t.Fatal("key echoed by dsh not masked")
 	}
-	for _, dir := range []string{filepath.Dir(a.FileState), a.patchesDir} {
+	for _, dir := range []string{filepath.Dir(agent.FileState), agent.patchesDir} {
 		err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() {
 				return err
@@ -199,14 +199,14 @@ func TestAPILaunchAndNextTurnKeepTheKeyOffDisk(t *testing.T) {
 
 func TestCatalogModelsForAPIAccount(t *testing.T) {
 	t.Parallel()
-	a, _ := newTestAgent(t)
-	wireTestSecrets(a)
-	a.Conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: "anthropic/demo", Label: "Demo"}}}
+	agent, _ := newTestAgent(t)
+	wireTestSecrets(agent)
+	agent.Conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: "anthropic/demo", Label: "Demo"}}}
 	apiType := string(apiv3.ToolAccountTypeAPI)
-	if got := a.CatalogModelsForAccount("anthropic", "anthropic:api:1", apiType); len(got) != 1 {
+	if got := agent.CatalogModelsForAccount("anthropic", "anthropic:api:1", apiType); len(got) != 1 {
 		t.Fatalf("api account catalog = %+v", got)
 	}
-	if got := a.CatalogModelsForAccount("anthropic", "anthropic:api:9", apiType); got != nil {
+	if got := agent.CatalogModelsForAccount("anthropic", "anthropic:api:9", apiType); got != nil {
 		t.Fatalf("unknown account key must list nothing: %+v", got)
 	}
 }

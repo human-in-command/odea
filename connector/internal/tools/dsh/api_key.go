@@ -129,10 +129,10 @@ func secretRefusal(err error) error {
 	return err
 }
 
-func (a *Agent) secretMasker(c *conversation) func(string) string {
+func (a *Agent) secretMasker(conv *conversation) func(string) string {
 	keep := func(text string) string { return text }
 	a.Mu.Lock()
-	provider, accountKey, accountType := c.SpineProvider(), c.SpineAccountKey(), c.SpineAccountType()
+	provider, accountKey, accountType := conv.SpineProvider(), conv.SpineAccountKey(), conv.SpineAccountType()
 	a.Mu.Unlock()
 	if !isAPIAccountType(accountType) {
 		return keep

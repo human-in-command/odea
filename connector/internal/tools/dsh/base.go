@@ -27,17 +27,17 @@ func (c *conversation) SpineFirstPending() bool { return c == nil || c.SessionID
 // newConv: a fresh dsh conversation for a spawn job (the first turn runs
 // without --session-id; dsh's own id is adopted from its first `session` event).
 func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *conversation {
-	c := &conversation{
+	conv := &conversation{
 		Record: turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
 	}
 	provider := strings.TrimSpace(l.Provider)
 	if provider == "" && isAPIAccountType(l.AccountType) {
 		provider = turnspine.ModelPrefix(model)
 	}
-	c.SetSpineProvider(provider)
-	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
-	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
-	return c
+	conv.SetSpineProvider(provider)
+	conv.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
+	conv.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	return conv
 }
 
 // collectFacts: parses the turn's event stream, adopts the dsh session id
