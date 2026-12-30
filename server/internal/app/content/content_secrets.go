@@ -77,9 +77,19 @@ func (s *Service) EntrustSecret(ctx context.Context, actor domain.Actor, threadI
 			apiv3.FieldProblem{Name: "secret", Problem: "must not be empty"},
 		)
 	}
-	notePtr, ref := domain.ValidateSecretNote(in.Note)
+	fromSession := actor.Kind == domain.ActorSession
+	note := in.Note
+	if fromSession && note == "" {
+		note = in.Label
+	}
+	notePtr, ref := domain.ValidateSecretNote(note)
 	if ref != nil {
 		return EntrustSecretResult{}, ref
+	}
+	if fromSession {
+		if ref := domain.CheckSecretShareLabel(note, in.Secret); ref != nil {
+			return EntrustSecretResult{}, ref
+		}
 	}
 	ttl := domain.SecretDefaultTTL
 	if in.TTLSeconds > 0 {
@@ -147,22 +157,55 @@ func (s *Service) secretRecipients(ctx context.Context, threadID int64, requeste
 	return deduped, nil
 }
 
-// entrustSecretInTx runs the transactional part of an agent secret entrustment.
-func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSummary, threadID int64, in EntrustSecretInput, notePtr *string, ttl time.Duration, env domain.SecretEnvelope, agentID int64, sessionID *int64, now time.Time) (EntrustSecretResult, error) {
-	recipients, err := s.secretRecipients(ctx, threadID, in.RecipientSessionIDs)
+func (s *Service) secretAddressing(ctx context.Context, threadID int64, requested []int64, note *string, senderSessionID *int64) ([]int64, string, error) {
+	if senderSessionID != nil {
+		recipient, err := s.sharedSecretRecipient(ctx, threadID, *senderSessionID, requested)
+		if err != nil {
+			return nil, "", err
+		}
+		return []int64{recipient}, domain.SecretSharedPlaceholder(recipient, note), nil
+	}
+	recipients, err := s.secretRecipients(ctx, threadID, requested)
 	if err != nil {
-		return EntrustSecretResult{}, err
+		return nil, "", err
 	}
 	if len(recipients) == 0 {
-		return EntrustSecretResult{}, domain.InvalidInput(
+		return nil, "", domain.InvalidInput(
 			apiv3.CodeNoRecipient,
 			"No active recipient session found for this secret.",
 			"Specify recipient_session_ids or ensure at least one active session participates in the thread.",
 		)
 	}
-	placeholder := "[Secret entrusted]"
-	if notePtr != nil {
-		placeholder = fmt.Sprintf("[Secret entrusted: %s]", *notePtr)
+	if note != nil {
+		return recipients, fmt.Sprintf("[Secret entrusted: %s]", *note), nil
+	}
+	return recipients, "[Secret entrusted]", nil
+}
+
+func (s *Service) sharedSecretRecipient(ctx context.Context, threadID, senderSessionID int64, requested []int64) (int64, error) {
+	recipientID, ref := domain.SecretShareRecipient(requested)
+	if ref != nil {
+		return 0, ref
+	}
+	sender, err := s.stores.SecretShares.GetSecretShareParty(ctx, threadID, senderSessionID)
+	if err != nil {
+		return 0, err
+	}
+	recipient, err := s.stores.SecretShares.GetSecretShareParty(ctx, threadID, recipientID)
+	if err != nil {
+		return 0, err
+	}
+	if answer, ref := domain.DecideSecretShare(sender, recipient); answer != domain.SecretShareFree {
+		return 0, ref
+	}
+	return recipientID, nil
+}
+
+// entrustSecretInTx runs the transactional part of an agent secret entrustment.
+func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSummary, threadID int64, in EntrustSecretInput, notePtr *string, ttl time.Duration, env domain.SecretEnvelope, agentID int64, sessionID *int64, now time.Time) (EntrustSecretResult, error) {
+	recipients, placeholder, err := s.secretAddressing(ctx, threadID, in.RecipientSessionIDs, notePtr, sessionID)
+	if err != nil {
+		return EntrustSecretResult{}, err
 	}
 	msgID, err := s.stores.ThreadMessages.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, placeholder, nil, nil, nil, now)
 	if err != nil {
@@ -215,12 +258,7 @@ func (s *Service) ClaimSecret(ctx context.Context, actor domain.Actor, threadID,
 			return err
 		}
 		if rec.ErasedAt != nil || len(env.Ciphertext) == 0 {
-			return domain.NewRefusal(
-				410,
-				apiv3.CodeExpired,
-				"This secret has already been erased.",
-				"Ask the sender to entrust a new secret if still needed.",
-			)
+			return domain.SecretGoneRefusal(rec.ErasedReason)
 		}
 		if !rec.ExpiresAt.After(now) {
 			if err := s.stores.Secrets.EraseSecret(txCtx, rec.ID, "timeout", now); err != nil {
@@ -239,15 +277,19 @@ func (s *Service) ClaimSecret(ctx context.Context, actor domain.Actor, threadID,
 		if err != nil {
 			return fmt.Errorf("decrypt secret %d: %w", rec.ID, err)
 		}
-		allDelivered, err := s.stores.Secrets.MarkSecretReceived(txCtx, rec.ID, actor.SessionID, now)
+		receipt, err := s.stores.Secrets.MarkSecretReceived(txCtx, rec.ID, actor.SessionID, now)
 		if err != nil {
 			return err
+		}
+		if rec.FromSession && !receipt.First {
+			claimed := "delivered"
+			return domain.SecretGoneRefusal(&claimed)
 		}
 		res = ClaimSecretResult{
 			ID:     rec.ID,
 			Secret: string(plain),
 			Note:   rec.Note,
-			Erased: allDelivered,
+			Erased: receipt.AllDelivered,
 		}
 		return nil
 	})

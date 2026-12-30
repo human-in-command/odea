@@ -10,6 +10,7 @@ import (
 // GatewayRuntimeRepository reads guest gateways and updates activation/activity state.
 type GatewayRuntimeRepository interface {
 	ListGateways(ctx context.Context, threadID int64) ([]domain.GatewayRecord, error)
+	ListManagedGateways(ctx context.Context, userID int64) ([]domain.ManagedGateway, error)
 	GetGatewayByCodeHash(ctx context.Context, codeHash string) (domain.GatewayRecord, error)
 	GetGatewayByID(ctx context.Context, gwID int64) (domain.GatewayRecord, error)
 	ActivateGateway(ctx context.Context, gwID int64, tokenHash string, now time.Time) (domain.GatewayRecord, error)

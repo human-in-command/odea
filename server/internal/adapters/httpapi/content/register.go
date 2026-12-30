@@ -224,6 +224,7 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke", h.handleRevokeGateway)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/extend", h.handleExtendGateway)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm", h.handleRearmGateway)
+	mux.HandleFunc("GET /api/v3/ui/gateways", h.handleListManagedGateways)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/gateways", h.handleCreateGateway)
 	mux.HandleFunc("POST /api/v3/ui/gateway-proposals/{id}/approve", h.handleApproveGatewayProposal)
 	mux.HandleFunc("POST /api/v3/ui/gateway-proposals/{id}/reject", h.handleRejectGatewayProposal)
