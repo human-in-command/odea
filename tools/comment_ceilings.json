@@ -93,7 +93,7 @@
   "server/internal/ports/messaging": 106,
   "server/internal/ports/orchestration": 137,
   "server/internal/ports/projects": 57,
-  "server/internal/ports/session": 132,
+  "server/internal/ports/session": 25,
   "server/internal/ports/ui": 336,
   "server/internal/ports/worker": 87,
   "server/internal/reqcache": 17,
