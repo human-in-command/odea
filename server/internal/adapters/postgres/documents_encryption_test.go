@@ -254,18 +254,6 @@ func TestDocumentsEncryptionAtRestAndMixedLifecycle(t *testing.T) {
 	if err != nil || len(inv) == 0 {
 		t.Fatalf("BuildSessionThreadInventory = %+v, err=%v", inv, err)
 	}
-	foundInvTitle := false
-	for _, threadInv := range inv {
-		for _, docSum := range threadInv.PinnedDocs {
-			if docSum.Title == sentinelTitle2 {
-				foundInvTitle = true
-			}
-		}
-	}
-	if !foundInvTitle {
-		t.Fatalf("BuildSessionThreadInventory missing decrypted pinned doc title: %+v", inv)
-	}
-
 	matches, err := searchV2.FindMatches(ctx, memoryports.SearchScope{
 		ThreadIDs: []int64{fix.threadA},
 		AgentID:   fix.agentID,

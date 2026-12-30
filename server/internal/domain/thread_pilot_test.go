@@ -2,7 +2,7 @@ package domain
 
 import "testing"
 
-func TestWritesAsGoalPilot(t *testing.T) {
+func TestWritesAsThreadPilot(t *testing.T) {
 	t.Parallel()
 	const holder, creator, other, human int64 = 1, 2, 3, 4
 	id := func(v int64) *int64 { return &v }
@@ -37,8 +37,8 @@ func TestWritesAsGoalPilot(t *testing.T) {
 			[]ThreadParticipant{{AgentID: human, AgentType: "human"}, part(other, 30)}, writer(other, 30), true},
 	}
 	for _, tc := range cases {
-		if got := WritesAsGoalPilot(tc.th, tc.parts, tc.writer); got != tc.want {
-			t.Errorf("%s: WritesAsGoalPilot = %v, want %v", tc.name, got, tc.want)
+		if got := WritesAsThreadPilot(tc.th, tc.parts, tc.writer); got != tc.want {
+			t.Errorf("%s: WritesAsThreadPilot = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

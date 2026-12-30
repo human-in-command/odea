@@ -11936,6 +11936,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/confirm': Apiv3DeckResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': Apiv3DeckDetachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;

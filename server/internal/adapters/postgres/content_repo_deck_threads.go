@@ -24,6 +24,15 @@ func (r *ContentRepo) SetDeckPinnedForThread(ctx context.Context, deckID, thread
 	return nil
 }
 
+func (repo *ContentRepo) SetDeckReviewedForThread(ctx context.Context, deckID, threadID int64, reviewedAt time.Time) error {
+	if _, err := QuerierFromContext(ctx, repo.pool).Exec(ctx, `
+		UPDATE deck_threads SET reviewed_at = $1 WHERE deck_id = $2 AND thread_id = $3
+	`, reviewedAt, deckID, threadID); err != nil {
+		return fmt.Errorf("confirm deck %d in thread %d: %w", deckID, threadID, err)
+	}
+	return nil
+}
+
 func (r *ContentRepo) pinNewDeck(ctx context.Context, deckID, threadID int64, actorLabel string, now time.Time) error {
 	var pinnedBy *string
 	if actorLabel != "" {

@@ -249,6 +249,7 @@ export const TEXTS: Record<string, string> = {
   'cond.unavailable': 'Conduct telemetry is not available on this platform.',
   'cond.more_agents': '+{n} more agent(s)',
   'cond.rule.goal_stale': 'Stale thread goal',
+  'cond.rule.pinned_doc_stale': 'Stale pinned document',
   'cond.rule.steps_stale': 'Thread steps out of date',
   'cond.rule.too_long': 'Long message without summary',
   'cond.rule.question_too_thin': 'Thin human question',

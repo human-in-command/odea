@@ -6770,6 +6770,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/decks/{document_id}/confirm:
+    post:
+      operationId: post_threads_thread_id_decks_document_id_confirm
+      summary: Confirm a pinned document is still valid
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Document Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3DeckResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/documents:
     get:
       operationId: get_threads_thread_id_documents

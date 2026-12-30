@@ -164,36 +164,58 @@ func (h *Handler) handleUnpinDeck(w http.ResponseWriter, r *http.Request) {
 	h.handleDeckPinToggle(w, r, false)
 }
 
+func (h *Handler) handleConfirmDeck(writer http.ResponseWriter, request *http.Request) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, deck, err := h.loadPinnableDeck(request, actor)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	if err := h.deps.Content.ConfirmPinnedDeck(request.Context(), threadID, deck); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	out, err := h.deckResponse(request.Context(), actor, threadID, deck, true)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusOK, out)
+}
+
+func (h *Handler) loadPinnableDeck(request *http.Request, actor domain.Actor) (int64, domain.Deck, error) {
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		return 0, domain.Deck{}, err
+	}
+	deckID, err := httpx.ParsePositiveID(request.PathValue("document_id"), "document_id")
+	if err != nil {
+		return 0, domain.Deck{}, err
+	}
+	if _, err := h.LoadThreadForDeckAction(request.Context(), actor, threadID, true); err != nil {
+		return 0, domain.Deck{}, err
+	}
+	deck, err := h.deps.Content.GetDeck(request.Context(), actor, threadID, deckID, false)
+	if err != nil {
+		return 0, domain.Deck{}, err
+	}
+	if deck.ArchivedAt != nil {
+		return 0, domain.Deck{}, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first.")
+	}
+	if err := h.deps.Content.CanEditDeck(request.Context(), actor, threadID, deck.OwnerAgent); err != nil {
+		return 0, domain.Deck{}, err
+	}
+	return threadID, deck, nil
+}
+
 func (h *Handler) handleDeckPinToggle(w http.ResponseWriter, r *http.Request, pin bool) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, deck, err := h.loadPinnableDeck(r, actor)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if _, err := h.LoadThreadForDeckAction(r.Context(), actor, threadID, true); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	deck, err := h.deps.Content.GetDeck(r.Context(), actor, threadID, deckID, false)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	deckID = deck.ID
-	if deck.ArchivedAt != nil {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Conflict(apiv3.CodeDocumentArchived, "This deck is archived.", "Restore the deck first."))
-		return
-	}
-	if err := h.deps.Content.CanEditDeck(r.Context(), actor, threadID, deck.OwnerAgent); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
+	deckID := deck.ID
 	actorAgentID, _, whoName, err := h.LookupDeckActor(r.Context(), actor)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
