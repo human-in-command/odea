@@ -36023,6 +36023,7 @@ components:
             - paused
             - ready
             - suspended
+            - tool_unconfirmed
             - unconnected
             - unmeasured
     Apiv3UsageSubscriptionCredit:
@@ -53034,6 +53035,7 @@ components:
             - paused
             - ready
             - suspended
+            - tool_unconfirmed
             - unconnected
             - unmeasured
         resets_at:

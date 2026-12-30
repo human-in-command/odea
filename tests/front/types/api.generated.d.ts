@@ -356,7 +356,7 @@ export type Apiv3AutoAnswerStatus = 'corrected' | 'held' | 'sent';
 export type Apiv3AutoAnswerThreshold = 'from_80' | 'from_90' | 'from_95' | 'never';
 
 /** Go: odea/shared/apiv3.AvailabilityReason */
-export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'unconnected' | 'unmeasured';
+export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'tool_unconfirmed' | 'unconnected' | 'unmeasured';
 
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';

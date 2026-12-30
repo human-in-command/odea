@@ -31,7 +31,15 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		           ) ORDER BY al.quota_key ASC, al.id ASC)
 		           FROM tool_account_allowances al
 		           WHERE al.tool_account_id = ta.id
-		       ), '[]'::json) AS allowances
+		       ), '[]'::json) AS allowances,
+		       COALESCE((
+		           SELECT json_agg(json_build_object('machine', m.name, 'kind', ic.kind, 'key', ic.key, 'state', ic.state))
+		           FROM inventory_choices ic
+		           JOIN machines m ON m.id = ic.machine_id
+		           WHERE m.owner_user_id = ta.owner_user_id AND m.retired_at IS NULL
+		             AND ic.kind IN ('tool', 'outil')
+		             AND (ta.capabilities -> 'machines') ? m.name
+		       ), '[]'::json) AS tool_choices
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -58,15 +66,19 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 			typ, tier, tierOverrideStr string
 			zdrState, supervisedState  string
 			allowancesJSON             []byte
+			toolChoicesJSON            []byte
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Provider, &row.Label, &typ, &tier, &tierOverrideStr, &row.BillingTierOverrideAt,
 			&row.PreferredTool, &row.PromptCacheTTL, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
-			&zdrState, &supervisedState, &allowancesJSON,
+			&zdrState, &supervisedState, &allowancesJSON, &toolChoicesJSON,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
 		if row.Allowances, err = decodeAccountAllowances(allowancesJSON); err != nil {
+			return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
+		}
+		if row.ToolChoices, err = decodeAccountToolChoices(toolChoicesJSON); err != nil {
 			return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
 		}
 		applyAccountMark(&row.Marks, "zdr", zdrState)
@@ -109,6 +121,23 @@ func decodeAccountAllowances(raw []byte) ([]domain.SubscriptionAllowance, error)
 			MeasureOrigin:   domain.AllowanceMeasureOrigin(row.MeasureOrigin),
 			RemainingAmount: row.RemainingAmount, Currency: row.Currency, ExpiresAt: row.ExpiresAt,
 		})
+	}
+	return out, nil
+}
+
+func decodeAccountToolChoices(raw []byte) (map[string][]domain.InventoryChoice, error) {
+	var parsed []struct {
+		Machine string `json:"machine"`
+		Kind    string `json:"kind"`
+		Key     string `json:"key"`
+		State   string `json:"state"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("decode tool choices: %w", err)
+	}
+	out := make(map[string][]domain.InventoryChoice)
+	for _, row := range parsed {
+		out[row.Machine] = append(out[row.Machine], domain.InventoryChoice{Kind: row.Kind, Key: row.Key, State: row.State})
 	}
 	return out, nil
 }
