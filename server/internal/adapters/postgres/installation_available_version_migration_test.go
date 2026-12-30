@@ -3,6 +3,8 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"slices"
 	"testing"
 	"time"
 
@@ -40,11 +42,6 @@ func TestInstallationAvailableVersionMigration000139(t *testing.T) {
 		t.Fatalf("migrate 000139: %v", err)
 	}
 	orchestration := postgres.NewOrchestrationRepo(pool)
-	if _, err := orchestration.UpsertInstallation(ctx, domain.Installation{
-		MachineID: machineID, Tool: "tool-a", Capabilities: []byte(`{"present":{"odea/host.tool.update":{}}}`),
-	}); err != nil {
-		t.Fatalf("declare: %v", err)
-	}
 	repo := postgres.NewMachineRepo(pool)
 	target, err := repo.GetToolUpdateTarget(ctx, machineID, owner, "tool-a")
 	if err != nil || target.InstallationID != capable || target.AvailableVersion != "" {
@@ -70,5 +67,28 @@ func TestInstallationAvailableVersionMigration000139(t *testing.T) {
 	claimed, err := orchestration.ClaimPendingActionsForMachine(ctx, machineID, 10)
 	if err != nil || len(claimed) != 1 || claimed[0].ID != actionID {
 		t.Fatalf("claimed = %+v, %v, want only action %d", claimed, err, actionID)
+	}
+	body, err := fs.ReadFile(migrations.FS, "000139_installation_available_version.sql")
+	if err != nil {
+		t.Fatalf("read 000139: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(body)); err != nil {
+		t.Fatalf("re-run 000139: %v", err)
+	}
+	var flagged []int64
+	if err := pool.QueryRow(ctx, `SELECT array_agg(id) FROM installations WHERE tool_update_capable`).Scan(&flagged); err != nil {
+		t.Fatalf("read flags: %v", err)
+	}
+	if !slices.Equal(flagged, []int64{capable}) {
+		t.Fatalf("capable installations = %v, want [%d]", flagged, capable)
+	}
+	if _, err := orchestration.UpsertInstallation(ctx, domain.Installation{
+		MachineID: machineID, Tool: "tool-a", Capabilities: []byte(`{"present":{}}`),
+	}); err != nil {
+		t.Fatalf("declare: %v", err)
+	}
+	var stillCapable bool
+	if err := pool.QueryRow(ctx, `SELECT tool_update_capable FROM installations WHERE id = $1`, capable).Scan(&stillCapable); err != nil || stillCapable {
+		t.Fatalf("flag after a declaration without the capability = %v, %v", stillCapable, err)
 	}
 }

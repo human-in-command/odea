@@ -8,6 +8,11 @@ ALTER TABLE installations ADD COLUMN IF NOT EXISTS available_version TEXT;
 ALTER TABLE installations ADD COLUMN IF NOT EXISTS available_checked_at TIMESTAMPTZ;
 ALTER TABLE installations ADD COLUMN IF NOT EXISTS tool_update_capable BOOLEAN NOT NULL DEFAULT FALSE;
 
+UPDATE installations
+SET tool_update_capable = TRUE
+WHERE tool_update_capable = FALSE
+  AND COALESCE(capabilities->'present', '{}'::jsonb) ? 'odea/host.tool.update';
+
 CREATE UNIQUE INDEX IF NOT EXISTS actions_one_open_tool_update
     ON actions (target_installation_id)
     WHERE type = 'odea/host.tool.update' AND state IN ('requested', 'in_progress');
