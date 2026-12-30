@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 
 import { isMultiQuota, levelSlotOf, quotaKeysOf, quotaRowsOf, windowsOfQuota } from '../../../web/js/plans/subscription-quotas-pure.ts';
 import { levelMatrix, levelRows, chooseModel, restoreLevel } from '../../../web/js/plans/subscription-models-pure.ts';
@@ -26,6 +26,8 @@ const ANTHROPIC = {
 };
 
 beforeEach(() => setAppLanguage('en'));
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a subscription with two named quotas lists both, in the server order, by name', () => {
   assert.equal(isMultiQuota(GOOGLE), true);

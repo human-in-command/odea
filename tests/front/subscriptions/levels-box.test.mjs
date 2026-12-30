@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
@@ -87,6 +87,8 @@ function installMinimalDom() {
     globalThis.matchMedia = saved.matchMedia;
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('multi-quota drawer shows the levels title once and keeps a row and restore button for a level cleared by a choice', async () => {
   const restoreDom = installMinimalDom();
