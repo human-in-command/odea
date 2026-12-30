@@ -107,6 +107,7 @@ func BlockToJSON(b domain.Block) BlockResponse {
 		DocumentID:    b.DeckID,
 		DeckID:        b.DeckID,
 		ThreadID:      b.ThreadID,
+		Favorite:      b.Favorite,
 		Position:      b.Position,
 		Round:         b.Round,
 		Type:          domain.BlockType(b.Type),

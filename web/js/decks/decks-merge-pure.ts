@@ -30,6 +30,8 @@ export function mergeBlockUpdate(known: DeckBlock | null | undefined, incoming: 
     merged.previous_verdict = known.previous_verdict;
   }
   if (!merged.correction && known.correction && known.content === merged.content && known.caption === merged.caption) merged.correction = known.correction;
+  // Block-level replies never say the favorite: only a deck read and a mark do.
+  if (known.favorite) merged.favorite = true;
   if (preserveProposals) {
     const incomingProps = Array.isArray(incoming.open_proposals) ? incoming.open_proposals : [];
     const knownProps = Array.isArray(known.open_proposals) ? known.open_proposals : [];

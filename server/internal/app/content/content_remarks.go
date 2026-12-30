@@ -224,6 +224,7 @@ func (s *Service) DeckExit(ctx context.Context, actor domain.Actor, deck *domain
 		return nil, false, err
 	}
 	upTo := domain.ReaderRound(deck.State, deck.Round, nil)
+	_, deck.FavoritesRemoved = domain.UnsentFavorites(deck.Favorites, sends, upTo)
 	remarks, tells := domain.DeckExit(*deck, open, humanAgentIDs, sends, upTo)
 	return remarks, tells, nil
 }

@@ -3,7 +3,7 @@ import { choicesElsewhere, readerGesture } from './decks-answer-pure.ts';
 import { api } from '../core/core.ts';
 import { authorName } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
-import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor } from './decks-pure.ts';
+import { blockChoices, conflict, focusAfterDecision, mergeConflict, replaceBlock, mergeBlockUpdate, clickStatus, nextAfter, neighbor, withFavorites } from './decks-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { choiceHolder, screenBlock } from './decks-screen-work.ts';
 import { focusOfChosenPanel } from './decks-fields-pure.ts';
@@ -89,6 +89,31 @@ function createDecisionFocus({ state, ids }: DecideContext) {
   return { decisionButton, focusDecision };
 }
 
+function createFavoriteToggle({ state, block, canWrite, syncLiveDrafts, draw, tid, words, read }: DecideContext, doSignal: (m: string) => void) {
+  async function toggleFavorite(id: number) {
+    const b = block(id);
+    if (!b || b.archived || !canWrite() || choicesElsewhere(state.doc) || state.sending.has(id)) return;
+    syncLiveDrafts();
+    state.sending.add(id);
+    state.notes.delete(id);
+    draw();
+    try {
+      const r: Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite'> = await readerGesture(state, read, () => api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/favorite`, state.doc?.round), { favorite: !b.favorite }));
+      state.blocks = withFavorites(state.blocks, r.favorites || []);
+      state.sending.delete(id);
+    } catch (err) {
+      const e = (err as Failure);
+      state.sending.delete(id);
+      doSignal(archivedDocumentMessage(e, words()) || tp('te.status_failed'));
+      read();
+    }
+    state.focus = { f: `fav${id}`, repli: `c${id}` };
+    draw();
+  }
+
+  return toggleFavorite;
+}
+
 export function createDeckDecide({
   signal, setCurrent, panelOf, draw, state, center, ids, stack, block, canWrite, syncLiveDrafts, tid, docId, words,
   read,
@@ -167,6 +192,8 @@ export function createDeckDecide({
     draw();
   }
 
+  const toggleFavorite = createFavoriteToggle(ctx, doSignal);
+
   // "Follow recommendations": all panels or none; nothing goes to the author before Send.
   async function decideMany(verdicts: { block_id: number, status: string, version: number | undefined }[]) {
     if (!verdicts.length || !canWrite() || choicesElsewhere(state.doc) || verdicts.some((v) => state.sending.has(v.block_id))) return;
@@ -191,5 +218,5 @@ export function createDeckDecide({
     }
   }
 
-  return { doSignal, choose, go, turnCard, doLater, decide, decideMany };
+  return { doSignal, choose, go, turnCard, doLater, decide, decideMany, toggleFavorite };
 }

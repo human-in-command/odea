@@ -428,6 +428,14 @@ func choicesMark(b *apiv3.BlockResponse) string {
 	return ""
 }
 
+// favoriteMark: the human's favorite of its section, nothing otherwise.
+func favoriteMark(b *apiv3.BlockResponse) string {
+	if b.Favorite {
+		return " · favorite"
+	}
+	return ""
+}
+
 // placeMark: where a block stands: in the panel above it, or beside it.
 func placeMark(b *apiv3.BlockResponse) string {
 	if b.Panel != nil {

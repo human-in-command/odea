@@ -90,7 +90,7 @@ export function mountWork(hostName: HTMLElement, { tid, docId, thread, retour: l
   });
   bindSelectionBar(dom, state, { showBar, commentPassage });
   const { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen } = createDeckCardHead({
-    boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), sendRemark, drawTable: (...a) => drawTable(...a), canCorrect, correctDialog,
+    boardCols, center: dom.center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card: (...a) => card(...a), renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput: () => focusInput(), renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide: (...a) => decide(...a), toggleFavorite: (...a) => toggleFavorite(...a), sendRemark, drawTable: (...a) => drawTable(...a), canCorrect, correctDialog,
   });
   const { drawTable } = createDeckTable({
     state, brs, choose: (...a) => choose(...a), decide: (...a) => decide(...a), decideMany: (...a) => decideMany(...a), openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog,
@@ -113,7 +113,7 @@ export function mountWork(hostName: HTMLElement, { tid, docId, thread, retour: l
   const { drawRemarks, focusInput } = createDeckRemarks({
     state, sheet: dom.sheet, openSheet, headRem: dom.headRem, listRem: dom.listRem, composition: dom.composition, right: dom.right, block, canWrite, words, blockLink, passageQuote, readingNote, blockChip, pendingPassage, brs, docId, draw, tid, read, sendRemark, showRefusal,
   });
-  const { doSignal, choose, go, turnCard, doLater, decide, decideMany } = createDeckDecide({
+  const { doSignal, choose, go, turnCard, doLater, decide, decideMany, toggleFavorite } = createDeckDecide({
     signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, docId, words, read,
   });
   const { drawAnswer, drawSendNow } = createDeckAnswer({

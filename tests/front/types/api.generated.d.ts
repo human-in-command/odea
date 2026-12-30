@@ -414,6 +414,7 @@ export interface Apiv3BlockEditedResponse {
   deck_id: number;
   description: string | null;
   document_id: number;
+  favorite?: boolean;
   heading: string | null;
   heading_only: boolean;
   id: number;
@@ -474,6 +475,7 @@ export interface Apiv3BlockResponse {
   deck_id: number;
   description: string | null;
   document_id: number;
+  favorite?: boolean;
   heading: string | null;
   heading_only: boolean;
   id: number;
@@ -6004,6 +6006,13 @@ export interface ContentUiBlockRemarkCreatedResponse {
   remark: Apiv3RemarkResponse;
   replies_to?: number;
   woken: string[] | null;
+  reader?: Apiv3DeckReaderDetail;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiDeckFavoritesResponse */
+export interface ContentUiDeckFavoritesResponse {
+  deck_id: number;
+  favorites: number[] | null;
   reader?: Apiv3DeckReaderDetail;
 }
 
@@ -12086,6 +12095,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': UiEraseAttachmentJSON;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite': ContentUiDeckFavoritesResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;

@@ -333,6 +333,13 @@
   padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
 .trv-menu3-b .trv-ic { width: 14px; height: 14px; }
 .trv-menu3-b:hover, .trv-menu3-b.on { color: var(--text); border-color: var(--edging); }
+.trv-fav { flex: none; display: inline-flex; align-items: center; gap: 4px; min-width: 30px; min-height: 30px; justify-content: center;
+  padding: 0 4px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-size: 12px; }
+button.trv-fav { cursor: pointer; }
+.trv-fav .trv-ic { width: 14px; height: 14px; }
+button.trv-fav:hover { color: var(--text); border-color: var(--edging); }
+.trv-fav.on { color: var(--text-strong); border-color: var(--humain); padding: 0 8px; font-weight: 650; }
+.trv[data-mode="mobile"] .trv-fav { min-width: 40px; min-height: 40px; }
 .trv-menu3 { position: absolute; top: calc(100% + 4px); right: 0; z-index: 6; display: flex; flex-direction: column;
   min-width: min(250px, calc(100vw - 16px)); max-width: calc(100vw - 16px); padding: 6px; gap: 2px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
   box-shadow: 0 12px 32px rgba(var(--shadow-rgb),.35); }

@@ -13956,6 +13956,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite:
+    post:
+      operationId: post_ui_threads_thread_id_blocks_block_id_favorite
+      summary: "Mark a panel as the favorite of its section (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: block_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: round
+          in: query
+          required: false
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockFavoriteBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentUiDeckFavoritesResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_move
@@ -19193,6 +19236,16 @@ components:
       required:
         - code
       title: ExchangeIn
+    BlockFavoriteBody:
+      properties:
+        favorite:
+          type: boolean
+          title: Favorite
+      additionalProperties: false
+      type: object
+      required:
+        - favorite
+      title: BlockFavoriteBody
     FeedbackBody:
       properties:
         action:
@@ -23836,6 +23889,8 @@ components:
             - 'null'
         document_id:
           type: integer
+        favorite:
+          type: boolean
         heading:
           type:
             - string
@@ -24049,6 +24104,8 @@ components:
             - 'null'
         document_id:
           type: integer
+        favorite:
+          type: boolean
         heading:
           type:
             - string
@@ -39519,6 +39576,22 @@ components:
             - 'null'
           items:
             type: string
+    ContentUiDeckFavoritesResponse:
+      type: object
+      required:
+        - deck_id
+        - favorites
+      properties:
+        deck_id:
+          type: integer
+        favorites:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
     ContentUiDeckListItemResponse:
       type: object
       required:
