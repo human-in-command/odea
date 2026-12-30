@@ -1,7 +1,7 @@
 {
   "connector/cmd/odea": 589,
   "connector/grammar": 10,
-  "connector/internal/api": 128,
+  "connector/internal/api": 105,
   "connector/internal/catalog": 34,
   "connector/internal/cmdusage": 30,
   "connector/internal/config": 69,
