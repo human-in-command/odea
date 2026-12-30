@@ -242,7 +242,9 @@ function installWorld() {
   };
   globalThis.removeEventListener = (type, fn) => { winListeners.get(type)?.delete(fn); };
   globalThis.dispatchEvent = (ev) => {
-    for (const fn of [...(winListeners.get(ev.type) || [])]) fn.call(globalThis, ev);
+    for (const fn of [...(winListeners.get(ev.type) || [])]) {
+      try { fn.call(globalThis, ev); } catch (error) { listenerErrors.push(error); }
+    }
     return true;
   };
   globalThis.matchMedia = (q) => ({
@@ -301,6 +303,7 @@ function installWorld() {
   };
 }
 
+const listenerErrors = [];
 let world = null;
 after(() => { if (world) world.restore(); });
 
