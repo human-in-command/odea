@@ -48,6 +48,9 @@ export interface Apiv3AcceptFreeToolResponse {
   delegation_id: number;
 }
 
+/** Go: odea/shared/apiv3.AccessMode */
+export type Apiv3AccessMode = 'api_key' | 'keyless' | 'local' | 'login';
+
 /** Go: odea/shared/apiv3.Action */
 export interface Apiv3Action {
   id: number;
@@ -862,6 +865,12 @@ export interface Apiv3CreateWakeupResponse {
   system_message_id: number;
   line: string;
 }
+
+/** Go: odea/shared/apiv3.CredentialCustody */
+export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
+
+/** Go: odea/shared/apiv3.CredentialState */
+export type Apiv3CredentialState = 'absent' | 'exhausted' | 'revoked_by_provider' | 'unverified' | 'valid';
 
 /** Go: odea/shared/apiv3.DecisionCreatedResponse */
 export interface Apiv3DecisionCreatedResponse {
@@ -2654,6 +2663,9 @@ export interface Apiv3OverviewToolAccount {
   detected_billing_tier: Apiv3BillingTier;
   billing_tier_override: Apiv3BillingTier | null;
   effective_billing_tier: Apiv3BillingTier;
+  access_mode: Apiv3AccessMode;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   prompt_cache_ttl: Apiv3PromptCacheChoice | null;

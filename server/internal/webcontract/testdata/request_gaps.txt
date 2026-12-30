@@ -92,17 +92,11 @@ POST /api/v3/sessions/spawn | repo | hidden
 POST /api/v3/sessions/spawn | starter | hidden
 POST /api/v3/sessions/spawn | thread_id | hidden
 POST /api/v3/sessions/{session_id}/handoff | approved_by | hidden
-POST /api/v3/sessions/{session_id}/handoff | confirm | hidden
-POST /api/v3/sessions/{session_id}/handoff | confirm_exhausted | hidden
 POST /api/v3/sessions/{session_id}/handoff | delay_minutes | hidden
 POST /api/v3/sessions/{session_id}/handoff | effort | hidden
 POST /api/v3/sessions/{session_id}/handoff | handoff_note | hidden
 POST /api/v3/sessions/{session_id}/handoff | level | hidden
-POST /api/v3/sessions/{session_id}/handoff | model | hidden
-POST /api/v3/sessions/{session_id}/handoff | prompt_cache_ttl | hidden
 POST /api/v3/sessions/{session_id}/handoff | reason | hidden
-POST /api/v3/sessions/{session_id}/handoff | reasoning | hidden
-POST /api/v3/sessions/{session_id}/handoff | tool | hidden
 POST /api/v3/sessions/{session_id}/handoff | trigger_kind | hidden
 POST /api/v3/sessions/{session_id}/handoffs | approved_by | hidden
 POST /api/v3/sessions/{session_id}/handoffs | delay_minutes | hidden

@@ -76,8 +76,8 @@ func TestGoogleAPIKeyDeclarationAndSecondKeyNoDrift(t *testing.T) {
 		accsSingle[0].Label != "Google Primary" {
 		t.Fatalf("unexpected api account metadata: %+v", accsSingle[0])
 	}
-	if len(accsSingle[0].Tools) != 3 || accsSingle[0].Tools[0] != "pi" || accsSingle[0].Tools[1] != "opencode" || accsSingle[0].Tools[2] != "dsh" {
-		t.Fatalf("expected default tools [pi opencode dsh], got %v", accsSingle[0].Tools)
+	if servingTools(accsSingle[0]) != "opencode,pi,dsh" {
+		t.Fatalf("expected the tools a key can be handed to, got %v", servingTools(accsSingle[0]))
 	}
 	if cond := provSingle.ReadQuotasCondition(accsSingle[0]); cond == "" {
 		t.Fatalf("expected non-empty ReadQuotasCondition for unmeasured API key")

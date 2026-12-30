@@ -83,18 +83,6 @@ func findOwnerAccountByID(accounts []domain.ToolAccount, id int64) (domain.ToolA
 	return domain.ToolAccount{}, false
 }
 
-func installationBindsAccount(inst domain.Installation, accountID int64) bool {
-	if inst.ToolAccountID != nil && *inst.ToolAccountID == accountID {
-		return true
-	}
-	for _, ia := range inst.Accounts {
-		if ia.ToolAccountID == accountID {
-			return true
-		}
-	}
-	return false
-}
-
 func declaredModelsForAccount(inst domain.Installation, accountID int64) []string {
 	var ids []string
 	for _, ia := range inst.Accounts {
@@ -136,13 +124,21 @@ func (s *Service) launchPrepareExplicitAccount(
 			!strings.EqualFold(domain.NormalizeToolAlias(inst.Tool), sel.Tool) {
 			continue
 		}
-		if installationBindsAccount(*inst, accID) {
+		if domain.InstallationBindsAccount(*inst, accID) {
 			targetInst = inst
 			break
 		}
 	}
 	if targetInst == nil {
 		ref := domain.ExplicitAccountNotBoundRefusal(acc, mach.Name, sel.Tool)
+		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
+		return sel, ref
+	}
+	ref, err := s.checkAccountAccess(ctx, acc, *targetInst, mach.ID, mach.Name)
+	if err != nil {
+		return sel, err
+	}
+	if ref != nil {
 		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
 		return sel, ref
 	}
@@ -212,16 +208,14 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 	if err != nil {
 		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
 	}
-	var targetInstID *int64
-	for i := range insts {
-		if strings.EqualFold(insts[i].Tool, tool) && installationBindsAccount(insts[i], acc.ID) {
-			id := insts[i].ID
-			targetInstID = &id
-			break
-		}
-	}
-	if targetInstID == nil {
+	targetInst := boundInstallation(insts, tool, acc.ID)
+	if targetInst == nil {
 		return preparedHandoff{}, true, fmt.Errorf("API-key subscription %d not bound to %s on %q: %w", acc.ID, tool, sess.MachineName, domain.ErrConflict)
+	}
+	if ref, err := s.checkAccountAccess(ctx, acc, *targetInst, sess.MachineID, sess.MachineName); err != nil {
+		return preparedHandoff{}, true, err
+	} else if ref != nil {
+		return preparedHandoff{}, true, fmt.Errorf("%s: %w", ref.Why, domain.ErrConflict)
 	}
 	if err := s.checkHandoffToolNotSuspended(ctx, sess, tool); err != nil {
 		return preparedHandoff{}, true, err
@@ -251,7 +245,7 @@ func (s *Service) wakeExplicitAPIAccountSetup(
 		CurrentEffort:     reasoning,
 		Depth:             depth,
 		Provider:          strings.ToLower(strings.TrimSpace(acc.Provider)),
-		TargetInstID:      targetInstID,
+		TargetInstID:      &targetInst.ID,
 		TargetAccountID:   &accID,
 		LaunchChoice:      domain.ChoiceOf(handoffParams.Choice),
 		LevelFallback:     handoffParams.levelFallback(),

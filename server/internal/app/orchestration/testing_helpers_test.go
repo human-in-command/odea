@@ -21,6 +21,7 @@ func lot1aStores(repo *lot1aOrchRepo) Stores {
 		Quotas:              repo,
 		Installations:       repo,
 		InstallAccounts:     repo,
+		MachineAccess:       repo,
 		Launches:            repo,
 		LaunchApprovals:     repo,
 		Actions:             repo,

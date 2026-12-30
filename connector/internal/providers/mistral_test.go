@@ -109,7 +109,7 @@ func TestMistralAccountFromDotEnvAndNeverLeaksKey(t *testing.T) {
 	if strings.Contains(id, rawKey) || strings.Contains(id, rawKey[:8]) {
 		t.Fatalf("identifier leaks key: %q", id)
 	}
-	if accs[0].Provider != "mistral" || len(accs[0].Tools) != 1 || accs[0].Tools[0] != "vibe" {
+	if accs[0].Provider != "mistral" || servingTools(accs[0]) != "vibe" {
 		t.Fatalf("unexpected account: %+v", accs[0])
 	}
 }

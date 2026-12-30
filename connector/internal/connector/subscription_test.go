@@ -13,7 +13,7 @@ type keyedProvider struct{ key, tool string }
 func (keyedProvider) Name() string  { return "cursor" }
 func (keyedProvider) Label() string { return "Cursor" }
 func (p keyedProvider) MachineAccounts() ([]contract.LocalAccount, error) {
-	return []contract.LocalAccount{{Provider: "cursor", Label: "Team", Type: "subscription", Tools: []string{p.tool}}}, nil
+	return []contract.LocalAccount{{Provider: "cursor", Label: "Team", Type: "subscription", ConfiguredTools: []string{p.tool}}}, nil
 }
 func (p keyedProvider) Identifier(contract.LocalAccount) string { return p.key }
 
@@ -50,7 +50,7 @@ type servingProvider struct{ provider, tool, key string }
 func (p servingProvider) Name() string  { return p.provider }
 func (p servingProvider) Label() string { return p.provider }
 func (p servingProvider) MachineAccounts() ([]contract.LocalAccount, error) {
-	return []contract.LocalAccount{{Provider: p.provider, Label: p.key, Type: "subscription", Tools: []string{p.tool}}}, nil
+	return []contract.LocalAccount{{Provider: p.provider, Label: p.key, Type: "subscription", ConfiguredTools: []string{p.tool}}}, nil
 }
 func (p servingProvider) Identifier(contract.LocalAccount) string { return p.key }
 

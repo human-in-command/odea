@@ -155,9 +155,9 @@ func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports
 func mergeAccountInstallations(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
-			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at
+			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at, binding_origin
 		)
-		SELECT installation_id, $2, FALSE, models, max_slots, available_slots, available, status, warm, measured_at
+		SELECT installation_id, $2, FALSE, models, max_slots, available_slots, available, status, warm, measured_at, binding_origin
 		FROM installation_accounts WHERE tool_account_id = $1
 		ON CONFLICT (installation_id, tool_account_id) DO NOTHING
 	`, p.GhostID, p.TargetID); err != nil {

@@ -79,7 +79,12 @@ func (s *Service) rescueHandoffSetup(
 	storedTool, storedModel := handoffParams.Tool, handoffParams.Model
 	storedReasoning, storedLevel := handoffParams.Reasoning, handoffParams.Level
 
+	storedAccountID, err := s.storedHandoffAccount(ctx, sess, handoffParams)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
 	prep, prepErr := s.prepareHandoffLaunch(ctx, sess, RequestHandoffInput{
+		ToolAccountID:  storedAccountID,
 		Tool:           storedTool,
 		Model:          storedModel,
 		Reasoning:      storedReasoning,

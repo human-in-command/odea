@@ -17,7 +17,7 @@ func TestOfferModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 		{"anthropic", "claude-opus-5-5"},
 		{"", "free"},
 	} {
-		if !OfferModelAllowed(ok[0], ok[1]) {
+		if !OfferModelAllowed(ok[0], ok[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%s refused", ok[0], ok[1])
 		}
 	}
@@ -28,7 +28,7 @@ func TestOfferModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 		{"openrouter", "free"}, // the name the grid gives it: what a machine declares completes it
 		{"openrouter", ""},
 	} {
-		if OfferModelAllowed(no[0], no[1]) {
+		if OfferModelAllowed(no[0], no[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%q accepted", no[0], no[1])
 		}
 	}

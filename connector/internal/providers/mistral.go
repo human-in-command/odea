@@ -144,11 +144,11 @@ func (m *Mistral) MachineAccounts() ([]contract.LocalAccount, error) {
 		label = contract.Truncate(m.conf.Label, 100)
 	}
 	return []contract.LocalAccount{{
-		Provider: "mistral",
-		Label:    label,
-		Type:     "subscription",
-		Tools:    []string{"vibe"},
-		Conf:     contract.AccountConf{IdentityKey: "mistral:key:" + hex.EncodeToString(sum[:8])},
+		Provider:   "mistral",
+		Label:      label,
+		Type:       "subscription",
+		AccessMode: apiv3.AccessModeAPIKey,
+		Conf:       contract.AccountConf{IdentityKey: "mistral:key:" + hex.EncodeToString(sum[:8])},
 	}}, nil
 }
 
@@ -166,11 +166,11 @@ func (m *Mistral) unreadableKeyAccount() []contract.LocalAccount {
 		return nil
 	}
 	return []contract.LocalAccount{{
-		Provider: "mistral",
-		Label:    "Mistral (Vibe): no key in cle_fichier, <VIBE_HOME>/.env or $" + m.envVarName(),
-		Type:     "subscription",
-		Tools:    []string{"vibe"},
-		Conf:     contract.AccountConf{},
+		Provider:   "mistral",
+		Label:      "Mistral (Vibe): no key in cle_fichier, <VIBE_HOME>/.env or $" + m.envVarName(),
+		Type:       "subscription",
+		AccessMode: apiv3.AccessModeAPIKey,
+		Conf:       contract.AccountConf{},
 	}}
 }
 
