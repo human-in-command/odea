@@ -40,19 +40,13 @@ func CheckTerminationAsk(actor Actor, ask TerminationAsk) *Refusal {
 	return nil
 }
 
-type TerminationLauncher struct {
-	SessionID int64
-	Handle    string
-	Open      bool
-}
-
-func NotLauncherRefusal(targetSessionID int64, launcher TerminationLauncher) *Refusal {
+func NotLauncherRefusal(targetSessionID, launcherSessionID int64, launcherHandle string, launcherOpen bool) *Refusal {
 	why := fmt.Sprintf("Session %d can only be terminated by its owner/operator, by the session that spawned it, or by itself.", targetSessionID)
 	ask := fmt.Sprintf(`odea terminate %d --ask-human "<reason>"`, targetSessionID)
-	if launcher.SessionID > 0 && launcher.Open {
-		name := fmt.Sprintf("session %d", launcher.SessionID)
-		if launcher.Handle != "" {
-			name += " (" + launcher.Handle + ")"
+	if launcherSessionID > 0 && launcherOpen {
+		name := fmt.Sprintf("session %d", launcherSessionID)
+		if launcherHandle != "" {
+			name += " (" + launcherHandle + ")"
 		}
 		return Forbidden(CodeNotLauncher, why, fmt.Sprintf(
 			"Ask %s, which launched session %d and is still open, to end session %d in the thread you share. If it cannot, ask the owner with: %s",

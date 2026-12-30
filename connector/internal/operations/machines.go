@@ -480,26 +480,27 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 		state + ")", Raw: raw}, nil
 }
 
-func (g *Operations) askHumanToEnd(a A) (Output, error) {
-	if a.Bool("action") || !a.Bool("session") {
+func (g *Operations) askHumanToEnd(args A) (Output, error) {
+	if args.Bool("action") || !args.Bool("session") {
 		return Output{}, usage("a session, not --action, with --ask-human", `odea terminate <session> --ask-human "<reason>"`)
 	}
-	reason := strings.TrimSpace(a.String("ask_human"))
+	reason := strings.TrimSpace(args.String("ask_human"))
 	if reason == "" {
 		return Output{}, usage("a reason for --ask-human", `odea terminate <session> --ask-human "<reason>", in a few sentences the owner reads`)
 	}
+	session := args.String("session")
 	resp, raw, err := answeredRuntime[apiv3.SessionTerminationRequestRecorded](g, "POST",
-		"/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/termination-requests", endRequestBody{Reason: reason})
+		"/api/v3/sessions/"+url.PathEscape(session)+"/termination-requests", endRequestBody{Reason: reason})
 	if err != nil {
 		return Output{}, err
 	}
 	id := strconv.FormatInt(resp.Request.ID, 10)
 	if !resp.Created {
-		return Output{Text: "request to end session " + a.String("session") + " already pending since " +
+		return Output{Text: "request to end session " + session + " already pending since " +
 			resp.Request.CreatedAt.In(Paris).Format("2006-01-02 15:04") + " (request " + id + "): " +
 			resp.Request.Reason + " — the owner has not answered yet", Raw: raw}, nil
 	}
-	return Output{Text: "ok request to end session " + a.String("session") + " sent to its owner (request " + id +
+	return Output{Text: "ok request to end session " + session + " sent to its owner (request " + id +
 		", pending): the owner answers in Odea", Raw: raw}, nil
 }
 

@@ -11,27 +11,24 @@ func (s *Service) checkTerminationLauncher(ctx context.Context, actor domain.Act
 	if domain.CanTerminateSession(actor, sess.ID, sess.MachineID, actorLineage, launchRequesterSessionIDs) {
 		return nil
 	}
-	launcher, err := s.terminationLauncher(ctx, spawnAct)
+	launcherID, launcherHandle, launcherOpen, err := s.terminationLauncher(ctx, spawnAct)
 	if err != nil {
 		return err
 	}
-	return domain.NotLauncherRefusal(sess.ID, launcher)
+	return domain.NotLauncherRefusal(sess.ID, launcherID, launcherHandle, launcherOpen)
 }
 
-func (s *Service) terminationLauncher(ctx context.Context, spawnAct *domain.Action) (domain.TerminationLauncher, error) {
-	var launcher domain.TerminationLauncher
+func (s *Service) terminationLauncher(ctx context.Context, spawnAct *domain.Action) (int64, string, bool, error) {
 	if spawnAct == nil || spawnAct.RequesterSessionID == nil || *spawnAct.RequesterSessionID <= 0 {
-		return launcher, nil
+		return 0, "", false, nil
 	}
-	launcher.SessionID = *spawnAct.RequesterSessionID
-	sess, err := s.sessions.GetSessionByID(ctx, launcher.SessionID)
+	launcherID := *spawnAct.RequesterSessionID
+	sess, err := s.sessions.GetSessionByID(ctx, launcherID)
 	if errors.Is(err, domain.ErrNotFound) {
-		return launcher, nil
+		return launcherID, "", false, nil
 	}
 	if err != nil {
-		return launcher, err
+		return 0, "", false, err
 	}
-	launcher.Handle = sess.Handle()
-	launcher.Open = sess.EndedAt == nil
-	return launcher, nil
+	return launcherID, sess.Handle(), sess.EndedAt == nil, nil
 }

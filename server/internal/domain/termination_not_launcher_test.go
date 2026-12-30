@@ -9,37 +9,43 @@ func TestNotLauncherRefusal(t *testing.T) {
 	const ask = `odea terminate 42 --ask-human "<reason>"`
 	cases := []struct {
 		name     string
-		launcher TerminationLauncher
+		launcher int64
+		handle   string
+		open     bool
 		wantHas  []string
 		wantNot  []string
 	}{
 		{
 			name:     "open launcher is named and asked first",
-			launcher: TerminationLauncher{SessionID: 37, Handle: "dev@host", Open: true},
+			launcher: 37,
+			handle:   "dev@host",
+			open:     true,
 			wantHas:  []string{"Ask session 37 (dev@host), which launched session 42 and is still open", "ask the owner with: " + ask},
 			wantNot:  []string{"is closed or unknown"},
 		},
 		{
 			name:     "open launcher without a handle is still named",
-			launcher: TerminationLauncher{SessionID: 37, Open: true},
+			launcher: 37,
+			open:     true,
 			wantHas:  []string{"Ask session 37, which launched session 42"},
 		},
 		{
 			name:     "closed launcher gives the command",
-			launcher: TerminationLauncher{SessionID: 37, Handle: "dev@host", Open: false},
+			launcher: 37,
+			handle:   "dev@host",
+			open:     false,
 			wantHas:  []string{"The session that launched session 42 is closed or unknown: ask the owner with: " + ask},
 			wantNot:  []string{"Ask session"},
 		},
 		{
-			name:     "no launcher gives the command",
-			launcher: TerminationLauncher{},
-			wantHas:  []string{"closed or unknown: ask the owner with: " + ask},
-			wantNot:  []string{"Ask session"},
+			name:    "no launcher gives the command",
+			wantHas: []string{"closed or unknown: ask the owner with: " + ask},
+			wantNot: []string{"Ask session"},
 		},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			refusal := NotLauncherRefusal(42, c.launcher)
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			refusal := NotLauncherRefusal(42, tc.launcher, tc.handle, tc.open)
 			if refusal == nil {
 				t.Fatal("refusal is nil")
 			}
@@ -49,14 +55,14 @@ func TestNotLauncherRefusal(t *testing.T) {
 			if !strings.Contains(refusal.Why, "Session 42 can only be terminated") {
 				t.Errorf("why = %q", refusal.Why)
 			}
-			for _, want := range c.wantHas {
+			for _, want := range tc.wantHas {
 				if !strings.Contains(refusal.WhatToDo, want) {
 					t.Errorf("what_to_do = %q, want it to contain %q", refusal.WhatToDo, want)
 				}
 			}
-			for _, not := range c.wantNot {
-				if strings.Contains(refusal.WhatToDo, not) {
-					t.Errorf("what_to_do = %q, must not contain %q", refusal.WhatToDo, not)
+			for _, unwanted := range tc.wantNot {
+				if strings.Contains(refusal.WhatToDo, unwanted) {
+					t.Errorf("what_to_do = %q, must not contain %q", refusal.WhatToDo, unwanted)
 				}
 			}
 		})
