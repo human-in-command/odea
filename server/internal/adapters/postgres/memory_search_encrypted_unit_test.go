@@ -41,12 +41,12 @@ func TestBuildSearchMarkLookupsAndPredicateSQL(t *testing.T) {
 		t.Fatalf("marks must differ across keys and scopes: %+v", lookups)
 	}
 
-	pred := searchMarkPredicateSQL("m.content_key_id", "m.search_marks", "s.owner_user_id", "s.team_id", 7, len(lookups))
+	pred := searchMarkHitsSQL("messages", "thread_id", "", 7, len(lookups))
 	args := searchMarkLookupArgs(lookups)
 	if len(args) != 16 {
 		t.Fatalf("len(args) = %d, want 16", len(args))
 	}
-	for _, want := range []string{"m.content_key_id IS NOT NULL", "m.search_marks IS NOT NULL", "$7::text", "$10::bigint[]", "$19::text", "$22::bigint[]"} {
+	for _, want := range []string{"AS MATERIALIZED", "hit.search_marks IS NOT NULL", "$7::text", "$10::bigint[]", "$19::text", "$22::bigint[]"} {
 		if !strings.Contains(pred, want) {
 			t.Errorf("predicate missing %q:\n%s", want, pred)
 		}
