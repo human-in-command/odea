@@ -16,6 +16,7 @@ import (
 )
 
 type requestFollowupFixture struct {
+	TeamID           int64
 	HolderAgent      int64
 	ThreadID         int64
 	MessageID        int64
@@ -49,6 +50,7 @@ func seedRequestFollowup(t *testing.T, ctx context.Context, pool *pgxpool.Pool, 
 	status := one(`INSERT INTO request_statuses (message_id, agent_id, session_id, received_at, received_mode, received_session) VALUES ($1, $2, $3, $4, 'push', $3) RETURNING id`,
 		msg, holderAgent, holderSession, postedAt.Add(time.Minute))
 	return requestFollowupFixture{
+		TeamID:           team,
 		HolderAgent:      holderAgent,
 		ThreadID:         thread,
 		MessageID:        msg,
@@ -167,8 +169,8 @@ func TestRequestFollowupResolvesLastSuccessorOfHandoverChain(t *testing.T) {
 
 	var middle, last int64
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at)
-		VALUES ($1, 'fmid1', 'claude-code', 'push', $2, $2, $2) RETURNING id
+		INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at, ended_at, end_reason)
+		VALUES ($1, 'fmid1', 'claude-code', 'push', $2, $2, $2, 'handoff') RETURNING id
 	`, fixture.HolderAgent, postedAt).Scan(&middle); err != nil {
 		t.Fatalf("seed middle session: %v", err)
 	}
@@ -179,12 +181,12 @@ func TestRequestFollowupResolvesLastSuccessorOfHandoverChain(t *testing.T) {
 		t.Fatalf("seed last session: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, successor_session_id)
-		VALUES ($1, $3, 'done', 'agent', 'asker', $2), ($2, $3, 'done', 'agent', 'asker', $4)
-	`, fixture.HolderSession, middle, fixture.HolderAgent, last); err != nil {
+		INSERT INTO handoffs (session_id, agent_id, state, done_at, handoff_note, requester_kind, requester_handle, successor_session_id)
+		VALUES ($1, $3, 'done', $5, 'note', 'agent', 'asker', $2), ($2, $3, 'done', $5, 'note', 'agent', 'asker', $4)
+	`, fixture.HolderSession, middle, fixture.HolderAgent, last, postedAt); err != nil {
 		t.Fatalf("seed handoff chain: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2 WHERE id = $1`, fixture.HolderSession, postedAt); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'handoff' WHERE id = $1`, fixture.HolderSession, postedAt); err != nil {
 		t.Fatalf("end holder: %v", err)
 	}
 
@@ -220,9 +222,9 @@ func TestRequestFollowupOpenHumanCardBlocksUntilAnswered(t *testing.T) {
 		t.Fatalf("seed human agent: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `
-		INSERT INTO messages (thread_id, kind, author_agent, author_session, content, created_at)
-		VALUES ($1, 'request', $2, $3, 'Approve the change?', $4) RETURNING id
-	`, fixture.ThreadID, fixture.HolderAgent, fixture.HolderSession, postedAt.Add(time.Minute)).Scan(&card); err != nil {
+		INSERT INTO messages (thread_id, team_id, kind, author_agent, author_session, content, created_at)
+		VALUES ($1, $2, 'request', $3, $4, 'Approve the change?', $5) RETURNING id
+	`, fixture.ThreadID, fixture.TeamID, fixture.HolderAgent, fixture.HolderSession, postedAt.Add(time.Minute)).Scan(&card); err != nil {
 		t.Fatalf("seed card: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2)`, card, human); err != nil {
