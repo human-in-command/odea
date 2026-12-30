@@ -51,7 +51,7 @@ func SecretWaitingBody(sender string, threadID int64, sec *DeliverySecret) strin
 	}
 	lines = append(lines,
 		"Expires: "+sec.ExpiresAt.UTC().Format(time.RFC3339),
-		fmt.Sprintf("Obtain it once: POST /api/v3/threads/%d/secrets/%d/claim", threadID, sec.SecretID),
+		fmt.Sprintf("Obtain it once: odea secret-use %d %d --program <path> (or --to-file <path>)", threadID, sec.SecretID),
 		"Store it in the project's local secrets file (git-ignored) and never copy it anywhere else.",
 	)
 	return strings.Join(lines, "\n")

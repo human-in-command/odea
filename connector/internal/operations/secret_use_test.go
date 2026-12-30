@@ -71,6 +71,22 @@ func TestSecretUseNeedsExactlyOneMode(t *testing.T) {
 	}
 }
 
+func TestSecretUseFileRefusesArgBeforeClaim(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "unwritten.env")
+	var calls []string
+	ops := testOps(t, claimReply("unclaimed-value-99", &calls, nil))
+	args := useArgs(A{"to_file": grammar.Str(path), "arg": grammar.StrList("-v")})
+	if _, err := Table["secret-use"](ops, args, nil); err == nil {
+		t.Fatal("expected a usage error when --arg is given with --to-file")
+	}
+	if len(calls) != 0 {
+		t.Fatalf("the secret must not be claimed, got %v", calls)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("no file must be created, stat error = %v", err)
+	}
+}
+
 func TestSecretUseProgramGetsValueHidesItAndReturnsExitCode(t *testing.T) {
 	const value = "sk-helper-value-4242"
 	var calls, starts []string

@@ -23,6 +23,12 @@ func (g *Operations) secretUse(args A, _ *string) (Output, error) {
 			"--program <path> hands the secret to a program; --to-file <path> writes it to a new file",
 		)
 	}
+	if toFile != "" && len(args.List("arg")) > 0 {
+		return Output{}, usage(
+			"--arg only goes with --program: nothing was claimed or written",
+			"remove --arg, or use --program <path> instead of --to-file",
+		)
+	}
 	if toFile != "" {
 		return g.secretUseFile(args, toFile)
 	}

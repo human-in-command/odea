@@ -87,13 +87,13 @@ func TestSecretShareLabelNeverCarriesTheValue(t *testing.T) {
 func TestSecretWaitingBodySaysWhereToClaimAndNeverTheValue(t *testing.T) {
 	sec := &DeliverySecret{SecretID: 4, FromSession: true, ExpiresAt: time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)}
 	body := SecretWaitingBody("alice@box", 9, sec)
-	for _, want := range []string{"alice@box", "POST /api/v3/threads/9/secrets/4/claim", "2026-12-30T10:00:00Z"} {
+	for _, want := range []string{"alice@box", "odea secret-use 9 4 --program <path> (or --to-file <path>)", "2026-12-30T10:00:00Z"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body = %q, missing %q", body, want)
 		}
 	}
 	sec.Erased = true
-	if got := SecretWaitingBody("alice@box", 9, sec); strings.Contains(got, "/claim") {
+	if got := SecretWaitingBody("alice@box", 9, sec); strings.Contains(got, "secret-use") {
 		t.Errorf("an erased secret must not offer a claim: %q", got)
 	}
 }
