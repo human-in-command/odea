@@ -201,6 +201,7 @@ func (rt *Router) wireUIAuthDeps(d *uihttp.Deps) {
 				Login:         st.User.Login,
 				DisplayName:   st.User.DisplayName,
 				Email:         st.User.Email,
+				Kind:          st.User.Kind,
 				PlatformAdmin: st.User.PlatformAdmin,
 			}
 		}

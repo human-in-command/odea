@@ -45,6 +45,9 @@ func (s *Service) CreateInstallationCode(ctx context.Context, actor domain.Actor
 	if err != nil {
 		return err
 	}
+	if refusal := actor.AccountKind.AreaRefusal(domain.AccountAreaWork); refusal != nil {
+		return refusal
+	}
 	createdBy := actor.UserLogin
 	if createdBy == "" {
 		createdBy = "operator"

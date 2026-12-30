@@ -44,6 +44,9 @@ func (s *Service) ChangeAccountProfile(ctx context.Context, input ProfileChangeI
 	}
 	var email *string
 	if input.Email != nil {
+		if refusal := current.Kind.EmailRefusal(); refusal != nil {
+			return domain.User{}, refusal
+		}
 		value, refusal := domain.ValidateEmail(*input.Email)
 		if refusal != nil {
 			return domain.User{}, refusal

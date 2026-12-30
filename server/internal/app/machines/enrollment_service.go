@@ -114,17 +114,17 @@ func (s *EnrollmentService) RequestEnrollment(ctx context.Context, in RequestEnr
 
 func (s *EnrollmentService) enrollmentAccount(ctx context.Context, account string) (domain.User, error) {
 	user, err := s.auth.GetUserByLogin(ctx, account)
-	if err == nil {
-		return user, nil
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return domain.User{}, fmt.Errorf("lookup enrollment account %q: %w", account, err)
 	}
-	if errors.Is(err, domain.ErrNotFound) {
+	if err != nil || !user.Kind.KnownToOthers() {
 		return domain.User{}, domain.NotFound(
 			apiv3.CodeUnknownAccount,
 			fmt.Sprintf("Account %q was not found.", account),
 			"Verify the account login and retry.",
 		)
 	}
-	return domain.User{}, fmt.Errorf("lookup enrollment account %q: %w", account, err)
+	return user, nil
 }
 
 // createEnrollment stores the request under a user code no active enrollment holds.

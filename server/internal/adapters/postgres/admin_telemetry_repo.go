@@ -421,7 +421,7 @@ func (r *AuthRepo) GetAdminConsoleSystemStats(ctx context.Context, now time.Time
 func (r *AuthRepo) ListAdminConsoleUsers(ctx context.Context) ([]authports.AdminConsoleUserRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT u.id, u.login, u.display_name, u.platform_admin, u.state, u.created_at,
+		SELECT u.id, u.login, u.display_name, u.platform_admin, u.kind, u.state, u.created_at,
 		       COUNT(DISTINCT m.id) FILTER (
 		           WHERE m.retired_at IS NULL
 		       ) AS machine_count,
@@ -445,7 +445,7 @@ func (r *AuthRepo) ListAdminConsoleUsers(ctx context.Context) ([]authports.Admin
 	for rows.Next() {
 		var u authports.AdminConsoleUserRow
 		if scanErr := rows.Scan(
-			&u.ID, &u.Login, &u.DisplayName, &u.PlatformAdmin, &u.State, &u.CreatedAt,
+			&u.ID, &u.Login, &u.DisplayName, &u.PlatformAdmin, &u.Kind, &u.State, &u.CreatedAt,
 			&u.MachineCount, &u.SessionCount,
 		); scanErr != nil {
 			return nil, fmt.Errorf("scan admin console user: %w", scanErr)

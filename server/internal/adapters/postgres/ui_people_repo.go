@@ -40,7 +40,7 @@ func (r *UIRepo) ListMyPeopleOrgs(ctx context.Context, userID int64) ([]uiports.
 
 func (r *UIRepo) ListOrgMembers(ctx context.Context, orgID int64) ([]uiports.UIPeopleMemberRow, error) {
 	mRows, err := r.q(ctx).Query(ctx, `
-		SELECT u.id, u.login, u.display_name, u.email, u.state, m.role, m.created_at
+		SELECT u.id, u.login, u.display_name, COALESCE(u.email, ''), u.state, m.role, m.created_at
 		FROM memberships m
 		JOIN users u ON u.id = m.user_id
 		WHERE m.organization_id = $1
@@ -150,7 +150,7 @@ func (r *UIRepo) ListOrgInvitations(ctx context.Context, orgID int64) ([]uiports
 
 func (r *UIRepo) ListOrgFormerMembers(ctx context.Context, orgID int64) ([]uiports.UIPeopleFormerRow, error) {
 	fRows, err := r.q(ctx).Query(ctx, `
-		SELECT u.login, u.display_name, u.email, u.state,
+		SELECT u.login, u.display_name, COALESCE(u.email, ''), u.state,
 		       (SELECT COUNT(*) FROM memberships WHERE user_id = u.id) AS elsewhere
 		FROM users u
 		WHERE u.platform_admin = FALSE

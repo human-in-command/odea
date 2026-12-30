@@ -49,7 +49,7 @@ func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (uiports.UIUs
 		display *string
 	)
 	err := r.q(ctx).QueryRow(ctx, `
-		SELECT id, login, display_name, email, platform_admin, state, created_at,
+		SELECT id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at,
 		       display, auto_successor, auto_successor_threshold, auto_switch_on_unavailable,
 		       wakeups_paused,
 		       warm_hibernate_enabled, warm_hibernate_idle_minutes, warm_hibernate_context_min,
@@ -62,6 +62,7 @@ func (r *UIRepo) GetUserProfile(ctx context.Context, userID int64) (uiports.UIUs
 		&profile.User.DisplayName,
 		&profile.User.Email,
 		&profile.User.PlatformAdmin,
+		&profile.User.Kind,
 		&profile.User.State,
 		&profile.User.CreatedAt,
 		&display,

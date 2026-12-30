@@ -93,6 +93,7 @@ type Actor struct {
 	UserID        int64
 	UserLogin     string
 	PlatformAdmin bool
+	AccountKind   AccountKind
 
 	MachineID          int64
 	MachineName        string
@@ -161,6 +162,7 @@ type User struct {
 	DisplayName   string
 	Email         string
 	PlatformAdmin bool
+	Kind          AccountKind
 	State         string
 	CreatedAt     time.Time
 }

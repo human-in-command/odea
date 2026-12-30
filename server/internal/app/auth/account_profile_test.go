@@ -215,3 +215,66 @@ func TestChangeAccountProfile_DuplicateAtTheWriteIsRefused(t *testing.T) {
 		profileInput(nil, ptr("carol@odea.example"), codeTestCurrent))
 	assertPasskeyRefusal(t, err, 409, apiv3.CodeAddressTaken)
 }
+
+func TestChangeAccountProfile_AdministrationAccountMayRenameButNeverSetEmail(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	service, repo := newProfileTestService(t)
+	repo.user = domain.User{
+		ID:            1,
+		Login:         "admin-a",
+		DisplayName:   "Admin",
+		PlatformAdmin: true,
+		Kind:          domain.AccountKindAdministration,
+		State:         "active",
+	}
+
+	renamed, err := service.ChangeAccountProfile(ctx, ProfileChangeInput{
+		UserID:      1,
+		UserLogin:   "admin-a",
+		DisplayName: ptr("  Platform Admin  "),
+	})
+	if err != nil {
+		t.Fatalf("rename administration account: %v", err)
+	}
+	if renamed.DisplayName != "Platform Admin" || renamed.Email != "" || renamed.Kind != domain.AccountKindAdministration {
+		t.Fatalf("stored %+v", renamed)
+	}
+	if repo.updates != 1 {
+		t.Fatalf("updates = %d, want 1", repo.updates)
+	}
+
+	for _, attempt := range []struct {
+		name  string
+		input ProfileChangeInput
+	}{
+		{
+			"email only",
+			ProfileChangeInput{
+				UserID: 1, UserLogin: "admin-a", CookieToken: "this-browser",
+				Email: ptr("admin@odea.example"), CurrentCode: codeTestCurrent, RemoteIP: codeTestIP,
+			},
+		},
+		{
+			"name and email",
+			ProfileChangeInput{
+				UserID: 1, UserLogin: "admin-a", CookieToken: "this-browser",
+				DisplayName: ptr("Should Not Save"), Email: ptr("admin@odea.example"),
+				CurrentCode: codeTestCurrent, RemoteIP: codeTestIP,
+			},
+		},
+		{
+			"empty email",
+			ProfileChangeInput{
+				UserID: 1, UserLogin: "admin-a", CookieToken: "this-browser",
+				Email: ptr(""), CurrentCode: codeTestCurrent, RemoteIP: codeTestIP,
+			},
+		},
+	} {
+		_, err := service.ChangeAccountProfile(ctx, attempt.input)
+		assertPasskeyRefusal(t, err, 403, apiv3.CodeAdministrationAccount)
+		if repo.updates != 1 || repo.user.Email != "" || repo.user.DisplayName != "Platform Admin" {
+			t.Errorf("%s: wrote profile %+v (updates %d)", attempt.name, repo.user, repo.updates)
+		}
+	}
+}

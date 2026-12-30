@@ -122,6 +122,7 @@ const (
 	CodeUnknownInvitation        RefusalCode = "unknown_invitation"
 	CodeInvitationWithoutAddress RefusalCode = "invitation_without_address"
 	CodeAccountDisabled          RefusalCode = "account_disabled"
+	CodeAdministrationAccount    RefusalCode = "administration_account"
 	CodeUnknownAccount           RefusalCode = "unknown_account"
 	CodeInvalidAccount           RefusalCode = "invalid_account"
 

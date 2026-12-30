@@ -217,6 +217,8 @@ func TestNamedTypesValid(t *testing.T) {
 		{"AnnouncementWireState", AnnouncementWireState("open").Valid() && !AnnouncementWireState("active").Valid()},
 		{"GatewayPresenceState", GatewayPresenceState("silent").Valid() && !GatewayPresenceState("away").Valid()},
 		{"AvailabilityActivityState", AvailabilityActivityState("revoked").Valid() && !AvailabilityActivityState("closed").Valid()},
+		{"AccountKind", AccountKind("person").Valid() && !AccountKind("admin").Valid()},
+		{"AccountArea", AccountArea("work").Valid() && !AccountArea("threads").Valid()},
 		{"OrgAccountState", OrgAccountState("suspended").Valid() && !OrgAccountState("disabled").Valid()},
 		{"WelcomeRepoQuestionKind", WelcomeRepoQuestionKind("stale").Valid() && !WelcomeRepoQuestionKind("missing").Valid()},
 	} {

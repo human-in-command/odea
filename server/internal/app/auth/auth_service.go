@@ -275,6 +275,7 @@ func (s *Service) resolveInterfaceActor(ctx context.Context, creds authports.Aut
 		UserID:        user.ID,
 		UserLogin:     user.Login,
 		PlatformAdmin: user.PlatformAdmin,
+		AccountKind:   user.Kind,
 	}, true, nil
 }
 
@@ -314,6 +315,9 @@ func (s *Service) resolveMachineActor(ctx context.Context, creds authports.AuthC
 			"Contact a platform administrator.",
 		)
 	}
+	if refusal := owner.Kind.AreaRefusal(domain.AccountAreaWork); refusal != nil {
+		return domain.Actor{}, refusal
+	}
 
 	// Best-effort usage touch; failure should not block the request.
 	_ = s.stores.Machines.TouchMachineToken(ctx, tok.ID, creds.RemoteIP, now)
@@ -323,6 +327,7 @@ func (s *Service) resolveMachineActor(ctx context.Context, creds authports.AuthC
 		UserID:             owner.ID,
 		UserLogin:          owner.Login,
 		PlatformAdmin:      false,
+		AccountKind:        owner.Kind,
 		MachineID:          machine.ID,
 		MachineName:        machine.Name,
 		MachineIsInterface: machine.IsInterface,
@@ -465,7 +470,7 @@ func (s *Service) Setup(ctx context.Context, in SetupInput) (SetupResult, error)
 		return SetupResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
 	now := s.clock.Now().UTC()
-	expiresAt := now.Add(domain.BrowserSessionTTL)
+	expiresAt := now.Add(domain.AccountKindPerson.SessionTTL())
 	return s.runSetupTx(ctx, in, login, email, displayName, orgName, codeFactor, rawCookie, now, expiresAt)
 }
 
@@ -524,6 +529,7 @@ func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, lo
 		DisplayName:   displayName,
 		Email:         email,
 		PlatformAdmin: true,
+		Kind:          domain.AccountKindPerson,
 		State:         "active",
 	})
 	if err != nil {

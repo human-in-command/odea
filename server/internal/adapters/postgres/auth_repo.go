@@ -53,7 +53,7 @@ func (r *AuthRepo) CountUsers(ctx context.Context) (int64, error) {
 func (r *AuthRepo) GetSoleActiveUser(ctx context.Context) (domain.User, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT id, login, email, display_name, platform_admin, state, created_at
+		SELECT id, login, COALESCE(email, ''), display_name, platform_admin, kind, state, created_at
 		FROM users
 		WHERE state = 'active'
 		ORDER BY id ASC
@@ -66,7 +66,7 @@ func (r *AuthRepo) GetSoleActiveUser(ctx context.Context) (domain.User, error) {
 	var users []domain.User
 	for rows.Next() {
 		var u domain.User
-		if err := rows.Scan(&u.ID, &u.Login, &u.Email, &u.DisplayName, &u.PlatformAdmin, &u.State, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Login, &u.Email, &u.DisplayName, &u.PlatformAdmin, &u.Kind, &u.State, &u.CreatedAt); err != nil {
 			return domain.User{}, fmt.Errorf("scan sole active user: %w", err)
 		}
 		users = append(users, u)
@@ -86,14 +86,18 @@ func (r *AuthRepo) CreateUser(ctx context.Context, u domain.User) (domain.User, 
 	if state == "" {
 		state = "active"
 	}
+	kind := u.Kind
+	if kind == "" {
+		kind = domain.AccountKindPerson
+	}
 	var out domain.User
 	err := q.QueryRow(ctx, `
-		INSERT INTO users (login, display_name, email, platform_admin, state)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id, login, display_name, email, platform_admin, state, created_at
-	`, u.Login, u.DisplayName, u.Email, u.PlatformAdmin, state).Scan(
+		INSERT INTO users (login, display_name, email, platform_admin, state, kind)
+		VALUES ($1, $2, NULLIF($3, ''), $4, $5, $6)
+		RETURNING id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at
+	`, u.Login, u.DisplayName, u.Email, u.PlatformAdmin, state, kind).Scan(
 		&out.ID, &out.Login, &out.DisplayName, &out.Email,
-		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+		&out.PlatformAdmin, &out.Kind, &out.State, &out.CreatedAt,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -115,12 +119,12 @@ func (r *AuthRepo) GetUserByID(ctx context.Context, id int64) (domain.User, erro
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.User
 	err := q.QueryRow(ctx, `
-		SELECT id, login, display_name, email, platform_admin, state, created_at
+		SELECT id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at
 		FROM users
 		WHERE id = $1
 	`, id).Scan(
 		&out.ID, &out.Login, &out.DisplayName, &out.Email,
-		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+		&out.PlatformAdmin, &out.Kind, &out.State, &out.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -135,12 +139,12 @@ func (r *AuthRepo) GetUserByLogin(ctx context.Context, login string) (domain.Use
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.User
 	err := q.QueryRow(ctx, `
-		SELECT id, login, display_name, email, platform_admin, state, created_at
+		SELECT id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at
 		FROM users
 		WHERE lower(login) = lower($1)
 	`, login).Scan(
 		&out.ID, &out.Login, &out.DisplayName, &out.Email,
-		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+		&out.PlatformAdmin, &out.Kind, &out.State, &out.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -155,12 +159,12 @@ func (r *AuthRepo) GetUserByEmail(ctx context.Context, email string) (domain.Use
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.User
 	err := q.QueryRow(ctx, `
-		SELECT id, login, display_name, email, platform_admin, state, created_at
+		SELECT id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at
 		FROM users
 		WHERE email IS NOT NULL AND lower(email) = lower($1)
 	`, email).Scan(
 		&out.ID, &out.Login, &out.DisplayName, &out.Email,
-		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+		&out.PlatformAdmin, &out.Kind, &out.State, &out.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -179,10 +183,10 @@ func (r *AuthRepo) UpdateUserProfile(ctx context.Context, userID int64, displayN
 		SET display_name = COALESCE($2, display_name),
 		    email = COALESCE(lower($3), email)
 		WHERE id = $1
-		RETURNING id, login, display_name, email, platform_admin, state, created_at
+		RETURNING id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at
 	`, userID, displayName, email).Scan(
 		&out.ID, &out.Login, &out.DisplayName, &out.Email,
-		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+		&out.PlatformAdmin, &out.Kind, &out.State, &out.CreatedAt,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -323,13 +327,13 @@ func (r *AuthRepo) GetUISessionByTokenHash(ctx context.Context, tokenHash string
 	)
 	err := q.QueryRow(ctx, `
 		SELECT s.token_hash, s.user_id, s.short_code, s.created_at, s.expires_at, s.last_used_on,
-		       u.id, u.login, u.display_name, u.email, u.platform_admin, u.state, u.created_at
+		       u.id, u.login, u.display_name, COALESCE(u.email, ''), u.platform_admin, u.kind, u.state, u.created_at
 		FROM ui_sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
 	`, tokenHash).Scan(
 		&sess.TokenHash, &sess.UserID, &sess.ShortCode, &sess.CreatedAt, &sess.ExpiresAt, &sess.LastUsedOn,
-		&user.ID, &user.Login, &user.DisplayName, &user.Email, &user.PlatformAdmin, &user.State, &user.CreatedAt,
+		&user.ID, &user.Login, &user.DisplayName, &user.Email, &user.PlatformAdmin, &user.Kind, &user.State, &user.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

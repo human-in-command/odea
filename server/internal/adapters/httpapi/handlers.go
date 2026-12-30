@@ -547,3 +547,12 @@ func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int
 func (rt *Router) publishUIEvent(ctx context.Context, tid int64, live domain.LiveEvent) {
 	rt.ui().PublishUIEvent(ctx, tid, live)
 }
+
+func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Request, pattern string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	if refusal := actor.AccountKind.AreaRefusal(httpx.AccountAreaOf(pattern)); refusal != nil {
+		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
+		return
+	}
+	rt.mux.ServeHTTP(writer, request)
+}

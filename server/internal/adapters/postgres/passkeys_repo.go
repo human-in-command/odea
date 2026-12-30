@@ -20,14 +20,14 @@ func (r *AuthRepo) GetPasskeyFactorByCredentialID(ctx context.Context, credentia
 	var out authports.PasskeyLoginFactor
 	err := q.QueryRow(ctx, `
 		SELECT af.id, af.data,
-		       u.id, u.login, u.display_name, u.email, u.platform_admin, u.state, u.created_at
+		       u.id, u.login, u.display_name, COALESCE(u.email, ''), u.platform_admin, u.kind, u.state, u.created_at
 		FROM auth_factors af
 		JOIN users u ON u.id = af.user_id
 		WHERE af.kind = 'passkey' AND af.credential_id = $1
 	`, credentialID).Scan(
 		&out.FactorID, &out.RawData,
 		&out.User.ID, &out.User.Login, &out.User.DisplayName, &out.User.Email,
-		&out.User.PlatformAdmin, &out.User.State, &out.User.CreatedAt,
+		&out.User.PlatformAdmin, &out.User.Kind, &out.User.State, &out.User.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -52,7 +52,7 @@ func (r *AuthRepo) UpdatePasskeyFactorUsage(ctx context.Context, factorID int64,
 func (r *AuthRepo) GetUserPasskeyIdentity(ctx context.Context, userID int64) (string, string, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var email, displayName string
-	err := q.QueryRow(ctx, `SELECT email, display_name FROM users WHERE id = $1`, userID).Scan(&email, &displayName)
+	err := q.QueryRow(ctx, `SELECT COALESCE(email, ''), display_name FROM users WHERE id = $1`, userID).Scan(&email, &displayName)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", "", domain.ErrNotFound

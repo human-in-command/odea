@@ -105,6 +105,7 @@ type AdminConsoleUserRow struct {
 	Login         string
 	DisplayName   string
 	PlatformAdmin bool
+	Kind          domain.AccountKind
 	State         string
 	CreatedAt     time.Time
 	MachineCount  int64
