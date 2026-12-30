@@ -1,5 +1,6 @@
 import { formatShortDayDateTime } from '../core/formats-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
+import type { sanitizeEncryption } from './admin-encryption-pure.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 
 export type AdmStorage = {
@@ -126,6 +127,52 @@ export function adminViewState(session: AdminSession|null|undefined, storage: Ad
     reentry: admin && mode === 'standard',
     consoleAllowed: admin,
   };
+}
+
+export const ADM_TABS = ['state', 'accounts', 'organizations', 'machines', 'journal'] as const;
+export type AdmTab = typeof ADM_TABS[number];
+export type AdmData = {
+  overview: ReturnType<typeof sanitizeOverview>;
+  encryption: ReturnType<typeof sanitizeEncryption>;
+};
+export const TAB_KEY = 'odea.admin_tab';
+
+export function readTab(storage: AdmStorage|null|undefined): AdmTab {
+  try {
+    const v = storage && storage.getItem(TAB_KEY);
+    return ADM_TABS.find((tab) => tab === v) || 'state';
+  } catch (e) {
+    return 'state';
+  }
+}
+
+// Returns false when storage throws (e.g. private browsing).
+export function writeTab(storage: AdmStorage|null|undefined, tab: AdmTab): boolean {
+  try {
+    if (!storage) return false;
+    storage.setItem(TAB_KEY, tab);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function tabAfterKey(tab: AdmTab, key: string): AdmTab|null {
+  const at = ADM_TABS.indexOf(tab);
+  const last = ADM_TABS.length - 1;
+  switch (key) {
+    case 'ArrowRight': return ADM_TABS[at === last ? 0 : at + 1];
+    case 'ArrowLeft': return ADM_TABS[at === 0 ? last : at - 1];
+    case 'Home': return ADM_TABS[0];
+    case 'End': return ADM_TABS[last];
+    default: return null;
+  }
+}
+
+/** Organizations listed apart (not ours) are left out, so none shows twice. */
+export function splitOrganizations(all: AdmOrg[], others: {id: number}[]|null): AdmOrg[] {
+  const apart = new Set((others || []).map((o) => o.id));
+  return all.filter((o) => !apart.has(o.id));
 }
 
 export function healthCards(system: AdmSystem|null|undefined): {key: string, label: string, value: string, tone: string}[] {

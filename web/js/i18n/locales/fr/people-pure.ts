@@ -75,7 +75,6 @@ export const TEXTS: Record<string, string> = {
   'people.invite_owner': 'Inviter son propriétaire',
   'people.need_owner_email': 'Saisir l’adresse e-mail du propriétaire.',
   'people.suspended': 'suspendue',
-  'people.platform': 'Plateforme',
   'people.other_orgs': 'Autres organisations',
   'people.other_orgs_hint': 'Tu n’y lis rien : seulement leur nom et leurs comptes.',
   'people.other_none': 'Aucune.',
