@@ -306,6 +306,8 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		mux: http.NewServeMux(),
 	}
 	rt.registerTestContentRoutes()
+	// The router, not the content handler, registers the screen's block edit.
+	rt.mux.HandleFunc("PATCH /api/v3/ui/threads/{thread_id}/blocks/{block_id}", rt.contentHandler.HandlePatchBlock)
 	t.Cleanup(func() {
 		if t.Failed() && logBuf.Len() > 0 {
 			t.Logf("server logs:\n%s", logBuf.String())
