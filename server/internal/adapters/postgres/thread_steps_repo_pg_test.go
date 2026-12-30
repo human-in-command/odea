@@ -18,6 +18,9 @@ func TestThreadStepsRepoEncryptedRoundTripAndSwapInProgress(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 	threadID, agentID := seedThreadStepsThread(t, ctx, pool)
 
 	ring, err := domain.NewEphemeralSecretKeyRing("k1")
@@ -135,6 +138,9 @@ func TestThreadStepsRepoTwoWritersAtOnce(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
 	threadID, agentID := seedThreadStepsThread(t, ctx, pool)
 	repo := postgres.NewMessagingRepo(pool)
 	txMgr := postgres.NewTxManager(pool)
