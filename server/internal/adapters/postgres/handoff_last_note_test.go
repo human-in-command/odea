@@ -50,15 +50,15 @@ func TestHandoffLastKnownNoteAcrossCreditSwitchesPG17(t *testing.T) {
 			}
 		}
 		handoff := id(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle,
-				owner_user_id, handoff_note, content_key_id, credit_switch, reason, requested_at, deposited_at, trigger_kind)
-			VALUES ($1, $2, 'done', 'operator', 'Odea', $3, $4, $5, $6, '', $7, $7, 'auto') RETURNING id`,
+				owner_user_id, handoff_note, content_key_id, credit_switch, reason, requested_at, deposited_at, done_at, trigger_kind)
+			VALUES ($1, $2, 'done', 'operator', 'Odea', $3, $4, $5, $6, '', $7, $7, $7, 'auto') RETURNING id`,
 			src, agent, owner, note, keyID, creditSwitch, when)
 		id(`INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, requested_at)
 			VALUES ('odea/host.session.spawn', $1, 'operator', 'Odea', 1, 'done', $2::jsonb, $3) RETURNING id`,
 			dst, fmt.Sprintf(`{"handoff_id":%d,"original_brief":"Phase 1"}`, handoff), when)
 	}
 
-	for name, sealed := range map[string]bool{"clear": false, "sealed": true} {
+	for name, sealed := range map[string]bool{"clr0": false, "sld0": true} {
 		notedAt := now.Add(-3 * time.Hour)
 		first, second, third, fourth := session(name+"1"), session(name+"2"), session(name+"3"), session(name+"4")
 		relay(sealed, first, second, "Phase 2 state.", false, notedAt)
