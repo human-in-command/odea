@@ -19,7 +19,7 @@
   "connector/internal/local": 214,
   "connector/internal/loginpilot": 36,
   "connector/internal/machine": 895,
-  "connector/internal/mcpconf": 161,
+  "connector/internal/mcpconf": 77,
   "connector/internal/operations": 1052,
   "connector/internal/providers": 748,
   "connector/internal/pyjson": 64,

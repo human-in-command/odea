@@ -150,12 +150,10 @@ func TestResolveHelpersRejectsUnsafeAndEmpty(t *testing.T) {
 
 func TestCheckGlobalJSONFileTopLevelAndNested(t *testing.T) {
 	dir := t.TempDir()
-	// Missing file is OK.
 	if err := CheckGlobalJSONFile(filepath.Join(dir, "absent.json"), nil, "mcpServers"); err != nil {
 		t.Fatalf("missing file should pass: %v", err)
 	}
 
-	// Top-level mcpServers (Gemini / Cursor style).
 	gPath := filepath.Join(dir, "mcp_config.json")
 	writeFile(t, gPath, `{"mcpServers":{"notify":{"command":"py"},"disabled_one":{"command":"x","disabled":true}}}`)
 	// Nil allowlist (key absent): opt-in auditing is disabled -> passes even with global servers.
@@ -170,7 +168,6 @@ func TestCheckGlobalJSONFileTopLevelAndNested(t *testing.T) {
 		t.Fatalf("allowlisted global should pass: %v", err)
 	}
 
-	// Nested mcp.servers (ZCode style).
 	zPath := filepath.Join(dir, "config.json")
 	writeFile(t, zPath, `{"mcp":{"servers":{"notify":{"type":"stdio","command":"py"},"extra":{"type":"stdio","command":"node"}}}}`)
 	err := CheckGlobalJSONFile(zPath, []string{"notify"}, "mcp", "servers")
@@ -191,20 +188,17 @@ func TestCheckGlobalJSONFileTopLevelAndNested(t *testing.T) {
 
 func TestReadProjectFileSymlinkAndReadAllowedGlobals(t *testing.T) {
 	dir := t.TempDir()
-	// Absent .mcp.json.
 	projectRead, err := ReadProjectFile(dir)
 	if err != nil || projectRead.Present {
 		t.Fatalf("absent .mcp.json: %+v, %v", projectRead, err)
 	}
 
-	// Valid .mcp.json with one active and one disabled entry.
 	writeFile(t, filepath.Join(dir, ".mcp.json"), `{"mcpServers":{"a":{"type":"http","url":"https://a.example/mcp"},"b":{"type":"http","url":"https://b.example/mcp","disabled":true}}}`)
 	projectRead, err = ReadProjectFile(dir)
 	if err != nil || !projectRead.Present || len(projectRead.Servers) != 1 || !slices.Equal(projectRead.RawActive, []string{"a"}) {
 		t.Fatalf("valid .mcp.json: %+v, %v", projectRead, err)
 	}
 
-	// ReadAllowedGlobals distinguishes absent (nil) from present empty ([]string{}).
 	if got := ReadAllowedGlobals(nil); got != nil {
 		t.Fatalf("absent allowed_global_mcps must return nil, got %#v", got)
 	}

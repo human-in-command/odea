@@ -31,7 +31,6 @@ type GlobalRefusal struct{ Reason string }
 
 func (e *GlobalRefusal) Error() string { return e.Reason }
 
-// IsGlobalRefusal says whether err, or an error it wraps, is a GlobalRefusal.
 func IsGlobalRefusal(err error) bool {
 	var e *GlobalRefusal
 	return errors.As(err, &e)
@@ -48,9 +47,6 @@ func checkGlobalFile(file GlobalFile, allowed []string) error {
 	return CheckGlobalServers(file.Path, names, allowed)
 }
 
-// ReadGlobalServerNames returns the sorted names of the active MCP servers of
-// one source. Missing file → (nil, nil). No error ever carries a value read
-// from the source.
 func ReadGlobalServerNames(file GlobalFile) ([]string, error) {
 	names, err := readGlobalNames(file)
 	if err != nil {
@@ -104,7 +100,6 @@ func readGlobalNames(file GlobalFile) ([]string, error) {
 	return names, nil
 }
 
-// listedNames reads the active entries of a list of servers named by NameKey.
 func listedNames(file GlobalFile, raw json.RawMessage) ([]string, error) {
 	invalid := fmt.Errorf("global MCP config %s has an unreadable list %q: fix it or remove it",
 		file.Path, strings.Join(file.KeyPath, "."))
@@ -126,7 +121,6 @@ func listedNames(file GlobalFile, raw json.RawMessage) ([]string, error) {
 	return names, nil
 }
 
-// readGlobalBytes returns the content of one source; a missing file → (nil, nil).
 func readGlobalBytes(file GlobalFile) ([]byte, error) {
 	raw := file.Data
 	if raw == nil {
@@ -144,8 +138,6 @@ func readGlobalBytes(file GlobalFile) ([]byte, error) {
 	return raw, nil
 }
 
-// ReadGlobalDoc reads the top-level keys of a JSON or TOML source as JSON; a
-// missing file → (nil, nil).
 func ReadGlobalDoc(file GlobalFile) (map[string]json.RawMessage, error) {
 	raw, err := readGlobalBytes(file)
 	if err != nil || raw == nil {
@@ -174,8 +166,6 @@ func tomlToJSON(raw []byte) ([]byte, error) {
 	return json.Marshal(doc)
 }
 
-// switchedOff reports whether the entry says, in the file's own format, that
-// the tool does not load it.
 func switchedOff(format GlobalFormat, val json.RawMessage) bool {
 	var entry struct {
 		Disabled bool  `json:"disabled"`

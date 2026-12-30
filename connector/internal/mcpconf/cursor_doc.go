@@ -7,15 +7,12 @@ import (
 	"unicode"
 )
 
-// CursorDoc is a typed `.cursor/mcp.json` document.
 type CursorDoc struct {
 	Mark       string                       `json:"odeaMcp"`
 	LegacyMark string                       `json:"agoraMcp,omitempty"`
 	Servers    map[string]CursorServerEntry `json:"mcpServers"`
 }
 
-// TranslateCursor builds the typed `.cursor/mcp.json` document (carrying
-// CursorMark) and the turn environment variables (`ODEA_MCP_<SERVER>_<HEADER>`).
 // Resolved headers and literal secret headers never appear in the returned
 // document. Pure boundary adapter.
 func TranslateCursor(servers []Server, resolved map[string]map[string]string, failures map[string]string) (CursorDoc, [][2]string, []string) {
@@ -76,7 +73,6 @@ func cursorHTTPEntry(server Server, resolved map[string]map[string]string, env *
 	return entry, ""
 }
 
-// cursorStdioEntry: the `.cursor/mcp.json` entry of a stdio server.
 func cursorStdioEntry(server Server) CursorServerEntry {
 	entry := CursorServerEntry{Type: "stdio", Command: server.Command}
 	if len(server.Args) > 0 {
@@ -104,7 +100,6 @@ func placeHeaders(server string, ents, dest map[string]string, env *[][2]string,
 	}
 }
 
-// VariableName returns the environment variable name carrying a secret header.
 func VariableName(server, header string) string {
 	return "ODEA_MCP_" + segment(server) + "_" + segment(header)
 }
@@ -139,8 +134,6 @@ func freeName(base string, taken map[string]bool) string {
 	return name
 }
 
-// StdioHasSecret reports whether a stdio server declares an env variable whose
-// name looks like a credential/secret.
 func StdioHasSecret(server Server) bool {
 	for key := range server.Env {
 		if SecretName(key) {
@@ -150,7 +143,6 @@ func StdioHasSecret(server Server) bool {
 	return false
 }
 
-// SecretName reports whether an env variable or HTTP header name suggests a
 // secret value that must never be written into a generated config file.
 func SecretName(name string) bool {
 	var buf strings.Builder

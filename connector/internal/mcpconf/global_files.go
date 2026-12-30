@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-// GlobalFile locates the active MCP servers inside one global configuration
-// source of a tool.
 type GlobalFile struct {
 	Path    string
 	KeyPath []string
@@ -38,8 +36,6 @@ func (f GlobalFile) maxBytes() int {
 	return MaxFileSize
 }
 
-// CheckGlobalFiles audits every file against `allowed`, in order, with the
-// same rule as CheckGlobalJSONFile.
 func CheckGlobalFiles(files []GlobalFile, allowed []string) error {
 	for _, file := range files {
 		if err := checkGlobalFile(file, allowed); err != nil {
@@ -49,8 +45,6 @@ func CheckGlobalFiles(files []GlobalFile, allowed []string) error {
 	return nil
 }
 
-// EnvValue returns the last value of name in a `K=V` environment
-// (case-insensitive on Windows), "" when absent.
 func EnvValue(env []string, name string) string {
 	for _, kv := range slices.Backward(env) {
 		key, val, ok := strings.Cut(kv, "=")
@@ -61,8 +55,6 @@ func EnvValue(env []string, name string) string {
 	return ""
 }
 
-// stripComments turns JSON with comments and trailing commas into plain JSON,
-// leaving string contents untouched. Pure.
 func stripComments(raw []byte) []byte {
 	out := make([]byte, 0, len(raw))
 	comma := -1 // position in out of a comma not yet followed by a value
@@ -93,8 +85,6 @@ func stripComments(raw []byte) []byte {
 	return out
 }
 
-// commentEnd returns the index after the comment that opens at start (the line
-// break of a line comment stays), or start when none opens there.
 func commentEnd(raw []byte, start int) int {
 	if start+1 >= len(raw) || raw[start] != '/' {
 		return start
@@ -114,8 +104,6 @@ func commentEnd(raw []byte, start int) int {
 	return start
 }
 
-// stringEnd returns the index after the closing quote of the string that opens
-// at start, or len(raw) when it never closes.
 func stringEnd(raw []byte, start int) int {
 	for idx := start + 1; idx < len(raw); idx++ {
 		switch raw[idx] {

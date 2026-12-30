@@ -10,7 +10,6 @@ import (
 	"os/exec"
 )
 
-// RunHelper executes a headersHelper command through the platform shell (`bash -c`, or `cmd /S /C` on Windows) with a short
 // timeout and bounded stdout. The returned error never includes stdout or
 // stderr because they may contain secrets.
 func RunHelper(folder, helper string) (map[string]string, error) {

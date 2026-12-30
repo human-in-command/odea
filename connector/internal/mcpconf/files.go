@@ -13,8 +13,6 @@ import (
 	"time"
 )
 
-// ExcludeGitPath adds relPath (for example `.cursor/mcp.json`) to the common
-// repository's `.git/info/exclude` (a worktree shares that of its main repo).
 // An approved folder that is not a git repository has nothing to exclude from:
 // that case alone is not an error; every other git failure is.
 func ExcludeGitPath(folder, relPath string) error {
@@ -63,9 +61,6 @@ func ExcludeGitPath(folder, relPath string) error {
 	return err
 }
 
-// gitRunner runs `git rev-parse --git-common-dir` in folder and returns its
-// stdout, exit code and stderr (C locale). err is set only when git could not
-// be run or did not finish in time.
 type gitRunner func(folder string) (stdout string, exitCode int, stderr string, err error)
 
 // runGit is replaced by tests: a unit test starts no process.
@@ -101,7 +96,6 @@ func wholeLine(data []byte, line string) bool {
 	return false
 }
 
-// FilePresent reports whether path exists and is not a directory.
 func FilePresent(path string) bool {
 	fi, err := os.Lstat(path)
 	return err == nil && !fi.IsDir()
@@ -112,7 +106,6 @@ func IsSymlink(path string) bool {
 	return err == nil && fi.Mode()&os.ModeSymlink != 0
 }
 
-// ReadCursorDoc reads a `.cursor/mcp.json` document from path, bounded by MaxFileSize.
 func ReadCursorDoc(path string) (CursorDoc, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -134,8 +127,6 @@ func ReadCursorDoc(path string) (CursorDoc, error) {
 	return doc, nil
 }
 
-// WriteObject atomically writes value as indented JSON with mode 0600, through a
-// unique temporary file of the same directory.
 func WriteObject(path string, value any) error {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)

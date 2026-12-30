@@ -9,15 +9,12 @@ type GlobalAllowlist struct {
 	wired []string
 }
 
-// WireAllowedGlobalMCPs: contract.GlobalMCPPolicy.
 func (g *GlobalAllowlist) WireAllowedGlobalMCPs(allowed []string) {
 	g.mu.Lock()
 	g.wired = CloneAllowedGlobals(allowed)
 	g.mu.Unlock()
 }
 
-// Audit checks files against the union of the wired list and the tool's own
-// `allowed_global_mcps` (local, nil when the key is absent).
 func (g *GlobalAllowlist) Audit(local *[]string, files []GlobalFile) error {
 	g.mu.Lock()
 	wired := CloneAllowedGlobals(g.wired)
