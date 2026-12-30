@@ -323,7 +323,7 @@ test('Subscriptions screen renders settings block above cards, saves, handles re
     return jsonRes({ error: 'unexpected', why: path }, 500);
   };
 
-  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts'));
+  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts?world=subscription-settings'));
   await loadSubscriptions();
 
   const viewEl = elementsById.get('view-abonnements');
@@ -471,8 +471,8 @@ test('typed warm-hibernate input survives a local redraw, and a change made else
     return jsonRes({ error: 'unexpected', why: path }, 500);
   };
 
-  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts'));
-  const { renderSubscriptionSettingsBlock } = await import(web('js/subscriptions/subscription-settings.ts'));
+  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts?world=subscription-settings'));
+  const { renderSubscriptionSettingsBlock } = await import(web('js/subscriptions/subscription-settings.ts?world=subscription-settings'));
   const viewEl = elementsById.get('view-abonnements');
   const idleInput = () => findAll(viewEl, (n) => n.tagName === 'INPUT' && n.attributes.name === 'warm_hibernate_idle_minutes')[0];
 
@@ -552,7 +552,7 @@ test('a field left untouched takes the value read from the server while another 
     return jsonRes({ error: 'unexpected', why: path }, 500);
   };
 
-  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts'));
+  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts?world=subscription-settings'));
   const viewEl = elementsById.get('view-abonnements');
   const named = (name) => findAll(viewEl, (n) => n.tagName === 'INPUT' && n.attributes.name === name)[0];
 
@@ -618,7 +618,7 @@ test('a background refresh redraws the screen with server changes and returns fo
     return jsonRes({ error: 'unexpected', why: path }, 500);
   };
 
-  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts'));
+  const { loadSubscriptions } = await import(web('js/subscriptions/subscriptions.ts?world=subscription-settings'));
   const viewEl = elementsById.get('view-abonnements');
   await loadSubscriptions(undefined, true);
   assert.ok(!textOf(viewEl).includes('60%'), 'the first render must show the initial quota');
