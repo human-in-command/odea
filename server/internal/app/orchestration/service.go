@@ -45,6 +45,7 @@ type Stores struct {
 	Permissions         orchestrationports.PermissionRepository
 	PermissionWaits     orchestrationports.PermissionWaitRepository
 	PermissionLifecycle orchestrationports.PermissionRequestLifecycleRepository
+	TerminationRequests orchestrationports.SessionTerminationRequestRepository
 	ToolConnections     orchestrationports.ToolConnectionRepository
 	Reconnect           orchestrationports.ReconnectRepository
 	MachineTokens       orchestrationports.MachineTokenRepository

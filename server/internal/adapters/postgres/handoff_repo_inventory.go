@@ -89,6 +89,12 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 			return nil, err
 		}
 		loadInventoryAttachments(ctx, q, &inv, s.id)
+		var stepsErr error
+		inv.Steps, stepsErr = (&MessagingRepo{pool: r.pool, crypto: r.crypto}).ListThreadSteps(ctx, s.id)
+		if inv.StepsUnread = stepsErr != nil; inv.StepsUnread {
+			slog.WarnContext(ctx, "handoff inventory: steps could not be read",
+				slog.Int64("session", sessionID), slog.String("error", stepsErr.Error()))
+		}
 		if err := applyInventoryGoalStaleness(ctx, q, &inv, s, now); err != nil {
 			return nil, err
 		}

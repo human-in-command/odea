@@ -13,6 +13,7 @@ type AccountAvailabilityInput struct {
 	LocalSlots  []InstallationAccount
 	LocalActive int
 	Connected   bool
+	AwaitsTool  bool
 	PausedUntil *time.Time
 	Windows     []AvailabilityWindow
 	Now         time.Time
@@ -24,6 +25,9 @@ func AccountAvailability(facts AccountAvailabilityInput) (AvailabilityReason, *t
 	}
 	if facts.Local {
 		return localAvailability(facts.LocalSlots, facts.LocalActive), nil
+	}
+	if !facts.Connected && facts.AwaitsTool {
+		return AvailabilityToolUnconfirmed, nil
 	}
 	metered := hasMeter(facts.Windows)
 	if !metered && !facts.Connected {

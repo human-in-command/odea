@@ -17,6 +17,8 @@ Questions still waiting for the human, do not ask them again (`odea show-request
 
 Cards whose answer the human corrected, follow their latest message (`odea show-request <message>`): #71 (thread #7).
 
+Steps of #7: [done] Sort the list; [in progress] Add a test.
+
 ## Original role (verbatim)
 Developer
 

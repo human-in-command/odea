@@ -260,17 +260,17 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 		t.Fatalf("closed card must leave the thread: %v", items)
 	}
 
-	// A new blockage gets a new card; legacy `outil` key is accepted.
+	// A new blockage gets a new card.
 	since2 := h.Clk.Now().Add(-13 * time.Minute)
 	h.PutActivity(t, sid, map[string]any{
 		"state": "waiting", "detail": "permission prompt", "since": testhttp.TS(since2),
-		"permission": map[string]any{"outil": "Edit", "description": "touch f"},
+		"permission": map[string]any{"tool": "Edit", "description": "touch f"},
 	})
 	if cardCount() != 2 || openCount() != 1 {
 		t.Fatalf("new blockage must get a new card: total=%d open=%d", cardCount(), openCount())
 	}
 	if n := h.Count(t, `SELECT count(*) FROM actions WHERE type = 'permission_wait' AND state = 'requested' AND parameters->>'tool' = 'Edit'`); n != 1 {
-		t.Fatal("legacy outil key must be read as the tool")
+		t.Fatal("permission tool must be read from the tool key")
 	}
 
 	// The sweeper closes the card of an ended session.

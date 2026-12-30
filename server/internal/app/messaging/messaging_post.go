@@ -53,6 +53,7 @@ func (s *Service) PostMessage(ctx context.Context, actor domain.Actor, in PostMe
 		created.UnwokenNote = s.wakeHibernatedForMessage(ctx, thread, created.AuthorSession, created, actor.Kind == domain.ActorOperator)
 	}
 	shared.RecordPostMessageConduct(ctx, s.conductRepo, s.logger, conductCapture, now)
+	created.Reminders = s.withStepsReminder(ctx, actor, thread, created.Reminders, now)
 	return created, nil
 }
 

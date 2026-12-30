@@ -31,6 +31,7 @@ const (
 	ConductRuleBurst           ConductRule = "burst"
 	ConductRuleGoalStale       ConductRule = "goal_stale"
 	ConductRuleOpenRequests    ConductRule = "open_requests"
+	ConductRuleStepsStale      ConductRule = "steps_stale"
 )
 
 // Conduct bounds matching the canonical server conduct rules.

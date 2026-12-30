@@ -193,6 +193,7 @@ const (
 	// wake-up has already claimed: it is not "already ended", it is coming back.
 	CodeSessionWaking           RefusalCode = "session_waking"
 	CodeForeignSession          RefusalCode = "foreign_session"
+	CodeTerminationAllowed      RefusalCode = "termination_allowed"
 	CodeOtherSession            RefusalCode = "other_session"
 	CodeTooManySessions         RefusalCode = "too_many_sessions"
 	CodeMachineRequired         RefusalCode = "machine_required"

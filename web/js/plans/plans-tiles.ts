@@ -38,7 +38,9 @@ function cardTitle(item: EntryView, model: import('./ribbon-card-pure.ts').Ribbo
   lines.push(model.stateText);
   for (const r of rows) lines.push(`${r.label} : ${r.valueText}`);
   if (item.manualOnly) lines.push(tp('forfaits.manual_tip'));
-  if (item.unmeasured) {
+  if (model.state === 'tool_unconfirmed') {
+    lines.push(tp('forfaits.tool_unconfirmed_tip'));
+  } else if (item.unmeasured) {
     lines.push(tp(item.unconnected === true ? 'forfaits.unconnected_tip' : 'forfaits.unmeasured_tip'));
   }
   if (model.volume) lines.push(model.volume);
@@ -112,6 +114,7 @@ const EXCLUSION_TIP_KEY: Record<string, string> = {
   suspended: 'forfaits.suspended_tag',
   unconnected: 'forfaits.unconnected_tag',
   offline: 'abonnements.local_offline',
+  tool_unconfirmed: 'forfaits.tool_unconfirmed_tag',
 };
 
 function excludedTipText(summary: GroupSummary|null|undefined): string|null {

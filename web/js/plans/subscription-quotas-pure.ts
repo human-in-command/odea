@@ -1,5 +1,5 @@
 import { tp } from '../i18n/i18n-pure.ts';
-import { quotaLevelTier } from './account-quota-pure.ts';
+import { awaitsToolConfirmation, quotaLevelTier } from './account-quota-pure.ts';
 import { quotaPercent, scopeLabel } from './plan-metering-core-pure.ts';
 
 export type QuotaWindow = import('./plan-metering-core-pure.ts').QuotaWindow;
@@ -30,6 +30,7 @@ export type AllowanceLike = {
 export type QuotaHolder = {
   quotas?: QuotaWindowLike[]|null;
   allowances?: AllowanceLike[]|null;
+  availability?: import('./account-quota-pure.ts').SubscriptionAccount['availability'];
 };
 
 export type LevelSlotLike = {
@@ -109,7 +110,7 @@ export function quotaRowsOf(c: QuotaHolder|null|undefined, nowMs: number = Date.
       : (primary && primary.unit !== 'amount' ? quotaPercent((((primary as unknown)) as QuotaWindow)) : null);
     const resetsAt = allowance ? allowance.renews_at ?? null : primary?.resets_at ?? null;
     const past = !!(resetsAt && Date.parse(resetsAt) <= nowMs);
-    const tier = past || pct == null || primary?.outdated ? 'inconnue'
+    const tier = past || pct == null || primary?.outdated || awaitsToolConfirmation(c) ? 'inconnue'
       : quotaLevelTier(allowance ? allowance.level : primary?.level);
     return {
       key,

@@ -168,7 +168,7 @@ cas('allowlist: unknown fields never survive the sanitize step', () => {
 
 cas('allowlist: a missing or malformed overview becomes an empty, renderable one', () => {
   const out = P.sanitizeOverview(null);
-  assert.deepEqual(out, { system: {}, users: [], organizations: [], machines: [] });
+  assert.deepEqual(out, { system: {}, update: null, users: [], organizations: [], machines: [] });
   const weird = P.sanitizeOverview({ system: 3, users: 'nope', machines: [null, 7] });
   assert.deepEqual(weird.users, []);
   assert.deepEqual(weird.machines, []);
@@ -212,6 +212,38 @@ cas('labels: the update stamp carries its own label, the console adds none (#102
     assert.equal(stamp, lang === 'en' ? 'updated 21:12' : 'mis à jour 21:12', `${lang}: the label appears once`);
   }
   setAppLanguage('fr');
+});
+
+const release = { version: '1.4.0', published_at: '2027-03-01T10:00:00Z', notes_url: 'https://example.test/n' };
+
+cas('update line: one sentence per state, up to date only when the server says so', () => {
+  setAppLanguage('en');
+  const line = (update) => P.updateLine(update);
+  assert.equal(line(null), null, 'a server without the field shows nothing');
+  assert.match(line({ state: 'disabled' }).text, /ODEA_UPDATE_CHECK/);
+  assert.match(line({ state: 'unchecked' }).text, /no answer yet/);
+  assert.match(line({ state: 'up_to_date', checked_at: '2027-03-01T10:00:00Z' }).text, /^No newer version/);
+  const available = line({ state: 'update_available', release });
+  assert.equal(available.tone, 'warn');
+  assert.match(available.text, /1\.4\.0 is available, published .*Mar/);
+  assert.equal(available.link.href, release.notes_url);
+  assert.match(line({ state: 'not_comparable', release }).text, /cannot be compared/);
+  const failing = line({ state: 'unavailable', failing_since: '2027-03-02T10:00:00Z' });
+  assert.match(failing.text, /^Could not check since .*Mar/);
+  assert.doesNotMatch(failing.text, /No newer/);
+  assert.equal(failing.link, null);
+  assert.match(line({ state: 'unavailable', failing_since: '2027-03-02T10:00:00Z', release }).text, /was already announced/);
+  assert.match(line({ state: 'unavailable' }).text, /^Could not check for/);
+  setAppLanguage('fr');
+  assert.match(line({ state: 'unavailable', failing_since: '2027-03-02T10:00:00Z' }).text, /Impossible de vérifier depuis/);
+});
+
+cas('update line: only an https link, and only allowlisted fields reach the screen', () => {
+  const bad = { ...release, notes_url: 'javascript:alert(1)' };
+  assert.equal(P.updateLine({ state: 'update_available', release: bad }).link, null);
+  const clean = P.sanitizeOverview({ update: { state: 'update_available', secret: 'x', release: { ...release, secret: 'y' } } });
+  assert.deepEqual(clean.update, { state: 'update_available', release });
+  assert.equal(P.sanitizeOverview({}).update, null);
 });
 
 console.log(`${n - echecs}/${n} cas`);

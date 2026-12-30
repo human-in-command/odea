@@ -245,25 +245,8 @@ func (rt *Router) registerRoutes() {
 		PulseForeignSessionsVisible:       rt.pulseForeignSessionsVisible,
 		ComputeUsageSubscriptions:         rt.ui().ComputeUsageSubscriptions,
 	})
-	authhttp.Register(rt.mux, authhttp.Deps{
-		Version:           rt.deps.Version,
-		Commit:            rt.deps.Commit,
-		UnknownMigrations: rt.deps.UnknownMigrations,
-		Clock:             rt.deps.Clock,
-		Logger:            rt.deps.Logger,
-		Metrics:           rt.deps.Metrics,
-		Telemetry:         rt.telemetry,
-		FunctionalMetrics: rt.functionalMetrics,
-		Auth:              rt.deps.Auth,
-		Conduct:           rt.deps.Conduct,
-		RateLimiter:       rt.rateLimiter(),
-		Passkeys:          rt.passkeys,
-		BinariesDir:       rt.deps.BinariesDir,
-		PasskeyRPID:       rt.deps.PasskeyRPID,
-		PasskeyOrigin:     rt.deps.PasskeyOrigin,
-		PublicURL:         rt.deps.PublicURL,
-		QueryCommandUsage: rt.queryCommandUsage,
-	})
+
+	rt.registerAuthRoutes()
 	rt.contentHandler = contenthttp.Register(rt.mux, contenthttp.Deps{
 		Clock:                      rt.deps.Clock,
 		Logger:                     rt.deps.Logger,
@@ -291,6 +274,29 @@ func (rt *Router) registerRoutes() {
 	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
 	rt.registerCommandUsageRoutes()
 	rt.registerStaticRoutes()
+}
+
+func (rt *Router) registerAuthRoutes() {
+	authhttp.Register(rt.mux, authhttp.Deps{
+		Version:           rt.deps.Version,
+		Commit:            rt.deps.Commit,
+		UnknownMigrations: rt.deps.UnknownMigrations,
+		Clock:             rt.deps.Clock,
+		Logger:            rt.deps.Logger,
+		Metrics:           rt.deps.Metrics,
+		Telemetry:         rt.telemetry,
+		FunctionalMetrics: rt.functionalMetrics,
+		Auth:              rt.deps.Auth,
+		Conduct:           rt.deps.Conduct,
+		RateLimiter:       rt.rateLimiter(),
+		Passkeys:          rt.passkeys,
+		BinariesDir:       rt.deps.BinariesDir,
+		PasskeyRPID:       rt.deps.PasskeyRPID,
+		PasskeyOrigin:     rt.deps.PasskeyOrigin,
+		PublicURL:         rt.deps.PublicURL,
+		QueryCommandUsage: rt.queryCommandUsage,
+		UpdateStatus:      rt.deps.UpdateStatus,
+	})
 }
 
 type healthzResponseJSON struct {

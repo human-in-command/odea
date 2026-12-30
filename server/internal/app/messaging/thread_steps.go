@@ -94,6 +94,9 @@ func (s *Service) ReplaceThreadSteps(
 	if err != nil {
 		return ReplaceThreadStepsResult{}, err
 	}
+	if notified.ID > 0 {
+		s.resolveStepsReminders(ctx, actor, notified, now)
+	}
 	if lastMsgID > 0 {
 		s.publishThreadEvent(ctx, notified, notifyMach, notifyUsers, domain.LiveMessagePosted{
 			ThreadID:  res.ThreadID,

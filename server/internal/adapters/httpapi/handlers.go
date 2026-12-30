@@ -66,6 +66,7 @@ type Dependencies struct {
 	MemorySearch     *memoryapp.Search
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
+	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
 	MachineLoad      machinesports.MachineLoadRepository
 	PublicAgentNames ports.PublicAgentNameResolver
 	TeamContexts     ports.TeamContextRepository

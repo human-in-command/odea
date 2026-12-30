@@ -195,6 +195,8 @@ type HandoffThreadInventory struct {
 	OpenCards      []HandoffCardSummary
 	// CorrectedCards are the cards whose answer the human corrected.
 	CorrectedCards []HandoffCardSummary
+	Steps          []ThreadStep
+	StepsUnread    bool
 	RequestsUnread bool
 	// OpenCardsUnread and CorrectedCardsUnread: the read of those cards failed.
 	OpenCardsUnread      bool

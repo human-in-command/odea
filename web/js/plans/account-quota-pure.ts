@@ -155,8 +155,7 @@ function labelStartsWithProvider(label: string|null|undefined, providerLabel: st
   return /^[\s(·\-/:–—]/.test(lowLabel.slice(lowProvider.length));
 }
 
-export function canonicalAccountName(account: SubscriptionAccount|null|undefined, all: SubscriptionAccount[] = []): string {
-  if (!account) return '';
+function labelledAccountName(account: SubscriptionAccount, duplicates: SubscriptionAccount[]): string {
   const provider = String(account.provider || '').toLowerCase();
   const knownProvider = providerName(provider);
   let name = isLocalAccount(account)
@@ -164,14 +163,42 @@ export function canonicalAccountName(account: SubscriptionAccount|null|undefined
     : knownProvider !== provider ? knownProvider
       : account.provider_label || account.label || account.provider || '';
   name = String(name || '').trim();
-  // Disambiguate even hidden siblings: Subscriptions shows duplicates the ribbon hides (#942).
-  const visible = filterOrphanAccounts(all, { keepUnconnectedSiblings: true });
-  const duplicates = visible.filter((c) => c && c.provider === account.provider);
   const label = String(account.label || '').trim();
   if (duplicates.length > 1 && label && !isLocalAccount(account)) {
     return labelStartsWithProvider(label, name) ? label : `${name} · ${label}`;
   }
   return name;
+}
+
+function accountMachineNames(account: SubscriptionAccount): string[] {
+  const names = account.local_to ? [account.local_to] : (account.machines || []).map((m) => m && m.machine);
+  return [...new Set(names.filter((n): n is string => !!n))].sort();
+}
+
+function homonymSuffix(account: SubscriptionAccount, twins: SubscriptionAccount[]): string {
+  const group = [account, ...twins].map(accountMachineNames);
+  const [own, ...others] = group.map((names) => {
+    const distinct = names.filter((n) => !group.every((g) => g.includes(n)));
+    return (distinct.length ? distinct : names).join(', ');
+  });
+  if (own && !others.includes(own)) return own;
+  return account.id == null ? '' : `#${account.id}`;
+}
+
+export function canonicalAccountName(account: SubscriptionAccount|null|undefined, all: SubscriptionAccount[] = []): string {
+  if (!account) return '';
+  // Disambiguate even hidden siblings: Subscriptions shows duplicates the ribbon hides (#942).
+  const visible = filterOrphanAccounts(all, { keepUnconnectedSiblings: true });
+  const duplicates = visible.filter((c) => c && c.provider === account.provider);
+  const name = labelledAccountName(account, duplicates);
+  const twins = duplicates.filter((c) => c !== account && (c.id == null || c.id !== account.id)
+    && labelledAccountName(c, duplicates) === name);
+  const suffix = twins.length ? homonymSuffix(account, twins) : '';
+  return suffix ? `${name} · ${suffix}` : name;
+}
+
+export function awaitsToolConfirmation(account: Pick<SubscriptionAccount, 'availability'>|null|undefined): boolean {
+  return account?.availability?.reason === 'tool_unconfirmed';
 }
 
 const LEVELS = ['open', 'warm', 'warn', 'blocked'];

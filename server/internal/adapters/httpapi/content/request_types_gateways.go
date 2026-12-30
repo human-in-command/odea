@@ -20,9 +20,8 @@ type documentIn struct {
 }
 
 type messageIn struct {
-	Content      string `json:"content" api:"required,max=32000,min=1"`
-	ReplyTo      *int64 `json:"reply_to"`
-	ReplyToAlias *int64 `json:"reponse_a" api:"hidden"`
+	Content string `json:"content" api:"required,max=32000,min=1"`
+	ReplyTo *int64 `json:"reply_to"`
 }
 
 type createIn struct {

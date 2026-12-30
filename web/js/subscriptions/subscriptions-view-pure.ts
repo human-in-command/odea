@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
-import { accountArbitrationMode, canonicalAccountName, isExplicitOnlyAccount, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
+import { accountArbitrationMode, awaitsToolConfirmation, canonicalAccountName, isExplicitOnlyAccount, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.ts';
 import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.ts';
 import {
@@ -211,7 +211,7 @@ export function accountPrimaryQuota(c: SubscriptionAccount|null|undefined, nowMs
   const pct = primary && primary.unit !== 'amount' ? quotaPercent(primary) : null;
   // A window whose reset has passed is not a full account: neutral tone, never red.
   const past = !!(primary && primary.resets_at && Number.isFinite(Date.parse(primary.resets_at)) && Date.parse(primary.resets_at) <= nowMs);
-  const tier = past || pct == null || primary.outdated ? 'inconnue' : quotaLevelTier(primary.level);
+  const tier = past || pct == null || primary.outdated || awaitsToolConfirmation(c) ? 'inconnue' : quotaLevelTier(primary.level);
   return {
     primary,
     primaryGroup: part.primaryGroup,
@@ -225,6 +225,7 @@ export function accountPrimaryQuota(c: SubscriptionAccount|null|undefined, nowMs
 /** Refusal-only accounts have no meter (#910): show backoff or availability, never a guessed gauge. */
 export function noMeterRestLine(c: SubscriptionAccount|null|undefined, nowMs: number = Date.now()): {kind: string, text: string}|null {
   if (!c || c.suspended === true || isLocalAccount(c)) return null;
+  if (awaitsToolConfirmation(c)) return { kind: 'stale', text: tp('forfaits.tool_unconfirmed_tag') };
   const quotas = Array.isArray(c.quotas) ? c.quotas : [];
   if (!quotas.length || providerHasMeter([c])) return null;
   const verdict = subscriptionAvailable({ cs: [c] } as Parameters<typeof subscriptionAvailable>[0]);
@@ -256,6 +257,9 @@ export function accountHealthBadges(c: (SubscriptionAccount & {zdr?: string, sup
   const live = accountLiveUsage(c, nowMs);
   if (live.retry && live.retry.active) {
     badges.push({ kind: 'retry', text: live.retry.label, title: live.retry.reason || live.retry.label });
+  }
+  if (awaitsToolConfirmation(c)) {
+    badges.push({ kind: 'stale', text: tp('forfaits.tool_unconfirmed_tag'), title: tp('forfaits.tool_unconfirmed_tip') });
   }
   const local = isLocalAccount(c);
   const unmeasured = quotaUnmeasured(c);
@@ -385,7 +389,8 @@ function suggestionAccountLabel(c: SubscriptionAccount, all: SubscriptionAccount
   const machines = c.local_to
     ? [c.local_to]
     : (c.machines || []).map((m: NonNullable<SubscriptionAccount['machines']>[number] & {machine?: string}) => m && m.machine).filter(Boolean);
-  return machines.length ? `${base} (${machines.join(', ')})` : base;
+  const named = machines.join(', ');
+  return named && !base.endsWith(` · ${named}`) ? `${base} (${named})` : base;
 }
 
 export function duplicateMergeSuggestions(accounts: SubscriptionAccount[]|null|undefined): DuplicateMergeSuggestion[] {

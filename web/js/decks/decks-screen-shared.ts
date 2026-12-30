@@ -44,6 +44,8 @@ export type DeckDeps = {
   renders: import('./decks-attachments-pure.ts').KeptRenders;
   actionsM: HTMLElement;
   bDiff: HTMLElement;
+  bOne: HTMLElement;
+  drawOne: (v: DeckView) => void;
   bMenu: HTMLElement;
   bModal: HTMLElement;
   cardFlow: HTMLElement;

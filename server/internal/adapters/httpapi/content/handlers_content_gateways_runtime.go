@@ -403,11 +403,7 @@ func (h *Handler) handlePostGatewayMessage(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	replyTo := body.ReplyTo
-	if replyTo == nil && body.ReplyToAlias != nil {
-		replyTo = body.ReplyToAlias
-	}
-	msgID, gw, err := h.deps.Content.PostGatewayMessage(r.Context(), actor, body.Content, replyTo)
+	msgID, gw, err := h.deps.Content.PostGatewayMessage(r.Context(), actor, body.Content, body.ReplyTo)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -419,8 +415,8 @@ func (h *Handler) handlePostGatewayMessage(w http.ResponseWriter, r *http.Reques
 		Author:   gw.Name,
 		Content:  strings.TrimSpace(body.Content),
 	}
-	if replyTo != nil && *replyTo > 0 {
-		replyToVal := *replyTo
+	if body.ReplyTo != nil && *body.ReplyTo > 0 {
+		replyToVal := *body.ReplyTo
 		resp.ReplyTo = &replyToVal
 	}
 	httpx.WriteJSON(w, http.StatusCreated, resp)

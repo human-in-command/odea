@@ -44,6 +44,7 @@ func newOrchestrationService(
 		ConnectorBatch:      repos.orchestration,
 		Permissions:         repos.orchestration,
 		PermissionWaits:     repos.orchestration,
+		TerminationRequests: repos.orchestration,
 		PermissionLifecycle: repos.orchestration,
 		ToolConnections:     repos.orchestration,
 		Reconnect:           repos.orchestration,

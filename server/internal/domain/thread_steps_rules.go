@@ -182,7 +182,7 @@ func ThreadStepsStale(steps []ThreadStep, hasWorkingSession bool, now time.Time)
 	if last == nil {
 		return false
 	}
-	return !now.UTC().Before(last.Add(ThreadStepsStaleAfter))
+	return ThreadStepsStaleAt(*last, now)
 }
 
 func BuildThreadStepsView(steps []ThreadStep, hasWorkingSession bool, now time.Time) ThreadStepsView {

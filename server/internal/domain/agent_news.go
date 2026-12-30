@@ -64,6 +64,8 @@ var agentNews = []AgentNews{
 	{43, "odea steps <thread> shows and replaces a thread's steps (newer connector): one step per line on standard input replaces the list, --done <n> marks step n done, --current <n> marks it in progress; steps are numbered 1..N as shown."},
 	{44, "odea projects edit <project> --color <name> (newer connector): when a person asks, change the color of the project you were launched in. No other project; odea help projects lists the names."},
 	{45, "odea spawn --account on an API-key account now needs --model <id> (odea machines): without it, 409 explicit_account_model_required; Odea no longer picks the model."},
+	{46, "A write may now remind you that a thread's steps are out of date (24 h without an update, or a session delegated from it ended): read them with odea steps <thread> (newer connector) and update what has moved. It never blocks."},
+	{47, "odea projects edit <name> --lasting \"…\" (newer connector): before writing something that must last, read the \"lasting decisions and tasks\" line of odea projects show <name>; when it is missing, fill it in with your human's agreement."},
 }
 
 func AgentNewsCatalog() []AgentNews {
