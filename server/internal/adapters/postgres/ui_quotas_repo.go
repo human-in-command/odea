@@ -18,7 +18,9 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		       COALESCE(ta.preferred_tool, ''), COALESCE(ta.prompt_cache_ttl, ''), ta.key, tool_account_capabilities(ta.id, ta.capabilities),
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
-		       COALESCE(taap.state, '') AS auto_pick_state
+		       COALESCE(taap.state, '') AS auto_pick_state,
+		       COALESCE(tazdr.state, '') AS zdr_state,
+		       COALESCE(tasup.state, '') AS supervised_state
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -26,6 +28,10 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'
 		LEFT JOIN tool_account_choices taap
 		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
+		LEFT JOIN tool_account_choices tazdr
+		       ON tazdr.tool_account_id = ta.id AND tazdr.kind = 'zdr'
+		LEFT JOIN tool_account_choices tasup
+		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
 		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
 		ORDER BY ta.provider ASC, ta.label ASC, ta.id ASC
 	`, userID)
@@ -40,13 +46,17 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		var (
 			row                        uiports.UIQuotaAccountRow
 			typ, tier, tierOverrideStr string
+			zdrState, supervisedState  string
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Provider, &row.Label, &typ, &tier, &tierOverrideStr, &row.BillingTierOverrideAt,
 			&row.PreferredTool, &row.PromptCacheTTL, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
+			&zdrState, &supervisedState,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
+		applyAccountMark(&row.Marks, "zdr", zdrState)
+		applyAccountMark(&row.Marks, "supervised", supervisedState)
 		row.Type = domain.ToolAccountType(typ)
 		row.BillingTier = domain.BillingTier(tier)
 		row.BillingTierOverride = domain.BillingTier(tierOverrideStr)

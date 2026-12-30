@@ -24,7 +24,7 @@ func TestUIQuotasJudgesAccountAndItsWindows(t *testing.T) {
 		Used: &used, Limit: &limit,
 	}, now)
 
-	out := handler.assembleQuotaAccounts(t.Context(), 1, now, []quotaAccount{acc},
+	out := handler.assembleQuotaAccounts(now, []quotaAccount{acc},
 		map[int64]map[string]quotaDedupEntry{13: {key: candidate}}, map[int64][]string{13: {key}},
 		httpx.OwnerAccountUsageSummary{}, nil, nil)
 

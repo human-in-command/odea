@@ -9,16 +9,17 @@ import (
 
 // UIOverviewThreadRow holds a visible open or recently active thread row for the Network overview.
 type UIOverviewThreadRow struct {
-	ID             int64
-	Subject        string
-	State          domain.ThreadState
-	Type           string
-	LastActivityAt time.Time
-	Scope          string
-	TeamID         *int64
-	TeamVisibility string
-	TeamName       string
-	OrgName        string
+	ID              int64
+	Subject         string
+	State           domain.ThreadState
+	Type            string
+	LastActivityAt  time.Time
+	Scope           string
+	TeamID          *int64
+	TeamVisibility  string
+	TeamName        string
+	OrgName         string
+	TeamContextTags []string
 }
 
 // UIOverviewThreadMessageRow holds a non-system message row within the overview window.
@@ -88,15 +89,17 @@ type UIOverviewAvailabilityRow struct {
 	LiaisonCode      *string
 	LiaisonRole      string
 	LiaisonEndedAt   *time.Time
+	TeamContextTags  []string
 }
 
 // UIOverviewUserTeamRow holds a non-guest team membership of the viewer.
 type UIOverviewUserTeamRow struct {
-	ID        int64
-	Name      string
-	IsDefault bool
-	OrgID     int64
-	OrgName   string
+	ID              int64
+	Name            string
+	IsDefault       bool
+	OrgID           int64
+	OrgName         string
+	TeamContextTags []string
 }
 
 // UIOverviewTeamMemberRow holds a member row for a shared team in the overview.

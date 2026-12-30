@@ -65,6 +65,7 @@ func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor
 			thList = append(thList, ot)
 			thIDs = append(thIDs, ot.id)
 			if ot.teamID != nil && *ot.teamID > 0 {
+				reqCache.seedTeamTags(*ot.teamID, r.TeamContextTags)
 				ovTeamIDs = append(ovTeamIDs, *ot.teamID)
 			}
 		}

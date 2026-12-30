@@ -68,6 +68,9 @@ func (h *Handler) loadOverviewAvailabilities(ctx context.Context, userID int64, 
 		return out
 	}
 
+	for _, row := range rows {
+		reqCache.seedTeamTags(row.TeamID, row.TeamContextTags)
+	}
 	rawRows, foreignAgentIDs, availTeamIDs := convertOverviewAvailabilityRows(rows, userID)
 	pubNames := h.reads().ResolvePublicAgentNames(ctx, foreignAgentIDs, nil)
 	var (
@@ -273,6 +276,7 @@ func (h *Handler) collectRelevantOverviewTeams(
 	reqCache.fail(err)
 	if err == nil {
 		for _, row := range rows {
+			reqCache.seedTeamTags(row.ID, row.TeamContextTags)
 			ti := overviewTeamInfo{
 				id:        row.ID,
 				name:      row.Name,

@@ -31,18 +31,23 @@ func (r *UIRepo) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[i
 			return nil, fmt.Errorf("scan subscription mark: %w", err)
 		}
 		m := out[id]
-		yes := state == domain.ChoiceStateConfirmed
-		switch {
-		case kind == "supervised":
-			m.Supervised = yes
-		case yes:
-			m.ZDR = domain.ZDRMarkYes
-		default:
-			m.ZDR = domain.ZDRMarkNo
-		}
+		applyAccountMark(&m, kind, state)
 		out[id] = m
 	}
 	return out, rows.Err()
+}
+
+func applyAccountMark(marks *uiports.AccountMarks, kind, state string) {
+	yes := state == domain.ChoiceStateConfirmed
+	switch {
+	case state == "":
+	case kind == "supervised":
+		marks.Supervised = yes
+	case yes:
+		marks.ZDR = domain.ZDRMarkYes
+	default:
+		marks.ZDR = domain.ZDRMarkNo
+	}
 }
 
 func (r *UIRepo) ToolAccountOwnedExists(ctx context.Context, accountID, ownerUserID int64) (bool, error) {

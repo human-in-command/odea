@@ -81,3 +81,10 @@ func (h *Handler) loadHumanMembers(ctx context.Context, agentIDs []int64) map[hu
 	}
 	return members
 }
+
+func (h *Handler) loadWriterMembers(ctx context.Context, agentIDs []int64, written map[int64][]humanThreadCount) map[humanPair]struct{} {
+	if len(written) == 0 {
+		return nil
+	}
+	return h.loadHumanMembers(ctx, agentIDs)
+}

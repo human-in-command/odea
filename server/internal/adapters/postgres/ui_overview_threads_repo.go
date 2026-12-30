@@ -18,12 +18,13 @@ var (
 func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowStart time.Time, allTime bool) ([]uiports.UIOverviewThreadRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT id, subject, content_key_id, state, type, last_activity_at,
-		       scope, team_id, team_visibility, team_name, org_name
+		       scope, team_id, team_visibility, team_name, org_name, team_context_tags
 		FROM (
 			(
 				SELECT t.id, t.subject, t.content_key_id, t.state, t.type, t.last_activity_at,
 				       t.scope, t.team_id, COALESCE(t.team_visibility, 'team') AS team_visibility,
-				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name
+				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name,
+				       COALESCE(tm_info.context_tags, '{}') AS team_context_tags
 				FROM threads t
 				LEFT JOIN teams tm_info ON tm_info.id = t.team_id
 				LEFT JOIN organizations org_info ON org_info.id = tm_info.organization_id
@@ -36,7 +37,8 @@ func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowSt
 			(
 				SELECT t.id, t.subject, t.content_key_id, t.state, t.type, t.last_activity_at,
 				       t.scope, t.team_id, COALESCE(t.team_visibility, 'team') AS team_visibility,
-				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name
+				       COALESCE(tm_info.name, '') AS team_name, COALESCE(org_info.name, '') AS org_name,
+				       COALESCE(tm_info.context_tags, '{}') AS team_context_tags
 				FROM threads t
 				LEFT JOIN teams tm_info ON tm_info.id = t.team_id
 				LEFT JOIN organizations org_info ON org_info.id = tm_info.organization_id
@@ -63,7 +65,7 @@ func (r *UIRepo) ListOverviewThreads(ctx context.Context, userID int64, windowSt
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Subject, &keyID, &state, &row.Type, &row.LastActivityAt,
-			&row.Scope, &row.TeamID, &row.TeamVisibility, &row.TeamName, &row.OrgName,
+			&row.Scope, &row.TeamID, &row.TeamVisibility, &row.TeamName, &row.OrgName, &row.TeamContextTags,
 		); err != nil {
 			return nil, fmt.Errorf("scan overview thread: %w", err)
 		}
