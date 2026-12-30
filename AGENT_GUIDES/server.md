@@ -37,7 +37,7 @@ Every error is handled **exactly once**: either logged or recorded at the bounda
 - **`context.Context` first**: every I/O method takes `ctx` as its first parameter. Never store a `context.Context` in a struct.
 - **Structured concurrency**: every goroutine has a clear owner and a bounded lifetime, tied to a cancellable `ctx` or to an `errgroup.Group` or `sync.WaitGroup`. A fire-and-forget `go func()` with no shutdown join path is forbidden.
 - **Graceful shutdown**: `cmd/odea-server` listens for `SIGINT` and `SIGTERM`, cancels the root context, drains the HTTP servers with a bounded timeout, stops the background workers and subscribers, and closes the pools in reverse dependency order.
-- **Race and leak gates**: the merge queue runs the tests with `go test -race` (a pull request run does not). A package that spawns goroutines has a `goleak.VerifyTestMain(m)` in its tests, so that a leaked goroutine fails CI.
+- **Race and leak gates**: the merge queue runs the tests with `go test -race` (a pull request run to `main` does not). A package that spawns goroutines has a `goleak.VerifyTestMain(m)` in its tests, so that a leaked goroutine fails CI.
 
 ## Definition of Done for Any Server Change
 

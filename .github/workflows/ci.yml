@@ -347,7 +347,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1,2,3]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'main' && '[1]' || '[1,2,3]') }}
     defaults:
       run:
         working-directory: server
@@ -371,7 +371,7 @@ jobs:
       ODEA_TEST_POSTGRES_DSN: postgres://agora:agora@localhost:5432/agora_test?sslmode=disable
       SHARD_INDEX: ${{ matrix.shard }}
       SHARD_TOTAL: ${{ strategy.job-total }}
-      RACE_FLAG: ${{ github.event_name != 'pull_request' && '-race' || '' }}
+      RACE_FLAG: ${{ (github.event_name != 'pull_request' || github.base_ref != 'main') && '-race' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -382,7 +382,7 @@ jobs:
           cache-dependency-path: server/go.sum
 
       - name: Restore the race build cache of main
-        if: github.event_name != 'pull_request'
+        if: env.RACE_FLAG != ''
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/go-build
@@ -447,7 +447,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(github.event_name == 'pull_request' && '[1]' || '[1,2]') }}
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'main' && '[1]' || '[1,2]') }}
     defaults:
       run:
         working-directory: server
@@ -471,7 +471,7 @@ jobs:
       ODEA_TEST_POSTGRES_DSN: postgres://agora:agora@localhost:5432/agora_test?sslmode=disable
       SHARD_INDEX: ${{ matrix.shard }}
       SHARD_TOTAL: ${{ strategy.job-total }}
-      RACE_FLAG: ${{ github.event_name != 'pull_request' && '-race' || '' }}
+      RACE_FLAG: ${{ (github.event_name != 'pull_request' || github.base_ref != 'main') && '-race' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -482,7 +482,7 @@ jobs:
           cache-dependency-path: server/go.sum
 
       - name: Restore the race build cache of main
-        if: github.event_name != 'pull_request'
+        if: env.RACE_FLAG != ''
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/go-build

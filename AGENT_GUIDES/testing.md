@@ -28,7 +28,7 @@ CI runs these on the pull request ([development-workflow](development-workflow.m
 | comments in any code file (`.go`, `.js`, `.mjs`, `.ts`, `.css`, `.py`), `tools/comment_*` | `python3 -m unittest tools/comment_guard_test.py tools/comment_proof_test.py` and `python3 tools/comment_guard.py check`; a cleanup also shows `python3 tools/comment_proof.py check --base origin/main` (Go and Node needed, not run in CI) |
 | anything, before a push | `python3 tools/leak_gate.py check` |
 
-The server test shards run without `-race` on a pull request, and with `-race` in the merge queue and on a push to `main`: a data race is caught in the queue.
+The server test shards run without `-race` on a pull request to `main`, and with `-race` in the merge queue, on a push and on a pull request to a `release/**` branch: a data race is caught in the queue.
 
 The end-to-end scenario (`tests/contract/run-e2e-recette.sh`) does not run on pull requests: the nightly workflow runs it, and the release workflow requires it before publishing a candidate tag.
 
