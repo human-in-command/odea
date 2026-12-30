@@ -23,7 +23,6 @@ type uiWithdrawnParticipation struct {
 	agentID  int64
 }
 
-// GetOrgMemberByLogin resolves an organization member by normalized login.
 func (r *UIRepo) GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin string) (uiports.UIOrgMemberRow, error) {
 	var out uiports.UIOrgMemberRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -39,7 +38,6 @@ func (r *UIRepo) GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin
 	return out, nil
 }
 
-// GetUserLoginByID returns the user's login, or "" when no row exists.
 func (r *UIRepo) GetUserLoginByID(ctx context.Context, userID int64) (string, error) {
 	var login string
 	err := r.q(ctx).QueryRow(ctx, `SELECT login FROM users WHERE id = $1`, userID).Scan(&login)
@@ -265,7 +263,6 @@ func (r *UIRepo) removeOrgParticipationsAndAnnounceTx(ctx context.Context, now t
 	return ids, nil
 }
 
-// GetOrgAccountStateTarget loads a target user's organization-scoped account state metadata.
 func (r *UIRepo) GetOrgAccountStateTarget(ctx context.Context, orgID int64, normLogin string) (uiports.UIOrgAccountStateRow, error) {
 	var out uiports.UIOrgAccountStateRow
 	err := r.q(ctx).QueryRow(ctx, `
