@@ -51,9 +51,8 @@ type attachDeckBody struct {
 }
 
 type doneBody struct {
-	_          struct{} `api:"nullable"`
-	Done       bool     `json:"done" api:"default=false"`
-	LegacyDone bool     `json:"fini" api:"hidden"`
+	_    struct{} `api:"nullable"`
+	Done bool     `json:"done" api:"default=false"`
 }
 
 type uiDoneBody struct {

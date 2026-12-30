@@ -18,7 +18,7 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 	if r.Body != nil && r.ContentLength != 0 {
 		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
-	h.archiveDeck(w, r, body.Done || body.LegacyDone)
+	h.archiveDeck(w, r, body.Done)
 }
 
 func (h *Handler) handleUIArchiveDeck(writer http.ResponseWriter, request *http.Request) {

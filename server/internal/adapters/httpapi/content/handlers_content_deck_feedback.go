@@ -12,8 +12,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// decodeDeckFeedbackRequest reads the feedback body: the action, "send" (its French
-// spelling accepted), and the remark the round starts at. "validate" is read as "send":
+// decodeDeckFeedbackRequest reads the feedback body: the action, "send" or its documented
+// alias "validate", and the remark the round starts at. "validate" is read as "send":
 // a screen left open through an upgrade must not lose an answer.
 func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, *int64, error) {
 	var body feedbackBody
@@ -22,7 +22,7 @@ func decodeDeckFeedbackRequest(w http.ResponseWriter, r *http.Request) (string, 
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
 	switch action {
-	case string(domain.DeckFeedbackActionSend), "envoyer", "validate", "valider":
+	case string(domain.DeckFeedbackActionSend), string(domain.DeckFeedbackActionValidate):
 		action = string(domain.DeckFeedbackActionSend)
 	default:
 		return "", nil, domain.InvalidInput(

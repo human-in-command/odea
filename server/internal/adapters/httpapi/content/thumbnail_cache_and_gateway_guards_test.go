@@ -569,7 +569,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 		t.Fatalf("P1-06: expected EventBus breadcrumb publish on %q after feedback validate, got %+v", wantCh, evs)
 	}
 
-	// --- P1-11: Gateway POST /api/v3/gateway/messages accepts reply_to and reponse_a ---
+	// --- P1-11: Gateway POST /api/v3/gateway/messages accepts reply_to ---
 	var seedMsgID int64
 	must("seed msg", pool.QueryRow(ctx, `INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
 		VALUES ($1, $2, 'message', $3, 'hello guest', $4) RETURNING id`, threadID, userID, authorID, now).Scan(&seedMsgID))
@@ -596,7 +596,7 @@ func TestWave5BContentMediaGatewayIntegration(t *testing.T) {
 	_ = json.Unmarshal(actRec.Body.Bytes(), &actOut)
 	gwTok, _ := actOut["token"].(string)
 
-	for _, key := range []string{"reply_to", "reponse_a"} {
+	for _, key := range []string{"reply_to"} {
 		payload := fmt.Sprintf(`{"content":"reply via %s", %q: %d}`, key, key, seedMsgID)
 		req := httptest.NewRequest(http.MethodPost, "/api/v3/gateway/messages", strings.NewReader(payload))
 		req.Header.Set("Content-Type", "application/json")

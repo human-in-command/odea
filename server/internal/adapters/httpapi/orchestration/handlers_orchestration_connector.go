@@ -260,7 +260,6 @@ func (h *Handler) handleConnectorSessionsMetrics(w http.ResponseWriter, r *http.
 type connectorActivityPermissionRequest struct {
 	_           struct{} `api:"name=PermissionIn"`
 	Tool        string   `json:"tool" api:"null,max=200"`
-	ToolLegacy  string   `json:"outil" api:"hidden"`
 	Description string   `json:"description" api:"hidden"`
 }
 
@@ -270,7 +269,7 @@ type connectorActivityStateRequest struct {
 	Detail     string   `json:"detail" api:"null,max=40"`
 	Since      string   `json:"since" api:"null,max=40"`
 	Background bool     `json:"background" api:"null"`
-	// Permission names the awaited tool; the legacy `outil` key is accepted.
+	// Permission names the awaited tool.
 
 	Permission *connectorActivityPermissionRequest `json:"permission" api:"title=-"`
 }
@@ -312,11 +311,7 @@ func connectorActivityItems(sessions []connectorActivitySessionRequest) []orches
 			it.Detail = s.Activity.Detail
 			it.Background = s.Activity.Background
 			if p := s.Activity.Permission; p != nil {
-				tool := p.Tool
-				if strings.TrimSpace(tool) == "" {
-					tool = p.ToolLegacy
-				}
-				it.Permission = &orchestrationapp.ConnectorActivityPermission{Tool: tool, Description: p.Description}
+				it.Permission = &orchestrationapp.ConnectorActivityPermission{Tool: p.Tool, Description: p.Description}
 			}
 			it.Since = connectorActivitySince(s.Activity.Since)
 		}

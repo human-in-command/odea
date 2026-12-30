@@ -45,7 +45,6 @@ POST /api/v3/feedback | command | hidden
 POST /api/v3/feedback | detail | hidden
 POST /api/v3/feedback | thread_id | hidden
 POST /api/v3/feedback | title | hidden
-POST /api/v3/gateway/messages | reponse_a | hidden
 POST /api/v3/projects | all_spaces | hidden
 POST /api/v3/projects | spaces | hidden
 POST /api/v3/services | description | hidden
@@ -141,7 +140,6 @@ POST /api/v3/threads/{thread_id}/decks | nature | hidden
 POST /api/v3/threads/{thread_id}/decks | question | hidden
 POST /api/v3/threads/{thread_id}/decks | state | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive | done | hidden
-POST /api/v3/threads/{thread_id}/decks/{document_id}/archive | fini | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks | recommended | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/detach | target_thread_id | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (multipart) | hidden
@@ -360,7 +358,6 @@ POST /api/v3/ui/threads/{thread_id}/sessions | output_schema | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/auto-pick | auto_pick | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | preferred_tool | hidden
 PUT /api/v3/connector/activity | sessions[].activity.permission.description | hidden
-PUT /api/v3/connector/activity | sessions[].activity.permission.outil | hidden
 PUT /api/v3/connector/activity | sessions[].tokens.prompt_tokens | hidden
 PUT /api/v3/connector/installations | installations[].account_key | hidden
 PUT /api/v3/connector/installations | installations[].account_label | hidden
