@@ -414,6 +414,8 @@ const MODULES = [
   'network/network-pure.ts',
   'network/network-recovery-pure.ts',
   'network/network-recovery.ts',
+  'network/network-redraw-telemetry-pure.ts',
+  'network/network-redraw-telemetry.ts',
   'network/network-release.ts',
   'network/network-render-kit.ts',
   'network/network-render-switch.ts',

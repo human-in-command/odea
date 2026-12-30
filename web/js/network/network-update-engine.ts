@@ -7,6 +7,7 @@ import { graph } from './network-graph.ts';
 import { highlight } from './network-pointer.ts';
 import { radiusOf } from './network-sizes.ts';
 import { rendered } from './network-renders.ts';
+import { activeRedrawCause, recordNetworkRedraw, redrawNowMs, withRedrawCause } from './network-redraw-telemetry.ts';
 import type { Build } from './network-update-nodes.ts';
 import type { ContextNote, RebuildGraph } from './network-update-read.ts';
 import type { NetworkOverview } from './network-view-state.ts';
@@ -77,7 +78,15 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
     if (discreet) setArrival(nodes, links);
     g.lkeysConnus = new Set(lkeys);
     followNew(nodes);
+    const t0 = redrawNowMs();
     g.G.graphData({ nodes, links });
+    recordNetworkRedraw({
+      step: 'graph_rebuild',
+      cause: activeRedrawCause((d.period || contextChanged || resetLayout) ? 'filter_or_period' : 'live_overview'),
+      moved: nodes.length,
+      nodes: nodes.length,
+      durationMs: redrawNowMs() - t0,
+    });
     g.donneesNeuves = true;
     // Frame once after the 4 s initial cooldown; later newcomers only reframe via verifyNew.
     clearTimeout(g.fitT);
@@ -89,7 +98,10 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
       }, 3200);
     }
     // City camera stays anchored; only period changes reframe automatically.
-    if (d.recadrer && !discreet && !contextChanged && (d.period || !rendered().city)) frameView(false, 400);
+    if (d.recadrer && !discreet && !contextChanged && (d.period || !rendered().city)) {
+      if (d.period) withRedrawCause('filter_or_period', () => frameView(false, 400));
+      else frameView(false, 400);
+    }
   }
   return d;
 }

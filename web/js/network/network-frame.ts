@@ -11,6 +11,7 @@ import { ruleFooter } from './network-follow.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { usefulZone } from './network-zone.ts';
 import { viewTag } from './network-tags.ts';
+import { isCameraReframeSuppressed, recordNetworkRedraw, redrawNowMs } from './network-redraw-telemetry.ts';
 import type { SizedNode } from './network-sizes.ts';
 import type { SceneNode, SceneTagElement } from '../../../tests/front/types/network-scene.ts';
 
@@ -106,6 +107,7 @@ function forgetPlaces(after: number): void {
 
 export function frameView(force?: boolean, duration?: number): void {
   if ((graph.userMoved && !force) || !graph.G || !graph.nodes.size) return;
+  const t0 = redrawNowMs();
   if (force) { graph.nouveaux.clear(); signalOutsideFrame(false); }
   const V = graph.V!, G = graph.G, cam = G.camera(), ctl = G.controls();
   const wL = (graph.host && graph.host.clientWidth) || 800, earlyH = (graph.host && graph.host.clientHeight) || 500;
@@ -184,17 +186,26 @@ export function frameView(force?: boolean, duration?: number): void {
   forgetPlaces(duration === undefined ? 600 : duration);
   // Reset directly without tweening when camera is NaN (a tween from NaN sticks forever).
   const wild = !Number.isFinite(departureCam.x) || !Number.isFinite(departureCam.y) || !Number.isFinite(departureCam.z);
+  const targetCam = { x: center.x + dir.x * dist, y: center.y + dir.y * dist, z: center.z + dir.z * dist };
+  const cameraMoved = wild
+    || Math.hypot(departureCam.x - targetCam.x, departureCam.y - targetCam.y, departureCam.z - targetCam.z) > 0.01
+    || departureTarget.distanceTo(center) > 0.01;
   if (wild || duration === 0) {
     ctl.target.copy(center);
     cam.position.copy(center).addScaledVector(dir, dist);
     cam.lookAt(center);
     cam.updateMatrixWorld(true);
     graph.framed = true;
+    if (cameraMoved && !isCameraReframeSuppressed()) {
+      recordNetworkRedraw({ step: 'camera_reframe', moved: 1, nodes: graph.nodes.size, durationMs: redrawNowMs() - t0 });
+    }
     return;
   }
   // Start tween from pre-measurement camera pose.
   cam.position.copy(departureCam); cam.lookAt(departureTarget); cam.updateMatrixWorld(true);
-  G.cameraPosition({ x: center.x + dir.x * dist, y: center.y + dir.y * dist, z: center.z + dir.z * dist },
-                   { x: center.x, y: center.y, z: center.z }, duration === undefined ? 600 : duration);
+  G.cameraPosition(targetCam, { x: center.x, y: center.y, z: center.z }, duration === undefined ? 600 : duration);
   graph.framed = true;
+  if (cameraMoved && !isCameraReframeSuppressed()) {
+    recordNetworkRedraw({ step: 'camera_reframe', moved: 1, nodes: graph.nodes.size, durationMs: redrawNowMs() - t0 });
+  }
 }

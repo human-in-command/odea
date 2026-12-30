@@ -23,6 +23,7 @@ import { shownOf } from './network-sieve.ts';
 import { rendered } from './network-renders.ts';
 import { setColumn, setG5 } from './network-g5.ts';
 import { markNetworkOpenStep } from './network-open-telemetry.ts';
+import { withRedrawCause } from './network-redraw-telemetry.ts';
 import { updateEnvelopes } from './network-envelopes.ts';
 import type { PendingTag } from './network-tags.ts';
 import type { VizEntry } from './network-birth.ts';
@@ -196,7 +197,7 @@ export function startSceneLoop(): void {
     }
     applySieve(t);
     stepCircuitCamera(dt);
-    stepTidy(setG5);
+    withRedrawCause('tidy_timer', () => stepTidy(setG5));
     readZoom();
 
     stepAgents(t, dt, cam, camDir, pv, hover, pending, hPx, wL, tanH);
