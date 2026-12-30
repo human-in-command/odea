@@ -13,7 +13,7 @@ name: No Bypass
 # The script's own unit tests run in ci.yml.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "release/**"]
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
   merge_group:
 
