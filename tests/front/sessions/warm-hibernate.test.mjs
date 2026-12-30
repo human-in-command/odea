@@ -379,7 +379,9 @@ test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
 
 test('UI controllers render warm hibernation controls, hibernated sessions tab and participant badge', async (t) => {
   const { elementsById, restore } = installFakeDom();
-  t.after(restore);
+  const prevLang = I.currentAppLanguage();
+  t.after(() => { I.setAppLanguage(prevLang); restore(); });
+  I.setAppLanguage('en');
 
   let autoHandoffState = {
     active: true,
@@ -442,9 +444,9 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   };
 
   const { unregisterPoll } = await import(web('js/core/poll.ts'));
-  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
-  const { loadSessions } = await import(web('js/sessions/sessions.ts'));
-  const { peopleCard } = await import(web('js/participants/participants.ts'));
+  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts?world=warm-hibernate'));
+  const { loadSessions } = await import(web('js/sessions/sessions.ts?world=warm-hibernate'));
+  const { peopleCard } = await import(web('js/participants/participants.ts?world=warm-hibernate'));
   t.after(() => unregisterPoll('auto-handoff'));
 
   startSuccessorAuto();
