@@ -36,6 +36,7 @@ test('a line refused for approval, with its button, does not send to the Machine
     throw Object.assign(new Error('refused'), { status: 409, body: { error: 'repository_needs_approval', why: 'raw', details } });
   };
   const NO_DATA = async () => null;
+  const approveLabel = tp('cp.approve_launch');
   participantsWindow({
     mode: 'ajout', tid: 7, subject: 'Sujet', inThread: 'ce fil', team: false,
     threadParticipants: [], initialDoor: 'lancer',
@@ -45,7 +46,7 @@ test('a line refused for approval, with its button, does not send to the Machine
       approval: { machine_id: 10, machine: 'host', key: '/home/dev/app', path: '/home/dev/app' }, exhausted: null }],
   }).open();
   await settle();
-  const button = all(document.body).find((n) => n.tagName === 'BUTTON' && n.textContent === tp('cp.approve_launch'));
+  const button = all(document.body).find((n) => n.tagName === 'BUTTON' && n.textContent === approveLabel);
   assert.ok(button, 'the line offers to approve and launch again');
   button.click();
   await settle();
