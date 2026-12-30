@@ -110,7 +110,7 @@
   "server/models": 5,
   "shared/apiv3": 1460,
   "shared/toolcompat": 21,
-  "site": 48,
+  "site": 19,
   "tests/contract": 252,
   "tests/front": 19,
   "tests/front/activity": 6,

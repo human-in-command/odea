@@ -4,7 +4,6 @@
 @font-face{font-family:"Geist Mono";src:url(assets/fonts/GeistMono-VF.woff2);font-weight:100 900;font-display:swap}
 :root{--font-display:Fraunces,Georgia,serif;--font-sans:Geist,system-ui,sans-serif;--font-mono:"Geist Mono",ui-monospace,monospace;--px:max(4.5vw,calc(50vw - 680px));--ok:#a8e6b4;--drop:0 32px 90px #000c}
 [data-mode=light]{--ok:#0a7350;--drop:0 1px 2px rgb(20 22 24/.06),0 26px 60px -30px rgb(20 22 24/.38)}
-/* Six palettes, dark and light: values taken from web/odea.css in the Odea repository. --ed is the RGB of borders and veils. */
 :root,[data-palette=editorial][data-mode=dark]{--bg:#0a0a0c;--sf:#121315;--s2:#1b1c20;--iv:#f7f4ee;--mu:#c2bfb8;--fa:#aeaba5;--go:#c9a868;--go-rgb:201 168 104;--bt:#fbf9f4;--bt2:#fff;--on:#101113;--gl:185 196 212;--ed:255 255 255;--au:linear-gradient(100deg,#fbf2dc,#c9a868 28%,#b8955a 52%,#f3e4bf 74%,#c4a264)}
 [data-palette=editorial][data-mode=light]{--bg:#f4f1ea;--sf:#fbf9f4;--s2:#ebe6db;--iv:#141618;--mu:#484947;--fa:#5c5d5a;--go:#74561f;--go-rgb:143 111 51;--bt:#17181a;--bt2:#292c30;--on:#fbf9f4;--gl:143 111 51;--ed:20 22 24;--au:linear-gradient(100deg,#7a5a22,#5f4517 32%,#74561f 62%,#4a360f)}
 [data-palette=sideral][data-mode=dark]{--bg:#05070f;--sf:#0a1024;--s2:#111a38;--iv:#eef1ff;--mu:#aab6de;--fa:#96a3d2;--go:#8f9bff;--go-rgb:143 155 255;--bt:#8f9bff;--bt2:#b1b8ff;--on:#05070f;--gl:96 110 255;--ed:150 175 255;--au:linear-gradient(100deg,#b1b8ff,#8f8dff 32%,#5c9dff 62%,#3fd9ff)}

@@ -23,7 +23,6 @@ const I18N = (() => {
   };
 })();
 
-// Tab groups: [tabsId, framesId, captionId]
 const GROUPS = [
   ['htabs', 'hpv', 'hcp'],
   ['ptabs', 'pv', 'pcp'],
@@ -72,14 +71,11 @@ GROUPS.forEach(([tid], j) => {
   });
 });
 
-// Palette and mode of the whole page. The first paint is handled by the script in <head>.
 const look = root.dataset;
 const shots = document.querySelectorAll('img[data-src]');
 
-// Captures stay in English outside French (`shotLang`).
 const captureFile = (name) => `${name}-${look.palette}-${look.mode}-${shotLang}.webp`;
 
-// Only an image on display has an address: a closed tab costs nothing, and no other style is ever asked for.
 function load(im) {
   if (!im.dataset.src) return;
   const folder = 'portal' in im.dataset ? `${media}shots/` : `${base}assets/img/`;
@@ -122,7 +118,6 @@ document.querySelectorAll('[data-toggle-mode]').forEach((b) => { b.onclick = () 
 GROUPS.forEach((_, j) => renderGroup(j));
 paint();
 
-// On small screens the palettes open from one button.
 const th = $('th'), thBtn = $('th-btn'), lp = $('lp');
 const openTh = (on) => {
   if (!th || !thBtn) return;
@@ -141,7 +136,6 @@ if (th && thBtn) {
   });
 }
 
-// Language picker: native <details> works without JS; JS closes on outside click/Escape and remembers the user's choice.
 if (lp) {
   const lpSum = lp.querySelector('summary');
   lp.addEventListener('toggle', () => { if (lp.open) openTh(false); });
@@ -178,7 +172,6 @@ if (lp) {
   });
 }
 
-// Copy buttons for Install & Agent prompt
 document.querySelectorAll('.copy-btn').forEach((btn) => {
   btn.onclick = async () => {
     const target = $(btn.dataset.copy);
@@ -206,7 +199,6 @@ document.querySelectorAll('.copy-btn').forEach((btn) => {
   };
 });
 
-// Hero film: silent loop, 720p on phones (<=720px), one track per theme, zero autoplay under reduced-motion or Save-Data.
 const heroFilm = $('hero-film'), filmCtrl = $('film-ctrl');
 let film = $('hero-video');
 if (heroFilm && film && filmCtrl) {
@@ -379,7 +371,6 @@ if (heroFilm && film && filmCtrl) {
   else setCtrl(false);
 }
 
-// Screens that also exist as a short silent loop, over the capture of the same name. Without its loop, the capture stays.
 const LOOPS = ['for-you-editorial-dark-en', 'for-you-editorial-dark-fr', 'for-you-editorial-light-en', 'for-you-editorial-light-fr'];
 
 const stage = $('hpv');
@@ -445,7 +436,6 @@ if (stage && LOOPS.length && !matchMedia('(prefers-reduced-motion: reduce)').mat
   root.addEventListener('odea:look', refresh);
 }
 
-// Sticky header & scroll reveals
 addEventListener('scroll', () => $('top')?.classList.toggle('on', scrollY > 32), { passive: true });
 const io = new IntersectionObserver((entries) => {
   entries.forEach((e) => {
