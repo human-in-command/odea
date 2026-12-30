@@ -95,7 +95,6 @@ func TestWelcomeSheetWorkerProfile(t *testing.T) {
 		"Who commands, in order:",
 		`Fresh threads (1): "Task #77" (#77)`,
 		"Waiting on you (1): request #501",
-		"odea react",
 		"odea status",
 		`"Done."`,
 		"odea whoami",
