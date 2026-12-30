@@ -130,6 +130,8 @@ function installFakeDom(fetchHandler) {
     createTextNode: (v) => { const t = new FakeNode('#text'); t.textContent = String(v); return t; },
     querySelector: (sel) => body.querySelector(sel),
     querySelectorAll: (sel) => body.querySelectorAll(sel),
+    addEventListener() {},
+    removeEventListener() {},
   };
   return {
     body,
