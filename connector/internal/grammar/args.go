@@ -137,6 +137,9 @@ func (v ArgValue) Int64() (int64, bool) {
 // List returns the slice of items when v holds a list.
 func (v ArgValue) List() []ArgValue {
 	if v.kind == kindList {
+		if v.list == nil {
+			return []ArgValue{}
+		}
 		return v.list
 	}
 	return nil

@@ -108,26 +108,6 @@ func trimPySpace(s string) string {
 	})
 }
 
-func intArg(v any) (int, bool) {
-	switch x := v.(type) {
-	case int:
-		return x, true
-	case int64:
-		return int(x), true
-	case float64:
-		if x == float64(int64(x)) {
-			return int(x), true
-		}
-	case json.Number:
-		if !strings.ContainsAny(string(x), ".eE") {
-			if n, err := strconv.Atoi(string(x)); err == nil {
-				return n, true
-			}
-		}
-	}
-	return 0, false
-}
-
 // orderedKV holds a key-value pair decoded from a JSON object in wire order.
 type orderedKV[T any] struct {
 	Key string

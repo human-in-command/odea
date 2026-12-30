@@ -24,21 +24,29 @@ func (g *Operations) launchOffers(a A, body *launchRequestBody, brief bool) (Out
 	if strings.EqualFold(tool, "auto") {
 		tool = ""
 	}
-	var approvedBy any
+	params := make([]Param, 0, 11)
+	if !a.Bool("new_thread") && a.Has("thread") {
+		params = append(params, Param{"thread_id", a.String("thread")})
+	}
+	for _, field := range []struct{ key, val string }{
+		{"project", body.Repository},
+		{"folder", body.Folder},
+		{"tool", tool},
+		{"model", model},
+		{"level", body.Level},
+		{"effort", body.Reasoning},
+		{"isolation", body.Isolation},
+		{"prompt_cache_ttl", body.PromptCacheTTL},
+		{"because", body.Because},
+	} {
+		if field.val != "" {
+			params = append(params, Param{field.key, field.val})
+		}
+	}
 	if body.ApprovedBy != 0 {
-		approvedBy = body.ApprovedBy
+		params = append(params, Param{"approved_by", body.ApprovedBy})
 	}
-	var thread any
-	if !a.Bool("new_thread") {
-		thread = a.Any("thread")
-	}
-	resp, raw, err := answeredRuntime[apiv3.LaunchOffersResponse](g, "GET", "/api/v3/sessions/spawn/offers"+Q(
-		Param{"thread_id", thread}, Param{"project", nonEmpty(body.Repository)}, Param{"folder", nonEmpty(body.Folder)},
-		Param{"tool", nonEmpty(tool)}, Param{"model", nonEmpty(model)}, Param{"level", nonEmpty(body.Level)},
-		Param{"effort", nonEmpty(body.Reasoning)}, Param{"isolation", nonEmpty(body.Isolation)},
-		Param{"prompt_cache_ttl", nonEmpty(body.PromptCacheTTL)},
-		Param{"because", nonEmpty(body.Because)}, Param{"approved_by", approvedBy},
-	), nil)
+	resp, raw, err := answeredRuntime[apiv3.LaunchOffersResponse](g, "GET", "/api/v3/sessions/spawn/offers"+Q(params...), nil)
 	if err != nil {
 		// A server without the route answers a 404 that is not an Odea refusal.
 		var refusal *api.Refusal
@@ -49,13 +57,6 @@ func (g *Operations) launchOffers(a A, body *launchRequestBody, brief bool) (Out
 		return Output{}, err
 	}
 	return Output{Text: offersText(&resp, spawnAgain(a, brief), time.Now()), Raw: raw, Code: grammar.USAGE}, nil
-}
-
-func nonEmpty(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 func offersText(resp *apiv3.LaunchOffersResponse, command string, now time.Time) string {
@@ -183,7 +184,7 @@ func spawnAgain(a A, brief bool) string {
 		}
 	}
 	// `--model ""` asks for the tool's default: it is kept.
-	if a.Any("model") != nil {
+	if a.Has("model") {
 		add("--model", a.String("model"))
 	}
 	for _, o := range []struct{ name, flag string }{

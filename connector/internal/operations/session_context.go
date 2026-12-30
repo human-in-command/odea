@@ -200,7 +200,7 @@ func orderedCapabilityKeys(caps map[string]apiv3.CapabilityEntry, rawCaps json.R
 
 func (g *Operations) capabilities(a A, _ *string) (Output, error) {
 	sid := fmt.Sprint(g.sid)
-	if a.Any("session") != nil {
+	if a.Has("session") {
 		sid = a.String("session")
 	}
 	var r apiv3.SessionCapabilitiesResponse
@@ -248,8 +248,8 @@ func (g *Operations) effort(a A, _ *string) (Output, error) {
 	var r apiv3.SetSessionEffortResponse
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/effort", g.sid),
 		struct {
-			Reasoning any `json:"reasoning"`
-		}{Reasoning: a.Any("level")}, &r)
+			Reasoning string `json:"reasoning"`
+		}{Reasoning: a.String("level")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -297,8 +297,8 @@ func (g *Operations) handoffNote(_ A, text *string) (Output, error) {
 	var r apiv3.HandoffDepositResponse
 	raw, err := g.sendRuntime("POST", fmt.Sprintf("/api/v3/sessions/%d/handoff-note", g.sid),
 		struct {
-			Note any `json:"note"`
-		}{Note: textOf(text)}, &r)
+			Note *string `json:"note"`
+		}{Note: text}, &r)
 	if err != nil {
 		return Output{}, err
 	}

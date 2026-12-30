@@ -35,7 +35,7 @@ type selfRawOutput struct {
 	AgentType *string         `json:"agent_type"`
 	Source    string          `json:"source"`
 	Detail    string          `json:"detail"`
-	Metrics   any             `json:"mesures"`
+	Metrics   json.RawMessage `json:"mesures"`
 	Launched  json.RawMessage `json:"lancees,omitempty"`
 }
 
@@ -60,7 +60,7 @@ func metricFieldsOf(m apiv3.SessionMetricsView) (state, reason, nature, model st
 	}
 }
 
-func metricToRaw(m apiv3.SessionMetricsView) any {
+func metricToRaw(m apiv3.SessionMetricsView) json.RawMessage {
 	state, reason, nature, model, used, maxWin, pct, _, _, _, ok := metricFieldsOf(m)
 	if !ok {
 		return nil
@@ -83,7 +83,11 @@ func metricToRaw(m apiv3.SessionMetricsView) any {
 		p := int64(*pct)
 		out.Percent = &p
 	}
-	return out
+	encoded, err := json.Marshal(out)
+	if err != nil {
+		return nil
+	}
+	return encoded
 }
 
 func (g *Operations) self(_ A, _ *string) (Output, error) {
@@ -117,7 +121,7 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 	rawMetrics, _ := rawObjectField(escapedRaw(rawBody), "metrics")
 	rawLaunched, _ := rawObjectField(escapedRaw(rawBody), "launched")
 	canMeasure := sessionCanMeasureContext(self)
-	var mesuresRaw any = rawMetrics
+	mesuresRaw := rawMetrics
 	if err == nil && !contextMetricPresent(m) && g.localMetric != nil {
 		localAllowed, mLocal := g.localMetric()
 		if localAllowed {
@@ -355,12 +359,14 @@ func (g *Operations) role(a A, _ *string) (Output, error) {
 	if a.Bool("clear") == a.Bool("role") {
 		return Output{}, usage("give a role, or --clear", `odea role "<role>"`)
 	}
-	body := struct {
-		Role any `json:"role"`
-	}{Role: a.Any("role")}
-	if a.Bool("clear") {
-		body.Role = nil
+	var roleValue *string
+	if !a.Bool("clear") {
+		roleText := a.String("role")
+		roleValue = &roleText
 	}
+	body := struct {
+		Role *string `json:"role"`
+	}{Role: roleValue}
 	var resp apiv3.Session
 	raw, err := g.settle(body, &resp)
 	if err != nil {
@@ -382,7 +388,7 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 			return Output{}, usage("--note with clear", "odea presence clear")
 		}
 		raw, err := g.settle(struct {
-			Presence any `json:"presence"`
+			Presence *string `json:"presence"`
 		}{Presence: nil}, nil)
 		if err != nil {
 			return Output{}, err
@@ -390,11 +396,12 @@ func (g *Operations) presence(a A, _ *string) (Output, error) {
 		return Output{Text: "ok presence cleared", Raw: raw}, nil
 	}
 	body := struct {
-		Presence     any `json:"presence"`
-		PresenceNote any `json:"presence_note,omitempty"`
-	}{Presence: a.Any("state")}
+		Presence     string  `json:"presence"`
+		PresenceNote *string `json:"presence_note,omitempty"`
+	}{Presence: a.String("state")}
 	if a.Bool("note") {
-		body.PresenceNote = a.Any("note")
+		noteText := a.String("note")
+		body.PresenceNote = &noteText
 	}
 	raw, err := g.settle(body, nil)
 	if err != nil {
@@ -415,13 +422,12 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 		}
 		return g.servedSheet()
 	}
-	var short any = "true"
-	if a.Bool("full") {
-		short = nil
+	params := []Param{{"format", "json"}, {"access", "command"}}
+	if !a.Bool("full") {
+		params = append(params, Param{"short", "true"})
 	}
 	var resp apiv3.SessionWelcomeResponse
-	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/welcome", g.sid)+
-		Q(Param{"format", "json"}, Param{"access", "command"}, Param{"short", short}), &resp)
+	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/welcome", g.sid)+Q(params...), &resp)
 	if err != nil {
 		return Output{}, err
 	}

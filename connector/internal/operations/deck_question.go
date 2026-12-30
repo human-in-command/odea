@@ -82,14 +82,14 @@ func checkDocQuestionOptions(act string, a A) error {
 
 // deckQuestionRequest: a null question removes it.
 type deckQuestionRequest struct {
-	Question any `json:"question"`
+	Question *string `json:"question"`
 }
 
 // docEditQuestion sets the question of a document, or removes it when empty:
 // odea doc edit <thread> <n> --question "…".
 func (g *Operations) docEditQuestion(thread, deckID, question string) (Output, error) {
 	var r apiv3.DeckWrittenResponse
-	raw, err := g.sendTyped("PATCH", "/api/v3/threads/"+thread+"/decks/"+deckID, deckQuestionRequest{Question: nonEmpty(question)}, &r)
+	raw, err := g.sendTyped("PATCH", "/api/v3/threads/"+thread+"/decks/"+deckID, deckQuestionRequest{Question: optStrPtr(question)}, &r)
 	if err != nil {
 		return Output{}, err
 	}

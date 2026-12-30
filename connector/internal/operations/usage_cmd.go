@@ -16,7 +16,7 @@ const unknownMeasureLabel = "unknown"
 // shared/apiv3 contracts as the web Usage screen.
 func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	now := time.Now().UTC()
-	if a.Any("usage_session") != nil {
+	if a.Has("usage_session") {
 		return g.usageSessionCmd(a, now)
 	}
 	if a.Bool("minutes") {
@@ -38,7 +38,7 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
-	sid, ok := intArg(a.Any("usage_session"))
+	sid, ok := a.Int64("usage_session")
 	if !ok || sid <= 0 {
 		return Output{}, usage("--usage-session must be a positive integer", "odea help usage")
 	}
@@ -46,7 +46,7 @@ func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	path := "/api/v3/usage/sessions/" + url.PathEscape(strconv.Itoa(sid)) + "/minutes" + Q(params...)
+	path := "/api/v3/usage/sessions/" + url.PathEscape(strconv.FormatInt(sid, 10)) + "/minutes" + Q(params...)
 	payload, raw, err := answeredRuntime[apiv3.UsageSessionMinutesResponse](g, "GET", path, nil)
 	if err != nil {
 		return Output{}, err

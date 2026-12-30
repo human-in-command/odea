@@ -14,12 +14,12 @@ import (
 // apiv3 struct T, preserving the raw value for --json and falling back to
 // tolerant decoding when an older server or malformed payload omits or
 // mistypes fields or includes invalid array siblings.
-func decodeMessagingReply[T any](r any) (T, any, error) {
+func decodeMessagingReply[T any](raw json.RawMessage) (T, json.RawMessage, error) {
 	var zero T
-	if r == nil {
+	if len(raw) == 0 {
 		return zero, json.RawMessage("{}"), nil
 	}
-	b := rawBytesOf(r)
+	b := bytes.TrimSpace(raw)
 	if len(b) == 0 {
 		return zero, nil, &OperationError{"AttributeError"}
 	}
@@ -31,12 +31,12 @@ func decodeMessagingReply[T any](r any) (T, any, error) {
 	}
 	var out T
 	if !hasNullArrayElement(b) && json.Unmarshal(b, &out) == nil {
-		return out, r, nil
+		return out, raw, nil
 	}
 	out = zero
 	rv := reflect.ValueOf(&out).Elem()
 	decodeMessagingValue(b, rv)
-	return out, r, nil
+	return out, raw, nil
 }
 
 var (

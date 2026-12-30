@@ -28,7 +28,7 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 		)
 	}
 	ttlMinutes := int64(15)
-	if n, ok := strictArgInt64(a.Any("ttl")); ok {
+	if n, ok := a.Int64("ttl"); ok {
 		ttlMinutes = n
 	}
 	body := secretCreateRequest{

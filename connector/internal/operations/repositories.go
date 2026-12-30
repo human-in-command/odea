@@ -15,7 +15,7 @@ import (
 func (g *Operations) projects(a A, text *string) (Output, error) {
 	op := strings.TrimSpace(a.String("operation"))
 	target := strings.TrimSpace(a.String("target"))
-	if a.Any("name") != nil {
+	if a.Has("name") {
 		switch strings.ToLower(op) {
 		case "edit", "corriger":
 			if strings.TrimSpace(a.String("name")) == "" {
@@ -394,17 +394,27 @@ func newOrderedSheetBody() *orderedSheetBody {
 	return &orderedSheetBody{vals: make(map[string]json.RawMessage)}
 }
 
-func (b *orderedSheetBody) set(k string, v any) {
+func (b *orderedSheetBody) setRaw(k string, raw json.RawMessage) {
 	if _, ok := b.vals[k]; !ok {
 		b.keys = append(b.keys, k)
 	}
-	if raw, ok := v.(json.RawMessage); ok {
-		b.vals[k] = raw
-		return
-	}
+	b.vals[k] = raw
+}
+
+func (b *orderedSheetBody) setString(k, v string) {
 	if encoded, err := json.Marshal(v); err == nil {
-		b.vals[k] = encoded
+		b.setRaw(k, encoded)
 	}
+}
+
+func (b *orderedSheetBody) setStrings(k string, v []string) {
+	if encoded, err := json.Marshal(v); err == nil {
+		b.setRaw(k, encoded)
+	}
+}
+
+func (b *orderedSheetBody) setInt64(k string, v int64) {
+	b.setRaw(k, strconv.AppendInt(nil, v, 10))
 }
 
 func (b *orderedSheetBody) has(k string) bool {
@@ -431,32 +441,17 @@ func (b *orderedSheetBody) MarshalJSON() ([]byte, error) {
 	return asShown(buf.Bytes()), nil
 }
 
-func stringListFromAny(v any) []string {
-	if v == nil {
-		return nil
-	}
-	if s, ok := v.([]string); ok {
-		return s
-	}
-	var out []string
-	if raw, err := json.Marshal(v); err == nil {
-		_ = json.Unmarshal(raw, &out)
-	}
-	return out
-}
-
 func seedSheetBody(body *orderedSheetBody, text *string, existingSheetRaw *orderedMap[json.RawMessage]) error {
 	if text != nil && strings.TrimSpace(*text) != "" {
 		rawText := strings.TrimSpace(*text)
-		var check any
-		if err := json.Unmarshal([]byte(rawText), &check); err != nil {
+		if !json.Valid([]byte(rawText)) {
 			return usage("invalid JSON on stdin",
 				"Pass a valid JSON object for sheet fields, or use --title/--mission/… options")
 		}
 		var om orderedMap[json.RawMessage]
 		if json.Unmarshal([]byte(rawText), &om) == nil {
 			for _, kv := range om.entries {
-				body.set(kv.Key, kv.Val)
+				body.setRaw(kv.Key, kv.Val)
 			}
 		}
 	}
@@ -466,7 +461,7 @@ func seedSheetBody(body *orderedSheetBody, text *string, existingSheetRaw *order
 			"out_of_scope", "status", "references", "project_key"} {
 			if !body.has(k) {
 				if rawVal, ok := existingSheetRaw.byKey[k]; ok && hasRawValue(rawVal) {
-					body.set(k, rawVal)
+					body.setRaw(k, rawVal)
 				}
 			}
 		}
@@ -476,24 +471,24 @@ func seedSheetBody(body *orderedSheetBody, text *string, existingSheetRaw *order
 
 func applySheetFlagValues(body *orderedSheetBody, a A) {
 	if v := a.String("title"); v != "" {
-		body.set("title", v)
+		body.setString("title", v)
 	}
 	if v := a.String("mission"); v != "" {
-		body.set("mission", v)
+		body.setString("mission", v)
 	}
 	if v := a.String("purpose"); v != "" {
-		body.set("purpose", v)
+		body.setString("purpose", v)
 	}
-	if asks := stringListFromAny(a.Any("ask")); len(asks) > 0 {
-		body.set("what_to_ask", asks)
+	if asks := argStringList(a, "ask"); len(asks) > 0 {
+		body.setStrings("what_to_ask", asks)
 	}
 	if v := a.String("responsibilities"); v != "" {
-		body.set("responsibilities", v)
+		body.setString("responsibilities", v)
 	}
-	if oos := stringListFromAny(a.Any("out-of-scope")); len(oos) > 0 {
-		body.set("out_of_scope", oos)
+	if oos := argStringList(a, "out-of-scope"); len(oos) > 0 {
+		body.setStrings("out_of_scope", oos)
 	}
-	if refsRaw := stringListFromAny(a.Any("ref")); len(refsRaw) > 0 {
+	if refsRaw := argStringList(a, "ref"); len(refsRaw) > 0 {
 		type refBody struct {
 			Topic             string `json:"topic"`
 			TargetDisplayName string `json:"target_display_name,omitempty"`
@@ -507,16 +502,18 @@ func applySheetFlagValues(body *orderedSheetBody, a A) {
 			}
 			refs = append(refs, refObj)
 		}
-		body.set("references", refs)
+		if encoded, err := json.Marshal(refs); err == nil {
+			body.setRaw("references", encoded)
+		}
 	}
 	if v := a.String("project"); v != "" {
-		body.set("project_key", v)
+		body.setString("project_key", v)
 	}
 	if st := normalizeStatusFlag(a.String("status")); st != "" {
-		body.set("status", st)
+		body.setString("status", st)
 	}
 	if v := a.String("reason"); v != "" {
-		body.set("reason", v)
+		body.setString("reason", v)
 	}
 }
 
@@ -526,10 +523,12 @@ func buildSheetBody(a A, text *string, existing *apiv3.ProjectView, existingShee
 		return nil, err
 	}
 	applySheetFlagValues(body, a)
-	if a.Any("version") != nil {
-		body.set("base_version", a.Any("version"))
+	if a.Has("version") {
+		if encoded, err := json.Marshal(a["version"]); err == nil {
+			body.setRaw("base_version", encoded)
+		}
 	} else if !body.has("base_version") && existing != nil {
-		body.set("base_version", int64(existing.CurrentVersion))
+		body.setInt64("base_version", int64(existing.CurrentVersion))
 	}
 	if unknown := apiv3.SheetWriteUnknownFields(body.keys); len(unknown) > 0 {
 		why, whatToDo, _ := apiv3.SheetWriteRefusal(unknown)

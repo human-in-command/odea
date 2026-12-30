@@ -20,17 +20,17 @@ type writeRequest struct {
 	ReplyTo *int64            `json:"reply_to,omitempty"`
 }
 
-func (g *Operations) post(thread string, body any, secretOK bool) (apiv3.PostMessageResponse, json.RawMessage, error) {
-	var p any
+func (g *Operations) post(thread string, body writeRequest, secretOK bool) (apiv3.PostMessageResponse, json.RawMessage, error) {
+	q := ""
 	if secretOK {
-		p = "true"
+		q = Q(Param{"allow_secret_like", "true"})
 	}
-	return answered[apiv3.PostMessageResponse](g, "POST", "/api/v3/threads/"+thread+"/messages"+Q(Param{"allow_secret_like", p}), body)
+	return answered[apiv3.PostMessageResponse](g, "POST", "/api/v3/threads/"+thread+"/messages"+q, body)
 }
 
 func (g *Operations) write(a A, text *string) (Output, error) {
 	thread := a.String("thread")
-	files := extractArgStringList(a.Any("file"))
+	files := argStringList(a, "file")
 
 	var fileIDs []json.RawMessage
 	if len(files) > 0 {
@@ -50,13 +50,12 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 			}
 			pending = append(pending, pendingFile{name: filepath.Base(path), data: data})
 		}
-		var secret any
-		if a.Bool("secret_ok") {
-			secret = "true"
-		}
 		for _, p := range pending {
-			ur, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+
-				Q(Param{"name", p.name}, Param{"carrier", "false"}, Param{"allow_secret_like", secret}), p.data)
+			params := []Param{{"name", p.name}, {"carrier", "false"}}
+			if a.Bool("secret_ok") {
+				params = append(params, Param{"allow_secret_like", "true"})
+			}
+			ur, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(params...), p.data)
 			if err != nil {
 				return Output{}, err
 			}
@@ -84,8 +83,8 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 		sum := a.String("summary")
 		body.Summary = &sum
 	}
-	if a.Any("reply_to") != nil {
-		body.ReplyTo = strictArgInt64Ptr(a.Any("reply_to"))
+	if a.Has("reply_to") {
+		body.ReplyTo = argInt64Ptr(a, "reply_to")
 	}
 	r, raw, err := g.post(thread, body, a.Bool("secret_ok"))
 	if err != nil {

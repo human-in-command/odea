@@ -130,15 +130,22 @@ func formatPulseLegacyEnd(rawEnd json.RawMessage) string {
 }
 
 func (g *Operations) pulse(a A, _ *string) (Output, error) {
-	params := []Param{{"machine", a.Any("machine")}, {"agent", a.Any("agent")}, {"limit", 200}}
+	params := make([]Param, 0, 6)
+	if a.Has("machine") {
+		params = append(params, Param{"machine", a.String("machine")})
+	}
+	if a.Has("agent") {
+		params = append(params, Param{"agent", a.String("agent")})
+	}
+	params = append(params, Param{"limit", 200})
 	if p := strings.TrimSpace(a.String("project")); p != "" {
 		params = append(params, Param{"project", p})
 	}
 	if a.Bool("all") {
 		params = append(params, Param{"all", "true"})
 	}
-	if th := a.Any("thread"); th != nil {
-		params = append(params, Param{"thread", th})
+	if a.Has("thread") {
+		params = append(params, Param{"thread", a.String("thread")})
 	}
 	resp, raw, err := answeredRuntime[apiv3.PulseResponse](g, "GET", "/api/v3/pulse"+Q(params...), nil)
 	if err != nil {
@@ -416,10 +423,10 @@ func formatPulseScheduledWakeupLine(wakeup apiv3.PulseScheduledWakeup) string {
 func (g *Operations) sign(a A, _ *string) (Output, error) {
 	var r apiv3.SendBreadcrumbResponse
 	raw, err := g.sendRuntime("POST", "/api/v3/breadcrumbs", struct {
-		To       any `json:"to"`
-		ThreadID any `json:"thread_id"`
-		Line     any `json:"line"`
-	}{To: a.Any("address"), ThreadID: a.Any("thread"), Line: a.Any("line")}, &r)
+		To       string `json:"to"`
+		ThreadID *int64 `json:"thread_id"`
+		Line     string `json:"line"`
+	}{To: a.String("address"), ThreadID: argInt64Ptr(a, "thread"), Line: a.String("line")}, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -442,9 +449,9 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 	var rawItems []json.RawMessage
 	more := 0
 	var tail string
-	if a.Any("since") != nil {
+	if a.Has("since") {
 		var r apiv3.BreadcrumbsPageResponse
-		rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.Any("since")}, Param{"limit", 50}), &r)
+		rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.String("since")}, Param{"limit", 50}), &r)
 		if err != nil {
 			return Output{}, err
 		}
@@ -456,10 +463,15 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 			tail = nextBreadcrumbCursor(&r, rawPage)
 		}
 	} else {
-		var cursorMark any
+		var cursorMark string
 		for i := 0; i < BreadcrumbPages; i++ {
 			var r apiv3.BreadcrumbsPageResponse
-			rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", cursorMark}, Param{"limit", 200}), &r)
+			params := make([]Param, 0, 2)
+			if cursorMark != "" {
+				params = append(params, Param{"after", cursorMark})
+			}
+			params = append(params, Param{"limit", 200})
+			rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(params...), &r)
 			if err != nil {
 				return Output{}, err
 			}

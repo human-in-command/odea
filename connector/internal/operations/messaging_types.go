@@ -202,20 +202,25 @@ func strictArgInt64Ptr(v any) *int64 {
 	return nil
 }
 
-func extractArgStringList(v any) []string {
-	switch x := v.(type) {
-	case []string:
-		return x
-	case []any:
-		out := make([]string, 0, len(x))
-		for _, item := range x {
-			if s, ok := scalarString(item); ok {
-				out = append(out, s)
-			}
-		}
-		return out
+func argInt64Ptr(a A, key string) *int64 {
+	if n, ok := a.Int64(key); ok {
+		return &n
 	}
 	return nil
+}
+
+func argStringList(a A, key string) []string {
+	items := a.List(key)
+	if items == nil {
+		return nil
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		if !item.IsNil() && item.List() == nil {
+			out = append(out, item.String())
+		}
+	}
+	return out
 }
 
 func scalarString(v any) (string, bool) {
@@ -260,8 +265,8 @@ type threadOpenRequest struct {
 }
 
 type threadMessagePairRaw struct {
-	Thread  any `json:"fil"`
-	Message any `json:"message"`
+	Thread  json.RawMessage `json:"fil"`
+	Message json.RawMessage `json:"message"`
 }
 
 type inviteRequest struct {

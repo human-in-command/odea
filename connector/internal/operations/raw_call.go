@@ -17,16 +17,11 @@ func answered[T any](ops *Operations, method, path string, body any) (T, json.Ra
 	if err != nil {
 		return zero, nil, err
 	}
-	var received any
-	if len(answer) > 0 {
-		received = answer
-	}
-	out, kept, err := decodeMessagingReply[T](received)
+	out, kept, err := decodeMessagingReply[T](answer)
 	if err != nil {
 		return zero, nil, err
 	}
-	written, _ := kept.(json.RawMessage)
-	return out, asShown(written), nil
+	return out, asShown(kept), nil
 }
 
 func answeredRuntime[T any](ops *Operations, method, path string, body any) (T, json.RawMessage, error) {

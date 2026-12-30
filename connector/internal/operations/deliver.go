@@ -166,7 +166,7 @@ func (g *Operations) deliver(a A, text *string) (Output, error) {
 	}
 
 	if a.Bool("thread") {
-		body.ThreadID = strictArgInt64Ptr(a.Any("thread"))
+		body.ThreadID = argInt64Ptr(a, "thread")
 	}
 	if summary := strings.TrimSpace(a.String("summary")); summary != "" {
 		body.Summary = summary

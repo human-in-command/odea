@@ -122,7 +122,7 @@ func withDoc(p apiv3.GatewayResponse) string {
 
 func (g *Operations) gateway(a A, _ *string) (Output, error) {
 	base := "/api/v3/threads/" + a.String("thread") + "/gateways"
-	duration := strictArgInt64Ptr(a.Any("duration"))
+	duration := argInt64Ptr(a, "duration")
 	switch {
 	case a.String("create") != "":
 		body := gatewayCreateRequest{

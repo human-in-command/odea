@@ -124,13 +124,13 @@ func TestTolerantDecodeThreadAndGatewayAndRequests(t *testing.T) {
 }
 
 func TestDecodeReplyFalsyAndNonObject(t *testing.T) {
-	for _, falsy := range []any{nil, false, int64(0), "", []any{}} {
+	for _, falsy := range []json.RawMessage{nil, json.RawMessage(`null`), json.RawMessage(`false`), json.RawMessage(`0`), json.RawMessage(`""`), json.RawMessage(`[]`)} {
 		_, raw, err := decodeMessagingReply[apiv3.DecisionCreatedResponse](falsy)
 		if err != nil || raw == nil {
 			t.Fatalf("falsy %#v: got raw=%#v err=%v", falsy, raw, err)
 		}
 	}
-	if _, _, err := decodeMessagingReply[apiv3.DecisionCreatedResponse]("not-an-object"); err == nil {
+	if _, _, err := decodeMessagingReply[apiv3.DecisionCreatedResponse](json.RawMessage(`"not-an-object"`)); err == nil {
 		t.Fatal("expected OperationError for non-object string")
 	}
 }

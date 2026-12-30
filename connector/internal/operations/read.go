@@ -34,14 +34,19 @@ func decodeLegacyThreadSteps(raw json.RawMessage) []legacyThreadStep {
 }
 
 func (g *Operations) threads(a A, _ *string) (Output, error) {
-	var currentState any = "open"
+	currentState := "open"
 	if a.Bool("all") {
-		currentState = nil
+		currentState = ""
 	}
 	if a.Bool("visible") {
 		return g.directory(currentState, a.Bool("all"))
 	}
-	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"limit", 200}), nil)
+	params := make([]Param, 0, 2)
+	if currentState != "" {
+		params = append(params, Param{"state", currentState})
+	}
+	params = append(params, Param{"limit", 200})
+	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -109,8 +114,13 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 // in them or not — without their content. Each line says how to get in:
 // already in, join alone (open thread), ask the creator, or through an
 // availability only (team thread).
-func (g *Operations) directory(currentState any, all bool) (Output, error) {
-	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(Param{"state", currentState}, Param{"view", "owner"}, Param{"limit", 200}), nil)
+func (g *Operations) directory(currentState string, all bool) (Output, error) {
+	params := make([]Param, 0, 3)
+	if currentState != "" {
+		params = append(params, Param{"state", currentState})
+	}
+	params = append(params, Param{"view", "owner"}, Param{"limit", 200})
+	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -282,8 +292,8 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
-func numberOr(v any, fallback int) any {
-	if n, ok := strictArgInt64(v); ok && n != 0 {
+func numberOr(a A, key string, fallback int) int64 {
+	if n, ok := a.Int64(key); ok && n != 0 {
 		return n
 	}
 	return int64(fallback)
@@ -293,12 +303,12 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	thread := a.String("thread")
 	var q string
 	switch {
-	case a.Any("since") != nil:
-		q = Q(Param{"after", a.Any("since")}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_next"))})
+	case a.Has("since"):
+		q = Q(Param{"after", a.String("since")}, Param{"limit", numberOr(a, "count", g.g.Constant("read_next"))})
 	case a.Bool("new"):
-		q = Q(Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_next"))})
+		q = Q(Param{"limit", numberOr(a, "count", g.g.Constant("read_next"))})
 	default:
-		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a.Any("count"), g.g.Constant("read_default"))})
+		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a, "count", g.g.Constant("read_default"))})
 	}
 	r, raw, err := answered[apiv3.MessagesPageResponse](g, "GET", "/api/v3/threads/"+thread+"/messages"+q, nil)
 	if err != nil {
@@ -321,7 +331,7 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 			note = "no message"
 		}
 		lines = append(lines, note)
-	} else if r.HasMore && (a.Any("since") != nil || a.Bool("new")) {
+	} else if r.HasMore && (a.Has("since") || a.Bool("new")) {
 		lines = append(lines, "(more: odea read "+thread+" --since "+strconv.FormatInt(r.Items[len(r.Items)-1].ID, 10)+")")
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil

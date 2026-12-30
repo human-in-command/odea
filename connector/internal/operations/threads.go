@@ -45,7 +45,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 	body := threadOpenRequest{
 		Type:         "closed",
 		Subject:      a.String("subject"),
-		Participants: extractArgStringList(a.Any("with")),
+		Participants: argStringList(a, "with"),
 		WithoutMe:    a.Bool("without_me"),
 	}
 	if a.Bool("goal") {
@@ -88,7 +88,6 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 			lines = append(lines, "reminder "+xo.Rule+": "+OneLine(xo.Line, 300))
 		}
 	}
-	var shown any = raw
 	// The first message leaves after the opening; a refusal there cancels
 	// nothing (the thread exists), the output says both — the thread has to
 	// be recalled by hand, it has no number in the error.
@@ -104,9 +103,9 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		}
 		lines = append(lines, "  message #"+strconv.FormatInt(rm.Message.ID, 10)+": the text received on the input")
 		lines = append(lines, formatReminders(rm.Reminders)...)
-		shown = threadMessagePairRaw{Thread: raw, Message: rawM}
+		return Output{Text: attached(lines), Raw: threadMessagePairRaw{Thread: raw, Message: rawM}}, nil
 	}
-	return Output{Text: attached(lines), Raw: shown}, nil
+	return Output{Text: attached(lines), Raw: raw}, nil
 }
 
 type inviteOutcome struct {
@@ -180,7 +179,7 @@ func (g *Operations) invite(a A, _ *string) (Output, error) {
 	var lines []string
 	raws := []json.RawMessage{}
 	code := grammar.OK
-	for _, address := range extractArgStringList(a.Any("addresses")) {
+	for _, address := range argStringList(a, "addresses") {
 		added, raw, err := answered[apiv3.InviteAddedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/participants",
 			inviteRequest{Agent: address, History: !a.Bool("no_history"), Reason: because})
 		if err != nil {
@@ -499,13 +498,13 @@ func (g *Operations) decide(a A, _ *string) (Output, error) {
 		SaidByHuman: a.Bool("said_by_human"),
 	}
 	// The human named by their address (it counts as "dit par l'humain").
-	if a.Any("said_by") != nil {
+	if a.Has("said_by") {
 		sb := a.String("said_by")
 		body.SaidBy = &sb
 		body.SaidByHuman = true
 	}
-	if a.Any("message") != nil {
-		body.MessageID = strictArgInt64Ptr(a.Any("message"))
+	if a.Has("message") {
+		body.MessageID = argInt64Ptr(a, "message")
 	}
 	r, raw, err := answered[apiv3.DecisionCreatedResponse](g, "POST", "/api/v3/threads/"+a.String("thread")+"/decisions", body)
 	if err != nil {

@@ -251,7 +251,7 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 	// The model, checked by Odea against what the machine declares (no more
 	// mode). The model leaves as soon as it is given, `--model ""` included
 	// — the tool's default, when absence means Odea's.
-	if a.Any("model") != nil {
+	if a.Has("model") {
 		m := a.String("model")
 		body.Model = &m
 	}
@@ -494,7 +494,7 @@ func HandoffLine(r *apiv3.HandoffRequestResponse) string {
 // approval of a max successor (approved_by), only when
 // provided (`--model ""` selects the tool default); returns nil when none are set.
 func HandoffBody(a A) *handoffRequestBody {
-	if !a.Bool("reason") && !a.Bool("tool") && a.Any("model") == nil && !a.Bool("effort") && !a.Bool("level") && !a.Bool("cache_ttl") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
+	if !a.Bool("reason") && !a.Bool("tool") && !a.Has("model") && !a.Bool("effort") && !a.Bool("level") && !a.Bool("cache_ttl") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
 		return nil
 	}
 	confirm, confirmExhausted, confirmRunning := confirmFlags(a)
@@ -509,7 +509,7 @@ func HandoffBody(a A) *handoffRequestBody {
 	if a.Bool("tool") {
 		body.Tool = a.String("tool")
 	}
-	if a.Any("model") != nil {
+	if a.Has("model") {
 		m := a.String("model")
 		body.Model = &m
 	}
@@ -530,11 +530,17 @@ func HandoffBody(a A) *handoffRequestBody {
 
 func (g *Operations) handoff(a A, _ *string) (Output, error) {
 	// `session` can be a role (spaces, accents): a path segment.
-	var body any
-	if c := HandoffBody(a); c != nil {
-		body = c
+	path := "/api/v3/sessions/" + url.PathEscape(a.String("session")) + "/handoffs"
+	var (
+		resp apiv3.HandoffRequestResponse
+		raw  json.RawMessage
+		err  error
+	)
+	if body := HandoffBody(a); body != nil {
+		resp, raw, err = answeredRuntime[apiv3.HandoffRequestResponse](g, "POST", path, body)
+	} else {
+		resp, raw, err = answeredRuntime[apiv3.HandoffRequestResponse](g, "POST", path, nil)
 	}
-	resp, raw, err := answeredRuntime[apiv3.HandoffRequestResponse](g, "POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/handoffs", body)
 	if err != nil {
 		return Output{}, err
 	}

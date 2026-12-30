@@ -60,13 +60,13 @@ func sheetWriteBodyForDescribe(a A, text *string, existing *apiv3.ProjectView, e
 		return nil, err
 	}
 	if v := strings.TrimSpace(a.String("remote")); v != "" {
-		body.set("remote", v)
+		body.setString("remote", v)
 	}
 	if displayName != "" {
-		body.set("display_name", displayName)
+		body.setString("display_name", displayName)
 	}
 	if !body.has("base_version") {
-		body.set("base_version", int64(0))
+		body.setInt64("base_version", 0)
 	}
 	return body, nil
 }
@@ -95,7 +95,7 @@ func (g *Operations) reposEdit(target string, a A, text *string) (Output, error)
 		return Output{}, err
 	}
 	if v := strings.TrimSpace(a.String("name")); v != "" {
-		body.set("display_name", v)
+		body.setString("display_name", v)
 	}
 	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
 	if err != nil {
@@ -276,7 +276,7 @@ func (g *Operations) reposPropose(pathVal string, a A) (Output, error) {
 	}
 	machineName := strings.TrimSpace(a.String("machine"))
 	nameVal := strings.TrimSpace(a.String("name"))
-	if a.Any("name") != nil && nameVal == "" {
+	if a.Has("name") && nameVal == "" {
 		return Output{}, usage("the proposed name is empty",
 			"odea projects propose <path> [--machine <machine>] [--name <name>]")
 	}

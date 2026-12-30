@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -173,6 +174,48 @@ func TestPostingCommandsOutputWitness(t *testing.T) {
 		output := odea.run(tc.command, tc.args, "hello", tc.json)
 		if output != tc.want {
 			t.Errorf("%s: output\n got %q\nwant %q", tc.name, output, tc.want)
+		}
+	}
+	for _, tc := range []struct {
+		name, command, args string
+		json                bool
+		plan                map[string][]plannedReply
+		want                string
+		sent                []string
+	}{
+		{
+			"write with file and reply_to", "write", `{"thread":88,"file":[` + string(quoted) + `],"secret_ok":true,"reply_to":500}`, false,
+			map[string][]plannedReply{
+				"POST /api/v3/threads/88/attachments": {{201, uploaded}},
+				"POST /api/v3/threads/88/messages":    {{201, posted}},
+			},
+			"ok #503 · 1 file · thread 88\nreminder goal: add < goal",
+			[]string{
+				"POST /api/v3/threads/88/attachments?name=note.txt&carrier=false&allow_secret_like=true x",
+				`POST /api/v3/threads/88/messages?allow_secret_like=true {"content":"hello","files":[9],"reply_to":500}`,
+			},
+		},
+		{
+			"open with message refused json", "open", `{"subject":"New one"}`, true,
+			map[string][]plannedReply{
+				"POST /api/v3/threads":             {{201, opened}},
+				"POST /api/v3/threads/88/messages": {{409, `{"error":"not_received","why":"unread","what_to_do":"read"}`}},
+			},
+			"{\n \"fil\": {\n  \"id\": 88,\n  \"subject\": \"New < one\",\n  \"ratio\": 1e-05\n },\n \"message\": null\n}",
+			[]string{
+				`POST /api/v3/threads {"type":"closed","subject":"New one","participants":[]}`,
+				`POST /api/v3/threads/88/messages {"content":"hello"}`,
+			},
+		},
+	} {
+		caseWitness := newWitness(t)
+		caseWitness.plan, caseWitness.status = tc.plan, 599
+		output := caseWitness.run(tc.command, tc.args, "hello", tc.json)
+		if output != tc.want {
+			t.Errorf("%s: output\n got %q\nwant %q", tc.name, output, tc.want)
+		}
+		if !slices.Equal(caseWitness.log, tc.sent) {
+			t.Errorf("%s: requests\n got %q\nwant %q", tc.name, caseWitness.log, tc.sent)
 		}
 	}
 }

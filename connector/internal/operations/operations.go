@@ -135,10 +135,3 @@ func usage(why, what string) error {
 }
 
 func attached(l []string) string { return strings.Join(l, "\n") }
-
-func textOf(t *string) any {
-	if t == nil {
-		return nil
-	}
-	return *t
-}

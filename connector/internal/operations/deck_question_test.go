@@ -159,7 +159,7 @@ func TestEmptyQuestionOnEditRemovesIt(t *testing.T) {
 	if _, err := questionArg(A{"question": grammar.Str("")}); err == nil {
 		t.Error("doc new takes no empty question")
 	}
-	if body, _ := json.Marshal(deckQuestionRequest{Question: nonEmpty(*q)}); string(body) != `{"question":null}` {
+	if body, _ := json.Marshal(deckQuestionRequest{Question: optStrPtr(*q)}); string(body) != `{"question":null}` {
 		t.Errorf("body = %s", body)
 	}
 }
