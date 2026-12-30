@@ -498,10 +498,10 @@ func loadWelcomeRepositorySheet(ctx context.Context, q Querier, in *domain.Welco
 			createdAt time.Time
 		)
 		err := q.QueryRow(ctx, `
-			SELECT title, mission, preflight_issues, created_at
+			SELECT title, mission, preflight_issues, created_at, lasting_knowledge
 			FROM repository_sheet_versions
 			WHERE repository_id = $1 AND version = $2
-		`, in.ID, in.CurrentVersion).Scan(&in.Title, &in.Mission, &issuesRaw, &createdAt)
+		`, in.ID, in.CurrentVersion).Scan(&in.Title, &in.Mission, &issuesRaw, &createdAt, &in.LastingKnowledge)
 		if err == nil {
 			in.ModifiedAt = &createdAt
 			if len(issuesRaw) > 0 {

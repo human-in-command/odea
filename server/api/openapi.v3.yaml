@@ -21010,6 +21010,12 @@ components:
           title: Display Name
           description: New name of the project; refused when another project has it.
           default: ''
+        lasting_knowledge:
+          anyOf:
+            - type: string
+              maxLength: 300
+            - type: 'null'
+          title: Lasting Knowledge
       additionalProperties: false
       type: object
       title: SheetWriteIn
@@ -32742,6 +32748,7 @@ components:
         - author_label
         - created_at
         - id
+        - lasting_knowledge
         - mission
         - out_of_scope
         - preflight_issues
@@ -32776,6 +32783,8 @@ components:
           type: string
         id:
           type: integer
+        lasting_knowledge:
+          type: string
         mission:
           type: string
         out_of_scope:
@@ -36446,6 +36455,8 @@ components:
         current_version:
           type: integer
         display_name:
+          type: string
+        lasting_knowledge:
           type: string
         mark:
           type:

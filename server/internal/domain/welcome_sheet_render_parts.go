@@ -288,6 +288,9 @@ func renderWelcomeRepository(repo *WelcomeRepository, short bool) []string {
 		}
 	}
 	out := []string{fmt.Sprintf("Your repository (%s): %s.", name, strings.Join(parts, " · "))}
+	if line := FormatWelcomeLastingKnowledge(repo.LastingKnowledge); line != "" {
+		out = append(out, "  "+line)
+	}
 	if repo.Question != nil && repo.Question.Text != "" {
 		out = append(out, "  → "+repo.Question.Text)
 	}

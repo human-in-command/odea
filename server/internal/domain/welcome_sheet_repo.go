@@ -153,6 +153,8 @@ type WelcomeRepoInput struct {
 	MarkBy          string
 	Drifts          []WelcomeRepoDriftInput
 	SessionMachine  int64
+
+	LastingKnowledge string
 }
 
 type WelcomeRepoDriftInput struct {
@@ -359,6 +361,8 @@ func BuildWelcomeRepository(in *WelcomeRepoInput, isLiaison bool, now time.Time,
 		MarkBy:         markByPtr,
 		Stale:          stale,
 		Question:       question,
+
+		LastingKnowledge: in.LastingKnowledge,
 	}
 }
 

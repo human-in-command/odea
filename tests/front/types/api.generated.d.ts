@@ -3790,6 +3790,7 @@ export interface Apiv3SheetVersion {
   status: Apiv3ProjectStatus;
   references: Apiv3ReferenceEntry[] | null;
   project_key: string | null;
+  lasting_knowledge: string;
   author_kind: Apiv3SheetAuthorKind;
   author_label: string;
   reason: string;
@@ -4966,6 +4967,7 @@ export interface Apiv3WelcomeRepository {
   mark_by: string | null;
   stale: boolean;
   question: Apiv3WelcomeRepoQuestion | null;
+  lasting_knowledge?: string;
 }
 
 /** Go: odea/shared/apiv3.WelcomeRequestItem */

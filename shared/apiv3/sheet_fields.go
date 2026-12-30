@@ -10,6 +10,7 @@ import "strings"
 var SheetWriteFields = []string{
 	"base_version",
 	"display_name",
+	"lasting_knowledge",
 	"mission",
 	"out_of_scope",
 	"project_key",

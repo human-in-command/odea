@@ -15,7 +15,7 @@ const sheetVersionCols = `
 	id, repository_id, version, title, mission, purpose, what_to_ask,
 	responsibilities, out_of_scope, status, references_data, project_key,
 	author_kind, author_label, author_agent_id, author_session_id, author_machine,
-	reason, preflight_ok, preflight_issues, restored_from, created_at`
+	reason, preflight_ok, preflight_issues, restored_from, created_at, lasting_knowledge`
 
 func scanSheetVersion(row pgx.Row) (domain.RepositorySheetVersion, error) {
 	var (
@@ -27,7 +27,7 @@ func scanSheetVersion(row pgx.Row) (domain.RepositorySheetVersion, error) {
 		&v.ID, &v.RepositoryID, &v.Version, &v.Title, &v.Mission, &v.Purpose, &wtaRaw,
 		&v.Responsibilities, &oosRaw, &v.Status, &refsRaw, &v.ProjectKey,
 		&v.AuthorKind, &v.AuthorLabel, &v.AuthorAgentID, &v.AuthorSessionID, &authorMachine,
-		&v.Reason, &v.PreflightOK, &pfRaw, &v.RestoredFrom, &v.CreatedAt,
+		&v.Reason, &v.PreflightOK, &pfRaw, &v.RestoredFrom, &v.CreatedAt, &v.LastingKnowledge,
 	)
 	if err != nil {
 		return domain.RepositorySheetVersion{}, err
@@ -79,13 +79,13 @@ func (r *ProjectsRepo) CreateSheetVersion(ctx context.Context, v domain.Reposito
 			repository_id, version, title, mission, purpose, what_to_ask,
 			responsibilities, out_of_scope, status, references_data, project_key,
 			author_kind, author_label, author_agent_id, author_session_id, author_machine,
-			reason, preflight_ok, preflight_issues, restored_from, created_at
-		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
+			reason, preflight_ok, preflight_issues, restored_from, created_at, lasting_knowledge
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)
 		RETURNING `+sheetVersionCols,
 		v.RepositoryID, v.Version, v.Title, v.Mission, v.Purpose, wtaJSON,
 		v.Responsibilities, oosJSON, v.Status, refsJSON, v.ProjectKey,
 		v.AuthorKind, v.AuthorLabel, v.AuthorAgentID, v.AuthorSessionID, nullableText(v.AuthorMachine),
-		v.Reason, v.PreflightOK, pfJSON, v.RestoredFrom, v.CreatedAt.UTC(),
+		v.Reason, v.PreflightOK, pfJSON, v.RestoredFrom, v.CreatedAt.UTC(), v.LastingKnowledge,
 	)
 	out, err := scanSheetVersion(row)
 	if err != nil {

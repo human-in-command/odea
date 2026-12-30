@@ -309,6 +309,7 @@ type SheetVersion struct {
 	Status           ProjectStatus    `json:"status"`
 	References       []ReferenceEntry `json:"references"`
 	ProjectKey       *string          `json:"project_key"`
+	LastingKnowledge string           `json:"lasting_knowledge"`
 	AuthorKind       SheetAuthorKind  `json:"author_kind"`
 	AuthorLabel      string           `json:"author_label"`
 	Reason           string           `json:"reason"`

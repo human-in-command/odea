@@ -20,19 +20,20 @@ func strptr(value string) *string { return &value }
 func sheetWriteSampleBody(t *testing.T) wireBody {
 	t.Helper()
 	samples := wireBody{
-		"base_version":     int64(2),
-		"title":            "Alpha",
-		"mission":          "Serve users.",
-		"purpose":          "Why it exists.",
-		"what_to_ask":      []string{"one"},
-		"responsibilities": "Responsible.",
-		"out_of_scope":     []string{"firewall"},
-		"status":           "active",
-		"references":       []any{wireBody{"topic": "t", "target_display_name": "other"}},
-		"project_key":      "ALPHA",
-		"reason":           "because",
-		"remote":           "https://example.test/a.git",
-		"display_name":     "personal/alpha",
+		"base_version":      int64(2),
+		"title":             "Alpha",
+		"mission":           "Serve users.",
+		"purpose":           "Why it exists.",
+		"what_to_ask":       []string{"one"},
+		"responsibilities":  "Responsible.",
+		"out_of_scope":      []string{"firewall"},
+		"status":            "active",
+		"references":        []any{wireBody{"topic": "t", "target_display_name": "other"}},
+		"project_key":       "ALPHA",
+		"reason":            "because",
+		"remote":            "https://example.test/a.git",
+		"display_name":      "personal/alpha",
+		"lasting_knowledge": "Decisions: docs/decisions.",
 	}
 	body := make(wireBody, len(apiv3.SheetWriteFields))
 	for _, field := range apiv3.SheetWriteFields {

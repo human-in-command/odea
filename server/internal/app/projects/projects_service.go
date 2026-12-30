@@ -79,6 +79,7 @@ type SheetWriteInput struct {
 	Reason           string
 	Remote           string
 	DisplayName      string // the project's new name; "": unchanged
+	LastingKnowledge *string
 }
 
 type MeasuredPresenceInput struct {

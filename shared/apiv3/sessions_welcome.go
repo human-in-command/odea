@@ -502,6 +502,8 @@ type WelcomeRepository struct {
 	MarkBy         *string              `json:"mark_by"`
 	Stale          bool                 `json:"stale"`
 	Question       *WelcomeRepoQuestion `json:"question"`
+
+	LastingKnowledge string `json:"lasting_knowledge,omitempty"`
 }
 
 // WelcomeWaiting holds the summary counts of pending work.

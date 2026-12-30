@@ -27,7 +27,8 @@ type sheetWriteBody struct {
 	// Git remote URL; changes the project's canonical key.
 	Remote string `json:"remote"`
 	// New name of the project; refused when another project has it.
-	DisplayName string `json:"display_name" api:"max=200,default="`
+	DisplayName      string  `json:"display_name" api:"max=200,default="`
+	LastingKnowledge *string `json:"lasting_knowledge" api:"null,max=300"`
 }
 
 func (b sheetWriteBody) toInput() projectsapp.SheetWriteInput {
@@ -45,6 +46,7 @@ func (b sheetWriteBody) toInput() projectsapp.SheetWriteInput {
 		Reason:           b.Reason,
 		Remote:           b.Remote,
 		DisplayName:      b.DisplayName,
+		LastingKnowledge: b.LastingKnowledge,
 	}
 }
 
@@ -457,6 +459,7 @@ func SheetVersionToJSON(v domain.RepositorySheetVersion) httpx.SheetVersionJSON 
 		Status:           domain.ProjectStatus(v.Status),
 		References:       v.References,
 		ProjectKey:       v.ProjectKey,
+		LastingKnowledge: v.LastingKnowledge,
 		AuthorKind:       domain.SheetAuthorKind(v.AuthorKind),
 		AuthorLabel:      v.AuthorLabel,
 		Reason:           v.Reason,

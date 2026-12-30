@@ -365,6 +365,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("repository_sheet_versions", "author_kind", "closed project sheet author kind enum"),
 	clearText("repository_sheet_versions", "author_label", "project sheet author label"),
 	clearText("repository_sheet_versions", "author_machine", "host name of project sheet author"),
+	clearText("repository_sheet_versions", "lasting_knowledge", "project directory sheet metadata, not thread content"),
 	clearText("repository_sheet_versions", "mission", "project directory sheet metadata, not thread content"),
 	clearJSONB("repository_sheet_versions", "out_of_scope", "project directory sheet metadata, not thread content"),
 	clearJSONB("repository_sheet_versions", "preflight_issues", "project sheet validation warnings"),

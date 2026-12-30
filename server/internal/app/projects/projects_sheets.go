@@ -28,6 +28,9 @@ func (s *Service) CheckSheet(ctx context.Context, actor domain.Actor, repoID int
 	if ref := domain.ValidateSheetFields(sheet, in.References, in.ProjectKey, in.Reason, false); ref != nil {
 		return nil, ref
 	}
+	if ref := checkLastingKnowledge(in.LastingKnowledge); ref != nil {
+		return nil, ref
+	}
 	opts, err := s.preflightOptions(ctx, repo.OwnerUserID, repo)
 	if err != nil {
 		return nil, err
@@ -55,6 +58,10 @@ func buildShowableSheet(repo domain.Repository, in SheetWriteInput) (domain.Show
 		OutOfScope:       in.OutOfScope,
 		Status:           domain.ProjectStatus(status),
 	}, status
+}
+
+func checkLastingKnowledge(incoming *string) *domain.Refusal {
+	return domain.ValidateLastingKnowledge(domain.ResolveLastingKnowledge(incoming, ""))
 }
 
 // remoteKeyChange resolves the canonical-key change a sheet write requests
@@ -182,6 +189,10 @@ func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, rep
 		return err
 	}
 	nextVersion := repo.CurrentVersion + 1
+	currentKnowledge := ""
+	if prev != nil {
+		currentKnowledge = prev.LastingKnowledge
+	}
 	created, err := s.stores.Sheets.CreateSheetVersion(ctx, domain.RepositorySheetVersion{
 		RepositoryID:     repo.ID,
 		Version:          nextVersion,
@@ -194,6 +205,7 @@ func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, rep
 		Status:           status,
 		References:       in.References,
 		ProjectKey:       in.ProjectKey,
+		LastingKnowledge: domain.ResolveLastingKnowledge(in.LastingKnowledge, currentKnowledge),
 		AuthorKind:       authorKind,
 		AuthorLabel:      domain.ActorAuthorLabel(actor),
 		AuthorAgentID:    authorAgentID,
@@ -254,6 +266,9 @@ func (s *Service) WriteSheet(ctx context.Context, actor domain.Actor, repoID int
 
 	sheet, status := buildShowableSheet(repo, in)
 	if ref := domain.ValidateSheetFields(sheet, in.References, in.ProjectKey, in.Reason, false); ref != nil {
+		return ProjectView{}, ref
+	}
+	if ref := checkLastingKnowledge(in.LastingKnowledge); ref != nil {
 		return ProjectView{}, ref
 	}
 	newCanonicalKey, nextDisplayCandidates, err := s.remoteKeyChange(ctx, repo, in)
@@ -443,6 +458,7 @@ func (s *Service) restoreVersion(ctx context.Context, actor domain.Actor, repoID
 			Status:           repo.Status,
 			References:       oldVer.References,
 			ProjectKey:       oldVer.ProjectKey,
+			LastingKnowledge: oldVer.LastingKnowledge,
 			AuthorKind:       "human",
 			AuthorLabel:      label,
 			Reason:           note,
