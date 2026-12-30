@@ -343,7 +343,7 @@ test('plans reads history/forecasts on demand only, skips unchanged redraws, and
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts?world=snapshot-and-drawer-redraw');
     setAppLanguage('en');
 
     await refreshPlans();
