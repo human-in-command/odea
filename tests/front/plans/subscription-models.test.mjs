@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +21,8 @@ const MODELS = [
 ];
 
 beforeEach(() => setAppLanguage('en'));
+
+afterEach(() => setAppLanguage('fr'));
 
 test('one line per level served, the others to add', () => {
   const own20 = [{ tool: 'claude-code', provider: 'anthropic', rank: 20, model_id: 'claude-opus-5-5' }];

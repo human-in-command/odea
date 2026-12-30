@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 
 import { declaredQuotaRows, ribbonCardModel } from '../../../web/js/plans/ribbon-card-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
@@ -13,6 +13,8 @@ function account(allowances) {
 function entryOf(...cs) {
   return { provider: 'google', name: 'Google', cs, billingTier: 'paid', tokens7d: 0 };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a subscription with a single quota gets no rows: its card is unchanged', () => {
   setAppLanguage('en');

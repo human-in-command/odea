@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import {
@@ -19,6 +19,8 @@ const short = { scope: 'main', window: '5h', utilization: 90, level: 'warn', mea
 const extra = { ...week, scope: 'extra', utilization: 99, level: 'blocked' };
 const groups = [{ scope: 'extra', quotas: [extra] }, { scope: 'main', quotas: [short, week] }];
 const account = { id: 1, provider: 'example', primary_scope: 'main', quotas: [extra, week, short] };
+
+afterEach(() => setAppLanguage('fr'));
 
 test('windowAccount prefers newer readings, then higher usage, within the requested scope', () => {
   const older = { ...week, measured_at: ago(5), utilization: 100 };
