@@ -9,7 +9,3 @@ const (
 	DecisionDelegationStatusExpired   = apiv3.DecisionDelegationStatusExpired
 	DecisionDelegationStatusWithdrawn = apiv3.DecisionDelegationStatusWithdrawn
 )
-
-func AllDecisionDelegationStatuses() []DecisionDelegationStatus {
-	return apiv3.AllDecisionDelegationStatuses()
-}
