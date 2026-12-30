@@ -121,7 +121,7 @@
           ],
           "type": "int",
           "value": "id",
-          "help": "the subscription or API-key account to run on, by ID (odea machines), as in odea usage --account <id>; required for an API-key account, which Odea never picks by itself"
+          "help": "the subscription or API-key account to run on, by ID (odea machines), as in odea usage --account <id>; required for an API-key account in Manual mode, which Odea never picks by itself"
         },
         {
           "name": "approved_by",
