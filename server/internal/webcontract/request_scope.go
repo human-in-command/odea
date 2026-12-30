@@ -1,9 +1,7 @@
 package webcontract
 
-// repositoryHandlers is the package whose routes the repository scope lists.
 const repositoryHandlers = "odea/server/internal/adapters/httpapi"
 
-// repositoryRequests is the scope applied to the repository's own document.
 var repositoryRequests = requestScope{
 	generate: true,
 	// Read by the handler, absent from the document. Only gets shorter.
@@ -72,7 +70,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/model-selection/hidden-newer-models":                                 true,
 		"POST /api/v3/ui/reconnect":                                                           true,
 	},
-	// Decoded into a map: the declared type, checked against the keys read.
 	mapped: map[string]string{
 		"PATCH /api/v3/ui/availabilities/{availability_id}":       "availabilityEditBody",
 		"POST /api/v3/ui/tool-accounts/{account_id}/billing-tier": "billingTierBody",

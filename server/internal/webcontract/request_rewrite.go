@@ -11,26 +11,18 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// requestScope says which request bodies of the document are written from the
-// Go types. The other ones are left as they are.
 type requestScope struct {
-	// generate writes the bodies; without it the document keeps its own.
 	generate bool
 	// undocumented lists the routes, "METHOD /path", that decode a body the
 	// document does not describe. The list only gets shorter.
 	undocumented map[string]bool
-	// unread names, for a route whose documented body no handler reads, the Go
-	// type that describes it.
-	unread map[string]string
-	// mapped routes decode into a map: the type named says what it holds.
-	mapped map[string]string
+	unread       map[string]string
+	mapped       map[string]string
 	// restated routes decode into a map and re-encode it into the type named,
 	// which refuses what it does not hold: a test of the handler package checks it.
 	restated map[string]string
 }
 
-// applyRequests writes the requestBody of every route in scope from the type
-// its handler decodes into, keeping the order of what the document holds.
 func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scope requestScope) error {
 	ops, _, _, _ := indexExistingPaths(pathsNode)
 	listed := map[string]bool{}
@@ -73,7 +65,6 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 	return fmt.Errorf("request bodies the generator cannot write:\n  %s", strings.Join(b.errs, "\n  "))
 }
 
-// staleEntries refuses a listed pattern that no route in scope has.
 func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool) {
 	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)), slices.Collect(maps.Keys(scope.restated)))
 	for _, pattern := range patterns {
@@ -83,8 +74,6 @@ func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool
 	}
 }
 
-// checkUndocumented refuses a listed route that is documented or reads nothing,
-// and names what it holds in the gaps.
 func (b *requestBuilder) checkUndocumented(label, pattern string, op *yaml.Node, body bodyRead) {
 	_, documented := jsonRequestSchema(op)
 	if documented || len(body.types) == 0 && !body.form && !body.text && !body.raw {
@@ -93,7 +82,6 @@ func (b *requestBuilder) checkUndocumented(label, pattern string, op *yaml.Node,
 	b.undocumentedGaps(pattern, body)
 }
 
-// applyRoute writes the request body of one operation, or says why it cannot.
 func (b *requestBuilder) applyRoute(label, path string, op *yaml.Node, body bodyRead) {
 	existing, documented := jsonRequestSchema(op)
 	undescribed := body.form && !hasMedia(op, "multipart/form-data") ||
@@ -115,7 +103,6 @@ func (b *requestBuilder) applyRoute(label, path string, op *yaml.Node, body body
 	}
 }
 
-// unreadBody writes a documented body that the handler does not read.
 func (b *requestBuilder) unreadBody(label, path, name string, r Route, op *yaml.Node) {
 	existing, documented := jsonRequestSchema(op)
 	obj := b.lookupType(name)
@@ -128,8 +115,6 @@ func (b *requestBuilder) unreadBody(label, path, name string, r Route, op *yaml.
 	b.gap("(body)", "unread")
 }
 
-// mappedBody writes the declared shape of a body the handler decodes into a map,
-// once the keys it reads are the fields of that shape.
 func (b *requestBuilder) mappedBody(label, path, name string, r Route, op *yaml.Node) {
 	obj := b.lookupType(name)
 	if obj == nil {
@@ -154,7 +139,6 @@ func (b *requestBuilder) mappedBody(label, path, name string, r Route, op *yaml.
 	b.restatedBody(label, path, name, r, op)
 }
 
-// restatedBody writes the declared type of a body the handler decodes into a map.
 func (b *requestBuilder) restatedBody(label, path, name string, r Route, op *yaml.Node) {
 	existing, documented := jsonRequestSchema(op)
 	obj := b.lookupType(name)
@@ -216,8 +200,6 @@ func hasMedia(op *yaml.Node, media string) bool {
 	return true
 }
 
-// writeRequestBody replaces the required flag and the JSON schema, and keeps the
-// other media types of the body.
 func writeRequestBody(op *yaml.Node, required bool, schema *yaml.Node) {
 	body, _ := mapLookup(op, "requestBody")
 	setPair(body, "required", boolNode(required))
@@ -277,8 +259,6 @@ func orderMapping(out, fresh, old *yaml.Node) {
 	}
 }
 
-// orderSequence matches scalars (required names, enum values) by value and
-// other items (union branches) by position.
 func orderSequence(out, fresh, old *yaml.Node) {
 	used := make([]bool, len(fresh.Content))
 	for i, o := range old.Content {

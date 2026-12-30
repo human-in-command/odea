@@ -15,25 +15,20 @@ import (
 // Every use of the map is recognised, or its keys cannot be listed.
 
 type keyReader struct {
-	decls map[types.Object]*ast.FuncDecl
-	info  *types.Info
-	fset  *token.FileSet
-	keys  map[string]bool
-	// active guards against a function that calls itself.
+	decls  map[types.Object]*ast.FuncDecl
+	info   *types.Info
+	fset   *token.FileSet
+	keys   map[string]bool
 	active map[*ast.FuncDecl]bool
 	// opaque: the uses whose keys cannot be listed.
 	opaque []string
 }
 
-// keyScope is one function being read: the constants its parameters were given.
 type keyScope struct {
 	params map[types.Object]string
-	// known are the expressions of the map whose use has been accounted for.
-	known map[ast.Expr]bool
+	known  map[ast.Expr]bool
 }
 
-// mapKeysRead lists the keys the handlers of this name read from their
-// map[string]json.RawMessage, following it into the functions of the package.
 func mapKeysRead(pkg *Package, handler string) (keys, opaque []string, err error) {
 	packages, err := pkg.subpackages()
 	if err != nil {
@@ -105,8 +100,6 @@ func (r *keyReader) read(fd *ast.FuncDecl, params map[types.Object]string) {
 	})
 }
 
-// forgetChanged drops the parameters the body assigns or takes the address of:
-// they no longer hold what the caller gave.
 func (r *keyReader) forgetChanged(body *ast.BlockStmt, params map[types.Object]string) {
 	drop := func(e ast.Expr) {
 		if id, ok := e.(*ast.Ident); ok {
@@ -133,7 +126,6 @@ func (r *keyReader) forgetChanged(body *ast.BlockStmt, params map[types.Object]s
 	})
 }
 
-// constantOf is the string e is known to hold.
 func (r *keyReader) constantOf(s keyScope, e ast.Expr) (string, bool) {
 	if value := r.info.Types[e].Value; value != nil && value.Kind() == constant.String {
 		return constant.StringVal(value), true
@@ -157,8 +149,6 @@ func (r *keyReader) index(s keyScope, n *ast.IndexExpr) {
 	r.fail(n)
 }
 
-// call accepts the map in len, in a decoder, and in a function of the package
-// that takes it as a map and is read in turn.
 func (r *keyReader) call(s keyScope, call *ast.CallExpr) {
 	at := -1
 	for i, arg := range call.Args {

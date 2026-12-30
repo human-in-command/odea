@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-// PlainEnumField is a Go response struct field typed as plain string while its
-// OpenAPI schema declares a string enum.
 type PlainEnumField struct {
 	File  string
 	Line  int
@@ -17,13 +15,10 @@ type PlainEnumField struct {
 	Path  string
 }
 
-// String formats a PlainEnumField for test output.
 func (p PlainEnumField) String() string {
 	return fmt.Sprintf("%s:%d (%s %s)", p.File, p.Line, p.Route, p.Path)
 }
 
-// PlainEnumFields walks every single-type JSON route of pkg under prefix and
-// reports each plain string field whose OpenAPI schema declares a string enum.
 func PlainEnumFields(pkg *Package, prefix string, spec *Spec) ([]PlainEnumField, error) {
 	routes, err := Routes(pkg, prefix)
 	if err != nil {
@@ -125,8 +120,6 @@ func (w *enumWalker) object(st *types.Struct, doc specShape, at string) {
 	}
 }
 
-// isPlainStringLeaf reports whether t (after unwrapping pointers, slices, arrays,
-// and maps) is the built-in string type rather than a named string type.
 func isPlainStringLeaf(t types.Type) bool {
 	for {
 		t = types.Unalias(t)
@@ -180,8 +173,6 @@ func (w *enumWalker) schemaLeafHasEnum(schema any, t types.Type) bool {
 	}
 }
 
-// NamedEnumMissingSpec is a Go response struct field typed with a named
-// domain string enum whose OpenAPI schema property does not declare an enum.
 type NamedEnumMissingSpec struct {
 	File     string
 	Line     int
@@ -190,14 +181,10 @@ type NamedEnumMissingSpec struct {
 	TypeName string
 }
 
-// String formats a NamedEnumMissingSpec for test output.
 func (m NamedEnumMissingSpec) String() string {
 	return fmt.Sprintf("%s:%d %s (%s %s)", m.File, m.Line, m.TypeName, m.Route, m.Path)
 }
 
-// NamedEnumFieldsMissingSpec walks every route of pkg under prefix that has an
-// OpenAPI schema (including multi-type routes) and reports fields typed with a
-// named domain string type whose OpenAPI schema property has no enum.
 func NamedEnumFieldsMissingSpec(pkg *Package, prefix string, spec *Spec) ([]NamedEnumMissingSpec, error) {
 	routes, err := Routes(pkg, prefix)
 	if err != nil {

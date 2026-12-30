@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// jsonField is one key of a struct's JSON object, as encoding/json computes it.
 type jsonField struct {
 	name       string
 	typ        types.Type
@@ -21,8 +20,6 @@ type jsonField struct {
 	quoted     bool
 }
 
-// object renders a struct as a TypeScript object type: one key per line for a
-// declared interface, on one line for an anonymous struct.
 func (r *Renderer) object(st *types.Struct, multiline bool) string {
 	fields := visibleFields(st)
 	if len(fields) == 0 {
@@ -68,8 +65,6 @@ func (r *Renderer) field(f jsonField) (string, bool) {
 	return t.String(), optional
 }
 
-// omitsWhenEmpty: omitempty drops false, 0, "", nil pointers and interfaces, and
-// empty slices, maps and arrays; it never drops a struct.
 func omitsWhenEmpty(t types.Type) bool {
 	switch u := t.Underlying().(type) {
 	case *types.Struct:
@@ -88,7 +83,6 @@ func isNilable(t types.Type) bool {
 	return false
 }
 
-// isScalar reports the field types the `,string` option applies to (after one pointer).
 func isScalar(t types.Type) bool {
 	if p, ok := types.Unalias(t).(*types.Pointer); ok {
 		t = p.Elem()
@@ -206,7 +200,6 @@ func hasOption(opts, name string) bool {
 	return false
 }
 
-// goShape is a Go type reduced to what the JSON encoding of it shows.
 type goShape struct {
 	kind     string // object, array, map, string, number, boolean or "" when opaque
 	nullable bool
@@ -256,8 +249,6 @@ func shapeOf(t types.Type) goShape {
 	return out
 }
 
-// keyPresence says whether a key may be absent and whether its value may be
-// null when present, by the same rules as the generated TypeScript.
 func keyPresence(f jsonField) (optional, nullable bool) {
 	nullable = shapeOf(f.typ).nullable
 	optional = f.viaPointer

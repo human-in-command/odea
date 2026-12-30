@@ -6,9 +6,6 @@ import (
 	"strings"
 )
 
-// requestTag is what a request struct says about a field, or about the whole
-// body on a `_ struct{}` marker, that its Go type does not: the `api` tag, or
-// `apiui` where the /ui/ routes document it differently.
 type requestTag struct {
 	values map[string]string
 }
@@ -16,11 +13,9 @@ type requestTag struct {
 // requestTagWords lists the words of the tag grammar: true when the word takes
 // a value. pattern comes last and takes the rest of the tag.
 var requestTagWords = map[string]bool{
-	// About a field.
 	"required": false, "null": false, "nonnull": false, "writeonly": false, "unread": false, "hidden": false,
 	"max": true, "min": true, "exclmin": true, "itemmax": true, "itemmin": true, "items": true, "type": true,
 	"enum": true, "default": true, "const": true, "format": true, "pattern": true, "title": true, "name": true,
-	// About a body or a nested object; name and title apply too.
 	"inline": false, "plain": false, "open": false, "optional": false, "nullable": false,
 }
 
@@ -53,7 +48,6 @@ func (t requestTag) has(word string) bool {
 	return ok
 }
 
-// fieldTitle is the title of a property: "as_current_user" is "As Current User".
 func fieldTitle(name string) string {
 	words := strings.Split(name, "_")
 	for i, w := range words {

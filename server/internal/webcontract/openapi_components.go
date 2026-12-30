@@ -8,10 +8,6 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 )
 
-// updateComponentSchemas keeps all schemas still reachable from paths (outside
-// overwritten 2xx responses), syncs QuotaReadCode if present, writes the
-// generated request schemas where they stood, and appends the new ones and then
-// all generated response component schemas, each sorted by name.
 func updateComponentSchemas(root, pathsNode *yaml.Node, overwrittenOps map[string]bool, builder *openAPISchemaBuilder, requests map[string]*yaml.Node) error {
 	comps := ensureMappingKey(root, "components")
 	schemasNode := ensureMappingKey(comps, "schemas")

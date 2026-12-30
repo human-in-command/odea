@@ -106,7 +106,7 @@
   "server/internal/testserver": 10,
   "server/internal/testui": 2,
   "server/internal/testworker": 2,
-  "server/internal/webcontract": 398,
+  "server/internal/webcontract": 137,
   "server/models": 5,
   "shared/apiv3": 1460,
   "shared/toolcompat": 3,
