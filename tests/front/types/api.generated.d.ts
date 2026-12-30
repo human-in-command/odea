@@ -6353,6 +6353,7 @@ export interface DomainDocumentEvent {
   summary?: string;
   thread_id?: number;
   tally?: DomainEventTally[];
+  recipients?: DomainFeedbackRecipient[];
   remarks?: number;
   title: string;
   updates?: number;
@@ -6417,6 +6418,12 @@ export interface DomainEventTally {
   key: string;
   label: string;
   count: number;
+}
+
+/** Go: odea/server/internal/domain.FeedbackRecipient */
+export interface DomainFeedbackRecipient {
+  agent_id: number;
+  session_id?: number;
 }
 
 /** Go: odea/server/internal/domain.ForYouItemState */
