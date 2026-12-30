@@ -205,7 +205,7 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	// multi-alert request stays at 50 round trips (vs 65+ before PR1).
 	// Measured on PostgreSQL 17: 50 for this dataset, the two that read the turns of all
 	// the decks included. No margin: the next query has to be justified.
-	const ceiling = 50
+	const ceiling = 15
 	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", count, ceiling)
 	if count > ceiling {
 		t.Fatalf("GET /api/v3/ui/for-you issued %d queries, exceeds ceiling %d", count, ceiling)
