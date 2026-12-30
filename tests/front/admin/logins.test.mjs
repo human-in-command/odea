@@ -79,5 +79,38 @@ cas('alert: the "For you" text', () => {
     'Connexion depuis une adresse jamais vue : 82.64.10.1 (Internet), curl/8.5.0.');
 });
 
+cas('profile: the form says what is missing before anything is sent', () => {
+  const initial = { displayName: 'Alice', email: 'alice@odea.example' };
+  const form = (over) => ({ displayName: 'Alice', email: 'alice@odea.example', currentCode: '', ...over });
+  const cases = [
+    [form({}), 'unchanged'],
+    [form({ displayName: '   ' }), 'no_name'],
+    [form({ displayName: 'n'.repeat(101) }), 'name_length'],
+    [form({ displayName: 'n'.repeat(100) }), 'ready'],
+    [form({ displayName: 'Carol', currentCode: '' }), 'ready'],
+    [form({ email: 'carol@odea' }), 'bad_email'],
+    [form({ email: 'carol@@odea.example' }), 'bad_email'],
+    [form({ email: 'carol@odea..example' }), 'bad_email'],
+    [form({ email: 'carol dana@odea.example' }), 'bad_email'],
+    [form({ email: 'carol@odea.example' }), 'no_current'],
+    [form({ email: 'carol@odea.example', currentCode: '12345678' }), 'ready'],
+    [form({ email: 'ALICE@odea.example' }), 'unchanged'],
+  ];
+  for (const [value, want] of cases) {
+    assert.equal(P.profileChangeState(initial, value), want, JSON.stringify(value));
+  }
+});
+
+cas('profile: only the changed fields are sent, the code only with a new address', () => {
+  const initial = { displayName: 'Alice', email: 'alice@odea.example' };
+  assert.deepEqual(P.profileBody(initial, { displayName: ' Carol ', email: 'alice@odea.example', currentCode: 'x' }),
+    { display_name: 'Carol' });
+  assert.deepEqual(P.profileBody(initial, { displayName: 'Alice', email: 'Carol@Odea.example', currentCode: '12345678' }),
+    { email: 'carol@odea.example', current_code: '12345678' });
+  assert.deepEqual(P.profileBody(initial, { displayName: 'Carol', email: 'carol@odea.example', currentCode: '12345678' }),
+    { display_name: 'Carol', email: 'carol@odea.example', current_code: '12345678' });
+  assert.deepEqual(P.profileBody(initial, { displayName: 'Alice', email: 'alice@odea.example', currentCode: '' }), {});
+});
+
 console.log(`${n - echecs}/${n} cases`);
 if (echecs) throw new Error(`${echecs} failure(s)`);

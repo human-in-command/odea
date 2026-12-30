@@ -121,7 +121,7 @@
           ],
           "type": "int",
           "value": "id",
-          "help": "the subscription or API-key account to run on, by ID (odea machines), as in odea usage --account <id>; required for an API-key account, which Odea never picks by itself"
+          "help": "the subscription or API-key account to run on, by ID (odea machines), as in odea usage --account <id>; required for an API-key account in Manual mode, which Odea never picks by itself"
         },
         {
           "name": "approved_by",
@@ -336,7 +336,8 @@
       "main": {
         "rank": 11,
         "keep": [
-          "action"
+          "action",
+          "ask_human"
         ]
       },
       "who": "the session that spawned it, the session itself (resumptions included) or the human, among your owner's sessions; a session opened by hand terminates only if its machine can find it again",
@@ -357,6 +358,15 @@
           "type": "int",
           "value": "n",
           "help": "instead of a session: the action of a spawn I asked for whose session never declared itself (odea spawn returned it)"
+        },
+        {
+          "name": "ask_human",
+          "flags": [
+            "--ask-human"
+          ],
+          "type": "string",
+          "value": "reason",
+          "help": "with a session, not --action: ask its owner to end it instead of ending it yourself, with the reason the owner reads (a few sentences, not blank); the owner answers in Odea, and a request already pending is shown with its date"
         }
       ],
       "text_name": "text",

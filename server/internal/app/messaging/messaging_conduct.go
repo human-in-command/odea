@@ -45,14 +45,24 @@ func (s *Service) createReactionBreadcrumb(
 	now time.Time,
 ) error {
 	line := domain.ReactionNotificationLine(handle, emoji, msg.ID, msg.Content)
+	toAgent, toSession := *msg.AuthorAgent, msg.AuthorSession
+	if msg.AuthorSession != nil {
+		chain, err := s.stores.Reactions.DoneSessionChain(ctx, *msg.AuthorSession)
+		if err != nil {
+			return err
+		}
+		if target, ok := domain.SessionToTell(chain); ok {
+			toAgent, toSession = target.AgentID, target.SessionID
+		}
+	}
 	_, err := s.stores.Conduct.CreateBreadcrumb(ctx, domain.Breadcrumb{
-		ToAgent:   *msg.AuthorAgent,
+		ToAgent:   toAgent,
 		ThreadID:  &threadID,
 		Kind:      domain.BreadcrumbKindReaction,
 		Line:      line,
 		FromAgent: &fromAgentID,
 		CreatedAt: now,
-		ToSession: msg.AuthorSession,
+		ToSession: toSession,
 	})
 	return err
 }

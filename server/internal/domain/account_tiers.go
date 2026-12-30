@@ -409,7 +409,7 @@ func ManualOnlyAccounts(accounts []ToolAccount) map[string]bool {
 	autoByProv := make(map[string]bool)
 	for _, acc := range accounts {
 		prov := canonicalProvider(acc.Provider)
-		if acc.ManualOnly || IsAccountExplicitOnly(acc) {
+		if acc.ManualOnly {
 			out[SubscriptionKey(acc.ID, acc.Provider)] = true
 			if prov != "" {
 				manualByProv[prov] = true

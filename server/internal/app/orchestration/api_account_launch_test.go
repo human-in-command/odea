@@ -157,16 +157,43 @@ func TestLaunchSession_ExplicitAPIAccountOnlyAndNoFallback(t *testing.T) {
 		Label:       "Google API #1",
 		Type:        domain.AccountTypeAPI,
 		BillingTier: domain.BillingTierFree,
-		AutoPick:    true,
+		ManualOnly:  true,
 		Key:         "google:api:fp-111111",
 	}
 
-	// 1. Automatic launch (no tool_account_id) NEVER picks the API account even when alone.
+	// 1. A launch with no tool_account_id never picks a Manual API account, even alone.
 	svcAlone, _, _ := newEnv(healthyAPI, false)
 	_, err := svcAlone.LaunchSession(ctx, operator, LaunchSessionInput{
 		Machine: "nomade", Tool: "pi", Model: "gemini-2.5-pro", Role: "Worker",
 	})
 	assertRefusal(t, err, http.StatusConflict, apiv3.CodeExplicitAccountRequired)
+
+	_, err = svcAlone.LaunchSession(ctx, operator, LaunchSessionInput{
+		Machine: "nomade", Level: "standard", Role: "Worker",
+	})
+	if err == nil {
+		t.Fatal("a level launch must not pick a Manual API account")
+	}
+	autoAPI := healthyAPI
+	autoAPI.ManualOnly = false
+	svcAuto, repoAuto, _ := newEnv(autoAPI, false)
+	repoAuto.installations[0].Tool = "gemini"
+	repoAuto.installations[0].Capabilities = []byte(`{"models":["gemini-4-hydrogen-medium"]}`)
+	repoAuto.installations[0].Accounts[0].Models = json.RawMessage(`["gemini-4-hydrogen-medium"]`)
+	picked, err := svcAuto.LaunchSession(ctx, operator, LaunchSessionInput{
+		Machine: "nomade", Level: "standard", Role: "Worker",
+	})
+	if err != nil {
+		t.Fatalf("level LaunchSession with an API account in Auto: %v", err)
+	}
+	var pickedParams apiv3.SpawnParameters
+	if err := json.Unmarshal(picked.Action.Parameters, &pickedParams); err != nil {
+		t.Fatalf("unmarshal spawn parameters: %v", err)
+	}
+	if pickedParams.ToolAccountID != apiAccID || pickedParams.Tool != "gemini" || pickedParams.Provider != "google" || pickedParams.AccountKey != "google:api:fp-111111" ||
+		pickedParams.AccountType != domain.AccountTypeAPI || pickedParams.Model == nil || *pickedParams.Model != "gemini-4-hydrogen-medium" {
+		t.Fatalf("unexpected spawn parameters for an API account in Auto: %+v", pickedParams)
+	}
 
 	// 2. Explicit launch targeting tool_account_id succeeds and propagates non-secret reference.
 	svcBoth, _, _ := newEnv(healthyAPI, true)
@@ -287,10 +314,10 @@ func TestWakeExplicitAPIAccountSetup_PreservesKeyAndNeverSwitches(t *testing.T) 
 	claimed := domain.Handoff{ID: 77, SessionID: 501}
 	handoffParams := handoffParameters{Tool: "pi", Model: model, Level: "standard"}
 
-	// Healthy API account wakes on the exact same API account (never switches to Google Plan).
+	// A Manual API account wakes on the exact same API account (never switches to Google Plan).
 	healthyAPI := domain.ToolAccount{
 		ID: apiAccID, OwnerUserID: 1, Provider: "google", Label: "Google API #1",
-		Type: domain.AccountTypeAPI, Key: "google:api:fp-111111",
+		Type: domain.AccountTypeAPI, Key: "google:api:fp-111111", ManualOnly: true,
 	}
 	prep, err := newSvc(healthyAPI).wakeSetup(ctx, sess, claimed, handoffParams)
 	if err != nil {
@@ -306,5 +333,11 @@ func TestWakeExplicitAPIAccountSetup_PreservesKeyAndNeverSwitches(t *testing.T) 
 	_, err = newSvc(authFailAPI).wakeSetup(ctx, sess, claimed, handoffParams)
 	if !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("expected ErrConflict when API key unavailable on wake, got %v", err)
+	}
+
+	autoAPI := healthyAPI
+	autoAPI.ManualOnly = false
+	if _, handled, err := newSvc(autoAPI).wakeExplicitAPIAccountSetup(ctx, sess, handoffParams); handled || err != nil {
+		t.Fatalf("an API account in Auto wakes by arbitration: handled=%v err=%v", handled, err)
 	}
 }

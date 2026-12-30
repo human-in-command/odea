@@ -57,3 +57,55 @@ func (h *handler) handleUIChangeCode(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, uiCodeChangeResponseJSON{Changed: true})
 }
+
+type uiAccountProfileResponseJSON struct {
+	Login       string `json:"login"`
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email"`
+}
+
+func (h *handler) handleUIUpdateAccount(writer http.ResponseWriter, request *http.Request) {
+	actor, err := httpx.RequireUIOperator(request)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	var body accountProfileBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Request body is not valid JSON.",
+			"Send display_name, email and current_code as strings.",
+		))
+		return
+	}
+	if !h.ensureAuthService(writer, request) {
+		return
+	}
+	user, err := h.deps.Auth.ChangeAccountProfile(request.Context(), authapp.ProfileChangeInput{
+		UserID:      actor.UserID,
+		UserLogin:   actor.UserLogin,
+		CookieToken: httpx.ReadInterfaceCookie(request),
+		DisplayName: body.DisplayName,
+		Email:       body.Email,
+		CurrentCode: stringOrEmpty(body.CurrentCode),
+		RemoteIP:    httpx.ClientIP(request),
+		UserAgent:   request.UserAgent(),
+	})
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusOK, uiAccountProfileResponseJSON{
+		Login:       user.Login,
+		DisplayName: user.DisplayName,
+		Email:       user.Email,
+	})
+}
+
+func stringOrEmpty(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}

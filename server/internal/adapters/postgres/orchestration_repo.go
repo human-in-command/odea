@@ -135,7 +135,12 @@ const upsertToolAccountSQL = `
 		    credential_custody = CASE WHEN tool_accounts.ended_at IS NULL AND tool_accounts.credential_custody IS DISTINCT FROM 'odea_managed' THEN EXCLUDED.credential_custody ELSE tool_accounts.credential_custody END,
 		    credential_state = CASE WHEN tool_accounts.credential_custody IN ('odea_managed', EXCLUDED.credential_custody) THEN tool_accounts.credential_state ELSE EXCLUDED.credential_state END
 		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, prompt_cache_ttl, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at,
-		          COALESCE(access_mode, ''), COALESCE(credential_custody, ''), COALESCE(credential_state, '')
+		          COALESCE(access_mode, ''), COALESCE(credential_custody, ''), COALESCE(credential_state, ''), (xmax = 0)
+`
+
+const seedManualOnlySQL = `
+		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by)
+		VALUES ($1, 'manual_only', 'confirmed', $2, 'odea')
 `
 
 func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
@@ -165,6 +170,7 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 		billingTierOverride *domain.BillingTier
 		preferredTool       *string
 		promptCacheTTL      *string
+		inserted            bool
 	)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
@@ -173,13 +179,18 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 			string(declared.AccessMode), string(declared.CredentialCustody), string(declared.CredentialState)).Scan(
 			&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
 			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
-			&out.AccessMode, &out.CredentialCustody, &out.CredentialState,
+			&out.AccessMode, &out.CredentialCustody, &out.CredentialState, &inserted,
 		); err != nil {
 			return err
 		}
 		if out.EndedAt == nil && len(document) > 0 {
 			if err := writeAccountPauses(txCtx, querier, out.ID, pauses); err != nil {
 				return err
+			}
+		}
+		if inserted && domain.IsAPIAccount(out) {
+			if _, err := querier.Exec(txCtx, seedManualOnlySQL, out.ID, r.nowUTC()); err != nil {
+				return fmt.Errorf("seed manual_only: %w", err)
 			}
 		}
 		capabilities, err := readAccountCapabilities(txCtx, querier, out.ID)
@@ -199,7 +210,7 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	if promptCacheTTL != nil {
 		out.PromptCacheTTL = domain.CacheWriteTTL(*promptCacheTTL)
 	}
-	out.ManualOnly = acc.ManualOnly
+	out.ManualOnly = acc.ManualOnly || (inserted && domain.IsAPIAccount(out))
 	out.Suspended = acc.Suspended
 	out.AutoPick = acc.AutoPick
 	return out, nil
