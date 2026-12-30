@@ -154,30 +154,32 @@ type rawInstallationAccount struct {
 }
 
 type rawInstallation struct {
-	_                struct{}                   `api:"name=agora__v3__machines__InstallationIn,title=InstallationIn"`
-	Tool             string                     `json:"tool" api:"required,max=40,min=1"`
-	Version          string                     `json:"version" api:"null,max=40"`
-	Provider         string                     `json:"provider" api:"hidden"`
-	AccountKey       string                     `json:"account_key" api:"hidden"`
-	AccountLabel     string                     `json:"account_label" api:"hidden"`
-	AccountType      string                     `json:"account_type" api:"hidden"`
-	Accounts         []rawInstallationAccount   `json:"accounts" api:"hidden"`
-	Capabilities     map[string]json.RawMessage `json:"capabilities" api:"hidden"`
-	Present          map[string]json.RawMessage `json:"present" api:"type=@capabilityMap"`
-	Missing          map[string]json.RawMessage `json:"missing" api:"type=@stringMap"`
-	MissingKinds     map[string]string          `json:"missing_kinds" api:"hidden"`
-	Models           []json.RawMessage          `json:"models" api:"max=300,items=string|@modelShape,itemmax=100,itemmin=1"`
-	Subscription     string                     `json:"subscription" api:"hidden"`
-	Repositories     []json.RawMessage          `json:"repositories" api:"max=500,items=string|@repositoryShape"`
-	Permission       string                     `json:"permission" api:"null,max=40"`
-	Stale            []json.RawMessage          `json:"stale" api:"max=50,items=@staleShape"`
-	Gaps             []json.RawMessage          `json:"gaps" api:"max=10,items=@gapShape"`
-	TestedMinVersion string                     `json:"tested_min_version" api:"hidden"`
-	TestedMaxVersion string                     `json:"tested_max_version" api:"hidden"`
-	CompatStatus     string                     `json:"compat_status" api:"hidden"`
-	MCP              *apiv3.InstallationMCP     `json:"mcp" api:"hidden"`
-	ParallelAccounts *bool                      `json:"parallel_accounts" api:"hidden"`
-	LaunchConsent    *apiv3.LaunchConsent       `json:"launch_consent" api:"type=@launchConsentShape,null"`
+	_                  struct{}                   `api:"name=agora__v3__machines__InstallationIn,title=InstallationIn"`
+	Tool               string                     `json:"tool" api:"required,max=40,min=1"`
+	Version            string                     `json:"version" api:"null,max=40"`
+	Provider           string                     `json:"provider" api:"hidden"`
+	AccountKey         string                     `json:"account_key" api:"hidden"`
+	AccountLabel       string                     `json:"account_label" api:"hidden"`
+	AccountType        string                     `json:"account_type" api:"hidden"`
+	Accounts           []rawInstallationAccount   `json:"accounts" api:"hidden"`
+	Capabilities       map[string]json.RawMessage `json:"capabilities" api:"hidden"`
+	Present            map[string]json.RawMessage `json:"present" api:"type=@capabilityMap"`
+	Missing            map[string]json.RawMessage `json:"missing" api:"type=@stringMap"`
+	MissingKinds       map[string]string          `json:"missing_kinds" api:"hidden"`
+	Models             []json.RawMessage          `json:"models" api:"max=300,items=string|@modelShape,itemmax=100,itemmin=1"`
+	Subscription       string                     `json:"subscription" api:"hidden"`
+	Repositories       []json.RawMessage          `json:"repositories" api:"max=500,items=string|@repositoryShape"`
+	Permission         string                     `json:"permission" api:"null,max=40"`
+	Stale              []json.RawMessage          `json:"stale" api:"max=50,items=@staleShape"`
+	Gaps               []json.RawMessage          `json:"gaps" api:"max=10,items=@gapShape"`
+	TestedMinVersion   string                     `json:"tested_min_version" api:"hidden"`
+	TestedMaxVersion   string                     `json:"tested_max_version" api:"hidden"`
+	CompatStatus       string                     `json:"compat_status" api:"hidden"`
+	MCP                *apiv3.InstallationMCP     `json:"mcp" api:"hidden"`
+	ParallelAccounts   *bool                      `json:"parallel_accounts" api:"hidden"`
+	LaunchConsent      *apiv3.LaunchConsent       `json:"launch_consent" api:"type=@launchConsentShape,null"`
+	AvailableVersion   string                     `json:"available_version" api:"null,max=64"`
+	AvailableCheckedAt string                     `json:"available_checked_at" api:"null,max=40"`
 	// State is sent by the connector (`confirmed` on a tool it found) but not
 	// stored yet: declared here so the wire test sees it, and reported for the
 	// maintainer to decide what the server keeps of it.
@@ -330,6 +332,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 			TestedMinVersion: it.TestedMinVersion,
 			TestedMaxVersion: it.TestedMaxVersion,
 			CompatStatus:     it.CompatStatus,
+
+			AvailableVersion:   it.AvailableVersion,
+			AvailableCheckedAt: it.AvailableCheckedAt,
 		})
 	}
 	var machine *orchestrationapp.MachineDeclaration

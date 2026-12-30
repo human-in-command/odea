@@ -15,13 +15,14 @@ import (
 // written when it points to an empty value: queries test presence
 // (`parameters ? 'machine_id'`).
 
-// The actions a connector claims and executes; ActionLaunchConsentGive is the
-// fifth.
+// The actions a connector claims and executes; ActionLaunchConsentGive has its
+// own file.
 const (
 	ActionSessionSpawn     = "odea/host.session.spawn"
 	ActionSessionTerminate = "odea/session.terminate"
 	ActionSessionEffortSet = "odea/session.effort.set"
 	ActionHostFSBrowse     = "odea/host.fs.browse"
+	ActionHostToolUpdate   = "odea/host.tool.update"
 )
 
 // MachineActionTypes is the closed list of the actions a server queues for a
@@ -34,6 +35,7 @@ func MachineActionTypes() []string {
 		ActionSessionEffortSet,
 		ActionHostFSBrowse,
 		ActionLaunchConsentGive,
+		ActionHostToolUpdate,
 	}
 }
 

@@ -167,7 +167,8 @@ type Deps struct {
 	PasskeyRPID         string
 	PublicURL           string
 
-	UI *uiapp.Service
+	UI          *uiapp.Service
+	ToolUpdates toolUpdateRequester
 	// ChangeSessionRole sets a session's role through the session rule.
 	ChangeSessionRole func(ctx context.Context, actor domain.Actor, sessionID int64, role string) (code, sessionRole string, err error)
 	Ephemeral         ports.PresenceStore

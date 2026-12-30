@@ -207,25 +207,27 @@ type MachineConnector struct {
 
 // MachineInstallation describes one coding-tool installation on a machine in GET /api/v3/machines.
 type MachineInstallation struct {
-	ID                int64                       `json:"id"`
-	Tool              string                      `json:"tool"`
-	Version           *string                     `json:"version"`
-	State             ToolAccountState            `json:"state"`
-	Installed         *bool                       `json:"installed,omitempty"`
-	ToolAccountID     *int64                      `json:"tool_account_id"`
-	CredentialMissing bool                        `json:"credential_missing,omitempty"`
-	Capabilities      map[string]CapabilityEntry  `json:"capabilities"`
-	Declaration       map[string]json.RawMessage  `json:"declaration"`
-	AgoraModel        *string                     `json:"agora_model"`
-	ModelDescriptions map[string]ModelDescription `json:"model_descriptions"`
-	MeasuredAt        *string                     `json:"measured_at"`
-	TestedMinVersion  *string                     `json:"tested_min_version"`
-	TestedMaxVersion  *string                     `json:"tested_max_version"`
-	CompatStatus      string                      `json:"compat_status"`
-	Family            string                      `json:"family"`
-	Level             int                         `json:"level"`
-	Deprecated        bool                        `json:"deprecated"`
-	MCP               *InstallationMCP            `json:"mcp,omitempty"`
+	ID                 int64                       `json:"id"`
+	Tool               string                      `json:"tool"`
+	Version            *string                     `json:"version"`
+	State              ToolAccountState            `json:"state"`
+	Installed          *bool                       `json:"installed,omitempty"`
+	ToolAccountID      *int64                      `json:"tool_account_id"`
+	CredentialMissing  bool                        `json:"credential_missing,omitempty"`
+	Capabilities       map[string]CapabilityEntry  `json:"capabilities"`
+	Declaration        map[string]json.RawMessage  `json:"declaration"`
+	AgoraModel         *string                     `json:"agora_model"`
+	ModelDescriptions  map[string]ModelDescription `json:"model_descriptions"`
+	MeasuredAt         *string                     `json:"measured_at"`
+	TestedMinVersion   *string                     `json:"tested_min_version"`
+	TestedMaxVersion   *string                     `json:"tested_max_version"`
+	CompatStatus       string                      `json:"compat_status"`
+	Family             string                      `json:"family"`
+	Level              int                         `json:"level"`
+	Deprecated         bool                        `json:"deprecated"`
+	MCP                *InstallationMCP            `json:"mcp,omitempty"`
+	AvailableVersion   *string                     `json:"available_version,omitempty"`
+	AvailableCheckedAt *string                     `json:"available_checked_at,omitempty"`
 	// LaunchConsent is absent when it does not apply or cannot be told.
 	LaunchConsent *LaunchConsent `json:"launch_consent,omitempty"`
 	// ConsentRequest follows the owner's consent while it is still awaited.

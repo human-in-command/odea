@@ -276,7 +276,8 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 	rows, err := q.Query(ctx, `
 		SELECT i.id, i.tool, i.version, `+installationPrimaryAccountIDSQL+`, i.capabilities,
 		       i.launch_consent_kind, i.launch_consent_state, i.measured_at,
-		       i.tested_min_version, i.tested_max_version, i.compat_status
+		       i.tested_min_version, i.tested_max_version, i.compat_status,
+		       i.available_version, i.available_checked_at
 		FROM installations i
 		WHERE i.machine_id = $1
 		ORDER BY i.tool ASC
@@ -297,6 +298,7 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 			&row.ID, &row.Tool, &row.Version, &row.ToolAccountID, &row.Capabilities,
 			&consentKind, &consentState,
 			&row.MeasuredAt, &row.TestedMinVersion, &row.TestedMaxVersion, &row.CompatStatus,
+			&row.AvailableVersion, &row.AvailableCheckedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan machine overview installation: %w", err)
 		}

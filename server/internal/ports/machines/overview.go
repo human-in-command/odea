@@ -100,6 +100,9 @@ type OverviewInstallationRow struct {
 	TestedMinVersion *string
 	TestedMaxVersion *string
 	CompatStatus     string
+
+	AvailableVersion   *string
+	AvailableCheckedAt *time.Time
 }
 
 // OverviewMachineSessionRow is one open session row for a machine.

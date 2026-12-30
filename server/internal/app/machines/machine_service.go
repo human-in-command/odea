@@ -18,6 +18,7 @@ type Stores struct {
 	RepoInventory     machinesports.RepoInventory
 	RepoProposals     machinesports.RepoProposals
 	AdminDetails      machinesports.AdminDetails
+	ToolUpdates       machinesports.ToolUpdates
 	// Logger receives the WARN of a part that cannot be read; nil means slog.Default().
 	Logger *slog.Logger
 }

@@ -10614,6 +10614,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{machine_id}/tools/{tool}/update:
+    post:
+      operationId: post_ui_machines_machine_id_tools_tool_update
+      summary: Ask an owned machine to update a tool (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: machine_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: tool
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The update in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiMachineToolUpdateResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/machines/{id}/consent:
     post:
       operationId: post_ui_machines_id_consent
@@ -22172,6 +22204,18 @@ components:
               additionalProperties: false
             - type: 'null'
           title: Launch Consent
+        available_version:
+          anyOf:
+            - type: string
+              maxLength: 64
+            - type: 'null'
+          title: Available Version
+        available_checked_at:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Available Checked At
       additionalProperties: false
       type: object
       required:
@@ -28238,6 +28282,10 @@ components:
           type:
             - string
             - 'null'
+        available_checked_at:
+          type: string
+        available_version:
+          type: string
         capabilities:
           type:
             - object
@@ -50884,6 +50932,20 @@ components:
           type: string
         sessions_ended:
           type: integer
+    UiMachineToolUpdateResponse:
+      description: MachineToolUpdateResponse is the update in progress; its end is read from the action.
+      type: object
+      required:
+        - action_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - in_progress
+            - requested
     UiMeOrg:
       description: meOrg is one organization of GET /api/v3/ui/me.
       type: object
