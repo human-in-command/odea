@@ -47,6 +47,7 @@ export interface EventPayload {
   attachments?: number[];
   actor?: import('../../../tests/front/types/api.generated.js').DomainEventActor;
   block_id?: number;
+  body?: string;
   document_id?: number;
   excerpt?: string;
   title?: string;

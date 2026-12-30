@@ -296,4 +296,11 @@ export const TEXTS: Record<string, string> = {
   'ev.spawn_refused_role': 'Lancement refusé pour « {role} »',
   'ev.spawn_on_machine': ' sur {machine}',
   'ev.spawn_headline_reason': '{headline} : {reason}',
+  'ev.step_added': '{who} a ajouté une étape : {text}',
+  'ev.step_removed': '{who} a retiré une étape : {text}',
+  'ev.step_updated': '{who} a reformulé une étape : {text}',
+  'ev.step_status': '{who} a passé une étape à « {state} » : {text}',
+  'ev.step_state_to_discuss': 'à discuter',
+  'ev.step_state_in_progress': 'en cours',
+  'ev.step_state_done': 'terminé',
 };
