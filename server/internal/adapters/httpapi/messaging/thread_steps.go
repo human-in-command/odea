@@ -13,28 +13,28 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (h *Handler) handleReplaceThreadSteps(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
+func (h *Handler) handleReplaceThreadSteps(writer http.ResponseWriter, request *http.Request) {
+	actor, _ := httpx.ActorFromContext(request.Context())
 	if !actor.IsAuthenticated() || actor.Kind == domain.ActorGateway {
-		httpx.WriteError(w, r, h.deps.Logger, domain.ErrUnauthorized)
+		httpx.WriteError(writer, request, h.deps.Logger, domain.ErrUnauthorized)
 		return
 	}
 	if h.deps.Messaging == nil {
-		httpx.WriteError(w, r, h.deps.Logger, fmt.Errorf("messaging service not configured"))
+		httpx.WriteError(writer, request, h.deps.Logger, fmt.Errorf("messaging service not configured"))
 		return
 	}
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	var body replaceThreadStepsBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	if body.Steps == nil {
-		httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(
+		httpx.WriteError(writer, request, h.deps.Logger, domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"The steps list is required.",
 			"Provide a steps array (empty array to clear all steps).",
@@ -51,7 +51,7 @@ func (h *Handler) handleReplaceThreadSteps(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	res, err := h.deps.Messaging.ReplaceThreadSteps(r.Context(), actor, messagingapp.ReplaceThreadStepsInput{
+	res, err := h.deps.Messaging.ReplaceThreadSteps(request.Context(), actor, messagingapp.ReplaceThreadStepsInput{
 		ThreadID: threadID,
 		Version:  body.Version,
 		Steps:    inputs,
@@ -59,19 +59,19 @@ func (h *Handler) handleReplaceThreadSteps(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		var staleErr *domain.StaleThreadStepsError
 		if errors.As(err, &staleErr) {
-			agentsMap := h.lookupStepAgents(r.Context(), actor.UserID, staleErr.CurrentSteps)
+			agentsMap := h.lookupStepAgents(request.Context(), actor.UserID, staleErr.CurrentSteps)
 			rendered := domain.ThreadStepsToWire(staleErr.CurrentSteps, stepAddedByForViewer(actor.UserID, agentsMap))
-			httpx.WriteError(w, r, h.deps.Logger, domain.StaleThreadStepsVersion(staleErr.CurrentVersion, rendered))
+			httpx.WriteError(writer, request, h.deps.Logger, domain.StaleThreadStepsVersion(staleErr.CurrentVersion, rendered))
 			return
 		}
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 
 	now := h.deps.Clock.Now().UTC()
-	agentsMap := h.lookupStepAgents(r.Context(), actor.UserID, res.Steps)
+	agentsMap := h.lookupStepAgents(request.Context(), actor.UserID, res.Steps)
 	view := renderThreadStepsView(actor.UserID, res.Steps, agentsMap, actor.Kind == domain.ActorSession, now)
-	httpx.WriteJSON(w, http.StatusOK, apiv3.ReplaceThreadStepsResponse{
+	httpx.WriteJSON(writer, http.StatusOK, apiv3.ReplaceThreadStepsResponse{
 		Steps:            view,
 		SystemMessageIDs: res.SystemMessageIDs,
 		ThreadID:         res.ThreadID,

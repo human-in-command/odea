@@ -110,7 +110,7 @@ func TestHandleReplaceThreadStepsWireAndStaleConflict(t *testing.T) {
 		MessageWrites:    repo,
 		AgentIdentity:    repo,
 	}, repo, nil, clk)
-	h := NewHandler(Deps{Clock: clk, Messaging: svc})
+	handler := NewHandler(Deps{Clock: clk, Messaging: svc})
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: ownerID, AgentID: 20, SessionID: sessID, AgentName: "alice-dev", MachineName: "box"}
 
 	send := func(payload string) *httptest.ResponseRecorder {
@@ -118,7 +118,7 @@ func TestHandleReplaceThreadStepsWireAndStaleConflict(t *testing.T) {
 		req.SetPathValue("thread_id", "7")
 		req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, actor))
 		rec := httptest.NewRecorder()
-		h.handleReplaceThreadSteps(rec, req)
+		handler.handleReplaceThreadSteps(rec, req)
 		return rec
 	}
 
