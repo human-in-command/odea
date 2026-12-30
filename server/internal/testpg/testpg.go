@@ -49,8 +49,6 @@ type sharedServer struct {
 
 var global sharedServer
 
-// RunTestMain executes m.Run(), tears down any shared PostgreSQL container
-// started during the package run, and exits with the test status code.
 func RunTestMain(m *testing.M) {
 	code := m.Run()
 	Close()
@@ -87,7 +85,6 @@ func Close() {
 
 // NewDatabase creates a fresh isolated PostgreSQL database cloned from the
 // pre-migrated template database and returns a connected *pgxpool.Pool.
-// The pool is closed and the database is dropped in t.Cleanup.
 // When testing.Short() is true, the test is skipped without starting Docker.
 func NewDatabase(t *testing.T) *pgxpool.Pool {
 	t.Helper()
@@ -95,8 +92,6 @@ func NewDatabase(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-// NewDatabaseWithDSN is like NewDatabase but also returns the connection DSN
-// of the freshly created database.
 func NewDatabaseWithDSN(t *testing.T) (*pgxpool.Pool, string) {
 	t.Helper()
 	return newDatabase(t, true)
@@ -413,8 +408,6 @@ type infraTB interface {
 	Fatalf(format string, args ...any)
 }
 
-// SkipOrFatal fails the test with t.Fatalf when CI is set, or skips it with
-// t.Skipf during local runs when CI is unset.
 func SkipOrFatal(t testing.TB, format string, args ...any) {
 	t.Helper()
 	skipOrFatal(t, format, args...)
@@ -442,7 +435,6 @@ func LastNonEmptyLine(out string) string {
 	return last
 }
 
-// DockerLogs returns trimmed combined output of `docker logs` for diagnostics.
 func DockerLogs(containerID string) string {
 	if strings.TrimSpace(containerID) == "" {
 		return ""

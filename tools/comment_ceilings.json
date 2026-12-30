@@ -102,7 +102,7 @@
   "server/internal/testhttp": 13,
   "server/internal/testmessaging": 2,
   "server/internal/testorchestration": 4,
-  "server/internal/testpg": 27,
+  "server/internal/testpg": 19,
   "server/internal/testserver": 10,
   "server/internal/testui": 2,
   "server/internal/testworker": 2,
