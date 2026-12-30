@@ -201,11 +201,11 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 		t.Fatal("no thread is worked on: the working state reads are not measured")
 	}
 	// With reqcache, publicNameCache, batched ForYouAlerts, batched availabilities,
-	// consolidated LoadDeckNewsBulk and simple sections, even a multi-owner/multi-team/
-	// multi-alert request stays at 50 round trips (vs 65+ before PR1).
-	// Measured on PostgreSQL 17: 50 for this dataset, the two that read the turns of all
-	// the decks included. No margin: the next query has to be justified.
-	const ceiling = 15
+	// consolidated LoadDeckNewsBulk, and grouped deck, unapproved-repo, and working-state
+	// reads, a multi-owner/multi-team/multi-repo/multi-alert request stays at 21 round
+	// trips (down from 50 on PostgreSQL 17 across #3146 lots 1-3, 65+ before PR1).
+	// Measured on PostgreSQL 17: 21 for this dataset. No margin: every new query must be justified.
+	const ceiling = 21
 	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", count, ceiling)
 	if count > ceiling {
 		t.Fatalf("GET /api/v3/ui/for-you issued %d queries, exceeds ceiling %d", count, ceiling)
