@@ -8,7 +8,7 @@ import (
 )
 
 func TestMachineActionTypesAreTheClaimedOnes(t *testing.T) {
-	want := []string{"odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.fs.browse", "odea/host.consent.give"}
+	want := []string{"odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.fs.browse", "odea/host.consent.give", "odea/host.tool.update"}
 	if got := MachineActionTypes(); !slices.Equal(got, want) {
 		t.Errorf("machine action types = %v, want %v", got, want)
 	}

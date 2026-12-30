@@ -240,6 +240,9 @@ Source: `shared/apiv3/refusals.go`.
 | `other_machine` | `CodeOtherMachine` |
 | `no_machine` | `CodeNoMachine` |
 | `browse_refused` | `CodeBrowseRefused` |
+| `tool_update_unsupported` | `CodeToolUpdateUnsupported` |
+| `machine_away` | `CodeMachineAway` |
+| `no_newer_version` | `CodeNoNewerVersion` |
 | `connector_slow` | `CodeConnectorSlow` |
 | `actions_disabled` | `CodeActionsDisabled` |
 | `handoff_in_progress` | `CodeHandoffInProgress` |

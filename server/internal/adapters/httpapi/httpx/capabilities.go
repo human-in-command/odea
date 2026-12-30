@@ -256,7 +256,7 @@ func BuildSessionEffectiveCapabilitiesFull(in EffectiveCapabilitiesInput) (map[s
 func CapabilityLevel(key string) string {
 	switch key {
 	case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list",
-		"odea/host.credential.inject":
+		"odea/host.credential.inject", "odea/host.tool.update":
 		return "installation"
 	case "odea/host.fs.browse":
 		return "machine"

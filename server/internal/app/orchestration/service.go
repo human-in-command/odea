@@ -292,6 +292,9 @@ type InstallationItemInput struct {
 	TestedMinVersion string
 	TestedMaxVersion string
 	CompatStatus     string
+
+	AvailableVersion   string
+	AvailableCheckedAt string
 }
 
 type QuotaItemInput struct {
