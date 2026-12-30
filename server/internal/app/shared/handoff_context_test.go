@@ -41,6 +41,10 @@ func (s briefStores) ResolveHandoffOriginalContext(context.Context, int64) (stri
 	return "Developer", "Fix the list.", s.err("original")
 }
 
+func (s briefStores) ResolveHandoffLastKnownNote(context.Context, int64) (string, time.Time, error) {
+	return "Phase 2 state.", time.Date(2026, 12, 30, 8, 25, 0, 0, time.UTC), s.err("last_note")
+}
+
 func (s briefStores) TakesPartInTeamThread(context.Context, int64) (bool, error) {
 	return false, s.err("team")
 }
@@ -208,6 +212,27 @@ func TestHandoffLaunchedSessionStatesFromPresence(t *testing.T) {
 	for _, l := range fallback.launched {
 		if l.ActionID == 1 && l.State != "idle" {
 			t.Errorf("expected base state idle on presence error, got %q", l.State)
+		}
+	}
+}
+
+func TestEmergencyBriefCarriesTheLastKnownNoteUnlessItCannotBeRead(t *testing.T) {
+	t.Parallel()
+	for failing, read := range map[string]bool{"": true, "last_note": false} {
+		var logs bytes.Buffer
+		stores := briefStores{failing: failing}
+		got := HandoffSources{Origin: stores, LastNote: stores, Logger: slog.New(slog.NewTextHandler(&logs, nil))}.
+			Load(context.Background(), HandoffPredecessor{SessionID: 1}, time.Time{}).
+			Instruction(domain.HandoffInstructionInput{EmergencyCause: domain.UnavailableCauseExhausted, FallbackCredit: true})
+
+		if strings.Contains(got, "recorded 2026-12-30 08:25 UTC") != read || strings.Contains(got, "Phase 2 state.") != read {
+			t.Errorf("failing %q: unexpected brief:\n%s", failing, got)
+		}
+		if strings.Contains(got, "## Original brief from the initial launch") == read {
+			t.Errorf("failing %q: the brief stands in only without a note:\n%s", failing, got)
+		}
+		if strings.Contains(logs.String(), "last_handoff_note") == read {
+			t.Errorf("failing %q: log:\n%s", failing, logs.String())
 		}
 	}
 }

@@ -123,6 +123,7 @@ type CreditRescueRepository interface {
 // and spawned sessions to build emergency rescue handoff instructions.
 type CreditHandoffContextRepository interface {
 	ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error)
+	ResolveHandoffLastKnownNote(ctx context.Context, sessionID int64) (string, time.Time, error)
 	BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error)
 	ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)
 	TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error)

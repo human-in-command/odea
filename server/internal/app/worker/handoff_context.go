@@ -21,7 +21,7 @@ func (s *Service) buildRescueHandoffInstruction(
 ) string {
 	src := shared.HandoffSources{Presence: s.ephemeral, Logger: s.logger}
 	if repo := s.stores.CreditHandoffCtx; repo != nil {
-		src.Inventory, src.Origin, src.Team = repo, repo, repo
+		src.Inventory, src.Origin, src.LastNote, src.Team = repo, repo, repo, repo
 	}
 	loaded := src.Load(ctx, shared.HandoffPredecessor{
 		SessionID: sess.SessionID, AgentID: sess.AgentID, Role: sess.Role, Brief: sess.LaunchBrief,

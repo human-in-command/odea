@@ -223,6 +223,10 @@ func (r *stubWorkerRepo) UpdateHandoffRescueLaunch(_ context.Context, handoffID 
 	return true, nil
 }
 
+func (r *stubWorkerRepo) ResolveHandoffLastKnownNote(context.Context, int64) (string, time.Time, error) {
+	return "", time.Time{}, nil
+}
+
 func (r *stubWorkerRepo) ResolveHandoffOriginalContext(context.Context, int64) (string, string, error) {
 	return "", "", nil
 }

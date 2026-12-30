@@ -361,7 +361,7 @@ func successorEmergencyTail(in HandoffInstructionInput, cause UnavailableCause) 
 func successorLastKnownNoteLines(input HandoffInstructionInput, note string) []string {
 	heading := "## Last known handoff note in this lineage (from an earlier handoff — before the cut-off)"
 	check := "It predates the cut-off: check the messages in your threads written after it before acting."
-	if input.LastKnownNoteAt != nil {
+	if input.LastKnownNoteAt != nil && !input.LastKnownNoteAt.IsZero() {
 		recorded := input.LastKnownNoteAt.UTC().Format("2006-01-02 15:04 UTC")
 		heading = "## Last known handoff note in this lineage (recorded " + recorded + " — before the cut-off)"
 		check = "It predates the cut-off: check the messages in your threads written after " + recorded + " before acting."
