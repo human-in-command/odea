@@ -12,8 +12,8 @@ import (
 type MachineActionsRepository interface {
 	GetOwnedMachine(ctx context.Context, machineID, ownerUserID int64) (domain.Machine, error)
 	RevokeMachine(ctx context.Context, machineID int64, now time.Time, revokedBy, reason string) (sessionsEnded int64, err error)
-	WithdrawMachine(ctx context.Context, machineID int64, now time.Time, revokedBy, reason string) (sessionsEnded int64, err error)
-	MergeMachine(ctx context.Context, srcMachineID, dstMachineID int64, now time.Time, revokedBy, reason string) (sessionsEnded int64, err error)
+	WithdrawMachine(ctx context.Context, machineID, actorUserID int64, now time.Time, revokedBy, reason string) (sessionsEnded int64, err error)
+	MergeMachine(ctx context.Context, srcMachineID, dstMachineID, actorUserID int64, now time.Time, revokedBy, reason string) (sessionsEnded int64, err error)
 }
 
 // GlobalMCPDecider validates a global_mcp request against the machine context

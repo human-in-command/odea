@@ -457,6 +457,11 @@ func (r *MachineRepo) CreateMachineToken(ctx context.Context, t domain.MachineTo
 	if err != nil {
 		return domain.MachineToken{}, fmt.Errorf("create machine token machine=%d: %w", t.MachineID, err)
 	}
+	if via == "enrollment" {
+		if err := recordMachineLink(ctx, q, t.MachineID); err != nil {
+			return domain.MachineToken{}, err
+		}
+	}
 	return out, nil
 }
 

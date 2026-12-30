@@ -555,6 +555,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/journal:
+    get:
+      operationId: get_admin_journal
+      summary: "Get admin journal"
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            title: Kind
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            maximum: 200
+            minimum: 1
+            default: 100
+            title: Limit
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAdminJournalResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/overview:
     get:
       operationId: get_admin_overview
@@ -37759,6 +37796,82 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3AgentFeedback'
+    AuthAdminJournalEntryJSON:
+      type: object
+      required:
+        - actor_login
+        - actor_name
+        - at
+        - id
+        - kind
+        - organization
+        - sign_in
+        - subject
+        - team
+      properties:
+        actor_login:
+          type:
+            - string
+            - 'null'
+        actor_name:
+          type:
+            - string
+            - 'null'
+        at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+        organization:
+          type:
+            - string
+            - 'null'
+        sign_in:
+          anyOf:
+            - $ref: '#/components/schemas/AuthAdminJournalSignInJSON'
+            - type: 'null'
+        subject:
+          type:
+            - string
+            - 'null'
+        team:
+          type:
+            - string
+            - 'null'
+    AuthAdminJournalResponseJSON:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthAdminJournalEntryJSON'
+    AuthAdminJournalSignInJSON:
+      type: object
+      required:
+        - browser
+        - ip
+        - method
+        - new_ip
+        - ok
+        - origin
+      properties:
+        browser:
+          type: string
+        ip:
+          type: string
+        method:
+          type: string
+        new_ip:
+          type: boolean
+        ok:
+          type: boolean
+        origin:
+          type: string
     AuthAdminRefusalsResponseJSON:
       type: object
       required:

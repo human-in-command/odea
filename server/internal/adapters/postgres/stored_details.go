@@ -36,8 +36,9 @@ type loginDetails struct {
 }
 
 type teamMemberRemoveDetails struct {
-	Login   string  `json:"login"`
-	Threads []int64 `json:"threads"`
+	Login          string  `json:"login"`
+	OrganizationID int64   `json:"organization_id"`
+	Threads        []int64 `json:"threads"`
 }
 
 type organizationMemberDetails struct {
@@ -58,8 +59,20 @@ type userOrganizationDetails struct {
 }
 
 type userCreateDetails struct {
-	Login string `json:"login"`
-	Via   string `json:"via"`
+	Login          string `json:"login"`
+	OrganizationID int64  `json:"organization_id"`
+	Via            string `json:"via"`
+}
+
+type organizationJoinDetails struct {
+	Login  string `json:"login"`
+	Role   string `json:"role"`
+	TeamID *int64 `json:"team_id"`
+}
+
+type teamMemberAddDetails struct {
+	Login          string `json:"login"`
+	OrganizationID int64  `json:"organization_id"`
 }
 
 type invitationAcceptDetails struct {

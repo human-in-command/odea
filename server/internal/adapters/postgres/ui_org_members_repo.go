@@ -67,7 +67,11 @@ func (r *UIRepo) AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targe
 		if tag.RowsAffected() > 0 {
 			uid := actorUserID
 			tid := teamID
-			if err := r.insertInvitationAuditLog(txCtx, now, &uid, "team.member.add", "team", &tid, loginDetails{Login: exactLogin}); err != nil {
+			orgID, err := r.teamOrganizationID(txCtx, teamID)
+			if err != nil {
+				return err
+			}
+			if err := r.insertInvitationAuditLog(txCtx, now, &uid, domain.AuditActionTeamMemberAdd, "team", &tid, teamMemberAddDetails{Login: exactLogin, OrganizationID: orgID}); err != nil {
 				return fmt.Errorf("audit team.member.add: %w", err)
 			}
 		}
@@ -115,7 +119,11 @@ func (r *UIRepo) cascadeRemoveTeamMemberTx(ctx context.Context, p uiports.Remove
 	}
 	uid := p.ActorUserID
 	tid := p.TeamID
-	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "team.member.remove", "team", &tid, teamMemberRemoveDetails{Login: p.TargetLogin, Threads: threadsLeft}); err != nil {
+	orgID, err := r.teamOrganizationID(ctx, p.TeamID)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, domain.AuditActionTeamMemberRemove, "team", &tid, teamMemberRemoveDetails{Login: p.TargetLogin, OrganizationID: orgID, Threads: threadsLeft}); err != nil {
 		return nil, fmt.Errorf("audit team.member.remove: %w", err)
 	}
 	return threadsLeft, nil
@@ -249,9 +257,9 @@ func (r *UIRepo) cascadeOrgDepartureTx(ctx context.Context, p uiports.OrgDepartu
 		p.Now, p.TargetUserID, p.OrgID); err != nil {
 		return nil, fmt.Errorf("release org announcement takes: %w", err)
 	}
-	action := "membership.remove"
+	action := domain.AuditActionMembershipRemove
 	if p.TargetUserID == p.ActorUserID {
-		action = "membership.leave"
+		action = domain.AuditActionMembershipLeave
 	}
 	uid := p.ActorUserID
 	oid := p.OrgID
@@ -342,9 +350,9 @@ func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p uiports.SetOrgAccou
 				return fmt.Errorf("revoke ui sessions: %w", err)
 			}
 		}
-		action := "user.enable"
+		action := domain.AuditActionUserEnable
 		if p.TargetState != "active" {
-			action = "user.disable"
+			action = domain.AuditActionUserDisable
 		}
 		uid := p.ActorUserID
 		tid := p.TargetUserID
@@ -535,4 +543,12 @@ func (r *UIRepo) announceSingleWithdrawalTx(ctx context.Context, now time.Time, 
 		return fmt.Errorf("update thread %d activity: %w", p.threadID, err)
 	}
 	return nil
+}
+
+func (r *UIRepo) teamOrganizationID(ctx context.Context, teamID int64) (int64, error) {
+	var orgID int64
+	if err := r.q(ctx).QueryRow(ctx, `SELECT organization_id FROM teams WHERE id = $1`, teamID).Scan(&orgID); err != nil {
+		return 0, fmt.Errorf("load organization of team %d: %w", teamID, err)
+	}
+	return orgID, nil
 }

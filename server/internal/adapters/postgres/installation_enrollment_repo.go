@@ -206,6 +206,9 @@ func (r *MachineRepo) InsertEnrollmentMachineToken(ctx context.Context, machineI
 	if err != nil {
 		return 0, fmt.Errorf("insert machine token: %w", err)
 	}
+	if err := recordMachineLink(ctx, q, machineID); err != nil {
+		return 0, err
+	}
 	return tokenID, nil
 }
 

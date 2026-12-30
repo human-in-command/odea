@@ -66,6 +66,7 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("GET /api/v3/admin/overview", h.handleAdminConsoleOverview)
 
 	mux.HandleFunc("PUT /api/v3/admin/users/{user_id}/state", h.handleAdminSetAccountState)
+	mux.HandleFunc("GET /api/v3/admin/journal", h.handleAdminJournal)
 
 	mux.HandleFunc("GET /api/v3/admin/access-links", h.handleAdminListAccessLinks)
 	mux.HandleFunc("POST /api/v3/admin/users/{user_id}/access-link", h.handleAdminCreateAccessLink)
