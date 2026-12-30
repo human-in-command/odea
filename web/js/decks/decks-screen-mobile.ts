@@ -124,7 +124,7 @@ function withdrawDecision(c: Element) { const d = c.querySelector(':scope > .trv
 /** What the page draws with: the screen, and the sheets it opens. */
 export type PageContext = MobileContext & { openSheet: (open: boolean) => void, openAnswers: () => void };
 
-function followFinger({ stack, state, turnCard }: MobileContext) {
+function followFinger({ state, turnCard }: MobileContext, stack: HTMLElement) {
   let departure = (null as { x: number, y: number, id: number, bouge: boolean } | null);
   // Let horizontally scrollable tables/code keep pointer gestures.
   const wide = (el: Element) => {
@@ -134,7 +134,7 @@ function followFinger({ stack, state, turnCard }: MobileContext) {
     return false;
   };
   stack.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType === 'mouse' || state.mode !== 'mobile' || isInPreparation(state.doc)) return;
+    if (ev.pointerType === 'mouse' || (state.mode !== 'mobile' && !state.oneAtATime) || isInPreparation(state.doc)) return;
     // Allow swipe/tap gestures to start on attachment image frames.
     const target = (ev.target as Element);
     const blocked = target.closest && target.closest('button, a, textarea, input');
@@ -230,7 +230,7 @@ function fitChoices({ actionsM, stack, row1, mChoice, rqB, answers }: { actionsM
   row1.remove();
 }
 
-function arrowRow({ turnCard, openAnswers, answersLabel, atEnd }: { turnCard: (direction: number) => void, openAnswers: () => void, answersLabel: () => string, atEnd: boolean }): { row: HTMLElement, answers: HTMLElement } {
+export function arrowRow({ turnCard, openAnswers, answersLabel, atEnd }: { turnCard: (direction: number) => void, openAnswers: () => void, answersLabel: () => string, atEnd: boolean }): { row: HTMLElement, answers: HTMLElement } {
   const nav = (dir: number, icon: string, title: string) => {
     const x = h('button', { class: 'trv-m-nav', type: 'button', title, 'aria-label': title, dataset: { f: `o-nav${dir}` }, disabled: dir > 0 && atEnd }, ic(icon));
     x.addEventListener('click', () => turnCard(dir));
@@ -506,6 +506,9 @@ function createBlockTargets({ state, center, block, panelOf, words, choose, draw
     state.atEnd = false;
     const seen = ids().includes(panelOf(id))
       || (isHeader(b) && visible().sections.some((s) => s.head && s.head.id === id));
+    const first = state.oneAtATime && isHeader(b) && !ids().includes(id)
+      ? visible().sections.find((s) => s.head && s.head.id === id)?.blocks[0] : null;
+    if (first) { choose(first.id, false); return; }
     // Clear active filter and sinceFeedback when jumping to a block from discussion.
     if (!seen) { state.filter = 'tout'; state.sinceFeedback = false; }
     if (isHeader(b) && !(state.mode === 'mobile' && ids().includes(id))) {
@@ -527,11 +530,12 @@ function createBlockTargets({ state, center, block, panelOf, words, choose, draw
 }
 
 export function createDeckMobile(ctx: MobileContext) {
-  followFinger(ctx);
+  followFinger(ctx, ctx.stack);
+  followFinger(ctx, ctx.center);
   const answers = createAnswerSheet(ctx);
   const { openSheet, destroySheet } = createMobileSheetController({ ...ctx, closeAnswers: answers.close });
   const openAnswers = () => answers.open(() => openSheet(false));
   const drawMobile = createPage({ ...ctx, openSheet, openAnswers });
   const { blockChip, showBlock, blockLink } = createBlockTargets(ctx);
-  return { drawMobile, openSheet, destroySheet: () => { answers.destroy(); destroySheet(); }, closeAnswers: answers.close, blockChip, showBlock, blockLink };
+  return { drawMobile, openSheet, destroySheet: () => { answers.destroy(); destroySheet(); }, closeAnswers: answers.close, openAnswers, blockChip, showBlock, blockLink };
 }

@@ -74,7 +74,7 @@ function popoverHead(item: PopoverEntry, model: ReturnType<typeof ribbonCardMode
 /** Out-of-service accounts carry no volume; missing figures never show as zero (#911). */
 function popoverVolumes(item: PopoverEntry, model: ReturnType<typeof ribbonCardModel>): HTMLElement|null {
   const outOfService = model.state === 'suspended' || model.state === 'unconnected'
-    || model.state === 'offline';
+    || model.state === 'offline' || model.state === 'tool_unconfirmed';
   if (outOfService) return null;
   const vol7 = volumeLine(item.usage7d, { sessions: true });
   if (!model.volume && !vol7) return null;
@@ -202,6 +202,7 @@ function popoverFoot(item: PopoverEntry, model: ReturnType<typeof ribbonCardMode
   // No recent Codex session renders neutral muted, never red failure (#518).
   const observedTxt = item.lastObserved ? tp('forfaits.cause_codex_no_recent_observed_short') : null;
   const bareTxt = item.suspended ? tp('forfaits.suspended_tip')
+    : model.state === 'tool_unconfirmed' ? tp('forfaits.tool_unconfirmed_tip')
     : item.unmeasured ? tp(item.unconnected === true ? 'forfaits.unconnected_tip' : 'forfaits.unmeasured_tip')
       : null;
   return h('div', { class: 'pl-pop-foot' },
@@ -223,7 +224,8 @@ export function renderDetailPopover(item: PopoverEntry, nowMs: number, onClose: 
   const body = h('div', { class: 'pl-pop-body' });
   const volumes = popoverVolumes(item, model);
   if (volumes) body.appendChild(volumes);
-  for (const node of popoverMeter(item, nowMs)) body.appendChild(node);
+  const meter = model.state === 'tool_unconfirmed' ? [] : popoverMeter(item, nowMs);
+  for (const node of meter) body.appendChild(node);
   const trend = popoverTrend(item, nowMs);
   if (trend) body.appendChild(trend);
   body.appendChild(popoverFoot(item, model));

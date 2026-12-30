@@ -36220,6 +36220,7 @@ components:
             - paused
             - ready
             - suspended
+            - tool_unconfirmed
             - unconnected
             - unmeasured
     Apiv3UsageSubscriptionCredit:
@@ -37303,6 +37304,7 @@ components:
         - system
         - total_machines
         - total_users
+        - update
         - users
       properties:
         encryption:
@@ -37327,12 +37329,27 @@ components:
           type: integer
         total_users:
           type: integer
+        update:
+          $ref: '#/components/schemas/AuthAdminConsoleUpdateJSON'
         users:
           type:
             - array
             - 'null'
           items:
             $ref: '#/components/schemas/AuthAdminConsoleUserJSON'
+    AuthAdminConsoleReleaseJSON:
+      type: object
+      required:
+        - notes_url
+        - published_at
+        - version
+      properties:
+        notes_url:
+          type: string
+        published_at:
+          type: string
+        version:
+          type: string
     AuthAdminConsoleSystemJSON:
       type: object
       required:
@@ -37360,6 +37377,26 @@ components:
             type: string
         version:
           type: string
+    AuthAdminConsoleUpdateJSON:
+      type: object
+      required:
+        - state
+      properties:
+        checked_at:
+          type: string
+        failing_since:
+          type: string
+        release:
+          $ref: '#/components/schemas/AuthAdminConsoleReleaseJSON'
+        state:
+          type: string
+          enum:
+            - disabled
+            - not_comparable
+            - unavailable
+            - unchecked
+            - up_to_date
+            - update_available
     AuthAdminConsoleUserJSON:
       type: object
       required:
@@ -53231,6 +53268,7 @@ components:
             - paused
             - ready
             - suspended
+            - tool_unconfirmed
             - unconnected
             - unmeasured
         resets_at:

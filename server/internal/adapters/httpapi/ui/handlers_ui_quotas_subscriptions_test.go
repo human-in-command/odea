@@ -198,3 +198,27 @@ func TestComputeUsageSubscriptionsMatchesUIQuotasAndEnforcesStoredOnly(t *testin
 		t.Fatalf("outbound HTTP calls = %d, want 0", tripwire.calls)
 	}
 }
+
+func TestQuotaAccountOnAnUnconfirmedToolIsUnavailable(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	repo := &stubUsageSubscriptionsRepo{accountsByUser: map[int64][]uiports.UIQuotaAccountRow{7: {{
+		ID:              31,
+		Provider:        "openrouter",
+		Type:            domain.ToolAccountTypeSubscription,
+		CapabilitiesRaw: []byte(`{"machines":{"host-b":{"tools":["opencode"],"state":"confirmed"}}}`),
+		ToolChoices: map[string][]domain.InventoryChoice{
+			"host-b": {{Kind: "tool", Key: "opencode", State: "detected"}},
+		},
+	}}}}
+	clk := ports.NewFakeClock(now)
+	handler := NewHandler(Deps{Clock: clk, UI: uiapp.NewService(uiapp.Stores{Quotas: repo, DataMarks: repo}, clk, "test")})
+
+	accounts, _, err := handler.ComputeQuotaAccounts(context.Background(), 7, now, false)
+	if err != nil || len(accounts) != 1 {
+		t.Fatalf("accounts = %v, err = %v", accounts, err)
+	}
+	got := accounts[0].Availability
+	if got.Reason != domain.AvailabilityToolUnconfirmed || got.Available || !got.Excluded {
+		t.Fatalf("availability = %+v", got)
+	}
+}

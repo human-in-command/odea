@@ -200,6 +200,8 @@ export const TEXTS: Record<string, string> = {
   'forfaits.unmeasured_active_tip': '24h activity: {tokens} tokens · {req} requests',
   'forfaits.unconnected_tag': 'Not connected',
   'forfaits.unconnected_tip': 'No machine connected to this account — configure in Subscriptions',
+  'forfaits.tool_unconfirmed_tag': 'To confirm',
+  'forfaits.tool_unconfirmed_tip': 'Tool not confirmed yet — confirm it in Machines',
   'levels.trend_tip': 'Change over 24 h',
   'levels.none': 'no model available',
   'levels.handoffs': 'Latest handoffs',
