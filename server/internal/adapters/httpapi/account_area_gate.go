@@ -20,6 +20,7 @@ var accountAreaByRoute = map[string]domain.AccountArea{
 	"POST /api/v3/ui/telemetry/reset":        domain.AccountAreaAdministration,
 
 	"GET /api/v3/ui/me":                                   domain.AccountAreaOwnAccount,
+	"PATCH /api/v3/ui/account":                            domain.AccountAreaOwnAccount,
 	"POST /api/v3/ui/account/code":                        domain.AccountAreaOwnAccount,
 	"GET /api/v3/ui/auth-factors":                         domain.AccountAreaOwnAccount,
 	"POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen": domain.AccountAreaOwnAccount,

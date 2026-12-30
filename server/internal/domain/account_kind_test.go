@@ -42,4 +42,11 @@ func TestAccountKindSessionAndVisibility(t *testing.T) {
 	if AccountKindAdministration.KnownToOthers() || !AccountKindPerson.KnownToOthers() {
 		t.Error("only a person is known to others")
 	}
+	if AccountKindPerson.EmailRefusal() != nil {
+		t.Error("a person can hold an e-mail address")
+	}
+	emailRefusal := AccountKindAdministration.EmailRefusal()
+	if emailRefusal == nil || emailRefusal.HTTPStatus() != 403 || emailRefusal.Code != apiv3.CodeAdministrationAccount || emailRefusal.Why == "" || emailRefusal.WhatToDo == "" {
+		t.Errorf("email refusal = %+v", emailRefusal)
+	}
 }

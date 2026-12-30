@@ -38,7 +38,7 @@ func TestAuthRepoUpdateUserProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("name only: %v", err)
 	}
-	if got.DisplayName != name || got.Email != "alice-profile@example.test" || got.Login != "alice-profile" {
+	if got.DisplayName != name || got.Email != "alice-profile@example.test" || got.Login != "alice-profile" || got.Kind != domain.AccountKindPerson {
 		t.Fatalf("name only stored %+v", got)
 	}
 
@@ -52,8 +52,23 @@ func TestAuthRepoUpdateUserProfile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new address: %v", err)
 	}
-	if got.Email != fresh || got.DisplayName != name {
+	if got.Email != fresh || got.DisplayName != name || got.Kind != domain.AccountKindPerson {
 		t.Fatalf("address only stored %+v: the name must be kept", got)
+	}
+
+	admin, err := repo.CreateUser(ctx, domain.User{
+		Login: "admin-profile", DisplayName: "Admin", PlatformAdmin: true, Kind: domain.AccountKindAdministration,
+	})
+	if err != nil {
+		t.Fatalf("create administration account: %v", err)
+	}
+	adminName := "Platform Admin"
+	updatedAdmin, err := repo.UpdateUserProfile(ctx, admin.ID, &adminName, nil)
+	if err != nil {
+		t.Fatalf("administration account name only: %v", err)
+	}
+	if updatedAdmin.DisplayName != adminName || updatedAdmin.Email != "" || updatedAdmin.Kind != domain.AccountKindAdministration {
+		t.Fatalf("administration account stored %+v", updatedAdmin)
 	}
 
 	if _, err := repo.UpdateUserProfile(ctx, alice+1000000, &name, nil); !errors.Is(err, domain.ErrNotFound) {

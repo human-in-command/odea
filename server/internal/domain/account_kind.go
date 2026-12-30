@@ -44,6 +44,17 @@ func (k AccountKind) AreaRefusal(area AccountArea) *Refusal {
 	)
 }
 
+func (k AccountKind) EmailRefusal() *Refusal {
+	if k != AccountKindAdministration {
+		return nil
+	}
+	return Forbidden(
+		apiv3.CodeAdministrationAccount,
+		"An administration account has no e-mail address.",
+		"Change only the display name on an administration account.",
+	)
+}
+
 func (k AccountKind) KnownToOthers() bool { return k != AccountKindAdministration }
 
 func (k AccountKind) SessionTTL() time.Duration {

@@ -507,6 +507,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("users", "display", "UI display preference enum"),
 	clearText("users", "display_name", "user account display name"),
 	clearText("users", "email", "user account email address"),
+	clearText("users", "kind", "closed user account kind enum"),
 	clearText("users", "login", "unique user login handle"),
 	clearText("users", "state", "closed user account state enum"),
 	contentText("wakeups", "body"),

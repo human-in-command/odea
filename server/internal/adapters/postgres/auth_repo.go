@@ -183,10 +183,10 @@ func (r *AuthRepo) UpdateUserProfile(ctx context.Context, userID int64, displayN
 		SET display_name = COALESCE($2, display_name),
 		    email = COALESCE(lower($3), email)
 		WHERE id = $1
-		RETURNING id, login, display_name, email, platform_admin, state, created_at
+		RETURNING id, login, display_name, COALESCE(email, ''), platform_admin, kind, state, created_at
 	`, userID, displayName, email).Scan(
 		&out.ID, &out.Login, &out.DisplayName, &out.Email,
-		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+		&out.PlatformAdmin, &out.Kind, &out.State, &out.CreatedAt,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
