@@ -69,6 +69,8 @@ type DeclarationInstallation struct {
 
 	AcceptedAccess *[]apiv3.AcceptedAccess `json:"accepted_access,omitempty"`
 
+	ManagedAccounts []apiv3.ManagedAccountModels `json:"managed_accounts,omitempty"`
+
 	AvailableVersion   *string `json:"available_version,omitempty"`
 	AvailableCheckedAt *string `json:"available_checked_at,omitempty"`
 

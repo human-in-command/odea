@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"odea/connector/internal/contract"
+	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
 )
 
@@ -31,7 +32,7 @@ func (a *Agent) WireAccountSecrets(
 }
 
 func (a *Agent) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
-	if isAPIAccountType(spec.AccountType) {
+	if !spec.OdeaManaged() && isAPIAccountType(spec.AccountType) {
 		if _, _, err := a.resolveAPISecret(spec.Provider, spec.AccountKey); err != nil {
 			return nil
 		}
@@ -126,7 +127,7 @@ func secretRefusal(err error) error {
 	if errors.As(err, &secretErr) {
 		return contract.NewCodedRefusal(apiv3.CodeAccountCredentialUnavailable, "%v", err)
 	}
-	return err
+	return turnspine.CredentialLaunchError(err)
 }
 
 func (a *Agent) secretMasker(conv *conversation) func(string) string {

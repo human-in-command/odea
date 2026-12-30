@@ -23,6 +23,7 @@ func newOrchestrationService(
 		Installations:       repos.orchestration,
 		InstallAccounts:     repos.orchestration,
 		MachineAccess:       repos.orchestration,
+		ManagedCredentials:  repos.orchestration,
 		Launches:            repos.orchestration,
 		SpawnAttach:         repos.orchestration,
 		LaunchApprovals:     repos.orchestration,

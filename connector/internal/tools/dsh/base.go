@@ -31,13 +31,13 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *c
 		Record: turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
 	}
 	provider := strings.TrimSpace(l.Provider)
-	if provider == "" && isAPIAccountType(l.AccountType) {
+	if provider == "" && l.Access().HoldsAPIKey() {
 		provider = turnspine.ModelPrefix(model)
 	}
 	conv.SetSpineProvider(provider)
 	conv.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	conv.SetSpineAccountType(strings.TrimSpace(l.AccountType))
-	conv.ToolAccountID = l.ToolAccountID
+	conv.SetSpineAccess(l.Access())
 	return conv
 }
 
@@ -75,7 +75,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		ErrMessage: r.ErrMessage, ErrStatus: r.ErrStatus, Stderr: errs,
 		Requests: r.Requests, Text: r.Text, LastTool: r.LastTool,
 		Provider: r.Provider, RateLimited: r.RateLimited(),
-		PlanExhausted: r.RateLimited() && isAPIAccountType(c.SpineAccountType()),
+		PlanExhausted: r.RateLimited() && c.SpineAccess().HoldsAPIKey(),
 	}
 }
 
@@ -123,10 +123,15 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		provider = account
 	}
 	provider = turnspine.OdeaProvider(provider, id.Model)
-	guardEnv, rerr := a.sessionEnv(turnspine.ConfEnv(&a.Core), id.Role, provider, id.AccountKey, id.AccountType,
-		turnspine.Identity(&a.Core, &id)...)
-	if rerr != nil {
-		return empty, turnspine.TurnRefused(&a.Core, key, rerr), false
+	access := id.SpineAccess()
+	access.Provider = provider
+	lease, err := turnspine.WakeCredential(&a.Core, c)
+	if err != nil {
+		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
+	}
+	guardEnv, err := a.accessEnv(turnspine.ConfEnv(&a.Core), id.Role, access, lease, turnspine.Identity(&a.Core, &id)...)
+	if err != nil {
+		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
 	if err := a.checkGlobalMCP(); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
@@ -134,7 +139,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err := a.nodeGuard(bin, guardEnv); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	patch, err := a.writePatch(id.Key, provider, id.Model, isAPIAccountType(id.AccountType))
+	patch, err := a.writePatch(id.Key, provider, id.Model, !access.FreeOnly())
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}

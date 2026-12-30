@@ -311,6 +311,9 @@ type actionAccount struct {
 	label       string
 	key         string
 	accountType string
+	accessMode  domain.AccessMode
+	custody     domain.CredentialCustody
+	payer       domain.AllowancePayer
 }
 
 func actionAccountOf(targetAccountID *int64, chosenProvider string, accounts []domain.ToolAccount) actionAccount {
@@ -335,6 +338,10 @@ func actionAccountOf(targetAccountID *int64, chosenProvider string, accounts []d
 	out.label = strings.TrimSpace(resolved.Label)
 	out.key = strings.TrimSpace(resolved.Key)
 	out.accountType = strings.TrimSpace(resolved.Type)
+	if resolved.CredentialCustody == domain.CredentialCustodyOdeaManaged {
+		out.accessMode, out.custody = resolved.AccessMode, resolved.CredentialCustody
+		out.payer = domain.AccountPayer(*resolved)
+	}
 	return out
 }
 
@@ -351,6 +358,7 @@ func setSpawnAccount(p *apiv3.SpawnParameters, a actionAccount) {
 	p.Provider = a.provider
 	p.ToolAccountID = a.id
 	p.AccountLabel, p.AccountKey, p.AccountType = a.label, a.key, a.accountType
+	p.AccessMode, p.CredentialCustody, p.Payer = a.accessMode, a.custody, a.payer
 }
 
 // ResolveFailoverTargetAccount resolves the target account for a credit-failover launch.

@@ -1947,6 +1947,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/connector/tool-accounts/{account_id}/credential-lease:
+    post:
+      operationId: post_connector_tool_accounts_account_id_credential_lease
+      summary: Lease in memory the API key Odea keeps for a tool account
+      description: Gives the key to a machine of the owner for one launch, one wake-up, one probe or one quota reading Odea gave to that machine. The answer is never cached and the connector never writes it to disk. A subscription of another owner answers 404; any other refusal is final until the owner changes something.
+      tags:
+        - machines
+      security:
+        - MachineToken: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialLeaseIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3CredentialLeaseResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/tool-connections:
     put:
       operationId: put_connector_tool_connections
@@ -18923,6 +18958,33 @@ components:
       required:
         - provider
       title: CreditEpuiseIn
+    CredentialLeaseIn:
+      properties:
+        purpose:
+          type: string
+          enum:
+            - launch
+            - wake
+            - quota_read
+            - probe
+          title: Purpose
+        action_id:
+          type: integer
+          minimum: 1.0
+          title: Action Id
+        session_id:
+          type: integer
+          minimum: 1.0
+          title: Session Id
+        tool:
+          type: string
+          maxLength: 40
+          title: Tool
+      additionalProperties: false
+      type: object
+      required:
+        - purpose
+      title: CredentialLeaseIn
     TurnFailureIn:
       properties:
         session_key:
@@ -25091,6 +25153,10 @@ components:
             $ref: '#/components/schemas/Apiv3Installation'
         machine:
           type: string
+        managed_accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ManagedAccount'
         publication_key:
           type: string
         repositories:
@@ -25265,6 +25331,16 @@ components:
           type: integer
         wakeup:
           $ref: '#/components/schemas/Apiv3Wakeup'
+    Apiv3CredentialLeaseResponse:
+      type: object
+      required:
+        - credential
+        - fingerprint
+      properties:
+        credential:
+          type: string
+        fingerprint:
+          type: string
     Apiv3DecisionCreatedResponse:
       type: object
       required:
@@ -29089,6 +29165,43 @@ components:
               - token_activity
               - tool_accounts
         vocabulary_version:
+          type: integer
+    Apiv3ManagedAccount:
+      type: object
+      required:
+        - access_mode
+        - account_type
+        - key
+        - label
+        - payer
+        - provider
+        - tool_account_id
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
+        account_type:
+          type: string
+          enum:
+            - api
+            - local
+            - subscription
+        key:
+          type: string
+        label:
+          type: string
+        payer:
+          type: string
+          enum:
+            - free
+            - paid
+        provider:
+          type: string
+        tool_account_id:
           type: integer
     Apiv3Mandate:
       type: object

@@ -238,6 +238,9 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 }
 
 func (a *Agent) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
+	if spec.OdeaManaged() {
+		return a.managedCatalog(spec)
+	}
 	if !isAPIAccountType(spec.AccountType) {
 		return a.catalogFor(spec.Provider, spec.FreeOnly())
 	}

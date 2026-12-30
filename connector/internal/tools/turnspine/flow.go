@@ -98,6 +98,7 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 		finished := cv.SpineTerminated()
 		c.Mu.Unlock()
 		if finished {
+			c.credentials.forget(cv.SpineKey())
 			EraseTurn(c, cv, t)
 			c.SpineJournal("spawn %s: ended during its first turn (%s)", cv.SpineName(), ExitCode(errTurn))
 			break
@@ -141,14 +142,19 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 
 // foldFacts: reads the turn's facts (the tool's CollectFacts hook) and records
 // the activity detail (last tool) on the conversation.
-func foldFacts[C BaseConv](c *Core[C], cv C, output, errs string) Facts {
+func foldFacts[C BaseConv](c *Core[C], cv C, output, errs string) (Facts, string) {
+	output, errs, masked := maskTurn(c, cv, output, errs)
 	f := c.CollectFacts(cv, output, errs)
+	c.credentials.forget(cv.SpineKey())
+	if !masked {
+		f = withoutTurnText(f)
+	}
 	c.Mu.Lock()
 	if f.LastTool != "" {
 		cv.SetSpineLastTool(f.LastTool)
 	}
 	c.Mu.Unlock()
-	return f
+	return f, errs
 }
 
 // RenderFirstTurn: folds the first turn in (live or readopted). A failed
@@ -159,7 +165,7 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 	if errors.Is(errTurn, ErrProcessExited) {
 		code = "readopted"
 	}
-	f := foldFacts(c, cv, output, errs)
+	f, errs := foldFacts(c, cv, output, errs)
 	done, cause := Classify(f, errTurn)
 	if !done {
 		ReportQuota(c, cv, f)
@@ -170,12 +176,20 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 			c.SpineJournal("spawn %s: first turn failed, model gone: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
 			c.TurnGaveUp(cv.SpineKey(), true, err.Error())
+		} else if verdict, fingerprint := judgeCredential(c, cv, f, cause); verdict.Refused {
+			c.SpineJournal("spawn %s: first turn failed, API key refused: %v",
+				cv.SpineName(), contract.JournalCause(err.Error()))
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), First: true, GaveUp: true, Cause: err.Error(),
+				CredentialRefused: true, CredentialFingerprint: fingerprint,
+			})
 		} else if c.Resumable(cv) {
 			c.SpineJournal("spawn %s: first turn failed, session resumable: %v",
 				cv.SpineName(), contract.JournalCause(err.Error()))
 			c.ReportFailure(contract.TurnResult{
 				Key: cv.SpineKey(), First: true, Cause: err.Error(),
-				PlanExhausted: f.PlanExhausted,
+				PlanExhausted:         f.PlanExhausted,
+				CredentialFingerprint: fingerprint,
 			})
 		} else {
 			c.SpineJournal("spawn %s: first turn failed, no session to resume: %v",
@@ -183,18 +197,20 @@ func RenderFirstTurn[C BaseConv](c *Core[C], cv C, output string, errTurn error,
 			c.ReportFailure(contract.TurnResult{
 				Key: cv.SpineKey(), First: true, GaveUp: true,
 				Cause: err.Error(), PlanExhausted: f.PlanExhausted,
+				CredentialFingerprint: fingerprint,
 			})
 		}
 		return
 	}
 	c.SpineJournal("launch %s: first turn completed (%s, session %s, %s)",
 		cv.SpineName(), code, f.Session, Reply(c, cv, f))
+	reportSuccess(c, cv)
 }
 
 // RenderReadopted: folds a later turn readopted from disk in.
 func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs string, startedAt time.Time) {
 	defer c.SpineAfterTurn(cv) // every turn's end, also when the session was terminated during it
-	f := foldFacts(c, cv, output, errs)
+	f, errs := foldFacts(c, cv, output, errs)
 	c.SpinePersist()
 	done, cause := Classify(f, ErrProcessExited)
 	if !done {
@@ -204,12 +220,16 @@ func RenderReadopted[C BaseConv](c *Core[C], cv C, ev *Persisted, output, errs s
 			cv.SpineName(), len(ev.Messages), contract.JournalCause(err.Error()))
 		if contract.ClassifyFailure(cause) == apiv3.TurnFailureModelGone {
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
-		} else if ReportsFailure(f) {
-			c.ReportFailure(contract.TurnResult{Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted})
+		} else if verdict, fingerprint := judgeCredential(c, cv, f, cause); verdict.Refused || ReportsFailure(f) {
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted,
+				GaveUp: verdict.Refused, CredentialRefused: verdict.Refused, CredentialFingerprint: fingerprint,
+			})
 		}
 		return
 	}
 	c.SpineJournal("conversation %s: readopted turn completed (%s)", cv.SpineName(), Reply(c, cv, f))
+	reportSuccess(c, cv)
 	Acknowledge(c, cv.SpineKey(), ev.Messages)
 }
 
@@ -396,11 +416,12 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 	finished := cv.SpineTerminated()
 	c.Mu.Unlock()
 	if finished {
+		c.credentials.forget(cv.SpineKey())
 		c.SpineJournal("conversation %s: turn finished (%s)", cv.SpineName(), code)
 		return BatchResult{Outcome: TurnAbandon}
 	}
 	errs := t.Errors()
-	f := foldFacts(c, cv, output, errs)
+	f, errs := foldFacts(c, cv, output, errs)
 	c.SpinePersist()
 	done, cause := Classify(f, errTurn)
 	if !done {
@@ -414,13 +435,20 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 			c.TurnGaveUp(cv.SpineKey(), false, err.Error())
 			return BatchResult{Outcome: TurnGaveUp}
 		}
-		if ReportsFailure(f) {
-			c.ReportFailure(contract.TurnResult{Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted})
+		verdict, fingerprint := judgeCredential(c, cv, f, cause)
+		if verdict.Refused || ReportsFailure(f) {
+			c.ReportFailure(contract.TurnResult{
+				Key: cv.SpineKey(), Cause: err.Error(), PlanExhausted: f.PlanExhausted,
+				GaveUp: verdict.Refused, CredentialRefused: verdict.Refused, CredentialFingerprint: fingerprint,
+			})
+		}
+		if verdict.Refused {
+			return BatchResult{Outcome: TurnGaveUp}
 		}
 		return BatchResult{Outcome: TurnFailed, RetryAfter: f.RetryAfter, Transient: f.Transient}
 	}
 	c.SpineJournal("conversation %s: turn completed (%s, %s)", cv.SpineName(), code, Reply(c, cv, f))
-	c.TurnSucceeded(cv.SpineKey())
+	c.TurnSucceededWithCredential(cv.SpineKey(), usedFingerprint(c, cv))
 	return BatchResult{Outcome: TurnEntered}
 }
 

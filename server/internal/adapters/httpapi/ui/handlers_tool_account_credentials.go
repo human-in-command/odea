@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"net/http"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -22,6 +23,12 @@ func newToolAccountCredentialResponse(status domain.ManagedCredentialStatus) too
 		CredentialState:       status.State,
 		CredentialFingerprint: httpx.NullableStrPtr(status.Fingerprint),
 		CredentialUpdatedAt:   httpx.NullableTimeStr(status.UpdatedAt),
+	}
+}
+
+func (h *Handler) requestCredentialProbe(ctx context.Context, actor domain.Actor, accountID int64) {
+	if h.deps.RequestCredentialProbe != nil {
+		h.deps.RequestCredentialProbe(ctx, actor.UserID, accountID)
 	}
 }
 
@@ -49,6 +56,7 @@ func (h *Handler) handleUICreateToolAccount(resp http.ResponseWriter, req *http.
 		httpx.WriteError(resp, req, h.deps.Logger, err)
 		return
 	}
+	h.requestCredentialProbe(req.Context(), actor, status.AccountID)
 	httpx.WriteJSON(resp, http.StatusOK, newToolAccountCredentialResponse(status))
 }
 
@@ -75,6 +83,7 @@ func (h *Handler) handleUIStoreToolAccountCredential(resp http.ResponseWriter, r
 		httpx.WriteError(resp, req, h.deps.Logger, err)
 		return
 	}
+	h.requestCredentialProbe(req.Context(), actor, status.AccountID)
 	httpx.WriteJSON(resp, http.StatusOK, newToolAccountCredentialResponse(status))
 }
 

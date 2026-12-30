@@ -16,6 +16,8 @@ const (
 	TurnFailureSignIn    TurnFailureKind = "sign_in"    // the tool must be signed in again
 	TurnFailureQuota     TurnFailureKind = "quota"      // quota / credit exhausted
 	TurnFailureNetwork   TurnFailureKind = "network"    // timeout, connection, DNS
+
+	TurnFailureCredential TurnFailureKind = "credential"
 )
 
 // ParseTurnFailureKind validates raw against the closed list. An empty raw
@@ -25,9 +27,9 @@ func ParseTurnFailureKind(raw string) (TurnFailureKind, error) {
 	switch k := TurnFailureKind(strings.ToLower(strings.TrimSpace(raw))); k {
 	case "":
 		return TurnFailureOther, nil
-	case TurnFailureOther, TurnFailureModelGone, TurnFailureSignIn, TurnFailureQuota, TurnFailureNetwork:
+	case TurnFailureOther, TurnFailureModelGone, TurnFailureSignIn, TurnFailureQuota, TurnFailureNetwork, TurnFailureCredential:
 		return k, nil
 	default:
-		return "", fmt.Errorf("unknown turn failure kind %q (closed list: other, model_gone, sign_in, quota, network)", raw)
+		return "", fmt.Errorf("unknown turn failure kind %q (closed list: other, model_gone, sign_in, quota, network, credential)", raw)
 	}
 }

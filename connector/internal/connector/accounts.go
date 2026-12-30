@@ -162,7 +162,7 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []st
 		out = append(out, item)
 		keys = append(keys, key)
 	}
-	return out, keys, requests
+	return c.appendManagedItems(out, keys, requests, read, probe)
 }
 
 func populateAccountItemQuotas(c *Connector, x machineAccount, key string, states map[string]contract.State, read, probe bool, item *AccountItem, requests *int) {

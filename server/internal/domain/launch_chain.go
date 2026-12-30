@@ -80,7 +80,7 @@ func RetryableFirstTurnFailure(kind apiv3.TurnFailureKind, choice string) bool {
 		return false
 	}
 	switch kind {
-	case apiv3.TurnFailureQuota, apiv3.TurnFailureModelGone, apiv3.TurnFailureNetwork, apiv3.TurnFailureSignIn:
+	case apiv3.TurnFailureQuota, apiv3.TurnFailureModelGone, apiv3.TurnFailureNetwork, apiv3.TurnFailureSignIn, apiv3.TurnFailureCredential:
 		return true
 	}
 	return false

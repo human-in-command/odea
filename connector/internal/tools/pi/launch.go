@@ -30,7 +30,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	model := strings.TrimSpace(l.Model)
 	if model != "" {
-		if err := ModelAllowedFor(model, !isAPIAccountType(l.AccountType)); err != nil {
+		if err := ModelAllowedFor(model, l.Access().FreeOnly()); err != nil {
 			return nil, contract.NewRefusal("%v", err)
 		}
 	}
@@ -44,8 +44,15 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	// a provider without a key readable by Pi is refused here, no key is ever
 	// copied from another tool's configuration. On a local subscription the
 	// model's prefix is the endpoint's id: the credential is checked on it.
-	apiLaunch := isAPIAccountType(l.AccountType)
-	if apiLaunch {
+	lease, err := turnspine.LaunchCredential(&a.Core, l)
+	if err != nil {
+		return nil, turnspine.CredentialLaunchError(err)
+	}
+	if l.Access().OdeaManaged() {
+		if _, err := a.leasedKeyVariable(l.Access()); err != nil {
+			return nil, turnspine.CredentialLaunchError(err)
+		}
+	} else if isAPIAccountType(l.AccountType) {
 		apiProvider := strings.TrimSpace(l.Provider)
 		if apiProvider == "" {
 			apiProvider = turnspine.ModelPrefix(model)
@@ -90,7 +97,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		Args:       args,
 		Model:      model,
 		Thinking:   thinking,
-		PaidKey:    isAPIAccountType(l.AccountType),
+		PaidKey:    !l.Access().FreeOnly(),
 	}
 	if _, err := PiCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)
@@ -106,7 +113,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	turn.Invite = prompt
 	argv, promptFile, _ := a.turnArgvAndPrompt(a.Goos, bin, turn, job)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_PI_JOB", job})
-	launchEnv, err := a.turnSessionEnv(env, l.Role, c.Provider, c.AccountKey, c.AccountType, sup...)
+	turnspine.KeepCredential(&a.Core, c, lease)
+	launchEnv, err := a.accessEnv(env, l.Role, c.SpineAccess(), lease, sup...)
 	if err != nil {
 		if promptFile != "" {
 			_ = os.Remove(promptFile)

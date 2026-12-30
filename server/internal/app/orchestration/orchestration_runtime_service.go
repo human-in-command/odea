@@ -77,6 +77,16 @@ func (q *quotaReadSlots) Next(accountID int64, machine string, allowed *time.Tim
 	return allowed
 }
 
+func (q *quotaReadSlots) Holds(accountID int64, machine string, now time.Time) bool {
+	if q == nil {
+		return false
+	}
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	slot, ok := q.held[accountID]
+	return ok && slot.machine == machine && slot.until.After(now)
+}
+
 type quotaBackoffState struct {
 	N     int
 	Until time.Time

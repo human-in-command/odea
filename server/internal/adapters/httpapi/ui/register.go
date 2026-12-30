@@ -197,6 +197,7 @@ type Deps struct {
 	GetPlanTokenTotals               func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error)
 
 	NotifyMachineConfigChanged      func(ctx context.Context, machineID int64)
+	RequestCredentialProbe          func(ctx context.Context, ownerUserID, accountID int64)
 	DecidePendingInvite             func(ctx context.Context, actor domain.Actor, inviteID int64, action, direction string) (PendingInviteDecideResult, error)
 	ThreadState                     ThreadStateService
 	SetThreadGoal                   func(ctx context.Context, actor domain.Actor, threadID int64, goal string, admin bool) (httpx.ThreadGoalResultResponse, error)

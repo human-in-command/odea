@@ -824,6 +824,7 @@ export interface Apiv3ConnectorConfigResponse {
   served_version: string;
   timezone?: string;
   confirmed: boolean;
+  managed_accounts?: Apiv3ManagedAccount[];
 }
 
 /** Go: odea/shared/apiv3.ConnectorFoldersResponse */
@@ -871,6 +872,12 @@ export interface Apiv3CreateWakeupResponse {
   wakeup: Apiv3Wakeup;
   system_message_id: number;
   line: string;
+}
+
+/** Go: odea/shared/apiv3.CredentialLeaseResponse */
+export interface Apiv3CredentialLeaseResponse {
+  credential: string;
+  fingerprint: string;
 }
 
 /** Go: odea/shared/apiv3.CredentialCustody */
@@ -2263,6 +2270,17 @@ export interface Apiv3MachinesOverviewResponse {
   machines: Apiv3MachineOverview[] | null;
   tool_accounts: Apiv3OverviewToolAccount[] | null;
   unread?: Apiv3UnreadPart[];
+}
+
+/** Go: odea/shared/apiv3.ManagedAccount */
+export interface Apiv3ManagedAccount {
+  tool_account_id: number;
+  provider: string;
+  key: string;
+  label: string;
+  account_type: Apiv3ToolAccountType;
+  access_mode: Apiv3AccessMode;
+  payer: Apiv3AllowancePayer;
 }
 
 /** Go: odea/shared/apiv3.Mandate */
@@ -11966,6 +11984,7 @@ export interface Routes {
   'POST /api/v3/connector/sessions/{session_id}/delivery': Apiv3ClaimDeliveryResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending': Apiv3PendingLineResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered': Apiv3PendingDeliveredResponse;
+  'POST /api/v3/connector/tool-accounts/{account_id}/credential-lease': Apiv3CredentialLeaseResponse;
   'POST /api/v3/connector/turn-failures': Apiv3TurnFailureResponse;
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;

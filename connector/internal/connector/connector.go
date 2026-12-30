@@ -212,7 +212,10 @@ type Connector struct {
 	// its quotas again (accounts.go). reportedPlans: by provider, the time
 	// of the last direct 429 report (2 min anti-burst).
 	reportedPlans map[string]time.Time
-	nextOnes      map[string]time.Time
+
+	managedAccounts []apiv3.ManagedAccount
+
+	nextOnes map[string]time.Time
 	// turns: see turn_failures.go.
 	turns turnTroubles
 	// saidUpdate / updateWake: see said_update.go.
@@ -297,6 +300,7 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 	}
 	c.Providers = providers.All(conf, zcodeCredentials(c.Tools))
 	wireAccountSecrets(c.Tools, c.Providers)
+	c.wireTurnCredentials()
 	for _, f := range c.Providers {
 		wireProvider(f, c.Tools, c.Journal, useClaudeStoredLogin)
 	}

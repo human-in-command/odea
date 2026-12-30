@@ -115,6 +115,10 @@ type Launch struct {
 	AccountKey    string
 	AccountType   string
 	ToolAccountID int64
+
+	AccessMode        apiv3.AccessMode
+	Payer             apiv3.AllowancePayer
+	CredentialCustody apiv3.CredentialCustody
 	// ColdStartMargin: extra startup grace when launching against a cold
 	// endpoint (warm == false); zero when already warm or not applicable.
 	ColdStartMargin time.Duration

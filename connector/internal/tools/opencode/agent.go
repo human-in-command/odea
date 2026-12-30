@@ -343,7 +343,15 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if model != "" && !strings.Contains(model, "/") && provider != "" {
 		model = provider + "/" + model
 	}
-	if isAPIAccountType(l.AccountType) {
+	lease, err := turnspine.LaunchCredential(&a.Core, l)
+	if err != nil {
+		return nil, turnspine.CredentialLaunchError(err)
+	}
+	if l.Access().OdeaManaged() {
+		if _, err := a.leasedKeyVariable(l.Access(), a.turnEnv(a.confEnv(), l.Role)); err != nil {
+			return nil, turnspine.CredentialLaunchError(err)
+		}
+	} else if isAPIAccountType(l.AccountType) {
 		apiProvider := provider
 		if apiProvider == "" {
 			apiProvider = turnspine.ModelPrefix(model)
@@ -353,7 +361,12 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		}
 	}
 	if model == "" {
-		if isAPIAccountType(l.AccountType) {
+		if l.Access().OdeaManaged() {
+			model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
+				ToolAccountID: l.ToolAccountID, Provider: provider, AccountKey: l.AccountKey, AccountType: l.AccountType,
+				AccessMode: l.AccessMode, Payer: l.Payer, CredentialCustody: l.CredentialCustody,
+			}))
+		} else if isAPIAccountType(l.AccountType) {
 			model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
 				ToolAccountID: l.ToolAccountID, Provider: provider, AccountKey: l.AccountKey,
 				AccountType: l.AccountType, Payer: apiv3.AllowancePayerPaid,
@@ -396,7 +409,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.Goos)
 	args := append(a.confArgs(), l.Args...)
-	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Modern: a.modernCLI(bin), PaidKey: isAPIAccountType(l.AccountType)}
+	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Modern: a.modernCLI(bin), PaidKey: !l.Access().FreeOnly()}
 	if _, err := OpenCodeCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}
@@ -412,7 +425,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	argv, _ := OpenCodeCommand(a.Goos, bin, turn)
 	argv = a.withServer(argv, turn.Modern)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_OPENCODE_JOB", job})
-	launchEnv, err := a.turnSessionEnv(env, l.Role, c.SpineProvider(), c.SpineAccountKey(), c.SpineAccountType(), sup...)
+	turnspine.KeepCredential(&a.Core, c, lease)
+	launchEnv, err := a.accessEnv(env, l.Role, c.SpineAccess(), lease, sup...)
 	if err != nil {
 		a.Mu.Lock()
 		c.SetSpineTerminated(true)

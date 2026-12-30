@@ -48,7 +48,7 @@ func TestChoiceOfParams(t *testing.T) {
 
 func TestRetryableFirstTurnFailure(t *testing.T) {
 	for _, kind := range []apiv3.TurnFailureKind{
-		apiv3.TurnFailureQuota, apiv3.TurnFailureModelGone, apiv3.TurnFailureNetwork, apiv3.TurnFailureSignIn,
+		apiv3.TurnFailureQuota, apiv3.TurnFailureModelGone, apiv3.TurnFailureNetwork, apiv3.TurnFailureSignIn, apiv3.TurnFailureCredential,
 	} {
 		if !RetryableFirstTurnFailure(kind, ChoiceOdea) {
 			t.Errorf("RetryableFirstTurnFailure(%s, odea) = false, want true", kind)

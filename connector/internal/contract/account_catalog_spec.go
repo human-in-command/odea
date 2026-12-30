@@ -9,6 +9,12 @@ type AccountCatalogSpec struct {
 	AccountType   string
 	AccessMode    apiv3.AccessMode
 	Payer         apiv3.AllowancePayer
+
+	CredentialCustody apiv3.CredentialCustody
+}
+
+func (spec AccountCatalogSpec) OdeaManaged() bool {
+	return spec.CredentialCustody == apiv3.CredentialCustodyOdeaManaged
 }
 
 func (spec AccountCatalogSpec) FreeOnly() bool {

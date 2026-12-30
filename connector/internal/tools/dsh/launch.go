@@ -63,7 +63,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		model = provider + "/" + model
 	}
 	if model != "" {
-		if err := ModelAllowedFor(model, !isAPIAccountType(l.AccountType)); err != nil {
+		if err := ModelAllowedFor(model, l.Access().FreeOnly()); err != nil {
 			return nil, contract.NewRefusal("%v", err)
 		}
 	}
@@ -91,7 +91,13 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	// The guards judge on the environment the turn will really have (the
 	// connector's, plus the machine configuration's `env`, plus the launch's).
-	env, err := a.sessionEnv(env0, l.Role, provider, l.AccountKey, l.AccountType)
+	access := l.Access()
+	access.Provider = provider
+	lease, err := turnspine.LaunchCredential(&a.Core, l)
+	if err != nil {
+		return nil, turnspine.CredentialLaunchError(err)
+	}
+	env, err := a.accessEnv(env0, l.Role, access, lease)
 	if err != nil {
 		return nil, secretRefusal(err)
 	}
@@ -107,7 +113,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if provider != "" && !a.dshReadable(provider, env) {
 		return nil, contract.NewRefusal("no credential readable by dsh for provider %s (the route's environment variable in the launch environment, or a custom route in the headless profile): spawn refused", provider)
 	}
-	patch, err := a.writePatch(job, provider, model, isAPIAccountType(l.AccountType))
+	patch, err := a.writePatch(job, provider, model, !access.FreeOnly())
 	if err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}
@@ -128,7 +134,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	turn.Invite = prompt
 	argv, _ := DshCommand(a.Goos, bin, turn)
-	finalEnv, rerr := a.sessionEnv(env0, l.Role, provider, l.AccountKey, l.AccountType,
+	turnspine.KeepCredential(&a.Core, c, lease)
+	finalEnv, rerr := a.accessEnv(env0, l.Role, access, lease,
 		append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_DSH_JOB", job})...)
 	if rerr != nil {
 		a.abandon(c)

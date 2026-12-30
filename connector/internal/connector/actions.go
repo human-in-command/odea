@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -235,6 +236,9 @@ func (c *Connector) Run(a apiv3.Action) (*ActionResult, error) {
 
 func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	idStr, idNum, hasID, typ, raw := d.fields()
+	if typ == apiv3.ActionAccountCredentialProbe {
+		return c.runCredentialProbe(idNum, raw), nil
+	}
 	// Every action names its tool; the rest is read once the type is known.
 	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](raw)
 	name, _ := rawString(values["tool"])
@@ -380,7 +384,8 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	model := strings.TrimSpace(textOf(p.Model))
 	if errRes := c.validateLaunchModel(idStr, name, contract.AccountCatalogSpec{
 		ToolAccountID: p.ToolAccountID, Provider: provider, AccountKey: accountKey,
-		AccountType: accountType, Payer: launchPayer(accountType),
+		AccountType: accountType, Payer: cmp.Or(p.Payer, launchPayer(accountType)),
+		AccessMode: p.AccessMode, CredentialCustody: p.CredentialCustody,
 	}, model, o); errRes != nil {
 		return errRes, nil
 	}
@@ -395,15 +400,18 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		Repository: strings.TrimSpace(textOf(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
 		Env: env, Args: args, Binary: bin, Model: model,
-		Reasoning:       requestedReasoning(p.Reasoning),
-		Isolation:       requestedIsolation(p.Isolation),
-		PromptCacheTTL:  requestedPromptCacheTTL(p.PromptCacheTTL),
-		Thread:          positiveInt(p.ThreadID),
-		BriefMsg:        positiveInt(p.BriefMessageID),
-		Provider:        provider,
-		AccountKey:      accountKey,
-		AccountType:     accountType,
-		ToolAccountID:   p.ToolAccountID,
+		Reasoning:      requestedReasoning(p.Reasoning),
+		Isolation:      requestedIsolation(p.Isolation),
+		PromptCacheTTL: requestedPromptCacheTTL(p.PromptCacheTTL),
+		Thread:         positiveInt(p.ThreadID),
+		BriefMsg:       positiveInt(p.BriefMessageID),
+		Provider:       provider,
+		AccountKey:     accountKey,
+		AccountType:    accountType,
+		ToolAccountID:  p.ToolAccountID,
+
+		AccessMode: p.AccessMode, Payer: p.Payer, CredentialCustody: p.CredentialCustody,
+
 		ColdStartMargin: c.coldStartMarginFor(accountKey, provider, accountType),
 	}
 	// the action number, which the session carries at its declaration.

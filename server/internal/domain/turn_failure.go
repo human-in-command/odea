@@ -23,6 +23,8 @@ const ModelGoneHint = " The model no longer exists on its provider: relaunch the
 // QuotaHint: appended to the line of a failure whose kind is quota.
 const QuotaHint = " The usage limit is reached: wait for it to reset, or relaunch the session with another agent or model."
 
+const CredentialHint = " Replace the API key of the subscription in Subscriptions, or relaunch the session on another subscription."
+
 func TurnFailureLine(cause, tool, machine string, signIn bool) string {
 	if !signIn {
 		return cause + "."
