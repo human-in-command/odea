@@ -57,8 +57,8 @@ func TestFeedbackRecipientsDeliveryAndPendingCountAgreePG17(t *testing.T) {
 	}
 	named, other, replaced, successor := newSession("fb001"), newSession("fb002"), newSession("fb003"), newSession("fb004")
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, successor_session_id, requested_at, done_at)
-		VALUES ($1, $2, 'done', 'operator', 'owner', $3, $4, $4)
+		INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, handoff_note, successor_session_id, requested_at, done_at)
+		VALUES ($1, $2, 'done', 'operator', 'owner', 'note', $3, $4, $4)
 	`, replaced.ID, agent.ID, successor.ID, now); err != nil {
 		t.Fatalf("insert handoff: %v", err)
 	}
