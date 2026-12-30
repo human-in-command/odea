@@ -54,13 +54,13 @@
     "odea/session.compact.trigger": "adapter claude-code does not implement compacter() : Claude Code only compacts externally in -p/SDK mode, no path for an interactive session",
     "odea/session.effort.set": "adapter claude-code does not implement poser_raisonnement()",
     "odea/host.sessions.list": "sessions registry missing (~/.claude/sessions)",
-    "odea/host.tool.update": "adapter claude-code does not implement mettre_a_jour()"
+    "odea/host.tool.update": "installation method not recognized: update it the way it was installed"
    },
    "missing_kinds": {
     "odea/session.compact.trigger": "unsupported",
     "odea/session.effort.set": "unsupported",
     "odea/host.sessions.list": "unavailable",
-    "odea/host.tool.update": "unsupported"
+    "odea/host.tool.update": "unavailable"
    },
    "repositories": [],
    "permission": "bypassPermissions",
