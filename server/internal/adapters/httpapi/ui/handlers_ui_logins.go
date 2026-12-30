@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // loginItem is one sign-in record in GET /api/v3/ui/logins. display_name,
@@ -46,10 +48,17 @@ func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
+	scope := r.URL.Query().Get("scope")
+	if scope != "" && scope != "mine" {
+		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(http.StatusBadRequest, apiv3.CodeInvalidField,
+			"scope must be \"mine\" when set.", "Send scope=mine, or leave scope out.").
+			WithFields(apiv3.FieldProblem{Name: "scope", Problem: "must be \"mine\""}))
+		return
+	}
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	ownOnly := r.URL.Query().Get("scope") == "mine"
+	ownOnly := scope == "mine"
 	rows, err := h.deps.UI.ListUILogins(r.Context(), actor, ownOnly, limit)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)

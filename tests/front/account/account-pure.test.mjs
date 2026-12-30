@@ -1,18 +1,9 @@
-
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
 
-const chemin = fileURLToPath(new URL(
-  '../../../web/js/account/account-pure.ts', import.meta.url));
-const P = await import(chemin);
+const P = await import('../../../web/js/account/account-pure.ts');
 
-let n = 0; let echecs = 0;
-function cas(nom, f) {
-  n += 1;
-  try { f(); } catch (e) { echecs += 1; console.error(`FAIL: ${nom}\n  ${e.message}`); }
-}
-
-cas('code change: the form says what is missing, and only a complete one can be sent', () => {
+test('code change: the form says what is missing, and only a complete one can be sent', () => {
   const cases = [
     ['', '', '', 'no_current'],
     ['old code 1', '', '', 'no_new'],
@@ -29,7 +20,7 @@ cas('code change: the form says what is missing, and only a complete one can be 
   }
 });
 
-cas('profile: the form says what is missing before anything is sent', () => {
+test('profile: the form says what is missing before anything is sent', () => {
   const initial = { displayName: 'Alice', email: 'alice@odea.example' };
   const form = (over) => ({ displayName: 'Alice', email: 'alice@odea.example', currentCode: '', ...over });
   const cases = [
@@ -51,7 +42,7 @@ cas('profile: the form says what is missing before anything is sent', () => {
   }
 });
 
-cas('profile: only the changed fields are sent, the code only with a new address', () => {
+test('profile: only the changed fields are sent, the code only with a new address', () => {
   const initial = { displayName: 'Alice', email: 'alice@odea.example' };
   assert.deepEqual(P.profileBody(initial, { displayName: ' Carol ', email: 'alice@odea.example', currentCode: 'x' }),
     { display_name: 'Carol' });
@@ -62,7 +53,7 @@ cas('profile: only the changed fields are sent, the code only with a new address
   assert.deepEqual(P.profileBody(initial, { displayName: 'Alice', email: 'alice@odea.example', currentCode: '' }), {});
 });
 
-cas('browsers: current first, a session from before the record is an unknown browser', () => {
+test('browsers: current first, a session from before the record is an unknown browser', () => {
   const lines = P.browserLines([
     { id: 1, browser: '', ip: '', last_used_on: null, current: false },
     { id: 2, browser: 'curl/8.5.0', ip: '203.0.113.7', last_used_on: '2026-12-30', current: true },
@@ -72,6 +63,3 @@ cas('browsers: current first, a session from before the record is an unknown bro
   assert.match(lines[0].detail, /^203\.0\.113\.7 · dernière utilisation .*30\/12$/);
   assert.equal(lines[1].detail, 'dernière utilisation inconnue');
 });
-
-console.log(`${n - echecs}/${n} cases`);
-if (echecs) throw new Error(`${echecs} failure(s)`);
