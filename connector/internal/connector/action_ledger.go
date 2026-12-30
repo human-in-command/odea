@@ -15,7 +15,7 @@ import (
 
 const (
 	intakeClosure    = 90 * time.Second
-	interruptedCause = "the connector stopped before finishing this action; request it again"
+	interruptedCause = "the connector stopped before finishing this action, which may have started: check `odea pulse` before requesting it again"
 )
 
 type ledgerEntry struct {
