@@ -46,7 +46,7 @@
   "connector/internal/update": 309,
   "connector/internal/v3fake": 77,
   "connector/internal/version": 8,
-  "connector/internal/zcodevault": 153,
+  "connector/internal/zcodevault": 32,
   "server/cmd/odea-loadtest": 29,
   "server/cmd/odea-migrate": 137,
   "server/cmd/odea-server": 68,
