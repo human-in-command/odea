@@ -27,6 +27,10 @@ func SessionEndCardOf(request SessionTerminationRequestState, sessionOpen bool, 
 	}
 }
 
+func SessionEndNeedsAttention(state SessionEndCardState) bool {
+	return state == SessionEndCardPending || state == SessionEndCardStalled
+}
+
 func AllSessionEndCardStates() []SessionEndCardState {
 	return []SessionEndCardState{SessionEndCardPending, SessionEndCardEnding, SessionEndCardStalled}
 }

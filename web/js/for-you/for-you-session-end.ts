@@ -1,5 +1,5 @@
 import { ago, api, clear, errorBox, h } from '../core/core.ts';
-import { tp } from '../i18n/i18n-pure.ts';
+import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import {
   sessionEndCanAnswer, sessionEndStatusKey, sessionEndThreadName, sessionEndsSignature,
 } from './for-you-session-end-pure.ts';
@@ -14,7 +14,7 @@ export function sessionEndsBox(list: SessionEnd[], reload: () => void): HTMLElem
     shownSignature = '';
     return null;
   }
-  const signature = sessionEndsSignature(list);
+  const signature = `${currentAppLanguage()}|${sessionEndsSignature(list)}`;
   if (shown && signature === shownSignature) {
     updateActivity(shown, list);
     return shown;

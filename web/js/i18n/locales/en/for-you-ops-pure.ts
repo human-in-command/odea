@@ -184,4 +184,7 @@ export const TEXTS: Record<string, string> = {
   'se.stalled_rejected': 'Not ended: the connector refused the end order. This card stays until the session ends another way.',
   'se.stalled_cancelled': 'Not ended: the end order was cancelled before the connector ran it. This card stays until the session ends another way.',
   'se.stalled_generic': 'Not ended: the connector could not end the session. This card stays until the session ends another way.',
+  'se.title_one': 'One session to end',
+  'se.title_many': '{n} sessions to end',
+  'se.hero': 'A session end needs you or the connector.',
 };

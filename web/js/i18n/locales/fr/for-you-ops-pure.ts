@@ -184,4 +184,7 @@ export const TEXTS: Record<string, string> = {
   'se.stalled_rejected': "Non terminée : le connecteur a refusé l'ordre de fin. La carte reste tant que la session ne se termine pas autrement.",
   'se.stalled_cancelled': "Non terminée : l'ordre de fin a été annulé avant que le connecteur ne l'exécute. La carte reste tant que la session ne se termine pas autrement.",
   'se.stalled_generic': "Non terminée : le connecteur n'a pas pu terminer la session. La carte reste tant que la session ne se termine pas autrement.",
+  'se.title_one': 'Une session à terminer',
+  'se.title_many': '{n} sessions à terminer',
+  'se.hero': 'Une fin de session attend vous ou le connecteur.',
 };

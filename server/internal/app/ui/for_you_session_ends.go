@@ -25,6 +25,9 @@ func (s *Service) ListForYouSessionEnds(ctx context.Context, userID int64) ([]Fo
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 {
+		return []ForYouSessionEnd{}, nil
+	}
 	sessionIDs := make([]int64, 0, len(rows))
 	for _, row := range rows {
 		sessionIDs = append(sessionIDs, row.SessionID)

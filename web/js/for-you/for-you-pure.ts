@@ -321,5 +321,5 @@ export function waitingCounts(d: ForYouData, decisions: number) {
     notAvailable: plainDecks(d).length, np: (d.permissions || []).length, deco, nd: deco.length,
     npa: (d.project_alerts || []).length, npi: (d.pending_agent_invites || []).length,
     ngp: (d.gateway_proposals || []).length, nur: (d.unapproved_repositories || []).length,
-    nlc: (d.launch_consents || []).length };
+    nlc: (d.launch_consents || []).length, nse: (d.session_ends || []).length };
 }

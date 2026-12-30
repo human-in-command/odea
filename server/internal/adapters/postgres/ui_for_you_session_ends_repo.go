@@ -25,6 +25,7 @@ const forYouSessionEndsSQL = `
 		SELECT ac.state
 		FROM actions ac
 		WHERE ac.target_session_id = s.id AND ac.type = $2
+		  AND tr.state = 'approved' AND tr.closed_at IS NOT NULL AND ac.requested_at >= tr.closed_at
 		ORDER BY ac.id DESC
 		LIMIT 1
 	) step ON TRUE

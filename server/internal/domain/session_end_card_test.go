@@ -54,3 +54,16 @@ func TestSessionEndStepOf(t *testing.T) {
 		}
 	}
 }
+
+func TestSessionEndNeedsAttention(t *testing.T) {
+	cases := map[SessionEndCardState]bool{
+		SessionEndCardPending: true,
+		SessionEndCardStalled: true,
+		SessionEndCardEnding:  false,
+	}
+	for state, want := range cases {
+		if got := SessionEndNeedsAttention(state); got != want {
+			t.Fatalf("SessionEndNeedsAttention(%q) = %v, want %v", state, got, want)
+		}
+	}
+}
