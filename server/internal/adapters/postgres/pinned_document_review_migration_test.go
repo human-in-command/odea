@@ -10,13 +10,13 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-func TestPinnedDocumentReviewMigration000136(t *testing.T) {
+func TestPinnedDocumentReviewMigration000137(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000136_")); err != nil {
-		t.Fatalf("migrate pre-000136: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000137_")); err != nil {
+		t.Fatalf("migrate pre-000137: %v", err)
 	}
 
 	var userID, machineID, agentID, threadID int64
@@ -61,7 +61,7 @@ func TestPinnedDocumentReviewMigration000136(t *testing.T) {
 	unpinned := newDeck("Unpinned", nil, &editedLater)
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000136: %v", err)
+		t.Fatalf("migrate 000137: %v", err)
 	}
 
 	reviewedAt := func(deckID int64) *time.Time {
@@ -85,12 +85,12 @@ func TestPinnedDocumentReviewMigration000136(t *testing.T) {
 	if err := postgres.NewContentRepo(pool).SetDeckReviewedForThread(ctx, empty, threadID, confirmedAt); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000136_pinned_document_review.sql")
+	body, err := fs.ReadFile(migrations.FS, "000137_pinned_document_review.sql")
 	if err != nil {
-		t.Fatalf("read 000136: %v", err)
+		t.Fatalf("read 000137: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000136: %v", err)
+		t.Fatalf("re-run 000137: %v", err)
 	}
 
 	docs, err := postgres.NewMessagingRepo(pool).ListPinnedDocFreshness(ctx, threadID)
