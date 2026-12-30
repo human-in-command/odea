@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -44,7 +45,7 @@ func (g *Operations) launchOffers(a A, body *launchRequestBody, brief bool) (Out
 		}
 	}
 	if body.ApprovedBy != 0 {
-		params = append(params, Param{"approved_by", body.ApprovedBy})
+		params = append(params, Param{"approved_by", strconv.FormatInt(body.ApprovedBy, 10)})
 	}
 	resp, raw, err := answeredRuntime[apiv3.LaunchOffersResponse](g, "GET", "/api/v3/sessions/spawn/offers"+Q(params...), nil)
 	if err != nil {
@@ -195,7 +196,7 @@ func spawnAgain(a A, brief bool) string {
 			parts = append(parts, o.flag)
 		}
 	}
-	if docs, err := parseDocIDList(a.Any("doc")); err == nil {
+	if docs, err := parseDocIDList(a.List("doc")); err == nil {
 		for _, id := range docs {
 			add("--doc", fmt.Sprint(id))
 		}

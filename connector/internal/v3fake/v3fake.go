@@ -281,10 +281,14 @@ func answer(t testing.TB, method, path string, reply any, err error) (any, error
 }
 
 // Deposit wraps a fake of a binary POST `(path, bytes)`.
-func Deposit(t testing.TB, fake func(path string, bytesList []byte) (any, error)) func(path string, bytesList []byte) (any, error) {
-	return func(path string, bytesList []byte) (any, error) {
+func Deposit(test testing.TB, fake func(path string, bytesList []byte) (any, error)) func(path string, bytesList []byte) (json.RawMessage, error) {
+	return func(path string, bytesList []byte) (json.RawMessage, error) {
 		reply, err := fake(path, bytesList)
-		return answer(t, "POST", path, reply, err)
+		received, err := answer(test, "POST", path, reply, err)
+		if err != nil || received == nil {
+			return nil, err
+		}
+		return json.Marshal(received)
 	}
 }
 

@@ -4,7 +4,6 @@ package operations
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -19,66 +18,7 @@ func isPositiveInt(v string) bool {
 	return err == nil && n >= 0
 }
 
-func stringSliceArg(raw any) []string {
-	switch xs := raw.(type) {
-	case nil:
-		return nil
-	case []string:
-		out := make([]string, len(xs))
-		copy(out, xs)
-		return out
-	case []any:
-		out := make([]string, 0, len(xs))
-		for _, x := range xs {
-			out = append(out, argString(x))
-		}
-		return out
-	default:
-		return nil
-	}
-}
-
-func argString(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return "None"
-	case string:
-		return x
-	case bool:
-		if x {
-			return "True"
-		}
-		return "False"
-	case int:
-		return strconv.Itoa(x)
-	case int64:
-		return strconv.FormatInt(x, 10)
-	case json.Number:
-		return string(x)
-	default:
-		return fmt.Sprint(x)
-	}
-}
-
-func int64Arg(v any) (int64, bool) {
-	switch x := v.(type) {
-	case int64:
-		return x, true
-	case int:
-		return int64(x), true
-	case json.Number:
-		raw := string(x)
-		if strings.ContainsAny(raw, ".eE") {
-			return 0, false
-		}
-		n, err := strconv.ParseInt(raw, 10, 64)
-		return n, err == nil
-	default:
-		return 0, false
-	}
-}
-
-func stringArgs(a A) []string { return stringSliceArg(a.Any("args")) }
+func stringArgs(a A) []string { return argStringList(a, "args") }
 
 func (g *Operations) getTyped(path string, dst any) (json.RawMessage, error) {
 	return g.sendTyped("GET", path, nil, dst)

@@ -33,18 +33,6 @@ func TestStrictIntegersRejectBoolStringAndFloat(t *testing.T) {
 	if !item.DecisionsTotal.Set || item.DecisionsTotal.Val != 0 {
 		t.Fatalf("zero integer should be Set=true Val=0, got %+v", item.DecisionsTotal)
 	}
-	if _, ok := strictArgInt64(true); ok {
-		t.Fatal("strictArgInt64 must reject bool")
-	}
-	if _, ok := strictArgInt64("42"); ok {
-		t.Fatal("strictArgInt64 must reject string")
-	}
-	if _, ok := strictArgInt64(12.5); ok {
-		t.Fatal("strictArgInt64 must reject non-integer float")
-	}
-	if n, ok := strictArgInt64(int64(7)); !ok || n != 7 {
-		t.Fatalf("strictArgInt64(7) = %d, %v", n, ok)
-	}
 }
 
 func TestTolerantDecodeReadAndListsSkipBadSiblingsAndNestedObjects(t *testing.T) {

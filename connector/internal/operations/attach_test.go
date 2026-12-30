@@ -1,10 +1,12 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"odea/connector/internal/v3fake"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -213,4 +215,17 @@ func TestAttachUnavailable(t *testing.T) {
 	if !errors.As(err, &eg) {
 		t.Errorf("%v", err)
 	}
+}
+
+func int64Arg(value any) (int64, bool) {
+	switch number := value.(type) {
+	case int64:
+		return number, true
+	case int:
+		return int64(number), true
+	case json.Number:
+		parsed, err := strconv.ParseInt(string(number), 10, 64)
+		return parsed, err == nil
+	}
+	return 0, false
 }

@@ -181,7 +181,7 @@ func (g *Operations) launch(a A, text *string) (Output, error) {
 }
 
 func applyLaunchDocsAndSchema(body *launchRequestBody, a A, fresh bool) (string, bool, error) {
-	docIDs, err := parseDocIDList(a.Any("doc"))
+	docIDs, err := parseDocIDList(a.List("doc"))
 	if err != nil {
 		return "", false, err
 	}
@@ -288,8 +288,8 @@ func resolveSpawnTool(requested string, r *apiv3.LaunchResult, actTool string, p
 		return actTool
 	case rawStringField(params, "tool") != "":
 		return rawStringField(params, "tool")
-	case rawStringField(rawBytesOf(raw), "action", "parametres", "outil") != "":
-		return rawStringField(rawBytesOf(raw), "action", "parametres", "outil")
+	case rawStringField(bytes.TrimSpace(raw), "action", "parametres", "outil") != "":
+		return rawStringField(bytes.TrimSpace(raw), "action", "parametres", "outil")
 	default:
 		return "auto"
 	}
@@ -328,7 +328,7 @@ func spawnActionMeta(r *apiv3.LaunchResult, raw json.RawMessage) (threadID, brie
 		briefMsgID = strconv.FormatInt(*r.BriefMessageID, 10)
 	}
 	actTool = r.Tool
-	if rawAct, ok := rawObjectField(rawBytesOf(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+	if rawAct, ok := rawObjectField(bytes.TrimSpace(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
 		if r.Action.ThreadID != nil {
 			threadID = strconv.FormatInt(*r.Action.ThreadID, 10)
 		}
@@ -346,7 +346,7 @@ func spawnAttachedDocCount(r *apiv3.LaunchResult, raw json.RawMessage) int {
 	if len(r.AttachedDocs) > 0 {
 		return len(r.AttachedDocs)
 	}
-	if rawDocs, ok := rawObjectField(rawBytesOf(raw), "attached_docs"); ok {
+	if rawDocs, ok := rawObjectField(bytes.TrimSpace(raw), "attached_docs"); ok {
 		return rawNonNullCount(rawDocs)
 	}
 	return 0
@@ -399,7 +399,7 @@ func formatSpawnOutput(a A, r *apiv3.LaunchResult, raw json.RawMessage, fresh, h
 
 func launchIDAndState(r *apiv3.LaunchResult, raw json.RawMessage) (string, string) {
 	var idStr, state string
-	if rawAct, ok := rawObjectField(rawBytesOf(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+	if rawAct, ok := rawObjectField(bytes.TrimSpace(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
 		if r.Action.ID != 0 {
 			idStr = strconv.FormatInt(r.Action.ID, 10)
 		} else if id, ok := rawIntField(rawAct, "id"); ok {
@@ -409,7 +409,7 @@ func launchIDAndState(r *apiv3.LaunchResult, raw json.RawMessage) (string, strin
 	} else {
 		if r.ID != 0 {
 			idStr = strconv.FormatInt(r.ID, 10)
-		} else if id, ok := rawIntField(rawBytesOf(raw), "id"); ok {
+		} else if id, ok := rawIntField(bytes.TrimSpace(raw), "id"); ok {
 			idStr = strconv.FormatInt(id, 10)
 		}
 		state = string(r.State)
@@ -425,7 +425,7 @@ func launchIDAndState(r *apiv3.LaunchResult, raw json.RawMessage) (string, strin
 
 func terminateIDAndState(act apiv3.Action, raw json.RawMessage) (string, string) {
 	var idStr, state string
-	if rawAct, ok := rawObjectField(rawBytesOf(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
+	if rawAct, ok := rawObjectField(bytes.TrimSpace(raw), "action"); ok && len(rawAct) > 0 && rawAct[0] == '{' {
 		if act.ID != 0 {
 			idStr = strconv.FormatInt(act.ID, 10)
 		} else if id, ok := rawIntField(rawAct, "id"); ok {
@@ -433,10 +433,10 @@ func terminateIDAndState(act apiv3.Action, raw json.RawMessage) (string, string)
 		}
 		state = string(act.State)
 	} else {
-		if id, ok := rawIntField(rawBytesOf(raw), "id"); ok {
+		if id, ok := rawIntField(bytes.TrimSpace(raw), "id"); ok {
 			idStr = strconv.FormatInt(id, 10)
 		}
-		state = rawStringField(rawBytesOf(raw), "state")
+		state = rawStringField(bytes.TrimSpace(raw), "state")
 	}
 	if idStr == "" {
 		idStr = "?"

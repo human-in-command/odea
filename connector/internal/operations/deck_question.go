@@ -11,7 +11,7 @@ import (
 
 // questionArg reads --question: one line, nil when the call does not give one.
 func questionArg(a A) (*string, error) {
-	if a.Any("question") == nil {
+	if !a.Has("question") {
 		return nil, nil
 	}
 	q := strings.TrimSpace(a.String("question"))
@@ -29,7 +29,7 @@ func questionArg(a A) (*string, error) {
 // editedQuestionArg is --question on doc edit, where an empty value removes the
 // deck's question: it is returned as "".
 func editedQuestionArg(a A) (*string, error) {
-	if a.Any("question") != nil && strings.TrimSpace(a.String("question")) == "" {
+	if a.Has("question") && strings.TrimSpace(a.String("question")) == "" {
 		return new(string), nil
 	}
 	return questionArg(a)
@@ -69,11 +69,11 @@ func checkQuestionEdit(req *docEditRequest) error {
 // checkDocQuestionOptions refuses --question and --recommend on an action that
 // would ignore them: the options are shared by the whole command.
 func checkDocQuestionOptions(act string, a A) error {
-	if a.Any("question") != nil && act != "new" && act != "edit" {
+	if a.Has("question") && act != "new" && act != "edit" {
 		return usage("--question goes with doc new, or with doc edit <thread> <deck>",
 			"odea doc edit <thread> <deck> --question \"…\"")
 	}
-	if a.Any("recommend") != nil && act != "new" && act != "add" && act != "edit" {
+	if a.Has("recommend") && act != "new" && act != "add" && act != "edit" {
 		return usage("--recommend goes with doc new, doc add or doc edit: on the choices of a panel",
 			"odea doc add <thread> <deck> --choices \"A|B\" --recommend 1")
 	}

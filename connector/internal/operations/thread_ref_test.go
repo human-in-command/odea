@@ -15,7 +15,7 @@ func TestThreadRefLeadsWithTheSubject(t *testing.T) {
 }
 
 func TestThreadRefFallsBackToTheCode(t *testing.T) {
-	for _, subject := range []any{nil, "", "   "} {
+	for _, subject := range []string{"", "   "} {
 		if got, want := threadRef("77", subject), "77"; got != want {
 			t.Errorf("threadRef(%#v) = %q, want %q", subject, got, want)
 		}

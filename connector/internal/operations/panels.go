@@ -4,6 +4,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -40,7 +41,7 @@ func (p panelDeposit) contents() int {
 // panelChoices reads --choices: given tells whether the option is there, and a
 // nil list then means that the panel has no choice ("none").
 func panelChoices(a A) (choices []docChoice, given bool, err error) {
-	if a.Any("choices") == nil {
+	if !a.Has("choices") {
 		return nil, false, nil
 	}
 	raw := strings.TrimSpace(a.String("choices"))
@@ -59,7 +60,7 @@ func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 	if text != nil && strings.TrimSpace(*text) != "" {
 		p.text = *text
 	}
-	files := len(stringSliceArg(a.Any("file")))
+	files := len(argStringList(a, "file"))
 	title := OneLine(a.String("title"), 200)
 	each := a.Bool("each")
 	p.each = each
@@ -68,7 +69,7 @@ func readPanelDeposit(a A, text *string, again string) (panelDeposit, error) {
 		return panelDeposit{}, err
 	}
 	p.choices = choices
-	p.recommend = strictArgInt64Ptr(a.Any("recommend"))
+	p.recommend = argInt64Ptr(a, "recommend")
 	if err := checkRecommend(p.recommend, choices, again); err != nil {
 		return panelDeposit{}, err
 	}
@@ -122,7 +123,7 @@ type depositedPanels struct {
 	labels []string // "1700.4", "1700.5 (b.png)", in order
 	lastID string   // the last block written, section excepted
 	round  int64
-	raw    any
+	raw    json.RawMessage
 	// warnings the last answer that carried them gave; nil when none did
 	warnings []apiv3.DeckWarning
 }
@@ -187,39 +188,45 @@ func (g *Operations) depositPanels(thread, docID string, p panelDeposit) (deposi
 		d.labels = append(d.labels, remember(&blk, p.text))
 		opening = d.lastID
 	}
-	var choices any
+	choices := ""
 	if p.choices != nil {
 		choices = marshalChoicesWire(p.choices)
 	}
 	var withChoices []apiv3.BlockResponse // the file blocks that open a panel with choices
 	for i, f := range p.files {
-		var caption, beside, panel any
-		// --each: the first file opens the row
-		if p.beside && (i > 0 || !p.each || len(p.files) == 1) {
-			beside = "true"
-		}
+		params := []Param{{"name", f.name}}
 		if f.caption != "" {
-			caption = f.caption
+			params = append(params, Param{"caption", f.caption})
 		}
 		fileChoices := choices
+		// --each: the first file opens the row
+		beside := p.beside && (i > 0 || !p.each || len(p.files) == 1)
 		if opening != "" {
-			panel, fileChoices, beside = opening, nil, nil
+			fileChoices, beside = "", false
 		}
-		raw, err := g.depositFile(base+"/files"+
-			Q(Param{"name", f.name}, Param{"caption", caption}, Param{"choices", fileChoices}, Param{"beside", beside}, Param{"panel", panel}), f.data)
+		if fileChoices != "" {
+			params = append(params, Param{"choices", fileChoices})
+		}
+		if beside {
+			params = append(params, Param{"beside", "true"})
+		}
+		if opening != "" {
+			params = append(params, Param{"panel", opening})
+		}
+		raw, err := g.depositFile(base+"/files"+Q(params...), f.data)
 		if err != nil {
 			return d, err
 		}
 		d.raw = raw
 		var o apiv3.DeckFileResponse
-		if err := decodeContentValue(rawBytesOf(raw), &o); err != nil {
+		if err := decodeContentValue(raw, &o); err != nil {
 			continue
 		}
 		note(o.Round)
 		d.setWarnings(o.Warnings)
 		if o.Block.ID > 0 {
 			d.labels = append(d.labels, remember(&o.Block, "")+" ("+f.name+")")
-			if fileChoices != nil {
+			if fileChoices != "" {
 				withChoices = append(withChoices, o.Block)
 			}
 			if !p.each && opening == "" {

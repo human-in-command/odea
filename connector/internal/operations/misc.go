@@ -137,7 +137,7 @@ func (g *Operations) pulse(a A, _ *string) (Output, error) {
 	if a.Has("agent") {
 		params = append(params, Param{"agent", a.String("agent")})
 	}
-	params = append(params, Param{"limit", 200})
+	params = append(params, Param{"limit", "200"})
 	if p := strings.TrimSpace(a.String("project")); p != "" {
 		params = append(params, Param{"project", p})
 	}
@@ -451,7 +451,7 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 	var tail string
 	if a.Has("since") {
 		var r apiv3.BreadcrumbsPageResponse
-		rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.String("since")}, Param{"limit", 50}), &r)
+		rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(Param{"after", a.String("since")}, Param{"limit", "50"}), &r)
 		if err != nil {
 			return Output{}, err
 		}
@@ -470,7 +470,7 @@ func (g *Operations) breadcrumbs(a A, _ *string) (Output, error) {
 			if cursorMark != "" {
 				params = append(params, Param{"after", cursorMark})
 			}
-			params = append(params, Param{"limit", 200})
+			params = append(params, Param{"limit", "200"})
 			rawPage, err := g.getRuntime("/api/v3/breadcrumbs"+Q(params...), &r)
 			if err != nil {
 				return Output{}, err

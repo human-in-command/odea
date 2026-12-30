@@ -57,7 +57,7 @@ func (g *Operations) tzLocation() *time.Location {
 	return Paris
 }
 
-func (g *Operations) hm(iso any) string { return HM(iso, g.tzLocation()) }
+func (g *Operations) hm(iso string) string { return HM(iso, g.tzLocation()) }
 
 func (g *Operations) humanTime(value string) string { return HumanTime(value, g.tzLocation()) }
 

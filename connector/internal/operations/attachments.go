@@ -12,6 +12,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,17 +39,17 @@ var extensions = map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "i
 type Download func(path string) (*api.File, error)
 
 type attachmentOutputRaw struct {
-	Thread     any    `json:"fil"`
-	Attachment any    `json:"piece"`
-	Name       string `json:"nom"`
-	Type       string `json:"type"`
-	Size       int    `json:"taille"`
-	Path       string `json:"chemin"`
+	Thread     grammar.ArgValue `json:"fil"`
+	Attachment grammar.ArgValue `json:"piece"`
+	Name       string           `json:"nom"`
+	Type       string           `json:"type"`
+	Size       int              `json:"taille"`
+	Path       string           `json:"chemin"`
 }
 
 type uploadMessageRaw struct {
-	Upload  any `json:"depot"`
-	Message any `json:"message"`
+	Upload  json.RawMessage `json:"depot"`
+	Message json.RawMessage `json:"message"`
 }
 
 // SafeName: the file name of an attachment — last segment (/ or \), without
@@ -274,8 +275,8 @@ func (g *Operations) attachment(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	raw := attachmentOutputRaw{
-		Thread:     a.Any("thread"),
-		Attachment: a.Any("n"),
+		Thread:     a["thread"],
+		Attachment: a["n"],
 		Name:       name,
 		Type:       f.Type,
 		Size:       len(f.Bytes),
@@ -293,7 +294,7 @@ const RepositoryType = "application/octet-stream"
 
 // Deposit: a binary POST on behalf of the session (injected by Handle);
 // returns Odea's JSON response.
-type Deposit func(path string, bytesList []byte) (any, error)
+type Deposit func(path string, bytesList []byte) (json.RawMessage, error)
 
 // ReadFile: the file to attach, `path` absolute (the command completes
 // it from its current folder). Local refusals, before any send: not found,
@@ -359,23 +360,22 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	if name == "" {
 		name = filepath.Base(path)
 	}
-	var secret any
-	if a.Bool("secret_ok") {
-		secret = "true"
+	params := append([]Param{{"name", name}}, secretParams(a)...)
+	if a.Has("display") {
+		params = append(params, Param{"display", a.String("display")})
 	}
-	r, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(Param{"name", name}, Param{"allow_secret_like", secret},
-		Param{"display", a.Any("display")}), bytesList)
+	r, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(params...), bytesList)
 	if err != nil {
 		return Output{}, err
 	}
 	var o apiv3.AttachmentUploadResponse
-	if err := decodeContentValue(rawBytesOf(r), &o); err != nil {
+	if err := decodeContentValue(r, &o); err != nil {
 		return Output{}, err
 	}
 	p := o.Attachment
 	attID := p.ID
 	if attID == 0 {
-		attID = decodeFieldFromRaw[int64](rawBytesOf(r), "id")
+		attID = decodeFieldFromRaw[int64](r, "id")
 	}
 	var msgID int64
 	var msgDisplay string
@@ -386,7 +386,11 @@ func (g *Operations) joinPath(a A, text *string) (Output, error) {
 	line := "ok attachment #" + strconv.FormatInt(attID, 10) + " · " + p.Name + " · " + readableSize(int(p.Size)) + " · " +
 		p.Type + large(msgDisplay) + " · thread " + thread + " (#" + strconv.FormatInt(msgID, 10) + ")"
 	if text == nil || local.StripPy(*text) == "" {
-		return Output{Text: line, Raw: r}, nil
+		out := Output{Text: line}
+		if r != nil {
+			out.Raw = r
+		}
+		return out, nil
 	}
 	rm, rawM, err := g.post(thread, writeRequest{Content: text}, a.Bool("secret_ok"))
 	raw := uploadMessageRaw{Upload: r, Message: rawM}

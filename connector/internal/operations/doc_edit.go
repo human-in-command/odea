@@ -163,9 +163,9 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 		return nil, err
 	}
 	req.hasText = text != nil && *text != ""
-	req.captions = stringSliceArg(a.Any("caption"))
+	req.captions = argStringList(a, "caption")
 	req.hasCaption = len(req.captions) > 0
-	req.files = stringSliceArg(a.Any("file"))
+	req.files = argStringList(a, "file")
 	req.hasFile = len(req.files) > 0
 	req.choices, req.hasChoices, err = panelChoices(a)
 	if err != nil {
@@ -175,7 +175,7 @@ func parseDocEdit(a A, rest []string, text *string) (*docEditRequest, error) {
 		req.choices = []docChoice{}
 	}
 	req.beside, req.below = a.Bool("beside"), a.Bool("below")
-	req.recommend = strictArgInt64Ptr(a.Any("recommend"))
+	req.recommend = argInt64Ptr(a, "recommend")
 	if req.question, err = editedQuestionArg(a); err != nil {
 		return nil, err
 	}
@@ -227,14 +227,14 @@ func (g *Operations) uploadEditFile(thread, path string) (*int64, error) {
 		return nil, err
 	}
 	var resp apiv3.AttachmentUploadResponse
-	if err := decodeContentValue(rawBytesOf(ur), &resp); err != nil {
+	if err := decodeContentValue(ur, &resp); err != nil {
 		return nil, err
 	}
 	if resp.Attachment.ID > 0 {
 		id := resp.Attachment.ID
 		return &id, nil
 	}
-	if id := decodeFieldFromRaw[int64](rawBytesOf(ur), "id"); id > 0 {
+	if id := decodeFieldFromRaw[int64](ur, "id"); id > 0 {
 		return &id, nil
 	}
 	return nil, nil

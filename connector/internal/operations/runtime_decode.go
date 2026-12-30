@@ -19,24 +19,6 @@ var (
 	metricsStruct  = reflect.TypeOf(apiv3.SessionMetricsMeasured{})
 )
 
-func rawBytesOf(raw any) []byte {
-	if raw == nil {
-		return nil
-	}
-	switch v := raw.(type) {
-	case json.RawMessage:
-		return bytes.TrimSpace(v)
-	case []byte:
-		return bytes.TrimSpace(v)
-	default:
-		data, err := json.Marshal(v)
-		if err != nil {
-			return nil
-		}
-		return bytes.TrimSpace(data)
-	}
-}
-
 // decodeRuntimeJSON decodes a server response into a canonical apiv3 struct.
 // The fast path runs standard json.Unmarshal directly; when an older server
 // returns a wrong-typed or null sibling field, it falls back to sanitizing the

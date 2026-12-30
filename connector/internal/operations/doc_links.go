@@ -1,10 +1,12 @@
 package operations
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
 
+	"odea/connector/internal/grammar"
 	"odea/shared/apiv3"
 )
 
@@ -21,40 +23,21 @@ type docDetachRequest struct {
 	TargetThreadID int64 `json:"target_thread_id"`
 }
 
-func parseDocIDList(raw any) ([]int64, error) {
-	var items []any
-	switch xs := raw.(type) {
-	case nil:
-		return nil, nil
-	case []int64:
-		items = make([]any, len(xs))
-		for i, x := range xs {
-			items[i] = x
-		}
-	case []string:
-		items = make([]any, len(xs))
-		for i, x := range xs {
-			items[i] = x
-		}
-	case []any:
-		items = xs
-	default:
-		return nil, nil
-	}
+func parseDocIDList(items []grammar.ArgValue) ([]int64, error) {
 	if len(items) == 0 {
 		return nil, nil
 	}
 	out := make([]int64, 0, len(items))
-	for _, x := range items {
-		if n, ok := int64Arg(x); ok && n > 0 {
+	for _, item := range items {
+		if n, ok := item.Int64(); ok && n > 0 {
 			out = append(out, n)
 			continue
 		}
-		if n, err := strconv.ParseInt(strings.TrimSpace(argString(x)), 10, 64); err == nil && n > 0 {
+		if n, err := strconv.ParseInt(strings.TrimSpace(item.String()), 10, 64); err == nil && n > 0 {
 			out = append(out, n)
 			continue
 		}
-		return nil, usage("invalid document number "+argString(x), "pass positive integer IDs with --doc <id>")
+		return nil, usage("invalid document number "+item.String(), "pass positive integer IDs with --doc <id>")
 	}
 	return out, nil
 }
@@ -132,7 +115,7 @@ func (g *Operations) docAttach(a A, rest []string) (Output, error) {
 
 func (g *Operations) docDetach(_ A, rest []string) (Output, error) {
 	var pathThread, docID, targetThread string
-	var body any
+	var body *docDetachRequest
 	switch len(rest) {
 	case 2:
 		if !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
@@ -147,13 +130,20 @@ func (g *Operations) docDetach(_ A, rest []string) (Output, error) {
 		}
 		pathThread, docID, targetThread = rest[0], rest[1], rest[2]
 		tid, _ := strconv.ParseInt(targetThread, 10, 64)
-		body = docDetachRequest{TargetThreadID: tid}
+		body = &docDetachRequest{TargetThreadID: tid}
 	default:
 		return Output{}, usage("doc detach requires <thread> <doc>",
 			"odea doc detach <thread> <doc>")
 	}
 	var r apiv3.DeckDetachResponse
-	raw, err := g.sendTyped("POST", "/api/v3/threads/"+pathThread+"/decks/"+docID+"/detach", body, &r)
+	var raw json.RawMessage
+	var err error
+	path := "/api/v3/threads/" + pathThread + "/decks/" + docID + "/detach"
+	if body == nil {
+		raw, err = g.sendTyped("POST", path, nil, &r)
+	} else {
+		raw, err = g.sendTyped("POST", path, body, &r)
+	}
 	if err != nil {
 		return Output{}, err
 	}

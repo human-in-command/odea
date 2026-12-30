@@ -51,11 +51,11 @@ type createDeckRequest struct {
 }
 
 func preReadDocFiles(a A) ([]preReadFile, error) {
-	files := stringSliceArg(a.Any("file"))
+	files := argStringList(a, "file")
 	if len(files) == 0 {
 		return nil, nil
 	}
-	captions := stringSliceArg(a.Any("caption"))
+	captions := argStringList(a, "caption")
 	out := make([]preReadFile, 0, len(files))
 	for i, path := range files {
 		data, err := ReadFile(path, apiv3.AttachmentMaxBytes)
@@ -171,5 +171,9 @@ func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 		line += fmt.Sprintf(" · round %d", added.round)
 	}
 	line += " · thread " + thread
-	return Output{Text: g.seenWith(line, thread, docID, false, added.warnings), Raw: added.raw}, nil
+	out := Output{Text: g.seenWith(line, thread, docID, false, added.warnings)}
+	if added.raw != nil {
+		out.Raw = added.raw
+	}
+	return out, nil
 }

@@ -176,32 +176,6 @@ func isFalsyJSON(b []byte) bool {
 		bytes.Equal(b, []byte("[]"))
 }
 
-// strictArgInt64 extracts a strict integer from a validated command argument,
-// refusing booleans and strings.
-func strictArgInt64(v any) (int64, bool) {
-	switch x := v.(type) {
-	case int64:
-		return x, true
-	case int:
-		return int64(x), true
-	case json.Number:
-		n, err := strconv.ParseInt(string(x), 10, 64)
-		return n, err == nil
-	case float64:
-		if float64(int64(x)) == x {
-			return int64(x), true
-		}
-	}
-	return 0, false
-}
-
-func strictArgInt64Ptr(v any) *int64 {
-	if n, ok := strictArgInt64(v); ok {
-		return &n
-	}
-	return nil
-}
-
 func argInt64Ptr(a A, key string) *int64 {
 	if n, ok := a.Int64(key); ok {
 		return &n
@@ -221,25 +195,6 @@ func argStringList(a A, key string) []string {
 		}
 	}
 	return out
-}
-
-func scalarString(v any) (string, bool) {
-	switch x := v.(type) {
-	case string:
-		return x, true
-	case int64:
-		return strconv.FormatInt(x, 10), true
-	case int:
-		return strconv.Itoa(x), true
-	case json.Number:
-		return string(x), true
-	case bool:
-		if x {
-			return "True", true
-		}
-		return "False", true
-	}
-	return "", false
 }
 
 func encodeJSONIndent(v any) string {

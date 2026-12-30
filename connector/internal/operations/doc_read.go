@@ -52,7 +52,7 @@ func deckBlocks(d *apiv3.DeckResponse) []apiv3.BlockResponse {
 
 func (g *Operations) docList(thread string) (Output, error) {
 	var r apiv3.DeckListResponse
-	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}), &r)
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", "200"}), &r)
 	if err != nil {
 		return Output{}, err
 	}

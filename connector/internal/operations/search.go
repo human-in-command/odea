@@ -23,7 +23,7 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 		params = append(params, Param{"in", in})
 	}
 	if n, ok := a.Int64("thread"); ok {
-		params = append(params, Param{"thread", n})
+		params = append(params, Param{"thread", strconv.FormatInt(n, 10)})
 	}
 	if p := a.String("project"); p != "" {
 		params = append(params, Param{"project", p})
@@ -32,7 +32,7 @@ func (g *Operations) search(a A, _ *string) (Output, error) {
 		params = append(params, Param{"before", c})
 	}
 	if n, ok := a.Int64("count"); ok {
-		params = append(params, Param{"limit", n})
+		params = append(params, Param{"limit", strconv.FormatInt(n, 10)})
 	}
 	r, raw, err := answered[apiv3.MemorySearchResponse](g, "GET", apiv3.MemorySearchPath+Q(params...), nil)
 	if err != nil {

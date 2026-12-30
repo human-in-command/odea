@@ -60,12 +60,12 @@ func (g *Operations) write(a A, text *string) (Output, error) {
 				return Output{}, err
 			}
 			var uo apiv3.AttachmentUploadResponse
-			if err := decodeContentValue(rawBytesOf(ur), &uo); err != nil {
+			if err := decodeContentValue(ur, &uo); err != nil {
 				return Output{}, err
 			}
 			attID := uo.Attachment.ID
 			if attID == 0 {
-				attID = decodeFieldFromRaw[int64](rawBytesOf(ur), "id")
+				attID = decodeFieldFromRaw[int64](ur, "id")
 			}
 			if attID > 0 {
 				if rawID, err := json.Marshal(attID); err == nil {

@@ -143,7 +143,7 @@ func decodeContentValue(r json.RawMessage, dst any) error {
 	if r == nil {
 		return nil
 	}
-	b := rawBytesOf(r)
+	b := bytes.TrimSpace(r)
 	if len(b) == 0 || bytes.Equal(b, []byte("null")) || bytes.Equal(b, []byte("false")) ||
 		bytes.Equal(b, []byte("0")) || bytes.Equal(b, []byte(`""`)) || bytes.Equal(b, []byte("[]")) {
 		return nil
@@ -291,7 +291,7 @@ func decodeContentSlice(trimmed []byte, rv reflect.Value) {
 
 func decodeFieldFromRaw[T any](raw json.RawMessage, key string) T {
 	var zero T
-	b := rawBytesOf(raw)
+	b := bytes.TrimSpace(raw)
 	if len(b) == 0 || b[0] != '{' {
 		return zero
 	}

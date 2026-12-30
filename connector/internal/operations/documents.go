@@ -35,7 +35,7 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	var r apiv3.DocumentListResponse
-	raw, err := g.getTyped("/api/v3/threads/"+a.String("thread")+"/documents"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
+	raw, err := g.getTyped("/api/v3/threads/"+a.String("thread")+"/documents"+Q(append([]Param{{"limit", "200"}}, zeroArchives(a)...)...), &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -66,7 +66,7 @@ func (g *Operations) documents(a A, _ *string) (Output, error) {
 
 func (g *Operations) resolveLegacyDocumentDeck(thread, legacyDocID string) (string, error) {
 	var r apiv3.DeckListResponse
-	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}), &r); err != nil {
+	if _, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", "200"}), &r); err != nil {
 		return "", err
 	}
 	for i := range r.Items {
@@ -101,16 +101,12 @@ func (g *Operations) document(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) deposit(a A, text *string) (Output, error) {
-	if a.Any("replaces") != nil {
+	if a.Has("replaces") {
 		return g.replace(a, text)
 	}
-	if a.Any("title") == nil {
+	if !a.Has("title") {
 		return Output{}, usage("--title is missing",
 			"odea deposit: --title is required for a new document; --replaces <d> deposits a new version without a title")
-	}
-	var p any
-	if a.Bool("secret_ok") {
-		p = "true"
 	}
 	dest, err := askedAudience(a, "odea deposit")
 	if err != nil {
@@ -120,18 +116,16 @@ func (g *Operations) deposit(a A, text *string) (Output, error) {
 		Title:   a.String("title"),
 		Content: text,
 	}
-	if a.Any("display") != nil {
+	if a.Has("display") {
 		d := a.String("display")
 		body.Display = &d
 	}
-	if ds, ok := dest.(string); ok {
-		body.Audience = ds
-	}
+	body.Audience = dest
 	if a.Bool("pin") {
 		body.Pinned = true
 	}
 	var r apiv3.DocumentResponse
-	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/documents"+Q(Param{"allow_secret_like", p}), body, &r)
+	raw, err := g.sendTyped("POST", "/api/v3/threads/"+a.String("thread")+"/documents"+secretOk(a), body, &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -148,14 +142,14 @@ func (g *Operations) replace(a A, text *string) (Output, error) {
 	for _, o := range []struct{ name, flag string }{
 		{"note", "--note"}, {"for_human", "--for-human"}, {"display", "--display"},
 	} {
-		if a.Bool(o.name) || (o.name == "display" && a.Any("display") != nil) {
+		if a.Bool(o.name) || (o.name == "display" && a.Has("display")) {
 			return Output{}, usage(o.flag+" cannot be used with --replaces",
 				"odea deposit --replaces: a version keeps the document's audience and display; "+
 					o.flag+" is set when depositing a new document")
 		}
 	}
 	body := documentReplaceRequest{Content: text}
-	if a.Any("title") != nil {
+	if a.Has("title") {
 		t := a.String("title")
 		body.Title = &t
 	}
@@ -209,7 +203,7 @@ func large(v string) string {
 
 // display: the agent's default, read (without a value) or set.
 func (g *Operations) display(a A, _ *string) (Output, error) {
-	if a.Any("value") == nil {
+	if !a.Has("value") {
 		var r apiv3.DisplayPreferenceResponse
 		raw, err := g.getTyped("/api/v3/me/display", &r)
 		if err != nil {
@@ -243,9 +237,9 @@ func pinMarkText(archivedAt, pinnedAt string) string {
 
 // zeroArchives: `?archived=0` when --no-archived is set, nothing
 // otherwise.
-func zeroArchives(a A) any {
+func zeroArchives(a A) []Param {
 	if a.Bool("no_archived") {
-		return "0"
+		return []Param{{"archived", "0"}}
 	}
 	return nil
 }

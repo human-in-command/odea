@@ -57,7 +57,7 @@ func (g *Operations) open(a A, text *string) (Output, error) {
 		acc := a.String("access")
 		body.Access = &acc
 	}
-	docIDs, err := parseDocIDList(a.Any("doc"))
+	docIDs, err := parseDocIDList(a.List("doc"))
 	if err != nil {
 		return Output{}, err
 	}
@@ -142,7 +142,7 @@ func decodeInviteOutcome(addedResp apiv3.InviteAddedResponse, raw json.RawMessag
 	}
 	_, out.addedSet = msgRawBool(raw, "added")
 	hasParticipant := false
-	if got := Who(addedResp.Participant); got != "?" && got != "Odea" {
+	if got := formatParticipant(addedResp.Participant); got != "?" && got != "Odea" {
 		out.name = got
 		hasParticipant = true
 	}
@@ -459,7 +459,7 @@ func (g *Operations) goal(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) decisions(a A, _ *string) (Output, error) {
-	r, raw, err := answered[apiv3.ThreadDecisionListResponse](g, "GET", "/api/v3/threads/"+a.String("thread")+"/decisions"+Q(Param{"limit", 200}), nil)
+	r, raw, err := answered[apiv3.ThreadDecisionListResponse](g, "GET", "/api/v3/threads/"+a.String("thread")+"/decisions"+Q(Param{"limit", "200"}), nil)
 	if err != nil {
 		return Output{}, err
 	}

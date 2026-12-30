@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strconv"
@@ -60,7 +61,7 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 	if action == "propose" {
 		return g.blockPropose(a, text)
 	}
-	ver, hasVer := int64Arg(a.Any("version"))
+	ver, hasVer := a.Int64("version")
 	if !hasVer {
 		return Output{}, usage(action+" requires the read version (--version)",
 			"odea block read "+thread+" "+n+" gives the current version; if someone writes in the meantime, Odea refuses (stale_version): re-read, carry over, resend")
@@ -88,7 +89,7 @@ func (g *Operations) block(a A, text *string) (Output, error) {
 		body = editBody
 		path += secretOk(a)
 	case "move":
-		after, ok := int64Arg(a.Any("after"))
+		after, ok := a.Int64("after")
 		if !ok {
 			return Output{}, usage("move requires a target: --after <block>, or --after 0 for the top",
 				"odea block move "+thread+" "+n+" --after 409 --version 3")
@@ -130,7 +131,7 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 		return Output{}, err
 	}
 	if a.String("file") != "" && !section {
-		if hasText || a.Any("attachment") != nil {
+		if hasText || a.Has("attachment") {
 			return Output{}, usage("add takes a single content: --file, --attachment, --section or text (standard input)",
 				"odea block add "+thread+" "+doc+" --file screenshot.png --caption \"…\"; text goes in its own block")
 		}
@@ -149,7 +150,7 @@ func (g *Operations) blockAdd(a A, text *string) (Output, error) {
 	if a.Bool("beside") {
 		body.Beside = true
 	}
-	if after, ok := int64Arg(a.Any("after")); ok {
+	if after, ok := a.Int64("after"); ok {
 		body.After = &after
 	}
 	// add anyway to an already decided review deck.
@@ -193,7 +194,7 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 	hasText := text != nil && *text != ""
 	switch {
 	case section:
-		if a.String("file") != "" && a.Any("attachment") != nil {
+		if a.String("file") != "" && a.Has("attachment") {
 			return nil, nil, usage("a section carries a single attachment: --file <path> (attached to the thread) or --attachment <n> (already attached), not both",
 				"odea block add "+thread+" "+doc+" --section \"Context\" --file before.png")
 		}
@@ -209,19 +210,19 @@ func (g *Operations) blockAddBody(a A, thread, doc string, text *string, section
 			out, err := g.fileSection(a, thread, doc, body)
 			return nil, &out, err
 		}
-		if attID, ok := int64Arg(a.Any("attachment")); ok {
+		if attID, ok := a.Int64("attachment"); ok {
 			body.Attachment = &attID
 		}
-		if a.Any("caption") != nil {
+		if a.Has("caption") {
 			c := a.String("caption")
 			body.Caption = &c
 		}
-	case hasText && a.Any("attachment") == nil:
+	case hasText && !a.Has("attachment"):
 		body = &blockAddRequest{Type: "text", Content: *text}
-	case !hasText && a.Any("attachment") != nil:
-		attID, _ := int64Arg(a.Any("attachment"))
+	case !hasText && a.Has("attachment"):
+		attID, _ := a.Int64("attachment")
 		body = &blockAddRequest{Type: "attachment", Attachment: &attID}
-		if a.Any("caption") != nil {
+		if a.Has("caption") {
 			c := a.String("caption")
 			body.Caption = &c
 		}
@@ -245,17 +246,12 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 	if err != nil {
 		return Output{}, err
 	}
-	var secret any
-	if a.Bool("secret_ok") {
-		secret = "true"
-	}
-	pr, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(Param{"name", filepath.Base(path)},
-		Param{"allow_secret_like", secret}), bytesList)
+	pr, err := g.depositFile("/api/v3/threads/"+thread+"/attachments"+Q(append([]Param{{"name", filepath.Base(path)}}, secretParams(a)...)...), bytesList)
 	if err != nil {
 		return Output{}, err
 	}
 	var po apiv3.AttachmentUploadResponse
-	if err := decodeContentValue(rawBytesOf(pr), &po); err != nil {
+	if err := decodeContentValue(pr, &po); err != nil {
 		return Output{}, err
 	}
 	var attIDStr, attName string
@@ -264,15 +260,15 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		body.Attachment = &id
 		attIDStr = strconv.FormatInt(id, 10)
 		attName = po.Attachment.Name
-	} else if id := decodeFieldFromRaw[int64](rawBytesOf(pr), "id"); id > 0 {
+	} else if id := decodeFieldFromRaw[int64](pr, "id"); id > 0 {
 		body.Attachment = &id
 		attIDStr = strconv.FormatInt(id, 10)
 	}
-	if a.Any("caption") != nil {
+	if a.Has("caption") {
 		c := a.String("caption")
 		body.Caption = &c
 	}
-	if after, ok := int64Arg(a.Any("after")); ok {
+	if after, ok := a.Int64("after"); ok {
 		body.After = &after
 	}
 	if a.Bool("confirm") {
@@ -287,7 +283,7 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 				"; the section was not created:\n" + AgoraRefusal(ra) + Hint(ra, a) +
 				"\n— resume: odea block add " + thread + " " + doc + " --section \"…\" --attachment " + attIDStr,
 				Raw: struct {
-					Piece any `json:"piece"`
+					Piece json.RawMessage `json:"piece"`
 				}{Piece: pr}, Code: grammar.REFUSAL}, nil
 		}
 		return Output{}, err
@@ -315,8 +311,8 @@ func (g *Operations) fileSection(a A, thread, doc string, body *blockAddRequest)
 		strconv.FormatInt(bDocID, 10) + " · position " + strconv.Itoa(bPos) + " · thread " + thread
 	return Output{Text: appendWarnings(text, g.shownLines(thread, strconv.FormatInt(bDocID, 10), r.Warnings, r.HumanSeesChangeNow)),
 		Raw: struct {
-			Piece   any `json:"piece"`
-			Section any `json:"section"`
+			Piece   json.RawMessage `json:"piece"`
+			Section json.RawMessage `json:"section"`
 		}{Piece: pr, Section: rawSection}}, nil
 }
 
@@ -332,27 +328,29 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	var secret, confirm, wireChoices, beside any
-	if a.Bool("beside") {
-		beside = "true"
+	params := []Param{{"name", filepath.Base(path)}}
+	if a.Has("caption") {
+		params = append(params, Param{"caption", a.String("caption")})
+	}
+	if a.Has("after") {
+		params = append(params, Param{"after", a.String("after")})
 	}
 	if choices != nil {
-		wireChoices = marshalChoicesWire(choices)
+		params = append(params, Param{"choices", marshalChoicesWire(choices)})
 	}
-	if a.Bool("secret_ok") {
-		secret = "true"
+	if a.Bool("beside") {
+		params = append(params, Param{"beside", "true"})
 	}
+	params = append(params, secretParams(a)...)
 	if a.Bool("confirm") {
-		confirm = "true"
+		params = append(params, Param{"confirm", "true"})
 	}
-	raw, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+doc+"/files"+Q(Param{"name", filepath.Base(path)},
-		Param{"caption", a.Any("caption")}, Param{"after", a.Any("after")}, Param{"choices", wireChoices}, Param{"beside", beside},
-		Param{"allow_secret_like", secret}, Param{"confirm", confirm}), bytesList)
+	raw, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+doc+"/files"+Q(params...), bytesList)
 	if err != nil {
 		return Output{}, err
 	}
 	var o apiv3.DeckFileResponse
-	if err := decodeContentValue(rawBytesOf(raw), &o); err != nil {
+	if err := decodeContentValue(raw, &o); err != nil {
 		return Output{}, err
 	}
 	var bID, bVer, bDocID, bPos, pID, pName string
@@ -379,7 +377,11 @@ func (g *Operations) blockFile(a A, choices []docChoice) (Output, error) {
 		t += ")"
 	}
 	t = appendWarnings(t, g.shownLines(thread, bDocID, o.Warnings, o.HumanSeesChangeNow))
-	return Output{Text: t, Raw: raw}, nil
+	out := Output{Text: t}
+	if raw != nil {
+		out.Raw = raw
+	}
+	return out, nil
 }
 
 func (g *Operations) blockRemark(a A, text *string) (Output, error) {
@@ -389,10 +391,10 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 			"odea block remark "+thread+" "+n+" <<'EOF' … EOF")
 	}
 	body := blockRemarkRequest{Body: *text}
-	if a.Any("quote") != nil {
+	if a.Has("quote") {
 		body.Anchor = &blockRemarkAnchor{Quote: a.String("quote")}
 	}
-	if rt, ok := int64Arg(a.Any("reply_to")); ok {
+	if rt, ok := a.Int64("reply_to"); ok {
 		body.ReplyRef = &rt
 	}
 	var r apiv3.BlockRemarkCreatedResponse
@@ -406,12 +408,12 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 		remID = strconv.FormatInt(r.Remark.ID, 10)
 	}
 	t := "ok remark #" + remID + " on block #" + strconv.FormatInt(r.BlockID, 10)
-	if a.Any("quote") != nil {
+	if a.Has("quote") {
 		t += " (passage quoted)"
 	}
 	anchorResumed := r.AnchorResumed != nil && *r.AnchorResumed
-	if a.Any("reply_to") != nil && anchorResumed {
-		t += " (reply to #" + argString(a.Any("reply_to")) + ", on its passage)"
+	if a.Has("reply_to") && anchorResumed {
+		t += " (reply to #" + a.String("reply_to") + ", on its passage)"
 	}
 	who := strings.Join(r.Woken, ", ")
 	if who == "" {
@@ -423,8 +425,8 @@ func (g *Operations) blockRemark(a A, text *string) (Output, error) {
 	t += " · thread " + thread
 	// the targeted remark without an anchor, then the server's neutral
 	// reminder.
-	if a.Any("reply_to") != nil && !anchorResumed {
-		t += "\n#" + argString(a.Any("reply_to")) + " does not quote a passage: reply without anchor"
+	if a.Has("reply_to") && !anchorResumed {
+		t += "\n#" + a.String("reply_to") + " does not quote a passage: reply without anchor"
 	}
 	if legacy.reminder != "" {
 		t += "\nreminder: " + legacy.reminder

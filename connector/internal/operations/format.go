@@ -11,7 +11,6 @@ package operations
 import (
 	"fmt"
 	"net/url"
-	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -40,11 +39,7 @@ func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f
 
 // ISODate follows `_dt`: `datetime.fromisoformat` (a final `Z` accepted);
 // without a time zone: UTC.
-func ISODate(v any) (time.Time, bool) {
-	s, ok := v.(string)
-	if !ok {
-		return time.Time{}, false
-	}
+func ISODate(s string) (time.Time, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return time.Time{}, false
@@ -73,7 +68,7 @@ func ISODate(v any) (time.Time, bool) {
 }
 
 // HM formats iso in loc: HH:MM if today in loc, DD/MM HH:MM otherwise.
-func HM(iso any, loc *time.Location) string {
+func HM(iso string, loc *time.Location) string {
 	if loc == nil {
 		loc = Paris
 	}
@@ -91,16 +86,8 @@ func HM(iso any, loc *time.Location) string {
 
 // OneLine follows `une_ligne`: blanks reduced, `n` characters at most (the
 // last one becomes "…").
-func OneLine(text any, n int) string {
-	rawText := ""
-	if text != nil {
-		if s, ok := text.(string); ok {
-			rawText = s
-		} else if scalar, ok := scalarString(text); ok {
-			rawText = scalar
-		}
-	}
-	t := strings.Join(strings.FieldsFunc(rawText, pySpace), " ")
+func OneLine(text string, n int) string {
+	t := strings.Join(strings.FieldsFunc(text, pySpace), " ")
 	r := []rune(t)
 	if len(r) <= n {
 		return t
@@ -170,88 +157,24 @@ func identityNonEmpty(a *apiv3.AgentIdentity) bool {
 		(a.SessionRole != nil && *a.SessionRole != "")
 }
 
-// Who formats an identity as `handle#<code> "<role>"` when a session code is
-// present (or `handle#<code>` without role), and `handle` (or `handle "<role>"`)
-// otherwise.
-func Who(ident any) string {
-	if ident == nil {
+// formatRequestIdentity formats an identity as `handle#<code> "<role>"` when a
+// session code is present (or `handle#<code>` without role), and `handle` (or
+// `handle "<role>"`) otherwise.
+func formatRequestIdentity(w *apiv3.RequestIdentity) string {
+	if w == nil {
 		return "Odea"
 	}
-	switch w := ident.(type) {
-	case apiv3.AgentIdentity:
-		return formatAgentIdentity(&w)
-	case *apiv3.AgentIdentity:
-		return formatAgentIdentity(w)
-	case apiv3.ActorIdentity:
-		var handle, code string
-		if w.Handle != nil {
-			handle = *w.Handle
-		}
-		if w.SessionCode != nil {
-			code = *w.SessionCode
-		}
-		return formatWhoIdentity(handle, w.Name, code, w.SessionRole)
-	case *apiv3.ActorIdentity:
-		if w == nil {
-			return "Odea"
-		}
-		var handle, code string
-		if w.Handle != nil {
-			handle = *w.Handle
-		}
-		if w.SessionCode != nil {
-			code = *w.SessionCode
-		}
-		return formatWhoIdentity(handle, w.Name, code, w.SessionRole)
-	case apiv3.Participant:
-		var handle, code, role string
-		if w.Handle != nil {
-			handle = *w.Handle
-		}
-		if w.SessionCode != nil {
-			code = *w.SessionCode
-		}
-		if w.SessionRole != nil {
-			role = *w.SessionRole
-		}
-		return formatWhoIdentity(handle, w.Name, code, role)
-	case apiv3.RequestIdentity:
-		var code, role string
-		if w.SessionCode != nil {
-			code = *w.SessionCode
-		}
-		if w.SessionRole != nil {
-			role = *w.SessionRole
-		}
-		return formatWhoIdentity(w.Handle, w.Name, code, role)
-	case *apiv3.RequestIdentity:
-		if w == nil {
-			return "Odea"
-		}
-		var code, role string
-		if w.SessionCode != nil {
-			code = *w.SessionCode
-		}
-		if w.SessionRole != nil {
-			role = *w.SessionRole
-		}
-		return formatWhoIdentity(w.Handle, w.Name, code, role)
-	}
-	b := rawBytesOf(ident)
-	if len(b) == 0 || b[0] != '{' {
-		return "Odea"
-	}
-	var w apiv3.AgentIdentity
-	if !decodeMessagingValue(b, reflect.ValueOf(&w).Elem()) {
-		return "Odea"
-	}
-	return formatAgentIdentity(&w)
+	return formatWhoIdentity(w.Handle, w.Name, derefStr(w.SessionCode), derefStr(w.SessionRole))
+}
+
+func formatParticipant(w apiv3.Participant) string {
+	return formatWhoIdentity(derefStr(w.Handle), w.Name, derefStr(w.SessionCode), derefStr(w.SessionRole))
 }
 
 // threadRef names a thread the way a human reads it — `"Release checklist"
 // (#77)` — the code only where a command takes it. The bare code when the
 // response carries no subject: a name is never invented.
-func threadRef(id string, subject any) string {
+func threadRef(id, subject string) string {
 	if subj := OneLine(subject, 100); subj != "" {
 		return "\"" + subj + "\" (#" + id + ")"
 	}
@@ -451,25 +374,15 @@ func (s Output) Output(jsonOut bool) string {
 // Param: a query parameter (in order).
 type Param struct {
 	Key string
-	Val any
+	Val string
 }
 
-// Q follows `_q`: the parameters that are neither None nor False, encoded by
-// `urlencode` (quote_plus of `str(v)`).
+// Q follows `_q`: the query string of the parameters, in order, encoded by
+// `urlencode` (quote_plus).
 func Q(params ...Param) string {
 	var parts []string
 	for _, p := range params {
-		if p.Val == nil {
-			continue
-		}
-		if b, ok := p.Val.(bool); ok && !b {
-			continue
-		}
-		val, ok := scalarString(p.Val)
-		if !ok {
-			val = fmt.Sprint(p.Val)
-		}
-		parts = append(parts, url.QueryEscape(p.Key)+"="+url.QueryEscape(val))
+		parts = append(parts, url.QueryEscape(p.Key)+"="+url.QueryEscape(p.Val))
 	}
 	if len(parts) == 0 {
 		return ""

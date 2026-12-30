@@ -182,7 +182,7 @@ func (sv *Service) Sessions(freshList time.Duration) ([]local.SessionEntry, erro
 	var envelope struct {
 		Sessions []json.RawMessage `json:"sessions"`
 	}
-	_ = decodeRawJSON(rawBytesOf(r), &envelope)
+	_ = decodeRawJSON(bytes.TrimSpace(r), &envelope)
 	readOnes := make([]local.SessionEntry, 0, len(envelope.Sessions))
 	for _, rawItem := range envelope.Sessions {
 		var entry local.SessionEntry
@@ -337,7 +337,7 @@ func (sv *Service) buildOperations(ident *local.Identification, aliasName string
 			}
 			return sv.DepositWithAlias("", path, bytesList, ident.SessionID)
 		}
-		gs.depositFile = func(path string, bytesList []byte) (any, error) {
+		gs.depositFile = func(path string, bytesList []byte) (json.RawMessage, error) {
 			answer, err := deposit(path, bytesList)
 			if err != nil || answer == nil {
 				return nil, err

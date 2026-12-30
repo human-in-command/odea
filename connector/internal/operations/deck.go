@@ -43,10 +43,8 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 	if err != nil {
 		return Output{}, err
 	}
-	if ds, ok := dest.(string); ok {
-		body.Audience = ds
-	}
-	if a.Any("display") != nil {
+	body.Audience = dest
+	if a.Has("display") {
 		d := a.String("display")
 		body.Display = &d
 	}
@@ -55,7 +53,7 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 	}
 	// pre-read the requested files at opening so as to fail before
 	// creating an empty review deck if a path is invalid.
-	files := stringSliceArg(a.Any("file"))
+	files := argStringList(a, "file")
 	type readyAttachment struct {
 		name      string
 		bytesList []byte
@@ -79,13 +77,9 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 		return Output{}, err
 	}
 	docID := strconv.FormatInt(r.ID, 10)
-	var secret any
-	if a.Bool("secret_ok") {
-		secret = "true"
-	}
 	for _, p := range readyOnes {
 		if _, err := g.depositFile("/api/v3/threads/"+thread+"/decks/"+docID+"/files"+
-			Q(Param{"name", p.name}, Param{"allow_secret_like", secret}), p.bytesList); err != nil {
+			Q(append([]Param{{"name", p.name}}, secretParams(a)...)...), p.bytesList); err != nil {
 			return Output{}, err
 		}
 	}
@@ -101,7 +95,7 @@ func (g *Operations) workOpen(a A, thread string) (Output, error) {
 
 func (g *Operations) workList(a A, thread string) (Output, error) {
 	var r apiv3.DeckListResponse
-	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(Param{"limit", 200}, Param{"archived", zeroArchives(a)}), &r)
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks"+Q(append([]Param{{"limit", "200"}}, zeroArchives(a)...)...), &r)
 	if err != nil {
 		return Output{}, err
 	}
@@ -126,16 +120,18 @@ func (g *Operations) workList(a A, thread string) (Output, error) {
 }
 
 func (g *Operations) workRead(a A, thread string) (Output, error) {
-	if a.Any("d") == nil {
+	if !a.Has("d") {
 		return Output{}, usage("read requires the deck number", "odea deck read "+thread+" <n> (list: odea deck list "+thread+")")
 	}
-	var archives any
+	var params []Param
 	if a.Bool("archived") {
-		archives = "true"
+		params = append(params, Param{"archived", "true"})
+	}
+	if a.Has("section") {
+		params = append(params, Param{"section", a.String("section")})
 	}
 	var d apiv3.DeckDetailResponse
-	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+a.String("d")+
-		Q(Param{"archived", archives}, Param{"section", a.Any("section")}), &d)
+	raw, err := g.getTyped("/api/v3/threads/"+thread+"/decks/"+a.String("d")+Q(params...), &d)
 	if err != nil {
 		return Output{}, err
 	}
@@ -199,13 +195,14 @@ func nBlocks(n int) string {
 	return strconv.Itoa(n) + " blocks"
 }
 
-func secretOk(a A) string {
-	var p any
+func secretParams(a A) []Param {
 	if a.Bool("secret_ok") {
-		p = "true"
+		return []Param{{"allow_secret_like", "true"}}
 	}
-	return Q(Param{"allow_secret_like", p})
+	return nil
 }
+
+func secretOk(a A) string { return Q(secretParams(a)...) }
 
 // blockHeader: "── block #412 · v3 · to review · owner · HH:MM", marked if it
 // is archived, with the number of its remarks (read by odea block read).

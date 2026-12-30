@@ -8,32 +8,34 @@ import (
 	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/v3fake"
+	"odea/shared/apiv3"
 )
 
 func TestWhoCanonicalAddress(t *testing.T) {
+	code, architect, worker := "fw2u2", "Architect", "Worker"
 	cases := []struct {
 		name  string
-		ident *pyjson.Object
+		ident *apiv3.RequestIdentity
 		want  string
 	}{
 		{
 			name:  "code and role",
-			ident: pyjson.O("handle", "agent@machine", "session_code", "fw2u2", "session_role", "Architect"),
+			ident: &apiv3.RequestIdentity{Handle: "agent@machine", SessionCode: &code, SessionRole: &architect},
 			want:  `agent@machine#fw2u2 "Architect"`,
 		},
 		{
 			name:  "code without role",
-			ident: pyjson.O("handle", "agent@machine", "session_code", "fw2u2"),
+			ident: &apiv3.RequestIdentity{Handle: "agent@machine", SessionCode: &code},
 			want:  "agent@machine#fw2u2",
 		},
 		{
 			name:  "human without code or role",
-			ident: pyjson.O("handle", "human@odea"),
+			ident: &apiv3.RequestIdentity{Handle: "human@odea"},
 			want:  "human@odea",
 		},
 		{
 			name:  "role without code",
-			ident: pyjson.O("handle", "agent@machine", "session_role", "Worker"),
+			ident: &apiv3.RequestIdentity{Handle: "agent@machine", SessionRole: &worker},
 			want:  `agent@machine "Worker"`,
 		},
 		{
@@ -44,8 +46,8 @@ func TestWhoCanonicalAddress(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Who(tc.ident); got != tc.want {
-				t.Errorf("Who() = %q, want %q", got, tc.want)
+			if got := formatRequestIdentity(tc.ident); got != tc.want {
+				t.Errorf("formatRequestIdentity() = %q, want %q", got, tc.want)
 			}
 		})
 	}

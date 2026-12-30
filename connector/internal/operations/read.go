@@ -45,7 +45,7 @@ func (g *Operations) threads(a A, _ *string) (Output, error) {
 	if currentState != "" {
 		params = append(params, Param{"state", currentState})
 	}
-	params = append(params, Param{"limit", 200})
+	params = append(params, Param{"limit", "200"})
 	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
@@ -119,7 +119,7 @@ func (g *Operations) directory(currentState string, all bool) (Output, error) {
 	if currentState != "" {
 		params = append(params, Param{"state", currentState})
 	}
-	params = append(params, Param{"view", "owner"}, Param{"limit", 200})
+	params = append(params, Param{"view", "owner"}, Param{"limit", "200"})
 	ro, raw, err := answered[apiv3.ThreadListResponse](g, "GET", "/api/v3/threads"+Q(params...), nil)
 	if err != nil {
 		return Output{}, err
@@ -304,11 +304,11 @@ func (g *Operations) read(a A, _ *string) (Output, error) {
 	var q string
 	switch {
 	case a.Has("since"):
-		q = Q(Param{"after", a.String("since")}, Param{"limit", numberOr(a, "count", g.g.Constant("read_next"))})
+		q = Q(Param{"after", a.String("since")}, Param{"limit", strconv.FormatInt(numberOr(a, "count", g.g.Constant("read_next")), 10)})
 	case a.Bool("new"):
-		q = Q(Param{"limit", numberOr(a, "count", g.g.Constant("read_next"))})
+		q = Q(Param{"limit", strconv.FormatInt(numberOr(a, "count", g.g.Constant("read_next")), 10)})
 	default:
-		q = Q(Param{"before", Huge}, Param{"limit", numberOr(a, "count", g.g.Constant("read_default"))})
+		q = Q(Param{"before", strconv.FormatInt(Huge, 10)}, Param{"limit", strconv.FormatInt(numberOr(a, "count", g.g.Constant("read_default")), 10)})
 	}
 	r, raw, err := answered[apiv3.MessagesPageResponse](g, "GET", "/api/v3/threads/"+thread+"/messages"+q, nil)
 	if err != nil {

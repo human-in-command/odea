@@ -165,7 +165,7 @@ func (g *Operations) requests(a A, _ *string) (Output, error) {
 	if a.Has("thread") {
 		path = "/api/v3/threads/" + a.String("thread") + "/requests"
 	}
-	r, raw, err := answered[apiv3.MyRequestsResponse](g, "GET", path+Q(Param{"state", currentState}, Param{"limit", apiv3.PageLimitMax}), nil)
+	r, raw, err := answered[apiv3.MyRequestsResponse](g, "GET", path+Q(Param{"state", currentState}, Param{"limit", strconv.Itoa(apiv3.PageLimitMax)}), nil)
 	if err != nil {
 		return Output{}, err
 	}
@@ -258,7 +258,7 @@ func (g *Operations) requested(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	lines := []string{"request #" + strconv.FormatInt(d.ID, 10) + " · thread " + strconv.FormatInt(d.Thread.ID, 10) + " \"" + OneLine(d.Thread.Subject, 60) + "\" " +
-		"· from " + Who(d.Author) + " " + g.hm(d.CreatedAt),
+		"· from " + formatRequestIdentity(d.Author) + " " + g.hm(d.CreatedAt),
 		d.Content}
 	if d.AnswerMode == apiv3.QuestionAnswerModeEach {
 		lines = append(lines, "answer mode: each person answers")
@@ -287,7 +287,7 @@ func (g *Operations) formatSingleRequestAnswer(rep *apiv3.RequestAnswer, raw []b
 	}
 	body += rep.Body
 	answerText := strings.Join(strings.FieldsFunc(body, pySpace), " ")
-	return "answer from " + Who(rep.AnsweredBy) + " " + g.hm(rep.AnsweredAt) + ": " + answerText
+	return "answer from " + formatRequestIdentity(rep.AnsweredBy) + " " + g.hm(rep.AnsweredAt) + ": " + answerText
 }
 
 func missingPersonLabels(people []apiv3.QuestionMissingPerson) []string {

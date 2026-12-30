@@ -61,11 +61,11 @@ func audienceFromDeckListItem(d *apiv3.DeckListItemResponse) audienceMeta {
 }
 
 // askedAudience: the value sent to the server for --note (agents) or
-// --for-human (human); nil when the agent says nothing. Both together are
+// --for-human (human); empty when the agent says nothing. Both together are
 // refused before any send.
-func askedAudience(a A, command string) (any, error) {
+func askedAudience(a A, command string) (string, error) {
 	if a.Bool("note") && a.Bool("for_human") {
-		return nil, usage("--note and --for-human contradict each other",
+		return "", usage("--note and --for-human contradict each other",
 			command+": --note (a note between agents) or --for-human (the human will read it), not both")
 	}
 	switch {
@@ -74,7 +74,7 @@ func askedAudience(a A, command string) (any, error) {
 	case a.Bool("for_human"):
 		return "human", nil
 	}
-	return nil, nil
+	return "", nil
 }
 
 // humanName: the name of the thread's human, "the human" when the server
