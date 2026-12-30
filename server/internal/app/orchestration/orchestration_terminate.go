@@ -45,7 +45,7 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 	if err != nil {
 		return domain.Action{}, none, err
 	}
-	if err := checkTerminationLauncher(actor, sess, actorLineage, launchRequesterIDs); err != nil {
+	if err := s.checkTerminationLauncher(ctx, actor, sess, termCtx.spawnAct, actorLineage, launchRequesterIDs); err != nil {
 		return domain.Action{}, none, err
 	}
 	// A sleeping session is ended, but its sleep is what has to be cancelled: the
@@ -235,17 +235,6 @@ func (s *Service) lineageLaunchRequesterIDs(ctx context.Context, targetLineage [
 		}
 	}
 	return ids, nil
-}
-
-func checkTerminationLauncher(actor domain.Actor, sess domain.SessionDetail, actorLineage, launchRequesterSessionIDs []int64) error {
-	if !domain.CanTerminateSession(actor, sess.ID, sess.MachineID, actorLineage, launchRequesterSessionIDs) {
-		return domain.Forbidden(
-			domain.CodeNotLauncher,
-			fmt.Sprintf("Session %d can only be terminated by its owner/operator, by the session that spawned it, or by itself.", sess.ID),
-			"Ask the spawning session in the thread, or the human operator.",
-		)
-	}
-	return nil
 }
 
 func (s *Service) isDeadSessionForTermination(ctx context.Context, sess domain.SessionDetail, now time.Time) (bool, error) {
