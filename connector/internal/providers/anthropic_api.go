@@ -23,23 +23,23 @@ func keysOnlySection(conf *config.AccountConfig) bool {
 	return namesKeys && conf.Credentials == "" && conf.Config == "" && conf.URL == ""
 }
 
-func (a *Anthropic) apiKeys() apiKeyAccounts {
-	return apiKeyAccounts{
+func (a *Anthropic) apiAccounts() apiAccountStore {
+	return apiAccountStore{
 		provider: "anthropic", vendor: "Anthropic", defaultRel: anthropicAPIKeyDefaultRel,
 		conf: a.conf, home: a.home, cache: &a.keyCache,
 	}
 }
 
 func (a *Anthropic) apiMachineAccounts() []contract.LocalAccount {
-	keys := a.apiKeys()
-	keys.sectionNamesKey = a.conf != nil && keysOnlySection(a.conf)
-	return keys.machineAccounts()
+	store := a.apiAccounts()
+	store.sectionNamesKey = a.conf != nil && keysOnlySection(a.conf)
+	return store.machineAccounts()
 }
 
 func (a *Anthropic) HasAPIAccounts() bool {
-	return len(a.apiKeys().entries()) > 0
+	return len(a.apiAccounts().entries()) > 0
 }
 
 func (a *Anthropic) ResolveAccountSecret(accountKey string) (contract.AccountSecret, error) {
-	return a.apiKeys().resolve(accountKey)
+	return a.apiAccounts().resolve(accountKey)
 }

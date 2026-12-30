@@ -464,7 +464,7 @@ type claudeCredentialsDoc struct {
 // ReadQuotas: the 5-hour and 7-day windows; *contract.Failure otherwise.
 func (a *Anthropic) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 	if isAPIAccount(c) {
-		reason, code := a.apiKeys().quotaCondition(c)
+		reason, code := a.apiAccounts().quotaCondition(c)
 		return nil, &contract.Failure{Reason: reason, Code: code}
 	}
 	if a.DisableStoredLoginQuota {

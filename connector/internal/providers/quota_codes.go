@@ -28,7 +28,7 @@ func (o *OpenCodeZen) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.Quo
 
 func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 	if isAPIAccount(c) {
-		reason, _ := a.apiKeys().quotaCondition(c)
+		reason, _ := a.apiAccounts().quotaCondition(c)
 		return reason
 	}
 	if a.DisableStoredLoginQuota {
@@ -52,7 +52,7 @@ func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 // ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
 func (a *Anthropic) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
 	if isAPIAccount(c) {
-		_, code := a.apiKeys().quotaCondition(c)
+		_, code := a.apiAccounts().quotaCondition(c)
 		return code
 	}
 	if a.ReadQuotasCondition(c) != "" {

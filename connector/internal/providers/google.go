@@ -199,7 +199,7 @@ func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
 			})
 		}
 	}
-	out = append(out, g.apiKeys().machineAccounts()...)
+	out = append(out, g.apiAccounts().machineAccounts()...)
 	return out, nil
 }
 

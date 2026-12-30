@@ -50,7 +50,7 @@ func (c *apiKeyCache) remembered(path string) string {
 	return c.known[path]
 }
 
-type apiKeyAccounts struct {
+type apiAccountStore struct {
 	provider        string
 	vendor          string
 	defaultRel      string
@@ -60,10 +60,10 @@ type apiKeyAccounts struct {
 	cache           *apiKeyCache
 }
 
-func (k apiKeyAccounts) defaultLabel() string { return k.vendor + " API" }
+func (s apiAccountStore) defaultLabel() string { return s.vendor + " API" }
 
-func (k apiKeyAccounts) fingerprint(rawKey string) string {
-	return apiKeyFingerprint(k.provider, rawKey)
+func (s apiAccountStore) fingerprint(rawKey string) string {
+	return apiKeyFingerprint(s.provider, rawKey)
 }
 
 func apiKeyFingerprint(provider, rawKey string) string {
@@ -206,24 +206,24 @@ func appendConfigKeyEntries(dst []apiKeyEntry, items []*config.AccountConfig) []
 	return dst
 }
 
-func (k apiKeyAccounts) entries() []apiKeyEntry {
-	if k.conf != nil && k.conf.Disabled {
+func (s apiAccountStore) entries() []apiKeyEntry {
+	if s.conf != nil && s.conf.Disabled {
 		return nil
 	}
 	var entries []apiKeyEntry
-	if k.conf != nil {
-		if keyPath := strings.TrimSpace(k.conf.KeyFile); keyPath != "" {
+	if s.conf != nil {
+		if keyPath := strings.TrimSpace(s.conf.KeyFile); keyPath != "" {
 			entry := apiKeyEntry{path: machine.Expand(keyPath), explicit: true}
-			if k.sectionNamesKey {
-				entry.label, entry.tools = k.conf.Label, k.conf.Tools
+			if s.sectionNamesKey {
+				entry.label, entry.tools = s.conf.Label, s.conf.Tools
 			}
 			entries = append(entries, entry)
 		}
-		entries = appendConfigKeyEntries(entries, k.conf.KeyFiles)
-		entries = appendConfigKeyEntries(entries, k.conf.Endpoints)
+		entries = appendConfigKeyEntries(entries, s.conf.KeyFiles)
+		entries = appendConfigKeyEntries(entries, s.conf.Endpoints)
 	}
-	if len(entries) == 0 && k.home != "" {
-		defaultPath := filepath.Join(k.home, ".odea", k.defaultRel)
+	if len(entries) == 0 && s.home != "" {
+		defaultPath := filepath.Join(s.home, ".odea", s.defaultRel)
 		if _, err := os.Lstat(defaultPath); err == nil {
 			entries = append(entries, apiKeyEntry{
 				path:     defaultPath,
@@ -234,9 +234,9 @@ func (k apiKeyAccounts) entries() []apiKeyEntry {
 	return entries
 }
 
-func (k apiKeyAccounts) account(label string, entry apiKeyEntry, fingerprint string) contract.LocalAccount {
+func (s apiAccountStore) account(label string, entry apiKeyEntry, fingerprint string) contract.LocalAccount {
 	return contract.LocalAccount{
-		Provider: k.provider,
+		Provider: s.provider,
 		Label:    label,
 		Type:     string(apiv3.ToolAccountTypeAPI),
 		Tools:    apiKeyTools(entry.tools),
@@ -244,77 +244,77 @@ func (k apiKeyAccounts) account(label string, entry apiKeyEntry, fingerprint str
 	}
 }
 
-func (k apiKeyAccounts) machineAccounts() []contract.LocalAccount {
-	entries := k.entries()
+func (s apiAccountStore) machineAccounts() []contract.LocalAccount {
+	entries := s.entries()
 	if len(entries) == 0 {
 		return nil
 	}
 	seen := map[string]bool{}
 	out := make([]contract.LocalAccount, 0, len(entries))
 	for _, entry := range entries {
-		secret, err := readPrivateAPIKeyFile(k.vendor, entry.path)
+		secret, err := readPrivateAPIKeyFile(s.vendor, entry.path)
 		if err != nil {
-			if prevFP := k.cache.remembered(entry.path); prevFP != "" && !seen[prevFP] {
+			if prevFP := s.cache.remembered(entry.path); prevFP != "" && !seen[prevFP] {
 				seen[prevFP] = true
-				account := k.account(sanitizeAPIKeyLabel(entry.label, "", k.defaultLabel()), entry, prevFP)
+				account := s.account(sanitizeAPIKeyLabel(entry.label, "", s.defaultLabel()), entry, prevFP)
 				account.BillingTier = string(apiv3.BillingTierPaid)
 				out = append(out, account)
 				continue
 			}
-			out = append(out, k.account(k.defaultLabel()+": "+err.Error(), entry, ""))
+			out = append(out, s.account(s.defaultLabel()+": "+err.Error(), entry, ""))
 			continue
 		}
 		rawKey := secret.Reveal()
-		fingerprint := k.fingerprint(rawKey)
+		fingerprint := s.fingerprint(rawKey)
 		if fingerprint == "" || seen[fingerprint] {
 			continue
 		}
 		seen[fingerprint] = true
-		k.cache.remember(entry.path, fingerprint)
-		account := k.account(sanitizeAPIKeyLabel(entry.label, rawKey, k.defaultLabel()), entry, fingerprint)
+		s.cache.remember(entry.path, fingerprint)
+		account := s.account(sanitizeAPIKeyLabel(entry.label, rawKey, s.defaultLabel()), entry, fingerprint)
 		account.BillingTier = string(apiv3.BillingTierPaid)
 		out = append(out, account)
 	}
 	return out
 }
 
-func (k apiKeyAccounts) resolve(accountKey string) (contract.AccountSecret, error) {
+func (s apiAccountStore) resolve(accountKey string) (contract.AccountSecret, error) {
 	trimmedKey := strings.TrimSpace(accountKey)
 	if trimmedKey == "" || looksLikeRawAPIKey(trimmedKey) {
 		return contract.AccountSecret{}, &contract.AccountSecretError{
 			Code:   contract.SecretUnknownAccount,
-			Reason: "authentication required: invalid " + k.vendor + " API account key reference",
+			Reason: "authentication required: invalid " + s.vendor + " API account key reference",
 		}
 	}
-	entries := k.entries()
+	entries := s.entries()
 	if len(entries) == 0 {
 		return contract.AccountSecret{}, &contract.AccountSecretError{
 			Code:   contract.SecretMissing,
-			Reason: "authentication required: no " + k.vendor + " API key file configured on this machine",
+			Reason: "authentication required: no " + s.vendor + " API key file configured on this machine",
 		}
 	}
 	var targetedErr error
 	var singleErr error
 	readFailures := 0
 	for _, entry := range entries {
-		secret, err := readPrivateAPIKeyFile(k.vendor, entry.path)
+		secret, err := readPrivateAPIKeyFile(s.vendor, entry.path)
 		if err != nil {
 			readFailures++
 			singleErr = err
-			if k.cache.remembered(entry.path) == trimmedKey {
+			if s.cache.remembered(entry.path) == trimmedKey {
 				targetedErr = err
 			}
 			continue
 		}
-		fingerprint := k.fingerprint(secret.Reveal())
+		fingerprint := s.fingerprint(secret.Reveal())
 		if fingerprint == trimmedKey {
-			k.cache.remember(entry.path, fingerprint)
+			s.cache.remember(entry.path, fingerprint)
 			return secret, nil
 		}
-		if k.cache.remembered(entry.path) == trimmedKey {
+		if s.cache.remembered(entry.path) == trimmedKey {
 			targetedErr = &contract.AccountSecretError{
 				Code:   contract.SecretMismatch,
-				Reason: "authentication required: " + k.vendor + " API key file no longer matches the bound account fingerprint",
+				Reason: "authentication required: " + s.vendor + " API key file no longer matches the bound account fingerprint",
 			}
 		}
 	}
@@ -326,19 +326,19 @@ func (k apiKeyAccounts) resolve(accountKey string) (contract.AccountSecret, erro
 	}
 	return contract.AccountSecret{}, &contract.AccountSecretError{
 		Code:   contract.SecretUnknownAccount,
-		Reason: "authentication required: " + k.vendor + " API key not found on this machine for the requested account",
+		Reason: "authentication required: " + s.vendor + " API key not found on this machine for the requested account",
 	}
 }
 
-func (k apiKeyAccounts) quotaCondition(account contract.LocalAccount) (string, apiv3.QuotaReadCode) {
-	secret, err := readPrivateAPIKeyFile(k.vendor, account.Conf.CredentialsPath)
+func (s apiAccountStore) quotaCondition(account contract.LocalAccount) (string, apiv3.QuotaReadCode) {
+	secret, err := readPrivateAPIKeyFile(s.vendor, account.Conf.CredentialsPath)
 	if err != nil {
 		return err.Error(), apiv3.QuotaReadAuthFailed
 	}
-	if account.Conf.IdentityKey != "" && k.fingerprint(secret.Reveal()) != account.Conf.IdentityKey {
-		return "authentication required: " + k.vendor + " API key file no longer matches the bound account fingerprint", apiv3.QuotaReadAuthFailed
+	if account.Conf.IdentityKey != "" && s.fingerprint(secret.Reveal()) != account.Conf.IdentityKey {
+		return "authentication required: " + s.vendor + " API key file no longer matches the bound account fingerprint", apiv3.QuotaReadAuthFailed
 	}
-	return k.vendor + " API key does not expose a quota endpoint", apiv3.QuotaReadNoEndpoint
+	return s.vendor + " API key does not expose a quota endpoint", apiv3.QuotaReadNoEndpoint
 }
 
 func isAPIAccount(account contract.LocalAccount) bool {
