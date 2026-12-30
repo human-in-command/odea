@@ -2,6 +2,20 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.3.0 — 2026-12-30
+
+Since v1.2.1:
+
+- Content encryption at rest now covers: messages, threads, documents, decks, handoffs, actions, and wake-ups via `ODEA_CONTENT_KEYS`, with key rotation, a backfill command for existing rows, encrypted search indexes, and startup key verification.
+- API-key accounts: Google and Anthropic API-key accounts work in Pi and OpenCode (never auto-selected), targeted explicitly with `odea spawn --account <id>`, visible with their account IDs in `odea machines`, and isolated from subscription usage, auto mode, and the model level matrix.
+- Threads and documents: multi-recipient questions can require each person's answer, pinned documents appear in Documents, decks, and the thread rail, system lines are quiet and grouped on demand, and agent reactions stay visible without waking the author.
+- Operations and deployment: Odea can be installed without Docker Hub, the Linux connector adds systemd watchdog heartbeats and isolated spawned scopes protected from `systemd-oomd`, and every screen module now runs in strict TypeScript.
+- Stability and data hygiene: multi-step server writes run in transactions, frequently queried fields moved from JSONB to typed columns, thread requests bind to participating sessions across handoffs, and full-text indexes skip encrypted rows.
+
+### Upgrading from 1.2.1
+
+Nothing to do: migrations are additive and run automatically on startup. Content encryption at rest remains opt-in until `ODEA_CONTENT_KEYS` is configured.
+
 ## v1.2.1 — 2026-12-28
 
 Two fixes since v1.2.0:
