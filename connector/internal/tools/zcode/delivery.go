@@ -30,7 +30,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// Settings of ZCode delivery.
 const (
 	scanS      = 500 * time.Millisecond // reading read/ for acknowledgements
 	purgeReadS = 86400.0                // our files read more than a day ago are erased
@@ -197,7 +196,6 @@ func fileErrorName(err error) string {
 	return "OSError"
 }
 
-// Entered: the entered ids not returned yet (`take_entered` of the relay).
 func (l *zcodeDelivery) Entered() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -390,7 +388,7 @@ func (l *zcodeDelivery) watchOver() {
 		if purge {
 			l.purge()
 		}
-		l.tool.drive(l) // the wake-up of spawned conversations
+		l.tool.drive(l)
 		select {
 		case <-l.stop:
 			return
@@ -411,9 +409,6 @@ func (l *zcodeDelivery) purge() {
 	}
 }
 
-// -- the adapter -----------------------------------------------------------------------
-
-// Listening, AckOnInput, ReplyFooter: the delivery attributes taken from the relay.
 func (*ZCode) Listening() bool   { return Listening }
 func (*ZCode) AckOnInput() bool  { return AckOnInput }
 func (*ZCode) ReplyFooter() bool { return ReplyFooter }

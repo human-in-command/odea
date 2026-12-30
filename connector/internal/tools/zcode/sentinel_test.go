@@ -15,20 +15,19 @@ import (
 )
 
 type fake struct {
-	receivedOnes map[string]rpcEnvelope // our answers to the callbacks, by id
+	receivedOnes map[string]rpcEnvelope
 	receivedMu   chan struct{}
 	write        func(any)
 	keyCalls     *int
 }
 
-// brancher: a Client over pipes, without exec — the core alone.
 func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 	t.Helper()
-	rMoteur, wClient, err := os.Pipe() // the client writes, the fake reads
+	rMoteur, wClient, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
-	rClient, wMoteur, err := os.Pipe() // the fake writes, the client reads
+	rClient, wMoteur, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +60,6 @@ func plugClient(t *testing.T, headers Headers) (*Client, *fake) {
 				continue
 			}
 			if d.ID != "" && d.Method != "" {
-				// a request FROM the client: the fake answers an empty list.
 				f.write(rpcResultMsg{ID: d.ID, Result: struct {
 					Sessions []any `json:"sessions"`
 				}{Sessions: []any{}}})
@@ -134,7 +132,6 @@ func waitEvent(t *testing.T, c *Client) Event {
 func TestClientCallToleratesNonIntErrorCodeAndStringError(t *testing.T) {
 	c, _ := plugClient(t, nil)
 	c.handle([]byte(`{"id":"req1","error":{"code":"NON_INT","message":"bad"}}`))
-	// Inject a pending call directly to verify resolve delivers non-standard errors immediately.
 	ch := make(chan rpcEnvelope, 1)
 	c.mu.Lock()
 	c.calls["req2"] = ch
@@ -152,7 +149,6 @@ func TestClientCallToleratesNonIntErrorCodeAndStringError(t *testing.T) {
 		t.Fatal("req2 dropped instead of reaching resolve")
 	}
 
-	// Also verify Call returns immediately when error is non-object or has string code.
 	rMoteur, wClient, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

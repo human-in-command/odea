@@ -17,8 +17,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// processMachine: the simulated machine, which states the identities it is
-// given (pid → start time).
 type processMachine struct {
 	simulatedMachine
 	process map[int]string
@@ -30,7 +28,7 @@ func (m *processMachine) ProcessAlive(pid int, start string) (bool, error) {
 }
 
 func (m *processMachine) ProcessStart(pid int) (string, error) {
-	return m.process[pid], nil // "" if absent
+	return m.process[pid], nil
 }
 
 // Tests shorten the cut (the 3 s of SIGTERM→SIGKILL are none of their concern): the
@@ -48,7 +46,6 @@ const (
 	enginePID = 4000000002
 )
 
-// resumeBench: a ZCode ready to resume, its machine, its state.
 func resumeBench(t *testing.T) (*ZCode, *processMachine, string) {
 	t.Helper()
 	outsideDevMachine(t)
@@ -110,7 +107,7 @@ func TestSetEngineRelayWithoutScope(t *testing.T) {
 	if _, err := z.setEngineRelay(cfg, "/w"); !errors.Is(err, errNoRelay) {
 		t.Fatalf("sans horsService : errPasDeRelais, pas %v", err)
 	}
-	z.holding.offService = func(cmd []string, _ string) []string { return cmd } // no scope
+	z.holding.offService = func(cmd []string, _ string) []string { return cmd }
 	if _, err := z.setEngineRelay(cfg, "/w"); !errors.Is(err, errNoRelay) {
 		t.Fatalf("scope refusé : errPasDeRelais, pas %v", err)
 	}

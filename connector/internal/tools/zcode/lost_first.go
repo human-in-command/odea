@@ -20,11 +20,8 @@ import (
 	"odea/connector/internal/state"
 )
 
-// scopePrefix: the name of the systemd scopes of the ZCode engine relays.
 const scopePrefix = "odea-zcode-"
 
-// instructionPath: the file of the welcome instruction of a conversation during its
-// first turn.
 func (z *ZCode) instructionPath(key string) string {
 	return filepath.Join(z.stateDir, instructionsFolder, state.Safe(key))
 }
@@ -79,7 +76,6 @@ const lostFirstMessage = "Your first turn was interrupted by a connector restart
 	"and your welcome instruction was not saved. Check your threads (odea threads, then odea read <thread>): " +
 	"your brief is there. Resume your task from where it left off, and mention in your thread that you were interrupted."
 
-// liveEngineOf: is the directory's engine in the table and alive?
 func (z *ZCode) liveEngineOf(folder string) bool {
 	z.holding.mu.Lock()
 	defer z.holding.mu.Unlock()

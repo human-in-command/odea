@@ -37,7 +37,6 @@ func TestBaseURI(t *testing.T) {
 			t.Errorf("%s : %q, veut %q", c.name, seen, c.want)
 		}
 	}
-	// The former defect, shown by the drive case: "C:" as authority.
 	if u := baseURI("windows", `C:\a.db`); strings.Contains(u, "C:%5C") {
 		t.Errorf("l'URI d'un chemin Windows redevient une autorité : %q", u)
 	}

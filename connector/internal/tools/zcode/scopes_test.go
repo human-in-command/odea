@@ -8,7 +8,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// detachedEngine: a fake engine held by a relay.
 type detachedEngine struct{ *fakeEngine }
 
 func (detachedEngine) Detached() bool { return true }
@@ -69,7 +68,6 @@ func TestTerminateAfterHandoffKeepsTheScopes(t *testing.T) {
 	if _, err := z.Terminate(contract.TerminateTarget{Job: first.Job}); err != nil {
 		t.Fatal(err)
 	}
-	// ended already: a second request does not reopen the question
 	if _, err := z.Terminate(contract.TerminateTarget{Job: first.Job, StopLeftovers: true}); err != nil {
 		t.Fatal(err)
 	}

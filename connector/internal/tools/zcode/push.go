@@ -30,7 +30,6 @@ import (
 	"odea/connector/internal/zcodevault"
 )
 
-// VaultPath: where the vault lives (injected for tests).
 type VaultPath func() string
 
 func defaultVault() string {
@@ -38,7 +37,6 @@ func defaultVault() string {
 	return filepath.Join(home, ".zcode", "v2", "credentials.json")
 }
 
-// builtinRule: a rule of the built-in file, as it writes them.
 type builtinRule struct {
 	ProviderID string `json:"providerId"`
 	Config     struct {
@@ -75,7 +73,6 @@ type builtinFilePath struct {
 	} `json:"config"`
 }
 
-// AccountPush: the parameters ready for provider/updateAccountConfig.
 type AccountPush struct {
 	Revision                    string                       `json:"revision"`
 	BasedOnZCodeBuiltinRevision string                       `json:"basedOnZCodeBuiltinRevision"`

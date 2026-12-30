@@ -130,7 +130,12 @@ const upsertToolAccountSQL = `
 		    billing_tier = CASE WHEN tool_accounts.ended_at IS NULL AND $9 THEN EXCLUDED.billing_tier ELSE tool_accounts.billing_tier END,
 		    preferred_tool = CASE WHEN tool_accounts.ended_at IS NULL THEN COALESCE(EXCLUDED.preferred_tool, tool_accounts.preferred_tool) ELSE tool_accounts.preferred_tool END,
 		    capabilities = COALESCE(CASE WHEN tool_accounts.ended_at IS NULL THEN EXCLUDED.capabilities END, tool_accounts.capabilities)
-		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, prompt_cache_ttl, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at
+		RETURNING id, owner_user_id, provider, label, type, billing_tier, billing_tier_override, billing_tier_override_at, preferred_tool, prompt_cache_ttl, capabilities, key, ended_at, COALESCE(ended_by, ''), created_at, (xmax = 0)
+`
+
+const seedManualOnlySQL = `
+		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by)
+		VALUES ($1, 'manual_only', 'confirmed', $2, 'odea')
 `
 
 func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error) {
@@ -158,19 +163,25 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 		billingTierOverride *domain.BillingTier
 		preferredTool       *string
 		promptCacheTTL      *string
+		inserted            bool
 	)
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
 		if err := querier.QueryRow(txCtx, upsertToolAccountSQL, acc.OwnerUserID, acc.Provider, acc.Label, accType, string(tier),
 			nullableText(acc.PreferredTool), nullableJSON(document), acc.Key, strings.TrimSpace(string(acc.BillingTier)) != "").Scan(
 			&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type,
-			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
+			&billingTier, &billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt, &inserted,
 		); err != nil {
 			return err
 		}
 		if out.EndedAt == nil && len(document) > 0 {
 			if err := writeAccountPauses(txCtx, querier, out.ID, pauses); err != nil {
 				return err
+			}
+		}
+		if inserted && domain.IsAPIAccount(out) {
+			if _, err := querier.Exec(txCtx, seedManualOnlySQL, out.ID, r.nowUTC()); err != nil {
+				return fmt.Errorf("seed manual_only: %w", err)
 			}
 		}
 		capabilities, err := readAccountCapabilities(txCtx, querier, out.ID)
@@ -190,7 +201,7 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 	if promptCacheTTL != nil {
 		out.PromptCacheTTL = domain.CacheWriteTTL(*promptCacheTTL)
 	}
-	out.ManualOnly = acc.ManualOnly
+	out.ManualOnly = acc.ManualOnly || (inserted && domain.IsAPIAccount(out))
 	out.Suspended = acc.Suspended
 	out.AutoPick = acc.AutoPick
 	return out, nil
