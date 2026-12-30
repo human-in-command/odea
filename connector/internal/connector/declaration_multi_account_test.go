@@ -143,22 +143,22 @@ func TestDeclarationEmitsAccountsWithCatalogAndLocalMetadata(t *testing.T) {
 		name: "opencode",
 		key:  "opencode:zen:free",
 		acc: contract.LocalAccount{
-			Provider:    "opencode",
-			Label:       "OpenCode Zen",
-			Type:        "subscription",
-			BillingTier: "free",
-			Tools:       []string{"opencode"},
+			Provider:        "opencode",
+			Label:           "OpenCode Zen",
+			Type:            "subscription",
+			BillingTier:     "free",
+			ConfiguredTools: []string{"opencode"},
 		},
 	}
 	orProv := staticAccountProvider{
 		name: "openrouter",
 		key:  "openrouter:key:deadbeef",
 		acc: contract.LocalAccount{
-			Provider:    "openrouter",
-			Label:       "OpenRouter (OpenCode)",
-			Type:        "subscription",
-			BillingTier: "free",
-			Tools:       []string{"opencode"},
+			Provider:        "openrouter",
+			Label:           "OpenRouter (OpenCode)",
+			Type:            "subscription",
+			BillingTier:     "free",
+			ConfiguredTools: []string{"opencode"},
 		},
 	}
 

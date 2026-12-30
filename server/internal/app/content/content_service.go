@@ -31,6 +31,7 @@ type Stores struct {
 	Documents          contentports.DocumentRepository
 	Attachments        contentports.AttachmentRepository
 	AttachmentArchive  contentports.AttachmentArchiveRepository
+	AttachmentShare    contentports.AttachmentShareRepository
 	Decks              contentports.DeckReadRepository
 	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/shared/apiv3"
 )
@@ -142,6 +143,9 @@ func TestSingleSourcesMigration000116(t *testing.T) {
 		t.Fatalf("awaiting consents = %+v, want only instLegacy required", awaiting)
 	}
 
+	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
+		t.Fatalf("migrate to the current schema: %v", err)
+	}
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 	insts, err := orchRepo.ListInstallationsByMachine(ctx, machineID)
 	if err != nil || len(insts) != 3 {

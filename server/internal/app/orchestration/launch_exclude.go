@@ -70,7 +70,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		key := domain.SubscriptionKey(acc.ID, acc.Provider)
 		wins := quotasByAcc[acc.ID]
 		b.quotasByKey[key] = wins
-		b.accounts[key] = buildSingleQuotaAccount(acc.Provider, wins, b.now)
+		b.accounts[key] = domain.BuildScopedQuotaAccount(acc.Provider, wins, b.now)
 		b.quotasByProv[acc.Provider] = append(b.quotasByProv[acc.Provider], wins...)
 	}
 	for prov, wins := range b.quotasByProv {

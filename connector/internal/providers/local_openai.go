@@ -273,9 +273,6 @@ func ParseLocalEndpoints(conf *config.AccountConfig) []LocalEndpointConfig {
 			}
 		}
 		tools := append([]string(nil), ep.Tools...)
-		if len(tools) == 0 {
-			tools = []string{"opencode", "pi", "dsh"}
-		}
 		var margin time.Duration
 		if ep.ColdStartMarginS != nil && *ep.ColdStartMarginS > 0 {
 			margin = time.Duration(*ep.ColdStartMarginS * float64(time.Second))
@@ -453,12 +450,13 @@ func (l *LocalOpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 			// The provider of a local account is always "local"; the
 			// endpoint's id stays in the account key (endpointKey) and in
 			// the models' prefix, never sent as the provider.
-			Provider:    DefaultLocalProviderID,
-			Label:       ep.Label,
-			Type:        "local",
-			BillingTier: "local",
-			Tools:       append([]string(nil), ep.Tools...),
-			Conf:        contract.AccountConf{IdentityKey: key},
+			Provider:        DefaultLocalProviderID,
+			Label:           ep.Label,
+			Type:            "local",
+			BillingTier:     "local",
+			AccessMode:      apiv3.AccessModeLocal,
+			ConfiguredTools: append([]string(nil), ep.Tools...),
+			Conf:            contract.AccountConf{IdentityKey: key},
 		}
 		st, err := l.PollEndpoint(ep)
 		if err != nil {

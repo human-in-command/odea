@@ -56,6 +56,7 @@ func wireDeclaration() *DeclarationBodyPayload {
 	full.Accounts = []InstallationAccountPayload{account, {}}
 	full.MCP = &apiv3.InstallationMCP{}
 	full.LaunchConsent = &apiv3.LaunchConsent{Kind: apiv3.LaunchConsentUnpromptedActions, State: apiv3.LaunchConsentRequired}
+	full.AcceptedAccess = &[]apiv3.AcceptedAccess{{Provider: "p", AccessMode: apiv3.AccessModeAPIKey, Delivery: apiv3.KeyDeliveryPerProcessEnv}}
 	full.TestedMinVersion, full.TestedMaxVersion, full.CompatStatus = wirePtr("1"), wirePtr("2"), apiv3.CompatStatus("supported")
 
 	var bare DeclarationInstallation

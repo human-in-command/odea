@@ -154,8 +154,12 @@ func (r *MessagingRepo) AttachFilesToMessage(
 		}
 		var alreadyLinked bool
 		if err := q.QueryRow(ctx, `
-			SELECT EXISTS (SELECT 1 FROM message_files WHERE attachment_id = $1)
-		`, attID).Scan(&alreadyLinked); err != nil {
+			SELECT EXISTS (
+				SELECT 1 FROM message_files mf
+				JOIN messages msg ON msg.id = mf.message_id
+				WHERE mf.attachment_id = $1 AND msg.thread_id = $2
+			)
+		`, attID, threadID).Scan(&alreadyLinked); err != nil {
 			return nil, fmt.Errorf("check message_files for attachment %d: %w", attID, err)
 		}
 		if alreadyLinked {

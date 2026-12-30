@@ -144,14 +144,12 @@ func (c *Connector) itemsAndKeys(read, probe bool) (out []AccountItem, keys []st
 		}
 		states := contract.CapabilitiesOf(x.f, contract.LevelProvider, contract.ScopeAccount, x.c)
 		p, a := ToOrderedDeclaration(states)
-		toolList := make([]string, len(x.c.Tools))
-		copy(toolList, x.c.Tools)
 		item := AccountItem{
 			Provider:      x.f.Name(),
 			ProviderLabel: x.f.Label(),
 			Label:         x.c.Label,
 			Type:          x.c.Type,
-			Tools:         toolList,
+			Tools:         x.c.ServingTools(c.Tools),
 			Identifier:    textOrNonePtr(x.f.Identifier(x.c)),
 			State:         currentState,
 			Contract:      contract.CONTRACT,

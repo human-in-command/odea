@@ -94,15 +94,18 @@ func (a QuotaAccount) FillingFor(applicable []string) (float64, bool) {
 // pace comes from its longest applicable window (month/cycle > week > day > 5h).
 func windowPaceRank(name string) int {
 	switch strings.ToLower(name) {
-	case "cycle", "month":
+	case "cycle", "month", "credit_month", "credit":
 		return 4
-	case "week":
+	case "week", "credit_week":
 		return 3
-	case "day":
+	case "day", "credit_day":
 		return 2
 	case "5h":
 		return 1
 	default:
+		if IsAmountWindow(name) {
+			return 4
+		}
 		return 0
 	}
 }
@@ -125,11 +128,11 @@ func windowLength(name string, resetsAt *time.Time) time.Duration {
 	switch strings.ToLower(name) {
 	case "5h":
 		return 5 * time.Hour
-	case "day":
+	case "day", "credit_day":
 		return 24 * time.Hour
-	case "week":
+	case "week", "credit_week":
 		return 7 * 24 * time.Hour
-	case "cycle", "month":
+	case "cycle", "month", "credit_month":
 		if resetsAt == nil {
 			return 0
 		}
@@ -160,12 +163,12 @@ func calendarMonthLength(resetsAt time.Time) time.Duration {
 // windowPace computes how much credit a single valid window has left to spend relative
 // to the fraction of its window still ahead: 1 is on pace, >1 has credit to spend
 // before reset, <1 is going too fast.
-func windowPace(name string, used float64, resetsAt *time.Time, now time.Time) float64 {
+func windowPace(name string, used float64, startsAt, resetsAt *time.Time, now time.Time) float64 {
 	left := (100.0 - math.Min(used, 100.0)) / 100.0
 	if left < 0 {
 		left = 0
 	}
-	length := windowLength(name, resetsAt)
+	length := paceWindowLength(name, startsAt, resetsAt)
 	timeLeft := 1.0
 	if length > 0 && resetsAt != nil && !now.IsZero() {
 		raw := resetsAt.Sub(now).Seconds() / length.Seconds()
@@ -204,7 +207,7 @@ func (a QuotaAccount) longestWindowPace() (pace float64, rank int, known bool) {
 		if a.Resets != nil {
 			reset = a.Resets[win]
 		}
-		keep(windowPace(win, used, reset, a.Now), windowPaceRank(win))
+		keep(windowPace(win, used, a.Starts[win], reset, a.Now), windowPaceRank(win))
 	}
 	return pace, rank, known
 }

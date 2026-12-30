@@ -469,7 +469,7 @@ func scoreAccountCandidate(
 	if ActiveAccountBackoff(c.acc.Capabilities, scopes, now) != nil {
 		s.backoff = 1
 	}
-	qa := buildAccountQuotaView(c.acc.Provider, quotasByAcc[c.acc.ID], now)
+	qa := BuildScopedQuotaAccount(c.acc.Provider, quotasByAcc[c.acc.ID], now)
 	filling, hasFilling := qa.FillingFor(scopes)
 	pace, _ := qa.PaceFor(scopes)
 	s.tier = fillingTier(filling, hasFilling)
@@ -536,7 +536,7 @@ func compareScoredCandidates(a, b scoredAccountCandidate) bool {
 	return a.cand.acc.ID < b.cand.acc.ID
 }
 
-func buildAccountQuotaView(provider string, windows []QuotaWindow, now time.Time) QuotaAccount {
+func BuildScopedQuotaAccount(provider string, windows []QuotaWindow, now time.Time) QuotaAccount {
 	scopes := make(map[string]QuotaAccount)
 	for _, w := range windows {
 		name := strings.ToLower(strings.TrimSpace(w.Scope))
@@ -546,15 +546,18 @@ func buildAccountQuotaView(provider string, windows []QuotaWindow, now time.Time
 				Provider: provider,
 				Quotas:   make(map[string]float64),
 				Resets:   make(map[string]*time.Time),
+				Starts:   make(map[string]*time.Time),
 				Now:      now,
 			}
 			scopes[name] = sc
 		}
-		if !WindowEnabled(w, now) {
+		reading, measured := readLaunchWindow(w, now)
+		if !measured {
 			continue
 		}
-		sc.Quotas[w.WindowName] = *w.Utilization
-		sc.Resets[w.WindowName] = w.ResetsAt
+		sc.Quotas[w.WindowName] = reading.share
+		sc.Resets[w.WindowName] = reading.resetsAt
+		sc.Starts[w.WindowName] = reading.startsAt
 	}
 	return QuotaAccount{Provider: provider, Now: now, Scopes: scopes}
 }

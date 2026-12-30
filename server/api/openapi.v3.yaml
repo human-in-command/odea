@@ -22,7 +22,7 @@ info:
     - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
-  canonical_operations: 348
+  canonical_operations: 349
   ui_mirror_pairs: 47
   decks_documents_parallel: 8
 servers:
@@ -4641,6 +4641,15 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: '#/components/schemas/HandoffIn'
+                - type: 'null'
+              title: Body
+        required: false
       responses:
         '201':
           description: Successful response
@@ -4878,7 +4887,7 @@ paths:
             type: string
             title: Session Ref
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -5258,6 +5267,41 @@ paths:
                 maxLength: 10
               - type: 'null'
             title: Display
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AttachmentUploadResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/attachments/shared:
+    post:
+      operationId: post_threads_thread_id_attachments_shared
+      summary: Create or trigger threads/<thread_id>/attachments/shared
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentShareBody'
       responses:
         '201':
           description: Successful response
@@ -18153,6 +18197,22 @@ components:
       name: X-Odea-Gateway
       description: Time-limited guest gateway access token.
   schemas:
+    AttachmentShareBody:
+      properties:
+        attachment_id:
+          type: integer
+          minimum: 1.0
+          title: Attachment Id
+        source_thread_id:
+          type: integer
+          minimum: 1.0
+          title: Source Thread Id
+      additionalProperties: false
+      type: object
+      required:
+        - attachment_id
+        - source_thread_id
+      title: AttachmentShareBody
     ErrorResponse:
       type: object
       required:
@@ -19573,6 +19633,12 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        tool_account_id:
+          description: The successor's subscription, by id. Left out, Odea picks it, and a session on an API-key subscription stays on it.
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -21720,6 +21786,11 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       title: UiHandoffBody
@@ -22389,6 +22460,13 @@ components:
               additionalProperties: false
             - type: 'null'
           title: Launch Consent
+        accepted_access:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/AcceptedAccessIn'
+              type: array
+            - type: 'null'
+          title: Accepted Access
       additionalProperties: false
       type: object
       required:
@@ -23074,6 +23152,36 @@ components:
       required:
         - current_code
       title: AccessLinkCreateBody
+    AcceptedAccessIn:
+      properties:
+        provider:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Provider
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
+          title: Access Mode
+        delivery:
+          type: string
+          enum:
+            - per_process_env
+            - tool_managed
+            - unsupported_no_api_key
+            - unsupported_shared_daemon
+          title: Delivery
+      additionalProperties: false
+      type: object
+      required:
+        - provider
+        - access_mode
+        - delivery
+      title: AcceptedAccessIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -30171,12 +30279,15 @@ components:
     Apiv3OverviewToolAccount:
       type: object
       required:
+        - access_mode
         - attached
         - auto_pick
         - billing_tier
         - billing_tier_override
         - billing_tier_override_at
         - created_at
+        - credential_custody
+        - credential_state
         - declaration
         - detected_billing_tier
         - effective_billing_tier
@@ -30200,6 +30311,13 @@ components:
         - type
         - zdr
       properties:
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
         attach_suggestion:
           $ref: '#/components/schemas/Apiv3OverviewAttachSuggestion'
         attached:
@@ -30231,6 +30349,20 @@ components:
             - 'null'
         created_at:
           type: string
+        credential_custody:
+          type: string
+          enum:
+            - external_tool
+            - none
+            - odea_managed
+        credential_state:
+          type: string
+          enum:
+            - absent
+            - exhausted
+            - revoked_by_provider
+            - unverified
+            - valid
         declaration:
           type:
             - object

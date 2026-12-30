@@ -314,6 +314,9 @@ func (s *Service) upsertConnectorToolAccountInTx(txCtx context.Context, actor do
 			return connectorToolAccountUpsert{}, txErr
 		}
 	}
+	if txErr = s.recordObservedAccess(txCtx, actor.MachineID, acc, it, now); txErr != nil {
+		return connectorToolAccountUpsert{}, txErr
+	}
 	return connectorToolAccountUpsert{acc: acc, savedQuotas: savedQuotas, backoff: backoff, confirmed: confirmed, lifted: lifted}, nil
 }
 

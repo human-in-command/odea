@@ -66,7 +66,9 @@ export const KNOW_HOW: Array<[string, string, string[]]> = [
 ];
 
 // Machine-level (host.fs.browse) and subscription-level (account.quota.read) capabilities belong elsewhere.
-const OUT_OF_TOOL_SCOPE = new Set(['odea/host.fs.browse', 'odea/account.quota.read']);
+const OUT_OF_TOOL_SCOPE = new Set([
+  'odea/host.fs.browse', 'odea/account.quota.read', 'odea/account.balance.read', 'odea/account.slots.read',
+]);
 
 // Hidden while 0 adapters declare them yes; reappear automatically when any does.
 const HIDE_WHEN_ALL_ABSENT = new Set(['compact']);

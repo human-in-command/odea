@@ -5,6 +5,8 @@ package contract
 import (
 	"encoding/json"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Installation: a tool found on this machine.
@@ -180,12 +182,13 @@ type AccountConf struct {
 // LocalAccount: an account of a provider. `Conf` only carries paths or
 // variable names, never a secret value, and does not leave the machine.
 type LocalAccount struct {
-	Provider    string
-	Label       string
-	Type        string
-	BillingTier string
-	Tools       []string
-	Conf        AccountConf
+	Provider        string
+	Label           string
+	Type            string
+	BillingTier     string
+	AccessMode      apiv3.AccessMode
+	ConfiguredTools []string
+	Conf            AccountConf
 	// Models: optional per-account model catalog reported directly by the
 	// provider (for example, a local OpenAI-compatible server's /status).
 	Models []CatalogModel

@@ -140,8 +140,10 @@ type CatalogOfferPolicy struct {
 }
 
 type ProviderSpec struct {
-	DisplayName   string  `json:"display_name"`
-	CautionFactor float64 `json:"caution_factor,omitempty"`
+	DisplayName string `json:"display_name"`
+	// First, the mode assumed when a machine names no account.
+	AccessModes   []AccessMode `json:"access_modes,omitempty"`
+	CautionFactor float64      `json:"caution_factor,omitempty"`
 	// QuotaReadIntervalS sets the provider's polling cadence in seconds.
 	// OpenRouter uses 300 s because its only window is the UTC day's
 	// free-request counter, which an agent session can move by dozens between
@@ -174,6 +176,7 @@ type ToolSpec struct {
 	Account                   string           `json:"account,omitempty"`
 	Aliases                   []string         `json:"aliases,omitempty"`
 	MultiProvider             bool             `json:"multi_provider,omitempty"`
+	RequiresKnownModel        bool             `json:"requires_known_model,omitempty"`
 	AutoOrder                 int              `json:"auto_order,omitempty"`
 	Connectable               bool             `json:"connectable,omitempty"`
 	AutoRead                  bool             `json:"auto_read,omitempty"`
