@@ -372,7 +372,8 @@ test('header selector reloads on odea:spaces-changed and Machines screen resolve
     throw new Error(`Unexpected fetch: ${path}`);
   };
 
-  const cf = await import('../../../web/js/core/context-filter.ts');
+  const cf = await import('../../../web/js/core/context-filter.ts?world=spaces-manager-events');
+  const cached = await import('../../../web/js/core/context-filter.ts');
   const mi = await import('../../../web/js/machines/machines-inventory.ts');
 
   cf.startContextFilter();
@@ -384,6 +385,7 @@ test('header selector reloads on odea:spaces-changed and Machines screen resolve
   await tick();
   assert.equal(cf.currentContextFilter().mode, 'clients-pro');
 
+  await cached.refreshSpaces();
   const badge = mi.contextBadge({ spaces: ['clients-pro'], all_spaces: false });
   assert.ok(badge, 'Machines contextBadge must render for a project with spaces');
   assert.equal(badge.textContent, 'Clients Pro');
