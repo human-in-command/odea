@@ -1,7 +1,7 @@
 import { fadeAt } from './network-circuit-tidy-pure.ts';
 
 type Point = { x: number; z: number };
-import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, heatTier, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackLift, trackOpacity } from './network-circuit-tracks-pure.ts';
+import { CIRCUIT_HUMAN, CIRCUIT_VIA, chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, heatTier, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackLift, trackOpacity, ribbonMemory } from './network-circuit-tracks-pure.ts';
 import type { HeatTier } from './network-circuit-tracks-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, CIRCUIT_SILVER_EDGE } from './network-palette-pure.ts';
 import { SLOT_COLORS_LIGHT } from '../core/tints-pure.ts';
@@ -20,6 +20,7 @@ const MASK_LIFT = THREAD_LIFT + 0.73, VIA_HEIGHT = 0.34, FOOT_HEIGHT = 0.40;
 const OPEN = 1e5, BACK = { track: 0.07, ring: 0.15, hole: 0.3 };
 
 export const reveal = { value: OPEN }, glided = { value: 0 };
+const staticRibbons = ribbonMemory();
 
 const TRACK_VERTEX = `uniform float uK; attribute vec2 aMove; attribute float aAcross;
   varying vec2 vG; varying float vAcross;
@@ -296,14 +297,10 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
       holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: 48 });
   }
   if (!glide && staticTracks.length) {
-    const deduped = dedupeTrackWays(staticTracks as unknown as Parameters<typeof dedupeTrackWays>[0]);
-    const allClaimed = deduped.length ? deduped[0].claimed : [];
     const hubs = [...(g.cityHubs?.values() || []), ...[...towerPads.values()].map((p) => p.from)];
-    for (const { item, ways } of deduped) {
-      for (const w of ways) {
-        const { points, normals } = circuitRibbonOf(w, item.width, THREAD_LIFT, allClaimed, hubs);
-        if (points.length) add((item as (typeof staticTracks)[number]).look as unknown as TrackLook, (item as (typeof staticTracks)[number]).opacity, 1, (item as (typeof staticTracks)[number]).phase, points, normals, [], []);
-      }
+    for (const { index, points, normals } of staticRibbons(staticTracks, hubs, THREAD_LIFT)) {
+      const { look, opacity, phase } = staticTracks[index];
+      add(look, opacity, 1, phase, points, normals, [], []);
     }
   }
   for (const pad of towerPads.values()) {
