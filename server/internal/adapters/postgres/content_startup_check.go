@@ -291,6 +291,15 @@ func probeEncryptedTableRow(
 	return probeResult{openErr: lastOpenErr}, nil
 }
 
+func openProbedJSON(ring domain.SecretKeyRing, scope domain.ContentScope, keyID string, hasClearKeys bool, raw []byte) error {
+	if hasClearKeys {
+		_, err := domain.ReadStoredContentJSONWithClearKeys(ring, scope, &keyID, raw)
+		return err
+	}
+	_, err := domain.OpenContentJSON(ring, scope, keyID, raw)
+	return err
+}
+
 func probeTableColumnRows(
 	ctx context.Context,
 	querier Querier,
@@ -324,13 +333,7 @@ func probeTableColumnRows(
 				continue
 			}
 			scope := domain.ContentScope{Table: table, Column: col.column, ScopeKind: spec.scopeKind, ScopeID: *scopeID}
-			var openErr error
-			if col.hasClearKeys {
-				_, openErr = domain.ReadStoredContentJSONWithClearKeys(ring, scope, &keyID, raw)
-			} else {
-				_, openErr = domain.OpenContentJSON(ring, scope, keyID, raw)
-			}
-			if openErr != nil {
+			if openErr := openProbedJSON(ring, scope, keyID, col.hasClearKeys, raw); openErr != nil {
 				lastOpenErr = openErr
 				continue
 			}

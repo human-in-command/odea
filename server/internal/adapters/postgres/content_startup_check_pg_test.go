@@ -253,10 +253,16 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 		INSERT INTO machines (owner_user_id, name, kind, created_at)
 		VALUES ($1, 'probe28box', 'machine', $2) RETURNING id
 	`, userID, now)
+	orgID := pgSeedOne(t, ctx, pool, `
+		INSERT INTO organizations (name, state) VALUES ('Probe 28 Org', 'active') RETURNING id
+	`)
+	teamID := pgSeedOne(t, ctx, pool, `
+		INSERT INTO teams (organization_id, name, is_default) VALUES ($1, 'Probe 28 Team', TRUE) RETURNING id
+	`, orgID)
 	agentID := pgSeedOne(t, ctx, pool, `
-		INSERT INTO agents (machine_id, name, agent_type, repo, user_id)
-		VALUES ($1, 'probe28-agent', 'codex', 'perso/odea', $2) RETURNING id
-	`, machID, userID)
+		INSERT INTO agents (machine_id, name, agent_type, repo)
+		VALUES ($1, 'probe28-agent', 'codex', 'perso/odea') RETURNING id
+	`, machID)
 	sessID := pgSeedOne(t, ctx, pool, `
 		INSERT INTO sessions (agent_id, code, adapter, wake_mode, started_at, last_seen_at)
 		VALUES ($1, 'prb28', 'codex', 'push', $2, $2) RETURNING id
@@ -271,11 +277,11 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 	`, threadID, userID, agentID)
 	deckID := pgSeedOne(t, ctx, pool, `
 		INSERT INTO decks (thread_id, title, owner_agent, state)
-		VALUES ($1, 'Plain deck', $2, 'open') RETURNING id
+		VALUES ($1, 'Plain deck', $2, 'draft') RETURNING id
 	`, threadID, agentID)
 	blockID := pgSeedOne(t, ctx, pool, `
 		INSERT INTO blocks (deck_id, thread_id, position, type, content, version, created_by, owner_agent, updated_by)
-		VALUES ($1, $2, 1, 'markdown', 'Plain block', 1, $3, $3, $3) RETURNING id
+		VALUES ($1, $2, 1, 'text', 'Plain block', 1, $3, $3, $3) RETURNING id
 	`, deckID, threadID, agentID)
 
 	ringV1, err := domain.NewSecretKeyRingFromHex("v1", strings.Repeat("a1", 32))
@@ -324,8 +330,8 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 				raw, keyID := sealJSONClear(domain.OwnerContentScope("actions", "parameters", userID), `{"role":"dev","secret":"v"}`, "role")
 				id := pgSeedOne(t, ctx, pool, `
 					INSERT INTO actions (type, target_session_id, requester_kind, requester_agent_id, requester_handle, depth, state, parameters, requested_at, content_key_id)
-					VALUES ('spawn', $1, 'agent', $2, 'probe28-agent', 1, 'requested', $3, $4, $5) RETURNING id
-				`, sessID, agentID, raw, now, keyID)
+					VALUES ($1, $2, 'agent', $3, 'probe28-agent', 1, 'requested', $4, $5, $6) RETURNING id
+				`, string(domain.ActionTypeSessionSpawn), sessID, agentID, raw, now, keyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM actions WHERE id = $1`, id) }
 			},
 		},
@@ -360,7 +366,7 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 				sealedReason := sealText(domain.ThreadContentScope("block_proposals", "reason", threadID), "Why")
 				id := pgSeedOne(t, ctx, pool, `
 					INSERT INTO block_proposals (block_id, deck_id, thread_id, operation, content, reason, version_base, state, by_agent, content_key_id)
-					VALUES ($1, $2, $3, 'edit', $4, $5, 1, 'pending', $6, $7) RETURNING id
+					VALUES ($1, $2, $3, 'edit', $4, $5, 1, 'open', $6, $7) RETURNING id
 				`, blockID, deckID, threadID, sealedContent.Value, sealedReason.Value, agentID, sealedContent.KeyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM block_proposals WHERE id = $1`, id) }
 			},
@@ -393,7 +399,7 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 				sealed := sealText(domain.ThreadContentScope("blocks", "content", threadID), "Encrypted block")
 				id := pgSeedOne(t, ctx, pool, `
 					INSERT INTO blocks (deck_id, thread_id, position, type, content, version, created_by, owner_agent, updated_by, content_key_id)
-					VALUES ($1, $2, 2, 'markdown', $3, 1, $4, $4, $4, $5) RETURNING id
+					VALUES ($1, $2, 2, 'text', $3, 1, $4, $4, $4, $5) RETURNING id
 				`, deckID, threadID, sealed.Value, agentID, sealed.KeyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM blocks WHERE id = $1`, id) }
 			},
@@ -438,7 +444,7 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 				sealedPanels := sealJSON(domain.ThreadContentScope("deck_rounds", "panels", threadID), `[]`)
 				if _, err := pool.Exec(ctx, `
 					INSERT INTO deck_rounds (deck_id, round, title, nature, panels, content_key_id)
-					VALUES ($1, 1, $2, 'presentation', $3, $4)
+					VALUES ($1, 1, $2, 'read', $3, $4)
 				`, deckID, sealedTitle.Value, []byte(sealedPanels.Value), sealedTitle.KeyID); err != nil {
 					t.Fatalf("seed deck_rounds: %v", err)
 				}
@@ -451,7 +457,7 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 				sealed := sealText(domain.ThreadContentScope("decks", "title", threadID), "Encrypted deck")
 				id := pgSeedOne(t, ctx, pool, `
 					INSERT INTO decks (thread_id, title, owner_agent, state, content_key_id)
-					VALUES ($1, $2, $3, 'open', $4) RETURNING id
+					VALUES ($1, $2, $3, 'draft', $4) RETURNING id
 				`, threadID, sealed.Value, agentID, sealed.KeyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM decks WHERE id = $1`, id) }
 			},
@@ -495,9 +501,9 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 			setup: func(t *testing.T) func() {
 				raw, keyID := sealJSONClear(domain.OwnerContentScope("handoffs", "parameters", userID), `{"role":"dev","secret":"note"}`, "role")
 				id := pgSeedOne(t, ctx, pool, `
-					INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, parameters, requested_at, content_key_id)
-					VALUES ($1, $2, 'handoff_note', 'agent', 'probe28-agent', $3, $4, $5, $6) RETURNING id
-				`, sessID, agentID, userID, raw, now, keyID)
+					INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, parameters, requested_at, due_at, content_key_id)
+					VALUES ($1, $2, 'handoff_note', 'agent', 'probe28-agent', $3, $4, $5, $6, $7) RETURNING id
+				`, sessID, agentID, userID, raw, now, now.Add(time.Hour), keyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM handoffs WHERE id = $1`, id) }
 			},
 		},
@@ -528,9 +534,9 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 			setup: func(t *testing.T) func() {
 				sealed := sealText(domain.ThreadContentScope("pending_agent_invites", "reason", threadID), "Invite reason")
 				id := pgSeedOne(t, ctx, pool, `
-					INSERT INTO pending_agent_invites (thread_id, target_agent_id, owner_user_id, requester_handle, reason, state, created_at, content_key_id)
-					VALUES ($1, $2, $3, 'probe28-agent', $4, 'pending', $5, $6) RETURNING id
-				`, threadID, agentID, userID, sealed.Value, now, sealed.KeyID)
+					INSERT INTO pending_agent_invites (thread_id, team_id, target_agent_id, owner_user_id, requester_handle, reason, state, created_at, content_key_id)
+					VALUES ($1, $2, $3, $4, 'probe28-agent', $5, 'pending', $6, $7) RETURNING id
+				`, threadID, teamID, agentID, userID, sealed.Value, now, sealed.KeyID)
 				return func() { _, _ = pool.Exec(ctx, `DELETE FROM pending_agent_invites WHERE id = $1`, id) }
 			},
 		},
@@ -612,7 +618,7 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 				sealed := sealText(domain.ThreadContentScope("thread_pins", "note", threadID), "Pin note")
 				if _, err := pool.Exec(ctx, `
 					INSERT INTO thread_pins (user_id, thread_id, kind, note, content_key_id)
-					VALUES ($1, $2, 'pin', $3, $4)
+					VALUES ($1, $2, 'waiting', $3, $4)
 				`, userID, threadID, sealed.Value, sealed.KeyID); err != nil {
 					t.Fatalf("seed thread_pins: %v", err)
 				}
