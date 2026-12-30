@@ -64,24 +64,35 @@ class PlanTest(unittest.TestCase):
     def test_the_command_is_one_process_per_call_with_the_end_reporter(self):
         cmd = ft.node_command(REPO, ['tests/front/plans/a.test.mjs'])
         self.assertIn('--experimental-test-isolation=none', cmd)
+        self.assertIn('--test-reporter=spec', cmd)
+        self.assertIn('--test-reporter-destination=stdout', cmd)
         self.assertTrue(any(arg.startswith('--test-reporter=') and arg.endswith('front_tests_reporter.mjs') for arg in cmd))
+        self.assertIn('--test-reporter-destination=stderr', cmd)
         self.assertEqual(cmd[-1], 'tests/front/plans/a.test.mjs')
 
 
 class ParseTest(unittest.TestCase):
     def test_the_end_marker_is_required_and_failures_are_listed(self):
-        finished, failures = ft.parse_output('front-fail /x/a.test.mjs: t: boom\nfront-end\n')
+        finished, failures, _counts = ft.parse_output('front-fail /x/a.test.mjs: t: boom\nfront-end\n')
         self.assertTrue(finished)
         self.assertEqual(failures, ['/x/a.test.mjs: t: boom'])
 
     def test_no_marker_means_the_process_did_not_reach_its_end(self):
-        finished, failures = ft.parse_output('some output\n')
+        finished, failures, counts = ft.parse_output('some output\n')
         self.assertFalse(finished)
         self.assertEqual(failures, [])
+        self.assertEqual(counts, {'tests': 0, 'pass': 0, 'fail': 0, 'skipped': 0, 'todo': 0})
+
+    def test_the_count_line_is_read(self):
+        finished, _failures, counts = ft.parse_output(
+            'front-count tests=4 pass=1 fail=1 skipped=1 todo=1\nfront-end\n')
+        self.assertTrue(finished)
+        self.assertEqual(counts, {'tests': 4, 'pass': 1, 'fail': 1, 'skipped': 1, 'todo': 1})
 
 
 @unittest.skipUnless(node_major() >= 22, 'needs Node 22 for the single-process runner')
 class RealProcessTest(unittest.TestCase):
+
     def tree(self, files):
         root = Path(tempfile.mkdtemp(prefix='front-tests-'))
         self.addCleanup(shutil.rmtree, root, True)
@@ -120,7 +131,7 @@ class RealProcessTest(unittest.TestCase):
                           "import assert from 'node:assert';\nassert.equal(1, 1);\n"})
         status, output = self.run_runner(root)
         self.assertEqual(status, 0, output)
-        self.assertIn('1 files in 1 folder processes and 0 isolated processes; 0 failing tests', output)
+        self.assertIn('1 files in 1 folder processes and 0 isolated processes; 1 tests: 1 passed, 0 failed, 0 skipped, 0 todo', output)
 
     def test_an_import_that_throws_fails_the_run(self):
         root = self.tree({'tests/front/plans/throws.test.mjs': "throw new Error('boom at import');\n"})
@@ -130,10 +141,19 @@ class RealProcessTest(unittest.TestCase):
     def test_a_failing_test_fails_the_run_and_is_counted(self):
         root = self.tree({'tests/front/plans/bad.test.mjs':
                           "import test from 'node:test';\nimport assert from 'node:assert';\n"
-                          "test('bad', () => assert.equal(1, 2, 'boom'));\n"})
+                          "test('good', () => {});\ntest('bad', () => assert.equal(1, 2, 'boom'));\n"})
         status, output = self.run_runner(root)
         self.assertEqual(status, 1, output)
-        self.assertIn('1 failing tests', output)
+        self.assertIn('2 tests: 1 passed, 1 failed, 0 skipped, 0 todo', output)
+        self.assertIn('bad: boom', output)
+
+    def test_skipped_and_todo_tests_are_counted_apart(self):
+        root = self.tree({'tests/front/plans/a.test.mjs':
+                          "import test from 'node:test';\ntest('a', { skip: 'later' }, () => {});\n"
+                          "test.todo('b');\ntest('c', () => {});\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 0, output)
+        self.assertIn('3 tests: 1 passed, 0 failed, 1 skipped, 1 todo', output)
 
     def test_reverse_runs_with_the_same_outcome(self):
         root = self.tree({'tests/front/plans/a.test.mjs': "import test from 'node:test';\ntest('a', () => {});\n",

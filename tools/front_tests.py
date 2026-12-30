@@ -20,6 +20,7 @@ FRONT = "tests/front"
 SETUP = "tests/front/setup-locale.mjs"
 REPORTER = "tools/front_tests_reporter.mjs"
 END_MARKER = "front-end"
+COUNT_KEYS = ("tests", "pass", "fail", "skipped", "todo")
 
 ISOLATED = {
     "tests/front/for-you/": "for-you.ts sets window.matchMedia when it loads and keeps state in for-you-shared.ts.",
@@ -56,7 +57,9 @@ def plan(files: list[str], reverse: bool) -> tuple[list[tuple[str, list[str]]], 
 
 def node_command(root: Path, files: list[str]) -> list[str]:
     return ["node", "--test", "--experimental-test-isolation=none",
-            f"--import={(root / SETUP).as_uri()}", f"--test-reporter={root / REPORTER}", *files]
+            f"--import={(root / SETUP).as_uri()}",
+            "--test-reporter=spec", "--test-reporter-destination=stdout",
+            f"--test-reporter={root / REPORTER}", "--test-reporter-destination=stderr", *files]
 
 
 def run_node(root: Path, files: list[str]) -> tuple[int, str]:
@@ -64,11 +67,17 @@ def run_node(root: Path, files: list[str]) -> tuple[int, str]:
     return proc.returncode, proc.stdout + proc.stderr
 
 
-def parse_output(output: str) -> tuple[bool, list[str]]:
+def parse_output(output: str) -> tuple[bool, list[str], dict[str, int]]:
     lines = output.splitlines()
     finished = END_MARKER in lines
     failures = [line[len("front-fail "):] for line in lines if line.startswith("front-fail ")]
-    return finished, failures
+    counts = {key: 0 for key in COUNT_KEYS}
+    for line in lines:
+        if line.startswith("front-count "):
+            for item in line.split()[1:]:
+                key, value = item.split("=")
+                counts[key] = int(value)
+    return finished, failures, counts
 
 
 def main(argv: list[str]) -> int:
@@ -87,12 +96,13 @@ def main(argv: list[str]) -> int:
     passes += [(f"isolated {rel}", [rel]) for rel in isolated]
 
     status = 0
-    failing = 0
+    totals = {key: 0 for key in COUNT_KEYS}
     for label, files in passes:
         code, output = run_node(root, files)
         print(output, end="" if output.endswith("\n") else "\n")
-        finished, failures = parse_output(output)
-        failing += len(failures)
+        finished, _failures, counts = parse_output(output)
+        for key in COUNT_KEYS:
+            totals[key] += counts[key]
         if not finished:
             print(f"front tests: {label} did not reach its end: a test ended the process (exit {code})", file=sys.stderr)
             status = 1
@@ -100,7 +110,8 @@ def main(argv: list[str]) -> int:
             print(f"front tests: {label} exited with {code}", file=sys.stderr)
             status = 1
     print(f"front tests: {len(expected)} files in {len(folders)} folder processes "
-          f"and {len(isolated)} isolated processes; {failing} failing tests")
+          f"and {len(isolated)} isolated processes; {totals['tests']} tests: "
+          f"{totals['pass']} passed, {totals['fail']} failed, {totals['skipped']} skipped, {totals['todo']} todo")
     return status
 
 

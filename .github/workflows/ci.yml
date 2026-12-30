@@ -130,7 +130,7 @@ jobs:
             grep -Eq "$1" <<< "$CHANGED" && echo "true" || echo "false"
           }
 
-          FRONTEND=$(match '^(web/|tests/front/|\.github/workflows/ci\.yml$)')
+          FRONTEND=$(match '^(web/|tests/front/|tools/front_tests(\.py|_reporter\.mjs|_test\.py)$|\.github/workflows/ci\.yml$)')
           # Each list also holds the paths its Go tests read outside their module (a change there must run them):
           # connector: internal/stale TestNoLivePattern scans server/ and web/ (the whole tree: the cost of this list);
           # server: domain/not_participant_test.go reads connector/grammar/, httpapi/typed_row_render_test.go reads
@@ -177,7 +177,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run PR title & release notes unit tests
-        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publish_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py tools/prepush_checks_test.py tools/comment_guard_test.py tools/comment_proof_test.py tools/docs_paths_test.py tools/gen_ref_docs_test.py tools/names_types_guard_test.py tools/front_tests_test.py
+        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publish_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py tools/prepush_checks_test.py tools/comment_guard_test.py tools/comment_proof_test.py tools/docs_paths_test.py tools/gen_ref_docs_test.py tools/names_types_guard_test.py
 
       - name: Check generated reference docs are up to date
         run: python3 tools/gen_ref_docs.py check
@@ -249,6 +249,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
+
+      - name: Run front test runner unit tests (fails, not skips, without Node 22)
+        run: python3 tools/front_tests_test.py
 
       - name: Run Frontend pure-logic & theme tests
         run: python3 tools/front_tests.py
