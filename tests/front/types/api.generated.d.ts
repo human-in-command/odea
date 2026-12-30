@@ -5492,6 +5492,26 @@ export interface AuthUiAccountProfileResponseJSON {
   email: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowserJSON */
+export interface AuthUiBrowserJSON {
+  id: number;
+  browser: string;
+  ip: string;
+  signed_in_at: string;
+  last_used_on: string | null;
+  current: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowserSignOutResponseJSON */
+export interface AuthUiBrowserSignOutResponseJSON {
+  signed_out: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowsersResponseJSON */
+export interface AuthUiBrowsersResponseJSON {
+  items: AuthUiBrowserJSON[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
 export interface AuthUiCodeChangeResponseJSON {
   changed: boolean;
@@ -11756,6 +11776,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}': Apiv3MessageHiddenResponse;
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
+  'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
@@ -11848,6 +11869,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;
   'GET /api/v3/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
+  'GET /api/v3/ui/account/browsers': AuthUiBrowsersResponseJSON;
   'GET /api/v3/ui/activity': UiActivityListResponse;
   'GET /api/v3/ui/auth-factors': UiAuthFactorsResponse;
   'GET /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
@@ -12078,6 +12100,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/ui/account/browsers/sign-out-others': AuthUiBrowserSignOutResponseJSON;
   'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;

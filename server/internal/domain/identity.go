@@ -182,11 +182,14 @@ type Team struct {
 
 // UISession represents an authenticated human web interface cookie session.
 type UISession struct {
-	TokenHash string
-	UserID    int64
-	ShortCode bool
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	TokenHash  string
+	UserID     int64
+	ShortCode  bool
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	Browser    string
+	IP         string
+	LastUsedOn *time.Time
 }
 
 type Machine struct {

@@ -22,6 +22,7 @@ const (
 type codeFakeRepo struct {
 	authports.Sessions
 	authports.Users
+	authports.BrowserSessions
 	factor   []byte
 	upserts  int
 	alerts   []authports.AuthFactorAlertParams
@@ -90,7 +91,7 @@ func newCodeTestService(t *testing.T) (*Service, *codeFakeRepo) {
 	for cookie, userID := range map[string]int64{"this-browser": 1, "other-browser": 1, "someone-else": 2} {
 		repo.sessions[shared.SHA256Hex(cookie)] = domain.UISession{UserID: userID}
 	}
-	svc := NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, CodeChange: repo, PasskeySecurity: repo},
+	svc := NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, Browsers: repo, PasskeySecurity: repo},
 		passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
 	return svc, repo
 }
