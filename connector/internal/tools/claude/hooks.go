@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// quoteBinary: the agent binary, quoted for a shell line.
 func quoteBinary(bin string) string { return hooks.Quote(bin) }
 
 // ClaudeHooks: Claude Code's four hooks. PermissionRequest waits for Odea's
@@ -41,7 +40,6 @@ func claudeEntry(h hooks.Hook) *hooks.Object {
 	return o
 }
 
-// ClaudeFile: `<directory>/settings.json`, `hooks`.
 func ClaudeFile(folder string) hooks.ToolFile {
 	return hooks.ToolFile{Name: "claude", Path: filepath.Join(folder, "settings.json"), Factory: claudeEntry,
 		Events: func(r *hooks.Object, create bool) (*hooks.Object, error) {
@@ -49,7 +47,6 @@ func ClaudeFile(folder string) hooks.ToolFile {
 		}}
 }
 
-// Install: contrat.Hooks.
 func (c *Claude) Install(binary string) (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -90,7 +87,6 @@ func (c *Claude) Verify() (string, error) {
 	return st, nil
 }
 
-// Remove: contrat.Hooks.
 func (c *Claude) Remove() (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -192,14 +188,12 @@ func syncStatusLine(path, wantCmd, backups string) error {
 	return machine.WriteAtomic(path, []byte(after+"\n"), mode)
 }
 
-// OldHooks: contract.OldHooksCleaner.
 func (c *Claude) OldHooks() (string, []string, error) {
 	f := ClaudeFile(c.root)
 	l, err := f.Old(hooks.IsOldAgora)
 	return f.Path, l, err
 }
 
-// RemoveOldHooks: contract.OldHooksCleaner.
 func (c *Claude) RemoveOldHooks() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

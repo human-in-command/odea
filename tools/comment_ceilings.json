@@ -31,7 +31,7 @@
   "connector/internal/testguard": 12,
   "connector/internal/testhome": 13,
   "connector/internal/tools": 29,
-  "connector/internal/tools/claude": 1948,
+  "connector/internal/tools/claude": 1848,
   "connector/internal/tools/codex": 831,
   "connector/internal/tools/cursor": 850,
   "connector/internal/tools/dsh": 479,
