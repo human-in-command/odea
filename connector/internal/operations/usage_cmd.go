@@ -54,53 +54,60 @@ func (g *Operations) usageSubscriptionsCmd() (Output, error) {
 	}, nil
 }
 
-func renderUsageSubscriptionsText(p *apiv3.UsageSubscriptionsResponse) string {
-	if len(p.Subscriptions) == 0 {
+func renderUsageSubscriptionsText(payload *apiv3.UsageSubscriptionsResponse) string {
+	if len(payload.Subscriptions) == 0 {
 		return "No subscriptions."
 	}
-	var b strings.Builder
-	for i, s := range p.Subscriptions {
+	var builder strings.Builder
+	for i, sub := range payload.Subscriptions {
 		if i > 0 {
-			b.WriteString("\n")
+			builder.WriteString("\n")
 		}
-		avail := string(s.Availability.Reason)
-		if s.Availability.NextAvailableAt != nil {
-			avail += " (until " + *s.Availability.NextAvailableAt + ")"
-		}
-		fmt.Fprintf(&b, "%s (%s · %s) — %s\n", s.Name, s.Provider, s.BillingTier, avail)
-		for _, w := range s.Windows {
-			used := unknownMeasureLabel
-			if w.ShareUsed != nil {
-				used = fmt.Sprintf("%.1f%%", *w.ShareUsed)
-			}
-			left := unknownMeasureLabel
-			if w.ShareLeft != nil {
-				left = fmt.Sprintf("%.1f%%", *w.ShareLeft)
-			}
-			resets := unknownMeasureLabel
-			if w.ResetsAt != nil {
-				resets = *w.ResetsAt
-			}
-			starts := unknownMeasureLabel
-			if w.StartsAt != nil {
-				starts = *w.StartsAt
-			}
-			outdated := ""
-			if w.Outdated {
-				outdated = " [outdated]"
-			}
-			fmt.Fprintf(&b, "  %-10s %-8s used=%-7s left=%-7s resets=%s starts=%s measured=%s%s\n",
-				w.Scope, w.Window, used, left, resets, starts, w.MeasuredAt, outdated)
-		}
-		for _, c := range s.Credits {
-			left := unknownMeasureLabel
-			if c.ShareLeft != nil {
-				left = fmt.Sprintf("%.1f%%", *c.ShareLeft)
-			}
-			fmt.Fprintf(&b, "  credit %-10s left=%-7s expires=%s\n", c.QuotaKey, left, c.ExpiresAt)
-		}
+		appendUsageSubscriptionText(&builder, sub)
 	}
-	return strings.TrimRight(b.String(), "\n")
+	return strings.TrimRight(builder.String(), "\n")
+}
+
+func appendUsageSubscriptionText(builder *strings.Builder, sub apiv3.UsageSubscriptionItem) {
+	avail := string(sub.Availability.Reason)
+	if sub.Availability.NextAvailableAt != nil {
+		avail += " (until " + *sub.Availability.NextAvailableAt + ")"
+	}
+	fmt.Fprintf(builder, "%s (%s · %s) — %s\n", sub.Name, sub.Provider, sub.BillingTier, avail)
+	for _, win := range sub.Windows {
+		outdated := ""
+		if win.Outdated {
+			outdated = " [outdated]"
+		}
+		fmt.Fprintf(builder, "  %-10s %-8s used=%-7s left=%-7s resets=%s starts=%s measured=%s%s\n",
+			win.Scope,
+			win.Window,
+			formatSubscriptionShare(win.ShareUsed),
+			formatSubscriptionShare(win.ShareLeft),
+			formatSubscriptionTimestamp(win.ResetsAt),
+			formatSubscriptionTimestamp(win.StartsAt),
+			win.MeasuredAt,
+			outdated,
+		)
+	}
+	for _, credit := range sub.Credits {
+		fmt.Fprintf(builder, "  credit %-10s left=%-7s expires=%s\n",
+			credit.QuotaKey, formatSubscriptionShare(credit.ShareLeft), credit.ExpiresAt)
+	}
+}
+
+func formatSubscriptionShare(val *float64) string {
+	if val == nil {
+		return unknownMeasureLabel
+	}
+	return fmt.Sprintf("%.1f%%", *val)
+}
+
+func formatSubscriptionTimestamp(val *string) string {
+	if val == nil {
+		return unknownMeasureLabel
+	}
+	return *val
 }
 
 func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
