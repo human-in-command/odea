@@ -129,6 +129,14 @@ test('pendingActions: nothing to decide gives an empty list', () => {
 });
 
 
+test('a first machine waits in the queue of an account that owns none yet', () => {
+  const desk = { pending: { items: [{ user_code: 'ABC234', machine: 'box', requested_at: '2026-12-30T11:00:00Z' }] } };
+  const [item, ...rest] = V.pendingActions([], new Map(), desk);
+  assert.deepEqual(rest, []);
+  assert.equal(item.kind, 'enrollment');
+  assert.equal(item.key, 'ABC234');
+});
+
 test('focusAfter: the next line, else the previous one, else the title', () => {
   const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   assert.equal(V.focusAfter(l, 'a'), 'b');
