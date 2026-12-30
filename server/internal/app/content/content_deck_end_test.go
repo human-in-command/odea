@@ -52,7 +52,7 @@ func TestTheFilingSignalDescribesTheVersionFiledAndNamesTheDraft(t *testing.T) {
 		Threads: repo, ThreadAgents: repo, Decks: repo, Breadcrumbs: repo, DeckReviews: &deckReviewStubRepo{}, DeckThreadPolicies: repo,
 	}, nil, ports.NewFakeClock(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC)), domain.SecretKeyRing{})
 
-	if _, err := svc.WarnDeckEnd(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "bob"}, 10, 5, nil); err != nil {
+	if _, err := svc.WarnDeckEnd(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "bob"}, 10, 5, nil, domain.FeedbackAudience{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"Title read", "on v1, v2 in draft"} {

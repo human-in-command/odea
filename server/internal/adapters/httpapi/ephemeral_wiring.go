@@ -122,15 +122,16 @@ func (a uiContentAdapter) FileDocuments(ctx context.Context, request uihttp.Fili
 		decks[i] = contentapp.FilingDeck(d)
 	}
 	res, woken, err := a.svc.FileDocuments(ctx, contentapp.FileDocumentsInput{
-		Actor:            request.Actor,
-		Now:              request.Now,
-		Decks:            decks,
-		Named:            request.Named,
-		LookupActor:      request.Hooks.LookupActor,
-		LoadThread:       request.Hooks.LoadThread,
-		BuildExitMessage: contenthttp.BuildDeckReviewExitMessage,
-		PublishMessage:   request.Hooks.PublishMessage,
-		WakeHibernated:   request.Hooks.WakeHibernated,
+		Actor:              request.Actor,
+		Now:                request.Now,
+		Decks:              decks,
+		Named:              request.Named,
+		LookupActor:        request.Hooks.LookupActor,
+		LoadThread:         request.Hooks.LoadThread,
+		BuildExitMessage:   contenthttp.BuildDeckReviewExitMessage,
+		PublishMessage:     request.Hooks.PublishMessage,
+		WakeHibernated:     request.Hooks.WakeHibernated,
+		WakeHibernatedLine: request.Hooks.WakeHibernatedLine,
 	})
 	if err != nil {
 		return uihttp.FileDocumentsResult{}, err
@@ -282,6 +283,10 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 	d.NotifyMachineConfigChanged = rt.deps.Orchestration.NotifyMachineConfigChanged
 	d.WakeHibernatedHandoffsForThread = func(ctx context.Context, threadID int64) error {
 		_, err := rt.deps.Orchestration.WakeHibernatedHandoffsForThread(ctx, threadID, nil)
+		return err
+	}
+	d.WakeHibernatedLineOfSession = func(ctx context.Context, threadID, sessionID int64) error {
+		_, err := rt.deps.Orchestration.WakeHibernatedLineOfSession(ctx, threadID, sessionID)
 		return err
 	}
 	d.LaunchSession = func(ctx context.Context, actor domain.Actor, in uihttp.LaunchSessionInput) (uihttp.LaunchSessionResult, error) {

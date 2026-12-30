@@ -19,9 +19,10 @@ const BreadcrumbLineMax = 200
 // SessionChainLink is one link of a completed handoff chain: a session and
 // whether it is still open.
 type SessionChainLink struct {
-	SessionID int64
-	AgentID   int64
-	Alive     bool
+	SessionID  int64
+	AgentID    int64
+	Alive      bool
+	Hibernated bool
 }
 
 // WakeTarget names the agent (and optionally the session) a breadcrumb goes to.

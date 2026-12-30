@@ -9,16 +9,17 @@ import (
 )
 
 type DeckArchiveInput struct {
-	Actor            domain.Actor
-	Thread           domain.ThreadSummary
-	DeckID           int64
-	ActorAgentID     int64
-	WhoName          string
-	Done             bool
-	Round            *int
-	BuildExitMessage func(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
-	PublishMessage   func(ctx context.Context, threadID, messageID int64)
-	WakeHibernated   func(ctx context.Context, threadID int64)
+	Actor              domain.Actor
+	Thread             domain.ThreadSummary
+	DeckID             int64
+	ActorAgentID       int64
+	WhoName            string
+	Done               bool
+	Round              *int
+	BuildExitMessage   func(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool)
+	PublishMessage     func(ctx context.Context, threadID, messageID int64)
+	WakeHibernated     func(ctx context.Context, threadID int64)
+	WakeHibernatedLine func(ctx context.Context, threadID, sessionID int64)
 }
 
 func (s *Service) ArchiveOrExitDeck(ctx context.Context, input DeckArchiveInput) (domain.Deck, []string, error) {
@@ -39,7 +40,7 @@ func (s *Service) ArchiveOrExitDeck(ctx context.Context, input DeckArchiveInput)
 		return domain.Deck{}, nil, err
 	}
 	now := s.clock.Now().UTC()
-	msgIDPtr, err := s.applyDeckArchive(ctx, input, deck, deckID, effectiveMode, myRemarks, !tells, now)
+	msgIDPtr, audience, err := s.applyDeckArchive(ctx, input, deck, deckID, effectiveMode, myRemarks, !tells, now)
 	if err != nil {
 		return domain.Deck{}, nil, err
 	}
@@ -52,11 +53,11 @@ func (s *Service) ArchiveOrExitDeck(ctx context.Context, input DeckArchiveInput)
 	}
 	woken := []string{}
 	if input.Done && tells && input.Actor.Kind == domain.ActorOperator {
-		if names, werr := s.WarnDeckEnd(ctx, input.Actor, threadID, deckID, &deck); werr == nil {
+		if names, werr := s.WarnDeckEnd(ctx, input.Actor, threadID, deckID, &deck, audience); werr == nil {
 			woken = append(woken, names...)
 		}
-		if msgIDPtr != nil && input.WakeHibernated != nil {
-			input.WakeHibernated(ctx, threadID)
+		if msgIDPtr != nil {
+			wakeFeedbackAudience(ctx, threadID, audience, input.WakeHibernated, input.WakeHibernatedLine)
 		}
 	}
 	return updated, woken, nil
@@ -90,16 +91,24 @@ func (s *Service) deckArchivePrecheck(ctx context.Context, actor domain.Actor, t
 	return effectiveMode, myRemarks, tells, nil
 }
 
-func (s *Service) applyDeckArchive(ctx context.Context, input DeckArchiveInput, deck domain.Deck, deckID int64, effectiveMode string, myRemarks []domain.BlockRemark, silent bool, now time.Time) (*int64, error) {
+func (s *Service) applyDeckArchive(ctx context.Context, input DeckArchiveInput, deck domain.Deck, deckID int64, effectiveMode string, myRemarks []domain.BlockRemark, silent bool, now time.Time) (*int64, domain.FeedbackAudience, error) {
+	var audience domain.FeedbackAudience
 	threadID := input.Thread.ID
 	if input.Done && input.Actor.Kind == domain.ActorOperator {
 		content, eventData, emit := input.BuildExitMessage(threadID, deck, input.WhoName, myRemarks)
 		emit = emit && !silent
+		if emit {
+			var err error
+			if audience, err = s.feedbackAudience(ctx, input.Actor, threadID, input.ActorAgentID, deck, myRemarks); err != nil {
+				return nil, audience, err
+			}
+			eventData.Recipients = audience.Recipients
+		}
 		msgID, _, exitErr := s.FinalizeDeckReviewExit(ctx, input.Actor.UserID, input.Thread, deck, input.ActorAgentID, content, eventData, emit, effectiveMode)
 		if exitErr != nil {
-			return nil, exitErr
+			return nil, audience, exitErr
 		}
-		return msgID, nil
+		return msgID, audience, nil
 	}
 	_, rawEventData, err := domain.EncodeEventFields(domain.DocumentEvent{
 		Actor:         domain.HumanEventActor(input.WhoName),
@@ -110,7 +119,7 @@ func (s *Service) applyDeckArchive(ctx context.Context, input DeckArchiveInput, 
 		Title:         deck.Title,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("encode deck archive event: %w", err)
+		return nil, audience, fmt.Errorf("encode deck archive event: %w", err)
 	}
 	mid, err := s.ArchiveDeck(ctx, threadID, deckID, &now, &input.WhoName, DeckSystemEvent{
 		CausedByAgent: input.ActorAgentID,
@@ -119,7 +128,7 @@ func (s *Service) applyDeckArchive(ctx context.Context, input DeckArchiveInput, 
 		Now:           now,
 	})
 	if err != nil {
-		return nil, err
+		return nil, audience, err
 	}
-	return &mid, nil
+	return &mid, audience, nil
 }
