@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 
 import { DICT, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { documentVersionBadge } from '../../../web/js/decks/decks-pure.ts';
@@ -283,6 +283,8 @@ function installFakeDom() {
     }
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('version labels read "Version N" in both languages', () => {
   assert.equal(DICT.en['docs.round_n'], 'Version {n}');

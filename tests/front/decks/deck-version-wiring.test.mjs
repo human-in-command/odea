@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { installFakeDom } from './fake-dom.mjs';
@@ -40,6 +40,8 @@ async function screen(server = {}) {
 
 const shown = (s) => s.state.blocks.map((b) => b.id);
 const last = (s, end) => s.calls.filter((c) => c.path.endsWith(end)).at(-1);
+
+afterEach(async () => { const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts'); setAppLanguage('fr'); });
 
 test('the version on screen stays when the next one arrives, and the reader is shown the way to it', async () => {
   const s = await screen();

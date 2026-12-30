@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { adoptReadReader, answeredAt, answerIsSent, leftEmptyNote, readerGesture } from '../../../web/js/decks/decks-answer-pure.ts';
@@ -19,6 +19,8 @@ function held() {
   const reply = new Promise((ok) => { answer = ok; });
   return { request: () => reply, answer };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('two gestures answered in the wrong order end on a new read, once both are done', async () => {
   const sync = synced(reader('to_answer', true, 2));
@@ -122,6 +124,7 @@ test('the banner is dated from the version on screen', () => {
 });
 
 test('the end of the stack says all decided only when nothing remains', () => {
+  setAppLanguage('en');
   const blocks = [panel(1, null, { status: 'kept' })];
   assert.equal(stackBottom(blocks, new Set(), undefined, 0).title, 'Everything is decided.');
   assert.equal(stackBottom(blocks, new Set(), undefined, 1).title, stackBottom([], new Set()).title);

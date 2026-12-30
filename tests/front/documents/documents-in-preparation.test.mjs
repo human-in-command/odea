@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
@@ -69,6 +69,8 @@ const agentNote = {
   activity_at: '2026-12-30T11:50:00Z',
   reader: { state: 'to_read', remaining: 0, unread: false, answered: false },
 };
+
+afterEach(() => I18N.setAppLanguage('fr'));
 
 test('filterBy keeps server in_preparation drafts while excluding agent notes and raw legacy drafts', () => {
   const legacyDraft = { ...firstDraft, id: 105, reader: undefined, preparation: undefined };

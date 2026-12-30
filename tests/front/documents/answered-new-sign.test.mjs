@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lineSign, line } from '../../../web/js/documents/all-documents-groups-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
@@ -13,6 +13,8 @@ const base = {
 const reader = (state, extra = {}) => ({ state, remaining: 0, unread: false, answered: false, ...extra });
 const answered = { ...base, deck_state: 'reviewed', reader: reader('answered', { answered: true }) };
 const unread = reader('to_read', { unread: true });
+
+afterEach(() => setAppLanguage('fr'));
 
 test('an answered deck with state "new" never shows the "New" sign', () => {
   setAppLanguage('en');

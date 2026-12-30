@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
@@ -23,6 +23,8 @@ function withLang(lang, fn) {
     setAppLanguage('en');
   }
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('readOnlyCause and readOnlyReason cover all five read-only causes in FR and EN', () => {
   assert.equal(readOnlyCause({ threadState: 'open', doc: { nature: 'decide' } }), null);

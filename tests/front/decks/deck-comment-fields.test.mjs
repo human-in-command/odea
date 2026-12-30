@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { onlyOpenField, passageAfterOpening, partRank, partCommentName, remarkKeyTarget } from '../../../web/js/decks/decks-fields-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
@@ -6,6 +6,8 @@ import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 const IMAGE = { type: 'image/png', name: 'a.png' };
 const FILE = { type: 'application/pdf', name: 'a.pdf' };
 const part = (id, over = {}) => ({ id, type: 'attachment', attachment: IMAGE, caption: null, remarks: [], ...over });
+
+afterEach(() => setAppLanguage('fr'));
 
 test('onlyOpenField opens the one field and closes every other', () => {
   const open = onlyOpenField(7);

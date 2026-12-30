@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
@@ -22,6 +22,8 @@ function draftStore(blockDrafts = {}, documentDraft = '') {
     document: () => doc,
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('the texts typed and not kept are listed in deck order, a blank one is nothing', () => {
   const blocks = [panel(3, 'to_review'), panel(1, 'to_review'), panel(2, 'to_review')];
