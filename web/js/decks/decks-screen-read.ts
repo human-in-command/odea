@@ -36,7 +36,7 @@ export type ReadContext = {
 function createView({ state, backLine, draw }: ReadContext, choice: () => DeckChoice[]) {
   const visible = () => {
     const v = filteredView(aShow(), state.filter, choice());
-    return state.mode === 'mobile' ? phoneView(v) : v;
+    return state.mode === 'mobile' || state.oneAtATime ? phoneView(v) : v;
   };
   const ids = () => visible().cards.map((b) => b.id);
   const fresh = () => {
