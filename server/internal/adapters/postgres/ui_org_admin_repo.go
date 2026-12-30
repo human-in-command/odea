@@ -157,10 +157,10 @@ func (r *UIRepo) RevokeInvitationTx(
 		q := r.q(txCtx)
 		var row uiports.RevokeInvitationRow
 		err := q.QueryRow(txCtx, `
-			SELECT created_by_user_id, expires_at, used_at, revoked_at
+			SELECT expires_at, used_at, revoked_at
 			FROM invitations
 			WHERE id = $1 AND organization_id = $2
-		`, invID, orgID).Scan(&row.CreatedByUserID, &row.ExpiresAt, &row.UsedAt, &row.RevokedAt)
+		`, invID, orgID).Scan(&row.ExpiresAt, &row.UsedAt, &row.RevokedAt)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domain.ErrNotFound
@@ -184,7 +184,7 @@ func (r *UIRepo) RevokeInvitationTx(
 	})
 }
 
-// CreateTeamTx creates a team, adds the creator as a member, and audits the creation atomically.
+// CreateTeamTx creates a team, adds the creator when they belong to the organization, and audits the creation atomically.
 func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams) (int64, error) {
 	var teamID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -205,9 +205,9 @@ func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams)
 		}
 		if _, err := q.Exec(txCtx, `
 			INSERT INTO team_members (team_id, user_id, created_at)
-			VALUES ($1, $2, $3)
+			SELECT $1, user_id, $3 FROM memberships WHERE organization_id = $4 AND user_id = $2
 			ON CONFLICT DO NOTHING
-		`, teamID, p.ActorUserID, p.Now); err != nil {
+		`, teamID, p.ActorUserID, p.Now, p.OrgID); err != nil {
 			return fmt.Errorf("add team creator: %w", err)
 		}
 		uid := p.ActorUserID

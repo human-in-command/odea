@@ -4,14 +4,14 @@
   padding-bottom: 48px;
 }
 
-#view-personnes .pp-orgs {
+:is(#view-personnes, .adm-org-detail) .pp-orgs {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 16px;
 }
 
-#view-personnes .pp-org-tab {
+:is(#view-personnes, .adm-org-detail) .pp-org-tab {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -20,11 +20,11 @@
   max-width: 100%;
 }
 
-#view-personnes .pp-org-tab-name {
+:is(#view-personnes, .adm-org-detail) .pp-org-tab-name {
   font-weight: 600;
 }
 
-#view-personnes .pp-org-tab-meta {
+:is(#view-personnes, .adm-org-detail) .pp-org-tab-meta {
   font-size: 11.5px;
   font-family: var(--mono);
   color: var(--muted);
@@ -34,13 +34,13 @@
   border: 1px solid var(--line);
 }
 
-#view-personnes .pp-org-tab.on .pp-org-tab-meta {
+:is(#view-personnes, .adm-org-detail) .pp-org-tab.on .pp-org-tab-meta {
   color: var(--accent);
   border-color: var(--accent);
   background: var(--panel);
 }
 
-#view-personnes .pp-org-head {
+:is(#view-personnes, .adm-org-detail) .pp-org-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -50,19 +50,19 @@
   margin-bottom: 16px;
 }
 
-#view-personnes .pp-org-head-main {
+:is(#view-personnes, .adm-org-detail) .pp-org-head-main {
   flex: 1 1 300px;
   min-width: 0;
 }
 
-#view-personnes .pp-org-title-row {
+:is(#view-personnes, .adm-org-detail) .pp-org-title-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
 }
 
-#view-personnes .pp-org-title {
+:is(#view-personnes, .adm-org-detail) .pp-org-title {
   margin: 0;
   font-size: 30px;
   font-weight: 650;
@@ -72,7 +72,7 @@
   overflow-wrap: anywhere;
 }
 
-:root[data-palette="editorial"] #view-personnes .pp-org-title {
+:root[data-palette="editorial"] :is(#view-personnes, .adm-org-detail) .pp-org-title {
   font-family: var(--serif);
   font-variation-settings: "opsz" 144, "SOFT" 0, "WONK" 0;
   font-weight: 380;
@@ -80,32 +80,32 @@
   color: var(--text);
 }
 
-#view-personnes .pp-org-title-row .pp-rename {
+:is(#view-personnes, .adm-org-detail) .pp-org-title-row .pp-rename {
   margin-left: 2px;
   font-size: 12.5px;
   color: var(--muted);
 }
 
-#view-personnes .pp-org-stats {
+:is(#view-personnes, .adm-org-detail) .pp-org-stats {
   margin: 6px 0 0;
   font-size: 13px;
   color: var(--muted);
 }
 
-#view-personnes .pp-privacy-note {
+:is(#view-personnes, .adm-org-detail) .pp-privacy-note {
   margin: 6px 0 0;
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--muted);
 }
 
-#view-personnes .pp-org-stamp {
+:is(#view-personnes, .adm-org-detail) .pp-org-stamp {
   font-size: 12px;
   font-family: var(--mono);
   white-space: nowrap;
 }
 
-#view-personnes .pp-org-actions {
+:is(#view-personnes, .adm-org-detail) .pp-org-actions {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -113,22 +113,22 @@
   flex-shrink: 0;
 }
 
-#view-personnes .pp-org-actions .btn {
+:is(#view-personnes, .adm-org-detail) .pp-org-actions .btn {
   border-radius: 4px;
   white-space: nowrap;
 }
 
-#view-personnes .pp-org-actions .btn.active {
+:is(#view-personnes, .adm-org-detail) .pp-org-actions .btn.active {
   border-color: var(--accent);
 }
 
-#view-personnes .pp-org-head .pp-renaming {
+:is(#view-personnes, .adm-org-detail) .pp-org-head .pp-renaming {
   margin: 0 0 8px;
   padding-top: 0;
   border-top: none;
 }
 
-#view-personnes .pp-tabs {
+:is(#view-personnes, .adm-org-detail) .pp-tabs {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -136,7 +136,7 @@
   margin-bottom: 20px;
 }
 
-#view-personnes .pp-tab {
+:is(#view-personnes, .adm-org-detail) .pp-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -155,17 +155,17 @@
   transition: color .14s ease, border-color .14s ease;
 }
 
-#view-personnes .pp-tab:hover {
+:is(#view-personnes, .adm-org-detail) .pp-tab:hover {
   color: var(--text-strong);
 }
 
-#view-personnes .pp-tab.on {
+:is(#view-personnes, .adm-org-detail) .pp-tab.on {
   color: var(--text-strong);
   font-weight: 600;
   border-bottom-color: var(--accent);
 }
 
-#view-personnes .pp-tab-count {
+:is(#view-personnes, .adm-org-detail) .pp-tab-count {
   font-size: 11.5px;
   font-family: var(--mono);
   color: var(--muted);
@@ -175,12 +175,12 @@
   border: 1px solid var(--line);
 }
 
-#view-personnes .pp-tab.on .pp-tab-count {
+:is(#view-personnes, .adm-org-detail) .pp-tab.on .pp-tab-count {
   color: var(--text-strong);
   border-color: var(--line);
 }
 
-#view-personnes .pp-tab-pending {
+:is(#view-personnes, .adm-org-detail) .pp-tab-pending {
   font-size: 11px;
   font-family: var(--mono);
   font-weight: 600;
@@ -191,12 +191,12 @@
   background: var(--panel);
 }
 
-#view-personnes .card {
+:is(#view-personnes, .adm-org-detail) .card {
   padding: 18px 20px;
   border-radius: 4px;
 }
 
-#view-personnes .pp-title {
+:is(#view-personnes, .adm-org-detail) .pp-title {
   font-size: 14px;
   font-weight: 600;
   color: var(--text-strong);
@@ -204,7 +204,7 @@
   letter-spacing: .01em;
 }
 
-#view-personnes .pp-teams-grid {
+:is(#view-personnes, .adm-org-detail) .pp-teams-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 16px;
@@ -212,12 +212,12 @@
 }
 
 @media (min-width: 720px) {
-  #view-personnes .pp-teams-grid {
+  :is(#view-personnes, .adm-org-detail) .pp-teams-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-#view-personnes .pp-team-card {
+:is(#view-personnes, .adm-org-detail) .pp-team-card {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -227,11 +227,11 @@
   background: var(--panel);
 }
 
-#view-personnes .pp-team-card.managing {
+:is(#view-personnes, .adm-org-detail) .pp-team-card.managing {
   border-color: var(--accent);
 }
 
-#view-personnes .pp-team-head {
+:is(#view-personnes, .adm-org-detail) .pp-team-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -239,7 +239,7 @@
   gap: 6px 10px;
 }
 
-#view-personnes .pp-team-title {
+:is(#view-personnes, .adm-org-detail) .pp-team-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -247,7 +247,7 @@
   min-width: 0;
 }
 
-#view-personnes .pp-team-name {
+:is(#view-personnes, .adm-org-detail) .pp-team-name {
   margin: 0;
   font-size: 16px;
   font-weight: 600;
@@ -255,7 +255,7 @@
   line-height: 1.25;
 }
 
-#view-personnes .pp-team-count {
+:is(#view-personnes, .adm-org-detail) .pp-team-count {
   display: inline-flex;
   align-items: center;
   padding: 1px 7px;
@@ -267,11 +267,11 @@
   border: 1px solid var(--line);
 }
 
-#view-personnes .pp-team-default-tag {
+:is(#view-personnes, .adm-org-detail) .pp-team-default-tag {
   font-size: 12px;
 }
 
-#view-personnes .pp-team-mine {
+:is(#view-personnes, .adm-org-detail) .pp-team-mine {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -284,7 +284,7 @@
   background: var(--panel-2);
 }
 
-#view-personnes .pp-team-mine::before {
+:is(#view-personnes, .adm-org-detail) .pp-team-mine::before {
   content: "";
   display: inline-block;
   width: 6px;
@@ -293,7 +293,7 @@
   background: rgb(var(--human-rgb));
 }
 
-#view-personnes .pp-members {
+:is(#view-personnes, .adm-org-detail) .pp-members {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -301,7 +301,7 @@
   margin-top: 12px;
 }
 
-#view-personnes .pp-member {
+:is(#view-personnes, .adm-org-detail) .pp-member {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -313,14 +313,14 @@
   color: var(--text);
 }
 
-#view-personnes .pp-member .pp-x {
+:is(#view-personnes, .adm-org-detail) .pp-member .pp-x {
   min-width: 22px;
   min-height: 22px;
   margin-right: -4px;
   font-size: 15px;
 }
 
-#view-personnes .pp-team-foot {
+:is(#view-personnes, .adm-org-detail) .pp-team-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -331,43 +331,43 @@
   margin-top: 16px;
 }
 
-#view-personnes .pp-team-card > .pp-team-foot {
+:is(#view-personnes, .adm-org-detail) .pp-team-card > .pp-team-foot {
   margin-top: auto;
   padding-top: 12px;
 }
 
-#view-personnes .pp-team-card > .pp-members {
+:is(#view-personnes, .adm-org-detail) .pp-team-card > .pp-members {
   margin-bottom: 14px;
 }
 
-#view-personnes .pp-team-foot .btn {
+:is(#view-personnes, .adm-org-detail) .pp-team-foot .btn {
   border-radius: 4px;
   white-space: nowrap;
 }
 
-#view-personnes .pp-team-manage-btn {
+:is(#view-personnes, .adm-org-detail) .pp-team-manage-btn {
   margin-left: auto;
   font-size: 12.5px;
   color: var(--muted);
 }
 
-#view-personnes .pp-team-manage-btn:hover,
-#view-personnes .pp-team-manage-btn.on {
+:is(#view-personnes, .adm-org-detail) .pp-team-manage-btn:hover,
+:is(#view-personnes, .adm-org-detail) .pp-team-manage-btn.on {
   color: var(--text-strong);
 }
 
-#view-personnes .pp-note-guest {
+:is(#view-personnes, .adm-org-detail) .pp-note-guest {
   margin: 0 0 12px;
   font-size: 12.5px;
 }
 
-#view-personnes .pp-more-wrap {
+:is(#view-personnes, .adm-org-detail) .pp-more-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
 }
 
-#view-personnes .pp-more-btn {
+:is(#view-personnes, .adm-org-detail) .pp-more-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -383,14 +383,14 @@
   cursor: pointer;
 }
 
-#view-personnes .pp-more-btn:hover,
-#view-personnes .pp-more-btn[aria-expanded="true"] {
+:is(#view-personnes, .adm-org-detail) .pp-more-btn:hover,
+:is(#view-personnes, .adm-org-detail) .pp-more-btn[aria-expanded="true"] {
   color: var(--text-strong);
   border-color: var(--line);
   background: var(--panel-2);
 }
 
-#view-personnes .pp-row-menu {
+:is(#view-personnes, .adm-org-detail) .pp-row-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
@@ -406,11 +406,11 @@
   gap: 2px;
 }
 
-#view-personnes .pp-row-menu[hidden] {
+:is(#view-personnes, .adm-org-detail) .pp-row-menu[hidden] {
   display: none;
 }
 
-#view-personnes .pp-row-menu-item {
+:is(#view-personnes, .adm-org-detail) .pp-row-menu-item {
   width: 100%;
   text-align: left;
   padding: 7px 10px;
@@ -423,10 +423,10 @@
   cursor: pointer;
 }
 
-#view-personnes .pp-row-menu-item:hover {
+:is(#view-personnes, .adm-org-detail) .pp-row-menu-item:hover {
   background: var(--panel-2);
 }
 
-#view-personnes .pp-row-menu-item.danger {
+:is(#view-personnes, .adm-org-detail) .pp-row-menu-item.danger {
   color: var(--bad);
 }

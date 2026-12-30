@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 type UIPeopleMember struct {
@@ -181,6 +183,77 @@ func (s *Service) buildPeopleOrgInvitations(ctx context.Context, orgID int64, lo
 	return invitations, former, suspended, nil
 }
 
+func (s *Service) buildPeopleOrg(ctx context.Context, o uiports.UIPeopleOrgSummary, userID int64, manager bool, now time.Time) (UIPeopleOrgEntry, error) {
+	memberRows, err := s.stores.People.ListOrgMembers(ctx, o.ID)
+	if err != nil {
+		return UIPeopleOrgEntry{}, err
+	}
+	members := make([]UIPeopleMember, 0, len(memberRows))
+	logins := make(map[string]struct{}, len(memberRows))
+	for _, mr := range memberRows {
+		logins[mr.Login] = struct{}{}
+		members = append(members, UIPeopleMember{
+			Login:       mr.Login,
+			DisplayName: mr.DisplayName,
+			Email:       mr.Email,
+			State:       mr.State,
+			Role:        mr.Role,
+			Since:       mr.JoinedAt,
+			IsMe:        mr.UserID == userID,
+		})
+	}
+	teams, err := s.buildPeopleTeams(ctx, o.ID)
+	if err != nil {
+		return UIPeopleOrgEntry{}, err
+	}
+	invitations := make([]UIPeopleInvitation, 0)
+	former := make([]UIPeopleFormer, 0)
+	suspended := make([]UIPeopleFormer, 0)
+	if manager {
+		invitations, former, suspended, err = s.buildPeopleOrgInvitations(ctx, o.ID, logins, now)
+		if err != nil {
+			return UIPeopleOrgEntry{}, err
+		}
+	}
+	return UIPeopleOrgEntry{
+		ID:          o.ID,
+		Name:        o.Name,
+		State:       o.State,
+		MyRole:      o.Role,
+		CanManage:   manager,
+		Members:     members,
+		Teams:       teams,
+		Invitations: invitations,
+		Former:      former,
+		Suspended:   suspended,
+	}, nil
+}
+
+// GetAdministeredOrganization answers the platform admin, whose MyRole there is the authority they act with.
+func (s *Service) GetAdministeredOrganization(ctx context.Context, actor domain.Actor, orgID int64) (UIPeopleOrgEntry, error) {
+	userID, isAdmin, err := requireUIActor(actor)
+	if err != nil {
+		return UIPeopleOrgEntry{}, err
+	}
+	if !isAdmin {
+		return UIPeopleOrgEntry{}, domain.Forbidden(
+			apiv3.CodeNotPlatformAdmin,
+			"Only the platform admin can administer any organization.",
+			"Ask a platform administrator.",
+		)
+	}
+	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, userID, orgID)
+	if err != nil {
+		return UIPeopleOrgEntry{}, err
+	}
+	if !rights.OrgExists {
+		return UIPeopleOrgEntry{}, errUnknownOrg()
+	}
+	authority := domain.OrgStanding{Membership: domain.OrgRole(rights.Role), PlatformAdmin: true}.Authority()
+	summary := uiports.UIPeopleOrgSummary{ID: orgID, Name: rights.OrgName, State: rights.OrgState, Role: string(authority)}
+	return s.buildPeopleOrg(ctx, summary, userID, authority.Manages(), s.clock.Now().UTC())
+}
+
 func (s *Service) ListPeopleOrganizations(ctx context.Context, actor domain.Actor) ([]UIPeopleOrgEntry, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {
@@ -195,51 +268,11 @@ func (s *Service) ListPeopleOrganizations(ctx context.Context, actor domain.Acto
 	seen := make(map[int64]struct{}, len(mine))
 	for _, o := range mine {
 		seen[o.ID] = struct{}{}
-		manager := o.Role == "owner" || o.Role == "admin"
-
-		memberRows, err := s.stores.People.ListOrgMembers(ctx, o.ID)
+		entry, err := s.buildPeopleOrg(ctx, o, userID, domain.OrgRole(o.Role).Manages(), now)
 		if err != nil {
 			return nil, err
 		}
-		members := make([]UIPeopleMember, 0, len(memberRows))
-		logins := make(map[string]struct{}, len(memberRows))
-		for _, mr := range memberRows {
-			logins[mr.Login] = struct{}{}
-			members = append(members, UIPeopleMember{
-				Login:       mr.Login,
-				DisplayName: mr.DisplayName,
-				Email:       mr.Email,
-				State:       mr.State,
-				Role:        mr.Role,
-				Since:       mr.JoinedAt,
-				IsMe:        mr.UserID == userID,
-			})
-		}
-		teams, err := s.buildPeopleTeams(ctx, o.ID)
-		if err != nil {
-			return nil, err
-		}
-		invitations := make([]UIPeopleInvitation, 0)
-		former := make([]UIPeopleFormer, 0)
-		suspended := make([]UIPeopleFormer, 0)
-		if manager {
-			invitations, former, suspended, err = s.buildPeopleOrgInvitations(ctx, o.ID, logins, now)
-			if err != nil {
-				return nil, err
-			}
-		}
-		orgs = append(orgs, UIPeopleOrgEntry{
-			ID:          o.ID,
-			Name:        o.Name,
-			State:       o.State,
-			MyRole:      o.Role,
-			CanManage:   manager,
-			Members:     members,
-			Teams:       teams,
-			Invitations: invitations,
-			Former:      former,
-			Suspended:   suspended,
-		})
+		orgs = append(orgs, entry)
 	}
 	if isAdmin {
 		otherRows, err := s.stores.PeopleAdmin.ListAllOrgsSummary(ctx)

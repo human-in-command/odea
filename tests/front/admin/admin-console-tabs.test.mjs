@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  ADM_TABS, TAB_KEY, readTab, splitOrganizations, tabAfterKey, writeTab,
+  ADM_TABS, TAB_KEY, readTab, tabAfterKey, writeTab,
 } from '../../../web/js/admin/admin-console-pure.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
@@ -45,12 +45,6 @@ test('arrow keys wrap around, Home and End jump, other keys are ignored', () => 
   assert.equal(tabAfterKey('machines', 'Home'), 'state');
   assert.equal(tabAfterKey('accounts', 'End'), 'journal');
   assert.equal(tabAfterKey('state', 'Enter'), null);
-});
-
-test('organizations listed apart are not listed twice', () => {
-  const all = [{ id: 1, name: 'Mine' }, { id: 2, name: 'Theirs' }];
-  assert.deepEqual(splitOrganizations(all, [{ id: 2 }]).map((o) => o.id), [1]);
-  assert.deepEqual(splitOrganizations(all, null).map((o) => o.id), [1, 2], 'unknown membership hides nothing');
 });
 
 test('every tab has a label in both languages', () => {

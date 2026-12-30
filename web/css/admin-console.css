@@ -44,8 +44,12 @@
 .adm-tab[aria-selected="true"] { border-color: var(--accent); background: var(--panel-2); color: var(--text); font-weight: 600; }
 .adm-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .adm-tabpanel[hidden] { display: none; }
-.adm-other-orgs { margin-top: 14px; }
-.adm-org-line { gap: 10px 16px; }
+.adm-org-create { margin-top: 14px; }
+.adm-org-detail { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 12px 0 16px;
+  border-bottom: 1px solid var(--line); }
+.adm-org-ownerless { display: flex; flex-direction: column; gap: 8px; }
+.adm-org-warning { margin: 0; color: var(--warn); font-weight: 600; font-size: 13px; }
+.adm-org-teams-title { margin-top: 4px; }
 .adm-org-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 0 1 420px;
   justify-content: flex-end; min-width: 0; }
 .adm-org-actions .pp-field { flex: 1 1 220px; min-width: 0; }

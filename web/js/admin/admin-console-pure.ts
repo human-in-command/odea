@@ -171,12 +171,6 @@ export function tabAfterKey(tab: AdmTab, key: string): AdmTab|null {
   }
 }
 
-/** Organizations listed apart (not ours) are left out, so none shows twice. */
-export function splitOrganizations(all: AdmOrg[], others: {id: number}[]|null): AdmOrg[] {
-  const apart = new Set((others || []).map((o) => o.id));
-  return all.filter((o) => !apart.has(o.id));
-}
-
 export function healthCards(system: AdmSystem|null|undefined): {key: string, label: string, value: string, tone: string}[] {
   const s = system || {};
   const num: (v: number|undefined) => number = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);

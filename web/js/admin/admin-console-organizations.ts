@@ -1,46 +1,85 @@
-import { $, api, clear, errorBox, h, tag } from '../core/core.ts';
+import { $, api, clear, errorBox, h } from '../core/core.ts';
 import { errorStatus, missedTick } from '../core/core-pure.ts';
-import { unfilteredPath } from '../core/context-filter-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.ts';
-import { codeCard, emailField, say, state } from '../people/people-ui.ts';
+import { tp } from '../i18n/i18n-pure.ts';
+import { codeCard, say, state } from '../people/people-ui.ts';
 import type { ShownCode } from '../people/people-ui.ts';
-import { admT, splitOrganizations } from './admin-console-pure.ts';
+import { admT } from './admin-console-pure.ts';
 import type { AdmData, AdmOrg } from './admin-console-pure.ts';
-import type { Reply, UiPeopleOrgAdmin } from '../../../tests/front/types/api.generated.js';
+import { toggledOrganization } from './admin-console-organizations-pure.ts';
+import { organizationDetail } from './admin-console-organization-detail.ts';
+import type { OrgDrawer } from './admin-console-organization-detail.ts';
+import type { PeopleCtx } from '../people/people.ts';
+import type { Reply, UiPeopleOrg } from '../../../tests/front/types/api.generated.js';
 
-type Extra = {others: UiPeopleOrgAdmin[]}|{error: unknown};
+type Extra = {detail: UiPeopleOrg|null}|{error: unknown};
+type Drawing = {panel: HTMLElement; data: AdmData; extra: unknown; reload: () => Promise<void>};
 
+let openOrg: number|null = null;
+let drawer: OrgDrawer = null;
 let shownCode: ShownCode|null = null;
+let drawn: Drawing|null = null;
+const recentInviteLinks = new Map<number, string>();
 
-// The overview carries no membership: the people view tells which organizations are not ours.
 export async function readOrganizationsTab(opts?: import('../core/core-pure.ts').ReadOptions): Promise<Extra> {
+  if (openOrg == null) return { detail: null };
   try {
-    const v = await (api('GET', unfilteredPath('/api/v3/ui/people'), undefined, opts) as Promise<Reply<'GET /api/v3/ui/people'>>);
-    return { others: (v.organizations || []).filter((o) => !o.my_role) as UiPeopleOrgAdmin[] };
+    return { detail: await (api('GET', `/api/v3/ui/organizations/${openOrg}`, undefined, opts) as Promise<UiPeopleOrg>) };
   } catch (e) {
     if (missedTick(e)) throw e;
     return { error: e };
   }
 }
 
-export function drawOrganizationsTab(panel: HTMLElement, data: AdmData, extra: unknown, reload: () => void) {
-  if (!panel.firstChild) mount(panel, reload);
-  const zone = (name: string) => $(`[data-adm-zone="${name}"]`, panel) as HTMLElement;
-  const read = extra as Extra;
-  const others = 'others' in read ? read.others : null;
-  clear(zone('org-error'));
-  if ('error' in read && errorStatus(read.error) !== 401) zone('org-error').appendChild(errorBox(read.error));
-  const all = data.overview.organizations;
-  const mine = splitOrganizations(all, others);
-  clear(zone('orgs'));
-  if (mine.length) zone('orgs').appendChild(h('div', { class: 'adm-list' }, mine.map(orgLine)));
-  else if (!all.length) zone('orgs').appendChild(h('div', { class: 'empty', text: admT('adm.empty_orgs') }));
-  if (!others) return;
-  zone('others-card').hidden = false;
-  drawOthers(zone('others'), others, zone('code'), reload);
+export function drawOrganizationsTab(panel: HTMLElement, data: AdmData, extra: unknown, reload: () => Promise<void>) {
+  drawn = { panel, data, extra, reload };
+  if (!panel.firstChild) mount(panel);
+  drawList(data.overview.organizations, extra as Extra|undefined);
 }
 
-function mount(panel: HTMLElement, reload: () => void) {
+function redraw() {
+  if (drawn) drawOrganizationsTab(drawn.panel, drawn.data, drawn.extra, drawn.reload);
+}
+
+async function reloadTab() {
+  await drawn?.reload();
+}
+
+function zone(name: string): HTMLElement {
+  return $(`[data-adm-zone="${name}"]`, drawn?.panel) as HTMLElement;
+}
+
+const context: PeopleCtx = {
+  loadPeople: reloadTab,
+  rerenderLocal: redraw,
+  setOpenDrawer: (v: string|null) => { drawer = v as OrgDrawer; },
+  setActiveTab: () => {},
+  invite,
+  recentInviteLinks,
+  canLeave: false,
+};
+
+async function invite(o: {id: number; name: string}, body: Parameters<PeopleCtx['invite']>[1], button: HTMLButtonElement,
+  msg: HTMLElement, clearValue: () => void) {
+  button.disabled = true;
+  clear(msg);
+  try {
+    const r = await (api('POST', `/api/v3/ui/organizations/${o.id}/invitations`, body) as Promise<Reply<'POST /api/v3/ui/organizations/{org_id}/invitations'>>);
+    const link = `${location.origin}/#invitation=${r.code}`;
+    if (r.id != null) recentInviteLinks.set(r.id, link);
+    shownCode = { org: o.name, code: r.code, role: r.role, label: r.label, email: r.email,
+      expires_at: r.expires_at, link, autoCopied: false };
+    clearValue();
+    showCode();
+    zone('code').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    await reloadTab();
+  } catch (e) {
+    if (errorStatus(e) !== 401) say(msg, e);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function mount(panel: HTMLElement) {
   const msg = state();
   const name = h('input', {
     type: 'text',
@@ -54,85 +93,65 @@ function mount(panel: HTMLElement, reload: () => void) {
     try {
       await api('POST', '/api/v3/ui/organizations', { name: name.value.trim() });
       name.value = name.defaultValue;
-      reload();
+      await reloadTab();
     } catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
   };
   name.addEventListener('keydown', (ev: KeyboardEvent) => { if (ev.key === 'Enter') { ev.preventDefault(); create(); } });
-  const code = h('div', { 'data-adm-zone': 'code' });
   panel.appendChild(h('section', { class: 'panel adm-section', 'aria-label': admT('adm.tab_organizations') },
     h('div', { class: 'section-title' }, h('span', { text: admT('adm.tab_organizations') })),
-    h('div', { 'data-adm-zone': 'org-error' }),
-    code,
+    h('div', { 'data-adm-zone': 'code' }),
     h('div', { 'data-adm-zone': 'orgs' }),
-    h('div', { class: 'card adm-other-orgs', 'data-adm-zone': 'others-card', hidden: true },
-      h('div', { class: 'pp-title', text: tp('people.other_orgs') }),
-      h('p', { class: 'faint hint', text: tp('people.other_orgs_hint') }),
-      h('div', { 'data-adm-zone': 'others' }),
-      h('div', { class: 'pp-form' },
-        h('div', { class: 'field pp-field' }, name),
-        h('button', { class: 'btn small', type: 'button', text: tp('people.org_create'), onclick: create }), msg))));
-  showCode(code);
+    h('div', { class: 'pp-form adm-org-create' },
+      h('div', { class: 'field pp-field' }, name),
+      h('button', { class: 'btn small', type: 'button', text: tp('people.org_create'), onclick: create }), msg)));
+  showCode();
 }
 
-function showCode(zone: HTMLElement) {
-  clear(zone);
-  if (shownCode) zone.appendChild(codeCard(shownCode, () => { shownCode = null; clear(zone); }));
+function showCode() {
+  const code = clear(zone('code'));
+  if (shownCode) code.appendChild(codeCard(shownCode, () => { shownCode = null; clear(code); }));
 }
 
-async function inviteOwner(o: UiPeopleOrgAdmin, email: HTMLInputElement, button: HTMLButtonElement, msg: HTMLElement, codeZone: HTMLElement, reload: () => void) {
-  if (!email.value.trim()) { say(msg, new Error(tp('people.need_owner_email'))); email.focus(); return; }
-  button.disabled = true;
-  clear(msg);
-  try {
-    const r = await (api('POST', `/api/v3/ui/organizations/${o.id}/invitations`,
-      { role: 'owner', team_id: null, label: null, email: email.value.trim() }) as Promise<Reply<'POST /api/v3/ui/organizations/{org_id}/invitations'>>);
-    shownCode = { org: o.name, code: r.code, role: r.role, label: r.label, email: r.email,
-      expires_at: r.expires_at, link: `${location.origin}/#invitation=${r.code}`, autoCopied: false };
-    email.value = email.defaultValue;
-    showCode(codeZone);
-    codeZone.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    reload();
-  } catch (e) {
-    if (errorStatus(e) !== 401) say(msg, e);
-  } finally {
-    button.disabled = false;
+// Rows are rebuilt only when what they show changes, so a poll never steals what is being typed.
+function drawList(organizations: AdmOrg[], extra: Extra|undefined) {
+  const list = zone('orgs');
+  const read = extra && 'detail' in extra && extra.detail?.id === openOrg ? extra.detail : null;
+  const failure = extra && 'error' in extra && errorStatus(extra.error) !== 401 ? extra.error : null;
+  const signature = JSON.stringify([organizations, openOrg, drawer, read, failure && String(failure)]);
+  if (list.dataset.signature === signature) return;
+  list.dataset.signature = signature;
+  const typed = new Map(Array.from(list.querySelectorAll<HTMLInputElement>('input[data-org]'), (i): [string|undefined, string] => [i.dataset.org, i.value]));
+  clear(list);
+  if (!organizations.length) list.appendChild(h('div', { class: 'empty', text: admT('adm.empty_orgs') }));
+  for (const o of organizations) {
+    list.appendChild(orgLine(o));
+    if (o.id !== openOrg) continue;
+    const body = failure ? errorBox(failure)
+      : read ? organizationDetail(read, drawer, context)
+        : h('div', { class: 'faint', text: admT('adm.org_loading') });
+    list.appendChild(h('div', { class: 'adm-org-detail' }, body));
   }
-}
-
-// Rows are rebuilt only when the data changes, so a poll never steals an address being typed.
-function drawOthers(zone: HTMLElement, others: UiPeopleOrgAdmin[], codeZone: HTMLElement, reload: () => void) {
-  const signature = JSON.stringify(others);
-  if (zone.dataset.signature === signature) return;
-  zone.dataset.signature = signature;
-  const typed = new Map(Array.from(zone.querySelectorAll('input'), (i): [string|undefined, string] => [i.dataset.org, i.value]));
-  clear(zone);
-  if (!others.length) {
-    zone.appendChild(h('div', { class: 'faint', text: tp('people.other_none') }));
-    return;
-  }
-  for (const o of others) {
-    const msg = state();
-    const email = emailField(null, tp('people.owner_email_aria', { org: o.name }));
-    email.dataset.org = String(o.id);
-    email.value = typed.get(String(o.id)) || '';
-    const button: HTMLButtonElement = h('button', {
-      class: 'btn small',
-      type: 'button',
-      text: tp('people.invite_owner'),
-      onclick: () => inviteOwner(o, email, button, msg, codeZone, reload),
-    });
-    zone.appendChild(h('div', { class: 'pp-line adm-org-line' },
-      h('div', { class: 'pp-who' }, h('b', { text: o.name }),
-        h('span', { class: 'faint', text: `${tn('people.members', o.member_count)} · ${tn('people.teams', o.team_count)}` }),
-        o.state !== 'active' ? tag(tp('people.suspended'), 'warn') : null),
-      h('div', { class: 'adm-org-actions' },
-        h('div', { class: 'field pp-field' }, email), button),
-      h('div', { class: 'pp-full' }, msg)));
+  for (const input of list.querySelectorAll<HTMLInputElement>('input[data-org]')) {
+    input.value = typed.get(input.dataset.org) || input.value;
   }
 }
 
 function orgLine(o: AdmOrg) {
+  const open = o.id === openOrg;
   return h('div', { class: 'adm-row' },
     h('span', { class: 'adm-who' }, h('b', { text: o.name })),
-    h('span', { class: 'adm-facts faint', text: admT('adm.org_members', { n: o.member_count || 0, t: o.team_count || 0 }) }));
+    h('span', { class: 'adm-facts faint', text: admT('adm.org_members', { n: o.member_count || 0, t: o.team_count || 0 }) }),
+    h('button', {
+      class: 'btn small',
+      type: 'button',
+      'aria-expanded': String(open),
+      'aria-label': admT('adm.org_manage_aria', { org: o.name || '' }),
+      text: open ? tp('people.team_manage_close') : tp('people.team_manage'),
+      onclick: () => {
+        openOrg = toggledOrganization(openOrg, o.id);
+        drawer = null;
+        redraw();
+        void reloadTab();
+      },
+    }));
 }

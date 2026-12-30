@@ -171,11 +171,7 @@ func TestCreateAndRevokeInvitation(t *testing.T) {
 
 	repo.revokeNotFound = false
 	repo.rights = uiports.UIOrgRights{OrgExists: true, PlatformAdmin: true, Role: ""}
-	repo.revokeRow = uiports.RevokeInvitationRow{CreatedByUserID: 2, ExpiresAt: now.Add(time.Hour)}
-	_, err = svc.RevokeInvitation(ctx, 1, 10, 7)
-	assertInvitationRefusal(t, err, 403, apiv3.CodeNotOrganizationAdmin)
-
-	repo.revokeRow.CreatedByUserID = 1
+	repo.revokeRow = uiports.RevokeInvitationRow{ExpiresAt: now.Add(time.Hour)}
 	revokedAt, err := svc.RevokeInvitation(ctx, 1, 10, 7)
 	if err != nil || !revokedAt.Equal(now) {
 		t.Fatalf("RevokeInvitation = (%v, %v), want (%v, nil)", revokedAt, err, now)
@@ -225,5 +221,30 @@ func TestCreateAndDeleteTeam(t *testing.T) {
 	delRes, err := svc.DeleteTeam(ctx, 1, 42)
 	if err != nil || delRes.ID != 42 || delRes.Name != "Core" {
 		t.Fatalf("DeleteTeam = (%+v, %v)", delRes, err)
+	}
+}
+
+func TestPlatformAdminAdministersAnOrganizationTheyDoNotBelongTo(t *testing.T) {
+	ctx := context.Background()
+	repo := &stubUIOrgAdminRepo{
+		rights:       uiports.UIOrgRights{OrgExists: true, PlatformAdmin: true},
+		createInvID:  7,
+		createTeamID: 42,
+		teamSummary:  uiports.UITeamSummary{ID: 42, OrganizationID: 10, Name: "Core"},
+	}
+	clk := ports.NewFakeClock(time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
+	svc := NewService(Stores{OrgAdmin: repo, OrgInvitationsAdmin: repo, OrgTeamsAdmin: repo}, clk, "test")
+
+	if _, err := svc.CreateInvitation(ctx, UICreateInvitationInput{ActorUserID: 1, OrgID: 10, Role: "owner"}); err != nil {
+		t.Fatalf("CreateInvitation: %v", err)
+	}
+	if _, err := svc.CreateTeam(ctx, 1, 10, "Core"); err != nil {
+		t.Fatalf("CreateTeam: %v", err)
+	}
+	if _, err := svc.DeleteTeam(ctx, 1, 42); err != nil {
+		t.Fatalf("DeleteTeam: %v", err)
+	}
+	if _, err := svc.RenameOrganization(ctx, 1, 10, "Acme"); err != nil {
+		t.Fatalf("RenameOrganization: %v", err)
 	}
 }

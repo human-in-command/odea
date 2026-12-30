@@ -201,7 +201,7 @@ export function membersTabView(o: Org, ctx: PeopleCtx) {
   if (o.can_manage && (o.former || []).length > 0) {
     blocks.push(withdrawnCard(o, ctx));
   }
-  if (canLeaveOrganization(o)) {
+  if (ctx.canLeave && canLeaveOrganization(o)) {
     blocks.push(leaveCard(o, ctx));
   }
   return h('div', { class: 'pp-members-pane' }, blocks);

@@ -62,10 +62,9 @@ type CreateInvitationTxParams struct {
 
 // RevokeInvitationRow holds the invitation fields checked before revoking.
 type RevokeInvitationRow struct {
-	CreatedByUserID int64
-	ExpiresAt       time.Time
-	UsedAt          *time.Time
-	RevokedAt       *time.Time
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	RevokedAt *time.Time
 }
 
 // CreateTeamTxParams carries inputs for creating a team in an organization.

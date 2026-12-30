@@ -9,8 +9,6 @@ import (
 )
 
 var (
-	// ErrLastOrgOwner is returned when removing or leaving would leave an organization without an owner.
-	ErrLastOrgOwner = errors.New("last organization owner")
 	// ErrLastActiveOrgAdmin is returned when suspending the last active owner/admin of an organization.
 	ErrLastActiveOrgAdmin = errors.New("last active organization admin")
 )
@@ -53,12 +51,13 @@ type OrgDepartureTxParams struct {
 
 // ChangeOrgMemberRoleTxParams carries inputs for changing the role of an organization member.
 type ChangeOrgMemberRoleTxParams struct {
-	ActorUserID  int64
-	OrgID        int64
-	TargetUserID int64
-	TargetLogin  string
-	Role         domain.OrgRole
-	Now          time.Time
+	ActorUserID        int64
+	ActorPlatformAdmin bool
+	OrgID              int64
+	TargetUserID       int64
+	TargetLogin        string
+	Role               domain.OrgRole
+	Now                time.Time
 }
 
 // SetOrgAccountStateTxParams carries inputs for enabling or suspending an organization account.
