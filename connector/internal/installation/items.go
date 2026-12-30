@@ -17,7 +17,6 @@ import (
 	"strings"
 )
 
-// The kinds of elements presented for confirmation.
 const (
 	KindTool        = "outil"         // plug in a tool (Claude Code, ZCode)
 	KindRoot        = "racine"        // a folder where to look for repositories
@@ -78,12 +77,10 @@ type Detection struct {
 	binaries map[string]string
 }
 
-// CheckedLegacy: the indexes of the ticked elements of the old installation.
 func (dc Decisions) CheckedLegacy(d *Detection) func(int) bool {
 	return func(i int) bool { return dc.IsChecked(fmt.Sprintf("ancien:%d", i)) }
 }
 
-// CleanupRequested: at least one element of the old installation ticked.
 func (dc Decisions) CleanupRequested(d *Detection) bool {
 	for _, e := range d.Items {
 		if e.Kind == KindLegacy && dc.IsChecked(e.ID) {
@@ -93,7 +90,6 @@ func (dc Decisions) CleanupRequested(d *Detection) bool {
 	return false
 }
 
-// Item: the element with the given identifier (nil otherwise).
 func (d *Detection) Item(id string) *Item {
 	for i := range d.Items {
 		if d.Items[i].ID == id {
@@ -115,7 +111,6 @@ func (d *Detection) nameTaken(name string) string {
 	return ""
 }
 
-// Decisions: what the user validated.
 type Decisions struct {
 	MachineName string
 	Checked     map[string]bool // id → ticked
@@ -160,10 +155,8 @@ func Check(d *Detection, dc *Decisions, ids []string) error {
 	return nil
 }
 
-// IsChecked: is the element selected?
 func (dc Decisions) IsChecked(id string) bool { return dc.Checked[id] }
 
-// RetainedTools: the names of the ticked tools.
 func (dc Decisions) RetainedTools(d *Detection) map[string]bool {
 	out := map[string]bool{}
 	for _, e := range d.Items {
@@ -174,7 +167,6 @@ func (dc Decisions) RetainedTools(d *Detection) map[string]bool {
 	return out
 }
 
-// Exclusions: the paths of the environments to exclude (ticked).
 func (dc Decisions) Exclusions(d *Detection) []string {
 	var out []string
 	for _, e := range d.Items {
@@ -243,8 +235,6 @@ var titles = map[string]string{
 // keep what detection proposed: they are set on the Machines screen.
 var kindOrder = []string{KindTool, KindRoot, KindLegacy}
 
-// List: the confirmation as text, numbered (1…n in the order of the
-// elements), ticked according to `dc`.
 func List(d *Detection, dc Decisions) string {
 	var b strings.Builder
 	if d.Enrolled {
@@ -296,7 +286,6 @@ func List(d *Detection, dc Decisions) string {
 	return b.String()
 }
 
-// Order: the elements in the order of the numbered list.
 func Order(d *Detection) []Item {
 	var out []Item
 	for _, g := range kindOrder {
@@ -318,7 +307,6 @@ var reMachine = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 // address, no machine masks it (the server's ValidateMachineName refuses likewise).
 func ValidMachineName(name string) bool { return reMachine.MatchString(name) && name != "odea" }
 
-// NameRule: the naming rule, said next to the field.
 const NameRule = "lowercase letters, digits and hyphens, at most 63 characters, no leading hyphen, not \"odea\""
 
 // Prompt: applies a line typed in text mode. Returns done=true on an empty
@@ -371,8 +359,6 @@ func copyFile(dc Decisions) Decisions {
 	return out
 }
 
-// Summarize: one line per decision that departs from detection (for the log and
-// the summary).
 func Summarize(d *Detection, dc Decisions) []string {
 	var out []string
 	for _, e := range d.Items {

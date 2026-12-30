@@ -1,16 +1,12 @@
 package shim
 
-// The `shlex`-like tokenizer (extracted from bash.go, generic — neither Bash
-// nor Odea — and already delimited by its own section comment).
-// `AgoraInvocations` (invocations.go) uses it to cut a command line into
-// words.
+// The `shlex`-like tokenizer: generic, neither Bash nor Odea.
 
 import (
 	"errors"
 	"strings"
 )
 
-// ErrShlex: unclosed quote or escape (`ValueError`).
 var ErrShlex = errors.New("shlex")
 
 const (
@@ -31,7 +27,7 @@ func Shlex(text string) ([]string, error) {
 			return nil, err
 		}
 		if !tok.quoted && tok.text.Len() == 0 {
-			return tokens, nil // None: end of iteration
+			return tokens, nil
 		}
 		tokens = append(tokens, tok.text.String())
 	}
@@ -46,19 +42,17 @@ const (
 	statePunctuation rune = 'c'
 )
 
-// shlexer: what lives from one token to the next.
 type shlexer struct {
 	input  []rune
 	pos    int
-	pushed []rune // _pushback_chars (a stack)
+	pushed []rune
 	state  rune
 }
 
-// shlexToken: the token being read.
 type shlexToken struct {
 	text        strings.Builder // empty: Python's `self.token` is false
 	quoted      bool
-	escapedFrom rune // the state an escape goes back to
+	escapedFrom rune
 }
 
 func (s *shlexer) read() (rune, bool) {
@@ -75,7 +69,6 @@ func (s *shlexer) read() (rune, bool) {
 	return c, true
 }
 
-// nextToken: reads characters until the state machine emits a token.
 func (s *shlexer) nextToken() (*shlexToken, error) {
 	tok := &shlexToken{escapedFrom: stateWord}
 	for {
@@ -100,7 +93,6 @@ func (s *shlexer) nextToken() (*shlexToken, error) {
 	}
 }
 
-// between: one character read between two tokens; true emits the token.
 func (s *shlexer) between(tok *shlexToken, c rune, ok bool) bool {
 	switch {
 	case !ok:
@@ -123,7 +115,6 @@ func (s *shlexer) between(tok *shlexToken, c rune, ok bool) bool {
 	return false
 }
 
-// inQuotes: one character read inside quotes.
 func (s *shlexer) inQuotes(tok *shlexToken, c rune, ok bool) error {
 	tok.quoted = true
 	switch {
@@ -140,7 +131,6 @@ func (s *shlexer) inQuotes(tok *shlexToken, c rune, ok bool) error {
 	return nil
 }
 
-// escaped: the character that follows a backslash.
 func (s *shlexer) escaped(tok *shlexToken, c rune, ok bool) error {
 	if !ok {
 		return ErrShlex
@@ -159,8 +149,6 @@ func keepsBackslash(escapedFrom, c rune) bool {
 	return (escapedFrom == '\'' || escapedFrom == '"') && c != stateEscape && c != escapedFrom
 }
 
-// inToken: one character read inside a word or a run of punctuation; true
-// emits the token.
 func (s *shlexer) inToken(tok *shlexToken, c rune, ok bool) bool {
 	switch {
 	case !ok:

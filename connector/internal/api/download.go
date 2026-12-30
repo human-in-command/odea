@@ -24,7 +24,6 @@ type File struct {
 	Name  string
 }
 
-// ErrTooLarge: the response exceeds the cap given to Download.
 var ErrTooLarge = errors.New("attachment exceeds connector size limit")
 
 // Download: a binary GET on behalf of the session (empty `session`: no

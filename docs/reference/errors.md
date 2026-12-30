@@ -186,6 +186,7 @@ Source: `shared/apiv3/refusals.go`.
 | `mandate_without_participation` | `CodeMandateWithoutParticip` |
 | `fixed_mandate_without_holder` | `CodeFixedMandateNoHolder` |
 | `question_already_open` | `CodeQuestionAlreadyOpen` |
+| `goal_review_required` | `CodeGoalReviewRequired` |
 | `empty_answer` | `CodeEmptyAnswer` |
 | `already_decided` | `CodeAlreadyDecided` |
 | `already_done` | `CodeAlreadyDone` |
@@ -268,6 +269,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `document_archived` | `CodeDocumentArchived` |
 | `document_attachment` | `CodeDocumentAttachment` |
+| `document_not_pinned` | `CodeDocumentNotPinned` |
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
 | `panel_taken` | `CodePanelTaken` |
@@ -347,7 +349,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `account_credential_unavailable` | `CodeAccountCredentialUnavailable` |
 
-## (such as an API-key subscription) and therefore requires tool_account_id (#2324)
+## (such as an API-key subscription in Manual mode) and therefore requires tool_account_id (#2324)
 
 | Wire code | Go constant |
 |---|---|

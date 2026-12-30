@@ -46,6 +46,12 @@ type organizationMemberDetails struct {
 	Threads []int64 `json:"threads"`
 }
 
+type organizationRoleDetails struct {
+	Login        string `json:"login"`
+	PreviousRole string `json:"previous_role"`
+	Role         string `json:"role"`
+}
+
 type userOrganizationDetails struct {
 	Login          string `json:"login"`
 	OrganizationID int64  `json:"organization_id"`

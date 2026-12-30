@@ -48,7 +48,6 @@ type Headers func() (string, error)
 // message, in a few words.
 type ProviderAuth func(params authRequestParams) (authResponse, error)
 
-// SentinelConfig: what is needed to start an engine.
 type SentinelConfig struct {
 	Binary      string
 	Folder      string
@@ -63,7 +62,6 @@ type SentinelConfig struct {
 	ErrorsFile string
 }
 
-// Event: a `session/event` notification of the engine.
 type Event struct {
 	Type      string
 	SessionID string
@@ -186,7 +184,6 @@ func (c *Client) LastError() string {
 	return string(c.errBounds)
 }
 
-// read: the reading loop — responses, server requests, notifications.
 func (c *Client) read(r *bufio.Reader) {
 	for {
 		line, err := r.ReadBytes('\n')
@@ -221,7 +218,7 @@ func (c *Client) handle(line []byte) {
 		}
 		return
 	}
-	if d.ID != "" { // a request FROM the server
+	if d.ID != "" {
 		c.reply(d.ID, d.Method, d.Params)
 		return
 	}
@@ -298,7 +295,6 @@ func (c *Client) Events() <-chan Event {
 	return output
 }
 
-// resolve: deliver a response to the waiting caller.
 func (c *Client) resolve(d rpcEnvelope) {
 	if d.ID == "" {
 		return
@@ -325,7 +321,6 @@ type providerHeadersResult struct {
 	RequestAuth    *authResponse `json:"requestAuth,omitempty"`
 }
 
-// reply: the engine's callbacks — preferences, execution headers, the rest.
 func (c *Client) reply(id, method string, rawParams json.RawMessage) {
 	switch method {
 	case "session/requestRuntimePreferences":
@@ -364,7 +359,7 @@ func (c *Client) reply(id, method string, rawParams json.RawMessage) {
 			}})
 			return
 		}
-		key, err := c.cfg.Headers() // re-read on EACH callback: free rotation
+		key, err := c.cfg.Headers()
 		if err != nil || key == "" {
 			_ = c.write(rpcResultMsg{ID: id, Result: providerHeadersResult{
 				HeadersApplied: false,
@@ -382,7 +377,6 @@ func (c *Client) reply(id, method string, rawParams json.RawMessage) {
 	}
 }
 
-// Call: a request to the engine, response expected.
 func (c *Client) Call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	c.mu.Lock()
 	if c.closed {
@@ -446,7 +440,6 @@ func (c *Client) Call(ctx context.Context, method string, params any) (json.RawM
 	}
 }
 
-// Alive: does the engine still answer?
 func (c *Client) Alive() bool {
 	select {
 	case <-c.done:
@@ -482,7 +475,7 @@ func (c *Client) Close() {
 	// A child that inherits the pipes prevents the reads from ending (hence Wait, hence
 	// fini): the group is killed BEFORE waiting, not only after.
 	select {
-	case <-c.done: // outputs drained, Wait done, group killed
+	case <-c.done:
 		return
 	case <-time.After(3 * time.Second):
 		c.killGroup()
@@ -490,7 +483,6 @@ func (c *Client) Close() {
 	}
 }
 
-// queueFile: the end of the file, at most max bytes; absent: "".
 func queueFile(path string, max int) string {
 	if path == "" {
 		return ""

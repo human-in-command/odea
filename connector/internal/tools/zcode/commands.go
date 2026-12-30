@@ -1,5 +1,3 @@
-// The (pure) functions of spawn and wake-up: the permission mode, the engine's
-// environment, the resume text.
 package zcode
 
 import (
@@ -22,8 +20,6 @@ func ModeOf(permission string) string {
 	return "yolo"
 }
 
-// LaunchModeFor: contract.LaunchMode — the ZCode mode a spawned conversation
-// receives (ModeOf, turns.go).
 func (*ZCode) LaunchModeFor(permission string) string { return ModeOf(permission) }
 
 // LaunchEnv: the connector's environment without what belongs to another

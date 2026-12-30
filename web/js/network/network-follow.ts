@@ -91,7 +91,6 @@ export function ruleFooter(cam: FollowCam) {
   return { x: -right.x * (m + 14), z: -right.z * (m + 14), dx: right.x, dz: right.z };
 }
 
-// Last team slot.
 const teamSpots = new Map<unknown, number>();
 
 function placeTeams(

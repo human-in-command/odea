@@ -218,7 +218,7 @@ func TestApproveEnrollmentGolden(t *testing.T) {
 	t.Parallel()
 	boom := errors.New("boom")
 	admin := domain.Actor{Kind: domain.ActorOperator, PlatformAdmin: true, UserID: 2, UserLogin: "Alice"}
-	other := int64(9)
+	owner, other := int64(2), int64(9)
 	cases := []struct {
 		name  string
 		code  string
@@ -226,20 +226,19 @@ func TestApproveEnrollmentGolden(t *testing.T) {
 		opts  ApproveEnrollmentOptions
 		edit  func(*enrollGoldenFake)
 	}{
-		{name: "not admin before code", code: "x", actor: &domain.Actor{Kind: domain.ActorOperator}},
+		{name: "not signed in before code", code: "x", actor: &domain.Actor{Kind: domain.ActorOperator}},
+		{name: "session before code", code: "x", actor: &domain.Actor{Kind: domain.ActorSession, UserID: 2}},
 		{name: "malformed code", code: "abc"},
 		{name: "unknown code", edit: func(f *enrollGoldenFake) { f.fail["GetEnrollmentByUserCode"] = domain.ErrNotFound }},
 		{name: "lookup fails", edit: func(f *enrollGoldenFake) { f.fail["GetEnrollmentByUserCode"] = boom }},
 		{name: "expired before state", edit: func(f *enrollGoldenFake) { f.enr.ExpiresAt, f.enr.State = goldenNow, "rejected" }},
 		{name: "decided before name", opts: ApproveEnrollmentOptions{Machine: "!"}, edit: func(f *enrollGoldenFake) { f.enr.State = "approved" }},
-		{name: "bad name before account", opts: ApproveEnrollmentOptions{Machine: "!"}, edit: func(f *enrollGoldenFake) { f.enr.Account = "" }},
-		{name: "no account", edit: func(f *enrollGoldenFake) { f.enr.Account = " " }},
-		{name: "other account", edit: func(f *enrollGoldenFake) { f.enr.Account = "bob" }},
-		{name: "login looked up", actor: &domain.Actor{Kind: domain.ActorOperator, PlatformAdmin: true, UserID: 2}},
-		{name: "login lookup fails", actor: &domain.Actor{Kind: domain.ActorOperator, PlatformAdmin: true, UserID: 2}, edit: func(f *enrollGoldenFake) { f.fail["GetUserByID"] = boom }},
-		{name: "no login no user", actor: &domain.Actor{Kind: domain.ActorOperator, PlatformAdmin: true}},
-		{name: "other owner", edit: func(f *enrollGoldenFake) { f.enr.OwnerUserID = &other }},
-		{name: "no user id skips machine checks", actor: &domain.Actor{Kind: domain.ActorOperator, PlatformAdmin: true, UserLogin: "alice"}},
+		{name: "too long name", opts: ApproveEnrollmentOptions{Machine: strings.Repeat("a", 64)}},
+		{name: "other account", edit: func(f *enrollGoldenFake) { f.enr.OwnerUserID = &other }},
+		{name: "no owner", edit: func(f *enrollGoldenFake) { f.enr.OwnerUserID = nil }},
+		{name: "other account before state", edit: func(f *enrollGoldenFake) { f.enr.OwnerUserID, f.enr.State = &other, "approved" }},
+		{name: "admin not targeted", actor: &domain.Actor{Kind: domain.ActorOperator, PlatformAdmin: true, UserID: 3, UserLogin: "root"}},
+		{name: "owner without admin right", actor: &domain.Actor{Kind: domain.ActorOperator, UserID: 2, UserLogin: "alice"}},
 		{name: "new machine"},
 		{name: "renamed", opts: ApproveEnrollmentOptions{Machine: " other-box ", Replace: true}},
 		{name: "operator entry before kind", edit: func(f *enrollGoldenFake) { existing(f); f.machine.IsOperator, f.machine.Kind = true, "application" }},
@@ -259,7 +258,7 @@ func TestApproveEnrollmentGolden(t *testing.T) {
 		f := &enrollGoldenFake{
 			fail: map[string]error{"GetMachineByOwnerAndName": domain.ErrNotFound},
 			user: domain.User{ID: 2, Login: " ALICE "},
-			enr: domain.Enrollment{ID: 7, State: "pending", MachineName: "devbox", Account: "alice", Kind: "machine",
+			enr: domain.Enrollment{ID: 7, State: "pending", OwnerUserID: &owner, MachineName: "devbox", Account: "alice", Kind: "machine",
 				ExpiresAt: goldenNow.Add(time.Minute)},
 		}
 		if c.edit != nil {

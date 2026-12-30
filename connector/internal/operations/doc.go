@@ -78,6 +78,8 @@ func docActionName(raw string) string {
 		return "pin"
 	case "unpin", "desepingler":
 		return "unpin"
+	case "confirm":
+		return "confirm"
 	default:
 		return ""
 	}
@@ -97,7 +99,7 @@ func (g *Operations) doc(a A, text *string) (Output, error) {
 	}
 	act := docActionName(target)
 	if act == "" {
-		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin …")
+		return Output{}, usage("unknown doc action "+target, "odea doc <thread> [<n>[.<block>]] | odea doc new|add|edit|reply|ready|attach|detach|archive|restore|pin|unpin|confirm …")
 	}
 	if err := checkDocQuestionOptions(act, a); err != nil {
 		return Output{}, err

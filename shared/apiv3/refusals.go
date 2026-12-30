@@ -165,6 +165,7 @@ const (
 	CodeMandateWithoutParticip   RefusalCode = "mandate_without_participation"
 	CodeFixedMandateNoHolder     RefusalCode = "fixed_mandate_without_holder"
 	CodeQuestionAlreadyOpen      RefusalCode = "question_already_open"
+	CodeGoalReviewRequired       RefusalCode = "goal_review_required"
 	CodeEmptyAnswer              RefusalCode = "empty_answer"
 	CodeAlreadyDecided           RefusalCode = "already_decided"
 	CodeAlreadyDone              RefusalCode = "already_done"
@@ -235,6 +236,7 @@ const (
 	// Documents, decks, and attachments.
 	CodeDocumentArchived            RefusalCode = "document_archived"
 	CodeDocumentAttachment          RefusalCode = "document_attachment"
+	CodeDocumentNotPinned           RefusalCode = "document_not_pinned"
 	CodeBlockArchived               RefusalCode = "block_archived"
 	CodeBlockDecided                RefusalCode = "block_decided"
 	CodePanelTaken                  RefusalCode = "panel_taken"
@@ -300,7 +302,7 @@ const (
 	CodeAccountCredentialUnavailable RefusalCode = "account_credential_unavailable"
 
 	// An explicit tool/model launch whose only matching account is explicit-only
-	// (such as an API-key subscription) and therefore requires tool_account_id (#2324).
+	// (such as an API-key subscription in Manual mode) and therefore requires tool_account_id (#2324).
 	CodeExplicitAccountRequired RefusalCode = "explicit_account_required"
 
 	CodeExplicitAccountModelRequired RefusalCode = "explicit_account_model_required"

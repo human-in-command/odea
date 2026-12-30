@@ -1,6 +1,3 @@
-// Moved from internal/local/erreurs_win.go: a capability of the machine
-// (SystemErrorName) rather than a direct call guarded by `Name() ==
-// "windows"`.
 package machine
 
 // WindowsErrorName: the `type(e).__name__` Python would raise on Windows for

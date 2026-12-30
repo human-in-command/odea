@@ -150,7 +150,6 @@ export function askBoard(towers: Tower[], plots: Plot[]) {
   else g.cityRouter = trackRouter(towers, plots, nets, g.cityBoard || new Map(), how);
 }
 
-// Cached boards, oldest first.
 const boards: Map<string, Board> = new Map();
 const BOARDS = 48;
 function remember(asked: string, board: Board) {
@@ -278,7 +277,6 @@ function lots(g: ThreadsGraph, V: VendorLike) {
     const width = trackWidth(g.netEnds!.get(id)?.size || 0);
     const shown = laid.tracks.filter((t) => shownOf(t.end) > 0.5);
     if (!laid.pad && [...(g.netEnds!.get(id) || [])].some((e) => shownOf(e) <= 0.5)) continue;
-    // Trim tracks at the hollow central round.
     for (const t of shown) {
       const cut = ROUND * 0.8 / Math.max(ROUND * 2, lengthOf(t.points)), at = laid.pad ? 1 : laid.spot ?? 0.5;
       add(color, opacity, ribbonOf(pieceOf(t.points, 0, at - cut), width, THREAD_LIFT));

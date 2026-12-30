@@ -57,7 +57,7 @@ func TestAnsweredQuestionSettlesForEveryRecipient(t *testing.T) {
 
 	forYouQuestions := func(userID int64, at time.Time) map[int64]bool {
 		t.Helper()
-		data, err := uiRepo.GetForYouWithoutAlerts(ctx, userID, false, at)
+		data, err := uiRepo.GetForYouWithoutAlerts(ctx, userID, at)
 		if err != nil {
 			t.Fatalf("GetForYouWithoutAlerts(%d): %v", userID, err)
 		}

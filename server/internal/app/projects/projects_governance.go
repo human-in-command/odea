@@ -9,7 +9,6 @@ import (
 	"strings"
 )
 
-// UpdateKeys updates a repository's canonical key and aliases (operator only).
 func (s *Service) UpdateKeys(ctx context.Context, actor domain.Actor, repoID int64, canonicalKey string, aliases []string) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can edit repository keys.", "Use the web interface to edit keys."); ref != nil {
 		return ProjectView{}, ref
@@ -54,7 +53,6 @@ func (s *Service) UpdateKeys(ctx context.Context, actor domain.Actor, repoID int
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// SetRepositorySpaces replaces a repository's space memberships and all_spaces flag (operator only).
 func (s *Service) SetRepositorySpaces(ctx context.Context, actor domain.Actor, repoID int64, spaces []string, allSpaces bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can assign spaces to a project.", "Use the web interface to set project spaces."); ref != nil {
 		return ProjectView{}, ref
@@ -114,8 +112,6 @@ func (s *Service) SetRepositoryStatus(ctx context.Context, actor domain.Actor, r
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// SetClientZDR says whether a project works for a client who requires zero data
-// retention (operator only).
 func (s *Service) SetClientZDR(ctx context.Context, actor domain.Actor, repoID int64, clientZDR bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can mark a project as working for a client under zero data retention.", "Ask the owner of the project to set the mark in the web interface."); ref != nil {
 		return ProjectView{}, ref
@@ -136,8 +132,6 @@ func (s *Service) SetClientZDR(ctx context.Context, actor domain.Actor, repoID i
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// SetNoSupervised says whether a project refuses the subscriptions a company supervises
-// (operator only).
 func (s *Service) SetNoSupervised(ctx context.Context, actor domain.Actor, repoID int64, noSupervised bool) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can close a project to supervised subscriptions, or open it again.", "Ask the owner of the project to change the setting in the web interface."); ref != nil {
 		return ProjectView{}, ref
@@ -158,7 +152,6 @@ func (s *Service) SetNoSupervised(ctx context.Context, actor domain.Actor, repoI
 	return s.hydrateSingle(ctx, updated, true)
 }
 
-// ResolveAlert resolves an open owner review alert (operator only).
 func (s *Service) ResolveAlert(ctx context.Context, actor domain.Actor, alertID int64, action, reason string) (domain.RepositoryAlert, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can resolve sheet alerts.", "Use the web interface to resolve alerts."); ref != nil {
 		return domain.RepositoryAlert{}, ref
@@ -336,7 +329,6 @@ func (s *Service) UnmergeProject(ctx context.Context, actor domain.Actor, repoID
 	return MergeResult{Merge: merge, Target: tView, Source: sView}, nil
 }
 
-// SetMandate grants or replaces a repository mandate (human operator only).
 func (s *Service) SetMandate(ctx context.Context, actor domain.Actor, repoID int64, scope, exceptions string) (ProjectView, error) {
 	if ref := domain.CheckHumanOperatorOnly(
 		actor,

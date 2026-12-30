@@ -127,7 +127,7 @@ test('multi-quota drawer shows the levels title once and keeps a row and restore
   }
 });
 
-test('an API account has no automatic levels box', async () => {
+test('an API account has its levels box like any other account', async () => {
   const restoreDom = installMinimalDom();
   try {
     const { levelBoxes } = await import('../../../web/js/subscriptions/subscriptions-levels-box.ts');
@@ -138,7 +138,7 @@ test('an API account has no automatic levels box', async () => {
     const draw = (type) => levelBoxes({ id: 2, provider: 'google', type }, view,
       globalThis.document.createElement('div'), async () => {});
     assert.ok(draw('subscription'));
-    assert.equal(draw('api'), null);
+    assert.ok(draw('api'));
   } finally {
     restoreDom();
   }

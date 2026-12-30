@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// CheckSheet runs the anti-leak pre-flight check without persisting.
 func (s *Service) CheckSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) ([]domain.PreflightIssue, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -42,8 +41,6 @@ func (s *Service) CheckSheet(ctx context.Context, actor domain.Actor, repoID int
 	return issues, nil
 }
 
-// buildShowableSheet normalizes the sheet fields of a write request, with the
-// repository status as the default status.
 func buildShowableSheet(repo domain.Repository, in SheetWriteInput) (domain.ShowableSheet, string) {
 	status := strings.ToLower(strings.TrimSpace(in.Status))
 	if status == "" {
@@ -64,8 +61,6 @@ func checkLastingKnowledge(incoming *string) *domain.Refusal {
 	return domain.ValidateLastingKnowledge(domain.ResolveLastingKnowledge(incoming, ""))
 }
 
-// remoteKeyChange resolves the canonical-key change a sheet write requests
-// through its remote field, with the display-name candidates it implies.
 func (s *Service) remoteKeyChange(ctx context.Context, repo domain.Repository, in SheetWriteInput) (newKey string, candidates []string, err error) {
 	rawRemote := strings.TrimSpace(in.Remote)
 	if rawRemote == "" {
@@ -107,8 +102,6 @@ func sheetAuthor(actor domain.Actor) (kind string, agentID, sessionID *int64) {
 	return kind, agentID, sessionID
 }
 
-// writeSheetInTx applies the canonical-key change, the rename, the new sheet
-// version and the alert/drift resolution inside one transaction.
 func (s *Service) writeSheetInTx(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status, newName, newCanonicalKey string, nextDisplayCandidates []string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
 	return s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		if err := s.promoteSheetKey(txCtx, repo, newCanonicalKey, nextDisplayCandidates, now); err != nil {
@@ -121,8 +114,6 @@ func (s *Service) writeSheetInTx(ctx context.Context, actor domain.Actor, repo d
 	})
 }
 
-// promoteSheetKey applies the canonical-key change of a sheet write, with the
-// display-name candidates a remote change implies.
 func (s *Service) promoteSheetKey(ctx context.Context, repo domain.Repository, newCanonicalKey string, nextDisplayCandidates []string, now time.Time) error {
 	if newCanonicalKey == "" {
 		return nil
@@ -145,8 +136,6 @@ func (s *Service) promoteSheetKey(ctx context.Context, repo domain.Repository, n
 	return nil
 }
 
-// renameSheetRepo applies the explicit display-name change of a sheet write,
-// refusing a name another project already carries.
 func (s *Service) renameSheetRepo(ctx context.Context, repo domain.Repository, newName string, now time.Time) error {
 	if newName == "" || newName == repo.DisplayName {
 		return nil
@@ -165,8 +154,6 @@ func (s *Service) renameSheetRepo(ctx context.Context, repo domain.Repository, n
 	return nil
 }
 
-// currentSheetForWrite reads the current sheet version a write decides from; nil
-// when the repository has none.
 func (s *Service) currentSheetForWrite(ctx context.Context, repo domain.Repository) (*domain.RepositorySheetVersion, error) {
 	if repo.CurrentVersion <= 0 {
 		return nil, nil
@@ -181,8 +168,6 @@ func (s *Service) currentSheetForWrite(ctx context.Context, repo domain.Reposito
 	return &v, nil
 }
 
-// writeSheetVersion creates the next sheet version and settles what it
-// supersedes (open alerts and drifts), raising an edit alert when needed.
 func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, repo domain.Repository, sheet domain.ShowableSheet, status string, in SheetWriteInput, authorKind string, authorAgentID, authorSessionID *int64, now time.Time) error {
 	prev, err := s.currentSheetForWrite(ctx, repo)
 	if err != nil {
@@ -241,8 +226,6 @@ func (s *Service) writeSheetVersion(ctx context.Context, actor domain.Actor, rep
 	return nil
 }
 
-// WriteSheet validates and persists a new version of a project sheet after the
-// anti-leak pre-flight, applying the requested remote-key or display-name change.
 func (s *Service) WriteSheet(ctx context.Context, actor domain.Actor, repoID int64, in SheetWriteInput) (ProjectView, error) {
 	repo, _, err := s.loadOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -408,7 +391,6 @@ func (s *Service) GetVersion(ctx context.Context, actor domain.Actor, repoID int
 	return v, nil
 }
 
-// RestoreVersion restores an older sheet version as a new version (operator only).
 func (s *Service) RestoreVersion(ctx context.Context, actor domain.Actor, repoID int64, version int, reason string) (ProjectView, error) {
 	return s.restoreVersion(ctx, actor, repoID, version, reason, true)
 }

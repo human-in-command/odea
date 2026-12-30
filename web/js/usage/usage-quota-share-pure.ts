@@ -169,7 +169,6 @@ export function formatSessionQuotaShare(sharePct: number|null|undefined, marginP
   return msg('usage.quota_share_session_no_margin', { share }, l);
 }
 
-/** Strict ground truth: null when unmeasured so no number is guessed. */
 export function buildSessionQuotaModel(sharePct: number|null|undefined, marginPct: number|null|undefined, billingTier: string|null|undefined, lang: string|null|undefined = undefined): { shareText: string, marginExceedsShare: boolean, note: string } | null {
   const l = langOf(lang);
   if (billingTier === 'free' || billingTier === 'local') return null;

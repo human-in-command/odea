@@ -43,7 +43,6 @@ func leaveSleep(t *testing.T, core *Core[*recConv], key string) int {
 	return pid
 }
 
-// processGone: dead, or a zombie its adoptive parent has not reaped yet.
 func processGone(pid int) bool { return syscall.Kill(pid, 0) != nil || LeaderExited(pid) }
 
 // The whole path on the user's systemd: a finished turn left a `sleep`; ending

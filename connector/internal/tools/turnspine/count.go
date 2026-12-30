@@ -22,7 +22,6 @@ type Counted struct {
 	Done   bool   `json:"done,omitempty"`
 }
 
-// TurnKey (pure): what names a turn across restarts ("" when there is no turn).
 func TurnKey(ev *Persisted) string {
 	if ev == nil || ev.Output == "" {
 		return ""
@@ -30,7 +29,6 @@ func TurnKey(ev *Persisted) string {
 	return ev.Output + "|" + ev.StartedAt
 }
 
-// WholeLines (pure): the part of a chunk made of complete lines.
 func WholeLines(chunk string) string {
 	if i := strings.LastIndexByte(chunk, '\n'); i >= 0 {
 		return chunk[:i+1]

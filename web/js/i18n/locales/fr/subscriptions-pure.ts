@@ -101,7 +101,6 @@ export const TEXTS: Record<string, string> = {
   'abonnements.auto_pick_on_tip': 'Odea peut choisir ce compte automatiquement (famille gratuite non mesurée).',
   'abonnements.auto_pick_off_tip': 'Ce compte n’est pas choisi automatiquement tant que son quota n’est pas mesuré. Cliquer pour l’autoriser.',
   'abonnements.arb_auto': 'Auto',
-  'abonnements.arb_auto_api_tip': 'Un compte API n’est jamais choisi automatiquement : désignez-le au lancement.',
   'abonnements.arb_manual': 'Manuel',
   'abonnements.arb_suspended': 'Suspendu',
   'abonnements.arb_aria': 'Mode d’arbitrage de {account}',

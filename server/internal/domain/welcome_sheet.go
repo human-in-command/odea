@@ -90,7 +90,7 @@ func WelcomeMainCommands() string {
 		"  odea status <message> <in_progress|done> [--result <line>] — where I stand on a request I received",
 		"  odea close <thread> <conclusion>… — close a thread",
 		"  odea spawn [<thread>] [--machine <machine>] --role <role> [+ brief] — open another session on a machine (use handoff to change your own session's level, model, or tool)",
-		"  odea terminate [<session>] [--action <n>] — terminate a spawned session",
+		"  odea terminate [<session>] [--action <n>] [--ask-human <reason>] — terminate a spawned session",
 		"  odea pulse — who is listening",
 	}, "\n") + "\n"
 }

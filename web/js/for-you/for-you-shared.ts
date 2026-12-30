@@ -281,11 +281,12 @@ export function excerptAuthor(e: Excerpt) {
   };
 }
 
-export function forYouTitle(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0) {
+export function forYouTitle(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0) {
   if (npi) return npi === 1 ? t('pt.pending_invite_one') : t('pt.pending_invite_many', { n: npi });
   if (ngp) return ngp === 1 ? t('pt.gw_prop_one') : t('pt.gw_prop_many', { n: ngp });
   if (nur) return unapprovedRepositoriesTitle(nur);
   if (nq) return nq === 1 ? t('pt.one_decision') : t('pt.n_decisions', { n: nq });
+  if (nse) return nse === 1 ? t('se.title_one') : t('se.title_many', { n: nse });
   if (deco.length) return disconnectionsTitle(deco);
   if (np) return np === 1 ? t('pt.one_perm') : t('pt.n_perms', { n: np });
   if (nlc) return tn('consent.n_waiting', nlc);
@@ -310,11 +311,12 @@ function forYouContext() {
   return t(names.length > 1 ? 'pt.await_many' : 'pt.await_one', { liste: list });
 }
 
-export function heroSentence(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0) {
+export function heroSentence(nq: number, nc: number, not: number, notAvailable: number = 0, np: number = 0, deco: Parameters<typeof disconnectionsTitle>[0] = [], npa: number = 0, npi: number = 0, ngp: number = 0, nur: number = 0, nlc = 0, nse = 0) {
   if (npi) return t('pt.hero_pending_invite');
   if (ngp) return t('pt.hero_gw_prop');
   if (nur) return unapprovedRepositoriesHero();
   if (nq) return forYouContext();
+  if (nse) return t('se.hero');
   if (deco.length) return t('pt.hero_deco');
   if (np) return t('pt.hero_perm');
   if (nlc) return t('pt.hero_consent');

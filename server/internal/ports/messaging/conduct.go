@@ -18,7 +18,9 @@ type GovernanceConductRepository interface {
 	ComputeRecipientsStatus(ctx context.Context, recipients []domain.RecipientTarget, now time.Time) ([]domain.RecipientStatus, error)
 }
 
-// GoalReminderCounter counts the stale goal reminders recorded for a thread.
-type GoalReminderCounter interface {
+// ReminderReader reads what the write-time thread reminders are decided on.
+type ReminderReader interface {
+	ListPinnedDocFreshness(ctx context.Context, threadID int64) ([]domain.PinnedDocFreshness, error)
 	CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error)
+	AnsweredAuthorType(ctx context.Context, threadID int64, messageID *int64) (string, error)
 }

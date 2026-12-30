@@ -171,6 +171,31 @@ func (r *AuthRepo) GetUserByEmail(ctx context.Context, email string) (domain.Use
 	return out, nil
 }
 
+func (r *AuthRepo) UpdateUserProfile(ctx context.Context, userID int64, displayName, email *string) (domain.User, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	var out domain.User
+	err := querier.QueryRow(ctx, `
+		UPDATE users
+		SET display_name = COALESCE($2, display_name),
+		    email = COALESCE(lower($3), email)
+		WHERE id = $1
+		RETURNING id, login, display_name, email, platform_admin, state, created_at
+	`, userID, displayName, email).Scan(
+		&out.ID, &out.Login, &out.DisplayName, &out.Email,
+		&out.PlatformAdmin, &out.State, &out.CreatedAt,
+	)
+	if err != nil {
+		if isUniqueViolation(err) {
+			return domain.User{}, fmt.Errorf("update user %d profile: %w", userID, domain.ErrConflict)
+		}
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.User{}, domain.ErrNotFound
+		}
+		return domain.User{}, fmt.Errorf("update user %d profile: %w", userID, err)
+	}
+	return out, nil
+}
+
 func (r *AuthRepo) CreateOrganization(ctx context.Context, name string) (domain.Organization, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.Organization

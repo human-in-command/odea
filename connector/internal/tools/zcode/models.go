@@ -21,7 +21,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// CatalogModels: contract.ModelCatalog.
 func (z *ZCode) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(z.conf); l != nil {
 		return l

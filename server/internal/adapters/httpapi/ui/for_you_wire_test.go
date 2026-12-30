@@ -237,6 +237,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"guide":                   (*domain.NewcomerGuide)(nil),
 		"unapproved_repositories": []map[string]any{},
 		"launch_consents":         []apiv3.LaunchConsentCard{},
+		"session_ends":            []ForYouSessionEndJSON{},
 	}
 	afterEmpty := ForYouPayloadJSON{
 		AbandonedHandoffs:      []forYouHandoffJSON{},
@@ -258,6 +259,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		ProjectAlerts:          []forYouProjectAlertJSON{},
 		Questions:              []ForYouQuestionJSON{},
 		Refs:                   nil,
+		SessionEnds:            []ForYouSessionEndJSON{},
 		ShortCode:              false,
 		Threads:                []forYouThreadJSON{},
 		UnapprovedRepositories: []httpx.ForYouUnapprovedRepoJSON{},
@@ -317,6 +319,7 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 		"refs":                    refs,
 		"unapproved_repositories": unapprovedBefore,
 		"launch_consents":         []apiv3.LaunchConsentCard{},
+		"session_ends":            []ForYouSessionEndJSON{},
 	}
 	afterFull := afterEmpty
 	afterFull.Questions = qs

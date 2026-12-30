@@ -175,7 +175,6 @@ const PARTICIPANT_RENDERERS = {
     if (d.cause === 'turn_cut_wait') {
       const c = detail(d.credit);
       const who = sessionName(c.session);
-      // Team-visible line omits subscription name.
       const text = creditProvider(c) ? tp('ev.turn_cut_wait', { qui: who, fournisseur: creditProvider(c) }) : tp('ev.turn_cut_wait_bare', { qui: who });
       return { famille: 'echec', ton: 'warn', qui: who, texte: text };
     }
@@ -248,7 +247,6 @@ const PARTICIPANT_RENDERERS = {
     return sysLine('sortie', 'warn', who, tp('ev.end_warned', { qui: who, minutes: d.minutes }));
   },
   end_failed: (d: EventDataOf<'end_failed'>) => {
-    // Failure before session existed: report action id only.
     if (!d.session && Number(d.action) > 0) {
       return { famille: 'echec', ton: 'warn', qui: null,
         texte: tp('ev.orphan_end_failed', { action: d.action, raison: d.reason }) };

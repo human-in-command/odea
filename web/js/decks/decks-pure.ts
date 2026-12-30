@@ -34,15 +34,10 @@ export {
 
 export {
   CONTENT_MAX, blockLineDiff, correctedField, correctedPanels, correctionBody, correctionPath, correctionRefusal,
-  captionCorrected, diffSummary, isCaptionCorrection, recentVersions, responseVersions, sectionAttachmentKey, shownTextBefore, textBeforeCorrection, textToCorrect,
+  captionCorrected, isCaptionCorrection, recentVersions, responseVersions, sectionAttachmentKey, shownTextBefore, textBeforeCorrection, textToCorrect,
   titleCorrected,
   versionHasAttachment, versionLine, versionsPath
 } from './decks-correction-pure.ts';
-
-export {
-  REASON_MAX, decidableItem, decidePath, diffLines, documentProposals, openOnesOf, proposable, proposalPath,
-  proposalRefusal, proposalTitle, proposalsLabel, staleNotice, staleState
-} from './decks-proposals-pure.ts';
 
 export {
   CITATION_MAX, CONTEXT, CUT, anchorOf, carry, compare,

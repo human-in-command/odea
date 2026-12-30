@@ -47,7 +47,6 @@ func (c *Claude) Modes(id string, _ any) []string {
 	return []string{contract.ModeKey, contract.ModePID}
 }
 
-// stop: machine.Stop, replaceable by tests.
 func (c *Claude) stop(pid int, start string) (machine.Shutdown, error) {
 	if c.stopProc != nil {
 		return c.stopProc(pid, start)
@@ -55,7 +54,6 @@ func (c *Claude) stop(pid int, start string) (machine.Shutdown, error) {
 	return machine.Stop(c.machine, pid, start, stopTimeout)
 }
 
-// endTarget: a registry process to stop.
 type endTarget struct {
 	pid        int
 	start      string

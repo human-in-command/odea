@@ -37,7 +37,6 @@ function stepLine(key: string, d: EventDataOf<'step_added' | 'step_removed' | 's
 
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-// Map known cadence codes ('once', 'every Nh/Nm', 'days 1..7', 1 = Monday); pass others through.
 function cadenceText(code: string | undefined) {
   if (code === 'once') return tp('ev.wakeup_once');
   const every = /^every (\d+)([hm])$/.exec(code || '');
@@ -80,7 +79,6 @@ export const NOTICE_RENDERERS = {
     return sysLine('reveil', null, null, tp('ev.wakeup', { n: d.number, texte: d.text }));
   },
   question_reminder: (d: EventDataOf<'question_reminder'>, first: ThreadLine) => {
-    // Prefer structured `remind_at` in local time; fall back to raw content.
     const at = d.remind_at ? new Date(d.remind_at) : null;
     if (!at || Number.isNaN(at.getTime())) {
       return { famille: 'question', ton: null, qui: null, texte: first.content || '' };

@@ -19,8 +19,6 @@ func (s *Service) autoAnswerOwnerRepo(ctx context.Context, actor domain.Actor, r
 	return repo, err
 }
 
-// AutoAnswerProjectSettings returns a project's threshold, the global one it may
-// follow, and the figures of the project. Owner only.
 func (s *Service) AutoAnswerProjectSettings(ctx context.Context, actor domain.Actor, repoID int64) (apiv3.AutoAnswerProjectSettingsResponse, error) {
 	repo, err := s.autoAnswerOwnerRepo(ctx, actor, repoID)
 	if err != nil {
@@ -84,7 +82,6 @@ func settingWire(s domain.AutoAnswerSetting) apiv3.AutoAnswerSetting {
 	return apiv3.AutoAnswerSetting{Threshold: s.Threshold, SetAt: timeWire(s.SetAt)}
 }
 
-// timeWire is the RFC 3339 UTC text of a change time, nil when there is none.
 func timeWire(t time.Time) *string {
 	if t.IsZero() {
 		return nil

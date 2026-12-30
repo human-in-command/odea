@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// GuestMessageMetaRow holds message authorship and event metadata for guest views.
 type GuestMessageMetaRow struct {
 	ID              int64
 	Kind            string
@@ -16,7 +15,6 @@ type GuestMessageMetaRow struct {
 	UserDisplayName string
 }
 
-// ActiveToolOutageRow holds an active disconnected tool record joined with its machine name.
 type ActiveToolOutageRow struct {
 	MachineID   int64
 	Tool        string
@@ -25,13 +23,11 @@ type ActiveToolOutageRow struct {
 	MachineName string
 }
 
-// SessionLaunchParamsRow holds the raw spawn action parameters for a session.
 type SessionLaunchParamsRow struct {
 	SessionID  int64
 	Parameters []byte
 }
 
-// CandidateOpenSessionRow holds an open session eligible as a thread candidate.
 type CandidateOpenSessionRow struct {
 	ID          int64
 	Code        string
@@ -46,7 +42,6 @@ type CandidateOpenSessionRow struct {
 	Hibernated  bool
 }
 
-// CandidateIdleAgentRow holds a non-human agent with no open session eligible as a thread candidate.
 type CandidateIdleAgentRow struct {
 	AgentName   string
 	MachineID   int64
@@ -56,7 +51,6 @@ type CandidateIdleAgentRow struct {
 	LastSeenAt  time.Time
 }
 
-// ServedWelcomeRow holds the persisted welcome sheet delivered to a session at startup.
 type ServedWelcomeRow struct {
 	SessionID     int64
 	Tool          string
@@ -70,8 +64,6 @@ type ServedWelcomeRow struct {
 	ServedAt      time.Time
 }
 
-// SessionSupportRepository provides read queries supporting guest message
-// enrichment, tool outage banners, requested launch levels and served welcomes.
 type SessionSupportRepository interface {
 	ListGuestMessageMeta(ctx context.Context, messageIDs []int64) ([]GuestMessageMetaRow, error)
 	ListActiveToolOutages(ctx context.Context, machineIDs []int64) ([]ActiveToolOutageRow, error)
@@ -80,7 +72,6 @@ type SessionSupportRepository interface {
 	GetUserDisplayName(ctx context.Context, userID int64) (string, error)
 }
 
-// SessionCandidatesRepository lists thread candidates and resolves session owners.
 type SessionCandidatesRepository interface {
 	ListCandidateOpenSessions(ctx context.Context, ownerUserID, threadID int64) ([]CandidateOpenSessionRow, error)
 	ListCandidateIdleAgents(ctx context.Context, ownerUserID, threadID int64) ([]CandidateIdleAgentRow, error)

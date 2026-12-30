@@ -20,7 +20,6 @@ const cursorEntry = `{"conversation_id":"6f1c2a1e-0d3b-4c55-9a52-3f0b7d1e8a10","
 	`"workspace_roots":["c:\\Sources\\acme\\projet"],"transcript_path":"C:\\Users\\x\\.cursor\\projects\\c-Sources-acme-projet\\agent-transcripts\\6f1c.jsonl",` +
 	`"user_email":"x@example.com","cwd":"c:\\Sources\\acme\\projet"}`
 
-// realClaudeJSON: a real Claude Code SessionStart input.
 const realClaudeJSON = `{"session_id":"abc123","transcript_path":"/home/x/.claude/projects/p/abc123.jsonl","cwd":"/home/x/p",` +
 	`"hook_event_name":"SessionStart","source":"startup","model":"claude-opus-4"}`
 

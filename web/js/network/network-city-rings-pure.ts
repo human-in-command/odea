@@ -34,7 +34,6 @@ export function placeRings(
   return out;
 }
 
-// Ring height.
 export const riseOf = (ring: Ring) => ring.level * RISE;
 
 const PIECES = 32;

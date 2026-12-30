@@ -62,7 +62,7 @@ func TestPromptAlreadyRunningWaitsWithoutPenalty(t *testing.T) {
 		}
 		r.nextTry = time.Time{}
 	}
-	z.handleHold(r, l) // the turn is over: the message goes out
+	z.handleHold(r, l)
 	z.lmu.Lock()
 	turns, trials, since, abandonedOne := r.Turns, r.resumeAttempts, r.busySince, r.Abandoned
 	z.lmu.Unlock()
@@ -83,7 +83,7 @@ func TestPromptAlreadyRunningBounded(t *testing.T) {
 	j := &testJournal{}
 	z.Journal = j.write
 	depositMessage(t, l.unread, "Réponds juste : BORNE")
-	z.handleHold(r, l) // first refusal: the wait begins
+	z.handleHold(r, l)
 	z.lmu.Lock()
 	r.busySince = time.Now().Add(-maxBusyWait - time.Minute)
 	r.nextTry = time.Time{}
@@ -112,7 +112,7 @@ func TestPromptAlreadyRunningThenRealFailure(t *testing.T) {
 	depositMessage(t, l.unread, "Réponds juste : MELANGE")
 	z.handleHold(r, l)
 	z.lmu.Lock()
-	r.busySince = time.Now().Add(-maxBusyWait + time.Minute) // almost at the end
+	r.busySince = time.Now().Add(-maxBusyWait + time.Minute)
 	r.nextTry = time.Time{}
 	z.lmu.Unlock()
 	fake.mu.Lock()

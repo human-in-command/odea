@@ -62,7 +62,6 @@ test('dialog-pure: LIFO stack helpers and nextTabIndex wrap correctly', () => {
   stack = pushDialogEntry(stack, { id: 2 });
   assert.equal(topDialogEntry(stack)?.id, 2);
 
-  // Promoting existing entry moves it to top without duplicating.
   stack = pushDialogEntry(stack, { id: 1 });
   assert.deepEqual(stack.map((x) => x.id), [2, 1]);
   stack = removeDialogEntry(stack, 1);

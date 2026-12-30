@@ -25,6 +25,12 @@ type orgMemberRemovedJSON struct {
 	ThreadsLeft    []int64 `json:"threads_left"`
 }
 
+type orgMemberRoleChangedJSON struct {
+	OrganizationID int64          `json:"organization_id"`
+	Login          string         `json:"login"`
+	Role           domain.OrgRole `json:"role"`
+}
+
 // OrgAccountStateJSON is the response for organization account enable/disable actions.
 type OrgAccountStateJSON struct {
 	Login string                 `json:"login"`
@@ -137,6 +143,37 @@ func (h *Handler) handleUIRemoveOrgMember(w http.ResponseWriter, r *http.Request
 		OrganizationID: orgID,
 		Login:          res.Login,
 		ThreadsLeft:    res.ThreadsLeft,
+	})
+}
+
+func (h *Handler) handleUIChangeOrgMemberRole(w http.ResponseWriter, r *http.Request) {
+	actor, err := h.requireUIOperator(r)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(w, r) {
+		return
+	}
+	orgID, err := httpx.ParsePositiveID(r.PathValue("org_id"), "org_id")
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	var body orgMemberRoleBody
+	if err := decodeJSONBody(r, &body); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.UI.ChangeOrgMemberRole(r.Context(), actor.UserID, orgID, r.PathValue("login"), body.Role)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, orgMemberRoleChangedJSON{
+		OrganizationID: orgID,
+		Login:          res.Login,
+		Role:           res.Role,
 	})
 }
 
