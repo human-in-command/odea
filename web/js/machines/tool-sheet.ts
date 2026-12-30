@@ -9,6 +9,7 @@ import { mcpForTool } from './machines-mcp-pure.ts';
 import { formatNaEntries, formatUnavailableEntries } from './tool-sheet-pure.ts';
 import type { SheetMachine, KnowHowRow, StatusEntry } from './tool-sheet-pure.ts';
 import { mcpLine } from './machines-mcp.ts';
+import { formatToolDecisionTrace } from './machines-delegations-pure.ts';
 import { TOOLS, providerName } from '../core/tools.ts';
 import { bySubject, compareRows, knowHow, promptCacheLine, shortVersion, TOOLS_PATH, toolPath,
   verdict } from './tool-sheet-pure.ts';
@@ -139,12 +140,14 @@ function placeRow(c: BoardColumn, row: BoardToolRow | null, tool: string, msg: H
   const pair = nonNativeProvider(tool, provider, (t) => (TOOLS[t] || {}).provider || null);
   const meta = [said, pair ? providerName(pair) : null, c.owner ? tp('machines.owned_by', { owner: c.owner }) : null]
     .filter(Boolean).join(' · ');
+  const trace = cell ? formatToolDecisionTrace({ state: cell.state, decidedBy: cell.decidedBy, decidedAt: cell.decidedAt }) : null;
   return h('div', { class: `ts-place${there ? '' : ' none'}` },
     h('div', { class: 'ts-place-main' },
       h('span', { class: `ml-dot ${there ? c.health : 'away'}`, 'aria-hidden': 'true' }),
       h('span', { class: 'ts-place-name', text: c.name }),
       h('span', { class: 'ts-place-meta', title: (cell && cell.version) || null, text: meta })),
     there && row ? h('div', { class: 'ts-place-ctl' }, toolSwitch(c, row, msg)) : null,
+    trace ? h('div', { class: 'ts-place-trace', text: trace.text }) : null,
     there ? mcpLine(mcpForTool(c.host, tool)) : null);
 }
 

@@ -21,6 +21,7 @@ import type { ToolRow } from './machines-inventory.ts';
 import { CHOICES, changeable, message, pairProvider, projectHref, safeSubRow, tabLabel, toolConnectionNodes, toolTitle, unreadTab } from './machines-cells-parts.ts';
 import type { BoardColumn, BoardToolRow, CellsContext, ScreenModel } from './machines-cells-parts.ts';
 import { createRightCells, createToolCells } from './machines-cells-switches.ts';
+import { formatToolDecisionTrace } from './machines-delegations-pure.ts';
 
 /**
  * Informs and never blocks a launch (#1723).
@@ -67,6 +68,8 @@ export function createTabCells(ctx: CellsContext) {
         toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         versionNote(o), prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
+      const trace = formatToolDecisionTrace({ state: st, decidedBy: o.decidedBy, decidedAt: o.decidedAt });
+      if (trace) line.appendChild(h('div', { class: 'ml-tool-trace', text: trace.text }));
       if (awaitsConsent(o)) {
         line.appendChild(launchConsentBlock({ machineId: c.id, machine: c.name || '', toolId: o.outil,
           tool: toolName(o.outil), kind: o.consent?.kind || '', request: o.consentRequest, mine: c.mine }, ctx.reload));

@@ -9,7 +9,7 @@ import { connectButton, connectPanel, reconnectButton, reconnectPanel } from './
 import type { View } from './machine-connect.ts';
 import { awaitsConsent } from './launch-consent-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { contextMode } from '../core/context-filter-pure.ts';
+import { contextMode, unfilteredPath } from '../core/context-filter-pure.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { readDispositions } from '../core/layouts.ts';
 import type { Availability } from '../core/layout-pure.ts';
@@ -37,8 +37,9 @@ import { action, groupInv, ignoredLines, machineTools, repoLine, sectionIgnores,
 import type { ProjectIn } from './machines-inventory.ts';
 import { createMachineCells, machineState, message } from './machines-cells.ts';
 import type { BulkErrorInfo } from './machines-cells-parts.ts';
+import { renderDelegationsSection } from './machines-delegations.ts';
 import type { MachineRow } from './machine-connect-pure.ts';
-import type { MachinesMachineRecordJSON, Reply } from '../../../tests/front/types/api.generated.js';
+import type { MachinesMachineRecordJSON, Reply, SessionCandidatesResponse, UiDecisionDelegationsListJSON } from '../../../tests/front/types/api.generated.js';
 
 export { action, repoLine, sectionIgnores, tagConnector };
 
@@ -55,6 +56,8 @@ export type LoadedScreen = {
   directory: ProjectsReply | null,
   tokens: AdminMachinesRead | null,
   enrollments: EnrollmentsRead | null | undefined,
+  delegations: UiDecisionDelegationsListJSON | null,
+  candidates: SessionCandidatesResponse | null,
   announcement: string | null
 };
 
@@ -365,8 +368,8 @@ let renderedAt = 0;
 let typingSince: number | null = null;
 
 function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: boolean) {
-  const { data, availabilities, directory, tokens, enrollments, announcement } = loaded;
-  lastSnapshot = snapshotOf(data, availabilities, directory, tokens, enrollments, announcement, contextMode(currentContextFilter()));
+  const { data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement } = loaded;
+  lastSnapshot = snapshotOf(data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement, contextMode(currentContextFilter()));
   renderedAt = Date.now();
   typingSince = null;
   const kept = rendered ? captureView(el) : null;
@@ -400,9 +403,17 @@ function renderMachineScreen(el: HTMLElement, loaded: LoadedScreen, rendered: bo
     placeFocusAfterAction(el);
     return;
   }
+  const delegationsBox = renderDelegationsSection({
+    delegations: delegations ? (delegations.items || []) : null,
+    columns,
+    machines: data.machines,
+    candidates,
+    reload: () => loadMachineScreen(),
+    redraw,
+  });
   const body = !columns.length
-    ? [pageHeader(columns, m), openPanels(columns, m), cells.pendingBox(m, grouped), h('div', { class: 'empty', text: tp('machines.none_yet') })]
-    : [pageHeader(columns, m), openPanels(columns, m), rightsTable(columns, m), cells.pendingBox(m, grouped), machinesList(columns, m)];
+    ? [pageHeader(columns, m), openPanels(columns, m), cells.pendingBox(m, grouped), h('div', { class: 'empty', text: tp('machines.none_yet') }), delegationsBox]
+    : [pageHeader(columns, m), openPanels(columns, m), rightsTable(columns, m), cells.pendingBox(m, grouped), machinesList(columns, m), delegationsBox];
   el.replaceChildren(h('div', { class: 'machines-page ml-page' },
     announcement ? h('div', { class: 'ok-line mannouncement', role: 'status', text: announcement }) : null,
     unreadNotice(columns),
@@ -442,6 +453,8 @@ export async function loadMachineScreen(rawOpts?: unknown) {
   let directory: ProjectsReply | null = null;
   let tokens: AdminMachinesRead | null = null;
   let enrollments: EnrollmentsRead | null | undefined = null;
+  let delegations: UiDecisionDelegationsListJSON | null = null;
+  let candidates: SessionCandidatesResponse | null = null;
   const optional = <T>(read: Promise<T>): Promise<T | null> => read.catch((e) => { if (missedTick(e)) throw e; return null; });
   try {
     // Reads start in order; enrollments only for a platform administrator.
@@ -450,8 +463,10 @@ export async function loadMachineScreen(rawOpts?: unknown) {
     const projectsRead: Promise<ProjectsReply> = api('GET', '/api/v3/ui/projects', undefined, opts);
     const adminRead = optional(readAdminMachines(opts));
     const enrollmentsRead = isPlatformAdmin() ? optional(readEnrollments(opts)) : undefined;
-    [data, availabilities, directory, tokens, enrollments] = await Promise.all([
-      machinesRead, dispositionsRead, optional(projectsRead), adminRead, enrollmentsRead,
+    const delegationsRead = optional(api('GET', '/api/v3/ui/decision-delegations', undefined, opts));
+    const candidatesRead = optional(api('GET', unfilteredPath('/api/v3/ui/candidates'), undefined, opts) as Promise<Reply<'GET /api/v3/ui/candidates'>>);
+    [data, availabilities, directory, tokens, enrollments, delegations, candidates] = await Promise.all([
+      machinesRead, dispositionsRead, optional(projectsRead), adminRead, enrollmentsRead, delegationsRead, candidatesRead,
     ]);
   } catch (e) {
     if (missedTick(e)) return;
@@ -461,9 +476,9 @@ export async function loadMachineScreen(rawOpts?: unknown) {
   }
   if (enrollments) setBadge(enrollments.pending.items.length);
   const announcement = freshAnnouncement();
-  const loaded = { data, availabilities, directory, tokens, enrollments, announcement };
+  const loaded = { data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement };
   lastLoaded = loaded;
-  const snap = snapshotOf(data, availabilities, directory, tokens, enrollments, announcement, contextMode(currentContextFilter()));
+  const snap = snapshotOf(data, availabilities, directory, tokens, enrollments, delegations, candidates, announcement, contextMode(currentContextFilter()));
   const rendered = !!el.querySelector('.machines-page');
   if (sameSkip({ tick, rendered, same: sameSnapshot(lastSnapshot, snap), renderedAt, now: Date.now() })) {
     typingSince = null;

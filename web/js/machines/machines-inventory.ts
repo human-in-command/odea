@@ -29,6 +29,8 @@ export type ToolRow = {
   compat?: string | null,
   testedMin?: string | null,
   testedMax?: string | null,
+  decidedBy?: string | null,
+  decidedAt?: string | null,
 };
 export type AccountIn = {
   id?: string | number,
@@ -173,19 +175,21 @@ export function machineTools(p: InvMachine): ToolRow[] {
     out.set(i.tool, { outil: i.tool, version: i.version, etat: i.state, deprecie: !!i.deprecated,
       account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i),
       consent: i.launch_consent, consentRequest: i.consent_request,
-      compat: i.compat_status || null, testedMin: i.tested_min_version || null, testedMax: i.tested_max_version || null });
+      compat: i.compat_status || null, testedMin: i.tested_min_version || null, testedMax: i.tested_max_version || null,
+      decidedBy: i.decided_by || null, decidedAt: i.decided_at || null });
   }
   for (const o of (p.inventory && p.inventory.tools) || []) {
     if (!o.tool) continue;
     const cur = out.get(o.tool);
     const isAbsent = o.installed === false || o.state === 'absent';
     const nextState = o.state === 'removed' ? 'removed' : isAbsent ? 'absent' : o.state;
-    if (!cur) out.set(o.tool, { outil: o.tool, version: o.version, etat: nextState, deprecie: !!o.deprecated });
+    if (!cur) out.set(o.tool, { outil: o.tool, version: o.version, etat: nextState, deprecie: !!o.deprecated, decidedBy: o.decided_by || null, decidedAt: o.decided_at || null });
     else {
       const curState = cur.etat;
       if (curState !== 'absent' && curState !== 'removed') cur.etat = nextState;
       if (!cur.version) cur.version = o.version;
       if (o.deprecated) cur.deprecie = true;
+      if (!cur.decidedBy && o.decided_by) { cur.decidedBy = o.decided_by; cur.decidedAt = o.decided_at || null; }
     }
   }
   const sessions: Array<{tool: string}> = [];

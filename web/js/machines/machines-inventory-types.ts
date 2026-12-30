@@ -37,6 +37,8 @@ export type ToolIn = {
   compat_status?: string | null,
   tested_min_version?: string | null,
   tested_max_version?: string | null,
+  decided_by?: string | null,
+  decided_at?: string | null,
 };
 export type CapabilityIn = {
   state?: string,

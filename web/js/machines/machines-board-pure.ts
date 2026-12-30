@@ -49,6 +49,8 @@ export type BoardToolEntry = {
   version?: string | null;
   deprecie?: boolean;
   account?: string | number | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
 };
 
 export type BoardToolCell = {
@@ -56,6 +58,8 @@ export type BoardToolCell = {
   version?: string | null;
   fixed: boolean;
   account?: string | number | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
 };
 
 export type BoardToolRow = {
@@ -156,7 +160,7 @@ export function toolRows(columns: Array<{ id: string | number; host?: BoardHost 
       }
       row.deprecated = row.deprecated || !!o.deprecie;
       row.cells.set(c.id, { state: state === 'new' && !c.mine ? 'off' : state, version: o.version || null,
-        fixed: !o.etat, account: o.account ?? null });
+        fixed: !o.etat, account: o.account ?? null, decidedBy: o.decidedBy || null, decidedAt: o.decidedAt || null });
     }
   }
   return [...rows.values()].sort((a, b) => (Number(a.deprecated) - Number(b.deprecated))
