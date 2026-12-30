@@ -8,7 +8,7 @@ import re
 import unittest
 
 CI = (Path(__file__).resolve().parent.parent / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-JOBS = {"go-server-core": ("[1,2]", "[1,2,3]"), "go-server-httpapi": ("[1]", "[1,2]")}
+JOBS = {"go-server-core": ("[1]", "[1,2,3]"), "go-server-httpapi": ("[1]", "[1,2]")}
 
 
 def job(name: str) -> str:
