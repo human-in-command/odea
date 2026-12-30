@@ -62,6 +62,7 @@ func BuildSuccessorInstruction(in HandoffInstructionInput) string {
 	lines = append(lines, successorOpenCardLines(threads)...)
 	lines = append(lines, successorCorrectedCardLines(threads)...)
 	lines = append(lines, successorUnreadCardLines(threads)...)
+	lines = append(lines, successorStepsLines(threads)...)
 	if isEmergency || strings.TrimSpace(in.HandoffNote) == "" {
 		lines = append(lines, successorOpenRequestLines(threads)...)
 	}

@@ -30,6 +30,8 @@ func (s briefStores) BuildSessionThreadInventory(context.Context, int64, int64, 
 			At: time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC), Content: "Please:\n\n- sort the list\n- add a test"}},
 		OpenCards: []domain.HandoffCardSummary{{MessageID: 70}}, CorrectedCards: []domain.HandoffCardSummary{{MessageID: 71}},
 		OpenCardsUnread: s.failing == "open_cards", CorrectedCardsUnread: s.failing == "corrected_cards",
+		Steps: []domain.ThreadStep{{ID: 1, Body: "Sort the list", Status: domain.ThreadStepStatusDone},
+			{ID: 2, Body: "Add a test", Status: domain.ThreadStepStatusInProgress}},
 	}}, s.err("threads")
 }
 

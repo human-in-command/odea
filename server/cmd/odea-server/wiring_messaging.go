@@ -50,6 +50,7 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		ThreadEntryRequests:   repos.messaging,
 		ThreadState:           repos.messaging,
 		ThreadSteps:           repos.messaging,
+		StepsReminders:        repos.messaging,
 		ThreadMandate:         repos.messaging,
 		ThreadIdentities:      repos.messaging,
 		ThreadInvites:         repos.messaging,

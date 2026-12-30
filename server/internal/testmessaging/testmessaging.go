@@ -51,6 +51,7 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 		ThreadEntryRequests:   repo,
 		ThreadState:           repo,
 		ThreadSteps:           repo,
+		StepsReminders:        repo,
 		ThreadMandate:         repo,
 		ThreadIdentities:      repo,
 		ThreadInvites:         repo,
