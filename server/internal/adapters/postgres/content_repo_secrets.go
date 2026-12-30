@@ -254,8 +254,9 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 			s.id, s.message_id, s.thread_id, s.note, s.content_key_id, s.entrusted_by, s.entrusted_at,
 			s.expires_at, s.recipient_count, s.received_count, s.erased_at, s.erased_reason,
 			sp.ciphertext, sp.nonce, sp.key_id,
-			sr.received_at
+			sr.received_at, a.agent_type <> 'human'
 		FROM secrets s
+		JOIN agents a ON a.id = s.entrusted_by
 		JOIN secret_recipients sr ON sr.secret_id = s.id AND sr.session_id = $3
 		LEFT JOIN secret_plaintexts sp ON sp.secret_id = s.id
 		WHERE s.thread_id = $1 AND s.id = $2
@@ -263,7 +264,7 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 		&rec.ID, &rec.MessageID, &rec.ThreadID, &rec.Note, &noteKeyID, &rec.EntrustedBy, &rec.EntrustedAt,
 		&rec.ExpiresAt, &rec.RecipientCount, &rec.ReceivedCount, &rec.ErasedAt, &rec.ErasedReason,
 		&ciphertext, &nonce, &keyID,
-		&receivedAt,
+		&receivedAt, &rec.FromSession,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -284,7 +285,7 @@ func (r *ContentRepo) GetSecretForRecipient(ctx context.Context, threadID, secre
 	return rec, env, receivedAt, nil
 }
 
-func (r *ContentRepo) MarkSecretReceived(ctx context.Context, secretID, sessionID int64, now time.Time) (bool, error) {
+func (r *ContentRepo) MarkSecretReceived(ctx context.Context, secretID, sessionID int64, now time.Time) (domain.SecretReceipt, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	tag, err := q.Exec(ctx, `
 		UPDATE secret_recipients
@@ -292,11 +293,12 @@ func (r *ContentRepo) MarkSecretReceived(ctx context.Context, secretID, sessionI
 		WHERE secret_id = $2 AND session_id = $3 AND received_at IS NULL
 	`, now, secretID, sessionID)
 	if err != nil {
-		return false, fmt.Errorf("mark secret recipient received: %w", err)
+		return domain.SecretReceipt{}, fmt.Errorf("mark secret recipient received: %w", err)
 	}
 
+	receipt := domain.SecretReceipt{First: tag.RowsAffected() > 0}
 	var receivedCount, recipientCount int
-	if tag.RowsAffected() > 0 {
+	if receipt.First {
 		err = q.QueryRow(ctx, `
 			UPDATE secrets
 			SET received_count = received_count + 1
@@ -309,16 +311,16 @@ func (r *ContentRepo) MarkSecretReceived(ctx context.Context, secretID, sessionI
 		`, secretID).Scan(&receivedCount, &recipientCount)
 	}
 	if err != nil {
-		return false, fmt.Errorf("update secret received_count: %w", err)
+		return domain.SecretReceipt{}, fmt.Errorf("update secret received_count: %w", err)
 	}
 
 	if receivedCount >= recipientCount {
 		if err := r.EraseSecret(ctx, secretID, "delivered", now); err != nil {
-			return false, err
+			return domain.SecretReceipt{}, err
 		}
-		return true, nil
+		receipt.AllDelivered = true
 	}
-	return false, nil
+	return receipt, nil
 }
 
 func (r *ContentRepo) EraseSecret(ctx context.Context, secretID int64, reason string, now time.Time) error {

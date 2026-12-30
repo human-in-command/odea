@@ -206,6 +206,20 @@ func (h *Handler) handleListGateways(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, gatewayListResponse{Gateways: items})
 }
 
+func (h *Handler) handleListManagedGateways(response http.ResponseWriter, request *http.Request) {
+	actor, err := httpx.RequireUIOperator(request)
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	gateways, now, err := h.deps.Content.ListManagedGateways(request.Context(), actor)
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(response, http.StatusOK, managedGatewaysToJSON(gateways, now))
+}
+
 func (h *Handler) handleRevokeGateway(w http.ResponseWriter, r *http.Request) {
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")

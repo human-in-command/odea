@@ -202,6 +202,8 @@ Source: `shared/apiv3/refusals.go`.
 | `recipient_not_participant` | `CodeRecipientNotParticipant` |
 | `recipient_without_access` | `CodeRecipientWithoutAccess` |
 | `self_target` | `CodeSelfTarget` |
+| `secret_share_refused` | `CodeSecretShareRefused` |
+| `secret_share_needs_approval` | `CodeSecretShareNeedsApproval` |
 
 ## Sessions, machines, handoffs, wakeups, and repositories
 

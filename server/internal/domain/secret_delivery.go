@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"strings"
+	"time"
 )
 
 // SecretDeliveryInstruction is the mandatory instruction placed in front of a
@@ -24,6 +25,9 @@ type DeliverySecret struct {
 	Note         *string
 	HasPlaintext bool
 	Envelope     SecretEnvelope
+	FromSession  bool
+	Erased       bool
+	ExpiresAt    time.Time
 }
 
 // SecretDeliveredBody builds the text a recipient session receives instead of
@@ -34,5 +38,21 @@ func SecretDeliveredBody(human string, note *string, plain string) string {
 		lines = append(lines, "What it is for: "+*note)
 	}
 	lines = append(lines, "Secret:", plain)
+	return strings.Join(lines, "\n")
+}
+
+func SecretWaitingBody(sender string, threadID int64, sec *DeliverySecret) string {
+	lines := []string{"🔒 " + fmt.Sprintf("A secret is waiting for this session, intentionally shared by %s.", sender)}
+	if sec.Note != nil && strings.TrimSpace(*sec.Note) != "" {
+		lines = append(lines, "What it is for: "+*sec.Note)
+	}
+	if sec.Erased {
+		return strings.Join(append(lines, "It can no longer be obtained: already claimed, expired or destroyed."), "\n")
+	}
+	lines = append(lines,
+		"Expires: "+sec.ExpiresAt.UTC().Format(time.RFC3339),
+		fmt.Sprintf("Obtain it once: POST /api/v3/threads/%d/secrets/%d/claim", threadID, sec.SecretID),
+		"Store it in the project's local secrets file (git-ignored) and never copy it anywhere else.",
+	)
 	return strings.Join(lines, "\n")
 }

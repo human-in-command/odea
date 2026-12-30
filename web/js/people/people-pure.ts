@@ -22,7 +22,7 @@ export type MemberLabel = {
 };
 
 export function normalizePeopleTab(tab: string | null | undefined): string {
-  return tab === 'members' ? 'members' : 'teams';
+  return tab === 'members' || tab === 'guests' ? tab : 'teams';
 }
 
 function isPendingInvitation(inv: PeopleInvitation | null | undefined): boolean {
