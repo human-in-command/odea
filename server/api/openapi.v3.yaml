@@ -9105,6 +9105,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/gateways:
+    get:
+      operationId: get_ui_gateways
+      summary: 'List the guest accesses of the threads the reader may manage (UI)'
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentManagedGatewayListResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/gateway-proposals/{id}/approve:
     post:
       operationId: post_ui_gateway_proposals_id_approve
@@ -39193,6 +39215,57 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ContentHumanSecretListItem'
+    ContentManagedGatewayListResponse:
+      type: object
+      required:
+        - gateways
+      properties:
+        gateways:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentManagedGatewayResponse'
+    ContentManagedGatewayResponse:
+      type: object
+      required:
+        - expires_on
+        - id
+        - name
+        - permissions
+        - seen_on
+        - state
+        - thread_id
+        - thread_subject
+      properties:
+        expires_on:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+        permissions:
+          type: string
+          enum:
+            - read_ask
+            - read_only
+            - read_write
+            - write_only
+        seen_on:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - expired
+            - revoked
+            - to_activate
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
     ContentProposalAcceptResponse:
       description: 'proposalAcceptResponse answers an acceptance: the block as it now stands.'
       type: object

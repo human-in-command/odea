@@ -740,6 +740,19 @@ func TestContentAndAccessIntegration(t *testing.T) {
 			t.Fatalf("unexpected owner agent gateway link %q", link)
 		}
 
+		respAll, allJSON, rawAll := doJSON(http.MethodGet, "/api/v3/ui/gateways", nil, opHeaders)
+		if respAll.StatusCode != http.StatusOK || strings.Contains(string(rawAll), code) || strings.Contains(string(rawAll), "to_send") {
+			t.Fatalf("overview status = %d, body = %s", respAll.StatusCode, string(rawAll))
+		}
+		overview := allJSON["gateways"].([]any)
+		if len(overview) != 1 || overview[0].(map[string]any)["name"] != "External Reviewer" {
+			t.Fatalf("overview = %v", overview)
+		}
+		respAllAgent, _, _ := doJSON(http.MethodGet, "/api/v3/ui/gateways", nil, aliceHdr)
+		if respAllAgent.StatusCode != http.StatusForbidden {
+			t.Fatalf("agent session on overview = %d, want 403", respAllAgent.StatusCode)
+		}
+
 		// Activate without auth.
 		respAct, actJSON, rawAct := doJSON(http.MethodPost, "/api/v3/gateway/activate", map[string]any{
 			"code": code,
