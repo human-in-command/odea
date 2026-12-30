@@ -76,7 +76,7 @@
   "server/internal/app/memory": 41,
   "server/internal/app/messaging": 329,
   "server/internal/app/orchestration": 1535,
-  "server/internal/app/projects": 102,
+  "server/internal/app/projects": 39,
   "server/internal/app/session": 115,
   "server/internal/app/shared": 95,
   "server/internal/app/ui": 234,

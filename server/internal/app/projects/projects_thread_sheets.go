@@ -19,8 +19,6 @@ type presentSheet struct {
 	allAddedByAgent bool
 }
 
-// threadThirdPartyFlags reports whether a third party can read the thread and
-// whether an agent opened one of its gateways.
 func threadThirdPartyFlags(scope projectports.ThreadScopeInfo, participants []projectports.ThreadParticipantRepoInfo, activeGateways []projectports.ActiveGatewayInfo) (hasThirdParty, agentOpenedGW bool) {
 	distinctOwners := make(map[int64]struct{})
 	for _, p := range participants {
@@ -69,8 +67,6 @@ func (s *Service) collectPresentSheets(ctx context.Context, actor domain.Actor, 
 	return order, present, nil
 }
 
-// threadSheetItem builds one visible item of the thread sheet list; ok is
-// false when the state hides it from the caller.
 func (s *Service) threadSheetItem(ctx context.Context, rid int64, entry *presentSheet, visMap map[int64]domain.ThreadSheetVisibility, hasThirdParty, agentOpenedGW, isOperatorUI bool, unread *shared.UnreadParts) (ThreadSheetItem, bool) {
 	var itemUnread []apiv3.UnreadPart
 	var ver *domain.RepositorySheetVersion
@@ -200,7 +196,6 @@ func (s *Service) ListThreadSheets(ctx context.Context, actor domain.Actor, thre
 	return out, nil
 }
 
-// SetThreadSheetVisibility lets the human operator approve or hide a sheet in a thread.
 func (s *Service) SetThreadSheetVisibility(ctx context.Context, actor domain.Actor, threadID, repoID int64, action string) (domain.ThreadSheetVisibility, error) {
 	if ref := domain.CheckHumanOperatorOnly(actor, apiv3.CodeNotOperator, "Only the human operator can manage thread sheet visibility.", "Use the web interface to approve or hide sheets."); ref != nil {
 		return domain.ThreadSheetVisibility{}, ref
