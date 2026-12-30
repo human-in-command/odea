@@ -4,7 +4,7 @@ import { clear, h } from '../core/core.ts';
 import { bindMenu, fillMenuItems } from '../core/menu.ts';
 import { authorName, renderInline, renderText, renderMermaid } from '../messages/messages.ts';
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.ts';
-import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.ts';
+import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment, canBeFavorite } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { blockLineDiff, captionCorrected, sectionAttachmentKey, titleCorrected } from './decks-pure.ts';
 import { correctButton, historyDialogOf } from './decks-screen-correction.ts';
@@ -25,7 +25,7 @@ export type Routes = import('../../../tests/front/types/api.generated.js').Route
 
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
-export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable' | 'canCorrect' | 'correctDialog'>;
+export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'toggleFavorite' | 'sendRemark' | 'drawTable' | 'canCorrect' | 'correctDialog'>;
 export type DeckCardHeadCtx = DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'previousVerdictAndDiff' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> };
 
 // Preserve scroll position on the active reading marker across redraws.
@@ -174,8 +174,21 @@ function sectionBodyOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
 
 function blockActionsOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
   const { blockMenuButton, canCorrect, correctDialog } = ctx;
-  const g = [correctButton(b, canCorrect, correctDialog), blockMenuButton(b)].filter(Boolean);
+  const g = [favoriteButton(ctx, b), correctButton(b, canCorrect, correctDialog), blockMenuButton(b)].filter(Boolean);
   return g.length ? h('span', { class: 'trv-gb' }, g) : null;
+}
+
+function favoriteButton(ctx: DeckCardHeadCtx, b: DeckBlock) {
+  const { state, canWrite, toggleFavorite } = ctx;
+  if (!canBeFavorite(b)) return null;
+  const on = !!b.favorite;
+  const label = on ? h('span', { text: tp('te.favorite') }) : null;
+  if (!canWrite() || choicesElsewhere(state.doc)) return on ? h('span', { class: 'trv-fav on' }, ic('etoile', true), label) : null;
+  const tip = tp(on ? 'te.favorite_remove' : 'te.favorite_mark');
+  const x = h('button', { class: `trv-fav${on ? ' on' : ''}`, type: 'button', dataset: { f: `fav${b.id}` }, disabled: state.sending.has(b.id),
+    'aria-pressed': on ? 'true' : 'false', 'aria-label': tp('te.favorite_aria', { id: b.id }), title: tip }, ic('etoile', on), label);
+  x.addEventListener('click', (ev: MouseEvent) => { ev.stopPropagation(); toggleFavorite(b.id); });
+  return x;
 }
 
 function blockMenuButtonOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
@@ -306,9 +319,9 @@ function videoWorkshopOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
 }
 
 export function createDeckCardHead({
-  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog,
+  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, block, openWindow, closeWindow, canWrite, panelOf, decide, toggleFavorite, sendRemark, drawTable, canCorrect, correctDialog,
 }: DeckCardHeadArgs) {
-  const ctx = ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog } as DeckCardHeadCtx);
+  const ctx = ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, block, openWindow, closeWindow, canWrite, panelOf, decide, toggleFavorite, sendRemark, drawTable, canCorrect, correctDialog } as DeckCardHeadCtx);
   const drawCenter: DeckDeps['drawCenter'] = (v) => drawCenterOf(ctx, v);
   const header: DeckDeps['header'] = (b, s) => headerOf(ctx, b, s);
   const chooseHeader: Forwarded = (id) => chooseHeaderOf(ctx, id);

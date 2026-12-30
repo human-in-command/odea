@@ -116,6 +116,10 @@ func (r *ContentRepo) GetDeck(ctx context.Context, threadID, deckID int64, inclu
 		return domain.Deck{}, err
 	}
 	out.Blocks = blocks
+	if out.Favorites, err = listDeckFavorites(ctx, QuerierFromContext(ctx, r.pool), deckID); err != nil {
+		return domain.Deck{}, err
+	}
+	domain.ApplyFavorites(out.Blocks, out.Favorites)
 	globalRemarks, err := r.listDeckGlobalRemarks(ctx, deckID)
 	if err != nil {
 		return domain.Deck{}, err
@@ -354,6 +358,7 @@ func (r *ContentRepo) GetDeckForRound(ctx context.Context, threadID, deckID int6
 		}
 	}
 	deck.Blocks = filteredBlocks
+	domain.ApplyFavorites(deck.Blocks, deck.Favorites)
 
 	globalFiltered := make([]domain.BlockRemark, 0, len(deck.GlobalRemarks))
 	for _, rm := range deck.GlobalRemarks {

@@ -453,4 +453,9 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatal("the sheet shows the announcements twice")
 		}
 	})
+
+	t.Run("ignored goal reminders refuse the pilot until the goal is reviewed", func(t *testing.T) {
+		msgSvc.SetConductRepository(postgres.NewConductRepo(pool))
+		checkGoalReviewRefusal(t, client, pool, clk, opHeaders, machHeaders)
+	})
 }

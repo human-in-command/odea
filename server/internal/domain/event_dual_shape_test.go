@@ -166,9 +166,9 @@ func TestGuestThreadLineReadsTypedEvents(t *testing.T) {
 		{"credit alert", "invited", InvitedEvent{Cause: InviteCauseCreditExhausted, Credit: &CreditExhaustedDetail{Session: "s", Provider: "p"}}, "", false},
 		{"left", "left", LeftEvent{Actor: EventActor{Kind: EventActorAgent}, Who: "b@m"}, GuestLineLeft, true},
 	} {
-		got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, encodedLine(t, tc.ev), gw, nil)
-		if ok != tc.shown || (ok && got != tc.want) {
-			t.Errorf("%s = (%q, %v), want (%q, %v)", tc.name, got, ok, tc.want, tc.shown)
+		line, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, encodedLine(t, tc.ev), gw, nil)
+		if ok != tc.shown || (ok && line.Content != tc.want) {
+			t.Errorf("%s = (%q, %v), want (%q, %v)", tc.name, line.Content, ok, tc.want, tc.shown)
 		}
 	}
 }

@@ -2396,6 +2396,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/gateway/attachments/{id}:
+    get:
+      operationId: get_gateway_attachments_id
+      summary: Get gateway/attachments/<id>
+      tags:
+        - gateway
+      security:
+        - GatewayToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Id
+      responses:
+        '200':
+          description: The file's bytes, inline for an image and as a download otherwise
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/gateway/documents:
     post:
       operationId: post_gateway_documents
@@ -7824,7 +7853,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3PostMessageResponse'
         4XX:
-          description: Domain or validation refusal
+          description: 'Domain or validation refusal. A session that pilots the thread gets 409 goal_review_required once too many stale goal reminders went unanswered (ODEA_GOAL_REVIEW_REFUSE_AT), except for a plain message that answers a person.'
           content:
             application/json:
               schema:
@@ -8631,7 +8660,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3CreateRequestResponse'
         4XX:
-          description: Domain or validation refusal
+          description: 'Domain or validation refusal. A session that pilots the thread gets 409 goal_review_required once too many stale goal reminders went unanswered (ODEA_GOAL_REVIEW_REFUSE_AT).'
           content:
             application/json:
               schema:
@@ -14241,6 +14270,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite:
+    post:
+      operationId: post_ui_threads_thread_id_blocks_block_id_favorite
+      summary: "Mark a panel as the favorite of its section (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: block_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: round
+          in: query
+          required: false
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockFavoriteBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentUiDeckFavoritesResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_move
@@ -19475,6 +19547,16 @@ components:
       required:
         - code
       title: ExchangeIn
+    BlockFavoriteBody:
+      properties:
+        favorite:
+          type: boolean
+          title: Favorite
+      additionalProperties: false
+      type: object
+      required:
+        - favorite
+      title: BlockFavoriteBody
     FeedbackBody:
       properties:
         action:
@@ -24186,6 +24268,8 @@ components:
             - 'null'
         document_id:
           type: integer
+        favorite:
+          type: boolean
         heading:
           type:
             - string
@@ -24399,6 +24483,8 @@ components:
             - 'null'
         document_id:
           type: integer
+        favorite:
+          type: boolean
         heading:
           type:
             - string
@@ -39267,6 +39353,7 @@ components:
       type: object
       required:
         - at
+        - attachments
         - author
         - content
         - id
@@ -39275,6 +39362,12 @@ components:
       properties:
         at:
           type: string
+        attachments:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentGuestMessageAttachmentJSON'
         author:
           type: string
         content:
@@ -39450,7 +39543,17 @@ components:
           type: string
     ContentGuestMessageAttachmentJSON:
       type: object
+      required:
+        - content_type
+        - id
+        - image
       properties:
+        content_type:
+          type: string
+        id:
+          type: integer
+        image:
+          type: boolean
         name:
           type: string
     ContentGuestMessageDocumentJSON:
@@ -39501,6 +39604,13 @@ components:
           anyOf:
             - $ref: '#/components/schemas/ContentGuestMessageDocumentJSON'
             - type: 'null'
+        event:
+          type: string
+          enum:
+            - closed
+            - joined
+            - left
+            - reopened
         id:
           type: integer
         kind:
@@ -40028,6 +40138,22 @@ components:
             - 'null'
           items:
             type: string
+    ContentUiDeckFavoritesResponse:
+      type: object
+      required:
+        - deck_id
+        - favorites
+      properties:
+        deck_id:
+          type: integer
+        favorites:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        reader:
+          $ref: '#/components/schemas/Apiv3DeckReaderDetail'
     ContentUiDeckListItemResponse:
       type: object
       required:

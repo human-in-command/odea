@@ -171,6 +171,8 @@ type Deck struct {
 	PinnedBy               string
 	Blocks                 []Block
 	GlobalRemarks          []BlockRemark
+	Favorites              []FavoriteMark
+	FavoritesRemoved       int
 }
 
 // Block represents an ordered item inside a review deck.
@@ -195,6 +197,7 @@ type Block struct {
 	HasContents    bool         // opens a panel that holds other live blocks
 	Version        int
 	Revised        bool
+	Favorite       bool
 	RecordedAt     int
 	FirstEdit      int
 	CreatedBy      int64
@@ -386,13 +389,16 @@ type GatewayMessage struct {
 	AuthorHandle string
 	Content      string
 	CreatedAt    time.Time
-	// ReplyTo, Document and AttachmentName are set only when the guest may read
-	// what they name.
-	ReplyTo        *int64
-	Document       *GatewayDocumentRef
-	AttachmentName string
+	// ReplyTo, Document and the Attachment fields are set only when the guest may
+	// read what they name.
+	ReplyTo               *int64
+	Document              *GatewayDocumentRef
+	AttachmentID          int64
+	AttachmentName        string
+	AttachmentContentType string
 	// Mine is true when this guest wrote the message.
-	Mine bool
+	Mine  bool
+	Event GuestThreadEvent
 }
 
 // GatewayDocumentRef names the document linked to a guest message, under the

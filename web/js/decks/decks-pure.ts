@@ -6,11 +6,11 @@ export {
 } from './decks-choices-pure.ts';
 
 export {
-  HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, cardTitle, commentedByHuman,
+  HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, canBeFavorite, cardTitle, commentedByHuman,
   doneForm, fileable, filteredView, guard, headerBody, headerTitle,
   isCard, isContent, isHeader, isLiveSection, isSection, isToReview, isUntitledDiagram, outlineShown,
   lines, onlyNew, panelContents, phoneView, remarkAuthor,
-  sections, withPanels
+  sections, withFavorites, withPanels
 } from './decks-blocks-pure.ts';
 
 export {

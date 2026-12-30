@@ -208,7 +208,7 @@ func secretOk(a A) string { return Q(secretParams(a)...) }
 // is archived, with the number of its remarks (read by odea block read).
 func blockHeader(b *apiv3.BlockResponse, loc *time.Location) string {
 	t := "── block #" + strconv.FormatInt(b.ID, 10) + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
-		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b)
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b) + favoriteMark(b)
 	if b.Archived {
 		t += " · archived"
 	}

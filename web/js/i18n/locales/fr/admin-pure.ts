@@ -280,6 +280,7 @@ export const TEXTS: Record<string, string> = {
   'cond.rule.volatile_goal': 'But du fil volatil',
   'cond.rule.handoff_missing_sections': 'Note de passation incomplète',
   'cond.rule.not_received': 'Écriture sans réception',
+  'cond.rule.goal_review_required': 'Revue du but exigée',
   'cond.rule.question_already_open': 'Question déjà ouverte',
   'cond.rule.self_contained_confirmation_required': 'Confirmation autonome',
   'cond.rule.journal_refused': 'Refus seuil journal',

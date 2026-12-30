@@ -272,6 +272,8 @@ const listGatewayMessagesSQL = `
 			COALESCE(file.thread_id, 0),
 			COALESCE(file.name, ''),
 			file.content_key_id,
+			COALESCE(file.id, 0),
+			COALESCE(file.content_type, ''),
 			reply.id,
 			COALESCE(reply.kind, ''),
 			COALESCE(reply.event, ''),
@@ -283,7 +285,7 @@ const listGatewayMessagesSQL = `
 		LEFT JOIN sessions s ON s.id = msg.author_session
 		LEFT JOIN gateways gw ON gw.agent_id = msg.author_agent AND gw.thread_id = msg.thread_id
 		LEFT JOIN LATERAL (
-			SELECT att.thread_id, att.name, att.content_key_id
+			SELECT att.id, att.thread_id, att.name, att.content_type, att.content_key_id
 			FROM message_files mf
 			JOIN attachments att ON att.id = mf.attachment_id
 			WHERE mf.message_id = msg.id AND att.thread_id = msg.thread_id AND att.archived_at IS NULL
@@ -391,6 +393,8 @@ func scanGatewayMessage(rows pgx.Rows, threadID int64, enc contentCrypto) (conte
 		&row.AttachmentThreadID,
 		&row.AttachmentName,
 		&row.AttachmentContentKeyID,
+		&row.AttachmentID,
+		&row.AttachmentContentType,
 		&replyID,
 		&replyKind,
 		&replyEvent,
