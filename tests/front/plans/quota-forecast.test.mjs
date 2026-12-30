@@ -1,10 +1,13 @@
 
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { byPressure, forecastOf, forecastSentence, moment, periodBurn } from '../../../web/js/plans/quota-forecast-pure.ts';
 
-setAppLanguage('fr');
+const test = (name, body) => nodeTest(name, () => {
+  setAppLanguage('fr');
+  return body();
+});
 const NOW = Date.parse('2026-12-08T12:00:00Z');            // 13:00 in Paris
 const RESET = '2026-12-08T17:00:00Z';
 const at = (hhmm) => `2026-12-08T${hhmm}:00Z`;
