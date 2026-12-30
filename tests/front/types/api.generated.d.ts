@@ -874,14 +874,14 @@ export interface Apiv3CreateWakeupResponse {
   line: string;
 }
 
+/** Go: odea/shared/apiv3.CredentialCustody */
+export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
+
 /** Go: odea/shared/apiv3.CredentialLeaseResponse */
 export interface Apiv3CredentialLeaseResponse {
   credential: string;
   fingerprint: string;
 }
-
-/** Go: odea/shared/apiv3.CredentialCustody */
-export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
 
 /** Go: odea/shared/apiv3.CredentialState */
 export type Apiv3CredentialState = 'absent' | 'exhausted' | 'revoked_by_provider' | 'unverified' | 'valid';

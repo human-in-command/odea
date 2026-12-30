@@ -16,7 +16,8 @@ func TestCredentialProbeDue(t *testing.T) {
 		want  bool
 	}{
 		"new key":                  {CredentialStateUnverified, nil, true},
-		"new key already asked":    {CredentialStateUnverified, &old, false},
+		"new key just asked":       {CredentialStateUnverified, &recent, false},
+		"new key still unanswered": {CredentialStateUnverified, &old, true},
 		"valid key":                {CredentialStateValid, nil, false},
 		"refused key":              {CredentialStateRevokedByProvider, nil, false},
 		"exhausted a minute ago":   {CredentialStateExhausted, &recent, false},

@@ -102,10 +102,12 @@ func WithLeasedKey(env []string, goos string, known []string, variable string, s
 	out := make([]string, 0, len(env)+1)
 	for _, entry := range env {
 		name, _, _ := strings.Cut(entry, "=")
+		same := func(other string) bool { return name == other }
 		if goos == "windows" {
 			name = strings.ToUpper(name)
+			same = func(other string) bool { return strings.EqualFold(name, other) }
 		}
-		if strings.HasSuffix(name, apiKeySuffix) || slices.Contains(known, name) {
+		if strings.HasSuffix(name, apiKeySuffix) || same(variable) || slices.ContainsFunc(known, same) {
 			continue
 		}
 		out = append(out, entry)

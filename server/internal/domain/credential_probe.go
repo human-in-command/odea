@@ -6,7 +6,10 @@ import (
 	"odea/shared/apiv3"
 )
 
-const exhaustedCredentialProbeInterval = 30 * time.Minute
+const (
+	unverifiedCredentialProbeInterval = 10 * time.Minute
+	exhaustedCredentialProbeInterval  = 30 * time.Minute
+)
 
 type MachineLastSeen struct {
 	ID     int64
@@ -17,7 +20,7 @@ type MachineLastSeen struct {
 func CredentialProbeDue(state CredentialState, lastProbe *time.Time, now time.Time) bool {
 	switch state {
 	case CredentialStateUnverified:
-		return lastProbe == nil
+		return lastProbe == nil || now.Sub(*lastProbe) >= unverifiedCredentialProbeInterval
 	case CredentialStateExhausted:
 		return lastProbe == nil || now.Sub(*lastProbe) >= exhaustedCredentialProbeInterval
 	default:

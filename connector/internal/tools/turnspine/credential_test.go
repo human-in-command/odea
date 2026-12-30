@@ -103,6 +103,30 @@ func TestLeasedKeyReplacesEveryOther(t *testing.T) {
 	}
 }
 
+func TestMaskedWriterHidesAKeyAcrossTheHoldLimit(t *testing.T) {
+	for _, before := range []int{maskHold - len(leasedSample) + 2, maskHold - 4, maskHold} {
+		var out strings.Builder
+		writer := MaskedWriter(&out, leasedSample)
+		text := strings.Repeat("a", before) + leasedSample + "zz"
+		if _, err := writer.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := out.String(), strings.Repeat("a", before)+MaskedSecret+"zz"; got != want {
+			t.Errorf("key at %d: %d bytes written, want %d", before, len(got), len(want))
+		}
+	}
+}
+
+func TestLeasedKeyReplacesAKeyUnderAnotherCaseOnWindows(t *testing.T) {
+	got := WithLeasedKey([]string{"hf_token=a", "Lease_Var=b"}, "windows", []string{"Hf_Token"}, "LEASE_VAR", contract.NewAccountSecret("v"))
+	if want := []string{"LEASE_VAR=v"}; !slices.Equal(got, want) {
+		t.Errorf("windows keeps %d entries, want %d", len(got), len(want))
+	}
+}
+
 func batchOutcome(t *testing.T, core *Core[*recConv], conv *recConv, output string, facts Facts) BatchResult {
 	t.Helper()
 	core.CollectFacts = func(_ *recConv, out, errs string) Facts {

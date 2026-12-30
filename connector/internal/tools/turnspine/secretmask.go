@@ -56,13 +56,17 @@ func (m *secretMasker) Write(chunk []byte) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.buf = append(m.buf, chunk...)
-	cut := strings.LastIndexByte(string(m.buf), '\n') + 1
-	if cut == 0 && len(m.buf) > maskHold {
-		cut = len(m.buf) - (m.maxLen - 1)
-	}
-	if cut > 0 {
-		out := MaskSecret(string(m.buf[:cut]), m.secrets...)
+	var out string
+	if cut := strings.LastIndexByte(string(m.buf), '\n') + 1; cut > 0 {
+		out = MaskSecret(string(m.buf[:cut]), m.secrets...)
 		m.buf = append(m.buf[:0], m.buf[cut:]...)
+	} else if len(m.buf) > maskHold {
+		masked := MaskSecret(string(m.buf), m.secrets...)
+		end := max(len(masked)-(m.maxLen-1), 0)
+		out = masked[:end]
+		m.buf = append(m.buf[:0], masked[end:]...)
+	}
+	if out != "" {
 		if _, err := io.WriteString(m.w, out); err != nil {
 			return len(chunk), err
 		}
