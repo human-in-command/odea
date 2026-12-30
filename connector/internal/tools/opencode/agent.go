@@ -20,6 +20,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/toolupdate"
 	"odea/connector/internal/tools/turnspine"
 	"odea/shared/apiv3"
 	"odea/shared/toolcompat"
@@ -50,6 +51,8 @@ type Agent struct {
 	turnspine.Core[*conversation]
 
 	sheet func(sid int64, short bool) (string, error) // the short welcome sheet (prompt.go)
+
+	updates updater
 
 	vmu     sync.Mutex
 	version versionCache
@@ -94,6 +97,7 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Age
 	}
 	st := state.StateDir()
 	a.Home = machine.PersonalFolder()
+	a.updates = updater{host: toolupdate.RealHost(a.Goos), home: a.Home, fetch: toolupdate.Get, run: toolupdate.Execute}
 	a.TurnsFolder = filepath.Join(machine.Expand(st), "opencode-tours")
 	a.FileState = filepath.Join(machine.Expand(st), "opencode.json")
 	a.KeyRe = KeyRe

@@ -15,7 +15,7 @@ const (
 )
 
 type availableEntry struct {
-	version   string
+	release   contract.Release
 	checkedAt time.Time
 	attempted time.Time
 	reading   bool
@@ -35,14 +35,14 @@ func (a *availableVersions) clock() time.Time {
 	return a.now()
 }
 
-func (a *availableVersions) declared(tool string) (string, time.Time) {
+func (a *availableVersions) declared(tool string) (contract.Release, time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	entry := a.entries[tool]
-	if entry == nil || entry.version == "" {
-		return "", time.Time{}
+	if entry == nil || entry.release.Version == "" {
+		return contract.Release{}, time.Time{}
 	}
-	return entry.version, entry.checkedAt
+	return entry.release, entry.checkedAt
 }
 
 func (a *availableVersions) start(tool string, force bool) bool {
@@ -75,8 +75,8 @@ func (a *availableVersions) pending(tool string) <-chan struct{} {
 	return nil
 }
 
-func (a *availableVersions) finish(tool string, source func() (string, error)) {
-	version, err := readAvailableVersion(source)
+func (a *availableVersions) finish(tool string, source func() (contract.Release, error)) {
+	release, err := readAvailableVersion(source)
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	entry := a.entries[tool]
@@ -85,12 +85,12 @@ func (a *availableVersions) finish(tool string, source func() (string, error)) {
 		close(entry.done)
 		entry.done = nil
 	}()
-	if err != nil || !validAvailableVersion(version) {
-		entry.version = ""
+	if err != nil || !validAvailableRelease(release) {
+		entry.release = contract.Release{}
 		entry.checkedAt = time.Time{}
 		return
 	}
-	entry.version = normalizeAvailableVersion(version)
+	entry.release = normalizeAvailableRelease(release)
 	entry.checkedAt = a.clock()
 }
 
@@ -98,10 +98,10 @@ func dueAvailableReading(attempted, now time.Time) bool {
 	return attempted.IsZero() || now.Sub(attempted) >= availableVersionEvery
 }
 
-func readAvailableVersion(source func() (string, error)) (version string, err error) {
+func readAvailableVersion(source func() (contract.Release, error)) (release contract.Release, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			version, err = "", fmt.Errorf("source failed: %T", r)
+			release, err = contract.Release{}, fmt.Errorf("source failed: %T", r)
 		}
 	}()
 	return source()
@@ -127,7 +127,24 @@ func normalizeAvailableVersion(version string) string {
 	return strings.TrimPrefix(strings.TrimSpace(version), "v")
 }
 
-func (c *Connector) availableVersionSource(name string) (func() (string, error), bool) {
+func validAvailableRelease(release contract.Release) bool {
+	next := release.NewerMajor
+	return validAvailableVersion(release.Version) && (next == nil ||
+		validAvailableVersion(next.Version) && next.Package != "" && len(next.Package) <= maxAvailableVersion &&
+			strings.HasPrefix(next.URL, "https://"))
+}
+
+func normalizeAvailableRelease(release contract.Release) contract.Release {
+	release.Version = normalizeAvailableVersion(release.Version)
+	if release.NewerMajor != nil {
+		next := *release.NewerMajor
+		next.Version = normalizeAvailableVersion(next.Version)
+		release.NewerMajor = &next
+	}
+	return release
+}
+
+func (c *Connector) availableVersionSource(name string) (func() (contract.Release, error), bool) {
 	c.mu.Lock()
 	inst := c.installations[name]
 	state := c.states[name]
@@ -136,7 +153,7 @@ func (c *Connector) availableVersionSource(name string) (func() (string, error),
 	if !ok || inst == nil || state != "confirmed" || u.AvailableVersionCondition(inst) != "" {
 		return nil, false
 	}
-	return func() (string, error) { return u.AvailableVersion(inst) }, true
+	return func() (contract.Release, error) { return u.AvailableVersion(inst) }, true
 }
 
 func (c *Connector) checkAvailableVersion(name string, force, background bool) bool {
@@ -158,11 +175,12 @@ func (c *Connector) RequestAvailableVersion(name string) bool {
 
 func (c *Connector) declareAvailableVersion(entry *DeclarationInstallation, name string) {
 	c.checkAvailableVersion(name, false, true)
-	version, checkedAt := c.availableVersions.declared(name)
-	if version == "" {
+	release, checkedAt := c.availableVersions.declared(name)
+	if release.Version == "" {
 		return
 	}
 	checked := checkedAt.UTC().Format(time.RFC3339)
-	entry.AvailableVersion = &version
+	entry.AvailableVersion = &release.Version
+	entry.NewerMajor = release.NewerMajor
 	entry.AvailableCheckedAt = &checked
 }
