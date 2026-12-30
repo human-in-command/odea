@@ -49,6 +49,7 @@ func newContentService(clk ports.Clock, repos repositories, st stores) *contenta
 		RemarkResolves:     repos.content,
 		Secrets:            repos.content,
 		HumanSecrets:       repos.content,
+		SecretShares:       repos.content,
 		Support:            repos.content,
 		Warnings:           repos.content,
 		UIDocActions:       repos.content,

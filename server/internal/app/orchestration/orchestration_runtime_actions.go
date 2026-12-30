@@ -395,6 +395,14 @@ func (s *Service) applyDeliverySecret(it *domain.DeliveryItem) {
 	if sec == nil {
 		return
 	}
+	sender := it.AuthorName
+	if sender == "" {
+		sender = it.AuthorHandle
+	}
+	if sec.FromSession {
+		it.Content = domain.SecretWaitingBody(sender, it.ThreadID, sec)
+		return
+	}
 	if !sec.HasPlaintext {
 		it.Content += domain.SecretErasedSuffix
 		return
@@ -406,11 +414,7 @@ func (s *Service) applyDeliverySecret(it *domain.DeliveryItem) {
 	if err != nil {
 		return
 	}
-	human := it.AuthorName
-	if human == "" {
-		human = it.AuthorHandle
-	}
-	it.Content = domain.SecretDeliveredBody(human, sec.Note, string(plain))
+	it.Content = domain.SecretDeliveredBody(sender, sec.Note, string(plain))
 }
 
 func permissionNotFound(requestID string) error {

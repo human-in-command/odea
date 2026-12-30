@@ -30,6 +30,23 @@ func (h *Handler) WakeHibernatedThread(ctx context.Context, threadID int64) {
 	}
 }
 
+func (h *Handler) WakeHibernatedLine(ctx context.Context, threadID, sessionID int64) {
+	if h == nil || h.deps.WakeHibernatedLineOfSession == nil || threadID <= 0 || sessionID <= 0 {
+		return
+	}
+	if err := h.deps.WakeHibernatedLineOfSession(ctx, threadID, sessionID); err != nil {
+		logger := h.deps.Logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.Warn("wake hibernated session line after document feedback failed",
+			slog.Int64("thread_id", threadID),
+			slog.Int64("session_id", sessionID),
+			slog.String("error", err.Error()),
+		)
+	}
+}
+
 // PublishThreadMessageWakeup publishes a message_created wakeup event to all
 // thread, owner, team, and participant channels.
 func (h *Handler) PublishThreadMessageWakeup(ctx context.Context, threadID, messageID int64, kind string) {

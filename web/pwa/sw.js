@@ -491,6 +491,8 @@ const MODULES = [
   'participants/participants-gauge.ts',
   'participants/participants.ts',
   'participants/spawn-refusal-pure.ts',
+  'people/people-guests-pure.ts',
+  'people/people-guests.ts',
   'people/people-members.ts',
   'people/people-pure.ts',
   'people/people-ui.ts',

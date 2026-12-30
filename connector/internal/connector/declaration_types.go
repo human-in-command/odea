@@ -3,6 +3,7 @@ package connector
 import (
 	"encoding/json"
 
+	"odea/connector/internal/contract"
 	"odea/shared/apiv3"
 )
 
@@ -68,6 +69,8 @@ type DeclarationInstallation struct {
 
 	AvailableVersion   *string `json:"available_version,omitempty"`
 	AvailableCheckedAt *string `json:"available_checked_at,omitempty"`
+
+	NewerMajor *contract.NewerMajor `json:"newer_major,omitempty"`
 }
 
 // DeclarationBodyPayload is the typed body sent to PUT /api/v3/connector/installations.

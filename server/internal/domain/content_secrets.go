@@ -44,6 +44,7 @@ type SecretRecord struct {
 	ConsumedBy     *int64
 	DestroyedAt    *time.Time
 	DestroyedBy    *int64
+	FromSession    bool
 }
 
 // HumanSecretMeta holds non-sensitive metadata for an Agent-to-Human secret.
