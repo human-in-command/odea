@@ -377,6 +377,21 @@ func ValidatePersonalCode(normalized string) *Refusal {
 	return nil
 }
 
+const DisplayNameMaxLength = 100
+
+func ValidateDisplayName(raw string) (string, *Refusal) {
+	name := strings.TrimSpace(raw)
+	if runes := utf8.RuneCountInString(name); runes < 1 || runes > DisplayNameMaxLength {
+		return "", InvalidInput(
+			apiv3.CodeInvalidField,
+			"The display name must be 1 to 100 characters.",
+			"Enter a display name of 1 to 100 characters.",
+			apiv3.FieldProblem{Name: "display_name", Problem: "length"},
+		)
+	}
+	return name, nil
+}
+
 func ValidateMachineName(raw string) (string, *Refusal) {
 	name := strings.TrimSpace(raw)
 	if len(name) < 1 || len(name) > 63 {
