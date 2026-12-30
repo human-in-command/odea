@@ -309,6 +309,7 @@ export function screenData(data: Payload & {code_to_set?: string}, questions: Qu
     pending_agent_invites: data.pending_agent_invites || [],
     gateway_proposals: data.gateway_proposals || [],
     unapproved_repositories: data.unapproved_repositories || [],
+    session_ends: data.session_ends || [],
     guide: data.guide || null,
     code_to_set: data.code_to_set || '',
     tints: data.tints || null };

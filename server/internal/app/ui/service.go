@@ -70,6 +70,7 @@ type Stores struct {
 	PresenceActivity         uiports.UIPresenceActivityRepository
 	ForYouSections           uiports.UIForYouSectionsRepository
 	ForYouThreads            uiports.UIForYouThreadsRepository
+	ForYouSessionEnds        uiports.UIForYouSessionEndRepository
 	ForYouHistory            uiports.UIForYouHistoryRepository
 	OverviewSessions         uiports.UIOverviewSessionsRepository
 	OverviewActors           uiports.UIOverviewActorsRepository

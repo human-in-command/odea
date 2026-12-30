@@ -7419,8 +7419,14 @@ export interface DomainSessionCacheEfficiency {
   gap_over_60m: DomainCacheGapBucket;
 }
 
+/** Go: odea/server/internal/domain.SessionEndCardState */
+export type DomainSessionEndCardState = 'ending' | 'pending' | 'stalled';
+
 /** Go: odea/server/internal/domain.SessionEndMode */
 export type DomainSessionEndMode = 'none' | 'odea_only' | 'process';
+
+/** Go: odea/server/internal/domain.SessionEndStep */
+export type DomainSessionEndStep = 'cancelled' | 'done' | 'failed' | 'in_progress' | 'none' | 'rejected' | 'requested';
 
 /** Go: odea/server/internal/domain.SessionSuccession */
 export type DomainSessionSuccession = 'handoff' | 'hibernation';
@@ -9811,6 +9817,7 @@ export interface UiForYouPayloadJSON {
   project_alerts: ForYouProjectAlertJSON[] | null;
   questions: UiForYouQuestionJSON[] | null;
   refs?: Apiv3TextRefsResponse;
+  session_ends: UiForYouSessionEndJSON[] | null;
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
   tints?: Apiv3ThreadTints;
@@ -9850,6 +9857,24 @@ export interface UiForYouQuestionJSON {
   summary: string;
   thread_id: number;
   thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouSessionEndJSON */
+export interface UiForYouSessionEndJSON {
+  id: number;
+  session_id: number;
+  session_code: string;
+  role: string | null;
+  tool: string;
+  machine: string;
+  last_activity_at: string | null;
+  thread_id: number | null;
+  thread_subject: string;
+  requester: string;
+  reason: string;
+  requested_at: string;
+  state: DomainSessionEndCardState;
+  connector_step: DomainSessionEndStep;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.forYouSessionRef */

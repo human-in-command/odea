@@ -31,6 +31,7 @@ import { systemKeys } from './for-you-system-pure.ts';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.ts';
 import { deckEntries, plainDecks } from './for-you-deck-pure.ts';
 import { ptAlertsContext, updateForYouGauges, ptAssemblages, sessionsSilent } from './for-you-ops.ts';
+import { sessionEndsBox } from './for-you-session-end.ts';
 import { ptCodeShort } from './for-you-governance.ts';
 
 export type ForYouData = import('./for-you-sections-pure.ts').ForYouData;
@@ -360,7 +361,7 @@ function buildMainSections(data: ForYouData, existingMain: HTMLElement | null = 
   }
   const beforeZone = ([
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
-    hero, guide, errBox, then,
+    hero, guide, errBox, sessionEndsBox(data.session_ends || [], () => refreshForYou('geste')), then,
   ] as (Node | null)[]);
 
   const unlisted = [data.short_code ? ptCodeShort(data.code_to_set) : null, alerts.length ? ptAlertsContext(alerts) : null];

@@ -49374,6 +49374,7 @@ components:
         - permissions
         - project_alerts
         - questions
+        - session_ends
         - short_code
         - threads
         - unapproved_repositories
@@ -49484,6 +49485,12 @@ components:
             $ref: '#/components/schemas/UiForYouQuestionJSON'
         refs:
           $ref: '#/components/schemas/Apiv3TextRefsResponse'
+        session_ends:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouSessionEndJSON'
         short_code:
           type: boolean
         threads:
@@ -49654,6 +49661,70 @@ components:
         thread_id:
           type: integer
         thread_subject:
+          type: string
+    UiForYouSessionEndJSON:
+      type: object
+      required:
+        - connector_step
+        - id
+        - last_activity_at
+        - machine
+        - reason
+        - requested_at
+        - requester
+        - role
+        - session_code
+        - session_id
+        - state
+        - thread_id
+        - thread_subject
+        - tool
+      properties:
+        connector_step:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - none
+            - rejected
+            - requested
+        id:
+          type: integer
+        last_activity_at:
+          type:
+            - string
+            - 'null'
+        machine:
+          type: string
+        reason:
+          type: string
+        requested_at:
+          type: string
+        requester:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        session_code:
+          type: string
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - ending
+            - pending
+            - stalled
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type: string
+        tool:
           type: string
     UiForYouSessionRef:
       description: forYouSessionRef names a session in a handoff card.
