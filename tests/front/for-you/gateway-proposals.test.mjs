@@ -152,37 +152,41 @@ test('gateway_proposal and gateway_proposal_decided render localized lines in FR
   assert.equal(revRejFR.texte, 'Operator a refusé la révocation de la passerelle « Guest reviewer » — still active');
 
   setAppLanguage('en');
-  const appEN = EV.eventRendering({
-    kind: 'system',
-    event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 3, action: 'create', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
-    content: 'Guest gateway "Guest reviewer" proposed by builder-ai@host was approved by operator@odea',
-  });
-  assert.equal(appEN.texte, 'Operator approved gateway “Guest reviewer”');
+  try {
+    const appEN = EV.eventRendering({
+      kind: 'system',
+      event: 'gateway_proposal_decided',
+      event_data: { proposal_id: 3, action: 'create', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
+      content: 'Guest gateway "Guest reviewer" proposed by builder-ai@host was approved by operator@odea',
+    });
+    assert.equal(appEN.texte, 'Operator approved gateway “Guest reviewer”');
 
-  const revPropEN = EV.eventRendering({
-    kind: 'system',
-    event: 'gateway_proposal',
-    event_data: { proposal_id: 5, action: 'revoke', name: 'Guest reviewer', requester: 'builder-ai@host' },
-    content: 'builder-ai@host proposed revoking guest gateway "Guest reviewer", waiting for operator approval',
-  });
-  assert.equal(revPropEN.texte, 'builder-ai proposed revoking gateway “Guest reviewer” — waiting for approval');
+    const revPropEN = EV.eventRendering({
+      kind: 'system',
+      event: 'gateway_proposal',
+      event_data: { proposal_id: 5, action: 'revoke', name: 'Guest reviewer', requester: 'builder-ai@host' },
+      content: 'builder-ai@host proposed revoking guest gateway "Guest reviewer", waiting for operator approval',
+    });
+    assert.equal(revPropEN.texte, 'builder-ai proposed revoking gateway “Guest reviewer” — waiting for approval');
 
-  const revAppEN = EV.eventRendering({
-    kind: 'system',
-    event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 5, action: 'revoke', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
-    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was approved by operator@odea',
-  });
-  assert.equal(revAppEN.texte, 'Operator approved revoking gateway “Guest reviewer”');
+    const revAppEN = EV.eventRendering({
+      kind: 'system',
+      event: 'gateway_proposal_decided',
+      event_data: { proposal_id: 5, action: 'revoke', state: 'approved', name: 'Guest reviewer', decided_by: 'operator@odea' },
+      content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was approved by operator@odea',
+    });
+    assert.equal(revAppEN.texte, 'Operator approved revoking gateway “Guest reviewer”');
 
-  const revRejEN = EV.eventRendering({
-    kind: 'system',
-    event: 'gateway_proposal_decided',
-    event_data: { proposal_id: 5, action: 'revoke', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@odea' },
-    content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was declined by operator@odea',
-  });
-  assert.equal(revRejEN.texte, 'Operator declined revoking gateway “Guest reviewer”');
+    const revRejEN = EV.eventRendering({
+      kind: 'system',
+      event: 'gateway_proposal_decided',
+      event_data: { proposal_id: 5, action: 'revoke', state: 'rejected', name: 'Guest reviewer', decided_by: 'operator@odea' },
+      content: 'Guest gateway "Guest reviewer" revocation proposed by builder-ai@host was declined by operator@odea',
+    });
+    assert.equal(revRejEN.texte, 'Operator declined revoking gateway “Guest reviewer”');
+  } finally {
+    setAppLanguage('fr');
+  }
 });
 
 test('isGatewayParticipant filters technical gateway agents without affecting normal agents', () => {

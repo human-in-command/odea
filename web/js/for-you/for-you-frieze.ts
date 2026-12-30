@@ -478,9 +478,16 @@ function onKey(ev: KeyboardEvent) {
   move(ev.key === 'ArrowLeft' || ev.key === 'ArrowUp' ? -1 : 1);
 }
 
-document.addEventListener('keydown', onKey);
+let boundDoc: Document | null = null;
+function bindDoc() {
+  if (typeof document === 'undefined' || boundDoc === document) return;
+  boundDoc = document;
+  document.addEventListener('keydown', onKey);
+}
+bindDoc();
 
 export function mountFrieze(layout: HTMLElement, arriving: boolean = false) {
+  bindDoc();
   if (!ptState.data) return;
   const main = $('.pt-main', layout);
   const zone = main && $('.pt-stack', main);

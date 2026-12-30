@@ -152,7 +152,7 @@ function write(node: HTMLElement, text: string) {
 
 async function executeRefreshForYou(navigation?: Navigation, options?: unknown, ready?: unknown) {
   const opts = (options as import('../core/core-pure.ts').ReadOptions | undefined);
-  if (document.hidden || (appEl as HTMLElement).hidden) return;
+  if (document.hidden || appEl?.hidden) return;
   const seq = ++ptState.seq;
   let data: Payload & {code_to_set?: string};
   try {
@@ -205,13 +205,13 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
 
 const refreshCoalescer = createForYouRefreshCoalescer({
   run: (navigation, options, ready) => executeRefreshForYou(navigation, options, ready),
-  hidden: () => document.hidden || (appEl as HTMLElement).hidden,
+  hidden: () => document.hidden || !!appEl?.hidden,
 });
 
 dropRetiredLater();
 
 export async function refreshForYou(navigation?: Navigation, options?: unknown, ready?: unknown) {
-  if (document.hidden || (appEl as HTMLElement).hidden) return;
+  if (document.hidden || appEl?.hidden) return;
   if (navigation === true && ptData && !ptState.stale && !ptBusy(true)) {
     renderForYou(true);
     navigation = undefined;
@@ -263,7 +263,7 @@ addEventListener('odea:decks-gone', (ev) => {
 });
 
 addEventListener('odea:values', (ev) => {
-  if (appEl.hidden || !ptData) return;
+  if (appEl?.hidden || !ptData) return;
   const { reread, changed } = applyForYouValues(ptData, (ev as CustomEvent).detail, askedSessions);
   if (changed) {
     updateForYouGauges(ptData);

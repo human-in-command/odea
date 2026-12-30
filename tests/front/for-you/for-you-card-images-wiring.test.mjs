@@ -1,7 +1,36 @@
 // Card images on a fake DOM (#2360): span, row, second pass, failed image.
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
-import { installDom } from './for-you-fake-dom.mjs';
+import { installDom as installFakeDom } from './for-you-fake-dom.mjs';
+
+let dressCard;
+
+function installDom() {
+  const installed = installFakeDom();
+  globalThis.window ??= globalThis;
+  globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  globalThis.addEventListener ??= () => {};
+  globalThis.removeEventListener ??= () => {};
+  return installed;
+}
+
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const extraKeys = ['matchMedia', 'addEventListener', 'removeEventListener'];
+    const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+    const { restore } = installDom();
+    ({ dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts'));
+    try {
+      return await fn(t);
+    } finally {
+      restore();
+      for (const k of extraKeys) {
+        if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+        else delete globalThis[k];
+      }
+    }
+  });
+}
 
 function questionCard(dom, count) {
   const card = dom.makeEl('article');
@@ -21,12 +50,6 @@ function questionCard(dom, count) {
   card.appendChild(body);
   return { card, body, imgs };
 }
-
-globalThis.window ??= globalThis;
-globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-globalThis.addEventListener ??= () => {};
-globalThis.removeEventListener ??= () => {};
-const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
 
 test('two images of one paragraph are "half" and each sits in a wrapper of the same span', () => {
   const { dom, restore } = installDom();

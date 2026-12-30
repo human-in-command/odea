@@ -25,7 +25,7 @@ def node_major():
 
 class PlanTest(unittest.TestCase):
     def test_isolated_folder_and_single_file(self):
-        self.assertTrue(ft.is_isolated('tests/front/for-you/x.test.mjs'))
+        self.assertTrue(ft.is_isolated('tests/front/network/x.test.mjs'))
         self.assertFalse(ft.is_isolated('tests/front/subscriptions/subscription-settings.test.mjs'))
         self.assertFalse(ft.is_isolated('tests/front/plans/a.test.mjs'))
         with mock.patch.dict(ft.ISOLATED, {'tests/front/subscriptions/one.test.mjs': 'reason'}):
@@ -33,7 +33,6 @@ class PlanTest(unittest.TestCase):
             self.assertFalse(ft.is_isolated('tests/front/subscriptions/other.test.mjs'))
 
     def test_a_folder_name_prefix_is_not_a_match(self):
-        self.assertFalse(ft.is_isolated('tests/front/for-youx/a.test.mjs'))
         self.assertFalse(ft.is_isolated('tests/front/networking/a.test.mjs'))
 
     def test_every_isolated_entry_has_a_reason(self):
@@ -45,7 +44,7 @@ class PlanTest(unittest.TestCase):
             'tests/front/a.test.mjs',
             'tests/front/plans/p1.test.mjs',
             'tests/front/plans/p2.test.mjs',
-            'tests/front/for-you/x.test.mjs',
+            'tests/front/network/x.test.mjs',
             'tests/front/subscriptions/subscription-settings.test.mjs',
             'tests/front/subscriptions/subscriptions.test.mjs',
         ]
@@ -56,15 +55,15 @@ class PlanTest(unittest.TestCase):
             ('tests/front/plans', ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs']),
             ('tests/front/subscriptions', ['tests/front/subscriptions/subscriptions.test.mjs']),
         ])
-        self.assertEqual(isolated, ['tests/front/for-you/x.test.mjs',
+        self.assertEqual(isolated, ['tests/front/network/x.test.mjs',
                                     'tests/front/subscriptions/subscription-settings.test.mjs'])
 
     def test_reverse_reverses_the_files_of_each_folder(self):
-        files = ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs', 'tests/front/for-you/x.test.mjs',
-                 'tests/front/for-you/y.test.mjs']
+        files = ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs', 'tests/front/network/x.test.mjs',
+                 'tests/front/network/y.test.mjs']
         folders, isolated = ft.plan(files, reverse=True)
         self.assertEqual(folders, [('tests/front/plans', ['tests/front/plans/p2.test.mjs', 'tests/front/plans/p1.test.mjs'])])
-        self.assertEqual(isolated, ['tests/front/for-you/y.test.mjs', 'tests/front/for-you/x.test.mjs'])
+        self.assertEqual(isolated, ['tests/front/network/y.test.mjs', 'tests/front/network/x.test.mjs'])
 
     def test_the_command_is_one_process_per_call_with_the_end_reporter(self):
         cmd = ft.node_command(REPO, ['tests/front/plans/a.test.mjs'])
@@ -132,18 +131,18 @@ class RealProcessTest(unittest.TestCase):
         self.assertIn('folder tests/front/plans did not reach its end', output)
 
     def test_a_late_process_exit_in_an_isolated_file_fails_the_run(self):
-        root = self.tree({'tests/front/for-you/late.test.mjs':
+        root = self.tree({'tests/front/network/late.test.mjs':
                           "import test from 'node:test';\ntest('a', () => {});\nsetTimeout(() => process.exit(0), 500);\n"})
         status, output = self.run_runner(root)
         self.assertEqual(status, 1, output)
-        self.assertIn('isolated tests/front/for-you/late.test.mjs did not reach its end', output)
+        self.assertIn('isolated tests/front/network/late.test.mjs did not reach its end', output)
 
     def test_isolated_files_run_side_by_side_and_print_in_order(self):
         if (os.cpu_count() or 1) < 3:
             self.skipTest('needs three CPUs')
         files = {}
         for name in ('a', 'b', 'c'):
-            files[f'tests/front/for-you/{name}.test.mjs'] = (
+            files[f'tests/front/network/{name}.test.mjs'] = (
                 "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\n"
                 "const log = new URL('../../../parallel.txt', import.meta.url);\n"
                 f"appendFileSync(log, 'start {name}\\n');\n"

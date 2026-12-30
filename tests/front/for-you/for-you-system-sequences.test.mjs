@@ -1,8 +1,26 @@
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
+import { ptState } from '../../../web/js/for-you/for-you-shared.ts';
 
-globalThis.addEventListener ??= () => {};
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+    const prevFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    const savedCallbacks = { ...ptState.callbacks };
+    globalThis.addEventListener ??= () => {};
+    try {
+      return await fn(t);
+    } finally {
+      for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
+      Object.assign(ptState.callbacks, savedCallbacks);
+      if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+      else delete globalThis.addEventListener;
+      if (prevFetch) Object.defineProperty(globalThis, 'fetch', prevFetch);
+      else delete globalThis.fetch;
+    }
+  });
+}
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };

@@ -1,25 +1,47 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
-const { dom } = installDom();
+let dom, ptState, ptQuestion, mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow;
 const handlers = {};
-const wide = (q = '') => ({ matches: !String(q).includes('reduced'), addEventListener() {}, removeEventListener() {} });
-globalThis.window.matchMedia = wide;
-globalThis.matchMedia = wide;
-globalThis.window.addEventListener = (type, fn) => { (handlers[type] ||= []).push(fn); };
-globalThis.addEventListener ??= () => {};
-globalThis.Element ??= globalThis.Node;
-globalThis.document.documentElement = { clientWidth: 1440 };
-globalThis.window.innerHeight = 900;
-globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
 
-const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
-await chooseLanguage('en');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
-const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
-const { mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.ts');
-ptState.callbacks.ptQuestion = ptQuestion;
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const extraKeys = ['matchMedia', 'addEventListener', 'Element', 'fetch'];
+    const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+    const installed = installDom();
+    dom = installed.dom;
+    const wide = (q = '') => ({ matches: !String(q).includes('reduced'), addEventListener() {}, removeEventListener() {} });
+    globalThis.window.matchMedia = wide;
+    globalThis.matchMedia = wide;
+    globalThis.window.addEventListener = (type, fn) => { (handlers[type] ||= []).push(fn); };
+    globalThis.addEventListener ??= () => {};
+    globalThis.Element ??= globalThis.Node;
+    globalThis.document.documentElement = { clientWidth: 1440 };
+    globalThis.window.innerHeight = 900;
+    globalThis.fetch = async () => new Response('{"items":[],"entries":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+    await chooseLanguage('en');
+    ({ ptState } = await import('../../../web/js/for-you/for-you-shared.ts'));
+    ({ ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts'));
+    ({ mountFrieze, refreshFrieze, forgetFrieze, openRow, move, leaveFor, settleQuestion, followingRow } = await import('../../../web/js/for-you/for-you-frieze.ts?world=for-you-frieze-redraw'));
+    const savedCallbacks = { ...ptState.callbacks };
+    ptState.callbacks.ptQuestion = ptQuestion;
+    try {
+      return await fn(t);
+    } finally {
+      for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
+      Object.assign(ptState.callbacks, savedCallbacks);
+      forgetFrieze();
+      await chooseLanguage('fr');
+      installed.restore();
+      for (const k of extraKeys) {
+        if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+        else delete globalThis[k];
+      }
+    }
+  });
+}
 
 function makeMount() {
   const view = dom.makeEl('div');

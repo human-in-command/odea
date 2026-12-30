@@ -1,10 +1,32 @@
-import { test, mock } from 'node:test';
+import { test as nodeTest, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
-const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
-await chooseLanguage('en');
 
-globalThis.addEventListener ??= () => {};
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+    const prevFetch = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
+    const { restore } = installDom();
+    globalThis.addEventListener ??= () => {};
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const savedCallbacks = { ...ptState.callbacks };
+    ptState.callbacks.refreshForYou = () => {};
+    await chooseLanguage('en');
+    try {
+      return await fn(t);
+    } finally {
+      for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
+      Object.assign(ptState.callbacks, savedCallbacks);
+      await chooseLanguage('fr');
+      restore();
+      if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+      else delete globalThis.addEventListener;
+      if (prevFetch) Object.defineProperty(globalThis, 'fetch', prevFetch);
+      else delete globalThis.fetch;
+    }
+  });
+}
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 10; i++) await tick(); };
@@ -195,6 +217,7 @@ test('a wait this screen cannot answer keeps its instruction and "Seen"', async 
     const posted = [];
     globalThis.fetch = async (path) => { posted.push(String(path)); return new Response('{}', { status: 200 }); };
     const { systemPane } = await import('../../../web/js/for-you/for-you-system-card.ts');
+    ptState.sysSettled.clear();
     ptState.data = { questions: [], permissions: [p] };
     const moves = [];
     const pane = systemPane({ open: () => row(p), nextFrom: () => null, leave: () => {},

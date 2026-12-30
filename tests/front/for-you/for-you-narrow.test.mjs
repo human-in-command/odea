@@ -1,65 +1,86 @@
 
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { installDom } from './for-you-fake-dom.mjs';
 
-const { dom } = installDom();
-const flat = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-const onDocument = {};
-const store = new Map();
-globalThis.window.matchMedia = flat;
-globalThis.matchMedia = flat;
-globalThis.window.innerHeight = 844;
-const told = [];
-globalThis.window.dispatchEvent = (e) => told.push(e.type);
-globalThis.addEventListener ??= () => {};
-globalThis.Element ??= globalThis.Node;
-globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
-globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
-globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
-globalThis.sessionStorage = { getItem: () => null, setItem() {} };
-globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v),
-  removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
-globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-globalThis.document.documentElement = { clientWidth: 390, classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
-globalThis.document.addEventListener = (type, fn) => { (onDocument[type] ||= []).push(fn); };
+let dom, onDocument, store, told, view, setCurrent, FY, ptState, drawCard, drawFilter, paintStack, dragRows, wheelCard, armCard, dressCard, fitCard;
 
-const view = dom.makeEl('div');
-view.id = 'view-pourtoi';
-const proto = Object.getPrototypeOf(view);
-proto.insertBefore = function insertBefore(node, ref) {
-  if (node.parentNode) node.parentNode.removeChild(node);
-  node.parentNode = this;
-  const at = ref ? this.children.indexOf(ref) : -1;
-  if (at < 0) this.children.push(node); else this.children.splice(at, 0, node);
-  return node;
-};
-proto.value = ''; // an empty field, for the draft the list looks for
-Object.defineProperty(proto, 'firstChild', {
-  get() { return this.children[0] || null; },
-  configurable: true,
-});
-Object.defineProperty(proto, 'isConnected', {
-  get() {
-    let n = this;
-    while (n) { if (n === view) return true; n = n.parentNode; }
-    return false;
-  },
-  configurable: true,
-});
-const app = dom.makeEl('div');
-app.hidden = false;
-globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : sel === '#app' ? app
-  : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const extraKeys = ['matchMedia', 'addEventListener', 'Element', 'CustomEvent', 'ResizeObserver', 'MutationObserver', 'sessionStorage', 'fetch'];
+    const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+    const installed = installDom();
+    dom = installed.dom;
+    const flat = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    onDocument = {};
+    store = new Map();
+    told = [];
+    globalThis.window.matchMedia = flat;
+    globalThis.matchMedia = flat;
+    globalThis.window.innerHeight = 844;
+    globalThis.window.dispatchEvent = (e) => told.push(e.type);
+    globalThis.addEventListener ??= () => {};
+    globalThis.Element ??= globalThis.Node;
+    globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
+    globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
+    globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
+    globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+    globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
+    globalThis.fetch = async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    globalThis.document.documentElement = { clientWidth: 390, classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
+    globalThis.document.addEventListener = (type, fn) => { (onDocument[type] ||= []).push(fn); };
 
-const { setCurrent } = await import('../../../web/js/shell/state.ts');
-const FY = await import('../../../web/js/for-you/for-you.ts');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
-const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
-const { drawFilter } = await import('../../../web/js/for-you/for-you-filter.ts');
-const { paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.ts');
-const { armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
+    view = dom.makeEl('div');
+    view.id = 'view-pourtoi';
+    const proto = Object.getPrototypeOf(view);
+    proto.insertBefore = function insertBefore(node, ref) {
+      if (node.parentNode) node.parentNode.removeChild(node);
+      node.parentNode = this;
+      const at = ref ? this.children.indexOf(ref) : -1;
+      if (at < 0) this.children.push(node); else this.children.splice(at, 0, node);
+      return node;
+    };
+    proto.value = '';
+    Object.defineProperty(proto, 'firstChild', {
+      get() { return this.children[0] || null; },
+      configurable: true,
+    });
+    Object.defineProperty(proto, 'isConnected', {
+      get() {
+        let n = this;
+        while (n) { if (n === view) return true; n = n.parentNode; }
+        return false;
+      },
+      configurable: true,
+    });
+    const app = dom.makeEl('div');
+    app.hidden = false;
+    globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view : sel === '#app' ? app
+      : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
+
+    ({ setCurrent } = await import('../../../web/js/shell/state.ts'));
+    FY = await import('../../../web/js/for-you/for-you.ts');
+    ({ ptState } = await import('../../../web/js/for-you/for-you-shared.ts'));
+    ({ drawCard } = await import('../../../web/js/for-you/for-you-card.ts'));
+    ({ drawFilter } = await import('../../../web/js/for-you/for-you-filter.ts'));
+    ({ paintStack, dragRows, wheelCard } = await import('../../../web/js/for-you/for-you-motion.ts'));
+    ({ armCard, dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.ts'));
+
+    try {
+      return await fn(t);
+    } finally {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      FY.forgetForYou();
+      installed.restore();
+      for (const k of extraKeys) {
+        if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+        else delete globalThis[k];
+      }
+    }
+  });
+}
 
 const question = (id) => ({ request_id: id, thread_id: 3, thread_subject: 'S', author_handle: 'a@host',
   content: `Question ${id}?`, options: ['Yes', 'No'], created_at: `2026-01-0${id % 9}T00:00:00Z` });

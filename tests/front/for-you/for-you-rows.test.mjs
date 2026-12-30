@@ -1,11 +1,27 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
+import { currentAppLanguage, setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
-installDom();
-globalThis.addEventListener ??= () => {};
-const { setAppLanguage } = await import('../../../web/js/i18n/i18n-pure.ts');
-const { rowNode, syncToolsUI, buildHistoryNodes, buildEndCard } = await import('../../../web/js/for-you/for-you-rows.ts');
+let rowNode, syncToolsUI, buildHistoryNodes, buildEndCard;
+
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const prevLang = currentAppLanguage();
+    const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+    const { restore } = installDom();
+    globalThis.addEventListener ??= () => {};
+    ({ rowNode, syncToolsUI, buildHistoryNodes, buildEndCard } = await import('../../../web/js/for-you/for-you-rows.ts'));
+    try {
+      return await fn(t);
+    } finally {
+      setAppLanguage(prevLang);
+      restore();
+      if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+      else delete globalThis.addEventListener;
+    }
+  });
+}
 
 test('numeric system rows show an inline .pt-fr-sys-count pill next to the title', () => {
   const { restore } = installDom();

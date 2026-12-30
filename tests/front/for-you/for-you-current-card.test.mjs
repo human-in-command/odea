@@ -2,67 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
-const { dom } = installDom();
-const flat = (q = '') => ({ matches: String(q).includes('max-width: 640px'), addEventListener() {}, removeEventListener() {} });
-const onDocument = {};
-const store = new Map();
-globalThis.window.matchMedia = flat;
-globalThis.matchMedia = flat;
-globalThis.window.innerHeight = 844;
-globalThis.window.dispatchEvent = () => true;
-globalThis.window.requestAnimationFrame = () => 0;
-globalThis.addEventListener ??= () => {};
-globalThis.Element ??= globalThis.Node;
-globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
-globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
-globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
-globalThis.sessionStorage = { getItem: () => null, setItem() {} };
-globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v),
-  removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
-let history = [];
-globalThis.fetch = async () => new Response(JSON.stringify({ items: history, entries: [], refs: {}, next_cursor: null, previous_cursor: null }),
-  { status: 200, headers: { 'Content-Type': 'application/json' } });
-globalThis.document.documentElement = { clientWidth: 1440, classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
-globalThis.document.addEventListener = (type, fn) => { (onDocument[type] ||= []).push(fn); };
-
-const view = dom.makeEl('div');
-view.id = 'view-pourtoi';
-view.className = 'view on';
-const proto = Object.getPrototypeOf(view);
-proto.insertBefore = function insertBefore(node, ref) {
-  if (node.parentNode) node.parentNode.removeChild(node);
-  node.parentNode = this;
-  const at = ref ? this.children.indexOf(ref) : -1;
-  if (at < 0) this.children.push(node); else this.children.splice(at, 0, node);
-  return node;
-};
-proto.value = '';
-Object.defineProperty(proto, 'firstChild', { get() { return this.children[0] || null; }, configurable: true });
-Object.defineProperty(proto, 'isConnected', {
-  get() {
-    for (let n = this; n; n = n.parentNode) if (n === view) return true;
-    return false;
-  },
-  configurable: true,
-});
-const app = dom.makeEl('div');
-app.hidden = false;
-const inView = (sel) => sel.replace(/^#view-pourtoi(?:\.on)?\s*/, '');
-globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' || sel === '#view-pourtoi.on' ? view : sel === '#app' ? app
-  : sel.startsWith('#view-pourtoi') ? view.querySelector(inView(sel)) : null);
-globalThis.document.querySelectorAll = (sel) => (sel.startsWith('#view-pourtoi') ? view.querySelectorAll(inView(sel)) : []);
-
-const { setCurrent } = await import('../../../web/js/shell/state.ts');
-const FY = await import('../../../web/js/for-you/for-you.ts');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
-const { openRow } = await import('../../../web/js/for-you/for-you-frieze.ts');
-
 const question = (id) => ({ request_id: id, thread_id: id, thread_subject: `S${id}`, author_handle: 'a@host',
   content: `Question ${id}?`, options: ['Yes', 'No'], created_at: `2026-12-25T09:0${id % 10}:00Z` });
 const ALL = [1, 2, 3].map(question);
 const event = (type, more = {}) => ({ type, preventDefault() {}, stopPropagation() {}, ...more });
 const press = (el) => el.dispatchEvent(event('click', { target: el, currentTarget: el }));
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+
+let view, onDocument, store, history = [], setCurrent, FY, ptState, openRow;
 const read = (questions, extra = {}, navigation = false) => FY.refreshForYou(navigation || undefined, undefined,
   Promise.resolve({ questions, decks: [], threads: [], ...extra }));
 const opened = () => (view.querySelector('.pt-stack').hidden ? null : Number(view.querySelector('.pt-card.above')?.dataset.rid));
@@ -79,6 +26,63 @@ async function mount(questions = ALL) {
 
 function screen(name, body) {
   test(name, async (t) => {
+    const extraKeys = ['matchMedia', 'addEventListener', 'Element', 'CustomEvent', 'ResizeObserver', 'MutationObserver', 'sessionStorage', 'fetch'];
+    const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+    const { dom, restore } = installDom();
+    const flat = (q = '') => ({ matches: String(q).includes('max-width: 640px'), addEventListener() {}, removeEventListener() {} });
+    onDocument = {};
+    store = new Map();
+    history = [];
+    globalThis.window.matchMedia = flat;
+    globalThis.matchMedia = flat;
+    globalThis.window.innerHeight = 844;
+    globalThis.window.dispatchEvent = () => true;
+    globalThis.window.requestAnimationFrame = () => 0;
+    globalThis.addEventListener ??= () => {};
+    globalThis.Element ??= globalThis.Node;
+    globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
+    globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
+    globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
+    globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+    globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
+    globalThis.fetch = async () => new Response(JSON.stringify({ items: history, entries: [], refs: {}, next_cursor: null, previous_cursor: null }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } });
+    globalThis.document.documentElement = { clientWidth: 1440, classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
+    globalThis.document.addEventListener = (type, fn) => { (onDocument[type] ||= []).push(fn); };
+
+    view = dom.makeEl('div');
+    view.id = 'view-pourtoi';
+    view.className = 'view on';
+    const proto = Object.getPrototypeOf(view);
+    proto.insertBefore = function insertBefore(node, ref) {
+      if (node.parentNode) node.parentNode.removeChild(node);
+      node.parentNode = this;
+      const at = ref ? this.children.indexOf(ref) : -1;
+      if (at < 0) this.children.push(node); else this.children.splice(at, 0, node);
+      return node;
+    };
+    proto.value = '';
+    Object.defineProperty(proto, 'firstChild', { get() { return this.children[0] || null; }, configurable: true });
+    Object.defineProperty(proto, 'isConnected', {
+      get() {
+        for (let n = this; n; n = n.parentNode) if (n === view) return true;
+        return false;
+      },
+      configurable: true,
+    });
+    const app = dom.makeEl('div');
+    app.hidden = false;
+    const inView = (sel) => sel.replace(/^#view-pourtoi(?:\.on)?\s*/, '');
+    globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' || sel === '#view-pourtoi.on' ? view : sel === '#app' ? app
+      : sel.startsWith('#view-pourtoi') ? view.querySelector(inView(sel)) : null);
+    globalThis.document.querySelectorAll = (sel) => (sel.startsWith('#view-pourtoi') ? view.querySelectorAll(inView(sel)) : []);
+
+    ({ setCurrent } = await import('../../../web/js/shell/state.ts'));
+    FY = await import('../../../web/js/for-you/for-you.ts');
+    ({ ptState } = await import('../../../web/js/for-you/for-you-shared.ts'));
+    ({ openRow } = await import('../../../web/js/for-you/for-you-frieze.ts'));
+
     t.mock.timers.enable({ apis: ['setTimeout'] });
     try {
       await body(async () => { await settle(); t.mock.timers.tick(500); await settle(); });
@@ -86,6 +90,11 @@ function screen(name, body) {
       history = [];
       FY.forgetForYou();
       t.mock.timers.reset();
+      restore();
+      for (const k of extraKeys) {
+        if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+        else delete globalThis[k];
+      }
     }
   });
 }

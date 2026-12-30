@@ -2,15 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
-installDom();
-globalThis.window.addEventListener ??= () => {};
-globalThis.addEventListener ??= () => {};
-globalThis.removeEventListener ??= () => {};
-const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
-
-test('the unsent remarks of a deck stand in the answer column, above its open button', () => {
+test('the unsent remarks of a deck stand in the answer column, above its open button', async () => {
+  const extraKeys = ['addEventListener', 'removeEventListener'];
+  const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const { dom, restore } = installDom();
+  globalThis.window.addEventListener ??= () => {};
+  globalThis.addEventListener ??= () => {};
+  globalThis.removeEventListener ??= () => {};
   try {
+    const { dressCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
     const article = dom.makeEl('article');
     article.classList.add('pt-card');
     const title = dom.makeEl('h2');
@@ -33,5 +33,9 @@ test('the unsent remarks of a deck stand in the answer column, above its open bu
     assert.equal(body.parentNode.classList.contains('pt-oc-text'), true, 'the text stays on the left');
   } finally {
     restore();
+    for (const k of extraKeys) {
+      if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+      else delete globalThis[k];
+    }
   }
 });

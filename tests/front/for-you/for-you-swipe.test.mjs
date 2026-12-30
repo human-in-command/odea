@@ -97,8 +97,9 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
   globalThis.fetch = async () => { fetchCalls++; return new Response('{}', { status: 200 }); };
   globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? desktop : phone; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const savedCallbacks = { ...ptState.callbacks };
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
     const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
     ptState.callbacks.ptQuestion = ptQuestion;
@@ -182,6 +183,8 @@ test('armSwipe ticks recommended, moves shape, springs back on the last card, ig
     assert.equal(zone.querySelector('.pt-card.above'), card);
     assert.equal(field.value, 'keep these words', 'the draft is kept');
   } finally {
+    for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
+    Object.assign(ptState.callbacks, savedCallbacks);
     phone = true; desktop = false;
     globalThis.window.matchMedia = prevMatch;
     globalThis.matchMedia = prevMatch;
@@ -202,8 +205,9 @@ test('a left swipe follows the displayed Next: a disabled Next springs the card 
   globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] };
   globalThis.window.matchMedia = (q) => ({ get matches() { return q === '(min-width: 1024px)' ? false : true; }, addEventListener() {}, removeEventListener() {} });
   globalThis.matchMedia = globalThis.window.matchMedia;
+  const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+  const savedCallbacks = { ...ptState.callbacks };
   try {
-    const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const { ptQuestion } = await import('../../../web/js/for-you/for-you-questions.ts');
     const { drawCard } = await import('../../../web/js/for-you/for-you-card.ts');
     ptState.callbacks.ptQuestion = ptQuestion;
@@ -242,6 +246,8 @@ test('a left swipe follows the displayed Next: a disabled Next springs the card 
     assert.deepEqual(steps, [1], 'a disabled Next: the card stays open');
     assert.equal(last.style.transform, '', 'and springs back');
   } finally {
+    for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
+    Object.assign(ptState.callbacks, savedCallbacks);
     globalThis.window.matchMedia = prevMatch;
     globalThis.matchMedia = prevMatch;
     globalThis.localStorage = prevStorage;

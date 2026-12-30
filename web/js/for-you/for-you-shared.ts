@@ -12,7 +12,9 @@ import { currentSpaces } from '../core/context-filter.ts';
 import { spaceBadgeView } from '../core/context-filter-pure.ts';
 
 export const PT_STORE = 'odea.pt.';
-export const PHONE = window.matchMedia('(max-width: 640px)');
+export const PHONE = {
+  get matches() { return window.matchMedia('(max-width: 640px)').matches; },
+};
 
 export type ForYouData = import('./for-you-sections-pure.ts').ForYouData;
 export type Question = import('./for-you-sections-pure.ts').Question;

@@ -38,7 +38,6 @@ END_MARKER = "front-end"
 COUNT_KEYS = ("tests", "pass", "fail", "skipped", "todo")
 
 ISOLATED = {
-    "tests/front/for-you/": "for-you.ts sets window.matchMedia when it loads and keeps state in for-you-shared.ts.",
     "tests/front/network/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
 }
 

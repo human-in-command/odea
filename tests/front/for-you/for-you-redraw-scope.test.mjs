@@ -1,87 +1,107 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
-const { dom } = installDom();
-let isWide = true;
-const makeMatchMedia = (q = '') => ({
-  matches: String(q).includes('min-width: 1024px') ? isWide : false,
-  addEventListener() {},
-  removeEventListener() {},
-});
-globalThis.window.matchMedia = makeMatchMedia;
-globalThis.matchMedia = makeMatchMedia;
-globalThis.window.innerHeight = 900;
-globalThis.window.dispatchEvent = () => true;
-globalThis.addEventListener ??= () => {};
-globalThis.Element ??= globalThis.Node;
-globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
-globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
-globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
-const store = new Map();
-globalThis.sessionStorage = { getItem: () => null, setItem() {} };
-globalThis.localStorage = {
-  getItem: (k) => store.get(k) ?? null,
-  setItem: (k, v) => store.set(k, v),
-  removeItem: (k) => store.delete(k),
-  get length() { return store.size; },
-  key: (i) => [...store.keys()][i],
-};
-globalThis.fetch = async () => new Response('{"items":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-globalThis.document.documentElement = { clientWidth: 1440, classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
+let dom, isWide = true, store, mainEl, view, proto, setCurrent, FY, ptState;
 
-const mainEl = dom.makeEl('main');
-mainEl.scrollTop = 0;
-mainEl.getBoundingClientRect = () => ({ top: 0, bottom: 900 });
-const view = dom.makeEl('div');
-view.id = 'view-pourtoi';
-mainEl.appendChild(view);
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const extraKeys = ['matchMedia', 'addEventListener', 'Element', 'CustomEvent', 'ResizeObserver', 'MutationObserver', 'sessionStorage', 'fetch'];
+    const saved = Object.fromEntries(extraKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+    const installed = installDom();
+    dom = installed.dom;
+    isWide = true;
+    const makeMatchMedia = (q = '') => ({
+      matches: String(q).includes('min-width: 1024px') ? isWide : false,
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    globalThis.window.matchMedia = makeMatchMedia;
+    globalThis.matchMedia = makeMatchMedia;
+    globalThis.window.innerHeight = 900;
+    globalThis.window.dispatchEvent = () => true;
+    globalThis.addEventListener ??= () => {};
+    globalThis.Element ??= globalThis.Node;
+    globalThis.CustomEvent ??= class { constructor(type) { this.type = type; } };
+    globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
+    globalThis.MutationObserver ??= class { observe() {} disconnect() {} };
+    store = new Map();
+    globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+    globalThis.localStorage = {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+      removeItem: (k) => store.delete(k),
+      get length() { return store.size; },
+      key: (i) => [...store.keys()][i],
+    };
+    globalThis.fetch = async () => new Response('{"items":[]}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+    globalThis.document.documentElement = { clientWidth: 1440, classList: { add() {}, remove() {}, toggle() {} }, dataset: {} };
 
-const proto = Object.getPrototypeOf(view);
-proto.insertBefore = function insertBefore(node, ref) {
-  if (node.parentNode) node.parentNode.removeChild(node);
-  node.parentNode = this;
-  const at = ref ? this.children.indexOf(ref) : -1;
-  if (at < 0) this.children.push(node); else this.children.splice(at, 0, node);
-  return node;
-};
-proto.closest = function closest(sel) {
-  for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(sel)) return n;
-  return null;
-};
-proto.removeAttribute = function removeAttribute(k) { delete this.attrs[k]; };
-proto.contains = function contains(other) {
-  for (let n = other; n; n = n.parentNode) if (n === this) return true;
-  return false;
-};
-proto.cloneNode = function cloneNode() {
-  const c = dom.makeEl(this.tagName.toLowerCase());
-  c.attrs = { ...this.attrs };
-  c.dataset = { ...this.dataset };
-  return c;
-};
-proto.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
-proto.value = '';
-Object.defineProperty(proto, 'firstChild', { get() { return this.children[0] || null; }, configurable: true });
-Object.defineProperty(proto, 'isConnected', {
-  get() { for (let n = this; n; n = n.parentNode) if (n === mainEl) return true; return false; },
-  configurable: true,
-});
-globalThis.window.requestAnimationFrame ??= () => 0;
+    mainEl = dom.makeEl('main');
+    mainEl.scrollTop = 0;
+    mainEl.getBoundingClientRect = () => ({ top: 0, bottom: 900 });
+    view = dom.makeEl('div');
+    view.id = 'view-pourtoi';
+    mainEl.appendChild(view);
 
-const app = dom.makeEl('div');
-app.hidden = false;
-const origDocQS = (sel) => (sel === '#view-pourtoi' ? view
-  : sel === '#view-pourtoi.on' ? (view.classList.contains('on') ? view : null)
-  : sel === '#app' ? app
-  : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
-globalThis.document.querySelector = origDocQS;
+    proto = Object.getPrototypeOf(view);
+    proto.insertBefore = function insertBefore(node, ref) {
+      if (node.parentNode) node.parentNode.removeChild(node);
+      node.parentNode = this;
+      const at = ref ? this.children.indexOf(ref) : -1;
+      if (at < 0) this.children.push(node); else this.children.splice(at, 0, node);
+      return node;
+    };
+    proto.closest = function closest(sel) {
+      for (let n = this; n && n.nodeType === 1; n = n.parentNode) if (n.matches(sel)) return n;
+      return null;
+    };
+    proto.removeAttribute = function removeAttribute(k) { delete this.attrs[k]; };
+    proto.contains = function contains(other) {
+      for (let n = other; n; n = n.parentNode) if (n === this) return true;
+      return false;
+    };
+    proto.cloneNode = function cloneNode() {
+      const c = dom.makeEl(this.tagName.toLowerCase());
+      c.attrs = { ...this.attrs };
+      c.dataset = { ...this.dataset };
+      return c;
+    };
+    proto.getBoundingClientRect = () => ({ top: 100, bottom: 200 });
+    proto.value = '';
+    Object.defineProperty(proto, 'firstChild', { get() { return this.children[0] || null; }, configurable: true });
+    Object.defineProperty(proto, 'isConnected', {
+      get() { for (let n = this; n; n = n.parentNode) if (n === mainEl) return true; return false; },
+      configurable: true,
+    });
+    globalThis.window.requestAnimationFrame ??= () => 0;
 
-const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
-await chooseLanguage('en');
-const { setCurrent } = await import('../../../web/js/shell/state.ts');
-const FY = await import('../../../web/js/for-you/for-you.ts');
-const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const app = dom.makeEl('div');
+    app.hidden = false;
+    globalThis.document.querySelector = (sel) => (sel === '#view-pourtoi' ? view
+      : sel === '#view-pourtoi.on' ? (view.classList.contains('on') ? view : null)
+      : sel === '#app' ? app
+      : sel.startsWith('#view-pourtoi ') ? view.querySelector(sel.slice('#view-pourtoi '.length)) : null);
+
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+    await chooseLanguage('en');
+    ({ setCurrent } = await import('../../../web/js/shell/state.ts'));
+    FY = await import('../../../web/js/for-you/for-you.ts');
+    ({ ptState } = await import('../../../web/js/for-you/for-you-shared.ts'));
+
+    try {
+      return await fn(t);
+    } finally {
+      FY.forgetForYou();
+      await chooseLanguage('fr');
+      installed.restore();
+      for (const k of extraKeys) {
+        if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+        else delete globalThis[k];
+      }
+    }
+  });
+}
 
 const makeQuestion = (id) => ({
   request_id: id,

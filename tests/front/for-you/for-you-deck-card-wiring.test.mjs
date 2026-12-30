@@ -1,15 +1,31 @@
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
-installDom();
-globalThis.window.addEventListener ??= () => {};
-globalThis.addEventListener ??= () => {};
-globalThis.removeEventListener ??= () => {};
-globalThis.document.documentElement = {};
-const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
-await chooseLanguage('en');
-const { deckCard } = await import('../../../web/js/for-you/for-you-deck.ts');
+let deckCard;
+
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+    const prevRemove = Object.getOwnPropertyDescriptor(globalThis, 'removeEventListener');
+    const { restore } = installDom();
+    globalThis.addEventListener ??= () => {};
+    globalThis.removeEventListener ??= () => {};
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+    await chooseLanguage('en');
+    ({ deckCard } = await import('../../../web/js/for-you/for-you-deck.ts'));
+    try {
+      return await fn(t);
+    } finally {
+      await chooseLanguage('fr');
+      restore();
+      if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+      else delete globalThis.addEventListener;
+      if (prevRemove) Object.defineProperty(globalThis, 'removeEventListener', prevRemove);
+      else delete globalThis.removeEventListener;
+    }
+  });
+}
 
 const card = (id, content) => ({ id, type: 'card', content, status: 'open', choices: [{ key: 'a', label: 'A' }] });
 const image = (id, attachmentId, caption, panel = null) => ({ id, type: 'attachment', caption, panel,

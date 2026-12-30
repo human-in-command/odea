@@ -1,10 +1,28 @@
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
-const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
-await chooseLanguage('en');
 
-globalThis.addEventListener ??= () => {};
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+    const prevRemove = Object.getOwnPropertyDescriptor(globalThis, 'removeEventListener');
+    const { restore } = installDom();
+    globalThis.addEventListener ??= () => {};
+    globalThis.removeEventListener ??= () => {};
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+    await chooseLanguage('en');
+    try {
+      return await fn(t);
+    } finally {
+      await chooseLanguage('fr');
+      restore();
+      if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+      else delete globalThis.addEventListener;
+      if (prevRemove) Object.defineProperty(globalThis, 'removeEventListener', prevRemove);
+      else delete globalThis.removeEventListener;
+    }
+  });
+}
 
 function findAll(node, pred, out = []) {
   if (!node || typeof node !== 'object') return out;

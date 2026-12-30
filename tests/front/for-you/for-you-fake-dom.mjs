@@ -171,20 +171,30 @@ export function makeFakeDom() {
 
 export function installDom() {
   const dom = makeFakeDom();
-  const saved = { document: globalThis.document, window: globalThis.window, Node: globalThis.Node,
-    localStorage: globalThis.localStorage, Event: globalThis.Event, raf: globalThis.requestAnimationFrame };
+  const keys = ['document', 'window', 'Node', 'localStorage', 'Event', 'requestAnimationFrame'];
+  const saved = Object.fromEntries(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const app = dom.makeEl('div');
+  app.hidden = false;
   globalThis.Node = dom.Node;
-  globalThis.document = { createElement: dom.makeEl, createElementNS: (_ns, tag) => dom.makeEl(tag),
-    createTextNode: dom.createTextNode, querySelector: () => null, querySelectorAll: () => [],
-    addEventListener() {}, removeEventListener() {}, fonts: { status: 'loaded', addEventListener() {} } };
+  globalThis.document = {
+    createElement: dom.makeEl,
+    createElementNS: (_ns, tag) => dom.makeEl(tag),
+    createTextNode: dom.createTextNode,
+    documentElement: { clientWidth: 1440, classList: { add() {}, remove() {}, toggle() {} }, dataset: {}, lang: 'fr' },
+    querySelector: (sel) => (sel === '#app' ? app : null),
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+    fonts: { status: 'loaded', addEventListener() {} },
+  };
   globalThis.window = { addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) };
   globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
   if (!globalThis.Event) globalThis.Event = class { constructor(type) { this.type = type; } };
   globalThis.requestAnimationFrame = () => 0;
   const restore = () => {
-    for (const [k, v] of Object.entries({ document: saved.document, window: saved.window, Node: saved.Node,
-      localStorage: saved.localStorage, Event: saved.Event, requestAnimationFrame: saved.raf })) {
-      if (v === undefined) delete globalThis[k]; else globalThis[k] = v;
+    for (const k of keys) {
+      if (saved[k]) Object.defineProperty(globalThis, k, saved[k]);
+      else delete globalThis[k];
     }
   };
   return { dom, restore };

@@ -21,6 +21,7 @@ test('a card the server confirmed gone leaves an older read and its badge', () =
 
 test('the badge and the page title follow each confirmed gesture, and a late read does not undo it', async () => {
   const listeners = {};
+  const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
   globalThis.addEventListener = (type, run) => { listeners[type] = run; };
   const { dom, restore } = installDom();
   try {
@@ -29,8 +30,10 @@ test('the badge and the page title follow each confirmed gesture, and a late rea
     document.querySelectorAll = (sel) => (sel === '[data-qt-badge]' ? [badge] : []);
     document.querySelector = () => dom.makeEl('div');
     window.dispatchEvent = (ev) => { events.push(ev.type); return true; };
-    const FY = await import('../../../web/js/for-you/for-you.ts?world=for-you-badge');
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
+    const savedCallbacks = { ...ptState.callbacks };
+    const FY = await import('../../../web/js/for-you/for-you.ts?world=for-you-badge');
+    try {
     const shown = () => [badge.textContent, document.title.match(/\d+/)?.[0]];
     let answer;
     const slow = () => new Promise((resolve) => { answer = resolve; });
@@ -61,5 +64,14 @@ test('the badge and the page title follow each confirmed gesture, and a late rea
     assert.deepEqual(shown(), ['2', '2'], 'a read started after is the server\'s own value: the deck is back');
     assert.deepEqual(FY.ptData.decks.map((d) => d.id), [8, 9]);
     FY.forgetForYou();
-  } finally { restore(); }
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    } finally {
+      for (const k of Object.keys(ptState.callbacks)) delete ptState.callbacks[k];
+      Object.assign(ptState.callbacks, savedCallbacks);
+    }
+  } finally {
+    restore();
+    if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+    else delete globalThis.addEventListener;
+  }
 });

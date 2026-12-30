@@ -1,20 +1,34 @@
 // Deck panels and the grey tick, wired on a fake DOM (#2360).
-import test from 'node:test';
+import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 import { installDom } from './for-you-fake-dom.mjs';
 
-const listened = [];
-installDom();
-globalThis.window.addEventListener = (type) => listened.push(type);
-globalThis.addEventListener ??= (type) => listened.push(type);
-globalThis.removeEventListener ??= () => {};
-globalThis.document.documentElement = {};
-const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
-await chooseLanguage('en');
-const { dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.ts');
-const { deckCard } = await import('../../../web/js/for-you/for-you-deck.ts');
-const { pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts');
-await import('../../../web/js/for-you/for-you-frieze.ts');
+let dressCard, fitCard, deckCard, pastCard;
+
+function test(name, fn) {
+  return nodeTest(name, async (t) => {
+    const prevAdd = Object.getOwnPropertyDescriptor(globalThis, 'addEventListener');
+    const prevRemove = Object.getOwnPropertyDescriptor(globalThis, 'removeEventListener');
+    const { restore } = installDom();
+    globalThis.addEventListener ??= () => {};
+    globalThis.removeEventListener ??= () => {};
+    const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
+    await chooseLanguage('en');
+    ({ dressCard, fitCard } = await import('../../../web/js/for-you/for-you-card-dress.ts'));
+    ({ deckCard } = await import('../../../web/js/for-you/for-you-deck.ts?world=for-you-deck-and-tick'));
+    ({ pastCard } = await import('../../../web/js/for-you/for-you-past-card.ts'));
+    try {
+      return await fn(t);
+    } finally {
+      await chooseLanguage('fr');
+      restore();
+      if (prevAdd) Object.defineProperty(globalThis, 'addEventListener', prevAdd);
+      else delete globalThis.addEventListener;
+      if (prevRemove) Object.defineProperty(globalThis, 'removeEventListener', prevRemove);
+      else delete globalThis.removeEventListener;
+    }
+  });
+}
 
 const card = (id, content, options = null) => ({ id, type: 'card', content, status: 'open', choices: (options || ['A']).map((label, key) => ({ key: String(key), label })) });
 const text = (id, content) => ({ id, type: 'text', content });
@@ -117,8 +131,16 @@ test('an answer settled by an automatic rule is ticked in the grey of the automa
   }
 });
 
-test('the wide screen listens for the panel-read event that draws the open card again', () => {
-  assert.ok(listened.includes('pt-boards-read'), 'the screen listens for the event of the panel list');
+test('the wide screen listens for the panel-read event that draws the open card again', async () => {
+  const { restore } = installDom();
+  const listened = [];
+  globalThis.window.addEventListener = (type) => listened.push(type);
+  try {
+    await import('../../../web/js/for-you/for-you-frieze.ts?world=for-you-deck-and-tick');
+    assert.ok(listened.includes('pt-boards-read'), 'the screen listens for the event of the panel list');
+  } finally {
+    restore();
+  }
 });
 
 test('an open card whose panel list is filled is measured again and grows to hold it', () => {
