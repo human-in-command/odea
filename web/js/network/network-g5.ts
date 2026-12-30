@@ -18,6 +18,7 @@ import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { current } from '../shell/state.ts';
 import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.ts';
 import { frameView } from './network-frame.ts';
+import { activeRedrawCause, recordNetworkRedraw, redrawNowMs, withRedrawCause } from './network-redraw-telemetry.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { rendered } from './network-renders.ts';
 import { periodSessions } from './network-view-state.ts';
@@ -209,6 +210,7 @@ function settled(d: Layout, again: () => Layout) {
 export function setG5() {
   const G = graph.G;
   if (!G) return;
+  const t0 = redrawNowMs();
   const back = cameBack();
   const { nodes } = G.graphData();
   const idOf = (code: string) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
@@ -280,7 +282,7 @@ export function setG5() {
   else graph.pastSeats = { from: graph.seats?.[view], [view]: d.seats };
   scheduleGlide(d.gliding);
   graph.layersChanged = false;
-  let moves = false;
+  let moves = 0;
   const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
@@ -295,16 +297,26 @@ export function setG5() {
     if (back || !Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
       n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
       n.vx = n.vy = n.vz = 0;
-      moves = true;
-    } else if (Math.abs((n.fx ?? 0) - p.x) + (round ? 0 : Math.abs((n.fy ?? 0) - p.y)) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves = true;
+      moves += 1;
+    } else if (Math.abs((n.fx ?? 0) - p.x) + (round ? 0 : Math.abs((n.fy ?? 0) - p.y)) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves += 1;
   }
   graph.g5 = d;
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();
   holdTidy();
   drawGround(entry.sessions, d, graph.g5End, spoken);
+  if (moves > 0) {
+    recordNetworkRedraw({
+      step: 'layout_recompute',
+      cause: activeRedrawCause(back ? 'tab_return' : 'live_overview'),
+      view,
+      moved: moves,
+      nodes: nodes.length,
+      durationMs: redrawNowMs() - t0,
+    });
+  }
   // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
-  if (moves && !graph.donneesNeuves) {
+  if (moves > 0 && !graph.donneesNeuves) {
     clearTimeout(graph.g5T);
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
   }
@@ -324,7 +336,7 @@ function scheduleGlide(gliding: boolean) {
   graph.decayT = setTimeout(() => {
     if (!graph.G || current !== 'reseau') return;
     if (graph.dragging) { scheduleGlide(gliding); return; }
-    setG5();
+    withRedrawCause('tidy_timer', () => setG5());
   }, GLIDE_STEP_MS);
 }
 

@@ -14,6 +14,7 @@ import { updateIslands } from './network-islands.ts';
 import { REDUCED } from './network-palette.ts';
 import { rendered } from './network-renders.ts';
 import { replayCut } from './network-timeline.ts';
+import { recordNetworkRedraw, redrawNowMs } from './network-redraw-telemetry.ts';
 
 type Member = EntrySession & { repo: string };
 type Ahead = (seats: Map<string, Ground>) => {
@@ -282,6 +283,7 @@ function tidied(t: TidyState, answer: TidyAnswer) {
 function routed(t: TidyState, asked: string, board: unknown) {
   const g = graph as unknown as TidyGraph;
   if (!t.asked || asked !== t.way?.boardSig || outdated(t)) return;
+  const t0 = redrawNowMs();
   t.asked = 0;
   const { answer, end, boardSig } = t.way;
   const { items, grounds } = waysTo(end);
@@ -292,6 +294,14 @@ function routed(t: TidyState, asked: string, board: unknown) {
   g.circuitGlide = { parts: plan, k: 0 };
   g.cityDraft = g.cityRouter = null;
   g.cityStamp++;
+  recordNetworkRedraw({
+    step: 'tidy_start',
+    cause: 'tidy_timer',
+    view: 'circuit',
+    moved: items.length,
+    nodes: g.nodes.size,
+    durationMs: redrawNowMs() - t0,
+  });
 }
 
 const shown = () => !!rendered().circuit && replayCut() === null && !(graph as unknown as TidyGraph).away;
@@ -347,12 +357,40 @@ export function holdTidy() {
   if (!glide) return;
   let k = glide.k;
   if (t.ahead && g.seats?.circuit) {
+    const t0 = redrawNowMs();
     const end = arrival(t, glide);
     const repoOf = (id: string) => g.nodes.get(id)?.sess?.repo;
+    const prevItems = new Map(glide.items.map((i) => [i.id, i]));
+    const prevGrounds = glide.grounds;
+    const prevK = glide.k;
     const next = reaimGlide(glide.items, glide.grounds, glide.clock, glide.k, end, repoOf);
     glide.items = next.items;
     glide.grounds = next.grounds;
     k = next.k;
+    let reaimedItems = 0;
+    for (const item of next.items) {
+      const prev = prevItems.get(item.id);
+      if (!prev || prev.to.x !== item.to.x || prev.to.z !== item.to.z) reaimedItems += 1;
+    }
+    let groundsChanged = next.grounds.size !== prevGrounds.size;
+    if (!groundsChanged) {
+      for (const [repo, gw] of next.grounds) {
+        const prev = prevGrounds.get(repo);
+        if (!prev || prev.to.x !== gw.to.x || prev.to.z !== gw.to.z || prev.to.R !== gw.to.R) {
+          groundsChanged = true;
+          break;
+        }
+      }
+    }
+    if (reaimedItems > 0 || groundsChanged || next.k !== prevK) {
+      recordNetworkRedraw({
+        step: 'tidy_reaim',
+        view: 'circuit',
+        moved: reaimedItems > 0 ? reaimedItems : next.items.length,
+        nodes: g.nodes.size,
+        durationMs: redrawNowMs() - t0,
+      });
+    }
   }
   place(t, k);
 }

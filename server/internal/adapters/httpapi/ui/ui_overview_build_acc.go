@@ -43,7 +43,7 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 				}
 			}
 			// The threads each human still takes part in, to flag `member` on their lines.
-			humanMembers := h.loadHumanMembers(ctx, hIDs)
+			humanMembers := h.loadWriterMembers(ctx, hIDs, humCountsByID)
 
 			for _, hr := range hList {
 				hMsgs := 0

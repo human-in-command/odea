@@ -24,6 +24,7 @@ type UIQuotaAccountRow struct {
 	Suspended             bool
 	AutoPickState         string
 	Allowances            []domain.SubscriptionAllowance
+	Marks                 AccountMarks
 }
 
 // UIQuotaWindowRow holds a current quota reading row for /api/v3/ui/quotas.

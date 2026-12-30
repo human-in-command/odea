@@ -20,6 +20,9 @@ type (
 	handoffOriginReader interface {
 		ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error)
 	}
+	handoffLastNoteReader interface {
+		ResolveHandoffLastKnownNote(ctx context.Context, sessionID int64) (string, time.Time, error)
+	}
 	handoffTeamReader interface {
 		TakesPartInTeamThread(ctx context.Context, sessionID int64) (bool, error)
 	}
@@ -29,6 +32,7 @@ type (
 type HandoffSources struct {
 	Inventory  handoffInventoryReader
 	Origin     handoffOriginReader
+	LastNote   handoffLastNoteReader
 	Team       handoffTeamReader
 	Presence   ports.PresenceStore
 	Logger     *slog.Logger
@@ -45,12 +49,14 @@ type HandoffPredecessor struct {
 }
 
 type HandoffContext struct {
-	OriginalRole  string
-	OriginalBrief string
-	threads       []domain.HandoffThreadInventory
-	launched      []domain.HandoffLaunchedSession
-	unread        domain.HandoffUnread
-	teamNotice    bool
+	OriginalRole    string
+	OriginalBrief   string
+	LastKnownNote   string
+	LastKnownNoteAt time.Time
+	threads         []domain.HandoffThreadInventory
+	launched        []domain.HandoffLaunchedSession
+	unread          domain.HandoffUnread
+	teamNotice      bool
 }
 
 // Load reads the context of a successor's brief. Call it outside any
@@ -91,6 +97,12 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 			}
 		}
 	}
+	if src.LastNote != nil {
+		note, at, err := src.LastNote.ResolveHandoffLastKnownNote(ctx, p.SessionID)
+		if !failed("last_handoff_note", err) {
+			c.LastKnownNote, c.LastKnownNoteAt = note, at
+		}
+	}
 	if src.Team != nil {
 		inTeam, err := src.Team.TakesPartInTeamThread(ctx, p.SessionID)
 		// Unknown counts as in a team: the warning costs less than its absence.
@@ -104,6 +116,10 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 func (c HandoffContext) Instruction(in domain.HandoffInstructionInput) string {
 	in.OriginalRole, in.OriginalBrief = c.OriginalRole, c.OriginalBrief
 	in.Threads, in.Launched, in.Unread = c.threads, c.launched, c.unread
+	in.LastKnownNote = c.LastKnownNote
+	if at := c.LastKnownNoteAt; !at.IsZero() {
+		in.LastKnownNoteAt = &at
+	}
 	brief := domain.BuildSuccessorInstruction(in)
 	if c.teamNotice {
 		brief = domain.TeamSessionNotice + "\n\n" + brief

@@ -333,10 +333,6 @@ func (s *Service) manualHandoffNoNoteCause(ctx context.Context, sessionID int64,
 	return state.ManualHandoffNoNoteCause(now), nil
 }
 
-func emergencyHandoffNote(cause domain.UnavailableCause) string {
-	return fmt.Sprintf("Odea emergency relaunch: the predecessor was unavailable (%s) and could not deposit a handoff note.", cause.Label())
-}
-
 func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor, c requestHandoffCreation) (domain.Handoff, *domain.Action, []domain.HandoffTransferredThread, bool, error) {
 	var created domain.Handoff
 	var launchAction *domain.Action
@@ -404,7 +400,7 @@ func (s *Service) createRequestedHandoff(ctx context.Context, actor domain.Actor
 			return nil
 		}
 		if c.emergencyCause != "" {
-			note := emergencyHandoffNote(c.emergencyCause)
+			note := domain.EmergencyHandoffNote(c.emergencyCause)
 			instruction := buildEmergencySuccessorInstruction(c.loaded, c.sess, c.handle, c.prep.Choice, c.emergencyCause, false)
 			updated, act, lines, err := s.launchRequestedHandoffNote(txCtx, actor, c, h, note, instruction)
 			if err != nil {

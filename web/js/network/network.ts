@@ -14,6 +14,7 @@ import { recentMin, relayedText } from './network-facts.ts';
 import { humLabel } from './network-names.ts';
 import { clearReturnVeil, noteRead, resumeScene, sceneHidden } from './network-bundle.ts';
 import { beginNetworkOpen, leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
+import { consumeNetworkTabReturn, enterNetworkRedraw, leaveNetworkRedraw, noteNetworkTabReturn } from './network-redraw-telemetry.ts';
 import { hoverHighlight, onNodeHover } from './network-pointer.ts';
 import { keepHead } from './network-city-heads.ts';
 import { oneProposeForOne } from './network-one-to-one.ts';
@@ -225,8 +226,7 @@ document.addEventListener('visibilitychange', () => {
   setTimeout(() => {
     if (takeNetworkCatchUp(hiddenState, {
       isBackground: networkBackground(), networkActive: current === 'reseau', visibleAtMs,
-    })) loadNetwork();
-    else clearReturnVeil('no_refresh');
+    })) { noteNetworkTabReturn(); loadNetwork(); } else clearReturnVeil('no_refresh');
   }, 0);
 });
 
@@ -308,8 +308,9 @@ export function renderNetwork() {
     renderMonitor(w, monitorCtx);
   }
   $('#ov-grid').classList.toggle('phone-scene', !sceneHidden());
-  if (sceneHidden()) { leaveNetworkOpen(); clearReturnVeil('blocked'); }
-  if (!sceneHidden()) updateGraph(ov);
+  if (current === 'reseau' && !document.hidden) enterNetworkRedraw();
+  if (sceneHidden()) { leaveNetworkOpen(); leaveNetworkRedraw(); clearReturnVeil('blocked'); }
+  if (!sceneHidden()) { try { updateGraph(ov); } finally { consumeNetworkTabReturn(); } }
   if (!$('#ov-drawer').hidden) loadSessionsPane(notePulseClock);
 }
 

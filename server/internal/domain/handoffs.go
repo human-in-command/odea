@@ -12,6 +12,26 @@ import (
 
 const ExpiredHandoffRescueNote = "Odea emergency relaunch: the predecessor did not deposit a handoff note before the deadline."
 
+func EmergencyHandoffNote(cause UnavailableCause) string {
+	return fmt.Sprintf("Odea emergency relaunch: the predecessor was unavailable (%s) and could not deposit a handoff note.", cause.Label())
+}
+
+func IsPredecessorHandoffNote(note string) bool {
+	note = strings.TrimSpace(note)
+	if note == "" || note == ExpiredHandoffRescueNote {
+		return false
+	}
+	for _, cause := range []UnavailableCause{
+		"", UnavailableCauseExhausted, UnavailableCauseSuspended, UnavailableCauseLaunchFailures,
+		UnavailableCauseNoteExpired, UnavailableCauseTurnCut,
+	} {
+		if note == EmergencyHandoffNote(cause) {
+			return false
+		}
+	}
+	return true
+}
+
 func CheckSessionHandoffCreation(sessionID int64, existingState HandoffState) *Refusal {
 	switch existingState {
 	case HandoffStateDone:

@@ -2,6 +2,7 @@
 import { bundle3d, clearReturnVeil, revealReturnVeil, webglOk, whenBundle3d } from './network-bundle.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
 import { leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
+import { withRedrawCause } from './network-redraw-telemetry.ts';
 import { current } from '../shell/state.ts';
 import { replayCut } from './network-timeline.ts';
 import { redress } from './network-viz.ts';
@@ -55,7 +56,7 @@ addEventListener('odea:activite', () => {
     const nextSig = currentG5ActivitySig();
     if (nextSig !== lastG5ActivitySig) {
       lastG5ActivitySig = nextSig;
-      setG5();
+      withRedrawCause('activity_change', () => setG5());
     }
   }
   if (!g.labels || !g.sessionsEtiquetees) return;
@@ -118,10 +119,11 @@ export function updateGraph(rawOv: NetworkOverview) {
   }
   if (rendered().g5) {
     lastG5ActivitySig = currentG5ActivitySig();
-    setG5();
+    if (applyReset || contextChanged) withRedrawCause('filter_or_period', () => setG5());
+    else setG5();
   }
   redress(); // Redress in place instead of G.refresh() to avoid frame-wide opacity flicker.
-  if (contextChanged && !g.dragging && g.nodes.size) frameView(true, 400);
+  if (contextChanged && !g.dragging && g.nodes.size) withRedrawCause('filter_or_period', () => frameView(true, 400));
   else if (rendered().g5 && !g.framed && !g.dragging && g.nodes.size) {
     clearTimeout(g.fitT);
     frameView(false, 0);

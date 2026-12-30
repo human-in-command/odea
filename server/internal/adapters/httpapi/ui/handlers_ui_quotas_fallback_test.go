@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -32,7 +31,7 @@ func TestEnrichQuotaAccountsLegacyUsageFallback(t *testing.T) {
 		"sole API account":         {[]quotaAccount{account(2, api)}, []int64{0}},
 		"subscription and API key": {[]quotaAccount{account(1, subscription), account(2, api)}, []int64{0, 0}},
 	} {
-		got := (&Handler{}).assembleQuotaAccounts(context.Background(), 1, time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC),
+		got := (&Handler{}).assembleQuotaAccounts(time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC),
 			tc.accounts, nil, nil, legacy, nil, nil)
 		for i, want := range tc.want {
 			u7, u24 := got[i].Usage7d, got[i].Usage24h

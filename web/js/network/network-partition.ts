@@ -6,6 +6,8 @@ import { currentContextFilter } from '../core/context-filter.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { current } from '../shell/state.ts';
 import { getSceneCtx } from './network-graph.ts';
+import { activeRedrawCause, recordNetworkRedraw, redrawNowMs } from './network-redraw-telemetry.ts';
+import type { NetworkRedrawCause } from './network-redraw-telemetry-pure.ts';
 import { agentColor, forgetPalette } from './network-palette.ts';
 import { frameOf, lineAt, timeAt, xOf } from './network-partition-pure.ts';
 import { BRIDGES_DRAWN, paintArches, paintLineages, paintRivers, svg } from './network-partition-paint.ts';
@@ -42,6 +44,7 @@ let shownWindow: UiOverviewWindow | null | undefined = null;
 let parts: Parts | null = null;
 let drawn: Drawn | null = null;
 let drawAsked = false;
+let pendingDrawCause: NetworkRedrawCause | null = null;
 
 const reader = createTemporalReader({ get: (path) => api('GET', path), clock: now, onChange: askDraw });
 
@@ -106,6 +109,7 @@ export function showPartition(window_: UiOverviewWindow | null | undefined) {
     wrap.classList.add('rendered-partition');
   }
   shownWindow = window_;
+  pendingDrawCause = pendingDrawCause ?? activeRedrawCause('live_overview');
   refresh();
 }
 
@@ -127,6 +131,7 @@ function chooseWindow(n: number) {
   if (n === hours) return;
   hours = n;
   pinnedMs = null;
+  pendingDrawCause = 'filter_or_period';
   try { localStorage.setItem(WINDOW_STORE, String(n)); } catch {}
   refresh();
 }
@@ -135,6 +140,7 @@ function chooseProject(key: string | null) {
   if (key === project) return;
   project = key;
   pinnedMs = null;
+  pendingDrawCause = 'filter_or_period';
   if (parts) parts.scroll.scrollTop = 0;
   askDraw();
 }
@@ -151,6 +157,7 @@ function askDraw() {
 function draw(p: Parts) {
   const width = p.scroll.clientWidth, room = p.scroll.clientHeight;
   if (!width || !room) return;
+  const t0 = redrawNowMs();
   const { facts, subjects, state } = reader.facts(hours, shownWindow);
   const axis = axisOf(hours, now()), score = scoreOf(facts, axis), frame = frameOf(width);
   if (project !== null && !score.projects.some((x) => x.key === project)) project = null;
@@ -174,6 +181,16 @@ function draw(p: Parts) {
   drawControls(p, score, state);
   drawFoot(p, score, focus, still);
   showInstant(pinnedMs, null);
+  const drawCause = pendingDrawCause ?? undefined;
+  pendingDrawCause = null;
+  recordNetworkRedraw({
+    step: 'scene_reinit',
+    cause: drawCause,
+    view: 'partition',
+    moved: 0,
+    nodes: drawn.lanes.length + drawn.rows.length,
+    durationMs: redrawNowMs() - t0,
+  });
 }
 
 function drawNames(p: Parts, d: Drawn) {

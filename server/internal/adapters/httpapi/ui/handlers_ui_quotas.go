@@ -30,6 +30,7 @@ type quotaAccount struct {
 	provider            string
 	billingTierOverride domain.BillingTier
 	allowances          []domain.SubscriptionAllowance
+	marks               accountMarks
 }
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
@@ -94,6 +95,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			provider:            s.Provider,
 			billingTierOverride: s.BillingTierOverride,
 			allowances:          s.Allowances,
+			marks:               s.Marks,
 		})
 	}
 	return accounts, nil
@@ -272,13 +274,12 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 
 // assembleQuotaAccounts fills windows, readability, marks and usage of each
 // account entry, in the original account order.
-func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now time.Time,
+func (h *Handler) assembleQuotaAccounts(now time.Time,
 	accountsIn []quotaAccount,
 	dedupByAcc map[int64]map[string]quotaDedupEntry, dedupOrder map[int64][]string,
 	usageSummary httpx.OwnerAccountUsageSummary, slots []domain.InstallationAccount, active map[int64]int,
 ) []quotaAccountItem {
 	installations := []domain.Installation{{Accounts: slots}}
-	accountMarksMap, _ := h.LoadAccountMarks(ctx, userID)
 	accounts := make([]quotaAccountItem, 0, len(accountsIn))
 	providerKey := func(provider string) string { return strings.ToLower(strings.TrimSpace(provider)) }
 	providerAccounts := make(map[string]int, len(accountsIn))
@@ -326,9 +327,8 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		}, domainWins, installations, now)
 		entry.Allowances = quotaAllowanceItems(resolved, acc.capsRaw, now)
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
-		marks := accountMarksMap[id]
-		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
-		entry.Supervised = marks.Supervised
+		entry.ZDR = domain.ZDRMark(acc.marks.ZDR.Wire())
+		entry.Supervised = acc.marks.Supervised
 		fallbackProvider := ""
 		if domain.TakesProviderUsageFallback(domain.ToolAccount{Type: string(entry.Type)}, providerAccounts[providerKey(acc.provider)]) {
 			fallbackProvider = providerKey(acc.provider)
@@ -380,7 +380,7 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 	if includeUsage && usageSummary.Unreadable {
 		unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
 	}
-	accounts := h.assembleQuotaAccounts(ctx, userID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
+	accounts := h.assembleQuotaAccounts(now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
 	return accounts, unread, nil
 }
 

@@ -17,6 +17,7 @@ import { hideTip, placeTip } from './network-tips.ts';
 import { installForces } from './network-force-fields.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
 import { reportWebglContext } from './network-open-telemetry.ts';
+import { recordNetworkRedraw, redrawNowMs, withRedrawCause } from './network-redraw-telemetry.ts';
 import { releaseArrival, verifyNew } from './network-arrival.ts';
 import { renderedName } from './network-renders.ts';
 import { startSceneLoop } from './network-loop.ts';
@@ -190,9 +191,17 @@ function disposeScene(): void {
 }
 
 function rebuildScene(): void {
+  const t0 = redrawNowMs();
   disposeScene();
   graph.redim = true;
-  drawAgain();
+  withRedrawCause('webgl_recovery', () => drawAgain());
+  recordNetworkRedraw({
+    step: 'scene_reinit',
+    cause: 'webgl_recovery',
+    moved: 0,
+    nodes: graph.nodes.size,
+    durationMs: redrawNowMs() - t0,
+  });
 }
 
 function installThemeFollow(): void {

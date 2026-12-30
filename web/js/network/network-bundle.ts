@@ -3,6 +3,7 @@ import { current } from '../shell/state.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { rendered } from './network-renders.ts';
 import { beginNetworkOpen, leaveNetworkOpen } from './network-open-telemetry.ts';
+import { enterNetworkRedraw, leaveNetworkRedraw } from './network-redraw-telemetry.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
 import { createReturnVeil } from './network-hidden-pure.ts';
 import type { ReturnVeilState } from './network-hidden-pure.ts';
@@ -135,6 +136,7 @@ export function noteRead() {
 }
 
 export function resumeScene() {
+  if (current === 'reseau' && !document.hidden) enterNetworkRedraw();
   if (rendered().partition) { pauseScene(); return; }
   if (current !== 'reseau' || document.hidden) {
     restScene();
@@ -151,6 +153,7 @@ export function resumeScene() {
 }
 
 export function pauseScene() {
+  if (current !== 'reseau') leaveNetworkRedraw();
   if (current !== 'reseau' || rendered().partition) leaveNetworkOpen();
   restScene();
 }

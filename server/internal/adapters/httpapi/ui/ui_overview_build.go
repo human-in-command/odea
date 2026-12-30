@@ -146,6 +146,14 @@ func newOverviewReadCache() *overviewReadCache {
 	}
 }
 
+func (c *overviewReadCache) seedTeamTags(teamID int64, tags []string) {
+	if c == nil || teamID <= 0 || tags == nil {
+		return
+	}
+	c.teamTagsLoaded[teamID] = true
+	c.teamTags[teamID] = tags
+}
+
 func (c *overviewReadCache) loadTeamTags(ctx context.Context, h *Handler, teamIDs []int64) (map[int64][]string, error) {
 	if len(teamIDs) == 0 {
 		return c.teamTags, nil

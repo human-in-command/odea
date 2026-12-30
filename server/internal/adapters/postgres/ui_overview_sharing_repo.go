@@ -17,7 +17,7 @@ func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, n
 		       m.owner_user_id, COALESCE(NULLIF(u.display_name, ''), u.login),
 		       av.team_id, tm.name, org.id, org.name,
 		       av.direction, av.expires_at,
-		       av.liaison_session_id, s.code, COALESCE(s.role, ''), s.ended_at
+		       av.liaison_session_id, s.code, COALESCE(s.role, ''), s.ended_at, tm.context_tags
 		FROM availabilities av
 		JOIN agents a ON a.id = av.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -53,7 +53,7 @@ func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, n
 			&row.OwnerUserID, &row.OwnerDisplayName,
 			&row.TeamID, &row.TeamName, &row.OrgID, &row.OrgName,
 			&row.Direction, &row.ExpiresAt,
-			&row.LiaisonSessionID, &row.LiaisonCode, &row.LiaisonRole, &row.LiaisonEndedAt,
+			&row.LiaisonSessionID, &row.LiaisonCode, &row.LiaisonRole, &row.LiaisonEndedAt, &row.TeamContextTags,
 		); err != nil {
 			continue
 		}
@@ -65,7 +65,7 @@ func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, n
 // ListOverviewUserTeams returns non-guest team memberships of userID.
 func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT tm.id, tm.name, tm.is_default, org.id, org.name
+		SELECT tm.id, tm.name, tm.is_default, org.id, org.name, tm.context_tags
 		FROM teams tm
 		JOIN organizations org ON org.id = tm.organization_id
 		JOIN team_members tmem ON tmem.team_id = tm.id AND tmem.user_id = $1
@@ -81,7 +81,7 @@ func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]uip
 	var out []uiports.UIOverviewUserTeamRow
 	for rows.Next() {
 		var row uiports.UIOverviewUserTeamRow
-		if rows.Scan(&row.ID, &row.Name, &row.IsDefault, &row.OrgID, &row.OrgName) == nil {
+		if rows.Scan(&row.ID, &row.Name, &row.IsDefault, &row.OrgID, &row.OrgName, &row.TeamContextTags) == nil {
 			out = append(out, row)
 		}
 	}

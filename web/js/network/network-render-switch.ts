@@ -9,6 +9,7 @@ import { backToNow, setCityTexts } from './network-timeline.ts';
 import { closePartition } from './network-partition.ts';
 import { hideTip } from './network-tips.ts';
 import { syncEditorialPbr } from './network-metal.ts';
+import { withRedrawCause } from './network-redraw-telemetry.ts';
 
 import type { SceneNode } from './network-facts.ts';
 import type { SceneGraph, Three3d } from './network-style-3d.ts';
@@ -64,13 +65,14 @@ export function applyRendered(name: string, reread?: () => void, { keep = true }
     .linkCurvature(0);
   view.G.refresh();
   if (view.G.d3ReheatSimulation) view.G.d3ReheatSimulation();
-  view.ilesSig = null; setG5();
+  view.ilesSig = null;
+  withRedrawCause('filter_or_period', () => setG5());
   const R = rendered(), now = performance.now();
   for (const v of graph.aviz.values()) {
     if (v.n && v.n.sess) R.peindreSession(v, sessionSceneState(v.n), now);
     setColumn(v);
   }
-  if (round !== !!rendered().circuit) frameLayout(400);
+  if (round !== !!rendered().circuit) withRedrawCause('filter_or_period', () => frameLayout(400));
   resumeScene();
   if (flat) void getSceneCtx().loadNetwork();
 }
