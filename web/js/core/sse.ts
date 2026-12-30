@@ -7,6 +7,7 @@ import { accountKeyOfUser, createSharedSseClient } from './sse-shared-pure.ts';
 import type { SseAccountUser, SseBroadcastChannelLike, SseLockManagerLike } from './sse-shared-pure.ts';
 import { appEl, showLock } from '../shell/state.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { COLOR_EVENT } from '../projects/project-catalog.ts';
 
 function createTabId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -33,7 +34,12 @@ const client = createSharedSseClient({
     : undefined,
   setSseConnected,
   // Stream-originated signals may be rate-limited by views (unlike user actions).
-  dispatchChange: (scope: SseScope) => signal({ ...scope, stream: true }),
+  dispatchChange: (scope: SseScope) => {
+    if (scope.projectColor) {
+      window.dispatchEvent(new CustomEvent(COLOR_EVENT, { detail: { ...scope.projectColor, color: null } }));
+    }
+    signal({ ...scope, stream: true });
+  },
   dispatchValues: (sessions: PushedSession[]) => window.dispatchEvent(
     new CustomEvent('odea:values', { detail: sessions })),
   onRemoteSignOut: () => {

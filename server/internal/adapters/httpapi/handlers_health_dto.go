@@ -283,7 +283,7 @@ func (rt *Router) registerRoutes() {
 		ListGuestMessageMeta:       rt.listGuestMessageMeta,
 		LoadDeckReaders:            rt.loadDeckReaders,
 	})
-	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger)
+	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger, rt.deps.EventBus)
 	rt.registerUIRoutes()
 	rt.registerObjectActionRoutes()
 	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)

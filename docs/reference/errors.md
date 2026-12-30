@@ -124,6 +124,7 @@ Source: `shared/apiv3/refusals.go`.
 | `identifier_required` | `CodeIdentifierRequired` |
 | `identifier_taken` | `CodeIdentifierTaken` |
 | `display_name_taken` | `CodeDisplayNameTaken` |
+| `not_launch_project` | `CodeNotLaunchProject` |
 | `name_taken` | `CodeNameTaken` |
 | `name_taken_on_machine` | `CodeNameTakenOnMachine` |
 | `role_taken` | `CodeRoleTaken` |

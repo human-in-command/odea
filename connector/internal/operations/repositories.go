@@ -30,6 +30,11 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 				"odea projects edit <display_name|id> --name <new name>")
 		}
 	}
+	if a.Has("color") {
+		if o := strings.ToLower(op); o != "edit" && o != "corriger" {
+			return Output{}, usage("--color is only used with edit", colorUsage)
+		}
+	}
 	switch strings.ToLower(op) {
 	case "", "list", "liste":
 		return g.reposList(target, a.String("status"))
@@ -49,6 +54,9 @@ func (g *Operations) projects(a A, text *string) (Output, error) {
 		if target == "" {
 			return Output{}, usage("project name or id is missing",
 				"odea projects edit <display_name|id> --title ... --mission ... --reason ...")
+		}
+		if a.Has("color") {
+			return g.reposColor(target, a, text)
 		}
 		return g.reposEdit(target, a, text)
 	case "check", "essayer":

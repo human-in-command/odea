@@ -35,6 +35,7 @@ type Stores struct {
 	Views             projectports.Views
 	ViewLookups       projectports.ViewLookups
 	AutoAnswers       projectports.ProjectAutoAnswers
+	Colors            projectports.ProjectColors
 }
 
 type Service struct {

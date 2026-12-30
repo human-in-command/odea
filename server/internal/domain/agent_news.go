@@ -62,6 +62,7 @@ var agentNews = []AgentNews{
 	{41, "odea recall now copies the open requests waiting for you, whole (one too long is named, with its odea show-request <id>); odea message <id> reads one message in full (newer connector)."},
 	{42, "odea accept-tool <tool> [--machine <machine>] accepts a detected free or local tool when the owner granted your agent an active accept_free_tool delegation for that machine (newer connector)."},
 	{43, "odea steps <thread> shows and replaces a thread's steps (newer connector): one step per line on standard input replaces the list, --done <n> marks step n done, --current <n> marks it in progress; steps are numbered 1..N as shown."},
+	{44, "odea projects edit <project> --color <name> (newer connector): when a person asks, change the color of the project you were launched in. No other project; odea help projects lists the names."},
 }
 
 func AgentNewsCatalog() []AgentNews {

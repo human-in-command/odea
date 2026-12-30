@@ -63,6 +63,7 @@ const (
 	LiveTypeSecretConsumed              LiveEventType = "secret.consumed"
 	LiveTypeSecretDestroyed             LiveEventType = "secret.destroyed"
 	LiveTypeRepositoryApprovalRequested LiveEventType = "repository.approval_requested"
+	LiveTypeProjectColorChanged         LiveEventType = "project.color_changed"
 )
 
 type LiveEvent interface{ LiveEventType() LiveEventType }
@@ -126,6 +127,7 @@ type LiveEvents struct {
 	SecretConsumed              LiveSecretConsumed              `json:"secret.consumed"`
 	SecretDestroyed             LiveSecretDestroyed             `json:"secret.destroyed"`
 	RepositoryApprovalRequested LiveRepositoryApprovalRequested `json:"repository.approval_requested"`
+	ProjectColorChanged         LiveProjectColorChanged         `json:"project.color_changed"`
 }
 
 func (LiveMessageCreated) LiveEventType() LiveEventType { return LiveTypeMessageCreated }
@@ -243,3 +245,5 @@ func (LiveSecretDestroyed) LiveEventType() LiveEventType { return LiveTypeSecret
 func (LiveRepositoryApprovalRequested) LiveEventType() LiveEventType {
 	return LiveTypeRepositoryApprovalRequested
 }
+
+func (LiveProjectColorChanged) LiveEventType() LiveEventType { return LiveTypeProjectColorChanged }

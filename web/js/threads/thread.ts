@@ -1,5 +1,5 @@
 
-import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText,
+import { $, $$, afterAction, api, clear, clearTints, errorBox, h, ifText, repaintSessionTints,
   navigate } from '../core/core.ts';
 import { createRereadGate, mergeScopes } from '../core/change-pure.ts';
 import { createRaceTokens, errorStatus } from '../core/core-pure.ts';
@@ -7,6 +7,7 @@ import { unreadSentence } from '../core/unread-pure.ts';
 import { applyThreadValues, concerns } from '../core/session-values-pure.ts';
 import { anchorFromHash, oldestThreadMessageId, sameThreadAnchorAction } from '../core/anchor-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { COLOR_EVENT } from '../projects/project-catalog.ts';
 import { clearMsgsById, expandEventMid, loadMessages, msgsById, recordParticipation, renderMermaid } from '../messages/messages.ts';
 import { atBottom, newOnesLabel } from './one-to-one-thread-pure.ts';
 import { peopleCard, readListening, updateParticipantGauge } from '../participants/participants.ts';
@@ -394,6 +395,15 @@ addEventListener('odea:values', (ev) => {
   const codes = codesSessions(msgsById.values());
   card.dataset.sig = threadParticipantsSig(f.thread, codes);
   card.dataset.layoutSig = threadParticipantsLayoutSig(f.thread, codes);
+});
+
+addEventListener(COLOR_EVENT, async () => {
+  const f = trackingThread;
+  if (!f) return;
+  const t: ThreadDetail|null = await api('GET', `/api/v3/threads/${f.id}`).catch(() => null);
+  if (!t || trackingThread !== f) return;
+  clearTints(((t.tints as unknown) as Parameters<typeof clearTints>[0]));
+  repaintSessionTints();
 });
 
 addEventListener('odea:masques', (ev) => {

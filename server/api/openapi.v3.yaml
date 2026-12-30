@@ -3193,6 +3193,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/projects/{repo_id}/color:
+    put:
+      operationId: put_projects_repo_id_color
+      summary: Set the color of the project the calling session was launched in
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: repo_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Repo Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectColorIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ProjectColorChanged'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/projects/{repo_id}/dispute:
     post:
       operationId: post_projects_repo_id_dispute
@@ -22588,6 +22623,37 @@ components:
       required:
         - body
       title: DeckRemarkUiBody
+    ProjectColorIn:
+      properties:
+        color:
+          type: string
+          enum:
+            - blue
+            - blush
+            - coral
+            - cornflower
+            - cyan
+            - green
+            - indigo
+            - lavender
+            - lilac
+            - lime
+            - magenta
+            - mint
+            - ocean
+            - orchid
+            - pink
+            - purple
+            - raspberry
+            - red
+            - sky
+            - teal
+          title: Color
+      additionalProperties: false
+      type: object
+      required:
+        - color
+      title: ProjectColorIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -30152,6 +30218,50 @@ components:
         recent_threads:
           type: integer
         score:
+          type: integer
+    Apiv3ProjectColorChanged:
+      type: object
+      required:
+        - also_worn_by
+        - color
+        - display_name
+        - project_id
+        - slot
+      properties:
+        also_worn_by:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        color:
+          type: string
+          enum:
+            - blue
+            - blush
+            - coral
+            - cornflower
+            - cyan
+            - green
+            - indigo
+            - lavender
+            - lilac
+            - lime
+            - magenta
+            - mint
+            - ocean
+            - orchid
+            - pink
+            - purple
+            - raspberry
+            - red
+            - sky
+            - teal
+        display_name:
+          type: string
+        project_id:
+          type: integer
+        slot:
           type: integer
     Apiv3ProjectListResponse:
       type: object

@@ -72,7 +72,7 @@ export const TEXTS: Record<string, string> = {
   'repos.badge_stale': 'stale',
   'repos.tab_sheet': 'Sheet',
   'repos.color_change': 'Change color',
-  'repos.color_swatch': 'Color {n}',
+  'repos.color_swatch': 'Color {name}',
   'repos.btn_edit': 'Edit',
   'repos.btn_verify': 'Verify',
   'repos.btn_archive': 'Archive',

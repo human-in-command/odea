@@ -4,6 +4,8 @@ export const SLOT_COLORS = ['#78a6fd', '#b88dfe', '#ff6ea7', '#189d0a', '#09bae1
 export const SLOT_COLORS_LIGHT = ['#064cce', '#702abc', '#a40b5a', '#065001', '#05657b', '#0268b4', '#0f6f05',
   '#023d87', '#3d229a', '#950891', '#ad010a', '#034d3e', '#027357', '#9c30c0', '#cb0240', '#034763',
   '#5c0e88', '#6f0067', '#79033e', '#7e0407'];
+export const SLOT_NAMES = ['cornflower', 'lavender', 'pink', 'green', 'cyan', 'sky', 'lime', 'blue', 'indigo', 'orchid',
+  'coral', 'teal', 'mint', 'lilac', 'blush', 'ocean', 'purple', 'magenta', 'raspberry', 'red'] as const;
 export const SLOT_DISPLAY_ORDER = [6, 3, 12, 11, 4, 15, 5, 7, 0, 8, 1, 16, 13, 9, 17, 2, 18, 14, 10, 19];
 export const DARK_BACKGROUNDS = ['#05070f', '#0a1024', '#111a38'];
 export const LIGHT_BACKGROUNDS = ['#f4f5fb', '#ffffff', '#eef0f9'];

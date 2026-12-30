@@ -106,6 +106,7 @@ const (
 	CodeIdentifierRequired       RefusalCode = "identifier_required"
 	CodeIdentifierTaken          RefusalCode = "identifier_taken"
 	CodeDisplayNameTaken         RefusalCode = "display_name_taken"
+	CodeNotLaunchProject         RefusalCode = "not_launch_project"
 	CodeNameTaken                RefusalCode = "name_taken"
 	CodeNameTakenOnMachine       RefusalCode = "name_taken_on_machine"
 	CodeRoleTaken                RefusalCode = "role_taken"

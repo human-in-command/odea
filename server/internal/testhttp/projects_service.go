@@ -27,5 +27,6 @@ func NewTestProjectsService(tx ports.TxManager, repo *postgres.ProjectsRepo, clk
 		SpaceMutations:    repo,
 		Views:             repo,
 		ViewLookups:       repo,
+		Colors:            repo,
 	}, clk)
 }

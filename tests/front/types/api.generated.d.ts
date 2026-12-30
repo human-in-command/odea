@@ -2813,6 +2813,18 @@ export interface Apiv3ProjectActivity {
   last_activity_at: string | null;
 }
 
+/** Go: odea/shared/apiv3.ProjectColorChanged */
+export interface Apiv3ProjectColorChanged {
+  project_id: number;
+  display_name: string;
+  color: Apiv3ProjectColorName;
+  slot: number;
+  also_worn_by: string[] | null;
+}
+
+/** Go: odea/shared/apiv3.ProjectColorName */
+export type Apiv3ProjectColorName = 'blue' | 'blush' | 'coral' | 'cornflower' | 'cyan' | 'green' | 'indigo' | 'lavender' | 'lilac' | 'lime' | 'magenta' | 'mint' | 'ocean' | 'orchid' | 'pink' | 'purple' | 'raspberry' | 'red' | 'sky' | 'teal';
+
 /** Go: odea/shared/apiv3.ProjectListResponse */
 export interface Apiv3ProjectListResponse {
   items: Apiv3ProjectView[] | null;
@@ -6869,6 +6881,7 @@ export interface DomainLiveEvents {
   'secret.consumed': DomainLiveSecretConsumed;
   'secret.destroyed': DomainLiveSecretDestroyed;
   'repository.approval_requested': DomainLiveRepositoryApprovalRequested;
+  'project.color_changed': DomainLiveProjectColorChanged;
 }
 
 /** Go: odea/server/internal/domain.LiveGatewayExpired */
@@ -7008,6 +7021,12 @@ export interface DomainLivePermissionRequested {
 /** Go: odea/server/internal/domain.LivePermissionWaitChanged */
 export interface DomainLivePermissionWaitChanged {
   session_id: number;
+}
+
+/** Go: odea/server/internal/domain.LiveProjectColorChanged */
+export interface DomainLiveProjectColorChanged {
+  repo: string;
+  slot: number;
 }
 
 /** Go: odea/server/internal/domain.LiveReactionChanged */
@@ -12064,6 +12083,7 @@ export interface Routes {
   'PUT /api/v3/connector/tool-accounts': Apiv3PutToolAccountsResponse;
   'PUT /api/v3/connector/tool-connections': OrchestrationPutToolConnectionsResponseJSON;
   'PUT /api/v3/me/display': Apiv3DisplayPreferenceResponse;
+  'PUT /api/v3/projects/{repo_id}/color': Apiv3ProjectColorChanged;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}': Apiv3ProjectView;
   'PUT /api/v3/projects/{repo_id}/presences/{machine}/measured': Apiv3ProjectView;
   'PUT /api/v3/projects/{repo_id}/sheet': Apiv3ProjectView;

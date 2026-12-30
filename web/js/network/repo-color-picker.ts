@@ -1,17 +1,18 @@
 import { api, h } from '../core/core.ts';
-import { SLOT_DISPLAY_ORDER } from '../core/tints-pure.ts';
+import { SLOT_DISPLAY_ORDER, SLOT_NAMES } from '../core/tints-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { COLOR_EVENT, projectPalette } from '../projects/project-catalog.ts';
 
 export function colorSwatches({ worn, label, onChoose }: {
   worn: number | null | undefined;
-  label: (n: number) => string;
+  label: (name: string) => string;
   onChoose: (slot: number, button: HTMLButtonElement) => void;
 }): HTMLButtonElement[] {
   const palette = projectPalette();
   const n = palette.slotCount;
   const current = worn == null || n === 0 ? -1 : ((worn % n) + n) % n;
   return SLOT_DISPLAY_ORDER.filter((i) => i < n).map((i) => {
-    const text = label(i + 1);
+    const text = label(tp(`net.color_name.${SLOT_NAMES[i]}`));
     const b = h('button', {
       class: 'repo-color',
       type: 'button',

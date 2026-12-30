@@ -9,6 +9,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	projectsapp "odea/server/internal/app/projects"
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -16,14 +17,16 @@ type handler struct {
 	svc    *projectsapp.Service
 	reads  *httpx.ReadModel
 	logger *slog.Logger
+	events ports.EventBus
 }
 
 // Register mounts the project directory, spaces, thread sheets, and published services routes on mux.
-func Register(mux *http.ServeMux, svc *projectsapp.Service, reads *httpx.ReadModel, logger *slog.Logger) {
+func Register(mux *http.ServeMux, svc *projectsapp.Service, reads *httpx.ReadModel, logger *slog.Logger, events ports.EventBus) {
 	h := &handler{
 		svc:    svc,
 		reads:  reads,
 		logger: logger,
+		events: events,
 	}
 	h.registerProjectRoutes(mux)
 }
@@ -40,6 +43,7 @@ func (h *handler) registerProjectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/projects/{repo_id}", h.handleGetProject)
 	mux.HandleFunc("GET /api/v3/projects/{repo_id}/{sub}", h.handleGetProjectSub)
 	mux.HandleFunc("PUT /api/v3/projects/{repo_id}/sheet", h.handleWriteSheet)
+	mux.HandleFunc("PUT /api/v3/projects/{repo_id}/color", h.handleSetProjectColor)
 	mux.HandleFunc("POST /api/v3/projects/{repo_id}/sheet/check", h.handleCheckSheet)
 	mux.HandleFunc("POST /api/v3/projects/{repo_id}/verify", h.handleVerifySheet)
 	mux.HandleFunc("POST /api/v3/projects/{repo_id}/dispute", h.handleDisputeSheet)

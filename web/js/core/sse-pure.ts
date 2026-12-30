@@ -15,6 +15,7 @@ export interface SseScope {
   families?: string[];
   only?: number[];
   messageIds?: number[];
+  projectColor?: LiveEvents['project.color_changed'];
 }
 
 export interface SseEventSourceLike {
@@ -122,6 +123,7 @@ export function parseChangeScope(rawData: string | undefined | null) {
   }
 
   const frame = parsed as Partial<LiveFrame>;
+  if (frame.type === 'project.color_changed' && frame.payload) return { ...BROAD_SCOPE, projectColor: frame.payload };
   const type = typeof frame.type === 'string' ? frame.type : '';
   const payload = frame.payload && typeof frame.payload === 'object' ? frame.payload : {};
   const rawId = 'thread_id' in payload ? payload.thread_id : null;

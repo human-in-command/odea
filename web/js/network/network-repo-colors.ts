@@ -49,7 +49,7 @@ export function chooseRepoColor(repo: string, cx: number, cy: number) {
   const session = [...graph.nodes.values()].find((n) => n.sess?.repo === repo)?.sess;
   const buttons = colorSwatches({
     worn: session?.color_slot,
-    label: (n) => tp('net.swatch_tip', { n }),
+    label: (name) => tp('net.swatch_tip', { name }),
     onChoose: (slot, b) => choose(repo, slot, b),
   });
   const el = h('div', { class: 'repo-colors', role: 'group', 'aria-label': tp('net.repo_color_aria', { repo }) }, ...buttons);

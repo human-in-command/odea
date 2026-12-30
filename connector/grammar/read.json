@@ -141,6 +141,15 @@
           "max": 200
         },
         {
+          "name": "color",
+          "flags": [
+            "--color"
+          ],
+          "type": "string",
+          "value": "name",
+          "help": "color of the project you were launched in (edit; alone), only when a person asked for it: cornflower, lavender, pink, green, cyan, sky, lime, blue, indigo, orchid, coral, teal, mint, lilac, blush, ocean, purple, magenta, raspberry, red"
+        },
+        {
           "name": "title",
           "former": "titre",
           "flags": [

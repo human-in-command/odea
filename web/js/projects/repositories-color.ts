@@ -19,7 +19,7 @@ export function projectColorPalette(repo: ColoredProject, onClose: () => void) {
   });
   const swatches = colorSwatches({
     worn: repo.color_slot,
-    label: (n) => tp('repos.color_swatch', { n }),
+    label: (name) => tp('repos.color_swatch', { name }),
     onChoose: async (slot, b) => {
       try {
         await saveRepoColor(repo.color_key, slot);

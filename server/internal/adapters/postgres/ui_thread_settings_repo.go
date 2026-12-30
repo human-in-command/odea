@@ -60,7 +60,11 @@ func (r *UIRepo) UnpinThread(ctx context.Context, userID, threadID int64) error 
 }
 
 func (r *UIRepo) SetRepoColorSlot(ctx context.Context, ownerUserID int64, repo string, slot int, setBy string, now time.Time) error {
-	_, err := r.q(ctx).Exec(ctx, `
+	return upsertRepoColorSlot(ctx, r.q(ctx), ownerUserID, repo, slot, setBy, now)
+}
+
+func upsertRepoColorSlot(ctx context.Context, q Querier, ownerUserID int64, repo string, slot int, setBy string, now time.Time) error {
+	_, err := q.Exec(ctx, `
 		INSERT INTO repo_colors (owner_user_id, repo, slot, color, set_by, set_at)
 		VALUES ($1, $2, $3, NULL, $4, $5)
 		ON CONFLICT (owner_user_id, repo) DO UPDATE
