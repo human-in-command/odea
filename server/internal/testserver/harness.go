@@ -264,6 +264,7 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 		Machines:        machRepo,
 		SessionsLookup:  sessRepo,
 		Gateways:        gwRepo,
+		AccountStates:   authRepo,
 	}, clk)
 	enrSvc := machinesapp.NewEnrollmentService(tx, authRepo, machinesapp.EnrollmentStores{
 		Machines:           machRepo,
@@ -368,6 +369,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Machines:        machRepo,
 		SessionsLookup:  sessRepo,
 		Gateways:        gwRepo,
+		AccountStates:   authRepo,
 	}, clk)
 	enrSvc := machinesapp.NewEnrollmentService(tx, authRepo, machinesapp.EnrollmentStores{
 		Machines:           machRepo,

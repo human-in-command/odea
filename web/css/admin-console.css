@@ -33,6 +33,8 @@
 .adm-who { min-width: 0; color: var(--text); overflow-wrap: anywhere; }
 .adm-facts { margin-left: auto; }
 .adm-when { flex: none; font-size: 11.5px; }
+.adm-own { font-size: 11.5px; }
+.adm-row .confirm, .adm-row .error-line { flex-basis: 100%; }
 .adm-faint { min-width: 0; }
 .adm-tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .adm-tab { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent; cursor: pointer;

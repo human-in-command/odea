@@ -900,6 +900,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/users/{user_id}/state:
+    put:
+      operationId: put_admin_users_user_id_state
+      summary: Suspend or reactivate an account (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountStateBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAdminAccountStateJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/write-refusals:
     get:
       operationId: get_admin_write_refusals
@@ -22933,6 +22967,22 @@ components:
       additionalProperties: false
       type: object
       title: AccountProfileBody
+    AccountStateBody:
+      properties:
+        state:
+          type: string
+          enum:
+            - active
+            - suspended
+          title: State
+        confirm:
+          type: boolean
+          title: Confirm
+      additionalProperties: false
+      type: object
+      required:
+        - state
+      title: AccountStateBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -37298,6 +37348,22 @@ components:
           type: string
         withdrawn_by:
           type: string
+    AuthAdminAccountStateJSON:
+      type: object
+      required:
+        - login
+        - state
+        - user_id
+      properties:
+        login:
+          type: string
+        state:
+          type: string
+          enum:
+            - active
+            - suspended
+        user_id:
+          type: integer
     AuthAdminConsoleEncryptionJSON:
       type: object
       required:

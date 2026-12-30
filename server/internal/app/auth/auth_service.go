@@ -104,6 +104,7 @@ type Stores struct {
 	Machines        authports.MachineTokenStore
 	SessionsLookup  authports.SessionLookup
 	Gateways        authports.GatewayLookup
+	AccountStates   authports.AccountStates
 }
 
 // Service resolves request actors and handles initial setup, UI login, passkeys, and admin telemetry.
