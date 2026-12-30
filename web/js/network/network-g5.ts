@@ -323,7 +323,6 @@ export function setG5() {
   graph.donneesNeuves = false;
 }
 
-// Reset elevation and manual-orbit state on explicit reframe.
 export function frameLayout(ms: number) {
   graph.elevationDue = true;
   graph.userMoved = false;
