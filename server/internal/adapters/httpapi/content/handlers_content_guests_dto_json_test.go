@@ -66,12 +66,10 @@ func TestGuestViewDocumentsCutOnTheWire(t *testing.T) {
 	}
 }
 
-// A system line says its event on the wire; a line that carries none, and a
-// message, omit the field.
 func TestGuestViewCarriesTheEventOfASystemLine(t *testing.T) {
-	v := guestViewFixture()
-	v.Messages[1].Event = domain.GuestThreadEventJoined
-	raw, err := json.Marshal(guestViewToJSON(v))
+	view := guestViewFixture()
+	view.Messages[1].Event = domain.GuestThreadEventJoined
+	raw, err := json.Marshal(guestViewToJSON(view))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,28 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// GuestThreadEvent is the closed event of a system line a guest reads. The page
-// writes the sentence from it; the line's content stays English for programs.
-type GuestThreadEvent string
-
-const (
-	GuestThreadEventJoined   GuestThreadEvent = "joined"
-	GuestThreadEventLeft     GuestThreadEvent = "left"
-	GuestThreadEventClosed   GuestThreadEvent = "closed"
-	GuestThreadEventReopened GuestThreadEvent = "reopened"
-)
-
-func AllGuestThreadEvents() []GuestThreadEvent {
-	return []GuestThreadEvent{
-		GuestThreadEventJoined,
-		GuestThreadEventLeft,
-		GuestThreadEventClosed,
-		GuestThreadEventReopened,
-	}
-}
-
-func (e GuestThreadEvent) Valid() bool { return inList(e, AllGuestThreadEvents()) }
-
 // What a guest reads in place of a system line: its English content.
 const (
 	GuestLineJoined   = "A participant joined the thread."
@@ -37,9 +15,6 @@ const (
 	GuestLineReopened = "Thread reopened."
 )
 
-// GuestLine is what a guest reads of a thread message: its content, and for a
-// system line the event its sentence is written from. An empty Event means the
-// content is read as it is.
 type GuestLine struct {
 	Content string
 	Event   GuestThreadEvent

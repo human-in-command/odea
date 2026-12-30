@@ -124,8 +124,6 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 	}
 }
 
-// wantEvents is the event each English sentence is written from. A line shown with
-// its own content, such as a guest's access, carries no event.
 var wantEvents = map[string]GuestThreadEvent{
 	GuestLineJoined:   GuestThreadEventJoined,
 	GuestLineLeft:     GuestThreadEventLeft,

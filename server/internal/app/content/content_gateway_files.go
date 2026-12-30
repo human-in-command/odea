@@ -14,39 +14,39 @@ import (
 var errGuestFileNotFound = domain.NotFound(apiv3.CodeNotFound, "Attachment not found in this thread.", "Verify the attachment ID.")
 
 func (s *Service) OpenGatewayAttachment(ctx context.Context, actor domain.Actor, attID int64) (domain.Attachment, io.ReadCloser, error) {
-	gw, err := s.requireGatewayActor(ctx, actor)
+	gateway, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
 		return domain.Attachment{}, nil, err
 	}
-	if err := requireGatewayPermission(gw, gw.CanRead(), "reading files"); err != nil {
+	if err := requireGatewayPermission(gateway, gateway.CanRead(), "reading files"); err != nil {
 		return domain.Attachment{}, nil, err
 	}
-	att, err := s.guestReadableAttachment(ctx, gw, attID)
+	att, err := s.guestReadableAttachment(ctx, gateway, attID)
 	if err != nil {
 		return domain.Attachment{}, nil, err
 	}
-	rc, err := s.OpenAttachmentObject(ctx, att)
+	reader, err := s.OpenAttachmentObject(ctx, att)
 	if err != nil {
 		return domain.Attachment{}, nil, err
 	}
-	_ = s.stores.GatewayRuntime.TouchGateway(ctx, gw.ID, s.clock.Now().UTC())
-	return att, rc, nil
+	_ = s.stores.GatewayRuntime.TouchGateway(ctx, gateway.ID, s.clock.Now().UTC())
+	return att, reader, nil
 }
 
-func (s *Service) guestReadableAttachment(ctx context.Context, gw domain.GatewayRecord, attID int64) (domain.Attachment, error) {
-	att, found, err := s.liveGatewayAttachment(ctx, gw, attID)
+func (s *Service) guestReadableAttachment(ctx context.Context, gateway domain.GatewayRecord, attID int64) (domain.Attachment, error) {
+	att, found, err := s.liveGatewayAttachment(ctx, gateway, attID)
 	if err != nil {
 		return domain.Attachment{}, err
 	}
 	if !found {
 		return domain.Attachment{}, errGuestFileNotFound
 	}
-	readable, err := s.stores.GatewayMessages.GatewayFileInReadableMessage(ctx, gw.ThreadID, attID, gw.SinceMessageID)
+	readable, err := s.stores.GatewayMessages.GatewayFileInReadableMessage(ctx, gateway.ThreadID, attID, gateway.SinceMessageID)
 	if err != nil {
 		return domain.Attachment{}, err
 	}
 	if !readable {
-		readable, err = s.guestDocumentHoldsFile(ctx, gw, attID)
+		readable, err = s.guestDocumentHoldsFile(ctx, gateway, attID)
 		if err != nil {
 			return domain.Attachment{}, err
 		}
@@ -57,8 +57,8 @@ func (s *Service) guestReadableAttachment(ctx context.Context, gw domain.Gateway
 	return att, nil
 }
 
-func (s *Service) liveGatewayAttachment(ctx context.Context, gw domain.GatewayRecord, attID int64) (domain.Attachment, bool, error) {
-	att, err := s.stores.Attachments.GetAttachment(ctx, gw.ThreadID, attID)
+func (s *Service) liveGatewayAttachment(ctx context.Context, gateway domain.GatewayRecord, attID int64) (domain.Attachment, bool, error) {
+	att, err := s.stores.Attachments.GetAttachment(ctx, gateway.ThreadID, attID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.Attachment{}, false, nil
 	}
@@ -71,13 +71,13 @@ func (s *Service) liveGatewayAttachment(ctx context.Context, gw domain.GatewayRe
 	return att, true, nil
 }
 
-func (s *Service) guestDocumentHoldsFile(ctx context.Context, gw domain.GatewayRecord, attID int64) (bool, error) {
-	deckIDs, err := s.stores.GatewayMessages.ListGatewayFileDeckIDs(ctx, gw.ThreadID, attID)
+func (s *Service) guestDocumentHoldsFile(ctx context.Context, gateway domain.GatewayRecord, attID int64) (bool, error) {
+	deckIDs, err := s.stores.GatewayMessages.ListGatewayFileDeckIDs(ctx, gateway.ThreadID, attID)
 	if err != nil {
 		return false, err
 	}
 	for _, deckID := range deckIDs {
-		deck, err := s.stores.Decks.GetDeck(ctx, gw.ThreadID, deckID, false)
+		deck, err := s.stores.Decks.GetDeck(ctx, gateway.ThreadID, deckID, false)
 		if errors.Is(err, domain.ErrNotFound) {
 			continue
 		}
@@ -91,7 +91,7 @@ func (s *Service) guestDocumentHoldsFile(ctx context.Context, gw domain.GatewayR
 		if deck.LegacyDocumentID != nil {
 			number = *deck.LegacyDocumentID
 		}
-		doc, err := s.guestDocumentByNumber(ctx, gw, number)
+		doc, err := s.guestDocumentByNumber(ctx, gateway, number)
 		if errors.Is(err, errGuestDocumentNotFound) {
 			continue
 		}
@@ -105,11 +105,11 @@ func (s *Service) guestDocumentHoldsFile(ctx context.Context, gw domain.GatewayR
 	return false, nil
 }
 
-func (s *Service) guestDocumentFiles(ctx context.Context, gw domain.GatewayRecord, doc domain.Document) ([]domain.Attachment, error) {
+func (s *Service) guestDocumentFiles(ctx context.Context, gateway domain.GatewayRecord, doc domain.Document) ([]domain.Attachment, error) {
 	if doc.DeckID == nil {
 		return nil, nil
 	}
-	deck, err := s.stores.Decks.GetDeck(ctx, gw.ThreadID, *doc.DeckID, false)
+	deck, err := s.stores.Decks.GetDeck(ctx, gateway.ThreadID, *doc.DeckID, false)
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil, nil
 	}
@@ -123,7 +123,7 @@ func (s *Service) guestDocumentFiles(ctx context.Context, gw domain.GatewayRecor
 			continue
 		}
 		listed[id] = true
-		att, found, err := s.liveGatewayAttachment(ctx, gw, id)
+		att, found, err := s.liveGatewayAttachment(ctx, gateway, id)
 		if err != nil {
 			return nil, err
 		}
@@ -140,7 +140,7 @@ func deckFileIDs(deck domain.Deck) []int64 {
 		if b.ArchivedAt != nil || b.AttachmentID == nil {
 			continue
 		}
-		if b.Type == "attachment" || b.Type == "file" {
+		if b.Type == string(domain.BlockTypeAttachment) || b.Type == "file" {
 			ids = append(ids, *b.AttachmentID)
 		}
 	}

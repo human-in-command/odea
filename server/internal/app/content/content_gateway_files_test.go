@@ -36,8 +36,8 @@ func (r *guestFilesRepo) GatewayFileInReadableMessage(_ context.Context, _, attI
 
 func (r *guestFilesRepo) ListGatewayFileDeckIDs(_ context.Context, _, attID int64) ([]int64, error) {
 	var ids []int64
-	for id, dk := range r.docs.decks {
-		for _, b := range dk.Blocks {
+	for id, deck := range r.docs.decks {
+		for _, b := range deck.Blocks {
 			if b.AttachmentID != nil && *b.AttachmentID == attID {
 				ids = append(ids, id)
 			}
@@ -51,12 +51,12 @@ func (r *guestFilesRepo) GetGatewayByID(context.Context, int64) (domain.GatewayR
 }
 
 func guestFileDeck(id, attID int64, edit func(*domain.Deck)) domain.Deck {
-	dk := guestTestDeck(id, "text")
-	dk.Blocks = append(dk.Blocks, domain.Block{ID: id*10 + 1, DeckID: id, Type: "attachment", AttachmentID: &attID, Version: 1})
+	deck := guestTestDeck(id, "text")
+	deck.Blocks = append(deck.Blocks, domain.Block{ID: id*10 + 1, DeckID: id, Type: "attachment", AttachmentID: &attID, Version: 1})
 	if edit != nil {
-		edit(&dk)
+		edit(&deck)
 	}
-	return dk
+	return deck
 }
 
 func TestGuestFileFollowsTheVisibilityOfWhatHoldsIt(t *testing.T) {
@@ -95,11 +95,11 @@ func TestGuestFileFollowsTheVisibilityOfWhatHoldsIt(t *testing.T) {
 			t.Parallel()
 			docs := &guestDocsRepo{rows: map[int64]domain.Document{}, decks: map[int64]domain.Deck{}}
 			if !tc.noDeck {
-				dk := guestFileDeck(3, attID, tc.deck)
-				docs.decks[dk.ID] = dk
+				deck := guestFileDeck(3, attID, tc.deck)
+				docs.decks[deck.ID] = deck
 				if tc.row != nil {
 					row := *tc.row
-					row.DeckID = &dk.ID
+					row.DeckID = &deck.ID
 					docs.rows[row.ID] = row
 				}
 			}
@@ -138,12 +138,12 @@ func TestGuestFileNeedsALiveGatewayThatReads(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			gw := guestTestGateway()
-			gw.ExpiresAt = now.Add(time.Hour)
-			tc.edit(&gw)
-			repo := &guestFilesRepo{gw: gw}
+			gateway := guestTestGateway()
+			gateway.ExpiresAt = now.Add(time.Hour)
+			tc.edit(&gateway)
+			repo := &guestFilesRepo{gw: gateway}
 			svc := NewService(nil, Stores{GatewayRuntime: repo}, nil, ports.NewFakeClock(now), domain.SecretKeyRing{})
-			_, _, err := svc.OpenGatewayAttachment(context.Background(), domain.Actor{Kind: domain.ActorGateway, GatewayID: gw.ID}, 5)
+			_, _, err := svc.OpenGatewayAttachment(context.Background(), domain.Actor{Kind: domain.ActorGateway, GatewayID: gateway.ID}, 5)
 			var ref *domain.Refusal
 			if !errors.As(err, &ref) || ref.Status != tc.status {
 				t.Fatalf("err = %v, want status %d", err, tc.status)
