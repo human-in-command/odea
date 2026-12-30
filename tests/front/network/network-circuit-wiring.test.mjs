@@ -253,7 +253,7 @@ test('3D chamfered PBR meshes use MeshStandardMaterial with normals and opaque h
   graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
   graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
   graph.aviz = new Map(); graph.repoTints = new Map();
-  const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 0 });
+  const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 8 });
   const trackMesh = meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1);
   const padMask = meshes.find((m) => Math.round(m.renderOrder * 10) === 12);
   const padMesh = meshes.find((m) => Math.round(m.renderOrder * 10) === 13);
@@ -671,4 +671,55 @@ test('liveCircuit keeps cumulative-only sessions bounded and marks their tower s
     }
   }
   graph.circuitLife = undefined;
+});
+
+test('a Circuit thread is matte when cold, metallic when warm and brighter when hot, each tier on its own material', async () => {
+  const { circuitTracks } = await load('network/network-circuit-tracks.ts');
+  const onBoard = (count) => {
+    scene();
+    const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
+    graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
+    graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1 } });
+    graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0, sess: { session_id: 2 } });
+    graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
+    graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+    graph.cityGoldIds = new Set(['t:1']);
+    graph.netRepos = new Map([['t:1', new Set(['r'])]]);
+    graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
+    graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+    graph.aviz = new Map(); graph.repoTints = new Map();
+    const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => count });
+    return meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1).material;
+  };
+  const [cold, warm, hot] = [0, 8, 30].map(onBoard);
+  assert.ok(cold.roughness > warm.roughness && warm.roughness > hot.roughness, `roughness ${cold.roughness} ${warm.roughness} ${hot.roughness}`);
+  assert.ok(cold.metalness < warm.metalness && warm.metalness <= hot.metalness, `metalness ${cold.metalness} ${warm.metalness} ${hot.metalness}`);
+  assert.ok(cold.envMapIntensity < warm.envMapIntensity && warm.envMapIntensity < hot.envMapIntensity, 'env reflection rises with heat');
+  assert.ok(cold.opacity < warm.opacity && warm.opacity < hot.opacity, `opacity ${cold.opacity} ${warm.opacity} ${hot.opacity}`);
+});
+
+test('a cold thread brought forward keeps its track, pad and hub at full opacity', async () => {
+  const { circuitTracks } = await load('network/network-circuit-tracks.ts');
+  const { MeshStandardMaterial } = T;
+  scene();
+  const points = [{ x: 0, z: 0 }, { x: 100, z: 0 }];
+  graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
+  graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1 } });
+  graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0, sess: { session_id: 2 } });
+  graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
+  graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+  graph.cityGoldIds = new Set(['t:1']);
+  graph.netRepos = new Map([['t:1', new Set(['r'])]]);
+  graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
+  graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+  graph.aviz = new Map(); graph.repoTints = new Map();
+  const meshes = circuitTracks(graph, V, { forward: () => 1, said: () => 0 });
+  const trackMesh = meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1);
+  const padMesh = meshes.find((m) => m.renderOrder >= 1.3 && m.renderOrder < 1.4);
+  const hubMesh = meshes.find((m) => m.renderOrder >= 3 && m.renderOrder < 4);
+  for (const m of [trackMesh, padMesh, hubMesh]) {
+    assert.ok(m, 'mesh exists');
+    assert.ok(m.material instanceof MeshStandardMaterial, 'uses MeshStandardMaterial PBR');
+    assert.equal(m.material.opacity, 1, `way > 0 keeps full opacity at renderOrder ${m.renderOrder}`);
+  }
 });
