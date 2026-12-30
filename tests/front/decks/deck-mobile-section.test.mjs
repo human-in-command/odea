@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 
 class FakeElement {
@@ -30,22 +30,26 @@ class FakeElement {
   querySelectorAll() { return []; }
 }
 
-globalThis.Node = FakeElement;
-globalThis.document = {
-  body: new FakeElement('body'),
-  documentElement: new FakeElement('html'),
-  createElement: (tag) => new FakeElement(tag),
-  createElementNS: (_, tag) => new FakeElement(tag),
-  createTextNode: (text) => Object.assign(new FakeElement('#text'), { ownText: String(text) }),
-  querySelector: () => null,
-  querySelectorAll: () => [],
-  addEventListener() {},
-  removeEventListener() {},
+const installDom = () => {
+  globalThis.Node = FakeElement;
+  globalThis.document = {
+    body: new FakeElement('body'),
+    documentElement: new FakeElement('html'),
+    createElement: (tag) => new FakeElement(tag),
+    createElementNS: (_, tag) => new FakeElement(tag),
+    createTextNode: (text) => Object.assign(new FakeElement('#text'), { ownText: String(text) }),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  globalThis.window = globalThis;
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 };
-globalThis.window = globalThis;
-globalThis.addEventListener = () => {};
-globalThis.removeEventListener = () => {};
-globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+installDom();
+const test = (name, body) => nodeTest(name, () => { installDom(); return body(); });
 
 const { createDeckMobile } = await import('../../../web/js/decks/decks-screen-mobile.ts');
 const { filteredView, DEFAULT_CHOICE } = await import('../../../web/js/decks/decks-pure.ts');
