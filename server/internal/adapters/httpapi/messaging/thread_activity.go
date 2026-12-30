@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	messagingports "odea/server/internal/ports/messaging"
 )
 
 // ThreadWorkingState summarizes whether an open thread currently has at least
@@ -27,15 +28,9 @@ type threadActivityNode struct {
 	refersTo *int64
 }
 
-func (h *Handler) loadOpenActivitySessions(ctx context.Context, viewerUserID int64) (map[int64]openActivitySession, []int64, map[int64]struct{}) {
-	openSessions := make(map[int64]openActivitySession)
-	openSessionIDs := make([]int64, 0)
-	openAgentIDSet := make(map[int64]struct{})
-
-	rows, err := h.deps.Messaging.ListOpenActivitySessions(ctx, viewerUserID)
-	if err != nil {
-		return openSessions, openSessionIDs, openAgentIDSet
-	}
+func openActivitySessions(rows []messagingports.OpenActivitySessionRow) (map[int64]openActivitySession, []int64) {
+	openSessions := make(map[int64]openActivitySession, len(rows))
+	openSessionIDs := make([]int64, 0, len(rows))
 	for _, r := range rows {
 		openSessions[r.ID] = openActivitySession{
 			id:         r.ID,
@@ -44,29 +39,13 @@ func (h *Handler) loadOpenActivitySessions(ctx context.Context, viewerUserID int
 			relaunchOf: r.RelaunchOf,
 		}
 		openSessionIDs = append(openSessionIDs, r.ID)
-		openAgentIDSet[r.AgentID] = struct{}{}
 	}
-	return openSessions, openSessionIDs, openAgentIDSet
+	return openSessions, openSessionIDs
 }
 
-func (h *Handler) loadSpawnActionEdges(ctx context.Context, openSessionIDs []int64, spawnParents, spawnOriginThreads map[int64][]int64) {
-	if edges, err := h.deps.Messaging.ListSpawnActionEdges(ctx, openSessionIDs); err == nil { // best effort: a parent's working badge waits for the next poll
-		for _, e := range edges {
-			applySpawnActionRow(e.RequesterSessionID, e.TargetSessionID, e.ResultSessionID, e.OriginThreadID, spawnParents, spawnOriginThreads)
-		}
-	}
-}
-
-func (h *Handler) loadRelevantThreadNodes(ctx context.Context, reqTIDs, openSessionIDs, openAgentIDs []int64) (map[int64]*threadActivityNode, map[string][]int64, bool) {
+func relevantThreadNodes(rows []messagingports.RelevantThreadNodeRow) (map[int64]*threadActivityNode, map[string][]int64) {
 	threadsByID := make(map[int64]*threadActivityNode)
 	threadsByKey := make(map[string][]int64)
-
-	// The recursive arm pulls in the open refers_to ancestors of every relevant thread,
-	// with or without agent participants (UNION deduplicates, cycles cannot loop).
-	rows, err := h.deps.Messaging.ListRelevantThreadNodes(ctx, reqTIDs, openSessionIDs, openAgentIDs)
-	if err != nil {
-		return threadsByID, threadsByKey, false
-	}
 	for _, r := range rows {
 		if _, ok := threadsByID[r.ThreadID]; !ok {
 			threadsByID[r.ThreadID] = &threadActivityNode{id: r.ThreadID, refersTo: r.RefersTo}
@@ -89,7 +68,7 @@ func (h *Handler) loadRelevantThreadNodes(ctx context.Context, reqTIDs, openSess
 		}
 		threadsByKey[key] = append(threadsByKey[key], r.ThreadID)
 	}
-	return threadsByID, threadsByKey, true
+	return threadsByID, threadsByKey
 }
 
 // ComputeThreadsWorkingState computes direct and transitive working-agent state
@@ -108,7 +87,11 @@ func (h *Handler) ComputeThreadsWorkingState(ctx context.Context, viewerUserID i
 
 	now := h.deps.Clock.Now().UTC()
 
-	openSessions, openSessionIDs, openAgentIDSet := h.loadOpenActivitySessions(ctx, viewerUserID)
+	activity, err := h.deps.Messaging.LoadThreadActivity(ctx, viewerUserID, threadIDs)
+	if err != nil {
+		return out
+	}
+	openSessions, openSessionIDs := openActivitySessions(activity.Sessions)
 	if len(openSessionIDs) == 0 {
 		return out
 	}
@@ -132,19 +115,11 @@ func (h *Handler) ComputeThreadsWorkingState(ctx context.Context, viewerUserID i
 			addSpawnParentEdge(spawnParents, os.id, *os.relaunchOf)
 		}
 	}
-	h.loadSpawnActionEdges(ctx, openSessionIDs, spawnParents, spawnOriginThreads)
-
-	// Collect all open threads relevant to the requested IDs or participating open sessions.
-	openAgentIDs := make([]int64, 0, len(openAgentIDSet))
-	for aid := range openAgentIDSet {
-		openAgentIDs = append(openAgentIDs, aid)
+	for _, e := range activity.Edges {
+		applySpawnActionRow(e.RequesterSessionID, e.TargetSessionID, e.ResultSessionID, e.OriginThreadID, spawnParents, spawnOriginThreads)
 	}
-	reqTIDs := collectRelevantThreadIDs(threadIDs, spawnOriginThreads)
 
-	threadsByID, threadsByKey, loaded := h.loadRelevantThreadNodes(ctx, reqTIDs, openSessionIDs, openAgentIDs)
-	if !loaded {
-		return out
-	}
+	threadsByID, threadsByKey := relevantThreadNodes(activity.Nodes)
 
 	// Cycle-safe BFS from active sessions across:
 	// 1. Direct thread participation (s:<sid> and agent-level a:<agent_id> without bleeding to other s:<sid2>).

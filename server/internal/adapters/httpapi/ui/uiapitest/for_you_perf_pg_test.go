@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -161,6 +162,11 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	mustExec(`INSERT INTO repository_sheet_versions (repository_id, version, title, author_kind, author_label, created_at) VALUES ($1, 1, 'Odea', 'human', 'fy-op@odea', $2), ($1, 2, 'Odea', 'agent', 'claude@op-box', $2), ($3, 1, 'Other', 'human', 'fy-op@odea', $2)`, repo1, now, repo2)
 	mustExec(`INSERT INTO repository_alerts (owner_user_id, repository_id, kind, base_version, new_version, actor_label, reason, created_at) VALUES ($1, $2, 'human_version_modified', 1, 2, 'claude@op-box', 'reason 1', $4), ($1, $3, 'conflicting_edits', 1, NULL, 'claude@op-box', 'reason 2', $4)`, owner, repo1, repo2, now)
 
+	mustExec(`INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by, requested_at) VALUES ($1, 'repository', '/srv/waiting', 'detected', $2, 'fy-op@odea', $2)`, machOwn, now)
+	if err := eph.UpsertPresence(ctx, ports.SessionPresence{SessionID: sessOwn, LastSeenAt: now, ActivityState: "working", ActivityAt: &now}, 5*time.Minute); err != nil {
+		t.Fatalf("upsert presence: %v", err)
+	}
+
 	forYou := func() (*httptest.ResponseRecorder, int) {
 		reqCtx, counter := dbtrace.WithCounter(ctx)
 		req := httptest.NewRequest(http.MethodGet, "/api/v3/ui/for-you", nil).WithContext(reqCtx)
@@ -185,6 +191,14 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	}
 	if qs, _ := payload["questions"].([]any); len(qs) != 2 {
 		t.Fatalf("questions = %v, want 2", payload["questions"])
+	}
+	for _, list := range []string{"documents", "unapproved_repositories", "threads"} {
+		if items, _ := payload[list].([]any); len(items) == 0 {
+			t.Fatalf("%s is empty: its reads are not measured", list)
+		}
+	}
+	if !strings.Contains(rec.Body.String(), `"has_working_agent":true`) {
+		t.Fatal("no thread is worked on: the working state reads are not measured")
 	}
 	// With reqcache, publicNameCache, batched ForYouAlerts, batched availabilities,
 	// consolidated LoadDeckNewsBulk and simple sections, even a multi-owner/multi-team/

@@ -22,10 +22,7 @@ func deckInboxCandidateOrderSQL(userParam string) string {
 }
 
 func (r *ContentRepo) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (map[int64]struct{}, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human'
-	`, userID)
+	rows, err := r.viewerDeckRows(ctx, userID, deckFactSelfAgents, -1, nil, humanSelfAgentsSQL("$1"), userID)
 	if err != nil {
 		return nil, fmt.Errorf("load human agents for user %d: %w", userID, err)
 	}
@@ -196,6 +193,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate deck inbox rows: %w", err)
 	}
+	r.preloadDeckInboxFacts(ctx, userID, out)
 	return out, nil
 }
 
@@ -203,39 +201,7 @@ func (r *ContentRepo) ListDeckToReviewBlocks(ctx context.Context, deckIDs []int6
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	// `content` is only read to recognise a heading of a block that predates per-panel
-	// choices: a long or plain text is not carried over.
-	// Two NOT EXISTS rather than one with an OR, which would rule out the indexes.
-	rows, err := q.Query(ctx, `
-		SELECT b.deck_id, b.thread_id, b.type, b.status, b.choices, b.content_key_id,
-		       d.thread_id, d.nature, d.choice, d.content_key_id,
-		       CASE
-		         WHEN b.type = 'text' AND b.choices IS NULL AND d.nature = 'decide'
-		         THEN b.content
-		       END
-		FROM blocks b
-		JOIN decks d ON d.id = b.deck_id
-		WHERE b.deck_id = ANY($1::bigint[])
-		  AND b.archived_at IS NULL
-		  AND (
-		    (b.content_key_id IS NOT NULL AND b.choices IS NOT NULL)
-		    OR (b.content_key_id IS NULL AND jsonb_array_length(b.choices) > 0)
-		    OR (b.choices IS NULL AND d.nature = 'decide')
-		  )
-		  AND COALESCE(b.status, '') IN ('', 'to_review', 'a_voir')
-		  AND NOT EXISTS (
-		    SELECT 1 FROM block_remarks r
-		    JOIN agents a ON a.id = r.by_agent
-		    WHERE a.agent_type = 'human' AND r.block_id = b.id
-		  )
-		  AND NOT EXISTS (
-		    SELECT 1 FROM blocks c
-		    JOIN block_remarks r ON r.block_id = c.id
-		    JOIN agents a ON a.id = r.by_agent
-		    WHERE a.agent_type = 'human' AND c.panel_id = b.id
-		  )
-	`, deckIDs)
+	rows, err := r.deckRows(ctx, deckFactToReview, 0, deckIDs, deckToReviewSQL("$1"), deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("query blocks to review: %w", err)
 	}
@@ -290,29 +256,8 @@ func (r *ContentRepo) ListDeckNewsRefs(ctx context.Context, userID int64, deckID
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT $3::text AS kind, b.id AS block_id, b.deck_id, b.created_by AS actor_agent_id, FALSE AS is_human
-		FROM blocks b
-		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = $1
-		WHERE b.deck_id = ANY($2::bigint[])
-		  AND b.id > COALESCE(dr.max_block_id, 0)
-		UNION ALL
-		SELECT $4::text AS kind, v.block_id, b.deck_id, v.by_agent AS actor_agent_id, FALSE AS is_human
-		FROM block_versions v
-		JOIN blocks b ON b.id = v.block_id
-		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = $1
-		WHERE b.deck_id = ANY($2::bigint[])
-		  AND v.id > COALESCE(dr.max_version_id, 0)
-		  AND v.operation <> 'add'
-		UNION ALL
-		SELECT $5::text AS kind, 0::bigint AS block_id, r.deck_id, r.by_agent AS actor_agent_id, (a.agent_type = 'human') AS is_human
-		FROM block_remarks r
-		JOIN agents a ON a.id = r.by_agent
-		LEFT JOIN deck_reads dr ON dr.deck_id = r.deck_id AND dr.user_id = $1
-		WHERE r.deck_id = ANY($2::bigint[])
-		  AND r.id > COALESCE(dr.max_remark_id, 0)
-	`, userID, deckIDs, string(contentports.DeckNewsAdd), string(contentports.DeckNewsMod), string(contentports.DeckNewsRemark))
+	rows, err := r.viewerDeckRows(ctx, userID, deckFactNews, 2, deckIDs, deckNewsSQL("$1", "$2", "$3", "$4", "$5"),
+		userID, deckIDs, string(contentports.DeckNewsAdd), string(contentports.DeckNewsMod), string(contentports.DeckNewsRemark))
 	if err != nil {
 		return nil, fmt.Errorf("query deck news refs: %w", err)
 	}
@@ -336,18 +281,7 @@ func (r *ContentRepo) ListDeckPreviewBlocks(ctx context.Context, deckIDs []int64
 	if len(deckIDs) == 0 {
 		return nil, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT b.deck_id, b.thread_id, b.type,
-		       CASE WHEN b.type = 'text' THEN b.content END,
-		       b.content_key_id,
-		       b.attachment_id, COALESCE(a.thread_id, 0), COALESCE(a.name, ''), COALESCE(a.content_type, ''), a.content_key_id
-		FROM blocks b
-		LEFT JOIN attachments a ON a.id = b.attachment_id
-		WHERE b.deck_id = ANY($1::bigint[])
-		  AND b.archived_at IS NULL
-		ORDER BY b.deck_id ASC, b.position ASC, b.id ASC
-	`, deckIDs)
+	rows, err := r.deckRows(ctx, deckFactPreviewBlock, 0, deckIDs, deckPreviewSQL("$1"), deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("query deck previews: %w", err)
 	}
@@ -418,4 +352,82 @@ func (r *ContentRepo) ListAttachmentParentDecks(ctx context.Context, attachmentI
 		return nil, fmt.Errorf("iterate attachment parent decks: %w", err)
 	}
 	return out, nil
+}
+
+func humanSelfAgentsSQL(userParam string) string {
+	return `SELECT id FROM agents WHERE user_id = ` + userParam + ` AND agent_type = 'human'`
+}
+
+// deckToReviewSQL reads `content` only to recognise a heading of a block that predates
+// per-panel choices. Two NOT EXISTS rather than one with an OR, which would rule out the
+// indexes.
+func deckToReviewSQL(idsParam string) string {
+	return `
+		SELECT b.deck_id, b.thread_id, b.type, b.status, b.choices, b.content_key_id,
+		       d.thread_id, d.nature, d.choice, d.content_key_id,
+		       CASE
+		         WHEN b.type = 'text' AND b.choices IS NULL AND d.nature = 'decide'
+		         THEN b.content
+		       END
+		FROM blocks b
+		JOIN decks d ON d.id = b.deck_id
+		WHERE b.deck_id = ANY(` + idsParam + `::bigint[])
+		  AND b.archived_at IS NULL
+		  AND (
+		    (b.content_key_id IS NOT NULL AND b.choices IS NOT NULL)
+		    OR (b.content_key_id IS NULL AND jsonb_array_length(b.choices) > 0)
+		    OR (b.choices IS NULL AND d.nature = 'decide')
+		  )
+		  AND COALESCE(b.status, '') IN ('', 'to_review', 'a_voir')
+		  AND NOT EXISTS (
+		    SELECT 1 FROM block_remarks r
+		    JOIN agents a ON a.id = r.by_agent
+		    WHERE a.agent_type = 'human' AND r.block_id = b.id
+		  )
+		  AND NOT EXISTS (
+		    SELECT 1 FROM blocks c
+		    JOIN block_remarks r ON r.block_id = c.id
+		    JOIN agents a ON a.id = r.by_agent
+		    WHERE a.agent_type = 'human' AND c.panel_id = b.id
+		  )
+	`
+}
+
+func deckNewsSQL(userParam, idsParam, addKind, modKind, remarkKind string) string {
+	return `
+		SELECT ` + addKind + `::text AS kind, b.id AS block_id, b.deck_id, b.created_by AS actor_agent_id, FALSE AS is_human
+		FROM blocks b
+		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = ` + userParam + `
+		WHERE b.deck_id = ANY(` + idsParam + `::bigint[])
+		  AND b.id > COALESCE(dr.max_block_id, 0)
+		UNION ALL
+		SELECT ` + modKind + `::text AS kind, v.block_id, b.deck_id, v.by_agent AS actor_agent_id, FALSE AS is_human
+		FROM block_versions v
+		JOIN blocks b ON b.id = v.block_id
+		LEFT JOIN deck_reads dr ON dr.deck_id = b.deck_id AND dr.user_id = ` + userParam + `
+		WHERE b.deck_id = ANY(` + idsParam + `::bigint[])
+		  AND v.id > COALESCE(dr.max_version_id, 0)
+		  AND v.operation <> 'add'
+		UNION ALL
+		SELECT ` + remarkKind + `::text AS kind, 0::bigint AS block_id, r.deck_id, r.by_agent AS actor_agent_id, (a.agent_type = 'human') AS is_human
+		FROM block_remarks r
+		JOIN agents a ON a.id = r.by_agent
+		LEFT JOIN deck_reads dr ON dr.deck_id = r.deck_id AND dr.user_id = ` + userParam + `
+		WHERE r.deck_id = ANY(` + idsParam + `::bigint[])
+		  AND r.id > COALESCE(dr.max_remark_id, 0)
+	`
+}
+
+func deckPreviewSQL(idsParam string) string {
+	return `
+		SELECT b.deck_id, b.thread_id, b.type,
+		       CASE WHEN b.type = 'text' THEN b.content END,
+		       b.content_key_id,
+		       b.attachment_id, COALESCE(a.thread_id, 0), COALESCE(a.name, ''), COALESCE(a.content_type, ''), a.content_key_id
+		FROM blocks b
+		LEFT JOIN attachments a ON a.id = b.attachment_id
+		WHERE b.deck_id = ANY(` + idsParam + `::bigint[])
+		  AND b.archived_at IS NULL
+		ORDER BY b.deck_id ASC, b.position ASC, b.id ASC
+	`
 }

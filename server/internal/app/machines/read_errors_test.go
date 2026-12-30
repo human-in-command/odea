@@ -13,8 +13,8 @@ type unreadInventory struct {
 	err error
 }
 
-func (r unreadInventory) ListInventoryChoicesForMachines(context.Context, []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
-	return nil, r.err
+func (r unreadInventory) LoadRepoInventory(context.Context, int64) (machinesports.RepoInventorySnapshot, error) {
+	return machinesports.RepoInventorySnapshot{}, r.err
 }
 
 func TestUnreadRepositoryChoicesAreNotTakenForNone(t *testing.T) {

@@ -47,17 +47,11 @@ func (r *proposalHTTPStubRepo) FindInstallationForRepoApproval(context.Context, 
 func (r *proposalHTTPStubRepo) UpdateInstallationCapabilities(context.Context, int64, []byte) error {
 	return nil
 }
-func (r *proposalHTTPStubRepo) ListOwnedActiveMachineNames(context.Context, int64) ([]machinesports.OwnedMachineNameRow, error) {
-	return nil, nil
+func (r *proposalHTTPStubRepo) LoadRepoInventory(context.Context, int64) (machinesports.RepoInventorySnapshot, error) {
+	return machinesports.RepoInventorySnapshot{}, nil
 }
 func (r *proposalHTTPStubRepo) ListInventoryChoicesForMachines(context.Context, []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	return r.choices, nil
-}
-func (r *proposalHTTPStubRepo) ListIgnoredReposForMachines(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
-	return nil, nil
-}
-func (r *proposalHTTPStubRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]machinesports.MachineInstallationCapsRow, error) {
-	return nil, nil
 }
 func (r *proposalHTTPStubRepo) IsLiaisonSession(context.Context, int64) (bool, error) {
 	return r.isLiaison, nil

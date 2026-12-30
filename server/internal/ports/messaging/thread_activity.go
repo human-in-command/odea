@@ -33,8 +33,6 @@ type RelevantThreadNodeRow struct {
 // ThreadActivityRepository queries open sessions, spawn edges, and visible open threads
 // for transitive working-state propagation.
 type ThreadActivityRepository interface {
-	ListOpenActivitySessions(ctx context.Context, viewerUserID int64) ([]OpenActivitySessionRow, error)
-	ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]SpawnActionEdgeRow, error)
-	ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSessionIDs, openAgentIDs []int64) ([]RelevantThreadNodeRow, error)
+	LoadThreadActivity(ctx context.Context, viewerUserID int64, threadIDs []int64) (ThreadActivity, error)
 	FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error)
 }

@@ -517,6 +517,7 @@ func (h *Handler) loadForYouDocumentsAndDecks(ctx context.Context, userID int64,
 	if h.deps.Content == nil {
 		return make([]DeckInboxItemJSON, 0), make([]DeckInboxItemJSON, 0)
 	}
+	ctx = reqcache.WithDeckInbox(ctx)
 	items, err := h.LoadDeckInboxItems(ctx, userID, now, nil, nil, domain.DeckInboxScopeForYou)
 	if err != nil || len(items) == 0 {
 		return make([]DeckInboxItemJSON, 0), make([]DeckInboxItemJSON, 0)

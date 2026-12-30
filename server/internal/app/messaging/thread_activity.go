@@ -6,22 +6,11 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// ListOpenActivitySessions returns open non-human sessions visible to viewerUserID.
-func (s *Service) ListOpenActivitySessions(ctx context.Context, viewerUserID int64) ([]messagingports.OpenActivitySessionRow, error) {
-	return s.stores.ThreadActivity.ListOpenActivitySessions(ctx, viewerUserID)
-}
-
-func (s *Service) ListSpawnActionEdges(ctx context.Context, openSessionIDs []int64) ([]messagingports.SpawnActionEdgeRow, error) {
-	if len(openSessionIDs) == 0 {
-		return nil, nil
-	}
-	return s.stores.ThreadActivity.ListSpawnActionEdges(ctx, openSessionIDs)
-}
-
-// ListRelevantThreadNodes returns open thread and participant rows reachable from reqTIDs,
-// openSessionIDs, or openAgentIDs.
-func (s *Service) ListRelevantThreadNodes(ctx context.Context, reqTIDs, openSessionIDs, openAgentIDs []int64) ([]messagingports.RelevantThreadNodeRow, error) {
-	return s.stores.ThreadActivity.ListRelevantThreadNodes(ctx, reqTIDs, openSessionIDs, openAgentIDs)
+// LoadThreadActivity returns the open non-human sessions visible to viewerUserID, their
+// spawn actions, and the open threads reached by those sessions, their spawn actions or
+// threadIDs.
+func (s *Service) LoadThreadActivity(ctx context.Context, viewerUserID int64, threadIDs []int64) (messagingports.ThreadActivity, error) {
+	return s.stores.ThreadActivity.LoadThreadActivity(ctx, viewerUserID, threadIDs)
 }
 
 func (s *Service) FilterVisibleOpenThreads(ctx context.Context, threadIDs []int64, userID int64) ([]int64, error) {

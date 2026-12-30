@@ -205,58 +205,7 @@ func (r *ContentRepo) ListVisibleDeckThreadsBulk(ctx context.Context, userID int
 	if userID <= 0 || len(deckIDs) == 0 {
 		return out, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT
-			dt.deck_id, dt.thread_id, t.subject, t.content_key_id, t.state,
-			dt.is_origin, dt.access_mode, dt.pinned_at, dt.pinned_by,
-			dt.attached_at, dt.attached_by_agent, dt.attached_by_session
-		FROM deck_threads dt
-		JOIN threads t ON t.id = dt.thread_id
-		WHERE dt.deck_id = ANY($2::bigint[])
-		  AND (
-			(t.scope = 'personal' AND t.owner_user_id = $1)
-			OR (
-				t.scope = 'team'
-				AND t.team_id IS NOT NULL
-				AND (
-					(COALESCE(t.team_visibility, 'team') = 'team' AND EXISTS (
-						SELECT 1 FROM team_members tm
-						JOIN teams team ON team.id = tm.team_id
-						LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-						WHERE tm.team_id = t.team_id AND tm.user_id = $1 AND COALESCE(mb.role, 'member') <> 'guest'
-					))
-					OR EXISTS (
-						SELECT 1 FROM thread_participants tp
-						JOIN agents pa ON pa.id = tp.agent_id
-						JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $1
-						WHERE tp.thread_id = t.id
-						  AND pa.agent_type = 'human'
-						  AND pa.user_id = $1
-					)
-					OR EXISTS (
-						SELECT 1 FROM thread_participants tp
-						JOIN agents pa ON pa.id = tp.agent_id
-						JOIN machines pm ON pm.id = pa.machine_id
-						JOIN availabilities av ON av.agent_id = pa.id
-						                       AND av.team_id = t.team_id
-						                       AND av.liaison_session_id = tp.session_id
-						                       AND av.revoked_at IS NULL
-						                       AND (av.expires_at IS NULL OR av.expires_at > now())
-						JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = pm.owner_user_id
-						JOIN teams team ON team.id = tm.team_id
-						LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-						WHERE tp.thread_id = t.id
-						  AND pa.agent_type <> 'human'
-						  AND pm.owner_user_id = $1
-						  AND tp.session_id IS NOT NULL
-						  AND COALESCE(mb.role, 'member') <> 'guest'
-					)
-				)
-			)
-		  )
-		ORDER BY dt.deck_id ASC, dt.is_origin DESC, dt.attached_at ASC, dt.thread_id ASC
-	`, userID, deckIDs)
+	rows, err := r.viewerDeckRows(ctx, userID, deckFactThreads, 0, deckIDs, visibleDeckThreadsSQL("$1", "$2"), userID, deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list visible deck threads bulk: %w", err)
 	}
@@ -393,4 +342,58 @@ func (r *ContentRepo) getDeckThreadLink(ctx context.Context, deckID, threadID in
 		l.PinnedBy = *pinnedBy
 	}
 	return l, nil
+}
+
+func visibleDeckThreadsSQL(userParam, idsParam string) string {
+	return `
+		SELECT
+			dt.deck_id, dt.thread_id, t.subject, t.content_key_id, t.state,
+			dt.is_origin, dt.access_mode, dt.pinned_at, dt.pinned_by,
+			dt.attached_at, dt.attached_by_agent, dt.attached_by_session
+		FROM deck_threads dt
+		JOIN threads t ON t.id = dt.thread_id
+		WHERE dt.deck_id = ANY(` + idsParam + `::bigint[])
+		  AND (
+			(t.scope = 'personal' AND t.owner_user_id = ` + userParam + `)
+			OR (
+				t.scope = 'team'
+				AND t.team_id IS NOT NULL
+				AND (
+					(COALESCE(t.team_visibility, 'team') = 'team' AND EXISTS (
+						SELECT 1 FROM team_members tm
+						JOIN teams team ON team.id = tm.team_id
+						LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+						WHERE tm.team_id = t.team_id AND tm.user_id = ` + userParam + ` AND COALESCE(mb.role, 'member') <> 'guest'
+					))
+					OR EXISTS (
+						SELECT 1 FROM thread_participants tp
+						JOIN agents pa ON pa.id = tp.agent_id
+						JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = ` + userParam + `
+						WHERE tp.thread_id = t.id
+						  AND pa.agent_type = 'human'
+						  AND pa.user_id = ` + userParam + `
+					)
+					OR EXISTS (
+						SELECT 1 FROM thread_participants tp
+						JOIN agents pa ON pa.id = tp.agent_id
+						JOIN machines pm ON pm.id = pa.machine_id
+						JOIN availabilities av ON av.agent_id = pa.id
+						                       AND av.team_id = t.team_id
+						                       AND av.liaison_session_id = tp.session_id
+						                       AND av.revoked_at IS NULL
+						                       AND (av.expires_at IS NULL OR av.expires_at > now())
+						JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = pm.owner_user_id
+						JOIN teams team ON team.id = tm.team_id
+						LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+						WHERE tp.thread_id = t.id
+						  AND pa.agent_type <> 'human'
+						  AND pm.owner_user_id = ` + userParam + `
+						  AND tp.session_id IS NOT NULL
+						  AND COALESCE(mb.role, 'member') <> 'guest'
+					)
+				)
+			)
+		  )
+		ORDER BY dt.deck_id ASC, dt.is_origin DESC, dt.attached_at ASC, dt.thread_id ASC
+	`
 }

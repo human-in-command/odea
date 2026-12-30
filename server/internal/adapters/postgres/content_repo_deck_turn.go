@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-
 	"odea/server/internal/domain"
 )
 
@@ -63,23 +61,13 @@ func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []i
 }
 
 // ListDeckTurnFacts reads the live blocks (choices resolved as the deck shows them) and the
-// open remarks of many decks in two queries. A deck with neither still gets an entry.
+// open remarks of many decks. A deck with neither still gets an entry.
 func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error) {
 	out := make(map[int64]domain.Deck, len(deckIDs))
 	if len(deckIDs) == 0 {
 		return out, nil
 	}
-	q := QuerierFromContext(ctx, r.pool)
-	blockRows, err := q.Query(ctx, `
-		SELECT b.id, b.deck_id, b.thread_id, b.type, b.content, b.status, b.panel_id,
-		       b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id,
-		       b.caption, b.attachment_id, b.updated_by, b.updated_at, COALESCE(ua.agent_type, '')
-		FROM blocks b
-		JOIN decks dk ON dk.id = b.deck_id
-		LEFT JOIN agents ua ON ua.id = b.updated_by
-		WHERE b.deck_id = ANY($1::bigint[]) AND b.archived_at IS NULL
-		ORDER BY b.deck_id, b.position ASC, b.id ASC
-	`, deckIDs)
+	blockRows, err := r.deckRows(ctx, deckFactTurnBlocks, 1, deckIDs, deckTurnBlocksSQL("$1"), deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list deck turn blocks: %w", err)
 	}
@@ -89,13 +77,7 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 		return nil, err
 	}
 
-	remarkRows, err := q.Query(ctx, `
-		SELECT br.id, br.block_id, br.deck_id, a.agent_type, br.round, br.at
-		FROM block_remarks br
-		JOIN agents a ON a.id = br.by_agent
-		WHERE br.deck_id = ANY($1::bigint[]) AND br.resolved_at IS NULL
-		ORDER BY br.id ASC
-	`, deckIDs)
+	remarkRows, err := r.deckRows(ctx, deckFactTurnRemarks, 2, deckIDs, deckTurnRemarksSQL("$1"), deckIDs)
 	if err != nil {
 		return nil, fmt.Errorf("list deck turn remarks: %w", err)
 	}
@@ -112,7 +94,7 @@ func (r *ContentRepo) ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (m
 
 // scanDeckTurnBlocks appends each live block to its deck in out and returns the position of
 // every block by its ID, so its remarks can be attached.
-func (r *ContentRepo) scanDeckTurnBlocks(rows pgx.Rows, out map[int64]domain.Deck) (map[int64]int, error) {
+func (r *ContentRepo) scanDeckTurnBlocks(rows deckRowSource, out map[int64]domain.Deck) (map[int64]int, error) {
 	index := map[int64]int{}
 	for rows.Next() {
 		var b domain.Block
@@ -151,4 +133,27 @@ func attachTurnRemark(out map[int64]domain.Deck, blockIndex map[int64]int, rm do
 	}
 	dk.Blocks[at].Remarks = append(dk.Blocks[at].Remarks, rm)
 	out[rm.DeckID] = dk
+}
+
+func deckTurnBlocksSQL(idsParam string) string {
+	return `
+		SELECT b.id, b.deck_id, b.thread_id, b.type, b.content, b.status, b.panel_id,
+		       b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id,
+		       b.caption, b.attachment_id, b.updated_by, b.updated_at, COALESCE(ua.agent_type, '')
+		FROM blocks b
+		JOIN decks dk ON dk.id = b.deck_id
+		LEFT JOIN agents ua ON ua.id = b.updated_by
+		WHERE b.deck_id = ANY(` + idsParam + `::bigint[]) AND b.archived_at IS NULL
+		ORDER BY b.deck_id, b.position ASC, b.id ASC
+	`
+}
+
+func deckTurnRemarksSQL(idsParam string) string {
+	return `
+		SELECT br.id, br.block_id, br.deck_id, a.agent_type, br.round, br.at
+		FROM block_remarks br
+		JOIN agents a ON a.id = br.by_agent
+		WHERE br.deck_id = ANY(` + idsParam + `::bigint[]) AND br.resolved_at IS NULL
+		ORDER BY br.id ASC
+	`
 }

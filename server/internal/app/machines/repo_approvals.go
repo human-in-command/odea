@@ -217,34 +217,20 @@ func (s *Service) ListUnapprovedRepositories(
 	if ownerUserID <= 0 {
 		return UnapprovedReposResult{}, nil
 	}
-	machines, err := s.stores.RepoInventory.ListOwnedActiveMachineNames(ctx, ownerUserID)
-	if err != nil || len(machines) == 0 {
+	inventory, err := s.stores.RepoInventory.LoadRepoInventory(ctx, ownerUserID)
+	if err != nil || len(inventory.Machines) == 0 {
 		return UnapprovedReposResult{}, err
 	}
+	machines, choices, ignored, installs := inventory.Machines, inventory.Choices, inventory.Ignored, inventory.Installations
 
 	machineNames := make(map[int64]string, len(machines))
-	machineIDs := make([]int64, 0, len(machines))
 	for _, m := range machines {
 		if m.ID > 0 {
 			machineNames[m.ID] = m.Name
-			machineIDs = append(machineIDs, m.ID)
 		}
 	}
-	if len(machineIDs) == 0 {
+	if len(machineNames) == 0 {
 		return UnapprovedReposResult{}, nil
-	}
-
-	choices, err := s.stores.RepoInventory.ListInventoryChoicesForMachines(ctx, machineIDs)
-	if err != nil {
-		return UnapprovedReposResult{}, err
-	}
-	ignored, err := s.stores.RepoInventory.ListIgnoredReposForMachines(ctx, machineIDs)
-	if err != nil {
-		return UnapprovedReposResult{}, err
-	}
-	installs, err := s.stores.RepoInventory.ListInstallationsCapsForMachines(ctx, machineIDs)
-	if err != nil {
-		return UnapprovedReposResult{}, err
 	}
 
 	inv := classifyMachineInventoryChoices(choices)

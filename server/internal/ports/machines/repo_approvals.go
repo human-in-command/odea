@@ -69,10 +69,8 @@ type RepoApprovals interface {
 
 // RepoInventory lists the inventory needed to report unapproved repositories.
 type RepoInventory interface {
-	ListOwnedActiveMachineNames(ctx context.Context, ownerUserID int64) ([]OwnedMachineNameRow, error)
+	LoadRepoInventory(ctx context.Context, ownerUserID int64) (RepoInventorySnapshot, error)
 	ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]RepoApprovalInventoryChoiceRow, error)
-	ListIgnoredReposForMachines(ctx context.Context, machineIDs []int64) ([]MachineIgnoredRepoRow, error)
-	ListInstallationsCapsForMachines(ctx context.Context, machineIDs []int64) ([]MachineInstallationCapsRow, error)
 }
 
 // RepoProposals handles repository proposals.

@@ -142,8 +142,15 @@ func TestTypedJSONBLookupsMigration000117(t *testing.T) {
 		}
 	}
 
-	if edges, err := postgres.NewMessagingRepo(pool).ListSpawnActionEdges(ctx, []int64{sessB}); err != nil || len(edges) != 2 {
-		t.Errorf("ListSpawnActionEdges = %d (err=%v), want 2", len(edges), err)
+	activity, err := postgres.NewMessagingRepo(pool).LoadThreadActivity(ctx, 0, nil)
+	started := 0
+	for _, e := range activity.Edges {
+		if e.ResultSessionID != nil && *e.ResultSessionID == sessB {
+			started++
+		}
+	}
+	if err != nil || started != 2 {
+		t.Errorf("spawn actions that started session %d = %d (err=%v), want 2", sessB, started, err)
 	}
 	if switches, err := postgres.NewWorkerRepo(pool).ListRecentCreditSwitches(ctx, userID, now.Add(-time.Hour)); err != nil || len(switches) != 1 {
 		t.Errorf("ListRecentCreditSwitches = %d (err=%v), want 1", len(switches), err)

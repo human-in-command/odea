@@ -65,20 +65,14 @@ func (f *repoApprovalFakeRepo) UpdateInstallationCapabilities(_ context.Context,
 	return nil
 }
 
-func (f *repoApprovalFakeRepo) ListOwnedActiveMachineNames(context.Context, int64) ([]machinesports.OwnedMachineNameRow, error) {
-	return f.ownedMachines, nil
+func (f *repoApprovalFakeRepo) LoadRepoInventory(context.Context, int64) (machinesports.RepoInventorySnapshot, error) {
+	return machinesports.RepoInventorySnapshot{
+		Machines: f.ownedMachines, Choices: f.inventoryChoices, Ignored: f.ignoredRows, Installations: f.installRows,
+	}, nil
 }
 
 func (f *repoApprovalFakeRepo) ListInventoryChoicesForMachines(context.Context, []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	return f.inventoryChoices, nil
-}
-
-func (f *repoApprovalFakeRepo) ListIgnoredReposForMachines(context.Context, []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
-	return f.ignoredRows, nil
-}
-
-func (f *repoApprovalFakeRepo) ListInstallationsCapsForMachines(context.Context, []int64) ([]machinesports.MachineInstallationCapsRow, error) {
-	return f.installRows, nil
 }
 
 func (f *repoApprovalFakeRepo) IsLiaisonSession(context.Context, int64) (bool, error) {

@@ -65,27 +65,6 @@ func addSpawnOriginEdge(origins map[int64][]int64, childID, tid int64) {
 	origins[childID] = append(origins[childID], tid)
 }
 
-func collectRelevantThreadIDs(threadIDs []int64, spawnOriginThreads map[int64][]int64) []int64 {
-	// Requested IDs plus every spawn origin thread (an origin without an open agent
-	// participant must still be loaded and marked).
-	reqTIDSet := map[int64]bool{}
-	for _, tid := range threadIDs {
-		reqTIDSet[tid] = true
-	}
-	for _, origins := range spawnOriginThreads {
-		for _, tid := range origins {
-			if tid > 0 {
-				reqTIDSet[tid] = true
-			}
-		}
-	}
-	reqTIDs := make([]int64, 0, len(reqTIDSet))
-	for tid := range reqTIDSet {
-		reqTIDs = append(reqTIDs, tid)
-	}
-	return reqTIDs
-}
-
 func appendUniqueWorkingAgent(dst *[]string, name string) {
 	if name == "" {
 		return

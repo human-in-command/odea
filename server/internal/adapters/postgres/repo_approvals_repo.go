@@ -162,34 +162,6 @@ func (r *MachineRepo) UpdateInstallationCapabilities(ctx context.Context, instal
 	return nil
 }
 
-// ListOwnedActiveMachineNames lists IDs and names of active non-retired machines owned by ownerUserID.
-func (r *MachineRepo) ListOwnedActiveMachineNames(ctx context.Context, ownerUserID int64) ([]machinesports.OwnedMachineNameRow, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT id, name
-		FROM machines
-		WHERE owner_user_id = $1 AND retired_at IS NULL
-		ORDER BY name ASC, id ASC
-	`, ownerUserID)
-	if err != nil {
-		return nil, fmt.Errorf("list owned active machine names: %w", err)
-	}
-	defer rows.Close()
-
-	var out []machinesports.OwnedMachineNameRow
-	for rows.Next() {
-		var row machinesports.OwnedMachineNameRow
-		if err := rows.Scan(&row.ID, &row.Name); err != nil {
-			return nil, fmt.Errorf("scan owned active machine name: %w", err)
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate owned active machine names: %w", err)
-	}
-	return out, nil
-}
-
 // ListInventoryChoicesForMachines returns inventory_choices with decided_at for the given machines.
 func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.RepoApprovalInventoryChoiceRow, error) {
 	if len(machineIDs) == 0 {
@@ -217,67 +189,6 @@ func (r *MachineRepo) ListInventoryChoicesForMachines(ctx context.Context, machi
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate inventory choices for approval: %w", err)
-	}
-	return out, nil
-}
-
-// ListIgnoredReposForMachines returns ignored_repositories rows for the given machines.
-func (r *MachineRepo) ListIgnoredReposForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.MachineIgnoredRepoRow, error) {
-	if len(machineIDs) == 0 {
-		return nil, nil
-	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT machine_id, key
-		FROM ignored_repositories
-		WHERE machine_id = ANY($1::bigint[])
-	`, machineIDs)
-	if err != nil {
-		return nil, fmt.Errorf("list ignored repos for machines: %w", err)
-	}
-	defer rows.Close()
-
-	var out []machinesports.MachineIgnoredRepoRow
-	for rows.Next() {
-		var row machinesports.MachineIgnoredRepoRow
-		if err := rows.Scan(&row.MachineID, &row.Key); err != nil {
-			return nil, fmt.Errorf("scan ignored repo for approval: %w", err)
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate ignored repos for approval: %w", err)
-	}
-	return out, nil
-}
-
-// ListInstallationsCapsForMachines returns installation tool and capabilities rows for the given machines.
-func (r *MachineRepo) ListInstallationsCapsForMachines(ctx context.Context, machineIDs []int64) ([]machinesports.MachineInstallationCapsRow, error) {
-	if len(machineIDs) == 0 {
-		return nil, nil
-	}
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT machine_id, tool, capabilities, measured_at
-		FROM installations
-		WHERE machine_id = ANY($1::bigint[])
-		ORDER BY tool ASC
-	`, machineIDs)
-	if err != nil {
-		return nil, fmt.Errorf("list installations caps for machines: %w", err)
-	}
-	defer rows.Close()
-
-	var out []machinesports.MachineInstallationCapsRow
-	for rows.Next() {
-		var row machinesports.MachineInstallationCapsRow
-		if err := rows.Scan(&row.MachineID, &row.Tool, &row.Capabilities, &row.MeasuredAt); err != nil {
-			return nil, fmt.Errorf("scan installation caps for approval: %w", err)
-		}
-		out = append(out, row)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate installation caps for approval: %w", err)
 	}
 	return out, nil
 }

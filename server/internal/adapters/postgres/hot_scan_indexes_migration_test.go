@@ -71,7 +71,8 @@ func TestHotScanIndexesMigration000095(t *testing.T) {
 		t.Fatalf("re-run 000095: %v", err)
 	}
 
-	edges, err := postgres.NewMessagingRepo(pool).ListSpawnActionEdges(ctx, []int64{reader, child, other})
+	activity, err := postgres.NewMessagingRepo(pool).LoadThreadActivity(ctx, 0, nil)
+	edges := activity.Edges
 	if err != nil {
 		t.Fatalf("spawn edges: %v", err)
 	}
