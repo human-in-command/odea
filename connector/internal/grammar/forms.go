@@ -100,39 +100,60 @@ func positionalFix(cmd string, words []string, err error) string {
 	if !errors.As(err, &refusal) {
 		return ""
 	}
-	switch cmd {
-	case "react":
-		return reactFix(words, refusal)
-	case "read":
-		if refusal.Code == apiv3.UsageArgumentExtra && len(words) == 2 && isIntWord(words[1]) {
-			return "odea read " + words[0] + " --since " + words[1]
-		}
-	case "write":
-		if refusal.Code == apiv3.UsageArgumentExtra && len(words) >= 2 {
-			return "the text goes on standard input: odea write " + words[0] + " <<'EOF' … EOF"
-		}
-	case "status":
-		if refusal.Code == apiv3.UsageArgumentExtra && len(words) >= 3 && (words[1] == "done" || words[1] == "in_progress") {
-			return "odea status " + words[0] + " " + words[1] + " --result \"" + strings.Join(words[2:], " ") + "\""
-		}
-		if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "message" && len(words) == 0 {
-			return "odea status <message> <state> [--result \"<line>\"]"
-		}
-		if refusal.Code == apiv3.UsageNotAnInteger && refusal.Name == "message" && len(words) >= 1 && (words[0] == "done" || words[0] == "in_progress") {
-			return "odea status <message> " + words[0] + " [--result \"<line>\"]"
-		}
-	case "close":
-		if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "conclusion" && len(words) == 1 {
-			return "odea close " + words[0] + " <conclusion, one line>"
-		}
-	case "wake":
-		if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "thread" && len(words) == 0 {
-			return "odea wake <thread> <what to do on waking> --in <duration>"
-		}
-	case "wakes":
-		if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "thread" && len(words) == 0 {
-			return "odea wakes <thread>"
-		}
+	fixers := map[string]func([]string, *UsageError) string{
+		"react": reactFix, "read": readFix, "write": writeFix, "status": statusFix,
+		"close": closeFix, "wake": wakeFix, "wakes": wakesFix,
+	}
+	if fix, ok := fixers[cmd]; ok {
+		return fix(words, refusal)
+	}
+	return ""
+}
+
+func readFix(words []string, refusal *UsageError) string {
+	if refusal.Code == apiv3.UsageArgumentExtra && len(words) == 2 && isIntWord(words[1]) {
+		return "odea read " + words[0] + " --since " + words[1]
+	}
+	return ""
+}
+
+func writeFix(words []string, refusal *UsageError) string {
+	if refusal.Code == apiv3.UsageArgumentExtra && len(words) >= 2 {
+		return "the text goes on standard input: odea write " + words[0] + " <<'EOF' … EOF"
+	}
+	return ""
+}
+
+func statusFix(words []string, refusal *UsageError) string {
+	stateGiven := len(words) >= 1 && (words[0] == "done" || words[0] == "in_progress")
+	switch {
+	case refusal.Code == apiv3.UsageArgumentExtra && len(words) >= 3 && (words[1] == "done" || words[1] == "in_progress"):
+		return "odea status " + words[0] + " " + words[1] + " --result \"" + strings.Join(words[2:], " ") + "\""
+	case refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "message" && len(words) == 0:
+		return "odea status <message> <state> [--result \"<line>\"]"
+	case refusal.Code == apiv3.UsageNotAnInteger && refusal.Name == "message" && stateGiven:
+		return "odea status <message> " + words[0] + " [--result \"<line>\"]"
+	}
+	return ""
+}
+
+func closeFix(words []string, refusal *UsageError) string {
+	if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "conclusion" && len(words) == 1 {
+		return "odea close " + words[0] + " <conclusion, one line>"
+	}
+	return ""
+}
+
+func wakeFix(words []string, refusal *UsageError) string {
+	if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "thread" && len(words) == 0 {
+		return "odea wake <thread> <what to do on waking> --in <duration>"
+	}
+	return ""
+}
+
+func wakesFix(words []string, refusal *UsageError) string {
+	if refusal.Code == apiv3.UsageArgumentMissing && refusal.Name == "thread" && len(words) == 0 {
+		return "odea wakes <thread>"
 	}
 	return ""
 }
