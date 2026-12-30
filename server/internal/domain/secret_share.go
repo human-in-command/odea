@@ -15,14 +15,6 @@ const (
 	SecretShareRefused  SecretShareAnswer = "refused"
 )
 
-type SecretShareParty struct {
-	SessionID   int64
-	OwnerUserID int64
-	Open        bool
-	InThread    bool
-	ActsForTeam bool
-}
-
 const secretShareLeakMinLength = 4
 
 func DecideSecretShare(sender, recipient SecretShareParty) (SecretShareAnswer, *Refusal) {

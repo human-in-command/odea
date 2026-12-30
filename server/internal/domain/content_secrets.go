@@ -47,11 +47,6 @@ type SecretRecord struct {
 	FromSession    bool
 }
 
-type SecretReceipt struct {
-	First        bool
-	AllDelivered bool
-}
-
 // HumanSecretMeta holds non-sensitive metadata for an Agent-to-Human secret.
 type HumanSecretMeta struct {
 	ID           int64
