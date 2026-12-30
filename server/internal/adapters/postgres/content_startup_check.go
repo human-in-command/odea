@@ -125,8 +125,9 @@ func queryEncryptedContentSamples(ctx context.Context, querier Querier) ([]domai
 }
 
 type contentProbeColumn struct {
-	column  string
-	isJSONB bool
+	column       string
+	isJSONB      bool
+	hasClearKeys bool
 }
 
 type contentProbeSpec struct {
@@ -156,7 +157,7 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 		alias:       "a.",
 		scopeKind:   domain.ContentScopeOwner,
 		scopeIDExpr: actionOwnerUserIDSQL("a"),
-		cols:        []contentProbeColumn{{column: "parameters", isJSONB: true}, {column: "result", isJSONB: true}},
+		cols:        []contentProbeColumn{{column: "parameters", isJSONB: true, hasClearKeys: true}, {column: "result", isJSONB: true, hasClearKeys: true}},
 	},
 	"agent_feedback": {
 		fromSQL:     "agent_feedback af",
@@ -181,7 +182,7 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 		scopeIDExpr: "thread_id",
 		cols:        []contentProbeColumn{{column: "content"}, {column: "caption"}, {column: "choices", isJSONB: true}},
 	},
-	"breadcrumbs": threadProbeSpec("breadcrumbs", "note"),
+	"breadcrumbs": threadProbeSpec("breadcrumbs", "line"),
 	"decisions":   threadProbeSpec("decisions", "text"),
 	"deck_rounds": {
 		fromSQL:     "deck_rounds dr JOIN decks d ON d.id = dr.deck_id",
@@ -199,7 +200,7 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 		alias:       "h.",
 		scopeKind:   domain.ContentScopeOwner,
 		scopeIDExpr: handoffOwnerUserIDSQL("h"),
-		cols:        []contentProbeColumn{{column: "handoff_note"}, {column: "reason"}, {column: "parameters", isJSONB: true}},
+		cols:        []contentProbeColumn{{column: "handoff_note"}, {column: "reason"}, {column: "parameters", isJSONB: true, hasClearKeys: true}},
 	},
 	"mandate_transfers":     threadProbeSpec("mandate_transfers", "line"),
 	"messages":              threadProbeSpec("messages", "content"),
@@ -217,8 +218,14 @@ var contentProbeSpecs = map[string]contentProbeSpec{
 		scopeIDExpr: "owner_user_id",
 		cols:        []contentProbeColumn{{column: "title"}},
 	},
-	"request_statuses": threadProbeSpec("request_statuses", "result", "answer_text"),
-	"secrets":          threadProbeSpec("secrets", "note"),
+	"request_statuses": {
+		fromSQL:     "request_statuses rs JOIN messages m ON m.id = rs.message_id",
+		alias:       "rs.",
+		scopeKind:   domain.ContentScopeThread,
+		scopeIDExpr: "m.thread_id",
+		cols:        []contentProbeColumn{{column: "result"}, {column: "answer_text"}},
+	},
+	"secrets": threadProbeSpec("secrets", "note"),
 	"served_welcomes": {
 		fromSQL:     "served_welcomes sw",
 		alias:       "sw.",
@@ -258,8 +265,11 @@ func probeEncryptedTableRow(
 	keyID string,
 	ring domain.SecretKeyRing,
 ) (probeResult, error) {
-	if table == "agent_feedback" {
+	switch table {
+	case "agent_feedback":
 		return probeAgentFeedbackRow(ctx, querier, keyID, ring)
+	case "breadcrumbs":
+		return probeBreadcrumbRow(ctx, querier, keyID, ring)
 	}
 	spec, ok := contentProbeSpecs[table]
 	if !ok {
@@ -314,7 +324,13 @@ func probeTableColumnRows(
 				continue
 			}
 			scope := domain.ContentScope{Table: table, Column: col.column, ScopeKind: spec.scopeKind, ScopeID: *scopeID}
-			if _, openErr := domain.OpenContentJSON(ring, scope, keyID, raw); openErr != nil {
+			var openErr error
+			if col.hasClearKeys {
+				_, openErr = domain.ReadStoredContentJSONWithClearKeys(ring, scope, &keyID, raw)
+			} else {
+				_, openErr = domain.OpenContentJSON(ring, scope, keyID, raw)
+			}
+			if openErr != nil {
 				lastOpenErr = openErr
 				continue
 			}
@@ -378,6 +394,49 @@ func probeAgentFeedbackRow(ctx context.Context, querier Querier, keyID string, r
 	}
 	if err := rows.Err(); err != nil {
 		return probeResult{}, fmt.Errorf("iterate agent_feedback.title: %w", err)
+	}
+	return probeResult{openErr: lastOpenErr}, nil
+}
+
+func probeBreadcrumbRow(ctx context.Context, querier Querier, keyID string, ring domain.SecretKeyRing) (probeResult, error) {
+	rows, err := querier.Query(ctx, fmt.Sprintf(`
+		SELECT bc.thread_id, COALESCE(a.user_id, m.owner_user_id, 0), bc.line
+		FROM breadcrumbs bc
+		LEFT JOIN agents a ON a.id = bc.to_agent
+		LEFT JOIN machines m ON m.id = a.machine_id
+		WHERE bc.content_key_id = $1
+		LIMIT %d
+	`, maxStartupProbeRowsPerTable), keyID)
+	if err != nil {
+		return probeResult{}, fmt.Errorf("probe breadcrumbs.line: %w", err)
+	}
+	defer rows.Close()
+
+	var lastOpenErr error
+	for rows.Next() {
+		var threadID *int64
+		var ownerUserID *int64
+		var line string
+		if scanErr := rows.Scan(&threadID, &ownerUserID, &line); scanErr != nil {
+			return probeResult{}, fmt.Errorf("scan breadcrumbs.line: %w", scanErr)
+		}
+		var ownerID int64
+		if ownerUserID != nil {
+			ownerID = *ownerUserID
+		}
+		scope, scopeErr := breadcrumbLineScope(threadID, ownerID)
+		if scopeErr != nil {
+			lastOpenErr = scopeErr
+			continue
+		}
+		if _, openErr := domain.OpenContent(ring, scope, keyID, line); openErr != nil {
+			lastOpenErr = openErr
+			continue
+		}
+		return probeResult{opened: true}, nil
+	}
+	if err := rows.Err(); err != nil {
+		return probeResult{}, fmt.Errorf("iterate breadcrumbs.line: %w", err)
 	}
 	return probeResult{openErr: lastOpenErr}, nil
 }
