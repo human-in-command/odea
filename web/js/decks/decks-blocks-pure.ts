@@ -35,7 +35,8 @@ export type DeckBlock = {
    progress?: string | null,
    writer?: unknown,
    writing_since?: string | null,
-   changed_at?: string | null
+   changed_at?: string | null,
+   favorite?: boolean
  };
 
 export type DeckAttachment = { id: number | string, name?: string, type?: string, size?: number, deleted?: boolean };
@@ -81,6 +82,14 @@ const online = (s: string): string => s.replace(/`([^`]*)`/g, '$1').replace(/(\*
 export function headerTitle(b: DeckBlock): string {
   if (isSection(b) && typeof b.heading === 'string' && b.heading.trim()) return online(b.heading.trim());
   return online((lines(b)[0] || '').trim().replace(/^#+\s*/, '').replace(/\s+#+\s*$/, ''));
+}
+
+
+export function canBeFavorite(b: DeckBlock): boolean { return !b.archived && !isHeader(b) && !isContent(b); }
+
+
+export function withFavorites(blocks: DeckBlock[], ids: readonly number[]): DeckBlock[] {
+  return blocks.map((b) => (!!b.favorite === ids.includes(b.id) ? b : { ...b, favorite: ids.includes(b.id) }));
 }
 
 

@@ -97,6 +97,7 @@ export type DeckDeps = {
   confirmArchiver: () => void;
   correctDialog: (id: number) => void;
   decide: (id: number, key: string, later: boolean, mouse?: boolean) => unknown;
+  toggleFavorite: (id: number) => unknown;
   decision: (b: DeckBlock) => Node;
   detachAction: (targetThread: number | null) => void;
   draw: (force?: boolean) => void;
@@ -175,6 +176,7 @@ const TRACES: Record<string, string[]> = {
   agrandir: ['M9.5 2.5h4v4', 'M13.5 2.5l-4.5 4.5', 'M6.5 13.5h-4v-4', 'M2.5 13.5L7 9'],
   pli: ['M5 6.5l3 3 3-3'], section: ['M3 4h10', 'M3 8h7', 'M3 12h7'],
   crayon: ['M10.5 2.8l2.7 2.7L6 12.7H3.3V10z', 'M9 4.3l2.7 2.7'], proposition: ['M5 2.5v6', 'M2 5.5h6', 'M8.5 12.5h5.5'],
+  etoile: ['M8 2.2l1.75 3.55 3.9.57-2.83 2.75.67 3.9L8 11.13l-3.49 1.84.67-3.9L2.35 6.32l3.9-.57z'],
   liste: ['M6 4h7.5', 'M6 8h7.5', 'M6 12h7.5', 'M2.6 4h.01', 'M2.6 8h.01', 'M2.6 12h.01'],
   commenter: ['M3 3.5h10v7H7l-3 2.5v-2.5H3z', 'M8 5.2v3.6', 'M6.2 7h3.6'],
   doc: ['M4.5 2h5l2.5 2.5V14h-7.5z', 'M9.5 2v2.5H12', 'M6.5 8h3.5', 'M6.5 10.5h3.5'],

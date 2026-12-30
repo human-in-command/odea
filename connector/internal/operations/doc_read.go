@@ -213,7 +213,7 @@ func formatDocBlock(deckID, pos string, b *apiv3.BlockResponse, loc *time.Locati
 		return append(lines, blockRemarks(b, loc)...)
 	}
 	head := "── " + label + " · v" + strconv.Itoa(b.Version) + blockStatus(derefStr(b.Status), choiceLabels(b)) + " · " +
-		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b)
+		formatWho(b.Owner) + " · " + HM(b.ModifiedAt, loc) + choicesMark(b) + placeMark(b) + favoriteMark(b)
 	if b.Archived {
 		head += " · archived"
 	}

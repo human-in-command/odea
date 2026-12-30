@@ -171,6 +171,8 @@ type Deck struct {
 	PinnedBy               string
 	Blocks                 []Block
 	GlobalRemarks          []BlockRemark
+	Favorites              []FavoriteMark
+	FavoritesRemoved       int
 }
 
 // Block represents an ordered item inside a review deck.
@@ -195,6 +197,7 @@ type Block struct {
 	HasContents    bool         // opens a panel that holds other live blocks
 	Version        int
 	Revised        bool
+	Favorite       bool
 	RecordedAt     int
 	FirstEdit      int
 	CreatedBy      int64

@@ -75,6 +75,14 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 			detailLines = append(detailLines, "- Read where this deck is read-only: its choices are still open.")
 		}
 	}
+	if lines := favoriteLines(liveBlocks); len(lines) > 0 {
+		shortParts = append(shortParts, countLabel(len(lines), "favorite"))
+		detailLines = append(detailLines, "- **Favorites** (one per section):")
+		detailLines = append(detailLines, lines...)
+	}
+	if n := deck.FavoritesRemoved; n > 0 {
+		detailLines = append(detailLines, fmt.Sprintf("- %s removed since the last send.", countLabel(n, "favorite mark")))
+	}
 	var panels map[int]map[int64]domain.Block
 	if deck.Earlier != nil {
 		panels = deck.Earlier.Panels
@@ -93,6 +101,16 @@ func BuildFeedbackSummaries(deck domain.Deck, blocks []domain.Block, remarks []d
 	}
 
 	return strings.Join(shortParts, " · "), strings.Join(detailLines, "\n")
+}
+
+func favoriteLines(liveBlocks []domain.Block) []string {
+	var lines []string
+	for _, b := range liveBlocks {
+		if b.Favorite {
+			lines = append(lines, fmt.Sprintf("  - `#%d` %q", b.ID, blockExcerptText(b, 44)))
+		}
+	}
+	return lines
 }
 
 func earlierChoiceLines(choices []domain.EarlierChoice) []string {

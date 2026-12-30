@@ -29,6 +29,10 @@ type blockStatusBody struct {
 	Version int      `json:"version" apiui:"required,min=1.0"`
 }
 
+type blockFavoriteBody struct {
+	Favorite bool `json:"favorite" api:"required"`
+}
+
 type archiveBody struct {
 	Version int `json:"version" api:"required,min=1.0"`
 }
