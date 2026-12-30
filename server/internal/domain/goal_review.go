@@ -13,16 +13,8 @@ func GoalReviewRefused(reminded, refuseAt int) bool {
 	return refuseAt > 0 && reminded >= refuseAt
 }
 
-func AnswersHuman(participants []ThreadParticipant, parentAuthor *int64, kind string, replyDefaulted bool) bool {
-	if parentAuthor == nil || (replyDefaulted && kind != MessageKindMessage) {
-		return false
-	}
-	for _, p := range participants {
-		if p.AgentID == *parentAuthor {
-			return IsHumanAgentType(p.AgentType) || IsGatewayAgentType(p.AgentType)
-		}
-	}
-	return false
+func AnswersHuman(kind, answeredAuthorType string) bool {
+	return kind == MessageKindMessage && (IsHumanAgentType(answeredAuthorType) || IsGatewayAgentType(answeredAuthorType))
 }
 
 func GoalReviewRequired(threadID int64, goal string, reviewedAt time.Time, reminded int) error {

@@ -8,9 +8,8 @@ import (
 )
 
 type dueGoalReview struct {
-	reviewedAt   time.Time
-	reminded     int
-	participants []domain.ThreadParticipant
+	reviewedAt time.Time
+	reminded   int
 }
 
 func (s *Service) pilotGoalReview(txCtx context.Context, thread domain.Thread, writer domain.ConductAuthor, now time.Time) (*dueGoalReview, error) {
@@ -30,7 +29,7 @@ func (s *Service) pilotGoalReview(txCtx context.Context, thread domain.Thread, w
 	if err != nil {
 		return nil, err
 	}
-	return &dueGoalReview{reviewedAt: *reviewedAt, reminded: reminded, participants: participants}, nil
+	return &dueGoalReview{reviewedAt: *reviewedAt, reminded: reminded}, nil
 }
 
 func (s *Service) postGoalStaleReminder(txCtx context.Context, thread domain.Thread, writer domain.ConductAuthor, now time.Time) *domain.ConductReminder {
@@ -52,14 +51,13 @@ func (s *Service) checkPostGoalReview(txCtx context.Context, actor domain.Actor,
 	if err != nil || due == nil || !domain.GoalReviewRefused(due.reminded, s.conduct.GoalReviewRefuseAt) {
 		return err
 	}
-	if replyTo != nil {
-		parent, err := s.stores.MessageReads.GetMessage(txCtx, *replyTo)
-		if err != nil {
-			return err
-		}
-		if domain.AnswersHuman(due.participants, parent.AuthorAgent, kind, replyDefaulted) {
-			return nil
-		}
+	chosenReply := replyTo
+	if replyDefaulted {
+		chosenReply = nil
+	}
+	answered, err := s.stores.GoalReminders.AnsweredAuthorType(txCtx, thread.ID, chosenReply)
+	if err != nil || domain.AnswersHuman(kind, answered) {
+		return err
 	}
 	return domain.GoalReviewRequired(thread.ID, thread.Goal, due.reviewedAt, due.reminded)
 }

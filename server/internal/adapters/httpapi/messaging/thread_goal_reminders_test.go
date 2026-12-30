@@ -25,6 +25,10 @@ func (failingGoalReminders) CountGoalRemindersSince(context.Context, int64, time
 	return 0, errors.New("count failed")
 }
 
+func (failingGoalReminders) AnsweredAuthorType(context.Context, int64, *int64) (string, error) {
+	return "", nil
+}
+
 func TestThreadGoalStateWarnsWhenRemindersCannotBeCounted(t *testing.T) {
 	t.Parallel()
 	var logs strings.Builder

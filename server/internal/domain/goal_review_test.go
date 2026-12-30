@@ -25,26 +25,19 @@ func TestGoalReviewRefused(t *testing.T) {
 
 func TestAnswersHuman(t *testing.T) {
 	t.Parallel()
-	parts := []ThreadParticipant{{AgentID: 1, AgentType: "human"}, {AgentID: 2, AgentType: "claude-code"}, {AgentID: 3, AgentType: "gateway"}}
-	human, agent, guest, unknown := int64(1), int64(2), int64(3), int64(4)
 	for _, tc := range []struct {
-		name      string
-		parent    *int64
-		kind      string
-		defaulted bool
-		want      bool
+		kind, author string
+		want         bool
 	}{
-		{"message to a human", &human, MessageKindMessage, false, true},
-		{"message to a guest", &guest, MessageKindMessage, false, true},
-		{"default reply to a human", &human, MessageKindMessage, true, true},
-		{"chosen request reply to a human", &human, MessageKindRequest, false, true},
-		{"default request reply to a human", &human, MessageKindRequest, true, false},
-		{"message to an agent", &agent, MessageKindMessage, false, false},
-		{"parent outside the thread", &unknown, MessageKindMessage, false, false},
-		{"parent without author", nil, MessageKindMessage, false, false},
+		{MessageKindMessage, "human", true},
+		{MessageKindMessage, "gateway", true},
+		{MessageKindMessage, "claude-code", false},
+		{MessageKindMessage, "", false},
+		{MessageKindRequest, "human", false},
+		{MessageKindRequest, "gateway", false},
 	} {
-		if got := AnswersHuman(parts, tc.parent, tc.kind, tc.defaulted); got != tc.want {
-			t.Errorf("%s: AnswersHuman = %v, want %v", tc.name, got, tc.want)
+		if got := AnswersHuman(tc.kind, tc.author); got != tc.want {
+			t.Errorf("AnswersHuman(%s, %q) = %v, want %v", tc.kind, tc.author, got, tc.want)
 		}
 	}
 }
