@@ -158,29 +158,29 @@ func (u *UIRepo) appendForYouSectionRow(rows pgx.Rows, out *uiports.UIForYouSect
 	return nil
 }
 
-func (u *UIRepo) appendForYouWaitCard(r *forYouSectionScanRow, extras *uiports.UIForYouSectionExtras) {
+func (u *UIRepo) appendForYouWaitCard(row *forYouSectionScanRow, extras *uiports.UIForYouSectionExtras) {
 	if extras.WaitCardsErr != nil {
 		return
 	}
 	card := uiports.PermissionWaitCard{
-		ID: r.id, SessionID: r.ref1, Key: r.s1, Tool: r.s2, Handle: r.s3, AgentType: r.s4,
-		Repo: r.s5, Machine: r.s6, SessionCode: r.s10, SessionRole: r.s11, RequestedAt: derefTime(r.ts),
+		ID: row.id, SessionID: row.ref1, Key: row.s1, Tool: row.s2, Handle: row.s3, AgentType: row.s4,
+		Repo: row.s5, Machine: row.s6, SessionCode: row.s10, SessionRole: row.s11, RequestedAt: derefTime(row.ts),
 	}
-	if err := u.openPermissionWaitCard(&card, r.ref2, r.tk2, r.j1); err != nil {
+	if err := u.openPermissionWaitCard(&card, row.ref2, row.tk2, row.j1); err != nil {
 		extras.WaitCardsErr = err
 		return
 	}
 	extras.WaitCards = append(extras.WaitCards, card)
 }
 
-func (u *UIRepo) appendForYouConsentAction(r *forYouSectionScanRow, extras *uiports.UIForYouSectionExtras) {
-	result, err := u.crypto.openActionJSON(r.ref2, "result", r.tk2, r.j1)
+func (u *UIRepo) appendForYouConsentAction(row *forYouSectionScanRow, extras *uiports.UIForYouSectionExtras) {
+	result, err := u.crypto.openActionJSON(row.ref2, "result", row.tk2, row.j1)
 	if err != nil {
-		extras.ConsentErr = fmt.Errorf("open consent action %d result: %w", r.id, err)
+		extras.ConsentErr = fmt.Errorf("open consent action %d result: %w", row.id, err)
 		return
 	}
 	extras.Consent.Actions = append(extras.Consent.Actions, uiports.ConsentActionRow{
-		InstallationID: r.ref1, ActionID: r.id, State: r.s1, FinishedAt: r.ts, Result: result,
+		InstallationID: row.ref1, ActionID: row.id, State: row.s1, FinishedAt: row.ts, Result: result,
 	})
 }
 
@@ -191,12 +191,12 @@ func derefTime(t *time.Time) time.Time {
 	return *t
 }
 
-func consentInstallationOf(r *forYouSectionScanRow, account *int64) uiports.ConsentInstallationRow {
-	row := uiports.ConsentInstallationRow{LastActivityAt: r.ts2}
-	row.Installation.MachineID, row.Installation.MachineName = r.ref1, r.s1
-	row.Installation.ID, row.Installation.Tool = r.id, r.s2
-	row.Installation.ToolAccountID, row.Installation.Capabilities = account, r.j1
-	row.Installation.LaunchConsent = launchConsentFromColumns(r.s7, r.s8)
-	row.Installation.MeasuredAt = r.ts
-	return row
+func consentInstallationOf(row *forYouSectionScanRow, account *int64) uiports.ConsentInstallationRow {
+	inst := uiports.ConsentInstallationRow{LastActivityAt: row.ts2}
+	inst.Installation.MachineID, inst.Installation.MachineName = row.ref1, row.s1
+	inst.Installation.ID, inst.Installation.Tool = row.id, row.s2
+	inst.Installation.ToolAccountID, inst.Installation.Capabilities = account, row.j1
+	inst.Installation.LaunchConsent = launchConsentFromColumns(row.s7, row.s8)
+	inst.Installation.MeasuredAt = row.ts
+	return inst
 }

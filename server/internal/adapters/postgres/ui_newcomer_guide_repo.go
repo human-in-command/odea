@@ -41,10 +41,10 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 		if err := rows.Scan(&machineID, &name, &tool, &t.Version, &t.Decision, &rawCaps); err != nil {
 			return nil, fmt.Errorf("scan newcomer machine: %w", err)
 		}
-		i, ok := index[machineID]
+		idx, ok := index[machineID]
 		if !ok {
-			i = len(facts.Machines)
-			index[machineID] = i
+			idx = len(facts.Machines)
+			index[machineID] = idx
 			facts.Machines = append(facts.Machines, domain.NewcomerMachine{ID: machineID, Name: name})
 		}
 		if tool == nil {
@@ -63,7 +63,7 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 			}
 		}
 		t.SpawnKind = string(caps.MissingKinds[domain.SpawnCapabilityKey])
-		facts.Machines[i].Tools = append(facts.Machines[i].Tools, t)
+		facts.Machines[idx].Tools = append(facts.Machines[idx].Tools, t)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

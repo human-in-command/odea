@@ -130,10 +130,10 @@ func permissionWaitCardsSQL(typeParam, ownerParam string) string {
 		  AND m.owner_user_id = ` + ownerParam
 }
 
-func (r *UIRepo) openPermissionWaitCard(c *uiports.PermissionWaitCard, actionOwnerID int64, keyID *string, rawPar []byte) error {
+func (r *UIRepo) openPermissionWaitCard(card *uiports.PermissionWaitCard, actionOwnerID int64, keyID *string, rawPar []byte) error {
 	rawPar, err := r.crypto.openActionJSON(actionOwnerID, "parameters", keyID, rawPar)
 	if err != nil {
-		return fmt.Errorf("open permission wait card %d: %w", c.ID, err)
+		return fmt.Errorf("open permission wait card %d: %w", card.ID, err)
 	}
 	if len(rawPar) == 0 {
 		return nil
@@ -143,8 +143,8 @@ func (r *UIRepo) openPermissionWaitCard(c *uiports.PermissionWaitCard, actionOwn
 		Seen        json.RawMessage `json:"vue"`
 	}
 	if json.Unmarshal(rawPar, &rec) == nil {
-		c.Description = rec.Description
-		c.Seen = len(rec.Seen) > 0
+		card.Description = rec.Description
+		card.Seen = len(rec.Seen) > 0
 	}
 	return nil
 }
