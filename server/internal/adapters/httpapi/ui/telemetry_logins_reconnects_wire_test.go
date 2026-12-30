@@ -2,14 +2,18 @@ package ui
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 )
 
 // The tests in this file prove that the typed responses of the telemetry,
@@ -368,5 +372,31 @@ func TestRecordFrontAcceptsNetworkKindsAndRefusesUnknownValues(t *testing.T) {
 	snap := collector.Snapshot(now)
 	if snap.FrontServer.TotalEvents != 4 {
 		t.Fatalf("TotalEvents = %d, want 4", snap.FrontServer.TotalEvents)
+	}
+}
+
+func TestTelemetryPostAcceptsNetworkRedrawOnlyWithAKnownStep(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 30, 18, 0, 0, 0, time.UTC)
+	handler := NewHandler(Deps{Telemetry: httpx.NewUITelemetryCollector(now), Clock: ports.NewFakeClock(now)})
+	body := `{"events":[
+		{"kind":"network_redraw","view":"reseau","step":"graph_rebuild","duree_ms":12.5},
+		{"kind":"network_redraw","view":"reseau"},
+		{"kind":"network_redraw","view":"reseau","step":"unknown_step"}
+	]}`
+	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
+	req := httptest.NewRequest(http.MethodPost, "/api/v3/ui/telemetry", strings.NewReader(body)).
+		WithContext(context.WithValue(context.Background(), httpx.ActorContextKey{}, actor))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Odea-Interface", "1")
+	rec := httptest.NewRecorder()
+
+	handler.HandleUITelemetry(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d, want 202 body=%s", rec.Code, rec.Body.String())
+	}
+	if got, want := strings.TrimSpace(rec.Body.String()), `{"accepted":1}`; got != want {
+		t.Fatalf("body = %s, want %s", got, want)
 	}
 }

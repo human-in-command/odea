@@ -6412,7 +6412,7 @@ export type DomainForYouItemState = 'filed' | 'modified' | 'new' | 'open';
 export type DomainFormerKeyRemovalState = 'keep' | 'none' | 'safe';
 
 /** Go: odea/server/internal/domain.FrontTelemetryKind */
-export type DomainFrontTelemetryKind = 'appel_lent' | 'delai_poll' | 'freeze_boucle' | 'freeze_longtask' | 'js_error' | 'js_unhandled_rejection' | 'longtask' | 'network_open' | 'network_open_stalled' | 'rendu_lent' | 'webgl_context_lost' | 'webgl_context_restored';
+export type DomainFrontTelemetryKind = 'appel_lent' | 'delai_poll' | 'freeze_boucle' | 'freeze_longtask' | 'js_error' | 'js_unhandled_rejection' | 'longtask' | 'network_open' | 'network_open_stalled' | 'network_redraw' | 'rendu_lent' | 'webgl_context_lost' | 'webgl_context_restored';
 
 /** Go: odea/server/internal/domain.GatewayAllowedAction */
 export type DomainGatewayAllowedAction = 'ask' | 'deposit a document' | 'read' | 'wait' | 'write';

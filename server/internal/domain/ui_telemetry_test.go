@@ -26,6 +26,12 @@ func TestValidateFrontTelemetryEvent(t *testing.T) {
 		{"network_open_stalled data_received", "network_open_stalled", "data_received"},
 		{"network_open_stalled library_ready", "network_open_stalled", "library_ready"},
 		{"network_open_stalled scene_created", "network_open_stalled", "scene_created"},
+		{"network_redraw graph_rebuild", "network_redraw", "graph_rebuild"},
+		{"network_redraw layout_recompute", "network_redraw", "layout_recompute"},
+		{"network_redraw tidy_start", "network_redraw", "tidy_start"},
+		{"network_redraw tidy_reaim", "network_redraw", "tidy_reaim"},
+		{"network_redraw camera_reframe", "network_redraw", "camera_reframe"},
+		{"network_redraw scene_reinit", "network_redraw", "scene_reinit"},
 	}
 	for _, tc := range valid {
 		if !ValidateFrontTelemetryEvent(tc.kind, tc.step) {
@@ -45,6 +51,12 @@ func TestValidateFrontTelemetryEvent(t *testing.T) {
 		{"network_open unknown step", "network_open", "bogus_step"},
 		{"network_open_stalled unknown step", "network_open_stalled", "bogus_step"},
 		{"js_error unknown step", "js_error", "bogus_step"},
+		{"network_redraw missing step", "network_redraw", ""},
+		{"network_redraw unknown step", "network_redraw", "bogus_step"},
+		{"network_redraw with open step", "network_redraw", "opened"},
+		{"network_open with redraw step", "network_open", "graph_rebuild"},
+		{"network_open_stalled with redraw step", "network_open_stalled", "graph_rebuild"},
+		{"js_error with redraw step", "js_error", "graph_rebuild"},
 	}
 	for _, tc := range invalid {
 		if ValidateFrontTelemetryEvent(tc.kind, tc.step) {

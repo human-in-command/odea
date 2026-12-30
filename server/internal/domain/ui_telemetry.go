@@ -15,6 +15,7 @@ const (
 	FrontTelemetryNetworkOpenStalled   FrontTelemetryKind = "network_open_stalled"
 	FrontTelemetryWebGLContextLost     FrontTelemetryKind = "webgl_context_lost"
 	FrontTelemetryWebGLContextRestored FrontTelemetryKind = "webgl_context_restored"
+	FrontTelemetryNetworkRedraw        FrontTelemetryKind = "network_redraw"
 )
 
 var validFrontTelemetryKinds = map[FrontTelemetryKind]struct{}{
@@ -30,6 +31,7 @@ var validFrontTelemetryKinds = map[FrontTelemetryKind]struct{}{
 	FrontTelemetryNetworkOpenStalled:   {},
 	FrontTelemetryWebGLContextLost:     {},
 	FrontTelemetryWebGLContextRestored: {},
+	FrontTelemetryNetworkRedraw:        {},
 }
 
 func IsValidFrontTelemetryKind(kind string) bool {
@@ -41,12 +43,19 @@ func RequiresNetworkOpenStep(kind FrontTelemetryKind) bool {
 	return kind == FrontTelemetryNetworkOpen || kind == FrontTelemetryNetworkOpenStalled
 }
 
+func RequiresNetworkRedrawStep(kind FrontTelemetryKind) bool {
+	return kind == FrontTelemetryNetworkRedraw
+}
+
 func ValidateFrontTelemetryEvent(kind, step string) bool {
 	if !IsValidFrontTelemetryKind(kind) {
 		return false
 	}
 	if RequiresNetworkOpenStep(FrontTelemetryKind(kind)) {
 		return IsValidNetworkOpenStep(step)
+	}
+	if RequiresNetworkRedrawStep(FrontTelemetryKind(kind)) {
+		return IsValidNetworkRedrawStep(step)
 	}
 	if step != "" && !IsValidNetworkOpenStep(step) {
 		return false

@@ -54262,6 +54262,7 @@ components:
             - longtask
             - network_open
             - network_open_stalled
+            - network_redraw
             - rendu_lent
             - webgl_context_lost
             - webgl_context_restored
