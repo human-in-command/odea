@@ -256,6 +256,16 @@
           "max": 40
         },
         {
+          "name": "lasting",
+          "flags": [
+            "--lasting"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "where lasting decisions and tasks are kept, one line, internal (edit, describe; \"\" clears it; 300 characters at most)",
+          "max": 300
+        },
+        {
           "name": "status",
           "former": "statut",
           "flags": [

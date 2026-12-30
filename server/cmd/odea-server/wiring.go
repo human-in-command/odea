@@ -326,6 +326,7 @@ type workerParts struct {
 	svc       *workerapp.Service
 	metrics   *httpx.Metrics
 	incidents *incidentsapp.Service
+	updates   *workerapp.UpdateChecker
 }
 
 func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.Pool, repos repositories, svcs services, st stores) workerParts {
@@ -404,7 +405,8 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		},
 	)
 	workerSvc.SetStuckDetector(stuckDetector)
-	return workerParts{svc: workerSvc, metrics: metrics, incidents: incidentSvc}
+	updates := wireUpdateCheck(workerSvc, cfg.UpdateCheck, &http.Client{}, st.ephemeral, clk, resolveBuildVersion(ServerVersion))
+	return workerParts{svc: workerSvc, metrics: metrics, incidents: incidentSvc, updates: updates}
 }
 
 // buildDatabaseHandler wires every dependency on the configured database and
@@ -501,6 +503,7 @@ func newHTTPDependencies(
 		MemorySearch:      memoryapp.NewSearch(memory, svcs.messaging, repos.memorySearch),
 		Conduct:           repos.conduct,
 		CommandUsage:      cmdUsage,
+		UpdateStatus:      worker.updates.Status,
 		MachineLoad:       machineLoad,
 		PublicAgentNames:  repos.messaging,
 		TeamContexts:      repos.ui,

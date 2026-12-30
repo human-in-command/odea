@@ -3,15 +3,16 @@ package apiv3
 type AvailabilityReason string
 
 const (
-	AvailabilitySuspended   AvailabilityReason = "suspended"
-	AvailabilityOffline     AvailabilityReason = "offline"
-	AvailabilityBusy        AvailabilityReason = "busy"
-	AvailabilityUnconnected AvailabilityReason = "unconnected"
-	AvailabilityPaused      AvailabilityReason = "paused"
-	AvailabilityFull        AvailabilityReason = "full"
-	AvailabilityNearlyFull  AvailabilityReason = "nearly_full"
-	AvailabilityUnmeasured  AvailabilityReason = "unmeasured"
-	AvailabilityReady       AvailabilityReason = "ready"
+	AvailabilitySuspended       AvailabilityReason = "suspended"
+	AvailabilityOffline         AvailabilityReason = "offline"
+	AvailabilityBusy            AvailabilityReason = "busy"
+	AvailabilityUnconnected     AvailabilityReason = "unconnected"
+	AvailabilityToolUnconfirmed AvailabilityReason = "tool_unconfirmed"
+	AvailabilityPaused          AvailabilityReason = "paused"
+	AvailabilityFull            AvailabilityReason = "full"
+	AvailabilityNearlyFull      AvailabilityReason = "nearly_full"
+	AvailabilityUnmeasured      AvailabilityReason = "unmeasured"
+	AvailabilityReady           AvailabilityReason = "ready"
 )
 
 func (r AvailabilityReason) Available() bool {
@@ -19,5 +20,6 @@ func (r AvailabilityReason) Available() bool {
 }
 
 func (r AvailabilityReason) Excluded() bool {
-	return r == AvailabilitySuspended || r == AvailabilityOffline || r == AvailabilityUnconnected
+	return r == AvailabilitySuspended || r == AvailabilityOffline || r == AvailabilityUnconnected ||
+		r == AvailabilityToolUnconfirmed
 }

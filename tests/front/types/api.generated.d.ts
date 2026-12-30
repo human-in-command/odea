@@ -356,7 +356,7 @@ export type Apiv3AutoAnswerStatus = 'corrected' | 'held' | 'sent';
 export type Apiv3AutoAnswerThreshold = 'from_80' | 'from_90' | 'from_95' | 'never';
 
 /** Go: odea/shared/apiv3.AvailabilityReason */
-export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'unconnected' | 'unmeasured';
+export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'tool_unconfirmed' | 'unconnected' | 'unmeasured';
 
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
@@ -5186,12 +5186,20 @@ export interface AuthAdminConsoleOrganizationJSON {
 export interface AuthAdminConsoleOverviewJSON {
   system: AuthAdminConsoleSystemJSON;
   encryption?: AuthAdminConsoleEncryptionJSON;
+  update: AuthAdminConsoleUpdateJSON;
   users: AuthAdminConsoleUserJSON[] | null;
   organizations: AuthAdminConsoleOrganizationJSON[] | null;
   machines: AuthAdminConsoleMachineJSON[] | null;
   generated_at: string;
   total_users: number;
   total_machines: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleReleaseJSON */
+export interface AuthAdminConsoleReleaseJSON {
+  version: string;
+  published_at: string;
+  notes_url: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleSystemJSON */
@@ -5203,6 +5211,14 @@ export interface AuthAdminConsoleSystemJSON {
   active_machines: number;
   pending_enrollments: number;
   unknown_migrations?: string[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUpdateJSON */
+export interface AuthAdminConsoleUpdateJSON {
+  state: DomainUpdateCheckState;
+  checked_at?: string;
+  failing_since?: string;
+  release?: AuthAdminConsoleReleaseJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUserJSON */
@@ -7512,6 +7528,9 @@ export interface DomainUnansweredRequest {
   recipients?: string[];
   request_id: number;
 }
+
+/** Go: odea/server/internal/domain.UpdateCheckState */
+export type DomainUpdateCheckState = 'disabled' | 'not_comparable' | 'unavailable' | 'unchecked' | 'up_to_date' | 'update_available';
 
 /** Go: odea/server/internal/domain.UsageReasoningSlice */
 export interface DomainUsageReasoningSlice {

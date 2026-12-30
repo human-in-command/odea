@@ -157,10 +157,10 @@ function underRemarksOf(ctx: DeckCardCtx, b: DeckBlock) {
   const { state, brs, passageQuote, openBlockModal, draw, openSheet, center } = ctx;
   const phone = state.mode === 'mobile';
   // On mobile, show inline remarks only on panel parts lacking their own comment button.
-  if (state.mode !== 'bureau' && !(phone && isContent(b))) return null;
+  if (state.mode !== 'bureau' && !(phone && (state.oneAtATime || isContent(b)))) return null;
   const rs = b.remarks || [];
   const pendingIds = pendingRemarkIds(state.doc);
-  const hasDraft = brs.has(b.id) && (phone || !state.openInputs.has(b.id));
+  const hasDraft = brs.has(b.id) && !state.oneAtATime && (phone || !state.openInputs.has(b.id));
   if (!rs.length && !hasDraft) return null;
   const shown = rs.slice(-2);
   const hiddenCount = Math.max(0, rs.length - shown.length);
@@ -223,9 +223,9 @@ function noteOf(ctx: DeckCardCtx, b: DeckBlock) {
 
 function inputUnderCardOf(ctx: DeckCardCtx, b: DeckBlock) {
   const { state, brs, passageQuote, draw, canWrite, pendingPassage, sendRemark, showRefusal, center } = ctx;
-  if (state.mode !== 'bureau' || b.archived || !canWrite()) return null;
+  if ((state.mode !== 'bureau' && !state.oneAtATime) || b.archived || !canWrite()) return null;
   const passage = pendingPassage(b.id);
-  if (!state.openInputs.has(b.id)) return null;
+  if (!state.oneAtATime && !state.openInputs.has(b.id)) return null;
   const ta = h('textarea', { class: 'trv-inline-ta', rows: '2',
     placeholder: tp('te.inline_ph', { id: b.id }),
     'aria-label': tp('te.inline_aria', { id: b.id }),
@@ -275,7 +275,7 @@ function inputUnderCardOf(ctx: DeckCardCtx, b: DeckBlock) {
   return h('div', { class: 'trv-inline-box' }, passageQuote(passage && passage.anchor, 300), tooLong, ta,
     h('div', { class: 'trv-inline-act' },
       h('span', { class: 'faint', text: asksDecision(b) ? tp('te.inline_quiet_redo') : tp('te.inline_quiet_read') }),
-      close, ok),
+      state.oneAtATime && !passage ? null : close, ok),
     err);
 }
 
