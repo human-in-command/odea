@@ -262,6 +262,55 @@ jobs:
       - name: Run Frontend display-module typecheck (per-file error ceilings)
         run: python3 tools/screens_typecheck.py check
 
+  # Measurement only (provisional, never merged): each folder of tests/front
+  # runs in one process, one result per folder, without stopping at the first failure.
+  front-measure:
+    name: Front tests per folder (measure)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Run each front test folder in one process
+        env:
+          TZ: UTC
+        run: |
+          shopt -s globstar nullglob
+          OUT="$RUNNER_TEMP/front-measure"
+          mkdir -p "$OUT"
+          {
+            echo "| Folder | Files | Tests | Pass | Fail | Exit | Seconds |"
+            echo "|---|---|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          group() {
+            local label="$1" pattern="$2"
+            local files=( $pattern )
+            local count=${#files[@]}
+            if [ "$count" -eq 0 ]; then return 0; fi
+            local log="$OUT/${label//\//_}.log"
+            local start rc secs tests pass fail
+            start=$(date +%s)
+            timeout 600 node --test --experimental-test-isolation=none "${files[@]}" > "$log" 2>&1
+            rc=$?
+            secs=$(( $(date +%s) - start ))
+            tests=$(grep -m1 '^# tests ' "$log" | awk '{print $3}')
+            pass=$(grep -m1 '^# pass ' "$log" | awk '{print $3}')
+            fail=$(grep -m1 '^# fail ' "$log" | awk '{print $3}')
+            echo "| $label | $count | ${tests:-?} | ${pass:-?} | ${fail:-?} | $rc | $secs |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$label: files=$count tests=${tests:-?} pass=${pass:-?} fail=${fail:-?} exit=$rc seconds=$secs"
+            return 0
+          }
+          group "root" "tests/front/*.test.*"
+          for dir in tests/front/*/; do
+            group "${dir%/}" "${dir}**/*.test.*"
+          done
+          echo "Measurement finished; per-folder results are in the job summary."
+
   go-connector:
     name: Go Host Connector (vet + test)
     needs: [changes]
