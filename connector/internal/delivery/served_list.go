@@ -71,6 +71,7 @@ type Deliverer struct {
 	// OnActivity: notifies SessionsLoop of a handover (`rereadList`
 	// true) or of a delivery / entry of a message (`rereadList` false).
 	OnActivity func(rereadList bool)
+	Use        func(tool string) (release func(), free bool)
 
 	mu          sync.Mutex
 	persistMu   sync.Mutex
@@ -130,6 +131,21 @@ func (l *Deliverer) journal(m string) {
 	if l.Journal != nil {
 		l.Journal(m)
 	}
+}
+
+func (l *Deliverer) use(tool string) (func(), bool) {
+	if l.Use == nil {
+		return func() {}, true
+	}
+	return l.Use(tool)
+}
+
+func (l *Deliverer) held(tool string) bool {
+	release, free := l.use(tool)
+	if free {
+		release()
+	}
+	return !free
 }
 
 func (l *Deliverer) reportActivity(rereadList bool) {

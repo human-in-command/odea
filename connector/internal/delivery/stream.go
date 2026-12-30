@@ -104,6 +104,9 @@ func (l *Deliverer) OneTurn() bool {
 		if s.closed {
 			continue
 		}
+		if l.held(s.Tool) {
+			s.nextTry = now + EntriesS
+		}
 		if s.nextTry <= now {
 			readyList = append(readyList, s)
 		} else {
