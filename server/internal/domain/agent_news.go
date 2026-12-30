@@ -66,6 +66,7 @@ var agentNews = []AgentNews{
 	{45, "odea spawn --account on an API-key account now needs --model <id> (odea machines): without it, 409 explicit_account_model_required; Odea no longer picks the model."},
 	{46, "A write may now remind you that a thread's steps are out of date (24 h without an update, or a session delegated from it ended): read them with odea steps <thread> (newer connector) and update what has moved. It never blocks."},
 	{47, "odea projects edit <name> --lasting \"…\" (newer connector): before writing something that must last, read the \"lasting decisions and tasks\" line of odea projects show <name>; when it is missing, fill it in with your human's agreement."},
+	{48, "After 10 ignored goal reminders, the pilot's messages and requests in that thread get 409 goal_review_required: run odea goal <thread> \"...\" or odea goal <thread> --confirm, then send again. Answering a human (--reply-to) stays open."},
 }
 
 func AgentNewsCatalog() []AgentNews {

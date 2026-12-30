@@ -58,3 +58,60 @@ func TestPostGoalStaleReminderAimsAtThePilot(t *testing.T) {
 		t.Fatalf("counted since %v, want the last review %v", repo.since, reviewed)
 	}
 }
+
+type stubReplyParent struct {
+	messagingports.MessageReadRepository
+	author int64
+}
+
+func (r stubReplyParent) GetMessage(context.Context, int64) (domain.Message, error) {
+	return domain.Message{AuthorAgent: &r.author}, nil
+}
+
+func TestCheckPostGoalReview(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	reviewed := now.AddDate(0, 0, -domain.DefaultGoalStaleDays)
+	pilot, other, human := int64(1), int64(2), int64(3)
+	session := domain.Actor{Kind: domain.ActorSession}
+	parent := int64(40)
+	limit := domain.DefaultGoalReviewRefuseAt
+	for _, tc := range []struct {
+		name            string
+		actor           domain.Actor
+		writer          int64
+		reminded        int
+		refuseAt        int
+		replyTo         *int64
+		replyToAuthorID int64
+		refused         bool
+	}{
+		{"pilot at the threshold", session, pilot, limit, limit, nil, 0, true},
+		{"pilot below the threshold", session, pilot, limit - 1, limit, nil, 0, false},
+		{"refusal turned off", session, pilot, 99, 0, nil, 0, false},
+		{"another agent", session, other, limit, limit, nil, 0, false},
+		{"a human", domain.Actor{Kind: domain.ActorOperator}, pilot, limit, limit, nil, 0, false},
+		{"answer to a human", session, pilot, limit, limit, &parent, human, false},
+		{"answer to an agent", session, pilot, limit, limit, &parent, other, true},
+	} {
+		repo := &stubGoalReminderRepo{
+			reminded: tc.reminded,
+			participants: []domain.ThreadParticipant{
+				{AgentID: pilot}, {AgentID: other}, {AgentID: human, AgentType: "human"},
+			},
+		}
+		svc := NewService(stubInlineTx{}, Stores{
+			Conduct:          repo,
+			ParticipantReads: repo,
+			GoalReminders:    repo,
+			MessageReads:     stubReplyParent{author: tc.replyToAuthorID},
+		}, nil, nil, stubFixedClock{now: now})
+		svc.SetConductConfig(domain.ConductConfig{GoalReviewRefuseAt: tc.refuseAt})
+		thread := domain.Thread{ID: 7, Goal: "Ship", GoalReviewedAt: &reviewed, CreatedBy: pilot}
+
+		err := svc.checkPostGoalReview(context.Background(), tc.actor, thread, resolvedActorIdentity{agentID: tc.writer}, domain.MessageKindMessage, tc.replyTo, false, now)
+		if (err != nil) != tc.refused {
+			t.Errorf("%s: err = %v, want refused %v", tc.name, err, tc.refused)
+		}
+	}
+}

@@ -7710,7 +7710,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3PostMessageResponse'
         4XX:
-          description: Domain or validation refusal
+          description: 'Domain or validation refusal. A session that pilots the thread gets 409 goal_review_required once too many stale goal reminders went unanswered (ODEA_GOAL_REVIEW_REFUSE_AT), except when it answers a person.'
           content:
             application/json:
               schema:
@@ -8513,7 +8513,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Apiv3CreateRequestResponse'
         4XX:
-          description: Domain or validation refusal
+          description: 'Domain or validation refusal. A session that pilots the thread gets 409 goal_review_required once too many stale goal reminders went unanswered (ODEA_GOAL_REVIEW_REFUSE_AT), except when it answers a person.'
           content:
             application/json:
               schema:

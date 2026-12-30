@@ -4,6 +4,7 @@ import (
 	"log/slog"
 
 	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
@@ -63,6 +64,9 @@ func newMessagingService(cfg config, logger *slog.Logger, clk ports.Clock, repos
 		PublicAgentNames:      repos.messaging,
 		ThreadZDR:             repos.messaging,
 	}, repos.auth, st.eventBus, clk)
+	conduct := domain.DefaultConductConfig()
+	conduct.GoalReviewRefuseAt = cfg.GoalReviewRefuseAt
+	messagingSvc.SetConductConfig(conduct)
 	messagingSvc.SetConductRepository(repos.conduct)
 	messagingSvc.SetLogger(logger)
 	messagingSvc.SetLocation(cfg.Location)

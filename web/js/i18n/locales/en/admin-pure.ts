@@ -249,6 +249,7 @@ export const TEXTS: Record<string, string> = {
   'cond.rule.volatile_goal': 'Volatile thread goal',
   'cond.rule.handoff_missing_sections': 'Incomplete handoff note',
   'cond.rule.not_received': 'Write with unread messages',
+  'cond.rule.goal_review_required': 'Goal review required',
   'cond.rule.question_already_open': 'Question already open',
   'cond.rule.self_contained_confirmation_required': 'Self-contained confirmation',
   'cond.rule.journal_refused': 'Diary threshold refused',

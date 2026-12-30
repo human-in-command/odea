@@ -165,6 +165,7 @@ const (
 	CodeMandateWithoutParticip  RefusalCode = "mandate_without_participation"
 	CodeFixedMandateNoHolder    RefusalCode = "fixed_mandate_without_holder"
 	CodeQuestionAlreadyOpen     RefusalCode = "question_already_open"
+	CodeGoalReviewRequired      RefusalCode = "goal_review_required"
 	CodeEmptyAnswer             RefusalCode = "empty_answer"
 	CodeAlreadyDecided          RefusalCode = "already_decided"
 	CodeAlreadyDone             RefusalCode = "already_done"

@@ -55,6 +55,8 @@ type ConductConfig struct {
 	JournalThreshold int
 	JournalRefuseAt  int
 	LongOver         int
+
+	GoalReviewRefuseAt int
 }
 
 func DefaultConductConfig() ConductConfig {
@@ -62,6 +64,8 @@ func DefaultConductConfig() ConductConfig {
 		JournalThreshold: DefaultJournalThreshold,
 		JournalRefuseAt:  DefaultJournalRefuseAt,
 		LongOver:         DefaultLongOverChars,
+
+		GoalReviewRefuseAt: DefaultGoalReviewRefuseAt,
 	}
 }
 
