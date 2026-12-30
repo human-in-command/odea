@@ -1,6 +1,7 @@
 
 import { api, h, navigate, tag, toolName } from '../core/core.ts';
 import { toolVersionNote } from './machines-tool-version-pure.ts';
+import { toolUpdateView } from './machines-tool-update-pure.ts';
 import { machineAdmin } from '../admin/admin.ts';
 import { toggleReconnect } from './machine-connect.ts';
 import { canReconnect } from './machine-connect-pure.ts';
@@ -10,7 +11,7 @@ import { connectableTools } from '../core/tools.ts';
 import { doOpenMenu } from '../sessions/session-actions.ts';
 import { machineLentSummaryLine } from '../core/layouts.ts';
 import type { MenuItemSpec } from '../core/menu-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.ts';
+import { noticeText, tn, tp } from '../i18n/i18n-pure.ts';
 import { mergeCandidates } from './machines-pure.ts';
 import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { filterItems, filterVisible, unreadAt } from './machines-view-pure.ts';
@@ -33,6 +34,27 @@ function versionNote(o: ToolRow): HTMLElement | null {
   return note.kind === 'older'
     ? tag(tp(note.labelKey), 'warn', tip)
     : h('span', { class: 'faint', text: tp(note.labelKey), title: tip });
+}
+
+function updateLine(c: BoardColumn, o: ToolRow, msg: HTMLElement, reload: () => unknown): HTMLElement | null {
+  const view = toolUpdateView({ available: o.available, availableCompat: o.availableCompat, testedMin: o.testedMin,
+    testedMax: o.testedMax, capable: o.updateCapability?.state === 'yes', mine: !!c.mine, update: o.update });
+  if (!view) return null;
+  const reason = view.tipKey === 'machines.update_unsupported_tip'
+    ? noticeText(o.updateCapability?.reason_code, o.updateCapability?.reason) : '';
+  const tip = view.tipKey ? reason || tp(view.tipKey) : null;
+  let button: HTMLButtonElement | null = null;
+  if (view.button) {
+    const b = h('button', { class: 'btn small', type: 'button', text: tp(view.button === 'retry' ? 'machines.update_retry' : 'machines.update_button'),
+      dataset: { key: `update|${c.id}|${o.outil}` } });
+    b.addEventListener('click', () => action([b], msg,
+      () => api('POST', `/api/v3/ui/machines/${c.id}/tools/${encodeURIComponent(o.outil)}/update`), reload));
+    button = b;
+  }
+  return h('div', { class: `ml-tool-update is-${view.tone}`, title: tip },
+    view.warning ? h('span', { class: 'ml-tool-update-warn', text: tp(view.warning.labelKey, view.warning.labelArgs) }) : null,
+    h('span', { text: tp(view.labelKey, view.labelArgs) }),
+    button);
 }
 
 export function createTabCells(ctx: CellsContext) {
@@ -68,6 +90,8 @@ export function createTabCells(ctx: CellsContext) {
         toolTitle(o.outil, !!o.deprecie), o.version ? h('span', { class: 'mono ml-muted', text: o.version }) : null,
         versionNote(o), prov ? h('span', { class: 'ml-muted', text: `· ${prov}` }) : null, ...toolConnectionNodes(o),
         h('span', { class: `ml-chip-state ${st || 'confirmed'}`, text: tp(stateKey) })), h('div', { class: 'ml-sub-right' }, rightControl), msg, mcpLine(o.mcp));
+      const update = st === 'absent' ? null : updateLine(c, o, msg, ctx.reload);
+      if (update) line.appendChild(update);
       const trace = formatToolDecisionTrace({ state: st, decidedBy: o.decidedBy, decidedAt: o.decidedAt });
       if (trace) line.appendChild(h('div', { class: 'ml-tool-trace', text: trace.text }));
       if (awaitsConsent(o)) {

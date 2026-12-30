@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // OverviewMachineRow is the machine projection read for GET /api/v3/machines.
@@ -103,6 +104,7 @@ type OverviewInstallationRow struct {
 
 	AvailableVersion   *string
 	AvailableCheckedAt *time.Time
+	Update             *apiv3.ToolUpdateProgress
 }
 
 // OverviewMachineSessionRow is one open session row for a machine.

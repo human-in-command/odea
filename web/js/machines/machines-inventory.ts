@@ -10,7 +10,7 @@ import { isMine, machineHealth, scopesView, UNREAD_LABELS } from './machines-vie
 import { mcpOf } from './machines-mcp-pure.ts';
 import type { MCPFacts } from './machines-mcp-pure.ts';
 import type { Consent, ConsentRequest } from './launch-consent-pure.ts';
-import type { Apiv3MachineScopes } from '../../../tests/front/types/api.generated.js';
+import type { Apiv3MachineScopes, Apiv3ToolUpdateProgress } from '../../../tests/front/types/api.generated.js';
 // Reachable module import for the zero-bundler app (no runtime code in machines-inventory-types.ts).
 import './machines-inventory-types.ts';
 import type { MachineRow, RepoIn, RootIn, ConnectorIn, SystemIn, ToolIn, CapabilityIn, InvMachine } from './machines-inventory-types.ts';
@@ -29,6 +29,10 @@ export type ToolRow = {
   compat?: string | null,
   testedMin?: string | null,
   testedMax?: string | null,
+  available?: string | null,
+  availableCompat?: string | null,
+  update?: Apiv3ToolUpdateProgress | null,
+  updateCapability?: CapabilityIn | null,
   decidedBy?: string | null,
   decidedAt?: string | null,
 };
@@ -176,7 +180,9 @@ export function machineTools(p: InvMachine): ToolRow[] {
       account: i.tool_account_id ?? null, credentialMissing: !!i.credential_missing, mcp: mcpOf(i),
       consent: i.launch_consent, consentRequest: i.consent_request,
       compat: i.compat_status || null, testedMin: i.tested_min_version || null, testedMax: i.tested_max_version || null,
-      decidedBy: i.decided_by || null, decidedAt: i.decided_at || null });
+      decidedBy: i.decided_by || null, decidedAt: i.decided_at || null,
+      available: i.available_version || null, availableCompat: i.available_compat_status || null,
+      update: i.update || null, updateCapability: i.capabilities?.['odea/host.tool.update'] || null });
   }
   for (const o of (p.inventory && p.inventory.tools) || []) {
     if (!o.tool) continue;

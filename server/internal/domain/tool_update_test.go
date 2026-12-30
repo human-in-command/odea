@@ -83,3 +83,22 @@ func TestToolUpdateOutcome(t *testing.T) {
 		}
 	}
 }
+
+func TestReadToolUpdate(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		state, result string
+		want          apiv3.ToolUpdateProgress
+	}{
+		{ActionStateRequested, "", apiv3.ToolUpdateProgress{ActionID: 7, State: apiv3.ActionStateRequested}},
+		{ActionStateInProgress, "", apiv3.ToolUpdateProgress{ActionID: 7, State: apiv3.ActionStateInProgress}},
+		{ActionStateDone, `{"version_after":"2.0.0"}`, apiv3.ToolUpdateProgress{ActionID: 7, State: apiv3.ActionStateDone, VersionAfter: "2.0.0"}},
+		{ActionStateFailed, `{"cause":"tool_busy"}`, apiv3.ToolUpdateProgress{ActionID: 7, State: apiv3.ActionStateFailed, Cause: apiv3.ToolUpdateToolBusy}},
+		{ActionStateCancelled, "", apiv3.ToolUpdateProgress{ActionID: 7, State: apiv3.ActionStateFailed, Cause: apiv3.ToolUpdateFailed}},
+	}
+	for _, testCase := range cases {
+		if got := ReadToolUpdate(7, testCase.state, []byte(testCase.result)); got != testCase.want {
+			t.Errorf("%s: %+v, want %+v", testCase.state, got, testCase.want)
+		}
+	}
+}
