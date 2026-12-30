@@ -1,9 +1,10 @@
 // #943 — the line of an arrival says whether the participant came on its own or was invited,
 // by whom, and why. Pure rendering only: no database, no browser.
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+const test = (name, body) => nodeTest(name, async (t) => { try { await body(t); } finally { setAppLanguage('fr'); } });
 
 const sys = (event, event_data = {}) => ({ id: 1, kind: 'system', event, event_data, content: '' });
 const line = (event, data) => eventRendering(sys(event, data)).texte;

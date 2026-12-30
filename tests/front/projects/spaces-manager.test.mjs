@@ -416,6 +416,8 @@ test('a project whose services cannot be read says so on its card, with no butto
     assert.equal(findAll(card, (n) => n.tagName === 'BUTTON').length, 0);
     // Flush pending card reads before restoring globals.
     for (let i = 0; i < 5; i += 1) await tick();
+    repos.askProject(null);
+    await repos.loadRepositories();
   } finally {
     restore();
   }

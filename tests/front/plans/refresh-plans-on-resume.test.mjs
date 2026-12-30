@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 
 import { installFakeDom } from '../network/network-test-helpers.mjs';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+const test = (name, body) => nodeTest(name, async (t) => { try { await body(t); } finally { setAppLanguage('fr'); } });
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
 

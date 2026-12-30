@@ -455,5 +455,6 @@ for (const lang of ['fr', 'en']) {
       if (members.length === 1) assert.deepEqual(plain(eventRendering(members[0])), want.single, `single: ${name}`);
       assert.deepEqual(plain(mergeEvents(members).map((g) => g.rendering)), want.merged, `merged: ${name}`);
     });
+    setAppLanguage('fr');
   });
 }

@@ -85,6 +85,7 @@ function installFakeDom(fetchHandler) {
       if (k === 'class') this.className = String(v);
     }
     getAttribute(k) { return k in this.attributes ? this.attributes[k] : null; }
+    removeAttribute(k) { delete this.attributes[k]; }
     addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
     removeEventListener(t, fn) {
       if (this.listeners[t]) this.listeners[t] = this.listeners[t].filter((f) => f !== fn);
@@ -242,6 +243,7 @@ test('refreshPlans drops unbound orphan duplicates before rendering ribbon cards
     const cards = host.querySelectorAll('.pl-card');
     assert.equal(cards.length, 1, 'only the active machine-bound account renders a ribbon card');
     assert.equal(cards[0].dataset.provider, 'xai:902');
+    await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
     setAppLanguage('fr');
     dom.restore();

@@ -9,6 +9,14 @@ the reason of each entry. A process writes an end marker when it reaches the end
 its test run; a test that ends the process early (process.exit) leaves no marker and
 fails the run, with the folder or file named.
 
+With --reverse, Node would sort the files it is given, so each folder runs
+through a temporary entry that imports them in reverse order. An import that
+throws is caught, the remaining files still run, and the error is reported by
+a per-file test at the end of the entry. The reporter does not count a
+synthetic pass for a file that registered tests of its own; it counts one for
+a file without node:test, as in the normal order, and a synthetic failure
+always counts.
+
 Usage: python3 tools/front_tests.py [--root DIR] [--reverse]
 """
 
@@ -70,7 +78,18 @@ def node_command(root: Path, files: list[str]) -> list[str]:
 
 
 def order_entry(root: Path, files: list[str]) -> str:
-    return "".join(f"await import({json.dumps((root / rel).as_uri())});\n" for rel in files)
+    lines = ["import test from 'node:test';\n", "const results = [];\n"]
+    for rel in files:
+        uri = json.dumps((root / rel).as_uri())
+        path = json.dumps((root / rel).as_posix())
+        lines.append(
+            f"try {{ await import({uri}); results.push([{path}, null]); }} "
+            f"catch (error) {{ results.push([{path}, error]); }}\n"
+        )
+    lines.append("for (const [file, error] of results) {\n")
+    lines.append("  test(`front-file ${file}`, () => { if (error) throw error; });\n")
+    lines.append("}\n")
+    return "".join(lines)
 
 
 def run_files(root: Path, files: list[str]) -> tuple[int, str]:

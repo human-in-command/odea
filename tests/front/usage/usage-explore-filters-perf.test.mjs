@@ -851,7 +851,7 @@ test('usage.js aborts in-flight fetch on route departure, defers hidden odea:con
     }));
 
     const stateMod = await import('../../../web/js/shell/state.ts');
-    const usageMod = await import('../../../web/js/usage/usage.ts');
+    const usageMod = await import('../../../web/js/usage/usage.ts?world=usage-perf');
     const resp = makeRichResponse(2);
     try {
       stateMod.setCurrent('consommation');

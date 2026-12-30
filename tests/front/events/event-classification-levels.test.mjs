@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { classifyEvent, eventRendering } from '../../../web/js/events/events-pure.ts';
 import { indexThreadDocuments, threadLineDocumentStatus } from '../../../web/js/documents/documents-pure.ts';
 import { instanceDateTime } from '../../../web/js/core/core-pure.ts';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const sys = (event, event_data = {}) => ({ id: 1, kind: 'system', event, event_data, content: '' });
 
 test('Level 1 (action) — files added, deck opened, document deposited, new version', () => {
+  setAppLanguage('fr');
   const f = classifyEvent(sys('document', { actor: { name: 'cartes-gemini@host' }, title: 'Plateau Grimdark', files: 3 }));
   assert.equal(f.niveau, 'action');
   assert.equal(f.qui, 'cartes-gemini');
@@ -27,6 +29,7 @@ test('Level 1 (action) — files added, deck opened, document deposited, new ver
 });
 
 test('Level 2 (alert) — credit exhausted, launch/end failure, cold close, expired invite', () => {
+  setAppLanguage('fr');
   const c = classifyEvent(sys('invited', { cause: 'credit_exhausted', credit: { session: 'web-portal-zcode@host « Dev T-2425 »', provider: 'zai', provider_label: 'GLM Coding Plan', window: '5h', utilization: 100.2, reset_time: '01:29', target_tool: 'gemini' } }));
   assert.equal(c.niveau, 'alerte');
   assert.match(c.action, /GLM Coding Plan/);
@@ -58,6 +61,7 @@ test('Level 3 (discreet -> null) — human feedback, archives, notes, handoffs, 
 });
 
 test('document or deck already decided, filed, read, archived, or note drops back to discreet Level 3', () => {
+  setAppLanguage('fr');
   const index = indexThreadDocuments([
     { genre: 'travail', key: 't1148', id: 1148, titre: 'Maquettes', nature: 'decide', blocks: 7, to_review: 0, deck_state: 'reviewed', reader: { state: 'answered', answered: true } },
     { genre: 'travail', key: 't1149', id: 1149, titre: 'En cours', nature: 'decide', blocks: 4, to_review: 2 },
@@ -119,6 +123,7 @@ test('document or deck already decided, filed, read, archived, or note drops bac
 });
 
 test('instanceDateTime always renders DD/MM HH:MM (Paris time), even on the same day', () => {
+  setAppLanguage('fr');
   const aujourdhui = new Date();
   const renduAuj = instanceDateTime(aujourdhui.toISOString());
   assert.match(renduAuj, /^\d{2}\/\d{2} \d{2}:\d{2}$/);

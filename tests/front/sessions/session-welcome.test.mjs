@@ -10,9 +10,13 @@ const I = await import(new URL(
   '../../../web/js/i18n/i18n-pure.ts', import.meta.url).href);
 
 // The labels are asserted in English: the catalogue is read in the language of the reader.
-const test = (name, body) => nodeTest(name, () => {
+const test = (name, body) => nodeTest(name, async () => {
   I.setAppLanguage('en');
-  return body();
+  try {
+    await body();
+  } finally {
+    I.setAppLanguage('fr');
+  }
 });
 
 const f = () => {};

@@ -206,6 +206,35 @@ class RealProcessTest(unittest.TestCase):
         self.assertEqual(status, 0, output)
         self.assertEqual((root / 'order.txt').read_text(encoding='utf-8').split(), ['c', 'b', 'a'])
 
+    def test_reverse_runs_the_files_after_one_that_throws_at_import(self):
+        root = self.tree({
+            'tests/front/plans/a.test.mjs':
+                "import test from 'node:test';\ntest('one', () => {});\ntest('two', () => {});\n",
+            'tests/front/plans/throws.test.mjs': "throw new Error('boom at import');\n",
+        })
+        status, output = self.run_runner(root, '--reverse')
+        self.assertEqual(status, 1, output)
+        finished, failures, counts = ft.parse_output(output)
+        self.assertTrue(finished, output)
+        self.assertEqual(counts, {'tests': 3, 'pass': 2, 'fail': 1, 'skipped': 0, 'todo': 0})
+        self.assertIn('one', output)
+        self.assertIn('two', output)
+        self.assertTrue(any('throws.test.mjs' in failure for failure in failures), failures)
+        self.assertFalse(any('a.test.mjs' in failure for failure in failures), failures)
+
+    def test_reverse_counts_a_module_only_file_as_one_test(self):
+        root = self.tree({
+            'tests/front/plans/a.test.mjs': "import test from 'node:test';\ntest('a', () => {});\n",
+            'tests/front/plans/module.test.mjs':
+                "import assert from 'node:assert';\nassert.equal(1, 1);\n",
+        })
+        status, output = self.run_runner(root, '--reverse')
+        self.assertEqual(status, 0, output)
+        finished, failures, counts = ft.parse_output(output)
+        self.assertTrue(finished, output)
+        self.assertEqual(failures, [])
+        self.assertEqual(counts, {'tests': 2, 'pass': 2, 'fail': 0, 'skipped': 0, 'todo': 0})
+
 
 if __name__ == '__main__':
     unittest.main()

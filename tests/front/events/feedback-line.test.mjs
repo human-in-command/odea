@@ -13,4 +13,5 @@ test('the line about an answer says its counts in the language of the interface'
   setAppLanguage('en');
   assert.match(documentText(answered), /\(2 \S+ · 1 remark\)$/);
   assert.match(documentText({ ...sent, summary: '1 remark' }), /\(1 remark\)$/, 'a line written before keeps its text');
+  setAppLanguage('fr');
 });

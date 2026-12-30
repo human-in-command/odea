@@ -1,10 +1,11 @@
-import { describe, it } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { eventRendering, mergeEvents } from '../../../web/js/events/events-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 describe('the arrival line of a launched session shows why its launcher imposed a choice', () => {
+  afterEach(() => setAppLanguage('fr'));
   const joined = (extra = {}) => ({
     kind: 'system', event: 'joined',
     event_data: { cause: 'launch', participant: 'Worker#abc', actor: { name: 'Lead' }, ...extra },
@@ -49,6 +50,7 @@ describe('the arrival line of a launched session shows why its launcher imposed 
 });
 
 describe('a launch chain: the start line says the subscription and the refusals (#1007)', () => {
+  afterEach(() => setAppLanguage('fr'));
   const joined = (extra = {}) => ({
     kind: 'system', event: 'joined',
     event_data: { cause: 'launch', participant: 'Worker#abc', actor: { name: 'Lead' }, ...extra },

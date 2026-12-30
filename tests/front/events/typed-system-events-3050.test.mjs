@@ -1,11 +1,12 @@
 process.env.TZ = 'UTC';
 
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import { eventIconKind } from '../../../web/js/events/event-icons-pure.ts';
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
 import { EVENT_DISPLAY_LEVEL, groupEventSeries, seriesInlineLabel } from '../../../web/js/events/events-series-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+const test = (name, body) => nodeTest(name, async (t) => { try { await body(t); } finally { setAppLanguage('fr'); } });
 
 globalThis.addEventListener ??= () => {};
 

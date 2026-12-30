@@ -27,5 +27,6 @@ test('waiting_turn renders from structured fields without raw server prose', () 
   const rEn = E.eventRendering(ligne([{ emoji: '✅' }], { message_ids: [5] }));
   assert.match(rEn.texte, /^x is busy with a turn \(since 19\/12 11:00\) — 1 message waiting$/);
   assert.equal(rEn.libelle, 'delivered ✅');
+  setAppLanguage('fr');
 });
 

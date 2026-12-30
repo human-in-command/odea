@@ -1,7 +1,7 @@
-
-import test, { beforeEach } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installFakeDom } from '../network/network-test-helpers.mjs';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 const MESSAGE = {
   id: 901,
@@ -17,23 +17,27 @@ const fetchHandler = async () => {
   return { ok: true, status: 201, headers: new Headers(), json: async () => body, text: async () => JSON.stringify(body) };
 };
 
-installFakeDom({ fetchHandler });
-beforeEach(() => { globalThis.fetch = fetchHandler; });
+async function withDraftDom(fn) {
+  const dom = installFakeDom({ fetchHandler });
+  Object.defineProperty(globalThis.Node.prototype, 'isConnected', {
+    configurable: true,
+    get() {
+      let cur = this;
+      while (cur.parentNode) cur = cur.parentNode;
+      return cur === globalThis.document.documentElement;
+    },
+  });
+  try {
+    const { postFromComposer } = await import('../../../web/js/threads/thread-send.ts');
+    const { lengthWarning } = await import('../../../web/js/composer/composer.ts');
+    await fn({ postFromComposer, lengthWarning });
+  } finally {
+    setAppLanguage('fr');
+    dom.restore();
+  }
+}
 
-// The fake DOM has no `isConnected`: a node counts as connected when its root is the document.
-Object.defineProperty(globalThis.Node.prototype, 'isConnected', {
-  configurable: true,
-  get() {
-    let cur = this;
-    while (cur.parentNode) cur = cur.parentNode;
-    return cur === globalThis.document.documentElement;
-  },
-});
-
-const { postFromComposer } = await import('../../../web/js/threads/thread-send.ts');
-const { lengthWarning } = await import('../../../web/js/composer/composer.ts');
-
-function openThread(typed) {
+function openThread(typed, lengthWarning) {
   const doc = globalThis.document;
   const box = doc.createElement('div');
   doc.body.appendChild(box);
@@ -69,25 +73,31 @@ function openThread(typed) {
 }
 
 test('a written message is posted: the draft is cleared and the warning refreshed, without error', async () => {
-  const { ctx, ta, warning } = openThread('bonjour');
-  const ok = await postFromComposer(ctx, 'bonjour', { btn: null, keepDraft: false });
-  assert.equal(ok, true);
-  assert.equal(ta.value, '');
-  assert.equal(warning.textContent, '');
+  await withDraftDom(async ({ postFromComposer, lengthWarning }) => {
+    const { ctx, ta, warning } = openThread('bonjour', lengthWarning);
+    const ok = await postFromComposer(ctx, 'bonjour', { btn: null, keepDraft: false });
+    assert.equal(ok, true);
+    assert.equal(ta.value, '');
+    assert.equal(warning.textContent, '');
+  });
 });
 
 test('the draft is cleared only once the local message is shown in the stream', async () => {
-  const { ctx, clears } = openThread('bonjour');
-  await postFromComposer(ctx, 'bonjour', { btn: null, keepDraft: false });
-  assert.ok(clears.length >= 1, 'the draft was cleared');
-  for (const shown of clears) {
-    assert.equal(shown, 1, 'the local message was already in the stream when the draft was cleared');
-  }
+  await withDraftDom(async ({ postFromComposer, lengthWarning }) => {
+    const { ctx, clears } = openThread('bonjour', lengthWarning);
+    await postFromComposer(ctx, 'bonjour', { btn: null, keepDraft: false });
+    assert.ok(clears.length >= 1, 'the draft was cleared');
+    for (const shown of clears) {
+      assert.equal(shown, 1, 'the local message was already in the stream when the draft was cleared');
+    }
+  });
 });
 
 test('a shortcut (keepDraft) leaves the writing area untouched', async () => {
-  const { ctx, ta, clears } = openThread('brouillon en cours');
-  await postFromComposer(ctx, 'Où ça en est ?', { btn: null, keepDraft: true });
-  assert.equal(ta.value, 'brouillon en cours');
-  assert.deepEqual(clears, []);
+  await withDraftDom(async ({ postFromComposer, lengthWarning }) => {
+    const { ctx, ta, clears } = openThread('brouillon en cours', lengthWarning);
+    await postFromComposer(ctx, 'Où ça en est ?', { btn: null, keepDraft: true });
+    assert.equal(ta.value, 'brouillon en cours');
+    assert.deepEqual(clears, []);
+  });
 });

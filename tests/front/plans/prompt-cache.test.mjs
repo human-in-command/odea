@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
 const C = await import(STATIC + 'js/plans/prompt-cache-pure.ts');
 const { setAppLanguage } = await import(STATIC + 'js/i18n/i18n-pure.ts');
-setAppLanguage('en');
+const test = (name, body) => nodeTest(name, async () => { setAppLanguage('en'); try { await body(); } finally { setAppLanguage('fr'); } });
 
 const usual1h = { precision: 'fixed', minutes: 60 };
 const claudeCache = {

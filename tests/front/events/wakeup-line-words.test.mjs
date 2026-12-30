@@ -29,5 +29,6 @@ for (const [lang, cadences, stops] of [
     setAppLanguage(lang);
     for (const [code, words] of Object.entries(cadences)) assert.ok(set(code).endsWith(`— ${words}`), set(code));
     for (const [code, words] of Object.entries(stops)) assert.equal(stop(code), words);
+    setAppLanguage('fr');
   });
 }
