@@ -140,6 +140,11 @@ type Connector struct {
 	wakeup       chan struct{}
 
 	availableVersions availableVersions
+	holds             toolHolds
+	toolClock         toolClock
+	OnToolReleased    func()
+	launchMu          sync.Mutex
+	declareMu         sync.Mutex
 
 	// a reconnectable tool says it is disconnected (last heartbeat of the
 	// connections): ReconnectionLoop queries Odea.
