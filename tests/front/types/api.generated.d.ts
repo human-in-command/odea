@@ -2092,6 +2092,8 @@ export interface Apiv3MachineInstallation {
   mcp?: Apiv3InstallationMCP;
   available_version?: string;
   available_checked_at?: string;
+  available_compat_status?: Apiv3CompatStatus;
+  update?: Apiv3ToolUpdateProgress;
   launch_consent?: Apiv3LaunchConsent;
   consent_request?: Apiv3LaunchConsentRequest;
   decided_by?: string;
@@ -4291,6 +4293,17 @@ export type Apiv3ToolAccountState = 'absent' | 'confirmed' | 'detected' | 'exclu
 
 /** Go: odea/shared/apiv3.ToolAccountType */
 export type Apiv3ToolAccountType = 'api' | 'local' | 'subscription';
+
+/** Go: odea/shared/apiv3.ToolUpdateFailure */
+export type Apiv3ToolUpdateFailure = 'tool_busy' | 'update_failed' | 'version_unchanged';
+
+/** Go: odea/shared/apiv3.ToolUpdateProgress */
+export interface Apiv3ToolUpdateProgress {
+  action_id: number;
+  state: Apiv3ActionState;
+  cause?: Apiv3ToolUpdateFailure;
+  version_after?: string;
+}
 
 /** Go: odea/shared/apiv3.ToolUpdateState */
 export type Apiv3ToolUpdateState = 'in_progress' | 'requested';

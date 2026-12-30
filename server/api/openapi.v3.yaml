@@ -28284,6 +28284,13 @@ components:
             - 'null'
         available_checked_at:
           type: string
+        available_compat_status:
+          type: string
+          enum:
+            - supported
+            - unknown
+            - unsupported_older
+            - untested_newer
         available_version:
           type: string
         capabilities:
@@ -28353,6 +28360,8 @@ components:
           type:
             - integer
             - 'null'
+        update:
+          $ref: '#/components/schemas/Apiv3ToolUpdateProgress'
         version:
           type:
             - string
@@ -34574,6 +34583,31 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3QuotaWindow'
+    Apiv3ToolUpdateProgress:
+      type: object
+      required:
+        - action_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        cause:
+          type: string
+          enum:
+            - tool_busy
+            - update_failed
+            - version_unchanged
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        version_after:
+          type: string
     Apiv3TurnFailureResponse:
       type: object
       required:

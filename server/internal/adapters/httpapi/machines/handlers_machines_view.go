@@ -174,6 +174,7 @@ func buildMachineInstallationsAndRepos(
 			modelDescs = map[string]modelDescriptionJSON{}
 		}
 		decidedBy, decidedAt := idx.toolDecision(machineID, inst.Tool)
+		available, availableCompat := newerAvailableVersion(inst)
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
 			ID:                 inst.ID,
 			Tool:               inst.Tool,
@@ -190,7 +191,9 @@ func buildMachineInstallationsAndRepos(
 			TestedMinVersion:   inst.TestedMinVersion,
 			TestedMaxVersion:   inst.TestedMaxVersion,
 			CompatStatus:       inst.CompatStatus,
-			AvailableVersion:   inst.AvailableVersion,
+			AvailableVersion:   available,
+			AvailableCompat:    availableCompat,
+			Update:             inst.Update,
 			AvailableCheckedAt: httpx.NullableTimeStr(inst.AvailableCheckedAt),
 			Family:             httpx.ToolFamilyName(inst.Tool),
 			Level:              lvl,
@@ -222,6 +225,20 @@ func buildMachineInstallationsAndRepos(
 		}
 	}
 	return res
+}
+
+func newerAvailableVersion(inst machinesports.OverviewInstallationRow) (*string, apiv3.CompatStatus) {
+	if inst.AvailableVersion == nil || inst.Version == nil || !apiv3.NewerToolVersion(*inst.AvailableVersion, *inst.Version) {
+		return nil, ""
+	}
+	var testedMin, testedMax string
+	if inst.TestedMinVersion != nil {
+		testedMin = *inst.TestedMinVersion
+	}
+	if inst.TestedMaxVersion != nil {
+		testedMax = *inst.TestedMaxVersion
+	}
+	return inst.AvailableVersion, apiv3.CompatStatus(domain.EvaluateCompatStatus(*inst.AvailableVersion, testedMin, testedMax))
 }
 
 func collectInstallationDecl(

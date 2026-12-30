@@ -9,6 +9,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
+	"odea/shared/apiv3"
 )
 
 func TestCollectInstallationDeclPreservesMetadataAndKinds(t *testing.T) {
@@ -221,5 +222,23 @@ func TestBuildOverviewToolAccountsLocalityAndAttachSuggestion(t *testing.T) {
 	}
 	if got[1].AttachSuggestion == nil || got[1].AttachSuggestion.TargetID != 10 || got[1].AttachSuggestion.MatchedWindow != "week" {
 		t.Fatalf("source account 11 attach_suggestion = %+v, want target=10 window=week", got[1].AttachSuggestion)
+	}
+}
+
+func TestNewerAvailableVersion(t *testing.T) {
+	t.Parallel()
+	installed, tested := "1.2.0", "1.5.0"
+	for available, want := range map[string]apiv3.CompatStatus{
+		"1.2.0":  "",
+		"1.1.0":  "",
+		"1.4.0":  apiv3.CompatStatusSupported,
+		"1.10.0": apiv3.CompatStatusUntestedNewer,
+	} {
+		got, compat := newerAvailableVersion(machinesports.OverviewInstallationRow{
+			Version: &installed, AvailableVersion: &available, TestedMinVersion: &installed, TestedMaxVersion: &tested,
+		})
+		if (got != nil) != (want != "") || compat != want {
+			t.Errorf("%s: %v %q, want %q", available, got, compat, want)
+		}
 	}
 }

@@ -228,6 +228,8 @@ type MachineInstallation struct {
 	MCP                *InstallationMCP            `json:"mcp,omitempty"`
 	AvailableVersion   *string                     `json:"available_version,omitempty"`
 	AvailableCheckedAt *string                     `json:"available_checked_at,omitempty"`
+	AvailableCompat    CompatStatus                `json:"available_compat_status,omitempty"`
+	Update             *ToolUpdateProgress         `json:"update,omitempty"`
 	// LaunchConsent is absent when it does not apply or cannot be told.
 	LaunchConsent *LaunchConsent `json:"launch_consent,omitempty"`
 	// ConsentRequest follows the owner's consent while it is still awaited.

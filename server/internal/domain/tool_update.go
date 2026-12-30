@@ -77,3 +77,20 @@ func ToolUpdateOutcome(state, requestedFrom string, reported apiv3.ToolUpdateRes
 	}
 	return ActionStateFailed, outcome
 }
+
+func ReadToolUpdate(actionID int64, state string, result []byte) apiv3.ToolUpdateProgress {
+	progress := apiv3.ToolUpdateProgress{ActionID: actionID, State: apiv3.ActionState(state)}
+	reported, _ := apiv3.DecodeActionParameters[apiv3.ToolUpdateResult](result)
+	switch state {
+	case ActionStateRequested, ActionStateInProgress:
+	case ActionStateDone:
+		progress.VersionAfter = reported.VersionAfter
+	default:
+		progress.State = apiv3.ActionStateFailed
+		progress.Cause = reported.Cause
+		if !progress.Cause.Known() {
+			progress.Cause = apiv3.ToolUpdateFailed
+		}
+	}
+	return progress
+}
