@@ -7373,6 +7373,9 @@ export interface DomainOpenedEvent {
 /** Go: odea/server/internal/domain.OrgAccountState */
 export type DomainOrgAccountState = 'active' | 'suspended';
 
+/** Go: odea/server/internal/domain.OrgRole */
+export type DomainOrgRole = 'admin' | 'guest' | 'member' | 'owner';
+
 /** Go: odea/server/internal/domain.PendingInviteState */
 export type DomainPendingInviteState = 'approved_team' | 'approved_thread' | 'cancelled' | 'pending' | 'refused';
 
@@ -10489,6 +10492,13 @@ export interface UiOrgMemberRemovedJSON {
   threads_left: number[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.orgMemberRoleChangedJSON */
+export interface UiOrgMemberRoleChangedJSON {
+  organization_id: number;
+  login: string;
+  role: DomainOrgRole;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.orgRenamedJSON */
 export interface UiOrgRenamedJSON {
   id: number;
@@ -11917,6 +11927,7 @@ export interface Routes {
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationItemJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;
+  'PATCH /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRoleChangedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;

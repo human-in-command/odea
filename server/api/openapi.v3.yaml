@@ -11352,6 +11352,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: patch_ui_organizations_org_id_members_login
+      summary: Update organizations/<org_id>/members/<login> (UI)
+      tags:
+        - interface
+      security:
+        - MachineToken: []
+      parameters:
+        - name: org_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Org Id
+        - name: login
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgMemberRoleBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiOrgMemberRoleChangedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/organizations/{org_id}/teams:
     post:
       operationId: post_ui_organizations_org_id_teams
@@ -22946,6 +22985,21 @@ components:
       required:
         - reason
       title: SessionTerminationRequestBody
+    OrgMemberRoleBody:
+      properties:
+        role:
+          type: string
+          enum:
+            - owner
+            - admin
+            - member
+            - guest
+          title: Role
+      additionalProperties: false
+      type: object
+      required:
+        - role
+      title: OrgMemberRoleBody
     AccountProfileBody:
       properties:
         display_name:
@@ -51580,6 +51634,24 @@ components:
             - 'null'
           items:
             type: integer
+    UiOrgMemberRoleChangedJSON:
+      type: object
+      required:
+        - login
+        - organization_id
+        - role
+      properties:
+        login:
+          type: string
+        organization_id:
+          type: integer
+        role:
+          type: string
+          enum:
+            - admin
+            - guest
+            - member
+            - owner
     UiOrgRenamedJSON:
       type: object
       required:
