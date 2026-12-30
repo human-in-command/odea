@@ -44,10 +44,11 @@ type FilingDeck struct {
 // FilingHooks is what filing needs from the handler: who files, which thread,
 // and the wakeups to send once the decks are filed.
 type FilingHooks struct {
-	LookupActor    func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
-	LoadThread     func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
-	PublishMessage func(ctx context.Context, threadID, messageID int64)
-	WakeHibernated func(ctx context.Context, threadID int64)
+	LookupActor        func(ctx context.Context, actor domain.Actor) (int64, *int64, string, error)
+	LoadThread         func(ctx context.Context, actor domain.Actor, threadID int64, requireOpen bool) (domain.ThreadSummary, error)
+	PublishMessage     func(ctx context.Context, threadID, messageID int64)
+	WakeHibernated     func(ctx context.Context, threadID int64)
+	WakeHibernatedLine func(ctx context.Context, threadID, sessionID int64)
 }
 
 // FilingRequest files decks for the operator. Named is the version they had on
@@ -202,6 +203,7 @@ type Deps struct {
 	ConfirmThreadGoal               func(ctx context.Context, actor domain.Actor, threadID int64, admin bool) (httpx.ThreadGoalResultResponse, error)
 	LoadVisibleThread               func(ctx context.Context, userID, threadID int64) (ThreadMeta, error)
 	WakeHibernatedHandoffsForThread func(ctx context.Context, threadID int64) error
+	WakeHibernatedLineOfSession     func(ctx context.Context, threadID, sessionID int64) error
 	LaunchSession                   func(ctx context.Context, actor domain.Actor, in LaunchSessionInput) (LaunchSessionResult, error)
 	PublishReconnectWake            func(ctx context.Context, machineID int64, live domain.LiveEvent)
 	PasteReconnectCode              func(ctx context.Context, actor domain.Actor, streamID, code string) (domain.ReconnectStream, error)

@@ -37,6 +37,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sync"
 	"time"
 
@@ -78,6 +79,7 @@ type Claude struct {
 	mcpconf.GlobalAllowlist
 
 	machine contract.Machine
+	updates updater
 	// gitRoot: the git root of a directory ("": none); nil: machine.GitRoot.
 	// Replaceable by tests.
 	gitRoot func(string) string
@@ -179,7 +181,7 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Cla
 	stateDir := state.StateDir()
 	removeLaunchLeftovers(stateDir)
 	c := &Claude{machine: m, conf: conf, root: ConfigFolder(conf),
-		stateDir: stateDir, managedDir: managedSettingsDir(),
+		stateDir: stateDir, managedDir: managedSettingsDir(), updates: realUpdater(runtime.GOOS),
 		readings: map[string]*reading{}, start: startDetached, offService: machine.OutsideService, Journal: journal}
 	c.readAPIModels = func() ([]contract.CatalogModel, error) {
 		return AnthropicModels(filepath.Join(c.root, ".credentials.json"))

@@ -40361,6 +40361,10 @@ components:
           enum:
             - pin
             - unpin
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainFeedbackRecipient'
         remarks:
           type: integer
         round:
@@ -40462,6 +40466,15 @@ components:
           type: string
         label:
           type: string
+    DomainFeedbackRecipient:
+      type: object
+      required:
+        - agent_id
+      properties:
+        agent_id:
+          type: integer
+        session_id:
+          type: integer
     DomainGatewayEventDetail:
       type: object
       required:

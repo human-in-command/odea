@@ -262,6 +262,7 @@ func (rt *Router) registerRoutes() {
 		LookupHumanDisplayName:     rt.lookupHumanDisplayName,
 		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
 		WakeHibernatedThread:       rt.wakeHibernatedThread,
+		WakeHibernatedLine:         rt.wakeHibernatedLine,
 		ListGuestMessageMeta:       rt.listGuestMessageMeta,
 		LoadDeckReaders:            rt.loadDeckReaders,
 	})
