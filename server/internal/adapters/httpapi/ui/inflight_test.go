@@ -371,7 +371,7 @@ func (r *inflightForYouHistoryRepo) ListForYouHistoryKeys(context.Context, int64
 	return nil, nil
 }
 
-func (r *inflightForYouHistoryRepo) ListForYouHistoryEntries(context.Context, int64, bool, int, time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
+func (r *inflightForYouHistoryRepo) ListForYouHistoryEntries(context.Context, int64, int, time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
 	return nil, nil
 }
 

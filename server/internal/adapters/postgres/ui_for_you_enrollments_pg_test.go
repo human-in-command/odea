@@ -10,7 +10,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-func TestPendingEnrollmentsBelongToTheTargetedAccount(t *testing.T) {
+func TestEnrollmentsBelongToTheTargetedAccount(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -52,6 +52,19 @@ func TestPendingEnrollmentsBelongToTheTargetedAccount(t *testing.T) {
 			t.Fatalf("ListAdminEnrollments(%d): %v", userID, err)
 		}
 		assertEnrollmentCodes(t, "list", listed, want)
+	}
+
+	if _, err := pool.Exec(ctx, `UPDATE enrollments SET state = 'rejected', decided_at = $1 WHERE user_code = 'MEMBER'`, now); err != nil {
+		t.Fatalf("decide the enrollment: %v", err)
+	}
+	for userID, want := range map[int64]int{admin: 0, member: 1, other: 0} {
+		history, err := repo.ListForYouHistoryEntries(ctx, userID, 50, now)
+		if err != nil {
+			t.Fatalf("ListForYouHistoryEntries(%d): %v", userID, err)
+		}
+		if len(history) != want {
+			t.Errorf("history of account %d = %+v, want %d entries", userID, history, want)
+		}
 	}
 }
 

@@ -11,8 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, platformAdmin bool, limit int, now time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
-	rows, err := r.q(ctx).Query(ctx, forYouHistoryEntriesQuery(), userID, platformAdmin, limit, apiv3.ActionLaunchConsentGive, domain.HumanAddressSuffix)
+func (r *UIRepo) ListForYouHistoryEntries(ctx context.Context, userID int64, limit int, now time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
+	rows, err := r.q(ctx).Query(ctx, forYouHistoryEntriesQuery(), userID, limit, apiv3.ActionLaunchConsentGive, domain.HumanAddressSuffix)
 	if err != nil {
 		return nil, fmt.Errorf("query for-you history entries: %w", err)
 	}

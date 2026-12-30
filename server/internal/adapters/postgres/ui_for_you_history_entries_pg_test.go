@@ -76,7 +76,7 @@ func TestListForYouHistoryEntriesDeckBlocksCountsDecisionPanelsOnlyPG17(t *testi
 		t.Fatalf("seed read-only block: %v", err)
 	}
 
-	entries, err := postgres.NewUIRepo(pool).ListForYouHistoryEntries(ctx, userID, false, 50, now)
+	entries, err := postgres.NewUIRepo(pool).ListForYouHistoryEntries(ctx, userID, 50, now)
 	if err != nil {
 		t.Fatalf("ListForYouHistoryEntries: %v", err)
 	}
