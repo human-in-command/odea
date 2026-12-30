@@ -48,7 +48,7 @@
     "js/decks/decks-screen-actions.ts": 1,
     "js/decks/decks-screen-card-head.ts": 9,
     "js/decks/decks-screen-decide.ts": 2,
-    "js/decks/decks-screen-dialogs.ts": 6,
+    "js/decks/decks-screen-dialogs.ts": 4,
     "js/decks/decks-screen-draw.ts": 4,
     "js/decks/decks-screen-left.ts": 2,
     "js/decks/decks-screen-read.ts": 4,
