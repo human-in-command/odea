@@ -2,6 +2,16 @@
 
 A short, hand-written summary of each stable version. Full release notes are generated from merged pull requests when a version is tagged and published on GitHub Releases. A breaking change is flagged with `!` in its pull request title and described in a `## Breaking` section of that pull request, which the release notes then carry.
 
+## v1.3.1 — 2026-12-30
+
+One fix since v1.3.0:
+
+- Aligns guest access checks with the state of the account that created or last rearmed the guest link.
+
+### Upgrading from 1.3.0
+
+Nothing to do: no migration is required.
+
 ## v1.3.0 — 2026-12-30
 
 Since v1.2.1:
