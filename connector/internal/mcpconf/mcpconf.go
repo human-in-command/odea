@@ -342,7 +342,7 @@ func ResolveHelpers(folder string, servers []Server, helper HelperFunc) (map[str
 	return resolved, failures
 }
 
-// exposing any secret values.
+// The output never exposes secret values: only the server name and the cause are kept.
 func FormatHelperFailures(failures map[string]string) string {
 	if len(failures) == 0 {
 		return ""

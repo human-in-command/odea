@@ -143,7 +143,8 @@ func StdioHasSecret(server Server) bool {
 	return false
 }
 
-// secret value that must never be written into a generated config file.
+// SecretName reports whether a name suggests a secret value; such a value must never be
+// written into a generated config file.
 func SecretName(name string) bool {
 	var buf strings.Builder
 	for _, ch := range name {
