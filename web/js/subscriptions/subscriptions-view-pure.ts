@@ -395,6 +395,10 @@ const MATCH_WINDOW_KEYS: Record<string, string> = {
   week: 'machines.week',
   cycle: 'machines.month',
   month: 'machines.month',
+  credit: 'machines.window_credit',
+  credit_day: 'machines.window_credit_day',
+  credit_week: 'machines.window_credit_week',
+  credit_month: 'machines.window_credit_month',
 };
 
 export function formatMatchedWindow(scope: string|null|undefined, win: string|null|undefined): string {

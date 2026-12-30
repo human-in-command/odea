@@ -284,7 +284,7 @@ func BuildQuotaAccount(provider string, windows []domain.QuotaWindow, now time.T
 		bestFill := 0.0
 		bestKnown := false
 		for i, id := range accOrder {
-			qa := buildSingleQuotaAccount(provider, byAcc[id], now)
+			qa := domain.BuildScopedQuotaAccount(provider, byAcc[id], now)
 			fill, known := qa.FillingFor(nil)
 			if i == 0 || (known && (!bestKnown || fill < bestFill)) {
 				best, bestFill, bestKnown = qa, fill, known
@@ -292,30 +292,7 @@ func BuildQuotaAccount(provider string, windows []domain.QuotaWindow, now time.T
 		}
 		return best
 	}
-	return buildSingleQuotaAccount(provider, windows, now)
-}
-
-func buildSingleQuotaAccount(provider string, windows []domain.QuotaWindow, now time.Time) domain.QuotaAccount {
-	scopes := make(map[string]domain.QuotaAccount)
-	for _, w := range windows {
-		name := strings.ToLower(strings.TrimSpace(w.Scope))
-		scope, ok := scopes[name]
-		if !ok {
-			scope = domain.QuotaAccount{
-				Provider: provider,
-				Quotas:   make(map[string]float64),
-				Resets:   make(map[string]*time.Time),
-				Now:      now,
-			}
-			scopes[name] = scope
-		}
-		if !domain.WindowEnabled(w, now) {
-			continue
-		}
-		scope.Quotas[w.WindowName] = *w.Utilization
-		scope.Resets[w.WindowName] = w.ResetsAt
-	}
-	return domain.QuotaAccount{Provider: provider, Now: now, Scopes: scopes}
+	return domain.BuildScopedQuotaAccount(provider, windows, now)
 }
 
 // shownFilling is a filling as the interface shows it, nil without a reading.

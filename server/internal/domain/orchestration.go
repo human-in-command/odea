@@ -115,6 +115,7 @@ type QuotaWindow struct {
 	WindowName    string
 	Utilization   *float64
 	ResetsAt      *time.Time
+	StartsAt      *time.Time
 	MeasuredAt    time.Time
 	Source        string
 	Reliability   string
@@ -228,6 +229,7 @@ type QuotaAccount struct {
 	Provider string
 	Quotas   map[string]float64
 	Resets   map[string]*time.Time
+	Starts   map[string]*time.Time
 	Now      time.Time
 	Scopes   map[string]QuotaAccount
 }

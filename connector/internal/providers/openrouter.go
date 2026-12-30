@@ -1,11 +1,9 @@
 package providers
 
 // The OpenRouter account of OpenCode, and its quota, read from OpenRouter's
-// `GET /api/v1/key` with the key itself (measured): its spending limit
-// (`limit`, `limit_remaining`) and the daily allowance of free requests
-// (`free_model_daily_requests: {used, limit, remaining}`), which OpenRouter
-// resets at midnight UTC. The account is a plain subscription for Odea: one
-// window, `day`, used/limit of that allowance.
+// `GET /api/v1/key` with the key itself (measured): its spending limit in dollars
+// (`limit`, `limit_remaining`, `limit_reset`) and the daily allowance of free
+// requests (`free_model_daily_requests`), which OpenRouter resets at midnight UTC.
 //
 // The key is read from a file, never from the configuration: the section's
 // `cle_fichier`, otherwise the `{file:…}` that OpenCode's own configuration
@@ -66,7 +64,7 @@ func (*OpenRouter) WhyNot() map[string]string { return nil }
 
 func (*OpenRouter) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{"odea/account.quota.read": {
-		Via: "GET openrouter.ai/api/v1/key with the key: daily free-request allowance", Reliability: contract.Observed,
+		Via: "GET openrouter.ai/api/v1/key with the key: daily free-request allowance and spending limit", Reliability: contract.Observed,
 	}}
 }
 
@@ -177,25 +175,88 @@ func fetchOpenRouterKey(key string) ([]byte, error) {
 	return b, nil
 }
 
-// OpenRouterQuotas (pure): the `day` window of the free allowance — its use in
-// percent, back at the next midnight UTC.
+type openRouterKeyState struct {
+	Limit          *float64 `json:"limit"`
+	LimitRemaining *float64 `json:"limit_remaining"`
+	LimitReset     *string  `json:"limit_reset"`
+	ExpiresAt      *string  `json:"expires_at"`
+	Free           *struct {
+		Used  float64 `json:"used"`
+		Limit float64 `json:"limit"`
+	} `json:"free_model_daily_requests"`
+}
+
+// OpenRouterQuotas (pure): the `day` window of the free allowance and the credit
+// window of the key's spending limit, each when the answer carries it.
 func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	var r struct {
-		Data struct {
-			Free *struct {
-				Used  float64 `json:"used"`
-				Limit float64 `json:"limit"`
-			} `json:"free_model_daily_requests"`
-		} `json:"data"`
+		Data openRouterKeyState `json:"data"`
 	}
-	if json.Unmarshal(body, &r) != nil || r.Data.Free == nil || r.Data.Free.Limit <= 0 {
-		return nil, errors.New("OpenRouter /api/v1/key: unreadable free tier allowance")
+	unreadable := errors.New("OpenRouter /api/v1/key: unreadable free tier allowance or spending limit")
+	if json.Unmarshal(body, &r) != nil {
+		return nil, unreadable
 	}
-	u := r.Data.Free.Used / r.Data.Free.Limit * 100
-	u = min(max(u, 0), 100)
-	y, m, d := now.UTC().Date()
-	reset := time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC).Format(time.RFC3339)
-	return &contract.Quotas{Reliability: contract.Observed,
-		Windows: []contract.Window{{Window: "day", Utilization: u, ResetAt: reset,
-			Used: &r.Data.Free.Used, Limit: &r.Data.Free.Limit}}}, nil
+	var windows []contract.Window
+	if free := r.Data.Free; free != nil && free.Limit > 0 {
+		windows = append(windows, contract.Window{Window: "day", Utilization: usedPercent(free.Used, free.Limit),
+			ResetAt: openRouterReset("daily", now), Used: &free.Used, Limit: &free.Limit})
+	}
+	if credit, ok := openRouterCredit(r.Data, now); ok {
+		windows = append(windows, credit)
+	}
+	if len(windows) == 0 {
+		return nil, unreadable
+	}
+	return &contract.Quotas{Reliability: contract.Observed, Windows: windows}, nil
+}
+
+// openRouterCredit (pure): a limit that renews is `credit_day`, `credit_week` or
+// `credit_month`; one that does not is `credit`, ending when the key expires.
+func openRouterCredit(state openRouterKeyState, now time.Time) (contract.Window, bool) {
+	if state.Limit == nil || *state.Limit <= 0 || state.LimitRemaining == nil {
+		return contract.Window{}, false
+	}
+	limit := *state.Limit
+	used := min(max(limit-*state.LimitRemaining, 0), limit)
+	out := contract.Window{Window: "credit", Utilization: usedPercent(used, limit), Used: &used, Limit: &limit}
+	reset := ""
+	if state.LimitReset != nil {
+		reset = *state.LimitReset
+	}
+	switch reset {
+	case "daily":
+		out.Window = "credit_day"
+	case "weekly":
+		out.Window = "credit_week"
+	case "monthly":
+		out.Window = "credit_month"
+	}
+	out.ResetAt = openRouterReset(reset, now)
+	if reset == "" && state.ExpiresAt != nil {
+		if end, err := time.Parse(time.RFC3339, *state.ExpiresAt); err == nil {
+			out.ResetAt = end.UTC().Format(time.RFC3339)
+		}
+	}
+	return out, true
+}
+
+func openRouterReset(reset string, now time.Time) string {
+	year, month, dayOfMonth := now.UTC().Date()
+	day := time.Date(year, month, dayOfMonth, 0, 0, 0, 0, time.UTC)
+	var end time.Time
+	switch reset {
+	case "daily":
+		end = day.AddDate(0, 0, 1)
+	case "weekly":
+		end = day.AddDate(0, 0, 7-(int(day.Weekday())+6)%7)
+	case "monthly":
+		end = day.AddDate(0, 1, 1-dayOfMonth)
+	default:
+		return ""
+	}
+	return end.Format(time.RFC3339)
+}
+
+func usedPercent(used, limit float64) float64 {
+	return min(max(used/limit*100, 0), 100)
 }

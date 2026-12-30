@@ -213,7 +213,8 @@ func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.Mer
 		`UPDATE quotas t
 		 SET utilization = g.utilization, resets_at = g.resets_at, measured_at = g.measured_at,
 		     source = g.source, reliability = g.reliability, machine = g.machine,
-		     used_count = g.used_count, limit_count = g.limit_count
+		     used_count = g.used_count, limit_count = g.limit_count,
+		     starts_at = g.starts_at
 		 FROM quotas g
 		 WHERE g.tool_account_id = $1 AND t.tool_account_id = $2
 		   AND t.scope = g.scope AND t.window_name = g.window_name

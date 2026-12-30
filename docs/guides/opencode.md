@@ -26,7 +26,7 @@ Odea reads which providers your OpenCode can use, and shows them in **Subscripti
 
 A paid model of OpenRouter, Kilo Gateway or Requesty is refused, so a launch never spends money there by surprise. Another provider that you signed in to in OpenCode is not offered yet.
 
-For OpenRouter, keep the key in a file and name that file in `~/.config/opencode/opencode.json`. Odea reads the key there to show what is left today, and sends it to OpenRouter only:
+For OpenRouter, keep the key in a file and name that file in `~/.config/opencode/opencode.json`. Odea reads the key there to show what is left today and of the spending limit of the key, and sends it to OpenRouter only:
 
 ```json
 {

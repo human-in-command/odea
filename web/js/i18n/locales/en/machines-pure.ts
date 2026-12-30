@@ -269,5 +269,9 @@ export const TEXTS: Record<string, string> = {
   'machines.link': 'Link',
   'machines.same_account_as': 'Same account as:',
   'machines.month': 'month',
+  'machines.window_credit': 'credit',
+  'machines.window_credit_day': 'daily credit',
+  'machines.window_credit_week': 'weekly credit',
+  'machines.window_credit_month': 'monthly credit',
   'machines.unreachable': 'unreachable',
 };
