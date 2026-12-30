@@ -85,6 +85,10 @@ func (r *deckTurnsStub) ListDeckSends(_ context.Context, ids []int64) (map[int64
 	return out, nil
 }
 
+func (r *deckTurnsStub) ListDeckPreparationBlocks(_ context.Context, _ []int64) (map[int64][]domain.Block, error) {
+	return map[int64][]domain.Block{}, nil
+}
+
 func (r *deckTurnsStub) GetDeckReadState(_ context.Context, _, deckID int64) (contentports.DeckReadState, bool, error) {
 	r.inc("DeckReads.GetDeckReadState")
 	if !r.filed[deckID] {

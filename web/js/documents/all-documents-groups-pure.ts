@@ -4,7 +4,8 @@ import { compareText } from '../core/formats-pure.ts';
 import { applyFilters, holdsWords } from '../core/filter-bar-pure.ts';
 import { readKind, documentSign, readerOf, whatsNewLabel, attachedThreadsBadge, attachedThreadsCount, attachedThreadsList } from './documents-pure.ts';
 
-import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isFiledItem, isDraftDocument, isReading, modified, pinnable, presentItems, text, viewState } from './all-documents-basics-pure.ts';
+import { API_VIEWS, countOf, docExcerpt, docPreviewAttachmentIds, fileable, integer, isAgentNote, isFiledItem, isDraftDocument, isInPreparationItem, isReading, modified, pinnable, presentItems, text, viewState } from './all-documents-basics-pure.ts';
+import { nextVersionLabel, preparationAgentsLabel, preparationOf, preparationPanelsLabel, preparationProgressPct } from '../decks/decks-progress-pure.ts';
 import { dayLabel, day, inPeriod, whenAt } from './all-documents-dates-pure.ts';
 
 // Re-export split pure modules for existing callers.
@@ -22,6 +23,7 @@ export type GroupView = { cle: string, titre: string, sous: string, filId: numbe
 
 export function lineSign(item: DocItem | null | undefined): { label: string, classe: string, aide: string } {
   const name = tp('docs.kind_document');
+  if (isInPreparationItem(item)) return { label: '', classe: 'prep', aide: tp('dt.tip_in_preparation') };
   const before = documentSign(isReading(item && item.nature) ? 'read' : 'decide', item);
   const state = item && item.state;
   if (item && item.archived_at) return { label: tp('core.palier_archive'), classe: 'archive', aide: tp('dt.tip_archived', { nom: name }) };
@@ -38,6 +40,7 @@ export function lineSign(item: DocItem | null | undefined): { label: string, cla
 }
 
 function turnOf(item: DocItem): string {
+  if (isInPreparationItem(item)) return 'preparation';
   const turn = typeof item.turn === 'string' && TURN_ORDER.includes(item.turn) ? item.turn : 'none';
   const reader = readerOf(item);
   if (!reader) return turn;
@@ -66,10 +69,16 @@ export function line(item: DocItem | null | undefined, now: Date) {
   const n = (item && item.news) || {};
   // Modified diff applies only after first visit; unseen docs use the "new" badge.
   const state = item && item.state;
-  const whatsNew = !state || state === 'modified' ? whatsNewLabel(n) : '';
+  const inPrep = isInPreparationItem(item);
+  const prep = preparationOf(item);
+  const nextVerText = nextVersionLabel(item);
+  const whatsNew = inPrep ? '' : (!state || state === 'modified' ? whatsNewLabel(n) : '');
   const kind = itemKind(item);
   const sg = lineSign(item);
   const roleName = (item && typeof item.author_role === 'string' && item.author_role.trim()) || '';
+  const prepProgress = inPrep && prep && prep.total_panels > 0
+    ? { decided: prep.written_panels, total: prep.total_panels, pct: preparationProgressPct(prep), label: preparationPanelsLabel(prep) }
+    : null;
   return {
     id: integer(item && item.id),
     filId: integer(item && item.thread_id),
@@ -82,9 +91,9 @@ export function line(item: DocItem | null | undefined, now: Date) {
     classe: sg.classe,
     aide: sg.aide,
     lecture: isReading(item && item.nature),
-    // Bold/dot only for unread human documents (excludes agent notes).
-    nouveau: !!item && !!readerOf(item)?.unread && item.audience !== 'agents' && !item.archived_at,
-    modifie: modified(n),
+    // Bold/dot only for unread human documents (excludes agent notes and drafts in preparation).
+    nouveau: !inPrep && !!item && !!readerOf(item)?.unread && item.audience !== 'agents' && !item.archived_at,
+    modifie: !inPrep && modified(n),
     nouveautes: whatsNew,
     quand: whenAt(item && item.activity_at, now),
     cree: item && item.created_at ? whenAt(item.created_at, now) : '',
@@ -92,23 +101,27 @@ export function line(item: DocItem | null | undefined, now: Date) {
     rangeable: fileable(item),
     pinned: !!(item && item.pinned_at),
     pinnable: pinnable(item),
-    versionMax: versionOf(item),
+    versionMax: inPrep ? null : versionOf(item),
     enReprise: !!(item && item.resuming),
-    round: docRound(item),
-    draft: isDraftDocument(item),
-    progress: docProgress(item),
-    previewIds: docPreviewAttachmentIds(item),
-    excerpt: docExcerpt(item),
+    round: inPrep ? null : docRound(item),
+    draft: !inPrep && isDraftDocument(item),
+    inPreparation: inPrep,
+    agentsLabel: inPrep ? preparationAgentsLabel(prep) : '',
+    nextVersionBadge: nextVerText ? { label: nextVerText, cls: 'prep-next' } : null,
+    progress: inPrep ? prepProgress : docProgress(item),
+    previewIds: inPrep ? [] : docPreviewAttachmentIds(item),
+    excerpt: inPrep ? '' : docExcerpt(item),
     attachedBadge: attachedThreadsBadge(item),
-    roleBadge: readRoleBadge(item, sg.classe),
+    roleBadge: inPrep ? null : readRoleBadge(item, sg.classe),
     attachedCount: attachedThreadsCount(item),
     attachedThreads: attachedThreadsList(item),
   };
 }
 
 export function lineMeta(l: LineView, group: string | null | undefined) {
+  const author = group === 'auteur' ? '' : l && l.auteur;
   return [
-    group === 'auteur' ? '' : l && l.auteur,
+    l && l.inPreparation ? l.agentsLabel : author,
     group === 'fil' ? '' : l && l.fil,
     l && l.quand,
   ].filter(Boolean);
@@ -122,7 +135,7 @@ export function lineHelp(l: LineView) {
 
 export function filterBy(items: Array<DocItem | null | undefined> | null | undefined, e: ViewInput | null | undefined, now: Date = new Date()): DocItem[] {
   const x = viewState(e);
-  const shown = presentItems(items).filter((i) => !isDraftDocument(i)
+  const shown = presentItems(items).filter((i) => (!isDraftDocument(i) || isInPreparationItem(i))
     && (x.vue === 'notes' || !isAgentNote(i))
     && inPeriod(i.activity_at, x.periode, now)
     && holdsWords([i.title, i.thread_subject, i.author, docExcerpt(i)].join(' '), x.query));
@@ -168,7 +181,7 @@ export function threadStateLabel(state: unknown) {
   return state ? String(state) : '';
 }
 
-export const TURN_ORDER = ['human', 'agent', 'none'];
+export const TURN_ORDER = ['human', 'agent', 'none', 'preparation'];
 
 export function groupUp(items: Array<DocItem | null | undefined> | null | undefined, group: string = 'fil', now: Date = new Date()): GroupView[] {
   const g: Map<string, GroupView> = new Map();
@@ -209,6 +222,8 @@ export function groupUp(items: Array<DocItem | null | undefined> | null | undefi
 export function lineSignature(l: LineView, group: string | null | undefined, checked: unknown, cursor: unknown) {
   return [l.titre, l.signe, l.classe, l.nouveau, l.nouveautes, l.quand, l.auteur, l.fil, l.rangeable,
     l.pinned ? 1 : 0, l.pinnable ? 1 : 0,
+    l.inPreparation ? 1 : 0, l.agentsLabel || '', l.nextVersionBadge ? l.nextVersionBadge.label : '',
+    l.progress && 'label' in l.progress ? l.progress.label : '',
     l.attachedCount || 0, group, checked ? 1 : 0, cursor ? 1 : 0].join('\u0001');
 }
 

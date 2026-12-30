@@ -66,4 +66,5 @@ type DeckInboxItemJSON struct {
 	ColorHex             string                         `json:"color_hex,omitempty"`
 	ColorSlot            *int                           `json:"color_slot,omitempty"`
 	Reader               *apiv3.DeckReaderSummary       `json:"reader,omitempty"`
+	Preparation          *apiv3.DeckPreparation         `json:"preparation,omitempty"`
 }

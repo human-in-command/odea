@@ -309,13 +309,29 @@ func TestWave4AForYouRoutesThroughDeckInbox(t *testing.T) {
 		}
 	}
 
-	// Draft decks are excluded from the human inbox and its counts as well.
+	// Human first drafts appear in Documents as in_preparation without changing any counter (#1913),
+	// and never appear in For You or to_decide.
 	code, inbox := e.do(t, http.MethodGet, "/api/v3/ui/documents?view=all", nil)
 	if code != http.StatusOK {
 		t.Fatalf("documents status = %d", code)
 	}
-	if idsOf(inbox["items"])[draftDecide] {
-		t.Errorf("draft deck must not be listed in the documents inbox")
+	draftItem := listedDeck(inbox["items"], draftDecide)
+	if draftItem == nil {
+		t.Fatalf("human first draft must be listed in Documents view=all")
+	}
+	reader, _ := draftItem["reader"].(map[string]any)
+	if reader["state"] != "in_preparation" {
+		t.Errorf("draft reader.state = %v, want in_preparation", reader["state"])
+	}
+	if draftItem["preparation"] == nil {
+		t.Errorf("draft must expose preparation progress")
+	}
+	code, toDecideInbox := e.do(t, http.MethodGet, "/api/v3/ui/documents?view=to_decide", nil)
+	if code != http.StatusOK {
+		t.Fatalf("documents to_decide status = %d", code)
+	}
+	if idsOf(toDecideInbox["items"])[draftDecide] {
+		t.Errorf("draft deck must not appear in to_decide")
 	}
 }
 

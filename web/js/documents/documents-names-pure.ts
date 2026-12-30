@@ -58,6 +58,10 @@ export function readerOf(line: DocLine | null | undefined): DeckReader | null {
   return ((recordOf(line && line.reader) as unknown) as DeckReader | null);
 }
 
+export function isInPreparationReader(line: DocLine | null | undefined): boolean {
+  return readerOf(line)?.state === 'in_preparation';
+}
+
 function signOf(label: string, cssClass: string, tip: string): DocSign {
   return { label, classe: cssClass, aide: tip };
 }
@@ -85,6 +89,9 @@ function filedStanding(key: string, cssClass: string): DeckStanding {
 export function deckStanding(line: DocLine | null | undefined): DeckStanding | null {
   const reader = readerOf(line);
   if (!line || !reader) return null;
+  if (isInPreparationReader(line)) {
+    return { section: 'pending', sign: signOf('', 'prep', tp('dt.tip_in_preparation')) };
+  }
   if (reader.answered || reader.state === 'answered') {
     return { section: reader.state === 'filed' ? 'filed' : 'sent', sign: said('docs.sign_sent', 'tranche', 'docs.sign_sent_tip') };
   }

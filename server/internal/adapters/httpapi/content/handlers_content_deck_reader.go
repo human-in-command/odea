@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	contentapp "odea/server/internal/app/content"
@@ -134,6 +135,80 @@ func (h *Handler) handleUIAddBlockRemark(writer http.ResponseWriter, request *ht
 	httpx.WriteJSON(writer, http.StatusCreated, uiBlockRemarkCreatedResponse{
 		blockRemarkCreatedResponse: created, Reader: h.deckReader(request.Context(), actor, gesture),
 	})
+}
+
+func (h *Handler) deckPreparationForUI(live domain.Deck) *apiv3.DeckPreparation {
+	return domain.DeckPreparationOf(live, h.deps.Clock.Now().UTC())
+}
+
+func (h *Handler) stampBlockChangedBeforeAnswer(ctx context.Context, actor domain.Actor, deck domain.Deck, detail *deckDetailResponse) {
+	if actor.Kind != domain.ActorOperator || detail == nil || detail.Blocks == nil || !h.deps.DBReady || actor.UserID <= 0 {
+		return
+	}
+	if domain.DeckState(deck.State) != domain.DeckStateReady || deck.Audience == "agents" || deck.ReadyAt == nil {
+		return
+	}
+	var seenAt *time.Time
+	read, found, err := h.deps.Content.DeckReadState(ctx, actor.UserID, deck.ID)
+	if err != nil {
+		h.logReaderFailure(ctx, err)
+	} else if found {
+		seenAt = read.SeenAt
+	}
+	blocksByID := make(map[int64]domain.Block, len(deck.Blocks))
+	for _, b := range deck.Blocks {
+		blocksByID[b.ID] = b
+	}
+	blocks := *detail.Blocks
+	for i := range blocks {
+		if blk, ok := blocksByID[blocks[i].ID]; ok {
+			blocks[i].ChangedAt = httpx.OptionalTimeString(domain.BlockChangedBeforeAnswer(deck, blk, seenAt))
+		}
+	}
+}
+
+func versionAsked(r *http.Request, current int) int {
+	if asked := httpx.QueryInt(r, "round", 0); asked > 0 && asked < current {
+		return asked
+	}
+	return current
+}
+
+func versionViewToJSON(view *domain.DeckVersionView) *apiv3.DeckVersionView {
+	if view == nil {
+		return nil
+	}
+	out := &apiv3.DeckVersionView{Since: view.Since, Hidden: view.Hidden, Removed: []apiv3.DeckRemovedPanel{}}
+	for _, p := range view.Removed {
+		out.Removed = append(out.Removed, apiv3.DeckRemovedPanel{ID: p.ID, Excerpt: p.Excerpt})
+	}
+	return out
+}
+
+func deckFiledStates(states map[int64]deckHumanState) map[int64]bool {
+	filed := make(map[int64]bool, len(states))
+	for id, state := range states {
+		filed[id] = state.State == "filed"
+	}
+	return filed
+}
+
+func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stats map[int64]deckBlockStats, previews map[int64]DeckPreview) (map[int64]domain.Deck, error) {
+	read, err := h.deps.Content.VersionsReadUnderADraft(ctx, list)
+	if err != nil {
+		return nil, err
+	}
+	for i := range list {
+		past, ok := read[list[i].ID]
+		if !ok {
+			continue
+		}
+		list[i].Title, list[i].Question, list[i].Nature = past.Title, past.Question, past.Nature
+		st := stats[list[i].ID]
+		st.blockCount, st.toReview, st.maxUpdated = len(past.Blocks), domain.OpenChoices(past.Blocks), list[i].ReadyAt
+		stats[list[i].ID], previews[list[i].ID] = st, DeckPreviewOf(past.Blocks)
+	}
+	return read, nil
 }
 
 func (h *Handler) handleUIAddDeckRemark(writer http.ResponseWriter, request *http.Request) {

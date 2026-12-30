@@ -79,7 +79,7 @@ export function mountWork(hostName: HTMLElement, { tid, docId, thread, retour: l
   });
   const { modeleTexte: textModel, montrerRefus: showRefusal, envoyerRemarque: sendRemark } = createRemarkSend({ state, tid, docId, block, read, words });
   const { drawMobile, openSheet, destroySheet, blockChip, showBlock, blockLink, closeAnswers } = createDeckMobile({
-    state, answerEl: dom.answerEl, center: dom.center, stack: dom.stack, sheet: dom.sheet, selBar: dom.selBar, mProg: dom.mProg, mSom: dom.mSom, mSec: dom.mSec, filterM: dom.filterM, actionsM: dom.actionsM, brs, answersLabel: () => answersLabelOf({ state, local, brs, docId }), block, panelOf, choice, words, canWrite, openView: (...a) => openView(...a), banner, draftBanner, readOnlyReasonFor, chooseHeader: (...a) => chooseHeader(...a), blockActions: (...a) => blockActions(...a), sectionAttachment: (...a) => sectionAttachment(...a), card: (...a) => card(...a), decide: (...a) => decide(...a), doLater: () => doLater(), readingNote, decidable, turnCard: (...a) => turnCard(...a), aShow, ids, visible, choose: (...a) => choose(...a), draw, drawRemarks: () => drawRemarks(), focusInput: () => focusInput(), syncBack,
+    state, answerEl: dom.answerEl, center: dom.center, stack: dom.stack, sheet: dom.sheet, selBar: dom.selBar, mProg: dom.mProg, mSom: dom.mSom, mSec: dom.mSec, filterM: dom.filterM, actionsM: dom.actionsM, brs, docId, sendRemark, showRefusal, answersLabel: () => answersLabelOf({ state, local, brs, docId }), block, panelOf, choice, words, canWrite, openView: (...a) => openView(...a), banner, draftBanner, readOnlyReasonFor, chooseHeader: (...a) => chooseHeader(...a), blockActions: (...a) => blockActions(...a), sectionAttachment: (...a) => sectionAttachment(...a), card: (...a) => card(...a), decide: (...a) => decide(...a), doLater: () => doLater(), readingNote, decidable, turnCard: (...a) => turnCard(...a), aShow, ids, visible, choose: (...a) => choose(...a), draw, drawRemarks: () => drawRemarks(), focusInput: () => focusInput(), syncBack,
   });
   const { commentPassage, commentCurrentCardSelection, openPassageDiscussion, passageQuote, pendingPassage, paintCardPassages, stopCardPassages } = createCardPassages({
     state, center: dom.center, stack: dom.stack, cardFlow: dom.cardFlow, selBar: dom.selBar, canWrite, block, readOnlyReasonFor, textModel, openSheet, choose: (...a) => choose(...a), draw, openBlockModal: (...a) => openBlockModal(...a), showBar: (...a) => showBar(...a),
@@ -113,7 +113,7 @@ export function mountWork(hostName: HTMLElement, { tid, docId, thread, retour: l
     signal: dom.signal, setCurrent, panelOf, draw, state, center: dom.center, ids, stack: dom.stack, block, canWrite, syncLiveDrafts, tid, docId, words, read,
   });
   const { drawAnswer, drawSendNow } = createDeckAnswer({
-    state, local, answerEl: dom.answerEl, closeAnswers, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (id) => showBlock(id), fileUnanswered,
+    state, local, answerEl: dom.answerEl, closeAnswers, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (id) => showBlock(id), fileUnanswered, sendRemark, showRefusal,
   });
   refreshSend = drawSendNow;
   refreshAnswer = drawAnswer;

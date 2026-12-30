@@ -121,7 +121,7 @@ func (h *Handler) LoadDeckInboxItems(
 	}
 	remainingToReviewIDs := make([]int64, 0, len(deckRows))
 	for _, r := range deckRows {
-		if _, ok := read[r.ID]; !ok {
+		if _, ok := read[r.ID]; !ok && !domain.DeckHiddenAsDraft(r.DeckState, r.Round) {
 			remainingToReviewIDs = append(remainingToReviewIDs, r.ID)
 		}
 	}
@@ -149,8 +149,10 @@ func (h *Handler) LoadDeckInboxItems(
 		return nil, err
 	}
 	for i := range items {
-		wait := readings[items[i].row.ID].Wait
-		items[i].reader = readings[items[i].row.ID].Reader
+		reading := readings[items[i].row.ID]
+		wait := reading.Wait
+		items[i].reader = reading.Reader
+		items[i].preparation = reading.Preparation
 		row := items[i].row
 		items[i].resuming = items[i].filed() && row.WaitingAgent && row.ArchivedAt == nil && row.ThreadState == "open"
 		items[i].turn, items[i].decisions = wait.Turn, wait.Decisions
@@ -170,7 +172,11 @@ func (h *Handler) loadDeckReadingsBulk(ctx context.Context, items []DeckInboxIte
 	for _, it := range items {
 		row := it.row
 		inputs = append(inputs, domain.DeckReadingInput{
-			Deck:   domain.Deck{ID: row.ID, ThreadID: row.ThreadID, State: row.DeckState, Round: row.Round, Audience: row.Audience, ArchivedAt: row.ArchivedAt},
+			Deck: domain.Deck{
+				ID: row.ID, ThreadID: row.ThreadID, State: row.DeckState, Round: row.Round,
+				Audience: row.Audience, ArchivedAt: row.ArchivedAt,
+				OwnerAgent: row.OwnerAgent, Owner: domain.ActorIdentity{AgentID: row.OwnerAgent, AgentType: row.OwnerAgentType},
+			},
 			Reader: it.readerInput(),
 		})
 	}
@@ -469,7 +475,7 @@ const (
 func selectForYouDeckItems(items []DeckInboxItem) ([]DeckInboxItem, []DeckInboxItem) {
 	var docItems, deckItems []DeckInboxItem
 	for _, it := range items {
-		if it.row.ArchivedAt != nil || it.row.Audience != "human" {
+		if it.row.ArchivedAt != nil || it.row.Audience != "human" || it.inPreparation() {
 			continue
 		}
 		if it.filed() {

@@ -12,6 +12,7 @@ import { roundAfterGesture } from './decks-round-pure.ts';
 import { anchorToSend, choicesElsewhere, passageLeft, readerGesture, sendDeckAnswer } from './decks-answer-pure.ts';
 import { ic, shortName } from './decks-screen-shared.ts';
 import { onVersion } from './decks-version-pure.ts';
+import { isInPreparation } from './decks-progress-pure.ts';
 
 export type DeckState = import('./decks-screen-work.ts').DeckState;
 export type DeckLocal = import('./decks-screen-work.ts').DeckLocal;
@@ -278,15 +279,23 @@ function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, r
  }) {
   function drawActions() {
     const d = state.doc;
+    const inPrep = isInPreparation(d);
     const cat = pageCategory(d);
     const filed = !!(state.human && state.human.state === 'filed');
     const tel = state.mode === 'mobile';
     const s = state.next;
     const open = local.threadState === 'open';
-    const sig = [d ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, open ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0,
+    const sig = [d ? 1 : 0, inPrep ? 1 : 0, d && d.archived_at ? 1 : 0, d && d.pinned_at ? 1 : 0, open ? 1 : 0, cat, filed ? 1 : 0, tel ? 1 : 0,
       s ? `${s.thread_id}:${s.id}` : '', canWrite() ? 1 : 0].join('|');
     if (sig === local.actionsSig) return;
     local.actionsSig = sig;
+    if (inPrep) {
+      pinB.hidden = true;
+      docActions.replaceChildren();
+      docActions.hidden = true;
+      if (state.menu) drawMenu();
+      return;
+    }
     const out = ([] as HTMLElement[]);
     const button = (
       text: string, cssClass: string, help: string,

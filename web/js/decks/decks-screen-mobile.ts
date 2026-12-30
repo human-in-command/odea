@@ -1,5 +1,5 @@
 
-import { clear, h } from '../core/core.ts';
+import { clear, h, textNotice } from '../core/core.ts';
 import { bindDialog } from '../core/dialog.ts';
 import { renderText, renderMermaid } from '../messages/messages.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
@@ -10,7 +10,8 @@ import {
 } from './decks-pure.ts';
 import { answerElsewhere, answerLines, choicesElsewhere, recommendedKey, typedBlockIds } from './decks-answer-pure.ts';
 import { choiceStep } from './decks-phone-pure.ts';
-import { answerList, whereToAnswer } from './decks-screen-answer.ts';
+import { answerList, buildProgressBar, whereToAnswer } from './decks-screen-answer.ts';
+import { docOwnerName, isInPreparation, preparationAgentsLabel, preparationHead, preparationOf } from './decks-progress-pure.ts';
 import { STATUS_ICON, MOBILE_BUTTONS, byDefault, ic, shortName, readableChoices } from './decks-screen-shared.ts';
 import { choiceHolder } from './decks-screen-work.ts';
 
@@ -39,7 +40,9 @@ export type MobileContext = {
    aShow: () => ScreenBlock[], ids: () => number[], visible: () => DeckView,
    choose: (id: number, scroll: boolean) => void, draw: (force?: boolean) => void,
    drawRemarks: () => void, focusInput: () => void, syncBack: () => void,
-   answersLabel: () => string, answerEl: HTMLElement,
+   answersLabel: () => string, answerEl: HTMLElement, docId: number,
+   sendRemark: (id: number | null, anchor: null, text: string) => Promise<unknown>,
+   showRefusal: (err: Element, e: unknown) => void,
  };
 
 function createAnswerSheet({ answerEl, actionsM, state, syncBack, draw, answersLabel }: { answerEl: HTMLElement, actionsM: HTMLElement, state: DeckState, syncBack: () => void, draw: (force?: boolean) => void, answersLabel: () => string }) {
@@ -131,7 +134,7 @@ function followFinger({ stack, state, turnCard }: MobileContext) {
     return false;
   };
   stack.addEventListener('pointerdown', (ev) => {
-    if (ev.pointerType === 'mouse' || state.mode !== 'mobile') return;
+    if (ev.pointerType === 'mouse' || state.mode !== 'mobile' || isInPreparation(state.doc)) return;
     // Allow swipe/tap gestures to start on attachment image frames.
     const target = (ev.target as Element);
     const blocked = target.closest && target.closest('button, a, textarea, input');
@@ -294,12 +297,103 @@ export function drawCardButtons(ctx: PageContext, b: ScreenBlock, ch: DeckChoice
   fitChoices({ actionsM, stack, row1, mChoice, rqB, answers });
 }
 
+function createMobilePreparation(ctx: PageContext) {
+  const {
+    state, stack, mProg, mSom, mSec, filterM, actionsM, words, canWrite, docId, sendRemark, showRefusal,
+    card, draw, brs,
+  } = ctx;
+
+  // Persistent mobile preparation dock keeps progress and remark field always visible without scrolling.
+  const prepHead = h('div', { class: 'trv-m-prep-head' });
+  const prepBarSlot = h('div', { class: 'trv-m-prep-bar' });
+  const prepSub = h('p', { class: 'trv-m-prep-sub faint' });
+  const prepField = h('textarea', { class: 'trv-m-prep-text', rows: '2' });
+  const prepSend = h('button', { class: 'btn primary trv-m-prep-send', type: 'button' });
+  const prepErr = h('div', { class: 'cmp-stat', role: 'alert' });
+  const prepForm = h('div', { class: 'trv-m-prep-form' }, prepField, prepSend);
+  const prepDock = h('div', { class: 'trv-m-prep-dock' }, prepHead, prepBarSlot, prepSub, prepForm, prepErr);
+
+  function syncMobilePrepSend() {
+    const owner = docOwnerName(state.doc);
+    prepSend.textContent = owner ? tp('te.prep_send_to', { owner }) : tp('te.prep_send_owner');
+    const draft = brs.readDocument(docId).trim();
+    prepSend.disabled = state.busy || state.gestures > 0 || !draft;
+    prepField.classList.toggle('mine', !!draft);
+  }
+  async function sendMobileDraftRemark() {
+    if (prepSend.disabled) return;
+    const text = prepField.value.trim();
+    if (!text) { prepField.focus(); return; }
+    state.busy = true;
+    clear(prepErr);
+    syncMobilePrepSend();
+    try {
+      await sendRemark(null, null, text);
+      if (brs.readDocument(docId).trim() === text) brs.keepDocument(docId, '');
+      prepField.value = brs.readDocument(docId);
+      const owner = docOwnerName(state.doc);
+      textNotice(owner ? tp('te.draft_remark_sent_to', { owner }) : tp('te.draft_remark_sent'));
+    } catch (e) {
+      showRefusal(prepErr, e);
+    } finally {
+      state.busy = false;
+      if (!state.unmounted) { syncMobilePrepSend(); draw(true); }
+    }
+  }
+  prepField.addEventListener('input', () => { brs.keepDocument(docId, prepField.value); syncMobilePrepSend(); });
+  prepField.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendMobileDraftRemark(); }
+  });
+  prepSend.addEventListener('click', sendMobileDraftRemark);
+
+  function drawMobilePreparation(v: DeckView) {
+    mSom.hidden = true;
+    mProg.hidden = true;
+    mSec.hidden = true;
+    filterM.hidden = true;
+    stack.classList.add('is-preparation');
+    actionsM.classList.add('is-preparation');
+    const pScroll = stack.scrollTop;
+    clear(stack);
+    if (!v.cards.length) {
+      stack.appendChild(h('p', { class: 'faint trv-empty', text: tp('te.no_blocks_yet', { ce: words().Ce }) }));
+    } else {
+      for (const b of v.cards) {
+        const c = card(b);
+        withdrawDecision(c);
+        stack.appendChild(c);
+      }
+    }
+    stack.scrollTop = pScroll;
+    renderMermaid();
+    const head = preparationHead(state.doc, state.blocks);
+    const agents = preparationAgentsLabel(preparationOf(state.doc));
+    clear(prepHead).append(
+      h('span', { class: 'trv-prep-kicker', text: tp('te.prep_kicker') }),
+      h('span', { class: 'trv-m-prep-count', text: [head.label, agents].filter(Boolean).join(' · ') }),
+    );
+    clear(prepBarSlot);
+    if (head.bar.length) prepBarSlot.appendChild(buildProgressBar(head.bar, head.label));
+    prepSub.textContent = tp('te.prep_nothing_asked');
+    prepForm.hidden = !canWrite();
+    if (prepField !== document.activeElement) prepField.value = brs.readDocument(docId);
+    prepField.placeholder = tp('te.prep_remark_ph');
+    prepField.setAttribute('aria-label', tp('te.prep_remark_aria'));
+    syncMobilePrepSend();
+    if (prepDock.parentNode !== actionsM) clear(actionsM).appendChild(prepDock);
+  }
+
+  return drawMobilePreparation;
+}
+
 function createPage(ctx: PageContext) {
   const {
-    state, stack, mProg, mSom, mSec, filterM, actionsM, block, choice, words,
+    state, stack, mProg, mSom, mSec, filterM, actionsM, block, choice, words, canWrite,
     banner, draftBanner, card, aShow, ids, choose, draw, brs, turnCard, openAnswers, answersLabel,
   } = ctx;
   const endRow = () => arrowRow({ turnCard, openAnswers, answersLabel, atEnd: true }).row;
+
+  const drawMobilePreparation = createMobilePreparation(ctx);
 
   function drawEnd() {
     const f = stackBottom(aShow(), state.later, choice(), state.reader?.remaining);
@@ -335,6 +429,12 @@ function createPage(ctx: PageContext) {
   }
 
   function drawMobile(v: DeckView) {
+    if (isInPreparation(state.doc)) {
+      drawMobilePreparation(v);
+      return;
+    }
+    stack.classList.remove('is-preparation');
+    actionsM.classList.remove('is-preparation');
     mSom.hidden = true;
     const list = v.cards.map((b) => b.id);
     const b = block(state.current);

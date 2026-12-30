@@ -23038,6 +23038,8 @@ components:
           type:
             - string
             - 'null'
+        changed_at:
+          type: string
         choices:
           type:
             - array
@@ -23249,6 +23251,8 @@ components:
           type:
             - string
             - 'null'
+        changed_at:
+          type: string
         choices:
           type:
             - array
@@ -25042,6 +25046,22 @@ components:
             - 'null'
         total:
           type: integer
+    Apiv3DeckPreparation:
+      type: object
+      required:
+        - agents
+        - total_panels
+        - version
+        - written_panels
+      properties:
+        agents:
+          type: integer
+        total_panels:
+          type: integer
+        version:
+          type: integer
+        written_panels:
+          type: integer
     Apiv3DeckReaderDetail:
       type: object
       required:
@@ -25060,6 +25080,7 @@ components:
           enum:
             - answered
             - filed
+            - in_preparation
             - to_answer
             - to_read
         unread:
@@ -25083,6 +25104,7 @@ components:
           enum:
             - answered
             - filed
+            - in_preparation
             - to_answer
             - to_read
         unread:
@@ -33698,6 +33720,8 @@ components:
           type:
             - string
             - 'null'
+        preparation:
+          $ref: '#/components/schemas/Apiv3DeckPreparation'
         question:
           type:
             - string
@@ -46658,6 +46682,8 @@ components:
           type:
             - string
             - 'null'
+        preparation:
+          $ref: '#/components/schemas/Apiv3DeckPreparation'
         preview_attachment_ids:
           type:
             - array

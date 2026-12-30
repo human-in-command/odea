@@ -21,8 +21,9 @@ func itemIDs(body map[string]any) map[int64]map[string]any {
 	return out
 }
 
-// #130: a deck the human already received stays in their lists while its author
-// revises it in a later round; a first draft stays hidden.
+// #130 & #1913: a deck the human already received stays in their lists while its
+// author revises it in a later round; a first draft appears in Documents as
+// in_preparation without changing any counter, while staying out of the thread list.
 func TestDeckRevisedInLaterRoundStaysListed(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -57,8 +58,16 @@ func TestDeckRevisedInLaterRoundStaysListed(t *testing.T) {
 	if item["state"] != "filed" {
 		t.Fatalf("the revised deck must stay where the human left it (filed), got %v", item["state"])
 	}
-	if _, ok := all[firstDraft]; ok {
-		t.Fatalf("a first draft must stay hidden: %v", body)
+	draftItem, ok := all[firstDraft]
+	if !ok {
+		t.Fatalf("a human first draft must appear in Documents as in_preparation: %v", body)
+	}
+	draftReader, _ := draftItem["reader"].(map[string]any)
+	if draftReader["state"] != "in_preparation" {
+		t.Fatalf("first draft reader.state = %v, want in_preparation", draftReader["state"])
+	}
+	if counts, _ := body["counts"].(map[string]any); counts["for_me"] != float64(0) || counts["new"] != float64(0) {
+		t.Fatalf("first draft must not change any counter: counts=%v", counts)
 	}
 
 	code, body = e.do(t, http.MethodGet, "/api/v3/ui/documents?view=filed&limit=200", nil)

@@ -74,6 +74,7 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, d
 		now         time.Time
 		remarkID    int64
 		remarkRound int
+		locked      domain.Deck
 	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var err error
@@ -87,6 +88,7 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, d
 		if lockedDeck.ArchivedAt != nil {
 			return domain.Conflict(apiv3.CodeDocumentArchived, "Cannot remark on an archived document.", "Restore the document first.")
 		}
+		locked = lockedDeck
 		readRound := domain.ReaderRound(lockedDeck.State, lockedDeck.Round, round)
 		remarkID, remarkRound, err = s.stores.RemarkWrites.InsertDeckGlobalRemark(txCtx, deckID, threadID, readRound, text, byAgent, bySession, now)
 		return err
@@ -96,7 +98,7 @@ func (s *Service) AddDeckGlobalRemark(ctx context.Context, actor domain.Actor, d
 	}
 	author, _ := s.stores.RemarkWrites.GetAgentIdentity(ctx, byAgent) // best effort: the remark is saved, only its author name is missing
 	author.SessionID = bySession
-	woken := s.warnDeckOwnerOfRemark(ctx, actor, threadID, deck)
+	woken := s.warnDeckOwnerOfRemark(ctx, actor, threadID, locked)
 	return AddDeckGlobalRemarkResult{
 		DeckID:   deckID,
 		RemarkID: remarkID,
@@ -127,7 +129,7 @@ func (s *Service) deckRemarkActor(ctx context.Context, actor domain.Actor, ensur
 
 func (s *Service) warnDeckOwnerOfRemark(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) []string {
 	woken := []string{}
-	if actor.Kind == domain.ActorOperator && strings.EqualFold(strings.TrimSpace(deck.Audience), "human") {
+	if actor.Kind == domain.ActorOperator && strings.EqualFold(strings.TrimSpace(deck.Audience), "human") && !domain.DeckHiddenAsDraft(deck.State, deck.Round) {
 		return woken
 	}
 	name, err := s.WarnAgent(ctx, actor, threadID, deck.OwnerAgent, deck.CreatedSession, func(who, subject string) string {

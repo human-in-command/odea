@@ -3,7 +3,8 @@ import { clear, h, when } from '../core/core.ts';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.ts';
 import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.ts';
+import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
+import { isInPreparation, panelChangedLabel, panelProgressState, panelProgressView } from './decks-progress-pure.ts';
 import { captionCorrected, titleCorrected, quoteTooLong, tooLongLabel, blockCommentButtonState, verdictButtonTitle, isContent } from './decks-pure.ts';
 import { STATUS_ICON, IDENTITY_HUMAN, ic, readableChoices } from './decks-screen-shared.ts';
 import { pendingRemarkIds } from './decks-round-pure.ts';
@@ -22,24 +23,41 @@ export type DeckCardCtx = DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | '
    underRemarks: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof underRemarksOf>,
    inputUnderCard: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof inputUnderCardOf> };
 
+function progressTag(b: DeckBlock) {
+  const pv = panelProgressView(b);
+  return h('span', { class: `trv-prog-pill is-${pv.state}` },
+    pv.state === 'writing' ? h('span', { class: 'trv-prog-dot', 'aria-hidden': 'true' }) : null,
+    pv.label);
+}
+
+function changedTag(b: DeckBlock) {
+  const label = panelChangedLabel(b, currentAppLanguage());
+  return label ? h('span', { class: 'trv-changed-tag', text: label }) : null;
+}
+
 function blockBodyOf(ctx: DeckCardCtx, b: DeckBlock) {
-  const { sectionBody, renderedText, state, content, renders, blockTag, card } = ctx;
+  const { sectionBody, renderedText, state, content, renders, blockTag } = ctx;
   if (isSection(b)) return sectionBody(b);
+  const inPrep = isInPreparation(state.doc);
   if (b.type === 'attachment') {
     // Reuse cached attachment frame across redraws and refresh only its status tag.
     const frame = (renders.take(attachmentKey(b), () => content(b, state.mode === 'bureau' ? 'l' : 'm')) as HTMLElement);
-    const st = frame.querySelector(':scope > .trv-st');
-    if (st) st.remove();
-    const tag = blockTag(b);
+    for (const old of frame.querySelectorAll(':scope > .trv-st, :scope > .trv-prog-pill, :scope > .trv-changed-tag')) old.remove();
+    const tag = inPrep ? progressTag(b) : (changedTag(b) || blockTag(b));
     if (tag) frame.appendChild(tag);
     return frame;
   }
   const t = cardTitle(b);
+  const bodyText = t ? headerBody(b) : b.content;
+  const isEmptyPlanned = inPrep && panelProgressState(b) === 'to_write' && !(bodyText && bodyText.trim());
   return h('div', { class: 'trv-text' },
     h('div', { class: 'trv-text-h' }, h('span', { class: 'trv-num', text: `#${b.id}` }),
-      blockTag(b)),
+      inPrep ? progressTag(b) : changedTag(b),
+      inPrep ? null : blockTag(b)),
     t ? h('h3', { class: `trv-card-t${titleCorrected(b) ? ' trv-corr-all' : ''}`, text: t }) : null,
-    renderedText(b.id, t ? headerBody(b) : b.content, 'msg-body trv-md'));
+    isEmptyPlanned
+      ? h('p', { class: 'trv-to-write-empty', text: tp('te.panel_to_write_body') })
+      : renderedText(b.id, bodyText, 'msg-body trv-md'));
 }
 
 function blockTagOf(ctx: DeckCardCtx, b: DeckBlock) {
@@ -52,17 +70,21 @@ function blockTagOf(ctx: DeckCardCtx, b: DeckBlock) {
 
 function cardOf(ctx: DeckCardCtx, b: DeckBlock, asTile: boolean = false) {
   const { state, isNatureReading, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, blockBody, part, underRemarks, note, inputUnderCard, decision, remarkButton } = ctx;
-  const tileMode = asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
-  const decided = b.status && b.status !== 'to_review';
-  const undecided = !blockChoices(b).length;
+  const inPrep = isInPreparation(state.doc);
+  const progState = inPrep ? panelProgressState(b) : null;
+  const tileMode = !inPrep && asTile && b.type === 'attachment' && !b.contents && !isNatureReading() && state.mode === 'bureau';
+  const decided = !inPrep && b.status && b.status !== 'to_review';
+  const undecided = inPrep || !blockChoices(b).length;
   const footer = [blockActions(b), undecided && state.mode !== 'mobile' ? remarkButton(b) : null].filter(Boolean);
   const actions = footer.length > 1 ? h('span', { class: 'trv-header-g' }, footer) : footer[0] || null;
+  const ariaState = inPrep
+    ? panelProgressView(b).label
+    : ((blockSign(b, blockChoices(b)) || { label: '' }).label || (asksDecision(b) ? tp('trv.st_to_see') : '')).toLowerCase();
   const art = h('article', {
-    class: `trv-card st-${statusClass(b.status || '')}${tileMode ? ' is-tile' : ''}${decided ? ' is-decided' : ''}${b.id === state.current && state.sectionHeader === null ? ' foc' : ''}${b.archived ? ' archive' : ''}`,
+    class: `trv-card st-${statusClass(b.status || '')}${tileMode ? ' is-tile' : ''}${decided ? ' is-decided' : ''}${inPrep ? ` is-draft-panel prog-${progState}` : ''}${b.id === state.current && state.sectionHeader === null ? ' foc' : ''}${b.archived ? ' archive' : ''}`,
     dataset: { bloc: b.id, f: `c${b.id}` },
     tabindex: '-1',
-    'aria-label': [tp('te.block_n', { id: b.id }), b.archived ? tp('core.palier_archive')
-      : ((blockSign(b, blockChoices(b)) || { label: '' }).label || (asksDecision(b) ? tp('trv.st_to_see') : '')).toLowerCase()].filter(Boolean).join(', '),
+    'aria-label': [tp('te.block_n', { id: b.id }), b.archived ? tp('core.palier_archive') : ariaState].filter(Boolean).join(', '),
   });
   if (tileMode) {
     const capText = (b.caption || (b.attachment && b.attachment.name) || `#${b.id}`).trim();

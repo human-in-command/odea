@@ -46,6 +46,8 @@ func (r *ContentRepo) ListHumanSelfAgentIDs(ctx context.Context, userID int64) (
 // left out, a deck revised in a later round stays listed (#130).
 const handedDeckSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1)`
 
+const agentDraftExcludedSQL = `NOT (COALESCE(NULLIF(d.state, ''), 'published') = 'draft' AND COALESCE(d.round, 1) <= 1 AND d.audience = 'agents')`
+
 // deckInboxScopeWhereParts returns the filters a scope adds to the deck inbox
 // query. Each one only skips rows the For you judge always drops, so the
 // judge's result does not change; filed decks are not filtered out, since
@@ -59,6 +61,7 @@ func deckInboxScopeWhereParts(scope domain.DeckInboxScope) ([]string, error) {
 			"d.archived_at IS NULL",
 			// the audience is normalized to human unless it is agents: same rule as the judge
 			"d.audience <> 'agents'",
+			handedDeckSQL,
 			"(COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'" +
 				" OR (dr.filed_at IS NULL AND dr.dismissed_at IS NOT NULL" +
 				" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)))",
@@ -83,7 +86,7 @@ func (r *ContentRepo) ListDeckInboxRows(ctx context.Context, userID int64, threa
 	args := []any{userID}
 	whereParts := []string{visibleDeckThreadSQL}
 	if scope != domain.DeckInboxScopeReader {
-		whereParts = append(whereParts, "t.state <> 'archived'", handedDeckSQL)
+		whereParts = append(whereParts, "t.state <> 'archived'", agentDraftExcludedSQL)
 	}
 	scopeParts, err := deckInboxScopeWhereParts(scope)
 	if err != nil {

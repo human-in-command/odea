@@ -1,15 +1,21 @@
 
-import { appendAll, clear, h, when } from '../core/core.ts';
+import { appendAll, clear, h, textNotice, when } from '../core/core.ts';
 import { threadBannerState } from './decks-pure.ts';
 import { answerCount, answerElsewhere, answerParts, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.ts';
 import { pendingRemarkCount } from './decks-round-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shortName } from './decks-screen-shared.ts';
+import { docOwnerName, draftPanels, isInPreparation, panelProgressView, preparationHead } from './decks-progress-pure.ts';
 
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 export type DeckBlock = import('./decks-screen-shared.ts').DeckBlock;
 
-export type AnswerContext = Pick<DeckDeps, 'state' | 'answerEl' | 'tid' | 'docId' | 'brs' | 'isPastRound' | 'canWrite' | 'readOnlyReasonFor' | 'openThread' | 'reopenThread' | 'read' | 'archiveAction' | 'listAction' | 'isNatureReading' | 'exitPast'> & { local: DeckDeps['local'], showBlock: (id: number) => void, fileUnanswered: (unsent: boolean) => void, closeAnswers: () => void };
+export type AnswerContext = Pick<DeckDeps, 'state' | 'answerEl' | 'tid' | 'docId' | 'brs' | 'isPastRound' | 'canWrite' | 'readOnlyReasonFor' | 'openThread' | 'reopenThread' | 'read' | 'archiveAction' | 'listAction' | 'isNatureReading' | 'exitPast' | 'sendRemark' | 'showRefusal'> & { local: DeckDeps['local'], showBlock: (id: number) => void, fileUnanswered: (unsent: boolean) => void, closeAnswers: () => void };
+
+export function buildProgressBar(panels: ReturnType<typeof draftPanels>, ariaLabel: string) {
+  return h('div', { class: 'trv-prep-bar', role: 'img', 'aria-label': ariaLabel },
+    panels.map((entry) => h('span', { class: `trv-prep-seg is-${entry.state}` })));
+}
 
 function readOnlyActions({ state, local, isPastRound, openThread, reopenThread, read, archiveAction, listAction }: AnswerContext) {
   const d = (state.doc as NonNullable<typeof state.doc>);
@@ -75,7 +81,11 @@ function buildNodes({ tid, docId, brs }: AnswerContext) {
   const file = h('button', { class: 'trv-ans-file', type: 'button', text: tp('te.file_no_reply'), title: tp('te.file_no_reply_tip') });
   const discuss = h('a', { class: 'trv-ans-discuss', href: `/threads/${tid}`, text: tp('te.answer_discuss') });
   const close = h('button', { class: 'btn small trv-ans-close', type: 'button', text: tp('common.close') });
-  return { sentHead, field, list, send, outcome, file, discuss, close };
+  const prepHead = h('div', { class: 'trv-prep-head' });
+  const prepList = h('div', { class: 'trv-prep-list' });
+  const prepErr = h('div', { class: 'cmp-stat', role: 'alert' });
+  const prepSend = h('button', { class: 'btn primary trv-ans-send trv-prep-send', type: 'button' });
+  return { sentHead, field, list, send, outcome, file, discuss, close, prepHead, prepList, prepErr, prepSend };
 }
 
 export type AnswerNodes = ReturnType<typeof buildNodes>;
@@ -89,10 +99,59 @@ function answerOf({ state, brs, docId }: Pick<AnswerContext, 'state' | 'brs' | '
   };
 }
 
-function drawSend(ctx: AnswerContext, { field, send, outcome }: AnswerNodes) {
-  const { state, brs } = ctx;
+function drawPrepSend(ctx: AnswerContext, { field, prepSend }: AnswerNodes) {
+  const { state, brs, docId } = ctx;
+  const owner = docOwnerName(state.doc);
+  prepSend.textContent = owner ? tp('te.prep_send_to', { owner }) : tp('te.prep_send_owner');
+  const draft = brs.readDocument(docId).trim();
+  prepSend.disabled = state.busy || state.gestures > 0 || !draft;
+  field.classList.toggle('mine', !!draft);
+}
+
+function drawPreparationAnswer(ctx: AnswerContext, nodes: AnswerNodes) {
+  const { state, answerEl, brs, docId, showBlock } = ctx;
+  const { close, prepHead, prepList, field, prepSend, prepErr, discuss } = nodes;
   const d = state.doc;
   if (!d) return;
+  answerEl.classList.add('is-preparation');
+  answerEl.classList.remove('is-sent', 'is-readonly');
+  if (prepHead.parentNode !== answerEl) {
+    clear(answerEl).append(close, prepHead, prepList, field, prepSend, prepErr, discuss);
+  }
+  const panels = draftPanels(state.blocks);
+  const head = preparationHead(d, state.blocks);
+  const owner = docOwnerName(d);
+  const explanation = owner ? tp('te.prep_nothing_asked_owner', { owner }) : tp('te.prep_nothing_asked');
+  appendAll(clear(prepHead), [
+    h('div', { class: 'trv-prep-kicker', text: tp('te.prep_kicker') }),
+    head.label ? h('h3', { class: 'trv-prep-count', text: head.label }) : null,
+    head.bar.length ? buildProgressBar(head.bar, head.label) : null,
+    h('p', { class: 'trv-prep-note faint', text: explanation }),
+  ]);
+  clear(prepList);
+  for (const entry of panels) {
+    const pv = panelProgressView(entry.block);
+    const row = h('button', { class: `trv-ans-line trv-prep-row is-${pv.state}`, type: 'button', dataset: { bloc: String(entry.block.id) } },
+      h('span', { class: 'trv-ans-name', text: shortName(entry.block) }),
+      h('span', { class: `trv-prep-row-st is-${pv.state}`, text: pv.state === 'written' ? tp('te.panel_written') : pv.label }));
+    row.addEventListener('click', () => showBlock(entry.block.id));
+    prepList.appendChild(row);
+  }
+  if (field !== document.activeElement) field.value = brs.readDocument(docId);
+  field.placeholder = tp('te.prep_remark_ph');
+  field.setAttribute('aria-label', tp('te.prep_remark_aria'));
+  drawPrepSend(ctx, nodes);
+}
+
+function drawSend(ctx: AnswerContext, nodes: AnswerNodes) {
+  const { field, send, outcome } = nodes;
+  const { state } = ctx;
+  const d = state.doc;
+  if (!d) return;
+  if (isInPreparation(d)) {
+    drawPrepSend(ctx, nodes);
+    return;
+  }
   const answer = answerOf(ctx);
   const sent = sentOf(ctx);
   const elsewhere = !!answerElsewhere(d);
@@ -114,8 +173,14 @@ function drawAnswerOf(ctx: AnswerContext, nodes: AnswerNodes) {
   const { state, answerEl, canWrite, readOnlyReasonFor, isNatureReading, brs, docId, showBlock } = ctx;
   const { sentHead, field, list, send, outcome, file, discuss, close } = nodes;
   const d = state.doc;
-  answerEl.hidden = !d || (state.mode === 'mobile' && !state.answersOpen);
+  const inPrep = isInPreparation(d);
+  answerEl.hidden = !d || (state.mode === 'mobile' && (inPrep || !state.answersOpen));
   if (!d) return;
+  if (inPrep && canWrite()) {
+    drawPreparationAnswer(ctx, nodes);
+    return;
+  }
+  answerEl.classList.remove('is-preparation');
   const readOnly = !canWrite();
   answerEl.classList.toggle('is-readonly', readOnly);
   if (readOnly) {
@@ -127,7 +192,7 @@ function drawAnswerOf(ctx: AnswerContext, nodes: AnswerNodes) {
       actions.length ? h('div', { class: 'trv-review-actions' }, ...actions) : null]);
     return;
   }
-  if (field.parentNode !== answerEl) clear(answerEl).append(close, sentHead, field, list, send, outcome, file, discuss);
+  if (sentHead.parentNode !== answerEl) clear(answerEl).append(close, sentHead, field, list, send, outcome, file, discuss);
   const sent = sentOf(ctx);
   const elsewhere = answerElsewhere(d);
   answerEl.classList.toggle('is-sent', sent);
@@ -160,9 +225,9 @@ export function answersLabelOf(o: Pick<AnswerContext, 'state' | 'local' | 'brs' 
 }
 
 export function createDeckAnswer({
-  state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered, closeAnswers,
+  state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock, fileUnanswered, closeAnswers, sendRemark, showRefusal,
 }: AnswerContext) {
-  const ctx = ({ state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (id: number) => { closeAnswers(); showBlock(id); }, fileUnanswered } as AnswerContext);
+  const ctx = ({ state, local, answerEl, tid, docId, brs, isPastRound, canWrite, readOnlyReasonFor, openThread, reopenThread, read, archiveAction, listAction, isNatureReading, exitPast, showBlock: (id: number) => { closeAnswers(); showBlock(id); }, fileUnanswered, closeAnswers, sendRemark, showRefusal } as AnswerContext);
   const nodes = buildNodes(ctx);
   const drawAnswer = () => drawAnswerOf(ctx, nodes);
   nodes.close.addEventListener('click', () => closeAnswers());
@@ -175,12 +240,37 @@ export function createDeckAnswer({
     nodes.field.value = brs.readDocument(docId);
     drawAnswer();
   }
+  async function sendDraftRemark() {
+    if (nodes.prepSend.disabled) return;
+    const text = nodes.field.value.trim();
+    if (!text) { nodes.field.focus(); return; }
+    state.busy = true;
+    clear(nodes.prepErr);
+    drawPrepSend(ctx, nodes);
+    try {
+      await sendRemark(null, null, text);
+      if (brs.readDocument(docId).trim() === text) brs.keepDocument(docId, '');
+      nodes.field.value = brs.readDocument(docId);
+      const owner = docOwnerName(state.doc);
+      textNotice(owner ? tp('te.draft_remark_sent_to', { owner }) : tp('te.draft_remark_sent'));
+    } catch (e) {
+      showRefusal(nodes.prepErr, e);
+    } finally {
+      state.busy = false;
+      if (!state.unmounted) drawAnswer();
+    }
+  }
   nodes.send.addEventListener('click', sendAnswer);
+  nodes.prepSend.addEventListener('click', sendDraftRemark);
   nodes.file.addEventListener('click', () => fileUnanswered(!sentOf(ctx)
     && answerCount(answerOf(ctx)) > 0));
   nodes.field.addEventListener('input', () => { brs.keepDocument(docId, nodes.field.value); drawSend(ctx, nodes); });
   nodes.field.addEventListener('keydown', (ev: KeyboardEvent) => {
-    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); sendAnswer(); }
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+      ev.preventDefault();
+      if (isInPreparation(state.doc)) sendDraftRemark();
+      else sendAnswer();
+    }
   });
 
   const drawSendNow = () => drawSend(ctx, nodes);

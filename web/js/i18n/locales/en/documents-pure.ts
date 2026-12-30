@@ -251,4 +251,11 @@ export const TEXTS: Record<string, string> = {
   'docs.state_range': 'filed',
   'docs.state_note': 'note',
   'docs.state_a_trancher': '{n} to decide',
+  'docs.tour_preparation': 'In preparation',
+  'docs.tour_preparation_hint': 'No alert, no counter — it will enter your list once delivered.',
+  'docs.next_version_prep': 'Version {n} in preparation',
+  'docs.prep_panels_written': '{written} of {total} panels written',
+  'docs.prep_agents_one': '{n} agent',
+  'docs.prep_agents_many': '{n} agents',
+  'dt.tip_in_preparation': 'Document in preparation, no alert',
 };

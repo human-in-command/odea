@@ -8,6 +8,7 @@ import (
 // DeckReadState is what a human has done with a deck: when they opened it,
 // when they filed it, and the comment stored with the filing.
 type DeckReadState struct {
+	SeenAt   *time.Time
 	OpenedAt *time.Time
 	FiledAt  *time.Time
 	Comment  *string

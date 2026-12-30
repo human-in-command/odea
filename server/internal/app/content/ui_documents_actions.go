@@ -213,10 +213,17 @@ func (s *Service) IsDeckVisibleInThread(ctx context.Context, userID, deckID, thr
 func (s *Service) RecordUIDeckVisit(ctx context.Context, userID, deckID int64, broughtBack bool, round *int, now time.Time) (bool, error) {
 	var cameBack bool
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		if round != nil {
-			v, err := s.stores.DeckLifecycle.LockDeckVersion(txCtx, deckID)
-			if err != nil || !domain.GestureMovesDeck(string(v.State), v.Round, *round) {
+		if s.stores.DeckLifecycle != nil {
+			ver, err := s.stores.DeckLifecycle.LockDeckVersion(txCtx, deckID)
+			if err != nil {
 				return err
+			}
+			// Opening a first draft in preparation never marks it read or opened (#1913).
+			if domain.DeckHiddenAsDraft(string(ver.State), ver.Round) {
+				return nil
+			}
+			if round != nil && !domain.GestureMovesDeck(string(ver.State), ver.Round, *round) {
+				return nil
 			}
 		}
 		filedAt, err := s.stores.UIDocVisits.GetDeckReadFiledAt(txCtx, userID, deckID)

@@ -497,6 +497,10 @@ func TestDecksBlocksProposalsRemarksAndRoundsEncryption(t *testing.T) {
 	if err != nil || len(turnFacts[deck.ID].Blocks) != 1 || *turnFacts[deck.ID].Blocks[0].Content != v3Content {
 		t.Fatalf("ListDeckTurnFacts = %+v, err=%v", turnFacts[deck.ID], err)
 	}
+	prepBlocks, err := repoV2.ListDeckPreparationBlocks(ctx, []int64{deck.ID})
+	if err != nil || len(prepBlocks[deck.ID]) != 1 || *prepBlocks[deck.ID][0].Content != v3Content || len(prepBlocks[deck.ID][0].Choices) != 2 {
+		t.Fatalf("ListDeckPreparationBlocks = %+v, err=%v", prepBlocks[deck.ID], err)
+	}
 	hist, err := uiV2.ListForYouHistoryEntries(ctx, fix.userID, false, 20, fix.now.Add(8*time.Minute))
 	if err != nil {
 		t.Fatalf("ListForYouHistoryEntries: %v", err)

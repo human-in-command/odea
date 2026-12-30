@@ -43,7 +43,7 @@ func TestDeckReaderOf(t *testing.T) {
 		{"for agents", with(func(in *DeckReaderInput) { in.Audience = "agents" }), DeckReader{State: DeckReaderToRead, Unread: true}},
 		{"archived", with(func(in *DeckReaderInput) { in.Archived = true }), DeckReader{State: DeckReaderToRead, Unread: true}},
 		{"next version being written", with(func(in *DeckReaderInput) { in.State, in.Round = DeckStateDraft, 2 }), DeckReader{State: DeckReaderToAnswer, Remaining: 1, Unread: true}},
-		{"first draft", with(func(in *DeckReaderInput) { in.State = DeckStateDraft }), DeckReader{State: DeckReaderToRead, Unread: true}},
+		{"first draft", with(func(in *DeckReaderInput) { in.State = DeckStateDraft }), DeckReader{State: DeckReaderInPreparation}},
 
 		{"filed by this person", closed(func(in *DeckReaderInput) { in.FiledAt = before(2 * time.Hour) }), DeckReader{State: DeckReaderFiled}},
 		{"filed comes before answered", closed(func(in *DeckReaderInput) { in.FiledAt, in.AnsweredRound = before(2*time.Hour), &one }), DeckReader{State: DeckReaderFiled}},

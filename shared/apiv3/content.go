@@ -62,6 +62,7 @@ type BlockResponse struct {
 	Author          ActorIdentity         `json:"author"`
 	Beside          *bool                 `json:"beside"`
 	Caption         *string               `json:"caption"`
+	ChangedAt       *string               `json:"changed_at,omitempty"`
 	Choices         []DeckChoice          `json:"choices"`
 	Content         *string               `json:"content"`
 	Correction      *BlockCorrection      `json:"correction,omitempty"`
@@ -362,6 +363,7 @@ type UIDeckDetailResponse struct {
 	OriginAnswerable bool              `json:"origin_answerable,omitempty"`
 	VersionView      *DeckVersionView  `json:"version_view,omitempty"`
 	Reader           *DeckReaderDetail `json:"reader,omitempty"`
+	Preparation      *DeckPreparation  `json:"preparation,omitempty"`
 }
 
 type DeckVersionView struct {

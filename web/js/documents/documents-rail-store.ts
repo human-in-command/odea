@@ -251,7 +251,7 @@ async function fileLines(tid: number, lines: DocLine[]) {
   });
 }
 
-function documentLine(tid: number, l: DocLine, summary: { total?: number } | undefined, group: 'pour' | 'epingle' | 'note' | 'range' = 'pour', file: ((ls: DocLine[]) => void) | null = null, togglePin: ((l: DocLine) => void) | null = null): HTMLElement {
+function documentLine(tid: number, l: DocLine, summary: { total?: number } | undefined, group: 'pour' | 'epingle' | 'note' | 'range' | 'prep' = 'pour', file: ((ls: DocLine[]) => void) | null = null, togglePin: ((l: DocLine) => void) | null = null): HTMLElement {
   const decide = lineNature(l) === 'decide';
   const pinValue = group === 'epingle' || !!l.pinned_at;
   const isFiled = isFiledLine(l);
@@ -260,7 +260,7 @@ function documentLine(tid: number, l: DocLine, summary: { total?: number } | und
   const count = summary ? (summary.total || 0) : 0;
   const doc = !decide;
   const whenAt = filedDate(l);
-  const rawHead = group === 'note' ? tp('docs.state_note')
+  const rawHead = group === 'prep' ? '' : group === 'note' ? tp('docs.state_note')
     : group === 'range' ? `${filedWord(l)}${whenAt ? ` · ${when(whenAt)}` : ''}`
       : group === 'epingle' ? (isFiled ? filedWord(l) : isNote(l) ? tp('docs.state_note') : stateWord(l))
         : stateWord(l);
@@ -290,7 +290,7 @@ function documentLine(tid: number, l: DocLine, summary: { total?: number } | und
       h('span', { class: 'doc-l-m-txt', text: account }),
       timestamp ? h('span', { class: 'doc-l-m-dt', text: timestamp }) : null)));
   const actions: HTMLElement[] = [];
-  if (togglePin && !l.archived_at) {
+  if (togglePin && !l.archived_at && group !== 'prep') {
     const pin = h('button', {
       class: `doc-l-pin${pinValue ? ' on' : ''}`,
       type: 'button',
@@ -336,7 +336,7 @@ function buildDocumentsCard({
 }): HTMLElement {
   const file = (ls: DocLine[]) => fileLines(tid, ls);
   const togglePin = (l: DocLine) => togglePinLine(tid, l);
-  const line = (l: DocLine, group: 'pour' | 'epingle' | 'note' | 'range') => documentLine(tid, l, summaries && l.key ? summaries.get(String(l.key)) : undefined, group, file, togglePin);
+  const line = (l: DocLine, group: 'pour' | 'epingle' | 'note' | 'range' | 'prep') => documentLine(tid, l, summaries && l.key ? summaries.get(String(l.key)) : undefined, group, file, togglePin);
   const card = documentsCard(cl.pourToi);
   const shown = expanded ? cl.pourToi : card.montrees;
   const allOnes = cl.pourToi.filter((l: DocLine) => l && l.genre === 'travail');
@@ -393,8 +393,11 @@ function buildDocumentsCard({
         setDocuments(rail, tid, docList, attachments, decks);
       },
     }) : null,
+    cl.preparing.length ? h('div', { class: 'doc-sec-prep' },
+      h('div', { class: 'section-title doc-head' }, h('span', { text: tp('docs.tour_preparation') })),
+      cl.preparing.map((l: DocLine) => line(l, 'prep'))) : null,
     filedFold,
-    (btnDocs || attachmentBtn) ? h('div', { class: `doc-footer-duo${!cl.epingles.length && !shown.length && !back ? ' alone' : ''}` }, btnDocs, attachmentBtn) : null);
+    (btnDocs || attachmentBtn) ? h('div', { class: `doc-footer-duo${!cl.epingles.length && !cl.preparing.length && !shown.length && !back ? ' alone' : ''}` }, btnDocs, attachmentBtn) : null);
 }
 
 export function setDocuments(rail: RailEl, tid: number, docList: DocList | null | undefined, attachments: AttachmentList | null | undefined, decks: DocLine[] | null | undefined) {
@@ -460,6 +463,6 @@ export async function loadViewDocsThread(tid: number, refresh: (() => void) | nu
   const summaries = remarkSummaries(lines);
   const file = async (ls: DocLine[]) => { await fileLines(tid, ls); if (refresh) refresh(); };
   const togglePin = (l: DocLine) => togglePinLine(tid, l, refresh);
-  const render = (l: DocLine, group: 'pour' | 'epingle' | 'note' | 'range') => documentLine(tid, l, summaries && l.key ? summaries.get(String(l.key)) : undefined, group, file, togglePin);
+  const render = (l: DocLine, group: 'pour' | 'epingle' | 'note' | 'range' | 'prep') => documentLine(tid, l, summaries && l.key ? summaries.get(String(l.key)) : undefined, group, file, togglePin);
   return { cl, total: lines.length, rendre: render, summaries, file, togglePin };
 }

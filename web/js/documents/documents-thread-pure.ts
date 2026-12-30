@@ -1,6 +1,6 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { deckStanding, isFiledLine, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readerOf, recordOf, sign } from './documents-names-pure.ts';
+import { deckStanding, isFiledLine, isInPreparationReader, isNew, isNote, lineNature, lineState, listFromDeck, presentLines, readerOf, recordOf, sign } from './documents-names-pure.ts';
 
 export type ThreadIndex = { byDeck: Map<number, import('./documents-names-pure.ts').DocLine>, byDoc: Map<number, import('./documents-names-pure.ts').DocLine>,
    byTitle: Map<unknown, import('./documents-names-pure.ts').DocLine>, complet: boolean };
@@ -129,15 +129,17 @@ export function classifyCard(lines: import('./documents-names-pure.ts').DocLine[
   const sent: import('./documents-names-pure.ts').DocLine[] = [];
   const notes: import('./documents-names-pure.ts').DocLine[] = [];
   const filedOnes: import('./documents-names-pure.ts').DocLine[] = [];
+  const preparing: import('./documents-names-pure.ts').DocLine[] = [];
   for (const l of lines || []) {
     if (!l) continue;
+    if (!l.archived_at && isInPreparationReader(l)) { preparing.push(l); continue; }
     if (!l.archived_at && l.pinned_at) { pins.push(l); continue; }
     if (l.archived_at || isFiledLine(l)) filedOnes.push(l);
     else if (isNote(l)) notes.push(l);
     else (sectionOf(l) === 'sent' ? sent : forYou).push(l);
   }
   pins.sort((a, b) => String(a.pinned_at).localeCompare(String(b.pinned_at)) || (Number(a.id) - Number(b.id)));
-  return { epingles: pins, pourToi: forYou, notes, ranges: filedOnes, sent, nouveaux: forYou.filter(isNew).length };
+  return { epingles: pins, preparing, pourToi: forYou, notes, ranges: filedOnes, sent, nouveaux: forYou.filter(isNew).length };
 }
 
 const STATE_WORDS: Record<string, string> = { new: 'docs.state_nouveau', open: 'docs.state_ouvert', modified: 'docs.state_modifie' };
@@ -212,7 +214,7 @@ export function filedBannerLabel(e: import('./documents-names-pure.ts').DocLine 
 
 export function nextInList<T extends { thread_id?: unknown, id?: unknown }>(before: T[] | null | undefined, after: T[] | null | undefined, key: string): T | null {
   const k: (x: T) => string = (x) => `${x.thread_id}:${x.id}`;
-  const remainingOnes = (after || []).filter((x) => x && k(x) !== key);
+  const remainingOnes = (after || []).filter((x) => x && k(x) !== key && !isInPreparationReader(x));
   if (!remainingOnes.length) return null;
   const a = before || [];
   const i = a.findIndex((x) => x && k(x) === key);

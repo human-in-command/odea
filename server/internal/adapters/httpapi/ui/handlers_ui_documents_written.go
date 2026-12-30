@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -28,7 +29,7 @@ func (h *Handler) writtenDocuments(ctx context.Context, userID int64, ids []int6
 		logger.ErrorContext(ctx, "read documents after write", "error", err)
 		return nil
 	}
-	known, _ := orderKnownDeckItems(ids, items)
+	known, _ := orderKnownDeckItems(ids, slices.DeleteFunc(items, DeckInboxItem.inPreparation))
 	out := make([]writtenDocumentJSON, 0, len(known))
 	for _, it := range known {
 		listed := it.listedJSON()

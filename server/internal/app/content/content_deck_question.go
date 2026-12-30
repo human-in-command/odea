@@ -101,9 +101,14 @@ func (s *Service) deckWaits(ctx context.Context, decks []domain.Deck, filed map[
 
 func (s *Service) DeckReadings(ctx context.Context, inputs []domain.DeckReadingInput, read map[int64]domain.Deck, now time.Time) (map[int64]domain.DeckReading, error) {
 	var reads []domain.Deck
+	var draftIDs []int64
 	for _, in := range inputs {
-		if dk := in.Deck; domain.DeckTurnNeedsBlocks(domain.DeckState(dk.State), dk.Round, dk.Audience, dk.ArchivedAt != nil) {
+		dk := in.Deck
+		if domain.DeckTurnNeedsBlocks(domain.DeckState(dk.State), dk.Round, dk.Audience, dk.ArchivedAt != nil) {
 			reads = append(reads, dk)
+		}
+		if domain.DeckState(dk.State) == domain.DeckStateDraft && dk.Audience != "agents" && dk.ArchivedAt == nil {
+			draftIDs = append(draftIDs, dk.ID)
 		}
 	}
 	var seen map[int64]seenDeck
@@ -114,6 +119,13 @@ func (s *Service) DeckReadings(ctx context.Context, inputs []domain.DeckReadingI
 			return nil, err
 		}
 		if answered, err = s.answeredUnderDraft(ctx, read, nil); err != nil {
+			return nil, err
+		}
+	}
+	var prepBlocks map[int64][]domain.Block
+	if len(draftIDs) > 0 && s.stores.DeckBulk != nil {
+		var err error
+		if prepBlocks, err = s.stores.DeckBulk.ListDeckPreparationBlocks(ctx, draftIDs); err != nil {
 			return nil, err
 		}
 	}
@@ -128,6 +140,11 @@ func (s *Service) DeckReadings(ctx context.Context, inputs []domain.DeckReadingI
 		reading.Reader = domain.DeckReaderOf(facts, now)
 		if shown && reading.Reader.State != domain.DeckReaderFiled {
 			reading.Wait = waitOfDeck(view, answered[in.Deck.ID])
+		}
+		if domain.DeckState(in.Deck.State) == domain.DeckStateDraft && in.Deck.Audience != "agents" && in.Deck.ArchivedAt == nil {
+			draftDeck := in.Deck
+			draftDeck.Blocks = prepBlocks[in.Deck.ID]
+			reading.Preparation = domain.DeckPreparationOf(draftDeck, now)
 		}
 		out[in.Deck.ID] = reading
 	}

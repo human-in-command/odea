@@ -19,6 +19,7 @@ type DeckBulkReadRepository interface {
 	// ListDeckTurnFacts reads, for many decks at once, the live blocks (with their resolved
 	// choices) and the open remarks that decide the turn; the caller applies the rule.
 	ListDeckTurnFacts(ctx context.Context, deckIDs []int64) (map[int64]domain.Deck, error)
+	ListDeckPreparationBlocks(ctx context.Context, deckIDs []int64) (map[int64][]domain.Block, error)
 	ListVersionsRead(ctx context.Context, rounds map[int64]int) (map[int64]domain.Deck, error)
 	ListDeckSends(ctx context.Context, deckIDs []int64) (map[int64][]domain.DeckSend, error)
 }

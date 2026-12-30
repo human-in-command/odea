@@ -114,7 +114,7 @@ func isPanel(b Block) bool {
 // instead of a panel. A block whose agent placed it is a panel as soon as it says
 // anything below its title, in its text or in its panel; an older one when IsBlockHeader does not take it for a title.
 func HeadingOnly(b Block) bool {
-	if len(b.Choices) > 0 || b.PanelID != nil || b.HasContents || !IsBlockHeader(b.Type, b.Content) {
+	if b.Claim.AnnouncedAt != nil || len(b.Choices) > 0 || b.PanelID != nil || b.HasContents || !IsBlockHeader(b.Type, b.Content) {
 		return false
 	}
 	return b.Beside == nil || !strings.Contains(strings.TrimSpace(*b.Content), "\n")

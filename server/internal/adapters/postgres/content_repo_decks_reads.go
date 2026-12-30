@@ -17,10 +17,10 @@ func (r *ContentRepo) GetDeckReadState(ctx context.Context, userID, deckID int64
 	q := QuerierFromContext(ctx, r.pool)
 	var state contentports.DeckReadState
 	err := q.QueryRow(ctx, `
-		SELECT opened_at, filed_at, filed_comment
+		SELECT seen_at, opened_at, filed_at, filed_comment
 		FROM deck_reads
 		WHERE user_id = $1 AND deck_id = $2
-	`, userID, deckID).Scan(&state.OpenedAt, &state.FiledAt, &state.Comment)
+	`, userID, deckID).Scan(&state.SeenAt, &state.OpenedAt, &state.FiledAt, &state.Comment)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return contentports.DeckReadState{}, false, nil
 	}
@@ -37,7 +37,7 @@ func (r *ContentRepo) ListDeckReadStates(ctx context.Context, userID int64, deck
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT deck_id, opened_at, filed_at, filed_comment
+		SELECT deck_id, seen_at, opened_at, filed_at, filed_comment
 		FROM deck_reads
 		WHERE user_id = $1 AND deck_id = ANY($2::bigint[])
 	`, userID, deckIDs)
@@ -50,7 +50,7 @@ func (r *ContentRepo) ListDeckReadStates(ctx context.Context, userID int64, deck
 			deckID int64
 			state  contentports.DeckReadState
 		)
-		if err := rows.Scan(&deckID, &state.OpenedAt, &state.FiledAt, &state.Comment); err != nil {
+		if err := rows.Scan(&deckID, &state.SeenAt, &state.OpenedAt, &state.FiledAt, &state.Comment); err != nil {
 			return nil, fmt.Errorf("scan deck human state: %w", err)
 		}
 		out[deckID] = state

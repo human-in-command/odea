@@ -275,3 +275,101 @@ func TestLoadOpenHumanDeckRemarksFiltersSinceID(t *testing.T) {
 		t.Fatalf("expected only remark 15 after cursor 12, got %+v", got)
 	}
 }
+
+func TestHumanRemarkOnFirstDraftWakesOwnerAndKeepsDraft(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 1, UserLogin: "operator"}
+
+	t.Run("global remark on first draft wakes owner and records round 1", func(t *testing.T) {
+		t.Parallel()
+		repo := &contentRemarksStubRepo{
+			deck:          domain.Deck{ID: 9, ThreadID: 10, State: "draft", Round: 1, Audience: "human", OwnerAgent: 42},
+			insertedID:    51,
+			insertedRound: 1,
+			agentIdentity: domain.ActorIdentity{AgentID: 77, Name: "operator"},
+		}
+		warn := &warningsStubRepo{audience: "human"}
+		svc := NewService(remarksStubTx{}, Stores{
+			DeckLifecycle:      reviewVersionStub{state: domain.DeckStateDraft, round: 1},
+			Threads:            repo,
+			ThreadAgents:       repo,
+			Decks:              repo,
+			DeckThreadPolicies: repo,
+			RemarkReads:        repo,
+			RemarkWrites:       repo,
+			Warnings:           warn,
+			Breadcrumbs:        warn,
+		}, nil, clk, domain.SecretKeyRing{})
+
+		res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "Add a cost panel", nil, nil)
+		if err != nil {
+			t.Fatalf("AddDeckGlobalRemark on draft: %v", err)
+		}
+		if repo.insertedReadRound != 1 || res.Round != 1 {
+			t.Fatalf("remark round = (%d, %d), want (1, 1) so it stays visible on delivery", repo.insertedReadRound, res.Round)
+		}
+		if len(res.Woken) != 1 || res.Woken[0] != "agent-one" {
+			t.Fatalf("woken = %v, want [agent-one]", res.Woken)
+		}
+	})
+
+	t.Run("global remark on delivered human document stays silent until send", func(t *testing.T) {
+		t.Parallel()
+		repo := &contentRemarksStubRepo{
+			deck:          domain.Deck{ID: 9, ThreadID: 10, State: "ready", Round: 1, Audience: "human", OwnerAgent: 42},
+			insertedID:    52,
+			insertedRound: 1,
+			agentIdentity: domain.ActorIdentity{AgentID: 77, Name: "operator"},
+		}
+		warn := &warningsStubRepo{audience: "human"}
+		svc := NewService(remarksStubTx{}, Stores{
+			DeckLifecycle:      reviewVersionStub{state: domain.DeckStateReady, round: 1},
+			Threads:            repo,
+			ThreadAgents:       repo,
+			Decks:              repo,
+			DeckThreadPolicies: repo,
+			RemarkReads:        repo,
+			RemarkWrites:       repo,
+			Warnings:           warn,
+			Breadcrumbs:        warn,
+		}, nil, clk, domain.SecretKeyRing{})
+
+		res, err := svc.AddDeckGlobalRemark(context.Background(), operator, 9, 10, "Wait for send", nil, nil)
+		if err != nil {
+			t.Fatalf("AddDeckGlobalRemark on ready: %v", err)
+		}
+		if len(res.Woken) != 0 || warn.breadcrumbLine != "" {
+			t.Fatalf("ready human deck remark must stay silent: woken=%v line=%q", res.Woken, warn.breadcrumbLine)
+		}
+	})
+
+	t.Run("block remark on first draft wakes owner", func(t *testing.T) {
+		t.Parallel()
+		repo := &blockWakeStubRepo{
+			deck:  domain.Deck{ID: 5, ThreadID: 10, OriginThreadID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, State: "draft", Round: 1, Audience: "human", OwnerAgent: 42},
+			block: domain.Block{ID: 3, DeckID: 5, Type: "text", Version: 1, CreatedBy: 42, OwnerAgent: 42},
+		}
+		warn := &warningsStubRepo{audience: "human"}
+		svc := NewService(&commitTx{}, Stores{
+			Threads:            repo,
+			ThreadAgents:       repo,
+			Blocks:             repo,
+			BlockFeedback:      repo,
+			Decks:              repo,
+			DeckLifecycle:      reviewVersionStub{state: domain.DeckStateDraft, round: 1},
+			DeckThreadPolicies: repo,
+			Warnings:           warn,
+			Breadcrumbs:        warn,
+		}, nil, clk, domain.SecretKeyRing{})
+
+		_, woken, err := svc.AddBlockRemark(context.Background(), operator, 10, 3, AddBlockRemarkInput{Body: "Clarify panel 3"})
+		if err != nil {
+			t.Fatalf("AddBlockRemark on draft: %v", err)
+		}
+		if len(woken) != 1 || woken[0] != "agent-one" {
+			t.Fatalf("woken = %v, want [agent-one]", woken)
+		}
+	})
+}

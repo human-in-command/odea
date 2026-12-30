@@ -1,5 +1,5 @@
 
-import { clear, h } from '../core/core.ts';
+import { appendAll, clear, h } from '../core/core.ts';
 import { authorName, renderText } from '../messages/messages.ts';
 import { readableSize, SIZE_MAX } from '../attachments/attachments-pure.ts';
 import { pageCategory, isAttachedDocument } from '../documents/documents-pure.ts';
@@ -9,6 +9,7 @@ import { markCorrected } from './decks-screen-correction.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { openOnesOf } from './decks-pure.ts';
 import { maxDocumentVersion } from './decks-pure.ts';
+import { isInPreparation, nextVersionLabel, panelProgressSignature, preparationAgentsLabel, preparationOf } from './decks-progress-pure.ts';
 
 export type DeckView = import('./decks-screen-shared.ts').DeckView;
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
@@ -46,10 +47,12 @@ function pill(status: string) {
 
 function fingerprintOf(ctx: DeckDrawCtx) {
   const { local, isPastRound, state, modeDoc, boardCols, laidOut, choice, brs } = ctx;
+  const prep = preparationOf(state.doc);
   return [local.threadState || '', isPastRound() ? 1 : 0, state.filter, state.sinceFeedback ? 1 : 0, modeDoc(), boardCols(), laidOut() ? 1 : 0, state.hideDiff ? 1 : 0, [...state.openInputs].join('.'), choice().map((c) => c.key).join(','), state.archives, state.doc && state.doc.archived_at ? 1 : 0, state.current, state.lastChosen, state.sectionHeader, state.target, state.mode, state.atEnd, state.later.size, [...state.openRemarks].join('.'),
     state.reader ? `${state.reader.state}:${state.reader.remaining}:${state.reader.unsent ? 1 : 0}` : '',
+    prep ? `${prep.version}:${prep.written_panels}:${prep.total_panels}:${prep.agents}` : '',
     (state.remarks || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remarksError ? 1 : 0, ...state.blocks.map((b) =>
-    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}:${b.correction && !b.correction.rewritten ? b.correction.from_version : ''}`)].join('|');
+    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}:${b.correction && !b.correction.rewritten ? b.correction.from_version : ''}:${panelProgressSignature(b)}`)].join('|');
 }
 
 function focusKeyOf(ctx: DeckDrawCtx) {
@@ -141,15 +144,35 @@ function drawTopOf(ctx: DeckDrawCtx) {
   if (!d) return;
   title.textContent = d.title;
   title.title = d.title;
+  const inPrep = isInPreparation(d);
+  const prep = preparationOf(d);
+  const nextVer = nextVersionLabel(d);
   const vmax = maxDocumentVersion(state.blocks);
-  onTitle.textContent = [`${words().Noun} #${d.id}${vmax > 1 ? ` · v${vmax}` : ''}`, thread && thread.subject, d.owner && authorName(d.owner)]
-    .filter(Boolean).join(' · ');
+  if (inPrep) {
+    const versionPart = tp('docs.round_n', { n: prep?.version || d.round || 1 }).toLowerCase();
+    const tail = [versionPart, preparationAgentsLabel(prep), thread && thread.subject].filter(Boolean).join(' · ');
+    appendAll(clear(onTitle), [
+      h('span', { class: 'trv-draft-mark', text: tp('docs.state_draft') }),
+      tail ? document.createTextNode(` · ${tail}`) : null,
+    ]);
+  } else {
+    const base = [`${words().Noun} #${d.id}${vmax > 1 ? ` · v${vmax}` : ''}`, thread && thread.subject, d.owner && authorName(d.owner)]
+      .filter(Boolean).join(' · ');
+    if (nextVer) {
+      clear(onTitle).append(
+        document.createTextNode(`${base} `),
+        h('span', { class: 'trv-next-prep-badge', text: nextVer }),
+      );
+    } else {
+      onTitle.textContent = base;
+    }
+  }
   colsBar.hidden = true;
   const hasImages = (state.blocks || []).some((b) => b && b.type === 'attachment');
-  sizeBar.hidden = laidOut() || !hasImages || state.mode !== 'bureau';
-  bDiff.hidden = !(vmax > 1);
+  sizeBar.hidden = inPrep || laidOut() || !hasImages || state.mode !== 'bureau';
+  bDiff.hidden = inPrep || !(vmax > 1);
   bDiff.classList.toggle('on', !state.hideDiff);
-  if (isNatureReading()) { seg.hidden = true; return; }
+  if (inPrep || isNatureReading()) { seg.hidden = true; return; }
   seg.hidden = false;
   const c = accounts(aShow(), choice());
   const sigSeg = `${state.filter}|${JSON.stringify(filtersOf(choice()))}|${JSON.stringify(c)}`;

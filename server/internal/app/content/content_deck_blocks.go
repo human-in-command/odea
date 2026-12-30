@@ -277,7 +277,10 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		)
 	}
 
-	var created domain.BlockRemark
+	var (
+		created   domain.BlockRemark
+		draftDeck *domain.Deck
+	)
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		blk, err := s.stores.Blocks.GetBlock(txCtx, threadID, blockID)
 		if err != nil {
@@ -289,9 +292,16 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		if err := s.checkRemarkReplyTo(txCtx, actor, threadID, in.ReplyTo, blk.DeckID); err != nil {
 			return err
 		}
-		_, now, err := s.lockDeckThenClock(txCtx, blk.DeckID)
+		ver, now, err := s.lockDeckThenClock(txCtx, blk.DeckID)
 		if err != nil {
 			return err
+		}
+		if reviewing && domain.DeckHiddenAsDraft(string(ver.State), ver.Round) && s.stores.Decks != nil {
+			draft, derr := s.stores.Decks.GetDeck(txCtx, threadID, blk.DeckID, false)
+			if derr != nil {
+				return derr
+			}
+			draftDeck = &draft
 		}
 		remarkRound, err := s.remarkRound(txCtx, threadID, blk, in.Round)
 		if err != nil {
@@ -331,6 +341,8 @@ func (s *Service) AddBlockRemark(ctx context.Context, actor domain.Actor, thread
 		woken = s.warnBlockAuthor(ctx, actor, threadID, blockID, func(who string, bid int64, subject string) string {
 			return domain.LineBlockRemark(who, bid, threadID, subject)
 		})
+	} else if draftDeck != nil {
+		woken = s.warnDeckOwnerOfRemark(ctx, actor, threadID, *draftDeck)
 	}
 	return created, woken, nil
 }

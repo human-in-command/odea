@@ -180,6 +180,7 @@ function matchesDocFilter(l: DocLine, flt: string, contentType: string): boolean
 function cardSign(l: DocLine, group: string, st: { decide: boolean, fresh: unknown, newItem: boolean }): { signLabel: string, signCls: string } {
   if ((group === 'pour' || group === 'epingle') && st.decide) return { signLabel: sign(l), signCls: signClass(l) };
   if (l.archived_at) return { signLabel: tp('core.palier_archive'), signCls: 'archive' };
+  if (group === 'prep') return { signLabel: '', signCls: 'prep' };
   if (group === 'note') return { signLabel: tp('docs.state_note'), signCls: 'note' };
   if (group === 'range') return { signLabel: filedWord(l), signCls: 'range' };
   if (st.newItem) return { signLabel: tp('docs.state_nouveau'), signCls: 'neuf' };
@@ -209,7 +210,7 @@ function cardActions(ctx: DocsCardCtx, l: DocLine, group: string, st: { decide: 
     });
     actions.push(detachBtn);
   }
-  if (togglePin && !l.archived_at) {
+  if (togglePin && !l.archived_at && group !== 'prep') {
     const pinBtn = h('button', {
       class: `doc-l-pin${st.pinValue ? ' on' : ''}`,
       type: 'button',
@@ -246,7 +247,7 @@ function docCard(ctx: DocsCardCtx, l: DocLine, group: string): HTMLElement {
   const count = summary ? summary.total : 0;
   const isSingleDoc = !decide;
   const whenAt = filedDate(l);
-  const rawHead = group === 'note' ? tp('docs.state_note')
+  const rawHead = group === 'prep' ? '' : group === 'note' ? tp('docs.state_note')
     : group === 'range' ? `${filedWord(l)}${whenAt ? ` · ${when(whenAt)}` : ''}`
     : group === 'epingle' ? (isFiled ? filedWord(l) : isNote(l) ? tp('docs.state_note') : stateWord(l))
     : stateWord(l);
@@ -336,6 +337,7 @@ function threadContent(ctx: DocsCardCtx, allDocs: DocLine[], activeFilter: strin
     const sections = [
       secBlock(tp('de.sec_pinned'), cl.epingles, 'epingle'),
       secBlock(tp('de.sec_pending'), cl.pourToi, 'pour'),
+      secBlock(tp('docs.tour_preparation'), cl.preparing, 'prep'),
       secBlock(tp('de.sec_sent'), cl.sent, 'pour'),
       secBlock(tp('de.sec_filed'), cl.ranges, 'range'),
     ].filter((n: HTMLElement | null): n is HTMLElement => Boolean(n));
@@ -365,7 +367,7 @@ async function mountDocsThread(activeFilter: string = '', activeContentType: str
     h('button', { class: 'btn small', type: 'button', text: tp('de.see_attachments'),
       onclick: () => openDocumentsScreen(tid, 'files') }),
   );
-  const allDocs = [...(cl.epingles || []), ...(cl.pourToi || []), ...(cl.sent || []), ...(cl.ranges || []), ...(cl.notes || [])];
+  const allDocs = [...(cl.epingles || []), ...(cl.pourToi || []), ...(cl.preparing || []), ...(cl.sent || []), ...(cl.ranges || []), ...(cl.notes || [])];
   const ctx: DocsCardCtx = {
     tid,
     view,

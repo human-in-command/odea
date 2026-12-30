@@ -22,6 +22,7 @@ func TestDeckInboxScopeWhereParts(t *testing.T) {
 	want := []string{
 		"d.archived_at IS NULL",
 		"d.audience <> 'agents'",
+		handedDeckSQL,
 		"(COALESCE(NULLIF(d.state, ''), 'published') <> 'reviewed'" +
 			" OR (dr.filed_at IS NULL AND dr.dismissed_at IS NOT NULL" +
 			" AND d.answered_round IS DISTINCT FROM COALESCE(d.round, 1)))",

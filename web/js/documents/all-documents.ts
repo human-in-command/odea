@@ -189,15 +189,16 @@ function lineNode(v: View, item: DocItem, l: LineView, underCopy: boolean): HTML
     versionMax: l.versionMax,
     round: l.round,
     draft: l.draft,
+    inPreparation: l.inPreparation,
     signLabel: docSignTrad(l),
     signClass: l.classe,
-    extraBadges: [l.roleBadge, l.attachedBadge].filter((b): b is NonNullable<typeof b> => Boolean(b)),
+    extraBadges: [l.nextVersionBadge, l.roleBadge, l.attachedBadge].filter((b): b is NonNullable<typeof b> => Boolean(b)),
     excerpt: l.excerpt,
     previewIds: l.previewIds || [],
     metaParts: lineMeta(l, groupOf(v.e)),
     whatsNew: l.nouveautes,
     progress: l.progress,
-    leading: el('label', { class: 'docs-r-cc' }, slotEl),
+    leading: l.inPreparation ? null : el('label', { class: 'docs-r-cc' }, slotEl),
     actions: [pinAction, fileAction],
   });
 }
@@ -232,9 +233,11 @@ function drawList(v: View) {
       ? el('a', { class: 'docs-g-t', href: `/threads/${g.filId}`, text: g.titre })
       : el('span', { class: 'docs-g-t', text: g.titre });
     const everyOne = fileAllLabel(fileableValue.length);
-    const section = el('section', { class: 'docs-g', 'data-groupe': g.cle },
+    const groupKey = g.cle;
+    const prepGroup = groupKey === 'tpreparation';
+    const section = el('section', { class: `docs-g${prepGroup ? ' is-preparation' : ''}`, 'data-groupe': groupKey },
       el('div', { class: 'docs-g-h' },
-        el('label', { class: 'docs-r-cc' }, gSlot),
+        prepGroup ? null : el('label', { class: 'docs-r-cc' }, gSlot),
         title,
         g.sous ? el('span', { class: `docs-g-s${/fermé|closed/i.test(g.sous) ? ' ferme' : ''}`, text: tradUnderDoc(g.sous) }) : null,
         el('span', { class: 'docs-g-n', text: String(g.items.length) }),
@@ -269,6 +272,9 @@ function drawList(v: View) {
       }
     }
     section.appendChild(list);
+    if (prepGroup) {
+      section.appendChild(el('p', { class: 'docs-g-hint', text: t('docs.tour_preparation_hint') }));
+    }
     return section;
   });
   for (const id of [...v.lines.keys()]) if (!views.has(id)) v.lines.delete(id);

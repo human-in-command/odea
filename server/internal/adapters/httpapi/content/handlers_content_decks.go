@@ -286,13 +286,13 @@ func (h *Handler) listDecks(w http.ResponseWriter, r *http.Request) (deckListRes
 }
 
 func (h *Handler) handleGetDeck(w http.ResponseWriter, r *http.Request) {
-	if detail, _, ok := h.readDeckDetail(w, r); ok {
+	if detail, _, _, ok := h.readDeckDetail(w, r); ok {
 		httpx.WriteJSON(w, http.StatusOK, detail)
 	}
 }
 
 func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
-	detail, deck, ok := h.readDeckDetail(w, r)
+	detail, deck, live, ok := h.readDeckDetail(w, r)
 	if !ok {
 		return
 	}
@@ -312,39 +312,41 @@ func (h *Handler) handleUIGetDeck(w http.ResponseWriter, r *http.Request) {
 		shown.Blocks = domain.VisibleBlocks(deck.Blocks, view)
 		detail.ToReview = domain.AwaitedDecisions(shown.Blocks)
 	}
+	h.stampBlockChangedBeforeAnswer(r.Context(), actor, deck, &detail)
 	round := httpx.QueryInt(r, "round", 0)
 	httpx.WriteJSON(w, http.StatusOK, uiDeckDetailResponse{
 		Reader:             h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: deck.ID, round: &round}),
 		VersionView:        versionViewToJSON(view),
 		DeckDetailResponse: detail,
 		OriginAnswerable:   h.originAnswerable(r, actor, deck),
+		Preparation:        h.deckPreparationForUI(live),
 	})
 }
 
-func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDetailResponse, domain.Deck, bool) {
+func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDetailResponse, domain.Deck, domain.Deck, bool) {
 	var none deckDetailResponse
 	actor, _ := httpx.ActorFromContext(r.Context())
 	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, domain.Deck{}, false
+		return none, domain.Deck{}, domain.Deck{}, false
 	}
 	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, domain.Deck{}, false
+		return none, domain.Deck{}, domain.Deck{}, false
 	}
 	requestedRound := httpx.QueryInt(r, "round", 0)
-	deck, rounds, servedRound, err := h.deckWithCorrections(r, actor, threadID, deckID, requestedRound)
+	deck, live, rounds, servedRound, err := h.deckWithCorrections(r, actor, threadID, deckID, requestedRound)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, domain.Deck{}, false
+		return none, domain.Deck{}, domain.Deck{}, false
 	}
 	h.maskDeckForViewer(r.Context(), actor.UserID, &deck)
 	out, err := h.deckResponse(r.Context(), actor, threadID, deck, true)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, domain.Deck{}, false
+		return none, domain.Deck{}, domain.Deck{}, false
 	}
 	if servedRound > 0 {
 		// the delivered round, as the human last received it: reviewed, not the draft
@@ -366,38 +368,39 @@ func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDe
 	answered, err := h.deps.Content.AnsweredDecks(r.Context(), []int64{deck.ID})
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, domain.Deck{}, false
+		return none, domain.Deck{}, domain.Deck{}, false
 	}
 	out.Answered = answered[deck.ID]
 	humanName := h.deps.LookupHumanDisplayName(r.Context(), actor.UserID)
 	detail, err := h.buildDeckDetail(r, actor, threadID, deck, out, humanName)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return none, domain.Deck{}, false
+		return none, domain.Deck{}, domain.Deck{}, false
 	}
-	return detail, deck, true
+	return detail, deck, live, true
 }
 
 // deckForRoundRead reads the deck a caller may see. A human reads the last round
 // delivered to them: the round its author is still writing stays out of sight until
 // marked ready; agents read the current round (#138).
-func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID, deckID int64, requestedRound int) (domain.Deck, []domain.DeckRoundSummary, int, error) {
+func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID, deckID int64, requestedRound int) (domain.Deck, domain.Deck, []domain.DeckRoundSummary, int, error) {
 	archived := httpx.QueryBool(r, "archived")
 	deck, rounds, err := h.deps.Content.GetDeckForRound(r.Context(), actor, threadID, deckID, archived, requestedRound)
 	if err != nil {
-		return domain.Deck{}, nil, 0, err
+		return domain.Deck{}, domain.Deck{}, nil, 0, err
 	}
+	live := deck
 	servedRound := 0
 	if actor.Kind != domain.ActorOperator {
-		return deck, rounds, servedRound, nil
+		return deck, live, rounds, servedRound, nil
 	}
 	served := domain.DeckRoundForHuman(deck.State, deck.Round, requestedRound)
 	if served == requestedRound {
-		return deck, rounds, servedRound, nil
+		return deck, live, rounds, servedRound, nil
 	}
 	deck, rounds, err = h.deps.Content.GetDeckForRound(r.Context(), actor, threadID, deckID, archived, served)
 	if err != nil {
-		return domain.Deck{}, nil, 0, err
+		return domain.Deck{}, domain.Deck{}, nil, 0, err
 	}
 	servedRound = served
 	kept := rounds[:0]
@@ -406,7 +409,7 @@ func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID
 			kept = append(kept, rnd)
 		}
 	}
-	return deck, kept, servedRound, nil
+	return deck, live, kept, servedRound, nil
 }
 
 // buildDeckDetail adds what only the detail screen asks for: the aggregates, the
@@ -553,48 +556,4 @@ func deckListRows(
 		items = append(items, item)
 	}
 	return items
-}
-
-func versionAsked(r *http.Request, current int) int {
-	if asked := httpx.QueryInt(r, "round", 0); asked > 0 && asked < current {
-		return asked
-	}
-	return current
-}
-
-func versionViewToJSON(view *domain.DeckVersionView) *apiv3.DeckVersionView {
-	if view == nil {
-		return nil
-	}
-	out := &apiv3.DeckVersionView{Since: view.Since, Hidden: view.Hidden, Removed: []apiv3.DeckRemovedPanel{}}
-	for _, p := range view.Removed {
-		out.Removed = append(out.Removed, apiv3.DeckRemovedPanel{ID: p.ID, Excerpt: p.Excerpt})
-	}
-	return out
-}
-
-func deckFiledStates(states map[int64]deckHumanState) map[int64]bool {
-	filed := make(map[int64]bool, len(states))
-	for id, state := range states {
-		filed[id] = state.State == "filed"
-	}
-	return filed
-}
-
-func (h *Handler) listDraftsAsRead(ctx context.Context, list []domain.Deck, stats map[int64]deckBlockStats, previews map[int64]DeckPreview) (map[int64]domain.Deck, error) {
-	read, err := h.deps.Content.VersionsReadUnderADraft(ctx, list)
-	if err != nil {
-		return nil, err
-	}
-	for i := range list {
-		past, ok := read[list[i].ID]
-		if !ok {
-			continue
-		}
-		list[i].Title, list[i].Question, list[i].Nature = past.Title, past.Question, past.Nature
-		st := stats[list[i].ID]
-		st.blockCount, st.toReview, st.maxUpdated = len(past.Blocks), domain.OpenChoices(past.Blocks), list[i].ReadyAt
-		stats[list[i].ID], previews[list[i].ID] = st, DeckPreviewOf(past.Blocks)
-	}
-	return read, nil
 }

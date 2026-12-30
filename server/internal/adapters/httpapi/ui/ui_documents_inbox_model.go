@@ -56,6 +56,7 @@ type DeckInboxRow struct {
 	PinnedAt            *time.Time
 	PinnedBy            *string
 	OwnerAgent          int64
+	OwnerAgentType      string
 	ThreadState         string
 	ThreadClosedAt      *time.Time
 	Author              string
@@ -110,6 +111,7 @@ func deckInboxRowFromPort(r httpx.DeckInboxQueryRow) DeckInboxRow {
 		PinnedAt:            r.PinnedAt,
 		PinnedBy:            r.PinnedBy,
 		OwnerAgent:          r.OwnerAgent,
+		OwnerAgentType:      r.OwnerAgentType,
 		ThreadState:         r.ThreadState,
 		ThreadClosedAt:      r.ThreadClosedAt,
 		Author:              r.Author,
@@ -143,6 +145,7 @@ type DeckInboxItem struct {
 	resuming        bool
 	turn            domain.DeckTurn
 	reader          domain.DeckReader
+	preparation     *domain.DeckPreparation
 	decisions       int
 	attachedThreads []domain.DeckThreadLink
 }
@@ -173,6 +176,10 @@ func (it DeckInboxItem) filed() bool { return it.reader.State == domain.DeckRead
 // asksHuman tells a deck that waits for the answer of this person to its choices.
 func (it DeckInboxItem) asksHuman() bool { return it.reader.State == domain.DeckReaderToAnswer }
 
+func (it DeckInboxItem) inPreparation() bool {
+	return it.reader.State == domain.DeckReaderInPreparation
+}
+
 // allThreadsClosed tells a deck nobody can follow up: every thread the human sees it in
 // is closed. The store picks an open thread for the row whenever the deck has one.
 func (it DeckInboxItem) allThreadsClosed() bool {
@@ -187,10 +194,18 @@ func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
 	return t
 }
 
-// toAnswerFirst moves the items that wait for an answer to the top, keeping their order.
 func toAnswerFirst(items []DeckInboxItem) {
+	rank := func(it DeckInboxItem) int {
+		if it.asksHuman() {
+			return 0
+		}
+		if it.inPreparation() {
+			return 2
+		}
+		return 1
+	}
 	sort.SliceStable(items, func(i, j int) bool {
-		return items[i].asksHuman() && !items[j].asksHuman()
+		return rank(items[i]) < rank(items[j])
 	})
 }
 
@@ -286,6 +301,9 @@ func keepDeckView(item DeckInboxItem, view string) bool {
 	if item.row.ArchivedAt != nil {
 		return false
 	}
+	if item.inPreparation() {
+		return !item.allThreadsClosed() && (view == "" || view == "all" || view == "for_me")
+	}
 	isFiled := item.filed()
 	answered := item.reader.State == domain.DeckReaderAnswered
 	switch view {
@@ -332,6 +350,9 @@ func keepDeckFilters(item DeckInboxItem, now time.Time, toDecide, modified, yest
 func countDeckViews(items []DeckInboxItem) deckViewCounts {
 	var c deckViewCounts
 	for _, it := range items {
+		if it.inPreparation() && it.row.ArchivedAt == nil {
+			continue
+		}
 		if keepDeckView(it, "for_me") {
 			c.ForMe++
 		}
@@ -438,6 +459,7 @@ func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 		Question:            it.row.Question,
 		Decisions:           it.decisions,
 		ReadyAt:             httpx.NullableTimeStr(it.row.ReadyAt),
+		Preparation:         it.preparation,
 	}
 }
 

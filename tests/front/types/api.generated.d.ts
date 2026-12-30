@@ -392,6 +392,7 @@ export interface Apiv3BlockEditedResponse {
   author: Apiv3ActorIdentity;
   beside: boolean | null;
   caption: string | null;
+  changed_at?: string;
   choices: Apiv3DeckChoice[] | null;
   content: string | null;
   correction?: Apiv3BlockCorrection;
@@ -451,6 +452,7 @@ export interface Apiv3BlockResponse {
   author: Apiv3ActorIdentity;
   beside: boolean | null;
   caption: string | null;
+  changed_at?: string;
   choices: Apiv3DeckChoice[] | null;
   content: string | null;
   correction?: Apiv3BlockCorrection;
@@ -1096,6 +1098,14 @@ export interface Apiv3DeckListResponse {
 /** Go: odea/shared/apiv3.DeckNature */
 export type Apiv3DeckNature = 'decide' | 'read';
 
+/** Go: odea/shared/apiv3.DeckPreparation */
+export interface Apiv3DeckPreparation {
+  version: number;
+  written_panels: number;
+  total_panels: number;
+  agents: number;
+}
+
 /** Go: odea/shared/apiv3.DeckReaderDetail */
 export interface Apiv3DeckReaderDetail {
   state: Apiv3DeckReaderState;
@@ -1106,7 +1116,7 @@ export interface Apiv3DeckReaderDetail {
 }
 
 /** Go: odea/shared/apiv3.DeckReaderState */
-export type Apiv3DeckReaderState = 'answered' | 'filed' | 'to_answer' | 'to_read';
+export type Apiv3DeckReaderState = 'answered' | 'filed' | 'in_preparation' | 'to_answer' | 'to_read';
 
 /** Go: odea/shared/apiv3.DeckReaderSummary */
 export interface Apiv3DeckReaderSummary {
@@ -4238,6 +4248,7 @@ export interface Apiv3UIDeckDetailResponse {
   origin_answerable?: boolean;
   version_view?: Apiv3DeckVersionView;
   reader?: Apiv3DeckReaderDetail;
+  preparation?: Apiv3DeckPreparation;
 }
 
 /** Go: odea/shared/apiv3.UnmergeResponse */
@@ -9134,6 +9145,7 @@ export interface UiDeckInboxItemJSON {
   color_hex?: string;
   color_slot?: number;
   reader?: Apiv3DeckReaderSummary;
+  preparation?: Apiv3DeckPreparation;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxPageJSON */

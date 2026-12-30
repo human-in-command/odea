@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -115,6 +116,11 @@ type visitDeckResponseJSON struct {
 	Document   *writtenDocumentJSON `json:"document,omitempty"`
 }
 
+func (h *Handler) loadFileableDeckItems(ctx context.Context, userID int64, now time.Time, wanted []int64) ([]DeckInboxItem, error) {
+	items, err := h.LoadDeckInboxItems(ctx, userID, now, nil, wanted, domain.DeckInboxScopeAll)
+	return slices.DeleteFunc(items, DeckInboxItem.inPreparation), err
+}
+
 // HandleUIFileDocuments files one or more decks for the signed-in operator.
 func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
@@ -133,7 +139,7 @@ func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) 
 	}
 
 	now := h.deps.Clock.Now().UTC()
-	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted, domain.DeckInboxScopeAll)
+	items, err := h.loadFileableDeckItems(r.Context(), actor.UserID, now, wanted)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -198,7 +204,7 @@ func (h *Handler) handleUITakeOutDocuments(w http.ResponseWriter, r *http.Reques
 	}
 
 	now := h.deps.Clock.Now().UTC()
-	items, err := h.LoadDeckInboxItems(r.Context(), actor.UserID, now, nil, wanted, domain.DeckInboxScopeAll)
+	items, err := h.loadFileableDeckItems(r.Context(), actor.UserID, now, wanted)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

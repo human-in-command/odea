@@ -9,15 +9,22 @@ import (
 type DeckReaderState = apiv3.DeckReaderState
 
 const (
-	DeckReaderFiled    = apiv3.DeckReaderFiled
-	DeckReaderAnswered = apiv3.DeckReaderAnswered
-	DeckReaderToAnswer = apiv3.DeckReaderToAnswer
-	DeckReaderToRead   = apiv3.DeckReaderToRead
+	DeckReaderFiled         = apiv3.DeckReaderFiled
+	DeckReaderAnswered      = apiv3.DeckReaderAnswered
+	DeckReaderToAnswer      = apiv3.DeckReaderToAnswer
+	DeckReaderToRead        = apiv3.DeckReaderToRead
+	DeckReaderInPreparation = apiv3.DeckReaderInPreparation
 )
 
 const deckAutoFileAfter = 3 * 24 * time.Hour
 
 func DeckReaderOf(input DeckReaderInput, now time.Time) DeckReader {
+	if input.State == DeckStateDraft && input.Round <= 1 && input.Audience != "agents" {
+		return DeckReader{
+			State: DeckReaderInPreparation,
+			Inbox: ForYouItemStateOpen,
+		}
+	}
 	asks := input.Audience != "agents" && DeckDecisions(input.Panels) > 0
 	reader := DeckReader{Answered: DeckAnswered(string(input.State), input.Round, input.AnsweredRound)}
 	kept := deckStaysFiled(input, asks)

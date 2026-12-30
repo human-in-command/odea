@@ -3,11 +3,64 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
 )
+
+func (r *ContentRepo) ListDeckPreparationBlocks(ctx context.Context, deckIDs []int64) (map[int64][]domain.Block, error) {
+	out := make(map[int64][]domain.Block, len(deckIDs))
+	if len(deckIDs) == 0 {
+		return out, nil
+	}
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT b.id, b.deck_id, b.thread_id, b.type, b.content, b.caption, b.panel_id, b.beside,
+		       b.choices, b.content_key_id, dk.nature, dk.choice, dk.thread_id, dk.content_key_id,
+		       b.created_by, COALESCE(ca.agent_type, ''),
+		       b.updated_by, COALESCE(ua.agent_type, ''),
+		       b.writer_session, b.writing_since, b.announced_at, ws.ended_at,
+		       COALESCE(ws.agent_id, 0), COALESCE(wa.agent_type, '')
+		FROM blocks b
+		JOIN decks dk ON dk.id = b.deck_id
+		LEFT JOIN agents ca ON ca.id = b.created_by
+		LEFT JOIN agents ua ON ua.id = b.updated_by
+		LEFT JOIN sessions ws ON ws.id = b.writer_session
+		LEFT JOIN agents wa ON wa.id = ws.agent_id
+		WHERE b.deck_id = ANY($1::bigint[]) AND b.archived_at IS NULL
+		ORDER BY b.deck_id, b.position ASC, b.id ASC
+	`, deckIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list deck preparation blocks: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			blk     domain.Block
+			own     blockChoiceColumns
+			endedAt *time.Time
+		)
+		if err := rows.Scan(
+			&blk.ID, &blk.DeckID, &blk.ThreadID, &blk.Type, &blk.Content, &blk.Caption, &blk.PanelID, &blk.Beside,
+			&own.choices, &own.blockKeyID, &own.deckNature, &own.deckChoices, &own.deckThreadID, &own.deckKeyID,
+			&blk.CreatedBy, &blk.Author.AgentType,
+			&blk.UpdatedBy, &blk.UpdatedByActor.AgentType,
+			&blk.Claim.SessionID, &blk.Claim.Since, &blk.Claim.AnnouncedAt, &endedAt,
+			&blk.Claim.Writer.AgentID, &blk.Claim.Writer.AgentType,
+		); err != nil {
+			return nil, fmt.Errorf("scan deck preparation block: %w", err)
+		}
+		if err := r.decryptScannedBlock(&blk, &own); err != nil {
+			return nil, fmt.Errorf("decrypt deck preparation block %d: %w", blk.ID, err)
+		}
+		blk.Choices = own.resolve(blk)
+		blk.Claim.SessionEnded = endedAt != nil
+		out[blk.DeckID] = append(out[blk.DeckID], blk)
+	}
+	return out, rows.Err()
+}
 
 // ListDeckTurnFacts reads the live blocks (choices resolved as the deck shows them) and the
 // open remarks of many decks in two queries. A deck with neither still gets an entry.

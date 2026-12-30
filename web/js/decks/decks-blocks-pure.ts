@@ -32,7 +32,11 @@ export type DeckBlock = {
    recommended?: number | null,
    author?: unknown,
    created_at?: string,
-   modified_at?: string
+   modified_at?: string,
+   progress?: string | null,
+   writer?: unknown,
+   writing_since?: string | null,
+   changed_at?: string | null
  };
 
 export type DeckAttachment = { id: number | string, name?: string, type?: string, size?: number, deleted?: boolean };

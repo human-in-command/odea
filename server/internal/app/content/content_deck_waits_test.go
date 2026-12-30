@@ -69,6 +69,10 @@ func (r draftedWaitStub) ListDeckSends(context.Context, []int64) (map[int64][]do
 	return map[int64][]domain.DeckSend{r.current.ID: r.sends}, nil
 }
 
+func (r draftedWaitStub) ListDeckPreparationBlocks(context.Context, []int64) (map[int64][]domain.Block, error) {
+	return map[int64][]domain.Block{}, nil
+}
+
 func TestTheListCountsOnlyWhatTheNewVersionShows(t *testing.T) {
 	t.Parallel()
 	choices := []domain.DeckChoice{{Key: "a", Label: "A"}}

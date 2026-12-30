@@ -2,6 +2,7 @@
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { DEFAULT_CHOICE, filterId, filtersOf, keyStroke, statusClass, statusLabel } from './decks-choices-pure.ts';
 import { HEADING, accounts, asksDecision, commentedByHuman, headerTitle, isContent, isHeader, isSection, isToReview, lines } from './decks-blocks-pure.ts';
+import { isInPreparation } from './decks-progress-pure.ts';
 
 export type DeckBlock = import('./decks-blocks-pure.ts').DeckBlock;
 export type DeckChoice = import('./decks-choices-pure.ts').DeckChoice;
@@ -18,7 +19,7 @@ export type FocusTarget = { block: number | string, what: string };
 export type TextPreview = { title: string | null, excerpt: string };
 
 export function visitOnOpen(doc: unknown): boolean {
-  return !!doc;
+  return !!doc && !isInPreparation(doc as import('./decks-progress-pure.ts').ProgressDoc);
 }
 
 export function summary(blocks: DeckBlock[] | null | undefined, choice: readonly DeckChoice[] = DEFAULT_CHOICE): DeckSummary {

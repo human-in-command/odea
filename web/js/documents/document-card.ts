@@ -4,7 +4,7 @@ import { svgIcon } from '../core/core.ts';
 import { thumbnail } from '../attachments/attachments.ts';
 import { documentVersionBadge } from '../decks/decks-pure.ts';
 
-export type CardProgress = { decided: number, total: number, pct: number };
+export type CardProgress = { decided: number, total: number, pct: number, label?: string };
 export type CardBadge = { label: string, cls?: string, title?: string | null };
 export type CardOptions = {
   id?: number | null;
@@ -25,6 +25,7 @@ export type CardOptions = {
   versionMax?: number | null;
   round?: number | null;
   draft?: boolean;
+  inPreparation?: boolean;
   signLabel?: string;
   signClass?: string;
   extraBadges?: CardBadge[];
@@ -102,7 +103,7 @@ function buildThumbStrip(threadId: number | string | null, previewIds: number[])
 
 function buildProgress(progress: CardProgress | null): HTMLElement | null {
   if (!progress) return null;
-  const label = tp('docs.progress_decided', { n: progress.decided, m: progress.total });
+  const label = progress.label || tp('docs.progress_decided', { n: progress.decided, m: progress.total });
   const fill = el('span', { class: 'docs-r-prog-fill' });
   fill.style.width = `${progress.pct}%`; // CSP forbids inline style attributes.
   return el('span', { class: 'docs-r-prog', title: label },
@@ -131,6 +132,7 @@ export function buildDocumentCard(opts?: CardOptions | null): HTMLElement {
     versionMax = null,
     round = null,
     draft = false,
+    inPreparation = false,
     signLabel = '',
     signClass = '',
     extraBadges = [],
@@ -151,6 +153,7 @@ export function buildDocumentCard(opts?: CardOptions | null): HTMLElement {
   if (pinned) classes.push('epinglee');
   if (filed) classes.push('row-line');
   if (underCopy) classes.push('docs-r-under');
+  if (inPreparation) classes.push('is-preparation');
 
   const node = el('div', {
     class: classes.join(' '),

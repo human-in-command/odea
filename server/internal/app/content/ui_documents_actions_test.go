@@ -112,7 +112,7 @@ func newUIDocsActionsTestService(repo *uiDocsTestRepo) *Service {
 		UIDocActions:   repo,
 		UIDocVisits:    repo,
 		ThreadMessages: repo,
-		DeckLifecycle:  reviewVersionStub{state: domain.DeckStateDraft, round: 1},
+		DeckLifecycle:  reviewVersionStub{state: domain.DeckStateReady, round: 1},
 	}, nil, nil, domain.SecretKeyRing{})
 }
 
@@ -270,5 +270,21 @@ func TestVisitOfAReplacedVersionRecordsNothing(t *testing.T) {
 		if len(repo.openedClear) != recorded {
 			t.Errorf("visit of version 1, version 2 %s: recorded %d times, want %d", state, len(repo.openedClear), recorded)
 		}
+	}
+}
+
+func TestVisitOfFirstDraftRecordsNothing(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	repo := &uiDocsTestRepo{visible: true}
+	svc := newUIDocsActionsTestService(repo)
+	svc.stores.DeckLifecycle = reviewVersionStub{state: domain.DeckStateDraft, round: 1}
+
+	cameBack, err := svc.RecordUIDeckVisit(context.Background(), 1, 2, true, nil, now)
+	if err != nil || cameBack {
+		t.Fatalf("visit of first draft = (%v, %v), want (false, nil)", cameBack, err)
+	}
+	if len(repo.upsertedIDs) != 0 || len(repo.openedClear) != 0 {
+		t.Fatalf("visit of first draft must not touch deck_reads: upserted=%v opened=%v", repo.upsertedIDs, repo.openedClear)
 	}
 }

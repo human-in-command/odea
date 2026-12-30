@@ -1,5 +1,6 @@
 
 import { readerOf, whatsNewLabel } from './documents-pure.ts';
+import { isInPreparation } from '../decks/decks-progress-pure.ts';
 
 export type DocItem = { preview_attachment_ids?: unknown, preview_attachment_id?: unknown,
    excerpt?: unknown, deck_state?: unknown, doc_state?: unknown, state?: unknown,
@@ -11,7 +12,7 @@ export type DocItem = { preview_attachment_ids?: unknown, preview_attachment_id?
    comment?: unknown, blocks?: unknown, total_blocks?: unknown, decided_blocks?: unknown,
    decided?: unknown, decisions?: unknown, to_review?: unknown, has_images?: unknown, has_files?: unknown,
    has_text?: unknown, images_count?: unknown, files_count?: unknown, kind?: unknown,
-   context_projects?: unknown, attached_count?: unknown, reader?: unknown };
+   context_projects?: unknown, attached_count?: unknown, reader?: unknown, preparation?: unknown };
 export type ViewInput = { vue?: unknown, periode?: unknown, query?: unknown,
    filters?: Record<string, string[]> | null, groupe?: unknown };
 export const VIEWS = [
@@ -59,6 +60,9 @@ export function isDraftDocument(item: DocItem | null | undefined) {
   // A deck back in draft for a later round was delivered before, so it stays listed (#130).
   return !(Number(item.round) > 1);
 }
+export function isInPreparationItem(item: DocItem | null | undefined): boolean {
+  return isInPreparation(item);
+}
 export function isAgentNote(item: DocItem | null | undefined) {
   return !!(item && item.audience === 'agents');
 }
@@ -96,11 +100,11 @@ export function rememberedView(raw: string|null) {
 }
 
 export function fileable(item: DocItem | null | undefined) {
-  return !!item && !item.archived_at && !isFiledItem(item);
+  return !!item && !item.archived_at && !isFiledItem(item) && !isInPreparationItem(item);
 }
 
 export function pinnable(item: DocItem | null | undefined) {
-  return !!item && !item.archived_at && item.thread_state === 'open';
+  return !!item && !item.archived_at && item.thread_state === 'open' && !isInPreparationItem(item);
 }
 
 export function isFiledItem(item: DocItem) {

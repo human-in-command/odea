@@ -22,7 +22,7 @@ var documentStateExceptions = map[string]string{
 }
 
 var documentStateValues = []string{
-	"DeckReaderFiled", "DeckReaderAnswered", "DeckReaderToAnswer", "DeckReaderToRead",
+	"DeckReaderFiled", "DeckReaderAnswered", "DeckReaderToAnswer", "DeckReaderToRead", "DeckReaderInPreparation",
 	"ForYouItemStateNew", "ForYouItemStateModified", "ForYouItemStateFiled", "ForYouItemStateOpen",
 }
 
