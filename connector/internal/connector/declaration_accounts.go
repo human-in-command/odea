@@ -4,9 +4,11 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"strings"
 
 	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
 )
 
 // toolSubscriptions: tool -> a fingerprint of the account it runs on, for the tools whose
@@ -160,11 +162,26 @@ func buildInstallationAccountEntry(
 	case singleAccount && len(fallbackModels) > 0:
 		accModels = fallbackModels
 	}
+	if isAPIAccountType(accType) {
+		accModels = withoutDefaultModel(accModels)
+	}
 	if len(accModels) > 0 {
 		entry.Models = modelsView(accModels)
 	}
 	applyLocalAccountStatus(&entry, ra.account.LocalStatus)
 	return entry, accModels
+}
+
+func isAPIAccountType(accountType string) bool {
+	return strings.EqualFold(strings.TrimSpace(accountType), string(apiv3.ToolAccountTypeAPI))
+}
+
+func withoutDefaultModel(models []contract.CatalogModel) []contract.CatalogModel {
+	out := slices.Clone(models)
+	for index := range out {
+		out[index].Default = false
+	}
+	return out
 }
 
 // buildInstallationAccounts builds the `accounts[]` payload expected by
@@ -178,13 +195,18 @@ func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAc
 	multiCat, hasMultiCat := tool.(contract.MultiAccountCatalog)
 	out := make([]InstallationAccountPayload, 0, len(toolAccounts))
 	perAccountModels := make([][]contract.CatalogModel, 0, len(toolAccounts))
+	var apiAccountModels [][]contract.CatalogModel
 	single := len(toolAccounts) == 1
 	for _, ra := range toolAccounts {
 		entry, accModels := buildInstallationAccountEntry(ra, accountCat, hasAccountCat, multiCat, hasMultiCat, single, fallbackModels)
-		if len(accModels) > 0 {
+		switch {
+		case len(accModels) == 0:
+		case isAPIAccountType(entry.AccountType):
+			apiAccountModels = append(apiAccountModels, accModels)
+		default:
 			perAccountModels = append(perAccountModels, accModels)
 		}
 		out = append(out, entry)
 	}
-	return out, perAccountModels
+	return out, append(perAccountModels, apiAccountModels...)
 }

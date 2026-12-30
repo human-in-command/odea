@@ -27,6 +27,10 @@ func (o *OpenCodeZen) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.Quo
 }
 
 func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
+	if isAPIAccount(c) {
+		reason, _ := a.apiAccounts().quotaCondition(c)
+		return reason
+	}
 	if a.DisableStoredLoginQuota {
 		if a.SessionQuotas == nil {
 			return "no Claude Code status line quota source"
@@ -47,6 +51,10 @@ func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 
 // ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
 func (a *Anthropic) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
+	if isAPIAccount(c) {
+		_, code := a.apiAccounts().quotaCondition(c)
+		return code
+	}
 	if a.ReadQuotasCondition(c) != "" {
 		if a.DisableStoredLoginQuota {
 			return apiv3.QuotaReadNoRecentRateLimit

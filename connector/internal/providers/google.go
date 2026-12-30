@@ -59,8 +59,7 @@ type Google struct {
 	statusKey       string
 	statusSignedOut bool
 
-	apiMu        sync.Mutex
-	knownAPIKeys map[string]string
+	keyCache apiKeyCache
 }
 
 func newGoogle(conf *config.AccountConfig) *Google {
@@ -200,7 +199,7 @@ func (g *Google) MachineAccounts() ([]contract.LocalAccount, error) {
 			})
 		}
 	}
-	out = append(out, g.apiMachineAccounts()...)
+	out = append(out, g.apiAccounts().machineAccounts()...)
 	return out, nil
 }
 
@@ -212,7 +211,7 @@ func (*Google) Identifier(c contract.LocalAccount) string {
 }
 
 func (g *Google) ReadQuotasCondition(account contract.LocalAccount) string {
-	if strings.EqualFold(strings.TrimSpace(account.Type), string(apiv3.ToolAccountTypeAPI)) {
+	if isAPIAccount(account) {
 		reason, _ := g.apiQuotaCondition(account)
 		return reason
 	}
@@ -223,7 +222,7 @@ func (g *Google) ReadQuotasCondition(account contract.LocalAccount) string {
 }
 
 func (g *Google) ReadQuotasConditionCode(account contract.LocalAccount) apiv3.QuotaReadCode {
-	if strings.EqualFold(strings.TrimSpace(account.Type), string(apiv3.ToolAccountTypeAPI)) {
+	if isAPIAccount(account) {
 		_, code := g.apiQuotaCondition(account)
 		return code
 	}
@@ -235,7 +234,7 @@ func (g *Google) ReadQuotasConditionCode(account contract.LocalAccount) apiv3.Qu
 
 // ReadQuotas: the last reading, run again after five minutes.
 func (g *Google) ReadQuotas(account contract.LocalAccount) (*contract.Quotas, error) {
-	if strings.EqualFold(strings.TrimSpace(account.Type), string(apiv3.ToolAccountTypeAPI)) {
+	if isAPIAccount(account) {
 		reason, code := g.apiQuotaCondition(account)
 		return nil, &contract.Failure{Reason: reason, Code: code}
 	}
