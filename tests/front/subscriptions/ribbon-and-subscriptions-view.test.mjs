@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 
 import {
   PLANS_GROUP_FOLDED_KEY,
@@ -36,6 +36,8 @@ function memoryStorage() {
     setItem: (k, v) => { map.set(k, String(v)); },
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('folded ribbon groups persist cleanly and ignore unknown values', () => {
   const store = memoryStorage();
@@ -232,6 +234,7 @@ test('no recent Codex session renders a neutral last-observed badge, real failur
 });
 
 test('subscriptions-view-pure isolates primary pool tone (Google Gemini never tinted red by secondary Claude/GPT)', () => {
+  setAppLanguage('fr');
   const google = {
     id: 10,
     provider: 'google',
