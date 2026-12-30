@@ -16,21 +16,12 @@ import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 const norm = (s) => String(s).replace(/[\u202f\u00a0]/g, ' ');
 
 function installFakeDom(fetchHandler) {
-  const saved = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Node: globalThis.Node,
-    fetch: globalThis.fetch,
-    location: globalThis.location,
-    localStorage: globalThis.localStorage,
-    CustomEvent: globalThis.CustomEvent,
-    addEventListener: globalThis.addEventListener,
-    removeEventListener: globalThis.removeEventListener,
-    dispatchEvent: globalThis.dispatchEvent,
-    requestAnimationFrame: globalThis.requestAnimationFrame,
-    cancelAnimationFrame: globalThis.cancelAnimationFrame,
-    matchMedia: globalThis.matchMedia,
-  };
+  const keys = [
+    'window', 'document', 'Node', 'fetch', 'location', 'localStorage', 'CustomEvent',
+    'addEventListener', 'removeEventListener', 'dispatchEvent',
+    'requestAnimationFrame', 'cancelAnimationFrame', 'matchMedia',
+  ];
+  const saved = new Map(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   class FakeNode {
     constructor(tag) {
       this.tagName = String(tag).toUpperCase();
@@ -181,9 +172,9 @@ function installFakeDom(fetchHandler) {
     body,
     FakeNode,
     restore: () => {
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete globalThis[k];
-        else globalThis[k] = v;
+      for (const [k, desc] of saved.entries()) {
+        if (desc === undefined) delete globalThis[k];
+        else Object.defineProperty(globalThis, k, desc);
       }
     },
   };

@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, test } from 'node:test';
+import { test } from 'node:test';
 
 import { isMultiQuota, levelSlotOf, quotaKeysOf, quotaRowsOf, windowsOfQuota } from '../../../web/js/plans/subscription-quotas-pure.ts';
 import { levelMatrix, levelRows, chooseModel, restoreLevel } from '../../../web/js/plans/subscription-models-pure.ts';
@@ -25,11 +25,16 @@ const ANTHROPIC = {
   quotas: [win('', '', '5h', 40), win('', '', 'week', 20)],
 };
 
-beforeEach(() => setAppLanguage('en'));
+const quotaTest = (name, fn) => test(name, async (t) => {
+  setAppLanguage('en');
+  try {
+    return await fn(t);
+  } finally {
+    setAppLanguage('fr');
+  }
+});
 
-afterEach(() => setAppLanguage('fr'));
-
-test('a subscription with two named quotas lists both, in the server order, by name', () => {
+quotaTest('a subscription with two named quotas lists both, in the server order, by name', () => {
   assert.equal(isMultiQuota(GOOGLE), true);
   assert.deepEqual(quotaKeysOf(GOOGLE), ['gemini', 'claude-gpt']);
   const rows = quotaRowsOf(GOOGLE, NOW);
@@ -42,7 +47,7 @@ test('a subscription with two named quotas lists both, in the server order, by n
   assert.equal(rows[0].stateLabel, 'nearly full');
 });
 
-test('a single-quota subscription is not split: it keeps its one quota and all its windows', () => {
+quotaTest('a single-quota subscription is not split: it keeps its one quota and all its windows', () => {
   assert.equal(isMultiQuota(ANTHROPIC), false);
   assert.deepEqual(quotaKeysOf(ANTHROPIC), ['']);
   assert.equal(windowsOfQuota(ANTHROPIC, '').length, 2);
@@ -50,7 +55,7 @@ test('a single-quota subscription is not split: it keeps its one quota and all i
   assert.equal(isMultiQuota({ provider: 'x' }), false);
 });
 
-test('an unmeasured quota keeps its explanation, the others keep theirs', () => {
+quotaTest('an unmeasured quota keeps its explanation, the others keep theirs', () => {
   const unmeasured = { ...GOOGLE, allowances: [allow('gemini', 'unmeasured'), allow('claude-gpt', 'open')], quotas: [] };
   const [gemini, claude] = quotaRowsOf(unmeasured, NOW);
   assert.equal(gemini.state, 'unmeasured');
@@ -61,7 +66,7 @@ test('an unmeasured quota keeps its explanation, the others keep theirs', () => 
   assert.equal(gemini.explanation.length > 0, true);
 });
 
-test('a paused quota shows its retry, not the other quota pause', () => {
+quotaTest('a paused quota shows its retry, not the other quota pause', () => {
   const paused = { ...GOOGLE, allowances: [allow('gemini', 'paused', { retry_at: '2026-12-28T08:00:00Z' }), allow('claude-gpt', 'open')] };
   const [gemini, claude] = quotaRowsOf(paused, NOW);
   assert.equal(gemini.state, 'paused');
@@ -70,14 +75,14 @@ test('a paused quota shows its retry, not the other quota pause', () => {
   assert.equal(claude.retryAt, null);
 });
 
-test('two quotas with the same window pattern are not merged', () => {
+quotaTest('two quotas with the same window pattern are not merged', () => {
   const rows = quotaRowsOf(GOOGLE, NOW);
   assert.equal(rows.length, 2);
   assert.deepEqual(rows.map((r) => r.pct), [93, 12]);
   assert.deepEqual(windowsOfQuota(GOOGLE, 'gemini').map((w) => w.quota_key), ['gemini']);
 });
 
-test('gauges come from the allowances: an expired common window and windows without a quota count for no quota', () => {
+quotaTest('gauges come from the allowances: an expired common window and windows without a quota count for no quota', () => {
   const expiredCommon = win('', '', 'week', 68, { resets_at: '2026-12-20T00:00:00Z' });
   const withExpired = {
     ...GOOGLE,
@@ -91,12 +96,12 @@ test('gauges come from the allowances: an expired common window and windows with
   assert.equal(rows[1].resetsAt, '2026-12-30T00:00:00Z');
 });
 
-test('the pool chip is not shown for a subscription with several quotas', () => {
+quotaTest('the pool chip is not shown for a subscription with several quotas', () => {
   const pools = (c) => accountHealthBadges(c, NOW).filter((b) => b.kind === 'sec');
   assert.equal(pools(GOOGLE).length, 0);
 });
 
-test('a choice whose quota is restored hides the provider choice and falls back to Odea default', () => {
+quotaTest('a choice whose quota is restored hides the provider choice and falls back to Odea default', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
     { provider: 'google', tool: 'gemini', model: 'gemini-4-neon', effort: '', rank: 10, default_rank: 10, current: false, serves_ranks: [10], quota_key: 'claude-gpt' },
@@ -109,7 +114,7 @@ test('a choice whose quota is restored hides the provider choice and falls back 
   assert.deepEqual(mx.rows[0].cells.map((c) => [c.model, c.own]), [['gemini-4-hydrogen', false], ['gemini-4-neon', true]]);
 });
 
-test('a quota choice written with no provider is not applied to a quota', () => {
+quotaTest('a quota choice written with no provider is not applied to a quota', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
     { provider: 'google', tool: 'gemini', model: 'gemini-4-neon', effort: '', rank: 10, default_rank: 10, current: false, serves_ranks: [10], quota_key: 'claude-gpt' },
@@ -118,7 +123,7 @@ test('a quota choice written with no provider is not applied to a quota', () => 
   assert.equal(mx.rows[0].cells[0].own, false);
 });
 
-test('the drawer levels of one quota list that quota\'s models only, read from its slots', () => {
+quotaTest('the drawer levels of one quota list that quota\'s models only, read from its slots', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
     { provider: 'google', tool: 'gemini', model: 'gemini-4-neon', effort: '', rank: 10, default_rank: 10, current: false, serves_ranks: [10], quota_key: 'claude-gpt' },
@@ -129,7 +134,7 @@ test('the drawer levels of one quota list that quota\'s models only, read from i
   assert.deepEqual(r.rows.map((x) => [x.rank, x.current, x.own]), [[10, 'gemini|gemini-4-neon', true]]);
 });
 
-test('merging quota telemetry carries the allowances and the quota keys of matching windows', () => {
+quotaTest('merging quota telemetry carries the allowances and the quota keys of matching windows', () => {
   const overview = [{ id: 2, provider: 'google', quotas: [{ scope: 'gemini', window: 'week', machine: '', utilization: 93 }] }];
   const telemetry = [{ id: 2, provider: 'google', allowances: GOOGLE.allowances,
     quotas: [{ scope: 'gemini', window: 'week', machine: '', quota_key: 'gemini', sublimit: '' }] }];
@@ -139,7 +144,7 @@ test('merging quota telemetry carries the allowances and the quota keys of match
   assert.deepEqual(quotaKeysOf(merged), ['gemini', 'claude-gpt']);
 });
 
-test('the level matrix has one column per named quota, each reading its own slot', () => {
+quotaTest('the level matrix has one column per named quota, each reading its own slot', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
     { provider: 'google', tool: 'gemini', model: 'gemini-4-neon', effort: '', rank: 20, default_rank: 20, current: true, serves_ranks: [20], quota_key: 'claude-gpt' },
@@ -158,13 +163,13 @@ test('the level matrix has one column per named quota, each reading its own slot
   assert.equal(levelSlotOf(slots, 2, 'claude-gpt', 20), null);
 });
 
-test('without slots, a single-quota matrix keeps its previous cells', () => {
+quotaTest('without slots, a single-quota matrix keeps its previous cells', () => {
   const mx = levelMatrix([{ id: 1, provider: 'anthropic', preferred_tool: 'claude-code' }], [], []);
   assert.equal(mx.columns.length, 1);
   assert.equal(mx.columns[0].quotaKey, '');
 });
 
-test('a choice is per quota: a choice on gemini does not touch claude-gpt, a restored default is no own choice', () => {
+quotaTest('a choice is per quota: a choice on gemini does not touch claude-gpt, a restored default is no own choice', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
     { provider: 'google', tool: 'gemini', model: 'gemini-4-neon', effort: '', rank: 10, default_rank: 10, current: false, serves_ranks: [10], quota_key: 'claude-gpt' },
@@ -179,7 +184,7 @@ test('a choice is per quota: a choice on gemini does not touch claude-gpt, a res
   assert.deepEqual(cells([...wholeProvider, ...onGemini]), [['gemini-4-neon', true], ['gemini-4-neon', true]]);
 });
 
-test('writes name their quota: a model sends its own quota, a cell with no model sends its quota, a restore names each quota', () => {
+quotaTest('writes name their quota: a model sends its own quota, a cell with no model sends its quota, a restore names each quota', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
     { provider: 'google', tool: 'gemini', model: 'gemini-4-neon', effort: '', rank: 10, default_rank: 10, current: false, serves_ranks: [10], quota_key: 'claude-gpt' },
@@ -195,7 +200,7 @@ test('writes name their quota: a model sends its own quota, a cell with no model
     [{ tool: 'gemini', provider: 'google', rank: 10, model_id: null, quota_key: 'claude-gpt' }]);
 });
 
-test('a single-quota provider keeps today\'s write body, with no quota_key', () => {
+quotaTest('a single-quota provider keeps today\'s write body, with no quota_key', () => {
   const models = [
     { provider: 'anthropic', tool: 'claude-code', model: 'claude-opus-5-5', effort: 'medium', rank: 20, default_rank: 30, current: true, serves_ranks: [20, 30] },
   ];
@@ -206,7 +211,7 @@ test('a single-quota provider keeps today\'s write body, with no quota_key', () 
   assert.equal('quota_key' in chooseModel(models, 'anthropic', 20, '', 'claude-code')[0], false);
 });
 
-test('a level cleared by a choice keeps own: true in missing, while an unconfigured level keeps own: false', () => {
+quotaTest('a level cleared by a choice keeps own: true in missing, while an unconfigured level keeps own: false', () => {
   const models = [
     { provider: 'google', tool: 'gemini', model: 'gemini-4-hydrogen', effort: '', rank: 10, default_rank: 10, current: true, serves_ranks: [10], quota_key: 'gemini' },
   ];

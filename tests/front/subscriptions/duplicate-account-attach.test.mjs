@@ -8,16 +8,11 @@ import {
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
 function createFakeDom(fetchHandler) {
-  const saved = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Node: globalThis.Node,
-    fetch: globalThis.fetch,
-    localStorage: globalThis.localStorage,
-    addEventListener: globalThis.addEventListener,
-    dispatchEvent: globalThis.dispatchEvent,
-    getComputedStyle: globalThis.getComputedStyle,
-  };
+  const keys = [
+    'window', 'document', 'Node', 'fetch', 'localStorage',
+    'addEventListener', 'dispatchEvent', 'getComputedStyle',
+  ];
+  const saved = new Map(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   class FakeNode {
     constructor(tag) {
       this.tagName = String(tag).toUpperCase();
@@ -116,63 +111,67 @@ function createFakeDom(fetchHandler) {
     FakeNode,
     body,
     restore() {
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete globalThis[k];
-        else globalThis[k] = v;
+      for (const [k, desc] of saved.entries()) {
+        if (desc === undefined) delete globalThis[k];
+        else Object.defineProperty(globalThis, k, desc);
       }
     },
   };
 }
 
 test('duplicateMergeSuggestions and drawerMergeSuggestion resolve matching accounts in FR and EN', () => {
-  setAppLanguage('en');
-  const accounts = [
-    {
-      id: 10,
-      provider: 'google',
-      provider_label: 'Google',
-      label: 'Google (Antigravity)',
-      stable_identifier: true,
-      machines: [{ machine: 'sentinel', tools: ['gemini'], state: 'confirmed' }],
-    },
-    {
-      id: 11,
-      provider: 'google',
-      provider_label: 'Google',
-      label: 'Google (Antigravity)',
-      stable_identifier: false,
-      local_to: 'nomade',
-      machines: [{ machine: 'nomade', tools: ['gemini'], state: 'detected' }],
-      attach_suggestion: { target_id: 10, matched_scope: 'gemini', matched_window: 'week' },
-    },
-    {
-      id: 12,
-      provider: 'google',
-      provider_label: 'Google',
-      label: 'Suspended',
-      suspended: true,
-      attach_suggestion: { target_id: 10, matched_scope: 'gemini', matched_window: 'week' },
-    },
-  ];
-  const suggestions = duplicateMergeSuggestions(accounts);
-  assert.equal(suggestions.length, 1);
-  assert.equal(suggestions[0].source.id, 11);
-  assert.equal(suggestions[0].target.id, 10);
-  assert.match(suggestions[0].windowLabel, /Gemini.*week/);
-  assert.match(suggestions[0].sourceLabel, /nomade/);
-  assert.match(suggestions[0].targetLabel, /sentinel/);
+  try {
+    setAppLanguage('en');
+    const accounts = [
+      {
+        id: 10,
+        provider: 'google',
+        provider_label: 'Google',
+        label: 'Google (Antigravity)',
+        stable_identifier: true,
+        machines: [{ machine: 'sentinel', tools: ['gemini'], state: 'confirmed' }],
+      },
+      {
+        id: 11,
+        provider: 'google',
+        provider_label: 'Google',
+        label: 'Google (Antigravity)',
+        stable_identifier: false,
+        local_to: 'nomade',
+        machines: [{ machine: 'nomade', tools: ['gemini'], state: 'detected' }],
+        attach_suggestion: { target_id: 10, matched_scope: 'gemini', matched_window: 'week' },
+      },
+      {
+        id: 12,
+        provider: 'google',
+        provider_label: 'Google',
+        label: 'Suspended',
+        suspended: true,
+        attach_suggestion: { target_id: 10, matched_scope: 'gemini', matched_window: 'week' },
+      },
+    ];
+    const suggestions = duplicateMergeSuggestions(accounts);
+    assert.equal(suggestions.length, 1);
+    assert.equal(suggestions[0].source.id, 11);
+    assert.equal(suggestions[0].target.id, 10);
+    assert.match(suggestions[0].windowLabel, /Gemini.*week/);
+    assert.match(suggestions[0].sourceLabel, /nomade/);
+    assert.match(suggestions[0].targetLabel, /sentinel/);
 
-  const fromSrc = drawerMergeSuggestion(accounts[1], accounts);
-  assert.equal(fromSrc?.isSource, true);
-  assert.equal(fromSrc?.target.id, 10);
+    const fromSrc = drawerMergeSuggestion(accounts[1], accounts);
+    assert.equal(fromSrc?.isSource, true);
+    assert.equal(fromSrc?.target.id, 10);
 
-  const fromTarget = drawerMergeSuggestion(accounts[0], accounts);
-  assert.equal(fromTarget?.isSource, false);
-  assert.equal(fromTarget?.source.id, 11);
+    const fromTarget = drawerMergeSuggestion(accounts[0], accounts);
+    assert.equal(fromTarget?.isSource, false);
+    assert.equal(fromTarget?.source.id, 11);
 
-  setAppLanguage('fr');
-  const frSuggestions = duplicateMergeSuggestions(accounts);
-  assert.match(frSuggestions[0].windowLabel, /Gemini.*semaine/);
+    setAppLanguage('fr');
+    const frSuggestions = duplicateMergeSuggestions(accounts);
+    assert.match(frSuggestions[0].windowLabel, /Gemini.*semaine/);
+  } finally {
+    setAppLanguage('fr');
+  }
 });
 
 test('subscriptions drawer renders manual link for same-provider accounts without local_to and one-click merge works', async () => {

@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { test } from 'node:test';
 
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 function installMinimalDom() {
-  const saved = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Node: globalThis.Node,
-    addEventListener: globalThis.addEventListener,
-    removeEventListener: globalThis.removeEventListener,
-    location: globalThis.location,
-    localStorage: globalThis.localStorage,
-    matchMedia: globalThis.matchMedia,
-  };
+  const keys = [
+    'window', 'document', 'Node', 'addEventListener',
+    'removeEventListener', 'location', 'localStorage', 'matchMedia',
+  ];
+  const saved = new Map(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   class FakeNode {
     constructor(tag) {
       this.tagName = String(tag).toUpperCase();
@@ -77,18 +72,12 @@ function installMinimalDom() {
     createDocumentFragment: () => new FakeNode('#fragment'),
   };
   return () => {
-    globalThis.window = saved.window;
-    globalThis.document = saved.document;
-    globalThis.Node = saved.Node;
-    globalThis.addEventListener = saved.addEventListener;
-    globalThis.removeEventListener = saved.removeEventListener;
-    globalThis.location = saved.location;
-    globalThis.localStorage = saved.localStorage;
-    globalThis.matchMedia = saved.matchMedia;
+    for (const [k, desc] of saved.entries()) {
+      if (desc === undefined) delete globalThis[k];
+      else Object.defineProperty(globalThis, k, desc);
+    }
   };
 }
-
-afterEach(() => setAppLanguage('fr'));
 
 test('multi-quota drawer shows the levels title once and keeps a row and restore button for a level cleared by a choice', async () => {
   const restoreDom = installMinimalDom();
@@ -133,6 +122,7 @@ test('multi-quota drawer shows the levels title once and keeps a row and restore
     assert.ok(restoreBtn);
     assert.equal(restoreBtn.textContent, tp('abonnements.restore'));
   } finally {
+    setAppLanguage('fr');
     restoreDom();
   }
 });

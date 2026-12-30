@@ -138,21 +138,12 @@ function findAll(root, pred, out = []) {
 const textOf = (n) => (n ? (n.textContent || '') + (n.children || []).map(textOf).join('') : '');
 
 function installFakeDom() {
-  const saved = {
-    window: globalThis.window,
-    document: globalThis.document,
-    Node: globalThis.Node,
-    addEventListener: globalThis.addEventListener,
-    removeEventListener: globalThis.removeEventListener,
-    dispatchEvent: globalThis.dispatchEvent,
-    fetch: globalThis.fetch,
-    localStorage: globalThis.localStorage,
-    CustomEvent: globalThis.CustomEvent,
-    location: globalThis.location,
-    history: globalThis.history,
-    matchMedia: globalThis.matchMedia,
-    getComputedStyle: globalThis.getComputedStyle,
-  };
+  const keys = [
+    'window', 'document', 'Node', 'addEventListener', 'removeEventListener',
+    'dispatchEvent', 'fetch', 'localStorage', 'CustomEvent', 'location',
+    'history', 'matchMedia', 'getComputedStyle',
+  ];
+  const saved = new Map(keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const elementsById = new Map();
   for (const id of ['view-abonnements', 'plans-ribbon']) {
     const node = new FakeNode('div');
@@ -201,9 +192,9 @@ function installFakeDom() {
   return {
     elementsById,
     restore: () => {
-      for (const [k, v] of Object.entries(saved)) {
-        if (v === undefined) delete globalThis[k];
-        else globalThis[k] = v;
+      for (const [k, desc] of saved.entries()) {
+        if (desc === undefined) delete globalThis[k];
+        else Object.defineProperty(globalThis, k, desc);
       }
     },
   };

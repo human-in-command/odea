@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { test } from 'node:test';
 
 import {
   PLANS_GROUP_FOLDED_KEY,
@@ -37,9 +37,15 @@ function memoryStorage() {
   };
 }
 
-afterEach(() => setAppLanguage('fr'));
+const runTest = (name, fn) => test(name, async (t) => {
+  try {
+    return await fn(t);
+  } finally {
+    setAppLanguage('fr');
+  }
+});
 
-test('folded ribbon groups persist cleanly and ignore unknown values', () => {
+runTest('folded ribbon groups persist cleanly and ignore unknown values', () => {
   const store = memoryStorage();
   assert.deepEqual([...readFoldedGroups(store)], []);
   assert.equal(writeFoldedGroups(store, new Set(['free', 'bogus'])), true);
@@ -48,7 +54,7 @@ test('folded ribbon groups persist cleanly and ignore unknown values', () => {
   assert.deepEqual([...readFoldedGroups(null)], []);
 });
 
-test('retryCountdown formats future backoff cleanly and returns null when absent or past', () => {
+runTest('retryCountdown formats future backoff cleanly and returns null when absent or past', () => {
   setAppLanguage('fr');
   const now = Date.parse('2026-12-14T10:00:00Z');
   assert.equal(retryCountdown(null, now), null);
@@ -66,7 +72,7 @@ test('retryCountdown formats future backoff cleanly and returns null when absent
   assert.equal(retryCountdown('2026-12-17T10:00:00Z', now).label, '↻ dans 72 h');
 });
 
-test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful fallback', () => {
+runTest('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful fallback', () => {
   const now = Date.parse('2026-12-14T10:00:00Z');
   assert.deepEqual(accountLiveUsage([{ id: 1, provider: 'opencode' }], now), {
     usage24h: null,
@@ -149,7 +155,7 @@ test('accountLiveUsage and ribbonGroupSummary aggregate telemetry with graceful 
   setAppLanguage('fr');
 });
 
-test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnected accounts from active counts', () => {
+runTest('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnected accounts from active counts', () => {
   // Legacy fixtures omitting `machines` stay backward-compatible (connected).
   assert.equal(isUnmeasuredConnected([{ id: 1, provider: 'opencode', quotas: [] }]), true);
   assert.equal(bareUnmeasuredEntry([{ id: 1, provider: 'opencode', quotas: [] }], 'OpenCode Zen').unconnected, undefined);
@@ -203,7 +209,7 @@ test('isUnmeasuredConnected and bareUnmeasuredEntry exclude synthetic unconnecte
   setAppLanguage('fr');
 });
 
-test('no recent Codex session renders a neutral last-observed badge, real failures stay red (#518)', () => {
+runTest('no recent Codex session renders a neutral last-observed badge, real failures stay red (#518)', () => {
   const codex = (quotas) => ({
     id: 9, provider: 'openai', billing_tier: 'paid', machines: [], quotas,
     quota_readable: { state: 'no', code: 'no_recent_rate_limit', reason: 'no recent Codex session rate limit reported' },
@@ -233,7 +239,7 @@ test('no recent Codex session renders a neutral last-observed badge, real failur
   setAppLanguage('fr');
 });
 
-test('subscriptions-view-pure isolates primary pool tone (Google Gemini never tinted red by secondary Claude/GPT)', () => {
+runTest('subscriptions-view-pure isolates primary pool tone (Google Gemini never tinted red by secondary Claude/GPT)', () => {
   setAppLanguage('fr');
   const google = {
     id: 10,
@@ -264,7 +270,7 @@ test('subscriptions-view-pure isolates primary pool tone (Google Gemini never ti
   assert.equal(badges.some((b) => b.kind === 'err'), false);
 });
 
-test('groupSubscriptionSections, icons, subtitles, telemetry merge and sparkline handle all account types', () => {
+runTest('groupSubscriptionSections, icons, subtitles, telemetry merge and sparkline handle all account types', () => {
   const merged = mergeQuotaTelemetry(
     [{ id: 7, provider: 'opencode', billing_tier: 'free', filling_known: false, quotas: [] }],
     [{ id: 7, provider: 'opencode', usage_24h: { tokens: 5000000, requests: 12 }, usage_7d: { tokens: 12000000, sessions: 4, daily: [0, 1, 2, 0, 3, 2, 4] } }],
@@ -296,7 +302,7 @@ test('groupSubscriptionSections, icons, subtitles, telemetry merge and sparkline
   assert.deepEqual(sections.inactive.map((a) => a.id), [4, 5]);
 });
 
-test('resolveNextLaunchAccount and mergeQuotaTelemetry isolate sibling subscriptions of the same provider', () => {
+runTest('resolveNextLaunchAccount and mergeQuotaTelemetry isolate sibling subscriptions of the same provider', () => {
   const subs = [
     { id: 10, provider: 'anthropic', label: 'Claude Max', billing_tier: 'paid' },
     { id: 11, provider: 'anthropic', label: 'Anthropic API', billing_tier: 'paid' },
@@ -318,7 +324,7 @@ test('resolveNextLaunchAccount and mergeQuotaTelemetry isolate sibling subscript
   assert.equal(merged[1].usage_7d, undefined);
 });
 
-test('all Lot 2 FR/EN i18n keys exist', () => {
+runTest('all Lot 2 FR/EN i18n keys exist', () => {
   for (const key of ['forfaits.group_fold', 'forfaits.group_unfold', 'forfaits.retry_in',
     'forfaits.group_avail_one', 'forfaits.group_avail_many',
     'forfaits.refusing_retry', 'abonnements.no_meter_available',

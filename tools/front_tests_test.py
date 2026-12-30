@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import front_tests as ft  # noqa: E402
@@ -25,9 +26,11 @@ def node_major():
 class PlanTest(unittest.TestCase):
     def test_isolated_folder_and_single_file(self):
         self.assertTrue(ft.is_isolated('tests/front/for-you/x.test.mjs'))
-        self.assertTrue(ft.is_isolated('tests/front/subscriptions/subscription-settings.test.mjs'))
-        self.assertFalse(ft.is_isolated('tests/front/subscriptions/subscriptions.test.mjs'))
+        self.assertFalse(ft.is_isolated('tests/front/subscriptions/subscription-settings.test.mjs'))
         self.assertFalse(ft.is_isolated('tests/front/plans/a.test.mjs'))
+        with mock.patch.dict(ft.ISOLATED, {'tests/front/subscriptions/one.test.mjs': 'reason'}):
+            self.assertTrue(ft.is_isolated('tests/front/subscriptions/one.test.mjs'))
+            self.assertFalse(ft.is_isolated('tests/front/subscriptions/other.test.mjs'))
 
     def test_a_folder_name_prefix_is_not_a_match(self):
         self.assertFalse(ft.is_isolated('tests/front/for-youx/a.test.mjs'))
@@ -46,7 +49,8 @@ class PlanTest(unittest.TestCase):
             'tests/front/subscriptions/subscription-settings.test.mjs',
             'tests/front/subscriptions/subscriptions.test.mjs',
         ]
-        folders, isolated = ft.plan(files, reverse=False)
+        with mock.patch.dict(ft.ISOLATED, {'tests/front/subscriptions/subscription-settings.test.mjs': 'reason'}):
+            folders, isolated = ft.plan(files, reverse=False)
         self.assertEqual(folders, [
             ('tests/front', ['tests/front/a.test.mjs']),
             ('tests/front/plans', ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs']),

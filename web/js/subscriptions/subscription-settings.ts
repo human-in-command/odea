@@ -41,8 +41,19 @@ const DRAFT_FIELDS: [keyof WarmHibernateFormDraft, string][] = [
 let blockEl: HTMLElement | null = null;
 let pendingFocusKey: string | null = null;
 
+function activeBlock(): HTMLElement | null {
+  if (blockEl && (typeof Node === 'undefined' || !(blockEl instanceof Node))) {
+    blockEl = null;
+    shownDraft = null;
+    pendingFocusKey = null;
+    whFallbackOpen = false;
+  }
+  return blockEl;
+}
+
 function ensureBlock(): HTMLElement {
-  if (blockEl) return blockEl;
+  const existing = activeBlock();
+  if (existing) return existing;
   const created = h('section', {
     class: 'card sp-settings-block',
     role: 'region',
@@ -53,8 +64,9 @@ function ensureBlock(): HTMLElement {
 }
 
 function readCurrentDraftFromDom(): WarmHibernateFormDraft | null {
-  if (!blockEl) return null;
-  const inputs = blockEl.querySelectorAll('input') as unknown as Iterable<HTMLInputElement>;
+  const box = activeBlock();
+  if (!box) return null;
+  const inputs = box.querySelectorAll('input') as unknown as Iterable<HTMLInputElement>;
   const map = new Map<string, string>();
   for (const inp of inputs) {
     const key = inp.getAttribute('name') || inp.name;
@@ -82,8 +94,9 @@ function findFocusTarget(box: HTMLElement, focusKey: string): HTMLElement | null
 
 function inputsByName(): Map<string, HTMLInputElement> {
   const map = new Map<string, HTMLInputElement>();
-  if (!blockEl) return map;
-  for (const inp of blockEl.querySelectorAll('input') as unknown as Iterable<HTMLInputElement>) {
+  const box = activeBlock();
+  if (!box) return map;
+  for (const inp of box.querySelectorAll('input') as unknown as Iterable<HTMLInputElement>) {
     const key = inp.name || inp.getAttribute('name') || '';
     if (key) map.set(key, inp);
   }
@@ -92,7 +105,7 @@ function inputsByName(): Map<string, HTMLInputElement> {
 
 function dirtyFields(): Partial<WarmHibernateFormDraft> {
   const typed: Partial<WarmHibernateFormDraft> = {};
-  if (!blockEl || !shownDraft) return typed;
+  if (!activeBlock() || !shownDraft) return typed;
   const current = readCurrentDraftFromDom();
   if (!current) return typed;
   for (const [field] of DRAFT_FIELDS) {
@@ -102,7 +115,7 @@ function dirtyFields(): Partial<WarmHibernateFormDraft> {
 }
 
 function refreshUntouchedInputs(): void {
-  if (!blockEl || !shownDraft || !currentSetting) return;
+  if (!activeBlock() || !shownDraft || !currentSetting) return;
   const typed = dirtyFields();
   const server = buildSubscriptionSettingsView(currentSetting).draft;
   const byName = inputsByName();
@@ -379,5 +392,6 @@ export function renderSubscriptionSettingsBlock(): HTMLElement {
 export function restoreSettingsFocus(): void {
   const key = pendingFocusKey;
   pendingFocusKey = null;
-  if (key && blockEl) restoreFocus(blockEl, key);
+  const box = activeBlock();
+  if (key && box) restoreFocus(box, key);
 }
