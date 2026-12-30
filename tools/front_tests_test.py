@@ -1,5 +1,6 @@
 import contextlib
 import io
+import os
 import shutil
 import subprocess
 import sys
@@ -90,8 +91,15 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(counts, {'tests': 4, 'pass': 1, 'fail': 1, 'skipped': 1, 'todo': 1})
 
 
-@unittest.skipUnless(node_major() >= 22, 'needs Node 22 for the single-process runner')
 class RealProcessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if node_major() >= 22:
+            return
+        message = 'needs Node 22 for the single-process runner'
+        if os.environ.get('CI'):
+            raise AssertionError(message)
+        raise unittest.SkipTest(message)
 
     def tree(self, files):
         root = Path(tempfile.mkdtemp(prefix='front-tests-'))
