@@ -1,5 +1,5 @@
 .trv.one-at-a-time .trv-left, .trv.one-at-a-time .trv-right { display: none; }
-.trv.one-at-a-time[data-mode="bureau"] .trv-body { grid-template-columns: minmax(0, 1fr); }
+.trv.one-at-a-time[data-mode="bureau"] .trv-center-frame { grid-column: 1 / -1; }
 .trv.one-at-a-time[data-mode="bureau"] .trv-center { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .trv.one-at-a-time .trv-stack { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .trv-one-top { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
@@ -11,14 +11,13 @@
 .trv-one-sections { min-height: 40px; max-width: 100%; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; }
 .trv-one-about { flex: none; max-height: 30dvh; overflow-y: auto; }
 .trv-one-about > summary { min-height: 32px; color: var(--accent); cursor: pointer; }
-.trv-one-stage { flex: 1 1 0; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+.trv-one-stage { flex: 1 1 0; min-height: 0; overflow-y: auto; touch-action: pan-y; container-type: size; }
 .trv-one-stage > .trv-card { min-height: 100%; box-sizing: border-box; }
 .trv-one-dock { flex: none; display: flex; flex-direction: column; gap: 8px; max-height: 45%; overflow-y: auto; }
 .trv-one-dock:empty { display: none; }
 .trv-one-dock .trv-inline-ta { max-height: 20dvh; }
 .trv.one-at-a-time[data-mode="bureau"] .trv-one-stage, .trv.one-at-a-time[data-mode="bureau"] .trv-one-dock, .trv.one-at-a-time[data-mode="bureau"] .trv-one-about { width: 100%; max-width: 1200px; align-self: center; }
-.trv.one-at-a-time[data-mode="bureau"] .trv-one-stage .piece-img { max-height: 58dvh; width: auto; max-width: 100%; margin: 0 auto; }
-.trv.one-at-a-time[data-mode="mobile"] .trv-one-stage .piece-img { max-height: 40dvh; width: auto; max-width: 100%; margin: 0 auto; }
+.trv.one-at-a-time .trv-one-stage .trv-card .piece-img { max-height: calc(100cqh - 128px); width: auto; max-width: 100%; margin: 0 auto; }
 .trv.one-at-a-time[data-mode="mobile"] .trv-one-dock button { min-height: 44px; }
 .trv.one-at-a-time[data-mode="mobile"] .trv-one-dock .trv-inline-ta { font-size: 16px; }
 .trv-one-btn { display: inline-flex; align-items: center; gap: 6px; }

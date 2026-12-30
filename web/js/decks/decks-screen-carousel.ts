@@ -83,6 +83,7 @@ function drawOneOf(ctx: CarouselCtx, v: DeckView) {
   const b = state.current === null ? null : block(state.current);
   const scroll = zone.dataset.one === String(state.current) ? zone.querySelector('.trv-one-stage')?.scrollTop || 0 : 0;
   zone.dataset.one = String(state.current);
+  clear(desk ? stack : center);
   for (const el of [mProg, mSom, mSec, filterM]) el.hidden = true;
   const filters = desk && !seg.hidden ? h('div', { class: 'trv-filters-bar' }, seg) : null;
   const parts = b ? [aboutSection(ctx, v), ...panelParts(ctx, b)]
