@@ -67,7 +67,7 @@
   "server/internal/adapters/httpapi/ui/uiapitest": 390,
   "server/internal/adapters/postgres": 2567,
   "server/internal/adapters/s3": 32,
-  "server/internal/adapters/valkey": 105,
+  "server/internal/adapters/valkey": 87,
   "server/internal/app": 316,
   "server/internal/app/auth": 128,
   "server/internal/app/content": 564,
