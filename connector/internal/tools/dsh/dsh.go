@@ -115,6 +115,12 @@ func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Ti
 	a.Mu.Unlock()
 }
 
+func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
+	a.Mu.Lock()
+	a.OnScopedPlan = fn
+	a.Mu.Unlock()
+}
+
 // NextUTCMidnight (pure): next UTC midnight.
 func NextUTCMidnight(now time.Time) time.Time { return turnspine.NextUTCMidnight(now) }
 

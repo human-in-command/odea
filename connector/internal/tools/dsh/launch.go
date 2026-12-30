@@ -91,9 +91,9 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	// The guards judge on the environment the turn will really have (the
 	// connector's, plus the machine configuration's `env`, plus the launch's).
-	env, err := a.routeEnv(a.turnEnv(env0, l.Role), provider)
+	env, err := a.sessionEnv(env0, l.Role, provider, l.AccountKey, l.AccountType)
 	if err != nil {
-		return nil, err
+		return nil, secretRefusal(err)
 	}
 	if err := a.checkGlobalMCP(); err != nil {
 		return nil, contract.NewRefusal("%v", err)
@@ -128,15 +128,24 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	turn.Invite = prompt
 	argv, _ := DshCommand(a.Goos, bin, turn)
-	finalEnv, rerr := a.routeEnv(a.turnEnv(env0, l.Role, append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_DSH_JOB", job})...), provider)
+	finalEnv, rerr := a.sessionEnv(env0, l.Role, provider, l.AccountKey, l.AccountType,
+		append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_DSH_JOB", job})...)
 	if rerr != nil {
-		return nil, rerr
+		a.abandon(c)
+		return nil, secretRefusal(rerr)
 	}
 	if _, err := turnspine.LaunchTurn(&a.Core, c, argv, root, finalEnv, ""); err != nil {
 		return nil, err
 	}
 	a.SpineJournal("spawn %s: turn started in %s (session %d, model %s)", job, root, c.SID, model)
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "dsh headless --json", SessionKey: job}, nil
+}
+
+func (a *Agent) abandon(c *conversation) {
+	a.Mu.Lock()
+	c.SetSpineTerminated(true)
+	a.Mu.Unlock()
+	a.persist()
 }
 
 // sessionOnDisk: dsh wrote the session somewhere under DSH_HOME (the session

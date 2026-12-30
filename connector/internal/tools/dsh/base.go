@@ -30,7 +30,13 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *c
 	c := &conversation{
 		Record: turnspine.NewRecord(job, job, root, strings.TrimSpace(l.Repository), l.Role, model),
 	}
-	c.SetSpineProvider(strings.TrimSpace(l.Provider))
+	provider := strings.TrimSpace(l.Provider)
+	if provider == "" && isAPIAccountType(l.AccountType) {
+		provider = turnspine.ModelPrefix(model)
+	}
+	c.SetSpineProvider(provider)
+	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
+	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
 	return c
 }
 
@@ -39,6 +45,8 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, _ string) *c
 // durable totals / context / model (never estimated), and reports what was
 // read — the verdict is the base's Classify.
 func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Facts {
+	mask := a.secretMasker(c)
+	output, errs = mask(output), mask(errs)
 	r := ParseEvents(output)
 	a.Mu.Lock()
 	if r.Session != "" && c.SessionID == "" {
@@ -66,6 +74,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		ErrMessage: r.ErrMessage, ErrStatus: r.ErrStatus, Stderr: errs,
 		Requests: r.Requests, Text: r.Text, LastTool: r.LastTool,
 		Provider: r.Provider, RateLimited: r.RateLimited(),
+		PlanExhausted: r.RateLimited() && isAPIAccountType(c.SpineAccountType()),
 	}
 }
 
@@ -113,7 +122,8 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		provider = account
 	}
 	provider = turnspine.OdeaProvider(provider, id.Model)
-	guardEnv, rerr := a.routeEnv(a.turnEnv(turnspine.ConfEnv(&a.Core), id.Role, turnspine.Identity(&a.Core, &id)...), provider)
+	guardEnv, rerr := a.sessionEnv(turnspine.ConfEnv(&a.Core), id.Role, provider, id.AccountKey, id.AccountType,
+		turnspine.Identity(&a.Core, &id)...)
 	if rerr != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, rerr), false
 	}

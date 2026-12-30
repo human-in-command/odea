@@ -12,7 +12,7 @@ package dsh
 // llm-pi-ai builtin route of the same name (openrouter, anthropic, …).
 //
 // Credentials are dsh's own (the route's environment variable, set in the
-// launch environment — never copied from another tool's configuration): a
+// launch environment or injected per turn from a managed API-key account): a
 // provider without a key readable by dsh gets no catalog and any launch on
 // it is refused with that reason. The zero-cost rule of the free accounts is
 // the one OpenCode holds — shared, not copied (opencode.FreeRuleModel).

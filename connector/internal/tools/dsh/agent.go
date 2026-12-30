@@ -47,6 +47,9 @@ type Agent struct {
 	versionOf   func(binary string, env []string) string
 	nodeVersion func(env []string) string
 	readRoutes  func() map[string]bool
+
+	resolveSecret  func(provider, accountKey string) (contract.AccountSecret, error)
+	hasAPIAccounts func(provider string) bool
 }
 
 // New: creates the dsh adapter.
