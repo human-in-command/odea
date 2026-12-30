@@ -123,8 +123,8 @@
 
 <!-- Lock screen: a code of at least 8 characters, free text (older codes of 4 to 7 digits
      still work), typed in a password field so the browser's password manager remembers it; the
-     identifier only appears from two users on: the account's email address, or its login
-     during the transition. The form is never submitted as is (app.ts intercepts it; CSP
+     identifier appears from two active personal accounts on, or on request to reach another
+     account: its email address, or its login. The form is never submitted as is (app.ts intercepts it; CSP
      form-action 'none'). No token here. -->
 <div class="lock" id="lock" hidden>
   <form class="lock-box" id="lock-form" autocomplete="on" novalidate>
@@ -141,6 +141,7 @@
            spellcheck="false" placeholder="code" aria-label="Code d'accès">
     <p class="lock-msg" id="lock-msg" role="status" aria-live="polite"></p>
     <button class="btn primary lock-go" id="lock-go" type="submit">Entrer</button>
+    <button class="link lock-other" id="lock-other" type="button" hidden>Se connecter avec un autre compte</button>
   </form>
   <!-- First-run wizard, shown only when the database does not hold any user yet
        (`setup_required: true`). -->

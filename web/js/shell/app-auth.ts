@@ -32,8 +32,10 @@ type LockCtx = {
   codeEl: HTMLInputElement;
   goEl: HTMLButtonElement;
   loginEl: HTMLInputElement;
+  otherEl: HTMLButtonElement;
   passkeyEl: HTMLButtonElement;
   loginRequired: boolean;
+  otherAccount: boolean;
   lockTimer: ReturnType<typeof setInterval> | null;
   sending: boolean;
   deps: AuthDeps;
@@ -52,12 +54,31 @@ function wireShortLoginPrefill(sEmail: HTMLInputElement | null, sLogin: HTMLInpu
   });
 }
 
-function showLogin(lk: LockCtx, required?: boolean): void {
-  lk.loginRequired = !!required;
-  lk.loginEl.hidden = !lk.loginRequired;
-  if (lk.loginRequired && !lk.loginEl.value) {
+function loginShown(lk: LockCtx): boolean {
+  return lk.loginRequired || lk.otherAccount;
+}
+
+function renderLogin(lk: LockCtx): void {
+  lk.loginEl.hidden = !loginShown(lk);
+  if (loginShown(lk) && !lk.loginEl.value) {
     try { lk.loginEl.value = localStorage.getItem(LOGIN_KEY) || ''; } catch (e) {}
   }
+  lk.loginEl.placeholder = tp(lk.otherAccount ? 'lock.login_placeholder' : 'lock.email_placeholder');
+  lk.loginEl.setAttribute('aria-label', tp(lk.otherAccount ? 'lock.login_aria' : 'lock.email_aria'));
+  lk.otherEl.hidden = lk.loginRequired;
+  lk.otherEl.textContent = tp(lk.otherAccount ? 'lock.code_only' : 'lock.other_account');
+}
+
+function showLogin(lk: LockCtx, required?: boolean): void {
+  lk.loginRequired = !!required;
+  renderLogin(lk);
+}
+
+function toggleOtherAccount(lk: LockCtx): void {
+  lk.otherAccount = !lk.otherAccount;
+  renderLogin(lk);
+  setLockMsg(lk, '');
+  focusLock(lk);
 }
 
 function showPasskey(lk: LockCtx, available: unknown): void {
@@ -72,13 +93,14 @@ function setLockMsg(lk: LockCtx, text: string | undefined, err?: boolean): void 
 function setKeys(lk: LockCtx, disabled: boolean): void {
   lk.codeEl.disabled = disabled;
   lk.loginEl.disabled = disabled;
+  lk.otherEl.disabled = disabled;
   lk.goEl.disabled = disabled;
   lk.passkeyEl.disabled = disabled;
 }
 
 function focusLock(lk: LockCtx): void {
   if (lk.lock.hidden || lk.codeEl.disabled) return;
-  (lk.loginRequired && !lk.loginEl.value ? lk.loginEl : lk.codeEl).focus();
+  (loginShown(lk) && !lk.loginEl.value ? lk.loginEl : lk.codeEl).focus();
 }
 
 function countdown(lk: LockCtx, seconds: number): void {
@@ -109,6 +131,10 @@ function showLock(lk: LockCtx, message?: string): void {
   forgetForYou();
   document.title = 'Odea';
   appEl.hidden = true;
+  if (lk.lock.hidden) {
+    lk.otherAccount = false;
+    renderLogin(lk);
+  }
   lk.lock.hidden = false;
   lk.codeEl.value = '';
   if (!lk.lockTimer) setKeys(lk, false);
@@ -118,9 +144,9 @@ function showLock(lk: LockCtx, message?: string): void {
 
 async function submitCode(lk: LockCtx): Promise<void> {
   if (lk.sending || lk.lockTimer) return;
-  const login = lk.loginRequired ? lk.loginEl.value.trim().toLowerCase() : '';
-  if (lk.loginRequired && !login) {
-    setLockMsg(lk, tp('lock.enter_email'), true);
+  const login = loginShown(lk) ? lk.loginEl.value.trim().toLowerCase() : '';
+  if (loginShown(lk) && !login) {
+    setLockMsg(lk, tp(lk.otherAccount ? 'lock.enter_login' : 'lock.enter_email'), true);
     lk.loginEl.focus();
     return;
   }
@@ -344,8 +370,10 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
     codeEl: $('#lock-code') as HTMLInputElement,
     goEl: $('#lock-go') as HTMLButtonElement,
     loginEl: $('#lock-login') as HTMLInputElement,
+    otherEl: $('#lock-other') as HTMLButtonElement,
     passkeyEl: $('#lock-passkey') as HTMLButtonElement,
     loginRequired: false,
+    otherAccount: false,
     lockTimer: null,
     sending: false,
     deps: { showApp, stopPolling, stopSse, closeMenu },
@@ -353,6 +381,8 @@ export function initAuth({ showApp, stopPolling, stopSse, closeMenu }: AuthDeps)
   registerLockHandler((message) => showLock(lk, message));
 
   lk.passkeyEl.addEventListener('click', () => submitPasskey(lk));
+  lk.otherEl.addEventListener('click', () => toggleOtherAccount(lk));
+  addEventListener('odea:lang', () => renderLogin(lk));
   lockFormEl.addEventListener('submit', (ev) => {
     ev.preventDefault();
     submitCode(lk);

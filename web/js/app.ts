@@ -411,7 +411,7 @@ async function start(): Promise<void> {
   if (s.lang) await setLanguageServer(s.lang);
   if (s.timezone) setInstanceTimeZone(s.timezone);
   auth.showPasskey(s.passkeys);
-  if (!s.authenticated) auth.showLogin(s.login_required);
+  auth.showLogin(s.login_required);
   if (invitationData !== null) {
     if (s.authenticated) applyRole(s.user);
     arrival(invitationData, s.authenticated ? s.user : null);
