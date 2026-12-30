@@ -61,6 +61,8 @@ test('a handled offer disappears from the open panel, whichever button was used'
       await refreshPlans();
       await settle();
     }
+    host.querySelector('.pl-levels-btn').click();
+    assert.equal(host.querySelector('.pl-pop'), null, 'the panel is closed for the next file');
   } finally {
     setAppLanguage('fr');
     dom.restore();
