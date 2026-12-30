@@ -2,7 +2,6 @@ package ui
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -270,7 +269,7 @@ type endToolAccountResponse struct {
 func enrichQuotaAccountEntry(
 	entry *quotaAccountItem,
 	accountID int64,
-	provider string,
+	fallbackProvider string,
 	capsRaw []byte,
 	usageSummary httpx.OwnerAccountUsageSummary,
 	now time.Time,
@@ -289,7 +288,7 @@ func enrichQuotaAccountEntry(
 	var sum httpx.AccountUsageSummary
 	if s, ok := usageSummary.ByAccount[accountID]; ok {
 		sum = s
-	} else if s, ok := usageSummary.ByProvider[strings.ToLower(strings.TrimSpace(provider))]; ok {
+	} else if s, ok := usageSummary.ByProvider[fallbackProvider]; ok {
 		sum = s
 	}
 

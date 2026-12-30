@@ -280,6 +280,11 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 	installations := []domain.Installation{{Accounts: slots}}
 	accountMarksMap, _ := h.LoadAccountMarks(ctx, userID)
 	accounts := make([]quotaAccountItem, 0, len(accountsIn))
+	providerKey := func(provider string) string { return strings.ToLower(strings.TrimSpace(provider)) }
+	providerAccounts := make(map[string]int, len(accountsIn))
+	for _, acc := range accountsIn {
+		providerAccounts[providerKey(acc.provider)]++
+	}
 	for _, acc := range accountsIn {
 		id := acc.entry.ID
 		entry := acc.entry
@@ -324,7 +329,11 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 		marks := accountMarksMap[id]
 		entry.ZDR = domain.ZDRMark(marks.ZDR.Wire())
 		entry.Supervised = marks.Supervised
-		enrichQuotaAccountEntry(entry, id, acc.provider, acc.capsRaw, usageSummary, now)
+		fallbackProvider := ""
+		if domain.TakesProviderUsageFallback(domain.ToolAccount{Type: string(entry.Type)}, providerAccounts[providerKey(acc.provider)]) {
+			fallbackProvider = providerKey(acc.provider)
+		}
+		enrichQuotaAccountEntry(entry, id, fallbackProvider, acc.capsRaw, usageSummary, now)
 		entry.Availability = accountAvailability(acc, wins, domainWins, slots, active[id], now)
 		accounts = append(accounts, *entry)
 	}
