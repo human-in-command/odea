@@ -136,7 +136,7 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 	for _, acc := range accounts {
 		subKey := domain.SubscriptionKey(acc.ID, acc.Provider)
 		quotasByProv[acc.Provider] = append(quotasByProv[acc.Provider], quotasByAcc[acc.ID]...)
-		qa := buildSingleQuotaAccount(acc.Provider, quotasByAcc[acc.ID], now)
+		qa := domain.BuildScopedQuotaAccount(acc.Provider, quotasByAcc[acc.ID], now)
 		quotaAccounts[subKey] = qa
 		scopesView := make(map[string]ScopeFillingView, len(qa.Scopes))
 		for sc, sub := range qa.Scopes {

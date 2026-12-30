@@ -22,7 +22,7 @@ import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pur
 
 const FEN_ORDER = ['5h', 'week'];
 
-const WINDOW_LENGTH_RANK: Record<string, number> = { '5h': 1, jour: 2, day: 2, week: 3, semaine: 3, cycle: 4, month: 4 };
+const WINDOW_LENGTH_RANK: Record<string, number> = { '5h': 1, jour: 2, day: 2, week: 3, semaine: 3, cycle: 4, month: 4, credit_day: 2, credit_week: 3, credit_month: 4, credit: 4 };
 
 const SCOPE_KEY: Record<string, string> = {
   '': 'machines.scope_all',
@@ -116,6 +116,7 @@ export function accountCause(c: QuotaAccount|null, stale: boolean = false): Quot
 export function isRequestQuota(q: QuotaWindow|null): boolean {
   if (!q || q.unit === 'amount') return false;
   if (q.unit === 'requests') return true;
+  if (String(q.window || '').startsWith('credit')) return false;
   if (q.limit != null && Number.isFinite(Number(q.limit)) && Number(q.limit) > 0) return true;
   const w = String(q.window || '').trim().toLowerCase();
   return w === 'day' || w === 'jour';

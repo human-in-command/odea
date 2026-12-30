@@ -354,9 +354,9 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 	err := q.QueryRow(ctx, `
 		INSERT INTO quotas (
 			tool_account_id, scope, window_name, utilization, resets_at,
-			measured_at, source, reliability, machine, used_count, limit_count
+			measured_at, source, reliability, machine, used_count, limit_count, starts_at
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		ON CONFLICT (tool_account_id, scope, window_name) DO UPDATE
 		SET utilization = EXCLUDED.utilization,
 		    resets_at = EXCLUDED.resets_at,
@@ -365,13 +365,14 @@ func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, 
 		    reliability = EXCLUDED.reliability,
 		    machine = EXCLUDED.machine,
 		    used_count = EXCLUDED.used_count,
-		    limit_count = EXCLUDED.limit_count
+		    limit_count = EXCLUDED.limit_count,
+		    starts_at = EXCLUDED.starts_at
 		RETURNING id, tool_account_id, scope, window_name, utilization,
-		          resets_at, measured_at, source, reliability, machine, used_count, limit_count
+		          resets_at, measured_at, source, reliability, machine, used_count, limit_count, starts_at
 	`, qw.ToolAccountID, qw.Scope, qw.WindowName, qw.Utilization, qw.ResetsAt,
-		qw.MeasuredAt, source, reliability, nullableText(qw.Machine), qw.Used, qw.Limit).Scan(
+		qw.MeasuredAt, source, reliability, nullableText(qw.Machine), qw.Used, qw.Limit, qw.StartsAt).Scan(
 		&out.ID, &out.ToolAccountID, &out.Scope, &out.WindowName, &out.Utilization,
-		&out.ResetsAt, &out.MeasuredAt, &out.Source, &out.Reliability, &machine, &out.Used, &out.Limit,
+		&out.ResetsAt, &out.MeasuredAt, &out.Source, &out.Reliability, &machine, &out.Used, &out.Limit, &out.StartsAt,
 	)
 	if err != nil {
 		return domain.QuotaWindow{}, fmt.Errorf("upsert quota window %s/%s: %w", qw.Scope, qw.WindowName, err)
@@ -401,7 +402,7 @@ func (r *OrchestrationRepo) ListQuotasByOwner(ctx context.Context, ownerUserID i
 	rows, err := q.Query(ctx, `
 		SELECT q.id, q.tool_account_id, q.scope, q.window_name, q.utilization,
 		       q.resets_at, q.measured_at, q.source, q.reliability, q.machine,
-		       q.used_count, q.limit_count
+		       q.used_count, q.limit_count, q.starts_at
 		FROM quotas q
 		JOIN tool_accounts ta ON ta.id = q.tool_account_id
 		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL

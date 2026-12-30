@@ -26,7 +26,7 @@ func buildMultiSubBoard(now time.Time, accounts []domain.ToolAccount, quotas []d
 		key := domain.SubscriptionKey(acc.ID, acc.Provider)
 		wins := quotasByAcc[acc.ID]
 		b.quotasByKey[key] = wins
-		b.accounts[key] = buildSingleQuotaAccount(acc.Provider, wins, now)
+		b.accounts[key] = domain.BuildScopedQuotaAccount(acc.Provider, wins, now)
 		b.quotasByProv[acc.Provider] = append(b.quotasByProv[acc.Provider], wins...)
 	}
 	for prov, wins := range b.quotasByProv {
