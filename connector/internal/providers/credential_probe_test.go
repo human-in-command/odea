@@ -2,6 +2,7 @@ package providers
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -57,9 +58,16 @@ func TestOpenRouterProbeReadsTheBalance(t *testing.T) {
 
 func TestOpenRouterKeyQuotas(t *testing.T) {
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
-	got, err := openRouterKeyQuotas([]byte(`{"data":{"limit":10,"limit_remaining":4,"free_model_daily_requests":{"used":5,"limit":50}}}`), now)
-	if err != nil || len(got.Windows) != 2 || got.Windows[0].Window != "day" || got.Windows[1].Window != "balance USD" || got.Windows[1].Utilization != 4 {
-		t.Fatalf("quotas = %+v, %v", got, err)
+	for reset, window := range map[string]string{`"daily"`: "credit_day", `"weekly"`: "credit_week", `"monthly"`: "credit_month", `null`: "credit"} {
+		body := []byte(`{"data":{"limit":10,"limit_remaining":4,"limit_reset":` + reset + `,"free_model_daily_requests":{"used":5,"limit":50}}}`)
+		managed, err := openRouterKeyQuotas(body, now)
+		if err != nil || len(managed.Windows) != 2 || managed.Windows[1].Window != window {
+			t.Fatalf("%s: managed key = %+v, %v", reset, managed, err)
+		}
+		onMachine, err := OpenRouterQuotas(body, now)
+		if err != nil || !reflect.DeepEqual(managed, onMachine) {
+			t.Errorf("%s: machine key = %+v, %v, managed key = %+v", reset, onMachine, err, managed)
+		}
 	}
 	var failure *contract.Failure
 	if _, err := openRouterKeyQuotas([]byte(`{"data":{"limit":null}}`), now); !errors.As(err, &failure) || failure.Code != apiv3.QuotaReadNoEndpoint {

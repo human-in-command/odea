@@ -76,12 +76,12 @@ func probeOpenRouterKey(send keyRequest, secret contract.AccountSecret) contract
 	if probe.Status != apiv3.CredentialProbeValid {
 		return probe
 	}
-	credit, limited := openRouterCredit(body)
-	if !limited {
+	state, ok := readOpenRouterKeyState(body)
+	if !ok || state.Limit == nil || state.LimitRemaining == nil {
 		return probe
 	}
-	probe.Balance = &apiv3.CredentialBalance{Amount: credit.Remaining, Currency: "USD"}
-	if credit.Limit > 0 && credit.Remaining <= 0 {
+	probe.Balance = &apiv3.CredentialBalance{Amount: *state.LimitRemaining, Currency: "USD"}
+	if *state.Limit > 0 && *state.LimitRemaining <= 0 {
 		probe.Status, probe.Detail = apiv3.CredentialProbeExhausted, "the spending limit of the key is reached"
 	}
 	return probe
@@ -119,22 +119,4 @@ func refusedByReason(body []byte) bool {
 		}
 	}
 	return false
-}
-
-type openRouterKeyCredit struct {
-	Limit     float64
-	Remaining float64
-}
-
-func openRouterCredit(body []byte) (openRouterKeyCredit, bool) {
-	var answer struct {
-		Data struct {
-			Limit     *float64 `json:"limit"`
-			Remaining *float64 `json:"limit_remaining"`
-		} `json:"data"`
-	}
-	if json.Unmarshal(body, &answer) != nil || answer.Data.Limit == nil || answer.Data.Remaining == nil {
-		return openRouterKeyCredit{}, false
-	}
-	return openRouterKeyCredit{Limit: *answer.Data.Limit, Remaining: *answer.Data.Remaining}, true
 }

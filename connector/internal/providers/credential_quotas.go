@@ -21,17 +21,11 @@ func (o *OpenRouter) ReadCredentialQuotas(secret contract.AccountSecret) (*contr
 }
 
 func openRouterKeyQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
-	out := &contract.Quotas{Reliability: contract.Observed}
-	if daily, err := OpenRouterQuotas(body, now); err == nil {
-		out.Windows = append(out.Windows, daily.Windows...)
-	}
-	if credit, limited := openRouterCredit(body); limited && credit.Limit > 0 {
-		out.Windows = append(out.Windows, contract.Window{Window: "balance USD", Utilization: credit.Remaining, Limit: &credit.Limit})
-	}
-	if len(out.Windows) == 0 {
+	quotas, err := OpenRouterQuotas(body, now)
+	if err != nil {
 		return nil, &contract.Failure{Reason: "OpenRouter gives no limit for this key", Code: apiv3.QuotaReadNoEndpoint}
 	}
-	return out, nil
+	return quotas, nil
 }
 
 func (m *Mistral) ReadCredentialQuotas(secret contract.AccountSecret) (*contract.Quotas, error) {
