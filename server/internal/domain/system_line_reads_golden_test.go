@@ -54,7 +54,8 @@ func TestGuestLineReadsGolden(t *testing.T) {
 	for _, line := range goldenLines {
 		for _, event := range []string{"invited", "joined", "removed", "closed"} {
 			for _, others := range []map[string]struct{}{nil, {"Guest": {}}} {
-				text, shown := GuestThreadLine(MessageKindSystem, event, "content", json.RawMessage(line), gw, others)
+				read, shown := GuestThreadLine(MessageKindSystem, event, "content", json.RawMessage(line), gw, others)
+				text := read.Content
 				if !shown {
 					text = "-"
 				}

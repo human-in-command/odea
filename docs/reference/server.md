@@ -47,6 +47,7 @@ All settings can be supplied via environment variables; core runtime options als
 | `ODEA_AUTO_MIGRATE` | `--auto-migrate` | `false` | Apply embedded PostgreSQL migrations automatically on startup (`1`/`true`). |
 | `ODEA_SHUTDOWN_TIMEOUT` | `--shutdown-timeout` | `10s` | Graceful HTTP shutdown timeout on `SIGINT`/`SIGTERM`. |
 | `ODEA_UPDATE_CHECK` | — | `false` | Ask GitHub once a day, for the whole cluster, for the latest stable release and show it on `/admin` (`1`/`true`). Off: no outgoing request. The request carries nothing about the instance. |
+| `ODEA_GOAL_REVIEW_REFUSE_AT` | `--goal-review-refuse-at` | `10` | Ignored stale goal reminders after which the pilot's messages and requests get `409 goal_review_required` until the goal is changed or confirmed; `0` turns the refusal off. |
 | `ODEA_S3_ENDPOINT` | — | *(empty)* | S3 / MinIO endpoint (`host:port`). Falls back to in-memory storage if unset. |
 | `ODEA_S3_ACCESS_KEY` | — | *(empty)* | S3 / MinIO access key. |
 | `ODEA_S3_SECRET_KEY` | — | *(empty)* | S3 / MinIO secret key. |

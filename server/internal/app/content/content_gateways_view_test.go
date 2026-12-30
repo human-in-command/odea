@@ -36,6 +36,14 @@ func (r *guestPaginationRepo) ListGatewayMessages(_ context.Context, _ int64, si
 	return out, nil
 }
 
+func (r *guestPaginationRepo) GatewayFileInReadableMessage(context.Context, int64, int64, *int64) (bool, error) {
+	return false, nil
+}
+
+func (r *guestPaginationRepo) ListGatewayFileDeckIDs(context.Context, int64, int64) ([]int64, error) {
+	return nil, nil
+}
+
 func (r *guestPaginationRepo) GatewayReplyTargetReadable(_ context.Context, _, _ int64, _ *int64) (bool, error) {
 	return false, nil
 }

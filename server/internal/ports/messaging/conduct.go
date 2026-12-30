@@ -22,4 +22,5 @@ type GovernanceConductRepository interface {
 type ReminderReader interface {
 	ListPinnedDocFreshness(ctx context.Context, threadID int64) ([]domain.PinnedDocFreshness, error)
 	CountGoalRemindersSince(ctx context.Context, threadID int64, since time.Time) (int, error)
+	AnsweredAuthorType(ctx context.Context, threadID int64, messageID *int64) (string, error)
 }

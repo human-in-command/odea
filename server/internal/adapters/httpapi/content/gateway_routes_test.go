@@ -20,6 +20,7 @@ func TestGatewayDocRoutesPublic(t *testing.T) {
 		"/api/v3/gateway/messages",
 		"/api/v3/gateway/ask",
 		"/api/v3/gateway/documents",
+		"/api/v3/gateway/attachments/{id}",
 		"X-Odea-Gateway",
 		"author_handle",
 		"gateway_permission_denied",

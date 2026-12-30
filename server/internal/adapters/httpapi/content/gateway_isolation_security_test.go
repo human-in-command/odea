@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -272,6 +273,27 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 	}
 	preDocID := int64(preDocBody["id"].(float64))
 
+	upload := func(name, query string) int64 {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/attachments?name=%s%s", threadID, name, query), strings.NewReader("\x89PNG\r\n\x1a\nbytes of "+name))
+		for k, v := range memberAgentHdr {
+			req.Header.Set(k, v)
+		}
+		req.Header.Set("Content-Type", "image/png")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		var body struct {
+			Attachment struct {
+				ID int64 `json:"id"`
+			} `json:"attachment"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Attachment.ID == 0 {
+			t.Fatalf("upload %s: status=%d body=%s", name, rec.Code, rec.Body.String())
+		}
+		return body.Attachment.ID
+	}
+	preFileID := upload("before.png", "")
+
 	// Advance clock so gateway creation timestamp is strictly after pre-history doc.
 	clk.Advance(2 * time.Minute)
 
@@ -426,6 +448,77 @@ func TestAuditGatewayIsolationIntegration(t *testing.T) {
 		}
 		if int64(docResp["id"].(float64)) != visibleDocID {
 			t.Fatalf("unexpected visible doc id: %v", docResp["id"])
+		}
+	})
+
+	t.Run("GatewayServesOnlyTheFilesTheGuestReads", func(t *testing.T) {
+		get := func(id int64) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/v3/gateway/attachments/%d", id), nil)
+			for k, v := range gwHdr {
+				req.Header.Set(k, v)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			return rec
+		}
+
+		imageID, archivedID := upload("shown.png", ""), upload("gone.png", "")
+		if _, err := pool.Exec(ctx, `UPDATE attachments SET archived_at = $1 WHERE id = $2`, clk.Now().UTC(), archivedID); err != nil {
+			t.Fatalf("archive attachment: %v", err)
+		}
+		inDocID := upload("in-document.png", "&carrier=false")
+		agentsFileID := upload("for-agents.png", "&carrier=false")
+		draftFileID := upload("draft.png", "&carrier=false")
+		looseID := upload("loose.png", "&carrier=false")
+		for docID, fileID := range map[int64]int64{visibleDocID: inDocID, agentsDocID: agentsFileID, draftDocID: draftFileID} {
+			var deckID int64
+			if err := pool.QueryRow(ctx, `SELECT deck_id FROM documents WHERE id = $1`, docID).Scan(&deckID); err != nil {
+				t.Fatalf("deck of document %d: %v", docID, err)
+			}
+			code, _, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadID, deckID),
+				map[string]any{"type": "attachment", "attachment": fileID, "confirm": true}, memberAgentHdr)
+			if code != http.StatusCreated {
+				t.Fatalf("add file panel to document %d: status=%d body=%s", docID, code, raw)
+			}
+		}
+		code, docBody, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/gateway/documents/%d", visibleDocID), nil, gwHdr)
+		files, _ := docBody["attachments"].([]any)
+		if code != http.StatusOK || len(files) != 1 || int64(files[0].(map[string]any)["id"].(float64)) != inDocID {
+			t.Fatalf("document files: status=%d body=%s", code, raw)
+		}
+		for id, disposition := range map[int64]string{imageID: "inline", inDocID: "inline"} {
+			rec := get(id)
+			if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "bytes of ") {
+				t.Fatalf("file %d: status=%d body=%s", id, rec.Code, rec.Body.String())
+			}
+			if got := rec.Header().Get("Content-Disposition"); !strings.HasPrefix(got, disposition+";") {
+				t.Fatalf("file %d: disposition=%q, want %s", id, got, disposition)
+			}
+			if rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatalf("file %d: nosniff missing", id)
+			}
+		}
+
+		refusal := get(999999)
+		if refusal.Code != http.StatusNotFound {
+			t.Fatalf("nonexistent file: status=%d", refusal.Code)
+		}
+		for name, id := range map[string]int64{
+			"before the entry": preFileID, "archived": archivedID, "document for agents": agentsFileID,
+			"draft": draftFileID, "held by nothing": looseID,
+		} {
+			rec := get(id)
+			if rec.Code != refusal.Code || rec.Body.String() != refusal.Body.String() {
+				t.Fatalf("%s: status=%d body=%s, want the answer of a nonexistent file", name, rec.Code, rec.Body.String())
+			}
+		}
+
+		code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways/%d/revoke", threadID, int64(actBody["gateway"].(float64))), nil, memberUIHdr)
+		if code != http.StatusOK {
+			t.Fatalf("revoke guest: status=%d body=%s", code, raw)
+		}
+		if rec := get(imageID); rec.Code != http.StatusUnauthorized {
+			t.Fatalf("download after revocation: status=%d, want 401", rec.Code)
 		}
 	})
 

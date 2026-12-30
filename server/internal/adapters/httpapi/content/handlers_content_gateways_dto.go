@@ -124,12 +124,13 @@ type rejectGatewayProposalResponse struct {
 // gatewayDocumentResponse is returned by GET /api/v3/gateway/documents/{doc_id}.
 // All fields are always present.
 type gatewayDocumentResponse struct {
-	At      string `json:"at"`
-	Author  string `json:"author"`
-	Content string `json:"content"`
-	ID      int64  `json:"id"`
-	Title   string `json:"title"`
-	Version int    `json:"version"`
+	At          string                       `json:"at"`
+	Attachments []guestMessageAttachmentJSON `json:"attachments"`
+	Author      string                       `json:"author"`
+	Content     string                       `json:"content"`
+	ID          int64                        `json:"id"`
+	Title       string                       `json:"title"`
+	Version     int                          `json:"version"`
 }
 
 type guestMessageMeta struct {

@@ -490,3 +490,26 @@ func (h *Handler) handleDepositGatewayDocument(w http.ResponseWriter, r *http.Re
 		Version: doc.Version,
 	})
 }
+
+func (h *Handler) handleGetGatewayAttachment(writer http.ResponseWriter, request *http.Request) {
+	clearWriteDeadline(writer)
+	if err := CheckGatewayHTTPS(request); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	actor, _ := httpx.ActorFromContext(request.Context())
+	attID, err := httpx.ParsePositiveID(request.PathValue("id"), "id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	att, reader, err := h.deps.Content.OpenGatewayAttachment(request.Context(), actor, attID)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	defer func() { _ = reader.Close() }()
+
+	servedCT, mode, _ := domain.GuestAttachmentPolicy(ResolveAttachmentContentType(att.Name, att.ContentType, nil))
+	writeAttachment(writer, request, att, reader, servedCT, mode)
+}

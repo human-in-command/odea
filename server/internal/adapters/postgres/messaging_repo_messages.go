@@ -399,6 +399,29 @@ func (r *MessagingRepo) CountGoalRemindersSince(ctx context.Context, threadID in
 	return n, nil
 }
 
+func (r *MessagingRepo) AnsweredAuthorType(ctx context.Context, threadID int64, messageID *int64) (string, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	var agentType string
+	err := querier.QueryRow(ctx, `
+		SELECT COALESCE(a.agent_type, '')
+		FROM messages msg
+		LEFT JOIN agents a ON a.id = msg.author_agent
+		WHERE msg.thread_id = $1
+		  AND CASE WHEN $2::bigint IS NULL
+		      THEN msg.kind <> $3 AND msg.deleted_at IS NULL AND msg.archived_at IS NULL
+		      ELSE msg.id = $2 END
+		ORDER BY msg.id DESC
+		LIMIT 1
+	`, threadID, messageID, domain.MessageKindSystem).Scan(&agentType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read answered author of thread %d: %w", threadID, err)
+	}
+	return agentType, nil
+}
+
 func (r *MessagingRepo) AddReaction(ctx context.Context, rx domain.Reaction) (domain.Reaction, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.Reaction

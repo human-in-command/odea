@@ -148,7 +148,10 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "credential_custody", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllCredentialCustodies())}},
 		{property: "credential_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllCredentialStates())}},
 		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckAccessModes())}},
-		{property: "event", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllMessageEvents())}},
+		{property: "event", exact: true, minEnums: 3, lists: []map[string]bool{
+			valuesOf(domain.AllMessageEvents()),
+			valuesOf(domain.AllGuestThreadEvents()),
+		}},
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
 			valuesOf(domain.AllRepositoryAlertKinds()),

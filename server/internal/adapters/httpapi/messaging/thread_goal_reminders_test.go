@@ -25,6 +25,10 @@ func (failingGoalReminders) CountGoalRemindersSince(context.Context, int64, time
 	return 0, errors.New("count failed")
 }
 
+func (failingGoalReminders) AnsweredAuthorType(context.Context, int64, *int64) (string, error) {
+	return "", nil
+}
+
 func (failingGoalReminders) ListPinnedDocFreshness(context.Context, int64) ([]domain.PinnedDocFreshness, error) {
 	return nil, nil
 }
