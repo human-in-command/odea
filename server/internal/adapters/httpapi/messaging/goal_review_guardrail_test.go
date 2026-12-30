@@ -37,7 +37,19 @@ func checkGoalReviewRefusal(t *testing.T, client *testhttp.TestClient, pool *pgx
 	base := fmt.Sprintf("/api/v3/threads/%d", threadID)
 
 	read := func(headers map[string]string) {
-		client.MustJSON(http.MethodGet, base+"/messages?after=0", headers, nil, http.StatusOK)
+		t.Helper()
+		cursor := "0"
+		for {
+			page := client.MustJSON(http.MethodGet, base+"/messages?limit=100&after="+cursor, headers, nil, http.StatusOK)
+			if page["has_more"] != true {
+				return
+			}
+			next, _ := page["next_cursor"].(string)
+			if next == "" {
+				t.Fatalf("paged read has more messages but no next cursor: %v", page)
+			}
+			cursor = next
+		}
 	}
 	post := func(headers map[string]string, body map[string]any) map[string]any {
 		return client.MustJSON(http.MethodPost, base+"/messages", headers, body, http.StatusCreated)
