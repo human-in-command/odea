@@ -18,6 +18,7 @@ type Record struct {
 	Provider      string     `json:"provider,omitempty"`    // the Odea provider chosen at spawn (LocalProvider on a local subscription)
 	AccountKey    string     `json:"account_key,omitempty"` // the account chosen at spawn (multi-account tools; "" on single-account ones)
 	AccountType   string     `json:"account_type,omitempty"`
+	ToolAccountID int64      `json:"tool_account_id,omitempty"`
 	Model         string     `json:"model,omitempty"`      // requested at spawn
 	TurnModel     string     `json:"turn_model,omitempty"` // what the session really ran on
 	SID           int64      `json:"session_id,omitempty"`
@@ -240,6 +241,13 @@ func (r *Record) SetSpineAccountType(t string) {
 		return
 	}
 	r.AccountType = t
+}
+
+func (r *Record) SpineToolAccountID() int64 {
+	if r == nil {
+		return 0
+	}
+	return r.ToolAccountID
 }
 
 func (r *Record) SpineSID() int64 {

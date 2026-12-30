@@ -30,13 +30,13 @@ func (a *Agent) WireAccountSecrets(
 	a.Mu.Unlock()
 }
 
-func (a *Agent) CatalogModelsForAccount(provider, accountKey, accountType string) []contract.CatalogModel {
-	if isAPIAccountType(accountType) {
-		if _, _, err := a.resolveAPISecret(provider, accountKey); err != nil {
+func (a *Agent) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
+	if isAPIAccountType(spec.AccountType) {
+		if _, _, err := a.resolveAPISecret(spec.Provider, spec.AccountKey); err != nil {
 			return nil
 		}
 	}
-	return a.CatalogModelsFor(provider)
+	return a.catalogFor(spec.Provider, spec.FreeOnly())
 }
 
 func keyEnvVars(wanted func(route string) bool) []string {

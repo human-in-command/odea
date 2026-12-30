@@ -104,12 +104,12 @@ func TestRateLimits(t *testing.T) {
 
 func TestModelAllowed(t *testing.T) {
 	for _, ok := range []string{"openrouter/nvidia/nemotron-3.5-super-vl:free", "groq/llama-4-scout"} {
-		if err := ModelAllowed(ok); err != nil {
+		if err := ModelAllowedFor(ok, true); err != nil {
 			t.Errorf("%s: %v", ok, err)
 		}
 	}
 	for _, no := range []string{"openrouter/openai/gpt-4o-mini", "openrouter/x:freebie", "gpt-4o", "", "-m/x"} {
-		if ModelAllowed(no) == nil {
+		if ModelAllowedFor(no, true) == nil {
 			t.Errorf("%q accepted", no)
 		}
 	}
@@ -118,7 +118,7 @@ func TestModelAllowed(t *testing.T) {
 // The Free Models Router is the one OpenRouter identifier the zero-cost guard
 // lets through without the suffix (GH #403): the exact one, under its provider.
 func TestModelAllowedAcceptsTheFreeRouter(t *testing.T) {
-	if err := ModelAllowed(FreeRouter); err != nil {
+	if err := ModelAllowedFor(FreeRouter, true); err != nil {
 		t.Fatalf("the free router: %v", err)
 	}
 	for _, no := range []string{
@@ -128,13 +128,13 @@ func TestModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 		"openrouter/openrouter/freebie",
 		"openrouter/x/free",
 	} {
-		if ModelAllowed(no) == nil {
+		if ModelAllowedFor(no, true) == nil {
 			t.Errorf("%q accepted", no)
 		}
 	}
 	// The guard stays keyed by the model's own provider.
 	for _, other := range []string{"groq/openrouter/free", "groq/x/free"} {
-		if err := ModelAllowed(other); err != nil {
+		if err := ModelAllowedFor(other, true); err != nil {
 			t.Errorf("%s: %v", other, err)
 		}
 	}
@@ -314,7 +314,7 @@ openrouter/nvidia/nemotron-3.5-super-vl:free
 `
 
 func TestVerboseModelsForOtherProvider(t *testing.T) {
-	l, err := VerboseModelsFor("groq", groqVerbose)
+	l, err := VerboseModelsFor("groq", groqVerbose, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,7 +328,7 @@ func TestVerboseModelsForOtherProvider(t *testing.T) {
 		t.Fatalf("%+v", l[1])
 	}
 	// The zero-cost provider keeps its own rules on the same output.
-	if got, err := VerboseModelsFor("openrouter", groqVerbose); err != nil || len(got) != 1 ||
+	if got, err := VerboseModelsFor("openrouter", groqVerbose, true); err != nil || len(got) != 1 ||
 		got[0].ID != "openrouter/nvidia/nemotron-3.5-super-vl:free" {
 		t.Fatalf("openrouter over the groq output: %+v, err=%v", got, err)
 	}

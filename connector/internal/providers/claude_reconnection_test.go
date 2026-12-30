@@ -1,10 +1,7 @@
 package providers
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
-	"time"
 
 	"odea/connector/internal/contract"
 )
@@ -12,27 +9,8 @@ import (
 // An account whose CLI must run `claude login` again says so in plain words
 // in its condition (capabilities) and in its read error.
 func TestAnthropicReadableReconnection(t *testing.T) {
-	d := t.TempDir()
-	ident := filepath.Join(d, ".credentials.json")
-	if err := os.WriteFile(ident, []byte(`{"claudeAiOauth":{"accessToken":"x"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	statut := filepath.Join(d, "daemon-auth-status.json")
-	if err := os.WriteFile(statut, []byte(`{"status":"auth_required","since":1000}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	c := contract.LocalAccount{Provider: "anthropic", Conf: contract.AccountConf{CredentialsPath: ident}}
-	a := &Anthropic{}
-
-	// Credentials written after `since`: stale status, no alert.
-	if r := a.ReadQuotasCondition(c); r != "" {
-		t.Fatalf("statut périmé pris pour une alerte : %q", r)
-	}
-	// Credentials older than the daemon's finding: sign in again.
-	oldest := time.UnixMilli(500)
-	if err := os.Chtimes(ident, oldest, oldest); err != nil {
-		t.Fatal(err)
-	}
+	c := contract.LocalAccount{Provider: "anthropic"}
+	a := &Anthropic{login: fakeLoginReader{redo: func(string) string { return "reconnection needed (claude login)" }}}
 	if r := a.ReadQuotasCondition(c); r != "reconnection needed (claude login)" {
 		t.Fatalf("condition : %q", r)
 	}

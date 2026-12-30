@@ -206,7 +206,7 @@ func (a *Agent) turnSessionEnv(
 	return setEnvKey(env, envVar, secret.Reveal(), caseInsensitive), nil
 }
 
-func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.AccountSecret) []contract.CatalogModel {
+func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.AccountSecret, freeOnly bool) []contract.CatalogModel {
 	bin := a.binary("")
 	if bin == "" {
 		return nil
@@ -243,10 +243,10 @@ func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.Acc
 		var parsedModels []contract.CatalogModel
 		var parseErr error
 		if err == nil {
-			parsedModels, parseErr = ModelsFor(normProvider, output)
+			parsedModels, parseErr = listedModels(normProvider, output)
 		}
 		if err == nil && parseErr == nil && len(parsedModels) > 0 {
-			entry.models = parsedModels
+			entry.output, entry.models = output, parsedModels
 		} else if parseErr != nil {
 			a.SpineJournal("models not re-read (opencode models: %v, for %s)", parseErr, normProvider)
 		} else {
@@ -254,7 +254,7 @@ func (a *Agent) catalogModelsForAPI(provider, envVar string, secret contract.Acc
 		}
 		entry.binary, entry.modTime, entry.triedAt = bin, modTime, time.Now()
 	}
-	return append([]contract.CatalogModel(nil), entry.models...)
+	return entry.catalog(normProvider, freeOnly)
 }
 
 func (a *Agent) maskConvSecrets(c *conversation, text string) string {

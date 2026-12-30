@@ -16,7 +16,7 @@ package pi
 //
 // The zero-cost rule of the free accounts (OpenRouter `:free` / the free
 // router, Kilo, Requesty) is the one OpenCode holds — shared, not copied
-// (opencode.FreeRuleModel).
+// (opencode.ZeroCostModel).
 
 import (
 	"encoding/json"
@@ -38,16 +38,15 @@ import (
 // carry slashes, a `:variant`, and a leading `~` — an OpenRouter featured mark).
 var modelRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,39}/[~A-Za-z0-9][A-Za-z0-9._:/@+~-]{0,98}$`)
 
-// ModelAllowed (pure): nil if the model can be asked of Pi — readable, and
-// zero-cost when it is served by a provider whose Odea accounts are free-tier
-// (the shared rule, opencode.FreeRuleModel).
-func ModelAllowed(model string) error {
+// ModelAllowedFor (pure): nil if the model can be asked of Pi — readable, and,
+// with `freeOnly`, zero-cost (the shared rule, opencode.ZeroCostModel).
+func ModelAllowedFor(model string, freeOnly bool) error {
 	model = strings.TrimSpace(model)
 	if !modelRe.MatchString(model) || len(model) > 100 {
 		return fmt.Errorf("unreadable model %q for pi (expected provider/model)", model)
 	}
 	provider, _, _ := strings.Cut(model, "/")
-	if !opencode.FreeRuleModel(provider, model) {
+	if freeOnly && !opencode.ZeroCostModel(provider, model) {
 		return fmt.Errorf("model %q refused: only zero-cost models of provider %s may be launched on a free account", model, provider)
 	}
 	return nil
@@ -238,62 +237,68 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return a.CatalogModelsFor(prov)
 }
 
-func (a *Agent) CatalogModelsForAccount(provider, accountKey, accountType string) []contract.CatalogModel {
-	if !isAPIAccountType(accountType) {
-		return a.CatalogModelsFor(provider)
+func (a *Agent) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
+	if !isAPIAccountType(spec.AccountType) {
+		return a.catalogFor(spec.Provider, spec.FreeOnly())
 	}
-	normProvider := strings.ToLower(strings.TrimSpace(provider))
+	normProvider := strings.ToLower(strings.TrimSpace(spec.Provider))
 	if normProvider == "" {
 		return nil
 	}
-	envVar, secret, err := a.resolveAPISecret(normProvider, accountKey)
+	envVar, secret, err := a.resolveAPISecret(normProvider, spec.AccountKey)
 	if err != nil {
 		return nil
 	}
-	if list := contract.ConfModels(a.Conf); list != nil {
-		var kept []contract.CatalogModel
-		for _, entry := range list {
-			if strings.HasPrefix(entry.ID, normProvider+"/") && ModelAllowed(entry.ID) == nil {
-				kept = append(kept, entry)
-			}
-		}
+	if kept, ok := a.configuredModels(normProvider, spec.FreeOnly()); ok {
 		return kept
 	}
-	return filterCatalogModels(normProvider, a.allModelsForAPI(normProvider, envVar, secret))
+	return filterCatalogModels(normProvider, a.allModelsForAPI(normProvider, envVar, secret), spec.FreeOnly())
 }
 
-// CatalogModelsFor: contract.MultiAccountCatalog — the models Pi lists for
-// `provider`, as `provider/modelId`. Empty when Pi cannot authenticate that
-// provider (no key readable by Pi: the account is then not usable by Pi, with
-// that reason at launch).
+func (a *Agent) configuredModels(provider string, freeOnly bool) ([]contract.CatalogModel, bool) {
+	list := contract.ConfModels(a.Conf)
+	if list == nil {
+		return nil, false
+	}
+	var kept []contract.CatalogModel
+	for _, m := range list {
+		if strings.HasPrefix(m.ID, provider+"/") && ModelAllowedFor(m.ID, freeOnly) == nil {
+			kept = append(kept, m)
+		}
+	}
+	return kept, true
+}
+
+// CatalogModelsFor: the zero-cost catalogue of the models Pi lists for
+// `provider`, as `provider/modelId`.
 func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
+	return a.catalogFor(provider, true)
+}
+
+// catalogFor: empty when Pi cannot authenticate that provider (no key readable
+// by Pi: the account is then not usable by Pi, with that reason at launch).
+func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogModel {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
 		return nil
 	}
-	if l := contract.ConfModels(a.Conf); l != nil {
-		var kept []contract.CatalogModel
-		for _, m := range l {
-			if strings.HasPrefix(m.ID, provider+"/") && ModelAllowed(m.ID) == nil {
-				kept = append(kept, m)
-			}
-		}
+	if kept, ok := a.configuredModels(provider, freeOnly); ok {
 		return kept
 	}
 	if !a.piReadable(provider) {
 		return nil
 	}
-	return filterCatalogModels(provider, a.allModels())
+	return filterCatalogModels(provider, a.allModels(), freeOnly)
 }
 
-func filterCatalogModels(provider string, rawModels []verboseModel) []contract.CatalogModel {
+func filterCatalogModels(provider string, rawModels []verboseModel, freeOnly bool) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	for _, m := range rawModels {
 		if !strings.EqualFold(m.Provider, provider) || m.ID == "" {
 			continue
 		}
 		id := provider + "/" + m.ID
-		if ModelAllowed(id) != nil {
+		if ModelAllowedFor(id, freeOnly) != nil {
 			continue
 		}
 		label := m.Name
@@ -307,8 +312,8 @@ func filterCatalogModels(provider string, rawModels []verboseModel) []contract.C
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		fi := opencode.FreeRuleModel(provider, out[i].ID)
-		fj := opencode.FreeRuleModel(provider, out[j].ID)
+		fi := opencode.ZeroCostModel(provider, out[i].ID)
+		fj := opencode.ZeroCostModel(provider, out[j].ID)
 		if fi != fj {
 			return fi
 		}

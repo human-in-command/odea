@@ -39,6 +39,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineProvider(provider)
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	c.ToolAccountID = l.ToolAccountID
 	if l.BriefMsg > 0 {
 		// The launch prompt carries the brief in full: marked delivered before
 		// DeclareLaunch opens delivery, so the stream can never hand it to the
@@ -109,6 +110,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		Args:       turnspine.ConfArgs(&a.Core),
 		Model:      id.Model,
 		Thinking:   id.Thinking,
+		PaidKey:    isAPIAccountType(id.AccountType),
 	}, id.Key)
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false

@@ -61,15 +61,15 @@ func TestProviderCredentialSources(t *testing.T) {
 		maxLen int
 		setup  func(t *testing.T) (func() CredentialResult, []testSource)
 	}{
-		"kilo": {kiloMaxKeyLen, func(t *testing.T) (func() CredentialResult, []testSource) {
+		"kilo": {gatewayMaxKeyLen, func(t *testing.T) (func() CredentialResult, []testSource) {
 			conf, home, data, sources := openCodeCase(t, "kilo")
 			return (&Kilo{conf: conf, home: home, dataHome: data}).credential, sources
 		}},
-		"requesty": {requestyMaxKeyLen, func(t *testing.T) (func() CredentialResult, []testSource) {
+		"requesty": {gatewayMaxKeyLen, func(t *testing.T) (func() CredentialResult, []testSource) {
 			conf, home, data, sources := openCodeCase(t, "requesty")
 			return (&Requesty{conf: conf, home: home, dataHome: data}).credential, sources
 		}},
-		"opencode zen": {openCodeZenMaxKeyLen, func(t *testing.T) (func() CredentialResult, []testSource) {
+		"opencode zen": {gatewayMaxKeyLen, func(t *testing.T) (func() CredentialResult, []testSource) {
 			conf, home, data, sources := openCodeCase(t, "opencode")
 			return (&OpenCodeZen{conf: conf, home: home, dataHome: data}).credential, sources
 		}},

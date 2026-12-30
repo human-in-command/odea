@@ -131,7 +131,9 @@ func TestGoogleAPIKeyDeclarationAndNoLeak(t *testing.T) {
 	if bodyAfterDelete := conn.DeclarationBody(); len(bodyAfterDelete.Installations[0].Accounts[0].Models) != 0 {
 		t.Fatalf("expected 0 declared models when key is missing, got %+v", bodyAfterDelete.Installations[0].Accounts[0].Models)
 	}
-	if catalogModelForAccount(piAgent, "google", wantKey, string(apiv3.ToolAccountTypeAPI), "google/gemini-2.5-pro") {
+	if catalogModelForAccount(piAgent, contract.AccountCatalogSpec{
+		Provider: "google", AccountKey: wantKey, AccountType: string(apiv3.ToolAccountTypeAPI), Payer: apiv3.AllowancePayerPaid,
+	}, "google/gemini-2.5-pro") {
 		t.Fatal("catalogModelForAccount must not fall back to generic catalog when API account catalog is empty")
 	}
 	for _, line := range journals {

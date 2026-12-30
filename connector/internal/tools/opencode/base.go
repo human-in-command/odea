@@ -41,6 +41,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineProvider(provider)
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	c.ToolAccountID = l.ToolAccountID
 	c.SetSpineAwaitsFirst(true)
 	if l.BriefMsg > 0 {
 		// Marked delivered before DeclareLaunch opens delivery so OpenDelivery ->
@@ -141,7 +142,8 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	}
 	modern := a.modernCLI(bin)
 	argv, err := OpenCodeCommand(a.Goos, bin, Turn{Invite: strings.Join(parts, "\n\n"), Folder: folder,
-		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Modern: modern})
+		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Modern: modern,
+		PaidKey: isAPIAccountType(id.SpineAccountType())})
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}

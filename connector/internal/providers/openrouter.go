@@ -20,7 +20,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"strings"
 	"sync"
 	"time"
 
@@ -80,31 +79,8 @@ func (o *OpenRouter) keyFile() string {
 }
 
 // OpenCodeKeyFile (pure): the file OpenCode's configuration names for the
-// OpenRouter key (`"apiKey": "{file:<path>}"`), "" if it names none. Comments
-// (`//` lines of the JSONC form) are ignored.
-func OpenCodeKeyFile(config string) string {
-	var lines []string
-	for _, l := range strings.Split(config, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(l), "//") {
-			lines = append(lines, l)
-		}
-	}
-	var doc struct {
-		Provider map[string]struct {
-			Options struct {
-				APIKey string `json:"apiKey"`
-			} `json:"options"`
-		} `json:"provider"`
-	}
-	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &doc) != nil {
-		return ""
-	}
-	m := reFileRef.FindStringSubmatch(strings.TrimSpace(doc.Provider["openrouter"].Options.APIKey))
-	if m == nil {
-		return ""
-	}
-	return strings.TrimSpace(m[1])
-}
+// OpenRouter key, "" if it names none.
+func OpenCodeKeyFile(config string) string { return openCodeConfigKeyFile(config, "openrouter") }
 
 // credential: the key read from its file.
 func (o *OpenRouter) credential() CredentialResult {

@@ -46,6 +46,8 @@ func newOpenAI(conf *config.AccountConfig) *OpenAI {
 	return &OpenAI{conf: conf, home: machine.PersonalFolder(), getenv: os.Getenv}
 }
 
+func (o *OpenAI) WireSessionQuotas(read func() *contract.Quotas) { o.SessionQuotas = read }
+
 func (*OpenAI) Name() string  { return "openai" }
 func (*OpenAI) Label() string { return "OpenAI" }
 

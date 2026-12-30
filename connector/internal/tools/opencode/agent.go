@@ -354,7 +354,10 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	if model == "" {
 		if isAPIAccountType(l.AccountType) {
-			model = defaultModelFrom(a.CatalogModelsForAccount(provider, l.AccountKey, l.AccountType))
+			model = defaultModelFrom(a.CatalogModelsForAccount(contract.AccountCatalogSpec{
+				ToolAccountID: l.ToolAccountID, Provider: provider, AccountKey: l.AccountKey,
+				AccountType: l.AccountType, Payer: apiv3.AllowancePayerPaid,
+			}))
 		} else {
 			model = a.defaultModelFor(provider)
 		}
@@ -393,7 +396,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.Goos)
 	args := append(a.confArgs(), l.Args...)
-	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Modern: a.modernCLI(bin)}
+	turn := Turn{Invite: instruction, Folder: root, Args: args, Model: model, Variant: strings.TrimSpace(l.Reasoning), Modern: a.modernCLI(bin), PaidKey: isAPIAccountType(l.AccountType)}
 	if _, err := OpenCodeCommand(a.Goos, bin, turn); err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}

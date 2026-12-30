@@ -53,6 +53,8 @@ func newXAI(conf *config.AccountConfig) *XAI {
 	return &XAI{conf: conf, home: machine.PersonalFolder(), getenv: os.Getenv}
 }
 
+func (x *XAI) WirePlanQuotas(plan contract.PlanQuotas) { x.Plan = plan }
+
 func (*XAI) Name() string  { return "xai" }
 func (*XAI) Label() string { return "xAI" }
 

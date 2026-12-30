@@ -510,17 +510,18 @@ func decodeOutOfCreditResponse(raw []byte) (apiv3.OutOfCreditResponse, bool) {
 }
 
 type outOfCreditBody struct {
-	Provider  string `json:"provider"`
-	Tool      string `json:"tool,omitempty"`
-	Scope     string `json:"scope,omitempty"`
-	Window    string `json:"window"`
-	SessionID *int64 `json:"session_id,omitempty"`
-	ResumesAt string `json:"resumes_at,omitempty"`
-	Detail    string `json:"detail,omitempty"`
+	Provider      string `json:"provider"`
+	ToolAccountID int64  `json:"tool_account_id,omitempty"`
+	Tool          string `json:"tool,omitempty"`
+	Scope         string `json:"scope,omitempty"`
+	Window        string `json:"window"`
+	SessionID     *int64 `json:"session_id,omitempty"`
+	ResumesAt     string `json:"resumes_at,omitempty"`
+	Detail        string `json:"detail,omitempty"`
 }
 
 // ReportOutOfCredit: called by an adapter (zcode, claude, gemini) as soon
-// as a 429 / exhausted plan is observed directly. Deduplicates by provider+scope
+// as a 429 / exhausted plan is observed directly. Deduplicates by account+scope
 // (at most one call every 2 min) and warns the server (`POST
 // /api/v3/connector/out-of-credit`) in a non-blocking goroutine.
 func (c *Connector) ReportOutOfCredit(provider, window string, resumed time.Time, detail string) {
@@ -545,9 +546,13 @@ func (c *Connector) ReportOutOfCreditEvent(event contract.OutOfCreditEvent) {
 		window = "5h"
 	}
 	scope := strings.ToLower(strings.TrimSpace(event.Scope))
-	dedupeKey := provider + "|" + scope
+	holder := provider
+	if event.ToolAccountID > 0 {
+		holder = fmt.Sprintf("account:%d", event.ToolAccountID)
+	}
+	dedupeKey := holder + "|" + scope
 	if event.SessionID > 0 {
-		dedupeKey = fmt.Sprintf("%s|%s|s:%d", provider, scope, event.SessionID)
+		dedupeKey = fmt.Sprintf("%s|s:%d", dedupeKey, event.SessionID)
 	}
 	now := time.Now()
 	c.mu.Lock()
@@ -562,10 +567,11 @@ func (c *Connector) ReportOutOfCreditEvent(event contract.OutOfCreditEvent) {
 	c.mu.Unlock()
 
 	body := outOfCreditBody{
-		Provider: provider,
-		Tool:     strings.TrimSpace(event.Tool),
-		Scope:    scope,
-		Window:   window,
+		Provider:      provider,
+		ToolAccountID: event.ToolAccountID,
+		Tool:          strings.TrimSpace(event.Tool),
+		Scope:         scope,
+		Window:        window,
 	}
 	if event.SessionID > 0 {
 		sid := event.SessionID

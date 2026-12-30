@@ -21,10 +21,8 @@ import (
 )
 
 var (
-	// ErrNotLoggedIn: the CLI is not logged in ("Authentication required").
 	ErrNotLoggedIn = errors.New("cursor-agent is not signed in")
-	// ErrMissing: the CLI cannot be found on this machine.
-	ErrMissing = errors.New("cursor-agent not found")
+	ErrMissing     = errors.New("cursor-agent not found")
 )
 
 // probeTimeout: the timeout of each command (the CLI starts Node).
