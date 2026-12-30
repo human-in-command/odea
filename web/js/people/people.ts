@@ -133,6 +133,7 @@ const screenCtx = {
   setActiveTab: (v: string) => { activeTab = v; },
   invite,
   recentInviteLinks,
+  canLeave: true,
 };
 
 function renderPeople(v: Reply<'GET /api/v3/ui/people'>, loans: Loans) {

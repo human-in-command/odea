@@ -11121,6 +11121,33 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/organizations/{org_id}:
+    get:
+      operationId: get_ui_organizations_org_id
+      summary: Get one organization as platform admin (UI)
+      tags:
+        - interface
+      security:
+        - MachineToken: []
+      parameters:
+        - name: org_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Org Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiPeopleOrg'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     patch:
       operationId: patch_ui_organizations_org_id
       summary: Update organizations/<org_id> (UI)

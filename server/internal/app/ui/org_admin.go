@@ -111,8 +111,8 @@ func (s *Service) RenameOrganization(ctx context.Context, actorUserID, orgID int
 	if !orgRightsSeesOrg(rights) {
 		return "", errUnknownOrg()
 	}
-	if !orgRightsIsManager(rights) {
-		return "", errNotOrgManager()
+	if refusal := domain.DecideOrgManagement(orgAuthority(rights)); refusal != nil {
+		return "", refusal
 	}
 	err = s.stores.OrgAdmin.RenameOrganizationTx(ctx, uiports.RenameOrganizationTxParams{
 		ActorUserID: actorUserID,
@@ -205,8 +205,8 @@ func (s *Service) RevokeInvitation(ctx context.Context, actorUserID, orgID, invI
 
 	now := s.clock.Now().UTC()
 	err = s.stores.OrgInvitationsAdmin.RevokeInvitationTx(ctx, orgID, invID, actorUserID, now, func(row uiports.RevokeInvitationRow) error {
-		if !canRevokeInvitation(rights, actorUserID, row.CreatedByUserID) {
-			return errNotOrgManager()
+		if refusal := domain.DecideOrgManagement(orgAuthority(rights)); refusal != nil {
+			return refusal
 		}
 		return checkInvitationUsable(true, row.RevokedAt, row.UsedAt, row.ExpiresAt, now)
 	})
@@ -231,8 +231,8 @@ func (s *Service) CreateTeam(ctx context.Context, actorUserID, orgID int64, rawN
 	if !orgRightsSeesOrg(rights) {
 		return UICreateTeamResult{}, errUnknownOrg()
 	}
-	if !orgRightsIsManager(rights) {
-		return UICreateTeamResult{}, errNotOrgManager()
+	if refusal := domain.DecideOrgManagement(orgAuthority(rights)); refusal != nil {
+		return UICreateTeamResult{}, refusal
 	}
 	teamID, err := s.stores.OrgTeamsAdmin.CreateTeamTx(ctx, uiports.CreateTeamTxParams{
 		ActorUserID: actorUserID,
@@ -273,8 +273,8 @@ func (s *Service) DeleteTeam(ctx context.Context, actorUserID, teamID int64) (UI
 	if !orgRightsSeesOrg(rights) {
 		return UIDeleteTeamResult{}, errUnknownTeam()
 	}
-	if !orgRightsIsManager(rights) {
-		return UIDeleteTeamResult{}, errNotOrgManager()
+	if refusal := domain.DecideOrgManagement(orgAuthority(rights)); refusal != nil {
+		return UIDeleteTeamResult{}, refusal
 	}
 
 	res, err := s.stores.OrgTeamsAdmin.DeleteTeamTx(ctx, teamID, team.OrganizationID, actorUserID, team.Name, s.clock.Now().UTC())
@@ -332,21 +332,10 @@ func checkCreateInvitationRights(rights uiports.UIOrgRights, role string) error 
 	if !orgRightsSeesOrg(rights) {
 		return errUnknownOrg()
 	}
-	switch {
-	case rights.Role == "owner" || (rights.Role == "" && rights.PlatformAdmin):
-		return nil
-	case rights.Role == "admin":
-		if role == "owner" {
-			return domain.Forbidden(
-				apiv3.CodeRoleTooHigh,
-				"An admin cannot grant or remove the owner role.",
-				"Ask an owner of the organization.",
-			)
-		}
-		return nil
-	default:
-		return errNotOrgManager()
+	if refusal := domain.DecideOrgRoleReach(orgAuthority(rights), domain.OrgRole(role)); refusal != nil {
+		return refusal
 	}
+	return nil
 }
 
 func generateOrgInvitationCode() (string, error) {
@@ -362,16 +351,12 @@ func generateOrgInvitationCode() (string, error) {
 	return fmt.Sprintf("%s-%s-%s-%s", raw[0:4], raw[4:8], raw[8:12], raw[12:16]), nil
 }
 
+func orgAuthority(r uiports.UIOrgRights) domain.OrgRole {
+	return domain.OrgStanding{Membership: domain.OrgRole(r.Role), PlatformAdmin: r.PlatformAdmin}.Authority()
+}
+
 func orgRightsSeesOrg(r uiports.UIOrgRights) bool {
-	return r.OrgExists && (r.PlatformAdmin || r.Role != "")
-}
-
-func orgRightsIsManager(r uiports.UIOrgRights) bool {
-	return r.Role == "owner" || r.Role == "admin"
-}
-
-func canRevokeInvitation(r uiports.UIOrgRights, actorUserID, createdByUserID int64) bool {
-	return orgRightsIsManager(r) || (r.PlatformAdmin && createdByUserID == actorUserID)
+	return r.OrgExists && orgAuthority(r) != ""
 }
 
 func errUnknownOrg() error {
@@ -379,14 +364,6 @@ func errUnknownOrg() error {
 		apiv3.CodeUnknownOrganization,
 		"No organization with this ID.",
 		"Reload the People screen.",
-	)
-}
-
-func errNotOrgManager() error {
-	return domain.Forbidden(
-		apiv3.CodeNotOrganizationAdmin,
-		"This action requires an organization admin.",
-		"Ask an owner or admin of the organization.",
 	)
 }
 

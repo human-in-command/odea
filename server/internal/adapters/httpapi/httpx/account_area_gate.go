@@ -31,11 +31,13 @@ var accountAreaByRoute = map[string]domain.AccountArea{
 
 	"GET /api/v3/ui/people":                                                     domain.AccountAreaOrganizations,
 	"POST /api/v3/ui/organizations":                                             domain.AccountAreaOrganizations,
+	"GET /api/v3/ui/organizations/{org_id}":                                     domain.AccountAreaOrganizations,
 	"PATCH /api/v3/ui/organizations/{org_id}":                                   domain.AccountAreaOrganizations,
 	"POST /api/v3/ui/organizations/{org_id}/invitations":                        domain.AccountAreaOrganizations,
 	"POST /api/v3/ui/organizations/{org_id}/invitations/{invitation_id}/revoke": domain.AccountAreaOrganizations,
 	"POST /api/v3/ui/organizations/{org_id}/teams":                              domain.AccountAreaOrganizations,
 	"DELETE /api/v3/ui/organizations/{org_id}/members/{login}":                  domain.AccountAreaOrganizations,
+	"PATCH /api/v3/ui/organizations/{org_id}/members/{login}":                   domain.AccountAreaOrganizations,
 	"POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable":           domain.AccountAreaOrganizations,
 	"POST /api/v3/ui/organizations/{org_id}/accounts/{login}/enable":            domain.AccountAreaOrganizations,
 	"DELETE /api/v3/ui/teams/{team_id}":                                         domain.AccountAreaOrganizations,

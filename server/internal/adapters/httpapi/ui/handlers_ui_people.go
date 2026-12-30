@@ -64,6 +64,28 @@ func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) handleUIAdministeredOrganization(response http.ResponseWriter, request *http.Request) {
+	actor, err := h.requireUIOperator(request)
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(response, request) {
+		return
+	}
+	orgID, err := httpx.ParsePositiveID(request.PathValue("org_id"), "org_id")
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	org, err := h.deps.UI.GetAdministeredOrganization(request.Context(), actor, orgID)
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(response, http.StatusOK, peopleOrgToJSON(org))
+}
+
 func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) peopleOrgEntry {
 	if o.IsOwnSummary {
 		return peopleOrgAdmin{
@@ -76,6 +98,10 @@ func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) peopleOrgEntry {
 			TeamCount:   o.TeamCount,
 		}
 	}
+	return peopleOrgToJSON(o)
+}
+
+func peopleOrgToJSON(o uiapp.UIPeopleOrgEntry) peopleOrg {
 	members := make([]peopleMember, 0, len(o.Members))
 	for _, m := range o.Members {
 		members = append(members, peopleMember{

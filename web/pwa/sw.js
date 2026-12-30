@@ -18,6 +18,8 @@ const MODULES = [
   'admin/admin-console-accounts.ts',
   'admin/admin-console-journal.ts',
   'admin/admin-console-machines.ts',
+  'admin/admin-console-organization-detail.ts',
+  'admin/admin-console-organizations-pure.ts',
   'admin/admin-console-organizations.ts',
   'admin/admin-console-pure.ts',
   'admin/admin-console-state.ts',
