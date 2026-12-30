@@ -80,18 +80,18 @@ func (d *listDeck) deposit(path string, data []byte) (any, error) {
 	if err := d.cut(); err != nil {
 		return nil, err
 	}
-	u, err := url.Parse(path)
+	parsed, err := url.Parse(path)
 	if err != nil {
 		return nil, err
 	}
-	q := u.Query()
+	query := parsed.Query()
 	b := apiv3.BlockResponse{Type: apiv3.BlockTypeAttachment,
-		Attachment: &apiv3.BlockAttachment{Name: q.Get("name"), Type: "image/png", Size: int64(len(data))}}
-	if c := q.Get("caption"); c != "" {
+		Attachment: &apiv3.BlockAttachment{Name: query.Get("name"), Type: "image/png", Size: int64(len(data))}}
+	if c := query.Get("caption"); c != "" {
 		b.Caption = &c
 	}
-	if p := q.Get("panel"); p != "" {
-		id, err := strconv.ParseInt(p, 10, 64)
+	if panelID := query.Get("panel"); panelID != "" {
+		id, err := strconv.ParseInt(panelID, 10, 64)
 		if err != nil {
 			return nil, err
 		}
@@ -145,28 +145,28 @@ func TestDocAddListResumesWithoutDuplicates(t *testing.T) {
 	var entries []map[string]any
 	var want []string
 	for i := 0; i < 200; i++ {
-		e := map[string]any{"title": fmt.Sprintf("Titre %d", i), "text": fmt.Sprintf("Texte %d", i), "choices": "Garder|Refaire*"}
+		entry := map[string]any{"title": fmt.Sprintf("Titre %d", i), "text": fmt.Sprintf("Texte %d", i), "choices": "Garder|Refaire*"}
 		if i%40 == 0 {
-			e["section"] = fmt.Sprintf("Chapitre %d", i/40+1)
+			entry["section"] = fmt.Sprintf("Chapitre %d", i/40+1)
 			want = append(want, fmt.Sprintf("section Chapitre %d", i/40+1))
 		}
-		entries = append(entries, e)
+		entries = append(entries, entry)
 		want = append(want, fmt.Sprintf("text ## Titre %d\n\nTexte %d", i, i))
 	}
 	for _, cut := range []int{0, 1, 2, 3, 41, 150, 399} {
 		t.Run("cut at write "+strconv.Itoa(cut), func(t *testing.T) {
 			list := writeDocList(t, t.TempDir(), entries)
-			d := newListDeck(cut)
-			g := d.operations(t)
-			out, err := g.docAddList(listArgs(list), "88", "10", nil)
+			deck := newListDeck(cut)
+			ops := deck.operations(t)
+			out, err := ops.docAddList(listArgs(list), "88", "10", nil)
 			if err != nil && cut > 0 {
-				d.writes, d.failAt = 0, 0
-				out, err = g.docAddList(listArgs(list), "88", "10", nil)
+				deck.writes, deck.failAt = 0, 0
+				out, err = ops.docAddList(listArgs(list), "88", "10", nil)
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := d.sequence(); strings.Join(got, "\n") != strings.Join(want, "\n") {
+			if got := deck.sequence(); strings.Join(got, "\n") != strings.Join(want, "\n") {
 				t.Fatalf("the deck does not hold the list in order without duplicates: %d blocks, want %d", len(got), len(want))
 			}
 			if !strings.Contains(out.Text, "ok list:") {
@@ -187,23 +187,23 @@ func TestDocAddListCompletesAPanelCutInTheMiddle(t *testing.T) {
 		"title": "Palettes", "text": "Deux pistes", "file": []string{"a.png", "b.png"},
 		"caption": []string{"Chaud", "Froid"}, "choices": "Retenir|Refaire*",
 	}})
-	d := newListDeck(2)
-	g := d.operations(t)
-	if _, err := g.docAddList(listArgs(list), "88", "10", nil); err == nil {
+	deck := newListDeck(2)
+	ops := deck.operations(t)
+	if _, err := ops.docAddList(listArgs(list), "88", "10", nil); err == nil {
 		t.Fatal("the first file write must fail")
 	}
-	d.writes, d.failAt = 0, 0
-	if _, err := g.docAddList(listArgs(list), "88", "10", nil); err != nil {
+	deck.writes, deck.failAt = 0, 0
+	if _, err := ops.docAddList(listArgs(list), "88", "10", nil); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.blocks) != 3 {
-		t.Fatalf("the panel must hold its text and its two files, once: %v", d.sequence())
+	if len(deck.blocks) != 3 {
+		t.Fatalf("the panel must hold its text and its two files, once: %v", deck.sequence())
 	}
-	text := d.blocks[0]
+	text := deck.blocks[0]
 	if len(text.Choices) != 2 || text.Panel != nil {
 		t.Errorf("the text opens the panel and carries its choices: %+v", text)
 	}
-	for _, f := range d.blocks[1:] {
+	for _, f := range deck.blocks[1:] {
 		if f.Panel == nil || *f.Panel != text.ID || len(f.Choices) != 0 {
 			t.Errorf("a file completes the panel of the text, without choices of its own: %+v", f)
 		}
@@ -231,11 +231,11 @@ func TestDocAddListNamesTheEntryAndTheField(t *testing.T) {
 				t.Fatal(err)
 			}
 			calls := 0
-			g := &Operations{raw: rawOf(func(method, path string, body any) (any, error) {
+			ops := &Operations{raw: rawOf(func(method, path string, body any) (any, error) {
 				calls++
 				return nil, nil
 			})}
-			_, err := g.docAddList(listArgs(list), "88", "10", nil)
+			_, err := ops.docAddList(listArgs(list), "88", "10", nil)
 			refusal := refusalOf(t, err)
 			if !strings.Contains(refusal.Why, c.want) {
 				t.Errorf("the refusal must name the entry and the field: %q, want %q", refusal.Why, c.want)
@@ -264,11 +264,11 @@ func TestDocAddListRefusesWhatBelongsToOnePanel(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			calls := 0
-			g := &Operations{raw: rawOf(func(method, path string, body any) (any, error) {
+			ops := &Operations{raw: rawOf(func(method, path string, body any) (any, error) {
 				calls++
 				return nil, nil
 			})}
-			_, err := g.docAddList(c.a, "88", "10", c.text)
+			_, err := ops.docAddList(c.a, "88", "10", c.text)
 			refusal := refusalOf(t, err)
 			if refusal.Code != "usage" || calls != 0 {
 				t.Errorf("a refusal before any request: code %q, %d requests", refusal.Code, calls)
