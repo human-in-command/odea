@@ -193,7 +193,7 @@ func buildMachineInstallationsAndRepos(
 			CompatStatus:       inst.CompatStatus,
 			AvailableVersion:   available,
 			AvailableCompat:    availableCompat,
-			Update:             inst.Update,
+			Update:             toolUpdateView(inst),
 			AvailableCheckedAt: httpx.NullableTimeStr(inst.AvailableCheckedAt),
 			Family:             httpx.ToolFamilyName(inst.Tool),
 			Level:              lvl,
@@ -510,4 +510,11 @@ func (h *Handler) applyLaunchConsentRequests(ctx context.Context, actor domain.A
 			machines[i].Installations[j].ConsentRequest = requests[machines[i].Installations[j].ID]
 		}
 	}
+}
+
+func toolUpdateView(row machinesports.OverviewInstallationRow) *apiv3.ToolUpdateProgress {
+	if row.UpdateActionID == nil {
+		return nil
+	}
+	return &apiv3.ToolUpdateProgress{ActionID: *row.UpdateActionID, State: apiv3.ActionState(row.UpdateState), Cause: apiv3.ToolUpdateFailure(row.UpdateCause), VersionAfter: row.UpdateVersionAfter}
 }

@@ -327,7 +327,10 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 				return nil, fmt.Errorf("list machine overview installations: %w", err)
 			}
 			progress := domain.ReadToolUpdate(*updateID, *updateState, result)
-			row.Update = &progress
+			row.UpdateActionID = &progress.ActionID
+			row.UpdateState = string(progress.State)
+			row.UpdateCause = string(progress.Cause)
+			row.UpdateVersionAfter = progress.VersionAfter
 		}
 		out = append(out, row)
 	}

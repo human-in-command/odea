@@ -1,13 +1,15 @@
 package connector
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
+	"odea/connector/internal/api"
 	"odea/connector/internal/contract"
 	"odea/shared/apiv3"
 )
@@ -131,19 +133,26 @@ func TestRunToolUpdateReadsOnlyThatToolsSessions(t *testing.T) {
 		"another tool never delays": {"other", contract.ActivityWorking, 1},
 	} {
 		declared := 0
-		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		before := api.Transport
+		api.Transport = &http.Transport{}
+		api.Transport.RegisterProtocol("memory", inMemory(func(request *http.Request) (*http.Response, error) {
+			body := []byte("{}")
 			if request.Method == http.MethodPut {
 				declared++
-				_, _ = writer.Write([]byte("{}"))
-				return
+			} else {
+				body, _ = json.Marshal(apiv3.ConnectorSessionsResponse{
+					Sessions: []apiv3.Session{{SessionID: 1, AgentType: c.sessionTool}}})
 			}
-			_ = json.NewEncoder(writer).Encode(apiv3.ConnectorSessionsResponse{
-				Sessions: []apiv3.Session{{SessionID: 1, AgentType: c.sessionTool}}})
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(bytes.NewReader(body)),
+			}, nil
 		}))
 		base := &updateTool{version: "1.0.0", next: "2.0.0"}
 		tool := activeUpdateTool{base, c.state}
 		conn := actionsConnector(t, tool, t.TempDir())
-		conn.URL = server.URL
+		conn.URL = "memory://odea.invalid"
 		conn.toolClock = (&fakeClock{}).clock()
 		released := 0
 		conn.OnToolReleased = func() { released++ }
@@ -161,7 +170,7 @@ func TestRunToolUpdateReadsOnlyThatToolsSessions(t *testing.T) {
 		if _, free := conn.UseTool("fake"); !free {
 			t.Errorf("%s: the tool stays held", name)
 		}
-		server.Close()
+		api.Transport = before
 	}
 }
 

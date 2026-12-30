@@ -153,11 +153,11 @@ func (c *Connector) toolBusy(name string, tool contract.Tool, inst *contract.Ins
 			return true
 		}
 	}
-	lister, ok := tool.(contract.ListsSessions)
-	if !ok || lister.ListSessionsCondition(inst) != "" {
+	sessionSource, ok := tool.(contract.ListsSessions)
+	if !ok || sessionSource.ListSessionsCondition(inst) != "" {
 		return false
 	}
-	local, err := lister.ListSessions()
+	local, err := sessionSource.ListSessions()
 	if err != nil {
 		c.Journal(fmt.Sprintf("%s: local sessions unreadable (%v)", name, err))
 		return true
