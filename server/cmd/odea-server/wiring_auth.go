@@ -22,5 +22,6 @@ func newAuthService(clk ports.Clock, txMgr ports.TxManager, repo *postgres.AuthR
 		Machines:        machines,
 		SessionsLookup:  sessions,
 		Gateways:        gateways,
+		AccountStates:   repo,
 	}, clk)
 }

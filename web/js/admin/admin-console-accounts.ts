@@ -1,15 +1,23 @@
-import { $, clear, h, tag, when } from '../core/core.ts';
-import { admT, filterUsers } from './admin-console-pure.ts';
+import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
+import { getCurrentUser } from '../shell/state.ts';
+import { accountAction, admT, filterUsers } from './admin-console-pure.ts';
 import type { AdmData, AdmUser } from './admin-console-pure.ts';
 
 // Kept across polls and tab switches so an active search is not lost.
 const controls = { query: '', sort: 'created' };
 let users: AdmUser[] = [];
+// The account whose suspension waits for a confirmation.
+let confirming: number|null = null;
+let failure: { id: number, error: Parameters<typeof errorBox>[0] }|null = null;
+let reload = () => {};
 
-export function drawAccountsTab(panel: HTMLElement, data: AdmData) {
+export function drawAccountsTab(panel: HTMLElement, data: AdmData, onChange: () => void) {
   users = data.overview.users;
+  reload = onChange;
   if (!panel.firstChild) mount(panel);
-  redraw(panel);
+  // A poll never rebuilds the list under an open confirmation.
+  if (confirming === null || !$('.confirm', panel)) redraw(panel);
 }
 
 function mount(panel: HTMLElement) {
@@ -28,14 +36,56 @@ function mount(panel: HTMLElement) {
     h('div', { 'data-adm-zone': 'users' })));
 }
 
+async function setState(panel: HTMLElement, id: number, state: 'active'|'suspended', button: HTMLButtonElement) {
+  button.disabled = true;
+  failure = null;
+  try {
+    await api('PUT', `/api/v3/admin/users/${id}/state`, { state, confirm: state === 'suspended' });
+    confirming = null;
+    reload();
+  } catch (error) {
+    button.disabled = false;
+    if (errorStatus(error) === 401) return;
+    failure = { id, error: error as Parameters<typeof errorBox>[0] };
+    redraw(panel);
+  }
+}
+
 function redraw(panel: HTMLElement) {
   const shown = filterUsers(users, controls);
   clear($('[data-adm-zone="users"]', panel) as HTMLElement).appendChild(shown.length
-    ? h('div', { class: 'adm-list' }, shown.map(userLine))
+    ? h('div', { class: 'adm-list' }, shown.map((u) => userLine(panel, u)))
     : h('div', { class: 'empty', text: admT('adm.empty_users') }));
 }
 
-function userLine(u: AdmUser) {
+function stateControls(panel: HTMLElement, u: AdmUser) {
+  const action = accountAction(u, getCurrentUser()?.login ?? null);
+  if (action.ownAccount) return [h('span', { class: 'faint adm-own', text: admT('adm.suspend_self') })];
+  const suspending = action.next === 'suspended';
+  const toggle = h('button', { class: `btn small${suspending ? ' danger' : ''}`, type: 'button',
+    text: admT(suspending ? 'adm.suspend' : 'adm.reactivate'),
+    onclick: (ev: Event) => {
+      if (!suspending) {
+        void setState(panel, u.id, 'active', ev.currentTarget as HTMLButtonElement);
+        return;
+      }
+      confirming = u.id;
+      failure = null;
+      redraw(panel);
+    } });
+  const strip = suspending && confirming === u.id
+    ? h('div', { class: 'confirm' },
+      h('div', { class: 'faint', text: admT('adm.suspend_confirm', { login: u.login || '' }) }),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn small danger', type: 'button', text: admT('adm.suspend_do'),
+          onclick: (ev: Event) => { void setState(panel, u.id, 'suspended', ev.currentTarget as HTMLButtonElement); } }),
+        h('button', { class: 'btn small', type: 'button', text: admT('adm.suspend_cancel'),
+          onclick: () => { confirming = null; failure = null; redraw(panel); } })))
+    : null;
+  return [toggle, strip, failure?.id === u.id ? errorBox(failure.error) : null];
+}
+
+function userLine(panel: HTMLElement, u: AdmUser) {
   return h('div', { class: 'adm-row' },
     h('span', { class: 'adm-who' },
       h('b', { text: u.login }),
@@ -44,5 +94,6 @@ function userLine(u: AdmUser) {
     u.state !== 'active' ? tag(admT('adm.user_suspended'), 'warn') : null,
     h('span', { class: 'adm-facts faint',
       text: `${admT('adm.user_machines', { n: u.machine_count || 0 })} · ${admT('adm.user_sessions', { n: u.session_count || 0 })}` }),
-    h('span', { class: 'adm-when faint', text: when(u.created_at) }));
+    h('span', { class: 'adm-when faint', text: when(u.created_at) }),
+    stateControls(panel, u));
 }

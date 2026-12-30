@@ -5133,6 +5133,13 @@ export interface Apiv3Withdrawal {
   withdrawn_by: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.adminAccountStateJSON */
+export interface AuthAdminAccountStateJSON {
+  user_id: number;
+  login: string;
+  state: DomainOrgAccountState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleEncryptionJSON */
 export interface AuthAdminConsoleEncryptionJSON {
   mode: DomainContentEncryptionMode;
@@ -12193,6 +12200,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/prompt-cache-ttl': UiSetPromptCacheTTLResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
+  'PUT /api/v3/admin/users/{user_id}/state': AuthAdminAccountStateJSON;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': OrchestrationConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;

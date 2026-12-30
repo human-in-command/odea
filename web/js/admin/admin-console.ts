@@ -19,7 +19,7 @@ type TabView = {
 
 const VIEWS: Record<AdmTab, TabView> = {
   state: { read: readStateTab, draw: drawStateTab },
-  accounts: { draw: drawAccountsTab },
+  accounts: { draw: (panel, data) => drawAccountsTab(panel, data, () => { void loadAdminConsole(); }) },
   organizations: { read: readOrganizationsTab,
     draw: (panel, data, extra) => drawOrganizationsTab(panel, data, extra, () => { void loadAdminConsole(); }) },
   machines: { draw: drawMachinesTab },

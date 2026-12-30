@@ -242,6 +242,18 @@ export function filterUsers(users: AdmUser[]|null|undefined, { query = '', sort 
   return [...list].sort(by[sort] || by.created);
 }
 
+export type AccountAction = {
+  next: 'active'|'suspended';
+  ownAccount: boolean;
+};
+
+export function accountAction(user: AdmUser, selfLogin: string|null): AccountAction {
+  return {
+    next: user.state === 'suspended' ? 'active' : 'suspended',
+    ownAccount: !!selfLogin && user.login === selfLogin,
+  };
+}
+
 export function filterMachines(machines: AdmMachine[]|null|undefined, { query = '', filter = 'all' }: {query?: string, filter?: string} = {}): AdmMachine[] {
   return (machines || []).filter((m) => {
     if (filter === 'online' && !m.online) return false;
