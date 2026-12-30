@@ -52,7 +52,7 @@ class OneSourceTest(unittest.TestCase):
         every = pc.select_checks(["server/a.go", "shared/a.go", "web/a.js"])
         for check in every:
             if check is pc.SCREEN_GATE:  # CI runs the file within the whole front suite
-                self.assertIn("node --test 'tests/front/**/*.test.*'", ci)
+                self.assertIn("python3 tools/front_tests.py", ci)
                 self.assertTrue((ROOT / check.command.split()[-1]).is_file())
                 continue
             self.assertIn(check.command.replace("{base}", '"$BASE_REV"'), ci, check.name)

@@ -57,7 +57,7 @@ GOOS=windows GOARCH=amd64 go vet ./...
 go test -count=1 ./...
 
 # 4. Frontend pure-logic, i18n & WCAG contrast tests
-node --test 'tests/front/**/*.test.*'
+python3 tools/front_tests.py
 
 # 5. Repository leak & hygiene gate
 python3 tools/leak_gate.py check
