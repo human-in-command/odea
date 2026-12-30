@@ -309,7 +309,7 @@ after(() => { if (world) world.restore(); });
 
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
-test('folded summary, expanded full body, fallback odea:citer without tid, and Focus sheet quote all reach the thread composer', async () => {
+test('folded summary, expanded full body, fallback odea:citer without tid, and Focus sheet quote all reach the thread composer', async (t) => {
   world = installWorld();
   const { doc } = world;
   await import(APP_JS);
@@ -386,4 +386,5 @@ test('folded summary, expanded full body, fallback odea:citer without tid, and F
   assert.equal(previewUpdates, 3, 'Focus sheet quote must reach thread composer via odea:citer');
   assert.equal(targetedAuthors.length, 2, 'Focus sheet quote must target message author');
   await settle();
+  for (const error of listenerErrors.splice(0)) t.diagnostic(`listener error: ${error && error.message}`);
 });
