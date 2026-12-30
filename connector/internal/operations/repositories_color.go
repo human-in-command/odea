@@ -10,7 +10,7 @@ import (
 const colorUsage = "odea projects edit <display_name|id> --color <name>"
 
 var sheetEditArgs = []string{"name", "title", "mission", "purpose", "ask", "responsibilities", "out-of-scope",
-	"ref", "project", "status", "reason", "version", "remote", "path", "role", "machine", "confirm"}
+	"ref", "lasting", "project", "status", "reason", "version", "remote", "path", "role", "machine", "confirm"}
 
 func (g *Operations) reposColor(target string, args A, text *string) (Output, error) {
 	for _, key := range sheetEditArgs {

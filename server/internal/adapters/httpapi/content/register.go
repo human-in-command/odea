@@ -43,6 +43,7 @@ type Deps struct {
 	LookupHumanDisplayName     func(ctx context.Context, userID int64) string
 	PublishThreadMessageWakeup func(ctx context.Context, threadID, messageID int64, kind string)
 	WakeHibernatedThread       func(ctx context.Context, threadID int64)
+	WakeHibernatedLine         func(ctx context.Context, threadID, sessionID int64)
 	ListGuestMessageMeta       func(ctx context.Context, messageIDs []int64) ([]GuestMessageMetaRow, error)
 	LoadDeckReaders            func(ctx context.Context, userID int64, deckIDs []int64) (map[int64]domain.DeckReader, error)
 }
@@ -85,6 +86,7 @@ func requireCallbacks(deps Deps) {
 		{"LookupHumanDisplayName", deps.LookupHumanDisplayName == nil},
 		{"PublishThreadMessageWakeup", deps.PublishThreadMessageWakeup == nil},
 		{"WakeHibernatedThread", deps.WakeHibernatedThread == nil},
+		{"WakeHibernatedLine", deps.WakeHibernatedLine == nil},
 		{"ListGuestMessageMeta", deps.ListGuestMessageMeta == nil},
 		{"LoadDeckReaders", deps.LoadDeckReaders == nil},
 	} {
@@ -224,6 +226,7 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/revoke", h.handleRevokeGateway)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/extend", h.handleExtendGateway)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm", h.handleRearmGateway)
+	mux.HandleFunc("GET /api/v3/ui/gateways", h.handleListManagedGateways)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/gateways", h.handleCreateGateway)
 	mux.HandleFunc("POST /api/v3/ui/gateway-proposals/{id}/approve", h.handleApproveGatewayProposal)
 	mux.HandleFunc("POST /api/v3/ui/gateway-proposals/{id}/reject", h.handleRejectGatewayProposal)

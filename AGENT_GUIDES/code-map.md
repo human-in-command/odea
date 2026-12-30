@@ -18,7 +18,7 @@ Which directory holds what, and where a new piece of logic belongs. The principl
 
 ## Where Logic Goes
 
-- **Server business rule** → `server/internal/domain/` (pure: no SQL, no HTTP, no clock read; inject time). Ports in `internal/ports/`, transactions in `internal/app/`, infrastructure in `internal/adapters/{httpapi,postgres,s3,valkey}/`. Dependency direction and error handling: [server](server.md).
+- **Server business rule** → `server/internal/domain/` (pure: no SQL, no HTTP, no clock read; inject time). Ports in `internal/ports/`, transactions in `internal/app/`, infrastructure in `internal/adapters/{httpapi,postgres,s3,valkey,github}/`. Dependency direction and error handling: [server](server.md).
 - **Non-trivial UI calculation** (sorting, filtering, layout, formatting) → a DOM-free `web/js/<name>-pure.ts`, tested in `tests/front/`. The DOM module only renders.
 - **Front architecture ratchet**: `tests/front/architecture.test.mjs` freezes SW/CSS parity, the `*-pure.ts` boundary and per-file line caps; lower a frozen cap only by refactoring below it — see [screens.md](screens.md).
 - **Connector logic** → clock- and filesystem-injected helpers; OS-specific code behind build tags, with all three OS targets vetted.

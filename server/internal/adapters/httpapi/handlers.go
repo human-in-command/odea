@@ -66,6 +66,7 @@ type Dependencies struct {
 	MemorySearch     *memoryapp.Search
 	Conduct          ports.ConductRepository
 	CommandUsage     ports.CommandUsageRepository
+	UpdateStatus     func(ctx context.Context) (domain.UpdateStatus, error)
 	MachineLoad      machinesports.MachineLoadRepository
 	PublicAgentNames ports.PublicAgentNameResolver
 	TeamContexts     ports.TeamContextRepository
@@ -511,6 +512,10 @@ func (rt *Router) loadVisibleThread(ctx context.Context, userID, threadID int64)
 
 func (rt *Router) wakeHibernatedThread(ctx context.Context, threadID int64) {
 	rt.ui().WakeHibernatedThread(ctx, threadID)
+}
+
+func (rt *Router) wakeHibernatedLine(ctx context.Context, threadID, sessionID int64) {
+	rt.ui().WakeHibernatedLine(ctx, threadID, sessionID)
 }
 
 func (rt *Router) publishThreadMessageWakeup(ctx context.Context, threadID, messageID int64, kind string) {

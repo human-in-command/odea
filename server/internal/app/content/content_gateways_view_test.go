@@ -56,6 +56,10 @@ func (r *guestPaginationRepo) GetGatewayByCodeHash(_ context.Context, _ string) 
 	return domain.GatewayRecord{}, nil
 }
 
+func (r *guestPaginationRepo) ListManagedGateways(_ context.Context, _ int64) ([]domain.ManagedGateway, error) {
+	return nil, nil
+}
+
 func (r *guestPaginationRepo) GetGatewayByID(_ context.Context, _ int64) (domain.GatewayRecord, error) {
 	return domain.GatewayRecord{}, nil
 }

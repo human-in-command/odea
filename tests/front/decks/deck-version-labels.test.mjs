@@ -407,6 +407,7 @@ test('diff is hidden by default and the toggle starts off until clicked', async 
       colsBar: top.colsBar,
       sizeBar: top.sizeBar,
       bDiff: top.bDiff,
+      bOne: top.bOne,
       isNatureReading: () => false,
       seg,
       aShow: () => state.blocks,

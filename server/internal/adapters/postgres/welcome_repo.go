@@ -461,6 +461,24 @@ func (r *SessionRepo) GetOwnerHuman(ctx context.Context, ownerUserID int64) (dom
 	return domain.WelcomeAskHuman{Handle: &h, Name: &n}, nil
 }
 
+const inboxPendingMessagesSQL = `
+		FROM messages m
+		JOIN thread_participants tp
+		  ON tp.thread_id = m.thread_id
+		 AND tp.agent_id = $1
+		 AND (tp.session_id IS NULL OR tp.session_id = $2)
+		JOIN threads t ON t.id = m.thread_id
+		WHERE m.id > $3
+		  AND m.id >= tp.reads_from
+		  AND m.deleted_at IS NULL
+		  AND m.archived_at IS NULL
+		  AND NOT m.silent
+		  AND t.state = 'open'
+		  AND t.archived_at IS NULL
+		  AND (m.author_session IS NULL OR m.author_session <> $2)
+		  AND (m.author_agent IS NULL OR m.author_agent <> $1 OR m.created_at >= $4)
+`
+
 func (r *SessionRepo) CountInboxPending(ctx context.Context, agentID, sessionID int64, startedAt time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var msgCursor, bcCursor int64
@@ -478,22 +496,7 @@ func (r *SessionRepo) CountInboxPending(ctx context.Context, agentID, sessionID 
 	var pendingMsgs int
 	if err := q.QueryRow(ctx, `
 		SELECT COUNT(*)::int
-		FROM messages m
-		JOIN thread_participants tp
-		  ON tp.thread_id = m.thread_id
-		 AND tp.agent_id = $1
-		 AND (tp.session_id IS NULL OR tp.session_id = $2)
-		JOIN threads t ON t.id = m.thread_id
-		WHERE m.id > $3
-		  AND m.id >= tp.reads_from
-		  AND m.deleted_at IS NULL
-		  AND m.archived_at IS NULL
-		  AND NOT m.silent
-		  AND t.state = 'open'
-		  AND t.archived_at IS NULL
-		  AND (m.author_session IS NULL OR m.author_session <> $2)
-		  AND (m.author_agent IS NULL OR m.author_agent <> $1 OR m.created_at >= $4)
-	`, agentID, sessionID, msgCursor, startedAt).Scan(&pendingMsgs); err != nil {
+`+inboxPendingMessagesSQL, agentID, sessionID, msgCursor, startedAt).Scan(&pendingMsgs); err != nil {
 		return 0, fmt.Errorf("count pending inbox messages: %w", err)
 	}
 
@@ -509,5 +512,14 @@ func (r *SessionRepo) CountInboxPending(ctx context.Context, agentID, sessionID 
 		return 0, fmt.Errorf("count pending inbox breadcrumbs: %w", err)
 	}
 
+	if pendingBC == 0 && pendingMsgs > 0 {
+		quiet, err := r.countFeedbackForOthers(ctx, q, agentID, sessionID, msgCursor, startedAt)
+		if err != nil {
+			return 0, err
+		}
+		if quiet == pendingMsgs {
+			return 0, nil
+		}
+	}
 	return pendingMsgs + pendingBC, nil
 }

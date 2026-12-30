@@ -98,3 +98,55 @@ func TestMachineServesAccount(t *testing.T) {
 		t.Error("an excluded or signed-out machine does not serve the account")
 	}
 }
+
+func TestAccountServiceOnMachine(t *testing.T) {
+	choices := func(state string) ToolDecisions {
+		return ToolDecisionsOf([]InventoryChoice{{Kind: "tool", Key: "alpha", State: state}})
+	}
+	for name, tc := range map[string]struct {
+		tools     []string
+		decisions ToolDecisions
+		want      MachineService
+	}{
+		"confirmed":          {[]string{"alpha"}, choices("confirmed"), MachineServes},
+		"detected":           {[]string{"alpha"}, choices("detected"), MachineAwaitsTool},
+		"never decided":      {[]string{"beta"}, choices("confirmed"), MachineAwaitsTool},
+		"excluded":           {[]string{"alpha"}, choices("excluded"), MachineCannot},
+		"one confirmed":      {[]string{"beta", "alpha"}, choices("confirmed"), MachineServes},
+		"no tool choice":     {[]string{"alpha"}, ToolDecisionsOf(nil), MachineServes},
+		"no declared tools":  {nil, choices("confirmed"), MachineServes},
+		"excluded, detected": {[]string{"alpha", "beta"}, choices("excluded"), MachineAwaitsTool},
+	} {
+		if got := AccountServiceOnMachine("confirmed", "", tc.tools, tc.decisions); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+	if got := AccountServiceOnMachine("excluded", "", []string{"alpha"}, choices("detected")); got != MachineCannot {
+		t.Errorf("account excluded on the machine: %q", got)
+	}
+}
+
+func TestAccountAvailabilityToolUnconfirmed(t *testing.T) {
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	used := 10.0
+	old := []AvailabilityWindow{{Scope: "main", Share: &used, MeasuredAt: now, Source: "connector"}}
+	for name, tc := range map[string]struct {
+		facts AccountAvailabilityInput
+		want  AvailabilityReason
+	}{
+		"waiting":                 {AccountAvailabilityInput{AwaitsTool: true}, AvailabilityToolUnconfirmed},
+		"waiting with old window": {AccountAvailabilityInput{AwaitsTool: true, Windows: old}, AvailabilityToolUnconfirmed},
+		"all excluded":            {AccountAvailabilityInput{}, AvailabilityUnconnected},
+		"another machine serves":  {AccountAvailabilityInput{Connected: true, AwaitsTool: true}, AvailabilityUnmeasured},
+		"suspended wins":          {AccountAvailabilityInput{Suspended: true, AwaitsTool: true}, AvailabilitySuspended},
+	} {
+		tc.facts.Now = now
+		got, _ := AccountAvailability(tc.facts)
+		if got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+	if AvailabilityToolUnconfirmed.Available() || !AvailabilityToolUnconfirmed.Excluded() {
+		t.Error("tool_unconfirmed is neither available nor counted")
+	}
+}

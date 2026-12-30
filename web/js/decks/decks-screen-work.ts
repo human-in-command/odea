@@ -56,6 +56,7 @@ export type DeckState = {
    reader: import('./decks-answer-pure.ts').ReaderDetail | null, gestures: number, gestureMark: number, mustReread: boolean,
    sendReply: unknown, openInputs: Set<number>, modalBlock: number | null,
    typedAnchors: Map<number, unknown>,
+   oneAtATime: boolean,
    selectedRound: number | null, heldRound: number | null, latestRound: number,
    seenAt?: string, visitedRound: number,
  };
@@ -76,6 +77,12 @@ function keptImageSize(): 's' | 'm' | 'l' {
   } catch (e) { return 'm'; }
 }
 
+export const ONE_AT_A_TIME_KEY = 'odea.deck.one';
+
+function keptOneAtATime(): boolean {
+  try { return localStorage()?.getItem(ONE_AT_A_TIME_KEY) === '1'; } catch (e) { return false; }
+}
+
 export function createWorkState(): DeckState {
   return {
     doc: null, blocks: [], filter: 'tout', archives: false, current: null, lastChosen: null, later: new Set(),
@@ -88,6 +95,7 @@ export function createWorkState(): DeckState {
     cardPassage: null, reply: null, replyTexts: new Map(), titles: [], readTitle: null, unfolded: new Set(),
     human: null, humanAt: 0, list: null, next: null, busy: false, archiveAsked: false,
     forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, reader: null, gestures: 0, gestureMark: 0, mustReread: false, sendReply: null, openInputs: new Set(), modalBlock: null,
+    oneAtATime: keptOneAtATime(),
     selectedRound: null, heldRound: null, latestRound: 1, visitedRound: 0,
   };
 }
@@ -108,14 +116,14 @@ export function createWorkGuards(state: DeckState, local: DeckLocal) {
   return { openThread, isPastRound, canWrite, readOnlyCauseFor, readOnlyReasonFor, canFile, canCorrect, decidable };
 }
 
-export function buildWorkDom(hostName: HTMLElement, state: DeckState, withoutBack: boolean, bar: HTMLElement | null, topControls: { backB: HTMLElement, onTitle: HTMLElement, title: HTMLElement, sizeBar: HTMLElement, bDiff: HTMLElement, docActions: HTMLElement, corner: HTMLElement }, domActions: { onTogglePin: () => void }) {
-  const { backB, onTitle, title, sizeBar, bDiff, docActions, corner } = topControls;
+export function buildWorkDom(hostName: HTMLElement, state: DeckState, withoutBack: boolean, bar: HTMLElement | null, topControls: { backB: HTMLElement, onTitle: HTMLElement, title: HTMLElement, sizeBar: HTMLElement, bDiff: HTMLElement, bOne: HTMLElement, docActions: HTMLElement, corner: HTMLElement }, domActions: { onTogglePin: () => void }) {
+  const { backB, onTitle, title, sizeBar, bDiff, bOne, docActions, corner } = topControls;
   const pinB = h('button', { class: 'trv-pin-b', type: 'button', hidden: true });
   pinB.addEventListener('click', () => domActions.onTogglePin());
   const top = (withoutBack && bar) ? null : h('div', { class: 'trv-top' }, withoutBack ? null : backB,
-    h('div', { class: 'trv-top-t' }, onTitle, title), sizeBar, bDiff, pinB, docActions, corner);
+    h('div', { class: 'trv-top-t' }, onTitle, title), sizeBar, bDiff, bOne, pinB, docActions, corner);
   if (withoutBack && bar) {
-    bar.replaceChildren(sizeBar, bDiff, pinB, docActions, corner);
+    bar.replaceChildren(sizeBar, bDiff, bOne, pinB, docActions, corner);
     bar.dataset.mode = state.mode;
   }
   hostName.dataset.imgSize = state.imgSize;

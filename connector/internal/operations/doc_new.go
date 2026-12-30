@@ -148,9 +148,12 @@ func (g *Operations) docNew(a A, rest []string, text *string) (Output, error) {
 func (g *Operations) docAdd(a A, rest []string, text *string) (Output, error) {
 	if len(rest) != 2 || !isPositiveInt(rest[0]) || !isPositiveInt(rest[1]) {
 		return Output{}, usage("doc add requires <thread> <n>, and the text on standard input",
-			"odea doc add <thread> <n> [--section \"T\"] [--title \"C\"] [--file F [--caption L]]... [--choices \"A|B*|C\"] [--each] [--beside]")
+			"odea doc add <thread> <n> [--section \"T\"] [--title \"C\"] [--file F [--caption L]]... [--choices \"A|B*|C\"] [--each] [--beside] | --list <file>")
 	}
 	thread, docID := rest[0], rest[1]
+	if a.Has("list") {
+		return g.docAddList(a, thread, docID, text)
+	}
 	panel, err := readPanelDeposit(a, text, "odea doc add "+thread+" "+docID)
 	if err != nil {
 		return Output{}, err

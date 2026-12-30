@@ -246,6 +246,37 @@ func (rt *Router) registerRoutes() {
 		ComputeUsageSubscriptions:         rt.ui().ComputeUsageSubscriptions,
 	})
 
+	rt.registerAuthRoutes()
+	rt.contentHandler = contenthttp.Register(rt.mux, contenthttp.Deps{
+		Clock:                      rt.deps.Clock,
+		Logger:                     rt.deps.Logger,
+		DBReady:                    rt.deps.DBReady,
+		Ephemeral:                  rt.deps.Ephemeral,
+		EventBus:                   rt.deps.EventBus,
+		PublicURL:                  rt.deps.PublicURL,
+		ThumbCache:                 rt.thumbCache,
+		Content:                    rt.deps.Content,
+		Reads:                      rt.reads(),
+		LoadVisibleThread:          rt.loadVisibleThreadForContent,
+		EnsureHumanAgent:           rt.ensureHumanAgent,
+		LookupHumanDisplayName:     rt.lookupHumanDisplayName,
+		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
+		WakeHibernatedThread:       rt.wakeHibernatedThread,
+		WakeHibernatedLine:         rt.wakeHibernatedLine,
+		ListGuestMessageMeta:       rt.listGuestMessageMeta,
+		LoadDeckReaders:            rt.loadDeckReaders,
+	})
+	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger, rt.deps.EventBus)
+	rt.registerUIRoutes()
+	rt.registerObjectActionRoutes()
+	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
+	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
+	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
+	rt.registerCommandUsageRoutes()
+	rt.registerStaticRoutes()
+}
+
+func (rt *Router) registerAuthRoutes() {
 	authhttp.Register(rt.mux, authhttp.Deps{
 		Version:           rt.deps.Version,
 		Commit:            rt.deps.Commit,
@@ -264,33 +295,8 @@ func (rt *Router) registerRoutes() {
 		PasskeyOrigin:     rt.deps.PasskeyOrigin,
 		PublicURL:         rt.deps.PublicURL,
 		QueryCommandUsage: rt.queryCommandUsage,
+		UpdateStatus:      rt.deps.UpdateStatus,
 	})
-	rt.contentHandler = contenthttp.Register(rt.mux, contenthttp.Deps{
-		Clock:                      rt.deps.Clock,
-		Logger:                     rt.deps.Logger,
-		DBReady:                    rt.deps.DBReady,
-		Ephemeral:                  rt.deps.Ephemeral,
-		EventBus:                   rt.deps.EventBus,
-		PublicURL:                  rt.deps.PublicURL,
-		ThumbCache:                 rt.thumbCache,
-		Content:                    rt.deps.Content,
-		Reads:                      rt.reads(),
-		LoadVisibleThread:          rt.loadVisibleThreadForContent,
-		EnsureHumanAgent:           rt.ensureHumanAgent,
-		LookupHumanDisplayName:     rt.lookupHumanDisplayName,
-		PublishThreadMessageWakeup: rt.publishThreadMessageWakeup,
-		WakeHibernatedThread:       rt.wakeHibernatedThread,
-		ListGuestMessageMeta:       rt.listGuestMessageMeta,
-		LoadDeckReaders:            rt.loadDeckReaders,
-	})
-	projectshttp.Register(rt.mux, rt.deps.Projects, rt.reads(), rt.deps.Logger, rt.deps.EventBus)
-	rt.registerUIRoutes()
-	rt.registerObjectActionRoutes()
-	rt.messagingHandler.RegisterThreadEntryMandateRoutes(rt.mux)
-	incidentshttp.Register(rt.mux, rt.deps.Incidents, rt.deps.Clock, rt.deps.Logger)
-	memoryhttp.Register(rt.mux, rt.deps.Memory, rt.deps.MemorySearch, rt.reads(), rt.deps.Logger)
-	rt.registerCommandUsageRoutes()
-	rt.registerStaticRoutes()
 }
 
 type healthzResponseJSON struct {

@@ -264,6 +264,7 @@ type Service struct {
 	handoffNoteReminder orchestrationapp.HandoffNoteReminderSweeper
 	autoHandoffDrainer  AutoHandoffQueueDrainer
 	contentEncryption   ContentEncryptionRunner
+	updateCheck         *UpdateChecker
 	ticks               workerports.TickMetrics
 
 	mu                   sync.Mutex
@@ -374,6 +375,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "auto_answers", interval: s.cfg.FastInterval, fn: s.RunAutoAnswerTick},
 		{name: "deferred_retries", interval: s.cfg.FastInterval, fn: s.RunDeferredRetriesTick},
 		{name: "content_encryption", interval: s.cfg.FastInterval, fn: s.RunContentEncryptionTick},
+		{name: "update_check", interval: s.cfg.FastInterval, fn: s.RunUpdateCheckTick},
 	}
 
 	if s.cfg.StaggerLoops && len(fastLoops) > 1 {

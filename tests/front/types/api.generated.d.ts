@@ -356,7 +356,7 @@ export type Apiv3AutoAnswerStatus = 'corrected' | 'held' | 'sent';
 export type Apiv3AutoAnswerThreshold = 'from_80' | 'from_90' | 'from_95' | 'never';
 
 /** Go: odea/shared/apiv3.AvailabilityReason */
-export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'unconnected' | 'unmeasured';
+export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'tool_unconfirmed' | 'unconnected' | 'unmeasured';
 
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
@@ -5186,12 +5186,20 @@ export interface AuthAdminConsoleOrganizationJSON {
 export interface AuthAdminConsoleOverviewJSON {
   system: AuthAdminConsoleSystemJSON;
   encryption?: AuthAdminConsoleEncryptionJSON;
+  update: AuthAdminConsoleUpdateJSON;
   users: AuthAdminConsoleUserJSON[] | null;
   organizations: AuthAdminConsoleOrganizationJSON[] | null;
   machines: AuthAdminConsoleMachineJSON[] | null;
   generated_at: string;
   total_users: number;
   total_machines: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleReleaseJSON */
+export interface AuthAdminConsoleReleaseJSON {
+  version: string;
+  published_at: string;
+  notes_url: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleSystemJSON */
@@ -5203,6 +5211,14 @@ export interface AuthAdminConsoleSystemJSON {
   active_machines: number;
   pending_enrollments: number;
   unknown_migrations?: string[];
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUpdateJSON */
+export interface AuthAdminConsoleUpdateJSON {
+  state: DomainUpdateCheckState;
+  checked_at?: string;
+  failing_since?: string;
+  release?: AuthAdminConsoleReleaseJSON;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleUserJSON */
@@ -5866,6 +5882,23 @@ export interface ContentHumanSecretListResponse {
   items: ContentHumanSecretListItem[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/content.managedGatewayListResponse */
+export interface ContentManagedGatewayListResponse {
+  gateways: ContentManagedGatewayResponse[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.managedGatewayResponse */
+export interface ContentManagedGatewayResponse {
+  id: number;
+  name: string;
+  thread_id: number;
+  thread_subject: string;
+  permissions: Apiv3GatewayPermission;
+  state: Apiv3GatewayState;
+  expires_on: string;
+  seen_on: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/content.proposalAcceptResponse */
 export interface ContentProposalAcceptResponse {
   block: Apiv3BlockResponse;
@@ -6389,6 +6422,7 @@ export interface DomainDocumentEvent {
   summary?: string;
   thread_id?: number;
   tally?: DomainEventTally[];
+  recipients?: DomainFeedbackRecipient[];
   remarks?: number;
   title: string;
   updates?: number;
@@ -6453,6 +6487,12 @@ export interface DomainEventTally {
   key: string;
   label: string;
   count: number;
+}
+
+/** Go: odea/server/internal/domain.FeedbackRecipient */
+export interface DomainFeedbackRecipient {
+  agent_id: number;
+  session_id?: number;
 }
 
 /** Go: odea/server/internal/domain.ForYouItemState */
@@ -7506,6 +7546,9 @@ export interface DomainUnansweredRequest {
   recipients?: string[];
   request_id: number;
 }
+
+/** Go: odea/server/internal/domain.UpdateCheckState */
+export type DomainUpdateCheckState = 'disabled' | 'not_comparable' | 'unavailable' | 'unchecked' | 'up_to_date' | 'update_available';
 
 /** Go: odea/server/internal/domain.UsageReasoningSlice */
 export interface DomainUsageReasoningSlice {
@@ -11748,6 +11791,7 @@ export interface Routes {
   'GET /api/v3/ui/for-you': UiForYouPayloadJSON;
   'GET /api/v3/ui/for-you/history': UiForYouHistoryPayloadJSON;
   'GET /api/v3/ui/forge-aliases': UiForgeAliasesResponse;
+  'GET /api/v3/ui/gateways': ContentManagedGatewayListResponse;
   'GET /api/v3/ui/handoffs': OrchestrationListUIHandoffsResponseJSON;
   'GET /api/v3/ui/handoffs/{handoff_id}/handoff-note': UiHandoffNoteResponse;
   'GET /api/v3/ui/incidents': IncidentsListJSON;

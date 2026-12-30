@@ -62,6 +62,8 @@ function takeRemarkKey({ state, commentCurrentCardSelection, canWrite, block, op
 
 function takeShortcut(ctx: KeysContext, ev: KeyboardEvent): boolean {
   const { state, block, isNatureReading, decide, doLater, go } = ctx;
+  const side = state.oneAtATime ? { ArrowLeft: -1, ArrowRight: 1 }[ev.key] : undefined;
+  if (side) { ev.preventDefault(); go(side); return true; }
   const g = keyStroke(ev.key, blockChoices(choiceHolder(block(state.current))));
   if (!g) return false;
   if (ev.key === ' ' && typedIn(ev, 'button')) return false;
