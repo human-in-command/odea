@@ -66,6 +66,7 @@ var agentNews = []AgentNews{
 	{45, "odea spawn --account on an API-key account now needs --model <id> (odea machines): without it, 409 explicit_account_model_required; Odea no longer picks the model."},
 	{46, "A write may now remind you that a thread's steps are out of date (24 h without an update, or a session delegated from it ended): read them with odea steps <thread> (newer connector) and update what has moved. It never blocks."},
 	{47, "odea projects edit <name> --lasting \"…\" (newer connector): before writing something that must last, read the \"lasting decisions and tasks\" line of odea projects show <name>; when it is missing, fill it in with your human's agreement."},
+	{48, "odea secret <thread> --to <session> (newer connector) entrusts a secret to one session of the thread, not the human; that session takes it with odea secret-use <thread> <secret> --program <path> or --to-file <path> (newer connector). The value never reaches your output."},
 }
 
 func AgentNewsCatalog() []AgentNews {

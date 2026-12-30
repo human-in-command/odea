@@ -45,7 +45,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea hide` | `<thread> <message>` | — | hide a message I wrote: nothing is deleted, it keeps its place and can be unhidden | `masquer` |
 | `odea unhide` | `<thread> <message>` | — | put a message I hid back into reading | `demasquer` |
 | `odea react` | `<thread> <message> <reaction>` | `--remove` | react to a message with an emoji (👍, ✅, 👀…) | `reagir` |
-| `odea secret` | `<thread> + secret` | `--label <label>`, `--ttl <minutes>`, `--file <path>` | entrust an encrypted one-time secret for the human (value from stdin or --file, never on the command line) | — |
+| `odea secret` | `<thread> + secret` | `--label <label>`, `--to <session>`, `--ttl <minutes>`, `--file <path>` | entrust an encrypted one-time secret for the human, or for one session of the thread with --to (value from stdin or --file, never on the command line) | — |
+| `odea secret-use` | `<thread> <secret>` | `--program <program>`, `--arg <item>`, `--to-file <path>` | use a secret entrusted to this session: its value goes to a program on standard input, or into a new file only you can read; it is never printed | — |
 | `odea feedback` | `[+ detail]` | `--category <category>`, `--title <title>`, `--command <command>`, `--thread <id>` | report a bug, friction point, missing feature, or UX issue to Odea maintainers | — |
 
 ## Requests

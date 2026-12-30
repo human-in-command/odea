@@ -97,6 +97,39 @@ func TestSecretEmptyValueRefused(t *testing.T) {
 	}
 }
 
+func TestSecretToSessionEntrustsOneSessionNotTheHuman(t *testing.T) {
+	const secretValue = "to-session-value-55"
+	var gotPath string
+	var sent any
+	ops := testOps(t, func(method, path string, body any) (any, error) {
+		gotPath = path
+		sent = body
+		return pyjson.O("id", int64(81), "thread_id", int64(35), "message_id", int64(902), "recipient_count", int64(1)), nil
+	})
+	val := secretValue
+	out, err := Table["secret"](ops, A{"thread": grammar.Int64(35), "label": grammar.Str("Staging API key"), "to": grammar.Int64(61), "ttl": grammar.Int64(30)}, &val)
+	if err != nil {
+		t.Fatalf("secret --to failed: %v", err)
+	}
+	want := "ok secret #81 entrusted to session 61 · thread 35 · expires in 30 min"
+	if out.Text != want {
+		t.Fatalf("output text = %q, want %q", out.Text, want)
+	}
+	if strings.Contains(out.Text, secretValue) {
+		t.Fatal("output text must never echo the secret value")
+	}
+	if gotPath != "/api/v3/threads/35/secrets" {
+		t.Fatalf("unexpected path: %s", gotPath)
+	}
+	body, ok := sent.(secretSessionRequest)
+	if !ok {
+		t.Fatalf("request body type = %T, want the session request", sent)
+	}
+	if body.ForHuman || body.TTLSeconds != 1800 || body.Value != secretValue || body.Label != "Staging API key" || len(body.RecipientSessionIDs) != 1 || body.RecipientSessionIDs[0] != 61 {
+		t.Fatalf("unexpected request body: %+v", body)
+	}
+}
+
 func TestSecretGrammarAcceptsStdinAndFileOnly(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

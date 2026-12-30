@@ -214,7 +214,7 @@
     {
       "name": "secret",
       "family": "Write",
-      "summary": "entrust an encrypted one-time secret for the human (value from stdin or --file, never on the command line)",
+      "summary": "entrust an encrypted one-time secret for the human, or for one session of the thread with --to (value from stdin or --file, never on the command line)",
       "args": [
         {
           "name": "thread",
@@ -234,6 +234,15 @@
           "help": "short non-sensitive label describing the secret (1..120 characters)",
           "required": true,
           "max": 120
+        },
+        {
+          "name": "to",
+          "flags": [
+            "--to"
+          ],
+          "type": "int",
+          "value": "session",
+          "help": "send it to this session of the thread instead of the human: its number (odea whoami shows it); the session takes it with odea secret-use"
         },
         {
           "name": "ttl",
@@ -261,7 +270,57 @@
       "text": "required",
       "text_name": "secret",
       "writes": true,
-      "example": "odea secret 35 --label \"Staging API key\" --ttl 15 <<'EOF'\nyour-secret-value\nEOF"
+      "example": "odea secret 35 --label \"Staging API key\" --ttl 15 <<'EOF'\nyour-secret-value\nEOF\nodea secret 35 --to 61 --label \"Staging API key\" <<'EOF'\nyour-secret-value\nEOF"
+    },
+    {
+      "name": "secret-use",
+      "family": "Write",
+      "summary": "use a secret entrusted to this session: its value goes to a program on standard input, or into a new file only you can read; it is never printed",
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        },
+        {
+          "name": "secret",
+          "type": "int",
+          "help": "secret number, as the thread's waiting notice gives it"
+        }
+      ],
+      "opts": [
+        {
+          "name": "program",
+          "flags": [
+            "--program"
+          ],
+          "type": "string",
+          "value": "program",
+          "help": "start this program directly, without a shell, with the secret on its standard input; its output comes back with the secret hidden, and its exit code is the command's exit code"
+        },
+        {
+          "name": "arg",
+          "flags": [
+            "--arg"
+          ],
+          "type": "string",
+          "value": "item",
+          "help": "an argument of --program (repeatable); never the secret itself",
+          "multiple": true
+        },
+        {
+          "name": "to_file",
+          "flags": [
+            "--to-file"
+          ],
+          "type": "string",
+          "value": "path",
+          "help": "write the secret to this new file, readable by you only; refused when the file already exists"
+        }
+      ],
+      "writes": true,
+      "example": "odea secret-use 35 7 --program ./check-key → ok #7 used by ./check-key · exit code 0 · consumed: a one-time secret, it cannot be read again\nodea secret-use 35 7 --to-file .env.staging → ok secret #7 written to .env.staging (readable by you only) · consumed, one-time"
     },
     {
       "name": "feedback",

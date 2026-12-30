@@ -14,7 +14,20 @@ type secretCreateRequest struct {
 	TTLMinutes int64  `json:"ttl_minutes"`
 }
 
-// secret entrusts an encrypted one-time secret for the human participant of a thread.
+type secretSessionRequest struct {
+	Label               string  `json:"label"`
+	Value               string  `json:"value"`
+	ForHuman            bool    `json:"for_human"`
+	RecipientSessionIDs []int64 `json:"recipient_session_ids"`
+	TTLSeconds          int64   `json:"ttl_seconds"`
+}
+
+type entrustedSecretResponse struct {
+	ID int64 `json:"id"`
+}
+
+// secret entrusts an encrypted one-time secret for the human participant of a thread,
+// or for one session of the thread with --to.
 // The secret value is read strictly from standard input or --file and is never echoed.
 func (g *Operations) secret(a A, text *string) (Output, error) {
 	val := ""
@@ -30,6 +43,9 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 	ttlMinutes := int64(15)
 	if n, ok := a.Int64("ttl"); ok {
 		ttlMinutes = n
+	}
+	if session, ok := a.Int64("to"); ok {
+		return g.secretToSession(a, val, session, ttlMinutes)
 	}
 	body := secretCreateRequest{
 		Label:      a.String("label"),
@@ -50,5 +66,21 @@ func (g *Operations) secret(a A, text *string) (Output, error) {
 		ttl = strconv.Itoa(res.TTLMinutes)
 	}
 	line := fmt.Sprintf("ok secret #%d %q entrusted for human · thread %s · expires in %s min", res.ID, label, a.String("thread"), ttl)
+	return Output{Text: line, Raw: raw}, nil
+}
+
+func (g *Operations) secretToSession(args A, value string, session, ttlMinutes int64) (Output, error) {
+	body := secretSessionRequest{
+		Label:               args.String("label"),
+		Value:               value,
+		ForHuman:            false,
+		RecipientSessionIDs: []int64{session},
+		TTLSeconds:          ttlMinutes * 60,
+	}
+	res, raw, err := answered[entrustedSecretResponse](g, "POST", "/api/v3/threads/"+args.String("thread")+"/secrets", body)
+	if err != nil {
+		return Output{}, err
+	}
+	line := fmt.Sprintf("ok secret #%d entrusted to session %d · thread %s · expires in %d min", res.ID, session, args.String("thread"), ttlMinutes)
 	return Output{Text: line, Raw: raw}, nil
 }
