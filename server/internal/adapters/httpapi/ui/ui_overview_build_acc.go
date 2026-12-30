@@ -8,63 +8,17 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
 )
 
 func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, windowStart, recentCutoff time.Time, reqCache *overviewReadCache) (humansOut []overviewHuman) {
 	// Load humans.
 	if h.deps.UI != nil {
-		rows, err := h.deps.UI.ListOverviewHumans(ctx, actor.UserID)
+		rows, err := h.deps.UI.ListOverviewHumans(ctx, actor.UserID, windowStart, recentCutoff)
 		reqCache.fail(err)
 		if err == nil {
-			hList := make([]overviewHumRow, 0, len(rows))
-			hIDs := make([]int64, 0, len(rows))
 			for _, row := range rows {
-				hList = append(hList, overviewHumRow{
-					aid:      row.AgentID,
-					handle:   row.Handle,
-					name:     row.Name,
-					mach:     row.Machine,
-					repo:     row.Repo,
-					lastSeen: row.LastSeen,
-				})
-				hIDs = append(hIDs, row.AgentID)
-			}
-
-			humCountsByID := make(map[int64][]humanThreadCount, len(hIDs))
-			if len(hIDs) > 0 {
-				mRows, mErr := h.deps.UI.ListOverviewHumanThreadCounts(ctx, hIDs, windowStart, recentCutoff)
-				reqCache.fail(mErr)
-				for _, row := range mRows {
-					humCountsByID[row.AgentID] = append(humCountsByID[row.AgentID], humanThreadCount{
-						threadID: row.ThreadID,
-						count:    row.Count,
-						recent:   row.Recent,
-					})
-				}
-			}
-			// The threads each human still takes part in, to flag `member` on their lines.
-			humanMembers := h.loadWriterMembers(ctx, hIDs, humCountsByID)
-
-			for _, hr := range hList {
-				hMsgs := 0
-				hRecent := 0
-				for _, hc := range humCountsByID[hr.aid] {
-					hMsgs += hc.count
-					hRecent += hc.recent
-				}
-				hThreads := humanThreadEntries(hr.aid, humCountsByID[hr.aid], humanMembers)
-				humansOut = append(humansOut, overviewHuman{
-					AgentID:    hr.aid,
-					Handle:     hr.handle,
-					Name:       hr.name,
-					Machine:    hr.mach,
-					Repo:       hr.repo,
-					AgentType:  "human",
-					LastSeenAt: hr.lastSeen.UTC().Format(time.RFC3339Nano),
-					Messages:   hMsgs,
-					Recent:     hRecent,
-					Threads:    hThreads,
-				})
+				humansOut = append(humansOut, overviewHumanLine(row))
 			}
 		}
 	}
@@ -75,11 +29,11 @@ func (h *Handler) loadOverviewHumans(ctx context.Context, actor domain.Actor, wi
 func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Actor, now, windowStart, recentCutoff time.Time, availData overviewSharingData, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, sessionsOut []OverviewSession, threadsOut []overviewThread, unread *uiapp.UnreadParts, reqCache *overviewReadCache) (guestsOut []overviewGuest, sharingSummary overviewSharing, orgsOut []overviewOrg, teamsOut []overviewTeam) {
 	// Load active guests.
 	if h.deps.UI != nil {
-		rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID)
+		rows, err := h.deps.UI.ListOverviewActiveGuests(ctx, actor.UserID, windowStart, recentCutoff)
 		reqCache.fail(err)
 		if err == nil {
 			for _, row := range rows {
-				guestsOut = append(guestsOut, overviewGuest{
+				guest := overviewGuest{
 					AgentID:     row.AgentID,
 					Handle:      row.Handle,
 					Name:        row.Name,
@@ -95,16 +49,42 @@ func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Ac
 					ThreadID:    row.ThreadID,
 					Active:      true,
 					Presence:    httpx.BuildGatewayPresence(row.GatewayLastSeenAt, row.PreviousCallAt, row.ReadUpTo, now),
-				})
+				}
+				setGuestVolume(&guest, row.Messages, row.Recent)
+				guestsOut = append(guestsOut, guest)
 			}
 		}
 	}
 
-	h.addGuestVolumes(ctx, guestsOut, windowStart, recentCutoff)
-
 	sharingSummary, orgsOut, teamsOut = h.loadOverviewSharingSummary(ctx, actor.UserID, availData, sharedThreadsByTeam, reqCache)
 	h.addOverviewContexts(ctx, actor.UserID, sessionsOut, threadsOut, unread)
 	return guestsOut, sharingSummary, orgsOut, teamsOut
+}
+
+func overviewHumanLine(row uiports.UIOverviewHumanRow) overviewHuman {
+	messages, recent := 0, 0
+	counts := make([]humanThreadCount, 0, len(row.Threads))
+	members := make(map[humanPair]struct{}, len(row.Threads))
+	for _, thread := range row.Threads {
+		messages += thread.Count
+		recent += thread.Recent
+		counts = append(counts, humanThreadCount{threadID: thread.ThreadID, count: thread.Count, recent: thread.Recent})
+		if thread.Member {
+			members[humanPair{row.AgentID, thread.ThreadID}] = struct{}{}
+		}
+	}
+	return overviewHuman{
+		AgentID:    row.AgentID,
+		Handle:     row.Handle,
+		Name:       row.Name,
+		Machine:    row.Machine,
+		Repo:       row.Repo,
+		AgentType:  "human",
+		LastSeenAt: row.LastSeen.UTC().Format(time.RFC3339Nano),
+		Messages:   messages,
+		Recent:     recent,
+		Threads:    humanThreadEntries(row.AgentID, counts, members),
+	}
 }
 
 // overviewThreadAcc accumulates one thread's window statistics while scanning its messages.

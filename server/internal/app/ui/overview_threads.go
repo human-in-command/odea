@@ -58,18 +58,11 @@ func (s *Service) ListOverviewUserTeams(ctx context.Context, userID int64) ([]ui
 	return s.stores.OverviewSharing.ListOverviewUserTeams(ctx, userID)
 }
 
-func (s *Service) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
+func (s *Service) LoadOverviewTeamRoster(ctx context.Context, teamIDs, orgIDs []int64) (uiports.UIOverviewTeamRoster, error) {
 	if len(teamIDs) == 0 {
-		return nil, nil
+		return uiports.UIOverviewTeamRoster{}, nil
 	}
-	return s.stores.OverviewSharing.ListOverviewTeamMembers(ctx, teamIDs)
-}
-
-func (s *Service) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]uiports.UIOverviewOrgCountRow, error) {
-	if len(orgIDs) == 0 {
-		return nil, nil
-	}
-	return s.stores.OverviewSharing.ListOverviewOrgCounts(ctx, orgIDs)
+	return s.stores.OverviewSharing.LoadOverviewTeamRoster(ctx, teamIDs, orgIDs)
 }
 
 func (s *Service) ListSessionThreadLinks(ctx context.Context, sessionIDs []int64) ([]uiports.UISessionThreadLink, error) {

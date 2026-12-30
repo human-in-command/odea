@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"reflect"
 	"testing"
 )
@@ -67,15 +66,5 @@ func TestHumanThreadEntriesWithoutMembersCarryNoFlag(t *testing.T) {
 	want := []overviewHumanThread{{ThreadID: 11, Messages: 2}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("humans[].threads = %v, want %v (no member flag)", got, want)
-	}
-}
-
-func TestLoadHumanMembersUnknownWithoutDatabaseOrAgents(t *testing.T) {
-	h := &Handler{}
-	if got := h.loadHumanMembers(context.Background(), []int64{7}); got != nil {
-		t.Errorf("without a database: %v, want nil (unknown)", got)
-	}
-	if got := h.loadHumanMembers(context.Background(), nil); got != nil {
-		t.Errorf("without agents: %v, want nil (unknown)", got)
 	}
 }

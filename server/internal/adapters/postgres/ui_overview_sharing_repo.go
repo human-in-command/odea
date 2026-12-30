@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -88,68 +89,78 @@ func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]uip
 	return out, nil
 }
 
-// ListOverviewTeamMembers returns members and machine availability for teamIDs.
-func (r *UIRepo) ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
-	if len(teamIDs) == 0 {
-		return nil, nil
-	}
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT tmem.team_id, u.id, COALESCE(NULLIF(u.display_name, ''), u.login),
-		       EXISTS (
-		         SELECT 1
-		         FROM machines m
-		         WHERE m.owner_user_id = u.id
-		           AND m.kind = 'machine'
-		           AND m.is_operator = FALSE
-		           AND m.is_interface = FALSE
-		           AND m.retired_at IS NULL
-		       ) AS has_machine
+const loadOverviewTeamRosterSQL = `
+SELECT
+	COALESCE((
+		SELECT json_agg(json_build_object(
+			'team_id', tmem.team_id,
+			'user_id', u.id,
+			'display_name', COALESCE(NULLIF(u.display_name, ''), u.login),
+			'has_machine', EXISTS (
+				SELECT 1
+				FROM machines m
+				WHERE m.owner_user_id = u.id
+				  AND m.kind = 'machine'
+				  AND m.is_operator = FALSE
+				  AND m.is_interface = FALSE
+				  AND m.retired_at IS NULL
+			)
+		) ORDER BY tmem.team_id ASC, COALESCE(NULLIF(u.display_name, ''), u.login) ASC, u.id ASC)
 		FROM team_members tmem
 		JOIN users u ON u.id = tmem.user_id
 		WHERE tmem.team_id = ANY($1::bigint[])
-		ORDER BY tmem.team_id ASC, COALESCE(NULLIF(u.display_name, ''), u.login) ASC, u.id ASC
-	`, teamIDs)
-	if err != nil {
-		return nil, fmt.Errorf("list overview team members: %w", err)
-	}
-	defer rows.Close()
+	), '[]'::json),
+	COALESCE((
+		SELECT json_agg(json_build_object(
+			'id', org.id,
+			'name', org.name,
+			'member_count', (SELECT COUNT(*) FROM memberships mb WHERE mb.organization_id = org.id AND mb.role <> 'guest'),
+			'team_count', (SELECT COUNT(*) FROM teams t WHERE t.organization_id = org.id)
+		) ORDER BY org.id ASC)
+		FROM organizations org
+		WHERE org.id = ANY($2::bigint[])
+	), '[]'::json)
+`
 
-	var out []uiports.UIOverviewTeamMemberRow
-	for rows.Next() {
-		var row uiports.UIOverviewTeamMemberRow
-		if rows.Scan(&row.TeamID, &row.UserID, &row.DisplayName, &row.HasMachine) == nil {
-			out = append(out, row)
-		}
-	}
-	return out, nil
+type overviewTeamMemberJSONRow struct {
+	TeamID      int64  `json:"team_id"`
+	UserID      int64  `json:"user_id"`
+	DisplayName string `json:"display_name"`
+	HasMachine  bool   `json:"has_machine"`
 }
 
-// ListOverviewOrgCounts returns member and team counts for orgIDs.
-func (r *UIRepo) ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]uiports.UIOverviewOrgCountRow, error) {
-	if len(orgIDs) == 0 {
-		return nil, nil
-	}
-	rows, err := r.q(ctx).Query(ctx, `
-			SELECT org.id, org.name,
-			       (SELECT COUNT(*) FROM memberships mb WHERE mb.organization_id = org.id AND mb.role <> 'guest') AS member_count,
-			       (SELECT COUNT(*) FROM teams t WHERE t.organization_id = org.id) AS team_count
-			FROM organizations org
-			WHERE org.id = ANY($1::bigint[])
-			ORDER BY org.id ASC
-		`, orgIDs)
-	if err != nil {
-		return nil, fmt.Errorf("list overview org counts: %w", err)
-	}
-	defer rows.Close()
+type overviewOrgCountJSONRow struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	MemberCount int    `json:"member_count"`
+	TeamCount   int    `json:"team_count"`
+}
 
-	var out []uiports.UIOverviewOrgCountRow
-	for rows.Next() {
-		var row uiports.UIOverviewOrgCountRow
-		if rows.Scan(&row.ID, &row.Name, &row.MemberCount, &row.TeamCount) == nil {
-			out = append(out, row)
-		}
+// LoadOverviewTeamRoster returns the members of teamIDs and the counts of orgIDs in one read.
+func (r *UIRepo) LoadOverviewTeamRoster(ctx context.Context, teamIDs, orgIDs []int64) (uiports.UIOverviewTeamRoster, error) {
+	var roster uiports.UIOverviewTeamRoster
+	if len(teamIDs) == 0 {
+		return roster, nil
 	}
-	return out, nil
+	var membersJSON, orgsJSON []byte
+	if err := r.q(ctx).QueryRow(ctx, loadOverviewTeamRosterSQL, teamIDs, orgIDs).Scan(&membersJSON, &orgsJSON); err != nil {
+		return roster, fmt.Errorf("load overview team roster: %w", err)
+	}
+	var members []overviewTeamMemberJSONRow
+	if err := json.Unmarshal(membersJSON, &members); err != nil {
+		return roster, fmt.Errorf("decode overview team members: %w", err)
+	}
+	var orgs []overviewOrgCountJSONRow
+	if err := json.Unmarshal(orgsJSON, &orgs); err != nil {
+		return roster, fmt.Errorf("decode overview organization counts: %w", err)
+	}
+	for _, member := range members {
+		roster.Members = append(roster.Members, uiports.UIOverviewTeamMemberRow(member))
+	}
+	for _, org := range orgs {
+		roster.Orgs = append(roster.Orgs, uiports.UIOverviewOrgCountRow(org))
+	}
+	return roster, nil
 }
 
 // ListSessionThreadLinks returns distinct (session_id, thread_id) participation pairs for sessionIDs.

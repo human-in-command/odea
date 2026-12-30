@@ -1,7 +1,5 @@
 package ui
 
-import "context"
-
 // The human lines of the Network view (GET /api/v3/ui/overview). The payload tells a
 // human ↔ thread line twice: `threads[].humans[]` (who wrote in a thread) and
 // `humans[].threads[]` (where a human wrote). Both carry `member`, as `threads[].sessions[]`
@@ -63,28 +61,4 @@ func humanThreadEntries(agentID int64, counts []humanThreadCount, members map[hu
 		out = append(out, entry)
 	}
 	return out
-}
-
-// loadHumanMembers returns the current participations of the human agents `agentIDs`, as
-// (agent, thread) pairs. Nil when unknown (a failed read): see `humanThreadEntries`.
-func (h *Handler) loadHumanMembers(ctx context.Context, agentIDs []int64) map[humanPair]struct{} {
-	if h.deps.UI == nil || len(agentIDs) == 0 {
-		return nil
-	}
-	rows, err := h.deps.UI.ListHumanThreadParticipations(ctx, agentIDs)
-	if err != nil {
-		return nil
-	}
-	members := make(map[humanPair]struct{}, len(rows))
-	for _, row := range rows {
-		members[humanPair{agent: row.AgentID, thread: row.ThreadID}] = struct{}{}
-	}
-	return members
-}
-
-func (h *Handler) loadWriterMembers(ctx context.Context, agentIDs []int64, written map[int64][]humanThreadCount) map[humanPair]struct{} {
-	if len(written) == 0 {
-		return nil
-	}
-	return h.loadHumanMembers(ctx, agentIDs)
 }

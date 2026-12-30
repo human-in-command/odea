@@ -104,14 +104,15 @@ type UIOverviewHumanRow struct {
 	Machine  string
 	Repo     string
 	LastSeen time.Time
+	Threads  []UIOverviewHumanThreadRow
 }
 
-// UIOverviewAgentThreadCountRow holds non-system message and recent counts for an agent and thread.
-type UIOverviewAgentThreadCountRow struct {
-	AgentID  int64
+// UIOverviewHumanThreadRow holds the window counts of one thread a human agent wrote in.
+type UIOverviewHumanThreadRow struct {
 	ThreadID int64
 	Count    int
 	Recent   int
+	Member   bool
 }
 
 // UIOverviewGuestRow holds an active guest gateway row visible to the viewer.
@@ -126,12 +127,8 @@ type UIOverviewGuestRow struct {
 	GatewayLastSeenAt *time.Time
 	PreviousCallAt    *time.Time
 	ReadUpTo          int64
-}
-
-// UIHumanThreadParticipation pairs a human agent ID with a thread ID they participate in.
-type UIHumanThreadParticipation struct {
-	AgentID  int64
-	ThreadID int64
+	Messages          int
+	Recent            int
 }
 
 // UIOverviewSessionsRepository reads overview window, color slots, and session projections.
@@ -202,9 +199,6 @@ type UIOverviewWorkRepository interface {
 
 // UIOverviewActorsRepository reads overview human and guest actor projections.
 type UIOverviewActorsRepository interface {
-	ListOverviewHumans(ctx context.Context, userID int64) ([]UIOverviewHumanRow, error)
-	ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []int64, windowStart, recentCutoff time.Time) ([]UIOverviewAgentThreadCountRow, error)
-	ListOverviewActiveGuests(ctx context.Context, userID int64) ([]UIOverviewGuestRow, error)
-	ListHumanThreadParticipations(ctx context.Context, agentIDs []int64) ([]UIHumanThreadParticipation, error)
-	ListOverviewGuestVolumes(ctx context.Context, agentIDs, threadIDs []int64, windowStart, recentCutoff time.Time) ([]UIOverviewAgentThreadCountRow, error)
+	ListOverviewHumans(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]UIOverviewHumanRow, error)
+	ListOverviewActiveGuests(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]UIOverviewGuestRow, error)
 }

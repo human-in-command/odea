@@ -83,30 +83,15 @@ func (r *ovTestWorkRepo) LoadOverviewSessionsBundle(context.Context, uiports.UIO
 
 type ovTestActorsRepo struct {
 	uiports.UIOverviewActorsRepository
-	guests       []uiports.UIOverviewGuestRow
-	guestVolumes []uiports.UIOverviewAgentThreadCountRow
-	guestCalls   int
+	guests []uiports.UIOverviewGuestRow
 }
 
-func (r *ovTestActorsRepo) ListOverviewHumans(context.Context, int64) ([]uiports.UIOverviewHumanRow, error) {
+func (r *ovTestActorsRepo) ListOverviewHumans(context.Context, int64, time.Time, time.Time) ([]uiports.UIOverviewHumanRow, error) {
 	return nil, nil
 }
 
-func (r *ovTestActorsRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	return nil, nil
-}
-
-func (r *ovTestActorsRepo) ListOverviewActiveGuests(context.Context, int64) ([]uiports.UIOverviewGuestRow, error) {
+func (r *ovTestActorsRepo) ListOverviewActiveGuests(context.Context, int64, time.Time, time.Time) ([]uiports.UIOverviewGuestRow, error) {
 	return r.guests, nil
-}
-
-func (r *ovTestActorsRepo) ListHumanThreadParticipations(context.Context, []int64) ([]uiports.UIHumanThreadParticipation, error) {
-	return nil, nil
-}
-
-func (r *ovTestActorsRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	r.guestCalls++
-	return r.guestVolumes, nil
 }
 
 type ovTestThreadsRepo struct {
@@ -152,12 +137,8 @@ func (r *ovTestSharingRepo) ListOverviewUserTeams(context.Context, int64) ([]uip
 	return r.userTeams, nil
 }
 
-func (r *ovTestSharingRepo) ListOverviewTeamMembers(context.Context, []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
-	return r.teamMembers, nil
-}
-
-func (r *ovTestSharingRepo) ListOverviewOrgCounts(context.Context, []int64) ([]uiports.UIOverviewOrgCountRow, error) {
-	return r.orgCounts, nil
+func (r *ovTestSharingRepo) LoadOverviewTeamRoster(context.Context, []int64, []int64) (uiports.UIOverviewTeamRoster, error) {
+	return uiports.UIOverviewTeamRoster{Members: r.teamMembers, Orgs: r.orgCounts}, nil
 }
 
 type ovTestTeamContexts struct {
@@ -343,14 +324,7 @@ func TestOverviewReadCacheGuestsAndContexts(t *testing.T) {
 	views := &ovTestViews{
 		spacesBySession: map[int64]domain.SpaceSet{1: {Keys: []string{"work"}}},
 	}
-	actorsRepo := &ovTestActorsRepo{
-		guests: []uiports.UIOverviewGuestRow{
-			{AgentID: 50, Handle: "g1@box", Name: "g1", Machine: "box", DisplayName: "g1", ThreadID: 100, AgentLastSeenAt: now},
-			{AgentID: 51, Handle: "g2@box", Name: "g2", Machine: "box", DisplayName: "g2", ThreadID: 101, AgentLastSeenAt: now},
-		},
-		guestVolumes: []uiports.UIOverviewAgentThreadCountRow{{AgentID: 50, ThreadID: 100, Count: 4, Recent: 2}},
-	}
-	svc := uiapp.NewService(uiapp.Stores{OverviewActors: actorsRepo}, clk, "test")
+	svc := uiapp.NewService(uiapp.Stores{}, clk, "test")
 	h := NewHandler(Deps{
 		Clock: clk,
 		UI:    svc,
@@ -398,9 +372,10 @@ func TestOverviewReadCacheGuestsAndContexts(t *testing.T) {
 		{AgentID: 50, ThreadID: 100},
 		{AgentID: 51, ThreadID: 101},
 	}
-	h.addGuestVolumes(context.Background(), guests, now.Add(-time.Hour), now.Add(-10*time.Minute))
-	if actorsRepo.guestCalls != 1 || guests[0].Messages != 4 || guests[0].Recent != 2 || len(guests[0].Threads) != 1 || guests[1].Messages != 0 {
-		t.Fatalf("unexpected guest volumes: calls=%d guests=%+v", actorsRepo.guestCalls, guests)
+	setGuestVolume(&guests[0], 4, 2)
+	setGuestVolume(&guests[1], 0, 0)
+	if guests[0].Messages != 4 || guests[0].Recent != 2 || len(guests[0].Threads) != 1 || guests[1].Messages != 0 {
+		t.Fatalf("unexpected guest volumes: guests=%+v", guests)
 	}
 }
 
@@ -486,8 +461,7 @@ func TestOverviewBuildAssemblyJSONParity(t *testing.T) {
 		orgCounts:   []uiports.UIOverviewOrgCountRow{{ID: 1, Name: "Acme", MemberCount: 1, TeamCount: 1}},
 	}
 	actorsRepo := &ovTestActorsRepo{
-		guests:       []uiports.UIOverviewGuestRow{{AgentID: 50, Handle: "g@box", Name: "g", Machine: "box", DisplayName: "g", ThreadID: 100, AgentLastSeenAt: now}},
-		guestVolumes: []uiports.UIOverviewAgentThreadCountRow{{AgentID: 50, ThreadID: 100, Count: 2, Recent: 1}},
+		guests: []uiports.UIOverviewGuestRow{{AgentID: 50, Handle: "g@box", Name: "g", Machine: "box", DisplayName: "g", ThreadID: 100, AgentLastSeenAt: now, Messages: 2, Recent: 1}},
 	}
 	views := &ovTestViews{spacesBySession: map[int64]domain.SpaceSet{1: {Keys: []string{"work"}}, 2: {Keys: []string{"work"}}, 3: {Keys: []string{"personal"}}}}
 	teamCtx := &ovTestTeamContexts{tags: map[int64][]string{teamID: {"work"}}}

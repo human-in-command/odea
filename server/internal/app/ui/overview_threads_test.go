@@ -59,11 +59,8 @@ func (s *stubUIOverviewThreadsRepo) ListOverviewAvailabilities(context.Context, 
 func (s *stubUIOverviewThreadsRepo) ListOverviewUserTeams(context.Context, int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	return s.userTeams, nil
 }
-func (s *stubUIOverviewThreadsRepo) ListOverviewTeamMembers(context.Context, []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
-	return s.teamMembers, nil
-}
-func (s *stubUIOverviewThreadsRepo) ListOverviewOrgCounts(context.Context, []int64) ([]uiports.UIOverviewOrgCountRow, error) {
-	return s.orgCounts, nil
+func (s *stubUIOverviewThreadsRepo) LoadOverviewTeamRoster(context.Context, []int64, []int64) (uiports.UIOverviewTeamRoster, error) {
+	return uiports.UIOverviewTeamRoster{Members: s.teamMembers, Orgs: s.orgCounts}, nil
 }
 func (s *stubUIOverviewThreadsRepo) ListSessionThreadLinks(context.Context, []int64) ([]uiports.UISessionThreadLink, error) {
 	return s.threadLinks, nil
@@ -109,11 +106,8 @@ func TestUIOverviewThreadsAndSharingService(t *testing.T) {
 	if got, err := svc.ListOverviewUserTeams(context.Background(), 1); err != nil || len(got) != 1 {
 		t.Fatalf("userTeams = (%+v, %v)", got, err)
 	}
-	if got, err := svc.ListOverviewTeamMembers(context.Background(), []int64{5}); err != nil || len(got) != 1 {
-		t.Fatalf("teamMembers = (%+v, %v)", got, err)
-	}
-	if got, err := svc.ListOverviewOrgCounts(context.Background(), []int64{3}); err != nil || len(got) != 1 {
-		t.Fatalf("orgCounts = (%+v, %v)", got, err)
+	if got, err := svc.LoadOverviewTeamRoster(context.Background(), []int64{5}, []int64{3}); err != nil || len(got.Members) != 1 || len(got.Orgs) != 1 {
+		t.Fatalf("roster = (%+v, %v)", got, err)
 	}
 	if got, err := svc.ListSessionThreadLinks(context.Background(), []int64{10}); err != nil || len(got) != 1 {
 		t.Fatalf("threadLinks = (%+v, %v)", got, err)

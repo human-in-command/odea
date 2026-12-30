@@ -111,15 +111,6 @@ type overviewExtAuthor struct {
 	messages         int
 }
 
-type overviewHumRow struct {
-	aid      int64
-	handle   string
-	name     string
-	mach     string
-	repo     string
-	lastSeen time.Time
-}
-
 // overviewReadCache memoizes per-request team context tags and user presences,
 // and keeps the first failed read that must fail the overview.
 type overviewReadCache struct {

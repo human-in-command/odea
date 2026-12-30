@@ -41,36 +41,14 @@ func (s *Service) ListOverviewSessionThreadCounts(ctx context.Context, userID in
 	return s.stores.OverviewSessions.ListOverviewSessionThreadCounts(ctx, userID, sessionIDs, windowStart, recentCutoff, allTime)
 }
 
-// ListOverviewHumans returns human agents owned by userID.
-func (s *Service) ListOverviewHumans(ctx context.Context, userID int64) ([]uiports.UIOverviewHumanRow, error) {
-	return s.stores.OverviewActors.ListOverviewHumans(ctx, userID)
+// ListOverviewHumans returns human agents owned by userID with their threads of the window.
+func (s *Service) ListOverviewHumans(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewHumanRow, error) {
+	return s.stores.OverviewActors.ListOverviewHumans(ctx, userID, windowStart, recentCutoff)
 }
 
-// ListOverviewHumanThreadCounts returns per-thread message counts for human agents in the window.
-func (s *Service) ListOverviewHumanThreadCounts(ctx context.Context, agentIDs []int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	if len(agentIDs) == 0 {
-		return nil, nil
-	}
-	return s.stores.OverviewActors.ListOverviewHumanThreadCounts(ctx, agentIDs, windowStart, recentCutoff)
-}
-
-func (s *Service) ListOverviewActiveGuests(ctx context.Context, userID int64) ([]uiports.UIOverviewGuestRow, error) {
-	return s.stores.OverviewActors.ListOverviewActiveGuests(ctx, userID)
-}
-
-// ListHumanThreadParticipations returns current thread_participants pairs for human agentIDs.
-func (s *Service) ListHumanThreadParticipations(ctx context.Context, agentIDs []int64) ([]uiports.UIHumanThreadParticipation, error) {
-	if len(agentIDs) == 0 {
-		return nil, nil
-	}
-	return s.stores.OverviewActors.ListHumanThreadParticipations(ctx, agentIDs)
-}
-
-func (s *Service) ListOverviewGuestVolumes(ctx context.Context, agentIDs, threadIDs []int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	if len(agentIDs) == 0 || len(agentIDs) != len(threadIDs) {
-		return nil, nil
-	}
-	return s.stores.OverviewActors.ListOverviewGuestVolumes(ctx, agentIDs, threadIDs, windowStart, recentCutoff)
+// ListOverviewActiveGuests returns active guests with their message volumes of the window.
+func (s *Service) ListOverviewActiveGuests(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]uiports.UIOverviewGuestRow, error) {
+	return s.stores.OverviewActors.ListOverviewActiveGuests(ctx, userID, windowStart, recentCutoff)
 }
 
 func (s *Service) ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]uiports.UIOverviewSessionWorkBucket, error) {

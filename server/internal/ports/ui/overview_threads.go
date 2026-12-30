@@ -118,6 +118,12 @@ type UIOverviewOrgCountRow struct {
 	TeamCount   int
 }
 
+// UIOverviewTeamRoster holds the members of the shared teams and the counts of their organizations.
+type UIOverviewTeamRoster struct {
+	Members []UIOverviewTeamMemberRow
+	Orgs    []UIOverviewOrgCountRow
+}
+
 // UISessionThreadLink pairs a session ID with a thread ID it participates in.
 type UISessionThreadLink struct {
 	SessionID int64
@@ -182,7 +188,6 @@ type UIOverviewThreadMembersRepository interface {
 type UIOverviewSharingRepository interface {
 	ListOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) ([]UIOverviewAvailabilityRow, error)
 	ListOverviewUserTeams(ctx context.Context, userID int64) ([]UIOverviewUserTeamRow, error)
-	ListOverviewTeamMembers(ctx context.Context, teamIDs []int64) ([]UIOverviewTeamMemberRow, error)
-	ListOverviewOrgCounts(ctx context.Context, orgIDs []int64) ([]UIOverviewOrgCountRow, error)
+	LoadOverviewTeamRoster(ctx context.Context, teamIDs, orgIDs []int64) (UIOverviewTeamRoster, error)
 	ListSessionThreadLinks(ctx context.Context, sessionIDs []int64) ([]UISessionThreadLink, error)
 }

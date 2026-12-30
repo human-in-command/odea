@@ -66,29 +66,17 @@ func (r *recordedOverviewRepo) LoadOverviewSessionsBundle(context.Context, uipor
 	}, nil
 }
 
-func (r *recordedOverviewRepo) ListOverviewHumans(context.Context, int64) ([]uiports.UIOverviewHumanRow, error) {
+func (r *recordedOverviewRepo) ListOverviewHumans(context.Context, int64, time.Time, time.Time) ([]uiports.UIOverviewHumanRow, error) {
 	r.recorder.read("humans")
-	return []uiports.UIOverviewHumanRow{{AgentID: 3, Handle: "h", LastSeen: r.now}}, nil
+	return []uiports.UIOverviewHumanRow{{
+		AgentID: 3, Handle: "h", LastSeen: r.now,
+		Threads: []uiports.UIOverviewHumanThreadRow{{ThreadID: 100, Count: 1}},
+	}}, nil
 }
 
-func (r *recordedOverviewRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	r.recorder.read("human thread counts")
-	return []uiports.UIOverviewAgentThreadCountRow{{AgentID: 3, ThreadID: 100, Count: 1}}, nil
-}
-
-func (r *recordedOverviewRepo) ListHumanThreadParticipations(context.Context, []int64) ([]uiports.UIHumanThreadParticipation, error) {
-	r.recorder.read("human participations")
-	return nil, nil
-}
-
-func (r *recordedOverviewRepo) ListOverviewActiveGuests(context.Context, int64) ([]uiports.UIOverviewGuestRow, error) {
+func (r *recordedOverviewRepo) ListOverviewActiveGuests(context.Context, int64, time.Time, time.Time) ([]uiports.UIOverviewGuestRow, error) {
 	r.recorder.read("guests")
 	return []uiports.UIOverviewGuestRow{{AgentID: 50, ThreadID: 100, AgentLastSeenAt: r.now}}, nil
-}
-
-func (r *recordedOverviewRepo) ListOverviewGuestVolumes(context.Context, []int64, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	r.recorder.read("guest volumes")
-	return nil, nil
 }
 
 func (r *recordedOverviewRepo) ListOverviewThreads(context.Context, int64, time.Time, bool) ([]uiports.UIOverviewThreadRow, error) {
@@ -127,14 +115,9 @@ func (r *recordedOverviewRepo) ListOverviewUserTeams(context.Context, int64) ([]
 	return []uiports.UIOverviewUserTeamRow{{ID: 30, OrgID: 1, TeamContextTags: []string{"member-tag"}}}, nil
 }
 
-func (r *recordedOverviewRepo) ListOverviewTeamMembers(context.Context, []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
-	r.recorder.read("team members")
-	return []uiports.UIOverviewTeamMemberRow{{TeamID: 30, UserID: 8}}, nil
-}
-
-func (r *recordedOverviewRepo) ListOverviewOrgCounts(context.Context, []int64) ([]uiports.UIOverviewOrgCountRow, error) {
-	r.recorder.read("organization counts")
-	return nil, nil
+func (r *recordedOverviewRepo) LoadOverviewTeamRoster(context.Context, []int64, []int64) (uiports.UIOverviewTeamRoster, error) {
+	r.recorder.read("team roster")
+	return uiports.UIOverviewTeamRoster{Members: []uiports.UIOverviewTeamMemberRow{{TeamID: 30, UserID: 8}}}, nil
 }
 
 func (r *recordedOverviewRepo) TeamContextTagsByIDs(context.Context, []int64) (map[int64][]string, error) {
@@ -223,9 +206,8 @@ func TestOverviewRepositoryReadsStayUnderTheirCeiling(t *testing.T) {
 	}
 	recorder.assertCeiling(t, []string{
 		"availabilities", "window series", "repo colors", "sessions bundle", "threads", "thread meta",
-		"thread messages", "thread last3", "humans", "human thread counts", "human participations",
-		"guests", "guest volumes", "user teams", "team members", "persisted user activity",
-		"last human messages", "organization counts", "thread context inputs", "session shades",
+		"thread messages", "thread last3", "humans", "guests", "user teams", "team roster",
+		"persisted user activity", "last human messages", "thread context inputs", "session shades",
 		"project index (request cache)", "project index (request cache)", "session extras (request cache)",
 	})
 }
@@ -238,7 +220,6 @@ type recordedQuotasRepo struct {
 
 func (r *recordedQuotasRepo) ListUIQuotaAccounts(context.Context, int64) ([]uiports.UIQuotaAccountRow, error) {
 	r.recorder.read("accounts")
-	r.recorder.read("allowances")
 	return []uiports.UIQuotaAccountRow{{
 		ID: 1, Provider: "anthropic", Type: domain.ToolAccountTypeSubscription,
 		Marks: uiports.AccountMarks{Supervised: true},
@@ -290,6 +271,6 @@ func TestQuotasRepositoryReadsStayUnderTheirCeiling(t *testing.T) {
 		t.Fatalf("accounts = %s", answer.Body.String())
 	}
 	recorder.assertCeiling(t, []string{
-		"accounts", "allowances", "windows", "slots", "account usage", "open sessions",
+		"accounts", "windows", "slots", "account usage", "open sessions",
 	})
 }

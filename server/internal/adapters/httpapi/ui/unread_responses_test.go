@@ -102,13 +102,10 @@ type overviewActorsRepo struct {
 	uiports.UIOverviewActorsRepository
 }
 
-func (r *overviewActorsRepo) ListOverviewHumans(context.Context, int64) ([]uiports.UIOverviewHumanRow, error) {
+func (r *overviewActorsRepo) ListOverviewHumans(context.Context, int64, time.Time, time.Time) ([]uiports.UIOverviewHumanRow, error) {
 	return nil, nil
 }
-func (r *overviewActorsRepo) ListOverviewHumanThreadCounts(context.Context, []int64, time.Time, time.Time) ([]uiports.UIOverviewAgentThreadCountRow, error) {
-	return nil, nil
-}
-func (r *overviewActorsRepo) ListOverviewActiveGuests(context.Context, int64) ([]uiports.UIOverviewGuestRow, error) {
+func (r *overviewActorsRepo) ListOverviewActiveGuests(context.Context, int64, time.Time, time.Time) ([]uiports.UIOverviewGuestRow, error) {
 	return nil, nil
 }
 
@@ -130,8 +127,8 @@ func (r *overviewSharingRepo) ListOverviewAvailabilities(context.Context, int64,
 func (r *overviewSharingRepo) ListOverviewUserTeams(context.Context, int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	return nil, nil
 }
-func (r *overviewSharingRepo) ListOverviewTeamMembers(context.Context, []int64) ([]uiports.UIOverviewTeamMemberRow, error) {
-	return nil, nil
+func (r *overviewSharingRepo) LoadOverviewTeamRoster(context.Context, []int64, []int64) (uiports.UIOverviewTeamRoster, error) {
+	return uiports.UIOverviewTeamRoster{}, nil
 }
 
 type overviewThreadsRepo struct {

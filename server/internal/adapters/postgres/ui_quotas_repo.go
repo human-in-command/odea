@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -20,7 +21,17 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(taap.state, '') AS auto_pick_state,
 		       COALESCE(tazdr.state, '') AS zdr_state,
-		       COALESCE(tasup.state, '') AS supervised_state
+		       COALESCE(tasup.state, '') AS supervised_state,
+		       COALESCE((
+		           SELECT json_agg(json_build_object(
+		               'id', al.id, 'tool_account_id', al.tool_account_id, 'quota_key', al.quota_key,
+		               'kind', al.kind, 'payer', al.payer, 'measure_origin', al.measure_origin,
+		               'remaining_amount', al.remaining_amount, 'currency', COALESCE(al.currency, ''),
+		               'expires_at', al.expires_at
+		           ) ORDER BY al.quota_key ASC, al.id ASC)
+		           FROM tool_account_allowances al
+		           WHERE al.tool_account_id = ta.id
+		       ), '[]'::json) AS allowances
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -41,39 +52,65 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 	defer rows.Close()
 
 	accounts := make([]uiports.UIQuotaAccountRow, 0)
-	ids := make([]int64, 0)
 	for rows.Next() {
 		var (
 			row                        uiports.UIQuotaAccountRow
 			typ, tier, tierOverrideStr string
 			zdrState, supervisedState  string
+			allowancesJSON             []byte
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Provider, &row.Label, &typ, &tier, &tierOverrideStr, &row.BillingTierOverrideAt,
 			&row.PreferredTool, &row.PromptCacheTTL, &row.Key, &row.CapabilitiesRaw, &row.ManualOnly, &row.Suspended, &row.AutoPickState,
-			&zdrState, &supervisedState,
+			&zdrState, &supervisedState, &allowancesJSON,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
+		}
+		if row.Allowances, err = decodeAccountAllowances(allowancesJSON); err != nil {
+			return nil, fmt.Errorf("tool account %d: %w", row.ID, err)
 		}
 		applyAccountMark(&row.Marks, "zdr", zdrState)
 		applyAccountMark(&row.Marks, "supervised", supervisedState)
 		row.Type = domain.ToolAccountType(typ)
 		row.BillingTier = domain.BillingTier(tier)
 		row.BillingTierOverride = domain.BillingTier(tierOverrideStr)
-		ids = append(ids, row.ID)
 		accounts = append(accounts, row)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate tool accounts: %w", err)
 	}
-	allowancesByID, err := loadAllowancesByAccountIDs(ctx, r.q(ctx), ids)
-	if err != nil {
-		return nil, err
-	}
-	for i := range accounts {
-		accounts[i].Allowances = allowancesByID[accounts[i].ID]
-	}
 	return accounts, nil
+}
+
+type accountAllowanceJSONRow struct {
+	ID              int64      `json:"id"`
+	ToolAccountID   int64      `json:"tool_account_id"`
+	QuotaKey        string     `json:"quota_key"`
+	Kind            string     `json:"kind"`
+	Payer           string     `json:"payer"`
+	MeasureOrigin   string     `json:"measure_origin"`
+	RemainingAmount *float64   `json:"remaining_amount"`
+	Currency        string     `json:"currency"`
+	ExpiresAt       *time.Time `json:"expires_at"`
+}
+
+func decodeAccountAllowances(raw []byte) ([]domain.SubscriptionAllowance, error) {
+	var parsed []accountAllowanceJSONRow
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, fmt.Errorf("decode tool account allowances: %w", err)
+	}
+	var out []domain.SubscriptionAllowance
+	for _, row := range parsed {
+		out = append(out, domain.SubscriptionAllowance{
+			ID: row.ID, ToolAccountID: row.ToolAccountID,
+			QuotaKey:        domain.NormalizeAllowanceQuotaKey(row.QuotaKey),
+			Kind:            domain.AllowanceKind(row.Kind),
+			Payer:           domain.AllowancePayer(row.Payer),
+			MeasureOrigin:   domain.AllowanceMeasureOrigin(row.MeasureOrigin),
+			RemainingAmount: row.RemainingAmount, Currency: row.Currency, ExpiresAt: row.ExpiresAt,
+		})
+	}
+	return out, nil
 }
 
 // ListUIQuotaWindows returns the quota readings of tool accounts owned by userID.
