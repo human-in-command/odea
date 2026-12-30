@@ -73,6 +73,10 @@ func checkDocQuestionOptions(act string, a A) error {
 		return usage("--question goes with doc new, or with doc edit <thread> <deck>",
 			"odea doc edit <thread> <deck> --question \"…\"")
 	}
+	if a.Has("list") && act != "add" {
+		return usage("--list goes with doc add: the panels of a JSON file",
+			"odea doc add <thread> <n> --list <file>")
+	}
 	if a.Has("recommend") && act != "new" && act != "add" && act != "edit" {
 		return usage("--recommend goes with doc new, doc add or doc edit: on the choices of a panel",
 			"odea doc add <thread> <deck> --choices \"A|B\" --recommend 1")

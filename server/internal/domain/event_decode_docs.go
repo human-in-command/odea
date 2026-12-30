@@ -46,54 +46,55 @@ func parseBlockStatus(raw string) BlockDecisionStatus {
 }
 
 type rawDocumentPayload struct {
-	AccessMode          string         `json:"access_mode"`
-	Action              DocumentAction `json:"action"`
-	Actor               flexActor      `json:"actor"`
-	AltArchive          string         `json:"archive_doc"`
-	AltAudience         string         `json:"destinataire"`
-	AltBlocks           flexBlocks     `json:"blocs"`
-	AltBy               string         `json:"par"`
-	AltDeck             bool           `json:"travail"`
-	AltDeckID           int64          `json:"travail_id"`
-	AltDeleted          bool           `json:"supprime"`
-	AltDone             bool           `json:"fini"`
-	AltFeedback         bool           `json:"retours"`
-	AltFiled            bool           `json:"range"`
-	AltFiles            int            `json:"fichiers"`
-	AltLastAt           string         `json:"dernier"`
-	AltPin              string         `json:"epingle_doc"`
-	AltSummary          string         `json:"resume"`
-	AltThreadID         int64          `json:"fil"`
-	AltTitle            string         `json:"titre"`
-	AltUpdates          int            `json:"mises_a_jour"`
-	AltWho              string         `json:"qui"`
-	ArchiveAction       string         `json:"archive_action"`
-	Audience            string         `json:"audience"`
-	BlockCount          int            `json:"block_count"`
-	Blocks              []int64        `json:"blocks"`
-	By                  string         `json:"by"`
-	Deck                bool           `json:"deck"`
-	DeckID              int64          `json:"deck_id"`
-	Deleted             bool           `json:"deleted"`
-	Detail              string         `json:"detail"`
-	DocumentID          int64          `json:"document_id"`
-	DocumentLegacy      int64          `json:"document"`
-	Done                bool           `json:"done"`
-	EffectiveAccessMode string         `json:"effective_access_mode"`
-	Feedback            bool           `json:"feedback"`
-	Filed               bool           `json:"filed"`
-	Files               int            `json:"files"`
-	LastAt              string         `json:"last_at"`
-	Nature              string         `json:"nature"`
-	OriginThreadID      int64          `json:"origin_thread_id"`
-	PinAction           string         `json:"pin_action"`
-	Round               int            `json:"round"`
-	Summary             string         `json:"summary"`
-	ThreadID            int64          `json:"thread_id"`
-	Title               string         `json:"title"`
-	Updates             int            `json:"updates"`
-	Version             *int           `json:"version"`
-	Who                 string         `json:"who"`
+	AccessMode          string              `json:"access_mode"`
+	Action              DocumentAction      `json:"action"`
+	Actor               flexActor           `json:"actor"`
+	AltArchive          string              `json:"archive_doc"`
+	AltAudience         string              `json:"destinataire"`
+	AltBlocks           flexBlocks          `json:"blocs"`
+	AltBy               string              `json:"par"`
+	AltDeck             bool                `json:"travail"`
+	AltDeckID           int64               `json:"travail_id"`
+	AltDeleted          bool                `json:"supprime"`
+	AltDone             bool                `json:"fini"`
+	AltFeedback         bool                `json:"retours"`
+	AltFiled            bool                `json:"range"`
+	AltFiles            int                 `json:"fichiers"`
+	AltLastAt           string              `json:"dernier"`
+	AltPin              string              `json:"epingle_doc"`
+	AltSummary          string              `json:"resume"`
+	AltThreadID         int64               `json:"fil"`
+	AltTitle            string              `json:"titre"`
+	AltUpdates          int                 `json:"mises_a_jour"`
+	AltWho              string              `json:"qui"`
+	ArchiveAction       string              `json:"archive_action"`
+	Audience            string              `json:"audience"`
+	BlockCount          int                 `json:"block_count"`
+	Blocks              []int64             `json:"blocks"`
+	By                  string              `json:"by"`
+	Deck                bool                `json:"deck"`
+	DeckID              int64               `json:"deck_id"`
+	Deleted             bool                `json:"deleted"`
+	Detail              string              `json:"detail"`
+	DocumentID          int64               `json:"document_id"`
+	DocumentLegacy      int64               `json:"document"`
+	Done                bool                `json:"done"`
+	EffectiveAccessMode string              `json:"effective_access_mode"`
+	Feedback            bool                `json:"feedback"`
+	Filed               bool                `json:"filed"`
+	Files               int                 `json:"files"`
+	LastAt              string              `json:"last_at"`
+	Nature              string              `json:"nature"`
+	OriginThreadID      int64               `json:"origin_thread_id"`
+	PinAction           string              `json:"pin_action"`
+	Recipients          []FeedbackRecipient `json:"recipients"`
+	Round               int                 `json:"round"`
+	Summary             string              `json:"summary"`
+	ThreadID            int64               `json:"thread_id"`
+	Title               string              `json:"title"`
+	Updates             int                 `json:"updates"`
+	Version             *int                `json:"version"`
+	Who                 string              `json:"who"`
 }
 
 func firstNonZeroInt64(a, b int64) int64 {
@@ -152,6 +153,7 @@ func buildDocumentEvent(r rawDocumentPayload) DocumentEvent {
 		OriginThreadID:      r.OriginThreadID,
 		PinAction:           parseDocPinAction(rawPin),
 		PinRaw:              rawPin,
+		Recipients:          r.Recipients,
 		Round:               r.Round,
 		Summary:             firstNonEmpty(r.AltSummary, r.Summary),
 		ThreadID:            firstNonZeroInt64(r.ThreadID, r.AltThreadID),

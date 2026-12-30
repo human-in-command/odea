@@ -29,7 +29,7 @@ type Request struct {
 func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw string, cmd *Command, french *[]string) (ArgValue, error) {
 	switch typ {
 	case TypeInt:
-		v, ok := pyInt(raw)
+		v, ok := pyInt(hashNumber(raw))
 		if !ok {
 			return ArgValue{}, fault(apiv3.UsageNotAnInteger, cmd.Name, "%s: an integer is expected (got %s)", shows, pyRepr(raw))
 		}
@@ -73,6 +73,9 @@ func splitEqual(t string) (key string, equal bool, val string) {
 }
 
 func (g *Grammar) unknownCommandUsage(name string) *UsageError {
+	if hint, ok := CommandHints[name]; ok {
+		return &UsageError{Reason: "unknown command \"" + name + "\"", Code: apiv3.UsageUnknownCommand, Fix: hint}
+	}
 	var close []string
 	start := pyPrefix(name, 3)
 	// The English names, which the help lists; the French ones only when
@@ -160,9 +163,10 @@ func (g *Grammar) Parse(argv []string) (*Request, error) {
 			French:  french,
 		}, nil
 	}
+	completeStatusState(cmd, &read)
 	args, err := g.positionals(cmd, read.positionals, &french)
 	if err != nil {
-		return nil, err
+		return nil, withFix(err, positionalFix(name, read.positionals, err))
 	}
 	if err := completeOptions(cmd, read.values, args); err != nil {
 		return nil, err
@@ -235,6 +239,7 @@ func (g *Grammar) readWords(cmd *Command, words []string, french *[]string) (com
 			return read, nil
 		}
 		key, equal, val := splitEqual(t)
+		key, equal, val = canonicalFlag(opts, key, equal, val)
 		o := opts[key]
 		if o == nil {
 			return read, unknownOptionUsage(cmd.Name, key, allOf)
@@ -277,7 +282,7 @@ func (g *Grammar) readOption(cmd *Command, o *Opt, typed typedOption, next []str
 		val, used = next[0], 1
 	}
 	v, err = g.optValue(o, val, cmd, french)
-	return v, used, err
+	return v, used, choiceFix(err, o, val)
 }
 
 // storeOption: a repeatable option accumulates, a flag may be repeated, any
@@ -311,7 +316,9 @@ func unknownOptionUsage(command, key string, allOf []*Opt) *UsageError {
 		}
 	}
 	sort.Strings(knownOnes) // UTF-8 bytes: same order as code points
-	return fault(apiv3.UsageUnknownOption, command, "unknown option %s for \"%s\" (known: %s)", key, command, strings.Join(knownOnes, " "))
+	e := fault(apiv3.UsageUnknownOption, command, "unknown option %s for \"%s\" (known: %s)", key, command, strings.Join(knownOnes, " "))
+	e.Fix = OptionHints[command][key]
+	return e
 }
 
 // completeOptions: every option of the command gets an argument, given or

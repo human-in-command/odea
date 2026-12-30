@@ -7,9 +7,26 @@ import (
 
 // -- file command (`odea file` / `agora fichier`) --
 
+func numberWord(word string) string {
+	if len(word) > 1 && word[0] == '#' && word[1] >= '0' && word[1] <= '9' && isPositiveInt(word[1:]) {
+		return word[1:]
+	}
+	return word
+}
+
 func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
-	target := a.String("target")
+	target := numberWord(a.String("target"))
 	rest := stringArgs(a)
+	for i := range rest {
+		rest[i] = numberWord(rest[i])
+	}
+	if target == "download" {
+		what := "odea file <thread> <n> [--to <path>]"
+		if len(rest) == 2 && isPositiveInt(rest[0]) && isPositiveInt(rest[1]) {
+			what = "odea file " + rest[0] + " " + rest[1] + " [--to <path>]"
+		}
+		return Output{}, usage("unknown file action download", what)
+	}
 	if isPositiveInt(target) {
 		if len(rest) != 1 || !isPositiveInt(rest[0]) {
 			return Output{}, usage("file download requires <thread> <n>", "odea file <thread> <n> [--to <path>]")
