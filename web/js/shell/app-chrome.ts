@@ -15,14 +15,14 @@ const MENU_ICONS: Record<string, Array<[string, Record<string, string>]>> = {
     ['path', { d: 'M3 19c.9-3 3.2-4.5 6-4.5s5.1 1.5 6 4.5M16 6.5a3 3 0 0 1 0 5.6M18 14.8c1.4.6 2.4 2 3 4.2' }]],
   enroll: [['path', { d: 'M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z' }],
     ['path', { d: 'm9 12 2 2 4-4' }]],
-  connexions: [['path', { d: 'M4 6h16M4 12h16M4 18h10' }]],
+  account: [['circle', { cx: '12', cy: '8', r: '4' }], ['path', { d: 'M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6' }]],
   lock: [['rect', { x: '5', y: '11', width: '14', height: '9', rx: '2' }],
     ['path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' }]],
 };
 
 const MENU_HELPS: Record<string, string[]> = {
   people: ['menu.personnes', 'menu.personnes_aide'],
-  connexions: ['menu.connexions', 'menu.connexions_aide'],
+  account: ['menu.account', 'menu.account_help'],
   lock: ['menu.lock', 'menu.lock_aide'],
 };
 
@@ -30,7 +30,7 @@ function svgMenu(key: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  for (const [tag, attrs] of MENU_ICONS[key] || MENU_ICONS.connexions) {
+  for (const [tag, attrs] of MENU_ICONS[key] || MENU_ICONS.account) {
     const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
     for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
     svg.appendChild(el);
@@ -198,7 +198,7 @@ export function initChrome({ lock, onGuestArrival }: { lock: HTMLElement; onGues
 
   if (menuPop) {
     dressEntry($('.menu-item[data-view="personnes"]', menuPop), 'people');
-    dressEntry($('.menu-item[data-view="connexions"]', menuPop), 'connexions');
+    dressEntry($('.menu-item[data-view="account"]', menuPop), 'account');
     dressEntry($('#lock-btn'), 'lock');
     if (theme && !(theme.nextElementSibling && theme.nextElementSibling.classList.contains('menu-sep'))) {
       theme.after(h('div', { class: 'menu-sep', role: 'separator' }));

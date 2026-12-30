@@ -67,6 +67,8 @@ test('derived policy lists match expected screen rules', () => {
   assert.equal(former.enrolements, 'machines');
   assert.equal(former.depots, 'projects');
   assert.equal(former.connexions, 'logins');
+  assert.equal(viewForPathHead('logins'), 'account');
+  assert.equal(screenById('account').titleKey, 'menu.account');
 
   assert.deepEqual(
     filteredViewIds(),

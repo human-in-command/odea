@@ -49,7 +49,8 @@ func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
 	if !h.EnsureUIService(w, r) {
 		return
 	}
-	rows, err := h.deps.UI.ListUILogins(r.Context(), actor, limit)
+	ownOnly := r.URL.Query().Get("scope") == "mine"
+	rows, err := h.deps.UI.ListUILogins(r.Context(), actor, ownOnly, limit)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -72,7 +73,7 @@ func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
 	}
 	httpx.WriteJSON(w, http.StatusOK, loginsResponse{
 		Items: items,
-		All:   actor.CanAdmin(),
+		All:   actor.CanAdmin() && !ownOnly,
 	})
 }
 

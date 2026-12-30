@@ -1,119 +1,12 @@
-
-import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
-import { stamp } from '../shell/state.ts';
-import { loadBrowsers } from './admin-browsers.ts';
-import { codeChangeState, loginLine, profileBody, profileChangeState } from './logins-pure.ts';
-import type { ProfileFields, ProfileForm } from './logins-pure.ts';
-import { credentialJson, factorLine, browserMessage, creationOptions } from './passkeys-pure.ts';
-import { errorStatus, missedTick } from '../core/core-pure.ts';
-
-export type ReadOptions = import('../core/core-pure.ts').ReadOptions;
-export type RequestError = {status?: number};
+import { api, clear, errorBox, h, when } from '../core/core.ts';
+import { errorStatus } from '../core/core-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
+import { credentialJson, factorLine, browserMessage, creationOptions } from '../admin/passkeys-pure.ts';
+import { codeField } from './account-code-field.ts';
+import { codeChangeState } from './account-pure.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
-import { tn, tp } from '../i18n/i18n-pure.ts';
 
-export async function loadLogins(opts?: ReadOptions) {
-  const view = $('#view-connexions');
-  let profile = $('.cx-profil', view);
-  let means = $('.cx-moyens', view);
-  let browsers = $('.cx-navigateurs', view);
-  let el = $('.cx-journal-zone', view);
-  if (!profile || !means || !browsers || !el) {
-    clear(view);
-    profile = view.appendChild(h('div', { class: 'cx-profil' }));
-    means = view.appendChild(h('div', { class: 'cx-moyens' }));
-    browsers = view.appendChild(h('div', { class: 'cx-navigateurs' }));
-    el = view.appendChild(h('div', { class: 'cx-journal-zone' }));
-  }
-  if (!opts || !profile.childNodes.length) loadProfile(profile);
-  if (!opts || !means.childNodes.length) loadMeans(means);
-  if (!opts || !browsers.childNodes.length) loadBrowsers(browsers);
-  let data;
-  try {
-    data = await api('GET', '/api/v3/ui/logins?limit=200', undefined, opts);
-  } catch (e) {
-    if (missedTick(e)) return;
-    if (errorStatus(e) !== 401) clear(el).appendChild(errorBox(e));
-    return;
-  }
-  clear(el);
-  const items = data.items || [];
-  const ko = items.filter((l) => !l.ok).length;
-  el.appendChild(h('div', { class: 'section-title' },
-    h('span', { text: tp('admin.connexions_title', { n: tn('admin.n_attempts', items.length), echecs: ko ? tp('admin.connexions_failed', { n: tn('admin.n_failures', ko) }) : '' }) }),
-    h('span', { class: 'sub', text: stamp() })));
-  el.appendChild(h('div', { class: 'faint cx-note', text: tp(data.all ? 'admin.connexions_note_all' : 'admin.connexions_note_mine') }));
-  if (!items.length) {
-    el.appendChild(h('div', { class: 'empty', text: tp('admin.no_connexion') }));
-    return;
-  }
-  const box = h('div', { class: 'card cx-journal' });
-  items.forEach((l) => {
-    const x = loginLine(l);
-    box.appendChild(h('div', { class: `decision cx-line${x.ko ? ' ko' : ''}` },
-      h('div', { class: 'row' },
-        h('span', { class: 'mono cx-time', text: when(l.at) }),
-        tag(x.status, x.ko ? 'warn' : 'frais'),
-        h('span', { class: 'cx-who', text: x.qui }),
-        tag(x.origine, l.origin === 'public' ? 'equipe' : 'hors'),
-        l.method === 'passkey' ? tag('passkey', 'hors') : null,
-        x.newAddress ? tag(tp('admin.new_address'), 'tour') : null),
-      h('div', { class: 'meta' },
-        h('span', { text: x.ip }),
-        h('span', { text: x.navigateur, title: l.browser || '' }))));
-  });
-  el.appendChild(box);
-}
-
-async function loadProfile(zone: HTMLElement, notice?: string) {
-  let me;
-  try {
-    me = await (api('GET', '/api/v3/ui/me') as Promise<Reply<'GET /api/v3/ui/me'>>);
-  } catch (e) {
-    if (errorStatus(e) !== 401) clear(zone).appendChild(errorBox(e));
-    return;
-  }
-  const initial: ProfileFields = { displayName: me.user.display_name, email: me.user.email };
-  const nameInput = h('input', { id: 'cx-profil-nom', type: 'text', maxlength: '100', autocomplete: 'name', value: initial.displayName });
-  const emailInput = h('input', { id: 'cx-profil-mail', type: 'email', maxlength: '254', autocomplete: 'email', autocapitalize: 'none', spellcheck: 'false', value: initial.email });
-  const codeInput = codeField('cx-profil-code');
-  const state = h('span', { class: 'faint', role: 'status' });
-  const msg = h('div', { class: 'pp-msg', role: 'status', text: notice || '' });
-  const save = h('button', { class: 'btn small primary', type: 'submit', text: tp('admin.save_profile') });
-  const read = (): ProfileForm => ({ displayName: nameInput.value, email: emailInput.value, currentCode: codeInput.value });
-  const show = () => {
-    const s = profileChangeState(initial, read());
-    save.disabled = s !== 'ready';
-    state.textContent = s === 'ready' ? '' : tp(`admin.profile_state_${s}`);
-  };
-  [nameInput, emailInput, codeInput].forEach((input) => input.addEventListener('input', show));
-  const form = h('form', { class: 'pp-form' },
-    h('div', { class: 'field pp-field' }, h('label', { for: nameInput.id, text: tp('admin.display_name') }), nameInput),
-    h('div', { class: 'field pp-field' }, h('label', { for: emailInput.id, text: tp('admin.email_address') }), emailInput),
-    h('div', { class: 'field pp-field' }, h('label', { for: codeInput.id, text: tp('admin.code_for_email') }), codeInput),
-    h('p', { class: 'pp-full faint hint', text: tp('admin.profile_login_hint', { login: me.user.login }) }),
-    save, state);
-  form.addEventListener('submit', async (ev: Event) => {
-    ev.preventDefault();
-    if (profileChangeState(initial, read()) !== 'ready') return;
-    const body = profileBody(initial, read());
-    save.disabled = true;
-    state.textContent = tp('admin.saving_profile');
-    try {
-      await (api('PATCH', '/api/v3/ui/account', body) as Promise<Reply<'PATCH /api/v3/ui/account'>>);
-      loadProfile(zone, tp('admin.profile_saved'));
-    } catch (e) {
-      codeInput.value = '';
-      show();
-      if (errorStatus(e) !== 401) clear(msg).appendChild(errorBox(e));
-    }
-  });
-  show();
-  clear(zone).appendChild(h('div', { class: 'card cx-means-card' },
-    h('div', { class: 'pp-title' }, tp('admin.profile_title')), form, msg));
-}
-
-async function loadMeans(zone: HTMLElement, notice?: string) {
+export async function loadMeans(zone: HTMLElement, onCodeChanged: () => void, notice?: string) {
   let d;
   try {
     d = await api('GET', '/api/v3/ui/auth-factors');
@@ -122,32 +15,26 @@ async function loadMeans(zone: HTMLElement, notice?: string) {
     return;
   }
   const msg = h('div', { class: 'pp-msg', role: 'status', text: notice || '' });
-  const reload = () => loadMeans(zone);
+  const reload = () => loadMeans(zone, onCodeChanged);
   const say = (e: unknown) => { if (errorStatus(e) !== 401) clear(msg).appendChild(errorBox(e)); };
-  // No-DB fallback {kind: 'code'} lacks created_at: keep cast as factor view.
-  const factors = ((d.items || []) as import('./passkeys-pure.ts').PasskeyFactor[]);
+  const factors = ((d.items || []) as import('../admin/passkeys-pure.ts').PasskeyFactor[]);
   const passkeys = factors.filter((f) => f.kind === 'passkey').length;
   const changed = () => {
-    loadMeans(zone, tp('admin.code_changed'));
-    loadBrowsers($('.cx-navigateurs', $('#view-connexions')));
+    loadMeans(zone, onCodeChanged, tp('admin.code_changed'));
+    onCodeChanged();
   };
-  const lines = factors.map((f) => (f.kind === 'code' ? codeLine(f, changed) : averageLine(f, reload, say)));
+  const lines = factors.map((f) => (f.kind === 'code' ? codeLine(f, changed) : passkeyLine(f, reload, say)));
   const knows = d.passkeys_available && window.PublicKeyCredential && navigator.credentials;
   clear(zone).appendChild(h('div', { class: 'card cx-means-card' },
     h('div', { class: 'pp-title' }, tp('admin.my_signins'),
       h('span', { class: 'faint', text: passkeys ? tp('admin.my_signins_hint') : '' })),
     lines,
     knows ? addForm(reload, say)
-      : h('p', { class: 'faint hint', text: tp('admin.passkey_https_hint', { domaine: d.domain }) }),
+      : h('p', { class: 'faint hint', text: tp('admin.passkey_https_hint', { domain: d.domain }) }),
     msg));
 }
 
-function codeField(id: string): HTMLInputElement {
-  return h('input', { id, type: 'password', autocomplete: 'current-password', autocapitalize: 'none',
-    spellcheck: 'false', placeholder: tp('admin.your_code') });
-}
-
-function averageLine(f: import('./passkeys-pure.ts').PasskeyFactor, reload: () => void, say: (e: unknown) => void): HTMLElement {
+function passkeyLine(f: import('../admin/passkeys-pure.ts').PasskeyFactor, reload: () => void, say: (e: unknown) => void): HTMLElement {
   const x = factorLine(f, when);
   const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
   const open = (content: Node) => { clear(strip).appendChild(content); strip.hidden = false; };
@@ -157,7 +44,6 @@ function averageLine(f: import('./passkeys-pure.ts').PasskeyFactor, reload: () =
       onclick: async () => {
         ok.disabled = true;
         try {
-          // Path holds passkey id so api() has no literal route key.
           await ((
             api('PATCH', `/api/v3/ui/passkeys/${f.id}`, { label: name.value })) as Promise<Reply<'PATCH /api/v3/ui/passkeys/{factor_id}'>>);
           reload();
@@ -175,7 +61,6 @@ function averageLine(f: import('./passkeys-pure.ts').PasskeyFactor, reload: () =
         if (!code.value) { code.focus(); return; }
         ok.disabled = true;
         try {
-          // Path holds passkey id so api() has no literal route key.
           await ((
             api('POST', `/api/v3/ui/passkeys/${f.id}/withdraw`, { code: code.value })) as Promise<Reply<'POST /api/v3/ui/passkeys/{factor_id}/withdraw'>>);
           reload();
@@ -194,7 +79,7 @@ function averageLine(f: import('./passkeys-pure.ts').PasskeyFactor, reload: () =
     strip);
 }
 
-function codeLine(f: import('./passkeys-pure.ts').PasskeyFactor, changed: () => void): HTMLElement {
+function codeLine(f: import('../admin/passkeys-pure.ts').PasskeyFactor, changed: () => void): HTMLElement {
   const x = factorLine(f, when);
   const strip = h('div', { class: 'pp-full cx-strip', hidden: true });
   const open = () => {
@@ -234,7 +119,6 @@ function codeLine(f: import('./passkeys-pure.ts').PasskeyFactor, changed: () => 
         changed();
       } catch (e) {
         show();
-        // Cleared on the next input event by show().
         if ((e as {status?: number}).status !== 401) clear(state).appendChild(errorBox(e));
         current.input.focus();
       }
@@ -265,17 +149,16 @@ function addForm(reload: () => void, say: (e: unknown) => void): HTMLElement {
       code.value = '';
       state.textContent = tp('admin.follow_browser');
       const PKC = window.PublicKeyCredential;
-      // Contract types residentKey as string and excludeCredentials as nullable; cast for WebAuthn helpers.
       const publicKey = ((
         typeof PKC.parseCreationOptionsFromJSON === 'function'
           ? PKC.parseCreationOptionsFromJSON((o.options as PublicKeyCredentialCreationOptionsJSON))
-          : creationOptions((o.options as import('./passkeys-pure.ts').PasskeyOptionsJson))
+          : creationOptions((o.options as import('../admin/passkeys-pure.ts').PasskeyOptionsJson))
       ) as PublicKeyCredentialCreationOptions);
       const cred = ((
         await navigator.credentials.create({ publicKey })
       ) as PublicKeyCredential & { toJSON?: () => unknown });
       const json = typeof cred.toJSON === 'function' ? cred.toJSON()
-        : credentialJson((((cred as unknown)) as import('./passkeys-pure.ts').PasskeyCredential));
+        : credentialJson((((cred as unknown)) as import('../admin/passkeys-pure.ts').PasskeyCredential));
       await api('POST', '/api/v3/ui/passkeys/register', { ceremony: o.ceremony, credential: json });
       reload();
     } catch (e) {

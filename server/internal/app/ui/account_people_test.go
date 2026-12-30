@@ -131,8 +131,11 @@ func TestUIAccountAndPeople(t *testing.T) {
 		t.Fatalf("MarkUILoginSeen: %v", err)
 	}
 
-	if _, err := svc.ListUILogins(context.Background(), admin, 10); err != nil || !repo.allLoginsArg {
+	if _, err := svc.ListUILogins(context.Background(), admin, false, 10); err != nil || !repo.allLoginsArg {
 		t.Fatalf("expected admin ListUILogins all=true, err=%v", err)
+	}
+	if _, err := svc.ListUILogins(context.Background(), admin, true, 10); err != nil || repo.allLoginsArg {
+		t.Fatalf("expected admin ListUILogins own only all=false, err=%v", err)
 	}
 
 	orgs, err := svc.ListPeopleOrganizations(context.Background(), admin)

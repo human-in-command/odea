@@ -46,12 +46,12 @@ func (s *Service) ListAdminEnrollments(ctx context.Context, actor domain.Actor, 
 	return s.stores.Account.ListAdminEnrollments(ctx, stateFilter, limit, now)
 }
 
-func (s *Service) ListUILogins(ctx context.Context, actor domain.Actor, limit int) ([]uiports.UILoginRow, error) {
+func (s *Service) ListUILogins(ctx context.Context, actor domain.Actor, ownOnly bool, limit int) ([]uiports.UILoginRow, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {
 		return nil, err
 	}
-	return s.stores.Account.ListUILogins(ctx, isAdmin, userID, limit)
+	return s.stores.Account.ListUILogins(ctx, isAdmin && !ownOnly, userID, limit)
 }
 
 func (s *Service) MarkUILoginSeen(ctx context.Context, actor domain.Actor, loginID int64) error {

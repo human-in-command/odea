@@ -237,7 +237,7 @@
     <button class="ra-btn wk-pause-ind" id="wakeups-paused-ind" type="button" hidden></button>
     </div>
     <div class="plans" id="forfaits" hidden></div>
-    <!-- Header ⋯ menu: Appearance, then People, Connections, Lock. The
+    <!-- Header ⋯ menu: Appearance, then People, My account, Lock. The
          machines themselves (tokens, identities, revoke, remove, merge) and the enrollment desk
          live on the Machines screen (js/machines/machines.ts). The Appearance group is set by js/theme.ts. -->
     <div class="menu-wrap">
@@ -253,9 +253,9 @@
           <span class="menu-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V7z"/></svg></span>
           <span class="menu-txt"><span class="menu-name">Console d’administration</span><span class="menu-help">Vue de la plateforme, comptes, machines</span></span>
         </button>
-        <button class="menu-item" type="button" data-view="connexions" role="menuitem">
-          <span class="menu-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
-          <span class="menu-txt"><span class="menu-name">Connexions</span><span class="menu-help">Journal des connexions à l'interface</span></span>
+        <button class="menu-item" type="button" data-view="account" role="menuitem">
+          <span class="menu-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span>
+          <span class="menu-txt"><span class="menu-name">Mon compte</span><span class="menu-help">Profil, code, passkeys et connexions</span></span>
         </button>
         <div class="menu-sep" role="separator"></div>
         <button class="menu-item menu-lock" id="lock-btn" type="button" role="menuitem" title="Verrouiller l'interface">

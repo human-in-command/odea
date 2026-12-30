@@ -2,11 +2,13 @@
 import { $, $$, ago, api, clear, errorBox, h, machineLabel, navigate, tag, when } from '../core/core.ts';
 import { missedTick, errorStatus } from '../core/core-pure.ts';
 import { getCurrentUser, stamp } from '../shell/state.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { admT, adminViewState, filterMachines, filterUsers, functionalRows, healthCards,
   readViewMode, sanitizeOverview, updateLine, writeViewMode } from './admin-console-pure.ts';
 import { buildConductCardModel, conductT, sanitizeConductTelemetry } from './admin-conduct-pure.ts';
 import { MIN_USES_FOR_RATE, buildCommandsCardModel, commandsT, sanitizeCommandUsage } from './admin-commands-pure.ts';
 import { buildEncryptionCardModel, encryptionT, sanitizeEncryption } from './admin-encryption-pure.ts';
+import { drawLoginJournal } from '../account/login-journal.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
 
 export type Overview = ReturnType<typeof sanitizeOverview>;
@@ -96,13 +98,16 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
 
   let raw;
   let telemetry = null;
+  let logins: Reply<'GET /api/v3/ui/logins'>|null = null;
   try {
     // Functional telemetry is optional: keep section with placeholder when absent.
     const readTelemetry = api('GET', '/api/v3/admin/telemetry/functional', undefined, opts)
       .catch((e) => (missedTick(e) ? Promise.reject(e) : null));
-    [raw, telemetry] = await Promise.all([
+    const readLogins = (api('GET', '/api/v3/ui/logins?limit=200', undefined, opts) as Promise<Reply<'GET /api/v3/ui/logins'>>)
+      .catch((e) => (missedTick(e) ? Promise.reject(e) : null));
+    [raw, telemetry, logins] = await Promise.all([
       api('GET', '/api/v3/admin/overview', undefined, opts) as Promise<Reply<'GET /api/v3/admin/overview'>>,
-      readTelemetry]);
+      readTelemetry, readLogins]);
   } catch (e) {
     if (missedTick(e)) return; // keep existing view until next poll
     if (errorStatus(e) === 403) {
@@ -128,6 +133,7 @@ export async function loadAdminConsole(opts?: import('../core/core-pure.ts').Rea
   drawConduct(zones.conduct, lastConduct);
   drawCommands(zones.commands, lastCommands);
   drawTelemetry(zones.telemetry, functionalRows(telemetry));
+  if (logins) drawLoginJournal(zones.logins, logins);
 }
 
 function mountConsole(el: HTMLElement) {
@@ -218,7 +224,9 @@ function mountConsole(el: HTMLElement) {
         h('div', { 'data-adm-zone': 'machines' })),
       h('section', { class: 'panel adm-section', 'aria-label': admT('adm.telemetry') },
         h('div', { class: 'section-title' }, h('span', { text: admT('adm.telemetry') })),
-        h('div', { 'data-adm-zone': 'telemetry' })))));
+        h('div', { 'data-adm-zone': 'telemetry' })),
+      h('section', { class: 'panel adm-section adm-wide', 'aria-label': tp('admin.journal_title') },
+        h('div', { 'data-adm-zone': 'logins' })))));
 }
 
 function redrawAll() {

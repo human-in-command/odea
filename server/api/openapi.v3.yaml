@@ -10460,6 +10460,14 @@ paths:
             minimum: 1
             default: 100
             title: Limit
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - mine
+            title: Scope
       responses:
         '200':
           description: Successful response

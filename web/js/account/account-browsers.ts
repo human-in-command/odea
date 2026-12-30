@@ -1,6 +1,6 @@
 import { api, clear, errorBox, h, tag } from '../core/core.ts';
-import { browserLines } from './logins-pure.ts';
-import type { BrowserLine } from './logins-pure.ts';
+import { browserLines } from './account-pure.ts';
+import type { BrowserLine } from './account-pure.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import type { Reply } from '../../../tests/front/types/api.generated.js';
