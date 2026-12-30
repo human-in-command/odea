@@ -1,4 +1,4 @@
-import { beforeEach, test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { mountElectrons } from './network-electrons-wiring-helpers.mjs';
 import { ELECTRONS } from '../../../web/js/network/network-electrons-pure.ts';
@@ -7,7 +7,9 @@ const S = await mountElectrons();
 const { seat, message, receipt, read, frame } = S;
 const TRIP = ELECTRONS.tripMs;
 
-beforeEach(() => { S.reset(); seat('a'); });
+function test(name, fn) {
+  return nodeTest(name, (t) => { S.reset(); seat('a'); return fn(t); });
+}
 
 test('a light settles on the round when the electron lands, and leaves at the receipt', () => {
   seat('b');

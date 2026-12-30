@@ -1,4 +1,4 @@
-import { test, beforeEach } from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 
 let nowMs = 1000;
@@ -62,11 +62,15 @@ function resetGraph() {
   graph.births = undefined;
 }
 
-beforeEach(() => {
+function prepare() {
   nowMs = 1000;
   resetGraph();
   renders.selectRendered('city');
-});
+}
+
+function test(name, fn) {
+  return nodeTest(name, (t) => { prepare(); return fn(t); });
+}
 
 test('a column gliding from tall to low snaps immediately when rebuilt, then glides', () => {
   const steady = makeColumn('s1', 30, 30);

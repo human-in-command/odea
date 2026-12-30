@@ -25,7 +25,9 @@ def node_major():
 
 class PlanTest(unittest.TestCase):
     def test_isolated_folder_and_single_file(self):
-        self.assertTrue(ft.is_isolated('tests/front/network/x.test.mjs'))
+        self.assertFalse(ft.is_isolated('tests/front/network/x.test.mjs'))
+        with mock.patch.dict(ft.ISOLATED, {'tests/front/plans/': 'reason'}):
+            self.assertTrue(ft.is_isolated('tests/front/plans/a.test.mjs'))
         self.assertFalse(ft.is_isolated('tests/front/subscriptions/subscription-settings.test.mjs'))
         self.assertFalse(ft.is_isolated('tests/front/plans/a.test.mjs'))
         with mock.patch.dict(ft.ISOLATED, {'tests/front/subscriptions/one.test.mjs': 'reason'}):
@@ -48,7 +50,8 @@ class PlanTest(unittest.TestCase):
             'tests/front/subscriptions/subscription-settings.test.mjs',
             'tests/front/subscriptions/subscriptions.test.mjs',
         ]
-        with mock.patch.dict(ft.ISOLATED, {'tests/front/subscriptions/subscription-settings.test.mjs': 'reason'}):
+        with mock.patch.dict(ft.ISOLATED, {'tests/front/subscriptions/subscription-settings.test.mjs': 'reason',
+                                           'tests/front/network/': 'reason'}):
             folders, isolated = ft.plan(files, reverse=False)
         self.assertEqual(folders, [
             ('tests/front', ['tests/front/a.test.mjs']),
@@ -61,7 +64,8 @@ class PlanTest(unittest.TestCase):
     def test_reverse_reverses_the_files_of_each_folder(self):
         files = ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs', 'tests/front/network/x.test.mjs',
                  'tests/front/network/y.test.mjs']
-        folders, isolated = ft.plan(files, reverse=True)
+        with mock.patch.dict(ft.ISOLATED, {'tests/front/network/': 'reason'}):
+            folders, isolated = ft.plan(files, reverse=True)
         self.assertEqual(folders, [('tests/front/plans', ['tests/front/plans/p2.test.mjs', 'tests/front/plans/p1.test.mjs'])])
         self.assertEqual(isolated, ['tests/front/network/y.test.mjs', 'tests/front/network/x.test.mjs'])
 
@@ -110,7 +114,8 @@ class RealProcessTest(unittest.TestCase):
         (root / 'tools').mkdir()
         (root / 'tests/front').mkdir(parents=True)
         shutil.copy(REPO / 'tools/front_tests_reporter.mjs', root / 'tools/')
-        shutil.copy(REPO / 'tests/front/setup-locale.mjs', root / 'tests/front/')
+        for setup in (REPO / 'tests/front').glob('setup-*.mjs'):
+            shutil.copy(setup, root / 'tests/front/')
         for rel, text in files.items():
             path = root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +138,8 @@ class RealProcessTest(unittest.TestCase):
     def test_a_late_process_exit_in_an_isolated_file_fails_the_run(self):
         root = self.tree({'tests/front/network/late.test.mjs':
                           "import test from 'node:test';\ntest('a', () => {});\nsetTimeout(() => process.exit(0), 500);\n"})
-        status, output = self.run_runner(root)
+        with mock.patch.dict(ft.ISOLATED, {'tests/front/network/': 'reason'}):
+            status, output = self.run_runner(root)
         self.assertEqual(status, 1, output)
         self.assertIn('isolated tests/front/network/late.test.mjs did not reach its end', output)
 
@@ -237,6 +243,25 @@ class RealProcessTest(unittest.TestCase):
         self.assertTrue(finished, output)
         self.assertEqual(failures, [])
         self.assertEqual(counts, {'tests': 2, 'pass': 2, 'fail': 0, 'skipped': 0, 'todo': 0})
+
+    def test_each_network_file_finds_its_own_globals_and_modules(self):
+        files = {'web/js/state.ts': 'export const seen: string[] = [];\n'}
+        for name in ('a', 'b'):
+            files[f'tests/front/network/{name}.test.mjs'] = (
+                "import test from 'node:test';\nimport assert from 'node:assert/strict';\n"
+                "import { seen } from '../../../web/js/state.ts';\n"
+                f"globalThis.owner = '{name}';\nglobalThis.performance = {{ now: () => '{name}' }};\n"
+                f"seen.push('{name}');\n"
+                f"test('{name}', async () => {{\n"
+                f"  assert.deepEqual([owner, performance.now(), ...seen], ['{name}', '{name}', '{name}']);\n"
+                "  setTimeout(() => assert.equal(owner, seen[0]), 30);\n"
+                "  await new Promise((done) => setTimeout(done, 20));\n"
+                f"  assert.equal(owner, '{name}');\n}});\n")
+        root = self.tree(files)
+        for extra in ((), ('--reverse',)):
+            status, output = self.run_runner(root, *extra)
+            self.assertEqual(status, 0, output)
+            self.assertIn('2 tests: 2 passed, 0 failed', output)
 
 
 if __name__ == '__main__':

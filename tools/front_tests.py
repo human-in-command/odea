@@ -9,6 +9,9 @@ the reason of each entry. A process writes an end marker when it reaches the end
 its test run; a test that ends the process early (process.exit) leaves no marker and
 fails the run, with the folder or file named.
 
+The files of tests/front/network/ share their process through tests/front/setup-worlds.mjs:
+each gets its own instances of the modules it imports, and its own globals.
+
 With --reverse, Node would sort the files it is given, so each folder runs
 through a temporary entry that imports them in reverse order. An import that
 throws is caught, the remaining files still run, and the error is reported by
@@ -33,13 +36,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FRONT = "tests/front"
 SETUP = "tests/front/setup-locale.mjs"
+WORLDS = "tests/front/setup-worlds.mjs"
+WORLDS_FOLDER = "tests/front/network/"
 REPORTER = "tools/front_tests_reporter.mjs"
 END_MARKER = "front-end"
 COUNT_KEYS = ("tests", "pass", "fail", "skipped", "todo")
 
-ISOLATED = {
-    "tests/front/network/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
-}
+ISOLATED: dict[str, str] = {}
 
 
 def is_isolated(rel: str) -> bool:
@@ -67,9 +70,10 @@ def plan(files: list[str], reverse: bool) -> tuple[list[tuple[str, list[str]]], 
     return folders, order(isolated, reverse)
 
 
-def node_command(root: Path, files: list[str]) -> list[str]:
+def node_command(root: Path, files: list[str], worlds: bool = False) -> list[str]:
+    extra = [f"--import={(root / WORLDS).as_uri()}"] if worlds else []
     return ["node", "--test", "--experimental-test-isolation=none",
-            f"--import={(root / SETUP).as_uri()}",
+            f"--import={(root / SETUP).as_uri()}", *extra,
             "--test-reporter=spec", "--test-reporter-destination=stdout",
             f"--test-reporter={root / REPORTER}", "--test-reporter-destination=stderr", *files]
 
@@ -89,19 +93,20 @@ def order_entry(root: Path, files: list[str]) -> str:
     return "".join(lines)
 
 
-def run_files(root: Path, files: list[str]) -> tuple[int, str]:
-    proc = subprocess.run(node_command(root, files), cwd=root, capture_output=True, text=True)
+def run_files(root: Path, files: list[str], worlds: bool) -> tuple[int, str]:
+    proc = subprocess.run(node_command(root, files, worlds), cwd=root, capture_output=True, text=True)
     return proc.returncode, proc.stdout + proc.stderr
 
 
 def run_node(root: Path, files: list[str], reverse: bool = False) -> tuple[int, str]:
+    worlds = files[0].startswith(WORLDS_FOLDER)
     if not reverse or len(files) < 2:
-        return run_files(root, files)
+        return run_files(root, files, worlds)
     with tempfile.TemporaryDirectory(prefix="front-tests-") as tmp:
         name = f"front-order-{posixpath.dirname(files[0]).replace('/', '-')}.mjs"
         entry = Path(tmp) / name
         entry.write_text(order_entry(root, files), encoding="utf-8")
-        return run_files(root, [entry.as_posix()])
+        return run_files(root, [entry.as_posix()], worlds)
 
 
 def parse_output(output: str) -> tuple[bool, list[str], dict[str, int]]:
