@@ -89,20 +89,23 @@ func TestAnthropicSubscriptionKeepsItsSectionLabel(t *testing.T) {
 
 func TestAnthropicAPIKeyUnsafeFileIsAnAuthFailure(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX permissions")
-	}
 	dir := t.TempDir()
 	path := writePrivateKeyFile(t, dir, "work.key", testAnthropicKey, 0o600)
 	provider := &Anthropic{home: dir, conf: &config.AccountConfig{KeyFiles: []*config.AccountConfig{{KeyFile: path}}}}
 	account := provider.apiMachineAccounts()[0]
-	if err := os.Chmod(path, 0o644); err != nil {
+	var err error
+	if runtime.GOOS == "windows" {
+		err = os.Remove(path)
+	} else {
+		err = os.Chmod(path, 0o644)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	if code := provider.ReadQuotasConditionCode(account); code != apiv3.QuotaReadAuthFailed {
 		t.Fatalf("condition code = %q", code)
 	}
-	_, err := provider.ResolveAccountSecret(provider.Identifier(account))
+	_, err = provider.ResolveAccountSecret(provider.Identifier(account))
 	if err == nil || strings.Contains(err.Error(), testAnthropicKey) || !strings.Contains(err.Error(), "Anthropic API key") {
 		t.Fatalf("ResolveAccountSecret err = %v", err)
 	}
