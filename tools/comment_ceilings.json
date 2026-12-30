@@ -89,7 +89,7 @@
   "server/internal/ports/content": 143,
   "server/internal/ports/incidents": 4,
   "server/internal/ports/machines": 51,
-  "server/internal/ports/memory": 60,
+  "server/internal/ports/memory": 24,
   "server/internal/ports/messaging": 106,
   "server/internal/ports/orchestration": 137,
   "server/internal/ports/projects": 57,
