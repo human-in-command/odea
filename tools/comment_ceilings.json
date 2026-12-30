@@ -25,7 +25,7 @@
   "connector/internal/pyjson": 64,
   "connector/internal/reaper": 34,
   "connector/internal/sessionsecrets": 59,
-  "connector/internal/shim": 114,
+  "connector/internal/shim": 50,
   "connector/internal/stale": 105,
   "connector/internal/state": 72,
   "connector/internal/testguard": 12,

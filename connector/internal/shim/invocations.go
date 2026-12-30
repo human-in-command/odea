@@ -1,9 +1,5 @@
 package shim
 
-// The detection of `odea` invocations in a Bash command, and the refusal of
-// a write run by a sub-agent (extracted from bash.go — this file decides,
-// the other analyzes the structure of the script).
-
 import (
 	"bytes"
 	"encoding/json"
@@ -11,7 +7,6 @@ import (
 	"strings"
 )
 
-// SubagentReason: the reason for the refusal.
 const SubagentReason = "Odea: refused — a subagent does not write on Odea: " +
 	"\"odea %s\" would speak on behalf of the main agent. Report back to your " +
 	"main agent, who will write itself; reading remains allowed (odea threads, thread, read, " +
@@ -34,8 +29,7 @@ func fallbackInvocations(text string) [][]string {
 	return res
 }
 
-// AgoraInvocations follows `invocations_agora`: the calls to the `odea`
-// command in a Bash command, the list of their arguments.
+// AgoraInvocations follows `invocations_agora`.
 func AgoraInvocations(cmd string, depth int) [][]string {
 	if depth > 3 || !strings.Contains(cmd, "odea") {
 		return nil
@@ -151,11 +145,9 @@ func subagentRefusal(in subagentInput, isWrite func(argv []string, name string) 
 	return ""
 }
 
-// SubagentRefusalBytes follows `refus_sous_agent`: the reason for the refusal if
-// a SUB-AGENT (`agent_id` in the raw hook JSON) runs a writing `odea` command;
-// "" otherwise. `isWrite(argv, nom)` judges the whole call (`odea bloc
-// lire` reads, `odea bloc ajouter` writes). A UTF-8 byte order mark at the head
-// (a file written on Windows) is ignored.
+// SubagentRefusalBytes follows `refus_sous_agent`: "" unless a sub-agent (`agent_id`
+// in the raw hook JSON) runs a write. `isWrite` judges the whole call: `odea bloc lire`
+// reads, `odea bloc ajouter` writes.
 func SubagentRefusalBytes(raw []byte, isWrite func(argv []string, name string) bool) string {
 	raw = bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 	if len(bytes.TrimSpace(raw)) == 0 {
