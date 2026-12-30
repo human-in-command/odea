@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test as nodeTest } from 'node:test';
 
 const W = await import(new URL(
   '../../../web/js/sessions/session-welcome-pure.ts', import.meta.url).href);
@@ -10,7 +10,10 @@ const I = await import(new URL(
   '../../../web/js/i18n/i18n-pure.ts', import.meta.url).href);
 
 // The labels are asserted in English: the catalogue is read in the language of the reader.
-I.setAppLanguage('en');
+const test = (name, body) => nodeTest(name, () => {
+  I.setAppLanguage('en');
+  return body();
+});
 
 const f = () => {};
 const welcome = (x) => ({ session_id: 10, tool: 'claude-code', source: 'launch',
