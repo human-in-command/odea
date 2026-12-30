@@ -10,7 +10,6 @@ import (
 func TestArgsJSONRoundTripAndValidateInterop(t *testing.T) {
 	g := testGrammar(t)
 
-	// Parse a command with int, string, choice, bool flag, multiple option, and unset optional fields.
 	req, err := g.Parse([]string{"write", "42", "--file", "a.txt", "--file", "b.txt", "--summary", "hello"})
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
@@ -28,7 +27,6 @@ func TestArgsJSONRoundTripAndValidateInterop(t *testing.T) {
 		t.Fatalf("List(file) = %+v", files)
 	}
 
-	// MarshalJSON -> Validate round-trip.
 	raw, err := json.Marshal(req.Args)
 	if err != nil {
 		t.Fatalf("MarshalJSON: %v", err)
@@ -48,7 +46,6 @@ func TestArgsJSONRoundTripAndValidateInterop(t *testing.T) {
 		t.Fatalf("round-trip JSON mismatch:\n  got:  %s\n  want: %s", reMarshaled, raw)
 	}
 
-	// Verify empty list marshals as [] (never null) and SetString/Delete mutate cleanly.
 	req2, err := g.Parse([]string{"write", "7"})
 	if err != nil {
 		t.Fatalf("Parse write 7: %v", err)
@@ -69,7 +66,6 @@ func TestArgsJSONRoundTripAndValidateInterop(t *testing.T) {
 		t.Fatal("Delete(summary) did not remove key")
 	}
 
-	// Verify Validate preserves isTruthy / pyInt semantics on edge inputs.
 	vArgs, err := g.Validate("react", []byte(`{"thread":10,"message":20,"reaction":"ok","remove":1}`))
 	if err != nil {
 		t.Fatalf("Validate react: %v", err)

@@ -6,14 +6,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// fault is a usage error with its reason. parse.go builds its errors with it.
 func fault(code apiv3.UsageReason, cmd, format string, a ...any) *UsageError {
 	e := usage(cmd, format, a...)
 	e.Code = code
 	return e
 }
 
-// about names the option or argument a usage error is about.
 func about(err error, name string) error {
 	var u *UsageError
 	if errors.As(err, &u) {
@@ -32,8 +30,6 @@ func aboutOption(err error, name string) error {
 	return about(err, name)
 }
 
-// Declares: is name an argument or an option of this command, common options
-// included?
 func (g *Grammar) Declares(command, name string) bool {
 	cmd := g.Command(command)
 	if cmd == nil {

@@ -81,7 +81,6 @@ func TestOptionLimits(t *testing.T) {
 	}
 }
 
-// Only the summary is cut, with a warning: the request is sent.
 func TestSummaryTruncated(t *testing.T) {
 	g := testGrammar(t)
 	for _, cmd := range []string{"write", "request", "ask"} {

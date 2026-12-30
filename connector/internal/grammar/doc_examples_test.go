@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// splitShellWords splits a command line the way a shell would for the
-// double-quoted arguments used in the help examples.
 func splitShellWords(line string) []string {
 	var out []string
 	var cur strings.Builder
@@ -33,8 +31,6 @@ func splitShellWords(line string) []string {
 	return out
 }
 
-// Every command line of the `doc` help example parses with the grammar: the
-// examples cannot name a command, a flag or a form that does not exist.
 func TestDocHelpExamplesParse(t *testing.T) {
 	g := testGrammar(t)
 	help, err := g.Help("doc")

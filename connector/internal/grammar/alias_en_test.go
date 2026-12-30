@@ -125,10 +125,6 @@ func TestHelpIsEnglishByDefault(t *testing.T) {
 	}
 }
 
-// A call typed in French is answered in English: the unknown command is
-// quoted the English way, the suggestions are the English names (the French
-// ones only when the call itself is French), the known options are the
-// English flags.
 func TestUsageLinesAreEnglish(t *testing.T) {
 	g := testGrammar(t)
 	for _, c := range []struct {
@@ -155,8 +151,6 @@ func TestUsageLinesAreEnglish(t *testing.T) {
 	}
 }
 
-// The project of a spawn: `--project` is the flag the help shows, `--repo` and
-// the French `--depot` stay accepted, silently: the three give the same request.
 func TestSpawnProjectFlagAliases(t *testing.T) {
 	g := testGrammar(t)
 	var want []byte
