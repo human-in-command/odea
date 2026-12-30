@@ -409,14 +409,17 @@ test('new Teams screen i18n keys exist in both FR and EN', () => {
     'people.revoke',
     'people.close',
   ];
-  for (const lang of ['fr', 'en']) {
-    setAppLanguage(lang);
-    for (const key of keys) {
-      const val = tp(key);
-      assert.ok(val && val !== key, `Missing ${lang} translation for ${key}`);
+  try {
+    for (const lang of ['fr', 'en']) {
+      setAppLanguage(lang);
+      for (const key of keys) {
+        const val = tp(key);
+        assert.ok(val && val !== key, `Missing ${lang} translation for ${key}`);
+      }
     }
+  } finally {
+    setAppLanguage('fr');
   }
-  setAppLanguage('fr');
 });
 
 test('loadPeople displays unreadSentence when GET /api/v3/ui/people returns unread parts', async () => {

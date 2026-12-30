@@ -138,11 +138,14 @@ test('groupTeamParticipants separates humans and lent agents cleanly', () => {
 });
 
 test('expiryLabel localizes FR and EN no-expiry fallback', () => {
-  setAppLanguage('fr');
-  assert.equal(L.expiryLabel(null), 'sans échéance');
-  setAppLanguage('en');
-  assert.equal(L.expiryLabel(null), 'no expiry');
-  setAppLanguage('fr');
+  try {
+    setAppLanguage('fr');
+    assert.equal(L.expiryLabel(null), 'sans échéance');
+    setAppLanguage('en');
+    assert.equal(L.expiryLabel(null), 'no expiry');
+  } finally {
+    setAppLanguage('fr');
+  }
 });
 
 test('machineLentSummaryLine renders a read-only summary line only when the machine has active loans', async () => {
