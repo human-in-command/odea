@@ -246,6 +246,9 @@ func primeConnector(m contract.Machine, o connectorOptions) (c *connector.Connec
 	}
 	// The startup guard (Windows) counts AFTER the lock.
 	afterLock(c.Machine, ch, locks, !o.one, log)
+	if ch.State != "" {
+		c.SetActionsFile(filepath.Join(ch.State, "unfinished_actions.json"))
+	}
 	updateGuard(c.Machine, ch, log)
 	for _, l := range connector.IgnoredSettings(conf) {
 		log("local configuration: " + l)

@@ -60,6 +60,7 @@ func (c *Connector) runLoop(stop <-chan struct{}) {
 		watchdog = newLoopWatchdog(c.WatchdogInterval, c.Notify, time.Now)
 		watchdog.start(wdStop)
 	}
+	go c.reportInterrupted(c.reportAction)
 	state := loopState{pause: time.Second}
 	for {
 		if loopStopped(stop) {
@@ -111,12 +112,18 @@ func (c *Connector) loopStep(state *loopState, watchdog *loopWatchdog) error {
 	if cfgVersion.Truthy() {
 		path += "&configuration=" + cfgVersion.String()
 	}
+	if !c.beginPoll() {
+		time.Sleep(time.Second)
+		return nil
+	}
 	raw, err := c.CallRaw("GET", path, nil, (WaitS+15)*time.Second, 0)
 	watchdog.beat()
 	if err != nil {
+		c.endPoll(nil)
 		return err
 	}
 	nextVersion, hasCfgVersion, servedVersion, actions := decodeConnectorActionsResponse(raw)
+	c.endPoll(actions)
 	if hasCfgVersion && !nextVersion.Equal(cfgVersion) {
 		c.mu.Lock()
 		c.configToReread = true

@@ -141,6 +141,7 @@ type Connector struct {
 
 	availableVersions availableVersions
 	holds             toolHolds
+	actions           actionLedger
 	toolClock         toolClock
 	OnToolReleased    func()
 	launchMu          sync.Mutex

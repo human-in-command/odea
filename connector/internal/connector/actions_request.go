@@ -298,6 +298,7 @@ func (c *Connector) handleLaunch(action decodedAction) {
 // dead connection; cause and fix on the server side).
 func (c *Connector) performAction(d decodedAction) {
 	id, _, _, typ, _ := d.fields()
+	defer c.finishAction(id)
 	defer func() {
 		if r := recover(); r != nil {
 			c.Journal(fmt.Sprintf("action %s: recovered panic (%T)", id, r))
@@ -307,6 +308,7 @@ func (c *Connector) performAction(d decodedAction) {
 	c.Journal(fmt.Sprintf("action %s %s", id, typ))
 	res := runOnDecoded(c, d)
 	c.Journal(fmt.Sprintf("action %s : %s %s", id, res.Status, journalDetail(res)))
+	c.settleAction(id, res)
 	c.reportAction(id, res)
 	c.WakeSessions(true)
 }

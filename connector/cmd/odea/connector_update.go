@@ -327,7 +327,8 @@ func installUpdate(c *connector.Connector, ch state.Paths, shut func(), log func
 		if deliverer != nil {
 			deliverer.Suspend("update " + m.Version)
 		}
-		update.AwaitTurns(func() []string { return turnsInFlight(c.Tools) },
+		c.CloseIntake()
+		update.AwaitTurns(func() []string { return append(turnsInFlight(c.Tools), c.ActionsInFlight()...) },
 			update.MaxTurnsWait, update.TurnsWaitStep, nil, log)
 	}
 	if err := update.Install(m, target, ch, tryBinary, wait); err != nil {
@@ -335,6 +336,7 @@ func installUpdate(c *connector.Connector, ch state.Paths, shut func(), log func
 		if deliverer != nil {
 			deliverer.Lift() // nothing was replaced: the machine does not stay mute
 		}
+		c.OpenIntake()
 		return
 	}
 	log(fmt.Sprintf("update: %s installed, restarting on new version", m.Version))
