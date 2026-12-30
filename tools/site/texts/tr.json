@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "güvenli dağıtım kılavuzu →"
   },
+  "shots": {
+    "close": "Kapat"
+  },
   "footer": {
     "creditsSummary": "Özgür yazılımlar üzerinde kurulu — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "Özgür yazılımlar üzerinde kurulu",

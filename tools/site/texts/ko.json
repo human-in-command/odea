@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "안전한 배포 가이드 →"
   },
+  "shots": {
+    "close": "닫기"
+  },
   "footer": {
     "creditsSummary": "자유 소프트웨어 기반 — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "자유 소프트웨어 기반",

@@ -436,6 +436,57 @@ if (stage && LOOPS.length && !matchMedia('(prefers-reduced-motion: reduce)').mat
   root.addEventListener('odea:look', refresh);
 }
 
+const zoom = $('zoom');
+if (zoom && zoom.showModal) {
+  const zoomBox = $('zoom-box'), zoomImg = $('zoom-img'), zoomClose = $('zoom-close');
+  const SHOTS = 'img[data-shot], img.night';
+  let opener = null;
+
+  const onDisplay = (im) => !im.closest('.stage-frame, .net') || im.classList.contains('on');
+
+  const markShots = () => document.querySelectorAll(SHOTS).forEach((im) => {
+    const open = onDisplay(im) && Boolean(im.getAttribute('src'));
+    im.classList.toggle('zoomable', open);
+    if (open) {
+      im.tabIndex = 0;
+      im.setAttribute('role', 'button');
+      im.setAttribute('aria-haspopup', 'dialog');
+    } else {
+      im.removeAttribute('tabindex');
+      im.removeAttribute('role');
+      im.removeAttribute('aria-haspopup');
+    }
+  });
+
+  const openShot = (im) => {
+    opener = im;
+    zoomImg.src = im.currentSrc || im.src;
+    zoomImg.alt = im.alt;
+    zoom.setAttribute('aria-label', im.alt);
+    zoom.showModal();
+    root.classList.add('zoom-open');
+  };
+
+  zoom.addEventListener('close', () => {
+    root.classList.remove('zoom-open');
+    zoomImg.removeAttribute('src');
+    opener?.focus();
+    opener = null;
+  });
+  zoomClose.onclick = () => zoom.close();
+  zoom.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); zoomClose.focus(); } });
+  zoom.addEventListener('click', (e) => { if (e.target === zoom || e.target === zoomBox) zoom.close(); });
+  document.addEventListener('click', (e) => { if (e.target.classList?.contains('zoomable')) openShot(e.target); });
+  document.addEventListener('keydown', (e) => {
+    if (!['Enter', ' '].includes(e.key) || !e.target.classList?.contains('zoomable')) return;
+    e.preventDefault();
+    openShot(e.target);
+  });
+  root.addEventListener('odea:tab', markShots);
+  root.addEventListener('odea:look', markShots);
+  markShots();
+}
+
 addEventListener('scroll', () => $('top')?.classList.toggle('on', scrollY > 32), { passive: true });
 const io = new IntersectionObserver((entries) => {
   entries.forEach((e) => {
