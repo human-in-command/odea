@@ -15,6 +15,12 @@ var _ uiports.UIQuotasRepository = (*UIRepo)(nil)
 // ListUIQuotaAccounts returns the tool accounts owned by userID in provider/label/id order.
 func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uiports.UIQuotaAccountRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
+		WITH user_tool_choices AS (
+			SELECT COALESCE(json_agg(json_build_object('machine', m.name, 'kind', ic.kind, 'key', ic.key, 'state', ic.state)), '[]'::json) AS choices
+			FROM inventory_choices ic
+			JOIN machines m ON m.id = ic.machine_id
+			WHERE m.owner_user_id = $1 AND m.retired_at IS NULL AND ic.kind IN ('tool', 'outil')
+		)
 		SELECT ta.id, ta.provider, ta.label, ta.type, ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
 		       COALESCE(ta.preferred_tool, ''), COALESCE(ta.prompt_cache_ttl, ''), ta.key, tool_account_capabilities(ta.id, ta.capabilities),
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
@@ -32,14 +38,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		           FROM tool_account_allowances al
 		           WHERE al.tool_account_id = ta.id
 		       ), '[]'::json) AS allowances,
-		       COALESCE((
-		           SELECT json_agg(json_build_object('machine', m.name, 'kind', ic.kind, 'key', ic.key, 'state', ic.state))
-		           FROM inventory_choices ic
-		           JOIN machines m ON m.id = ic.machine_id
-		           WHERE m.owner_user_id = ta.owner_user_id AND m.retired_at IS NULL
-		             AND ic.kind IN ('tool', 'outil')
-		             AND (ta.capabilities -> 'machines') ? m.name
-		       ), '[]'::json) AS tool_choices
+		       (SELECT choices FROM user_tool_choices) AS tool_choices
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
