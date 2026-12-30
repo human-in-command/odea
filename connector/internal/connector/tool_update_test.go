@@ -48,7 +48,7 @@ type updateTool struct {
 }
 
 func (u *updateTool) DetectInstallation() (*contract.Installation, error) {
-	return &contract.Installation{Binary: "/nulle/part/tool", Version: u.version}, nil
+	return &contract.Installation{Binary: "/nowhere/tool", Version: u.version}, nil
 }
 func (*updateTool) AvailableVersion(*contract.Installation) (contract.Release, error) {
 	return contract.Release{}, nil
@@ -86,6 +86,7 @@ func TestUpdateHeldTool(t *testing.T) {
 		"new version":    {"2.0.0", nil, "", true},
 		"same version":   {"1.0.0", nil, apiv3.ToolUpdateVersionUnchanged, false},
 		"failed command": {"2.0.0", errors.New("update failed: /home/someone"), apiv3.ToolUpdateFailed, false},
+		"no version":     {"", nil, apiv3.ToolUpdateFailed, false},
 	} {
 		tool := &updateTool{version: "1.0.0", next: c.next, err: c.err}
 		conn := updatingConnector(t, tool)
@@ -130,13 +131,13 @@ func TestRunToolUpdateReadsOnlyThatToolsSessions(t *testing.T) {
 		"another tool never delays": {"other", contract.ActivityWorking, 1},
 	} {
 		declared := 0
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.Method == http.MethodPut {
+		server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			if request.Method == http.MethodPut {
 				declared++
-				_, _ = w.Write([]byte("{}"))
+				_, _ = writer.Write([]byte("{}"))
 				return
 			}
-			_ = json.NewEncoder(w).Encode(apiv3.ConnectorSessionsResponse{
+			_ = json.NewEncoder(writer).Encode(apiv3.ConnectorSessionsResponse{
 				Sessions: []apiv3.Session{{SessionID: 1, AgentType: c.sessionTool}}})
 		}))
 		base := &updateTool{version: "1.0.0", next: "2.0.0"}
@@ -165,28 +166,28 @@ func TestRunToolUpdateReadsOnlyThatToolsSessions(t *testing.T) {
 }
 
 func TestToolHoldStopsOnlyThatToolAndLifts(t *testing.T) {
-	var h toolHolds
-	release, ok := h.tryUse("fake")
+	var holds toolHolds
+	release, ok := holds.tryUse("fake")
 	if !ok {
 		t.Fatal("a free tool must be usable")
 	}
-	if _, ok := h.hold("fake"); ok {
+	if _, ok := holds.hold("fake"); ok {
 		t.Fatal("a tool in use must not be held")
 	}
 	release()
-	lift, ok := h.hold("fake")
+	lift, ok := holds.hold("fake")
 	if !ok {
 		t.Fatal("a free tool must be held")
 	}
-	if _, ok := h.tryUse("fake"); ok {
+	if _, ok := holds.tryUse("fake"); ok {
 		t.Error("a held tool must not be used")
 	}
-	if _, ok := h.tryUse("other"); !ok {
+	if _, ok := holds.tryUse("other"); !ok {
 		t.Error("another tool must stay usable")
 	}
 	resumed := make(chan struct{})
 	go func() {
-		h.use("fake")()
+		holds.use("fake")()
 		close(resumed)
 	}()
 	lift()

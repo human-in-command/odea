@@ -253,25 +253,29 @@ func runOnDecoded(c *Connector, d decodedAction) (res *ActionResult) {
 	return r
 }
 
-func (c *Connector) handleDecodedAction(d decodedAction) {
-	switch d.typ {
+func (c *Connector) handleDecodedAction(action decodedAction) {
+	switch action.typ {
 	case CapToolUpdate:
-		go c.performAction(d)
+		go c.performAction(action)
 	case CapLaunch:
-		c.handleLaunch(d)
+		c.handleLaunch(action)
 	default:
-		c.performAction(d)
+		c.performAction(action)
 	}
 }
 
-func (c *Connector) handleLaunch(d decodedAction) {
-	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](d.params)
+func (c *Connector) handleLaunch(action decodedAction) {
+	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](action.params)
 	name, _ := rawString(values["tool"])
+	if name == "" {
+		c.performAction(action)
+		return
+	}
 	perform := func(release func()) {
 		defer release()
 		c.launchMu.Lock()
 		defer c.launchMu.Unlock()
-		c.performAction(d)
+		c.performAction(action)
 	}
 	if release, ok := c.holds.tryUse(name); ok {
 		perform(release)

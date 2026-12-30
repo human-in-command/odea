@@ -39,15 +39,15 @@ func awaitRest(rest func() (func(), bool), clock toolClock, limit, every time.Du
 	}
 }
 
-func (c *Connector) runToolUpdate(id, name string, o contract.Tool) *ActionResult {
+func (c *Connector) runToolUpdate(id, name string, tool contract.Tool) *ActionResult {
 	c.mu.Lock()
 	inst := c.installations[name]
 	c.mu.Unlock()
-	u, ok := o.(contract.Updates)
+	updates, ok := tool.(contract.Updates)
 	if !ok || inst == nil {
 		return toolUpdateResult(apiv3.ToolUpdateResult{Cause: apiv3.ToolUpdateFailed})
 	}
-	release, ok := awaitRest(func() (func(), bool) { return c.restTool(name, o, inst) },
+	release, ok := awaitRest(func() (func(), bool) { return c.restTool(name, tool, inst) },
 		c.toolClock.orReal(), toolRestLimit, toolRestEvery)
 	if !ok {
 		return toolUpdateResult(apiv3.ToolUpdateResult{Cause: apiv3.ToolUpdateToolBusy, VersionBefore: inst.Version})
@@ -58,7 +58,7 @@ func (c *Connector) runToolUpdate(id, name string, o contract.Tool) *ActionResul
 			c.OnToolReleased()
 		}
 	}()
-	return toolUpdateResult(c.updateHeldTool(id, name, o, u))
+	return toolUpdateResult(c.updateHeldTool(id, name, tool, updates))
 }
 
 func toolUpdateResult(outcome apiv3.ToolUpdateResult) *ActionResult {
@@ -71,21 +71,26 @@ func toolUpdateResult(outcome apiv3.ToolUpdateResult) *ActionResult {
 	return res
 }
 
-func (c *Connector) updateHeldTool(id, name string, o contract.Tool, u contract.Updates) apiv3.ToolUpdateResult {
-	before, err := detectOn(o)
+func (c *Connector) updateHeldTool(id, name string, tool contract.Tool, updates contract.Updates) apiv3.ToolUpdateResult {
+	before, err := detectOn(tool)
 	if err != nil || before == nil {
 		c.Journal(fmt.Sprintf("action %s: %s not detected before its update (%v)", id, name, err))
 		return apiv3.ToolUpdateResult{Cause: apiv3.ToolUpdateFailed}
 	}
 	outcome := apiv3.ToolUpdateResult{VersionBefore: before.Version}
-	if _, err := u.Update(before); err != nil {
+	if _, err := updates.Update(before); err != nil {
 		c.Journal(fmt.Sprintf("action %s: update of %s failed: %v", id, name, err))
 		outcome.Cause = apiv3.ToolUpdateFailed
 		return outcome
 	}
-	after, err := detectOn(o)
+	after, err := detectOn(tool)
 	if err != nil || after == nil {
 		c.Journal(fmt.Sprintf("action %s: %s not detected after its update (%v)", id, name, err))
+		outcome.Cause = apiv3.ToolUpdateFailed
+		return outcome
+	}
+	if after.Version == "" {
+		c.Journal(fmt.Sprintf("action %s: %s has no readable version after its update", id, name))
 		outcome.Cause = apiv3.ToolUpdateFailed
 		return outcome
 	}
@@ -94,15 +99,15 @@ func (c *Connector) updateHeldTool(id, name string, o contract.Tool, u contract.
 		outcome.Cause = apiv3.ToolUpdateVersionUnchanged
 		return outcome
 	}
-	c.declareUpdatedTool(id, name, o, after)
+	c.declareUpdatedTool(id, name, tool, after)
 	return outcome
 }
 
-func (c *Connector) declareUpdatedTool(id, name string, o contract.Tool, inst *contract.Installation) {
+func (c *Connector) declareUpdatedTool(id, name string, tool contract.Tool, inst *contract.Installation) {
 	c.mu.Lock()
 	c.installations[name] = inst
 	c.mu.Unlock()
-	if r, ok := o.(contract.ModelsRefresher); ok {
+	if r, ok := tool.(contract.ModelsRefresher); ok {
 		r.RefreshModels()
 	}
 	if err := c.Declare(); err != nil {
@@ -110,29 +115,29 @@ func (c *Connector) declareUpdatedTool(id, name string, o contract.Tool, inst *c
 	}
 }
 
-func (c *Connector) restTool(name string, o contract.Tool, inst *contract.Installation) (func(), bool) {
-	if c.toolBusy(name, o, inst) {
+func (c *Connector) restTool(name string, tool contract.Tool, inst *contract.Installation) (func(), bool) {
+	if c.toolBusy(name, tool, inst) {
 		return nil, false
 	}
 	release, ok := c.holds.hold(name)
 	if !ok {
 		return nil, false
 	}
-	if c.toolBusy(name, o, inst) {
+	if c.toolBusy(name, tool, inst) {
 		release()
 		return nil, false
 	}
 	return release, true
 }
 
-func (c *Connector) toolBusy(name string, o contract.Tool, inst *contract.Installation) (busy bool) {
+func (c *Connector) toolBusy(name string, tool contract.Tool, inst *contract.Installation) (busy bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			c.Journal(fmt.Sprintf("%s: activity unreadable (%T)", name, r))
 			busy = true
 		}
 	}()
-	if t, ok := o.(contract.TurnsInFlight); ok && len(t.TurnsInFlight()) > 0 {
+	if t, ok := tool.(contract.TurnsInFlight); ok && len(t.TurnsInFlight()) > 0 {
 		return true
 	}
 	served, err := c.ReadSessions()
@@ -144,11 +149,11 @@ func (c *Connector) toolBusy(name string, o contract.Tool, inst *contract.Instal
 		if s.AgentType != name {
 			continue
 		}
-		if local, no := o.LocalSession(refOf(s)); no == nil && c.sessionBusy(o, local) {
+		if local, no := tool.LocalSession(refOf(s)); no == nil && c.sessionBusy(tool, local) {
 			return true
 		}
 	}
-	lister, ok := o.(contract.ListsSessions)
+	lister, ok := tool.(contract.ListsSessions)
 	if !ok || lister.ListSessionsCondition(inst) != "" {
 		return false
 	}
@@ -158,17 +163,17 @@ func (c *Connector) toolBusy(name string, o contract.Tool, inst *contract.Instal
 		return true
 	}
 	for i := range local {
-		if c.sessionBusy(o, &local[i]) {
+		if c.sessionBusy(tool, &local[i]) {
 			return true
 		}
 	}
 	return false
 }
 
-func (c *Connector) sessionBusy(o contract.Tool, s *contract.LocalSession) bool {
-	states := contract.CapabilitiesOf(o, contract.LevelTool, contract.ScopeSession, s)
+func (c *Connector) sessionBusy(tool contract.Tool, session *contract.LocalSession) bool {
+	states := contract.CapabilitiesOf(tool, contract.LevelTool, contract.ScopeSession, session)
 	if yes(states, CapTurn) {
-		inTurn, known, err := o.(contract.ReadsTurnState).ReadTurnState(s)
+		inTurn, known, err := tool.(contract.ReadsTurnState).ReadTurnState(session)
 		if err != nil || (known && inTurn) {
 			return true
 		}
@@ -176,7 +181,7 @@ func (c *Connector) sessionBusy(o contract.Tool, s *contract.LocalSession) bool 
 	if !yes(states, CapActivity) {
 		return false
 	}
-	a, known, err := o.(contract.ReadsActivity).ReadActivity(s)
+	a, known, err := tool.(contract.ReadsActivity).ReadActivity(session)
 	if err != nil {
 		return true
 	}

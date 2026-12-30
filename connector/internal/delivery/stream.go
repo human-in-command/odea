@@ -105,7 +105,8 @@ func (l *Deliverer) OneTurn() bool {
 			continue
 		}
 		if l.held(s.Tool) {
-			s.nextTry = now + EntriesS
+			later = append(later, now+EntriesS)
+			continue
 		}
 		if s.nextTry <= now {
 			readyList = append(readyList, s)
@@ -438,8 +439,12 @@ func (l *Deliverer) StreamLoop() {
 					if s.closed {
 						continue
 					}
-					if first || s.nextTry < waiting {
-						waiting, first = s.nextTry, false
+					next := s.nextTry
+					if l.held(s.Tool) {
+						next = l.Clock() + EntriesS
+					}
+					if first || next < waiting {
+						waiting, first = next, false
 					}
 				}
 				if !first {
