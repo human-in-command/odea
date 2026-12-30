@@ -10,7 +10,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ShareAttachment links an attachment to a message that did not upload it.
 func (r *ContentRepo) ShareAttachment(ctx context.Context, messageID, attID int64) error {
 	querier := QuerierFromContext(ctx, r.pool)
 	if _, err := querier.Exec(ctx, `
