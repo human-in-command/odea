@@ -154,6 +154,7 @@ type ThreadDetail struct {
 	Scope              string                    `json:"scope"`
 	Spaces             []string                  `json:"spaces"`
 	State              ThreadState               `json:"state"`
+	Steps              ThreadSteps               `json:"steps"`
 	Subject            string                    `json:"subject"`
 	SystemMessageID    *int64                    `json:"system_message_id,omitempty"`
 	Team               *ThreadTeam               `json:"team"`

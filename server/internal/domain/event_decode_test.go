@@ -10,8 +10,8 @@ func TestClosedListsAndActorKinds(t *testing.T) {
 	t.Parallel()
 
 	kinds := AllEventKinds()
-	if len(kinds) != 37 {
-		t.Fatalf("AllEventKinds len = %d, want 37", len(kinds))
+	if len(kinds) != 40 {
+		t.Fatalf("AllEventKinds len = %d, want 40", len(kinds))
 	}
 	seen := make(map[EventKind]bool, len(kinds))
 	for _, k := range kinds {
@@ -98,6 +98,9 @@ func TestDecodeAndEncodeAllEventKinds(t *testing.T) {
 		{"bloc_statut", `{"qui":"op@a","extrait":"Intro","statut":"retenu","libelle":"Kept","bloc":1}`, "", "", EventKindBlockStatus},
 		{"bloc_remarque", `{"qui":"op@a","extrait":"Intro","bloc":1}`, "", "", EventKindBlockRemark},
 		{"document_remarque", `{"qui":"op@a","titre":"Spec"}`, "", "", EventKindDocumentRemark},
+		{"etape_ajout", `{"actor":{"name":"alice@odea"},"body":"Draft plan","status":"in_progress","step_id":1}`, "", "", EventKindStepAdded},
+		{"etape_statut", `{"actor":{"name":"alice@odea"},"body":"Draft plan","from":"in_progress","to":"done","step_id":1}`, "", "", EventKindStepStatus},
+		{"etape_retrait", `{"actor":{"name":"alice@odea"},"body":"Old item","status":"to_discuss","step_id":2}`, "", "", EventKindStepRemoved},
 	}
 
 	covered := make(map[EventKind]bool, len(samples))

@@ -51,7 +51,7 @@ export interface EventPayload {
   excerpt?: string;
   title?: string;
   label?: string;
-  status?: import('../../../tests/front/types/api.generated.js').DomainBlockDecisionStatus;
+  status?: import('../../../tests/front/types/api.generated.js').DomainBlockDecisionStatus | import('../../../tests/front/types/api.generated.js').Apiv3ThreadStepStatus;
   days?: number;
   days_text?: string;
   reason?: string;
@@ -98,10 +98,10 @@ export interface EventPayload {
   permissions?: import('../../../tests/front/types/api.generated.js').Apiv3GatewayPermission;
   target_gateway_id?: number;
   confirmed?: boolean;
-  from?: import('../../../tests/front/types/api.generated.js').Apiv3ThreadAccess;
+  from?: import('../../../tests/front/types/api.generated.js').Apiv3ThreadAccess | import('../../../tests/front/types/api.generated.js').Apiv3ThreadStepStatus;
   goal?: string;
   previous?: string;
-  to?: import('../../../tests/front/types/api.generated.js').Apiv3ThreadAccess;
+  to?: import('../../../tests/front/types/api.generated.js').Apiv3ThreadAccess | import('../../../tests/front/types/api.generated.js').Apiv3ThreadStepStatus;
   agent_id?: number;
   agent_name?: string;
   direction?: string;

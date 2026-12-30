@@ -108,6 +108,9 @@ func TestMaskedEventDataReadsBackIntoItsEvent(t *testing.T) {
 		domain.RemovedEvent{Actor: actor, Cause: domain.RemoveCauseRequested, Removed: lineHandle, AgentID: 7, SessionID: entrantSess, ByAgentID: 8},
 		domain.DocumentEvent{Actor: domain.EventActor{Kind: domain.EventActorAgent, Name: lineHandle}, Title: "Plan"},
 		domain.EndRequestedEvent{Actor: actor, Session: lineHandle + "#abcde"},
+		domain.StepAddedEvent{Actor: actor, Body: "Check " + lineHandle, Status: domain.ThreadStepStatusInProgress, StepID: 1},
+		domain.StepStatusEvent{Actor: actor, Body: "Check " + lineHandle, From: domain.ThreadStepStatusInProgress, To: domain.ThreadStepStatusDone, StepID: 1},
+		domain.StepRemovedEvent{Actor: actor, Body: "Drop " + lineHandle, Status: domain.ThreadStepStatusToDiscuss, StepID: 2},
 	}
 	for _, viewer := range []int64{42, 99} {
 		for _, ev := range events {

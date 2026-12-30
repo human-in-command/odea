@@ -138,3 +138,10 @@ func (h *Handler) loadThreadVisibleTo(ctx context.Context, th domain.ThreadDetai
 	}
 	return names
 }
+
+func (h *Handler) loadThreadSteps(ctx context.Context, threadID int64) ([]domain.ThreadStep, error) {
+	if h.deps.Messaging == nil {
+		return []domain.ThreadStep{}, nil
+	}
+	return h.deps.Messaging.ListThreadSteps(ctx, threadID)
+}

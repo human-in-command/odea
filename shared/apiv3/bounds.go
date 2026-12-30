@@ -21,6 +21,11 @@ const (
 	DecisionMaxLen    = 500
 	MandateLineMaxLen = 200
 
+	ThreadStepsMax       = 20
+	ThreadStepsShownMax  = 7
+	ThreadStepBodyMinLen = 1
+	ThreadStepBodyMaxLen = 300
+
 	// Session and repository role bounds.
 	RoleMinLen           = 1
 	RoleMaxLen           = 60

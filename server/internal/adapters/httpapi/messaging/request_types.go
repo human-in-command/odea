@@ -1,6 +1,10 @@
 package messaging
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/server/internal/domain"
+)
 
 // The request bodies of this package that the OpenAPI document describes. The
 // `api` tags carry what a type does not say; see internal/webcontract.
@@ -132,6 +136,17 @@ type goalBody struct {
 
 type renameBody struct {
 	Subject string `json:"subject" api:"required"`
+}
+
+type threadStepBody struct {
+	ID     *int64                  `json:"id" api:"min=1.0"`
+	Body   string                  `json:"body" api:"required,min=1,max=300"`
+	Status domain.ThreadStepStatus `json:"status" api:"default=to_discuss"`
+}
+
+type replaceThreadStepsBody struct {
+	Version string           `json:"version" api:"required,min=1"`
+	Steps   []threadStepBody `json:"steps" api:"required,max=20"`
 }
 
 // postMessageBody is documented as a free object: none of its fields is in the

@@ -35,6 +35,12 @@ func DecodeThreadEvent(kind string, raw json.RawMessage, content, causedBy strin
 		return decodeRenamedEvent(raw, content, causedBy)
 	case EventKindMandate:
 		return decodeMandateEvent(raw, content, causedBy)
+	case EventKindStepAdded:
+		return decodeStepAddedEvent(raw, causedBy)
+	case EventKindStepStatus:
+		return decodeStepStatusEvent(raw, causedBy)
+	case EventKindStepRemoved:
+		return decodeStepRemovedEvent(raw, causedBy)
 	default:
 		return decodeNonThreadEvent(canonical, raw, content, causedBy)
 	}

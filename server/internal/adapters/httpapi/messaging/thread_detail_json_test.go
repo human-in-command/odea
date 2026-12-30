@@ -131,7 +131,7 @@ func TestThreadDetailKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		"id", "type", "subject", "state", "scope", "team", "team_visibility", "visible_to", "me_participant", "created_by_me",
+		"id", "type", "subject", "state", "steps", "scope", "team", "team_visibility", "visible_to", "me_participant", "created_by_me",
 		"access", "access_editable", "access_reason", "tier", "created_by", "created_at", "last_message_id", "last_activity_at",
 		"closed_at", "closed_reason", "conclusion", "closed_by", "closed_by_creator", "reopened_at", "archived_at", "refers_to",
 		"human_quote", "human_name", "goal", "goal_stale", "goal_date", "goal_reviewed_at", "goal_reviewed_by", "goal_messages_since", "goal_reminders",

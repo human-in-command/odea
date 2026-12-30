@@ -229,9 +229,6 @@ const (
 
 var legacyMessageEvents = []MessageEvent{
 	MessageEventEffort,
-	MessageEventStepAdded,
-	MessageEventStepRemoved,
-	MessageEventStepStatus,
 }
 
 // AllMessageEvents returns every system message event: AllEventKinds plus

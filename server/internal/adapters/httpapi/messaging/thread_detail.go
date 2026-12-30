@@ -11,8 +11,8 @@ import (
 )
 
 // threadDetailIDs are the agents and sessions a thread refers to: its creator,
-// its mandate holder and its participants.
-func threadDetailIDs(th domain.ThreadDetail) (agentIDs, sessionIDs []int64) {
+// its mandate holder, its participants and step authors.
+func threadDetailIDs(th domain.ThreadDetail, steps []domain.ThreadStep) (agentIDs, sessionIDs []int64) {
 	agentIDSet := map[int64]struct{}{}
 	sessionIDSet := map[int64]struct{}{}
 	if th.CreatedBy > 0 {
@@ -33,6 +33,11 @@ func threadDetailIDs(th domain.ThreadDetail) (agentIDs, sessionIDs []int64) {
 		}
 		if p.SessionID != nil && *p.SessionID > 0 {
 			sessionIDSet[*p.SessionID] = struct{}{}
+		}
+	}
+	for _, step := range steps {
+		if step.AddedBy > 0 {
+			agentIDSet[step.AddedBy] = struct{}{}
 		}
 	}
 	return httpx.Int64Keys(agentIDSet), httpx.Int64Keys(sessionIDSet)
@@ -61,7 +66,11 @@ func identityWithSession(viewerUserID int64, ident httpx.AgentIdentityRow, sessi
 // wakeups, decisions, invitations, goal, mandate and context.
 func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor, th domain.ThreadDetail) (threadDetailResponse, error) {
 	now := h.deps.Clock.Now().UTC()
-	agentIDs, sessionIDs := threadDetailIDs(th)
+	rawSteps, err := h.loadThreadSteps(ctx, th.ID)
+	if err != nil {
+		return threadDetailResponse{}, err
+	}
+	agentIDs, sessionIDs := threadDetailIDs(th, rawSteps)
 	agentsMap, sessMap := h.reads().LookupAgentIdentities(ctx, actor.UserID, agentIDs, sessionIDs)
 	// One grouped read for the whole thread (#895).
 	deliveryStates := h.reads().LoadAnswerReadings(ctx, sessionIDs)
@@ -158,6 +167,7 @@ func (h *Handler) buildThreadDetailJSON(ctx context.Context, actor domain.Actor,
 		ReopenedAt:         httpx.NullableTimeStr(th.ReopenedAt),
 		Scope:              th.Scope,
 		State:              domain.ThreadState(th.State),
+		Steps:              renderThreadStepsView(actor.UserID, rawSteps, agentsMap, threadHasWorkingSession(th.State, parts), now),
 		Subject:            th.Subject,
 		Team:               threadTeamJSON(th.Scope, th.TeamID, teamsMap),
 		TeamVisibility:     teamVis,

@@ -92,6 +92,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST "+prefix, h.handleCreateThread)
 		mux.HandleFunc("GET "+prefix, h.handleListThreads)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}", h.handleGetThread)
+		mux.HandleFunc("PUT "+prefix+"/{thread_id}/steps", h.handleReplaceThreadSteps)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/participants", h.handleInviteParticipant)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/participants/removal", h.handleRemoveParticipant)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/join", h.handleJoinThread)

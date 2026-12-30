@@ -66,6 +66,9 @@ export const EVENT_DISPLAY_LEVEL: Record<EventName, LevelRule> = {
   request_withdrawn: 'grouped',
   secret_for_human: 'foreground',
   waiting_turn: 'grouped',
+  step_added: 'grouped',
+  step_removed: 'grouped',
+  step_status: 'grouped',
   wake: 'grouped',
 };
 

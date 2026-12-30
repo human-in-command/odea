@@ -78,6 +78,9 @@ type EventDataByName struct {
 	Reopened               domain.ReopenedEvent               `json:"reopened"`
 	RequestWithdrawn       domain.RequestWithdrawnEvent       `json:"request_withdrawn"`
 	SecretForHuman         domain.SecretForHumanEvent         `json:"secret_for_human"`
+	StepAdded              domain.StepAddedEvent              `json:"step_added"`
+	StepRemoved            domain.StepRemovedEvent            `json:"step_removed"`
+	StepStatus             domain.StepStatusEvent             `json:"step_status"`
 	WaitingTurn            domain.WaitingTurnEvent            `json:"waiting_turn"`
 	Wake                   domain.WakeEvent                   `json:"wake"`
 }
