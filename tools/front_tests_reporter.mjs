@@ -1,4 +1,3 @@
-// Node test reporter for tools/front_tests.py: one line per test file that reported back, one per failing test.
 export default async function* frontTestsReporter(source) {
   const files = new Set();
   for await (const event of source) {

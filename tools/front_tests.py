@@ -18,7 +18,6 @@ FRONT = "tests/front"
 SETUP = "tests/front/setup-locale.mjs"
 REPORTER = "tools/front_tests_reporter.mjs"
 
-# Files and folders run in a second pass, each process on its own. Keep the reason with the entry.
 ISOLATED = {
     "tests/front/for-you/": "for-you.ts sets window.matchMedia when it loads and keeps state in for-you-shared.ts.",
     "tests/front/machines/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
