@@ -144,7 +144,10 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "operation", minEnums: 2, lists: []map[string]bool{valuesOf(domain.AllBlockVersionOperations())}},
 		{property: "access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckAccessModes())}},
 		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckAccessModes())}},
-		{property: "event", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllMessageEvents())}},
+		{property: "event", exact: true, minEnums: 3, lists: []map[string]bool{
+			valuesOf(domain.AllMessageEvents()),
+			valuesOf(domain.AllGuestThreadEvents()),
+		}},
 		{property: "kind", minEnums: 2, lists: []map[string]bool{
 			valuesOf(domain.AllAuthFactorKinds()),
 			valuesOf(domain.AllRepositoryAlertKinds()),

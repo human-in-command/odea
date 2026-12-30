@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"odea/server/internal/domain"
 )
 
 // TestGuestViewJSONWireShape pins the guest view on the wire: the plain view, the
@@ -61,5 +63,22 @@ func TestGuestViewDocumentsCutOnTheWire(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "documents_cut") {
 		t.Fatalf("a complete list must not carry the flag: %s", raw)
+	}
+}
+
+// A system line says its event on the wire; a line that carries none, and a
+// message, omit the field.
+func TestGuestViewCarriesTheEventOfASystemLine(t *testing.T) {
+	v := guestViewFixture()
+	v.Messages[1].Event = domain.GuestThreadEventJoined
+	raw, err := json.Marshal(guestViewToJSON(v))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"event":"joined"`) {
+		t.Fatalf("a system line must carry its event: %s", raw)
+	}
+	if n := strings.Count(string(raw), `"event"`); n != 1 {
+		t.Fatalf("only the system line carries an event, got %d: %s", n, raw)
 	}
 }

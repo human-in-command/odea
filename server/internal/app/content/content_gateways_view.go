@@ -337,11 +337,12 @@ func (s *Service) readGuestLines(ctx context.Context, gw domain.GatewayRecord, a
 					return nil, 0, false, err
 				}
 			}
-			content, ok := domain.GuestThreadLine(msg.Kind, row.Event, msg.Content, row.EventData, gw, otherNames)
+			line, ok := domain.GuestThreadLine(msg.Kind, row.Event, msg.Content, row.EventData, gw, otherNames)
 			if !ok {
 				continue
 			}
-			msg.Content = content
+			msg.Content = line.Content
+			msg.Event = line.Event
 			msg.Author = sanitizeGuestAuthorDisplay(msg.AuthorKind, msg.Author)
 			msg.AuthorHandle = sanitizeGuestAuthorHandle(msg.AuthorKind, msg.AuthorHandle, msg.Author)
 			if err := s.addGuestReferences(ctx, gw, row, otherNames, documents, &msg); err != nil {

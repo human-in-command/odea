@@ -38837,6 +38837,13 @@ components:
           anyOf:
             - $ref: '#/components/schemas/ContentGuestMessageDocumentJSON'
             - type: 'null'
+        event:
+          type: string
+          enum:
+            - closed
+            - joined
+            - left
+            - reopened
         id:
           type: integer
         kind:

@@ -65,6 +65,7 @@ type GuestMessageResponse struct {
 	AuthorHandle string                        `json:"author_handle"`
 	Content      string                        `json:"content"`
 	Document     *guestMessageDocumentJSON     `json:"document"`
+	Event        domain.GuestThreadEvent       `json:"event,omitempty"`
 	ID           int64                         `json:"id"`
 	Kind         domain.GuestMessageAuthorKind `json:"kind"`
 	Mine         bool                          `json:"mine"`
@@ -123,6 +124,7 @@ func guestViewToJSON(v contentapp.GuestView) guestViewResponse {
 			Attachment:   attachment,
 			Document:     document,
 			Mine:         m.Mine,
+			Event:        m.Event,
 			ID:           m.ID,
 			Kind:         domain.GuestMessageAuthorKind(authorKind),
 			Type:         domain.MessageKind(m.Kind),

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { callAllowed, guestPageView, routeKey } from '../../../web/guest/guest-page-pure.ts';
+import { callAllowed, guestPageView, routeKey, systemLineKey } from '../../../web/guest/guest-page-pure.ts';
+import { TEXTS as FR } from '../../../web/js/i18n/locales/fr/gateway-pure.ts';
+import { TEXTS as EN } from '../../../web/js/i18n/locales/en/gateway-pure.ts';
 
 const ME = 'GET /me';
 const ACTIVATE = 'POST /activate';
@@ -107,6 +109,30 @@ test('the help lists only what the guest may do', () => {
   assert.deepEqual(guestPageView({ permissions: 'write_only' }).helpKeys,
     ['guest.help_can_write', 'guest.help_can_deposit', 'guest.help_can_ask']);
   assert.deepEqual(guestPageView({ permissions: 'read_ask' }).helpKeys, ['guest.help_can_read', 'guest.help_can_ask']);
+});
+
+test('a system line of a closed event reads its sentence; any other event reads its content', () => {
+  assert.equal(systemLineKey('joined'), 'guest.event_joined');
+  assert.equal(systemLineKey('left'), 'guest.event_left');
+  assert.equal(systemLineKey('closed'), 'guest.event_closed');
+  assert.equal(systemLineKey('reopened'), 'guest.event_reopened');
+  for (const other of [undefined, '', 'invited', 'an_event_of_tomorrow', 'constructor', 'Joined']) {
+    assert.equal(systemLineKey(other), '', `${other} is not a closed event`);
+  }
+});
+
+test('each event has its sentence in both catalogues, and no sentence names a person', () => {
+  for (const event of ['joined', 'left', 'closed', 'reopened']) {
+    const key = systemLineKey(event);
+    assert.ok(FR[key], `${key} in French`);
+    assert.ok(EN[key], `${key} in English`);
+    assert.notEqual(FR[key], EN[key], `${key} is translated`);
+    for (const text of [FR[key], EN[key]]) {
+      assert.doesNotMatch(text, /[@#]/, `${key} names no one`);
+    }
+  }
+  assert.equal(EN['guest.event_joined'], 'A participant joined the thread.');
+  assert.equal(FR['guest.event_closed'], 'Fil fermé.');
 });
 
 test('the page never sends a route its rights refuse, when it runs in a browser-like page', async () => {

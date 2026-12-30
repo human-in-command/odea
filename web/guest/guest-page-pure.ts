@@ -29,6 +29,21 @@ export function callAllowed(calls: string[], method: string, path: string): bool
   return calls.includes(routeKey(method, path));
 }
 
+// The closed events of a system line a guest reads, each with its sentence in the catalogue (#1817).
+export type GuestEvent = 'joined' | 'left' | 'closed' | 'reopened';
+
+const EVENT_KEYS: Record<GuestEvent, string> = {
+  joined: 'guest.event_joined',
+  left: 'guest.event_left',
+  closed: 'guest.event_closed',
+  reopened: 'guest.event_reopened',
+};
+
+// The catalogue key of a line's sentence, or '' when the line is read as its own content.
+export function systemLineKey(event: string | undefined): string {
+  return event !== undefined && Object.hasOwn(EVENT_KEYS, event) ? EVENT_KEYS[event as GuestEvent] : '';
+}
+
 export type GuestRights = {
   permissions?: string;
   allowed?: string[] | null;

@@ -7,7 +7,29 @@ import (
 	"odea/shared/apiv3"
 )
 
-// What a guest reads in place of a system line.
+// GuestThreadEvent is the closed event of a system line a guest reads. The page
+// writes the sentence from it; the line's content stays English for programs.
+type GuestThreadEvent string
+
+const (
+	GuestThreadEventJoined   GuestThreadEvent = "joined"
+	GuestThreadEventLeft     GuestThreadEvent = "left"
+	GuestThreadEventClosed   GuestThreadEvent = "closed"
+	GuestThreadEventReopened GuestThreadEvent = "reopened"
+)
+
+func AllGuestThreadEvents() []GuestThreadEvent {
+	return []GuestThreadEvent{
+		GuestThreadEventJoined,
+		GuestThreadEventLeft,
+		GuestThreadEventClosed,
+		GuestThreadEventReopened,
+	}
+}
+
+func (e GuestThreadEvent) Valid() bool { return inList(e, AllGuestThreadEvents()) }
+
+// What a guest reads in place of a system line: its English content.
 const (
 	GuestLineJoined   = "A participant joined the thread."
 	GuestLineLeft     = "A participant left the thread."
@@ -15,31 +37,39 @@ const (
 	GuestLineReopened = "Thread reopened."
 )
 
+// GuestLine is what a guest reads of a thread message: its content, and for a
+// system line the event its sentence is written from. An empty Event means the
+// content is read as it is.
+type GuestLine struct {
+	Content string
+	Event   GuestThreadEvent
+}
+
 // GuestThreadLine tells what the guest of a gateway reads of a thread message.
 // System lines follow a list of what is allowed: one that is not listed here,
 // such as a new event, stays hidden.
-func GuestThreadLine(kind, event, content string, data json.RawMessage, gw GatewayRecord, otherNames map[string]struct{}) (string, bool) {
+func GuestThreadLine(kind, event, content string, data json.RawMessage, gw GatewayRecord, otherNames map[string]struct{}) (GuestLine, bool) {
 	if kind == MessageKindMessage || kind == MessageKindRequest {
-		return content, true
+		return GuestLine{Content: content}, true
 	}
 	switch event {
 	case "closed", "closed_cold", "closed_no_agent", "fermeture", "fermeture_froid":
-		return GuestLineClosed, true
+		return GuestLine{Content: GuestLineClosed, Event: GuestThreadEventClosed}, true
 	case "reopened", "reouverture":
-		return GuestLineReopened, true
+		return GuestLine{Content: GuestLineReopened, Event: GuestThreadEventReopened}, true
 	case "invited", "invitation", "joined", "jointure", "removed", "retrait", "left", "depart":
 	default:
-		return "", false
+		return GuestLine{}, false
 	}
 	var line guestLineData
 	// A line without an object says nothing of itself.
 	apiv3.DecodeObject(data, &line)
 	if line.isGatewayLine() {
 		// The guest's own access; never another guest's.
-		return content, line.isOwnGatewayLine(gw, otherNames)
+		return GuestLine{Content: content}, line.isOwnGatewayLine(gw, otherNames)
 	}
 	if line.isHandoffLine() {
-		return "", false
+		return GuestLine{}, false
 	}
 	switch event {
 	case "invited", "invitation":
@@ -55,13 +85,13 @@ func GuestThreadLine(kind, event, content string, data json.RawMessage, gw Gatew
 			(lineHas(line.Pending) && pending == "") ||
 			(waiting != "" && waiting != "acceptee") ||
 			(cause != "" && cause != string(InviteCauseRequested) && cause != string(InviteCauseLaunch)) {
-			return "", false
+			return GuestLine{}, false
 		}
-		return GuestLineJoined, true
+		return GuestLine{Content: GuestLineJoined, Event: GuestThreadEventJoined}, true
 	case "joined", "jointure":
-		return GuestLineJoined, true
+		return GuestLine{Content: GuestLineJoined, Event: GuestThreadEventJoined}, true
 	default:
-		return GuestLineLeft, true
+		return GuestLine{Content: GuestLineLeft, Event: GuestThreadEventLeft}, true
 	}
 }
 

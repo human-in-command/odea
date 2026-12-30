@@ -3,11 +3,10 @@
 
 import { effectiveLanguage, languageLocale, loadLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.ts';
 import { forgetToken, storeToken, takeToken } from './guest-token-pure.ts';
-import { callAllowed, guestPageView } from './guest-page-pure.ts';
+import { callAllowed, guestPageView, systemLineKey } from './guest-page-pure.ts';
 import type { GuestRights } from './guest-page-pure.ts';
 
 type ErrorBody = { error?: string; why?: string };
-type GuestAccessInfo = { step: string; by?: string; in?: string; up_to?: string; expires_on?: string };
 type GuestMessage = {
   id: number;
   type?: string;
@@ -16,7 +15,7 @@ type GuestMessage = {
   kind?: string;
   at: string;
   content?: string | null;
-  access?: GuestAccessInfo;
+  event?: string;
   document?: { id: string; title?: string };
   attachment?: { name: string };
 };
@@ -131,13 +130,6 @@ async function chooseLanguage() {
   for (const n of document.querySelectorAll<HTMLElement>('[data-i18n-title]')) n.title = tp(n.dataset.i18nTitle!);
 }
 
-function systemText(m: GuestMessage) {
-  const a = m.access;
-  if (!a) return null;
-  if (!['code', 'entry', 'soon', 'extended'].includes(a.step)) return null;
-  return tp(`guest.line_${a.step}`, { par: a.by || '', dans: a.in || '', quand: a.up_to || a.expires_on || '' });
-}
-
 const whenAt = (iso: string | undefined) => {
   try {
     const activeFmt = fmt || new Intl.DateTimeFormat(languageLocale(language), { dateStyle: 'short', timeStyle: 'short' });
@@ -227,12 +219,13 @@ function renderWho() {
 
 function messageEl(m: GuestMessage) {
   const cls = ['guest-message', m.type === 'system' ? 'system' : '', m.mine ? 'mine' : ''].join(' ').trim();
+  const eventKey = systemLineKey(m.event);
   return el('li', { class: cls, id: `m${m.id}` },
     el('div', { class: 'guest-message-head' },
       el('b', { text: m.author }),
       m.kind === 'guest' ? el('span', { class: 'guest-tag', text: tp('msg.guest') }) : null,
       el('span', { text: whenAt(m.at) })),
-    el('div', { class: 'guest-message-body' }, m.content == null ? tp('guest.erased') : online(systemText(m) || m.content)),
+    el('div', { class: 'guest-message-body' }, m.content == null ? tp('guest.erased') : online(eventKey ? tp(eventKey) : m.content)),
     m.document ? el('button', { class: 'guest-link', type: 'button', text: tp('guest.doc_ref', { titre: m.document.title || m.document.id }),
       onclick: () => openDoc(m.document!.id) }) : null,
     m.attachment ? el('div', { class: 'guest-muted', text: tp('guest.attachment', { nom: m.attachment.name }) }) : null);

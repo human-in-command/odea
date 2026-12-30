@@ -393,6 +393,8 @@ type GatewayMessage struct {
 	AttachmentName string
 	// Mine is true when this guest wrote the message.
 	Mine bool
+	// Event is the closed event of a system line the guest reads; empty otherwise.
+	Event GuestThreadEvent
 }
 
 // GatewayDocumentRef names the document linked to a guest message, under the

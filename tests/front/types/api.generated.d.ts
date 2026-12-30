@@ -5834,6 +5834,7 @@ export interface ContentGuestMessageResponse {
   author_handle: string;
   content: string;
   document: ContentGuestMessageDocumentJSON | null;
+  event?: DomainGuestThreadEvent;
   id: number;
   kind: DomainGuestMessageAuthorKind;
   mine: boolean;
@@ -6563,6 +6564,9 @@ export interface DomainGoalEvent {
 
 /** Go: odea/server/internal/domain.GuestMessageAuthorKind */
 export type DomainGuestMessageAuthorKind = 'agent' | 'guest' | 'human' | 'system';
+
+/** Go: odea/server/internal/domain.GuestThreadEvent */
+export type DomainGuestThreadEvent = 'closed' | 'joined' | 'left' | 'reopened';
 
 /** Go: odea/server/internal/domain.GuideAgent */
 export interface DomainGuideAgent {
