@@ -73,6 +73,31 @@ type threadLaunchBody struct {
 	_                string          `api:"unread,name=mode,null,max=20"`
 }
 
+type uiThreadLaunchBody struct {
+	_                struct{}        `api:"name=UiLaunchIn"`
+	OriginThreadID   int64           `json:"origin_thread_id" api:"hidden"`
+	Machine          string          `json:"machine" api:"required,max=63,min=1"`
+	Tool             string          `json:"tool" api:"null,max=40"`
+	Model            string          `json:"model" api:"null,max=100"`
+	Level            string          `json:"level" api:"null,max=30"`
+	ToolAccountID    *int64          `json:"tool_account_id" api:"null"`
+	Role             string          `json:"role" api:"required,max=60,min=1"`
+	Brief            string          `json:"brief" api:"null"`
+	Repository       string          `json:"repository" api:"null,max=100"`
+	Folder           string          `json:"folder" api:"null,max=1024"`
+	Reasoning        string          `json:"reasoning" api:"null,max=40"`
+	Isolation        string          `json:"isolation" api:"null,max=20"`
+	PromptCacheTTL   string          `json:"prompt_cache_ttl" api:"null,max=10"`
+	Confirm          bool            `json:"confirm" api:"default=false"`
+	ConfirmExhausted bool            `json:"confirm_exhausted" api:"default=false"`
+	ConfirmRunning   bool            `json:"confirm_running" api:"hidden"`
+	DocIDs           []int64         `json:"doc_ids" api:"hidden"`
+	DocReadOnly      bool            `json:"doc_readonly" api:"hidden"`
+	ApprovedBy       int64           `json:"approved_by" api:"hidden"`
+	Because          string          `json:"because" api:"hidden"`
+	OutputSchema     json.RawMessage `json:"output_schema" api:"hidden"`
+}
+
 type newThreadLaunchBody struct {
 	_              struct{} `api:"name=LaunchThreadNewIn"`
 	ThreadID       int64    `json:"thread_id" api:"hidden"`
@@ -111,6 +136,44 @@ type newThreadLaunchBody struct {
 	_            string          `api:"unread,name=mode,null,max=20"`
 }
 
+type uiNewThreadLaunchBody struct {
+	_                struct{}         `api:"name=UiLaunchThreadNewIn"`
+	ThreadID         int64            `json:"thread_id" api:"hidden"`
+	OriginThreadID   int64            `json:"origin_thread_id" api:"hidden"`
+	Machine          string           `json:"machine" api:"required,max=63,min=1"`
+	Tool             string           `json:"tool" api:"null,max=40"`
+	Model            string           `json:"model" api:"null,max=100"`
+	Level            string           `json:"level" api:"null,max=30"`
+	ToolAccountID    *int64           `json:"tool_account_id" api:"null"`
+	Role             string           `json:"role" api:"required,max=60,min=1"`
+	Brief            string           `json:"brief" api:"null"`
+	Repository       string           `json:"repository" api:"null,max=100"`
+	Folder           string           `json:"folder" api:"null,max=1024"`
+	Starter          bool             `json:"starter" api:"default=false"`
+	Reasoning        string           `json:"reasoning" api:"null,max=40"`
+	Isolation        string           `json:"isolation" api:"null,max=20"`
+	PromptCacheTTL   string           `json:"prompt_cache_ttl" api:"null,max=10"`
+	Confirm          bool             `json:"confirm" api:"default=false"`
+	ConfirmExhausted bool             `json:"confirm_exhausted" api:"default=false"`
+	ConfirmRunning   bool             `json:"confirm_running" api:"hidden"`
+	DocIDs           []int64          `json:"doc_ids" api:"hidden"`
+	DocReadOnly      bool             `json:"doc_readonly" api:"hidden"`
+	ApprovedBy       int64            `json:"approved_by" api:"hidden"`
+	Because          string           `json:"because" api:"hidden"`
+	OutputSchema     json.RawMessage  `json:"output_schema" api:"hidden"`
+	NewThread        *uiNewThreadBody `json:"new_thread" api:"required,nonnull"`
+}
+
+// uiNewThreadBody is the /ui/ new thread; the public newThreadBody keeps its contract.
+type uiNewThreadBody struct {
+	_            struct{} `api:"name=NewThreadUiIn"`
+	Subject      string   `json:"subject" api:"required,max=200,min=1"`
+	Goal         string   `json:"goal" api:"null,max=300"`
+	Participants []string `json:"participants" api:"max=20"`
+	Access       string   `json:"access" api:"null,max=40"`
+	TeamID       *int64   `json:"team_id" api:"min=1.0"`
+}
+
 type newThreadBody struct {
 	_            struct{} `api:"name=NewThreadIn"`
 	Subject      string   `json:"subject" api:"required,max=200,min=1"`
@@ -147,7 +210,7 @@ type handoffNoteBody struct {
 }
 
 type handoffBody struct {
-	_              struct{} `api:"name=HandoffIn,nullable" apiui:"name=UiHandoffBody,nullable"`
+	_              struct{} `api:"name=HandoffIn,nullable"`
 	Reason         string   `json:"reason" api:"hidden"`
 	DelayMinutes   int      `json:"delay_minutes" api:"hidden"`
 	Tool           string   `json:"tool" api:"null,max=40"`
@@ -156,12 +219,28 @@ type handoffBody struct {
 	Effort         string   `json:"effort" api:"hidden"`
 	Level          string   `json:"level" api:"hidden"`
 	PromptCacheTTL string   `json:"prompt_cache_ttl" api:"null,max=10"`
-	Confirm        bool     `json:"confirm" api:"default=false" apiui:"hidden"`
+	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool   `json:"confirm_exhausted" api:"default=false"`
 	HandoffNote      string `json:"handoff_note" api:"hidden"`
 	TriggerKind      string `json:"trigger_kind" api:"hidden"`
 	ApprovedBy       int64  `json:"approved_by" api:"hidden"`
+}
+
+type uiHandoffBody struct {
+	_                struct{} `api:"name=UiHandoffBody,nullable"`
+	Reason           string   `json:"reason" api:"hidden"`
+	DelayMinutes     int      `json:"delay_minutes" api:"hidden"`
+	Tool             string   `json:"tool" api:"null,max=40"`
+	Model            string   `json:"model" api:"null,max=100"`
+	Reasoning        string   `json:"reasoning" api:"null,max=40"`
+	Level            string   `json:"level" api:"hidden"`
+	PromptCacheTTL   string   `json:"prompt_cache_ttl" api:"null,max=10"`
+	Confirm          bool     `json:"confirm" api:"hidden"`
+	ConfirmExhausted bool     `json:"confirm_exhausted" api:"default=false"`
+	HandoffNote      string   `json:"handoff_note" api:"hidden"`
+	TriggerKind      string   `json:"trigger_kind" api:"hidden"`
+	ApprovedBy       int64    `json:"approved_by" api:"hidden"`
 }
 
 type reconnectStepBody struct {

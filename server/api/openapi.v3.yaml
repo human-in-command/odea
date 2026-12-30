@@ -12436,6 +12436,12 @@ paths:
       security:
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiLaunchThreadNewIn'
       responses:
         '201':
           description: Successful response
@@ -12458,6 +12464,12 @@ paths:
       security:
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiLaunchThreadNewIn'
       responses:
         '201':
           description: Successful response
@@ -16647,6 +16659,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiLaunchIn'
       responses:
         '201':
           description: Successful response
@@ -21200,7 +21218,6 @@ components:
           type: boolean
           title: Confirm Exhausted
           default: false
-          description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
         prompt_cache_ttl:
           anyOf:
             - type: string
@@ -21212,25 +21229,19 @@ components:
       title: UiHandoffBody
     UiInvitationBody:
       properties:
-        participant:
-          type: string
-          maxLength: 200
-          minLength: 1
-          title: Participant
         history:
           type: boolean
           title: History
           default: true
-        role:
-          anyOf:
-            - type: string
-              maxLength: 60
-            - type: 'null'
-          title: Role
+        agent:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Agent
       additionalProperties: false
       type: object
       required:
-        - participant
+        - agent
       title: UiInvitationBody
     UiLaunchBody:
       properties:
@@ -21278,12 +21289,6 @@ components:
               maxLength: 20
             - type: 'null'
           title: Level
-        mode:
-          anyOf:
-            - type: string
-              maxLength: 20
-            - type: 'null'
-          title: Mode
         reasoning:
           anyOf:
             - type: string
@@ -21399,15 +21404,15 @@ components:
       title: UiRejectJoinBody
     UiRemovalBody:
       properties:
-        participant:
+        agent:
           type: string
           maxLength: 200
           minLength: 1
-          title: Participant
+          title: Agent
       additionalProperties: false
       type: object
       required:
-        - participant
+        - agent
       title: UiRemovalBody
     UiRoleBody:
       properties:
@@ -21423,18 +21428,18 @@ components:
       title: UiRoleBody
     UiSecretBody:
       properties:
-        secret:
-          type: string
-          title: Secret
         note:
           anyOf:
             - type: string
             - type: 'null'
           title: Note
+        value:
+          type: string
+          title: Value
       additionalProperties: false
       type: object
       required:
-        - secret
+        - value
       title: UiSecretBody
     UiTerminateBatchBody:
       properties:
@@ -21467,13 +21472,6 @@ components:
       title: UiTerminateBody
     UiThreadBody:
       properties:
-        agent:
-          anyOf:
-            - type: string
-              maxLength: 200
-              minLength: 1
-            - type: 'null'
-          title: Agent
         subject:
           type: string
           title: Subject
@@ -21495,30 +21493,6 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Team Id
-        type:
-          anyOf:
-            - type: string
-              maxLength: 40
-            - type: 'null'
-          title: Type
-        roles:
-          additionalProperties:
-            type: string
-          type: object
-          maxProperties: 20
-          title: Roles
-        models:
-          additionalProperties:
-            type: string
-          type: object
-          maxProperties: 20
-          title: Models
-        modes:
-          additionalProperties:
-            type: string
-          type: object
-          maxProperties: 20
-          title: Modes
         access:
           anyOf:
             - type: string
@@ -22131,6 +22105,217 @@ components:
       additionalProperties: false
       type: object
       title: PromptCacheTTLIn
+    NewThreadUiIn:
+      properties:
+        subject:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Subject
+        goal:
+          anyOf:
+            - type: string
+              maxLength: 300
+            - type: 'null'
+          title: Goal
+        participants:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Participants
+        access:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Access
+        team_id:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Team Id
+      additionalProperties: false
+      type: object
+      required:
+        - subject
+      title: NewThreadUiIn
+    UiLaunchIn:
+      properties:
+        machine:
+          type: string
+          maxLength: 63
+          minLength: 1
+          title: Machine
+        tool:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Tool
+        model:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Model
+        level:
+          anyOf:
+            - type: string
+              maxLength: 30
+            - type: 'null'
+          title: Level
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
+        role:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Role
+        brief:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Brief
+        repository:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Repository
+        folder:
+          anyOf:
+            - type: string
+              maxLength: 1024
+            - type: 'null'
+          title: Folder
+        reasoning:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Reasoning
+        isolation:
+          anyOf:
+            - type: string
+              maxLength: 20
+            - type: 'null'
+          title: Isolation
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+        confirm_exhausted:
+          type: boolean
+          title: Confirm Exhausted
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - machine
+        - role
+      title: UiLaunchIn
+    UiLaunchThreadNewIn:
+      properties:
+        machine:
+          type: string
+          maxLength: 63
+          minLength: 1
+          title: Machine
+        tool:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Tool
+        model:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Model
+        level:
+          anyOf:
+            - type: string
+              maxLength: 30
+            - type: 'null'
+          title: Level
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
+        role:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Role
+        brief:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Brief
+        repository:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Repository
+        folder:
+          anyOf:
+            - type: string
+              maxLength: 1024
+            - type: 'null'
+          title: Folder
+        reasoning:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Reasoning
+        isolation:
+          anyOf:
+            - type: string
+              maxLength: 20
+            - type: 'null'
+          title: Isolation
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+        confirm_exhausted:
+          type: boolean
+          title: Confirm Exhausted
+          default: false
+        new_thread:
+          $ref: '#/components/schemas/NewThreadUiIn'
+        starter:
+          type: boolean
+          title: Starter
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - machine
+        - role
+        - new_thread
+      title: UiLaunchThreadNewIn
     ReplaceThreadStepsBody:
       properties:
         version:

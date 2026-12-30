@@ -72,9 +72,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/threads/{thread_id}/launch":                                             true,
 		"POST /api/v3/ui/model-selection/hidden-newer-models":                                 true,
 		"POST /api/v3/ui/reconnect":                                                           true,
-		"POST /api/v3/ui/sessions/launch":                                                     true,
-		"POST /api/v3/ui/sessions/spawn":                                                      true,
-		"POST /api/v3/ui/threads/{thread_id}/sessions":                                        true,
 	},
 	// Decoded into a map: the declared type, checked against the keys read.
 	mapped: map[string]string{

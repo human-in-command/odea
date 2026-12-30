@@ -35,7 +35,7 @@ const CASES = [
     title: { fr: 'Analyst demande à compacter son contexte', en: 'Analyst asks to compact its context' } },
   { list: 'join_requests', key: 'sys-join-7', urgent: false, asks: true,
     item: { id: 7, thread_id: 3, thread_subject: 'Ledger', who: 'lee@desk', ref: 'lee@desk', reason: 'help', requested_on: at },
-    choices: [post('/api/v3/ui/threads/3/participants', { participant: 'lee@desk', history: true }),
+    choices: [post('/api/v3/ui/threads/3/participants', { agent: 'lee@desk', history: true }),
       post('/api/v3/ui/join-requests/7/reject', {}), post('/api/v3/ui/join-requests/7/dismiss', {})],
     title: { fr: /demande à entrer dans « Ledger »$/, en: /asks to join “Ledger”$/ } },
   { list: 'enrollments', key: 'sys-enrollment-ABCD', urgent: false, asks: true,

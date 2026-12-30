@@ -275,7 +275,7 @@ export function threadAAddStrip(s: ActionSession, o: CloseOptions): Strip {
     champ: list, bouton: tp('gs.add_to_thread_btn'), disabled: true,
     envoyer: async () => {
       if (!chosen) throw new Error(tp('gs.err_thread'));
-      await api('POST', `/api/v3/ui/threads/${chosen.id}/participants`, { participant: ref, history: true });
+      await api('POST', `/api/v3/ui/threads/${chosen.id}/participants`, { agent: ref, history: true });
       forgetSessions();
       return tp('gs.added_to', { sujet: tp('ev.quoted', { texte: chosen.subject }) });
     },

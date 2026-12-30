@@ -601,9 +601,9 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 
 		// Owner adds their own open session directly to teamAlpha thread2: must succeed (201), never 409 or 202.
 		addResp, addBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", thread2ID), map[string]any{
-			"reason":      "why this test brings the participant in",
-			"participant": "agent-one@owner-private-box#ag1x1",
-			"history":     true,
+			"reason":  "why this test brings the participant in",
+			"agent":   "agent-one@owner-private-box#ag1x1",
+			"history": true,
 		}, ownerHeaders)
 		if addResp.StatusCode != http.StatusCreated {
 			t.Fatalf("owner add own open session to team thread: got %d, want 201 (body=%v)", addResp.StatusCode, addBody)
@@ -674,7 +674,7 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 
 		// Third-party team member cannot remove owner's agent: 403 Forbidden.
 		remThirdResp, remThirdBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants/removal", thread2ID), map[string]any{
-			"participant": "agent-one#ag1x1",
+			"agent": "agent-one#ag1x1",
 		}, thirdHeaders)
 		if remThirdResp.StatusCode != http.StatusForbidden {
 			t.Fatalf("third-party remove agent: got %d, want 403 (body=%v)", remThirdResp.StatusCode, remThirdBody)
@@ -682,7 +682,7 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 
 		// Thread creator (teammate) CAN remove owner's agent: 200 OK.
 		remCreatorResp, remCreatorBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants/removal", thread2ID), map[string]any{
-			"participant": "agent-one#ag1x1",
+			"agent": "agent-one#ag1x1",
 		}, teammateHeaders)
 		if remCreatorResp.StatusCode != http.StatusOK {
 			t.Fatalf("thread creator remove agent: got %d, want 200 (body=%v)", remCreatorResp.StatusCode, remCreatorBody)
@@ -690,15 +690,15 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 
 		// Re-add owner's session and verify the agent's owner CAN also remove it: 200 OK.
 		reAddResp, reAddBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", thread2ID), map[string]any{
-			"reason":      "why this test brings the participant in",
-			"participant": "agent-one@owner-private-box#ag1x1",
-			"history":     true,
+			"reason":  "why this test brings the participant in",
+			"agent":   "agent-one@owner-private-box#ag1x1",
+			"history": true,
 		}, ownerHeaders)
 		if reAddResp.StatusCode != http.StatusCreated {
 			t.Fatalf("owner re-add own session: got %d, want 201 (body=%v)", reAddResp.StatusCode, reAddBody)
 		}
 		remOwnerResp, remOwnerBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants/removal", thread2ID), map[string]any{
-			"participant": "agent-one@owner-private-box#ag1x1",
+			"agent": "agent-one@owner-private-box#ag1x1",
 		}, ownerHeaders)
 		if remOwnerResp.StatusCode != http.StatusOK {
 			t.Fatalf("agent owner remove own agent: got %d, want 200 (body=%v)", remOwnerResp.StatusCode, remOwnerBody)
