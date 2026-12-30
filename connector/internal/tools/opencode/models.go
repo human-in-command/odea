@@ -183,60 +183,72 @@ func VerboseModelsFor(provider, output string, freeOnly bool) ([]contract.Catalo
 		if !strings.HasPrefix(id, provider+"/") || strings.ContainsAny(id, " {") {
 			continue
 		}
-		// The JSON object follows, up to the next closing brace at the start of a line.
-		var obj strings.Builder
-		closed := false
-		m := n + 1
-		for ; m < len(lines); m++ {
-			obj.WriteString(lines[m])
-			obj.WriteByte('\n')
-			if strings.HasPrefix(lines[m], "}") {
-				closed = true
-				break
-			}
-		}
-		n = m
+		block, end, closed := verboseBlock(lines, n)
+		n = end
 		var v verboseModel
-		if !closed || json.Unmarshal([]byte(obj.String()), &v) != nil {
-			if !closed || !hasNonBlankLine(lines[m+1:]) {
+		if !closed || json.Unmarshal([]byte(block), &v) != nil {
+			if !closed || !hasNonBlankLine(lines[end+1:]) {
 				return nil, fmt.Errorf("truncated output: incomplete JSON block for %s", id)
 			}
 			continue
 		}
-		if seen[id] || ModelAllowedFor(id, freeOnly) != nil {
-			continue
-		}
-		if !v.Capabilities.ToolCall {
-			continue
-		}
-		if zeroCost && (v.Cost == nil || v.Cost.Input != 0 || v.Cost.Output != 0) {
+		if seen[id] || ModelAllowedFor(id, freeOnly) != nil || !v.usable(zeroCost) {
 			continue
 		}
 		seen[id] = true
-		w := v.Limit.Context
-		if w < 0 || w > contract.MaxModelWindow {
-			w = 0
-		}
-		out = append(out, contract.CatalogModel{ID: id,
-			Label:  strings.TrimSpace(contract.Truncate(strings.Join(strings.Fields(v.Name), " "), contract.MaxModelLabel)),
-			Window: w})
+		out = append(out, v.catalogModel(id))
 	}
 	if last := lastNonBlankLine(lines); last != "" && last != "}" {
 		return nil, fmt.Errorf("truncated output: listing does not end with a closed JSON block")
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Window != out[j].Window {
-			return out[i].Window > out[j].Window
+	return widestFirst(out), nil
+}
+
+func verboseBlock(lines []string, start int) (string, int, bool) {
+	var block strings.Builder
+	end := start + 1
+	for ; end < len(lines); end++ {
+		block.WriteString(lines[end])
+		block.WriteByte('\n')
+		if strings.HasPrefix(lines[end], "}") {
+			return block.String(), end, true
 		}
-		return out[i].ID < out[j].ID
+	}
+	return block.String(), end, false
+}
+
+func (model verboseModel) usable(zeroCost bool) bool {
+	if !model.Capabilities.ToolCall {
+		return false
+	}
+	return !zeroCost || model.Cost != nil && model.Cost.Input == 0 && model.Cost.Output == 0
+}
+
+func (model verboseModel) catalogModel(id string) contract.CatalogModel {
+	window := model.Limit.Context
+	if window < 0 || window > contract.MaxModelWindow {
+		window = 0
+	}
+	label := strings.Join(strings.Fields(model.Name), " ")
+	return contract.CatalogModel{ID: id,
+		Label:  strings.TrimSpace(contract.Truncate(label, contract.MaxModelLabel)),
+		Window: window}
+}
+
+func widestFirst(models []contract.CatalogModel) []contract.CatalogModel {
+	sort.SliceStable(models, func(left, right int) bool {
+		if models[left].Window != models[right].Window {
+			return models[left].Window > models[right].Window
+		}
+		return models[left].ID < models[right].ID
 	})
-	if len(out) > contract.MaxModels {
-		out = out[:contract.MaxModels]
+	if len(models) > contract.MaxModels {
+		models = models[:contract.MaxModels]
 	}
-	if len(out) > 0 {
-		out[0].Default = true
+	if len(models) > 0 {
+		models[0].Default = true
 	}
-	return out, nil
+	return models
 }
 
 // ModelsFor (pure): the models of one provider in the output of `opencode
