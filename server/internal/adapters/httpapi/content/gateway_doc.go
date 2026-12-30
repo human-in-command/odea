@@ -256,13 +256,7 @@ Response (`+"`201 Created`"+`): `+"`{\"ok\": true, \"message_id\": 123, \"thread
 - Which documents you may read: those ready and meant for humans, created in the thread or shared into it, not archived, and, unless the invitation gives the history, only those that came after you joined. Drafts, documents meant for agents, review remarks and other threads are never shown; a document you may not read answers `+"`404`"+`.
 - The list holds at most 1000 documents and decks (archived decks do not count), oldest first; when the thread holds more, the answer carries `+"`documents_cut: true`"+` (absent otherwise) and `+"`documents_total`"+` counts only what the list holds. Reading a document by its `+"`id`"+` has no such bound. A document made in the thread keeps a stable `+"`id`"+`; a document shared into the thread from another one has its own number as `+"`id`"+`, and a readable document of the thread with the same number takes it over: the shared one is then not listed.
 - A document is returned as text: the text of its sections and text panels, and the caption of an image or file panel. The image or file itself is read as described in section 6b.
-
-## 6b. Read a File
-
-`+"`GET /api/v3/gateway/attachments/{id}`"+`
-
-Returns the bytes of a file carried by a message you may read, or held by a document you may read. Send the token in the `+"`X-Odea-Gateway`"+` header, never in the address. An image (`+"`image: true`"+`) is served inline; any other file is served with `+"`Content-Disposition: attachment`"+`. Every other number answers the same `+"`404 not_found`"+`.
-
+`+gatewayReadFileSection()+`
 ## 7. Permissions, Cursor, History, Expiry & Rearming
 
 - `+"`permissions`"+`: granular access mode chosen at creation (default `+"`read_write`"+`). `+"`GET /api/v3/gateway/me`"+` is always allowed in every mode; requests outside the allowed matrix return `+"`403 gateway_permission_denied`"+`:
@@ -311,12 +305,26 @@ curl -sS -X POST %[1]s/api/v3/gateway/documents \
   -d '{"title":"Review notes","content":"# Notes\n\nLooks good."}'
 curl -sS %[1]s/api/v3/gateway/documents/1 \
   -H "X-Odea-Gateway: ${TOKEN}"
+`+gatewayReadFileCurlExample()+`
+`, base)
+}
 
+func gatewayReadFileSection() string {
+	return `
+## 6b. Read a File
+
+` + "`GET /api/v3/gateway/attachments/{id}`" + `
+
+Returns the bytes of a file carried by a message you may read, or held by a document you may read. Send the token in the ` + "`X-Odea-Gateway`" + ` header, never in the address. An image (` + "`image: true`" + `) is served inline; any other file is served with ` + "`Content-Disposition: attachment`" + `. Every other number answers the same ` + "`404 not_found`" + `.
+`
+}
+
+func gatewayReadFileCurlExample() string {
+	return `
 # 7. Download a file named by a message or a document
 curl -sS -o file.bin %[1]s/api/v3/gateway/attachments/1 \
   -H "X-Odea-Gateway: ${TOKEN}"
-`+"```"+`
-`, base)
+` + "```"
 }
 
 // gatewayErrorSection is the error part of the guide (section 8). example is

@@ -52,7 +52,7 @@ test('only an image opens in the page, any other file is downloaded', () => {
 
 test('the file sentences are in both catalogues and name the file', () => {
   for (const key of ['guest.attachment_download', 'guest.attachment_failed']) {
-    for (const text of [FR[key], EN[key]]) assert.match(text, /\{nom\}/, key);
+    for (const text of [FR[key], EN[key]]) assert.match(text, /\{name\}/, key);
     assert.notEqual(FR[key], EN[key], `${key} is translated`);
   }
 });

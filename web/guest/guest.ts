@@ -117,7 +117,7 @@ function dataURL(blob: Blob) {
 
 function fileFailed(e: unknown, box: HTMLElement, name: string) {
   if ((e as Refusal).status === 401) { closed(); return; }
-  box.append(el('p', { class: 'guest-error', role: 'alert', text: tp('guest.attachment_failed', { nom: name }) }));
+  box.append(el('p', { class: 'guest-error', role: 'alert', text: tp('guest.attachment_failed', { name: name }) }));
 }
 
 async function download(file: GuestAttachment, box: HTMLElement) {
@@ -141,7 +141,7 @@ async function showImage(file: GuestAttachment, box: HTMLElement) {
 
 function fileEl(file: GuestAttachment) {
   const box = el('div', { class: 'guest-file' });
-  box.append(el('button', { class: 'guest-link', type: 'button', text: tp('guest.attachment_download', { nom: file.name || file.id }),
+  box.append(el('button', { class: 'guest-link', type: 'button', text: tp('guest.attachment_download', { name: file.name || file.id }),
     onclick: () => { download(file, box); } }));
   if (attachmentShown(file) === 'image') showImage(file, box);
   return box;

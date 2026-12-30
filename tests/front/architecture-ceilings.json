@@ -6,7 +6,7 @@
     "js/network/network-style.ts": 1
   },
   "french_properties": {
-    "guest/guest.ts": 4,
+    "guest/guest.ts": 3,
     "js/activity/activity-pure.ts": 2,
     "js/activity/activity.ts": 0,
     "js/admin/admin-logins.ts": 1,
