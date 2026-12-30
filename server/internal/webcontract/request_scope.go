@@ -40,7 +40,6 @@ var repositoryRequests = requestScope{
 		"POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive":                       true,
 		"POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore":                       true,
 		"POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict":                       true,
-		"POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/detach":                      true,
 		"POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/files":                       true,
 		"POST /api/v3/ui/threads/{thread_id}/decks/{document_id}/ready":                       true,
 		"POST /api/v3/ui/threads/{thread_id}/gateways":                                        true,
