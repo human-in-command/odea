@@ -67,7 +67,6 @@ test('participant-picker: repoIndex objects', () => {
     ],
   }];
 
-  // repoIndex supports object items in `repositories` even without `repository_details`.
   const allIdx = repoIndex(offers);
   assert.deepEqual(allIdx.depots.map((d) => d.nom), ['dual-app', 'perso-app', 'plain-app', 'work-app']);
 });

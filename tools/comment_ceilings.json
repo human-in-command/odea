@@ -117,7 +117,7 @@
   "tests/front/admin": 2,
   "tests/front/attachments": 8,
   "tests/front/composer": 3,
-  "tests/front/core": 31,
+  "tests/front/core": 27,
   "tests/front/decks": 35,
   "tests/front/documents": 5,
   "tests/front/events": 6,
