@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 
 import { newerModelLines } from '../../../web/js/plans/levels-panel-newer-pure.ts';
 import { scopeLabel } from '../../../web/js/plans/plan-metering-core-pure.ts';
@@ -14,6 +14,8 @@ const OFFER = {
 const lines = (offer, rank = 40) => newerModelLines({ newer_models: [offer] }, rank, new Map([['anthropic', 'Claude']]));
 
 beforeEach(() => setAppLanguage('en'));
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a level says which model is available and which is used', () => {
   const [line] = lines(OFFER);

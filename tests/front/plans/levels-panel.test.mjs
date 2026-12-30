@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 
 import { modelName, accountFilling, trendText, trendPaths, handoffLines, launchLines,
          LIST_MAX, PROJECT_KINDS, levelsPanelPath, nextProjectKind } from '../../../web/js/plans/levels-panel-pure.ts';
@@ -42,6 +42,8 @@ const VIEW = {
 };
 
 beforeEach(() => setAppLanguage('en'));
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a model is named with its effort, given apart or in its identifier', () => {
   assert.equal(modelName('claude-opus-5-5', 'high'), 'Opus 5.5 · high');

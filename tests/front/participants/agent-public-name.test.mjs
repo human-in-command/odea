@@ -1,6 +1,6 @@
 
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import {
@@ -15,6 +15,8 @@ import { readableName } from '../../../web/js/events/events-pure.ts';
 import { who } from '../../../web/js/threads/share-pure.ts';
 import { teamAgentOptions } from '../../../web/js/core/layout-pure.ts';
 import { cardAuthor, questionAuthor, requestAuthor } from '../../../web/js/for-you/for-you-pure.ts';
+
+afterEach(() => setAppLanguage('fr'));
 
 test('neutralAgentLabel localizes in French and English', () => {
   setAppLanguage('fr');
