@@ -347,13 +347,18 @@ func doneSessionChain(ctx context.Context, q Querier, sessionID int64) ([]domain
 		seen[cur] = struct{}{}
 		var endedAt *time.Time
 		var agentID int64
-		if err := q.QueryRow(ctx, `SELECT agent_id, ended_at FROM sessions WHERE id = $1`, cur).Scan(&agentID, &endedAt); err != nil {
+		var hibernated bool
+		if err := q.QueryRow(ctx, `
+			SELECT s.agent_id, s.ended_at,
+			       EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated')
+			FROM sessions s WHERE s.id = $1
+		`, cur).Scan(&agentID, &endedAt, &hibernated); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				break
 			}
 			return nil, fmt.Errorf("load session %d for chain: %w", cur, err)
 		}
-		out = append(out, domain.SessionChainLink{SessionID: cur, AgentID: agentID, Alive: endedAt == nil})
+		out = append(out, domain.SessionChainLink{SessionID: cur, AgentID: agentID, Alive: endedAt == nil, Hibernated: hibernated})
 		var next *int64
 		err := q.QueryRow(ctx, `
 			SELECT successor_session_id FROM handoffs

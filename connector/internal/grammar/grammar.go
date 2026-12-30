@@ -399,7 +399,7 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 			return true
 		}
 		target := r.Args.String("target")
-		if v, ok := pyInt(target); ok && !isNegative(v) {
+		if v, ok := pyInt(hashNumber(target)); ok && !isNegative(v) {
 			return false
 		}
 		return true
@@ -452,6 +452,7 @@ type UsageError struct {
 	// "": no reason of the closed list fits (a length, a count).
 	Code apiv3.UsageReason
 	Name string
+	Fix  string
 }
 
 func (e *UsageError) Error() string { return e.Reason }
@@ -461,6 +462,9 @@ func (e *UsageError) Line() string {
 	tail := "odea help"
 	if e.Command != "" {
 		tail = "odea help " + e.Command
+	}
+	if e.Fix != "" {
+		tail = e.Fix + " · " + tail
 	}
 	return "usage: " + e.Reason + " → " + tail
 }
