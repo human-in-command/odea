@@ -70,7 +70,8 @@ func TestGatewayUseFollowsIssuerState(t *testing.T) {
 	for name, use := range map[string]func() error{
 		"me":       func() error { _, err := svc.GetGatewayMe(ctx, guest); return err },
 		"thread":   func() error { _, err := svc.GetGatewayThread(ctx, guest, 0); return err },
-		"document": func() error { _, err := svc.GetGatewayDocument(ctx, guest, 1); return err },
+		"document": func() error { _, _, err := svc.GetGatewayDocument(ctx, guest, 1); return err },
+		"file":     func() error { _, _, err := svc.OpenGatewayAttachment(ctx, guest, 1); return err },
 		"message":  func() error { _, _, err := svc.PostGatewayMessage(ctx, guest, "hello", nil); return err },
 		"question": func() error {
 			_, _, err := svc.AskGatewayQuestion(ctx, guest, GatewayAskInput{Content: "ready?"})
