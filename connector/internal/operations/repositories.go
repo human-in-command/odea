@@ -278,6 +278,9 @@ func appendRepoSheetLines(lines []string, sh *apiv3.SheetVersion) []string {
 			lines = append(lines, "  - "+it)
 		}
 	}
+	if sh.LastingKnowledge != "" {
+		lines = append(lines, "lasting decisions and tasks: "+sh.LastingKnowledge)
+	}
 	if len(sh.References) > 0 {
 		lines = append(lines, "references (internal):")
 		for _, ref := range sh.References {
@@ -513,6 +516,9 @@ func applySheetFlagValues(body *orderedSheetBody, a A) {
 		if encoded, err := json.Marshal(refs); err == nil {
 			body.setRaw("references", encoded)
 		}
+	}
+	if a.Has("lasting") {
+		body.setString("lasting_knowledge", a.String("lasting"))
 	}
 	if v := a.String("project"); v != "" {
 		body.setString("project_key", v)
