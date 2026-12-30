@@ -761,7 +761,7 @@ func TestCreditFailoverRescueInstructionAndReasoningFilter(t *testing.T) {
 		"Odea did not summarize or guess what happened before.",
 		"## Original role (verbatim)",
 		"backend worker",
-		"## Original brief (verbatim)",
+		"## Original brief from the initial launch (historical — may be superseded)",
 		"Implement failover rescue context.",
 		"## Fetch your context from Odea",
 	} {

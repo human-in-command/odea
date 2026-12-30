@@ -342,13 +342,31 @@ func successorEmergencyTail(in HandoffInstructionInput, cause UnavailableCause) 
 	if role := strings.TrimSpace(in.OriginalRole); role != "" {
 		lines = append(lines, "", "## Original role (verbatim)", role)
 	}
-	if brief := strings.TrimSpace(in.OriginalBrief); brief != "" {
-		lines = append(lines, "", "## Original brief (verbatim)", brief)
+	lastKnown := strings.TrimSpace(in.LastKnownNote)
+	brief := strings.TrimSpace(in.OriginalBrief)
+	if lastKnown != "" {
+		lines = append(lines, successorLastKnownNoteLines(in, lastKnown)...)
+	} else if brief != "" {
+		lines = append(lines, "", "## Original brief from the initial launch (historical — may be superseded)", brief)
 	}
 	if note := strings.TrimSpace(in.HandoffNote); note != "" {
 		lines = append(lines, "", "## Note provided at launch (verbatim)", note)
 	}
+	if lastKnown == "" && brief != "" {
+		lines = append(lines, "", "Rebuild current state from your threads and local files first; do not redo finished phases or work already superseded in your threads.")
+	}
 	return lines
+}
+
+func successorLastKnownNoteLines(input HandoffInstructionInput, note string) []string {
+	heading := "## Last known handoff note in this lineage (from an earlier handoff — before the cut-off)"
+	check := "It predates the cut-off: check the messages in your threads written after it before acting."
+	if input.LastKnownNoteAt != nil {
+		recorded := input.LastKnownNoteAt.UTC().Format("2006-01-02 15:04 UTC")
+		heading = "## Last known handoff note in this lineage (recorded " + recorded + " — before the cut-off)"
+		check = "It predates the cut-off: check the messages in your threads written after " + recorded + " before acting."
+	}
+	return []string{"", heading, check, "", note}
 }
 
 func successorNormalTail(in HandoffInstructionInput) []string {

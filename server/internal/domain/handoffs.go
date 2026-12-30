@@ -214,18 +214,20 @@ type HandoffChoice struct {
 }
 
 type HandoffInstructionInput struct {
-	Requester      string
-	OldSession     string
-	HandoffNote    string
-	OriginalRole   string
-	OriginalBrief  string
-	EmergencyCause UnavailableCause
-	Threads        []HandoffThreadInventory
-	Choice         *HandoffChoice
-	Launched       []HandoffLaunchedSession
-	FallbackCredit bool
-	Automatic      bool // a warm hibernation woken by a message: the brief names no requester
-	Unread         HandoffUnread
+	Requester       string
+	OldSession      string
+	HandoffNote     string
+	OriginalRole    string
+	OriginalBrief   string
+	LastKnownNote   string
+	LastKnownNoteAt *time.Time
+	EmergencyCause  UnavailableCause
+	Threads         []HandoffThreadInventory
+	Choice          *HandoffChoice
+	Launched        []HandoffLaunchedSession
+	FallbackCredit  bool
+	Automatic       bool // a warm hibernation woken by a message: the brief names no requester
+	Unread          HandoffUnread
 }
 
 // HandoffUnread says which parts of the brief could not be read, so that the

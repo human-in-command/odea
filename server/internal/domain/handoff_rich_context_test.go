@@ -49,7 +49,7 @@ func TestNormalHandoffWithNoteOmitsOriginalBrief(t *testing.T) {
 		HandoffNote: "## My role and posture\nDev.", EmergencyCause: UnavailableCauseSuspended,
 		Threads: threads,
 	})
-	if !strings.Contains(emergency, "## Original brief (verbatim)") || !strings.Contains(emergency, "Deliver the failover fix.") {
+	if !strings.Contains(emergency, "## Original brief from the initial launch (historical — may be superseded)") || !strings.Contains(emergency, "Deliver the failover fix.") {
 		t.Fatalf("emergency relaunch must keep the lineage brief:\n%s", emergency)
 	}
 }

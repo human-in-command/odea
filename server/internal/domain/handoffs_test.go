@@ -165,8 +165,9 @@ func TestBuildSuccessorInstructionNormalAndEmergency(t *testing.T) {
 		"Odea did not summarize or guess what happened before.",
 		"## Original role (verbatim)",
 		"Backend engineer",
-		"## Original brief (verbatim)",
+		"## Original brief from the initial launch (historical — may be superseded)",
 		"Deliver the failover fix.",
+		"Rebuild current state from your threads and local files first",
 		"the previous session had no time to write a handoff note",
 		"## Fetch your context from Odea",
 	} {
