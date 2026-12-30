@@ -44,6 +44,7 @@ var replies = map[string][]func() any{
 	"PATCH /api/v3/threads/{}":                           {of[apiv3.ThreadRenameResponse]},
 	"PUT /api/v3/threads/{}/access":                      {of[apiv3.ThreadAccessSetResponse]},
 	"POST /api/v3/threads/{}/attachments":                {of[apiv3.AttachmentUploadResponse]},
+	"POST /api/v3/threads/{}/attachments/shared":         {of[apiv3.AttachmentUploadResponse]},
 	"POST /api/v3/threads/{}/attachments/{}/archive":     {of[apiv3.AttachmentArchiveResponse]},
 	"POST /api/v3/threads/{}/attachments/{}/restore":     {of[apiv3.AttachmentArchiveResponse]},
 	"GET /api/v3/threads/{}/blocks/{}":                   {of[apiv3.BlockResponse]},
@@ -104,5 +105,6 @@ var replies = map[string][]func() any{
 // whose body type is shared: a body the type cannot hold fails the test, and
 // the fake is not called. A route not listed here sends its body unchecked.
 var requests = map[string]func() any{
-	"PUT /api/v3/connector/sessions/{}/welcome": of[apiv3.ServedWelcomeRequest],
+	"POST /api/v3/threads/{}/attachments/shared": of[apiv3.AttachmentShareRequest],
+	"PUT /api/v3/connector/sessions/{}/welcome":  of[apiv3.ServedWelcomeRequest],
 }

@@ -35,8 +35,8 @@ func TestAgreementWithCapabilitiesYaml(t *testing.T) {
 		yaml[m[1]] = row{field(m[2], "niveau"), field(m[2], "portee"), field(m[2], "methode")}
 		order = append(order, m[1])
 	}
-	if len(yaml) != 16 {
-		t.Fatalf("%d capacités lues dans capacites.yaml, 16 attendues", len(yaml))
+	if len(yaml) != 19 {
+		t.Fatalf("%d capacités lues dans capacites.yaml, 19 attendues", len(yaml))
 	}
 	if len(Vocabulary) != len(yaml) {
 		t.Errorf("vocabulaire Go : %d, yaml : %d", len(Vocabulary), len(yaml))
@@ -94,8 +94,8 @@ func (headlessCatalogTool) NotApplicable() map[string]string {
 
 func TestCapabilitiesOf(t *testing.T) {
 	e := CapabilitiesOf(bareTool{}, LevelTool, "", nil)
-	if len(e) != 14 { // 8 session + 6 installation (including odea/host.models.list and odea/host.tool.update)
-		t.Fatalf("%d tool capabilities, 14 expected", len(e))
+	if len(e) != 15 { // 8 session + 7 installation
+		t.Fatalf("%d tool capabilities, 15 expected", len(e))
 	}
 	if n, ok := e["odea/session.context.read"].(No); !ok || n.Reason != "adapter nu does not implement lire_contexte()" || n.Kind != apiv3.CapabilityUnsupported {
 		t.Errorf("%#v", e["odea/session.context.read"])
@@ -103,7 +103,7 @@ func TestCapabilitiesOf(t *testing.T) {
 	if n := e["odea/session.compact.trigger"].(No); n.Reason != "adapter nu does not implement compacter() : pas de commande" || n.Kind != apiv3.CapabilityUnsupported {
 		t.Errorf("%#v", n)
 	}
-	if e := CapabilitiesOf(bareTool{}, LevelTool, ScopeInstallation, nil); len(e) != 6 {
+	if e := CapabilitiesOf(bareTool{}, LevelTool, ScopeInstallation, nil); len(e) != 7 {
 		t.Errorf("installation scope: %d", len(e))
 	}
 

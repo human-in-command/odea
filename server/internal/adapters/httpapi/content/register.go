@@ -136,6 +136,7 @@ func (h *Handler) registerDocumentAndAttachmentRoutes(mux *http.ServeMux) {
 	// Attachments (S3/MinIO ObjectStore)
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/attachments", h.handleUploadAttachment)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments", h.handleListAttachments)
+	mux.HandleFunc("POST /api/v3/threads/{thread_id}/attachments/shared", h.handleShareAttachment)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments/{attachment_id}", h.handleDownloadAttachment)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/token", h.handleAttachmentToken)
 	mux.HandleFunc("GET /api/v3/threads/{thread_id}/attachments/{attachment_id}/preview", h.handleAttachmentPreview)

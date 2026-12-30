@@ -586,10 +586,10 @@ func TestOpenCodeZenGridBasicSelection(t *testing.T) {
 	}
 
 	// OfferModelAllowed requires the connector's opencode/<model> identifier, never a bare grid name.
-	if !OfferModelAllowed("opencode", "opencode/muse-ember-1.1-free") {
+	if !OfferModelAllowed("opencode", "opencode/muse-ember-1.1-free", AllowancePayerFree, AccessModeAPIKey) {
 		t.Error("OfferModelAllowed must accept opencode/muse-ember-1.1-free")
 	}
-	if OfferModelAllowed("opencode", "muse-ember-1.1-free") {
+	if OfferModelAllowed("opencode", "muse-ember-1.1-free", AllowancePayerFree, AccessModeAPIKey) {
 		t.Error("OfferModelAllowed must reject bare muse-ember-1.1-free without opencode/ prefix")
 	}
 
@@ -780,12 +780,12 @@ func TestOpenCodeLocalGridAndExpansion(t *testing.T) {
 
 	// OfferModelAllowed("local", ...) requires a provider/model prefix and refuses bare IDs.
 	for _, okID := range []string{"local/qwen4-35b-a3b", "local-llm/qwen4-35b-a3b"} {
-		if !OfferModelAllowed("local", okID) {
+		if !OfferModelAllowed("local", okID, AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("OfferModelAllowed(local, %q) = false, want true", okID)
 		}
 	}
 	for _, badID := range []string{"qwen4-35b-a3b", "/qwen4-35b-a3b", "local/", ""} {
-		if OfferModelAllowed("local", badID) {
+		if OfferModelAllowed("local", badID, AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("OfferModelAllowed(local, %q) = true, want false", badID)
 		}
 	}

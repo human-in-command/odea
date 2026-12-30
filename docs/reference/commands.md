@@ -93,7 +93,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
 | `odea doc` | `<target> [<args>…] [+ text]` | `--file <path>`, `--caption <text>`, `--section <title>`, `--title <title>`, `--choices <A\|B*\|C>`, `--recommend <n>`, `--question <text>`, `--each`, `--beside`, `--below`, `--list <file>`, `--for <human\|agents>`, `--ready`, `--force`, `--withdraw`, `--readonly`, `--confirm` | read, create, edit and deliver documents, panel by panel: text, image or file, each with its own choices for the human, or none | — |
-| `odea file` | `<target> [<args>…]` | `--to <path>`, `--force` | download, archive or restore a thread file | `fichier` |
+| `odea file` | `<target> [<args>…]` | `--to <path>`, `--force`, `--to-thread <thread>` | download, archive or restore a thread file | `fichier` |
 | `odea documents` | `<thread>` | `--no-archived`, `--notes`, `--for-human` | the documents of a thread | — |
 | `odea document` | `<thread> <d>` | — | read a document | — |
 | `odea deposit` | `<thread> + Markdown` | `--title <title>`, `--replaces <d>`, `--secret-ok`, `--file <path>`, `--display <inline\|large>`, `--note`, `--for-human`, `--pin` | deposit a Markdown document on a thread | `deposer` |

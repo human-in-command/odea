@@ -92,6 +92,13 @@ capacites:
     niveau: outil
     portee: installation
     methode: AdaptateurOutil.mettre_a_jour
+  odea/host.credential.inject:
+    # The key goes into the environment of one process, never into a file, a command
+    # line or a log.
+    libelle: hand an account's key to a launched process
+    niveau: outil
+    portee: installation
+    methode: AdaptateurOutil.injecter_secret
   odea/host.fs.browse:
     # The subdirectories under the host's allowed roots, never outside the roots. At
     # MACHINE level.
@@ -104,3 +111,13 @@ capacites:
     niveau: fournisseur
     portee: compte
     methode: AdaptateurFournisseur.lire_quotas
+  odea/account.balance.read:
+    libelle: read an account's remaining balance
+    niveau: fournisseur
+    portee: compte
+    methode: AdaptateurFournisseur.lire_solde
+  odea/account.slots.read:
+    libelle: read an account's free slots
+    niveau: fournisseur
+    portee: compte
+    methode: AdaptateurFournisseur.lire_places

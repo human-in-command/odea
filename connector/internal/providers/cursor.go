@@ -8,6 +8,7 @@ import (
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/cursor"
+	"odea/shared/apiv3"
 )
 
 // cursorCacheTTL: `MachineAccounts` is called at each reading of the
@@ -107,8 +108,8 @@ func (f *Cursor) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 	return []contract.LocalAccount{{
 		Provider: "cursor", Label: contract.Truncate(c.Label(), 100), Type: "subscription",
-		Tools: []string{cursor.AgentTool},
-		Conf:  contract.AccountConf{IdentityKey: c.Key(), CredentialsPath: cursorAuthPath(), Subscription: c.Subscription},
+		AccessMode: apiv3.AccessModeLogin,
+		Conf:       contract.AccountConf{IdentityKey: c.Key(), CredentialsPath: cursorAuthPath(), Subscription: c.Subscription},
 	}}, nil
 }
 
