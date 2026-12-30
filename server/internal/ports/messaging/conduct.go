@@ -12,7 +12,6 @@ import (
 type GovernanceConductRepository interface {
 	CreateDecision(ctx context.Context, d domain.Decision) (domain.Decision, error)
 	CreateBreadcrumb(ctx context.Context, b domain.Breadcrumb) (domain.Breadcrumb, error)
-	DoneSessionChain(ctx context.Context, sessionID int64) ([]domain.SessionChainLink, error)
 	ListRecentMessagesForConduct(ctx context.Context, threadID int64, limit int) ([]domain.ConductRecentMessage, error)
 	CountNonSystemMessagesSince(ctx context.Context, threadID int64, since time.Time) (int, error)
 	ListOpenHumanQuestions(ctx context.Context, threadID int64, humanAgentIDs []int64) ([]domain.OpenHumanQuestion, error)

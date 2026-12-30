@@ -47,7 +47,7 @@ func (s *Service) createReactionBreadcrumb(
 	line := domain.ReactionNotificationLine(handle, emoji, msg.ID, msg.Content)
 	toAgent, toSession := *msg.AuthorAgent, msg.AuthorSession
 	if msg.AuthorSession != nil {
-		chain, err := s.stores.Conduct.DoneSessionChain(ctx, *msg.AuthorSession)
+		chain, err := s.stores.Reactions.DoneSessionChain(ctx, *msg.AuthorSession)
 		if err != nil {
 			return err
 		}
