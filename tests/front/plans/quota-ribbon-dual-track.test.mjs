@@ -335,7 +335,7 @@ test('refreshPlans renders unified card with primary gauge, secondary pill, and 
     host.id = 'forfaits';
     dom.body.appendChild(host);
 
-    const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
+    const { refreshPlans } = await import('../../../web/js/plans/plans.ts?world=quota-ribbon-dual-track');
     setAppLanguage('en');
     await refreshPlans();
 
