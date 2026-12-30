@@ -155,6 +155,7 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 	}
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
+		SecretApprovals:        len(payload.SecretApprovals),
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
 		Decks:                  len(payload.Decks),

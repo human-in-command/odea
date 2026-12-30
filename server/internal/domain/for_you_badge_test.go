@@ -44,6 +44,13 @@ func TestForYouBadge(t *testing.T) {
 			want: 2,
 		},
 		{
+			name: "secrets waiting for the owner's agreement counted",
+			in: ForYouBadgeCounts{
+				SecretApprovals: 3,
+			},
+			want: 3,
+		},
+		{
 			name: "only auto departing question",
 			in: ForYouBadgeCounts{
 				Questions:              1,

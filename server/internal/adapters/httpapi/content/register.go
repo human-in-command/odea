@@ -252,4 +252,6 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/secrets", h.handleListHumanSecrets)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal", h.handleRevealHumanSecret)
 	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}", h.handleDestroyHumanSecret)
+	mux.HandleFunc("POST /api/v3/ui/secret-approvals/{secret_id}/approve", h.handleApproveSecretShare)
+	mux.HandleFunc("POST /api/v3/ui/secret-approvals/{secret_id}/refuse", h.handleRefuseSecretShare)
 }

@@ -5990,6 +5990,22 @@ export interface ContentRevealHumanSecretResponse {
   value: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/content.secretApprovalAnswerResponse */
+export interface ContentSecretApprovalAnswerResponse {
+  approval: DomainSecretShareApprovalState;
+  id: number;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.secretApprovalPendingResponse */
+export interface ContentSecretApprovalPendingResponse {
+  approval: DomainSecretShareApprovalState;
+  expires_at: string;
+  note: string | null;
+  recipient_session_id: number;
+  thread_id: number;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/content.uiBlockChangedResponse */
 export interface ContentUiBlockChangedResponse {
   block: Apiv3BlockResponse;
@@ -7421,6 +7437,9 @@ export interface DomainSecretForHumanEvent {
   secret_id: number;
   ttl_minutes?: number;
 }
+
+/** Go: odea/server/internal/domain.SecretShareApprovalState */
+export type DomainSecretShareApprovalState = 'approved' | 'expired' | 'pending' | 'refused' | 'withdrawn';
 
 /** Go: odea/server/internal/domain.ServiceExposure */
 export interface DomainServiceExposure {
@@ -9860,6 +9879,7 @@ export interface UiForYouPayloadJSON {
   project_alerts: ForYouProjectAlertJSON[] | null;
   questions: UiForYouQuestionJSON[] | null;
   refs?: Apiv3TextRefsResponse;
+  secret_approvals: UiForYouSecretApprovalJSON[] | null;
   session_ends: UiForYouSessionEndJSON[] | null;
   short_code: boolean;
   threads: UiForYouThreadJSON[] | null;
@@ -9900,6 +9920,24 @@ export interface UiForYouQuestionJSON {
   summary: string;
   thread_id: number;
   thread_subject: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.ForYouSecretApprovalJSON */
+export interface UiForYouSecretApprovalJSON {
+  id: number;
+  label: string;
+  sender: string;
+  sender_session_code: string;
+  sender_role: string | null;
+  recipient: string;
+  recipient_session_id: number;
+  recipient_tool: string;
+  recipient_owner: string;
+  recipient_teams: string[] | null;
+  thread_id: number;
+  thread_subject: string;
+  requested_at: string;
+  expires_at: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouSessionEndJSON */
@@ -12025,7 +12063,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;
   'POST /api/v3/threads/{thread_id}/reopen': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/requests': Apiv3CreateRequestResponse;
-  'POST /api/v3/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse;
+  'POST /api/v3/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse | ContentSecretApprovalPendingResponse;
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
@@ -12088,6 +12126,8 @@ export interface Routes {
   'POST /api/v3/ui/reconnects/{stream_id}/cancel': UiReconnectCancelJSON;
   'POST /api/v3/ui/reconnects/{stream_id}/code': UiReconnectPasteJSON;
   'POST /api/v3/ui/remind': UiQuestionRemindJSON;
+  'POST /api/v3/ui/secret-approvals/{secret_id}/approve': ContentSecretApprovalAnswerResponse;
+  'POST /api/v3/ui/secret-approvals/{secret_id}/refuse': ContentSecretApprovalAnswerResponse;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
   'POST /api/v3/ui/session-termination-requests/{request_id}/approve': Apiv3SessionTerminationRequestApproval;
   'POST /api/v3/ui/session-termination-requests/{request_id}/refuse': Apiv3SessionTerminationRequestRefusal;
@@ -12165,7 +12205,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reopen': Apiv3Thread;
   'POST /api/v3/ui/threads/{thread_id}/requests': Apiv3CreateRequestResponse;
-  'POST /api/v3/ui/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse;
+  'POST /api/v3/ui/threads/{thread_id}/secrets': Apiv3EntrustHumanSecretResponse | ContentEntrustSecretResponse | ContentSecretApprovalPendingResponse;
   'POST /api/v3/ui/threads/{thread_id}/secrets/{secret_id}/reveal': ContentRevealHumanSecretResponse;
   'POST /api/v3/ui/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;

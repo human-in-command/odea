@@ -36,6 +36,7 @@ type ForYouPayloadJSON struct {
 	ProjectAlerts          []forYouProjectAlertJSON         `json:"project_alerts"`
 	Questions              []ForYouQuestionJSON             `json:"questions"`
 	Refs                   *httpx.TextRefsResponse          `json:"refs,omitempty"`
+	SecretApprovals        []ForYouSecretApprovalJSON       `json:"secret_approvals"`
 	SessionEnds            []ForYouSessionEndJSON           `json:"session_ends"`
 	ShortCode              bool                             `json:"short_code"`
 	Threads                []forYouThreadJSON               `json:"threads"`
@@ -64,6 +65,7 @@ type forYouSections struct {
 	gatewayProposals []forYouGatewayProposalJSON
 	launchConsents   []apiv3.LaunchConsentCard
 	sessionEnds      []ForYouSessionEndJSON
+	secretApprovals  []ForYouSecretApprovalJSON
 	presenceErr      error
 	// unread names the parts of the context reads that could not be read.
 	unread *uiapp.UnreadParts
@@ -91,6 +93,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 		gatewayProposals: make([]forYouGatewayProposalJSON, 0),
 		launchConsents:   make([]apiv3.LaunchConsentCard, 0),
 		sessionEnds:      make([]ForYouSessionEndJSON, 0),
+		secretApprovals:  make([]ForYouSecretApprovalJSON, 0),
 	}
 	for _, e := range data.PendingEnrollments {
 		s.enrollments = append(s.enrollments, httpx.EnrollmentToJSON(e, now))
@@ -117,6 +120,7 @@ func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
 	s.launchConsents = h.forYouSectionConsents(ctx, actor.UserID, extras)
 	s.sessionEnds = h.forYouSessionEnds(ctx, actor.UserID)
+	s.secretApprovals = h.forYouSecretApprovals(ctx, actor.UserID)
 	timer.Mark("sections")
 }
 
@@ -193,6 +197,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		Permissions:            s.permissions,
 		ProjectAlerts:          s.alerts,
 		Questions:              s.questions,
+		SecretApprovals:        s.secretApprovals,
 		SessionEnds:            s.sessionEnds,
 		ShortCode:              false,
 		Threads:                s.threads,

@@ -435,7 +435,9 @@ func (s *Service) RunSecretsTick(ctx context.Context) (int, error) {
 				count++
 			}
 		}
-		return nil
+		destroyed, err := s.closeStaleSecretApprovals(lockCtx, now)
+		count += destroyed
+		return err
 	})
 	if err != nil || !acquired {
 		return 0, err

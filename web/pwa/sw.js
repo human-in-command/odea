@@ -172,6 +172,8 @@ const MODULES = [
   'for-you/for-you-questions.ts',
   'for-you/for-you-refresh-pure.ts',
   'for-you/for-you-rows.ts',
+  'for-you/for-you-secret-approval-pure.ts',
+  'for-you/for-you-secret-approval.ts',
   'for-you/for-you-sections-pure.ts',
   'for-you/for-you-send-pure.ts',
   'for-you/for-you-session-end-pure.ts',

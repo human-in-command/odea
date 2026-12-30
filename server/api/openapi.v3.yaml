@@ -8543,6 +8543,12 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/Apiv3EntrustHumanSecretResponse'
                   - $ref: '#/components/schemas/ContentEntrustSecretResponse'
+        '202':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentSecretApprovalPendingResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -12422,6 +12428,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3RequestDetailResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/secret-approvals/{secret_id}/approve:
+    post:
+      operationId: post_ui_secret_approvals_secret_id_approve
+      summary: Let a held secret reach its recipient (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: secret_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Secret Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentSecretApprovalAnswerResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/secret-approvals/{secret_id}/refuse:
+    post:
+      operationId: post_ui_secret_approvals_secret_id_refuse
+      summary: Refuse a held secret and destroy it (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: secret_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Secret Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentSecretApprovalAnswerResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -16847,6 +16909,12 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/Apiv3EntrustHumanSecretResponse'
                   - $ref: '#/components/schemas/ContentEntrustSecretResponse'
+        '202':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentSecretApprovalPendingResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -39480,6 +39548,52 @@ components:
           type: integer
         value:
           type: string
+    ContentSecretApprovalAnswerResponse:
+      type: object
+      required:
+        - approval
+        - id
+        - thread_id
+      properties:
+        approval:
+          type: string
+          enum:
+            - approved
+            - expired
+            - pending
+            - refused
+            - withdrawn
+        id:
+          type: integer
+        thread_id:
+          type: integer
+    ContentSecretApprovalPendingResponse:
+      type: object
+      required:
+        - approval
+        - expires_at
+        - note
+        - recipient_session_id
+        - thread_id
+      properties:
+        approval:
+          type: string
+          enum:
+            - approved
+            - expired
+            - pending
+            - refused
+            - withdrawn
+        expires_at:
+          type: string
+        note:
+          type:
+            - string
+            - 'null'
+        recipient_session_id:
+          type: integer
+        thread_id:
+          type: integer
     ContentUiBlockChangedResponse:
       type: object
       required:
@@ -49497,6 +49611,7 @@ components:
         - permissions
         - project_alerts
         - questions
+        - secret_approvals
         - session_ends
         - short_code
         - threads
@@ -49608,6 +49723,12 @@ components:
             $ref: '#/components/schemas/UiForYouQuestionJSON'
         refs:
           $ref: '#/components/schemas/Apiv3TextRefsResponse'
+        secret_approvals:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouSecretApprovalJSON'
         session_ends:
           type:
             - array
@@ -49780,6 +49901,58 @@ components:
             - publication
             - spending
         summary:
+          type: string
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
+    UiForYouSecretApprovalJSON:
+      type: object
+      required:
+        - expires_at
+        - id
+        - label
+        - recipient
+        - recipient_owner
+        - recipient_session_id
+        - recipient_teams
+        - recipient_tool
+        - requested_at
+        - sender
+        - sender_role
+        - sender_session_code
+        - thread_id
+        - thread_subject
+      properties:
+        expires_at:
+          type: string
+        id:
+          type: integer
+        label:
+          type: string
+        recipient:
+          type: string
+        recipient_owner:
+          type: string
+        recipient_session_id:
+          type: integer
+        recipient_teams:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        recipient_tool:
+          type: string
+        requested_at:
+          type: string
+        sender:
+          type: string
+        sender_role:
+          type:
+            - string
+            - 'null'
+        sender_session_code:
           type: string
         thread_id:
           type: integer

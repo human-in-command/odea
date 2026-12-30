@@ -23,9 +23,10 @@ func TestDecideSecretShare(t *testing.T) {
 		code      apiv3.RefusalCode
 	}{
 		{"same owner, both in thread and open", sender, peer, SecretShareFree, ""},
-		{"recipient of another owner", sender, with(peer, func(p *SecretShareParty) { p.OwnerUserID = 8 }), SecretShareApproval, apiv3.CodeSecretShareNeedsApproval},
-		{"recipient without a known owner", sender, with(peer, func(p *SecretShareParty) { p.OwnerUserID = 0 }), SecretShareApproval, apiv3.CodeSecretShareNeedsApproval},
-		{"recipient acting for a team", sender, with(peer, func(p *SecretShareParty) { p.ActsForTeam = true }), SecretShareApproval, apiv3.CodeSecretShareNeedsApproval},
+		{"recipient of another owner", sender, with(peer, func(p *SecretShareParty) { p.OwnerUserID = 8 }), SecretShareApproval, ""},
+		{"recipient without a known owner", sender, with(peer, func(p *SecretShareParty) { p.OwnerUserID = 0 }), SecretShareApproval, ""},
+		{"recipient acting for a team", sender, with(peer, func(p *SecretShareParty) { p.ActsForTeam = true }), SecretShareApproval, ""},
+		{"sender without an owner to ask", with(sender, func(p *SecretShareParty) { p.OwnerUserID = 0 }), peer, SecretShareRefused, apiv3.CodeSecretShareNeedsApproval},
 		{"sender outside the thread", with(sender, func(p *SecretShareParty) { p.InThread = false }), peer, SecretShareRefused, apiv3.CodeSecretShareRefused},
 		{"sender ended", with(sender, func(p *SecretShareParty) { p.Open = false }), peer, SecretShareRefused, apiv3.CodeSecretShareRefused},
 		{"recipient outside the thread", sender, with(peer, func(p *SecretShareParty) { p.InThread = false }), SecretShareRefused, apiv3.CodeSecretShareRefused},

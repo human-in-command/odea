@@ -35,11 +35,14 @@ func DecideSecretShare(sender, recipient SecretShareParty) (SecretShareAnswer, *
 			"Name an open session that takes part in this thread, or invite it first.",
 		)
 	case recipient.OwnerUserID <= 0 || recipient.OwnerUserID != sender.OwnerUserID || recipient.ActsForTeam:
-		return SecretShareApproval, Conflict(
-			apiv3.CodeSecretShareNeedsApproval,
-			fmt.Sprintf("Session %d belongs to another owner or acts for a team: this needs the owner's approval, which Odea cannot ask for yet.", recipient.SessionID),
-			"Nothing was sent. Ask your owner to give the secret, or name an open session of your own owner.",
-		)
+		if sender.OwnerUserID <= 0 {
+			return SecretShareRefused, Conflict(
+				apiv3.CodeSecretShareNeedsApproval,
+				fmt.Sprintf("Session %d belongs to another owner or acts for a team: this needs your owner's approval, and your session has no known owner to ask.", recipient.SessionID),
+				"Nothing was sent. Have a person give the secret from the web interface.",
+			)
+		}
+		return SecretShareApproval, nil
 	default:
 		return SecretShareFree, nil
 	}

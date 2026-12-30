@@ -13,44 +13,54 @@ import (
 )
 
 func (r *ContentRepo) CreateSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope, recipientSessionIDs []int64) (domain.SecretRecord, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	storedNote, noteKeyID, err := r.crypto.sealOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", rec.ThreadID), rec.Note)
+	rec.RecipientCount = len(recipientSessionIDs)
+	id, err := r.insertSecret(ctx, rec, env)
 	if err != nil {
-		return domain.SecretRecord{}, fmt.Errorf("seal secret note: %w", err)
+		return domain.SecretRecord{}, err
 	}
-	var id int64
-	err = q.QueryRow(ctx, `
-		INSERT INTO secrets (
-			message_id, thread_id, note, content_key_id, entrusted_by, entrusted_at, expires_at, recipient_count, received_count
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)
-		RETURNING id
-	`, rec.MessageID, rec.ThreadID, storedNote, noteKeyID, rec.EntrustedBy, rec.EntrustedAt, rec.ExpiresAt, len(recipientSessionIDs)).Scan(&id)
-	if err != nil {
-		return domain.SecretRecord{}, fmt.Errorf("insert secret: %w", err)
-	}
-
-	_, err = q.Exec(ctx, `
-		INSERT INTO secret_plaintexts (secret_id, ciphertext, nonce, key_id)
-		VALUES ($1, $2, $3, $4)
-	`, id, env.Ciphertext, env.Nonce, env.KeyID)
-	if err != nil {
-		return domain.SecretRecord{}, fmt.Errorf("insert secret plaintext envelope: %w", err)
-	}
-
 	for _, sessID := range recipientSessionIDs {
-		_, err = q.Exec(ctx, `
-			INSERT INTO secret_recipients (secret_id, session_id)
-			VALUES ($1, $2)
-			ON CONFLICT (secret_id, session_id) DO NOTHING
-		`, id, sessID)
-		if err != nil {
-			return domain.SecretRecord{}, fmt.Errorf("insert secret recipient %d: %w", sessID, err)
+		if err := r.insertSecretRecipient(ctx, id, sessID); err != nil {
+			return domain.SecretRecord{}, err
 		}
 	}
-
 	rec.ID = id
-	rec.RecipientCount = len(recipientSessionIDs)
 	return rec, nil
+}
+
+func (r *ContentRepo) insertSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope) (int64, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	storedNote, noteKeyID, err := r.crypto.sealOptionalContentTextPtr(domain.ThreadContentScope("secrets", "note", rec.ThreadID), rec.Note)
+	if err != nil {
+		return 0, fmt.Errorf("seal secret note: %w", err)
+	}
+	var id int64
+	err = querier.QueryRow(ctx, `
+		INSERT INTO secrets (
+			message_id, thread_id, note, content_key_id, entrusted_by, entrusted_at, expires_at, recipient_count, received_count
+		) VALUES (NULLIF($1::bigint, 0), $2, $3, $4, $5, $6, $7, $8, 0)
+		RETURNING id
+	`, rec.MessageID, rec.ThreadID, storedNote, noteKeyID, rec.EntrustedBy, rec.EntrustedAt, rec.ExpiresAt, rec.RecipientCount).Scan(&id)
+	if err != nil {
+		return 0, fmt.Errorf("insert secret: %w", err)
+	}
+	if _, err := querier.Exec(ctx, `
+		INSERT INTO secret_plaintexts (secret_id, ciphertext, nonce, key_id)
+		VALUES ($1, $2, $3, $4)
+	`, id, env.Ciphertext, env.Nonce, env.KeyID); err != nil {
+		return 0, fmt.Errorf("insert secret plaintext envelope: %w", err)
+	}
+	return id, nil
+}
+
+func (r *ContentRepo) insertSecretRecipient(ctx context.Context, secretID, sessionID int64) error {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
+		INSERT INTO secret_recipients (secret_id, session_id)
+		VALUES ($1, $2)
+		ON CONFLICT (secret_id, session_id) DO NOTHING
+	`, secretID, sessionID); err != nil {
+		return fmt.Errorf("insert secret recipient %d: %w", sessionID, err)
+	}
+	return nil
 }
 
 func (r *ContentRepo) CreateHumanSecret(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope) (domain.SecretRecord, error) {

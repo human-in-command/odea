@@ -28,6 +28,15 @@ type EntrustSecretResult struct {
 	TTLMinutes   int
 	AuthorHandle string
 	OwnerUserID  int64
+
+	AwaitingApproval   bool
+	RecipientSessionID int64
+}
+
+type secretAddress struct {
+	recipients     []int64
+	placeholder    string
+	approvalUserID int64
 }
 
 // ClaimSecretResult returns the decrypted secret payload to an authorized session.
@@ -157,68 +166,76 @@ func (s *Service) secretRecipients(ctx context.Context, threadID int64, requeste
 	return deduped, nil
 }
 
-func (s *Service) secretAddressing(ctx context.Context, threadID int64, requested []int64, note *string, senderSessionID *int64) ([]int64, string, error) {
+func (s *Service) secretAddressing(ctx context.Context, threadID int64, requested []int64, note *string, senderSessionID *int64) (secretAddress, error) {
 	if senderSessionID != nil {
-		recipient, err := s.sharedSecretRecipient(ctx, threadID, *senderSessionID, requested)
-		if err != nil {
-			return nil, "", err
-		}
-		return []int64{recipient}, domain.SecretSharedPlaceholder(recipient, note), nil
+		return s.sharedSecretAddress(ctx, threadID, *senderSessionID, requested, note)
 	}
 	recipients, err := s.secretRecipients(ctx, threadID, requested)
 	if err != nil {
-		return nil, "", err
+		return secretAddress{}, err
 	}
 	if len(recipients) == 0 {
-		return nil, "", domain.InvalidInput(
+		return secretAddress{}, domain.InvalidInput(
 			apiv3.CodeNoRecipient,
 			"No active recipient session found for this secret.",
 			"Specify recipient_session_ids or ensure at least one active session participates in the thread.",
 		)
 	}
 	if note != nil {
-		return recipients, fmt.Sprintf("[Secret entrusted: %s]", *note), nil
+		return secretAddress{recipients: recipients, placeholder: fmt.Sprintf("[Secret entrusted: %s]", *note)}, nil
 	}
-	return recipients, "[Secret entrusted]", nil
+	return secretAddress{recipients: recipients, placeholder: "[Secret entrusted]"}, nil
 }
 
-func (s *Service) sharedSecretRecipient(ctx context.Context, threadID, senderSessionID int64, requested []int64) (int64, error) {
+func (s *Service) sharedSecretAddress(ctx context.Context, threadID, senderSessionID int64, requested []int64, note *string) (secretAddress, error) {
 	recipientID, ref := domain.SecretShareRecipient(requested)
 	if ref != nil {
-		return 0, ref
+		return secretAddress{}, ref
 	}
 	sender, err := s.stores.SecretShares.GetSecretShareParty(ctx, threadID, senderSessionID)
 	if err != nil {
-		return 0, err
+		return secretAddress{}, err
 	}
 	recipient, err := s.stores.SecretShares.GetSecretShareParty(ctx, threadID, recipientID)
 	if err != nil {
-		return 0, err
+		return secretAddress{}, err
 	}
-	if answer, ref := domain.DecideSecretShare(sender, recipient); answer != domain.SecretShareFree {
-		return 0, ref
+	answer, ref := domain.DecideSecretShare(sender, recipient)
+	if ref != nil {
+		return secretAddress{}, ref
 	}
-	return recipientID, nil
+	address := secretAddress{recipients: []int64{recipientID}, placeholder: domain.SecretSharedPlaceholder(recipientID, note)}
+	if answer != domain.SecretShareFree {
+		address.approvalUserID = sender.OwnerUserID
+	}
+	return address, nil
 }
 
 // entrustSecretInTx runs the transactional part of an agent secret entrustment.
 func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSummary, threadID int64, in EntrustSecretInput, notePtr *string, ttl time.Duration, env domain.SecretEnvelope, agentID int64, sessionID *int64, now time.Time) (EntrustSecretResult, error) {
-	recipients, placeholder, err := s.secretAddressing(ctx, threadID, in.RecipientSessionIDs, notePtr, sessionID)
+	address, err := s.secretAddressing(ctx, threadID, in.RecipientSessionIDs, notePtr, sessionID)
 	if err != nil {
 		return EntrustSecretResult{}, err
 	}
-	msgID, err := s.stores.ThreadMessages.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, placeholder, nil, nil, nil, now)
-	if err != nil {
-		return EntrustSecretResult{}, err
-	}
-	rec, err := s.stores.Secrets.CreateSecret(ctx, domain.SecretRecord{
-		MessageID:   msgID,
+	rec := domain.SecretRecord{
 		ThreadID:    threadID,
 		Note:        notePtr,
 		EntrustedBy: agentID,
 		EntrustedAt: now,
 		ExpiresAt:   now.Add(ttl),
-	}, env, recipients)
+	}
+	if address.approvalUserID > 0 {
+		return s.holdSecretForApproval(ctx, rec, env, domain.SecretShareApproval{
+			OwnerUserID:        address.approvalUserID,
+			SenderSessionID:    *sessionID,
+			RecipientSessionID: address.recipients[0],
+		})
+	}
+	rec.MessageID, err = s.stores.ThreadMessages.AppendThreadMessage(ctx, thread, "message", &agentID, sessionID, nil, nil, address.placeholder, nil, nil, nil, now)
+	if err != nil {
+		return EntrustSecretResult{}, err
+	}
+	rec, err = s.stores.Secrets.CreateSecret(ctx, rec, env, address.recipients)
 	if err != nil {
 		return EntrustSecretResult{}, err
 	}

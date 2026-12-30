@@ -76,6 +76,10 @@ func (h *Handler) entrustSecret(writer http.ResponseWriter, request *http.Reques
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
+	if res.AwaitingApproval {
+		httpx.WriteJSON(writer, http.StatusAccepted, secretApprovalPendingToJSON(res))
+		return
+	}
 	h.deps.PublishThreadMessageWakeup(request.Context(), threadID, res.Record.MessageID, domain.MessageKindSystem)
 	if input.ForHuman {
 		h.publishSecretEvent(request.Context(), domain.LiveSecretEntrusted{

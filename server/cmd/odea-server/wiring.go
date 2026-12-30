@@ -338,6 +338,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		Wakeups:            repos.worker,
 		Gateways:           repos.worker,
 		Secrets:            repos.worker,
+		SecretApprovals:    repos.worker,
 		Actions:            repos.worker,
 		CreditRead:         repos.worker,
 		CreditOwnerConfig:  repos.worker,

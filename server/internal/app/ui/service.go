@@ -71,6 +71,7 @@ type Stores struct {
 	ForYouSections           uiports.UIForYouSectionsRepository
 	ForYouThreads            uiports.UIForYouThreadsRepository
 	ForYouSessionEnds        uiports.UIForYouSessionEndRepository
+	ForYouSecretApprovals    uiports.UIForYouSecretApprovalRepository
 	ForYouHistory            uiports.UIForYouHistoryRepository
 	OverviewSessions         uiports.UIOverviewSessionsRepository
 	OverviewActors           uiports.UIOverviewActorsRepository
