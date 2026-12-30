@@ -30,7 +30,7 @@ func legacyUIOverviewSessionsSQL() string {
 			       sm.context_used, sm.context_max, sm.nature, sm.metric_state, sm.metric_reason, sm.measured_at, sm.measured_for,
 			       s.relaunch_of, m.name, s.tool_account_id, COALESCE(ta.provider, ''), COALESCE(ta.label, ''),
 			       FALSE, NULL::timestamptz, NULL::text, NULL::text, NULL::text, 0::bigint, '',
-			       COALESCE(ta.type, ''), 0::bigint, 0::bigint
+			       COALESCE(ta.type, ''), COALESCE(s.prompt_cache_ttl, ''), 0::bigint, 0::bigint
 			FROM sessions s
 			JOIN agents a ON a.id = s.agent_id
 			JOIN machines m ON m.id = a.machine_id
