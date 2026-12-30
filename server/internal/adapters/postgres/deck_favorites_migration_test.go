@@ -48,8 +48,6 @@ func TestDeckFavoritesMigration000141(t *testing.T) {
 		t.Fatalf("re-run 000141: %v", err)
 	}
 
-	// Two windows mark a different panel of the same section at once: the deck lock
-	// puts them one after the other, and the second moves the mark.
 	repo, tx := postgres.NewContentRepo(pool), postgres.NewTxManager(pool)
 	var wg sync.WaitGroup
 	for _, blockID := range []int64{first, second} {
