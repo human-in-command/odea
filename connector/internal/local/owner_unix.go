@@ -7,7 +7,6 @@ import (
 	"syscall"
 )
 
-// ownerOf: the uid of a file's owner.
 func ownerOf(st os.FileInfo) int {
 	if s, ok := st.Sys().(*syscall.Stat_t); ok {
 		return int(s.Uid)
