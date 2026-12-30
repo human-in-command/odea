@@ -15,7 +15,7 @@ const askHumanCreatedAt = "2026-12-30T16:50:00Z"
 func recordedRequest(t *testing.T, created bool) any {
 	t.Helper()
 	body := fmt.Sprintf(`{"request": {"id": 7, "target_session_id": 42, "requester_session_id": 37,
-	  "reason": "Relance le lot 4.", "state": "pending", "created_at": "%s"}, "created": %t}`, askHumanCreatedAt, created)
+	  "reason": "Please end lot 4.", "state": "pending", "created_at": "%s"}, "created": %t}`, askHumanCreatedAt, created)
 	reply, err := pyjson.Load([]byte(body))
 	if err != nil {
 		t.Fatal(err)
@@ -32,21 +32,21 @@ func TestTerminateAskHumanSendsTrimmedReason(t *testing.T) {
 		calls++
 		return recordedRequest(t, true), nil
 	}))}
-	out, err := ops.finish(A{"session": grammar.Str("a role é"), "ask_human": grammar.Str("  Relance le lot 4.  ")}, nil)
+	out, err := ops.finish(A{"session": grammar.Str("a role café"), "ask_human": grammar.Str("  Please end lot 4.  ")}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if method != "POST" || path != "/api/v3/sessions/a%20role%20%C3%A9/termination-requests" {
-		t.Fatalf("appel = %s %s", method, path)
+	if method != "POST" || path != "/api/v3/sessions/a%20role%20caf%C3%A9/termination-requests" {
+		t.Fatalf("call = %s %s", method, path)
 	}
-	if sent.Get("reason") != "Relance le lot 4." {
-		t.Fatalf("corps %s", pyjson.Dumps(sent, -1))
+	if sent.Get("reason") != "Please end lot 4." {
+		t.Fatalf("body %s", pyjson.Dumps(sent, -1))
 	}
-	if want := "ok request to end session a role é sent to its owner (request 7, pending): the owner answers in Odea"; out.Text != want {
-		t.Fatalf("texte :\n%s\nveut :\n%s", out.Text, want)
+	if want := "ok request to end session a role café sent to its owner (request 7, pending): the owner answers in Odea"; out.Text != want {
+		t.Fatalf("text:\n%s\nwant:\n%s", out.Text, want)
 	}
 	if calls != 1 {
-		t.Fatalf("%d appels", calls)
+		t.Fatalf("%d calls", calls)
 	}
 }
 
@@ -54,15 +54,15 @@ func TestTerminateAskHumanShowsPendingRequestWithItsDate(t *testing.T) {
 	ops := &Operations{raw: rawOf(v3fake.Call(t, func(string, string, any) (any, error) {
 		return recordedRequest(t, false), nil
 	}))}
-	out, err := ops.finish(A{"session": grammar.Str("42"), "ask_human": grammar.Str("Relance")}, nil)
+	out, err := ops.finish(A{"session": grammar.Str("42"), "ask_human": grammar.Str("Please end it")}, nil)
 	if err != nil {
-		t.Fatalf("une demande déjà en attente ne doit pas être une erreur : %v", err)
+		t.Fatalf("a request already pending must not be an error: %v", err)
 	}
 	created, _ := time.Parse(time.RFC3339, askHumanCreatedAt)
 	want := "request to end session 42 already pending since " + created.In(Paris).Format("2006-01-02 15:04") +
-		" (request 7): Relance le lot 4. — the owner has not answered yet"
+		" (request 7): Please end lot 4. — the owner has not answered yet"
 	if out.Text != want {
-		t.Fatalf("texte :\n%s\nveut :\n%s", out.Text, want)
+		t.Fatalf("text:\n%s\nwant:\n%s", out.Text, want)
 	}
 }
 
@@ -73,18 +73,18 @@ func TestTerminateAskHumanRefusesBeforeAnyCall(t *testing.T) {
 		return recordedRequest(t, true), nil
 	}))}
 	for name, args := range map[string]A{
-		"raison vide":       {"session": grammar.Str("42"), "ask_human": grammar.Str("")},
-		"raison blanche":    {"session": grammar.Str("42"), "ask_human": grammar.Str(" \t\n ")},
-		"sans session":      {"ask_human": grammar.Str("Relance")},
-		"avec --action":     {"action": grammar.Int64(3), "ask_human": grammar.Str("Relance")},
-		"session et action": {"session": grammar.Str("42"), "action": grammar.Int64(3), "ask_human": grammar.Str("Relance")},
+		"empty reason":       {"session": grammar.Str("42"), "ask_human": grammar.Str("")},
+		"blank reason":       {"session": grammar.Str("42"), "ask_human": grammar.Str(" \t\n ")},
+		"no session":         {"ask_human": grammar.Str("Please end it")},
+		"with --action":      {"action": grammar.Int64(3), "ask_human": grammar.Str("Please end it")},
+		"session and action": {"session": grammar.Str("42"), "action": grammar.Int64(3), "ask_human": grammar.Str("Please end it")},
 	} {
 		if _, err := ops.finish(args, nil); err == nil {
-			t.Errorf("%s : accepté", name)
+			t.Errorf("%s: accepted", name)
 		}
 	}
 	if calls != 0 {
-		t.Errorf("%d appel(s) malgré le refus", calls)
+		t.Errorf("%d call(s) despite the refusal", calls)
 	}
 }
 
@@ -99,7 +99,7 @@ func TestTerminateAskHumanGrammarWiring(t *testing.T) {
 		return recordedRequest(t, true), nil
 	}))}
 	if _, err := grammarTable.Parse([]string{"terminate", "42", "--ask-human"}); err == nil {
-		t.Error("--ask-human sans valeur : accepté")
+		t.Error("--ask-human without value: accepted")
 	}
 	for _, argv := range [][]string{
 		{"terminate", "42", "--ask-human", ""},
@@ -107,20 +107,20 @@ func TestTerminateAskHumanGrammarWiring(t *testing.T) {
 	} {
 		parsed, err := grammarTable.Parse(argv)
 		if err != nil {
-			t.Fatalf("%q : %v", argv, err)
+			t.Fatalf("%q: %v", argv, err)
 		}
 		if _, err := ops.finish(A(parsed.Args), nil); err == nil {
-			t.Errorf("%q : accepté", argv)
+			t.Errorf("%q: accepted", argv)
 		}
 	}
 	if calls != 0 {
-		t.Fatalf("%d appel(s) malgré le refus", calls)
+		t.Fatalf("%d call(s) despite the refusal", calls)
 	}
-	parsed, err := grammarTable.Parse([]string{"terminate", "42", "--ask-human", "Relance"})
+	parsed, err := grammarTable.Parse([]string{"terminate", "42", "--ask-human", "Please end it"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := ops.finish(A(parsed.Args), nil); err != nil || calls != 1 {
-		t.Fatalf("appel : %v (%d)", err, calls)
+		t.Fatalf("call: %v (%d)", err, calls)
 	}
 }

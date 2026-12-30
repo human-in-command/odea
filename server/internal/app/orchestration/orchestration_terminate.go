@@ -45,7 +45,7 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 	if err != nil {
 		return domain.Action{}, none, err
 	}
-	if err := s.checkTerminationLauncher(ctx, actor, sess, termCtx.spawnAct, actorLineage, launchRequesterIDs); err != nil {
+	if err := s.checkTerminationLauncher(ctx, actor, sess, actorLineage, launchRequesterIDs); err != nil {
 		return domain.Action{}, none, err
 	}
 	// A sleeping session is ended, but its sleep is what has to be cancelled: the
