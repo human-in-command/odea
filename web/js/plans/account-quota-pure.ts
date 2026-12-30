@@ -214,6 +214,8 @@ export function worstLevel(levels: Array<string|null|undefined>): string {
 export const QUOTA_WINDOW_KEYS = Object.freeze({
   '5h': 'machines.window_5h', day: 'machines.window_day', jour: 'machines.window_day',
   week: 'machines.week', semaine: 'machines.week', cycle: 'machines.month', month: 'machines.month',
+  credit: 'machines.window_credit', credit_day: 'machines.window_credit_day',
+  credit_week: 'machines.window_credit_week', credit_month: 'machines.window_credit_month',
 });
 export const QUOTA_RELIABILITY_KEYS = Object.freeze({
   official: 'machines.reliability_official', observed: 'machines.reliability_observed',

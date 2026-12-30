@@ -113,7 +113,7 @@ func TestForYouHistoryDeckOutcomeMatchesDocumentPG17(t *testing.T) {
 		t.Fatalf("AnsweredDecks: %v", err)
 	}
 
-	entries, err := postgres.NewUIRepo(pool).ListForYouHistoryEntries(ctx, userID, false, 50, now)
+	entries, err := postgres.NewUIRepo(pool).ListForYouHistoryEntries(ctx, userID, 50, now)
 	if err != nil {
 		t.Fatalf("ListForYouHistoryEntries: %v", err)
 	}

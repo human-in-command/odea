@@ -34,6 +34,10 @@ func TestStoredDetailsKeepTheirJSON(t *testing.T) {
 			organizationMemberDetails{Login: "a", Role: "admin", Threads: []int64{7}},
 			`{"login":"a","role":"admin","threads":[7]}`,
 		},
+		"organization role": {
+			organizationRoleDetails{Login: "a", PreviousRole: "member", Role: "admin"},
+			`{"login":"a","previous_role":"member","role":"admin"}`,
+		},
 		"user organization":   {userOrganizationDetails{Login: "a", OrganizationID: 7}, `{"login":"a","organization_id":7}`},
 		"user create":         {userCreateDetails{Login: "a", Via: "invitation"}, `{"login":"a","via":"invitation"}`},
 		"invitation accept":   {invitationAcceptDetails{OrganizationID: 7, Role: "member"}, `{"organization_id":7,"role":"member"}`},

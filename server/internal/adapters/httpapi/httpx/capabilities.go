@@ -255,11 +255,12 @@ func BuildSessionEffectiveCapabilitiesFull(in EffectiveCapabilitiesInput) (map[s
 // CapabilityLevel returns the owning scope level of a capability key.
 func CapabilityLevel(key string) string {
 	switch key {
-	case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list":
+	case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list",
+		"odea/host.credential.inject":
 		return "installation"
 	case "odea/host.fs.browse":
 		return "machine"
-	case "odea/account.quota.read":
+	case "odea/account.quota.read", "odea/account.balance.read", "odea/account.slots.read":
 		return "tool_account"
 	default:
 		return "session"

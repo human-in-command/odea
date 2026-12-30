@@ -81,7 +81,7 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 				slog.Int64("session", sessionID), slog.String("error", err.Error()))
 		}
 		loadInventoryWakeups(ctx, q, r.crypto, &inv, s.id)
-		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id)
+		pinnedDeckIDs, err := r.loadInventoryPinnedDocs(ctx, q, &inv, s.id, now)
 		if err != nil {
 			return nil, err
 		}
@@ -356,74 +356,29 @@ func inventoryWakeupCadence(intervalSec *int, days *string) string {
 	return "once"
 }
 
-// loadInventoryPinnedDocs fills pinned documents/decks and returns their deck ids.
-func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) (map[int64]bool, error) {
+// loadInventoryPinnedDocs records the stale pinned documents and returns the ids
+// of all pinned ones.
+func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, now time.Time) (map[int64]bool, error) {
 	pinnedDeckIDs := make(map[int64]bool)
-	pinRows, pinErr := q.Query(ctx, `
-		SELECT d.id, d.thread_id, d.title, d.content_key_id, d.round, doc.id,
-		       COALESCE(doc.created_at,
-		                (SELECT MAX(b.updated_at) FROM blocks b WHERE b.deck_id = d.id AND b.archived_at IS NULL),
-		                d.ready_at, d.created_at) AS doc_date
-		FROM deck_threads dt
-		JOIN decks d ON d.id = dt.deck_id
-		LEFT JOIN LATERAL (
-			SELECT id, created_at FROM documents
-			WHERE deck_id = d.id AND archived_at IS NULL
-			ORDER BY id DESC LIMIT 1
-		) doc ON true
-		WHERE dt.thread_id = $1
-		  AND dt.pinned_at IS NOT NULL
-		  AND d.archived_at IS NULL
-		ORDER BY dt.pinned_at DESC, d.id DESC
-	`, threadID)
-	if pinErr != nil {
-		return pinnedDeckIDs, nil
+	docs, err := queryPinnedDocFreshness(ctx, q, &r.crypto, threadID)
+	if err != nil {
+		return nil, err
 	}
-	defer pinRows.Close()
-	for pinRows.Next() {
-		var (
-			deckID       int64
-			deckThreadID int64
-			title        string
-			deckKeyID    *string
-			round        int
-			docID        *int64
-			docDate      *time.Time
-		)
-		if pinRows.Scan(&deckID, &deckThreadID, &title, &deckKeyID, &round, &docID, &docDate) != nil {
+	for _, doc := range docs {
+		pinnedDeckIDs[doc.DeckID] = true
+		freshSince := doc.FreshSince()
+		if !domain.PinnedDocIsOldEnough(freshSince, now) {
 			continue
 		}
-		var err error
-		if title, err = r.crypto.openText("decks", "title", deckThreadID, deckKeyID, title); err != nil {
-			return nil, fmt.Errorf("decrypt pinned deck %d title: %w", deckID, err)
+		messagesSince, err := countNonSystemMessagesSince(ctx, q, threadID, freshSince)
+		if err != nil {
+			return nil, err
 		}
-		pinnedDeckIDs[deckID] = true
-		if round < 1 {
-			round = 1
+		if domain.PinnedDocIsStale(freshSince, messagesSince, now) {
+			inv.StalePinnedDocIDs = append(inv.StalePinnedDocIDs, doc.DeckID)
 		}
-		inv.PinnedDocs = append(inv.PinnedDocs, inventoryPinnedDoc(deckID, title, round, docID, docDate))
 	}
 	return pinnedDeckIDs, nil
-}
-
-// inventoryPinnedDoc builds the summary for a pinned document or deck.
-func inventoryPinnedDoc(deckID int64, title string, round int, docID *int64, docDate *time.Time) domain.HandoffDocSummary {
-	if docID != nil {
-		return domain.HandoffDocSummary{
-			ID:        *docID,
-			Kind:      "doc",
-			Title:     title,
-			Version:   round,
-			DateLabel: handoffDocDateLabel(docDate),
-		}
-	}
-	return domain.HandoffDocSummary{
-		ID:        deckID,
-		Kind:      "deck",
-		Title:     title,
-		Version:   round,
-		DateLabel: handoffDocDateLabel(docDate),
-	}
 }
 
 // loadInventoryActiveDocs fills active non-pinned documents and decision decks.
@@ -551,17 +506,9 @@ func applyInventoryGoalStaleness(ctx context.Context, q Querier, inv *domain.Han
 	if reviewedAt == nil {
 		return nil
 	}
-	var msgsSince int
-	if err := q.QueryRow(ctx, `
-		SELECT COUNT(*)::int
-		FROM messages
-		WHERE thread_id = $1
-		  AND created_at > $2
-		  AND kind <> 'system'
-		  AND deleted_at IS NULL
-		  AND archived_at IS NULL
-	`, seed.id, *reviewedAt).Scan(&msgsSince); err != nil {
-		return fmt.Errorf("count messages since goal review for thread %d: %w", seed.id, err)
+	msgsSince, err := countNonSystemMessagesSince(ctx, q, seed.id, *reviewedAt)
+	if err != nil {
+		return err
 	}
 	inv.GoalDate = domain.GoalShortDate(reviewedAt)
 	inv.GoalStale = domain.GoalIsStale(inv.Goal, reviewedAt, msgsSince, now)

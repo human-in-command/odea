@@ -30,6 +30,7 @@ const (
 	ConductRuleJournal         ConductRule = "journal"
 	ConductRuleBurst           ConductRule = "burst"
 	ConductRuleGoalStale       ConductRule = "goal_stale"
+	ConductRulePinnedDocStale  ConductRule = "pinned_doc_stale"
 	ConductRuleOpenRequests    ConductRule = "open_requests"
 	ConductRuleStepsStale      ConductRule = "steps_stale"
 )

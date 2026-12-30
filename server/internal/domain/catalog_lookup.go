@@ -341,40 +341,6 @@ func (c *ModelCatalog) familySpecByID(id string) (ModelFamilySpec, bool) {
 	return ModelFamilySpec{}, false
 }
 
-// OfferModelAllowed reports whether modelID may be offered on provider according
-// to the provider's configured offer_policy.
-func (c *ModelCatalog) OfferModelAllowed(provider, modelID string) bool {
-	m := strings.ToLower(strings.TrimSpace(modelID))
-	if m == "" {
-		return false
-	}
-	provKey := strings.ToLower(strings.TrimSpace(provider))
-	p, ok := c.Provider(provKey)
-	if !ok || p.OfferPolicy == nil {
-		return true
-	}
-	pol := p.OfferPolicy
-	switch pol.Mode {
-	case OfferPolicyAny:
-		return true
-	case OfferPolicyFreeSuffixOrRouter:
-		if pol.RequiredPrefix != "" && !strings.HasPrefix(m, pol.RequiredPrefix) {
-			return false
-		}
-		return (pol.FreeSuffix != "" && strings.HasSuffix(m, pol.FreeSuffix)) ||
-			(pol.FreeRouter != "" && m == pol.FreeRouter)
-	case OfferPolicyWhitelist:
-		return c.offerWhitelistSet[provKey][m]
-	case OfferPolicyRequireProviderPrefix:
-		return pol.RequiredPrefix != "" && strings.HasPrefix(m, pol.RequiredPrefix) && len(m) > len(pol.RequiredPrefix)
-	case OfferPolicyRequireEndpointPrefix:
-		i := strings.IndexByte(m, '/')
-		return i > 0 && !strings.HasSuffix(m, "/")
-	default:
-		return true
-	}
-}
-
 func (c *ModelCatalog) ScopesForModel(tool, modelID, provider string) []string {
 	prov := strings.ToLower(strings.TrimSpace(provider))
 	if prov == "" {

@@ -77,6 +77,9 @@ type OverviewToolAccount struct {
 	DetectedBillingTier   BillingTier                `json:"detected_billing_tier"`
 	BillingTierOverride   *BillingTier               `json:"billing_tier_override"`
 	EffectiveBillingTier  BillingTier                `json:"effective_billing_tier"`
+	AccessMode            AccessMode                 `json:"access_mode"`
+	CredentialCustody     CredentialCustody          `json:"credential_custody"`
+	CredentialState       CredentialState            `json:"credential_state"`
 	BillingTierOverrideAt *string                    `json:"billing_tier_override_at"`
 	PreferredTool         *string                    `json:"preferred_tool"`
 	PromptCacheTTL        *PromptCacheChoice         `json:"prompt_cache_ttl"`

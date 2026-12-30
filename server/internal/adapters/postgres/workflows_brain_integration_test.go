@@ -222,7 +222,7 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			t.Fatalf("insert return msg: %v", err)
 		}
 
-		fy, err := uiRepo.GetForYou(ctx, ownerA.ID, false, now)
+		fy, err := uiRepo.GetForYou(ctx, ownerA.ID, now)
 		if err != nil {
 			t.Fatalf("GetForYou: %v", err)
 		}

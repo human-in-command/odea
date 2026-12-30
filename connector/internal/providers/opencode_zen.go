@@ -128,11 +128,11 @@ func (o *OpenCodeZen) label() string {
 	return "OpenCode Zen"
 }
 
-func (o *OpenCodeZen) tools() []string {
+func (o *OpenCodeZen) configuredTools() []string {
 	if o.conf != nil && !o.conf.Disabled && len(o.conf.Tools) > 0 {
 		return append([]string(nil), o.conf.Tools...)
 	}
-	return []string{"opencode"}
+	return nil
 }
 
 // authPaths returns candidate locations of OpenCode's auth.json.
@@ -273,12 +273,13 @@ func (o *OpenCodeZen) MachineAccounts() ([]contract.LocalAccount, error) {
 		accConf.QuotaURL = u
 	}
 	return []contract.LocalAccount{{
-		Provider:    openCodeZenProvider,
-		Label:       o.label(),
-		Type:        "subscription",
-		BillingTier: "free",
-		Tools:       o.tools(),
-		Conf:        accConf,
+		Provider:        openCodeZenProvider,
+		Label:           o.label(),
+		Type:            "subscription",
+		BillingTier:     "free",
+		AccessMode:      gatewayAccessMode(token),
+		ConfiguredTools: o.configuredTools(),
+		Conf:            accConf,
 	}}, nil
 }
 

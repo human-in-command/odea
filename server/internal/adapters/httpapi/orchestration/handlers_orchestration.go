@@ -177,6 +177,7 @@ type rawInstallation struct {
 	CompatStatus     string                     `json:"compat_status" api:"hidden"`
 	MCP              *apiv3.InstallationMCP     `json:"mcp" api:"hidden"`
 	ParallelAccounts *bool                      `json:"parallel_accounts" api:"hidden"`
+	AcceptedAccess   *[]apiv3.AcceptedAccess    `json:"accepted_access" api:"items=@acceptedAccessShape,null"`
 	LaunchConsent    *apiv3.LaunchConsent       `json:"launch_consent" api:"type=@launchConsentShape,null"`
 	// State is sent by the connector (`confirmed` on a tool it found) but not
 	// stored yet: declared here so the wire test sees it, and reported for the
@@ -307,6 +308,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		if err == nil {
 			caps, err = withParallelAccounts(caps, it.ParallelAccounts)
+		}
+		if err == nil {
+			caps, err = withAcceptedAccess(caps, it.AcceptedAccess)
 		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(

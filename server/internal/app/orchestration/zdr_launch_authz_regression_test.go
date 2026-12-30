@@ -15,6 +15,7 @@ import (
 )
 
 type lot1aOrchRepo struct {
+	memoryMachineAccess
 	levelChoices []domain.LevelModelChoice
 	hidden       []domain.HiddenNewerModel
 	orchestrationports.ActionRepository

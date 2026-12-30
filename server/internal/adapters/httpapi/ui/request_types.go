@@ -136,6 +136,11 @@ type giveLaunchConsentBody struct {
 	Tool string   `json:"tool" api:"required,title=-"`
 }
 
+type orgMemberRoleBody struct {
+	_    struct{} `api:"name=OrgMemberRoleBody"`
+	Role string   `json:"role" api:"required,enum=owner|admin|member|guest"`
+}
+
 type invitationBody struct {
 	_      struct{} `api:"name=InvitationBody"`
 	Role   string   `json:"role" api:"enum=owner|admin|member|guest,default=member"`

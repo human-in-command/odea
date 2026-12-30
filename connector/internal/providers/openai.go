@@ -177,7 +177,7 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 	if o.conf != nil && !o.conf.Disabled && o.conf.Label != "" {
 		label = contract.Truncate(o.conf.Label, 100)
 	}
-	tools := []string{"codex"}
+	var tools []string
 	if o.conf != nil && !o.conf.Disabled && len(o.conf.Tools) > 0 {
 		tools = append([]string(nil), o.conf.Tools...)
 	}
@@ -191,12 +191,13 @@ func (o *OpenAI) MachineAccounts() ([]contract.LocalAccount, error) {
 		tier = "free"
 	}
 	return []contract.LocalAccount{{
-		Provider:    "openai",
-		Label:       label,
-		Type:        "subscription",
-		BillingTier: tier,
-		Tools:       tools,
-		Conf:        conf,
+		Provider:        "openai",
+		Label:           label,
+		Type:            "subscription",
+		BillingTier:     tier,
+		AccessMode:      apiv3.AccessModeLogin,
+		ConfiguredTools: tools,
+		Conf:            conf,
 	}}, nil
 }
 

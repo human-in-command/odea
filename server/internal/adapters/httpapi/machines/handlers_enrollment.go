@@ -6,7 +6,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	machinesapp "odea/server/internal/app/machines"
-	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
 
@@ -59,17 +58,9 @@ func (h *Handler) handleEnroll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleGetEnrollment(w http.ResponseWriter, r *http.Request) {
-	actor, ok := httpx.ActorFromContext(r.Context())
-	if !ok || !actor.CanAdmin() {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Forbidden(
-			apiv3.CodeNotOperator,
-			"Operator privileges are required to inspect enrollments.",
-			"Authenticate as a platform operator and retry.",
-		))
-		return
-	}
+	actor, _ := httpx.ActorFromContext(r.Context())
 	code := r.PathValue("code")
-	enr, err := h.deps.Enrollment.GetEnrollmentByCode(r.Context(), code)
+	enr, err := h.deps.Enrollment.GetEnrollmentByCode(r.Context(), actor, code)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

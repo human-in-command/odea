@@ -210,19 +210,24 @@ func (idx declaredModelIndex) resolve(toolLower string, line offeredLine) (strin
 	return line.matchIn(declared)
 }
 
-func localAccountSets(accounts []domain.ToolAccount) (map[string]bool, map[int64]bool) {
+func accountsForOffers(accounts []domain.ToolAccount) (map[string]bool, map[int64]boundAccount) {
 	localProvs := map[string]bool{"local": true}
-	localAccs := make(map[int64]bool)
+	knownAccs := make(map[int64]boundAccount, len(accounts))
 	for _, acc := range accounts {
-		if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierLocal {
+		local := domain.EffectiveAccountBillingTier(acc) == domain.BillingTierLocal
+		knownAccs[acc.ID] = boundAccount{
+			local: local,
+			payer: domain.AccountPayer(acc),
+			mode:  domain.WithSubscriptionAccess(acc).AccessMode,
+		}
+		if !local {
 			continue
 		}
-		localAccs[acc.ID] = true
 		if prov := strings.ToLower(strings.TrimSpace(acc.Provider)); prov != "" {
 			localProvs[prov] = true
 		}
 	}
-	return localProvs, localAccs
+	return localProvs, knownAccs
 }
 
 func nonLocalAccountsByProvider(accounts []domain.ToolAccount) map[string][]int64 {
@@ -238,19 +243,27 @@ func nonLocalAccountsByProvider(accounts []domain.ToolAccount) map[string][]int6
 	return out
 }
 
-func offerAllowedForAccount(isLocal bool, localProvs map[string]bool, provider, modelID string) bool {
-	if isLocal || localProvs[strings.ToLower(strings.TrimSpace(provider))] {
+// boundAccount is the account a candidate is resolved for; the zero value is an
+// account Odea does not know, held to the free offers.
+type boundAccount struct {
+	local bool
+	payer domain.AllowancePayer
+	mode  domain.AccessMode
+}
+
+func offerAllowedForAccount(acc boundAccount, localProvs map[string]bool, provider, modelID string) bool {
+	if acc.local || localProvs[strings.ToLower(strings.TrimSpace(provider))] {
 		// A local account serves what it declared, whatever the prefix: on a
 		// local subscription the prefix is the endpoint's id, not the
 		// provider's name — only the shape is checked here (any "x/y"), the
 		// declaration itself is resolved by resolveLocalAccount.
-		return domain.OfferModelAllowed("local", modelID)
+		return domain.OfferModelAllowed(domain.LocalAccountProvider, modelID, domain.AllowancePayerFree, domain.AccessModeLocal)
 	}
-	return domain.OfferModelAllowed(provider, modelID)
+	return domain.OfferModelAllowed(provider, modelID, acc.payer, acc.mode)
 }
 
 func offerAllowedForAccounts(localProvs map[string]bool, provider, modelID string) bool {
-	return offerAllowedForAccount(false, localProvs, provider, modelID)
+	return offerAllowedForAccount(boundAccount{}, localProvs, provider, modelID)
 }
 
 func ResolveArbitrableModels(installations []domain.Installation) []domain.AvailableModel {
@@ -280,13 +293,13 @@ func ResolveArbitrableModelsForAccounts(installations []domain.Installation, acc
 // installations through this.
 func ResolveDeclaredModelsForAccounts(installations []domain.Installation, accounts []domain.ToolAccount, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) []domain.AvailableModel {
 	idx := indexDeclaredModels(installations, accounts)
-	localProvs, localAccs := localAccountSets(accounts)
+	localProvs, knownAccs := accountsForOffers(accounts)
 	ownerAccsByProv := nonLocalAccountsByProvider(accounts)
 	catalog := domain.ApplyLevelChoices(domain.ExpandLocalGridModels(domain.ModelsFor(installations), accounts), choices, legacy)
 
 	models := make([]domain.AvailableModel, 0, len(catalog))
 	for _, m := range catalog {
-		models = append(models, resolveCatalogEntry(idx, m, localProvs, localAccs, ownerAccsByProv)...)
+		models = append(models, resolveCatalogEntry(idx, m, localProvs, knownAccs, ownerAccsByProv)...)
 	}
 	if len(models) == 0 && len(idx.installedTools) == 0 && len(idx.byTool) == 0 {
 		return fallbackAllowedModels(catalog, localProvs)
@@ -298,7 +311,7 @@ func resolveCatalogEntry(
 	idx declaredModelIndex,
 	m domain.AvailableModel,
 	localProvs map[string]bool,
-	localAccs map[int64]bool,
+	knownAccs map[int64]boundAccount,
 	ownerAccsByProv map[string][]int64,
 ) []domain.AvailableModel {
 	tl := strings.ToLower(m.Tool)
@@ -307,7 +320,7 @@ func resolveCatalogEntry(
 	}
 	prov := strings.ToLower(strings.TrimSpace(m.Account))
 	if bound := idx.boundByToolProv[tl+"|"+prov]; len(bound) > 0 {
-		return resolveBoundCandidates(idx, m, tl, bound, localProvs, localAccs)
+		return resolveBoundCandidates(idx, m, tl, bound, localProvs, knownAccs)
 	}
 	if localProvs[prov] {
 		return nil
@@ -338,7 +351,7 @@ func resolveBoundCandidates(
 	tl string,
 	bound []int64,
 	localProvs map[string]bool,
-	localAccs map[int64]bool,
+	knownAccs map[int64]boundAccount,
 ) []domain.AvailableModel {
 	out := make([]domain.AvailableModel, 0, len(bound))
 	for _, accID := range bound {
@@ -347,9 +360,9 @@ func resolveBoundCandidates(
 			ok         bool
 		)
 		line := offeredLine{modelID: m.ID, provider: strings.ToLower(strings.TrimSpace(m.Account)), allowed: func(id string) bool {
-			return offerAllowedForAccount(localAccs[accID], localProvs, m.Account, id)
+			return offerAllowedForAccount(knownAccs[accID], localProvs, m.Account, id)
 		}}
-		if localAccs[accID] {
+		if knownAccs[accID].local {
 			resolvedID, ok = idx.resolveLocalAccount(tl, accID, line)
 		} else {
 			resolvedID, ok = idx.resolveAccount(tl, accID, line)

@@ -184,15 +184,15 @@ type HandoffThreadInventory struct {
 	GoalDate       string
 	Alone          bool
 	// Outside: a guest, a team or another human than the owner reads the thread.
-	Outside        bool
-	Participants   []string
-	RequestsForMe  []OpenRequestResume
-	RequestsFromMe []HandoffRequestSummary
-	Wakeups        []HandoffWakeupSummary
-	PinnedDocs     []HandoffDocSummary
-	ActiveDocs     []HandoffDocSummary
-	Attachments    []HandoffAttachment
-	OpenCards      []HandoffCardSummary
+	Outside           bool
+	Participants      []string
+	RequestsForMe     []OpenRequestResume
+	RequestsFromMe    []HandoffRequestSummary
+	Wakeups           []HandoffWakeupSummary
+	StalePinnedDocIDs []int64
+	ActiveDocs        []HandoffDocSummary
+	Attachments       []HandoffAttachment
+	OpenCards         []HandoffCardSummary
 	// CorrectedCards are the cards whose answer the human corrected.
 	CorrectedCards []HandoffCardSummary
 	Steps          []ThreadStep

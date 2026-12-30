@@ -6,6 +6,7 @@ const MODULES = [
   'activity/activity-pure.ts',
   'activity/activity-threads-pure.ts',
   'activity/activity.ts',
+  'admin/admin-browsers.ts',
   'admin/admin-commands-pure.ts',
   'admin/admin-conduct-pure.ts',
   'admin/admin-console-pure.ts',

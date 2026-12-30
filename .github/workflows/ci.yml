@@ -300,13 +300,17 @@ jobs:
         run: go test -race -count=1 ./...
 
   go-server-core:
-    name: Go Server Core (vet + race, PostgreSQL 17)
-    # Starts after the short checks; a skipped go-hygiene (no Go changed) does not stop it.
-    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
+    name: Go Server Core (race shard ${{ matrix.shard }}/3, PostgreSQL 17)
+    # Starts with the short checks: go-hygiene is a required check of its own, so it does not gate the tests.
+    needs: [changes, contract, pr-title, leak-gate]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: server
@@ -328,6 +332,8 @@ jobs:
           --health-retries 15
     env:
       ODEA_TEST_POSTGRES_DSN: postgres://agora:agora@localhost:5432/agora_test?sslmode=disable
+      SHARD_INDEX: ${{ matrix.shard }}
+      SHARD_TOTAL: "3"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -340,21 +346,54 @@ jobs:
       - name: Verify Go modules
         run: go mod verify
 
-      - name: Run go vet
+      - name: Run go vet (shard 1 only, so it runs once per commit)
+        if: matrix.shard == 1
         run: go vet ./...
 
-      - name: Run Go server core tests (excluding the httpapi tree)
-        # -p 1: pg_snapshot_xmin is cluster-wide on the shared services.postgres instance; serializing package execution avoids cross-package open-transaction XID interference.
+      - name: Run Go server core test shard (excluding the httpapi tree)
+        # One shard holds every other "package TestName" pair of the core tree, as the httpapi shards do. The list is
+        # held against the test functions in the package directories, and the run against the list, so a test can
+        # neither drop out of the split nor be silently left unrun. Packages without tests add no line to the list.
+        # -p 1 per package: pg_snapshot_xmin is cluster-wide on the shard's services.postgres instance; the packages
+        # run one after the other.
         run: |
           set -euo pipefail
           PKGS=$(go list ./... | grep -vE '/internal/adapters/httpapi(/|$)')
           test -n "$PKGS"
           # shellcheck disable=SC2086
-          go test -race -p 1 -count=1 $PKGS
+          DIRS=$(go list -f '{{.Dir}}' $PKGS)
+          FILES=$(find $DIRS -maxdepth 1 -name '*_test.go')
+          test -n "$FILES"
+          # shellcheck disable=SC2086
+          go test -json -list '^Test' $PKGS > list.json
+          jq -r 'select(.Action == "output" and .Test == null and (.Output | startswith("Test"))) | "\(.Package) \(.Output | rtrimstr("\n"))"' list.json | LC_ALL=C sort > all.txt
+          LISTED=$(wc -l < all.txt)
+          DECLARED=$(grep -hE '^func Test[A-Za-z0-9_]*\(' $FILES | grep -vc '^func TestMain(')
+          echo "Server core tests: $DECLARED declared, $LISTED listed"
+          test "$LISTED" -eq "$DECLARED"
+          awk -v idx="$SHARD_INDEX" -v total="$SHARD_TOTAL" '((NR - 1) % total) + 1 == idx' all.txt > shard.txt
+          SELECTED=$(wc -l < shard.txt)
+          echo "Running $SELECTED of $LISTED server core tests in shard $SHARD_INDEX/$SHARD_TOTAL"
+          test "$SELECTED" -gt 0
+          status=0
+          : > run.json
+          for PKG in $(cut -d' ' -f1 shard.txt | uniq); do
+            NAMES=$(awk -v pkg="$PKG" '$1 == pkg { print $2 }' shard.txt | paste -sd '|' -)
+            go test -json -race -p 1 -count=1 -run "^($NAMES)$" "$PKG" > package.json || status=1
+            cat package.json >> run.json
+            # The package result, then the whole output of each failed test.
+            jq -rj 'select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output' package.json
+            jq -rsj '([.[] | select(.Action == "fail" and .Test != null) | .Test]) as $failed
+              | .[] | select(.Action == "output" and .Test != null and (.Test as $t | $failed | index($t))) | .Output' package.json
+          done
+          RAN=$(jq -r 'select(.Action == "run" and (.Test | contains("/") | not)) | .Test' run.json | wc -l)
+          echo "Ran $RAN of $SELECTED server core tests in shard $SHARD_INDEX/$SHARD_TOTAL"
+          test "$status" -eq 0
+          test "$RAN" -eq "$SELECTED"
 
   go-server-httpapi:
     name: Go Server HTTP API (race shard ${{ matrix.shard }}/2, PostgreSQL 17)
-    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
+    needs: [changes, contract, pr-title, leak-gate]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -576,11 +615,13 @@ jobs:
   docker-build:
     name: Docker Image Build Check
     runs-on: ubuntu-latest
-    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
-    # Always in the merge queue and on main; on a pull request only when docker_pr says so.
+    needs: [changes, contract, pr-title, leak-gate]
+    # push on main always builds when docker changes (it refreshes main's GHA cache, see tools/ci_reuse.py);
+    # pull_request and merge_group build only when docker_pr says so (Dockerfile, entrypoint, compose,
+    # migrations, odea-publish, upgrade test, ci.yml).
     if: >-
       !cancelled() && !failure() && needs.changes.outputs.docker == 'true' &&
-      (github.event_name != 'pull_request' || needs.changes.outputs.docker_pr == 'true')
+      (github.event_name == 'push' || needs.changes.outputs.docker_pr == 'true')
     permissions:
       contents: read
     steps:

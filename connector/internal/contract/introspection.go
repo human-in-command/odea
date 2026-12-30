@@ -39,7 +39,7 @@ func inst(ctx any) *Installation { i, _ := ctx.(*Installation); return i }
 
 func rules(ctx any) *Rules { r, _ := ctx.(*Rules); return r }
 
-// Vocabulary: the 16 capabilities, in the order of capacites.yaml.
+// Vocabulary: the 19 capabilities, in the order of capacites.yaml.
 var Vocabulary = []Capability{
 	{"odea/session.wake.push", LevelTool, ScopeSession, "AdaptateurOutil.livrer",
 		func(a any) bool { _, ok := a.(Delivers); return ok },
@@ -89,12 +89,21 @@ var Vocabulary = []Capability{
 	{"odea/host.tool.update", LevelTool, ScopeInstallation, "AdaptateurOutil.mettre_a_jour",
 		func(a any) bool { _, ok := a.(Updates); return ok },
 		func(a, c any) string { return a.(Updates).UpdateCondition(inst(c)) }},
+	{"odea/host.credential.inject", LevelTool, ScopeInstallation, "AdaptateurOutil.injecter_secret",
+		func(a any) bool { _, ok := a.(AccountSecretConsumer); return ok },
+		func(a, c any) string { return "" }},
 	{"odea/host.fs.browse", LevelMachine, ScopeMachine, "AdaptateurMachine.parcourir",
 		func(a any) bool { _, ok := a.(Browses); return ok },
 		func(a, c any) string { return a.(Browses).BrowseCondition(rules(c)) }},
 	{"odea/account.quota.read", LevelProvider, ScopeAccount, "AdaptateurFournisseur.lire_quotas",
 		func(a any) bool { _, ok := a.(ReadsQuotas); return ok },
 		func(a, c any) string { return a.(ReadsQuotas).ReadQuotasCondition(account(c)) }},
+	{"odea/account.balance.read", LevelProvider, ScopeAccount, "AdaptateurFournisseur.lire_solde",
+		func(a any) bool { _, ok := a.(ReadsBalance); return ok },
+		func(a, c any) string { return a.(ReadsBalance).ReadBalanceCondition(account(c)) }},
+	{"odea/account.slots.read", LevelProvider, ScopeAccount, "AdaptateurFournisseur.lire_places",
+		func(a any) bool { _, ok := a.(ReadsSlots); return ok },
+		func(a, c any) string { return a.(ReadsSlots).ReadSlotsCondition(account(c)) }},
 }
 
 // methodName: the part after the dot (`lire_contexte`).
