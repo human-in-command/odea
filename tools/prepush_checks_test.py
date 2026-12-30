@@ -51,7 +51,7 @@ class OneSourceTest(unittest.TestCase):
         ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         every = pc.select_checks(["server/a.go", "shared/a.go", "web/a.js"])
         for check in every:
-            if check is pc.SCREEN_GATE:  # CI runs the file within the whole front suite
+            if check is pc.SCREEN_GATE:
                 self.assertIn("python3 tools/front_tests.py", ci)
                 self.assertTrue((ROOT / check.command.split()[-1]).is_file())
                 continue
@@ -129,11 +129,11 @@ class RunTest(unittest.TestCase):
 
     def test_pushed_head_is_checked(self):
         code, _, ran = self.run_with([HEAD])
-        self.assertEqual((code, len(ran)), (0, 2))  # the tool name guard and the comment ceilings
+        self.assertEqual((code, len(ran)), (0, 2))
 
     def test_by_hand_checks_a_dirty_folder(self):
         _, _, ran = self.run_with(None, status=" M web/x.js")
-        self.assertEqual(len(ran), 2)  # the tool name guard and the comment ceilings
+        self.assertEqual(len(ran), 2)
 
     def test_no_main_to_compare_with(self):
         code, said, ran = self.run_with([HEAD], base=None)

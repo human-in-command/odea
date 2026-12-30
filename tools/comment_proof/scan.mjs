@@ -1,18 +1,10 @@
-// Prints, for each JavaScript file given, its code tokens and its comments, as JSON.
-// It is the screens side of tools/comment_proof.py. The TypeScript scanner is the one the
-// screens typecheck already runs (tools/screens_typecheck.py, same pinned version); TS_LIB names
-// its typescript.js. Output: [{path, tokens: [[kind, text, newlineBefore]],
-// comments: [[text, nextTokenIndex, blankLineAfter]]}].
-//
-// newlineBefore counts the line breaks inside a multi-line comment: that is where automatic
-// semicolons and `return` fall, so removing such a comment must show up in the tokens.
+
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const ts = createRequire(import.meta.url)(process.env.TS_LIB);
 const S = ts.SyntaxKind;
 
-// Tokens after which a slash is a division, not the start of a regular expression.
 const VALUE_KINDS = new Set([
   S.Identifier, S.NumericLiteral, S.BigIntLiteral, S.StringLiteral, S.RegularExpressionLiteral,
   S.NoSubstitutionTemplateLiteral, S.TemplateTail, S.CloseParenToken, S.CloseBracketToken,
@@ -26,7 +18,7 @@ function scanFile(path) {
   const tokens = [];
   const starts = [];
   const comments = [];
-  const braces = []; // "{" for a brace, "template" for a template substitution
+  const braces = [];
   let newlineBefore = false;
   let previous;
   for (;;) {

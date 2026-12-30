@@ -45,8 +45,7 @@ IGNORED_PYTHON_TOKENS = frozenset({tokenize.COMMENT, tokenize.NL, tokenize.ENCOD
 
 @dataclasses.dataclass
 class Scan:
-    tokens: list[tuple[str, str, bool]]  # (kind, text, a line break precedes it)
-    # (comment text, index of the token after it, a blank line separates them).
+    tokens: list[tuple[str, str, bool]]
     comments: list[tuple[str, int, bool]]
 
 

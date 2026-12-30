@@ -1,10 +1,3 @@
-// Command scan prints, for each Go file given, its code tokens and its comments, as JSON.
-// It is the Go side of tools/comment_proof.py: standard library only, run with `go run`.
-//
-// Code tokens come from go/scanner without comments, automatic semicolons included, so a
-// comment that changes where a semicolon falls (a multi-line /* */) changes the tokens.
-// Each comment carries the index of the code token after it and whether a blank line
-// separates them, which is what a //go: directive needs to stay attached to its declaration.
 package main
 
 import (

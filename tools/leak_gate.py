@@ -49,16 +49,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ALLOW_PATH = "tools/leak-gate-allow.txt"
 ALLOW_FILE = os.path.join(HERE, "leak-gate-allow.txt")
 
-# ---------------------------------------------------------------- rule 1: generic (always active)
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("private key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
     ("github token", re.compile(r"\b(?:ghp|gho|ghs|ghu|github_pat)_[A-Za-z0-9_]{20,}\b")),
     ("aws key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("bearer secret", re.compile(r"\bBearer\s+[A-Za-z0-9._-]{24,}\b")),
-    # Static LAN rule: full RFC1918 quads (10/8, 172.16/12, 192.168/16) and IPv6 unique local
-    # fc00::/7 addresses. A quad needs four octets with no word char or dot touching either
-    # end, so version numbers and dotted build ids ("10.1.2", "2.10.0.0.1", "10.1.2.3.4")
-    # never match.
     ("lan address", re.compile(
         r"(?<![\w.])(?:"
         r"10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
@@ -71,7 +66,6 @@ SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     )),
 )
 
-# Numbered internal thread/message references (4+ digits for threads, 5+ digits for messages).
 THREAD_REFS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("thread reference", re.compile(r"\bfils?\s+(?:n°\s*)?[1-9]\d{3,}\b", re.IGNORECASE)),
     ("message reference", re.compile(r"\bmsgs?\s*(?:n°\s*)?[1-9]\d{4,}\b", re.IGNORECASE)),
@@ -138,7 +132,7 @@ VENDOR_SKIP_EXTENSIONS: frozenset[str] = ASSET_EXTENSIONS | frozenset({
     ".svg",
     ".map",
 })
-ASSET_MAX_BYTES = 2 * 1024 * 1024  # 2 MiB
+ASSET_MAX_BYTES = 2 * 1024 * 1024
 MIN_IDENTITY_LEN = 4
 MIN_HOME_LEN = 6
 
@@ -224,7 +218,6 @@ def check_file_kind(path: str, data: bytes) -> tuple[list[str], bool]:
     return [], True
 
 
-# ---------------------------------------------------------------- rules 2-3: runtime identity & terms
 def normalize(text: str) -> str:
     """Fold case and strip combining accents for normalized comparisons."""
     if text.isascii():
@@ -496,7 +489,6 @@ def build_blacklist(
     return Blacklist(username=username, hostname=hostname, home_paths=home_paths, terms=terms)
 
 
-# ---------------------------------------------------------------- git helpers
 def git(root: str, *args: str, data: bytes | None = None) -> bytes:
     proc = subprocess.run(["git", "-C", root, *args], input=data, capture_output=True)
     if proc.returncode != 0:

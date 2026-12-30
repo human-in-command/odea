@@ -35,10 +35,9 @@ CEILINGS_PATH = ROOT / "tools" / "comment_ceilings.json"
 LANGUAGES = {".go": "go", ".js": "js", ".mjs": "js", ".ts": "js", ".css": "css", ".py": "python"}
 EXCLUDED_PATH = re.compile(r"(^|/)vendor/|^server/db/migrations/|\.min\.m?js$|\.generated\.")
 
-# Directives a tool reads, by their first line (raw) or their text after the comment marker.
 GO_DIRECTIVE_PREFIXES = ("//go:", "//line ", "//export ", "//extern ", "//nolint", "//lint:",
                          "// +build", "//+build", "//#cgo", "// #cgo")
-GO_EXAMPLE_OUTPUT = ("Output:", "Unordered output:")  # read only in *_test.go examples
+GO_EXAMPLE_OUTPUT = ("Output:", "Unordered output:")
 JS_DIRECTIVE = re.compile(r"(@ts-(check|nocheck|ignore|expect-error)\b|typecheck-ceiling:|eslint-|"
                           r"prettier-ignore|# sourceMappingURL|/\s*<reference\b)")
 PY_DIRECTIVE = re.compile(r"(type:|noqa\b|pragma\b|pylint:|mypy:|pyright:|ruff:|isort:|fmt:|-\*-|"
@@ -46,13 +45,11 @@ PY_DIRECTIVE = re.compile(r"(type:|noqa\b|pragma\b|pylint:|mypy:|pyright:|ruff:|
 LICENCE = re.compile(r"(SPDX-License-Identifier:|Copyright\b)")
 GENERATED = re.compile(r"Code generated\b.*\bDO NOT EDIT|@generated\b|\bDO NOT EDIT\b")
 
-# JSDoc tags whose line carries a type: the line stays, its sentence goes.
 TYPE_TAGS = frozenset({"arg", "argument", "callback", "enum", "import", "param", "prop", "property",
                        "return", "returns", "satisfies", "template", "this", "type", "typedef"})
 NAMED_TAGS = frozenset({"arg", "argument", "callback", "param", "prop", "property", "template",
                         "typedef"})
 
-# Words after which a slash starts a regular expression, not a division (JavaScript).
 JS_REGEX_WORDS = frozenset({"return", "typeof", "instanceof", "in", "of", "new", "delete", "void",
                             "throw", "case", "do", "else", "yield", "await"})
 WORD = re.compile(r"[A-Za-z_$][\w$]*|\d[\w.]*")
@@ -64,9 +61,6 @@ def language_of(path: str) -> str | None:
 
 def is_scanned(path: str) -> bool:
     return language_of(path) is not None and EXCLUDED_PATH.search(path) is None
-
-
-# --- finding comments -------------------------------------------------------------------------
 
 
 def _skip_string(text: str, index: int, quote: str) -> int:
@@ -141,8 +135,8 @@ def _c_like_spans(text: str, lang: str) -> list[tuple[int, int]]:
     spans: list[tuple[int, int]] = []
     end = len(text)
     index = 0
-    last = ""  # last code token: a word, "lit" for a literal, or one punctuation character
-    stack: list[str] = []  # JavaScript: "{" for a brace, "`" for a template substitution
+    last = ""
+    stack: list[str] = []
     while index < end:
         char = text[index]
         pair = text[index:index + 2]
@@ -209,9 +203,6 @@ def find_comments(lang: str, text: str) -> list[tuple[int, str]]:
         return [(tok.start[0], tok.string) for tok in found if tok.type == tokenize.COMMENT]
     return [(text.count("\n", 0, start) + 1, text[start:stop])
             for start, stop in _c_like_spans(text, lang)]
-
-
-# --- classifying comment lines ----------------------------------------------------------------
 
 
 def jsdoc_type_core(text: str) -> str | None:
@@ -286,7 +277,7 @@ def classify(lang: str, path: str, comment: str) -> list[tuple[str, str]]:
     first = lines[0]
     whole_kept = lang in ("js", "css") and first.startswith("/*!")
     result: list[tuple[str, str]] = []
-    open_braces = 0  # a type that goes on over the next lines of its JSDoc block
+    open_braces = 0
     for index, raw in enumerate(lines):
         body = _body(raw, index == 0)
         if whole_kept or (index == 0 and _is_directive(lang, path, first.lstrip(), body)):
@@ -356,9 +347,6 @@ def count_by_directory(files: dict[str, str]) -> dict[str, int]:
         if total:
             counts[str(pathlib.PurePosixPath(path).parent)] += total
     return dict(counts)
-
-
-# --- ceilings ---------------------------------------------------------------------------------
 
 
 def read_ceilings(path: pathlib.Path = CEILINGS_PATH) -> dict[str, int]:

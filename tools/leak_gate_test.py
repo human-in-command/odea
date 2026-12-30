@@ -136,7 +136,6 @@ class TestRule1Generic(unittest.TestCase):
         for path in forbidden:
             self.assertEqual(lg.check_file_kind(path, b"x"), (["forbidden file"], False), path)
 
-        # *.jsonl is allowed only under a testdata/ directory segment, and still text-checked.
         self.assertEqual(
             lg.check_file_kind("connector/internal/tools/codex/testdata/sample.jsonl", b'{"ok":true}\n'),
             ([], True),
@@ -184,12 +183,10 @@ class TestRule1Generic(unittest.TestCase):
         self.assertEqual(lg.check_blob("web/vendor/sprite.png", dirty_png), [])
         oversized = b"x" * (lg.ASSET_MAX_BYTES + 1)
         self.assertEqual(lg.check_blob("web/vendor/bundle.woff2", oversized), [])
-        # Forbidden filenames remain forbidden even under web/vendor/.
         self.assertEqual(
             lg.check_file_kind("web/vendor/.env", b"SECRET=1"),
             (["forbidden file"], False),
         )
-        # Markdown provenance/docs under web/vendor/ must still be text-checked.
         self.assertEqual(
             lg.check_file_kind("web/vendor/lecteurs/PROVENANCE.md", b"# Provenance\n"),
             ([], True),
@@ -230,7 +227,6 @@ class TestRule2MachineIdentity(unittest.TestCase):
         bl = lg.Blacklist(username="jdoe", hostname="workstation", home_paths=["/home/jdoe"])
         self.assertIn("local username", lg.check_line("created by jdoe", bl))
         self.assertEqual(lg.check_line("created by jdoeson", bl), set())
-        # Hostname matches only in network/path context (://host, host:port, /host/).
         self.assertIn("local hostname", lg.check_line("https://workstation/api", bl))
         self.assertIn("local hostname", lg.check_line("http://workstation.lan:7820", bl))
         self.assertIn("local hostname", lg.check_line("connect to workstation:8080", bl))
@@ -240,12 +236,10 @@ class TestRule2MachineIdentity(unittest.TestCase):
         self.assertEqual(lg.check_line("assert.match(e, /workstation/);", bl), set())
         self.assertEqual(lg.check_line("https://workstation-other/api", bl), set())
         self.assertIn("local home path", lg.check_line("path=/home/jdoe/app", bl))
-        # Commit metadata checks home path and hostname, but skips username.
         self.assertEqual(lg.check_line("jdoe <jdoe@example.com>", bl, metadata=True), set())
         self.assertEqual(lg.check_line("https://workstation/api", bl, metadata=True), {"local hostname"})
         self.assertEqual(lg.check_line("built on workstation:8080", bl, metadata=True), {"local hostname"})
         self.assertEqual(lg.check_line("from /home/jdoe/repo", bl, metadata=True), {"local home path"})
-        # Never leak values in repr.
         rendered = repr(bl).lower()
         self.assertNotIn("jdoe", rendered)
         self.assertNotIn("workstation", rendered)
@@ -375,7 +369,6 @@ class TestAllowlistCommitAndPrePush(unittest.TestCase):
                 msg,
             )
 
-        # Normal commit messages (including prose mentioning the trailer mid-line) pass.
         clean_messages = (
             "feat: add commit-msg hook\n\nReject Co-Authored-By trailers in commit messages.\n",
             "fix: handle empty trailers cleanly\n",
@@ -384,7 +377,6 @@ class TestAllowlistCommitAndPrePush(unittest.TestCase):
             self.assertEqual(lg.check_commit_message(msg), [], msg)
             self.assertEqual(lg.check_commit("deadbeef", [("message", msg)]), [], msg)
 
-        # Blobs and plain line checks are unaffected so code, tests, and docs never self-block.
         trailer_line = "Co-Authored-By: Alice <alice@example.com>"
         self.assertEqual(lg.check_line(trailer_line), set())
         self.assertEqual(lg.check_blob("tools/leak_gate.py", (trailer_line + "\n").encode("utf-8")), [])
@@ -446,9 +438,7 @@ class TestAllowlistCommitAndPrePush(unittest.TestCase):
                 self.assertTrue(os.path.exists(commit_msg))
                 with open(commit_msg, encoding="utf-8") as fh:
                     self.assertEqual(fh.read(), lg.COMMIT_MSG_HOOK)
-                # Idempotent second run.
                 self.assertEqual(lg.install_hook(tmp, force=False, say=messages.append), 0)
-                # Foreign commit-msg hook blocks without --force, replaced with --force.
                 with open(commit_msg, "w", encoding="utf-8") as fh:
                     fh.write("#!/bin/sh\necho custom\n")
                 self.assertEqual(lg.install_hook(tmp, force=False, say=messages.append), 2)

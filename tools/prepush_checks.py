@@ -29,10 +29,10 @@ LINT = "golangci-lint run --config=../.golangci.yml --new-from-rev={base} ./..."
 
 class Check(NamedTuple):
     name: str
-    command: str  # as written in ci.yml; {base} is the revision the branch left main at
+    command: str
     cwd: str
     advice: str
-    probe: str = ""  # a command that fails when the tool cannot run here
+    probe: str = ""
 
 
 TOOL_NAMES = Check(
@@ -117,7 +117,6 @@ def run_checks(checks: list[Check], base: str, execute, say, which=shutil.which,
     for check in checks:
         argv = resolve(check.command.replace("{base}", base), which)
         if argv and check.probe:
-            # Before any check starts: the probe also downloads the tool, once.
             if check.probe not in probes:
                 probe = resolve(check.probe, which)
                 probes[check.probe] = bool(probe) and execute(probe, check.cwd)[0] == 0

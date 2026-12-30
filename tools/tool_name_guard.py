@@ -33,7 +33,6 @@ TEST_SUFFIXES: tuple[str, ...] = ("_test.go", ".test.mjs", ".test.js", ".test.ts
 
 KNOWN_NAMES: frozenset[str] = frozenset(
     {
-        # Tools
         "claude",
         "claude-code",
         "codex",
@@ -47,7 +46,6 @@ KNOWN_NAMES: frozenset[str] = frozenset(
         "pi",
         "vibe",
         "zcode",
-        # Providers & local runtimes
         "anthropic",
         "openai",
         "google",
@@ -60,7 +58,6 @@ KNOWN_NAMES: frozenset[str] = frozenset(
         "ollama",
         "vllm",
         "llama.cpp",
-        # Model families
         "opus",
         "sonnet",
         "haiku",

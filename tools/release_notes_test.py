@@ -65,7 +65,7 @@ class ReleaseNotesTests(unittest.TestCase):
             }
         )
         self.assertEqual(scoped["type"], "fix")
-        self.assertIsNone(scoped["issue"])  # same as PR number
+        self.assertIsNone(scoped["issue"])
 
         untyped = release_notes.pr_to_entry(
             {

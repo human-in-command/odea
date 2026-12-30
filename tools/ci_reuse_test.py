@@ -47,8 +47,6 @@ class DecideTests(unittest.TestCase):
         self.assertIn("4242", reason)
 
     def test_answer_shape_of_the_real_api_is_read(self) -> None:
-        # Trimmed from `gh api repos/<repo>/actions/runs?event=merge_group&head_sha=<sha>` on main:
-        # the `No Bypass` run is skipped, the `CI` run succeeded.
         real = json.dumps({
             "total_count": 2,
             "workflow_runs": [

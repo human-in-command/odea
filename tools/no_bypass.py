@@ -92,13 +92,13 @@ _DOCKER_USE = re.compile(r"""\buses\s*:\s*["']?docker://([^\s"']+)""")
 class Change:
     """What the branch changed, as plain data so every rule is testable without git."""
 
-    statuses: dict[str, str] = field(default_factory=dict)  # path -> A, M, D or R
-    renamed: dict[str, str] = field(default_factory=dict)  # new path -> old path
-    base: dict[str, str] = field(default_factory=dict)  # path -> text on the base (old path for a rename)
-    head: dict[str, str] = field(default_factory=dict)  # path -> text on the branch
-    added: dict[str, list[str]] = field(default_factory=dict)  # path -> added lines
-    removed: dict[str, list[str]] = field(default_factory=dict)  # path -> removed lines
-    known_actions: set[str] = field(default_factory=set)  # actions already used somewhere on the base
+    statuses: dict[str, str] = field(default_factory=dict)
+    renamed: dict[str, str] = field(default_factory=dict)
+    base: dict[str, str] = field(default_factory=dict)
+    head: dict[str, str] = field(default_factory=dict)
+    added: dict[str, list[str]] = field(default_factory=dict)
+    removed: dict[str, list[str]] = field(default_factory=dict)
+    known_actions: set[str] = field(default_factory=set)
 
 
 def is_test_path(path: str) -> bool:
@@ -119,9 +119,6 @@ def _basename(path: str) -> str:
     return path.rsplit("/", 1)[-1]
 
 
-# --- ceilings and exception lists -----------------------------------------------------------
-
-
 def _flatten(node: object, prefix: tuple[str, ...] = ()) -> dict[tuple[str, ...], float]:
     """Numbers by path; lists count one per item. Any other leaf is refused, never skipped."""
     if isinstance(node, bool) or not isinstance(node, (int, float, dict, list)):
@@ -136,7 +133,7 @@ def _flatten(node: object, prefix: tuple[str, ...] = ()) -> dict[tuple[str, ...]
     return {prefix + (str(item),): 1 for item in node}
 
 
-PAIR_CATEGORIES = {"forbidden_imports"}  # (file, import) entries counted as distinct (folder, import) pairs
+PAIR_CATEGORIES = {"forbidden_imports"}
 
 
 def _pair(key: tuple[str, ...]) -> tuple[str, str]:
@@ -242,9 +239,6 @@ def check_deleted_ceilings(statuses: dict[str, str], renamed: dict[str, str]) ->
     return [f"{p}: ceiling or exception file deleted or moved" for p in CEILING_FILES + EXCEPTION_LIST_FILES if p in gone]
 
 
-# --- silencers, protected files, migrations ------------------------------------------------
-
-
 def _silencer_regex(path: str) -> re.Pattern[str] | None:
     if is_protected(path):
         return None
@@ -301,9 +295,6 @@ def check_migrations(statuses: dict[str, str], renamed: dict[str, str] | None = 
     return errors
 
 
-# --- removed tests ----------------------------------------------------------------------------
-
-
 def _test_count(lines: list[str]) -> int:
     return sum(1 for line in lines if _GO_TEST.match(line) or _JS_TEST.match(line) or _PY_TEST.match(line))
 
@@ -328,12 +319,10 @@ def _covered_by_deletion(test_path: str, base_text: str, deleted: list[str]) -> 
 
 def check_removed_tests(change: Change, body: str) -> list[str]:
     """Tests are counted, not named: a renamed or moved test is neither removed nor added."""
-    # (path counted, its removed lines, its base text, covering code deleted?) per vanished test file
     gone: dict[str, tuple[list[str], str]] = {}
     for path, status in change.statuses.items():
         if is_test_path(path) and (status == "D" or path in change.removed):
             gone[path] = (change.removed.get(path, []), change.base.get(path, ""))
-    # A test file renamed to a name that is no longer a test file is a deleted test file.
     for new, old in change.renamed.items():
         if is_test_path(old) and not is_test_path(new):
             text = change.base.get(new, "")
@@ -350,9 +339,6 @@ def check_removed_tests(change: Change, body: str) -> list[str]:
         return []
     return [f"removes {removed - added} more test(s) than it adds without removing the code they cover "
             f"(in {', '.join(lost[:3])}); describe it in a '## {TEST_SECTION}' section"]
-
-
-# --- dependencies -----------------------------------------------------------------------------
 
 
 def _go_entries(text: str | None) -> dict[tuple[str, str], bool]:
@@ -391,7 +377,7 @@ def added_dependencies(change: Change) -> list[str]:
         if _basename(path) in DEP_FILES:
             old = _go_entries(change.base.get(path))
             new = _go_entries(change.head[path])
-            known = change.base.get(path[: -len("go.mod")] + "go.sum", "") if path.endswith("go.mod") else ""  # modules the base already hashes
+            known = change.base.get(path[: -len("go.mod")] + "go.sum", "") if path.endswith("go.mod") else ""
             for (kind, name), indirect in sorted(new.items()):
                 if (kind, name) in old or (indirect and re.search(r"^" + re.escape(name) + r" ", known, re.M)):
                     continue
@@ -409,9 +395,6 @@ def check_dependencies(change: Change, body: str) -> list[str]:
     return []
 
 
-# --- orchestration ----------------------------------------------------------------------------
-
-
 def run_checks(change: Change, body: str) -> list[str]:
     errors = check_migrations(change.statuses, change.renamed) + check_protected(change)
     errors += check_deleted_ceilings(change.statuses, change.renamed) + check_typecheck_ceiling(change)
@@ -421,7 +404,7 @@ def run_checks(change: Change, body: str) -> list[str]:
         if status == "D":
             continue
         if status == "A" and path in CEILING_JSONS:
-            continue  # a ceiling file created from scratch freezes the current state
+            continue
         if path in CEILING_JSONS:
             errors += check_json_ceiling(path, change.base.get(path), change.head.get(path), renames)
         if path == ARCH_TEST:

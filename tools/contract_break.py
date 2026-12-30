@@ -46,9 +46,6 @@ class Unreadable(Exception):
     """A source of the contract cannot be read: the check fails instead of passing blind."""
 
 
-# --- reading a revision or the working tree ---------------------------------------------
-
-
 def git(*args: str, root: Path) -> str:
     done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8")
     if done.returncode != 0:
@@ -84,9 +81,6 @@ def last_stable_tag(root: Path) -> str:
     if not tags:
         raise Unreadable("no stable tag vX.Y.Z is reachable from HEAD (the checkout needs the full history)")
     return max(tags, key=lambda t: tuple(int(n) for n in STABLE_TAG.match(t).groups()))
-
-
-# --- OpenAPI ----------------------------------------------------------------------------
 
 
 def load_openapi(text: str) -> dict:
@@ -191,9 +185,8 @@ class SchemaDiff:
             stack = stack | {step}
         label = f"{where} {at}" if at else where
 
-        # A caller keeps what it sends accepted; it never receives a type it did not expect.
         wide, narrow = (b.types, a.types) if sent else (a.types, b.types)
-        if wide:  # an empty `wide` accepts or expects anything
+        if wide:
             accepted = wide | ({"integer"} if "number" in wide else set())
             if not narrow or not narrow <= accepted:
                 self.breaks.append(f"{label}: type changed from {kinds(a.types)} to {kinds(b.types)}")
@@ -310,8 +303,6 @@ def diff_responses(diff: SchemaDiff, where: str, old: dict, new: dict) -> None:
                 diff.compare(f"{where} response {code}", "", content.get("schema") or {},
                              other[media].get("schema") or {}, sent=False)
 
-
-# --- grammar of the `odea` command ------------------------------------------------------
 
 # The files up to 1.1 use French keys and hold the English name in `en*`.
 TYPES = {"texte": "string", "entier": "int", "choix": "choice", "drapeau": "flag"}
@@ -484,9 +475,6 @@ def diff_grammar(base: dict, head: dict) -> list[str]:
     return breaks
 
 
-# --- settings and the whole contract ----------------------------------------------------
-
-
 def settings_of(tree: Tree) -> set[str]:
     sources = [n for n in tree.names(SERVER_CMD) if n.endswith(".go") and not n.endswith("_test.go")]
     found = set().union(*(SETTING.findall(tree.read(n)) for n in sources))
@@ -539,7 +527,6 @@ def main(argv: list[str] | None = None) -> int:
         reference = contract_of(Tree(args.root, tag))
         found = diff_contract(reference, contract_of(Tree(args.root)))
         before = set(diff_contract(reference, contract_of(Tree(args.root, args.accepted)))) if args.accepted else set()
-        # A pull request is judged by its title; a merge queue or a push by the commits it adds.
         title = os.environ.get("PR_TITLE", "")
         titles = [title] if title else git(
             "log", "--format=%s", f"{args.accepted}..HEAD" if args.accepted else "-1", root=args.root).splitlines()

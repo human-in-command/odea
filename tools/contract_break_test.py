@@ -154,7 +154,6 @@ class ContractBreakTest(unittest.TestCase):
     def command(self):
         return self.grammar["commands"][0]
 
-    # --- HTTP API
 
     def test_same_contract_passes_across_both_grammar_forms(self):
         self.passes()
@@ -218,7 +217,6 @@ class ContractBreakTest(unittest.TestCase):
         self.spec["paths"]["/api/v3/threads/{id}"] = renamed
         self.passes()
 
-    # --- command and settings
 
     def test_removed_option_alias_choice_and_synonym(self):
         options = self.command()["opts"]
@@ -242,7 +240,6 @@ class ContractBreakTest(unittest.TestCase):
         self.repo.write(cb.SERVER_CMD + "config.go", 'getenv("ODEA_MODE")\n')
         self.refused("ODEA_SESSION_EXPIRY: setting no longer read by odea-server")
 
-    # --- who is allowed to break
 
     def test_breaking_title_passes_and_lists_the_breaks(self):
         del self.item()["title"]

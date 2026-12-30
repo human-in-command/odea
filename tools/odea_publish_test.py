@@ -69,11 +69,9 @@ class OdeaPublishTest(unittest.TestCase):
             self.assertEqual(served["machines"], ["host-a", "host-b"])
             self.assertEqual(served["cibles"], archived["cibles"])
 
-            # Archived version manifest remains immutable
             still_archived = json.loads((vdir / "manifeste.json").read_text(encoding="utf-8"))
             self.assertEqual(still_archived["machines"], ["host-a"])
 
-            # Opening removes machines cleanly
             self.assertEqual(pub.serve_version(dest, "0.4.0"), "opened")
             opened = json.loads((dest / "manifeste.json").read_text(encoding="utf-8"))
             self.assertNotIn("machines", opened)
