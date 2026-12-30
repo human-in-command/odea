@@ -26,8 +26,7 @@ type entrustedSecretResponse struct {
 	ID int64 `json:"id"`
 }
 
-// secret entrusts an encrypted one-time secret for the human participant of a thread,
-// or for one session of the thread with --to.
+// secret entrusts an encrypted one-time secret to the human of a thread, or to one session (--to).
 // The secret value is read strictly from standard input or --file and is never echoed.
 func (g *Operations) secret(a A, text *string) (Output, error) {
 	val := ""
