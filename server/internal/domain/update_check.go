@@ -17,3 +17,10 @@ const (
 	UpdateCheckPeriod     = 24 * time.Hour
 	UpdateCheckStaleAfter = 2 * UpdateCheckPeriod
 )
+
+func AllUpdateCheckStates() []UpdateCheckState {
+	return []UpdateCheckState{
+		UpdateCheckDisabled, UpdateCheckUnchecked, UpdateCheckUpToDate,
+		UpdateCheckAvailable, UpdateCheckUnavailable, UpdateCheckNotComparable,
+	}
+}
