@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DICT, currentAppLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
@@ -77,6 +77,8 @@ function makeEl(tagName) {
   Object.defineProperty(el, 'firstChild', { get() { return el.children[0] || null; } });
   return el;
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('the ⋯ menu renders thread actions without a refresh entry or .th-act pill', async () => {
   const prevLang = currentAppLanguage();
