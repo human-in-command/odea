@@ -290,6 +290,7 @@ type GatewayRecord struct {
 	SinceMessageID  *int64
 	ReadUpTo        *int64
 	Permissions     string
+	IssuerSuspended bool
 }
 
 func (g GatewayRecord) NormalizedPermissions() string {

@@ -221,6 +221,9 @@ func (s *Service) resolveGatewayActor(ctx context.Context, creds authports.AuthC
 			"Request a new gateway invitation.",
 		)
 	}
+	if gw.IssuerSuspended {
+		return domain.Actor{}, true, domain.RefuseGatewayClosed()
+	}
 	return domain.Actor{
 		Kind:            domain.ActorGateway,
 		GatewayID:       gw.ID,
