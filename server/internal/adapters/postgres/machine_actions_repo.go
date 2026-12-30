@@ -72,7 +72,7 @@ func (r *UIRepo) RevokeMachine(ctx context.Context, machineID int64, now time.Ti
 	return sessionsEnded, err
 }
 
-func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.Time, revokedBy, reason string) (int64, error) {
+func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID, actorUserID int64, now time.Time, revokedBy, reason string) (int64, error) {
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -86,6 +86,9 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.
 		if err != nil {
 			return err
 		}
+		if err := recordMachineRemoval(txCtx, q, machineID, actorUserID); err != nil {
+			return err
+		}
 		if _, err := q.Exec(txCtx, `UPDATE machines SET retired_at = $1 WHERE id = $2`, now, machineID); err != nil {
 			return fmt.Errorf("withdraw machine %d: %w", machineID, err)
 		}
@@ -95,7 +98,7 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.
 	return sessionsEnded, err
 }
 
-func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID int64, now time.Time, revokedBy, reason string) (int64, error) {
+func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID, actorUserID int64, now time.Time, revokedBy, reason string) (int64, error) {
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -107,6 +110,9 @@ func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID in
 		}
 		n, err := revokeMachineTokensAndSessions(txCtx, q, srcMachineID, now, revokedBy, reason)
 		if err != nil {
+			return err
+		}
+		if err := recordMachineRemoval(txCtx, q, srcMachineID, actorUserID); err != nil {
 			return err
 		}
 		if _, err := q.Exec(txCtx, `

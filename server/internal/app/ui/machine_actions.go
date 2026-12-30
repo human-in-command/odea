@@ -126,7 +126,7 @@ func (s *Service) WithdrawMachine(ctx context.Context, actor domain.Actor, machi
 		return WithdrawMachineResult{}, domain.Conflict(apiv3.CodeInvalidField, "Operator machine cannot be withdrawn.", "Choose a non-operator machine.")
 	}
 	now := s.clock.Now().UTC()
-	sessionsEnded, err := s.stores.MachineActions.WithdrawMachine(ctx, m.ID, now, actorDecider(actor), reason)
+	sessionsEnded, err := s.stores.MachineActions.WithdrawMachine(ctx, m.ID, actor.UserID, now, actorDecider(actor), reason)
 	if err != nil {
 		return WithdrawMachineResult{}, fmt.Errorf("withdraw machine %q: %w", m.Name, err)
 	}
@@ -165,7 +165,7 @@ func (s *Service) MergeMachine(ctx context.Context, actor domain.Actor, srcMachi
 	}
 	reason = domain.TruncateRunes(reason, 300)
 	now := s.clock.Now().UTC()
-	sessionsEnded, err := s.stores.MachineActions.MergeMachine(ctx, src.ID, dst.ID, now, actorDecider(actor), reason)
+	sessionsEnded, err := s.stores.MachineActions.MergeMachine(ctx, src.ID, dst.ID, actor.UserID, now, actorDecider(actor), reason)
 	if err != nil {
 		return MergeMachineResult{}, fmt.Errorf("merge machine %q into %q: %w", src.Name, dst.Name, err)
 	}

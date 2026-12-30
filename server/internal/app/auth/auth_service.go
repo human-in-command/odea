@@ -105,6 +105,7 @@ type Stores struct {
 	SessionsLookup  authports.SessionLookup
 	Gateways        authports.GatewayLookup
 	AccountStates   authports.AccountStates
+	AdminJournal    authports.AdminJournal
 }
 
 // Service resolves request actors and handles initial setup, UI login, passkeys, and admin telemetry.
@@ -562,6 +563,9 @@ func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, lo
 		Browser:   in.UserAgent,
 		IP:        in.RemoteIP,
 	}); err != nil {
+		return SetupResult{}, err
+	}
+	if err := s.recordSetup(txCtx, user, org, now); err != nil {
 		return SetupResult{}, err
 	}
 	_ = s.stores.Sessions.RecordUILogin(txCtx, &user.ID, true, in.RemoteIP, ClassifyOrigin(in.RemoteIP), in.UserAgent, "code")

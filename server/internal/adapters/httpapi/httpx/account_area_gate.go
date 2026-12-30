@@ -8,6 +8,7 @@ import (
 
 var accountAreaByRoute = map[string]domain.AccountArea{
 	"GET /api/v3/admin/overview":             domain.AccountAreaAdministration,
+	"GET /api/v3/admin/journal":              domain.AccountAreaAdministration,
 	"GET /api/v3/admin/machines":             domain.AccountAreaAdministration,
 	"GET /api/v3/admin/refusals":             domain.AccountAreaAdministration,
 	"GET /api/v3/admin/write-refusals":       domain.AccountAreaAdministration,

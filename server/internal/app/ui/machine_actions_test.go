@@ -48,13 +48,13 @@ func (s *stubMachineActionsUIRepo) RevokeMachine(_ context.Context, _ int64, _ t
 	return s.sessionsEnded, nil
 }
 
-func (s *stubMachineActionsUIRepo) WithdrawMachine(_ context.Context, _ int64, _ time.Time, revokedBy, reason string) (int64, error) {
+func (s *stubMachineActionsUIRepo) WithdrawMachine(_ context.Context, _, _ int64, _ time.Time, revokedBy, reason string) (int64, error) {
 	s.lastRevokedBy = revokedBy
 	s.lastReason = reason
 	return s.sessionsEnded, nil
 }
 
-func (s *stubMachineActionsUIRepo) MergeMachine(_ context.Context, _, dstMachineID int64, _ time.Time, revokedBy, reason string) (int64, error) {
+func (s *stubMachineActionsUIRepo) MergeMachine(_ context.Context, _, dstMachineID, _ int64, _ time.Time, revokedBy, reason string) (int64, error) {
 	s.lastMergeDstID = dstMachineID
 	s.lastRevokedBy = revokedBy
 	s.lastReason = reason

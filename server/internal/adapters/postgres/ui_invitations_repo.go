@@ -207,11 +207,15 @@ func (r *UIRepo) completeInvitationMembership(
 
 	uid := out.UserID
 	if out.NewUser {
-		if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "user.create", "user", &uid, userCreateDetails{Login: out.Login, Via: "invitation"}); err != nil {
+		if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, domain.AuditActionUserCreate, "user", &uid, userCreateDetails{Login: out.Login, OrganizationID: inv.OrganizationID, Via: "invitation"}); err != nil {
 			return fmt.Errorf("audit user.create: %w", err)
 		}
 	}
 	invID := inv.ID
+	oid := inv.OrganizationID
+	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, domain.AuditActionMembershipAdd, "organization", &oid, organizationJoinDetails{Login: out.Login, Role: inv.Role, TeamID: inv.TeamID}); err != nil {
+		return fmt.Errorf("audit membership.add: %w", err)
+	}
 	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "invitation.accept", "invitation", &invID, invitationAcceptDetails{OrganizationID: inv.OrganizationID, Role: inv.Role}); err != nil {
 		return fmt.Errorf("audit invitation.accept: %w", err)
 	}
@@ -328,7 +332,8 @@ func (r *UIRepo) insertInvitationAuditLog(
 	ctx context.Context,
 	now time.Time,
 	userID *int64,
-	action, objectType string,
+	action domain.AuditAction,
+	objectType string,
 	objectID *int64,
 	details any,
 ) error {
@@ -347,6 +352,6 @@ func (r *UIRepo) insertInvitationAuditLog(
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO audit_log (at, actor_kind, actor_user_id, action, object_type, object_id, details)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, now, actorKind, userID, action, objectType, objectID, rawDetails)
+	`, now, actorKind, userID, string(action), objectType, objectID, rawDetails)
 	return err
 }

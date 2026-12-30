@@ -63,14 +63,14 @@ func (r *AuthRepo) RecordAccountStateChange(ctx context.Context, actorUserID int
 	if err != nil {
 		return fmt.Errorf("marshal account state details: %w", err)
 	}
-	action := "user.enable"
+	action := domain.AuditActionUserEnable
 	if account.State == domain.OrgAccountStateSuspended {
-		action = "user.disable"
+		action = domain.AuditActionUserDisable
 	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO audit_log (at, actor_kind, actor_user_id, action, object_type, object_id, details)
 		VALUES ($1, 'user', $2, $3, 'user', $4, $5)
-	`, now, actorUserID, action, account.UserID, details); err != nil {
+	`, now, actorUserID, string(action), account.UserID, details); err != nil {
 		return fmt.Errorf("audit %s user=%d: %w", action, account.UserID, err)
 	}
 	return nil
