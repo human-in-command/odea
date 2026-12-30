@@ -295,7 +295,7 @@ jobs:
             local log="$OUT/${label//\//_}.log"
             local start rc secs tests pass fail
             start=$(date +%s)
-            timeout 600 node --test --experimental-test-isolation=none "${files[@]}" > "$log" 2>&1
+            timeout 600 node --test --experimental-test-isolation=none --test-reporter=tap "${files[@]}" > "$log" 2>&1
             rc=$?
             secs=$(( $(date +%s) - start ))
             tests=$(grep -m1 '^# tests ' "$log" | awk '{print $3}')
@@ -303,6 +303,11 @@ jobs:
             fail=$(grep -m1 '^# fail ' "$log" | awk '{print $3}')
             echo "| $label | $count | ${tests:-?} | ${pass:-?} | ${fail:-?} | $rc | $secs |" >> "$GITHUB_STEP_SUMMARY"
             echo "$label: files=$count tests=${tests:-?} pass=${pass:-?} fail=${fail:-?} exit=$rc seconds=$secs"
+            if [ "$rc" -ne 0 ] || [ "${fail:-0}" != "0" ]; then
+              echo "::group::$label journal (exit $rc, fail ${fail:-?})"
+              cat "$log"
+              echo "::endgroup::"
+            fi
             return 0
           }
           group "root" "tests/front/*.test.*"
