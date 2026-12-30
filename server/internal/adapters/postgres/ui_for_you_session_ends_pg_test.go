@@ -104,7 +104,7 @@ func TestForYouSessionEndsPG(t *testing.T) {
 		t.Fatalf("list stale: %v", err)
 	}
 	row, ok = forYouEndRow(rows, staleReq.ID)
-	if !ok || row.ConnectorStep != string(domain.SessionEndStepNone) {
+	if !ok || row.ConnectorStep != "" {
 		t.Fatalf("stale action must be ignored: row = %+v, listed %v", row, ok)
 	}
 
