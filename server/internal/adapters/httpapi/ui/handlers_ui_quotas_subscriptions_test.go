@@ -37,8 +37,9 @@ func (r *stubUsageSubscriptionsRepo) ListUIQuotaWindows(_ context.Context, userI
 	return r.windowsByUser[userID], nil
 }
 
-func (r *stubUsageSubscriptionsRepo) ListUIQuotaSlots(_ context.Context, userID int64) ([]domain.InstallationAccount, error) {
-	return r.slotsByUser[userID], nil
+func (r *stubUsageSubscriptionsRepo) ListUIQuotaMachines(_ context.Context, userID int64) ([]uiports.UIQuotaMachineRow, error) {
+	installation := domain.Installation{Accounts: r.slotsByUser[userID]}
+	return []uiports.UIQuotaMachineRow{{Installations: []domain.Installation{installation}}}, nil
 }
 
 type outboundTripwireTransport struct {

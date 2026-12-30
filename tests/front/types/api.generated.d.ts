@@ -51,6 +51,12 @@ export interface Apiv3AcceptFreeToolResponse {
 /** Go: odea/shared/apiv3.AccessMode */
 export type Apiv3AccessMode = 'api_key' | 'keyless' | 'local' | 'login';
 
+/** Go: odea/shared/apiv3.AccessReasonCode */
+export type Apiv3AccessReasonCode = 'credential_missing' | 'credit_exhausted' | 'key_refused_by_provider' | 'local_credential_conflict' | 'local_endpoint_offline' | 'local_slots_full' | 'login_expired' | 'login_missing' | 'login_refused' | 'machine_not_allowed' | 'machine_offline' | 'no_injectable_tool' | 'probe_transient_error';
+
+/** Go: odea/shared/apiv3.AccessState */
+export type Apiv3AccessState = 'exhausted' | 'expired' | 'missing' | 'offline' | 'ready' | 'refused' | 'unknown';
+
 /** Go: odea/shared/apiv3.Action */
 export interface Apiv3Action {
   id: number;
@@ -11078,6 +11084,11 @@ export interface UiQuotaAccountItem {
   usage_24h: UiQuotaUsageSummary;
   usage_7d: UiQuotaUsage7d;
   availability: UiQuotaAvailability;
+  access_mode: Apiv3AccessMode;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
+  measurement_capabilities: UiQuotaMeasurementCapabilities;
+  machine_access: UiQuotaMachineAccess[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
@@ -11143,6 +11154,17 @@ export interface UiQuotaHistoryResponse {
   measurements: UiQuotaHistoryPoint[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaMachineAccess */
+export interface UiQuotaMachineAccess {
+  machine_id: number;
+  machine_name: string;
+  state: Apiv3AccessState;
+  reason_code: Apiv3AccessReasonCode | null;
+  local_conflict: boolean;
+  checked_at: string | null;
+  reconnect_tool: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/httpx.UiQuotaMachineItem */
 export interface UiQuotaMachineItem {
   machine: string;
@@ -11152,6 +11174,13 @@ export interface UiQuotaMachineItem {
   error_code: Apiv3QuotaReadCode | null;
   state: Apiv3ToolAccountState;
   attached: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaMeasurementCapabilities */
+export interface UiQuotaMeasurementCapabilities {
+  balance_read: Apiv3CapabilityAnswerState;
+  slots_read: Apiv3CapabilityAnswerState;
+  credential_inject: Apiv3CapabilityAnswerState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaUsage7d */

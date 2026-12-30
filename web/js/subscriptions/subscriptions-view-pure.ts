@@ -35,6 +35,11 @@ export type QuotaTelemetryAccount = {
   usage_7d?: {tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null;
   allowances?: Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null;
   availability?: SubscriptionAccount['availability'];
+  access_mode?: AccessAccount['access_mode'];
+  credential_custody?: AccessAccount['credential_custody'];
+  credential_state?: AccessAccount['credential_state'];
+  measurement_capabilities?: AccessAccount['measurement_capabilities'];
+  machine_access?: AccessAccount['machine_access'];
   quotas?: Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null;
 };
 
@@ -50,6 +55,7 @@ export type PrimaryQuotaInfo = {
 };
 
 import { accountFilling } from '../plans/levels-panel-pure.ts';
+import type { AccessAccount } from './machine-access-pure.ts';
 
 export const SUBS_MATRIX_OPEN_KEY = 'odea.subs.matrix.open';
 export const SUBS_INACTIVE_OPEN_KEY = 'odea.subs.inactive.open';
@@ -124,9 +130,15 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
       usage_7d: acc.usage_7d ?? src.usage_7d ?? null,
       allowances: acc.allowances ?? src.allowances ?? null,
       availability: src.availability ?? null,
+      ...(src.id === acc.id ? accessFacts(src) : {}),
       quotas: withQuotaFacts(acc.quotas, src.quotas),
     };
   });
+}
+
+function accessFacts(src: QuotaTelemetryAccount): AccessAccount {
+  const { access_mode, credential_custody, credential_state, measurement_capabilities, machine_access } = src;
+  return { access_mode, credential_custody, credential_state, measurement_capabilities, machine_access };
 }
 
 function withQuotaFacts(windows: SubscriptionAccount['quotas'], sourceWindows: QuotaTelemetryAccount['quotas']): SubscriptionAccount['quotas'] {

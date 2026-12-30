@@ -113,6 +113,12 @@ type quotaAccountItem struct {
 	Usage24h              quotaUsageSummary          `json:"usage_24h"`
 	Usage7d               quotaUsage7d               `json:"usage_7d"`
 	Availability          quotaAvailability          `json:"availability"`
+
+	AccessMode              domain.AccessMode            `json:"access_mode"`
+	CredentialCustody       domain.CredentialCustody     `json:"credential_custody"`
+	CredentialState         domain.CredentialState       `json:"credential_state"`
+	MeasurementCapabilities quotaMeasurementCapabilities `json:"measurement_capabilities"`
+	MachineAccess           []quotaMachineAccess         `json:"machine_access"`
 }
 
 // quotasResponse is the top-level GET /api/v3/ui/quotas payload.

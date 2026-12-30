@@ -33,6 +33,7 @@ type quotaAccount struct {
 	allowances          []domain.SubscriptionAllowance
 	marks               accountMarks
 	toolChoices         map[string][]domain.InventoryChoice
+	subscription        domain.ToolAccount
 }
 
 // newQuotaAccountEntry builds the response entry of one scanned account row.
@@ -90,8 +91,16 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			continue
 		}
 		caps := domain.ReadCapabilities(s.CapabilitiesRaw)
+		subscription := domain.WithSubscriptionAccess(domain.ToolAccount{
+			ID: s.ID, Provider: s.Provider, Type: string(s.Type), Key: s.Key, Label: s.Label,
+			AccessMode: s.AccessMode, CredentialCustody: s.CredentialCustody, CredentialState: s.CredentialState,
+		})
+		entry := newQuotaAccountEntry(s, caps)
+		entry.AccessMode, entry.CredentialCustody = subscription.AccessMode, subscription.CredentialCustody
+		entry.CredentialState = subscription.CredentialState
 		accounts = append(accounts, quotaAccount{
-			entry:               newQuotaAccountEntry(s, caps),
+			entry:               entry,
+			subscription:        subscription,
 			caps:                caps,
 			capsRaw:             s.CapabilitiesRaw,
 			provider:            s.Provider,
@@ -374,7 +383,7 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 	if err != nil {
 		return nil, nil, err
 	}
-	slots, err := h.deps.UI.ListUIQuotaSlots(ctx, userID)
+	machines, slots, err := h.deps.UI.ListUIQuotaMachines(ctx, userID, now)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -394,6 +403,9 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 		unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
 	}
 	accounts := h.assembleQuotaAccounts(now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
+	for i := range accounts {
+		enrichQuotaAccess(&accounts[i], accountsIn[i], machines)
+	}
 	return accounts, unread, nil
 }
 

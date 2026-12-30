@@ -64,6 +64,7 @@ import {
 import { providerCache, TOOLS } from '../core/tools.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
+import { accessDrawerSection } from './machine-access.ts';
 import {
   accountLiveUsage,
   compactTokens,
@@ -515,6 +516,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
   manualMsg,
   h('div', { class: 'sp-dr-controls' },
     arbitrationSelector(c, manualMsg, onReload)),
+  accessDrawerSection(c),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
   cacheSection(c, all, manualMsg, onReload),

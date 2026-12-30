@@ -407,7 +407,7 @@ func (r *inflightQuotasRepo) ListUIQuotaWindows(context.Context, int64) ([]uipor
 	return nil, nil
 }
 
-func (r *inflightQuotasRepo) ListUIQuotaSlots(context.Context, int64) ([]domain.InstallationAccount, error) {
+func (r *inflightQuotasRepo) ListUIQuotaMachines(context.Context, int64) ([]uiports.UIQuotaMachineRow, error) {
 	return nil, nil
 }
 

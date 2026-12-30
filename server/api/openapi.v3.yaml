@@ -53236,19 +53236,24 @@ components:
       description: quotaAccountItem is one account entry of GET /api/v3/ui/quotas.
       type: object
       required:
+        - access_mode
         - allowances
         - auto_pick
         - availability
         - billing_tier
         - billing_tier_override
         - billing_tier_override_at
+        - credential_custody
+        - credential_state
         - detected_billing_tier
         - effective_billing_tier
         - id
         - key
         - label
+        - machine_access
         - machines
         - manual_only
+        - measurement_capabilities
         - plan
         - preferred_tool
         - prompt_cache_ttl
@@ -53267,6 +53272,13 @@ components:
         - windows
         - zdr
       properties:
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
         allowances:
           type:
             - array
@@ -53296,6 +53308,20 @@ components:
           type:
             - string
             - 'null'
+        credential_custody:
+          type: string
+          enum:
+            - external_tool
+            - none
+            - odea_managed
+        credential_state:
+          type: string
+          enum:
+            - absent
+            - exhausted
+            - revoked_by_provider
+            - unverified
+            - valid
         detected_billing_tier:
           type: string
           enum:
@@ -53314,6 +53340,12 @@ components:
           type: string
         label:
           type: string
+        machine_access:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiQuotaMachineAccess'
         machines:
           type:
             - array
@@ -53322,6 +53354,8 @@ components:
             $ref: '#/components/schemas/UiQuotaMachineItem'
         manual_only:
           type: boolean
+        measurement_capabilities:
+          $ref: '#/components/schemas/UiQuotaMeasurementCapabilities'
         plan:
           type:
             - string
@@ -53604,6 +53638,60 @@ components:
           type: string
         since_min:
           type: integer
+    UiQuotaMachineAccess:
+      type: object
+      required:
+        - checked_at
+        - local_conflict
+        - machine_id
+        - machine_name
+        - reason_code
+        - reconnect_tool
+        - state
+      properties:
+        checked_at:
+          type:
+            - string
+            - 'null'
+        local_conflict:
+          type: boolean
+        machine_id:
+          type: integer
+        machine_name:
+          type: string
+        reason_code:
+          type:
+            - string
+            - 'null'
+          enum:
+            - credential_missing
+            - credit_exhausted
+            - key_refused_by_provider
+            - local_credential_conflict
+            - local_endpoint_offline
+            - local_slots_full
+            - login_expired
+            - login_missing
+            - login_refused
+            - machine_not_allowed
+            - machine_offline
+            - no_injectable_tool
+            - probe_transient_error
+            - null
+        reconnect_tool:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - exhausted
+            - expired
+            - missing
+            - offline
+            - ready
+            - refused
+            - unknown
     UiQuotaMachineItem:
       description: UiQuotaMachineItem is one declared machine of an account's capabilities.
       type: object
@@ -53644,6 +53732,28 @@ components:
             - excluded
             - removed
         tools: {description: Forwarded from the connector declaration.}
+    UiQuotaMeasurementCapabilities:
+      type: object
+      required:
+        - balance_read
+        - credential_inject
+        - slots_read
+      properties:
+        balance_read:
+          type: string
+          enum:
+            - no
+            - yes
+        credential_inject:
+          type: string
+          enum:
+            - no
+            - yes
+        slots_read:
+          type: string
+          enum:
+            - no
+            - yes
     UiQuotaUsage7d:
       description: quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
       type: object

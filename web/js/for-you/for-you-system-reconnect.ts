@@ -11,40 +11,47 @@ export type Disconnection = NonNullable<import('./for-you-sections-pure.ts').Pay
 export type Reconnection = {d: Disconnection, stream: ReconnectStream | null, code: string,
   timer: ReturnType<typeof setInterval> | null, inFlight: boolean, done: () => void,
   held: {id: string|null, reason: string},
-  error: unknown};
+  error: unknown, zone: string, removable: boolean};
+export type ReconnectTarget = Pick<Disconnection, 'id'|'machine_id'|'tool'|'machine'> & Partial<Disconnection>;
+export type ReconnectHost = {zone: string, removable: boolean};
 const ptReco: Map<string, Reconnection> = new Map();
 
 const REMOVE = () => ({ id: 'removed', label: tp('pt.removed_btn'), detail: tp('pt.removed_tip') });
 
-function stateReco(d: Disconnection) {
-  let s = ptReco.get(d.id);
+function stateReco(d: ReconnectTarget, host: ReconnectHost) {
+  let s = ptReco.get(host.zone);
   if (!s) {
     // Server declares reconnect as string but sends a stream object at runtime.
     const stream = ((d.reconnect || null as unknown) as ReconnectStream | null);
-    s = { d, stream, code: '', timer: null, inFlight: false, error: null, done: () => {}, held: { id: null, reason: '' } };
-    ptReco.set(d.id, s);
+    s = { ...host, d: d as Disconnection, stream, code: '', timer: null, inFlight: false, error: null, done: () => {}, held: { id: null, reason: '' } };
+    ptReco.set(host.zone, s);
   }
-  s.d = d;
+  s.d = d as Disconnection;
   const reconnect = ((d.reconnect as unknown) as ReconnectStream | null);
   if (reconnect && (!s.stream || s.stream.id === reconnect.id)) s.stream = reconnect;
   return s;
 }
 
 /** The reconnect steps of a disconnected tool, inside its card. */
-export function reconnectZone(d: Disconnection, done: () => void): HTMLElement {
+export function reconnectZone(d: ReconnectTarget, done: () => void,
+  host: ReconnectHost = { zone: `.pt-fr-sys[data-aid="${d.id}"] .pt-reconnect`, removable: true }): HTMLElement {
   if (!d.reconnectable) {
     const s = { d, done, held: { id: null, reason: '' } };
     return h('div', { class: 'pt-reconnect' }, offer((s as Reconnection), [REMOVE()]));
   }
-  const s = stateReco(d);
+  const s = stateReco(d, host);
   s.done = done;
-  const zone = h('div', { class: 'pt-reconnect', dataset: { paint: reconnectPaintKey(s.stream, s.inFlight, s.error) } },
+  const zone = h('div', { class: 'pt-reconnect', dataset: { flow: d.id, paint: reconnectPaintKey(s.stream, s.inFlight, s.error) } },
     contentReco(s));
   followReco(s);
   return zone;
 }
 
 function offer(s: Reconnection, options: {id: string, label: string, detail?: string}[]) {
+  if (s.removable === false) {
+    return h('div', { class: 'pt-reco-corps' }, h('button', { class: 'btn small', type: 'button', text: options[0].label,
+      disabled: s.inFlight, onclick: () => actionReco(s, () => api('POST', '/api/v3/ui/reconnects', { card: s.d.id })) }));
+  }
   const block = choiceBlock(options, { held: s.held, send: async (option) => {
     if (option.id === 'reconnect') {
       await actionReco(s, () => api('POST', '/api/v3/ui/reconnects', { card: s.d.id }));
@@ -60,7 +67,7 @@ function offer(s: Reconnection, options: {id: string, label: string, detail?: st
 const flowId = (s: Reconnection) => encodeURIComponent(s.stream?.id ?? '');
 
 function paintReco(s: Reconnection) {
-  const z = (document.querySelector(`.pt-fr-sys[data-aid="${s.d.id}"] .pt-reconnect`) as HTMLElement|null);
+  const z = (document.querySelector(s.zone) as HTMLElement|null);
   if (!z) return;
   const key = reconnectPaintKey(s.stream, s.inFlight, s.error);
   if (z.dataset.paint === key) return;
@@ -77,7 +84,7 @@ function followReco(s: Reconnection) {
   }
   if (s.timer) return;
   s.timer = setInterval(async () => {
-    if (!document.querySelector(`.pt-fr-sys[data-aid="${s.d.id}"]`)) {
+    if (!document.querySelector(s.zone)) {
       clearInterval(s.timer ?? undefined);
       s.timer = null;
       return;
@@ -116,7 +123,7 @@ function contentReco(s: Reconnection): HTMLElement {
   if (e.view === 'bouton') {
     if (e.line) z.appendChild(h('p', { class: 'pt-compact-line' + (e.error ? ' pt-reco-echec' : ''),
       text: e.line }));
-    z.appendChild(offer(s, [{ id: 'reconnect', label: e.button || tp('pt.reco_btn') }, REMOVE()]));
+    z.appendChild(offer(s, [{ id: 'reconnect', label: e.button || tp('pt.reco_btn') }, ...(s.removable ? [REMOVE()] : [])]));
   } else if (e.view === 'lien') {
     z.appendChild(h('p', { class: 'pt-compact-line' },
       e.code ? '1. ' : '', tp('pt.reco_open_intro'),

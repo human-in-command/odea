@@ -231,8 +231,8 @@ func (r *recordedQuotasRepo) ListUIQuotaWindows(context.Context, int64) ([]uipor
 	return nil, nil
 }
 
-func (r *recordedQuotasRepo) ListUIQuotaSlots(context.Context, int64) ([]domain.InstallationAccount, error) {
-	r.recorder.read("slots")
+func (r *recordedQuotasRepo) ListUIQuotaMachines(context.Context, int64) ([]uiports.UIQuotaMachineRow, error) {
+	r.recorder.read("machines")
 	return nil, nil
 }
 
@@ -271,6 +271,6 @@ func TestQuotasRepositoryReadsStayUnderTheirCeiling(t *testing.T) {
 		t.Fatalf("accounts = %s", answer.Body.String())
 	}
 	recorder.assertCeiling(t, []string{
-		"accounts", "windows", "slots", "account usage", "open sessions",
+		"accounts", "windows", "machines", "account usage", "open sessions",
 	})
 }

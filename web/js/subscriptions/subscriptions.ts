@@ -49,6 +49,7 @@ import {
 } from './subscriptions-view-pure.ts';
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
+import { accessCardBadges } from './machine-access.ts';
 import {
   readSubscriptionSettings,
   renderSubscriptionSettingsBlock,
@@ -190,6 +191,7 @@ function restingCard(c: SubAccount, all: SubAccount[], view: PanelView | null, {
       h('span', { class: 'sp-card-plan', text: accountPlanSubtitle(c) }))),
   h('div', { class: 'sp-card-badges' },
     badges.map((b) => h('span', { class: `sp-badge is-${b.kind}`, title: b.title || null, text: b.text }))),
+  accessCardBadges(c),
   restingGaugeBlock(c, primaryInfo, live),
   h('div', { class: 'sp-card-spark' },
     h('div', { class: 'sp-spark-meta' },
