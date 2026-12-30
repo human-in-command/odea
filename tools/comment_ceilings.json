@@ -35,7 +35,7 @@
   "connector/internal/tools/codex": 831,
   "connector/internal/tools/cursor": 850,
   "connector/internal/tools/dsh": 479,
-  "connector/internal/tools/gemini": 1022,
+  "connector/internal/tools/gemini": 985,
   "connector/internal/tools/grok": 519,
   "connector/internal/tools/opencode": 927,
   "connector/internal/tools/pi": 530,

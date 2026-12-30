@@ -238,7 +238,6 @@ func (a *Agent) ReadReasoning(s *contract.LocalSession) string {
 	return ""
 }
 
-// ReadModelCondition: contract.ReadsModel.
 func (*Agent) ReadModelCondition(*contract.LocalSession) string { return "" }
 
 // OutOfCreditSign: does the error of a Gemini turn carry a sign of an
