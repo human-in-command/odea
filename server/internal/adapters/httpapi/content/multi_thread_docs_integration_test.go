@@ -1058,11 +1058,11 @@ func TestMultiThreadDocumentsIntegration(t *testing.T) {
 		}
 	}
 	// Public proposal IS visible; direct GET on private proposal returns 404.
-	code, _, pubPropRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/proposals/%d", teamPublicID, publicPropID), nil, outsiderUIHdr)
+	code, _, pubPropRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/proposals/%d", teamPublicID, publicPropID), nil, outsiderUIHdr)
 	if code != http.StatusOK || !strings.Contains(pubPropRaw, publicTeamProposal) {
 		t.Fatalf("team member get public proposal: status=%d body=%s", code, pubPropRaw)
 	}
-	code, _, privPropRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/proposals/%d", teamPublicID, privatePropID), nil, outsiderUIHdr)
+	code, _, privPropRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/proposals/%d", teamPublicID, privatePropID), nil, outsiderUIHdr)
 	if code != http.StatusNotFound {
 		t.Fatalf("team member get private proposal expected 404, got status=%d body=%s", code, privPropRaw)
 	}

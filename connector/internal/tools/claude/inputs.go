@@ -17,8 +17,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// noteEntered: the messages of these waiting files have just reached the
-// conversation `cle`.
 func (c *Claude) noteEntered(key string, files []string) {
 	var idents []string
 	for _, f := range files {
@@ -46,7 +44,6 @@ func (c *Claude) hasEntered(key string) bool {
 	return len(c.entered[key]) > 0
 }
 
-// takeEntered: the identifiers (file names) that entered since the last call.
 func (c *Claude) takeEntered(key string) []string {
 	c.emu.Lock()
 	defer c.emu.Unlock()
@@ -75,7 +72,6 @@ func (l *claudeDelivery) notifyEntry() {
 	}
 }
 
-// noteDelivered: `id` went into the channel (direct) or waits on the machine.
 func (l *claudeDelivery) noteDelivered(id string, direct bool) {
 	if id == "" {
 		return
@@ -97,8 +93,6 @@ func (l *claudeDelivery) noteDelivered(id string, direct bool) {
 	l.mu.Unlock()
 }
 
-// Entered: the messages that entered the session since the last call
-// (contract.Entered) — delivered to the channel, or moved out of waiting.
 func (l *claudeDelivery) Entered() []string {
 	idents := l.tool.takeEntered(l.key)
 	l.mu.Lock()
@@ -118,8 +112,6 @@ func (l *claudeDelivery) Entered() []string {
 	return out
 }
 
-// CurrentTurn: is the conversation busy with a live resume turn
-// (`claude --resume -p`)? (contract.CurrentTurn)
 func (l *claudeDelivery) CurrentTurn() (string, time.Time, bool) {
 	c := l.tool
 	c.lmu.Lock()

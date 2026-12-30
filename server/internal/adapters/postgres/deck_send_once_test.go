@@ -183,7 +183,7 @@ func TestADeckAnswerIsPostedOnceAndNamesWhoAnswered(t *testing.T) {
 	}
 	history := func(userID, deckID int64) (mine bool, decidedBy string) {
 		t.Helper()
-		entries, err := postgres.NewUIRepo(pool).ListForYouHistoryEntries(ctx, userID, false, 50, time.Now().UTC())
+		entries, err := postgres.NewUIRepo(pool).ListForYouHistoryEntries(ctx, userID, 50, time.Now().UTC())
 		if err != nil {
 			t.Fatalf("history: %v", err)
 		}

@@ -66,7 +66,7 @@ func (z *ZCode) handleHold(r *launchedConversation, l *zcodeDelivery) {
 		return // error pause: delivery is not doubled
 	}
 	if z.planSuspended() {
-		return // plan exhausted, the messages wait in the box
+		return
 	}
 	if !z.ensureHeldEngine(r) {
 		return
@@ -82,8 +82,6 @@ func (z *ZCode) handleHold(r *launchedConversation, l *zcodeDelivery) {
 	z.deliverTaken(r, l, text, taken)
 }
 
-// returnOrphanedTurn: a leftover "encours" on entry can only be orphaned (turn cut by
-// a restart of the connector): its messages go back into the box.
 func (z *ZCode) returnOrphanedTurn(r *launchedConversation, l *zcodeDelivery) {
 	z.lmu.Lock()
 	leftovers := append([]string(nil), r.Ongoing...)
@@ -134,8 +132,6 @@ func (z *ZCode) ensureHeldEngine(r *launchedConversation) bool {
 	return true
 }
 
-// deliverTaken: sends the taken messages as one turn and files them as read, or back
-// into the box on failure.
 func (z *ZCode) deliverTaken(r *launchedConversation, l *zcodeDelivery, text string, taken []string) {
 	d := z.inProgressFolder(r.Key)
 	if err := os.MkdirAll(d, 0o700); err != nil {
@@ -178,7 +174,7 @@ func (z *ZCode) deliverTaken(r *launchedConversation, l *zcodeDelivery, text str
 	z.lmu.Lock()
 	r.Ongoing = nil
 	r.Turns++
-	r.resumeAttempts, r.busySince = 0, time.Time{} // a returned turn, the failure episode is over
+	r.resumeAttempts, r.busySince = 0, time.Time{}
 	z.persist()
 	z.lmu.Unlock()
 	z.TurnSucceeded(r.Key)

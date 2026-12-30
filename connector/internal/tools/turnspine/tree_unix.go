@@ -16,13 +16,10 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Prepare: the turn runs in its own process group.
 func Prepare(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} }
 
-// HideWindow: no-op outside Windows.
 func HideWindow(*exec.Cmd) {}
 
-// ReapChild: waits for a child process that is ours.
 func ReapChild(pid int) error {
 	if pid <= 0 {
 		return errors.New("no child to reap")
@@ -32,7 +29,6 @@ func ReapChild(pid int) error {
 	return err
 }
 
-// WaitWriters: waits until the process group no longer holds the output files.
 func WaitWriters(pid int) {
 	if pid <= 0 {
 		return
@@ -134,7 +130,6 @@ func stopTree(env stopEnv, pid int, killLeader func(), done <-chan struct{}) err
 	return nil
 }
 
-// ActiveTree: whether the turn's process is still running.
 func ActiveTree(c *exec.Cmd) bool {
 	if c == nil || c.Process == nil {
 		return false
@@ -146,7 +141,6 @@ func ActiveTree(c *exec.Cmd) bool {
 	return syscall.Kill(-pid, 0) == nil
 }
 
-// LeaderState: the state field of /proc/<pid>/stat.
 func LeaderState(line string) string {
 	_, c, err := machine.StatFields(line)
 	if err != nil || len(c) == 0 {
@@ -155,7 +149,6 @@ func LeaderState(line string) string {
 	return c[0]
 }
 
-// LeaderExited: whether the group leader is a zombie.
 func LeaderExited(pid int) bool {
 	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
 	if err != nil {

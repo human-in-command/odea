@@ -22,8 +22,7 @@ const (
 // ForYouHistoryPageInput asks for one page of the question history. At most one
 // of After, Before and Around is set; none starts at the newest question.
 type ForYouHistoryPageInput struct {
-	UserID        int64
-	PlatformAdmin bool
+	UserID int64
 	// After asks for the questions older than this one.
 	After int64
 	// Before asks for the questions newer than this one.
@@ -64,7 +63,7 @@ func (s *Service) ForYouHistory(ctx context.Context, in ForYouHistoryPageInput) 
 	}
 	if in.After == 0 && in.Before == 0 && in.Around == 0 {
 		entryLimit := max(in.Limit, forYouHistoryMinEntries)
-		entries, err := s.stores.ForYouHistory.ListForYouHistoryEntries(ctx, in.UserID, in.PlatformAdmin, entryLimit, s.clock.Now().UTC())
+		entries, err := s.stores.ForYouHistory.ListForYouHistoryEntries(ctx, in.UserID, entryLimit, s.clock.Now().UTC())
 		if err != nil {
 			return out, fmt.Errorf("read history entries: %w", err)
 		}

@@ -4,7 +4,7 @@ import { REQUEST_HIST_MIN, QUOTA_READ_CODES, normalizeQuotaReadCode, shortCause,
          tokensByProviderFromTotals, weekMarkers, windowSerie,
          PLANS_FOLDED_KEY, readPlansFolded, writePlansFolded, weeklyTokenTotal,
          isBackupProvider, isManualOnlyProvider, levelTier,
-         longestQuota,
+         longestQuota, quotaRequestCount,
          weekCreditBurn, creditCurveSummary, scopeCreditCurves, stackedScopeCurves,
          orderProvidersByImportance } from
   '../../../web/js/plans/plan-metering.ts';
@@ -525,6 +525,9 @@ egal('stackedScopeCurves: flat-zero curve falls back to scale 1, empty input ret
     [],
     [],
   ]);
+
+egal('a credit window counts money, not requests',
+  quotaRequestCount({ window: 'credit_week', utilization: 25, used: 20, limit: 80 }), null);
 
 console.log(echecs ? `ROUGE — ${echecs} échec(s) sur ${cas}` : `VERT — ${cas} cas`);
 if (echecs) throw new Error(`${echecs} failure(s)`);

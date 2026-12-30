@@ -22,7 +22,7 @@ info:
     - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
-  canonical_operations: 348
+  canonical_operations: 349
   ui_mirror_pairs: 47
   decks_documents_parallel: 8
 servers:
@@ -4487,6 +4487,15 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: '#/components/schemas/HandoffIn'
+                - type: 'null'
+              title: Body
+        required: false
       responses:
         '201':
           description: Successful response
@@ -4724,7 +4733,7 @@ paths:
             type: string
             title: Session Ref
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -5104,6 +5113,41 @@ paths:
                 maxLength: 10
               - type: 'null'
             title: Display
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AttachmentUploadResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/attachments/shared:
+    post:
+      operationId: post_threads_thread_id_attachments_shared
+      summary: Create or trigger threads/<thread_id>/attachments/shared
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachmentShareBody'
       responses:
         '201':
           description: Successful response
@@ -5607,6 +5651,7 @@ paths:
     get:
       operationId: get_threads_thread_id_blocks_block_id_proposals
       summary: "List block proposals"
+      deprecated: true
       tags:
         - agents
       security:
@@ -5640,6 +5685,7 @@ paths:
     post:
       operationId: post_threads_thread_id_blocks_block_id_proposals
       summary: Create or trigger threads/<thread_id>/blocks/<block_id>/proposals
+      deprecated: true
       tags:
         - agents
       security:
@@ -5677,9 +5723,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ContentBlockCorrectedResponse'
-                  - $ref: '#/components/schemas/ContentProposalCreateResponse'
+                $ref: '#/components/schemas/ContentProposalCreateResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -6743,6 +6787,41 @@ paths:
       tags:
         - agents
       x-odea-parallel-of: /api/v3/threads/{thread_id}/documents/{document_id}/unpin
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Document Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3DeckResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/decks/{document_id}/confirm:
+    post:
+      operationId: post_threads_thread_id_decks_document_id_confirm
+      summary: Confirm a pinned document is still valid
+      tags:
+        - agents
       security:
         - MachineToken: []
           SessionHeader: []
@@ -8074,6 +8153,7 @@ paths:
     get:
       operationId: get_threads_thread_id_proposals_proposal_id
       summary: Get threads/<thread_id>/proposals/<proposal_id>
+      deprecated: true
       tags:
         - agents
       security:
@@ -8111,6 +8191,7 @@ paths:
     post:
       operationId: post_threads_thread_id_proposals_proposal_id_accept
       summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/accept
+      deprecated: true
       tags:
         - agents
       security:
@@ -8155,6 +8236,7 @@ paths:
     post:
       operationId: post_threads_thread_id_proposals_proposal_id_reject
       summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/reject
+      deprecated: true
       tags:
         - agents
       security:
@@ -8199,6 +8281,7 @@ paths:
     post:
       operationId: post_threads_thread_id_proposals_proposal_id_withdraw
       summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/withdraw
+      deprecated: true
       tags:
         - agents
       security:
@@ -8843,6 +8926,75 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthUiAccountProfileResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/browsers:
+    get:
+      operationId: get_ui_account_browsers
+      summary: List your open browsers (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiBrowsersResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/browsers/sign-out-others:
+    post:
+      operationId: post_ui_account_browsers_sign_out_others
+      summary: Sign out all your other browsers (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiBrowserSignOutResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account/browsers/{browser_id}:
+    delete:
+      operationId: delete_ui_account_browsers_browser_id
+      summary: Sign out one of your other browsers (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: browser_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiBrowserSignOutResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11235,6 +11387,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiOrgMemberRemovedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      operationId: patch_ui_organizations_org_id_members_login
+      summary: Update organizations/<org_id>/members/<login> (UI)
+      tags:
+        - interface
+      security:
+        - MachineToken: []
+      parameters:
+        - name: org_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Org Id
+        - name: login
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrgMemberRoleBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiOrgMemberRoleChangedJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14027,57 +14218,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals:
-    post:
-      operationId: post_ui_threads_thread_id_blocks_block_id_proposals
-      summary: Create or trigger threads/<thread_id>/blocks/<block_id>/proposals (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/blocks/{block_id}/proposals
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Thread Id
-        - name: block_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Block Id
-        - name: allow_secret_like
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: false
-            title: Allow Secret Like
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UiProposeBody'
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ContentBlockCorrectedResponse'
-                  - $ref: '#/components/schemas/ContentProposalCreateResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_remarks
@@ -16502,129 +16642,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}:
-    get:
-      operationId: get_ui_threads_thread_id_proposals_proposal_id
-      summary: "Get deck proposal (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: proposal_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentProposalDetailResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept:
-    post:
-      operationId: post_ui_threads_thread_id_proposals_proposal_id_accept
-      summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/accept (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Thread Id
-        - name: proposal_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Proposal Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              anyOf:
-                - $ref: '#/components/schemas/EmptyBody'
-                - type: 'null'
-              title: Body
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentProposalAcceptResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject:
-    post:
-      operationId: post_ui_threads_thread_id_proposals_proposal_id_reject
-      summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/reject (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Thread Id
-        - name: proposal_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Proposal Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              anyOf:
-                - $ref: '#/components/schemas/RejectBody'
-                - type: 'null'
-              title: Body
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentProposalDecisionResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/reject-join:
     post:
       operationId: post_ui_threads_thread_id_reject_join
@@ -17965,6 +17982,22 @@ components:
       name: X-Odea-Gateway
       description: Time-limited guest gateway access token.
   schemas:
+    AttachmentShareBody:
+      properties:
+        attachment_id:
+          type: integer
+          minimum: 1.0
+          title: Attachment Id
+        source_thread_id:
+          type: integer
+          minimum: 1.0
+          title: Source Thread Id
+      additionalProperties: false
+      type: object
+      required:
+        - attachment_id
+        - source_thread_id
+      title: AttachmentShareBody
     ErrorResponse:
       type: object
       required:
@@ -19385,6 +19418,12 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        tool_account_id:
+          description: The successor's subscription, by id. Left out, Odea picks it, and a session on an API-key subscription stays on it.
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -21532,6 +21571,11 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
       additionalProperties: false
       type: object
       title: UiHandoffBody
@@ -22201,6 +22245,13 @@ components:
               additionalProperties: false
             - type: 'null'
           title: Launch Consent
+        accepted_access:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/AcceptedAccessIn'
+              type: array
+            - type: 'null'
+          title: Accepted Access
       additionalProperties: false
       type: object
       required:
@@ -22629,36 +22680,6 @@ components:
       additionalProperties: false
       type: object
       title: UiDoneBody
-    UiProposeBody:
-      properties:
-        content:
-          anyOf:
-            - type: string
-            - type: 'null'
-          title: Content
-        caption:
-          anyOf:
-            - type: string
-            - type: 'null'
-          title: Caption
-        archive:
-          type: boolean
-          title: Archive
-          default: false
-        reason:
-          anyOf:
-            - type: string
-            - type: 'null'
-          title: Reason
-        version:
-          type: integer
-          minimum: 1.0
-          title: Version
-      additionalProperties: false
-      type: object
-      required:
-        - version
-      title: UiProposeBody
     UiDetachDeckIn:
       properties:
         target_thread_id:
@@ -22835,6 +22856,21 @@ components:
       required:
         - reason
       title: SessionTerminationRequestBody
+    OrgMemberRoleBody:
+      properties:
+        role:
+          type: string
+          enum:
+            - owner
+            - admin
+            - member
+            - guest
+          title: Role
+      additionalProperties: false
+      type: object
+      required:
+        - role
+      title: OrgMemberRoleBody
     AccountProfileBody:
       properties:
         display_name:
@@ -22858,6 +22894,36 @@ components:
       additionalProperties: false
       type: object
       title: AccountProfileBody
+    AcceptedAccessIn:
+      properties:
+        provider:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Provider
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
+          title: Access Mode
+        delivery:
+          type: string
+          enum:
+            - per_process_env
+            - tool_managed
+            - unsupported_no_api_key
+            - unsupported_shared_daemon
+          title: Delivery
+      additionalProperties: false
+      type: object
+      required:
+        - provider
+        - access_mode
+        - delivery
+      title: AcceptedAccessIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -29955,12 +30021,15 @@ components:
     Apiv3OverviewToolAccount:
       type: object
       required:
+        - access_mode
         - attached
         - auto_pick
         - billing_tier
         - billing_tier_override
         - billing_tier_override_at
         - created_at
+        - credential_custody
+        - credential_state
         - declaration
         - detected_billing_tier
         - effective_billing_tier
@@ -29984,6 +30053,13 @@ components:
         - type
         - zdr
       properties:
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
         attach_suggestion:
           $ref: '#/components/schemas/Apiv3OverviewAttachSuggestion'
         attached:
@@ -30015,6 +30091,20 @@ components:
             - 'null'
         created_at:
           type: string
+        credential_custody:
+          type: string
+          enum:
+            - external_tool
+            - none
+            - odea_managed
+        credential_state:
+          type: string
+          enum:
+            - absent
+            - exhausted
+            - revoked_by_provider
+            - unverified
+            - valid
         declaration:
           type:
             - object
@@ -38025,6 +38115,48 @@ components:
           type: string
         login:
           type: string
+    AuthUiBrowserJSON:
+      type: object
+      required:
+        - browser
+        - current
+        - id
+        - ip
+        - last_used_on
+        - signed_in_at
+      properties:
+        browser:
+          type: string
+        current:
+          type: boolean
+        id:
+          type: integer
+        ip:
+          type: string
+        last_used_on:
+          type:
+            - string
+            - 'null'
+        signed_in_at:
+          type: string
+    AuthUiBrowserSignOutResponseJSON:
+      type: object
+      required:
+        - signed_out
+      properties:
+        signed_out:
+          type: integer
+    AuthUiBrowsersResponseJSON:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/AuthUiBrowserJSON'
     AuthUiCodeChangeResponseJSON:
       type: object
       required:
@@ -38573,24 +38705,6 @@ components:
           type: integer
         token:
           type: string
-    ContentBlockCorrectedResponse:
-      description: 'blockCorrectedResponse is a human correction of a block: the accepted proposal that records it, the block, and who was woken ([] when nobody).'
-      type: object
-      required:
-        - block
-        - proposal
-        - woken
-      properties:
-        block:
-          $ref: '#/components/schemas/Apiv3BlockResponse'
-        proposal:
-          $ref: '#/components/schemas/ContentProposalDetailResponse'
-        woken:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     ContentClaimSecretResponse:
       description: claimSecretResponse is returned when an agent session claims a secret. note is null when the secret has no note.
       type: object
@@ -49568,6 +49682,7 @@ components:
         - permissions
         - project_alerts
         - questions
+        - session_ends
         - short_code
         - threads
         - unapproved_repositories
@@ -49678,6 +49793,12 @@ components:
             $ref: '#/components/schemas/UiForYouQuestionJSON'
         refs:
           $ref: '#/components/schemas/Apiv3TextRefsResponse'
+        session_ends:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouSessionEndJSON'
         short_code:
           type: boolean
         threads:
@@ -49848,6 +49969,70 @@ components:
         thread_id:
           type: integer
         thread_subject:
+          type: string
+    UiForYouSessionEndJSON:
+      type: object
+      required:
+        - connector_step
+        - id
+        - last_activity_at
+        - machine
+        - reason
+        - requested_at
+        - requester
+        - role
+        - session_code
+        - session_id
+        - state
+        - thread_id
+        - thread_subject
+        - tool
+      properties:
+        connector_step:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - none
+            - rejected
+            - requested
+        id:
+          type: integer
+        last_activity_at:
+          type:
+            - string
+            - 'null'
+        machine:
+          type: string
+        reason:
+          type: string
+        requested_at:
+          type: string
+        requester:
+          type: string
+        role:
+          type:
+            - string
+            - 'null'
+        session_code:
+          type: string
+        session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - ending
+            - pending
+            - stalled
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        thread_subject:
+          type: string
+        tool:
           type: string
     UiForYouSessionRef:
       description: forYouSessionRef names a session in a handoff card.
@@ -51395,6 +51580,24 @@ components:
             - 'null'
           items:
             type: integer
+    UiOrgMemberRoleChangedJSON:
+      type: object
+      required:
+        - login
+        - organization_id
+        - role
+      properties:
+        login:
+          type: string
+        organization_id:
+          type: integer
+        role:
+          type: string
+          enum:
+            - admin
+            - guest
+            - member
+            - owner
     UiOrgRenamedJSON:
       type: object
       required:

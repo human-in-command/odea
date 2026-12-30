@@ -17,7 +17,7 @@ func TestOfferModelAllowedKiloFreeOnly(t *testing.T) {
 		{"kilo", KiloFreeRouter},
 		{"Kilo", " KILO/Z-AI/GLM-5.3:FREE "},
 	} {
-		if !OfferModelAllowed(ok[0], ok[1]) {
+		if !OfferModelAllowed(ok[0], ok[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%s refused", ok[0], ok[1])
 		}
 	}
@@ -34,7 +34,7 @@ func TestOfferModelAllowedKiloFreeOnly(t *testing.T) {
 		{"kilo", ""},
 		{"openrouter", KiloFreeRouter}, // each router stays with its own provider
 	} {
-		if OfferModelAllowed(no[0], no[1]) {
+		if OfferModelAllowed(no[0], no[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%q accepted", no[0], no[1])
 		}
 	}

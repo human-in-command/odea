@@ -1,7 +1,6 @@
 package zcodevault
 
-// Test of the vault: dummy vectors only — never the real vault in a test
-// (expert safeguard: the key does not leak into logs).
+// Dummy vectors only: never the real vault in a test.
 
 import (
 	"encoding/json"
@@ -49,9 +48,7 @@ func TestVaultInvalidFormat(t *testing.T) {
 	}
 }
 
-// nodePlatform: ZCode's fallback (zcode.cjs) uses Node's os.platform() —
-// "win32" on Windows, not "windows" (measured in zcode.cjs:
-// `zcode-credential-fallback:${os.platform()}:${os.homedir()}:${username}`).
+// Node's fallback uses os.platform(): "win32" on Windows, not "windows".
 func TestNodePlatform(t *testing.T) {
 	for goos, expected := range map[string]string{
 		"windows": "win32", "linux": "linux", "darwin": "darwin",
@@ -62,8 +59,6 @@ func TestNodePlatform(t *testing.T) {
 	}
 }
 
-// A vault encrypted by ZCode's fallback on Windows ("win32") must be
-// decrypted by ours on that same machine: same derivation chain.
 func TestVaultWindowsFallback(t *testing.T) {
 	secret := "zcode-credential-fallback:win32:C:\\Users\\emma:emma"
 	vector := EncryptVault("cle-du-plan", secret)
@@ -74,8 +69,6 @@ func TestVaultWindowsFallback(t *testing.T) {
 	}
 }
 
-// bareName: Node (os.userInfo) returns the name alone; Go the SAM form
-// "DOMAIN\name" (measured on Windows: node "emma", whoami "demo\emma").
 func TestBareName(t *testing.T) {
 	for _, cases := range []struct{ entry, expected string }{
 		{`demo\emma`, "emma"},
@@ -88,14 +81,6 @@ func TestBareName(t *testing.T) {
 	}
 }
 
-// -- the OAuth entries of 0.17.0
-// --------------------------------------------
-
-// fakeOAuthVault: a dummy OAuth vault, as saveZaiLoginCredentials of
-// 0.17.0 sets it up (measured in zcode.cjs on a Windows machine):
-// oauth:active_provider, oauth:zai:access_token, zcodejwttoken,
-// oauth:zai:user_info and the provider's identity — but NO …:api-key entry
-// of the plan.
 func fakeOAuthVault(t *testing.T, secret string) string {
 	t.Helper()
 	entries := map[string]string{
@@ -126,7 +111,6 @@ func TestOAuthEntry(t *testing.T) {
 	if v, err := Entry(path, JWTEntry); err != nil || v != "jeton-jwt-factice" {
 		t.Fatalf("zcodejwttoken : %q, %v", v, err)
 	}
-	// a clear entry passes as is (unencrypted value of the vault)
 	if v, err := Entry(path, "project-key-location:v1:abc"); err != nil || !strings.HasPrefix(v, "{") {
 		t.Fatalf("valeur en clair : %q, %v", v, err)
 	}
@@ -141,8 +125,6 @@ func TestOAuthEntry(t *testing.T) {
 func TestOAuthIdentity(t *testing.T) {
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", "secret-de-test")
 	path := fakeOAuthVault(t, "secret-de-test")
-	// the exact form of the vault, the form without prefix and the one with
-	// it: same entry
 	for _, pid := range []string{"account:zai-individual-coding-plan", "zai-individual-coding-plan"} {
 		v, err := OAuthIdentity(path, pid)
 		if err != nil || v != "identite-factice" {
@@ -154,9 +136,6 @@ func TestOAuthIdentity(t *testing.T) {
 	}
 }
 
-// An OAuth vault has no plan key: AccountKey says so with ErrNoPlanKey —
-// the normal state of an account in OAuth, to be told apart from a
-// decryption failure.
 func TestNoAccountKeyOnOAuthVault(t *testing.T) {
 	t.Setenv("ZCODE_CREDENTIAL_SECRET", "secret-de-test")
 	path := fakeOAuthVault(t, "secret-de-test")

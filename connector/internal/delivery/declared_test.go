@@ -1,8 +1,5 @@
 package delivery
 
-// A session no hook declares (cursor-agent -p) is declared by the connector
-// itself, which spawned it.
-
 import (
 	"strings"
 	"testing"
@@ -44,8 +41,6 @@ func TestDeclareLaunched(t *testing.T) {
 	}
 }
 
-// The number of the spawn action leaves in the declaration — Odea attaches
-// the session as soon as it is declared.
 func TestDeclareLaunchedAction(t *testing.T) {
 	a, j := trialWelcome(t, &fakeTool{name: "cursor-agent"})
 	if _, err := a.DeclareLaunched(contract.Signal{Tool: "cursor-agent", Key: "3c5d7e9f-aaaa-4bbb-8ccc-0123456789ab",
@@ -59,8 +54,6 @@ func TestDeclareLaunchedAction(t *testing.T) {
 	}
 }
 
-// The signal of a hook shim carries the spawn and the job; unreadable, they
-// are ignored, never a refusal.
 func TestReadWelcomeAction(t *testing.T) {
 	a, _ := trialWelcome(t, &fakeTool{name: "cursor-agent"})
 	base := func() map[string]any {

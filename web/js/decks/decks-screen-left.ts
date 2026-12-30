@@ -2,7 +2,6 @@
 import { clear, h } from '../core/core.ts';
 import { summary, blockChoices, statusClass, depositMove, isHeader, isSection, isLiveSection, filterId, accountLabel, remarksLabel, blockSign, outlineShown } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { proposalsLabel, openOnesOf } from './decks-pure.ts';
 import { ic, shortName } from './decks-screen-shared.ts';
 import { choiceHolder } from './decks-screen-work.ts';
 import { diagramRanks } from './decks-table-pure.ts';
@@ -125,9 +124,7 @@ export function createDeckLeft({
         dataset: { f: `m${x.id}`, bloc: x.id } },
       isSection(x) ? ic('section') : pill(x.archived ? 'archive' : ((blockSign(x, blockChoices(choiceHolder(x))) || {}).key || x.status || 'none')),
       h('span', { class: 'n', text: `#${x.id} · ${shortName(x, false, ranks.get(x.id))}` }),
-      brs.has(x.id) ? draftMark() : null,
-      openOnesOf(x).length && !x.archived ? h('span', { class: 'trv-som-p', title: proposalsLabel(openOnesOf(x).length),
-        'aria-label': proposalsLabel(openOnesOf(x).length) }) : null);
+      brs.has(x.id) ? draftMark() : null);
       l.addEventListener('click', () => (isHeader(x) ? showBlock(x.id) : choose(x.id, true)));
       wireSwipe(l, x);
       return l;

@@ -15,7 +15,6 @@ import "strings"
 // own local endpoint.
 const LocalProvider = "local"
 
-// IsLocal: whether provider is the local subscription's provider.
 func IsLocal(provider string) bool {
 	return strings.EqualFold(strings.TrimSpace(provider), LocalProvider)
 }

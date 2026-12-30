@@ -91,7 +91,6 @@ func TestBreadcrumbLineBounded(t *testing.T) {
 		LineBlockRemark("alice", 12, 345, subject),
 		LineBlockStatus("alice", 12, "kept", 345, subject),
 		LineDeckRemark("alice", 12, 345, subject),
-		LineBlockCorrection("alice", 12, 345, subject),
 		LineDeckReclassified("alice", strings.Repeat("t", 300), true, 7, 345, subject),
 		LineProposalDecision("alice", 3, 12, true, 345, subject),
 		LineBlockProposal("alice", 3, 12, 345, subject),

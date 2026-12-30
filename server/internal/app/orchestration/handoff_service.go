@@ -43,6 +43,7 @@ type RequestHandoffInput struct {
 	// handoff is requested. The warm hibernation sets it; the wake-up checks the
 	// setup and arbitrates only when it is unavailable.
 	KeepContinuation bool
+	ToolAccountID    int64
 	// ActorKind is who asks: the refusal of a successor's tool is worded for
 	// them. Empty for the handoffs Odea launches itself.
 	ActorKind domain.ActorKind
@@ -236,9 +237,14 @@ func (s *Service) prepareHandoffLaunch(
 		return preparedHandoff{}, err
 	}
 
+	kept, err := s.handoffAccount(ctx, sess, in, currentTool, inheritedModel)
+	if err != nil {
+		return preparedHandoff{}, err
+	}
+
 	// A model already resolved (the delayed launch of a handoff) is not arbitrated again.
 	var arb handoffArbitrationResult
-	if sess.OwnerUserID > 0 && reqModel == "" {
+	if sess.OwnerUserID > 0 && reqModel == "" && kept == nil {
 		arb, err = s.arbitrateHandoffLaunch(
 			ctx, sess, project, reqTool, currentTool, inheritedModel, inheritedReasoning, inheritedLevel,
 			targetRank, in.UnknownRank, levelChoices, levelLegacy,
@@ -262,6 +268,10 @@ func (s *Service) prepareHandoffLaunch(
 	if arb.accountID > 0 {
 		id := arb.accountID
 		arbitratedAccountID = &id
+	}
+	if kept != nil {
+		arbitratedProvider = strings.ToLower(strings.TrimSpace(kept.Provider))
+		arbitratedAccountID = &kept.ID
 	}
 	finalModel, finalReasoning, arbitratedProvider, arbitratedAccountID, err = s.applyHandoffZDRChoice(
 		ctx, sess.OwnerUserID, targetRank, project, reqModel, targetTool, finalModel, finalReasoning, arbitratedProvider, arbitratedAccountID, setChoiceModel,

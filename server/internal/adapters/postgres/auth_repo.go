@@ -25,7 +25,7 @@ var (
 	_ authports.Users            = (*AuthRepo)(nil)
 	_ authports.UserProvisioning = (*AuthRepo)(nil)
 	_ authports.Sessions         = (*AuthRepo)(nil)
-	_ authports.CodeChange       = (*AuthRepo)(nil)
+	_ authports.BrowserSessions  = (*AuthRepo)(nil)
 	_ authports.EmailAuth        = (*AuthRepo)(nil)
 	_ machinesports.UserLookup   = (*AuthRepo)(nil)
 	_ messagingports.UserLookup  = (*AuthRepo)(nil)
@@ -308,10 +308,11 @@ func (r *AuthRepo) LockCodeAuthFactor(ctx context.Context, userID int64) ([]byte
 
 func (r *AuthRepo) CreateUISession(ctx context.Context, sess domain.UISession) error {
 	q := QuerierFromContext(ctx, r.pool)
+	browser, address := domain.BrowserSignIn(sess.Browser, sess.IP)
 	_, err := q.Exec(ctx, `
-		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
-		VALUES ($1, $2, $3, $4, $5)
-	`, sess.TokenHash, sess.UserID, sess.ShortCode, sess.CreatedAt, sess.ExpiresAt)
+		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at, browser, ip, last_used_on)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+	`, sess.TokenHash, sess.UserID, sess.ShortCode, sess.CreatedAt, sess.ExpiresAt, browser, address, domain.UseDay(sess.CreatedAt))
 	if err != nil {
 		return fmt.Errorf("create ui session user=%d: %w", sess.UserID, err)
 	}
@@ -325,13 +326,13 @@ func (r *AuthRepo) GetUISessionByTokenHash(ctx context.Context, tokenHash string
 		user domain.User
 	)
 	err := q.QueryRow(ctx, `
-		SELECT s.token_hash, s.user_id, s.short_code, s.created_at, s.expires_at,
+		SELECT s.token_hash, s.user_id, s.short_code, s.created_at, s.expires_at, s.last_used_on,
 		       u.id, u.login, u.display_name, COALESCE(u.email, ''), u.platform_admin, u.kind, u.state, u.created_at
 		FROM ui_sessions s
 		JOIN users u ON u.id = s.user_id
 		WHERE s.token_hash = $1
 	`, tokenHash).Scan(
-		&sess.TokenHash, &sess.UserID, &sess.ShortCode, &sess.CreatedAt, &sess.ExpiresAt,
+		&sess.TokenHash, &sess.UserID, &sess.ShortCode, &sess.CreatedAt, &sess.ExpiresAt, &sess.LastUsedOn,
 		&user.ID, &user.Login, &user.DisplayName, &user.Email, &user.PlatformAdmin, &user.Kind, &user.State, &user.CreatedAt,
 	)
 	if err != nil {

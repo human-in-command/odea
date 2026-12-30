@@ -355,7 +355,7 @@ func ListDir(path string, r *contract.Rules, approved func(string) bool) (*contr
 		}
 		for _, e := range readList {
 			p := joinPath(c, e.Name())
-			if !IsDir(p) { // is_dir(follow_symlinks=True)
+			if !IsDir(p) {
 				continue
 			}
 			if IsExcluded(p, r, r.Hidden) {

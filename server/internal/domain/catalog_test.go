@@ -379,7 +379,7 @@ func TestCatalogZeroOverrideParity(t *testing.T) {
 		{"anthropic", "claude-opus-5-5"},
 	}
 	for _, tc := range offerCases {
-		if got, want := cat.OfferModelAllowed(tc.provider, tc.model), OfferModelAllowed(tc.provider, tc.model); got != want {
+		if got, want := cat.OfferModelAllowed(tc.provider, tc.model, AllowancePayerFree, AccessModeAPIKey), OfferModelAllowed(tc.provider, tc.model, AllowancePayerFree, AccessModeAPIKey); got != want {
 			t.Errorf("OfferModelAllowed(%q, %q) = %v, want %v", tc.provider, tc.model, got, want)
 		}
 	}

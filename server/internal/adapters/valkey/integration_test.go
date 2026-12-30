@@ -180,7 +180,6 @@ func TestValkeyIntegration(t *testing.T) {
 			}
 		}
 
-		// Cancelling subCtx must close sub1 cleanly.
 		subCancel()
 		select {
 		case _, ok := <-sub1.Events():
@@ -191,7 +190,6 @@ func TestValkeyIntegration(t *testing.T) {
 			t.Fatal("timed out waiting for sub1 close")
 		}
 
-		// Force-kill pubsub clients in Valkey to verify automatic reconnect.
 		_ = client.Do(ctx, client.B().Arbitrary("CLIENT", "KILL", "TYPE", "pubsub").Build()).Error()
 
 		// Wake-ups sent meanwhile are lost: the subscription ends, so that its
@@ -234,7 +232,6 @@ func TestValkeyIntegration(t *testing.T) {
 		clk := ports.NewFakeClock(time.Date(2026, 12, 1, 15, 0, 0, 0, time.UTC))
 		store := valkey.NewEphemeralStore(client, valkey.WithKeyPrefix("agora:test:"), valkey.WithClock(clk))
 
-		// Presence lifecycle.
 		inTurn := true
 		now := clk.Now()
 		p1 := ports.SessionPresence{
@@ -289,7 +286,6 @@ func TestValkeyIntegration(t *testing.T) {
 			t.Fatalf("expected nil after delete, got=%v err=%v", absent, err)
 		}
 
-		// RateLimitState CRUD.
 		rl := ports.RateLimitState{
 			Failures:  4,
 			Locks:     1,
@@ -310,7 +306,6 @@ func TestValkeyIntegration(t *testing.T) {
 			t.Fatalf("expected nil after delete, got=%+v err=%v", gotRL, err)
 		}
 
-		// Atomic Lua AllowRateLimit.
 		for i := 1; i <= 3; i++ {
 			allowed, remaining, resetAt, err := store.AllowRateLimit(ctx, "api:ip:1.2.3.4", 3, 10*time.Second)
 			if err != nil {
@@ -325,7 +320,6 @@ func TestValkeyIntegration(t *testing.T) {
 			t.Fatalf("AllowRateLimit 4th should be denied: allowed=%v remaining=%d err=%v", allowed, remaining, err)
 		}
 
-		// KV + GETDEL.
 		if err := store.SetKV(ctx, "webauthn:xyz", []byte("one-time-token"), 5*time.Minute); err != nil {
 			t.Fatalf("SetKV: %v", err)
 		}
@@ -342,7 +336,6 @@ func TestValkeyIntegration(t *testing.T) {
 			t.Fatalf("GetAndDeleteKV second should miss: ok=%v err=%v", ok, err)
 		}
 
-		// Distributed lock (SET NX PX + Lua token-check release).
 		lease1, acq1, err := store.TryLock(ctx, "handoff_sweep", 10*time.Second)
 		if err != nil || !acq1 || lease1 == nil {
 			t.Fatalf("TryLock 1: acq=%v err=%v", acq1, err)

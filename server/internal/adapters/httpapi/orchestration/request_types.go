@@ -210,7 +210,7 @@ type handoffNoteBody struct {
 }
 
 type handoffBody struct {
-	_              struct{} `api:"name=HandoffIn,nullable"`
+	_              struct{} `api:"name=HandoffIn,nullable,optional"`
 	Reason         string   `json:"reason" api:"hidden"`
 	DelayMinutes   int      `json:"delay_minutes" api:"hidden"`
 	Tool           string   `json:"tool" api:"null,max=40"`
@@ -225,6 +225,8 @@ type handoffBody struct {
 	HandoffNote      string `json:"handoff_note" api:"hidden"`
 	TriggerKind      string `json:"trigger_kind" api:"hidden"`
 	ApprovedBy       int64  `json:"approved_by" api:"hidden"`
+	// The successor's subscription, by id. Left out, Odea picks it, and a session on an API-key subscription stays on it.
+	ToolAccountID *int64 `json:"tool_account_id" api:"null"`
 }
 
 type uiHandoffBody struct {
@@ -241,6 +243,7 @@ type uiHandoffBody struct {
 	HandoffNote      string   `json:"handoff_note" api:"hidden"`
 	TriggerKind      string   `json:"trigger_kind" api:"hidden"`
 	ApprovedBy       int64    `json:"approved_by" api:"hidden"`
+	ToolAccountID    *int64   `json:"tool_account_id" api:"null"`
 }
 
 type reconnectStepBody struct {

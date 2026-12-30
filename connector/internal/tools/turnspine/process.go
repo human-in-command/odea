@@ -16,7 +16,6 @@ import (
 	"unicode"
 )
 
-// Bounded: a writer keeping only the last max bytes.
 type Bounded struct {
 	mu     sync.Mutex
 	b      strings.Builder
@@ -61,7 +60,6 @@ type Process struct {
 	err        error
 }
 
-// OutputsWait: how long the process is given to flush its output files.
 var OutputsWait = 5 * time.Second
 
 // newCommand: the turn's process. Stdin stays nil on purpose: the child then
@@ -74,7 +72,6 @@ func newCommand(argv []string, folder string, env []string) *exec.Cmd {
 	return c
 }
 
-// Start: runs a turn, its output captured bounded in memory.
 func Start(argv []string, folder string, env []string) (Turn, error) {
 	c := newCommand(argv, folder, env)
 	c.WaitDelay = OutputsWait
@@ -148,7 +145,6 @@ func (t *Process) Errors() string {
 	return t.errs.String()
 }
 
-// Fingerprint: pid and output files of the process (the persisted record).
 func (t *Process) Fingerprint() (int, string, string) {
 	pid := 0
 	if t.cmd != nil && t.cmd.Process != nil {
@@ -181,10 +177,8 @@ var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x
 
 const frame = "│┃║|╭╮╰╯┌┐└┘╔╗╚╝─━═ \t"
 
-// StripANSI: the text without the color and title sequences of a terminal.
 func StripANSI(s string) string { return reAnsi.ReplaceAllString(s, "") }
 
-// Summary: one line of at most 160 runes, whitespace collapsed.
 func Summary(s, fallback string) string {
 	s = strings.Join(strings.Fields(s), " ")
 	if s == "" {
@@ -196,12 +190,10 @@ func Summary(s, fallback string) string {
 	return s
 }
 
-// isLogLine: a line of a --print-logs style log; not part of a failure message.
 func isLogLine(l string) bool {
 	return strings.HasPrefix(l, "level=") || strings.HasPrefix(l, "timestamp=") && strings.Contains(l, " level=")
 }
 
-// EndErrors: the useful lines of a stderr tail, without ANSI frames or log lines.
 func EndErrors(s string) string {
 	var useful []string
 	for _, l := range strings.Split(reAnsi.ReplaceAllString(s, ""), "\n") {
@@ -222,7 +214,6 @@ func EndErrors(s string) string {
 	return useful[0] + " … " + useful[len(useful)-1]
 }
 
-// ExitCode: the exit code of a turn process as a short string.
 func ExitCode(err error) string {
 	var ee *exec.ExitError
 	switch {
@@ -253,7 +244,6 @@ func WithErrors(err error, errs string) error {
 	return err
 }
 
-// ReadQueue: the last max bytes of a file (the tail of a turn's output).
 func ReadQueue(path string, max int) string {
 	if path == "" {
 		return ""

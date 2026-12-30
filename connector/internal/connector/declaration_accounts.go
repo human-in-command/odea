@@ -46,7 +46,7 @@ func (c *Connector) toolSubscriptionDataFrom(accounts []machineAccount) (map[str
 		if key == "" || c.accountState(x.f, x.c) == "excluded" {
 			continue
 		}
-		for _, tool := range x.c.Tools {
+		for _, tool := range x.c.ServingTools(c.Tools) {
 			if k, ok := keys[tool]; ok && k != key {
 				several[tool] = true
 			}
@@ -81,7 +81,7 @@ func (c *Connector) toolAccountsMap(accounts []machineAccount) map[string][]reso
 		if key == "" || c.accountState(x.f, x.c) == "excluded" {
 			continue
 		}
-		for _, tool := range x.c.Tools {
+		for _, tool := range x.c.ServingTools(c.Tools) {
 			out[tool] = append(out[tool], resolvedToolAccount{
 				provider: x.f,
 				account:  x.c,

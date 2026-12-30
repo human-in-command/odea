@@ -302,7 +302,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	}
 
 	// --- 1. P1-04: Protect GET /api/v3/enroll/{code} ---
-	t.Run("P1-04_GetEnrollmentRequiresAdmin", func(t *testing.T) {
+	t.Run("P1-04_GetEnrollmentRequiresTargetedAccount", func(t *testing.T) {
 		enrResp, enrBody, enrRaw := doJSON(http.MethodPost, "/api/v3/enroll", map[string]any{
 			"machine": "secret-workstation",
 			"account": "owner-a",
@@ -318,13 +318,13 @@ func TestSecuritySealing_PG17(t *testing.T) {
 			t.Fatalf("anonymous GET /api/v3/enroll/%s status=%d, want 401: %s", userCode, anonResp.StatusCode, anonRaw)
 		}
 
-		// Non-admin user MUST receive 403.
+		// Another account MUST receive the unknown code answer.
 		nonAdminResp, _, nonAdminRaw := doJSON(http.MethodGet, "/api/v3/enroll/"+userCode, nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{cookieB})
-		if nonAdminResp.StatusCode != http.StatusForbidden {
-			t.Fatalf("non-admin GET /api/v3/enroll/%s status=%d, want 403: %s", userCode, nonAdminResp.StatusCode, nonAdminRaw)
+		if nonAdminResp.StatusCode != http.StatusNotFound {
+			t.Fatalf("non-admin GET /api/v3/enroll/%s status=%d, want 404: %s", userCode, nonAdminResp.StatusCode, nonAdminRaw)
 		}
 
-		// Platform admin MUST receive 200.
+		// The targeted account MUST receive 200.
 		adminResp, adminBody, adminRaw := doJSON(http.MethodGet, "/api/v3/enroll/"+userCode, nil, map[string]string{"X-Odea-Interface": "1"}, []*http.Cookie{cookieA})
 		if adminResp.StatusCode != http.StatusOK || adminBody["machine"] != "secret-workstation" {
 			t.Fatalf("admin GET /api/v3/enroll/%s status=%d body=%s", userCode, adminResp.StatusCode, adminRaw)

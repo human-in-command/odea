@@ -1,32 +1,22 @@
 
-import { api, clear, h, when } from '../core/core.ts';
+import { api, clear, h } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { authorName } from '../messages/messages.ts';
-import { archivedDocumentMessage } from '../documents/documents-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import {
   afterForSection, movePath, sectionsPath, sectionBlocks, sectionContent, moveBody,
-  SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX, targetsList, isSection, isLiveSection,
-  mergeConflict, CAPTION_MAX, filingRefusal, replaceBlock, headerTitle, staleNotice,
-  diffSummary, decidePath, proposalPath,
-  decidableItem, staleState, proposalsLabel, diffLines, REASON_MAX, openOnesOf,
-  proposalRefusal, proposalTitle, agentView,
+  SECTION_DESCRIPTION_MAX, SECTION_TITLE_MAX, targetsList, isLiveSection,
+  filingRefusal, headerTitle, agentView,
 } from './decks-pure.ts';
 import { createCorrectDialog } from './decks-screen-correction.ts';
-import { shortName, windowName, nameIt } from './decks-screen-shared.ts';
-import { screenBlock } from './decks-screen-work.ts';
+import { shortName } from './decks-screen-shared.ts';
 
 export type DeckState = import('./decks-screen-work.ts').DeckState;
 export type ScreenBlock = import('./decks-screen-work.ts').ScreenBlock;
 export type DeckWords = import('./decks-screen-work.ts').DeckWords;
 export type Failure = import('./decks-screen-work.ts').Failure;
 export type BlockWrite = import('../../../tests/front/types/api.generated.js').Apiv3BlockResponse;
-export type ProposalCreated = import('../../../tests/front/types/api.generated.js').ContentProposalCreateResponse;
-export type ProposalAccepted = import('../../../tests/front/types/api.generated.js').ContentProposalAcceptResponse;
-export type ProposalDecided = import('../../../tests/front/types/api.generated.js').ContentProposalDecisionResponse;
-export type Reply<R extends keyof import('../../../tests/front/types/api.generated').Routes> = import('../../../tests/front/types/api.generated').Routes[R];
 export type DeckRemark = import('./decks-remarks-pure.ts').DeckRemark;
-export type Proposal = Reply<'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}'>;
 
 export type WindowBody = (box: HTMLElement, say: (message: string) => void) => (Node | null | undefined)[];
 
@@ -211,118 +201,11 @@ function createFilingDialogs({ state, tid, docId, canFile, block, words, read, s
   return { agentDialog, sectionDialog, moveDialog, file };
 }
 
-function createProposalDialogs({ state, tid, canWrite, block, words, draw, read, doSignal, openWindow, closeWindow }: ShellContext) {
-  function propositionCard(p: Proposal, id: number) {
-    const lines = diffLines(p.diff);
-    const bd = diffSummary(lines);
-    const signs = ({ ajout: '+', retrait: '−', contexte: '', saut: '⋯' } as Record<string, string>);
-    const stale = h('p', { class: 'trv-fen-err', role: 'status', hidden: !staleNotice(p), text: staleNotice(p) || '' });
-    const body = p.operation === 'archive'
-      ? h('p', { class: 'trv-prop-arch', text: tp('te.prop_arch_explain') })
-      : lines.length ? h('div', { class: 'trv-diff', role: 'group', 'aria-label': `${tn('te.lines_added', bd.additions)}, ${tn('te.lines_removed', bd.removals)}` },
-        h('div', { class: 'trv-diff-b' }, h('span', { class: 'add-act', text: `+${bd.additions}` }), h('span', { class: 're', text: `−${bd.removals}` }),
-          h('span', { class: 'faint', text: p.caption != null && p.content == null ? tp('te.on_caption') : tp('te.lines_low') })),
-        lines.map((l) => h('div', { class: `trv-diff-l ${l.kind}` }, h('span', { class: 'trv-diff-s', 'aria-hidden': 'true', text: signs[l.kind] }),
-          h('span', { class: 'trv-diff-t', text: l.kind === 'saut' ? '' : l.text }))))
-        : h('p', { class: 'faint', text: tp('te.no_diff') });
-    const cause = h('input', { type: 'text', maxlength: String(REASON_MAX), autocomplete: 'off', hidden: true,
-      placeholder: tp('te.refuse_reason_ph'), 'aria-label': tp('te.refuse_reason_aria') });
-    const refuse = h('button', { class: 'btn', type: 'button', text: tp('te.refuse') });
-    const accept = h('button', { class: 'btn primary', type: 'button', text: tp('te.accept') });
-    const err = h('p', { class: 'trv-fen-err', role: 'alert', hidden: true });
-    const freeze = () => {
-      const open = decidableItem(p) && canWrite();
-      accept.disabled = !open || !!p.stale;
-      refuse.disabled = !open;
-    };
-    freeze();
-    const author = nameIt(p.author) || tp('te.its_author');
-    async function decide(action: 'accept' | 'reject') {
-      accept.disabled = true;
-      refuse.disabled = true;
-      err.hidden = true;
-      const r = cause.value.trim();
-      try {
-        const rep: ProposalAccepted | ProposalDecided = await api('POST', decidePath(tid, p.id, action), action === 'reject' && r ? { reason: r } : {});
-        const x = block(id);
-        const accepted = rep && 'block' in rep ? rep.block : null;
-        if (accepted) state.blocks = replaceBlock(state.blocks, mergeConflict(x, screenBlock(accepted)));
-        else if (x) state.blocks = replaceBlock(state.blocks, { ...x, open_proposals: openOnesOf(x).filter((n: number) => n !== p.id) });
-        closeWindow();
-        const what = action === 'accept'
-          ? tp('te.prop_accepted_msg', { pid: p.id, v: accepted ? tp('te.block_now_v', { id }) : '' })
-          : tp('te.prop_refused_msg', { pid: p.id });
-        doSignal(what + (rep && rep.woken ? ` ${tp('te.notified', { qui: author[0].toUpperCase() + author.slice(1) })}` : ''), 'ok');
-        draw(true);
-        read();
-      } catch (err2) {
-        const e = (err2 as Failure);
-        const x = staleState(e);
-        if (x) {
-          state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), x.bloc));
-          p = { ...p, stale: true, block_version: x.version };
-          stale.textContent = staleNotice(p);
-          stale.hidden = false;
-          draw();
-        } else {
-          if (e && e.body && e.body.error === 'proposal_closed') { p = { ...p, state: ((e.body.state || 'close') as Proposal['state']) }; read(); }
-          err.textContent = proposalRefusal(e, words());
-          err.hidden = false;
-          if (archivedDocumentMessage(e)) read();
-        }
-        freeze();
-      }
-    }
-    accept.addEventListener('click', () => decide('accept'));
-    refuse.addEventListener('click', () => {
-      if (cause.hidden) {
-        cause.hidden = false;
-        refuse.textContent = tp('te.refuse_prop');
-        cause.focus();
-        return;
-      }
-      decide('reject');
-    });
-    cause.addEventListener('keydown', (ev: KeyboardEvent) => { if (ev.key === 'Enter') { ev.preventDefault(); decide('reject'); } });
-    return h('section', { class: 'trv-prop-c', 'aria-label': `Proposition ${p.id}` },
-      h('div', { class: 'trv-prop-h' }, h('b', { text: proposalTitle(p, nameIt) }), h('span', { class: 'faint', text: `#${p.id} · ${when(p.at)}` })),
-      p.reason ? h('p', { class: 'trv-prop-reason', text: p.reason }) : null,
-      stale, body, cause, err,
-      h('div', { class: 'trv-fen-a' }, refuse, accept));
-  }
-
-  function propositionDialog(id: number) {
-    const b0 = block(id);
-    const ps = openOnesOf(b0);
-    if (!b0 || !ps.length) return;
-    openWindow(tp('te.props_dlg_title', { p: ps.length > 1 ? proposalsLabel(ps.length) : tp('te.one_proposal'), nom: windowName(b0) }), (box) => {
-      box.addEventListener('submit', (ev) => ev.preventDefault());
-      const list = h('div', { class: 'trv-props' }, h('p', { class: 'faint', text: tp('common.loading') }));
-      const close = h('button', { class: 'btn', type: 'button', text: tp('common.close') });
-      close.addEventListener('click', () => closeWindow());
-      Promise.all(ps.map((p: number) => api('GET', proposalPath(tid, p)).then(
-        (read: Reply<'GET /api/v3/threads/{thread_id}/proposals/{proposal_id}'>) => ({ id: p, proposal: read, error: null }),
-        (error: Failure) => ({ id: p, proposal: null, error }),
-      ))).then((items) => {
-        if (!state.windowOpen || !list.isConnected) return;
-        clear(list).append(...items.map((x) => (x.proposal
-          ? propositionCard(x.proposal, id) : h('p', { class: 'trv-fen-err', text: `Proposition #${x.id} : ${proposalRefusal(x.error, words())}` }))));
-        const first = list.querySelector('button:not(:disabled)');
-        if (first) first.focus({ preventScroll: true });
-      });
-      return [list, h('div', { class: 'trv-fen-a' }, close)];
-    }, 'large');
-  }
-
-  return propositionDialog;
-}
-
 export function createDeckDialogs(ctx: DialogsContext) {
   const shell = createWindowShell(ctx);
   const linked = { ...ctx, ...shell };
   const { agentDialog, sectionDialog, moveDialog, file } = createFilingDialogs(linked);
   const correctDialog = createCorrectDialog(linked);
-  const propositionDialog = createProposalDialogs(linked);
   const { openWindow, closeWindow } = shell;
   return {
     openWindow,
@@ -333,6 +216,5 @@ export function createDeckDialogs(ctx: DialogsContext) {
     file,
     agentDialog,
     correctDialog,
-    propositionDialog,
   };
 }

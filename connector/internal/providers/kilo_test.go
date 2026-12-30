@@ -51,8 +51,8 @@ func TestKiloDetection(t *testing.T) {
 		if acc.Provider != "kilo" || acc.Type != "subscription" || acc.BillingTier != "free" {
 			t.Fatalf("unexpected account metadata: %+v", acc)
 		}
-		if len(acc.Tools) != 1 || acc.Tools[0] != "opencode" {
-			t.Fatalf("unexpected tools: %+v", acc.Tools)
+		if servingTools(acc) != "opencode" {
+			t.Fatalf("unexpected tools: %+v", servingTools(acc))
 		}
 		id := p.Identifier(acc)
 		if !strings.HasPrefix(id, "kilo:key:") || strings.Contains(id, kiloTestSecret) {

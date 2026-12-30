@@ -63,9 +63,6 @@ func (s *Service) guardPresenceChange(ctx context.Context, actor domain.Actor, r
 	return s.checkPresenceChange(ctx, repo, m, newPath, confirmed)
 }
 
-// checkPresenceChange gathers what domain.CheckPresenceChange decides from: the folder
-// the repository declares on the machine, the live sessions still working in it, and
-// the project that already declares the requested folder.
 func (s *Service) checkPresenceChange(ctx context.Context, repo domain.Repository, m domain.Machine, newPath string, confirmed bool) (*domain.Refusal, error) {
 	if confirmed {
 		return nil, nil
@@ -144,8 +141,6 @@ func (s *Service) WriteMeasuredPresence(ctx context.Context, actor domain.Actor,
 	return s.hydrateSingle(ctx, repo, false)
 }
 
-// pushDriftOne resolves and records one drift of a batch; found is false when
-// the drift names no known project of the owner (then it is ignored).
 func (s *Service) pushDriftOne(ctx context.Context, actor domain.Actor, m domain.Machine, forgeMap map[string]string, idx int, item domain.DriftInput, now time.Time, res *PushDriftsResult) error {
 	hasTarget := (item.RepositoryID != nil && *item.RepositoryID > 0) ||
 		strings.TrimSpace(item.DisplayName) != "" || strings.TrimSpace(item.CanonicalKey) != "" || strings.TrimSpace(item.Path) != ""

@@ -13,8 +13,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// windowsTrialMachine: a machine that says "windows" (Binary and the conditions
-// depend on it through Name()).
 type windowsTrialMachine struct {
 	contract.Machine
 	proven bool
@@ -23,7 +21,6 @@ type windowsTrialMachine struct {
 func (m *windowsTrialMachine) Name() string               { return "windows" }
 func (m *windowsTrialMachine) DetachedLaunchProven() bool { return m.proven }
 
-// trialZCode: a ZCode with only detection plugged in.
 func trialZCode(t *testing.T, m contract.Machine, binary string) *ZCode {
 	t.Helper()
 	conf := &config.ToolConfig{Binary: binary}
@@ -38,7 +35,7 @@ func TestConfiguredBinaryWindows(t *testing.T) {
 	cmd := filepath.Join(d, "zcode.cmd")
 	bare := filepath.Join(d, "zcode")
 	for _, p := range []string{exe, cmd, bare} {
-		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil { // no x bit
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,7 +64,6 @@ func TestConfiguredBinaryWindows(t *testing.T) {
 	}
 }
 
-// appCandidates: where the app can be found outside the PATH.
 func TestAppCandidates(t *testing.T) {
 	if had := appCandidates("windows", `C:\Users\l\AppData\Local`); len(had) != 1 ||
 		had[0] != `C:\Users\l\AppData\Local\Programs\ZCode\ZCode.exe` {
@@ -107,7 +103,6 @@ func TestCLILine(t *testing.T) {
 	}
 }
 
-// scriptCLI: the CLI script next to the app binary, nothing for a lone launcher.
 func TestCLIScript(t *testing.T) {
 	d := t.TempDir()
 	app := filepath.Join(d, "ZCode.exe")

@@ -64,7 +64,7 @@ func newProfileTestService(t *testing.T) (*Service, *profileFakeRepo) {
 		others:       map[string]int64{"bob@odea.example": 2},
 	}
 	svc := NewService(passkeyFakeTx{}, Stores{
-		Users: repo, EmailAuth: repo, Sessions: repo, CodeChange: repo, PasskeySecurity: repo,
+		Users: repo, EmailAuth: repo, Sessions: repo, Browsers: repo, PasskeySecurity: repo,
 	}, passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
 	return svc, repo
 }

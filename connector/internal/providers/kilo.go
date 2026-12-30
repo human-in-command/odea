@@ -140,11 +140,11 @@ func (k *Kilo) label() string {
 	return "Kilo Gateway"
 }
 
-func (k *Kilo) tools() []string {
+func (k *Kilo) configuredTools() []string {
 	if k.conf != nil && !k.conf.Disabled && len(k.conf.Tools) > 0 {
 		return append([]string(nil), k.conf.Tools...)
 	}
-	return []string{"opencode"}
+	return nil
 }
 
 // authPaths returns candidate locations of OpenCode's auth.json.
@@ -285,12 +285,13 @@ func (k *Kilo) MachineAccounts() ([]contract.LocalAccount, error) {
 		accConf.QuotaURL = u
 	}
 	return []contract.LocalAccount{{
-		Provider:    kiloProvider,
-		Label:       k.label(),
-		Type:        "subscription",
-		BillingTier: "free",
-		Tools:       k.tools(),
-		Conf:        accConf,
+		Provider:        kiloProvider,
+		Label:           k.label(),
+		Type:            "subscription",
+		BillingTier:     "free",
+		AccessMode:      gatewayAccessMode(token),
+		ConfiguredTools: k.configuredTools(),
+		Conf:            accConf,
 	}}, nil
 }
 

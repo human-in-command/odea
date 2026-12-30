@@ -269,5 +269,9 @@ export const TEXTS: Record<string, string> = {
   'machines.link': 'Rattacher',
   'machines.same_account_as': 'Même compte que :',
   'machines.month': 'mois',
+  'machines.window_credit': 'crédit',
+  'machines.window_credit_day': 'crédit du jour',
+  'machines.window_credit_week': 'crédit de la semaine',
+  'machines.window_credit_month': 'crédit du mois',
   'machines.unreachable': 'injoignable',
 };

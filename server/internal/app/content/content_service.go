@@ -31,6 +31,7 @@ type Stores struct {
 	Documents          contentports.DocumentRepository
 	Attachments        contentports.AttachmentRepository
 	AttachmentArchive  contentports.AttachmentArchiveRepository
+	AttachmentShare    contentports.AttachmentShareRepository
 	Decks              contentports.DeckReadRepository
 	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository
@@ -43,7 +44,6 @@ type Stores struct {
 	BlockPanels        contentports.BlockPanelRepository
 	PanelClaims        contentports.PanelClaimRepository
 	BlockArchives      contentports.BlockArchiveRepository
-	BlockCorrections   contentports.BlockCorrectionRepository
 	ProposalAccepts    contentports.ProposalAcceptRepository
 	BlockEditReads     contentports.BlockEditReadRepository
 	BlockEditWrites    contentports.BlockEditWriteRepository

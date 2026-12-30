@@ -92,7 +92,6 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 			serveDirect(l, s)
 			page := []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S")}}}
 
-			// Dropped off once.
 			c.pages = page
 			l.OneTurn()
 			if len(f.depositedList) != 1 {
@@ -120,7 +119,6 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 			if len(f.depositedList) != 2 || f.msgs[1] == nil || f.msgs[1].ID != "12" {
 				t.Fatalf("read, not acknowledged: writes %v", f.msgs)
 			}
-			// Acknowledged: nothing left kept aside.
 			l.SendAcks()
 			if len(s.acking) != 0 || len(c.acks) == 0 {
 				t.Errorf("after the acknowledgement: acking %v, acks %v", s.acking, c.acks)

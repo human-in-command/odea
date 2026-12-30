@@ -1,7 +1,7 @@
 import { tp } from '../i18n/i18n-pure.ts';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 import { localAccountStatus } from './subscription-models-pure.ts';
-import { canonicalAccountName, filterOrphanAccounts, isExplicitOnlyAccount, isLocalAccount } from './account-quota-pure.ts';
+import { canonicalAccountName, filterOrphanAccounts, isLocalAccount } from './account-quota-pure.ts';
 import { isUnmeasuredConnected, providerHasMeter, subscriptionAvailable } from './subscription-availability-pure.ts';
 export type SubscriptionAccount = import('./account-quota-pure.ts').SubscriptionAccount;
 export type RibbonEntry = import('./account-quota-pure.ts').RibbonEntry;
@@ -286,7 +286,7 @@ export function isManualOnlyProvider(cs: SubscriptionAccount[]|null|undefined, m
       && ids.some((id) => manualOnlyIds.has(id))) {
     return true;
   }
-  return cs.some((c) => c && (c.manual_only === true || isExplicitOnlyAccount(c)));
+  return cs.some((c) => c && c.manual_only === true);
 }
 
 export function isSuspendedProvider(cs: SubscriptionAccount[]|null|undefined): boolean {

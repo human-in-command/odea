@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// WelcomeSessionExtras holds additional session, machine, and liaison metadata
-// needed to build the full welcome sheet without modifying SessionDetail.
 type WelcomeSessionExtras struct {
 	RelaunchOf          *int64
 	RelaunchOfCode      *string
@@ -25,7 +23,6 @@ type WelcomeSessionExtras struct {
 	IsLiaison           bool
 }
 
-// WelcomeLaunchAction represents the spawn/handoff action attached to a session.
 type WelcomeLaunchAction struct {
 	ActionID        int64
 	RequesterHandle string
@@ -35,7 +32,6 @@ type WelcomeLaunchAction struct {
 	Parameters      []byte
 }
 
-// WelcomeOpenThreadRow represents a single open thread row for the welcome sheet.
 type WelcomeOpenThreadRow struct {
 	ID             int64
 	Subject        string
@@ -53,8 +49,6 @@ type WelcomeOpenThreadRow struct {
 	HolderOwnerID  int64
 }
 
-// WelcomeContextRepository loads the session, machine, launch and owner
-// context of a welcome sheet.
 type WelcomeContextRepository interface {
 	GetWelcomeSessionExtras(ctx context.Context, sessionID int64) (WelcomeSessionExtras, error)
 	GetInstallationCapabilities(ctx context.Context, machineID int64, tool string) ([]byte, error)
@@ -64,8 +58,6 @@ type WelcomeContextRepository interface {
 	HasHumanOpenThread(ctx context.Context, agentID, sessionID int64) (bool, error)
 }
 
-// WelcomeInboxRepository loads the invitations, threads and pending inbox
-// items of a welcome sheet.
 type WelcomeInboxRepository interface {
 	ListAcceptedInvitations(ctx context.Context, sessionID int64) ([]domain.WelcomeInvitation, error)
 	ListWelcomeOpenThreads(ctx context.Context, agentID, sessionID int64, limit int, briefExclude map[int64]int64) ([]WelcomeOpenThreadRow, error)

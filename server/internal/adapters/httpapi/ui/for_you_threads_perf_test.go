@@ -65,12 +65,12 @@ type stubForYouViewsRepo struct {
 	calls int
 }
 
-func (s *stubForYouViewsRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (s *stubForYouViewsRepo) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	s.calls++
 	return s.data, nil
 }
 
-func (s *stubForYouViewsRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (s *stubForYouViewsRepo) GetForYouWithoutAlerts(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	s.calls++
 	return s.data, nil
 }

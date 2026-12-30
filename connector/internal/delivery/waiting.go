@@ -19,8 +19,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TurnWaitS: the wait of a message, during a live turn, before the ⏳
-// line.
 const TurnWaitS = 120.0
 
 type pendingLineRequest struct {
@@ -28,15 +26,12 @@ type pendingLineRequest struct {
 	Since      string  `json:"since"`
 }
 
-// deposited: a dropped message, not yet entered (tool that acknowledges at
-// entry).
 type deposited struct {
 	thread  string
 	le      float64
 	message bool // a message of a thread (neither trail entry, nor system line)
 }
 
-// turnWait: the ⏳ lines of a served session.
 type turnWait struct {
 	turn        string           // the turn of the threads already announced
 	turnThreads map[string]bool  // threads announced during this turn
@@ -76,8 +71,6 @@ func ToAnnounce(depositedList map[string]deposited, announced map[string]int64, 
 	return out
 }
 
-// AnnounceWaits: for each session busy with a turn, the ⏳ line of the
-// messages that have been waiting for it for TurnWaitS.
 func (l *Deliverer) AnnounceWaits() {
 	type batch struct {
 		s        *Served
@@ -197,7 +190,6 @@ func (s *Served) enters(id string) int64 {
 	return line
 }
 
-// redeliver: the session's ✅ reaction on its delivered ⏳ lines.
 func (l *Deliverer) redeliver(s *Served, lines []int64) {
 	for _, line := range lines {
 		_, err := l.Call("POST", fmt.Sprintf("/api/v3/connector/sessions/%d/pending/%d/delivered", s.SessionID, line),

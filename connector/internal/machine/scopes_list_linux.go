@@ -13,7 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListScopes: the running scopes of the product on this machine.
 func ListScopes() ([]ScopeFacts, apiv3.ScopesState) {
 	if NoSystemctl() || !IsDir(fmt.Sprintf("/run/user/%d/systemd", os.Getuid())) {
 		return nil, apiv3.ScopesStateNotApplicable

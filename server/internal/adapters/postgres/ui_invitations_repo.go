@@ -310,9 +310,9 @@ func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u
 func (r *UIRepo) insertInvitedUISession(ctx context.Context, userID int64, now time.Time, s uiports.InvitationSessionParams) error {
 	q := r.q(ctx)
 	if _, err := q.Exec(ctx, `
-		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
-		VALUES ($1, $2, FALSE, $3, $4)
-	`, s.TokenHash, userID, now, s.ExpiresAt); err != nil {
+		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at, browser, ip, last_used_on)
+		VALUES ($1, $2, FALSE, $3, $4, $5, $6, $7)
+	`, s.TokenHash, userID, now, s.ExpiresAt, s.Browser, s.ClientIP, domain.UseDay(now)); err != nil {
 		return fmt.Errorf("insert ui session: %w", err)
 	}
 	if _, err := q.Exec(ctx, `

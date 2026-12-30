@@ -93,7 +93,7 @@ type Stores struct {
 	Users           authports.Users
 	Provisioning    authports.UserProvisioning
 	Sessions        authports.Sessions
-	CodeChange      authports.CodeChange
+	Browsers        authports.BrowserSessions
 	EmailAuth       authports.EmailAuth
 	Passkeys        authports.Passkeys
 	PasskeySecurity authports.PasskeySecurity
@@ -269,6 +269,7 @@ func (s *Service) resolveInterfaceActor(ctx context.Context, creds authports.Aut
 			"Contact a platform administrator.",
 		)
 	}
+	s.bestEffortRecordBrowserUse(ctx, uiSess, now)
 	return domain.Actor{
 		Kind:          domain.ActorOperator,
 		UserID:        user.ID,
@@ -557,6 +558,8 @@ func (s *Service) setupInitialAdminInTx(txCtx context.Context, in SetupInput, lo
 		ShortCode: false,
 		CreatedAt: now,
 		ExpiresAt: expiresAt,
+		Browser:   in.UserAgent,
+		IP:        in.RemoteIP,
 	}); err != nil {
 		return SetupResult{}, err
 	}

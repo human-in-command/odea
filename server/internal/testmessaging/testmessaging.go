@@ -33,7 +33,7 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 		Receipts:              repo,
 		MessageDelivery:       repo,
 		Conduct:               repo,
-		GoalReminders:         repo,
+		Reminders:             repo,
 		Decisions:             repo,
 		RequestDetail:         repo,
 		RequestLeave:          repo,

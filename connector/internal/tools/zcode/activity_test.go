@@ -7,7 +7,7 @@ import (
 	"odea/connector/internal/contract"
 )
 
-const t0 = int64(1791824300000) // ms
+const t0 = int64(1791824300000)
 
 func TestActivityOf(t *testing.T) {
 	now := time.UnixMilli(t0 + 60_000)
@@ -49,7 +49,6 @@ func TestActivityOf(t *testing.T) {
 	}
 }
 
-// A turn without writes for too long is no longer asserted.
 func TestActivityOfFrozenTurn(t *testing.T) {
 	d := Last{WithMessage: true, Role: "assistant", Created: t0, Modified: t0, TurnStart: t0}
 	if _, _, known := ActivityOf(d, time.UnixMilli(t0).Add(turnFrozenAfter-time.Second)); !known {

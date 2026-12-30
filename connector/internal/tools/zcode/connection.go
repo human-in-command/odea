@@ -45,7 +45,6 @@ var zaiRefusal struct {
 	pattern     string
 }
 
-// errTokenRefused: Z.ai refuses the OAuth token (the proof of an outage).
 var errTokenRefused = errors.New("OAuth token refused by Z.ai")
 
 type refusalError struct{ msg string }
@@ -72,11 +71,8 @@ func clearZaiRefusal() {
 	zaiRefusal.mu.Unlock()
 }
 
-// vaultSource: how we learned it.
 const vaultSource = "ZCode vault (~/.zcode/v2/credentials.json) and Z.ai token exchange"
 
-// vaultState: the login state according to the vault `chemin` and the last noted
-// refusal. Pure apart from reading the vault.
 func vaultState(path string) contract.ConnectionState {
 	e := contract.ConnectionState{State: contract.Unknown, Source: vaultSource, Pending: -1}
 	names, err := zcodevault.Names(path)
@@ -139,10 +135,8 @@ var (
 	loginTimeout     = 6 * time.Minute  // the CLI gives up by itself at 5 min
 )
 
-// loginHosts: the accepted hosts of the link (Odea checks them too, HOTES).
 var loginHosts = []string{"z.ai"}
 
-// loginCommand: the command run (replaceable by tests).
 var loginCommand = func(z *ZCode) []string {
 	b := z.Binary()
 	if b == "" {
@@ -151,11 +145,10 @@ var loginCommand = func(z *ZCode) []string {
 	return append(cliLine(b, scriptCLI(b), z.machine.Name()), "login", "--no-browser", "--json")
 }
 
-// Reconnect: contract.Reconnection.
 func (z *ZCode) Reconnect() (contract.Login, error) {
 	env := os.Environ()
 	if scriptCLI(z.Binary()) != "" {
-		env = append(env, "ELECTRON_RUN_AS_NODE=1") // the embedded app, in Node mode
+		env = append(env, "ELECTRON_RUN_AS_NODE=1")
 	}
 	// The same provider configuration files as the engine: without them the CLI
 	// looks for its built-in config next to its script, does not find it in some

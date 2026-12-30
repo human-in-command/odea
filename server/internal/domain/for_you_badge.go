@@ -17,6 +17,7 @@ type ForYouBadgeCounts struct {
 	GatewayProposals       int
 	LaunchConsents         int
 	UnapprovedRepositories int
+	SessionEnds            int
 }
 
 func ForYouBadge(counts ForYouBadgeCounts) int {
@@ -38,7 +39,8 @@ func ForYouBadge(counts ForYouBadgeCounts) int {
 		counts.PendingAgentInvites +
 		counts.GatewayProposals +
 		counts.LaunchConsents +
-		counts.UnapprovedRepositories
+		counts.UnapprovedRepositories +
+		counts.SessionEnds
 	if total < 0 {
 		return 0
 	}
