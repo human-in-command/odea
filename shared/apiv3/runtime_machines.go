@@ -230,6 +230,8 @@ type MachineInstallation struct {
 	LaunchConsent *LaunchConsent `json:"launch_consent,omitempty"`
 	// ConsentRequest follows the owner's consent while it is still awaited.
 	ConsentRequest *LaunchConsentRequest `json:"consent_request,omitempty"`
+	DecidedBy      *string               `json:"decided_by,omitempty"`
+	DecidedAt      *string               `json:"decided_at,omitempty"`
 }
 
 // MachineRepository describes one repository entry on a machine in GET /api/v3/machines.

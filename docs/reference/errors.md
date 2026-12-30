@@ -354,3 +354,14 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `account_ended` | `CodeAccountEnded` |
+
+## Decision delegations (#3148)
+
+| Wire code | Go constant |
+|---|---|
+| `delegation_required` | `CodeDelegationRequired` |
+| `delegation_expired` | `CodeDelegationExpired` |
+| `delegation_withdrawn` | `CodeDelegationWithdrawn` |
+| `tool_not_detected` | `CodeToolNotDetected` |
+| `tool_account_required` | `CodeToolAccountRequired` |
+| `tool_not_free` | `CodeToolNotFree` |

@@ -60,6 +60,7 @@ var agentNews = []AgentNews{
 	{39, "odea leave with open requests assigned to your session is now refused (409 pending_requests) unless you pass --confirm (newer connector), which closes them without answer and notifies their authors."},
 	{40, "odea write <thread> --reply-to <request_id> now closes an agent request in one step (no separate odea status done needed), and write responses remind you of any remaining open requests."},
 	{41, "odea recall now copies the open requests waiting for you, whole (one too long is named, with its odea show-request <id>); odea message <id> reads one message in full (newer connector)."},
+	{42, "odea accept-tool <tool> [--machine <machine>] accepts a detected free or local tool when the owner granted your agent an active accept_free_tool delegation for that machine (newer connector)."},
 }
 
 func AgentNewsCatalog() []AgentNews {

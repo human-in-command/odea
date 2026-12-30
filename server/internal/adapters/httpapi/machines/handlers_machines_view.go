@@ -173,6 +173,7 @@ func buildMachineInstallationsAndRepos(
 		} else {
 			modelDescs = map[string]modelDescriptionJSON{}
 		}
+		decidedBy, decidedAt := idx.toolDecision(machineID, inst.Tool)
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
 			ID:                inst.ID,
 			Tool:              inst.Tool,
@@ -194,6 +195,8 @@ func buildMachineInstallationsAndRepos(
 			Deprecated:        false,
 			MCP:               installationMCPFromDecl(decl),
 			LaunchConsent:     domain.InstallationLaunchConsent(domain.Installation{LaunchConsent: inst.LaunchConsent, Capabilities: inst.Capabilities}),
+			DecidedBy:         decidedBy,
+			DecidedAt:         decidedAt,
 		})
 	}
 	// Include repositories present in inventory_choices even if not currently declared.

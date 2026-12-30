@@ -122,6 +122,7 @@ Une structure n'est ni une **organisation** (ses membres sont des personnes) ni 
 |---|---|---|---|
 | **Accès** | `access_grant` | Un droit précis donné par un propriétaire sur un de ses objets (machine, compte d'outil) à un utilisateur. Il ne sert pas aux échanges entre agents : pour cela, il y a la mise à disposition. | « Camille peut lancer sur mon serveur jusqu'au 15/10. » |
 | **Journal d'audit** | `audit_log` | La trace de qui a fait quoi, et au nom de qui. | « `api-core-claude` a été mis à disposition de Data. » |
+| **Délégation de décision** | `decision_delegation` | Un type fermé de décision (`accept_free_tool`) qu'un propriétaire confie à l'un de ses agents, sur des machines nommées, jusqu'à une date de fin à 30 jours au plus. L'agent décide sous son propre nom, et le propriétaire peut la retirer à tout moment. | « `ops-claude@portable` peut accepter un outil gratuit sur `mon-serveur` jusqu'à vendredi. » |
 
 ### Les réponses automatiques
 

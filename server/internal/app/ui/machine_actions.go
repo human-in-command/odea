@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	uiports "odea/server/internal/ports/ui"
 	"odea/shared/apiv3"
 )
 
@@ -320,5 +321,89 @@ func (s *Service) DismissMachineProject(ctx context.Context, actor domain.Actor,
 		Machine: m.Name,
 		Key:     key,
 		Ignored: ignored,
+	}, nil
+}
+
+func (s *Service) AcceptDelegatedFreeTool(
+	ctx context.Context,
+	actor domain.Actor,
+	input AcceptDelegatedFreeToolInput,
+) (AcceptDelegatedFreeToolResult, error) {
+	if ref := domain.ValidateDelegatedToolActor(actor, false); ref != nil {
+		return AcceptDelegatedFreeToolResult{}, ref
+	}
+	isLiaison, err := s.stores.DecisionDelegationLookup.IsLiaisonSession(ctx, actor.SessionID)
+	if err != nil {
+		return AcceptDelegatedFreeToolResult{}, fmt.Errorf("check liaison session %d: %w", actor.SessionID, err)
+	}
+	if ref := domain.ValidateDelegatedToolActor(actor, isLiaison); ref != nil {
+		return AcceptDelegatedFreeToolResult{}, ref
+	}
+	toolName := strings.TrimSpace(input.Tool)
+	if toolName == "" || len(toolName) > 40 {
+		return AcceptDelegatedFreeToolResult{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Tool name must be between 1 and 40 characters.",
+			"Provide the detected tool name from odea machines.",
+			apiv3.FieldProblem{Name: "tool", Problem: "must be between 1 and 40 characters"},
+		)
+	}
+	machineName := strings.TrimSpace(input.Machine)
+	if machineName == "" {
+		machineName = strings.TrimSpace(actor.MachineName)
+	}
+	if machineName == "" || len(machineName) > 63 {
+		return AcceptDelegatedFreeToolResult{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			"Machine name must be between 1 and 63 characters.",
+			"Provide an active machine name from odea machines.",
+			apiv3.FieldProblem{Name: "machine", Problem: "must be between 1 and 63 characters"},
+		)
+	}
+	now := s.clock.Now().UTC()
+	decidedBy := domain.FormatDelegatedDecider(actor)
+	written, err := s.stores.DecisionDelegations.AcceptDelegatedFreeToolTx(
+		ctx,
+		uiports.DelegatedFreeToolTxParams{
+			OwnerUserID: actor.UserID,
+			AgentID:     actor.AgentID,
+			SessionID:   actor.SessionID,
+			MachineName: machineName,
+			Tool:        toolName,
+			DecidedBy:   decidedBy,
+			Now:         now,
+		},
+		func(state uiports.DelegatedFreeToolContext) (domain.DecisionDelegation, error) {
+			delegation, ref := domain.CheckDelegatedFreeToolAcceptance(domain.DelegatedToolAcceptanceInput{
+				Actor:              actor,
+				IsLiaison:          isLiaison,
+				MachineID:          state.MachineID,
+				MachineName:        state.MachineName,
+				MachineOwnerUserID: state.MachineOwnerUserID,
+				MachineRetired:     state.MachineRetired,
+				Tool:               toolName,
+				ToolInstalled:      state.ToolInstalled,
+				ToolState:          state.ToolState,
+				Accounts:           state.Accounts,
+				Delegations:        state.Delegations,
+				Now:                now,
+			})
+			if ref != nil {
+				return domain.DecisionDelegation{}, ref
+			}
+			return delegation, nil
+		},
+	)
+	if err != nil {
+		return AcceptDelegatedFreeToolResult{}, err
+	}
+	return AcceptDelegatedFreeToolResult{
+		MachineID:    written.MachineID,
+		Machine:      written.MachineName,
+		Tool:         written.Tool,
+		State:        domain.ChoiceState(apiv3.ChoiceStateConfirmed),
+		DecidedBy:    written.DecidedBy,
+		DecidedAt:    written.DecidedAt.UTC(),
+		DelegationID: written.DelegationID,
 	}, nil
 }

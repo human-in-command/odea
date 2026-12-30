@@ -309,3 +309,23 @@ type markBody struct {
 	Kind string   `json:"kind" api:"type=any"`
 	Note *string  `json:"note" api:"nonnull,type=any"`
 }
+
+type createDecisionDelegationBody struct {
+	_          struct{} `api:"name=CreateDecisionDelegationIn"`
+	Agent      string   `json:"agent" api:"required,max=130,min=1"`
+	Kind       string   `json:"kind" api:"required,enum=accept_free_tool"`
+	MachineIDs []int64  `json:"machine_ids" api:"required,min=1"`
+	ExpiresAt  string   `json:"expires_at" api:"required,max=40,min=1"`
+}
+
+type updateDecisionDelegationBody struct {
+	_          struct{} `api:"name=UpdateDecisionDelegationIn"`
+	MachineIDs *[]int64 `json:"machine_ids"`
+	ExpiresAt  *string  `json:"expires_at" api:"max=40"`
+}
+
+type acceptFreeToolBody struct {
+	_       struct{} `api:"name=AcceptFreeToolIn"`
+	Machine string   `json:"machine,omitempty" api:"null,max=63"`
+	Tool    string   `json:"tool" api:"required,max=40,min=1"`
+}

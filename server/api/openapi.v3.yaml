@@ -2616,6 +2616,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/machines/tools/accept:
+    post:
+      operationId: post_machines_tools_accept
+      summary: "Accept a free detected tool under a decision delegation"
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptFreeToolIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3AcceptFreeToolResponse'
   /api/v3/me:
     get:
       operationId: get_me
@@ -8842,6 +8864,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/decision-delegations:
+    get:
+      operationId: get_ui_decision_delegations
+      summary: "List decision delegations (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiDecisionDelegationsListJSON'
+    post:
+      operationId: post_ui_decision_delegations
+      summary: "Grant a decision delegation to an agent (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDecisionDelegationIn'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiDecisionDelegationItemJSON'
+  /api/v3/ui/decision-delegations/{delegation_id}:
+    patch:
+      operationId: patch_ui_decision_delegations_delegation_id
+      summary: "Change the machines or end date of a decision delegation (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDecisionDelegationIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiDecisionDelegationItemJSON'
+    delete:
+      operationId: delete_ui_decision_delegations_delegation_id
+      summary: "Withdraw a decision delegation (UI)"
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiDecisionDelegationWithdrawnJSON'
   /api/v3/ui/decks/{deck_id}/thread:
     get:
       operationId: get_ui_decks_deck_id_thread
@@ -22424,6 +22516,73 @@ components:
       required:
         - body
       title: ThreadStepBody
+    AcceptFreeToolIn:
+      properties:
+        machine:
+          anyOf:
+            - type: string
+              maxLength: 63
+            - type: 'null'
+          title: Machine
+        tool:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Tool
+      additionalProperties: false
+      type: object
+      required:
+        - tool
+      title: AcceptFreeToolIn
+    CreateDecisionDelegationIn:
+      properties:
+        agent:
+          type: string
+          maxLength: 130
+          minLength: 1
+          title: Agent
+        kind:
+          type: string
+          enum:
+            - accept_free_tool
+          title: Kind
+        machine_ids:
+          items:
+            type: integer
+          type: array
+          minItems: 1
+          title: Machine Ids
+        expires_at:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Expires At
+      additionalProperties: false
+      type: object
+      required:
+        - agent
+        - kind
+        - machine_ids
+        - expires_at
+      title: CreateDecisionDelegationIn
+    UpdateDecisionDelegationIn:
+      properties:
+        machine_ids:
+          anyOf:
+            - items:
+                type: integer
+              type: array
+            - type: 'null'
+          title: Machine Ids
+        expires_at:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Expires At
+      additionalProperties: false
+      type: object
+      title: UpdateDecisionDelegationIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -22520,6 +22679,35 @@ components:
           type:
             - string
             - 'null'
+    Apiv3AcceptFreeToolResponse:
+      type: object
+      required:
+        - decided_at
+        - decided_by
+        - delegation_id
+        - machine
+        - machine_id
+        - state
+        - tool
+      properties:
+        decided_at:
+          type: string
+        decided_by:
+          type: string
+        delegation_id:
+          type: integer
+        machine:
+          type: string
+        machine_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - confirmed
+            - excluded
+            - removed
+        tool:
+          type: string
     Apiv3Action:
       type: object
       required:
@@ -27839,6 +28027,10 @@ components:
           $ref: '#/components/schemas/Apiv3LaunchConsentRequest'
         credential_missing:
           type: boolean
+        decided_at:
+          type: string
+        decided_by:
+          type: string
         declaration:
           type:
             - object
@@ -47185,6 +47377,98 @@ components:
             - requested
         type:
           type: string
+    UiDecisionDelegationAgentJSON:
+      type: object
+      required:
+        - handle
+        - id
+        - machine
+        - name
+      properties:
+        handle:
+          type: string
+        id:
+          type: integer
+        machine:
+          type: string
+        name:
+          type: string
+    UiDecisionDelegationItemJSON:
+      type: object
+      required:
+        - agent
+        - expires_at
+        - granted_at
+        - id
+        - kind
+        - machines
+        - status
+        - updated_at
+        - withdrawn_at
+      properties:
+        agent:
+          $ref: '#/components/schemas/UiDecisionDelegationAgentJSON'
+        expires_at:
+          type: string
+        granted_at:
+          type: string
+        id:
+          type: integer
+        kind:
+          type: string
+          enum:
+            - accept_free_tool
+        machines:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiDecisionDelegationMachineJSON'
+        status:
+          type: string
+          enum:
+            - active
+            - expired
+            - withdrawn
+        updated_at:
+          type:
+            - string
+            - 'null'
+        withdrawn_at:
+          type:
+            - string
+            - 'null'
+    UiDecisionDelegationMachineJSON:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    UiDecisionDelegationWithdrawnJSON:
+      type: object
+      required:
+        - delegation_id
+        - withdrawn_at
+      properties:
+        delegation_id:
+          type: integer
+        withdrawn_at:
+          type: string
+    UiDecisionDelegationsListJSON:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiDecisionDelegationItemJSON'
     UiDeckInboxItemJSON:
       description: DeckInboxItemJSON is one row of GET /api/v3/ui/documents and For You document lists.
       type: object

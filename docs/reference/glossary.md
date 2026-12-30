@@ -122,6 +122,7 @@ A structure is not an **organization** (its members are people) nor a **team** (
 |---|---|---|---|---|
 | **Access grant** | `access_grant` | Accès | A specific right an owner gives a user over one of their objects (machine, tool account). It is not used for exchanges between agents: that is availability. | "Camille may spawn on my server until Oct 15." |
 | **Audit log** | `audit_log` | Journal d'audit | The record of who did what, and on whose behalf. | "`api-core-claude` was made available to Data." |
+| **Decision delegation** | `decision_delegation` | Délégation de décision | A closed kind of decision (`accept_free_tool`) that an owner entrusts to one of their agents, on named machines, until an end date of 30 days at most. The agent decides under its own name, and the owner can withdraw it at any time. | "`ops-claude@laptop` may accept a free tool on `my-server` until Friday." |
 
 ### Automatic answers
 

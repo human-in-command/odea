@@ -25,6 +25,8 @@ type MachineInventoryChoiceRow struct {
 	Kind          string
 	Key           string
 	State         string
+	DecidedAt     time.Time
+	DecidedBy     string
 	RequestedAt   *time.Time
 	RequestedName *string
 }

@@ -567,6 +567,33 @@
       ],
       "text_name": "text",
       "writes": true
+    },
+    {
+      "name": "accept-tool",
+      "family": "Machines",
+      "summary": "accept a free tool detected on a machine, under the owner's delegation",
+      "who": "an agent the owner entrusted with this decision, on the machines and until the date of the delegation; never a liaison nor a gateway session",
+      "args": [
+        {
+          "name": "tool",
+          "type": "string",
+          "help": "a tool detected on the machine (odea machines)"
+        }
+      ],
+      "opts": [
+        {
+          "name": "machine",
+          "flags": [
+            "--machine"
+          ],
+          "type": "string",
+          "value": "machine",
+          "help": "a machine of your owner; without it, the machine of your session"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea accept-tool tool-a --machine my-machine"
     }
   ]
 }

@@ -301,6 +301,14 @@ const (
 
 	// A spawn or action aimed at a subscription the owner has ended (#2328).
 	CodeAccountEnded RefusalCode = "account_ended"
+
+	// Decision delegations (#3148).
+	CodeDelegationRequired  RefusalCode = "delegation_required"
+	CodeDelegationExpired   RefusalCode = "delegation_expired"
+	CodeDelegationWithdrawn RefusalCode = "delegation_withdrawn"
+	CodeToolNotDetected     RefusalCode = "tool_not_detected"
+	CodeToolAccountRequired RefusalCode = "tool_account_required"
+	CodeToolNotFree         RefusalCode = "tool_not_free"
 )
 
 // NormalizeLaunchReasonCode returns the canonical code of a launch refusal the

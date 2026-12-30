@@ -33,6 +33,7 @@ func TestSubagentReadOperations(t *testing.T) {
 		{"odea bloc --legende lire modifier 88 412 --version 3", true},
 		{"odea bloc archiver 88 412 --version 3", true},
 		{"odea bloc remarque 88 412 <<'FIN'\nflou\nFIN", true},
+		{"odea accept-tool tool-b --machine box", true},
 		{"odea bloc lire", true}, // unreadable: fail closed, like a write
 		{"odea fil 88", false},
 		{"odea message 335624", false},

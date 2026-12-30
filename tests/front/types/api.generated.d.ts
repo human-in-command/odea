@@ -37,6 +37,17 @@ export interface ApiHealthResponseJSON {
   not_covered: string[] | null;
 }
 
+/** Go: odea/shared/apiv3.AcceptFreeToolResponse */
+export interface Apiv3AcceptFreeToolResponse {
+  machine_id: number;
+  machine: string;
+  tool: string;
+  state: Apiv3ChoiceState;
+  decided_by: string;
+  decided_at: string;
+  delegation_id: number;
+}
+
 /** Go: odea/shared/apiv3.Action */
 export interface Apiv3Action {
   id: number;
@@ -864,6 +875,12 @@ export interface Apiv3DecisionCreatedResponse {
   text: string;
   thread_id: number;
 }
+
+/** Go: odea/shared/apiv3.DecisionDelegationKind */
+export type Apiv3DecisionDelegationKind = 'accept_free_tool';
+
+/** Go: odea/shared/apiv3.DecisionDelegationStatus */
+export type Apiv3DecisionDelegationStatus = 'active' | 'expired' | 'withdrawn';
 
 /** Go: odea/shared/apiv3.DecisionHumanSpeaker */
 export interface Apiv3DecisionHumanSpeaker {
@@ -2075,6 +2092,8 @@ export interface Apiv3MachineInstallation {
   mcp?: Apiv3InstallationMCP;
   launch_consent?: Apiv3LaunchConsent;
   consent_request?: Apiv3LaunchConsentRequest;
+  decided_by?: string;
+  decided_at?: string;
 }
 
 /** Go: odea/shared/apiv3.MachineInventory */
@@ -9200,6 +9219,44 @@ export interface UiCompactRequestJSON {
   result: string | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.decisionDelegationAgentJSON */
+export interface UiDecisionDelegationAgentJSON {
+  id: number;
+  name: string;
+  machine: string;
+  handle: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.decisionDelegationItemJSON */
+export interface UiDecisionDelegationItemJSON {
+  id: number;
+  kind: Apiv3DecisionDelegationKind;
+  status: Apiv3DecisionDelegationStatus;
+  agent: UiDecisionDelegationAgentJSON;
+  machines: UiDecisionDelegationMachineJSON[] | null;
+  expires_at: string;
+  granted_at: string;
+  updated_at: string | null;
+  withdrawn_at: string | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.decisionDelegationMachineJSON */
+export interface UiDecisionDelegationMachineJSON {
+  id: number;
+  name: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.decisionDelegationWithdrawnJSON */
+export interface UiDecisionDelegationWithdrawnJSON {
+  delegation_id: number;
+  withdrawn_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.decisionDelegationsListJSON */
+export interface UiDecisionDelegationsListJSON {
+  items: UiDecisionDelegationItemJSON[] | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.DeckInboxItemJSON */
 export interface UiDeckInboxItemJSON {
   id: number;
@@ -11529,6 +11586,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
+  'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
   'DELETE /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRemovedJSON;
   'DELETE /api/v3/ui/projects/{repo_id}/mandate': Apiv3ProjectView;
@@ -11626,6 +11684,7 @@ export interface Routes {
   'GET /api/v3/ui/availabilities/{availability_id}/activity': UiAvailabilityActivityJSON;
   'GET /api/v3/ui/candidates': SessionCandidatesResponse;
   'GET /api/v3/ui/catalog': Apiv3ModelCatalogResponse;
+  'GET /api/v3/ui/decision-delegations': UiDecisionDelegationsListJSON;
   'GET /api/v3/ui/decks/{deck_id}/thread': UiDeckThreadResponse;
   'GET /api/v3/ui/documents': UiDeckInboxPageJSON;
   'GET /api/v3/ui/documents/{document_id}': UiDocumentDetailResponse;
@@ -11711,6 +11770,7 @@ export interface Routes {
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
+  'PATCH /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationItemJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
@@ -11755,6 +11815,7 @@ export interface Routes {
   'POST /api/v3/gateway/ask': ContentGatewayAskResponseJSON;
   'POST /api/v3/gateway/documents': ContentGatewayDocumentDepositedJSON;
   'POST /api/v3/gateway/messages': ContentGatewayMessagePostedJSON;
+  'POST /api/v3/machines/tools/accept': Apiv3AcceptFreeToolResponse;
   'POST /api/v3/projects': Apiv3ProjectView;
   'POST /api/v3/projects/drifts': PushDriftsPayload;
   'POST /api/v3/projects/propose': Apiv3ProposeRepositoryResponse;
@@ -11845,6 +11906,7 @@ export interface Routes {
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
   'POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen': AuthPasskeyAlertSeenJSON;
   'POST /api/v3/ui/availabilities': UiAvailabilityWithLaunchJSON;
+  'POST /api/v3/ui/decision-delegations': UiDecisionDelegationItemJSON;
   'POST /api/v3/ui/documents/file': UiFileDocumentsResponseJSON;
   'POST /api/v3/ui/documents/new': UiTakeOutDocumentsResponseJSON;
   'POST /api/v3/ui/documents/unfile': UiTakeOutDocumentsResponseJSON;

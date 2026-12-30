@@ -21,14 +21,35 @@ type repoOverviewChoiceMeta struct {
 	requestedName    string
 }
 
+type toolChoiceDecisionMeta struct {
+	decidedBy string
+	decidedAt time.Time
+}
+
 type machinesOverviewIndexes struct {
 	machineIDByName           map[string]int64
 	choicesByMachine          map[int64]map[string]map[string]string
+	toolDecisionByMachine     map[int64]map[string]toolChoiceDecisionMeta
 	repoMetaByMachine         map[int64]map[string]repoOverviewChoiceMeta
 	ignoredByMachine          map[int64]map[string]bool
 	accountIDsByMachine       map[string][]int64
 	detectedAccountsByMachine map[string]int
 	accountCaps               map[int64][]byte
+}
+
+func (idx *machinesOverviewIndexes) toolDecision(machineID int64, tool string) (*string, *string) {
+	if byTool := idx.toolDecisionByMachine[machineID]; byTool != nil {
+		if meta, ok := byTool[httpx.ChoiceIndexKey("tool", tool)]; ok && strings.TrimSpace(meta.decidedBy) != "" {
+			decidedBy := meta.decidedBy
+			var decidedAt *string
+			if !meta.decidedAt.IsZero() {
+				formatted := meta.decidedAt.UTC().Format(time.RFC3339Nano)
+				decidedAt = &formatted
+			}
+			return &decidedBy, decidedAt
+		}
+	}
+	return nil, nil
 }
 
 func (idx *machinesOverviewIndexes) chosenState(machineID int64, kind, key string) string {
@@ -126,6 +147,7 @@ func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *mac
 	idx := &machinesOverviewIndexes{
 		machineIDByName:           make(map[string]int64, len(snap.Machines)),
 		choicesByMachine:          make(map[int64]map[string]map[string]string),
+		toolDecisionByMachine:     make(map[int64]map[string]toolChoiceDecisionMeta),
 		repoMetaByMachine:         make(map[int64]map[string]repoOverviewChoiceMeta),
 		ignoredByMachine:          make(map[int64]map[string]bool),
 		accountIDsByMachine:       make(map[string][]int64),
@@ -148,6 +170,15 @@ func buildOverviewMachineIndexes(snap machinesapp.MachinesOverviewSnapshot) *mac
 		// Windows folder are one row, the latest decision wins (ORDER BY).
 		ck := httpx.ChoiceIndexKey(nk, c.Key)
 		idx.choicesByMachine[c.MachineID][nk][ck] = ns
+		if nk == "tool" && strings.TrimSpace(c.DecidedBy) != "" {
+			if idx.toolDecisionByMachine[c.MachineID] == nil {
+				idx.toolDecisionByMachine[c.MachineID] = make(map[string]toolChoiceDecisionMeta)
+			}
+			idx.toolDecisionByMachine[c.MachineID][ck] = toolChoiceDecisionMeta{
+				decidedBy: c.DecidedBy,
+				decidedAt: c.DecidedAt,
+			}
+		}
 		if nk == "repository" {
 			if idx.repoMetaByMachine[c.MachineID] == nil {
 				idx.repoMetaByMachine[c.MachineID] = make(map[string]repoOverviewChoiceMeta)

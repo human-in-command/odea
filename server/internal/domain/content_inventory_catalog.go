@@ -130,6 +130,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("connector_incidents", "session_code", "session short code in connector incident telemetry"),
 	clearText("connector_incidents", "severity", "closed incident severity enum"),
 	clearText("connector_incidents", "tool", "coding tool identifier in incident telemetry"),
+	clearText("decision_delegations", "kind", "closed decision delegation kind enum"),
 	clearText("decisions", "content_key_id", "active encryption key identifier for encrypted decision content"),
 	clearText("decisions", "kind", "closed decision kind enum"),
 	contentText("decisions", "text"),

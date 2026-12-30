@@ -579,7 +579,7 @@ func TestHelpWho(t *testing.T) {
 	g := testGrammar(t)
 	with := map[string]bool{}
 	for _, n := range []string{"inviter", "retirer", "fermer", "rouvrir", "renommer", "acces", "passerelle",
-		"decider", "mandat", "lancer", "terminer", "livrer", "relais", "usage", "search"} {
+		"decider", "mandat", "lancer", "terminer", "livrer", "relais", "usage", "search", "accept-tool"} {
 		with[g.Resolve(n)] = true
 	}
 	for i := range g.Commands {
@@ -686,5 +686,22 @@ func TestMessageCommandParseAndReadOnly(t *testing.T) {
 	}
 	if _, err := gram.Parse([]string{"message"}); err == nil {
 		t.Fatal("expected missing id to fail")
+	}
+}
+
+func TestAcceptToolIsAWritingGesture(t *testing.T) {
+	words := testGrammar(t)
+	request, err := words.Parse([]string{"accept-tool", "tool-a", "--machine", "box"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if request.Command != "accept-tool" || request.Args.String("tool") != "tool-a" || request.Args.String("machine") != "box" {
+		t.Fatalf("unexpected request: %+v", request)
+	}
+	if !words.Writing("accept-tool", []string{"odea", "accept-tool", "tool-a"}) {
+		t.Error("accept-tool must count as a write")
+	}
+	if _, err := words.Parse([]string{"accept-tool"}); err == nil {
+		t.Error("accept-tool without a tool is accepted")
 	}
 }
