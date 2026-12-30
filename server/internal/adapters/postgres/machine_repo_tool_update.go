@@ -14,7 +14,6 @@ import (
 
 var _ machinesports.ToolUpdates = (*MachineRepo)(nil)
 
-// GetToolUpdateTarget reads an installation of an active machine of this owner.
 func (r *MachineRepo) GetToolUpdateTarget(ctx context.Context, machineID, ownerUserID int64, tool string) (machinesports.ToolUpdateTarget, error) {
 	var (
 		target         machinesports.ToolUpdateTarget
@@ -58,7 +57,6 @@ func (r *MachineRepo) GetToolUpdateTarget(ctx context.Context, machineID, ownerU
 	return target, nil
 }
 
-// FindOpenToolUpdate returns the update in progress on an installation.
 func (r *MachineRepo) FindOpenToolUpdate(ctx context.Context, installationID int64) (int64, string, error) {
 	var (
 		actionID int64
@@ -78,9 +76,6 @@ func (r *MachineRepo) FindOpenToolUpdate(ctx context.Context, installationID int
 	return actionID, state, nil
 }
 
-// CreateToolUpdateAction writes the owner's request. The type is written here and
-// nowhere else (domain.CheckGenericActionType); actions_one_open_tool_update
-// keeps one in progress per installation.
 func (r *MachineRepo) CreateToolUpdateAction(ctx context.Context, installationID int64, requesterHandle string, parameters []byte, now time.Time) (int64, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	sealed, err := r.crypto.sealActionInsert(ctx, querier, &installationID, nil, nil, parameters, nil)
