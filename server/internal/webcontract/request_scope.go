@@ -88,12 +88,11 @@ var repositoryRequests = requestScope{
 	},
 	// Documented, read by no handler. Only gets shorter.
 	unread: map[string]string{
-		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept":    "emptyBody",
-		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw":  "emptyBody",
-		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen":        "emptyBody",
-		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve":       "emptyBody",
-		"POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept": "emptyBody",
-		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen":     "emptyBody",
-		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":    "emptyBody",
+		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept":   "emptyBody",
+		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw": "emptyBody",
+		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen":       "emptyBody",
+		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve":      "emptyBody",
+		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen":    "emptyBody",
+		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
 }
