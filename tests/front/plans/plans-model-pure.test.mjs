@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
-import { afterEach, test } from 'node:test';
+import { afterEach, beforeEach, test } from 'node:test';
 
-import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+import { chooseLanguage } from '../../../web/js/i18n/i18n.ts';
 import {
   buildProviderModel, providerLevels, providerSeries, scopeForecasts, windowAccount,
 } from '../../../web/js/plans/plans-model-pure.ts';
 
-setAppLanguage('en');
 const nowMs = Date.parse('2026-12-08T12:00:00Z');
 const ago = (minutes) => new Date(nowMs - minutes * 60000).toISOString();
 const ctx = {
@@ -20,7 +19,8 @@ const extra = { ...week, scope: 'extra', utilization: 99, level: 'blocked' };
 const groups = [{ scope: 'extra', quotas: [extra] }, { scope: 'main', quotas: [short, week] }];
 const account = { id: 1, provider: 'example', primary_scope: 'main', quotas: [extra, week, short] };
 
-afterEach(() => setAppLanguage('fr'));
+beforeEach(() => chooseLanguage('en'));
+afterEach(() => chooseLanguage('fr'));
 
 test('windowAccount prefers newer readings, then higher usage, within the requested scope', () => {
   const older = { ...week, measured_at: ago(5), utilization: 100 };
