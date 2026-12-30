@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
-import { accountArbitrationMode, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
+import { accountArbitrationMode, canonicalAccountName, isExplicitOnlyAccount, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.ts';
 import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.ts';
 import {
@@ -150,7 +150,7 @@ export function resolveNextLaunchAccount<T extends SubscriptionAccount>(accounts
     return list.find((c) => c && c.id === launch.account_id) || null;
   }
   if (!launch.provider) return null;
-  return list.find((c) => c && c.provider === launch.provider) || null;
+  return list.find((c) => c && c.provider === launch.provider && !isExplicitOnlyAccount(c)) || null;
 }
 
 export function groupSubscriptionSections(accounts: SubscriptionAccount[]|null): {local: SubscriptionAccount[], free: SubscriptionAccount[], paid: SubscriptionAccount[], inactive: SubscriptionAccount[]} {

@@ -2,7 +2,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { modelName } from './levels-panel-pure.ts';
 import { COGNITIVE_TIERS } from '../participants/model-selection-pure.ts';
 import { TOOLS, subscriptionToolPair, toolDisplayName } from '../core/tools.ts';
-import { canonicalAccountName, isLocalAccount } from './account-quota-pure.ts';
+import { canonicalAccountName, isExplicitOnlyAccount, isLocalAccount } from './account-quota-pure.ts';
 import { isMultiQuota, levelSlotOf, quotaKeysOf, quotaName } from './subscription-quotas-pure.ts';
 
 export type LevelSlotLike = import('./subscription-quotas-pure.ts').LevelSlotLike;
@@ -326,7 +326,7 @@ function slotCell(col: {id?: number|null, provider?: string, cardId: string}, sl
 export function levelMatrix(accounts: SubscriptionAccount[]|null|undefined, models: PanelModel[]|null|undefined, choices: LevelChoice[]|null|undefined = [], slots: LevelSlotLike[]|null|undefined = null) {
   const all: SubscriptionAccount[] = Array.isArray(accounts) ? accounts.filter(Boolean) : [];
   if (!all.length) return { columns: [], rows: [] };
-  const columns = all.flatMap((c) => {
+  const columns = all.filter((c) => !isExplicitOnlyAccount(c)).flatMap((c) => {
     const label = subscriptionShortName(c, all);
     const tool = c.preferred_tool || '';
     const suspended = c.suspended === true;
