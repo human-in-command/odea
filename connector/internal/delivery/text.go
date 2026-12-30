@@ -222,7 +222,7 @@ func answerFooter(thread, access string, powershell bool) string {
 	case access == "commande":
 		how = "odea write " + thread + " <<'EOF' … EOF"
 	}
-	return "Say in the thread what you do with it: " + how + " — then end your turn with \"Done.\""
+	return "Say in the thread what you do with it: " + how
 }
 
 // Format follows `formater`: the text dropped into the session for a
@@ -296,14 +296,13 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 			"not answer in the thread and end your turn with \"Done.\""
 	case access == "commande" && powershell:
 		response = "\nAnswer in the thread, without a pipe (PowerShell): the text in a UTF-8 file, then odea write " +
-			m.Thread + " --text-file <path> — one line is enough, before any work; end your turn with \"Done.\""
+			m.Thread + " --text-file <path>"
 	case access == "commande":
-		response = "\nAnswer in the thread: odea write " + m.Thread + " <<'EOF' … EOF " +
-			"— one line is enough, before any work; end your turn with \"Done.\""
+		response = "\nAnswer in the thread: odea write " + m.Thread + " <<'EOF' … EOF"
 	default:
 		response = "\nAnswer in the thread: POST /api/v3/threads/" + m.Thread + "/messages " +
 			`{"content": "…"} (X-Odea-Token headers of the token file + ` +
-			"X-Odea-Session) — one line is enough, before any work; end your turn with \"Done.\""
+			"X-Odea-Session)"
 	}
 	if response != "" && !m.System && notice == nil {
 		if isGuest(m) {

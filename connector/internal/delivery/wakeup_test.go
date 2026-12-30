@@ -45,7 +45,7 @@ func TestClaudeCarriesFooter(t *testing.T) {
 		t.Fatalf("déposés : %q", f.depositedList)
 	}
 	agent := "[Odea \"lot 4\" (thread 482) · msg 26] emma\nc\nAnswer in the thread: odea write 482 " +
-		"<<'EOF' … EOF — one line is enough, before any work; end your turn with \"Done.\""
+		"<<'EOF' … EOF"
 	if f.depositedList[0] != agent {
 		t.Errorf("message d'agent :\n%q\nattendu :\n%q", f.depositedList[0], agent)
 	}

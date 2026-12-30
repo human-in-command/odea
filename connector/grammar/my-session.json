@@ -6,7 +6,7 @@
       "family": "My session",
       "summary": "my session: number, code, how it is recognized, my context share, my spawned sessions still alive",
       "text_name": "text",
-      "example": "odea whoami → \"session no. 61 \"ralab\" (claude-code) — recognized by ancestry (claude-code process 1000)\" then \"context: 43 % (430 k / 1 M)\", the age of the value when it is more than a few minutes old (\"measured 12 min ago\"); without a measure: \"context: no measure (the tool does not give it)\" — the figure to cite in every sign of life and before a handoff"
+      "example": "odea whoami → \"session no. 61 \"ralab\" (claude-code) — recognized by ancestry (claude-code process 1000)\" then \"context: 43 % (430 k / 1 M)\", the age of the value when it is more than a few minutes old (\"measured 12 min ago\"); without a measure: \"context: no measure (the tool does not give it)\" — the figure to cite before a handoff"
     },
     {
       "name": "role",
