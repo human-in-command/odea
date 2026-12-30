@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// TestB2Messaging verifies slice B2: open thread, invite participant, post and
-// read messages, request with status transitions (in_progress -> done),
-// reactions (add/remove), wakeups (create/list/delete), and thread close/reopen.
 func TestB2Messaging(t *testing.T) {
 	c := newContractClient(t)
 
@@ -17,7 +14,6 @@ func TestB2Messaging(t *testing.T) {
 	bob := c.declareSession(t, "codex", uniqueName("b2-bob"), "agora", "reviewer")
 	charlie := c.declareSession(t, "claude-code", uniqueName("b2-charlie"), "agora", "observer")
 
-	// 1. Open thread (at least 2 participants required)
 	rOpen := c.do(t, http.MethodPost, "/api/v3/threads",
 		c.authSession(alice.IDStr),
 		withJSON(t, map[string]any{
@@ -29,7 +25,6 @@ func TestB2Messaging(t *testing.T) {
 	rOpen.RequireStatus(t, http.StatusCreated)
 	threadID := mustInt64(t, rOpen.JSONMap(t), "id")
 
-	// 2. Invite charlie into the thread
 	rInvite := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", threadID),
 		c.authSession(alice.IDStr),
 		withJSON(t, map[string]any{
@@ -41,7 +36,6 @@ func TestB2Messaging(t *testing.T) {
 		t.Fatalf("POST participants: status = %d, want 200 or 201; body = %s", rInvite.Status, string(rInvite.Body))
 	}
 
-	// 3. Write a plain message as alice
 	rMsg := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 		c.authSession(alice.IDStr),
 		withJSON(t, map[string]any{
@@ -52,7 +46,6 @@ func TestB2Messaging(t *testing.T) {
 	rMsg.RequireStatus(t, http.StatusCreated)
 	msgID := mustInt64(t, mustMap(t, rMsg.JSONMap(t), "message"), "id")
 
-	// 4. Read messages as bob (also satisfies read-before-write guard)
 	rRead := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 		c.authSession(bob.IDStr),
 	)
@@ -70,7 +63,6 @@ func TestB2Messaging(t *testing.T) {
 		t.Fatalf("message %d not found in GET /api/v3/threads/%d/messages", msgID, threadID)
 	}
 
-	// 5. Post a request from alice to bob, then update status in_progress -> done
 	rReqMsg := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 		c.authSession(alice.IDStr),
 		withJSON(t, map[string]any{
@@ -83,7 +75,6 @@ func TestB2Messaging(t *testing.T) {
 	rReqMsg.RequireStatus(t, http.StatusCreated)
 	reqMsgID := mustInt64(t, mustMap(t, rReqMsg.JSONMap(t), "message"), "id")
 
-	// Bob reads so bob has seen the request
 	c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 		c.authSession(bob.IDStr),
 	).RequireStatus(t, http.StatusOK)
@@ -105,7 +96,6 @@ func TestB2Messaging(t *testing.T) {
 	)
 	rDone.RequireStatus(t, http.StatusOK)
 
-	// 6. Reactions: add and delete
 	emoji := url.PathEscape("👍")
 	rReactAdd := c.do(t, http.MethodPut,
 		fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions/%s", threadID, msgID, emoji),
@@ -120,7 +110,6 @@ func TestB2Messaging(t *testing.T) {
 	)
 	rReactDel.RequireStatus(t, http.StatusOK)
 
-	// 7. Wakeups: create, list, delete
 	rWakeCreate := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/wakeups", threadID),
 		c.authSession(alice.IDStr),
 		withJSON(t, map[string]any{
@@ -193,8 +182,6 @@ func TestB2Messaging(t *testing.T) {
 		t.Fatalf("stale_version response missing current list: %v", staleDetails)
 	}
 
-	// 8. Close and reopen thread
-	// Alice reads latest messages before closing
 	c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 		c.authSession(alice.IDStr),
 	).RequireStatus(t, http.StatusOK)

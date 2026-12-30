@@ -85,7 +85,6 @@ func TestParseVersion(t *testing.T) {
 func TestCompare(t *testing.T) {
 	t.Parallel()
 
-	// Official SemVer 2.0.0 precedence ordering.
 	ordered := []string{
 		"1.0.0-alpha",
 		"1.0.0-alpha.1",

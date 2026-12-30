@@ -14,7 +14,6 @@ import re
 import socket
 import sys
 
-# The fixed test values of run-e2e-recette.sh and of the scenario.
 KNOWN = (
     "recette-admin-pass-2026",
     "odea_recette_pass",
@@ -29,17 +28,13 @@ SECRET_KEY = (
 )
 
 RULES = (
-    # Authentication headers and cookies, up to the end of the value.
     (re.compile(r"(?i)\b(authorization|set-cookie|cookie|x-odea-token|x-odea-session-secret|x-odea-gateway)"
                 r"(\"?\s*[:=]\s*\"?\[?)[^\"\]\r\n]+"), r"\1\2[redacted]"),
     (re.compile(r"__Host-odea_interface=[^;\s\"]+"), "__Host-odea_interface=[redacted]"),
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]+"), "Bearer [redacted]"),
-    # JSON fields and key=value pairs that carry a secret.
     (re.compile(r"(?i)(\\?\"(?:" + SECRET_KEY + r")\\?\"\s*:\s*\\?\")[^\"\\]+"), r"\1[redacted]"),
     (re.compile(r"(?i)\b(token|secret|password|code)=[^&\s\"]+"), r"\1=[redacted]"),
-    # Guest codes and tokens.
     (re.compile(r"\bag[pt]-[A-Za-z0-9_-]+"), "[redacted]"),
-    # A password inside a URL.
     (re.compile(r"([a-z][a-z0-9+.-]*://[^/\s:@\"]+:)[^/\s@\"]+@"), r"\1[redacted]@"),
     # Any long random string: both cases and two digits, or hexadecimal. The
     # names of Go tests look alike and are kept.

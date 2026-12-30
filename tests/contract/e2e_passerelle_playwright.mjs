@@ -1,9 +1,5 @@
-// Playwright E2E verification for the guest gateway page (/guest).
-// Activates a one-time #agp-... gateway code, then drives what the guest's permission mode
-// allows: read_write reads, replies, deposits a document; read_only only reads; write_only
-// writes and deposits without reading, and survives a reload; read_ask reads and asks a
-// question. A refused call makes the page fail the run (#1741). Prints the acquired guest
-// token as JSON on stdout.
+// Drives the guest page (/guest) as each permission mode allows: a refused call fails the run (#1741).
+// Prints the guest token as JSON on stdout for the follow-up API assertions.
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -58,11 +54,9 @@ try {
   const targetURL = `${baseURL.replace(/\/$/, '')}/guest#${gatewayCode}`;
   await page.goto(targetURL, { waitUntil: 'domcontentloaded', timeout: 20000 });
 
-  // Wait for the activation card and click Enter.
   await page.waitForSelector('#guest-entry:not([hidden])', { timeout: 15000 });
   await page.click('#guest-enter');
 
-  // Wait for the thread section; the writing area appears only where the rights allow it.
   await page.waitForSelector('#guest-thread:not([hidden])', { timeout: 15000 });
 
   const waitSeed = () => page.waitForFunction(
@@ -89,7 +83,6 @@ try {
   };
 
   if (mode === 'read_write') {
-    // Verify the seed message posted before gateway creation is visible.
     await waitSeed();
     await page.waitForSelector('#guest-compose:not([hidden])', { timeout: 15000 });
     await sendReply(guestReplyText);
@@ -116,11 +109,9 @@ try {
     if (await page.isVisible('#guest-open-deposit')) throw new Error('read_only shows the document button');
     await page.waitForSelector('#guest-notice:not([hidden])', { timeout: 15000 });
   } else if (mode === 'write_only') {
-    // The thread cannot be read with this access: no messages list, the writing area only.
     await page.waitForSelector('#guest-notice:not([hidden])', { timeout: 15000 });
     if (await page.isVisible('#guest-messages')) throw new Error('write_only shows the messages');
     await sendReply(guestReplyText);
-    // A reload: the page reads the rights again and draws the same access.
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
     await page.waitForSelector('#guest-notice:not([hidden])', { timeout: 15000 });
     await sendReply(`${guestReplyText} (after reload)`);
@@ -135,7 +126,6 @@ try {
     await page.waitForSelector('#guest-question', { state: 'hidden', timeout: 15000 });
   }
 
-  // Extract the acquired guest token from browser storage for follow-up API assertions.
   const guestToken = await page.evaluate(() => {
     for (const store of [window.localStorage, window.sessionStorage]) {
       for (let i = 0; i < store.length; i++) {

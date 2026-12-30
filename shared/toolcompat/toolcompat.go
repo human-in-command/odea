@@ -1,5 +1,3 @@
-// Package toolcompat provides a dependency-free SemVer parser and compatibility
-// range evaluator for external CLI tools and adapters managed by Odea.
 package toolcompat
 
 import (
@@ -9,12 +7,8 @@ import (
 	"strings"
 )
 
-// ErrInvalidVersion indicates that a version string does not conform to
-// Semantic Versioning 2.0.0 (with an optional leading "v").
 var ErrInvalidVersion = errors.New("invalid semver version")
 
-// Status classifies how an observed tool version compares to a declared tested
-// compatibility range.
 type Status string
 
 const (
@@ -24,7 +18,6 @@ const (
 	StatusUnknown   Status = "unknown"
 )
 
-// Version represents a parsed Semantic Versioning 2.0.0 version.
 type Version struct {
 	Major      int
 	Minor      int
@@ -33,15 +26,11 @@ type Version struct {
 	Build      string
 }
 
-// VersionRange declares an inclusive range [Min, Max] of tested tool versions.
-// Either Min or Max may be empty to represent a half-open range, but at least
-// one bound must be set for Evaluate to classify a version.
 type VersionRange struct {
 	Min string
 	Max string
 }
 
-// ParseVersion parses a SemVer 2.0.0 string with an optional leading "v" prefix.
 func ParseVersion(raw string) (Version, error) {
 	s := strings.TrimSpace(raw)
 	if s == "" {
@@ -97,7 +86,6 @@ func ParseVersion(raw string) (Version, error) {
 	}, nil
 }
 
-// String formats the version in canonical SemVer form without a leading "v".
 func (v Version) String() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d.%d.%d", v.Major, v.Minor, v.Patch)
@@ -112,8 +100,6 @@ func (v Version) String() string {
 	return b.String()
 }
 
-// Compare compares two semantic versions according to SemVer 2.0.0 precedence.
-// Build metadata is ignored. It returns -1 if a < b, 0 if a == b, and +1 if a > b.
 func Compare(a, b Version) int {
 	if c := cmpInt(a.Major, b.Major); c != 0 {
 		return c
@@ -127,9 +113,6 @@ func Compare(a, b Version) int {
 	return comparePreRelease(a.PreRelease, b.PreRelease)
 }
 
-// Evaluate checks an observed version string against a declared VersionRange.
-// It returns StatusUnknown if the version or range bounds cannot be parsed, if
-// the range has neither Min nor Max set, or if Min > Max.
 func Evaluate(version string, r VersionRange) Status {
 	v, err := ParseVersion(version)
 	if err != nil {

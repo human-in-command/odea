@@ -10,20 +10,14 @@ import (
 	"testing"
 )
 
-// Minimal valid 1x1 transparent PNG.
 const samplePNGBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
-// TestB3ContentAndAccess verifies slice B3: markdown documents (deposit + new
-// version), binary attachments (upload + download), review decks (create, list
-// blocks, verdict, remark), and code-based guest gateway (isolated thread read,
-// refusal outside thread).
 func TestB3ContentAndAccess(t *testing.T) {
 	c := newContractClient(t)
 
 	alice := c.declareSession(t, "gemini", uniqueName("b3-alice"), "agora", "author")
 	bob := c.declareSession(t, "codex", uniqueName("b3-bob"), "agora", "reviewer")
 
-	// Open primary thread A (with human operator participating via UI later) and an unrelated thread B.
 	rThreadA := c.do(t, http.MethodPost, "/api/v3/threads",
 		c.authSession(alice.IDStr),
 		withJSON(t, map[string]any{
@@ -59,7 +53,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("deposited document version = %d, want 1", v)
 		}
 
-		// Read v1
 		rGet1 := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/documents/%d", threadAID, docID),
 			c.authSession(bob.IDStr),
 		)
@@ -68,7 +61,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("GET document v1 missing expected content: %s", string(rGet1.Body))
 		}
 
-		// Deposit v2
 		rVer := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents/%d/version", threadAID, docID),
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{
@@ -84,7 +76,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("updated document version = %d, want 2", v)
 		}
 
-		// Read v2
 		rGet2 := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/documents/%d", threadAID, docID),
 			c.authSession(bob.IDStr),
 		)
@@ -109,7 +100,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 		attObj := mustMap(t, rUp.JSONMap(t), "attachment")
 		attID := mustInt64(t, attObj, "id")
 
-		// List attachments
 		rList := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments", threadAID),
 			c.authSession(bob.IDStr),
 		)
@@ -127,7 +117,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("attachment %d not found in GET /api/v3/threads/%d/attachments", attID, threadAID)
 		}
 
-		// Download attachment and verify byte-for-byte integrity
 		rDown := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/attachments/%d", threadAID, attID),
 			c.authSession(bob.IDStr),
 		)
@@ -138,7 +127,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 	})
 
 	t.Run("ReviewDeckBlocksVerdictAndRemark", func(t *testing.T) {
-		// Create deck
 		rDeck := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadAID),
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{
@@ -157,7 +145,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			}
 		}
 
-		// Add markdown text block
 		rBlock := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/blocks", threadAID, deckID),
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{
@@ -174,7 +161,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 		blockID := mustInt64(t, blockObj, "id")
 		blockVer := mustInt64(t, blockObj, "version")
 
-		// List blocks via GET deck
 		rGetDeck := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", threadAID, deckID),
 			c.authSession(bob.IDStr),
 		)
@@ -192,14 +178,12 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("block %d not found in GET /api/v3/threads/%d/decks/%d", blockID, threadAID, deckID)
 		}
 
-		// Agent cannot set block verdict: 403 error envelope
 		rAgentVerdict := c.do(t, http.MethodPost,
 			fmt.Sprintf("/api/v3/threads/%d/blocks/%d/status", threadAID, blockID),
 			c.authSession(bob.IDStr),
 		)
 		rAgentVerdict.RequireErrorEnvelope(t, http.StatusForbidden, "")
 
-		// Operator joins the thread (or already has UI access) and sets verdict
 		rOpJoin := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/join", threadAID),
 			c.authOperator(t),
 		)
@@ -217,7 +201,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 		)
 		rVerdict.RequireStatus(t, http.StatusOK)
 
-		// Agent adds a remark on the block
 		rRemark := c.do(t, http.MethodPost,
 			fmt.Sprintf("/api/v3/threads/%d/blocks/%d/remarks", threadAID, blockID),
 			c.authSession(bob.IDStr),
@@ -229,7 +212,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 	})
 
 	t.Run("GuestGatewayIsolatedReadAndRefusalOutsideThread", func(t *testing.T) {
-		// Ensure the operator participates in thread A before creating a gateway
 		rOpJoin := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/join", threadAID),
 			c.authOperator(t),
 		)
@@ -237,7 +219,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("operator join thread A: status = %d; body = %s", rOpJoin.Status, string(rOpJoin.Body))
 		}
 
-		// Operator creates a guest gateway on thread A
 		rGW := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadAID),
 			c.authOperator(t),
 			withJSON(t, map[string]any{
@@ -250,7 +231,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 		gwMap := rGW.JSONMap(t)
 		code := mustString(t, gwMap, "code")
 
-		// Guest activates the short code to obtain X-Odea-Gateway token
 		rAct := c.do(t, http.MethodPost, "/api/v3/gateway/activate",
 			authNone(),
 			withJSON(t, map[string]any{
@@ -260,7 +240,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 		rAct.RequireStatus(t, http.StatusOK)
 		gwToken := mustString(t, rAct.JSONMap(t), "token")
 
-		// Guest reads thread A via /api/v3/gateway/thread
 		rGWThread := c.do(t, http.MethodGet, "/api/v3/gateway/thread", authGateway(gwToken))
 		rGWThread.RequireStatus(t, http.StatusOK)
 		gwThreadMap := rGWThread.JSONMap(t)
@@ -268,7 +247,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 			t.Fatalf("gateway thread id = %d, want %d", gotID, threadAID)
 		}
 
-		// Guest posts a message into thread A
 		rGWMsg := c.do(t, http.MethodPost, "/api/v3/gateway/messages",
 			authGateway(gwToken),
 			withJSON(t, map[string]any{
@@ -277,7 +255,6 @@ func TestB3ContentAndAccess(t *testing.T) {
 		)
 		rGWMsg.RequireStatus(t, http.StatusCreated)
 
-		// Gateway token MUST be refused outside gateway routes (e.g. thread B or thread list)
 		rOutThread := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadBID), authGateway(gwToken))
 		rOutThread.RequireErrorEnvelope(t, http.StatusUnauthorized, "")
 

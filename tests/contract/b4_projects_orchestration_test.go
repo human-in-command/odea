@@ -8,12 +8,6 @@ import (
 	"testing"
 )
 
-// TestB4ProjectsAndOrchestration verifies slice B4: project directory (create,
-// describe sheet, who-handles, dispute, reversible merge/unmerge, measured
-// presence, collector drifts & summary, confidentiality_notice in external
-// thread, zero sheets on /threads/{id}/sheets for guest, draft service +
-// publish refusal for agent, mandate refusal for agent), and the max launch
-// level pre-flight (409 human_approval_required) for agents without approval.
 func TestB4ProjectsAndOrchestration(t *testing.T) {
 	c := newContractClient(t)
 
@@ -39,10 +33,8 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		p1Map := rCreate1.JSONMap(t)
 		project1ID = mustInt64(t, p1Map, "id")
 
-		// Declare a session working in project 1 so it is authorized to update its sheet
 		p1Agent := c.declareSession(t, "gemini", uniqueName("b4-p1-owner"), p1Name, "maintainer")
 
-		// Describe project 1 sheet
 		rSheet := c.do(t, http.MethodPut, fmt.Sprintf("/api/v3/projects/%d/sheet", project1ID),
 			c.authSession(p1Agent.IDStr),
 			withJSON(t, map[string]any{
@@ -56,7 +48,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		)
 		rSheet.RequireStatus(t, http.StatusOK)
 
-		// who-handles lookup
 		rWho := c.do(t, http.MethodGet,
 			"/api/v3/projects/who-handles?topic="+url.QueryEscape("invoicing"),
 			c.authSession(alice.IDStr),
@@ -66,7 +57,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 			t.Fatalf("GET /api/v3/projects/who-handles did not return project %q: %s", p1Name, string(rWho.Body))
 		}
 
-		// Dispute project sheet
 		rDispute := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/projects/%d/dispute", project1ID),
 			c.authSession(bob.IDStr),
 			withJSON(t, map[string]any{
@@ -77,7 +67,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 			t.Fatalf("POST dispute: status = %d, want 200 or 201; body = %s", rDispute.Status, string(rDispute.Body))
 		}
 
-		// Create second project, merge (same), then reversibly unmerge
 		p2Name := uniqueName("billing-dup")
 		rCreate2 := c.do(t, http.MethodPost, "/api/v3/projects",
 			c.authSession(alice.IDStr),
@@ -152,7 +141,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 	})
 
 	t.Run("ConfidentialityNoticeAndGuestZeroSheets", func(t *testing.T) {
-		// Create a dedicated session participating in a thread with a guest gateway (external thread)
 		extAgent := c.declareSession(t, "gemini", uniqueName("b4-ext"), "agora", "liaison-helper")
 		rExtThread := c.do(t, http.MethodPost, "/api/v3/threads",
 			c.authSession(extAgent.IDStr),
@@ -164,7 +152,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		rExtThread.RequireStatus(t, http.StatusCreated)
 		extThreadID := mustInt64(t, rExtThread.JSONMap(t), "id")
 
-		// Operator joins thread then opens a guest gateway on that thread
 		rOpJoin := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/join", extThreadID),
 			c.authOperator(t),
 		)
@@ -190,7 +177,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		rAct.RequireStatus(t, http.StatusOK)
 		gwToken := mustString(t, rAct.JSONMap(t), "token")
 
-		// extAgent queries /api/v3/projects -> must include confidentiality_notice
 		rProjects := c.do(t, http.MethodGet, "/api/v3/projects", c.authSession(extAgent.IDStr))
 		rProjects.RequireStatus(t, http.StatusOK)
 		projMap := rProjects.JSONMap(t)
@@ -199,7 +185,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 			t.Fatalf("GET /api/v3/projects in external thread: expected non-empty confidentiality_notice, got %v", projMap)
 		}
 
-		// Guest querying /api/v3/threads/{id}/sheets MUST receive 0 sheets
 		rGuestSheets := c.do(t, http.MethodGet,
 			fmt.Sprintf("/api/v3/threads/%d/sheets", extThreadID),
 			authGateway(gwToken),
@@ -218,7 +203,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 			t.Fatalf("project1ID not initialized")
 		}
 
-		// Agent creates a draft service
 		rSvc := c.do(t, http.MethodPost, "/api/v3/services",
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{
@@ -238,7 +222,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		}
 		svcID := mustInt64(t, svcObj, "id")
 
-		// Agent MUST be refused when attempting to withdraw the service
 		rPubRefuse := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/services/%d/publish", svcID),
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{
@@ -247,7 +230,6 @@ func TestB4ProjectsAndOrchestration(t *testing.T) {
 		)
 		rPubRefuse.RequireErrorEnvelope(t, http.StatusForbidden, "")
 
-		// Agent MUST be refused when attempting to set a project mandate
 		rMandateRefuse := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/projects/%d/mandate", project1ID),
 			c.authSession(alice.IDStr),
 			withJSON(t, map[string]any{

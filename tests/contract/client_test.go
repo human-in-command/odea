@@ -195,8 +195,6 @@ func (r *contractResponse) JSONMap(t *testing.T) map[string]any {
 	return out
 }
 
-// RequireErrorEnvelope verifies the canonical Odea error envelope:
-// top-level {"error": "<code>", "why": "...", "what_to_do": "..."} with no "detail" wrapper.
 func (r *contractResponse) RequireErrorEnvelope(t *testing.T, wantStatus int, wantError string) map[string]any {
 	t.Helper()
 	r.RequireStatus(t, wantStatus)

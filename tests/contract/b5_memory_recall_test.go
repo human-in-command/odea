@@ -8,8 +8,6 @@ import (
 	"unicode/utf8"
 )
 
-// TestB5MemoryRecall verifies the recall of a thread: under the size cap, no
-// system line, no read receipt moved, refused outside the thread.
 func TestB5MemoryRecall(t *testing.T) {
 	c := newContractClient(t)
 	alice := c.declareSession(t, "gemini", uniqueName("b5-alice"), "agora", "author")

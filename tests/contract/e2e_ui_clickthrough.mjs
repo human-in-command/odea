@@ -1,9 +1,4 @@
-// Playwright E2E click-through verification for the Odea web UI.
-// Exercises real user DOM gestures across the lock screen, For You question
-// cards, Threads (new thread, composer send, pin, PNG attachment rendering),
-// Projects (cards + detail sheet), all secondary navigation tabs, and logout /
-// re-login, while enforcing zero console errors, zero page errors, and zero
-// unexpected HTTP >= 400 responses.
+
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -53,7 +48,6 @@ try {
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      // Ignore browser's generic 401 network log during unauthenticated boot probes.
       if (!authenticated && text.includes('status of 401')) {
         return;
       }
@@ -84,7 +78,6 @@ try {
 
   const root = baseURL.replace(/\/$/, '');
 
-  // 1. Lock screen: single-account login with code only.
   logStep('lock-screen', 'navigating to /ui');
   await page.goto(`${root}/ui`, { waitUntil: 'domcontentloaded', timeout: 20000 });
   await page.waitForSelector('#lock:not([hidden])', { timeout: 15000 });
@@ -99,7 +92,6 @@ try {
   await page.waitForSelector('#lock', { state: 'hidden', timeout: 10000 });
   logStep('lock-screen', 'unlocked cleanly');
 
-  // 2. For You (/ui): verify seeded question card, select an option, send, verify it disappears.
   logStep('for-you', 'waiting for seeded question card');
   await page.waitForSelector('#view-pourtoi .pt-card.above', { timeout: 15000 });
   const cardText = await page.textContent('#view-pourtoi .pt-card.above');
@@ -120,18 +112,15 @@ try {
   );
   logStep('for-you', 'answered question and verified card disappeared');
 
-  // 3. Threads (/threads): create new thread, send message via composer, pin it, inspect PNG image thread.
   logStep('threads', 'opening Threads tab');
   await page.click('nav.nav button.tab[data-view="threads"]');
   await page.waitForSelector('#view-threads.on, #view-threads:not([hidden])', { timeout: 10000 });
   await page.waitForSelector('#view-threads .nf-button', { timeout: 10000 });
 
-  // 3a. Create new thread via "+ New thread" button.
   await page.click('#view-threads .nf-button');
   await page.waitForSelector('.fp-fen', { timeout: 10000 });
   const createdSubject = 'Clickthrough Created Thread';
   await page.fill('.fp-fen .fp-subject-in', createdSubject);
-  // Wait for Create button to be enabled and click it.
   await page.waitForFunction(() => {
     const btn = document.querySelector('.fp-fen .fp-footer .btn.primary');
     return btn && !btn.disabled;
@@ -149,7 +138,6 @@ try {
   );
   logStep('threads-create', 'created new thread and composer appeared');
 
-  // 3b. Post a message via composer and verify it appears at the bottom.
   const sentMsg = 'Hello from automated UI clickthrough';
   const composerInput = page.locator('#thread-main .composer .cmp-text');
   await composerInput.click();
@@ -165,7 +153,6 @@ try {
   );
   logStep('threads-send', 'message posted and visible');
 
-  // 3c. Pin the newly created thread via its pushpin menu.
   await page.waitForSelector('#thread-list .thread-item.sel', { timeout: 10000 });
   await page.hover('#thread-list .thread-item.sel');
   await page.locator('#thread-list .thread-item.sel .tpin').click({ force: true });
@@ -175,7 +162,6 @@ try {
   await page.waitForSelector('#thread-list .thread-item.sel .tpin.on', { timeout: 10000 });
   logStep('threads-pin', 'thread pinned');
 
-  // 3d. Open the seeded thread with the uploaded PNG image and verify the <img> loads.
   logStep('threads-image', `opening thread ${seed.image_thread_id} with PNG attachment`);
   const imgThreadItem = page.locator(`#thread-list .thread-item[data-id="${seed.image_thread_id}"]`);
   await imgThreadItem.waitFor({ state: 'visible', timeout: 15000 });
@@ -189,7 +175,6 @@ try {
     { timeout: 15000 },
   );
 
-  // Click the attachment line button to open the image viewer and verify the <img> loads.
   const attBtn = page.locator('#thread-main .pl-b').first();
   await attBtn.waitFor({ state: 'visible', timeout: 15000 });
   await attBtn.click();
@@ -206,7 +191,6 @@ try {
   );
   const imgInfo = await imgResult.jsonValue();
   await page.keyboard.press('Escape');
-  // Also verify direct <img> load via short-lived ?token= URL.
   const tokenImgInfo = await page.evaluate(async ({ tid, attId }) => {
     const res = await fetch(`/api/v3/ui/threads/${tid}/attachments/${attId}/token`, {
       credentials: 'same-origin',
@@ -227,7 +211,6 @@ try {
   }
   logStep('threads-image', `PNG rendered in DOM (${imgInfo.width}x${imgInfo.height}) and verified via ?token= (${tokenImgInfo.width}x${tokenImgInfo.height})`);
 
-  // 4. Projects (/projects): verify 2 project cards, click one to open detail sheet.
   logStep('projects', 'opening Projects tab');
   await page.click('nav.nav button.tab[data-view="depots"]');
   await page.waitForFunction(() => {
@@ -238,7 +221,6 @@ try {
   await page.waitForSelector('#view-depots .rp-detail', { timeout: 15000 });
   logStep('projects', 'verified 2 project cards and opened detail sheet');
 
-  // 5. Navigate to all remaining tabs and wait for render.
   const secondaryTabs = [
     { view: 'documents', section: '#view-documents', label: 'Documents' },
     { view: 'reseau', section: '#view-reseau', label: 'Network' },
@@ -265,12 +247,10 @@ try {
       tab.section,
       { timeout: 15000 },
     );
-    // Give async fetches for the tab a moment to settle and expose any HTTP/console errors.
     await page.waitForTimeout(800);
   }
   logStep('tabs', 'all secondary tabs rendered cleanly');
 
-  // 6. Logout -> verify lock screen -> reconnect.
   logStep('logout', 'locking interface via header menu');
   await page.click('#menu-btn');
   await page.waitForSelector('#menu-pop:not([hidden])', { timeout: 10000 });

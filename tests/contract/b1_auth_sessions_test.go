@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// TestB1AuthAndSessions verifies slice B1: health probe, auth/route refusals
-// (401/403/404), session declaration, welcome sheet, session listings,
-// capabilities catalog, and machine directory.
 func TestB1AuthAndSessions(t *testing.T) {
 	c := newContractClient(t)
 
@@ -23,25 +20,20 @@ func TestB1AuthAndSessions(t *testing.T) {
 	})
 
 	t.Run("Refusals401_403_404", func(t *testing.T) {
-		// 401 without token
 		rNoToken := c.do(t, http.MethodGet, "/api/v3/threads", authNone())
 		rNoToken.RequireErrorEnvelope(t, http.StatusUnauthorized, "")
 
-		// 401 with unknown token
 		rBadToken := c.do(t, http.MethodGet, "/api/v3/threads",
 			withHeader("X-Odea-Token", "agora2-invalid-contract-token-000000"),
 		)
 		rBadToken.RequireErrorEnvelope(t, http.StatusUnauthorized, "")
 
-		// 403 when a regular machine token calls an operator-only admin endpoint
 		rForbidden := c.do(t, http.MethodGet, "/api/v3/admin/machines", c.authMachine())
 		rForbidden.RequireErrorEnvelope(t, http.StatusForbidden, "")
 
-		// 404 on unknown route
 		rUnknownRoute := c.do(t, http.MethodGet, "/api/v3/nonexistent-contract-route", c.authMachine())
 		rUnknownRoute.RequireErrorEnvelope(t, http.StatusNotFound, "")
 
-		// 404 on unknown resource
 		sess := c.declareSession(t, "gemini", uniqueName("b1-refusal"), "agora", "contract-tester")
 		rUnknownThread := c.do(t, http.MethodGet, "/api/v3/threads/9999999", c.authSession(sess.IDStr))
 		rUnknownThread.RequireErrorEnvelope(t, http.StatusNotFound, "")
@@ -57,7 +49,6 @@ func TestB1AuthAndSessions(t *testing.T) {
 			t.Fatalf("expected non-empty short_code for declared session %d", sess.ID)
 		}
 
-		// Welcome sheet
 		rWelcome := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/welcome", sess.ID),
 			c.authSession(sess.IDStr),
 		)
@@ -66,7 +57,6 @@ func TestB1AuthAndSessions(t *testing.T) {
 			t.Fatalf("GET /api/v3/sessions/%d/welcome: empty welcome payload", sess.ID)
 		}
 
-		// Connector session list (machine token)
 		rConnSessions := c.do(t, http.MethodGet, "/api/v3/connector/sessions", c.authMachine())
 		rConnSessions.RequireStatus(t, http.StatusOK)
 		connMap := rConnSessions.JSONMap(t)
@@ -83,7 +73,6 @@ func TestB1AuthAndSessions(t *testing.T) {
 			t.Fatalf("declared session %d not found in GET /api/v3/connector/sessions", sess.ID)
 		}
 
-		// Operator UI session list
 		rUISessions := c.do(t, http.MethodGet, "/api/v3/ui/sessions", c.authOperator(t))
 		rUISessions.RequireStatus(t, http.StatusOK)
 		uiMap := rUISessions.JSONMap(t)
@@ -110,7 +99,6 @@ func TestB1AuthAndSessions(t *testing.T) {
 			t.Fatalf("declared session %d not found in GET /api/v3/ui/sessions; body = %s", sess.ID, string(rUISessions.Body))
 		}
 
-		// Capabilities
 		rCap := c.do(t, http.MethodGet, "/api/v3/capabilities", c.authMachine())
 		rCap.RequireStatus(t, http.StatusOK)
 		capMap := rCap.JSONMap(t)
@@ -118,7 +106,6 @@ func TestB1AuthAndSessions(t *testing.T) {
 			t.Fatalf("GET /api/v3/capabilities: expected non-empty JSON object")
 		}
 
-		// Machines list
 		rMachines := c.do(t, http.MethodGet, "/api/v3/machines", c.authSession(sess.IDStr))
 		rMachines.RequireStatus(t, http.StatusOK)
 		mMap := rMachines.JSONMap(t)

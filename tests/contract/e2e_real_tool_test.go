@@ -38,9 +38,6 @@ type e2eSession struct {
 	code string
 }
 
-// realToolLifecycle plays the life of a session run by a tool: the real
-// connector launches the fake `vibe`, which is then woken, asks a question,
-// hands off and is ended.
 func realToolLifecycle(t *testing.T, c *contractClient) {
 	connBin := strings.TrimSpace(os.Getenv("ODEA_E2E_CONNECTOR_BIN"))
 	fakeTool := strings.TrimSpace(os.Getenv("ODEA_E2E_FAKE_VIBE"))
@@ -86,7 +83,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		t.Fatalf("write the key of the fake tool: %v", err)
 	}
 
-	// Enrol the machine.
 	machine := uniqueName("e2e-tool")
 	enrolled := c.do(t, http.MethodPost, "/api/v3/enroll", authNone(),
 		withJSON(t, map[string]any{"machine": machine, "account": c.adminLogin}))
@@ -134,7 +130,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		"ODEA_NO_DOCKER=1",
 		"ODEA_NO_STARTUP=1",
 		"ODEA_BROWSER=none",
-		// Nothing leaves the runner: loopback is never proxied, the rest dies.
 		"HTTPS_PROXY=http://127.0.0.1:9",
 		"HTTP_PROXY=http://127.0.0.1:9",
 	}
@@ -147,7 +142,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		_ = daemon.Process.Kill()
 		_ = daemon.Wait()
 		_ = logFile.Close()
-		// The turns of the fake tool are kept beside the connector log.
 		if turns, err := os.ReadFile(filepath.Join(home, "fake-vibe", "turns.log")); err == nil {
 			if keep := os.Getenv("ODEA_E2E_TOOL_TURNS_LOG"); keep != "" {
 				_ = os.WriteFile(keep, turns, 0o600)
@@ -159,7 +153,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		return string(raw)
 	}
 
-	// The connector declares the tool.
 	var machineID int64
 	var sessions []e2eSession
 	readMachine := func() bool {
@@ -189,7 +182,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	}
 	waitFor(t, "the connector to declare vibe", readMachine)
 
-	// The owner approves the tool, the root and the repository.
 	for _, choice := range [][2]string{{"tool", "vibe"}, {"root", root}, {"repository", repo}} {
 		c.do(t, http.MethodPost, "/api/v3/ui/machines/choices", c.authOperator(t),
 			withJSON(t, map[string]any{"machine_id": machineID, "kind": choice[0], "key": choice[1], "state": "confirmed"}),
@@ -198,7 +190,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	applied := regexp.MustCompile(`owner choices applied .*: 1 tool\(s\), 1 root\(s\), \d+ account\(s\), 1 project\(s\)`)
 	waitFor(t, "the connector to apply the owner's choices", func() bool { return applied.MatchString(journal()) })
 
-	// Launch a session, in a new thread.
 	launched := c.do(t, http.MethodPost, "/api/v3/ui/sessions/launch", c.authOperator(t),
 		withJSON(t, map[string]any{
 			"new_thread": map[string]any{"subject": uniqueName("End-to-end tool thread")},
@@ -218,8 +209,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	})
 	first := sessions[0]
 
-	// message returns the id and the author's session code of the thread message
-	// whose content holds text.
 	message := func(text string) (int64, string, bool) {
 		r := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), c.authOperator(t))
 		r.RequireStatus(t, http.StatusOK)
@@ -257,12 +246,9 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 		}
 	}
 
-	// A message wakes the session, which writes in the thread.
 	say(fmt.Sprintf("Please answer. E2E-DO:write:%d:woken", threadID))
 	expectReply("woken", first)
 
-	// The session asks a question, the human answers the card, and the answer
-	// reaches the session.
 	say(fmt.Sprintf("Please ask. E2E-DO:ask:%d:card", threadID))
 	var cardID int64
 	waitFor(t, "the question of the tool", func() bool {
@@ -282,7 +268,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	}
 	expectReply("answered", first)
 
-	// Hand off: the session writes its note, a second one takes the thread over.
 	c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/handoffs", first.id), c.authOperator(t),
 		withJSON(t, map[string]any{"reason": "end-to-end scenario", "tool": "vibe", "model": e2eModel}),
 	).RequireStatus(t, http.StatusCreated)
@@ -293,7 +278,6 @@ func realToolLifecycle(t *testing.T, c *contractClient) {
 	say(fmt.Sprintf("Still there? E2E-DO:write:%d:relayed", threadID))
 	expectReply("relayed", successor)
 
-	// End the session.
 	ended := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/ui/sessions/%d/terminate", successor.id), c.authOperator(t),
 		withJSON(t, map[string]any{"reason": "end-to-end scenario done"}))
 	if ended.Status < 200 || ended.Status > 299 {
