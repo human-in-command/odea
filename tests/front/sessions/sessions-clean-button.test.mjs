@@ -1,7 +1,13 @@
 
-import test from 'node:test';
+import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanButton } from '../../../web/js/sessions/sessions-pure.ts';
+import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
+
+const test = (name, body) => nodeTest(name, () => {
+  setAppLanguage('fr');
+  return body();
+});
 
 test('N counts those whose end can be sent', () => {
   const b = cleanButton(['process', 'process', 'odea_only', 'non', 'demandee']);
