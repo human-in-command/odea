@@ -237,6 +237,37 @@ func runOnDecoded(c *Connector, d decodedAction) (res *ActionResult) {
 	return r
 }
 
+func (c *Connector) handleDecodedAction(action decodedAction) {
+	switch action.typ {
+	case CapToolUpdate:
+		go c.performAction(action)
+	case CapLaunch:
+		c.handleLaunch(action)
+	default:
+		c.performAction(action)
+	}
+}
+
+func (c *Connector) handleLaunch(action decodedAction) {
+	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](action.params)
+	name, _ := rawString(values["tool"])
+	if name == "" {
+		c.performAction(action)
+		return
+	}
+	perform := func(release func()) {
+		defer release()
+		c.launchMu.Lock()
+		defer c.launchMu.Unlock()
+		c.performAction(action)
+	}
+	if release, ok := c.holds.tryUse(name); ok {
+		perform(release)
+		return
+	}
+	go func() { perform(c.holds.use(name)) }()
+}
+
 // handleAction: a taken action (Loop, GET /api/v3/connector/actions) → its
 // report, ALWAYS (once the action is taken by this connector, only it can
 // report it — abandoning it on the way would leave it `en_cours` until the
@@ -249,7 +280,7 @@ func runOnDecoded(c *Connector, d decodedAction) (res *ActionResult) {
 // It does not cover one measured cause (connector never warned: the old
 // connector stopped, the server's long poll took the action for an already
 // dead connection; cause and fix on the server side).
-func (c *Connector) handleDecodedAction(d decodedAction) {
+func (c *Connector) performAction(d decodedAction) {
 	id, _, _, typ, _ := d.fields()
 	defer func() {
 		if r := recover(); r != nil {

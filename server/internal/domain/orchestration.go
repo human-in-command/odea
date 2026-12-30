@@ -106,6 +106,9 @@ type Installation struct {
 	TestedMinVersion string
 	TestedMaxVersion string
 	CompatStatus     string
+
+	AvailableVersion   string
+	AvailableCheckedAt *time.Time
 }
 
 type QuotaWindow struct {

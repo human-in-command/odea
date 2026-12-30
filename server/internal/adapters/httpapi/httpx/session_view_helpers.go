@@ -25,6 +25,7 @@ var DefaultSessionCapabilityKeys = []string{
 	"odea/session.effort.set",
 	"odea/host.sessions.list",
 	"odea/host.models.list",
+	"odea/host.tool.update",
 	"odea/host.fs.browse",
 	"odea/account.quota.read",
 }

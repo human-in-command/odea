@@ -267,6 +267,8 @@ func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	}
 	oc := c.toolConf(name)
 	switch typ {
+	case CapToolUpdate:
+		return c.runToolUpdate(idStr, name, o), nil
 	case CapLaunch:
 		p, values := apiv3.DecodeActionParameters[apiv3.SpawnParameters](raw)
 		return c.runLaunchAction(idStr, idNum, hasID, name, e, oc, o, p, values)

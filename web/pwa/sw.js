@@ -274,6 +274,7 @@ const MODULES = [
   'machines/machines-session-marks-pure.ts',
   'machines/machines-sheet-pure.ts',
   'machines/machines-spawn-context-pure.ts',
+  'machines/machines-tool-update-pure.ts',
   'machines/machines-tool-version-pure.ts',
   'machines/machines-tools-pure.ts',
   'machines/machines-view-pure.ts',

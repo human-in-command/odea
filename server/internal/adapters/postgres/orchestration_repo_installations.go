@@ -18,6 +18,10 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 	if compat == "" {
 		compat = domain.CompatStatusUnknown
 	}
+	var capableIn *bool
+	if len(inst.Capabilities) > 0 {
+		capableIn = new(domain.CanUpdateTool(inst.Capabilities))
+	}
 	consentKindIn, consentStateIn := launchConsentColumns(domain.InstallationLaunchConsent(inst))
 	parallelIn := inst.ParallelAccounts
 	if parallelIn == nil {
@@ -30,14 +34,16 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 		testedMax    *string
 		consentKind  *string
 		consentState *string
+		available    *string
 	)
 	err := q.QueryRow(ctx, `
 		INSERT INTO installations (
 			machine_id, tool, version, capabilities,
 			launch_consent_kind, launch_consent_state, parallel_accounts,
-			measured_at, tested_min_version, tested_max_version, compat_status
+			measured_at, tested_min_version, tested_max_version, compat_status,
+			available_version, available_checked_at, tool_update_capable
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14::boolean, FALSE))
 		ON CONFLICT (machine_id, tool) DO UPDATE
 		SET version = EXCLUDED.version,
 		    capabilities = COALESCE(EXCLUDED.capabilities, installations.capabilities),
@@ -47,22 +53,31 @@ func (r *OrchestrationRepo) UpsertInstallation(ctx context.Context, inst domain.
 		    measured_at = EXCLUDED.measured_at,
 		    tested_min_version = EXCLUDED.tested_min_version,
 		    tested_max_version = EXCLUDED.tested_max_version,
-		    compat_status = EXCLUDED.compat_status
+		    compat_status = EXCLUDED.compat_status,
+		    available_version = EXCLUDED.available_version,
+		    available_checked_at = EXCLUDED.available_checked_at,
+		    tool_update_capable = COALESCE($14::boolean, installations.tool_update_capable)
 		RETURNING id, machine_id, tool, version, capabilities,
 		          launch_consent_kind, launch_consent_state, parallel_accounts,
-		          measured_at, tested_min_version, tested_max_version, compat_status
+		          measured_at, tested_min_version, tested_max_version, compat_status,
+		          available_version, available_checked_at
 	`, inst.MachineID, inst.Tool, nullableText(inst.Version),
 		nullableJSON(inst.Capabilities), consentKindIn, consentStateIn, parallelIn,
-		inst.MeasuredAt, nullableText(inst.TestedMinVersion), nullableText(inst.TestedMaxVersion), compat).Scan(
+		inst.MeasuredAt, nullableText(inst.TestedMinVersion), nullableText(inst.TestedMaxVersion), compat,
+		nullableText(inst.AvailableVersion), inst.AvailableCheckedAt, capableIn).Scan(
 		&out.ID, &out.MachineID, &out.Tool, &ver,
 		&out.Capabilities, &consentKind, &consentState, &out.ParallelAccounts,
 		&out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
+		&available, &out.AvailableCheckedAt,
 	)
 	if err != nil {
 		return domain.Installation{}, fmt.Errorf("upsert installation %q on machine %d: %w", inst.Tool, inst.MachineID, err)
 	}
 	if ver != nil {
 		out.Version = *ver
+	}
+	if available != nil {
+		out.AvailableVersion = *available
 	}
 	if testedMin != nil {
 		out.TestedMinVersion = *testedMin
@@ -80,7 +95,8 @@ func (r *OrchestrationRepo) ListInstallationsByMachine(ctx context.Context, mach
 	rows, err := q.Query(ctx, `
 		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
-		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status
+		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status,
+		       i.available_version, i.available_checked_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		WHERE m.owner_user_id = (SELECT owner_user_id FROM machines WHERE id = $1)
@@ -113,7 +129,8 @@ func (r *OrchestrationRepo) ListInstallationsByOwner(ctx context.Context, ownerU
 	rows, err := q.Query(ctx, `
 		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
-		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status
+		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status,
+		       i.available_version, i.available_checked_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
@@ -302,11 +319,13 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 		testedMax    *string
 		consentKind  *string
 		consentState *string
+		available    *string
 	)
 	err := q.QueryRow(ctx, `
 		SELECT i.id, i.machine_id, m.name, i.tool, i.version, `+installationPrimaryAccountIDSQL+`,
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.parallel_accounts,
-		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status
+		       i.measured_at, i.tested_min_version, i.tested_max_version, i.compat_status,
+		       i.available_version, i.available_checked_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
 		WHERE i.machine_id = $1 AND lower(i.tool) = lower($2)
@@ -315,6 +334,7 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 		&out.ID, &out.MachineID, &out.MachineName, &out.Tool, &ver, &out.ToolAccountID,
 		&out.Capabilities, &consentKind, &consentState, &out.ParallelAccounts,
 		&out.MeasuredAt, &testedMin, &testedMax, &out.CompatStatus,
+		&available, &out.AvailableCheckedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -324,6 +344,9 @@ func (r *OrchestrationRepo) FindInstallationByMachineAndTool(ctx context.Context
 	}
 	if ver != nil {
 		out.Version = *ver
+	}
+	if available != nil {
+		out.AvailableVersion = *available
 	}
 	if testedMin != nil {
 		out.TestedMinVersion = *testedMin
@@ -348,16 +371,21 @@ func scanInstallations(rows pgx.Rows) ([]domain.Installation, error) {
 			testedMax    *string
 			consentKind  *string
 			consentState *string
+			available    *string
 		)
 		if err := rows.Scan(
 			&inst.ID, &inst.MachineID, &inst.MachineName, &inst.Tool, &ver, &inst.ToolAccountID,
 			&inst.Capabilities, &consentKind, &consentState, &inst.ParallelAccounts,
 			&inst.MeasuredAt, &testedMin, &testedMax, &inst.CompatStatus,
+			&available, &inst.AvailableCheckedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation: %w", err)
 		}
 		if ver != nil {
 			inst.Version = *ver
+		}
+		if available != nil {
+			inst.AvailableVersion = *available
 		}
 		if testedMin != nil {
 			inst.TestedMinVersion = *testedMin

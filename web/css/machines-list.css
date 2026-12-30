@@ -321,6 +321,10 @@
 #view-postes .ml-sub-search { margin-bottom: 8px; max-width: 300px; }
 .ml-chip-state { font: 500 11.5px var(--mono); color: var(--muted); }
 .ml-chip-state.detected { color: var(--text-strong); }
+.ml-tool-update { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--text-strong); }
+.ml-tool-update.is-waiting, .ml-tool-update.is-done { color: var(--muted); }
+.ml-tool-update.is-failed { color: var(--warn-strong); }
+.ml-tool-update-warn { flex-basis: 100%; color: var(--warn); }
 .ml-cell-none, .ml-cell-txt { font-size: 12.5px; color: var(--muted); }
 
 .ml-rights-detail, .ml-advanced-detail { display: flex; flex-direction: column; gap: 10px; }

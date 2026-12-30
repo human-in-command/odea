@@ -295,6 +295,8 @@ func decodeDeclaredInstallations(raw []byte) (lines, ignored []string) {
 
 // Declare follows `declarer`.
 func (c *Connector) Declare() error {
+	c.declareMu.Lock()
+	defer c.declareMu.Unlock()
 	body := c.DeclarationBody()
 	c.journalLeftovers(body.Scopes)
 	raw, err := c.callRaw("PUT", "/api/v3/connector/installations", body)

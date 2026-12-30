@@ -174,29 +174,34 @@ func buildMachineInstallationsAndRepos(
 			modelDescs = map[string]modelDescriptionJSON{}
 		}
 		decidedBy, decidedAt := idx.toolDecision(machineID, inst.Tool)
+		available, availableCompat := newerAvailableVersion(inst)
 		res.instsOut = append(res.instsOut, machineInstallationJSON{
-			ID:                inst.ID,
-			Tool:              inst.Tool,
-			Version:           inst.Version,
-			State:             domain.ToolAccountState(instState),
-			Installed:         installedPtr,
-			ToolAccountID:     inst.ToolAccountID,
-			CredentialMissing: instState != "absent" && instState != "removed" && domain.InstallationMissingCredential(domain.Installation{Tool: inst.Tool, ToolAccountID: inst.ToolAccountID, Capabilities: inst.Capabilities}),
-			Capabilities:      instCapsOut,
-			Declaration:       declMap,
-			AgoraModel:        nil,
-			ModelDescriptions: modelDescs,
-			MeasuredAt:        httpx.NullableTimeStr(inst.MeasuredAt),
-			TestedMinVersion:  inst.TestedMinVersion,
-			TestedMaxVersion:  inst.TestedMaxVersion,
-			CompatStatus:      inst.CompatStatus,
-			Family:            httpx.ToolFamilyName(inst.Tool),
-			Level:             lvl,
-			Deprecated:        false,
-			MCP:               installationMCPFromDecl(decl),
-			LaunchConsent:     domain.InstallationLaunchConsent(domain.Installation{LaunchConsent: inst.LaunchConsent, Capabilities: inst.Capabilities}),
-			DecidedBy:         decidedBy,
-			DecidedAt:         decidedAt,
+			ID:                 inst.ID,
+			Tool:               inst.Tool,
+			Version:            inst.Version,
+			State:              domain.ToolAccountState(instState),
+			Installed:          installedPtr,
+			ToolAccountID:      inst.ToolAccountID,
+			CredentialMissing:  instState != "absent" && instState != "removed" && domain.InstallationMissingCredential(domain.Installation{Tool: inst.Tool, ToolAccountID: inst.ToolAccountID, Capabilities: inst.Capabilities}),
+			Capabilities:       instCapsOut,
+			Declaration:        declMap,
+			AgoraModel:         nil,
+			ModelDescriptions:  modelDescs,
+			MeasuredAt:         httpx.NullableTimeStr(inst.MeasuredAt),
+			TestedMinVersion:   inst.TestedMinVersion,
+			TestedMaxVersion:   inst.TestedMaxVersion,
+			CompatStatus:       inst.CompatStatus,
+			AvailableVersion:   available,
+			AvailableCompat:    availableCompat,
+			Update:             toolUpdateView(inst),
+			AvailableCheckedAt: httpx.NullableTimeStr(inst.AvailableCheckedAt),
+			Family:             httpx.ToolFamilyName(inst.Tool),
+			Level:              lvl,
+			Deprecated:         false,
+			MCP:                installationMCPFromDecl(decl),
+			LaunchConsent:      domain.InstallationLaunchConsent(domain.Installation{LaunchConsent: inst.LaunchConsent, Capabilities: inst.Capabilities}),
+			DecidedBy:          decidedBy,
+			DecidedAt:          decidedAt,
 		})
 	}
 	// Include repositories present in inventory_choices even if not currently declared.
@@ -220,6 +225,20 @@ func buildMachineInstallationsAndRepos(
 		}
 	}
 	return res
+}
+
+func newerAvailableVersion(inst machinesports.OverviewInstallationRow) (*string, apiv3.CompatStatus) {
+	if inst.AvailableVersion == nil || inst.Version == nil || !apiv3.NewerToolVersion(*inst.AvailableVersion, *inst.Version) {
+		return nil, ""
+	}
+	var testedMin, testedMax string
+	if inst.TestedMinVersion != nil {
+		testedMin = *inst.TestedMinVersion
+	}
+	if inst.TestedMaxVersion != nil {
+		testedMax = *inst.TestedMaxVersion
+	}
+	return inst.AvailableVersion, apiv3.CompatStatus(domain.EvaluateCompatStatus(*inst.AvailableVersion, testedMin, testedMax))
 }
 
 func collectInstallationDecl(
@@ -491,4 +510,11 @@ func (h *Handler) applyLaunchConsentRequests(ctx context.Context, actor domain.A
 			machines[i].Installations[j].ConsentRequest = requests[machines[i].Installations[j].ID]
 		}
 	}
+}
+
+func toolUpdateView(row machinesports.OverviewInstallationRow) *apiv3.ToolUpdateProgress {
+	if row.UpdateActionID == nil {
+		return nil
+	}
+	return &apiv3.ToolUpdateProgress{ActionID: *row.UpdateActionID, State: apiv3.ActionState(row.UpdateState), Cause: apiv3.ToolUpdateFailure(row.UpdateCause), VersionAfter: row.UpdateVersionAfter}
 }

@@ -2113,6 +2113,10 @@ export interface Apiv3MachineInstallation {
   level: number;
   deprecated: boolean;
   mcp?: Apiv3InstallationMCP;
+  available_version?: string;
+  available_checked_at?: string;
+  available_compat_status?: Apiv3CompatStatus;
+  update?: Apiv3ToolUpdateProgress;
   launch_consent?: Apiv3LaunchConsent;
   consent_request?: Apiv3LaunchConsentRequest;
   decided_by?: string;
@@ -4326,6 +4330,20 @@ export type Apiv3ToolAccountState = 'absent' | 'confirmed' | 'detected' | 'exclu
 
 /** Go: odea/shared/apiv3.ToolAccountType */
 export type Apiv3ToolAccountType = 'api' | 'local' | 'subscription';
+
+/** Go: odea/shared/apiv3.ToolUpdateFailure */
+export type Apiv3ToolUpdateFailure = 'tool_busy' | 'update_failed' | 'version_unchanged';
+
+/** Go: odea/shared/apiv3.ToolUpdateProgress */
+export interface Apiv3ToolUpdateProgress {
+  action_id: number;
+  state: Apiv3ActionState;
+  cause?: Apiv3ToolUpdateFailure;
+  version_after?: string;
+}
+
+/** Go: odea/shared/apiv3.ToolUpdateState */
+export type Apiv3ToolUpdateState = 'in_progress' | 'requested';
 
 /** Go: odea/shared/apiv3.TurnFailureResponse */
 export interface Apiv3TurnFailureResponse {
@@ -10388,6 +10406,12 @@ export interface UiMachineRevokedJSON {
   sessions_ended: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.MachineToolUpdateResponse */
+export interface UiMachineToolUpdateResponse {
+  action_id: number;
+  state: Apiv3ToolUpdateState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.meOrg */
 export interface UiMeOrg {
   id: number;
@@ -12167,6 +12191,7 @@ export interface Routes {
   'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
   'POST /api/v3/ui/machines/{id}/consent': Apiv3LaunchConsentRequest;
+  'POST /api/v3/ui/machines/{machine_id}/tools/{tool}/update': UiMachineToolUpdateResponse;
   'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': UiOrgCreatedJSON;
   'POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable': UiOrgAccountStateJSON;

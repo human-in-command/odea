@@ -10,6 +10,11 @@ import (
 )
 
 func (l *Deliverer) say(s *Served, text string) {
+	release, free := l.use(s.Tool)
+	if !free {
+		return
+	}
+	defer release()
 	if err := s.Delivery.Deliver(Prefix+" "+text, nil); err != nil {
 		l.journal(fmt.Sprintf("failed to notify session %d (%s)", s.SessionID, err))
 	}
@@ -30,6 +35,11 @@ func (l *Deliverer) Deposit(s *Served, items []json.RawMessage) {
 }
 
 func (l *Deliverer) depositNormalized(s *Served, items []normalizedItem) {
+	release, free := l.use(s.Tool)
+	if !free {
+		return
+	}
+	defer release()
 	_, ack, footer := contract.Properties(l.Tools[s.Tool])
 	goos := ""
 	if l.Machine != nil {

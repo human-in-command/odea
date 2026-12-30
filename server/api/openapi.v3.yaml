@@ -10828,6 +10828,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{machine_id}/tools/{tool}/update:
+    post:
+      operationId: post_ui_machines_machine_id_tools_tool_update
+      summary: Ask an owned machine to update a tool (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: machine_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: tool
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The update in progress
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiMachineToolUpdateResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/machines/{id}/consent:
     post:
       operationId: post_ui_machines_id_consent
@@ -22433,6 +22465,18 @@ components:
               additionalProperties: false
             - type: 'null'
           title: Launch Consent
+        available_version:
+          anyOf:
+            - type: string
+              maxLength: 64
+            - type: 'null'
+          title: Available Version
+        available_checked_at:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Available Checked At
         accepted_access:
           anyOf:
             - items:
@@ -28567,6 +28611,17 @@ components:
           type:
             - string
             - 'null'
+        available_checked_at:
+          type: string
+        available_compat_status:
+          type: string
+          enum:
+            - supported
+            - unknown
+            - unsupported_older
+            - untested_newer
+        available_version:
+          type: string
         capabilities:
           type:
             - object
@@ -28634,6 +28689,8 @@ components:
           type:
             - integer
             - 'null'
+        update:
+          $ref: '#/components/schemas/Apiv3ToolUpdateProgress'
         version:
           type:
             - string
@@ -34916,6 +34973,31 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3QuotaWindow'
+    Apiv3ToolUpdateProgress:
+      type: object
+      required:
+        - action_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        cause:
+          type: string
+          enum:
+            - tool_busy
+            - update_failed
+            - version_unchanged
+        state:
+          type: string
+          enum:
+            - cancelled
+            - done
+            - failed
+            - in_progress
+            - rejected
+            - requested
+        version_after:
+          type: string
     Apiv3TurnFailureResponse:
       type: object
       required:
@@ -51382,6 +51464,20 @@ components:
           type: string
         sessions_ended:
           type: integer
+    UiMachineToolUpdateResponse:
+      description: MachineToolUpdateResponse is the update in progress; its end is read from the action.
+      type: object
+      required:
+        - action_id
+        - state
+      properties:
+        action_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - in_progress
+            - requested
     UiMeOrg:
       description: meOrg is one organization of GET /api/v3/ui/me.
       type: object

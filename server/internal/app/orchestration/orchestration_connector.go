@@ -191,6 +191,12 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 	if err != nil {
 		return domain.Action{}, err
 	}
+	if existing.Type == domain.ActionTypeHostToolUpdate {
+		state, payload, rawResult, err = settleToolUpdateResult(existing, state, payload)
+		if err != nil {
+			return domain.Action{}, err
+		}
+	}
 	targetMachineID, err := s.reportedMachineID(ctx, actor, existing)
 	if err != nil {
 		return domain.Action{}, err

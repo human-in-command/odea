@@ -62,6 +62,9 @@ func CheckGenericActionType(actionType string) error {
 	if actionType == apiv3.ActionLaunchConsentGive {
 		return fmt.Errorf("action type %q can only be created by the owner's consent: %w", actionType, ErrForbidden)
 	}
+	if actionType == ActionTypeHostToolUpdate {
+		return fmt.Errorf("action type %q can only be created by the owner's request: %w", actionType, ErrForbidden)
+	}
 	return nil
 }
 
