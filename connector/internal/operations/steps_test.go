@@ -296,6 +296,7 @@ func TestStepsOutOfBoundsRefused(t *testing.T) {
 	for _, args := range []A{
 		{"thread": grammar.Int64(35), "done": grammar.Int64(4)},
 		{"thread": grammar.Int64(35), "current": grammar.Int64(0)},
+		{"thread": grammar.Int64(35), "current": grammar.Int64(int64(1)<<32 + 1)},
 	} {
 		g, seen := stepsOps(stepsHandler(t, current, current))
 		_, err := g.steps(args, nil)

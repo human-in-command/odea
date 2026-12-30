@@ -118,12 +118,11 @@ func decodeStaleSteps(ra *api.Refusal) ([]apiv3.ThreadStep, string) {
 }
 
 func checkedStepIndex(thread string, current []apiv3.ThreadStep, n int64, target string) (int, error) {
-	idx := int(n) - 1
-	if idx < 0 || idx >= len(current) {
+	if n < 1 || n > int64(len(current)) {
 		return 0, usage(target+" <n>: no step number "+strconv.FormatInt(n, 10),
 			"pass a step number between 1 and "+strconv.Itoa(len(current))+": odea steps "+thread+" "+target+" <n>")
 	}
-	return idx, nil
+	return int(n - 1), nil
 }
 
 func stepAdvanceInputs(thread string, a A, current []apiv3.ThreadStep) ([]apiv3.ThreadStepInput, error) {
