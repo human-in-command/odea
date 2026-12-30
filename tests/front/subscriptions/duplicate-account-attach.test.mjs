@@ -222,8 +222,10 @@ test('subscriptions drawer renders manual link for same-provider accounts withou
     return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
   });
 
+  const { chooseLanguage } = await import('../../../web/js/i18n/i18n.ts');
   try {
     setAppLanguage('en');
+    await chooseLanguage('en');
     const viewEl = new dom.FakeNode('div');
     viewEl.id = 'view-abonnements';
     dom.body.appendChild(viewEl);
@@ -255,6 +257,7 @@ test('subscriptions drawer renders manual link for same-provider accounts withou
     assert.equal(viewEl.querySelector('.sp-dup-banner'), null, 'banner disappears after merge reload');
     assert.equal(viewEl.querySelector('#sp-account-11'), null, 'merged duplicate card disappears after reload');
   } finally {
+    await chooseLanguage('fr');
     setAppLanguage('fr');
     dom.restore();
   }
