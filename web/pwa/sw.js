@@ -380,6 +380,7 @@ const MODULES = [
   'network/network-g5-window-pure.ts',
   'network/network-g5.ts',
   'network/network-geometries.ts',
+  'network/network-grain-pure.ts',
   'network/network-graph.ts',
   'network/network-heat-pure.ts',
   'network/network-hidden-pure.ts',
