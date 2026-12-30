@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -44,12 +46,26 @@ func (h *handler) requireAdminConsoleOperator(r *http.Request) (domain.Actor, er
 type adminConsoleOverviewJSON struct {
 	System        adminConsoleSystemJSON         `json:"system"`
 	Encryption    *adminConsoleEncryptionJSON    `json:"encryption,omitempty"`
+	Update        adminConsoleUpdateJSON         `json:"update"`
 	Users         []adminConsoleUserJSON         `json:"users"`
 	Organizations []adminConsoleOrganizationJSON `json:"organizations"`
 	Machines      []adminConsoleMachineJSON      `json:"machines"`
 	GeneratedAt   string                         `json:"generated_at"`
 	TotalUsers    int                            `json:"total_users"`
 	TotalMachines int                            `json:"total_machines"`
+}
+
+type adminConsoleUpdateJSON struct {
+	State        domain.UpdateCheckState  `json:"state"`
+	CheckedAt    *string                  `json:"checked_at,omitempty"`
+	FailingSince *string                  `json:"failing_since,omitempty"`
+	Release      *adminConsoleReleaseJSON `json:"release,omitempty"`
+}
+
+type adminConsoleReleaseJSON struct {
+	Version     string `json:"version"`
+	PublishedAt string `json:"published_at"`
+	NotesURL    string `json:"notes_url"`
 }
 
 type adminConsoleEncryptionJSON struct {
@@ -185,6 +201,7 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 	httpx.WriteJSON(w, http.StatusOK, adminConsoleOverviewJSON{
 		System:        system,
 		Encryption:    adminConsoleEncryptionFromDomain(ov.Encryption),
+		Update:        h.adminConsoleUpdate(r.Context()),
 		Users:         users,
 		Organizations: organizations,
 		Machines:      machines,
@@ -192,6 +209,36 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 		TotalUsers:    len(users),
 		TotalMachines: len(machines),
 	})
+}
+
+func (h *handler) adminConsoleUpdate(ctx context.Context) adminConsoleUpdateJSON {
+	if h.deps.UpdateStatus == nil {
+		return adminConsoleUpdateJSON{State: domain.UpdateCheckDisabled}
+	}
+	status, err := h.deps.UpdateStatus(ctx)
+	if err != nil {
+		h.deps.Logger.WarnContext(ctx, "read update status", slog.String("error", err.Error()))
+	}
+	out := adminConsoleUpdateJSON{
+		State:        status.State,
+		CheckedAt:    knownInstant(status.CheckedAt),
+		FailingSince: knownInstant(status.FailingSince),
+	}
+	if release := status.Release; release != nil {
+		out.Release = &adminConsoleReleaseJSON{
+			Version:     release.Version,
+			PublishedAt: release.PublishedAt.UTC().Format(time.RFC3339Nano),
+			NotesURL:    release.NotesURL,
+		}
+	}
+	return out
+}
+
+func knownInstant(t time.Time) *string {
+	if t.IsZero() {
+		return nil
+	}
+	return httpx.NullableTimeStr(&t)
 }
 
 func adminConsoleEncryptionFromDomain(status *domain.ContentEncryptionStatus) *adminConsoleEncryptionJSON {
