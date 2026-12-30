@@ -21,7 +21,7 @@ import (
 
 const (
 	startTimeout   = 45 * time.Second
-	depositTimeout = 3 * time.Second // the list of ZCode repositories, service side
+	depositTimeout = 3 * time.Second
 )
 
 // unavailable: the message when the connector does not answer — the log hint
@@ -32,7 +32,6 @@ func unavailable(m contract.Machine) string {
 		"The session continues without Odea."
 }
 
-// Events: contract.Shim.
 func (*ZCode) Events() []string { return []string{"start", "prompt", "stop", "demarrer", "invite"} }
 
 type zcodeHookInput struct {
@@ -53,7 +52,6 @@ func parseHookInput(b []byte) zcodeHookInput {
 	return in
 }
 
-// Run: contract.Shim.
 func (z *ZCode) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -91,7 +89,6 @@ func marshalCompact(v any) string {
 	return strings.TrimSuffix(buf.String(), "\n")
 }
 
-// CutLine: the last line of a context cut by sayContext.
 const CutLine = "[… truncated by Odea: odea welcome --full]"
 
 // sayContext follows `say_context`: the ONLY accepted output, an
@@ -106,8 +103,6 @@ func sayContext(w io.Writer, lines []string) {
 	}
 }
 
-// boundedContext: the additionalContext JSON of `t`, in at most `max` bytes with its
-// final newline.
 func boundedContext(t string, max int) string {
 	j := marshalCompact(additionalContextOutput{AdditionalContext: t})
 	if len(j)+1 <= max {
@@ -214,7 +209,6 @@ func RepositorySignal(v contract.RepositoryChecker) contract.SignalFunc {
 	}
 }
 
-// pidZCode: the ZCode process in the hook shim's ancestry (0: none).
 func pidZCode(m contract.Machine) int {
 	pid := os.Getppid()
 	for i := 0; i < shim.MaxAncestors && pid > 1; i++ {
@@ -274,7 +268,7 @@ func welcomeShim(data zcodeHookInput, env map[string]string, liveWatch bool, svc
 	repo := machine.EffectiveRepository(cwd, env["ODEA_REPO"], machine.GitRoot)
 	pid := pidZCode(m)
 	if !repoAllowed(repo, cwd, pid, env, svc, errs) {
-		return ignore("project " + repo + " outside ZCode projects on this machine (confirmed roots in the Machines view); " + cwd) // D5: NOTHING for the session
+		return ignore("project " + repo + " outside ZCode projects on this machine (confirmed roots in the Machines view); " + cwd)
 	}
 	if pid == 0 {
 		sayContext(output, []string{"Odea — ZCode process not found in hook shim ancestry: " +

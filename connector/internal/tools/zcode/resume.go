@@ -78,7 +78,7 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 	}
 	if err != nil {
 		z.journal("engine for %s considered dead (socket %s: %v)", folder, ev.Socket, err)
-		cut() // the registry designates this relay: it no longer serves anyone
+		cut()
 		z.removeEngine(folder)
 		return false
 	}
@@ -131,7 +131,7 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 		mt.ends[r.Key] = ch
 		if first {
 			z.lmu.Lock()
-			r.followedFirst = true // this process watches this first turn
+			r.followedFirst = true
 			z.lmu.Unlock()
 		}
 		z.followedSet.Add(1)
@@ -153,8 +153,6 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 	return true
 }
 
-// sameEngineAlive: is the engine designated by the banner alive, and does the
-// machine report the same start time?
 func (z *ZCode) sameEngineAlive(pid int, start string) bool {
 	if pid <= 0 || start == "" {
 		return false
@@ -191,12 +189,11 @@ func (z *ZCode) holdsFallout() {
 	z.lmu.Unlock()
 }
 
-// engineConfig: the SentinelConfig of a directory — that of engineOf.
 func (z *ZCode) engineConfig(folder string) SentinelConfig {
 	return SentinelConfig{
 		Binary: z.Binary(), Folder: folder,
 		Builtin: computerBuiltin(), Personal: computerPersonal(),
-		Auth:        accountAuthentication, // plan key or OAuth, re-read on each callback
+		Auth:        accountAuthentication,
 		Journal:     func(s string) { z.journal("%s", s) },
 		CallTimeout: 45 * time.Second,
 	}
@@ -247,7 +244,7 @@ func (z *ZCode) followAdoptedTurn(r *launchedConversation, mt *heldEngine, ch ch
 		}
 		z.lmu.Lock()
 		r.Turns++
-		r.resumeAttempts, r.busySince = 0, time.Time{} // a returned turn: the failure episode is over
+		r.resumeAttempts, r.busySince = 0, time.Time{}
 		z.persist()
 		z.lmu.Unlock()
 		if first {
@@ -284,7 +281,6 @@ func (z *ZCode) followAdoptedTurn(r *launchedConversation, mt *heldEngine, ch ch
 	z.holdFailure(r, "readopted turn", &errTurn{payload: payload})
 }
 
-// mailboxPaths: the unread and read directories of a conversation's box.
 func (z *ZCode) mailboxPaths(key string) (string, string) {
 	box := filepath.Join(z.mailboxes, key)
 	return filepath.Join(box, "unread"), filepath.Join(box, "read")

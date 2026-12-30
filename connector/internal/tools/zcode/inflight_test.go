@@ -45,7 +45,6 @@ func TestPlanPersisted(t *testing.T) {
 		t.Fatalf("table des conversations : %q %v", b, err)
 	}
 
-	// negative proof: expired suspension
 	z.lmu.Lock()
 	z.planUntil = time.Now().Add(-time.Minute)
 	z.persistPlan()
@@ -56,7 +55,6 @@ func TestPlanPersisted(t *testing.T) {
 	if !z3.planUntil.IsZero() {
 		t.Fatalf("une suspension échue n'est pas relue : %v", z3.planUntil)
 	}
-	// negative proof: no file
 	z4, _, _ := holdBench(t, newFakeEngine())
 	z4.loadPlan()
 	if !z4.planUntil.IsZero() {

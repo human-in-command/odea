@@ -56,7 +56,6 @@ var reZCodeHook = regexp.MustCompile(`(^|[/\\\s'"])(?:odea|agora)(\.exe)?['"]? (
 
 func isZCodeHook(cmd string) bool { return reZCodeHook.MatchString(cmd) || hooks.IsOurs(cmd) }
 
-// ZCodeFile: `<directory>/config.json`, `hooks.events`.
 func ZCodeFile(folder string) hooks.ToolFile {
 	return hooks.ToolFile{Name: "zcode", Path: filepath.Join(folder, "config.json"), Factory: zcodeEntry,
 		Merge: func(ev *hooks.Object, wanted []hooks.Hook, build func(hooks.Hook) *hooks.Object) error {
@@ -79,7 +78,6 @@ var FormerNames = map[string]string{
 	"zcode invite":   "zcode prompt",
 }
 
-// RenameFormerHooks: contract.FormerHooks — ZCode's own entries only.
 func (z *ZCode) RenameFormerHooks() (int, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -88,7 +86,6 @@ func (z *ZCode) RenameFormerHooks() (int, error) {
 	return ZCodeFile(configFolder()).RenameFormer(FormerNames, ch.Backups)
 }
 
-// Install: contrat.Hooks.
 func (z *ZCode) Install(binary string) (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -107,7 +104,6 @@ func (z *ZCode) Verify() (string, error) {
 	return hooks.State(ZCodeFile(configFolder()), ZCodeHooks(ch.Binary)), nil
 }
 
-// Remove: contrat.Hooks.
 func (z *ZCode) Remove() (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -116,14 +112,12 @@ func (z *ZCode) Remove() (string, error) {
 	return ZCodeFile(configFolder()).InstallHooks(nil, ch.Backups)
 }
 
-// OldHooks: contract.OldHooksCleaner.
 func (z *ZCode) OldHooks() (string, []string, error) {
 	f := ZCodeFile(configFolder())
 	l, err := f.Old(hooks.IsOldAgora)
 	return f.Path, l, err
 }
 
-// RemoveOldHooks: contract.OldHooksCleaner.
 func (z *ZCode) RemoveOldHooks() (string, error) {
 	ch, err := state.Here()
 	if err != nil {

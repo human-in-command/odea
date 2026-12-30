@@ -44,7 +44,7 @@ func contentsOf(t *testing.T, dir string) string {
 // the box and the flag comes down.
 func TestLostFirstDeadEngineRedeposits(t *testing.T) {
 	z, _, _ := resumeBench(t)
-	r, unread := conversationFirst(t, z, "sess_perdu", 4000000123, "d9") // no process with that name
+	r, unread := conversationFirst(t, z, "sess_perdu", 4000000123, "d9")
 	z.keepInstruction("sess_perdu", "CONSIGNE D'ACCUEIL : lis la vidéo")
 	z.ResumeTurns()
 	z.lmu.Lock()
@@ -60,7 +60,6 @@ func TestLostFirstDeadEngineRedeposits(t *testing.T) {
 	if _, err := os.Stat(z.instructionPath("sess_perdu")); !os.IsNotExist(err) {
 		t.Fatalf("le fichier de consigne part avec la reprise : %v", err)
 	}
-	// persisted: another restart does not lower it again
 	z2 := &ZCode{stateDir: z.stateDir, launchedList: map[string]*launchedConversation{}}
 	z2.loadLaunched()
 	if z2.launchedList[r.Job].FirstInFlight {
@@ -121,7 +120,6 @@ func TestLostFirstLiveEngineDoesNotDrop(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("une ligne au journal, une seule fois : %d", n)
 	}
-	// the engine dies: the next observation resumes the conversation
 	delete(mach.process, 4000000555)
 	if !z.recoverLostFirst(r) || account(unread) != 1 {
 		t.Fatalf("moteur mort : reprise attendue (non lus=%d)", account(unread))
@@ -145,7 +143,7 @@ func TestLostFirstConversationRestarts(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
 	z.lmu.Lock()
-	r.Hold, r.FirstInFlight = true, true // read from disk: nothing watches it
+	r.Hold, r.FirstInFlight = true, true
 	z.lmu.Unlock()
 	z.keepInstruction(r.Key, "CONSIGNE GARDÉE")
 	depositMessage(t, l.unread, "Réponds juste : APRES-RELANCE")
