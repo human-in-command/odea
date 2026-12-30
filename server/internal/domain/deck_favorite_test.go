@@ -27,13 +27,13 @@ func favoriteIDs(blocks []Block, marks []FavoriteMark) []int64 {
 }
 
 func TestSetFavorite(t *testing.T) {
-	at := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	markedAt := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
 	blocks := favoriteDeck()
 	var marks []FavoriteMark
 	mark := func(blockID int64, favorite bool) bool {
 		t.Helper()
-		at = at.Add(time.Minute)
-		next, changed, refusal := SetFavorite(blocks, marks, blockID, favorite, 7, at)
+		markedAt = markedAt.Add(time.Minute)
+		next, changed, refusal := SetFavorite(blocks, marks, blockID, favorite, 7, markedAt)
 		if refusal != nil {
 			t.Fatalf("mark %d: %v", blockID, refusal)
 		}
@@ -61,7 +61,7 @@ func TestSetFavorite(t *testing.T) {
 	if len(marks) != 2 || marks[0].BlockID != nil {
 		t.Fatalf("the removed mark is kept with its date: %+v", marks)
 	}
-	if _, _, refusal := SetFavorite(blocks, marks, 10, true, 7, at); refusal == nil {
+	if _, _, refusal := SetFavorite(blocks, marks, 10, true, 7, markedAt); refusal == nil {
 		t.Fatal("a section title cannot be a favorite")
 	}
 }

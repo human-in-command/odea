@@ -8,47 +8,46 @@ import (
 	"odea/shared/apiv3"
 )
 
-// uiDeckFavoritesResponse lists the favorite panels of a deck after a mark.
 type uiDeckFavoritesResponse struct {
 	DeckID    int64                   `json:"deck_id"`
 	Favorites []int64                 `json:"favorites"`
 	Reader    *apiv3.DeckReaderDetail `json:"reader,omitempty"`
 }
 
-func (h *Handler) handleUISetBlockFavorite(w http.ResponseWriter, r *http.Request) {
-	actor, err := httpx.RequireUIOperator(r)
+func (h *Handler) handleUISetBlockFavorite(writer http.ResponseWriter, request *http.Request) {
+	actor, err := httpx.RequireUIOperator(request)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	blockID, err := httpx.ParsePositiveID(r.PathValue("block_id"), "block_id")
+	blockID, err := httpx.ParsePositiveID(request.PathValue("block_id"), "block_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	var body blockFavoriteBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	round, ok := h.readerRound(w, r)
+	round, ok := h.readerRound(writer, request)
 	if !ok {
 		return
 	}
-	deck, err := h.deps.Content.SetBlockFavorite(r.Context(), actor, threadID, blockID, body.Favorite)
+	deck, err := h.deps.Content.SetBlockFavorite(request.Context(), actor, threadID, blockID, body.Favorite)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, uiDeckFavoritesResponse{
+	httpx.WriteJSON(writer, http.StatusOK, uiDeckFavoritesResponse{
 		DeckID:    deck.ID,
 		Favorites: favoriteBlockIDs(deck.Blocks),
-		Reader:    h.deckReader(r.Context(), actor, deckGesture{threadID: threadID, deckID: deck.ID, round: round}),
+		Reader:    h.deckReader(request.Context(), actor, deckGesture{threadID: threadID, deckID: deck.ID, round: round}),
 	})
 }
 

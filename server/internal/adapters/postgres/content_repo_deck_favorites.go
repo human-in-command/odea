@@ -10,12 +10,12 @@ import (
 )
 
 func (r *ContentRepo) ReplaceDeckFavorites(ctx context.Context, deckID int64, marks []domain.FavoriteMark) error {
-	q := QuerierFromContext(ctx, r.pool)
-	if _, err := q.Exec(ctx, `DELETE FROM deck_favorites WHERE deck_id = $1`, deckID); err != nil {
+	querier := QuerierFromContext(ctx, r.pool)
+	if _, err := querier.Exec(ctx, `DELETE FROM deck_favorites WHERE deck_id = $1`, deckID); err != nil {
 		return fmt.Errorf("clear the favorites of deck %d: %w", deckID, err)
 	}
 	for _, m := range marks {
-		if _, err := q.Exec(ctx, `
+		if _, err := querier.Exec(ctx, `
 			INSERT INTO deck_favorites (deck_id, section_id, block_id, by_agent, marked_at)
 			VALUES ($1, $2, $3, $4, $5)
 		`, deckID, m.SectionID, m.BlockID, m.ByAgent, m.At); err != nil {
@@ -25,8 +25,8 @@ func (r *ContentRepo) ReplaceDeckFavorites(ctx context.Context, deckID int64, ma
 	return nil
 }
 
-func listDeckFavorites(ctx context.Context, q Querier, deckID int64) ([]domain.FavoriteMark, error) {
-	rows, err := q.Query(ctx, `
+func listDeckFavorites(ctx context.Context, querier Querier, deckID int64) ([]domain.FavoriteMark, error) {
+	rows, err := querier.Query(ctx, `
 		SELECT section_id, block_id, by_agent, marked_at FROM deck_favorites
 		WHERE deck_id = $1 ORDER BY section_id
 	`, deckID)

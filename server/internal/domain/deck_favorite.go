@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// FavoriteMark is what the human last said about the favorite panel of one section.
-// SectionID is 0 above the first section; BlockID is nil once the mark was removed.
 type FavoriteMark struct {
 	SectionID int64
 	BlockID   *int64
@@ -32,9 +30,6 @@ func panelSections(blocks []Block) map[int64]int64 {
 	return out
 }
 
-// favoritesBySection places the marks on the deck as it is laid out now, one per
-// section: the latest wins when a moved panel brought a second one into a section.
-// The mark of a block that is no longer a panel is dropped.
 func favoritesBySection(blocks []Block, marks []FavoriteMark) map[int64]FavoriteMark {
 	sections := panelSections(blocks)
 	out := make(map[int64]FavoriteMark, len(marks))
@@ -65,8 +60,7 @@ func ApplyFavorites(blocks []Block, marks []FavoriteMark) {
 	}
 }
 
-// SetFavorite marks or unmarks a panel; marking moves the mark of its section.
-func SetFavorite(blocks []Block, marks []FavoriteMark, blockID int64, favorite bool, byAgent int64, at time.Time) (next []FavoriteMark, changed bool, refusal *Refusal) {
+func SetFavorite(blocks []Block, marks []FavoriteMark, blockID int64, favorite bool, byAgent int64, markedAt time.Time) (next []FavoriteMark, changed bool, refusal *Refusal) {
 	section, ok := panelSections(blocks)[blockID]
 	if !ok {
 		return nil, false, InvalidInput(
@@ -81,7 +75,7 @@ func SetFavorite(blocks []Block, marks []FavoriteMark, blockID int64, favorite b
 	if isHeld := held != nil && *held == blockID; isHeld == favorite {
 		return marks, false, nil
 	}
-	mark := FavoriteMark{SectionID: section, ByAgent: byAgent, At: at}
+	mark := FavoriteMark{SectionID: section, ByAgent: byAgent, At: markedAt}
 	if favorite {
 		mark.BlockID = &blockID
 	}
@@ -92,8 +86,6 @@ func SetFavorite(blocks []Block, marks []FavoriteMark, blockID int64, favorite b
 	return next, true, nil
 }
 
-// UnsentFavorites counts the marks no send of the version has told: those set, and
-// those removed.
 func UnsentFavorites(marks []FavoriteMark, sends []DeckSend, upTo int) (set, removed int) {
 	for _, m := range marks {
 		switch {

@@ -6,9 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// SetBlockFavorite records the human's favorite mark on a panel, or removes it.
-// It posts no message and wakes nobody: the next send tells it. It returns the deck
-// with its favorites as they stand.
 func (s *Service) SetBlockFavorite(ctx context.Context, actor domain.Actor, threadID, blockID int64, favorite bool) (domain.Deck, error) {
 	if err := s.requireVerdictThread(ctx, actor, threadID); err != nil {
 		return domain.Deck{}, err
