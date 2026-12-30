@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,8 +38,8 @@ func TestTwoAdministratorsSuspendingEachOtherKeepOne(t *testing.T) {
 		}
 		return id
 	}
-	first := seedAdmin("first-admin", "session-first")
-	second := seedAdmin("second-admin", "session-second")
+	first := seedAdmin("first-admin", strings.Repeat("a", 64))
+	second := seedAdmin("second-admin", strings.Repeat("b", 64))
 
 	service := authapp.NewService(postgres.NewTxManager(pool),
 		authapp.Stores{AccountStates: postgres.NewAuthRepo(pool)}, ports.RealClock{})
