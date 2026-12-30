@@ -142,7 +142,6 @@ function planLeafRings(
   return { rows, outer: rows[rows.length - 1].r + prevMax };
 }
 
-// Size crowns.
 function size(b: Branch, room: number, spanOf: (id: string) => number, root = true) {
   b.spanOf = spanOf(b.id);
   for (const k of b.kids) size(k, room, spanOf, false);
@@ -201,7 +200,6 @@ function pack(discs: Disc[]) {
   for (const d of [...discs].sort((a, b) => b.r - a.r || cmpId(a.b.id, b.b.id))) {
     let least = Infinity, best = { x: 0, z: 0 };
     const free = (x: number, z: number) => set.every((o) => Math.hypot(o.x - x, o.z - z) >= o.r + d.r - 1e-6);
-    // Pack tangent around already-placed discs.
     for (const o of set.length ? set : [{ x: 0, z: 0, r: -d.r }]) for (let k = 0; k < 72; k++) {
       const x = o.x + Math.cos(k / 72 * TAU) * (o.r + d.r), z = o.z + Math.sin(k / 72 * TAU) * (o.r + d.r), far = Math.hypot(x, z) + d.r;
       if (far < least - 1e-6 && free(x, z)) { least = far; best = { x, z }; }

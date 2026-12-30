@@ -14,12 +14,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (r *UIRepo) GetForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (uiports.UIForYouData, error) {
-	return r.getForYou(ctx, userID, platformAdmin, now, true)
+func (r *UIRepo) GetForYou(ctx context.Context, userID int64, now time.Time) (uiports.UIForYouData, error) {
+	return r.getForYou(ctx, userID, now, true)
 }
 
-func (r *UIRepo) GetForYouWithoutAlerts(ctx context.Context, userID int64, platformAdmin bool, now time.Time) (uiports.UIForYouData, error) {
-	return r.getForYou(ctx, userID, platformAdmin, now, false)
+func (r *UIRepo) GetForYouWithoutAlerts(ctx context.Context, userID int64, now time.Time) (uiports.UIForYouData, error) {
+	return r.getForYou(ctx, userID, now, false)
 }
 
 // ListForYouProjectAlerts loads only the open project alerts, for the fallback
@@ -28,7 +28,7 @@ func (r *UIRepo) ListForYouProjectAlerts(ctx context.Context, userID int64) ([]u
 	return r.loadForYouProjectAlerts(ctx, userID)
 }
 
-func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool, now time.Time, includeAlerts bool) (uiports.UIForYouData, error) {
+func (r *UIRepo) getForYou(ctx context.Context, userID int64, now time.Time, includeAlerts bool) (uiports.UIForYouData, error) {
 	out := uiports.UIForYouData{
 		PendingRequests:    make([]uiports.UIPendingRequest, 0),
 		PendingEnrollments: make([]domain.Enrollment, 0),
@@ -38,7 +38,7 @@ func (r *UIRepo) getForYou(ctx context.Context, userID int64, platformAdmin bool
 	}
 
 	silentCutoff := now.UTC().Add(-time.Duration(domain.HandoffDefaultReturnDelayMins * float64(time.Minute)))
-	rows, err := r.q(ctx).Query(ctx, forYouMainQuery(), userID, silentCutoff, forYouUnseenHandoffsScanLimit, platformAdmin, includeAlerts, now.UTC())
+	rows, err := r.q(ctx).Query(ctx, forYouMainQuery(), userID, silentCutoff, forYouUnseenHandoffsScanLimit, includeAlerts, now.UTC())
 	if err != nil {
 		return uiports.UIForYouData{}, fmt.Errorf("query for you: %w", err)
 	}

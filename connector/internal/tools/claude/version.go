@@ -1,4 +1,3 @@
-// Comparison of Claude Code versions ("2.1.286").
 package claude
 
 import (
@@ -38,7 +37,6 @@ func isDigits(s string) bool {
 	return s != ""
 }
 
-// VersionBelow: version_cle(a) < version_cle(b).
 func VersionBelow(a, b string) bool {
 	x, y := versionKey(a), versionKey(b)
 	for i := 0; i < len(x) && i < len(y); i++ {

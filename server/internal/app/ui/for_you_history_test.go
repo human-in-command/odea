@@ -41,7 +41,7 @@ func (r *historyRepo) ListForYouHistoryRows(_ context.Context, _ int64, ids []in
 	return out, nil
 }
 
-func (r *historyRepo) ListForYouHistoryEntries(_ context.Context, _ int64, _ bool, limit int, _ time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
+func (r *historyRepo) ListForYouHistoryEntries(_ context.Context, _ int64, limit int, _ time.Time) ([]uiports.UIForYouHistoryEntryRow, error) {
 	if len(r.entries) > limit {
 		return r.entries[:limit], nil
 	}

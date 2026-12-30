@@ -26,7 +26,7 @@ type badgeForYouViewsRepo struct {
 	data uiports.UIForYouData
 }
 
-func (r *badgeForYouViewsRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (r *badgeForYouViewsRepo) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return r.data, nil
 }
 

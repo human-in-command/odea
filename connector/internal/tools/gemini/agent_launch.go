@@ -31,7 +31,6 @@ func (a *Agent) chosenRepo(folder string) (mainTree, work string, err error) {
 	return p.Root, p.Work, nil
 }
 
-// environment: that of a turn.
 func (a *Agent) environment(extra map[string]string, role string, sup [][2]string) []string {
 	return machine.LaunchEnv(os.Environ(), discardedEnv, extra, role, sup...)
 }
@@ -242,7 +241,6 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 
 // -- delivery ----------------------------------------------------------------------------
 
-// OpenDelivery: contract.Delivers.
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	a.mu.Lock()
 	c := a.convs[s.Key]

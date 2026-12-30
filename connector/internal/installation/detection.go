@@ -37,7 +37,6 @@ func DefaultName() string {
 	return h
 }
 
-// Context: what detection already knows.
 type Context struct {
 	Conf        *config.MachineConfig // local configuration (config.json)
 	MachineName string                // proposed (not enrolled) or known (enrolled)
@@ -226,7 +225,6 @@ func RepositoryItems(repos []string, choices connector.Choices, claudeTrust func
 	return out
 }
 
-// newlyApproved: the repositories that only Claude Code's trust approves, by path.
 func newlyApproved(items []Item) []string {
 	var out []string
 	for _, e := range items {

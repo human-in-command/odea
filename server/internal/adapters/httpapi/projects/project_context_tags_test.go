@@ -66,7 +66,6 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 		t.Fatal("CHECK constraint must reject unknown context tags")
 	}
 
-	// Seed work and personal spaces for the operator.
 	for _, sp := range []struct{ key, label string }{{"work", "Pro"}, {"personal", "Perso"}} {
 		if _, err := h.Pool.Exec(ctx, `
 			INSERT INTO spaces (owner_user_id, key, label, is_default)
@@ -102,7 +101,6 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 		if !reflect.DeepEqual(put.Spaces, tc.want) || put.AllSpaces != tc.wantAll {
 			t.Fatalf("%s: PUT spaces=(%v, %v) want (%v, %v)", tc.name, put.Spaces, put.AllSpaces, tc.want, tc.wantAll)
 		}
-		// Read-back through the detail and list endpoints.
 		_, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/projects/%d", created.ID), nil, h.OpHeaders)
 		var got struct {
 			Spaces    []string `json:"spaces"`
@@ -135,7 +133,6 @@ func TestProjectContextTagsIntegration(t *testing.T) {
 		}
 	}
 
-	// Unknown space key -> 422; stored value unchanged.
 	if _, raw := testhttp.RtJSON(t, h.Srv, http.MethodPut, path, map[string]any{"spaces": []string{"work"}, "all_spaces": false}, h.OpHeaders); raw == nil {
 		t.Fatal("empty response")
 	}

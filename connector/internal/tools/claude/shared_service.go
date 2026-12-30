@@ -31,8 +31,6 @@ func (c *Claude) HeldScopes() (names []string, pids []int) {
 	return nil, pids
 }
 
-// IsSharedService: contract.RunsSharedService — the background service that
-// holds the `claude --bg` sessions (`claude daemon run`).
 func (*Claude) IsSharedService(argv []string) bool {
 	i := slices.Index(argv, "daemon")
 	if i < 1 || i+1 >= len(argv) || argv[i+1] != "run" {

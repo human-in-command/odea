@@ -43,7 +43,6 @@ func TestOldMessagesWithoutFailureNoOutage(t *testing.T) {
 	}
 }
 
-// A vanished working directory (removed worktree) is said as is.
 func TestVanishedFolderSaid(t *testing.T) {
 	b := newBench(t)
 	key := "cse_06DoSsIeR"

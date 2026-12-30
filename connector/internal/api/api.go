@@ -25,7 +25,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// DefaultAgent: the default User-Agent.
 const DefaultAgent = "odea-connector/1"
 
 // connectorPrefix: paths the server leaves out of its own NUL check because the
@@ -63,10 +62,9 @@ type Refusal struct {
 	Raw json.RawMessage
 }
 
-// NewRefusal follows `RefusAgora.__init__`.
-func NewRefusal(code int, body map[string]any) *Refusal { // free JSON by nature, see Refusal.Body
+func NewRefusal(code int, body map[string]any) *Refusal {
 	if body == nil {
-		body = map[string]any{} // free JSON by nature, see Refusal.Body
+		body = map[string]any{}
 	}
 	return &Refusal{
 		Code:      code,
@@ -138,7 +136,7 @@ func formatFloatErrorName(x float64) string {
 // WhatToDo.
 func DecodeRefusal(code int, raw []byte) *Refusal {
 	text := strings.ToValidUTF8(string(raw), "\uFFFD")
-	var body map[string]any // free JSON by nature, see Refusal.Body
+	var body map[string]any
 	if json.Unmarshal([]byte(text), &body) != nil {
 		body = nil
 	}
@@ -161,7 +159,6 @@ func (r *Refusal) Error() string {
 	return strings.TrimSpace(fmt.Sprintf("HTTP %d %s : %s", r.Code, r.ErrorName, r.Why()))
 }
 
-// Why and WhatToDo: the fields of the error body.
 func (r *Refusal) Why() string {
 	if r.Envelope != nil && r.Envelope.Why != "" {
 		return r.Envelope.Why
@@ -178,7 +175,6 @@ func (r *Refusal) WhatToDo() string {
 	return s
 }
 
-// Client calls Odea.
 type Client struct {
 	URL     string
 	Token   string
@@ -191,7 +187,7 @@ type Client struct {
 	SessionSecret apiv3.SessionSecret
 }
 
-// New: a client with the Python's default values (15 s).
+// New returns a client with a 15 s timeout.
 func New(agoraURL, token string) *Client {
 	return &Client{URL: agoraURL, Token: token, Agent: DefaultAgent, Timeout: 15 * time.Second,
 		Http: &http.Client{Transport: Transport, CheckRedirect: CheckRedirect}}
@@ -370,9 +366,7 @@ func Request(method, address string, body io.Reader, headers map[string]string, 
 	return status, raw, err
 }
 
-// RequestHeaders: Request, which also returns the response headers
-// (`Retry-After` of a 429). Same point of execution, nothing more: Request
-// is its wrapper.
+// RequestHeaders is Request, which also returns the response headers (`Retry-After` of a 429).
 func RequestHeaders(method, address string, body io.Reader, headers map[string]string, timeout time.Duration, h *http.Client) (status int, raw []byte, respHeaders http.Header, err error) {
 	req, err := http.NewRequest(method, address, body)
 	if err != nil {
@@ -401,10 +395,7 @@ func RequestHeaders(method, address string, body io.Reader, headers map[string]s
 	return rep.StatusCode, raw, rep.Header, nil
 }
 
-// ErrTimeout: sentinel for a network timeout error — same idea as
-// ErrUnreadableAddress (before, callers compared the text "TimeoutError" of
-// the message). `errors.Is(err, api.ErrTimeout)` spots it, the text of the
-// message does not change.
+// ErrTimeout: sentinel for a network timeout; `errors.Is(err, api.ErrTimeout)` spots it.
 var ErrTimeout = errors.New("network timeout")
 
 // timeoutError: carries the same text as before ("TimeoutError : timed out"),
@@ -414,8 +405,7 @@ type timeoutError struct{ text string }
 func (e *timeoutError) Error() string        { return e.text }
 func (e *timeoutError) Is(target error) bool { return target == ErrTimeout }
 
-// requestError: the network error of a failed call, built only once for
-// both returns of Request (reading the body included).
+// requestError: the network error of a failed call, without the URL or headers.
 func requestError(err error) error {
 	text, timeout := networkReason(err)
 	if timeout {

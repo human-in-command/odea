@@ -1,7 +1,7 @@
 
 import { $, api, clear, errorBox, h, toolName } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
-import { isPlatformAdmin, setBadge } from '../shell/state.ts';
+import { setBadge } from '../shell/state.ts';
 import { freshAnnouncement, readAdminMachines, readEnrollments,
   removedBlock } from '../admin/admin.ts';
 import type { AdminEnrollment } from '../admin/admin.ts';
@@ -457,12 +457,11 @@ export async function loadMachineScreen(rawOpts?: unknown) {
   let candidates: SessionCandidatesResponse | null = null;
   const optional = <T>(read: Promise<T>): Promise<T | null> => read.catch((e) => { if (missedTick(e)) throw e; return null; });
   try {
-    // Reads start in order; enrollments only for a platform administrator.
     const machinesRead: Promise<MachinesReply> = api('GET', '/api/v3/machines', undefined, opts);
     const dispositionsRead = readDispositions(opts);
     const projectsRead: Promise<ProjectsReply> = api('GET', '/api/v3/ui/projects', undefined, opts);
     const adminRead = optional(readAdminMachines(opts));
-    const enrollmentsRead = isPlatformAdmin() ? optional(readEnrollments(opts)) : undefined;
+    const enrollmentsRead = optional(readEnrollments(opts));
     const delegationsRead = optional(api('GET', '/api/v3/ui/decision-delegations', undefined, opts));
     const candidatesRead = optional(api('GET', unfilteredPath('/api/v3/ui/candidates'), undefined, opts) as Promise<Reply<'GET /api/v3/ui/candidates'>>);
     [data, availabilities, directory, tokens, enrollments, delegations, candidates] = await Promise.all([

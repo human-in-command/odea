@@ -65,12 +65,12 @@ func TestHandoffMemoryAidLines(t *testing.T) {
 			Alone:          true,
 		},
 		{
-			ID:             20,
-			Subject:        "Active work",
-			LastActivityAt: &t2,
-			PinnedDocs:     []HandoffDocSummary{{ID: 1, Kind: "doc", Title: "Spec"}},
-			RequestsForMe:  []OpenRequestResume{{ID: 99, Author: "coord", State: WelcomeRequestStatePending}},
-			Wakeups:        []HandoffWakeupSummary{{Number: 1, NextFire: "19:30", Text: "check CI"}},
+			ID:                20,
+			Subject:           "Active work",
+			LastActivityAt:    &t2,
+			StalePinnedDocIDs: []int64{12, 15},
+			RequestsForMe:     []OpenRequestResume{{ID: 99, Author: "coord", State: WelcomeRequestStatePending}},
+			Wakeups:           []HandoffWakeupSummary{{Number: 1, NextFire: "19:30", Text: "check CI"}},
 		},
 	}
 	lines := HandoffMemoryAidLines(threads)
@@ -88,7 +88,7 @@ func TestHandoffMemoryAidLines(t *testing.T) {
 	if idx20 < 0 || idx10 < 0 || idx20 > idx10 {
 		t.Fatalf("expected #20 before #10 (most recent first), got: %q", joined)
 	}
-	if !strings.Contains(joined, "1 pinned") || !strings.Contains(joined, "1 req.") || !strings.Contains(joined, "1 wake.") {
+	if !strings.Contains(joined, "Stale pinned documents: thread 20 #12 #15. `odea doc confirm") || !strings.Contains(joined, "1 req.") || !strings.Contains(joined, "1 wake.") {
 		t.Fatalf("expected summary tags in memory aid: %q", joined)
 	}
 }
@@ -99,17 +99,17 @@ func TestBuildSuccessorInstructionNormalAndEmergency(t *testing.T) {
 	effort := "high"
 	threads := []HandoffThreadInventory{
 		{
-			ID:             42,
-			Subject:        "Handoff Parity",
-			LastActivityAt: &now,
-			ActivityLabel:  "07/12 19:00",
-			Goal:           "Ship full handoff parity",
-			Participants:   []string{"coord@host"},
-			RequestsForMe:  []OpenRequestResume{{ID: 501, Author: "coord@host", State: WelcomeRequestStatePending}},
-			RequestsFromMe: []HandoffRequestSummary{{ID: 502, WaitingOn: []string{"worker@host"}}},
-			Wakeups:        []HandoffWakeupSummary{{Number: 1, NextFire: "20:00", Cadence: "every 30m", Text: "check tests"}},
-			PinnedDocs:     []HandoffDocSummary{{ID: 7, Kind: "doc", Title: "Architecture", Version: 2}},
-			ActiveDocs:     []HandoffDocSummary{{ID: 8, Kind: "note", Title: "Scratchpad"}},
+			ID:                42,
+			Subject:           "Handoff Parity",
+			LastActivityAt:    &now,
+			ActivityLabel:     "07/12 19:00",
+			Goal:              "Ship full handoff parity",
+			Participants:      []string{"coord@host"},
+			RequestsForMe:     []OpenRequestResume{{ID: 501, Author: "coord@host", State: WelcomeRequestStatePending}},
+			RequestsFromMe:    []HandoffRequestSummary{{ID: 502, WaitingOn: []string{"worker@host"}}},
+			Wakeups:           []HandoffWakeupSummary{{Number: 1, NextFire: "20:00", Cadence: "every 30m", Text: "check tests"}},
+			StalePinnedDocIDs: []int64{7},
+			ActiveDocs:        []HandoffDocSummary{{ID: 8, Kind: "note", Title: "Scratchpad"}},
 		},
 		{
 			ID:             43,

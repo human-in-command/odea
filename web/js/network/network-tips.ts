@@ -40,7 +40,6 @@ export function hideTip() {
   if (tip) (tip as HTMLElement).hidden = true;
 }
 
-// Tooltip position.
 export function placeTip(cx: number, cy: number) {
   const wrap = $('#graph-wrap') as HTMLElement;
   const tip = $('#gtip') as HTMLElement;

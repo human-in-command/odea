@@ -203,7 +203,6 @@ func sameOrderedContents(a, b any) bool {
 	return false
 }
 
-// ClaudeJSON formats a value parsed by parseOrderedJSON as JSON.stringify(v, null, 2).
 func ClaudeJSON(v any) string {
 	var b strings.Builder
 	jsJSON(&b, v, 0)

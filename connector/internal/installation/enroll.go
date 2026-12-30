@@ -280,7 +280,6 @@ func WriteToken(path, token string, replace bool) error {
 	return machine.WriteAtomic(path, []byte(token+"\n"), 0o600)
 }
 
-// ReadToken: the token of a file ("" if missing).
 func ReadToken(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -313,8 +312,6 @@ func Configuration(url, token string) (*ConfigView, error) {
 	return cfg, err
 }
 
-// TokenRefused: does the error say that the token is not (or no longer)
-// valid?
 func TokenRefused(err error) bool {
 	var r *api.Refusal
 	return errors.As(err, &r) && (r.Code == 401 || r.Code == 403)

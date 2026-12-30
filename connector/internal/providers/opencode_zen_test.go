@@ -210,8 +210,8 @@ func TestOpenCodeZenZeroConfigCLIAutoDetection(t *testing.T) {
 		if acc.Provider != "opencode" || acc.Type != "subscription" || acc.BillingTier != "free" {
 			t.Fatalf("unexpected account metadata: %+v", acc)
 		}
-		if len(acc.Tools) != 1 || acc.Tools[0] != "opencode" {
-			t.Fatalf("unexpected tools: %+v", acc.Tools)
+		if servingTools(acc) != "opencode" {
+			t.Fatalf("unexpected tools: %+v", servingTools(acc))
 		}
 		if got := p.Identifier(acc); got != "opencode:zen:free" {
 			t.Fatalf("Identifier = %q, want opencode:zen:free", got)

@@ -320,6 +320,8 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 				WindowName:    item.payload.Window,
 				Utilization:   item.payload.Utilization,
 				ResetsAt:      resetsAt,
+				Used:          item.payload.Used,
+				Limit:         item.payload.Limit,
 				MeasuredAt:    item.measuredAt,
 			})
 			if latestMeasured == nil || item.measuredAt.After(*latestMeasured) {

@@ -10,10 +10,8 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { figuresRows, thresholdLabel } from '../for-you/auto-answers-pure.ts';
 import { PROJECT_CHOICES, projectChoice, projectRequest } from './project-auto-answers-pure.ts';
 
-// Re-read after 30s so global changes made on For You appear without reload.
 const READ_TTL_MS = 30000;
 
-/** `failed` marks owner-only server refusals so the card stays hidden. */
 const reads: Map<number, { data: AutoAnswers | null, at: number, loading: boolean, failed: boolean }> = new Map();
 
 export function createRepositoriesAutoAnswers(ctx: Pick<Ctx, 'render' | 'setFeedback'>) {
@@ -39,7 +37,6 @@ export function createRepositoriesAutoAnswers(ctx: Pick<Ctx, 'render' | 'setFeed
     return thresholdLabel(choice);
   }
 
-  /** Ground truth: update card only from confirmed server reply. */
   async function write(repo: ProjectView, choice: string) {
     const body = projectRequest(choice);
     if (!body) return;

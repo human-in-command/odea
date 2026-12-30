@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// RateLimitFreshness is the maximum age of a status-line `rate_limits`
-// snapshot before it is considered stale and omitted from ReadSessionQuotas.
 const RateLimitFreshness = 30 * time.Minute
 
 type rateLimitSnapshot struct {
@@ -30,9 +28,6 @@ type rateLimitsPayload struct {
 	SevenDay   json.RawMessage `json:"seven_day"`
 }
 
-// ParseStatusLineRateLimits (pure) extracts Claude Code's `rate_limits`
-// windows (`five_hour` -> `"5h"`, `seven_day` -> `"week"`) from a status-line
-// JSON payload.
 func ParseStatusLineRateLimits(data any) []rateLimitSnapshot {
 	if data == nil {
 		return nil
@@ -111,9 +106,6 @@ func parseResetsAt(raw json.RawMessage) *int64 {
 	return nil
 }
 
-// RateLimitWindows (pure) converts status-line `rate_limits` snapshots into
-// Odea quota windows. Returns nil when no measurement was recorded, when it is
-// older than RateLimitFreshness, or when every window has already reset.
 func RateLimitWindows(snapshots []rateLimitSnapshot, measuredAt, now time.Time) []contract.Window {
 	if len(snapshots) == 0 || measuredAt.IsZero() || now.Sub(measuredAt) > RateLimitFreshness {
 		return nil
@@ -146,8 +138,6 @@ func RateLimitWindows(snapshots []rateLimitSnapshot, measuredAt, now time.Time) 
 	return out
 }
 
-// RecordRateLimits: contract.RateLimitsRecorder — stores the latest
-// `rate_limits` snapshot reported by Claude Code's status line.
 func (c *Claude) RecordRateLimits(data any, at time.Time) {
 	snaps := ParseStatusLineRateLimits(data)
 	if len(snaps) == 0 {
@@ -166,9 +156,6 @@ func (c *Claude) rateLimitNow() time.Time {
 	return time.Now()
 }
 
-// ReadSessionQuotas: contract.SessionQuotas — rolling windows from the latest
-// recent Claude Code status-line `rate_limits` report, or nil when none is
-// held or recent.
 func (c *Claude) ReadSessionQuotas() *contract.Quotas {
 	c.rlmu.Lock()
 	snaps := append([]rateLimitSnapshot(nil), c.rateLimits...)

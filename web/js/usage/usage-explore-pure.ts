@@ -211,7 +211,6 @@ export function buildExploreApiUrl(filter: ExploreFilterState, options?: { inclu
 // Matches server usageMinutesMaxSpan (6 h).
 const USAGE_MINUTES_MAX_SPAN_MS = 6 * 60 * 60 * 1000;
 
-/** Leave from/to unset for server default when no slice or custom range; clamp to 6 h max. */
 export function buildExploreMinutesUrl(sessionId: number, filter: ExploreFilterState): string {
   const hasSlice = Boolean(filter.sliceFrom && filter.sliceTo);
   const rawFrom = cleanIsoParam(hasSlice ? filter.sliceFrom : filter.from);
@@ -356,7 +355,6 @@ export function compareRowDisplayLabel(row: Apiv3UsageCompareRow, groupBy: Apiv3
   return row.label || row.key;
 }
 
-// Prioritize role and thread over generic tool names.
 export function sessionPrimaryTitle(session: UiUsageSessionItem, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   const role = (session.role || '').trim();

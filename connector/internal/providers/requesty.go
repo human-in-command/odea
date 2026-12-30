@@ -144,11 +144,11 @@ func (r *Requesty) label() string {
 	return "Requesty"
 }
 
-func (r *Requesty) tools() []string {
+func (r *Requesty) configuredTools() []string {
 	if r.conf != nil && !r.conf.Disabled && len(r.conf.Tools) > 0 {
 		return append([]string(nil), r.conf.Tools...)
 	}
-	return []string{"opencode"}
+	return nil
 }
 
 // authPaths returns candidate locations of OpenCode's auth.json.
@@ -313,12 +313,13 @@ func (r *Requesty) MachineAccounts() ([]contract.LocalAccount, error) {
 		accConf.QuotaURL = u
 	}
 	return []contract.LocalAccount{{
-		Provider:    requestyProvider,
-		Label:       r.label(),
-		Type:        "subscription",
-		BillingTier: "free",
-		Tools:       r.tools(),
-		Conf:        accConf,
+		Provider:        requestyProvider,
+		Label:           r.label(),
+		Type:            "subscription",
+		BillingTier:     "free",
+		AccessMode:      gatewayAccessMode(token),
+		ConfiguredTools: r.configuredTools(),
+		Conf:            accConf,
 	}}, nil
 }
 

@@ -16,7 +16,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Facts: what a tool read in its turn's output — and only that.
 type Facts struct {
 	Tool       string // the adapter ("pi", "dsh") — prefixes the causes
 	Session    string // the session id the output carries
@@ -86,13 +85,11 @@ func RateLimited(outcome string, status int) bool {
 	return outcome == "error" && status == 429
 }
 
-// NextUTCMidnight (pure): next UTC midnight.
 func NextUTCMidnight(now time.Time) time.Time {
 	y, m, d := now.UTC().Date()
 	return time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)
 }
 
-// QuotaWindow (pure): maps a rate-limited turn to the Odea (window, resumeAt).
 func QuotaWindow(rateLimited bool, errMessage string, now time.Time) (window string, resumed time.Time, report bool) {
 	if !rateLimited {
 		return "", time.Time{}, false
@@ -108,7 +105,6 @@ func QuotaWindow(rateLimited bool, errMessage string, now time.Time) (window str
 	}
 }
 
-// FirstFile: the first existing regular-file candidate, "" if none.
 func FirstFile(candidates []string) string {
 	for _, c := range candidates {
 		if c != "" && machine.IsRegularFile(c) {

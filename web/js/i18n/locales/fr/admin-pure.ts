@@ -262,6 +262,7 @@ export const TEXTS: Record<string, string> = {
   'cond.unavailable': 'Le relevé de conduite est indisponible sur cette plateforme.',
   'cond.more_agents': '+{n} autre(s) agent(s)',
   'cond.rule.goal_stale': 'But du fil ancien',
+  'cond.rule.pinned_doc_stale': 'Document épinglé ancien',
   'cond.rule.steps_stale': 'Étapes du fil pas à jour',
   'cond.rule.too_long': 'Message long sans résumé',
   'cond.rule.question_too_thin': 'Question humaine trop courte',

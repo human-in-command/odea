@@ -12,7 +12,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// tokensBlock: what one read pass reads at most at once.
 const tokensBlock = 1 << 20
 
 // tokenCount: where the reading of a transcript stands. Pret: the file has
@@ -30,7 +29,6 @@ type tokenCount struct {
 	split bool
 }
 
-// usageLine: the only fields read from a transcript line.
 type usageLine struct {
 	Type        string `json:"type"`
 	IsSidechain bool   `json:"isSidechain"`

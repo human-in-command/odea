@@ -19,7 +19,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Turn: a started turn process (replaceable by tests).
 type Turn interface {
 	Finished() <-chan struct{}
 	Result() (string, error)
@@ -59,7 +58,6 @@ type Conv interface {
 	SetSpineScopes([]string)
 }
 
-// Spine: the adapter hooks the shared engine drives.
 type Spine[C Conv] interface {
 	SpineLock()
 	SpineUnlock()

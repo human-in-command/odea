@@ -68,13 +68,11 @@ func TestReadTokensPromptMeanRecoverableByServer(t *testing.T) {
 	c.root = dir
 	s := &contract.LocalSession{Tool: Tool, Key: "k1"}
 
-	// First push: prompts 1000 and 3000 (a duplicated line must not count).
 	write(usageJSON("a", 100, 800, 100, 100, 0, true) + usageJSON("a", 100, 800, 100, 100, 0, true) + usageJSON("b", 200, 2500, 300, 0, 300, true))
 	p1, err := c.ReadTokens(s)
 	if err != nil || p1 == nil {
 		t.Fatalf("%v %+v", err, p1)
 	}
-	// Second push: three more requests, prompts 5000, 6000, 7000.
 	write(usageJSON("c", 500, 4000, 500, 500, 0, true) + usageJSON("d", 600, 5000, 400, 0, 400, true) + usageJSON("e", 700, 6000, 300, 300, 0, true))
 	p2, err := c.ReadTokens(s)
 	if err != nil || p2 == nil {
@@ -86,7 +84,6 @@ func TestReadTokensPromptMeanRecoverableByServer(t *testing.T) {
 	if p1.PromptTokensPerCall != 2000 {
 		t.Fatalf("première moyenne : %d", p1.PromptTokensPerCall)
 	}
-	// The server's formula (computePromptPerCallDelta).
 	delta := p2.Requests - p1.Requests
 	got := (p2.PromptTokensPerCall*p2.Requests - p1.PromptTokensPerCall*p1.Requests) / delta
 	if got != 6000 {

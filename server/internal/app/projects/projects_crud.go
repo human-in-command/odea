@@ -69,8 +69,6 @@ type scoredProject struct {
 	view  ProjectView
 }
 
-// scoreProjectItem builds the view of one repository for the list, applying
-// the status filter and the optional query score; ok is false when filtered out.
 func (s *Service) scoreProjectItem(st projectListState, r domain.Repository, query, filterStatus string) (scoredProject, bool) {
 	if filterStatus != "" && filterStatus != "all" && r.Status != filterStatus {
 		return scoredProject{}, false
@@ -136,8 +134,6 @@ func rankProjectView(v ProjectView) (status int, act int, last int64) {
 	return status, act, last
 }
 
-// lessScoredProject orders two list entries: active first, then query relevance
-// or activity recency, then display name.
 func lessScoredProject(hasQuery bool, a, b scoredProject) bool {
 	sa, aa, la := rankProjectView(a.view)
 	sb, ab, lb := rankProjectView(b.view)
@@ -229,9 +225,6 @@ func validateCreateProjectInput(in CreateProjectInput) (displayName, status stri
 	return displayName, status, nil
 }
 
-// canonicalProjectKey derives the canonical key of a new project: the
-// normalized remote when given, else the machine/path fallback, else a
-// display-name based local key.
 func canonicalProjectKey(in CreateProjectInput, machineName string, displayName string, forgeMap map[string]string) string {
 	canonicalKey := ""
 	if strings.TrimSpace(in.Remote) != "" {
@@ -250,8 +243,6 @@ func canonicalProjectKey(in CreateProjectInput, machineName string, displayName 
 	return domain.TruncateRunes(canonicalKey, domain.ProjectCanonicalKeyMax)
 }
 
-// createProjectInTx creates the repository row and its spaces and optional
-// machine presence inside one transaction.
 func (s *Service) createProjectInTx(ctx context.Context, actor domain.Actor, in CreateProjectInput, displayName, status, machineName, canonicalKey string, cleanSpaces []string, now time.Time) (domain.Repository, error) {
 	var created domain.Repository
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -294,7 +285,6 @@ func (s *Service) createProjectInTx(ctx context.Context, actor domain.Actor, in 
 			if err != nil && !errors.Is(err, domain.ErrNotFound) {
 				return domain.Unavailable(err)
 			}
-			// An unknown machine name leaves the project without a presence.
 			if err == nil {
 				_, err = s.stores.Presence.UpsertPresence(txCtx, domain.RepositoryPresence{
 					RepositoryID: created.ID,
@@ -314,8 +304,6 @@ func (s *Service) createProjectInTx(ctx context.Context, actor domain.Actor, in 
 	return created, err
 }
 
-// applyCreateProjectSpaces assigns the requested spaces, defaulting to the
-// owner's default space when none was given.
 func (s *Service) applyCreateProjectSpaces(ctx context.Context, ownerUserID, repoID int64, allSpaces bool, cleanSpaces []string, now time.Time, created *domain.Repository) error {
 	var defKey string
 	if len(cleanSpaces) == 0 && !allSpaces {

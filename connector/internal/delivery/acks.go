@@ -1,5 +1,3 @@
-// The acknowledgements: the inputs already dropped off, and their real
-// reading.
 package delivery
 
 import (
@@ -89,8 +87,6 @@ func decodeConnectorAcks(raw []byte) []decodedAckEntry {
 	return out
 }
 
-// SendAcks follows `envoyer_accuses`: the pending acknowledgements, in
-// one batch.
 func (l *Deliverer) SendAcks() {
 	l.acksM.Lock()
 	defer l.acksM.Unlock()
@@ -166,8 +162,7 @@ func (l *Deliverer) SendAcks() {
 	}
 }
 
-// CollectEntries follows `releve_entrees`: the messages that ACTUALLY entered
-// are acknowledged. True if there are any.
+// Only the messages that actually entered the session are acknowledged.
 func (l *Deliverer) CollectEntries() bool {
 	seenSet := false
 	l.mu.Lock()
@@ -203,7 +198,7 @@ func (l *Deliverer) CollectEntries() bool {
 					}
 				}
 			}
-			if line := s.enters(id); line != 0 { // ✅
+			if line := s.enters(id); line != 0 {
 				handedOver = append(handedOver, line)
 			}
 		}

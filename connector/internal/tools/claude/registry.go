@@ -15,7 +15,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// RegistryEntry represents a session file in ~/.claude/sessions/<pid>.json.
 type RegistryEntry struct {
 	PID                 json.RawMessage `json:"pid"`
 	SessionID           json.RawMessage `json:"sessionId"`
@@ -55,7 +54,6 @@ func executable(p, goos string) bool {
 	return st.Mode()&0o111 != 0
 }
 
-// ExecutableWindows: a name Windows executes (.exe, .cmd, .bat, .com).
 func ExecutableWindows(p string) bool {
 	switch strings.ToLower(filepath.Ext(p)) {
 	case ".exe", ".cmd", ".bat", ".com":
@@ -86,8 +84,6 @@ func (c *Claude) DetectInstallation() (*contract.Installation, error) {
 	return &contract.Installation{Tool: Tool, Binary: b}, nil
 }
 
-// Registry: the registry entries whose process is alive (and is the same one:
-// `procStart`). An unreadable entry is ignored.
 func (c *Claude) Registry() []*RegistryEntry {
 	files, _ := filepath.Glob(filepath.Join(escapedGlob(c.root, c.machine.Name()), "sessions", "*.json"))
 	sort.Strings(files)
@@ -175,18 +171,12 @@ func (c *Claude) hasPrimitive() bool {
 	return !contract.IsNotSupported(err)
 }
 
-// LocalSession: by the declared pid, otherwise by `sessionId` = `session_key`.
 func (c *Claude) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	return c.LocalSessionIn(ref, nil)
 }
 
-// OpenRegistry: contract.OpenableRegistry — the registry read once for a whole
-// round of sessions.
 func (c *Claude) OpenRegistry() contract.Registry { return c.Registry() }
 
-// LocalSessionWithRegistry: contract.OpenableRegistry — same as LocalSession,
-// in the registry already opened by OpenRegistry (nil or of another type:
-// re-read).
 func (c *Claude) LocalSessionWithRegistry(ref contract.SessionRef, registry contract.Registry) (*contract.LocalSession, *contract.No) {
 	r, _ := registry.([]*RegistryEntry)
 	return c.LocalSessionIn(ref, r)
@@ -214,7 +204,6 @@ func findRegistryEntry(registry []*RegistryEntry, pid *int, key string) *Registr
 	return nil
 }
 
-// LocalSessionIn: same, in an already read registry (nil: re-read).
 func (c *Claude) LocalSessionIn(ref contract.SessionRef, registry []*RegistryEntry) (*contract.LocalSession, *contract.No) {
 	if !c.hasPrimitive() {
 		return nil, &contract.No{Reason: "machine adapter " + c.machine.Name() + " cannot tell whether a " +
@@ -258,7 +247,6 @@ func (c *Claude) launchedSessionFallback(ref contract.SessionRef) *contract.Loca
 	return s
 }
 
-// Version: that of the session, otherwise that of the installation.
 func (c *Claude) Version(s *contract.LocalSession) string {
 	if s != nil && s.Version != "" {
 		return s.Version
@@ -270,7 +258,6 @@ func (c *Claude) Version(s *contract.LocalSession) string {
 	return i.Version
 }
 
-// ProcessSessions: pid → session key, from the registry.
 func (c *Claude) ProcessSessions() map[int]string {
 	out := map[int]string{}
 	for _, e := range c.Registry() {
@@ -319,5 +306,4 @@ func (c *Claude) DeliverCondition(s *contract.LocalSession) string {
 		"will be handed over on its next startup)"
 }
 
-// ExecutableName: contract.ExecutableName.
 func (c *Claude) ExecutableName() string { return "claude" }

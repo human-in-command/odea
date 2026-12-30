@@ -418,8 +418,6 @@ func (s *Service) markPresencesOnline(ctx context.Context, ownerUserID int64, no
 	return nil
 }
 
-// repoActivity scores a repository's activity over the 30-day window from the agents matching it
-// and the threads those agents joined.
 func repoActivity(repo domain.Repository, presences []domain.RepositoryPresence, rows []domain.AgentActivityRow, threads []domain.AgentThreadRow, now time.Time) domain.ProjectActivity {
 	paths := make([]string, 0, len(presences))
 	for _, p := range presences {
@@ -513,7 +511,6 @@ func (s *Service) escalateOverdueDisputes(ctx context.Context, ownerUserID int64
 	return nil
 }
 
-// ForYouAlert is an open sheet alert enriched for the owner's For You screen.
 type ForYouAlert struct {
 	Alert         domain.RepositoryAlert
 	RepositoryKey string
@@ -522,8 +519,6 @@ type ForYouAlert struct {
 	NewAuthor     *string
 }
 
-// ForYouAlerts escalates overdue disputes, then lists the owner's open sheet alerts with the
-// authors of the base and new versions.
 func (s *Service) ForYouAlerts(ctx context.Context, userID int64) ([]ForYouAlert, error) {
 	if userID <= 0 {
 		return []ForYouAlert{}, nil

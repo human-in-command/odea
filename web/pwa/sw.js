@@ -173,6 +173,8 @@ const MODULES = [
   'for-you/for-you-rows.ts',
   'for-you/for-you-sections-pure.ts',
   'for-you/for-you-send-pure.ts',
+  'for-you/for-you-session-end-pure.ts',
+  'for-you/for-you-session-end.ts',
   'for-you/for-you-shape-pure.ts',
   'for-you/for-you-shape.ts',
   'for-you/for-you-shared.ts',

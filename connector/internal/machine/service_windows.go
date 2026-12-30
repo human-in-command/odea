@@ -2,12 +2,7 @@
 
 package machine
 
-// Pointer 1 on Windows (extracted from windows.go, which mixed the machine
-// and this service): the "Odea" scheduled task, run and read by schtasks.
-//
-// A merge of the former `contrat.Service` (start, state — here) and
-// `installation.Service` (setting, removal — formerly in
-// `installation/service_windows.go`): a single implementation.
+// Pointer 1 on Windows: the "Odea" scheduled task, run and read by schtasks.
 
 import (
 	"errors"
@@ -23,10 +18,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// TaskName: the name of the service's scheduled task.
 const TaskName = "Odea"
 
-// taskName: kept for the readability of messages (formerly `installation`).
 const taskName = TaskName
 
 type taskService struct{}

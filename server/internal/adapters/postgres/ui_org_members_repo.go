@@ -23,7 +23,6 @@ type uiWithdrawnParticipation struct {
 	agentID  int64
 }
 
-// GetOrgMemberByLogin resolves an organization member by normalized login.
 func (r *UIRepo) GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin string) (uiports.UIOrgMemberRow, error) {
 	var out uiports.UIOrgMemberRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -39,7 +38,6 @@ func (r *UIRepo) GetOrgMemberByLogin(ctx context.Context, orgID int64, normLogin
 	return out, nil
 }
 
-// GetUserLoginByID returns the user's login, or "" when no row exists.
 func (r *UIRepo) GetUserLoginByID(ctx context.Context, userID int64) (string, error) {
 	var login string
 	err := r.q(ctx).QueryRow(ctx, `SELECT login FROM users WHERE id = $1`, userID).Scan(&login)
@@ -265,7 +263,6 @@ func (r *UIRepo) removeOrgParticipationsAndAnnounceTx(ctx context.Context, now t
 	return ids, nil
 }
 
-// GetOrgAccountStateTarget loads a target user's organization-scoped account state metadata.
 func (r *UIRepo) GetOrgAccountStateTarget(ctx context.Context, orgID int64, normLogin string) (uiports.UIOrgAccountStateRow, error) {
 	var out uiports.UIOrgAccountStateRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -317,6 +314,60 @@ func (r *UIRepo) SetOrgAccountStateTx(ctx context.Context, p uiports.SetOrgAccou
 		tid := p.TargetUserID
 		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, action, "user", &tid, userOrganizationDetails{Login: p.TargetLogin, OrganizationID: p.OrgID}); err != nil {
 			return fmt.Errorf("audit %s: %w", action, err)
+		}
+		return nil
+	})
+}
+
+// ChangeOrgMemberRoleTx sets an organization member's role. The owners and both members involved are locked in user_id order, so two owners demoting each other at once cannot both pass the last-owner rule.
+func (r *UIRepo) ChangeOrgMemberRoleTx(ctx context.Context, params uiports.ChangeOrgMemberRoleTxParams) error {
+	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		queries := r.q(txCtx)
+		rows, err := queries.Query(txCtx, `
+			SELECT user_id, role FROM memberships
+			WHERE organization_id = $1 AND (role = 'owner' OR user_id IN ($2, $3))
+			ORDER BY user_id FOR UPDATE`,
+			params.OrgID, params.ActorUserID, params.TargetUserID)
+		if err != nil {
+			return fmt.Errorf("lock organization memberships: %w", err)
+		}
+		defer rows.Close()
+		roles := make(map[int64]domain.OrgRole)
+		ownerCount := 0
+		for rows.Next() {
+			var userID int64
+			var role string
+			if err := rows.Scan(&userID, &role); err != nil {
+				return fmt.Errorf("scan organization membership: %w", err)
+			}
+			roles[userID] = domain.OrgRole(role)
+			if role == string(domain.OrgRoleOwner) {
+				ownerCount++
+			}
+		}
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("iterate organization memberships: %w", err)
+		}
+		rows.Close()
+
+		current, ok := roles[params.TargetUserID]
+		if !ok {
+			return domain.ErrNotFound
+		}
+		if refusal := domain.DecideOrgRoleChange(roles[params.ActorUserID], current, params.Role, ownerCount); refusal != nil {
+			return refusal
+		}
+		if current == params.Role {
+			return nil
+		}
+		if _, err := queries.Exec(txCtx, `UPDATE memberships SET role = $3 WHERE organization_id = $1 AND user_id = $2`,
+			params.OrgID, params.TargetUserID, string(params.Role)); err != nil {
+			return fmt.Errorf("update organization member role: %w", err)
+		}
+		uid := params.ActorUserID
+		oid := params.OrgID
+		if err := r.insertInvitationAuditLog(txCtx, params.Now, &uid, "membership.role", "organization", &oid, organizationRoleDetails{Login: params.TargetLogin, PreviousRole: string(current), Role: string(params.Role)}); err != nil {
+			return fmt.Errorf("audit membership.role: %w", err)
 		}
 		return nil
 	})
