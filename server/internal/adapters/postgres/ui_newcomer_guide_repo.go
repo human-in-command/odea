@@ -10,27 +10,10 @@ import (
 )
 
 // loadNewcomerGuide reads what the three-step guide is decided from (the person's
-// machines, their tools and decisions, whether an agent has replied) and lets the domain
-// decide. It returns nil once an agent has replied.
+// machines, their tools and decisions) and lets the domain decide. The caller has
+// established that no agent has replied to the person yet.
 func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.NewcomerGuide, error) {
 	var facts domain.NewcomerFacts
-	// An agent replied: a message written by a non-human agent in a thread one of the
-	// person's human agents takes part in.
-	if err := r.q(ctx).QueryRow(ctx, `
-		SELECT EXISTS (
-		  SELECT 1
-		  FROM messages m
-		  JOIN agents au ON au.id = m.author_agent AND au.agent_type <> 'human'
-		  JOIN thread_participants tp ON tp.thread_id = m.thread_id
-		  JOIN agents ah ON ah.id = tp.agent_id AND ah.user_id = $1
-		  WHERE m.kind IN ('message', 'request'))
-	`, userID).Scan(&facts.AgentReplied); err != nil {
-		return nil, fmt.Errorf("query newcomer agent reply: %w", err)
-	}
-	if facts.AgentReplied {
-		return nil, nil
-	}
-
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT m.id, m.name FROM machines m
 		WHERE m.owner_user_id = $1 AND m.kind = 'machine' AND m.retired_at IS NULL

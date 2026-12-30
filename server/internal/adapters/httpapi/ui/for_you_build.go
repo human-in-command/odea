@@ -99,8 +99,7 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	if h.deps.DBReady && actor.UserID > 0 {
 		h.loadForYouDatabaseSections(ctx, actor, now, &s, timer)
 	}
-	h.applyForYouSpaces(ctx, actor.UserID, &s)
-	h.applyForYouItemContext(ctx, actor.UserID, &s)
+	h.applyForYouCardContexts(ctx, actor.UserID, &s)
 	timer.Mark("spaces")
 	return h.forYouPayload(ctx, actor, data, &s)
 }
@@ -181,66 +180,6 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	return out
 }
 
-// applyForYouSpaces derives the work/personal context of every thread-scoped and
-// session-scoped card in For You, in one thread batch and one session batch,
-// for the interface's context filter.
-func (h *Handler) applyForYouSpaces(ctx context.Context, userID int64, s *forYouSections) {
-	h.applyForYouThreadSpaces(ctx, userID, s)
-	h.applyForYouSessionSpaces(ctx, userID, s)
-}
-
-func (h *Handler) applyForYouThreadSpaces(ctx context.Context, userID int64, s *forYouSections) {
-	ids := make(map[int64]struct{})
-	add := func(id int64) {
-		if id > 0 {
-			ids[id] = struct{}{}
-		}
-	}
-	for _, t := range s.threads {
-		add(t.ThreadID)
-	}
-	for _, q := range s.questions {
-		add(q.ThreadID)
-	}
-	for _, i := range s.pendingInvites {
-		add(i.ThreadOrZero())
-	}
-	for _, p := range s.gatewayProposals {
-		add(p.ThreadOrZero())
-	}
-	for _, i := range s.documents {
-		add(i.ThreadID)
-	}
-	for _, i := range s.decks {
-		add(i.ThreadID)
-	}
-	for _, jr := range s.joinRequests {
-		add(jr.ThreadOrZero())
-	}
-	contexts := map[int64]httpx.ThreadContext{}
-	if len(ids) > 0 {
-		contexts = h.reads().LoadThreadContexts(ctx, userID, httpx.MapKeys(ids))
-		for _, c := range contexts {
-			s.unread.Add(c.Unread...)
-		}
-	}
-	for i := range s.threads {
-		s.threads[i].SetContext(contexts[s.threads[i].ThreadID])
-	}
-	httpx.ApplyThreadSpaces(s.questions, contexts)
-	httpx.ApplyThreadSpaces(s.pendingInvites, contexts)
-	httpx.ApplyThreadSpaces(s.gatewayProposals, contexts)
-	httpx.ApplyThreadSpaces(s.documents, contexts)
-	httpx.ApplyThreadSpaces(s.decks, contexts)
-	httpx.ApplyThreadSpaces(s.joinRequests, contexts)
-	if len(s.decks) > 0 || len(s.documents) > 0 {
-		repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, userID)
-		s.unread.Read(ctx, apiv3.UnreadPartRepoColors, err)
-		applyDeckThreadProjectsAndColors(s.decks, contexts, repoSlots, repoColors)
-		applyDeckThreadProjectsAndColors(s.documents, contexts, repoSlots, repoColors)
-	}
-}
-
 func applyDeckThreadProjectsAndColors(
 	items []DeckInboxItemJSON,
 	contexts map[int64]httpx.ThreadContext,
@@ -259,39 +198,6 @@ func applyDeckThreadProjectsAndColors(
 		if hex != "" {
 			items[i].ColorHex = hex
 		}
-	}
-}
-
-func (h *Handler) applyForYouSessionSpaces(ctx context.Context, userID int64, s *forYouSections) {
-	ids := make(map[int64]struct{})
-	add := func(id int64) {
-		if id > 0 {
-			ids[id] = struct{}{}
-		}
-	}
-	for _, h := range s.handoffs {
-		add(h.SessionID)
-	}
-	for _, c := range s.contextSessions {
-		add(c.SessionID)
-	}
-	for _, c := range s.compactions {
-		add(c.session)
-	}
-	for _, p := range s.permissions {
-		add(p.SpacedSessionID())
-	}
-	spaces := map[int64]domain.SpaceSet{}
-	if len(ids) > 0 {
-		readSpaces, unread := h.LoadSessionSpaces(ctx, userID, httpx.MapKeys(ids))
-		spaces = readSpaces
-		s.unread.Add(unread...)
-	}
-	httpx.ApplySessionSpaces(s.handoffs, spaces)
-	httpx.ApplySessionSpaces(s.contextSessions, spaces)
-	httpx.ApplySessionSpaces(s.compactions, spaces)
-	for i := range s.permissions {
-		s.permissions[i].SetSpaces(spaces[s.permissions[i].SpacedSessionID()])
 	}
 }
 

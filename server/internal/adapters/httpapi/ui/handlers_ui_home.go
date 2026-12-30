@@ -100,7 +100,7 @@ func (h *Handler) handleUIMe(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) {
 	h.serveCoalesced(writer, req, "/api/v3/ui/for-you", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
-		ctx, timer := httpx.NewStageTimer(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context()))))
+		ctx, timer := httpx.NewStageTimer(withRepoColorMemo(reqcache.WithSessionExtras(reqcache.WithProjectIndexes(httpx.WithPublicNameCache(r.Context())))))
 		r = r.WithContext(ctx)
 		contextMode, err := h.reads().ContextModeParam(r)
 		if err != nil {

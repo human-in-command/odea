@@ -261,7 +261,7 @@ func (h *Handler) loadRepoColorSlots(ctx context.Context, userID int64) (map[str
 	if h.deps.UI == nil {
 		return repoSlots, repoColors, nil
 	}
-	rows, err := h.deps.UI.ListRepoColorSlots(ctx, userID)
+	rows, err := h.repoColorRows(ctx, userID)
 	if err != nil {
 		return repoSlots, repoColors, err
 	}

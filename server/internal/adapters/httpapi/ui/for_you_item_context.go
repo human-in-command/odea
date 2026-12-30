@@ -5,7 +5,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 type forYouItemRefs struct {
@@ -74,88 +73,38 @@ type forYouItemSlot struct {
 	refs forYouItemRefs
 }
 
-func (h *Handler) applyForYouItemContext(ctx context.Context, userID int64, sections *forYouSections) {
-	slots := forYouItemSlots(sections)
-	if len(slots) == 0 {
-		return
-	}
-	sessionIDs := make(map[int64]struct{})
-	actionIDs := make(map[int64]struct{})
-	ownThreads := make(map[int64]struct{})
+func forYouItemRefIDs(slots []forYouItemSlot) (sessionIDs, actionIDs, ownThreadIDs []int64) {
+	sessions := make(map[int64]struct{})
+	actions := make(map[int64]struct{})
+	threads := make(map[int64]struct{})
 	for _, sl := range slots {
 		if sl.refs.SessionID != 0 {
-			sessionIDs[sl.refs.SessionID] = struct{}{}
+			sessions[sl.refs.SessionID] = struct{}{}
 		}
 		if sl.refs.ActionID != 0 {
-			actionIDs[sl.refs.ActionID] = struct{}{}
+			actions[sl.refs.ActionID] = struct{}{}
 		}
 		if sl.refs.ThreadID != 0 {
-			ownThreads[sl.refs.ThreadID] = struct{}{}
+			threads[sl.refs.ThreadID] = struct{}{}
 		}
 	}
-	threads := h.loadForYouItemThreads(ctx, userID, mapKeysInt64(actionIDs), mapKeysInt64(sessionIDs), sections)
-
-	threadIDs := mapKeysInt64(ownThreads)
-	for id := range threads.ThreadSubjects {
-		threadIDs = append(threadIDs, id)
-	}
-	threadProjects := make(map[int64]string)
-	if reads := h.reads(); reads != nil && len(threadIDs) > 0 {
-		for id, tc := range reads.LoadThreadContexts(ctx, userID, threadIDs) {
-			if len(tc.Projects) > 0 {
-				threadProjects[id] = tc.Projects[0]
-			}
-		}
-	}
-	repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, userID)
-	sections.unread.Read(ctx, apiv3.UnreadPartRepoColors, err)
-	itemLookup := forYouItemLookup{
-		SessionProjects: h.loadSessionProjects(ctx, userID, mapKeysInt64(sessionIDs)),
-		Threads:         threads,
-		ThreadProjects:  threadProjects,
-		RepoSlots:       repoSlots,
-		RepoColors:      repoColors,
-	}
-	for _, sl := range slots {
-		*sl.ctx = resolveForYouItemContext(sl.refs, itemLookup)
-	}
+	return mapKeysInt64(sessions), mapKeysInt64(actions), mapKeysInt64(threads)
 }
 
-func (h *Handler) loadForYouItemThreads(ctx context.Context, userID int64, actionIDs, sessionIDs []int64, sections *forYouSections) forYouItemThreads {
+func (h *Handler) loadForYouItemThreads(ctx context.Context, userID int64, actionIDs, sessionIDs []int64) (forYouItemThreads, error) {
 	empty := forYouItemThreads{
 		ActionThreads:  map[int64]int64{},
 		SessionThreads: map[int64]int64{},
 		ThreadSubjects: map[int64]string{},
 	}
 	if h.deps.UI == nil || userID <= 0 || (len(actionIDs) == 0 && len(sessionIDs) == 0) {
-		return empty
+		return empty, nil
 	}
 	actionThreads, sessionThreads, threadSubjects, err := h.deps.UI.ListForYouItemThreads(ctx, userID, actionIDs, sessionIDs)
-	if !sections.unread.Read(ctx, apiv3.UnreadPartSessionProjects, err) {
-		return empty
-	}
-	return forYouItemThreads{ActionThreads: actionThreads, SessionThreads: sessionThreads, ThreadSubjects: threadSubjects}
-}
-
-func (h *Handler) loadSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo {
-	out := make(map[int64]domain.ProjectIndexRepo, len(sessionIDs))
-	if h.deps.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
-		return out
-	}
-	idx, err := h.LoadProjectIndex(ctx, userID)
-	if err != nil || idx == nil {
-		return out
-	}
-	rows, err := h.deps.UI.ListSessionProjectRows(ctx, sessionIDs)
 	if err != nil {
-		return out
+		return empty, err
 	}
-	for _, row := range ToHTTPXSessionProjectRows(rows) {
-		if p, ok := httpx.ResolveSessionProject(userID, idx, row.Input, row.MachineOwner); ok {
-			out[row.SessionID] = p
-		}
-	}
-	return out
+	return forYouItemThreads{ActionThreads: actionThreads, SessionThreads: sessionThreads, ThreadSubjects: threadSubjects}, nil
 }
 
 func forYouItemSlots(sections *forYouSections) []forYouItemSlot {
