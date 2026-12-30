@@ -54,6 +54,9 @@ const (
 	EventKindBlockStatus            EventKind = "block_status"
 	EventKindBlockRemark            EventKind = "block_remark"
 	EventKindDocumentRemark         EventKind = "document_remark"
+	EventKindStepAdded              EventKind = "step_added"
+	EventKindStepStatus             EventKind = "step_status"
+	EventKindStepRemoved            EventKind = "step_removed"
 )
 
 var allEventKinds = []EventKind{
@@ -94,6 +97,9 @@ var allEventKinds = []EventKind{
 	EventKindBlockStatus,
 	EventKindBlockRemark,
 	EventKindDocumentRemark,
+	EventKindStepAdded,
+	EventKindStepStatus,
+	EventKindStepRemoved,
 }
 
 var validEventKinds = func() map[EventKind]bool {
@@ -130,6 +136,9 @@ var legacyEventNames = map[string]EventKind{
 	"bloc_remarque":     EventKindBlockRemark,
 	"document_remarque": EventKindDocumentRemark,
 	"attente_tour":      EventKindWaitingTurn,
+	"etape_ajout":       EventKindStepAdded,
+	"etape_statut":      EventKindStepStatus,
+	"etape_retrait":     EventKindStepRemoved,
 }
 
 func AllEventKinds() []EventKind {

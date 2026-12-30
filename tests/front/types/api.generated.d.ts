@@ -3302,6 +3302,13 @@ export interface Apiv3RemoveParticipantResponse {
   system_message_id: number;
 }
 
+/** Go: odea/shared/apiv3.ReplaceThreadStepsResponse */
+export interface Apiv3ReplaceThreadStepsResponse {
+  steps: Apiv3ThreadSteps;
+  system_message_ids: number[] | null;
+  thread_id: number;
+}
+
 /** Go: odea/shared/apiv3.ReplyFile */
 export interface Apiv3ReplyFile {
   id: number;
@@ -4104,6 +4111,30 @@ export interface Apiv3ThreadRequestsResponse {
 
 /** Go: odea/shared/apiv3.ThreadState */
 export type Apiv3ThreadState = 'archived' | 'closed' | 'open';
+
+/** Go: odea/shared/apiv3.ThreadStep */
+export interface Apiv3ThreadStep {
+  added_at: string;
+  added_by: string | null;
+  body: string;
+  id: number;
+  status: Apiv3ThreadStepStatus;
+  status_at: string | null;
+  updated_at: string;
+}
+
+/** Go: odea/shared/apiv3.ThreadStepStatus */
+export type Apiv3ThreadStepStatus = 'done' | 'in_progress' | 'to_discuss';
+
+/** Go: odea/shared/apiv3.ThreadSteps */
+export interface Apiv3ThreadSteps {
+  hidden_done: number;
+  items: Apiv3ThreadStep[] | null;
+  stale: boolean;
+  updated_at: string | null;
+  version: string;
+  visible: Apiv3ThreadStep[] | null;
+}
 
 /** Go: odea/shared/apiv3.ThreadTeam */
 export interface Apiv3ThreadTeam {
@@ -7332,8 +7363,34 @@ export interface DomainShowableSheet {
   status?: Apiv3ProjectStatus;
 }
 
+/** Go: odea/server/internal/domain.StepAddedEvent */
+export interface DomainStepAddedEvent {
+  actor: DomainEventActor;
+  body: string;
+  status: Apiv3ThreadStepStatus;
+  step_id?: number;
+}
+
+/** Go: odea/server/internal/domain.StepRemovedEvent */
+export interface DomainStepRemovedEvent {
+  actor: DomainEventActor;
+  body: string;
+  status?: Apiv3ThreadStepStatus;
+  step_id?: number;
+}
+
+/** Go: odea/server/internal/domain.StepStatusEvent */
+export interface DomainStepStatusEvent {
+  actor: DomainEventActor;
+  body: string;
+  from: Apiv3ThreadStepStatus;
+  previous_body?: string;
+  step_id?: number;
+  to: Apiv3ThreadStepStatus;
+}
+
 /** Go: odea/server/internal/domain.ThreadEvent */
-export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainWaitingTurnEvent | DomainWakeEvent;
+export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
 
 /** Go: odea/server/internal/domain.ThreadSheetState */
 export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
@@ -7516,6 +7573,9 @@ export interface EventDataByName {
   reopened: DomainReopenedEvent;
   request_withdrawn: DomainRequestWithdrawnEvent;
   secret_for_human: DomainSecretForHumanEvent;
+  step_added: DomainStepAddedEvent;
+  step_removed: DomainStepRemovedEvent;
+  step_status: DomainStepStatusEvent;
   waiting_turn: DomainWaitingTurnEvent;
   wake: DomainWakeEvent;
 }
@@ -7889,6 +7949,7 @@ export interface MessagingThreadDetailResponse {
   scope: string;
   spaces: string[] | null;
   state: Apiv3ThreadState;
+  steps: Apiv3ThreadSteps;
   subject: string;
   system_message_id?: number;
   team: Apiv3ThreadTeam | null;
@@ -11946,6 +12007,7 @@ export interface Routes {
   'PUT /api/v3/threads/{thread_id}/access': Apiv3ThreadAccessSetResponse;
   'PUT /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'PUT /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
+  'PUT /api/v3/threads/{thread_id}/steps': Apiv3ReplaceThreadStepsResponse;
   'PUT /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
   'PUT /api/v3/ui/machines/{id}/launches-elsewhere': UiMachineLaunchesElsewhereResponse;
   'PUT /api/v3/ui/me/display': Apiv3DisplayPreferenceResponse;
@@ -11964,6 +12026,7 @@ export interface Routes {
   'PUT /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'PUT /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'PUT /api/v3/ui/threads/{thread_id}/pin': UiThreadPinSetJSON;
+  'PUT /api/v3/ui/threads/{thread_id}/steps': Apiv3ReplaceThreadStepsResponse;
 }
 
 /** The response type of one route: Reply<'GET /api/v3/ui/usage'>. */

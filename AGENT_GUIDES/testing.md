@@ -20,7 +20,7 @@ CI runs these on the pull request ([development-workflow](development-workflow.m
 | SQL, migrations, `adapters/postgres/` | `cd server && go test -count=1 ./...` (needs PostgreSQL 17) |
 | `connector/` | `cd connector && go vet ./... && go test -count=1 ./...` |
 | `connector/` OS-specific code | `cd connector && GOOS=darwin GOARCH=arm64 go vet ./... && GOOS=windows GOARCH=amd64 go vet ./...` |
-| `web/`, `tests/front/` | `node --test 'tests/front/**/*.test.*'` (Node 22.18 or later, no install) |
+| `web/`, `tests/front/` | `python3 tools/front_tests.py` (Node 22.18 or later, no install; one Node process per folder, then one process per file listed in `ISOLATED` of that script, each with its reason; `--reverse` runs each folder's files in reverse order) |
 | a Go response type of `/api/v3` | `cd server && go run ./cmd/odea-webcontract`, then commit `tests/front/types/api.generated.d.ts` (see [api-contract](api-contract.md#generated-screen-types)) |
 | a route or a response field of `/api/v3` | `cd server && go run ./cmd/odea-webcontract -openapi api/openapi.v3.yaml -write-openapi`, add a hand-written `summary` for any newly inserted route, and commit `server/api/openapi.v3.yaml` (see [api-contract](api-contract.md)) |
 | the public contract: `server/api/openapi.v3.yaml`, `connector/grammar/`, the `ODEA_*` settings of `odea-server`, or the check itself | `python3 tools/contract_break.py` and `python3 -m unittest tools/contract_break_test.py` (needs PyYAML; see [ADR 0002](../docs/adr/0002-frozen-public-contract-between-major-versions.md)) |

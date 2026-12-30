@@ -91,6 +91,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		mux.HandleFunc("GET "+prefix, h.handleListThreads)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}", h.handleGetThread)
+		mux.HandleFunc("PUT "+prefix+"/{thread_id}/steps", h.handleReplaceThreadSteps)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/join", h.handleJoinThread)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/leave", h.handleLeaveThread)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/close", h.handleCloseThread)

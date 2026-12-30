@@ -428,3 +428,18 @@ func StaleBlockVersion(currentVersion int, currentBy string, updatedAt time.Time
 		"current_at":      updatedAt.UTC().Format(time.RFC3339Nano),
 	})
 }
+
+func StaleThreadStepsVersion(currentVersion string, currentSteps []apiv3.ThreadStep) *Refusal {
+	steps := currentSteps
+	if steps == nil {
+		steps = []apiv3.ThreadStep{}
+	}
+	return Conflict(
+		apiv3.CodeStaleVersion,
+		"Thread steps version mismatch.",
+		"Reload the current steps and retry with their current version.",
+	).WithDetails(openDetails{
+		"current_version": currentVersion,
+		"steps":           steps,
+	})
+}

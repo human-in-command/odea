@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Run the front tests: one Node process per folder, then one process per isolated file.
+
+Folders are found by the command, never listed here: only ISOLATED is written, with
+the reason of each entry. A process writes an end marker when it reaches the end of
+its test run; a test that ends the process early (process.exit) leaves no marker and
+fails the run, with the folder or file named.
+
+Usage: python3 tools/front_tests.py [--root DIR] [--reverse]
+"""
+
+import argparse
+import json
+import posixpath
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FRONT = "tests/front"
+SETUP = "tests/front/setup-locale.mjs"
+REPORTER = "tools/front_tests_reporter.mjs"
+END_MARKER = "front-end"
+COUNT_KEYS = ("tests", "pass", "fail", "skipped", "todo")
+
+ISOLATED = {
+    "tests/front/for-you/": "for-you.ts sets window.matchMedia when it loads and keeps state in for-you-shared.ts.",
+    "tests/front/machines/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
+    "tests/front/network/": "modules that read window and the DOM keep state from their first load (per-file causes not listed yet).",
+    "tests/front/subscriptions/subscription-settings.test.mjs": "subscription-settings.ts keeps its settings block in module state (blockEl), reused by every later test.",
+}
+
+
+def is_isolated(rel: str) -> bool:
+    return any(rel == key or (key.endswith("/") and rel.startswith(key)) for key in ISOLATED)
+
+
+def discover(root: Path) -> list[str]:
+    found = (root / FRONT).rglob("*.test.*")
+    return sorted(p.relative_to(root).as_posix() for p in found if p.is_file())
+
+
+def order(files: list[str], reverse: bool) -> list[str]:
+    return list(reversed(files)) if reverse else list(files)
+
+
+def plan(files: list[str], reverse: bool) -> tuple[list[tuple[str, list[str]]], list[str]]:
+    groups: dict[str, list[str]] = {}
+    isolated: list[str] = []
+    for rel in files:
+        if is_isolated(rel):
+            isolated.append(rel)
+        else:
+            groups.setdefault(posixpath.dirname(rel), []).append(rel)
+    folders = [(folder, order(groups[folder], reverse)) for folder in sorted(groups)]
+    return folders, order(isolated, reverse)
+
+
+def node_command(root: Path, files: list[str]) -> list[str]:
+    return ["node", "--test", "--experimental-test-isolation=none",
+            f"--import={(root / SETUP).as_uri()}",
+            "--test-reporter=spec", "--test-reporter-destination=stdout",
+            f"--test-reporter={root / REPORTER}", "--test-reporter-destination=stderr", *files]
+
+
+def order_entry(root: Path, files: list[str]) -> str:
+    return "".join(f"await import({json.dumps((root / rel).as_uri())});\n" for rel in files)
+
+
+def run_files(root: Path, files: list[str]) -> tuple[int, str]:
+    proc = subprocess.run(node_command(root, files), cwd=root, capture_output=True, text=True)
+    return proc.returncode, proc.stdout + proc.stderr
+
+
+def run_node(root: Path, files: list[str], reverse: bool = False) -> tuple[int, str]:
+    if not reverse or len(files) < 2:
+        return run_files(root, files)
+    with tempfile.TemporaryDirectory(prefix="front-tests-") as tmp:
+        name = f"front-order-{posixpath.dirname(files[0]).replace('/', '-')}.mjs"
+        entry = Path(tmp) / name
+        entry.write_text(order_entry(root, files), encoding="utf-8")
+        return run_files(root, [entry.as_posix()])
+
+
+def parse_output(output: str) -> tuple[bool, list[str], dict[str, int]]:
+    lines = output.splitlines()
+    finished = END_MARKER in lines
+    failures = [line[len("front-fail "):] for line in lines if line.startswith("front-fail ")]
+    counts = {key: 0 for key in COUNT_KEYS}
+    for line in lines:
+        if line.startswith("front-count "):
+            for item in line.split()[1:]:
+                key, value = item.split("=")
+                counts[key] = int(value)
+    return finished, failures, counts
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--reverse", action="store_true", help="run the files of each folder in reverse order")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+
+    expected = discover(root)
+    if not expected:
+        print(f"front tests: no test file under {FRONT}", file=sys.stderr)
+        return 1
+    folders, isolated = plan(expected, args.reverse)
+    passes = [(f"folder {folder}", files) for folder, files in folders]
+    passes += [(f"isolated {rel}", [rel]) for rel in isolated]
+
+    status = 0
+    totals = {key: 0 for key in COUNT_KEYS}
+    for label, files in passes:
+        code, output = run_node(root, files, args.reverse)
+        print(output, end="" if output.endswith("\n") else "\n")
+        finished, _failures, counts = parse_output(output)
+        for key in COUNT_KEYS:
+            totals[key] += counts[key]
+        if not finished:
+            print(f"front tests: {label} did not reach its end: a test ended the process (exit {code})", file=sys.stderr)
+            status = 1
+        elif code != 0:
+            print(f"front tests: {label} exited with {code}", file=sys.stderr)
+            status = 1
+    print(f"front tests: {len(expected)} files in {len(folders)} folder processes "
+          f"and {len(isolated)} isolated processes; {totals['tests']} tests: "
+          f"{totals['pass']} passed, {totals['fail']} failed, {totals['skipped']} skipped, {totals['todo']} todo")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

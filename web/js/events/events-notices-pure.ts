@@ -24,6 +24,17 @@ const STOP_REASONS: Record<string, string> = {
   missing_recipient: 'ev.wakeup_reason_missing_recipient',
 };
 
+const STEP_STATES: Record<string, string> = {
+  to_discuss: 'ev.step_state_to_discuss',
+  in_progress: 'ev.step_state_in_progress',
+  done: 'ev.step_state_done',
+};
+
+function stepLine(key: string, d: EventDataOf<'step_added' | 'step_removed' | 'step_status'>, state = '') {
+  const who = readableName(actorName(d));
+  return sysLine('fil', null, who, tp(key, { who, text: d.body, state }));
+}
+
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 // Map known cadence codes ('once', 'every Nh/Nm', 'days 1..7', 1 = Monday); pass others through.
@@ -97,6 +108,11 @@ export const NOTICE_RENDERERS = {
       libelle: awaitingDelivery(first) ? tp('ev.remis') : null,
     };
   },
+  step_added: (d: EventDataOf<'step_added'>) => stepLine('ev.step_added', d),
+  step_removed: (d: EventDataOf<'step_removed'>) => stepLine('ev.step_removed', d),
+  step_status: (d: EventDataOf<'step_status'>) => (d.from === d.to
+    ? stepLine('ev.step_updated', d)
+    : stepLine('ev.step_status', d, tp(STEP_STATES[d.to]))),
   secret_for_human: (d: EventDataOf<'secret_for_human'>) => {
     const who = readableName(actorName(d));
     const label = d.label != null ? String(d.label).trim() : '';

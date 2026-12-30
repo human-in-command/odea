@@ -64,6 +64,7 @@ type Stores struct {
 	ThreadEntryRequests   messagingports.ThreadEntryRequestsRepository
 	ThreadMandate         messagingports.ThreadMandateRepository
 	ThreadState           messagingports.ThreadStateRepository
+	ThreadSteps           messagingports.ThreadStepRepository
 	ThreadIdentities      messagingports.ThreadIdentityLookupRepository
 	ThreadInvites         messagingports.ThreadInvitesDeliveryRepository
 	ThreadMessagesContext messagingports.ThreadMessagesContextRepository

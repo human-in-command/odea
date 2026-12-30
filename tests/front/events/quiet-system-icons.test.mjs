@@ -90,6 +90,25 @@ test('missing renderers: end_warned, invite_approved, invite_refused, left.auto,
     'Dev left the thread automatically');
 });
 
+test('step events read as sentences in both languages, with the step text', () => {
+  const actor = { name: 'alice@odea' };
+  const lines = [
+    sys(1, 'step_added', { actor, body: 'Write the plan', status: 'to_discuss' }),
+    sys(2, 'step_removed', { actor, body: 'Write the plan' }),
+    sys(3, 'step_status', { actor, body: 'Write the plan', from: 'to_discuss', to: 'in_progress' }),
+    sys(4, 'step_status', { actor, body: 'Write the plan', from: 'done', to: 'done', previous_body: 'Plan' }),
+  ];
+  for (const [language, expected] of [
+    ['fr', [/a ajouté une étape : Write the plan$/, /a retiré une étape : Write the plan$/,
+      /à « en cours » : Write the plan$/, /a reformulé une étape : Write the plan$/]],
+    ['en', [/added a step: Write the plan$/, /removed a step: Write the plan$/,
+      /to “in progress”: Write the plan$/, /reworded a step: Write the plan$/]],
+  ]) {
+    setAppLanguage(language);
+    lines.forEach((m, i) => assert.match(eventRendering(m).texte, expected[i]));
+  }
+});
+
 test('quiet series inline labels: goal, session join/leave/round-trip, handoff relay, mixed series', () => {
   setAppLanguage('fr');
   const [gSet] = groupEventSeries(mergeEvents([sys(1, 'goal', { actor: { name: 'a@m' }, goal: 'X' })]));

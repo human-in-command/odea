@@ -109,16 +109,17 @@ func searchMarkLookupArgs(lookups []searchMarkLookup) []any {
 	return args
 }
 
-func searchMarkPredicateSQL(keyCol, marksCol, ownerCol, teamCol string, firstArg, count int) string {
+func searchMarkHitsSQL(table, threadCol, filter string, firstArg, count int) string {
 	parts := make([]string, 0, count)
 	for i := range count {
 		base := firstArg + i*4
-		parts = append(parts, fmt.Sprintf(
-			"(%s = $%d::text AND COALESCE(%s, 0) = $%d::bigint AND COALESCE(%s, 0) = $%d::bigint AND %s @> $%d::bigint[])",
-			keyCol, base, ownerCol, base+1, teamCol, base+2, marksCol, base+3,
-		))
+		parts = append(parts, fmt.Sprintf(`
+		SELECT hit.id, hit.%s AS thread_id, $%d::bigint AS owner_user_id, $%d::bigint AS team_id
+		FROM %s hit
+		WHERE hit.search_marks IS NOT NULL AND hit.search_marks @> $%d::bigint[]
+		  AND hit.content_key_id = $%d::text%s`, threadCol, base+1, base+2, table, base+3, base, filter))
 	}
-	return fmt.Sprintf("(%s IS NOT NULL AND %s IS NOT NULL AND (%s))", keyCol, marksCol, strings.Join(parts, " OR "))
+	return "(WITH hits AS MATERIALIZED (" + strings.Join(parts, " UNION ALL ") + ") SELECT * FROM hits) h"
 }
 
 func decryptOptionalContent(ring domain.SecretKeyRing, scope domain.ContentScope, keyID, stored *string) (string, error) {
@@ -166,38 +167,42 @@ func (r *MemorySearchRepo) loadSearchTenantScopes(ctx context.Context, scope mem
 }
 
 func memorySearchEncryptedThreadsSQL(firstArg, lookupCount int) string {
-	pred := searchMarkPredicateSQL("t.content_key_id", "t.search_marks", "t.owner_user_id", "t.team_id", firstArg, lookupCount)
+	hits := searchMarkHitsSQL("threads", "id", `
+		  AND ($2::bigint = 0 OR hit.id = $2)`, firstArg, lookupCount)
 	return `
 	SELECT 'thread'::text AS kind, t.id, 0::bigint AS sub_id, 0::int AS sub_pos,
 	       s.thread_id, t.id AS content_thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', t.last_activity_at) AS at, s.last_activity_at,
 	       COALESCE(t.created_by, 0) AS author, ''::text AS title, NULL::text AS deck_key_id, ''::text AS deck_state,
 	       t.content_key_id AS row_key_id, t.subject AS field1, t.goal AS field2, t.conclusion AS field3
-	FROM searched s
-	JOIN threads t ON t.id = s.thread_id
-	WHERE ` + pred + `
-	  AND (NOT $5::boolean OR t.created_session = ANY($6::bigint[]))`
+	FROM ` + hits + `
+	JOIN searched s ON s.thread_id = h.thread_id AND s.owner_user_id = h.owner_user_id AND s.team_id = h.team_id
+	JOIN threads t ON t.id = h.id
+	WHERE (NOT $5::boolean OR t.created_session = ANY($6::bigint[]))`
 }
 
 func memorySearchEncryptedMessagesSQL(firstArg, lookupCount int) string {
-	pred := searchMarkPredicateSQL("m.content_key_id", "m.search_marks", "s.owner_user_id", "s.team_id", firstArg, lookupCount)
+	hits := searchMarkHitsSQL("messages", "thread_id", `
+		  AND ($2::bigint = 0 OR hit.thread_id = $2)
+		  AND hit.kind <> 'system'
+		  AND hit.deleted_at IS NULL
+		  AND hit.archived_at IS NULL
+		  AND (NOT $5::boolean OR hit.author_session = ANY($6::bigint[]))`, firstArg, lookupCount)
 	return `
 	SELECT 'message'::text AS kind, m.id, 0::bigint AS sub_id, 0::int AS sub_pos,
 	       s.thread_id, m.thread_id AS content_thread_id, s.subject, s.thread_key_id,
 	       date_trunc('milliseconds', m.created_at) AS at, s.last_activity_at,
 	       COALESCE(m.author_agent, 0) AS author, ''::text AS title, NULL::text AS deck_key_id, ''::text AS deck_state,
 	       m.content_key_id AS row_key_id, m.content AS field1, m.summary AS field2, NULL::text AS field3
-	FROM searched s
-	JOIN messages m ON m.thread_id = s.thread_id AND m.id >= s.reads_from
-	WHERE ` + pred + `
-	  AND m.kind <> 'system'
-	  AND m.deleted_at IS NULL
-	  AND m.archived_at IS NULL
-	  AND (NOT $5::boolean OR m.author_session = ANY($6::bigint[]))`
+	FROM ` + hits + `
+	JOIN searched s ON s.thread_id = h.thread_id AND s.owner_user_id = h.owner_user_id AND s.team_id = h.team_id
+	JOIN messages m ON m.id = h.id
+	WHERE m.id >= s.reads_from`
 }
 
 func memorySearchEncryptedDocumentsSQL(links string, firstArg, lookupCount int, plainExclude string) string {
-	pred := searchMarkPredicateSQL("b.content_key_id", "b.search_marks", "ot.owner_user_id", "ot.team_id", firstArg, lookupCount)
+	hits := searchMarkHitsSQL("blocks", "thread_id", `
+		  AND hit.archived_at IS NULL`, firstArg, lookupCount)
 	return `
 	SELECT 'document'::text AS kind, dk.id, b.id AS sub_id, b.position AS sub_pos,
 	       link.thread_id, b.thread_id AS content_thread_id, link.subject, link.thread_key_id,
@@ -207,12 +212,13 @@ func memorySearchEncryptedDocumentsSQL(links string, firstArg, lookupCount int, 
 	       link.last_activity_at,
 	       COALESCE(dk.owner_agent, 0) AS author, dk.title, dk.content_key_id AS deck_key_id, dk.state AS deck_state,
 	       b.content_key_id AS row_key_id, b.content AS field1, b.caption AS field2, NULL::text AS field3
-	FROM (` + links + `) link
-	JOIN decks dk ON dk.id = link.deck_id AND dk.archived_at IS NULL
-	JOIN blocks b ON b.deck_id = dk.id AND b.archived_at IS NULL
-	JOIN threads ot ON ot.id = b.thread_id
-	WHERE ` + pred + plainExclude + `
-	  AND (NOT $5::boolean OR dk.created_session = ANY($6::bigint[]))`
+	FROM ` + hits + `
+	JOIN threads ot ON ot.id = h.thread_id
+	  AND COALESCE(ot.owner_user_id, 0) = h.owner_user_id AND COALESCE(ot.team_id, 0) = h.team_id
+	JOIN blocks b ON b.id = h.id
+	JOIN decks dk ON dk.id = b.deck_id AND dk.archived_at IS NULL
+	JOIN (` + links + `) link ON link.deck_id = dk.id
+	WHERE (NOT $5::boolean OR dk.created_session = ANY($6::bigint[]))` + plainExclude
 }
 
 func memorySearchEncryptedBranches(scope domain.MemorySearchScope, links string, firstArg, lookupCount int, plainExclude string) string {

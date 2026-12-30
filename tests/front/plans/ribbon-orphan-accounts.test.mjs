@@ -238,7 +238,6 @@ test('refreshPlans drops unbound orphan duplicates before rendering ribbon cards
     const { refreshPlans } = await import('../../../web/js/plans/plans.ts');
     setAppLanguage('en');
     await refreshPlans();
-    for (let i = 0; i < 10; i += 1) await new Promise((r) => setTimeout(r, 0));
 
     const cards = host.querySelectorAll('.pl-card');
     assert.equal(cards.length, 1, 'only the active machine-bound account renders a ribbon card');

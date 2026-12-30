@@ -8579,6 +8579,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/threads/{thread_id}/steps:
+    put:
+      operationId: put_threads_thread_id_steps
+      summary: Replace thread steps
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+        - InterfaceCookie: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceThreadStepsBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ReplaceThreadStepsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/threads/{thread_id}/wakeups:
     get:
       operationId: get_threads_thread_id_wakeups
@@ -16719,6 +16755,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/threads/{thread_id}/steps:
+    put:
+      operationId: put_ui_threads_thread_id_steps
+      summary: Replace thread steps (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: thread_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Thread Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceThreadStepsBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ReplaceThreadStepsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/wakeups:
     get:
       operationId: get_ui_threads_thread_id_wakeups
@@ -22310,6 +22380,50 @@ components:
       additionalProperties: false
       type: object
       title: UiDetachDeckIn
+    ReplaceThreadStepsBody:
+      properties:
+        version:
+          type: string
+          minLength: 1
+          title: Version
+        steps:
+          items:
+            $ref: '#/components/schemas/ThreadStepBody'
+          type: array
+          maxItems: 20
+          title: Steps
+      additionalProperties: false
+      type: object
+      required:
+        - version
+        - steps
+      title: ReplaceThreadStepsBody
+    ThreadStepBody:
+      properties:
+        id:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Id
+        body:
+          type: string
+          maxLength: 300
+          minLength: 1
+          title: Body
+        status:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - to_discuss
+          title: Status
+          default: to_discuss
+      additionalProperties: false
+      type: object
+      required:
+        - body
+      title: ThreadStepBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -31238,6 +31352,23 @@ components:
           type: integer
         thread_id:
           type: integer
+    Apiv3ReplaceThreadStepsResponse:
+      type: object
+      required:
+        - steps
+        - system_message_ids
+        - thread_id
+      properties:
+        steps:
+          $ref: '#/components/schemas/Apiv3ThreadSteps'
+        system_message_ids:
+          type:
+            - array
+            - 'null'
+          items:
+            type: integer
+        thread_id:
+          type: integer
     Apiv3ReplyFile:
       type: object
       required:
@@ -33540,6 +33671,71 @@ components:
             - 'null'
         total:
           type: integer
+    Apiv3ThreadStep:
+      type: object
+      required:
+        - added_at
+        - added_by
+        - body
+        - id
+        - status
+        - status_at
+        - updated_at
+      properties:
+        added_at:
+          type: string
+        added_by:
+          type:
+            - string
+            - 'null'
+        body:
+          type: string
+        id:
+          type: integer
+        status:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - to_discuss
+        status_at:
+          type:
+            - string
+            - 'null'
+        updated_at:
+          type: string
+    Apiv3ThreadSteps:
+      type: object
+      required:
+        - hidden_done
+        - items
+        - stale
+        - updated_at
+        - version
+        - visible
+      properties:
+        hidden_done:
+          type: integer
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ThreadStep'
+        stale:
+          type: boolean
+        updated_at:
+          type:
+            - string
+            - 'null'
+        version:
+          type: string
+        visible:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ThreadStep'
     Apiv3ThreadTeam:
       type: object
       required:
@@ -40516,6 +40712,71 @@ components:
             - 'null'
           items:
             type: string
+    DomainStepAddedEvent:
+      type: object
+      required:
+        - actor
+        - body
+        - status
+      properties:
+        actor:
+          $ref: '#/components/schemas/DomainEventActor'
+        body:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - to_discuss
+        step_id:
+          type: integer
+    DomainStepRemovedEvent:
+      type: object
+      required:
+        - actor
+        - body
+      properties:
+        actor:
+          $ref: '#/components/schemas/DomainEventActor'
+        body:
+          type: string
+        status:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - to_discuss
+        step_id:
+          type: integer
+    DomainStepStatusEvent:
+      type: object
+      required:
+        - actor
+        - body
+        - from
+        - to
+      properties:
+        actor:
+          $ref: '#/components/schemas/DomainEventActor'
+        body:
+          type: string
+        from:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - to_discuss
+        previous_body:
+          type: string
+        step_id:
+          type: integer
+        to:
+          type: string
+          enum:
+            - done
+            - in_progress
+            - to_discuss
     DomainToolCacheEfficiency:
       type: object
       required:
@@ -40887,6 +41148,9 @@ components:
         - $ref: '#/components/schemas/DomainReopenedEvent'
         - $ref: '#/components/schemas/DomainRequestWithdrawnEvent'
         - $ref: '#/components/schemas/DomainSecretForHumanEvent'
+        - $ref: '#/components/schemas/DomainStepAddedEvent'
+        - $ref: '#/components/schemas/DomainStepRemovedEvent'
+        - $ref: '#/components/schemas/DomainStepStatusEvent'
         - $ref: '#/components/schemas/DomainWaitingTurnEvent'
         - $ref: '#/components/schemas/DomainWakeEvent'
         - $ref: '#/components/schemas/UnknownEventData'
@@ -42150,6 +42414,7 @@ components:
         - scope
         - spaces
         - state
+        - steps
         - subject
         - team
         - team_visibility
@@ -42324,6 +42589,8 @@ components:
             - archived
             - closed
             - open
+        steps:
+          $ref: '#/components/schemas/Apiv3ThreadSteps'
         subject:
           type: string
         system_message_id:

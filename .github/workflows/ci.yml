@@ -130,7 +130,7 @@ jobs:
             grep -Eq "$1" <<< "$CHANGED" && echo "true" || echo "false"
           }
 
-          FRONTEND=$(match '^(web/|tests/front/|\.github/workflows/ci\.yml$)')
+          FRONTEND=$(match '^(web/|tests/front/|tools/front_tests(\.py|_reporter\.mjs|_test\.py)$|\.github/workflows/ci\.yml$)')
           # Each list also holds the paths its Go tests read outside their module (a change there must run them):
           # connector: internal/stale TestNoLivePattern scans server/ and web/ (the whole tree: the cost of this list);
           # server: domain/not_participant_test.go reads connector/grammar/, httpapi/typed_row_render_test.go reads
@@ -250,8 +250,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Run front test runner unit tests (fails, not skips, without Node 22)
+        run: python3 tools/front_tests_test.py
+
       - name: Run Frontend pure-logic & theme tests
-        run: node --test 'tests/front/**/*.test.*'
+        run: python3 tools/front_tests.py
 
       - name: Run Frontend JSDoc typecheck (zero-bundler)
         run: npx --yes -p typescript@5.8.3 tsc -p tests/front/tsconfig.check.json --noEmit
@@ -262,13 +265,25 @@ jobs:
       - name: Run Frontend display-module typecheck (per-file error ceilings)
         run: python3 tools/screens_typecheck.py check
 
-  # Measurement only (provisional, never merged): each folder of tests/front
-  # runs in one process, one result per folder, without stopping at the first failure.
+  # Measurement only (never merged).
   front-measure:
-    name: Front tests per folder (measure)
+    name: Front measure (${{ matrix.mode }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: before
+            command: node --test 'tests/front/**/*.test.*'
+          - mode: after-1
+            command: python3 tools/front_tests.py
+          - mode: after-2
+            command: python3 tools/front_tests.py
+          - mode: reverse
+            command: python3 tools/front_tests.py --reverse
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -276,46 +291,12 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run each front test folder in one process
-        env:
-          TZ: UTC
-          LANG: fr_FR.UTF-8
+      - name: Measure
         run: |
-          shopt -s globstar nullglob
-          OUT="$RUNNER_TEMP/front-measure"
-          mkdir -p "$OUT"
-          {
-            echo "| Folder | Files | Tests | Pass | Fail | Exit | Seconds |"
-            echo "|---|---|---|---|---|---|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
-          group() {
-            local label="$1" pattern="$2"
-            local files=( $pattern )
-            local count=${#files[@]}
-            if [ "$count" -eq 0 ]; then return 0; fi
-            local log="$OUT/${label//\//_}.log"
-            local start rc secs tests pass fail
-            start=$(date +%s)
-            rc=0
-            timeout 90 node --import ./tools/measure/front-hang-probe.mjs --test --experimental-test-isolation=none --test-reporter=tap "${files[@]}" > "$log" 2>&1 || rc=$?
-            secs=$(( $(date +%s) - start ))
-            tests=$(grep -m1 '^# tests ' "$log" | awk '{print $3}' || true)
-            pass=$(grep -m1 '^# pass ' "$log" | awk '{print $3}' || true)
-            fail=$(grep -m1 '^# fail ' "$log" | awk '{print $3}' || true)
-            echo "| $label | $count | ${tests:-?} | ${pass:-?} | ${fail:-?} | $rc | $secs |" >> "$GITHUB_STEP_SUMMARY"
-            echo "$label: files=$count tests=${tests:-?} pass=${pass:-?} fail=${fail:-?} exit=$rc seconds=$secs"
-            if [ "$rc" -ne 0 ] || [ "${fail:-0}" != "0" ]; then
-              echo "::group::$label journal (exit $rc, fail ${fail:-?})"
-              cat "$log"
-              echo "::endgroup::"
-            fi
-            return 0
-          }
-          group "root" "tests/front/*.test.*"
-          for dir in tests/front/*/; do
-            group "${dir%/}" "${dir}**/*.test.*"
-          done
-          echo "Measurement finished; per-folder results are in the job summary."
+          rc=0
+          time ( ${{ matrix.command }} ) || rc=$?
+          echo "MEASURE ${{ matrix.mode }} exit=$rc cpus=$(nproc)"
+          exit $rc
 
   go-connector:
     name: Go Host Connector (vet + test)

@@ -154,6 +154,45 @@ func TestB2Messaging(t *testing.T) {
 	)
 	rWakeDel.RequireStatus(t, http.StatusOK)
 
+	rThreadDetail := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", threadID),
+		c.authSession(alice.IDStr),
+	)
+	rThreadDetail.RequireStatus(t, http.StatusOK)
+	stepsObj := mustMap(t, rThreadDetail.JSONMap(t), "steps")
+	initialStepsVer, _ := stepsObj["version"].(string)
+	if initialStepsVer != "0" {
+		t.Fatalf("initial steps.version = %q, want \"0\"", initialStepsVer)
+	}
+
+	rSteps1 := c.do(t, http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/steps", threadID),
+		c.authSession(alice.IDStr),
+		withJSON(t, map[string]any{
+			"version": initialStepsVer,
+			"steps": []map[string]any{
+				{"body": "Prepare contract check", "status": "in_progress"},
+				{"body": "Finish contract check", "status": "to_discuss"},
+			},
+		}),
+	)
+	rSteps1.RequireStatus(t, http.StatusOK)
+	steps1Ver, _ := mustMap(t, rSteps1.JSONMap(t), "steps")["version"].(string)
+	if steps1Ver == "" || steps1Ver == initialStepsVer {
+		t.Fatalf("expected updated steps version, got %q", steps1Ver)
+	}
+
+	rStepsStale := c.do(t, http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/steps", threadID),
+		c.authSession(bob.IDStr),
+		withJSON(t, map[string]any{
+			"version": initialStepsVer,
+			"steps":   []map[string]any{{"body": "Stale overwrite", "status": "to_discuss"}},
+		}),
+	)
+	rStepsStale.RequireStatus(t, http.StatusConflict)
+	staleDetails := mustMap(t, rStepsStale.JSONMap(t), "details")
+	if staleDetails["current_version"] != steps1Ver || len(mustSlice(t, staleDetails, "steps")) != 2 {
+		t.Fatalf("stale_version response missing current list: %v", staleDetails)
+	}
+
 	// 8. Close and reopen thread
 	// Alice reads latest messages before closing
 	c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
@@ -168,6 +207,15 @@ func TestB2Messaging(t *testing.T) {
 		}),
 	)
 	rClose.RequireStatus(t, http.StatusOK)
+
+	rStepsClosed := c.do(t, http.MethodPut, fmt.Sprintf("/api/v3/threads/%d/steps", threadID),
+		c.authSession(alice.IDStr),
+		withJSON(t, map[string]any{
+			"version": steps1Ver,
+			"steps":   []map[string]any{},
+		}),
+	)
+	rStepsClosed.RequireStatus(t, http.StatusConflict)
 
 	rReopen := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/reopen", threadID),
 		c.authSession(alice.IDStr),

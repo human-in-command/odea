@@ -1,0 +1,186 @@
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import front_tests as ft  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def node_major():
+    try:
+        out = subprocess.run(['node', '--version'], capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return 0
+    return int(out.strip().lstrip('v').split('.')[0])
+
+
+class PlanTest(unittest.TestCase):
+    def test_isolated_folder_and_single_file(self):
+        self.assertTrue(ft.is_isolated('tests/front/for-you/x.test.mjs'))
+        self.assertTrue(ft.is_isolated('tests/front/subscriptions/subscription-settings.test.mjs'))
+        self.assertFalse(ft.is_isolated('tests/front/subscriptions/subscriptions.test.mjs'))
+        self.assertFalse(ft.is_isolated('tests/front/plans/a.test.mjs'))
+
+    def test_a_folder_name_prefix_is_not_a_match(self):
+        self.assertFalse(ft.is_isolated('tests/front/for-youx/a.test.mjs'))
+        self.assertFalse(ft.is_isolated('tests/front/networking/a.test.mjs'))
+
+    def test_every_isolated_entry_has_a_reason(self):
+        for key, reason in ft.ISOLATED.items():
+            self.assertTrue(reason.strip(), key)
+
+    def test_one_group_per_folder_and_root_files_form_their_own(self):
+        files = [
+            'tests/front/a.test.mjs',
+            'tests/front/plans/p1.test.mjs',
+            'tests/front/plans/p2.test.mjs',
+            'tests/front/for-you/x.test.mjs',
+            'tests/front/subscriptions/subscription-settings.test.mjs',
+            'tests/front/subscriptions/subscriptions.test.mjs',
+        ]
+        folders, isolated = ft.plan(files, reverse=False)
+        self.assertEqual(folders, [
+            ('tests/front', ['tests/front/a.test.mjs']),
+            ('tests/front/plans', ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs']),
+            ('tests/front/subscriptions', ['tests/front/subscriptions/subscriptions.test.mjs']),
+        ])
+        self.assertEqual(isolated, ['tests/front/for-you/x.test.mjs',
+                                    'tests/front/subscriptions/subscription-settings.test.mjs'])
+
+    def test_reverse_reverses_the_files_of_each_folder(self):
+        files = ['tests/front/plans/p1.test.mjs', 'tests/front/plans/p2.test.mjs', 'tests/front/for-you/x.test.mjs',
+                 'tests/front/for-you/y.test.mjs']
+        folders, isolated = ft.plan(files, reverse=True)
+        self.assertEqual(folders, [('tests/front/plans', ['tests/front/plans/p2.test.mjs', 'tests/front/plans/p1.test.mjs'])])
+        self.assertEqual(isolated, ['tests/front/for-you/y.test.mjs', 'tests/front/for-you/x.test.mjs'])
+
+    def test_the_command_is_one_process_per_call_with_the_end_reporter(self):
+        cmd = ft.node_command(REPO, ['tests/front/plans/a.test.mjs'])
+        self.assertIn('--experimental-test-isolation=none', cmd)
+        self.assertIn('--test-reporter=spec', cmd)
+        self.assertIn('--test-reporter-destination=stdout', cmd)
+        self.assertTrue(any(arg.startswith('--test-reporter=') and arg.endswith('front_tests_reporter.mjs') for arg in cmd))
+        self.assertIn('--test-reporter-destination=stderr', cmd)
+        self.assertEqual(cmd[-1], 'tests/front/plans/a.test.mjs')
+
+
+class ParseTest(unittest.TestCase):
+    def test_the_end_marker_is_required_and_failures_are_listed(self):
+        finished, failures, _counts = ft.parse_output('front-fail /x/a.test.mjs: t: boom\nfront-end\n')
+        self.assertTrue(finished)
+        self.assertEqual(failures, ['/x/a.test.mjs: t: boom'])
+
+    def test_no_marker_means_the_process_did_not_reach_its_end(self):
+        finished, failures, counts = ft.parse_output('some output\n')
+        self.assertFalse(finished)
+        self.assertEqual(failures, [])
+        self.assertEqual(counts, {'tests': 0, 'pass': 0, 'fail': 0, 'skipped': 0, 'todo': 0})
+
+    def test_the_count_line_is_read(self):
+        finished, _failures, counts = ft.parse_output(
+            'front-count tests=4 pass=1 fail=1 skipped=1 todo=1\nfront-end\n')
+        self.assertTrue(finished)
+        self.assertEqual(counts, {'tests': 4, 'pass': 1, 'fail': 1, 'skipped': 1, 'todo': 1})
+
+
+class RealProcessTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if node_major() >= 22:
+            return
+        message = 'needs Node 22 for the single-process runner'
+        if os.environ.get('CI'):
+            raise AssertionError(message)
+        raise unittest.SkipTest(message)
+
+    def tree(self, files):
+        root = Path(tempfile.mkdtemp(prefix='front-tests-'))
+        self.addCleanup(shutil.rmtree, root, True)
+        (root / 'tools').mkdir()
+        (root / 'tests/front').mkdir(parents=True)
+        shutil.copy(REPO / 'tools/front_tests_reporter.mjs', root / 'tools/')
+        shutil.copy(REPO / 'tests/front/setup-locale.mjs', root / 'tests/front/')
+        for rel, text in files.items():
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding='utf-8')
+        return root
+
+    def run_runner(self, root, *extra):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = ft.main(['--root', str(root), *extra])
+        return status, out.getvalue() + err.getvalue()
+
+    def test_a_late_process_exit_fails_the_run_and_names_the_folder(self):
+        root = self.tree({'tests/front/plans/late.test.mjs':
+                          "import test from 'node:test';\ntest('a', () => {});\nsetTimeout(() => process.exit(0), 500);\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 1, output)
+        self.assertIn('folder tests/front/plans did not reach its end', output)
+
+    def test_a_late_process_exit_in_an_isolated_file_fails_the_run(self):
+        root = self.tree({'tests/front/for-you/late.test.mjs':
+                          "import test from 'node:test';\ntest('a', () => {});\nsetTimeout(() => process.exit(0), 500);\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 1, output)
+        self.assertIn('isolated tests/front/for-you/late.test.mjs did not reach its end', output)
+
+    def test_a_file_without_node_test_counts_as_run(self):
+        root = self.tree({'tests/front/plans/module-only.test.mjs':
+                          "import assert from 'node:assert';\nassert.equal(1, 1);\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 0, output)
+        self.assertIn('1 files in 1 folder processes and 0 isolated processes; 1 tests: 1 passed, 0 failed, 0 skipped, 0 todo', output)
+
+    def test_an_import_that_throws_fails_the_run(self):
+        root = self.tree({'tests/front/plans/throws.test.mjs': "throw new Error('boom at import');\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 1, output)
+
+    def test_a_failing_test_fails_the_run_and_is_counted(self):
+        root = self.tree({'tests/front/plans/bad.test.mjs':
+                          "import test from 'node:test';\nimport assert from 'node:assert';\n"
+                          "test('good', () => {});\ntest('bad', () => assert.equal(1, 2, 'boom'));\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 1, output)
+        self.assertIn('2 tests: 1 passed, 1 failed, 0 skipped, 0 todo', output)
+        self.assertIn('bad: boom', output)
+
+    def test_skipped_and_todo_tests_are_counted_apart(self):
+        root = self.tree({'tests/front/plans/a.test.mjs':
+                          "import test from 'node:test';\ntest('a', { skip: 'later' }, () => {});\n"
+                          "test.todo('b');\ntest('c', () => {});\n"})
+        status, output = self.run_runner(root)
+        self.assertEqual(status, 0, output)
+        self.assertIn('3 tests: 1 passed, 0 failed, 1 skipped, 1 todo', output)
+
+    def test_reverse_runs_with_the_same_outcome(self):
+        root = self.tree({'tests/front/plans/a.test.mjs': "import test from 'node:test';\ntest('a', () => {});\n",
+                          'tests/front/plans/b.test.mjs': "import test from 'node:test';\ntest('b', () => {});\n"})
+        status, output = self.run_runner(root, '--reverse')
+        self.assertEqual(status, 0, output)
+        self.assertIn('2 tests: 2 passed, 0 failed, 0 skipped, 0 todo', output)
+
+    def test_reverse_really_runs_the_files_of_a_folder_in_reverse_order(self):
+        files = {}
+        for name in ('a', 'b', 'c'):
+            files[f'tests/front/plans/{name}.test.mjs'] = (
+                "import test from 'node:test';\nimport { appendFileSync } from 'node:fs';\n"
+                f"test('{name}', () => appendFileSync(new URL('../../../order.txt', import.meta.url), '{name}\\n'));\n")
+        root = self.tree(files)
+        status, output = self.run_runner(root, '--reverse')
+        self.assertEqual(status, 0, output)
+        self.assertEqual((root / 'order.txt').read_text(encoding='utf-8').split(), ['c', 'b', 'a'])
+
+
+if __name__ == '__main__':
+    unittest.main()
