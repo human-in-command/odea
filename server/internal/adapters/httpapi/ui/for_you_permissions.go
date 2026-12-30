@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"context"
-
 	"odea/server/internal/adapters/httpapi/httpx"
 	uiports "odea/server/internal/ports/ui"
 )
@@ -10,7 +8,7 @@ import (
 // buildForYouPermissions builds the permission cards of the viewer's active
 // sessions: the open permission requests, then the blockages not yet seen of
 // sessions that have no open request card.
-func (h *Handler) buildForYouPermissions(ctx context.Context, userID int64, rows []uiports.UIForYouPermissionRow) []httpx.PermissionCard {
+func buildForYouPermissions(rows []uiports.UIForYouPermissionRow, waits []uiports.PermissionWaitCard) []httpx.PermissionCard {
 	out := make([]httpx.PermissionCard, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, httpx.NewPermissionRequestCard(BuildUIPermissionCard(PermissionRow{
@@ -35,17 +33,17 @@ func (h *Handler) buildForYouPermissions(ctx context.Context, userID int64, rows
 			Machine:        r.Machine,
 		})))
 	}
-	return h.appendPermissionWaitCards(ctx, userID, out)
+	return appendPermissionWaitCards(out, waits)
 }
 
 // appendPermissionWaitCards adds the permission wait cards not yet seen, for
 // sessions that do not already have an open permission request card.
-func (h *Handler) appendPermissionWaitCards(ctx context.Context, userID int64, cards []httpx.PermissionCard) []httpx.PermissionCard {
+func appendPermissionWaitCards(cards []httpx.PermissionCard, waits []uiports.PermissionWaitCard) []httpx.PermissionCard {
 	withRequest := make(map[int64]struct{}, len(cards))
 	for _, pc := range cards {
 		withRequest[pc.SpacedSessionID()] = struct{}{}
 	}
-	for _, wc := range h.LoadOpenPermissionWaitCards(ctx, userID) {
+	for _, wc := range waits {
 		if wc.Seen {
 			continue
 		}

@@ -31,3 +31,9 @@ func (h *Handler) repoColorRows(ctx context.Context, userID int64) ([]uiports.UI
 	}
 	return rows, err
 }
+
+func seedRepoColorMemo(ctx context.Context, userID int64, rows []uiports.UIRepoColorSlot) {
+	if memo, ok := ctx.Value(repoColorMemoKey{}).(*repoColorMemo); ok {
+		memo.byUser[userID] = rows
+	}
+}

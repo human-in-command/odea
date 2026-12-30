@@ -15,10 +15,15 @@ import (
 func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.NewcomerGuide, error) {
 	var facts domain.NewcomerFacts
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT m.id, m.name FROM machines m
+		SELECT m.id, m.name, i.tool, COALESCE(i.version, ''),
+		       COALESCE(c.state, ''), i.capabilities
+		FROM machines m
+		LEFT JOIN installations i ON i.machine_id = m.id
+		LEFT JOIN inventory_choices c
+		       ON c.machine_id = i.machine_id AND c.kind = 'tool' AND c.key = i.tool
 		WHERE m.owner_user_id = $1 AND m.kind = 'machine' AND m.retired_at IS NULL
 		  AND NOT m.is_operator AND NOT m.is_interface
-		ORDER BY m.id
+		ORDER BY m.id, i.tool
 	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("query newcomer machines: %w", err)
@@ -27,49 +32,25 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 	index := map[int64]int{}
 	for rows.Next() {
 		var (
-			id   int64
-			name string
-		)
-		if err := rows.Scan(&id, &name); err != nil {
-			return nil, fmt.Errorf("scan newcomer machine: %w", err)
-		}
-		index[id] = len(facts.Machines)
-		facts.Machines = append(facts.Machines, domain.NewcomerMachine{ID: id, Name: name})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	rows.Close()
-	if len(facts.Machines) == 0 {
-		return domain.BuildNewcomerGuide(facts, domain.DefaultToolCatalog()), nil
-	}
-
-	// Tools of those machines, with the owner's decision (none: ''), and their
-	// capabilities decoded through domain.ReadCapabilities.
-	tools, err := r.q(ctx).Query(ctx, `
-		SELECT i.machine_id, i.tool, COALESCE(i.version, ''),
-		       COALESCE(c.state, ''), i.capabilities
-		FROM installations i
-		JOIN machines m ON m.id = i.machine_id
-		LEFT JOIN inventory_choices c
-		       ON c.machine_id = i.machine_id AND c.kind = 'tool' AND c.key = i.tool
-		WHERE m.owner_user_id = $1 AND m.kind = 'machine' AND m.retired_at IS NULL
-		  AND NOT m.is_operator AND NOT m.is_interface
-		ORDER BY i.machine_id, i.tool
-	`, userID)
-	if err != nil {
-		return nil, fmt.Errorf("query newcomer tools: %w", err)
-	}
-	defer tools.Close()
-	for tools.Next() {
-		var (
 			machineID int64
+			name      string
+			tool      *string
 			t         domain.NewcomerTool
 			rawCaps   []byte
 		)
-		if err := tools.Scan(&machineID, &t.Tool, &t.Version, &t.Decision, &rawCaps); err != nil {
-			return nil, fmt.Errorf("scan newcomer tool: %w", err)
+		if err := rows.Scan(&machineID, &name, &tool, &t.Version, &t.Decision, &rawCaps); err != nil {
+			return nil, fmt.Errorf("scan newcomer machine: %w", err)
 		}
+		i, ok := index[machineID]
+		if !ok {
+			i = len(facts.Machines)
+			index[machineID] = i
+			facts.Machines = append(facts.Machines, domain.NewcomerMachine{ID: machineID, Name: name})
+		}
+		if tool == nil {
+			continue
+		}
+		t.Tool = *tool
 		caps := domain.ReadCapabilities(rawCaps)
 		t.Absent = strings.TrimSpace(string(caps.State)) == "absent"
 		if rawReason, ok := caps.Missing[domain.SpawnCapabilityKey]; ok {
@@ -82,11 +63,9 @@ func (r *UIRepo) loadNewcomerGuide(ctx context.Context, userID int64) (*domain.N
 			}
 		}
 		t.SpawnKind = string(caps.MissingKinds[domain.SpawnCapabilityKey])
-		if i, ok := index[machineID]; ok {
-			facts.Machines[i].Tools = append(facts.Machines[i].Tools, t)
-		}
+		facts.Machines[i].Tools = append(facts.Machines[i].Tools, t)
 	}
-	if err := tools.Err(); err != nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	return domain.BuildNewcomerGuide(facts, domain.DefaultToolCatalog()), nil

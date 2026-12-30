@@ -293,6 +293,15 @@ func (r *UIRepo) appendForYouMainHandoff(row forYouMainScanRow, userID int64, no
 		ActionID:              row.id3,
 		AbandonCause:          derefText(row.s5),
 	}
+	item.Meta = &uiports.UIForYouHandoffMetaRow{
+		Requester:   derefText(row.s6),
+		PrevName:    derefText(row.s7),
+		SuccID:      row.opt1,
+		SuccCode:    derefText(row.s8),
+		SuccName:    derefText(row.s9),
+		DoneAt:      row.ts3,
+		AbandonedAt: row.ts2,
+	}
 	dec := domain.EvaluateForYouHandoffCard(domain.ForYouHandoffFacts{
 		State:                 item.State,
 		Seen:                  item.SeenAt != nil,
@@ -488,7 +497,11 @@ const forYouUnseenHandoffsQuery = `
 		               )
 		           )
 		           ELSE FALSE
-		       END AS successor_worked
+		       END AS successor_worked,
+		       COALESCE(NULLIF(h.requester_name, ''), h.requester_handle, '') AS requester,
+		       COALESCE(NULLIF(s.role, ''), s.code, '') AS previous_name,
+		       COALESCE(succ.code, '') AS successor_code,
+		       COALESCE(NULLIF(succ.role, ''), succ.code, '') AS successor_name
 		FROM handoffs h
 		JOIN sessions s ON s.id = h.session_id
 		LEFT JOIN sessions succ ON succ.id = h.successor_session_id

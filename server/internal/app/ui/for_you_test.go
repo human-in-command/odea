@@ -13,7 +13,6 @@ import (
 
 type stubUIForYouSectionsRepo struct {
 	sections     uiports.UIForYouSectionsData
-	handoffMeta  map[int64]uiports.UIForYouHandoffMetaRow
 	sessionCards uiports.UIForYouSessionCardsData
 	threadCards  uiports.UIForYouOpenThreadCardsData
 }
@@ -25,9 +24,6 @@ func (s *stubUIForYouSectionsRepo) ListForYouItemThreads(context.Context, int64,
 	return nil, nil, nil, nil
 }
 
-func (s *stubUIForYouSectionsRepo) ListForYouHandoffMeta(context.Context, []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
-	return s.handoffMeta, nil
-}
 func (s *stubUIForYouSectionsRepo) ListForYouSessionCards(context.Context, int64) (uiports.UIForYouSessionCardsData, error) {
 	return s.sessionCards, nil
 }
@@ -50,7 +46,6 @@ func TestUIForYouService(t *testing.T) {
 			JoinRequests:    []uiports.UIForYouJoinRequestRow{{ID: 5, ThreadOwnerUserID: 1}},
 			OpenPermissions: []uiports.UIForYouPermissionRow{{ID: 8}},
 		},
-		handoffMeta: map[int64]uiports.UIForYouHandoffMetaRow{4: {Requester: "op"}},
 		sessionCards: uiports.UIForYouSessionCardsData{
 			Compactions:     []uiports.UIForYouCompactionRow{{ActionID: 9, ActionState: domain.ActionStateRequested}},
 			ContextSessions: []uiports.UIForYouContextSessionRow{{SessionID: 10}},
@@ -70,9 +65,6 @@ func TestUIForYouService(t *testing.T) {
 		len(sections.JoinRequests) != 1 || len(sections.OpenPermissions) != 1 {
 		t.Fatalf("sections = (%+v, %v)", sections, err)
 	}
-	if hm, err := svc.ListForYouHandoffMeta(context.Background(), []int64{4}); err != nil || hm[4].Requester != "op" {
-		t.Fatalf("handoffMeta = (%+v, %v)", hm, err)
-	}
 	sc, err := svc.ListForYouSessionCards(context.Background(), 1)
 	if err != nil || len(sc.Compactions) != 1 || len(sc.ContextSessions) != 1 {
 		t.Fatalf("sessionCards = (%+v, %v)", sc, err)
@@ -80,9 +72,6 @@ func TestUIForYouService(t *testing.T) {
 	tc, err := svc.ListForYouOpenThreadCards(context.Background(), 1)
 	if err != nil || len(tc.Threads) != 1 || tc.NextWakeups[11].Body != "ping" || len(tc.LastVisible) != 1 || len(tc.Excerpts) != 1 {
 		t.Fatalf("threadCards = (%+v, %v)", tc, err)
-	}
-	if hm, err := svc.ListForYouHandoffMeta(context.Background(), nil); err != nil || len(hm) != 0 {
-		t.Fatalf("empty handoffMeta = (%+v, %v)", hm, err)
 	}
 }
 

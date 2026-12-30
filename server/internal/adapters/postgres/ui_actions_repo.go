@@ -115,18 +115,42 @@ func (r *UIRepo) CloseUIAction(ctx context.Context, actionID int64, state domain
 }
 
 // ListOpenPermissionWaitCards returns the open permission wait cards (seen or not) of ownerUserID's live sessions.
-func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT x.id, s.id, COALESCE(x.parameters->>'since', ''),
-		       COALESCE(x.parameters->>'tool', ''), x.parameters, x.content_key_id, `+actionOwnerUserIDSQL("x")+`, x.requested_at,
-		       a.name || '@' || m.name, COALESCE(a.agent_type, ''), COALESCE(a.repo, ''), m.name,
-		       s.code, COALESCE(s.role, '')
+func permissionWaitCardsSQL(typeParam, ownerParam string) string {
+	return `
+		SELECT x.id AS action_id, s.id AS session_id, COALESCE(x.parameters->>'since', '') AS since_key,
+		       COALESCE(x.parameters->>'tool', '') AS tool, x.parameters, x.content_key_id,
+		       ` + actionOwnerUserIDSQL("x") + ` AS action_owner_user_id, x.requested_at,
+		       a.name || '@' || m.name AS handle, COALESCE(a.agent_type, '') AS agent_type,
+		       COALESCE(a.repo, '') AS repo, m.name AS machine_name, s.code, COALESCE(s.role, '') AS role
 		FROM actions x
 		JOIN sessions s ON s.id = x.target_session_id
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
-		WHERE x.type = $1 AND x.state = 'requested' AND s.ended_at IS NULL
-		  AND m.owner_user_id = $2
+		WHERE x.type = ` + typeParam + ` AND x.state = 'requested' AND s.ended_at IS NULL
+		  AND m.owner_user_id = ` + ownerParam
+}
+
+func (r *UIRepo) openPermissionWaitCard(c *uiports.PermissionWaitCard, actionOwnerID int64, keyID *string, rawPar []byte) error {
+	rawPar, err := r.crypto.openActionJSON(actionOwnerID, "parameters", keyID, rawPar)
+	if err != nil {
+		return fmt.Errorf("open permission wait card %d: %w", c.ID, err)
+	}
+	if len(rawPar) == 0 {
+		return nil
+	}
+	var rec struct {
+		Description string          `json:"description"`
+		Seen        json.RawMessage `json:"vue"`
+	}
+	if json.Unmarshal(rawPar, &rec) == nil {
+		c.Description = rec.Description
+		c.Seen = len(rec.Seen) > 0
+	}
+	return nil
+}
+
+func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) ([]uiports.PermissionWaitCard, error) {
+	rows, err := r.q(ctx).Query(ctx, permissionWaitCardsSQL("$1", "$2")+`
 		ORDER BY COALESCE(x.parameters->>'since', ''), x.id
 	`, domain.ActionTypePermissionWait, ownerUserID)
 	if err != nil {
@@ -145,18 +169,8 @@ func (r *UIRepo) ListOpenPermissionWaitCards(ctx context.Context, ownerUserID in
 			&c.Handle, &c.AgentType, &c.Repo, &c.Machine, &c.SessionCode, &c.SessionRole); err != nil {
 			return out, fmt.Errorf("scan permission wait card: %w", err)
 		}
-		if rawPar, err = r.crypto.openActionJSON(actionOwnerID, "parameters", keyID, rawPar); err != nil {
-			return out, fmt.Errorf("open permission wait card %d: %w", c.ID, err)
-		}
-		if len(rawPar) > 0 {
-			var rec struct {
-				Description string          `json:"description"`
-				Seen        json.RawMessage `json:"vue"`
-			}
-			if json.Unmarshal(rawPar, &rec) == nil {
-				c.Description = rec.Description
-				c.Seen = len(rec.Seen) > 0
-			}
+		if err := r.openPermissionWaitCard(&c, actionOwnerID, keyID, rawPar); err != nil {
+			return out, err
 		}
 		out = append(out, c)
 	}

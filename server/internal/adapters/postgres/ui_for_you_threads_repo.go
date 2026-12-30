@@ -30,6 +30,7 @@ func (r *UIRepo) ListForYouSessionCards(ctx context.Context, userID int64) (uipo
 	if err := rows.Err(); err != nil {
 		return out, fmt.Errorf("iterate for-you session cards: %w", err)
 	}
+	out.DeclaredModelsRead = true
 	return out, nil
 }
 
@@ -45,17 +46,24 @@ func (r *UIRepo) appendForYouSessionCardRow(rows pgx.Rows, out *uiports.UIForYou
 		sessionRole                        *string
 		handle, repo                       string
 		requestedAt                        *time.Time
+		capabilities                       []byte
 		measure                            uiports.UIForYouSessionMeasure
 	)
 	if err := rows.Scan(
 		&section, &ord, &actionID, &sessionID, &actionType, &actionState, &reqHandle, &paramsRaw, &paramsKeyID, &actionOwnerID,
 		&sessionCode, &sessionRole, &handle, &repo, &measure.MachineID, &measure.AgentType,
 		&measure.Model, &measure.LastSeenAt, &requestedAt, &measure.ContextUsed, &measure.ContextMax,
-		&measure.Nature, &measure.MetricState, &measure.Reason, &measure.MeasuredAt, &measure.MeasuredFor,
+		&measure.Nature, &measure.MetricState, &measure.Reason, &measure.MeasuredAt, &measure.MeasuredFor, &capabilities,
 	); err != nil {
 		return err
 	}
 	switch section {
+	case "models":
+		if raw := installationDeclaredModelsRaw(paramsRaw, capabilities); len(raw) > 0 {
+			out.DeclaredModels = append(out.DeclaredModels, uiports.UIOverviewDeclaredModelsRow{
+				MachineID: measure.MachineID, Tool: measure.AgentType, ModelsRaw: raw,
+			})
+		}
 	case "compaction":
 		var err error
 		if paramsRaw, err = r.crypto.openActionJSON(actionOwnerID, "parameters", paramsKeyID, paramsRaw); err != nil {

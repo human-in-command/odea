@@ -66,7 +66,12 @@ func (h *Handler) ForYouSessionCards(ctx context.Context, userID int64, now time
 	for _, r := range cards.ContextSessions {
 		mids = append(mids, r.Measure.MachineID)
 	}
-	declared := h.declaredModelsOf(ctx, httpx.DedupePositiveIDsHTTP(mids))
+	var declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow
+	if cards.DeclaredModelsRead {
+		declared = declaredModelsFrom(cards.DeclaredModels)
+	} else {
+		declared = h.declaredModelsOf(ctx, httpx.DedupePositiveIDsHTTP(mids))
+	}
 	compactions, bySession := buildForYouCompactions(now, cards.Compactions, declared)
 	contextSessions := buildForYouContextSessions(now, cards.ContextSessions, declared, bySession)
 	return compactions, contextSessions
@@ -159,6 +164,16 @@ func compactionNotes(paramsRaw []byte) (why, humanLine *string) {
 
 func (h *Handler) declaredModelsOf(ctx context.Context, machineIDs []int64) map[httpx.MachineToolKey][]httpx.DeclaredModelWindow {
 	return h.reads().LoadInstallationDeclaredModels(ctx, machineIDs)
+}
+
+func declaredModelsFrom(rows []uiports.UIOverviewDeclaredModelsRow) map[httpx.MachineToolKey][]httpx.DeclaredModelWindow {
+	out := make(map[httpx.MachineToolKey][]httpx.DeclaredModelWindow)
+	for _, row := range rows {
+		if parsed := httpx.ParseDeclaredModelsJSON(row.ModelsRaw); len(parsed) > 0 {
+			out[httpx.MachineToolKey{MachineID: row.MachineID, Tool: row.Tool}] = parsed
+		}
+	}
+	return out
 }
 
 func buildForYouContextSessions(now time.Time, list []uiports.UIForYouContextSessionRow, declared map[httpx.MachineToolKey][]httpx.DeclaredModelWindow, compactionBySession map[int64]int64) []ForYouContextSessionJSON {

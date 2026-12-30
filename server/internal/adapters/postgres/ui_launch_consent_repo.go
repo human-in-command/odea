@@ -9,20 +9,35 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ListConsentAwaitingInstallations returns the installations of the user's
-// active machines that declare they wait for a consent.
-func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUserID int64) ([]uiports.ConsentInstallationRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT m.id, m.name, i.id, i.tool, `+installationPrimaryAccountIDSQL+`,
+func consentInstallationsSQL(ownerParam, stateParam string) string {
+	return `
+		SELECT m.id AS machine_id, m.name AS machine_name, i.id AS installation_id, i.tool,
+		       ` + installationPrimaryAccountIDSQL + ` AS account_id,
 		       i.capabilities, i.launch_consent_kind, i.launch_consent_state, i.measured_at,
 		       GREATEST(
 		           (SELECT MAX(o.measured_at) FROM installations o WHERE o.machine_id = m.id),
 		           (SELECT MAX(mt.last_used_at) FROM machine_tokens mt
-		             WHERE mt.machine_id = m.id AND mt.revoked_at IS NULL))
+		             WHERE mt.machine_id = m.id AND mt.revoked_at IS NULL)) AS last_activity_at
 		FROM installations i
 		JOIN machines m ON m.id = i.machine_id
-		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
-		  AND i.launch_consent_state = $2
+		WHERE m.owner_user_id = ` + ownerParam + ` AND m.retired_at IS NULL
+		  AND i.launch_consent_state = ` + stateParam
+}
+
+func lastConsentActionsSQL(installationMatch, typeParam string) string {
+	return `
+		SELECT DISTINCT ON (a.target_installation_id)
+		       a.target_installation_id, a.id, a.state, a.finished_at, a.result, a.content_key_id,
+		       ` + actionOwnerUserIDSQL("a") + ` AS action_owner_user_id
+		FROM actions a
+		WHERE a.target_installation_id = ` + installationMatch + ` AND a.type = ` + typeParam + `
+		ORDER BY a.target_installation_id, a.id DESC`
+}
+
+// ListConsentAwaitingInstallations returns the installations of the user's
+// active machines that declare they wait for a consent.
+func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUserID int64) ([]uiports.ConsentInstallationRow, error) {
+	rows, err := r.q(ctx).Query(ctx, consentInstallationsSQL("$1", "$2")+`
 		ORDER BY m.name ASC, i.tool ASC
 	`, ownerUserID, string(apiv3.LaunchConsentRequired))
 	if err != nil {
@@ -57,12 +72,7 @@ func (r *UIRepo) ListConsentAwaitingInstallations(ctx context.Context, ownerUser
 // ListLastConsentActions returns the latest consent action of each installation
 // that has one.
 func (r *UIRepo) ListLastConsentActions(ctx context.Context, installationIDs []int64) ([]uiports.ConsentActionRow, error) {
-	rows, err := r.q(ctx).Query(ctx, `
-		SELECT DISTINCT ON (a.target_installation_id)
-		       a.target_installation_id, a.id, a.state, a.finished_at, a.result, a.content_key_id, `+actionOwnerUserIDSQL("a")+`
-		FROM actions a
-		WHERE a.target_installation_id = ANY($1::bigint[]) AND a.type = $2
-		ORDER BY a.target_installation_id, a.id DESC
+	rows, err := r.q(ctx).Query(ctx, lastConsentActionsSQL("ANY($1::bigint[])", "$2")+`
 	`, installationIDs, apiv3.ActionLaunchConsentGive)
 	if err != nil {
 		return nil, fmt.Errorf("query consent actions: %w", err)

@@ -105,6 +105,7 @@ type UIUnseenHandoff struct {
 	SuccessorEnded        bool
 	SuccessorWorked       bool
 	Silent                bool
+	Meta                  *UIForYouHandoffMetaRow
 }
 
 // UIProjectDrift represents an unresolved infrastructure drift on a project.

@@ -243,11 +243,28 @@ type UIForYouSectionsData struct {
 	UIForYouSimpleSections
 	JoinRequests    []UIForYouJoinRequestRow
 	OpenPermissions []UIForYouPermissionRow
+	Extras          *UIForYouSectionExtras
+}
+
+type UIForYouSectionExtras struct {
+	WaitCards    []PermissionWaitCard
+	WaitCardsErr error
+	Consent      UIForYouConsentData
+	ConsentErr   error
+	RepoColors   []UIRepoColorSlot
+}
+
+type UIForYouConsentData struct {
+	Installations []ConsentInstallationRow
+	Actions       []ConsentActionRow
+	Choices       []LaunchInventoryChoice
 }
 
 type UIForYouSessionCardsData struct {
-	Compactions     []UIForYouCompactionRow
-	ContextSessions []UIForYouContextSessionRow
+	Compactions        []UIForYouCompactionRow
+	ContextSessions    []UIForYouContextSessionRow
+	DeclaredModels     []UIOverviewDeclaredModelsRow
+	DeclaredModelsRead bool
 }
 
 type UIForYouOpenThreadCardsData struct {
@@ -260,7 +277,6 @@ type UIForYouOpenThreadCardsData struct {
 // UIForYouSectionsRepository reads non-thread section rows for /api/v3/ui/for-you.
 type UIForYouSectionsRepository interface {
 	ListForYouSections(ctx context.Context, userID int64, joinSince, now time.Time) (UIForYouSectionsData, error)
-	ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]UIForYouHandoffMetaRow, error)
 	ListForYouItemThreads(ctx context.Context, userID int64, actionIDs, sessionIDs []int64) (actionThreads, sessionThreads map[int64]int64, threadSubjects map[int64]string, err error)
 }
 

@@ -7,6 +7,7 @@ import (
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // ListForYouSections returns the bounded per-user non-thread sections, join requests,
@@ -29,14 +30,6 @@ func (s *Service) ListForYouItemThreads(ctx context.Context, userID int64, actio
 	return s.stores.ForYouSections.ListForYouItemThreads(ctx, userID, actionIDs, sessionIDs)
 }
 
-// ListForYouHandoffMeta returns requester and session metadata keyed by handoff ID.
-func (s *Service) ListForYouHandoffMeta(ctx context.Context, handoffIDs []int64) (map[int64]uiports.UIForYouHandoffMetaRow, error) {
-	if len(handoffIDs) == 0 {
-		return map[int64]uiports.UIForYouHandoffMetaRow{}, nil
-	}
-	return s.stores.ForYouSections.ListForYouHandoffMeta(ctx, handoffIDs)
-}
-
 // ListForYouSessionCards returns open compaction actions and active context-measured
 // sessions for userID in a single repository call.
 func (s *Service) ListForYouSessionCards(ctx context.Context, userID int64) (uiports.UIForYouSessionCardsData, error) {
@@ -47,4 +40,33 @@ func (s *Service) ListForYouSessionCards(ctx context.Context, userID int64) (uip
 // latest visible messages, and recent excerpts in a single repository call.
 func (s *Service) ListForYouOpenThreadCards(ctx context.Context, userID int64) (uiports.UIForYouOpenThreadCardsData, error) {
 	return s.stores.ForYouThreads.ListForYouOpenThreadCards(ctx, userID)
+}
+
+func (s *Service) ForYouLaunchConsentCards(ctx context.Context, ownerUserID int64, read uiports.UIForYouConsentData) ([]apiv3.LaunchConsentCard, error) {
+	reader := *s
+	reader.stores.LaunchConsent = readConsentStore{LaunchConsentRepository: s.stores.LaunchConsent, read: read}
+	reader.stores.Launch = readChoicesStore{UILaunchRepository: s.stores.Launch, read: read}
+	return reader.LaunchConsentCards(ctx, ownerUserID)
+}
+
+type readConsentStore struct {
+	uiports.LaunchConsentRepository
+	read uiports.UIForYouConsentData
+}
+
+func (r readConsentStore) ListConsentAwaitingInstallations(context.Context, int64) ([]uiports.ConsentInstallationRow, error) {
+	return r.read.Installations, nil
+}
+
+func (r readConsentStore) ListLastConsentActions(context.Context, []int64) ([]uiports.ConsentActionRow, error) {
+	return r.read.Actions, nil
+}
+
+type readChoicesStore struct {
+	uiports.UILaunchRepository
+	read uiports.UIForYouConsentData
+}
+
+func (r readChoicesStore) ListLaunchInventoryChoices(context.Context, int64) ([]uiports.LaunchInventoryChoice, error) {
+	return r.read.Choices, nil
 }

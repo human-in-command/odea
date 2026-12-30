@@ -147,8 +147,8 @@ const forYouMainHandoffSQL = `
 		       ho_src.requested_at AS ts1, ho_src.abandoned_at AS ts2, ho_src.done_at AS ts3,
 		       ho_src.seen_at AS ts4, NULL::timestamptz AS ts5,
 		       ho_src.code AS s1, ho_src.state AS s2, ho_src.trigger_kind AS s3, ho_src.reason AS s4,
-		       ho_src.abandon_cause AS s5, NULL::text AS s6, NULL::text AS s7, NULL::text AS s8,
-		       NULL::text AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
+		       ho_src.abandon_cause AS s5, ho_src.requester AS s6, ho_src.previous_name AS s7,
+		       ho_src.successor_code AS s8, ho_src.successor_name AS s9, NULL::text AS s10, NULL::text AS s11, NULL::text AS s12, NULL::text AS s13, NULL::text AS s14,
 		       NULL::jsonb AS j1, NULL::jsonb AS j2, NULL::text[] AS arr1, ho_src.content_key_id AS tk1
 		FROM (
 			` + forYouUnseenHandoffsQuery + `
@@ -206,13 +206,16 @@ const forYouMainAlertAndDriftSQL = `
 			LIMIT 100
 		) AS drift_src`
 
-// forYouSectionsQuery loads non-thread sections, join requests, and permissions ($1 userID, $2 joinSince, $3 now).
+// forYouSectionsQuery loads non-thread sections, join requests, and permissions ($1 userID, $2 joinSince, $3 now, $4-$6 wait card, consent state and action types).
 func forYouSectionsQuery() string {
 	return forYouSectionsDisconnectInviteSQL + `
 		UNION ALL ` + forYouSectionsGatewaySQL() + `
 		UNION ALL ` + forYouSectionsLoginFactorSQL + `
 		UNION ALL ` + forYouSectionsJoinRequestSQL() + `
 		UNION ALL ` + forYouSectionsPermissionSQL + `
+		UNION ALL ` + forYouSectionsWaitCardSQL() + `
+		UNION ALL ` + forYouSectionsConsentSQL() + `
+		UNION ALL ` + forYouSectionsRepoColorSQL + `
 		ORDER BY section ASC, ord ASC`
 }
 
@@ -402,11 +405,7 @@ const forYouSectionsPermissionSQL = forYouSectionsSelectHead + `
 // forYouSessionCardsQuery loads open compactions and measured context sessions ($1 userID, $2 ActionTypeSessionCompact).
 func forYouSessionCardsQuery() string {
 	return `
-		SELECT section, ord, action_id, session_id, action_type, action_state, requester_handle,
-		       parameters, parameters_key_id, action_owner_user_id, session_code, session_role, handle, repo, machine_id, agent_type,
-		       model, last_seen_at, requested_at, context_used, context_max, nature, metric_state,
-		       metric_reason, measured_at, measured_for
-		FROM (
+		WITH comp AS (
 			SELECT 'compaction'::text AS section,
 			       row_number() OVER (ORDER BY act.requested_at ASC, act.id ASC) AS ord,
 			       act.id AS action_id, s.id AS session_id, act.type AS action_type,
@@ -428,13 +427,7 @@ func forYouSessionCardsQuery() string {
 			  AND m.owner_user_id = $1
 			ORDER BY act.requested_at ASC, act.id ASC
 			LIMIT 50
-		) AS comp
-		UNION ALL
-		SELECT section, ord, action_id, session_id, action_type, action_state, requester_handle,
-		       parameters, parameters_key_id, action_owner_user_id, session_code, session_role, handle, repo, machine_id, agent_type,
-		       model, last_seen_at, requested_at, context_used, context_max, nature, metric_state,
-		       metric_reason, measured_at, measured_for
-		FROM (
+		), ctx_sess AS (
 			SELECT 'context'::text AS section,
 			       row_number() OVER (ORDER BY s.id ASC) AS ord,
 			       0::bigint AS action_id, s.id AS session_id, '' AS action_type,
@@ -454,7 +447,18 @@ func forYouSessionCardsQuery() string {
 			  AND sm.context_used IS NOT NULL
 			  AND m.owner_user_id = $1
 			LIMIT 200
-		) AS ctx_sess
+		)
+		SELECT comp.*, NULL::jsonb AS capabilities FROM comp
+		UNION ALL
+		SELECT ctx_sess.*, NULL::jsonb FROM ctx_sess
+		UNION ALL
+		SELECT 'models'::text, row_number() OVER (), 0::bigint, 0::bigint, '', '', '',
+		       ` + installationDeclaredModelsSQL + `, NULL::text, 0::bigint,
+		       '', NULL::text, '', '', i.machine_id, LOWER(i.tool),
+		       NULL::text, 'epoch'::timestamptz, NULL::timestamptz, NULL::integer, NULL::integer, NULL::text, NULL::text,
+		       NULL::text, NULL::timestamptz, NULL::timestamptz, i.capabilities::jsonb
+		FROM installations i
+		WHERE i.machine_id IN (SELECT machine_id FROM comp UNION SELECT machine_id FROM ctx_sess)
 		ORDER BY section ASC, ord ASC
 	`
 }

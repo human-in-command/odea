@@ -12,13 +12,17 @@ var _ uiports.UILaunchRepository = (*UIRepo)(nil)
 
 // ListLaunchInventoryChoices returns tool and repository inventory choices on
 // active machines owned by userID.
-func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) ([]uiports.LaunchInventoryChoice, error) {
-	rows, err := r.q(ctx).Query(ctx, `
+func launchInventoryChoicesSQL(ownerParam string) string {
+	return `
 		SELECT ic.machine_id, ic.kind, ic.key, ic.state
 		FROM inventory_choices ic
 		JOIN machines m ON m.id = ic.machine_id
-		WHERE m.owner_user_id = $1 AND m.retired_at IS NULL
-		  AND ic.kind IN ('tool', 'repository')
+		WHERE m.owner_user_id = ` + ownerParam + ` AND m.retired_at IS NULL
+		  AND ic.kind IN ('tool', 'repository')`
+}
+
+func (r *UIRepo) ListLaunchInventoryChoices(ctx context.Context, userID int64) ([]uiports.LaunchInventoryChoice, error) {
+	rows, err := r.q(ctx).Query(ctx, launchInventoryChoicesSQL("$1")+`
 	`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("query launch inventory choices: %w", err)

@@ -52,9 +52,12 @@ func (h *Handler) forYouHandoffs(ctx context.Context, unseen []uiports.UIUnseenH
 	}
 	filtered, readErr := uiapp.FilterForYouHandoffs(ctx, unseen, h.deps.Ephemeral, now)
 	out := make([]forYouHandoffJSON, 0, len(filtered))
-	meta := h.loadHandoffMeta(ctx, filtered)
 	for _, h := range filtered {
-		out = append(out, handoffCardOf(h, meta[h.ID]))
+		var meta uiports.UIForYouHandoffMetaRow
+		if h.Meta != nil {
+			meta = *h.Meta
+		}
+		out = append(out, handoffCardOf(h, meta))
 	}
 	return out, readErr
 }
@@ -89,22 +92,4 @@ func handoffCardOf(h uiports.UIUnseenHandoff, hm uiports.UIForYouHandoffMetaRow)
 		card.Successor = &forYouSessionRef{Code: hm.SuccCode, ID: *hm.SuccID, Name: hm.SuccName}
 	}
 	return card
-}
-
-// loadHandoffMeta reads the requester and the sessions around the unseen
-// handoffs; without a UI service it reads nothing.
-func (h *Handler) loadHandoffMeta(ctx context.Context, unseen []uiports.UIUnseenHandoff) map[int64]uiports.UIForYouHandoffMetaRow {
-	meta := make(map[int64]uiports.UIForYouHandoffMetaRow)
-	if h.deps.UI == nil || len(unseen) == 0 {
-		return meta
-	}
-	ids := make([]int64, 0, len(unseen))
-	for _, h := range unseen {
-		ids = append(ids, h.ID)
-	}
-	loaded, err := h.deps.UI.ListForYouHandoffMeta(ctx, ids)
-	if err != nil {
-		return meta
-	}
-	return loaded
 }

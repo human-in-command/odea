@@ -110,21 +110,21 @@ func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	timer.Mark("threads")
 	s.documents, s.decks = h.loadForYouDocumentsAndDecks(ctx, actor.UserID, now)
 	timer.Mark("documents_decks")
-	h.loadForYouSections(ctx, actor.UserID, now, s)
+	extras := h.loadForYouSections(ctx, actor.UserID, now, s)
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
-	s.launchConsents = h.forYouLaunchConsents(ctx, actor.UserID)
+	s.launchConsents = h.forYouSectionConsents(ctx, actor.UserID, extras)
 	timer.Mark("sections")
 }
 
-func (h *Handler) loadForYouSections(ctx context.Context, userID int64, now time.Time, s *forYouSections) {
+func (h *Handler) loadForYouSections(ctx context.Context, userID int64, now time.Time, s *forYouSections) *uiports.UIForYouSectionExtras {
 	if h.deps.UI == nil {
-		s.permissions = h.appendPermissionWaitCards(ctx, userID, nil)
-		return
+		s.permissions = appendPermissionWaitCards(nil, h.LoadOpenPermissionWaitCards(ctx, userID))
+		return nil
 	}
 	raw, err := h.deps.UI.ListForYouSections(ctx, userID, now.Add(-48*time.Hour), now)
 	if err != nil {
-		s.permissions = h.appendPermissionWaitCards(ctx, userID, nil)
-		return
+		s.permissions = appendPermissionWaitCards(nil, h.LoadOpenPermissionWaitCards(ctx, userID))
+		return nil
 	}
 	s.newLogins = mapForYouNewLogins(raw.NewLogins)
 	s.factorChanges = mapForYouFactorChanges(raw.FactorChanges)
@@ -132,7 +132,38 @@ func (h *Handler) loadForYouSections(ctx context.Context, userID int64, now time
 	s.pendingInvites = mapForYouAgentInvites(raw.PendingInvites)
 	s.gatewayProposals = mapForYouGatewayProposals(raw.GatewayProposal)
 	s.joinRequests = h.buildForYouJoinRequests(ctx, userID, raw.JoinRequests)
-	s.permissions = h.buildForYouPermissions(ctx, userID, raw.OpenPermissions)
+	s.permissions = buildForYouPermissions(raw.OpenPermissions, h.forYouWaitCards(ctx, userID, raw.Extras))
+	if raw.Extras != nil {
+		seedRepoColorMemo(ctx, userID, raw.Extras.RepoColors)
+	}
+	return raw.Extras
+}
+
+func (h *Handler) forYouWaitCards(ctx context.Context, userID int64, extras *uiports.UIForYouSectionExtras) []uiports.PermissionWaitCard {
+	if extras == nil {
+		return h.LoadOpenPermissionWaitCards(ctx, userID)
+	}
+	if extras.WaitCardsErr != nil {
+		return nil
+	}
+	return extras.WaitCards
+}
+
+func (h *Handler) forYouSectionConsents(ctx context.Context, userID int64, extras *uiports.UIForYouSectionExtras) []apiv3.LaunchConsentCard {
+	if extras == nil {
+		return h.forYouLaunchConsents(ctx, userID)
+	}
+	cards, err := make([]apiv3.LaunchConsentCard, 0), extras.ConsentErr
+	if err == nil {
+		cards, err = h.deps.UI.ForYouLaunchConsentCards(ctx, userID, extras.Consent)
+	}
+	if err != nil {
+		if h.deps.Logger != nil {
+			h.deps.Logger.WarnContext(ctx, "launch consent cards could not be read", "error", err)
+		}
+		return make([]apiv3.LaunchConsentCard, 0)
+	}
+	return cards
 }
 
 // forYouPayload assembles the For You payload: the lists and the resolved
