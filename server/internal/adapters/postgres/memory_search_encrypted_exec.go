@@ -257,7 +257,7 @@ func (r *MemorySearchRepo) countEncryptedJoinable(ctx context.Context, scope mem
 }
 
 func queryEncryptedCandidates(ctx context.Context, q Querier, sql string, args ...any) ([]encryptedSearchCandidate, error) {
-	rows, err := q.Query(ctx, sql, args...)
+	rows, err := queryWithCacheDescribe(ctx, q, sql, args...)
 	if err != nil {
 		return nil, err
 	}

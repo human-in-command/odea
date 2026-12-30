@@ -155,7 +155,7 @@ func (r *MemorySearchRepo) loadSearchTenantScopes(ctx context.Context, scope mem
 		WHERE dt.thread_id = ANY($1::bigint[])
 		  AND ($2::bigint = 0 OR dt.thread_id = $2)`
 	}
-	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, sql, scope.ThreadIDs, query.ThreadID)
+	rows, err := queryWithCacheDescribe(ctx, QuerierFromContext(ctx, r.pool), sql, scope.ThreadIDs, query.ThreadID)
 	if err != nil {
 		return nil, fmt.Errorf("load search tenant scopes: %w", err)
 	}
