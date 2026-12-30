@@ -458,13 +458,22 @@ if (zoom && zoom.showModal) {
     }
   });
 
+  const centre = () => {
+    zoomBox.scrollLeft = (zoomBox.scrollWidth - zoomBox.clientWidth) / 2;
+    zoomBox.scrollTop = (zoomBox.scrollHeight - zoomBox.clientHeight) / 2;
+  };
+
   const openShot = (im) => {
     opener = im;
+    const wide = im.naturalWidth > im.naturalHeight;
+    zoomImg.classList.toggle('wide', wide);
+    zoomImg.style.setProperty('--h', `${im.naturalHeight}px`);
     zoomImg.src = im.currentSrc || im.src;
     zoomImg.alt = im.alt;
     zoom.setAttribute('aria-label', im.alt);
     zoom.showModal();
     root.classList.add('zoom-open');
+    centre();
   };
 
   zoom.addEventListener('close', () => {
@@ -473,6 +482,7 @@ if (zoom && zoom.showModal) {
     opener?.focus();
     opener = null;
   });
+  zoomImg.addEventListener('load', centre);
   zoomClose.onclick = () => zoom.close();
   zoom.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); zoomClose.focus(); } });
   zoom.addEventListener('click', (e) => { if (e.target === zoom || e.target === zoomBox) zoom.close(); });

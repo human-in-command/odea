@@ -283,6 +283,7 @@ html.zoom-open{overflow:hidden}
 @media(max-width:720px){
   .zoom-box{padding-inline:12px}
   .zoom-box img{width:100%;max-width:none;max-height:none}
+  .zoom-box img.wide{flex:none;width:auto;height:min(70vh,var(--h));height:min(70dvh,var(--h))}
 }
 
 /* footer */
