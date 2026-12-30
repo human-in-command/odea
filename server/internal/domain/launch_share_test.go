@@ -309,3 +309,32 @@ func TestPlaceOfScopedAccountWithNoApplicableScopeIsUnread(t *testing.T) {
 		t.Fatalf("expected google (tierUnread for gemini scope) over anthropic (95%% nearly full), got %+v", c)
 	}
 }
+
+func TestQuotaWindowStart(t *testing.T) {
+	reset := time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		window string
+		reset  *time.Time
+		want   *time.Time
+	}{
+		{"5h", &reset, ptrTime(reset.Add(-5 * time.Hour))},
+		{"day", &reset, ptrTime(reset.Add(-24 * time.Hour))},
+		{"week", &reset, ptrTime(reset.Add(-7 * 24 * time.Hour))},
+		{"month", &reset, ptrTime(time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC))},
+		{"cycle", &reset, ptrTime(time.Date(2026, 2, 28, 12, 0, 0, 0, time.UTC))},
+		{"custom", &reset, nil},
+		{"5h", nil, nil},
+	}
+	for _, tc := range cases {
+		got := QuotaWindowStart(tc.window, tc.reset)
+		if tc.want == nil {
+			if got != nil {
+				t.Fatalf("QuotaWindowStart(%q, %v) = %v, want nil", tc.window, tc.reset, got)
+			}
+			continue
+		}
+		if got == nil || !got.Equal(*tc.want) {
+			t.Fatalf("QuotaWindowStart(%q, %v) = %v, want %v", tc.window, tc.reset, got, tc.want)
+		}
+	}
+}

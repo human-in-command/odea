@@ -17411,6 +17411,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3UsageResponse'
+  /api/v3/usage/subscriptions:
+    get:
+      operationId: get_usage_subscriptions
+      summary: Get stored quota windows and launch availability per owner subscription
+      tags:
+        - usage
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+          SessionHeader: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageSubscriptionsResponse'
   /api/v3/usage/sessions/{id}/minutes:
     get:
       operationId: get_usage_session_minutes
@@ -35242,6 +35259,141 @@ components:
           type: integer
         to:
           type: string
+    Apiv3UsageSubscriptionAvailability:
+      type: object
+      required:
+        - available
+        - excluded
+        - next_available_at
+        - reason
+      properties:
+        available:
+          type: boolean
+        excluded:
+          type: boolean
+        next_available_at:
+          type:
+            - string
+            - 'null'
+        reason:
+          type: string
+          enum:
+            - busy
+            - full
+            - nearly_full
+            - offline
+            - paused
+            - ready
+            - suspended
+            - unconnected
+            - unmeasured
+    Apiv3UsageSubscriptionCredit:
+      type: object
+      required:
+        - expires_at
+        - measured_at
+        - quota_key
+        - share_left
+      properties:
+        expires_at:
+          type: string
+        measured_at:
+          type:
+            - string
+            - 'null'
+        quota_key:
+          type: string
+        share_left:
+          type:
+            - number
+            - 'null'
+    Apiv3UsageSubscriptionItem:
+      type: object
+      required:
+        - availability
+        - billing_tier
+        - credits
+        - id
+        - name
+        - provider
+        - windows
+      properties:
+        availability:
+          $ref: '#/components/schemas/Apiv3UsageSubscriptionAvailability'
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        credits:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSubscriptionCredit'
+        id:
+          type: integer
+        name:
+          type: string
+        provider:
+          type: string
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSubscriptionWindow'
+    Apiv3UsageSubscriptionWindow:
+      type: object
+      required:
+        - measured_at
+        - outdated
+        - resets_at
+        - scope
+        - share_left
+        - share_used
+        - starts_at
+        - window
+      properties:
+        measured_at:
+          type: string
+        outdated:
+          type: boolean
+        resets_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        share_left:
+          type:
+            - number
+            - 'null'
+        share_used:
+          type:
+            - number
+            - 'null'
+        starts_at:
+          type:
+            - string
+            - 'null'
+        window:
+          type: string
+    Apiv3UsageSubscriptionsResponse:
+      type: object
+      required:
+        - now
+        - subscriptions
+      properties:
+        now:
+          type: string
+        subscriptions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSubscriptionItem'
     Apiv3UsageSubscriptionsSummary:
       type: object
       required:

@@ -54,6 +54,7 @@ type Deps struct {
 	GetOwnerCreditAndSuspensionStates func(ctx context.Context, ownerUserID int64, inputs []DeliverySessionCreditInput, installations []domain.Installation) (map[int64]domain.DeliverySessionState, error)
 	PulseForeignSessionsVisible       func(ctx context.Context, userID int64, sessionIDs []int64, contextMode string) map[int64]bool
 	ResolveSessionSpacesForUsage      func(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.SpaceSet
+	ComputeUsageSubscriptions         func(ctx context.Context, userID int64, now time.Time) (apiv3.UsageSubscriptionsResponse, error)
 }
 
 // Handler serves the session, welcome, pulse, activity, usage, and candidate HTTP endpoints.
@@ -94,6 +95,7 @@ func Register(mux *http.ServeMux, deps Deps) *Handler {
 	mux.HandleFunc("GET /api/v3/ui/usage", h.handleUIUsageParity)
 	mux.HandleFunc("GET /api/v3/ui/usage/models", h.handleUIUsageModels)
 	mux.HandleFunc("GET /api/v3/usage", h.handleUsage)
+	mux.HandleFunc("GET /api/v3/usage/subscriptions", h.handleUsageSubscriptions)
 	mux.HandleFunc("GET /api/v3/usage/sessions/{id}/minutes", h.handleUsageSessionMinutes)
 	mux.HandleFunc("GET /api/v3/pulse", h.handlePulseParity)
 	mux.HandleFunc("GET /api/v3/activity", h.handleActivityParity)

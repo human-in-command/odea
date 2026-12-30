@@ -1,0 +1,23 @@
+package apiv3
+
+type AvailabilityReason string
+
+const (
+	AvailabilitySuspended   AvailabilityReason = "suspended"
+	AvailabilityOffline     AvailabilityReason = "offline"
+	AvailabilityBusy        AvailabilityReason = "busy"
+	AvailabilityUnconnected AvailabilityReason = "unconnected"
+	AvailabilityPaused      AvailabilityReason = "paused"
+	AvailabilityFull        AvailabilityReason = "full"
+	AvailabilityNearlyFull  AvailabilityReason = "nearly_full"
+	AvailabilityUnmeasured  AvailabilityReason = "unmeasured"
+	AvailabilityReady       AvailabilityReason = "ready"
+)
+
+func (r AvailabilityReason) Available() bool {
+	return r == AvailabilityReady || r == AvailabilityUnmeasured || r == AvailabilityNearlyFull
+}
+
+func (r AvailabilityReason) Excluded() bool {
+	return r == AvailabilitySuspended || r == AvailabilityOffline || r == AvailabilityUnconnected
+}

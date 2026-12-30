@@ -538,6 +538,14 @@
           ],
           "type": "flag",
           "help": "show minute-by-minute detail for --usage-session"
+        },
+        {
+          "name": "subscriptions",
+          "flags": [
+            "--subscriptions"
+          ],
+          "type": "flag",
+          "help": "show what is left on each subscription (stored readings only)"
         }
       ],
       "text_name": "text",

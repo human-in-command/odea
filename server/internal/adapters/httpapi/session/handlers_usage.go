@@ -52,7 +52,7 @@ func (h *Handler) requireUsageActor(r *http.Request) (domain.Actor, error) {
 	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
 		return actor, nil
 	}
-	if actor.Kind == domain.ActorSession && actor.UserID > 0 && actor.SessionID > 0 {
+	if actor.Kind == domain.ActorSession && actor.UserID > 0 && actor.SessionID > 0 && !domain.IsGuestAgentType(actor.AgentType) {
 		return actor, nil
 	}
 	return domain.Actor{}, domain.Forbidden(
@@ -456,6 +456,30 @@ func resolveUsageInputLaunchAndLevel(
 		levelCog = &lv
 	}
 	return launcherVal, threadIDVal, threadSubjVal, levelCog
+}
+
+func (h *Handler) handleUsageSubscriptions(writer http.ResponseWriter, req *http.Request) {
+	actor, err := h.requireUsageActor(req)
+	if err != nil {
+		httpx.WriteError(writer, req, h.deps.Logger, err)
+		return
+	}
+	if h.deps.ComputeUsageSubscriptions == nil {
+		httpx.WriteError(writer, req, h.deps.Logger, domain.NewRefusal(
+			http.StatusServiceUnavailable,
+			apiv3.CodeServiceUnavailable,
+			"Subscriptions data is unavailable.",
+			"Retry when the database is available.",
+		))
+		return
+	}
+	now := h.deps.Clock.Now().UTC()
+	resp, err := h.deps.ComputeUsageSubscriptions(req.Context(), actor.UserID, now)
+	if err != nil {
+		httpx.WriteError(writer, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusOK, resp)
 }
 
 func (h *Handler) handleUsage(w http.ResponseWriter, r *http.Request) {

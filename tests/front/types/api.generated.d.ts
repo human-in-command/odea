@@ -344,6 +344,9 @@ export type Apiv3AutoAnswerStatus = 'corrected' | 'held' | 'sent';
 /** Go: odea/shared/apiv3.AutoAnswerThreshold */
 export type Apiv3AutoAnswerThreshold = 'from_80' | 'from_90' | 'from_95' | 'never';
 
+/** Go: odea/shared/apiv3.AvailabilityReason */
+export type Apiv3AvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'unconnected' | 'unmeasured';
+
 /** Go: odea/shared/apiv3.BillingTier */
 export type Apiv3BillingTier = 'free' | 'local' | 'paid';
 
@@ -4675,6 +4678,51 @@ export interface Apiv3UsageSliceRange {
   measures: Apiv3UsageMeasureTotals;
 }
 
+/** Go: odea/shared/apiv3.UsageSubscriptionAvailability */
+export interface Apiv3UsageSubscriptionAvailability {
+  available: boolean;
+  excluded: boolean;
+  reason: Apiv3AvailabilityReason;
+  next_available_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.UsageSubscriptionCredit */
+export interface Apiv3UsageSubscriptionCredit {
+  quota_key: string;
+  expires_at: string;
+  share_left: number | null;
+  measured_at: string | null;
+}
+
+/** Go: odea/shared/apiv3.UsageSubscriptionItem */
+export interface Apiv3UsageSubscriptionItem {
+  id: number;
+  name: string;
+  provider: string;
+  billing_tier: Apiv3BillingTier;
+  availability: Apiv3UsageSubscriptionAvailability;
+  windows: Apiv3UsageSubscriptionWindow[] | null;
+  credits: Apiv3UsageSubscriptionCredit[] | null;
+}
+
+/** Go: odea/shared/apiv3.UsageSubscriptionWindow */
+export interface Apiv3UsageSubscriptionWindow {
+  scope: string;
+  window: string;
+  share_used: number | null;
+  share_left: number | null;
+  resets_at: string | null;
+  starts_at: string | null;
+  measured_at: string;
+  outdated: boolean;
+}
+
+/** Go: odea/shared/apiv3.UsageSubscriptionsResponse */
+export interface Apiv3UsageSubscriptionsResponse {
+  now: string;
+  subscriptions: Apiv3UsageSubscriptionItem[] | null;
+}
+
 /** Go: odea/shared/apiv3.UsageSubscriptionsSummary */
 export interface Apiv3UsageSubscriptionsSummary {
   since: string;
@@ -5963,9 +6011,6 @@ export type DomainAvailabilityActivityState = 'open' | 'released' | 'revoked' | 
 
 /** Go: odea/server/internal/domain.AvailabilityDirection */
 export type DomainAvailabilityDirection = 'both' | 'listen' | 'open';
-
-/** Go: odea/server/internal/domain.AvailabilityReason */
-export type DomainAvailabilityReason = 'busy' | 'full' | 'nearly_full' | 'offline' | 'paused' | 'ready' | 'suspended' | 'unconnected' | 'unmeasured';
 
 /** Go: odea/server/internal/domain.BlockDecisionStatus */
 export type DomainBlockDecisionStatus = 'discarded' | 'kept' | 'to_redo' | 'to_review';
@@ -10827,7 +10872,7 @@ export interface UiQuotaAllowanceItem {
 export interface UiQuotaAvailability {
   available: boolean;
   excluded: boolean;
-  reason: DomainAvailabilityReason;
+  reason: Apiv3AvailabilityReason;
   retry_at: string | null;
   resets_at: string | null;
 }
@@ -11595,6 +11640,7 @@ export interface Routes {
   'GET /api/v3/ui/version': UiVersionResponse;
   'GET /api/v3/usage': Apiv3UsageResponse;
   'GET /api/v3/usage/sessions/{id}/minutes': Apiv3UsageSessionMinutesResponse;
+  'GET /api/v3/usage/subscriptions': Apiv3UsageSubscriptionsResponse;
   'PATCH /api/v3/admin/feedback/{id}': Apiv3AgentFeedback;
   'PATCH /api/v3/admin/presets/{preset_id}': UiPreset;
   'PATCH /api/v3/sessions/{session_id}': Apiv3Session;

@@ -107,6 +107,18 @@ func windowPaceRank(name string) int {
 	}
 }
 
+func QuotaWindowStart(window string, resetsAt *time.Time) *time.Time {
+	if resetsAt == nil || resetsAt.IsZero() {
+		return nil
+	}
+	span := windowLength(window, resetsAt)
+	if span <= 0 {
+		return nil
+	}
+	start := resetsAt.UTC().Add(-span)
+	return &start
+}
+
 // windowLength returns the duration of a quota window ending at resetsAt, or 0 when
 // the window name has no known length or needs resetsAt.
 func windowLength(name string, resetsAt *time.Time) time.Duration {

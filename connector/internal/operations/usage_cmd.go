@@ -16,6 +16,12 @@ const unknownMeasureLabel = "unknown"
 // shared/apiv3 contracts as the web Usage screen.
 func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 	now := time.Now().UTC()
+	if a.Bool("subscriptions") {
+		if a.Has("usage_session") || a.Bool("minutes") {
+			return Output{}, usage("--subscriptions cannot be combined with --usage-session or --minutes", "odea help usage")
+		}
+		return g.usageSubscriptionsCmd()
+	}
 	if a.Has("usage_session") {
 		return g.usageSessionCmd(a, now)
 	}
@@ -35,6 +41,66 @@ func (g *Operations) usageCmd(a A, _ *string) (Output, error) {
 		Text: renderUsageText(&payload, a.Bool("handoffs")),
 		Raw:  raw,
 	}, nil
+}
+
+func (g *Operations) usageSubscriptionsCmd() (Output, error) {
+	payload, raw, err := answeredRuntime[apiv3.UsageSubscriptionsResponse](g, "GET", "/api/v3/usage/subscriptions", nil)
+	if err != nil {
+		return Output{}, err
+	}
+	return Output{
+		Text: renderUsageSubscriptionsText(&payload),
+		Raw:  raw,
+	}, nil
+}
+
+func renderUsageSubscriptionsText(p *apiv3.UsageSubscriptionsResponse) string {
+	if len(p.Subscriptions) == 0 {
+		return "No subscriptions."
+	}
+	var b strings.Builder
+	for i, s := range p.Subscriptions {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		avail := string(s.Availability.Reason)
+		if s.Availability.NextAvailableAt != nil {
+			avail += " (until " + *s.Availability.NextAvailableAt + ")"
+		}
+		fmt.Fprintf(&b, "%s (%s · %s) — %s\n", s.Name, s.Provider, s.BillingTier, avail)
+		for _, w := range s.Windows {
+			used := unknownMeasureLabel
+			if w.ShareUsed != nil {
+				used = fmt.Sprintf("%.1f%%", *w.ShareUsed)
+			}
+			left := unknownMeasureLabel
+			if w.ShareLeft != nil {
+				left = fmt.Sprintf("%.1f%%", *w.ShareLeft)
+			}
+			resets := unknownMeasureLabel
+			if w.ResetsAt != nil {
+				resets = *w.ResetsAt
+			}
+			starts := unknownMeasureLabel
+			if w.StartsAt != nil {
+				starts = *w.StartsAt
+			}
+			outdated := ""
+			if w.Outdated {
+				outdated = " [outdated]"
+			}
+			fmt.Fprintf(&b, "  %-10s %-8s used=%-7s left=%-7s resets=%s starts=%s measured=%s%s\n",
+				w.Scope, w.Window, used, left, resets, starts, w.MeasuredAt, outdated)
+		}
+		for _, c := range s.Credits {
+			left := unknownMeasureLabel
+			if c.ShareLeft != nil {
+				left = fmt.Sprintf("%.1f%%", *c.ShareLeft)
+			}
+			fmt.Fprintf(&b, "  credit %-10s left=%-7s expires=%s\n", c.QuotaKey, left, c.ExpiresAt)
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
 }
 
 func (g *Operations) usageSessionCmd(a A, now time.Time) (Output, error) {
