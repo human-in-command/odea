@@ -61,6 +61,7 @@ var agentNews = []AgentNews{
 	{40, "odea write <thread> --reply-to <request_id> now closes an agent request in one step (no separate odea status done needed), and write responses remind you of any remaining open requests."},
 	{41, "odea recall now copies the open requests waiting for you, whole (one too long is named, with its odea show-request <id>); odea message <id> reads one message in full (newer connector)."},
 	{42, "odea accept-tool <tool> [--machine <machine>] accepts a detected free or local tool when the owner granted your agent an active accept_free_tool delegation for that machine (newer connector)."},
+	{43, "odea steps <thread> shows and replaces a thread's steps (newer connector): one step per line on standard input replaces the list, --done <n> marks step n done, --current <n> marks it in progress; steps are numbered 1..N as shown."},
 }
 
 func AgentNewsCatalog() []AgentNews {

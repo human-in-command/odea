@@ -1,6 +1,6 @@
 // The operations on a thread: open, invite, remove, leave, join, askEntry,
 // rejectEntry, close, reopen, rename, access, mute (removed), goal,
-// decisions, decide, mandate. Wake-ups live in wakeups.go.
+// decisions, decide, mandate. Wake-ups live in wakeups.go, steps in steps.go.
 package operations
 
 import (

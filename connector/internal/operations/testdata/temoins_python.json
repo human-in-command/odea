@@ -616,18 +616,21 @@
       },
       "conclusion": null,
       "goal": "livrer le binaire",
-      "steps": [
-       {
-        "id": 1,
-        "statut": "fait",
-        "texte": "conception"
-       },
-       {
-        "id": 2,
-        "statut": "en_cours",
-        "texte": "lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 "
-       }
-      ],
+      "steps": {
+       "version": "1",
+       "items": [
+        {
+         "id": 1,
+         "status": "fait",
+         "body": "conception"
+        },
+        {
+         "id": 2,
+         "status": "en_cours",
+         "body": "lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 lot 1 "
+        }
+       ]
+      },
       "participants": [
        {
         "handle": "lien-claude@host",

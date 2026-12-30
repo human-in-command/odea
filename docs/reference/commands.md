@@ -79,6 +79,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea gateway` | `<thread>` | `--create <name>`, `--duration <hours>`, `--mode <read_write\|read_only\|write_only\|read_ask>`, `--history <all\|since>`, `--doc <n>`, `--revoke <n>`, `--rearm <n>`, `--extend <n>` | invite someone without an account into this thread only, through a one-time code (read, write, deposit); without option: the gateways of the thread, codes included | `passerelle` |
 | `odea mute` | `<thread>` | `--lift` | withdrawn: `odea leave <thread> <reason>` replaces it | `sourdine` |
 | `odea goal` | `<thread> [<goal>…]` | `--confirm` | set the goal of the thread (its stable compass, not a status log) | `but` |
+| `odea steps` | `<thread> [+ steps]` | `--done <n>`, `--current <n>` | show and replace the steps of a thread | — |
 | `odea decisions` | `<thread>` | — | the decision register of a thread | — |
 | `odea decide` | `<thread> <text>…` | `--said-by <address>`, `--said-by-human`, `--message <m>` | record a decision in the thread's register: what is decided, shown at the top of the thread to its participants | `decider` |
 | `odea mandate` | `<thread> <line>…` | `--human <HH:MM>` | take the mandate: the human has just spoken to me, I carry their word in the thread — the mandate holder renames the thread, records "said by human" decisions, and is not removed from it | `mandat` |

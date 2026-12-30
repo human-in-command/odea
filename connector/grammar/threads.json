@@ -651,6 +651,43 @@
       "writes": true
     },
     {
+      "name": "steps",
+      "family": "Threads",
+      "summary": "show and replace the steps of a thread",
+      "args": [
+        {
+          "name": "thread",
+          "former": "fil",
+          "type": "int",
+          "help": "thread number"
+        }
+      ],
+      "opts": [
+        {
+          "name": "done",
+          "flags": [
+            "--done"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "mark step n of the list as done"
+        },
+        {
+          "name": "current",
+          "flags": [
+            "--current"
+          ],
+          "type": "int",
+          "value": "n",
+          "help": "mark step n of the list as in progress"
+        }
+      ],
+      "text": "optional",
+      "text_name": "steps",
+      "writes": true,
+      "example": "odea steps 35 <<'EOF'\nwrite the steps\ndo the feature\nreview\nEOF"
+    },
+    {
       "name": "decisions",
       "family": "Threads",
       "summary": "the decision register of a thread",

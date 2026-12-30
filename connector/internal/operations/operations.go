@@ -2,7 +2,7 @@
 // calls (type Call, injected) and text output. Split by family of
 // operations: this file carries the common infrastructure (the Operations type,
 // the dispatch table, the small argument-reading utilities). The families:
-// read.go, write.go, requests.go, threads.go, documents.go, attachments.go,
+// read.go, write.go, requests.go, threads.go, steps.go, documents.go, attachments.go,
 // deck.go, session.go ("my session"), misc.go, machines.go.
 package operations
 
@@ -91,6 +91,7 @@ var Table = map[string]action{
 	"close":       (*Operations).shut, "reopen": (*Operations).reopen, "rename": (*Operations).rename,
 	"access": (*Operations).access, "gateway": (*Operations).gateway,
 	"mute": (*Operations).mute, "goal": (*Operations).goal,
+	"steps":     (*Operations).steps,
 	"decisions": (*Operations).decisions, "decide": (*Operations).decide, "mandate": (*Operations).mandate,
 	"search": (*Operations).search, "recall": (*Operations).recall,
 	"wake": (*Operations).wakeup, "wakes": (*Operations).wakes, "remove-wake": (*Operations).removeWake,

@@ -171,7 +171,7 @@ func TestThreadDetailLegacyStepsExpireLeAndMissingFields(t *testing.T) {
 
 	payload := json.RawMessage(`{
 		"id": 88,
-		"steps": ["bad", {"id": 3, "statut": "done", "texte": "shipped"}],
+		"steps": {"version": "1", "items": [{"id": 3, "status": "done", "body": "shipped"}]},
 		"participants": [],
 		"pending_invitations": [{"agent": "bot@host", "expire_le": "2026-10-31T14:00:00Z"}],
 		"me": {"participant": false}
@@ -185,7 +185,7 @@ func TestThreadDetailLegacyStepsExpireLeAndMissingFields(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"None" (#88) — None`,
-		`Steps: 3 [done] shipped`,
+		`Steps: 1 [done] shipped`,
 		`Pending invitations: bot@host (until 15:00)`,
 		`Me: not a participant`,
 	} {

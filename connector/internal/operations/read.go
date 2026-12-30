@@ -2,7 +2,6 @@
 package operations
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -11,27 +10,6 @@ import (
 )
 
 // -- read --
-
-type legacyThreadStep struct {
-	ID     jsonID  `json:"id"`
-	Status jsonStr `json:"statut"`
-	Text   jsonStr `json:"texte"`
-}
-
-func decodeLegacyThreadSteps(raw json.RawMessage) []legacyThreadStep {
-	rawSteps := rawArrayObjects(raw, "steps")
-	if len(rawSteps) == 0 {
-		return nil
-	}
-	steps := make([]legacyThreadStep, 0, len(rawSteps))
-	for _, rawStep := range rawSteps {
-		var st legacyThreadStep
-		if json.Unmarshal(rawStep, &st) == nil {
-			steps = append(steps, st)
-		}
-	}
-	return steps
-}
 
 func (g *Operations) threads(a A, _ *string) (Output, error) {
 	currentState := "open"
@@ -217,12 +195,8 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 	} else {
 		lines = append(lines, "Goal: none — odea goal "+idStr+" <sentence>")
 	}
-	if steps := decodeLegacyThreadSteps(raw); len(steps) > 0 {
-		e := make([]string, 0, len(steps))
-		for _, st := range steps {
-			e = append(e, st.ID.String()+" ["+st.Status.Val+"] "+OneLine(st.Text.Val, 80))
-		}
-		lines = append(lines, "Steps: "+strings.Join(e, " · "))
+	if line := formatThreadStepsLine(t.Steps); line != "" {
+		lines = append(lines, line)
 	}
 	names := make([]string, 0, len(t.Participants))
 	for _, p := range t.Participants {
@@ -290,6 +264,43 @@ func (g *Operations) thread(a A, _ *string) (Output, error) {
 		lines = append(lines, "Me: not a participant")
 	}
 	return Output{Text: attached(lines), Raw: raw}, nil
+}
+
+func formatThreadStepsLine(steps apiv3.ThreadSteps) string {
+	shown := shownThreadSteps(steps)
+	if len(shown) == 0 {
+		return ""
+	}
+	e := make([]string, 0, len(shown))
+	for i, st := range shown {
+		e = append(e, strconv.Itoa(threadStepNumber(steps, i, st))+" ["+string(st.Status)+"] "+OneLine(st.Body, 80))
+	}
+	line := "Steps: " + strings.Join(e, " · ")
+	if steps.HiddenDone > 0 {
+		line += fmt.Sprintf(" (+%d done)", steps.HiddenDone)
+	}
+	if steps.Stale {
+		line += " (stale)"
+	}
+	return line
+}
+
+func shownThreadSteps(steps apiv3.ThreadSteps) []apiv3.ThreadStep {
+	if len(steps.Visible) > 0 {
+		return steps.Visible
+	}
+	return steps.Items
+}
+
+func threadStepNumber(steps apiv3.ThreadSteps, i int, st apiv3.ThreadStep) int {
+	if st.ID != 0 {
+		for pos, it := range steps.Items {
+			if it.ID == st.ID {
+				return pos + 1
+			}
+		}
+	}
+	return i + 1
 }
 
 func numberOr(a A, key string, fallback int) int64 {
