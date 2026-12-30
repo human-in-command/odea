@@ -6,7 +6,8 @@ import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.ts';
 import { registerPoll, unregisterPoll } from './core/poll.ts';
 import { viewNeedsFastBeat } from './core/poll-pure.ts';
-import { startSse, stopSse } from './core/sse.ts';
+import { setSseAccount, signOutSse, startSse } from './core/sse.ts';
+import { accountKeyOfUser } from './core/sse-shared-pure.ts';
 import { createGuard, POLL_DELAY_MS, pollZone, resumeTargets, set } from './core/core-pure.ts';
 import { setInstanceTimeZone } from './core/formats-pure.ts';
 import { startUp } from './shell/startup-pure.ts';
@@ -42,7 +43,7 @@ import './messages/messages.ts';
 
 setProjectPalette({ colorOf: repoColor, slotCount: SLOT_COLORS.length, slotColor: repoSlot });
 
-type AppUser = { platform_admin?: boolean; login?: string };
+type AppUser = { platform_admin?: boolean; login?: string; email?: string; id?: number | null; user_id?: number | null };
 
 // state.ts keeps current/threadId untyped until shell is typed.
 const currentView = (): string | null => current;
@@ -52,7 +53,7 @@ let chromeApi: ReturnType<typeof initChrome> | null = null;
 const auth = initAuth({
   showApp: (user?: unknown, ready?: unknown) => showApp(user as AppUser | null | undefined, ready),
   stopPolling: () => stopPolling(),
-  stopSse,
+  stopSse: signOutSse,
   closeMenu: () => { if (chromeApi) chromeApi.closeMenu(); },
 });
 
@@ -284,6 +285,7 @@ function applyRole(user: AppUser | null | undefined): void {
   setCurrentUser(user || null);
   setHuman(user && user.login);
   syncAdminRole(user);
+  setSseAccount(user);
 }
 
 async function refreshBadge(): Promise<void> {
@@ -303,8 +305,19 @@ function showApp(user?: AppUser | null, ready?: unknown): void {
   reopenApi();
   void loadCatalog();
   listenProjectColor();
+  const hasAccount = accountKeyOfUser(user) !== null;
   if (user) applyRole(user);
-  else call('GET', '/api/v3/ui/session').then((s) => { if (s.timezone) setInstanceTimeZone(s.timezone); applyRole(s.user); refreshBadge(); }, () => {});
+  if (!hasAccount) {
+    call('GET', '/api/v3/ui/session').then((s) => {
+      if (appEl.hidden) return;
+      if (s.timezone) setInstanceTimeZone(s.timezone);
+      applyRole(s.user);
+      refreshBadge();
+      startSse();
+    }, () => {
+      if (!appEl.hidden) startSse();
+    });
+  }
   verifyVersion();
   auth.lock.hidden = true;
   appEl.hidden = false;
@@ -318,7 +331,7 @@ function showApp(user?: AppUser | null, ready?: unknown): void {
   startTelemetry();
   followMachines();
   startPolling();
-  startSse();
+  if (hasAccount) startSse();
   armNotification();
 }
 

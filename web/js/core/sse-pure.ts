@@ -29,6 +29,9 @@ export interface SseClientDeps {
   setSseConnected?: (b: boolean) => void;
   dispatchChange?: (s: SseScope) => void;
   dispatchValues?: (v: PushedSession[]) => void;
+  onRawChange?: (rawData: string) => void;
+  onCatchUp?: () => void;
+  onStreamClosed?: () => void;
 }
 
 export interface SseClientState {
@@ -46,7 +49,7 @@ export interface SseClient {
 
 export const DEFAULT_SSE_URL = '/api/v3/ui/events';
 
-const BROAD_SCOPE: SseScope = Object.freeze({
+export const BROAD_SCOPE: SseScope = Object.freeze({
   threads: true,
   pourtoi: true,
   sessions: true,
@@ -175,6 +178,9 @@ export function createSseClient(deps: SseClientDeps = {}): SseClient {
   const setSseConnected = typeof deps.setSseConnected === 'function' ? deps.setSseConnected : () => {};
   const dispatchChange = typeof deps.dispatchChange === 'function' ? deps.dispatchChange : () => {};
   const dispatchValues = typeof deps.dispatchValues === 'function' ? deps.dispatchValues : () => {};
+  const onRawChange = typeof deps.onRawChange === 'function' ? deps.onRawChange : () => {};
+  const onCatchUp = typeof deps.onCatchUp === 'function' ? deps.onCatchUp : () => {};
+  const onStreamClosed = typeof deps.onStreamClosed === 'function' ? deps.onStreamClosed : () => {};
 
   let source: SseEventSourceLike | null = null;
   let everOpened = false;
@@ -189,12 +195,16 @@ export function createSseClient(deps: SseClientDeps = {}): SseClient {
       connected = true;
       setSseConnected(true);
     }
-    if (wasReconnect && !skipCatchUp) dispatchChange({ ...BROAD_SCOPE });
+    if (wasReconnect && !skipCatchUp) {
+      dispatchChange({ ...BROAD_SCOPE });
+      onCatchUp();
+    }
   }
 
   function handleChange(ev: { data?: string } | null | undefined) {
     markConnected(true);
     const data = ev && typeof ev.data === 'string' ? ev.data : '';
+    onRawChange(data);
     const values = pushedValues(data);
     if (values && values.length) dispatchValues(values);
     dispatchChange(parseChangeScope(data));
@@ -212,6 +222,10 @@ export function createSseClient(deps: SseClientDeps = {}): SseClient {
         try { source.close(); } catch {}
         source = null;
       }
+      return;
+    }
+    if (source && source.readyState === 2) {
+      onStreamClosed();
     }
   }
 

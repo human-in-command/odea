@@ -62,6 +62,7 @@ const MODULES = [
   'core/refs-pure.ts',
   'core/session-values-pure.ts',
   'core/sse-pure.ts',
+  'core/sse-shared-pure.ts',
   'core/sse.ts',
   'core/telemetry-parse-pure.ts',
   'core/telemetry-pure.ts',
