@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let V;
-try { V = await import(js('viewer/viewer-pure.ts')); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const V = await import(js('viewer/viewer-pure.ts'));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -60,4 +59,4 @@ cas('margin: the fitted image does not touch the edge, arrows have room', () => 
 });
 
 console.log(`# ${failures ? 'FAIL' : 'ok'} : ${n} cases`);
-if (failures) process.exit(1);
+if (failures) throw new Error(`${failures} failure(s)`);

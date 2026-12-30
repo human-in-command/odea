@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/sessions/';
-let R;
-try {
-  R = await import(fileURLToPath(new URL(dossier + 'handoff-pure.ts', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const R = await import(fileURLToPath(new URL(dossier + 'handoff-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -93,4 +90,4 @@ cas('batch: credit-paused sessions state immediate no-note launch in FR', () => 
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

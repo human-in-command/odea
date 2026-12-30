@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/network/network-one-to-one-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -27,4 +26,4 @@ cas('a session without a code: the thread invites the handle, never the bare age
 });
 
 console.log(`${n - echecs}/${n} cas réussis`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

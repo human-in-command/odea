@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/threads/thread-sections-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -282,4 +281,4 @@ cas('render signatures detect thread list item & section header changes without 
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

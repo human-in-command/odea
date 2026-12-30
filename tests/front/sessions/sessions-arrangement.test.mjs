@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/sessions/sessions-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -149,4 +148,4 @@ cas('limitTo: the first ones, "+ N autres"; no "+ 1 autre"; all once unfolded', 
 });
 
 console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

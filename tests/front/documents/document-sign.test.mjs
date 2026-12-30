@@ -3,12 +3,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let D; let T; let P;
-try {
-  D = await import(js('documents/documents-pure.ts'));
-  T = await import(js('documents/all-documents-pure.ts'));
-  P = await import(js('decks/decks-pure.ts'));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const D = await import(js('documents/documents-pure.ts'));
+const T = await import(js('documents/all-documents-pure.ts'));
+const P = await import(js('decks/decks-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -92,4 +89,4 @@ cas('the pill of a sent deck in the thread flow reads "envoyé" too', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

@@ -133,4 +133,4 @@ cas('creationBodyOptionA preserves indentation and blank lines and refuses white
 });
 
 console.log(`${n - failures}/${n} cases`);
-if (failures) process.exit(1);
+if (failures) throw new Error(`${failures} failure(s)`);

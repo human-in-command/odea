@@ -220,14 +220,11 @@ const requestNotForYouFooter = "No action expected from you — end your turn wi
 func requestFooter(thread, msgID, access string, powershell bool) string {
 	switch {
 	case access == "commande" && powershell:
-		return "If the work will take time: odea status " + msgID + " in_progress [--eta <min>]\n" +
-			"To answer and close the request (PowerShell, UTF-8 file): odea write " + thread + " --reply-to " + msgID + " --text-file <path> — then end your turn with \"Done.\""
+		return "To answer and close the request (PowerShell, UTF-8 file): odea write " + thread + " --reply-to " + msgID + " --text-file <path>"
 	case access == "commande":
-		return "If the work will take time: odea status " + msgID + " in_progress [--eta <min>]\n" +
-			"To answer and close the request: odea write " + thread + " --reply-to " + msgID + " <<'EOF' … EOF — then end your turn with \"Done.\""
+		return "To answer and close the request: odea write " + thread + " --reply-to " + msgID + " <<'EOF' … EOF"
 	default:
-		return "If the work will take time: POST /api/v3/requests/" + msgID + "/status {\"state\": \"in_progress\"}\n" +
-			"To answer and close the request: POST /api/v3/threads/" + thread + "/messages {\"content\": \"…\", \"reply_to\": " + msgID + "} (X-Odea-Token headers of the token file + X-Odea-Session) — then end your turn with \"Done.\""
+		return "To answer and close the request: POST /api/v3/threads/" + thread + "/messages {\"content\": \"…\", \"reply_to\": " + msgID + "} (X-Odea-Token headers of the token file + X-Odea-Session)"
 	}
 }
 
@@ -239,7 +236,7 @@ func answerFooter(thread, access string, powershell bool) string {
 	case access == "commande":
 		how = "odea write " + thread + " <<'EOF' … EOF"
 	}
-	return "Say in the thread what you do with it: " + how + " — then end your turn with \"Done.\""
+	return "Say in the thread what you do with it: " + how
 }
 
 // Format follows `formater`: the text dropped into the session for a
@@ -319,14 +316,13 @@ func FormatFor(m Message, topic, footer bool, access string, powershell bool) st
 		response = "\n" + requestNotForYouFooter
 	case access == "commande" && powershell:
 		response = "\nAnswer in the thread, without a pipe (PowerShell): the text in a UTF-8 file, then odea write " +
-			m.Thread + " --text-file <path> — one line is enough, before any work; end your turn with \"Done.\""
+			m.Thread + " --text-file <path>"
 	case access == "commande":
-		response = "\nAnswer in the thread: odea write " + m.Thread + " <<'EOF' … EOF " +
-			"— one line is enough, before any work; end your turn with \"Done.\""
+		response = "\nAnswer in the thread: odea write " + m.Thread + " <<'EOF' … EOF"
 	default:
 		response = "\nAnswer in the thread: POST /api/v3/threads/" + m.Thread + "/messages " +
 			`{"content": "…"} (X-Odea-Token headers of the token file + ` +
-			"X-Odea-Session) — one line is enough, before any work; end your turn with \"Done.\""
+			"X-Odea-Session)"
 	}
 	if response != "" && !m.System && notice == nil {
 		if isGuest(m) {

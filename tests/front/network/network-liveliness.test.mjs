@@ -137,4 +137,4 @@ cas('the diamond: brightness and fill continuous in V, same bounds as before at 
 });
 
 console.log(`${n - echecs}/${n} cas verts`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

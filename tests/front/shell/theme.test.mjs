@@ -5,13 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STATIC = fileURLToPath(new URL('../../../web/', import.meta.url));
-let P; let T; let R; let NP;
-try {
-  P = await import(STATIC + 'js/shell/theme-pure.ts');
-  T = await import(STATIC + 'js/core/tints-pure.ts');
-  R = await import(STATIC + 'js/network/network-style.ts');
-  NP = await import(STATIC + 'js/network/network-palette-pure.ts');
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(STATIC + 'js/shell/theme-pure.ts');
+const T = await import(STATIC + 'js/core/tints-pure.ts');
+const R = await import(STATIC + 'js/network/network-style.ts');
+const NP = await import(STATIC + 'js/network/network-palette-pure.ts');
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -1003,4 +1000,4 @@ cas('selected deck choice tinted fills keep WCAG AA contrast (>= 4.5:1) for --te
 });
 
 console.log(`${n - echecs}/${n} cas verts`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

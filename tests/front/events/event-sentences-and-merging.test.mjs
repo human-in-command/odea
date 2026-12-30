@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/events/events-pure.ts', import.meta.url));
-let E;
-try { E = await import(chemin); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const E = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -451,4 +450,4 @@ cas('a document update states the version, like the server', () => {
 });
 
 console.log(`${n - echecs}/${n} cas passent`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

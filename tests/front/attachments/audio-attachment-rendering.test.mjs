@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const path = fileURLToPath(new URL(
   '../../../web/js/attachments/attachments-pure.ts', import.meta.url));
-let P;
-try { P = await import(path); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const P = await import(path);
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -86,4 +85,4 @@ cas('attached audio groups like other attachments', () => {
 });
 
 console.log(`${n - failures}/${n} cases`);
-process.exit(failures ? 1 : 0);
+if (failures) throw new Error(`${failures} failure(s)`);

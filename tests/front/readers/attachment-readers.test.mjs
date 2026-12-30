@@ -128,4 +128,4 @@ cas('OpenDocument (.odt and .odp): extracting headings, paragraphs, lists, and s
 });
 
 console.log(`${n - failures}/${n} cases`);
-if (failures) process.exit(1);
+if (failures) throw new Error(`${failures} failure(s)`);

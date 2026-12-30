@@ -125,4 +125,4 @@ cas('EN and FR labels cover rules and gracefully fall back for future slugs', ()
 });
 
 console.log(`${n - fails}/${n} cas`);
-process.exit(fails ? 1 : 0);
+if (fails) throw new Error(`${fails} failure(s)`);

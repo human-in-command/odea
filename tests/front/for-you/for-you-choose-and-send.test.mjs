@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/for-you/for-you-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`FAILED: ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -74,4 +73,4 @@ cas('a finished sentence followed by a table: all in body, table rendered', () =
 });
 
 console.log(`${n - echecs}/${n} cas passent`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

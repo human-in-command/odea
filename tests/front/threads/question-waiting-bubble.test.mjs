@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let E; let B;
-try { E = await import(js('events/events-pure.ts')); B = await import(js('threads/question-bubble-pure.ts')); }
-catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const E = await import(js('events/events-pure.ts'));
+const B = await import(js('threads/question-bubble-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -72,4 +71,4 @@ cas('the label states how many and where', () => {
 });
 
 console.log(`${n - echecs}/${n} cas passent`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

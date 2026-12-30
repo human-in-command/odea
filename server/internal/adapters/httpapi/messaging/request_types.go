@@ -34,24 +34,36 @@ type mandateIn struct {
 var _ = mandateIn{}
 
 type createThreadBody struct {
-	_            struct{}          `api:"name=CreateBody" apiui:"name=UiThreadBody"`
+	_            struct{}          `api:"name=CreateBody"`
 	Subject      string            `json:"subject" api:"required"`
-	Goal         string            `json:"goal" api:"null,max=300" apiui:"null,max=600"`
-	Participants []string          `json:"participants" api:"max=100" apiui:"max=20"`
-	Roles        map[string]string `json:"roles" api:"hidden" apiui:"max=20"`
-	Models       map[string]string `json:"models" api:"hidden" apiui:"max=20"`
+	Goal         string            `json:"goal" api:"null,max=300"`
+	Participants []string          `json:"participants" api:"max=100"`
+	Roles        map[string]string `json:"roles" api:"hidden"`
+	Models       map[string]string `json:"models" api:"hidden"`
 	Access       string            `json:"access" api:"null,max=40"`
-	TeamID       *int64            `json:"team_id" apiui:"min=1.0"`
-	RefersTo     *int64            `json:"refers_to" apiui:"hidden"`
-	HumanQuote   string            `json:"human_quote" api:"null,max=1000" apiui:"hidden"`
+	TeamID       *int64            `json:"team_id"`
+	RefersTo     *int64            `json:"refers_to"`
+	HumanQuote   string            `json:"human_quote" api:"null,max=1000"`
 	DocIDs       []int64           `json:"doc_ids" api:"hidden"`
 	DocReadOnly  bool              `json:"doc_readonly" api:"hidden"`
 	ReadOnly     bool              `json:"readonly" api:"hidden"`
-	WithoutMe    bool              `json:"without_me" api:"default=false" apiui:"hidden"`
-	_            string            `api:"unread,name=type,default=closed,max=40" apiui:"unread,name=type,null,max=40"`
-	_            *mandateIn        `api:"unread,name=mandate,title=-" apiui:""`
-	_            string            `apiui:"unread,name=agent,null,max=200,min=1"`
-	_            map[string]string `apiui:"unread,name=modes,max=20"`
+	WithoutMe    bool              `json:"without_me" api:"default=false"`
+	_            string            `api:"unread,name=type,default=closed,max=40"`
+	_            *mandateIn        `api:"unread,name=mandate,title=-"`
+}
+
+type uiCreateThreadBody struct {
+	_            struct{} `api:"name=UiThreadBody"`
+	Subject      string   `json:"subject" api:"required"`
+	Goal         string   `json:"goal" api:"null,max=600"`
+	Participants []string `json:"participants" api:"max=20"`
+	Access       string   `json:"access" api:"null,max=40"`
+	TeamID       *int64   `json:"team_id" api:"min=1.0"`
+	RefersTo     *int64   `json:"refers_to" api:"hidden"`
+	HumanQuote   string   `json:"human_quote" api:"hidden"`
+	DocIDs       []int64  `json:"doc_ids" api:"hidden"`
+	DocReadOnly  bool     `json:"doc_readonly" api:"hidden"`
+	WithoutMe    bool     `json:"without_me" api:"hidden"`
 }
 
 type closeThreadBody struct {
@@ -84,21 +96,33 @@ type mandateBody struct {
 // The participant of an invitation is the same as its agent: one of the two names
 // the newcomer.
 type inviteBody struct {
-	_           struct{} `api:"name=agora__v3__threads__AddBody,title=AddBody" apiui:"name=UiInvitationBody"`
-	Agent       string   `json:"agent" api:"required,max=200,min=1" apiui:"hidden"`
-	Participant string   `json:"participant" api:"hidden" apiui:"required,max=200,min=1"`
+	_           struct{} `api:"name=agora__v3__threads__AddBody,title=AddBody"`
+	Agent       string   `json:"agent" api:"required,max=200,min=1"`
+	Participant string   `json:"participant" api:"hidden"`
 	Address     string   `json:"address" api:"hidden"`
-	History     *bool    `json:"history" api:"required,nonnull" apiui:"nonnull,default=true"`
+	History     *bool    `json:"history" api:"required,nonnull"`
 	// Why the caller brings this participant in. Required from an agent session, never from a person.
-	Reason string `json:"reason" api:"null,max=200" apiui:"hidden"`
+	Reason string `json:"reason" api:"null,max=200"`
 	_      string `api:"unread,name=role,null,max=60"`
 }
 
+type uiInviteBody struct {
+	_       struct{} `api:"name=UiInvitationBody"`
+	Agent   string   `json:"agent" api:"required,max=200,min=1"`
+	History *bool    `json:"history" api:"nonnull,default=true"`
+	Reason  string   `json:"reason" api:"hidden"`
+}
+
 type participantRemovalBody struct {
-	_           struct{} `api:"name=agora__v3__threads__RemovalBody,title=RemovalBody" apiui:"name=UiRemovalBody"`
-	Agent       string   `json:"agent" api:"required,max=200,min=1" apiui:"hidden"`
-	Participant string   `json:"participant" api:"hidden" apiui:"required,max=200,min=1"`
+	_           struct{} `api:"name=agora__v3__threads__RemovalBody,title=RemovalBody"`
+	Agent       string   `json:"agent" api:"required,max=200,min=1"`
+	Participant string   `json:"participant" api:"hidden"`
 	Address     string   `json:"address" api:"hidden"`
+}
+
+type uiParticipantRemovalBody struct {
+	_     struct{} `api:"name=UiRemovalBody"`
+	Agent string   `json:"agent" api:"required,max=200,min=1"`
 }
 
 type rejectJoinBody struct {

@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const charger = (f) => import(fileURLToPath(new URL(
   `../../../web/js/${f}`, import.meta.url)));
-let R;
-try {
-  R = await charger('messages/reactions-pure.ts');
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const R = await charger('messages/reactions-pure.ts');
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -40,4 +37,4 @@ cas('a session reacting changes the pill: it redraws', () => {
 });
 
 console.log(`${n - echecs}/${n} cas passent`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

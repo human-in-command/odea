@@ -47,4 +47,4 @@ cas('409 document_archived is stated plainly, other refusals are not', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

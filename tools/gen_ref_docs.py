@@ -135,7 +135,7 @@ def generate_commands(root: Path) -> str:
                 text_label = cmd.get("text_name") or "text"
                 text_part = f"+ {text_label}" if cmd["text"] == "required" else f"[+ {text_label}]"
                 args_str = f"{args_str} {text_part}".strip()
-            opts_str = ", ".join(f"`{md_escape(format_opt(o))}`" for o in cmd.get("opts", []))
+            opts_str = ", ".join(f"`{md_escape(format_opt(o))}`" for o in cmd.get("opts", []) if not o.get("hidden"))
             parts.append(
                 f"| `odea {md_escape(cmd['name'])}` "
                 f"| {code_or_dash(args_str)} "

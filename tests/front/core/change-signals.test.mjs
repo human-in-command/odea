@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/core/change-pure.ts', import.meta.url));
-let P;
-try { P = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -372,13 +371,13 @@ cas('a confirmed answer or filing names the decks that leave the pile', () => {
   }
 });
 
-console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
-
-test('merged scopes keep the sessions they name, unless a side concerns every view', () => {
+cas('merged scopes keep the sessions they name, unless a side concerns every view', () => {
   const named = (id) => ({ threads: true, pourtoi: true, sessions: true, network: true, thread: '*', only: [id] });
   const heartbeat = { threads: false, pourtoi: false, sessions: true, network: true, thread: null };
-  assert.deepEqual(mergeScopes(named(1), named(2)).only, [1, 2]);
-  assert.deepEqual(mergeScopes(named(1), heartbeat).only, [1]);
-  assert.equal(mergeScopes(named(1), { ...heartbeat, pourtoi: true }).only, undefined);
+  assert.deepEqual(P.mergeScopes(named(1), named(2)).only, [1, 2]);
+  assert.deepEqual(P.mergeScopes(named(1), heartbeat).only, [1]);
+  assert.equal(P.mergeScopes(named(1), { ...heartbeat, pourtoi: true }).only, undefined);
 });
+
+console.log(`${n - echecs}/${n} cas`);
+if (echecs) throw new Error(`${echecs} failure(s)`);

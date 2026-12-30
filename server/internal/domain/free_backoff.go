@@ -269,6 +269,13 @@ func StatedReset(reported *time.Time, now time.Time) *time.Time {
 // failure it only lengthens the wait.
 func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, statedReset *time.Time) AccountBackoff {
 	nowUTC := now.UTC()
+	if prev != nil && prev.N > 0 && nowUTC.Before(prev.Until) && isQuotaPause(prev.Reason) == isQuotaPause(reason) {
+		out := *prev
+		if r := StatedReset(statedReset, nowUTC); r != nil && (isQuotaPause(reason) || r.After(out.Until)) {
+			out.Until, out.Stated = *r, true
+		}
+		return out
+	}
 	n := 1
 	_, window := BackoffDelayFor(reason, 1)
 	if prev != nil && prev.N > 0 && nowUTC.Sub(prev.Until) < window &&
@@ -280,6 +287,9 @@ func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, s
 	stated := false
 	if r := StatedReset(statedReset, nowUTC); r != nil && (isQuotaPause(reason) || r.After(until)) {
 		until, stated = *r, true
+	}
+	if prev != nil && prev.N > 0 && nowUTC.Before(prev.Until) && until.Before(prev.Until) {
+		return *prev
 	}
 	return AccountBackoff{
 		N:      n,

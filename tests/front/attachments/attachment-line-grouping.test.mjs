@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url));
-let P;
-try {
-  P = await import(js('attachments/attachments-pure.ts'));
-} catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const P = await import(js('attachments/attachments-pure.ts'));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -116,5 +113,5 @@ cas('read display preference: inline, large, or null', () => {
   assert.equal(P.readDisplay(null), null);
 });
 
-if (failures) { console.error(`${failures}/${n} cases failed`); process.exit(1); }
+if (failures) throw new Error(`${failures} failure(s)`);
 console.log(`${n} cases, all green`);

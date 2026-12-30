@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const modulePath = fileURLToPath(new URL(
   '../../../web/js/machines/machines-pure.ts', import.meta.url));
-let P;
-try { P = await import(modulePath); } catch (e) { console.error(`FAIL: ${e.message}`); process.exit(1); }
+const P = await import(modulePath);
 
 let n = 0; let failures = 0;
 function check(name, f) {
@@ -65,4 +64,4 @@ check('removal: retired=true page keeps only retired machines', () => {
 });
 
 console.log(`${n - failures}/${n} cases`);
-process.exit(failures ? 1 : 0);
+if (failures) throw new Error(`${failures} failure(s)`);

@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-let T;
-try {
-  T = await import(fileURLToPath(new URL(dossier + 'core/tints-pure.ts', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const T = await import(fileURLToPath(new URL(dossier + 'core/tints-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -220,4 +217,4 @@ cas('link cycle with server shades: every member takes the shade of the retained
 });
 
 console.log(`${n - echecs}/${n} cas verts`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

@@ -11,4 +11,4 @@ let echecs = 0;
 for (const l of oui) if (!isSeparator(l)) { echecs++; console.error(`FAIL: "${l}" should be a separator`); }
 for (const l of non) if (isSeparator(l)) { echecs++; console.error(`FAIL: "${l}" should not be a separator`); }
 console.log(echecs ? `RED — ${echecs} failure(s)` : `GREEN — ${oui.length + non.length} cases`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

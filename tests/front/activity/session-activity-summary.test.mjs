@@ -3,10 +3,8 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const js = (nom) => fileURLToPath(new URL(`../../../web/js/${nom}`, import.meta.url));
-let A; let P;
-try { A = await import(js('activity/activity-pure.ts')); P = await import(js('sessions/sessions-pure.ts')); } catch (e) {
-  console.error(`FAIL: ${e.message}`); process.exit(1);
-}
+const A = await import(js('activity/activity-pure.ts'));
+const P = await import(js('sessions/sessions-pure.ts'));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -194,4 +192,4 @@ cas('Sessions: Working as one card per session, in thread order, each with its t
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

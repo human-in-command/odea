@@ -450,7 +450,7 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 
 	// 3. Attempting to invite the ended session from the web UI returns 409
 	//    with error="session_ended" and no CLI-only "odea pulse" hint.
-	invBody := strings.NewReader(`{"participant":"joiner@host-a#jn101","history":true}`)
+	invBody := strings.NewReader(`{"agent":"joiner@host-a#jn101","history":true}`)
 	invReq, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/ui/threads/%d/participants", srv.URL, threadID), invBody)
 	invReq.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})
 	invReq.Header.Set("Content-Type", "application/json")

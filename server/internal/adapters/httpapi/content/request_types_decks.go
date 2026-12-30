@@ -101,14 +101,23 @@ type deckRemarkBody struct {
 // entrustSecretBody is the request that entrusts a secret. The secret itself is stored
 // encrypted; its note and label are texts.
 type entrustSecretBody struct {
-	_                   struct{}         `apiui:"name=UiSecretBody"`
-	Secret              httpx.SealedText `json:"secret" apiui:"required"`
-	Value               httpx.SealedText `json:"value" apiui:"hidden"`
-	Note                string           `json:"note" apiui:"null"`
-	Label               string           `json:"label" apiui:"hidden"`
-	ForHuman            bool             `json:"for_human" apiui:"hidden"`
-	RecipientSessionIDs []int64          `json:"recipient_session_ids" apiui:"hidden"`
-	TTLSeconds          int              `json:"ttl_seconds" apiui:"hidden"`
-	TTLS                int              `json:"ttl_s" apiui:"hidden"`
-	TTLMinutes          int              `json:"ttl_minutes" apiui:"hidden"`
+	Secret              httpx.SealedText `json:"secret"`
+	Value               httpx.SealedText `json:"value"`
+	Note                string           `json:"note"`
+	Label               string           `json:"label"`
+	ForHuman            bool             `json:"for_human"`
+	RecipientSessionIDs []int64          `json:"recipient_session_ids"`
+	TTLSeconds          int              `json:"ttl_seconds"`
+	TTLS                int              `json:"ttl_s"`
+	TTLMinutes          int              `json:"ttl_minutes"`
+}
+
+type uiEntrustSecretBody struct {
+	_                   struct{}         `api:"name=UiSecretBody"`
+	Value               httpx.SealedText `json:"value" api:"required"`
+	Note                string           `json:"note" api:"null"`
+	Label               string           `json:"label" api:"hidden"`
+	ForHuman            bool             `json:"for_human" api:"hidden"`
+	RecipientSessionIDs []int64          `json:"recipient_session_ids" api:"hidden"`
+	TTLMinutes          int              `json:"ttl_minutes" api:"hidden"`
 }

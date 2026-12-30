@@ -66,4 +66,4 @@ cas('the original window is not mutated', () => {
 });
 
 console.log(`${n - echecs}/${n} ok`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);

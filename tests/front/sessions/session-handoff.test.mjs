@@ -3,12 +3,9 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const dossier = '../../../web/js/';
-let P; let C; let I;
-try {
-  P = await import(fileURLToPath(new URL(dossier + 'sessions/handoff-pure.ts', import.meta.url)));
-  C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
-  I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.ts', import.meta.url)));
-} catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const P = await import(fileURLToPath(new URL(dossier + 'sessions/handoff-pure.ts', import.meta.url)));
+const C = await import(fileURLToPath(new URL(dossier + 'core/change-pure.ts', import.meta.url)));
+const I = await import(fileURLToPath(new URL(dossier + 'i18n/i18n-pure.ts', import.meta.url)));
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -280,4 +277,4 @@ cas('action refreshes Sessions and "For you"', () => {
 });
 
 console.log(`${n - echecs}/${n} cas`);
-if (echecs) process.exit(1);
+if (echecs) throw new Error(`${echecs} failure(s)`);

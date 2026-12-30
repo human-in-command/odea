@@ -4,8 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const chemin = fileURLToPath(new URL(
   '../../../web/js/documents/documents-pure.ts', import.meta.url));
-let D;
-try { D = await import(chemin); } catch (e) { console.error(`ÉCHEC : ${e.message}`); process.exit(1); }
+const D = await import(chemin);
 
 let n = 0; let echecs = 0;
 function cas(nom, f) {
@@ -84,4 +83,4 @@ cas('card: thread documents, 5 most recent and "+ N others" — details in threa
 });
 
 console.log(`${n - echecs}/${n} cas`);
-process.exit(echecs ? 1 : 0);
+if (echecs) throw new Error(`${echecs} failure(s)`);
