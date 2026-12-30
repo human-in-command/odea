@@ -400,7 +400,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 		LoadThreadForDeckAction: rt.loadThreadForDeckAction,
 	}
 	if rt.deps.Content != nil {
-		adapter := uiContentAdapter{svc: rt.deps.Content}
+		adapter := uiContentAdapter{svc: rt.deps.Content, reads: rt.reads()}
 		d.Content = adapter
 		d.ContentActions = adapter
 	}

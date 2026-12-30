@@ -89,6 +89,7 @@ func (h *Handler) handleDocumentArchiveToggle(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	h.maskDocumentForViewer(r.Context(), actor.UserID, &updated)
 	httpx.WriteJSON(w, http.StatusOK, DocumentToJSON(updated, true))
 }
 
@@ -149,4 +150,12 @@ func (h *Handler) maskDocumentsForViewer(ctx context.Context, viewerUserID int64
 		ptrs = append(ptrs, &list[i].Author)
 	}
 	httpx.MaskActorIdentitiesForViewer(ctx, h.deps.Reads, viewerUserID, ptrs...)
+}
+
+func (h *Handler) maskAttachmentsForViewer(ctx context.Context, viewerUserID int64, list []domain.Attachment) {
+	authors := make([]*domain.ActorIdentity, len(list))
+	for i := range list {
+		authors[i] = &list[i].Author
+	}
+	httpx.MaskActorIdentitiesForViewer(ctx, h.deps.Reads, viewerUserID, authors...)
 }

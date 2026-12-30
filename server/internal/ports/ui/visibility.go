@@ -49,6 +49,7 @@ type UIBreadcrumbRow struct {
 	Line        string
 	ThreadID    *int64
 	CreatedAt   time.Time
+	FromAgentID *int64
 	FromName    *string
 	FromMachine *string
 }

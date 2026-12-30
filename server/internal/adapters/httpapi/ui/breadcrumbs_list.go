@@ -99,6 +99,7 @@ func (h *Handler) listBreadcrumbs(ctx context.Context, actor domain.Actor, after
 	if err != nil {
 		return page, err
 	}
+	masks := h.senderMasks(ctx, actor, rows)
 	for _, row := range rows {
 		if len(page.Items) >= limit {
 			page.HasMore = true
@@ -109,6 +110,12 @@ func (h *Handler) listBreadcrumbs(ctx context.Context, actor domain.Actor, after
 			handle := *row.FromName + "@" + *row.FromMachine
 			item.From = &handle
 		}
+		if row.FromAgentID != nil {
+			if mask, foreign := masks[*row.FromAgentID]; foreign {
+				item.Line = domain.SanitizeSystemText(item.Line, []domain.AgentTextMask{mask})
+				item.From = &mask.PublicName
+			}
+		}
 		item.CreatedAt = row.CreatedAt.UTC().Format(time.RFC3339Nano)
 		page.Items = append(page.Items, item)
 		id := item.ID
@@ -118,4 +125,14 @@ func (h *Handler) listBreadcrumbs(ctx context.Context, actor domain.Actor, after
 		page.NextCursor = nil
 	}
 	return page, nil
+}
+
+func (h *Handler) senderMasks(ctx context.Context, actor domain.Actor, rows []uiports.UIBreadcrumbRow) map[int64]domain.AgentTextMask {
+	var senders []int64
+	for _, row := range rows {
+		if row.FromAgentID != nil {
+			senders = append(senders, *row.FromAgentID)
+		}
+	}
+	return h.reads().ForeignTextMasks(ctx, actor.UserID, senders)
 }
