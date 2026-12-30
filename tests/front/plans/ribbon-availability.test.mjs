@@ -435,6 +435,8 @@ test('ribbon and Subscriptions screen render sober refused entry and N of M avai
     await new Promise((r) => setTimeout(r, 10));
     const foot = ribbonEl.querySelector('.pl-pop-foot');
     assert.ok(foot && /refusing, next try in/.test(foot.textContent), 'popover footer carries refusing_retry sentence');
+    ribbonEl.querySelector('[data-provider="opencode:81"]').click();
+    assert.equal(ribbonEl.querySelector('.pl-pop'), null, 'the panel is closed for the next file');
 
     await loadSubscriptions();
     const subRefused = subsEl.querySelector('#sp-account-81');
