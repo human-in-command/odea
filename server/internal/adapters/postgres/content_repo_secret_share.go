@@ -10,9 +10,9 @@ import (
 )
 
 func (r *ContentRepo) GetSecretShareParty(ctx context.Context, threadID, sessionID int64) (domain.SecretShareParty, error) {
-	q := QuerierFromContext(ctx, r.pool)
+	querier := QuerierFromContext(ctx, r.pool)
 	party := domain.SecretShareParty{SessionID: sessionID}
-	err := q.QueryRow(ctx, `
+	err := querier.QueryRow(ctx, `
 		SELECT COALESCE(a.user_id, m.owner_user_id, 0),
 		       s.ended_at IS NULL,
 		       EXISTS (
