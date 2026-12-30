@@ -21,6 +21,8 @@ import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvita
 import { readDispositions, lentAgentsBlock } from '../core/layouts.ts';
 import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.ts';
 import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.ts';
+import { guestsTabView, openAccessCount, readGuestAccesses } from './people-guests.ts';
+import type { GuestAccess } from './people-guests-pure.ts';
 
 import type {
   Reply,
@@ -46,6 +48,7 @@ let showsCode: ShownCode | null = null;
 let lastPayload: Reply<'GET /api/v3/ui/people'> | null = null;
 let shownTeamIds: Map<number, Set<number>> | null = null;
 let lastLoans: Loans = [];
+let lastGuests: GuestAccess[] | null = null;
 let lastUnread: string[] = [];
 const recentInviteLinks = new Map<number, string>();
 
@@ -54,14 +57,16 @@ export async function loadPeople(opts?: ReadOptions) {
   let v;
   let scoped = null;
   let loans = null;
+  let guests;
   try {
     // Access management stays unfiltered; refetch under a context filter for team cards.
-    [v, scoped, loans] = await Promise.all([
+    [v, scoped, loans, guests] = await Promise.all([
       api('GET', unfilteredPath('/api/v3/ui/people'), undefined, opts) as Promise<Reply<'GET /api/v3/ui/people'>>,
       isFiltering(currentContextFilter())
         ? (api('GET', '/api/v3/ui/people', undefined, opts) as Promise<Reply<'GET /api/v3/ui/people'>>)
         : null,
       readDispositions(opts),
+      readGuestAccesses(lastGuests, opts),
     ]);
   } catch (e) {
     if (missedTick(e)) return; // keep existing view until next poll
@@ -69,6 +74,7 @@ export async function loadPeople(opts?: ReadOptions) {
     return;
   }
   lastPayload = v;
+  lastGuests = guests;
   lastLoans = (loans && loans.items) || [];
   lastUnread = [...new Set([...(v.unread || []), ...(scoped?.unread || [])])];
   shownTeamIds = scoped
@@ -192,7 +198,9 @@ function organisationView(o: UiPeopleOrg, v: Reply<'GET /api/v3/ui/people'>, loa
 
   const panel = activeTab === 'members'
     ? membersTabView(o, screenCtx)
-    : teamsTabView(shown, v.me, loans);
+    : activeTab === 'guests'
+      ? guestsTabView(lastGuests, loadPeople)
+      : teamsTabView(shown, v.me, loans);
 
   return h('div', { class: 'pp-org' },
     organisationHeader(o, stats),
@@ -290,7 +298,7 @@ function organisationHeader(o: UiPeopleOrg, stats: ReturnType<typeof orgSummaryS
 }
 
 function organisationTabs(stats: ReturnType<typeof orgSummaryStats>) {
-  const tabBtn = (id: string, label: string, count: number, pendingCount = 0) => h('button', {
+  const tabBtn = (id: string, label: string, count: number | string, pendingCount = 0) => h('button', {
     class: `pp-tab${activeTab === id ? ' on' : ''}`,
     type: 'button',
     role: 'tab',
@@ -312,7 +320,8 @@ function organisationTabs(stats: ReturnType<typeof orgSummaryStats>) {
 
   return h('nav', { class: 'pp-tabs', role: 'tablist', 'aria-label': tp('people.tabs_aria') },
     tabBtn('teams', tp('people.tab_teams'), stats.teamCount),
-    tabBtn('members', tp('people.tab_members'), stats.memberCount, stats.pendingInviteCount));
+    tabBtn('members', tp('people.tab_members'), stats.memberCount, stats.pendingInviteCount),
+    tabBtn('guests', tp('people.tab_guests'), openAccessCount(lastGuests)));
 }
 
 function teamsTabView(o: UiPeopleOrg, me: UiPeopleMe | null, loans: Loans) {

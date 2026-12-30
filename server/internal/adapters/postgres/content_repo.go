@@ -176,61 +176,63 @@ func (r *ContentRepo) IsThreadParticipant(ctx context.Context, threadID, agentID
 	return exists, nil
 }
 
+const userThreadMemberSQL = `(
+	(t.scope = 'personal' AND t.owner_user_id = $1)
+	OR (
+		t.scope = 'team'
+		AND t.team_id IS NOT NULL
+		AND (
+			(
+				COALESCE(t.team_visibility, 'team') = 'team'
+				AND EXISTS (
+					SELECT 1 FROM team_members tm
+					JOIN teams team ON team.id = tm.team_id
+					LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+					WHERE tm.team_id = t.team_id
+					  AND tm.user_id = $1
+					  AND COALESCE(mb.role, 'member') <> 'guest'
+				)
+			)
+			OR EXISTS (
+				SELECT 1 FROM thread_participants tp
+				JOIN agents a ON a.id = tp.agent_id
+				JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $1
+				WHERE tp.thread_id = t.id
+				  AND a.user_id = $1
+				  AND a.agent_type = 'human'
+			)
+			OR EXISTS (
+				SELECT 1 FROM thread_participants tp
+				JOIN agents a ON a.id = tp.agent_id
+				JOIN machines m ON m.id = a.machine_id
+				JOIN availabilities av ON av.agent_id = a.id
+				  AND av.team_id = t.team_id
+				  AND av.liaison_session_id = tp.session_id
+				  AND av.revoked_at IS NULL
+				  AND (av.expires_at IS NULL OR av.expires_at > now())
+				JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = m.owner_user_id
+				JOIN teams team ON team.id = tm.team_id
+				LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
+				WHERE tp.thread_id = t.id
+				  AND tp.session_id IS NOT NULL
+				  AND a.agent_type <> 'human'
+				  AND m.owner_user_id = $1
+				  AND COALESCE(mb.role, 'member') <> 'guest'
+			)
+		)
+	)
+)`
+
 func (r *ContentRepo) IsUserThreadMember(ctx context.Context, threadID, userID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var exists bool
 	err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 			SELECT 1 FROM threads t
-			WHERE t.id = $1
-			  AND (
-				  (t.scope = 'personal' AND t.owner_user_id = $2)
-				  OR (
-					  t.scope = 'team'
-					  AND t.team_id IS NOT NULL
-					  AND (
-						  (
-							  COALESCE(t.team_visibility, 'team') = 'team'
-							  AND EXISTS (
-								  SELECT 1 FROM team_members tm
-								  JOIN teams team ON team.id = tm.team_id
-								  LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-								  WHERE tm.team_id = t.team_id
-								    AND tm.user_id = $2
-								    AND COALESCE(mb.role, 'member') <> 'guest'
-							  )
-						  )
-						  OR EXISTS (
-							  SELECT 1 FROM thread_participants tp
-							  JOIN agents a ON a.id = tp.agent_id
-							  JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = $2
-							  WHERE tp.thread_id = t.id
-							    AND a.user_id = $2
-							    AND a.agent_type = 'human'
-						  )
-						  OR EXISTS (
-							  SELECT 1 FROM thread_participants tp
-							  JOIN agents a ON a.id = tp.agent_id
-							  JOIN machines m ON m.id = a.machine_id
-							  JOIN availabilities av ON av.agent_id = a.id
-							    AND av.team_id = t.team_id
-							    AND av.liaison_session_id = tp.session_id
-							    AND av.revoked_at IS NULL
-							    AND (av.expires_at IS NULL OR av.expires_at > now())
-							  JOIN team_members tm ON tm.team_id = t.team_id AND tm.user_id = m.owner_user_id
-							  JOIN teams team ON team.id = tm.team_id
-							  LEFT JOIN memberships mb ON mb.organization_id = team.organization_id AND mb.user_id = tm.user_id
-							  WHERE tp.thread_id = t.id
-							    AND tp.session_id IS NOT NULL
-							    AND a.agent_type <> 'human'
-							    AND m.owner_user_id = $2
-							    AND COALESCE(mb.role, 'member') <> 'guest'
-						  )
-					  )
-				  )
-			  )
+			WHERE t.id = $2
+			  AND `+userThreadMemberSQL+`
 		)
-	`, threadID, userID).Scan(&exists)
+	`, userID, threadID).Scan(&exists)
 	if err != nil {
 		return false, fmt.Errorf("check thread user member (%d, %d): %w", threadID, userID, err)
 	}
