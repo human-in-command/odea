@@ -25,6 +25,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       connector: ${{ steps.filter.outputs.connector }}
       server: ${{ steps.filter.outputs.server }}
+      server_code: ${{ steps.filter.outputs.server_code }}
       docker: ${{ steps.filter.outputs.docker }}
       go_hygiene: ${{ steps.filter.outputs.go_hygiene }}
       compose: ${{ steps.filter.outputs.compose }}
@@ -65,6 +66,7 @@ jobs:
             echo "go_hygiene=true" >> "$GITHUB_OUTPUT"
             echo "compose=true" >> "$GITHUB_OUTPUT"
             echo "docker_pr=true" >> "$GITHUB_OUTPUT"
+            echo "server_code=true" >> "$GITHUB_OUTPUT"
             exit 0
           }
 
@@ -145,6 +147,8 @@ jobs:
           # adds a migration (the job also upgrades from the last stable release).
           DOCKER_PR=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/db/migrations/|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
 
+          SERVER_CODE=$SERVER
+
           # A reused run already tested these areas: only docker-build keeps its path filter, to refresh main's cache.
           if [ "$MODE" = "reuse" ]; then
             FRONTEND=false
@@ -161,6 +165,7 @@ jobs:
           echo "go_hygiene=$GO_HYGIENE" | tee -a "$GITHUB_OUTPUT"
           echo "compose=$COMPOSE" | tee -a "$GITHUB_OUTPUT"
           echo "docker_pr=$DOCKER_PR" | tee -a "$GITHUB_OUTPUT"
+          echo "server_code=$SERVER_CODE" | tee -a "$GITHUB_OUTPUT"
 
   pr-title:
     name: PR Title & Breaking Check
@@ -299,6 +304,38 @@ jobs:
       - name: Run Go unit tests with race detector (Linux)
         run: go test -race -count=1 ./...
 
+  go-race-cache:
+    name: Go Race Build Cache
+    needs: [changes]
+    if: github.event_name == 'push' && needs.changes.outputs.server_code == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.27.5"
+          cache: false
+
+      - name: Date the cache key
+        id: day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Keep one race build cache a day on main
+        id: cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-${{ steps.day.outputs.day }}
+          restore-keys: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+
+      - name: Build the server tests with the race detector, without running them
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: server
+        run: go test -race -exec true ./...
+
   go-server-core:
     name: Go Server Core (shard ${{ matrix.shard }}/${{ strategy.job-total }}, PostgreSQL 17)
     # Starts with the short checks: go-hygiene is a required check of its own, so it does not gate the tests.
@@ -343,6 +380,14 @@ jobs:
           # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
           go-version: "1.27.5"
           cache-dependency-path: server/go.sum
+
+      - name: Restore the race build cache of main
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+          restore-keys: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
 
       - name: Verify Go modules
         run: go mod verify
@@ -435,6 +480,14 @@ jobs:
           # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
           go-version: "1.27.5"
           cache-dependency-path: server/go.sum
+
+      - name: Restore the race build cache of main
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+          restore-keys: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
 
       - name: Run Go server HTTP API test shard
         # One shard holds every other "package TestName" pair of the httpapi tree: the same name may live in two
