@@ -239,6 +239,7 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/gateway/ask", h.handlePostGatewayAsk)
 	mux.HandleFunc("POST /api/v3/gateway/documents", h.handleDepositGatewayDocument)
 	mux.HandleFunc("GET /api/v3/gateway/documents/{doc_id}", h.handleGetGatewayDocument)
+	mux.HandleFunc("GET /api/v3/gateway/attachments/{id}", h.handleGetGatewayAttachment)
 
 	// Encrypted Secrets (AEAD AES-256-GCM)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/secrets", h.handleUIEntrustSecret)

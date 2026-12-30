@@ -43,6 +43,14 @@ func (r *gatewayRuntimeStubRepo) GetThreadSummary(_ context.Context, _ int64) (d
 	return r.thread, nil
 }
 
+func (r *gatewayRuntimeStubRepo) GatewayFileInReadableMessage(context.Context, int64, int64, *int64) (bool, error) {
+	return false, nil
+}
+
+func (r *gatewayRuntimeStubRepo) ListGatewayFileDeckIDs(context.Context, int64, int64) ([]int64, error) {
+	return nil, nil
+}
+
 func (r *gatewayRuntimeStubRepo) GatewayReplyTargetReadable(_ context.Context, _, _ int64, _ *int64) (bool, error) {
 	if r.replyErr != nil {
 		return false, r.replyErr

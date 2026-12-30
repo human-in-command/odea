@@ -386,11 +386,13 @@ type GatewayMessage struct {
 	AuthorHandle string
 	Content      string
 	CreatedAt    time.Time
-	// ReplyTo, Document and AttachmentName are set only when the guest may read
-	// what they name.
-	ReplyTo        *int64
-	Document       *GatewayDocumentRef
-	AttachmentName string
+	// ReplyTo, Document and the Attachment fields are set only when the guest may
+	// read what they name.
+	ReplyTo               *int64
+	Document              *GatewayDocumentRef
+	AttachmentID          int64
+	AttachmentName        string
+	AttachmentContentType string
 	// Mine is true when this guest wrote the message.
 	Mine bool
 	// Event is the closed event of a system line the guest reads; empty otherwise.

@@ -2361,6 +2361,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/gateway/attachments/{id}:
+    get:
+      operationId: get_gateway_attachments_id
+      summary: Get gateway/attachments/<id>
+      tags:
+        - gateway
+      security:
+        - GatewayToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Id
+      responses:
+        '200':
+          description: The file's bytes, inline for an image and as a download otherwise
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/gateway/documents:
     post:
       operationId: post_gateway_documents
@@ -38603,6 +38632,7 @@ components:
       type: object
       required:
         - at
+        - attachments
         - author
         - content
         - id
@@ -38611,6 +38641,12 @@ components:
       properties:
         at:
           type: string
+        attachments:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentGuestMessageAttachmentJSON'
         author:
           type: string
         content:
@@ -38786,7 +38822,17 @@ components:
           type: string
     ContentGuestMessageAttachmentJSON:
       type: object
+      required:
+        - content_type
+        - id
+        - image
       properties:
+        content_type:
+          type: string
+        id:
+          type: integer
+        image:
+          type: boolean
         name:
           type: string
     ContentGuestMessageDocumentJSON:

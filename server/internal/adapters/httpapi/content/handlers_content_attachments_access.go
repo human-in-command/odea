@@ -163,24 +163,28 @@ func (h *Handler) handleDownloadAttachment(w http.ResponseWriter, r *http.Reques
 	defer func() { _ = rc.Close() }() // read-only object stream
 
 	servedCT, mode := domain.AttachmentDownloadPolicy(att.ContentType)
-	w.Header().Set("Content-Type", servedCT)
-	w.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", mode, sanitizeDispositionFilename(att.Name)))
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+	writeAttachment(w, r, att, rc, servedCT, mode)
+}
+
+func writeAttachment(writer http.ResponseWriter, request *http.Request, att domain.Attachment, reader io.Reader, servedCT, mode string) {
+	writer.Header().Set("Content-Type", servedCT)
+	writer.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename=%q", mode, sanitizeDispositionFilename(att.Name)))
+	writer.Header().Set("X-Content-Type-Options", "nosniff")
+	writer.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	writer.Header().Set("Cache-Control", "private, no-store")
+	writer.Header().Set("Referrer-Policy", "no-referrer")
+	writer.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 	if att.SHA256 != "" {
-		w.Header().Set("ETag", fmt.Sprintf("%q", att.SHA256))
+		writer.Header().Set("ETag", fmt.Sprintf("%q", att.SHA256))
 	}
-	if rs, ok := rc.(io.ReadSeeker); ok {
-		http.ServeContent(w, r, att.Name, att.CreatedAt, rs)
+	if rs, ok := reader.(io.ReadSeeker); ok {
+		http.ServeContent(writer, request, att.Name, att.CreatedAt, rs)
 		return
 	}
-	w.Header().Set("Content-Length", strconv.FormatInt(att.SizeBytes, 10))
-	w.WriteHeader(http.StatusOK)
+	writer.Header().Set("Content-Length", strconv.FormatInt(att.SizeBytes, 10))
+	writer.WriteHeader(http.StatusOK)
 	// Best-effort streaming copy after headers are committed.
-	_, _ = io.Copy(w, rc)
+	_, _ = io.Copy(writer, reader)
 }
 
 func (h *Handler) handleAttachmentToken(w http.ResponseWriter, r *http.Request) {

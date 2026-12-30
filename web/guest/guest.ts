@@ -3,8 +3,8 @@
 
 import { effectiveLanguage, languageLocale, loadLanguage, readLanguage, setAppLanguage, tp } from '/static/js/i18n/i18n-pure.ts';
 import { forgetToken, storeToken, takeToken } from './guest-token-pure.ts';
-import { callAllowed, guestPageView, systemLineKey } from './guest-page-pure.ts';
-import type { GuestRights } from './guest-page-pure.ts';
+import { attachmentShown, callAllowed, guestPageView, systemLineKey } from './guest-page-pure.ts';
+import type { GuestAttachment, GuestRights } from './guest-page-pure.ts';
 
 type ErrorBody = { error?: string; why?: string };
 type GuestMessage = {
@@ -17,7 +17,7 @@ type GuestMessage = {
   content?: string | null;
   event?: string;
   document?: { id: string; title?: string };
-  attachment?: { name: string };
+  attachment?: GuestAttachment | null;
 };
 type GuestDocumentSummary = { id: string; title: string; author?: string; at: string };
 type GuestThreadPayload = {
@@ -39,7 +39,7 @@ type GuestThreadPayload = {
   more_remaining?: boolean;
 };
 type GuestMePayload = { permissions?: string; thread_id?: number; name?: string; expires_on?: string };
-type GuestDocumentPayload = { title: string; content: string };
+type GuestDocumentPayload = { title: string; content: string; attachments?: GuestAttachment[] };
 
 const API = '/api/v3/gateway';
 const HEADER = 'X-Odea-Gateway';
@@ -65,10 +65,14 @@ class Refusal extends Error {
 }
 
 // A call the rights do not open is not sent at all (#1741): the page would only be refused.
-async function call<T = Record<string, unknown>>(methodName: string, filePath: string, body?: unknown): Promise<T> {
+function ensureAllowed(methodName: string, filePath: string) {
   if (!callAllowed(view.calls, methodName, filePath)) {
     throw new Refusal(0, { error: 'not_allowed', why: tp('guest.not_allowed') });
   }
+}
+
+async function call<T = Record<string, unknown>>(methodName: string, filePath: string, body?: unknown): Promise<T> {
+  ensureAllowed(methodName, filePath);
   const headers: Record<string, string> = {};
   if (token) headers[HEADER] = token;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -92,6 +96,55 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: ElAttrs, ...ch
   }
   for (const e of children) if (e != null) n.append(e);
   return n;
+}
+
+async function fetchFile(id: number): Promise<Blob> {
+  const filePath = `/attachments/${id}`;
+  ensureAllowed('GET', filePath);
+  const r = await fetch(API + filePath, { headers: { [HEADER]: token }, cache: 'no-store' });
+  if (!r.ok) throw new Refusal(r.status, await r.json().catch(() => null));
+  return r.blob();
+}
+
+function dataURL(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+function fileFailed(e: unknown, box: HTMLElement, name: string) {
+  if ((e as Refusal).status === 401) { closed(); return; }
+  box.append(el('p', { class: 'guest-error', role: 'alert', text: tp('guest.attachment_failed', { nom: name }) }));
+}
+
+async function download(file: GuestAttachment, box: HTMLElement) {
+  const name = file.name || String(file.id);
+  box.querySelector('.guest-error')?.remove();
+  try {
+    const blob = new Blob([await fetchFile(file.id)], { type: 'application/octet-stream' });
+    const href = URL.createObjectURL(blob);
+    el('a', { href, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(href), 60000);
+  } catch (e) { fileFailed(e, box, name); }
+}
+
+async function showImage(file: GuestAttachment, box: HTMLElement) {
+  const name = file.name || String(file.id);
+  try {
+    const src = await dataURL(await fetchFile(file.id));
+    box.prepend(el('img', { class: 'guest-image', src, alt: name }));
+  } catch (e) { fileFailed(e, box, name); }
+}
+
+function fileEl(file: GuestAttachment) {
+  const box = el('div', { class: 'guest-file' });
+  box.append(el('button', { class: 'guest-link', type: 'button', text: tp('guest.attachment_download', { nom: file.name || file.id }),
+    onclick: () => { download(file, box); } }));
+  if (attachmentShown(file) === 'image') showImage(file, box);
+  return box;
 }
 
 // Render minimal Markdown via textContent only; never inject HTML from thread messages.
@@ -228,7 +281,7 @@ function messageEl(m: GuestMessage) {
     el('div', { class: 'guest-message-body' }, m.content == null ? tp('guest.erased') : online(eventKey ? tp(eventKey) : m.content)),
     m.document ? el('button', { class: 'guest-link', type: 'button', text: tp('guest.doc_ref', { titre: m.document.title || m.document.id }),
       onclick: () => openDoc(m.document!.id) }) : null,
-    m.attachment ? el('div', { class: 'guest-muted', text: tp('guest.attachment', { nom: m.attachment.name }) }) : null);
+    m.attachment ? fileEl(m.attachment) : null);
 }
 
 function setThread(f: GuestThreadPayload) {
@@ -263,6 +316,7 @@ async function openDoc(id: string) {
     $<HTMLDetailsElement>('guest-docs').open = true;
     $('guest-doc-title').textContent = d.title;
     $('guest-doc-content').textContent = d.content;
+    $('guest-doc-files').replaceChildren(...(d.attachments || []).map(fileEl));
     $('guest-doc').hidden = false;
     $('guest-doc').scrollIntoView({ block: 'start' });
   } catch (e) { if ((e as Refusal).status === 401) closed(); }

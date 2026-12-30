@@ -5744,6 +5744,7 @@ export interface ContentGatewayDocumentDepositedJSON {
 /** Go: odea/server/internal/adapters/httpapi/content.gatewayDocumentResponse */
 export interface ContentGatewayDocumentResponse {
   at: string;
+  attachments: ContentGuestMessageAttachmentJSON[] | null;
   author: string;
   content: string;
   id: number;
@@ -5815,6 +5816,9 @@ export interface ContentGuestDocumentResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.guestMessageAttachmentJSON */
 export interface ContentGuestMessageAttachmentJSON {
+  content_type: string;
+  id: number;
+  image: boolean;
   name?: string;
 }
 

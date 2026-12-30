@@ -25,15 +25,23 @@ type GuestView struct {
 	MoreRemaining bool
 }
 
-func (s *Service) GetGatewayDocument(ctx context.Context, actor domain.Actor, number int64) (domain.Document, error) {
+func (s *Service) GetGatewayDocument(ctx context.Context, actor domain.Actor, number int64) (domain.Document, []domain.Attachment, error) {
 	gw, err := s.requireGatewayActor(ctx, actor)
 	if err != nil {
-		return domain.Document{}, err
+		return domain.Document{}, nil, err
 	}
 	if err := requireGatewayPermission(gw, gw.CanRead(), "reading documents"); err != nil {
-		return domain.Document{}, err
+		return domain.Document{}, nil, err
 	}
-	return s.guestDocumentByNumber(ctx, gw, number)
+	doc, err := s.guestDocumentByNumber(ctx, gw, number)
+	if err != nil {
+		return domain.Document{}, nil, err
+	}
+	files, err := s.guestDocumentFiles(ctx, gw, doc)
+	if err != nil {
+		return domain.Document{}, nil, err
+	}
+	return doc, files, nil
 }
 
 // guestDocumentsListMax bounds the documents and the decks the guest list holds,
@@ -390,7 +398,9 @@ func (s *Service) addGuestReferences(
 		}
 		row.AttachmentName = name
 	}
+	msg.AttachmentID = row.AttachmentID
 	msg.AttachmentName = row.AttachmentName
+	msg.AttachmentContentType = row.AttachmentContentType
 	if row.ViewingDoc == nil {
 		return nil
 	}

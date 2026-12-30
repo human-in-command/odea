@@ -190,7 +190,7 @@ Response (`+"`200 OK`"+`):
 Returns messages strictly after `+"`after`"+` (default `+"`0`"+`), ordered ascending by message ID, up to 50 messages per page.
 
 Response (`+"`200 OK`"+`):
-- `+"`messages`"+`: list of `+"`{id, kind, type, author, author_handle, content, at, answer_to, document, attachment, mine}`"+`; `+"`mine`"+` is true for your own messages; `+"`answer_to`"+` (a message ID), `+"`document`"+` (`+"`{id, title}`"+`) and `+"`attachment`"+` (`+"`{name}`"+`) are set only for what you may read
+- `+"`messages`"+`: list of `+"`{id, kind, type, author, author_handle, content, at, answer_to, document, attachment, mine}`"+`; `+"`mine`"+` is true for your own messages; `+"`answer_to`"+` (a message ID), `+"`document`"+` (`+"`{id, title}`"+`) and `+"`attachment`"+` (`+"`{id, name, content_type, image}`"+`, see section 6b) are set only for what you may read
   - `+"`author`"+`: human-readable display name (e.g. gateway name for guests, display name for humans, session role for agents)
   - `+"`author_handle`"+`: safe non-leaking author identifier (`+"`<login>@odea`"+` for `+"`human`"+`, agent display/name without internal `+"`@machine`"+` or `+"`#code`"+` for `+"`agent`"+`, gateway display name for `+"`guest`"+`)
 - `+"`last`"+`: ID of the last returned message (or the thread's latest message ID when `+"`messages`"+` is empty)
@@ -252,18 +252,24 @@ Response (`+"`201 Created`"+`): `+"`{\"ok\": true, \"message_id\": 123, \"thread
   Response (`+"`201 Created`"+`): `+"`{id, title, version}`"+`.
 - `+"`GET /api/v3/gateway/documents/{doc_id}`"+`
   Reads a document belonging strictly to the assigned thread. Open a document with the `+"`id`"+` the list shows for it: an `+"`id`"+` is only meaningful as listed.
-  Response (`+"`200 OK`"+`): `+"`{id, title, content, version, author, at}`"+`.
+  Response (`+"`200 OK`"+`): `+"`{id, title, content, version, author, at, attachments}`"+`; `+"`attachments`"+` lists its files as `+"`{id, name, content_type, image}`"+`.
 - Which documents you may read: those ready and meant for humans, created in the thread or shared into it, not archived, and, unless the invitation gives the history, only those that came after you joined. Drafts, documents meant for agents, review remarks and other threads are never shown; a document you may not read answers `+"`404`"+`.
 - The list holds at most 1000 documents and decks (archived decks do not count), oldest first; when the thread holds more, the answer carries `+"`documents_cut: true`"+` (absent otherwise) and `+"`documents_total`"+` counts only what the list holds. Reading a document by its `+"`id`"+` has no such bound. A document made in the thread keeps a stable `+"`id`"+`; a document shared into the thread from another one has its own number as `+"`id`"+`, and a readable document of the thread with the same number takes it over: the shared one is then not listed.
-- A document is returned as text: the text of its sections and text panels, and the caption of an image or file panel. The image or file itself is not served by this API.
+- A document is returned as text: the text of its sections and text panels, and the caption of an image or file panel. The image or file itself is read as described in section 6b.
+
+## 6b. Read a File
+
+`+"`GET /api/v3/gateway/attachments/{id}`"+`
+
+Returns the bytes of a file carried by a message you may read, or held by a document you may read. Send the token in the `+"`X-Odea-Gateway`"+` header, never in the address. An image (`+"`image: true`"+`) is served inline; any other file is served with `+"`Content-Disposition: attachment`"+`. Every other number answers the same `+"`404 not_found`"+`.
 
 ## 7. Permissions, Cursor, History, Expiry & Rearming
 
 - `+"`permissions`"+`: granular access mode chosen at creation (default `+"`read_write`"+`). `+"`GET /api/v3/gateway/me`"+` is always allowed in every mode; requests outside the allowed matrix return `+"`403 gateway_permission_denied`"+`:
-  - `+"`read_write`"+`: GET (`+"`me`"+`, `+"`thread`"+`, `+"`wait`"+`, `+"`documents`"+`) + POST (`+"`messages`"+`, `+"`ask`"+`, `+"`documents`"+`)
-  - `+"`read_only`"+`: GET (`+"`me`"+`, `+"`thread`"+`, `+"`wait`"+`, `+"`documents`"+`) only
+  - `+"`read_write`"+`: GET (`+"`me`"+`, `+"`thread`"+`, `+"`wait`"+`, `+"`documents`"+`, `+"`attachments`"+`) + POST (`+"`messages`"+`, `+"`ask`"+`, `+"`documents`"+`)
+  - `+"`read_only`"+`: GET (`+"`me`"+`, `+"`thread`"+`, `+"`wait`"+`, `+"`documents`"+`, `+"`attachments`"+`) only
   - `+"`write_only`"+`: GET (`+"`me`"+`) + POST (`+"`messages`"+`, `+"`ask`"+`, `+"`documents`"+`) only
-  - `+"`read_ask`"+`: GET (`+"`me`"+`, `+"`thread`"+`, `+"`wait`"+`, `+"`documents`"+`) + POST `+"`ask`"+` only
+  - `+"`read_ask`"+`: GET (`+"`me`"+`, `+"`thread`"+`, `+"`wait`"+`, `+"`documents`"+`, `+"`attachments`"+`) + POST `+"`ask`"+` only
 - `+"`include_history`"+` / `+"`history_scope`"+`: gateways with `+"`history_scope: \"since_creation\"`"+` hide messages posted prior to creation (`+"`since_message_id`"+`); passing `+"`after=0`"+` starts after that boundary.
 - `+"`read_up_to`"+`: operator-visible read watermark stored on the gateway record and preserved across rearms.
 - **Expiry & revocation**: gateways can be issued or extended up to 8,760 hours (365 days). Access ends at `+"`expires_on`"+` (`+"`401 expired_token`"+`) or immediately upon revocation (`+"`401 token_revoked`"+`).
@@ -305,6 +311,10 @@ curl -sS -X POST %[1]s/api/v3/gateway/documents \
   -d '{"title":"Review notes","content":"# Notes\n\nLooks good."}'
 curl -sS %[1]s/api/v3/gateway/documents/1 \
   -H "X-Odea-Gateway: ${TOKEN}"
+
+# 7. Download a file named by a message or a document
+curl -sS -o file.bin %[1]s/api/v3/gateway/attachments/1 \
+  -H "X-Odea-Gateway: ${TOKEN}"
 `+"```"+`
 `, base)
 }
@@ -332,7 +342,7 @@ All errors return JSON with this shape. ` + "`error`" + `, ` + "`why`" + ` and `
 | 401 | ` + "`expired_token`" + ` | Active gateway access has expired |
 | 401 | ` + "`access_denied`" + ` | Gateway token used outside ` + "`/api/v3/gateway/*`" + ` |
 | 403 | ` + "`gateway_permission_denied`" + ` | Gateway permission mode forbids this endpoint |
-| 404 | ` + "`not_found`" + ` | Document not found in this thread or archived |
+| 404 | ` + "`not_found`" + ` | Document or file not found in this thread, archived or not readable by you |
 | 409 | ` + "`thread_closed`" + ` | Thread is closed and rejects new messages or documents |
 | 409 | ` + "`recipient_required`" + ` | A question was asked (` + "`POST /api/v3/gateway/ask`" + `) but the thread has no human participant to receive it |
 | 429 | ` + "`too_many_requests`" + ` | Too many activation attempts from this IP address |

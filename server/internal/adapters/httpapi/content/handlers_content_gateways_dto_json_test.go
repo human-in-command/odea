@@ -228,14 +228,18 @@ func TestGatewayManageResponsesWireUnchanged(t *testing.T) {
 			"version": 3,
 			"author":  "agent@box",
 			"at":      now.UTC().Format(time.RFC3339Nano),
+			"attachments": []any{map[string]any{
+				"content_type": "image/png", "id": int64(4), "image": true, "name": "a.png",
+			}},
 		},
 		gatewayDocumentResponse{
-			ID:      9,
-			Title:   "Plan <v1> & notes",
-			Content: "Body <tag> & text",
-			Version: 3,
-			Author:  "agent@box",
-			At:      now.UTC().Format(time.RFC3339Nano),
+			ID:          9,
+			Title:       "Plan <v1> & notes",
+			Content:     "Body <tag> & text",
+			Attachments: []guestMessageAttachmentJSON{{ContentType: "image/png", ID: 4, Image: true, Name: "a.png"}},
+			Version:     3,
+			Author:      "agent@box",
+			At:          now.UTC().Format(time.RFC3339Nano),
 		},
 	)
 }
