@@ -35,8 +35,8 @@ func (s *stubUIAccountPeopleRepo) GetUIDocument(context.Context, int64, int64) (
 func (s *stubUIAccountPeopleRepo) ListAuthFactors(context.Context, int64) ([]uiports.UIAuthFactorRow, error) {
 	return []uiports.UIAuthFactorRow{{ID: 1, Kind: "code"}}, nil
 }
-func (s *stubUIAccountPeopleRepo) ListAdminEnrollments(context.Context, string, int, time.Time) ([]domain.Enrollment, error) {
-	return []domain.Enrollment{{ID: 2, UserCode: "abc"}}, nil
+func (s *stubUIAccountPeopleRepo) ListAdminEnrollments(_ context.Context, ownerID int64, _ string, _ int, _ time.Time) ([]domain.Enrollment, error) {
+	return []domain.Enrollment{{ID: 2, UserCode: "abc", OwnerUserID: &ownerID}}, nil
 }
 func (s *stubUIAccountPeopleRepo) ListUILogins(_ context.Context, all bool, _ int64, _ int) ([]uiports.UILoginRow, error) {
 	s.allLoginsArg = all
@@ -116,11 +116,11 @@ func TestUIAccountAndPeople(t *testing.T) {
 		}
 	}
 
-	if _, err := svc.ListAdminEnrollments(context.Background(), member, "pending", 50); err == nil {
-		t.Fatal("expected forbidden for non-admin enrollments")
-	}
-	if enrs, err := svc.ListAdminEnrollments(context.Background(), admin, "pending", 50); err != nil || len(enrs) != 1 {
-		t.Fatalf("ListAdminEnrollments: %v %+v", err, enrs)
+	for _, actor := range []domain.Actor{member, admin} {
+		enrs, err := svc.ListAdminEnrollments(context.Background(), actor, "pending", 50)
+		if err != nil || len(enrs) != 1 || *enrs[0].OwnerUserID != actor.UserID {
+			t.Fatalf("ListAdminEnrollments(%d): %v %+v", actor.UserID, err, enrs)
+		}
 	}
 
 	if err := svc.MarkUILoginSeen(context.Background(), admin, 3); err == nil {

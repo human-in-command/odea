@@ -93,7 +93,6 @@ func TestZCodeMergeUnchecked(t *testing.T) {
 	dir, path := setupZCodeConfig(t, zcodeSentinel)
 	backups := t.TempDir()
 	f := ZCodeFile(dir)
-	// ZCode unticked: nothing to install, nothing changed.
 	if _, err := f.InstallHooks(nil, backups); err != nil {
 		t.Fatalf("unchecked: %v", err)
 	}
@@ -101,7 +100,6 @@ func TestZCodeMergeUnchecked(t *testing.T) {
 	if afterUnchecked != zcodeSentinel {
 		t.Fatalf("unchecked modified config: %s", afterUnchecked)
 	}
-	// Ticked: three events, enabled and timeout set; the other hook kept.
 	if _, err := f.InstallHooks(ZCodeHooks(bin), backups); err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +114,6 @@ func TestZCodeMergeUnchecked(t *testing.T) {
 	if !strings.Contains(string(stopJSON), "autre-hook") || !strings.Contains(string(stopJSON), "shim zcode stop") {
 		t.Fatalf("Stop : %s", string(stopJSON))
 	}
-	// Removed: the original.
 	if _, err := f.InstallHooks(nil, backups); err != nil {
 		t.Fatal(err)
 	}

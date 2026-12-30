@@ -25,8 +25,6 @@ func newGroup(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 }
 
-// killGroupOf: the engine tree (engine + MCP + node_repl) through taskkill /T /f,
-// idempotent.
 func killGroupOf(pid int) {
 	if pid <= 0 {
 		return

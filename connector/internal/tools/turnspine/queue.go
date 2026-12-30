@@ -19,7 +19,6 @@ import (
 // that holds its messages outside the shared queue.
 func RefusalWait(failures int) time.Duration { return backoff(failures, 0, false) }
 
-// Entry: one queued message.
 type Entry struct {
 	ID     string
 	Thread string
@@ -97,7 +96,6 @@ type QueueHooks[C Conv] interface {
 	DetailText() string
 }
 
-// Queue: the shared batch queue of one conversation (contract.Delivery).
 type Queue[C Conv] struct {
 	hooks QueueHooks[C]
 	key   string
@@ -149,7 +147,6 @@ type MidTurnSteerer interface {
 	SteerWaiting(key string) bool
 }
 
-// NewQueue: an empty queue for `key`.
 func NewQueue[C Conv](h QueueHooks[C], key string) *Queue[C] {
 	return &Queue[C]{hooks: h, key: key, afterFunc: time.AfterFunc}
 }
@@ -182,7 +179,6 @@ func (q *Queue[C]) notifyEntry() {
 	}
 }
 
-// SetSID: the Odea session number, when known.
 func (q *Queue[C]) SetSID(sid int64) {
 	q.mu.Lock()
 	q.sid = sid
@@ -202,7 +198,6 @@ func (q *Queue[C]) appendEnteredLocked(id string) {
 	q.entered = append(q.entered, id)
 }
 
-// Deliver: contract.Delivery — queue one message (deduplicated by id).
 func (q *Queue[C]) Deliver(text string, msg *contract.DeliveryMessage) error {
 	var id, thread string
 	if msg != nil {
@@ -265,7 +260,6 @@ func (q *Queue[C]) withoutAcked(batch []Entry) []Entry {
 	return kept
 }
 
-// Restart: (re)start the push loop in the background.
 func (q *Queue[C]) Restart() { q.hooks.SpineInBackground(q.push) }
 
 func (q *Queue[C]) canPushLocked(now time.Time) bool {
@@ -493,7 +487,6 @@ func (q *Queue[C]) ReleaseInTurn(hand string) {
 	q.mu.Unlock()
 }
 
-// reclaimLocked: the batches never confirmed, back at the head of the queue.
 func (q *Queue[C]) reclaimLocked(now time.Time) {
 	var waiting []handedEntry
 	var back []Entry
@@ -524,7 +517,6 @@ func (q *Queue[C]) Pending() int {
 	return len(q.file)
 }
 
-// Entered: the messages that entered the session since the last call.
 func (q *Queue[C]) Entered() []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -533,10 +525,8 @@ func (q *Queue[C]) Entered() []string {
 	return out
 }
 
-// Pulse: contract.Delivery — delegated to the adapter (per-tool liveness).
 func (q *Queue[C]) Pulse() (bool, string, bool) { return q.hooks.Pulse(q.key) }
 
-// Refresh: contract.Delivery.
 func (q *Queue[C]) Refresh(sig contract.Signal) {
 	if sig.WithSessionID {
 		q.mu.Lock()
@@ -545,17 +535,14 @@ func (q *Queue[C]) Refresh(sig contract.Signal) {
 	}
 }
 
-// Detail: contract.Delivery — delegated to the adapter.
 func (q *Queue[C]) Detail() string { return q.hooks.DetailText() }
 
-// SessionID: contract.Delivery.
 func (q *Queue[C]) SessionID() int64 {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return q.sid
 }
 
-// Close: contract.Delivery.
 func (q *Queue[C]) Close() error {
 	q.mu.Lock()
 	q.closed = true

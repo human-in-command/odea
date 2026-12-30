@@ -8,7 +8,6 @@ import (
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
-	"odea/shared/apiv3"
 )
 
 // adminEnrollmentsWindow parses the state filter (default "pending") and the
@@ -62,14 +61,6 @@ func (h *Handler) handleAdminListEnrollments(w http.ResponseWriter, r *http.Requ
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if !actor.CanAdmin() {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Forbidden(
-			apiv3.CodeNotPlatformAdmin,
-			"Enrollment administration is restricted to the platform administrator.",
-			"Authenticate as a platform administrator and retry.",
-		))
 		return
 	}
 	now := h.deps.Clock.Now().UTC()

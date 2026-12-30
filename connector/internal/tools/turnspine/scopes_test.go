@@ -14,7 +14,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// fakeScopes: the scopes that still hold a process, and those asked to stop.
 type fakeScopes struct {
 	mu    sync.Mutex
 	alive []string
@@ -63,7 +62,6 @@ func scopeCore(t *testing.T, f *fakeScopes) *Core[*recConv] {
 	return &core
 }
 
-// finishedTurn: a conversation whose turn is over, started in `scope`.
 func finishedTurn(core *Core[*recConv], key, scope string) *recConv {
 	cv := &recConv{Record: Record{Key: key, Job: key}}
 	Retain(core, cv)

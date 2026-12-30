@@ -41,7 +41,6 @@ func (machineWindows) Name() string { return "windows" }
 // sentinel_windows.go, in the tool).
 func (machineWindows) DetachedLaunchProven() bool { return true }
 
-// AllMeans: the means of the browser.
 func (machineWindows) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{"odea/host.fs.browse": {
 		Via: "subfolders of allowed machine roots, case-insensitive, reparse points never followed, " +
@@ -342,8 +341,6 @@ func BrowserCommand(address string) *exec.Cmd {
 	return exec.Command("rundll32", "url.dll,FileProtocolHandler", address)
 }
 
-// Capabilities: what differs from POSIX (squelette).
-
 // ACLProtection: no POSIX permissions on Windows — the "user only" ACL
 // protects the single folder.
 func (machineWindows) ACLProtection() bool { return true }
@@ -351,5 +348,4 @@ func (machineWindows) ACLProtection() bool { return true }
 // ReliableHomeVariable: false — a Git Bash HOME is never %USERPROFILE%.
 func (machineWindows) ReliableHomeVariable() bool { return false }
 
-// SystemErrorName: the Win32/Winsock table (errors_windows.go).
 func (machineWindows) SystemErrorName(code uintptr) string { return WindowsErrorName(code) }

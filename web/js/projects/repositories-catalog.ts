@@ -36,7 +36,6 @@ function renderCardMachineChip(chip: {kind: string, machine?: string, online?: b
     return h('span', { class: 'rp-host-chip rp-host-warn', title: tp('repos.no_machine_online'),
       text: tp('repos.no_machine_online') });
   }
-  // Only host chips reach here, so chip.machine is always defined.
   return renderHostChip(String(chip.machine), chip.online, chip.path);
 }
 

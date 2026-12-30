@@ -123,7 +123,6 @@ func summary(s, fallback string) string {
 	return s
 }
 
-// reAnsi: the color and title sequences of a terminal.
 var reAnsi = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)?`)
 
 // frame: what frames a CLI message (boxes, borders).

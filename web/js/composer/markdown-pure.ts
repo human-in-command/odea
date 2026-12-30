@@ -121,7 +121,6 @@ export function parseBlocks(lines: string[], lineBreak = ' '): MarkdownBlock[] {
   const setItem = (it: ListItemParts) => {
     while (stack.length && it.indent < stack[stack.length - 1].indent) stack.pop();
     const top = stack[stack.length - 1];
-    // Marker change at same indent starts a sibling list.
     if (top && it.indent === top.indent && it.ordered !== top.ordered) stack.pop();
     const hostName = stack[stack.length - 1];
     if (hostName && it.indent === hostName.indent && it.ordered === hostName.ordered) {
@@ -151,7 +150,6 @@ export function parseBlocks(lines: string[], lineBreak = ' '): MarkdownBlock[] {
     if (isSeparator(line)) { flushParagraph(); stack = []; followUpItem = false; out.push({ type: 'hr' }); continue; }
     if (readQuote(line) !== null) {
       flushParagraph(); stack = []; followUpItem = false;
-      // Extend quote with lazy continuation lines unless interrupted by a blank line or block.
       const inner: string[] = [];
       let k = j;
       for (; k < lines.length; k++) {

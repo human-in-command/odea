@@ -266,8 +266,8 @@ func TestAnsweredDeckRoundNeverMoves(t *testing.T) {
 		a := setup(t)
 		ctx := context.Background()
 		fixed := "One, fixed by the reader"
-		if _, _, err := a.e.content.CorrectBlock(ctx, a.e.operator, contentapp.CorrectBlockInput{
-			ThreadID: a.e.threadID, BlockID: a.first, HumanAgentID: a.e.humanID, Operation: "edit", Version: 1, Content: &fixed,
+		if err := a.e.content.EditBlock(ctx, a.e.operator, contentapp.EditBlockInput{
+			ThreadID: a.e.threadID, BlockID: a.first, AgentID: a.e.humanID, Version: 1, Content: &fixed,
 		}); err != nil {
 			t.Fatalf("correct: %v", err)
 		}

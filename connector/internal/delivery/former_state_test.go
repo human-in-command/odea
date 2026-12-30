@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// A line of etat/livraisons.json written with the former keys is read as one of
-// now, and written back in English.
 func TestFormerDeliveryLine(t *testing.T) {
 	sig, err := ReadSignal(map[string]any{"outil": "claude-code", "session_id": int64(61), "cle": "k1", "pid": 42,
 		"jeton": "t", "nom": "n", "depot": "r", "cwd": "/d", "acces": "commande", "boite": true, "signe_le": 12.5})

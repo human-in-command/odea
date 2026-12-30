@@ -269,6 +269,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `document_archived` | `CodeDocumentArchived` |
 | `document_attachment` | `CodeDocumentAttachment` |
+| `document_not_pinned` | `CodeDocumentNotPinned` |
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
 | `panel_taken` | `CodePanelTaken` |

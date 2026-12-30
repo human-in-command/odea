@@ -31,7 +31,6 @@ type testMachine struct {
 func (testMachine) Service() contract.Service     { return nil }
 func (testMachine) PointerPath() contract.Pointer { return nil }
 
-// LocalePath: the machine the binary runs on.
 func LocalePath() contract.Machine {
 	m := localePath()
 	if testing.Testing() {
@@ -123,7 +122,6 @@ func StatFields(line string) (name string, fields []string, err error) {
 	return line[opens+1 : closed], strings.Fields(line[closed+1:]), nil
 }
 
-// StatParent: field 4.
 func StatParent(line string) (int, error) {
 	_, c, err := StatFields(line)
 	if err != nil || len(c) < 2 {

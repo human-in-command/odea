@@ -105,7 +105,6 @@ function wayFinder({ W, H, tower, plot, used, near }: ReturnType<typeof boardGri
     return step;
   }
 
-  // Shortest path.
   return function way(a: number, b: number, net: number, under: Set<number>, on: Set<number>, within: number) {
     turn++;
     const bx = b % W, bz = Math.floor(b / W), [t1 = -1, t2 = -1] = under, [g1 = -1, g2 = -1] = on;
@@ -161,7 +160,6 @@ function claims({ W, H, tower, used, near }: ReturnType<typeof boardGrid>) {
   };
   const around = (c: number, by: number) => { for (const [dx, dz] of DIRS) if (inside(c + dz * W + dx)) near[c + dz * W + dx] += by; };
   return {
-    // Track cells.
     track(cells: number[], net: number, under: Set<number>, back = false) {
       for (const c of cells) {
         if (under.has(tower[c])) continue;
@@ -169,7 +167,6 @@ function claims({ W, H, tower, used, near }: ReturnType<typeof boardGrid>) {
         around(c, back ? -1 : 1);
       }
     },
-    // Pad cells.
     pad(c: number, net: number, back = false) {
       for (const [dx, dz] of [[0, 0], ...DIRS]) (back ? give : take)(c + dz * W + dx, net);
     },
@@ -194,7 +191,6 @@ export const boardSignature = (towers: Tower[], plots: Plot[], nets: Net[], how:
   towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]),
   plots.map((p) => [p.repo, Math.round(p.x), Math.round(p.z), Math.round(p.R)]), nets, how]);
 
-// Track corners.
 function cornersOf(cells: number[], a: At, b: At, at: (cell: number) => At) {
   const points = [a];
   for (let i = 1; i < cells.length - 1; i++) if (cells[i] - cells[i - 1] !== cells[i + 1] - cells[i]) points.push(at(cells[i]));
@@ -274,7 +270,6 @@ export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: B
   }
   const fresh = queue.filter((n) => !board.has(n.id)).map((n) => n.id);
 
-  // Reroute candidates.
   function* again(id: string): Generator<Laid> {
     const net = netOf.get(id) as number, was = board.get(id) as Laid;
     hold(was, net, true);
@@ -305,7 +300,6 @@ export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: B
     board,
     fresh: fresh.length,
     get drafted() { return drafted; },
-    // Lay tracks.
     lay(enough = () => false) {
       for (; next <= queue.length; next++) {
         if (enough()) return false;
@@ -314,7 +308,6 @@ export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: B
       }
       if (!drafted && !round(enough)) return false;
       drafted = true;
-      // Reroute crossing nets, then reposition only their rounds.
       if (fresh.length) {
         if (enough()) return false;
         reroute ||= rerouter(board, towers, fresh, { again, set, price, rounds });
@@ -341,7 +334,6 @@ function part(board: Board, towers: Tower[], human: string, moved: Set<Laid>, en
 
 export function clearSpot(laid: Laid, board: Board, towers: Tower[], human?: string) {
   const [{ points }] = laid.tracks;
-  // Filter to geometries near this track's bounding box.
   const far = SPOT.room + 2 * ROUND, xs = points.map((p) => p.x), zs = points.map((p) => p.z);
   const x0 = Math.min(...xs) - far, x1 = Math.max(...xs) + far, z0 = Math.min(...zs) - far, z1 = Math.max(...zs) + far;
   const around = (a: At, b: At) => Math.max(a.x, b.x) > x0 && Math.min(a.x, b.x) < x1 && Math.max(a.z, b.z) > z0 && Math.min(a.z, b.z) < z1;
@@ -382,10 +374,8 @@ export function clearSpot(laid: Laid, board: Board, towers: Tower[], human?: str
   return best;
 }
 
-// Point on way.
 export const pointAt = (points: At[], share: number) => { const cut = pieceOf(points, 0, share); return cut[cut.length - 1]; };
 
-// Length of way.
 export const lengthOf = (points: At[]) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0);
 
 export function pieceOf(points: At[], from: number, to: number) {

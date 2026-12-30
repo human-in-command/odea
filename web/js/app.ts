@@ -2,7 +2,7 @@ import { $, $$, api, call, h, inResumption, navigate, reopenApi, replayUncovered
 import { loadCatalog } from './core/catalog.ts';
 import { listenProjectColor, setProjectPalette } from './projects/project-catalog.ts';
 import { repoColor, repoSlot, SLOT_COLORS } from './network/network-palette.ts';
-import { appEl, busy, current, isPlatformAdmin, POLL_MS, setBadge,
+import { appEl, busy, current, POLL_MS, setBadge,
   setCurrent, setCurrentUser, setDocRef, setPlatformAdmin, setThreadId, threadId } from './shell/state.ts';
 import { registerPoll, unregisterPoll } from './core/poll.ts';
 import { viewNeedsFastBeat } from './core/poll-pure.ts';
@@ -289,7 +289,6 @@ function applyRole(user: AppUser | null | undefined): void {
 }
 
 async function refreshBadge(): Promise<void> {
-  if (!isPlatformAdmin()) return;
   try {
     const p = await api('GET', '/api/v3/admin/enrollments?limit=1', undefined, POLL_DELAY);
     setBadge(p.total);

@@ -1,8 +1,6 @@
 package machine
 
-// CommandWithTimeout: the common utility for a time-bounded subprocess (there
-// were 7 copies of the same `context.WithTimeout` + `exec.CommandContext`,
-// plus a hand-made goroutine+channel variant in `GitRoot`, below). The
+// CommandWithTimeout: the common utility for a time-bounded subprocess. The
 // timeout cancels the context: the process is killed as with any exceeded
 // `exec.CommandContext`; stdin, stdout, `Dir`, `Env` stay the caller's
 // choice. `fin`: to be `defer`red, releases the context without waiting for

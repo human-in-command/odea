@@ -451,7 +451,7 @@ func TestOtherContentEncryptionAll19TablesMarkerSweep(t *testing.T) {
 	if _, err := uiWrong.ListForYouSections(ctx, userID, now.Add(-time.Hour), now); err == nil {
 		t.Fatal("expected wrong key to fail ListForYouSections")
 	}
-	hist, err := uiV2.ListForYouHistoryEntries(ctx, userID, true, 50, now.Add(time.Minute))
+	hist, err := uiV2.ListForYouHistoryEntries(ctx, userID, 50, now.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("ListForYouHistoryEntries: %v", err)
 	}

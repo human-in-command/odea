@@ -112,7 +112,6 @@ func readWatchOptions(argv []string) (watchOptions, string) {
 	return o, ""
 }
 
-// Wait: contract.Watch.
 func (z *ZCode) Wait(argv []string, output io.Writer) int {
 	for _, a := range argv {
 		if a == "-h" || a == "--help" {
@@ -273,7 +272,7 @@ func plug(m contract.Machine, o watchOptions) {
 		if err == nil {
 			time.Sleep(30 * time.Second) // refused (not served yet…): ask again later
 		} else {
-			time.Sleep(2 * time.Second) // the service has gone: reconnect
+			time.Sleep(2 * time.Second)
 		}
 	}
 }

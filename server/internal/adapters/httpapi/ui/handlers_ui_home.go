@@ -148,7 +148,14 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 			autoDeparting++
 		}
 	}
+	sessionEnds := 0
+	for _, card := range payload.SessionEnds {
+		if domain.SessionEndNeedsAttention(card.State) {
+			sessionEnds++
+		}
+	}
 	return domain.ForYouBadgeCounts{
+		SessionEnds:            sessionEnds,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
 		Decks:                  len(payload.Decks),

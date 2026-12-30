@@ -138,7 +138,6 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 		t.Fatalf("expected 1 deposit before restart, got %d", len(tool1.created[0].depositedList))
 	}
 
-	// Message entered the session, /acks failed.
 	tool1.created[0].entered = []string{"10"}
 	if !l1.CollectEntries() {
 		t.Fatal("CollectEntries expected true")
@@ -150,7 +149,6 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 		t.Fatalf("persisted state after CollectEntries: %#v", sessions)
 	}
 
-	// Restart connector on the same state file while /acks fails once more and /wait replays msg 10.
 	tool2 := &enteringAckTool{fakeTool: fakeTool{name: "claude-code"}, ackOnInput: true}
 	l2 := NewDeliverer(rawCall(c.call), []contract.Tool{tool2}, mach)
 	l2.File = stateFile
@@ -169,7 +167,6 @@ func TestPersistedPendingAckAckOnInputSurvivesRestart(t *testing.T) {
 		t.Fatalf("duplicate delivery after restart while ack deferred: %d", len(tool2.created[0].depositedList))
 	}
 
-	// Odea recovers: next turn sends ack before /wait and clears memory + disk.
 	now += EntriesS
 	c.ackErr = nil
 	c.pages = nil
@@ -215,7 +212,6 @@ func TestPersistedPendingAckNonAckToolSurvivesRestartAndGuardsWait(t *testing.T)
 		t.Fatalf("persisted state for !ack tool: %#v", sessions)
 	}
 
-	// Restart while /acks still fails once and /wait still replays msg 10.
 	tool2 := &enteringAckTool{fakeTool: fakeTool{name: "codex"}, ackOnInput: false}
 	l2 := NewDeliverer(rawCall(c.call), []contract.Tool{tool2}, mach)
 	l2.File = stateFile

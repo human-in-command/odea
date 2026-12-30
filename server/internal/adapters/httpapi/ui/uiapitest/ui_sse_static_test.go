@@ -117,10 +117,10 @@ type uiSSEViewsStub struct {
 func (f *uiSSEViewsStub) GetUserProfile(context.Context, int64) (uiports.UIUserProfile, error) {
 	return f.profile, nil
 }
-func (f *uiSSEViewsStub) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (f *uiSSEViewsStub) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return f.forYou, nil
 }
-func (f *uiSSEViewsStub) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (f *uiSSEViewsStub) GetForYouWithoutAlerts(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return f.forYou, nil
 }
 func (f *uiSSEViewsStub) ListForYouProjectAlerts(context.Context, int64) ([]uiports.UIProjectAlert, error) {

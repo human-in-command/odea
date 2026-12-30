@@ -23,9 +23,9 @@ type targetedUIViewsStub struct {
 	forYou uiports.UIForYouData
 }
 
-func (s *targetedUIViewsStub) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (s *targetedUIViewsStub) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return s.forYou, nil
 }
-func (s *targetedUIViewsStub) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (s *targetedUIViewsStub) GetForYouWithoutAlerts(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return s.forYou, nil
 }

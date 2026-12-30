@@ -48,7 +48,6 @@ func onCloudVolume(path string) bool {
 	return CloudVolume(windows.UTF16ToString(name))
 }
 
-// UnderRoot: UnderWindowsRoot (without case, by components).
 func UnderRoot(path string, roots []string) (string, bool) {
 	return UnderWindowsRoot(path, roots)
 }
@@ -84,7 +83,6 @@ func ExcludedUnder(base, real string, r *contract.Rules) bool {
 	return false
 }
 
-// FindRepositories: the paths of FindWindowsRepositories on this machine.
 func FindRepositories(r *contract.Rules, journal func(string)) []string {
 	var out []string
 	for _, d := range FindWindowsRepositories(r, PersonalFolder(), localDisk(journal), journal) {

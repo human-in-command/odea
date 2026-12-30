@@ -44,7 +44,6 @@ func outageBench(t *testing.T) (*ZCode, *testJournal) {
 
 var engineError = &holdError{"le moteur refuse de démarrer (test)"}
 
-// holdError: a holding error that displays properly in the log.
 type holdError struct{ msg string }
 
 func (e *holdError) Error() string { return e.msg }
@@ -90,7 +89,6 @@ func TestLaunchImpossibleHoldFails(t *testing.T) {
 	if j.with("hold did not start") != 1 {
 		t.Fatalf("journalisé : %v", j.lines)
 	}
-	// input refusals stay refusals (nothing to retry)
 	if _, err := z.Launch(contract.Launch{Folder: "/nulle/part", Instruction: "x", Binary: "/x/zcode"}); err == nil {
 		t.Error("dossier absent accepté")
 	}
@@ -110,8 +108,6 @@ func TestCapabilitiesLaunchTerminate(t *testing.T) {
 	}
 }
 
-// A conversation opened in the desktop application (not spawned by the connector):
-// the mailbox as before, never touched.
 func TestDesktopConversationUnchanged(t *testing.T) {
 	z, _ := outageBench(t)
 	box := filepath.Join(z.mailboxes, "sess_bureau")
@@ -152,7 +148,6 @@ func TestTableSurvivesRestart(t *testing.T) {
 	if !kept.Hold {
 		t.Fatal("la tenue persistée reste (un moteur détaché a pu survivre)")
 	}
-	// the connector starts, nothing to re-adopt: the holding falls
 	z2.ResumeTurns()
 	if kept.Hold {
 		t.Fatal("sans moteur réadopté, la tenue se refait au premier réveil")

@@ -22,13 +22,12 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// fakeEngine: answers everything, emits the end of turn on send, counts everything.
 type fakeEngine struct {
 	mu             sync.Mutex
 	calls          []string
 	closed         bool
 	sends          []string
-	params         map[string][]json.RawMessage // the received parameters, per method
+	params         map[string][]json.RawMessage
 	events         chan Event
 	sendFailure    bool
 	busy           int             // the next n session/send are refused "prompt already running"
@@ -199,7 +198,6 @@ func depositMessage(t *testing.T, unread, contents string) string {
 	return p
 }
 
-// every spawned conversation is held, without a setting.
 func TestHoldByDefault(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
@@ -263,8 +261,6 @@ func TestHoldTurnFailureRetriesHold(t *testing.T) {
 		t.Fatal("échec reprisable : session et moteur restent à la reprise")
 	}
 	pause1 := time.Until(r.nextTry)
-	// the repeated failures stay on the holding: the SAME live engine resumes the session
-	// (resume), without a new factory
 	r.nextTry = time.Time{}
 	z.handleHold(r, l)
 	if fake.howMany("session/send") != 2 || account(l.unread) != 1 {
@@ -284,7 +280,6 @@ func TestHoldTurnFailureRetriesHold(t *testing.T) {
 	if n := j.with("hold failure"); n != 2 {
 		t.Fatalf("chaque échec se voit : %d (%v)", n, j.lines)
 	}
-	// the breakdown repaired: the message goes through the same engine, counter reset
 	fake.mu.Lock()
 	fake.sendFailure = false
 	fake.mu.Unlock()
@@ -313,8 +308,6 @@ func TestHoldTurnFailureRetriesHold(t *testing.T) {
 	}
 }
 
-// the engine that does not start: visible failure, message kept, new attempt on the
-// holding after the pause — never a switch.
 func TestHoldEngineThatDoesNotStart(t *testing.T) {
 	outsideDevMachine(t)
 	d := t.TempDir()
@@ -342,14 +335,14 @@ func TestHoldEngineThatDoesNotStart(t *testing.T) {
 	}
 	depositMessage(t, l.unread, "Réponds juste : PANNE")
 	for i := 1; i <= 3; i++ {
-		z.drive(l) // the real entry point
+		z.drive(l)
 		if account(l.unread) != 1 {
 			t.Fatalf("essai %d : le message est gardé dans la boîte", i)
 		}
 		if r.Hold || !time.Now().Before(r.nextTry) {
 			t.Fatalf("essai %d : échec visible, pause posée (tenue=%v)", i, r.Hold)
 		}
-		r.nextTry = time.Time{} // get past the pause
+		r.nextTry = time.Time{}
 	}
 	if startups != 3 {
 		t.Fatalf("chaque essai retente le moteur : %d démarrages", startups)
@@ -357,7 +350,6 @@ func TestHoldEngineThatDoesNotStart(t *testing.T) {
 	if n := j.with("hold failure (moteur)"); n != 3 {
 		t.Fatalf("chaque échec se voit : %d (%v)", n, j.lines)
 	}
-	// the engine comes back: the conversation starts again on the holding, nothing else
 	fake := newFakeEngine()
 	z.holding.build = func(SentinelConfig) (EngineHold, error) { return fake, nil }
 	z.drive(l)
@@ -437,7 +429,7 @@ func TestHoldByDriveWithoutBlocking(t *testing.T) {
 	depositMessage(t, l.unread, "Réponds juste : PILOTER")
 	done := make(chan struct{})
 	go func() {
-		z.drive(l) // the REAL entry point, lock included
+		z.drive(l)
 		close(done)
 	}()
 	select {

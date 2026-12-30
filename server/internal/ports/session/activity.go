@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// ActivitySessionRow holds the active session, agent, machine and token fields.
 type ActivitySessionRow struct {
 	MachineName        string
 	OwnerUserID        int64
@@ -24,7 +23,6 @@ type ActivitySessionRow struct {
 	TokensAt           *time.Time
 }
 
-// ActivityHourSummary aggregates seconds, tokens and requests of one session.
 type ActivityHourSummary struct {
 	WorkingSeconds     int
 	InputTokens        int64
@@ -36,8 +34,6 @@ type ActivityHourSummary struct {
 	RequestsReported   bool
 }
 
-// ActivityMinuteRow holds one minute-bucket row joined with session, agent,
-// and machine metadata for the activity history endpoint.
 type ActivityMinuteRow struct {
 	SessionID        int64
 	Minute           time.Time
@@ -55,26 +51,22 @@ type ActivityMinuteRow struct {
 	MachineName      string
 }
 
-// ToolTokenHour is one hour-step of input plus output tokens for one tool.
 type ToolTokenHour struct {
 	Tool   string
 	Hour   int
 	Tokens int64
 }
 
-// ToolTokenPoint is the grouped form of one ToolTokenHour.
 type ToolTokenPoint struct {
 	Hour   int
 	Tokens int64
 }
 
-// ToolTokenTotal groups the hourly token points of one tool.
 type ToolTokenTotal struct {
 	Tool   string
 	Points []ToolTokenPoint
 }
 
-// SessionActivityRepository loads live activity and history views.
 type SessionActivityRepository interface {
 	ListVisibleActivitySessions(ctx context.Context, viewerUserID int64, machineFilter string) ([]ActivitySessionRow, error)
 	ListSessionLastMessages(ctx context.Context, sessionIDs []int64, viewerUserID int64) (map[int64]time.Time, error)

@@ -169,7 +169,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 		}
 	}
 
-	// Seed two users, machines, sessions, and forge aliases.
 	var ownerID, otherID int64
 	must("owner user", pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -224,7 +223,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 		VALUES ($1, 'lia5b', 'cli', 'poll', $2, $2) RETURNING id
 	`, liaisonAgentID, now).Scan(&liaisonSessID))
 
-	// Mark liaisonSessID as a liaison session via availabilities.
 	var orgID, teamID int64
 	must("org", pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at) VALUES ('Org 5B', $1) RETURNING id
@@ -239,7 +237,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 	`, liaisonAgentID, teamID, ownerID, now, liaisonSessID)
 	must("availability", err)
 
-	// Seed forge aliases for owner and other user.
 	_, err = pool.Exec(ctx, `
 		INSERT INTO forge_aliases (owner_user_id, alias_host, canonical_host, created_at, created_by)
 		VALUES
@@ -250,13 +247,11 @@ func TestProjectsParity5BPG17(t *testing.T) {
 	must("forge aliases", err)
 
 	t.Run("GET /api/v3/forge-aliases agent and isolation parity", func(t *testing.T) {
-		// Unauthenticated -> 401.
 		code, _ := doReq(http.MethodGet, "/api/v3/forge-aliases", nil, "", nil)
 		if code != http.StatusUnauthorized {
 			t.Fatalf("unauthenticated status = %d, want 401", code)
 		}
 
-		// Owner agent session -> 200 with owner's aliases ordered by canonical_host, alias_host.
 		code, body := doReq(http.MethodGet, "/api/v3/forge-aliases", nil, "", map[string]string{
 			"X-Odea-Token":   ownerTok,
 			"X-Odea-Session": "own5b",
@@ -274,7 +269,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 			t.Fatalf("unexpected ordering/content: first=%v second=%v", first, second)
 		}
 
-		// Owner machine token without session -> 200 with owner's aliases.
 		code, body = doReq(http.MethodGet, "/api/v3/forge-aliases", nil, "", map[string]string{
 			"X-Odea-Token": ownerTok,
 		})
@@ -285,7 +279,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 			t.Fatalf("machine token items = %v, want 2 items", body["items"])
 		}
 
-		// Liaison session -> 200 with empty list.
 		code, body = doReq(http.MethodGet, "/api/v3/forge-aliases", nil, "", map[string]string{
 			"X-Odea-Token":   ownerTok,
 			"X-Odea-Session": "lia5b",
@@ -297,7 +290,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 			t.Fatalf("liaison session items = %v, want empty slice", body["items"])
 		}
 
-		// Operator UI session -> 200 with owner's aliases.
 		code, body = doReq(http.MethodGet, "/api/v3/forge-aliases", nil, ownerCookie, nil)
 		if code != http.StatusOK {
 			t.Fatalf("operator ui status = %d, want 200 (%v)", code, body)
@@ -321,7 +313,6 @@ func TestProjectsParity5BPG17(t *testing.T) {
 			RETURNING id
 		`, ownerID, repoKey, disputedAt).Scan(&repoID))
 
-		// Verify no alert exists prior to the first /api/v3/ui/for-you call.
 		var preCount int
 		must("pre alert count", pool.QueryRow(ctx, `
 			SELECT COUNT(*) FROM repository_alerts WHERE repository_id = $1

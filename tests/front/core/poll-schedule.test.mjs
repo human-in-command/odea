@@ -140,7 +140,6 @@ test('re-registering the same name replaces the previous timer cleanly', () => {
   clock.tickAll();
   assert.equal(hits, 'B');
 
-  // Calling the stale unregister handle from A must not stop B
   stopA();
   assert.equal(clock.active.size, 1);
 

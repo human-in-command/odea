@@ -1,7 +1,5 @@
 package claude
 
-// The checks a wake-up passes before a new claude process starts (wake.go).
-
 import (
 	"os"
 	"time"

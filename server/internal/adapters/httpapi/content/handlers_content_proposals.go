@@ -12,16 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-type parsedProposalRequest struct {
-	threadID    int64
-	blockID     int64
-	operation   string
-	versionBase int
-	content     *string
-	caption     *string
-	reason      *string
-}
-
 // parseBlockProposalPath reads the path before the body, as the public route always did.
 func (h *Handler) parseBlockProposalPath(writer http.ResponseWriter, request *http.Request) (int64, int64, bool) {
 	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
@@ -59,64 +49,16 @@ func (h *Handler) handleCreateBlockProposal(writer http.ResponseWriter, request 
 			operation = "edit"
 		}
 	}
-	h.createBlockProposal(writer, request, parsedProposalRequest{
-		threadID:    threadID,
-		blockID:     blockID,
-		operation:   operation,
-		versionBase: versionBase,
-		content:     body.Content,
-		caption:     body.Caption,
-		reason:      body.Reason,
-	})
-}
-
-func (h *Handler) handleUICreateBlockProposal(writer http.ResponseWriter, request *http.Request) {
-	threadID, blockID, ok := h.parseBlockProposalPath(writer, request)
-	if !ok {
-		return
-	}
-	var body uiProposeBody
-	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	operation := "edit"
-	if body.Archive {
-		operation = "archive"
-	}
-	h.createBlockProposal(writer, request, parsedProposalRequest{
-		threadID:    threadID,
-		blockID:     blockID,
-		operation:   operation,
-		versionBase: body.Version,
-		content:     body.Content,
-		caption:     body.Caption,
-		reason:      body.Reason,
-	})
-}
-
-func (h *Handler) createBlockProposal(writer http.ResponseWriter, request *http.Request, req parsedProposalRequest) {
 	actor, _ := httpx.ActorFromContext(request.Context())
-	threadID, blockID := req.threadID, req.blockID
-	applyImmediately := actor.Kind == domain.ActorOperator && strings.HasPrefix(request.URL.Path, "/api/v3/ui/") && h.deps.DBReady
-	prop, propID, woken, err := h.deps.Content.SubmitBlockProposal(request.Context(), actor, contentapp.SubmitBlockProposalInput{
-		ThreadID:         threadID,
-		BlockID:          blockID,
-		Operation:        req.operation,
-		Content:          req.content,
-		Caption:          req.caption,
-		Reason:           req.reason,
-		VersionBase:      req.versionBase,
-		ApplyImmediately: applyImmediately,
-		LoadThread:       h.LoadThreadForDeckAction,
-		LookupActor:      h.LookupDeckActor,
+	prop, woken, err := h.deps.Content.CreateBlockProposal(request.Context(), actor, threadID, blockID, contentapp.CreateBlockProposalInput{
+		Operation:   operation,
+		Content:     body.Content,
+		Caption:     body.Caption,
+		Reason:      body.Reason,
+		VersionBase: versionBase,
 	})
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)
-		return
-	}
-	if applyImmediately {
-		h.writeBlockCorrectedResponse(writer, request, actor, threadID, blockID, propID, woken)
 		return
 	}
 	httpx.WriteJSON(writer, http.StatusCreated, proposalCreateResponse{

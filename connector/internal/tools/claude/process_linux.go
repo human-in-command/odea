@@ -2,8 +2,6 @@
 
 package claude
 
-// Starting a `claude --resume` resume turn, on Linux.
-
 import (
 	"errors"
 	"os"

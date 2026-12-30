@@ -40,7 +40,6 @@ func (linux) GraphicalDisplay() bool {
 // a usage restriction, not a technical absence.
 func (linux) DetachedLaunchProven() bool { return true }
 
-// BrowserCommand: `xdg-open <address>`.
 func BrowserCommand(address string) *exec.Cmd { return exec.Command("xdg-open", address) }
 
 // System follows `systeme_du_poste`: uname (without a subprocess), WSL,
@@ -203,7 +202,6 @@ func (linux) ListenLocal(path string) (net.Listener, error) {
 	return net.Listen("unix", path)
 }
 
-// Peer: SO_PEERCRED (standard library).
 func (linux) Peer(c net.Conn) (int, int, error) {
 	uc, ok := c.(*net.UnixConn)
 	if !ok {
@@ -226,7 +224,6 @@ func (linux) Peer(c net.Conn) (int, int, error) {
 	return int(cred.Pid), int(cred.Uid), nil
 }
 
-// AllMeans: the means of the browser.
 func (linux) AllMeans() map[string]contract.Means {
 	return map[string]contract.Means{"odea/host.fs.browse": {
 		Via: "subfolders of allowed machine roots, symlinks resolved, never outside roots", Reliability: contract.Observed}}
