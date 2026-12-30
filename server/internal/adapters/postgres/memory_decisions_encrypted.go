@@ -63,8 +63,11 @@ func memoryEncryptedDecisionsQuery(f memoryports.DecisionFilter, lookups []searc
 		args = append(args, v)
 		return fmt.Sprintf("$%d", len(args))
 	}
-	cardPred := searchMarkPredicateSQL("m.content_key_id", "m.search_marks", "mt.owner_user_id", "mt.team_id", firstLookupArg, len(lookups))
-	regPred := searchMarkPredicateSQL("d.content_key_id", "d.search_marks", "dt.owner_user_id", "dt.team_id", firstLookupArg, len(lookups))
+	cardHits := searchMarkHitsSQL("messages", "thread_id", `
+		  AND hit.kind = 'request' AND hit.answered_at IS NOT NULL AND hit.withdrawn_at IS NULL
+		  AND hit.deleted_at IS NULL AND hit.archived_at IS NULL`, firstLookupArg, len(lookups))
+	regHits := searchMarkHitsSQL("decisions", "thread_id", `
+		  AND hit.kind = 'decision'`, firstLookupArg, len(lookups))
 
 	var q strings.Builder
 	q.WriteString(`
@@ -81,18 +84,19 @@ func memoryEncryptedDecisionsQuery(f memoryports.DecisionFilter, lookups []searc
 	           m.author_session AS session_id,
 	           COALESCE((SELECT aa.status FROM auto_answers aa WHERE aa.message_id = m.id), '') AS auto_status,
 	           m.content_key_id
-	    FROM messages m
-	    JOIN threads mt ON mt.id = m.thread_id
+	    FROM ` + cardHits + `
+	    JOIN threads mt ON mt.id = h.thread_id
+	      AND COALESCE(mt.owner_user_id, 0) = h.owner_user_id AND COALESCE(mt.team_id, 0) = h.team_id
+	    JOIN messages m ON m.id = h.id
 	    LEFT JOIN agents ab ON ab.id = m.answered_by
-	    WHERE m.kind = 'request' AND m.answered_at IS NOT NULL AND m.withdrawn_at IS NULL
-	      AND m.deleted_at IS NULL AND m.archived_at IS NULL AND ` + cardPred + `
 	    UNION ALL
 	    SELECT 'register', d.id, d.thread_id, d.created_at, COALESCE(d.message_id, 0),
 	           d.text, NULL, NULL, NULL, '', d.said_by_human, d.session_id, '',
 	           d.content_key_id
-	    FROM decisions d
-	    JOIN threads dt ON dt.id = d.thread_id
-	    WHERE d.kind = 'decision' AND ` + regPred + `
+	    FROM ` + regHits + `
+	    JOIN threads dt ON dt.id = h.thread_id
+	      AND COALESCE(dt.owner_user_id, 0) = h.owner_user_id AND COALESCE(dt.team_id, 0) = h.team_id
+	    JOIN decisions d ON d.id = h.id
 	) c
 	JOIN threads t ON t.id = c.thread_id
 	LEFT JOIN sessions s ON s.id = c.session_id
