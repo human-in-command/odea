@@ -5830,6 +5830,23 @@ export interface ContentHumanSecretListResponse {
   items: ContentHumanSecretListItem[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/content.managedGatewayListResponse */
+export interface ContentManagedGatewayListResponse {
+  gateways: ContentManagedGatewayResponse[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.managedGatewayResponse */
+export interface ContentManagedGatewayResponse {
+  id: number;
+  name: string;
+  thread_id: number;
+  thread_subject: string;
+  permissions: Apiv3GatewayPermission;
+  state: Apiv3GatewayState;
+  expires_on: string;
+  seen_on: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/content.proposalAcceptResponse */
 export interface ContentProposalAcceptResponse {
   block: Apiv3BlockResponse;
@@ -11712,6 +11729,7 @@ export interface Routes {
   'GET /api/v3/ui/for-you': UiForYouPayloadJSON;
   'GET /api/v3/ui/for-you/history': UiForYouHistoryPayloadJSON;
   'GET /api/v3/ui/forge-aliases': UiForgeAliasesResponse;
+  'GET /api/v3/ui/gateways': ContentManagedGatewayListResponse;
   'GET /api/v3/ui/handoffs': OrchestrationListUIHandoffsResponseJSON;
   'GET /api/v3/ui/handoffs/{handoff_id}/handoff-note': UiHandoffNoteResponse;
   'GET /api/v3/ui/incidents': IncidentsListJSON;
