@@ -20,6 +20,8 @@ type GatewayMessageRow struct {
 	AuthorAgentID          int64
 	ViewingDoc             *int64
 	AttachmentThreadID     int64
+	AttachmentID           int64
+	AttachmentContentType  string
 	AttachmentName         string
 	AttachmentContentKeyID *string
 	// ReplyTarget is the message replied to, nil when there is none or it is
@@ -48,6 +50,8 @@ type GatewayProposalRepository interface {
 type GatewayMessageRepository interface {
 	GatewayReplyTargetReadable(ctx context.Context, threadID, messageID int64, sinceMsgID *int64) (bool, error)
 	ListGatewayMessages(ctx context.Context, threadID int64, sinceMsgID *int64, afterID int64, limit int) ([]GatewayMessageRow, error)
+	GatewayFileInReadableMessage(ctx context.Context, threadID, attID int64, sinceMsgID *int64) (bool, error)
+	ListGatewayFileDeckIDs(ctx context.Context, threadID, attID int64) ([]int64, error)
 	// ResolveThreadHumanAgentIDs returns the human agent IDs that should receive a gateway ask request on threadID.
 	ResolveThreadHumanAgentIDs(ctx context.Context, thread domain.ThreadSummary, now time.Time) ([]int64, error)
 	// AppendThreadRequest inserts a structured request message and its recipient statuses.

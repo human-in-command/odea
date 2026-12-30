@@ -417,6 +417,7 @@ export interface Apiv3BlockEditedResponse {
   deck_id: number;
   description: string | null;
   document_id: number;
+  favorite?: boolean;
   heading: string | null;
   heading_only: boolean;
   id: number;
@@ -477,6 +478,7 @@ export interface Apiv3BlockResponse {
   deck_id: number;
   description: string | null;
   document_id: number;
+  favorite?: boolean;
   heading: string | null;
   heading_only: boolean;
   id: number;
@@ -5794,6 +5796,7 @@ export interface ContentGatewayDocumentDepositedJSON {
 /** Go: odea/server/internal/adapters/httpapi/content.gatewayDocumentResponse */
 export interface ContentGatewayDocumentResponse {
   at: string;
+  attachments: ContentGuestMessageAttachmentJSON[] | null;
   author: string;
   content: string;
   id: number;
@@ -5865,6 +5868,9 @@ export interface ContentGuestDocumentResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.guestMessageAttachmentJSON */
 export interface ContentGuestMessageAttachmentJSON {
+  content_type: string;
+  id: number;
+  image: boolean;
   name?: string;
 }
 
@@ -5884,6 +5890,7 @@ export interface ContentGuestMessageResponse {
   author_handle: string;
   content: string;
   document: ContentGuestMessageDocumentJSON | null;
+  event?: DomainGuestThreadEvent;
   id: number;
   kind: DomainGuestMessageAuthorKind;
   mine: boolean;
@@ -6054,6 +6061,13 @@ export interface ContentUiBlockRemarkCreatedResponse {
   remark: Apiv3RemarkResponse;
   replies_to?: number;
   woken: string[] | null;
+  reader?: Apiv3DeckReaderDetail;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/content.uiDeckFavoritesResponse */
+export interface ContentUiDeckFavoritesResponse {
+  deck_id: number;
+  favorites: number[] | null;
   reader?: Apiv3DeckReaderDetail;
 }
 
@@ -6613,6 +6627,9 @@ export interface DomainGoalEvent {
 
 /** Go: odea/server/internal/domain.GuestMessageAuthorKind */
 export type DomainGuestMessageAuthorKind = 'agent' | 'guest' | 'human' | 'system';
+
+/** Go: odea/server/internal/domain.GuestThreadEvent */
+export type DomainGuestThreadEvent = 'closed' | 'joined' | 'left' | 'reopened';
 
 /** Go: odea/server/internal/domain.GuideAgent */
 export interface DomainGuideAgent {
@@ -12184,6 +12201,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': UiEraseAttachmentJSON;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite': ContentUiDeckFavoritesResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;

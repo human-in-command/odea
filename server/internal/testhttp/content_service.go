@@ -41,6 +41,7 @@ func NewTestContentService(tx ports.TxManager, repo *postgres.ContentRepo, objec
 			DeckReviews:        repo,
 			DeckCorrections:    repo,
 			RoundAnswers:       repo,
+			DeckFavorites:      repo,
 			DeckThreadPolicies: repo,
 			DeckThreadLinks:    repo,
 			DeckThreadWrites:   repo,

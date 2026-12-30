@@ -30,6 +30,7 @@ export function mergeBlockUpdate(known: DeckBlock | null | undefined, incoming: 
     merged.previous_verdict = known.previous_verdict;
   }
   if (!merged.correction && known.correction && known.content === merged.content && known.caption === merged.caption) merged.correction = known.correction;
+  if (known.favorite) merged.favorite = true;
   return merged;
 }
 

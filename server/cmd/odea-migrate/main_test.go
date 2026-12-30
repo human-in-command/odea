@@ -889,6 +889,7 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		DeckFileInserts:    contentRepo,
 		DeckReviews:        contentRepo,
 		RoundAnswers:       contentRepo,
+		DeckFavorites:      contentRepo,
 		DeckThreadPolicies: contentRepo,
 		DeckThreadLinks:    contentRepo,
 		DeckThreadWrites:   contentRepo,

@@ -12,7 +12,7 @@ globalThis.setTimeout = (fn, ms, ...args) => realSetTimeout(fn, Math.min(ms ?? 0
 const PAGE_IDS = [
   'guest-can', 'guest-compose', 'guest-compose-error', 'guest-deposit', 'guest-deposit-cancel',
   'guest-deposit-content', 'guest-deposit-error', 'guest-deposit-file', 'guest-deposit-title', 'guest-doc',
-  'guest-doc-close', 'guest-doc-content', 'guest-docs', 'guest-docs-list', 'guest-docs-title', 'guest-doc-title',
+  'guest-doc-close', 'guest-doc-content', 'guest-doc-files', 'guest-docs', 'guest-docs-list', 'guest-docs-title', 'guest-doc-title',
   'guest-enter', 'guest-entry', 'guest-entry-error', 'guest-help-agent', 'guest-messages', 'guest-notice',
   'guest-open-deposit', 'guest-open-question', 'guest-question', 'guest-question-cancel', 'guest-question-error',
   'guest-question-text', 'guest-send', 'guest-status', 'guest-subject', 'guest-text', 'guest-who',

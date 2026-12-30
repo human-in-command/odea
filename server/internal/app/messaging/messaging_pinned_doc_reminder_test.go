@@ -33,6 +33,10 @@ func (stub *stubPinnedDocRepo) CountGoalRemindersSince(context.Context, int64, t
 	return 0, nil
 }
 
+func (stub *stubPinnedDocRepo) AnsweredAuthorType(context.Context, int64, *int64) (string, error) {
+	return "", nil
+}
+
 func TestPostPinnedDocReminderAimsAtThePilot(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)

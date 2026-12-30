@@ -10,6 +10,7 @@ const (
 	refusalFallback  = `{"z_first":true,"error":42,"why":"numeric \u003cerror\u003e","what_to_do":"handle","details":"not an object","fields":"bad","ratio":0.00001}`
 	refusalBadUTF8   = "{\"zz\":1,\"error\":\"bad\",\"why\":\"a\xffb\",\"what_to_do\":\"fix\"}"
 	refusalUnread    = `{"error":"not_received","why":"2 unread \u003cmsg\u003e","what_to_do":"read"}`
+	refusalGoal      = `{"error":"goal_review_required","why":"10 reminders went by without a review of the goal of thread 88, last reviewed 2026-12-01: \"Ship the importer\". Nothing is recorded.","what_to_do":"Change it with ` + "`odea goal 88 \\\"<stable deliverable or scope>\\\"`" + `, or confirm it still holds with ` + "`odea goal 88 --confirm`" + `, then send again."}`
 	refusalGone      = `{"error":"attachment_removed","why":"gone \u003cnow\u003e","what_to_do":"ask again"}`
 )
 
@@ -199,6 +200,12 @@ func TestRefusalBodiesOutputWitness(t *testing.T) {
 			"write unread hint", "write", `{"thread":88}`, "hello",
 			"POST /api/v3/threads/88/messages", refusalUnread, 409, false,
 			"refusal not_received: 2 unread <msg> → read (odea read 88 --new, then write again)",
+			[]string{`POST /api/v3/threads/88/messages {"content":"hello"}`},
+		},
+		{
+			"write goal review", "write", `{"thread":88}`, "hello",
+			"POST /api/v3/threads/88/messages", refusalGoal, 409, false,
+			"refusal goal_review_required: 10 reminders went by without a review of the goal of thread 88, last reviewed 2026-12-01: \"Ship the importer\". Nothing is recorded. → Change it with `odea goal 88 \"<stable deliverable or scope>\"`, or confirm it still holds with `odea goal 88 --confirm`, then send again.",
 			[]string{`POST /api/v3/threads/88/messages {"content":"hello"}`},
 		},
 		{

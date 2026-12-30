@@ -47,7 +47,7 @@ func guestViewFixture() contentapp.GuestView {
 		Thread:  domain.ThreadSummary{ID: 20, Subject: "Sujet", State: "open"},
 		Messages: []domain.GatewayMessage{
 			{ID: 1, Kind: "message", Author: "Louis", AuthorKind: "human", AuthorHandle: "louis@pc", Content: "Bonjour", CreatedAt: wireFixtureAt, ReplyTo: wireFixtureI64(9),
-				AttachmentName: "plan.pdf", Document: &domain.GatewayDocumentRef{ID: 10, Title: "Plan"}},
+				AttachmentID: 12, AttachmentName: "plan.pdf", AttachmentContentType: "application/pdf", Document: &domain.GatewayDocumentRef{ID: 10, Title: "Plan"}},
 			{ID: 2, Kind: "system", Author: "", AuthorKind: "", AuthorHandle: "x@y", Content: "Joined", CreatedAt: wireFixtureAt.Add(time.Minute)},
 			{ID: 3, Kind: "message", Author: "Visiteur", AuthorKind: "guest", AuthorHandle: "v@guest", Content: "Salut", CreatedAt: wireFixtureAt.Add(2 * time.Minute), Mine: true},
 			{ID: 4, Kind: "message", Author: "agent-a", AuthorKind: "agent", AuthorHandle: " agent-a#12@m1 ", Content: "Fait", CreatedAt: wireFixtureAt.Add(3 * time.Minute)},

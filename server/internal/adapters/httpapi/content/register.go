@@ -209,6 +209,7 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/blocks/{block_id}/versions", h.handleListBlockVersions)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status", h.handleUISetBlockStatus)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict", h.handleUISetBlockStatus)
+	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite", h.handleUISetBlockFavorite)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks", h.handleUIAddBlockRemark)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move", h.handleMoveBlock)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive", h.handleArchiveBlock)
@@ -241,6 +242,7 @@ func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/gateway/ask", h.handlePostGatewayAsk)
 	mux.HandleFunc("POST /api/v3/gateway/documents", h.handleDepositGatewayDocument)
 	mux.HandleFunc("GET /api/v3/gateway/documents/{doc_id}", h.handleGetGatewayDocument)
+	mux.HandleFunc("GET /api/v3/gateway/attachments/{id}", h.handleGetGatewayAttachment)
 
 	// Encrypted Secrets (AEAD AES-256-GCM)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/secrets", h.handleUIEntrustSecret)

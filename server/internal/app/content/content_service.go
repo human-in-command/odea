@@ -53,6 +53,7 @@ type Stores struct {
 	DeckReviews        contentports.DeckReviewRepository
 	DeckCorrections    contentports.DeckCorrectionRepository
 	RoundAnswers       contentports.RoundAnswerRepository
+	DeckFavorites      contentports.DeckFavoriteRepository
 	DeckThreadPolicies contentports.DeckThreadPolicyRepository
 	DeckThreadLinks    contentports.DeckThreadLinkRepository
 	DeckThreadWrites   contentports.DeckThreadWriteRepository
