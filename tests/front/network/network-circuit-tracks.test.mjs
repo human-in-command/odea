@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.ts';
-import { chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, ringAcrossProfile, ringPerpProfile, trackHeat, trackOpacity, CIRCUIT_HUMAN, CIRCUIT_ROUTING, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.ts';
+import { chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, heatTier, HEAT_TIERS, ringAcrossProfile, ringPerpProfile, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackOpacity, CIRCUIT_HUMAN, CIRCUIT_ROUTING, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.ts';
 import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.ts';
 import { planCity } from '../../../web/js/network/network-city-plan-pure.ts';
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
@@ -262,4 +262,53 @@ test('circuitRibbonOf invalidates cached trunk keys when trunks grows', () => {
   trunks.push({ a: { x: -20, z: 0 }, b: { x: -20, z: 40 }, width: 6 });
   const second = circuitRibbonOf(branch, 4, 1.3, trunks);
   assert.notDeepEqual(second, first);
+});
+
+test('three heat tiers are a closed list, and a thread with no recent message is cold', () => {
+  assert.deepEqual(HEAT_TIERS, ['cold', 'warm', 'hot']);
+  assert.deepEqual([0, 1, 3, 8, 30].map((m) => heatTier(trackHeat(m))), ['cold', 'cold', 'warm', 'warm', 'hot']);
+});
+
+test('track and pad opacity: warm keeps the solid rest of today, cold fades, hot is full', () => {
+  assert.deepEqual(HEAT_TIERS.map((t) => tierTrackOpacity(t, false)), [0.4, 0.86, 1]);
+  assert.deepEqual(HEAT_TIERS.map((t) => tierTrackOpacity(t, true)), [0.55, 0.98, 1]);
+  assert.deepEqual(HEAT_TIERS.map((t) => tierPadOpacity(t)), [0.45, 1, 1]);
+});
+
+test('track width grows from cold to hot, warm is the baseline, and hot stays under the diagonal step', () => {
+  for (const who of [2, 3, 5, 20, 100]) {
+    const [cold, warm, hot] = HEAT_TIERS.map((t) => circuitTrackWidth(who, t));
+    assert.equal(warm, circuitTrackWidth(who), `warm is the default for ${who}`);
+    assert.ok(cold < warm && warm < hot, `${who}: ${cold} < ${warm} < ${hot}`);
+    assert.ok(hot < 11 / Math.SQRT2, `${who}: hot ${hot} under the diagonal step`);
+  }
+});
+
+test('finish: warm is the current metal, cold is matte and unlit, hot is brighter with more glow', () => {
+  const base = { roughness: 0.14, metalness: 0.92, envMapIntensity: 1.75, glow: 0.09 };
+  const [cold, warm, hot] = HEAT_TIERS.map((t) => tierFinish(t, base));
+  assert.deepEqual(warm, base);
+  assert.ok(cold.roughness > warm.roughness && warm.roughness > hot.roughness);
+  assert.ok(cold.metalness < warm.metalness && hot.metalness >= warm.metalness);
+  assert.ok(cold.envMapIntensity < warm.envMapIntensity && warm.envMapIntensity < hot.envMapIntensity);
+  assert.equal(cold.glow, 0);
+  assert.ok(warm.glow < hot.glow);
+  assert.ok(hot.roughness <= 1 && cold.roughness <= 1);
+});
+
+test('the gradation runs the same way for gold, silver and project tracks, in light and dark themes', () => {
+  const bases = [
+    { roughness: 0.14, metalness: 0.92, envMapIntensity: 1.45, glow: 0.08 },
+    { roughness: 0.15, metalness: 0.88, envMapIntensity: 1.45, glow: 0.08 },
+    { roughness: 0.14, metalness: 0.92, envMapIntensity: 1.75, glow: 0.09 },
+    { roughness: 0.28, metalness: 0.84, envMapIntensity: 1.0, glow: 0.10 },
+    { roughness: 0.28, metalness: 0.84, envMapIntensity: 1.35, glow: 0.16 },
+  ];
+  for (const base of bases) {
+    const [cold, warm, hot] = HEAT_TIERS.map((t) => tierFinish(t, base));
+    assert.ok(cold.roughness > warm.roughness && warm.roughness > hot.roughness, JSON.stringify(base));
+    assert.ok(cold.metalness < warm.metalness && warm.metalness <= hot.metalness, JSON.stringify(base));
+    assert.ok(cold.envMapIntensity < warm.envMapIntensity && warm.envMapIntensity < hot.envMapIntensity, JSON.stringify(base));
+    assert.ok(cold.glow < warm.glow && warm.glow < hot.glow, JSON.stringify(base));
+  }
 });
