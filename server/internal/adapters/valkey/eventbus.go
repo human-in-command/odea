@@ -97,7 +97,6 @@ func NewEventBus(client vk.Client, opts ...EventBusOption) *EventBus {
 	return b
 }
 
-// Publish broadcasts event on channel using Valkey PUBLISH.
 func (b *EventBus) Publish(ctx context.Context, channel string, event ports.Event) error {
 	if b == nil || b.client == nil {
 		return fmt.Errorf("valkey eventbus: nil client")
@@ -218,7 +217,6 @@ func (b *EventBus) Close() error {
 	return nil
 }
 
-// sync waits until the dedicated connection listens to every subscribed channel.
 func (b *EventBus) sync(ctx context.Context) error {
 	done := make(chan error, 1)
 	select {
@@ -239,8 +237,6 @@ func (b *EventBus) sync(ctx context.Context) error {
 	}
 }
 
-// channelDiff compares the channels the connection listens to with the
-// subscribed ones.
 func (b *EventBus) channelDiff(listening map[string]struct{}) (missing, extra []string) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
@@ -326,7 +322,6 @@ func (b *EventBus) runLoop() {
 			},
 		})
 
-		// Subscribe the channels already waiting before serving.
 		listening := make(map[string]struct{})
 		if err := b.syncChannels(dc, listening, subAckCh, errCh); err != nil {
 			dc.SetPubSubHooks(vk.PubSubHooks{})
