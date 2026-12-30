@@ -359,6 +359,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		ProjectMarks:       repos.worker,
 		ThreadZDR:          repos.worker,
 		AutoAnswers:        repos.worker,
+		RequestFollowups:   repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
 	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)

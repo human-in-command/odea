@@ -29,6 +29,7 @@ const (
 	lockKeyWarmHibernate    int64 = 0x61676f726100000b
 	lockKeyAutoAnswers      int64 = 0x61676f726100000c
 	lockKeyAutoHandoffQueue int64 = 0x61676f726100000d
+	lockKeyRequestFollowup  int64 = 0x61676f726100000e
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
 
@@ -214,6 +215,7 @@ type Stores struct {
 	ProjectMarks       ports.ProjectMarksRepository
 	ThreadZDR          ports.ThreadZDRNoticeRepository
 	AutoAnswers        workerports.AutoAnswerRepository
+	RequestFollowups   workerports.RequestFollowupRepository
 }
 
 // Service executes all periodic background tasks in odea-server:
@@ -363,6 +365,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "deck_reading", interval: s.cfg.FastInterval, fn: s.RunDeckReadingTick},
 		{name: "end_without_thread", interval: s.cfg.FastInterval, fn: s.RunEndWithoutThreadTick},
 		{name: "silent_launch", interval: s.cfg.FastInterval, fn: s.RunSilentLaunchTick},
+		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},
