@@ -26,6 +26,9 @@ func (s *EnrollmentService) ApproveEnrollmentWithOptions(ctx context.Context, ac
 			"Authenticate as a platform operator and retry.",
 		)
 	}
+	if refusal := actor.AccountKind.AreaRefusal(domain.AccountAreaWork); refusal != nil {
+		return domain.Enrollment{}, refusal
+	}
 	code := domain.NormalizeUserCode(rawCode)
 	if len(code) != 6 {
 		return domain.Enrollment{}, domain.InvalidInput(

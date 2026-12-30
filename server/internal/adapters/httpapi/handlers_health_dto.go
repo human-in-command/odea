@@ -145,7 +145,7 @@ func (rt *Router) serveMuxWithJSONErrors(w http.ResponseWriter, r *http.Request)
 	h, pattern := rt.mux.Handler(r)
 	if pattern != "" {
 		httpx.RecordRoutePattern(w, pattern)
-		rt.mux.ServeHTTP(w, r)
+		rt.serveOpenRoute(w, r, pattern)
 		return
 	}
 	probe := &probeResponseWriter{header: make(http.Header), status: http.StatusNotFound}

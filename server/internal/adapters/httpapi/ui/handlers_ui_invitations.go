@@ -120,6 +120,10 @@ func (h *Handler) handleUIAcceptInvitation(w http.ResponseWriter, r *http.Reques
 				actor = resolved
 			}
 		}
+		if refusal := actor.AccountKind.AreaRefusal(domain.AccountAreaWork); refusal != nil {
+			httpx.WriteError(w, r, h.deps.Logger, refusal)
+			return
+		}
 		if actor.IsAuthenticated() && actor.Kind == domain.ActorOperator && actor.UserID > 0 {
 			currentUserID = actor.UserID
 		}

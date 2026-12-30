@@ -295,7 +295,7 @@ func (s *Service) resolveHumanAgentTarget(ctx context.Context, actor domain.Acto
 	if uErr != nil && !errors.Is(uErr, domain.ErrNotFound) {
 		return resolvedTarget{}, false, uErr
 	}
-	if uErr != nil || user.State != "active" {
+	if uErr != nil || user.State != "active" || !user.Kind.KnownToOthers() {
 		return resolvedTarget{}, false, nil
 	}
 	allowed := user.ID == actor.UserID

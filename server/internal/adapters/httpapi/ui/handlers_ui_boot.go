@@ -11,11 +11,12 @@ import (
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
 type SessionUser struct {
-	DisplayName   string `json:"display_name"`
-	Email         string `json:"email"`
-	Login         string `json:"login"`
-	PlatformAdmin bool   `json:"platform_admin"`
-	ShortCode     bool   `json:"short_code"`
+	DisplayName   string             `json:"display_name"`
+	Email         string             `json:"email"`
+	Kind          domain.AccountKind `json:"kind"`
+	Login         string             `json:"login"`
+	PlatformAdmin bool               `json:"platform_admin"`
+	ShortCode     bool               `json:"short_code"`
 }
 
 // Fields follow the sorted JSON names, the order the former map encoder used.
@@ -71,6 +72,7 @@ func (h *Handler) handleUISession(w http.ResponseWriter, r *http.Request) {
 			Login:         st.User.Login,
 			DisplayName:   st.User.DisplayName,
 			Email:         st.User.Email,
+			Kind:          st.User.Kind,
 			PlatformAdmin: st.User.PlatformAdmin,
 			ShortCode:     st.ShortCode,
 		}

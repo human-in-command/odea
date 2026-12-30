@@ -140,6 +140,7 @@ Source: `shared/apiv3/refusals.go`.
 | `unknown_invitation` | `CodeUnknownInvitation` |
 | `invitation_without_address` | `CodeInvitationWithoutAddress` |
 | `account_disabled` | `CodeAccountDisabled` |
+| `administration_account` | `CodeAdministrationAccount` |
 | `unknown_account` | `CodeUnknownAccount` |
 | `invalid_account` | `CodeInvalidAccount` |
 

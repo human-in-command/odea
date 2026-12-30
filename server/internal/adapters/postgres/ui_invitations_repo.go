@@ -249,7 +249,7 @@ func (r *UIRepo) lockInvitationForUpdate(ctx context.Context, codeHash string) (
 }
 
 func (r *UIRepo) loadExistingUserIdentities(ctx context.Context) ([]uiports.ExistingUserIdentity, error) {
-	rows, err := r.q(ctx).Query(ctx, `SELECT login, display_name, email FROM users`)
+	rows, err := r.q(ctx).Query(ctx, `SELECT login, display_name, COALESCE(email, '') FROM users`)
 	if err != nil {
 		return nil, fmt.Errorf("load existing users: %w", err)
 	}

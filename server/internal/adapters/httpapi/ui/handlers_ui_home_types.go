@@ -27,6 +27,7 @@ type meUser struct {
 	DisplayName   string                 `json:"display_name"`
 	Email         string                 `json:"email"`
 	PlatformAdmin bool                   `json:"platform_admin"`
+	Kind          domain.AccountKind     `json:"kind"`
 	State         domain.OrgAccountState `json:"state"`
 	CreatedAt     string                 `json:"created_at"`
 }

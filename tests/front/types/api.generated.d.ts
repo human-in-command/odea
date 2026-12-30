@@ -5227,6 +5227,7 @@ export interface AuthAdminConsoleUserJSON {
   login: string;
   display_name: string;
   platform_admin: boolean;
+  kind: DomainAccountKind;
   state: DomainOrgAccountState;
   machine_count: number;
   session_count: number;
@@ -6097,6 +6098,9 @@ export interface DomainAccessChangedEvent {
 
 /** Go: odea/server/internal/domain.AccountCreditState */
 export type DomainAccountCreditState = 'ok' | 'preventive' | 'wall';
+
+/** Go: odea/server/internal/domain.AccountKind */
+export type DomainAccountKind = 'administration' | 'person';
 
 /** Go: odea/server/internal/domain.AccountQuotaDelta */
 export interface DomainAccountQuotaDelta {
@@ -10348,6 +10352,7 @@ export interface UiMeUser {
   display_name: string;
   email: string;
   platform_admin: boolean;
+  kind: DomainAccountKind;
   state: DomainOrgAccountState;
   created_at: string;
 }
@@ -11330,6 +11335,7 @@ export interface UiSessionResponse {
 export interface UiSessionUser {
   display_name: string;
   email: string;
+  kind: DomainAccountKind;
   login: string;
   platform_admin: boolean;
   short_code: boolean;
