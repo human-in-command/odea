@@ -16,6 +16,15 @@ Odea drives the agent harnesses you already use, with the accounts you already h
 - **Pi**: the connector reads only the provider keys of `~/.pi/agent/auth.json` (and `models.json` `providers`) to know which providers have credentials; no token or key value is ever read.
 - **Grok Build**: the connector only stats `$GROK_HOME/auth.json` (presence, size, and modification time) to invalidate its model catalog cache; the file's contents are never read.
 
+## Addresses read to know whether a tool is up to date
+
+For the two tools whose update Odea supports, the connector reads the published version at most once a day, only for a tool that is installed, confirmed and not excluded. The request carries no login and no data about you.
+
+- **Claude Code**: `https://registry.npmjs.org/@anthropic-ai/claude-code/<channel>` for an npm installation, `https://downloads.claude.ai/claude-code-releases/<channel>` for the official installer. `<channel>` is `latest`, or `stable` when `autoUpdatesChannel` says so in the tool's `settings.json`.
+- **OpenCode**: `https://registry.npmjs.org/opencode-ai/latest`, and `https://registry.npmjs.org/@opencode/cli/latest` to learn that OpenCode 2 is published under that other package. Odea only links to it and never switches packages.
+
+An update of an npm installation runs `npm install` with the registry configured for npm on the machine.
+
 ## Provider terms
 
 The links below point to each provider's own terms pages. Odea cannot certify compliance: terms change, and what is acceptable depends on your plan and your jurisdiction. When in doubt, ask the provider or your legal contact.

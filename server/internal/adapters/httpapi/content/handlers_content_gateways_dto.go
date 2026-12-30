@@ -76,6 +76,38 @@ type gatewayListResponse = apiv3.GatewayListResponse
 
 type gatewayProposalResponse = apiv3.GatewayProposalResponse
 
+type managedGatewayResponse struct {
+	ID            int64                    `json:"id"`
+	Name          string                   `json:"name"`
+	ThreadID      int64                    `json:"thread_id"`
+	ThreadSubject string                   `json:"thread_subject"`
+	Permissions   domain.GatewayPermission `json:"permissions"`
+	State         domain.GatewayState      `json:"state"`
+	ExpiresOn     string                   `json:"expires_on"`
+	SeenOn        *string                  `json:"seen_on"`
+}
+
+type managedGatewayListResponse struct {
+	Gateways []managedGatewayResponse `json:"gateways"`
+}
+
+func managedGatewaysToJSON(gateways []domain.ManagedGateway, now time.Time) managedGatewayListResponse {
+	items := make([]managedGatewayResponse, 0, len(gateways))
+	for _, gw := range gateways {
+		items = append(items, managedGatewayResponse{
+			ID:            gw.ID,
+			Name:          gw.Name,
+			ThreadID:      gw.ThreadID,
+			ThreadSubject: gw.ThreadSubject,
+			Permissions:   domain.GatewayPermission(gw.NormalizedPermissions()),
+			State:         gw.State(now),
+			ExpiresOn:     gw.ExpiresAt.UTC().Format(time.RFC3339Nano),
+			SeenOn:        httpx.TimeTextOrNil(gw.LastSeenAt),
+		})
+	}
+	return managedGatewayListResponse{Gateways: items}
+}
+
 // approveGatewayProposalResponse is returned when approving a gateway proposal.
 // Both fields are always present.
 type approveGatewayProposalResponse struct {

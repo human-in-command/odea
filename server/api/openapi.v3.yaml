@@ -8855,6 +8855,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/account:
+    patch:
+      operationId: patch_ui_account
+      summary: Change your own display name or e-mail address (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountProfileBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUiAccountProfileResponseJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/account/code:
     post:
       operationId: post_ui_account_code
@@ -9107,6 +9134,28 @@ paths:
       responses:
         '200':
           description: Successful response
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/gateways:
+    get:
+      operationId: get_ui_gateways
+      summary: 'List the guest accesses of the threads the reader may manage (UI)'
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentManagedGatewayListResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22819,6 +22868,29 @@ components:
       required:
         - reason
       title: SessionTerminationRequestBody
+    AccountProfileBody:
+      properties:
+        display_name:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Display Name
+        email:
+          anyOf:
+            - type: string
+              maxLength: 254
+            - type: 'null'
+          title: Email
+        current_code:
+          anyOf:
+            - type: string
+              maxLength: 160
+            - type: 'null'
+          title: Current Code
+      additionalProperties: false
+      type: object
+      title: AccountProfileBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -37967,6 +38039,19 @@ components:
           type: boolean
         ui_telemetry_24h:
           type: integer
+    AuthUiAccountProfileResponseJSON:
+      type: object
+      required:
+        - display_name
+        - email
+        - login
+      properties:
+        display_name:
+          type: string
+        email:
+          type: string
+        login:
+          type: string
     AuthUiCodeChangeResponseJSON:
       type: object
       required:
@@ -39165,6 +39250,57 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/ContentHumanSecretListItem'
+    ContentManagedGatewayListResponse:
+      type: object
+      required:
+        - gateways
+      properties:
+        gateways:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentManagedGatewayResponse'
+    ContentManagedGatewayResponse:
+      type: object
+      required:
+        - expires_on
+        - id
+        - name
+        - permissions
+        - seen_on
+        - state
+        - thread_id
+        - thread_subject
+      properties:
+        expires_on:
+          type: string
+        id:
+          type: integer
+        name:
+          type: string
+        permissions:
+          type: string
+          enum:
+            - read_ask
+            - read_only
+            - read_write
+            - write_only
+        seen_on:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - active
+            - expired
+            - revoked
+            - to_activate
+        thread_id:
+          type: integer
+        thread_subject:
+          type: string
     ContentProposalAcceptResponse:
       description: 'proposalAcceptResponse answers an acceptance: the block as it now stands.'
       type: object
@@ -40323,6 +40459,10 @@ components:
           enum:
             - pin
             - unpin
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainFeedbackRecipient'
         remarks:
           type: integer
         round:
@@ -40424,6 +40564,15 @@ components:
           type: string
         label:
           type: string
+    DomainFeedbackRecipient:
+      type: object
+      required:
+        - agent_id
+      properties:
+        agent_id:
+          type: integer
+        session_id:
+          type: integer
     DomainGatewayEventDetail:
       type: object
       required:

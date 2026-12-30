@@ -85,7 +85,8 @@ func (h *Handler) filingHooks() FilingHooks {
 		PublishMessage: func(ctx context.Context, threadID, messageID int64) {
 			h.PublishThreadMessageWakeup(ctx, threadID, messageID, domain.MessageKindSystem)
 		},
-		WakeHibernated: h.WakeHibernatedThread,
+		WakeHibernated:     h.WakeHibernatedThread,
+		WakeHibernatedLine: h.WakeHibernatedLine,
 	}
 }
 

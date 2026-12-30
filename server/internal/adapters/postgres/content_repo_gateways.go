@@ -63,6 +63,42 @@ func (r *ContentRepo) ListGateways(ctx context.Context, threadID int64) ([]domai
 	return out, rows.Err()
 }
 
+func (r *ContentRepo) ListManagedGateways(ctx context.Context, userID int64) ([]domain.ManagedGateway, error) {
+	querier := QuerierFromContext(ctx, r.pool)
+	rows, err := querier.Query(ctx, `
+		SELECT
+			g.id, g.thread_id, g.name, g.permissions, g.expires_at,
+			g.activated_at, g.last_seen_at, g.revoked_at,
+			t.subject, t.content_key_id
+		FROM gateways g
+		JOIN threads t ON t.id = g.thread_id
+		WHERE `+userThreadMemberSQL, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list managed gateways of user %d: %w", userID, err)
+	}
+	defer rows.Close()
+
+	var out []domain.ManagedGateway
+	for rows.Next() {
+		var (
+			gateway domain.ManagedGateway
+			keyID   *string
+		)
+		if err := rows.Scan(
+			&gateway.ID, &gateway.ThreadID, &gateway.Name, &gateway.Permissions, &gateway.ExpiresAt,
+			&gateway.ActivatedAt, &gateway.LastSeenAt, &gateway.RevokedAt,
+			&gateway.ThreadSubject, &keyID,
+		); err != nil {
+			return nil, fmt.Errorf("scan managed gateway: %w", err)
+		}
+		if gateway.ThreadSubject, err = r.crypto.readThreadText(gateway.ThreadID, "subject", keyID, gateway.ThreadSubject); err != nil {
+			return nil, fmt.Errorf("open thread %d subject: %w", gateway.ThreadID, err)
+		}
+		out = append(out, gateway)
+	}
+	return out, rows.Err()
+}
+
 func (r *ContentRepo) GetGatewayByCodeHash(ctx context.Context, codeHash string) (domain.GatewayRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	row := q.QueryRow(ctx, `

@@ -68,7 +68,8 @@ func (h *Handler) archiveDeck(writer http.ResponseWriter, request *http.Request,
 		PublishMessage: func(ctx context.Context, tid, mid int64) {
 			h.deps.PublishThreadMessageWakeup(ctx, tid, mid, domain.MessageKindSystem)
 		},
-		WakeHibernated: h.deps.WakeHibernatedThread,
+		WakeHibernated:     h.deps.WakeHibernatedThread,
+		WakeHibernatedLine: h.deps.WakeHibernatedLine,
 	})
 	if err != nil {
 		httpx.WriteError(writer, request, h.deps.Logger, err)

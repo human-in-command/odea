@@ -202,6 +202,8 @@ Source: `shared/apiv3/refusals.go`.
 | `recipient_not_participant` | `CodeRecipientNotParticipant` |
 | `recipient_without_access` | `CodeRecipientWithoutAccess` |
 | `self_target` | `CodeSelfTarget` |
+| `secret_share_refused` | `CodeSecretShareRefused` |
+| `secret_share_needs_approval` | `CodeSecretShareNeedsApproval` |
 
 ## Sessions, machines, handoffs, wakeups, and repositories
 
@@ -346,7 +348,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `account_credential_unavailable` | `CodeAccountCredentialUnavailable` |
 
-## (such as an API-key subscription) and therefore requires tool_account_id (#2324)
+## (such as an API-key subscription in Manual mode) and therefore requires tool_account_id (#2324)
 
 | Wire code | Go constant |
 |---|---|

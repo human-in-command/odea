@@ -17,6 +17,7 @@ type fakeUpdater struct {
 	calls int
 	read  func() (string, error)
 	cond  string
+	next  *contract.NewerMajor
 }
 
 func (*fakeUpdater) Name() string      { return "fake" }
@@ -30,12 +31,13 @@ func (*fakeUpdater) LocalSession(contract.SessionRef) (*contract.LocalSession, *
 }
 func (*fakeUpdater) Version(*contract.LocalSession) string { return "" }
 
-func (u *fakeUpdater) AvailableVersion(*contract.Installation) (string, error) {
+func (u *fakeUpdater) AvailableVersion(*contract.Installation) (contract.Release, error) {
 	u.mu.Lock()
 	u.calls++
 	read := u.read
 	u.mu.Unlock()
-	return read()
+	version, err := read()
+	return contract.Release{Version: version, NewerMajor: u.next}, err
 }
 
 func (u *fakeUpdater) AvailableVersionCondition(*contract.Installation) string { return u.cond }
@@ -346,12 +348,46 @@ func TestValidAvailableVersion(t *testing.T) {
 	}
 }
 
+func TestNewerMajorDeclared(t *testing.T) {
+	cases := []struct {
+		name     string
+		next     contract.NewerMajor
+		declared bool
+	}{
+		{"other package", contract.NewerMajor{Version: "v2.0.0", Package: "other", URL: "https://example.org"}, true},
+		{"unreadable version", contract.NewerMajor{Version: "soon", Package: "other", URL: "https://example.org"}, false},
+		{"not https", contract.NewerMajor{Version: "2.0.0", Package: "other", URL: "javascript:1"}, false},
+		{"no package", contract.NewerMajor{Version: "2.0.0", URL: "https://example.org"}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tool := &fakeUpdater{read: answer("1.0.0", nil), next: &tc.next}
+			conn := newAvailableConnector(tool, &clockFake{at: testStart})
+			conn.checkAvailableVersion("fake", false, false)
+			entry := declaredEntry(conn)
+			if !tc.declared {
+				if entry.AvailableVersion != nil || entry.NewerMajor != nil {
+					t.Fatalf("unknown expected, got %s", describeAvailable(entry))
+				}
+				return
+			}
+			raw, err := json.Marshal(entry)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(raw), `"newer_major":{"version":"2.0.0","package":"other","url":"https://example.org"}`) {
+				t.Fatalf("newer_major expected: %s", raw)
+			}
+		})
+	}
+}
+
 func awaitReading(t *testing.T, conn *Connector, want string) {
 	t.Helper()
 	if done := conn.availableVersions.pending("fake"); done != nil {
 		<-done
 	}
-	if v, _ := conn.availableVersions.declared("fake"); v != want {
-		t.Fatalf("version %q read, %q expected", v, want)
+	if r, _ := conn.availableVersions.declared("fake"); r.Version != want {
+		t.Fatalf("version %q read, %q expected", r.Version, want)
 	}
 }

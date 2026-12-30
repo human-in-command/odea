@@ -100,3 +100,37 @@ func TestValidatePersonalCode(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateDisplayName(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name, raw, want string
+		ok              bool
+	}{
+		{"plain", "Carol Dana", "Carol Dana", true},
+		{"outer spaces are trimmed", "  Carol  ", "Carol", true},
+		{"one character", "E", "E", true},
+		{"longest", strings.Repeat("a", 100), strings.Repeat("a", 100), true},
+		{"longest accented", strings.Repeat("é", 100), strings.Repeat("é", 100), true},
+		{"too long", strings.Repeat("a", 101), "", false},
+		{"too long accented", strings.Repeat("é", 101), "", false},
+		{"empty", "", "", false},
+		{"blank", "   ", "", false},
+	} {
+		got, refusal := ValidateDisplayName(tc.raw)
+		if (refusal == nil) != tc.ok {
+			t.Errorf("%s: ValidateDisplayName refusal = %v", tc.name, refusal)
+			continue
+		}
+		if refusal != nil {
+			if refusal.Code != apiv3.CodeInvalidField {
+				t.Errorf("%s: code = %q", tc.name, refusal.Code)
+			}
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}

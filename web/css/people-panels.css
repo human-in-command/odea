@@ -416,3 +416,54 @@
     padding: 0 14px 12px;
   }
 }
+
+#view-personnes .pp-guests-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+#view-personnes .pp-guests {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+#view-personnes .pp-guest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+#view-personnes .pp-guest-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#view-personnes .pp-guest-head,
+#view-personnes .pp-guest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+#view-personnes .pp-guest-thread {
+  padding: 0;
+  text-align: left;
+}
+
+#view-personnes .pp-guest-expired strong,
+#view-personnes .pp-guest-revoked strong {
+  color: var(--muted);
+}
+
+#view-personnes .pp-guest-revoke {
+  color: var(--bad);
+}

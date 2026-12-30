@@ -532,3 +532,7 @@ func (r *MessagingRepo) CreateBreadcrumb(ctx context.Context, b domain.Breadcrum
 	out.Line = b.Line
 	return out, nil
 }
+
+func (r *MessagingRepo) DoneSessionChain(ctx context.Context, sessionID int64) ([]domain.SessionChainLink, error) {
+	return doneSessionChain(ctx, QuerierFromContext(ctx, r.pool), sessionID)
+}

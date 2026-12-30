@@ -13,6 +13,7 @@ type Users interface {
 	GetUserByID(ctx context.Context, id int64) (domain.User, error)
 	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
 	GetSoleActiveUser(ctx context.Context) (domain.User, error)
+	UpdateUserProfile(ctx context.Context, userID int64, displayName, email *string) (domain.User, error)
 }
 
 // UserProvisioning creates the initial user account, organization, membership, and team during setup.

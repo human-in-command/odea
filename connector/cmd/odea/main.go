@@ -470,19 +470,22 @@ func textFileFlag(cmd *grammar.Command) string {
 // TMPDIR); a command's paths are those of its current folder, made absolute
 // before sending.
 func commandPaths(command string, args grammar.Args, current string) {
-	key := map[string]string{
-		"attachment": "to",
-		"file":       "to",
-		"attach":     "path",
-		"block":      "file",
-		"write":      "file",
-		"doc":        "file",
-		"deck":       "file",
-		"travail":    "file",
+	keys := map[string][]string{
+		"attachment": {"to"},
+		"file":       {"to"},
+		"attach":     {"path"},
+		"block":      {"file"},
+		"write":      {"file"},
+		"doc":        {"file", "list"},
+		"deck":       {"file"},
+		"travail":    {"file"},
 	}[command]
-	if key == "" {
-		return
+	for _, key := range keys {
+		resolvePathArg(args, key, current)
 	}
+}
+
+func resolvePathArg(args grammar.Args, key, current string) {
 	if items := args.List(key); items != nil {
 		out := make([]grammar.ArgValue, len(items))
 		for i, item := range items {

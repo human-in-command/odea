@@ -91,7 +91,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
-| `odea doc` | `<target> [<args>…] [+ text]` | `--file <path>`, `--caption <text>`, `--section <title>`, `--title <title>`, `--choices <A\|B*\|C>`, `--recommend <n>`, `--question <text>`, `--each`, `--beside`, `--below`, `--for <human\|agents>`, `--ready`, `--force`, `--withdraw`, `--readonly`, `--confirm` | read, create, edit and deliver documents, panel by panel: text, image or file, each with its own choices for the human, or none | — |
+| `odea doc` | `<target> [<args>…] [+ text]` | `--file <path>`, `--caption <text>`, `--section <title>`, `--title <title>`, `--choices <A\|B*\|C>`, `--recommend <n>`, `--question <text>`, `--each`, `--beside`, `--below`, `--list <file>`, `--for <human\|agents>`, `--ready`, `--force`, `--withdraw`, `--readonly`, `--confirm` | read, create, edit and deliver documents, panel by panel: text, image or file, each with its own choices for the human, or none | — |
 | `odea file` | `<target> [<args>…]` | `--to <path>`, `--force` | download, archive or restore a thread file | `fichier` |
 | `odea documents` | `<thread>` | `--no-archived`, `--notes`, `--for-human` | the documents of a thread | — |
 | `odea document` | `<thread> <d>` | — | read a document | — |
@@ -138,7 +138,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 |---|---|---|---|---|
 | `odea machines` | — | `--models` | the machines, their tools and their sessions | `postes` |
 | `odea spawn` | `[<thread>] [+ brief]` | `--new-thread <subject>`, `--goal <sentence>`, `--machine <machine>`, `--tool <tool>`, `--level <tier>`, `--account <id>`, `--approved-by <message>`, `--because <reason>`, `--repo, --project <project>`, `--folder <path>`, `--role <role>`, `--model <id>`, `--effort <level>`, `--isolation <worktree\|none>`, `--cache-ttl <5m\|1h>`, `--confirm`, `--confirm-exhausted`, `--confirm-running`, `--file <path>`, `--doc <id>`, `--readonly`, `--output-schema <json\|@file>` | open another session on a machine (use handoff to change your own session's level, model, or tool) | `lancer` |
-| `odea terminate` | `[<session>]` | `--action <n>` | terminate a spawned session | `terminer` |
+| `odea terminate` | `[<session>]` | `--action <n>`, `--ask-human <reason>` | terminate a spawned session | `terminer` |
 | `odea deliver` | `[+ json]` | `--json <payload>`, `--blocked <reason>`, `--thread <id>`, `--summary <line>`, `--file <path>` | deliver structured JSON output or report an explicit blockage for an ephemeral task worker | `livrer` |
 | `odea handoff` | `<session>` | `--reason <text>`, `--tool <tool>`, `--model <id>`, `--effort <level>`, `--cache-ttl <5m\|1h\|default>`, `--level <tier>`, `--approved-by <message>`, `--confirm`, `--confirm-exhausted` | change a session's level, model, or tool (or hand it over): it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it | `relais` |
 | `odea accept-tool` | `<tool>` | `--machine <machine>` | accept a free tool detected on a machine, under the owner's delegation | — |

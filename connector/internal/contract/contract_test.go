@@ -154,7 +154,7 @@ type updatesTool struct {
 	condition string
 }
 
-func (updatesTool) AvailableVersion(*Installation) (string, error)   { return "", nil }
+func (updatesTool) AvailableVersion(*Installation) (Release, error)  { return Release{}, nil }
 func (u updatesTool) AvailableVersionCondition(*Installation) string { return u.condition }
 func (updatesTool) Update(*Installation) (string, error)             { return "", nil }
 func (u updatesTool) UpdateCondition(*Installation) string           { return u.condition }
