@@ -82,8 +82,8 @@ cas('refusals name what is being written', () => {
   const e = { status: 409, body: { error: 'document_archived' } };
   assert.equal(D.archivedDocumentMessage(e), 'Ce document est archivé. Restaure-le pour y écrire.');
   assert.equal(D.archivedDocumentMessage(e, D.WORDS.document), 'Ce document est archivé. Restaure-le pour y écrire.');
-  assert.equal(T.proposalRefusal(e, D.WORDS.document), 'Ce document est archivé : restaure-le pour l’écrire.');
-  assert.equal(T.proposalRefusal({ status: 409, body: { error: 'thread_closed' } }), 'Le fil est fermé : le document ne s’écrit plus.');
+  assert.equal(T.correctionRefusal(e, D.WORDS.document), 'Ce document est archivé : restaure-le pour l’écrire.');
+  assert.equal(T.correctionRefusal({ status: 409, body: { error: 'thread_closed' } }), 'Le fil est fermé : le document ne s’écrit plus.');
   assert.equal(T.filingRefusal({ status: 409, body: { error: 'document_archived' } }),
     'Ce document est archivé : restaure-le pour le ranger.');
   assert.match(T.depositRefusal(e, 'photo.png'), /ce document est archivé/);

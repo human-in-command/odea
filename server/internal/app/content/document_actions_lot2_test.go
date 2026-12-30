@@ -506,7 +506,6 @@ type blockWakeStubRepo struct {
 	contentports.ThreadAgentRepository
 	contentports.BlockCoreRepository
 	contentports.BlockFeedbackRepository
-	contentports.BlockCorrectionRepository
 	contentports.BlockPanelRepository
 	contentports.DeckReadRepository
 	contentports.DeckThreadPolicyRepository
@@ -576,27 +575,6 @@ func (r *blockWakeStubRepo) CreateBlockProposal(_ context.Context, prop domain.B
 	return prop, nil
 }
 
-func (r *blockWakeStubRepo) LockCorrectionBlockDeck(context.Context, int64, int64) (contentports.LockedBlockDeck, error) {
-	return contentports.LockedBlockDeck{DeckID: r.deck.ID, OriginID: 10, IsOrigin: true, AccessMode: domain.DeckAccessModeEdit, OwnerAgent: 42}, nil
-}
-
-func (r *blockWakeStubRepo) LoadBlockCorrectionState(context.Context, int64) (contentports.BlockCorrectionState, error) {
-	content := "before"
-	return contentports.BlockCorrectionState{Type: "text", Content: &content, Version: 1, Position: 1}, nil
-}
-
-func (r *blockWakeStubRepo) InsertAcceptedCorrectionProposal(context.Context, contentports.BlockCorrectionProposal) (int64, error) {
-	return 501, r.writeErr
-}
-
-func (r *blockWakeStubRepo) ApplyBlockCorrection(context.Context, contentports.BlockCorrectionWrite) error {
-	return nil
-}
-
-func (r *blockWakeStubRepo) InsertCorrectionBlockVersion(context.Context, contentports.BlockCorrectionVersion) error {
-	return nil
-}
-
 func (r *blockWakeStubRepo) LockBlockPanel(context.Context, int64) (contentports.BlockPanel, error) {
 	return contentports.BlockPanel{}, domain.ErrNotFound
 }
@@ -623,12 +601,11 @@ func TestBlockMutationsWakeAuthorOnlyWhenAllowed(t *testing.T) {
 		}
 		warn := &warningsStubRepo{audience: audience}
 		svc := NewService(&commitTx{}, Stores{
-			Threads:          repo,
-			ThreadAgents:     repo,
-			Blocks:           repo,
-			BlockFeedback:    repo,
-			BlockCorrections: repo,
-			BlockPanels:      repo, PanelClaims: unclaimedPanels{},
+			Threads:       repo,
+			ThreadAgents:  repo,
+			Blocks:        repo,
+			BlockFeedback: repo,
+			BlockPanels:   repo, PanelClaims: unclaimedPanels{},
 			Decks:              repo,
 			DeckLifecycle:      reviewVersionStub{state: domain.DeckStateReady, round: 1},
 			DeckThreadPolicies: repo,
@@ -674,7 +651,7 @@ func TestBlockMutationsWakeAuthorOnlyWhenAllowed(t *testing.T) {
 		}
 	})
 
-	t.Run("proposal and correction wake author on success and skip on failure", func(t *testing.T) {
+	t.Run("proposal wakes author on success and skip on failure", func(t *testing.T) {
 		t.Parallel()
 		svcProp, warnProp := newSvc("agents", nil)
 		_, woken, err := svcProp.CreateBlockProposal(context.Background(), session, 10, 3, CreateBlockProposalInput{Operation: "edit", Content: &edited})
@@ -684,26 +661,6 @@ func TestBlockMutationsWakeAuthorOnlyWhenAllowed(t *testing.T) {
 		svcPropFail, warnPropFail := newSvc("agents", failure)
 		if _, woken, err := svcPropFail.CreateBlockProposal(context.Background(), session, 10, 3, CreateBlockProposalInput{Operation: "edit", Content: &edited}); !errors.Is(err, failure) || len(woken) != 0 || warnPropFail.breadcrumbLine != "" {
 			t.Fatalf("failed proposal: err=%v woken=%v line=%q", err, woken, warnPropFail.breadcrumbLine)
-		}
-		svcCorr, warnCorr := newSvc("agents", nil)
-		propID, woken, err := svcCorr.CorrectBlock(context.Background(), operator, CorrectBlockInput{ThreadID: 10, BlockID: 3, HumanAgentID: 10, Operation: "edit", Version: 1, Content: &edited})
-		if err != nil || propID != 501 || !slices.Equal(woken, []string{"agent-one"}) || warnCorr.breadcrumbLine == "" {
-			t.Fatalf("correction: propID=%d err=%v woken=%v line=%q", propID, err, woken, warnCorr.breadcrumbLine)
-		}
-		svcCorrFail, warnCorrFail := newSvc("agents", failure)
-		if _, woken, err := svcCorrFail.CorrectBlock(context.Background(), operator, CorrectBlockInput{ThreadID: 10, BlockID: 3, HumanAgentID: 10, Operation: "edit", Version: 1, Content: &edited}); !errors.Is(err, failure) || len(woken) != 0 || warnCorrFail.breadcrumbLine != "" {
-			t.Fatalf("failed correction: err=%v woken=%v line=%q", err, woken, warnCorrFail.breadcrumbLine)
-		}
-		svcSubmit, warnSubmit := newSvc("agents", nil)
-		_, submitID, woken, err := svcSubmit.SubmitBlockProposal(context.Background(), operator, SubmitBlockProposalInput{
-			ThreadID: 10, BlockID: 3, Operation: "edit", VersionBase: 1, Content: &edited, ApplyImmediately: true,
-			LoadThread: func(context.Context, domain.Actor, int64, bool) (domain.ThreadSummary, error) {
-				return domain.ThreadSummary{ID: 10}, nil
-			},
-			LookupActor: func(context.Context, domain.Actor) (int64, *int64, string, error) { return 10, nil, "operator", nil },
-		})
-		if err != nil || submitID != 501 || !slices.Equal(woken, []string{"agent-one"}) || warnSubmit.breadcrumbLine == "" {
-			t.Fatalf("submit immediate: id=%d err=%v woken=%v line=%q", submitID, err, woken, warnSubmit.breadcrumbLine)
 		}
 	})
 }

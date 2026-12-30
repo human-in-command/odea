@@ -42,7 +42,6 @@
     "js/decks/decks-blocks-pure.ts": 2,
     "js/decks/decks-choices-pure.ts": 1,
     "js/decks/decks-filing-pure.ts": 3,
-    "js/decks/decks-proposals-pure.ts": 1,
     "js/decks/decks-readonly-pure.ts": 1,
     "js/decks/decks-remark-send.ts": 3,
     "js/decks/decks-review-pure.ts": 0,

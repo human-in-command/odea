@@ -5605,6 +5605,7 @@ paths:
     get:
       operationId: get_threads_thread_id_blocks_block_id_proposals
       summary: "List block proposals"
+      deprecated: true
       tags:
         - agents
       security:
@@ -5638,6 +5639,7 @@ paths:
     post:
       operationId: post_threads_thread_id_blocks_block_id_proposals
       summary: Create or trigger threads/<thread_id>/blocks/<block_id>/proposals
+      deprecated: true
       tags:
         - agents
       security:
@@ -5675,9 +5677,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ContentBlockCorrectedResponse'
-                  - $ref: '#/components/schemas/ContentProposalCreateResponse'
+                $ref: '#/components/schemas/ContentProposalCreateResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -8072,6 +8072,7 @@ paths:
     get:
       operationId: get_threads_thread_id_proposals_proposal_id
       summary: Get threads/<thread_id>/proposals/<proposal_id>
+      deprecated: true
       tags:
         - agents
       security:
@@ -8109,6 +8110,7 @@ paths:
     post:
       operationId: post_threads_thread_id_proposals_proposal_id_accept
       summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/accept
+      deprecated: true
       tags:
         - agents
       security:
@@ -8153,6 +8155,7 @@ paths:
     post:
       operationId: post_threads_thread_id_proposals_proposal_id_reject
       summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/reject
+      deprecated: true
       tags:
         - agents
       security:
@@ -8197,6 +8200,7 @@ paths:
     post:
       operationId: post_threads_thread_id_proposals_proposal_id_withdraw
       summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/withdraw
+      deprecated: true
       tags:
         - agents
       security:
@@ -13998,57 +14002,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals:
-    post:
-      operationId: post_ui_threads_thread_id_blocks_block_id_proposals
-      summary: Create or trigger threads/<thread_id>/blocks/<block_id>/proposals (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/blocks/{block_id}/proposals
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Thread Id
-        - name: block_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Block Id
-        - name: allow_secret_like
-          in: query
-          required: false
-          schema:
-            type: boolean
-            default: false
-            title: Allow Secret Like
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UiProposeBody'
-      responses:
-        '201':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                oneOf:
-                  - $ref: '#/components/schemas/ContentBlockCorrectedResponse'
-                  - $ref: '#/components/schemas/ContentProposalCreateResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks:
     post:
       operationId: post_ui_threads_thread_id_blocks_block_id_remarks
@@ -16467,129 +16420,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiThreadUnpinnedJSON'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}:
-    get:
-      operationId: get_ui_threads_thread_id_proposals_proposal_id
-      summary: "Get deck proposal (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-        - name: proposal_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentProposalDetailResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept:
-    post:
-      operationId: post_ui_threads_thread_id_proposals_proposal_id_accept
-      summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/accept (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Thread Id
-        - name: proposal_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Proposal Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              anyOf:
-                - $ref: '#/components/schemas/EmptyBody'
-                - type: 'null'
-              title: Body
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentProposalAcceptResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject:
-    post:
-      operationId: post_ui_threads_thread_id_proposals_proposal_id_reject
-      summary: Create or trigger threads/<thread_id>/proposals/<proposal_id>/reject (UI)
-      tags:
-        - interface
-      x-odea-ui-mirror-of: /api/v3/threads/{thread_id}/proposals/{proposal_id}/reject
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: thread_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Thread Id
-        - name: proposal_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Proposal Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              anyOf:
-                - $ref: '#/components/schemas/RejectBody'
-                - type: 'null'
-              title: Body
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ContentProposalDecisionResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22600,36 +22430,6 @@ components:
       additionalProperties: false
       type: object
       title: UiDoneBody
-    UiProposeBody:
-      properties:
-        content:
-          anyOf:
-            - type: string
-            - type: 'null'
-          title: Content
-        caption:
-          anyOf:
-            - type: string
-            - type: 'null'
-          title: Caption
-        archive:
-          type: boolean
-          title: Archive
-          default: false
-        reason:
-          anyOf:
-            - type: string
-            - type: 'null'
-          title: Reason
-        version:
-          type: integer
-          minimum: 1.0
-          title: Version
-      additionalProperties: false
-      type: object
-      required:
-        - version
-      title: UiProposeBody
     UiDetachDeckIn:
       properties:
         target_thread_id:
@@ -38502,24 +38302,6 @@ components:
           type: integer
         token:
           type: string
-    ContentBlockCorrectedResponse:
-      description: 'blockCorrectedResponse is a human correction of a block: the accepted proposal that records it, the block, and who was woken ([] when nobody).'
-      type: object
-      required:
-        - block
-        - proposal
-        - woken
-      properties:
-        block:
-          $ref: '#/components/schemas/Apiv3BlockResponse'
-        proposal:
-          $ref: '#/components/schemas/ContentProposalDetailResponse'
-        woken:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
     ContentClaimSecretResponse:
       description: claimSecretResponse is returned when an agent session claims a secret. note is null when the secret has no note.
       type: object

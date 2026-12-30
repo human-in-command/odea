@@ -6,7 +6,7 @@ import { authorName, renderInline, renderText, renderMermaid } from '../messages
 import { thumbnail, videoReader, enlargeImage } from '../attachments/attachments.ts';
 import { blockChoices, statusClass, headerBody, isHeader, isSection, blockMenuActions, isLiveSection, deckSlides, slideIndexForBlock, slideRemarksCount, remarksLabel, choiceShortcut, rows as rowList, laidOutRows, headerTitle, keyStroke, classifyDeckAttachment } from './decks-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import { blockLineDiff, proposalsLabel, openOnesOf, captionCorrected, sectionAttachmentKey, titleCorrected } from './decks-pure.ts';
+import { blockLineDiff, captionCorrected, sectionAttachmentKey, titleCorrected } from './decks-pure.ts';
 import { correctButton, historyDialogOf } from './decks-screen-correction.ts';
 import { blockCommentButtonState, readingMarkers, readOffset } from './decks-pure.ts';
 import { remarkFromFullScreen } from './decks-remarks-pure.ts';
@@ -25,8 +25,8 @@ export type Routes = import('../../../tests/front/types/api.generated.js').Route
 
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
-export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'propositionDialog' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable' | 'canCorrect' | 'correctDialog'>;
-export type DeckCardHeadCtx = DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'propositionsMark' | 'previousVerdictAndDiff' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> };
+export type DeckCardHeadArgs = Pick<DeckDeps, 'boardCols' | 'center' | 'state' | 'words' | 'isNatureReading' | 'seg' | 'banner' | 'draftBanner' | 'laidOut' | 'card' | 'renderBlockModal' | 'readOnlyReasonFor' | 'brs' | 'openBlockModal' | 'focusInput' | 'renderedText' | 'draw' | 'openSheet' | 'renders' | 'tid' | 'content' | 'block' | 'openWindow' | 'closeWindow' | 'canWrite' | 'panelOf' | 'decide' | 'sendRemark' | 'drawTable' | 'canCorrect' | 'correctDialog'>;
+export type DeckCardHeadCtx = DeckCardHeadArgs & Pick<DeckDeps, 'drawCenter' | 'header' | 'chooseHeader' | 'sectionAttachment' | 'sectionBody' | 'blockActions' | 'previousVerdictAndDiff' | 'historyDialog' | 'mediaViewer' | 'fullScreen'> & { blockMenuButton: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockMenuButtonOf> };
 
 // Preserve scroll position on the active reading marker across redraws.
 const MARKERS_SEL = '.trv-bl[data-bloc], .trv-card[data-bloc], .trv-part[data-bloc], .trv-trow[data-bloc], mark.trv-pas[data-p], '
@@ -173,8 +173,8 @@ function sectionBodyOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
 }
 
 function blockActionsOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
-  const { blockMenuButton, propositionsMark, canCorrect, correctDialog } = ctx;
-  const g = [correctButton(b, canCorrect, correctDialog), propositionsMark(b), blockMenuButton(b)].filter(Boolean);
+  const { blockMenuButton, canCorrect, correctDialog } = ctx;
+  const g = [correctButton(b, canCorrect, correctDialog), blockMenuButton(b)].filter(Boolean);
   return g.length ? h('span', { class: 'trv-gb' }, g) : null;
 }
 
@@ -220,16 +220,6 @@ function blockMenuButtonOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
     menu.appendChild(y);
   }
   return h('span', { class: 'trv-menu3-frame' }, x, menu);
-}
-
-function propositionsMarkOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
-  const { propositionDialog } = ctx;
-  const n = openOnesOf(b).length;
-  if (!n || b.archived) return null;
-  const x = h('button', { class: 'trv-prop', type: 'button', dataset: { f: `p${b.id}` }, title: tp('te.read_decide'),
-    'aria-label': tp('te.props_block_aria', { p: proposalsLabel(n), id: b.id }) }, ic('proposition'), h('span', { text: proposalsLabel(n) }));
-  x.addEventListener('click', (ev: MouseEvent) => { ev.stopPropagation(); propositionDialog(b.id); });
-  return x;
 }
 
 function previousVerdictAndDiffOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
@@ -316,9 +306,9 @@ function videoWorkshopOf(ctx: DeckCardHeadCtx, b: DeckBlock) {
 }
 
 export function createDeckCardHead({
-  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog,
+  boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog,
 }: DeckCardHeadArgs) {
-  const ctx = ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, propositionDialog, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog } as DeckCardHeadCtx);
+  const ctx = ({ boardCols, center, state, words, isNatureReading, seg, banner, draftBanner, laidOut, card, renderBlockModal, readOnlyReasonFor, brs, openBlockModal, focusInput, renderedText, draw, openSheet, renders, tid, content, block, openWindow, closeWindow, canWrite, panelOf, decide, sendRemark, drawTable, canCorrect, correctDialog } as DeckCardHeadCtx);
   const drawCenter: DeckDeps['drawCenter'] = (v) => drawCenterOf(ctx, v);
   const header: DeckDeps['header'] = (b, s) => headerOf(ctx, b, s);
   const chooseHeader: Forwarded = (id) => chooseHeaderOf(ctx, id);
@@ -326,16 +316,15 @@ export function createDeckCardHead({
   const sectionBody: DeckDeps['sectionBody'] = (b) => sectionBodyOf(ctx, b);
   const blockActions: Forwarded = (b) => blockActionsOf(ctx, b);
   const blockMenuButton: DeckCardHeadCtx['blockMenuButton'] = (b) => blockMenuButtonOf(ctx, b);
-  const propositionsMark: DeckDeps['propositionsMark'] = (b) => propositionsMarkOf(ctx, b);
   const previousVerdictAndDiff: DeckDeps['previousVerdictAndDiff'] = (b) => previousVerdictAndDiffOf(ctx, b);
   const historyDialog: DeckDeps['historyDialog'] = (id) => historyDialogOf(ctx, id);
   const mediaViewer: DeckDeps['mediaViewer'] = (b) => mediaViewerOf(ctx, b);
   const fullScreen: DeckDeps['fullScreen'] = (b) => fullScreenOf(ctx, b);
-  Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, propositionsMark, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen });
+  Object.assign(ctx, { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, blockMenuButton, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen });
 
 
 
 
 
-  return { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, propositionsMark, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen };
+  return { drawCenter, header, chooseHeader, sectionAttachment, sectionBody, blockActions, previousVerdictAndDiff, historyDialog, mediaViewer, fullScreen };
 }

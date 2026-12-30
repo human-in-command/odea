@@ -881,7 +881,6 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		BlockMoves:         contentRepo,
 		BlockPanels:        contentRepo,
 		BlockArchives:      contentRepo,
-		BlockCorrections:   contentRepo,
 		ProposalAccepts:    contentRepo,
 		BlockEditReads:     contentRepo,
 		BlockEditWrites:    contentRepo,

@@ -265,6 +265,29 @@ class ContractBreakTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("1 break(s), refused", out)
 
+    def test_only_the_listed_exceptions_pass_on_the_proposal_route(self):
+        path = "/api/v3/threads/{thread_id}/blocks/{block_id}/proposals"
+        text = {"type": "string"}
+        created = {"type": "object", "properties": {"woken": text, "proposal": {
+            "type": "object", "properties": {"id": text}}}}
+        corrected = {"type": "object", "properties": {"block": text, "woken": text, "proposal": {
+            "type": "object",
+            "properties": {name: text for name in ("id", "block_version", "decided_by", "diff", "stale")}}}}
+        self.spec["paths"][path] = {"post": {"responses": {"201": json_content({"oneOf": [corrected, created]})}}}
+        self.repo.write(cb.OPENAPI, json.dumps(self.spec))
+        self.repo.commit("feat: proposals (#2)")
+        self.repo.git("tag", "v1.1.0")
+        answer = self.spec["paths"][path]["post"]["responses"]["201"]["content"]["application/json"]
+        answer["schema"] = created
+        code, out = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn("Accepted exceptions, listed in this check (5)", out)
+        del created["properties"]["woken"]
+        code, out = self.run_check()
+        self.assertEqual(code, 1, out)
+        self.assertIn("1 break(s), refused", out)
+        self.assertIn(f"- POST {path} response 201 .woken: field removed or renamed", out)
+
     def test_unreadable_source_fails_the_check(self):
         (self.repo.root / cb.SERVER_CMD / "config.go").unlink()
         code, out = self.run_check()
