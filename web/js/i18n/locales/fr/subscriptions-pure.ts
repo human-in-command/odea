@@ -316,5 +316,7 @@ export const TEXTS: Record<string, string> = {
   'cache.billed_past_limit': 'Au-delà du plafond, l’outil passe à {past} sur le crédit facturé à l’usage ; choisir {duration} garde {duration} sur ce crédit facturé.',
   'cache.measured_vs_requested': '{base} ({requested} demandée)',
   'abonnements.drawer_cache': 'Cache de prompt',
+  'abonnements.settings_title': 'Réglages généraux',
+  'abonnements.settings_failed': 'Les réglages généraux sont illisibles pour l’instant.',
   'cache.lbl_session': 'cache de prompt',
 };
