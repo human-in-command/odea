@@ -81,13 +81,13 @@ test('a successor in place of its predecessor: only the successor is named, noth
   assert.deepEqual(line.tails, []);
 });
 
-test('a row without a tool name has no empty separator', () => {
+test('a row without a tool name has no empty separator', () => withLang('en', () => {
   const [row] = delegationLine({ sessions: [node(1, { role: 'Builder', tool: '', state: 'busy' })], ended: 0, hidden: 0, omitted: 0 }).rows;
   assert.equal(row.tool, '');
   assert.equal(row.stateLabel, 'working');
-});
+}));
 
-test('a row names the role, or the code without one; it carries tool and state text', () => {
+test('a row names the role, or the code without one; it carries tool and state text', () => withLang('en', () => {
   const [withRole, bare] = delegationLine({ sessions: [
     node(1, { role: 'Builder', tool: 'codex', state: 'busy' }),
     node(2, { role: null, code: 'x9' }),
@@ -96,7 +96,7 @@ test('a row names the role, or the code without one; it carries tool and state t
   assert.equal(withRole.tool, 'Codex');
   assert.equal(withRole.stateLabel, 'working');
   assert.equal(bare.name, 'x9');
-});
+}));
 
 test('the tool is shown by its display name, not its raw identifier', () => {
   const [row] = delegationLine({ sessions: [node(1, { tool: 'claude-code' })], ended: 0, hidden: 0, omitted: 0 }).rows;
