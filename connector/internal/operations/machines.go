@@ -142,6 +142,7 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 		if p.Load != nil {
 			lines = append(lines, loadLine(*p.Load, time.Now()))
 		}
+		lines = append(lines, accountLines(resp.ToolAccounts, p.Machine)...)
 		lines = append(lines, models...)
 	}
 	t := attached(lines)
@@ -241,6 +242,9 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 	}
 	if a.Bool("level") {
 		body.Level = a.String("level")
+	}
+	if a.Bool("account") {
+		body.ToolAccountID, _ = a.Int64("account")
 	}
 	if a.Bool("repo") {
 		body.Repository = a.String("repo")

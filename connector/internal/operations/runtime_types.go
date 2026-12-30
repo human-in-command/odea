@@ -173,6 +173,7 @@ type launchRequestBody struct {
 	Tool             string          `json:"tool,omitempty"`
 	Role             *string         `json:"role"`
 	Level            string          `json:"level,omitempty"`
+	ToolAccountID    int64           `json:"tool_account_id,omitempty"`
 	Repository       string          `json:"repository,omitempty"`
 	Folder           string          `json:"folder,omitempty"`
 	Model            *string         `json:"model,omitempty"`
