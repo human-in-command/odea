@@ -20,7 +20,7 @@ info:
     - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
-  canonical_operations: 348
+  canonical_operations: 349
   ui_mirror_pairs: 47
   decks_documents_parallel: 8
 servers:
