@@ -32,10 +32,3 @@ func SessionEndStepOf(state apiv3.ActionState) SessionEndStep {
 		return SessionEndStepNone
 	}
 }
-
-func AllSessionEndSteps() []SessionEndStep {
-	return []SessionEndStep{
-		SessionEndStepNone, SessionEndStepRequested, SessionEndStepInProgress, SessionEndStepDone,
-		SessionEndStepFailed, SessionEndStepRejected, SessionEndStepCancelled,
-	}
-}
