@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -156,6 +156,8 @@ function installFakeDom() {
     }
   };
 }
+
+afterEach(() => setAppLanguage('fr'));
 
 test('non-image attachment capsule opens via signed attachment token URL', async (t) => {
   t.after(installFakeDom());

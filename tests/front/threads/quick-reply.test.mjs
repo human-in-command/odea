@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   canQuickReply,
@@ -7,6 +7,8 @@ import {
   quickReplyState,
 } from '../../../web/js/composer/quote-pure.ts';
 import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
+
+afterEach(() => setAppLanguage('fr'));
 
 test('canQuickReply allows non-human agent messages only in open threads where the human participates', () => {
   const agentMsg = {

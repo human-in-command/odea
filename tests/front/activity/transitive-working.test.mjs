@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   sessionWorking,
@@ -21,6 +21,8 @@ import {
 } from '../../../web/js/for-you/for-you-pure.ts';
 import { setAppLanguage, currentAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
+
+afterEach(() => setAppLanguage('fr'));
 
 test('sessionWorking and sessionBackgroundJob cleanly separate active LLM work from background jobs', () => {
   assert.equal(sessionWorking({ work_state: 'working' }), true);

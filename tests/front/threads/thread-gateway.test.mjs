@@ -1,5 +1,5 @@
 
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_DURATION, DEFAULT_PERMISSION, DURATIONS, PERMISSIONS,
@@ -9,6 +9,8 @@ import {
 import { setAppLanguage, currentAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 const f = (iso) => iso.slice(0, 10);
+
+afterEach(() => setAppLanguage('fr'));
 
 test('actions by state', () => {
   assert.deepEqual(actionsList({ state: 'to_activate' }), ['copier_envoi', 'copier_code', 'revoquer']);
