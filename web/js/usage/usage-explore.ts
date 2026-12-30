@@ -228,7 +228,6 @@ function renderExploreBody(st: ExploreState) {
   }
   const computedCompare = recomputeCompareForMetric(st.data.compare, st.filter.metric);
   const slots = assignCompareColorSlots(computedCompare && computedCompare.rows);
-  // Unread banner sits in the top summary for unfiltered 24h views.
   const unread = isUnfiltered24hFilter(st.filter) ? null : unreadSentence(st.data.unread);
   appendAll(clear(st.gridSlot), [
     unread ? h('div', { class: 'error-line', role: 'status', text: unread }) : null,

@@ -30,7 +30,6 @@ func TestResumeDefaultIsNotAFact(t *testing.T) {
 	if m := b.c.knownMode(key); m != "" {
 		t.Errorf("modeConnu d'une conversation sans fait : %q", m)
 	}
-	// a signal that attests makes it a fact
 	l.Refresh(contract.Signal{Cwd: "/tmp/mondepot", PID: 55, WithPID: true, Mode: "prompting"})
 	if m := b.c.knownMode(key); m != "prompting" {
 		t.Errorf("modeConnu après signal attesté : %q", m)

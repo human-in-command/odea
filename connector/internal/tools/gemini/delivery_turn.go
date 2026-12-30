@@ -20,7 +20,6 @@ const (
 	turnWaiting         // a turn of the conversation is already running: put back in the queue, without failure
 )
 
-// resumeWait: the new attempt of a batch waiting for the end of a turn.
 var resumeWait = 5 * time.Second
 
 // finalRefusal: the failure comes from a guard rail (`contract.Refusal` — never
@@ -64,7 +63,6 @@ func (a *Agent) clearBlockage(c *conversation) bool {
 	return lifted
 }
 
-// turn: a resume turn with this batch.
 func (l *agentDelivery) turn(batch []entry) int {
 	a := l.tool
 	a.mu.Lock()
@@ -170,7 +168,6 @@ func (l *agentDelivery) CurrentTurn() (string, time.Time, bool) {
 	return l.key + ":" + sinceStr, since, true
 }
 
-// Blockage: contract.BlockableDelivery.
 func (l *agentDelivery) Blockage() string {
 	a := l.tool
 	a.mu.Lock()
@@ -181,7 +178,6 @@ func (l *agentDelivery) Blockage() string {
 	return ""
 }
 
-// Entered: the messages that entered since the last call.
 func (l *agentDelivery) Entered() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

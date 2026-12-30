@@ -27,10 +27,8 @@ func TestLaunchRefusedOutsideGitRepoWhenNotApproved(t *testing.T) {
 	}
 }
 
-// tickedProject: every project of the test is ticked in Odea.
 func tickedProject(string) bool { return true }
 
-// A project unticked in Odea is refused, no conversation created.
 func TestLaunchFollowsProjectApproval(t *testing.T) {
 	z, _ := outageBench(t)
 	for name, checked := range map[string]func(string) bool{

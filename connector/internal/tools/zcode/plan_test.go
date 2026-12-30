@@ -44,17 +44,14 @@ func TestPlanResume(t *testing.T) {
 	if !strings.Contains(raw, "2026-10-06 02:34:28") {
 		t.Fatalf("la reprise annoncée est en heure de Chine : %s", raw)
 	}
-	// 1310 (week/month), real form
 	r, ok = PlanResume("ProviderBusinessError: [1310][Weekly/Monthly Limit Exhausted. Your limit will reset at 2026-10-07 16:32:36][x]", now)
 	if !ok || !r.Equal(time.Date(2026, 10, 7, 8, 32, 36, 0, time.UTC)) {
 		t.Fatalf("1310 : %v %v", r, ok)
 	}
-	// without an announced time: retry-after
 	r, ok = PlanResume("providerCode: '1308',\n 'retry-after': '1999',", now)
 	if !ok || r.Sub(now) != 1999*time.Second {
 		t.Fatalf("retry-after : %v %v", r, ok)
 	}
-	// neither one nor the other: the default pause
 	r, ok = PlanResume(`{"error":{"code":"1308"}}`, now)
 	if !ok || r.Sub(now) != defaultPlanPause {
 		t.Fatalf("défaut : %v %v", r, ok)
@@ -77,7 +74,7 @@ func TestNewFrom(t *testing.T) {
 		t.Fatalf("préfixe : %q", got)
 	}
 	before := strings.Repeat("abcdefghij", 60) + "FIN"
-	after := before[100:] + "neuf" // the buffer has slid
+	after := before[100:] + "neuf"
 	if got := newFrom(before, after); got != "neuf" {
 		t.Fatalf("glissé : %q", got)
 	}
@@ -137,7 +134,6 @@ func TestPlanHoldSingleAttempt(t *testing.T) {
 	if n := fake.howMany("session/send"); n != 1 {
 		t.Fatalf("une autre conversation est suspendue aussi : %d envois", n)
 	}
-	// The resume: the message goes out.
 	fake.mu.Lock()
 	fake.turnFailure = ""
 	fake.mu.Unlock()
@@ -170,8 +166,6 @@ func TestOrdinaryFailureKeepsShortPause(t *testing.T) {
 	}
 }
 
-// Spawn during the exhausted plan: the conversation is born held, its instruction
-// waits in the box (nothing sent, nothing lost).
 func TestLaunchDuringPlanPause(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, _ := holdBench(t, fake)

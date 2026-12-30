@@ -63,36 +63,30 @@ func EnrollmentApprovalRefusal(enr Enrollment, now time.Time) *Refusal {
 	return nil
 }
 
-func EnrollmentTargetAccount(enr Enrollment) (string, *Refusal) {
-	account := strings.ToLower(strings.TrimSpace(enr.Account))
-	if account == "" {
-		return "", Conflict(
-			apiv3.CodeInvalidAccount,
-			"This enrollment request does not name the target account.",
-			"Deny this code and enroll again with an explicit account login.",
-		)
+func EnrollmentDeciderRefusal(actor Actor) *Refusal {
+	if actor.Kind == ActorOperator && actor.UserID > 0 {
+		return nil
 	}
-	return account, nil
+	return Forbidden(
+		apiv3.CodeNotOperator,
+		"Only a signed-in person can decide an enrollment.",
+		"Sign in to the web interface and retry.",
+	)
 }
 
-// EnrollmentApproverRefusal keeps an approval to the account the enrollment
-// targets. Both logins are already lower-cased.
-func EnrollmentApproverRefusal(enr Enrollment, requested, approver string, approverID int64) *Refusal {
-	if approver == "" || requested != approver {
-		return Conflict(
-			apiv3.CodeNotSameAccount,
-			fmt.Sprintf("This enrollment request targets account %q, not %q.", requested, approver),
-			"Deny this code; the target account must install its own machine.",
-		)
+func EnrollmentAccessRefusal(enr Enrollment, actor Actor) *Refusal {
+	if enr.OwnerUserID != nil && *enr.OwnerUserID == actor.UserID {
+		return nil
 	}
-	if enr.OwnerUserID != nil && approverID > 0 && *enr.OwnerUserID != approverID {
-		return Conflict(
-			apiv3.CodeNotSameAccount,
-			"This enrollment request belongs to another account.",
-			"Deny this code; only the named account owner may approve it.",
-		)
-	}
-	return nil
+	return UnknownEnrollmentRefusal()
+}
+
+func UnknownEnrollmentRefusal() *Refusal {
+	return NotFound(
+		apiv3.CodeUnknownCode,
+		"Enrollment code was not found.",
+		"Verify the code or start a new enrollment.",
+	)
 }
 
 // EnrollmentApprovalMachineRefusal refuses an approval onto a known machine that

@@ -46,6 +46,7 @@ func (s *Service) persistToolAccountQuotas(
 			WindowName:    win,
 			Utilization:   q.Utilization,
 			ResetsAt:      q.ResetsAt,
+			StartsAt:      q.StartsAt,
 			MeasuredAt:    now,
 			Source:        "connector",
 			Reliability:   rel,

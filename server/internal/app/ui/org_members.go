@@ -120,6 +120,48 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 	}, nil
 }
 
+// UIOrgMemberRoleResult holds the resolved login and the new role of an organization member.
+type UIOrgMemberRoleResult struct {
+	Login string
+	Role  domain.OrgRole
+}
+
+func (s *Service) ChangeOrgMemberRole(ctx context.Context, actorUserID, orgID int64, rawLogin, rawRole string) (UIOrgMemberRoleResult, error) {
+	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, actorUserID, orgID)
+	if err != nil {
+		return UIOrgMemberRoleResult{}, err
+	}
+	if !rights.OrgExists || rights.Role == "" {
+		return UIOrgMemberRoleResult{}, errUnknownOrg()
+	}
+	role := domain.OrgRole(strings.TrimSpace(rawRole))
+	if !role.Valid() {
+		return UIOrgMemberRoleResult{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Unknown role %q.", rawRole),
+			"Choose one of: owner, admin, member, guest.",
+			apiv3.FieldProblem{Name: "role", Problem: "invalid_value"},
+		)
+	}
+	member, err := s.resolveOrgMember(ctx, orgID, rawLogin)
+	if err != nil {
+		return UIOrgMemberRoleResult{}, err
+	}
+	now := s.clock.Now().UTC()
+	err = s.stores.OrgMembers.ChangeOrgMemberRoleTx(ctx, uiports.ChangeOrgMemberRoleTxParams{
+		ActorUserID:  actorUserID,
+		OrgID:        orgID,
+		TargetUserID: member.UserID,
+		TargetLogin:  member.Login,
+		Role:         role,
+		Now:          now,
+	})
+	if err != nil {
+		return UIOrgMemberRoleResult{}, err
+	}
+	return UIOrgMemberRoleResult{Login: member.Login, Role: role}, nil
+}
+
 func (s *Service) SetOrgAccountState(ctx context.Context, actorUserID, orgID int64, rawLogin, targetState string) (string, error) {
 	loginParam := strings.ToLower(strings.TrimSpace(rawLogin))
 	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, actorUserID, orgID)

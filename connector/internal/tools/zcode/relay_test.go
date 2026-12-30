@@ -8,8 +8,6 @@ import (
 	"testing"
 )
 
-// The relay arguments: the three files, the engine argv after "--", the clean
-// refusals, the default log.
 func TestReadRelayArgs(t *testing.T) {
 	o, engine, err := readRelayArgs([]string{"--socket", "/a/s.sock", "--erreurs", "/a/s.err",
 		"--journal", "/a/s.log", "--", "/bin/echo", "x"})
@@ -31,8 +29,6 @@ func TestReadRelayArgs(t *testing.T) {
 	}
 }
 
-// shortHash: short enough for a Unix socket address (~108), stable, distinct from
-// another directory.
 func TestShortHash(t *testing.T) {
 	a, b := shortHash("/un/long/dossier/de/travail"), shortHash("/un/autre/dossier")
 	if len(a) > 32 || a == b {
@@ -43,7 +39,6 @@ func TestShortHash(t *testing.T) {
 	}
 }
 
-// --first-line: the file the relay writes to the engine itself, as it starts.
 func TestReadRelayArgsFirstLine(t *testing.T) {
 	o, _, err := readRelayArgs([]string{"--socket", "/a/s.sock", "--erreurs", "/a/s.err", "--first-line", "/a/p.prompt", "--", "/bin/echo"})
 	if err != nil || o.firstLine != "/a/p.prompt" {

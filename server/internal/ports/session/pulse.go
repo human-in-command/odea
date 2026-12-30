@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// PulseAgentRow holds the agent and owning machine metadata needed by the
-// pulse endpoint.
 type PulseAgentRow struct {
 	ID          int64
 	MachineID   int64
@@ -24,20 +22,16 @@ type PulseAgentRow struct {
 	Handle      string
 }
 
-// PulseAgentThreadPair links an agent to a visible thread participation.
 type PulseAgentThreadPair struct {
 	AgentID  int64
 	ThreadID int64
 }
 
-// PulseAgentSessionPair links an agent to an ended session visible to the actor.
 type PulseAgentSessionPair struct {
 	AgentID   int64
 	SessionID int64
 }
 
-// PulseOpenSessionRow holds an open session row with deliverer and metric
-// fields needed by the pulse endpoint.
 type PulseOpenSessionRow struct {
 	AgentID               int64
 	SessionID             int64
@@ -75,8 +69,6 @@ type PulseOpenSessionRow struct {
 	LaunchThreadID        *int64
 }
 
-// PulseSessionAncestorRow holds lineage and launch metadata for a relaunch_of
-// ancestor or ended launcher session visible to the actor.
 type PulseSessionAncestorRow struct {
 	SessionID             int64
 	Code                  string
@@ -95,16 +87,12 @@ type PulseSessionAncestorRow struct {
 	LaunchThreadID        *int64
 }
 
-// PulseLaunchThreadRow holds the id, subject, and optional goal of a readable
-// thread in which a session was launched.
 type PulseLaunchThreadRow struct {
 	ThreadID int64
 	Subject  string
 	Goal     *string
 }
 
-// SessionPulseRepository loads the durable agent, thread-link, ended-session,
-// open-session, and launch-lineage state required by the pulse endpoint.
 type SessionPulseRepository interface {
 	ListPulseAgents(ctx context.Context, userID, threadID int64) ([]PulseAgentRow, error)
 	ListPulseAgentThreadPairs(ctx context.Context, agentIDs []int64, userID int64) ([]PulseAgentThreadPair, error)

@@ -8,8 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// settleToolUpdateResult replaces what a connector reports for a tool update by
-// the closed result, so that no path or command output is stored.
+// settleToolUpdateResult stores only the closed result, never a path or command output.
 func settleToolUpdateResult(action domain.Action, state string, payload actionResultPayload) (string, actionResultPayload, []byte, error) {
 	reportedRaw, err := json.Marshal(payload)
 	if err != nil {

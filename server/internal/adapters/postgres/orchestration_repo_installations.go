@@ -184,9 +184,9 @@ func (r *OrchestrationRepo) UpsertInstallationAccount(ctx context.Context, ia do
 	}
 	_, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
-			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at
+			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at, binding_origin
 		)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE(NULLIF($11, ''), 'connector'))
 		ON CONFLICT (installation_id, tool_account_id) DO UPDATE
 		SET is_default = installation_accounts.is_default OR EXCLUDED.is_default,
 		    models = COALESCE(EXCLUDED.models, installation_accounts.models),
@@ -196,7 +196,7 @@ func (r *OrchestrationRepo) UpsertInstallationAccount(ctx context.Context, ia do
 		    status = COALESCE(EXCLUDED.status, installation_accounts.status),
 		    warm = COALESCE(EXCLUDED.warm, installation_accounts.warm),
 		    measured_at = COALESCE(EXCLUDED.measured_at, installation_accounts.measured_at)
-	`, ia.InstallationID, ia.ToolAccountID, ia.IsDefault, nullableJSON(ia.Models), ia.MaxSlots, ia.AvailableSlots, ia.Available, nullableText(ia.Status), ia.Warm, ia.MeasuredAt)
+	`, ia.InstallationID, ia.ToolAccountID, ia.IsDefault, nullableJSON(ia.Models), ia.MaxSlots, ia.AvailableSlots, ia.Available, nullableText(ia.Status), ia.Warm, ia.MeasuredAt, string(ia.BindingOrigin))
 	if err != nil {
 		return fmt.Errorf("upsert installation account (%d, %d): %w", ia.InstallationID, ia.ToolAccountID, err)
 	}
@@ -206,10 +206,10 @@ func (r *OrchestrationRepo) UpsertInstallationAccount(ctx context.Context, ia do
 func (r *OrchestrationRepo) SyncInstallationAccounts(ctx context.Context, installationID int64, accounts []domain.InstallationAccount) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if len(accounts) == 0 {
-		if _, err := q.Exec(ctx, `DELETE FROM installation_accounts WHERE installation_id = $1`, installationID); err != nil {
+		if _, err := q.Exec(ctx, `DELETE FROM installation_accounts WHERE installation_id = $1 AND binding_origin = 'connector'`, installationID); err != nil {
 			return fmt.Errorf("clear installation accounts for installation %d: %w", installationID, err)
 		}
-		return nil
+		return fillManagedAccountModels(ctx, q, installationID)
 	}
 	if _, err := q.Exec(ctx, `
 		UPDATE installation_accounts
@@ -260,11 +260,11 @@ func (r *OrchestrationRepo) SyncInstallationAccounts(ctx context.Context, instal
 	}
 	if _, err := q.Exec(ctx, `
 		DELETE FROM installation_accounts
-		WHERE installation_id = $1 AND NOT (tool_account_id = ANY($2::bigint[]))
+		WHERE installation_id = $1 AND binding_origin = 'connector' AND NOT (tool_account_id = ANY($2::bigint[]))
 	`, installationID, keepIDs); err != nil {
 		return fmt.Errorf("prune installation accounts for installation %d: %w", installationID, err)
 	}
-	return nil
+	return fillManagedAccountModels(ctx, q, installationID)
 }
 
 func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx context.Context, installationIDs []int64) (map[int64][]domain.InstallationAccount, error) {
@@ -274,7 +274,7 @@ func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx contex
 	}
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
-		SELECT ia.installation_id, ia.tool_account_id, ia.is_default, ia.models, ia.max_slots, ia.available_slots, ia.available, ia.status, ia.warm, ia.measured_at
+		SELECT ia.installation_id, ia.tool_account_id, ia.is_default, ia.models, ia.max_slots, ia.available_slots, ia.available, ia.status, ia.warm, ia.measured_at, ia.binding_origin
 		FROM installation_accounts ia
 		JOIN tool_accounts ta ON ta.id = ia.tool_account_id
 		WHERE ia.installation_id = ANY($1::bigint[])
@@ -292,7 +292,7 @@ func (r *OrchestrationRepo) ListInstallationAccountsByInstallationIDs(ctx contex
 		)
 		if err := rows.Scan(
 			&ia.InstallationID, &ia.ToolAccountID, &ia.IsDefault, &ia.Models,
-			&ia.MaxSlots, &ia.AvailableSlots, &ia.Available, &status, &ia.Warm, &ia.MeasuredAt,
+			&ia.MaxSlots, &ia.AvailableSlots, &ia.Available, &status, &ia.Warm, &ia.MeasuredAt, &ia.BindingOrigin,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation account: %w", err)
 		}

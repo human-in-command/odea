@@ -1,23 +1,11 @@
 package delivery
 
-// The suspension of delivery, which the connector's update sets to drain the
-// turns in flight before restarting itself.
+// Suspension of delivery: the update sets it to drain the turns in flight before replacing the binary and restarting the service.
+// Suspended, the stream asks Odea for nothing and drops off nothing: messages wait at Odea's, and a session's cursor only advances
+// by dropping off, so nothing is lost. A failed installation must lift it, or the machine stays mute until its next restart.
 //
-// Suspend: the stream asks Odea for nothing any more and drops off nothing
-// — no new turn starts, messages wait at Odea's (the cursor of a session
-// only advances by dropping off: nothing is lost, the pages come back at
-// resumption). The turns in flight finish on their own; the update waits for
-// them (update.AwaitTurns) then replaces the binary and restarts the
-// service, which starts without suspension — nothing is persisted. A failed
-// installation must lift the suspension: otherwise the machine would stay
-// mute until its next restart.
-//
-// The suspension carries a deadline — the command that sets it can disappear
-// (killed, blocked) between setting and lifting, and the service would stay
-// mute indefinitely (this happened once: suspended and never lifted).
-// Without an explicit lift after suspensionDeadline, it lifts on its own
-// ("suspension expirée" in the log): the service never stays mute by
-// accident.
+// The suspension carries a deadline: the command that sets it can disappear before lifting it, which once left a service mute for
+// good. Without an explicit lift after suspensionDeadline, it lifts on its own ("suspension expirée" in the log).
 
 import (
 	"fmt"
@@ -25,32 +13,22 @@ import (
 	"time"
 )
 
-// suspensionDeadline: the longest duration of a suspension set by the update
-// — 90 s, above the wait for turns (update.MaxTurnsWait, 60 s: a healthy
-// install fits under it) and below any incident: the guard only fires for a
-// command that disappeared. A variable (not a constant): the tests shorten
-// it.
+// suspensionDeadline: 90 s, above the wait for turns (update.MaxTurnsWait, 60 s) and below any incident: the guard only fires
+// for a command that disappeared. A variable, so that the tests shorten it.
 var suspensionDeadline = 90 * time.Second
 
-// guards: the generation of the guard of each deliverer. Suspend → Lift →
-// Suspend: the first guard must not lift the second one — each setting
-// increments the generation, a guard only lifts the suspension of ITS
-// generation. The Deliverer struct lives in served_list.go: this state stays here
-// (bounded — a deliverer lives as long as the service, the tests create a
-// few dozen).
+// guards: one generation per suspension. Suspend → Lift → Suspend: a guard only lifts the suspension of its own generation.
+// The Deliverer struct lives in served_list.go; this state stays here.
 var guards = struct {
 	sync.Mutex
 	byDeliverer map[*Deliverer]*counter
 }{byDeliverer: map[*Deliverer]*counter{}}
 
-// counter: the current generation of a deliverer (incremented at each
-// setting).
 type counter struct {
 	sync.Mutex
 	generation uint64
 }
 
-// put: the generation of a new suspension on `l`.
 func put(l *Deliverer) (*counter, uint64) {
 	guards.Lock()
 	c, ok := guards.byDeliverer[l]
@@ -65,15 +43,13 @@ func put(l *Deliverer) (*counter, uint64) {
 	return c, c.generation
 }
 
-// current: is generation `g` still that of the suspension in place?
 func (c *counter) current(g uint64) bool {
 	c.Lock()
 	defer c.Unlock()
 	return c.generation == g
 }
 
-// Suspend: no drop-off leaves any more. Idempotent; `raison` is said in
-// the log at the setting only. The deadline guard starts with the setting.
+// Idempotent; the reason is said in the log at the setting only.
 func (l *Deliverer) Suspend(reason string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -87,11 +63,8 @@ func (l *Deliverer) Suspend(reason string) {
 	go l.expireStale(deadline, guard, generation)
 }
 
-// expireStale: the deadline guard of a suspension — without an explicit lift at
-// the end of its delay, it lifts on its own and the log says so. Lifted in
-// the meantime (Lift), or suspension set again (Suspend took over: its
-// guard is more recent): the guard stays silent. Service stopped in the
-// meantime (Stop, the restart of a successful update): nothing to resume.
+// expireStale: without an explicit lift by the end of its delay, lifts the suspension and says so. Silent if it was lifted or set
+// again meanwhile (a newer generation), or if the service stopped in the meantime.
 func (l *Deliverer) expireStale(d time.Duration, guard *counter, generation uint64) {
 	if l.Stop.Wait(d) {
 		return
@@ -107,8 +80,6 @@ func (l *Deliverer) expireStale(d time.Duration, guard *counter, generation uint
 	l.journal(fmt.Sprintf("delivery: suspension expired (%s without resume); resuming", d))
 }
 
-// Lift: the suspension is lifted, the stream starts again at once (wake-up
-// set). Idempotent.
 func (l *Deliverer) Lift() {
 	l.mu.Lock()
 	if !l.suspended {
@@ -121,7 +92,6 @@ func (l *Deliverer) Lift() {
 	l.journal("delivery: resumed")
 }
 
-// Suspended: the state of the suspension.
 func (l *Deliverer) Suspended() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()

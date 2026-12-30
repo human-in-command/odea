@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	_ "modernc.org/sqlite" // the "sqlite" driver, pure Go
+	_ "modernc.org/sqlite"
 
 	"odea/connector/internal/contract"
 )
@@ -45,7 +45,6 @@ func baseURI(osName, base string) string {
 	return (&url.URL{Scheme: "file", Path: base}).String()
 }
 
-// dsn: the URI of the database read-only, with the lock wait timeout.
 func dsn(base string, timeout time.Duration) string {
 	return baseURI(runtime.GOOS, base) + "?mode=ro&_pragma=busy_timeout(" + strconv.Itoa(int(timeout.Milliseconds())) + ")"
 }
@@ -106,7 +105,6 @@ func lineOnce(base string, timeout time.Duration, query string, args ...any) ([]
 	return values, nil
 }
 
-// text: a column value like Python (`str`), ok false if NULL or not text.
 func text(v any) (string, bool) {
 	switch x := v.(type) {
 	case string:
@@ -180,7 +178,6 @@ func readMetric(uri, sessionID string) (*Metric, error) {
 	out := &Metric{}
 	nothing := true
 	var model, entry, start, variant any
-	// `variant`, the reasoning level of the turn.
 	err = db.QueryRow("SELECT model_id, input_tokens, started_at, variant FROM model_usage "+
 		"WHERE session_id = ? AND query_source = 'main_turn' AND status = 'completed' "+
 		"ORDER BY started_at DESC LIMIT 1", sessionID).Scan(&model, &entry, &start, &variant)
@@ -240,8 +237,6 @@ func metricJournal(format string, a ...any) {
 // change of error is enough. Key: what (read, fallback) \x00 database \x00 session.
 var lastMetricError sync.Map
 
-// sayMetric: true when the line is said — the first of its kind, or an error other
-// than the last one said.
 func sayMetric(base, session, what, line string) bool {
 	keyName := what + "\x00" + base + "\x00" + session
 	if said, ok := lastMetricError.Load(keyName); ok && said == line {
@@ -281,8 +276,6 @@ func readLast(db *sql.DB, sessionID string) (Last, error) {
 	if d.LastTurnEnd >= d.Created && d.LastTurnEnd > 0 {
 		return d, nil
 	}
-	// The start of the turn in progress: the last user message, among the most recent
-	// ones.
 	var start any
 	if err := db.QueryRow("SELECT max(time_created) FROM (SELECT time_created, data FROM message "+
 		"WHERE session_id = ? ORDER BY time_created DESC LIMIT 200) "+
@@ -346,7 +339,7 @@ func Verdict(now, lastSign, deadAfterS float64, watch, inMemory bool, timeUpdate
 		last = timeUpdatedMs / 1000.0
 	}
 	age := now - last
-	minutes := int64(math.Floor(age / 60)) // int(age // 60)
+	minutes := int64(math.Floor(age / 60))
 	if age < deadAfterS {
 		return true, fmt.Sprintf("sign of life %d min ago", minutes)
 	}

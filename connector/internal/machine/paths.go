@@ -39,16 +39,13 @@ func PersonalFolder() string {
 	return h
 }
 
-// Canonical: `realpath(expanduser(chemin))`.
 func Canonical(path string) string { return RealPath(Expand(path)) }
 
-// IsDir: os.path.isdir (links followed).
 func IsDir(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && st.IsDir()
 }
 
-// IsRegularFile: os.path.isfile (links followed).
 func IsRegularFile(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && st.Mode().IsRegular()

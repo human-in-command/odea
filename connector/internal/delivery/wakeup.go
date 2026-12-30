@@ -1,4 +1,3 @@
-// The "Réveil" line of the welcome and of `agora fiche`.
 package delivery
 
 import "odea/connector/internal/contract"

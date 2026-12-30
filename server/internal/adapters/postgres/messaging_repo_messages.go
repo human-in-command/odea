@@ -154,8 +154,12 @@ func (r *MessagingRepo) AttachFilesToMessage(
 		}
 		var alreadyLinked bool
 		if err := q.QueryRow(ctx, `
-			SELECT EXISTS (SELECT 1 FROM message_files WHERE attachment_id = $1)
-		`, attID).Scan(&alreadyLinked); err != nil {
+			SELECT EXISTS (
+				SELECT 1 FROM message_files mf
+				JOIN messages msg ON msg.id = mf.message_id
+				WHERE mf.attachment_id = $1 AND msg.thread_id = $2
+			)
+		`, attID, threadID).Scan(&alreadyLinked); err != nil {
 			return nil, fmt.Errorf("check message_files for attachment %d: %w", attID, err)
 		}
 		if alreadyLinked {
@@ -356,9 +360,12 @@ func (r *MessagingRepo) ListRecentMessagesForConduct(ctx context.Context, thread
 }
 
 func (r *MessagingRepo) CountNonSystemMessagesSince(ctx context.Context, threadID int64, since time.Time) (int, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	var n int
-	err := q.QueryRow(ctx, `
+	return countNonSystemMessagesSince(ctx, QuerierFromContext(ctx, r.pool), threadID, since)
+}
+
+func countNonSystemMessagesSince(ctx context.Context, querier Querier, threadID int64, since time.Time) (int, error) {
+	var count int
+	err := querier.QueryRow(ctx, `
 		SELECT COUNT(*)::int
 		FROM messages
 		WHERE thread_id = $1
@@ -366,11 +373,11 @@ func (r *MessagingRepo) CountNonSystemMessagesSince(ctx context.Context, threadI
 		  AND kind <> 'system'
 		  AND deleted_at IS NULL
 		  AND archived_at IS NULL
-	`, threadID, since).Scan(&n)
+	`, threadID, since).Scan(&count)
 	if err != nil {
 		return 0, fmt.Errorf("count non-system messages since review for thread %d: %w", threadID, err)
 	}
-	return n, nil
+	return count, nil
 }
 
 // CountGoalRemindersSince counts the stale goal reminders recorded for the
@@ -528,4 +535,8 @@ func (r *MessagingRepo) CreateBreadcrumb(ctx context.Context, b domain.Breadcrum
 	}
 	out.Line = b.Line
 	return out, nil
+}
+
+func (r *MessagingRepo) DoneSessionChain(ctx context.Context, sessionID int64) ([]domain.SessionChainLink, error) {
+	return doneSessionChain(ctx, QuerierFromContext(ctx, r.pool), sessionID)
 }

@@ -15,8 +15,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// TestSuspensionStopsStream: suspended, delivery asks Odea for nothing any
-// more; lifted, it asks again.
 func TestSuspensionStopsStream(t *testing.T) {
 	calls := 0
 	call := v3TimedCall(t, func(m, ch string, body any, _ time.Duration, _ int64) (any, error) {
@@ -87,9 +85,6 @@ func TestSuspensionDuringTurn(t *testing.T) {
 	}
 }
 
-// TestSuspensionLogAndIdempotence: the setting is said once (not twice),
-// the lifting too, and lifting sets the wake-up (the stream starts again at
-// once).
 func TestSuspensionLogAndIdempotence(t *testing.T) {
 	var mu sync.Mutex
 	var lines []string

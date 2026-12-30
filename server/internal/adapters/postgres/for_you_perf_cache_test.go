@@ -315,7 +315,7 @@ func TestForYouBatchedQueriesParityAndCeiling(t *testing.T) {
 	mustExec(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, owner_user_id, reason, requested_at, abandoned_at) VALUES ($1, $2, 'abandoned', 'operator', 'fy-owner@odea', $3, 'timeout', $4, $4)`, sessOwn, ownerAgent, owner, now)
 
 	fyCtx, fyCounter := dbtrace.WithCounter(ctx)
-	fyData, err := uiRepo.GetForYouWithoutAlerts(fyCtx, owner, true, now)
+	fyData, err := uiRepo.GetForYouWithoutAlerts(fyCtx, owner, now)
 	if err != nil {
 		t.Fatalf("GetForYouWithoutAlerts: %v", err)
 	}

@@ -21,7 +21,6 @@ func (*Claude) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPNative, apiv3.GlobalMCPAuditable
 }
 
-// globalMCPFiles: the file a claude process started with env reads.
 func globalMCPFiles(env []string) []contract.GlobalMCPFile {
 	return []contract.GlobalMCPFile{{
 		Path:     ConfigFile(env),
@@ -31,13 +30,10 @@ func globalMCPFiles(env []string) []contract.GlobalMCPFile {
 	}}
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the file checkGlobalMCP reads for a
-// launch without its own environment.
 func (c *Claude) GlobalMCPFiles() []contract.GlobalMCPFile {
 	return globalMCPFiles(LaunchEnv(os.Environ(), nil, ""))
 }
 
-// checkGlobalMCP audits the global servers of a process about to start with env.
 func (c *Claude) checkGlobalMCP(env []string) error {
 	return c.Audit(c.conf.GlobalMCPs(), globalMCPFiles(env))
 }

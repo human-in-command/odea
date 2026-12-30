@@ -376,8 +376,9 @@
   .p2-reading-fade { display: none; }
 }
 @media (max-width: 640px) {
+  .pt-p2 { --p2-card-h: clamp(340px, calc(100dvh - 208px - env(safe-area-inset-bottom)), 760px); }
   :root #app #view-pourtoi .pt-p2 .p2-card { height: auto; min-height: min(440px, calc(100dvh - 236px - env(safe-area-inset-bottom)));
-    max-height: calc(100dvh - 224px - env(safe-area-inset-bottom)); }
+    max-height: var(--p2-card-h); }
   :root #app #view-pourtoi .pt-p2 .p2-end-card { min-height: 280px; }
 }
 @media (max-width: 760px) {
@@ -392,17 +393,16 @@
   .pt-fr-head-bar .pt-fr-chip { flex: none; white-space: nowrap; }
   .pt-fr-head-bar > .pt-fr-more:only-child { margin-left: 0; }
   :root #app #view-pourtoi .pt-p2 .p2-card { display: flex; flex-direction: column; }
-  .pt-p2 .p2-card > .pt-cwho { order: 0; padding: 11px 14px; }
-  .pt-p2 .p2-card > .p2-scroll-body { order: 1; flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-  .pt-p2 .pt-oc-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 24px;
-    -webkit-mask-image: linear-gradient(to bottom, var(--text) 0%, var(--text) calc(100% - 24px), transparent 100%);
-    mask-image: linear-gradient(to bottom, var(--text) 0%, var(--text) calc(100% - 24px), transparent 100%); }
+  .pt-p2 .p2-card > .pt-cwho { order: 0; flex: none; padding: 11px 14px; }
+  .pt-p2 .p2-card > .p2-scroll-body { order: 1; flex: 1 1 auto; min-height: clamp(110px, 24dvh, 160px); overflow: hidden; display: flex; flex-direction: column; }
+  .pt-p2 .pt-oc-text { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 16px; }
   .pt-p2 .pt-ctitle { font-size: 18.5px; line-height: 1.28; margin-bottom: 6px; }
   .pt-p2 .pt-cbody { font-size: 14px; line-height: 1.52; gap: 9px; }
   .pt-p2 .pt-cbody .p2-question-line { font-size: 14.5px; padding-top: 10px; }
   .p2-reading-fade { position: sticky; bottom: 0; height: 22px; margin-top: -22px; pointer-events: none;
     background: linear-gradient(to bottom, transparent, var(--panel)); }
-  .pt-p2 .pt-oc-side { order: 2; flex: none; max-height: 50%; overflow-y: auto; padding: 11px 14px 10px; }
+  .pt-p2 .pt-oc-text:not(.pt-more-below) .p2-reading-fade { display: none; }
+  .pt-p2 .pt-oc-side { order: 2; flex: 0 1 auto; min-height: 0; max-height: calc(var(--p2-card-h, 520px) * 0.46); overflow-y: auto; padding: 11px 14px 10px; }
   .pt-p2 .p2-dock-head .pt-qhead { display: none; }
   :root #app #view-pourtoi .pt-p2 .p2-card .pt-copts { gap: 6px; }
   :root #app #view-pourtoi .pt-p2 .p2-card .pt-copt { padding: 8px 10px; }

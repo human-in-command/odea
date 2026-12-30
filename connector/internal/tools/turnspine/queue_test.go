@@ -11,7 +11,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// fakeConv: a conversation record for the queue tests.
 type fakeConv struct {
 	key     string
 	term    bool
@@ -95,7 +94,6 @@ func (c *fakeConv) SetSpineScopes(names []string) {
 	}
 }
 
-// fakeHooks: the adapter side of the queue, faked.
 type fakeHooks struct {
 	mu         sync.Mutex
 	convs      map[string]*fakeConv

@@ -41,7 +41,8 @@ func (*Zai) AllMeans() map[string]contract.Means {
 // MachineAccounts: the plan if ZCode's vault exists, or if the configuration
 // names it.
 func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
-	label, tools, vault, quotaURL := "GLM Coding Plan", []string{"zcode"}, z.zcodeCredentials, ZaiQuota
+	label, vault, quotaURL := "GLM Coding Plan", z.zcodeCredentials, ZaiQuota
+	var tools []string
 	configured := z.conf != nil && !z.conf.Disabled
 	if configured {
 		if z.conf.Label != "" {
@@ -62,8 +63,8 @@ func (z *Zai) MachineAccounts() ([]contract.LocalAccount, error) {
 	}
 	return []contract.LocalAccount{{
 		Provider: "zai", Label: contract.Truncate(label, 100), Type: "subscription",
-		Tools: tools,
-		Conf:  contract.AccountConf{ZcodeCredentialsPath: vault, QuotaURL: quotaURL},
+		AccessMode: apiv3.AccessModeLogin, ConfiguredTools: tools,
+		Conf: contract.AccountConf{ZcodeCredentialsPath: vault, QuotaURL: quotaURL},
 	}}, nil
 }
 

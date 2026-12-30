@@ -72,6 +72,7 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		HandoffNote:      body.HandoffNote,
 		TriggerKind:      body.TriggerKind,
 		ApprovedBy:       body.ApprovedBy,
+		ToolAccountID:    namedAccountID(body.ToolAccountID),
 	})
 }
 
@@ -98,7 +99,15 @@ func (h *Handler) handleUIRequestHandoff(writer http.ResponseWriter, request *ht
 		HandoffNote:      body.HandoffNote,
 		TriggerKind:      body.TriggerKind,
 		ApprovedBy:       body.ApprovedBy,
+		ToolAccountID:    namedAccountID(body.ToolAccountID),
 	})
+}
+
+func namedAccountID(id *int64) int64 {
+	if id == nil {
+		return 0
+	}
+	return *id
 }
 
 func (h *Handler) resolveHandoffSession(writer http.ResponseWriter, request *http.Request) (int64, bool) {

@@ -21,7 +21,6 @@ import (
 	"odea/connector/internal/mcpconf"
 )
 
-// WireAllowedGlobalMCPs: contract.GlobalMCPPolicy.
 func (a *Agent) WireAllowedGlobalMCPs(allowed []string) {
 	a.mu.Lock()
 	a.allowedGlobals = mcpconf.CloneAllowedGlobals(allowed)

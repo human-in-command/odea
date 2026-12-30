@@ -254,18 +254,6 @@ func TestDocumentsEncryptionAtRestAndMixedLifecycle(t *testing.T) {
 	if err != nil || len(inv) == 0 {
 		t.Fatalf("BuildSessionThreadInventory = %+v, err=%v", inv, err)
 	}
-	foundInvTitle := false
-	for _, threadInv := range inv {
-		for _, docSum := range threadInv.PinnedDocs {
-			if docSum.Title == sentinelTitle2 {
-				foundInvTitle = true
-			}
-		}
-	}
-	if !foundInvTitle {
-		t.Fatalf("BuildSessionThreadInventory missing decrypted pinned doc title: %+v", inv)
-	}
-
 	matches, err := searchV2.FindMatches(ctx, memoryports.SearchScope{
 		ThreadIDs: []int64{fix.threadA},
 		AgentID:   fix.agentID,
@@ -501,7 +489,7 @@ func TestDecksBlocksProposalsRemarksAndRoundsEncryption(t *testing.T) {
 	if err != nil || len(prepBlocks[deck.ID]) != 1 || *prepBlocks[deck.ID][0].Content != v3Content || len(prepBlocks[deck.ID][0].Choices) != 2 {
 		t.Fatalf("ListDeckPreparationBlocks = %+v, err=%v", prepBlocks[deck.ID], err)
 	}
-	hist, err := uiV2.ListForYouHistoryEntries(ctx, fix.userID, false, 20, fix.now.Add(8*time.Minute))
+	hist, err := uiV2.ListForYouHistoryEntries(ctx, fix.userID, 20, fix.now.Add(8*time.Minute))
 	if err != nil {
 		t.Fatalf("ListForYouHistoryEntries: %v", err)
 	}

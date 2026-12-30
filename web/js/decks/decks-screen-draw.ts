@@ -7,7 +7,6 @@ import { attachedThreadsList } from '../documents/documents-paths-pure.ts';
 import { filterBanner, currentBlock, hiddenDrafts, statusClass, shownTextBefore, textKey, accounts, panelContents, filtersOf, usefulFilters, keptBeforeFilter, keptRenders } from './decks-pure.ts';
 import { markCorrected } from './decks-screen-correction.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { openOnesOf } from './decks-pure.ts';
 import { maxDocumentVersion } from './decks-pure.ts';
 import { isInPreparation, nextVersionLabel, panelProgressSignature, preparationAgentsLabel, preparationOf } from './decks-progress-pure.ts';
 
@@ -52,7 +51,7 @@ function fingerprintOf(ctx: DeckDrawCtx) {
     state.reader ? `${state.reader.state}:${state.reader.remaining}:${state.reader.unsent ? 1 : 0}` : '',
     prep ? `${prep.version}:${prep.written_panels}:${prep.total_panels}:${prep.agents}` : '',
     (state.remarks || []).map((r) => `${r.id}${r.resolved_at ? 'r' : ''}`).join(','), state.remarksError ? 1 : 0, ...state.blocks.map((b) =>
-    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${openOnesOf(b).join('.')}:${b.correction && !b.correction.rewritten ? b.correction.from_version : ''}:${panelProgressSignature(b)}`)].join('|');
+    `${b.id}:${b.version}:${b.beside ? 1 : 0}:${b.status}:${b.previous_verdict ? b.previous_verdict.version : ''}:${b.archived ? 1 : 0}:${(b.remarks || []).length}:${state.notes.get(b.id) || ''}:${state.sending.has(b.id) ? 1 : 0}:${brs.has(b.id) ? 1 : 0}:${b.correction && !b.correction.rewritten ? b.correction.from_version : ''}:${panelProgressSignature(b)}`)].join('|');
 }
 
 function focusKeyOf(ctx: DeckDrawCtx) {

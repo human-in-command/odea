@@ -79,7 +79,7 @@ func TestCatalogDrivenProviderAndToolPoliciesWithOverrides(t *testing.T) {
 	if !ok || win != "week" || scope != "core" || unc != 12 {
 		t.Errorf("PrimaryQuotaWindowForProvider(acme) = (%q, %q, %d, %v)", win, scope, unc, ok)
 	}
-	if !OfferModelAllowed("acme", "acme/free-a") || OfferModelAllowed("acme", "acme/paid-b") {
+	if !OfferModelAllowed("acme", "acme/free-a", AllowancePayerFree, AccessModeAPIKey) || OfferModelAllowed("acme", "acme/paid-b", AllowancePayerFree, AccessModeAPIKey) {
 		t.Error("OfferModelAllowed mismatch for instance-added provider whitelist")
 	}
 	if spec, ok := ActiveModelCatalog().Tool("acme-cli"); !ok || !spec.MultiProvider {

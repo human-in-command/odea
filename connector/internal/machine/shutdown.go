@@ -11,7 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Shutdown: what Stop observed.
 type Shutdown int
 
 const (
@@ -41,7 +40,6 @@ func (a Shutdown) String() string {
 // the machine.
 func ShutdownSupported() bool { return shutdownSupported }
 
-// step: the period of the monitoring after a signal.
 const step = 100 * time.Millisecond
 
 // Stop stops process `pid` if it is still the one that started at `debut`

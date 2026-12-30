@@ -42,7 +42,7 @@ func TestResumeDoesNotPassModelAgain(t *testing.T) {
 	z, l, r := holdBench(t, fake)
 	r.Model = "account:zai-individual-coding-plan/GLM-5.3"
 	depositMessage(t, l.unread, "Réponds juste : REPRISE")
-	z.drive(l) // wakes up: the holding is redone through session/resume
+	z.drive(l)
 	if fake.howMany("session/create") != 0 {
 		t.Fatal("une conversation connue se reprend, elle ne se recrée pas")
 	}
@@ -66,7 +66,7 @@ func TestSetReasoningHeld(t *testing.T) {
 	fake := newFakeEngine()
 	z, l, r := holdBench(t, fake)
 	depositMessage(t, l.unread, "Réponds juste : À CHAUD")
-	z.drive(l) // the holding happens, the turn is returned: nothing in flight
+	z.drive(l)
 	if !r.Hold || r.Turns != 1 || len(z.TurnsInFlight()) != 0 {
 		t.Fatalf("conversation tenue au repos : tenue=%v tours=%d en_vol=%v", r.Hold, r.Turns, z.TurnsInFlight())
 	}
@@ -86,7 +86,7 @@ func TestSetReasoningHeld(t *testing.T) {
 // reason, and says nothing without a session (declaration of an installation).
 func TestSetReasoningRefusedNotHeld(t *testing.T) {
 	fake := newFakeEngine()
-	z, _, r := holdBench(t, fake) // r is in the table, not held yet
+	z, _, r := holdBench(t, fake)
 	s := &contract.LocalSession{Tool: Tool, Key: r.Key}
 	err := z.SetReasoning(s, "max")
 	var refusal *contract.Refusal
@@ -180,7 +180,6 @@ func TestSetModelLevelOnlyLogsReasoningFallback(t *testing.T) {
 	}
 }
 
-// Engine default (empty request) and allowed requests do not log a fallback.
 func TestSetModelNoFallbackLogForDefaultOrAllowed(t *testing.T) {
 	fake := newFakeEngine()
 	z, _, _ := holdBench(t, fake)

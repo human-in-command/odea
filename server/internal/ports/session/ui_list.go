@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UISessionListRow holds the durable session, agent, machine, deliverer,
-// metric, and latest handoff fields needed by the UI sessions list endpoint.
 type UISessionListRow struct {
 	ID                 int64
 	AgentID            int64
@@ -69,8 +67,6 @@ type UISessionListRow struct {
 	SecretBound bool
 }
 
-// AgentThreadParticipationRow links an agent (and optionally a specific session)
-// to a thread participation.
 type AgentThreadParticipationRow struct {
 	AgentID   int64
 	ThreadID  int64
@@ -79,8 +75,6 @@ type AgentThreadParticipationRow struct {
 	SessionID *int64
 }
 
-// SessionOpenActionRow holds an unfinished action targeting a session (or a
-// legacy spawn action when sessions.spawn_action_id is NULL).
 type SessionOpenActionRow struct {
 	TargetSessionID int64
 	ID              int64
@@ -91,8 +85,6 @@ type SessionOpenActionRow struct {
 	IsFinished      bool
 }
 
-// UIInstallationRow holds machine installation capabilities and linked account
-// provider used to assemble the UI sessions list in one batch read.
 type UIInstallationRow struct {
 	ID               int64
 	MachineID        int64
@@ -100,13 +92,9 @@ type UIInstallationRow struct {
 	Capabilities     []byte
 	ParallelAccounts *bool
 	ToolAccountID    *int64
-	// Accounts are the linked accounts, with the models each declares.
-	Accounts []domain.InstallationAccount
+	Accounts         []domain.InstallationAccount
 }
 
-// SessionUIListRepository loads the durable session, thread participation,
-// message activity, open action, installation, and takeover lineage data
-// required by the UI sessions list endpoint.
 type SessionUIListRepository interface {
 	ListUISessions(ctx context.Context, ownerUserID int64) ([]UISessionListRow, error)
 	ListAgentThreadParticipations(ctx context.Context, agentIDs []int64) ([]AgentThreadParticipationRow, error)

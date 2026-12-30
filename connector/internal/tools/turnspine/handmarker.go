@@ -22,12 +22,10 @@ func handNonce() string {
 
 var markerRe = regexp.MustCompile(`\[odea-hand:([0-9A-Za-z_-]+) msgs:([0-9A-Za-z_,.-]*)\]`)
 
-// HandMarker (pure): `[odea-hand:<hand> msgs:<id,id>]`.
 func HandMarker(hand string, ids []string) string {
 	return "[odea-hand:" + hand + " msgs:" + strings.Join(ids, ",") + "]"
 }
 
-// HandSeen: a marker found in a turn's record.
 type HandSeen struct {
 	Hand string
 	IDs  []string

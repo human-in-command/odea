@@ -44,7 +44,6 @@ function forSet(tid: Id, handle: string): void {
   } catch (e) { /* storage refused */ }
 }
 
-// Exclude human and ended sessions; keep legacy whole-agent rows.
 export function forTargets<
   L extends (Partial<Pick<Participant, 'agent_type' | 'session_ended_at'>> | null | undefined)[] | null | undefined,
 >(shares: L): NonNullable<L> {
@@ -91,7 +90,6 @@ export function forPicker(tid: Id): ForPicker {
   forSel.appendChild(allOpt);
   const remembered = forRead(tid);
   if (remembered) {
-    // Short placeholder label until targets load.
     const [base, code] = remembered.split('#');
     forSel.appendChild(h('option', { value: remembered, title: remembered,
       text: code || base.split('@')[0] }));
@@ -104,7 +102,6 @@ export function forPicker(tid: Id): ForPicker {
       const v = forValue(p);
       forSel.appendChild(h('option', { value: v, title: v, text: forLabel(p) }));
     }
-    // Reset to All if remembered target left the thread.
     if ([...forSel.options].some((o: HTMLOptionElement) => o.value === chosen)) forSel.value = chosen;
     else { forSel.value = ''; forSet(tid, ''); }
   };

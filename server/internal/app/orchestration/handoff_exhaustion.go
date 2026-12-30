@@ -12,15 +12,15 @@ import (
 	"odea/server/internal/domain"
 )
 
-// handoffNamesExplicitChoice reports whether a handoff request names its tool or
-// its model: only those are refused on an exhausted subscription, arbitration
+// handoffNamesExplicitChoice reports whether a handoff request names its tool,
+// its model or its subscription: only those are refused on an exhausted subscription, arbitration
 // already avoids them.
 func handoffNamesExplicitChoice(in RequestHandoffInput) bool {
 	tool := strings.TrimSpace(in.Tool)
 	if tool != "" && !strings.EqualFold(tool, "auto") {
 		return true
 	}
-	return !domain.IsToolOwnPick(in.Model)
+	return in.ToolAccountID > 0 || !domain.IsToolOwnPick(in.Model)
 }
 
 // handoffMadeByOdea reports whether the handoff is triggered by Odea itself

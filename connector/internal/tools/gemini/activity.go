@@ -9,7 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// geminiTokens: the persisted total of a conversation.
 type geminiTokens struct {
 	Input          int64  `json:"input"`
 	Output         int64  `json:"output"`
@@ -555,7 +554,6 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// followedCondition: the session is a conversation spawned by this connector.
 func (a *Agent) followedCondition(s *contract.LocalSession) string {
 	if s == nil {
 		return "unreadable session"

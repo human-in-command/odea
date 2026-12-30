@@ -148,6 +148,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	}
 	entry.MCP = mcp
 	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
+	entry.AcceptedAccess = acceptedAccessDeclared(c.tool(name))
 	entry.LaunchConsent = consent
 	if !excluded {
 		c.declareAvailableVersion(&entry, name)

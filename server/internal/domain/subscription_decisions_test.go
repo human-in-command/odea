@@ -186,7 +186,7 @@ func TestSubscriptionDecisions_ManualOnly(t *testing.T) {
 func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 
-	t.Run("paid unmeasured API key is never auto-chosen beside measured sibling plan", func(t *testing.T) {
+	t.Run("Manual API key is never auto-chosen beside measured sibling plan", func(t *testing.T) {
 		for _, tc := range []struct {
 			name     string
 			accounts []ToolAccount
@@ -196,14 +196,14 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 				name: "2 subs: measured plan first, unmeasured paid API key second",
 				accounts: []ToolAccount{
 					{ID: 10, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
-					{ID: 20, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
+					{ID: 20, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid, ManualOnly: true},
 				},
 				wantID: 10,
 			},
 			{
 				name: "2 subs: unmeasured paid API key first, measured plan second",
 				accounts: []ToolAccount{
-					{ID: 10, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
+					{ID: 10, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid, ManualOnly: true},
 					{ID: 20, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
 				},
 				wantID: 20,
@@ -211,8 +211,8 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 			{
 				name: "3 subs: two unmeasured paid API keys + one measured plan",
 				accounts: []ToolAccount{
-					{ID: 10, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
-					{ID: 20, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
+					{ID: 10, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid, ManualOnly: true},
+					{ID: 20, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid, ManualOnly: true},
 					{ID: 30, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
 				},
 				wantID: 30,
@@ -220,9 +220,9 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 			{
 				name: "3 subs: unmeasured API key + measured plan + unmeasured API key",
 				accounts: []ToolAccount{
-					{ID: 10, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
+					{ID: 10, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid, ManualOnly: true},
 					{ID: 20, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
-					{ID: 30, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
+					{ID: 30, Provider: "anthropic", Type: AccountTypeAPI, BillingTier: BillingTierPaid, ManualOnly: true},
 				},
 				wantID: 20,
 			},
@@ -247,7 +247,7 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 				qa[SubscriptionKey(tc.wantID, "anthropic")] = subTestQuota("anthropic", 100, now)
 				choiceSat := arb.Choose(models, qa, AdvancedRank, nil)
 				if choiceSat == nil || choiceSat.Model.ToolAccountID != tc.wantID {
-					t.Fatalf("with measured plan saturated, Choose = %+v, want %d (never unmeasured paid API key)", choiceSat, tc.wantID)
+					t.Fatalf("with measured plan saturated, Choose = %+v, want %d (never a Manual API key)", choiceSat, tc.wantID)
 				}
 			})
 		}
@@ -256,8 +256,8 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 	t.Run("paid unmeasured subscription never auto-chosen beside free auto-pick sibling", func(t *testing.T) {
 		for _, reverse := range []bool{false, true} {
 			accounts := []ToolAccount{
-				{ID: 10, Provider: "openrouter", Type: AccountTypeAPI, BillingTier: BillingTierPaid},
-				{ID: 20, Provider: "openrouter", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: true},
+				{ID: 10, Provider: "mistral", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
+				{ID: 20, Provider: "mistral", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: true},
 			}
 			wantID := int64(20)
 			if reverse {
@@ -267,7 +267,7 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 			}
 			unknown := UnknownFillings(accounts, nil, now)
 			for _, acc := range accounts {
-				isUnk := unknown[SubscriptionKey(acc.ID, "openrouter")]
+				isUnk := unknown[SubscriptionKey(acc.ID, "mistral")]
 				if (acc.ID == wantID) == isUnk {
 					t.Fatalf("reverse=%v acc %d unknown=%v, want %v", reverse, acc.ID, isUnk, acc.ID != wantID)
 				}

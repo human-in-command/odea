@@ -287,13 +287,13 @@ func TestGoogleAPIKeyCatalogExposesPaidModelsWithoutBreakingFreeRules(t *testing
 	keyPath := writeTestGoogleKeyFile(t, dir, "google.key", rawKey, 0o600)
 	prov := newTestGoogleProvider(t, &config.AccountConfig{KeyFile: keyPath, Label: "Google Paid"})
 	apiAcc, accountKey := findGoogleAPIAccount(t, prov)
-	if !slices.Contains(apiAcc.Tools, "pi") || !slices.Contains(apiAcc.Tools, "opencode") {
-		t.Fatalf("expected default tools to include pi and opencode, got %v", apiAcc.Tools)
-	}
 
 	var queriedEnvs [][]string
 	runtimeFake := &fakeOpenCodeRuntime{}
 	agent := newGoogleAPITestAgent(t, dir, bin, repo, &config.ToolConfig{}, prov, runtimeFake)
+	if served := apiAcc.ServingTools([]contract.Tool{agent}); !slices.Contains(served, Tool) {
+		t.Fatalf("expected the tool to serve the API key, got %v", served)
+	}
 	agent.readModelsWithEnv = func(_ string, provider string, env []string) (string, error) {
 		queriedEnvs = append(queriedEnvs, append([]string(nil), env...))
 		switch provider {

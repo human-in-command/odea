@@ -1,5 +1,3 @@
-// The table of spawned conversations, and that of detached engines, persisted on
-// the machine.
 package zcode
 
 import (

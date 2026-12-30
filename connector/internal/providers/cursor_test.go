@@ -35,8 +35,8 @@ func TestCursorConnected(t *testing.T) {
 	if f.Identifier(c) != "cursor:Acme-Group:Enterprise" || f.Name() != "cursor" || f.Label() != "Cursor" {
 		t.Errorf("identité %q %q %q", f.Identifier(c), f.Name(), f.Label())
 	}
-	if len(c.Tools) != 1 || c.Tools[0] != "cursor-agent" {
-		t.Errorf("outils %v", c.Tools)
+	if servingTools(c) != "cursor-agent" {
+		t.Errorf("outils %v", servingTools(c))
 	}
 	if c.Conf.Subscription != "Enterprise" {
 		t.Errorf("abonnement %v", c.Conf.Subscription)

@@ -77,6 +77,7 @@ type InstallationAccount struct {
 	Status         string
 	Warm           *bool
 	MeasuredAt     *time.Time
+	BindingOrigin  BindingOrigin
 }
 
 func IsValidAccountType(t string) bool {
@@ -196,24 +197,18 @@ func NormalizeBillingTier(tier BillingTier, accountType string) BillingTier {
 	return BillingTierPaid
 }
 
-// keylessProviders declares the providers a tool is served by without any
-// account, at no cost.
-var keylessProviders = map[string]bool{
-	"opencode": true,
-}
-
 // IsKeylessProvider reports whether provider works without a user credential
 // (either a keyless free provider or local models).
 func IsKeylessProvider(provider string) bool {
-	p := strings.ToLower(strings.TrimSpace(provider))
-	return keylessProviders[p] || p == AccountTypeLocal
+	return ActiveModelCatalog().DefaultAccessMode(provider) == AccessModeKeyless ||
+		strings.EqualFold(strings.TrimSpace(provider), LocalAccountProvider)
 }
 
 // DefaultAccountBillingTier is the tier of the default account Odea opens for
 // provider when a machine names none: free for a keyless provider, else ""
 // (nothing detected, the account type decides).
 func DefaultAccountBillingTier(provider string) BillingTier {
-	if keylessProviders[strings.ToLower(strings.TrimSpace(provider))] {
+	if ActiveModelCatalog().DefaultAccessMode(provider) == AccessModeKeyless {
 		return BillingTierFree
 	}
 	return ""
@@ -329,18 +324,11 @@ func IsNativeProvider(tool, provider string) bool {
 	return strings.EqualFold(native, strings.TrimSpace(provider))
 }
 
-// requiresKnownModel declares the tools whose connector refuses a launch when no
-// model is known: they never fall back to their own default, which may be paid.
-var requiresKnownModel = map[string]bool{
-	"opencode": true,
-	"pi":       true,
-	"dsh":      true,
-}
-
 // RequiresKnownModel reports whether tool cannot be launched without a model
 // declared by its installation.
 func RequiresKnownModel(tool string) bool {
-	return requiresKnownModel[strings.ToLower(NormalizeToolAlias(tool))]
+	spec, ok := ActiveModelCatalog().Tool(tool)
+	return ok && spec.RequiresKnownModel
 }
 
 // LocalAccountHasCapacity checks whether a local account binding on an
@@ -421,7 +409,7 @@ func ManualOnlyAccounts(accounts []ToolAccount) map[string]bool {
 	autoByProv := make(map[string]bool)
 	for _, acc := range accounts {
 		prov := canonicalProvider(acc.Provider)
-		if acc.ManualOnly || IsAccountExplicitOnly(acc) {
+		if acc.ManualOnly {
 			out[SubscriptionKey(acc.ID, acc.Provider)] = true
 			if prov != "" {
 				manualByProv[prov] = true

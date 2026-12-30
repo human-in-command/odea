@@ -1,5 +1,3 @@
-// Reading the raw signal sent by a hook shim, and formatting: pure
-// functions.
 package delivery
 
 import (
@@ -23,10 +21,8 @@ func dans(l []string, s string) bool {
 	return false
 }
 
-// ReadWelcome follows `lire_accueil`: the `start` signal of a hook
-// shim, validated. The PID is required (then checked against the
-// caller's ancestry); the messaging token is never returned. ZCode: the key
-// is a `sess_…`, and the PID that of the hook shim's ZCode process.
+// ReadWelcome: the start signal of a hook shim, validated. The PID is required and checked against the caller's ancestry;
+// the messaging token is never returned. ZCode: the key is a `sess_…`, and the PID that of the hook shim's ZCode process.
 func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 	var zero contract.Signal
 	obj, ok := rawObjectMap(raw)
@@ -96,8 +92,6 @@ func (a *Welcome) ReadWelcome(raw any) (contract.Signal, error) {
 	return s, nil
 }
 
-// ModeClass follows `classe_de_mode`: `bypass` / `prompting`, or ""
-// (None).
 func ModeClass(mode string) string {
 	if !dans(permissionModes, mode) {
 		return ""
@@ -108,7 +102,6 @@ func ModeClass(mode string) string {
 	return "prompting"
 }
 
-// DeclarationSystem is the typed system sub-object sent in POST /api/v3/sessions.
 type DeclarationSystem struct {
 	OS      string `json:"os,omitempty"`
 	Kernel  string `json:"kernel,omitempty"`
@@ -122,7 +115,6 @@ func (s DeclarationSystem) empty() bool {
 	return s.OS == "" && s.Kernel == "" && s.Arch == "" && s.WSL == nil && s.Version == "" && s.Shell == ""
 }
 
-// DeclarationPayload is the typed request body sent to POST /api/v3/sessions.
 type DeclarationPayload struct {
 	AgentType  string             `json:"agent_type"`
 	Repo       string             `json:"repo"`
@@ -152,12 +144,8 @@ func (p DeclarationPayload) WithSecrets(pair sessionsecrets.Pair) DeclarationPay
 	return p
 }
 
-// DeclarationBody follows `corps_declaration`: the body of `POST
-// /api/v3/sessions` for a hook shim session. `o`: the tool's adapter (its
-// adapter name and its own fields are optional capabilities,
-// contract.AdapterName and contract.DeclarationFields — ZCode: the
-// `zcode-boite` adapter, and never a pid, one ZCode process carries several
-// sessions: it does not designate its own, as the ZCode hook declared it).
+// The adapter's optional capabilities are contract.AdapterName and contract.DeclarationFields.
+// ZCode never sends a pid: one ZCode process carries several sessions, so it does not designate its own.
 func DeclarationBody(sig contract.Signal, repo string, system contract.System, o contract.Tool) DeclarationPayload {
 	tool := sig.Tool
 	adapter := tool
@@ -205,10 +193,8 @@ func DeclarationBody(sig contract.Signal, repo string, system contract.System, o
 	return body
 }
 
-// IdentityLine follows `ligne_identite`. The displayed label of the tool
-// ("Claude Code", "ZCode"…) comes from its adapter (Label()), looked up in
-// the welcome's registry; "?" or the raw name if unknown locally (for
-// example the identity comes from Odea, not from this machine).
+// The label comes from the adapter's Label(), looked up in the welcome's registry; "?" or the raw name if unknown locally,
+// since the identity may come from Odea, not from this machine.
 func (a *Welcome) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, role string) string {
 	repo := ident.Repo
 	if repo == "" {
@@ -244,14 +230,11 @@ func (a *Welcome) IdentityLine(ident contract.WelcomeIdentity, sid int64, code, 
 	return "Odea — " + machine + " › " + repo + " › " + tool + " · " + sess + end
 }
 
-// WelcomeSheetPath follows `chemin_fiche`: full at startup only, short otherwise.
 func WelcomeSheetPath(sid int64, source string) string {
 	return welcomeSheetPath(sid, source != "startup")
 }
 
-// welcomeSheetPath: the path of the welcome sheet of all tools
-// (`access=command`), full or short — the short one is also asked again when
-// the full one exceeds the tool's cap (BoundWelcome, served.go).
+// The short path is asked again when the full sheet exceeds the tool's cap (BoundWelcome, served.go).
 func welcomeSheetPath(sid int64, short bool) string {
 	c := ""
 	if short {
@@ -260,7 +243,6 @@ func welcomeSheetPath(sid int64, short bool) string {
 	return fmt.Sprintf("/api/v3/sessions/%d/welcome?format=json&access=command%s", sid, c)
 }
 
-// RefusalText follows `texte_refus`.
 func RefusalText(e *api.Refusal) string {
 	var parts []string
 	for _, x := range []string{e.ErrorName + ":", strings.TrimSpace(e.Why()), strings.TrimSpace(e.WhatToDo())} {

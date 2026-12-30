@@ -124,7 +124,6 @@ func UnderRepositoryRoot(repo string, roots []string) (string, bool) {
 	return "", false
 }
 
-// windowsBase, windowsDir, joinWindows: on an already normalized path.
 func windowsBase(p string) string {
 	if len(p) <= 3 {
 		return ""
@@ -147,7 +146,6 @@ func joinWindows(a, b string) string {
 	return a + `\` + b
 }
 
-// subKey: is `cle` equal to `racine` or below it, by components?
 func subKey(key, root string) bool {
 	return key == root || strings.HasPrefix(key, strings.TrimSuffix(root, `\`)+`\`)
 }
@@ -209,7 +207,6 @@ func CloudVolume(name string) bool {
 	return false
 }
 
-// WindowsEnv: what WindowsDiscoveryConf reads from the system, injected.
 type WindowsEnv struct {
 	Profile string              // %USERPROFILE%
 	Drive   string              // %SystemDrive% ("C:")
@@ -280,8 +277,6 @@ func WindowsDiscoveryConf(conf *config.MachineConfig, e WindowsEnv) *contract.Ru
 	}
 }
 
-// WindowsEntry: a folder entry (os.ReadDir); Reparse: junction, symbolic link,
-// mount point (FILE_ATTRIBUTE_REPARSE_POINT).
 type WindowsEntry struct {
 	Name    string
 	Folder  bool
@@ -298,7 +293,6 @@ type WindowsDisk struct {
 	Stat func(path string) (WindowsEntry, error)
 }
 
-// WindowsRepository: a found repository; Main: the repository of a worktree.
 type WindowsRepository struct {
 	Path string
 	Main string

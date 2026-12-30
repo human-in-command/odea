@@ -49,7 +49,6 @@ const (
 	Unreachable = 3
 )
 
-// ServiceWait: the wait for the service socket after it starts.
 const ServiceWait = 15 * time.Second
 
 // outils: the registered tool adapters (installation no longer names
@@ -57,7 +56,6 @@ const ServiceWait = 15 * time.Second
 // capabilities of each tool, `contrat.Hooks` first).
 func theTools(m contract.Machine) []contract.Tool { return tools.All(m, nil, nil) }
 
-// installation: the state of a pass.
 type installation struct {
 	o              Options
 	c              state.Paths
@@ -66,8 +64,7 @@ type installation struct {
 	name           string
 	publicationKey string // Ed25519 public key received at enrollment (TOFU)
 	choices        connector.Choices
-	// legacy: the environment of the old installation.
-	legacy *LegacyEnv
+	legacy         *LegacyEnv
 }
 
 // legacyEnv: the real environment of the detection and cleanup of the old
@@ -107,7 +104,6 @@ func (in *installation) say(format string, args ...any) {
 	fmt.Fprintf(in.o.Output, format+"\n", args...)
 }
 
-// Install: the full pass; returns the exit code.
 func Install(o Options) int {
 	if o.Output == nil {
 		o.Output = os.Stdout
@@ -262,7 +258,6 @@ func (in *installation) findToken() (string, *ConfigView, error) {
 	return "", nil, err
 }
 
-// localConf: config.json, otherwise empty.
 func (in *installation) localConf() *config.MachineConfig {
 	if machine.IsRegularFile(in.c.Config) {
 		if conf, err := readConf(in.c.Config); err == nil {

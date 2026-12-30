@@ -177,6 +177,7 @@ type rawInstallation struct {
 	CompatStatus       string                     `json:"compat_status" api:"hidden"`
 	MCP                *apiv3.InstallationMCP     `json:"mcp" api:"hidden"`
 	ParallelAccounts   *bool                      `json:"parallel_accounts" api:"hidden"`
+	AcceptedAccess     *[]apiv3.AcceptedAccess    `json:"accepted_access" api:"items=@acceptedAccessShape,null"`
 	LaunchConsent      *apiv3.LaunchConsent       `json:"launch_consent" api:"type=@launchConsentShape,null"`
 	AvailableVersion   string                     `json:"available_version" api:"null,max=64"`
 	AvailableCheckedAt string                     `json:"available_checked_at" api:"null,max=40"`
@@ -309,6 +310,9 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		if err == nil {
 			caps, err = withParallelAccounts(caps, it.ParallelAccounts)
+		}
+		if err == nil {
+			caps, err = withAcceptedAccess(caps, it.AcceptedAccess)
 		}
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, domain.InvalidInput(

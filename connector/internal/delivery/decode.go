@@ -8,8 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// NormalizeDeliveryItem converts a typed apiv3.DeliveryItem into Message.
-// It returns false when any field needs the tolerant JSON fallback reader.
+// It returns false when a field needs the tolerant JSON fallback reader.
 func NormalizeDeliveryItem(it apiv3.DeliveryItem) (Message, bool) {
 	if it.Cursor == "" {
 		return Message{}, false
@@ -128,8 +127,6 @@ func normalizeDeliveryMessage(cursor string, mo *apiv3.DeliveryMessage) (Message
 	}, true
 }
 
-// ErrUnreadable: a mailbox element that cannot be normalized (KeyError,
-// TypeError of the Python).
 type ErrUnreadable struct{ What string }
 
 func (e *ErrUnreadable) Error() string { return "unreadable element: " + e.What }
@@ -248,8 +245,6 @@ func parseReplyFileRaw(raw json.RawMessage) *apiv3.ReplyFile {
 	return &f
 }
 
-// Normalize follows `normaliser`: a mailbox element (Odea's shape) → the
-// normalized message.
 func Normalize(raw []byte) (Message, error) {
 	item, ok := rawObjectMap(raw)
 	if !ok {
@@ -390,8 +385,7 @@ func parseAnswerProgressRaw(raw json.RawMessage) *apiv3.DeliveryAnswerProgress {
 	return &out
 }
 
-// senderOfRaw: `name@machine`; another owner's agent, which Odea serves
-// without a handle, by its name; "Odea" without an author.
+// `name@machine`; another owner's agent, which Odea serves without a handle, by its name; "Odea" without an author.
 func senderOfRaw(raw json.RawMessage) string {
 	a, ok := rawObjectMap(raw)
 	if !ok {

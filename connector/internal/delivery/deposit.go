@@ -1,4 +1,3 @@
-// Dropping off the hook shim's messages on a thread.
 package delivery
 
 import (
@@ -9,8 +8,6 @@ import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/incidents"
 )
-
-// -- drop off --------------------------------------------------------------
 
 func (l *Deliverer) say(s *Served, text string) {
 	release, free := l.use(s.Tool)
@@ -28,7 +25,6 @@ type normalizedItem struct {
 	err error
 }
 
-// Deposit follows `_deposer`: the elements of a page, in order.
 func (l *Deliverer) Deposit(s *Served, items []json.RawMessage) {
 	normalized := make([]normalizedItem, len(items))
 	for i, it := range items {

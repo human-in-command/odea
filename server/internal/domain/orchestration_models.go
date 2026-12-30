@@ -116,8 +116,8 @@ const OpenRouterFreeRouter = "openrouter/openrouter/free"
 
 // OfferModelAllowed reports whether a machine-offered model identifier may be
 // selected for a provider according to its catalog offer_policy.
-func OfferModelAllowed(provider, modelID string) bool {
-	return ActiveModelCatalog().OfferModelAllowed(provider, modelID)
+func OfferModelAllowed(provider, modelID string, payer AllowancePayer, mode AccessMode) bool {
+	return ActiveModelCatalog().OfferModelAllowed(provider, modelID, payer, mode)
 }
 
 func CautionFactor(provider string) float64 {

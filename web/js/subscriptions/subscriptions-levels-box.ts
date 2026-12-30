@@ -3,7 +3,6 @@ import { api, h } from '../core/core.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { action } from '../machines/machines.ts';
 import { refreshPlans } from '../plans/plans.ts';
-import { isExplicitOnlyAccount } from '../plans/account-quota-pure.ts';
 import { chooseModel, levelRows, restoreLevel } from '../plans/subscription-models-pure.ts';
 import { isMultiQuota, quotaKeysOf, quotaName } from '../plans/subscription-quotas-pure.ts';
 
@@ -65,7 +64,6 @@ function levelModels(c: SubscriptionAccount, view: PanelView | null, msg: HTMLEl
 }
 
 export function levelBoxes(c: SubscriptionAccount, view: PanelView | null, msg: HTMLElement, onReload: () => Promise<void>): HTMLElement | null {
-  if (isExplicitOnlyAccount(c)) return null;
   if (!view || !isMultiQuota(c)) return levelModels(c, view, msg, onReload, null);
   const quotas = quotaKeysOf(c).map((key) => {
     const box = levelModels(c, view, msg, onReload, { key, accountId: c.id ?? null, slots: view?.level_slots ?? null });

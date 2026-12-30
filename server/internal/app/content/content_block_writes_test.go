@@ -48,31 +48,6 @@ func TestCheckProposalAcceptableOrder(t *testing.T) {
 	}
 }
 
-func TestPlanCorrectionEditAndArchive(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
-	old, redo := "old", "to_redo"
-	st := contentports.BlockCorrectionState{Type: string(domain.BlockTypeText), Content: &old, Status: &redo}
-	run := correctionRun{operation: "edit", now: now, humanAgentID: 7}
-	text := "new\r\ntext"
-	plan, err := planCorrection(st, run, &text, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if plan.newContent == nil || *plan.newContent != "new\ntext" || plan.newStatus == nil || *plan.newStatus != "to_review" {
-		t.Fatalf("unexpected edit plan: %+v", plan)
-	}
-	empty := " "
-	if _, err := planCorrection(st, run, &empty, nil); !isRefusalStatus(err, 400) && !isRefusalStatus(err, 422) {
-		t.Fatalf("an empty content must be refused, got %v", err)
-	}
-	run.operation = "archive"
-	plan, err = planCorrection(st, run, &text, nil)
-	if err != nil || plan.newArchAt == nil || *plan.newArchBy != 7 || plan.content != nil {
-		t.Fatalf("unexpected archive plan: %+v (err=%v)", plan, err)
-	}
-}
-
 func isRefusalStatus(err error, status int) bool {
 	var ref *domain.Refusal
 	return errors.As(err, &ref) && ref.Status == status

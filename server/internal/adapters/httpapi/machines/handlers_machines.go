@@ -318,6 +318,10 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 
 		detectedTier := domain.NormalizeBillingTier(ta.BillingTier, ta.Type)
 		effectiveTier := domain.EffectiveBillingTier(detectedTier, ta.BillingTierOverride)
+		access := domain.WithSubscriptionAccess(domain.ToolAccount{
+			Provider: ta.Provider, Type: ta.Type, Key: ta.Key,
+			AccessMode: ta.AccessMode, CredentialCustody: ta.CredentialCustody, CredentialState: ta.CredentialState,
+		})
 		out = append(out, overviewToolAccountJSON{
 			ID:                    ta.ID,
 			Provider:              ta.Provider,
@@ -328,6 +332,9 @@ func buildOverviewToolAccounts(now time.Time, snap machinesapp.MachinesOverviewS
 			DetectedBillingTier:   detectedTier,
 			BillingTierOverride:   httpx.SessionBillingTierPtr(ta.BillingTierOverride),
 			EffectiveBillingTier:  effectiveTier,
+			AccessMode:            access.AccessMode,
+			CredentialCustody:     access.CredentialCustody,
+			CredentialState:       access.CredentialState,
 			BillingTierOverrideAt: httpx.NullableTimeStr(ta.BillingTierOverrideAt),
 			PreferredTool:         httpx.NullableStrPtr(ta.PreferredTool),
 			PromptCacheTTL:        httpx.PromptCacheChoicePtr(ta.PromptCacheTTL),

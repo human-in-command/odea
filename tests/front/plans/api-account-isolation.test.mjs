@@ -7,27 +7,35 @@ import { levelMatrix } from '../../../web/js/plans/subscription-models-pure.ts';
 import { resolveNextLaunchAccount } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 
 const subscription = { id: 1, provider: 'google', type: 'subscription', label: 'Plan' };
-const apiKey = { id: 2, provider: 'google', type: 'api', label: 'Key' };
+const apiKey = { id: 2, provider: 'google', type: 'api', label: 'Key', manual_only: true };
+const autoKey = { ...apiKey, manual_only: false };
 
-test('an API account is explicit-only: manual, never switched to auto', () => {
+test('an API account moves between manual, auto and suspended like any other', () => {
   assert.equal(accountArbitrationMode(apiKey), 'manual');
-  assert.equal(accountArbitrationMode({ ...apiKey, suspended: true }), 'suspended');
-  assert.deepEqual(arbitrationModeSteps(apiKey, 'auto'), []);
-  assert.deepEqual(arbitrationModeSteps({ ...apiKey, suspended: true }, 'auto'), []);
-  assert.deepEqual(arbitrationModeSteps({ ...apiKey, suspended: true }, 'manual'),
-    [{ kind: 'suspended', body: { suspended: false } }]);
+  assert.equal(accountArbitrationMode(autoKey), 'auto');
+  assert.equal(accountArbitrationMode({ ...autoKey, suspended: true }), 'suspended');
+  assert.deepEqual(arbitrationModeSteps(apiKey, 'auto'), [{ kind: 'manual_only', body: { manual_only: false } }]);
+  assert.deepEqual(arbitrationModeSteps(autoKey, 'manual'), [{ kind: 'manual_only', body: { manual_only: true } }]);
+  assert.deepEqual(arbitrationModeSteps(autoKey, 'suspended'), [{ kind: 'suspended', body: { suspended: true } }]);
+  assert.deepEqual(arbitrationModeSteps({ ...apiKey, suspended: true }, 'auto'),
+    [{ kind: 'suspended', body: { suspended: false } }, { kind: 'manual_only', body: { manual_only: false } }]);
   assert.equal(isManualOnlyProvider([apiKey]), true);
-  assert.equal(isManualOnlyProvider([subscription]), false);
+  assert.equal(isManualOnlyProvider([autoKey]), false);
 });
 
-test('an API account has no column in the level matrix', () => {
+test('a free unmeasured API account follows its manual mark, not the free opt-in', () => {
+  const free = { ...autoKey, billing_tier: 'free', filling_known: false, quotas: [] };
+  assert.equal(accountArbitrationMode(free), 'auto');
+  assert.deepEqual(arbitrationModeSteps(free, 'manual'), [{ kind: 'manual_only', body: { manual_only: true } }]);
+});
+
+test('an API account has its column in the level matrix', () => {
   const models = [{ provider: 'google', tool: 'gemini', model: 'm', effort: '', rank: 10, default_rank: 10,
     current: true, serves_ranks: [10] }];
-  assert.deepEqual(levelMatrix([subscription, apiKey], models).columns.map((c) => c.id), [1]);
-  assert.deepEqual(levelMatrix([apiKey], models).columns, []);
+  assert.deepEqual(levelMatrix([subscription, apiKey], models).columns.map((c) => c.id), [1, 2]);
 });
 
-test('a next launch named by provider alone never designates an API account', () => {
+test('a next launch named by provider alone can designate an API account', () => {
   const view = { next_launch: { provider: 'google' } };
-  assert.equal(resolveNextLaunchAccount([apiKey, subscription], view).id, 1);
+  assert.equal(resolveNextLaunchAccount([autoKey, subscription], view).id, 2);
 });

@@ -115,7 +115,7 @@ var forYouHistoryDecksBranchSQL = `
 	      OR (t.state = 'closed' AND d.state <> 'draft')
 	  )
 	ORDER BY decided_at DESC, d.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryPermissionsBranchSQL = `
@@ -171,7 +171,7 @@ const forYouHistoryPermissionsBranchSQL = `
 	WHERE m.owner_user_id = $1
 	  AND (pr.state <> 'open' OR pr.decided_at IS NOT NULL)
 	ORDER BY decided_at DESC, pr.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryConsentsBranchSQL = `
@@ -223,10 +223,10 @@ const forYouHistoryConsentsBranchSQL = `
 	JOIN installations i ON i.id = act.target_installation_id
 	JOIN machines m ON m.id = i.machine_id
 	WHERE m.owner_user_id = $1
-	  AND act.type = $4
+	  AND act.type = $3
 	  AND act.state NOT IN ('requested', 'in_progress')
 	ORDER BY decided_at DESC, act.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryJoinRequestsBranchSQL = `
@@ -288,7 +288,7 @@ const forYouHistoryJoinRequestsBranchSQL = `
 	  AND t.state <> 'archived'
 	  AND ` + uiUserSeesThreadSQL + `
 	ORDER BY er.resolved_at DESC, er.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryEnrollmentsBranchSQL = `
@@ -313,7 +313,7 @@ const forYouHistoryEnrollmentsBranchSQL = `
 	       COALESCE(e.decided_by, '') AS decided_by,
 	       COALESCE((e.state IN ('approved', 'delivered', 'rejected') AND (
 	           (e.owner_user_id = $1 AND COALESCE(e.decided_by, '') = '')
-	           OR LOWER(COALESCE(e.decided_by, '')) IN (LOWER(COALESCE(u1.login, '')), LOWER(COALESCE(u1.login, '') || '@' || $5::text), LOWER(COALESCE(u1.display_name, '')))
+	           OR LOWER(COALESCE(e.decided_by, '')) IN (LOWER(COALESCE(u1.login, '')), LOWER(COALESCE(u1.login, '') || '@' || $4::text), LOWER(COALESCE(u1.display_name, '')))
 	       )), FALSE) AS decided_by_me,
 	       NULL::bigint AS machine_id,
 	       e.machine_name AS machine_name,
@@ -342,9 +342,9 @@ const forYouHistoryEnrollmentsBranchSQL = `
 	FROM enrollments e
 	LEFT JOIN users u1 ON u1.id = $1
 	WHERE e.state <> 'pending'
-	  AND (e.owner_user_id = $1 OR $2)
+	  AND e.owner_user_id = $1
 	ORDER BY decided_at DESC, e.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryAgentInvitesBranchSQL = `
@@ -404,7 +404,7 @@ const forYouHistoryAgentInvitesBranchSQL = `
 	  AND p.state <> 'pending'
 	  AND t.state <> 'archived'
 	ORDER BY decided_at DESC, p.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryGatewaysBranchSQL = `
@@ -459,7 +459,7 @@ const forYouHistoryGatewaysBranchSQL = `
 	  AND t.state <> 'archived'
 	  AND ` + uiUserSeesThreadSQL + `
 	ORDER BY decided_at DESC, g.id DESC
-	LIMIT $3
+	LIMIT $2
 `
 
 const forYouHistoryAlertsBranchSQL = `
@@ -513,5 +513,5 @@ const forYouHistoryAlertsBranchSQL = `
 	WHERE a.owner_user_id = $1
 	  AND a.resolved_at IS NOT NULL
 	ORDER BY a.resolved_at DESC, a.id DESC
-	LIMIT $3
+	LIMIT $2
 `

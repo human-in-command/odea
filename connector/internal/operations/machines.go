@@ -452,6 +452,9 @@ func terminateIDAndState(act apiv3.Action, raw json.RawMessage) (string, string)
 }
 
 func (g *Operations) finish(a A, _ *string) (Output, error) {
+	if a.Has("ask_human") {
+		return g.askHumanToEnd(a)
+	}
 	// a session OR the action of a never declared spawn.
 	if a.Bool("session") == a.Bool("action") {
 		return Output{}, usage("a session or --action (one of the two)", "a declared session: odea terminate <session>; a never-declared spawn: odea terminate --action <spawn action #>")
@@ -475,6 +478,30 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 	id, state := terminateIDAndState(resp.Action, raw)
 	return Output{Text: "ok termination of session " + a.String("session") + " requested (action " + id + ", " +
 		state + ")", Raw: raw}, nil
+}
+
+func (g *Operations) askHumanToEnd(args A) (Output, error) {
+	if args.Bool("action") || !args.Bool("session") {
+		return Output{}, usage("a session, not --action, with --ask-human", `odea terminate <session> --ask-human "<reason>"`)
+	}
+	reason := strings.TrimSpace(args.String("ask_human"))
+	if reason == "" {
+		return Output{}, usage("a reason for --ask-human", `odea terminate <session> --ask-human "<reason>", in a few sentences the owner reads`)
+	}
+	session := args.String("session")
+	resp, raw, err := answeredRuntime[apiv3.SessionTerminationRequestRecorded](g, "POST",
+		"/api/v3/sessions/"+url.PathEscape(session)+"/termination-requests", endRequestBody{Reason: reason})
+	if err != nil {
+		return Output{}, err
+	}
+	id := strconv.FormatInt(resp.Request.ID, 10)
+	if !resp.Created {
+		return Output{Text: "request to end session " + session + " already pending since " +
+			resp.Request.CreatedAt.In(Paris).Format("2006-01-02 15:04") + " (request " + id + "): " +
+			resp.Request.Reason + " — the owner has not answered yet", Raw: raw}, nil
+	}
+	return Output{Text: "ok request to end session " + session + " sent to its owner (request " + id +
+		", pending): the owner answers in Odea", Raw: raw}, nil
 }
 
 // -- handing off --

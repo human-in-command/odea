@@ -21,6 +21,13 @@ type accountCodeBody struct {
 	NewCode     string   `json:"new_code" api:"required"`
 }
 
+type accountProfileBody struct {
+	_           struct{} `api:"name=AccountProfileBody"`
+	DisplayName *string  `json:"display_name" api:"max=100"`
+	Email       *string  `json:"email" api:"max=254"`
+	CurrentCode *string  `json:"current_code" api:"max=160"`
+}
+
 type loginBody struct {
 	_     struct{} `api:"name=agora__v3__ui__access__LoginBody,title=LoginBody"`
 	Login string   `json:"login" api:"null,max=254"`

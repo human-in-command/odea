@@ -11,7 +11,6 @@ import (
 // and it and its children (MCP, node_repl) stop together.
 func newGroup(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
-// killGroupOf: SIGKILL to the engine's whole group.
 func killGroupOf(pid int) { _ = syscall.Kill(-pid, syscall.SIGKILL) }
 
 // startRelay: the relay in its own session; it is the systemd scope
