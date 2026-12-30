@@ -177,7 +177,7 @@ func (r *AuthRepo) UpdateUserProfile(ctx context.Context, userID int64, displayN
 	err := querier.QueryRow(ctx, `
 		UPDATE users
 		SET display_name = COALESCE($2, display_name),
-		    email = COALESCE($3, email)
+		    email = COALESCE(lower($3), email)
 		WHERE id = $1
 		RETURNING id, login, display_name, email, platform_admin, state, created_at
 	`, userID, displayName, email).Scan(

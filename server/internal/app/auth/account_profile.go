@@ -62,8 +62,8 @@ func (s *Service) changeEmail(ctx context.Context, input ProfileChangeInput, nam
 	if input.CookieToken == "" {
 		return domain.User{}, domain.Forbidden(
 			apiv3.CodeNotOperator,
-			"Only a signed-input browser can change the e-mail address.",
-			"Sign input to the web interface and change it there.",
+			"Only a signed-in browser can change the e-mail address.",
+			"Sign in to the web interface and change it there.",
 		)
 	}
 	if strings.TrimSpace(input.CurrentCode) == "" {
