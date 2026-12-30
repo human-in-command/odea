@@ -26,9 +26,9 @@ func TestStoredDetailsKeepTheirJSON(t *testing.T) {
 		"organization":       {organizationDetails{OrganizationID: 7}, `{"organization_id":7}`},
 		"team":               {teamDetails{Name: "Ops", OrganizationID: 7}, `{"name":"Ops","organization_id":7}`},
 		"login":              {loginDetails{Login: "a"}, `{"login":"a"}`},
-		"team member remove": {teamMemberRemoveDetails{Login: "a", Threads: []int64{}}, `{"login":"a","threads":[]}`},
+		"team member remove": {teamMemberRemoveDetails{Login: "a", Threads: []int64{}}, `{"login":"a","organization_id":0,"threads":[]}`},
 		"team member remove without list": {
-			teamMemberRemoveDetails{Login: "a"}, `{"login":"a","threads":null}`,
+			teamMemberRemoveDetails{Login: "a"}, `{"login":"a","organization_id":0,"threads":null}`,
 		},
 		"organization member": {
 			organizationMemberDetails{Login: "a", Role: "admin", Threads: []int64{7}},
@@ -39,7 +39,7 @@ func TestStoredDetailsKeepTheirJSON(t *testing.T) {
 			`{"login":"a","previous_role":"member","role":"admin"}`,
 		},
 		"user organization":   {userOrganizationDetails{Login: "a", OrganizationID: 7}, `{"login":"a","organization_id":7}`},
-		"user create":         {userCreateDetails{Login: "a", Via: "invitation"}, `{"login":"a","via":"invitation"}`},
+		"user create":         {userCreateDetails{Login: "a", Via: "invitation"}, `{"login":"a","organization_id":0,"via":"invitation"}`},
 		"invitation accept":   {invitationAcceptDetails{OrganizationID: 7, Role: "member"}, `{"organization_id":7,"role":"member"}`},
 		"availability member": {availabilityMemberDetails{AgentID: 7, TeamID: 8}, `{"agent_id":7,"team_id":8}`},
 		"availability grant": {

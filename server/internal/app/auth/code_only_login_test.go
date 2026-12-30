@@ -57,7 +57,7 @@ func TestCodeOnlySignInCountsPersonalAccounts(t *testing.T) {
 			ctx := context.Background()
 			_, base := newCodeTestService(t)
 			repo := codeOnlyRepo{codeFakeRepo: base, users: tc.users}
-			svc := NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, CodeChange: repo},
+			svc := NewService(passkeyFakeTx{}, Stores{Sessions: repo, Users: repo, Browsers: repo},
 				passkeyFakeClock{now: time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)})
 
 			state, err := svc.SessionState(ctx, "")

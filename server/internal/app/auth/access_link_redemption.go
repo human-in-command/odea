@@ -84,7 +84,7 @@ func (s *Service) spendAccessLink(ctx context.Context, found domain.AccessLink, 
 			return err
 		}
 		return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(userID, link,
-			domain.AccessLinkActionUse, now, redemption.RemoteIP, redemption.UserAgent))
+			domain.AuditActionAccessLinkUse, now, redemption.RemoteIP, redemption.UserAgent))
 	})
 	if err != nil {
 		return "", err

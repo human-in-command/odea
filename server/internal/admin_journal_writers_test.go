@@ -16,15 +16,10 @@ import (
 func TestEveryJournalActionHasAWriter(t *testing.T) {
 	awaited := map[domain.AuditAction]string{
 		domain.AuditActionAdministratorWithdraw: "no code withdraws the administrator right yet",
-		domain.AuditActionMembershipRoleChange:  "no code changes the role of a member yet",
-		domain.AuditActionAccessLinkCreate:      "access links arrive with #1823",
-		domain.AuditActionAccessLinkUse:         "access links arrive with #1823",
-		domain.AuditActionAccessLinkExpire:      "access links arrive with #1823",
-		domain.AuditActionAccessLinkRevoke:      "access links arrive with #1823",
 	}
 	names := auditActionNames(t)
 	written := selectorsUsedBy(t, "adapters", "app")
-	for _, kind := range domain.AllAdministrationKinds() {
+	for _, kind := range domain.AdministrationKinds() {
 		for _, action := range kind.AuditActions() {
 			name, declared := names[action]
 			if !declared {

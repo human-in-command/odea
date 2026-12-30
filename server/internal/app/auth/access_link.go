@@ -50,7 +50,7 @@ func (s *Service) CreateAccessLink(ctx context.Context, request AccessLinkReques
 			return err
 		}
 		return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(request.ActorUserID, created.Link,
-			domain.AccessLinkActionCreate, now, "", ""))
+			domain.AuditActionAccessLinkCreate, now, "", ""))
 	})
 	if err != nil {
 		return CreatedAccessLink{}, err
@@ -87,10 +87,10 @@ func (s *Service) retireAccessLink(txCtx context.Context, actorUserID int64, tar
 	if err := s.stores.AccessLinks.SaveAccessLinkEnd(txCtx, closed); err != nil {
 		return err
 	}
-	return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(actorUserID, closed, domain.AccessLinkActionExpire, now, "", ""))
+	return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(actorUserID, closed, domain.AuditActionAccessLinkExpire, now, "", ""))
 }
 
-func accessLinkEvent(actorUserID int64, link domain.AccessLink, action domain.AccessLinkAction, now time.Time, remoteIP, userAgent string) authports.AccessLinkEvent {
+func accessLinkEvent(actorUserID int64, link domain.AccessLink, action domain.AuditAction, now time.Time, remoteIP, userAgent string) authports.AccessLinkEvent {
 	event := authports.AccessLinkEvent{
 		ActorUserID: actorUserID, Link: link, Action: action, At: now,
 		IP: strings.TrimSpace(remoteIP), Browser: userAgent,
@@ -130,7 +130,7 @@ func (s *Service) RevokeAccessLink(ctx context.Context, actorUserID, linkID int6
 		if err := s.stores.AccessLinks.SaveAccessLinkEnd(txCtx, link); err != nil {
 			return err
 		}
-		return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(actorUserID, link, domain.AccessLinkActionRevoke, now, "", ""))
+		return s.stores.AccessLinkAudit.RecordAccessLinkEvent(txCtx, accessLinkEvent(actorUserID, link, domain.AuditActionAccessLinkRevoke, now, "", ""))
 	})
 	if err != nil {
 		return domain.AccessLink{}, err

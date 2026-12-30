@@ -109,7 +109,6 @@ test('app.ts and documents.ts reference every lazy entry point via literal dynam
     'network/network-pure.ts',
     'documents/documents-screen.ts',
     'documents/all-documents.ts',
-    'admin/admin.ts',
     'admin/admin-console.ts',
     'projects/repositories.ts',
     'sessions/sessions.ts',

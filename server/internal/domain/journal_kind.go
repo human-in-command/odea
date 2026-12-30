@@ -30,11 +30,8 @@ const (
 )
 
 func AllJournalKinds() []JournalKind {
-	return append([]JournalKind{JournalKindSignIn}, AllAdministrationKinds()...)
-}
-
-func AllAdministrationKinds() []JournalKind {
 	return []JournalKind{
+		JournalKindSignIn,
 		JournalKindAccountCreated, JournalKindAccountSuspended, JournalKindAccountReactivated,
 		JournalKindAdministratorGiven, JournalKindAdministratorWithdrawn,
 		JournalKindAccessLinkCreated, JournalKindAccessLinkUsed, JournalKindAccessLinkExpired, JournalKindAccessLinkRevoked,
@@ -42,6 +39,10 @@ func AllAdministrationKinds() []JournalKind {
 		JournalKindTeamCreated, JournalKindTeamRemoved, JournalKindInvitationCreated, JournalKindInvitationRevoked,
 		JournalKindMachineLinked, JournalKindMachineRemoved,
 	}
+}
+
+func AdministrationKinds() []JournalKind {
+	return AllJournalKinds()[1:]
 }
 
 func (k JournalKind) Valid() bool { return inList(k, AllJournalKinds()) }
@@ -92,7 +93,7 @@ func (k JournalKind) AuditActions() []AuditAction {
 }
 
 func JournalKindOfAuditAction(action AuditAction) (JournalKind, bool) {
-	for _, kind := range AllAdministrationKinds() {
+	for _, kind := range AdministrationKinds() {
 		if slices.Contains(kind.AuditActions(), action) {
 			return kind, true
 		}

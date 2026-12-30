@@ -110,9 +110,9 @@ type accessLinkDetails struct {
 	LinkID int64 `json:"link_id"`
 }
 
-var accessLinkLoginMethods = map[domain.AccessLinkAction]domain.LoginMethod{
-	domain.AccessLinkActionCreate: domain.LoginMethodAccessLinkCreated,
-	domain.AccessLinkActionUse:    domain.LoginMethodAccessLink,
+var accessLinkLoginMethods = map[domain.AuditAction]domain.LoginMethod{
+	domain.AuditActionAccessLinkCreate: domain.LoginMethodAccessLinkCreated,
+	domain.AuditActionAccessLinkUse:    domain.LoginMethodAccessLink,
 }
 
 func (r *AuthRepo) RecordAccessLinkEvent(ctx context.Context, event authports.AccessLinkEvent) error {

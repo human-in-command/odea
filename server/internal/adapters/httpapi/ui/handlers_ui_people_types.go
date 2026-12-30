@@ -1,6 +1,9 @@
 package ui
 
-import "odea/shared/apiv3"
+import (
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
 
 // peopleMe is the "me" block of GET /api/v3/ui/people (all keys always present).
 type peopleMe struct {
@@ -32,16 +35,16 @@ func (peopleOrgAdmin) isPeopleOrgEntry() {}
 // peopleOrg is one organization the caller belongs to. All slices are
 // always present, [] when empty.
 type peopleOrg struct {
-	ID          int64              `json:"id"`
-	Name        string             `json:"name"`
-	State       string             `json:"state"`
-	MyRole      string             `json:"my_role"`
-	CanManage   bool               `json:"can_manage"`
-	Members     []peopleMember     `json:"members"`
-	Teams       []peopleTeam       `json:"teams"`
-	Invitations []peopleInvitation `json:"invitations"`
-	Former      []peopleFormer     `json:"former"`
-	Suspended   []peopleFormer     `json:"suspended"`
+	ID          int64                    `json:"id"`
+	Name        string                   `json:"name"`
+	State       domain.OrganizationState `json:"state"`
+	MyRole      string                   `json:"my_role"`
+	CanManage   bool                     `json:"can_manage"`
+	Members     []peopleMember           `json:"members"`
+	Teams       []peopleTeam             `json:"teams"`
+	Invitations []peopleInvitation       `json:"invitations"`
+	Former      []peopleFormer           `json:"former"`
+	Suspended   []peopleFormer           `json:"suspended"`
 }
 
 // peopleOrgAdmin is an organization the platform admin does not belong to,
@@ -58,13 +61,13 @@ type peopleOrgAdmin struct {
 
 // peopleMember is one member row of a People organization.
 type peopleMember struct {
-	Login       string `json:"login"`
-	DisplayName string `json:"display_name"`
-	Email       string `json:"email"`
-	State       string `json:"state"`
-	Role        string `json:"role"`
-	Since       string `json:"since"`
-	IsMe        bool   `json:"is_me"`
+	Login       string                 `json:"login"`
+	DisplayName string                 `json:"display_name"`
+	Email       string                 `json:"email"`
+	State       domain.OrgAccountState `json:"state"`
+	Role        string                 `json:"role"`
+	Since       string                 `json:"since"`
+	IsMe        bool                   `json:"is_me"`
 }
 
 // peopleTeam is one team of a People organization.
@@ -81,27 +84,27 @@ type peopleTeam struct {
 // peopleInvitation is one invitation of a People organization. used_at,
 // revoked_at, created_by and used_by are null when unset (anonymized).
 type peopleInvitation struct {
-	ID        int64   `json:"id"`
-	TeamID    *int64  `json:"team_id"`
-	Team      string  `json:"team"`
-	Role      string  `json:"role"`
-	Label     string  `json:"label"`
-	Email     string  `json:"email"`
-	CreatedAt string  `json:"created_at"`
-	ExpiresAt string  `json:"expires_at"`
-	UsedAt    *string `json:"used_at"`
-	RevokedAt *string `json:"revoked_at"`
-	State     string  `json:"state"`
-	CreatedBy *string `json:"created_by"`
-	UsedBy    *string `json:"used_by"`
+	ID        int64                  `json:"id"`
+	TeamID    *int64                 `json:"team_id"`
+	Team      string                 `json:"team"`
+	Role      string                 `json:"role"`
+	Label     string                 `json:"label"`
+	Email     string                 `json:"email"`
+	CreatedAt string                 `json:"created_at"`
+	ExpiresAt string                 `json:"expires_at"`
+	UsedAt    *string                `json:"used_at"`
+	RevokedAt *string                `json:"revoked_at"`
+	State     domain.InvitationState `json:"state"`
+	CreatedBy *string                `json:"created_by"`
+	UsedBy    *string                `json:"used_by"`
 }
 
 // peopleFormer is an account that arrived through an invitation of the
 // organization and is no longer a member.
 type peopleFormer struct {
-	Login       string `json:"login"`
-	DisplayName string `json:"display_name"`
-	Email       string `json:"email"`
-	State       string `json:"state"`
-	Elsewhere   bool   `json:"elsewhere"`
+	Login       string                 `json:"login"`
+	DisplayName string                 `json:"display_name"`
+	Email       string                 `json:"email"`
+	State       domain.OrgAccountState `json:"state"`
+	Elsewhere   bool                   `json:"elsewhere"`
 }

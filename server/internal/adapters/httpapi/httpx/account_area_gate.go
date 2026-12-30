@@ -9,6 +9,7 @@ import (
 var accountAreaByRoute = map[string]domain.AccountArea{
 	"GET /api/v3/admin/overview":                       domain.AccountAreaAdministration,
 	"GET /api/v3/admin/journal":                        domain.AccountAreaAdministration,
+	"PUT /api/v3/admin/users/{user_id}/state":          domain.AccountAreaAdministration,
 	"GET /api/v3/admin/access-links":                   domain.AccountAreaAdministration,
 	"POST /api/v3/admin/users/{user_id}/access-link":   domain.AccountAreaAdministration,
 	"POST /api/v3/admin/access-links/{link_id}/revoke": domain.AccountAreaAdministration,
@@ -24,6 +25,9 @@ var accountAreaByRoute = map[string]domain.AccountArea{
 	"GET /api/v3/ui/me":                                   domain.AccountAreaOwnAccount,
 	"PATCH /api/v3/ui/account":                            domain.AccountAreaOwnAccount,
 	"POST /api/v3/ui/account/code":                        domain.AccountAreaOwnAccount,
+	"GET /api/v3/ui/account/browsers":                     domain.AccountAreaOwnAccount,
+	"DELETE /api/v3/ui/account/browsers/{browser_id}":     domain.AccountAreaOwnAccount,
+	"POST /api/v3/ui/account/browsers/sign-out-others":    domain.AccountAreaOwnAccount,
 	"GET /api/v3/ui/auth-factors":                         domain.AccountAreaOwnAccount,
 	"POST /api/v3/ui/auth-factors/alerts/{alert_id}/seen": domain.AccountAreaOwnAccount,
 	"POST /api/v3/ui/passkeys/options":                    domain.AccountAreaOwnAccount,

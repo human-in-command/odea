@@ -108,7 +108,7 @@ func peopleOrgToJSON(o uiapp.UIPeopleOrgEntry) peopleOrg {
 			Login:       m.Login,
 			DisplayName: m.DisplayName,
 			Email:       m.Email,
-			State:       m.State,
+			State:       domain.OrgAccountState(m.State),
 			Role:        m.Role,
 			Since:       m.Since.UTC().Format(time.RFC3339Nano),
 			IsMe:        m.IsMe,
@@ -134,7 +134,7 @@ func peopleOrgToJSON(o uiapp.UIPeopleOrgEntry) peopleOrg {
 			ExpiresAt: inv.ExpiresAt.UTC().Format(time.RFC3339Nano),
 			UsedAt:    timePtrStr(inv.UsedAt),
 			RevokedAt: timePtrStr(inv.RevokedAt),
-			State:     inv.State,
+			State:     domain.InvitationState(inv.State),
 			CreatedBy: inv.CreatedBy,
 			UsedBy:    inv.UsedBy,
 		})
@@ -144,7 +144,7 @@ func peopleOrgToJSON(o uiapp.UIPeopleOrgEntry) peopleOrg {
 	return peopleOrg{
 		ID:          o.ID,
 		Name:        o.Name,
-		State:       o.State,
+		State:       domain.OrganizationState(o.State),
 		MyRole:      o.MyRole,
 		CanManage:   o.CanManage,
 		Members:     members,
@@ -162,7 +162,7 @@ func peopleFormerToJSON(rows []uiapp.UIPeopleFormer) []peopleFormer {
 			Login:       f.Login,
 			DisplayName: f.DisplayName,
 			Email:       f.Email,
-			State:       f.State,
+			State:       domain.OrgAccountState(f.State),
 			Elsewhere:   f.Elsewhere,
 		})
 	}

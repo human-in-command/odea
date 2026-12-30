@@ -9,11 +9,11 @@ import (
 
 func TestJournalKindsAreAClosedList(t *testing.T) {
 	t.Parallel()
-	if got := len(AllAdministrationKinds()); got != 19 {
+	if got := len(AdministrationKinds()); got != 19 {
 		t.Fatalf("administration kinds = %d, want 19", got)
 	}
 	seen := map[AuditAction]bool{}
-	for _, kind := range AllAdministrationKinds() {
+	for _, kind := range AdministrationKinds() {
 		actions := kind.AuditActions()
 		if len(actions) == 0 {
 			t.Errorf("%s has no audit action", kind)

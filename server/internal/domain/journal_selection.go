@@ -1,10 +1,6 @@
 package domain
 
-import (
-	"net/http"
-
-	"odea/shared/apiv3"
-)
+import "odea/shared/apiv3"
 
 const (
 	JournalDefaultLimit = 100
@@ -20,7 +16,7 @@ type JournalSelection struct {
 
 func PlanJournalSelection(reader JournalReader, filter JournalKind) (JournalSelection, error) {
 	if filter != "" && !filter.Valid() {
-		return JournalSelection{}, NewRefusal(http.StatusBadRequest, apiv3.CodeInvalidField,
+		return JournalSelection{}, NewRefusal(statusBadRequest, apiv3.CodeInvalidField,
 			"kind is not a kind of journal entry.", "Send one of the journal kinds, or leave kind out.").
 			WithFields(apiv3.FieldProblem{Name: "kind", Problem: "unknown kind"})
 	}
@@ -37,7 +33,7 @@ func PlanJournalSelection(reader JournalReader, filter JournalKind) (JournalSele
 		SignIns:          reader.PlatformAdmin && (filter == "" || filter == JournalKindSignIn),
 		Actions:          []AuditAction{},
 	}
-	for _, kind := range AllAdministrationKinds() {
+	for _, kind := range AdministrationKinds() {
 		if filter == "" || filter == kind {
 			selection.Actions = append(selection.Actions, kind.AuditActions()...)
 		}

@@ -5266,6 +5266,34 @@ export interface AuthAdminFeedbackListJSON {
   count: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.adminJournalEntryJSON */
+export interface AuthAdminJournalEntryJSON {
+  id: number;
+  kind: DomainJournalKind;
+  at: string;
+  actor_login: string | null;
+  actor_name: string | null;
+  subject: string | null;
+  team: string | null;
+  organization: string | null;
+  sign_in: AuthAdminJournalSignInJSON | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminJournalResponseJSON */
+export interface AuthAdminJournalResponseJSON {
+  items: AuthAdminJournalEntryJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminJournalSignInJSON */
+export interface AuthAdminJournalSignInJSON {
+  ok: boolean;
+  ip: string;
+  origin: string;
+  browser: string;
+  method: string;
+  new_ip: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.adminRefusalsResponseJSON */
 export interface AuthAdminRefusalsResponseJSON {
   items: AuthAuthRefusalEntryJSON[] | null;
@@ -6703,6 +6731,9 @@ export type DomainHumanSecretState = 'available' | 'consumed' | 'destroyed' | 'e
 /** Go: odea/server/internal/domain.IncidentKind */
 export type DomainIncidentKind = 'auto_handoff_suspended' | 'config_drift' | 'empty_turn' | 'health_alert' | 'hook_failure' | 'other' | 'session_stuck' | 'shim_error' | 'wake_failure';
 
+/** Go: odea/server/internal/domain.InvitationState */
+export type DomainInvitationState = 'expired' | 'pending' | 'revoked' | 'used';
+
 /** Go: odea/server/internal/domain.InviteApprovalAction */
 export type DomainInviteApprovalAction = 'lend_team' | 'thread_only';
 
@@ -6789,6 +6820,9 @@ export interface DomainJoinedEvent {
   refusals?: DomainChainRefusal[];
   session_id?: number;
 }
+
+/** Go: odea/server/internal/domain.JournalKind */
+export type DomainJournalKind = 'access_link_created' | 'access_link_expired' | 'access_link_revoked' | 'access_link_used' | 'account_created' | 'account_reactivated' | 'account_suspended' | 'administrator_given' | 'administrator_withdrawn' | 'invitation_created' | 'invitation_revoked' | 'machine_linked' | 'machine_removed' | 'member_added' | 'member_removed' | 'organization_created' | 'role_changed' | 'sign_in' | 'team_created' | 'team_removed';
 
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
 export type DomainLaunchBlockerReason = 'connected_consent_required' | 'connected_no_accepted_tool' | 'connected_no_agent';
@@ -7397,6 +7431,9 @@ export type DomainOrgAccountState = 'active' | 'suspended';
 
 /** Go: odea/server/internal/domain.OrgRole */
 export type DomainOrgRole = 'admin' | 'guest' | 'member' | 'owner';
+
+/** Go: odea/server/internal/domain.OrganizationState */
+export type DomainOrganizationState = 'active' | 'suspended';
 
 /** Go: odea/server/internal/domain.PendingInviteState */
 export type DomainPendingInviteState = 'approved_team' | 'approved_thread' | 'cancelled' | 'pending' | 'refused';
@@ -10944,7 +10981,7 @@ export interface UiPeopleFormer {
   login: string;
   display_name: string;
   email: string;
-  state: string;
+  state: DomainOrgAccountState;
   elsewhere: boolean;
 }
 
@@ -10960,7 +10997,7 @@ export interface UiPeopleInvitation {
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
-  state: string;
+  state: DomainInvitationState;
   created_by: string | null;
   used_by: string | null;
 }
@@ -10977,7 +11014,7 @@ export interface UiPeopleMember {
   login: string;
   display_name: string;
   email: string;
-  state: string;
+  state: DomainOrgAccountState;
   role: string;
   since: string;
   is_me: boolean;
@@ -10987,7 +11024,7 @@ export interface UiPeopleMember {
 export interface UiPeopleOrg {
   id: number;
   name: string;
-  state: string;
+  state: DomainOrganizationState;
   my_role: string;
   can_manage: boolean;
   members: UiPeopleMember[] | null;
@@ -11804,6 +11841,7 @@ export interface Routes {
   'GET /api/v3/admin/access-links': AuthAccessLinksJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
   'GET /api/v3/admin/feedback': AuthAdminFeedbackListJSON;
+  'GET /api/v3/admin/journal': AuthAdminJournalResponseJSON;
   'GET /api/v3/admin/machines': MachinesListAdminMachinesResponseJSON;
   'GET /api/v3/admin/overview': AuthAdminConsoleOverviewJSON;
   'GET /api/v3/admin/presets': UiPresetsListResponse;
@@ -11907,6 +11945,7 @@ export interface Routes {
   'GET /api/v3/ui/model-selection': OrchestrationModelSelectionViewJSON;
   'GET /api/v3/ui/model-selection/panel': OrchestrationLevelsPanelJSON;
   'GET /api/v3/ui/network': UiNetworkResponse;
+  'GET /api/v3/ui/organizations/{org_id}': UiPeopleOrg;
   'GET /api/v3/ui/overview': UiOverviewResponse;
   'GET /api/v3/ui/people': UiPeopleResponse;
   'GET /api/v3/ui/projects': Apiv3ProjectListResponse;

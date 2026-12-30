@@ -37823,6 +37823,27 @@ components:
           type: integer
         kind:
           type: string
+          enum:
+            - access_link_created
+            - access_link_expired
+            - access_link_revoked
+            - access_link_used
+            - account_created
+            - account_reactivated
+            - account_suspended
+            - administrator_given
+            - administrator_withdrawn
+            - invitation_created
+            - invitation_revoked
+            - machine_linked
+            - machine_removed
+            - member_added
+            - member_removed
+            - organization_created
+            - role_changed
+            - sign_in
+            - team_created
+            - team_removed
         organization:
           type:
             - string
@@ -53135,6 +53156,9 @@ components:
           type: string
         state:
           type: string
+          enum:
+            - active
+            - suspended
     UiPeopleInvitation:
       description: peopleInvitation is one invitation of a People organization. used_at, revoked_at, created_by and used_by are null when unset (anonymized).
       type: object
@@ -53175,6 +53199,11 @@ components:
           type: string
         state:
           type: string
+          enum:
+            - expired
+            - pending
+            - revoked
+            - used
         team:
           type: string
         team_id:
@@ -53229,6 +53258,9 @@ components:
           type: string
         state:
           type: string
+          enum:
+            - active
+            - suspended
     UiPeopleOrg:
       description: peopleOrg is one organization the caller belongs to. All slices are always present, [] when empty.
       type: object
@@ -53272,6 +53304,9 @@ components:
           type: string
         state:
           type: string
+          enum:
+            - active
+            - suspended
         suspended:
           type:
             - array

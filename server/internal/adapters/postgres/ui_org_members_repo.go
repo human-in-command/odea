@@ -389,7 +389,7 @@ func (r *UIRepo) ChangeOrgMemberRoleTx(ctx context.Context, params uiports.Chang
 		}
 		uid := params.ActorUserID
 		oid := params.OrgID
-		if err := r.insertInvitationAuditLog(txCtx, params.Now, &uid, "membership.role", "organization", &oid, organizationRoleDetails{Login: params.TargetLogin, PreviousRole: string(current), Role: string(params.Role)}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, params.Now, &uid, domain.AuditActionMembershipRoleChange, "organization", &oid, organizationRoleDetails{Login: params.TargetLogin, PreviousRole: string(current), Role: string(params.Role)}); err != nil {
 			return fmt.Errorf("audit membership.role: %w", err)
 		}
 		return nil
