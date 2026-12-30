@@ -36,7 +36,7 @@ func TestAnthropicAPIKeyDefaultFileWithoutOAuth(t *testing.T) {
 		t.Fatalf("identifier = %q", key)
 	}
 	if account.Label != "Anthropic API" || account.Type != string(apiv3.ToolAccountTypeAPI) ||
-		account.BillingTier != string(apiv3.BillingTierPaid) || strings.Join(account.Tools, ",") != "pi,opencode" {
+		account.BillingTier != string(apiv3.BillingTierPaid) || strings.Join(account.Tools, ",") != "pi,opencode,dsh" {
 		t.Fatalf("account = %+v", account)
 	}
 	_, err := provider.ReadQuotas(account)
@@ -82,7 +82,7 @@ func TestAnthropicSubscriptionKeepsItsSectionLabel(t *testing.T) {
 	if accounts[0].Type != "subscription" || accounts[0].Label != "Claude Max" {
 		t.Fatalf("subscription = %+v", accounts[0])
 	}
-	if accounts[1].Label != "Anthropic API" || strings.Join(accounts[1].Tools, ",") != "pi,opencode" {
+	if accounts[1].Label != "Anthropic API" || strings.Join(accounts[1].Tools, ",") != "pi,opencode,dsh" {
 		t.Fatalf("api account = %+v", accounts[1])
 	}
 }

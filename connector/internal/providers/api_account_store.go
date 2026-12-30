@@ -110,7 +110,7 @@ func sanitizeAPIKeyLabel(label, rawKey, fallback string) string {
 
 func apiKeyTools(configured []string) []string {
 	if len(configured) == 0 {
-		return []string{"pi", "opencode"}
+		return []string{"pi", "opencode", "dsh"}
 	}
 	out := make([]string, 0, len(configured))
 	for _, toolName := range configured {
@@ -119,7 +119,7 @@ func apiKeyTools(configured []string) []string {
 		}
 	}
 	if len(out) == 0 {
-		return []string{"pi", "opencode"}
+		return []string{"pi", "opencode", "dsh"}
 	}
 	return out
 }
