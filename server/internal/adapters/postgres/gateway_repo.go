@@ -19,6 +19,13 @@ type GatewayRepo struct {
 
 var _ authports.GatewayLookup = (*GatewayRepo)(nil)
 
+const gatewayIssuerSuspendedSQL = `EXISTS (
+	SELECT 1 FROM users issuer
+	WHERE issuer.state <> 'active' AND issuer.id = COALESCE(g.created_by_user_id, (
+		SELECT m.owner_user_id FROM agents a JOIN machines m ON m.id = a.machine_id WHERE a.id = g.agent_id
+	))
+)`
+
 // NewGatewayRepo creates a GatewayRepo bound to pool.
 func NewGatewayRepo(pool *pgxpool.Pool) *GatewayRepo {
 	return &GatewayRepo{pool: pool}
@@ -28,12 +35,14 @@ func (r *GatewayRepo) GetGatewayByTokenHash(ctx context.Context, tokenHash strin
 	q := QuerierFromContext(ctx, r.pool)
 	var out domain.Gateway
 	err := q.QueryRow(ctx, `
-		SELECT id, thread_id, name, agent_id, token_hash, permissions, expires_at, revoked_at
-		FROM gateways
-		WHERE token_hash = $1
+		SELECT g.id, g.thread_id, g.name, g.agent_id, g.token_hash, g.permissions, g.expires_at, g.revoked_at,
+			`+gatewayIssuerSuspendedSQL+`
+		FROM gateways g
+		WHERE g.token_hash = $1
 	`, tokenHash).Scan(
 		&out.ID, &out.ThreadID, &out.Name, &out.AgentID,
 		&out.TokenHash, &out.Permissions, &out.ExpiresAt, &out.RevokedAt,
+		&out.IssuerSuspended,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {

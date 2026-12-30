@@ -375,6 +375,9 @@ func (s *Service) requireGatewayActor(ctx context.Context, actor domain.Actor) (
 	if !gw.ExpiresAt.After(now) {
 		return domain.GatewayRecord{}, domain.Unauthorized(apiv3.CodeExpiredToken, "Gateway has expired.", "Request a new gateway invitation.")
 	}
+	if gw.IssuerSuspended {
+		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
+	}
 	return gw, nil
 }
 

@@ -37,7 +37,7 @@ func (s *Service) ActivateGateway(ctx context.Context, rawCode string) (Activate
 	trimmed := strings.TrimSpace(rawCode)
 	normalized := domain.NormalizeGatewayCode(trimmed)
 	if trimmed == "" || normalized == "" {
-		return ActivateGatewayResult{}, gatewayClosedErr()
+		return ActivateGatewayResult{}, domain.RefuseGatewayClosed()
 	}
 	exactHash := shared.SHA256Hex(trimmed)
 	legacyHash := shared.SHA256Hex(normalized)
@@ -81,28 +81,28 @@ func (s *Service) activateGatewayInTx(ctx context.Context, exactHash, legacyHash
 	}
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.GatewayRecord{}, gatewayClosedErr()
+			return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 		}
 		return domain.GatewayRecord{}, err
 	}
-	if rec.RevokedAt != nil || !rec.ExpiresAt.After(now) || rec.ActivatedAt != nil {
-		return domain.GatewayRecord{}, gatewayClosedErr()
+	if rec.RevokedAt != nil || !rec.ExpiresAt.After(now) || rec.ActivatedAt != nil || rec.IssuerSuspended {
+		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 	}
 	thread, err := s.stores.Threads.GetThreadSummary(ctx, rec.ThreadID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.GatewayRecord{}, gatewayClosedErr()
+			return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 		}
 		return domain.GatewayRecord{}, err
 	}
 	if thread.State != "open" {
-		return domain.GatewayRecord{}, gatewayClosedErr()
+		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 	}
 	activated, err := s.stores.GatewayRuntime.ActivateGateway(ctx, rec.ID, tokenHash, now)
 	if err != nil {
 		var ref *domain.Refusal
 		if errors.As(err, &ref) {
-			return domain.GatewayRecord{}, gatewayClosedErr()
+			return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 		}
 		return domain.GatewayRecord{}, err
 	}

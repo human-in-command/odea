@@ -15,6 +15,15 @@ import (
 	"time"
 )
 
+const gatewayRecordSelect = `
+		SELECT
+			g.id, g.thread_id, g.name, g.agent_id, g.salt, g.code_hash, g.token_hash,
+			g.created_by, g.created_by_user_id, g.created_at, g.expires_at,
+			g.activated_at, g.last_seen_at, g.revoked_at, g.revoked_by_user,
+			g.include_history, g.since_message_id, g.read_up_to, g.permissions,
+			` + gatewayIssuerSuspendedSQL + `
+		FROM gateways g`
+
 func (r *ContentRepo) CreateGateway(ctx context.Context, gw domain.GatewayRecord, now time.Time) (domain.GatewayRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var id int64
@@ -37,15 +46,9 @@ func (r *ContentRepo) CreateGateway(ctx context.Context, gw domain.GatewayRecord
 
 func (r *ContentRepo) ListGateways(ctx context.Context, threadID int64) ([]domain.GatewayRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT
-			id, thread_id, name, agent_id, salt, code_hash, token_hash,
-			created_by, created_by_user_id, created_at, expires_at,
-			activated_at, last_seen_at, revoked_at, revoked_by_user,
-			include_history, since_message_id, read_up_to, permissions
-		FROM gateways
-		WHERE thread_id = $1
-		ORDER BY id ASC
+	rows, err := q.Query(ctx, gatewayRecordSelect+`
+		WHERE g.thread_id = $1
+		ORDER BY g.id ASC
 	`, threadID)
 	if err != nil {
 		return nil, fmt.Errorf("list gateways in thread %d: %w", threadID, err)
@@ -65,14 +68,8 @@ func (r *ContentRepo) ListGateways(ctx context.Context, threadID int64) ([]domai
 
 func (r *ContentRepo) GetGatewayByCodeHash(ctx context.Context, codeHash string) (domain.GatewayRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	row := q.QueryRow(ctx, `
-		SELECT
-			id, thread_id, name, agent_id, salt, code_hash, token_hash,
-			created_by, created_by_user_id, created_at, expires_at,
-			activated_at, last_seen_at, revoked_at, revoked_by_user,
-			include_history, since_message_id, read_up_to, permissions
-		FROM gateways
-		WHERE code_hash = $1
+	row := q.QueryRow(ctx, gatewayRecordSelect+`
+		WHERE g.code_hash = $1
 	`, codeHash)
 	gw, err := scanGatewayRow(row)
 	if err != nil {
@@ -86,14 +83,8 @@ func (r *ContentRepo) GetGatewayByCodeHash(ctx context.Context, codeHash string)
 
 func (r *ContentRepo) GetGatewayByID(ctx context.Context, gwID int64) (domain.GatewayRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	row := q.QueryRow(ctx, `
-		SELECT
-			id, thread_id, name, agent_id, salt, code_hash, token_hash,
-			created_by, created_by_user_id, created_at, expires_at,
-			activated_at, last_seen_at, revoked_at, revoked_by_user,
-			include_history, since_message_id, read_up_to, permissions
-		FROM gateways
-		WHERE id = $1
+	row := q.QueryRow(ctx, gatewayRecordSelect+`
+		WHERE g.id = $1
 	`, gwID)
 	gw, err := scanGatewayRow(row)
 	if err != nil {
@@ -116,11 +107,7 @@ func (r *ContentRepo) ActivateGateway(ctx context.Context, gwID int64, tokenHash
 		return domain.GatewayRecord{}, fmt.Errorf("activate gateway %d: %w", gwID, err)
 	}
 	if tag.RowsAffected() == 0 {
-		return domain.GatewayRecord{}, domain.Unauthorized(
-			apiv3.RefusalCode("gateway_closed"),
-			"This guest code or token is invalid (already used, expired, revoked, or unknown).",
-			"Ask the person who invited you for a new code; they can find or recreate it from the thread.",
-		)
+		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 	}
 	return r.GetGatewayByID(ctx, gwID)
 }
@@ -166,7 +153,7 @@ func (r *ContentRepo) ExtendGateway(ctx context.Context, threadID, gwID int64, n
 	return r.GetGatewayByID(ctx, gwID)
 }
 
-func (r *ContentRepo) RearmGateway(ctx context.Context, threadID, gwID int64, newSalt, newCodeHash string, newExpiresAt time.Time, includeHistory *bool, sinceMessageID *int64) (domain.GatewayRecord, error) {
+func (r *ContentRepo) RearmGateway(ctx context.Context, threadID, gwID int64, newSalt, newCodeHash string, newExpiresAt time.Time, includeHistory *bool, sinceMessageID *int64, issuerUserID int64) (domain.GatewayRecord, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
 		tag pgconn.CommandTag
@@ -180,15 +167,17 @@ func (r *ContentRepo) RearmGateway(ctx context.Context, threadID, gwID int64, ne
 		tag, err = q.Exec(ctx, `
 			UPDATE gateways
 			SET salt = $1, code_hash = $2, token_hash = NULL, activated_at = NULL, revoked_at = NULL, revoked_by_user = NULL,
-			    expires_at = $3, include_history = $4, since_message_id = $5
+			    expires_at = $3, include_history = $4, since_message_id = $5,
+			    created_by_user_id = COALESCE(NULLIF($8::bigint, 0), created_by_user_id)
 			WHERE id = $6 AND thread_id = $7
-		`, newSalt, newCodeHash, newExpiresAt, *includeHistory, since, gwID, threadID)
+		`, newSalt, newCodeHash, newExpiresAt, *includeHistory, since, gwID, threadID, issuerUserID)
 	} else {
 		tag, err = q.Exec(ctx, `
 			UPDATE gateways
-			SET salt = $1, code_hash = $2, token_hash = NULL, activated_at = NULL, revoked_at = NULL, revoked_by_user = NULL, expires_at = $3
+			SET salt = $1, code_hash = $2, token_hash = NULL, activated_at = NULL, revoked_at = NULL, revoked_by_user = NULL, expires_at = $3,
+			    created_by_user_id = COALESCE(NULLIF($6::bigint, 0), created_by_user_id)
 			WHERE id = $4 AND thread_id = $5
-		`, newSalt, newCodeHash, newExpiresAt, gwID, threadID)
+		`, newSalt, newCodeHash, newExpiresAt, gwID, threadID, issuerUserID)
 	}
 	if err != nil {
 		return domain.GatewayRecord{}, fmt.Errorf("rearm gateway %d: %w", gwID, err)
@@ -405,6 +394,7 @@ func scanGatewayRow(row gatewayRowScanner) (domain.GatewayRecord, error) {
 		&gw.CreatedBy, &gw.CreatedByUserID, &gw.CreatedAt, &gw.ExpiresAt,
 		&gw.ActivatedAt, &gw.LastSeenAt, &gw.RevokedAt, &revokedBy,
 		&gw.IncludeHistory, &gw.SinceMessageID, &gw.ReadUpTo, &gw.Permissions,
+		&gw.IssuerSuspended,
 	)
 	if err != nil {
 		return domain.GatewayRecord{}, err
