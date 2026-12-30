@@ -38,6 +38,7 @@ func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
 		ConnectorBatch:      repo,
 		Permissions:         repo,
 		PermissionWaits:     repo,
+		TerminationRequests: repo,
 		PermissionLifecycle: repo,
 		ToolConnections:     repo,
 		Reconnect:           repo,

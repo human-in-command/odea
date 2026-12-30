@@ -336,6 +336,17 @@ func TestVerifyConfiguredKeysProbesAll28TablesIndividually(t *testing.T) {
 			},
 		},
 		{
+			name: "session_termination_requests",
+			setup: func(t *testing.T) func() {
+				sealed := sealText(domain.OwnerContentScope("session_termination_requests", "reason", userID), "Stuck session")
+				id := pgSeedOne(t, ctx, pool, `
+					INSERT INTO session_termination_requests (owner_user_id, target_session_id, requester_session_id, reason, content_key_id)
+					VALUES ($1, $2, $2, $3, $4) RETURNING id
+				`, userID, sessID, sealed.Value, sealed.KeyID)
+				return func() { _, _ = pool.Exec(ctx, `DELETE FROM session_termination_requests WHERE id = $1`, id) }
+			},
+		},
+		{
 			name: "agent_feedback",
 			setup: func(t *testing.T) func() {
 				sealedTitle := sealText(domain.OwnerContentScope("agent_feedback", "title", userID), "Feedback title")

@@ -3716,6 +3716,42 @@ export interface Apiv3SessionTakeover {
   repo: string;
 }
 
+/** Go: odea/shared/apiv3.SessionTerminationRequest */
+export interface Apiv3SessionTerminationRequest {
+  id: number;
+  target_session_id: number;
+  requester_session_id: number;
+  reason: string;
+  state: Apiv3SessionTerminationRequestState;
+  created_at: string;
+  closed_at?: string;
+}
+
+/** Go: odea/shared/apiv3.SessionTerminationRequestApproval */
+export interface Apiv3SessionTerminationRequestApproval {
+  request: Apiv3SessionTerminationRequest;
+  action_id: number;
+}
+
+/** Go: odea/shared/apiv3.SessionTerminationRequestList */
+export interface Apiv3SessionTerminationRequestList {
+  requests: Apiv3SessionTerminationRequest[] | null;
+}
+
+/** Go: odea/shared/apiv3.SessionTerminationRequestRecorded */
+export interface Apiv3SessionTerminationRequestRecorded {
+  request: Apiv3SessionTerminationRequest;
+  created: boolean;
+}
+
+/** Go: odea/shared/apiv3.SessionTerminationRequestRefusal */
+export interface Apiv3SessionTerminationRequestRefusal {
+  request: Apiv3SessionTerminationRequest;
+}
+
+/** Go: odea/shared/apiv3.SessionTerminationRequestState */
+export type Apiv3SessionTerminationRequestState = 'approved' | 'pending' | 'refused' | 'withdrawn';
+
 /** Go: odea/shared/apiv3.SessionUsageSummary */
 export interface Apiv3SessionUsageSummary {
   at: string | null;
@@ -11743,6 +11779,7 @@ export interface Routes {
   'GET /api/v3/ui/selfdoc': UiUISelfDoc;
   'GET /api/v3/ui/services': ServicesPayload;
   'GET /api/v3/ui/session': UiSessionResponse;
+  'GET /api/v3/ui/session-termination-requests': Apiv3SessionTerminationRequestList;
   'GET /api/v3/ui/sessions': SessionUiSessionsListResponse;
   'GET /api/v3/ui/sessions/handoffs': OrchestrationListUIHandoffsResponseJSON;
   'GET /api/v3/ui/settings/auto-handoff': AutoHandoffSettingsResponse | null;
@@ -11860,6 +11897,7 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/handoffs': Apiv3HandoffRequestResponse;
   'POST /api/v3/sessions/{session_id}/repository-end-check': Apiv3RepositoryEndCheckResponse;
   'POST /api/v3/sessions/{session_id}/terminate': Apiv3TerminateSessionResponse;
+  'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
   'POST /api/v3/threads': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
@@ -11982,6 +12020,8 @@ export interface Routes {
   'POST /api/v3/ui/reconnects/{stream_id}/code': UiReconnectPasteJSON;
   'POST /api/v3/ui/remind': UiQuestionRemindJSON;
   'POST /api/v3/ui/services/{service_id}/publish': ServiceItemJSON;
+  'POST /api/v3/ui/session-termination-requests/{request_id}/approve': Apiv3SessionTerminationRequestApproval;
+  'POST /api/v3/ui/session-termination-requests/{request_id}/refuse': Apiv3SessionTerminationRequestRefusal;
   'POST /api/v3/ui/sessions/handoffs': UiHandoffBatchResponse;
   'POST /api/v3/ui/sessions/launch': Apiv3LaunchResult;
   'POST /api/v3/ui/sessions/spawn': Apiv3LaunchResult;

@@ -4664,6 +4664,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/sessions/{session_id}/termination-requests:
+    post:
+      operationId: post_sessions_session_id_termination_requests
+      summary: Ask the owner to end a session the caller may not end itself
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+            title: Session Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionTerminationRequestBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SessionTerminationRequestRecorded'
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SessionTerminationRequestRecorded'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/sessions/{session_ref}/handoffs:
     post:
       operationId: post_sessions_session_ref_handoffs
@@ -12478,6 +12519,83 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSessionResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/session-termination-requests:
+    get:
+      operationId: get_ui_session_termination_requests
+      summary: List the pending requests to end a session (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SessionTerminationRequestList'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/session-termination-requests/{request_id}/approve:
+    post:
+      operationId: post_ui_session_termination_requests_request_id_approve
+      summary: Approve a request and end the session (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Request Id
+      responses:
+        '202':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SessionTerminationRequestApproval'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/session-termination-requests/{request_id}/refuse:
+    post:
+      operationId: post_ui_session_termination_requests_request_id_refuse
+      summary: Refuse a request to end a session (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: request_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Request Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SessionTerminationRequestRefusal'
         4XX:
           description: Domain or validation refusal
           content:
@@ -22654,6 +22772,18 @@ components:
       required:
         - color
       title: ProjectColorIn
+    SessionTerminationRequestBody:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+        - reason
+      title: SessionTerminationRequestBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -32621,6 +32751,73 @@ components:
           type: string
         repo:
           type: string
+    Apiv3SessionTerminationRequest:
+      type: object
+      required:
+        - created_at
+        - id
+        - reason
+        - requester_session_id
+        - state
+        - target_session_id
+      properties:
+        closed_at:
+          type: string
+        created_at:
+          type: string
+        id:
+          type: integer
+        reason:
+          type: string
+        requester_session_id:
+          type: integer
+        state:
+          type: string
+          enum:
+            - approved
+            - pending
+            - refused
+            - withdrawn
+        target_session_id:
+          type: integer
+    Apiv3SessionTerminationRequestApproval:
+      type: object
+      required:
+        - action_id
+        - request
+      properties:
+        action_id:
+          type: integer
+        request:
+          $ref: '#/components/schemas/Apiv3SessionTerminationRequest'
+    Apiv3SessionTerminationRequestList:
+      type: object
+      required:
+        - requests
+      properties:
+        requests:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3SessionTerminationRequest'
+    Apiv3SessionTerminationRequestRecorded:
+      type: object
+      required:
+        - created
+        - request
+      properties:
+        created:
+          type: boolean
+        request:
+          $ref: '#/components/schemas/Apiv3SessionTerminationRequest'
+    Apiv3SessionTerminationRequestRefusal:
+      type: object
+      required:
+        - request
+      properties:
+        request:
+          $ref: '#/components/schemas/Apiv3SessionTerminationRequest'
     Apiv3SessionUsageSummary:
       type: object
       required:

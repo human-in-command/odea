@@ -18,25 +18,35 @@ func (s *Service) TerminateSession(ctx context.Context, actor domain.Actor, sess
 }
 
 func (s *Service) terminateSessionWithReason(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, error) {
+	created, wake, err := s.recordTermination(ctx, actor, sessionID, reason, endReason)
+	if err != nil {
+		return domain.Action{}, err
+	}
+	s.wakeForTermination(ctx, wake)
+	return created, nil
+}
+
+func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, terminationWake, error) {
+	var none terminationWake
 	if !endReason.IsWritten() {
-		return domain.Action{}, fmt.Errorf("terminate session %d: invalid end_reason %q", sessionID, endReason)
+		return domain.Action{}, none, fmt.Errorf("terminate session %d: invalid end_reason %q", sessionID, endReason)
 	}
 	sess, sleeping, err := s.loadTerminableSession(ctx, actor, sessionID)
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, none, err
 	}
 	now := s.clock.Now().UTC()
 	tool := domain.InferSessionTool(sess.Adapter, sess.AgentType)
 	termCtx, err := s.terminationContextFor(ctx, actor, sess)
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, none, err
 	}
 	actorLineage, launchRequesterIDs, err := s.terminationLineageRequesters(ctx, actor, sess, termCtx.spawnAct)
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, none, err
 	}
 	if err := checkTerminationLauncher(actor, sess, actorLineage, launchRequesterIDs); err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, none, err
 	}
 	// A sleeping session is ended, but its sleep is what has to be cancelled: the
 	// dead-session path would close the row and leave the hibernated handoff behind,
@@ -55,34 +65,34 @@ func (s *Service) terminateSessionWithReason(ctx context.Context, actor domain.A
 			ParentActionID:     termCtx.parentActionID,
 		}, now)
 		if endErr != nil {
-			return domain.Action{}, endErr
+			return domain.Action{}, none, endErr
 		}
 		if !moved {
-			return domain.Action{}, domain.Conflict(
+			return domain.Action{}, none, domain.Conflict(
 				apiv3.CodeSessionWaking,
 				fmt.Sprintf("Session %d is waking up.", sess.ID),
 				"Nothing to end: a wake-up already took this session. Retry once it is running.",
 			)
 		}
-		return created, nil
+		return created, none, nil
 	}
 	dead, err := s.isDeadSessionForTermination(ctx, sess, now)
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, none, err
 	}
 	if dead {
-		return s.closeDeadSessionTermination(ctx, actor, sess, reason, endReason, now, termCtx)
+		closed, err := s.closeDeadSessionTermination(ctx, actor, sess, reason, endReason, now, termCtx)
+		return closed, none, err
 	}
 	created, err := s.queueTerminateAction(ctx, actor, sess, tool, reason, endReason, now, termCtx)
 	if err != nil {
-		return domain.Action{}, err
+		return domain.Action{}, none, err
 	}
-	s.publishMachineWake(ctx, sess.MachineID, domain.LiveActionRequested{
+	return created, terminationWake{machineID: sess.MachineID, event: domain.LiveActionRequested{
 		ActionID:  created.ID,
 		SessionID: sess.ID,
 		Type:      created.Type,
-	})
-	return created, nil
+	}}, nil
 }
 
 // loadTerminableSession reads the session a caller wants to end, and says whether

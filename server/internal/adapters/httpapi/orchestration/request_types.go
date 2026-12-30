@@ -400,3 +400,8 @@ type levelChoicesBody struct {
 		ModelID *string `json:"model_id" api:"required"`
 	} `json:"choices"`
 }
+
+type terminationRequestBody struct {
+	_      struct{} `api:"name=SessionTerminationRequestBody"`
+	Reason string   `json:"reason" api:"required,max=500,min=1"`
+}
