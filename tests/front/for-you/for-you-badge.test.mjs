@@ -29,7 +29,7 @@ test('the badge and the page title follow each confirmed gesture, and a late rea
     document.querySelectorAll = (sel) => (sel === '[data-qt-badge]' ? [badge] : []);
     document.querySelector = () => dom.makeEl('div');
     window.dispatchEvent = (ev) => { events.push(ev.type); return true; };
-    const FY = await import('../../../web/js/for-you/for-you.ts');
+    const FY = await import('../../../web/js/for-you/for-you.ts?world=for-you-badge');
     const { ptState } = await import('../../../web/js/for-you/for-you-shared.ts');
     const shown = () => [badge.textContent, document.title.match(/\d+/)?.[0]];
     let answer;

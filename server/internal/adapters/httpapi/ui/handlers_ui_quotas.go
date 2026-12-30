@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -330,49 +331,143 @@ func (h *Handler) assembleQuotaAccounts(ctx context.Context, userID int64, now t
 	return accounts
 }
 
+func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now time.Time, includeUsage bool) ([]quotaAccountItem, []apiv3.UnreadPart, error) {
+	if h.deps.UI == nil {
+		return nil, nil, domain.NewRefusal(
+			http.StatusServiceUnavailable,
+			apiv3.CodeServiceUnavailable,
+			"Subscriptions data is unavailable.",
+			"Retry when the database is available.",
+		)
+	}
+	accountsIn, err := h.loadQuotaAccounts(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	known := make(map[int64]struct{}, len(accountsIn))
+	for _, acc := range accountsIn {
+		known[acc.entry.ID] = struct{}{}
+	}
+	dedupByAcc, dedupOrder, err := h.loadQuotaWindows(ctx, userID, now, known)
+	if err != nil {
+		return nil, nil, err
+	}
+	slots, err := h.deps.UI.ListUIQuotaSlots(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	var usageSummary httpx.OwnerAccountUsageSummary
+	if includeUsage && h.deps.GetOwnerAccountUsageSummary != nil {
+		usageSummary = h.deps.GetOwnerAccountUsageSummary(ctx, userID, now)
+	}
+	var active map[int64]int
+	if h.deps.OpenSessionsByAccount != nil {
+		active, err = h.deps.OpenSessionsByAccount(ctx, userID)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	var unread []apiv3.UnreadPart
+	if includeUsage && usageSummary.Unreadable {
+		unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
+	}
+	accounts := h.assembleQuotaAccounts(ctx, userID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
+	return accounts, unread, nil
+}
+
+func (h *Handler) ComputeUsageSubscriptions(ctx context.Context, userID int64, now time.Time) (apiv3.UsageSubscriptionsResponse, error) {
+	accounts, _, err := h.ComputeQuotaAccounts(ctx, userID, now, false)
+	if err != nil {
+		return apiv3.UsageSubscriptionsResponse{}, err
+	}
+	items := make([]apiv3.UsageSubscriptionItem, 0, len(accounts))
+	for _, acc := range accounts {
+		items = append(items, projectUsageSubscriptionItem(acc))
+	}
+	return apiv3.UsageSubscriptionsResponse{
+		Now:           now.UTC().Format(time.RFC3339Nano),
+		Subscriptions: items,
+	}, nil
+}
+
+func projectUsageSubscriptionItem(acc quotaAccountItem) apiv3.UsageSubscriptionItem {
+	nextAvailable := acc.Availability.RetryAt
+	if nextAvailable == nil {
+		nextAvailable = acc.Availability.ResetsAt
+	}
+	windows := make([]apiv3.UsageSubscriptionWindow, 0, len(acc.Windows))
+	for _, w := range acc.Windows {
+		shareUsed := domain.QuotaShare(w.Window, w.Utilization)
+		var resetsAt *time.Time
+		if w.ResetsAt != nil {
+			if parsed, err := time.Parse(time.RFC3339Nano, *w.ResetsAt); err == nil {
+				resetsAt = &parsed
+			}
+		}
+		windows = append(windows, apiv3.UsageSubscriptionWindow{
+			Scope:      w.Scope,
+			Window:     w.Window,
+			ShareUsed:  shareUsed,
+			ShareLeft:  shareLeftFromUsed(shareUsed),
+			ResetsAt:   w.ResetsAt,
+			StartsAt:   httpx.NullableTimeStr(domain.QuotaWindowStart(w.Window, resetsAt)),
+			MeasuredAt: w.MeasuredAt,
+			Outdated:   w.Outdated,
+		})
+	}
+	credits := make([]apiv3.UsageSubscriptionCredit, 0)
+	for _, a := range acc.Allowances {
+		if a.Kind != apiv3.AllowanceKindCredit || a.ExpiresAt == nil {
+			continue
+		}
+		credits = append(credits, apiv3.UsageSubscriptionCredit{
+			QuotaKey:   a.QuotaKey,
+			ExpiresAt:  *a.ExpiresAt,
+			ShareLeft:  shareLeftFromUsed(a.UsedShare),
+			MeasuredAt: a.MeasuredAt,
+		})
+	}
+	return apiv3.UsageSubscriptionItem{
+		ID:          acc.ID,
+		Name:        acc.Label,
+		Provider:    acc.Provider,
+		BillingTier: acc.BillingTier,
+		Availability: apiv3.UsageSubscriptionAvailability{
+			Available:       acc.Availability.Available,
+			Excluded:        acc.Availability.Excluded,
+			Reason:          acc.Availability.Reason,
+			NextAvailableAt: nextAvailable,
+		},
+		Windows: windows,
+		Credits: credits,
+	}
+}
+
+func shareLeftFromUsed(used *float64) *float64 {
+	if used == nil {
+		return nil
+	}
+	left := math.Round((100.0-*used)*1e6) / 1e6
+	if left < 0 {
+		left = 0
+	}
+	if left > 100 {
+		left = 100
+	}
+	return &left
+}
+
 func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) {
 	h.serveCoalesced(writer, req, "/api/v3/ui/quotas", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
 		if !h.EnsureUIService(w, r) {
 			return
 		}
 		now := h.deps.Clock.Now().UTC()
-
-		accountsIn, err := h.loadQuotaAccounts(r.Context(), actor.UserID)
+		accounts, unread, err := h.ComputeQuotaAccounts(r.Context(), actor.UserID, now, true)
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
-		known := make(map[int64]struct{}, len(accountsIn))
-		for _, acc := range accountsIn {
-			known[acc.entry.ID] = struct{}{}
-		}
-		dedupByAcc, dedupOrder, err := h.loadQuotaWindows(r.Context(), actor.UserID, now, known)
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-		slots, err := h.deps.UI.ListUIQuotaSlots(r.Context(), actor.UserID)
-		if err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
-		var usageSummary httpx.OwnerAccountUsageSummary
-		if h.deps.GetOwnerAccountUsageSummary != nil {
-			usageSummary = h.deps.GetOwnerAccountUsageSummary(r.Context(), actor.UserID, now)
-		}
-		var active map[int64]int
-		if h.deps.OpenSessionsByAccount != nil {
-			active, err = h.deps.OpenSessionsByAccount(r.Context(), actor.UserID)
-			if err != nil {
-				httpx.WriteError(w, r, h.deps.Logger, err)
-				return
-			}
-		}
-		var unread []apiv3.UnreadPart
-		if usageSummary.Unreadable {
-			unread = []apiv3.UnreadPart{apiv3.UnreadPartAccountUsage}
-		}
-		accounts := h.assembleQuotaAccounts(r.Context(), actor.UserID, now, accountsIn, dedupByAcc, dedupOrder, usageSummary, slots, active)
 		httpx.WriteJSON(w, http.StatusOK, quotasResponse{
 			Now:          now.Format(time.RFC3339Nano),
 			ToolAccounts: accounts,

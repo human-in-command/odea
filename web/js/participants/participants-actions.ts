@@ -128,7 +128,7 @@ export async function participantActions(t: ThreadView, p: Participant) {
     texte: p.session_id != null ? tp('ppl.remove_text') : tp('ppl.remove_agent_text'),
     bouton: tp('gs.remove_from_thread'), danger: true,
     envoyer: async () => {
-      await api('POST', `/api/v3/ui/threads/${t.id}/participants/removal`, { participant: ref });
+      await api('POST', `/api/v3/ui/threads/${t.id}/participants/removal`, { agent: ref });
       return null;
     },
     fermer: closeStrip, apres: after })) : null;

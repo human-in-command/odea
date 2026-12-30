@@ -353,7 +353,7 @@ func TestUsageAccessControlBoundaries(t *testing.T) {
 				if path == "/api/v3/connector/sessions" {
 					key := "key-99"
 					return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{{
-						ID: 99, SessionID: 99, Code: "r46cf", Handle: "odea-gemini@sentinel",
+						ID: 99, SessionID: 99, Code: "r46cf", Handle: "odea-gemini@workstation",
 						AgentType: "gemini", SessionKey: &key,
 					}}}, nil
 				}
@@ -405,5 +405,83 @@ func TestAppendQuotaEstimatesText(t *testing.T) {
 	}
 	if strings.Contains(got, "share ~8.0 pts +/-") {
 		t.Fatalf("a share without margin must say margin unknown:\n%s", got)
+	}
+}
+
+func TestUsageSubscriptionsCmd(t *testing.T) {
+	g, err := grammar.Embedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := g.Parse([]string{"usage", "--subscriptions", "--json"})
+	if err != nil {
+		t.Fatalf("Parse usage --subscriptions --json failed: %v", err)
+	}
+	if !req.JSON {
+		t.Fatal("expected JSON flag to be set")
+	}
+
+	var seenPath string
+	sv := &Service{
+		Machine: fakeMachine{},
+		Grammar: g,
+		API: rawAPI(func(method, path string, body any, session int64) (any, error) {
+			if path == "/api/v3/connector/sessions" {
+				key := "key-99"
+				return apiv3.ConnectorSessionsResponse{Sessions: []apiv3.Session{{
+					ID: 99, SessionID: 99, Code: "r46cf", Handle: "odea-gemini@workstation",
+					AgentType: "gemini", SessionKey: &key,
+				}}}, nil
+			}
+			seenPath = path
+			used := 25.0
+			left := 75.0
+			resets := "2026-12-28T17:00:00Z"
+			starts := "2026-12-28T12:00:00Z"
+			return apiv3.UsageSubscriptionsResponse{
+				Now: "2026-12-28T12:00:00Z",
+				Subscriptions: []apiv3.UsageSubscriptionItem{
+					{
+						ID:          11,
+						Name:        "Alice Pro",
+						Provider:    "anthropic",
+						BillingTier: apiv3.BillingTierPaid,
+						Availability: apiv3.UsageSubscriptionAvailability{
+							Available: true,
+							Reason:    apiv3.AvailabilityReady,
+						},
+						Windows: []apiv3.UsageSubscriptionWindow{
+							{
+								Scope:      "all",
+								Window:     "5h",
+								ShareUsed:  &used,
+								ShareLeft:  &left,
+								ResetsAt:   &resets,
+								StartsAt:   &starts,
+								MeasuredAt: "2026-12-28T11:58:00Z",
+								Outdated:   false,
+							},
+						},
+						Credits: []apiv3.UsageSubscriptionCredit{},
+					},
+				},
+			}, nil
+		}),
+	}
+	rep := callHandle(t, sv, wireRequest{
+		V:       int64(g.Protocol),
+		Command: "usage",
+		Hints:   map[string]string{"ODEA_SESSION_ID": "99"},
+		Args:    commandArgs{"subscriptions": true},
+	}, 0, false)
+	if seenPath != "/api/v3/usage/subscriptions" {
+		t.Fatalf("path = %q, want /api/v3/usage/subscriptions", seenPath)
+	}
+	if code, _ := pyjson.IntValue(rep.Get("code")); code != grammar.OK {
+		t.Fatalf("expected OK, got %+v", rep)
+	}
+	text := pyjson.Str(rep.Get("output"))
+	if !strings.Contains(text, "Alice Pro (anthropic · paid) — ready") || !strings.Contains(text, "left=75.0%") {
+		t.Fatalf("unexpected text output:\n%s", text)
 	}
 }

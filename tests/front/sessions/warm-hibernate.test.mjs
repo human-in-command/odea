@@ -379,7 +379,9 @@ test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
 
 test('UI controllers render warm hibernation controls, hibernated sessions tab and participant badge', async (t) => {
   const { elementsById, restore } = installFakeDom();
-  t.after(restore);
+  const prevLang = I.currentAppLanguage();
+  t.after(() => { I.setAppLanguage(prevLang); restore(); });
+  I.setAppLanguage('en');
 
   let autoHandoffState = {
     active: true,
@@ -442,9 +444,9 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   };
 
   const { unregisterPoll } = await import(web('js/core/poll.ts'));
-  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts'));
-  const { loadSessions } = await import(web('js/sessions/sessions.ts'));
-  const { peopleCard } = await import(web('js/participants/participants.ts'));
+  const { startSuccessorAuto } = await import(web('js/sessions/auto-handoff.ts?world=warm-hibernate'));
+  const { loadSessions } = await import(web('js/sessions/sessions.ts?world=warm-hibernate'));
+  const { peopleCard } = await import(web('js/participants/participants.ts?world=warm-hibernate'));
   t.after(() => unregisterPoll('auto-handoff'));
 
   startSuccessorAuto();
@@ -452,18 +454,14 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
   elementsById.get('releve-auto-btn').listeners.click[0]({ stopPropagation() {} });
   const pop = elementsById.get('releve-auto-pop');
   const inputNames = findAll(pop, (n) => n.tagName === 'INPUT').map((n) => n.name || n.attributes.name);
-  for (const field of [
-    'warm_hibernate_idle_minutes',
-    'warm_hibernate_context_min',
-    'warm_hibernate_fallback_requests',
-    'warm_hibernate_fallback_tokens',
-  ]) {
-    assert.ok(inputNames.includes(field), `${field} input must be rendered`);
-  }
-  const whToggle = findAll(pop, (n) => n.tagName === 'BUTTON' && n.getAttribute('role') === 'switch' && n.getAttribute('aria-label') === I.tp('wh.title'))[0];
-  assert.ok(whToggle, 'warm hibernate switch must be rendered');
-  await whToggle.listeners.click[0]({ stopPropagation() {} });
-  assert.deepEqual(putBodies[0], { warm_hibernate_enabled: true });
+  assert.equal(inputNames.length, 0, 'top bar panel must not render warm hibernation inputs');
+  const switches = findAll(pop, (n) => n.tagName === 'BUTTON' && n.getAttribute('role') === 'switch')
+    .map((n) => n.getAttribute('aria-label'));
+  assert.ok(!switches.includes(I.tp('wh.title')), 'top bar panel must not render warm hibernate switch');
+  assert.ok(!switches.includes(I.tp('ra.unavailable_title')), 'top bar panel must not render unavailable-subscription switch');
+  assert.ok(switches.includes(I.tp('ra.title')), 'top bar panel must keep auto-handoff switch');
+  assert.ok(switches.includes(I.tp('ra.wakeups_pause_title')), 'top bar panel must keep wake-ups pause switch');
+  assert.equal(putBodies.length, 0);
 
   await loadSessions(true);
   const viewSessions = elementsById.get('view-sessions');

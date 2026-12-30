@@ -227,9 +227,9 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	}
 
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", threadID), map[string]any{
-		"reason":      "why this test brings the participant in",
-		"participant": "builder@devbox#b1001",
-		"history":     true,
+		"reason":  "why this test brings the participant in",
+		"agent":   "builder@devbox#b1001",
+		"history": true,
 	}, opHeaders)
 	if code != http.StatusOK && code != http.StatusCreated {
 		t.Fatalf("invite agent status=%d raw=%s", code, raw)

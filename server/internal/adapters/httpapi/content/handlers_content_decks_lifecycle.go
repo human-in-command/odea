@@ -14,40 +14,51 @@ import (
 )
 
 func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	deckID, err := httpx.ParsePositiveID(r.PathValue("document_id"), "document_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
 	var body doneBody
 	if r.Body != nil && r.ContentLength != 0 {
 		_ = httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes)
 	}
-	done := body.Done || body.LegacyDone
+	h.archiveDeck(w, r, body.Done || body.LegacyDone)
+}
 
-	th, err := h.LoadThreadForDeckAction(r.Context(), actor, threadID, true)
+func (h *Handler) handleUIArchiveDeck(writer http.ResponseWriter, request *http.Request) {
+	var body uiDoneBody
+	if request.Body != nil && request.ContentLength != 0 {
+		_ = httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes)
+	}
+	h.archiveDeck(writer, request, body.Done)
+}
+
+func (h *Handler) archiveDeck(writer http.ResponseWriter, request *http.Request, done bool) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	actorAgentID, _, whoName, err := h.LookupDeckActor(r.Context(), actor)
+	deckID, err := httpx.ParsePositiveID(request.PathValue("document_id"), "document_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	round, ok := h.readerRound(w, r)
+
+	thread, err := h.LoadThreadForDeckAction(request.Context(), actor, threadID, true)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	actorAgentID, _, whoName, err := h.LookupDeckActor(request.Context(), actor)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	round, ok := h.readerRound(writer, request)
 	if !ok {
 		return
 	}
-	updated, woken, err := h.deps.Content.ArchiveOrExitDeck(r.Context(), contentapp.DeckArchiveInput{
+	updated, woken, err := h.deps.Content.ArchiveOrExitDeck(request.Context(), contentapp.DeckArchiveInput{
 		Actor:            actor,
-		Thread:           th,
+		Thread:           thread,
 		DeckID:           deckID,
 		ActorAgentID:     actorAgentID,
 		WhoName:          whoName,
@@ -60,15 +71,15 @@ func (h *Handler) handleArchiveDeck(w http.ResponseWriter, r *http.Request) {
 		WakeHibernated: h.deps.WakeHibernatedThread,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	out, err := h.deckResponse(r.Context(), actor, threadID, updated, true)
+	out, err := h.deckResponse(request.Context(), actor, threadID, updated, true)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, deckLifecycleResponse{DeckResponse: out, Woken: woken})
+	httpx.WriteJSON(writer, http.StatusOK, deckLifecycleResponse{DeckResponse: out, Woken: woken})
 }
 
 func (h *Handler) handleRestoreDeck(w http.ResponseWriter, r *http.Request) {
@@ -259,9 +270,6 @@ func (h *Handler) handleSetDeckAudience(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	aud := strings.ToLower(strings.TrimSpace(body.Audience))
-	if aud == "" {
-		aud = strings.ToLower(strings.TrimSpace(body.LegacyAudience))
-	}
 	switch aud {
 	case "human":
 		aud = "human"

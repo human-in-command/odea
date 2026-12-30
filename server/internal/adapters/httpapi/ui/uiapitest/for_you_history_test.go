@@ -356,7 +356,7 @@ func TestForYouHistoryUnifiedNonQuestionEntriesPG17(t *testing.T) {
 		t.Fatalf("perso handle: %v", err)
 	}
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", retryThread),
-		map[string]any{"participant": persoHandle, "history": true, "reason": "human admit"}, h.OpHeaders)
+		map[string]any{"agent": persoHandle, "history": true, "reason": "human admit"}, h.OpHeaders)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		t.Fatalf("human admit status=%d raw=%s", resp.StatusCode, string(raw))
 	}

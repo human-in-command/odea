@@ -135,13 +135,8 @@ func ReconnectStreamToJSON(rs domain.ReconnectStream) apiv3.ReconnectStream {
 }
 
 func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if err := h.deps.VerifyThreadLaunchAccess(r.Context(), actor, threadID); err != nil {
+	// The path is checked before the body is read, as the public route always did.
+	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -150,23 +145,7 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	if domain.HasJSONValue(body.OutputSchema) && strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Forbidden(
-			domain.CodeTaskContractAgentOnly,
-			"Ephemeral task contracts (output_schema) are reserved for agent sessions and are not available on UI endpoints.",
-			"Omit output_schema from UI launch requests, or spawn the worker from an agent session via POST /api/v3/sessions/spawn.",
-		))
-		return
-	}
-	// The thread a refusal is said in: one the caller reads.
-	if err := h.deps.VerifyThreadLaunchAccess(r.Context(), actor, body.OriginThreadID); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	reqRepo := httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo)
-	reqCWD := httpx.FirstNonEmpty(body.Folder, body.CWD)
-	res, err := h.deps.Orchestration.LaunchSession(r.Context(), actor, orchestrationapp.LaunchSessionInput{
-		ThreadID:         threadID,
+	h.launchThreadSession(w, r, orchestrationapp.LaunchSessionInput{
 		OriginThreadID:   body.OriginThreadID,
 		Machine:          body.Machine,
 		Tool:             body.Tool,
@@ -175,8 +154,8 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		ToolAccountID:    body.ToolAccountID,
 		Role:             body.Role,
 		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
-		Repo:             reqRepo,
-		CWD:              reqCWD,
+		Repo:             httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo),
+		CWD:              httpx.FirstNonEmpty(body.Folder, body.CWD),
 		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
 		Isolation:        body.Isolation,
 		PromptCacheTTL:   body.PromptCacheTTL,
@@ -189,38 +168,115 @@ func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Reque
 		Because:          body.Because,
 		OutputSchema:     body.OutputSchema,
 	})
-	if err != nil {
-		h.deps.RecordRepoApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusCreated, LaunchResultToJSON(res))
 }
 
-func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	var body newThreadLaunchBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+func (h *Handler) handleUILaunchThreadSession(writer http.ResponseWriter, request *http.Request) {
+	var body uiThreadLaunchBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	if domain.HasJSONValue(body.OutputSchema) && strings.HasPrefix(r.URL.Path, "/api/v3/ui/") {
-		httpx.WriteError(w, r, h.deps.Logger, domain.Forbidden(
+	h.launchThreadSession(writer, request, orchestrationapp.LaunchSessionInput{
+		OriginThreadID:   body.OriginThreadID,
+		Machine:          body.Machine,
+		Tool:             body.Tool,
+		Model:            body.Model,
+		Level:            body.Level,
+		ToolAccountID:    body.ToolAccountID,
+		Role:             body.Role,
+		Brief:            body.Brief,
+		Repo:             body.Repository,
+		CWD:              body.Folder,
+		Reasoning:        body.Reasoning,
+		Isolation:        body.Isolation,
+		PromptCacheTTL:   body.PromptCacheTTL,
+		Confirm:          body.Confirm,
+		ConfirmExhausted: body.ConfirmExhausted,
+		ConfirmRunning:   body.ConfirmRunning,
+		DocIDs:           body.DocIDs,
+		DocReadOnly:      body.DocReadOnly,
+		ApprovedBy:       body.ApprovedBy,
+		Because:          body.Because,
+		OutputSchema:     body.OutputSchema,
+	})
+}
+
+func (h *Handler) launchThreadSession(writer http.ResponseWriter, request *http.Request, input orchestrationapp.LaunchSessionInput) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	if err := h.deps.VerifyThreadLaunchAccess(request.Context(), actor, threadID); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	if domain.HasJSONValue(input.OutputSchema) && strings.HasPrefix(request.URL.Path, "/api/v3/ui/") {
+		httpx.WriteError(writer, request, h.deps.Logger, domain.Forbidden(
 			domain.CodeTaskContractAgentOnly,
 			"Ephemeral task contracts (output_schema) are reserved for agent sessions and are not available on UI endpoints.",
 			"Omit output_schema from UI launch requests, or spawn the worker from an agent session via POST /api/v3/sessions/spawn.",
 		))
 		return
 	}
-	if body.ThreadID > 0 {
-		if err := h.deps.VerifyThreadLaunchAccess(r.Context(), actor, body.ThreadID); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, err)
-			return
-		}
+	// The thread a refusal is said in: one the caller reads.
+	if err := h.deps.VerifyThreadLaunchAccess(request.Context(), actor, input.OriginThreadID); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
 	}
-	var spec *orchestrationapp.NewThreadSpec
+	input.ThreadID = threadID
+	res, err := h.deps.Orchestration.LaunchSession(request.Context(), actor, input)
+	if err != nil {
+		h.deps.RecordRepoApprovalRefusal(request.Context(), actor, input.Machine, input.Tool, input.Repo, input.CWD, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusCreated, LaunchResultToJSON(res))
+}
+
+func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Request) {
+	var body newThreadLaunchBody
+	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	h.launchNewThreadSession(w, r, body.NewThread, orchestrationapp.LaunchSessionInput{
+		Starter:          body.Starter,
+		ThreadID:         body.ThreadID,
+		OriginThreadID:   body.OriginThreadID,
+		Machine:          body.Machine,
+		Tool:             body.Tool,
+		Model:            body.Model,
+		Level:            body.Level,
+		ToolAccountID:    body.ToolAccountID,
+		Role:             body.Role,
+		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
+		Repo:             httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo),
+		CWD:              httpx.FirstNonEmpty(body.Folder, body.CWD),
+		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
+		Isolation:        body.Isolation,
+		PromptCacheTTL:   body.PromptCacheTTL,
+		Confirm:          body.Confirm,
+		ConfirmExhausted: body.ConfirmExhausted,
+		ConfirmRunning:   body.ConfirmRunning,
+		DocIDs:           body.DocIDs,
+		DocReadOnly:      body.DocReadOnly || body.ReadOnly,
+		ApprovedBy:       body.ApprovedBy,
+		Because:          body.Because,
+		OutputSchema:     body.OutputSchema,
+	})
+}
+
+func (h *Handler) handleUILaunchNewThreadSession(writer http.ResponseWriter, request *http.Request) {
+	var body uiNewThreadLaunchBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	var newThread *newThreadBody
 	if body.NewThread != nil {
-		spec = &orchestrationapp.NewThreadSpec{
+		newThread = &newThreadBody{
 			Subject:      body.NewThread.Subject,
 			Goal:         body.NewThread.Goal,
 			Participants: body.NewThread.Participants,
@@ -228,51 +284,76 @@ func (h *Handler) handleLaunchNewThreadSession(w http.ResponseWriter, r *http.Re
 			TeamID:       body.NewThread.TeamID,
 		}
 	}
-	// The thread a refusal is said in: one the caller reads.
-	if err := h.deps.VerifyThreadLaunchAccess(r.Context(), actor, body.OriginThreadID); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	reqRepo := httpx.FirstNonEmpty(body.Repository, body.Project, body.Repo)
-	reqCWD := httpx.FirstNonEmpty(body.Folder, body.CWD)
-	if body.Starter {
-		if ref := h.checkStarterRequest(r, actor, body.ThreadID, body.NewThread != nil, reqRepo, reqCWD); ref != nil {
-			httpx.WriteError(w, r, h.deps.Logger, ref)
-			return
-		}
-	}
-	res, err := h.deps.Orchestration.LaunchSession(r.Context(), actor, orchestrationapp.LaunchSessionInput{
+	h.launchNewThreadSession(writer, request, newThread, orchestrationapp.LaunchSessionInput{
 		Starter:          body.Starter,
 		ThreadID:         body.ThreadID,
 		OriginThreadID:   body.OriginThreadID,
-		NewThread:        spec,
 		Machine:          body.Machine,
 		Tool:             body.Tool,
 		Model:            body.Model,
 		Level:            body.Level,
 		ToolAccountID:    body.ToolAccountID,
 		Role:             body.Role,
-		Brief:            httpx.FirstNonEmpty(body.Brief, body.Instruction, body.Message),
-		Repo:             reqRepo,
-		CWD:              reqCWD,
-		Reasoning:        httpx.FirstNonEmpty(body.Reasoning, body.Effort),
+		Brief:            body.Brief,
+		Repo:             body.Repository,
+		CWD:              body.Folder,
+		Reasoning:        body.Reasoning,
 		Isolation:        body.Isolation,
 		PromptCacheTTL:   body.PromptCacheTTL,
 		Confirm:          body.Confirm,
 		ConfirmExhausted: body.ConfirmExhausted,
 		ConfirmRunning:   body.ConfirmRunning,
 		DocIDs:           body.DocIDs,
-		DocReadOnly:      body.DocReadOnly || body.ReadOnly,
+		DocReadOnly:      body.DocReadOnly,
 		ApprovedBy:       body.ApprovedBy,
 		Because:          body.Because,
 		OutputSchema:     body.OutputSchema,
 	})
-	if err != nil {
-		h.deps.RecordRepoApprovalRefusal(r.Context(), actor, body.Machine, body.Tool, reqRepo, reqCWD, err)
-		httpx.WriteError(w, r, h.deps.Logger, err)
+}
+
+func (h *Handler) launchNewThreadSession(writer http.ResponseWriter, request *http.Request, newThread *newThreadBody, input orchestrationapp.LaunchSessionInput) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	if domain.HasJSONValue(input.OutputSchema) && strings.HasPrefix(request.URL.Path, "/api/v3/ui/") {
+		httpx.WriteError(writer, request, h.deps.Logger, domain.Forbidden(
+			domain.CodeTaskContractAgentOnly,
+			"Ephemeral task contracts (output_schema) are reserved for agent sessions and are not available on UI endpoints.",
+			"Omit output_schema from UI launch requests, or spawn the worker from an agent session via POST /api/v3/sessions/spawn.",
+		))
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, LaunchResultToJSON(res))
+	if input.ThreadID > 0 {
+		if err := h.deps.VerifyThreadLaunchAccess(request.Context(), actor, input.ThreadID); err != nil {
+			httpx.WriteError(writer, request, h.deps.Logger, err)
+			return
+		}
+	}
+	if newThread != nil {
+		input.NewThread = &orchestrationapp.NewThreadSpec{
+			Subject:      newThread.Subject,
+			Goal:         newThread.Goal,
+			Participants: newThread.Participants,
+			Access:       newThread.Access,
+			TeamID:       newThread.TeamID,
+		}
+	}
+	// The thread a refusal is said in: one the caller reads.
+	if err := h.deps.VerifyThreadLaunchAccess(request.Context(), actor, input.OriginThreadID); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	if input.Starter {
+		if ref := h.checkStarterRequest(request, actor, input.ThreadID, newThread != nil, input.Repo, input.CWD); ref != nil {
+			httpx.WriteError(writer, request, h.deps.Logger, ref)
+			return
+		}
+	}
+	res, err := h.deps.Orchestration.LaunchSession(request.Context(), actor, input)
+	if err != nil {
+		h.deps.RecordRepoApprovalRefusal(request.Context(), actor, input.Machine, input.Tool, input.Repo, input.CWD, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(writer, http.StatusCreated, LaunchResultToJSON(res))
 }
 
 type deliverTaskResponseJSON = apiv3.DeliverTaskResponse

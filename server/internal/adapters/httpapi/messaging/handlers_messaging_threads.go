@@ -69,9 +69,8 @@ func (h *Handler) handleLeaveThread(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleRemoveParticipant(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
+	// The path is checked before the body is read, as the public route always did.
+	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -87,13 +86,32 @@ func (h *Handler) handleRemoveParticipant(w http.ResponseWriter, r *http.Request
 	if ref == "" {
 		ref = strings.TrimSpace(body.Address)
 	}
-	res, err := h.deps.Messaging.RemoveParticipant(r.Context(), actor, threadID, ref)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	h.removeParticipant(w, r, ref)
+}
+
+func (h *Handler) handleUIRemoveParticipant(writer http.ResponseWriter, request *http.Request) {
+	var body uiParticipantRemovalBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	removedVal := h.reads().MaskAgentHandleForViewer(r.Context(), actor.UserID, res.RemovedAgentID, res.RemovedHandle)
-	httpx.WriteJSON(w, http.StatusOK, removeParticipantPayload{
+	h.removeParticipant(writer, request, strings.TrimSpace(body.Agent))
+}
+
+func (h *Handler) removeParticipant(writer http.ResponseWriter, request *http.Request, ref string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.Messaging.RemoveParticipant(request.Context(), actor, threadID, ref)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	removedVal := h.reads().MaskAgentHandleForViewer(request.Context(), actor.UserID, res.RemovedAgentID, res.RemovedHandle)
+	httpx.WriteJSON(writer, http.StatusOK, removeParticipantPayload{
 		ThreadID:        res.ThreadID,
 		Removed:         removedVal,
 		SystemMessageID: res.SystemMessageID,
@@ -168,13 +186,12 @@ func (h *Handler) handleReleaseAnnouncement(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
 	var body createThreadBody
 	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	detail, err := h.deps.Messaging.CreateThread(r.Context(), actor, messagingapp.CreateThreadInput{
+	h.createThread(w, r, messagingapp.CreateThreadInput{
 		Subject:      body.Subject,
 		Goal:         body.Goal,
 		Participants: body.Participants,
@@ -186,15 +203,40 @@ func (h *Handler) handleCreateThread(w http.ResponseWriter, r *http.Request) {
 		DocReadOnly:  body.DocReadOnly || body.ReadOnly,
 		WithoutMe:    body.WithoutMe,
 	})
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+}
+
+func (h *Handler) handleUICreateThread(writer http.ResponseWriter, request *http.Request) {
+	var body uiCreateThreadBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
-	resp := h.threadToJSONForViewer(r.Context(), detail, actor.UserID)
+	h.createThread(writer, request, messagingapp.CreateThreadInput{
+		Subject:      body.Subject,
+		Goal:         body.Goal,
+		Participants: body.Participants,
+		Access:       body.Access,
+		TeamID:       body.TeamID,
+		RefersTo:     body.RefersTo,
+		HumanQuote:   body.HumanQuote,
+		DocIDs:       body.DocIDs,
+		DocReadOnly:  body.DocReadOnly,
+		WithoutMe:    body.WithoutMe,
+	})
+}
+
+func (h *Handler) createThread(writer http.ResponseWriter, request *http.Request, input messagingapp.CreateThreadInput) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	detail, err := h.deps.Messaging.CreateThread(request.Context(), actor, input)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	resp := h.threadToJSONForViewer(request.Context(), detail, actor.UserID)
 	if hint := DetectVolatileGoalHint(detail.Goal); hint != "" {
 		resp.Hint = &hint
 	}
-	httpx.WriteJSON(w, http.StatusCreated, resp)
+	httpx.WriteJSON(writer, http.StatusCreated, resp)
 }
 
 func (h *Handler) ListVisibleThreadIDs(ctx context.Context, actor domain.Actor) ([]int64, error) {
@@ -344,9 +386,8 @@ func (h *Handler) listThreadsForContext(ctx context.Context, actor domain.Actor,
 }
 
 func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
-	if err != nil {
+	// The path is checked before the body is read, as the public route always did.
+	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
@@ -366,20 +407,42 @@ func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 	if body.History != nil {
 		history = *body.History
 	}
+	h.inviteParticipant(w, r, ref, history, strings.TrimSpace(body.Reason))
+}
 
-	res, err := h.deps.Messaging.InviteParticipant(r.Context(), actor, messagingapp.InviteParticipantInput{
+func (h *Handler) handleUIInviteParticipant(writer http.ResponseWriter, request *http.Request) {
+	var body uiInviteBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	history := true
+	if body.History != nil {
+		history = *body.History
+	}
+	h.inviteParticipant(writer, request, strings.TrimSpace(body.Agent), history, strings.TrimSpace(body.Reason))
+}
+
+func (h *Handler) inviteParticipant(writer http.ResponseWriter, request *http.Request, ref string, history bool, reason string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	res, err := h.deps.Messaging.InviteParticipant(request.Context(), actor, messagingapp.InviteParticipantInput{
 		ThreadID: threadID,
 		AgentRef: ref,
 		History:  history,
-		Reason:   strings.TrimSpace(body.Reason),
+		Reason:   reason,
 	})
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	if res.Pending && res.PendingInvite != nil {
-		targetDisplay, pubSrc := h.invitePendingDisplay(r.Context(), actor, res.PendingInvite)
-		httpx.WriteJSON(w, http.StatusAccepted, invitePendingPayload{
+		targetDisplay, pubSrc := h.invitePendingDisplay(request.Context(), actor, res.PendingInvite)
+		httpx.WriteJSON(writer, http.StatusAccepted, invitePendingPayload{
 			Pending:           true,
 			PendingInvitation: true,
 			Status:            domain.InviteStatusPendingOwnerApproval,
@@ -394,15 +457,15 @@ func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if res.Offline {
-		httpx.WriteJSON(w, http.StatusAccepted, inviteOfflinePayload{
+		httpx.WriteJSON(writer, http.StatusAccepted, inviteOfflinePayload{
 			Added:             false,
 			PendingInvitation: true,
 			Status:            domain.InviteStatusWaitingForSession,
 			InvitationID:      res.OfflineInvitationID,
 			ThreadID:          threadID,
 			ExpiresAt:         res.OfflineExpiresAt.UTC().Format(time.RFC3339),
-			Warning:           h.inviteOfflineWarning(r.Context(), actor, res),
-			Thread:            h.threadToJSONForViewer(r.Context(), res.Thread, actor.UserID),
+			Warning:           h.inviteOfflineWarning(request.Context(), actor, res),
+			Thread:            h.threadToJSONForViewer(request.Context(), res.Thread, actor.UserID),
 		})
 		return
 	}
@@ -417,14 +480,14 @@ func (h *Handler) handleInviteParticipant(w http.ResponseWriter, r *http.Request
 	out := inviteAddedPayload{
 		Added:            res.Added,
 		ThreadID:         threadID,
-		Participant:      h.participantToJSONForViewer(r.Context(), res.Participant, actor.UserID, teamID),
-		Thread:           h.threadToJSONForViewer(r.Context(), res.Thread, actor.UserID),
+		Participant:      h.participantToJSONForViewer(request.Context(), res.Participant, actor.UserID, teamID),
+		Thread:           h.threadToJSONForViewer(request.Context(), res.Thread, actor.UserID),
 		SessionRedirects: domainRedirectsToV3(res.Thread.SessionRedirects),
 	}
 	if res.Warning != "" {
 		out.Warning = res.Warning
 	}
-	httpx.WriteJSON(w, status, out)
+	httpx.WriteJSON(writer, status, out)
 }
 
 func (h *Handler) invitePendingDisplay(ctx context.Context, actor domain.Actor, invite *domain.PendingAgentInvite) (string, *string) {

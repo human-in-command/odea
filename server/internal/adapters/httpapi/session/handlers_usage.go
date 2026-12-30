@@ -52,7 +52,7 @@ func (h *Handler) requireUsageActor(r *http.Request) (domain.Actor, error) {
 	if actor.Kind == domain.ActorOperator && actor.UserID > 0 {
 		return actor, nil
 	}
-	if actor.Kind == domain.ActorSession && actor.UserID > 0 && actor.SessionID > 0 {
+	if actor.Kind == domain.ActorSession && actor.UserID > 0 && actor.SessionID > 0 && !domain.IsGuestAgentType(actor.AgentType) {
 		return actor, nil
 	}
 	return domain.Actor{}, domain.Forbidden(

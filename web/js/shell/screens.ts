@@ -164,7 +164,7 @@ export const SCREEN_LOADERS: Record<string, (ctx: { full: boolean; opts?: ReadOp
   threads: ({ full, opts }) => (full ? loadThreads() : refreshThreads(opts)),
   admin: ({ opts }) => loadAdminMod().then((m) => m.loadAdminConsole(opts)),
   postes: ({ opts }) => loadMachineScreen(opts),
-  abonnements: ({ opts }) => loadSubscriptions(opts),
+  abonnements: ({ full, opts }) => loadSubscriptions(opts, full),
   depots: ({ opts }) => loadProjects(opts),
   sessions: ({ full, opts }) => import('../sessions/sessions.ts').then((m) => m.loadSessions(full, opts)),
   consommation: ({ full, opts }) => import('../usage/usage.ts').then((m) => m.loadUsage(full, opts)),

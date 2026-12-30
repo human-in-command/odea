@@ -74,19 +74,19 @@ func TestWave1Lot1A_ZDRLaunchHandoffDepositMetrics(t *testing.T) {
 
 	// Launch codex (unmarked) on private-app (client_zdr=true) -> 409 client_zdr_required.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
-		"machine": "workstation", "tool": "codex", "repo": "private-app", "role": "worker",
+		"machine": "workstation", "tool": "codex", "repository": "private-app", "role": "worker",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.RefusalCode("client_zdr_required"))
 
 	// Launch codex on public-oss -> 201 Created.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
-		"machine": "workstation", "tool": "codex", "repo": "public-oss", "role": "worker",
+		"machine": "workstation", "tool": "codex", "repository": "public-oss", "role": "worker",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
 
 	// Launch claude-code (ZDR-marked anthropic) on private-app -> 201 Created.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", map[string]any{
-		"machine": "workstation", "tool": "claude-code", "repo": "private-app", "role": "worker",
+		"machine": "workstation", "tool": "claude-code", "repository": "private-app", "role": "worker",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusCreated, "")
 
@@ -296,8 +296,8 @@ func TestWave1Lot1A_LaunchAuthZGuards(t *testing.T) {
 	// It launches nothing there. Elsewhere it does, like a session added to the thread, and
 	// the team thread says nothing of it.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/participants", teamTID), map[string]any{
-		"reason":      "why this test brings the participant in",
-		"participant": "member-a@workstation#" + memberCode, "history": true,
+		"reason": "why this test brings the participant in",
+		"agent":  "member-a@workstation#" + memberCode, "history": true,
 	}, h.OpHeaders)
 	if resp.StatusCode >= 300 {
 		t.Fatalf("add own session to the team thread: %d %s", resp.StatusCode, raw)
@@ -365,7 +365,7 @@ func TestWave1Lot1A_LaunchAuthZGuards(t *testing.T) {
 
 	// 5. Unapproved repository -> 409 repository_needs_approval for operator, 403 repository_not_approved for agent.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/sessions", personalTID), map[string]any{
-		"machine": "workstation", "tool": "claude-code", "repo": "locked-repo", "role": "sub",
+		"machine": "workstation", "tool": "claude-code", "repository": "locked-repo", "role": "sub",
 	}, h.OpHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusConflict, apiv3.CodeRepositoryNeedsApproval)
 

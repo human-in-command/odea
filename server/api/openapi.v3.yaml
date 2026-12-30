@@ -12400,6 +12400,12 @@ paths:
       security:
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiLaunchThreadNewIn'
       responses:
         '201':
           description: Successful response
@@ -12422,6 +12428,12 @@ paths:
       security:
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiLaunchThreadNewIn'
       responses:
         '201':
           description: Successful response
@@ -13718,7 +13730,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ProposeBody'
+              $ref: '#/components/schemas/UiProposeBody'
       responses:
         '201':
           description: Successful response
@@ -14180,7 +14192,7 @@ paths:
           application/json:
             schema:
               anyOf:
-                - $ref: '#/components/schemas/DoneBody'
+                - $ref: '#/components/schemas/UiDoneBody'
                 - type: 'null'
               title: Body
       responses:
@@ -14310,6 +14322,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiDetachDeckIn'
       responses:
         '200':
           description: Successful response
@@ -16611,6 +16629,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UiLaunchIn'
       responses:
         '201':
           description: Successful response
@@ -17411,6 +17435,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3UsageResponse'
+  /api/v3/usage/subscriptions:
+    get:
+      operationId: get_usage_subscriptions
+      summary: Get stored quota windows and launch availability per owner subscription
+      tags:
+        - usage
+      security:
+        - InterfaceCookie: []
+        - MachineToken: []
+          SessionHeader: []
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3UsageSubscriptionsResponse'
   /api/v3/usage/sessions/{id}/minutes:
     get:
       operationId: get_usage_session_minutes
@@ -18684,15 +18725,6 @@ components:
         - title
         - content
       title: DocumentIn
-    DoneBody:
-      properties:
-        done:
-          type: boolean
-          title: Done
-          default: false
-      additionalProperties: false
-      type: object
-      title: DoneBody
     DriftItemIn:
       properties:
         repository_id:
@@ -21130,7 +21162,6 @@ components:
           type: boolean
           title: Confirm Exhausted
           default: false
-          description: Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
         prompt_cache_ttl:
           anyOf:
             - type: string
@@ -21142,25 +21173,19 @@ components:
       title: UiHandoffBody
     UiInvitationBody:
       properties:
-        participant:
-          type: string
-          maxLength: 200
-          minLength: 1
-          title: Participant
         history:
           type: boolean
           title: History
           default: true
-        role:
-          anyOf:
-            - type: string
-              maxLength: 60
-            - type: 'null'
-          title: Role
+        agent:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Agent
       additionalProperties: false
       type: object
       required:
-        - participant
+        - agent
       title: UiInvitationBody
     UiLaunchBody:
       properties:
@@ -21208,12 +21233,6 @@ components:
               maxLength: 20
             - type: 'null'
           title: Level
-        mode:
-          anyOf:
-            - type: string
-              maxLength: 20
-            - type: 'null'
-          title: Mode
         reasoning:
           anyOf:
             - type: string
@@ -21329,15 +21348,15 @@ components:
       title: UiRejectJoinBody
     UiRemovalBody:
       properties:
-        participant:
+        agent:
           type: string
           maxLength: 200
           minLength: 1
-          title: Participant
+          title: Agent
       additionalProperties: false
       type: object
       required:
-        - participant
+        - agent
       title: UiRemovalBody
     UiRoleBody:
       properties:
@@ -21353,18 +21372,18 @@ components:
       title: UiRoleBody
     UiSecretBody:
       properties:
-        secret:
-          type: string
-          title: Secret
         note:
           anyOf:
             - type: string
             - type: 'null'
           title: Note
+        value:
+          type: string
+          title: Value
       additionalProperties: false
       type: object
       required:
-        - secret
+        - value
       title: UiSecretBody
     UiTerminateBatchBody:
       properties:
@@ -21397,13 +21416,6 @@ components:
       title: UiTerminateBody
     UiThreadBody:
       properties:
-        agent:
-          anyOf:
-            - type: string
-              maxLength: 200
-              minLength: 1
-            - type: 'null'
-          title: Agent
         subject:
           type: string
           title: Subject
@@ -21425,30 +21437,6 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Team Id
-        type:
-          anyOf:
-            - type: string
-              maxLength: 40
-            - type: 'null'
-          title: Type
-        roles:
-          additionalProperties:
-            type: string
-          type: object
-          maxProperties: 20
-          title: Roles
-        models:
-          additionalProperties:
-            type: string
-          type: object
-          maxProperties: 20
-          title: Models
-        modes:
-          additionalProperties:
-            type: string
-          type: object
-          maxProperties: 20
-          title: Modes
         access:
           anyOf:
             - type: string
@@ -22061,6 +22049,267 @@ components:
       additionalProperties: false
       type: object
       title: PromptCacheTTLIn
+    NewThreadUiIn:
+      properties:
+        subject:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Subject
+        goal:
+          anyOf:
+            - type: string
+              maxLength: 300
+            - type: 'null'
+          title: Goal
+        participants:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Participants
+        access:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Access
+        team_id:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Team Id
+      additionalProperties: false
+      type: object
+      required:
+        - subject
+      title: NewThreadUiIn
+    UiLaunchIn:
+      properties:
+        machine:
+          type: string
+          maxLength: 63
+          minLength: 1
+          title: Machine
+        tool:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Tool
+        model:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Model
+        level:
+          anyOf:
+            - type: string
+              maxLength: 30
+            - type: 'null'
+          title: Level
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
+        role:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Role
+        brief:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Brief
+        repository:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Repository
+        folder:
+          anyOf:
+            - type: string
+              maxLength: 1024
+            - type: 'null'
+          title: Folder
+        reasoning:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Reasoning
+        isolation:
+          anyOf:
+            - type: string
+              maxLength: 20
+            - type: 'null'
+          title: Isolation
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+        confirm_exhausted:
+          type: boolean
+          title: Confirm Exhausted
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - machine
+        - role
+      title: UiLaunchIn
+    UiLaunchThreadNewIn:
+      properties:
+        machine:
+          type: string
+          maxLength: 63
+          minLength: 1
+          title: Machine
+        tool:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Tool
+        model:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Model
+        level:
+          anyOf:
+            - type: string
+              maxLength: 30
+            - type: 'null'
+          title: Level
+        tool_account_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Tool Account Id
+        role:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Role
+        brief:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Brief
+        repository:
+          anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          title: Repository
+        folder:
+          anyOf:
+            - type: string
+              maxLength: 1024
+            - type: 'null'
+          title: Folder
+        reasoning:
+          anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          title: Reasoning
+        isolation:
+          anyOf:
+            - type: string
+              maxLength: 20
+            - type: 'null'
+          title: Isolation
+        prompt_cache_ttl:
+          anyOf:
+            - type: string
+              maxLength: 10
+            - type: 'null'
+          title: Prompt Cache Ttl
+        confirm:
+          type: boolean
+          title: Confirm
+          default: false
+        confirm_exhausted:
+          type: boolean
+          title: Confirm Exhausted
+          default: false
+        new_thread:
+          $ref: '#/components/schemas/NewThreadUiIn'
+        starter:
+          type: boolean
+          title: Starter
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - machine
+        - role
+        - new_thread
+      title: UiLaunchThreadNewIn
+    UiDoneBody:
+      properties:
+        done:
+          type: boolean
+          title: Done
+          default: false
+      additionalProperties: false
+      type: object
+      title: UiDoneBody
+    UiProposeBody:
+      properties:
+        content:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Content
+        caption:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Caption
+        archive:
+          type: boolean
+          title: Archive
+          default: false
+        reason:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Reason
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+        - version
+      title: UiProposeBody
+    UiDetachDeckIn:
+      properties:
+        target_thread_id:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Target Thread Id
+      additionalProperties: false
+      type: object
+      title: UiDetachDeckIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -35242,6 +35491,141 @@ components:
           type: integer
         to:
           type: string
+    Apiv3UsageSubscriptionAvailability:
+      type: object
+      required:
+        - available
+        - excluded
+        - next_available_at
+        - reason
+      properties:
+        available:
+          type: boolean
+        excluded:
+          type: boolean
+        next_available_at:
+          type:
+            - string
+            - 'null'
+        reason:
+          type: string
+          enum:
+            - busy
+            - full
+            - nearly_full
+            - offline
+            - paused
+            - ready
+            - suspended
+            - unconnected
+            - unmeasured
+    Apiv3UsageSubscriptionCredit:
+      type: object
+      required:
+        - expires_at
+        - measured_at
+        - quota_key
+        - share_left
+      properties:
+        expires_at:
+          type: string
+        measured_at:
+          type:
+            - string
+            - 'null'
+        quota_key:
+          type: string
+        share_left:
+          type:
+            - number
+            - 'null'
+    Apiv3UsageSubscriptionItem:
+      type: object
+      required:
+        - availability
+        - billing_tier
+        - credits
+        - id
+        - name
+        - provider
+        - windows
+      properties:
+        availability:
+          $ref: '#/components/schemas/Apiv3UsageSubscriptionAvailability'
+        billing_tier:
+          type: string
+          enum:
+            - free
+            - local
+            - paid
+        credits:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSubscriptionCredit'
+        id:
+          type: integer
+        name:
+          type: string
+        provider:
+          type: string
+        windows:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSubscriptionWindow'
+    Apiv3UsageSubscriptionWindow:
+      type: object
+      required:
+        - measured_at
+        - outdated
+        - resets_at
+        - scope
+        - share_left
+        - share_used
+        - starts_at
+        - window
+      properties:
+        measured_at:
+          type: string
+        outdated:
+          type: boolean
+        resets_at:
+          type:
+            - string
+            - 'null'
+        scope:
+          type: string
+        share_left:
+          type:
+            - number
+            - 'null'
+        share_used:
+          type:
+            - number
+            - 'null'
+        starts_at:
+          type:
+            - string
+            - 'null'
+        window:
+          type: string
+    Apiv3UsageSubscriptionsResponse:
+      type: object
+      required:
+        - now
+        - subscriptions
+      properties:
+        now:
+          type: string
+        subscriptions:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3UsageSubscriptionItem'
     Apiv3UsageSubscriptionsSummary:
       type: object
       required:

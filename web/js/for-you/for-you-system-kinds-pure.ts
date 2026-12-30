@@ -188,7 +188,7 @@ export function joinView(d: any): SystemView {
     details: filled([{ label: tp('sys.d_address'), text: author.address }, { label: tp('sys.d_project'), text: author.repo }]),
     choices: [
       { id: 'invite', label: tp('pt.join_invite'), detail: tp('sys.join_invite_d'), path: `/api/v3/ui/threads/${d.thread_id}/participants`,
-        body: { participant: d.ref, history: true } },
+        body: { agent: d.ref, history: true } },
       { id: 'reject', label: tp('sys.refuse'), detail: tp('sys.join_reject_d'), path: `${base}/reject`, body: {},
         reason: { field: 'reason', placeholder: tp('pt.join_refuse_ph') } },
       { id: 'dismiss', label: tp('pt.join_ignore'), detail: tp('sys.join_ignore_d'), path: `${base}/dismiss`, body: {} },

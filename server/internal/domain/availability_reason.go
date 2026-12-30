@@ -1,24 +1,18 @@
 package domain
 
-type AvailabilityReason string
+import "odea/shared/apiv3"
+
+type AvailabilityReason = apiv3.AvailabilityReason
 
 const (
-	AvailabilitySuspended   AvailabilityReason = "suspended"
-	AvailabilityOffline     AvailabilityReason = "offline"
-	AvailabilityBusy        AvailabilityReason = "busy"
-	AvailabilityUnconnected AvailabilityReason = "unconnected"
-	AvailabilityPaused      AvailabilityReason = "paused"
-	AvailabilityFull        AvailabilityReason = "full"
+	AvailabilitySuspended   = apiv3.AvailabilitySuspended
+	AvailabilityOffline     = apiv3.AvailabilityOffline
+	AvailabilityBusy        = apiv3.AvailabilityBusy
+	AvailabilityUnconnected = apiv3.AvailabilityUnconnected
+	AvailabilityPaused      = apiv3.AvailabilityPaused
+	AvailabilityFull        = apiv3.AvailabilityFull
 	// The agents' "preventive" state may come before this one, on purpose: its 5 h threshold drops with running sessions.
-	AvailabilityNearlyFull AvailabilityReason = "nearly_full"
-	AvailabilityUnmeasured AvailabilityReason = "unmeasured"
-	AvailabilityReady      AvailabilityReason = "ready"
+	AvailabilityNearlyFull = apiv3.AvailabilityNearlyFull
+	AvailabilityUnmeasured = apiv3.AvailabilityUnmeasured
+	AvailabilityReady      = apiv3.AvailabilityReady
 )
-
-func (r AvailabilityReason) Available() bool {
-	return r == AvailabilityReady || r == AvailabilityUnmeasured || r == AvailabilityNearlyFull
-}
-
-func (r AvailabilityReason) Excluded() bool {
-	return r == AvailabilitySuspended || r == AvailabilityOffline || r == AvailabilityUnconnected
-}

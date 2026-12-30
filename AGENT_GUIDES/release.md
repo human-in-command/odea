@@ -12,11 +12,12 @@ How changes are recorded, how a version is cut, and how connector binaries reach
 
 | | Test version `vX.Y.Z-rc.N` | Stable version `vX.Y.Z` |
 |---|---|---|
-| When | As soon as a batch of work is ready, on a green `main` | After at least 3 days of real use without a serious problem |
-| Pace | As often as needed | At most one a week |
+| When | As soon as a batch of work is ready, on a green `main` | After 24 hours of real use of the last test version without a serious problem, and the required trials below |
+| Pace | As often as needed | As soon as it is ready |
 | Who decides | The PO alone | The human in charge, on a card the PO sends |
 
-- A serious bug in a stable version is fixed by `vX.Y.Z+1` without waiting for the week, with the human's agreement.
+- Required trials before a stable version, on the last test version: a fresh installation, an upgrade from the previous stable version, and every new feature the maintainers do not use themselves. A problem that daily use cannot show is only found there.
+- A serious bug in a stable version is fixed by `vX.Y.Z+1` without waiting for the 24 hours, with the human's agreement.
 - A `-rc` tag is published as a GitHub **Pre-release** and its image gets the Docker tag `rc` (and the exact version); it never moves `latest` nor `X.Y`. Only a stable tag does.
 - The notes and `changelog.json` of a stable version cover everything since the **previous stable** version (`-rc` tags are skipped); those of a test version cover what changed since the nearest tag.
 - Going from a `-rc` to the stable version needs nothing special: connectors order `X.Y.Z-rc.N` before `X.Y.Z`, with numeric ordering inside the `rc` number (`rc.2` before `rc.10`), and migrations are additive.

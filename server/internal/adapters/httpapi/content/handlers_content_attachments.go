@@ -19,50 +19,79 @@ import (
 
 func (h *Handler) handleUploadAttachment(w http.ResponseWriter, r *http.Request) {
 	clearWriteDeadline(w)
-	actor, _ := httpx.ActorFromContext(r.Context())
-	threadID, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id")
+	// The path is checked before the upload is read, as the public route always did.
+	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	input, err := extractAttachmentUpload(w, r)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	h.finishUploadAttachment(w, r, input)
+}
 
-	in, err := extractAttachmentUpload(w, r)
+func (h *Handler) handleUIUploadAttachment(writer http.ResponseWriter, request *http.Request) {
+	clearWriteDeadline(writer)
+	input, err := extractUIAttachmentUpload(writer, request)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
+	h.finishUploadAttachment(writer, request, input)
+}
+
+func (h *Handler) finishUploadAttachment(writer http.ResponseWriter, request *http.Request, in contentapp.UploadAttachmentInput) {
 	defer in.Close()
-	att, err := h.deps.Content.UploadAttachment(r.Context(), actor, threadID, in)
+	actor, _ := httpx.ActorFromContext(request.Context())
+	threadID, err := httpx.ParsePositiveID(request.PathValue("thread_id"), "thread_id")
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	att, err := h.deps.Content.UploadAttachment(request.Context(), actor, threadID, in)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	if att.MessageID != nil {
-		h.deps.PublishThreadMessageWakeup(r.Context(), threadID, *att.MessageID, domain.MessageKindMessage)
+		h.deps.PublishThreadMessageWakeup(request.Context(), threadID, *att.MessageID, domain.MessageKindMessage)
 	}
 	resp := attachmentUploadResponse{Attachment: AttachmentToJSON(att)}
 	if att.MessageID != nil {
 		msg := attachmentUploadMessage{ID: *att.MessageID}
-		if disp := strings.TrimSpace(r.URL.Query().Get("display")); disp != "" {
+		if disp := strings.TrimSpace(request.URL.Query().Get("display")); disp != "" {
 			msg.Display = domain.MessageDisplay(disp)
 		}
 		resp.Message = &msg
 	}
-	httpx.WriteJSON(w, http.StatusCreated, resp)
+	httpx.WriteJSON(writer, http.StatusCreated, resp)
 }
 
 func extractAttachmentUpload(w http.ResponseWriter, r *http.Request) (contentapp.UploadAttachmentInput, error) {
 	rawCT := r.Header.Get("Content-Type")
 	mediaType, _, _ := mime.ParseMediaType(rawCT)
-	mediaType = strings.ToLower(strings.TrimSpace(mediaType))
-
-	switch mediaType {
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
 	case "multipart/form-data":
 		return extractMultipartAttachment(w, r)
 	case "application/json":
 		return extractJSONAttachment(w, r)
 	default:
 		return extractRawAttachment(w, r, rawCT), nil
+	}
+}
+
+func extractUIAttachmentUpload(writer http.ResponseWriter, request *http.Request) (contentapp.UploadAttachmentInput, error) {
+	rawCT := request.Header.Get("Content-Type")
+	mediaType, _, _ := mime.ParseMediaType(rawCT)
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
+	case "multipart/form-data":
+		return extractMultipartAttachment(writer, request)
+	case "application/json":
+		return extractUIJSONAttachment(writer, request)
+	default:
+		return extractRawAttachment(writer, request, rawCT), nil
 	}
 }
 
@@ -135,6 +164,19 @@ func extractMultipartAttachment(w http.ResponseWriter, r *http.Request) (content
 	}, nil
 }
 
+func extractUIJSONAttachment(writer http.ResponseWriter, request *http.Request) (contentapp.UploadAttachmentInput, error) {
+	var body struct {
+		Name        string `json:"name"`
+		ContentType string `json:"content_type"`
+		DataBase64  string `json:"data_base64"`
+		Carrier     *bool  `json:"carrier"`
+	}
+	if err := httpx.DecodeJSON(writer, request, &body, apiv3.AttachmentMaxBytes+1<<20); err != nil {
+		return contentapp.UploadAttachmentInput{}, err
+	}
+	return finishJSONAttachment(request, body.Name, body.ContentType, body.DataBase64, body.Carrier)
+}
+
 func extractJSONAttachment(w http.ResponseWriter, r *http.Request) (contentapp.UploadAttachmentInput, error) {
 	var body struct {
 		Name          string `json:"name"`
@@ -154,18 +196,21 @@ func extractJSONAttachment(w http.ResponseWriter, r *http.Request) (contentapp.U
 	if encoded == "" {
 		encoded = body.Data
 	}
+	return finishJSONAttachment(r, body.Name, body.ContentType, encoded, body.Carrier)
+}
+
+func finishJSONAttachment(request *http.Request, name, contentType, encoded string, carrierFlag *bool) (contentapp.UploadAttachmentInput, error) {
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
 	if err != nil {
 		return contentapp.UploadAttachmentInput{}, domain.InvalidInput(apiv3.CodeInvalidField, "Attachment data is not valid base64.", "Encode binary content with standard base64.")
 	}
-	name := body.Name
 	if name == "" {
-		name = r.URL.Query().Get("name")
+		name = request.URL.Query().Get("name")
 	}
-	carrier := parseCarrierFlag(r, body.Carrier)
+	carrier := parseCarrierFlag(request, carrierFlag)
 	return contentapp.UploadAttachmentInput{
 		Name:               name,
-		ContentType:        ResolveAttachmentContentType(name, body.ContentType, raw),
+		ContentType:        ResolveAttachmentContentType(name, contentType, raw),
 		Data:               raw,
 		SkipCarrierMessage: !carrier,
 	}, nil

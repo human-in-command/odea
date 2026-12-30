@@ -1239,10 +1239,10 @@ func TestContentAndAccessIntegration(t *testing.T) {
 	t.Run("EncryptedSecretsAEAD", func(t *testing.T) {
 		const secretValue = "top-secret-api-credential-99"
 		respSec, secJSON, rawSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
-			"secret":                secretValue,
+			"value":                 secretValue,
 			"note":                  "Staging API key",
 			"recipient_session_ids": []int64{bobSessID},
-			"ttl_seconds":           3600,
+			"ttl_minutes":           60,
 		}, opHeaders)
 		if respSec.StatusCode != http.StatusCreated {
 			t.Fatalf("entrust secret status = %d, body = %s", respSec.StatusCode, string(rawSec))
@@ -1300,9 +1300,9 @@ func TestContentAndAccessIntegration(t *testing.T) {
 
 		// Duplicate recipient_session_ids are deduplicated so auto-erasure triggers on claim.
 		respDupSec, dupSecJSON, rawDupSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
-			"secret":                "dedup-secret-value",
+			"value":                 "dedup-secret-value",
 			"recipient_session_ids": []int64{bobSessID, bobSessID},
-			"ttl_seconds":           3600,
+			"ttl_minutes":           60,
 		}, opHeaders)
 		if respDupSec.StatusCode != http.StatusCreated {
 			t.Fatalf("entrust dup secret status = %d, body = %s", respDupSec.StatusCode, string(rawDupSec))
@@ -1318,9 +1318,9 @@ func TestContentAndAccessIntegration(t *testing.T) {
 
 		// Expired secret claim must commit EraseSecret (not roll it back on 410).
 		respExpSec, expSecJSON, rawExpSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
-			"secret":                "expired-secret-value",
+			"value":                 "expired-secret-value",
 			"recipient_session_ids": []int64{bobSessID},
-			"ttl_seconds":           3600,
+			"ttl_minutes":           60,
 		}, opHeaders)
 		if respExpSec.StatusCode != http.StatusCreated {
 			t.Fatalf("entrust expiring secret status = %d, body = %s", respExpSec.StatusCode, string(rawExpSec))
@@ -1351,8 +1351,8 @@ func TestContentAndAccessIntegration(t *testing.T) {
 		}
 		_, bobOtherHdr := declareSession("codex", "bob", "unrelated-worker")
 		respAutoSec, autoSecJSON, rawAutoSec := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/secrets", threadAID), map[string]any{
-			"secret":      "session-isolated-secret",
-			"ttl_seconds": 3600,
+			"value":       "session-isolated-secret",
+			"ttl_minutes": 60,
 		}, opHeaders)
 		if respAutoSec.StatusCode != http.StatusCreated {
 			t.Fatalf("entrust auto-recipient secret status = %d, body = %s", respAutoSec.StatusCode, string(rawAutoSec))

@@ -49,10 +49,9 @@ func (h *Handler) handleDepositHandoffNote(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	// The session is resolved before the body is read, as the public route always did.
+	sessionID, ok := h.resolveHandoffSession(w, r)
+	if !ok {
 		return
 	}
 	var body handoffBody
@@ -60,16 +59,12 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	reasoning := strings.TrimSpace(body.Reasoning)
-	if reasoning == "" {
-		reasoning = strings.TrimSpace(body.Effort)
-	}
-	handoff, err := h.deps.Orchestration.RequestHandoff(r.Context(), actor, sessionID, orchestrationapp.RequestHandoffInput{
+	h.requestHandoff(w, r, sessionID, orchestrationapp.RequestHandoffInput{
 		Reason:           body.Reason,
 		DelayMinutes:     body.DelayMinutes,
 		Tool:             body.Tool,
 		Model:            body.Model,
-		Reasoning:        reasoning,
+		Reasoning:        httpx.FirstNonEmpty(strings.TrimSpace(body.Reasoning), strings.TrimSpace(body.Effort)),
 		Level:            body.Level,
 		PromptCacheTTL:   body.PromptCacheTTL,
 		Confirm:          body.Confirm,
@@ -78,8 +73,49 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		TriggerKind:      body.TriggerKind,
 		ApprovedBy:       body.ApprovedBy,
 	})
+}
+
+func (h *Handler) handleUIRequestHandoff(writer http.ResponseWriter, request *http.Request) {
+	sessionID, ok := h.resolveHandoffSession(writer, request)
+	if !ok {
+		return
+	}
+	var body uiHandoffBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	h.requestHandoff(writer, request, sessionID, orchestrationapp.RequestHandoffInput{
+		Reason:           body.Reason,
+		DelayMinutes:     body.DelayMinutes,
+		Tool:             body.Tool,
+		Model:            body.Model,
+		Reasoning:        strings.TrimSpace(body.Reasoning),
+		Level:            body.Level,
+		PromptCacheTTL:   body.PromptCacheTTL,
+		Confirm:          body.Confirm,
+		ConfirmExhausted: body.ConfirmExhausted,
+		HandoffNote:      body.HandoffNote,
+		TriggerKind:      body.TriggerKind,
+		ApprovedBy:       body.ApprovedBy,
+	})
+}
+
+func (h *Handler) resolveHandoffSession(writer http.ResponseWriter, request *http.Request) (int64, bool) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	sessionID, err := h.ResolveSessionPathID(request.Context(), actor, request.PathValue("session_id"))
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return 0, false
+	}
+	return sessionID, true
+}
+
+func (h *Handler) requestHandoff(writer http.ResponseWriter, request *http.Request, sessionID int64, input orchestrationapp.RequestHandoffInput) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	handoff, err := h.deps.Orchestration.RequestHandoff(request.Context(), actor, sessionID, input)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
 	line := domain.HandoffRequestLine(handoff)
@@ -96,5 +132,5 @@ func (h *Handler) handleRequestHandoff(w http.ResponseWriter, r *http.Request) {
 		fallbackJSON := LevelFallbackToJSON(fallback)
 		out.LevelFallback = &fallbackJSON
 	}
-	httpx.WriteJSON(w, http.StatusCreated, out)
+	httpx.WriteJSON(writer, http.StatusCreated, out)
 }

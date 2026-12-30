@@ -36,7 +36,7 @@ Odea is designed as a self-hosted control plane for AI coding agents running acr
 
 ## Known Limitations
 
-The two limitations below apply today. Each one is stated with its mitigation.
+The first two limitations below apply today. The third one comes with the administration account ([ADR 0004](../docs/adr/0004-administration-account.md)), which is decided but not built yet. Each one is stated with its mitigation.
 
 ### 1. Encryption at rest is server-side, not end-to-end
 Thread messages, documents, decks, notes, attachments, and one-time secrets are encrypted at rest inside PostgreSQL and the S3/MinIO object store with `AES-256-GCM` under `ODEA_SECRET_KEY` (enabled by default on new installations when a durable key is set; existing installations stay in plain text until `ODEA_CONTENT_ENCRYPTION=on` is configured).
@@ -44,7 +44,7 @@ Thread messages, documents, decks, notes, attachments, and one-time secrets are 
 **Security boundary impact**:
 - Encryption at rest protects database dumps, object-store snapshots, and detached storage **only when `ODEA_SECRET_KEY` is stored separately**: a backup without the key is unreadable, whereas **a backup or host holding both the data and the key protects nothing** against someone who has both.
 - Across Odea users, strict application-level isolation (`server/internal/domain/messaging.go` + `identity.go`) prevents any other user — including an Odea platform admin via the UI — from reading someone else's personal threads.
-- **However, the server holds `ODEA_SECRET_KEY` in memory** to enforce guardrails, object links, and search. Anyone with OS/root access to the running Odea host can still read the key and decrypt stored content.
+- **However, the server holds `ODEA_SECRET_KEY` in memory** to enforce guardrails, object links, and search. Anyone with OS/root access to the running Odea host can still read the key and decrypt stored content. The administration screen never shows the key and never offers a backup download.
 
 **Status**: by design. End-to-end encryption is not planned: the server reads message content for its guardrails, links between objects, and search.
 
@@ -63,3 +63,14 @@ Through the HTTP API and the `odea` command, a session can no longer act as anot
 **Mitigations**:
 - Keep team liaison sessions on a dedicated OS user or isolated workstation if you expose agents to untrusted external teams.
 - Restrict local filesystem permissions on `~/.odea/` (`0700` / `0600`).
+
+### 3. Whoever creates an access link could open it
+An `access_link` lets its opener choose a new code for the target account. Whoever creates an access link — a platform administrator, or an operator running `odea-server recover` on the server — could open it themselves before handing it over.
+
+**Security boundary impact**:
+- Using an access link replaces the account's code and immediately signs the account holder out of all active sessions everywhere.
+- The account holder can see in **My account** who created the access link and when it was used.
+
+**Mitigations**:
+- Hand over access links through a trusted private channel and keep server access (`odea-server recover`) restricted to trusted host operators.
+- Review **My account** for unexpected access links or sign-outs.

@@ -431,3 +431,36 @@
 #view-abonnements .sp-dup-btn {
   white-space: nowrap;
 }
+
+#view-abonnements .sp-settings-block { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; min-width: 0; }
+#view-abonnements .sp-settings-hdr b { font-size: 13px; font-weight: 650; color: var(--text); }
+#view-abonnements .sp-settings-err { margin: 0; }
+#view-abonnements .sp-settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+#view-abonnements .sp-settings-pane { min-width: 0; }
+#view-abonnements .sp-settings-pane-sep { border-left: 1px solid var(--line); padding-left: 16px; }
+#view-abonnements .wh-form { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#view-abonnements .wh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#view-abonnements .wh-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#view-abonnements .wh-field-lbl { font: 10.5px var(--mono); letter-spacing: .04em; color: var(--muted); }
+#view-abonnements .wh-input { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 12.5px var(--mono); }
+#view-abonnements .wh-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+#view-abonnements .wh-hint { font-size: 11px; color: var(--faint); }
+#view-abonnements .wh-fallback { border-top: 1px dashed var(--line); padding-top: 7px; }
+#view-abonnements .wh-fallback-sum { font-size: 11.5px; color: var(--muted); cursor: pointer; list-style: none; }
+#view-abonnements .wh-fallback-sum::-webkit-details-marker { display: none; }
+#view-abonnements .wh-fallback-sum::before { content: '▸ '; color: var(--faint); }
+#view-abonnements .wh-fallback[open] .wh-fallback-sum::before { content: '▾ '; }
+#view-abonnements .wh-fallback-grid { margin-top: 7px; }
+#view-abonnements .wh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+#view-abonnements .wh-status { margin: 0; font-size: 11.5px; }
+#view-abonnements .wh-saved { color: var(--live); }
+@media (max-width: 899px) {
+  #view-abonnements .sp-settings-grid { grid-template-columns: 1fr; gap: 12px; }
+  #view-abonnements .sp-settings-pane-sep { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 12px; }
+}
+@media (max-width: 640px) {
+  #view-abonnements .wh-grid { grid-template-columns: 1fr; }
+  #view-abonnements .wh-input { min-height: 40px; font-size: 14px; }
+  #view-abonnements .ra-inter { min-height: 44px; }
+}
