@@ -8,6 +8,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { choiceHolder, screenBlock } from './decks-screen-work.ts';
 import { focusOfChosenPanel } from './decks-fields-pure.ts';
 import { onVersion } from './decks-version-pure.ts';
+import { nextUndecided, undecidedIds } from './decks-carousel-pure.ts';
 
 export type DeckState = import('./decks-screen-work.ts').DeckState;
 export type ScreenBlock = import('./decks-screen-work.ts').ScreenBlock;
@@ -47,10 +48,11 @@ function createCardMoves({ setCurrent, panelOf, draw, state, center, ids, stack 
 
   function nextOrEnd(id: number) {
     const v = neighbor(ids(), id, 1);
-    if (v !== null) { stack.dataset.sens = 'suivant'; setCurrent(v); } else if (state.mode === 'mobile') state.atEnd = true;
+    if (v !== null) { stack.dataset.sens = 'suivant'; setCurrent(v); } else if (state.mode === 'mobile' && !state.oneAtATime) state.atEnd = true;
   }
 
   function turnCard(direction: number) {
+    if (state.oneAtATime) { go(direction); return; }
     if (state.atEnd) {
       if (direction > 0) return;
       state.atEnd = false;
@@ -127,7 +129,10 @@ export function createDeckDecide({
       state.later.delete(id);
       state.sending.delete(id);
       // Keep card visible when reset to to_review.
-      if (advance && status !== 'to_review') {
+      if (state.oneAtATime) {
+        const next = status !== 'to_review' && state.current === id ? nextUndecided(before, undecidedIds(state.blocks), id) : null;
+        if (next !== null) setCurrent(next);
+      } else if (advance && status !== 'to_review') {
         const after = ids();
         const next = nextAfter(before, id, after);
         if (next === null || before.indexOf(next) < before.indexOf(id)) {
@@ -135,7 +140,7 @@ export function createDeckDecide({
         } else if (next === id) nextOrEnd(id);
         else { setCurrent(next); stack.dataset.sens = 'suivant'; }
       }
-      state.focus = focusDecision(before, id, clicked, advance);
+      state.focus = focusDecision(before, id, clicked, advance || (state.oneAtATime && state.current !== id));
       if (mouse && state.focus) state.focus.defiler = false;
     } catch (err) {
       const e = (err as Failure);

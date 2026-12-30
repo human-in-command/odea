@@ -22,6 +22,7 @@ export const DECK_SCREEN_MODULES = [
   'decks-screen-left.ts',
   'decks-screen-draw.ts',
   'decks-screen-table.ts',
+  'decks-screen-carousel.ts',
 ];
 
 export const moduleSource = (name) => readFileSync(JS + name, 'utf8');

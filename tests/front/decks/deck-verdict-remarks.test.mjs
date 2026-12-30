@@ -585,6 +585,7 @@ test('draw() and decide() flush live inline/modal drafts via syncLiveDrafts and 
       colsBar: globalThis.document.createElement('div'),
       sizeBar: globalThis.document.createElement('div'),
       bDiff: globalThis.document.createElement('button'),
+      bOne: globalThis.document.createElement('button'),
       isNatureReading: () => false,
       seg: globalThis.document.createElement('div'),
       aShow: () => state.blocks,

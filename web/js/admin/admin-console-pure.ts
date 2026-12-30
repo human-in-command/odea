@@ -1,4 +1,6 @@
+import { formatShortDayDateTime } from '../core/formats-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
+import type { Reply } from '../../../tests/front/types/api.generated.js';
 
 export type AdmStorage = {
   getItem: ((k: string) => (string|null));
@@ -218,8 +220,19 @@ function pick(src: unknown, fields: string[]): Record<string, unknown> {
   return out;
 }
 
+const UPDATE_FIELDS = ['state', 'checked_at', 'failing_since'];
+const RELEASE_FIELDS = ['version', 'published_at', 'notes_url'];
+
+function sanitizeUpdate(src: unknown): AdmUpdate|null {
+  const out = pick(src, UPDATE_FIELDS);
+  if (!out.state) return null;
+  const release = pick((src as Record<string, unknown>).release, RELEASE_FIELDS);
+  if (typeof release.notes_url === 'string') out.release = release;
+  return out as unknown as AdmUpdate;
+}
+
 // Strict allowlist: drop any thread, message, or credential fields before rendering.
-export function sanitizeOverview(data: unknown): {system: AdmSystem, users: AdmUser[], organizations: AdmOrg[], machines: AdmMachine[]} {
+export function sanitizeOverview(data: unknown): {system: AdmSystem, update: AdmUpdate|null, users: AdmUser[], organizations: AdmOrg[], machines: AdmMachine[]} {
   const d = ((data || {}) as Record<string, unknown>);
   const rows = (list: unknown, fields: string[]): Record<string, unknown>[] => (Array.isArray(list) ? list : [])
     .filter((x) => x && typeof x === 'object')
@@ -227,10 +240,46 @@ export function sanitizeOverview(data: unknown): {system: AdmSystem, users: AdmU
   // Server serializer guarantees id and counters on allowlisted rows.
   return {
     system: ((pick(d.system, SYSTEM_FIELDS)) as AdmSystem),
+    update: sanitizeUpdate(d.update),
     users: ((rows(d.users, USER_FIELDS)) as AdmUser[]),
     organizations: ((rows(d.organizations, ORG_FIELDS)) as AdmOrg[]),
     machines: ((rows(d.machines, MACHINE_FIELDS)) as AdmMachine[]),
   };
+}
+
+export type AdmUpdate = Reply<'GET /api/v3/admin/overview'>['update'];
+export type UpdateLine = {
+  tone: string;
+  text: string;
+  link: {href: string, label: string}|null;
+};
+
+function instant(value: string|undefined): string {
+  const d = new Date(value || '');
+  return Number.isNaN(d.getTime()) ? admT('adm.none') : formatShortDayDateTime(d);
+}
+
+export function updateLine(update: AdmUpdate|null|undefined): UpdateLine|null {
+  if (!update) return null;
+  const release = update.release;
+  const vars = release ? { version: release.version, date: instant(release.published_at) } : null;
+  const link = release && release.notes_url.startsWith('https://')
+    ? { href: release.notes_url, label: admT('adm.update_notes') } : null;
+  const line = (tone: string, text: string): UpdateLine => ({ tone, text, link });
+  switch (update.state) {
+    case 'disabled': return line('', admT('adm.update_disabled'));
+    case 'unchecked': return line('', admT('adm.update_unchecked'));
+    case 'up_to_date': return line('ok', admT('adm.update_up_to_date', { when: instant(update.checked_at) }));
+    case 'update_available': return line('warn', admT('adm.update_available', vars));
+    case 'not_comparable': return line('', admT('adm.update_not_comparable', vars));
+    case 'unavailable': {
+      const since = update.failing_since
+        ? admT('adm.update_unavailable', { when: instant(update.failing_since) })
+        : admT('adm.update_unreadable');
+      return line('warn', vars ? `${since} ${admT('adm.update_known', vars)}` : since);
+    }
+    default: return null;
+  }
 }
 
 export function functionalRows(telemetry: {endpoints?: Array<{route: string, method: string, count: number, p95_ms: number}> | null} | null | undefined): Array<{name: string, summary: string, detail: string}> {
