@@ -24,10 +24,12 @@
 | **Plateforme** | `platform` | Une installation d'Odea : un serveur et une base. Elle héberge des utilisateurs, leurs machines et une ou plusieurs organisations. | Odea sur ton serveur. Demain, un Odea hébergé pour d'autres. |
 | **Organisation** | `organization` | Une entreprise, une association ou une personne. Elle regroupe des membres et des équipes. Elle ne possède pas de matériel. | Ta propre organisation. Demain, « Acme ». |
 | **Équipe** | `team` | Un groupe de membres d'une organisation, qui porte le travail en commun : ses fils partagés et leurs documents. Une équipe ne possède pas de matériel. | « Général » (l'équipe créée d'office). Demain, « Data » chez Acme. |
-| **Utilisateur** | `user` | Une personne qui a un compte et se connecte. Un seul compte par personne, même si elle est dans plusieurs organisations. | `emma`. |
+| **Utilisateur** | `user` | Une personne qui a un compte et se connecte. Un seul compte personnel par personne, même si elle est dans plusieurs organisations. | `user-a`. |
+| **Compte d'administration** | `administration` (sorte de compte) | Un compte qui sert seulement à gérer l'installation : comptes, organisations, état du serveur. Il a son code et ses passkeys. Il ne possède pas de machine, ne lance pas d'agent et n'entre dans aucun fil. Chaque administrateur a le sien. | `admin-a`. |
 | **Membre** | `membership` | Le lien entre un utilisateur et une organisation, avec un rôle : propriétaire, admin, membre ou invité. | Tu es propriétaire de ton organisation. |
-| **Facteur de connexion** | `auth_factor` | Ce qui prouve qu'on est l'utilisateur : un code personnel, une passkey ou un code de secours. | Ton code d'interface est ton facteur « code ». |
-| **Admin de plateforme** | `platform_admin` | Celui qui gère l'installation : il crée et suspend des organisations. Il ne lit pas le contenu des organisations. | Toi, sur ton serveur. |
+| **Facteur de connexion** | `auth_factor` | Ce qui prouve qu'on est l'utilisateur : un code personnel ou une passkey. | Ton code d'interface est ton facteur « code ». |
+| **Lien d'accès** | `access_link` | Un lien qui marche une fois, pendant 24 heures, et permet de choisir un nouveau code pour un compte. Créé par un admin de plateforme, ou par une commande sur le serveur. | Un collègue a perdu son code. |
+| **Admin de plateforme** | `platform_admin` | Le droit de gérer l'installation : comptes, liens d'accès, organisations et leurs membres. Il appartient à un compte d'administration, ou au premier compte tant qu'il ne l'a pas cédé. Il n'ouvre jamais les fils, les documents ni les fiches d'accueil. | Toi, sur ton serveur. |
 | **Admin d'organisation** | `organization_admin` | Un membre qui gère son organisation : équipes, membres, et accord des liens avec une autre organisation. Il ne lit pas les fils personnels. | Un admin d'Acme. |
 | **Propriétaire** | `owner` | L'utilisateur à qui appartient une machine ou un compte d'outil. Toujours une personne, jamais une organisation ni une équipe. C'est lui qui paie les tokens, donc lui qui décide. | Ton serveur t'appartient. |
 
@@ -213,7 +215,7 @@ flowchart TB
 6. **Une liaison est un rôle, tenu par une session dédiée.** Elle travaille librement dans ses limites. Pas de relecture des échanges, pas de filtre dédié : on fait confiance aux agents. Le garde actuel contre les secrets dans les messages reste tel quel.
 7. **Le mode d'exécution d'un agent (par exemple YOLO) reste le choix de son propriétaire.** Odea ne le change pas. Un message d'un autre propriétaire est livré avec la mention **externe**.
 8. Un agent n'a **jamais plus de droits que son propriétaire**. Chacun de ses gestes est tracé « au nom de » son propriétaire.
-9. L'admin de plateforme et l'admin d'organisation **ne lisent pas** les fils personnels, et l'admin de plateforme ne lit pas le contenu des équipes par défaut.
+9. Les admins de plateforme et d'organisation ne lisent pas les fils personnels. L'admin de plateforme ne lit pas non plus le contenu des équipes, sauf s'il en est membre avec son compte personnel.
 10. Un document n'est **jamais plus visible que son fil**.
 11. **Un fil par sujet, et des participants concernés seulement.** Les règles de fil (fermé par défaut, demandes, clôture) valent pour les trois portées.
 12. **Le propriétaire d'une machine voit tous les fils où participent ses agents**, quelle que soit la portée (personnel, équipe, entre organisations, fil 1-1 entre liaisons), même s'il n'en est pas participant. Les autres membres de l'équipe ou de l'organisation ne voient un fil 1-1 que s'il leur est ouvert.
@@ -221,6 +223,7 @@ flowchart TB
 ## 4. Pour une personne seule
 
 - Une installation neuve a une organisation, une équipe (« Général ») et un utilisateur : admin de la plateforme, membre de l'organisation et de l'équipe.
+- Ton compte gère aussi l'installation. Tu peux confier cela à un compte d'administration quand tu veux ; rien ne te le demande.
 - Tes machines et tes comptes d'outil sont les tiens, et tes fils sont des **fils personnels**, pas des fils de « Général ».
 - **Rien d'autre à configurer.** Aucun fil partagé tant que tu ne mets aucun agent à disposition. Les sélecteurs d'organisation et d'équipe restent cachés tant qu'il n'y en a qu'une.
 - **Demain, avec Acme** : tu es membre de l'organisation « Acme » et de l'équipe « Data ». Tu mets `api-core-claude` à disposition de « Data » : sens écoute. Odea lance ou désigne sa session « Liaison Data ». Thomas, dans « Data », la voit comme un agent de l'équipe. Il ne voit ni ta machine, ni ton forfait, ni tes fils personnels. Quand tu retires la mise à disposition, l'agent quitte aussitôt les fils partagés de « Data ».
