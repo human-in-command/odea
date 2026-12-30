@@ -2,7 +2,7 @@
 // The approval offered after a refused launch: read from the error body as the server sends it
 // (#2176). Each `details` below is copied from the server's golden bytes.
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 import { approvalBody, approvalRequested } from '../../../web/js/machines/machines-repos-pure.ts';
 import { launchRefusalText } from '../../../web/js/participants/spawn-refusal-pure.ts';
@@ -11,6 +11,8 @@ const refusal = (/** @type {string} */ error, /** @type {string} */ details) =>
   ({ status: 409, body: { error, why: 'raw', what_to_do: 'raw', ...(details ? { details: JSON.parse(details) } : {}) } });
 
 const repository = '{"key":"/home/dev/app","machine":"host","machine_id":10,"path":"/home/dev/app","repository":"app","tool":"claude-code"}';
+
+afterEach(() => setAppLanguage('fr'));
 
 test('a project to approve gives the button its machine, folder and request', () => {
   const approval = approvalRequested(refusal('repository_needs_approval', repository));
