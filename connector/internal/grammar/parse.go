@@ -29,7 +29,7 @@ type Request struct {
 func (g *Grammar) value(typ string, choices, frenchChoices []string, shows, raw string, cmd *Command, french *[]string) (ArgValue, error) {
 	switch typ {
 	case TypeInt:
-		v, ok := pyInt(strings.TrimPrefix(raw, "#"))
+		v, ok := pyInt(hashNumber(raw))
 		if !ok {
 			return ArgValue{}, fault(apiv3.UsageNotAnInteger, cmd.Name, "%s: an integer is expected (got %s)", shows, pyRepr(raw))
 		}

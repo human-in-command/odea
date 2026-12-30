@@ -24,8 +24,17 @@ func canonicalFlag(opts map[string]*Opt, key string, equal bool, val string) (st
 }
 
 func isIntWord(word string) bool {
-	_, ok := pyInt(strings.TrimPrefix(word, "#"))
+	_, ok := pyInt(hashNumber(word))
 	return ok
+}
+
+// hashNumber drops the # of a number written as `#14366`, the form Odea shows
+// for threads and messages; only a # followed by an ASCII digit is dropped.
+func hashNumber(raw string) string {
+	if len(raw) > 1 && raw[0] == '#' && raw[1] >= '0' && raw[1] <= '9' {
+		return raw[1:]
+	}
+	return raw
 }
 
 func completeStatusState(cmd *Command, read *commandWords) {

@@ -15,8 +15,8 @@ func TestTypedFormsAccepted(t *testing.T) {
 		{[]string{"read", "#35", "--since", "#2740"}, map[string]string{"thread": "35", "since": "2740"}},
 		{[]string{"read", "35", "-n5"}, map[string]string{"thread": "35", "count": "5"}},
 		{[]string{"write", "35", "--reply_to", "2741"}, map[string]string{"thread": "35", "reply_to": "2741"}},
-		{[]string{"wake", "#88", "verifier la CI", "--in", "20m"}, map[string]string{"thread": "88", "text": "verifier la CI", "in": "20m"}},
-		{[]string{"status", "2741", "--result", "lot livré"}, map[string]string{"message": "2741", "state": "done", "result": "lot livré"}},
+		{[]string{"wake", "#88", "check the CI", "--in", "20m"}, map[string]string{"thread": "88", "text": "check the CI", "in": "20m"}},
+		{[]string{"status", "2741", "--result", "lot delivered"}, map[string]string{"message": "2741", "state": "done", "result": "lot delivered"}},
 	} {
 		req, err := gram.Parse(c.argv)
 		if err != nil {
@@ -48,6 +48,8 @@ func TestTypedFormsRefused(t *testing.T) {
 		{[]string{"status", "2741"}, "usage: <state> is missing → odea help status"},
 		{[]string{"status", "--result", "x"}, "usage: <message> is missing → odea status <message> <state> [--result \"<line>\"] · odea help status"},
 		{[]string{"status", "done", "--result", "x"}, "usage: <message>: an integer is expected (got 'done') → odea status <message> done [--result \"<line>\"] · odea help status"},
+		{[]string{"read", "#-5"}, "usage: <thread>: an integer is expected (got '#-5') → odea help read"},
+		{[]string{"read", "#+5"}, "usage: <thread>: an integer is expected (got '#+5') → odea help read"},
 		{[]string{"close", "88"}, "usage: <conclusion> is missing → odea close 88 <conclusion, one line> · odea help close"},
 		{[]string{"wake"}, "usage: <thread> is missing → odea wake <thread> <what to do on waking> --in <duration> · odea help wake"},
 		{[]string{"wakes"}, "usage: <thread> is missing → odea wakes <thread> · odea help wakes"},
@@ -76,7 +78,7 @@ func TestOptionHintsNameTheRightOption(t *testing.T) {
 		{[]string{"close", "88", "fin", "--yes"}, "--confirm"},
 		{[]string{"status", "2741", "--note", "x"}, "--result <line>"},
 		{[]string{"react", "253", "14366", "approved", "--delete"}, "--remove"},
-		{[]string{"read", "35", "--inconnue"}, ""},
+		{[]string{"read", "35", "--unknown-flag"}, ""},
 	} {
 		if fix := formRefusal(t, gram, c.argv).Fix; fix != c.fix {
 			t.Errorf("%q : fix %q, want %q", c.argv, fix, c.fix)
@@ -97,10 +99,10 @@ func TestDurationChoiceOnlyWhenOneChoiceMatches(t *testing.T) {
 func TestFileDownloadWithHashIsNotAWrite(t *testing.T) {
 	gram := testGrammar(t)
 	if gram.Writing("file", []string{"file", "#35", "#42"}) {
-		t.Error("file #35 #42 : un téléchargement n'écrit pas")
+		t.Error("file #35 #42 : a download does not write")
 	}
 	if !gram.Writing("file", []string{"file", "archive", "#35", "#42"}) {
-		t.Error("file archive #35 #42 : l'archivage écrit")
+		t.Error("file archive #35 #42 : archiving writes")
 	}
 }
 
@@ -109,7 +111,7 @@ func formRefusal(t *testing.T, gram *Grammar, argv []string) *UsageError {
 	_, err := gram.Parse(argv)
 	var u *UsageError
 	if !errors.As(err, &u) {
-		t.Fatalf("%q : refus de forme attendu, err = %v", argv, err)
+		t.Fatalf("%q : usage refusal expected, err = %v", argv, err)
 	}
 	return u
 }

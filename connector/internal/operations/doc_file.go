@@ -1,8 +1,6 @@
 package operations
 
 import (
-	"strings"
-
 	"odea/connector/internal/grammar"
 	"odea/shared/apiv3"
 )
@@ -10,7 +8,7 @@ import (
 // -- file command (`odea file` / `agora fichier`) --
 
 func numberWord(word string) string {
-	if strings.HasPrefix(word, "#") && isPositiveInt(word[1:]) {
+	if len(word) > 1 && word[0] == '#' && word[1] >= '0' && word[1] <= '9' && isPositiveInt(word[1:]) {
 		return word[1:]
 	}
 	return word
@@ -22,8 +20,12 @@ func (g *Operations) fileCmd(a A, _ *string) (Output, error) {
 	for i := range rest {
 		rest[i] = numberWord(rest[i])
 	}
-	if target == "download" && len(rest) == 2 {
-		return Output{}, usage("unknown file action download", "odea file "+rest[0]+" "+rest[1]+" [--to <path>]")
+	if target == "download" {
+		what := "odea file <thread> <n> [--to <path>]"
+		if len(rest) == 2 && isPositiveInt(rest[0]) && isPositiveInt(rest[1]) {
+			what = "odea file " + rest[0] + " " + rest[1] + " [--to <path>]"
+		}
+		return Output{}, usage("unknown file action download", what)
 	}
 	if isPositiveInt(target) {
 		if len(rest) != 1 || !isPositiveInt(rest[0]) {

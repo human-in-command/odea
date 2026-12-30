@@ -19,6 +19,11 @@ func TestFileTypedForms(t *testing.T) {
 		t.Errorf("file download 35 42 : %v", err)
 	}
 
+	_, err = ops.fileCmd(A{"target": grammar.Str("download"), "args": grammar.StrList("x", "y")}, nil)
+	if !errors.As(err, &localErr) || localErr.WhatToDo != "odea file <thread> <n> [--to <path>]" {
+		t.Errorf("file download x y : %v", err)
+	}
+
 	ops, seen := fakeOperations(apiv3.AttachmentArchiveResponse{Name: "plan.pdf"}, nil)
 	out, err := ops.fileCmd(A{"target": grammar.Str("archive"), "args": grammar.StrList("#35", "#42")}, nil)
 	if err != nil {
@@ -28,12 +33,12 @@ func TestFileTypedForms(t *testing.T) {
 		t.Errorf("file archive #35 #42 : %q", out.Text)
 	}
 	if len(*seen) != 1 || (*seen)[0].method != "POST" || (*seen)[0].path != "/api/v3/threads/35/attachments/42/archive" {
-		t.Errorf("file archive #35 #42 : appels %+v", *seen)
+		t.Errorf("file archive #35 #42 : calls %+v", *seen)
 	}
 }
 
 func TestNumberWord(t *testing.T) {
-	for word, want := range map[string]string{"#35": "35", "35": "35", "#": "#", "#x": "#x", "#-3": "#-3", "download": "download"} {
+	for word, want := range map[string]string{"#35": "35", "35": "35", "#": "#", "#x": "#x", "#-3": "#-3", "#+3": "#+3", "download": "download"} {
 		if got := numberWord(word); got != want {
 			t.Errorf("numberWord(%q) = %q, want %q", word, got, want)
 		}
@@ -50,25 +55,25 @@ func TestReactUnknownLabelKeepsTheServerSuggestion(t *testing.T) {
 	_, err := ops.react(A{"thread": grammar.Int64(253), "message": grammar.Int64(14366), "reaction": grammar.Str("valid")}, nil)
 	var refusal *api.Refusal
 	if !errors.As(err, &refusal) {
-		t.Fatalf("refus attendu, obtenu %v", err)
+		t.Fatalf("refusal expected, got %v", err)
 	}
 	if line := AgoraRefusal(refusal); !strings.Contains(line, "refusal invalid_field:") || !strings.Contains(line, "\"approved\"") {
-		t.Errorf("ligne de refus : %q", line)
+		t.Errorf("refusal line: %q", line)
 	}
 }
 
 func TestReactExampleLabelIsInTheArgumentHelp(t *testing.T) {
-	ops, err := grammar.Embedded()
+	gram, err := grammar.Embedded()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := ops.Command("react")
+	cmd := gram.Command("react")
 	for _, a := range cmd.Args {
 		if a.Name == "reaction" && !strings.Contains(a.Help, "approved ✅") {
-			t.Errorf("l'aide de <reaction> ne liste pas approved ✅ : %q", a.Help)
+			t.Errorf("the <reaction> help does not list approved ✅: %q", a.Help)
 		}
 	}
 	if !strings.Contains(cmd.Example, " approved ") {
-		t.Errorf("l'exemple de react n'utilise pas approved : %q", cmd.Example)
+		t.Errorf("the react example does not use approved: %q", cmd.Example)
 	}
 }

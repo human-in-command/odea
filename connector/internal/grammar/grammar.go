@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
-	"strings"
 	"sync"
 
 	grammardata "odea/connector/grammar"
@@ -400,7 +399,7 @@ func (g *Grammar) Writing(name string, argv []string) bool {
 			return true
 		}
 		target := r.Args.String("target")
-		if v, ok := pyInt(strings.TrimPrefix(target, "#")); ok && !isNegative(v) {
+		if v, ok := pyInt(hashNumber(target)); ok && !isNegative(v) {
 			return false
 		}
 		return true
