@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
 	authapp "odea/server/internal/app/auth"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
@@ -103,6 +104,7 @@ func registeredPatterns(t *testing.T) []string {
 func TestAdministrationAccountOpensOnlyTheListedRoutes(t *testing.T) {
 	t.Parallel()
 	patterns := registeredPatterns(t)
+	listedRoutes := httpx.AccountAreaByRoute()
 	router := gatedStubRouter(patterns, map[string]domain.AccountKind{
 		"administration-cookie": domain.AccountKindAdministration,
 		"person-cookie":         domain.AccountKindPerson,
@@ -123,7 +125,7 @@ func TestAdministrationAccountOpensOnlyTheListedRoutes(t *testing.T) {
 			t.Errorf("%s: a person gets %d %s", pattern, rec.Code, rec.Body)
 		}
 		rec := callPattern(router, pattern, "administration-cookie")
-		if _, listed := accountAreaByRoute[pattern]; listed {
+		if _, listed := listedRoutes[pattern]; listed {
 			if rec.Code != http.StatusNoContent {
 				t.Errorf("%s: listed, but an administration account gets %d %s", pattern, rec.Code, rec.Body)
 			}
@@ -133,7 +135,7 @@ func TestAdministrationAccountOpensOnlyTheListedRoutes(t *testing.T) {
 			t.Errorf("%s: an administration account gets %d %s", pattern, rec.Code, rec.Body)
 		}
 	}
-	for pattern := range accountAreaByRoute {
+	for pattern := range listedRoutes {
 		if !slices.Contains(patterns, pattern) {
 			t.Errorf("%s is listed but no route is registered under it", pattern)
 		}

@@ -1,13 +1,11 @@
-package httpapi
+package httpx
 
 import (
-	"net/http"
+	"maps"
 
-	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
 )
 
-// An /admin/ route absent from this list acts on the caller's own work (ADR 0004).
 var accountAreaByRoute = map[string]domain.AccountArea{
 	"GET /api/v3/admin/overview":             domain.AccountAreaAdministration,
 	"GET /api/v3/admin/machines":             domain.AccountAreaAdministration,
@@ -45,18 +43,13 @@ var accountAreaByRoute = map[string]domain.AccountArea{
 	"DELETE /api/v3/ui/teams/{team_id}/members/{login}":                         domain.AccountAreaOrganizations,
 }
 
-func accountAreaOf(pattern string) domain.AccountArea {
+func AccountAreaOf(pattern string) domain.AccountArea {
 	if area, listed := accountAreaByRoute[pattern]; listed {
 		return area
 	}
 	return domain.AccountAreaWork
 }
 
-func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Request, pattern string) {
-	actor, _ := httpx.ActorFromContext(request.Context())
-	if refusal := actor.AccountKind.AreaRefusal(accountAreaOf(pattern)); refusal != nil {
-		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
-		return
-	}
-	rt.mux.ServeHTTP(writer, request)
+func AccountAreaByRoute() map[string]domain.AccountArea {
+	return maps.Clone(accountAreaByRoute)
 }
