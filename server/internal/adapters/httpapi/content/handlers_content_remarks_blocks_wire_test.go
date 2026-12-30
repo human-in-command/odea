@@ -211,10 +211,6 @@ func TestBlockResponsesWireUnchanged(t *testing.T) {
 		assertSameWire(t, "block status",
 			map[string]any{"block": blkJSON, "woken": woken},
 			blockChangedResponse{Block: blkJSON, Woken: woken})
-		prop := proposalDetailResponse{ID: 6, Operation: "edit"}
-		assertSameWire(t, "block corrected",
-			map[string]any{"proposal": prop, "block": blkJSON, "woken": woken},
-			blockCorrectedResponse{Proposal: prop, Block: blkJSON, Woken: woken})
 	}
 }
 

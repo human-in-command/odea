@@ -213,11 +213,6 @@ func LineBlockStatus(who string, blockID int64, statusLabel string, threadID int
 	return BreadcrumbLine(fmt.Sprintf("%s marked your panel #%d \"%s\", thread", who, blockID, statusLabel), threadID, subject, blockReadHint(threadID, blockID))
 }
 
-// LineBlockCorrection is the breadcrumb line for a human correction of the author's block.
-func LineBlockCorrection(who string, blockID, threadID int64, subject string) string {
-	return BreadcrumbLine(fmt.Sprintf("%s corrected your panel #%d, thread", who, blockID), threadID, subject, blockReadHint(threadID, blockID))
-}
-
 func LineDeckReclassified(who, title string, toAgents bool, deckID, threadID int64, subject string) string {
 	to := "for human"
 	if toAgents {

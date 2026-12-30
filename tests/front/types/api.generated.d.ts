@@ -5649,13 +5649,6 @@ export interface ContentAttachmentTokenResponse {
   expires_in_s: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.blockCorrectedResponse */
-export interface ContentBlockCorrectedResponse {
-  block: Apiv3BlockResponse;
-  proposal: ContentProposalDetailResponse;
-  woken: string[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.claimSecretResponse */
 export interface ContentClaimSecretResponse {
   erased: boolean;
@@ -11825,7 +11818,6 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/launch': UiLaunchOffersResponseJSON;
   'GET /api/v3/ui/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/ui/threads/{thread_id}/permissions': UiThreadPermissionsJSON;
-  'GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/requests': Apiv3ThreadRequestsResponse;
   'GET /api/v3/ui/threads/{thread_id}/secrets': ContentHumanSecretListResponse;
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
@@ -11923,7 +11915,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalCreateResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/release': Apiv3BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
@@ -12062,7 +12054,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentUiBlockChangedResponse;
@@ -12108,8 +12099,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/participants': Apiv3InviteAddedResponse | Apiv3InviteOfflineResponse | Apiv3InvitePendingResponse;
   'POST /api/v3/ui/threads/{thread_id}/participants/removal': Apiv3RemoveParticipantResponse;
   'POST /api/v3/ui/threads/{thread_id}/pin': UiThreadPinJSON;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reject-join': Apiv3ThreadJoinRejectedResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;

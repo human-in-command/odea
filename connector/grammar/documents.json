@@ -1234,7 +1234,7 @@
       "name": "block",
       "former": "bloc",
       "family": "Documents",
-      "summary": "write in a deck, block by block, without depositing it again: add (text, attachment, section), edit, move, archive, restore, read, remark, resolve or reopen a remark, propose a change to someone else's block",
+      "summary": "write in a deck, block by block, without depositing it again: add (text, attachment, section), edit, move, archive, restore, read, remark, resolve or reopen a remark, propose a change to someone else's block (deprecated, removed in 2.0)",
       "hidden": true,
       "see": "odea help rendering (what Odea can display: tables, math, Mermaid, images, attachments)",
       "args": [
@@ -1483,7 +1483,7 @@
       "name": "proposal",
       "former": "proposition",
       "family": "Documents",
-      "summary": "a proposal on a block (odea block propose): read it with its diff, accept or refuse it (the block's owner), withdraw it (its author)",
+      "summary": "a proposal on a block (odea block propose): read it with its diff, accept or refuse it (the block's owner), withdraw it (its author) (deprecated, removed in 2.0)",
       "hidden": true,
       "args": [
         {

@@ -83,7 +83,6 @@ const MODULES = [
   'decks/decks-page-drafts.ts',
   'decks/decks-phone-pure.ts',
   'decks/decks-progress-pure.ts',
-  'decks/decks-proposals-pure.ts',
   'decks/decks-pure.ts',
   'decks/decks-readonly-pure.ts',
   'decks/decks-remark-send.ts',

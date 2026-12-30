@@ -241,7 +241,7 @@
   },
   "server/internal/app/content": {
     "extra_exported_types": 28,
-    "short_names": 196
+    "short_names": 188
   },
   "server/internal/app/incidents": {
     "short_names": 3
@@ -301,7 +301,7 @@
     "short_names": 1
   },
   "server/internal/ports/content": {
-    "extra_exported_types": 55
+    "extra_exported_types": 50
   },
   "server/internal/ports/incidents": {
     "extra_exported_types": 2

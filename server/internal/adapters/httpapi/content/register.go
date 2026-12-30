@@ -206,15 +206,11 @@ func (h *Handler) registerDeckAndBlockRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status", h.handleUISetBlockStatus)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/verdict", h.handleUISetBlockStatus)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks", h.handleUIAddBlockRemark)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals", h.handleUICreateBlockProposal)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move", h.handleMoveBlock)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive", h.handleArchiveBlock)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore", h.handleRestoreBlock)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve", h.HandleResolveRemark)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen", h.handleReopenRemark)
-	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}", h.handleGetProposal)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept", h.handleAcceptProposal)
-	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject", h.handleRejectProposal)
 }
 
 func (h *Handler) registerGatewayAndSecretRoutes(mux *http.ServeMux) {

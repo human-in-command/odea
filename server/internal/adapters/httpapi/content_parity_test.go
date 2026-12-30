@@ -459,17 +459,17 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("expected filing to preserve open human remark %d (resolved_at IS NULL), got %v", remID, *resolvedAt)
 	}
 
-	// 5. Operator immediate correction on block + agent proposal GET/accept/reject.
-	recCorr := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/proposals", threadID, b1ID), opActor, map[string]any{
-		"version": 5, "content": "Block one corrected by operator", "reason": "typo fix",
+	// 5. Operator correction on block + agent proposal GET/accept.
+	recCorr := call(http.MethodPatch, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d", threadID, b1ID), opActor, map[string]any{
+		"version": 5, "content": "Block one corrected by operator",
 	})
-	if recCorr.Code != http.StatusCreated {
-		t.Fatalf("UI immediate correction: status=%d body=%s", recCorr.Code, recCorr.Body.String())
+	if recCorr.Code != http.StatusOK {
+		t.Fatalf("UI correction: status=%d body=%s", recCorr.Code, recCorr.Body.String())
 	}
 	var corrResp map[string]any
 	_ = json.Unmarshal(recCorr.Body.Bytes(), &corrResp)
-	if corrResp["block"].(map[string]any)["content"] != "Block one corrected by operator" {
-		t.Fatalf("expected corrected block content, got %v", corrResp["block"])
+	if corrResp["content"] != "Block one corrected by operator" {
+		t.Fatalf("expected corrected block content, got %v", corrResp)
 	}
 
 	// Agent creates a proposal on section (owned by operator), then operator GETs and accepts it.
@@ -493,7 +493,7 @@ func TestDeckUIActionsIntegration(t *testing.T) {
 		t.Fatalf("expected unified diff in GET proposal, got %v", getPropResp["diff"])
 	}
 
-	recAccept := call(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/proposals/%d/accept", threadID, propID), opActor, nil)
+	recAccept := call(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/proposals/%d/accept", threadID, propID), opActor, nil)
 	if recAccept.Code != http.StatusOK {
 		t.Fatalf("accept proposal: status=%d body=%s", recAccept.Code, recAccept.Body.String())
 	}
