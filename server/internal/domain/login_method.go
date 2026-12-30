@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 type LoginMethod string
 
 const (
@@ -16,3 +18,7 @@ func AllLoginMethods() []LoginMethod {
 func (m LoginMethod) Valid() bool { return inList(m, AllLoginMethods()) }
 
 func (m LoginMethod) IsSignIn() bool { return m != LoginMethodAccessLinkCreated }
+
+func SignInMethods() []LoginMethod {
+	return slices.DeleteFunc(AllLoginMethods(), func(method LoginMethod) bool { return !method.IsSignIn() })
+}

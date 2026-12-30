@@ -104,7 +104,7 @@ func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p uiports.RenameOrgan
 		}
 		uid := p.ActorUserID
 		oid := p.OrgID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.rename", "organization", &oid, renameDetails{After: p.NewName, Before: p.OldName}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, domain.AuditActionOrganizationRename, "organization", &oid, renameDetails{After: p.NewName, Before: p.OldName}); err != nil {
 			return fmt.Errorf("audit organization.rename: %w", err)
 		}
 		return nil

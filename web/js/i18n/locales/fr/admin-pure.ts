@@ -204,6 +204,7 @@ export const TEXTS: Record<string, string> = {
   'adm.journal_kind_access_link_expired': 'Lien d’accès expiré',
   'adm.journal_kind_access_link_revoked': 'Lien d’accès révoqué',
   'adm.journal_kind_organization_created': 'Organisation créée',
+  'adm.journal_kind_organization_renamed': 'Organisation renommée',
   'adm.journal_kind_member_added': 'Membre ajouté',
   'adm.journal_kind_member_removed': 'Membre retiré',
   'adm.journal_kind_role_changed': 'Rôle modifié',

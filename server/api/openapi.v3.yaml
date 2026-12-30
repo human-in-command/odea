@@ -37840,6 +37840,7 @@ components:
             - member_added
             - member_removed
             - organization_created
+            - organization_renamed
             - role_changed
             - sign_in
             - team_created

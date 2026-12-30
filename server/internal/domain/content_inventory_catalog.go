@@ -78,6 +78,8 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("audit_log", "action", "security audit action code"),
 	clearText("audit_log", "actor_kind", "closed actor kind enum"),
 	clearJSONB("audit_log", "details", "structured security audit metadata, not thread content"),
+	clearText("audit_log", "details_login", "account login copied from the audit metadata"),
+	clearText("audit_log", "details_name", "team or machine name copied from the audit metadata"),
 	clearText("audit_log", "object_type", "audited object type identifier"),
 	clearText("auth_factors", "credential_id", "WebAuthn passkey credential identifier"),
 	clearJSONB("auth_factors", "data", "authentication credential material and hashes"),

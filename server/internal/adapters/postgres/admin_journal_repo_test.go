@@ -36,6 +36,9 @@ func TestJournalHoldsOneEntryPerAdministrationAction(t *testing.T) {
 	})
 	must(err)
 	must(auth.CreateMembership(ctx, org.OrgID, owner.ID, "owner"))
+	must(ui.RenameOrganizationTx(ctx, uiports.RenameOrganizationTxParams{
+		ActorUserID: owner.ID, OrgID: org.OrgID, OldName: "Acme", NewName: "Acme Labs", Now: now,
+	}))
 	must(auth.CreateMembership(ctx, org.OrgID, other.ID, "member"))
 	teamID, err := ui.CreateTeamTx(ctx, uiports.CreateTeamTxParams{ActorUserID: owner.ID, OrgID: org.OrgID, Name: "Core", Now: now})
 	must(err)
@@ -65,7 +68,7 @@ func TestJournalHoldsOneEntryPerAdministrationAction(t *testing.T) {
 	entries, err := auth.ListJournalActions(ctx, everything, domain.JournalMaxLimit)
 	must(err)
 	want := []domain.JournalKind{
-		domain.JournalKindOrganizationCreated, domain.JournalKindTeamCreated, domain.JournalKindMemberAdded,
+		domain.JournalKindOrganizationCreated, domain.JournalKindOrganizationRenamed, domain.JournalKindTeamCreated, domain.JournalKindMemberAdded,
 		domain.JournalKindMemberRemoved, domain.JournalKindInvitationCreated, domain.JournalKindInvitationRevoked,
 		domain.JournalKindTeamRemoved, domain.JournalKindMachineLinked, domain.JournalKindMachineRemoved,
 	}
@@ -94,7 +97,7 @@ func TestJournalHoldsOneEntryPerAdministrationAction(t *testing.T) {
 	ofOrganization, err := auth.ListJournalActions(ctx, scoped, domain.JournalMaxLimit)
 	must(err)
 	for _, entry := range ofOrganization {
-		if entry.Kind == domain.JournalKindMachineLinked || entry.Kind == domain.JournalKindMachineRemoved || entry.Organization != "Acme" {
+		if entry.Kind == domain.JournalKindMachineLinked || entry.Kind == domain.JournalKindMachineRemoved || entry.Organization != "Acme Labs" {
 			t.Errorf("an owner must not read %+v", entry)
 		}
 	}

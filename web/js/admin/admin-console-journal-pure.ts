@@ -6,7 +6,7 @@ export const JOURNAL_KINDS = [
   'account_created', 'account_suspended', 'account_reactivated',
   'administrator_given', 'administrator_withdrawn',
   'access_link_created', 'access_link_used', 'access_link_expired', 'access_link_revoked',
-  'organization_created', 'member_added', 'member_removed', 'role_changed',
+  'organization_created', 'organization_renamed', 'member_added', 'member_removed', 'role_changed',
   'team_created', 'team_removed', 'invitation_created', 'invitation_revoked',
   'machine_linked', 'machine_removed',
 ] as const;

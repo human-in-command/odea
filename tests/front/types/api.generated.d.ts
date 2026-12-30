@@ -6822,7 +6822,7 @@ export interface DomainJoinedEvent {
 }
 
 /** Go: odea/server/internal/domain.JournalKind */
-export type DomainJournalKind = 'access_link_created' | 'access_link_expired' | 'access_link_revoked' | 'access_link_used' | 'account_created' | 'account_reactivated' | 'account_suspended' | 'administrator_given' | 'administrator_withdrawn' | 'invitation_created' | 'invitation_revoked' | 'machine_linked' | 'machine_removed' | 'member_added' | 'member_removed' | 'organization_created' | 'role_changed' | 'sign_in' | 'team_created' | 'team_removed';
+export type DomainJournalKind = 'access_link_created' | 'access_link_expired' | 'access_link_revoked' | 'access_link_used' | 'account_created' | 'account_reactivated' | 'account_suspended' | 'administrator_given' | 'administrator_withdrawn' | 'invitation_created' | 'invitation_revoked' | 'machine_linked' | 'machine_removed' | 'member_added' | 'member_removed' | 'organization_created' | 'organization_renamed' | 'role_changed' | 'sign_in' | 'team_created' | 'team_removed';
 
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
 export type DomainLaunchBlockerReason = 'connected_consent_required' | 'connected_no_accepted_tool' | 'connected_no_agent';

@@ -18,6 +18,7 @@ const (
 	JournalKindAccessLinkExpired      JournalKind = "access_link_expired"
 	JournalKindAccessLinkRevoked      JournalKind = "access_link_revoked"
 	JournalKindOrganizationCreated    JournalKind = "organization_created"
+	JournalKindOrganizationRenamed    JournalKind = "organization_renamed"
 	JournalKindMemberAdded            JournalKind = "member_added"
 	JournalKindMemberRemoved          JournalKind = "member_removed"
 	JournalKindRoleChanged            JournalKind = "role_changed"
@@ -35,7 +36,7 @@ func AllJournalKinds() []JournalKind {
 		JournalKindAccountCreated, JournalKindAccountSuspended, JournalKindAccountReactivated,
 		JournalKindAdministratorGiven, JournalKindAdministratorWithdrawn,
 		JournalKindAccessLinkCreated, JournalKindAccessLinkUsed, JournalKindAccessLinkExpired, JournalKindAccessLinkRevoked,
-		JournalKindOrganizationCreated, JournalKindMemberAdded, JournalKindMemberRemoved, JournalKindRoleChanged,
+		JournalKindOrganizationCreated, JournalKindOrganizationRenamed, JournalKindMemberAdded, JournalKindMemberRemoved, JournalKindRoleChanged,
 		JournalKindTeamCreated, JournalKindTeamRemoved, JournalKindInvitationCreated, JournalKindInvitationRevoked,
 		JournalKindMachineLinked, JournalKindMachineRemoved,
 	}
@@ -69,6 +70,8 @@ func (k JournalKind) AuditActions() []AuditAction {
 		return []AuditAction{AuditActionAccessLinkRevoke}
 	case JournalKindOrganizationCreated:
 		return []AuditAction{AuditActionOrganizationCreate}
+	case JournalKindOrganizationRenamed:
+		return []AuditAction{AuditActionOrganizationRename}
 	case JournalKindMemberAdded:
 		return []AuditAction{AuditActionMembershipAdd, AuditActionTeamMemberAdd}
 	case JournalKindMemberRemoved:

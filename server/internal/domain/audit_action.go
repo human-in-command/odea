@@ -13,6 +13,7 @@ const (
 	AuditActionAccessLinkExpire      AuditAction = "access_link.expire"
 	AuditActionAccessLinkRevoke      AuditAction = "access_link.revoke"
 	AuditActionOrganizationCreate    AuditAction = "organization.create"
+	AuditActionOrganizationRename    AuditAction = "organization.rename"
 	AuditActionMembershipAdd         AuditAction = "membership.add"
 	AuditActionTeamMemberAdd         AuditAction = "team.member.add"
 	AuditActionMembershipRemove      AuditAction = "membership.remove"

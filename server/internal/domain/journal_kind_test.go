@@ -9,8 +9,8 @@ import (
 
 func TestJournalKindsAreAClosedList(t *testing.T) {
 	t.Parallel()
-	if got := len(AdministrationKinds()); got != 19 {
-		t.Fatalf("administration kinds = %d, want 19", got)
+	if got := len(AdministrationKinds()); got != 20 {
+		t.Fatalf("administration kinds = %d, want 20", got)
 	}
 	seen := map[AuditAction]bool{}
 	for _, kind := range AdministrationKinds() {
@@ -68,5 +68,16 @@ func TestMergeJournalKeepsTheNewestFirst(t *testing.T) {
 	)
 	if len(got) != 2 || got[0].ID != 2 || got[1].ID != 3 {
 		t.Errorf("merged = %+v", got)
+	}
+}
+
+func TestJournalKeepsRenamesAndOnlyRealSignIns(t *testing.T) {
+	t.Parallel()
+	if kind, ok := JournalKindOfAuditAction("organization.rename"); !ok || kind != JournalKindOrganizationRenamed {
+		t.Errorf("rename kind = %q, %v", kind, ok)
+	}
+	want := []LoginMethod{LoginMethodCode, LoginMethodPasskey, LoginMethodAccessLink}
+	if got := SignInMethods(); !slices.Equal(got, want) {
+		t.Errorf("sign-in methods = %v, want %v", got, want)
 	}
 }
