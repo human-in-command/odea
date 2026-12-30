@@ -426,8 +426,7 @@ func (a *accountUsageAccumulator) add(res *sessionports.OwnerAccountUsageSummary
 			markSessionSet(a.accSess24, id, row.sid)
 		}
 		res.ByAccount[id] = sum
-	}
-	if prov := domain.ResolveUsageSessionProvider(row.accProv, row.agType, row.adapter); prov != "" {
+	} else if prov := domain.ResolveUsageSessionProvider(row.accProv, row.agType, row.adapter); prov != "" {
 		sum := res.ByProvider[prov]
 		applyAccountUsageRow(&sum, row, tok)
 		markSessionSetStr(a.provSess7d, prov, row.sid)

@@ -43,6 +43,7 @@ import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pur
 import {
   accountArbitrationMode,
   arbitrationModeSteps,
+  isExplicitOnlyAccount,
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
 } from '../plans/account-quota-pure.ts';
@@ -213,6 +214,10 @@ function arbitrationSelector(c: SubAccount, msg: HTMLElement, onReload: () => Pr
       type: 'button', class: on ? 'on' : null, 'data-mode': value,
       'aria-pressed': String(on), text: tp(key),
     });
+    if (value === 'auto' && isExplicitOnlyAccount(c)) {
+      b.disabled = true;
+      b.title = tp('abonnements.arb_auto_api_tip');
+    }
     b.addEventListener('click', () => on || action(buttons, msg, async () => {
       for (const step of arbitrationModeSteps(c, value)) await api('POST', pathFor(step.kind), step.body);
       refreshPlans();

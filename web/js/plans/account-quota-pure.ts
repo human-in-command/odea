@@ -251,9 +251,13 @@ function isUnmeasuredFree(account: SubscriptionAccount|null|undefined): boolean 
     && account.filling_known === false && (account.quotas || []).length === 0;
 }
 
+export function isExplicitOnlyAccount(account: SubscriptionAccount|null|undefined): boolean {
+  return account?.type === 'api';
+}
+
 export function accountArbitrationMode(account: SubscriptionAccount|null|undefined): string {
   if (!account || account.suspended === true) return !account ? 'manual' : 'suspended';
-  if (account.manual_only === true) return 'manual';
+  if (account.manual_only === true || isExplicitOnlyAccount(account)) return 'manual';
   if (isUnmeasuredFree(account) && account.auto_pick !== true) return 'manual';
   return 'auto';
 }
@@ -264,8 +268,10 @@ export function arbitrationModeSteps(account: SubscriptionAccount|null|undefined
   if (accountArbitrationMode(account) === targetMode) return [];
   const steps = [];
   if (targetMode === 'suspended') return [{ kind: 'suspended', body: { suspended: true } }];
+  if (targetMode === 'auto' && isExplicitOnlyAccount(account)) return [];
   if (account.suspended === true) steps.push({ kind: 'suspended', body: { suspended: false } });
   if (targetMode === 'manual') {
+    if (isExplicitOnlyAccount(account)) return steps;
     if (isUnmeasuredFree(account)) {
       if (account.auto_pick === true) steps.push({ kind: 'auto_pick', body: { auto_pick: false } });
     } else if (account.manual_only !== true) {

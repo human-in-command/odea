@@ -175,3 +175,7 @@ func CheckExplicitAccountLaunch(acc ToolAccount, machineName, tool, model string
 	}
 	return CheckAccountNotExhausted(acc, tool, model, quotas, now)
 }
+
+func TakesProviderUsageFallback(acc ToolAccount, providerAccounts int) bool {
+	return providerAccounts <= 1 && !IsAccountExplicitOnly(acc)
+}
