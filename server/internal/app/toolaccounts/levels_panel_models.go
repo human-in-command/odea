@@ -179,6 +179,7 @@ func (b *arbitrationBoard) appendExtraDeclaredModels(
 func (b *arbitrationBoard) subscriptionArbiter() domain.Arbiter {
 	arb := b.arb.ToolNamed()
 	arb.Suspended = nil
+	arb.UnusableKey = nil
 	return arb
 }
 

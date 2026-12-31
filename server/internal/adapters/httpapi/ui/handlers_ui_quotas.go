@@ -238,6 +238,7 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 ) quotaAvailability {
 	facts := domain.AccountAvailabilityInput{
 		Suspended:   acc.entry.Suspended,
+		KeyUnusable: domain.KeyUnusable(acc.subscription),
 		Local:       acc.entry.Type == domain.ToolAccountType(domain.AccountTypeLocal) || acc.entry.BillingTier == domain.BillingTierLocal,
 		LocalActive: active,
 		Now:         now,

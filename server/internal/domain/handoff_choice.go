@@ -40,7 +40,7 @@ func StoredChoiceNeedsArbitration(choice string, accountID *int64, provider, too
 	}
 	if accountID != nil && *accountID > 0 {
 		if acc, ok := indexToolAccounts(accounts)[*accountID]; ok {
-			return acc.Suspended || accountQuotaPaused(acc, ScopesForModel(tool, model, acc.Provider), now)
+			return acc.Suspended || KeyUnusable(acc) || accountQuotaPaused(acc, ScopesForModel(tool, model, acc.Provider), now)
 		}
 	}
 	prov := strings.ToLower(strings.TrimSpace(provider))

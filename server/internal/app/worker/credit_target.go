@@ -59,6 +59,7 @@ func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailov
 	arbiter := domain.NewDefaultArbiter()
 	arbiter.ManualOnly = domain.ManualOnlyAccounts(accounts)
 	arbiter.Suspended = domain.SuspendedAccounts(accounts)
+	arbiter.UnusableKey = domain.UnusableKeyAccounts(accounts)
 	arbiter.Unknown = domain.UnknownFillings(accounts, inputs.quotas, now)
 	arbiter.PreferredTools = domain.PreferredToolsOf(accounts)
 	arbiter.LastLaunch = arbiterCtx.lastLaunch

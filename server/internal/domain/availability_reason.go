@@ -6,6 +6,7 @@ type AvailabilityReason = apiv3.AvailabilityReason
 
 const (
 	AvailabilitySuspended       = apiv3.AvailabilitySuspended
+	AvailabilityKeyUnusable     = apiv3.AvailabilityKeyUnusable
 	AvailabilityOffline         = apiv3.AvailabilityOffline
 	AvailabilityBusy            = apiv3.AvailabilityBusy
 	AvailabilityUnconnected     = apiv3.AvailabilityUnconnected

@@ -117,12 +117,16 @@ func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRef
 		}
 		keptOut := domain.UnknownFillings(snap.ownerAccounts, quotas, s.clock.Now().UTC())
 		maps.Copy(keptOut, domain.ManualOnlyAccounts(snap.ownerAccounts))
+		maps.Copy(keptOut, domain.UnusableKeyAccounts(snap.ownerAccounts))
 		if project.NoProject {
 			maps.Copy(keptOut, domain.SupervisedProviders(snap.ownerAccounts))
 		}
 		pickIdx := domain.FirstPickable(usableInstallations, snap.ownerAccounts, keptOut)
 		if pickIdx < 0 {
-			ref := domain.NothingPickable(machineName)
+			ref := domain.UnusableKeyAmong(usableInstallations, snap.ownerAccounts)
+			if ref == nil {
+				ref = domain.NothingPickable(machineName)
+			}
 			s.notifyLaunchRefusal(ctx, rc, sel, ref)
 			return sel, ref
 		}

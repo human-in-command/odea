@@ -74,7 +74,7 @@ function popoverHead(item: PopoverEntry, model: ReturnType<typeof ribbonCardMode
 /** Out-of-service accounts carry no volume; missing figures never show as zero (#911). */
 function popoverVolumes(item: PopoverEntry, model: ReturnType<typeof ribbonCardModel>): HTMLElement|null {
   const outOfService = model.state === 'suspended' || model.state === 'unconnected'
-    || model.state === 'offline' || model.state === 'tool_unconfirmed';
+    || model.state === 'offline' || model.state === 'tool_unconfirmed' || model.state === 'key_unusable';
   const cost = model.cost
     ? h('div', { class: 'pl-pop-vol-line' }, h('span', { class: 'pl-pop-vol-val', text: model.cost })) : null;
   if (outOfService) return cost ? h('div', { class: 'pl-pop-volume' }, cost) : null;

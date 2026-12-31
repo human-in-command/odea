@@ -204,10 +204,11 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 		return domain.Action{}, err
 	}
 	now := s.clock.Now().UTC()
-	updated, postedFailures, err := s.completeActionResultTx(ctx, existing, state, rawResult, in, payload, now)
+	updated, postedFailures, retried, err := s.completeActionResultTx(ctx, actor, existing, state, rawResult, in, payload, now)
 	if err != nil {
 		return domain.Action{}, err
 	}
+	s.publishTurnFailureActions(ctx, targetMachineID, retried, nil)
 	s.publishPostedActionFailures(ctx, updated, postedFailures, now)
 	updated = s.attachSpawnedSessionByKeyAfterResult(ctx, targetMachineID, updated, payload)
 	s.updateAccountPauseAfterAction(ctx, actor, updated, in, payload, now)
@@ -291,51 +292,55 @@ type postedActionFailure struct {
 	msgID    int64
 }
 
-func (s *Service) completeActionResultTx(ctx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, []postedActionFailure, error) {
+func (s *Service) completeActionResultTx(ctx context.Context, actor domain.Actor, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, []postedActionFailure, *domain.Action, error) {
 	var updated domain.Action
 	var postedFailures []postedActionFailure
+	var retried *domain.Action
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		u, pf, txErr := s.completeActionResultInTx(txCtx, existing, state, rawResult, in, payload, now)
-		updated = u
-		postedFailures = pf
+		done, txErr := s.completeActionResultInTx(txCtx, existing, state, rawResult, payload, now)
+		if txErr != nil {
+			return txErr
+		}
+		updated = done
+		retried, txErr = s.retryLaunchOfUnusableKey(txCtx, actor, updated, extractActionFailureReason(in, payload), now)
+		if txErr != nil || retried != nil {
+			return txErr
+		}
+		postedFailures, txErr = s.postSpawnFailureMessagesInTx(txCtx, updated, in, payload, now)
 		return txErr
 	})
 	if err != nil {
-		return domain.Action{}, nil, err
+		return domain.Action{}, nil, nil, err
 	}
-	return updated, postedFailures, nil
+	return updated, postedFailures, retried, nil
 }
 
-func (s *Service) completeActionResultInTx(txCtx context.Context, existing domain.Action, state string, rawResult []byte, in ActionResultInput, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, []postedActionFailure, error) {
+func (s *Service) completeActionResultInTx(txCtx context.Context, existing domain.Action, state string, rawResult []byte, payload toolaccounts.ActionResultPayload, now time.Time) (domain.Action, error) {
 	termEndReason, err := s.validatedTerminateEndReason(existing, state)
 	if err != nil {
-		return domain.Action{}, nil, err
+		return domain.Action{}, err
 	}
 	updated, txErr := s.stores.Actions.CompleteAction(txCtx, existing.ID, state, rawResult, now)
 	if errors.Is(txErr, domain.ErrConflict) {
-		return domain.Action{}, nil, domain.Conflict(
+		return domain.Action{}, domain.Conflict(
 			domain.CodeActionAlreadyFinished,
 			fmt.Sprintf("Action %d is already in terminal state %q.", existing.ID, existing.State),
 			"Reload the action state; terminal actions cannot be completed twice.",
 		)
 	}
 	if txErr != nil {
-		return domain.Action{}, nil, txErr
+		return domain.Action{}, txErr
 	}
 	if txErr = s.accounts.ApplyCredentialProbeInTx(txCtx, updated, payload); txErr != nil {
-		return domain.Action{}, nil, txErr
+		return domain.Action{}, txErr
 	}
 	if txErr = s.applyConfirmedSessionEffortInTx(txCtx, updated, now); txErr != nil {
-		return domain.Action{}, nil, txErr
+		return domain.Action{}, txErr
 	}
 	if txErr = s.closeTerminatedSessionInTx(txCtx, updated, termEndReason, now); txErr != nil {
-		return domain.Action{}, nil, txErr
+		return domain.Action{}, txErr
 	}
-	postedFailures, txErr := s.postSpawnFailureMessagesInTx(txCtx, updated, in, payload, now)
-	if txErr != nil {
-		return domain.Action{}, nil, txErr
-	}
-	return updated, postedFailures, nil
+	return updated, nil
 }
 
 func (s *Service) applyConfirmedSessionEffortInTx(txCtx context.Context, updated domain.Action, now time.Time) error {

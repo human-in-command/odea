@@ -9,6 +9,7 @@ import (
 
 type AccountAvailabilityInput struct {
 	Suspended   bool
+	KeyUnusable bool
 	Local       bool
 	LocalSlots  []InstallationAccount
 	LocalActive int
@@ -22,6 +23,9 @@ type AccountAvailabilityInput struct {
 func AccountAvailability(facts AccountAvailabilityInput) (AvailabilityReason, *time.Time) {
 	if facts.Suspended {
 		return AvailabilitySuspended, nil
+	}
+	if facts.KeyUnusable {
+		return AvailabilityKeyUnusable, nil
 	}
 	if facts.Local {
 		return localAvailability(facts.LocalSlots, facts.LocalActive), nil

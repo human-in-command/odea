@@ -204,6 +204,8 @@ func (a Arbiter) levelCandidateOf(it levelEvalItem, accounts map[string]QuotaAcc
 		cand.Reason = "disabled"
 	case a.hasFlag(a.Suspended, m):
 		cand.Reason = "suspended"
+	case a.hasFlag(a.UnusableKey, m):
+		cand.Reason = "key_unusable"
 	case a.hasFlag(a.ManualOnly, m):
 		cand.Reason = "manual_only"
 	case a.localUnavailableOf(m) != "":
