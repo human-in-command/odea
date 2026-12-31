@@ -10,7 +10,7 @@
 
 ### macOS
 
-Tried on a GitHub macOS runner (macOS 26.7.3, Apple silicon), with a fake coding agent:
+Tried on GitHub macOS runners (macOS 26.7.3 on Apple silicon, macOS 15.8.3 on Intel), with the published files of `1.4.0-rc.12` and a fake coding agent:
 
 - `odea install` succeeds and the machine appears on the Machines screen.
 - The `launchd` service (`org.odea.poste`) runs and restarts after being killed.
@@ -19,7 +19,7 @@ Tried on a GitHub macOS runner (macOS 26.7.3, Apple silicon), with a fake coding
 - Ending a session from Odea stops the agent and its child processes, including one that had left the process group.
 - A real Claude Code (2.1.358, no account) records its start time in the form the connector reads.
 
-Not tried: sleep, signing out, a real coding agent at work, an Intel Mac.
+Not tried: sleep, signing out, restarting the Mac, updating from an earlier version, uninstalling, a real coding agent at work, macOS 14 and earlier.
 
 Not available on macOS:
 
