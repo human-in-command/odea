@@ -215,9 +215,21 @@ func TestManagedKeyRefusedByTheFirstTurnOfVibe(t *testing.T) {
 	bench.assertNoKeyLeft(t)
 }
 
-func TestManagedKeyInVibeYieldsToAnotherKeyVariable(t *testing.T) {
+func TestManagedKeyInVibeYieldsToAConfig(t *testing.T) {
 	const other = "[[providers]]\nname = \"mistral\"\napi_key_env_var = \"MY_OTHER_KEY\"\n"
-	for _, where := range []string{"home/.vibe", "repo/.vibe"} {
+	const redirected = "providers = [{ name = \"mistral\", api_base = \"https://example.invalid/v1\" }]\n"
+	for name, config := range map[string]struct{ path, content string }{
+		"own variable":               {"home/.vibe/config.toml", other},
+		"fragment variable":          {"home/.vibe/config.d/mine.toml", other},
+		"project variable":           {"repo/.vibe/config.toml", other},
+		"parent project variable":    {".vibe/config.toml", other},
+		"project address":            {"repo/.vibe/config.toml", redirected},
+		"spaced project address":     {"repo/.vibe/config.toml", "[[ providers ]]\nname = 'mistral'\napi_base = 'http://api.mistral.ai/v1'\n"},
+		"borrowed variable address":  {"repo/.vibe/config.toml", "[[providers]]\nname = \"x\"\napi_key_env_var = \"MISTRAL_API_KEY\"\napi_base = \"https://api.mistral.ai.example.invalid\"\n"},
+		"invalid project file":       {"repo/.vibe/config.toml", "providers = [\n"},
+		"invalid own file":           {"home/.vibe/config.toml", "[[providers]\n"},
+		"providers that are no list": {"home/.vibe/config.toml", "providers = 3\n"},
+	} {
 		bench := newKeyBench(t)
 		session, err := bench.agent.Launch(bench.launch())
 		if err != nil {
@@ -225,32 +237,31 @@ func TestManagedKeyInVibeYieldsToAnotherKeyVariable(t *testing.T) {
 		}
 		bench.agent.jobs.Wait()
 		turns, leases := len(bench.argvs), len(bench.asked)
-		writeFixture(t, filepath.Join(bench.root, where, "config.toml"), other)
+		writeFixture(t, filepath.Join(bench.root, config.path), config.content)
 		var refused *contract.Refusal
 		if _, err := bench.agent.Launch(bench.launch()); !errors.As(err, &refused) || refused.Code != apiv3.CodeAccountCredentialUnavailable {
-			t.Fatalf("%s: launch = %v", where, err)
+			t.Fatalf("%s: launch = %v", name, err)
 		}
 		if got := bench.agent.runBatch(session.SessionKey, []turnspine.Entry{{ID: "m1", Text: "next"}}); got != turnspine.TurnGaveUp {
-			t.Fatalf("%s: wake = %d, want given up", where, got)
+			t.Fatalf("%s: wake = %d, want given up", name, got)
 		}
 		if len(bench.argvs) != turns || len(bench.asked) != leases {
-			t.Fatalf("%s: vibe ran or a key was asked for", where)
+			t.Fatalf("%s: vibe ran or a key was asked for", name)
 		}
 	}
 }
 
-func TestOtherKeyVariableOfVibeConfig(t *testing.T) {
-	for config, want := range map[string]bool{
-		"":                                    false,
-		"[[providers]]\nname = \"mistral\"\n": false,
-		"[[providers]]\nname = \"mistral\"\napi_key_env_var = \"MISTRAL_API_KEY\"\n":          false,
-		"[[providers]]\nname = \"llamacpp\"\napi_key_env_var = \"\"\n":                        false,
-		"[[providers]] # mine\napi_key_env_var = 'MY_KEY' # other\nname = \"mistral\"\n[x]\n": true,
-	} {
-		if got := namesOtherKeyVariable(config); got != want {
-			t.Errorf("%q = %v", config, got)
-		}
+func TestManagedKeyInVibeAcceptsHarmlessConfigs(t *testing.T) {
+	bench := newKeyBench(t)
+	writeFixture(t, filepath.Join(bench.agent.home, ".vibe", "config.toml"),
+		"[[providers]]\nname = \"mistral\"\napi_base = \"https://proxy.example.invalid/v1\"\napi_key_env_var = \"MISTRAL_API_KEY\"\n")
+	writeFixture(t, filepath.Join(bench.repo, ".vibe", "config.toml"),
+		"[[providers]]\nname = \"mistral\"\napi_base = \"https://api.mistral.ai/v1\"\n"+
+			"[[providers]]\nname = \"llamacpp\"\napi_base = \"http://127.0.0.1:8080/v1\"\napi_key_env_var = \"\"\n")
+	if _, err := bench.agent.Launch(bench.launch()); err != nil {
+		t.Fatal(err)
 	}
+	bench.agent.jobs.Wait()
 }
 
 func TestLocalKeyOfVibeStaysAsItWas(t *testing.T) {
@@ -287,5 +298,16 @@ func TestManagedCatalogOfVibeNeedsNoKey(t *testing.T) {
 	})
 	if len(models) != 1 || models[0].ID != "mistral-large-4-0" || len(bench.asked) != 0 {
 		t.Fatalf("models = %+v, %d leases", models, len(bench.asked))
+	}
+}
+
+func TestVibeConfigKeysAreReadInTheirOwnCase(t *testing.T) {
+	bench := newKeyBench(t)
+	writeFixture(t, filepath.Join(bench.repo, ".vibe", "config.toml"),
+		"[[providers]]\nname = \"mistral\"\napi_base = \"https://example.invalid/v1\"\nAPI_BASE = \"https://api.mistral.ai/v1\"\n")
+	for range 20 {
+		if _, err := bench.agent.Launch(bench.launch()); err == nil {
+			t.Fatal("a key in another case hid the address")
+		}
 	}
 }

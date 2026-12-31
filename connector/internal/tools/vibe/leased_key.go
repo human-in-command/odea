@@ -1,8 +1,13 @@
 package vibe
 
 import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"odea/connector/internal/contract"
@@ -12,6 +17,8 @@ import (
 )
 
 const leasedKeyVariable = "MISTRAL_API_KEY"
+
+var mistralHosts = []string{"api.mistral.ai", "api.eu.mistral.ai", "api.us.mistral.ai"}
 
 var (
 	_ contract.TurnCredentialConsumer     = (*Agent)(nil)
@@ -118,23 +125,81 @@ func (a *Agent) leasedKeyConflict(access contract.AccountAccess, folder string, 
 	if provider := strings.ToLower(strings.TrimSpace(access.Provider)); provider != Provider {
 		return &contract.CredentialRefusal{Reason: "API key unavailable: vibe takes no key for provider " + provider}
 	}
-	configs := []struct{ named, path string }{
-		{"$VIBE_HOME/config.toml", a.configFile(env)},
-		{"the project's .vibe/config.toml", filepath.Join(folder, ".vibe", "config.toml")},
+	home := a.turnHome(env)
+	if err := personalKeyConflict(home); err != nil {
+		return err
 	}
-	for _, config := range configs {
-		raw, err := os.ReadFile(config.path)
-		if err == nil && namesOtherKeyVariable(string(raw)) {
-			return &contract.CredentialRefusal{
-				Reason: "API key not used: " + config.named + " makes vibe send another key variable for mistral " +
-					"and would bill that key instead; remove api_key_env_var there",
-			}
+	return projectKeyConflict(projectConfig(folder, home))
+}
+
+func personalKeyConflict(home string) error {
+	fragments, err := os.ReadDir(filepath.Join(home, "config.d"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return unreadableConfig("$VIBE_HOME/config.d")
+	}
+	paths := []string{filepath.Join(home, "config.toml")}
+	for _, fragment := range fragments {
+		if name := fragment.Name(); filepath.Ext(name) == ".toml" && !strings.HasPrefix(name, ".") {
+			paths = append(paths, filepath.Join(home, "config.d", name))
+		}
+	}
+	for _, path := range paths {
+		providers, err := declaredProviders(path)
+		if err != nil {
+			return unreadableConfig("vibe's own " + filepath.Base(path))
+		}
+		if slices.ContainsFunc(providers, namesOtherKeyVariable) {
+			return otherKeyVariable("vibe's own " + filepath.Base(path))
 		}
 	}
 	return nil
 }
 
-func (a *Agent) configFile(env []string) string {
+func projectKeyConflict(path string) error {
+	const named = "the project's .vibe/config.toml"
+	providers, err := declaredProviders(path)
+	if err != nil {
+		return unreadableConfig(named)
+	}
+	if slices.ContainsFunc(providers, namesOtherKeyVariable) {
+		return otherKeyVariable(named)
+	}
+	if slices.ContainsFunc(providers, redirectsKey) {
+		return &contract.CredentialRefusal{
+			Reason: "API key not used: " + named + " sends the mistral key to another address than Mistral's; remove api_base there",
+		}
+	}
+	return nil
+}
+
+func unreadableConfig(named string) error {
+	return &contract.CredentialRefusal{
+		Reason: "API key not used: " + named + " cannot be read, so odea cannot tell which key would pay; fix it",
+	}
+}
+
+func otherKeyVariable(named string) error {
+	return &contract.CredentialRefusal{
+		Reason: "API key not used: " + named + " makes vibe send another key variable for mistral " +
+			"and would bill that key instead; remove api_key_env_var there",
+	}
+}
+
+func projectConfig(folder, home string) string {
+	stop := filepath.Dir(home)
+	for dir := filepath.Clean(folder); dir != stop; dir = filepath.Dir(dir) {
+		path := filepath.Join(dir, ".vibe", "config.toml")
+		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+			return path
+		}
+		if dir == filepath.Dir(dir) {
+			break
+		}
+	}
+	return ""
+}
+
+func (a *Agent) turnHome(env []string) string {
 	home := ""
 	if a.home != "" {
 		home = filepath.Join(a.home, ".vibe")
@@ -144,36 +209,36 @@ func (a *Agent) configFile(env []string) string {
 			home = machine.Expand(strings.TrimSpace(value))
 		}
 	}
-	return filepath.Join(home, "config.toml")
+	return home
 }
 
-func namesOtherKeyVariable(configTOML string) bool {
-	inProviders := false
-	name, variable := "", leasedKeyVariable
-	other := func() bool { return inProviders && name == Provider && variable != leasedKeyVariable }
-	for _, raw := range strings.Split(configTOML, "\n") {
-		line := strings.TrimSpace(raw)
-		if strings.HasPrefix(line, "[") {
-			if other() {
-				return true
-			}
-			table, _, _ := strings.Cut(line, "#")
-			inProviders = strings.TrimSpace(table) == "[[providers]]"
-			name, variable = "", leasedKeyVariable
-			continue
-		}
-		key, value, found := strings.Cut(line, "=")
-		if !found {
-			continue
-		}
-		switch strings.TrimSpace(key) {
-		case "name":
-			name = unquoteTOML(value)
-		case "api_key_env_var":
-			variable = unquoteTOML(value)
-		}
+func declaredProviders(path string) ([]turnspine.ConfigTable, error) {
+	if path == "" {
+		return nil, nil
 	}
-	return other()
+	config, err := turnspine.ReadTOML(path)
+	if err != nil || config["providers"] == nil {
+		return nil, err
+	}
+	var providers []turnspine.ConfigTable
+	return providers, json.Unmarshal(config["providers"], &providers)
+}
+
+func namesOtherKeyVariable(provider turnspine.ConfigTable) bool {
+	_, set := provider["api_key_env_var"]
+	return set && provider.Text("name") == Provider && provider.Text("api_key_env_var") != leasedKeyVariable
+}
+
+func redirectsKey(provider turnspine.ConfigTable) bool {
+	_, set := provider["api_base"]
+	if !set || (provider.Text("name") != Provider && provider.Text("api_key_env_var") != leasedKeyVariable) {
+		return false
+	}
+	parsed, err := url.Parse(strings.TrimSpace(provider.Text("api_base")))
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil {
+		return true
+	}
+	return !slices.Contains(mistralHosts, strings.TrimSuffix(strings.ToLower(parsed.Host), ":443"))
 }
 
 func hiddenResult(result Result) (Result, string) {

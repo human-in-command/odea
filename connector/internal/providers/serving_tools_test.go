@@ -49,14 +49,11 @@ func TestEveryToolDeclaresItsAccess(t *testing.T) {
 		if rules == nil || len(apiv3.NormalizeAcceptedAccess(rules)) != len(rules) {
 			t.Errorf("%s: %v is nil or outside the closed lists", tool.Name(), rules)
 		}
-		injects := contract.CapabilitiesOf(tool, contract.LevelTool, contract.ScopeInstallation, nil)["odea/host.credential.inject"]
-		_, yes := injects.(contract.Yes)
-		handed := false
+		_, takes := tool.(contract.TurnCredentialConsumer)
 		for _, rule := range rules {
-			handed = handed || rule.Delivery == apiv3.KeyDeliveryPerProcessEnv
-		}
-		if yes != handed {
-			t.Errorf("%s: injects = %v, but its rules say %v", tool.Name(), yes, handed)
+			if rule.Delivery == apiv3.KeyDeliveryPerProcessEnv && !takes {
+				t.Errorf("%s announces a key for %s and cannot take it", tool.Name(), rule.Provider)
+			}
 		}
 	}
 }

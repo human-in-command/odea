@@ -69,15 +69,66 @@ func (a *Agent) leasedKeyConflict(access contract.AccountAccess, env []string) e
 	if provider := strings.ToLower(strings.TrimSpace(access.Provider)); provider != Provider {
 		return &contract.CredentialRefusal{Reason: "API key unavailable: grok takes no key for provider " + provider}
 	}
-	if keepsOwnSignIn(a.signInPath(env)) {
+	home := a.turnHome(env)
+	if home != "" && keepsOwnSignIn(filepath.Join(home, "auth.json")) {
 		return &contract.CredentialRefusal{
 			Reason: "API key not used: grok keeps its own sign-in (auth.json) on this machine and would use it instead; remove it there",
+		}
+	}
+	return ownCredentialInConfig(home, env)
+}
+
+func ownCredentialInConfig(home string, env []string) error {
+	for _, entry := range env {
+		if name, value, _ := strings.Cut(entry, "="); name == "GROK_AUTH_PROVIDER_COMMAND" && strings.TrimSpace(value) != "" {
+			return &contract.CredentialRefusal{
+				Reason: "API key not used: GROK_AUTH_PROVIDER_COMMAND signs grok in by itself and would be used instead; unset it",
+			}
+		}
+	}
+	if home == "" {
+		return nil
+	}
+	config, err := turnspine.ReadTOML(filepath.Join(home, "config.toml"))
+	if err != nil {
+		return &contract.CredentialRefusal{
+			Reason: "API key not used: grok's config.toml cannot be read, so odea cannot tell which key would pay; fix it",
+		}
+	}
+	if namesAuthCommand(config) {
+		return &contract.CredentialRefusal{
+			Reason: "API key not used: auth_provider_command in grok's config.toml signs grok in by itself " +
+				"and would be used instead; remove it there",
+		}
+	}
+	models := config.Table("model")
+	for name := range models {
+		model := models.Table(name)
+		for _, key := range []string{"api_key", "env_key"} {
+			if _, found := model[key]; found {
+				return &contract.CredentialRefusal{
+					Reason: "API key not used: a [model] of grok's config.toml sets " + key +
+						" and would bill that key instead; remove it there",
+				}
+			}
 		}
 	}
 	return nil
 }
 
-func (a *Agent) signInPath(env []string) string {
+func namesAuthCommand(table turnspine.ConfigTable) bool {
+	if table.Sets("auth_provider_command") {
+		return true
+	}
+	for key := range table {
+		if namesAuthCommand(table.Table(key)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *Agent) turnHome(env []string) string {
 	home := ""
 	if a.Home != "" {
 		home = filepath.Join(a.Home, ".grok")
@@ -87,10 +138,7 @@ func (a *Agent) signInPath(env []string) string {
 			home = machine.Expand(strings.TrimSpace(value))
 		}
 	}
-	if home == "" {
-		return ""
-	}
-	return filepath.Join(home, "auth.json")
+	return home
 }
 
 func keepsOwnSignIn(path string) bool {

@@ -225,6 +225,41 @@ func TestManagedKeyInGrokYieldsToItsOwnSignIn(t *testing.T) {
 	}
 }
 
+func TestManagedKeyInGrokYieldsToItsConfig(t *testing.T) {
+	for name, added := range map[string]string{
+		"model key":       "\n[model.mine]\napi_key = \"fake\"\n",
+		"model variable":  "\n[model.mine]\nenv_key = \"MY_OTHER_KEY\"\n",
+		"inline model":    "\n[model]\nmine = { env_key = [\"MY_OTHER_KEY\"] }\n",
+		"command":         "\n[auth]\nauth_provider_command = \"print-token\"\n",
+		"environment":     "",
+		"invalid content": "\n[model\n",
+	} {
+		bench := newKeyBench(t)
+		key := bench.spawn(t)
+		turns, leases := len(bench.argvs), len(bench.asked)
+		path := filepath.Join(bench.agent.Home, ".grok", "config.toml")
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeFileAt(t, path, string(raw)+added, testModTime)
+		if added == "" {
+			t.Setenv("GROK_AUTH_PROVIDER_COMMAND", "print-token")
+		}
+		var refused *contract.Refusal
+		if _, err := bench.agent.Launch(bench.launch()); !errors.As(err, &refused) {
+			t.Fatalf("%s: launch = %v", name, err)
+		}
+		if got := bench.wake(key); got.Outcome != turnspine.TurnGaveUp {
+			t.Fatalf("%s: wake = %+v", name, got)
+		}
+		if len(bench.argvs) != turns || len(bench.asked) != leases {
+			t.Fatalf("%s: grok ran or a key was asked for", name)
+		}
+		t.Setenv("GROK_AUTH_PROVIDER_COMMAND", "")
+	}
+}
+
 func TestLocalKeyOfGrokStaysAsItWas(t *testing.T) {
 	t.Setenv("XAI_API_KEY", "inherited-value-000")
 	t.Setenv("OPENAI_API_KEY", "inherited-value-001")
