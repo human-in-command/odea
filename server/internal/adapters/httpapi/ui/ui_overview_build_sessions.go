@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -513,7 +514,7 @@ func (b *overviewSessionBuild) sessionChainFields(sr overviewSessRow, isOwned bo
 		foldedIDs := b.fold.Folded[sr.id]
 		handoffCodes = make([]string, 0, len(foldedIDs))
 		for _, fid := range foldedIDs {
-			if fc := b.codeByID[fid]; fc != "" {
+			if fc := b.codeByID[fid]; fc != "" && fc != sr.code && !slices.Contains(handoffCodes, fc) {
 				handoffCodes = append(handoffCodes, fc)
 			}
 		}

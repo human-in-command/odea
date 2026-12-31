@@ -1,7 +1,8 @@
 -- One code per session lineage (#3111, ADR 0005).
--- Additive, idempotent, single transaction. No row is deleted and no code is
--- rewritten. The backfill of 000154 is replayed first: an older server put back
--- in service may have left sessions without a lineage.
+-- Idempotent, single transaction. No row is deleted and no code is rewritten,
+-- but sessions.code is no longer unique: going back means restoring the backup.
+-- The backfill of 000154 is replayed first: an older server put back in service
+-- may have left sessions without a lineage.
 
 -- The planner expects one row and picks nested loops, far slower here.
 SET LOCAL enable_nestloop = off;
