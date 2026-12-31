@@ -1,4 +1,4 @@
-import { h } from './core-dom.ts';
+import { h, textNotice } from './core-dom.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRenavigateSamePath } from './anchor-pure.ts';
 import { appEl, current, docRef, showLock, threadId } from '../shell/state.ts';
@@ -11,6 +11,7 @@ import { briefLabel, modelPill } from '../participants/model-pure.ts';
 import { recordCallFront } from './telemetry.ts';
 import { loadFilter, withContextParam } from './context-filter-pure.ts';
 import { keepWindowFrame, linkOpensIn } from './paths-pure.ts';
+import { isNetworkPath, namesHidden, refuseWhileHidden, shieldNames } from './names-hidden.ts';
 
 export {
   $, $$, ageS, ago, agoView, appendAll, clear, copyButton, copyNotice, copyText, textNotice,
@@ -58,6 +59,7 @@ class ApiError extends Error {
 }
 
 export function navigate(filePath: string, replaceBlock?: boolean) {
+  if (namesHidden() && !isNetworkPath(filePath)) { textNotice(tp('names.refused_todo'), true); return; }
   // Thread windows only show their own thread; other routes open in a new tab.
   if (linkOpensIn(filePath, location.pathname, location.search) === 'tab') {
     window.open(filePath, '_blank', 'noopener');
@@ -74,13 +76,13 @@ export function navigate(filePath: string, replaceBlock?: boolean) {
   dispatchEvent(new Event('odea:navigation'));
 }
 
-export const call = createReader({
+export const call = shieldNames(createReader({
   // Pure layer cannot name DOM RequestInit.
   fetch: (filePath, query) => fetch(filePath, (query as RequestInit)),
   unavailable, actionFailure, awaitResume, ApiError,
   recordDate: recordServerClock,
   recordCall: recordCallFront,
-});
+}), ApiError);
 
 let resumption: Promise<void> | null = null;
 
@@ -166,6 +168,7 @@ export async function api<M extends string, P extends string>(method: M, path: P
 
 export async function sendFile(path: string, file: File): Promise<any> {
   if (cutSession) throw localRefusal();
+  refuseWhileHidden(ApiError);
   let res: Response;
   try {
     res = await fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -188,6 +191,7 @@ export async function sendFile(path: string, file: File): Promise<any> {
 // Fetch as Blob because <img> tags cannot send X-Odea-Interface.
 export async function readFile(path: string): Promise<Blob> {
   if (cutSession) throw localRefusal();
+  refuseWhileHidden(ApiError);
   let res: Response;
   try {
     res = await fetch(path, { credentials: 'same-origin', cache: 'no-store',

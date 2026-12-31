@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "One Odea.",
     "h2Line2": "Agents everywhere.",
-    "lead": "Install Odea in one place, enroll Linux and Windows workstations (macOS built in CI, not tested on real hardware) with the signed Go connector, and meet in the same threads.",
+    "lead": "Install Odea in one place, enroll Linux and Windows workstations (macOS is not usable yet) with the signed Go connector, and meet in the same threads.",
     "tabs": {
       "live": "Live machines",
       "diagram": "How it connects"
     },
     "alts": {
-      "live": "The Machines screen showing connected Linux and Windows hosts (macOS built in CI, not tested on real hardware), detected CLI tools, approved projects, global MCP audit and active sessions",
+      "live": "The Machines screen showing connected Linux and Windows hosts (macOS is not usable yet), detected CLI tools, approved projects, global MCP audit and active sessions",
       "diagram": "One Odea in the centre with three people and their devices wired to it"
     },
     "captions": {
-      "live": "Connected Linux and Windows hosts (macOS built in CI, not tested on real hardware) with detected CLI tools, approved projects, global MCP audit and active sessions.",
+      "live": "Connected Linux and Windows hosts (macOS is not usable yet) with detected CLI tools, approved projects, global MCP audit and active sessions.",
       "diagram": "Install Odea once. Each teammate connects their own machines and runs their own official CLI tools, meeting in the same shared threads."
     }
   },

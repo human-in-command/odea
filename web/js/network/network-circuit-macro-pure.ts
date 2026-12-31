@@ -187,6 +187,7 @@ function widestOpening(grounds: Ground[]) {
   return wanted;
 }
 
+const GROWN_RADIUS = 135;
 const INSIDE = { turns: 48, step: 10, outside: 20 };
 
 function spotWithin(limit: number, facing: number, wide: number, placed: Pick<Ground, 'x'|'z'|'R'>[], air: number) {
@@ -204,9 +205,12 @@ export function placeBeside(R: number, grounds: Ground[], partners: string[], { 
   const mean = { x: tied.reduce((sum, g) => sum + g.x, 0), z: tied.reduce((sum, g) => sum + g.z, 0) };
   const facing = Math.hypot(mean.x, mean.z) > 1 ? Math.atan2(mean.z, mean.x) : widestOpening(grounds);
   const sight = grounds.length < FEW ? FEW_SIGHT_COST : SIGHT_COST;
-  const inside = limit ? spotWithin(limit, facing, R, [...aroundHuman(air), ...grounds], air) : null;
+  const roomy = Math.max(R, GROWN_RADIUS), taken = [...aroundHuman(air), ...grounds];
+  const open = limit ? spotWithin(limit, facing, roomy, taken, air) : null;
+  if (limit && open && Math.hypot(open.x, open.z) + roomy <= limit) return open;
+  const inside = limit ? spotWithin(limit, facing, R, taken, air) : null;
   if (inside) return inside;
-  return nearestSpot(facing, Math.max(R, CIRCUIT_GROUNDS.plate), [...aroundHuman(air), ...grounds], grounds, air, TILTS, sight, NEARNESS);
+  return nearestSpot(facing, roomy, taken, grounds, air, TILTS, sight, NEARNESS);
 }
 
 function placeFrom(projects: Project[], angles: Map<string, number>, humanWeights: Map<string, number>, air: number): Map<string, Ground> {

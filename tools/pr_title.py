@@ -9,6 +9,7 @@ Allowed types: feat, fix, perf, refactor, docs, ci, chore, test.
   `## Breaking` section in the PR description.
 - `(#<issue>)` is required only for `feat`, `fix`, and `perf`
   (optional for `refactor`, `docs`, `ci`, `chore`, and `test`).
+- `feat` requires a non-empty `## Not in the issue` section, except from a fork.
 """
 
 from __future__ import annotations
@@ -137,6 +138,7 @@ def validate_pr(
     body: str,
     *,
     changed_files: Sequence[str] | None = None,
+    from_fork: bool = False,
 ) -> list[str]:
     """Validate PR title and description; returns a list of error messages."""
     errors: list[str] = []
@@ -163,6 +165,14 @@ def validate_pr(
             errors.append(
                 f"Breaking PR ('{parsed.type}!:') must include a non-empty '## Breaking' "
                 "section in the PR description explaining what callers or operators must change."
+            )
+
+    if parsed.type == "feat" and not from_fork:
+        if not extract_section(body, "Not in the issue"):
+            errors.append(
+                "Feature PR must include a non-empty '## Not in the issue' section: what a user "
+                "will see that the issue did not ask for, as 'Added: …' and 'Removed or changed: …', "
+                "or 'None' when there is nothing."
             )
 
     if parsed.type == "fix" and changed_files is not None:
@@ -214,7 +224,12 @@ def main(argv: list[str] | None = None) -> int:
             if raw_changed is not None
             else None
         )
-        errors = validate_pr(title, body, changed_files=changed_files)
+        errors = validate_pr(
+            title,
+            body,
+            changed_files=changed_files,
+            from_fork=os.environ.get("PR_FROM_FORK") == "true",
+        )
         if errors:
             for err in errors:
                 print(f"ERROR: {err}", file=sys.stderr)

@@ -188,6 +188,8 @@ type postMessageBody struct {
 		Question     bool              `json:"question"`
 		Announcement bool              `json:"announcement"`
 		AnswerMode   string            `json:"answer_mode"`
+		Urgency      string            `json:"urgency"`
+		ExpiresIn    string            `json:"expires_in"`
 		Options      []json.RawMessage `json:"options" api:"items=string|object"`
 		Recommended  *int              `json:"recommended"`
 		Confidence   *string           `json:"confidence"`

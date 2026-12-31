@@ -121,7 +121,7 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 		       withdrawn_at, for_agent, for_session, event_data, display,
 		       CASE WHEN deleted_at IS NULL THEN confidences ELSE NULL END,
 		       CASE WHEN deleted_at IS NULL THEN COALESCE(stakes, '') ELSE '' END,
-		       answer_mode,
+		       answer_mode, urgency, expires_at, expired_at,
 		       `+automaticAnswerSQL("messages.id")+`
 		FROM messages
 		WHERE id = ANY($1::bigint[])
@@ -138,12 +138,13 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 			threadID     int64
 			contentKeyID *string
 			answerMode   string
+			urgency      string
 		)
 		if err := rows.Scan(
 			&row.ID, &threadID, &contentKeyID, &row.ReplyToDefaulted, &row.EvRaw, &row.SecRaw, &row.OptRaw, &row.Recommended,
 			&row.DeletedAt, &row.DeletedBy, &row.DeletedReason, &row.HiddenAt, &row.HiddenBy,
 			&row.WithdrawnAt, &row.ForAgent, &row.ForSession, &row.EvtRaw, &row.Display,
-			&row.ConfidencesRaw, &row.Stakes, &answerMode, &row.IsAutomaticAnswer,
+			&row.ConfidencesRaw, &row.Stakes, &answerMode, &urgency, &row.ExpiresAt, &row.ExpiredAt, &row.IsAutomaticAnswer,
 		); err != nil {
 			return nil, fmt.Errorf("scan message extras: %w", err)
 		}
@@ -160,6 +161,7 @@ func (r *MessagingRepo) ListMessageExtrasRaw(ctx context.Context, msgIDs []int64
 			return nil, err
 		}
 		row.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
+		row.Urgency = apiv3.QuestionUrgency(urgency)
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

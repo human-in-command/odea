@@ -35,6 +35,9 @@ type messageExtra struct {
 	confidences []int
 	stakes      apiv3.CardStakes
 	answerMode  apiv3.QuestionAnswerMode
+	urgency     apiv3.QuestionUrgency
+	expiresAt   *time.Time
+	expiredAt   *time.Time
 	automatic   bool
 }
 

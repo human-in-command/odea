@@ -126,7 +126,9 @@ const ownerToolAccountColumnsSQL = `
 			'credential_custody', COALESCE(ta.credential_custody, ''),
 			'credential_state', COALESCE(ta.credential_state, ''),
 			'share_read', ` + accountShareReadSQL + `,
-			'shareless_read', ` + accountSharelessSQL + `
+			'shareless_read', ` + accountSharelessSQL + `,
+			'unused_credit', COALESCE(ta.unused_credit, ''),
+			'at_zero', COALESCE(ta.at_zero, '')
 		) ORDER BY ta.id ASC)
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac

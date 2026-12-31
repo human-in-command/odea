@@ -24,6 +24,7 @@ import { refreshPlans, startPlans } from './plans/plans.ts';
 import { followRevisionActivity, startActivity } from './activity/activity.ts';
 import { startSuccessorAuto } from './sessions/auto-handoff.ts';
 import { startContextFilter, syncContextFilterView } from './core/context-filter.ts';
+import { namesHidden, showNames } from './core/names-hidden.ts';
 import { startTelemetry } from './core/telemetry.ts';
 import { askMachines } from './machines/machines.ts';
 import { projectsTarget } from './projects/repositories-pure.ts';
@@ -113,6 +114,7 @@ function route(ready?: unknown): void {
   }
   lastScreen = location.pathname + location.search + location.hash;
   const view = viewForPathHead(head);
+  if (namesHidden() && view !== 'reseau') { showNames(); return; }
   if (view === 'depots') setProjectsTarget(projectsTarget(shares.slice(1)));
   if (view === 'postes') askMachines(shares.slice(1), currentView() === 'postes');
   const prevView = currentView();

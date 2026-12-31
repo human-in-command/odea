@@ -37,6 +37,9 @@ type requestRow struct {
 	optionsRaw      []byte
 	recommended     *int
 	answerMode      apiv3.QuestionAnswerMode
+	urgency         apiv3.QuestionUrgency
+	expiresAt       *time.Time
+	expiredAt       *time.Time
 	answerOptsRaw   []byte
 	answerText      *string
 	answeredAt      *time.Time
@@ -126,6 +129,9 @@ func (h *Handler) loadRequestRow(ctx context.Context, messageID int64) (requestR
 		optionsRaw:      raw.OptionsRaw,
 		recommended:     raw.Recommended,
 		answerMode:      raw.AnswerMode,
+		urgency:         raw.Urgency,
+		expiresAt:       raw.ExpiresAt,
+		expiredAt:       raw.ExpiredAt,
 		answerOptsRaw:   raw.AnswerOptsRaw,
 		answerText:      raw.AnswerText,
 		answeredAt:      raw.AnsweredAt,
@@ -281,9 +287,13 @@ func buildRequestDetail(actor domain.Actor, messageID int64, q requestRow, statu
 	if q.answerMode == apiv3.QuestionAnswerModeEach || answerState != nil {
 		answerMode = q.answerMode.Effective()
 	}
+	urgency, expiresAt, expiredAt := httpx.QuestionTimingJSON(q.urgency, q.expiresAt, q.expiredAt)
 	return requestDetailResponse{
 		Answer:      buildRequestAnswer(actor, q),
 		AnswerMode:  answerMode,
+		Urgency:     urgency,
+		ExpiresAt:   expiresAt,
+		ExpiredAt:   expiredAt,
 		AnswerState: answerState,
 		Author:      requestIdentity(q.authorName, q.authorMach, q.authorType, q.authorCode, q.authorRole),
 		Confidences: decodeConfidences(q.confidencesRaw),

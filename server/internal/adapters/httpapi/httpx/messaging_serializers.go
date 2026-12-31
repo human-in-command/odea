@@ -244,6 +244,7 @@ func messageRequestForViewer(m domain.Message, actor domain.Actor, agentsMap map
 	if m.AnswerMode == apiv3.QuestionAnswerModeEach {
 		req.AnswerMode = m.AnswerMode
 	}
+	req.Urgency, req.ExpiresAt, req.ExpiredAt = QuestionTimingJSON(m.Urgency, m.ExpiresAt, m.ExpiredAt)
 	if parsedOpts != nil {
 		req.Options = parsedOpts
 	}

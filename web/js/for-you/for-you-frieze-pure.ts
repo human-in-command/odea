@@ -59,7 +59,7 @@ export function mergePage(history: History, page: HistoryPage, side: 'first' | '
 }
 
 export function recordSettledQuestion(history: History, q: Question | null | undefined, settlement: { request_id?: number, answer_options?: number[], answer_text?: string, answered_at?: string,
-  answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader',
+  answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader' | 'expired',
   answer_mode?: import('../../../tests/front/types/api.generated.js').Apiv3QuestionAnswerMode,
   answer_state?: import('../../../tests/front/types/api.generated.js').Apiv3QuestionAnswerState } | null | undefined): History {
   const rid = q?.request_id ?? settlement?.request_id;
@@ -125,6 +125,7 @@ export type Row = {
   by?: ReturnType<typeof settledBy>;
   deck?: boolean;
   urgent?: boolean;
+  yields?: boolean;
   back?: boolean;
   card?: boolean;
   asks?: boolean;
@@ -192,6 +193,7 @@ export function entryTitle(entry: HistoryEntry, translate: (key: string, values?
     case 'agent_invite': return translate('frise.hist_invite_title', { agent: entry.title });
     case 'gateway_proposal': return translate('frise.hist_gateway_title', { name: entry.title });
     case 'project_alert': return translate('frise.hist_alert_title', { repo: entry.title || entry.repository_key });
+    case 'key_entrustment': return translate('frise.hist_key_title', { label: entry.title });
     default: return entry.title;
   }
 }
@@ -224,11 +226,20 @@ export function entryHeader(entry: HistoryEntry, translate: (key: string, values
     agent_invite: [threadOrKind, entry.detail || kindLabel],
     gateway_proposal: [threadOrKind, entry.actor_handle || kindLabel],
     project_alert: [entry.title || entry.repository_key || kindLabel, entry.actor_handle || kindLabel],
+    key_entrustment: [entry.machine_name || kindLabel, actor || kindLabel],
   };
   return header[entry.kind] || [threadOrKind, actor || kindLabel];
 }
 
-export function entryText(entry: HistoryEntry): string {
+function keyEntrustmentText(entry: HistoryEntry, translate: (key: string, values?: Record<string, unknown>) => string): string {
+  const values = { machine: entry.machine_name };
+  if (entry.sub_state === 'failed') return translate(`abonnements.key_found_${entry.summary || 'connector_failed'}`);
+  if (entry.sub_state === 'approved') return translate('ke.on_its_way', values);
+  return entry.sub_state === 'done' ? translate('ke.delivered', values) : '';
+}
+
+export function entryText(entry: HistoryEntry, translate: (key: string, values?: Record<string, unknown>) => string = tp): string {
+  if (entry.kind === 'key_entrustment') return keyEntrustmentText(entry, translate);
   const text = entry.summary || entry.detail || '';
   return entry.kind === 'permission' && /^(allow|deny)$/.test(text) ? '' : text;
 }
@@ -240,7 +251,7 @@ export function entryPastRow(entry: HistoryEntry, translate: (key: string, value
     kind: 'past',
     rid: null,
     title: entryTitle(entry, translate),
-    excerpt: readableExcerpt(entryText(entry)).slice(0, ROW_CHARS),
+    excerpt: readableExcerpt(entryText(entry, translate)).slice(0, ROW_CHARS),
     deckBlocks: entry.deck_blocks_total || 0,
     author,
     subject,
@@ -277,7 +288,7 @@ function previews(v: import('./for-you-system-pure.ts').SystemView) {
 
 export function systemCardRows(views: import('./for-you-system-pure.ts').SystemView[]): Row[] {
   return views.map((v) => ({ key: v.key, kind: v.kind === 'permission' ? 'permission' : 'system', card: true,
-    rid: null, title: v.title, author: v.project, subject: v.who, at: v.at, urgent: v.urgent, asks: v.asks,
+    rid: null, title: v.title, author: v.project, subject: v.who, at: v.at, urgent: v.urgent, yields: v.yields, asks: v.asks,
     optionsPreview: previews(v), project: v.project, color: projectColor(v.colorSlot, v.colorHex) }));
 }
 
@@ -306,7 +317,8 @@ export function friezeRows(history: History, live: Live, heading: (group: 'past'
     .map((i) => questionRow(i, 'reminded'));
   const groups = ([
     // Urgent system items (permissions, disconnections) block agents: place before questions.
-    ['waiting', [...live.system.filter((r) => r.urgent).sort((a, b) => clock(b) - clock(a)), ...present]],
+    ['waiting', [...live.system.filter((r) => r.urgent)
+      .sort((a, b) => Number(!!a.yields) - Number(!!b.yields) || clock(b) - clock(a)), ...present]],
     ['requests', live.system.filter((r) => !r.urgent && !r.deck)],
     ['read', live.system.filter((r) => !r.urgent && !!r.deck)],
     ['aside', reminded.sort(newerFirst)],
@@ -370,6 +382,7 @@ const asks = (r: Row) => (r.kind === 'waiting' && r.rid != null) || r.kind === '
 
 export function openingKey(rows: Row[]): string | null {
   const row = rows.find((r) => r.kind === 'permission')
+    || rows.find((r) => r.kind === 'system' && r.card && r.asks)
     || rows.filter((r) => r.back && asks(r)).at(-1)
     || rows.filter(asks).at(-1)
     || rows.find((r) => r.kind === 'system');

@@ -495,7 +495,7 @@ export function mountFrieze(layout: HTMLElement, arriving: boolean = false) {
   if (fresh && !hasCardDraft()) {
     view.mode = 'decisions'; view.openedHistory = null;
     const open = carouselPendingRows(fresh).find((r) => r.key === view.selected);
-    if (!open || fresh.some((r) => (r.urgent || r.back) && r !== open)) view.selected = null;
+    if (!open || fresh.some((r) => (r.urgent || r.back || (r.card && r.asks)) && r !== open)) view.selected = null;
   }
   layout.classList.add('pt-p2');
   watchRoom();

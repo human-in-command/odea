@@ -176,7 +176,7 @@ export function scoreOf(facts: Facts, axis: Axis): Score {
   const list = [...projects.values()];
   for (const p of list) { toMean(p.value, axis); p.total = p.value.reduce((a, b) => a + b, 0); }
   markActive(list, axis);
-  list.sort((a, b) => b.total - a.total || a.key.localeCompare(b.key));
+  list.sort((a, b) => b.total - a.total || (a.key < b.key ? -1 : 1));
   const bridges = bridgesOf(messages, (code) => projectOf(code)?.key);
   return { axis, projects: list, pulses, bridges, alone: aloneOf(messages, facts.coveredFromMs, axis),
     totals: { messages: messages.length, human: messages.filter((m) => m.human).length,
@@ -309,7 +309,7 @@ function treeOf(shown: Lineage[], launcherOf: (row: Lineage) => Lineage | null):
     const out: Lineage[] = [];
   const placed = new Set();
   const byStart = (a: Lineage, b: Lineage) =>
-    (a.spans[0]?.startMs ?? Infinity) - (b.spans[0]?.startMs ?? Infinity) || a.label.localeCompare(b.label);
+    (a.spans[0]?.startMs ?? Infinity) - (b.spans[0]?.startMs ?? Infinity) || (a.id < b.id ? -1 : 1);
     const place = (row: Lineage, depth: number) => {
     if (placed.has(row)) return;
     placed.add(row);

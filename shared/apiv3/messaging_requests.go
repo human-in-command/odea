@@ -78,6 +78,9 @@ type MessageRequest struct {
 	Open         int                `json:"open"`
 	Text         string             `json:"text"`
 	AnswerMode   QuestionAnswerMode `json:"answer_mode,omitempty"`
+	Urgency      QuestionUrgency    `json:"urgency,omitempty"`
+	ExpiresAt    *string            `json:"expires_at,omitempty"`
+	ExpiredAt    *string            `json:"expired_at,omitempty"`
 	Options      json.RawMessage    `json:"options,omitempty"`
 	Recommended  *int               `json:"recommended,omitempty"`
 	Announcement *AnnouncementOpen  `json:"announcement,omitempty"`
@@ -252,6 +255,9 @@ type RequestStatuses struct {
 type RequestDetailResponse struct {
 	Answer      *RequestAnswer       `json:"answer"`
 	AnswerMode  QuestionAnswerMode   `json:"answer_mode,omitempty"`
+	Urgency     QuestionUrgency      `json:"urgency,omitempty"`
+	ExpiresAt   *string              `json:"expires_at,omitempty"`
+	ExpiredAt   *string              `json:"expired_at,omitempty"`
 	AnswerState *QuestionAnswerState `json:"answer_state,omitempty"`
 	Author      *RequestIdentity     `json:"author"`
 	Confidences []int                `json:"confidences,omitempty"`

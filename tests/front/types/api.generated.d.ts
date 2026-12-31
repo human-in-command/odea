@@ -231,6 +231,9 @@ export interface Apiv3AnnouncementTeam {
 /** Go: odea/shared/apiv3.AnnouncementWireState */
 export type Apiv3AnnouncementWireState = 'open' | 'taken';
 
+/** Go: odea/shared/apiv3.AtZero */
+export type Apiv3AtZero = 'bills' | 'stops';
+
 /** Go: odea/shared/apiv3.AttachedDocSummary */
 export interface Apiv3AttachedDocSummary {
   id: number;
@@ -1668,7 +1671,7 @@ export interface Apiv3ExternalMark {
 }
 
 /** Go: odea/shared/apiv3.ForYouHistoryKind */
-export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert';
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'key_entrustment' | 'launch_consent' | 'permission' | 'project_alert';
 
 /** Go: odea/shared/apiv3.ForYouHistoryOutcome */
 export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
@@ -2544,6 +2547,9 @@ export interface Apiv3MessagePageRequest {
   announcement?: Apiv3Announcement;
   answer_mode?: Apiv3QuestionAnswerMode;
   answer_state?: Apiv3QuestionAnswerState;
+  urgency?: Apiv3QuestionUrgency;
+  expires_at?: string;
+  expired_at?: string;
   options?: Untyped;
   recipients: Apiv3RequestStatus[] | null;
   recommended?: number;
@@ -2557,6 +2563,9 @@ export interface Apiv3MessageRequest {
   open: number;
   text: string;
   answer_mode?: Apiv3QuestionAnswerMode;
+  urgency?: Apiv3QuestionUrgency;
+  expires_at?: string;
+  expired_at?: string;
   options?: Untyped;
   recommended?: number;
   announcement?: Apiv3AnnouncementOpen;
@@ -2728,6 +2737,8 @@ export interface Apiv3OverviewToolAccount {
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   prompt_cache_ttl: Apiv3PromptCacheChoice | null;
+  unused_credit: Apiv3UnusedCredit | null;
+  at_zero: Apiv3AtZero | null;
   created_at: string;
   plan: string | null;
   manual_only: boolean;
@@ -3233,7 +3244,7 @@ export interface Apiv3QuestionAnswerState {
 }
 
 /** Go: odea/shared/apiv3.QuestionCloser */
-export type Apiv3QuestionCloser = 'author' | 'reader';
+export type Apiv3QuestionCloser = 'author' | 'expired' | 'reader';
 
 /** Go: odea/shared/apiv3.QuestionMissingPerson */
 export interface Apiv3QuestionMissingPerson {
@@ -3256,6 +3267,9 @@ export interface Apiv3QuestionRecipientAnswer {
   result?: string;
   automatic?: boolean;
 }
+
+/** Go: odea/shared/apiv3.QuestionUrgency */
+export type Apiv3QuestionUrgency = 'background' | 'blocking' | 'normal';
 
 /** Go: odea/shared/apiv3.QuotaEstimateState */
 export type Apiv3QuotaEstimateState = 'insufficient_gauge' | 'measured' | 'no_session_measures';
@@ -3477,12 +3491,15 @@ export interface Apiv3RequestAnswer {
 }
 
 /** Go: odea/shared/apiv3.RequestClosedCause */
-export type Apiv3RequestClosedCause = 'left_thread' | 'session_ended';
+export type Apiv3RequestClosedCause = 'expired' | 'left_thread' | 'session_ended';
 
 /** Go: odea/shared/apiv3.RequestDetailResponse */
 export interface Apiv3RequestDetailResponse {
   answer: Apiv3RequestAnswer | null;
   answer_mode?: Apiv3QuestionAnswerMode;
+  urgency?: Apiv3QuestionUrgency;
+  expires_at?: string;
+  expired_at?: string;
   answer_state?: Apiv3QuestionAnswerState;
   author: Apiv3RequestIdentity | null;
   confidences?: number[];
@@ -4474,6 +4491,9 @@ export interface Apiv3UnmergeResponse {
 
 /** Go: odea/shared/apiv3.UnreadPart */
 export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+
+/** Go: odea/shared/apiv3.UnusedCredit */
+export type Apiv3UnusedCredit = 'kept' | 'lost';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -7563,7 +7583,7 @@ export interface DomainMandateEvent {
 }
 
 /** Go: odea/server/internal/domain.MessageEvent */
-export type DomainMessageEvent = 'access_changed' | 'answer_automatic' | 'answer_corrected' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
+export type DomainMessageEvent = 'access_changed' | 'answer_automatic' | 'answer_corrected' | 'block_remark' | 'block_status' | 'closed' | 'closed_cold' | 'closed_no_agent' | 'document' | 'document_remark' | 'effort' | 'end_done' | 'end_failed' | 'end_requested' | 'end_warned' | 'gateway_proposal' | 'gateway_proposal_decided' | 'goal' | 'invite_approved' | 'invite_pending' | 'invite_refused' | 'invited' | 'joined' | 'launch' | 'launch_done' | 'launch_failed' | 'left' | 'mandate' | 'opened' | 'question_closed' | 'question_expired' | 'question_reminder' | 'removed' | 'renamed' | 'reopened' | 'request_withdrawn' | 'secret_for_human' | 'step_added' | 'step_removed' | 'step_status' | 'waiting_turn' | 'wake';
 
 /** Go: odea/server/internal/domain.MessageSecretState */
 export type DomainMessageSecretState = 'erased' | 'pending';
@@ -7616,6 +7636,11 @@ export interface DomainQuestionClosedEvent {
   actor: DomainEventActor;
   request_id?: number;
   unblocked_questions?: number[];
+}
+
+/** Go: odea/server/internal/domain.QuestionExpiredEvent */
+export interface DomainQuestionExpiredEvent {
+  request_id?: number;
 }
 
 /** Go: odea/server/internal/domain.QuestionReminderEvent */
@@ -7779,7 +7804,7 @@ export interface DomainStepStatusEvent {
 }
 
 /** Go: odea/server/internal/domain.ThreadEvent */
-export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
+export type DomainThreadEvent = DomainAccessChangedEvent | DomainAnswerAutomaticEvent | DomainAnswerCorrectedEvent | DomainBlockRemarkEvent | DomainBlockStatusEvent | DomainClosedColdEvent | DomainClosedEvent | DomainClosedNoAgentEvent | DomainDocumentEvent | DomainDocumentRemarkEvent | DomainEndDoneEvent | DomainEndFailedEvent | DomainEndRequestedEvent | DomainEndWarnedEvent | DomainGatewayProposalDecidedEvent | DomainGatewayProposalEvent | DomainGoalEvent | DomainInviteApprovedEvent | DomainInvitePendingEvent | DomainInviteRefusedEvent | DomainInvitedEvent | DomainJoinedEvent | DomainLaunchDoneEvent | DomainLaunchEvent | DomainLaunchFailedEvent | DomainLeftEvent | DomainMandateEvent | DomainOpenedEvent | DomainQuestionClosedEvent | DomainQuestionExpiredEvent | DomainQuestionReminderEvent | DomainRemovedEvent | DomainRenamedEvent | DomainReopenedEvent | DomainRequestWithdrawnEvent | DomainSecretForHumanEvent | DomainStepAddedEvent | DomainStepRemovedEvent | DomainStepStatusEvent | DomainWaitingTurnEvent | DomainWakeEvent;
 
 /** Go: odea/server/internal/domain.ThreadSheetState */
 export type DomainThreadSheetState = 'approved' | 'hidden' | 'not_showable' | 'pending';
@@ -7960,6 +7985,7 @@ export interface EventDataByName {
   opened: DomainOpenedEvent;
   question_closed: DomainQuestionClosedEvent;
   question_reminder: DomainQuestionReminderEvent;
+  question_expired: DomainQuestionExpiredEvent;
   removed: DomainRemovedEvent;
   renamed: DomainRenamedEvent;
   reopened: DomainReopenedEvent;
@@ -10117,6 +10143,7 @@ export interface UiForYouKeyEntrustmentJSON {
   stops_tools: string[] | null;
   requester: string;
   thread_id: number | null;
+  requested_at: string;
   expires_at: string;
 }
 
@@ -11751,6 +11778,13 @@ export interface UiSetBillingTierResponse {
   billing_tier_override_at: string | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.setKeyTermsResponse */
+export interface UiSetKeyTermsResponse {
+  account_id: number;
+  unused_credit: Apiv3UnusedCredit | null;
+  at_zero: Apiv3AtZero | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.setModeResponse */
 export interface UiSetModeResponse {
   account_id: number;
@@ -12586,6 +12620,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/detach': UiDetachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/end': UiEndToolAccountResponse;
+  'POST /api/v3/ui/tool-accounts/{account_id}/key-terms': UiSetKeyTermsResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/mode': UiSetModeResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;

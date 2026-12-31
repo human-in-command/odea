@@ -33,6 +33,8 @@ type turnFailureRepo struct {
 	blockage   []turnBlockage
 	cleared    []int64
 	projIndex  *domain.ProjectIndex
+	ended      int64
+	relays     []domain.Handoff
 }
 
 func (r *turnFailureRepo) LoadMarkedProjects(_ context.Context, _ int64) (*domain.ProjectIndex, error) {
@@ -83,11 +85,54 @@ func (r *turnFailureRepo) ThreadForWakeFailure(context.Context, int64) (int64, e
 	return tid, nil
 }
 
+func (r *turnFailureRepo) FindReliefSuccessorByKey(context.Context, int64, string) (int64, error) {
+	if r.ended == 0 {
+		return 0, domain.ErrNotFound
+	}
+	return r.ended, nil
+}
+
+func (r *turnFailureRepo) CreateHandoff(_ context.Context, h domain.Handoff) (domain.Handoff, error) {
+	h.ID = 9000 + int64(len(r.relays))
+	r.relays = append(r.relays, h)
+	return h, nil
+}
+
+func (r *turnFailureRepo) UpdateHandoffNoteAndLaunch(_ context.Context, id int64, _ string, actionID int64, _ time.Time) (domain.Handoff, error) {
+	for i := range r.relays {
+		if r.relays[i].ID == id {
+			r.relays[i].State, r.relays[i].ActionID = domain.HandoffStateLaunch, &actionID
+			return r.relays[i], nil
+		}
+	}
+	return domain.Handoff{}, domain.ErrNotFound
+}
+
+func (r *turnFailureRepo) GetHandoffByActionID(_ context.Context, actionID int64) (domain.Handoff, error) {
+	for _, relay := range r.relays {
+		if relay.ActionID != nil && *relay.ActionID == actionID {
+			return relay, nil
+		}
+	}
+	return domain.Handoff{}, domain.ErrNotFound
+}
+
+func (r *turnFailureRepo) RepointHandoffLaunch(_ context.Context, id, actionID int64, _ time.Time) error {
+	for i := range r.relays {
+		if r.relays[i].ID == id {
+			r.relays[i].ActionID = &actionID
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
 func turnFailureStores(repo *turnFailureRepo) Stores {
 	stores := spawnCatalogStores(repo.spawnCatalogTestOrchRepo)
 	stores.DeliveryState = repo
 	stores.SpawnActions = repo
 	stores.SpawnAttach = repo
+	stores.Relief = repo
 	return stores
 }
 

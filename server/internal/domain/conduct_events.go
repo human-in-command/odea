@@ -155,6 +155,9 @@ func IsConductGuardrailCode(code apiv3.RefusalCode) bool {
 		apiv3.CodeQuestionAlreadyOpen,
 		apiv3.CodeGoalReviewRequired,
 		apiv3.CodeSelfContainedConfirmReq,
+		apiv3.CodeTimedQuestionOpen,
+		apiv3.CodeBlockingQuestionOpen,
+		apiv3.CodeTimedBudgetExceeded,
 		CodeJournalRefused,
 		apiv3.CodePendingRequests,
 		apiv3.CodeConfirmationRequired:

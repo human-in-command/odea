@@ -317,7 +317,7 @@ def build_page(
             "url": canonical,
             "description": t["meta.ldDescription"],
             "applicationCategory": "BusinessApplication, DeveloperApplication",
-            "operatingSystem": "Linux, Windows, macOS",
+            "operatingSystem": "Linux, Windows",
             "license": "https://www.gnu.org/licenses/agpl-3.0.html",
             "image": f"{SITE_ORIGIN}assets/{share_file(code)}",
             "codeRepository": "https://github.com/human-in-command/odea",

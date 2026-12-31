@@ -22,7 +22,9 @@ info:
 
     - An administration account only opens the administration, its own account and the organizations: any other route that requires authentication answers `403` with `administration_account`.
 
-    - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
+    - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.
+
+    - `closed_cause` of a request status and the event names of system messages are open lists: ignore a value you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
   canonical_operations: 349
@@ -8196,6 +8198,10 @@ paths:
                       type: boolean
                     confirm:
                       type: boolean
+                    urgency:
+                      type: string
+                    expires_in:
+                      type: string
                   type: object
                   nullable: true
       responses:
@@ -17123,6 +17129,10 @@ paths:
                       type: boolean
                     confirm:
                       type: boolean
+                    urgency:
+                      type: string
+                    expires_in:
+                      type: string
                   type: object
                   nullable: true
               type: object
@@ -18511,6 +18521,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSetPromptCacheTTLResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/key-terms:
+    post:
+      operationId: post_ui_tool_accounts_account_id_key_terms
+      summary: "State what an API key does with unused credit and at zero (UI)"
+      description: Only the owner states them, on an API key. Both fields are sent; null means not said.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeyTermsIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiSetKeyTermsResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21946,6 +21990,12 @@ components:
           additionalProperties: true
           type: object
           title: Data
+        reason_code:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: 'null'
+          title: Reason Code
       additionalProperties: false
       type: object
       required:
@@ -24473,6 +24523,30 @@ components:
       required:
         - mode
       title: SubscriptionModeIn
+    KeyTermsIn:
+      properties:
+        unused_credit:
+          anyOf:
+            - type: string
+              enum:
+                - kept
+                - lost
+            - type: 'null'
+          title: Unused Credit
+        at_zero:
+          anyOf:
+            - type: string
+              enum:
+                - bills
+                - stops
+            - type: 'null'
+          title: At Zero
+      additionalProperties: false
+      type: object
+      required:
+        - unused_credit
+        - at_zero
+      title: KeyTermsIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -31240,6 +31314,10 @@ components:
             - each
         answer_state:
           $ref: '#/components/schemas/Apiv3QuestionAnswerState'
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         options: {}
         recipients:
           type:
@@ -31255,6 +31333,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3RequestStatus'
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3MessageRequest:
       type: object
       required:
@@ -31270,6 +31354,10 @@ components:
           enum:
             - any
             - each
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         open:
           type: integer
         options: {}
@@ -31289,6 +31377,12 @@ components:
             $ref: '#/components/schemas/Apiv3RequestStatus'
         text:
           type: string
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3ModelCatalogResponse:
       type: object
       required:
@@ -31709,6 +31803,7 @@ components:
       type: object
       required:
         - access_mode
+        - at_zero
         - attached
         - auto_pick
         - billing_tier
@@ -31738,6 +31833,7 @@ components:
         - supervised
         - suspended
         - type
+        - unused_credit
         - zdr
       properties:
         access_mode:
@@ -31747,6 +31843,14 @@ components:
             - keyless
             - local
             - login
+        at_zero:
+          type:
+            - string
+            - 'null'
+          enum:
+            - bills
+            - stops
+            - null
         attach_suggestion:
           $ref: '#/components/schemas/Apiv3OverviewAttachSuggestion'
         attached:
@@ -31871,6 +31975,14 @@ components:
             - api
             - local
             - subscription
+        unused_credit:
+          type:
+            - string
+            - 'null'
+          enum:
+            - kept
+            - lost
+            - null
         zdr:
           type: string
     Apiv3OwnerlessScope:
@@ -33818,6 +33930,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         id:
           type: integer
         options:
@@ -33856,6 +33972,12 @@ components:
           $ref: '#/components/schemas/Apiv3RequestThread'
         thread_id:
           type: integer
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3RequestDetailStatus:
       type: object
       required:
@@ -33881,6 +34003,7 @@ components:
         closed_cause:
           type: string
           enum:
+            - expired
             - left_thread
             - session_ended
         done_at:
@@ -33980,6 +34103,7 @@ components:
         closed_cause:
           type: string
           enum:
+            - expired
             - left_thread
             - session_ended
         done_at:
@@ -43320,6 +43444,11 @@ components:
           type: array
           items:
             type: integer
+    DomainQuestionExpiredEvent:
+      type: object
+      properties:
+        request_id:
+          type: integer
     DomainQuestionReminderEvent:
       type: object
       properties:
@@ -44001,6 +44130,7 @@ components:
         - $ref: '#/components/schemas/DomainMandateEvent'
         - $ref: '#/components/schemas/DomainOpenedEvent'
         - $ref: '#/components/schemas/DomainQuestionClosedEvent'
+        - $ref: '#/components/schemas/DomainQuestionExpiredEvent'
         - $ref: '#/components/schemas/DomainQuestionReminderEvent'
         - $ref: '#/components/schemas/DomainRemovedEvent'
         - $ref: '#/components/schemas/DomainRenamedEvent'
@@ -44705,6 +44835,7 @@ components:
             - mandate
             - opened
             - question_closed
+            - question_expired
             - question_reminder
             - removed
             - renamed
@@ -44919,6 +45050,7 @@ components:
             - mandate
             - opened
             - question_closed
+            - question_expired
             - question_reminder
             - removed
             - renamed
@@ -51410,6 +51542,7 @@ components:
             - enrollment
             - gateway_proposal
             - join_request
+            - key_entrustment
             - launch_consent
             - permission
             - project_alert
@@ -51594,6 +51727,7 @@ components:
           type: string
           enum:
             - author
+            - expired
             - reader
     UiForYouHistoryPayloadJSON:
       description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor. Entries holds settled non-question decisions on the initial page, newest first by decision timestamp.
@@ -51718,6 +51852,7 @@ components:
         - label
         - machine
         - provider
+        - requested_at
         - requester
         - state
         - stops_tools
@@ -51732,6 +51867,8 @@ components:
         machine:
           type: string
         provider:
+          type: string
+        requested_at:
           type: string
         requester:
           type: string
@@ -56971,6 +57108,31 @@ components:
             - free
             - local
             - paid
+    UiSetKeyTermsResponse:
+      type: object
+      required:
+        - account_id
+        - at_zero
+        - unused_credit
+      properties:
+        account_id:
+          type: integer
+        at_zero:
+          type:
+            - string
+            - 'null'
+          enum:
+            - bills
+            - stops
+            - null
+        unused_credit:
+          type:
+            - string
+            - 'null'
+          enum:
+            - kept
+            - lost
+            - null
     UiSetModeResponse:
       type: object
       required:

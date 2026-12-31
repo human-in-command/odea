@@ -201,6 +201,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
           if git rev-parse --verify HEAD^1 >/dev/null 2>&1; then
             PR_CHANGED_FILES="$(git diff --name-only HEAD^1 HEAD)"

@@ -208,28 +208,19 @@ func listPredecessorOpenThreads(ctx context.Context, q Querier, handoffID, prede
 	if err != nil {
 		return nil, fmt.Errorf("list predecessor %d open threads for handoff %d: %w", predecessorSessionID, handoffID, err)
 	}
-	var threads []handoffOpenThreadRow
-	for rows.Next() {
-		var ot handoffOpenThreadRow
-		if err := rows.Scan(
-			&ot.threadID, &ot.role, &ot.ownerID, &ot.teamID, &ot.readsFrom,
-			&ot.createdBy, &ot.createdSession, &ot.mandateHolder, &ot.mandateSession,
-			&ot.predAgentStillIn,
-		); err != nil {
-			rows.Close()
-			return nil, fmt.Errorf("scan predecessor open thread: %w", err)
-		}
-		if strings.TrimSpace(ot.role) == "" {
-			ot.role = "member"
-		}
-		threads = append(threads, ot)
+	threads, err := scanHandoffOpenThreads(rows)
+	if err != nil {
+		return nil, err
 	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return nil, fmt.Errorf("iterate predecessor open threads: %w", err)
+	rows, err = q.Query(ctx, leftReliefThreadsSQL, predecessorSessionID, predAgentID)
+	if err != nil {
+		return nil, fmt.Errorf("list threads predecessor %d left for handoff %d: %w", predecessorSessionID, handoffID, err)
 	}
-	rows.Close()
-	return threads, nil
+	left, err := scanHandoffOpenThreads(rows)
+	if err != nil {
+		return nil, err
+	}
+	return append(threads, left...), nil
 }
 
 // forwardHandoffInboxCursors forwards the predecessor's inbox cursors to the

@@ -48,6 +48,13 @@ func TestTeamThreadSystemLine(t *testing.T) {
 	if _, _, show := TeamThreadSystemLine("launch_failed", "refused", []byte(`{"machine":"host-1"}`)); show {
 		t.Error("a launch refused at once is said in the team thread")
 	}
+	line, data, show = TeamThreadSystemLine("question_expired", "", []byte(`{"request_id":41}`))
+	if !show || line != "A question expired with no answer: its author decides the fallback." || !strings.Contains(string(data), `"request_id":41`) {
+		t.Errorf("expired question: show=%v line=%q data=%s", show, line, data)
+	}
+	if _, _, show := TeamThreadSystemLine("question_expired", "", []byte(`{}`)); show {
+		t.Error("an expired question without its id is said in the team thread")
+	}
 	for _, event := range []string{"launch_done", "end_warned", "end_requested", "end_failed"} {
 		if _, _, show := TeamThreadSystemLine(event, "Session spawned on host-1", []byte(`{"action":12}`)); show {
 			t.Errorf("%s is said in the team thread", event)
