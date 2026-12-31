@@ -89,3 +89,17 @@ test('a thread created from the closed list brings the open list back', async ()
   await story.send({ type: 'read_asked' });
   assert.deepEqual(story.paths(), ['/api/v3/threads?state=open']);
 });
+
+test('pressing a section while searching changes nothing, neither shown nor kept', async () => {
+  const story = listStory({ folded: ['agents'] });
+  story.server.reply(page(thread(1), thread(2, { mine: false })));
+  await story.send({ type: 'screen_opened' });
+  await story.type('thread');
+  assert.deepEqual(story.shown(), [['miens', [1]], ['agents', [2]]]);
+  await story.press('agents');
+  await story.press('miens');
+  await story.escape();
+  assert.deepEqual(story.shown(), [['miens', [1]], ['agents', 'folded']]);
+  await story.press('agents');
+  assert.deepEqual(story.shown(), [['miens', [1]], ['agents', [2]]]);
+});

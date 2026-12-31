@@ -8,6 +8,7 @@ export const thread = (id, extra) => ({ id, state: 'open', subject: `thread ${id
 
 export function listStory({ folded = [] } = {}) {
   const server = simulatedServer();
+  const stored = new Map(folded.map((key) => [key, true]));
   const screen = { filter: 'ouverts', scope: 'tous', scopes: false, field: '', drawn: 0, opened: 0, error: null };
   const list = createListGestures({
     read: async (paths) => {
@@ -23,15 +24,18 @@ export function listStory({ folded = [] } = {}) {
     repaint: () => {},
     clearSearch: () => { screen.field = ''; },
     openThread: () => { screen.opened += 1; },
+    saveFold: (key, value) => { stored.set(key, value); },
   });
   const sections = () => shownSections(list.state.items, { search: list.state.search, nowMs: Date.now(), nameOf,
-    takesPart: (one) => one.mine, isUnread: () => false, folded: (section) => folded.includes(section.key) });
+    takesPart: (one) => one.mine, isUnread: () => false, folded: (section) => stored.get(section.key) ?? false });
   return {
     server,
     screen,
     send: list.send,
     type: (text) => { screen.field = text; return list.send({ type: 'search_typed', text }); },
     escape: () => list.send({ type: 'search_escaped', field: screen.field }),
+    press: (key) => list.send({ type: 'section_pressed', key,
+      folded: sections().find((section) => section.key === key).folded }),
     paths: () => server.take().map((call) => call.path),
     shown: () => sections().map((section) => [section.key, section.folded ? 'folded' : section.items.map((one) => one.id)]),
   };

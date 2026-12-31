@@ -24,6 +24,7 @@ import { backButton } from './thread-panels.ts';
 import {
   accessPill,
   foldedSection,
+  saveFold,
   ic,
   isTracking,
   iTakePart,
@@ -56,6 +57,7 @@ export type Position = {app: number, main: number, stream: number, atBottom: boo
 export {
   accessPill,
   foldedSection,
+  saveFold,
   isTracking,
   iTakePart,
   keepThread,

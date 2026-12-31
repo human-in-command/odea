@@ -10,6 +10,7 @@ export type ListEvent =
   | { type: 'search_typed', text: string }
   | { type: 'search_escaped', field: string }
   | { type: 'thread_created' }
+  | { type: 'section_pressed', key: string, folded: boolean }
   | { type: 'read_asked', options?: unknown }
   | { type: 'screen_opened' };
 
@@ -22,6 +23,7 @@ export type ListPorts<T> = {
   draw: () => void,
   repaint: () => void,
   clearSearch: () => void,
+  saveFold: (key: string, folded: boolean) => void,
   openThread: () => void,
 };
 
@@ -108,6 +110,11 @@ export function createListGestures<T extends Listed>(ports: ListPorts<T>) {
         if (!event.field) return;
         ports.clearSearch();
         search('');
+        return;
+      case 'section_pressed':
+        if (normalizeQuery(state.search) !== '') return;
+        ports.saveFold(event.key, !event.folded);
+        ports.repaint();
         return;
       case 'thread_created':
         if (state.filter === 'clos') {

@@ -6,7 +6,7 @@ import { createRereadGate } from '../core/change-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { threadId } from '../shell/state.ts';
 import { sectionHeader, unreadThread, iTakePart, waitingLine, loadThread, jumpToMessage, scopePill, pin,
-  foldedSection } from './thread.ts';
+  foldedSection, saveFold } from './thread.ts';
 import { anchorFromHash } from '../core/anchor-pure.ts';
 import { openNewThread } from '../participants/participants.ts';
 import { accessLabel, accessTooltip } from './access-pure.ts';
@@ -40,6 +40,7 @@ const list = createListGestures<ThreadRow>({
   draw: () => keepScroll($('#thread-list'), drawList),
   repaint: () => repaintThreadList(),
   clearSearch: () => { searchField.value = ''; },
+  saveFold: (key, folded) => saveFold('fils', key, folded),
   openThread: () => openThread(),
 });
 
@@ -256,7 +257,8 @@ function drawSections(box: HTMLElement, items: ThreadRow[]) {
     const head: HTMLElement = oldHead && oldHead.dataset.sig === secSig
       ? oldHead
       : (() => {
-        const el = sectionHeader(s, 'fils', () => drawSections(box, list.state.items));
+        const el = sectionHeader(s, 'fils', () => {}, { folded,
+          press: () => { list.send({ type: 'section_pressed', key: s.key, folded }); } });
         el.dataset.sig = secSig;
         return el;
       })();
