@@ -152,7 +152,7 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	if err != nil {
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
-	env, err := a.accessEnv(a.confEnv(), id.SpineRole(), id.SpineAccess(), lease, turnspine.Identity(&a.Core, c)...)
+	env, err := a.accessEnv(folder, a.confEnv(), id.SpineRole(), id.SpineAccess(), lease, turnspine.Identity(&a.Core, c)...)
 	if err != nil {
 		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}

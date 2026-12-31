@@ -20,6 +20,7 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
+	"odea/connector/internal/tools/turnspine"
 	"odea/shared/toolcompat"
 )
 
@@ -49,6 +50,7 @@ type conversation struct {
 	Persisted     *persistedTurn `json:"persisted_turn,omitempty"`
 	ToAcknowledge []string       `json:"to_acknowledge,omitempty"`
 	Scopes        []string       `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
+	Managed       *managedKey    `json:"managed_key,omitempty"`
 }
 
 // Agent: the Mistral Vibe adapter.
@@ -56,6 +58,9 @@ type Agent struct {
 	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
 
 	contract.TurnReporter
+
+	keys         turnspine.CredentialDesk
+	onScopedPlan func(contract.OutOfCreditEvent)
 
 	machine contract.Machine
 	conf    *config.ToolConfig

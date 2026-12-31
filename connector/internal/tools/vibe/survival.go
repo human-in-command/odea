@@ -97,23 +97,24 @@ var (
 
 // renderPersistedResume: a later turn readopted from disk — fold its result in.
 func (a *Agent) renderPersistedResume(c *conversation, ev *persistedTurn, output, errs string, startedAt time.Time) {
-	r := a.collectResult(c, output, errs, errProcessExited, ev.OutputDir, startedAt)
+	r, errs := a.collectResult(c, output, errs, errProcessExited, ev.OutputDir, startedAt)
 	a.noteResult(c, r)
 	name := c.Key
 	if name == "" {
 		name = c.Job
 	}
 	if err := r.Err(); err != nil {
-		a.reportRateLimit(r)
+		a.reportRateLimit(c, r)
 		err = withErrors(fmt.Errorf("%w (readopted)", err), errs)
 		a.journal("conversation %s: readopted resume turn failed, %d message(s) to retry: %v",
 			name, len(ev.Messages), contract.JournalCause(err.Error()))
-		if !r.RateLimited() {
+		if !a.refusedKey(c, false, r.ErrStatus, err.Error()) && !r.RateLimited() {
 			a.TurnFailed(c.Key, false, err.Error())
 		}
 		return
 	}
 	a.journal("conversation %s: readopted resume turn completed (%s)", name, a.saidReply(c, r.Text))
+	a.reportKeyAccepted(c)
 	a.acknowledgeMessages(c, ev.Messages)
 }
 

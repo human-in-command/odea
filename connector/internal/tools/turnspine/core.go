@@ -41,8 +41,7 @@ type Core[C BaseConv] struct {
 	Declare      func(contract.Signal) (contract.Declared, error)
 	SessionProof func(tool, key string, sid int64) string
 
-	ResolveCredential contract.TurnCredentialResolver
-	credentials       credentialBook
+	credentials CredentialDesk
 
 	Trust   func(folder string) bool
 	Checked func(repo string) bool

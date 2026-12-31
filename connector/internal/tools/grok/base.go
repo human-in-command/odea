@@ -40,6 +40,11 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 		SessionUUID: gen(),
 	}
 	c.SetSpineProvider(Provider)
+	if access := l.Access(); access.OdeaManaged() {
+		c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
+		c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+		c.SetSpineAccess(access)
+	}
 	c.SetSpineAwaitsFirst(true)
 	return c
 }
@@ -133,7 +138,14 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		}
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	env := a.turnEnv(a.confEnv(), id.SpineRole(), turnspine.Identity(&a.Core, c)...)
+	lease, err := a.resumeCredential(c, id.SpineAccess(), id.SpineRole())
+	if err != nil {
+		if promptFile != "" {
+			_ = os.Remove(promptFile)
+		}
+		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
+	}
+	env := a.accessEnv(a.confEnv(), id.SpineRole(), lease, turnspine.Identity(&a.Core, c)...)
 	if err := a.checkGlobalMCP(env); err != nil {
 		if promptFile != "" {
 			_ = os.Remove(promptFile)

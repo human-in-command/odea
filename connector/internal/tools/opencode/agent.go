@@ -348,7 +348,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 		return nil, turnspine.CredentialLaunchError(err)
 	}
 	if l.Access().OdeaManaged() {
-		if _, err := a.leasedKeyVariable(l.Access(), a.turnEnv(a.confEnv(), l.Role)); err != nil {
+		if _, err := a.leasedKeyVariable(l.Access(), root, a.turnEnv(a.confEnv(), l.Role)); err != nil {
 			return nil, turnspine.CredentialLaunchError(err)
 		}
 	} else if isAPIAccountType(l.AccountType) {
@@ -426,7 +426,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	argv = a.withServer(argv, turn.Modern)
 	sup := append(turnspine.Identity(&a.Core, c), [2]string{"ODEA_OPENCODE_JOB", job})
 	turnspine.KeepCredential(&a.Core, c, lease)
-	launchEnv, err := a.accessEnv(env, l.Role, c.SpineAccess(), lease, sup...)
+	launchEnv, err := a.accessEnv(root, env, l.Role, c.SpineAccess(), lease, sup...)
 	if err != nil {
 		a.Mu.Lock()
 		c.SetSpineTerminated(true)
