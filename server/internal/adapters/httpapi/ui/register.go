@@ -195,7 +195,7 @@ type Deps struct {
 	ComputeThreadsWorkingState       func(ctx context.Context, userID int64, threadIDs []int64, includeAllOpen bool) map[int64]httpx.ThreadWorkingState
 	GetOwnerAccountUsageSummary      func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary
 	OpenSessionsByAccount            func(ctx context.Context, ownerUserID int64) (map[int64]int, error)
-	GetOwnerKeyUsage                 func(ctx context.Context, ownerUserID int64, accountIDs []int64, since, until time.Time) (domain.KeyUsage, error)
+	GetOwnerKeyUsage                 func(ctx context.Context, ownerUserID int64, accountIDs []int64, since, until time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error)
 	GetPlanTokenTotals               func(ctx context.Context, ownerUserID int64, now time.Time) ([]httpx.PlanTokenTotal, time.Time, error)
 
 	NotifyMachineConfigChanged      func(ctx context.Context, machineID int64)

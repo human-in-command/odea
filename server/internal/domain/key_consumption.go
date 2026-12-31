@@ -7,102 +7,62 @@ import (
 	"odea/shared/apiv3"
 )
 
-type ConsumptionPeriod string
-
-const (
-	ConsumptionPeriodToday  ConsumptionPeriod = "today"
-	ConsumptionPeriod7Days  ConsumptionPeriod = "7d"
-	ConsumptionPeriod30Days ConsumptionPeriod = "30d"
-)
-
-type KeyConsumptionState string
-
-const (
-	KeyConsumptionMeasured   KeyConsumptionState = "measured"
-	KeyConsumptionNeverUsed  KeyConsumptionState = "never_used"
-	KeyConsumptionUnreadable KeyConsumptionState = "unreadable"
-)
-
-func AllKeyConsumptionStates() []KeyConsumptionState {
-	return []KeyConsumptionState{KeyConsumptionMeasured, KeyConsumptionNeverUsed, KeyConsumptionUnreadable}
-}
-
-type KeyUsageSession struct {
-	ToolAccountID      int64
-	Tool               string
-	Provider           string
-	Model              *string
-	BillingTier        apiv3.BillingTier
-	CacheWriteReported *bool
-	RequestsReported   *bool
-	Minutes            []UsageCostMinute
-}
-
-type KeyUsage struct {
-	Sessions []KeyUsageSession
-	Used     map[int64]bool
-}
-
 type ConsumptionTotals struct {
 	Period         ConsumptionPeriod
+	Since          time.Time
 	Tokens         int64
 	CostUSD        *float64
 	UnpricedModels []string
 }
 
-type KeyConsumption struct {
-	State   KeyConsumptionState
-	Periods []ConsumptionTotals
-}
-
-type ConsumptionRange struct {
-	Period ConsumptionPeriod
-	Since  time.Time
-}
-
-func ConsumptionRanges(now time.Time, loc *time.Location) (ranges []ConsumptionRange, until time.Time) {
+func ConsumptionPeriods(now time.Time, loc *time.Location) (periods []ConsumptionTotals, since, until time.Time) {
 	until = now.UTC().Truncate(time.Minute).Add(time.Minute)
 	year, month, day := now.In(LocationOrUTC(loc)).Date()
-	return []ConsumptionRange{
-		{ConsumptionPeriodToday, time.Date(year, month, day, 0, 0, 0, 0, LocationOrUTC(loc)).UTC()},
-		{ConsumptionPeriod7Days, until.Add(-ParseUsageWindow("7d").Span)},
-		{ConsumptionPeriod30Days, until.Add(-ParseUsageWindow("30d").Span)},
-	}, until
+	periods = []ConsumptionTotals{
+		{Period: ConsumptionPeriodToday, Since: time.Date(year, month, day, 0, 0, 0, 0, LocationOrUTC(loc)).UTC()},
+		{Period: ConsumptionPeriod7Days, Since: until.Add(-ParseUsageWindow("7d").Span)},
+		{Period: ConsumptionPeriod30Days, Since: until.Add(-ParseUsageWindow("30d").Span)},
+	}
+	since = periods[0].Since
+	for _, period := range periods {
+		if period.Since.Before(since) {
+			since = period.Since
+		}
+	}
+	return periods, since, until
 }
 
-func BuildKeyConsumption(usage KeyUsage, accountID int64, ranges []ConsumptionRange) KeyConsumption {
-	if !usage.Used[accountID] {
-		return KeyConsumption{State: KeyConsumptionNeverUsed, Periods: []ConsumptionTotals{}}
+func BuildKeyConsumption(sessions []UsageScreenSessionInput, used map[int64]bool, accountID int64, periods []ConsumptionTotals) (KeyConsumptionState, []ConsumptionTotals) {
+	if !used[accountID] {
+		return KeyConsumptionNeverUsed, []ConsumptionTotals{}
 	}
-	out := KeyConsumption{State: KeyConsumptionMeasured, Periods: make([]ConsumptionTotals, 0, len(ranges))}
-	for _, span := range ranges {
-		out.Periods = append(out.Periods, consumptionSince(usage.Sessions, accountID, span))
+	out := make([]ConsumptionTotals, 0, len(periods))
+	for _, period := range periods {
+		out = append(out, consumptionSince(sessions, accountID, period))
 	}
-	return out
+	return KeyConsumptionMeasured, out
 }
 
-func consumptionSince(sessions []KeyUsageSession, accountID int64, span ConsumptionRange) ConsumptionTotals {
-	out := ConsumptionTotals{Period: span.Period, UnpricedModels: []string{}}
+func consumptionSince(sessions []UsageScreenSessionInput, accountID int64, out ConsumptionTotals) ConsumptionTotals {
+	out.UnpricedModels = []string{}
 	measures := make([]apiv3.UsageMeasureTotals, 0, len(sessions))
 	var cost float64
 	priced := false
 	for _, session := range sessions {
-		if session.ToolAccountID != accountID {
+		if session.ToolAccountID == nil || *session.ToolAccountID != accountID {
 			continue
 		}
-		minutes := make([]UsageCostMinute, 0, len(session.Minutes))
-		for _, minute := range session.Minutes {
-			if !minute.Minute.Before(span.Since) {
+		minutes := make([]UsageCostMinute, 0, len(session.CostMinutes))
+		for _, minute := range session.CostMinutes {
+			if !minute.Minute.Before(out.Since) {
 				minutes = append(minutes, minute)
 			}
 		}
 		if len(minutes) == 0 {
 			continue
 		}
-		totals := keySessionMeasures(session, minutes)
-		item := buildUsageAPISessionItem(UsageScreenSessionInput{
-			Tool: session.Tool, Provider: session.Provider, Model: session.Model, BillingTier: &session.BillingTier,
-		}, totals, minutes)
+		totals := costMinuteMeasures(minutes)
+		item := buildUsageAPISessionItem(session, totals, minutes)
 		measures = append(measures, item.Measures)
 		switch {
 		case item.EstimatedCostUSD != nil:
@@ -123,7 +83,7 @@ func consumptionSince(sessions []KeyUsageSession, accountID int64, span Consumpt
 	return out
 }
 
-func keySessionMeasures(session KeyUsageSession, minutes []UsageCostMinute) apiv3.UsageMeasureTotals {
+func costMinuteMeasures(minutes []UsageCostMinute) apiv3.UsageMeasureTotals {
 	var input, output, cacheRead, cacheWrite, requests int64
 	cacheWriteReported, requestsReported := false, false
 	for _, minute := range minutes {
@@ -134,12 +94,6 @@ func keySessionMeasures(session KeyUsageSession, minutes []UsageCostMinute) apiv
 		requests += minute.Requests
 		cacheWriteReported = cacheWriteReported || minute.CacheWriteReported
 		requestsReported = requestsReported || minute.RequestsReported
-	}
-	if session.CacheWriteReported != nil {
-		cacheWriteReported = *session.CacheWriteReported
-	}
-	if session.RequestsReported != nil {
-		requestsReported = *session.RequestsReported
 	}
 	return NewUsageMeasureTotals(input, output, cacheRead, cacheWrite, cacheWriteReported, requests, requestsReported)
 }

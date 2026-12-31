@@ -20,14 +20,8 @@ func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now ti
 	if len(keyIDs) == 0 || h.deps.GetOwnerKeyUsage == nil {
 		return known
 	}
-	ranges, until := domain.ConsumptionRanges(now, h.deps.Location)
-	since := ranges[0].Since
-	for _, span := range ranges {
-		if span.Since.Before(since) {
-			since = span.Since
-		}
-	}
-	usage, err := h.deps.GetOwnerKeyUsage(ctx, userID, keyIDs, since, until)
+	periods, since, until := domain.ConsumptionPeriods(now, h.deps.Location)
+	sessions, used, err := h.deps.GetOwnerKeyUsage(ctx, userID, keyIDs, since, until)
 	unread := uiapp.NewUnreadParts(h.deps.Logger)
 	unread.Read(ctx, apiv3.UnreadPartAccountUsage, err)
 	for i := range accounts {
@@ -38,7 +32,7 @@ func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now ti
 			accounts[i].Consumption = &quotaKeyConsumption{State: domain.KeyConsumptionUnreadable, Periods: []quotaConsumptionPeriod{}}
 			continue
 		}
-		accounts[i].Consumption = quotaKeyConsumptionOf(domain.BuildKeyConsumption(usage, accounts[i].ID, ranges))
+		accounts[i].Consumption = quotaKeyConsumptionOf(domain.BuildKeyConsumption(sessions, used, accounts[i].ID, periods))
 	}
 	for _, part := range unread.List() {
 		if !slices.Contains(known, part) {
@@ -48,12 +42,12 @@ func (h *Handler) attachKeyConsumption(ctx context.Context, userID int64, now ti
 	return known
 }
 
-func quotaKeyConsumptionOf(consumption domain.KeyConsumption) *quotaKeyConsumption {
-	periods := make([]quotaConsumptionPeriod, 0, len(consumption.Periods))
-	for _, totals := range consumption.Periods {
+func quotaKeyConsumptionOf(state domain.KeyConsumptionState, totals []domain.ConsumptionTotals) *quotaKeyConsumption {
+	periods := make([]quotaConsumptionPeriod, 0, len(totals))
+	for _, period := range totals {
 		periods = append(periods, quotaConsumptionPeriod{
-			Period: totals.Period, Tokens: totals.Tokens, CostUSD: totals.CostUSD, UnpricedModels: totals.UnpricedModels,
+			Period: period.Period, Tokens: period.Tokens, CostUSD: period.CostUSD, UnpricedModels: period.UnpricedModels,
 		})
 	}
-	return &quotaKeyConsumption{State: consumption.State, Periods: periods}
+	return &quotaKeyConsumption{State: state, Periods: periods}
 }

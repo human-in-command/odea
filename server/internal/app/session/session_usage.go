@@ -283,7 +283,7 @@ func (s *Service) GetOwnerAccountUsageSummary(
 	return s.stores.AccountUsage.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
 }
 
-func (s *Service) GetOwnerKeyUsage(ctx context.Context, ownerUserID int64, accountIDs []int64, since, until time.Time) (domain.KeyUsage, error) {
+func (s *Service) GetOwnerKeyUsage(ctx context.Context, ownerUserID int64, accountIDs []int64, since, until time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error) {
 	return s.stores.AccountUsage.ListOwnerKeyUsage(ctx, ownerUserID, accountIDs, since, until)
 }
 

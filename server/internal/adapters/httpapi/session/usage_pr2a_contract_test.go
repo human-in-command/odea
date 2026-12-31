@@ -1053,6 +1053,6 @@ func TestUsageEndpointsEstimatedCostUSDParity(t *testing.T) {
 	}
 }
 
-func (r *pr2aStubUsageRepo) ListOwnerKeyUsage(context.Context, int64, []int64, time.Time, time.Time) (domain.KeyUsage, error) {
-	return domain.KeyUsage{}, nil
+func (r *pr2aStubUsageRepo) ListOwnerKeyUsage(context.Context, int64, []int64, time.Time, time.Time) ([]domain.UsageScreenSessionInput, map[int64]bool, error) {
+	return nil, nil, nil
 }
