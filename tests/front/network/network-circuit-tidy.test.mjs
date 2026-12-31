@@ -137,6 +137,24 @@ test('mending comes to rest, and never puts a tower on another nor on the place 
   assert.ok(rounds > 0 && rounds < 20, `${rounds}`);
 });
 
+test('a mended tower goes out of its project only where no neighbour stands', () => {
+  const alone = day().map((s) => ({ ...s, launcher: null })), small = circuitRadius(0);
+  const reachOf = ({ seats }) => Math.max(...[...seats.values()].map((p) => Math.hypot(p.x, p.z)));
+  const grownBy = (away) => {
+    const ground = layoutG5({ sessions: alone.map((s) => ({ ...s, repo: 'atlas' })), humans: [], threads: [] }, G5).seats.get('atlas');
+    const was = reachOf(ground), [left] = [...ground.seats].sort((a, b) => a[1].x - b[1].x)[0];
+    ground.at = { x: 0, z: 0 };
+    const asked = request(ground, [1, 2, 3].map((i) => ({ id: `x${i}`, ends: [`s:${left}`, 's:90'] })), alone);
+    const boreal = { size: 60, at: { x: was + small + 78 + away, z: 0 }, seats: new Map([['90', { x: 0, z: 0 }]]) };
+    const moves = mendProjects({ ...asked, sessions: [...asked.sessions, { ...session(90), repo: 'boreal' }], seats: new Map([...asked.seats, ['boreal', boreal]]) });
+    assert.equal(moves.length, 1);
+    Object.assign(ground.seats.get(moves[0].name), moves[0].to);
+    return reachOf(ground) - was;
+  };
+  assert.ok(grownBy(400) > 20);
+  assert.ok(grownBy(42) < 5);
+});
+
 test('islandSessionsForTidy excludes external and team-lent sessions when B2 sharing is active', () => {
   const sharing = { teams: [{ id: 2, name: 'Core' }], organization: { name: 'Acme' } };
   const all = [

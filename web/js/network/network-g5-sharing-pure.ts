@@ -13,7 +13,7 @@ import type { Model } from './network-g5-window-pure.ts';
 export type Measures = typeof G5;
 export type PlacedSession = Session & { x?: number; z?: number };
 type At = { x: number; z: number };
-export interface DisplayIsland { island: Island; x: number; z: number; R: number; ghost: boolean; home?: At; goal?: At & { R: number }; u?: At; lent?: PlacedSession[] }
+export interface DisplayIsland { island: Island; x: number; z: number; R: number; ghost: boolean; aside?: boolean; home?: At; goal?: At & { R: number }; u?: At; lent?: PlacedSession[] }
 export type Settled = Map<string, { home: At; lent: NonNullable<Ground['lent']> }>;
 export type PosMap = Map<string, { x: number; y: number; z: number; h: number }>;
 
@@ -166,7 +166,7 @@ function g5PlaceColumn(posS: PosMap, r: Measures, n: PlacedSession, x: number, z
   posS.set(n.id, { x, y: t.y, z, h: t.h });
 }
 
-const LENT_ROUNDS = 400, LENT_PASSES = 8;
+const LENT_ROUNDS = 400, LENT_PASSES = 8, ASIDE_SLACK = 8;
 
 type Arrival = { islands: Map<string, IslandPlace> | undefined; grows: number };
 type Straddler = { target: DisplayIsland; goal: At & { R: number }; list: PlacedSession[]; counts: [number, number]; q: Quarter; held: Ground['lent'] };
@@ -246,9 +246,13 @@ function g5BiteLentIslands(
       g5PlaceColumn(posS, r, n, lent.x - u.z * off, lent.z + u.x * off);
     });
   }
-  for (let pass = 0; pass < LENT_PASSES; pass++) {
+  const others = displayIslands.filter((d) => !d.ghost && !biting.has(d));
+  const crowded = others.some((d) => {
+    const gap = r.islandGap - (d.aside ? ASIDE_SLACK : 0);
+    return bites.some(([{ target }]) => Math.hypot(target.x - d.x, target.z - d.z) < target.R + d.R + gap);
+  });
+  for (let pass = 0; crowded && pass < LENT_PASSES; pass++) {
     for (const [{ target }] of bites) {
-      const others = displayIslands.filter((d) => d !== target && !d.ghost && !biting.has(d));
       for (const d of makeRoomForBite(target, others, r.islandGap)) {
         for (const n of d.island.m) g5PlaceColumn(posS, r, n, d.x + n.lx, d.z + n.lz);
       }
@@ -293,13 +297,18 @@ export function g5Perimeter(
   O: Island[],
   posS: PosMap,
   islandByRepo: Map<string, Island>,
+  seats: Map<string, Ground>,
   circleOf: (O: Island[]) => number,
   glide: Glide | null | undefined,
   glided: number,
 ) {
   const { r, b2Active, extSessions, lentSessions } = m;
   const entry = m.entry;
-  const displayIslands: DisplayIsland[] = O.map((island) => ({ island, x: island.x, z: island.z, R: island.R, ghost: !!island.ghost }));
+  const displayIslands: DisplayIsland[] = O.map((island) => {
+    const aside = b2Active ? seats.get(island.repo)?.aside : undefined;
+    return { island, x: island.x + (aside?.x || 0), z: island.z + (aside?.z || 0), R: island.R, ghost: !!island.ghost, aside: !!aside };
+  });
+  for (const d of displayIslands) if (d.aside) for (const n of d.island.m) g5PlaceColumn(posS, r, n, d.x + n.lx, d.z + n.lz);
 
   let b2: B2 | null = null, rim: Rim | null = null, settled: Settled = new Map();
   const circleEnd = glide ? glide.to.circle : circleOf(O);
