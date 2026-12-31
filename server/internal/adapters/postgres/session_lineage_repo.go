@@ -131,16 +131,19 @@ func continueSessionLineage(ctx context.Context, db Querier, cause domain.Lineag
 			}
 		}
 	}
-	var code string
-	if err := db.QueryRow(ctx, `
+	if _, err := db.Exec(ctx, `
 		UPDATE session_lineages
-		SET current_session_id = $2, code = COALESCE(code, (SELECT s.code FROM sessions s WHERE s.id = $3))
+		SET current_session_id = $2,
+		    code = COALESCE(code, (SELECT s.code FROM sessions s WHERE s.id = $3 AND `+lineageCodeFreeSQL+`))
 		WHERE id = $1
-		RETURNING code
-	`, shared, succID, predID).Scan(&code); err != nil {
+	`, shared, succID, predID); err != nil {
 		return fmt.Errorf("set the current relay of lineage %d to %d: %w", shared, succID, err)
 	}
-	if _, err := db.Exec(ctx, `UPDATE sessions SET code = $2 WHERE id = $1`, succID, code); err != nil {
+	if _, err := db.Exec(ctx, `
+		UPDATE sessions
+		SET code = COALESCE((SELECT l.code FROM session_lineages l WHERE l.id = $2), (SELECT p.code FROM sessions p WHERE p.id = $3))
+		WHERE id = $1
+	`, succID, shared, predID); err != nil {
 		return fmt.Errorf("give session %d the code of lineage %d: %w", succID, shared, err)
 	}
 	return nil
