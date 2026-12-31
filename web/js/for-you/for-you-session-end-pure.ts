@@ -19,8 +19,8 @@ export function sessionEndCanAnswer(card: SessionEnd): boolean {
   return card.state === 'pending';
 }
 
-export function sessionEndStatusKey(card: SessionEnd): string {
-  if (card.state === 'pending') return 'se.status_pending';
+export function sessionEndStatusKey(card: SessionEnd): string | null {
+  if (card.state === 'pending') return null;
   if (card.state === 'ending') return ENDING_KEYS[card.connector_step] ?? 'se.ending_requested';
   return STALLED_KEYS[card.connector_step] ?? 'se.stalled_generic';
 }

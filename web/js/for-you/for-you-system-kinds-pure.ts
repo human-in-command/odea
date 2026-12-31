@@ -122,9 +122,9 @@ function secretApprovalView(card: SecretApproval, names: Names): SystemView {
     title: tp('sa.title'),
     lines: [card.label || tp('sa.no_label'),
       tp('sa.from', { who: names.agent(card.sender), code: card.sender_session_code, when: formatShortDayTime(new Date(card.requested_at)) }),
-      recipientLine, tp('sa.hero')],
+      recipientLine],
     choices: [
-      { id: 'approve', label: tp('sa.accept'), detail: recipientLine, path: `${path}/approve`, body: {} },
+      { id: 'approve', label: tp('sa.accept'), detail: tp('sa.accept_detail'), path: `${path}/approve`, body: {} },
       { id: 'refuse', label: tp('sa.refuse'), detail: tp('sa.refuse_detail'), path: `${path}/refuse`, body: {} },
     ],
   });
@@ -135,9 +135,11 @@ export const secretApprovalViews = (cards: SecretApproval[], names: Names) =>
 
 function sessionEndView(card: SessionEnd, names: Names): SystemView {
   const path = `/api/v3/ui/session-termination-requests/${card.id}`;
+  const status = sessionEndStatusKey(card);
   const base = {
     at: card.requested_at, threadId: card.thread_id, screen: SCREENS.sessions(), title: tp('se.title'), who: names.agent(card.requester),
-    lines: [tp('se.session', { code: card.session_code, tool: card.tool, machine: card.machine }), card.reason, tp(sessionEndStatusKey(card))],
+    lines: [tp('se.session', { code: card.session_code, tool: card.tool, machine: card.machine }), card.reason,
+      ...(status ? [tp(status)] : [])],
   };
   if (!sessionEndCanAnswer(card)) return makeView('session_end', card.id, card, { urgent: true, ...base });
   return odeaRequestView('session_end', card.id, card, {

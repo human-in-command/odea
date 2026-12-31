@@ -44,7 +44,7 @@ test('the consequence of a yes is written on the card for both secret and sessio
   setAppLanguage('en');
   const [secretView] = viewsOf({ secret_approvals: [secret()] });
   assert.ok(secretView.choices.every((c) => typeof c.detail === 'string' && c.detail.length > 0));
-  assert.match(secretView.choices[0].detail, /taker@poste|Bob/, 'the yes names its recipient');
+  assert.equal(secretView.choices[0].detail, 'The recipient gets it.', 'the yes states its consequence');
   const pending = byKey(viewsOf({ session_ends: [session()] }), 'sys-session_end-3');
   assert.ok(pending.choices.every((c) => typeof c.detail === 'string' && c.detail.length > 0));
   assert.match(pending.choices[0].detail, /closes the session/);
@@ -59,7 +59,7 @@ test('a pending session end asks and says nothing ends until the owner chooses',
     '/api/v3/ui/session-termination-requests/3/approve',
     '/api/v3/ui/session-termination-requests/3/refuse',
   ]);
-  assert.ok(view.lines.includes('Waiting for your answer. Nothing ends until you choose.'));
+  assert.ok(!view.lines.some((line) => /Waiting for your answer/.test(line)), 'no status line on a pending request');
   assert.ok(view.lines.includes('The work is done.'), 'the reason stays on the card');
 });
 

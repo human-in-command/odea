@@ -17,8 +17,8 @@ test('only a pending request offers the two answers', () => {
   assert.equal(sessionEndCanAnswer(card({ state: 'stalled', connector_step: 'failed' })), false);
 });
 
-test('a pending request says the owner decides', () => {
-  assert.equal(sessionEndStatusKey(card({ state: 'pending' })), 'se.status_pending');
+test('a pending request has no status line: its question says it', () => {
+  assert.equal(sessionEndStatusKey(card({ state: 'pending' })), null);
 });
 
 test('an approved end shows ending until the connector confirms, step by step', () => {
