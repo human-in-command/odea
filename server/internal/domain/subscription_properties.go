@@ -2,30 +2,6 @@ package domain
 
 import "time"
 
-type (
-	RemainderProperty  string
-	ReturnTimeProperty string
-	PriceProperty      string
-	RunsOnProperty     string
-	ChoiceProperty     string
-	RetentionProperty  string
-)
-
-const (
-	RemainderIsReadable    RemainderProperty  = "readable"
-	RemainderIsNotReadable RemainderProperty  = "not_readable"
-	ReturnTimeKnown        ReturnTimeProperty = "known"
-	ReturnTimeNotKnown     ReturnTimeProperty = "not_known"
-	PricePaid              PriceProperty      = "paid"
-	PriceFree              PriceProperty      = "free"
-	RunsOnMachine          RunsOnProperty     = "machine"
-	RunsOnProvider         RunsOnProperty     = "provider"
-	ChoiceAutomatic        ChoiceProperty     = "automatic"
-	ChoiceManual           ChoiceProperty     = "manual"
-	RetentionGuaranteed    RetentionProperty  = "guaranteed"
-	RetentionNotGuaranteed RetentionProperty  = "not_guaranteed"
-)
-
 type SubscriptionProperties struct {
 	Remainder  RemainderProperty
 	ReturnTime ReturnTimeProperty
