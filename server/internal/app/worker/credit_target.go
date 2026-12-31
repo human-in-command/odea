@@ -55,12 +55,13 @@ func (s *Service) buildCreditFailoverArbiter(ctx context.Context, ownerID int64,
 
 // creditArbiter is the arbiter over the accounts that may take a session: the tier,
 // the marks and the pauses it reads are theirs, never those of the account left.
-func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailoverInputs, accounts []domain.ToolAccount, now time.Time) domain.Arbiter {
+func creditArbiter(arbiterCtx creditFailoverArbiterContext, inputs *creditFailoverInputs, targets domain.CreditTargets, now time.Time) domain.Arbiter {
+	accounts := targets.Accounts
 	arbiter := domain.NewDefaultArbiter()
 	arbiter.ManualOnly = domain.ManualOnlyAccounts(accounts)
 	arbiter.Suspended = domain.SuspendedAccounts(accounts)
 	arbiter.UnusableKey = domain.UnusableKeyAccounts(accounts)
-	arbiter.Unknown = domain.UnknownFillings(accounts, inputs.quotas, now)
+	arbiter.Unknown = domain.UnknownFillings(domain.AccountsOn(targets.Installations, accounts), inputs.quotas, now)
 	arbiter.PreferredTools = domain.PreferredToolsOf(accounts)
 	arbiter.LastLaunch = arbiterCtx.lastLaunch
 	arbiter.AccountTiers = domain.BillingTiersOf(accounts)
@@ -118,7 +119,7 @@ func (s *Service) selectCreditFailoverTarget(ctx context.Context, c creditBlocke
 		catalog = domain.ModelsOffered(catalog, targets.Installations, targets.Accounts, c.project, c.project.ClientZDR)
 	}
 	inst, model := pickFailoverTarget(
-		creditArbiter(arbiterCtx, inputs, targets.Accounts, now).ForProject(c.project, targets.Accounts), catalog,
+		creditArbiter(arbiterCtx, inputs, targets, now).ForProject(c.project, targets.Accounts), catalog,
 		domain.QuotasBySubscription(targets.Accounts, inputs.quotas), arbiterCtx.lastSwitchByProv, targets,
 		c.tool, rank, c.cause, now,
 	)

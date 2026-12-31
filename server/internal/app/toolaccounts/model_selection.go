@@ -163,7 +163,7 @@ func buildModelSelectionAccountViews(accounts []domain.ToolAccount, quotas []dom
 	arb.ManualOnly = domain.ManualOnlyAccounts(accounts)
 	arb.Suspended = domain.SuspendedAccounts(accounts)
 	arb.UnusableKey = domain.UnusableKeyAccounts(accounts)
-	arb.Unknown = domain.UnknownFillings(accounts, quotas, now)
+	arb.Unknown = domain.UnknownFillings(domain.AccountsOn(installations, accounts), quotas, now)
 	arb.PreferredTools = domain.PreferredToolsOf(accounts)
 	arb.AccountTiers = domain.BillingTiersOf(accounts)
 	arb.QuotaPaused = domain.QuotaPausedProviders(accounts, now)

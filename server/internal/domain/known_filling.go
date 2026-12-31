@@ -47,6 +47,18 @@ func countsAsKnown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {
 	return FillingKnown(acc, quotas, now)
 }
 
+func AccountsOn(insts []Installation, accounts []ToolAccount) []ToolAccount {
+	return slices.DeleteFunc(slices.Clone(accounts), func(acc ToolAccount) bool {
+		return !slices.ContainsFunc(insts, func(inst Installation) bool {
+			if len(inst.Accounts) == 0 && inst.ToolAccountID == nil {
+				return InstallationProvider(inst, nil) == canonicalProvider(acc.Provider)
+			}
+			return inst.ToolAccountID != nil && *inst.ToolAccountID == acc.ID ||
+				slices.ContainsFunc(inst.Accounts, func(linked InstallationAccount) bool { return linked.ToolAccountID == acc.ID })
+		})
+	})
+}
+
 // UnknownFillings marks each subscription whose filling is unknown.
 func UnknownFillings(accounts []ToolAccount, quotas []QuotaWindow, now time.Time) map[string]bool {
 	out := make(map[string]bool)
