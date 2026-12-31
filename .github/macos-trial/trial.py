@@ -50,8 +50,11 @@ log="${state}/turns.log"
     printf -- '--- turn of session %s\n' "${ODEA_SESSION_ID:-?}"
     echo "PATH=${PATH}"
     echo "odea=$(command -v odea)"
+    export PATH="$PATH:$HOME/.odea/bin"
+    echo "odea added by the fake agent=$(command -v odea)"
     odea whoami
 } >>"${log}" 2>&1
+export PATH="$PATH:$HOME/.odea/bin"
 while IFS=: read -r _ thread word; do
     [[ -e "${state}/done/${thread}-${word}" ]] && continue
     : >"${state}/done/${thread}-${word}"
