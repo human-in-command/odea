@@ -78,14 +78,14 @@ func (r *MessagingRepo) FindThreadParticipantByAvailability(ctx context.Context,
 func (r *MessagingRepo) FindSessionRecipient(ctx context.Context, code string, viewerUserID int64) (int64, int64, error) {
 	var agID, sessID int64
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
-				SELECT s.agent_id, s.id
+				SELECT relay.agent_id, relay.id
 				FROM sessions s
 				JOIN agents a ON a.id = s.agent_id
 				JOIN machines m ON m.id = a.machine_id
-				WHERE lower(s.code) = lower($1)
-				  AND m.owner_user_id = $2
-				LIMIT 1
-			`, code, viewerUserID).Scan(&agID, &sessID)
+				LEFT JOIN session_lineages l ON l.id = s.lineage_id
+				JOIN sessions relay ON relay.id = COALESCE(l.current_session_id, s.id)
+				WHERE `+sessionCodeIsSQL("$1")+`
+				  AND m.owner_user_id = $2`+sessionByCodeOrderSQL, code, viewerUserID).Scan(&agID, &sessID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, 0, domain.ErrNotFound
 	}

@@ -26,7 +26,7 @@ Odea is developed on `main` (always targeting the next release) with short-lived
 1. Worktree and short branch from up-to-date `main` (above); commit inside it.
 2. `python3 tools/leak_gate.py check` passes.
 3. Push the branch: `git push -u <remote> <branch>`. Never push to `main`.
-4. Open the pull request: `gh pr create`, using the PR title convention `<type>[!]: <summary> (#<issue>)` (see [release](release.md#pr-titles-and-release-notes)), filling [the template](../.github/pull_request_template.md) (including `## Breaking` when using `!`), and linking the issue with `Fixes #N` (or `Refs #N` when the issue must stay open).
+4. Open the pull request: `gh pr create`, using the PR title convention `<type>[!]: <summary> (#<issue>)` (see [release](release.md#pr-titles-and-release-notes)), filling [the template](../.github/pull_request_template.md) (including `## Breaking` when using `!`, and `## Not in the issue` on a `feat`), and linking the issue with `Fixes #N` (or `Refs #N` when the issue must stay open).
 5. Watch CI: `gh pr checks <pr> --watch`. On failure, read the failing job with `gh run view <run-id> --log-failed`, fix in the branch, push again, repeat until green.
 6. Stop there. **An agent never merges** a pull request and never enables auto-merge; it reports the PR URL to whoever launched it.
 7. The PO reviews and, once everything is green, adds the PR to the merge queue, which replays CI on the merge result before squash-merging; the branch is then deleted. The push that lands the squash merge on `main` reuses that green run and skips the heavy jobs (`tools/ci_reuse.py`), unless a `go.sum` or a workflow file changed.

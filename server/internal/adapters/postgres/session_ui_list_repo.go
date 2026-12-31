@@ -205,7 +205,7 @@ func (r *SessionRepo) ListSessionTakeoversByCode(ctx context.Context, userID int
 		return nil, nil
 	}
 	return listTakeoverChains(ctx, QuerierFromContext(ctx, r.pool), userID,
-		`SELECT id FROM sessions WHERE code = ANY($2::text[])`, codes)
+		sessionIDsByCodesSQL("$2"), codes)
 }
 
 // ListUIInstallations returns installation capabilities and linked accounts

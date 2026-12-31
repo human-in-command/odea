@@ -47,6 +47,10 @@ func (r *createWithoutMeRepo) ResolveSessionByCode(context.Context, int64, strin
 	return domain.SessionDetail{}, domain.ErrNotFound
 }
 
+func (r *createWithoutMeRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
+	return domain.SessionDetail{}, false, false, nil
+}
+
 func (r *createWithoutMeRepo) ResolveHandoffSuccessor(context.Context, int64, int64) (domain.SessionDetail, bool, error) {
 	return domain.SessionDetail{}, false, nil
 }

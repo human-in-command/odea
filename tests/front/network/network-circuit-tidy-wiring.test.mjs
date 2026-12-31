@@ -67,7 +67,7 @@ const RULE = { ...G5, nets: NETS, circuit: true };
 const STRAY = '13';
 const astray = (kept) => {
   const at = kept.seats.get(STRAY);
-  kept.seats.set(STRAY, { ...at, x: at.x + 900 });
+  kept.seats.set(STRAY, { ...at, x: at.x + 115 });
   return kept;
 };
 
