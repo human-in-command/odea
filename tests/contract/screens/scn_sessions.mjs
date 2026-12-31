@@ -89,6 +89,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
             await open('/sessions');
             throw new Error(`the close button is covered by ${covering}`);
           }
+          await shot(`action-${i}-close-reachable`);
           await close.click();
         }
         await page.keyboard.press('Escape');
