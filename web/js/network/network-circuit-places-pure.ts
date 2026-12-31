@@ -39,7 +39,7 @@ export interface Ground {
   size: number;
   seats: Map<string, Seat>;
   at?: { x: number; z: number };
-  aim?: { x: number; z: number; R: number; seats: Map<string, { x: number; z: number }> };
+  lent?: { team: number; turn: number; ring: number; u: { x: number; z: number } };
 }
 
 // Current + previous half-hour plus unelapsed fraction of the third prevents drops at boundaries.

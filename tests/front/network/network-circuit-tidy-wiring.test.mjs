@@ -29,7 +29,7 @@ const fire = (type, ev) => { for (const [t, fn] of hears) if (t === type) fn(ev)
 const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url));
 await load('network/network.ts');
 const { graph } = await load('network/network-graph.ts');
-const { forgetTidy, holdTidy, noteAim, noteTidy, stepTidy } = await load('network/network-circuit-tidy.ts');
+const { forgetTidy, holdTidy, noteTidy, reorder, stepTidy } = await load('network/network-circuit-tidy.ts');
 const { answerTidy } = await load('network/network-circuit-worker.ts');
 const { g5Model } = await load('network/network-g5-window-pure.ts');
 const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-layout-pure.ts');
@@ -50,7 +50,6 @@ const circuitKept = (sessions, rule, kept) => {
   const repo = sessions[0].repo;
   return layoutG5({ sessions: sessions.map((x) => ({ ...x })), humans: [], threads: [] }, { ...rule, seats: new Map(kept ? [[repo, kept]] : []) }).seats.get(repo);
 };
-const { layoutProjectRadial } = await load('network/network-circuit-layout-pure.ts');
 const { G5 } = await load('network/network-g5-measures-pure.ts');
 const V = createFakeVendor3D();
 Object.assign(V.THREE.BufferGeometry.prototype, { toNonIndexed() { return this; }, computeVertexNormals() {}, getAttribute(name) { return this.attributes[name]; } });
@@ -62,12 +61,12 @@ Object.assign(V.THREE, { InstancedBufferGeometry: class extends V.THREE.BufferGe
 const member = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1, repo: 'atlas' });
 const members = (n = 24) => Array.from({ length: n }, (_, i) => member(i));
 const NETS = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, ends: [`s:${i + 1}`, `s:${i + 13}`] }));
-const BOREAL = [{ id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' }, { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' }];
 const RULE = { ...G5, nets: NETS, circuit: true };
 
-const aimed = (kept, list, nets) => {
-  const laid = layoutProjectRadial(list, nets);
-  kept.aim = { x: 0, z: 0, R: laid.R, seats: new Map(list.map((s) => [s.chain, laid.seats.get(s.id)])) };
+const STRAY = '13';
+const astray = (kept) => {
+  const at = kept.seats.get(STRAY);
+  kept.seats.set(STRAY, { ...at, x: at.x + 900 });
   return kept;
 };
 
@@ -89,7 +88,8 @@ host.contains = () => true;
 function scene() {
   forgetTidy();
   if (graph.tidy) Object.assign(graph.tidy, { stamp: 0, at: null });
-  const kept = aimed(members().reduce((k, _, i) => circuitKept(members(i + 1), RULE, k), undefined), members(), NETS);
+  const kept = astray(members().reduce((k, _, i) => circuitKept(members(i + 1), RULE, k), undefined));
+  kept.at = { x: 0, z: 0 };
   const nodes = new Map(), aviz = new Map(), towers = [], links = new Map();
   for (const s of members()) {
     const seat = kept.seats.get(s.chain), n = { id: s.id, sess: { repo: 'atlas' }, x: seat.x, y: 9, z: seat.z, fx: seat.x, fz: seat.z };
@@ -134,7 +134,7 @@ const asked = () => workers.flatMap((w) => (w.over ? [] : w.asked.filter((d) => 
 const route = (w) => {
   const d = w.asked.at(-1);
   if (d.tidy) return null;
-  const router = trackRouter(d.towers, d.plots, d.nets, d.kept, d.how);
+  const router = trackRouter(d.towers, d.plots, d.nets, d.kept, { ...d.how, untangle: d.untangle });
   router.lay();
   w.on.message({ data: { asked: d.asked, board: router.board, draft: false } });
   return router.board;
@@ -296,11 +296,14 @@ test('a hand that stirs by a point keeps the tower it rested on, and just after 
   assert.notEqual(screenTarget(101, 100, false), rested);
 });
 
+const winding = (board) => new Map([...board].map(([id, laid], n) => [id, n ? laid : { ...laid, tracks: laid.tracks.map((t) => ({ ...t, drawn: undefined,
+  points: t.points.map((p, i, all) => (i && i < all.length - 1 ? { x: p.x + 400, z: p.z + 400 } : p)) })) }]));
+
 test('the tracks are built once, moved by the card, the old ones fading into the new', () => {
   const { nodes, towers } = scene();
   const router = trackRouter(towers, [], NETS, new Map(), {});
   router.lay();
-  graph.circuitBoard = router.board;
+  graph.circuitBoard = winding(router.board);
   frames(5200);
   answer();
   frames(16);
@@ -366,14 +369,14 @@ test('tidy only asks for repos whose topology changed, and writes sizes and seat
     { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' },
     { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' },
   ], { ...G5, nets: [], circuit: true });
-  graph.seats.set('boreal', aimed(borealKept, BOREAL, []));
+  graph.seats.set('boreal', borealKept);
   const baseSessions = [...members(), { id: 'b:0', repo: 'boreal' }, { id: 'b:1', repo: 'boreal' }];
   forgetTidy();
   noteTidy(baseSessions, NETS);
   noteTidy([...baseSessions, { id: 'b:2', repo: 'boreal' }], NETS);
   frames(5200);
   const [, sent] = asked();
-  assert.deepEqual(sent.projects.map((p) => p.repo), ['boreal']);
+  assert.deepEqual(sent.repos, ['boreal']);
 
   const { nodes: n2 } = scene();
   const initSize = graph.seats.get('atlas').size;
@@ -381,7 +384,7 @@ test('tidy only asks for repos whose topology changed, and writes sizes and seat
   frames(5200);
   const [w, d] = asked();
   const reply = answerTidy(d);
-  reply.sizes = new Map([['atlas', initSize * 0.7]]);
+  reply.stands = new Map([['atlas', { size: initSize * 0.7 }]]);
   w.on.message({ data: reply });
   route(w);
   frames(2000);
@@ -517,7 +520,7 @@ test('tidied re-adds askedRepos to dirtyRepos when seats are missing or members 
     { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' },
     { id: 'b:1', code: 'b1', chain: 'b1', launcher: 'b0', started: 2, repo: 'boreal' },
   ], { ...G5, nets: [], circuit: true });
-  graph.seats.set('boreal', aimed(borealKept, BOREAL, []));
+  graph.seats.set('boreal', borealKept);
   graph.tidy.dirtyRepos = new Set(['atlas', 'boreal']);
   graph.tidy.sessions = [...members(), { id: 'b:0', code: 'b0', chain: 'b0', launcher: null, started: 1, repo: 'boreal' }];
   frames(5200);
@@ -571,22 +574,22 @@ const drifting = () => {
   forgetTidy();
   const ground = graph.seats.get('atlas');
   ground.at = { x: 0, z: 0 };
-  ground.aim = { x: 300, z: 0, R: ground.size, seats: new Map([...ground.seats].map(([name, p]) => [name, { x: p.x, z: p.z }])) };
   graph.g5 = { rule: { x: 0, z: 0 }, floor: 0, sessions: new Map(), threads: new Map(), humans: new Map(),
     islands: [{ repo: 'atlas', x: 0, z: 0, R: ground.size, members: [], n: 0, working: 0 }] };
   graph.g5Memory = { islands: new Map([['atlas', { x: 0, z: 0, R: ground.size }]]), sessions: new Map() };
   const before = places(nodes);
-  noteTidy(members(), NETS, null, laidFrom);
-  noteAim(graph.seats);
-  noteAim(graph.seats);
+  noteTidy(members(23), NETS, null, laidFrom);
+  noteTidy(members(), NETS);
   frames(5200);
-  answer();
+  const [w, d] = asked();
+  w.on.message({ data: { tidy: d.tidy, moves: [], stands: new Map([['atlas', { size: ground.size, at: { x: 300, z: 0 } }]]) } });
+  route(w);
   frames(3500);
   return { nodes, ground, before };
 };
 const asks = () => workers.flatMap((w) => w.asked.filter((d) => d.tidy)).length;
 
-test('a screen standing away from its aim is tidied after the quiet, its ground gliding with its towers', () => {
+test('a ground that moves glides with its towers', () => {
   const { nodes, ground, before } = drifting();
   assert.ok(graph.g5.islands[0].x > 0 && graph.g5.islands[0].x < 300);
   const was = replaced;
@@ -607,3 +610,70 @@ test('under a paused glide a data refresh leaves the ground with its towers', ()
   assert.equal(graph.g5.islands[0].x, paused);
 });
 
+test('at most two towers are mended after a change, and the others do not move', () => {
+  const { nodes } = scene(), start = places(nodes);
+  frames(5200);
+  answer();
+  frames(9000);
+  const moved = [...nodes.values()].filter((n) => n.sess).filter((n, i) => Math.hypot(n.x - start[i][0], n.z - start[i][1]) > 1e-6).map((n) => n.id);
+  assert.ok(moved.includes(`s:${STRAY}`));
+  assert.ok(moved.length <= 2, moved.join());
+});
+
+test('tracks laid again fade without a tower moving', () => {
+  const { nodes, towers } = scene();
+  const how = trackRouter(towers, [], NETS, new Map(), {});
+  how.lay();
+  graph.circuitBoard = winding(how.board);
+  const start = places(nodes);
+  frames(5200);
+  const [w, d] = asked();
+  w.on.message({ data: { tidy: d.tidy, moves: [] } });
+  w.on.message({ data: { asked: w.asked.at(-1).asked, board: how.board, draft: false } });
+  assert.ok(graph.tidyGlide);
+  const was = clock;
+  while (graph.tidyGlide && clock - was < 9000) { frames(16); assert.deepEqual(places(nodes), start); }
+  assert.ok(clock - was < 5000, `a fade alone is short, ${clock - was}`);
+  assert.equal(graph.circuitBoard, how.board);
+});
+
+const reordered = () => {
+  const { nodes } = scene(), end = structuredClone(graph.seats), leads = [];
+  Object.assign(end.get('atlas'), { at: { x: 300, z: 0 }, lent: undefined });
+  noteTidy(members(), NETS, null, laidFrom);
+  const start = places(nodes), rim = { circle: 500, faced: false, teams: new Map(), peers: new Map() };
+  reorder({ seats: end, rim }, (ms) => leads.push([ms, places(nodes)]));
+  return { nodes, leads, start, rim };
+};
+
+test('Reframe takes the camera and the towers in one movement', () => {
+  const { nodes, leads, start, rim } = reordered();
+  assert.deepEqual(leads, [], 'the camera waits for the tracks');
+  route(graph.tidy.worker);
+  assert.deepEqual(leads, [[1600, start]]);
+  graph.hoverNode = { sess: {} };
+  frames(800);
+  assert.notDeepEqual(places(nodes), start, 'the pointer left on the button or a tower does not hold it');
+  assert.notEqual(graph.rim, rim);
+  frames(900);
+  assert.equal(graph.tidyGlide, null);
+  assert.equal(graph.rim, rim);
+  places(nodes).forEach(([x], i) => assert.ok(Math.abs(x - start[i][0] - 300) < 1e-6));
+});
+
+test('when the worker fails, Reframe still puts everything in order and moves the camera', () => {
+  const { leads, rim } = reordered(), was = replaced;
+  graph.tidy.worker.on.error();
+  assert.equal(leads.length, 1);
+  assert.deepEqual([graph.seats.get('atlas').at, graph.rim], [{ x: 300, z: 0 }, rim]);
+  frames(100);
+  assert.equal(replaced, was + 1, 'the scene is laid again, once');
+});
+
+test('a session that arrives while Reframe waits for its tracks starts it again with everyone', () => {
+  const { leads } = reordered();
+  noteTidy(members(25), NETS);
+  assert.deepEqual([leads.length, graph.reorder], [0, true]);
+  forgetTidy();
+  assert.equal(graph.reorder, false);
+});

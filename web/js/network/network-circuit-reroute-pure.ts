@@ -2,6 +2,7 @@ import type { At, Laid, Tower } from './network-circuit-routing-pure.ts';
 
 // Crossing penalty in grid steps: visible vs hidden under a tower.
 const CROSSED = { seen: 14, hidden: 3 };
+const KEPT_GAIN = 12, LEAST_GAIN = 0.01;
 const ROUNDS = 3;
 
 export interface Run { x0: number; x1: number; z0: number; z1: number; points: At[] }
@@ -36,11 +37,12 @@ export function rerouter(
   board: Map<string, Laid>,
   towers: Tower[],
   free: string[],
-  { again, set, price, rounds = ROUNDS }: {
+  { again, set, price, rounds = ROUNDS, kept = new Set() }: {
     again: (id: string) => Generator<Laid>;
     set: (id: string, laid: Laid) => void;
     price: (laid: Laid) => number;
     rounds?: number;
+    kept?: Set<string>;
   },
 ) {
   const runs = new Map([...board].map(([id, laid]) => [id, runsOf(laid)]));
@@ -66,14 +68,14 @@ export function rerouter(
     }
     const was = board.get(id) as Laid, crossing = costOf(id, runs.get(id) || []);
     if (!crossing) return false;
-    let best = was, least = price(was) + crossing;
+    let best = was, least = price(was) + crossing - (kept.has(id) ? KEPT_GAIN : 0);
     for (const laid of again(id)) {
       const alone = price(laid);
       if (alone >= least) continue;
       const cost = alone + costOf(id, runsOf(laid));
-      if (cost < least - 0.01) { least = cost; best = laid; }
+      if (cost < least - LEAST_GAIN) { least = cost; best = laid; }
     }
-    if (best !== was) won = true;
+    if (best !== was) { won = true; kept.delete(id); }
     set(id, best);
     runs.set(id, runsOf(best));
     return false;

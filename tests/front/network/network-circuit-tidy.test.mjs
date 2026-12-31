@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.ts';
-import { tidyProjects } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
-import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
+import { mendProjects, reorderMoves } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
+import { circuitRadius } from '../../../web/js/network/network-circuit-size-pure.ts';
 import { G5, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });
@@ -108,19 +108,33 @@ test('one slow frame does not carry the glide to its end', () => {
   assert.ok(stepClock(clock, 60_000, false) - before < 0.05);
 });
 
-test('every project is tidied from its own places, and the towers asked follow their sessions', () => {
-  const members = day(), kept = filled(members);
-  kept.at = { x: 0, z: 0 };
-  const target = layoutProjectRadial(day(), NETS);
-  kept.aim = { x: 0, z: 0, R: target.R, seats: new Map(members.map((s) => [s.chain, target.seats.get(s.id)])) };
-  const towers = [...members.map((s) => ({ id: s.id, x: 1000 + kept.seats.get(s.chain).x, z: kept.seats.get(s.chain).z })), { id: 'me', x: 0, z: 0 }];
-  const { moves, towers: end } = tidyProjects([{ repo: 'atlas', members, kept }], NETS, towers);
-  assert.ok(moves.length);
-  for (const m of moves) {
-    assert.deepEqual(m.to, target.seats.get(m.id));
-    assert.ok(Math.abs(end.find((t) => t.id === m.id).x - 1000 - m.to.x) < 1e-9);
+const request = (ground, nets = NETS, members = day()) => ({ repos: ['atlas'], sessions: members.map((s) => ({ ...s, repo: 'atlas' })), seats: new Map([['atlas', ground]]), nets, human: null });
+const strayed = (name, by) => {
+  const ground = filled(day());
+  ground.at = { x: 1000, z: 0 };
+  ground.seats.set(name, { ...ground.seats.get(name), x: ground.seats.get(name).x + by });
+  return ground;
+};
+
+test('a tower far from what it talks to comes back, two at most, counted from the middle of its project', () => {
+  const ground = strayed('13', 900), was = ground.seats.get('13'), partner = ground.seats.get('1');
+  const moves = mendProjects(request(ground));
+  assert.ok(moves.length >= 1 && moves.length <= 2);
+  const back = moves.find((m) => m.name === '13');
+  assert.ok(Math.hypot(back.to.x - partner.x, back.to.z - partner.z) < Math.hypot(was.x - partner.x, was.z - partner.z) / 2);
+});
+
+test('mending comes to rest, and never puts a tower on another nor on the place of one out of sight', () => {
+  const ground = strayed('13', 900), members = day().filter((s) => s.chain !== '20');
+  let rounds = 0;
+  for (; rounds < 20; rounds++) {
+    const moves = mendProjects(request(ground, NETS, members));
+    if (!moves.length) break;
+    for (const m of moves) Object.assign(ground.seats.get(m.name), m.to);
+    const seats = [...ground.seats.values()];
+    seats.forEach((a, i) => seats.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2 * circuitRadius(0))));
   }
-  assert.deepEqual(end.at(-1), towers.at(-1));
+  assert.ok(rounds > 0 && rounds < 20, `${rounds}`);
 });
 
 test('islandSessionsForTidy excludes external and team-lent sessions when B2 sharing is active', () => {
@@ -134,13 +148,6 @@ test('islandSessionsForTidy excludes external and team-lent sessions when B2 sha
   ];
   assert.deepEqual(islandSessionsForTidy(all, null).map((s) => s.id), all.map((s) => s.id));
   assert.deepEqual(islandSessionsForTidy(all, sharing).map((s) => s.id), ['s:mine', 's:multi', 's:unknown-team']);
-});
-
-test('a tower still on the screen while its project moves is still given its new place', () => {
-  const seats = new Map([['0', { x: 20, z: 0, team: '0', tree: '0' }]]);
-  const kept = { size: 100, seats, at: { x: 0, z: 0 }, aim: { x: 18, z: 0, R: 100, seats: new Map([['0', { x: 2, z: 0 }]]) } };
-  const { moves } = tidyProjects([{ repo: 'atlas', members: [session(0)], kept }], [], []);
-  assert.deepEqual(moves.map((m) => m.to), [{ x: 2, z: 0 }]);
 });
 
 test('reaimGlide preserves displayed positions at k, spawns newcomers inside their circle, and lands on the new targets at k=1', () => {
@@ -222,12 +229,10 @@ test('arrivals at several moments of a tidying keep per-frame moves bounded and 
       const s = seats.get(m.repo)?.seats.get(m.name);
       if (s) Object.assign(s, m.to);
     }
-    for (const [repo, size] of answer.sizes || []) {
+    for (const [repo, stand] of answer.stands) {
       const g = seats.get(repo);
       if (!g) continue;
-      g.size = size;
-      const c = answer.centers?.get(repo);
-      if (c) g.at = { x: c.x, z: c.z };
+      Object.assign(g, stand);
       const here = new Set(sessions.filter((s) => s.repo === repo).map((s) => s.chain || s.id));
       for (const name of [...g.seats.keys()]) if (!here.has(name)) g.seats.delete(name);
     }
@@ -237,12 +242,7 @@ test('arrivals at several moments of a tidying keep per-frame moves bounded and 
     for (const arriveMs of [500, 2000, 4500, 6500, 6900]) {
       const initial = lay(baseSessions, beforeNets, undefined);
       const live = lay(baseSessions, afterNets, initial.seats);
-      const repos = [...new Set(baseSessions.map((s) => s.repo))];
-      const answer = tidyProjects(
-        repos.map((r) => ({ repo: r, members: baseSessions.filter((s) => s.repo === r), kept: live.seats.get(r) })),
-        afterNets,
-        [],
-      );
+      const answer = reorderMoves(lay(baseSessions, afterNets, undefined).seats);
       const arrivalOf = (sessions, seats) => {
         const copy = cloneSeats(seats);
         applyCommit(copy, sessions, answer);

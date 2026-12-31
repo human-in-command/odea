@@ -172,9 +172,32 @@ function oneSided(grounds: Map<string, Ground>) {
   return turns.some((turn, i) => (turns[i + 1] ?? turns[0] + TAU) - turn >= Math.PI - 1e-9);
 }
 
+const aroundHuman = (air: number) => {
+  const { clear, behind } = CIRCUIT_GROUNDS;
+  return [{ x: 0, z: -40, R: clear - air / 2 }, { x: 0, z: -280, R: behind }, { x: 0, z: -480, R: behind }];
+};
+
+function widestOpening(grounds: Ground[]) {
+  const turns = grounds.map((g) => Math.atan2(g.z, g.x)).sort((a, b) => a - b);
+  let wanted = Math.PI, widest = 0;
+  for (const [i, turn] of turns.entries()) {
+    const opening = (turns[i + 1] ?? turns[0] + TAU) - turn;
+    if (opening > widest + GAIN) { widest = opening; wanted = turn + opening / 2; }
+  }
+  return wanted;
+}
+
+export function placeBeside(R: number, grounds: Ground[], partners: string[], { air = PLAN_AIR, wanted }: {air?: number, wanted?: number} = {}): {x: number, z: number} {
+  const tied = grounds.filter((g) => partners.includes(g.repo));
+  const mean = { x: tied.reduce((sum, g) => sum + g.x, 0), z: tied.reduce((sum, g) => sum + g.z, 0) };
+  const facing = wanted ?? (Math.hypot(mean.x, mean.z) > 1 ? Math.atan2(mean.z, mean.x) : widestOpening(grounds));
+  const sight = grounds.length < FEW ? FEW_SIGHT_COST : SIGHT_COST;
+  return nearestSpot(facing, Math.max(R, CIRCUIT_GROUNDS.plate), [...aroundHuman(air), ...grounds], grounds, air, TILTS, sight, NEARNESS);
+}
+
 function placeFrom(projects: Project[], angles: Map<string, number>, humanWeights: Map<string, number>, air: number): Map<string, Ground> {
-  const { clear, behind, plate } = CIRCUIT_GROUNDS;
-  const placed = [{ x: 0, z: -40, R: clear - air / 2 }, { x: 0, z: -280, R: behind }, { x: 0, z: -480, R: behind }];
+  const { plate } = CIRCUIT_GROUNDS;
+  const placed = aroundHuman(air);
   const grounds: Ground[] = [];
   const close = (p: Project) => humanWeights.get(p.repo) || 0;
   const facing = new Set([...projects].sort((a, b) => b.R - a.R || byText(a.repo, b.repo)).slice(0, 2));
