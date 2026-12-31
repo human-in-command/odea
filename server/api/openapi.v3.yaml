@@ -43358,6 +43358,12 @@ components:
     DomainQuestionExpiredEvent:
       type: object
       properties:
+        answers:
+          type: integer
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainFeedbackRecipient'
         request_id:
           type: integer
     DomainQuestionReminderEvent:
@@ -51524,6 +51530,8 @@ components:
         - summary
         - thread_id
         - thread_subject
+        - tier
+        - urgency
         - waiting
       properties:
         all_spaces:
@@ -51587,6 +51595,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         late:
           type:
             - string
@@ -51628,6 +51640,19 @@ components:
           type: integer
         thread_subject:
           type: string
+        tier:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
+            - timed
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
         waiting:
           description: Waiting is true while For You still waits for the person on this question.
           type: boolean
@@ -52086,6 +52111,8 @@ components:
         - summary
         - thread_id
         - thread_subject
+        - tier
+        - urgency
       properties:
         all_spaces:
           type: boolean
@@ -52135,6 +52162,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         late:
           type:
             - string
@@ -52174,6 +52205,19 @@ components:
           type: integer
         thread_subject:
           type: string
+        tier:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
+            - timed
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     UiForYouSecretApprovalJSON:
       type: object
       required:

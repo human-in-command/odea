@@ -89,7 +89,7 @@ func TestDecodeAndEncodeAllEventKinds(t *testing.T) {
 		{"demande_retiree", `{"qui":"op@a","demande":12,"raison":"done"}`, "", "", EventKindRequestWithdrawn},
 		{"question_close", `{"qui":"op@a","demande":12}`, "", "", EventKindQuestionClosed},
 		{"question_reminder", `{"request_id":12,"remind_at":"2026-12-18T13:00:00Z"}`, "", "", EventKindQuestionReminder},
-		{"question_expired", `{"request_id":12}`, "", "", EventKindQuestionExpired},
+		{"question_expired", `{"request_id":12,"answers":1,"recipients":[{"agent_id":4,"session_id":5}]}`, "", "", EventKindQuestionExpired},
 		{"answer_automatic", `{"request_id":12}`, "", "", EventKindAnswerAutomatic},
 		{"answer_corrected", `{"request_id":12}`, "", "", EventKindAnswerCorrected},
 		{"reveil", `{"quoi":"pose","n":4,"qui":"op@a","texte":"Ping","cadence":"1h"}`, "", "", EventKindWake},

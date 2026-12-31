@@ -40,6 +40,7 @@ type AutoAnswerFacts struct {
 	Pending bool
 	// Held: the person took the card, or set a reminder on it.
 	Held   bool
+	Timed  bool
 	Global AutoAnswerSetting
 	// ProjectID is the card's project, after a merge the surviving one, when the
 	// asked person owns it; nil otherwise.
@@ -90,7 +91,7 @@ func (f AutoAnswerFacts) card() AutoAnswerCard {
 	return AutoAnswerCard{
 		At: f.CreatedAt, OptionCount: len(f.Options), Recommended: f.Recommended,
 		Confidences: f.Confidences, Stakes: f.Stakes, AuthorForeign: f.authorForeign(),
-		ThreadShared: f.threadShared(), HumanCount: f.humanCount(), AnswerMode: f.AnswerMode, Held: f.Held,
+		ThreadShared: f.threadShared(), HumanCount: f.humanCount(), AnswerMode: f.AnswerMode, Held: f.Held, Timed: f.Timed,
 	}
 }
 

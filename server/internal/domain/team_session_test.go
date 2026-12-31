@@ -49,7 +49,7 @@ func TestTeamThreadSystemLine(t *testing.T) {
 		t.Error("a launch refused at once is said in the team thread")
 	}
 	line, data, show = TeamThreadSystemLine("question_expired", "", []byte(`{"request_id":41}`))
-	if !show || line != "A question expired with no answer: its author decides the fallback." || !strings.Contains(string(data), `"request_id":41`) {
+	if !show || line != "Question #41 expired with no answer: its author decides the fallback." || !strings.Contains(string(data), `"request_id":41`) {
 		t.Errorf("expired question: show=%v line=%q data=%s", show, line, data)
 	}
 	if _, _, show := TeamThreadSystemLine("question_expired", "", []byte(`{}`)); show {

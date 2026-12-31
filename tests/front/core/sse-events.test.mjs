@@ -174,7 +174,7 @@ test('a read position or a reaction starts no read of For You; what it can show 
     'handoff.requested', 'session.joined', 'session.end_warned', 'session.expired',
     'reconnect.requested', 'reconnect.updated', 'reconnect.code', 'reconnect.cancelled',
     'credit.exhausted', 'action.failed',
-    'invitation.expired', 'availability.expired',
+    'invitation.expired', 'availability.expired', 'question.expired',
     'gateway.expired', 'gateway.expiring_soon',
     'repository.approval_requested',
     'secret.approval_requested',

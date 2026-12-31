@@ -19,6 +19,7 @@ type UIQuestionActionRow struct {
 	AnsweredAt        *time.Time
 	WithdrawnAt       *time.Time
 	RawOptions        []byte
+	ExpiresAt         *time.Time
 }
 
 // AnswerUIQuestionTxParams holds the parameters for AnswerUIQuestionTx.

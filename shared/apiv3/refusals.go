@@ -179,6 +179,7 @@ const (
 	CodeAlreadyDone              RefusalCode = "already_done"
 	CodeAlreadyTaken             RefusalCode = "already_taken"
 	CodeAlreadyWithdrawn         RefusalCode = "already_withdrawn"
+	CodeAlreadyExpired           RefusalCode = "already_expired"
 	CodeAlreadyRemoved           RefusalCode = "already_removed"
 	CodeAlreadyRevoked           RefusalCode = "already_revoked"
 	CodeAlreadyResolved          RefusalCode = "already_resolved"

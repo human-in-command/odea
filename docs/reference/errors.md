@@ -200,6 +200,7 @@ Source: `shared/apiv3/refusals.go`.
 | `already_done` | `CodeAlreadyDone` |
 | `already_taken` | `CodeAlreadyTaken` |
 | `already_withdrawn` | `CodeAlreadyWithdrawn` |
+| `already_expired` | `CodeAlreadyExpired` |
 | `already_removed` | `CodeAlreadyRemoved` |
 | `already_revoked` | `CodeAlreadyRevoked` |
 | `already_resolved` | `CodeAlreadyResolved` |

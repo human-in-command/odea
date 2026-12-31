@@ -73,6 +73,7 @@ credit.exhausted	credit.exhausted	{"message_id":2,"provider":"p","session_id":3,
 launch.silent	launch.silent	{"action_id":2,"thread_id":1}
 deck.filed	deck.filed	{"count":0,"thread_id":1}
 invitation.expired	invitation.expired	{"invitation_id":2,"thread_id":1}
+question.expired	question.expired	{"request_id":2,"thread_id":1}
 availability.expired	availability.expired	{"availability_id":2,"thread_id":1}
 gateway.expired	gateway.expired	{"gateway_id":2,"message_id":3,"state":"expired","thread_id":1}
 gateway.expiring_soon	gateway.expiring_soon	{"gateway_id":2,"message_id":3,"thread_id":1}

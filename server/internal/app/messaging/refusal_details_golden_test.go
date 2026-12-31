@@ -106,6 +106,9 @@ func TestRefusalDetailsGolden(t *testing.T) {
 	withdrawn := &Service{stores: Stores{MessageReads: goldenMessageReads{message: domain.Message{ThreadID: 9, Kind: domain.MessageKindRequest, WithdrawnAt: &now}}}}
 	keep("already_withdrawn", withdrawn.validatePostReplacedQuestions(ctx, th, PostMessageInput{Replaces: []int64{31}}))
 
+	expired := &Service{stores: Stores{MessageReads: goldenMessageReads{message: domain.Message{ThreadID: 9, Kind: domain.MessageKindRequest, WithdrawnAt: &now, ExpiredAt: &now}}}}
+	keep("already_expired", expired.validatePostReplacedQuestions(ctx, th, PostMessageInput{Replaces: []int64{31}}))
+
 	recent := make([]domain.ConductRecentMessage, 3)
 	for i := range recent {
 		recent[i] = domain.ConductRecentMessage{AuthorAgent: &author.agentID, AuthorSession: &sessionID, Kind: domain.MessageKindMessage, CreatedAt: now}
