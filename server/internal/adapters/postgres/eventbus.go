@@ -170,8 +170,7 @@ func (b *EventBus) Subscribe(ctx context.Context, channels ...string) (ports.Sub
 	b.allSubs[sub] = struct{}{}
 	b.mu.Unlock()
 
-	// Wait even when the channel already has a subscriber: its own LISTEN may
-	// still be on its way.
+	// Wait even on a subscribed channel: its own LISTEN may still be on its way.
 	if err := b.sync(ctx); err != nil {
 		_ = sub.Close()
 		return nil, err
@@ -287,8 +286,7 @@ func (b *EventBus) dispatch(channel string, ev ports.Event) {
 		select {
 		case s.ch <- ev:
 		default:
-			// At-most-once semantics: drop for slow consumers rather than
-			// stalling the shared listener loop.
+			// At-most-once: drop for slow consumers rather than stall the shared listener.
 		}
 	}
 }
