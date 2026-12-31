@@ -27,7 +27,7 @@ Not available on macOS:
 - resuming a failed Claude Code turn in the background, and reading the reasoning effort from the running Claude Code process (the transcript and the settings are still read);
 - keeping a ZCode session on hold.
 
-`1.4.0-rc.9` and earlier releases do not work on macOS. A runner is not someone's Mac: reports and pull requests from macOS users are welcome.
+`1.4.0-rc.11` and earlier releases do not work on macOS. A runner is not someone's Mac: reports and pull requests from macOS users are welcome.
 
 ## AI Agent Harnesses and Local Models
 
