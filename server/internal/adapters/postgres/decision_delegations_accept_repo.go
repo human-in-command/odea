@@ -210,7 +210,7 @@ func loadDelegatedToolAccounts(
 ) ([]domain.DelegatedToolAccount, error) {
 	rows, err := querier.Query(ctx, `
 		SELECT ta.id, ta.provider, ta.label, ta.type,
-		       COALESCE(ta.billing_tier, ''), COALESCE(ta.billing_tier_override, '')
+		       COALESCE(ta.billing_tier, ''), COALESCE(ta.billing_tier_override, ''), COALESCE(ta.at_zero, '')
 		FROM installation_accounts ia
 		JOIN tool_accounts ta ON ta.id = ia.tool_account_id
 		WHERE ia.installation_id = $1
@@ -238,6 +238,7 @@ func loadDelegatedToolAccounts(
 			&account.Type,
 			&rawTier,
 			&rawOverride,
+			&account.AtZero,
 		); err != nil {
 			return nil, fmt.Errorf("scan installation account: %w", err)
 		}

@@ -57,7 +57,7 @@ func EvaluateLaunchAccess(req LaunchAccessRequest) *Refusal {
 	if acc.Suspended {
 		return SuspendedRefusal(acc.Provider, tool)
 	}
-	if req.Automatic && acc.ManualOnly {
+	if req.Automatic && (acc.ManualOnly || BillsAtZero(acc)) {
 		return Conflict(
 			apiv3.CodeExplicitAccountRequired,
 			fmt.Sprintf("Subscription %q (%s) is kept out of Odea's automatic choice by its owner.", acc.Label, acc.Provider),

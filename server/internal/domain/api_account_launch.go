@@ -26,7 +26,7 @@ func IsAPIAccount(acc ToolAccount) bool {
 }
 
 func IsAutoPickableAccount(acc ToolAccount) bool {
-	return !IsAPIAccount(acc) || !acc.ManualOnly
+	return !IsAPIAccount(acc) || !acc.ManualOnly && !BillsAtZero(acc)
 }
 
 func LooksLikeRawAPIKey(raw string) bool {

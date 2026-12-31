@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -44,6 +45,7 @@ type scoredAccountCandidate struct {
 	tier       int
 	filling    float64
 	pace       float64
+	afterFree  int
 }
 
 // ResolveLaunchAccount derives the coherent tool_account_id for an installation
@@ -453,10 +455,22 @@ func pickBestAccountCandidate(
 	for i, c := range candidates {
 		items[i] = scoreAccountCandidate(c, tool, modelID, quotasByAcc, activeByAccount, now)
 	}
+	afterFreeWhenCreditIsLost(items)
 	sort.SliceStable(items, func(i, j int) bool {
 		return compareScoredCandidates(items[i], items[j])
 	})
 	return items[0].cand
+}
+
+func afterFreeWhenCreditIsLost(items []scoredAccountCandidate) {
+	if !slices.ContainsFunc(items, func(item scoredAccountCandidate) bool { return LosesUnusedCredit(item.cand.acc) }) {
+		return
+	}
+	for i := range items {
+		if EffectiveAccountBillingTier(items[i].cand.acc) == BillingTierPaid {
+			items[i].afterFree = 1
+		}
+	}
 }
 
 func scoreAccountCandidate(
@@ -475,7 +489,7 @@ func scoreAccountCandidate(
 	qa := BuildScopedQuotaAccount(c.acc.Provider, quotasByAcc[c.acc.ID], now)
 	filling, hasFilling := qa.FillingFor(scopes)
 	pace, _ := qa.PaceFor(scopes)
-	s.tier = placedTier(fillingTier(filling, hasFilling), IsPaidPerUse(c.acc))
+	s.tier = placedTier(fillingTier(filling, hasFilling), IsPaidPerUse(c.acc), LosesUnusedCredit(c.acc))
 	s.filling = filling
 	s.pace = pace
 	return s
@@ -518,10 +532,16 @@ func compareScoredCandidates(a, b scoredAccountCandidate) bool {
 	if a.backoff != b.backoff {
 		return a.backoff < b.backoff
 	}
+	if fullA, fullB := a.tier == tierFull, b.tier == tierFull; fullA != fullB {
+		return fullB
+	}
+	if a.afterFree != b.afterFree {
+		return a.afterFree < b.afterFree
+	}
 	if a.tier != b.tier {
 		return a.tier < b.tier
 	}
-	if a.tier != tierUnread && a.tier != tierPaidPerUseUnread && a.tier != tierFull && (a.filling != b.filling || a.pace != b.pace) {
+	if a.tier != tierUnread && a.tier != tierLosingUnread && a.tier != tierPaidPerUseUnread && a.tier != tierFull && (a.filling != b.filling || a.pace != b.pace) {
 		if a.filling != b.filling {
 			return a.filling < b.filling
 		}
