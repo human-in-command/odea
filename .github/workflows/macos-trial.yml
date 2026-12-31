@@ -1,0 +1,47 @@
+name: macOS connector trial
+
+on:
+  push:
+    branches: [test/macos-docker]
+    paths: [.github/workflows/macos-trial.yml, .github/macos-trial/trial.py]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    name: Server by Docker on macOS (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    env:
+      VERSION: 1.4.0-rc.12
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - name: Docker CLI, Compose, Lima and Colima by their published binaries
+        run: |
+          case "$(uname -m)" in
+          x86_64) arch=x86_64; lima=x86_64; colima=x86_64 ;;
+          *) arch=aarch64; lima=arm64; colima=arm64 ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/lima" "$HOME/.docker/cli-plugins"
+          curl -fsSL "https://download.docker.com/mac/static/stable/$arch/docker-29.10.2.tgz" | tar -xz -C "$RUNNER_TEMP/bin" --strip-components 1 docker/docker
+          curl -fsSL -o "$HOME/.docker/cli-plugins/docker-compose" "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-darwin-$arch"
+          curl -fsSL "https://github.com/lima-vm/lima/releases/download/v2.3.2/lima-2.3.2-Darwin-$lima.tar.gz" | tar -xz -C "$RUNNER_TEMP/lima"
+          curl -fsSL -o "$RUNNER_TEMP/bin/colima" "https://github.com/abiosoft/colima/releases/download/v0.10.3/colima-Darwin-$colima"
+          chmod +x "$RUNNER_TEMP/bin/colima" "$HOME/.docker/cli-plugins/docker-compose"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/lima/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: trial
+
+      - name: Checkout of the version under HOME, for the backup scripts
+        run: git clone --quiet --depth 1 --branch "v${VERSION}" https://github.com/human-in-command/odea.git "$HOME/checkout"
+
+      - name: Try the server and the connector
+        run: python3 -u trial/.github/macos-trial/trial.py
