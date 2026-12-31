@@ -59,10 +59,8 @@ export const WORDS: Record<Exclude<NameKind, 'code'>, readonly string[]> = {
   agent: AGENTS,
 };
 
-/** Places between two words, one suffix each: a newcomer always finds room. */
 const ROOM = LETTERS ** SUFFIX_LENGTH;
 
-/** From the roundest place, a bare word, to the finest one, three letters added to a word. */
 export const ROUNDINGS: Record<'word' | 'code', readonly number[]> = {
   word: [ROOM, ROOM / LETTERS, LETTERS, 1], code: [1],
 };
@@ -80,7 +78,6 @@ function digits(value: number, signs: string, length: number): string {
   return out;
 }
 
-/** The invented name of a place: two places in order give two names in the same order. */
 export function nameAt(kind: NameKind, place: number): string {
   if (kind === 'code') return digits(place, CODE_SIGNS, CODE_LENGTH);
   const word = WORDS[kind][Math.floor(place / ROOM)] || '';

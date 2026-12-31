@@ -1,6 +1,9 @@
+import { LANGUAGE_REGISTRY } from '../i18n/languages-pure.ts';
 import type * as Api from '../../../tests/front/types/api.generated.js';
 
 type Values<T extends string> = Record<T, true>;
+
+const listed = (values: string): Record<string, true> => Object.fromEntries(values.split('|').map((value) => [value, true]));
 
 const activity: Values<Api.DomainActivityState | Api.DomainSessionWorkState> = {
   background: true, idle: true, unknown: true, waiting: true, working: true };
@@ -43,7 +46,6 @@ const pulse: Values<Api.Apiv3PulseState> = { alive_busy: true, alive_idle: true 
 const relaunch: Values<Api.Apiv3RelaunchState> = { none: true, parallel: true, question: true, restarted: true };
 const scope: Values<Api.Apiv3PulseScope> = { all: true, default: true, project: true };
 
-/** The only texts a server reply may show as they are, field by field. Any other value of these fields is replaced. */
 export const CLOSED_VALUES: Record<string, Record<string, true>> = {
   state: { ...session, ...thread, ...handoff, ...person, ...action, ...activity, ok: true, failed: true },
   work_state: activity, level: { ...level, ...effort }, requested_level: level, effort,
@@ -53,13 +55,13 @@ export const CLOSED_VALUES: Record<string, Record<string, true>> = {
   origin, precision, billing_tier: tier, succession, trigger, identity_proof: proof,
   pulse_state: pulse, relaunch_state: relaunch, scope,
   reliability, context_max_reliability: reliability,
-  context_max_source: { connector: true, adapter: true, catalogue: true, modele: true, family: true },
+  context_max_source: listed('connector|adapter|catalogue|modele|family'),
   nature: { fill: true, cumulative: true },
   public_name_source: { sheet: true, fallback: true },
   direction: { listen: true, open: true, both: true },
   visibility: { team: true, participants: true },
   type: { closed: true, open: true }, source: { turn: true, message: true, start: true },
   warning_code: { no_push_deliverer: true },
-  detail: { tour: true, commande: true, outil: true, 'dialog open': true, 'input needed': true, 'sandbox request': true },
-  lang: { en: true, fr: true },
+  detail: listed('tour|commande|outil|dialog open|input needed|sandbox request'),
+  lang: listed(LANGUAGE_REGISTRY.map(({ code }) => code).join('|')),
 };

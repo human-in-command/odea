@@ -5,12 +5,14 @@ const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url
 const { createNameMask } = await load('core/names-hidden-pure.ts');
 const { createNameBook } = await load('core/names-hidden-book-pure.ts');
 const { WORDS, nameAt } = await load('core/names-hidden-words-pure.ts');
+const { loadLanguage, translate } = await load('i18n/i18n-pure.ts');
+await Promise.all([loadLanguage('fr'), loadLanguage('en')]);
 const { G5, NO_REPOSITORY, layoutG5 } = await load('network/network-g5-pure.ts');
 const repoG5 = (s) => (s.repo === 'aucun' ? NO_REPOSITORY : s.repo);
 
 const PUBLIC = { tools: ['claude-code', 'codex', 'cursor', 'cursor-agent'], toolLabels: ['Claude Code', 'Codex'],
   providers: ['anthropic', 'openrouter'], models: ['claude-opus-4-8'] };
-const maskOf = (known, language = 'en') => createNameMask(PUBLIC, () => language, known);
+const maskOf = (known, language = 'en') => createNameMask(PUBLIC, (key, params) => translate(language, key, params), known);
 const PLANTED = /zqx/i;
 const AT = '2026-10-04T10:00:00Z';
 
@@ -177,13 +179,13 @@ test('texts follow the language of the interface', () => {
 test('a place key is translated there and back', () => {
   const mask = maskOf();
   mask.masked(overview());
-  for (const key of ['s:zqxshop-claude-code@zqxbox#zqx40', 'h:zqxalice@zqxhub', 'h:zqxguest@zqxhub|clos']) {
+  for (const key of ['s:zqxshop-claude-code@zqxbox#zqx40', 'h:zqxalice@zqxhub', 'h:zqxguest@zqxhub|clos', 'zqx40']) {
     const shown = mask.key(key);
     assert.ok(!PLANTED.test(shown), shown);
     assert.equal(mask.key(key), shown);
     assert.equal(mask.original(shown), key);
   }
-  assert.equal(mask.key('t:9'), 't:9');
+  assert.equal(maskOf(mask.places()).original(mask.key('zqx40')), 'zqx40');
 });
 
 const sessKey = (s) => `s:${s.agent_handle}#${s.chain || s.code}`;

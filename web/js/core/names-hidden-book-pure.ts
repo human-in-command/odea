@@ -6,10 +6,10 @@ export type KnownPlaces = Partial<Record<NameKind, [real: string, place: number]
 export interface NameBook {
   learn: (kind: NameKind, reals: Iterable<string>) => void;
   shown: (kind: NameKind, real: string) => string;
+  pairs: (kind: NameKind) => [real: string, shown: string][];
   places: () => KnownPlaces;
 }
 
-// A handle compares with its '@', which sorts after the digits and before every letter.
 const ENDING: Partial<Record<NameKind, string>> = { who: '@' };
 const SPREAD = 0.618;
 
@@ -26,7 +26,6 @@ function pickPlace(kind: NameKind, target: number, low: number, high: number, av
   return -1;
 }
 
-/** Gives every real name an invented one that sorts in the same place among the others of its kind. */
 export function createNameBook(known: KnownPlaces = {}): NameBook {
   const books = new Map<NameKind, Map<string, number>>();
   const reals = new Set<string>();
@@ -81,6 +80,7 @@ export function createNameBook(known: KnownPlaces = {}): NameBook {
       if (!bookOf(kind).has(real)) learn(kind, [real]);
       return nameAt(kind, bookOf(kind).get(real) as number);
     },
+    pairs: (kind) => [...bookOf(kind)].map(([real, place]) => [real, nameAt(kind, place)]),
     places: () => Object.fromEntries([...books].map(([kind, book]) => [kind, [...book]])),
   };
 }
