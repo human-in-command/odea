@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Throwaway trial of #3430: a stand-in for Mistral Vibe and Grok Build.
+set -u
+tool="$1"
+shift
+
+if [[ "${1:-}" == --version ]]; then
+    [[ "${tool}" == vibe ]] && echo "vibe 3.1.5" || echo "grok 1.0.92"
+    exit 0
+fi
+if [[ "${1:-}" == --help ]]; then
+    echo "usage: ${tool} --prompt TEXT [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
+    exit 0
+fi
+
+[[ " $* " == *" --prompt "* || " $* " == *" --prompt-file "* || " $* " == *" -p "* ]] || exit 0
+
+prompt="" session="" out="" resumed=0
+while (($#)); do
+    case "$1" in
+    --prompt | -p) prompt="${2:-}" && shift ;;
+    --prompt-file) prompt="$(cat "${2:-/dev/null}")" && shift ;;
+    --resume) session="${2:-}" resumed=1 && shift ;;
+    -s) session="${2:-}" && shift ;;
+    --output-dir) out="${2:-}" && shift ;;
+    --output | --output-format | --workdir | --model | --thinking | --max-price) shift ;;
+    esac
+    shift
+done
+[[ -n "${session}" ]] || session="$(cat /proc/sys/kernel/random/uuid)"
+
+state="${HOME}/fake-agent"
+mkdir -p "${state}/done"
+log="${state}/turns.log"
+sid="${ODEA_SESSION_ID:-0}"
+printf -- '--- turn start sid=%s tool=%s resumed=%s\n%s\n' "${sid}" "${tool}" "${resumed}" "${prompt}" >>"${log}"
+printf 'whoami sid=%s: %s\n' "${sid}" "$(odea whoami 2>&1 | tr '\n' ' ')" >>"${log}"
+pending="$(odea requests 2>&1)"
+printf 'requests sid=%s:\n%s\n' "${sid}" "${pending}" >>"${log}"
+
+once() {
+    [[ ! -e "${state}/done/$1" ]] && : >"${state}/done/$1"
+}
+
+answer() {
+    local via="$1" text="$2" thread word rc
+    while IFS=: read -r _ _ thread word; do
+        once "write-${thread}-${word}" || continue
+        printf 'reply:%s' "${word}" | odea write "${thread}" >>"${log}" 2>&1
+        rc=$?
+        printf 'answered %s sid=%s tool=%s via=%s rc=%s\n' "${word}" "${sid}" "${tool}" "${via}" "${rc}" >>"${log}"
+    done < <(grep -oE 'E2E-DO:write:[0-9]+:[a-z0-9-]+' <<<"${text}")
+}
+answer prompt "${prompt}"
+answer requests "${pending}"
+
+hold() {
+    local n=0
+    [[ -e "${state}/gate-$1" ]] || return 0
+    printf 'holding %s sid=%s\n' "$1" "${sid}" >>"${log}"
+    while [[ -e "${state}/gate-$1" ]] && ((n++ < 600)); do sleep 0.2; done
+}
+
+if ((resumed)) && [[ "${prompt}" == *"Handoff requested by"* ]] && once "handoff-${sid}"; then
+    hold before-note
+    odea handoff-note >>"${log}" 2>&1 <<'NOTE'
+## My role and posture
+Developer of the trial: I answer the markers written in my threads.
+
+## Current state
+The relay takes the threads over.
+
+## Next action
+Answer the requests that wait, then wait.
+NOTE
+    printf 'note sid=%s rc=%s\n' "${sid}" "$?" >>"${log}"
+    hold after-note
+fi
+
+printf 'turn end sid=%s\n' "${sid}" >>"${log}"
+if [[ "${tool}" == vibe ]]; then
+    if [[ -n "${out}" ]]; then
+        mkdir -p "${out}"
+        printf '{"outcome":"finished","session_id":"%s","steps":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15},"config":{"active_model":"e2e-model"}}\n' \
+            "${session}" >"${out}/export.json"
+    fi
+    printf '{"role":"assistant","content":"done","message_id":"%s-%s"}\n' "${session}" "$$"
+else
+    printf '{"type":"text","text":"done"}\n{"type":"usage","usage":{"input_tokens":10,"output_tokens":5}}\n'
+    printf '{"type":"end","stopReason":"end_turn","sessionId":"%s"}\n' "${session}"
+fi
