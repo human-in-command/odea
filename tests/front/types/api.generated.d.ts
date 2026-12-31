@@ -10158,7 +10158,6 @@ export interface UiForYouPayloadJSON {
   gateway_proposals: UiForYouGatewayProposalJSON[] | null;
   guide: DomainNewcomerGuide | null;
   join_requests: UiForYouJoinRequestJSON[] | null;
-  subscription_requests: UiForYouSubscriptionRequestJSON[] | null;
   launch_consents: Apiv3LaunchConsentCard[] | null;
   new_logins: UiForYouLoginJSON[] | null;
   pending_agent_invites: UiForYouAgentInviteJSON[] | null;
@@ -10169,6 +10168,7 @@ export interface UiForYouPayloadJSON {
   secret_approvals: UiForYouSecretApprovalJSON[] | null;
   session_ends: UiForYouSessionEndJSON[] | null;
   short_code: boolean;
+  subscription_requests: UiForYouSubscriptionRequestJSON[] | null;
   threads: UiForYouThreadJSON[] | null;
   tints?: Apiv3ThreadTints;
   unapproved_repositories: ForYouUnapprovedRepoJSON[] | null;

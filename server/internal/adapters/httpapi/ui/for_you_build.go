@@ -29,7 +29,6 @@ type ForYouPayloadJSON struct {
 	GatewayProposals       []forYouGatewayProposalJSON      `json:"gateway_proposals"`
 	Guide                  *domain.NewcomerGuide            `json:"guide"`
 	JoinRequests           []ForYouJoinRequestJSON          `json:"join_requests"`
-	SubscriptionRequests   []ForYouSubscriptionRequestJSON  `json:"subscription_requests"`
 	LaunchConsents         []apiv3.LaunchConsentCard        `json:"launch_consents"`
 	NewLogins              []forYouLoginJSON                `json:"new_logins"`
 	PendingAgentInvites    []forYouAgentInviteJSON          `json:"pending_agent_invites"`
@@ -40,6 +39,7 @@ type ForYouPayloadJSON struct {
 	SecretApprovals        []ForYouSecretApprovalJSON       `json:"secret_approvals"`
 	SessionEnds            []ForYouSessionEndJSON           `json:"session_ends"`
 	ShortCode              bool                             `json:"short_code"`
+	SubscriptionRequests   []ForYouSubscriptionRequestJSON  `json:"subscription_requests"`
 	Threads                []forYouThreadJSON               `json:"threads"`
 	Tints                  *apiv3.ThreadTints               `json:"tints,omitempty"`
 	UnapprovedRepositories []httpx.ForYouUnapprovedRepoJSON `json:"unapproved_repositories"`

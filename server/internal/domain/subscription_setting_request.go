@@ -9,6 +9,8 @@ import (
 	"odea/shared/apiv3"
 )
 
+type SubscriptionSettingName = apiv3.SubscriptionSetting
+
 const (
 	SettingNoPreferredTool = "none"
 	SettingDefaultCacheTTL = "default"
