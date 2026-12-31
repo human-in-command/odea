@@ -20681,6 +20681,15 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        reason:
+          type: string
+          title: Reason
+        level:
+          type: string
+          title: Level
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -20938,6 +20947,20 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        confirm_running:
+          type: boolean
+          title: Confirm Running
+        doc_ids:
+          items:
+            type: integer
+          type: array
+          title: Doc Ids
+        doc_readonly:
+          type: boolean
+          title: Doc Readonly
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       required:
@@ -21037,6 +21060,23 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        thread_id:
+          type: integer
+          title: Thread Id
+        confirm_running:
+          type: boolean
+          title: Confirm Running
+        doc_ids:
+          items:
+            type: integer
+          type: array
+          title: Doc Ids
+        doc_readonly:
+          type: boolean
+          title: Doc Readonly
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       required:

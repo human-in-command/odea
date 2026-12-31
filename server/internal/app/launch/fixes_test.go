@@ -102,7 +102,7 @@ func TestNormalizeToolAliasAndSpawnFailureFormatting(t *testing.T) {
 	}
 
 	reason := extractActionFailureReason(
-		ActionResultInput{Detail: "tool not installed", Error: "exit 1"},
+		ActionResultInput{Detail: "tool not installed"},
 		toolaccounts.ActionResultPayload{"detail": json.RawMessage(`"tool not installed"`), "error": json.RawMessage(`"exit 1"`)},
 	)
 	if reason != "tool not installed (exit 1)" {

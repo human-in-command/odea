@@ -63,11 +63,11 @@ type threadLaunchBody struct {
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool            `json:"confirm_exhausted" api:"default=false"`
-	ConfirmRunning   bool            `json:"confirm_running" api:"hidden"`
-	DocIDs           []int64         `json:"doc_ids" api:"hidden"`
-	DocReadOnly      bool            `json:"doc_readonly" api:"hidden"`
+	ConfirmRunning   bool            `json:"confirm_running"`
+	DocIDs           []int64         `json:"doc_ids"`
+	DocReadOnly      bool            `json:"doc_readonly"`
 	ReadOnly         bool            `json:"readonly" api:"hidden"`
-	ApprovedBy       int64           `json:"approved_by" api:"hidden"`
+	ApprovedBy       int64           `json:"approved_by"`
 	Because          string          `json:"because" api:"hidden"`
 	OutputSchema     json.RawMessage `json:"output_schema" api:"hidden"`
 	_                string          `api:"unread,name=mode,null,max=20"`
@@ -100,7 +100,7 @@ type uiThreadLaunchBody struct {
 
 type newThreadLaunchBody struct {
 	_              struct{} `api:"name=LaunchThreadNewIn"`
-	ThreadID       int64    `json:"thread_id" api:"hidden"`
+	ThreadID       int64    `json:"thread_id"`
 	OriginThreadID int64    `json:"origin_thread_id" api:"hidden"`
 	Machine        string   `json:"machine" api:"required,max=63,min=1"`
 	Tool           string   `json:"tool" api:"null,max=40"`
@@ -124,11 +124,11 @@ type newThreadLaunchBody struct {
 	Confirm        bool     `json:"confirm" api:"default=false"`
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool    `json:"confirm_exhausted" api:"default=false"`
-	ConfirmRunning   bool    `json:"confirm_running" api:"hidden"`
-	DocIDs           []int64 `json:"doc_ids" api:"hidden"`
-	DocReadOnly      bool    `json:"doc_readonly" api:"hidden"`
+	ConfirmRunning   bool    `json:"confirm_running"`
+	DocIDs           []int64 `json:"doc_ids"`
+	DocReadOnly      bool    `json:"doc_readonly"`
 	ReadOnly         bool    `json:"readonly" api:"hidden"`
-	ApprovedBy       int64   `json:"approved_by" api:"hidden"`
+	ApprovedBy       int64   `json:"approved_by"`
 	Because          string  `json:"because" api:"hidden"`
 	// Lightweight JSON Schema (object with required properties and scalar/array/object types) activating ephemeral task worker mode. Accepted strictly for agent sessions; UI endpoints reject it with 403.
 	OutputSchema json.RawMessage `json:"output_schema" api:"type=object,null"`
