@@ -117,6 +117,7 @@ type uiDeckRemarkBody struct {
 // entrustSecretBody is the request that entrusts a secret. The secret itself is stored
 // encrypted; its note and label are texts.
 type entrustSecretBody struct {
+	_                   struct{}         `api:"optional"`
 	Secret              httpx.SealedText `json:"secret" api:"hidden"`
 	Value               httpx.SealedText `json:"value"`
 	Note                string           `json:"note" api:"hidden"`

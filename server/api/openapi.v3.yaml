@@ -2475,7 +2475,7 @@ paths:
         - InterfaceCookie: []
         - MachineToken: []
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -8856,7 +8856,7 @@ paths:
           schema:
             type: integer
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
