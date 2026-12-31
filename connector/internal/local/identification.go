@@ -447,7 +447,8 @@ func pickByTrials(opened []SessionEntry, tools []contract.Tool, indices map[stri
 	if declared != "" {
 		return nil, &LocalRefusal{"unknown_session",
 			"session " + declared + " of this shell is no longer open on this machine",
-			NoSession}
+			"if this session was handed off, nothing to do: its successor carries on; otherwise " +
+				"`odea -s <number> <command>`, with the number of your own session (at the head of its welcome sheet)"}
 	}
 	return nil, &LocalRefusal{"unknown_session",
 		"this shell belongs to no Odea session of this machine (no session " +
