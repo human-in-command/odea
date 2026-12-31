@@ -113,11 +113,7 @@ func (s *Service) checkHandoffToolNotSuspended(ctx context.Context, sess domain.
 }
 
 func sessionDisplayLabel(sess domain.SessionDetail) string {
-	base := fmt.Sprintf("%s#%s", sess.Handle(), sess.Code)
-	if role := strings.TrimSpace(sess.Role); role != "" {
-		return fmt.Sprintf(`%s "%s"`, base, role)
-	}
-	return base
+	return sess.DisplayLabel()
 }
 
 type handoffArbitrationResult struct {

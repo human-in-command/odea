@@ -304,6 +304,14 @@ func (s SessionDetail) Handle() string {
 	return s.AgentName + "@" + s.MachineName
 }
 
+func (s SessionDetail) DisplayLabel() string {
+	base := fmt.Sprintf("%s#%s", s.Handle(), s.Code)
+	if role := strings.TrimSpace(s.Role); role != "" {
+		return fmt.Sprintf(`%s "%s"`, base, role)
+	}
+	return base
+}
+
 type SessionFilter struct {
 	MachineID   int64
 	OwnerUserID int64
