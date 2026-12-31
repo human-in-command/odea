@@ -144,7 +144,6 @@
       "settings": {
         "format": 1.7777777777777777,
         "now": 1000000,
-        "city": true,
         "plan": true,
         "circuit": true
       },
