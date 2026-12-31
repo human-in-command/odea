@@ -121,10 +121,18 @@ func (r *AuthRepo) RecordAccessLinkEvent(ctx context.Context, event authports.Ac
 		return fmt.Errorf("marshal access link details: %w", err)
 	}
 	querier := QuerierFromContext(ctx, r.pool)
+	actorKind, actorUserID := domain.AuditActorKind(domain.AuditActorUser), &event.ActorUserID
+	if event.ActorUserID == 0 {
+		actorKind, actorUserID = domain.AuditActorSystem, nil
+	}
+	creatorUserID := &event.Link.CreatedByUserID
+	if event.Link.FromServer() {
+		creatorUserID = nil
+	}
 	if _, err := querier.Exec(ctx, `
 		INSERT INTO audit_log (at, actor_kind, actor_user_id, action, object_type, object_id, details)
-		VALUES ($1, 'user', $2, $3, 'user', $4, $5)
-	`, event.At, event.ActorUserID, string(event.Action), event.Link.UserID, details); err != nil {
+		VALUES ($1, $2, $3, $4, 'user', $5, $6)
+	`, event.At, actorKind, actorUserID, string(event.Action), event.Link.UserID, details); err != nil {
 		return fmt.Errorf("audit %s user=%d: %w", event.Action, event.Link.UserID, err)
 	}
 	method, logged := accessLinkLoginMethods[event.Action]
@@ -139,7 +147,7 @@ func (r *AuthRepo) RecordAccessLinkEvent(ctx context.Context, event authports.Ac
 		INSERT INTO ui_logins (ok, user_id, ip, origin, browser, method, actor_user_id)
 		VALUES (TRUE, $1, $2, $3, $4, $5, $6)
 	`, event.Link.UserID, domain.TruncateRunes(ip, 64), event.Origin, domain.TruncateRunes(event.Browser, 200),
-		string(method), event.Link.CreatedByUserID); err != nil {
+		string(method), creatorUserID); err != nil {
 		return fmt.Errorf("log %s user=%d: %w", method, event.Link.UserID, err)
 	}
 	return nil

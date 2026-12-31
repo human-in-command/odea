@@ -165,6 +165,15 @@ function tabBar() {
     })));
 }
 
+function separateAccountLine(): HTMLElement {
+  return h('p', { class: 'faint' }, h('button', { class: 'btn small', type: 'button', text: admT('adm.separate_account'),
+    onclick: (ev: Event) => {
+      const page = (ev.currentTarget as HTMLElement).closest('.adm-page') as HTMLElement;
+      selectTab(page, 'accounts');
+      $('[data-adm-new-account]', page)?.click();
+    } }));
+}
+
 function mountConsole(el: HTMLElement): HTMLElement {
   return el.appendChild(h('div', { class: 'adm-page' },
     h('div', { class: 'adm-title' },
@@ -172,6 +181,7 @@ function mountConsole(el: HTMLElement): HTMLElement {
         h('p', { class: 'faint', text: admT('adm.subtitle') })),
       getAccountKind() === 'administration' ? null : standardViewSwitch(),
       h('span', { class: 'adm-update faint', 'data-adm-stamp': '' })),
+    getAccountKind() === 'administration' ? null : separateAccountLine(),
     tabBar(),
     h('div', { 'data-adm-error': '' }),
     ADM_TABS.map((id) => h('div', { class: 'adm-tabpanel', role: 'tabpanel', id: `adm-panel-${id}`,

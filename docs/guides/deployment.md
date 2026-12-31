@@ -83,6 +83,18 @@ If the restored instance answers on another address than before, set `ODEA_PUBLI
 
 The scripts do not handle another Compose file, whose volume names differ: back up those volumes with your own tools (`deploy/docker-compose.prod.yml` uses `agora-prod_*` and keeps its secrets in `.env`, which you must back up too).
 
+## Locked out
+
+If a platform administrator can still sign in, they create an access link for your account: Administration, Accounts, "Access link". If none can, create the link on the server, for an administrator account:
+
+```bash
+docker compose run --rm odea recover --login <login>
+```
+
+Without Docker, run `odea-server recover --login <login>` with the server's `ODEA_DATABASE_URL` and `ODEA_PUBLIC_URL`.
+
+The command prints a link that works once, for 24 hours. Open it and choose a new code: your other browsers are signed out and your passkeys are kept. A link still pending for that account is revoked. Without `ODEA_PUBLIC_URL`, replace the placeholder address in the printed link with the one you open Odea at. Whoever can run this command can take over an administrator account: keep access to the server and its database as protected as that account.
+
 ## The content encryption key
 
 `ODEA_SECRET_KEY` (64 hexadecimal characters, `AES-256-GCM`) encrypts stored thread content, documents, decks, notes, attachments, keyed search marks, one-time secrets, and the API keys entrusted to Odea (always, even with `ODEA_CONTENT_ENCRYPTION=off`) at rest. It also signs attachment download links and derives the code shown for a gateway that is not activated yet.

@@ -18,7 +18,9 @@ type accountStateDetails struct {
 
 func (r *AuthRepo) LockAccountStandings(ctx context.Context, targetUserID int64) ([]domain.AccountStanding, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
-		SELECT id, login, platform_admin, state
+		SELECT id, login, platform_admin, state,
+		       NOT EXISTS (SELECT 1 FROM auth_factors f WHERE f.user_id = users.id AND f.kind = 'code'),
+		       kind
 		FROM users
 		WHERE platform_admin OR id = $1
 		ORDER BY id
@@ -31,7 +33,7 @@ func (r *AuthRepo) LockAccountStandings(ctx context.Context, targetUserID int64)
 	accounts := make([]domain.AccountStanding, 0)
 	for rows.Next() {
 		var account domain.AccountStanding
-		if err := rows.Scan(&account.UserID, &account.Login, &account.PlatformAdmin, &account.State); err != nil {
+		if err := rows.Scan(&account.UserID, &account.Login, &account.PlatformAdmin, &account.State, &account.AwaitsFirstCode, &account.Kind); err != nil {
 			return nil, fmt.Errorf("scan account standing: %w", err)
 		}
 		accounts = append(accounts, account)
@@ -46,6 +48,14 @@ func (r *AuthRepo) SetAccountState(ctx context.Context, userID int64, state doma
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx,
 		`UPDATE users SET state = $2 WHERE id = $1`, userID, string(state)); err != nil {
 		return fmt.Errorf("update state of user=%d: %w", userID, err)
+	}
+	return nil
+}
+
+func (r *AuthRepo) WithdrawAdministratorRight(ctx context.Context, userID int64) error {
+	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx,
+		`UPDATE users SET platform_admin = FALSE WHERE id = $1`, userID); err != nil {
+		return fmt.Errorf("withdraw administrator right user=%d: %w", userID, err)
 	}
 	return nil
 }

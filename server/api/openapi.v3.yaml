@@ -337,6 +337,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/administration-accounts:
+    post:
+      operationId: post_admin_administration_accounts
+      summary: Create an administration account and its access link (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdministrationAccountBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthCreatedAccessLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/feedback:
     get:
       operationId: get_admin_feedback
@@ -1016,6 +1043,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthCreatedAccessLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/users/{user_id}/administrator/withdraw:
+    post:
+      operationId: post_admin_users_user_id_administrator_withdraw
+      summary: Withdraw the administration right from a personal account (administration account)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdministratorWithdrawalBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAdminAdministratorJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -23594,6 +23655,39 @@ components:
         - token
         - new_code
       title: AccessLinkBody
+    AdministrationAccountBody:
+      properties:
+        login:
+          type: string
+          maxLength: 63
+          minLength: 2
+          title: Login
+        display_name:
+          type: string
+          maxLength: 100
+          title: Display Name
+        current_code:
+          type: string
+          maxLength: 160
+          title: Current Code
+      type: object
+      title: AdministrationAccountBody
+      additionalProperties: false
+      required:
+        - login
+        - display_name
+        - current_code
+    AdministratorWithdrawalBody:
+      properties:
+        current_code:
+          type: string
+          maxLength: 160
+          title: Current Code
+      type: object
+      title: AdministratorWithdrawalBody
+      additionalProperties: false
+      required:
+        - current_code
     AccessLinkCreateBody:
       properties:
         current_code:
@@ -38326,6 +38420,19 @@ components:
           enum:
             - active
             - suspended
+        user_id:
+          type: integer
+    AuthAdminAdministratorJSON:
+      type: object
+      required:
+        - login
+        - platform_admin
+        - user_id
+      properties:
+        login:
+          type: string
+        platform_admin:
+          type: boolean
         user_id:
           type: integer
     AuthAdminConsoleEncryptionJSON:
