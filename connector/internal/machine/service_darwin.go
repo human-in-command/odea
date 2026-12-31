@@ -51,6 +51,8 @@ func escapeXML(s string) string {
 
 func (launchd) Text(binary string) (string, error) {
 	journal := agoraLogPath()
+	searchPath := filepath.Join(PersonalFolder(), ".local", "bin") +
+		":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 	return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Odea: machine service, installed by odea install. -->
@@ -59,6 +61,8 @@ func (launchd) Text(binary string) (string, error) {
   <key>Label</key><string>` + tag + `</string>
   <key>ProgramArguments</key>
   <array><string>` + escapeXML(binary) + `</string><string>connector</string></array>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>` + escapeXML(searchPath) + `</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>10</integer>
