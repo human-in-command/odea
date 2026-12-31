@@ -344,21 +344,54 @@ func (r *OrchestrationRepo) GetSessionHandoffMetadata(ctx context.Context, sessi
 	return m, rsn, installationID, nil
 }
 
-// ListAliveSpawnedSessions returns still-alive child sessions spawned by
-// sessionID or any ancestor in its relaunch_of lineage.
-func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error) {
+// ListAliveSpawnedSessions returns the living end of each child session spawned
+// by sessionID or any ancestor in its relaunch_of lineage, up to the list maximum.
+func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, int, error) {
 	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		WITH RECURSIVE lineage(sid, depth) AS (
-			SELECT id, 0 FROM sessions WHERE id = $1
+	rows, err := q.Query(ctx, aliveSpawnedSessionsQuery(), sessionID, domain.ActionTypeSessionSpawn, domain.HandoffLaunchedListMax)
+	if err != nil {
+		return nil, 0, fmt.Errorf("list alive spawned sessions for %d: %w", sessionID, err)
+	}
+	defer rows.Close()
+
+	var out []domain.HandoffLaunchedSession
+	var matched int64
+	for rows.Next() {
+		var item domain.HandoffLaunchedSession
+		if err := rows.Scan(&item.ActionID, &item.SessionID, &item.Role, &item.Code, &item.State, &item.PrimaryThreadID, &matched); err != nil {
+			return nil, 0, fmt.Errorf("scan alive spawned session: %w", err)
+		}
+		out = append(out, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return out, int(matched) - len(out), nil
+}
+
+func aliveSpawnedSessionsQuery() string {
+	return `
+		WITH RECURSIVE ` + relaunchAncestorsCTE("lineage", "SELECT $1::bigint") + `,
+		chain(origin, sid) AS (
+			SELECT DISTINCT COALESCE(a.target_session_id, a.result_session_id), COALESCE(a.target_session_id, a.result_session_id)
+			FROM actions a
+			WHERE a.requester_session_id IN (SELECT sid FROM lineage)
+			  AND a.type = $2
+			  AND a.state IN ('requested', 'in_progress', 'done')
+			  AND COALESCE(a.parameters->>'` + apiv3.ParamHandoffID + `', '') = ''
+			  AND COALESCE(a.target_session_id, a.result_session_id) IS NOT NULL
 			UNION
-			SELECT s.relaunch_of, l.depth + 1
-			FROM lineage l
-			JOIN sessions s ON s.id = l.sid
-			WHERE s.relaunch_of IS NOT NULL AND l.depth < 20
+			SELECT c.origin, s.id FROM chain c JOIN sessions s ON s.relaunch_of = c.sid
+		),
+		leaves(origin, sid) AS (
+			SELECT c.origin, s.id
+			FROM chain c JOIN sessions s ON s.id = c.sid
+			WHERE NOT EXISTS (SELECT 1 FROM sessions k WHERE k.relaunch_of = s.id)
+			  AND (s.ended_at IS NULL OR EXISTS (SELECT 1 FROM handoffs h WHERE h.session_id = s.id AND h.state = 'hibernated'))
+			  AND s.id NOT IN (SELECT sid FROM lineage)
 		)
 		SELECT a.id, COALESCE(s.id, 0) AS session_id,
-		       COALESCE(s.role, a.parameters->>'`+apiv3.ParamRole+`', '') AS role,
+		       COALESCE(s.role, a.parameters->>'` + apiv3.ParamRole + `', '') AS role,
 		       COALESCE(s.code, '') AS code,
 		       CASE
 		           WHEN s.id IS NULL THEN 'pending'
@@ -366,9 +399,17 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		           WHEN sd.deliverer IS NULL THEN 'unreachable'
 		           ELSE 'idle'
 		       END AS state,
-		       pt.thread_id
+		       pt.thread_id,
+		       COUNT(*) OVER () AS matched
 		FROM actions a
-		LEFT JOIN sessions s ON s.id = COALESCE(a.target_session_id, a.result_session_id)
+		LEFT JOIN LATERAL (
+		    SELECT l.sid
+		    FROM leaves l
+		    WHERE l.origin = COALESCE(a.target_session_id, a.result_session_id)
+		    ORDER BY l.sid DESC
+		    LIMIT 1
+		) lf ON TRUE
+		LEFT JOIN sessions s ON s.id = lf.sid
 		LEFT JOIN session_deliverers sd ON sd.session_id = s.id
 		LEFT JOIN LATERAL (
 		    SELECT t.id AS thread_id
@@ -383,26 +424,12 @@ func (r *OrchestrationRepo) ListAliveSpawnedSessions(ctx context.Context, sessio
 		WHERE a.requester_session_id IN (SELECT sid FROM lineage)
 		  AND a.type = $2
 		  AND a.state IN ('requested', 'in_progress', 'done')
-		  AND (a.parameters->>'`+apiv3.ParamHandoffID+`' IS NULL OR a.parameters->>'`+apiv3.ParamHandoffID+`' = '')
+		  AND COALESCE(a.parameters->>'` + apiv3.ParamHandoffID + `', '') = ''
 		  AND (
-		      (s.id IS NOT NULL AND s.ended_at IS NULL)
-		      OR (s.id IS NULL AND a.state IN ('requested', 'in_progress'))
+		      lf.sid IS NOT NULL
+		      OR (COALESCE(a.target_session_id, a.result_session_id) IS NULL AND a.state IN ('requested', 'in_progress'))
 		  )
 		ORDER BY a.id ASC
-		LIMIT 20
-	`, sessionID, domain.ActionTypeSessionSpawn)
-	if err != nil {
-		return nil, fmt.Errorf("list alive spawned sessions for %d: %w", sessionID, err)
-	}
-	defer rows.Close()
-
-	var out []domain.HandoffLaunchedSession
-	for rows.Next() {
-		var item domain.HandoffLaunchedSession
-		if err := rows.Scan(&item.ActionID, &item.SessionID, &item.Role, &item.Code, &item.State, &item.PrimaryThreadID); err != nil {
-			return nil, fmt.Errorf("scan alive spawned session: %w", err)
-		}
-		out = append(out, item)
-	}
-	return out, rows.Err()
+		LIMIT $3
+	`
 }

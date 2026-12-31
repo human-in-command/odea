@@ -378,8 +378,8 @@ func (r *lot1aOrchRepo) BuildSessionThreadInventory(context.Context, int64, int6
 	return nil, nil
 }
 
-func (r *lot1aOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, nil
+func (r *lot1aOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, nil
 }
 
 func (r *lot1aOrchRepo) GetSessionLastSpawnAction(context.Context, int64) (*domain.Action, error) {

@@ -164,8 +164,8 @@ func (*stubOrchRepo) BuildSessionThreadInventory(context.Context, int64, int64, 
 	return nil, nil
 }
 
-func (*stubOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, nil
+func (*stubOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, nil
 }
 
 func (*stubOrchRepo) GetSessionLastSpawnAction(context.Context, int64) (*domain.Action, error) {

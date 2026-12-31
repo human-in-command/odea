@@ -124,7 +124,7 @@ func successorOpeningLines(in HandoffInstructionInput, cites []string) ([]string
 			"The sessions it spawned could not be read: look for those started by %s with `odea pulse`.",
 			handoffName(in.OldSession, 120)))
 	}
-	if launchedLine := HandoffLineLaunched(in.Launched); launchedLine != "" {
+	if launchedLine := HandoffLineLaunched(in.Launched, in.LaunchedOmitted); launchedLine != "" {
 		lines = append(lines, launchedLine)
 	}
 	if mention := MentionHandoffChoice(in.Choice); mention != "" {

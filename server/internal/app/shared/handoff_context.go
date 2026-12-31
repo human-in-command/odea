@@ -15,7 +15,7 @@ import (
 type (
 	handoffInventoryReader interface {
 		BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error)
-		ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)
+		ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, int, error)
 	}
 	handoffOriginReader interface {
 		ResolveHandoffOriginalContext(ctx context.Context, sessionID int64) (string, string, error)
@@ -55,6 +55,7 @@ type HandoffContext struct {
 	LastKnownNoteAt time.Time
 	threads         []domain.HandoffThreadInventory
 	launched        []domain.HandoffLaunchedSession
+	launchedOmitted int
 	unread          domain.HandoffUnread
 	teamNotice      bool
 }
@@ -80,10 +81,10 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 			DecryptHandoffInventoryAttachments(src.SecretKeys, threads)
 			c.threads = threads
 		}
-		launched, err := src.Inventory.ListAliveSpawnedSessions(ctx, p.SessionID)
+		launched, omitted, err := src.Inventory.ListAliveSpawnedSessions(ctx, p.SessionID)
 		if c.unread.Launched = failed("spawned_sessions", err); !c.unread.Launched {
 			enrichLaunchedSessionStates(ctx, src.Presence, launched, p.SessionID, logger)
-			c.launched = launched
+			c.launched, c.launchedOmitted = launched, omitted
 		}
 	}
 	if src.Origin != nil {
@@ -116,6 +117,7 @@ func (src HandoffSources) Load(ctx context.Context, p HandoffPredecessor, now ti
 func (c HandoffContext) Instruction(in domain.HandoffInstructionInput) string {
 	in.OriginalRole, in.OriginalBrief = c.OriginalRole, c.OriginalBrief
 	in.Threads, in.Launched, in.Unread = c.threads, c.launched, c.unread
+	in.LaunchedOmitted = c.launchedOmitted
 	in.LastKnownNote = c.LastKnownNote
 	if at := c.LastKnownNoteAt; !at.IsZero() {
 		in.LastKnownNoteAt = &at

@@ -11,7 +11,7 @@ import (
 // sessions, and launch metadata for successor instruction enrichment.
 type HandoffInventoryRepository interface {
 	BuildSessionThreadInventory(ctx context.Context, sessionID, agentID int64, now time.Time) ([]domain.HandoffThreadInventory, error)
-	ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error)
+	ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, int, error)
 	GetSessionLastSpawnAction(ctx context.Context, sessionID int64) (*domain.Action, error)
 	GetSessionHandoffMetadata(ctx context.Context, sessionID int64) (model, reasoning string, installationID *int64, err error)
 }

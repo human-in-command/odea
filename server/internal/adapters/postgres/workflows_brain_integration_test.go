@@ -546,7 +546,7 @@ func TestWorkflowsAndBrainPG17(t *testing.T) {
 			t.Fatalf("insert inFlightActID: %v", err)
 		}
 
-		alive, err := orchRepo.ListAliveSpawnedSessions(ctx, sessA.ID)
+		alive, _, err := orchRepo.ListAliveSpawnedSessions(ctx, sessA.ID)
 		if err != nil {
 			t.Fatalf("ListAliveSpawnedSessions: %v", err)
 		}

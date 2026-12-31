@@ -36,8 +36,8 @@ func (r *failingInventory) BuildSessionThreadInventory(ctx context.Context, _, _
 	return nil, errors.New("boom")
 }
 
-func (r *failingInventory) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, errors.New("boom")
+func (r *failingInventory) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, errors.New("boom")
 }
 
 func TestWakeGoesThroughWhenTheBriefCannotBeRead(t *testing.T) {

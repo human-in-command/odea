@@ -76,6 +76,7 @@ const (
 	HandoffLastThreadsMax         = 0
 	HandoffLaunchedRoleMax        = 30
 	HandoffCitedLaunchedMax       = 8
+	HandoffLaunchedListMax        = 20
 	HandoffAfterReturn            = 30 * time.Minute
 	HandoffSoftEndMax             = 5 * time.Minute
 	HandoffDefaultDelayMinutes    = 5
@@ -247,6 +248,7 @@ type HandoffInstructionInput struct {
 	Threads         []HandoffThreadInventory
 	Choice          *HandoffChoice
 	Launched        []HandoffLaunchedSession
+	LaunchedOmitted int
 	FallbackCredit  bool
 	Automatic       bool // a warm hibernation woken by a message: the brief names no requester
 	Unread          HandoffUnread
@@ -363,14 +365,11 @@ func HandoffLineLateSuccessor(oldSession string, predecessorEnded bool) string {
 
 // HandoffLineLaunched formats the predecessor's still-alive spawned sessions
 // for the successor's prompt header. Returns "" when none are active.
-func HandoffLineLaunched(launched []HandoffLaunchedSession) string {
+func HandoffLineLaunched(launched []HandoffLaunchedSession, omitted int) string {
 	if len(launched) == 0 {
 		return ""
 	}
-	limit := len(launched)
-	if limit > HandoffCitedLaunchedMax {
-		limit = HandoffCitedLaunchedMax
-	}
+	limit := min(len(launched), HandoffCitedLaunchedMax)
 	cites := make([]string, 0, limit+1)
 	for _, l := range launched[:limit] {
 		cite := fmt.Sprintf("#%d", l.ActionID)
@@ -382,8 +381,8 @@ func HandoffLineLaunched(launched []HandoffLaunchedSession) string {
 		}
 		cites = append(cites, cite)
 	}
-	if len(launched) > HandoffCitedLaunchedMax {
-		cites = append(cites, fmt.Sprintf("… and %d more", len(launched)-HandoffCitedLaunchedMax))
+	if more := len(launched) - limit + omitted; more > 0 {
+		cites = append(cites, fmt.Sprintf("… and %d more", more))
 	}
 	return "Its spawned sessions still alive, to keep idle while follow-up is possible " +
 		"then terminate once the topic is closed " +

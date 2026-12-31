@@ -19,8 +19,8 @@ func (r *failingRescueRepo) BuildSessionThreadInventory(context.Context, int64, 
 	return nil, errors.New("boom")
 }
 
-func (r *failingRescueRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, errors.New("boom")
+func (r *failingRescueRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, errors.New("boom")
 }
 
 func (r *failingRescueRepo) ResolveHandoffOriginalContext(context.Context, int64) (string, string, error) {

@@ -174,8 +174,8 @@ func (r *failoverStubWorkerRepo) LoadSessionProjectInput(context.Context, int64)
 func (r *failoverStubWorkerRepo) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {
 	return nil, nil
 }
-func (r *failoverStubWorkerRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, nil
+func (r *failoverStubWorkerRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return nil, 0, nil
 }
 func (r *failoverStubWorkerRepo) ResolveHandoffLastKnownNote(context.Context, int64) (string, time.Time, error) {
 	return "", time.Time{}, nil
@@ -639,8 +639,8 @@ type failoverStubRescueRepo struct {
 func (r *failoverStubRescueRepo) BuildSessionThreadInventory(_ context.Context, _, _ int64, _ time.Time) ([]domain.HandoffThreadInventory, error) {
 	return r.inventory, nil
 }
-func (r *failoverStubRescueRepo) ListAliveSpawnedSessions(_ context.Context, _ int64) ([]domain.HandoffLaunchedSession, error) {
-	return r.launched, nil
+func (r *failoverStubRescueRepo) ListAliveSpawnedSessions(_ context.Context, _ int64) ([]domain.HandoffLaunchedSession, int, error) {
+	return r.launched, 0, nil
 }
 func (r *failoverStubRescueRepo) ResolveHandoffLastKnownNote(context.Context, int64) (string, time.Time, error) {
 	return r.lastNote, r.lastNoteAt, nil

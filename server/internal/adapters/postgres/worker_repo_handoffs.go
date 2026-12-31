@@ -589,6 +589,6 @@ func (r *WorkerRepo) TakesPartInTeamThread(ctx context.Context, sessionID int64)
 
 // ListAliveSpawnedSessions delegates to OrchestrationRepo for emergency
 // credit-rescue handoff instruction generation.
-func (r *WorkerRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, error) {
+func (r *WorkerRepo) ListAliveSpawnedSessions(ctx context.Context, sessionID int64) ([]domain.HandoffLaunchedSession, int, error) {
 	return (&OrchestrationRepo{pool: r.pool, crypto: r.crypto}).ListAliveSpawnedSessions(ctx, sessionID)
 }
