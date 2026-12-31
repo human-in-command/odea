@@ -13,15 +13,13 @@ import (
 )
 
 type rawInstallationAccount struct {
+	_              struct{}          `api:"name=InstallationAccountIn"`
 	Provider       string            `json:"provider"`
 	AccountKey     string            `json:"account_key"`
-	Key            string            `json:"key"`
 	AccountLabel   string            `json:"account_label"`
-	Label          string            `json:"label"`
 	AccountType    string            `json:"account_type"`
-	Type           string            `json:"type"`
 	BillingTier    string            `json:"billing_tier"`
-	Models         []json.RawMessage `json:"models"`
+	Models         []json.RawMessage `json:"models" api:"items=string|@modelShape"`
 	MaxSlots       *int              `json:"max_slots"`
 	AvailableSlots *int              `json:"available_slots"`
 	Available      *bool             `json:"available"`
@@ -32,18 +30,6 @@ type rawInstallationAccount struct {
 func installationAccountInputs(accounts []rawInstallationAccount) []toolaccountsapp.InstallationAccountInput {
 	var accountsIn []toolaccountsapp.InstallationAccountInput
 	for _, a := range accounts {
-		accKey := strings.TrimSpace(a.AccountKey)
-		if accKey == "" {
-			accKey = strings.TrimSpace(a.Key)
-		}
-		accLabel := strings.TrimSpace(a.AccountLabel)
-		if accLabel == "" {
-			accLabel = strings.TrimSpace(a.Label)
-		}
-		accType := strings.TrimSpace(a.AccountType)
-		if accType == "" {
-			accType = strings.TrimSpace(a.Type)
-		}
 		var models []any
 		if a.Models != nil {
 			models = make([]any, 0, len(a.Models))
@@ -56,9 +42,9 @@ func installationAccountInputs(accounts []rawInstallationAccount) []toolaccounts
 		}
 		accountsIn = append(accountsIn, toolaccountsapp.InstallationAccountInput{
 			Provider:       a.Provider,
-			AccountKey:     accKey,
-			AccountLabel:   accLabel,
-			AccountType:    accType,
+			AccountKey:     strings.TrimSpace(a.AccountKey),
+			AccountLabel:   strings.TrimSpace(a.AccountLabel),
+			AccountType:    strings.TrimSpace(a.AccountType),
 			BillingTier:    domain.BillingTier(a.BillingTier),
 			Models:         models,
 			MaxSlots:       a.MaxSlots,
@@ -84,9 +70,8 @@ type connectorInstallationsBody struct {
 	Inventory              map[string]json.RawMessage `json:"inventory" api:"null"`
 	System                 map[string]json.RawMessage `json:"system" api:"null"`
 	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps" api:"null"`
-	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"hidden"`
+	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"null"`
 	Installations          []rawInstallation          `json:"installations" api:"required,max=20"`
-	Tools                  []rawInstallation          `json:"tools" api:"hidden"`
 }
 
 // machineDeclaration is nil when the body says nothing about the machine itself.
@@ -136,12 +121,8 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		localAllowedGlobalMCPs = &clean
 	}
-	raw := body.Installations
-	if len(raw) == 0 {
-		raw = body.Tools
-	}
-	items := make([]toolaccountsapp.InstallationItemInput, 0, len(raw))
-	for _, it := range raw {
+	items := make([]toolaccountsapp.InstallationItemInput, 0, len(body.Installations))
+	for _, it := range body.Installations {
 		caps, err := buildInstallationCapsMap(
 			it.Capabilities, it.Present, it.Missing, it.MissingKinds,
 			it.Models, it.Subscription, it.Repositories, it.Permission, it.Stale, it.Gaps,
@@ -203,26 +184,26 @@ type rawInstallation struct {
 	_                  struct{}                     `api:"name=agora__v3__machines__InstallationIn,title=InstallationIn"`
 	Tool               string                       `json:"tool" api:"required,max=40,min=1"`
 	Version            string                       `json:"version" api:"null,max=40"`
-	Provider           string                       `json:"provider" api:"hidden"`
+	Provider           string                       `json:"provider" api:"null"`
 	AccountKey         string                       `json:"account_key" api:"hidden"`
 	AccountLabel       string                       `json:"account_label" api:"hidden"`
 	AccountType        string                       `json:"account_type" api:"hidden"`
-	Accounts           []rawInstallationAccount     `json:"accounts" api:"hidden"`
+	Accounts           []rawInstallationAccount     `json:"accounts" api:"null"`
 	Capabilities       map[string]json.RawMessage   `json:"capabilities" api:"hidden"`
 	Present            map[string]json.RawMessage   `json:"present" api:"type=@capabilityMap"`
 	Missing            map[string]json.RawMessage   `json:"missing" api:"type=@stringMap"`
-	MissingKinds       map[string]string            `json:"missing_kinds" api:"hidden"`
+	MissingKinds       map[string]string            `json:"missing_kinds" api:"type=@stringMap"`
 	Models             []json.RawMessage            `json:"models" api:"max=300,items=string|@modelShape,itemmax=100,itemmin=1"`
-	Subscription       string                       `json:"subscription" api:"hidden"`
+	Subscription       string                       `json:"subscription" api:"null"`
 	Repositories       []json.RawMessage            `json:"repositories" api:"max=500,items=string|@repositoryShape"`
 	Permission         string                       `json:"permission" api:"null,max=40"`
 	Stale              []json.RawMessage            `json:"stale" api:"max=50,items=@staleShape"`
 	Gaps               []json.RawMessage            `json:"gaps" api:"max=10,items=@gapShape"`
-	TestedMinVersion   string                       `json:"tested_min_version" api:"hidden"`
-	TestedMaxVersion   string                       `json:"tested_max_version" api:"hidden"`
-	CompatStatus       string                       `json:"compat_status" api:"hidden"`
-	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"hidden"`
-	ParallelAccounts   *bool                        `json:"parallel_accounts" api:"hidden"`
+	TestedMinVersion   string                       `json:"tested_min_version" api:"null"`
+	TestedMaxVersion   string                       `json:"tested_max_version" api:"null"`
+	CompatStatus       string                       `json:"compat_status" api:"null"`
+	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"null"`
+	ParallelAccounts   *bool                        `json:"parallel_accounts"`
 	AcceptedAccess     *[]apiv3.AcceptedAccess      `json:"accepted_access" api:"items=@acceptedAccessShape,null"`
 	ManagedAccounts    []apiv3.ManagedAccountModels `json:"managed_accounts" api:"items=@managedAccountModelsShape,null"`
 	LaunchConsent      *apiv3.LaunchConsent         `json:"launch_consent" api:"type=@launchConsentShape,null"`

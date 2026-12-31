@@ -54,7 +54,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
 | `odea request` | `<thread> + text` | `--to <address>`, `--option <option>`, `--recommend <n>`, `--summary <line>`, `--team`, `--file <path>` | post a request | `demander` |
-| `odea ask` | `<thread> + text` | `--option <option>`, `--recommend <n>`, `--confidence <pct>`, `--stakes <value>`, `--to <address>`, `--each`, `--summary <line>`, `--replaces <id>`, `--additional`, `--confirm`, `--file <path>` | ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in "For you": write it for someone who has read nothing, never "see the recap above" | `question` |
+| `odea ask` | `<thread> + text` | `--option <option>`, `--recommend <n>`, `--confidence <pct>`, `--stakes <value>`, `--urgency <level>`, `--expires-in <duration>`, `--to <address>`, `--each`, `--summary <line>`, `--replaces <id>`, `--additional`, `--confirm`, `--file <path>` | ask a question to a human of the thread: the context, the options and their impact, the recommendation; they do not see your thread, your card arrives alone in "For you": write it for someone who has read nothing, never "see the recap above" | `question` |
 | `odea requests` | — | `--thread <thread>`, `--all` | the requests waiting for me | `demandes` |
 | `odea show-request` | `<message>` | — | a request: question, options, each one's state | `demande` |
 | `odea status` | `<message> <state>` | `--result <line>` | where I stand on a request I received (in_progress optional; --reply-to closes in one step) | `statut` |
@@ -143,6 +143,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea deliver` | `[+ json]` | `--json <payload>`, `--blocked <reason>`, `--thread <id>`, `--summary <line>`, `--file <path>` | deliver structured JSON output or report an explicit blockage for an ephemeral task worker | `livrer` |
 | `odea handoff` | `<session>` | `--reason <text>`, `--tool <tool>`, `--model <id>`, `--effort <level>`, `--cache-ttl <5m\|1h\|default>`, `--level <tier>`, `--approved-by <message>`, `--confirm`, `--confirm-exhausted` | change a session's level, model, or tool (or hand it over): it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it | `relais` |
 | `odea entrust-key` | `<subscription>` | `--machine <machine>`, `--thread <id>` | ask the owner to entrust to Odea an API key found on a machine; the human decides | — |
+| `odea propose-setting` | `<subscription> <setting> <value>` | `--why <text>`, `--thread <id>` | ask the owner of a subscription to change one of its settings; the human decides on a card | — |
 | `odea accept-tool` | `<tool>` | `--machine <machine>` | accept a free tool detected on a machine, under the owner's delegation | — |
 
 ## Help

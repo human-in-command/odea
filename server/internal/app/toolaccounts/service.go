@@ -17,8 +17,9 @@ type Stores struct {
 	InstallAccounts    toolaccountsports.InstallationAccountsRepository
 	MachineAccess      toolaccountsports.MachineAccountAccessRepository
 	ManagedCredentials toolaccountsports.ManagedCredentialRepository
-	Entrustments       toolaccountsports.CredentialEntrustmentRepository
-	Requesters         toolaccountsports.EntrustmentRequesters
+	Requests           toolaccountsports.SubscriptionRequestRepository
+	Requesters         toolaccountsports.SubscriptionRequesters
+	Settings           toolaccountsports.SubscriptionSettings
 	CredentialVault    toolaccountsports.CredentialVault
 	ThreadLines        toolaccountsports.ThreadLines
 	Launches           toolaccountsports.LaunchRepository

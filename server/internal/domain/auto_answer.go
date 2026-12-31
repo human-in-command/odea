@@ -75,7 +75,8 @@ type AutoAnswerCard struct {
 	HumanCount int
 	AnswerMode apiv3.QuestionAnswerMode
 	// Held: the human holds the answer of this card.
-	Held bool
+	Held  bool
+	Timed bool
 }
 
 type AutoAnswerSetting struct {
@@ -159,6 +160,8 @@ func cardReason(card AutoAnswerCard) apiv3.AutoAnswerReason {
 		return apiv3.AutoAnswerReasonSeveralHumans
 	case card.AnswerMode == apiv3.QuestionAnswerModeEach:
 		return apiv3.AutoAnswerReasonEachAnswers
+	case card.Timed:
+		return apiv3.AutoAnswerReasonTimed
 	case card.Held:
 		return apiv3.AutoAnswerReasonHeld
 	}

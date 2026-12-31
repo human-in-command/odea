@@ -624,6 +624,52 @@
       "example": "odea entrust-key 12 --machine my-machine --thread 88"
     },
     {
+      "name": "propose-setting",
+      "family": "Machines",
+      "summary": "ask the owner of a subscription to change one of its settings; the human decides on a card",
+      "who": "a session, for a subscription of its owner, in a thread it takes part in; only the owner answers, by clicking in the web interface",
+      "args": [
+        {
+          "name": "subscription",
+          "type": "int",
+          "help": "the subscription ID (odea machines)"
+        },
+        {
+          "name": "setting",
+          "type": "string",
+          "help": "mode (auto, manual, suspended), preferred_tool (a tool or none) or prompt_cache_ttl (5m, 1h, default)"
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "help": "the value asked for"
+        }
+      ],
+      "opts": [
+        {
+          "name": "why",
+          "flags": [
+            "--why"
+          ],
+          "type": "string",
+          "value": "text",
+          "help": "why the owner should change it, shown on the card"
+        },
+        {
+          "name": "thread",
+          "flags": [
+            "--thread"
+          ],
+          "type": "int",
+          "value": "id",
+          "help": "the thread that tells the owner and receives the answer"
+        }
+      ],
+      "text_name": "text",
+      "writes": true,
+      "example": "odea propose-setting 12 mode manual --why \"keep it for reviews\" --thread 88"
+    },
+    {
       "name": "accept-tool",
       "family": "Machines",
       "summary": "accept a free tool detected on a machine, under the owner's delegation",

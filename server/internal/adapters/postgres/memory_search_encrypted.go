@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 
 const encryptedSearchBatchMin = 64
 const encryptedSearchBatchMax = 200
+const titleCandidateSubID = 0
 
 type searchTenantScope struct {
 	ownerUserID int64
@@ -200,25 +202,42 @@ func memorySearchEncryptedMessagesSQL(firstArg, lookupCount int) string {
 	WHERE m.id >= s.reads_from`
 }
 
-func memorySearchEncryptedDocumentsSQL(links string, firstArg, lookupCount int, plainExclude string) string {
-	hits := searchMarkHitsSQL("blocks", "thread_id", `
-		  AND hit.archived_at IS NULL`, firstArg, lookupCount)
+func encryptedDocumentSQL(subColumns, textColumns, from, links, plainExclude string) string {
 	return `
-	SELECT 'document'::text AS kind, dk.id, b.id AS sub_id, b.position AS sub_pos,
-	       link.thread_id, b.thread_id AS content_thread_id, link.subject, link.thread_key_id,
+	SELECT 'document'::text AS kind, dk.id, ` + subColumns + `,
+	       link.thread_id, ot.id AS content_thread_id, link.subject, link.thread_key_id,
 	       date_trunc('milliseconds', COALESCE(
 	           (SELECT max(ab.updated_at) FROM blocks ab WHERE ab.deck_id = dk.id AND ab.archived_at IS NULL),
 	           dk.created_at)) AS at,
 	       link.last_activity_at,
 	       COALESCE(dk.owner_agent, 0) AS author, dk.title, dk.content_key_id AS deck_key_id, dk.state AS deck_state,
-	       b.content_key_id AS row_key_id, b.content AS field1, b.caption AS field2, NULL::text AS field3
-	FROM ` + hits + `
-	JOIN threads ot ON ot.id = h.thread_id
-	  AND COALESCE(ot.owner_user_id, 0) = h.owner_user_id AND COALESCE(ot.team_id, 0) = h.team_id
-	JOIN blocks b ON b.id = h.id
-	JOIN decks dk ON dk.id = b.deck_id AND dk.archived_at IS NULL
+	       ` + textColumns + `, NULL::text AS field3
+	FROM ` + from + `
 	JOIN (` + links + `) link ON link.deck_id = dk.id
 	WHERE (NOT $5::boolean OR dk.created_session = ANY($6::bigint[]))` + plainExclude
+}
+
+func encryptedHitThreadSQL(table, filter string, firstArg, lookupCount int) string {
+	return searchMarkHitsSQL(table, "thread_id", filter, firstArg, lookupCount) + `
+	JOIN threads ot ON ot.id = h.thread_id
+	  AND COALESCE(ot.owner_user_id, 0) = h.owner_user_id AND COALESCE(ot.team_id, 0) = h.team_id`
+}
+
+func memorySearchEncryptedDocumentsSQL(links string, firstArg, lookupCount int, plainExclude string) string {
+	from := encryptedHitThreadSQL("blocks", `
+		  AND hit.archived_at IS NULL`, firstArg, lookupCount) + `
+	JOIN blocks b ON b.id = h.id
+	JOIN decks dk ON dk.id = b.deck_id AND dk.archived_at IS NULL`
+	return encryptedDocumentSQL("b.id AS sub_id, b.position AS sub_pos",
+		"b.content_key_id AS row_key_id, b.content AS field1, b.caption AS field2", from, links, plainExclude)
+}
+
+func memorySearchEncryptedTitlesSQL(links string, firstArg, lookupCount int, plainExclude string) string {
+	from := encryptedHitThreadSQL("decks", `
+		  AND hit.archived_at IS NULL`, firstArg, lookupCount) + `
+	JOIN decks dk ON dk.id = h.id`
+	return encryptedDocumentSQL(fmt.Sprintf("%d::bigint AS sub_id, %d::int AS sub_pos", titleCandidateSubID, math.MaxInt32),
+		"dk.content_key_id AS row_key_id, dk.title AS field1, NULL::text AS field2", from, links, plainExclude)
 }
 
 func memorySearchEncryptedBranches(scope domain.MemorySearchScope, links string, firstArg, lookupCount int, plainExclude string) string {
@@ -230,9 +249,31 @@ func memorySearchEncryptedBranches(scope domain.MemorySearchScope, links string,
 		branches = append(branches, memorySearchEncryptedMessagesSQL(firstArg, lookupCount))
 	}
 	if scope == "" || scope == domain.MemorySearchScopeDocuments {
-		branches = append(branches, memorySearchEncryptedDocumentsSQL(links, firstArg, lookupCount, plainExclude))
+		branches = append(branches,
+			memorySearchEncryptedDocumentsSQL(links, firstArg, lookupCount, plainExclude),
+			memorySearchEncryptedTitlesSQL(links, firstArg, lookupCount, plainExclude))
 	}
 	return strings.Join(branches, "\n\tUNION ALL")
+}
+
+func (r *MemorySearchRepo) decryptDocumentCandidate(c encryptedSearchCandidate) (body, searchText string, err error) {
+	table, column := "blocks", "content"
+	if c.subID == titleCandidateSubID {
+		table, column = "decks", "title"
+	}
+	rowKey := c.rowKeyID
+	content, err := decryptOptionalContent(r.secretKeys, domain.ThreadContentScope(table, column, c.contentThreadID), &rowKey, c.field1)
+	if err != nil {
+		return "", "", err
+	}
+	if c.subID == titleCandidateSubID {
+		return "", content, nil
+	}
+	caption, err := decryptOptionalContent(r.secretKeys, domain.ThreadContentScope("blocks", "caption", c.contentThreadID), &rowKey, c.field2)
+	if err != nil {
+		return "", "", err
+	}
+	return joinSearchBody(content, caption), strings.Join([]string{content, caption}, " "), nil
 }
 
 func (r *MemorySearchRepo) decryptAndVerifyCandidate(c encryptedSearchCandidate, terms []domain.MemorySearchTerm) (domain.MemoryMatch, bool, error) {
@@ -266,16 +307,10 @@ func (r *MemorySearchRepo) decryptAndVerifyCandidate(c encryptedSearchCandidate,
 		body = joinSearchBody(summary, content)
 		searchText = strings.Join([]string{content, summary}, " ")
 	case domain.MemoryResultKindDocument:
-		content, err := decryptOptionalContent(r.secretKeys, domain.ThreadContentScope("blocks", "content", c.contentThreadID), &rowKey, c.field1)
-		if err != nil {
+		var err error
+		if body, searchText, err = r.decryptDocumentCandidate(c); err != nil {
 			return domain.MemoryMatch{}, false, err
 		}
-		caption, err := decryptOptionalContent(r.secretKeys, domain.ThreadContentScope("blocks", "caption", c.contentThreadID), &rowKey, c.field2)
-		if err != nil {
-			return domain.MemoryMatch{}, false, err
-		}
-		body = joinSearchBody(content, caption)
-		searchText = strings.Join([]string{content, caption}, " ")
 	default:
 		return domain.MemoryMatch{}, false, nil
 	}

@@ -25,15 +25,15 @@ type ForYouSessionEndJSON struct {
 	ConnectorStep  domain.SessionEndStep      `json:"connector_step"`
 }
 
-func (h *Handler) forYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEndJSON, []ForYouSecretApprovalJSON, []ForYouKeyEntrustmentJSON) {
+func (h *Handler) forYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEndJSON, []ForYouSecretApprovalJSON, []ForYouSubscriptionRequestJSON) {
 	if h.deps.UI == nil {
-		return forYouSessionEndsJSON(nil), forYouSecretApprovalsJSON(nil), forYouKeyEntrustmentsJSON(nil)
+		return forYouSessionEndsJSON(nil), forYouSecretApprovalsJSON(nil), forYouSubscriptionRequestsJSON(nil)
 	}
 	sessionEnds, approvals, entrustments, err := h.deps.UI.ListForYouOwnerCards(ctx, userID)
 	if err != nil && h.deps.Logger != nil {
 		h.deps.Logger.WarnContext(ctx, "owner decision cards could not be read", "error", err)
 	}
-	return forYouSessionEndsJSON(sessionEnds), forYouSecretApprovalsJSON(approvals), forYouKeyEntrustmentsJSON(entrustments)
+	return forYouSessionEndsJSON(sessionEnds), forYouSecretApprovalsJSON(approvals), forYouSubscriptionRequestsJSON(entrustments)
 }
 
 func forYouSessionEndsJSON(cards []uiapp.ForYouSessionEnd) []ForYouSessionEndJSON {

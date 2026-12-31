@@ -117,6 +117,11 @@ func (s *Service) launchPickTargetInstallation(ctx context.Context, rc launchRef
 		}
 		keptOut := domain.UnknownFillings(domain.AccountsOn(usableInstallations, snap.ownerAccounts), quotas, s.clock.Now().UTC())
 		maps.Copy(keptOut, domain.ManualOnlyAccounts(snap.ownerAccounts))
+		for _, acc := range snap.ownerAccounts {
+			if domain.BillsAtZero(acc) {
+				keptOut[domain.SubscriptionKey(acc.ID, acc.Provider)] = true
+			}
+		}
 		maps.Copy(keptOut, domain.UnusableKeyAccounts(snap.ownerAccounts))
 		if project.NoProject {
 			maps.Copy(keptOut, domain.SupervisedProviders(snap.ownerAccounts))

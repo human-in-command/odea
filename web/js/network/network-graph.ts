@@ -12,7 +12,7 @@ export const graph: NetworkGraph = {
   aviz: new Map(),
   hviz: new Map(),
   tviz: new Map(),
-  byCode: new Map(),
+  find: () => undefined,
   byHum: new Map(),
   hoverNode: null, hoverLink: null,
   rotT: null,

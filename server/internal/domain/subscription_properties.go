@@ -3,12 +3,12 @@ package domain
 import "time"
 
 type SubscriptionProperties struct {
-	Remainder  RemainderProperty
-	ReturnTime ReturnTimeProperty
-	Price      PriceProperty
-	RunsOn     RunsOnProperty
-	Choice     ChoiceProperty
-	Retention  RetentionProperty
+	Remainder  RemainderProperty  `json:"remainder"`
+	ReturnTime ReturnTimeProperty `json:"return_time"`
+	Price      PriceProperty      `json:"price"`
+	RunsOn     RunsOnProperty     `json:"runs_on"`
+	Choice     ChoiceProperty     `json:"choice"`
+	Retention  RetentionProperty  `json:"retention"`
 }
 
 func PropertiesOf(acc ToolAccount, windows []QuotaWindow, now time.Time) SubscriptionProperties {

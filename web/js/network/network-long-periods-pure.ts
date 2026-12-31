@@ -1,3 +1,4 @@
+import { lineKey, memberKeys, refKey, sessionKeys } from '../sessions/session-relays-pure.ts';
 import type {
   UiOverviewSession as UiSession,
   UiOverviewThread as UiThread,
@@ -64,7 +65,7 @@ export function shrinkWindow<W extends LongWindow>(w: W | null | undefined, { ma
   if (!w || !longPeriod(w)) return w;
   const sessions = w.sessions || [];
   const threadList = w.threads || [];
-  const liveCodes = new Set(sessions.filter((s) => s.state !== 'ended' || isHibernatedSession(s)).map((s) => s.code));
+  const liveCodes = new Set(sessions.filter((s) => s.state !== 'ended' || isHibernatedSession(s)).flatMap(sessionKeys));
     const byRepo: Map<string, UiSession[]> = new Map();
   for (const s of sessions) {
     if (s.state !== 'ended' || isHibernatedSession(s)) continue;
@@ -82,7 +83,10 @@ export function shrinkWindow<W extends LongWindow>(w: W | null | undefined, { ma
     const code = `terminees:${k || 'aucun'}`;
     const name = `${tp('net.agg_ended', { n: list.length })}${brief ? ` · ${brief}` : ''}`;
         const handoff: string[] = [];
-    for (const s of list) { toward.set(s.code, code); handoff.push(s.code, ...(s.handoff_codes || [])); }
+    for (const s of list) {
+      for (const key of sessionKeys(s)) toward.set(key, code);
+      handoff.push(s.code, ...(s.handoff_codes || []));
+    }
     balls.push({
       session_id: null, code, chain: code, role: name, name: name,
       agent_handle: `terminees@${k || 'aucun'}`, agent_name: tp('ss.filter_ended'), agent_type: p.agent_type,
@@ -98,15 +102,15 @@ export function shrinkWindow<W extends LongWindow>(w: W | null | undefined, { ma
     const guard: Set<number> = new Set(threadList.slice().sort((a, b) => (b.messages || 0) - (a.messages || 0))
     .slice(0, Math.max(0, maxThreads)).map((t) => t.id));
   for (const t of threadList) {
-    if ((t.recent || 0) > 0 || (t.sessions || []).some((p) => liveCodes.has(p.code))) guard.add(t.id);
+    if ((t.recent || 0) > 0 || (t.sessions || []).some((p) => liveCodes.has(lineKey(p)))) guard.add(t.id);
   }
     const threads: Array<Omit<UiThread, 'sessions' | 'members'> & { sessions: ThreadPar[], members: string[] }> = [];
   for (const t of threadList) {
     if (!guard.has(t.id)) continue;
         const par: Map<string, ThreadPar> = new Map();
     for (const p of t.sessions || []) {
-      const c = toward.get(p.code);
-      if (!c) { par.set(p.code, p); continue; }
+      const c = toward.get(lineKey(p));
+      if (!c) { par.set(lineKey(p), p); continue; }
       let q = par.get(c);
       if (!q) { q = { code: c, messages: 0, recent: 0, series: null }; par.set(c, q); }
       q.messages += p.messages || 0;
@@ -119,13 +123,21 @@ export function shrinkWindow<W extends LongWindow>(w: W | null | undefined, { ma
         p.series.forEach((v, i) => { acc[i] = (acc[i] || 0) + (v || 0); });
       }
     }
-    const members = [...new Set((t.members || []).map((c) => toward.get(c) || c))].filter((c) => !par.has(c));
-    threads.push({ ...t, sessions: [...par.values()], members: members });
+    const seated: Map<string, { code: string, number: number }> = new Map();
+    for (const [rank, key] of memberKeys(t).entries()) {
+      const ball = toward.get(key);
+      const member = ball ? { code: ball, number: 0 } : { code: (t.members || [])[rank], number: t.member_session_ids?.[rank] || 0 };
+      const kept = refKey(member.number, member.code);
+      if (!par.has(kept)) seated.set(kept, member);
+    }
+    const members = [...seated.values()].map((m) => m.code);
+    const numbered = t.member_session_ids ? { member_session_ids: [...seated.values()].map((m) => m.number) } : {};
+    threads.push({ ...t, sessions: [...par.values()], members, ...numbered });
   }
     const linked: Set<string> = new Set();
   for (const t of threads) {
-    for (const p of t.sessions) linked.add(p.code);
-    for (const c of t.members) linked.add(c);
+    for (const p of t.sessions) linked.add(lineKey(p));
+    for (const key of memberKeys(t)) linked.add(key);
   }
   for (const b of balls) {
     b.threads = threads.flatMap((t) => {
@@ -133,7 +145,7 @@ export function shrinkWindow<W extends LongWindow>(w: W | null | undefined, { ma
       return p ? [{ thread_id: t.id, messages: p.messages }] : [];
     }).sort((x, y) => (y.messages - x.messages) || (x.thread_id - y.thread_id));
   }
-  const keptOnes = sessions.filter((s) => s.state !== 'ended' || (!toward.has(s.code) && linked.has(s.code)));
+  const keptOnes = sessions.filter((s) => s.state !== 'ended' || (!toward.has(lineKey(s)) && sessionKeys(s).some((key) => linked.has(key))));
   const aggregated = balls.filter((b) => linked.has(b.code));
   const humans = (w.humans || []).map((x) => ({ ...x,
     threads: (x.threads || []).filter((p) => guard.has(p.thread_id)) }));

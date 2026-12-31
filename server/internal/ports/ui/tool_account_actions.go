@@ -65,6 +65,7 @@ type ToolAccountPreferencesRepository interface {
 	GetToolAccountCandidate(ctx context.Context, accountID, ownerUserID int64) (domain.ToolAccount, error)
 	ListParallelToolAccounts(ctx context.Context, ownerUserID, excludeAccountID int64, normTool string) ([]domain.ToolAccount, error)
 	UpdateToolAccountPreferredTool(ctx context.Context, accountID, ownerUserID int64, preferredTool string) error
+	SetToolAccountKeyTerms(ctx context.Context, accountID, ownerUserID int64, terms domain.KeyTerms) error
 	SetToolAccountBillingTier(ctx context.Context, params SetToolAccountBillingTierParams) (SetToolAccountBillingTierResult, error)
 }
 

@@ -1,3 +1,5 @@
+import { relayBook } from '../sessions/session-relays-pure.ts';
+
 export const PLACE_WIDTHS = [1.4, 2, 2.5];
 const WIDENS = true;
 const WIDEST = 2.5;
@@ -7,13 +9,13 @@ export function placeWidth(threads: number) {
 }
 
 export function writtenCounts(
-  threads: { state?: string; sessions?: { code: string; messages: number }[] | null }[],
-  idOf: (code: string) => string | null,
+  threads: { state?: string; sessions?: { code: string; session_id?: number; messages: number }[] | null }[],
+  idOf: (code: string, number?: number) => string | null,
 ): Map<string, number> {
   const counts: Map<string, number> = new Map();
   for (const t of threads) {
     if (t.state === 'closed') continue;
-    const who = new Set((t.sessions || []).filter((p) => p.messages > 0).map((p) => idOf(p.code)));
+    const who = new Set((t.sessions || []).filter((p) => p.messages > 0).map((p) => idOf(p.code, p.session_id)));
     for (const id of who) if (id) counts.set(id, (counts.get(id) || 0) + 1);
   }
   return counts;
@@ -27,6 +29,9 @@ export interface Citizen {
   code?: string | null;
   handoffCodes?: string[] | null;
   launcher?: string | null;
+  number?: number | null;
+  formerNumbers?: number[] | null;
+  launcherNumber?: number | null;
   started?: number | null;
   chain?: string | null;
   lx?: number;
@@ -92,13 +97,10 @@ export function markThen(
 
 // Oldest chain first, launcher before launched; ignores missing or cyclic launchers.
 export function families(ordered: Citizen[]) {
-  const byCode: Map<string, Citizen> = new Map();
-  for (const n of ordered) {
-    for (const code of [n.code, ...(n.handoffCodes || [])]) if (code) byCode.set(code, n);
-  }
+  const book = relayBook(ordered, (n) => ({ number: n.number, code: n.code, formerNumbers: n.formerNumbers, formerCodes: n.handoffCodes }));
   const parent: Map<Citizen, Citizen> = new Map();
   for (const n of ordered) {
-    const lead = n.launcher ? byCode.get(n.launcher) : undefined;
+    const lead = n.launcher ? book.find(n.launcherNumber, n.launcher) : undefined;
     let up = lead;
     while (up && up !== n) up = parent.get(up);
     if (lead && !up) parent.set(n, lead);

@@ -82,7 +82,7 @@ func FeedbackReaches(recipients []FeedbackRecipient, agentID int64, sessionLine 
 }
 
 func FeedbackRecipientsOf(event string, eventData []byte) []FeedbackRecipient {
-	if event != string(EventKindDocument) || len(eventData) == 0 {
+	if (event != string(EventKindDocument) && event != string(EventKindQuestionExpired)) || len(eventData) == 0 {
 		return nil
 	}
 	var data struct {

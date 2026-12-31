@@ -609,7 +609,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		before := reasoningOf()
 		report := func(act map[string]any, state string) {
 			client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", int64(act["action_id"].(float64))), machHeaders,
-				map[string]any{"state": state}, http.StatusOK)
+				map[string]any{"status": state}, http.StatusOK)
 		}
 		refused := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/sessions/%d/effort", s1ID), s1Headers, map[string]any{
 			"reasoning": "refused-level",

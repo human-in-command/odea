@@ -90,7 +90,7 @@ func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int
 		SELECT m.thread_id, m.created_at, COALESCE(s.code, ''), m.author_agent,
 		       COALESCE(a.agent_type, ''), COALESCE(a.name, ''), COALESCE(mach.name, ''),
 		       COALESCE(a.user_id, mach.owner_user_id, 0),
-		       COALESCE(NULLIF(au.display_name, ''), au.login, '')
+		       COALESCE(NULLIF(au.display_name, ''), au.login, ''), COALESCE(s.id, 0)
 		FROM messages m
 		LEFT JOIN sessions s ON s.id = m.author_session
 		LEFT JOIN agents a ON a.id = m.author_agent
@@ -111,7 +111,7 @@ func (r *UIRepo) ListOverviewThreadMessages(ctx context.Context, threadIDs []int
 		if rows.Scan(
 			&row.ThreadID, &row.CreatedAt, &row.SessionCode, &row.AuthorAgentID,
 			&row.AgentType, &row.AgentName, &row.MachineName,
-			&row.OwnerUserID, &row.OwnerDisplayName,
+			&row.OwnerUserID, &row.OwnerDisplayName, &row.SessionID,
 		) == nil {
 			out = append(out, row)
 		}
@@ -131,7 +131,7 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 		       COALESCE(a.user_id, mc.owner_user_id, 0),
 		       COALESCE(a.agent_type, ''),
 		       m.created_at,
-		       m.summary, m.content, m.content_key_id
+		       m.summary, m.content, m.content_key_id, COALESCE(s.id, 0)
 		FROM unnest($1::bigint[]) AS t(tid)
 		JOIN LATERAL (
 		    SELECT id, author_session, author_agent, created_at, summary, content, content_key_id
@@ -162,7 +162,7 @@ func (r *UIRepo) ListOverviewThreadLast3(ctx context.Context, threadIDs []int64)
 		if err := rows.Scan(
 			&row.ThreadID, &row.MessageID, &row.AuthorCode, &row.AgentID,
 			&row.AuthorName, &row.AuthorOwner, &row.AgentType, &row.CreatedAt,
-			&summary, &content, &contentKeyID,
+			&summary, &content, &contentKeyID, &row.AuthorSessionID,
 		); err != nil {
 			return nil, fmt.Errorf("scan overview thread last3: %w", err)
 		}

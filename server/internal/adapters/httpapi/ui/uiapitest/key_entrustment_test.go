@@ -90,7 +90,7 @@ func (bench *entrustBench) ask(accountID int64) int64 {
 
 func (bench *entrustBench) approve(requestID int64) (actionID int64) {
 	bench.t.Helper()
-	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID), nil, bench.OpHeaders, http.StatusOK)
+	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/subscription-requests/%d/approve", requestID), nil, bench.OpHeaders, http.StatusOK)
 	bench.call(http.MethodGet, "/api/v3/connector/actions?wait=0", nil, bench.MachHeaders, http.StatusOK)
 	if err := bench.Pool.QueryRow(context.Background(), `SELECT action_id FROM credential_entrustments WHERE id = $1`, requestID).Scan(&actionID); err != nil {
 		bench.t.Fatal(err)
@@ -140,7 +140,7 @@ func TestEntrustedKeyIsStoredOnceAfterTheOwnerSaysYes(t *testing.T) {
 	bench := newEntrustBench(t)
 	work := bench.account("Work", plantedEntrustKey)
 	requestID := bench.ask(work)
-	answer := fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID)
+	answer := fmt.Sprintf("/api/v3/ui/subscription-requests/%d/approve", requestID)
 
 	bench.send(999999, plantedEntrustKey, bench.MachHeaders, http.StatusNotFound)
 	bench.call(http.MethodPost, answer, nil, bench.SessionHeaders(bench.code), 0)
@@ -195,7 +195,7 @@ func TestExpiredEntrustmentStoresNothing(t *testing.T) {
 
 	unanswered := bench.ask(work)
 	bench.Clk.Current = bench.Clk.Current.Add(25 * time.Hour)
-	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", unanswered), nil, bench.OpHeaders, http.StatusGone)
+	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/subscription-requests/%d/approve", unanswered), nil, bench.OpHeaders, http.StatusGone)
 
 	bench.exec(`UPDATE credential_entrustments SET state = 'expired', closed_at = now() WHERE id = $1`, unanswered)
 	bench.exec(`UPDATE machine_tokens SET last_used_at = $1 WHERE machine_id = $2`, bench.Clk.Now(), bench.MachineID)
@@ -210,7 +210,7 @@ func TestExpiredEntrustmentStoresNothing(t *testing.T) {
 func TestChangedToolListIsShownAgainThenAccepted(t *testing.T) {
 	bench := newEntrustBench(t)
 	requestID := bench.ask(bench.account("Work", plantedEntrustKey))
-	answer := fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID)
+	answer := fmt.Sprintf("/api/v3/ui/subscription-requests/%d/approve", requestID)
 	bench.exec(`INSERT INTO installations (machine_id, tool, capabilities) VALUES ($1, 'opencode',
 		'{"accepted_access":[{"provider":"anthropic","access_mode":"api_key","delivery":"tool_managed"}]}')`, bench.MachineID)
 
@@ -225,9 +225,9 @@ func TestChangedToolListIsShownAgainThenAccepted(t *testing.T) {
 func TestMachineDoesNotReceiveTheActionOfAnExpiredApproval(t *testing.T) {
 	bench := newEntrustBench(t)
 	requestID := bench.ask(bench.account("Work", plantedEntrustKey))
-	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID), nil, bench.OpHeaders, http.StatusOK)
+	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/subscription-requests/%d/approve", requestID), nil, bench.OpHeaders, http.StatusOK)
 	bench.Clk.Current = bench.Clk.Current.Add(6 * time.Minute)
-	if closed, err := bench.Orch.ToolAccounts().ExpireKeyEntrustments(context.Background(), bench.Clk.Now()); err != nil || closed != 1 {
+	if closed, err := bench.Orch.ToolAccounts().ExpireSubscriptionRequests(context.Background(), bench.Clk.Now()); err != nil || closed != 1 {
 		t.Fatalf("expired = %d, %v", closed, err)
 	}
 	raw := bench.call(http.MethodGet, "/api/v3/connector/actions?wait=0", nil, bench.MachHeaders, http.StatusOK)
@@ -260,7 +260,7 @@ func TestSettledEntrustmentIsReadInHistoryWithItsReason(t *testing.T) {
 		if err := json.Unmarshal(raw, &history); err != nil {
 			t.Fatal(err)
 		}
-		return slices.DeleteFunc(history.Entries, func(entry map[string]any) bool { return entry["kind"] != "key_entrustment" })
+		return slices.DeleteFunc(history.Entries, func(entry map[string]any) bool { return entry["kind"] != "subscription_request" })
 	}
 
 	requestID := bench.ask(work)

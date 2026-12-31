@@ -104,6 +104,11 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 		}
 		applyLaunchConsentSummary(&row, resultJSON)
 	}
+	if row.Kind == apiv3.ForYouHistoryKindSubscriptionRequest {
+		if err := applySubscriptionRequestFacts(&row, resultJSON); err != nil {
+			return uiports.UIForYouHistoryEntryRow{}, nil, err
+		}
+	}
 	row.ActorAgentType = actorType
 	row.ColorHex = derefText(colorHex)
 	if row.Kind == apiv3.ForYouHistoryKindDeck {
@@ -120,6 +125,19 @@ func (r *UIRepo) scanForYouHistoryEntryRow(rows rowScanner, userID int64) (uipor
 		}, nil
 	}
 	return row, nil, nil
+}
+
+func applySubscriptionRequestFacts(row *uiports.UIForYouHistoryEntryRow, resultJSON []byte) error {
+	var facts struct {
+		Setting     apiv3.SubscriptionSetting `json:"setting"`
+		ValueBefore string                    `json:"value_before"`
+		Value       string                    `json:"value"`
+	}
+	if err := json.Unmarshal(resultJSON, &facts); err != nil {
+		return fmt.Errorf("decode subscription request %d facts: %w", row.ID, err)
+	}
+	row.Setting, row.ValueBefore, row.Value = facts.Setting, facts.ValueBefore, facts.Value
+	return nil
 }
 
 func applyLaunchConsentSummary(row *uiports.UIForYouHistoryEntryRow, resultJSON []byte) {
@@ -313,8 +331,8 @@ func mapHistoryEntryOutcome(kind apiv3.ForYouHistoryKind, raw string) apiv3.ForY
 		return domain.GatewayProposalHistoryOutcome(raw)
 	case apiv3.ForYouHistoryKindProjectAlert:
 		return domain.ProjectAlertHistoryOutcome(raw)
-	case apiv3.ForYouHistoryKindKeyEntrustment:
-		return domain.KeyEntrustmentHistoryOutcome(raw)
+	case apiv3.ForYouHistoryKindSubscriptionRequest:
+		return domain.SubscriptionRequestHistoryOutcome(raw)
 	case apiv3.ForYouHistoryKindSecretApproval:
 		return domain.SecretApprovalHistoryOutcome(raw)
 	case apiv3.ForYouHistoryKindSessionEnd:

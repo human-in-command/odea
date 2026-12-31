@@ -172,13 +172,17 @@ func filterOverviewThreadCrossRefs(t *overviewThread, hiddenCodes map[string]boo
 	}
 	if len(t.Members) > 0 {
 		kept := make([]string, 0, len(t.Members))
-		for _, code := range t.Members {
+		ids := make([]int64, 0, len(t.MemberSessionIDs))
+		for i, code := range t.Members {
 			if !hiddenCodes[code] {
 				kept = append(kept, code)
+				if i < len(t.MemberSessionIDs) {
+					ids = append(ids, t.MemberSessionIDs[i])
+				}
 			}
 		}
 		if len(kept) != len(t.Members) {
-			t.Members = kept
+			t.Members, t.MemberSessionIDs = kept, ids
 		}
 	}
 }

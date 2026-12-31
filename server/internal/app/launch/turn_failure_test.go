@@ -108,6 +108,25 @@ func (r *turnFailureRepo) UpdateHandoffNoteAndLaunch(_ context.Context, id int64
 	return domain.Handoff{}, domain.ErrNotFound
 }
 
+func (r *turnFailureRepo) GetHandoffByActionID(_ context.Context, actionID int64) (domain.Handoff, error) {
+	for _, relay := range r.relays {
+		if relay.ActionID != nil && *relay.ActionID == actionID {
+			return relay, nil
+		}
+	}
+	return domain.Handoff{}, domain.ErrNotFound
+}
+
+func (r *turnFailureRepo) RepointHandoffLaunch(_ context.Context, id, actionID int64, _ time.Time) error {
+	for i := range r.relays {
+		if r.relays[i].ID == id {
+			r.relays[i].ActionID = &actionID
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
 func turnFailureStores(repo *turnFailureRepo) Stores {
 	stores := spawnCatalogStores(repo.spawnCatalogTestOrchRepo)
 	stores.DeliveryState = repo

@@ -14,10 +14,10 @@ type rotationBody struct {
 }
 
 type hiddenNewerModelBody struct {
-	Tool     string `json:"tool"`
-	Provider string `json:"provider"`
-	Rank     int    `json:"rank"`
-	Model    string `json:"model"`
+	Tool     string `json:"tool" api:"required"`
+	Provider string `json:"provider" api:"required"`
+	Rank     int    `json:"rank" api:"required,enum=10|20|30|40"`
+	Model    string `json:"model" api:"required"`
 }
 
 type levelChoicesBody struct {

@@ -271,3 +271,10 @@
 @media (max-width: 640px) {
   #view-abonnements .sp-dr-cache-rows { grid-template-columns: minmax(0, 1fr); }
 }
+#view-abonnements .sp-dr-terms { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px 10px; }
+#view-abonnements .sp-dr-terms > :not(.sp-terms) { grid-column: 1 / -1; }
+#view-abonnements .sp-dr-terms .sp-terms { display: contents; }
+#view-abonnements .sp-dr-terms .sp-seg { justify-self: start; }
+@media (max-width: 640px) {
+  #view-abonnements .sp-dr-terms { grid-template-columns: minmax(0, 1fr); }
+}

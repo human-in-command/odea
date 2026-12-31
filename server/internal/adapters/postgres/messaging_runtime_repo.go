@@ -56,7 +56,7 @@ func (r *MessagingRepo) CountThreadParticipants(ctx context.Context, threadID in
 func (r *MessagingRepo) WithdrawRequest(ctx context.Context, messageID, withdrawnByAgentID int64, reason string, now time.Time) (domain.Message, error) {
 	if err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := QuerierFromContext(txCtx, r.pool)
-		withdrawn, err := r.crypto.markMessageWithdrawn(txCtx, q, messageID, withdrawnByAgentID, reason, now)
+		withdrawn, err := r.crypto.markMessageWithdrawn(txCtx, q, messageID, &withdrawnByAgentID, reason, now)
 		if err != nil {
 			return err
 		}
@@ -236,7 +236,7 @@ func settleEachQuestionNobodyOwes(ctx context.Context, querier Querier, messageI
 	if len(state.Answers) > 0 {
 		return false, settleUnblockedEachQuestion(ctx, querier, messageID, state.Answers[len(state.Answers)-1], now, enc)
 	}
-	if _, err := enc.markMessageWithdrawn(ctx, querier, messageID, byAgentID, reason, now); err != nil {
+	if _, err := enc.markMessageWithdrawn(ctx, querier, messageID, &byAgentID, reason, now); err != nil {
 		return false, err
 	}
 	if _, err := querier.Exec(ctx, `DELETE FROM question_reminders WHERE message_id = $1`, messageID); err != nil {

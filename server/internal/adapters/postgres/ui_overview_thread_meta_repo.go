@@ -26,7 +26,7 @@ SELECT
 		) t
 	), '[]'::json),
 	COALESCE((
-		SELECT json_agg(json_build_object('thread_id', tp.thread_id, 'session_code', s.code)
+		SELECT json_agg(json_build_object('thread_id', tp.thread_id, 'session_code', s.code, 'session_id', s.id)
 		                ORDER BY tp.thread_id ASC, s.id ASC)
 		FROM thread_participants tp
 		JOIN sessions s ON s.id = tp.session_id
@@ -103,6 +103,7 @@ func (r *UIRepo) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) 
 	var participants []struct {
 		ThreadID    int64  `json:"thread_id"`
 		SessionCode string `json:"session_code"`
+		SessionID   int64  `json:"session_id"`
 	}
 	var members []struct {
 		ThreadID    int64  `json:"thread_id"`
@@ -124,7 +125,7 @@ func (r *UIRepo) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) 
 		meta.Totals[t.ThreadID] = t.Count
 	}
 	for _, p := range participants {
-		meta.Participants = append(meta.Participants, uiports.UIOverviewThreadParticipantRow{ThreadID: p.ThreadID, SessionCode: p.SessionCode})
+		meta.Participants = append(meta.Participants, uiports.UIOverviewThreadParticipantRow{ThreadID: p.ThreadID, SessionCode: p.SessionCode, SessionID: p.SessionID})
 	}
 	for _, m := range members {
 		meta.HumanMembers = append(meta.HumanMembers, uiports.UIOverviewHumanMemberRow{

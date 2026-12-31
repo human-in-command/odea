@@ -226,6 +226,8 @@ type levelsPanelAccountJSON struct {
 	RetryAt      *string    `json:"retry_at"`
 	RetryAttempt int        `json:"retry_attempt"`
 	RetryReason  *string    `json:"retry_reason"`
+
+	Properties domain.SubscriptionProperties `json:"properties"`
 }
 
 type levelsPanelLaunchJSON struct {
@@ -359,6 +361,7 @@ func levelsPanelAccountsJSON(view toolaccountsapp.LevelsPanelView) []levelsPanel
 			Label:        a.Label,
 			Order:        order,
 			State:        domain.ToolAccountMode(a.State),
+			Properties:   a.Properties,
 			BillingTier:  a.BillingTier,
 			Filling:      a.Filling,
 			Pace:         a.Pace,

@@ -201,7 +201,8 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 	rows, err := q.Query(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
 		       COALESCE(preferred_tool, ''), COALESCE(prompt_cache_ttl, ''), key, capabilities, created_at,
-		       COALESCE(access_mode, ''), COALESCE(credential_custody, ''), COALESCE(credential_state, '')
+		       COALESCE(access_mode, ''), COALESCE(credential_custody, ''), COALESCE(credential_state, ''),
+		       COALESCE(unused_credit, ''), COALESCE(at_zero, '')
 		FROM tool_accounts
 		WHERE ended_at IS NULL AND owner_user_id = $1
 		ORDER BY id ASC
@@ -219,6 +220,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 			&row.BillingTierOverride, &row.BillingTierOverrideAt, &row.PreferredTool, &row.PromptCacheTTL,
 			&row.Key, &row.Capabilities, &row.CreatedAt,
 			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
+			&row.UnusedCredit, &row.AtZero,
 		); err != nil {
 			return nil, fmt.Errorf("scan overview tool account: %w", err)
 		}

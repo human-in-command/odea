@@ -3,8 +3,8 @@ import { alertText } from '../admin/logins-pure.ts';
 import { formatProjectAlertSummary } from '../projects/repositories-pure.ts';
 import { launchConsentView } from '../machines/launch-consent-pure.ts';
 import { enrollmentText, factorLine, factorReminderKey, requestAuthor } from './for-you-pure.ts';
-import { keyEntrustmentAwaitsAnswer, keyEntrustmentLines } from './for-you-key-entrustment-pure.ts';
-import type { KeyEntrustmentCard } from './for-you-key-entrustment-pure.ts';
+import { asksKey, keyRequestLines, modeConsequenceKeys, requestAwaitsAnswer, settingValueKey } from './for-you-subscription-request-pure.ts';
+import type { SubscriptionRequestCard } from './for-you-subscription-request-pure.ts';
 import { secretRecipientText } from './for-you-secret-approval-pure.ts';
 import type { SecretApproval } from './for-you-secret-approval-pure.ts';
 import { sessionEndCanAnswer, sessionEndStatusKey } from './for-you-session-end-pure.ts';
@@ -92,25 +92,42 @@ function odeaRequestView(kind: string, id: number, item: any, fields: Partial<Sy
   return makeView(kind, id, item, { urgent: true, yields: true, asks: true, who: 'Odea', ...fields });
 }
 
-function keyEntrustmentView(card: KeyEntrustmentCard, names: Names): SystemView {
-  const path = `/api/v3/ui/key-entrustments/${card.id}`;
-  const lines = keyEntrustmentLines({ ...card, stops_tools: (card.stops_tools || []).map(names.tool || ((t) => t)) });
-  return odeaRequestView('key', card.id, card, {
+function subscriptionRequestLines(card: SubscriptionRequestCard, names: Names): string[] {
+  const tool = names.tool || ((id: string) => id);
+  if (asksKey(card)) {
+    return keyRequestLines({ ...card, stops_tools: (card.stops_tools || []).map(tool) }).map((line) => tp(line.key, line.values));
+  }
+  const named = (value: string): string => {
+    const key = settingValueKey(card.setting, value);
+    if (key) return tp(key);
+    return card.setting === 'preferred_tool' ? tool(value) : value;
+  };
+  return [tp(`sr.change_${card.setting}`, { before: named(card.value_before), value: named(card.value) }),
+    ...modeConsequenceKeys(card).map((key) => tp(key))];
+}
+
+function subscriptionRequestView(card: SubscriptionRequestCard, names: Names): SystemView {
+  const path = `/api/v3/ui/subscription-requests/${card.id}`;
+  const key = asksKey(card);
+  const provider = (names.provider || ((id: string) => id))(card.provider);
+  return odeaRequestView('subscription', card.id, card, {
     at: card.requested_at, threadId: card.thread_id, screen: SCREENS.subscriptions(),
     until: tp('ke.until', { when: formatShortDayTime(new Date(card.expires_at)) }),
-    title: tp('ke.title', { label: card.label, provider: (names.provider || ((id) => id))(card.provider) }),
+    title: tp(key ? 'ke.title' : 'sr.title', { label: card.label, provider }),
     lines: [card.requester ? tp('ke.from', { who: names.agent(card.requester) }) : '',
-      ...lines.map((line) => tp(line.key, line.values)),
-      tp('ke.unanswered')].filter(Boolean),
+      ...subscriptionRequestLines(card, names),
+      card.why ? tp('sr.why', { why: card.why }) : '',
+      key ? tp('ke.unanswered') : ''].filter(Boolean),
     choices: [
-      { id: 'approve', label: tp('ke.accept'), path: `${path}/approve`, body: {}, toast: tp('ke.on_its_way', { machine: card.machine }) },
+      { id: 'approve', label: tp(key ? 'ke.accept' : 'sr.accept'), path: `${path}/approve`, body: {},
+        toast: key ? tp('ke.on_its_way', { machine: card.machine }) : undefined },
       { id: 'refuse', label: tp('ke.refuse'), path: `${path}/refuse`, body: {} },
     ],
   });
 }
 
-export const keyEntrustmentViews = (cards: KeyEntrustmentCard[], names: Names) =>
-  cards.filter(keyEntrustmentAwaitsAnswer).map((card) => keyEntrustmentView(card, names));
+export const subscriptionRequestViews = (cards: SubscriptionRequestCard[], names: Names) =>
+  cards.filter(requestAwaitsAnswer).map((card) => subscriptionRequestView(card, names));
 
 function secretApprovalView(card: SecretApproval, names: Names): SystemView {
   const path = `/api/v3/ui/secret-approvals/${card.id}`;

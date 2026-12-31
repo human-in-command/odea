@@ -12,28 +12,28 @@ import (
 )
 
 func TestSettledSecretsAndSessionEndsAreReadInHistoryPG17(t *testing.T) {
-	h := testserver.SetupW3Harness(t)
+	harness := testserver.SetupW3Harness(t)
 	ctx := context.Background()
 
 	exec := func(q string, args ...any) {
 		t.Helper()
-		if _, err := h.Pool.Exec(ctx, q, args...); err != nil {
+		if _, err := harness.Pool.Exec(ctx, q, args...); err != nil {
 			t.Fatalf("exec %q: %v", q, err)
 		}
 	}
 	insert := func(q string, args ...any) int64 {
 		t.Helper()
 		var id int64
-		if err := h.Pool.QueryRow(ctx, q, args...).Scan(&id); err != nil {
+		if err := harness.Pool.QueryRow(ctx, q, args...).Scan(&id); err != nil {
 			t.Fatalf("insert %q: %v", q, err)
 		}
 		return id
 	}
 
-	askerSID, askerCode, askerAgent := h.DeclareSession(t, "asker")
-	takerSID, _, _ := h.DeclareSession(t, "taker")
-	targetSID, targetCode, _ := h.DeclareSession(t, "target")
-	thread := h.OpenThread(t, "Release", 0, "asker@workstation#"+askerCode)
+	askerSID, askerCode, askerAgent := harness.DeclareSession(t, "asker")
+	takerSID, _, _ := harness.DeclareSession(t, "taker")
+	targetSID, targetCode, _ := harness.DeclareSession(t, "target")
+	thread := harness.OpenThread(t, "Release", 0, "asker@workstation#"+askerCode)
 
 	secret := func() int64 {
 		t.Helper()
@@ -42,17 +42,17 @@ func TestSettledSecretsAndSessionEndsAreReadInHistoryPG17(t *testing.T) {
 	}
 	given := secret()
 	exec(`INSERT INTO secret_share_approvals (secret_id, owner_user_id, sender_session_id, recipient_session_id, state, closed_at, answered_by)
-		VALUES ($1, $2, $3, $4, 'approved', now(), $2)`, given, h.OwnerUserID, askerSID, takerSID)
+		VALUES ($1, $2, $3, $4, 'approved', now(), $2)`, given, harness.OwnerUserID, askerSID, takerSID)
 	refused := secret()
 	exec(`INSERT INTO secret_share_approvals (secret_id, owner_user_id, sender_session_id, recipient_session_id, state, closed_at, answered_by)
-		VALUES ($1, $2, $3, $4, 'refused', now(), $2)`, refused, h.OwnerUserID, askerSID, takerSID)
+		VALUES ($1, $2, $3, $4, 'refused', now(), $2)`, refused, harness.OwnerUserID, askerSID, takerSID)
 	pending := secret()
 	exec(`INSERT INTO secret_share_approvals (secret_id, owner_user_id, sender_session_id, recipient_session_id, state)
-		VALUES ($1, $2, $3, $4, 'pending')`, pending, h.OwnerUserID, askerSID, takerSID)
+		VALUES ($1, $2, $3, $4, 'pending')`, pending, harness.OwnerUserID, askerSID, takerSID)
 	ended := insert(`INSERT INTO session_termination_requests (owner_user_id, target_session_id, requester_session_id, reason, state, closed_at, answered_by)
-		VALUES ($1, $2, $3, 'The work is done.', 'approved', now(), $1) RETURNING id`, h.OwnerUserID, targetSID, askerSID)
+		VALUES ($1, $2, $3, 'The work is done.', 'approved', now(), $1) RETURNING id`, harness.OwnerUserID, targetSID, askerSID)
 
-	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/for-you/history", nil, h.OpHeaders)
+	resp, raw := testhttp.RtJSON(t, harness.Srv, http.MethodGet, "/api/v3/ui/for-you/history", nil, harness.OpHeaders)
 	_ = resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("history status=%d body=%s", resp.StatusCode, raw)

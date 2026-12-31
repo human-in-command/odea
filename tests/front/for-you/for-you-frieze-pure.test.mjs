@@ -124,7 +124,7 @@ test('a project keeps its color, and none is gold', () => {
 });
 
 test('on arrival, a reminded card opens before older questions, after a permission', () => {
-  const rows = [{ ...row('q9', 'waiting'), back: true }, row('q4', 'waiting')];
+  const rows = [row('q4', 'waiting'), { ...row('q9', 'waiting'), back: true }];
   assert.equal(openingKey(rows), 'q9');
   assert.equal(openingKey([{ key: 'sys-permission-4', kind: 'permission', rid: null }, ...rows]), 'sys-permission-4');
 });
@@ -412,7 +412,7 @@ test('friezeRows puts server-reminded rows in the set-aside group, as kind remin
 });
 
 test('a settled key request reads in history with what became of it', () => {
-  const entry = (sub_state, more = {}) => ({ kind: 'key_entrustment', id: 3, sub_state, outcome: 'approved', title: 'Alice API',
+  const entry = (sub_state, more = {}) => ({ kind: 'subscription_request', id: 3, sub_state, outcome: 'approved', title: 'Alice API',
     summary: '', detail: 'anthropic', machine_name: 'box', created_at: '2026-01-01T00:00:00Z', decided_at: '2026-01-01T00:00:00Z', ...more });
   const translate = (key, values) => (values?.machine ? `${key}:${values.machine}` : key);
   const failed = entryPastRow(entry('failed', { outcome: 'failed', summary: 'insecure_address' }), translate);
@@ -421,4 +421,8 @@ test('a settled key request reads in history with what became of it', () => {
   assert.equal(entryPastRow(entry('approved'), translate).excerpt, 'ke.on_its_way:box');
   assert.equal(entryPastRow(entry('done'), translate).excerpt, 'ke.delivered:box');
   assert.equal(entryPastRow(entry('refused', { outcome: 'denied' }), translate).excerpt, '');
+  const setting = { setting: 'prompt_cache_ttl', value_before: 'default', value: '1h', machine_name: '' };
+  assert.equal(entryPastRow(entry('done', setting), translate).excerpt, 'sr.change_prompt_cache_ttl');
+  assert.equal(entryPastRow(entry('done', setting), translate).title, 'frise.hist_setting_title');
+  assert.equal(entryPastRow(entry('failed', setting), translate).excerpt, 'sr.change_prompt_cache_ttl. sr.outdated');
 });

@@ -1,6 +1,6 @@
 
 import { $, h } from '../core/core.ts';
-import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts } from './network-pure.ts';
+import { drawnHumanThreadCount, drawnSessionThreadCount, drawnThreadCounts, countedThreads } from './network-pure.ts';
 import { graph } from './network-graph.ts';
 import { replayCut } from './network-timeline.ts';
 import { tn } from '../i18n/i18n-pure.ts';
@@ -105,7 +105,7 @@ export function sessionDrawnThreads(s: UiOverviewSession): number {
   if (!threads || !s?.code) return drawnSessionThreadCount(s, threads, isReplay);
   // Overview poll produces a fresh threads array each time.
   if (linked.threads !== threads || linked.isReplay !== isReplay) linked = { threads, isReplay, counts: drawnThreadCounts(threads, isReplay) };
-  return linked.counts.get(s.code) || 0;
+  return countedThreads(linked.counts, s);
 }
 
 export function humanDrawnThreads(x: { handle?: string; threads?: Array<{ thread_id?: number; member?: boolean }> | null }): number {

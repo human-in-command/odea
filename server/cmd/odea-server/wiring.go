@@ -294,6 +294,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
+	toolAccountsSvc.SetSubscriptionSettings(uiSvc)
 	uiSvc.SetContentKeyState(keyState)
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)
@@ -375,12 +376,13 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		ThreadZDR:          repos.worker,
 		AutoAnswers:        repos.worker,
 		RequestFollowups:   repos.worker,
+		QuestionExpiries:   repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
 	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.launches, svcs.toolAccounts)
 	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
 	workerSvc.SetAutoHandoffQueueDrainer(svcs.handoffs)
-	workerSvc.SetKeyEntrustmentExpirer(svcs.toolAccounts)
+	workerSvc.SetSubscriptionRequestExpirer(svcs.toolAccounts)
 	keyState := domain.ContentKeyStateOf(cfg.SecretKeyHex)
 	target := domain.ResolveContentReencryptTarget(st.contentEncryption, cfg.ContentEncryptionExplicit)
 	if target != domain.ContentReencryptTargetSecrets || (keyState == domain.ContentKeyLasting && len(st.secretKeys.Keys) > 1) {

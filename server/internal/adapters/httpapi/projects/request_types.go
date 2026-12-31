@@ -10,15 +10,15 @@ type driftDetails = map[string]json.RawMessage
 var _ driftDetails
 
 type repositoryCreateBody struct {
-	_           struct{} `api:"name=RepositoryCreateIn"`
+	_           struct{} `api:"name=RepositoryCreateIn" apiui:"name=UiRepositoryCreateIn"`
 	DisplayName string   `json:"display_name" api:"required,max=200,min=1"`
 	Remote      string   `json:"remote" api:"max=512,default="`
 	Path        string   `json:"path" api:"max=1024,default="`
 	Role        string   `json:"role" api:"max=1000,default="`
 	Machine     string   `json:"machine" api:"max=100,default="`
 	Status      string   `json:"status" api:"max=20,default=active"`
-	Spaces      []string `json:"spaces" api:"hidden"`
-	AllSpaces   bool     `json:"all_spaces" api:"hidden"`
+	Spaces      []string `json:"spaces" api:"hidden" apiui:"null"`
+	AllSpaces   bool     `json:"all_spaces" api:"hidden" apiui:"default=false"`
 }
 
 type declareSameBody struct {

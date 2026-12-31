@@ -16,7 +16,8 @@ import { spaceBadgeView } from '../core/context-filter-pure.ts';
 import { PT_STORE, ptState, ptDone, ptRemaining, ptParts, ptTopPart, updateForYouBadge, ageQuestion, shortAge, forYouTitle, heroSentence, dropRetiredLater } from './for-you-shared.ts';
 import { awaitingClickCount } from '../machines/launch-consent-pure.ts';
 import { ptPost } from './for-you-post.ts';
-import { alertsPills, notifyQuestions } from './for-you-alerts.ts';
+import { alertsPills, notifyQuestions, closeSettledAlerts, forgetAlerts } from './for-you-alerts.ts';
+import { stopCountdowns } from './for-you-cadence.ts';
 import { autoAnswersBar } from './auto-answers.ts';
 import { newcomerGuide } from '../threads/newcomer-guide.ts';
 import { PROGRESS_CHECK, ptQuestion } from './for-you-questions.ts';
@@ -200,6 +201,7 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
   ptState.readAt = new Date();
   ptState.stale = false;
   updateForYouBadge(ptData.badge);
+  closeSettledAlerts(questions);
   if (newEntries.length) notifyQuestions(newEntries);
   ptCollect(questions);
   window.dispatchEvent(new CustomEvent('odea:pourtoi'));
@@ -233,6 +235,8 @@ export async function refreshForYou(navigation?: Navigation, options?: unknown, 
 // A read still in flight is dropped too.
 export function forgetForYou() {
   ptState.seq++;
+  forgetAlerts();
+  stopCountdowns();
   ptState.gone.clear();
   refreshCoalescer.reset();
   ptData = null;
@@ -399,6 +403,7 @@ function renderForYou(navigation: boolean, shares?: {top: string, threads: strin
     const byChild = (cls: string) => (
       [...existingMain.children].find((c) => c.classList.contains(cls)) as HTMLElement | undefined) || null;
     ptState.sigRendered = shares || ptParts();
+    const existingRibbon = byChild('pt-fr-ribbon');
     const existingHeadBar = byChild('pt-fr-head-bar');
     const existingStage = byChild('p2-carousel-stage');
     const existingHistory = byChild('p2-history-panel');
@@ -406,7 +411,7 @@ function renderForYou(navigation: boolean, shares?: {top: string, threads: strin
     const { nq, beforeZone, afterZone } = buildMainSections(data, existingMain);
     existingLayout.classList.toggle('with-q', !!nq);
     existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
-    place(existingMain, [...beforeZone, existingHeadBar, existingStage, existingHistory, ...afterZone]);
+    place(existingMain, [...beforeZone, existingRibbon, existingHeadBar, existingStage, existingHistory, ...afterZone]);
     redrawOpen(existingZone);
     refreshFrieze();
   } else {

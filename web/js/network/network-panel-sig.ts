@@ -1,3 +1,4 @@
+import { sessionBook } from '../sessions/session-relays-pure.ts';
 import { currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { ago, doSessionName, sessionState, textPresence } from '../core/core.ts';
 import { blockedText } from '../core/core-pure.ts';
@@ -124,7 +125,7 @@ export function sessionSheetSig(s: OverviewSession, ctx: PanelsCtx): string {
 }
 
 export function threadSheetSig(t: OverviewThread, w: OverviewWindow, ctx: PanelsCtx): string {
-  const byCode = new Map((w.sessions || []).map((s) => [s.code, s]));
+  const book = sessionBook(w.sessions || []);
   return threadsPanelSig('thread', [
     currentAppLanguage(),
     ctx.periodLabel(),
@@ -139,7 +140,7 @@ export function threadSheetSig(t: OverviewThread, w: OverviewWindow, ctx: Panels
     t.recent ? ctx.recentsText(t.recent) : null,
     (t.humans || []).map((x) => [x.handle, x.name, x.messages, x.recent]),
     (t.sessions || []).map((x) => {
-      const s = byCode.get(x.code);
+      const s = book.find(x.session_id, x.code);
       return [x.code, x.messages, x.recent, s ? doSessionName(s) : null, s ? sessionState(s) : null, s ? agentColor(s) : null];
     }),
     (t.external || []).map((x) => [who(x), x.messages]),
@@ -148,8 +149,8 @@ export function threadSheetSig(t: OverviewThread, w: OverviewWindow, ctx: Panels
 }
 
 export function threadsListRenderSig(threadList: OverviewThread[], w: OverviewWindow, ctx: PanelsCtx): string {
-  const byCode = new Map((w.sessions || []).map((x) => [x.code, x]));
-  const sessName = (x: { code: string }) => { const s2 = byCode.get(x.code); return s2 ? doSessionName(s2) : x.code; };
+  const book = sessionBook(w.sessions || []);
+  const sessName = (x: { code: string; session_id?: number }) => { const s2 = book.find(x.session_id, x.code); return s2 ? doSessionName(s2) : x.code; };
   return threadsPanelSig('list', [
     currentAppLanguage(),
     ctx.periodLabel(),

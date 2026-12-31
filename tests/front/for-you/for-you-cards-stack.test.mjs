@@ -68,16 +68,6 @@ const DEPART = Date.parse('2026-10-20T10:00:00Z');
 const q = (id, ageMin) => ({ request_id: id,
   created_at: new Date(DEPART - ageMin * 60000).toISOString() });
 
-cas('oldest first, every question is in the pile (no "later" list)', () => {
-  const o = P.stackOrder([q(1, 5), q(2, 60), q(3, 30), q(4, 90)]);
-  assert.deepEqual(o.map((x) => x.request_id), [4, 2, 3, 1]);
-});
-
-cas('on equal age, smallest id first; missing timestamp goes first', () => {
-  const o = P.stackOrder([q(7, 10), q(5, 10), { request_id: 9 }]);
-  assert.deepEqual(o.map((x) => x.request_id), [9, 5, 7]);
-});
-
 cas('a still press is a tap', () => {
   assert.equal(P.classifyGesture(3, -4, 5), 'clic');
 });
@@ -107,18 +97,6 @@ cas('initials', () => {
   assert.equal(P.initials('mabor'), 'MA');
   assert.equal(P.initials('Écrivain'), 'ÉC');
   assert.equal(P.initials(''), '?');
-});
-
-cas('a card back from a reminder goes to the front', () => {
-  const q = (id, remindBack) => ({ request_id: id, created_at: `2026-01-0${id}T00:00:00Z`, remind_back: remindBack });
-  const o = P.stackOrder([q(1), q(2), q(3, true)]);
-  assert.deepEqual(o.map((x) => x.request_id), [3, 1, 2]);
-});
-
-cas('beside the frieze the newest comes first, what is back from a reminder still ahead', () => {
-  const at = (id, day, back = false) => ({ request_id: id, created_at: `2026-01-0${day}T00:00:00Z`, remind_back: back });
-  const o = P.stackOrder([at(1, 1), at(2, 3), at(3, 2, true)], true);
-  assert.deepEqual(o.map((q) => q.request_id), [3, 2, 1]);
 });
 
 cas('isQuestionParagraph detects concise trailing question paragraphs', () => {

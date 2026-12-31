@@ -94,10 +94,10 @@ func reencryptDecksBatch(
 	limit int,
 	actionableOnly bool,
 ) (contentports.ContentBatchResult, error) {
-	filterSQL, extraArgs := actionableContentFilterSQL("", "", target, ring, actionableOnly, 3)
+	filterSQL, extraArgs := deckContentFilterSQL(target, ring, actionableOnly)
 	args := append([]any{cursor.ID, limit}, extraArgs...)
 	rows, err := querier.Query(ctx, `
-		SELECT id, thread_id, title, question, choice, choice_legacy, content_key_id
+		SELECT id, thread_id, title, question, choice, choice_legacy, content_key_id, search_marks IS NOT NULL
 		FROM decks
 		WHERE id > $1`+filterSQL+`
 		ORDER BY id ASC
@@ -115,11 +115,12 @@ func reencryptDecksBatch(
 		choice       []byte
 		choiceLegacy []byte
 		keyID        *string
+		marked       bool
 	}
 	var items []deckRow
 	for rows.Next() {
 		var item deckRow
-		if scanErr := rows.Scan(&item.id, &item.threadID, &item.title, &item.question, &item.choice, &item.choiceLegacy, &item.keyID); scanErr != nil {
+		if scanErr := rows.Scan(&item.id, &item.threadID, &item.title, &item.question, &item.choice, &item.choiceLegacy, &item.keyID, &item.marked); scanErr != nil {
 			rows.Close()
 			return contentports.ContentBatchResult{}, fmt.Errorf("scan decks batch: %w", scanErr)
 		}
@@ -147,8 +148,19 @@ func reencryptDecksBatch(
 			res.Unreadable++
 			continue
 		}
-		if plan == rowPlanVerifyCurrent {
+		if plan == rowPlanVerifyCurrent && item.marked {
 			res.Current++
+			continue
+		}
+		marks, markErr := crypto.deckSearchMarks(ctx, querier, item.threadID, plainTitle)
+		if markErr != nil {
+			return res, fmt.Errorf("mark deck %d title: %w", item.id, markErr)
+		}
+		if plan == rowPlanVerifyCurrent {
+			if _, execErr := querier.Exec(ctx, `UPDATE decks SET search_marks = $2 WHERE id = $1`, item.id, marks); execErr != nil {
+				return res, fmt.Errorf("backfill deck %d search marks: %w", item.id, execErr)
+			}
+			res.Resealed++
 			continue
 		}
 		sealed, sealErr := crypto.sealDeck(item.threadID, plainTitle, plainQuestion, plainChoice, plainLegacy)
@@ -156,13 +168,21 @@ func reencryptDecksBatch(
 			return res, fmt.Errorf("seal deck %d: %w", item.id, sealErr)
 		}
 		if _, execErr := querier.Exec(ctx, `
-			UPDATE decks SET title = $2, question = $3, choice = $4, choice_legacy = $5, content_key_id = $6 WHERE id = $1
-		`, item.id, sealed.title, sealed.question, nullableJSON(sealed.choice), nullableJSON(sealed.choiceLegacy), sealed.keyID); execErr != nil {
+			UPDATE decks SET title = $2, question = $3, choice = $4, choice_legacy = $5, content_key_id = $6, search_marks = $7 WHERE id = $1
+		`, item.id, sealed.title, sealed.question, nullableJSON(sealed.choice), nullableJSON(sealed.choiceLegacy), sealed.keyID, marks); execErr != nil {
 			return res, fmt.Errorf("update deck %d: %w", item.id, execErr)
 		}
 		recordReencryptPlanOutcome(&res, plan)
 	}
 	return res, nil
+}
+
+func deckContentFilterSQL(target domain.ContentReencryptTarget, ring domain.SecretKeyRing, actionableOnly bool) (string, []any) {
+	if target == domain.ContentReencryptTargetPlain || !actionableOnly {
+		return actionableContentFilterSQL("", "", target, ring, actionableOnly, 3)
+	}
+	return " AND (content_key_id IS NULL OR content_key_id = ANY($3::text[]) OR (content_key_id = $4 AND search_marks IS NULL))",
+		[]any{sortedRingKeyIDs(ring, true), ring.ActiveKeyID}
 }
 
 func reencryptDeckRoundsBatch(

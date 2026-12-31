@@ -8,14 +8,6 @@ export type { SessionMetrics, SessionLine, HibernationProbe };
 
 export type ContextRow = HibernationProbe & {session_id?: number, metrics?: SessionMetrics|null, compaction_requested?: unknown};
 
-export type GaugeView = {
-  nom: string,
-  texte: string,
-  niveau: string,
-  part: number,
-  titre: string
-};
-
 export const GAUGE_THRESHOLD = Object.freeze({ haut: 85, moyen: 50 });
 
 // 85 itself does not trigger an alert ("beyond 85%").
@@ -67,33 +59,6 @@ export function contextTitle(m: SessionMetrics|null): string {
     && m.nature !== 'cumulative') l.push(tp('ss.ctx_over_win'));
   if (m.value_stale) l.push(tp('ss.ctx_stale'));
   return l.join(' · ');
-}
-
-export function workGauge(part: number|null): GaugeView {
-  if (part == null || !Number.isFinite(part)) {
-    return { nom: tp('ss.gauge_work'), texte: '—', niveau: 'inconnu', part: 0,
-      titre: tp('ss.gauge_work_unknown') };
-  }
-  const min = Math.round(part * 60);
-  return { nom: tp('ss.gauge_work'), texte: `${min} min/h`, niveau: min > 0 ? 'travail' : 'zero',
-    part: Math.max(0, Math.min(1, part)),
-    titre: tp('ss.gauge_work_tip', { min }) };
-}
-
-export function contextGauge(m: SessionMetrics|null, unreachable: boolean = false): GaugeView {
-  const name = tp('ss.gauge_ctx');
-  const e = measureState(m);
-  if (e === 'echec') return { nom: name, texte: tp('ss.ctx_fail'), niveau: 'echec', part: 0, titre: contextTitle(m) };
-  if (unreachable || e == null || e === 'non_mesuree') {
-    return { nom: name, texte: tp('ss.ctx_unmeasured'), niveau: 'inconnu', part: 0, titre: tp('ss.ctx_unmeasured_tip') };
-  }
-  if (e === 'cumul') return { nom: name, texte: tp('ss.ctx_unmeasurable'), niveau: 'cumul', part: 0, titre: contextTitle(m) };
-  if (e === 'sans_fenetre' || e === 'depasse') {
-    return { nom: name, texte: tp('ss.ctx_no_win', { val: contextText(m) }), niveau: 'inconnu', part: 0, titre: contextTitle(m) };
-  }
-  const p = m?.percent;
-  return { nom: name, texte: `${p} %`, niveau: e === 'perimee' ? 'perimee' : ringLevel(p),
-    part: Math.max(0, Math.min(1, Number(p) / 100)), titre: contextTitle(m) || tp('ss.ctx_pct', { p }) };
 }
 
 // Hibernated session's pre-sleep measure is stale: never trigger a live alert (#1039).

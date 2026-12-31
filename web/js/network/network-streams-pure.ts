@@ -1,4 +1,6 @@
-export type StreamSession = { id: number, code?: string|null, spawnParentCode?: string|null };
+import { relayBook } from '../sessions/session-relays-pure.ts';
+
+export type StreamSession = { id: number, code?: string|null, spawnParentCode?: string|null, number?: number|null, spawnParentNumber?: number|null };
 export type StreamThread = { id: number|string, memberIds: number[] };
 export type TopologicalRole = 'launcher_root'|'transversal_bridge'|'stream_member';
 export type Tie = { a: number, b: number, w: number };
@@ -31,10 +33,12 @@ export function tieBetween(topology: Topology, a: number, b: number): number {
   return tie ? tie.w : 0;
 }
 
-function launcherRoots(sessions: StreamSession[], byCode: Map<string, StreamSession>): Set<number> {
+type ParentOf = (session: StreamSession) => StreamSession | undefined;
+
+function launcherRoots(sessions: StreamSession[], parentOf: ParentOf): Set<number> {
     const children: Map<number, number> = new Map();
   for (const s of sessions) {
-    const parent = s.spawnParentCode ? byCode.get(s.spawnParentCode) : undefined;
+    const parent = parentOf(s);
     if (parent) children.set(parent.id, (children.get(parent.id) || 0) + 1);
   }
   const roots = new Set([...children].filter(([, n]) => n >= 2).map(([id]) => id));
@@ -91,8 +95,9 @@ function communities(nonRoots: StreamSession[], tight: Map<string, Tie>): Map<nu
 
 export function classifyTopology(sessions: StreamSession[], threads: StreamThread[]): Topology {
   const byId = new Map(sessions.map((s) => [s.id, s]));
-  const byCode = new Map(sessions.filter((s) => s.code).map((s) => [(s.code as string), s]));
-  const roots = launcherRoots(sessions, byCode);
+  const book = relayBook(sessions, (s) => ({ number: s.number, code: s.code }));
+  const parentOf: ParentOf = (s) => (s.spawnParentCode ? book.find(s.spawnParentNumber, s.spawnParentCode) : undefined);
+  const roots = launcherRoots(sessions, parentOf);
   const nonRoots = sessions.filter((s) => !roots.has(s.id)).sort((a, b) => cmp(a.id, b.id));
 
     const ties: Map<string, Tie> = new Map();
@@ -114,7 +119,7 @@ export function classifyTopology(sessions: StreamSession[], threads: StreamThrea
     }
   }
   for (const s of nonRoots) {
-    const parent = s.spawnParentCode ? byCode.get(s.spawnParentCode) : undefined;
+    const parent = parentOf(s);
     if (parent && !roots.has(parent.id)) addTie(ties, s.id, parent.id, SPAWN_TIE);
   }
 

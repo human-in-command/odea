@@ -10,7 +10,7 @@ import { CIRCUIT_HEIGHT, circuitWorkShare, writtenCounts } from './network-circu
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.ts';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.ts';
-import { newlyMoved } from './network-g5-glide-pure.ts';
+import { newlyMoved, travelsOf } from './network-g5-glide-pure.ts';
 import type { EntryHuman, EntrySession, EntryThread, Rim, Settings, Sharing } from './network-g5-measures-pure.ts';
 import { REDUCED } from './network-palette.ts';
 import { replayCut } from './network-timeline.ts';
@@ -119,6 +119,8 @@ function entryOf(n: { id: string; sess: SceneSession }) {
   const s = n.sess;
   return { id: n.id, started: Date.parse(s.started_at) || null, chain: s.chain || null, repo: repoG5(n),
     code: s.code, handoffCodes: s.handoff_codes || null, launcher: s.live_launcher_code || s.launcher_code || null,
+    number: s.session_id, formerNumbers: s.handoff_session_ids || null,
+    launcherNumber: (s.live_launcher_code ? s.live_launcher_session_id : s.launcher_session_id) || null,
     isMine: s.is_mine !== false, liaisonTeams: (s.liaisons || []).map((t: { id: number }) => t.id) };
 }
 
@@ -225,7 +227,8 @@ function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
 }
 
 function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back: boolean) {
-  let placed = 0, underWay = 0;
+  let placed = 0;
+  const underWay: number[] = [];
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
     if (!p) continue;
@@ -238,9 +241,9 @@ function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back
         const v = graph.aviz.get(n.id) || graph.tviz.get(n.id) || graph.hviz.get(n.id);
         if (v) (v as { ne?: number | null }).ne = null;
       }
-    } else if (Math.abs((n.fx ?? 0) - p.x) + Math.abs((n.fz ?? 0) - p.z) > 0.05) underWay += 1;
+    } else underWay.push(Math.hypot((n.fx ?? 0) - p.x, (n.fz ?? 0) - p.z));
   }
-  return { placed, underWay };
+  return { placed, underWay: travelsOf(underWay) };
 }
 
 function settled(d: Layout, again: () => Layout) {
@@ -249,13 +252,21 @@ function settled(d: Layout, again: () => Layout) {
   return settleTidy(seats) ? again() : d;
 }
 
+function seatedIds(
+  thread: Pick<UiOverviewThread, 'sessions' | 'members' | 'member_session_ids'>,
+  idOf: (code: string, number?: number) => string | null,
+) {
+  return [...(thread.sessions || []).map((p) => idOf(p.code, p.session_id)),
+    ...(thread.members || []).map((code, rank) => idOf(code, thread.member_session_ids?.[rank]))];
+}
+
 export function setG5() {
   const G = graph.G;
   if (!G) return;
   const t0 = redrawNowMs();
   const back = cameBack();
   const { nodes } = G.graphData();
-  const idOf = (code: string) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
+  const idOf = (code: string, number?: number | null) => graph.find?.(number, code)?.node.id ?? null;
   const written: Set<number> = new Set();
   for (const x of graph.humans || []) for (const p of x.threads || []) {
     if (p.thread_id != null) written.add(p.thread_id);
@@ -274,7 +285,7 @@ export function setG5() {
   for (const n of nodes) {
     if (n.fil) {
       n.__humanWrote = written.has(n.fil.id);
-      const members = [...(n.fil.sessions || []).map((p: { code: string }) => idOf(p.code)), ...(n.fil.members || []).map(idOf)];
+      const members = seatedIds(n.fil, idOf);
       const human = n.__humanWrote || !!((n.fil.humans || []).length || (n.fil.human_members || []).length);
       const sh = n.fil.sharing || n.fil.partage;
       const teamId = n.fil.team_id ?? (sh && sh.team && sh.team.id) ?? null;
@@ -339,7 +350,7 @@ export function setG5() {
     for (const n of nodes) { delete n.fx; delete n.fy; delete n.fz; }
   }
   const { placed, underWay } = placeNodes(d, nodes, spoken, back);
-  const moves = placed + (memory ? newlyMoved(memory, d.memory) : underWay);
+  const { moved, maxTravel } = memory ? newlyMoved(memory, d.memory) : underWay;
   graph.g5 = d;
   if (graph.host) graph.host.style.visibility = '';
   if (graph.labelLayer) graph.labelLayer.style.visibility = '';
@@ -347,18 +358,20 @@ export function setG5() {
   updateIslands();
   holdTidy();
   drawGround(entry.sessions, d, graph.g5End, spoken, back);
-  if (moves > 0) {
+  if (placed + moved > 0) {
     recordNetworkRedraw({
       step: 'layout_recompute',
       cause: activeRedrawCause(back ? 'tab_return' : 'live_overview'),
       view: 'circuit',
-      moved: moves,
+      moved,
+      placed,
+      maxTravel,
       nodes: nodes.length,
       durationMs: redrawNowMs() - t0,
     });
   }
   // Fresh data already reheats the engine; otherwise delay so 3D library finishes simulation setup.
-  if (placed + underWay > 0 && !graph.donneesNeuves) {
+  if (placed + underWay.moved > 0 && !graph.donneesNeuves) {
     clearTimeout(graph.g5T);
     graph.g5T = setTimeout(() => { if (graph.G) graph.G.d3ReheatSimulation(); }, 30);
   }

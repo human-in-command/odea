@@ -1,4 +1,5 @@
 
+import { lineKey, memberKeys, sessionBook, sessionKeys } from '../sessions/session-relays-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import {
   $, sessionAddress, ageS, ago, agoView, appendAll, clear, SESSION_STATE, sessionState,
@@ -91,12 +92,12 @@ export function renderMonitor(w: OverviewWindow, ctx: MonitorCtx) {
       const on = kinds[i].filter((k) => chosen.has(k));
       if (on.length) shown.push({ s, on, whole: keptForState(on, chosen) });
     });
-    const codes = new Set(shown.filter((x) => x.whole).map((x) => x.s.code));
+    const whole = new Set(shown.filter((x) => x.whole).flatMap((x) => sessionKeys(x.s)));
     const armed = chosen.has('scheduled')
       ? (scheduledThreads(w.threads as FilterThread[] | null) as OverviewThread[]) : [];
     const threads = (w.threads || []).filter((t) => t.state === 'open'
-      && ((t.sessions || []).some((p) => codes.has(p.code)) || (t.members || []).some((c) => codes.has(c))
-        || (armed.includes(t) && shown.some(({ s }) => seatedCodes([t] as unknown as FilterThread[]).has(s.code)))));
+      && ((t.sessions || []).some((p) => whole.has(lineKey(p))) || memberKeys(t).some((key) => whole.has(key))
+        || (armed.includes(t) && shown.some(({ s }) => sessionKeys(s).some((key) => seatedCodes([t] as unknown as FilterThread[]).has(key))))));
     appendAll(clear(el), [monitorBar.el, filteredMonitor(w, shown, armed, ctx),
       threads.length ? threadsMonitor({ ...w, threads }, ctx) : null]);
     return;
@@ -138,8 +139,8 @@ function filteredMonitor(w: OverviewWindow, sessions: Kept[], armed: OverviewThr
   if (!sessions.length) return null;
   const list = [...sessions].sort(({ s: a }, { s: b }) => (b.recent || 0) - (a.recent || 0) || (b.messages || 0) - (a.messages || 0));
   return h('section', { class: 'mo-sec' }, list.map(({ s, on, whole }) => {
-    const thread = whole ? mainThread(w.threads || [], { code: s.code })
-      : mainThread(armed, { code: s.code }) || armed.find((t) => seatedCodes([t] as unknown as FilterThread[]).has(s.code));
+    const thread = whole ? mainThread(w.threads || [], s)
+      : mainThread(armed, s) || armed.find((t) => sessionKeys(s).some((key) => seatedCodes([t] as unknown as FilterThread[]).has(key)));
     return h('button', { class: 'mo-who', type: 'button', onclick: () => ctx.openOvSessionSheet(s.session_id),
       title: formatAgentAddress(s, { shortModel: false }) || sessionAddress(s), style: `--sess:${agentColor(s)};--part:0` },
     h('span', { class: 'mo-ring', 'aria-hidden': 'true' }, h('span', { text: initials(doSessionName(s)) })),
@@ -194,7 +195,7 @@ function graphMonitor(w: OverviewWindow, ctx: MonitorCtx) {
 
 function whoMonitor(w: OverviewWindow, ctx: MonitorCtx) {
   const threadList = w.threads || [];
-  const threadOf = (whoItem: { code?: string; handle?: string }) => { const t = mainThread(threadList, whoItem); return t ? t.subject : null; };
+  const threadOf = (whoItem: { code?: string; session_id?: number; handle?: string }) => { const t = mainThread(threadList, whoItem); return t ? t.subject : null; };
   const { sessions, cachees: hidden } = listedSessions(w, replaySlice(w, replayCut(), now()) as Parameters<typeof listedSessions>[1], ctx.getShowTerminated()) as { sessions: OverviewSession[]; cachees: number };
   const actors: Actor[] = [];
   const ids = workingOnes();
@@ -211,10 +212,10 @@ function whoMonitor(w: OverviewWindow, ctx: MonitorCtx) {
   for (const s of sessions) {
     const state = sessionState(s);
     if (!ids || !ids.has(s.session_id)) continue;
-    const seriesEntry = actorSeries(threadList, w.buckets, { code: s.code });
+    const seriesEntry = actorSeries(threadList, w.buckets, s);
     actors.push({ name: doSessionName(s), color: agentColor(s), series: seriesEntry, occupe: state === 'occupee',
       recents: s.recent || 0, messages: s.messages || 0, derniere: lastSlice(seriesEntry),
-      sub: threadOf({ code: s.code }) || textPresence(s) || s.machine || '',
+      sub: threadOf(s) || textPresence(s) || s.machine || '',
       state: showsHibernatedBadge(s) ? hibernatedBadge(s)?.text : showsHandingOverBadge(s) ? tp('core.st_passation') : s.state === 'ended' ? tp('ss.fin_ended') : SESSION_STATE[state],
       title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : showsHandingOverBadge(s) ? tp('core.st_passation') : SESSION_STATE[state]}` +
         (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') + (textPresence(s) ? `\n${textPresence(s)}` : ''),
@@ -295,13 +296,13 @@ function threadsMonitor(w: OverviewWindow, ctx: MonitorCtx) {
 }
 
 function liveMonitor(w: OverviewWindow, ctx: MonitorCtx) {
-  const byCode = new Map((w.sessions || []).map((s) => [s.code, s]));
+  const book = sessionBook(w.sessions || []);
   const items = live(w.threads, LINES_MONITOR);
   if (!items.length) return null;
   return h('section', { class: 'mo-sec' },
     h('h2', { class: 'mo-kicker', text: tp('net.mon_live_feed') }),
     items.map(({ m, fil: thread }: { m: UiOverviewLast3; fil: OverviewThread }) => {
-      const s = m.author_code ? byCode.get(m.author_code) : null;
+      const s = m.author_code ? book.find(m.author_session_id, m.author_code) : null;
       const name = s ? doSessionName(s)
         : m.author_name ? m.author_name.charAt(0).toUpperCase() + m.author_name.slice(1) : (m.author_code || '—');
       const d = parse(m.created_at);

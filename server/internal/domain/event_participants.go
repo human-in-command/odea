@@ -91,6 +91,7 @@ type HandoffDetail struct {
 	Reason               string               `json:"reason,omitempty"`
 	Reasoning            string               `json:"reasoning,omitempty"`
 	ReasoningSet         bool                 `json:"reasoning_set,omitempty"`
+	Relay                int                  `json:"relay,omitempty"`
 	RequestedBy          string               `json:"requested_by,omitempty"`
 	Requester            string               `json:"requester,omitempty"`
 	Stage                string               `json:"stage,omitempty"`

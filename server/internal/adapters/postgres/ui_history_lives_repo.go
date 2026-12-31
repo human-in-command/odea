@@ -32,7 +32,7 @@ func (r *UIRepo) ListLifeSessions(ctx context.Context, userID int64, since, unti
 
 func (r *UIRepo) ListLifeHandoffs(ctx context.Context, userID int64, sessionIDs []int64) ([]domain.LifeHandoff, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT h.session_id, h.trigger_kind, h.state, h.deposited_at, h.done_at, COALESCE(succ.code, '')
+		SELECT h.session_id, h.trigger_kind, h.state, h.deposited_at, h.done_at, COALESCE(succ.code, ''), COALESCE(succ.id, 0)
 		FROM handoffs h
 		LEFT JOIN (
 			sessions succ
@@ -51,7 +51,7 @@ func (r *UIRepo) ListLifeHandoffs(ctx context.Context, userID int64, sessionIDs 
 
 func (r *UIRepo) ListLifeResumes(ctx context.Context, userID int64, sessionIDs []int64) ([]domain.LifeResume, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT s.relaunch_of, s.code, s.started_at
+		SELECT s.relaunch_of, s.code, s.started_at, s.id
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id

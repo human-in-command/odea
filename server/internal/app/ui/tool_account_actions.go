@@ -107,6 +107,16 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 	if normTool != "" && len(normTool) > 40 {
 		return "", domain.InvalidInput(apiv3.CodeInvalidField, "preferred_tool must be at most 40 characters.", "Provide a valid tool name.")
 	}
+	if _, err := s.checkPreferredTool(ctx, userID, accountID, normTool); err != nil {
+		return "", err
+	}
+	if err := s.stores.ToolAccountPrefs.UpdateToolAccountPreferredTool(ctx, accountID, userID, normTool); err != nil {
+		return "", err
+	}
+	return normTool, nil
+}
+
+func (s *Service) checkPreferredTool(ctx context.Context, userID, accountID int64, normTool string) (string, error) {
 	candidate, err := s.stores.ToolAccountPrefs.GetToolAccountCandidate(ctx, accountID, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -127,9 +137,6 @@ func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.
 			return "", ref
 		}
 	}
-	if err := s.stores.ToolAccountPrefs.UpdateToolAccountPreferredTool(ctx, accountID, userID, normTool); err != nil {
-		return "", err
-	}
 	return normTool, nil
 }
 
@@ -140,6 +147,17 @@ func (s *Service) SetToolAccountPromptCacheTTL(ctx context.Context, actor domain
 	if err != nil {
 		return "", err
 	}
+	choice, err := s.checkPromptCacheTTL(ctx, userID, accountID, rawTTL)
+	if err != nil {
+		return "", err
+	}
+	if err := s.stores.ToolAccountCacheTTL.UpdateToolAccountPromptCacheTTL(ctx, accountID, userID, string(choice)); err != nil {
+		return "", err
+	}
+	return choice, nil
+}
+
+func (s *Service) checkPromptCacheTTL(ctx context.Context, userID, accountID int64, rawTTL string) (domain.CacheWriteTTL, error) {
 	candidate, err := s.stores.ToolAccountPrefs.GetToolAccountCandidate(ctx, accountID, userID)
 	if err != nil {
 		if errors.Is(err, domain.ErrNotFound) {
@@ -164,10 +182,25 @@ func (s *Service) SetToolAccountPromptCacheTTL(ctx context.Context, actor domain
 	if ref != nil {
 		return "", ref
 	}
-	if err := s.stores.ToolAccountCacheTTL.UpdateToolAccountPromptCacheTTL(ctx, accountID, userID, string(choice)); err != nil {
-		return "", err
-	}
 	return choice, nil
+}
+
+func (s *Service) SetToolAccountKeyTerms(ctx context.Context, actor domain.Actor, accountID int64, terms domain.KeyTerms) error {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return err
+	}
+	candidate, err := s.stores.ToolAccountPrefs.GetToolAccountCandidate(ctx, accountID, userID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
+		}
+		return err
+	}
+	if ref := domain.CheckKeyTerms(candidate, terms); ref != nil {
+		return ref
+	}
+	return s.stores.ToolAccountPrefs.SetToolAccountKeyTerms(ctx, accountID, userID, terms)
 }
 
 // toolParallelAccounts reads what the connectors of the user's installations of

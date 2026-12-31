@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -95,6 +96,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			AccessMode: s.AccessMode, CredentialCustody: s.CredentialCustody, CredentialState: s.CredentialState,
 			BillingTier: domain.NormalizeBillingTier(s.BillingTier, string(s.Type)), BillingTierOverride: s.BillingTierOverride,
 			Allowances: s.Allowances, Capabilities: s.CapabilitiesRaw,
+			UnusedCredit: s.UnusedCredit, AtZero: s.AtZero,
 		})
 		subscription.RemainderUnreadable = !domain.RemainderReadable(subscription, s.ShareRead, s.Shareless)
 		entry := newQuotaAccountEntry(s, caps)
@@ -234,6 +236,20 @@ func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, capsRaw []byte
 	return out
 }
 
+func accountProperties(acc quotaAccount, windows []domain.QuotaWindow, items []quotaWindowItem, now time.Time) domain.SubscriptionProperties {
+	subscription := acc.subscription
+	subscription.ManualOnly, subscription.ZDR = acc.entry.ManualOnly, acc.entry.ZDR
+	sourced := slices.Clone(windows)
+	for i := range sourced {
+		for _, item := range items {
+			if item.Scope == sourced[i].Scope && item.Window == sourced[i].WindowName {
+				sourced[i].Source = item.Source
+			}
+		}
+	}
+	return domain.PropertiesOf(subscription, sourced, now)
+}
+
 func accountMode(acc quotaAccount, windows []domain.QuotaWindow, now time.Time) apiv3.SubscriptionMode {
 	account := acc.subscription
 	account.Suspended, account.ManualOnly, account.AutoPick = acc.entry.Suspended, acc.entry.ManualOnly, acc.entry.AutoPick
@@ -366,6 +382,7 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		entry.ZDR = domain.ZDRMark(acc.marks.ZDR.Wire())
 		entry.Supervised = acc.marks.Supervised
+		entry.Properties = accountProperties(acc, domainWins, wins, now)
 		fallbackProvider := ""
 		if domain.TakesProviderUsageFallback(domain.ToolAccount{Type: string(entry.Type)}, providerAccounts[providerKey(acc.provider)]) {
 			fallbackProvider = providerKey(acc.provider)

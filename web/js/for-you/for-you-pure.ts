@@ -218,17 +218,6 @@ export function splitOption(text: string | null | undefined) {
   return { title, detail };
 }
 
-/** Prioritize remind_back cards; trim sub-ms precision for browsers without >3 fraction digits. */
-export function stackOrder<Q extends {request_id: number, created_at?: string, remind_back?: boolean}>(questions: Q[] | null | undefined, newestFirst: boolean = false) {
-  const age = (q: Q) => {
-    const d = Date.parse(String(q.created_at || '').replace(/(\.\d{3})\d+/, '$1'));
-    return Number.isFinite(d) ? d : -Infinity;
-  };
-  const back = (q: Q) => (q.remind_back ? 0 : 1);
-  return (questions || []).slice().sort((a, b) => back(a) - back(b)
-    || (newestFirst ? -1 : 1) * (age(a) - age(b) || a.request_id - b.request_id));
-}
-
 export function optionButtonState({ checked = false, multi = false, index = 0, recommended = false }: { checked?: boolean, multi?: boolean, index?: number, recommended?: boolean } = {}): { chosen: boolean, checked: boolean, keyText: string, ariaPressed: string, titleKey: string } {
   const isChecked = !!checked;
   const isMulti = !!multi;
@@ -311,7 +300,7 @@ export function screenData(data: Payload & {code_to_set?: string}, questions: Qu
     unapproved_repositories: data.unapproved_repositories || [],
     session_ends: data.session_ends || [],
     secret_approvals: data.secret_approvals || [],
-    key_entrustments: data.key_entrustments || [],
+    subscription_requests: data.subscription_requests || [],
     guide: data.guide || null,
     code_to_set: data.code_to_set || '',
     tints: data.tints || null };
@@ -324,5 +313,5 @@ export function waitingCounts(d: ForYouData, decisions: number) {
     npa: (d.project_alerts || []).length, npi: (d.pending_agent_invites || []).length,
     ngp: (d.gateway_proposals || []).length, nur: (d.unapproved_repositories || []).length,
     nlc: (d.launch_consents || []).length, nse: (d.session_ends || []).length,
-    nsa: (d.secret_approvals || []).length, nke: (d.key_entrustments || []).filter((card) => card.state === 'pending').length };
+    nsa: (d.secret_approvals || []).length, nke: (d.subscription_requests || []).filter((card) => card.state === 'pending').length };
 }

@@ -62,6 +62,16 @@ func TeamThreadSystemLine(event, content string, data []byte) (line string, line
 			return "", nil, false
 		}
 		return "Session launch failed: " + reason, out, true
+	case "question_expired":
+		var expired QuestionExpiredEvent
+		if json.Unmarshal(data, &expired) != nil || expired.RequestID <= 0 {
+			return "", nil, false
+		}
+		_, out, err := EncodeThreadEvent(expired)
+		if err != nil {
+			return "", nil, false
+		}
+		return QuestionExpiredText(expired.RequestID, expired.Answers), out, true
 	case "launch_done", "end_warned", "end_requested", "end_failed":
 		return "", nil, false
 	case "invited":

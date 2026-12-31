@@ -13,6 +13,7 @@ import (
 type overviewThreadBatch struct {
 	thMsgsByID           map[int64][]overviewThMsgRow
 	sessMembersByThread  map[int64][]string
+	sessionIDByCode      map[string]int64
 	humanMembersByThread map[int64][]humanMemberRow
 	wakeupsByThread      map[int64]*overviewWakeup
 	guestsCntByThread    map[int64]int
@@ -100,6 +101,7 @@ func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Acto
 	batch := overviewThreadBatch{
 		thMsgsByID:           make(map[int64][]overviewThMsgRow, len(thIDs)),
 		sessMembersByThread:  make(map[int64][]string, len(thIDs)),
+		sessionIDByCode:      make(map[string]int64),
 		humanMembersByThread: make(map[int64][]humanMemberRow, len(thIDs)),
 		wakeupsByThread:      make(map[int64]*overviewWakeup, len(thIDs)),
 		guestsCntByThread:    make(map[int64]int, len(thIDs)),
@@ -130,6 +132,7 @@ func (h *Handler) loadOverviewThreadMeta(ctx context.Context, thIDs []int64, bat
 	}
 	for _, r := range meta.Participants {
 		batch.sessMembersByThread[r.ThreadID] = append(batch.sessMembersByThread[r.ThreadID], r.SessionCode)
+		batch.sessionIDByCode[r.SessionCode] = max(batch.sessionIDByCode[r.SessionCode], r.SessionID)
 	}
 	for _, r := range meta.HumanMembers {
 		batch.humanMembersByThread[r.ThreadID] = append(batch.humanMembersByThread[r.ThreadID], humanMemberRow{
@@ -162,6 +165,7 @@ func (h *Handler) loadOverviewThreadMessages(ctx context.Context, thIDs []int64,
 			out[r.ThreadID] = append(out[r.ThreadID], overviewThMsgRow{
 				ts:               r.CreatedAt,
 				sCode:            r.SessionCode,
+				sID:              r.SessionID,
 				aID:              r.AuthorAgentID,
 				aType:            r.AgentType,
 				aName:            r.AgentName,
@@ -279,6 +283,9 @@ func buildOverviewLast3Entry(userID int64, r overviewLast3Row, l3Pub map[int64]d
 		AuthorCode: codeVal,
 		AuthorName: authorName,
 		CreatedAt:  r.ts.UTC().Format(time.RFC3339Nano),
+	}
+	if codeVal != nil {
+		entry.AuthorSessionID = r.sid
 	}
 	if isExternal {
 		entry.External = true

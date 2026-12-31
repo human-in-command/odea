@@ -14,6 +14,8 @@ import (
 )
 
 type historyLifeJSON struct {
+	SessionID     int64   `json:"session_id"`
+	SuccessorID   int64   `json:"successor_session_id"`
 	SessionCode   string  `json:"session_code"`
 	EndedAt       *string `json:"ended_at"`
 	SuccessorCode *string `json:"successor_code"`
@@ -108,8 +110,9 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 		testhttp.MustStatus(t, resp, raw, http.StatusOK)
 		var out struct {
 			Messages []struct {
-				ID          int64    `json:"id"`
-				ReaderCodes []string `json:"reader_codes"`
+				ID               int64    `json:"id"`
+				ReaderCodes      []string `json:"reader_codes"`
+				ReaderSessionIDs []int64  `json:"reader_session_ids"`
 			} `json:"messages"`
 			Lives *struct {
 				Sessions []historyLifeJSON `json:"sessions"`
@@ -121,6 +124,9 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 		readers := map[int64][]string{}
 		for _, m := range out.Messages {
 			readers[m.ID] = m.ReaderCodes
+			if len(m.ReaderSessionIDs) != len(m.ReaderCodes) {
+				t.Fatalf("reader numbers = %v, codes = %v", m.ReaderSessionIDs, m.ReaderCodes)
+			}
 		}
 		if out.Lives == nil {
 			return nil, readers, string(raw)
@@ -153,7 +159,7 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 		}
 		return *p
 	}
-	if l := lives["lhand"]; text(l.SuccessorCode) != "lnext" || text(l.Succession) != "handoff" {
+	if l := lives["lhand"]; text(l.SuccessorCode) != "lnext" || text(l.Succession) != "handoff" || l.SuccessorID == 0 || l.SuccessorID != lives["lnext"].SessionID {
 		t.Fatalf("handed off = %+v", l)
 	}
 	var efforts []string

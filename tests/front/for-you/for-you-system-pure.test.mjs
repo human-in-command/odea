@@ -83,32 +83,45 @@ test('two abandoned handoffs are two cards: "1 / 2" and 2 in the filter', () => 
 });
 
 const keyCard = (more = {}) => ({ id: 7, state: 'pending', label: 'Alice API', provider: 'anthropic', machine: 'box',
-  stops_tools: ['codex'], requester: 'alice@box', thread_id: 12, expires_at: '2026-01-02T10:00:00Z', requested_at: '2026-01-01T12:00:00Z', ...more });
+  setting: 'entrust_key', value_before: '', value: '', why: '', paid: false, stops_tools: ['codex'], requester: 'alice@box', thread_id: 12, expires_at: '2026-01-02T10:00:00Z', requested_at: '2026-01-01T12:00:00Z', ...more });
 
 test('a key to entrust is a system card with its consequences written and nothing preselected', () => {
   inLanguages((lang) => {
-    const [view, ...others] = systemViews({ key_entrustments: [keyCard(), keyCard({ id: 8, state: 'approved' })] }, names);
+    const [view, ...others] = systemViews({ subscription_requests: [keyCard(), keyCard({ id: 8, state: 'approved' })] }, names);
     assert.equal(others.length, 0, 'an answered request is no card');
-    assert.equal(view.key, 'sys-key-7');
+    assert.equal(view.key, 'sys-subscription-7');
     assert.equal(view.asks, true);
     assert.equal(view.seen, null);
     assert.ok(view.lines.some((line) => line.includes('codex')));
     assert.ok(view.lines.includes(lang === 'fr' ? 'Elle servira ensuite sur tous tes postes.' : 'It will then serve on all your machines.'));
     assert.deepEqual(view.choices.map((c) => c.path),
-      ['/api/v3/ui/key-entrustments/7/approve', '/api/v3/ui/key-entrustments/7/refuse']);
+      ['/api/v3/ui/subscription-requests/7/approve', '/api/v3/ui/subscription-requests/7/refuse']);
+  });
+});
+
+test('a setting request is the same card, naming the subscription, the change and what a yes spends', () => {
+  inLanguages((lang) => {
+    const card = keyCard({ setting: 'mode', value_before: 'manual', value: 'auto', paid: true, why: 'the other one is full', machine: '' });
+    const [view] = systemViews({ subscription_requests: [card] }, names);
+    assert.equal(view.title, lang === 'fr' ? 'Changer un réglage de « Alice API » (anthropic) ?' : 'Change a setting of “Alice API” (anthropic)?');
+    assert.ok(view.lines.includes(lang === 'fr' ? 'Son crédit pourra être dépensé sans te redemander.' : 'Its credit can be spent without asking you again.'));
+    assert.ok(view.lines.some((line) => line.includes('the other one is full')));
+    assert.ok(view.lines.at(-1).includes('the other one is full'), 'nothing is written after the reason');
+    assert.equal(view.choices[0].toast, undefined);
+    assert.equal(view.seen, null);
   });
 });
 
 test('a key to entrust comes after the permissions and before the questions', () => {
-  const rows = systemCardRows(systemViews({ key_entrustments: [keyCard()], permissions: [request()] }, names));
+  const rows = systemCardRows(systemViews({ subscription_requests: [keyCard()], permissions: [request()] }, names));
   const question = { request_id: 1, thread_id: 1, thread_subject: 'S', content: 'Ship?', created_at: '2026-01-03T00:00:00Z' };
   const shown = friezeRows(NO_HISTORY, { waiting: [question], done: new Set(), system: rows }, (group) => group);
-  assert.deepEqual(shown.map((row) => row.key), ['h-waiting', 'sys-permission-7', 'sys-key-7', 'q1']);
+  assert.deepEqual(shown.map((row) => row.key), ['h-waiting', 'sys-permission-7', 'sys-subscription-7', 'q1']);
 });
 
 test('at opening: the permission, then the request from Odea, then the questions', () => {
-  const rows = systemCardRows(systemViews({ key_entrustments: [keyCard()], permissions: [request()] }, names));
+  const rows = systemCardRows(systemViews({ subscription_requests: [keyCard()], permissions: [request()] }, names));
   const question = { request_id: 1, thread_id: 1, thread_subject: 'S', content: 'Ship?', created_at: '2026-01-03T00:00:00Z' };
   const shown = friezeRows(NO_HISTORY, { waiting: [question], done: new Set(), system: rows }, (group) => group);
-  assert.deepEqual(carouselPendingRows(shown).map((row) => row.key), ['sys-permission-7', 'sys-key-7', 'q1']);
+  assert.deepEqual(carouselPendingRows(shown).map((row) => row.key), ['sys-permission-7', 'sys-subscription-7', 'q1']);
 });

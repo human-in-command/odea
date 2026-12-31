@@ -83,6 +83,8 @@ type OverviewToolAccount struct {
 	BillingTierOverrideAt *string                    `json:"billing_tier_override_at"`
 	PreferredTool         *string                    `json:"preferred_tool"`
 	PromptCacheTTL        *PromptCacheChoice         `json:"prompt_cache_ttl"`
+	UnusedCredit          *UnusedCredit              `json:"unused_credit"`
+	AtZero                *AtZero                    `json:"at_zero"`
 	CreatedAt             string                     `json:"created_at"`
 	Plan                  *string                    `json:"plan"`
 	ManualOnly            bool                       `json:"manual_only"`

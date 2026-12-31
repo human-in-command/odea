@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
+const finder = (entries) => (_, code) => entries.get(code);
+const entries = new Map();
+
 const env = installFakeDom();
 env.mountNetworkDom();
 localStorage.setItem('odea_circuit_new', '1');
@@ -42,7 +45,7 @@ function resetScene() {
     tviz: new Map(),
     labels: new Map(),
     labelLayer,
-    byCode: new Map(),
+    find: finder(entries),
     byHum: new Map(),
     nmax: 20,
     longue: false,
@@ -295,7 +298,7 @@ test('setG5 ignores vertical dy in Circuit and does not schedule d3ReheatSimulat
   const s = { session_id: 21, code: 'c21', agent_handle: 'claude@h', agent_type: 'claude-code', state: 'working', repo: 'r', messages: 4 };
   const n = { id: 's:21', x: 0, y: 0, z: 0, sess: s };
   graph.nodes.set('s:21', n);
-  graph.byCode.set('c21', { node: n });
+  entries.set('c21', { node: n });
   graph.G.graphData = () => ({ nodes: [...graph.nodes.values()] });
   graph.donneesNeuves = false;
   setG5();

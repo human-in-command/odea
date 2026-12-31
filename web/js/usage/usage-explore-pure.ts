@@ -355,6 +355,19 @@ export function compareRowDisplayLabel(row: Apiv3UsageCompareRow, groupBy: Apiv3
   return row.label || row.key;
 }
 
+type LineageStepRef = { session_id: number, code?: string | null, relay?: number };
+
+export function lineageSharedCode(steps: LineageStepRef[]): string {
+  const first = steps[0]?.code || '';
+  return steps.length > 1 && steps.every((step) => step.code === first) ? first : '';
+}
+
+export function lineageStepRef(step: LineageStepRef, steps: LineageStepRef[]): string {
+  if (!step.code) return `#${step.session_id}`;
+  const shared = steps.filter((other) => other.code === step.code).length > 1;
+  return shared && step.relay ? tp('usage_explore.lineage_relay', { n: step.relay }) : `#${step.code}`;
+}
+
 export function sessionPrimaryTitle(session: UiUsageSessionItem, languageCode?: string): string {
   const lang = languageCode || currentAppLanguage();
   const role = (session.role || '').trim();

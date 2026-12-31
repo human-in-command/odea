@@ -77,7 +77,8 @@ func (r *SessionRepo) ListSessionLineage(
 		SELECT s.id, COALESCE(s.code, ''), COALESCE(s.role, ''),
 		       COALESCE(NULLIF(s.adapter, ''), a.agent_type), s.model,
 		       COALESCE(NULLIF(ta.billing_tier_override, ''), COALESCE(ta.billing_tier, '')),
-		       COALESCE(ta.label, ''), s.started_at, s.ended_at
+		       COALESCE(ta.label, ''), s.started_at, s.ended_at,
+		       `+sessionRelayRankSQL+`
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id
@@ -91,7 +92,7 @@ func (r *SessionRepo) ListSessionLineage(
 	for rows.Next() {
 		var row sessionports.LineageSessionRow
 		var tier string
-		if err := rows.Scan(&row.ID, &row.Code, &row.Role, &row.Tool, &row.Model, &tier, &row.AccountLabel, &row.StartedAt, &row.EndedAt); err != nil {
+		if err := rows.Scan(&row.ID, &row.Code, &row.Role, &row.Tool, &row.Model, &tier, &row.AccountLabel, &row.StartedAt, &row.EndedAt, &row.Relay); err != nil {
 			return out, fmt.Errorf("scan lineage session: %w", err)
 		}
 		row.BillingTier = domain.BillingTier(tier)

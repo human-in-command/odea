@@ -15,10 +15,12 @@ type historyLives struct {
 }
 
 type historyLife struct {
+	SessionID     int64                     `json:"session_id"`
 	SessionCode   string                    `json:"session_code"`
 	StartedAt     string                    `json:"started_at"`
 	EndedAt       *string                   `json:"ended_at"`
 	SuccessorCode *string                   `json:"successor_code"`
+	SuccessorID   int64                     `json:"successor_session_id,omitempty"`
 	Succession    *domain.SessionSuccession `json:"succession"`
 	HibernatedAt  *string                   `json:"hibernated_at"`
 	WokenAt       *string                   `json:"woken_at"`
@@ -68,7 +70,9 @@ func historyLivesOf(lives []domain.SessionLife) *historyLives {
 	out := &historyLives{Sessions: make([]historyLife, 0, len(lives))}
 	for _, l := range lives {
 		item := historyLife{
+			SessionID:     l.ID,
 			SessionCode:   l.Code,
+			SuccessorID:   l.SuccessorID,
 			StartedAt:     stamp(l.StartedAt),
 			EndedAt:       optional(l.EndedAt),
 			SuccessorCode: httpx.NullableStrPtr(l.SuccessorCode),

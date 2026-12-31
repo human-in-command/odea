@@ -210,59 +210,89 @@ func (s *Service) resolveTargetBySessionCode(ctx context.Context, actor domain.A
 		}
 		return resolvedTarget{}, err
 	}
-	if parsed.AgentName != "" && !strings.EqualFold(sess.Handle(), parsed.AgentName+"@"+parsed.MachineName) {
-		return resolvedTarget{}, domain.NotFound(
+	relay, redirect, err := s.followSessionToWrite(ctx, actor, parsed, sess)
+	if err != nil {
+		return resolvedTarget{}, err
+	}
+	sid := relay.ID
+	return resolvedTarget{
+		agentID:     relay.AgentID,
+		sessionID:   &sid,
+		machineID:   relay.MachineID,
+		ownerUserID: relay.OwnerUserID,
+		agentName:   relay.AgentName,
+		agentType:   relay.AgentType,
+		handle:      relay.Handle() + "#" + relay.Code,
+		sessionRole: relay.Role,
+		redirect:    redirect,
+	}, nil
+}
+
+func (s *Service) followSessionToWrite(ctx context.Context, actor domain.Actor, parsed domain.AgentTarget, named domain.SessionDetail) (domain.SessionDetail, *domain.SessionRedirect, error) {
+	address := ""
+	if parsed.AgentName != "" {
+		address = parsed.AgentName + "@" + parsed.MachineName
+	}
+	relay, moved, hadAddress, err := s.stores.AgentResolution.ResolveRelayToWrite(ctx, actor.UserID, named.ID, address)
+	if err != nil {
+		return domain.SessionDetail{}, nil, err
+	}
+	if address != "" && !hadAddress && !strings.EqualFold(named.Handle(), address) {
+		return domain.SessionDetail{}, nil, domain.NotFound(
 			apiv3.CodeUnknownSession,
-			fmt.Sprintf("Session #%s belongs to %s, not %s@%s.", sess.Code, sess.Handle(), parsed.AgentName, parsed.MachineName),
-			fmt.Sprintf("Use %s#%s or the bare #%s.", sess.Handle(), sess.Code, sess.Code),
+			fmt.Sprintf("Session #%s belongs to %s, not %s.", named.Code, named.Handle(), address),
+			fmt.Sprintf("Use %s#%s or the bare #%s.", named.Handle(), named.Code, named.Code),
 		)
 	}
-	if sess.EndedAt != nil && !sess.Hibernated {
-		succ, redirect, ok, rErr := domain.ResolveLiveHandoffSuccessor(sess, func(sessionID int64) (domain.SessionDetail, bool, error) {
-			return s.stores.AgentResolution.ResolveHandoffSuccessor(ctx, actor.UserID, sessionID)
-		})
-		if rErr != nil {
-			return resolvedTarget{}, rErr
-		}
-		if !ok {
-			hint := "Pick a live session of this agent with `odea pulse`."
-			if actor.Kind == domain.ActorOperator {
-				hint = "Pick an active session of this agent."
-			}
-			if live, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, sess.AgentID); lErr == nil && len(live) > 0 { // best effort: only the hint of the refusal is poorer
-				hint = "Live sessions of this agent: " + formatSessionList(live) + "."
-			}
-			return resolvedTarget{}, domain.Conflict(
-				apiv3.CodeSessionEnded,
-				fmt.Sprintf("Session %s#%s has ended.", sess.Handle(), sess.Code),
-				hint,
-			)
-		}
-		sess = succ
-		sid := sess.ID
-		return resolvedTarget{
-			agentID:     sess.AgentID,
-			sessionID:   &sid,
-			machineID:   sess.MachineID,
-			ownerUserID: sess.OwnerUserID,
-			agentName:   sess.AgentName,
-			agentType:   sess.AgentType,
-			handle:      sess.Handle() + "#" + sess.Code,
-			sessionRole: sess.Role,
-			redirect:    redirect,
-		}, nil
+	if !moved {
+		relay = named
 	}
-	sid := sess.ID
-	return resolvedTarget{
-		agentID:     sess.AgentID,
-		sessionID:   &sid,
-		machineID:   sess.MachineID,
-		ownerUserID: sess.OwnerUserID,
-		agentName:   sess.AgentName,
-		agentType:   sess.AgentType,
-		handle:      sess.Handle() + "#" + sess.Code,
-		sessionRole: sess.Role,
-	}, nil
+	current := relay
+	relay, _, live, err := domain.ResolveLiveHandoffSuccessor(current, func(sessionID int64) (domain.SessionDetail, bool, error) {
+		return s.stores.AgentResolution.ResolveHandoffSuccessor(ctx, actor.UserID, sessionID)
+	})
+	if err != nil {
+		return domain.SessionDetail{}, nil, err
+	}
+	if !live {
+		why := fmt.Sprintf("Session %s#%s has ended.", named.Handle(), named.Code)
+		handedOver := current.ID != named.ID && named.EndedAt == nil
+		if handedOver {
+			why = fmt.Sprintf("Session %s#%s has ended: %s#%s handed over to it.", current.Handle(), current.Code, named.Handle(), named.Code)
+		}
+		return domain.SessionDetail{}, nil, domain.Conflict(
+			apiv3.CodeSessionEnded,
+			why,
+			s.endedRelayHint(ctx, actor, named.AgentID, handedOver),
+		)
+	}
+	if relay.Code == named.Code {
+		return relay, nil, nil
+	}
+	return relay, &domain.SessionRedirect{FromCode: named.Code, ToCode: relay.Code}, nil
+}
+
+func (s *Service) endedRelayHint(ctx context.Context, actor domain.Actor, agentID int64, handedOver bool) string {
+	others, listErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, agentID)
+	var reachable []domain.SessionDetail
+	if listErr == nil { // best effort: only the hint of the refusal is poorer
+		for _, other := range others {
+			_, moved, _, err := s.stores.AgentResolution.ResolveRelayToWrite(ctx, actor.UserID, other.ID, "")
+			if err == nil && !moved {
+				reachable = append(reachable, other)
+			}
+			handedOver = handedOver || moved
+		}
+	}
+	switch {
+	case len(reachable) > 0:
+		return "Live sessions of this agent: " + formatSessionList(reachable) + "."
+	case handedOver:
+		return "No session takes over from it: post in the thread without naming this session, or write to another agent."
+	case actor.Kind == domain.ActorOperator:
+		return "Pick an active session of this agent."
+	}
+	return "Pick a live session of this agent with `odea pulse`."
 }
 
 func collectSessionRedirects(targets []resolvedTarget) []domain.SessionRedirect {

@@ -48,8 +48,8 @@ type createThreadBody struct {
 	TeamID       *int64            `json:"team_id"`
 	RefersTo     *int64            `json:"refers_to"`
 	HumanQuote   string            `json:"human_quote" api:"null,max=1000"`
-	DocIDs       []int64           `json:"doc_ids" api:"hidden"`
-	DocReadOnly  bool              `json:"doc_readonly" api:"hidden"`
+	DocIDs       []int64           `json:"doc_ids" api:"null"`
+	DocReadOnly  bool              `json:"doc_readonly" api:"default=false"`
 	ReadOnly     bool              `json:"readonly" api:"hidden"`
 	WithoutMe    bool              `json:"without_me" api:"default=false"`
 	_            string            `api:"unread,name=type,default=closed,max=40"`
@@ -188,6 +188,8 @@ type postMessageBody struct {
 		Question     bool              `json:"question"`
 		Announcement bool              `json:"announcement"`
 		AnswerMode   string            `json:"answer_mode"`
+		Urgency      string            `json:"urgency"`
+		ExpiresIn    string            `json:"expires_in"`
 		Options      []json.RawMessage `json:"options" api:"items=string|object"`
 		Recommended  *int              `json:"recommended"`
 		Confidence   *string           `json:"confidence"`

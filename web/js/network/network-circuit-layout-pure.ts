@@ -1,3 +1,4 @@
+import { relayBook } from '../sessions/session-relays-pure.ts';
 import { bestCircularOrder } from './network-circuit-macro-pure.ts';
 import { circuitRadius } from './network-circuit-size-pure.ts';
 import { canonicalNets, linesOf } from './network-circuit-seating-pure.ts';
@@ -6,7 +7,7 @@ import { newcomerSeat } from './network-circuit-seat-pure.ts';
 export type At = {x: number, z: number};
 export type Disc = {x: number, z: number, r: number};
 export type Net = {id: string, ends: string[]};
-export type Member = {id: string, chain?: string|null, code?: string|null, handoffCodes?: string[]|null, handoff_codes?: string[]|null, launcher?: string|null, launcher_code?: string|null, live_launcher_code?: string|null, r?: number};
+export type Member = {id: string, chain?: string|null, code?: string|null, handoffCodes?: string[]|null, handoff_codes?: string[]|null, launcher?: string|null, launcher_code?: string|null, live_launcher_code?: string|null, number?: number|null, formerNumbers?: number[]|null, launcherNumber?: number|null, r?: number};
 export type Hierarchy = {members: Member[], parent: Map<string, string>, children: Map<string, string[]>, roots: string[], trees: string[][], autonomous: string[]};
 export type RadiusOf = (id: string) => number;
 export type Unit = {ids: string[], spots: Map<string, At>, R: number};
@@ -28,14 +29,12 @@ const canonical = (members: Member[]) => [...members].sort((a, b) => byText(name
 
 export function circuitHierarchy(members: Member[]): Hierarchy {
   const ordered = canonical(members);
-  const byCode: Map<string, string> = new Map();
-  for (const m of ordered) {
-    for (const code of [m.code, ...(m.handoffCodes || m.handoff_codes || [])]) if (code && !byCode.has(code)) byCode.set(code, m.id);
-  }
+  const book = relayBook([...ordered].reverse(), (m) => ({ number: m.number, code: m.code, formerNumbers: m.formerNumbers,
+    formerCodes: m.handoffCodes || m.handoff_codes }));
   const parent: Map<string, string> = new Map();
   for (const m of ordered) {
     const launcher = m.live_launcher_code || m.launcher_code || m.launcher;
-    const lead = launcher ? byCode.get(launcher) : undefined;
+    const lead = launcher ? book.find(m.launcherNumber, launcher)?.id : undefined;
     let up = lead;
     while (up && up !== m.id) up = parent.get(up);
     if (lead && !up) parent.set(m.id, lead);

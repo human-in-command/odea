@@ -117,15 +117,15 @@ const strayed = (name, by) => {
 };
 
 test('a tower far from what it talks to comes back, two at most, counted from the middle of its project', () => {
-  const ground = strayed('13', 900), was = ground.seats.get('13'), partner = ground.seats.get('1');
+  const ground = strayed('16', -115), was = ground.seats.get('16'), partner = ground.seats.get('4');
   const moves = mendProjects(request(ground));
   assert.ok(moves.length >= 1 && moves.length <= 2);
-  const back = moves.find((m) => m.name === '13');
+  const back = moves.find((m) => m.name === '16');
   assert.ok(Math.hypot(back.to.x - partner.x, back.to.z - partner.z) < Math.hypot(was.x - partner.x, was.z - partner.z) / 2);
 });
 
 test('mending comes to rest, and never puts a tower on another nor on the place of one out of sight', () => {
-  const ground = strayed('13', 900), members = day().filter((s) => s.chain !== '20');
+  const ground = strayed('16', -115), members = day().filter((s) => s.chain !== '20');
   let rounds = 0;
   for (; rounds < 20; rounds++) {
     const moves = mendProjects(request(ground, NETS, members));
@@ -140,19 +140,19 @@ test('mending comes to rest, and never puts a tower on another nor on the place 
 test('a mended tower goes out of its project only where no neighbour stands', () => {
   const alone = day().map((s) => ({ ...s, launcher: null })), small = circuitRadius(0);
   const reachOf = ({ seats }) => Math.max(...[...seats.values()].map((p) => Math.hypot(p.x, p.z)));
-  const grownBy = (away) => {
+  const grownBeside = (neighbour) => {
     const ground = layoutG5({ sessions: alone.map((s) => ({ ...s, repo: 'atlas' })), humans: [], threads: [] }, G5).seats.get('atlas');
-    const was = reachOf(ground), [left] = [...ground.seats].sort((a, b) => a[1].x - b[1].x)[0];
+    const was = reachOf(ground), [right] = [...ground.seats].sort((a, b) => a[1].x - b[1].x)[18];
     ground.at = { x: 0, z: 0 };
-    const asked = request(ground, [1, 2, 3].map((i) => ({ id: `x${i}`, ends: [`s:${left}`, 's:90'] })), alone);
-    const boreal = { size: 60, at: { x: was + small + 78 + away, z: 0 }, seats: new Map([['90', { x: 0, z: 0 }]]) };
-    const moves = mendProjects({ ...asked, sessions: [...asked.sessions, { ...session(90), repo: 'boreal' }], seats: new Map([...asked.seats, ['boreal', boreal]]) });
-    assert.equal(moves.length, 1);
-    Object.assign(ground.seats.get(moves[0].name), moves[0].to);
+    const asked = request(ground, Array.from({ length: 8 }, (_, i) => ({ id: `x${i}`, ends: [`s:${right}`, 's:90'] })), alone);
+    const aside = (name, away) => [name, { size: 60, at: { x: was + small + 78 + away, z: 0 }, seats: new Map([[name, { x: 0, z: 0 }]]) }];
+    const others = [aside('90', 120), ...(neighbour ? [aside('91', 42)] : [])];
+    const moves = mendProjects({ ...asked, sessions: [...asked.sessions, ...others.map(([name]) => ({ ...session(Number(name)), launcher: null, repo: name }))], seats: new Map([...asked.seats, ...others]) });
+    for (const { repo, name, to } of moves) if (repo === 'atlas') Object.assign(ground.seats.get(name), to);
     return reachOf(ground) - was;
   };
-  assert.ok(grownBy(400) > 20);
-  assert.ok(grownBy(42) < 5);
+  assert.ok(grownBeside(false) > 20);
+  assert.ok(grownBeside(true) < 5);
 });
 
 test('islandSessionsForTidy excludes external and team-lent sessions when B2 sharing is active', () => {

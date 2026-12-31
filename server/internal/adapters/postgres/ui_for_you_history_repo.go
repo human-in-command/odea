@@ -122,6 +122,9 @@ func (r *UIRepo) ListForYouHistoryRows(ctx context.Context, userID int64, reques
 		effMode := apiv3.QuestionAnswerMode(answerMode).Effective()
 		question.AnswerMode = effMode
 		row.WithdrawnBy = string(domain.QuestionCloserOf(withdrawnBy, reader, author))
+		if question.ExpiredAt != nil {
+			row.WithdrawnBy = string(apiv3.QuestionCloserExpired)
+		}
 		if effMode == apiv3.QuestionAnswerModeEach {
 			rowAnswerText, err = r.crypto.readOptionalContentTextPtr(domain.ThreadContentScope("request_statuses", "answer_text", question.ThreadID), rowStatusKeyID, rowAnswerText)
 			if err != nil {
@@ -191,7 +194,7 @@ const forYouQuestionColumnsSQL = `
 		       m.content,
 		       m.summary, m.options, m.content_key_id, m.recommended, m.created_at,
 		       rs.received_at, rs.started_at, rs.eta_minutes, qr.remind_at, m.confidences, m.stakes,
-		       ps.display_name, rc.slot, rc.color`
+		       ps.display_name, rc.slot, rc.color, m.urgency, m.expires_at, m.expired_at`
 
 func (r *UIRepo) scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (uiports.UIPendingRequest, *string, *forYouPendingReqMeta, error) {
 	var (
@@ -220,7 +223,7 @@ func (r *UIRepo) scanForYouQuestion(row pgx.Rows, userID int64, extra ...any) (u
 		&item.Content, &summary, &item.Options, &contentKeyID,
 		&item.Recommended, &item.CreatedAt,
 		&item.ReceivedAt, &item.StartedAt, &item.ETAMinutes, &item.RemindAt,
-		&confidences, &stakes, &projectName, &item.ColorSlot, &colorHex,
+		&confidences, &stakes, &projectName, &item.ColorSlot, &colorHex, &item.Urgency, &item.ExpiresAt, &item.ExpiredAt,
 	}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return item, nil, nil, fmt.Errorf("scan pending request: %w", err)

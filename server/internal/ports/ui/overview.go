@@ -62,6 +62,7 @@ type UIOverviewSessionRow struct {
 	HandoffState     string
 	// SpawnParentCode is the code of the session whose spawn action created this one.
 	SpawnParentCode  *string
+	SpawnParentID    *int64
 	AccountType      domain.ToolAccountType
 	PromptCacheTTL   domain.CacheWriteTTL
 	LastCacheWrite5m int64

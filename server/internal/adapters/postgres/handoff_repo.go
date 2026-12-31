@@ -46,6 +46,11 @@ func (r *OrchestrationRepo) CompleteHandoffAttachment(
 	if !done {
 		return false, nil, nil
 	}
+	if err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
+		return continueSessionLineage(txCtx, QuerierFromContext(txCtx, r.pool), domain.LineageCauseHandoff, predecessorSessionID, successorSessionID)
+	}); err != nil {
+		return false, nil, err
+	}
 	var predAgentID int64
 	if err := q.QueryRow(ctx, `SELECT agent_id FROM sessions WHERE id = $1`, predecessorSessionID).Scan(&predAgentID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, nil, fmt.Errorf("load predecessor %d agent: %w", predecessorSessionID, err)

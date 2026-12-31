@@ -115,6 +115,8 @@ type quotaAccountItem struct {
 	Availability          quotaAvailability          `json:"availability"`
 	Mode                  apiv3.SubscriptionMode     `json:"mode"`
 
+	Properties domain.SubscriptionProperties `json:"properties"`
+
 	AccessMode              domain.AccessMode            `json:"access_mode"`
 	CredentialCustody       domain.CredentialCustody     `json:"credential_custody"`
 	CredentialState         domain.CredentialState       `json:"credential_state"`
@@ -256,6 +258,12 @@ type SetPreferredToolResponse struct {
 type setPromptCacheTTLResponse struct {
 	AccountID      int64                    `json:"account_id"`
 	PromptCacheTTL *apiv3.PromptCacheChoice `json:"prompt_cache_ttl"`
+}
+
+type setKeyTermsResponse struct {
+	AccountID    int64               `json:"account_id"`
+	UnusedCredit *apiv3.UnusedCredit `json:"unused_credit"`
+	AtZero       *apiv3.AtZero       `json:"at_zero"`
 }
 
 // SetBillingTierResponse is the billing-tier response.

@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -112,5 +113,33 @@ func TestRefusedReliefSuccessorThreadsReachItsReplacement(t *testing.T) {
 		if got := insertID(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, foreignID, replacement); got <= unread {
 			t.Fatalf("%s: reads_from = %d, the history before the invitation (%d) became visible", order.name, got, unread)
 		}
+	}
+
+	left := session("cccc1", "cccc1")
+	pending := handoff(left)
+	action := func() int64 {
+		act, err := repo.CreateAction(ctx, domain.Action{
+			Type: domain.ActionTypeSessionSpawn, TargetSessionID: &left, RequesterKind: domain.RequesterKindOperator, RequesterHandle: "Odea",
+			Depth: 1, State: domain.ActionStateRequested, Parameters: []byte(`{}`), RequestedAt: now,
+		})
+		if err != nil {
+			t.Fatalf("CreateAction: %v", err)
+		}
+		return act.ID
+	}
+	for _, actionID := range []int64{action(), action()} {
+		if err := repo.RepointHandoffLaunch(ctx, pending, actionID, now); err != nil {
+			t.Fatalf("RepointHandoffLaunch: %v", err)
+		}
+		if got, err := repo.GetHandoffByActionID(ctx, actionID); err != nil || got.ID != pending || got.State != domain.HandoffStateLaunch {
+			t.Fatalf("handoff of action %d = %+v, %v", actionID, got, err)
+		}
+	}
+	gone, err := postgres.NewWorkerRepo(pool).AbandonHandoff(ctx, pending, domain.HandoffAbandonLaunchFailed, "launch rejected", now)
+	if err != nil || !gone {
+		t.Fatalf("AbandonHandoff: done=%v err=%v", gone, err)
+	}
+	if err := repo.RepointHandoffLaunch(ctx, pending, action(), now); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("repoint of an abandoned handoff = %v, want a conflict", err)
 	}
 }

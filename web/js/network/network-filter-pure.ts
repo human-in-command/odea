@@ -1,4 +1,5 @@
 import { armedWakeup, drawnThreadSessions } from './network-pure.ts';
+import { lineKey, memberKeys } from '../sessions/session-relays-pure.ts';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 import type { UiOverviewThread as FilterThread } from '../../../tests/front/types/api.generated.js';
@@ -42,8 +43,8 @@ export function scheduledThreads(threads: FilterThread[]|null|undefined): Filter
 export function seatedCodes(threads: FilterThread[]): Set<string> {
   const out = new Set<string>();
   for (const t of threads) {
-    for (const p of drawnThreadSessions(t)) out.add(p.code);
-    for (const c of t.members || []) out.add(c);
+    for (const p of drawnThreadSessions(t)) out.add(lineKey(p));
+    for (const key of memberKeys(t)) out.add(key);
   }
   return out;
 }

@@ -38,6 +38,7 @@ var autoAnswerFactsSQL = `
 	       m.kind = 'request' AND m.answered_at IS NULL AND m.withdrawn_at IS NULL AND m.deleted_at IS NULL,
 	       EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id)
 	         OR EXISTS (SELECT 1 FROM question_reminders qr WHERE qr.message_id = m.id),
+	       m.expires_at IS NOT NULL,
 	       COALESCE(u.auto_answer_threshold, ''), u.auto_answer_threshold_set_at,
 	       pr.id, COALESCE(pr.auto_answer_threshold, ''), pr.auto_answer_threshold_set_at,
 	       COALESCE(au.user_id, aum.owner_user_id, 0), COALESCE(au.agent_type, ''),
@@ -92,7 +93,7 @@ func loadAutoAnswerFacts(ctx context.Context, q Querier, requestIDs []int64, enc
 		if err := rows.Scan(
 			&f.RequestID, &f.ThreadID, &f.ThreadState, &f.ThreadOwnerUserID, &f.ThreadTeamID,
 			&f.AskedUserID, &f.HumanAgentID, &f.CreatedAt,
-			&options, &contentKeyID, &f.Recommended, &confidences, &stakes, &answerMode, &f.Pending, &f.Held,
+			&options, &contentKeyID, &f.Recommended, &confidences, &stakes, &answerMode, &f.Pending, &f.Held, &f.Timed,
 			&global, &globalSetAt, &projectID, &project, &projectSetAt,
 			&f.AuthorUserID, &f.AuthorAgentType, &f.AuthorGateway, &f.AuthorAgentID, &f.AuthorSessionID,
 			&participants,
@@ -144,7 +145,7 @@ func (r *WorkerRepo) ListAutoAnswerCandidates(ctx context.Context, createdBefore
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		WHERE m.kind = 'request' AND m.confidences IS NOT NULL AND m.stakes = 'none'
-		  AND m.answer_mode = 'any'
+		  AND m.answer_mode = 'any' AND m.expires_at IS NULL
 		  AND m.answered_at IS NULL AND m.withdrawn_at IS NULL AND m.deleted_at IS NULL
 		  AND m.created_at <= $1 AND t.state = 'open'
 		  AND NOT EXISTS (SELECT 1 FROM auto_answers aa WHERE aa.message_id = m.id)

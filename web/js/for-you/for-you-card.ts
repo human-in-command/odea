@@ -18,6 +18,7 @@ import { sendLabel } from './for-you-send-pure.ts';
 import { armSwipe } from './for-you-swipe.ts';
 import { canSwipeRight } from './for-you-swipe-pure.ts';
 import { departureLine, holdButton } from './auto-answers.ts';
+import { levelBadge, timedBanner } from './for-you-cadence.ts';
 import { deckCard } from './for-you-deck.ts';
 import { deckSignature } from './for-you-deck-pure.ts';
 
@@ -70,7 +71,7 @@ function cardActions(q: Question | DeckEntry, zone: HTMLElement) {
     onclick: f }, h('span', { class: 'pt-circle' }, doIcon(icon)), h('span', { text: label }));
   const openThread = () => navigate(`/threads/${q.thread_id}`);
   const row = h('div', { class: 'pt-actions' },
-    'deck' in q ? null : remindAction(q, zone),
+    'deck' in q || q.expires_at ? null : remindAction(q, zone),
     action('fil', t('pt.open_thread'), 'fil', openThread),
     moreAction(openThread),
     action('prec', tp('visio.prev_img'), 'prec', () => push('precedente')),
@@ -203,6 +204,7 @@ function cardTop(q: Question) {
       forYouCorner(q, h('span', { class: 'pt-cage', dataset: { rid: String(q.request_id) }, text: shortAge(q) }))),
     authorSmall(questionCardAuthor(q)),
     // Place departure at the top so it is visible without scrolling.
+    'deck' in q || !q.expires_at ? levelBadge(q.tier === 'blocking' ? 'blocking' : undefined) : timedBanner(q.created_at, q.expires_at),
     'deck' in q || !q.auto_departs_at ? null : departureLine(q)];
 }
 
@@ -252,7 +254,7 @@ function decisionCard(q: Question, zone: HTMLElement): HTMLElement {
 
   armEnter(cardForm);
 
-  const card = h('article', { class: 'pt-card above', dataset: { rid: String(rid) },
+  const card = h('article', { class: `pt-card above pt-tier-${q.tier || 'normal'}`, dataset: { rid: String(rid) },
     'aria-label': title ? refPlainText(title) : tp('pt.decision_aria') },
   ...cardTop(q),
   title ? h('h2', { class: 'pt-ctitle' }, refNodes(title)) : null,

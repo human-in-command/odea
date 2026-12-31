@@ -205,4 +205,7 @@ func TestCarriesSystemAnswer(t *testing.T) {
 	if CarriesSystemAnswer(left, []byte(`{}`)) || CarriesSystemAnswer("joined", []byte(`{"unblocked_questions":[4]}`)) {
 		t.Error("nothing else does")
 	}
+	if !CarriesSystemAnswer(string(EventKindQuestionExpired), nil) {
+		t.Error("an expiry carries the outcome the author waits for")
+	}
 }

@@ -96,11 +96,14 @@ func (s *Service) checkHandoffAttachmentGuard(txCtx context.Context, handoff dom
 
 func (s *Service) completeAttachedHandoff(txCtx context.Context, handoff domain.Handoff, oldSess domain.SessionDetail, sess domain.SessionDetail, predLabel string, now time.Time) (bool, []domain.HandoffTransferredThread, error) {
 	succLabel := fmt.Sprintf("%s#%s", sess.Handle(), sess.Code)
-	relayContent := domain.HandoffLineContent(predLabel, succLabel)
 	detail := s.handoffEventData(txCtx, handoff, oldSess)
 	detail.SuccessorSessionID = sess.ID
 	detail.Predecessor = predLabel
 	detail.Successor = succLabel
+	if oldSess.Code != "" && sess.Code == oldSess.Code {
+		detail.Relay = s.successorRelayRank(txCtx, handoff)
+	}
+	relayContent := domain.HandoffTakeoverContent(detail)
 	_, relayEvData, encErr := domain.EncodeEventFields(domain.InvitedEvent{Cause: domain.InviteCauseHandoff, Handoff: &detail})
 	if encErr != nil {
 		return false, nil, encErr

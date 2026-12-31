@@ -9,7 +9,7 @@ type addBlockBody struct {
 	Attachment  *int64            `json:"attachment" api:"min=1.0"`
 	Caption     string            `json:"caption" api:"null"`
 	Choices     []json.RawMessage `json:"choices" api:"null,items=@choiceBody"`
-	Recommended *int              `json:"recommended" api:"hidden"`
+	Recommended *int              `json:"recommended" api:"null"`
 	Beside      bool              `json:"beside" api:"default=false"`
 	Panel       *int64            `json:"panel" api:"min=1.0"`
 	After       *int64            `json:"after" api:"min=0.0"`

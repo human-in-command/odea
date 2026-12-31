@@ -26,6 +26,8 @@ Connect local model servers (`Ollama`, `vLLM`, `llama.cpp`, OpenAI-compatible), 
 
 A key that a tool already keeps on one of your machines can be entrusted to Odea without copying it, so that it serves on all of them. On the subscription, **Use the key found on `<machine>`** does it in one confirmed click. An agent asks with `odea entrust-key <subscription> --machine <machine> --thread <id>` (subscription numbers: `odea machines`), and only you answer, on the card in **For you**: it names the subscription, the machine, and the tools that would stop using the subscription. Nothing is read before your yes, neither the agent nor the thread ever sees the key, and the copy on the machine stays. It is one way, the request expires after 24 hours, and the machine must be online and reach Odea over HTTPS or on a local address.
 
+An agent can also ask you to change a setting of a subscription: its mode, its preferred tool or its cache lifetime (`odea propose-setting <subscription> <setting> <value> --why <text> --thread <id>`). The card in **For you** shows the value before and after and the reason given. Nothing changes before your answer, and if the setting changed in the meantime, nothing is applied.
+
 ![Subscriptions view showing Local, Free, and Paid tiers with ZDR and Supervised marks](../screenshots/subscriptions-dark.webp)
 
 ## 5. Intelligence Levels and Explicit Fallback Cascade
@@ -42,7 +44,7 @@ Inspect what will run out and when (P10/P90 quota projections), calls by paid, f
 
 ## 7. Machines — Connected Hosts, Tools, Projects and MCP Audit
 
-Connect Linux and Windows hosts ([macOS is not usable yet](../reference/compatibility.md)) to one Odea server using the signed Go connector (`odea`). Inspect connected machines, detected CLI tools, approved projects, global per-machine MCP audit and active sessions without sharing provider logins between teammates.
+Connect Linux and Windows hosts ([macOS has only been tried on a CI runner](../reference/compatibility.md#macos)) to one Odea server using the signed Go connector (`odea`). Inspect connected machines, detected CLI tools, approved projects, global per-machine MCP audit and active sessions without sharing provider logins between teammates.
 
 ![Machines screen showing connected hosts, detected CLI tools, approved projects, global MCP audit and active sessions](../screenshots/machines-dark.webp)
 
@@ -68,7 +70,7 @@ The Network view, live in 3D and shown here in its Circuit style, renders each p
 
 | Workflow | Who it is for | How Odea runs it |
 |---|---|---|
-| **Software Engineering & Infra** | Solo builders & engineering teams | Coordinate Claude Code, Codex CLI, Gemini CLI, Cursor Agent, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe and local `Ollama`/`vLLM` sessions across Linux and Windows (macOS is not usable yet); each member uses their own official CLI binaries and logins with no credential sharing. |
+| **Software Engineering & Infra** | Solo builders & engineering teams | Coordinate Claude Code, Codex CLI, Gemini CLI, Cursor Agent, OpenCode, Grok Build, ZCode, Pi, Mistral Vibe and local `Ollama`/`vLLM` sessions across Linux and Windows (macOS has only been tried on a CI runner); each member uses their own official CLI binaries and logins with no credential sharing. |
 | **Creative, Editorial & Product Studios** | Designers, editors, product & marketing teams | Native inline viewers for images, PDFs, Office files, Mermaid, KaTeX, HTML, audio, video, diffs, ZIP archives and code; block-by-block Review Decks with sentence diffs; revocable zero-account **Guest Gateways** for clients or external specialists. |
 | **Finance, Ops, Advisory & Back-Office** | Founders, ops leads, consultants & analysts | Point agents at plain local folders (`--folder`, **no Git**) for invoice reconciliation, quote comparisons, contract checks or compliance reviews. Reviewers decide from **For You** on desktop or phone without opening a terminal. |
 | **Personal Routines & Watch** | Power users & executives | Persistent server-side scheduled wake-ups (`odea wake` / `odea reveil`), silent checks that write only when something matters, and self-contained decision cards clearable in two taps from a phone. |

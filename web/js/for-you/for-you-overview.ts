@@ -4,6 +4,7 @@ import { formatDayMonth, formatHourMinute } from '../core/formats-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { doIcon, ptReadDraft } from './for-you-shared.ts';
 import { dayMark } from './for-you-frieze-pure.ts';
+import { countdown, levelBadge } from './for-you-cadence.ts';
 import { OVERVIEW_GROUPS, carouselOverviewGroups, isCarouselPendingKind } from './for-you-shape-pure.ts';
 import { tint } from './for-you-shape.ts';
 
@@ -39,7 +40,8 @@ function rowBadge(row: Row) {
     return h('span', { class: 'p2-hist-badge is-reminded', text: tp('frise.badge_aside_reminded') });
   }
   const tag = row.by === 'withdrawn' ? 'frise.withdrawn_tag'
-    : (row.by === 'closed' || row.by === 'closed_by_you') ? 'frise.closed_tag' : 'frise.badge_answered';
+    : (row.by === 'closed' || row.by === 'closed_by_you') ? 'frise.closed_tag'
+      : row.by === 'expired' ? 'frise.expired_tag' : 'frise.badge_answered';
   return h('span', { class: `p2-hist-badge is-answered${row.by ? ` by-${row.by}` : ''}`, text: tp(tag) });
 }
 
@@ -100,11 +102,14 @@ export function buildHistoryNodes({ pendingCount, doneCount, rows, histRows, has
           h('span', { class: 'p2-overview-count', text: String(list.length) }))),
       h('div', { class: 'p2-hist-list', role: 'list', 'aria-labelledby': headId },
         list.map((row, i) => h('button', {
-          class: `p2-hist-row ${row.kind}` + (row.by ? ` by-${row.by}` : ''),
+          class: `p2-hist-row ${row.kind}` + (row.by ? ` by-${row.by}` : '')
+            + (row.kind === 'waiting' && row.level ? ` level-${row.level}` : ''),
           type: 'button', role: 'listitem', style: tint(row.color), onclick: () => onOpenRow(row.key) },
         h('span', { class: 'p2-hist-top' }, h('i', { class: 'p2-hist-dot', 'aria-hidden': 'true' }),
           h('span', { class: 'p2-hist-sub', text: row.subject || row.title }),
           row.author ? h('span', { class: 'p2-hist-author', text: row.author }) : null,
+          row.kind === 'waiting' ? levelBadge(row.level) : null,
+          row.kind === 'waiting' && row.askedAt && row.expiresAt ? countdown(row.askedAt, row.expiresAt, 'pt-timer') : null,
           rowBadge(row),
           h('time', { class: 'p2-hist-time', datetime: row.at, text: historyTime(row, list[i - 1]) })),
         h('span', { class: 'p2-hist-title', text: row.author ? row.title : '' }),

@@ -211,7 +211,7 @@ function closingRow(rid: number, cardOf: () => HTMLElement, qstat: HTMLElement):
     }
     note.sending = false;
     ptState.closeNotes.delete(rid);
-    const withdrawnBy = reply?.withdrawal?.withdrawn_by === 'author' || reply?.withdrawal?.withdrawn_by === 'reader'
+    const withdrawnBy = reply?.withdrawal?.withdrawn_by === 'author' || reply?.withdrawal?.withdrawn_by === 'reader' || reply?.withdrawal?.withdrawn_by === 'expired'
       ? reply.withdrawal.withdrawn_by : 'reader';
     ptState.callbacks.ptWithdrawnHere(rid, rid, {
       withdrawn_at: reply?.withdrawal?.withdrawn_at || new Date().toISOString(),

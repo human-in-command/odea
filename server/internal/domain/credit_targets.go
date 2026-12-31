@@ -111,7 +111,7 @@ func (t *CreditTargets) excludeUnavailableAccounts(
 		failing[prov] = failing[prov] || fails
 		// Beside the account the session leaves, only one Odea may pick by itself
 		// counts: otherwise it would keep the healthy ones of its provider out.
-		setAside := prov == sourceProv && (acc.ManualOnly || left[acc.ID] || accountQuotaPaused(acc, nil, now))
+		setAside := prov == sourceProv && (acc.ManualOnly || BillsAtZero(acc) || left[acc.ID] || accountQuotaPaused(acc, nil, now))
 		if prov == sourceProv {
 			for _, quota := range PauseKeys(acc.Capabilities)[1:] {
 				if accountQuotaPaused(acc, []string{quota}, now) {

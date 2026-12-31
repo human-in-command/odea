@@ -218,6 +218,13 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 				apiv3.FieldProblem{Name: "request.replaces", Problem: "unknown request in thread"},
 			)
 		}
+		if oldMsg.ExpiredAt != nil {
+			return domain.Conflict(
+				apiv3.CodeAlreadyExpired,
+				fmt.Sprintf("Question #%d has expired and can no longer be replaced.", oldID),
+				"Remove this ID from 'request.replaces' and resend the question.",
+			).WithDetail("request_id", oldID)
+		}
 		if oldMsg.WithdrawnAt != nil {
 			return domain.Conflict(
 				apiv3.CodeAlreadyWithdrawn,
@@ -230,19 +237,6 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 		}
 	}
 	return s.validatePostSelfContainedQuestion(in, th)
-}
-
-// validatePostSelfContainedQuestion requires confirmation for human questions.
-func (s *Service) validatePostSelfContainedQuestion(in PostMessageInput, th domain.Thread) error {
-	if in.Question && !in.Confirm {
-		return domain.Conflict(
-			apiv3.CodeSelfContainedConfirmReq,
-			`Heads-up: the user may not currently be looking at the discussion thread — your question lands alone in "For You" (without your previous messages).`,
-			`Are you sure your question is fully self-contained (problem, context, impact of each option, or exact text to validate included — without "see above")? `+
-				`If yes, re-run with --confirm (request.confirm: true). Otherwise, rewrite it so it stands on its own, then pass --confirm.`,
-		).WithDetail("thread_id", th.ID)
-	}
-	return nil
 }
 
 // evaluatePostConduct evaluates write-time conduct rules for agent sessions.
@@ -369,7 +363,8 @@ func (s *Service) checkPostBlindWrite(txCtx context.Context, actor domain.Actor,
 		WithDetail("read", fmt.Sprintf("/api/v3/threads/%d/messages?after=%d", th.ID, after))
 }
 
-func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind, content, summary string, replyTo *int64, replyToDefaulted bool, optionsJSON []byte, recommended *int, answerMode apiv3.QuestionAnswerMode, card domain.CardConfidence, in PostMessageInput, recipients []resolvedTarget, now time.Time) (domain.Message, error) {
+func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Actor, th domain.Thread, author resolvedActorIdentity, kind, content, summary string, replyTo *int64, replyToDefaulted bool, optionsJSON []byte, recommended *int, answerMode apiv3.QuestionAnswerMode, card domain.CardConfidence, timing domain.QuestionTiming, in PostMessageInput, recipients []resolvedTarget, now time.Time) (domain.Message, error) {
+	expiresAt := questionExpiresAt(timing, now)
 	msg, err := s.stores.MessageWrites.CreateMessage(txCtx, domain.Message{
 		ThreadID:         th.ID,
 		OwnerUserID:      th.OwnerUserID,
@@ -388,6 +383,8 @@ func (s *Service) createPostMessageRecord(txCtx context.Context, actor domain.Ac
 		Options:          optionsJSON,
 		Recommended:      recommended,
 		AnswerMode:       answerMode,
+		Urgency:          timing.Urgency,
+		ExpiresAt:        expiresAt,
 		CreatedAt:        now,
 
 		Confidences:        card.Confidences,
