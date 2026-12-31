@@ -1,4 +1,5 @@
 
+import { lineKey } from '../sessions/session-relays-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { countsBarSig } from './network-panel-diff-pure.ts';
 import {
@@ -65,7 +66,7 @@ interface ViewGraph {
   G: { pauseAnimation(): void } | null;
   thr: OverviewWindow['thresholds'] | Record<string, never> | null;
   nodes: Map<string, SceneNode>;
-  byCode?: Map<string, { node?: SceneNode }>;
+  find?: (number: number | null | undefined, code: string) => { node?: SceneNode } | undefined;
   byHum?: Map<string, { node?: SceneNode }>;
 }
 
@@ -469,9 +470,9 @@ export function openOvSessionSheet(sid: number | null | undefined) {
   }).catch(() => {});
 }
 
-function hlSession(code: string | null) {
+function hlSession(session: { session_id?: number; code: string } | null) {
   if (!graph.G) return;
-  hoverHighlight((code && graph.byCode && graph.byCode.get(code)) ? graph.byCode.get(code)?.node || null : null);
+  hoverHighlight((session && graph.find?.(session.session_id, session.code)?.node) || null);
 }
 
 function humanHl(handle: string | null) {
@@ -486,11 +487,11 @@ function hlThread(id: number | null) {
 }
 
 export function hlRow(node: SceneNode | null | undefined) {
-  const code = node && node.sess ? node.sess.code : null;
+  const key = node && node.sess ? lineKey(node.sess) : null;
   const tid = node && node.fil ? String(node.fil.id) : null;
   const hum = node && node.humain ? node.humain.handle : null;
   $$('.ov-srow', $('#ov-sess-list')).forEach((r) =>
-    r.classList.toggle('hl', (!!code && r.dataset.code === code) ||
+    r.classList.toggle('hl', (!!key && r.dataset.key === key) ||
                              (!!hum && r.dataset.hum === hum)));
   $$('.ov-trow', $('#ov-threads-panel')).forEach((r) =>
     r.classList.toggle('hl', !!tid && r.dataset.id === tid));

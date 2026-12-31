@@ -478,7 +478,7 @@ export interface NetworkGraph {
   aviz: Map<string, AgentViz>;
   hviz: Map<string, HumanViz>;
   tviz: Map<string, ThreadViz>;
-  byCode: Map<string, { s: NodeSession; node: SceneNode }>;
+  find: (number: number | null | undefined, code: string | null | undefined) => { s: NodeSession; node: SceneNode } | undefined;
   byHum: Map<string, { x: NodeHuman; node: SceneNode }>;
   hoverNode: SceneNode | null;
   hoverLink: SceneLink | null;

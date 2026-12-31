@@ -29,6 +29,9 @@ export interface EntrySession {
   code?: string | null;
   handoffCodes?: string[] | null;
   launcher?: string | null;
+  number?: number | null;
+  formerNumbers?: number[] | null;
+  launcherNumber?: number | null;
   liaisonTeams?: number[];
 }
 export interface EntryThread {
@@ -67,6 +70,9 @@ export interface Session {
   code: string | null;
   handoffCodes?: string[] | null;
   launcher: string | null;
+  number?: number | null;
+  formerNumbers?: number[] | null;
+  launcherNumber?: number | null;
 }
 export type SeatedSession = Session & { lx: number; lz: number; x: number; z: number; rank?: number; head?: boolean };
 export interface Thread {

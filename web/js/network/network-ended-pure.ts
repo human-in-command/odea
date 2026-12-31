@@ -5,6 +5,7 @@ import type {
   UiOverviewHuman as UiHuman,
 } from '../../../tests/front/types/api.generated.js';
 import { MIN_MS, moment, sinceWindow } from './network-strip-pure.ts';
+import { keptMembers, lineKey, memberKeys, sessionKeys } from '../sessions/session-relays-pure.ts';
 import { isHibernatedSession } from '../sessions/warm-hibernate-pure.ts';
 
 export type SceneWindow = { sessions?: UiSession[] | null; threads?: UiThread[] | null; humans?: UiHuman[] | null; since?: string | null; bucket_min?: number };
@@ -29,15 +30,15 @@ export function withoutTerminated<W extends SceneWindow>(w: W|null|undefined, sl
   const hidden = (s: UiSession) => s.state === 'ended' && !isHibernatedSession(s) && (!slice || !aliveDuring(s, slice));
   const shown = sessions.filter((s) => !hidden(s));
   if (shown.length === sessions.length) return w;
-  const parts = new Set(sessions.filter(hidden).map((s) => s.code));
-  for (const s of shown) parts.delete(s.code);
+  const parts = new Set(sessions.filter(hidden).flatMap(sessionKeys));
+  for (const key of shown.flatMap(sessionKeys)) parts.delete(key);
     const threads: UiThread[] = [];
   for (const t of w.threads || []) {
-    const ts = (t.sessions || []).filter((p) => !parts.has(p.code));
-    const members = (t.members || []).filter((c) => !parts.has(c));
+    const ts = (t.sessions || []).filter((p) => !parts.has(lineKey(p)));
+    const kept = keptMembers(t, (key) => !parts.has(key)), members = kept.members;
     const lost = ts.length < (t.sessions || []).length || members.length < (t.members || []).length;
     if (lost && !ts.length && !members.length && !(t.humans || []).length && !(t.human_members || []).length) continue;
-    threads.push(lost ? { ...t, sessions: ts, members: members } : t);
+    threads.push(lost ? { ...t, sessions: ts, ...kept } : t);
   }
   const guards = new Set(threads.map((t) => t.id));
   const humans = (w.humans || []).map((x) => ({ ...x,
@@ -54,22 +55,22 @@ export function withoutClosedThreads<W extends SceneWindow>(w: W|null|undefined,
   const openOnes = new Set<string>(), closedOnes = new Set<string>();
   for (const t of wires) {
     const target = closed(t) ? closedOnes : openOnes;
-    for (const p of t.sessions || []) target.add(p.code);
-    for (const c of t.members || []) target.add(c);
+    for (const p of t.sessions || []) target.add(lineKey(p));
+    for (const key of memberKeys(t)) target.add(key);
   }
   const parts = new Set([...closedOnes].filter((c) => !openOnes.has(c) && !workingOnes.has(c)));
     const threads: UiThread[] = [];
   for (const t of wires) {
     if (closed(t)) continue;
-    const ts = (t.sessions || []).filter((p) => !parts.has(p.code));
-    const members = (t.members || []).filter((c) => !parts.has(c));
+    const ts = (t.sessions || []).filter((p) => !parts.has(lineKey(p)));
+    const kept = keptMembers(t, (key) => !parts.has(key)), members = kept.members;
     const lost = ts.length < (t.sessions || []).length || members.length < (t.members || []).length;
-    threads.push(lost ? { ...t, sessions: ts, members: members } : t);
+    threads.push(lost ? { ...t, sessions: ts, ...kept } : t);
   }
   const guards = new Set(threads.map((t) => t.id));
   const humans = (w.humans || []).map((x) => ({ ...x,
     threads: (x.threads || []).filter((p) => guards.has(p.thread_id)) }));
-  return { ...w, sessions: (w.sessions || []).filter((s) => !parts.has(s.code)), threads: threads, humans: humans } as unknown as W;
+  return { ...w, sessions: (w.sessions || []).filter((s) => !sessionKeys(s).some((key) => parts.has(key))), threads: threads, humans: humans } as unknown as W;
 }
 
 // Live excludes left sessions (member === false) while keeping legacy payloads without member; replay keeps all.
@@ -82,14 +83,18 @@ export function drawnThreadSessions(thread: UiThread|null|undefined, isReplay: b
 export function drawnSessionThreadCount(session: UiSession|null|undefined, threads: UiThread[]|null|undefined, isReplay: boolean = false): number {
   if (!session) return 0;
   if (!Array.isArray(threads)) return (session.threads || []).length;
-  return session.code ? drawnThreadCounts(threads, isReplay).get(session.code) || 0 : 0;
+  return session.code ? countedThreads(drawnThreadCounts(threads, isReplay), session) : 0;
+}
+
+export function countedThreads(counts: Map<string, number>, session: UiSession): number {
+  return sessionKeys(session).reduce((found, key) => found || counts.get(key) || 0, 0);
 }
 
 export function drawnThreadCounts(threads: (UiThread | null | undefined)[], isReplay: boolean = false): Map<string, number> {
   const counts: Map<string, number> = new Map();
   for (const t of threads) {
     if (!t) continue;
-    for (const code of new Set([...drawnThreadSessions(t, isReplay).map((p) => p.code), ...(t.members || [])])) counts.set(code, (counts.get(code) || 0) + 1);
+    for (const key of new Set([...drawnThreadSessions(t, isReplay).map(lineKey), ...memberKeys(t)])) counts.set(key, (counts.get(key) || 0) + 1);
   }
   return counts;
 }

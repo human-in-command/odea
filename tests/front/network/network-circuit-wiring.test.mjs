@@ -395,7 +395,7 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
     ok: true, V: vendor, G: graphApi, host,
     nodes: new Map(), links: new Map(), aviz: new Map(), hviz: new Map(), tviz: new Map(),
     labels: new Map(), labelLayer: env.doc.createElement('div'),
-    byCode: new Map(), byHum: new Map(), nouveaux: new Set(), epingles: new Set(), mobiles: new Set(),
+    find: () => undefined, byHum: new Map(), nouveaux: new Set(), epingles: new Set(), mobiles: new Set(),
     lkeysConnus: new Set(), framed: false, userMoved: false, dragging: false,
     g5Memory: null, seats: undefined, pastSeats: undefined, tidy: undefined,
     contextMode: undefined, periodH: undefined, shownLayers: undefined,

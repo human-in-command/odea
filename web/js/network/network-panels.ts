@@ -33,7 +33,7 @@ import type {
   PulseAgent, PulseLine, PulseSession, StripSheet, UiSession,
 } from '../../../tests/front/types/network-panels.ts';
 import type { notePulseClock as notePulseClockFn } from '../shell/state.ts';
-import { formerCodes } from '../sessions/session-relays-pure.ts';
+import { formerCodes, lineKey, sessionBook } from '../sessions/session-relays-pure.ts';
 
 function sharingMark(t: OverviewThread) {
   if (!t.sharing) return null;
@@ -269,7 +269,7 @@ export function renderOvSessions(w: OverviewWindow, ctx: PanelsCtx) {
   for (const s of sessions) {
     const nf = tn('net.n_threads', (s.threads || []).length);
     list.appendChild(h('div', {
-      class: 'ov-srow clic', dataset: { code: s.code },
+      class: 'ov-srow clic', dataset: { key: lineKey(s) },
       onclick: () => ctx.openOvSessionSheet(s.session_id),
       title: `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${showsHibernatedBadge(s) ? hibernatedBadge(s)?.tip : showsHandingOverBadge(s) ? tp('core.st_passation') : SESSION_STATE[sessionState(s)]}` + liaisonText(s) +
              (sessionAnswerLine(s.answer) ? `\n${sessionAnswerLine(s.answer)}` : '') +
@@ -280,7 +280,7 @@ export function renderOvSessions(w: OverviewWindow, ctx: PanelsCtx) {
              (s.handed_off ? `\n${ctx.relayedText(s)}` : '') +
              `\n${tp('net.msgs_on_period', { msgs: tn('net.n_msgs', s.messages), periode: ctx.periodLabel() })} · ${nf}` +
              (s.recent ? `\n${ctx.recentsText(s.recent)}` : ''),
-      onmouseenter: () => ctx.hlSession(s.code), onmouseleave: () => ctx.hlSession(null),
+      onmouseenter: () => ctx.hlSession(s), onmouseleave: () => ctx.hlSession(null),
     },
       statePoint(showsHibernatedBadge(s) ? 'hibernated' : showsHandingOverBadge(s) ? 'passation' : sessionState(s)),
       h('span', { class: 'nm' },
@@ -342,8 +342,8 @@ export function renderOvThreads(w: OverviewWindow, ctx: PanelsCtx) {
     ctx.clearThreadSel();
   }
   const thr = w.thresholds || {};
-  const byCode = new Map((w.sessions || []).map((x) => [x.code, x]));
-  const sessName = (x: { code: string }) => { const s2 = byCode.get(x.code); return s2 ? doSessionName(s2) : x.code; };
+  const book = sessionBook(w.sessions || []);
+  const sessName = (x: { code: string; session_id?: number }) => { const s2 = book.find(x.session_id, x.code); return s2 ? doSessionName(s2) : x.code; };
   const listSig = threadsListRenderSig(threadList, w, ctx);
   if (panel.dataset && panel.dataset.renderSig === listSig) return;
   if (panel.dataset) panel.dataset.renderSig = listSig;
@@ -387,9 +387,9 @@ export function renderOvThreads(w: OverviewWindow, ctx: PanelsCtx) {
 }
 
 function sheetThread(t: OverviewThread, w: OverviewWindow, ctx: PanelsCtx) {
-  const byCode = new Map((w.sessions || []).map((s) => [s.code, s]));
-  const sessName = (code: string) => {
-    const s = byCode.get(code);
+  const book = sessionBook(w.sessions || []);
+  const sessName = (code: string, number?: number) => {
+    const s = book.find(number, code);
     return s ? doSessionName(s) : code;
   };
   const body = h('div', { class: 'ov-fbody' });
@@ -404,14 +404,14 @@ function sheetThread(t: OverviewThread, w: OverviewWindow, ctx: PanelsCtx) {
         + (x.recent ? ` · ${ctx.recentsText(x.recent)}` : '') })));
   }
   for (const x of t.sessions || []) {
-    const s = byCode.get(x.code);
+    const s = book.find(x.session_id, x.code);
     body.appendChild(h('div', {
       class: 'ov-fwho',
       title: s ? `${formatAgentAddress(s, { shortModel: false }) || sessionAddress(s)} — ${SESSION_STATE[sessionState(s)]}` : x.code,
     },
       statePoint(s ? sessionState(s) : 'injoignable'),
       s ? h('span', { class: 'cl', style: `background:${agentColor(s)}`, 'aria-hidden': 'true' }) : null,
-      h('span', { text: sessName(x.code) }),
+      h('span', { text: sessName(x.code, x.session_id) }),
       h('span', { class: 'n', text: tn('net.n_msgs', x.messages)
         + (x.recent ? ` · ${ctx.recentsText(x.recent)}` : '') })));
   }
@@ -425,7 +425,7 @@ function sheetThread(t: OverviewThread, w: OverviewWindow, ctx: PanelsCtx) {
   for (const m of t.last3 || []) {
     body.appendChild(h('div', { class: 'ov-msg' },
       h('div', { class: 'mm' },
-        m.author_code ? `${sessName(m.author_code)} · `
+        m.author_code ? `${sessName(m.author_code, m.author_session_id)} · `
           : m.author_name ? `${m.author_name} · ` : '', when(m.created_at)),
       h('div', { class: 'mt', text: m.summary || m.excerpt || '—' })));
   }

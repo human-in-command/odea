@@ -23,8 +23,14 @@ test('the activity asked for covers the period in its own steps, within what the
 });
 
 test('an older session already told by a current lineage is not told twice', () => {
-  const merged = sessionsMerged([session('b', { handoff_codes: ['a'] })], [session('a'), session('b'), session('c')]);
+  const current = session('b', { handoff_codes: ['a'] });
+  const merged = sessionsMerged([current], [session('a'), session('b', { session_id: current.session_id }), session('c')]);
   assert.deepEqual(merged.map((s) => s.code), ['b', 'c']);
+});
+
+test('an older session is kept when only its code is the one of a current session', () => {
+  const current = session('k'), older = session('k');
+  assert.deepEqual(sessionsMerged([current], [older]), [current, older]);
 });
 
 test('a message without a readable date is dropped', () => {

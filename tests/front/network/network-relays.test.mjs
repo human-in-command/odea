@@ -5,7 +5,7 @@ import { HOUR, NOW, ago, factsOf, session } from './network-temporal-fixtures.mj
 import { axisOf, lineageIndex, lineagesOf, scoreOf } from '../../../web/js/network/network-temporal-pure.ts';
 import { callsOf, lastCall } from '../../../web/js/network/network-circuit-past-pure.ts';
 import { withoutTerminated } from '../../../web/js/network/network-ended-pure.ts';
-import { formerCodes, lifeKey, sessionsByCode } from '../../../web/js/sessions/session-relays-pure.ts';
+import { formerCodes, lifeKey, sessionBook } from '../../../web/js/sessions/session-relays-pure.ts';
 
 const axis = axisOf(24, NOW);
 const relay = (id, startHours, over = {}) => ({ session_id: id, session_code: 'k', started_at: ago(startHours * HOUR), ended_at: null,
@@ -42,8 +42,8 @@ test('a head that lists its own code as a former one stays in the view and annou
 
 test('a code alone designates the most recent open relay', () => {
   const former = session('k', { session_id: 1 }), current = session('k', { session_id: 2 }), over = session('k', { session_id: 3, ended_at: ago(HOUR) });
-  assert.equal(sessionsByCode([current, former, over]).get('k'), current);
-  assert.equal(sessionsByCode([over, former]).get('k'), former);
+  assert.equal(sessionBook([current, former, over]).find(null, 'k'), current);
+  assert.equal(sessionBook([over, former]).find(null, 'k'), former);
 });
 
 test('an ended former relay does not take the open one of the same code out of the view', () => {
@@ -57,4 +57,15 @@ test('an ended former relay does not take the open one of the same code out of t
 test('the past calls of two relays of one code are all kept', () => {
   const calls = callsOf({ since: ago(HOUR), step_s: 60, sessions: [{ session_code: 'k', slots: [30] }, { session_code: 'k', slots: [2] }] });
   assert.equal(lastCall(calls, ['k'], NOW), NOW - HOUR + 30 * 60000);
+});
+
+test('two sessions of one code keep their own rows, activity and launches', () => {
+  const one = session('k', { session_id: 11 }), two = session('k', { session_id: 12 });
+  const child = session('c', { session_id: 13, launcher_code: 'k', launcher_session_id: 11 });
+  const at = axis.startMs + 5 * axis.stepMs;
+  const facts = factsOf({ sessions: [one, two, child], activity: [{ id: 11, code: 'k', slices: [{ start: new Date(at).toISOString(), working_seconds: 300 }] },
+    { id: 13, code: 'c', slices: [{ start: new Date(at).toISOString(), working_seconds: 300 }] }] });
+  const { rows, still } = lineagesOf(facts, axis, 'alpha');
+  assert.deepEqual(rows.map((r) => [r.id, r.parent]), [['#11', null], ['c', '#11']]);
+  assert.equal(still, 1);
 });

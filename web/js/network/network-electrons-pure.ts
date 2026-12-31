@@ -42,8 +42,8 @@ export function electronLook(k: number, trail: number): { coeurPx: number, opaci
 export type TrackedMessage = { id: number; who: string | null };
 export type Awaited = { id: number; thread_id: number; who: string | null; from: number; owed: Set<string> | null };
 export type DeliveriesState = { base: number | string; credit: Map<string, number>; msgs: Map<number, TrackedMessage[]>; owing: Awaited[] };
-export type PendingElectronEvent = { threadId: number; sens: 'envoi' | 'livraison'; invite: boolean; mid?: number; code?: string; hum?: string | null };
-export type ElectronEvent = { lien: string; sens: 'envoi' | 'livraison'; threadId?: number; mid?: number; invite?: boolean; code?: string; hum?: string | null; couleur?: string };
+export type PendingElectronEvent = { threadId: number; sens: 'envoi' | 'livraison'; invite: boolean; mid?: number; code?: string; session_id?: number; hum?: string | null };
+export type ElectronEvent = { lien: string; sens: 'envoi' | 'livraison'; threadId?: number; mid?: number; invite?: boolean; code?: string; session_id?: number; hum?: string | null; couleur?: string };
 export type QueuedElectron = ElectronEvent & { start: number };
 export type ElectronQueue = { electrons: QueuedElectron[]; lastByKey: Map<string, number> };
 export type IgnitionMap = Map<string, { retainedUntil: number }>;

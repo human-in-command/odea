@@ -67,7 +67,6 @@ interface ThreadsGraph {
   links: Map<string, { source: ThreadNode; target: ThreadNode }>;
   aviz: Map<string, unknown>;
   tviz: Map<string, { edges: { visible: boolean } }>;
-  byCode?: Map<string, { node: { id: string } }>;
   hlNode?: ThreadNode | null;
   nbrs?: Set<string> | null;
   circuitLife?: { reach?: number };

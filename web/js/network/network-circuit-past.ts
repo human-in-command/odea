@@ -25,6 +25,8 @@ function readPast(at: number) {
 }
 
 interface PastSession {
+  session_id?: number;
+  handoff_session_ids?: number[];
   code?: string | null;
   handoff_codes?: string[] | null;
   cache_lifetime?: Apiv3SessionCacheLifetime | null;
@@ -37,6 +39,7 @@ export function pastLastCall(sess: PastSession, at: number) {
   if (reach > longest) { blocks.clear(); longest = reach; }
   readPast(at);
   const calls = blocks.get(blockOf(at))?.calls;
-  const last = calls ? lastCall(calls, [sess.code, ...(sess.handoff_codes || [])], at) : null;
+  const numbers = [sess.session_id, ...(sess.handoff_session_ids || [])].flatMap((n) => (n ? [`#${n}`] : []));
+  const last = calls ? lastCall(calls, [...numbers, sess.code, ...(sess.handoff_codes || [])], at) : null;
   return last === null ? null : new Date(last).toISOString();
 }

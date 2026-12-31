@@ -130,7 +130,7 @@
     "js/network/network-follow.ts": 0,
     "js/network/network-frame.ts": 9,
     "js/network/network-framing-pure.ts": 1,
-    "js/network/network-g5.ts": 26,
+    "js/network/network-g5.ts": 25,
     "js/network/network-geometries.ts": 4,
     "js/network/network-graph.ts": 1,
     "js/network/network-init.ts": 7,

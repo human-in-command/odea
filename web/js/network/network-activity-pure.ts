@@ -6,7 +6,9 @@ import { moment } from './network-strip-pure.ts';
 export type Stroke = { code?: string; handle?: string; series?: number[] | null; recent?: number; messages?: number };
 
 
-export function actorSeries(threadList: UiThread[]|null|undefined, buckets: number, who: { code?: string, handle?: string }): number[]|null {
+type Who = { code?: string, session_id?: number | null, handle?: string };
+
+export function actorSeries(threadList: UiThread[]|null|undefined, buckets: number, who: Who): number[]|null {
   const out = new Array(Math.max(0, buckets | 0)).fill(0);
   let seen = false;
   for (const t of threadList || []) {
@@ -19,12 +21,12 @@ export function actorSeries(threadList: UiThread[]|null|undefined, buckets: numb
   return seen ? out : null;
 }
 
-function strokesOf(t: UiThread, who: { code?: string, handle?: string }): Stroke[] {
-  if (who.code) return (t.sessions || []).filter((p) => p.code === who.code);
+function strokesOf(t: UiThread, who: Who): Stroke[] {
+  if (who.code) return (t.sessions || []).filter((p) => p.code === who.code && (!p.session_id || !who.session_id || p.session_id === who.session_id));
   return (t.humans || []).filter((p) => p.handle === who.handle);
 }
 
-export function mainThread(threadList: UiThread[]|null|undefined, who: { code?: string, handle?: string }): UiThread|null {
+export function mainThread(threadList: UiThread[]|null|undefined, who: Who): UiThread|null {
   let best = null;
   let key = null;
   for (const t of threadList || []) {
