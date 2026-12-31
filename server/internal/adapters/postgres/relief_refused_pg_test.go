@@ -135,7 +135,10 @@ func TestRefusedReliefSuccessorThreadsReachItsReplacement(t *testing.T) {
 			t.Fatalf("handoff of action %d = %+v, %v", actionID, got, err)
 		}
 	}
-	exec(`UPDATE handoffs SET state = 'abandoned' WHERE id = $1`, pending)
+	gone, err := postgres.NewWorkerRepo(pool).AbandonHandoff(ctx, pending, domain.HandoffAbandonLaunchFailed, "launch rejected", now)
+	if err != nil || !gone {
+		t.Fatalf("AbandonHandoff: done=%v err=%v", gone, err)
+	}
 	if err := repo.RepointHandoffLaunch(ctx, pending, action(), now); !errors.Is(err, domain.ErrConflict) {
 		t.Fatalf("repoint of an abandoned handoff = %v, want a conflict", err)
 	}
