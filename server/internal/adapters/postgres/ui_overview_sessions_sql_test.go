@@ -15,7 +15,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// Kept to prove the query that replaced it (agora#84) returns the same rows.
+// Kept to prove the query that replaced it returns the same rows.
 func legacyUIOverviewSessionsSQL() string {
 	return `
 			SELECT s.id, a.id, m.id, COALESCE(m.owner_user_id, 0), COALESCE(NULLIF(ou.display_name, ''), ou.login, ''),

@@ -11,7 +11,7 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// Kept to prove the query that replaced it (agora#79) notifies the same teams.
+// Kept to prove the query that replaced it notifies the same teams.
 const legacyAncestorTeamsSQL = `
 	WITH RECURSIVE ancestor_sessions(session_id, depth) AS (
 		SELECT UNNEST($1::bigint[]), 0
