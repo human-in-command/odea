@@ -45,12 +45,20 @@ func TestHandoffRelaunchChainPG17(t *testing.T) {
 	session := func(relaunchOf *int64, endedAt *time.Time) int64 {
 		t.Helper()
 		codes++
+		var endReason *string
+		if endedAt != nil {
+			reason := "stop_requested"
+			if relaunchOf != nil {
+				reason = "handoff"
+			}
+			endReason = &reason
+		}
 		var id int64
 		if err := pool.QueryRow(ctx, `
-			INSERT INTO sessions (agent_id, code, adapter, wake_mode, relaunch_of, ended_at, started_at, last_seen_at)
-			VALUES ($1, $5, 'gemini', 'push', $2, $3, $4, $4)
+			INSERT INTO sessions (agent_id, code, adapter, wake_mode, relaunch_of, ended_at, end_reason, started_at, last_seen_at)
+			VALUES ($1, $5, 'gemini', 'push', $2, $3, $6, $4, $4)
 			RETURNING id
-		`, agentID, relaunchOf, endedAt, now.Add(-time.Hour), fmt.Sprintf("c%04d", codes)).Scan(&id); err != nil {
+		`, agentID, relaunchOf, endedAt, now.Add(-time.Hour), fmt.Sprintf("c%04d", codes), endReason).Scan(&id); err != nil {
 			t.Fatalf("seed session: %v", err)
 		}
 		return id
@@ -194,7 +202,7 @@ func TestHandoffRelaunchChainPG17(t *testing.T) {
 	if _, ok := listed(launcher)[wokenAction]; !ok {
 		t.Fatalf("a sleeping source must be listed before it wakes")
 	}
-	if _, err := pool.Exec(ctx, `UPDATE handoffs SET state = 'done' WHERE session_id = $1`, wokenSource); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE handoffs SET state = 'done', done_at = $2 WHERE session_id = $1`, wokenSource, now); err != nil {
 		t.Fatalf("simulate wake and end: %v", err)
 	}
 	if _, ok := listed(launcher)[wokenAction]; ok {
