@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"strconv"
 	"time"
 
 	"odea/shared/apiv3"
@@ -52,6 +53,25 @@ func (k AccountKind) EmailRefusal() *Refusal {
 		apiv3.CodeAdministrationAccount,
 		"An administration account has no e-mail address.",
 		"Change only the display name on an administration account.",
+	)
+}
+
+func PlanAdministrationAccountCreation(creator AccountStanding) *Refusal {
+	if creator.PlatformAdmin && creator.State == OrgAccountStateActive {
+		return nil
+	}
+	return Forbidden(
+		apiv3.CodeNotPlatformAdmin,
+		"Only a platform administrator creates an administration account.",
+		"Ask a platform administrator.",
+	)
+}
+
+func LoginTaken(login string) *Refusal {
+	return Conflict(
+		apiv3.CodeIdentifierTaken,
+		"An account already uses the login "+strconv.Quote(login)+".",
+		"Choose another login.",
 	)
 }
 

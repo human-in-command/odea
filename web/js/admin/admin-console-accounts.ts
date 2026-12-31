@@ -2,7 +2,8 @@ import { $, api, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { getCurrentUser } from '../shell/state.ts';
 import { accountAction, admT, filterUsers } from './admin-console-pure.ts';
-import { loadAccessLinks, accessLinkControls } from './admin-console-access.ts';
+import { loadAccessLinks, accessLinkControls, administratorControls } from './admin-console-access.ts';
+import { administrationAccountZone } from './admin-console-new-account.ts';
 import type { AdmData, AdmUser } from './admin-console-pure.ts';
 
 // Kept across polls and tab switches so an active search is not lost.
@@ -38,6 +39,7 @@ function mount(panel: HTMLElement) {
   panel.appendChild(h('section', { class: 'panel adm-section', 'aria-label': admT('adm.tab_accounts') },
     h('div', { class: 'section-title' }, h('span', { text: admT('adm.tab_accounts') })),
     h('div', { class: 'adm-controls' }, query, sort),
+    administrationAccountZone(() => reload()),
     h('div', { 'data-adm-zone': 'users' })));
 }
 
@@ -96,10 +98,12 @@ function userLine(panel: HTMLElement, u: AdmUser) {
       h('b', { text: u.login }),
       u.display_name && u.display_name !== u.login ? h('span', { class: 'faint', text: ` · ${u.display_name}` }) : null),
     u.platform_admin ? tag(admT('adm.user_admin'), 'op') : null,
+    u.kind === 'administration' ? tag(admT('adm.kind_administration')) : null,
     u.state !== 'active' ? tag(admT('adm.user_suspended'), 'warn') : null,
     h('span', { class: 'adm-facts faint',
       text: `${admT('adm.user_machines', { n: u.machine_count || 0 })} · ${admT('adm.user_sessions', { n: u.session_count || 0 })}` }),
     h('span', { class: 'adm-when faint', text: when(u.created_at) }),
     stateControls(panel, u),
-    accessLinkControls(u, () => redraw(panel)));
+    accessLinkControls(u, () => redraw(panel)),
+    administratorControls(u, () => redraw(panel), () => reload()));
 }

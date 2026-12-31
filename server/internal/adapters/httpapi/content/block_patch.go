@@ -14,16 +14,16 @@ import (
 // blockPatchRequest is the body of a block edit call. An empty choices array
 // removes them.
 type blockPatchRequest struct {
-	_          struct{}           `api:"name=agora__v3__decks__EditBody,title=EditBody"`
+	_          struct{}           `api:"name=BlockEditBody,title=EditBody"`
 	Version    int                `json:"version" api:"required,min=1.0"`
 	Content    *string            `json:"content"`
 	Caption    *string            `json:"caption"`
-	Attachment *int64             `json:"attachment" api:"hidden"`
+	Attachment *int64             `json:"attachment"`
 	Choices    *[]json.RawMessage `json:"choices" api:"items=@choiceBody"`
 	Beside     *bool              `json:"beside"`
 	// Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
-	Recommended json.RawMessage `json:"recommended" api:"hidden"`
-	_           *string         `api:"unread,name=status"`
+	Recommended json.RawMessage `json:"recommended" api:"type=integer,null"`
+	_           *string         `api:"unread,name=status" apiui:""`
 }
 
 type agentBlockPatchRequest struct {

@@ -14,9 +14,7 @@ import (
 )
 
 func TestEveryJournalActionHasAWriter(t *testing.T) {
-	awaited := map[domain.AuditAction]string{
-		domain.AuditActionAdministratorWithdraw: "no code withdraws the administrator right yet",
-	}
+	awaited := map[domain.AuditAction]string{}
 	names := auditActionNames(t)
 	written := selectorsUsedBy(t, "adapters", "app")
 	for _, kind := range domain.AdministrationKinds() {
