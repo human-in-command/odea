@@ -10,7 +10,7 @@ type openBody struct {
 	Title    string            `json:"title" api:"required,min=1"`
 	Nature   string            `json:"nature" api:"hidden"`
 	Audience string            `json:"audience" api:"null"`
-	State    string            `json:"state" api:"null"`
+	State    string            `json:"state" api:"null,enum=draft|ready"`
 	Choices  []json.RawMessage `json:"choices" api:"hidden"`
 	Display  string            `json:"display" api:"null"`
 	Pinned   bool              `json:"pinned" api:"default=false"`

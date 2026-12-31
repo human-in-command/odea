@@ -21442,6 +21442,9 @@ components:
         state:
           anyOf:
             - type: string
+              enum:
+                - draft
+                - ready
             - type: 'null'
           title: State
         question:
