@@ -10,6 +10,7 @@ import (
 
 const MaxGlobalMCPNameLen = apiv3.MaxGlobalMCPNameLen
 
+// The server stores only server names, never a URL.
 func NormalizeGlobalMCPName(raw string) (string, *Refusal) {
 	name, problem := apiv3.ValidateGlobalMCPName(raw)
 	switch problem {

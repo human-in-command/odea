@@ -1,5 +1,6 @@
 package domain
 
+// The detail stored with a conduct event is content-free.
 type ConductMeta interface{ conductMeta() }
 
 type ConductBlockMeta struct {
