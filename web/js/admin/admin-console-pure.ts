@@ -264,6 +264,12 @@ export function accessLinkAction(user: AdmUser, selfLogin: string|null, links: A
   return user.state === 'suspended' ? { kind: 'none' } : { kind: 'create' };
 }
 
+export function accessLinkRefusalText(code: unknown, retryAfterSeconds: unknown): string|null {
+  if (code === 'wrong_interface_code') return tp('lock.wrong_code');
+  if (code !== 'locked') return null;
+  return tp('access.locked', { minutes: Math.ceil((Number(retryAfterSeconds) || 60) / 60) });
+}
+
 export function filterMachines(machines: AdmMachine[]|null|undefined, { query = '', filter = 'all' }: {query?: string, filter?: string} = {}): AdmMachine[] {
   return (machines || []).filter((m) => {
     if (filter === 'online' && !m.online) return false;

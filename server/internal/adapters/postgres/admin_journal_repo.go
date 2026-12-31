@@ -115,7 +115,7 @@ func (r *AuthRepo) ListJournalSignIns(ctx context.Context, limit int) ([]domain.
 }
 
 func signInCodes() []string {
-	methods := domain.SignInMethods()
+	methods := domain.JournalSignInMethods()
 	codes := make([]string, 0, len(methods))
 	for _, method := range methods {
 		codes = append(codes, string(method))
