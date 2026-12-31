@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectCommandGroups, refusedRowKey, visibleText, withCommandDecisions } from '../../../web/js/machines/machines-commands-pure.ts';
+import { awaitsDecision, firstDecisionTab, projectCommandGroups, refusedRowKey, visibleText, withCommandDecisions } from '../../../web/js/machines/machines-commands-pure.ts';
 
 const row = (folder, state, fingerprint = 'f1', command = 'print-key') => ({
   project: '/repo', folder, state, fingerprint, approved_at: null,
@@ -35,6 +35,15 @@ test('a refusal stays on the row of its project, or above the list once it is go
 test('a changed set can only be approved again', () => {
   const [group] = projectCommandGroups([row('/repo', 'changed')]);
   assert.deepEqual([group.canApprove, group.canWithdraw, group.stateKey], [true, false, 'machines.commands_state_changed']);
+});
+
+test('a machine with commands to approve shows them first, else the tab of its first other decision', () => {
+  assert.equal(awaitsDecision(projectCommandGroups([row('/repo', 'approved')])), false);
+  assert.equal(awaitsDecision(projectCommandGroups([row('/repo', 'changed')])), true);
+  assert.equal(firstDecisionTab(true, ['root']), 'tools');
+  assert.equal(firstDecisionTab(false, ['enrollment', 'root', 'tool']), 'rights');
+  assert.equal(firstDecisionTab(false, ['repository']), 'projects');
+  assert.equal(firstDecisionTab(false, []), 'tools');
 });
 
 test('characters that would hide or reorder a command are written out', () => {
