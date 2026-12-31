@@ -44,7 +44,7 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 		return domain.Action{}, none, domain.Conflict(
 			apiv3.CodeSessionNotHibernated,
 			fmt.Sprintf("Session %d is no longer hibernated.", sessionID),
-			"It woke up or ended since you selected it, so nothing was ended. Check it, then end it again.",
+			"It woke up or ended since you selected it, so nothing was ended. Check its state before ending it.",
 		)
 	}
 	if err != nil {
