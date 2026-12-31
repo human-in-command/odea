@@ -258,6 +258,7 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 			accounts := []ToolAccount{
 				{ID: 10, Provider: "mistral", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
 				{ID: 20, Provider: "mistral", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: true},
+				{ID: 30, Provider: "anthropic", Type: AccountTypeSubscription, Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)},
 			}
 			wantID := int64(20)
 			if reverse {
@@ -266,7 +267,7 @@ func TestSubscriptionDecisions_UnknownFilling(t *testing.T) {
 				wantID = 10
 			}
 			unknown := UnknownFillings(accounts, nil, now)
-			for _, acc := range accounts {
+			for _, acc := range accounts[:2] {
 				isUnk := unknown[SubscriptionKey(acc.ID, "mistral")]
 				if (acc.ID == wantID) == isUnk {
 					t.Fatalf("reverse=%v acc %d unknown=%v, want %v", reverse, acc.ID, isUnk, acc.ID != wantID)
