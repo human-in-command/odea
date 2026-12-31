@@ -82,30 +82,21 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
     };
   }
 
-  if (d.relay) {
-    const who = readableName(String(d.successor || ''));
-    const tool = d.changes?.tool;
-    const tools = tool ? `, ${toolDisplayName(tool[0])} → ${toolDisplayName(tool[1])}` : '';
-    const changes = Object.fromEntries(Object.entries(d.changes || {}).filter(([what]) => what !== 'tool'));
-    const short = tp('ev.handoff_relay', { qui: who, n: d.relay, tools });
-    return {
-      famille: 'arrivee',
-      ton: 'live',
-      qui: who,
-      short,
-      texte: short + handoffReasonSuffix(d, readableName) + handoffExtraSuffix({ ...d, changes }, true),
-    };
-  }
-
   // Legacy rows and Stage 3 takeover: keep session name once.
   const next = String(d.successor || '');
   const same = readableName(next) === readableName(prev);
-  const who = same ? readableName(next) : readableName(prev.includes('«') ? prev : next.split('#')[0]);
-  const suffix = handoffReasonSuffix(d, readableName) + handoffExtraSuffix(d, true);
+  const who = d.relay || same ? readableName(next) : readableName(prev.includes('«') ? prev : next.split('#')[0]);
+  const tool = d.relay ? d.changes?.tool : undefined;
+  const tools = tool ? `, ${toolDisplayName(tool[0])} → ${toolDisplayName(tool[1])}` : '';
+  const params = { qui: who, n: d.relay, tools };
+  const short = d.relay ? tp('ev.handoff_relay', params) : undefined;
+  const changes = Object.fromEntries(Object.entries(d.changes || {}).filter(([what]) => !d.relay || what !== 'tool'));
+  const suffix = handoffReasonSuffix(d, readableName) + handoffExtraSuffix({ ...d, changes }, true);
   return {
     famille: 'arrivee',
     ton: 'live',
     qui: who,
-    texte: tp('ev.fresh_session', { qui: who }) + suffix,
+    short,
+    texte: (short || tp('ev.fresh_session', params)) + suffix,
   };
 }
