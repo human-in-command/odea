@@ -235,7 +235,8 @@ def account():
 @step(NOTE, needs=[ACCOUNT])
 def note():
     opened = call("POST", "/api/v3/ui/threads", {"subject": "macOS Docker trial", "content": "kept-note"})[0]
-    state["note"] = opened["thread"]["id"]
+    print("thread answer keys:", sorted(opened))
+    state["note"] = (opened.get("thread") or opened).get("id") or opened["thread_id"]
     state["thread"] = state["note"]
     wait("the message", lambda: message("kept-note"), 30)
     return "thread opened, message read back"

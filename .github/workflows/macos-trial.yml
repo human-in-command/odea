@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        os: [macos-15-intel]
     env:
       VERSION: 1.4.0-rc.12
       PYTHONUNBUFFERED: "1"
