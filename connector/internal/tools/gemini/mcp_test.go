@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"errors"
+	"odea/shared/apiv3"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +17,7 @@ const testMCPKey = "synthetic-gemini-mcp-secret"
 func setupMCPTrial(t *testing.T) (*Agent, *memoryACPServer, string, string, *[]string, *sync.Mutex) {
 	t.Helper()
 	a := trialAgent(t)
+	a.gate = allowCommands
 	var jmu sync.Mutex
 	var logs []string
 	a.Journal = func(line string) {
@@ -271,3 +273,5 @@ func TestResumeFailsVisiblyWhenHelperFails(t *testing.T) {
 		t.Fatalf("expected clear failure message in journal, got: %s", allLogs)
 	}
 }
+
+func allowCommands(string, []apiv3.ProjectCommand) error { return nil }

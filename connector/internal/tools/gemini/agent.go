@@ -186,6 +186,7 @@ type Agent struct {
 	// mcpHelper: runs a `.mcp.json` headersHelper (nil: mcpconf.RunHelper).
 	// Replaceable in tests. Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
+	gate      mcpconf.CommandGate
 }
 
 // OnPlanExhausted: plugs in the callback called on a Google 429.

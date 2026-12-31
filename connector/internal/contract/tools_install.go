@@ -187,6 +187,10 @@ type GlobalMCPPolicy interface {
 	WireAllowedGlobalMCPs(allowed []string)
 }
 
+type ProjectCommandPolicy interface {
+	WireCommandGate(gate mcpconf.CommandGate)
+}
+
 // MCPDeclarer: optional, without capability: a tool that launches sessions in a
 // project declares what Odea does with the project's `.mcp.json` and what Odea
 // knows of the tool's global MCP configuration. A tool without it carries no

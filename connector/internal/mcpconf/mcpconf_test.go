@@ -3,6 +3,7 @@ package mcpconf
 import (
 	"encoding/json"
 	"errors"
+	"odea/shared/apiv3"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -58,7 +59,7 @@ func TestToACPHTTPAndStdio(t *testing.T) {
 		{Name: "tracker", Kind: "http", URL: "https://api.example.com/mcp", Helper: "helper-cmd"},
 		{Name: "local", Kind: "stdio", Command: "python3", Args: []string{"srv.py"}, Env: map[string]string{"DEBUG": "1"}},
 	}
-	acp, err := ToACP(servers, map[string]map[string]string{
+	acp, err := ToACP(approve(t, servers), map[string]map[string]string{
 		"tracker": {"X-Api-Key": testSecret, "Accept": "application/json"},
 	}, nil)
 	if err != nil {
@@ -84,13 +85,13 @@ func TestToACPHTTPAndStdio(t *testing.T) {
 }
 
 func TestToACPRefusesSSEHelperFailureAndStdioSecret(t *testing.T) {
-	if _, err := ToACP([]Server{{Name: "stream", Kind: "sse", URL: "https://example.com/sse"}}, nil, nil); err == nil || !strings.Contains(err.Error(), "sse") {
+	if _, err := ToACP(approve(t, []Server{{Name: "stream", Kind: "sse", URL: "https://example.com/sse"}}), nil, nil); err == nil || !strings.Contains(err.Error(), "sse") {
 		t.Fatalf("expected sse refusal, got %v", err)
 	}
-	if _, err := ToACP([]Server{{Name: "tracker", Kind: "http", URL: "https://example.com/mcp", Helper: "h"}}, nil, map[string]string{"tracker": "exit code 1"}); err == nil || !strings.Contains(err.Error(), "tracker") || !strings.Contains(err.Error(), "exit code 1") {
+	if _, err := ToACP(approve(t, []Server{{Name: "tracker", Kind: "http", URL: "https://example.com/mcp", Helper: "h"}}), nil, map[string]string{"tracker": "exit code 1"}); err == nil || !strings.Contains(err.Error(), "tracker") || !strings.Contains(err.Error(), "exit code 1") {
 		t.Fatalf("expected helper failure error, got %v", err)
 	}
-	if _, err := ToACP([]Server{{Name: "leaky", Kind: "stdio", Command: "tool", Env: map[string]string{"API_TOKEN": testSecret}}}, nil, nil); err == nil || !strings.Contains(err.Error(), "leaky") {
+	if _, err := ToACP(approve(t, []Server{{Name: "leaky", Kind: "stdio", Command: "tool", Env: map[string]string{"API_TOKEN": testSecret}}}), nil, nil); err == nil || !strings.Contains(err.Error(), "leaky") {
 		t.Fatalf("expected stdio secret refusal, got %v", err)
 	}
 }
@@ -101,7 +102,7 @@ func TestTranslateCursorHidesSecrets(t *testing.T) {
 		{Name: "auth-lit", Kind: "http", URL: "https://other.example.com/mcp", Headers: map[string]string{"Accept": "application/json", "Authorization": "Bearer " + testSecret}},
 		{Name: "secret-stdio", Kind: "stdio", Command: "tool", Env: map[string]string{"API_KEY": testSecret}},
 	}
-	doc, env, notes := TranslateCursor(servers, map[string]map[string]string{
+	doc, env, notes := TranslateCursor(approve(t, servers), map[string]map[string]string{
 		"task-board": {"x-api-key": testSecret},
 	}, nil)
 	raw, _ := json.Marshal(doc)
@@ -123,7 +124,7 @@ func TestResolveHelpersRejectsUnsafeAndEmpty(t *testing.T) {
 		{Name: "empty", Kind: "http", URL: "https://c.example/mcp", Helper: "h3"},
 		{Name: "fail", Kind: "http", URL: "https://d.example/mcp", Helper: "h4"},
 	}
-	resolved, failures := ResolveHelpers("/tmp", servers, func(_, helper string) (map[string]string, error) {
+	resolved, failures := ResolveHelpers("/tmp", approve(t, servers), func(_, helper string) (map[string]string, error) {
 		switch helper {
 		case "h1":
 			return map[string]string{"x-api-key": testSecret}, nil
@@ -281,4 +282,13 @@ func writeFile(t *testing.T, path, content string) {
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func approve(t *testing.T, servers []Server) ApprovedServers {
+	t.Helper()
+	approved, err := Approve("", servers, func(string, []apiv3.ProjectCommand) error { return nil })
+	if err != nil {
+		t.Fatalf("approve: %v", err)
+	}
+	return approved
 }

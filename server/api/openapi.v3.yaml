@@ -1722,6 +1722,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/connector/project-commands:
+    post:
+      operationId: post_connector_project_commands
+      summary: Report the helper commands of project MCP files and read their approval
+      tags:
+        - clients
+      security:
+        - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCommandsReport'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ProjectCommandsVerdicts'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/reconnect:
     get:
       operationId: get_connector_reconnect
@@ -10999,6 +11026,88 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiMachineLaunchesElsewhereResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/project-commands/approve:
+    post:
+      operationId: post_ui_machines_project_commands_approve
+      summary: Approve the helper commands of a project on a machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCommandsDecisionIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProjectCommandsDecidedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/project-commands/withdraw:
+    post:
+      operationId: post_ui_machines_project_commands_withdraw
+      summary: Withdraw the approval of the helper commands of a project (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCommandsDecisionIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProjectCommandsDecidedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{id}/project-commands:
+    get:
+      operationId: get_ui_machines_id_project_commands
+      summary: List the helper commands of the projects of an owned machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProjectCommandsJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -23610,6 +23719,69 @@ components:
           title: Credential Fingerprint
       type: object
       title: TurnSuccessIn
+    ProjectCommand:
+      properties:
+        server:
+          type: string
+          title: Server
+        command:
+          type: string
+          title: Command
+        url:
+          type: string
+          title: Url
+      additionalProperties: false
+      type: object
+      title: ProjectCommand
+    ProjectCommandsDecisionIn:
+      properties:
+        machine_id:
+          type: integer
+          minimum: 1
+          title: Machine Id
+        folder:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Folder
+        fingerprint:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Fingerprint
+      additionalProperties: false
+      type: object
+      required:
+        - machine_id
+        - folder
+        - fingerprint
+      title: ProjectCommandsDecisionIn
+    ProjectCommandsEntry:
+      properties:
+        project:
+          type: string
+          title: Project
+        folder:
+          type: string
+          title: Folder
+        commands:
+          items:
+            $ref: '#/components/schemas/ProjectCommand'
+          type: array
+          title: Commands
+      additionalProperties: false
+      type: object
+      title: ProjectCommandsEntry
+    ProjectCommandsReport:
+      properties:
+        projects:
+          items:
+            $ref: '#/components/schemas/ProjectCommandsEntry'
+          type: array
+          title: Projects
+      additionalProperties: false
+      type: object
+      title: ProjectCommandsReport
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -31320,6 +31492,47 @@ components:
           type: integer
         slot:
           type: integer
+    Apiv3ProjectCommand:
+      type: object
+      required:
+        - command
+        - server
+        - url
+      properties:
+        command:
+          type: string
+        server:
+          type: string
+        url:
+          type: string
+    Apiv3ProjectCommandsVerdict:
+      type: object
+      required:
+        - fingerprint
+        - folder
+        - state
+      properties:
+        fingerprint:
+          type: string
+        folder:
+          type: string
+        state:
+          type: string
+          enum:
+            - approved
+            - changed
+            - pending
+    Apiv3ProjectCommandsVerdicts:
+      type: object
+      required:
+        - verdicts
+      properties:
+        verdicts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ProjectCommandsVerdict'
     Apiv3ProjectListResponse:
       type: object
       required:
@@ -43528,6 +43741,56 @@ components:
           type:
             - string
             - 'null'
+    MachinesProjectCommandSetJSON:
+      type: object
+      required:
+        - approved_at
+        - commands
+        - fingerprint
+        - folder
+        - project
+        - state
+      properties:
+        approved_at:
+          type:
+            - string
+            - 'null'
+        commands:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ProjectCommand'
+        fingerprint:
+          type: string
+        folder:
+          type: string
+        project:
+          type: string
+        state:
+          type: string
+          enum:
+            - approved
+            - changed
+            - pending
+    MachinesProjectCommandsDecidedJSON:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+    MachinesProjectCommandsJSON:
+      type: object
+      required:
+        - projects
+      properties:
+        projects:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesProjectCommandSetJSON'
     MessagingMessageDetailResponse:
       type: object
       required:

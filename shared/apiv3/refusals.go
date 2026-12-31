@@ -350,6 +350,8 @@ func NormalizeLaunchReasonCode(raw string) RefusalCode {
 		return CodeRepositoryNeedsApproval
 	case CodeRepositoryNotApproved:
 		return CodeRepositoryNotApproved
+	case CodeProjectCommandsNotApproved:
+		return CodeProjectCommandsNotApproved
 	case CodeAccountExhausted:
 		return CodeAccountExhausted
 	case CodeAccountCredentialUnavailable:

@@ -72,6 +72,7 @@ type Agent struct {
 	// mcpHelper: a headersHelper (nil: mcpconf.RunHelper). Replaceable by tests.
 	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
+	gate      mcpconf.CommandGate
 }
 
 // NewAgent: the adapter of the CLI. `conf`: its section of the machine
@@ -342,7 +343,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	}
 	mcpEnv, err := a.prepareMCP(root)
 	if err != nil {
-		return nil, contract.NewRefusal("project MCP in %s: %v", root, err)
+		return nil, contract.ProjectMCPFailure(root, err)
 	}
 	c, d, err := turnspine.DeclareLaunch(&a.Core, job, root, l, strings.TrimSpace(l.Model), "")
 	if err != nil {
