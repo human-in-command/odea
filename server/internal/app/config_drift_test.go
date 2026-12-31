@@ -147,6 +147,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 	if _, inserted, err := incSvc.RecordOnceForSession(ctx, machActor, domain.ConnectorIncident{
 		Kind:        domain.IncidentKindConfigDrift,
 		Severity:    domain.IncidentSeverityCritical,
+		SessionID:   &sessEscID,
 		SessionCode: sessEscCode,
 		Tool:        "claude-code",
 		Message:     "duplicate attempt",

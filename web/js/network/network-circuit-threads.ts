@@ -79,7 +79,7 @@ interface ThreadsGraph {
   tidyGlide?: boolean;
   circuitBoardAsked?: string;
   circuitRouter?: ReturnType<typeof trackRouter> | null;
-  circuitWaiting?: { asked: string; towers: Tower[]; plots: Plot[]; nets: Net[]; how: Record<string, unknown> } | null;
+  circuitWaiting?: { asked: string; towers: Tower[]; plots: Plot[]; nets: Net[]; how: Record<string, unknown>; untangle: boolean } | null;
   circuitLaying?: boolean;
   circuitWorker?: ReturnType<typeof tracksWorker> | null;
   circuitDraft?: string | null;
@@ -113,7 +113,7 @@ function flat(V: VendorLike, points: number[], color: unknown, opacity: number, 
   return mesh;
 }
 
-export function askBoard(towers: Tower[], plots: Plot[]) {
+export function askBoard(towers: Tower[], plots: Plot[], untangle = false) {
   const g = graph as unknown as ThreadsGraph;
   const me = theHuman();
   if (me) towers = [...towers, { id: me.id, repo: '', x: 0, z: 0, r: CIRCUIT_HUMAN }];
@@ -131,9 +131,9 @@ export function askBoard(towers: Tower[], plots: Plot[]) {
     if (g.circuitBoard) { g.circuitBoard = g.circuitHubs = g.circuitWays = null; g.circuitStamp = (g.circuitStamp || 0) + 1; }
     return;
   }
-  g.circuitWaiting = { asked: sig, towers, plots, nets, how };
+  g.circuitWaiting = { asked: sig, towers, plots, nets, how, untangle };
   if (laborer(g)) sendWaiting(g);
-  else g.circuitRouter = trackRouter(towers, plots, nets, g.circuitBoard || new Map(), how);
+  else g.circuitRouter = trackRouter(towers, plots, nets, g.circuitBoard || new Map(), { ...how, untangle });
 }
 
 const boards: Map<string, Board> = new Map();
@@ -195,7 +195,10 @@ function advanceBoard(g: ThreadsGraph) {
   takeBoard(g, board);
 }
 
-export const showBoard = (board: Board) => takeBoard(graph as unknown as ThreadsGraph, board);
+export function showBoard(asked: string, board: Board) {
+  remember(asked, board);
+  takeBoard(graph as unknown as ThreadsGraph, board);
+}
 
 function takeBoard(g: ThreadsGraph, board: Board) {
   g.circuitBoard = board;

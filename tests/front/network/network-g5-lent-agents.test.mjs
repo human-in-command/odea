@@ -172,3 +172,108 @@ test('layoutG5: a shared thread, or one with someone else\'s agent, keeps its pl
     assert.equal(f.y, d.floors.across);
   }
 });
+
+const crowd = (more = {}) => {
+  const sessions = [['alpha', 9], ['beta', 6], ['gamma', 7], ['delta', 5]].flatMap(([repo, n]) => Array.from({ length: n }, (_, i) => ({
+    id: `s:${repo}${i}`, code: `${repo}${i}`, chain: `${repo}${i}`, launcher: i ? `${repo}0` : null, started: i + 1, repo, isMine: true, pct: 20,
+    liaisonTeams: i === 1 && (repo === 'alpha' || repo === 'gamma') ? [2] : [] })));
+  return { sessions, threads: [], humans: [{ id: 'h:me' }],
+    sharing: { teams: [{ id: 2, name: 'Studio', peers: [{ handle: 'peer-a', name: 'Peer A' }] }, { id: 5, name: 'Ops', peers: [] }], standalonePeers: [], organization: { name: 'Acme' } }, ...more };
+};
+const kept = (d) => ({ nets: [], seats: d.seats, rim: d.rim });
+const without = (entry, ...ids) => ({ ...entry, sessions: entry.sessions.filter((s) => !ids.includes(s.id)) });
+const joined = (entry, id, repo, more = {}) => ({ ...entry, sessions: [...entry.sessions, { id, code: id, chain: id, launcher: null, started: 99, repo, isMine: true, pct: 20, liaisonTeams: [], ...more }] });
+const movedIn = (from, to) => [...from.sessions].flatMap(([id, a]) => { const b = to.sessions.get(id); return b && Math.hypot(a.x - b.x, a.z - b.z) > 1e-6 ? [id] : []; });
+
+test('with teams, an arrival or a departure moves no other tower, nor the ring, nor the quarters', () => {
+  const first = layoutG5(crowd(), { nets: [] });
+  assert.deepEqual(movedIn(first, layoutG5(crowd(), kept(first))), []);
+  for (const next of [without(crowd(), 's:alpha8'), without(crowd(), 's:beta3', 's:gamma4'), joined(crowd(), 's:new', 'delta')]) {
+    const d = layoutG5(next, kept(first));
+    assert.deepEqual(movedIn(first, d), []);
+    assert.equal(d.b2.myCircleR, first.b2.myCircleR);
+    assert.deepEqual(d.b2.quarters, first.b2.quarters);
+  }
+});
+
+test('with teams, the ring grows for a project that needs it, with some room to spare', () => {
+  const first = layoutG5(crowd(), { nets: [] });
+  let entry = crowd(), d = first, grown = 0;
+  for (let i = 0; i < 12; i++) {
+    entry = joined(entry, `s:new${i}`, 'delta');
+    const next = layoutG5(entry, kept(d));
+    if (next.b2.myCircleR !== d.b2.myCircleR) grown++;
+    const reach = Math.max(...next.islands.filter((i2) => i2.repo === 'beta' || i2.repo === 'delta').map((i2) => Math.hypot(i2.x, i2.z) + i2.R));
+    assert.ok(reach <= next.b2.orgR);
+    d = next;
+  }
+  assert.ok(grown < 8, `${grown}`);
+});
+
+test('a project stays across the ring while its lent agent is out of sight, and returns inside, on its side, when the loan ends', () => {
+  const first = layoutG5(crowd(), { nets: [] }), gone = crowd().sessions.find((s) => s.id === 's:alpha1');
+  const away = layoutG5({ ...without(crowd(), gone.id), unseen: [gone] }, kept(first));
+  assert.deepEqual(movedIn(first, away), []);
+  const over = layoutG5(without(crowd(), gone.id), kept(first)), island = over.islands.find((i) => i.repo === 'alpha');
+  assert.equal(over.seats.get('alpha').lent, undefined);
+  const [was, now] = [first, over].map((d) => d.islands.find((i) => i.repo === 'gamma'));
+  assert.deepEqual(movedIn(first, over).filter((id) => !/alpha|gamma/.test(id)), []);
+  assert.ok(Math.hypot(was.x - now.x, was.z - now.z) <= over.b2.myCircleR - first.b2.myCircleR + 1e-6, 'the other one only follows the ring');
+  assert.ok(Math.hypot(island.x, island.z) + island.R <= over.b2.myCircleR + 1e-6);
+  assert.deepEqual(movedIn(over, layoutG5(without(crowd(), gone.id), kept(over))), []);
+});
+
+test('a second project lent to a team takes a free side of the first, which does not move', () => {
+  const single = { ...crowd(), sessions: crowd().sessions.map((s) => (s.repo === 'gamma' ? { ...s, liaisonTeams: [] } : s)) };
+  const first = layoutG5(single, { nets: [] }), d = layoutG5(crowd(), kept(first));
+  assert.deepEqual(movedIn(first, d).filter((id) => id.startsWith('s:alpha')), []);
+  const [a, b] = ['alpha', 'gamma'].map((repo) => d.islands.find((i) => i.repo === repo));
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= a.R + b.R);
+});
+
+test('during a glide no tower of a project across the ring jumps', () => {
+  let d = layoutG5(crowd(), { nets: [], now: 1000 }), now = 1000, was = null;
+  const next = joined(joined(crowd(), 's:new', 'alpha'), 's:big', 'delta');
+  for (let i = 0; i < 60; i++) {
+    now += 50;
+    d = layoutG5(next, { ...kept(d), now, memory: d.memory });
+    if (was) for (const [id, p] of d.sessions) assert.ok(Math.hypot(p.x - was.get(id).x, p.z - was.get(id).z) < 12, `${id} jumped at ${i}`);
+    was = d.sessions;
+  }
+  assert.equal(d.gliding, false);
+});
+
+const packed = () => {
+  const sessions = [['alpha', 9], ['beta', 7], ['gamma', 6], ['delta', 5], ['omega', 4], ['sigma', 3]].flatMap(([repo, n], r) => Array.from({ length: n }, (_, i) => ({
+    id: `s:${repo}${i}`, code: `${repo}${i}`, chain: `${repo}${i}`, launcher: i ? `${repo}0` : null, started: r * 100 + i + 1, repo, isMine: true, pct: 20,
+    liaisonTeams: i === n - 1 && r < 4 ? [2] : [] })));
+  return { ...crowd(), sessions };
+};
+const reposIn = (from, to) => [...new Set(movedIn(from, to).map((id) => id.slice(2).replace(/\d+$/, '')))];
+
+test('when a loan ends in a full ring, only its project moves, by a step, and the ring stays', () => {
+  const first = layoutG5(packed(), { nets: [] }), over = layoutG5(without(packed(), 's:delta4'), kept(first));
+  assert.deepEqual(reposIn(first, over), ['delta']);
+  const [a, b] = [first, over].map((d) => d.sessions.get('s:delta0'));
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 40);
+  assert.equal(over.b2.myCircleR, first.b2.myCircleR);
+});
+
+test('a new project takes a free place inside the ring rather than behind those across it', () => {
+  const first = layoutG5(packed(), { nets: [] }), d = layoutG5(joined(packed(), 's:new', 'novel'), kept(first));
+  assert.deepEqual(movedIn(first, d), []);
+  assert.equal(d.b2.myCircleR, first.b2.myCircleR);
+});
+
+test('a project pushed aside by one across the ring starts again from where it is drawn', () => {
+  const first = layoutG5(packed(), { nets: [] });
+  const aside = (d) => [...d.seats].filter(([, ground]) => ground.aside).map(([repo]) => repo);
+  assert.ok(aside(first).length, 'one at least is pushed');
+  const again = layoutG5(packed(), kept(first));
+  assert.deepEqual(movedIn(first, again), []);
+  assert.deepEqual(aside(again), aside(first));
+  const [repo] = aside(first), ground = first.seats.get(repo), island = first.islands.find((i) => i.repo === repo);
+  const turned = new Map(first.seats).set(repo, { ...ground, aside: { x: ground.aside.x * 1.5, z: ground.aside.z * 1.5 } });
+  const next = layoutG5(packed(), { ...kept(first), seats: turned }).islands.find((i) => i.repo === repo);
+  assert.ok(Math.hypot(next.x - island.x, next.z - island.z) <= Math.hypot(ground.aside.x, ground.aside.z) / 2 + 1e-6);
+});

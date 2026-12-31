@@ -51,8 +51,8 @@ func (c StuckSessionConfig) withDefaults() StuckSessionConfig {
 }
 
 type stuckCooldownKey struct {
-	sessionCode string
-	reason      string
+	sessionID int64
+	reason    string
 }
 
 // notReceivedEpisodeKey identifies one delivery-lag episode: once the
@@ -210,7 +210,7 @@ func (d *StuckSessionDetector) evaluateBusyTimeouts(ctx context.Context, session
 			code, sess.AgentName, sess.MachineName,
 			stalledFor.Truncate(time.Second), d.cfg.Threshold,
 		)
-		fired, err := d.recordStuckAlert(ctx, now, code, sess.AgentName, sess.MachineName, tool, domain.StuckReasonBusyTimeout, msg, details)
+		fired, err := d.recordStuckAlert(ctx, now, sess.SessionID, code, sess.AgentName, sess.MachineName, tool, domain.StuckReasonBusyTimeout, msg, details)
 		if err != nil {
 			return emitted, err
 		}
@@ -234,7 +234,7 @@ func (d *StuckSessionDetector) evaluateRepeatedFailures(ctx context.Context, now
 		}
 		code := strings.TrimSpace(row.SessionCode)
 		if code == "" {
-			continue
+			code = fmt.Sprintf("session-%d", row.SessionID)
 		}
 		details, _ := json.Marshal(stuckRepeatedFailuresDetails{
 			Reason:           domain.StuckReasonRepeatedFailures,
@@ -246,7 +246,7 @@ func (d *StuckSessionDetector) evaluateRepeatedFailures(ctx context.Context, now
 			"Session %s recorded %d connector/hook failures within %s",
 			code, row.Count, d.cfg.FailureWindow,
 		)
-		fired, err := d.recordStuckAlert(ctx, now, code, row.Agent, row.Machine, row.Tool, domain.StuckReasonRepeatedFailures, msg, details)
+		fired, err := d.recordStuckAlert(ctx, now, row.SessionID, code, row.Agent, row.Machine, row.Tool, domain.StuckReasonRepeatedFailures, msg, details)
 		if err != nil {
 			return emitted, err
 		}
@@ -267,22 +267,14 @@ func (d *StuckSessionDetector) pruneEndedSessionCooldowns(sessions []workerports
 	if len(d.cooldowns) == 0 {
 		return
 	}
-	open := make(map[string]bool, len(sessions))
-	for _, s := range sessions {
-		code := strings.TrimSpace(s.Code)
-		if code == "" {
-			code = fmt.Sprintf("session-%d", s.SessionID)
-		}
-		open[code] = true
-	}
-	for k := range d.cooldowns {
-		if !open[k.sessionCode] {
-			delete(d.cooldowns, k)
-		}
-	}
 	openIDs := make(map[int64]bool, len(sessions))
 	for _, s := range sessions {
 		openIDs[s.SessionID] = true
+	}
+	for k := range d.cooldowns {
+		if !openIDs[k.sessionID] {
+			delete(d.cooldowns, k)
+		}
 	}
 	for k := range d.notReceivedLines {
 		if !openIDs[k.sessionID] {
@@ -294,10 +286,11 @@ func (d *StuckSessionDetector) pruneEndedSessionCooldowns(sessions []workerports
 func (d *StuckSessionDetector) recordStuckAlert(
 	ctx context.Context,
 	now time.Time,
+	sessionID int64,
 	sessionCode, agent, machine, tool, reason, message string,
 	details json.RawMessage,
 ) (bool, error) {
-	key := stuckCooldownKey{sessionCode: sessionCode, reason: reason}
+	key := stuckCooldownKey{sessionID: sessionID, reason: reason}
 	d.mu.Lock()
 	if last, ok := d.cooldowns[key]; ok && now.Sub(last) < d.cfg.Cooldown {
 		d.mu.Unlock()
@@ -305,7 +298,7 @@ func (d *StuckSessionDetector) recordStuckAlert(
 	}
 	d.mu.Unlock()
 
-	recent, err := d.incidentRepo.HasRecentStuckAlert(ctx, sessionCode, reason, now.Add(-d.cfg.Cooldown))
+	recent, err := d.incidentRepo.HasRecentStuckAlert(ctx, sessionID, reason, now.Add(-d.cfg.Cooldown))
 	if err != nil {
 		return false, err
 	}
@@ -321,6 +314,7 @@ func (d *StuckSessionDetector) recordStuckAlert(
 		Severity:    domain.IncidentSeverityCritical,
 		Machine:     strings.TrimSpace(machine),
 		Agent:       strings.TrimSpace(agent),
+		SessionID:   &sessionID,
 		SessionCode: sessionCode,
 		Tool:        strings.TrimSpace(tool),
 		Message:     domain.TruncateIncidentMessage(message),
@@ -476,7 +470,7 @@ func (d *StuckSessionDetector) evaluateMessageNotReceived(ctx context.Context, n
 			"Session %s (%s@%s) has not received message %d in thread %d for %s while its machine appears online",
 			code, c.AgentName, c.MachineName, c.LaggingMessageID, c.ThreadID, lag.Truncate(time.Second),
 		)
-		fired, err := d.recordStuckAlert(ctx, now, code, c.AgentName, c.MachineName,
+		fired, err := d.recordStuckAlert(ctx, now, c.SessionID, code, c.AgentName, c.MachineName,
 			domain.InferSessionTool(c.Adapter, c.AgentType), domain.StuckReasonMessageNotReceived, msg, details)
 		if err != nil {
 			return emitted, err

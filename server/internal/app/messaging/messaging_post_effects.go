@@ -225,6 +225,9 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 				"Remove this ID from 'request.replaces' and resend the question.",
 			).WithDetail("request_id", oldID)
 		}
+		if oldMsg.AnsweredAt != nil {
+			return answeredRequestConflict(oldID)
+		}
 	}
 	return s.validatePostSelfContainedQuestion(in, th)
 }
@@ -464,7 +467,11 @@ func (s *Service) applyPostMessageReplaces(txCtx context.Context, actor domain.A
 			}
 		}
 		if oldMsg.WithdrawnAt == nil {
-			if _, err := s.stores.Requests.WithdrawRequest(txCtx, oldID, author.agentID, fmt.Sprintf("replaced by #%d", msgID), now); err != nil && !errors.Is(err, domain.ErrConflict) {
+			_, err := s.stores.Requests.WithdrawRequest(txCtx, oldID, author.agentID, fmt.Sprintf("replaced by #%d", msgID), now)
+			if errors.Is(err, domain.ErrAlreadyAnswered) {
+				return answeredRequestConflict(oldID)
+			}
+			if err != nil && !errors.Is(err, domain.ErrConflict) {
 				return err
 			}
 		}

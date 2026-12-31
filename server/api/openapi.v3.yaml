@@ -24489,6 +24489,11 @@ components:
         occurred_at:
           type: string
           title: Occurred At
+        session_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Session Id
       additionalProperties: false
       type: object
       title: IncidentPayload
@@ -42535,6 +42540,8 @@ components:
           type: string
         session_code:
           type: string
+        session_id:
+          type: integer
         severity:
           type: string
         tool:

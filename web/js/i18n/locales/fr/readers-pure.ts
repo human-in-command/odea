@@ -169,6 +169,7 @@ export const TEXTS: Record<string, string> = {
   'crq.pad_aria': 'Planche à croquis',
   'crq.footer_hint': 'Ctrl + Entrée dans le message joint et envoie directement',
   'crq.err_export': 'Export PNG du croquis impossible.',
+  'crq.file_prefix': 'croquis',
   'crq.ton_blue': 'Bleu',
   'crq.ton_yellow': 'Jaune',
   'crq.ton_orange': 'Orange',

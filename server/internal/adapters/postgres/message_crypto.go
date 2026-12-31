@@ -434,12 +434,8 @@ func (c contentCrypto) markMessageWithdrawn(
 	messageID, byAgentID int64,
 	reason string,
 	now time.Time,
-	requireUnanswered bool,
 ) (bool, error) {
-	whereSQL := `id = $1 AND kind = 'request' AND withdrawn_at IS NULL AND deleted_at IS NULL`
-	if requireUnanswered {
-		whereSQL += ` AND answered_at IS NULL`
-	}
+	whereSQL := `id = $1 AND kind = 'request' AND withdrawn_at IS NULL AND deleted_at IS NULL AND answered_at IS NULL`
 	row, found, err := c.lockStoredMessageContentRow(ctx, querier, whereSQL, messageID)
 	if err != nil {
 		return false, fmt.Errorf("lock request %d for withdraw: %w", messageID, err)
@@ -451,7 +447,7 @@ func (c contentCrypto) markMessageWithdrawn(
 		if _, err := querier.Exec(ctx, `
 			UPDATE messages
 			SET withdrawn_at = $2, withdrawn_by = $3, withdrawn_reason = $4
-			WHERE id = $1
+			WHERE id = $1 AND answered_at IS NULL
 		`, messageID, now, byAgentID, reason); err != nil {
 			return false, fmt.Errorf("withdraw request %d: %w", messageID, err)
 		}
@@ -468,7 +464,7 @@ func (c contentCrypto) markMessageWithdrawn(
 	if _, err := querier.Exec(ctx, `
 		UPDATE messages
 		SET withdrawn_at = $2, withdrawn_by = $3
-		WHERE id = $1
+		WHERE id = $1 AND answered_at IS NULL
 	`, messageID, now, byAgentID); err != nil {
 		return false, fmt.Errorf("mark request %d withdrawn: %w", messageID, err)
 	}

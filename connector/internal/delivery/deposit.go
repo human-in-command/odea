@@ -176,12 +176,12 @@ func (l *Deliverer) failure(s *Served, detail string) {
 	if firstFailure {
 		s.failingNow, s.failingSince = true, now
 		incidents.Report(incidents.Incident{
-			Kind:        incidents.KindWakeFailure,
-			Severity:    incidents.SeverityWarning,
-			SessionCode: s.Key,
-			Agent:       s.Signal.Name,
-			Tool:        s.Tool,
-			Message:     fmt.Sprintf("deposit refused for session %d: %s", s.SessionID, detail),
+			Kind:      incidents.KindWakeFailure,
+			Severity:  incidents.SeverityWarning,
+			SessionID: s.SessionID,
+			Agent:     s.Signal.Name,
+			Tool:      s.Tool,
+			Message:   fmt.Sprintf("deposit refused for session %d: %s", s.SessionID, detail),
 			Details: incidents.MarshalDetails(depositFailureDetails{
 				SessionID: s.SessionID,
 			}),

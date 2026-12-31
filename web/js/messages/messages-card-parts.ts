@@ -1,8 +1,8 @@
 
 import { api, doSessionName, h, when } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
-import { icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.ts';
-import { attachmentPath, lineKind, messageFiles, readableSize, rendered as attachmentRendered,
+import { attachmentEl, icon as attachmentIcon, enlargeImage, lineEl, thumbnail } from '../attachments/attachments.ts';
+import { attachmentPath, isExpandedFile, lineKind, messageFiles, readableSize, rendered as attachmentRendered,
   tokenPath } from '../attachments/attachments-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { optionConfidenceText, stakesKey } from './card-signals-pure.ts';
@@ -97,8 +97,10 @@ function imageRecord(m: CardMessage, f: CarriedFile) {
 
 export function messageFilesEl(m: CardMessage, files: CarriedFile[]) {
   const tid = m.thread_id;
-  const images = files.filter((f) => !f.archived && attachmentRendered(f) === 'image');
-  const others = files.filter((f) => f.archived || attachmentRendered(f) !== 'image');
+  const expanded = files.filter((f) => isExpandedFile(m, f));
+  const inline = files.filter((f) => !isExpandedFile(m, f));
+  const images = inline.filter((f) => !f.archived && attachmentRendered(f) === 'image');
+  const others = inline.filter((f) => f.archived || attachmentRendered(f) !== 'image');
   if (images.length) {
     recordImages(tid, images.map((f) => imageRecord(m, f)));
   }
@@ -121,7 +123,8 @@ export function messageFilesEl(m: CardMessage, files: CarriedFile[]) {
       }))
     : null;
   const rows = others.map((f) => lineEl([{ ...m, attachment: f }]));
-  return h('div', { class: 'msg-files' }, grid, ...rows);
+  const large = expanded.map((f) => attachmentEl({ ...m, id: f.message_id || m.id, attachment: f }));
+  return h('div', { class: 'msg-files' }, ...large, grid, ...rows);
 }
 
 export function carrierCapsuleEl(m: CardMessage) {

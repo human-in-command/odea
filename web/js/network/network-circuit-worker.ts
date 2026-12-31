@@ -1,5 +1,5 @@
-import { tidyProjects } from './network-circuit-project-tidy-pure.ts';
-import type { Citizen, Ground } from './network-circuit-places-pure.ts';
+import { mendProjects } from './network-circuit-project-tidy-pure.ts';
+import type { MendRequest } from './network-circuit-project-tidy-pure.ts';
 import { trackRouter } from './network-circuit-routing-pure.ts';
 import type { Board, Net, Plot, Tower } from './network-circuit-routing-pure.ts';
 import { g5Model } from './network-g5-window-pure.ts';
@@ -41,10 +41,7 @@ export function planWorker(laid: (answer: PlanAnswer) => void, failed: () => voi
 // Skip draft postMessage below 30 fresh nets (routed faster than a frame).
 const DRAFT = 30;
 
-export function answerTidy(data: { tidy?: unknown; projects: { repo: string; members: Citizen[]; kept: Ground }[]; nets: Net[] }) {
-  const { moves, sizes, centers } = tidyProjects(data.projects, data.nets, []);
-  return { tidy: data.tidy, moves, ...(sizes.size && { sizes, centers }) };
-}
+export const answerTidy = ({ tidy, ...asked }: MendRequest & { tidy?: unknown }) => ({ tidy, moves: mendProjects(asked) });
 
 interface WorkerScope {
   WorkerGlobalScope?: new () => WorkerScope;
@@ -55,12 +52,12 @@ interface WorkerMessage {
   tidy?: unknown;
   plan?: string;
   entry?: Entry;
-  projects?: { repo: string; members: Citizen[]; kept: Ground }[];
   nets: Net[];
   towers: Tower[];
   plots: Plot[];
   kept?: Board;
   how?: Parameters<typeof trackRouter>[4];
+  untangle?: boolean;
   asked?: string;
 }
 
@@ -68,7 +65,7 @@ const scope = globalThis as unknown as WorkerScope;
 if (scope.WorkerGlobalScope && scope instanceof scope.WorkerGlobalScope) {
   scope.addEventListener('message', ({ data }: MessageEvent<WorkerMessage>) => {
     if (data.tidy) {
-      scope.postMessage(answerTidy(data as Parameters<typeof answerTidy>[0]));
+      scope.postMessage(answerTidy(data as unknown as Parameters<typeof answerTidy>[0]));
       return;
     }
     if (data.plan) {
@@ -77,7 +74,7 @@ if (scope.WorkerGlobalScope && scope instanceof scope.WorkerGlobalScope) {
       scope.postMessage({ plan: circuitPlanKey(m), laid: made.laid, centers: made.centers });
       return;
     }
-    const router = trackRouter(data.towers, data.plots, data.nets, data.kept, data.how);
+    const router = trackRouter(data.towers, data.plots, data.nets, data.kept, { ...data.how, untangle: data.untangle });
     if (router.fresh >= DRAFT && !router.lay(() => router.drafted)) scope.postMessage({ asked: data.asked, board: router.board, draft: true });
     router.lay();
     scope.postMessage({ asked: data.asked, board: router.board, draft: false });

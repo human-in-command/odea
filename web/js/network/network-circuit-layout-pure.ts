@@ -1,6 +1,7 @@
 import { bestCircularOrder } from './network-circuit-macro-pure.ts';
 import { circuitRadius } from './network-circuit-size-pure.ts';
 import { canonicalNets, linesOf } from './network-circuit-seating-pure.ts';
+import { newcomerSeat } from './network-circuit-seat-pure.ts';
 
 export type At = {x: number, z: number};
 export type Disc = {x: number, z: number, r: number};
@@ -14,6 +15,7 @@ export type Facing = {beta: number, turn: number, mirror: number};
 
 export const CIRCUIT_GAP = 38;
 export const DISC_PAD = 18;
+export const HELD_AIR = 40;
 
 const TAU = Math.PI * 2;
 const LANE = 0.52, SLACK = 1.15, CROWN_MOST = 3;
@@ -47,7 +49,7 @@ export function circuitHierarchy(members: Member[]): Hierarchy {
   return { members: ordered, parent, children, roots, trees, autonomous };
 }
 
-function radiiOf(members: Member[], nets: Net[]): Map<string, number> {
+export function towerRadii(members: Member[], nets: Net[]): Map<string, number> {
   const counts: Map<string, number> = new Map();
   for (const net of nets) for (const id of new Set(net.ends)) counts.set(id, (counts.get(id) || 0) + 1);
   return new Map(members.map((m) => [m.id, Number.isFinite(m.r) ? (m.r as number) : circuitRadius(counts.get(m.id) || 0)]));
@@ -138,7 +140,7 @@ function recenterDisc(spots: Map<string, At>, radius: RadiusOf): Unit & {x: numb
   return { ids, spots: moved, R: reach(moved, radius), x, z };
 }
 
-function middleOf(spots: Map<string, At>, radius: RadiusOf): {x: number, z: number, R: number} {
+export function middleOf(spots: Map<string, At>, radius: RadiusOf): {x: number, z: number, R: number} {
   const { x, z, R } = recenterDisc(spots, radius);
   return { x, z, R };
 }
@@ -236,7 +238,15 @@ function withPockets(core: Map<string, At>, pockets: Unit[], { nets, anchors, ra
   return out;
 }
 
-export function holdSeats(members: Member[], recorded: Map<string, At>, target: Map<string, At>, radius: RadiusOf, keepAll: boolean, gap = CIRCUIT_GAP) {
+export interface Held {
+  radius: RadiusOf;
+  hidden: Set<string> | null;
+  nets: Net[];
+  anchors: Map<string, At>;
+  gap?: number;
+}
+
+export function holdSeats(members: Member[], recorded: Map<string, At>, { radius, hidden, nets, anchors, gap = CIRCUIT_GAP }: Held) {
   const h = circuitHierarchy(members), small = circuitRadius(0);
   const spots: Map<string, At> = new Map();
   const placed: Disc[] = [];
@@ -248,9 +258,9 @@ export function holdSeats(members: Member[], recorded: Map<string, At>, target: 
     const at = recorded.get(nameOf(m));
     if (at) put(m.id, at);
   }
-  const names = new Set(h.members.map(nameOf)), others = new Map();
+  const names = new Set(h.members.map(nameOf)), others: Map<string, At> = new Map();
   for (const [name, at] of [...recorded].sort((a, b) => byText(a[0], b[0]))) {
-    if (names.has(name) || !(keepAll || placed.every((o) => Math.hypot(o.x - at.x, o.z - at.z) >= o.r + small + gap - GAIN))) continue;
+    if (names.has(name) || (hidden && !hidden.has(name))) continue;
     others.set(name, at);
     placed.push({ x: at.x, z: at.z, r: small });
   }
@@ -259,17 +269,13 @@ export function holdSeats(members: Member[], recorded: Map<string, At>, target: 
   const below: (id: string) => string[] = (id) => [id, ...(h.children.get(id) || []).flatMap(below)];
   for (const id of h.roots.flatMap(below)) {
     if (spots.has(id)) continue;
-    const lead = h.parent.get(id), from = lead ? spots.get(lead) : undefined;
-    let wish = target.get(id) || { x: 0, z: 0 };
-    // #2717: a replay fills the disc, or a project back in numbers stretches to one side.
-    if (keepAll && spots.size) {
-      const near = from || middle;
-      wish = { x: (near.x + middle.x) / 2, z: (near.z + middle.z) / 2 };
-    } else if (lead && from) {
-      const far = Math.hypot(from.x, from.z), reachOut = radius(lead) + radius(id) + gap;
-      wish = { x: from.x * (1 + reachOut / (far || 1)) + (far ? 0 : reachOut), z: from.z * (1 + reachOut / (far || 1)) };
+    if (hidden) {
+      put(id, newcomerSeat(id, placed, radius(id), gap, { nets, known: new Map([...anchors, ...spots]), leads: h.parent }) || middle);
+      continue;
     }
-    put(id, tightPocket(placed, wish, radius(id), gap));
+    // #2717: a replay fills the disc, or a project back in numbers stretches to one side.
+    const near = spots.get(h.parent.get(id) || '') || middle;
+    put(id, tightPocket(placed, { x: (near.x + middle.x) / 2, z: (near.z + middle.z) / 2 }, radius(id), gap));
   }
   // #2717: the disc is drawn around its towers, which stay where they are.
   const around = middleOf(spots, radius), off = Math.hypot(around.x, around.z) > 1;
@@ -385,7 +391,7 @@ export function ranksOf(h: Hierarchy, seats: Map<string, At>) {
 
 export function estimateProjectRadius(members: Member[], nets: Net[] = [], gap: number = CIRCUIT_GAP) {
   if (!members.length) return 0;
-  const radii = radiiOf(members, nets), radius = (id: string) => (radii.get(id) as number);
+  const radii = towerRadii(members, nets), radius = (id: string) => (radii.get(id) as number);
   const skeleton = skeletonOf(circuitHierarchy(members), [], radius, gap);
   const all = withPockets(skeleton.arrange(), skeleton.pockets, { nets: [], anchors: new Map(), radius, gap, beta: 0 });
   const xs = [...all.values()].map((p) => p.x), zs = [...all.values()].map((p) => p.z);
@@ -405,11 +411,10 @@ export function externalAnchorsOf(center: At, own: Set<string>, nets: Net[], els
   return anchors;
 }
 
-export function layoutProjectRadial(members: Member[], nets: Net[] = [], externalAnchors: Map<string, At> = new Map(), { gap = CIRCUIT_GAP, portal = { x: 0, z: 1 }, search = true }: {gap?: number, portal?: At, search?: boolean} = {}) {
-  const h = circuitHierarchy(members), radii = radiiOf(members, nets);
+export function layoutProjectRadial(members: Member[], nets: Net[] = [], externalAnchors: Map<string, At> = new Map(), { gap = CIRCUIT_GAP, portal = { x: 0, z: 1 } }: {gap?: number, portal?: At} = {}) {
+  const h = circuitHierarchy(members), radii = towerRadii(members, nets);
   const radius = (id: string) => (radii.get(id) as number);
-  // #2717: a replay reads a recorded project off its record, only the sizes of its towers are wanted.
-  if (!members.length || !search) return { seats: new Map(), R: 0, radii, ranks: new Map(), headId: null };
+  if (!members.length) return { seats: new Map(), R: 0, radii, ranks: new Map(), headId: null };
   const anchors = new Map([...externalAnchors].sort((a, b) => byText(a[0], b[0])));
   const known = new Set([...radii.keys(), ...anchors.keys()]);
   const inside = canonicalNets(nets).map((n) => ({ ...n, ends: n.ends.filter((e) => known.has(e)) }))

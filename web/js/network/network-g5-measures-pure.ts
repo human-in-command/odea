@@ -9,6 +9,7 @@ export type Settings = Measures & {
   tighten?: boolean;
   glideMs?: number | null;
   seats?: Map<string, Ground>;
+  rim?: Rim | null;
   nets?: Net[];
 };
 
@@ -105,15 +106,22 @@ export interface Places {
   islands: Map<string, IslandPlace>;
   sessions: Map<string, SessionPlace>;
   circle?: number;
-  shown?: Map<string, { x: number; z: number }>;
+  shown?: Map<string, Shown>;
 }
+export interface Rim {
+  circle: number;
+  faced: boolean;
+  teams: Map<number | null, number>;
+  peers: Map<string, number>;
+}
+export type Shown = { x: number; z: number; home?: { x: number; z: number } };
 export interface Glide { start: number; from: Places; to: Places & { circle: number } }
 export interface Memory {
   islands: Map<string, IslandPlace>;
   sessions: Map<string, SessionPlace>;
   glide: Glide | null;
   circle: number;
-  shown: Map<string, { x: number; z: number }>;
+  shown: Map<string, Shown>;
 }
 
 export const G5 = {

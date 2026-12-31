@@ -45,7 +45,7 @@ func (m *memIncidentRepo) InsertIncidentIfAbsentForSession(_ context.Context, in
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, existing := range m.items {
-		if existing.SessionCode == inc.SessionCode && existing.Kind == inc.Kind {
+		if existing.SessionID != nil && *existing.SessionID == *inc.SessionID && existing.Kind == inc.Kind {
 			return nil, false, nil
 		}
 	}
@@ -95,8 +95,12 @@ func (m *memIncidentRepo) CountRecentSessionIncidents(_ context.Context, since t
 	return nil, nil
 }
 
-func (m *memIncidentRepo) HasRecentStuckAlert(_ context.Context, sessionCode, reason string, since time.Time) (bool, error) {
+func (m *memIncidentRepo) HasRecentStuckAlert(_ context.Context, _ int64, _ string, _ time.Time) (bool, error) {
 	return false, nil
+}
+
+func (m *memIncidentRepo) FindReportedSession(_ context.Context, _, _ int64, _ string) (*domain.IncidentSession, error) {
+	return nil, nil
 }
 
 func TestMigration000014Embedded(t *testing.T) {

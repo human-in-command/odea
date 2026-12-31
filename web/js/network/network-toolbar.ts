@@ -2,8 +2,8 @@
 import { $, appendAll, h } from '../core/core.ts';
 import { OFFERED_RENDERS, RENDERS, rendered, renderedName } from './network-renders.ts';
 import { createFilterBar } from './network-filter.ts';
-import { frameView, reframeTitle } from './network-frame.ts';
-import { withoutCameraReframeTelemetry } from './network-redraw-telemetry.ts';
+import { reframeTitle } from './network-frame.ts';
+import { reorderScene } from './network-g5.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { themeGroup } from '../shell/theme.ts';
 import { tp } from '../i18n/i18n-pure.ts';
@@ -48,7 +48,7 @@ function buildToolbar(applyRendered: (name: string) => void) {
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
     title: reframeTitle() }) as HTMLButtonElement;
   graph.bCadrer = frameViewB;
-  frameViewB.addEventListener('click', () => withoutCameraReframeTelemetry(() => frameView(true)));
+  frameViewB.addEventListener('click', reorderScene);
   const renderedSel = h('select', { class: 'gtool gtool-view', title: tp('net.render_tip'),
     'aria-label': tp('net.render_aria') },
     OFFERED_RENDERS.map((k) => h('option', { value: k, text: tp('net.render_opt', { nom: RENDERS[k as keyof typeof RENDERS].nom }) }))) as HTMLSelectElement;

@@ -2,7 +2,7 @@ import { tn, tp } from '../i18n/i18n-pure.ts';
 import { h } from '../core/core.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import {
-  extractPngChunk, injectPngChunk, sketchName, normalizeScene, DEFAULT_CANVAS,
+  extractPngChunk, injectPngChunk, sketchName, pendingSketchName, normalizeScene, DEFAULT_CANVAS,
 } from './sketch-pure.ts';
 import type { SketchObject } from './sketch-pure.ts';
 import { createBoard } from './sketch-board-pure.ts';
@@ -264,9 +264,7 @@ export function sketchZone({ attachments, focusText }: {
       close();
       return false;
     }
-    const targetName = (editionTarget && /^croquis-/i.test(editionTarget.name))
-      ? editionTarget.name
-      : sketchName(new Date());
+    const targetName = pendingSketchName(editionTarget);
     gestures.clearHover();
     paint();
     const usedBackground = surface.background();
