@@ -26,7 +26,10 @@ export function callsOf(
   const calls: Calls = new Map();
   if (!context) return calls;
   const since = Date.parse(context.since), step = context.step_s * 1000;
-  for (const s of context.sessions || []) calls.set(s.session_code, (s.slots || []).map((slot) => since + slot * step));
+  for (const s of context.sessions || []) {
+    const times = (s.slots || []).map((slot) => since + slot * step);
+    calls.set(s.session_code, [...(calls.get(s.session_code) || []), ...times]);
+  }
   return calls;
 }
 

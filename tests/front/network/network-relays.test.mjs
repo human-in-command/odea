@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { HOUR, NOW, ago, factsOf, session } from './network-temporal-fixtures.mjs';
 import { axisOf, lineageIndex, lineagesOf, scoreOf } from '../../../web/js/network/network-temporal-pure.ts';
+import { callsOf, lastCall } from '../../../web/js/network/network-circuit-past-pure.ts';
 import { withoutTerminated } from '../../../web/js/network/network-ended-pure.ts';
 import { formerCodes, lifeKey, sessionsByCode } from '../../../web/js/sessions/session-relays-pure.ts';
 
@@ -51,4 +52,9 @@ test('an ended former relay does not take the open one of the same code out of t
   const drawn = withoutTerminated({ sessions: [former, current], threads, humans: [] });
   assert.deepEqual(drawn.sessions, [current]);
   assert.deepEqual(drawn.threads, threads);
+});
+
+test('the past calls of two relays of one code are all kept', () => {
+  const calls = callsOf({ since: ago(HOUR), step_s: 60, sessions: [{ session_code: 'k', slots: [30] }, { session_code: 'k', slots: [2] }] });
+  assert.equal(lastCall(calls, ['k'], NOW), NOW - HOUR + 30 * 60000);
 });
