@@ -32,9 +32,9 @@ func (h *heldCommands) ListProjectCommandSets(context.Context, int64) ([]domain.
 }
 
 func (h *heldCommands) SaveProjectCommandSet(_ context.Context, set domain.ProjectCommandSet) (int64, error) {
-	at := slices.IndexFunc(h.sets, func(held domain.ProjectCommandSet) bool { return held.Folder == set.Folder })
-	if at >= 0 {
-		h.sets[at] = set
+	index := slices.IndexFunc(h.sets, func(held domain.ProjectCommandSet) bool { return held.Folder == set.Folder })
+	if index >= 0 {
+		h.sets[index] = set
 		return set.ID, nil
 	}
 	h.last++
@@ -57,10 +57,10 @@ func TestFoldersOfOneProjectShareOneRecordedSet(t *testing.T) {
 		return apiv3.ProjectCommandsEntry{Project: "/repo", Folder: folder,
 			Commands: []apiv3.ProjectCommand{{Server: "tracker", Command: command}}}
 	}
-	report := func(at time.Time, entries ...apiv3.ProjectCommandsEntry) []apiv3.ProjectCommandsVerdict {
+	report := func(seenAt time.Time, entries ...apiv3.ProjectCommandsEntry) []apiv3.ProjectCommandsVerdict {
 		t.Helper()
 		verdicts, err := service.ReportProjectCommands(context.Background(), actor,
-			apiv3.ProjectCommandsReport{Projects: entries}, at)
+			apiv3.ProjectCommandsReport{Projects: entries}, seenAt)
 		if err != nil || len(verdicts) != len(entries) {
 			t.Fatalf("verdicts = %v, %v", verdicts, err)
 		}

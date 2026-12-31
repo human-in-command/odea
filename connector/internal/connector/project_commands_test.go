@@ -105,7 +105,7 @@ func TestDeclaredAndLaunchedProjectCommandsNameTheSameProject(t *testing.T) {
 	folder := machine.RealPath(t.TempDir())
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(folder, link); err != nil {
-		t.Skipf("no symbolic link here: %v", err)
+		t.Fatal(err)
 	}
 	raw := `{"mcpServers":{"tracker":{"type":"http","url":"https://one.example/mcp","headersHelper":"` + helperText + `"}}}`
 	if err := os.WriteFile(filepath.Join(folder, ".mcp.json"), []byte(raw), 0o600); err != nil {
