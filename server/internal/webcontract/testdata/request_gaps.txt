@@ -13,9 +13,7 @@ POST /api/v3/connector/actions/{action_id}/result | result | hidden
 POST /api/v3/connector/actions/{action_id}/result | state | hidden
 POST /api/v3/connector/incidents | * | hidden
 POST /api/v3/connector/out-of-credit | resets_at | hidden
-POST /api/v3/connector/out-of-credit | tool | hidden
 POST /api/v3/connector/rotation | force | hidden
-POST /api/v3/connector/turn-failures | kind | hidden
 POST /api/v3/connector/wait | timeout_s | hidden
 POST /api/v3/projects | all_spaces | hidden
 POST /api/v3/projects | spaces | hidden
@@ -274,27 +272,11 @@ POST /api/v3/ui/threads/{thread_id}/sessions | doc_ids | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | doc_readonly | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | origin_thread_id | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | output_schema | hidden
-PUT /api/v3/connector/activity | sessions[].activity.permission.description | hidden
-PUT /api/v3/connector/activity | sessions[].tokens.prompt_tokens | hidden
 PUT /api/v3/connector/installations | installations[].account_key | hidden
 PUT /api/v3/connector/installations | installations[].account_label | hidden
 PUT /api/v3/connector/installations | installations[].account_type | hidden
-PUT /api/v3/connector/installations | installations[].accounts | hidden
 PUT /api/v3/connector/installations | installations[].capabilities | hidden
-PUT /api/v3/connector/installations | installations[].compat_status | hidden
-PUT /api/v3/connector/installations | installations[].mcp | hidden
-PUT /api/v3/connector/installations | installations[].missing_kinds | hidden
-PUT /api/v3/connector/installations | installations[].parallel_accounts | hidden
-PUT /api/v3/connector/installations | installations[].provider | hidden
-PUT /api/v3/connector/installations | installations[].subscription | hidden
-PUT /api/v3/connector/installations | installations[].tested_max_version | hidden
-PUT /api/v3/connector/installations | installations[].tested_min_version | hidden
-PUT /api/v3/connector/installations | machine.missing_kinds | hidden
-PUT /api/v3/connector/installations | scopes | hidden
 PUT /api/v3/connector/installations | tools | hidden
 PUT /api/v3/connector/quotas | quotas | hidden
 PUT /api/v3/connector/sessions/metrics | sessions[].contract | unread | command
-PUT /api/v3/connector/sessions/metrics | sessions[].missing_kinds | hidden
-PUT /api/v3/connector/tool-accounts | tool_accounts[].billing_tier | hidden
-PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].starts_at | hidden
 PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].window_name | hidden

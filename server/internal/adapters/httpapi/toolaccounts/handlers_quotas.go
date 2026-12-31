@@ -313,7 +313,7 @@ type quotaWindowBody struct {
 	WindowName  string   `json:"window_name" api:"hidden"`
 	Utilization *float64 `json:"utilization" api:"required,nonnull,max=1000000000.0,min=0.0"`
 	ResetsAt    string   `json:"resets_at" api:"null,max=40"`
-	StartsAt    string   `json:"starts_at" api:"hidden"`
+	StartsAt    string   `json:"starts_at" api:"null"`
 	Used        *float64 `json:"used" api:"null,max=1000000000000.0,min=0.0"`
 	Limit       *float64 `json:"limit" api:"null,max=1000000000000.0,min=0.0"`
 }
@@ -324,7 +324,7 @@ type connectorToolAccountBody struct {
 	ProviderLabel string            `json:"provider_label" api:"null,max=60"`
 	Label         string            `json:"label" api:"required,max=100,min=1"`
 	Type          string            `json:"type" api:"required,enum=subscription|api"`
-	BillingTier   string            `json:"billing_tier" api:"hidden"`
+	BillingTier   string            `json:"billing_tier" api:"null"`
 	Tools         []string          `json:"tools" api:"max=20"`
 	Identifier    string            `json:"identifier" api:"null,max=200"`
 	State         string            `json:"state" api:"null,enum=detected|confirmed|excluded"`
