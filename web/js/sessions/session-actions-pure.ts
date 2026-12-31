@@ -117,6 +117,10 @@ function item(label: string, action: (() => void)|null|undefined, help: string|n
     : { label, desactive: false, aide: help ?? '', action, ...extra };
 }
 
+export function menuReadable(items: Array<MenuItem|'-'>): Array<MenuItem|'-'> {
+  return items.map((x) => (x !== '-' && x.desactive ? { ...x, disabled: true, help: x.aide } : x));
+}
+
 export function noHotEffortCause(tool: string|null|undefined): string {
   const family = (tool && TOOLS[tool] && TOOLS[tool].family) || tool || '';
   const name = FAMILIES[family] && FAMILIES[family].effort_tool;

@@ -316,3 +316,14 @@ test('Leave: single active item stating effect; disabled in archive', () => {
   const [a] = P.humanItems({ state: 'archived' }, f);
   assert.equal(a.desactive, true);
 });
+
+test('an unavailable verb reaches the menu as disabled, with its reason', async () => {
+  const M = await import(fileURLToPath(new URL('../../../web/js/core/menu-pure.ts', import.meta.url)));
+  const ended = session({ ended_at: '2026-10-09T10:00:00Z', end: { mode: 'none', reason_code: 'session_ended' } });
+  const shown = M.normalizeMenuItems(P.menuReadable(P.sessionItems(ended, tous))).filter((i) => !i.separator);
+  assert.ok(shown.some((i) => i.disabled), 'an ended session has unavailable verbs');
+  for (const i of shown) {
+    assert.equal(i.disabled, Boolean(i.desactive), i.label);
+    if (i.disabled) assert.ok(i.help, i.label);
+  }
+});
