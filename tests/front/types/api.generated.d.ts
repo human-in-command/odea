@@ -10397,13 +10397,16 @@ export interface UiHistoryMessage {
   at: string;
   thread_id: number;
   author_code: string | null;
+  author_session_id?: number;
   author_human: boolean;
   reader_codes: string[] | null;
+  reader_session_ids?: number[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.historySessionContext */
 export interface UiHistorySessionContext {
   session_code: string;
+  session_id?: number;
   slots: number[] | null;
   tokens: number[] | null;
 }
@@ -10930,6 +10933,7 @@ export interface UiOverviewHumanThread {
 export interface UiOverviewLast3 {
   id: number;
   author_code: string | null;
+  author_session_id?: number;
   author_name: string;
   created_at: string;
   external?: boolean;
@@ -11022,6 +11026,9 @@ export interface UiOverviewSession {
   hibernated: boolean;
   hibernated_at: string | null;
   spawn_parent_code: string | null;
+  spawn_parent_session_id?: number;
+  live_launcher_session_id?: number;
+  launcher_session_id?: number;
   live_launcher_code: string | null;
   launcher_code: string | null;
   work_half_hours: number[] | null;
@@ -11159,6 +11166,7 @@ export interface UiOverviewThread {
   context_projects: string[] | null;
   awaits_me: boolean;
   my_wakeup: boolean;
+  member_session_ids?: number[];
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.overviewThreadHuman */
@@ -11175,6 +11183,7 @@ export interface UiOverviewThreadHuman {
 /** Go: odea/server/internal/adapters/httpapi/ui.overviewThreadSession */
 export interface UiOverviewThreadSession {
   code: string;
+  session_id?: number;
   messages: number;
   recent: number;
   series: number[] | null;
@@ -11650,6 +11659,7 @@ export interface UiQuotasResponse {
 export interface UiRecentDelivery {
   at: string;
   session_code: string;
+  session_id?: number;
   thread_id: number;
   upto: number;
 }
@@ -11666,6 +11676,7 @@ export interface UiRecentItem {
   kind: Apiv3MessageKind;
   public_name_source?: string;
   session_code: string | null;
+  session_id?: number;
   thread_id: number;
 }
 

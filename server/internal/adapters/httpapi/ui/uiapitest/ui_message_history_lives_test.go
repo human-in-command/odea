@@ -111,7 +111,8 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 		var out struct {
 			Messages []struct {
 				ID          int64    `json:"id"`
-				ReaderCodes []string `json:"reader_codes"`
+				ReaderCodes      []string `json:"reader_codes"`
+				ReaderSessionIDs []int64  `json:"reader_session_ids"`
 			} `json:"messages"`
 			Lives *struct {
 				Sessions []historyLifeJSON `json:"sessions"`
@@ -123,6 +124,9 @@ func TestUIMessageHistoryLivesPG17(t *testing.T) {
 		readers := map[int64][]string{}
 		for _, m := range out.Messages {
 			readers[m.ID] = m.ReaderCodes
+			if len(m.ReaderSessionIDs) != len(m.ReaderCodes) {
+				t.Fatalf("reader numbers = %v, codes = %v", m.ReaderSessionIDs, m.ReaderCodes)
+			}
 		}
 		if out.Lives == nil {
 			return nil, readers, string(raw)

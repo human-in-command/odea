@@ -29,7 +29,7 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, un
 			LIMIT $3
 		),
 		readers AS (
-			SELECT p.id, ARRAY_AGG(rs.code ORDER BY rs.id) AS codes
+			SELECT p.id, ARRAY_AGG(rs.code ORDER BY rs.id) AS codes, ARRAY_AGG(rs.id ORDER BY rs.id) AS ids
 			FROM period p
 			JOIN thread_receipts tr ON tr.thread_id = p.thread_id AND tr.received_upto >= p.id
 			JOIN sessions rs ON rs.id = tr.session_id
@@ -49,7 +49,7 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, un
 		SELECT p.id, p.thread_id, p.created_at, COALESCE(s.code, ''),
 		       COALESCE(a.agent_type = 'human', false), COALESCE(a.agent_type = 'guest', false),
 		       COALESCE(a.user_id, am.owner_user_id, 0),
-		       COALESCE(readers.codes, '{}')
+		       COALESCE(readers.codes, '{}'), COALESCE(readers.ids, '{}'), COALESCE(s.id, 0)
 		FROM period p
 		LEFT JOIN readers ON readers.id = p.id
 		LEFT JOIN agents a ON a.id = p.author_agent
@@ -66,7 +66,8 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, un
 	for rows.Next() {
 		var m uiports.UIHistoryMessageRow
 		if err := rows.Scan(&m.ID, &m.ThreadID, &m.CreatedAt, &m.AuthorCode,
-			&m.AuthorHuman, &m.AuthorGuest, &m.AuthorOwnerID, &m.ReaderCodes); err != nil {
+			&m.AuthorHuman, &m.AuthorGuest, &m.AuthorOwnerID, &m.ReaderCodes,
+			&m.ReaderSessionIDs, &m.AuthorSessionID); err != nil {
 			return nil, fmt.Errorf("scan message history: %w", err)
 		}
 		out = append(out, m)

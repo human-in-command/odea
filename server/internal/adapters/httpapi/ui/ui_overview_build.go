@@ -58,6 +58,7 @@ type overviewSessRow struct {
 	hibernated                             bool
 	hibernatedAt                           *time.Time
 	spawnParentCode                        *string
+	spawnParentID                          *int64
 	handoffNoteChars                       *int
 	handoffState                           string
 	accountType                            domain.ToolAccountType
@@ -87,6 +88,7 @@ type overviewThreadRow struct {
 type overviewThMsgRow struct {
 	ts               time.Time
 	sCode            string
+	sID              int64
 	aID              *int64
 	aType            string
 	aName            string
@@ -98,6 +100,7 @@ type overviewThMsgRow struct {
 type overviewLast3Row struct {
 	tid, mid, agentID, authorOwner int64
 	aCode                          *string
+	sid                            int64
 	aName, aType, summary, excerpt string
 	ts                             time.Time
 }

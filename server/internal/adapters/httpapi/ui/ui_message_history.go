@@ -29,10 +29,12 @@ type historyMessage struct {
 	At       string `json:"at"`
 	ThreadID int64  `json:"thread_id"`
 	// AuthorCode is null for a human, a guest or another user's session.
-	AuthorCode  *string `json:"author_code"`
-	AuthorHuman bool    `json:"author_human"`
+	AuthorCode      *string `json:"author_code"`
+	AuthorSessionID int64   `json:"author_session_id,omitempty"`
+	AuthorHuman     bool    `json:"author_human"`
 	// ReaderCodes holds the viewer's own sessions that received the message.
-	ReaderCodes []string `json:"reader_codes"`
+	ReaderCodes      []string `json:"reader_codes"`
+	ReaderSessionIDs []int64  `json:"reader_session_ids,omitempty"`
 }
 
 type historyThread struct {
@@ -53,6 +55,7 @@ type historyContext struct {
 // size at step Slots[i]. A step or a session without a measure is absent, never zero.
 type historySessionContext struct {
 	SessionCode string  `json:"session_code"`
+	SessionID   int64   `json:"session_id,omitempty"`
 	Slots       []int   `json:"slots"`
 	Tokens      []int64 `json:"tokens"`
 }
@@ -199,8 +202,8 @@ func historyContextOf(from time.Time, points []uiports.UIContextPointRow) *histo
 		Sessions: []historySessionContext{},
 	}
 	for _, p := range points {
-		if n := len(out.Sessions); n == 0 || out.Sessions[n-1].SessionCode != p.SessionCode {
-			out.Sessions = append(out.Sessions, historySessionContext{SessionCode: p.SessionCode})
+		if n := len(out.Sessions); n == 0 || out.Sessions[n-1].SessionID != p.SessionID || out.Sessions[n-1].SessionCode != p.SessionCode {
+			out.Sessions = append(out.Sessions, historySessionContext{SessionCode: p.SessionCode, SessionID: p.SessionID})
 		}
 		last := &out.Sessions[len(out.Sessions)-1]
 		last.Slots, last.Tokens = append(last.Slots, p.Slot), append(last.Tokens, p.Tokens)
@@ -246,9 +249,12 @@ func messageHistoryOf(userID int64, messages []uiports.UIHistoryMessageRow, span
 			ThreadID:    m.ThreadID,
 			AuthorHuman: m.AuthorHuman,
 			ReaderCodes: append([]string{}, m.ReaderCodes...),
+
+			ReaderSessionIDs: slices.Clone(m.ReaderSessionIDs),
 		}
 		if !m.AuthorHuman && !m.AuthorGuest && !httpx.IsForeignOwner(userID, m.AuthorOwnerID) {
 			item.AuthorCode = httpx.NullableStrPtr(m.AuthorCode)
+			item.AuthorSessionID = m.AuthorSessionID
 		}
 		out.Messages = append(out.Messages, item)
 	}

@@ -25,3 +25,14 @@ func TestTakeoversByCodeKeepsTheFirstLinkOfASuccessor(t *testing.T) {
 		t.Fatalf("TakeoversByCode(nil) = %#v, want an empty map", empty)
 	}
 }
+
+func TestTakeoversByCodeSkipsARelayThatKeptTheCode(t *testing.T) {
+	t.Parallel()
+	got := TakeoversByCode([]domain.SessionTakeover{
+		{SuccessorCode: "kept", PreviousCode: "kept", PreviousRepo: "odea"},
+		{SuccessorCode: "kept", PreviousCode: "older", PreviousRepo: "odea"},
+	})
+	if len(got) != 1 || got["kept"].From != "older" {
+		t.Fatalf("takeovers = %+v, want the link to the older code", got)
+	}
+}

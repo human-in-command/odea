@@ -35,13 +35,13 @@ func buildOverviewLauncherGraph(sList []overviewSessRow, nodes []uiports.UIOverv
 	return g
 }
 
-// overviewLauncherByHead returns, for each chain head of the window, the code of the
+// overviewLauncherByHead returns, for each chain head of the window, the number of the
 // current head of its first live launcher, or with liveOnly false of its first launcher,
 // alive or not. A session's current head is the visible
 // head of its lineage root: a successor that never wrote is not visible, so it never
 // stands in for the chain. Only heads the viewer sees can be a launcher, so no
 // code leaves the visible list.
-func overviewLauncherByHead(sList []overviewSessRow, fold domain.FoldResult, g overviewLauncherGraph, codeByID map[int64]string, liveOnly bool) map[int64]string {
+func overviewLauncherByHead(sList []overviewSessRow, fold domain.FoldResult, g overviewLauncherGraph, liveOnly bool) map[int64]int64 {
 	shown := make(map[int64]bool)
 	headByRoot := make(map[int64]int64)
 	for _, sr := range sList {
@@ -71,14 +71,14 @@ func overviewLauncherByHead(sList []overviewSessRow, fold domain.FoldResult, g o
 		mapHead(sr.id)
 	}
 
-	out := make(map[int64]string)
+	out := make(map[int64]int64)
 	for _, sr := range sList {
 		if fold.Head[sr.id] != sr.id {
 			continue
 		}
 		start := overviewChainLineage(sr.id, fold, g.precedent)
 		if head := domain.FirstLauncherHead(start, g.spawn, g.precedent, headOf, shown, sr.id); head > 0 {
-			out[sr.id] = codeByID[head]
+			out[sr.id] = head
 		}
 	}
 	return out

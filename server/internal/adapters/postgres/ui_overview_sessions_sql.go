@@ -122,7 +122,7 @@ func uiOverviewSessionsBodySQL(withExtras, withDelivery bool) string {
 		       COALESCE(ta.provider, '') AS account_provider, COALESCE(ta.label, '') AS account_label,
 		       COALESCE(hs.state = 'hibernated', FALSE) AS hibernated,
 		       CASE WHEN hs.state = 'hibernated' THEN hs.deposited_at END AS hibernated_at,
-		       psp.code AS spawn_parent_code,
+		       psp.code AS spawn_parent_code, psp.id AS spawn_parent_session_id,
 		       CASE WHEN hs.state = 'hibernated' THEN hs.handoff_note END AS handoff_note,
 		       CASE WHEN hs.state = 'hibernated' THEN hs.content_key_id END AS handoff_key_id,
 		       CASE WHEN hs.state = 'hibernated' THEN ` + handoffOwnerUserIDSQL("hs") + ` ELSE 0::bigint END AS handoff_owner_user_id,

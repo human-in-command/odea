@@ -48,6 +48,7 @@ type bundleSessionJSONRow struct {
 	Hibernated         bool             `json:"hibernated"`
 	HibernatedAt       *time.Time       `json:"hibernated_at"`
 	SpawnParentCode    *string          `json:"spawn_parent_code"`
+	SpawnParentID      *int64           `json:"spawn_parent_session_id"`
 	HandoffNote        *string          `json:"handoff_note"`
 	HandoffKeyID       *string          `json:"handoff_key_id"`
 	HandoffOwnerUserID int64            `json:"handoff_owner_user_id"`
@@ -183,7 +184,7 @@ func decodeBundleSessions(raw []byte, cache *reqcache.SessionExtras, crypto cont
 			MeasuredAt: r.MeasuredAt, MeasuredFor: r.MeasuredFor, RelaunchOf: r.RelaunchOf,
 			Machine: r.Machine, ToolAccountID: r.ToolAccountID, AccountProvider: r.AccountProvider,
 			AccountLabel: r.AccountLabel, Hibernated: r.Hibernated, HibernatedAt: r.HibernatedAt,
-			SpawnParentCode: r.SpawnParentCode, HandoffNoteChars: handoffNoteChars,
+			SpawnParentCode: r.SpawnParentCode, SpawnParentID: r.SpawnParentID, HandoffNoteChars: handoffNoteChars,
 			HandoffState: r.HandoffState, AccountType: domain.ToolAccountType(r.AccountType), PromptCacheTTL: domain.CacheWriteTTL(r.PromptCacheTTL),
 			LastCacheWrite5m: r.LastCacheWrite5m, LastCacheWrite1h: r.LastCacheWrite1h,
 		}

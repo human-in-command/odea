@@ -36,8 +36,8 @@ type overviewSessionBuild struct {
 	levelChoicesByOwner   map[int64][]domain.LevelModelChoice
 	requestedLevels       map[int64]string
 	resolvedRepos         map[int64]string
-	liveLauncherByHead    map[int64]string
-	launcherByHead        map[int64]string
+	liveLauncherByHead    map[int64]int64
+	launcherByHead        map[int64]int64
 	workBySession         map[int64][]domain.WorkBucket
 	workBuckets           int
 	workMembers           map[int64][]int64
@@ -129,6 +129,7 @@ func overviewSessRowsFromPort(rows []uiports.UIOverviewSessionRow) ([]overviewSe
 			hibernated:       r.Hibernated,
 			hibernatedAt:     r.HibernatedAt,
 			spawnParentCode:  r.SpawnParentCode,
+			spawnParentID:    r.SpawnParentID,
 			handoffNoteChars: r.HandoffNoteChars,
 			handoffState:     r.HandoffState,
 			accountType:      r.AccountType,
@@ -193,8 +194,8 @@ func (h *Handler) newOverviewSessionBuildFromBundle(
 	}
 	b.fold, b.codeByID = foldOverviewSessions(sList, sids, bundle.LauncherNodes, codeToHeadCode)
 	graph := buildOverviewLauncherGraph(sList, bundle.LauncherNodes)
-	b.liveLauncherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID, true)
-	b.launcherByHead = overviewLauncherByHead(sList, b.fold, graph, b.codeByID, false)
+	b.liveLauncherByHead = overviewLauncherByHead(sList, b.fold, graph, true)
+	b.launcherByHead = overviewLauncherByHead(sList, b.fold, graph, false)
 	b.workMembers = overviewChainMembers(sList, b.fold, graph.precedent)
 	b.workBySession = buildOverviewSessionWorkMap(bundle.WorkBuckets, workBuckets)
 	sessCountsByID := buildOverviewSessionCountsMap(bundle.ThreadCounts, len(sids))
@@ -300,8 +301,10 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		Hibernated:        sr.hibernated,
 		HibernatedAt:      httpx.NullableTimeStr(sr.hibernatedAt),
 		SpawnParentCode:   sr.spawnParentCode,
-		LiveLauncherCode:  httpx.NullableStrPtr(b.liveLauncherByHead[sr.id]),
-		LauncherCode:      httpx.NullableStrPtr(b.launcherByHead[sr.id]),
+		LiveLauncherCode:  httpx.NullableStrPtr(b.codeByID[b.liveLauncherByHead[sr.id]]),
+		LiveLauncherID:    b.liveLauncherByHead[sr.id],
+		LauncherCode:      httpx.NullableStrPtr(b.codeByID[b.launcherByHead[sr.id]]),
+		LauncherID:        b.launcherByHead[sr.id],
 		WorkHalfHours:     domain.OwnedChainWorkSeries(b.workBuckets, b.workBySession, sr.ownerUserID, b.workMembers[sr.id]),
 		DeliveryBlocked:   vf.delivBlockedVal,
 		Waiting:           nil,
@@ -322,6 +325,9 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		PublicNameSource:  vf.pubSrcVal,
 		Handoff:           domain.PulseHandoffOf(domain.HandoffState(sr.handoffState)),
 		HandingOver:       domain.IsSessionHandingOver(sr.endedAt != nil, domain.HandoffState(sr.handoffState)),
+	}
+	if sr.spawnParentID != nil {
+		sessEntry.SpawnParentID = *sr.spawnParentID
 	}
 	sessEntry.ContextHalfHours = make([]*int64, len(sessEntry.WorkHalfHours))
 	if isOwned {
