@@ -3,7 +3,7 @@ name: macOS connector trial
 on:
   push:
     branches: [test/macos-real-run]
-    paths: [.github/workflows/macos-trial.yml]
+    paths: [.github/workflows/macos-trial.yml, .github/macos-trial/trial.py]
 
 permissions:
   contents: read
