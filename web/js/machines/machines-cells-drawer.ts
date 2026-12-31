@@ -17,7 +17,8 @@ import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { filterItems, filterVisible, unreadAt } from './machines-view-pure.ts';
 import { ignoredRepos } from './machines-board-pure.ts';
 import { mcpAllowlist, mcpLine } from './machines-mcp.ts';
-import { commandsAwaitDecision, projectCommandsBlock } from './machines-commands.ts';
+import { projectCommandsBlock } from './machines-commands.ts';
+import { commandsWaiting } from './machines-commands-pure.ts';
 import { accountsLines, action, connectorFacts, contextBadge, groupInv, lineSystem, scopeFacts, unreadLine, machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.ts';
 import type { ToolRow } from './machines-inventory.ts';
 import { CHOICES, changeable, message, pairProvider, projectHref, safeSubRow, tabLabel, toolConnectionNodes, toolTitle, unreadTab } from './machines-cells-parts.ts';
@@ -65,7 +66,7 @@ export function createTabCells(ctx: CellsContext) {
     const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'removed') : [];
     const allowlist = mcpAllowlist(c, ctx.reload);
     const commands = projectCommandsBlock(c, ctx.reload);
-    const first = commandsAwaitDecision(c.id);
+    const first = commandsWaiting(m.machines, c.id);
     const ordered = (body: HTMLElement) => h('div', null, ...(first ? [commands, body, allowlist] : [body, allowlist, commands]));
     if (!list.length) return ordered(h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }));
     const byTool = new Map(m.tools.map((r) => [r.tool, r]));

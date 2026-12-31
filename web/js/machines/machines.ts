@@ -26,8 +26,8 @@ import { captureView, restoreView, titleOf, typingIn } from './machines-redraw.t
 import type { SavedState } from './machines-redraw.ts';
 import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
   paginateMachines, pendingCountByMachine, statusFilterCounts } from './machines-list-pure.ts';
-import { firstDecisionTab, withCommandDecisions } from './machines-commands-pure.ts';
-import { commandsAwaitDecision, wantCommandFocus } from './machines-commands.ts';
+import { commandsWaiting, firstDecisionTab, withCommandDecisions } from './machines-commands-pure.ts';
+import { wantCommandFocus } from './machines-commands.ts';
 import type { MachineListViewState } from './machines-list-pure.ts';
 import { groupPendingByMachine, reconcilePendingView } from './machines-pending-pure.ts';
 import type { PendingDecisionItem, PendingGroup, PendingViewState } from './machines-pending-pure.ts';
@@ -263,17 +263,17 @@ function unreadNotice(columns: { unread: string[] }[]) {
     text: tp('machines.unread_notice', { parts: places.map((p) => tp(UNREAD_LABELS[p])).join(', ') }) }) : null;
 }
 
-function openFirstDecision(c: BoardColumn): void {
-  const waiting = commandsAwaitDecision(c.id);
+function openFirstDecision(c: BoardColumn, machines: MachineRow[] | null): void {
+  const waiting = commandsWaiting(machines, c.id);
   if (waiting) wantCommandFocus(c.id);
   const kinds = pendingDrawn.filter((item) => String(item.machineId) === String(c.id)).map((item) => item.kind);
   openMachineTab(c.id, firstDecisionTab(waiting, kinds));
 }
 
-function decideButton(c: BoardColumn, count: number): HTMLElement {
+function decideButton(c: BoardColumn, count: number, machines: MachineRow[] | null): HTMLElement {
   const label = tn('machines.to_decide', count);
   return h('button', { class: 'ml-gold-pill ml-decide-btn', type: 'button', text: label,
-    'aria-label': `${label} · ${c.name}`, dataset: { key: `decide|${c.id}` }, onclick: () => openFirstDecision(c) });
+    'aria-label': `${label} · ${c.name}`, dataset: { key: `decide|${c.id}` }, onclick: () => openFirstDecision(c, machines) });
 }
 
 function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
@@ -301,7 +301,7 @@ function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
         machineState(c),
         h('span', { class: 'ml-counters', text: counters })),
       h('div', { class: 'ml-row-actions' },
-        pendingCount ? decideButton(c, pendingCount) : null,
+        pendingCount ? decideButton(c, pendingCount, m.machines) : null,
         c.health === 'cut' && c.host ? reconnectButton(c.host, CONNECT_VIEW) : null,
         cells.machineMenu(c, m))),
     isOpen ? cells.machineDetailDrawer(c, m, counts) : null);

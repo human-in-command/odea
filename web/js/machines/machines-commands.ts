@@ -19,10 +19,6 @@ async function load(machineId: MachineId): Promise<ProjectCommandGroup[]> {
   return groups;
 }
 
-export function commandsAwaitDecision(machineId: MachineId): boolean {
-  return awaitsDecision(known.get(machineId) || []);
-}
-
 export function wantCommandFocus(machineId: MachineId): void {
   focusWanted.add(machineId);
 }
@@ -97,7 +93,8 @@ export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, r
     const parent = el.parentElement;
     if (parent && waiting && parent.firstElementChild !== el) parent.prepend(el);
     if (parent && !waiting && parent.lastElementChild !== el) parent.append(el);
-    if (waiting && focusWanted.has(machine.id)) queueMicrotask(() => focusFirstDecision(machine.id, el));
+    if (!waiting) focusWanted.delete(machine.id);
+    else if (focusWanted.has(machine.id)) queueMicrotask(() => focusFirstDecision(machine.id, el));
   };
   const refresh = async (redraw: boolean) => {
     const shown = known.get(machine.id);
