@@ -3,7 +3,7 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { download, enlargeImage, thumbnail } from '../attachments/attachments-media.ts';
 import { replyFileView } from './reply-file-pure.ts';
 
-export function replyFileEl(tid: number, parentId: number, f: import('./reply-file-pure.ts').ReplyFile, viewer?: { answerable?: boolean }) {
+export function replyFileEl(tid: number, parentId: number, f: import('./reply-file-pure.ts').ReplyFile) {
   const { record, image, labelKey } = replyFileView(f, parentId);
   const img = image ? h('img', { class: 'reply-file-img', alt: '' }) : null;
   const status = h('span', { class: 'reply-file-status' });
@@ -14,7 +14,7 @@ export function replyFileEl(tid: number, parentId: number, f: import('./reply-fi
   button.addEventListener('click', (ev: Event) => {
     // Prevent click from bubbling to a parent card that opens the thread.
     ev.stopPropagation();
-    if (image) enlargeImage(tid, record, viewer);
+    if (image) enlargeImage(tid, record);
     else download(tid, record, status);
   });
   if (img) {

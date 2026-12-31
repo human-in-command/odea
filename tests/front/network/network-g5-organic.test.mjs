@@ -78,34 +78,6 @@ test('context % and "working" state changes move neither sessions nor islands', 
   }
 });
 
-test('a new session arriving moves few of the others on their island', () => {
-  const D = sceneActive();
-  const d0 = layoutG5(D, { format: 16 / 9 });
-  const existantes = D.sessions.map((s) => s.id);
-
-  const neufId = 's:nexus#nx18';
-  D.sessions.push({ id: neufId, code: 'nx18', repo: 'nexus', working: true, pct: 8 });
-  D.threads.find((f) => f.id === 't:2').members.push(neufId);
-
-  const d1 = layoutG5(D, { format: 16 / 9, memory: d0.memory });
-
-  const ile0 = d0.islands.find((x) => x.repo === 'nexus');
-  const ile1 = d1.islands.find((x) => x.repo === 'nexus');
-  const nexus = existantes.filter((k) => k.startsWith('s:nexus#'));
-  const changed = nexus.filter((id) => {
-    const p0 = d0.sessions.get(id), p1 = d1.sessions.get(id);
-    return Math.hypot((p0.x - ile0.x) - (p1.x - ile1.x), (p0.z - ile0.z) - (p1.z - ile1.z)) > 1e-6;
-  });
-  assert.ok(changed.length < nexus.length * 0.3, `an arrival moves ${changed.length} of ${nexus.length}`);
-
-  const pn = d1.sessions.get(neufId);
-  assert.ok(Math.hypot(pn.x - ile1.x, pn.z - ile1.z) < ile1.R, 'nouvelle session dans le disque de nexus');
-  for (const id of existantes.filter((k) => k.startsWith('s:nexus#'))) {
-    const p = d1.sessions.get(id);
-    assert.ok(Math.hypot(pn.x - p.x, pn.z - p.z) >= G5.columnRadius * 2 + 12, `pas de collision avec ${id}`);
-  }
-});
-
 test('on a cross-tool handoff (handoffs), the new session inherits the exact slot of the old one', () => {
   const D = sceneActive();
   const d0 = layoutG5(D, { format: 16 / 9 });

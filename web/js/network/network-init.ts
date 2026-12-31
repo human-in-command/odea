@@ -3,7 +3,7 @@ import { DA } from './network-style.ts';
 import { G5 } from './network-g5-pure.ts';
 import { G5_CAMERA } from './network-g5-facts.ts';
 import { forgetPalette, paletteScene } from './network-palette.ts';
-import { activateNode, cityHover, screenTarget } from './network-pointer.ts';
+import { activateNode, circuitHover, screenTarget } from './network-pointer.ts';
 import { adjustGleam, applyRendered, setScene, threeOf } from './network-render-switch.ts';
 import { backgroundTexture, forgetGleam } from './network-textures.ts';
 import { buildGeometries } from './network-geometries.ts';
@@ -246,14 +246,14 @@ function installTipFollow(): void {
   const wrap = $('#graph-wrap');
   const tip = $('#gtip');
   wrap.addEventListener('pointermove', (ev: PointerEvent) => {
-    if (ev.pointerType === 'mouse' && !ev.buttons) cityHover(ev.clientX, ev.clientY);
+    if (ev.pointerType === 'mouse' && !ev.buttons) circuitHover(ev.clientX, ev.clientY);
     if (tip.hidden) return;
     placeTip(ev.clientX, ev.clientY);
   });
   // Keep tap-opened tooltip visible on touch lift; only mouse leave hides it.
   wrap.addEventListener('pointerleave', (ev: PointerEvent) => {
     if (ev.pointerType !== 'mouse') return;
-    cityHover(null, null);
+    circuitHover(null, null);
     hideTip();
   });
 }
@@ -345,7 +345,7 @@ export function initGraph(replay: () => void): void {
   installSwipeGuards(G, replay);
   placeCamera(G);
   G.enableNodeDrag(false);
-  // Screen-space hover in cityHover avoids 20 Hz raycasting across thousands of objects.
+  // Screen-space hover in circuitHover avoids 20 Hz raycasting across thousands of objects.
   G.enablePointerInteraction(false);
   graph.G = G;
   onRetry('stuck', rebuildScene);

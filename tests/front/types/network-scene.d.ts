@@ -516,7 +516,6 @@ export interface NetworkGraph {
   b2Model?: Sharing | null;
   b2Badges?: Array<{ sprite: SceneObject3D; w: number; h: number }>;
   b2OrgEl?: HTMLElement | null;
-  regleG5?: SceneRegleG5 | null;
   g5?: SceneG5Layout;
   g5End?: () => SceneG5Layout;
   g5Memory?: SceneG5Layout['memory'] | null;
@@ -549,13 +548,13 @@ export interface NetworkGraph {
   dayCurvesRead?: CurveReadState;
   courbes?: Map<number, number[]>;
   courbesJour?: { series: Map<number, number[]>; debutMs: number };
-  cityLines?: unknown[];
+  circuitLines?: unknown[];
   rawOv?: NetworkOverview | null;
   humans?: Array<{ threads?: Array<{ thread_id?: number | null }> }>;
   humains?: Array<UiOverviewHuman & { teamThreadIds?: number[] }>;
   circuitTallest?: number;
-  seats?: Partial<Record<'city' | 'circuit', SceneG5Layout['seats']>>;
-  pastSeats?: { from?: SceneG5Layout['seats']; city?: SceneG5Layout['seats']; circuit?: SceneG5Layout['seats'] };
+  seats?: SceneG5Layout['seats'];
+  pastSeats?: { from?: SceneG5Layout['seats']; seats?: SceneG5Layout['seats'] };
   layersChanged?: boolean;
   away?: { read: boolean } | null;
   donneesNeuves?: boolean;

@@ -69,8 +69,8 @@ test('the crown takes the color of its round, amber with a guest', () => {
   assert.notEqual(color(frame()), 'round');
 });
 
-test('the city and the circuit keep the color of the round they draw', async () => {
-  for (const rendering of ['city', 'circuit']) {
+test('the circuit keeps the color of the round it draws', async () => {
+  for (const rendering of ['circuit']) {
     S.reset();
     seat('a');
     assert.ok((await S.layTracks(rendering))?.get('t:88'), rendering);

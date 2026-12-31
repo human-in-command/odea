@@ -34,6 +34,18 @@ func (a *Agent) WireAllowedGlobalMCPs(allowed []string) {
 	a.Mu.Unlock()
 }
 
+func (a *Agent) WireCommandGate(gate mcpconf.CommandGate) {
+	a.Mu.Lock()
+	a.gate = gate
+	a.Mu.Unlock()
+}
+
+func (a *Agent) commandGate() mcpconf.CommandGate {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	return a.gate
+}
+
 func (a *Agent) allowedGlobalMCPs() []string {
 	a.Mu.Lock()
 	wired := mcpconf.CloneAllowedGlobals(a.allowedGlobals)
@@ -89,11 +101,15 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 	if !pr.Present {
 		return nil, a.removeStaleMCP(folder, path, ours)
 	}
-	resolvedSet, failures := mcpconf.ResolveHelpers(folder, pr.Servers, a.mcpHelper)
+	approved, err := mcpconf.Approve(folder, pr.Servers, a.commandGate())
+	if err != nil {
+		return nil, err
+	}
+	resolvedSet, failures := mcpconf.ResolveHelpers(folder, approved, a.mcpHelper)
 	if len(failures) > 0 {
 		return nil, errors.New(mcpconf.FormatHelperFailures(failures))
 	}
-	doc, env, notes2 := mcpconf.TranslateCursor(pr.Servers, resolvedSet, nil)
+	doc, env, notes2 := mcpconf.TranslateCursor(approved, resolvedSet, nil)
 	notes := append(append([]string(nil), pr.Notes...), notes2...)
 	if len(doc.Servers) == 0 && ours {
 		return nil, a.removeStaleMCP(folder, path, ours)

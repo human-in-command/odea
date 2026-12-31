@@ -100,7 +100,7 @@ function paintSession(v: RenderVisual, state: string, bare: boolean) {
   }
 }
 
-function paintCity(v: RenderVisual, state: string, bare: boolean) {
+function paintTower(v: RenderVisual, state: string, bare: boolean) {
   paintSession(v, state, bare);
   if (v.colonne && !v.travaille && !v.dim) v.colonne.material.opacity = 0.05;
 }
@@ -263,26 +263,19 @@ const BASE = {
   },
 };
 
-export const CITY = {
-  ...BASE,
-  get nom() { return tp('net.rend_city'); },
-  city: true,
-  peindreSession(v: RenderVisual, state: string) { paintCity(v, state, false); },
-};
-
 export const CIRCUIT = {
-  ...CITY,
+  ...BASE,
   get nom() { return tp('net.rend_circuit'); },
-  circuit: true,
-  peindreSession(v: RenderVisual, state: string) { paintCity(v, state, true); },
+  peindreSession(v: RenderVisual, state: string) { paintTower(v, state, true); },
   scene(G: { scene(): { background: unknown; fog: unknown } }, V: RenderVendor) {
     return { ...BASE.scene(G, V), straight: true };
   },
 };
 
 export const PARTITION = {
-  ...CITY,
+  ...BASE,
   get nom() { return tp('partition.name'); },
   g5: false,
   partition: true,
+  peindreSession(v: RenderVisual, state: string) { paintTower(v, state, false); },
 };

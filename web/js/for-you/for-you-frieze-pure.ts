@@ -342,13 +342,6 @@ export function distance(index: number, selected: number) {
   return selected < 0 ? 0 : Math.min(FARTHEST, Math.abs(index - selected));
 }
 
-export function shownThreads<T extends { last_activity_at?: string | null }>(threads: T[], pinned: (t: T) => boolean, takesPart: (t: T) => boolean) {
-  const latest = (t: T) => Date.parse(t.last_activity_at || '') || 0;
-  const kept = threads.filter((t) => pinned(t) || takesPart(t))
-    .sort((a, b) => Number(pinned(b)) - Number(pinned(a)) || latest(b) - latest(a));
-  return kept.slice(0, kept.length >= 6 ? 6 : 3);
-}
-
 export function splitQuestion(content: string): { title: string | null, body: string } {
   const named = questionTitle(content);
   if (named.title) return named;

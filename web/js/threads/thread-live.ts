@@ -9,6 +9,7 @@ import { addMessage, deliveryEl, hiddenParam, messageEl, msgsById,
   rebuildEventEl, rememberMessagePageRefs, renderMermaid } from '../messages/messages.ts';
 import { shouldRebuildMessage, shouldReplaceDelivery } from '../messages/message-diff-pure.ts';
 import { questionIdsToReread } from '../messages/question-answers-pure.ts';
+import { QUESTION_LEFT, redrawHeld } from '../messages/question-hold.ts';
 import { readListening } from '../participants/participants.ts';
 import { stickAfterNewMessages } from './question-bubble-pure.ts';
 import { followReactions, keepConfirmedReactions, reactionMark } from '../messages/reactions.ts';
@@ -68,7 +69,7 @@ function applyMessages(f: TrackedThread, page: MessagePage, goAtBottom: (stream:
     keepConfirmedReactions(m, msgsById.get(m.id), mark);
     msgsById.set(m.id, m);
     const already = (f.box.querySelector(`.msg[data-mid="${m.id}"]`) as HTMLElement | null);
-    if (already && shouldRebuildMessage(already.dataset?.renderSig, m, true)) {
+    if (already && !redrawHeld(already, m) && shouldRebuildMessage(already.dataset?.renderSig, m, true)) {
       const freshEl = messageEl(m, msgsById);
       already.replaceWith(freshEl);
       rebuilt++;
@@ -163,7 +164,7 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
         }
         const freshEl = messageEl(m, msgsById);
         const activeForm = curEl.querySelector('.pt-q-thread');
-        if (activeForm && document.activeElement && activeForm.contains(document.activeElement)) {
+        if (activeForm && redrawHeld(curEl, m)) {
           const oldEach = curEl.querySelector('.qa-each');
           const newEach = freshEl.querySelector('.qa-each');
           if (oldEach && newEach) oldEach.replaceWith(newEach);
@@ -231,6 +232,12 @@ export function createThreadLive({ getTrackingThread, loadThread, syncOpenThread
   }
 
   const reader = createRouteReader(readAndApply);
+
+  window.addEventListener(QUESTION_LEFT, (ev) => {
+    const f = followedThread();
+    const { rid } = (ev as CustomEvent<{ rid: number }>).detail;
+    if (f && msgsById.get(rid)?.thread_id === f.id) rereadMessages(f, [rid]);
+  });
 
   function followThread(afterOneAction?: boolean, scope?: import('../core/change-pure.ts').PartialScope|null) {
     if (!followedThread()) return null;

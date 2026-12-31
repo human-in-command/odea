@@ -304,6 +304,7 @@ func (c *Connector) Declare() error {
 		return err
 	}
 	c.noteDeclaredConsents(body)
+	c.declareProjectCommands()
 	l, ignored := decodeDeclaredInstallations(raw)
 	if len(l) == 0 {
 		c.Journal("declare: no tool")

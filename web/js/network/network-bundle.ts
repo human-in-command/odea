@@ -24,7 +24,6 @@ const bundle3dWaits: Set<() => void> = new Set();
 let script: HTMLScriptElement | null = null;
 let requests = 0;
 
-export const sceneHidden = () => window.matchMedia('(max-width: 899px)').matches && !rendered().circuit && !rendered().partition;
 
 let revealFrame = 0;
 let revealSeq = 0;
@@ -50,7 +49,6 @@ const returnVeil = createReturnVeil({
 function isReturnVeilBlocked(): boolean {
   const wrap = document.getElementById('graph-wrap');
   return !!rendered().partition
-    || sceneHidden()
     || graph.ok === false
     || !!(wrap && wrap.querySelector('.scene-notice'));
 }
@@ -110,8 +108,8 @@ function reloadBundle3d() {
 
 export function loadBundle3d() {
   if (bundle3d === 'pret' || bundle3d === 'chargement') return;
-  // On narrow viewports in City mode the activity monitor replaces 3D; defer load until desktop width.
-  if (sceneHidden() || rendered().partition) return;
+  // The Partition is 2D: it never loads the 3D bundle.
+  if (rendered().partition) return;
   onRetry('late', reloadBundle3d);
   onRetry('failed', reloadBundle3d);
   recovery.send('load');
@@ -143,7 +141,7 @@ export function resumeScene() {
     return;
   }
   returnVeil.send('return', { hasScene: !!graph.G, blocked: isReturnVeilBlocked() });
-  if (!sceneHidden()) beginNetworkOpen();
+  beginNetworkOpen();
   if (graph.ok === false) {
     recovery.send('retry');
     drawAgain();

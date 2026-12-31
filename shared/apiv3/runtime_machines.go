@@ -302,6 +302,8 @@ type MachineOverview struct {
 	// machines only.
 	Scopes *MachineScopes `json:"scopes,omitempty"`
 	Load   *MachineLoad   `json:"load,omitempty"`
+
+	PendingProjectCommands int `json:"pending_project_commands,omitempty"`
 }
 
 // MachinesOverviewResponse is returned by GET /api/v3/machines.

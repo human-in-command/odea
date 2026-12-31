@@ -54,6 +54,7 @@ function openThread(typed, lengthWarning) {
       draft = v;
     },
   });
+  doc.body.appendChild(ta);
   const warning = lengthWarning(ta);
   const status = doc.createElement('div');
   const target = { value: '' };

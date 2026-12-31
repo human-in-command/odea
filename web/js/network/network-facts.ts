@@ -82,7 +82,6 @@ export interface SceneGraph {
   b2Model: ReturnType<typeof collectB2SharingModel> | null | undefined;
   b2OrgEl: HTMLElement | null | undefined;
   b2Badges: Array<{ sprite: unknown; w: number; h: number }>;
-  regleG5: { grp: unknown; els: unknown[]; x: number; z: number } | null | undefined;
   iles: Array<Island>;
   g5: unknown;
   aviz: Map<string, VizEntry & Record<string, unknown>>;

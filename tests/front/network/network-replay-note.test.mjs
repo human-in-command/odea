@@ -9,7 +9,6 @@ test('a replay shows the time alone, over the cursor, and says the rest on hover
     const T = await import('../../../web/js/network/network-timeline.ts');
     const since = new Date(Date.now() - 24 * 3600000).toISOString();
     const w = { since, buckets: 48, bucket_min: 30, threads: [], series: [] };
-    T.setCityTexts(true);
     const bar = T.createTimeline({ filteredWindow: () => w, onReplayChange: () => {}, isNetworkActive: () => true });
     const all = (el) => [el, ...[...(el.children || [])].flatMap(all)];
     const one = (name) => all(bar).find((el) => el.classList?.contains(name));

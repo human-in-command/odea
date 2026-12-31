@@ -29,7 +29,7 @@ func PlanAccountStateChange(request AccountStateRequest, accounts []AccountStand
 	for _, account := range accounts {
 		if account.UserID == request.TargetUserID {
 			target = account
-		} else if account.PlatformAdmin && account.State == OrgAccountStateActive {
+		} else if account.PlatformAdmin && account.State == OrgAccountStateActive && !account.AwaitsFirstCode {
 			otherActiveAdmins++
 		}
 	}

@@ -99,6 +99,45 @@ func (h *handler) handleAdminCreateAccessLink(writer http.ResponseWriter, reques
 		httpx.WriteError(writer, request, h.deps.Logger, err)
 		return
 	}
+	h.writeCreatedAccessLink(writer, base, created)
+}
+
+func (h *handler) handleAdminCreateAdministrationAccount(writer http.ResponseWriter, request *http.Request) {
+	actor, err := h.requireAdminConsoleOperator(request)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	var body administrationAccountBody
+	if err := httpx.DecodeJSON(writer, request, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	base, err := httpx.ResolveOnboardingBaseURL(h.deps.PublicURL, request)
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	if !h.ensureAuthService(writer, request) {
+		return
+	}
+	created, err := h.deps.Auth.CreateAdministrationAccount(request.Context(), authapp.AdministrationAccountRequest{
+		ActorUserID: actor.UserID,
+		ActorLogin:  actor.UserLogin,
+		CurrentCode: body.CurrentCode,
+		Login:       body.Login,
+		DisplayName: body.DisplayName,
+		RemoteIP:    httpx.ClientIP(request),
+		UserAgent:   request.UserAgent(),
+	})
+	if err != nil {
+		httpx.WriteError(writer, request, h.deps.Logger, err)
+		return
+	}
+	h.writeCreatedAccessLink(writer, base, created)
+}
+
+func (h *handler) writeCreatedAccessLink(writer http.ResponseWriter, base string, created authapp.CreatedAccessLink) {
 	httpx.WriteJSON(writer, http.StatusCreated, createdAccessLinkJSON{
 		Link:  h.accessLinkView(created.Link),
 		Login: created.Login,

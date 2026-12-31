@@ -34,14 +34,14 @@ test('mobileB2NodeIncluded tightens mobile (< 600 px) framing to home islands an
   const localThread = item({ x: 80, isThread: true });
   const me = item({});
 
-  assert.equal(mobileB2NodeIncluded(mine, b2, 390, true), true);
-  assert.equal(mobileB2NodeIncluded(me, b2, 390, true), true);
-  assert.equal(mobileB2NodeIncluded(localThread, b2, 390, true), true);
-  assert.equal(mobileB2NodeIncluded(ext, b2, 390, true), false);
-  assert.equal(mobileB2NodeIncluded(lent, b2, 390, true), false);
-  assert.equal(mobileB2NodeIncluded(peer, b2, 390, true), false);
-  assert.equal(mobileB2NodeIncluded(bridgeThread, b2, 390, true), false);
-  assert.equal(mobileB2NodeIncluded(ext, b2, 1440, true), true);
+  assert.equal(mobileB2NodeIncluded(mine, b2, 390), true);
+  assert.equal(mobileB2NodeIncluded(me, b2, 390), true);
+  assert.equal(mobileB2NodeIncluded(localThread, b2, 390), true);
+  assert.equal(mobileB2NodeIncluded(ext, b2, 390), false);
+  assert.equal(mobileB2NodeIncluded(lent, b2, 390), false);
+  assert.equal(mobileB2NodeIncluded(peer, b2, 390), false);
+  assert.equal(mobileB2NodeIncluded(bridgeThread, b2, 390), false);
+  assert.equal(mobileB2NodeIncluded(ext, b2, 1440), true);
 });
 
 test('initGraph observes #scene with ResizeObserver, ignores 0x0, and reframes without overriding userMoved', async () => {

@@ -16,14 +16,14 @@ setAppLanguage('en');
 const { sessKey } = await load('network/network-facts.ts');
 const { graph } = await load('network/network-graph.ts');
 const { buildSessions, buildHumans, newBuild } = await load('network/network-update-nodes.ts');
-const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-city-threads.ts');
+const { askBoard, drawCircuitThreads, standOf, threadNets } = await load('network/network-circuit-threads.ts');
 const { finishG5, setG5 } = await load('network/network-g5.ts');
 const { layoutG5 } = await load('network/network-g5-pure.ts');
 const { syncLabels } = await load('network/network-update-labels.ts');
 const { sessionTag } = await load('network/network-tags.ts');
 const { resolveCircuitNames } = await load('network/network-circuit-names.ts');
 const { selectRendered } = await load('network/network-renders.ts');
-const { THREAD_LIFT } = await load('network/network-city-threads-pure.ts');
+const { THREAD_LIFT } = await load('network/network-circuit-threads-pure.ts');
 const { NAME_GAP_PX } = await load('network/network-view-names-pure.ts');
 
 const { THREE: T } = createFakeVendor3D();
@@ -51,21 +51,20 @@ function resetScene() {
     repoTints: new Map(),
     hlNode: null,
     nbrs: null,
-    cityBoard: null,
-    cityBoardAsked: '',
-    cityBoardRound: undefined,
-    cityHubs: null,
-    cityWays: null,
-    cityRings: null,
-    cityGoldIds: null,
-    cityLines: null,
-    cityMessages: null,
-    cityLinesSig: '',
-    cityStamp: 0,
-    cityWorker: null,
-    cityRouter: null,
-    cityWaiting: null,
-    cityLaying: false,
+    circuitBoard: null,
+    circuitBoardAsked: '',
+    circuitBoardRound: undefined,
+    circuitHubs: null,
+    circuitWays: null,
+    circuitGoldIds: null,
+    circuitLines: null,
+    circuitMessages: null,
+    circuitLinesSig: '',
+    circuitStamp: 0,
+    circuitWorker: null,
+    circuitRouter: null,
+    circuitWaiting: null,
+    circuitLaying: false,
     tidyGlide: null,
     circuitLeft: {},
     circuitAsked: null,
@@ -116,7 +115,7 @@ test('buildSessions and buildHumans update v.base without resetting v.sph.scale 
   assert.equal(graph.hviz.get('h:me@h').ring.scale.x, 24);
 });
 
-test('askBoard does not bump cityStamp on cache hit and standOnHubs syncs n.__g5', () => {
+test('askBoard does not bump circuitStamp on cache hit and standOnHubs syncs n.__g5', () => {
   resetScene();
   selectRendered('circuit');
   const s1 = { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1, code: 'c1', repo: 'r' } };
@@ -130,8 +129,8 @@ test('askBoard does not bump cityStamp on cache hit and standOnHubs syncs n.__g5
 
   const towers = [{ id: 's:1', repo: 'r', x: 0, z: 0, r: 8 }, { id: 's:2', repo: 'r', x: 80, z: 0, r: 8 }];
   askBoard(towers, []);
-  while (graph.cityRouter) drawCityThreads();
-  const settledStamp = graph.cityStamp;
+  while (graph.circuitRouter) drawCircuitThreads();
+  const settledStamp = graph.circuitStamp;
   assert.ok(settledStamp >= 1);
 
   const hub = standOf('t:1');
@@ -139,7 +138,7 @@ test('askBoard does not bump cityStamp on cache hit and standOnHubs syncs n.__g5
   assert.deepEqual(t1.__g5, { x: hub.x, y: THREAD_LIFT, z: hub.z });
 
   askBoard(towers, []);
-  assert.equal(graph.cityStamp, settledStamp, 'cache hit leaves cityStamp unchanged');
+  assert.equal(graph.circuitStamp, settledStamp, 'cache hit leaves circuitStamp unchanged');
 });
 
 test('finishG5 ignores liveCircuit n.fy in Circuit so the 4s reheat loop stops', () => {
@@ -158,10 +157,6 @@ test('finishG5 ignores liveCircuit n.fy in Circuit so the 4s reheat loop stops',
   assert.equal(reheats, 1);
   assert.deepEqual([graph.nodes.get('s:1').fx, graph.nodes.get('s:1').fy, graph.nodes.get('s:1').fz], [10, 85, 20]);
 
-  selectRendered('city');
-  assert.equal(finishG5(), true);
-  assert.equal(graph.nodes.get('s:1').fy, 5);
-  selectRendered('circuit');
 });
 
 test('layoutG5 does not trigger an idle 2s glide when lentShares exist and nothing moved', () => {
@@ -180,7 +175,7 @@ test('layoutG5 does not trigger an idle 2s glide when lentShares exist and nothi
   assert.equal(second.gliding, false);
 });
 
-test('syncLabels omits .entree in Circuit, removes it after entry in City, and preserves teammate DOM', () => {
+test('syncLabels preserves teammate DOM', () => {
   resetScene();
   selectRendered('circuit');
   const peer = { handle: 'peer@h', name: 'peer', display_name: 'Peer', presence: { state: 'online', online: true } };
@@ -192,20 +187,13 @@ test('syncLabels omits .entree in Circuit, removes it after entry in City, and p
   const R = { sessions: [], threadList: [], humans: [{ handle: 'peer@h', name: 'peer' }], guests: [] };
   syncLabels(R, M);
   const peerEl = graph.labels.get('h:peer@h');
-  assert.equal(peerEl.classList.contains('entree'), false);
   assert.equal(peerEl.querySelector('.gl-tm-name')?.textContent, 'Peer');
   assert.ok(peerEl.querySelector('.gl-tm-sub'));
 
   syncLabels(R, M);
   assert.equal(peerEl.querySelector('.gl-tm-name')?.textContent, 'Peer', 'humans pass does not overwrite teammate DOM');
 
-  selectRendered('city');
   syncLabels({ sessions: [], threadList: [], humans: [{ handle: 'me@h', name: 'Me' }], guests: [] }, emptyTeammates());
-  const meEl = graph.labels.get('h:me@h');
-  assert.equal(meEl.classList.contains('entree'), true);
-  meEl.dispatchEvent({ type: 'animationend' });
-  assert.equal(meEl.classList.contains('entree'), false);
-  selectRendered('circuit');
 });
 
 test('sessionTag skips clear(el) in non-hovered Circuit on hidden field updates and refreshes on hover', () => {
@@ -318,20 +306,11 @@ test('setG5 ignores vertical dy in Circuit and does not schedule d3ReheatSimulat
   setG5();
   assert.equal(graph.g5T, null, 'vertical fy delta in Circuit must not reheat simulation');
 
-  selectRendered('city');
-  clearTimeout(graph.g5T);
-  graph.g5T = null;
-  n.fy += 60;
-  graph.donneesNeuves = false;
-  setG5();
-  assert.notEqual(graph.g5T, null, 'vertical fy delta outside Circuit still triggers reheat');
-  clearTimeout(graph.g5T);
-  selectRendered('circuit');
 });
 
 test('threadNets canonicalizes thread and endpoint order regardless of g.links insertion order', () => {
   resetScene();
-  selectRendered('city');
+  selectRendered('circuit');
   const s1 = { id: 's:1', sess: { session_id: 1, code: 'c1' } };
   const s2 = { id: 's:2', sess: { session_id: 2, code: 'c2' } };
   const t1 = { id: 't:1', fil: { id: 1, sessions: [{ code: 'c1' }, { code: 'c2' }], humans: [] } };
@@ -350,7 +329,7 @@ test('threadNets canonicalizes thread and endpoint order regardless of g.links i
   graph.links.set('a', { source: s2, target: t2 });
   const second = threadNets();
   assert.deepEqual(first, second);
-  assert.deepEqual(first.nets.map((n) => n.id), ['t:1', 't:2']);
-  assert.deepEqual(first.nets[0].ends, ['s:1', 's:2']);
+  assert.deepEqual(first.map((n) => n.id), ['t:1', 't:2']);
+  assert.deepEqual(first[0].ends, ['s:1', 's:2']);
   selectRendered('circuit');
 });

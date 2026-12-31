@@ -1,14 +1,12 @@
 
 import { replayCut } from './network-timeline.ts';
-import { TIE_PX, airOf, boxesMeet, cityNamed, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
-import { viewZoomedIn } from './network-city-heads.ts';
-import { towerBoxes } from './network-city-pick.ts';
-import { rendered } from './network-renders.ts';
+import { TIE_PX, airOf, boxesMeet, circuitSlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
+import { towerBoxes } from './network-circuit-pick.ts';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.ts';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.ts';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
 import { activitySession } from '../activity/activity.ts';
-import { sessionWorks, backgroundJob } from './network-session-state.ts';
+import { backgroundJob } from './network-session-state.ts';
 import { contextText, contextTitle, measureState } from '../sessions/sessions-pure.ts';
 import { cumulativeContextLabel } from './network-texts-pure.ts';
 import { currentZone } from './network-zone.ts';
@@ -66,10 +64,9 @@ interface TagsGraph {
   hoverNode: SceneNode | null;
   nodes: Map<string, SceneNode>;
   labels: Map<string, TagElement>;
-  cityTalking?: Set<string>;
-  cityRings?: Map<string, unknown>;
-  cityGoldIds?: Set<string> | null;
-  cityShown?: Set<string>;
+  circuitTalking?: Set<string>;
+  circuitGoldIds?: Set<string> | null;
+  circuitShown?: Set<string>;
   courbes?: Map<number, number[]> | null;
   courbesJour?: { series: Map<number, number[]>; debutMs: number } | null;
 }
@@ -81,24 +78,19 @@ export function viewTag(id: string, hover: string | null | undefined) {
     || !!(graph.nbrs && graph.nbrs.has(id));
 }
 
-function namedInView(key: string, el: TagElement, radius: number) {
+function markLook(key: string, el: TagElement) {
   const g = graph, n = g.nodes.get(key);
-  if (!n) return true;
+  if (!n) return;
   const rank = n.__rank || 0;
-  const lead = rank > 0 && replayCut() === null, afar = !!rendered().circuit || !viewZoomedIn();
-  const golden = !!(g.cityRings?.has(key) || g.cityGoldIds?.has(key)), look = `${lead}|${afar}|${golden}`;
+  const lead = rank > 0 && replayCut() === null;
+  const golden = !!g.circuitGoldIds?.has(key), look = `${lead}|${golden}`;
   // Touch classes only on state change across hundreds of labels per frame.
   if (el.__look !== look) {
     el.__look = look;
     el.classList.toggle('lead', lead);
-    el.classList.toggle('afar', afar);
+    el.classList.add('afar');
     el.classList.toggle('golden', golden);
   }
-  if (rendered().circuit) return true;
-  // Initial framing never counts as zoomed-in so a small day does not label everything.
-  return cityNamed({ radius: viewZoomedIn() ? radius : 0, thread: !!n.fil, working: !!n.sess && sessionWorks(n.sess), leads: !!n.__head && rank > 0, busy: rank > 0 || !!n.__busy,
-    talking: !!g.cityTalking?.has(key),
-    picked: (g.hoverNode && g.hoverNode.id === key) || !!(g.nbrs && g.nbrs.has(key)) });
 }
 
 export function labelSet(
@@ -118,10 +110,11 @@ export function labelSet(
   if (!el) return;
   const at = cam.position;
   const front = (pv.x - at.x) * camDir.x + (pv.y - at.y) * camDir.y + (pv.z - at.z) * camDir.z > 0;
-  if (!front || !seen || !passes(key) || (!hum && !namedInView(key, el, pxRadius))) {
+  if (!front || !seen || !passes(key)) {
     if (!el.__off) { el.__off = true; el.classList.add('off'); }
     return;
   }
+  if (!hum) markLook(key, el);
   pv.project(cam);
   const x = ((pv.x + 1) / 2) * wL;
   const y = ((1 - pv.y) / 2) * (hPx * 2) - pxRadius - 6;
@@ -192,7 +185,7 @@ export function resolveTags(pending: PendingTag[], wL: number, hTotal: number, h
 export type Box = { g: number; d: number; h2: number; b: number; owner?: string };
 export type Islands = { obstacles: Box[]; ellipses: Parameters<typeof withSomeoneElse>[1] };
 
-function placeInCity(
+function placeInCircuit(
   p: PendingTag,
   cands: Box[],
   free: (q: Box) => boolean,
@@ -221,7 +214,7 @@ function placeInCity(
     const clear = (q: Box) => within(q) && !placed.some((o) => !o.owner && boxesMeet(q, o));
     rules.push((i) => clear(cands[i]) && !withSomeoneElse(cands[i], islands.ellipses, p.repo), (i) => clear(cands[i]));
   }
-  const i = citySlot(cands.length, p.el.__slot, rules);
+  const i = circuitSlot(cands.length, p.el.__slot, rules);
   p.el.__slot = i;
   return i < 0 ? null : cands[i];
 }
@@ -283,7 +276,7 @@ export function resolveTagsG5(
     const n = graph.nodes.get(p.key);
     p.sess = !!(n && n.sess); p.thread = !!(n && n.fil);
     p.level = p.sess ? n?.__rank || 0 : 0;
-    p.leads = p.level > 0 || !!(graph.cityRings?.has(p.key) || graph.cityGoldIds?.has(p.key));
+    p.leads = p.level > 0 || !!graph.circuitGoldIds?.has(p.key);
     p.repo = p.sess ? repoG5(n!) : null;
     p.guard = p.hum || p.key === hover;
     const works = p.sess && !p.el.classList.contains('repos');
@@ -321,7 +314,7 @@ export function resolveTagsG5(
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
       if (p.hum) bx = stepAside(bx, (q: Box) => free(q, false));
     } else {
-      bx = placeInCity(p, positioned(p, p.w), (q: Box) => free(q, true), within, placed, towers, islands);
+      bx = placeInCircuit(p, positioned(p, p.w), (q: Box) => free(q, true), within, placed, towers, islands);
     }
     if (!read) p.el.__on = !!bx;
     if (p.key !== hover) p.el.__at = bx && { x: (bx.g + bx.d) / 2, b: bx.b, box: bx };
@@ -398,7 +391,7 @@ export function sessionTag(el: HTMLElement, s: NodeSession) {
     if (em === 'cumul') el.dataset.ctxNature = 'cumulative'; else delete el.dataset.ctxNature;
     el.style.setProperty('--compte', paletteScene().comptes[account] || paletteScene().comptes.autre);
   };
-  if (rendered().circuit && !el.classList.contains('hovered') && el.dataset.sig && el.dataset.circuitSig === circuitSig) {
+  if (!el.classList.contains('hovered') && el.dataset.sig && el.dataset.circuitSig === circuitSig) {
     applyBase();
     return;
   }

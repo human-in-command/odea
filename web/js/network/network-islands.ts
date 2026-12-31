@@ -1,12 +1,10 @@
 import { circuitGround } from './network-circuit-tracks.ts';
 import { releaseLater } from './network-release.ts';
-import { $, h } from '../core/core.ts';
-import { DA, makeIsland } from './network-style.ts';
+import { DA } from './network-style.ts';
 import { G5, NO_REPOSITORY } from './network-g5-pure.ts';
 import { activeLayers } from './network-links.ts';
 import { drawPerimeter } from './network-perimeter.ts';
-import { editorialSilverMat } from './network-metal.ts';
-import { fadeIsland, islandTexture, plateTexture } from './network-plates.ts';
+import { fadeIsland, plateTexture } from './network-plates.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { paletteScene } from './network-palette.ts';
@@ -14,7 +12,6 @@ import { rendered } from './network-renders.ts';
 import { reposTints } from './network-g5-facts.ts';
 import { sieve } from './network-sieve.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { t as tr } from '../i18n/i18n.ts';
 import type {
   NetworkGraph, SceneG5Layout, SceneIsland, SceneIslandLayout, SceneMaterial,
   SceneObject3D, ScenePlateIsland, SceneThreeScene, SceneVendor3D,
@@ -65,34 +62,10 @@ interface IslandCtx {
 }
 
 function drawIsland(c: IslandCtx, island: SceneIslandLayout, tints: Map<string, string>, k: number): void {
-  const { V, scene, P, basic, neutral } = c;
+  const { V, scene, P, neutral } = c;
   const col = tints.get(island.repo) || P.gris;
   const grp = new V.THREE.Group();
-  const shapes = makeIsland(V.THREE as unknown as Parameters<typeof makeIsland>[0], island as unknown as Parameters<typeof makeIsland>[1], col, islandTexture as unknown as Parameters<typeof makeIsland>[3], P.additif) as SceneObject3D[] | null;
-  const ti = island.working ? 0 : 1;
-  // Dim dark-mode ground discs and desaturate warm hues so resting columns stay legible.
-  const fill = rendered().city && !P.clair ? 0.4 : 1.5;
-  const floorTint = new V.THREE.Color(col);
-  if (rendered().city && !P.clair) {
-    const hue = floorTint.getHSL({ h: 0, s: 0, l: 0 }).h * 2 * Math.PI;
-    floorTint.lerp(new V.THREE.Color(P.gris), 0.8 * Math.max(0, 2 * Math.cos(hue - Math.PI / 6) - 1));
-  }
-  const round = !!rendered().circuit, ringed = round ? (circuitGround(V as unknown as Parameters<typeof circuitGround>[0], island, col, !!P.clair) as unknown as SceneObject3D[]).map(neutral) : null;
-  const disk = shapes || ringed ? null : neutral(new V.THREE.Mesh(new V.THREE.CircleGeometry(island.R, 128),
-    basic({ color: floorTint, opacity: Math.min(1, da.disqueIle[ti] * fill * k), map: islandTexture('verre') })));
-  const edge = shapes || ringed ? null : neutral(new V.THREE.Mesh(new V.THREE.RingGeometry(island.R - da.bordIle[ti], island.R, 160),
-    basic({ color: col, opacity: island.working ? 0.95 : 0.5, side: V.THREE.DoubleSide, forceSinglePass: true })));
-  if (edge) { edge.rotation.x = -Math.PI / 2; edge.position.set(island.x, 0.4, island.z); edge.renderOrder = -1; }
-  if (disk) { disk.rotation.x = -Math.PI / 2; disk.position.set(island.x, 0.2, island.z); disk.renderOrder = -2; }
-  let metalRim: SceneObject3D | null = null;
-  if (P.editorial && !round) {
-    metalRim = neutral(new V.THREE.Mesh(
-      new V.THREE.TorusGeometry(island.R, island.working ? 0.92 : 0.62, 14, 128),
-      editorialSilverMat(V as unknown as Parameters<typeof editorialSilverMat>[0], { opacity: island.working ? 0.96 : 0.72, depthWrite: true }) as unknown as SceneMaterial,
-    ));
-    metalRim.rotation.x = -Math.PI / 2;
-    metalRim.position.set(island.x, 0.55, island.z);
-  }
+  const ringed = (circuitGround(V as unknown as Parameters<typeof circuitGround>[0], island, col, !!P.clair) as unknown as SceneObject3D[]).map(neutral);
   const plateLabel = island.repo === NO_REPOSITORY ? tp('core.no_repo') : island.repo;
   const deck = sieve.decks ? sieve.decks.get(island.repo) || 0 : island.working;
   const { t, W, H, px } = plateTexture(plateLabel, col, deck);
@@ -103,8 +76,7 @@ function drawIsland(c: IslandCtx, island: SceneIslandLayout, tints: Map<string, 
   plate.scale.set(W * kp, H * kp, 1);
   plate.renderOrder = 10;
   const ground = new V.THREE.Group();
-  if (ringed) ground.add(...ringed); else if (shapes) for (const o of shapes) ground.add(neutral(o)); else ground.add(disk!, edge!);
-  if (metalRim) ground.add(metalRim);
+  ground.add(...ringed);
   grp.add(ground, plate);
   const opacities: Array<[SceneMaterial, number]> = [];
   grp.traverse((x: SceneObject3D) => { if (x.material) opacities.push([x.material, x.material.opacity]); });
@@ -182,28 +154,6 @@ function drawFloor(c: IslandCtx, extent: number): void {
   (graph.iles ||= []).push({ il: null, grp: floor });
 }
 
-function drawRule(c: IslandCtx, d: SceneG5Layout): void {
-  const { V, scene, P, neutral } = c;
-  const R = d.rule, seg = [new V.THREE.Vector3(0, 0, 0), new V.THREE.Vector3(0, R.base + R.hmax, 0)];
-  for (const q of [0, 25, 50, 75, 100]) {
-    const y = R.base + R.hmax * q / 100;
-    seg.push(new V.THREE.Vector3(-4, y, 0), new V.THREE.Vector3(q % 50 ? 4 : 8, y, 0));
-  }
-  const rule = neutral(new V.THREE.LineSegments(new V.THREE.BufferGeometry().setFromPoints(seg),
-    new V.THREE.LineBasicMaterial({ color: P.gris, transparent: true, opacity: 0.9 })));
-  const grpR = new V.THREE.Group(); grpR.add(rule); grpR.position.set(R.x, 0, R.z); scene.add(grpR);
-  const els: Array<HTMLElement & { __y?: number }> = [0, 50, 100].map((q) => {
-    const el = h('span', { class: 'glabel g5-rule', text: `${q} %` }) as HTMLElement & { __y?: number };
-    el.__y = R.base + R.hmax * q / 100;
-    graph.labelLayer!.appendChild(el);
-    return el;
-  });
-  const title = h('span', { class: 'glabel g5-rule titre' }, tr('net.ctx_l1'), h('br'), tr('net.ctx_l2')) as HTMLElement & { __y?: number };
-  title.__y = R.base + R.hmax * 1.12;
-  graph.labelLayer!.appendChild(title);
-  els.push(title);
-  graph.regleG5 = { grp: grpR, els, x: R.x, z: R.z };
-}
 
 export function updateIslands(): void {
   const V = graph.V!, scene = graph.G && graph.G.scene();
@@ -227,7 +177,7 @@ export function updateIslands(): void {
   ].join(',') : '';
   const b2Places = b2 ? [b2.myCircleR, b2.rIn, b2.rOut, b2.orgR, ...b2.quarters.flatMap((q) => [q.aStart * 100, q.aEnd * 100]),
     ...b2.satellites.flatMap((s) => [s.x, s.z, s.r])].map((x) => x.toFixed(1)).join(',') : '';
-  const islands = d ? d.islands : [], common = d ? [P.version, rendered().city ? 1 : 0, da.piste, da.sol, d.floor, showProjects ? 1 : 0, sieve.decksSig].join('|') : '';
+  const islands = d ? d.islands : [], common = d ? [P.version, da.piste, da.sol, d.floor, showProjects ? 1 : 0, sieve.decksSig].join('|') : '';
   const looks = (island: SceneIslandLayout) => [island.repo, island.working, tints.get(island.repo)].join(':');
   const spot = (island: SceneIslandLayout) => [island.x.toFixed(1), island.z.toFixed(1), island.R.toFixed(1), island.fade ?? 1].join(':');
   const style = d ? [common, b2Sig, ...islands.map(looks)].join('|') : '';
@@ -244,11 +194,6 @@ export function updateIslands(): void {
   const standing: SceneIsland[] = graph.iles = [];
   if (graph.b2OrgEl) { graph.b2OrgEl.remove(); graph.b2OrgEl = null; }
   graph.b2Badges = [];
-  if (graph.regleG5) {
-    discardGround(graph.regleG5.grp);
-    for (const el of graph.regleG5.els) el.remove();
-    graph.regleG5 = null;
-  }
   if (!d) return;
   const basic = (o: Record<string, unknown>) => new V.THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
   const neutral = <T extends SceneObject3D>(o: T): T => { o.raycast = () => {}; return o; };
@@ -263,6 +208,4 @@ export function updateIslands(): void {
   if (b2) drawPerimeter(b2, showTeams, showOrg);
   const extent = b2 ? Math.max(60, b2.myCircleR) : Math.max(60, ...islands.map((island) => Math.hypot(island.x, island.z) + island.R));
   drawFloor(c, extent);
-  // City heights represent activity/size rather than context %, so omit the context ruler.
-  if (!rendered().city) drawRule(c, d);
 }

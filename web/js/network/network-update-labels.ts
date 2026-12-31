@@ -4,7 +4,6 @@ import { guestTag, humLabel, threadTag } from './network-names.ts';
 import { humKey, sceneGraph, sessKey } from './network-facts.ts';
 import { humanPresenceLine } from '../participants/human-presence-pure.ts';
 import { markGraph } from '../activity/activity.ts';
-import { rendered } from './network-renders.ts';
 import { sessionTag } from './network-tags.ts';
 import type { UiOverviewGuest, UiOverviewHuman, UiOverviewSession, UiOverviewThread, UiUserPresence } from '../../../tests/front/types/api.generated.js';
 
@@ -23,20 +22,16 @@ export function syncLabels(
   const { teammates, teammatePeerNameByHandle } = M;
   if (sceneGraph().labelLayer) {
     const seenOnes: Set<string> = new Set();
-    const circuit = !!rendered().circuit;
     const ensure = (key: string, text: string | null, thread: string) => {
       seenOnes.add(key);
       let el = sceneGraph().labels.get(key);
       if (!el) {
         // Transition and ellipsis live inline because resolveTags sets maxWidth per frame.
-        const created = h('span', { class: circuit ? `glabel ${thread}` : `glabel ${thread} entree`,
+        const created = h('span', { class: `glabel ${thread}`,
           style: 'transition: opacity .12s; overflow: hidden; text-overflow: ellipsis' }) as HTMLElement;
-        if (!circuit) created.addEventListener('animationend', () => created.classList.remove('entree'), { once: true });
         sceneGraph().labelLayer.appendChild(created);
         sceneGraph().labels.set(key, created);
         el = created;
-      } else if (circuit && el.classList.contains('entree')) {
-        el.classList.remove('entree');
       }
       if (text !== null && el.textContent !== text) {
         delete el.dataset.tmSig;

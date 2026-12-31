@@ -2,8 +2,10 @@
 import { $, $$, clear, h } from '../core/core.ts';
 import { ptDone, ptState } from '../for-you/for-you-shared.ts';
 import { ptQuestion } from '../for-you/for-you-questions.ts';
+import { announceQuestionLeft, typedIn } from '../messages/question-hold.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { bubbleLabel, questionBubbles } from './question-bubble-pure.ts';
+import { threadQuestionsPlan } from './thread-questions-pure.ts';
 import { current, threadId } from '../shell/state.ts';
 
 export type TrackedThread = import('./thread-prefs.ts').TrackedThread;
@@ -13,23 +15,25 @@ export type Question = Parameters<typeof ptQuestion>[0] & {thread_id: number, re
 function setQuestionsThread(f: TrackedThread) {
   // ptState.data is typed null until For You is typed.
   const data = ((ptState.data as unknown) as {all_questions?: Question[], questions?: Question[]}|null);
-  const all = (data && (data.all_questions || data.questions)) || [];
-  const qs = all.filter((q) => q.thread_id === f.id && !ptDone.has(q.request_id));
-  const ids = new Set(qs.map((q) => q.request_id));
-  for (const zone of $$('.pt-q-thread', f.box)) {
-    if (ids.has(Number(zone.dataset.rid)) || zone.classList.contains('envoi')) continue;
-    const card = zone.closest('.msg');
-    if (card) card.classList.remove('attend');
-    if (zone.contains(document.activeElement)) continue;
-    zone.remove();
+  const zones = new Map(($$('.pt-q-thread', f.box) as HTMLElement[]).map((zone) => [Number(zone.dataset.rid), zone]));
+  const attending = ($$('.msg.attend', f.box) as HTMLElement[]);
+  const requests = ($$('.msg.request', f.box) as HTMLElement[]);
+  const cards = (list: HTMLElement[]) => new Map(list.map((card) => [Number(card.dataset.mid), card]));
+  const asked = cards(requests);
+  const marked = cards(attending);
+  const plan = threadQuestionsPlan<Question>({
+    threadId: f.id, done: ptDone,
+    questions: (data && (data.all_questions || data.questions)) || [],
+    zones: [...zones].map(([rid, zone]) => ({ rid, sending: zone.classList.contains('envoi'), focused: zone.contains(document.activeElement), typed: typedIn(zone) })),
+    waiting: [...marked.keys()], requests: [...asked.keys()],
+  });
+  for (const rid of plan.calm) (marked.get(rid) || zones.get(rid)?.closest('.msg'))?.classList.remove('attend');
+  for (const rid of plan.drop) {
+    zones.get(rid)?.remove();
+    announceQuestionLeft(rid);
   }
-  for (const card of $$('.msg.attend', f.box)) {
-    if (ids.has(Number(card.dataset.mid)) || $('.pt-q-thread.envoi', card)) continue;
-    card.classList.remove('attend');
-  }
-  for (const q of qs) {
-    const card = $(`.msg.request[data-mid="${q.request_id}"]`, f.box);
-    if (!card || $('.pt-q-thread', card)) continue;
+  for (const q of plan.add) {
+    const card = (asked.get(q.request_id) as HTMLElement);
     card.classList.add('attend');
     card.appendChild(ptQuestion(q, { inThread: true, rows: '2',
       placeholder: q.options && q.options.length ? tr('pt.opt_placeholder') : tr('pt.free_placeholder') }));

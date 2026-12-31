@@ -1,4 +1,4 @@
-import { markThen } from './network-city-places-pure.ts';
+import { markThen } from './network-circuit-places-pure.ts';
 import { columnHead } from './network-g5-measures-pure.ts';
 
 const REST_MS = 250, REST_IMAGES = 10;
@@ -21,8 +21,8 @@ export function stepHeights<S>(
   }
 }
 
-export function canStep({ built, ov, cut, city, dragging }: {built: unknown, ov: unknown, cut: number|null, city: boolean, dragging: boolean}) {
-  return !!ov && built === ov && cut !== null && city && !dragging;
+export function canStep({ built, ov, cut, dragging }: {built: unknown, ov: unknown, cut: number|null, dragging: boolean}) {
+  return !!ov && built === ov && cut !== null && !dragging;
 }
 
 export function stepValues<

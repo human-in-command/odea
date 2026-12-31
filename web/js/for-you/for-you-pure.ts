@@ -245,7 +245,7 @@ export function optionButtonState({ checked = false, multi = false, index = 0, r
 import { ageMinute } from './for-you-sections-pure.ts';
 
 export {
-  CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, enterSends, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, waitingQuestionCount, forYouParts, forYouTopSignature, forYouThreadsSignature, questionSignature, threadSignature, compareKeys, cardAction, ageMinute, RESTARTS, withoutGone, pendingInviteView, gatewayProposalView, forYouThreadWorking, forYouThreadBackgroundJob, forYouThreadTakesPart, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
+  CLICK_THRESHOLD, GESTURE_THRESHOLD, classifyGesture, enterSends, disconnectionsTitle, reconnectState, reconnectPaintKey, newQuestionsToNotify, waitingQuestionCount, forYouParts, forYouTopSignature, forYouThreadsSignature, questionSignature, cardAction, ageMinute, RESTARTS, withoutGone, pendingInviteView, gatewayProposalView, unapprovedRepositoryView, unapprovedRepositoriesTitle, unapprovedRepositoriesHero,
 } from './for-you-sections-pure.ts';
 
 export type ForYouData = import('./for-you-sections-pure.ts').ForYouData;

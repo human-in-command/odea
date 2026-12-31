@@ -17,6 +17,7 @@ import { machineSessionsPath } from '../sessions/sessions-pure.ts';
 import { filterItems, filterVisible, unreadAt } from './machines-view-pure.ts';
 import { ignoredRepos } from './machines-board-pure.ts';
 import { mcpAllowlist, mcpLine } from './machines-mcp.ts';
+import { projectCommandsBlock } from './machines-commands.ts';
 import { accountsLines, action, connectorFacts, contextBadge, groupInv, lineSystem, scopeFacts, unreadLine, machineFlow, machineTools, rootBlocks, sectionIgnores, tagConnector } from './machines-inventory.ts';
 import type { ToolRow } from './machines-inventory.ts';
 import { CHOICES, changeable, message, pairProvider, projectHref, safeSubRow, tabLabel, toolConnectionNodes, toolTitle, unreadTab } from './machines-cells-parts.ts';
@@ -63,7 +64,8 @@ export function createTabCells(ctx: CellsContext) {
   function detailTools(c: BoardColumn, m: ScreenModel): HTMLElement {
     const list = c.host ? machineTools(c.host).filter((o) => o.etat !== 'removed') : [];
     const allowlist = mcpAllowlist(c, ctx.reload);
-    if (!list.length) return h('div', null, h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }), allowlist);
+    const commands = projectCommandsBlock(c, ctx.reload);
+    if (!list.length) return h('div', null, h('p', { class: 'ml-empty', text: tp('machines.no_tool', { tools: connectableTools().join(', ') }) }), allowlist, commands);
     const byTool = new Map(m.tools.map((r) => [r.tool, r]));
     return h('div', null, h('div', { class: 'ml-sub-list' }, list.map((o) => {
       const st = o.etat;
@@ -99,7 +101,7 @@ export function createTabCells(ctx: CellsContext) {
           tool: toolName(o.outil), kind: o.consent?.kind || '', request: o.consentRequest, mine: c.mine }, ctx.reload));
       }
       return line;
-    })), allowlist);
+    })), allowlist, commands);
   }
 
 

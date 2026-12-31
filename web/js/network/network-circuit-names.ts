@@ -1,4 +1,4 @@
-import { CITY_CLOSE_PX } from './network-labels-pure.ts';
+import { CIRCUIT_CLOSE_PX } from './network-labels-pure.ts';
 import {
   circuitHumanPolicy, circuitNameRank, circuitNamed, circuitNamesCacheHit, circuitOnImage,
   circuitSignOpacity, circuitSignPx, humanGround, nextCircuitNamesDueMs, pinnedShare, threadClearancePx,
@@ -8,7 +8,7 @@ import type {
   CircuitPendingSnapshot, CircuitPlateSnapshot, CircuitTowerSnapshot,
 } from './network-circuit-names-pure.ts';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.ts';
-import { theHuman } from './network-city-rings.ts';
+import { theHuman } from './network-circuit-human.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
 import { toolOf } from './network-identity-pure.ts';
@@ -86,9 +86,8 @@ interface CircuitNameGraph {
   hlNode?: { id: string } | null;
   nbrs?: Set<string>;
   sheetSession?: number | null;
-  cityGoldIds?: Set<string>;
+  circuitGoldIds?: Set<string>;
   circuitRinged?: Set<string>;
-  cityRings?: Map<string, unknown>;
   circuitNear?: boolean;
   circuitLife?: { motions: Map<string, { sign?: string }> };
   circuitLeft?: Record<string, number>;
@@ -253,9 +252,8 @@ function captureSnapshot(
       online: !!n && isHumanOnline(n.presence),
       humanScaleX: g.hviz?.get(p.key)?.sph?.scale?.x || 0,
       near: !!g.nbrs?.has(p.key),
-      gold: !!g.cityGoldIds?.has(p.key),
+      gold: !!g.circuitGoldIds?.has(p.key),
       ringed: !!g.circuitRinged?.has(p.key),
-      cityRing: !!g.cityRings?.has(p.key),
       ...fields,
     });
   }
@@ -352,7 +350,7 @@ function roofs(
     const state = towerStates.get(n.id) ?? towerStateOf(n, sessionSceneState(n as unknown as Parameters<typeof sessionSceneState>[0]));
     const sign = circuitSignPx(state, radius);
     let y = roof;
-    if (radius >= CITY_CLOSE_PX) {
+    if (radius >= CIRCUIT_CLOSE_PX) {
       g.circuitNear ||= Math.abs(at.set(n.x, roof, n.z).project(cam).x) < 1 && Math.abs(at.y) < 1 && at.z < 1;
       const room = top + nameHeight(n.id) + sign * 2 + 5;
       y = roof * pinnedShare(clip(n.x, 0, n.z) as unknown as Parameters<typeof pinnedShare>[0], clip(n.x, roof, n.z) as unknown as Parameters<typeof pinnedShare>[1], 1 - room / height * 2);
@@ -425,7 +423,7 @@ function prepareLabels(
       kind = towerState === 'working' ? 'working' : n.__head && n.__rank! > 0 ? 'lead' : towerState;
       sayState(p.el, n);
     } else {
-      kind = g.cityGoldIds?.has(p.key) ? 'human' : 'thread';
+      kind = g.circuitGoldIds?.has(p.key) ? 'human' : 'thread';
     }
     const circuitKind = humanPolicy ? humanPolicy.datasetCircuit : kind;
     if (p.el.dataset.circuit !== circuitKind) p.el.dataset.circuit = circuitKind;
@@ -474,7 +472,7 @@ export function resolveCircuitNames(
       radius = THREAD_HEAD * (height / 2) / (dist * tan);
       y = p.ny - threadClearancePx(CIRCUIT_VIA.out, dist, tan, height, THREAD_UP, 6);
     }
-    const drawn = p.hum || !!tower || !!g.circuitRinged?.has(p.key) || !!g.cityRings?.has(p.key);
+    const drawn = p.hum || !!tower || !!g.circuitRinged?.has(p.key);
     const gone = !!p.hum && !circuitOnImage(at.set(n.x, n.y, n.z).project(cam));
     const named = humanPolicy ? humanPolicy.named
       : circuitNamed({ kind, radius, picked: picked || (near && !!chosen), unrelated: !!chosen && !near, drawn });

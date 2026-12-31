@@ -30,6 +30,9 @@ export function simulatedServer() {
     delay(reply) {
       planned.push({ reply, delayed: new Promise((resolve) => { held = resolve; }) });
     },
+    delayRefusal(status, body) {
+      planned.push({ refuse: refusal(status, body), delayed: new Promise((resolve) => { held = resolve; }) });
+    },
     release() { held(); },
     take() { return calls.splice(0); },
   };

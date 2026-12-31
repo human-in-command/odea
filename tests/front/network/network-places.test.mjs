@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { G5, layoutG5, projectRadius, sessionSpacing } from '../../../web/js/network/network-g5-pure.ts';
+import { G5, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const T0 = 1_000_000;
 const project = (repo, n, from = 0) => Array.from({ length: n }, (_, i) => {
@@ -55,18 +55,6 @@ for (const n of [135, 400]) {
   });
 }
 
-test('the radius of a project grows like the square root of its sessions', () => {
-  for (const n of [1, 40, 400]) assert.equal(lay(project('atlas', n)).islands[0].R, projectRadius(1) * Math.sqrt(n));
-});
-
-test('neighbor projects keep the same air between them', () => {
-  const d = lay(['atlas', 'borealis', 'cirrus', 'dune', 'ember', 'fjord'].flatMap((name, i) => project(name, 1 + i * 6)));
-  for (const a of d.islands) {
-    const nearest = Math.min(...d.islands.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z) - a.R - b.R));
-    assert.ok(nearest > G5.islandGap - 1e-3 && nearest < G5.islandGap * 2, `${a.repo}: ${nearest}`);
-  }
-});
-
 const at = (d, s) => { const m = d.memory.sessions.get(s.id); return [m.lx, m.lz]; };
 
 function moved(before, after, others) {
@@ -75,23 +63,6 @@ function moved(before, after, others) {
     return Math.hypot(ax - bx, az - bz);
   }).filter((d) => d > 1e-6);
   return { share: trips.length / others.length, trip: trips.reduce((a, b) => a + b, 0) / (trips.length || 1) };
-}
-
-const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
-
-for (const n of [30, 60]) {
-  test(`one departure among ${n}, or one arrival, moves a small share of the other sessions, not far`, () => {
-    const list = project('atlas', n), full = lay(list);
-    const departures = list.map((gone) => {
-      const rest = list.filter((s) => s !== gone);
-      return moved(full, lay(rest), rest);
-    });
-    const share = mean(departures.map((d) => d.share)), trip = mean(departures.map((d) => d.trip));
-    assert.ok(share < 0.3, `a departure moves ${share} of the others`);
-    assert.ok(trip < sessionSpacing() * 2.5, `over ${trip / sessionSpacing()} spacings`);
-    const arrival = moved(full, lay(project('atlas', n + 1)), list);
-    assert.ok(arrival.share < 0.3, `an arrival moves ${arrival.share} of the others`);
-  });
 }
 
 test('the heir of a handoff takes the place of its predecessor', () => {

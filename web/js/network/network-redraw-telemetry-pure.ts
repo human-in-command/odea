@@ -23,7 +23,6 @@ export const NETWORK_REDRAW_CAUSES = ([
 
 export const NETWORK_REDRAW_VIEWS = ([
   'circuit',
-  'city',
   'partition',
 ] as const);
 

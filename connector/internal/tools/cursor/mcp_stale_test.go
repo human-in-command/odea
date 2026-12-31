@@ -13,6 +13,7 @@ import (
 
 func staleAgent(home string) *Agent {
 	return &Agent{
+		gate:      allowCommands,
 		Machine:   &fakeMachine{name: "linux"},
 		Conf:      &config.ToolConfig{},
 		Goos:      "linux",

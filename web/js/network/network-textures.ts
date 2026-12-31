@@ -3,7 +3,6 @@ import { dither, keepsGrain } from './network-grain-pure.ts';
 import { DA, drawBurst, drawCrystal, drawDisk, drawFut, drawHead, drawRing, drawRingHuman, drawSky } from './network-style.ts';
 import { graph } from './network-graph.ts';
 import { LIGHT } from './network-pure.ts';
-import { iconShape, iconSign } from './network-icons.ts';
 import { paletteScene } from './network-palette.ts';
 
 interface TexObj {
@@ -82,28 +81,6 @@ export function backgroundTexture(V: TexturesGraph['V']) {
   return t;
 }
 
-export function gradientRing(V: TexturesGraph['V'], Hc?: { de: string; a: string }) {
-  const P = paletteScene();
-  Hc = Hc || P.humain;
-  const key = `${P.version}|${Hc === P.invite ? 'i' : Hc === P.inviteClos ? 'c' : 'h'}`;
-  if (!view.anneauH) view.anneauH = new Map();
-  if (view.anneauH.has(key)) return view.anneauH.get(key);
-  const geo = view.geo.ring.clone();
-  const pos = geo.attributes.position;
-  const a = new V.THREE.Color(Hc.de), b = new V.THREE.Color(Hc.a);
-  const col = new Float32Array(pos.count * 3);
-  const c = new V.THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const t = 0.5 + 0.5 * Math.cos(Math.atan2(pos.getY(i), pos.getX(i)));
-    c.copy(a).lerp(b, t);
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new V.THREE.BufferAttribute(col, 3));
-  for (const [k, g] of view.anneauH) if (!k.startsWith(`${P.version}|`)) { g.dispose(); view.anneauH.delete(k); }
-  view.anneauH.set(key, geo);
-  return geo;
-}
-
 const ICON_PX = 128;
 
 // Render at DA.px for ICON_PX units so shapes stay crisp when zoomed in.
@@ -130,24 +107,6 @@ export function icon(key: string, drawing: IconPainter): TexObj {
   drawing(g, ICON_PX / 2);
   const t = texture(c);
   view.icones.set(key, t);
-  return t;
-}
-
-export function iconTexture(tool: string): TexObj {
-  if (!view.icones) view.icones = new Map();
-  if (view.icones.has(tool)) return view.icones.get(tool) as TexObj;
-  const [c, g] = iconCanvas();
-  const m = ICON_PX / 2;
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  iconShape(g, tool, m);
-  g.closePath();
-  g.fill();
-  g.globalCompositeOperation = 'destination-out';
-  g.strokeStyle = '#000'; g.fillStyle = '#000'; g.lineCap = 'round'; g.lineJoin = 'round';
-  iconSign(g, tool, m);
-  const t = texture(c);
-  view.icones.set(tool, t);
   return t;
 }
 

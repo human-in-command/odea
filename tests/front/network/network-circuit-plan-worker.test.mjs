@@ -8,7 +8,7 @@ Object.assign(globalThis, {
   postMessage: (data) => posted.push(data),
 });
 
-await import(new URL('../../../web/js/network/network-city-worker.ts', import.meta.url));
+await import(new URL('../../../web/js/network/network-circuit-worker.ts', import.meta.url));
 
 const { g5Model } = await import('../../../web/js/network/network-g5-window-pure.ts');
 const { circuitPlanKey, searchCircuitPlan } = await import('../../../web/js/network/network-g5-layout-pure.ts');

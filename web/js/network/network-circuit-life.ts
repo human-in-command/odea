@@ -5,9 +5,9 @@ import { cacheLifetimeMinutes, sessionSign, signFactsOf } from './network-signs-
 import { BLOCK_HEIGHT, circuitHeight, isCumulativeContext } from './network-circuit-size-pure.ts';
 import { advanceOpening, bandFloor, bandPulse, crowdedSeconds, opened, retarget, settled, step } from './network-circuit-motion-pure.ts';
 import { backgroundJob } from './network-session-state.ts';
-import { theHuman } from './network-city-rings.ts';
-import { CITY_PAUSE, outputRate } from './network-city-rise-pure.ts';
-import { pastLastCall } from './network-city-past.ts';
+import { theHuman } from './network-circuit-human.ts';
+import { CIRCUIT_PAUSE, outputRate } from './network-circuit-rise-pure.ts';
+import { pastLastCall } from './network-circuit-past.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { CIRCUIT_FLASH } from './network-palette-pure.ts';
 
@@ -86,12 +86,11 @@ function signOf(v: { n: LifeNode }, then: number | null) {
 export function liveCircuit(
   g: LifeGraph,
   columns: { v: LifeVisual; shaft: LifeShaft | null | undefined }[],
-  { then, still, light, V, unborn, colorOf }: {
+  { then, still, light, V, colorOf }: {
     then: number | null;
     still: boolean;
     light: boolean;
     V: { THREE: { Color: new (c: unknown) => LifeColor } };
-    unborn: { has: (id: string) => boolean };
     colorOf: (v: LifeVisual, shaft: LifeShaft) => LifeColor;
   },
 ) {
@@ -117,15 +116,15 @@ export function liveCircuit(
     let m = life.motions.get(v.n.id);
     if (!m || quiet) m = settled(sign, full, BLOCK_HEIGHT, jobSince);
     else {
-      retarget(m, sign, full, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, flash: !crowded.has(Math.floor(end / 1000)), stoppedAt: jobSince });
+      retarget(m, sign, full, { block: BLOCK_HEIGHT, pause: CIRCUIT_PAUSE, flash: !crowded.has(Math.floor(end / 1000)), stoppedAt: jobSince });
       step(m, dt, { rate: outputRate(g.courbes?.get(s.session_id)), block: BLOCK_HEIGHT });
     }
     motions.set(v.n.id, m);
-    const born = unborn.has(v.n.id) ? 0 : life.opening === null ? 1 : opened(life.opening, from(v.n) / farthest);
+    const born = life.opening === null ? 1 : opened(life.opening, from(v.n) / farthest);
     const h = m.at * born;
     v.n.y = v.n.fy = v.grp.position.y = h + lift;
     const color = colorOf(v, shaft), r = G5.columnRadius * shaft.w;
-    const band = bandFloor(m, { block: BLOCK_HEIGHT, pause: CITY_PAUSE, still });
+    const band = bandFloor(m, { block: BLOCK_HEIGHT, pause: CIRCUIT_PAUSE, still });
     const bandAlpha = bandPulse(m, { still });
     const work = m.sign === 'working' || m.sign === 'note';
     towers.push({ x: shaft.x, z: shaft.z, r, h, color, level: sessionLevelInfo(s as unknown as Parameters<typeof sessionLevelInfo>[0])?.key || 'basic', dimmed: !!v.dim,

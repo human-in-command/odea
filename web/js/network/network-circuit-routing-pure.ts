@@ -1,0 +1,437 @@
+import { rerouter } from './network-circuit-reroute-pure.ts';
+import { distanceToSegment } from './network-circuit-threads-pure.ts';
+
+export const STEP = 11;
+// Step penalties in grid units; negative beside creates parallel corridors.
+const COST = { turn: 0.6, sharp: 9, taken: 14, cut: 40, beside: -0.3, tower: 7, foreign: 25 };
+const ROOM = { tower: 5, edge: 120, pad: 16, human: 70 };
+// Slight A* over-weighting (1.15) keeps routes straighter and ~2x faster.
+const LEFT = 1.15;
+const PAD_TRIES = 400;
+const PADS = { tries: 3, apart: STEP * 2 };
+export const ROUND = 11;
+// behind: distance behind a tower considered occluded from front view.
+const SPOT = { from: 0.12, to: 0.88, tries: 24, room: 26, behind: 170, bite: 2.7 };
+const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+export interface At { x: number; z: number }
+export type Tower = At & { id: string; repo: string; r: number };
+export type Plot = At & { repo: string; R: number };
+export interface Net { id: string; ends: string[] }
+export interface Track { net: string; end: string; points: At[]; drawn?: At[] }
+export interface Laid { sig: string; tracks: Track[]; cells: At[][]; pad: At | null; spot?: number }
+export type Board = Map<string, Laid>;
+
+class Heap {
+  keys = new Int32Array(4096);
+  costs = new Float64Array(4096);
+  size = 0;
+  push(key: number, cost: number) {
+    if (this.size === this.keys.length) {
+      const { keys, costs } = this;
+      this.keys = new Int32Array(this.size * 2); this.keys.set(keys);
+      this.costs = new Float64Array(this.size * 2); this.costs.set(costs);
+    }
+    const { keys, costs } = this;
+    let i = this.size++;
+    while (i > 0) {
+      const up = (i - 1) >> 1;
+      if (costs[up] <= cost) break;
+      keys[i] = keys[up]; costs[i] = costs[up]; i = up;
+    }
+    keys[i] = key; costs[i] = cost;
+  }
+  pop() {
+    const { keys, costs } = this, top = keys[0], n = --this.size, key = keys[n], cost = costs[n];
+    let i = 0;
+    for (let k = 1; k < n; k = 2 * i + 1) {
+      if (k + 1 < n && costs[k + 1] < costs[k]) k++;
+      if (costs[k] >= cost) break;
+      keys[i] = keys[k]; costs[i] = costs[k]; i = k;
+    }
+    keys[i] = key; costs[i] = cost;
+    return top;
+  }
+}
+
+function boardGrid(towers: Tower[], plots: Plot[]) {
+  const all = [...plots.map((p) => ({ x: p.x, z: p.z, r: p.R })), ...towers];
+  // Quantize origin to STEP so kept tracks still align to cells.
+  const low = (v: number) => Math.floor((v - ROOM.edge) / STEP) * STEP;
+  const x0 = low(Math.min(...all.map((p) => p.x - p.r))), z0 = low(Math.min(...all.map((p) => p.z - p.r)));
+  const W = Math.ceil((Math.max(...all.map((p) => p.x + p.r)) + ROOM.edge - x0) / STEP) + 1;
+  const H = Math.ceil((Math.max(...all.map((p) => p.z + p.r)) + ROOM.edge - z0) / STEP) + 1;
+  const cellOf = (p: At) => Math.round((p.z - z0) / STEP) * W + Math.round((p.x - x0) / STEP);
+  const at = (c: number) => ({ x: x0 + (c % W) * STEP, z: z0 + Math.floor(c / W) * STEP });
+  // 1-based tower, plot, and owner indices per cell.
+  const tower = new Int16Array(W * H), plot = new Int16Array(W * H), used = new Int16Array(W * H), near = new Uint16Array(W * H);
+  const paint = (layer: Int16Array, p: At, r: number, value: number) => {
+    for (let j = Math.max(0, Math.ceil((p.z - r - z0) / STEP)); j <= Math.min(H - 1, (p.z + r - z0) / STEP); j++) {
+      for (let i = Math.max(0, Math.ceil((p.x - r - x0) / STEP)); i <= Math.min(W - 1, (p.x + r - x0) / STEP); i++) {
+        if (Math.hypot(x0 + i * STEP - p.x, z0 + j * STEP - p.z) <= r) layer[j * W + i] = value;
+      }
+    }
+  };
+  plots.forEach((p, i) => paint(plot, p, p.R, i + 1));
+  towers.forEach((t, i) => paint(tower, t, t.r + ROOM.tower, i + 1));
+  return { W, H, cellOf, at, tower, plot, used, near };
+}
+
+function wayFinder({ W, H, tower, plot, used, near }: ReturnType<typeof boardGrid>, trunk = 0) {
+  const states = W * H * 8, cost = new Float32Array(states), from = new Int32Array(states), stamp = new Int32Array(states), closed = new Int32Array(states);
+  const heap = new Heap(), DX = Int32Array.from(DIRS, (d) => d[0]), DZ = Int32Array.from(DIRS, (d) => d[1]);
+  let turn = 0;
+
+  function cellsTo(s: number) {
+    const cells = [];
+    for (let q = s; q >= 0; q = from[q]) if (cells[cells.length - 1] !== q >> 3) cells.push(q >> 3);
+    return cells.reverse();
+  }
+
+  function stepOver(n: number, net: number, length: number, over: boolean, aside: number, ahead: number) {
+    let step = length;
+    if (over) return step;
+    const u = used[n];
+    if (trunk && u === net) return step * trunk;
+    if (tower[n]) step += COST.tower;
+    if (u && u !== net) step += COST.taken;
+    else if (!u && near[n]) step *= 1 + COST.beside;
+    // Penalize diagonal crossings between four neighboring cells.
+    if (aside >= 0) {
+      const p = used[aside];
+      if (p && p === used[ahead] && p !== net) step += COST.cut;
+    }
+    return step;
+  }
+
+  return function way(a: number, b: number, net: number, under: Set<number>, on: Set<number>, within: number) {
+    turn++;
+    const bx = b % W, bz = Math.floor(b / W), [t1 = -1, t2 = -1] = under, [g1 = -1, g2 = -1] = on;
+    const many = under.size > 2;
+    const left = (i: number, j: number) => {
+      const dx = Math.abs(i - bx), dz = Math.abs(j - bz);
+      return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * LEFT;
+    };
+    heap.size = 0;
+    for (let d = 0; d < 8; d++) { const s = a * 8 + d; stamp[s] = turn; cost[s] = 0; from[s] = -1; heap.push(s, left(a % W, Math.floor(a / W))); }
+    while (heap.size) {
+      const s = heap.pop();
+      if (closed[s] === turn) continue;
+      closed[s] = turn;
+      const c = s >> 3, d = s & 7;
+      if (c === b) return cellsTo(s);
+      const i = c % W, j = (c - i) / W, so = cost[s];
+      for (let k = -2; k <= 2; k++) {
+        const e = (d + k + 8) & 7, dx = DX[e], dz = DZ[e], ni = i + dx, nj = j + dz;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= H) continue;
+        const n = nj * W + ni, m = n * 8 + e;
+        if (closed[m] === turn && cost[m] <= so) continue;
+        const t = tower[n], g = plot[n], slant = dx !== 0 && dz !== 0;
+        if (within && g !== within && n !== b) continue;
+        const own = t !== 0 && (t === t1 || t === t2 || (many && under.has(t)));
+        const length = (slant ? 1.414 : 1) + (k === 0 ? 0 : k === 1 || k === -1 ? COST.turn : COST.sharp);
+        let step = stepOver(n, net, length, own, slant ? j * W + ni : -1, nj * W + i);
+        if (g !== 0 && g !== g1 && g !== g2) step += COST.foreign;
+        const total = so + step;
+        if (stamp[m] === turn && cost[m] <= total) continue;
+        stamp[m] = turn; cost[m] = total; from[m] = s;
+        heap.push(m, total + left(ni, nj));
+      }
+    }
+    return [a, b];
+  };
+}
+
+function claims({ W, H, tower, used, near }: ReturnType<typeof boardGrid>) {
+  const more: Map<number, number[]> = new Map(); // overflow net ids beyond used[c]
+  const inside = (c: number) => c >= 0 && c < W * H;
+  const take = (c: number, net: number) => {
+    if (!inside(c)) return;
+    if (used[c]) more.set(c, [...(more.get(c) || []), used[c]]);
+    used[c] = net;
+  };
+  const give = (c: number, net: number) => {
+    if (!inside(c)) return;
+    const others = more.get(c) || [];
+    if (used[c] === net) { used[c] = others.pop() || 0; return; }
+    const at = others.lastIndexOf(net);
+    if (at >= 0) others.splice(at, 1);
+  };
+  const around = (c: number, by: number) => { for (const [dx, dz] of DIRS) if (inside(c + dz * W + dx)) near[c + dz * W + dx] += by; };
+  return {
+    track(cells: number[], net: number, under: Set<number>, back = false) {
+      for (const c of cells) {
+        if (under.has(tower[c])) continue;
+        if (back) give(c, net); else take(c, net);
+        around(c, back ? -1 : 1);
+      }
+    },
+    pad(c: number, net: number, back = false) {
+      for (const [dx, dz] of [[0, 0], ...DIRS]) (back ? give : take)(c + dz * W + dx, net);
+    },
+  };
+}
+
+function queueOf(towers: Tower[], nets: Net[]) {
+  const place = new Map(towers.map((t) => [t.id, t]));
+  const long = (e: Tower[]) => Math.max(...e.map((p) => Math.hypot(p.x - e[0].x, p.z - e[0].z)));
+  return nets.map((n) => ({ id: n.id, ends: [...new Set(n.ends)].sort().flatMap((id) => { const t = place.get(id); return t ? [t] : []; }) }))
+    .filter((n) => n.ends.length > 1)
+    .map((n) => ({ ...n, sig: n.ends.map((t) => `${t.id}@${Math.round(t.x)},${Math.round(t.z)}`).join(' ') }))
+    .sort((a, b) => long(a.ends) - long(b.ends) || (a.id < b.id ? -1 : 1));
+}
+
+const inPlot = (p: At, plot: Plot) => Math.hypot(p.x - plot.x, p.z - plot.z) <= plot.R;
+
+const staysIn = (laid: Laid, plot: Plot) =>
+  laid.tracks.every((t) => t.points.every((p) => inPlot(p, plot))) && (!laid.pad || inPlot(laid.pad, plot));
+
+export const boardSignature = (towers: Tower[], plots: Plot[], nets: Net[], how: object) => JSON.stringify([
+  towers.map((t) => [t.id, Math.round(t.x), Math.round(t.z), t.r]),
+  plots.map((p) => [p.repo, Math.round(p.x), Math.round(p.z), Math.round(p.R)]), nets, how]);
+
+function cornersOf(cells: number[], a: At, b: At, at: (cell: number) => At) {
+  const points = [a];
+  for (let i = 1; i < cells.length - 1; i++) if (cells[i] - cells[i - 1] !== cells[i + 1] - cells[i]) points.push(at(cells[i]));
+  points.push(b);
+  return points;
+}
+
+function trunkFrom(cells: number[], had: Set<number>) {
+  let from = cells.length - 1;
+  while (from > 0 && had.has(cells[from - 1]) && had.has(cells[from])) from--;
+  return from;
+}
+
+export function trackRouter(towers: Tower[], plots: Plot[], nets: Net[], kept: Board = new Map(),
+  { trunk = 0, human, rounds }: { trunk?: number; human?: string; rounds?: number } = {}) {
+  const grid = boardGrid(towers, plots), way = wayFinder(grid, trunk), { cellOf, at, plot, used, near } = grid, claim = claims(grid);
+  const towerOf = new Map(towers.map((t, i) => [t.id, i + 1])), plotOf = new Map(plots.map((p, i) => [p.repo, i + 1]));
+  const board: Board = new Map();
+  const queue = queueOf(towers, nets), netOf = new Map(queue.map((n, i) => [n.id, i + 1]));
+  const underOf = (t: Tower) => towerOf.get(t.id) || -1;
+
+  function homeOf(ends: Tower[]) {
+    const i = plotOf.get(ends[0].repo) || 0;
+    return i && ends.every((t) => t.repo === ends[0].repo && inPlot(t, plots[i - 1])) ? i : 0;
+  }
+
+  function padsOf(ends: Tower[], most: number) {
+    const home = homeOf(ends);
+    const x = ends.reduce((sum, p) => sum + p.x, 0) / ends.length, z = ends.reduce((sum, p) => sum + p.z, 0) / ends.length;
+    const out: At[] = [];
+    for (let k = 0; k < PAD_TRIES && out.length < most; k++) {
+      const r = STEP * Math.sqrt(k), c = cellOf({ x: x + Math.cos(k * GOLDEN) * r, z: z + Math.sin(k * GOLDEN) * r }), p = at(c);
+      if (used[c] || near[c] || (home && plot[c] !== home) || towers.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < t.r + ROOM.pad)) continue;
+      if (human !== undefined && Math.hypot(p.x, p.z) < ROOM.human) continue;
+      if (out.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > PADS.apart)) out.push(p);
+    }
+    return out.length ? out : [home ? { x, z } : at(cellOf({ x, z }))];
+  }
+
+  function hold(laid: Laid, net: number, back = false) {
+    const under = new Set(queue[net - 1].ends.map(underOf));
+    if (laid.pad) claim.pad(cellOf(laid.pad), net, back);
+    for (const cells of laid.cells) claim.track(cells.map(cellOf), net, under, back);
+  }
+
+  function connect(net: number, pad: At | null) {
+    const n = queue[net - 1], far = (t: Tower) => (pad ? Math.hypot(t.x - pad.x, t.z - pad.z) : 0);
+    const legs = pad ? [...n.ends].sort((a, b) => far(a) - far(b)) : [n.ends[0]], ends = new Set(n.ends.map(underOf));
+    const home = homeOf(n.ends);
+    const laid: Laid = { sig: n.sig, tracks: [], cells: [], pad };
+    for (const a of legs) {
+      const b = pad || n.ends[1];
+      // Pad routes only cross sender and pad plots.
+      const on = new Set([plotOf.get(a.repo) || 0, pad ? plot[cellOf(pad)] : plotOf.get(n.ends[1].repo) || 0]);
+      const cells = way(cellOf(a), cellOf(b), net, pad ? new Set([underOf(a)]) : ends, on, home);
+      claim.track(cells, net, ends);
+      const joins = trunk && pad ? trunkFrom(cells, new Set(laid.cells.flat().map(cellOf))) : cells.length - 1;
+      laid.tracks.push({ net: n.id, end: a.id, points: cornersOf(cells, a, b, at),
+        ...(joins < cells.length - 1 && { drawn: cornersOf(cells.slice(0, joins + 1), a, joins ? at(cells[joins]) : a, at) }) });
+      laid.cells.push(cells.map(at));
+    }
+    return laid;
+  }
+
+  // Seed kept nets first, then place pads as fixed anchors.
+  for (const [i, n] of queue.entries()) {
+    const was = kept.get(n.id);
+    const home = homeOf(n.ends);
+    if (was?.sig === n.sig && (!home || staysIn(was, plots[home - 1]))) { board.set(n.id, was); hold(was, i + 1); }
+  }
+  const pads: Map<string, At> = new Map();
+  for (const [i, n] of queue.entries()) {
+    if (n.ends.length < 3 || board.has(n.id)) continue;
+    const [p] = padsOf(n.ends, 1);
+    pads.set(n.id, p);
+    claim.pad(cellOf(p), i + 1);
+  }
+  const fresh = queue.filter((n) => !board.has(n.id)).map((n) => n.id);
+
+  function* again(id: string): Generator<Laid> {
+    const net = netOf.get(id) as number, was = board.get(id) as Laid;
+    hold(was, net, true);
+    for (const pad of was.pad ? [was.pad, ...padsOf(queue[net - 1].ends, PADS.tries)] : [null]) {
+      if (pad) claim.pad(cellOf(pad), net);
+      const laid = connect(net, pad);
+      hold(laid, net, true);
+      yield laid;
+    }
+  }
+  const price = (laid: Laid) => laid.tracks.reduce((sum, t) => sum + lengthOf(t.drawn || t.points) / STEP + (t.points.length - 2) * COST.turn, 0);
+  const set = (id: string, laid: Laid) => { board.set(id, laid); hold(laid, netOf.get(id) as number); };
+
+  function round(enough: () => boolean) {
+    for (const { id } of queue) {
+      const laid = board.get(id) as Laid;
+      if (laid.pad || laid.spot !== undefined) continue;
+      if (enough()) return false;
+      laid.spot = clearSpot(laid, board, towers, human);
+    }
+    return human === undefined || part(board, towers, human, moved, enough);
+  }
+
+  const moved: Set<Laid> = new Set();
+  let next = 1, drafted = false;
+  let reroute: (() => boolean) | null = null;
+  return {
+    board,
+    fresh: fresh.length,
+    get drafted() { return drafted; },
+    lay(enough = () => false) {
+      for (; next <= queue.length; next++) {
+        if (enough()) return false;
+        const { id } = queue[next - 1];
+        if (!board.has(id)) board.set(id, connect(next, pads.get(id) || null));
+      }
+      if (!drafted && !round(enough)) return false;
+      drafted = true;
+      if (fresh.length) {
+        if (enough()) return false;
+        reroute ||= rerouter(board, towers, fresh, { again, set, price, rounds });
+        while (!reroute()) if (enough()) return false;
+      }
+      return round(enough);
+    },
+  };
+}
+
+const hubOf = (o: Laid) => o.pad || (o.spot === undefined ? null : pointAt(o.tracks[0].points, o.spot));
+
+function part(board: Board, towers: Tower[], human: string, moved: Set<Laid>, enough: () => boolean) {
+  for (const laid of board.values()) {
+    const at = hubOf(laid);
+    if (laid.pad || !at || moved.has(laid)) continue;
+    if (![...board.values()].some((o) => { const q = o === laid ? null : hubOf(o); return !!q && Math.hypot(q.x - at.x, q.z - at.z) < 2 * ROUND - 1; })) continue;
+    if (enough()) return false;
+    moved.add(laid);
+    laid.spot = clearSpot(laid, board, towers, human);
+  }
+  return true;
+}
+
+export function clearSpot(laid: Laid, board: Board, towers: Tower[], human?: string) {
+  const [{ points }] = laid.tracks;
+  const far = SPOT.room + 2 * ROUND, xs = points.map((p) => p.x), zs = points.map((p) => p.z);
+  const x0 = Math.min(...xs) - far, x1 = Math.max(...xs) + far, z0 = Math.min(...zs) - far, z1 = Math.max(...zs) + far;
+  const around = (a: At, b: At) => Math.max(a.x, b.x) > x0 && Math.min(a.x, b.x) < x1 && Math.max(a.z, b.z) > z0 && Math.min(a.z, b.z) < z1;
+  const rounds: At[] = [];
+  const lines: [At, At][] = [];
+  for (const o of board.values()) {
+    if (o === laid) continue;
+    const hub = hubOf(o);
+    if (hub && around(hub, hub)) rounds.push(hub);
+    for (const t of o.tracks) for (let i = 1; i < t.points.length; i++) if (around(t.points[i - 1], t.points[i])) lines.push([t.points[i - 1], t.points[i]]);
+  }
+  const mine = human !== undefined && laid.sig.split(' ').some((s) => s.startsWith(`${human}@`));
+  const me = towers.find((t) => t.id === human);
+  const want = !mine ? 0.5 : laid.tracks[0].end === human ? 0.82 : 0.18;
+  let best = want, most = -Infinity;
+  const from = Math.min(SPOT.from, want - 0.1), span = Math.max(SPOT.to, want + 0.1) - from;
+  const shares = Array.from({ length: SPOT.tries + 1 }, (_, k) => from + span * k / SPOT.tries);
+  if (human !== undefined) for (let k = 0; k <= 4 * SPOT.tries; k++) shares.push(k / (4 * SPOT.tries));
+  for (const share of shares) {
+    const p = pointAt(points, share);
+    let room = SPOT.room, hidden = 0, under = 0;
+    for (const t of towers) {
+      const clear = Math.hypot(t.x - p.x, t.z - p.z) - t.r - ROUND;
+      room = Math.min(room, clear);
+      if (human !== undefined) under = Math.max(under, -clear);
+      if (Math.abs(t.x - p.x) < t.r && t.z > p.z && t.z - p.z < SPOT.behind) hidden = 1;
+    }
+    let over = me && !mine && Math.hypot(me.x - p.x, me.z - p.z) < ROOM.human ? 1 : 0;
+    for (const q of rounds) {
+      const between = Math.hypot(q.x - p.x, q.z - p.z) - 2 * ROUND;
+      room = Math.min(room, between);
+      if (human !== undefined && between < 0) over = 1;
+    }
+    for (const [a, b] of lines) room = Math.min(room, distanceToSegment(p.x, p.z, a.x, a.z, b.x, b.z) - ROUND);
+    const score = room - hidden * SPOT.room - over * 5000 - (under > 0 ? (under > SPOT.bite ? 6000 : 2000) + under * 100 : 0) - Math.abs(share - want) * (mine ? 60 : 8);
+    if (score > most) { most = score; best = share; }
+  }
+  return best;
+}
+
+export const pointAt = (points: At[], share: number) => { const cut = pieceOf(points, 0, share); return cut[cut.length - 1]; };
+
+export const lengthOf = (points: At[]) => points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.z - points[i].z), 0);
+
+export function pieceOf(points: At[], from: number, to: number) {
+  const whole = lengthOf(points), a = Math.max(0, from) * whole, b = Math.min(1, to) * whole;
+  const out: At[] = [];
+  let done = 0;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1], q = points[i], d = Math.hypot(q.x - p.x, q.z - p.z);
+    const cut = (v: number) => ({ x: p.x + (q.x - p.x) * (v - done) / d, z: p.z + (q.z - p.z) * (v - done) / d });
+    if (d > 0 && done + d >= a && done <= b) {
+      if (!out.length) out.push(cut(Math.max(a, done)));
+      out.push(done + d > b ? cut(b) : q);
+    }
+    done += d;
+  }
+  return out;
+}
+
+export function waysOf(laid: Laid, ends: string[]) {
+  if (laid.pad) return { hub: laid.pad, ways: new Map(laid.tracks.map((t) => [t.end, t.points])) };
+  const [track] = laid.tracks, at = laid.spot ?? 0.5, first = pieceOf(track.points, 0, at), second = pieceOf(track.points, at, 1).reverse();
+  const other = ends.find((id) => id !== track.end) || '';
+  return { hub: first[first.length - 1], ways: new Map([[track.end, first], [other, second]]) };
+}
+
+export function ribbonOf(way: At[], width: number, y: number) {
+  if (way.length < 2) return [];
+  const heading = way.slice(1).map((b, i) => {
+    const a = way[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x: (b.x - a.x) / d, z: (b.z - a.z) / d };
+  });
+  const sides = way.map((p, i) => {
+    const u = heading[Math.max(0, i - 1)], v = heading[Math.min(heading.length - 1, i)];
+    const nx = -(u.z + v.z), nz = u.x + v.x, l = Math.hypot(nx, nz) || 1;
+    const k = width / 2 / Math.max(0.5, (nx * -u.z + nz * u.x) / l) / l;
+    return [[p.x + nx * k, p.z + nz * k], [p.x - nx * k, p.z - nz * k]];
+  });
+  return sides.slice(1).flatMap((next, i) => {
+    const four = [...sides[i], ...next];
+    return [0, 1, 2, 2, 1, 3].flatMap((k) => [four[k][0], y, four[k][1]]);
+  });
+}
+
+// Capped below STEP so parallel 45-degree tracks never touch.
+const WIDTH = { two: 2.8, more: 1.9, most: 7 };
+export const trackWidth = (who: number) => Math.min(WIDTH.most, WIDTH.two + WIDTH.more * Math.log(Math.max(1, who - 1)));
+
+const HOUR_MIN = 60;
+export function hourMessages(
+  thread: { series?: number[] | null; recent_series?: number[] | null } | null | undefined,
+  w: { bucket_min?: number; recent?: { bucket_min?: number } | null } | null | undefined,
+  cut: number | null,
+) {
+  const sum = (a: number[]) => a.reduce((s, v) => s + (Number(v) || 0), 0);
+  if (cut === null && thread?.recent_series && w?.recent?.bucket_min) return sum(thread.recent_series.slice(-HOUR_MIN / w.recent.bucket_min));
+  if (!thread?.series || !w?.bucket_min) return 0;
+  const end = cut === null ? thread.series.length : cut + 1;
+  return sum(thread.series.slice(Math.max(0, end - Math.max(1, Math.round(HOUR_MIN / w.bucket_min))), end));
+}

@@ -30,6 +30,8 @@ type MachinesOverviewSnapshot struct {
 	DetailsByMachine  map[int64]MachineOverviewDetail
 	AllOpenSessionIDs []int64
 	Unread            []apiv3.UnreadPart
+
+	PendingProjectCommands map[int64]int
 }
 
 // GetMachinesOverviewSnapshot loads the machines overview projection. The list of
@@ -50,6 +52,7 @@ func (s *Service) GetMachinesOverviewSnapshot(ctx context.Context, userID int64)
 		s.loadMachineInventory(ctx, &snap, unread)
 	}
 	s.loadOverviewAccounts(ctx, &snap, userID, unread)
+	s.loadPendingProjectCommands(ctx, &snap, userID, unread)
 	snap.Unread = unread.List()
 
 	for _, mr := range snap.Machines {

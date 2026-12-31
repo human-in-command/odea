@@ -181,6 +181,8 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		RepoInventory:     machRepo,
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
+		ProjectCommands:   machRepo,
+		Tx:                postgres.NewTxManager(pool),
 	})
 	sessSvc := testhttp.NewTestSessionService(txMgr, sessRepo, ephem, clk, "test-sec-seal")
 	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)

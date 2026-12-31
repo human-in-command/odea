@@ -183,9 +183,8 @@ function lentBites(
     there.sort((a, b) => a.off - b.off || cmp(a.target.island.repo, b.target.island.repo));
     const plans = there.map(({ target, list }) => lentPlan(target.island, q, target.island.m.length, list.length));
     const halves = plans.map((p) => Math.asin(Math.min(1, (p.R + r.islandGap / 2) / Math.hypot(p.center.x, p.center.z))));
-    let at = q.aMid - (r.circuit ? halves.reduce((sum, h) => sum + h, 0) : 0);
+    let at = q.aMid - halves.reduce((sum, h) => sum + h, 0);
     return there.map(({ target, list }, i) => {
-      if (!r.circuit) return { target, list, plan: plans[i] };
       at += 2 * halves[i];
       return { target, list, plan: lentPlan(target.island, { rIn: q.rIn, aMid: at - halves[i] }, target.island.m.length, list.length) };
     });
@@ -210,20 +209,20 @@ function g5BiteLentIslands(
   const bites = lentBites(lentByRepo, displayByRepo, quarterById, r);
   const biting = new Set(bites.map((b) => b.target));
   for (const { target, plan } of bites) { target.x = plan.center.x; target.z = plan.center.z; }
-  if (r.circuit) apart(bites.map((b) => b.target) as unknown as Parameters<typeof apart>[0], r.islandGap, LENT_ROUNDS);
+  apart(bites.map((b) => b.target) as unknown as Parameters<typeof apart>[0], r.islandGap, LENT_ROUNDS);
   for (const { target, list, plan } of bites) {
-    const island = target.island, scale = r.circuit ? 1 : plan.home.scale;
+    const island = target.island;
     const dx = target.x - plan.center.x, dz = target.z - plan.center.z;
-    for (const n of island.m) g5PlaceColumn(posS, r, n, dx + plan.home.x + n.lx * scale, dz + plan.home.z + n.lz * scale);
+    for (const n of island.m) g5PlaceColumn(posS, r, n, dx + plan.home.x + n.lx, dz + plan.home.z + n.lz);
     const step = Math.min(18, (plan.R * 1.2) / Math.max(1, list.length));
     list.forEach((n, i) => {
       const off = (i - (list.length - 1) / 2) * step;
       g5PlaceColumn(posS, r, n, dx + plan.lent.x + plan.t.x * off, dz + plan.lent.z + plan.t.z * off);
     });
   }
-  for (let pass = 0; pass < (r.circuit ? LENT_PASSES : 1); pass++) {
+  for (let pass = 0; pass < LENT_PASSES; pass++) {
     for (const { target } of bites) {
-      const others = displayIslands.filter((d) => d !== target && !d.ghost && !(r.circuit && biting.has(d)));
+      const others = displayIslands.filter((d) => d !== target && !d.ghost && !biting.has(d));
       for (const d of makeRoomForBite(target, others, r.islandGap)) {
         for (const n of d.island.m) g5PlaceColumn(posS, r, n, d.x + n.lx, d.z + n.lz);
       }
