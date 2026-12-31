@@ -323,8 +323,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 
 	t.Run("blocking and timed question limits", func(t *testing.T) {
 		path := fmt.Sprintf("/api/v3/threads/%d/messages", threadID)
-		client.MustJSON(http.MethodPost, path, s2Headers, map[string]any{"content": "Noted."}, http.StatusCreated)
-		client.MustJSON(http.MethodGet, path+"?after=0", s1Headers, nil, http.StatusOK)
 		ask := func(timing map[string]any) (int, map[string]any) {
 			timing["question"], timing["confirm"], timing["additional"] = true, true, true
 			timing["options"] = []string{"Yes", "No"}
