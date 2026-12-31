@@ -88,6 +88,7 @@ func reportShimIncident(m contract.Machine, inc incidents.Incident) {
 		Severity:    inc.Severity,
 		Tool:        inc.Tool,
 		Message:     inc.Message,
+		SessionID:   inc.SessionID,
 		SessionCode: inc.SessionCode,
 		Agent:       inc.Agent,
 	}

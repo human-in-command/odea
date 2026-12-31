@@ -48,7 +48,7 @@ func TestListOwnerLaunchChainsStaysWithinOwner(t *testing.T) {
 		`, agentID, code, now.Add(-time.Hour))
 	}
 	first := newSession(agent, "um001")
-	woken := newSession(agent, "um002")
+	woken := newSession(agent, "um001")
 	foreign := newSession(otherAgent, "um003")
 
 	handoff := func(ownerID, agentID, from, to int64, trigger string) {
@@ -59,8 +59,8 @@ func TestListOwnerLaunchChainsStaysWithinOwner(t *testing.T) {
 	}
 	handoff(owner, agent, first, woken, "hibernate")
 	handoff(other, otherAgent, woken, foreign, "manual")
-	exec(`INSERT INTO connector_incidents (kind, severity, message, session_code, owner_user_id) VALUES ('session_stuck', 'critical', 'stuck', 'um001', $1)`, other)
-	exec(`INSERT INTO connector_incidents (kind, severity, message, session_code, owner_user_id) VALUES ('session_stuck', 'critical', 'stuck', 'um002', $1)`, owner)
+	exec(`INSERT INTO connector_incidents (kind, severity, message, session_code, session_id, owner_user_id) VALUES ('session_stuck', 'critical', 'stuck', 'um001', $2, $1)`, other, first)
+	exec(`INSERT INTO connector_incidents (kind, severity, message, session_code, session_id, owner_user_id) VALUES ('session_stuck', 'critical', 'stuck', 'um001', $2, $1)`, owner, woken)
 
 	got, err := postgres.NewSessionRepo(pool).ListOwnerLaunchChains(ctx, owner, []int64{first, foreign})
 	if err != nil {

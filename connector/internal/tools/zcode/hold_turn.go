@@ -30,7 +30,8 @@ type emptyTurnErrorPayload struct {
 }
 
 type emptyTurnDetails struct {
-	Event string `json:"event"`
+	Event      string `json:"event"`
+	SessionKey string `json:"session_key"`
 }
 
 func (mt *heldEngine) follow() {
@@ -54,12 +55,11 @@ func (mt *heldEngine) follow() {
 			// would drop the messages silently, so it is a (retryable) failure.
 			msg := "empty turn: the engine ended the turn with no assistant output and zero model usage"
 			incidents.Report(incidents.Incident{
-				Kind:        incidents.KindEmptyTurn,
-				Severity:    incidents.SeverityWarning,
-				SessionCode: ev.SessionID,
-				Tool:        "zcode",
-				Message:     msg,
-				Details:     incidents.MarshalDetails(emptyTurnDetails{Event: ev.Type}),
+				Kind:     incidents.KindEmptyTurn,
+				Severity: incidents.SeverityWarning,
+				Tool:     "zcode",
+				Message:  msg,
+				Details:  incidents.MarshalDetails(emptyTurnDetails{Event: ev.Type, SessionKey: ev.SessionID}),
 			})
 			var p emptyTurnErrorPayload
 			p.Error.Message = msg

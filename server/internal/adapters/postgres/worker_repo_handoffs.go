@@ -260,7 +260,7 @@ func suspendAutoHandoffsAfterAbandon(ctx context.Context, q Querier, sessionID i
 	if !domain.AutoHandoffBreakerTripped(s.abandoned) {
 		return nil
 	}
-	alreadySuspended, err := autoBreakerRecorded(ctx, q, sessionID, s.code)
+	alreadySuspended, err := autoBreakerRecorded(ctx, q, sessionID)
 	if err != nil {
 		return err
 	}
@@ -326,14 +326,14 @@ func loadAutoBreakerSession(ctx context.Context, q Querier, sessionID int64) (au
 }
 
 // autoBreakerRecorded reports whether the once-only incident is already there.
-func autoBreakerRecorded(ctx context.Context, q Querier, sessionID int64, code string) (bool, error) {
+func autoBreakerRecorded(ctx context.Context, q Querier, sessionID int64) (bool, error) {
 	var alreadySuspended bool
 	if err := q.QueryRow(ctx, `
 		SELECT EXISTS (
 		    SELECT 1 FROM connector_incidents
-		    WHERE kind = $1 AND session_code = $2
+		    WHERE kind = $1 AND session_id = $2
 		)
-	`, domain.IncidentKindAutoHandoffSuspended, code).Scan(&alreadySuspended); err != nil {
+	`, domain.IncidentKindAutoHandoffSuspended, sessionID).Scan(&alreadySuspended); err != nil {
 		return false, fmt.Errorf("check auto handoff breaker incident for session %d: %w", sessionID, err)
 	}
 	return alreadySuspended, nil
@@ -369,8 +369,8 @@ func recordAutoBreakerIncident(ctx context.Context, q Querier, sessionID int64, 
 	if _, err := q.Exec(ctx, `
 		INSERT INTO connector_incidents (
 			kind, severity, machine, owner_user_id, agent, session_code, tool,
-			message, details, occurred_at, created_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
+			message, details, occurred_at, created_at, session_id
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)
 	`,
 		inc.Kind,
 		inc.Severity,
@@ -383,6 +383,7 @@ func recordAutoBreakerIncident(ctx context.Context, q Querier, sessionID int64, 
 		string(inc.Details),
 		inc.OccurredAt,
 		inc.CreatedAt,
+		inc.SessionID,
 	); err != nil {
 		return fmt.Errorf("record auto handoff breaker incident for session %d: %w", sessionID, err)
 	}

@@ -244,6 +244,11 @@ func TestAutoHandoffBreakerCreatesVisibleIncidentPostgres(t *testing.T) {
 		t.Fatalf("read session code: %v", err)
 	}
 
+	if _, err := pool.Exec(ctx, `INSERT INTO connector_incidents (kind, message, session_code, session_id) VALUES ($1, 'namesake', $2, $3)`,
+		domain.IncidentKindAutoHandoffSuspended, sessCode, sessBID+100000); err != nil {
+		t.Fatalf("seed the suspension of a namesake: %v", err)
+	}
+
 	due := now.Add(5 * time.Minute)
 	for i := 1; i <= domain.AutoHandoffMaxAbandons; i++ {
 		ha, err := orchRepo.CreateHandoff(ctx, domain.Handoff{

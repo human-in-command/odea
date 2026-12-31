@@ -13,11 +13,12 @@ type IncidentRepository interface {
 	InsertIncidents(ctx context.Context, incidents []domain.ConnectorIncident) ([]domain.ConnectorIncident, error)
 	ListIncidents(ctx context.Context, filter domain.IncidentFilter) ([]domain.ConnectorIncident, error)
 	CountRecentSessionIncidents(ctx context.Context, since time.Time, kinds []string) ([]domain.SessionIncidentCount, error)
-	HasRecentStuckAlert(ctx context.Context, sessionCode, reason string, since time.Time) (bool, error)
+	HasRecentStuckAlert(ctx context.Context, sessionID int64, reason string, since time.Time) (bool, error)
+	FindReportedSession(ctx context.Context, machineID, number int64, reference string) (*domain.IncidentSession, error)
 }
 
 // SessionScopedIncidentRepository is an optional extension of IncidentRepository
-// that atomically enforces at-most-one incident per (session_code, kind).
+// that atomically enforces at-most-one incident per (session_id, kind).
 type SessionScopedIncidentRepository interface {
 	InsertIncidentIfAbsentForSession(ctx context.Context, inc domain.ConnectorIncident) (*domain.ConnectorIncident, bool, error)
 }

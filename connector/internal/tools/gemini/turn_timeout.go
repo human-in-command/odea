@@ -50,6 +50,7 @@ type acpTurnSnapshot struct {
 	inTurn       bool
 	conv         string
 	code         string
+	sessionID    int64
 	promptID     int64
 	stepBefore   int
 	turnSince    string
@@ -65,6 +66,7 @@ func (a *Agent) acpTurnSnapshotOf(c *conversation) acpTurnSnapshot {
 		inTurn:     c.inACPTurn && !c.Terminated && !c.awaitsFirst,
 		conv:       c.Conversation,
 		code:       c.Code,
+		sessionID:  c.SID,
 		promptID:   c.promptIDACP,
 		stepBefore: c.acpStepBefore,
 		turnSince:  c.TurnSince,
@@ -151,6 +153,7 @@ func (a *Agent) expireStalledACPTurnWith(c *conversation, ts transcriptState) bo
 	incidents.Report(incidents.Incident{
 		Kind:        incidents.KindSessionStuck,
 		Severity:    incidents.SeverityError,
+		SessionID:   s.sessionID,
 		SessionCode: s.code,
 		Tool:        "gemini",
 		Message:     "gemini ACP turn stalled with no progress for " + strconv.Itoa(mins) + "m",

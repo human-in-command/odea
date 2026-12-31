@@ -60,6 +60,7 @@ type ConnectorIncident struct {
 	Machine     string          `json:"machine"`
 	OwnerUserID *int64          `json:"-"`
 	Agent       string          `json:"agent"`
+	SessionID   *int64          `json:"session_id,omitempty"`
 	SessionCode string          `json:"session_code"`
 	Tool        string          `json:"tool"`
 	Message     string          `json:"message"`
@@ -79,6 +80,7 @@ type IncidentFilter struct {
 
 // SessionIncidentCount aggregates recent failure incidents for a single session.
 type SessionIncidentCount struct {
+	SessionID      int64
 	SessionCode    string
 	Agent          string
 	Machine        string
