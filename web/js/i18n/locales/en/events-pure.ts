@@ -132,6 +132,7 @@ export const TEXTS: Record<string, string> = {
   'ev.wakeup': 'Wake-up #{n}: {texte}',
   'ev.wakeup_scheduled': 'Wake-up #{n} scheduled for {quand}',
   'ev.closed_question': '{qui} closed the question',
+  'ev.question_expired': 'The question expired with no answer: its author decides the fallback',
   'ev.question_reminder': 'A reminder is set on the question for {quand}',
   'ev.holds_mandate': '{qui} speaks for the human in this thread',
   'ev.left_thread_session_ended': '{qui} left the thread: session {raison}',

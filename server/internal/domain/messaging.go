@@ -320,6 +320,9 @@ type Message struct {
 	Options              []byte
 	Recommended          *int
 	AnswerMode           apiv3.QuestionAnswerMode
+	Urgency              apiv3.QuestionUrgency
+	ExpiresAt            *time.Time
+	ExpiredAt            *time.Time
 	Confidences          []int
 	Stakes               apiv3.CardStakes
 	ProjectFromSession   bool

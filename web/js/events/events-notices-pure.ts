@@ -87,6 +87,7 @@ export const NOTICE_RENDERERS = {
       { dateStyle: 'short', timeStyle: 'short' }).replace(/\u202f|\u00a0/g, ' ');
     return { famille: 'question', ton: null, qui: null, texte: tp('ev.question_reminder', { quand: when }) };
   },
+  question_expired: () => sysLine('question', null, null, tp('ev.question_expired', {})),
   question_closed: (d: EventDataOf<'question_closed'>) => {
     const who = readableName(actorName(d));
     return sysLine('question', null, who, tp('ev.closed_question', { qui: who }));

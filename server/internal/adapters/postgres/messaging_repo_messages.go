@@ -40,6 +40,10 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 
 	silent := domain.IsSilentSystemMessage(m.Kind, m.Event, m.EventData)
 	answerMode := string(m.AnswerMode.Effective())
+	urgency := string(m.Urgency)
+	if urgency == "" {
+		urgency = string(apiv3.QuestionUrgencyNormal)
+	}
 	sealed, err := r.crypto.sealMessageFields(messageContentInput{
 		threadID:    m.ThreadID,
 		ownerUserID: m.OwnerUserID,
@@ -64,7 +68,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			for_agent, for_session, viewing_doc,
 			event, event_data, display, options, recommended, created_at,
 			confidences, stakes, project_id, reply_to_attachment_id, silent, answer_mode,
-			content_key_id, search_marks
+			content_key_id, search_marks, urgency, expires_at
 		)
 		VALUES (
 			$1, $2, $3, $4,
@@ -75,7 +79,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 			$22, $23,
 			CASE WHEN $24::boolean THEN (SELECT s.repository_id FROM sessions s WHERE s.id = $6) END,
 			$25, $26, $27,
-			$28, $29
+			$28, $29, $30, $31
 		)
 		RETURNING id
 	`, m.ThreadID, m.OwnerUserID, m.TeamID, m.Kind,
@@ -85,7 +89,7 @@ func (r *MessagingRepo) CreateMessage(ctx context.Context, m domain.Message) (do
 		eventParam, sealed.eventData, displayParam, sealed.options, m.Recommended, m.CreatedAt,
 		confidencesParam, stakesParam, m.ProjectFromSession,
 		m.ReplyToFile, silent, answerMode,
-		sealed.contentKeyID, sealed.searchMarks,
+		sealed.contentKeyID, sealed.searchMarks, urgency, m.ExpiresAt,
 	).Scan(&id)
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("insert message in thread %d: %w", m.ThreadID, err)

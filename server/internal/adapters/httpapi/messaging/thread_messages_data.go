@@ -200,6 +200,9 @@ func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, thr
 			confidences:      decodeConfidences(r.ConfidencesRaw),
 			stakes:           apiv3.CardStakes(r.Stakes),
 			answerMode:       r.AnswerMode,
+			urgency:          r.Urgency,
+			expiresAt:        r.ExpiresAt,
+			expiredAt:        r.ExpiredAt,
 			automatic:        r.IsAutomaticAnswer,
 		}
 		decodeMessageExtraJSON(&ex, r.EvRaw, r.SecRaw, r.OptRaw, r.EvtRaw)

@@ -8193,6 +8193,10 @@ paths:
                       type: boolean
                     confirm:
                       type: boolean
+                    urgency:
+                      type: string
+                    expires_in:
+                      type: string
                   type: object
                   nullable: true
       responses:
@@ -17120,6 +17124,10 @@ paths:
                       type: boolean
                     confirm:
                       type: boolean
+                    urgency:
+                      type: string
+                    expires_in:
+                      type: string
                   type: object
                   nullable: true
               type: object
@@ -31237,6 +31245,10 @@ components:
             - each
         answer_state:
           $ref: '#/components/schemas/Apiv3QuestionAnswerState'
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         options: {}
         recipients:
           type:
@@ -31252,6 +31264,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3RequestStatus'
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3MessageRequest:
       type: object
       required:
@@ -31267,6 +31285,10 @@ components:
           enum:
             - any
             - each
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         open:
           type: integer
         options: {}
@@ -31286,6 +31308,12 @@ components:
             $ref: '#/components/schemas/Apiv3RequestStatus'
         text:
           type: string
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3ModelCatalogResponse:
       type: object
       required:
@@ -33815,6 +33843,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         id:
           type: integer
         options:
@@ -33853,6 +33885,12 @@ components:
           $ref: '#/components/schemas/Apiv3RequestThread'
         thread_id:
           type: integer
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3RequestDetailStatus:
       type: object
       required:
@@ -33878,6 +33916,7 @@ components:
         closed_cause:
           type: string
           enum:
+            - expired
             - left_thread
             - session_ended
         done_at:
@@ -33977,6 +34016,7 @@ components:
         closed_cause:
           type: string
           enum:
+            - expired
             - left_thread
             - session_ended
         done_at:
@@ -43313,6 +43353,11 @@ components:
           type: array
           items:
             type: integer
+    DomainQuestionExpiredEvent:
+      type: object
+      properties:
+        request_id:
+          type: integer
     DomainQuestionReminderEvent:
       type: object
       properties:
@@ -43994,6 +44039,7 @@ components:
         - $ref: '#/components/schemas/DomainMandateEvent'
         - $ref: '#/components/schemas/DomainOpenedEvent'
         - $ref: '#/components/schemas/DomainQuestionClosedEvent'
+        - $ref: '#/components/schemas/DomainQuestionExpiredEvent'
         - $ref: '#/components/schemas/DomainQuestionReminderEvent'
         - $ref: '#/components/schemas/DomainRemovedEvent'
         - $ref: '#/components/schemas/DomainRenamedEvent'
@@ -44698,6 +44744,7 @@ components:
             - mandate
             - opened
             - question_closed
+            - question_expired
             - question_reminder
             - removed
             - renamed
@@ -44912,6 +44959,7 @@ components:
             - mandate
             - opened
             - question_closed
+            - question_expired
             - question_reminder
             - removed
             - renamed
@@ -51587,6 +51635,7 @@ components:
           type: string
           enum:
             - author
+            - expired
             - reader
     UiForYouHistoryPayloadJSON:
       description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor. Entries holds settled non-question decisions on the initial page, newest first by decision timestamp.

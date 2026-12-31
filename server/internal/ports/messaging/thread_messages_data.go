@@ -54,6 +54,9 @@ type MessageExtraRaw struct {
 	ConfidencesRaw    []byte
 	Stakes            string
 	AnswerMode        domain.QuestionAnswerMode
+	Urgency           domain.QuestionUrgency
+	ExpiresAt         *time.Time
+	ExpiredAt         *time.Time
 	IsAutomaticAnswer bool
 }
 

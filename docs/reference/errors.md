@@ -191,6 +191,9 @@ Source: `shared/apiv3/refusals.go`.
 | `mandate_without_participation` | `CodeMandateWithoutParticip` |
 | `fixed_mandate_without_holder` | `CodeFixedMandateNoHolder` |
 | `question_already_open` | `CodeQuestionAlreadyOpen` |
+| `timed_question_already_open` | `CodeTimedQuestionOpen` |
+| `blocking_question_already_open` | `CodeBlockingQuestionOpen` |
+| `timed_budget_exceeded` | `CodeTimedBudgetExceeded` |
 | `goal_review_required` | `CodeGoalReviewRequired` |
 | `empty_answer` | `CodeEmptyAnswer` |
 | `already_decided` | `CodeAlreadyDecided` |

@@ -40,6 +40,7 @@ type Stores struct {
 	MessageWrites         messagingports.MessageWriteRepository
 	Requests              messagingports.RequestRepository
 	OpenRequests          messagingports.ThreadOpenRequestsRepository
+	QuestionTiming        messagingports.QuestionTimingRepository
 	Announcements         messagingports.AnnouncementRepository
 	Reactions             messagingports.ReactionRepository
 	Wakeups               messagingports.WakeupRepository
@@ -239,6 +240,8 @@ type PostMessageInput struct {
 	Question          bool
 	Announcement      bool
 	AnswerMode        string
+	Urgency           string
+	ExpiresIn         string
 	Options           []string
 	Recommended       *int
 	Confidence        *string

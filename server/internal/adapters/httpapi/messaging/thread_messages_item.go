@@ -158,6 +158,7 @@ func (d *messagesPageData) requestPart(actor domain.Actor, m domain.Message, ex 
 	} else if m.AnswerMode != "" {
 		req.AnswerMode = m.AnswerMode
 	}
+	req.Urgency, req.ExpiresAt, req.ExpiredAt = httpx.QuestionTimingJSON(ex.urgency, ex.expiresAt, ex.expiredAt)
 	if state := d.answerStates[m.ID]; state != nil {
 		req.AnswerState = state
 	}

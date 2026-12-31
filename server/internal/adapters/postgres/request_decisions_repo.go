@@ -22,11 +22,12 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		q            messagingports.RequestDetailRow
 		threadKeyID  *string
 		answerMode   string
+		urgency      string
 		contentKeyID *string
 	)
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
 		SELECT m.thread_id, t.subject, t.content_key_id, m.content, m.summary, m.options, m.recommended,
-		       m.answer_mode,
+		       m.answer_mode, m.urgency, m.expires_at, m.expired_at,
 		       m.answer_options, m.answer_text, m.answered_at, aa.name, am.name,
 		       m.withdrawn_reason, m.withdrawn_at, m.created_at,
 		       au.name, aum.name,
@@ -54,7 +55,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		WHERE m.id = $1 AND m.kind = 'request' AND m.deleted_at IS NULL
 	`, messageID).Scan(
 		&q.ThreadID, &q.ThreadSubject, &threadKeyID, &q.Content, &q.Summary, &q.OptionsRaw, &q.Recommended,
-		&answerMode,
+		&answerMode, &urgency, &q.ExpiresAt, &q.ExpiredAt,
 		&q.AnswerOptsRaw, &q.AnswerText, &q.AnsweredAt, &q.AnsweredByName, &q.AnsweredByMach,
 		&q.WithdrawnReason, &q.WithdrawnAt, &q.CreatedAt,
 		&q.AuthorName, &q.AuthorMach,
@@ -71,6 +72,7 @@ func (r *MessagingRepo) GetRequestDetailRow(ctx context.Context, messageID int64
 		return q, fmt.Errorf("load request %d: %w", messageID, err)
 	}
 	q.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
+	q.Urgency = apiv3.QuestionUrgency(urgency)
 	if q.ThreadSubject, err = r.crypto.readThreadText(q.ThreadID, "subject", threadKeyID, q.ThreadSubject); err != nil {
 		return q, fmt.Errorf("open thread %d subject: %w", q.ThreadID, err)
 	}
