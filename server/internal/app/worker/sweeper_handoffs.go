@@ -191,7 +191,7 @@ func (s *Service) abandonActiveHandoff(ctx context.Context, h workerports.Active
 		}
 		abandoned = true
 		if !h.SessionEnded {
-			line := fmt.Sprintf("Handoff #%d abandoned: %s", h.ID, reason)
+			line := domain.HandoffLineAbandoned(h.ID, reason)
 			_, err = s.stores.ThreadOutputs.InsertBreadcrumb(txCtx, h.AgentID, &h.SessionID, nil, domain.BreadcrumbKindSignal, line, nil, now)
 		}
 		return err

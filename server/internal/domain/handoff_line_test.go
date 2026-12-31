@@ -96,6 +96,14 @@ func TestSharedHandoffLineKeepsOnlyTheSessions(t *testing.T) {
 	}
 }
 
+func TestHandoffLineAbandonedKeepsHandoffNumber(t *testing.T) {
+	got := HandoffLineAbandoned(5, "credit exhausted")
+	want := "Handoff #5 abandoned: credit exhausted. You stay in place: continue your work."
+	if got != want {
+		t.Errorf("HandoffLineAbandoned = %q, want %q", got, want)
+	}
+}
+
 func TestSharedHandoffLineLifecycleStages(t *testing.T) {
 	c1, s1, _ := sharedLine(t, InvitedEvent{Cause: InviteCauseHandoff, Handoff: &HandoffDetail{
 		Stage: HandoffLineStageNoteDeposited, Hibernated: true, HandoffID: 9,

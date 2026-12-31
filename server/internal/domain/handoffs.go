@@ -325,8 +325,8 @@ func HandoffLineRelayed(successor string) string {
 
 // HandoffLineAbandoned builds the breadcrumb notifying a predecessor that its
 // handoff was abandoned and it remains in place.
-func HandoffLineAbandoned(reason string) string {
-	start := "Handoff abandoned: "
+func HandoffLineAbandoned(handoffID int64, reason string) string {
+	start := fmt.Sprintf("Handoff #%d abandoned: ", handoffID)
 	end := ". You stay in place: continue your work."
 	budget := HandoffBreadcrumbMax - utf8.RuneCountInString(start) - utf8.RuneCountInString(end)
 	if budget < 1 {

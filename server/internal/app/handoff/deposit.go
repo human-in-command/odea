@@ -80,7 +80,7 @@ func (s *Service) checkHandoffAttachmentGuard(txCtx context.Context, handoff dom
 	}
 	if abandoned && oldSess.EndedAt == nil {
 		oid := oldSess.ID
-		if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, oldSess.AgentID, &oid, domain.BreadcrumbKindSignal, domain.HandoffLineAbandoned(reason), now); bErr != nil {
+		if _, bErr := s.stores.HandoffRelay.InsertSessionBreadcrumb(txCtx, oldSess.AgentID, &oid, domain.BreadcrumbKindSignal, domain.HandoffLineAbandoned(handoff.ID, reason), now); bErr != nil {
 			return false, bErr
 		}
 	}
