@@ -1,5 +1,5 @@
 
-import { bundle3d, clearReturnVeil, revealReturnVeil, webglOk, whenBundle3d } from './network-bundle.ts';
+import { bundle3d, clearReturnVeil, revealReturnVeil, sceneHidden, webglOk, whenBundle3d } from './network-bundle.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
 import { leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
 import { withRedrawCause } from './network-redraw-telemetry.ts';
@@ -11,6 +11,7 @@ import { getSceneCtx, graph } from './network-graph.ts';
 import { highlight } from './network-pointer.ts';
 import { sessKey } from './network-facts.ts';
 import { initGraph } from './network-init.ts';
+import { createSceneSplit } from './network-scene-split-pure.ts';
 import { applyRendered } from './network-render-switch.ts';
 import { ensureToolbar } from './network-toolbar.ts';
 import { showPartition } from './network-partition.ts';
@@ -86,7 +87,32 @@ function renderAgain() {
 
 export { noteOverviewMode } from './network-update-read.ts';
 
+type Scene = NonNullable<RebuildGraph['G']>;
+
+const sceneSplit = createSceneSplit<Scene, NetworkOverview>(() => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return s?.yield ? s.yield() : null;
+});
+
+function layOutNextTask(rawOv: NetworkOverview): boolean {
+  const scene = g.G!, host = graph.host;
+  if (!sceneSplit.split(scene, rawOv, drawPrepared)) return false;
+  if (host) host.style.visibility = 'hidden';
+  g.stepFrom = null;
+  graph.boucle?.arreter();
+  scene.pauseAnimation();
+  return true;
+}
+
+function drawPrepared(scene: Scene, rawOv: NetworkOverview) {
+  if (graph.host) graph.host.style.visibility = '';
+  if (g.G !== scene || current !== 'reseau' || sceneHidden()) return;
+  if (!document.hidden) { scene.resumeAnimation(); graph.boucle?.reveiller(); }
+  updateGraph(rawOv);
+}
+
 export function updateGraph(rawOv: NetworkOverview) {
+  if (sceneSplit.holds(g.G, rawOv)) return;
   ensureToolbar((name: string) => applyRendered(name, replayDeferred));
   if (rendered().partition) { leaveNetworkOpen(); clearReturnVeil('blocked'); showPartition(rawOv.window); return; }
   // Delay scene init cleanly while lazy 3D bundle loads; panels remain usable.
@@ -103,8 +129,10 @@ export function updateGraph(rawOv: NetworkOverview) {
     return;
   }
   markNetworkOpenStep('library_ready');
-  if (!g.G) { initGraph(replayDeferred); if (!g.G) { clearReturnVeil('blocked'); return; } }
+  const fresh = !g.G;
+  if (fresh) { initGraph(replayDeferred); if (!g.G) { clearReturnVeil('blocked'); return; } }
   markNetworkOpenStep('scene_created');
+  if (fresh && layOutNextTask(rawOv)) return;
 
   const C = noteContext(rawOv);
   const { contextChanged, applyReset } = C;

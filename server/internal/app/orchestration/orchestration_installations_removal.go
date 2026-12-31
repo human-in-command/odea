@@ -49,6 +49,9 @@ func (s *Service) DeclareInstallations(ctx context.Context, actor domain.Actor, 
 	if configChanged {
 		s.NotifyMachineConfigChanged(ctx, actor.MachineID)
 	}
+	if err := s.probePendingCredentials(ctx, actor, now); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -74,6 +77,9 @@ func (s *Service) upsertConnectorInstallationsInTx(txCtx context.Context, actor 
 		}
 		saved, err := s.upsertSingleInstallationInTx(txCtx, actor, item, tool, accID, instAccounts, now)
 		if err != nil {
+			return nil, false, err
+		}
+		if err := s.storeManagedAccountModelsInTx(txCtx, saved.ID, item.ManagedAccounts, now); err != nil {
 			return nil, false, err
 		}
 		if err := s.reconcileInstallationProviders(txCtx, actor.UserID, item, tool, now); err != nil {

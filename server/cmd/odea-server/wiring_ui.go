@@ -13,6 +13,7 @@ func newUIService(clk ports.Clock, repos repositories) *uiapp.Service {
 		ToolAccountActions:       repos.ui,
 		ToolAccountPrefs:         repos.ui,
 		ToolAccountCacheTTL:      repos.ui,
+		ToolAccountCredentials:   repos.ui,
 		MachineActions:           repos.ui,
 		MachineInventory:         repos.ui,
 		DecisionDelegations:      repos.ui,

@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
-	"strings"
 	"sync"
 	"time"
 
@@ -78,31 +77,8 @@ func (o *OpenRouter) keyFile() string {
 }
 
 // OpenCodeKeyFile (pure): the file OpenCode's configuration names for the
-// OpenRouter key (`"apiKey": "{file:<path>}"`), "" if it names none. Comments
-// (`//` lines of the JSONC form) are ignored.
-func OpenCodeKeyFile(config string) string {
-	var lines []string
-	for _, l := range strings.Split(config, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(l), "//") {
-			lines = append(lines, l)
-		}
-	}
-	var doc struct {
-		Provider map[string]struct {
-			Options struct {
-				APIKey string `json:"apiKey"`
-			} `json:"options"`
-		} `json:"provider"`
-	}
-	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &doc) != nil {
-		return ""
-	}
-	m := reFileRef.FindStringSubmatch(strings.TrimSpace(doc.Provider["openrouter"].Options.APIKey))
-	if m == nil {
-		return ""
-	}
-	return strings.TrimSpace(m[1])
-}
+// OpenRouter key, "" if it names none.
+func OpenCodeKeyFile(config string) string { return openCodeConfigKeyFile(config, "openrouter") }
 
 // credential: the key read from its file.
 func (o *OpenRouter) credential() CredentialResult {
@@ -210,22 +186,30 @@ type openRouterKeyState struct {
 	} `json:"free_model_daily_requests"`
 }
 
+func readOpenRouterKeyState(body []byte) (openRouterKeyState, bool) {
+	var answer struct {
+		Data openRouterKeyState `json:"data"`
+	}
+	if json.Unmarshal(body, &answer) != nil {
+		return openRouterKeyState{}, false
+	}
+	return answer.Data, true
+}
+
 // OpenRouterQuotas (pure): the `day` window of the free allowance and the credit
 // window of the key's spending limit, each when the answer carries it.
 func OpenRouterQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
-	var r struct {
-		Data openRouterKeyState `json:"data"`
-	}
 	unreadable := errors.New("OpenRouter /api/v1/key: unreadable free tier allowance or spending limit")
-	if json.Unmarshal(body, &r) != nil {
+	state, ok := readOpenRouterKeyState(body)
+	if !ok {
 		return nil, unreadable
 	}
 	var windows []contract.Window
-	if free := r.Data.Free; free != nil && free.Limit > 0 {
+	if free := state.Free; free != nil && free.Limit > 0 {
 		windows = append(windows, contract.Window{Window: "day", Utilization: usedPercent(free.Used, free.Limit),
 			ResetAt: openRouterReset("daily", now), Used: &free.Used, Limit: &free.Limit})
 	}
-	if credit, ok := openRouterCredit(r.Data, now); ok {
+	if credit, ok := openRouterCredit(state, now); ok {
 		windows = append(windows, credit)
 	}
 	if len(windows) == 0 {

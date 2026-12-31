@@ -89,6 +89,7 @@ func projectProvider(prov ProviderSpec) apiv3.CatalogProvider {
 		ScopeOrder:   slices.Clone(prov.ScopeOrder),
 		DefaultScope: prov.DefaultScope,
 		PromptCache:  projectProviderCache(prov.PromptCache),
+		AccessModes:  slices.Clone(prov.AccessModes),
 	}
 	if prov.OfferPolicy != nil {
 		out.OfferPolicy = &apiv3.CatalogOfferPolicy{

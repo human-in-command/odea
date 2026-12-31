@@ -78,9 +78,15 @@ func (r *UIRepo) AttachToolAccountAlias(ctx context.Context, params uiports.Atta
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
 		var sourceCaps, targetCaps []byte
-		if err := q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
-			params.SourceAccountID, params.OwnerUserID).Scan(&sourceCaps); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		var source domain.ToolAccount
+		if err := q.QueryRow(txCtx, `
+			SELECT capabilities, COALESCE(credential_custody, ''), COALESCE(credential_state, '')
+			FROM tool_accounts WHERE id = $1 AND owner_user_id = $2 FOR UPDATE
+		`, params.SourceAccountID, params.OwnerUserID).Scan(&sourceCaps, &source.CredentialCustody, &source.CredentialState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("load source tool account %d capabilities: %w", params.SourceAccountID, err)
+		}
+		if ref := domain.CheckManagedAccountMerge(source); ref != nil {
+			return ref
 		}
 		if err := q.QueryRow(txCtx, `SELECT capabilities FROM tool_accounts WHERE id = $1 AND owner_user_id = $2`,
 			params.TargetAccountID, params.OwnerUserID).Scan(&targetCaps); err != nil && !errors.Is(err, pgx.ErrNoRows) {

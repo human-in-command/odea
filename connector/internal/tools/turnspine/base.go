@@ -30,6 +30,10 @@ type BaseConv interface {
 	SpineRepository() string
 	SpineRole() string
 	SpineSID() int64
+	SpineToolAccountID() int64
+	SpineAccess() contract.AccountAccess
+	SpineCredentialFingerprint() string
+	SetSpineCredentialFingerprint(string)
 	SetSpineSID(int64)
 	SpineCode() string
 	SetSpineCode(string)

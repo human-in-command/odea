@@ -63,8 +63,6 @@ type RepoApprovals interface {
 	FindActiveMachineForApproval(ctx context.Context, ownerUserID int64, machineName string, fallbackMachineID int64) (MachineOwnerTarget, error)
 	GetRepositoryInventoryChoiceState(ctx context.Context, machineID int64, canonicalKey string) (string, error)
 	ListIgnoredRepoKeysForMachine(ctx context.Context, machineID int64) ([]string, error)
-	FindInstallationForRepoApproval(ctx context.Context, machineID int64, tool string) (MachineInstallationCapsRow, error)
-	UpdateInstallationCapabilities(ctx context.Context, installationID int64, rawCaps []byte) error
 }
 
 // RepoInventory lists the inventory needed to report unapproved repositories.

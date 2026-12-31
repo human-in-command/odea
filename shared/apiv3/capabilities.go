@@ -304,14 +304,6 @@ type StoredRepository struct {
 	RequestedAt string `json:"requested_at"`
 }
 
-// StoredRepositoryRefusal is the entry the server adds for a repository a
-// machine refused to work in until it is approved.
-type StoredRepositoryRefusal struct {
-	Name        string `json:"name"`
-	Path        string `json:"path"`
-	RequestedAt string `json:"requested_at"`
-}
-
 // DecodeStoredRepository reads a repository entry: an object, or a bare text
 // whose meaning (name or path) is the reader's. An entry stored before the
 // English keys carries `needs_approval` instead of `to_approve`, read only when

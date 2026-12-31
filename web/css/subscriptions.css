@@ -464,3 +464,21 @@
   #view-abonnements .wh-input { min-height: 40px; font-size: 14px; }
   #view-abonnements .ra-inter { min-height: 44px; }
 }
+#view-abonnements .sp-badge.is-ready {
+  border-color: rgba(var(--live-rgb), .45);
+  color: var(--live);
+}
+#view-abonnements .sp-card-access { flex-wrap: wrap; }
+#view-abonnements .sp-access-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#view-abonnements .sp-access-row { display: flex; flex-direction: column; gap: 3px; }
+#view-abonnements .sp-access-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#view-abonnements .sp-access-cause { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+#view-abonnements .sp-key-add > summary { cursor: pointer; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+#view-abonnements .sp-key-choice { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }

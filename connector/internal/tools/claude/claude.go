@@ -54,9 +54,6 @@ const (
 	MessagingVersion = "2.1.224"
 	Envelope         = "cross-session-message"
 
-	// Credentials, ConfigJSON: the paths read by the Anthropic provider
-	// (`internal/providers`) — moved from `fournisseurs.go`: they live with the
-	// tool, not with the provider.
 	Credentials = "~/.claude/.credentials.json"
 	ConfigJSON  = "~/.claude.json"
 )

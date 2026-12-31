@@ -370,6 +370,12 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `account_ended` | `CodeAccountEnded` |
 
+## Storing an API key on a server without a lasting ODEA_SECRET_KEY (#3296)
+
+| Wire code | Go constant |
+|---|---|
+| `lasting_secret_key_required` | `CodeLastingSecretKeyRequired` |
+
 ## Decision delegations (#3148)
 
 | Wire code | Go constant |

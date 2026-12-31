@@ -72,7 +72,7 @@ func TestAnthropicSubscriptionKeepsItsSectionLabel(t *testing.T) {
 	dir := t.TempDir()
 	credentials := writePrivateKeyFile(t, dir, "credentials.json", "{}", 0o600)
 	keyPath := writePrivateKeyFile(t, dir, "work.key", testAnthropicKey, 0o600)
-	provider := &Anthropic{home: dir, conf: &config.AccountConfig{
+	provider := &Anthropic{home: dir, login: fakeLoginReader{}, conf: &config.AccountConfig{
 		Credentials: credentials, KeyFile: keyPath, Label: "Claude Max", Tools: []string{"claude-code"},
 	}}
 	accounts, err := provider.MachineAccounts()
@@ -116,7 +116,7 @@ func TestAnthropicKeysOnlySectionLeavesTheOAuthSubscriptionAlone(t *testing.T) {
 	testhome.Set(t, dir)
 	writePrivateKeyFile(t, dir, ".claude/.credentials.json", "{}", 0o600)
 	keyPath := writePrivateKeyFile(t, dir, "work.key", testAnthropicKey, 0o600)
-	provider := &Anthropic{home: dir, conf: &config.AccountConfig{
+	provider := &Anthropic{home: dir, login: fakeLoginReader{}, conf: &config.AccountConfig{
 		KeyFile: keyPath, Label: "Work key", Tools: []string{"pi", "opencode"},
 	}}
 	accounts, err := provider.MachineAccounts()

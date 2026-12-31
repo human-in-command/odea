@@ -23,7 +23,7 @@ func TestModelAllowed(t *testing.T) {
 		"mistral/codestral-2508",
 	}
 	for _, m := range ok {
-		if err := ModelAllowed(m); err != nil {
+		if err := ModelAllowedFor(m, true); err != nil {
 			t.Errorf("ModelAllowed(%q) = %v, want nil", m, err)
 		}
 	}
@@ -36,7 +36,7 @@ func TestModelAllowed(t *testing.T) {
 		"",
 	}
 	for _, m := range refused {
-		if err := ModelAllowed(m); err == nil {
+		if err := ModelAllowedFor(m, true); err == nil {
 			t.Errorf("ModelAllowed(%q) = nil, want refusal", m)
 		}
 	}
@@ -45,13 +45,13 @@ func TestModelAllowed(t *testing.T) {
 // The zero-cost rule is the one OpenCode holds — shared, not copied.
 func TestFreeRuleIsSharedWithOpenCode(t *testing.T) {
 	t.Parallel()
-	if !opencode.FreeRuleModel("openrouter", "openrouter/google/gemma-4-26b-a4b-it:free") {
+	if !opencode.ZeroCostModel("openrouter", "openrouter/google/gemma-4-26b-a4b-it:free") {
 		t.Fatal("shared rule must accept an OpenRouter :free model")
 	}
-	if opencode.FreeRuleModel("openrouter", "openrouter/paid") {
+	if opencode.ZeroCostModel("openrouter", "openrouter/paid") {
 		t.Fatal("shared rule must refuse a paid OpenRouter model")
 	}
-	if !opencode.FreeRuleModel("local", "local/anything") {
+	if !opencode.ZeroCostModel("local", "local/anything") {
 		t.Fatal("no rule outside the zero-cost providers")
 	}
 }

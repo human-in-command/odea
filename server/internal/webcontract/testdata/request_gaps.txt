@@ -37,7 +37,6 @@ POST /api/v3/connector/out-of-credit | resets_at | hidden
 POST /api/v3/connector/out-of-credit | tool | hidden
 POST /api/v3/connector/rotation | force | hidden
 POST /api/v3/connector/turn-failures | kind | hidden
-POST /api/v3/connector/turn-success | session_key | hidden
 POST /api/v3/connector/usage | totals | hidden
 POST /api/v3/connector/wait | timeout_s | hidden
 POST /api/v3/feedback | category | hidden

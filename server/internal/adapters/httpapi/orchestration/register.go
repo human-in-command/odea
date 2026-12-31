@@ -33,7 +33,7 @@ type Deps struct {
 	Reads         *httpx.ReadModel
 
 	VerifyThreadLaunchAccess       func(ctx context.Context, actor domain.Actor, threadID int64) error
-	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, repo, cwd string, err error)
+	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, cwd string, err error)
 	IsNewcomerGuideActive          func(ctx context.Context, actor domain.Actor) bool
 	LoadSessionSpaces              func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
 	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
@@ -112,6 +112,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v3/connector/sessions/metrics", h.handleConnectorSessionsMetrics)
 	mux.HandleFunc("PUT /api/v3/connector/activity", h.handleConnectorActivity)
 	mux.HandleFunc("PUT /api/v3/connector/tool-accounts", h.handleConnectorToolAccounts)
+	mux.HandleFunc("POST /api/v3/connector/tool-accounts/{account_id}/credential-lease", h.handleConnectorCredentialLease)
 	mux.HandleFunc("PUT /api/v3/connector/tool-connections", h.handleConnectorToolConnections)
 	mux.HandleFunc("POST /api/v3/connector/rotation", h.handleConnectorRotation)
 	mux.HandleFunc("PUT /api/v3/connector/permissions", h.handleConnectorPutPermissions)

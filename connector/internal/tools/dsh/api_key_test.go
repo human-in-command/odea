@@ -203,10 +203,14 @@ func TestCatalogModelsForAPIAccount(t *testing.T) {
 	wireTestSecrets(agent)
 	agent.Conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: "anthropic/demo", Label: "Demo"}}}
 	apiType := string(apiv3.ToolAccountTypeAPI)
-	if got := agent.CatalogModelsForAccount("anthropic", "anthropic:api:1", apiType); len(got) != 1 {
+	if got := agent.CatalogModelsForAccount(contract.AccountCatalogSpec{
+		Provider: "anthropic", AccountKey: "anthropic:api:1", AccountType: apiType, Payer: apiv3.AllowancePayerPaid,
+	}); len(got) != 1 {
 		t.Fatalf("api account catalog = %+v", got)
 	}
-	if got := agent.CatalogModelsForAccount("anthropic", "anthropic:api:9", apiType); got != nil {
+	if got := agent.CatalogModelsForAccount(contract.AccountCatalogSpec{
+		Provider: "anthropic", AccountKey: "anthropic:api:9", AccountType: apiType, Payer: apiv3.AllowancePayerPaid,
+	}); got != nil {
 		t.Fatalf("unknown account key must list nothing: %+v", got)
 	}
 }

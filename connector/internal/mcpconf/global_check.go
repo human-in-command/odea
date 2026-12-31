@@ -156,7 +156,7 @@ func ReadGlobalDoc(file GlobalFile) (map[string]json.RawMessage, error) {
 		syntax = "TOML"
 		raw, err = tomlToJSON(raw)
 	} else if file.Comments {
-		raw = stripComments(raw)
+		raw = StripComments(raw)
 	}
 	var doc map[string]json.RawMessage
 	if err != nil || json.Unmarshal(raw, &doc) != nil || doc == nil {

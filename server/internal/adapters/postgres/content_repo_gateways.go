@@ -5,6 +5,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/jackc/pgx/v5"
@@ -258,11 +259,19 @@ const listGatewayMessagesSQL = `
 			COALESCE(msg.caused_by_agent, 0),
 			COALESCE(msg.author_agent, 0),
 			msg.viewing_doc,
-			COALESCE(file.thread_id, 0),
-			COALESCE(file.name, ''),
-			file.content_key_id,
-			COALESCE(file.id, 0),
-			COALESCE(file.content_type, ''),
+			COALESCE(
+				(SELECT json_agg(json_build_object(
+						'id', att.id,
+						'name', att.name,
+						'content_type', att.content_type,
+						'content_key_id', att.content_key_id
+					) ORDER BY mf.position, att.id)
+				 FROM message_files mf
+				 JOIN attachments att ON att.id = mf.attachment_id
+				 WHERE mf.message_id = msg.id
+				   AND att.thread_id = msg.thread_id
+				   AND att.archived_at IS NULL), '[]'::json
+			),
 			reply.id,
 			COALESCE(reply.kind, ''),
 			COALESCE(reply.event, ''),
@@ -273,14 +282,6 @@ const listGatewayMessagesSQL = `
 		LEFT JOIN machines m ON m.id = a.machine_id
 		LEFT JOIN sessions s ON s.id = msg.author_session
 		LEFT JOIN gateways gw ON gw.agent_id = msg.author_agent AND gw.thread_id = msg.thread_id
-		LEFT JOIN LATERAL (
-			SELECT att.id, att.thread_id, att.name, att.content_type, att.content_key_id
-			FROM message_files mf
-			JOIN attachments att ON att.id = mf.attachment_id
-			WHERE mf.message_id = msg.id AND att.thread_id = msg.thread_id AND att.archived_at IS NULL
-			ORDER BY mf.position, att.id
-			LIMIT 1
-		) file ON TRUE
 		LEFT JOIN messages reply ON reply.id = msg.reply_to
 			AND reply.thread_id = msg.thread_id
 			AND reply.deleted_at IS NULL
@@ -356,6 +357,7 @@ func scanGatewayMessage(rows pgx.Rows, threadID int64, enc contentCrypto) (conte
 		evtRaw        []byte
 		msgKeyID      *string
 		causedByAgent int64
+		filesRaw      []byte
 		replyID       *int64
 		replyKind     string
 		replyEvent    string
@@ -379,11 +381,7 @@ func scanGatewayMessage(rows pgx.Rows, threadID int64, enc contentCrypto) (conte
 		&causedByAgent,
 		&row.AuthorAgentID,
 		&row.ViewingDoc,
-		&row.AttachmentThreadID,
-		&row.AttachmentName,
-		&row.AttachmentContentKeyID,
-		&row.AttachmentID,
-		&row.AttachmentContentType,
+		&filesRaw,
 		&replyID,
 		&replyKind,
 		&replyEvent,
@@ -395,6 +393,9 @@ func scanGatewayMessage(rows pgx.Rows, threadID int64, enc contentCrypto) (conte
 	var err error
 	if row.Message.Content, err = enc.openMessageText(threadID, "content", msgKeyID, row.Message.Content); err != nil {
 		return contentports.GatewayMessageRow{}, nil, 0, err
+	}
+	if err = json.Unmarshal(filesRaw, &row.Attachments); err != nil {
+		return contentports.GatewayMessageRow{}, nil, 0, fmt.Errorf("scan gateway message files: %w", err)
 	}
 	if evtRaw, err = enc.openMessageEventData(threadID, msgKeyID, evtRaw); err != nil {
 		return contentports.GatewayMessageRow{}, nil, 0, err

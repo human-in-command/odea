@@ -11,7 +11,7 @@ func TestParseTurnFailureKind(t *testing.T) {
 	if k, err := ParseTurnFailureKind("  Model_Gone "); err != nil || k != TurnFailureModelGone {
 		t.Fatalf("model_gone: %q %v", k, err)
 	}
-	for _, raw := range []string{"other", "sign_in", "quota", "network"} {
+	for _, raw := range []string{"other", "sign_in", "quota", "network", "credential"} {
 		if _, err := ParseTurnFailureKind(raw); err != nil {
 			t.Fatalf("%s: %v", raw, err)
 		}

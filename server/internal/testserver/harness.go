@@ -358,6 +358,8 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	conductRepo := postgres.NewConductRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 	uiSvc := testui.New(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring), clk, "test-w3")
+	uiSvc.SetSecretKeys(ring)
+	uiSvc.SetContentKeyState(domain.ContentKeyLasting)
 
 	authSvc := authapp.NewService(tx, authapp.Stores{
 		Users:           authRepo,

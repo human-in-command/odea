@@ -40,20 +40,15 @@ type Deps struct {
 	LoadLaunchConsentRequests func(ctx context.Context, ownerUserID int64) (map[int64]*apiv3.LaunchConsentRequest, error)
 }
 
-// Handler serves machines and enrollment HTTP endpoints and retains the
-// per-router refused-repository store shared with orchestration launch and For You.
+// Handler serves machines and enrollment HTTP endpoints.
 type Handler struct {
-	deps         Deps
-	refusedRepos *refusedRepoStore
+	deps Deps
 }
 
 // Register mounts the machine enrollment, installation enrollment, connector
 // self-revocation, and machine inventory routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
-	h := &Handler{
-		deps:         deps,
-		refusedRepos: newRefusedRepoStore(),
-	}
+	h := &Handler{deps: deps}
 
 	// Machine enrollment device flow
 	mux.HandleFunc("POST /api/v3/enroll", h.handleEnroll)

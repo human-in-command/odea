@@ -370,21 +370,21 @@ func TestReportTurnSuccessClearsOnlyTurnState(t *testing.T) {
 		AgentName: "builder", MachineID: 10, MachineName: "workstation",
 	}}
 	svc = NewService(spawnCatalogTestTx{}, turnFailureStores(repo), svc.machines, sessions, svc.messaging, svc.bus, svc.clock)
-	if err := svc.ReportTurnSuccess(ctx, conn, "key"); err != nil {
+	if err := svc.ReportTurnSuccess(ctx, conn, "key", ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(repo.cleared) != 1 || repo.cleared[0] != 5 {
 		t.Fatalf("the success must clear the turn state of the session: %+v", repo.cleared)
 	}
 	// an unknown session: no-op, no error
-	if err := svc.ReportTurnSuccess(ctx, conn, "other-key"); err != nil {
+	if err := svc.ReportTurnSuccess(ctx, conn, "other-key", ""); err != nil {
 		t.Fatalf("unknown session is a no-op: %v", err)
 	}
 	if len(repo.cleared) != 1 {
 		t.Fatalf("nothing more to clear: %+v", repo.cleared)
 	}
 	// a non-machine actor is refused
-	if err := svc.ReportTurnSuccess(ctx, domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 5}, "key"); err == nil {
+	if err := svc.ReportTurnSuccess(ctx, domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 5}, "key", ""); err == nil {
 		t.Fatal("a session actor must be refused")
 	}
 }

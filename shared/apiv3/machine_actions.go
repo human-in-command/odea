@@ -36,6 +36,7 @@ func MachineActionTypes() []string {
 		ActionHostFSBrowse,
 		ActionLaunchConsentGive,
 		ActionHostToolUpdate,
+		ActionAccountCredentialProbe,
 	}
 }
 
@@ -67,29 +68,31 @@ const (
 // SpawnParameters are the parameters of an ActionSessionSpawn, whoever queued
 // it: a launch, the successor of a handoff, a credit switch or a retry.
 type SpawnParameters struct {
-	AccountKey     string               `json:"account_key,omitempty"`
-	AccountLabel   string               `json:"account_label,omitempty"`
-	AccountType    string               `json:"account_type,omitempty"`
-	ApprovedBy     int64                `json:"approved_by,omitempty"`
-	AttachedDocs   []AttachedDocSummary `json:"attached_docs,omitempty"`
-	AvailabilityID int64                `json:"availability_id,omitempty"`
-	Because        string               `json:"because,omitempty"`
-	Brief          *string              `json:"brief,omitempty"`
-	BriefMessageID *int64               `json:"brief_message_id,omitempty"`
-	Choice         *string              `json:"choice,omitempty"`
-	CreditSwitch   bool                 `json:"credit_switch,omitempty"`
-	CWD            *string              `json:"cwd,omitempty"`
-	FallbackCredit bool                 `json:"fallback_credit,omitempty"`
-	Folder         *string              `json:"folder,omitempty"`
-	FromProvider   *string              `json:"from_provider,omitempty"`
-	HandoffID      *int64               `json:"handoff_id,omitempty"`
-	HandoffNoteLen *int                 `json:"handoff_note_len,omitempty"`
-	Instruction    *string              `json:"instruction,omitempty"`
-	Isolation      string               `json:"isolation,omitempty"`
-	Level          *string              `json:"level,omitempty"`
-	LevelFallback  *LevelFallback       `json:"level_fallback,omitempty"`
-	Machine        *string              `json:"machine,omitempty"`
-	MachineID      *int64               `json:"machine_id,omitempty"`
+	AccessMode        AccessMode           `json:"access_mode,omitempty"`
+	AccountKey        string               `json:"account_key,omitempty"`
+	AccountLabel      string               `json:"account_label,omitempty"`
+	AccountType       string               `json:"account_type,omitempty"`
+	ApprovedBy        int64                `json:"approved_by,omitempty"`
+	AttachedDocs      []AttachedDocSummary `json:"attached_docs,omitempty"`
+	AvailabilityID    int64                `json:"availability_id,omitempty"`
+	Because           string               `json:"because,omitempty"`
+	Brief             *string              `json:"brief,omitempty"`
+	BriefMessageID    *int64               `json:"brief_message_id,omitempty"`
+	Choice            *string              `json:"choice,omitempty"`
+	CredentialCustody CredentialCustody    `json:"credential_custody,omitempty"`
+	CreditSwitch      bool                 `json:"credit_switch,omitempty"`
+	CWD               *string              `json:"cwd,omitempty"`
+	FallbackCredit    bool                 `json:"fallback_credit,omitempty"`
+	Folder            *string              `json:"folder,omitempty"`
+	FromProvider      *string              `json:"from_provider,omitempty"`
+	HandoffID         *int64               `json:"handoff_id,omitempty"`
+	HandoffNoteLen    *int                 `json:"handoff_note_len,omitempty"`
+	Instruction       *string              `json:"instruction,omitempty"`
+	Isolation         string               `json:"isolation,omitempty"`
+	Level             *string              `json:"level,omitempty"`
+	LevelFallback     *LevelFallback       `json:"level_fallback,omitempty"`
+	Machine           *string              `json:"machine,omitempty"`
+	MachineID         *int64               `json:"machine_id,omitempty"`
 	// Mode is the launch mode of a server from before modes were removed; no
 	// server writes it now.
 	Mode                 string               `json:"mode,omitempty"`
@@ -98,6 +101,7 @@ type SpawnParameters struct {
 	OriginThreadID       int64                `json:"origin_thread_id,omitempty"`
 	OriginalBrief        string               `json:"original_brief,omitempty"`
 	OriginalRole         string               `json:"original_role,omitempty"`
+	Payer                AllowancePayer       `json:"payer,omitempty"`
 	PredecessorID        *int64               `json:"predecessor_id,omitempty"`
 	PredecessorSessionID *int64               `json:"predecessor_session_id,omitempty"`
 	PromptCacheTTL       string               `json:"prompt_cache_ttl,omitempty"`

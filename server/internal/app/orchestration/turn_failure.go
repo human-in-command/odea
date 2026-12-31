@@ -1,6 +1,7 @@
 package orchestration
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,6 +23,8 @@ type TurnFailureInput struct {
 	SignIn     bool   // the tool must be signed in again
 	FirstTurn  bool   // the first turn of a spawn
 	GaveUp     bool   // the connector will not try again
+
+	CredentialFingerprint string
 }
 
 type TurnFailureResult struct {
@@ -68,7 +71,7 @@ func parseTurnFailureInput(actor domain.Actor, in TurnFailureInput) (string, str
 		return "", "", "", domain.InvalidInput(
 			apiv3.CodeInvalidField,
 			"Unknown turn failure kind.",
-			"Send one of: other, model_gone, sign_in, quota, network.",
+			"Send one of: other, model_gone, sign_in, quota, network, credential.",
 			apiv3.FieldProblem{Name: "kind", Problem: "unknown"},
 		)
 	}
@@ -128,6 +131,11 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 // ReportTurnFailure persists the failure state and records any visible notification
 // or retry chain action.
 func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in TurnFailureInput) (TurnFailureResult, error) {
+	if err := s.recordTurnCredential(ctx, actor, turnCredentialReport{
+		SessionKey: in.SessionKey, Fingerprint: in.CredentialFingerprint, Failure: cmp.Or(in.Kind, string(apiv3.TurnFailureOther)),
+	}); err != nil {
+		return TurnFailureResult{}, err
+	}
 	target, err := s.resolveTurnFailureTarget(ctx, actor, in)
 	if err != nil {
 		return TurnFailureResult{}, err
@@ -172,7 +180,7 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 		}
 		spawned = err == nil
 	}
-	if spawned && target.kind != apiv3.TurnFailureModelGone {
+	if spawned && target.kind != apiv3.TurnFailureModelGone && target.kind != apiv3.TurnFailureCredential {
 		// A withdrawn model is not a credit event: never "credit paused" for it.
 		var sess *domain.SessionDetail
 		if target.known {
@@ -416,6 +424,8 @@ func blockageCause(cause string, kind apiv3.TurnFailureKind) string {
 		return strings.TrimSpace(domain.ModelGoneHint) + " " + cause
 	case apiv3.TurnFailureQuota:
 		return strings.TrimSpace(domain.QuotaHint) + " " + cause
+	case apiv3.TurnFailureCredential:
+		return strings.TrimSpace(domain.CredentialHint) + " " + cause
 	}
 	return cause
 }
@@ -430,13 +440,19 @@ func failureLine(cause, tool, machine string, signIn bool, kind apiv3.TurnFailur
 	if kind == apiv3.TurnFailureQuota {
 		line += domain.QuotaHint
 	}
+	if kind == apiv3.TurnFailureCredential {
+		line += domain.CredentialHint
+	}
 	return line
 }
 
 // ReportTurnSuccess: a connector reports a turn that really succeeded. Only
 // this clears a 'turn' failure state on the session; clearing nothing (unknown
 // or ended session, no state, a 'delivery' state) is a no-op.
-func (s *Service) ReportTurnSuccess(ctx context.Context, actor domain.Actor, sessionKey string) error {
+func (s *Service) ReportTurnSuccess(ctx context.Context, actor domain.Actor, sessionKey, fingerprint string) error {
+	if err := s.recordTurnCredential(ctx, actor, turnCredentialReport{SessionKey: sessionKey, Fingerprint: fingerprint}); err != nil {
+		return err
+	}
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
 		return domain.Forbidden(
 			apiv3.CodeConnectorOnly,

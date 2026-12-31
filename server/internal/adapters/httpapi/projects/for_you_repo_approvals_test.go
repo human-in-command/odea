@@ -233,15 +233,9 @@ func TestForYouRepoApprovals(t *testing.T) {
 		t.Fatalf("dismiss repo status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	badge, repos := fetchForYou()
-	if len(repos) != 1 {
-		t.Fatalf("expected 1 unapproved repository, got %d: %+v", len(repos), repos)
-	}
-	if repos[0]["machine"] != "workstation-1" || repos[0]["key"] != "/srv/work/alpha" || repos[0]["name"] != "alpha" {
-		t.Fatalf("unexpected unapproved repository entry: %+v", repos[0])
-	}
-	if badge < 1 {
-		t.Fatalf("expected badge >= 1, got %d", badge)
+	_, repos := fetchForYou()
+	if len(repos) != 0 {
+		t.Fatalf("expected no card for folders only declared by the scan, got %+v", repos)
 	}
 
 	machResp, machRaw := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/machines", nil, opHeaders)

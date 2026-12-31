@@ -47,7 +47,7 @@ func EnrollmentToJSON(e domain.Enrollment, now time.Time) EnrollmentJSON {
 }
 
 // ForYouUnapprovedRepoJSON is one unapproved repository card in For You.
-// requested_at is null when no spawn refusal has been recorded; tools and
+// requested_at is the time the owner was asked to approve it; tools and
 // spaces are always [], never null.
 type ForYouUnapprovedRepoJSON struct {
 	ForYouItemContext
@@ -57,7 +57,7 @@ type ForYouUnapprovedRepoJSON struct {
 	MachineID   int64    `json:"machine_id"`
 	Name        string   `json:"name"`
 	Path        string   `json:"path"`
-	RequestedAt *string  `json:"requested_at"`
+	RequestedAt string   `json:"requested_at"`
 	Spaces      []string `json:"spaces"`
 	Tools       []string `json:"tools"`
 }

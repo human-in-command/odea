@@ -286,6 +286,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
+	uiSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(orchestrationSvc)
 	return services{
@@ -371,6 +372,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	if target != domain.ContentReencryptTargetSecrets || (keyState == domain.ContentKeyLasting && len(st.secretKeys.Keys) > 1) {
 		workerSvc.SetContentEncryptionRunner(
 			contentapp.NewReencryptor(repos.txMgr, repos.content, st.secretKeys).
+				WithCredentialStore(repos.content).
 				WithContentStore(repos.content).
 				WithObjectStore(st.objStore).
 				WithTarget(target).

@@ -4,6 +4,7 @@
 package connector
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -235,6 +236,9 @@ func (c *Connector) Run(a apiv3.Action) (*ActionResult, error) {
 
 func (c *Connector) runDecodedAction(d decodedAction) (*ActionResult, error) {
 	idStr, idNum, hasID, typ, raw := d.fields()
+	if typ == apiv3.ActionAccountCredentialProbe {
+		return c.runCredentialProbe(idNum, raw), nil
+	}
 	// Every action names its tool; the rest is read once the type is known.
 	_, values := apiv3.DecodeActionParameters[apiv3.ConsentParameters](raw)
 	name, _ := rawString(values["tool"])
@@ -332,20 +336,27 @@ func launchOptionsFromConf(oc *config.ToolConfig) (env map[string]string, args [
 	return env, slices.Clone(oc.Args), rc, oc.Binary, nil
 }
 
-func (c *Connector) validateLaunchModel(idStr, name, provider, accountKey, accountType, model string, o contract.Tool) *ActionResult {
+func launchPayer(accountType string) apiv3.AllowancePayer {
+	if isAPIAccountType(accountType) {
+		return apiv3.AllowancePayerPaid
+	}
+	return apiv3.AllowancePayerFree
+}
+
+func (c *Connector) validateLaunchModel(idStr, name string, spec contract.AccountCatalogSpec, model string, o contract.Tool) *ActionResult {
 	if model == "" {
 		return nil
 	}
 	if _, ok := o.(contract.ModelCatalog); !ok {
 		return result("rejected", "model "+model+" not in "+name+" catalog on this machine")
 	}
-	if !catalogModelForAccount(o, provider, accountKey, accountType, model) {
+	if !catalogModelForAccount(o, spec, model) {
 		// Odea knows it from another machine of the same subscription, or this
 		// list is old: it is read again, then the tool has the last word.
 		if r, ok := o.(contract.ModelsRefresher); ok {
 			r.RefreshModels()
 		}
-		if !catalogModelForAccount(o, provider, accountKey, accountType, model) {
+		if !catalogModelForAccount(o, spec, model) {
 			c.Journal(fmt.Sprintf("action %s: model %s not in the %s list read on this machine, the tool decides",
 				idStr, model, name))
 		}
@@ -373,7 +384,11 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 	accountKey := strings.TrimSpace(p.AccountKey)
 	accountType := strings.TrimSpace(p.AccountType)
 	model := strings.TrimSpace(textOf(p.Model))
-	if errRes := c.validateLaunchModel(idStr, name, provider, accountKey, accountType, model, o); errRes != nil {
+	if errRes := c.validateLaunchModel(idStr, name, contract.AccountCatalogSpec{
+		ToolAccountID: p.ToolAccountID, Provider: provider, AccountKey: accountKey,
+		AccountType: accountType, Payer: cmp.Or(p.Payer, launchPayer(accountType)),
+		AccessMode: p.AccessMode, CredentialCustody: p.CredentialCustody,
+	}, model, o); errRes != nil {
 		return errRes, nil
 	}
 	// no more spawn mode; that of an old server is ignored (the session
@@ -387,14 +402,18 @@ func (c *Connector) runLaunchAction(idStr string, idNum int64, hasID bool, name 
 		Repository: strings.TrimSpace(textOf(p.Repository)),
 		Permission: c.LaunchPermission(name), RemoteControl: rc,
 		Env: env, Args: args, Binary: bin, Model: model,
-		Reasoning:       requestedReasoning(p.Reasoning),
-		Isolation:       requestedIsolation(p.Isolation),
-		PromptCacheTTL:  requestedPromptCacheTTL(p.PromptCacheTTL),
-		Thread:          positiveInt(p.ThreadID),
-		BriefMsg:        positiveInt(p.BriefMessageID),
-		Provider:        provider,
-		AccountKey:      accountKey,
-		AccountType:     accountType,
+		Reasoning:      requestedReasoning(p.Reasoning),
+		Isolation:      requestedIsolation(p.Isolation),
+		PromptCacheTTL: requestedPromptCacheTTL(p.PromptCacheTTL),
+		Thread:         positiveInt(p.ThreadID),
+		BriefMsg:       positiveInt(p.BriefMessageID),
+		Provider:       provider,
+		AccountKey:     accountKey,
+		AccountType:    accountType,
+		ToolAccountID:  p.ToolAccountID,
+
+		AccessMode: p.AccessMode, Payer: p.Payer, CredentialCustody: p.CredentialCustody,
+
 		ColdStartMargin: c.coldStartMarginFor(accountKey, provider, accountType),
 	}
 	// the action number, which the session carries at its declaration.

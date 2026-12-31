@@ -379,7 +379,9 @@ func TestGoogleAPIKeyFakePiLaunchReadSleepWakeAndIsolation(t *testing.T) {
 	bench := newFakePiBench(t)
 	bench.agent = bench.buildAgent(t, map[string]string{"GEMINI_API_KEY": ambientLeak})
 
-	apiCatalog := bench.agent.CatalogModelsForAccount("google", bench.fpOne, string(apiv3.ToolAccountTypeAPI))
+	apiCatalog := bench.agent.CatalogModelsForAccount(contract.AccountCatalogSpec{
+		Provider: "google", AccountKey: bench.fpOne, AccountType: string(apiv3.ToolAccountTypeAPI), Payer: apiv3.AllowancePayerPaid,
+	})
 	if len(apiCatalog) != 1 || apiCatalog[0].ID != "google/gemini-2.5-pro" || apiCatalog[0].Window != 1048576 {
 		t.Fatalf("expected google catalog for API account, got %+v", apiCatalog)
 	}

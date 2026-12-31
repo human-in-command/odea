@@ -35,12 +35,13 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 		coldStartMargin: l.ColdStartMargin,
 	}
 	provider := strings.TrimSpace(l.Provider)
-	if provider == "" && isAPIAccountType(l.AccountType) && model != "" {
+	if provider == "" && l.Access().HoldsAPIKey() && model != "" {
 		provider = turnspine.ModelPrefix(model)
 	}
 	c.SetSpineProvider(provider)
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	c.SetSpineAccess(l.Access())
 	c.SetSpineAwaitsFirst(true)
 	if l.BriefMsg > 0 {
 		// Marked delivered before DeclareLaunch opens delivery so OpenDelivery ->
@@ -73,7 +74,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		RetryAfter:  r.RetryAfter,
 		// the stop of the adapter states the plan; the words are not read again
 		PlanExhausted: stoppedOnPlan(errMessage) ||
-			(r.RateLimited() && isAPIAccountType(c.SpineAccountType()) && !isBusyModel(strings.ToLower(errMessage))),
+			(r.RateLimited() && c.SpineAccess().HoldsAPIKey() && !isBusyModel(strings.ToLower(errMessage))),
 	}
 	if r.Err() != nil {
 		f.Outcome = "error"
@@ -141,21 +142,19 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 	}
 	modern := a.modernCLI(bin)
 	argv, err := OpenCodeCommand(a.Goos, bin, Turn{Invite: strings.Join(parts, "\n\n"), Folder: folder,
-		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Modern: modern})
+		Resumption: resumed, Args: a.confArgs(), Model: id.Model, Variant: id.Variant, Modern: modern,
+		PaidKey: !id.SpineAccess().FreeOnly()})
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
 	argv = a.withServer(argv, modern)
-	env, err := a.turnSessionEnv(
-		a.confEnv(),
-		id.SpineRole(),
-		id.SpineProvider(),
-		id.SpineAccountKey(),
-		id.SpineAccountType(),
-		turnspine.Identity(&a.Core, c)...,
-	)
+	lease, err := turnspine.WakeCredential(&a.Core, c)
 	if err != nil {
-		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
+	}
+	env, err := a.accessEnv(folder, a.confEnv(), id.SpineRole(), id.SpineAccess(), lease, turnspine.Identity(&a.Core, c)...)
+	if err != nil {
+		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
 	if err := a.checkGlobalMCP(env); err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false

@@ -30,7 +30,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 		           JOIN machines m ON m.id = i.machine_id
 		           WHERE m.retired_at IS NULL
 		             AND ia.tool_account_id = ta.id
-		       ) AS carried
+		       ) OR COALESCE(ta.credential_custody = 'odea_managed', FALSE) AS carried
 		FROM tool_accounts ta
 		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2) AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC

@@ -32,12 +32,10 @@ type AccountProvider interface {
 	WireAccountProvider(provider string)
 }
 
-// MultiAccountCatalog: optional, without capability: returns the model catalog
-// for a specific provider (for example "opencode", "openrouter", or a local
-// OpenAI-compatible provider) without mutating a single shared provider slot on
-// the adapter.
+// MultiAccountCatalog: optional, without capability: the models of one account,
+// without mutating a shared provider slot on the adapter.
 type MultiAccountCatalog interface {
-	CatalogModelsFor(provider string) []CatalogModel
+	CatalogModelsForAccount(spec AccountCatalogSpec) []CatalogModel
 }
 
 // CatalogReader provides read-only model catalog resolution backed by the

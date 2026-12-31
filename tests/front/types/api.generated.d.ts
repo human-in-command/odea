@@ -51,6 +51,12 @@ export interface Apiv3AcceptFreeToolResponse {
 /** Go: odea/shared/apiv3.AccessMode */
 export type Apiv3AccessMode = 'api_key' | 'keyless' | 'local' | 'login';
 
+/** Go: odea/shared/apiv3.AccessReasonCode */
+export type Apiv3AccessReasonCode = 'credential_missing' | 'credit_exhausted' | 'key_refused_by_provider' | 'local_credential_conflict' | 'local_endpoint_offline' | 'local_slots_full' | 'login_expired' | 'login_missing' | 'login_refused' | 'machine_not_allowed' | 'machine_offline' | 'no_injectable_tool' | 'probe_transient_error';
+
+/** Go: odea/shared/apiv3.AccessState */
+export type Apiv3AccessState = 'exhausted' | 'expired' | 'missing' | 'offline' | 'ready' | 'refused' | 'unknown';
+
 /** Go: odea/shared/apiv3.Action */
 export interface Apiv3Action {
   id: number;
@@ -679,6 +685,7 @@ export interface Apiv3CatalogProvider {
   offer_policy?: Apiv3CatalogOfferPolicy;
   prompt_cache?: Record<string, Apiv3CatalogProviderCache>;
   cache_ratios?: Apiv3CatalogCacheRatios;
+  access_modes?: Apiv3AccessMode[];
 }
 
 /** Go: odea/shared/apiv3.CatalogProviderCache */
@@ -819,6 +826,7 @@ export interface Apiv3ConnectorConfigResponse {
   served_version: string;
   timezone?: string;
   confirmed: boolean;
+  managed_accounts?: Apiv3ManagedAccount[];
 }
 
 /** Go: odea/shared/apiv3.ConnectorFoldersResponse */
@@ -870,6 +878,12 @@ export interface Apiv3CreateWakeupResponse {
 
 /** Go: odea/shared/apiv3.CredentialCustody */
 export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
+
+/** Go: odea/shared/apiv3.CredentialLeaseResponse */
+export interface Apiv3CredentialLeaseResponse {
+  credential: string;
+  fingerprint: string;
+}
 
 /** Go: odea/shared/apiv3.CredentialState */
 export type Apiv3CredentialState = 'absent' | 'exhausted' | 'revoked_by_provider' | 'unverified' | 'valid';
@@ -2262,6 +2276,17 @@ export interface Apiv3MachinesOverviewResponse {
   machines: Apiv3MachineOverview[] | null;
   tool_accounts: Apiv3OverviewToolAccount[] | null;
   unread?: Apiv3UnreadPart[];
+}
+
+/** Go: odea/shared/apiv3.ManagedAccount */
+export interface Apiv3ManagedAccount {
+  tool_account_id: number;
+  provider: string;
+  key: string;
+  label: string;
+  account_type: Apiv3ToolAccountType;
+  access_mode: Apiv3AccessMode;
+  payer: Apiv3AllowancePayer;
 }
 
 /** Go: odea/shared/apiv3.Mandate */
@@ -5948,6 +5973,7 @@ export interface ContentGuestMessageResponse {
   answer_to: number | null;
   at: string;
   attachment: ContentGuestMessageAttachmentJSON | null;
+  attachments: ContentGuestMessageAttachmentJSON[] | null;
   author: string;
   author_handle: string;
   content: string;
@@ -7909,7 +7935,7 @@ export interface ForYouUnapprovedRepoJSON {
   machine_id: number;
   name: string;
   path: string;
-  requested_at: string | null;
+  requested_at: string;
   spaces: string[] | null;
   tools: string[] | null;
 }
@@ -11246,6 +11272,13 @@ export interface UiQuotaAccountItem {
   usage_24h: UiQuotaUsageSummary;
   usage_7d: UiQuotaUsage7d;
   availability: UiQuotaAvailability;
+  access_mode: Apiv3AccessMode;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
+  credential_fingerprint: string | null;
+  credential_updated_at: string | null;
+  measurement_capabilities: UiQuotaMeasurementCapabilities;
+  machine_access: UiQuotaMachineAccess[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
@@ -11311,6 +11344,17 @@ export interface UiQuotaHistoryResponse {
   measurements: UiQuotaHistoryPoint[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaMachineAccess */
+export interface UiQuotaMachineAccess {
+  machine_id: number;
+  machine_name: string;
+  state: Apiv3AccessState;
+  reason_code: Apiv3AccessReasonCode | null;
+  local_conflict: boolean;
+  checked_at: string | null;
+  reconnect_tool: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/httpx.UiQuotaMachineItem */
 export interface UiQuotaMachineItem {
   machine: string;
@@ -11320,6 +11364,13 @@ export interface UiQuotaMachineItem {
   error_code: Apiv3QuotaReadCode | null;
   state: Apiv3ToolAccountState;
   attached: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaMeasurementCapabilities */
+export interface UiQuotaMeasurementCapabilities {
+  balance_read: Apiv3CapabilityAnswerState;
+  slots_read: Apiv3CapabilityAnswerState;
+  credential_inject: Apiv3CapabilityAnswerState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaUsage7d */
@@ -11796,6 +11847,15 @@ export interface UiThreadUnpinnedJSON {
   pinned: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.toolAccountCredentialResponse */
+export interface UiToolAccountCredentialResponse {
+  account_id: number;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
+  credential_fingerprint: string | null;
+  credential_updated_at: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.toolAccountMarksResponse */
 export interface UiToolAccountMarksResponse {
   account_id: number;
@@ -11889,6 +11949,7 @@ export interface Routes {
   'DELETE /api/v3/ui/threads/{thread_id}/pin': UiThreadUnpinnedJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}': ContentDestroyHumanSecretResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
+  'DELETE /api/v3/ui/tool-accounts/{account_id}/credential': UiToolAccountCredentialResponse;
   'GET /api/v3/activity': SessionActivityResponseJSON;
   'GET /api/v3/activity/history': SessionActivityHistoryResponseJSON;
   'GET /api/v3/admin/access-links': AuthAccessLinksJSON;
@@ -12100,6 +12161,7 @@ export interface Routes {
   'POST /api/v3/connector/sessions/{session_id}/delivery': Apiv3ClaimDeliveryResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending': Apiv3PendingLineResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered': Apiv3PendingDeliveredResponse;
+  'POST /api/v3/connector/tool-accounts/{account_id}/credential-lease': Apiv3CredentialLeaseResponse;
   'POST /api/v3/connector/turn-failures': Apiv3TurnFailureResponse;
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
@@ -12345,6 +12407,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
   'POST /api/v3/ui/threads/{thread_id}/wakeups/preview': UiWakeupPreviewJSON;
+  'POST /api/v3/ui/tool-accounts': UiToolAccountCredentialResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/attach': UiAttachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/auto-pick': UiSetAutoPickResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
@@ -12395,6 +12458,7 @@ export interface Routes {
   'PUT /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'PUT /api/v3/ui/threads/{thread_id}/pin': UiThreadPinSetJSON;
   'PUT /api/v3/ui/threads/{thread_id}/steps': Apiv3ReplaceThreadStepsResponse;
+  'PUT /api/v3/ui/tool-accounts/{account_id}/credential': UiToolAccountCredentialResponse;
 }
 
 /** The response type of one route: Reply<'GET /api/v3/ui/usage'>. */

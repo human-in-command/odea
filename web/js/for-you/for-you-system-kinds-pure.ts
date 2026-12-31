@@ -121,7 +121,7 @@ export function repositoryView(repo: any): SystemView {
     id, label, toast, path: '/api/v3/ui/machines/choices',
     body: { machine_id: v.machineId, kind: 'repository', key: v.key, state } });
   return makeView('repository', v.id, repo, {
-    urgent: true, asks: true, at: v.requestedAt || '', who: v.machine || v.name, screen: SCREENS.machines(),
+    urgent: true, asks: true, at: v.requestedAt, who: v.machine || v.name, screen: SCREENS.machines(),
     title: v.machine ? tp('sys.repo_title', { name: v.name, machine: v.machine }) : tp('sys.repo_title_plain', { name: v.name }),
     lines: [v.tools.join(' · ')].filter(Boolean), details: filled([{ label: tp('sys.d_path'), text: v.path }]),
     choices: [choice('confirmed', v.approveLabel, 'confirmed', v.approvedToast),

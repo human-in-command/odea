@@ -52,7 +52,8 @@ type Turn struct {
 	// Modern: the CLI is 2.x or later (see ModernCLI), whose `run` takes neither
 	// `--dir` nor `--variant`: the folder is the process's working directory,
 	// which the connector already sets, and the reasoning level is left to the model.
-	Modern bool
+	Modern  bool
+	PaidKey bool
 }
 
 // ModernCLI (pure): whether a version as `opencode --version` returns it is 2.x
@@ -131,7 +132,7 @@ func turnArgs(t Turn) []string {
 // OpenCodeCommand (pure): the command line of a turn, or why it cannot go out.
 func OpenCodeCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.Model != "" {
-		if err := ModelAllowed(t.Model); err != nil {
+		if err := ModelAllowedFor(t.Model, !t.PaidKey); err != nil {
 			return nil, err
 		}
 	}

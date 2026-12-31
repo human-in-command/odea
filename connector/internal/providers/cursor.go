@@ -7,7 +7,6 @@ import (
 
 	"odea/connector/internal/config"
 	"odea/connector/internal/contract"
-	"odea/connector/internal/tools/cursor"
 	"odea/shared/apiv3"
 )
 
@@ -21,13 +20,14 @@ type Cursor struct {
 	// Journal: the service log, set by the connector (nil: silent).
 	Journal func(string)
 
-	probe      func() (*cursor.Account, error)
+	reader     contract.CLIAccountReader
+	probe      func() (contract.CLIAccount, error)
 	cacheTTL   time.Duration
 	fetchUsage func(contract.LocalAccount) (*contract.Quotas, error)
 
 	mu      sync.Mutex
 	cached  time.Time
-	account *cursor.Account
+	account contract.CLIAccount
 	err     error
 	last    string // the last log line, so as not to repeat it
 
@@ -38,20 +38,24 @@ type Cursor struct {
 }
 
 func newCursor(conf *config.AccountConfig) *Cursor {
-	var tc *config.ToolConfig
-	if conf != nil && !conf.Disabled && conf.Binary != "" {
-		tc = &config.ToolConfig{Binary: conf.Binary}
+	binary := ""
+	if conf != nil && !conf.Disabled {
+		binary = conf.Binary
 	}
-	f := &Cursor{cacheTTL: cursorCacheTTL, probe: func() (*cursor.Account, error) {
-		bin := cursor.AccountBinary(tc)
-		if bin == "" {
-			return nil, cursor.ErrMissing
+	f := &Cursor{cacheTTL: cursorCacheTTL}
+	f.probe = func() (contract.CLIAccount, error) {
+		if f.reader == nil {
+			return contract.CLIAccount{}, contract.ErrCLIMissing
 		}
-		return cursor.Probe(bin)
-	}}
+		return f.reader.ReadCLIAccount(binary)
+	}
 	f.fetchUsage = f.fetchRealUsage
 	return f
 }
+
+func (f *Cursor) WireCLIAccountReader(reader contract.CLIAccountReader) { f.reader = reader }
+
+func (f *Cursor) WireJournal(journal func(string)) { f.Journal = journal }
 
 func (*Cursor) Name() string  { return "cursor" }
 func (*Cursor) Label() string { return "Cursor" }
@@ -78,7 +82,7 @@ func (f *Cursor) logLine(row string) {
 }
 
 // read: the last probe, run again after `cacheTTL`.
-func (f *Cursor) read() (*cursor.Account, error) {
+func (f *Cursor) read() (contract.CLIAccount, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.cached.IsZero() && time.Since(f.cached) < f.cacheTTL {
@@ -89,9 +93,9 @@ func (f *Cursor) read() (*cursor.Account, error) {
 	switch {
 	case f.err == nil:
 		f.logLine("")
-	case errors.Is(f.err, cursor.ErrMissing):
+	case errors.Is(f.err, contract.ErrCLIMissing):
 		f.logLine("")
-	case errors.Is(f.err, cursor.ErrNotLoggedIn):
+	case errors.Is(f.err, contract.ErrCLINotSignedIn):
 		f.logLine("cursor accounts: cursor-agent is not signed in (Authentication required), no account")
 	default:
 		f.logLine("cursor accounts: " + f.err.Error())
@@ -103,13 +107,13 @@ func (f *Cursor) read() (*cursor.Account, error) {
 // signed in or unreadable (a log line, without error).
 func (f *Cursor) MachineAccounts() ([]contract.LocalAccount, error) {
 	c, err := f.read()
-	if err != nil || c == nil {
+	if err != nil {
 		return nil, nil
 	}
 	return []contract.LocalAccount{{
-		Provider: "cursor", Label: contract.Truncate(c.Label(), 100), Type: "subscription",
+		Provider: "cursor", Label: contract.Truncate(c.Label, 100), Type: "subscription",
 		AccessMode: apiv3.AccessModeLogin,
-		Conf:       contract.AccountConf{IdentityKey: c.Key(), CredentialsPath: cursorAuthPath(), Subscription: c.Subscription},
+		Conf:       contract.AccountConf{IdentityKey: c.Key, CredentialsPath: c.CredentialsPath, Subscription: c.Subscription},
 	}}, nil
 }
 

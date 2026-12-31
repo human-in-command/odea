@@ -28,7 +28,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -219,7 +218,10 @@ type Connector struct {
 	// its quotas again (accounts.go). reportedPlans: by provider, the time
 	// of the last direct 429 report (2 min anti-burst).
 	reportedPlans map[string]time.Time
-	nextOnes      map[string]time.Time
+
+	managedAccounts []apiv3.ManagedAccount
+
+	nextOnes map[string]time.Time
 	// turns: see turn_failures.go.
 	turns turnTroubles
 	// saidUpdate / updateWake: see said_update.go.
@@ -304,20 +306,9 @@ func New(conf *config.MachineConfig, token string, m contract.Machine, journal f
 	}
 	c.Providers = providers.All(conf, zcodeCredentials(c.Tools))
 	wireAccountSecrets(c.Tools, c.Providers)
+	c.wireTurnCredentials()
 	for _, f := range c.Providers {
-		if cu, ok := f.(*providers.Cursor); ok {
-			cu.Journal = c.Journal
-		}
-		if oa, ok := f.(*providers.OpenAI); ok {
-			oa.SessionQuotas = sessionQuotasFor(c.Tools, oa.Name())
-		}
-		if an, ok := f.(*providers.Anthropic); ok {
-			an.SessionQuotas = sessionQuotasFor(c.Tools, an.Name())
-			an.DisableStoredLoginQuota = !useClaudeStoredLogin
-		}
-		if x, ok := f.(*providers.XAI); ok {
-			x.Plan = planQuotasFor(c.Tools, x.Name())
-		}
+		wireProvider(f, c.Tools, c.Journal, useClaudeStoredLogin)
 	}
 	c.QuotasS = QuotasS
 	if v := conf.QuotasEveryS; v != nil && *v != 0 {
@@ -338,35 +329,6 @@ func zcodeCredentials(all []contract.Tool) string {
 		}
 	}
 	return ""
-}
-
-// sessionQuotasFor: session-reported plan quotas (contract.SessionQuotas) from
-// a tool serving `provider`, resolved here so `internal/providers` does not
-// import tool adapters directly.
-func sessionQuotasFor(all []contract.Tool, provider string) func() *contract.Quotas {
-	for _, o := range all {
-		sq, ok := o.(contract.SessionQuotas)
-		if !ok {
-			continue
-		}
-		for _, p := range sq.Providers() {
-			if p == provider {
-				return sq.ReadSessionQuotas
-			}
-		}
-	}
-	return nil
-}
-
-// planQuotasFor: the on-demand plan reader (contract.PlanQuotas) of a tool
-// serving `provider`, resolved here like sessionQuotasFor.
-func planQuotasFor(all []contract.Tool, provider string) contract.PlanQuotas {
-	for _, o := range all {
-		if pq, ok := o.(contract.PlanQuotas); ok && slices.Contains(pq.Providers(), provider) {
-			return pq
-		}
-	}
-	return nil
 }
 
 // toolConf: the tool's section in the configuration (empty section

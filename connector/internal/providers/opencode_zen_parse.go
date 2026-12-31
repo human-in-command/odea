@@ -76,35 +76,14 @@ func OpenCodeZenQuotas(body []byte, now time.Time) (*contract.Quotas, error) {
 	}, nil
 }
 
-// OpenCodeZenKeyFile (pure) extracts `{file:<path>}` from OpenCode's
-// `provider.opencode.options.apiKey` configuration.
+// OpenCodeZenKeyFile (pure): the key file of `provider.opencode`.
 func OpenCodeZenKeyFile(config string) string {
-	doc := parseOpenCodeConfig(config)
-	if doc == nil {
-		return ""
-	}
-	p, ok := doc.Provider["opencode"]
-	if !ok {
-		return ""
-	}
-	m := reFileRef.FindStringSubmatch(strings.TrimSpace(p.Options.APIKey))
-	if m == nil {
-		return ""
-	}
-	return strings.TrimSpace(m[1])
+	return openCodeConfigKeyFile(config, openCodeZenProvider)
 }
 
-// OpenCodeConfigHasZen (pure) reports whether OpenCode's config mentions the
-// `opencode` provider or an `opencode/*` default model.
+// OpenCodeConfigHasZen (pure): OpenCode's config mentions OpenCode Zen.
 func OpenCodeConfigHasZen(config string) bool {
-	doc := parseOpenCodeConfig(config)
-	if doc == nil {
-		return false
-	}
-	if _, ok := doc.Provider["opencode"]; ok {
-		return true
-	}
-	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(doc.Model)), "opencode/")
+	return openCodeConfigNames(config, openCodeZenProvider)
 }
 
 // OpenCodeCLIHasFreeModels (pure) reports whether `opencode models opencode`
@@ -127,73 +106,8 @@ func OpenCodeCLIHasFreeModels(output string) bool {
 	return false
 }
 
-// OpenCodeAuthHasZen (pure) reports whether OpenCode's auth.json contains an
-// `"opencode"` provider entry.
-func OpenCodeAuthHasZen(raw []byte) bool {
-	var doc map[string]json.RawMessage
-	if json.Unmarshal(raw, &doc) != nil {
-		return false
-	}
-	entry, ok := doc["opencode"]
-	return ok && len(strings.TrimSpace(string(entry))) > 0 && strings.TrimSpace(string(entry)) != "null"
-}
+// OpenCodeAuthHasZen (pure): auth.json holds an `opencode` entry.
+func OpenCodeAuthHasZen(raw []byte) bool { return openCodeAuthHas(raw, openCodeZenProvider) }
 
-// ParseOpenCodeZenAuth (pure) reads an optional token/key from OpenCode's
-// auth.json `"opencode"` entry without returning secrets on malformed input.
-func ParseOpenCodeZenAuth(raw []byte) string {
-	var doc map[string]struct {
-		Key    string `json:"key"`
-		Access string `json:"access"`
-		Token  string `json:"token"`
-	}
-	if json.Unmarshal(raw, &doc) != nil {
-		return ""
-	}
-	e, ok := doc["opencode"]
-	if !ok {
-		return ""
-	}
-	for _, candidate := range []string{e.Key, e.Access, e.Token} {
-		if k := cleanSecret(candidate, openCodeZenMaxKeyLen); k != "" {
-			return k
-		}
-	}
-	return ""
-}
-
-type openCodeConfigDoc struct {
-	Model    string `json:"model"`
-	Provider map[string]struct {
-		Options struct {
-			APIKey string `json:"apiKey"`
-		} `json:"options"`
-		Whitelist []string `json:"whitelist"`
-	} `json:"provider"`
-}
-
-func parseOpenCodeConfig(config string) *openCodeConfigDoc {
-	var lines []string
-	for _, l := range strings.Split(config, "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(l), "//") {
-			lines = append(lines, l)
-		}
-	}
-	var doc openCodeConfigDoc
-	if json.Unmarshal([]byte(strings.Join(lines, "\n")), &doc) != nil {
-		return nil
-	}
-	return &doc
-}
-
-func cleanSecret(s string, maxLen int) string {
-	k := strings.TrimSpace(s)
-	if k == "" || len(k) > maxLen || strings.ContainsAny(k, " \t\r\n") {
-		return ""
-	}
-	return k
-}
-
-var (
-	_ contract.Provider    = (*OpenCodeZen)(nil)
-	_ contract.ReadsQuotas = (*OpenCodeZen)(nil)
-)
+// ParseOpenCodeZenAuth (pure): the token of the `opencode` entry.
+func ParseOpenCodeZenAuth(raw []byte) string { return openCodeAuthKey(raw, openCodeZenProvider) }

@@ -13,9 +13,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -33,62 +30,6 @@ const (
 	// cursorMembershipFree: the `membershipType` of a free account.
 	cursorMembershipFree = "free"
 )
-
-// cursorAuthPathFor follows the storage of cursor-agent 2026.10.01. Linux
-// is measured on a Linux server. The macOS and Windows paths are read in the
-// code of that version of the CLI; they will be proven on their machines.
-func cursorAuthPathFor(goos, home, xdg, appdata string) string {
-	switch goos {
-	case "windows":
-		if appdata == "" {
-			appdata = strings.TrimRight(home, `\/`) + `\AppData\Roaming`
-		}
-		return strings.TrimRight(appdata, `\/`) + `\Cursor\auth.json`
-	case "darwin":
-		return filepath.Join(home, ".cursor", "auth.json")
-	default:
-		if xdg == "" {
-			xdg = filepath.Join(home, ".config")
-		}
-		return filepath.Join(xdg, "cursor", "auth.json")
-	}
-}
-
-func cursorAuthPath() string {
-	return cursorAuthPathFor(runtime.GOOS, machine.PersonalFolder(),
-		os.Getenv("XDG_CONFIG_HOME"), os.Getenv("APPDATA"))
-}
-
-func accountAuthPath(c contract.LocalAccount) string {
-	if p := c.Conf.CredentialsPath; p != "" {
-		return p
-	}
-	return cursorAuthPath()
-}
-
-type cursorAuthDoc struct {
-	AccessToken jsonString `json:"accessToken"`
-}
-
-// cursorToken only returns the access token. All errors are fixed: neither
-// the content, nor a decoding error likely to quote it comes out.
-func cursorToken(path string) (string, error) {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return "", errors.New("cursor-agent authentication missing or unreadable")
-	}
-	var doc cursorAuthDoc
-	err = json.Unmarshal(b, &doc)
-	b = nil
-	if err != nil {
-		return "", errors.New("cursor-agent authentication unreadable")
-	}
-	token := string(doc.AccessToken)
-	if strings.TrimSpace(token) == "" {
-		return "", errors.New("cursor-agent is not signed in")
-	}
-	return token, nil
-}
 
 func cursorUsageDestination(u *url.URL) bool {
 	return u != nil && u.Scheme == "https" && strings.EqualFold(u.Hostname(), "cursor.com") &&
@@ -231,12 +172,14 @@ func cursorQuotas(raw []byte, subscription string) (*contract.Quotas, error) {
 }
 
 func (f *Cursor) fetchRealUsage(c contract.LocalAccount) (*contract.Quotas, error) {
-	token, err := cursorToken(accountAuthPath(c))
+	if f.reader == nil {
+		return nil, &contract.Failure{Reason: "cursor-agent is not signed in", Code: apiv3.QuotaReadAuthFailed}
+	}
+	token, err := f.reader.ReadCLIToken(c.Conf.CredentialsPath)
 	if err != nil {
 		return nil, &contract.Failure{Reason: err.Error(), Code: apiv3.QuotaReadAuthFailed}
 	}
-	session, err := cursorSession(token)
-	token = ""
+	session, err := cursorSession(token.Reveal())
 	if err != nil {
 		return nil, &contract.Failure{Reason: err.Error(), Code: apiv3.QuotaReadAuthFailed}
 	}
@@ -267,7 +210,7 @@ func (f *Cursor) ReadQuotas(c contract.LocalAccount) (*contract.Quotas, error) {
 }
 
 func (*Cursor) ReadQuotasCondition(c contract.LocalAccount) string {
-	if !machine.IsRegularFile(accountAuthPath(c)) {
+	if !machine.IsRegularFile(c.Conf.CredentialsPath) {
 		return "cursor-agent is not signed in (auth.json missing)"
 	}
 	return ""

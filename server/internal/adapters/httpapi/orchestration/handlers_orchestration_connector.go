@@ -75,6 +75,8 @@ func (h *Handler) handleConnectorConfig(w http.ResponseWriter, r *http.Request) 
 		ServedVersion:  h.deps.ServedVersionForMachine(actor.MachineName),
 		Timezone:       domain.LocationOrUTC(h.deps.Location).String(),
 		Confirmed:      true,
+
+		ManagedAccounts: managedAccountsToJSON(cfg.ManagedAccounts),
 	})
 }
 

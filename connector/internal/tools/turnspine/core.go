@@ -40,8 +40,11 @@ type Core[C BaseConv] struct {
 
 	Declare      func(contract.Signal) (contract.Declared, error)
 	SessionProof func(tool, key string, sid int64) string
-	Trust        func(folder string) bool
-	Checked      func(repo string) bool
+
+	credentials CredentialDesk
+
+	Trust   func(folder string) bool
+	Checked func(repo string) bool
 
 	AccountProvider string
 	OnPlan          func(provider, window string, resumed time.Time, detail string)

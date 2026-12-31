@@ -151,6 +151,7 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	entry.AcceptedAccess = acceptedAccessDeclared(c.tool(name))
 	entry.LaunchConsent = consent
 	if !excluded {
+		entry.ManagedAccounts = c.managedAccountModels(c.tool(name))
 		c.declareAvailableVersion(&entry, name)
 	}
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))

@@ -26,6 +26,20 @@ type UIQuotaAccountRow struct {
 	Allowances            []domain.SubscriptionAllowance
 	Marks                 AccountMarks
 	ToolChoices           map[string][]domain.InventoryChoice
+	AccessMode            domain.AccessMode
+	CredentialCustody     domain.CredentialCustody
+	CredentialState       domain.CredentialState
+	CredentialFingerprint string
+	CredentialUpdatedAt   *time.Time
+}
+
+type UIQuotaMachineRow struct {
+	MachineID      int64
+	Name           string
+	LastActivityAt *time.Time
+	Installations  []domain.Installation
+	Observed       []domain.MachineAccountAccess
+	Choices        []domain.InventoryChoice
 }
 
 // UIQuotaWindowRow holds a current quota reading row for /api/v3/ui/quotas.
@@ -68,7 +82,7 @@ type UIQuotaSeriesRow struct {
 type UIQuotasRepository interface {
 	ListUIQuotaAccounts(ctx context.Context, userID int64) ([]UIQuotaAccountRow, error)
 	ListUIQuotaWindows(ctx context.Context, userID int64) ([]UIQuotaWindowRow, error)
-	ListUIQuotaSlots(ctx context.Context, userID int64) ([]domain.InstallationAccount, error)
+	ListUIQuotaMachines(ctx context.Context, userID int64) ([]UIQuotaMachineRow, error)
 	ListUIQuotaHistory(ctx context.Context, userID int64, since time.Time) ([]UIQuotaHistoryRow, error)
 	ListUIQuotaForecastSeries(ctx context.Context, userID int64, since time.Time, staleAfter time.Duration) ([]UIQuotaSeriesRow, error)
 }

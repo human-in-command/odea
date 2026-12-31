@@ -2103,6 +2103,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/connector/tool-accounts/{account_id}/credential-lease:
+    post:
+      operationId: post_connector_tool_accounts_account_id_credential_lease
+      summary: Lease in memory the API key Odea keeps for a tool account
+      description: Gives the key to a machine of the owner for one launch, one wake-up, one probe or one quota reading Odea gave to that machine. The answer is never cached and the connector never writes it to disk. A subscription of another owner answers 404; any other refusal is final until the owner changes something.
+      tags:
+        - machines
+      security:
+        - MachineToken: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialLeaseIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3CredentialLeaseResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/connector/tool-connections:
     put:
       operationId: put_connector_tool_connections
@@ -2138,6 +2173,12 @@ paths:
         - clients
       security:
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnSuccessIn'
       responses:
         '200':
           description: Successful response
@@ -17576,6 +17617,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: post_ui_tool_accounts
+      summary: Add an API-key subscription whose key Odea keeps (UI)
+      description: Creates the subscription in Manual mode and stores its key encrypted. The key is never returned. Without a lasting ODEA_SECRET_KEY the server answers 409 lasting_secret_key_required.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateToolAccountIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiToolAccountCredentialResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/attach:
     post:
       operationId: post_ui_tool_accounts_account_id_attach
@@ -17632,6 +17700,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSetAutoPickResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/credential:
+    put:
+      operationId: put_ui_tool_accounts_account_id_credential
+      summary: Store or replace the API key Odea keeps for a tool account (UI)
+      description: Stores the key encrypted and never returns it. An API-key subscription whose key was kept on the machines moves to Odea with its history; the files of the tools are not touched. Without a lasting ODEA_SECRET_KEY the server answers 409 lasting_secret_key_required.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreCredentialIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiToolAccountCredentialResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: delete_ui_tool_accounts_account_id_credential
+      summary: Remove the API key Odea keeps for a tool account (UI)
+      description: Erases the stored key. The subscription stays, with its history, and no machine can use it until a new key is stored.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Account Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiToolAccountCredentialResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -18696,6 +18827,44 @@ components:
         - thread_id
         - line
       title: ArianeBody
+    CreateToolAccountIn:
+      properties:
+        provider:
+          type: string
+          maxLength: 40
+          minLength: 1
+          title: Provider
+        label:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Label
+        api_key:
+          type: string
+          maxLength: 4096
+          minLength: 8
+          title: Api Key
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+        - provider
+        - label
+        - api_key
+      title: CreateToolAccountIn
+    StoreCredentialIn:
+      properties:
+        api_key:
+          type: string
+          maxLength: 4096
+          minLength: 8
+          title: Api Key
+          writeOnly: true
+      additionalProperties: false
+      type: object
+      required:
+        - api_key
+      title: StoreCredentialIn
     AttachIn:
       properties:
         to:
@@ -19140,6 +19309,33 @@ components:
       required:
         - provider
       title: CreditEpuiseIn
+    CredentialLeaseIn:
+      properties:
+        purpose:
+          type: string
+          enum:
+            - launch
+            - wake
+            - quota_read
+            - probe
+          title: Purpose
+        action_id:
+          type: integer
+          minimum: 1.0
+          title: Action Id
+        session_id:
+          type: integer
+          minimum: 1.0
+          title: Session Id
+        tool:
+          type: string
+          maxLength: 40
+          title: Tool
+      additionalProperties: false
+      type: object
+      required:
+        - purpose
+      title: CredentialLeaseIn
     TurnFailureIn:
       properties:
         session_key:
@@ -19161,6 +19357,9 @@ components:
           type: boolean
           title: Gave Up
           default: false
+        credential_fingerprint:
+          type: string
+          title: Credential Fingerprint
       type: object
       required:
         - session_key
@@ -22593,6 +22792,13 @@ components:
               type: array
             - type: 'null'
           title: Accepted Access
+        managed_accounts:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/ManagedAccountModelsIn'
+              type: array
+            - type: 'null'
+          title: Managed Accounts
       additionalProperties: false
       type: object
       required:
@@ -23308,6 +23514,34 @@ components:
         - access_mode
         - delivery
       title: AcceptedAccessIn
+    ManagedAccountModelsIn:
+      properties:
+        tool_account_id:
+          type: integer
+          title: Tool Account Id
+        models:
+          items:
+            anyOf:
+              - type: string
+              - $ref: '#/components/schemas/ModelIn'
+          type: array
+          title: Models
+      additionalProperties: false
+      type: object
+      required:
+        - tool_account_id
+        - models
+      title: ManagedAccountModelsIn
+    TurnSuccessIn:
+      properties:
+        session_key:
+          type: string
+          title: Session Key
+        credential_fingerprint:
+          type: string
+          title: Credential Fingerprint
+      type: object
+      title: TurnSuccessIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -25013,6 +25247,15 @@ components:
       required:
         - display_name
       properties:
+        access_modes:
+          type: array
+          items:
+            type: string
+            enum:
+              - api_key
+              - keyless
+              - local
+              - login
         cache_ratios:
           $ref: '#/components/schemas/Apiv3CatalogCacheRatios'
         default_scope:
@@ -25353,6 +25596,10 @@ components:
             $ref: '#/components/schemas/Apiv3Installation'
         machine:
           type: string
+        managed_accounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Apiv3ManagedAccount'
         publication_key:
           type: string
         repositories:
@@ -25527,6 +25774,16 @@ components:
           type: integer
         wakeup:
           $ref: '#/components/schemas/Apiv3Wakeup'
+    Apiv3CredentialLeaseResponse:
+      type: object
+      required:
+        - credential
+        - fingerprint
+      properties:
+        credential:
+          type: string
+        fingerprint:
+          type: string
     Apiv3DecisionCreatedResponse:
       type: object
       required:
@@ -29364,6 +29621,43 @@ components:
               - token_activity
               - tool_accounts
         vocabulary_version:
+          type: integer
+    Apiv3ManagedAccount:
+      type: object
+      required:
+        - access_mode
+        - account_type
+        - key
+        - label
+        - payer
+        - provider
+        - tool_account_id
+      properties:
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
+        account_type:
+          type: string
+          enum:
+            - api
+            - local
+            - subscription
+        key:
+          type: string
+        label:
+          type: string
+        payer:
+          type: string
+          enum:
+            - free
+            - paid
+        provider:
+          type: string
+        tool_account_id:
           type: integer
     Apiv3Mandate:
       type: object
@@ -39749,13 +40043,14 @@ components:
         title:
           type: string
     ContentGuestMessageResponse:
-      description: guestMessageResponse is one message of the guest view. attachment and document name the file and the document of the message, answer_to the message replied to; each is null when there is none the guest may read. mine is true when this guest wrote the message.
+      description: guestMessageResponse is one message of the guest view. attachments lists every file it carries, attachment the first; document names the document, answer_to the message replied to; each is null or empty when the guest may read none of it. mine is true when this guest wrote the message.
       type: object
       required:
         - access
         - answer_to
         - at
         - attachment
+        - attachments
         - author
         - author_handle
         - content
@@ -39779,6 +40074,12 @@ components:
           anyOf:
             - $ref: '#/components/schemas/ContentGuestMessageAttachmentJSON'
             - type: 'null'
+        attachments:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/ContentGuestMessageAttachmentJSON'
         author:
           type: string
         author_handle:
@@ -42728,7 +43029,7 @@ components:
             - string
             - 'null'
     ForYouUnapprovedRepoJSON:
-      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
+      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is the time the owner was asked to approve it; tools and spaces are always [], never null.
       type: object
       required:
         - all_spaces
@@ -42771,9 +43072,7 @@ components:
             - string
             - 'null'
         requested_at:
-          type:
-            - string
-            - 'null'
+          type: string
         spaces:
           type:
             - array
@@ -54037,19 +54336,26 @@ components:
       description: quotaAccountItem is one account entry of GET /api/v3/ui/quotas.
       type: object
       required:
+        - access_mode
         - allowances
         - auto_pick
         - availability
         - billing_tier
         - billing_tier_override
         - billing_tier_override_at
+        - credential_custody
+        - credential_fingerprint
+        - credential_state
+        - credential_updated_at
         - detected_billing_tier
         - effective_billing_tier
         - id
         - key
         - label
+        - machine_access
         - machines
         - manual_only
+        - measurement_capabilities
         - plan
         - preferred_tool
         - prompt_cache_ttl
@@ -54068,6 +54374,13 @@ components:
         - windows
         - zdr
       properties:
+        access_mode:
+          type: string
+          enum:
+            - api_key
+            - keyless
+            - local
+            - login
         allowances:
           type:
             - array
@@ -54097,6 +54410,28 @@ components:
           type:
             - string
             - 'null'
+        credential_custody:
+          type: string
+          enum:
+            - external_tool
+            - none
+            - odea_managed
+        credential_fingerprint:
+          type:
+            - string
+            - 'null'
+        credential_state:
+          type: string
+          enum:
+            - absent
+            - exhausted
+            - revoked_by_provider
+            - unverified
+            - valid
+        credential_updated_at:
+          type:
+            - string
+            - 'null'
         detected_billing_tier:
           type: string
           enum:
@@ -54115,6 +54450,12 @@ components:
           type: string
         label:
           type: string
+        machine_access:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiQuotaMachineAccess'
         machines:
           type:
             - array
@@ -54123,6 +54464,8 @@ components:
             $ref: '#/components/schemas/UiQuotaMachineItem'
         manual_only:
           type: boolean
+        measurement_capabilities:
+          $ref: '#/components/schemas/UiQuotaMeasurementCapabilities'
         plan:
           type:
             - string
@@ -54405,6 +54748,60 @@ components:
           type: string
         since_min:
           type: integer
+    UiQuotaMachineAccess:
+      type: object
+      required:
+        - checked_at
+        - local_conflict
+        - machine_id
+        - machine_name
+        - reason_code
+        - reconnect_tool
+        - state
+      properties:
+        checked_at:
+          type:
+            - string
+            - 'null'
+        local_conflict:
+          type: boolean
+        machine_id:
+          type: integer
+        machine_name:
+          type: string
+        reason_code:
+          type:
+            - string
+            - 'null'
+          enum:
+            - credential_missing
+            - credit_exhausted
+            - key_refused_by_provider
+            - local_credential_conflict
+            - local_endpoint_offline
+            - local_slots_full
+            - login_expired
+            - login_missing
+            - login_refused
+            - machine_not_allowed
+            - machine_offline
+            - no_injectable_tool
+            - probe_transient_error
+            - null
+        reconnect_tool:
+          type:
+            - string
+            - 'null'
+        state:
+          type: string
+          enum:
+            - exhausted
+            - expired
+            - missing
+            - offline
+            - ready
+            - refused
+            - unknown
     UiQuotaMachineItem:
       description: UiQuotaMachineItem is one declared machine of an account's capabilities.
       type: object
@@ -54445,6 +54842,28 @@ components:
             - excluded
             - removed
         tools: {description: Forwarded from the connector declaration.}
+    UiQuotaMeasurementCapabilities:
+      type: object
+      required:
+        - balance_read
+        - credential_inject
+        - slots_read
+      properties:
+        balance_read:
+          type: string
+          enum:
+            - no
+            - yes
+        credential_inject:
+          type: string
+          enum:
+            - no
+            - yes
+        slots_read:
+          type: string
+          enum:
+            - no
+            - yes
     UiQuotaUsage7d:
       description: quotaUsage7d is the "usage_7d" bucket, with its trailing daily totals.
       type: object
@@ -55923,6 +56342,39 @@ components:
           type: boolean
         thread_id:
           type: integer
+    UiToolAccountCredentialResponse:
+      type: object
+      required:
+        - account_id
+        - credential_custody
+        - credential_fingerprint
+        - credential_state
+        - credential_updated_at
+      properties:
+        account_id:
+          type: integer
+        credential_custody:
+          type: string
+          enum:
+            - external_tool
+            - none
+            - odea_managed
+        credential_fingerprint:
+          type:
+            - string
+            - 'null'
+        credential_state:
+          type: string
+          enum:
+            - absent
+            - exhausted
+            - revoked_by_provider
+            - unverified
+            - valid
+        credential_updated_at:
+          type:
+            - string
+            - 'null'
     UiToolAccountMarksResponse:
       description: toolAccountMarksResponse is the answer of POST /api/v3/ui/tool-accounts/{account_id}/marks. Every field is always present; none are nullable or optional.
       type: object

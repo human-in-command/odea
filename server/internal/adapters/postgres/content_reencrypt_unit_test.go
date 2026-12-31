@@ -33,7 +33,7 @@ func TestContentReencryptCoversEntireStoredTextInventory(t *testing.T) {
 	}
 
 	sql := contentEncryptionUsageQuerySQL()
-	for _, table := range append(slices.Clone(inventoryTables), "secret_plaintexts") {
+	for _, table := range append(slices.Clone(inventoryTables), "secret_plaintexts", "tool_account_credentials") {
 		if !strings.Contains(sql, "'"+table+"'::text") {
 			t.Errorf("usage SQL missing table %q", table)
 		}

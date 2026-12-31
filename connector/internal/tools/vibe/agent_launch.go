@@ -68,6 +68,10 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err := a.checkGlobalMCP(a.turnEnv(env, l.Role, nil)); err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}
+	lease, err := a.launchCredential(l, root, a.turnEnv(env, l.Role, nil))
+	if err != nil {
+		return nil, turnspine.CredentialLaunchError(err)
+	}
 	model := strings.TrimSpace(l.Model)
 	if model == "" {
 		model = a.defaultModel()
@@ -120,8 +124,9 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if model != "" {
 		sup = append(sup, [2]string{"VIBE_ACTIVE_MODEL", model})
 	}
+	a.keepCredential(c, lease)
 	startedAt := time.Now()
-	t, scope, err := a.launchProcess(argv, root, a.turnEnv(env, l.Role, sup), unit)
+	t, scope, err := a.launchProcess(argv, root, a.accessEnv(a.turnEnv(env, l.Role, sup), lease), unit)
 	if err != nil {
 		a.mu.Lock()
 		c.Terminated, c.awaitsFirst = true, false
@@ -142,7 +147,7 @@ func (a *Agent) declareLaunch(declare func(contract.Signal) (contract.Declared, 
 	l contract.Launch, model, thinking string) (*conversation, contract.Declared, error) {
 	c := &conversation{
 		Key: job, Job: job, Folder: root, Repository: strings.TrimSpace(l.Repository), Role: l.Role,
-		Model: model, Thinking: thinking, awaitsFirst: true,
+		Model: model, Thinking: thinking, awaitsFirst: true, Managed: managedKeyOf(l.Access()),
 	}
 	a.retain(c)
 	d, err := declare(contract.Signal{
@@ -184,7 +189,7 @@ func (a *Agent) identity(c *conversation) [][2]string {
 // collectResult: gathers turn output from stdout streaming JSON, Vibe 3.x
 // `--output-dir/export.json` + `session/meta.json`, and falls back to
 // `$VIBE_HOME/logs/session/` (for Vibe 2.22.x or missing export).
-func (a *Agent) collectResult(c *conversation, output, errs string, exitErr error, outputDir string, startedAt time.Time) Result {
+func (a *Agent) collectResult(c *conversation, output, errs string, exitErr error, outputDir string, startedAt time.Time) (Result, string) {
 	streamRes := ParseOutput(output)
 	var exportRes, metaRes Result
 	if outputDir != "" {
@@ -201,7 +206,7 @@ func (a *Agent) collectResult(c *conversation, output, errs string, exitErr erro
 			metaRes = FindSessionInDir(sessionsDir, c.Folder, startedAt, streamRes.MessageIDs, a.claimedSessions(c.Key))
 		}
 	}
-	return MergeResults(streamRes, exportRes, metaRes, errs, exitErr)
+	return a.maskResult(c, MergeResults(streamRes, exportRes, metaRes, errs, exitErr), errs)
 }
 
 func (a *Agent) claimedSessions(exceptKey string) map[string]bool {
@@ -235,6 +240,7 @@ func (a *Agent) followFirstTurn(c *conversation, t currentTurn, outputDir string
 		}
 	}()
 	if finished {
+		a.keys.Forget(c.Key)
 		a.journal("spawn %s: ended during its first turn (%s)", c.Job, exitCode(errTurn))
 		return
 	}
@@ -246,11 +252,14 @@ func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, e
 	if errors.Is(errTurn, errProcessExited) {
 		code = "readopted"
 	}
-	r := a.collectResult(c, output, errs, errTurn, outputDir, startedAt)
+	r, errs := a.collectResult(c, output, errs, errTurn, outputDir, startedAt)
 	a.noteResult(c, r)
 	if err := r.Err(); err != nil {
-		a.reportRateLimit(r)
+		a.reportRateLimit(c, r)
 		err = withErrors(fmt.Errorf("%w (%s)", err, code), errs)
+		if !contract.ModelGone(err.Error()) && a.refusedKey(c, true, r.ErrStatus, err.Error()) {
+			return
+		}
 		if a.conversationOf(c) != "" {
 			a.journal("spawn %s: first turn failed, conversation resumable: %v", c.Job, contract.JournalCause(err.Error()))
 			a.TurnFailed(c.Key, true, err.Error())
@@ -261,6 +270,7 @@ func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, e
 		return
 	}
 	a.journal("launch %s: first turn completed (%s, conversation %s, %s)", c.Job, code, r.Session, a.saidReply(c, r.Text))
+	a.reportKeyAccepted(c)
 }
 
 // attach: records or advances the Vibe session UUID for this conversation.

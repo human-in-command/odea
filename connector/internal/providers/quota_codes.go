@@ -5,26 +5,8 @@ import (
 
 	"odea/connector/internal/contract"
 	"odea/connector/internal/machine"
-	"odea/connector/internal/tools/claude"
 	"odea/shared/apiv3"
 )
-
-// ReadQuotasCondition reports why quota reading is skipped when no optional
-// quota_url is configured.
-func (o *OpenCodeZen) ReadQuotasCondition(c contract.LocalAccount) string {
-	if valueOr(c.Conf.QuotaURL, o.quotaURL()) == "" {
-		return "OpenCode Zen Free does not expose a quota endpoint (optional quota_url not configured)"
-	}
-	return ""
-}
-
-// ReadQuotasConditionCode returns the structured code when ReadQuotasCondition refuses.
-func (o *OpenCodeZen) ReadQuotasConditionCode(c contract.LocalAccount) apiv3.QuotaReadCode {
-	if o.ReadQuotasCondition(c) != "" {
-		return apiv3.QuotaReadNoEndpoint
-	}
-	return ""
-}
 
 func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 	if isAPIAccount(c) {
@@ -40,10 +22,10 @@ func (a *Anthropic) ReadQuotasCondition(c contract.LocalAccount) string {
 		}
 		return ""
 	}
-	if r := claudeReconnection(c); r != "" {
+	if r := a.reconnection(c); r != "" {
 		return r
 	}
-	if !machine.IsRegularFile(machine.Expand(valueOr(c.Conf.CredentialsPath, claude.Credentials))) {
+	if !machine.IsRegularFile(machine.Expand(valueOr(c.Conf.CredentialsPath, a.credentialsPath()))) {
 		return "Claude credentials not found (~/.claude/.credentials.json)"
 	}
 	return ""

@@ -35,6 +35,7 @@ type Turn struct {
 	Args       []string // extra args from the machine configuration / the spawn
 	Model      string   // `provider/modelId` (`--model`); "": Pi's own default
 	Thinking   string   // `--thinking` level; "": Pi's own default
+	PaidKey    bool
 }
 
 // placedOptions: options the connector sets on each turn; stripped when also
@@ -109,7 +110,7 @@ func PiCommand(goos, bin string, t Turn) ([]string, error) {
 		return nil, fmt.Errorf("unreadable pi session id %q", t.SessionID)
 	}
 	if t.Model != "" {
-		if err := ModelAllowed(t.Model); err != nil {
+		if err := ModelAllowedFor(t.Model, !t.PaidKey); err != nil {
 			return nil, err
 		}
 	}

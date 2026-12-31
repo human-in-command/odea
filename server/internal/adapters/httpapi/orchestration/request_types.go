@@ -370,10 +370,15 @@ type turnFailureBody struct {
 	SignIn     bool     `json:"sign_in" api:"default=false"`
 	FirstTurn  bool     `json:"first_turn" api:"default=false"`
 	GaveUp     bool     `json:"gave_up" api:"default=false"`
+
+	CredentialFingerprint string `json:"credential_fingerprint"`
 }
 
 type turnSuccessBody struct {
-	SessionKey string `json:"session_key"`
+	_          struct{} `api:"name=TurnSuccessIn,open"`
+	SessionKey string   `json:"session_key"`
+
+	CredentialFingerprint string `json:"credential_fingerprint"`
 }
 
 type startReconnectBody struct {

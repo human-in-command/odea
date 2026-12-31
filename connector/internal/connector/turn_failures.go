@@ -34,10 +34,14 @@ type turnTrouble struct {
 	reported bool // the current series was reported
 	triedAt  time.Time
 	well     bool // the ONE fact: does the server know this session is fine?
+
+	confirmed string
 }
 
 type turnSuccessBody struct {
 	SessionKey string `json:"session_key"`
+
+	CredentialFingerprint string `json:"credential_fingerprint,omitempty"`
 }
 
 type turnFailureBody struct {
@@ -47,6 +51,8 @@ type turnFailureBody struct {
 	SignIn     bool   `json:"sign_in"`
 	FirstTurn  bool   `json:"first_turn"`
 	GaveUp     bool   `json:"gave_up"`
+
+	CredentialFingerprint string `json:"credential_fingerprint,omitempty"`
 }
 
 // due: records how a turn ended; true when Odea must hear of the failure now.
@@ -91,6 +97,21 @@ func (t *turnTroubles) successDue(id string) bool {
 	defer t.mu.Unlock()
 	x := t.bySession[id]
 	return x == nil || !x.well
+}
+
+func (t *turnTroubles) credentialConfirmed(id, fingerprint string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	x := t.bySession[id]
+	return fingerprint == "" || x != nil && x.confirmed == fingerprint
+}
+
+func (t *turnTroubles) confirmCredential(id, fingerprint string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if x := t.bySession[id]; x != nil {
+		x.confirmed = fingerprint
+	}
 }
 
 // beginSuccess: a success report is being sent; returns the failure counter
@@ -174,6 +195,9 @@ func decodeTurnFailureWait(raw []byte) bool {
 // failureKind (pure): the closed kind of a failed turn. A plan the tool stopped
 // on is a quota by its fact; the words of the cause are read only otherwise.
 func failureKind(r contract.TurnResult) apiv3.TurnFailureKind {
+	if r.CredentialRefused {
+		return apiv3.TurnFailureCredential
+	}
 	if r.PlanExhausted {
 		return apiv3.TurnFailureQuota
 	}
@@ -186,7 +210,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 	if r.Cause == "" {
 		// a turn that really succeeded: the only report that clears a
 		// 'turn' failure state on the session
-		report := c.turns.successDue(id)
+		report := c.turns.successDue(id) || !c.turns.credentialConfirmed(id, r.CredentialFingerprint)
 		c.turns.due(id, r, time.Now()) // resets the failure series
 		if !report {
 			return
@@ -194,7 +218,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 		seqSent := c.turns.beginSuccess(id)
 		go func() {
 			raw, err := c.CallRaw("POST", "/api/v3/connector/turn-success",
-				turnSuccessBody{SessionKey: r.Key}, 5*time.Second, 0)
+				turnSuccessBody{SessionKey: r.Key, CredentialFingerprint: r.CredentialFingerprint}, 5*time.Second, 0)
 			if err != nil {
 				// not marked: the next success reports again
 				c.turns.endSuccess(id, seqSent, false)
@@ -203,6 +227,7 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 			}
 			_, _ = decodeTurnSuccessResponse(raw)
 			c.turns.endSuccess(id, seqSent, true)
+			c.turns.confirmCredential(id, r.CredentialFingerprint)
 		}()
 		return
 	}
@@ -214,9 +239,11 @@ func (c *Connector) NoteTurn(tool string, r contract.TurnResult) {
 			SessionKey: r.Key,
 			Cause:      contract.PublicCause(r.Cause),
 			Kind:       string(failureKind(r)),
-			SignIn:     contract.SignInNeeded(r.Cause),
+			SignIn:     !r.CredentialRefused && contract.SignInNeeded(r.Cause),
 			FirstTurn:  r.First,
 			GaveUp:     r.GaveUp,
+
+			CredentialFingerprint: r.CredentialFingerprint,
 		}
 		raw, err := c.CallRaw("POST", "/api/v3/connector/turn-failures", body, 5*time.Second, 0)
 		if err != nil {

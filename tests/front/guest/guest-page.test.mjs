@@ -45,6 +45,17 @@ test('a file is a call of its own, opened by the right to read', () => {
   assert.equal(callAllowed(guestPageView({ permissions: 'write_only' }).calls, 'GET', '/attachments/7'), false);
 });
 
+test('a message with three files shows all three, the image included', async () => {
+  const result = await runCase({ name: 'three files', mode: 'read_only', closed: false, sends: [],
+    messages: [{ id: 1, author: 'Owner', kind: 'human', at: '2026-12-01T10:00:00Z', content: 'Bonjour',
+      attachments: [
+        { id: 11, name: 'plan.pdf', content_type: 'application/pdf', image: false },
+        { id: 12, name: 'notes.txt', content_type: 'text/plain; charset=utf-8', image: false },
+        { id: 13, name: 'photo.png', content_type: 'image/png', image: true },
+      ] }] });
+  assert.equal(result.filesShown, 3, 'every file of the message is shown');
+});
+
 test('only an image opens in the page, any other file is downloaded', () => {
   assert.equal(attachmentShown({ id: 1, content_type: 'image/png', image: true }), 'image');
   assert.equal(attachmentShown({ id: 2, content_type: 'text/plain; charset=utf-8', image: false }), 'download');

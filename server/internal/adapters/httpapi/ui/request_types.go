@@ -247,6 +247,18 @@ type previewBody struct {
 	Times         *int     `json:"times" api:"max=10000.0,min=1.0"`
 }
 
+type createToolAccountBody struct {
+	_        struct{}    `api:"name=CreateToolAccountIn"`
+	Provider string      `json:"provider" api:"required,max=40,min=1"`
+	Label    string      `json:"label" api:"required,max=100,min=1"`
+	APIKey   apiKeyField `json:"api_key" api:"required,writeonly,max=4096,min=8"`
+}
+
+type storeCredentialBody struct {
+	_      struct{}    `api:"name=StoreCredentialIn"`
+	APIKey apiKeyField `json:"api_key" api:"required,writeonly,max=4096,min=8"`
+}
+
 type attachBody struct {
 	_  struct{} `api:"name=AttachIn"`
 	To int64    `json:"to" api:"required"`

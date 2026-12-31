@@ -26,6 +26,8 @@ type ConnectorConfigView struct {
 	GlobalMCPs    map[string]string
 	Folders       []string
 	Installations []domain.Installation
+
+	ManagedAccounts []domain.ToolAccount
 }
 
 func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (ConnectorConfigView, error) {
@@ -79,6 +81,9 @@ func (s *Service) GetConnectorConfig(ctx context.Context, actor domain.Actor) (C
 		case "global_mcp":
 			view.GlobalMCPs[c.Key] = state
 		}
+	}
+	if view.ManagedAccounts, err = s.managedAccountsOf(ctx, actor); err != nil {
+		return ConnectorConfigView{}, err
 	}
 	view.Folders = mergeConfirmedRepositoryFolders(folders, choices)
 	view.Version = connectorConfigVersion(choices)
