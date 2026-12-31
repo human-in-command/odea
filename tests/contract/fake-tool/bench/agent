@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Throwaway trial of #3430: a stand-in for Mistral Vibe and Grok Build.
 set -u
 tool="$1"
 shift

@@ -105,7 +105,6 @@ def check(point, run, needs=True):
     return detail if detail is not None else True
 
 
-# -- the instance ---------------------------------------------------------
 
 def image(version):
     return f"{REPOSITORY}:{version}"
@@ -150,7 +149,6 @@ def server_log(label):
     print("::endgroup::")
 
 
-# -- the machine ----------------------------------------------------------
 
 def connector_version():
     return sh(str(ODEA / "bin/odea"), "version", "--verifier").strip()
@@ -272,7 +270,6 @@ def handoff(session):
     return dict(session, sid=sid, code=code)
 
 
-# -- the data -------------------------------------------------------------
 
 def thread_snapshot(thread):
     base = f"/api/v3/ui/threads/{thread}"
@@ -345,7 +342,6 @@ def codes(sessions):
     return rows_.replace("\n", " ")
 
 
-# -- the trial ------------------------------------------------------------
 
 def setup_machine():
     for folder in (REPO, ODEA / "bin", STATE, HOME / ".vibe"):
