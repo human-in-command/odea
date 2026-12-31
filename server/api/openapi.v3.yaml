@@ -24516,7 +24516,6 @@ components:
         setting:
           type: string
           enum:
-            - entrust_key
             - mode
             - preferred_tool
             - prompt_cache_ttl
