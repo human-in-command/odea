@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/pyjson"
 	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
 )
@@ -68,3 +69,22 @@ func TestRequestOpenInvitePrintSessionRedirect(t *testing.T) {
 }
 
 func ptrStr(s string) *string { return &s }
+
+func TestSuccessorSharingACodeIsNotTakenForItsPredecessor(t *testing.T) {
+	listed := []any{pyjson.O("session_id", int64(2), "code", "ab234", "handle", "h@m", "agent_type", "vibe")}
+	sv := &Service{API: rawAPI(func(string, string, any, int64) (any, error) {
+		return pyjson.O("sessions", listed), nil
+	})}
+	if _, err := sv.Sessions(FreshSessionsS); err != nil {
+		t.Fatal(err)
+	}
+	listed = append(listed, pyjson.O("session_id", int64(3), "code", "ab234", "handle", "h@m", "agent_type", "vibe"))
+
+	got, err := sv.pick(nil, map[string]string{"ODEA_SESSION_ID": "3", "ODEA_SESSION_CODE": "ab234"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SessionID != 3 {
+		t.Fatalf("identified session %d, want the successor 3", got.SessionID)
+	}
+}
