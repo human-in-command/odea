@@ -30,13 +30,19 @@ function destinationsOf(memory: Memory) {
   }));
 }
 
-export function newlyMoved(was: Memory | null | undefined, now: Memory): number {
-  if (!was) return 0;
-  const before = destinationsOf(was);
-  return [...destinationsOf(now)].filter(([id, to]) => {
-    const from = before.get(id);
-    return !!from && Math.abs(to.x - from.x) + Math.abs(to.z - from.z) > LEAST_MOVE;
-  }).length;
+export interface Travels { moved: number; maxTravel: number }
+
+export function travelsOf(distances: number[]): Travels {
+  const far = distances.filter((distance) => distance > LEAST_MOVE);
+  return { moved: far.length, maxTravel: Math.max(0, ...far) };
+}
+
+export function newlyMoved(was: Memory | null | undefined, now: Memory): Travels {
+  const before: ReturnType<typeof destinationsOf> = was ? destinationsOf(was) : new Map();
+  return travelsOf([...destinationsOf(now)].map(([id, to]) => {
+    const from = before.get(id) ?? to;
+    return Math.hypot(to.x - from.x, to.z - from.z);
+  }));
 }
 
 export function applyGlide(O: Island[], glide: Glide, now: number, ms: number) {

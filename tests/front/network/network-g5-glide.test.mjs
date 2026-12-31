@@ -64,10 +64,10 @@ test('a move is counted once, when its destination changes, never again while it
   const left = [...SURVIVORS, ...OTHERS], { full, gone, half, end } = leave(left);
   const arrived = lay([...left, { id: 's:agora#new', code: 'new', repo: 'agora', pct: 3 }], half.memory, T0 + 1060 + GLIDE.ms / 2);
   assert.notDeepEqual(places(half, left), places(gone, left), 'towers are on their way');
-  assert.ok(newlyMoved(full.memory, gone.memory) > 0);
-  assert.deepEqual([newlyMoved(gone.memory, half.memory), newlyMoved(half.memory, end.memory), newlyMoved(end.memory, end.memory)], [0, 0, 0]);
-  assert.ok(newlyMoved(half.memory, arrived.memory) <= left.length, 'who arrives has not moved');
-  assert.equal(newlyMoved(null, full.memory), 0);
+  assert.ok(newlyMoved(full.memory, gone.memory).moved > 0);
+  assert.ok(newlyMoved(full.memory, gone.memory).maxTravel > 0);
+  for (const [was, now] of [[gone, half], [half, end], [end, end], [{ memory: null }, full]]) assert.deepEqual(newlyMoved(was.memory, now.memory), { moved: 0, maxTravel: 0 });
+  assert.ok(newlyMoved(half.memory, arrived.memory).moved <= left.length, 'who arrives has not moved');
 });
 
 test('the crown closes up with it', () => {
