@@ -1,5 +1,6 @@
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test as nodeTest } from 'node:test';
 
 const W = await import(new URL(
@@ -116,4 +117,9 @@ test('a whole agent has no sheet of its own: greyed', () => {
 test('absent from the trimmed menu of a thread', () => {
   const items = P.threadSessionItems(session(), { bienvenue: f, retirer: f, terminer: f, renommer: f });
   assert.equal(item(items, WELCOME_LABEL), undefined);
+});
+
+test('the copy button of a strip stays in its action row, never over the close button', () => {
+  const css = readFileSync(new URL('../../../web/css/copy.css', import.meta.url), 'utf8');
+  assert.match(css, /\.gs-strip-act > \.copy-b \{ position: static;/);
 });
