@@ -387,7 +387,7 @@ func (b *arbitrationBoard) panelAccountState(acc domain.ToolAccount, arbitrableS
 	if flagForAccount(b.arb.Suspended, acc) {
 		return "suspended", true
 	}
-	if flagForAccount(b.arb.ManualOnly, acc) {
+	if flagForAccount(b.arb.ManualOnly, acc) || domain.BillsAtZero(acc) {
 		return "manual_only", true
 	}
 	subKey := domain.SubscriptionKey(acc.ID, acc.Provider)

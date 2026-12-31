@@ -12,4 +12,5 @@ type UIForYouKeyEntrustmentRow struct {
 	RequesterHandle string
 	ThreadID        *int64
 	ExpiresAt       time.Time
+	RequestedAt     time.Time
 }

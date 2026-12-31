@@ -35,7 +35,7 @@ func AccountFillingUnknown(acc ToolAccount, quotas []QuotaWindow, now time.Time)
 }
 
 func countsAsKnown(acc ToolAccount, quotas []QuotaWindow, now time.Time) bool {
-	if acc.ManualOnly || acc.Suspended || acc.EndedAt != nil {
+	if acc.ManualOnly || BillsAtZero(acc) || acc.Suspended || acc.EndedAt != nil {
 		return false
 	}
 	if _, _, failed := CredentialFailure(acc.CredentialState); failed && acc.CredentialCustody == CredentialCustodyOdeaManaged {

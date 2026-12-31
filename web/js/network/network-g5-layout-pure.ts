@@ -248,7 +248,7 @@ function holdSpots(made: ReturnType<typeof seatedIsland>[], seats: Map<string, G
   const home = made.filter(({ island }) => !m.lentShares.has(island.repo));
   if (held) {
     const from = new Map(away.map((disc) => [disc.repo, { x: disc.x, z: disc.z }]));
-    apart([...home.map(({ island }) => island), ...away], HELD_AIR, HELD_ROUNDS);
+    apart([...home.map(({ island }) => island), ...away], CRAMPED_AIR, HELD_ROUNDS);
     for (const disc of away) {
       const ground = seats.get(disc.repo) as Ground, was = from.get(disc.repo) as { x: number; z: number };
       seats.set(disc.repo, { ...ground, at: { x: (ground.at?.x || 0) + disc.x - was.x, z: (ground.at?.z || 0) + disc.z - was.z } });
@@ -267,7 +267,7 @@ function holdSpots(made: ReturnType<typeof seatedIsland>[], seats: Map<string, G
 
 // Inter-ground clearance prevents trees and towers from overlapping neighboring grounds.
 const PLAN_AIR = 56;
-const HELD_ROUNDS = 400, LEAST_ASIDE = 1e-6;
+const CRAMPED_AIR = 12, HELD_ROUNDS = 400, LEAST_ASIDE = 1e-6;
 const PLANS_KEPT = 4;
 
 const sameRecords = (a: Map<string, object>, b: Map<string, object>) =>

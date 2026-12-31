@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 const accountShareReadSQL = `EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_account_id = ta.id
@@ -15,12 +16,14 @@ const accountShareReadSQL = `EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_accou
 const accountSharelessSQL = `EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_account_id = ta.id
 	AND rq.utilization IS NULL AND rq.resets_at IS NOT NULL AND rq.source NOT IN ('out_of_credit', 'backoff'))`
 
-const accountReadingsSQL = accountShareReadSQL + ` AS share_read, ` + accountSharelessSQL + ` AS shareless_read`
+const accountKeyTermsSQL = `COALESCE(ta.unused_credit, '') AS unused_credit, COALESCE(ta.at_zero, '') AS at_zero`
+
+const accountReadingsSQL = accountShareReadSQL + ` AS share_read, ` + accountSharelessSQL + ` AS shareless_read, ` + accountKeyTermsSQL
 
 func markAccountRemainder(ctx context.Context, querier Querier, acc domain.ToolAccount) (domain.ToolAccount, error) {
 	var readings accountReadings
 	if err := querier.QueryRow(ctx, `SELECT `+accountReadingsSQL+` FROM tool_accounts ta WHERE ta.id = $1`, acc.ID).Scan(
-		&readings.ShareRead, &readings.Shareless,
+		&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero,
 	); err != nil {
 		return acc, fmt.Errorf("read what account %d reports: %w", acc.ID, err)
 	}
@@ -28,12 +31,15 @@ func markAccountRemainder(ctx context.Context, querier Querier, acc domain.ToolA
 }
 
 type accountReadings struct {
-	ShareRead bool `json:"share_read"`
-	Shareless bool `json:"shareless_read"`
+	ShareRead    bool               `json:"share_read"`
+	Shareless    bool               `json:"shareless_read"`
+	UnusedCredit apiv3.UnusedCredit `json:"unused_credit"`
+	AtZero       apiv3.AtZero       `json:"at_zero"`
 }
 
 func (r accountReadings) mark(acc domain.ToolAccount) domain.ToolAccount {
 	acc.RemainderUnreadable = !domain.RemainderReadable(acc, r.ShareRead, r.Shareless)
+	acc.UnusedCredit, acc.AtZero = r.UnusedCredit, r.AtZero
 	return acc
 }
 

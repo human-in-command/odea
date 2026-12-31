@@ -722,6 +722,11 @@ func TestMigrateSQLiteToPostgresAndServe(t *testing.T) {
 		t.Fatalf("expected 1 row in session_metrics, got %d", metricsCount)
 	}
 
+	var unattached int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM sessions WHERE lineage_id IS NULL`).Scan(&unattached); err != nil || unattached != 0 {
+		t.Fatalf("imported sessions without a lineage: %d (%v)", unattached, err)
+	}
+
 	// Verify secret_plaintexts AEAD decryption works with ODEA_SECRET_KEY.
 	var ciphertext, nonce []byte
 	var keyID string

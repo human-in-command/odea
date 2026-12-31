@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	_ "modernc.org/sqlite"
 
+	"odea/server/db/migrations"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -343,6 +344,14 @@ func (m *Migrator) copyAllTables(ctx context.Context, sqTables map[string]bool) 
 	}
 	if err := postgres.BackfillTypedJSONBColumns(ctx, tx); err != nil {
 		return nil, 0, nil, err
+	}
+
+	lineages, err := migrations.FS.ReadFile("000154_session_lineages.sql")
+	if err != nil {
+		return nil, 0, nil, fmt.Errorf("read the session lineage backfill: %w", err)
+	}
+	if _, err := tx.Exec(ctx, string(lineages)); err != nil {
+		return nil, 0, nil, fmt.Errorf("backfill session lineages: %w", err)
 	}
 
 	seqReset, err := m.resetAllSequences(ctx, tx)

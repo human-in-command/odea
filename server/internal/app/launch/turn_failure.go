@@ -92,6 +92,11 @@ func (s *Service) resolveTurnFailureTarget(ctx context.Context, actor domain.Act
 	}
 
 	firstTurn := in.FirstTurn
+	if firstTurn && !out.known {
+		if out.sess, out.known, err = s.endedReliefSuccessor(ctx, actor.MachineID, key); err != nil {
+			return turnFailureTarget{}, err
+		}
+	}
 	if firstTurn && out.known {
 		written, err := s.stores.SpawnActions.SessionHasWritten(ctx, out.sess.ID)
 		if err != nil {
@@ -275,10 +280,18 @@ func (s *Service) applySpawnFailureInTx(
 	targetThread, originThread := extractSpawnActionThreads(*act)
 	threadIDs := uniquePositiveThreadIDs(targetThread, originThread)
 
-	if !domain.RetryableFirstTurnFailure(kind, domain.ChoiceOfParams(act.Parameters)) {
+	relief, choice := isReliefLaunch(act.Parameters), domain.ChoiceOfParams(act.Parameters)
+	if relief {
+		choice = domain.ChoiceOdea
+	}
+	if !domain.RetryableFirstTurnFailure(kind, choice) {
 		return content, launchEv, threadIDs, nil, nil, nil
 	}
-	retryAct, err := s.spawnChainRetry(txCtx, actor, *act, kind, cause, now)
+	if relief && known {
+		retryAct, err := s.spawnReliefRetry(txCtx, actor, sess, *act, kind, cause, now)
+		return content, launchEv, threadIDs, retryAct, nil, err
+	}
+	retryAct, err := s.spawnChainRetry(txCtx, actor, *act, kind, cause, now, nil)
 	if err != nil || retryAct == nil || !known {
 		return content, launchEv, threadIDs, retryAct, nil, err
 	}

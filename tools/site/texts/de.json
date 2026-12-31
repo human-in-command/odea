@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "Ein einziges Odea.",
     "h2Line2": "Agenten überall.",
-    "lead": "Installieren Sie Odea einmal, binden Sie Linux- und Windows-Rechner (macOS in CI gebaut, nicht auf echtem Mac getestet) mit dem signierten Go-Connector ein und arbeiten Sie in denselben Threads.",
+    "lead": "Installieren Sie Odea einmal, binden Sie Linux- und Windows-Rechner (macOS ist noch nicht nutzbar) mit dem signierten Go-Connector ein und arbeiten Sie in denselben Threads.",
     "tabs": {
       "live": "Maschinen live",
       "diagram": "Wie alles zusammenhängt"
     },
     "alts": {
-      "live": "Die Maschinen-Ansicht mit verbundenen Linux- und Windows-Rechnern (macOS in CI gebaut, nicht auf echtem Mac getestet), erkannten CLI-Tools, freigegebenen Projekten, globalem MCP-Audit und aktiven Sitzungen",
+      "live": "Die Maschinen-Ansicht mit verbundenen Linux- und Windows-Rechnern (macOS ist noch nicht nutzbar), erkannten CLI-Tools, freigegebenen Projekten, globalem MCP-Audit und aktiven Sitzungen",
       "diagram": "Ein einziges Odea in der Mitte mit drei Personen und ihren angeschlossenen Geräten"
     },
     "captions": {
-      "live": "Verbundene Linux- und Windows-Rechner (macOS in CI gebaut, nicht auf echtem Mac getestet) mit erkannten Tools, freigegebenen Projekten, globalem MCP-Audit und aktiven Sitzungen.",
+      "live": "Verbundene Linux- und Windows-Rechner (macOS ist noch nicht nutzbar) mit erkannten Tools, freigegebenen Projekten, globalem MCP-Audit und aktiven Sitzungen.",
       "diagram": "Installieren Sie Odea einmal. Alle binden ihre eigenen Geräte und offiziellen CLI-Tools ein und treffen sich in denselben geteilten Threads."
     }
   },

@@ -95,6 +95,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			AccessMode: s.AccessMode, CredentialCustody: s.CredentialCustody, CredentialState: s.CredentialState,
 			BillingTier: domain.NormalizeBillingTier(s.BillingTier, string(s.Type)), BillingTierOverride: s.BillingTierOverride,
 			Allowances: s.Allowances, Capabilities: s.CapabilitiesRaw,
+			UnusedCredit: s.UnusedCredit, AtZero: s.AtZero,
 		})
 		subscription.RemainderUnreadable = !domain.RemainderReadable(subscription, s.ShareRead, s.Shareless)
 		entry := newQuotaAccountEntry(s, caps)

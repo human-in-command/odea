@@ -98,6 +98,19 @@ func ProjectAlertHistoryOutcome(resolution string) apiv3.ForYouHistoryOutcome {
 	}
 }
 
+func KeyEntrustmentHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch apiv3.CredentialEntrustmentState(state) {
+	case apiv3.CredentialEntrustmentRefused:
+		return apiv3.ForYouHistoryOutcomeDenied
+	case apiv3.CredentialEntrustmentExpired:
+		return apiv3.ForYouHistoryOutcomeExpired
+	case apiv3.CredentialEntrustmentFailed:
+		return apiv3.ForYouHistoryOutcomeFailed
+	default:
+		return apiv3.ForYouHistoryOutcomeApproved
+	}
+}
+
 const PermissionReasonSessionEnded = "session_ended"
 
 func PermissionHistorySummary(reason string) string {

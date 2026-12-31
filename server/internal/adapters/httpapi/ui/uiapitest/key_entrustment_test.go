@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -242,5 +243,37 @@ func TestMachineDoesNotReceiveTheActionOfAnExpiredApproval(t *testing.T) {
 	quotas := bench.call(http.MethodGet, "/api/v3/ui/quotas", nil, bench.OpHeaders, http.StatusOK)
 	if !strings.Contains(string(quotas), `"key_entrustment":{"state":"expired"`) {
 		t.Error("the subscription does not say the request expired")
+	}
+}
+
+func TestSettledEntrustmentIsReadInHistoryWithItsReason(t *testing.T) {
+	bench := newEntrustBench(t)
+	work := bench.account("Work", plantedEntrustKey)
+	const otherKey = "planted-test-key-fedcba9876543210"
+	bench.account("Other", otherKey)
+
+	entries := func() []map[string]any {
+		var history struct {
+			Entries []map[string]any `json:"entries"`
+		}
+		raw := bench.call(http.MethodGet, "/api/v3/ui/for-you/history", nil, bench.OpHeaders, http.StatusOK)
+		if err := json.Unmarshal(raw, &history); err != nil {
+			t.Fatal(err)
+		}
+		return slices.DeleteFunc(history.Entries, func(entry map[string]any) bool { return entry["kind"] != "key_entrustment" })
+	}
+
+	requestID := bench.ask(work)
+	if got := entries(); len(got) != 0 {
+		t.Fatalf("a pending request is in history: %v", got)
+	}
+	actionID := bench.approve(requestID)
+	if got := entries(); len(got) != 1 || got[0]["sub_state"] != "approved" {
+		t.Fatalf("the accepted request: %v", got)
+	}
+	bench.send(actionID, otherKey, bench.MachHeaders, http.StatusConflict)
+	got := entries()
+	if len(got) != 1 || got[0]["outcome"] != "failed" || got[0]["summary"] != "fingerprint_mismatch" || got[0]["title"] != "Work" {
+		t.Fatalf("the failed request: %v", got)
 	}
 }

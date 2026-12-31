@@ -82,6 +82,8 @@ type ActionResultInput struct {
 	Result map[string]json.RawMessage
 	Detail string
 	Error  string
+
+	ReasonCode string
 }
 
 type OutOfCreditInput struct {

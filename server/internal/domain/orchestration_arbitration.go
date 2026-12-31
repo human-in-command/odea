@@ -119,7 +119,7 @@ func (a Arbiter) zdrExcluded(m AvailableModel) bool {
 }
 
 func (a Arbiter) keepsOut(m AvailableModel) bool {
-	return a.hasFlag(a.Suspended, m) || a.hasFlag(a.UnusableKey, m) || a.hasFlag(a.ManualOnly, m) || a.hasFlag(a.Unknown, m) ||
+	return a.hasFlag(a.Suspended, m) || a.hasFlag(a.UnusableKey, m) || a.hasFlag(a.ManualOnly, m) || a.hasFlag(a.BillsAtZero, m) || a.hasFlag(a.Unknown, m) ||
 		a.hasFlag(a.Supervised, m) || a.zdrExcluded(m) || a.localUnavailableOf(m) != "" ||
 		a.quotaPaused(m)
 }
