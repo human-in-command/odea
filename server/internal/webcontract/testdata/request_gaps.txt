@@ -36,10 +36,7 @@ POST /api/v3/connector/incidents | tool | hidden
 POST /api/v3/connector/out-of-credit | resets_at | hidden
 POST /api/v3/connector/out-of-credit | tool | hidden
 POST /api/v3/connector/rotation | force | hidden
-POST /api/v3/connector/turn-failures | credential_fingerprint | hidden
 POST /api/v3/connector/turn-failures | kind | hidden
-POST /api/v3/connector/turn-success | credential_fingerprint | hidden
-POST /api/v3/connector/turn-success | session_key | hidden
 POST /api/v3/connector/usage | totals | hidden
 POST /api/v3/connector/wait | timeout_s | hidden
 POST /api/v3/feedback | category | hidden
@@ -360,7 +357,6 @@ PUT /api/v3/connector/installations | installations[].account_type | hidden
 PUT /api/v3/connector/installations | installations[].accounts | hidden
 PUT /api/v3/connector/installations | installations[].capabilities | hidden
 PUT /api/v3/connector/installations | installations[].compat_status | hidden
-PUT /api/v3/connector/installations | installations[].managed_accounts | hidden
 PUT /api/v3/connector/installations | installations[].mcp | hidden
 PUT /api/v3/connector/installations | installations[].missing_kinds | hidden
 PUT /api/v3/connector/installations | installations[].parallel_accounts | hidden

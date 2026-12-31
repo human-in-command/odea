@@ -178,7 +178,7 @@ type rawInstallation struct {
 	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"hidden"`
 	ParallelAccounts   *bool                        `json:"parallel_accounts" api:"hidden"`
 	AcceptedAccess     *[]apiv3.AcceptedAccess      `json:"accepted_access" api:"items=@acceptedAccessShape,null"`
-	ManagedAccounts    []apiv3.ManagedAccountModels `json:"managed_accounts" api:"hidden"`
+	ManagedAccounts    []apiv3.ManagedAccountModels `json:"managed_accounts" api:"items=@managedAccountModelsShape,null"`
 	LaunchConsent      *apiv3.LaunchConsent         `json:"launch_consent" api:"type=@launchConsentShape,null"`
 	AvailableVersion   string                       `json:"available_version" api:"null,max=64"`
 	AvailableCheckedAt string                       `json:"available_checked_at" api:"null,max=40"`

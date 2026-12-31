@@ -2017,6 +2017,12 @@ paths:
         - clients
       security:
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TurnSuccessIn'
       responses:
         '200':
           description: Successful response
@@ -19134,6 +19140,9 @@ components:
           type: boolean
           title: Gave Up
           default: false
+        credential_fingerprint:
+          type: string
+          title: Credential Fingerprint
       type: object
       required:
         - session_key
@@ -22566,6 +22575,13 @@ components:
               type: array
             - type: 'null'
           title: Accepted Access
+        managed_accounts:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/ManagedAccountModelsIn'
+              type: array
+            - type: 'null'
+          title: Managed Accounts
       additionalProperties: false
       type: object
       required:
@@ -23238,6 +23254,34 @@ components:
         - access_mode
         - delivery
       title: AcceptedAccessIn
+    ManagedAccountModelsIn:
+      properties:
+        tool_account_id:
+          type: integer
+          title: Tool Account Id
+        models:
+          items:
+            anyOf:
+              - type: string
+              - $ref: '#/components/schemas/ModelIn'
+          type: array
+          title: Models
+      additionalProperties: false
+      type: object
+      required:
+        - tool_account_id
+        - models
+      title: ManagedAccountModelsIn
+    TurnSuccessIn:
+      properties:
+        session_key:
+          type: string
+          title: Session Key
+        credential_fingerprint:
+          type: string
+          title: Credential Fingerprint
+      type: object
+      title: TurnSuccessIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
