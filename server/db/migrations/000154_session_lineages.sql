@@ -18,6 +18,9 @@ ALTER TABLE sessions
 CREATE INDEX IF NOT EXISTS ix_sessions_lineage
     ON sessions (lineage_id);
 
+-- The planner expects one row and picks nested loops: 52.7 s on 13,731 sessions, 1.5 s without.
+SET LOCAL enable_nestloop = off;
+
 WITH RECURSIVE
 owned AS (
     SELECT s.id, s.agent_id, s.relaunch_of, s.session_key, s.lineage_id,
@@ -108,3 +111,5 @@ UPDATE session_lineages sl
 SET current_session_id = a.tail
 FROM (SELECT joined, max(tail) AS tail FROM target WHERE joined IS NOT NULL GROUP BY joined) a
 WHERE sl.id = a.joined;
+
+SET LOCAL enable_nestloop = DEFAULT;
