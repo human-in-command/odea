@@ -43,6 +43,11 @@ func TestForYouHistoryOutcomes(t *testing.T) {
 		{"alert kept", ProjectAlertHistoryOutcome("kept"), apiv3.ForYouHistoryOutcomeKept},
 		{"alert restored", ProjectAlertHistoryOutcome("restored"), apiv3.ForYouHistoryOutcomeRestored},
 		{"alert superseded", ProjectAlertHistoryOutcome("superseded"), apiv3.ForYouHistoryOutcomeSuperseded},
+		{"key on its way", KeyEntrustmentHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
+		{"key delivered", KeyEntrustmentHistoryOutcome("done"), apiv3.ForYouHistoryOutcomeApproved},
+		{"key refused", KeyEntrustmentHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
+		{"key expired", KeyEntrustmentHistoryOutcome("expired"), apiv3.ForYouHistoryOutcomeExpired},
+		{"key failed", KeyEntrustmentHistoryOutcome("failed"), apiv3.ForYouHistoryOutcomeFailed},
 	} {
 		if !tc.got.Valid() {
 			t.Errorf("%s: invalid outcome %q", tc.name, tc.got)

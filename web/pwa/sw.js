@@ -186,7 +186,6 @@ const MODULES = [
   'for-you/for-you-governance.ts',
   'for-you/for-you-images-pure.ts',
   'for-you/for-you-key-entrustment-pure.ts',
-  'for-you/for-you-key-entrustment.ts',
   'for-you/for-you-motion-pure.ts',
   'for-you/for-you-motion.ts',
   'for-you/for-you-ops.ts',

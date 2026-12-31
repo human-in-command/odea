@@ -3,6 +3,9 @@ import { alertText } from '../admin/logins-pure.ts';
 import { formatProjectAlertSummary } from '../projects/repositories-pure.ts';
 import { launchConsentView } from '../machines/launch-consent-pure.ts';
 import { enrollmentText, factorLine, factorReminderKey, requestAuthor } from './for-you-pure.ts';
+import { keyEntrustmentLines } from './for-you-key-entrustment-pure.ts';
+import type { KeyEntrustmentCard } from './for-you-key-entrustment-pure.ts';
+import { formatShortDayTime } from '../core/formats-pure.ts';
 import { gatewayProposalView, pendingInviteView, unapprovedRepositoryView } from './for-you-sections-pure.ts';
 
 export type SharedContext = {
@@ -30,6 +33,7 @@ export type SystemView = {
   key: string;
   kind: string;
   urgent: boolean;
+  yields?: boolean;
   asks: boolean;
   item: any;
   at: string;
@@ -54,11 +58,13 @@ export type Names = {
   session: (item: any) => string;
   agent: (address: string) => string;
   admin?: boolean;
+  tool?: (id: string) => string;
 };
 
 export const SCREENS = {
   sessions: () => ({ href: '/sessions', label: tp('sys.see_session') }),
   machines: () => ({ href: '/machines', label: tp('sys.see_machines') }),
+  subscriptions: () => ({ href: '/subscriptions', label: tp('sys.see_subscriptions') }),
   logins: () => ({ href: '/logins', label: tp('sys.see_logins') }),
   enrollments: () => ({ href: '/enrollments', label: tp('sys.see_enrollments') }),
 };
@@ -75,6 +81,26 @@ export function makeView(kind: string, id: string|number, item: any, fields: Par
 }
 
 export const filled = (list: {label: string, text: string|null|undefined}[]) => (list.filter((d) => d.text) as {label: string, text: string}[]);
+
+function odeaRequestView(kind: string, id: number, item: any, fields: Partial<SystemView> & {title: string}): SystemView {
+  return makeView(kind, id, item, { urgent: true, yields: true, asks: true, who: 'Odea', ...fields });
+}
+
+export function keyEntrustmentView(card: KeyEntrustmentCard, names: Names): SystemView {
+  const path = `/api/v3/ui/key-entrustments/${card.id}`;
+  const lines = keyEntrustmentLines({ ...card, stops_tools: (card.stops_tools || []).map(names.tool || ((t) => t)) });
+  return odeaRequestView('key', card.id, card, {
+    at: card.requested_at, threadId: card.thread_id, screen: SCREENS.subscriptions(),
+    title: tp('ke.title', { label: card.label, provider: card.provider }),
+    lines: [card.requester ? tp('ke.from', { who: names.agent(card.requester) }) : '',
+      ...lines.map((line) => tp(line.key, line.values)),
+      tp('ke.expires', { when: formatShortDayTime(new Date(card.expires_at)) })].filter(Boolean),
+    choices: [
+      { id: 'approve', label: tp('ke.accept'), path: `${path}/approve`, body: {}, toast: tp('ke.on_its_way', { machine: card.machine }) },
+      { id: 'refuse', label: tp('ke.refuse'), path: `${path}/refuse`, body: {} },
+    ],
+  });
+}
 
 export function inviteView(inv: any): SystemView {
   const v = pendingInviteView(inv);

@@ -401,3 +401,15 @@ test('friezeRows puts server-reminded rows in the set-aside group, as kind remin
   assert.equal('asideOrigin' in (reminded || {}), false);
   assert.deepEqual(rows.map((r) => r.key).filter((k) => k.startsWith('h-')), ['h-waiting', 'h-aside']);
 });
+
+test('a settled key request reads in history with what became of it', () => {
+  const entry = (sub_state, more = {}) => ({ kind: 'key_entrustment', id: 3, sub_state, outcome: 'approved', title: 'Alice API',
+    summary: '', detail: 'anthropic', machine_name: 'box', created_at: '2026-01-01T00:00:00Z', decided_at: '2026-01-01T00:00:00Z', ...more });
+  const translate = (key, values) => (values?.machine ? `${key}:${values.machine}` : key);
+  const failed = entryPastRow(entry('failed', { outcome: 'failed', summary: 'insecure_address' }), translate);
+  assert.equal(failed.excerpt, 'abonnements.key_found_insecure_address');
+  assert.equal(failed.by, 'other');
+  assert.equal(entryPastRow(entry('approved'), translate).excerpt, 'ke.on_its_way:box');
+  assert.equal(entryPastRow(entry('done'), translate).excerpt, 'ke.delivered:box');
+  assert.equal(entryPastRow(entry('refused', { outcome: 'denied' }), translate).excerpt, '');
+});

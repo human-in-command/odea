@@ -51409,6 +51409,7 @@ components:
             - enrollment
             - gateway_proposal
             - join_request
+            - key_entrustment
             - launch_consent
             - permission
             - project_alert
@@ -51717,6 +51718,7 @@ components:
         - label
         - machine
         - provider
+        - requested_at
         - requester
         - state
         - stops_tools
@@ -51731,6 +51733,8 @@ components:
         machine:
           type: string
         provider:
+          type: string
+        requested_at:
           type: string
         requester:
           type: string

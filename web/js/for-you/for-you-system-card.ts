@@ -7,6 +7,7 @@ import { getCurrentUser, isPlatformAdmin } from '../shell/state.ts';
 import { choiceBlock } from './for-you-system-choices.ts';
 import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';
+import { toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
 import { systemViews, viewSignature } from './for-you-system-pure.ts';
 
@@ -29,7 +30,7 @@ export type CardParts = {
   reason?: HTMLInputElement|null;
 };
 
-const names = () => ({ session: doSessionName, agent: humanAgent,
+const names = () => ({ session: doSessionName, agent: humanAgent, tool: toolDisplayName,
   admin: getCurrentUser() !== null && isPlatformAdmin() });
 
 export const views = () => systemViews(ptState.data, names());

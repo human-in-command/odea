@@ -13,6 +13,7 @@ const (
 	ForYouHistoryKindAgentInvite     ForYouHistoryKind = "agent_invite"
 	ForYouHistoryKindGatewayProposal ForYouHistoryKind = "gateway_proposal"
 	ForYouHistoryKindProjectAlert    ForYouHistoryKind = "project_alert"
+	ForYouHistoryKindKeyEntrustment  ForYouHistoryKind = "key_entrustment"
 )
 
 func AllForYouHistoryKinds() []ForYouHistoryKind {
@@ -25,6 +26,7 @@ func AllForYouHistoryKinds() []ForYouHistoryKind {
 		ForYouHistoryKindAgentInvite,
 		ForYouHistoryKindGatewayProposal,
 		ForYouHistoryKindProjectAlert,
+		ForYouHistoryKindKeyEntrustment,
 	}
 }
 
