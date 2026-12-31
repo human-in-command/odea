@@ -27,6 +27,10 @@ type commandUsagePayload struct {
 	Uses      int64  `json:"uses"`
 }
 
+type commandUsageBody struct {
+	Totals []commandUsagePayload `json:"totals"`
+}
+
 // handlePostCommandUsage receives a connector's totals of the commands run on
 // its machine. The day is the server's: no machine clock is trusted.
 func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request) {
@@ -34,9 +38,7 @@ func (rt *Router) handlePostCommandUsage(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	var req struct {
-		Totals []commandUsagePayload `json:"totals"`
-	}
+	var req commandUsageBody
 	if err := httpx.DecodeJSON(w, r, &req, 0); err != nil {
 		httpx.WriteError(w, r, rt.deps.Logger, err)
 		return

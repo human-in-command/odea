@@ -1,8 +1,7 @@
 
 import { appendAll, clear, h, textNotice, when } from '../core/core.ts';
 import { threadBannerState } from './decks-pure.ts';
-import { answerCount, answerElsewhere, answerParts, answerIsSent, answerLabels, answerLines, choicePanels, leftEmptyNote, sentElsewhere, typedAnswers, typedBlockIds } from './decks-answer-pure.ts';
-import { pendingRemarkCount } from './decks-round-pure.ts';
+import { answerCount, answerElsewhere, answerIsSent, answerLabels, answerLines, answerOf, sendButton, sentElsewhere, typedBlockIds } from './decks-answer-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { shortName } from './decks-screen-shared.ts';
 import { docOwnerName, draftPanels, isInPreparation, panelProgressView, preparationHead } from './decks-progress-pure.ts';
@@ -90,13 +89,8 @@ function buildNodes({ tid, docId, brs }: AnswerContext) {
 
 export type AnswerNodes = ReturnType<typeof buildNodes>;
 
-function answerOf({ state, brs, docId }: Pick<AnswerContext, 'state' | 'brs' | 'docId'>) {
-  return {
-    remarks: pendingRemarkCount(state.doc),
-    draft: brs.readDocument(docId),
-    typed: typedAnswers(state.blocks, (id) => brs.read(id)).length,
-    blocks: answerElsewhere(state.doc) ? [] : state.blocks,
-  };
+function answerSource({ state, brs, docId }: Pick<AnswerContext, 'state' | 'brs' | 'docId'>) {
+  return { doc: state.doc, blocks: state.blocks, drafts: brs, docId };
 }
 
 function drawPrepSend(ctx: AnswerContext, { field, prepSend }: AnswerNodes) {
@@ -152,21 +146,12 @@ function drawSend(ctx: AnswerContext, nodes: AnswerNodes) {
     drawPrepSend(ctx, nodes);
     return;
   }
-  const answer = answerOf(ctx);
-  const sent = sentOf(ctx);
-  const elsewhere = !!answerElsewhere(d);
-  const asks = !elsewhere && choicePanels(state.blocks).length > 0;
-  const parts = sent ? '' : answerParts(answer);
-  const label = tp(sent ? 'te.answer_add' : elsewhere ? 'te.answer_remark' : asks ? 'te.answer_mine' : 'te.answer_send');
-  send.textContent = parts ? `${label} · ${parts}` : label;
-  const typing = !!answer.draft.trim() || answer.typed > 0;
-  const unsent = !state.reader || state.reader.unsent;
-  const nothing = elsewhere ? !typing && !answer.remarks : !typing && !unsent;
-  send.disabled = state.busy || state.sending.size > 0 || state.gestures > 0 || nothing;
-  const line = sent || nothing ? '' : (!elsewhere && leftEmptyNote(state.blocks)) || tp('te.answer_back');
-  send.title = line;
-  outcome.textContent = line;
-  field.classList.toggle('mine', !!answer.draft.trim());
+  const button = sendButton({ ...answerSource(ctx), reader: state.reader, sent: sentOf(ctx), busy: state.busy, sending: state.sending, gestures: state.gestures });
+  send.textContent = button.label;
+  send.disabled = button.disabled;
+  send.title = button.hint;
+  outcome.textContent = button.hint;
+  field.classList.toggle('mine', button.mine);
 }
 
 function drawAnswerOf(ctx: AnswerContext, nodes: AnswerNodes) {
@@ -221,7 +206,7 @@ function drawAnswerOf(ctx: AnswerContext, nodes: AnswerNodes) {
 }
 
 export function answersLabelOf(o: Pick<AnswerContext, 'state' | 'local' | 'brs' | 'docId'>): string {
-  return sentOf(o) ? tp('te.answer_sent') : `${tp('te.answer_yours')} · ${answerCount(answerOf(o))}`;
+  return sentOf(o) ? tp('te.answer_sent') : `${tp('te.answer_yours')} · ${answerCount(answerOf(answerSource(o)))}`;
 }
 
 export function createDeckAnswer({
@@ -263,7 +248,7 @@ export function createDeckAnswer({
   nodes.send.addEventListener('click', sendAnswer);
   nodes.prepSend.addEventListener('click', sendDraftRemark);
   nodes.file.addEventListener('click', () => fileUnanswered(!sentOf(ctx)
-    && answerCount(answerOf(ctx)) > 0));
+    && answerCount(answerOf(answerSource(ctx))) > 0));
   nodes.field.addEventListener('input', () => { brs.keepDocument(docId, nodes.field.value); drawSend(ctx, nodes); });
   nodes.field.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {

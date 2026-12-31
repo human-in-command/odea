@@ -1,5 +1,6 @@
 
 import { choicesElsewhere, readerGesture } from './decks-answer-pure.ts';
+import { createGestures } from './decks-gestures-run-pure.ts';
 import { api } from '../core/core.ts';
 import { authorName } from '../messages/messages.ts';
 import { archivedDocumentMessage } from '../documents/documents-pure.ts';
@@ -134,62 +135,45 @@ export function createDeckDecide({
     signalTimer = setTimeout(() => { signal.hidden = true; }, 6000);
   }
 
+  function moveOn(id: number, status: string, before: number[], advance: boolean) {
+    if (state.oneAtATime) {
+      const next = status !== 'to_review' && state.current === id ? nextUndecided(before, undecidedIds(state.blocks), id) : null;
+      if (next !== null) setCurrent(next);
+    } else if (advance && status !== 'to_review') {
+      const after = ids();
+      const next = nextAfter(before, id, after);
+      if (next === null || before.indexOf(next) < before.indexOf(id)) {
+        if (state.mode === 'mobile') state.atEnd = true; else if (next !== null) setCurrent(next);
+      } else if (next === id) nextOrEnd(id);
+      else { setCurrent(next); stack.dataset.sens = 'suivant'; }
+    }
+  }
+
   async function decide(
     id: number, clicked: string, advance: boolean, mouse = false,
   ) {
-    const b = block(id);
-    if (!b || b.archived || !canWrite() || choicesElsewhere(state.doc) || state.sending.has(id)) return;
-    const status = clickStatus(b.status, clicked);
-    if (!status) return;
-    const before = ids();
-    syncLiveDrafts();
-    state.sending.add(id);
-    state.notes.delete(id);
-    draw();
-    try {
-      const r: Reply<'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status'> = await readerGesture(state, read, () => api('POST', onVersion(`/api/v3/ui/threads/${tid}/blocks/${id}/status`, state.doc?.round), { status, version: b.version }));
-      if (r && r.block) {
-        state.blocks = replaceBlock(state.blocks, mergeBlockUpdate(block(id), screenBlock(r.block)));
-      }
-      state.later.delete(id);
-      state.sending.delete(id);
-      // Keep card visible when reset to to_review.
-      if (state.oneAtATime) {
-        const next = status !== 'to_review' && state.current === id ? nextUndecided(before, undecidedIds(state.blocks), id) : null;
-        if (next !== null) setCurrent(next);
-      } else if (advance && status !== 'to_review') {
-        const after = ids();
-        const next = nextAfter(before, id, after);
-        if (next === null || before.indexOf(next) < before.indexOf(id)) {
-          if (state.mode === 'mobile') state.atEnd = true; else if (next !== null) setCurrent(next);
-        } else if (next === id) nextOrEnd(id);
-        else { setCurrent(next); stack.dataset.sens = 'suivant'; }
-      }
-      state.focus = focusDecision(before, id, clicked, advance || (state.oneAtATime && state.current !== id));
-      if (mouse && state.focus) state.focus.defiler = false;
-    } catch (err) {
-      const e = (err as Failure);
-      state.sending.delete(id);
-      const c = conflict(e, authorName, blockChoices(choiceHolder(e.body && e.body.block)));
-      let reread = false;
-      if (c) {
-        // 409 block omits remarks; merge known remarks and refresh immediately.
-        state.blocks = replaceBlock(state.blocks, mergeConflict(block(id), c.block));
-        state.notes.set(id, c.message);
-        reread = true;
-      } else {
-        const light = archivedDocumentMessage(e, words());
-        // Server invalid_field message is for agents; show localized fallback instead.
-        const invalid = e.body && e.body.error === 'invalid_field';
-        state.notes.set(id, light || (invalid && tp('te.status_failed')) || (e.body && e.body.why) || e.message || tp('te.status_failed'));
-        if (light) read();
-      }
-      state.focus = { ...decisionButton(id, clicked), defiler: !mouse };
-      draw();
-      if (reread) read();
-      return;
-    }
-    draw();
+    let before = ([] as number[]);
+    const gesture = createGestures({
+      state, tid, docId,
+      ports: {
+        post: (path, body) => readerGesture(state, read, () => api('POST', path, body)),
+        choiceNames: () => ({ nameIt: authorName, words: words() }),
+        settled: (event, effects) => {
+          if (event.type === 'choice_pressed' && effects.length) { before = ids(); syncLiveDrafts(); }
+          if (event.type === 'choice_confirmed') {
+            moveOn(id, event.status, before, advance);
+            state.focus = focusDecision(before, id, clicked, advance || (state.oneAtATime && state.current !== id));
+            if (mouse && state.focus) state.focus.defiler = false;
+          }
+          if (event.type === 'choice_refused') state.focus = { ...decisionButton(id, clicked), defiler: !mouse };
+        },
+        show: (effect) => {
+          if (effect.type === 'redraw') draw();
+          if (effect.type === 'read_deck') read();
+        },
+      },
+    });
+    await gesture({ type: 'choice_pressed', block: id, clicked, canWrite: canWrite() });
   }
 
   const toggleFavorite = createFavoriteToggle(ctx, doSignal);

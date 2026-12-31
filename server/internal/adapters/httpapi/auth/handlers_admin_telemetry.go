@@ -45,11 +45,12 @@ func feedbackRowToJSON(row authports.AgentFeedbackRow) agentFeedbackItem {
 }
 
 type createFeedbackRequest struct {
-	Category string `json:"category"`
-	Title    string `json:"title"`
-	Detail   string `json:"detail"`
-	Command  string `json:"command"`
-	ThreadID *int64 `json:"thread_id"`
+	_        struct{} `api:"optional"`
+	Category string   `json:"category"`
+	Title    string   `json:"title"`
+	Detail   string   `json:"detail"`
+	Command  string   `json:"command"`
+	ThreadID *int64   `json:"thread_id"`
 }
 
 type patchFeedbackRequest struct {
