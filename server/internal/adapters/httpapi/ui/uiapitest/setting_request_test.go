@@ -1,12 +1,15 @@
 package uiapitest
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"odea/server/internal/testhttp"
 	"odea/shared/apiv3"
 )
 
@@ -82,5 +85,69 @@ func TestProposedSettingChangedMeanwhileOrRefusedChangesNothing(t *testing.T) {
 		if !strings.Contains(history, want) {
 			t.Fatalf("history lacks %s: %s", want, history)
 		}
+	}
+}
+
+func (bench *entrustBench) anotherPerson() map[string]string {
+	bench.t.Helper()
+	var organizationID int64
+	if err := bench.Pool.QueryRow(context.Background(), `SELECT id FROM organizations ORDER BY id LIMIT 1`).Scan(&organizationID); err != nil {
+		bench.t.Fatal(err)
+	}
+	var invited struct {
+		Code string `json:"code"`
+	}
+	raw := bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", organizationID),
+		map[string]any{"role": "member", "team_id": bench.TeamID(bench.t)}, bench.OpHeaders, http.StatusCreated)
+	if err := json.Unmarshal(raw, &invited); err != nil {
+		bench.t.Fatal(err)
+	}
+	resp, raw := testhttp.RtJSON(bench.t, bench.Srv, http.MethodPost, "/api/v3/ui/invitations/accept",
+		map[string]any{"code": invited.Code, "login": "bob", "display_name": "Bob", "personal_code": "bob-secret-code-1234"},
+		map[string]string{"X-Odea-Interface": "1"})
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "__Host-odea_interface" {
+			return map[string]string{"Cookie": cookie.Name + "=" + cookie.Value, "X-Odea-Interface": "1"}
+		}
+	}
+	bench.t.Fatalf("no session for the invited person: %d %s", resp.StatusCode, raw)
+	return nil
+}
+
+func TestProposedSettingIsOutOfReachOfAnotherPerson(t *testing.T) {
+	bench := newEntrustBench(t)
+	work := bench.account("Work", plantedEntrustKey)
+	asked := bench.propose(work, "mode", "manual", http.StatusCreated).Request.ID
+	other := bench.anotherPerson()
+
+	if seen := string(bench.call(http.MethodGet, "/api/v3/ui/for-you", nil, other, http.StatusOK)); strings.Contains(seen, "planted reason") {
+		t.Fatalf("another person sees the card: %s", seen)
+	}
+	for _, verb := range []string{"approve", "refuse"} {
+		bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/subscription-requests/%d/%s", asked, verb), nil, other, http.StatusNotFound)
+	}
+	if bench.manualMarks(work) != 0 {
+		t.Fatal("another person's answer was applied")
+	}
+	if pending := bench.Count(t, `SELECT count(*) FROM credential_entrustments WHERE id = $1 AND state = 'pending'`, asked); pending != 1 {
+		t.Fatal("another person closed the request")
+	}
+}
+
+func TestExpiredSettingRequestChangesNothing(t *testing.T) {
+	bench := newEntrustBench(t)
+	work := bench.account("Work", plantedEntrustKey)
+	asked := bench.propose(work, "mode", "manual", http.StatusCreated).Request.ID
+	bench.Clk.Current = bench.Clk.Current.Add(25 * time.Hour)
+
+	if bench.manualMarks(work) != 0 {
+		t.Fatal("applied without an answer")
+	}
+	bench.answer(asked, "approve", http.StatusGone)
+	if closed, err := bench.Orch.ToolAccounts().ExpireSubscriptionRequests(context.Background(), bench.Clk.Now()); err != nil || closed != 1 {
+		t.Fatalf("expired = %d, %v", closed, err)
+	}
+	if bench.manualMarks(work) != 0 {
+		t.Fatal("applied after the request expired")
 	}
 }

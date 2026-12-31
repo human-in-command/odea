@@ -637,7 +637,7 @@
         {
           "name": "setting",
           "type": "string",
-          "help": "mode (auto, manual, suspended), preferred_tool (a tool or none) or cache_ttl (5m, 1h, default)"
+          "help": "mode (auto, manual, suspended), preferred_tool (a tool or none) or prompt_cache_ttl (5m, 1h, default)"
         },
         {
           "name": "value",

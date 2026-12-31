@@ -27,12 +27,12 @@ test('a paid subscription put back in auto says its credit can be spent', () => 
   assert.deepEqual(modeConsequenceKeys(mode), ['sr.mode_auto', 'sr.paid']);
   assert.deepEqual(modeConsequenceKeys({ ...mode, paid: false }), ['sr.mode_auto']);
   assert.deepEqual(modeConsequenceKeys({ ...mode, value: 'manual' }), ['sr.mode_manual']);
-  assert.deepEqual(modeConsequenceKeys({ ...mode, setting: 'cache_ttl', value: '1h' }), []);
+  assert.deepEqual(modeConsequenceKeys({ ...mode, setting: 'prompt_cache_ttl', value: '1h' }), []);
 });
 
 test('closed values are translated, tool names and durations are shown as they are', () => {
   assert.equal(settingValueKey('mode', 'suspended'), 'abonnements.arb_suspended');
   assert.equal(settingValueKey('preferred_tool', 'none'), 'sr.no_tool');
-  assert.equal(settingValueKey('cache_ttl', 'default'), 'sr.default_ttl');
-  assert.equal(settingValueKey('cache_ttl', '1h'), null);
+  assert.equal(settingValueKey('prompt_cache_ttl', 'default'), 'sr.default_ttl');
+  assert.equal(settingValueKey('prompt_cache_ttl', '1h'), null);
 });

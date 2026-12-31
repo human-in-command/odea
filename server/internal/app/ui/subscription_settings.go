@@ -33,7 +33,7 @@ func (s *Service) CheckSubscriptionSetting(ctx context.Context, ownerUserID, acc
 		return string(facts.Mode()), asked, nil
 	case apiv3.SubscriptionSettingPreferredTool:
 		return s.checkProposedTool(ctx, ownerUserID, account, asked)
-	case apiv3.SubscriptionSettingCacheTTL:
+	case apiv3.SubscriptionSettingPromptCacheTTL:
 		if asked != domain.SettingDefaultCacheTTL {
 			if _, err := s.checkPromptCacheTTL(ctx, ownerUserID, accountID, asked); err != nil {
 				return "", "", err
@@ -45,7 +45,7 @@ func (s *Service) CheckSubscriptionSetting(ctx context.Context, ownerUserID, acc
 		}
 		return current, asked, nil
 	}
-	return "", "", domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool or cache_ttl.")
+	return "", "", domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool or prompt_cache_ttl.")
 }
 
 func (s *Service) checkProposedTool(ctx context.Context, ownerUserID int64, account domain.ToolAccount, asked string) (current, normalized string, err error) {
@@ -77,12 +77,12 @@ func (s *Service) ApplySubscriptionSetting(ctx context.Context, actor domain.Act
 		}
 		_, err := s.SetToolAccountPreferredTool(ctx, actor, accountID, value)
 		return err
-	case apiv3.SubscriptionSettingCacheTTL:
+	case apiv3.SubscriptionSettingPromptCacheTTL:
 		if value == domain.SettingDefaultCacheTTL {
 			value = ""
 		}
 		_, err := s.SetToolAccountPromptCacheTTL(ctx, actor, accountID, value)
 		return err
 	}
-	return domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool or cache_ttl.")
+	return domain.InvalidInput(apiv3.CodeInvalidField, "setting is not valid.", "Send mode, preferred_tool or prompt_cache_ttl.")
 }

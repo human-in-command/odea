@@ -30,7 +30,7 @@ func (request SubscriptionRequest) AsksKey() bool {
 func CheckSettingProposal(setting apiv3.SubscriptionSetting, why string) *Refusal {
 	if !slices.Contains(ProposableSettings(), setting) {
 		return InvalidInput(apiv3.CodeInvalidField, "setting is not one a session can propose.",
-			"Send mode, preferred_tool or cache_ttl.")
+			"Send mode, preferred_tool or prompt_cache_ttl.")
 	}
 	if length := utf8.RuneCountInString(strings.TrimSpace(why)); length == 0 || length > settingWhyMaxRunes {
 		return InvalidInput(apiv3.CodeInvalidField, "why must say in 1 to 500 characters why the owner should change it.",

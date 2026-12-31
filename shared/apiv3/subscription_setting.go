@@ -5,10 +5,10 @@ import "slices"
 type SubscriptionSetting string
 
 const (
-	SubscriptionSettingEntrustKey    SubscriptionSetting = "entrust_key"
-	SubscriptionSettingMode          SubscriptionSetting = "mode"
-	SubscriptionSettingPreferredTool SubscriptionSetting = "preferred_tool"
-	SubscriptionSettingCacheTTL      SubscriptionSetting = "cache_ttl"
+	SubscriptionSettingEntrustKey     SubscriptionSetting = "entrust_key"
+	SubscriptionSettingMode           SubscriptionSetting = "mode"
+	SubscriptionSettingPreferredTool  SubscriptionSetting = "preferred_tool"
+	SubscriptionSettingPromptCacheTTL SubscriptionSetting = "prompt_cache_ttl"
 )
 
 func AllSubscriptionSettings() []SubscriptionSetting {
@@ -16,7 +16,7 @@ func AllSubscriptionSettings() []SubscriptionSetting {
 		SubscriptionSettingEntrustKey,
 		SubscriptionSettingMode,
 		SubscriptionSettingPreferredTool,
-		SubscriptionSettingCacheTTL,
+		SubscriptionSettingPromptCacheTTL,
 	}
 }
 

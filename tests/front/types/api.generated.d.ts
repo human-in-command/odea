@@ -3970,7 +3970,7 @@ export interface Apiv3SubscriptionRequestRecorded {
 }
 
 /** Go: odea/shared/apiv3.SubscriptionSetting */
-export type Apiv3SubscriptionSetting = 'cache_ttl' | 'entrust_key' | 'mode' | 'preferred_tool';
+export type Apiv3SubscriptionSetting = 'entrust_key' | 'mode' | 'preferred_tool' | 'prompt_cache_ttl';
 
 /** Go: odea/shared/apiv3.TakeAnnouncementResponse */
 export interface Apiv3TakeAnnouncementResponse {

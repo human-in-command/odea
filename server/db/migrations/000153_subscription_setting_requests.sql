@@ -6,7 +6,7 @@
 
 ALTER TABLE credential_entrustments
     ADD COLUMN IF NOT EXISTS change TEXT NOT NULL DEFAULT 'entrust_key'
-        CHECK (change IN ('entrust_key', 'mode', 'preferred_tool', 'cache_ttl')),
+        CHECK (change IN ('entrust_key', 'mode', 'preferred_tool', 'prompt_cache_ttl')),
     ADD COLUMN IF NOT EXISTS value_before TEXT,
     ADD COLUMN IF NOT EXISTS value_asked TEXT,
     ADD COLUMN IF NOT EXISTS message_id BIGINT REFERENCES messages(id) ON DELETE SET NULL;

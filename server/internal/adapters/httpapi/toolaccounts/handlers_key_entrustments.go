@@ -18,7 +18,7 @@ type keyEntrustmentBody struct {
 }
 
 type settingRequestBody struct {
-	Setting  apiv3.SubscriptionSetting `json:"setting" api:"required"`
+	Setting  apiv3.SubscriptionSetting `json:"setting" api:"required,enum=mode|preferred_tool|prompt_cache_ttl"`
 	Value    string                    `json:"value" api:"required,max=80,min=1"`
 	Why      string                    `json:"why" api:"required,max=500,min=1"`
 	ThreadID int64                     `json:"thread_id" api:"required"`

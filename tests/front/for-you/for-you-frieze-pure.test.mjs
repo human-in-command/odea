@@ -421,8 +421,8 @@ test('a settled key request reads in history with what became of it', () => {
   assert.equal(entryPastRow(entry('approved'), translate).excerpt, 'ke.on_its_way:box');
   assert.equal(entryPastRow(entry('done'), translate).excerpt, 'ke.delivered:box');
   assert.equal(entryPastRow(entry('refused', { outcome: 'denied' }), translate).excerpt, '');
-  const setting = { setting: 'cache_ttl', value_before: 'default', value: '1h', machine_name: '' };
-  assert.equal(entryPastRow(entry('done', setting), translate).excerpt, 'sr.change_cache_ttl');
+  const setting = { setting: 'prompt_cache_ttl', value_before: 'default', value: '1h', machine_name: '' };
+  assert.equal(entryPastRow(entry('done', setting), translate).excerpt, 'sr.change_prompt_cache_ttl');
   assert.equal(entryPastRow(entry('done', setting), translate).title, 'frise.hist_setting_title');
-  assert.equal(entryPastRow(entry('failed', setting), translate).excerpt, 'sr.change_cache_ttl. sr.outdated');
+  assert.equal(entryPastRow(entry('failed', setting), translate).excerpt, 'sr.change_prompt_cache_ttl. sr.outdated');
 });

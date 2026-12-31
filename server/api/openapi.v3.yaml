@@ -24506,10 +24506,10 @@ components:
         setting:
           type: string
           enum:
-            - cache_ttl
             - entrust_key
             - mode
             - preferred_tool
+            - prompt_cache_ttl
           title: Setting
         value:
           type: string
@@ -35206,10 +35206,10 @@ components:
         setting:
           type: string
           enum:
-            - cache_ttl
             - entrust_key
             - mode
             - preferred_tool
+            - prompt_cache_ttl
         state:
           type: string
           enum:
@@ -51638,10 +51638,10 @@ components:
         setting:
           type: string
           enum:
-            - cache_ttl
             - entrust_key
             - mode
             - preferred_tool
+            - prompt_cache_ttl
         spaces:
           type:
             - array
@@ -52459,10 +52459,10 @@ components:
         setting:
           type: string
           enum:
-            - cache_ttl
             - entrust_key
             - mode
             - preferred_tool
+            - prompt_cache_ttl
         state:
           type: string
           enum:

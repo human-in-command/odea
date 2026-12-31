@@ -228,7 +228,7 @@ export const TEXTS: Record<string, string> = {
   'sr.accept': 'Appliquer ce changement',
   'sr.change_mode': 'Mode : {before} → {value}',
   'sr.change_preferred_tool': 'Outil préféré : {before} → {value}',
-  'sr.change_cache_ttl': 'Durée du cache : {before} → {value}',
+  'sr.change_prompt_cache_ttl': 'Durée du cache : {before} → {value}',
   'sr.mode_auto': 'Odea pourra choisir cet abonnement de lui-même.',
   'sr.mode_manual': 'Odea ne le choisira plus de lui-même.',
   'sr.mode_suspended': 'Plus rien ne tournera dessus.',
