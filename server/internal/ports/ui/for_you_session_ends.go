@@ -23,6 +23,5 @@ type UIForYouSessionEndRow struct {
 }
 
 type UIForYouOwnerCardRepository interface {
-	ListForYouSessionEnds(ctx context.Context, ownerUserID int64) ([]UIForYouSessionEndRow, error)
-	ListForYouSecretApprovals(ctx context.Context, ownerUserID int64, now time.Time) ([]UIForYouSecretApprovalRow, error)
+	ListForYouOwnerCards(ctx context.Context, ownerUserID int64, now time.Time) ([]UIForYouSessionEndRow, []UIForYouSecretApprovalRow, error)
 }

@@ -119,8 +119,7 @@ func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	extras := h.loadForYouSections(ctx, actor.UserID, now, s)
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
 	s.launchConsents = h.forYouSectionConsents(ctx, actor.UserID, extras)
-	s.sessionEnds = h.forYouSessionEnds(ctx, actor.UserID)
-	s.secretApprovals = h.forYouSecretApprovals(ctx, actor.UserID)
+	s.sessionEnds, s.secretApprovals = h.forYouOwnerCards(ctx, actor.UserID)
 	timer.Mark("sections")
 }
 

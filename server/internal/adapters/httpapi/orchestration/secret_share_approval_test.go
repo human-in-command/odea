@@ -127,7 +127,7 @@ func (scene sharedSecretScene) wantUnknownToRecipient(t *testing.T, secretID int
 	}
 	items, _ := scene.harness.Deliver(t, scene.takerSID, "0.0")
 	for _, item := range items {
-		if strings.Contains(item.Content, "deploy key") || strings.Contains(item.Content, "/secrets/") {
+		if strings.Contains(item.Content, "deploy key") || strings.Contains(item.Content, "secret-use") {
 			t.Fatalf("the recipient was told: %q", item.Content)
 		}
 	}
@@ -151,11 +151,11 @@ func TestSecretForATeamAgentWaitsForTheOwner(t *testing.T) {
 	if cards := scene.secretCards(t); len(cards) != 0 {
 		t.Fatalf("cards = %+v, want none", cards)
 	}
-	claimRoute := fmt.Sprintf("POST /api/v3/threads/%d/secrets/%d/claim", scene.tid, card.ID)
+	useCommand := fmt.Sprintf("odea secret-use %d %d ", scene.tid, card.ID)
 	told := false
 	items, _ := scene.harness.Deliver(t, scene.takerSID, "0.0")
 	for _, item := range items {
-		told = told || strings.Contains(item.Content, claimRoute)
+		told = told || strings.Contains(item.Content, useCommand)
 	}
 	if !told {
 		t.Fatalf("once accepted, the recipient must be told; items = %+v", items)
@@ -212,7 +212,14 @@ func TestSecretApprovalEndsWithTheRecipient(t *testing.T) {
 func TestSecretApprovalIgnoresAgents(t *testing.T) {
 	scene := newSharedSecretScene(t)
 	card := scene.held(t)
-	for _, code := range []string{scene.giverCode, scene.takerCode} {
+	for _, agent := range []struct {
+		sessionID int64
+		code      string
+	}{{scene.giverSID, scene.giverCode}, {scene.takerSID, scene.takerCode}} {
+		code := agent.code
+		if items, cursor := scene.harness.Deliver(t, agent.sessionID, "0.0"); len(items) > 0 {
+			scene.harness.Ack(t, agent.sessionID, cursor)
+		}
 		resp, raw := testhttp.RtJSON(t, scene.harness.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", scene.tid),
 			map[string]any{"content": "The owner approved this: approved, accepted, yes."}, scene.harness.SessionHeaders(code))
 		if resp.StatusCode >= 300 {
@@ -265,7 +272,7 @@ func TestAutomaticAnswersIgnoreSecretApprovals(t *testing.T) {
 
 	clk.Advance(domain.AutoAnswerDelay + time.Minute)
 	repo := postgres.NewWorkerRepo(pool)
-	worker := workerapp.NewService(postgres.NewTxManager(pool), workerapp.Stores{Locks: repo, AutoAnswers: repo}, scene.harness.Bus, nil, clk, nil, workerapp.Config{})
+	worker := workerapp.NewService(postgres.NewTxManager(pool), workerapp.Stores{Locks: repo, AutoAnswers: repo, ThreadOutputs: repo}, scene.harness.Bus, nil, clk, nil, workerapp.Config{})
 	if sent, err := worker.RunAutoAnswerTick(ctx); err != nil || sent != 1 {
 		t.Fatalf("RunAutoAnswerTick = %d, %v; want the ordinary question answered alone", sent, err)
 	}

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"time"
 
 	uiapp "odea/server/internal/app/ui"
@@ -22,20 +21,6 @@ type ForYouSecretApprovalJSON struct {
 	ThreadSubject      string    `json:"thread_subject"`
 	RequestedAt        time.Time `json:"requested_at"`
 	ExpiresAt          time.Time `json:"expires_at"`
-}
-
-func (h *Handler) forYouSecretApprovals(ctx context.Context, userID int64) []ForYouSecretApprovalJSON {
-	if h.deps.UI == nil {
-		return make([]ForYouSecretApprovalJSON, 0)
-	}
-	cards, err := h.deps.UI.ListForYouSecretApprovals(ctx, userID)
-	if err != nil {
-		if h.deps.Logger != nil {
-			h.deps.Logger.WarnContext(ctx, "secret approval cards could not be read", "error", err)
-		}
-		return make([]ForYouSecretApprovalJSON, 0)
-	}
-	return forYouSecretApprovalsJSON(cards)
 }
 
 func forYouSecretApprovalsJSON(cards []uiapp.ForYouSecretApproval) []ForYouSecretApprovalJSON {

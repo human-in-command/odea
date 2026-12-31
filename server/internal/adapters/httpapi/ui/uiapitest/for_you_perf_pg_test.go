@@ -202,10 +202,11 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	}
 	// With reqcache, publicNameCache, batched ForYouAlerts, batched availabilities,
 	// consolidated LoadDeckNewsBulk, and grouped deck, unapproved-repo, and working-state
-	// reads, a multi-owner/multi-team/multi-repo/multi-alert request stays at 21 round
-	// trips (down from 50 on PostgreSQL 17 across #3146 lots 1-3, 65+ before PR1).
-	// Measured on PostgreSQL 17: 21 for this dataset. No margin: every new query must be justified.
-	const ceiling = 21
+	// reads, and one read for both kinds of owner decision cards (session ends and
+	// held secrets), a multi-owner/multi-team/multi-repo/multi-alert request stays at
+	// 22 round trips (down from 50 on PostgreSQL 17 across #3146 lots 1-3, 65+ before PR1).
+	// Measured on PostgreSQL 17: 22 for this dataset. No margin: every new query must be justified.
+	const ceiling = 22
 	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", count, ceiling)
 	if count > ceiling {
 		t.Fatalf("GET /api/v3/ui/for-you issued %d queries, exceeds ceiling %d", count, ceiling)
