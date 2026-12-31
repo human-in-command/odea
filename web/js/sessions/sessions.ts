@@ -16,7 +16,7 @@ import { $, api, afterAction, appendAll, modelLabel, clear, errorBox, h, navigat
 import { choiceChips } from '../core/filter-bar.ts';
 import { threadAAddStrip, handoffNoteStrip, handoffStrip, batchHandoffStrip, renameStrip, terminateStrip,
   endEffect, sessionItems, readSessions, readScreenSessions, menuIsOpen, forgetSessions, openThreadWith,
-  welcomeStrip } from './session-actions.ts';
+  welcomeStrip, doOpenMenu } from './session-actions.ts';
 import { noHandoffCause } from './handoff-pure.ts';
 import { counter as autoCounter } from './auto-handoff-pure.ts';
 import { isHibernatedSession, splitSessionTabs } from './warm-hibernate-pure.ts';
@@ -283,22 +283,48 @@ function mountPage(): Zones {
   return zones;
 }
 
+// On a phone the sort and the silent ones share one small button, so no row is added.
+function moreButton(): HTMLElement {
+  const sorts: MenuItemSpec[] = ended ? [] : BOARD_SORTS.map((id) => ({
+    label: `${id === sortBy ? '✓ ' : ''}${tp(SORT_LABELS[id])}`,
+    role: 'menuitemradio', checked: id === sortBy, action: () => chooseSort(id) }));
+  const silent = { label: tp('pt.silent_btn'), action: () => (silentOnes as SilentOnes).button.click() };
+  const button: HTMLButtonElement = h('button', { class: 'btn small sb-more', type: 'button', dataset: { fb: 'more' },
+    'aria-haspopup': 'menu', 'aria-label': tp('sb.more_aria'), title: tp('sb.more_aria'), text: '⇅' });
+  button.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    void doOpenMenu(button, () => Promise.resolve({ title: tp('sb.more_aria'),
+      items: sorts.length ? [...sorts, '-' as const, silent] : [silent] }));
+  });
+  return button;
+}
+
 function drawTools(z: Zones) {
+  const small = phone();
   appendAll(clear(z.tools), [
     choiceChips([['project', tp('sb.by_project')], ['machine', tp('sb.by_machine')]], view,
       (v: string) => chooseView(parseView(v)), tp('sb.view_aria')),
-    ended ? null : choiceChips(BOARD_SORTS.map((id): [string, string] => [id, tp(SORT_LABELS[id])]), sortBy,
+    ended || small ? null : choiceChips(BOARD_SORTS.map((id): [string, string] => [id, tp(SORT_LABELS[id])]), sortBy,
       (id: string) => chooseSort(parseSort(id)), tp('ss.sort_aria')),
-    h('span', { class: 'pt-fill' }),
-    (silentOnes as SilentOnes).button,
+    small ? null : h('span', { class: 'pt-fill' }),
+    small ? null : (silentOnes as SilentOnes).button,
     h('button', { class: `btn small sb-ended${ended ? ' on' : ''}`, type: 'button', dataset: { fb: 'ended' },
-      'aria-pressed': ended ? 'true' : 'false', text: tp('sb.ended'),
+      'aria-pressed': ended ? 'true' : 'false', text: tp(small ? 'sb.ended_short' : 'sb.ended'),
       onclick: () => { ended = !ended; endedPage = 1; focused = null; selected.clear(); render(); } }),
+    small ? moreButton() : null,
     h('button', {
-      class: 'btn primary small nf-button ss-nf-btn', type: 'button', text: tp('ss.new_thread_btn'), title: tp('ss.new_thread_tip'),
+      class: 'btn primary small nf-button ss-nf-btn', type: 'button',
+      text: tp(small ? 'sb.new_thread_short' : 'ss.new_thread_btn'), title: tp('ss.new_thread_tip'),
       onclick: () => openNewThread({ initialMachine: pathMachine || '' }),
     }),
   ]);
+}
+
+function shortLabel(column: string): string {
+  if (!phone()) return columnLabel(column);
+  const short: Record<string, string> = { busy: 'sb.col_busy_short', listening: 'sb.col_listening_short',
+    hibernated: 'sb.col_hibernated_short' };
+  return short[column] ? tp(short[column]) : columnLabel(column);
 }
 
 function drawStates(z: Zones, sessions: SessionRow[], columns: string[]) {
@@ -308,7 +334,7 @@ function drawStates(z: Zones, sessions: SessionRow[], columns: string[]) {
   appendAll(clear(z.states), ended ? [] : [
     h('div', { class: 'fb-seg', role: 'group', 'aria-label': tp('sb.states_aria') },
       chip('', tp('sb.all'), sessions.length),
-      counts(sessions, columns).map(({ column, n }) => chip(column, columnLabel(column), n))),
+      counts(sessions, columns).map(({ column, n }) => chip(column, shortLabel(column), n))),
   ]);
 }
 
@@ -378,6 +404,7 @@ function drawSide(z: Zones, open: SessionRow[], columns: string[]) {
       : chosen.length ? selectionPanel(chosen, !!stripEl, detailGestures)
         : summaryPanel(open, columns, view);
   appendAll(clear(z.content), [panel]);
+  z.side.hidden = !panel && !stripEl;
   z.side.classList.toggle('is-open', !!(stripEl || one || chosen.length));
   z.side.classList.toggle('is-detail', !!(one && !stripEl));
 }

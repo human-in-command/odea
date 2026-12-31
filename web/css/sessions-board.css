@@ -16,6 +16,7 @@
 
 #view-sessions .sb-main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 14px; align-items: start; }
 #view-sessions .sb-body { min-width: 0; }
+#view-sessions .sb-main:has(> .sb-side[hidden]) { grid-template-columns: minmax(0, 1fr); }
 #view-sessions .sb-table { --sb-tracks: 1fr 1fr 1fr; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); min-width: 0; }
 #view-sessions .sb-row { display: grid; grid-template-columns: 170px var(--sb-tracks); }
 #view-sessions .sb-row + .sb-row { border-top: 1px solid var(--line); }
@@ -104,16 +105,19 @@
 @media (max-width: 640px) {
   #view-sessions .sb-page { padding-bottom: 260px; }
   #view-sessions .sb-top h1, #view-sessions .sb-search-box kbd { display: none; }
-  #view-sessions .sb-search-box { flex-basis: 100%; max-width: none; }
-  #view-sessions .sb-search { min-height: 44px; }
-  #view-sessions .sb-tools { flex-basis: 100%; }
-  #view-sessions .sb-tools .pt-fill { display: none; }
-  #view-sessions .sb-tools .fb-seg { flex: 1 1 100%; }
-  #view-sessions .sb-tools .fb-chip { flex: 1; justify-content: center; min-height: 40px; }
-  #view-sessions .sb-tools .btn { flex: 1 1 auto; min-height: 40px; }
+  #view-sessions .sb-page { gap: 6px; margin-top: -8px; padding-top: 0; }
+  #view-sessions .sb-top { gap: 8px 6px; }
+  #view-sessions .sb-search-box { order: 1; flex: 1 1 calc(100% - 90px); max-width: none; }
+  #view-sessions .sb-search { min-height: 42px; }
+  #view-sessions .sb-tools { display: contents; }
+  #view-sessions .sb-tools .ss-nf-btn { order: 2; flex: 0 0 auto; min-height: 42px; margin: 0; }
+  #view-sessions .sb-tools .fb-seg { order: 3; flex: 1 1 55%; min-width: 0; margin: 0; }
+  #view-sessions .sb-tools .fb-chip { flex: 1; justify-content: center; min-height: 36px; padding: 0 4px; white-space: nowrap; }
+  #view-sessions .sb-tools .sb-ended { order: 4; flex: 1 1 0; min-height: 44px; margin: 0; padding: 0 4px; }
+  #view-sessions .sb-tools .sb-more { order: 5; flex: none; min-width: 44px; min-height: 44px; margin: 0; }
   #view-sessions .sb-states { display: block; }
-  #view-sessions .sb-states .fb-seg { flex-wrap: wrap; }
-  #view-sessions .sb-states .fb-chip { flex: 1 1 auto; justify-content: center; gap: 6px; min-height: 40px; }
+  #view-sessions .sb-states .fb-seg { flex-wrap: nowrap; overflow-x: auto; margin: 0; }
+  #view-sessions .sb-states .fb-chip { flex: 1 0 auto; justify-content: center; gap: 5px; min-height: 34px; padding: 0 7px; font-size: 12.5px; white-space: nowrap; }
   #view-sessions .sb-main { display: block; }
   #view-sessions .sb-row.sb-head, #view-sessions .sb-cell:empty { display: none; }
   #view-sessions .sb-row { display: block; }
@@ -123,13 +127,13 @@
   #view-sessions .sb-row-counts { display: flex; gap: 10px; font: 12px var(--mono); }
   #view-sessions .sb-row-counts span { display: inline-flex; align-items: center; gap: 4px; }
   #view-sessions .sb-cell { display: contents; }
-  #view-sessions .sb-chip { flex-wrap: wrap; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px;
+  #view-sessions .sb-chip { flex-wrap: wrap; gap: 10px; width: 100%; min-height: 48px; padding: 4px 12px;
     border-width: 1px 0 0; border-radius: 0; background: var(--panel); }
   #view-sessions .sb-chip.sel { background: rgba(var(--accent-rgb),.12); }
   #view-sessions .sb-mark { display: flex; width: auto; gap: 10px; }
   #view-sessions .sb-mark .ss-slot { opacity: 1; order: -1; width: 22px; height: 22px; }
   #view-sessions .sb-chip:is(:hover, :focus-within, .sel) .sb-mark:has(.ss-slot:not(:disabled)) .sb-g { visibility: visible; }
-  #view-sessions .sb-name { display: flex; flex: 1 1 0; flex-direction: column; min-height: 36px; font-size: 14.5px; }
+  #view-sessions .sb-name { display: flex; flex: 1 1 0; flex-direction: column; min-height: 36px; font-size: 14px; line-height: 1.3; }
   #view-sessions .sb-subject, #view-sessions .sb-where { display: block; max-width: 100%; overflow: hidden;
     text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
   #view-sessions .sb-name-t, #view-sessions .sb-subject, #view-sessions .sb-where { align-self: stretch; }
