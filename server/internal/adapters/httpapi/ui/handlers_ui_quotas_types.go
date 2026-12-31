@@ -121,6 +121,7 @@ type quotaAccountItem struct {
 	CredentialUpdatedAt     *string                      `json:"credential_updated_at"`
 	MeasurementCapabilities quotaMeasurementCapabilities `json:"measurement_capabilities"`
 	MachineAccess           []quotaMachineAccess         `json:"machine_access"`
+	EntrustStopsTools       []string                     `json:"entrust_stops_tools"`
 }
 
 // quotasResponse is the top-level GET /api/v3/ui/quotas payload.

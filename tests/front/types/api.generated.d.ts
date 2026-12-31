@@ -11373,6 +11373,7 @@ export interface UiQuotaAccountItem {
   credential_updated_at: string | null;
   measurement_capabilities: UiQuotaMeasurementCapabilities;
   machine_access: UiQuotaMachineAccess[] | null;
+  entrust_stops_tools: string[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */

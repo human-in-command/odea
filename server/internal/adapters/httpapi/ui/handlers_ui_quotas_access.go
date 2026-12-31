@@ -26,6 +26,10 @@ func enrichQuotaAccess(entry *quotaAccountItem, acc quotaAccount, machines []dom
 	measured := domain.AccountMeasurementCapabilities(acc.subscription.ID, acc.caps, machines)
 	entry.MeasurementCapabilities = quotaMeasurementCapabilities(measured)
 	accesses := domain.AccountMachineAccesses(acc.subscription, acc.caps.Machines, machines)
+	entry.EntrustStopsTools = domain.KeyEntrustStops(acc.subscription, acc.caps.Machines, machines)
+	if entry.EntrustStopsTools == nil {
+		entry.EntrustStopsTools = []string{}
+	}
 	entry.MachineAccess = make([]quotaMachineAccess, 0, len(accesses))
 	for _, a := range accesses {
 		item := quotaMachineAccess{

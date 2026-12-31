@@ -12,8 +12,11 @@ import (
 )
 
 var providerEnvVars = map[string]string{
-	"google":    "GOOGLE_GENERATIVE_AI_API_KEY",
-	"anthropic": "ANTHROPIC_API_KEY",
+	"google":     "GOOGLE_GENERATIVE_AI_API_KEY",
+	"anthropic":  "ANTHROPIC_API_KEY",
+	"openrouter": "OPENROUTER_API_KEY",
+	"kilo":       "KILO_API_KEY",
+	"requesty":   "REQUESTY_API_KEY",
 }
 
 var providerExtraEnvVars = map[string][]string{
@@ -23,6 +26,8 @@ var providerExtraEnvVars = map[string][]string{
 
 var thirdPartyAPIKeyEnvVars = map[string]bool{
 	"OPENROUTER_API_KEY":           true,
+	"KILO_API_KEY":                 true,
+	"REQUESTY_API_KEY":             true,
 	"ANTHROPIC_API_KEY":            true,
 	"ANTHROPIC_AUTH_TOKEN":         true,
 	"OPENAI_API_KEY":               true,

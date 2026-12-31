@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
-  keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem,
+  entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem,
 } from '../../../web/js/subscriptions/managed-key-pure.ts';
 import { machineAccessRows } from '../../../web/js/subscriptions/machine-access-pure.ts';
 import { shownAccounts } from '../../../web/js/machines/machines-pure.ts';
 import { isUnmeasuredConnected } from '../../../web/js/plans/account-quota-pure.ts';
-import { apiKeyProviders, hydrateCatalog, resetCatalog } from '../../../web/js/core/tools.ts';
+import { apiKeyProviders, hydrateCatalog, resetCatalog, toolDisplayName } from '../../../web/js/core/tools.ts';
 import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
 
 const managed = (state, extra = {}) => ({
@@ -30,6 +30,28 @@ test('a key is replaced, stored or entrusted according to who keeps it', () => {
     const external = keyView(managed('unverified', { credential_custody: 'external_tool' }));
     assert.deepEqual([external.mode, external.removable, external.submitText], ['entrust', false, tp('abonnements.key_entrust')]);
   }
+});
+
+test('an entrusted key names the tools it would stop, by their display name, and only those', () => {
+  hydrateCatalog({ version: 'v', tools: { opencode: { display_name: 'OpenCode', connectable: true }, pi: { display_name: 'Pi', connectable: true } } });
+  for (const lang of ['en', 'fr']) {
+    setAppLanguage(lang);
+    const kept = managed('unverified', { credential_custody: 'external_tool', entrust_stops_tools: ['opencode', 'pi'] });
+    assert.deepEqual(entrustStops(kept), ['opencode', 'pi']);
+    const names = entrustStops(kept).map(toolDisplayName).join(', ');
+    assert.equal(toolDisplayName('opencode'), 'OpenCode');
+    assert.match(tp('abonnements.key_entrust_stops', { tools: names }), /OpenCode, /);
+    assert.deepEqual(entrustStops(managed('unverified', { credential_custody: 'external_tool', entrust_stops_tools: [] })), []);
+    assert.deepEqual(entrustStops(managed('unverified', { credential_custody: 'external_tool' })), []);
+    assert.deepEqual(entrustStops(managed('unverified', { entrust_stops_tools: null })), []);
+  }
+});
+
+test('the entrust section is redrawn when the tools it would stop change', () => {
+  const base = { ...managed('unverified', { credential_custody: 'external_tool' }) };
+  const before = keySectionId({ ...base, entrust_stops_tools: [] }, 'en');
+  assert.notEqual(before, keySectionId({ ...base, entrust_stops_tools: ['opencode'] }, 'en'));
+  assert.equal(before, keySectionId({ ...base, entrust_stops_tools: [] }, 'en'));
 });
 
 test('a login, a local or a keyless account has no key to entrust', () => {

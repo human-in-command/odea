@@ -26,6 +26,21 @@
 
 Any agent capable of running a shell command can talk to Odea today via the `odea` CLI (both English commands such as `odea write`, `odea read`, `odea ask`, `odea spawn` and French aliases) or the `/api/v3/*` HTTP API in polling mode.
 
+## Keys that a tool receives from Odea
+
+A subscription kept by Odea (its key is entrusted to Odea in Subscriptions) reaches a tool only through the environment of that tool's process, for a session that uses the subscription. The table lists, for each tool, the providers whose kept key it receives. A tool that does not appear for a provider keeps using its own sign-in or key for it.
+
+| Harness | Providers whose kept key it receives |
+|---|---|
+| **OpenCode** | Google, Anthropic, OpenRouter, Kilo Gateway, Requesty. Its own key for one of them, or its own address for it, makes Odea refuse the launch rather than bill the wrong key. |
+| **Pi** | Every provider it reads from an environment variable (OpenAI, Mistral, Groq, OpenRouter, xAI and others). |
+| **DSH** | Every provider it routes by key (DeepSeek, Anthropic, OpenAI, Google, Mistral, Groq, xAI, OpenRouter, Z.ai, Moonshot, NVIDIA, Hugging Face, Fireworks and others). |
+| **Mistral Vibe** | Mistral. |
+| **Grok Build** | xAI. |
+| **Claude Code, Codex CLI, Gemini CLI, Cursor, ZCode** | None: they take no key from Odea and keep their own sign-in. |
+
+Before a key is entrusted to Odea, the Subscriptions screen names each tool that uses the subscription today through a key it keeps itself, and would stop with the key in Odea. Only the access each tool declares decides it.
+
 ## What a hibernation frees
 
 A warm hibernation deposits the handoff note, ends the source session (the server asks the connector to terminate it, with the reason `hibernated`, `server/internal/app/handoff/deposit.go`), and launches no successor. The next message in its thread wakes it: a fresh session starts then. Ending the session stops what its own turn runs, and nothing else. What stays depends on the tool:
