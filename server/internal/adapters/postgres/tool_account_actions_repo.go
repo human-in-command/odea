@@ -304,6 +304,18 @@ func (r *UIRepo) UpdateToolAccountPromptCacheTTL(ctx context.Context, accountID,
 	return nil
 }
 
+func (r *UIRepo) SetToolAccountKeyTerms(ctx context.Context, accountID, ownerUserID int64, terms domain.KeyTerms) error {
+	_, err := r.q(ctx).Exec(ctx, `
+		UPDATE tool_accounts
+		SET unused_credit = $1, at_zero = $2
+		WHERE id = $3 AND owner_user_id = $4 AND ended_at IS NULL
+	`, nullableText(string(terms.UnusedCredit)), nullableText(string(terms.AtZero)), accountID, ownerUserID)
+	if err != nil {
+		return fmt.Errorf("set tool account key terms: %w", err)
+	}
+	return nil
+}
+
 func (r *UIRepo) SetToolAccountBillingTier(ctx context.Context, params uiports.SetToolAccountBillingTierParams) (uiports.SetToolAccountBillingTierResult, error) {
 	var res uiports.SetToolAccountBillingTierResult
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {

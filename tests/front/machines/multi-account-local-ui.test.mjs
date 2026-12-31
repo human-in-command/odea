@@ -168,6 +168,20 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     await autoBtn.dispatchEvent({ type: 'click' });
     assert.ok(calls.some((c) => c.url.endsWith('/api/v3/ui/tool-accounts/10/mode')));
 
+    const termsOf = (node) => walk(node, (n) => n.classList.contains('sp-dr-terms'));
+    assert.equal(termsOf(freeDrawer).length + termsOf(drawer).length, 0, 'only an API key has the two choices');
+    const keyAcc = { id: 11, provider: 'anthropic', provider_label: 'Anthropic', label: 'Alice', type: 'api',
+      unused_credit: 'lost', at_zero: null, machines: [], quotas: [] };
+    const keyDrawer = renderAccountDrawer({ account: keyAcc, all: [keyAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
+    assert.equal(walk(termsOf(keyDrawer)[0], (n) => n.attrs.role === 'note').length, 0);
+    const bills = walk(termsOf(keyDrawer)[0], (n) => n.tagName === 'BUTTON' && n.attrs['data-value'] === 'bills')[0];
+    await bills.dispatchEvent({ type: 'click' });
+    const sent = calls.find((c) => c.url.endsWith('/api/v3/ui/tool-accounts/11/key-terms'));
+    assert.deepEqual(sent?.body, { unused_credit: 'lost', at_zero: 'bills' });
+    const billing = { ...keyAcc, at_zero: 'bills' };
+    const billingDrawer = renderAccountDrawer({ account: billing, all: [billing], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
+    assert.equal(walk(termsOf(billingDrawer)[0], (n) => n.attrs.role === 'note').length, 1, 'the sheet says why the key is not picked');
+
     renderOvSessions({
       humans: [],
       sessions: [{ session_id: 42, code: 's42', agent_type: 'claude-code', model: 'claude-opus-5-5',

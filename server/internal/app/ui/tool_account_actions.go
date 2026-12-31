@@ -170,6 +170,24 @@ func (s *Service) SetToolAccountPromptCacheTTL(ctx context.Context, actor domain
 	return choice, nil
 }
 
+func (s *Service) SetToolAccountKeyTerms(ctx context.Context, actor domain.Actor, accountID int64, terms domain.KeyTerms) error {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
+		return err
+	}
+	candidate, err := s.stores.ToolAccountPrefs.GetToolAccountCandidate(ctx, accountID, userID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
+		}
+		return err
+	}
+	if ref := domain.CheckKeyTerms(candidate, terms); ref != nil {
+		return ref
+	}
+	return s.stores.ToolAccountPrefs.SetToolAccountKeyTerms(ctx, accountID, userID, terms)
+}
+
 // toolParallelAccounts reads what the connectors of the user's installations of
 // normTool declared about running several accounts at once.
 func (s *Service) toolParallelAccounts(ctx context.Context, userID int64, normTool string) (domain.ParallelAccountsFact, error) {

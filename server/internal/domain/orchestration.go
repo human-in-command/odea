@@ -80,6 +80,8 @@ type ToolAccount struct {
 	// PreferredTool is the optional tool assigned to this account by the operator.
 	PreferredTool     string
 	PromptCacheTTL    CacheWriteTTL
+	UnusedCredit      UnusedCredit
+	AtZero            AtZero
 	AccessMode        AccessMode
 	CredentialCustody CredentialCustody
 	CredentialState   CredentialState
