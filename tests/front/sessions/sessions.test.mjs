@@ -52,54 +52,6 @@ cas('state: listening, busy, otherwise unreachable', () => {
   assert.equal(P.lineState(ses(1, { state: 'terminee' })), 'injoignable');
 });
 
-cas('sort by activity: server order is preserved', () => {
-  const l = [ses(1), ses(2, { metrics: mes(80) }), ses(3, { metrics: mes(10) })];
-  assert.deepEqual(ids(P.sortSessions(l, 'activite')), [1, 2, 3]);
-});
-
-cas('sort by context: fullest first, unmeasured last, ties in received order', () => {
-  const l = [ses(1), ses(2, { metrics: mes(20) }), ses(3, { metrics: mes(80) }),
-    ses(4, { metrics: mes(20) }), ses(5, { metrics: mes(null) })];
-  assert.deepEqual(ids(P.sortSessions(l, 'contexte')), [3, 2, 4, 1, 5]);
-});
-
-cas('sort: the received list is not mutated', () => {
-  const l = [ses(1), ses(2, { metrics: mes(80) })];
-  P.sortSessions(l, 'contexte');
-  assert.deepEqual(ids(l), [1, 2]);
-});
-
-cas('grouping: unreachable ones apart, order preserved in each group', () => {
-  const l = [ses(1), ses(2, { state: 'injoignable' }), ses(3, { state: 'busy' }),
-    ses(4, { state: 'injoignable' }), ses(5)];
-  const g = P.groupOpen(l);
-  assert.deepEqual(ids(g.joignables), [1, 3, 5]);
-  assert.deepEqual(ids(g.injoignables), [2, 4]);
-});
-
-cas('summary: open, listening, in turn, unreachable, highest context', () => {
-  const l = [
-    ses(1, { state: 'busy', metrics: mes(49, { in_turn: true }) }),
-    ses(2, { role: 'Incubator', metrics: mes(54) }),
-    ses(3, { state: 'busy', metrics: mes(10, { in_turn: true }) }),
-    ses(4, { state: 'injoignable', metrics: mes(99) }),
-    ses(5, { ended_at: '2026-10-08T10:00:00Z' }),
-  ];
-  assert.deepEqual(P.openSummary(l), { open: 4, ecoute: 1, midTurn: 2, injoignables: 1,
-    plusHaut: { nom: 'Incubator', pourcentage: 54 } });
-});
-
-cas('summary: an unreachable session does not count for highest context; no measure, null', () => {
-  const r = P.openSummary([ses(1), ses(2, { state: 'injoignable', metrics: mes(90) })]);
-  assert.equal(r.plusHaut, null);
-  assert.equal(r.open, 2);
-});
-
-cas('summary: name is the role, otherwise the code', () => {
-  const r = P.openSummary([ses(1, { role: null, code: 'xuzig', metrics: mes(30) })]);
-  assert.equal(r.plusHaut.nom, 'xuzig');
-});
-
 cas('abbreviated threads: the first ones, and the remainder count', () => {
   const f = [{ id: 1 }, { id: 2 }, { id: 3 }];
   assert.deepEqual(P.shortenedThreads(f, 1), { visibles: [{ id: 1 }], reste: 2 });

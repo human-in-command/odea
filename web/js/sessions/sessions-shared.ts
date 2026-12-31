@@ -1,9 +1,7 @@
 import type { SessionUiSessionItem, Reply } from '../../../tests/front/types/api.generated.js';
 import type { SessionLine } from './session-row-pure.ts';
-import type { StripResult } from './session-actions-core.ts';
 import type { SessionOpenThread } from './session-actions-pure.ts';
 import type { sessionsSilent } from '../for-you/for-you.ts';
-import type { MenuItemSpec } from '../core/menu-pure.ts';
 import type { Takeovers } from '../core/tints-pure.ts';
 
 import { tp } from '../i18n/i18n-pure.ts';
@@ -13,14 +11,12 @@ import { formatAgentAddress } from '../participants/agent-address-pure.ts';
 import { endEffect, endText } from './session-actions.ts';
 import { handoffTag, noHandoffCause, successorOf } from './handoff-pure.ts';
 import { tags as autoTags } from './auto-handoff-pure.ts';
-import { hibernatedContextView, isHibernatedSession } from './warm-hibernate-pure.ts';
+import { isHibernatedSession } from './warm-hibernate-pure.ts';
 import { sessionInitials } from '../machines/machines-pure.ts';
 import { blockedText } from '../core/core-pure.ts';
 import { repoBase } from '../core/tints-pure.ts';
-import { activitySession } from '../activity/activity.ts';
-import { duration, timePart } from '../activity/activity-pure.ts';
 import { toggleSelection, shownState, selectionState, endException, shortenedThreads,
-  contextTooLarge, ALERT_THRESHOLD, contextGauge, workGauge, ringLevel, maxText } from './sessions-pure.ts';
+  contextTooLarge, ALERT_THRESHOLD, ringLevel } from './sessions-pure.ts';
 import { identityProofKey } from './session-identity-pure.ts';
 
 export { END_KEYS, endLabel } from './sessions-pure.ts';
@@ -33,34 +29,13 @@ export type StripElement = HTMLElement & { focusGeste: () => void };
 
 export type SessionRow = SessionLine;
 
-export type ViewContext = {
+export type BoardContext = {
   selected: Set<number>;
-  expanded: Set<string>;
   checkable: (s: SessionRow) => boolean;
   endRequested: (s: SessionRow) => boolean;
-  columnMax: () => number;
-  narrowed: () => boolean;
-  nothing: (text: string) => HTMLElement;
-  endedPageSize: number;
-  getOneColumn: () => string;
-  getManyMachines: () => boolean;
-  getSortBy: () => string;
-  getSetView: () => OverviewReply | null;
-  getSilentOnes: () => SilentOnes;
-  getStripEl: () => StripElement | null;
-  getFolded: () => Set<string>;
-  getEndedPage: () => number;
-  onToggleFold: (key: string, open: boolean) => void;
-  onMoreEnded: () => void;
   render: () => void;
-  actionsList: (s: SessionRow) => Promise<{ title: string, items: Array<MenuItemSpec | '-'> }>;
-  openStrip: (el: StripElement) => void;
-  closeStrip: () => void;
-  reread: () => void;
-  afterEnd: (results: StripResult | undefined) => void;
+  getSetView: () => OverviewReply | null;
 };
-
-export type BoardContext = Pick<ViewContext, 'selected' | 'checkable' | 'endRequested' | 'render' | 'getSetView'>;
 
 export type SelectionState = { etat: string, cochables: number, cochees: number };
 
@@ -71,11 +46,6 @@ export const V2_STATE: Record<string, string> = {
   get injoignable() { return SESSION_STATE.injoignable; },
   get tour() { return tp('ss.state_turn'); },
   get passation() { return tp('core.st_passation'); },
-};
-
-export const CAUSE: Record<string, string> = {
-  get injoignable() { return tp('ss.reason_unreach'); },
-  get sans_fil() { return tp('ss.reason_no_thread'); },
 };
 
 let slots: Map<string, number> = new Map();
@@ -130,31 +100,6 @@ export function contextMarker(s: SessionRow): HTMLElement | null {
   return contextTooLarge(s)
     ? h('i', { class: 'ss-alert', role: 'img', 'aria-label': tp('ss.ctx_over_alert', { seuil: ALERT_THRESHOLD }),
       title: tp('ss.ctx_over_alert', { seuil: ALERT_THRESHOLD }) }) : null;
-}
-
-export type Gauge = { nom: string, niveau: string, texte: string, titre: string, part: number };
-
-function namedGauge(kind: string, j: Gauge): HTMLElement {
-  return h('span', { class: `ss-jg ${kind} ${j.niveau}`, title: j.titre, role: 'img',
-    'aria-label': `${j.nom} ${j.texte}` },
-  h('span', { class: 'ss-jg-n', text: j.nom }),
-  h('span', { class: 'ss-jg-b', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round(j.part * 1000) / 10}%` })),
-  h('span', { class: 'ss-jg-v', text: j.texte }));
-}
-
-export function gauges(s: SessionRow): Array<HTMLElement | null> | null {
-  // A hibernated session holds only its handoff note: no live context share (#1039).
-  if (isHibernatedSession(s)) return [namedGauge('contexte', hibernatedContextView())];
-  if (shownState(s) === 'injoignable') return null;
-  const a = activitySession(s.id);
-  const jt = workGauge(a ? timePart(a) : null);
-  if (a && a.last_hour && Number.isFinite(a.last_hour.working_seconds)) {
-    jt.titre = tp('ss.worked_dur', { d: duration(a.last_hour.working_seconds) });
-  }
-  const m = s.metrics;
-  const jc = contextGauge(m);
-  if (m && m.context_max && jc.part) jc.titre += `\n${tp('ss.window_of', { max: maxText(m.context_max) })}`;
-  return [jc.niveau !== 'inconnu' ? namedGauge('contexte', jc) : null, jt.niveau !== 'inconnu' ? namedGauge('travail', jt) : null];
 }
 
 export function tags(s: SessionRow, short: boolean, endRequested: (s: SessionRow) => boolean): HTMLElement | null {

@@ -3,38 +3,29 @@ import { compareText } from '../core/formats-pure.ts';
 import { isHibernatedSession } from './warm-hibernate-pure.ts';
 import { isHandingOverSession } from './handoff-pure.ts';
 import { contextPercent as pct } from './sessions-gauges-pure.ts';
-import { SESSION_PERIODS, sessionAccountKey, sessionEstimatedCost, sessionPeriods,
-  sessionUsageTokens } from './sessions-usage-pure.ts';
 import type { SessionLine } from './session-row-pure.ts';
 import type { UiOverviewThread } from '../../../tests/front/types/api.generated.js';
 export * from './session-row-pure.ts';
 
 export {
   GAUGE_THRESHOLD, ALERT_THRESHOLD, ringLevel, maxText, measureState,
-  contextText, contextTitle, workGauge, contextGauge, contextTooLarge, contextAlerts,
+  contextText, contextTitle, contextTooLarge, contextAlerts,
 } from './sessions-gauges-pure.ts';
 
 export {
-  SESSION_PERIODS, sessionAccountKey, sessionEstimatedCost, sessionPeriods,
-  sessionUsageTokens, sessionUsageText, sessionUsageTitle, usageCostText, usageTokensText,
+  sessionAccountKey, sessionEstimatedCost, sessionUsageTokens, sessionUsageText, sessionUsageTitle, usageCostText, usageTokensText,
 } from './sessions-usage-pure.ts';
 
 export type OverviewSession = {repo?: string|null, color_slot?: number|null, color_hex?: string|null};
 export type OverviewThread = UiOverviewThread;
 export type ThreadRef = {id: number, subject?: string|null};
 export type ThreadGroup = {fil: ThreadRef|null, recents: number, sessions: SessionLine[]};
-export type Filing = {nettoyer: Array<{s: SessionLine, raison: string}>, travail: SessionLine[], veille: SessionLine[]};
-export type SessionDim = {key: string, label: string, of: (s: SessionLine) => string|string[]|null, name: (value: string) => string};
-export type DimNames = {tool: (value: string) => string, model: (value: string) => string, baseModel: (value: string|null) => string, end: (value: string|null) => string};
 
 export function displayName(roleName: string|null|undefined, code: string|null|undefined, repo: string|null|undefined): string|null {
   if (roleName) return roleName;
   if (!code) return null;
   return repo && repo !== 'aucun' ? `${repo} · ${code}` : code;
 }
-
-const NO_MACHINE = 'sans poste';
-const NO_REPO = 'aucun';
 
 export function lineState(s: SessionLine|null|undefined): string {
   if (!s || s.ended_at || isHibernatedSession(s)) return 'injoignable';
@@ -43,54 +34,6 @@ export function lineState(s: SessionLine|null|undefined): string {
   if (s.state === 'listening') return 'ecoute';
   if (s.state === 'busy') return 'occupee';
   return 'injoignable';
-}
-
-export function sortSessions(lines: SessionLine[]|null|undefined, key: string): SessionLine[] {
-  const l = [...(lines || [])];
-  if (key === 'tokens' || key === 'cost') {
-    const value = key === 'tokens' ? sessionUsageTokens : sessionEstimatedCost;
-    return l.map((s, i) => ({ s, i })).sort((a, b) => {
-      const va = value(a.s); const vb = value(b.s);
-      if (va == null && vb == null) return a.i - b.i;
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      return vb - va || a.i - b.i;
-    }).map((x) => x.s);
-  }
-  if (key !== 'contexte') return l;
-  return l.map((s, i) => ({ s, i })).sort((a, b) => {
-    const paAt = pct(a.s); const pb = pct(b.s);
-    if (paAt == null && pb == null) return a.i - b.i;
-    if (paAt == null) return 1;
-    if (pb == null) return -1;
-    return pb - paAt || a.i - b.i;
-  }).map((x) => x.s);
-}
-
-export function groupOpen(lines: SessionLine[]|null|undefined): {joignables: SessionLine[], injoignables: SessionLine[]} {
-  const reachable: SessionLine[] = [];
-  const unreachableOnes: SessionLine[] = [];
-  for (const s of lines || []) (lineState(s) === 'injoignable' ? unreachableOnes : reachable).push(s);
-  return { joignables: reachable, injoignables: unreachableOnes };
-}
-
-export function openSummary(lines: SessionLine[]|null|undefined) {
-  const openOnes = (lines || []).filter((s) => !s.ended_at && !isHibernatedSession(s));
-  let highest: {nom: string, pourcentage: number}|null = null;
-  for (const s of openOnes) {
-    const p = pct(s);
-    if (lineState(s) === 'injoignable' || p == null) continue;
-    if (!highest || p > highest.pourcentage) {
-      highest = { nom: displayName(s.role, s.code, s.repo) || s.display_name || tp('ss.session_n', { id: s.id }), pourcentage: p };
-    }
-  }
-  return {
-    open: openOnes.length,
-    ecoute: openOnes.filter((s) => lineState(s) === 'ecoute').length,
-    midTurn: openOnes.filter((s) => lineState(s) === 'occupee' && inTurn(s)).length,
-    injoignables: openOnes.filter((s) => lineState(s) === 'injoignable').length,
-    plusHaut: highest,
-  };
 }
 
 export function shortenedThreads<T>(threads: T[]|null|undefined, max: number): {visibles: T[], reste: number} {
@@ -116,23 +59,6 @@ export function endException(mode: string|null|undefined): string|null {
   return mode === 'odea_only' ? tp('ss.end_odea_only') : null;
 }
 
-export function groupByMachine(lines: SessionLine[]|null|undefined) {
-  const byHost: Map<string, SessionLine[]> = new Map();
-  for (const s of lines || []) {
-    const machineEntry = s.machine || '';
-    const list = byHost.get(machineEntry) || [];
-    list.push(s);
-    byHost.set(machineEntry, list);
-  }
-  return [...byHost.entries()]
-    .sort(([a], [b]) => Number(a === '') - Number(b === '') || compareText(a, b))
-    .map(([machineEntry, l]) => ({ cle: `poste:${machineEntry}`, titre: machineEntry || tp('ss.no_host'), lignes: l }));
-}
-
-export function regroup(lines: SessionLine[]|null|undefined): boolean {
-  return new Set((lines || []).map((s) => s.machine || '')).size > 1;
-}
-
 export function selectionState(lines: SessionLine[]|null|undefined, selected: Set<number>, checkable: (s: SessionLine) => boolean) {
   const checkables = (lines || []).filter(checkable);
   const checkedOnes = checkables.filter((s) => selected.has(s.id)).length;
@@ -148,81 +74,7 @@ export function toggleSelection(lines: SessionLine[]|null|undefined, selected: S
   return after;
 }
 
-export function readFolds(text: string|null|undefined): Set<string> {
-  try {
-    // JSON.parse coerces non-strings; String() keeps null/undefined handled as invalid JSON.
-    const v = JSON.parse(String(text));
-    return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
-  } catch (e) { return new Set(); }
-}
-
-export function writtenFolds(folded: Set<string>): string { return JSON.stringify([...folded].sort()); }
-
-export function withFold(folded: Set<string>, key: string, opened: boolean): Set<string> {
-  const after = new Set(folded);
-  if (opened) after.delete(key); else after.add(key);
-  return after;
-}
-
-export function isOpen(folded: Set<string>, key: string): boolean { return !folded.has(key); }
-
-const CONTEXT_THRESHOLDS = [50, 75];
-
-const NO_ACCOUNT = 'no-account';
-
-export function sessionDims(ended: boolean, names: DimNames, nowMs: number = Date.now()): SessionDim[] {
-  return [
-    { key: 'machine', label: tp('ss.machine'), of: (s) => s.machine || NO_MACHINE,
-      name: (m) => (m === NO_MACHINE ? tp('ss.no_host') : m) },
-    { key: 'project', label: tp('usage.repo'), of: (s) => s.repo || NO_REPO,
-      name: (r) => (r === NO_REPO ? tp('ss.no_repo') : r) },
-    { key: 'tool', label: tp('ss.tool'), of: (s) => s.tool || s.agent_type || null, name: names.tool },
-    { key: 'model', label: tp('usage.model'), of: (s) => names.baseModel(s.model), name: names.model },
-    { key: 'account', label: tp('ss.f_account'), of: (s) => sessionAccountKey(s) || NO_ACCOUNT,
-      name: (a) => (a === NO_ACCOUNT ? tp('ss.no_account') : a) },
-    { key: 'period', label: tp('ss.f_period'), of: (s) => sessionPeriods(s, nowMs),
-      name: (p) => tp((SESSION_PERIODS.find(([k]) => k === p) || ['', 'ss.period_24h'])[1]) },
-    ended
-      ? { key: 'end', label: tp('ss.col_end_reason'), of: (s) => s.end_reason, name: names.end }
-      : { key: 'context', label: tp('ss.gauge_ctx'), name: (n) => `≥ ${n} %`,
-        of: (s) => { const p = pct(s); return CONTEXT_THRESHOLDS.filter((n) => p != null && p >= n).map(String); } },
-  ];
-}
-
-export function machineFilter(held: string[]|null|undefined, before: string|null|undefined, now: string|null|undefined): string[] {
-  if (before === now) return held || [];
-  if (now) return [now];
-  return held && held.length === 1 && held[0] === before ? [] : held || [];
-}
-
 const inTurn = (s: SessionLine|null|undefined): boolean => !!(s && s.metrics && s.metrics.in_turn);
-
-function cleanCause(s: SessionLine): string|null {
-  if (lineState(s) === 'injoignable') return 'injoignable';
-  if (s.no_open_thread) return 'sans_fil';
-  return null;
-}
-
-
-const REASON_ORDER: Record<string, number> = { injoignable: 0, sans_fil: 1 };
-
-// Waiting sessions stay on standby (never cleanup); working beats missing open thread.
-export function arrangeSessions(lines: SessionLine[]|null|undefined, now: number, workingOnes: Set<number>|null = null, states: Map<number, string>|null = null): Filing {
-  const clean: Array<{s: SessionLine, raison: string}> = [];
-  const deck: SessionLine[] = [];
-  const eve: SessionLine[] = [];
-  for (const s of lines || []) {
-    if (s.ended_at || isHibernatedSession(s)) continue;
-    const atWork = workingOnes ? workingOnes.has(s.id) : lineState(s) === 'occupee';
-    const waits = !!states && states.get(s.id) === 'waiting';
-    const cause = atWork || waits ? null : cleanCause(s);
-    if (atWork) deck.push(s);
-    else if (cause) clean.push({ s, raison: cause });
-    else eve.push(s);
-  }
-  clean.sort((a, b) => REASON_ORDER[a.raison] - REASON_ORDER[b.raison]);
-  return { nettoyer: clean, travail: deck, veille: eve };
-}
 
 export function shownState(s: SessionLine|null|undefined): string {
   const e = lineState(s);
@@ -264,39 +116,6 @@ export function groupByThread(sessions: SessionLine[]|null|undefined, threadList
   return [...groups.values()]
     .sort((a, b) => Number(a.fil === null) - Number(b.fil === null) || b.recents - a.recents || b.lastActivity - a.lastActivity)
     .map(({ fil: thread, recents: recentOnes, sessions: l }) => ({ fil: thread, recents: recentOnes, sessions: l }));
-}
-
-export function flattenByThread(groups: ThreadGroup[]|null|undefined): Array<{s: SessionLine, fil: ThreadRef|null}> {
-  return (groups || []).flatMap((g) => g.sessions.map((s) => ({ s, fil: g.fil })));
-}
-
-export function groupByRepo(sessions: SessionLine[]|null|undefined): Array<{depot: string|null, sessions: SessionLine[]}> {
-  const g: Map<string|null, SessionLine[]> = new Map();
-  for (const s of sessions || []) {
-    const d = s.repo && s.repo !== 'aucun' ? s.repo : null;
-    const list = g.get(d) || [];
-    list.push(s);
-    g.set(d, list);
-  }
-  return [...g.entries()]
-    .sort(([a, la], [b, lb]) => Number(a === null) - Number(b === null) || lb.length - la.length
-      || compareText(a, b))
-    .map(([repo, l]) => ({ depot: repo, sessions: l }));
-}
-
-export function filedCounts(filing: Filing) {
-  const n = { nettoyer: filing.nettoyer.length, travail: filing.travail.length, veille: filing.veille.length };
-  return { '': n.nettoyer + n.travail + n.veille, ...n };
-}
-
-export function countMachines(lines: SessionLine[]|null|undefined): Array<{machine: string, n: number}> {
-  const g: Map<string, number> = new Map();
-  for (const s of lines || []) {
-    const m = s.machine || '';
-    g.set(m, (g.get(m) || 0) + 1);
-  }
-  return [...g.entries()].sort(([a, x], [b, y]) => y - x || compareText(a, b))
-    .map(([machineName, n]) => ({ machine: machineName, n }));
 }
 
 const flat = (t: unknown): string => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -341,18 +160,6 @@ export function selectionEffect(modes: string[]|null|undefined): string {
     n.requested ? tn('ss.eff_req', n.requested) : null,
     n.none ? tn('ss.eff_cant', n.none) : null,
   ].filter(Boolean).join(' · ');
-}
-
-export function cleanButton(modes: string[]|null|undefined): {n: number, libelle: string, desactive: boolean} {
-  const n = (modes || []).filter((m) => m === 'process' || m === 'odea_only').length;
-  if (!n) return { n, libelle: tp('ss.none_endable'), desactive: true };
-  return { n, libelle: n === 1 ? tp('ss.end_one') : tp('ss.end_many', { n }), desactive: false };
-}
-
-export function limitTo<T>(lines: T[]|null|undefined, max: number, expanded: boolean): {visibles: T[], reste: number} {
-  const l = lines || [];
-  return expanded || l.length <= max + 1 ? { visibles: l, reste: 0 }
-    : { visibles: l.slice(0, max), reste: l.length - max };
 }
 
 export const END_KEYS: Record<string, string> = {

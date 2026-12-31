@@ -595,8 +595,6 @@ const MODULES = [
   'sessions/session-welcome.ts',
   'sessions/sessions-board-pure.ts',
   'sessions/sessions-board.ts',
-  'sessions/sessions-cards.ts',
-  'sessions/sessions-context-pure.ts',
   'sessions/sessions-detail.ts',
   'sessions/sessions-gauges-pure.ts',
   'sessions/sessions-pure.ts',
