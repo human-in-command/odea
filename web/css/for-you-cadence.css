@@ -26,3 +26,13 @@
 
 :root #app #view-pourtoi .pt-p2 .p2-card.pt-tier-background :is(.pt-ctitle, .pt-cbody) { color: var(--muted); }
 :is(.p2-peek, .p2-hist-row).level-background :is(.p2-peek-title, .p2-hist-title) { color: var(--muted); }
+
+@media (max-width: 760px) {
+  .pt-fr-ribbon { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 4px; padding-bottom: 2px; }
+  .pt-fr-ribbon::-webkit-scrollbar { display: none; }
+  .pt-fr-level { flex: none; white-space: nowrap; }
+  .p2-hist-row:is(.level-timed, .level-blocking) .p2-hist-top { flex-wrap: wrap; }
+  .p2-hist-row:is(.level-timed, .level-blocking) :is(.p2-hist-sub, .p2-hist-author) { white-space: normal; overflow-wrap: anywhere; }
+  .p2-hist-row:is(.level-timed, .level-blocking) .p2-hist-top::after { content: ""; order: 1; flex-basis: 100%; }
+  .p2-hist-top :is(.pt-level, .pt-timer) { order: 2; }
+}
