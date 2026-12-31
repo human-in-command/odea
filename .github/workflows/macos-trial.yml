@@ -2,7 +2,7 @@ name: macOS connector trial
 
 on:
   push:
-    branches: [test/macos-replay-3416-full]
+    branches: [test/macos-rc12]
     paths: [.github/workflows/macos-trial.yml, .github/macos-trial/trial.py]
 
 permissions:
@@ -16,14 +16,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [macos-latest, macos-15-intel]
     env:
-      VERSION: 1.4.0-rc.9
+      VERSION: 1.4.0-rc.12
       HOMEBREW_NO_AUTO_UPDATE: "1"
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          path: trial
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: v1.4.0-rc.12
           path: src
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
@@ -38,26 +43,14 @@ jobs:
         working-directory: src/server
         run: go build -trimpath -ldflags "-X main.ServerVersion=${VERSION}" -o "$RUNNER_TEMP/odea-server" ./cmd/odea-server
 
-      - name: Compile the connector from this commit
-        working-directory: src/connector
+      - name: Download the public release binaries
         run: |
           mkdir -p "$RUNNER_TEMP/dist"
-          for arch in arm64 amd64; do
-            CGO_ENABLED=0 GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags "-s -w -X odea/connector/internal/version.Version=${VERSION}" -o "$RUNNER_TEMP/dist/odea-darwin-$arch" ./cmd/odea
+          cd "$RUNNER_TEMP/dist"
+          for name in odea-darwin-arm64 odea-darwin-amd64 SHA256SUMS; do
+            curl -fsSLO "https://github.com/human-in-command/odea/releases/download/v${VERSION}/${name}"
           done
+          grep darwin SHA256SUMS | shasum -a 256 -c -
 
       - name: Try the connector
-        run: python3 -u src/.github/macos-trial/trial.py
-
-      - name: Connector tests on the Mac
-        if: always()
-        working-directory: src/connector
-        run: go test -count=1 -v ./internal/machine/ ./internal/reaper/ ./internal/tools/turnspine/
-
-      - name: What a real Claude Code writes in its registry
-        if: always()
-        run: |
-          sudo systemsetup -settimezone Europe/Paris
-          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code >/dev/null
-          claude --version
-          python3 -u src/.github/macos-trial/claude_registry.py
+        run: python3 -u trial/.github/macos-trial/trial.py

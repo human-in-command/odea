@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import pty
@@ -251,11 +252,16 @@ def install():
     wait("odea install to exit", lambda: not reader.is_alive(), 60)
     code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
     view = wait("the machine on the Machines screen", machine_view, 60)
-    run(ODEA, "version", check=True)
+    version_line = run(ODEA, "version", check=True).stdout.strip()
+    release = TEMP / "dist" / ("odea-darwin-" + ("arm64" if os.uname().machine == "arm64" else "amd64"))
+    if hashlib.sha256(ODEA.resolve().read_bytes()).digest() != hashlib.sha256(release.read_bytes()).digest():
+        raise RuntimeError("the installed binary is not the published release file")
+    if VERSION not in version_line:
+        raise RuntimeError(f"installed version: {version_line}")
     run(ODEA, "state")
     if code:
         raise RuntimeError(f"odea install exited {code} (machine listed anyway): {''.join(output)[-400:]}")
-    return f"machine listed, odea install exit 0, {how}"
+    return f"machine listed, odea install exit 0, installed file identical to the published {release.name} ({version_line}), {how}"
 
 
 @step("3a. launchd service starts by itself", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
