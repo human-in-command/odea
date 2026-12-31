@@ -7139,6 +7139,7 @@ export interface DomainLiveEvents {
   'secret.consumed': DomainLiveSecretConsumed;
   'secret.destroyed': DomainLiveSecretDestroyed;
   'repository.approval_requested': DomainLiveRepositoryApprovalRequested;
+  'secret.approval_requested': DomainLiveSecretApprovalRequested;
   'project.color_changed': DomainLiveProjectColorChanged;
 }
 
@@ -7359,6 +7360,11 @@ export interface DomainLiveRequestStatusChanged {
 export interface DomainLiveRequestWithdrawn {
   request_id: number;
   system_message_id: number;
+  thread_id: number;
+}
+
+/** Go: odea/server/internal/domain.LiveSecretApprovalRequested */
+export interface DomainLiveSecretApprovalRequested {
   thread_id: number;
 }
 

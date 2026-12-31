@@ -1,5 +1,3 @@
-ALTER TABLE secrets ALTER COLUMN message_id SET NOT NULL;
-
 ALTER TABLE secrets ALTER COLUMN message_id DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS secret_share_approvals (

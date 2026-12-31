@@ -35,13 +35,6 @@ func TestSecretShareApprovalsMigration000146(t *testing.T) {
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
 		t.Fatalf("migrate 000146: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000146_secret_share_approvals.sql")
-	if err != nil {
-		t.Fatalf("read 000146: %v", err)
-	}
-	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000146: %v", err)
-	}
 	if kept := pgSeedOne(t, ctx, pool, `SELECT message_id FROM secrets WHERE id = $1`, oldID); kept != messageID {
 		t.Fatalf("message of the old secret = %d, want %d", kept, messageID)
 	}
@@ -49,6 +42,13 @@ func TestSecretShareApprovalsMigration000146(t *testing.T) {
 	pgExec(t, ctx, pool, `
 		INSERT INTO secret_share_approvals (secret_id, owner_user_id, sender_session_id, recipient_session_id) VALUES ($1, $2, $3, $4)
 	`, heldID, seed.userID, seed.firstID, seed.targetID)
+	body, err := fs.ReadFile(migrations.FS, "000146_secret_share_approvals.sql")
+	if err != nil {
+		t.Fatalf("read 000146: %v", err)
+	}
+	if _, err := pool.Exec(ctx, string(body)); err != nil {
+		t.Fatalf("re-run 000146: %v", err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE secret_share_approvals SET state = 'approved', closed_at = $2 WHERE secret_id = $1`, heldID, now); err == nil {
 		t.Fatal("an approval without the person who gave it must be refused")
 	}

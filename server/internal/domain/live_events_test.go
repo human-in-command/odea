@@ -102,6 +102,7 @@ func liveEventSamples() map[string]LiveEvent {
 		"secret.destroyed":              LiveSecretDestroyed{SecretID: 1, ThreadID: 2, DestroyedAt: at},
 		"repository.approval_requested": LiveRepositoryApprovalRequested{Machine: "box", Key: "k", Path: "/p", Name: "n", Tool: "t", RequestedAt: at},
 		"project.color_changed":         LiveProjectColorChanged{Repo: "alpha", Slot: 16},
+		"secret.approval_requested":     LiveSecretApprovalRequested{ThreadID: 2},
 	}
 }
 

@@ -20,6 +20,7 @@ func (s *Service) holdSecretForApproval(ctx context.Context, rec domain.SecretRe
 	}
 	return EntrustSecretResult{
 		Record:             stored,
+		OwnerUserID:        approval.OwnerUserID,
 		AwaitingApproval:   true,
 		RecipientSessionID: approval.RecipientSessionID,
 	}, nil

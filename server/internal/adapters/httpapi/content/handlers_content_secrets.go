@@ -77,6 +77,7 @@ func (h *Handler) entrustSecret(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	if res.AwaitingApproval {
+		h.publishSecretEvent(request.Context(), domain.LiveSecretApprovalRequested{ThreadID: res.Record.ThreadID}, 0, res.OwnerUserID, 0)
 		httpx.WriteJSON(writer, http.StatusAccepted, secretApprovalPendingToJSON(res))
 		return
 	}

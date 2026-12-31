@@ -361,6 +361,10 @@ type LiveSecretDestroyed struct {
 	ThreadID    int64  `json:"thread_id"`
 }
 
+type LiveSecretApprovalRequested struct {
+	ThreadID int64 `json:"thread_id"`
+}
+
 // LiveRepositoryApprovalRequested is a repository waiting for the human.
 type LiveRepositoryApprovalRequested struct {
 	Key         string `json:"key"`
