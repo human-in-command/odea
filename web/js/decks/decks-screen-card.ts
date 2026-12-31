@@ -1,7 +1,8 @@
 
 import { clear, h, when } from '../core/core.ts';
 import { authorName, renderInline, renderMermaid } from '../messages/messages.ts';
-import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, sendClears, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.ts';
+import { blockChoices, asksDecision, statusClass, attachmentKey, remarkAuthor, headerBody, followDraft, isSection, remarksLabel, choiceShortcut, blockSign, cardTitle, classifyDeckAttachment } from './decks-pure.ts';
+import { noteRemark } from './decks-gestures-run-pure.ts';
 import { choicesElsewhere, recommendedKey } from './decks-answer-pure.ts';
 import { tn, tp, currentAppLanguage } from '../i18n/i18n-pure.ts';
 import { isInPreparation, panelChangedLabel, panelProgressState, panelProgressView } from './decks-progress-pure.ts';
@@ -17,7 +18,7 @@ export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
-export type DeckCardArgs = Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide'>;
+export type DeckCardArgs = Pick<DeckDeps, 'sectionBody' | 'renderedText' | 'state' | 'content' | 'renders' | 'isNatureReading' | 'pill' | 'previousVerdictAndDiff' | 'blockActions' | 'openPassageDiscussion' | 'choose' | 'brs' | 'passageQuote' | 'openBlockModal' | 'draw' | 'canWrite' | 'pendingPassage' | 'sendRemark' | 'showRefusal' | 'readOnlyReasonFor' | 'center' | 'openSheet' | 'focusInput' | 'decide' | 'docId'>;
 export type DeckCardCtx = DeckCardArgs & Pick<DeckDeps, 'blockBody' | 'card' | 'note' | 'decision'> & { remarkButton: (b: DeckBlock, name?: string | null) => HTMLElement, blockTag: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof blockTagOf>,
    part: (b: DeckBlock, rank: import('./decks-fields-pure.ts').PartRank) => ReturnType<typeof partOf>,
    underRemarks: (...args: Parameters<((a0: DeckBlock) => void)>) => ReturnType<typeof underRemarksOf>,
@@ -222,7 +223,7 @@ function noteOf(ctx: DeckCardCtx, b: DeckBlock) {
 }
 
 function inputUnderCardOf(ctx: DeckCardCtx, b: DeckBlock) {
-  const { state, brs, passageQuote, draw, canWrite, pendingPassage, sendRemark, showRefusal, center } = ctx;
+  const { state, docId, brs, passageQuote, draw, canWrite, pendingPassage, sendRemark, showRefusal, center } = ctx;
   if ((state.mode !== 'bureau' && !state.oneAtATime) || b.archived || !canWrite()) return null;
   const passage = pendingPassage(b.id);
   if (!state.oneAtATime && !state.openInputs.has(b.id)) return null;
@@ -252,8 +253,7 @@ function inputUnderCardOf(ctx: DeckCardCtx, b: DeckBlock) {
     ok.disabled = true;
     clear(err);
     try {
-      await sendRemark(b.id, passage ? passage.anchor : null, text);
-      if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
+      await noteRemark({ state, docId, brs, remark: sendRemark }, b.id, text, passage ? passage.anchor : null);
       state.openInputs.delete(b.id);
       if (passage && state.cardPassage === passage) state.cardPassage = null;
       draw(true);
@@ -343,9 +343,9 @@ function decisionOf(ctx: DeckCardCtx, b: DeckBlock, comment: boolean = true, nam
 }
 
 export function createDeckCard({
-  sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide,
+  sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide, docId,
 }: DeckCardArgs) {
-  const ctx = ({ sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide } as DeckCardCtx);
+  const ctx = ({ sectionBody, renderedText, state, content, renders, isNatureReading, pill, previousVerdictAndDiff, blockActions, openPassageDiscussion, choose, brs, passageQuote, openBlockModal, draw, canWrite, pendingPassage, sendRemark, showRefusal, readOnlyReasonFor, center, openSheet, focusInput, decide, docId } as DeckCardCtx);
   const blockBody: DeckDeps['blockBody'] = (b) => blockBodyOf(ctx, b);
   const blockTag: DeckCardCtx['blockTag'] = (b) => blockTagOf(ctx, b);
   const card: Forwarded = (b, asTile) => cardOf(ctx, b, asTile);

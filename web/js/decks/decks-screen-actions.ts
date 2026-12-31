@@ -3,13 +3,12 @@ import { api, clear, errorBox, h, navigate, textNotice } from '../core/core.ts';
 import { formatApiError } from '../core/core-pure.ts';
 import { openDialog } from '../core/dialog.ts';
 import { pinIcon } from '../attachments/attachments.ts';
-import { pageCategory, archivePath, audiencePath, pinPath, detachPath, listPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.ts';
+import { pageCategory, archivePath, audiencePath, pinPath, detachPath, archivedDocumentMessage, nextInList } from '../documents/documents-pure.ts';
 import { recordPinDocument, recordStateDocument } from '../documents/documents-rail-store.ts';
 import { layerPath } from '../documents/documents-screen-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { documentFeedbackPath } from './decks-pure.ts';
-import { roundAfterGesture } from './decks-round-pure.ts';
-import { anchorToSend, choicesElsewhere, passageLeft, readerGesture, sendDeckAnswer } from './decks-answer-pure.ts';
+import { choicesElsewhere, readerGesture } from './decks-answer-pure.ts';
+import { createGestures, draftPorts, type ViewEffect } from './decks-gestures-run-pure.ts';
 import { ic, shortName } from './decks-screen-shared.ts';
 import { onVersion } from './decks-version-pure.ts';
 import { isInPreparation } from './decks-progress-pure.ts';
@@ -24,7 +23,6 @@ export type HumanLine = import('./decks-screen-work.ts').HumanLine;
 export type ListedDocument = import('./decks-screen-work.ts').ListedDocument;
 export type DeckLifecycle = import('../../../tests/front/types/api.generated.js').Apiv3DeckLifecycleResponse;
 export type DeckWrite = import('../../../tests/front/types/api.generated.js').Apiv3DeckResponse;
-export type SendReply = import('../../../tests/front/types/api.generated.js').ContentDeckFeedbackActionResponse;
 export type Reply<R extends keyof import('../../../tests/front/types/api.generated').Routes> = import('../../../tests/front/types/api.generated').Routes[R];
 
 function showConfirmDialog(box: HTMLElement, question: string, hint: string, yes: HTMLButtonElement, onConfirm: () => void) {
@@ -48,14 +46,11 @@ function showConfirmDialog(box: HTMLElement, question: string, hint: string, yes
   yes.addEventListener('click', () => { dlg.close({ restoreFocus: false }); onConfirm(); });
 }
 
-// Cast needed: server sends null where RoundDoc omits pending_remark_ids.
-const roundDoc = (d: DeckDoc | null) => ((d as unknown) as import('./decks-round-pure.ts').RoundDoc | null);
-
 export type ActionsContext = {
    tid: number, docId: number, state: DeckState, back: () => void, read: () => Promise<boolean>,
    words: () => DeckWords, lineState: HTMLElement, setBanner: () => void, signalDoc: () => void,
    draw: (force?: boolean) => void, drawMenu: () => void, local: DeckLocal, brs: DeckDrafts,
-   sendRemark: (block: number | null, anchor: null, body: string) => Promise<unknown>,
+   sendRemark: (block: number | null, anchor: unknown, body: string) => Promise<unknown>,
    box: HTMLElement, canWrite: () => boolean,
    pinB: HTMLElement, docActions: HTMLElement,
  };
@@ -133,7 +128,7 @@ function createDocumentActions({ tid, docId, state, back, read, words, lineState
 }
 
 function createListActions({
-  tid, docId, state, back, read, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
+  tid, docId, state, read, lineState, setBanner, signalDoc, drawMenu, box, words, drawActions, actionError, archiveAction,
 }: LinkedContext & { archiveAction: (action: 'archive') => void }) {
   function setHuman(change: HumanLine) {
     const le = change.state === 'filed' ? new Date().toISOString() : null;
@@ -145,34 +140,6 @@ function createListActions({
     setBanner();
     signalDoc();
     drawActions();
-  }
-
-  async function listAction(action: 'file' | 'unfile' | 'new') {
-    if (state.busy) return false;
-    state.busy = true;
-    try {
-      const done: { newer?: number[] } | undefined = await readerGesture(state, read, () => api('POST', onVersion(listPath(action), state.doc?.round), { ids: [docId] }));
-      if (done?.newer?.length) {
-        state.busy = false;
-        state.selectedRound = null;
-        state.heldRound = null;
-        state.doc = null;
-        state.sig = '';
-        read();
-        return false;
-      }
-    } catch (e) {
-      state.busy = false;
-      if (!state.unmounted) actionError((e as Failure));
-      return false;
-    }
-    state.busy = false;
-    if (state.unmounted) return false;
-    state.menu = false;
-    drawMenu();
-    setHuman(action === 'file' ? { state: 'filed', comment: 'read' } : { state: action === 'new' ? 'new' : 'open' });
-    if (action === 'file') updateNext();
-    return true;
   }
 
   async function reclassify(audience: DeckDoc['audience']) {
@@ -222,55 +189,59 @@ function createListActions({
       () => archiveAction('archive'));
   }
 
-  return { setHuman, listAction, reclassify, updateNext, goNext, confirmArchiver };
+  return { setHuman, reclassify, updateNext, goNext, confirmArchiver };
 }
 
-function createExitActions({ tid, docId, state, back, read, draw, brs, sendRemark, actionError }: LinkedContext) {
+function createExitActions({ tid, docId, state, back, read, draw, drawMenu, brs, sendRemark, actionError, box, setHuman, updateNext }: LinkedContext & {
+   setHuman: (change: HumanLine) => void, updateNext: () => void,
+ }) {
+  const drafts = draftPorts(brs, docId);
+
+  function showRefusal(effect: Extract<ViewEffect, { type: 'show_refusal' }>) {
+    if (effect.panel === null) { actionError(effect.refusal); return; }
+    const panel = state.blocks.find((b) => b.id === effect.panel);
+    const why = formatApiError(effect.refusal).why;
+    actionError(Object.assign(new Error(why), {
+      body: { why: tp('te.answer_panel_refused', { panel: panel ? shortName(panel) : `#${effect.panel}`, why }) },
+    }));
+  }
+
+  function askFileAnyway(elsewhere: boolean) {
+    showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),
+      (h('button', { class: 'btn primary sends-agent', type: 'button', text: tp(elsewhere ? 'te.answer_remark' : 'te.answer_mine') }) as HTMLButtonElement),
+      () => { exitPast(); });
+  }
+
+  function show(effect: ViewEffect) {
+    switch (effect.type) {
+      case 'ask_file_anyway': return askFileAnyway(effect.elsewhere);
+      case 'redraw': return draw(true);
+      case 'show_refusal': return showRefusal(effect);
+      case 'close': return back();
+      case 'notice': return textNotice(tp(effect.key));
+      case 'draw_menu': return drawMenu();
+      case 'mark_listed': return setHuman(effect.change);
+      case 'refresh_next': return updateNext();
+      case 'read_deck': read();
+    }
+  }
+
+  const gesture = createGestures({
+    state, tid, docId,
+    ports: {
+      post: (path, body) => readerGesture(state, read, () => api('POST', path, body)),
+      remark: (block, anchor, text) => sendRemark(block, anchor, text),
+      drafts, show, alive: () => !state.unmounted,
+    },
+  });
+
   // Send never files the deck; read-only decks stay open since choices live elsewhere.
-  async function sendPanelRemark(id: number, text: string, anchor: any = null) {
-    try {
-      await sendRemark(id, anchor, text);
-      state.cardPassage = passageLeft(state.cardPassage, id);
-    } catch (e) {
-      const panel = state.blocks.find((b) => b.id === id);
-      const why = formatApiError((e as Failure)).why;
-      throw Object.assign(new Error(why), {
-        body: { why: tp('te.answer_panel_refused', { panel: panel ? shortName(panel) : `#${id}`, why }) },
-      });
-    }
-  }
+  function exitPast() { return gesture({ type: 'send_pressed', drafts }); }
+  const listAction = (action: 'file' | 'unfile' | 'new') => gesture({ type: 'list_pressed', action });
+  // Filing without answering never drops or sends a reply by surprise.
+  const fileUnanswered = (unsent: boolean) => gesture({ type: 'file_pressed', unsent });
 
-  async function exitPast() {
-    if (state.busy || state.sending.size) return;
-    state.busy = true;
-    let reply = (null as SendReply | null);
-    try {
-      await sendDeckAnswer({
-        drafts: brs,
-        documentId: docId,
-        blocks: state.blocks,
-        postPanelRemark: sendPanelRemark,
-        anchorOf: (id: number) => anchorToSend(state.cardPassage, id, state.typedAnchors.get(id)),
-        postRemark: (text) => sendRemark(null, null, text),
-        postFeedback: async () => {
-          reply = await readerGesture(state, read, () => api('POST', onVersion(documentFeedbackPath(tid, docId), state.doc?.round), { action: 'send' }));
-        },
-      });
-    } catch (e) {
-      state.busy = false;
-      if (!state.unmounted) { draw(true); actionError((e as Failure)); }
-      return;
-    }
-    state.busy = false;
-    if (state.unmounted) return;
-    state.sendReply = reply;
-    if (state.doc) state.doc = (roundAfterGesture((roundDoc(state.doc) as import('./decks-round-pure.ts').RoundDoc)) as DeckDoc);
-    if (choicesElsewhere(state.doc)) { draw(true); return; }
-    back();
-    textNotice(tp((reply as SendReply | null)?.already_sent ? 'te.notice_already_sent' : 'te.notice_sent'));
-  }
-
-  return exitPast;
+  return { exitPast, listAction, fileUnanswered };
 }
 
 function createActionBar({ state, local, pinB, docActions, drawMenu, canWrite, reclassify, listAction, goNext }: LinkedContext & {
@@ -344,15 +315,8 @@ export function createDeckActions({
   };
   const drawActions = () => bar.drawActions();
   const { detachAction, actionError, archiveAction, togglePin } = createDocumentActions({ ...ctx, drawActions });
-  const { listAction, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
-  const exitPast = createExitActions({ ...ctx, drawActions, actionError });
-  // Filing without answering never drops or sends a reply by surprise.
-  async function fileUnanswered(unsent: boolean) {
-    if (!unsent) { if (await listAction('file')) back(); return; }
-    showConfirmDialog(box, tp('te.file_unsent_q'), tp('te.file_unsent_d'),
-      (h('button', { class: 'btn primary sends-agent', type: 'button', text: tp(choicesElsewhere(state.doc) ? 'te.answer_remark' : 'te.answer_mine') }) as HTMLButtonElement),
-      () => { exitPast(); });
-  }
+  const { setHuman, reclassify, updateNext, goNext, confirmArchiver } = createListActions({ ...ctx, drawActions, actionError, archiveAction });
+  const { exitPast, listAction, fileUnanswered } = createExitActions({ ...ctx, drawActions, actionError, setHuman, updateNext });
   const bar = createActionBar({ ...ctx, drawActions, actionError, reclassify, listAction, goNext });
   return { detachAction, actionError, archiveAction, togglePin, listAction, fileUnanswered, exitPast, reclassify, updateNext, goNext, confirmArchiver, drawActions };
 }

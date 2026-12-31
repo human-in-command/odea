@@ -3,32 +3,19 @@ import assert from 'node:assert/strict';
 
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import {
-  anchorToSend, answerCount, answerLines, passageLeft, sendDeckAnswer, typedAnswers, typedBlockIds,
+  anchorToSend, answerCount, answerLines, passageLeft, typedAnswers, typedBlockIds,
 } from '../../../web/js/decks/decks-answer-pure.ts';
 import { watchedDrafts } from '../../../web/js/decks/decks-review-pure.ts';
 
 const CHOICES = [{ key: 'kept', label: 'Keep it' }, { key: 'to_redo', label: 'Redo it', resume: true }];
 const panel = (id, status) => ({ id, type: 'text', content: 'A', status, choices: CHOICES });
 
-function draftStore(blockDrafts = {}, documentDraft = '') {
-  const blocks = new Map(Object.entries(blockDrafts).map(([id, text]) => [Number(id), text]));
-  let doc = documentDraft;
-  return {
-    read: (id) => blocks.get(id) || '',
-    keep: (id, v) => { if (v) blocks.set(id, v); else blocks.delete(id); },
-    readDocument: () => doc,
-    keepDocument: (_id, v) => { doc = v; },
-    leftOnBlocks: () => [...blocks].filter(([, t]) => t).map(([id, t]) => [id, t]),
-    document: () => doc,
-  };
-}
-
 afterEach(() => setAppLanguage('fr'));
 
 test('the texts typed and not kept are listed in deck order, a blank one is nothing', () => {
   const blocks = [panel(3, 'to_review'), panel(1, 'to_review'), panel(2, 'to_review')];
-  const drafts = draftStore({ 1: 'on one', 2: '   ', 3: 'on three' });
-  assert.deepEqual(typedAnswers(blocks, (id) => drafts.read(id)), [
+  const drafts = { 1: 'on one', 2: '   ', 3: 'on three' };
+  assert.deepEqual(typedAnswers(blocks, (id) => drafts[id] || ''), [
     { id: 3, text: 'on three' },
     { id: 1, text: 'on one' },
   ]);
@@ -49,77 +36,11 @@ test('"Your answers" says "comment" on a panel with a text typed and not kept, c
   assert.deepEqual(plain.map((l) => l.kind), ['choice', 'empty']);
 });
 
-test('the send goes in deck order: each text on its panel, then the general remark, then the feedback', async () => {
-  const blocks = [panel(1, 'kept'), panel(2, 'kept')];
-  const drafts = draftStore({ 2: 'on two', 1: 'on one' }, 'general');
-  const calls = [];
-  await sendDeckAnswer({
-    drafts, documentId: 9, blocks,
-    postPanelRemark: async (id, text) => { calls.push(`panel:${id}:${text}`); },
-    postRemark: async (text) => { calls.push(`general:${text}`); },
-    postFeedback: async () => { calls.push('feedback'); },
-  });
-  assert.deepEqual(calls, ['panel:1:on one', 'panel:2:on two', 'general:general', 'feedback']);
-  assert.deepEqual(drafts.leftOnBlocks(), [], 'every text is kept as a remark: nothing waits in its field');
-  assert.equal(drafts.document(), '');
-});
-
-test('a refusal in the middle stops the send, keeps what left, and a retry sends only what is left', async () => {
-  const blocks = [panel(1, 'kept'), panel(2, 'kept'), panel(3, 'kept')];
-  const drafts = draftStore({ 1: 'a', 2: 'b', 3: 'c' });
-  const sent = [];
-  let refuse = true;
-  const send = () => sendDeckAnswer({
-    drafts, documentId: 9, blocks,
-    postPanelRemark: async (id, text) => {
-      if (refuse && id === 2) throw new Error('refused');
-      sent.push(`${id}:${text}`);
-    },
-    postRemark: async () => {},
-    postFeedback: async () => { sent.push('feedback'); },
-  });
-
-  await assert.rejects(send(), /refused/);
-  assert.deepEqual(sent, ['1:a'], 'the first text is recorded, the others are not sent');
-  assert.deepEqual(drafts.leftOnBlocks(), [[2, 'b'], [3, 'c']], 'the texts not sent stay in their fields');
-
-  refuse = false;
-  await send();
-  assert.deepEqual(sent, ['1:a', '2:b', '3:c', 'feedback'], 'a retry sends the two left, once each');
-  assert.deepEqual(drafts.leftOnBlocks(), []);
-});
-
-test('a blank text sends no remark, only the feedback', async () => {
-  const blocks = [panel(1, 'kept')];
-  const drafts = draftStore({ 1: '   ' });
-  const calls = [];
-  await sendDeckAnswer({
-    drafts, documentId: 9, blocks,
-    postPanelRemark: async (id) => { calls.push(`panel:${id}`); },
-    postRemark: async () => { calls.push('general'); },
-    postFeedback: async () => { calls.push('feedback'); },
-  });
-  assert.deepEqual(calls, ['feedback']);
-});
-
 test('an archived panel never counts nor sends its text', () => {
   const blocks = [panel(1, null), { ...panel(2, null), archived: true }];
   const drafts = { 1: 'kept here', 2: 'archived text' };
   assert.deepEqual(typedAnswers(blocks, (id) => drafts[id] || ''), [{ id: 1, text: 'kept here' }]);
   assert.deepEqual(typedBlockIds(blocks, (id) => drafts[id] || ''), [1]);
-});
-
-test('a text typed on a passage is sent with its passage', async () => {
-  const anchor = { quote: 'the passage', before: '', after: '' };
-  const sent = [];
-  const store = draftStore({ 1: 'a comment on the passage' }, '');
-  await sendDeckAnswer({
-    drafts: store, documentId: 9, blocks: [panel(1, null)],
-    postPanelRemark: async (id, text, a) => { sent.push([id, text, a]); },
-    anchorOf: (id) => (id === 1 ? anchor : null),
-    postRemark: async () => {}, postFeedback: async () => {},
-  });
-  assert.deepEqual(sent, [[1, 'a comment on the passage', anchor]]);
 });
 
 test('the draft store reports each kept text to its watcher and reads through', () => {

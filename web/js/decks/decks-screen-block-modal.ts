@@ -2,7 +2,8 @@
 import { clear, h, when } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { authorName, renderText, renderInline, renderMermaid } from '../messages/messages.ts';
-import { captionCorrected, asksDecision, attachmentKey, remarkAuthor, sendClears, followDraft, panelContents } from './decks-pure.ts';
+import { captionCorrected, asksDecision, attachmentKey, remarkAuthor, followDraft, panelContents } from './decks-pure.ts';
+import { noteRemark } from './decks-gestures-run-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { IDENTITY_HUMAN, abbreviate, shortName } from './decks-screen-shared.ts';
 import { pendingRemarkIds } from './decks-round-pure.ts';
@@ -14,7 +15,7 @@ export type PassageSelection = import('./decks-screen-shared.ts').PassageSelecti
 
 export type Forwarded = import('./decks-screen-shared.ts').Forwarded;
 
-export type DeckBlockModalArgs = Pick<DeckDeps, 'state' | 'stack' | 'openSheet' | 'actionsM' | 'selBar' | 'selQ' | 'bModal' | 'block' | 'visible' | 'tid' | 'content' | 'renders' | 'fullScreen' | 'blockBody' | 'passageQuote' | 'canWrite' | 'brs' | 'sendRemark' | 'draw' | 'showRefusal' | 'readOnlyReasonFor' | 'readOnlyCauseFor' | 'reopenThread' | 'decision' | 'panelOf'>;
+export type DeckBlockModalArgs = Pick<DeckDeps, 'state' | 'stack' | 'openSheet' | 'actionsM' | 'selBar' | 'selQ' | 'bModal' | 'block' | 'visible' | 'tid' | 'content' | 'renders' | 'fullScreen' | 'blockBody' | 'passageQuote' | 'canWrite' | 'brs' | 'sendRemark' | 'draw' | 'showRefusal' | 'readOnlyReasonFor' | 'readOnlyCauseFor' | 'reopenThread' | 'decision' | 'panelOf' | 'docId'>;
 export type DeckBlockModalCtx = DeckBlockModalArgs & Pick<DeckDeps, 'showBar' | 'renderBlockModal' | 'openBlockModal'> & { blockModalCtrl: ReturnType<typeof openDialog> | null,
    openView: (...args: Parameters<((a0: string) => void)>) => ReturnType<typeof openViewOf>,
    closeBlockModal: (...args: Parameters<((restoreFocus?: boolean) => void)>) => ReturnType<typeof closeBlockModalOf> };
@@ -84,7 +85,7 @@ function closeBlockModalOf(ctx: DeckBlockModalCtx, restoreFocus: boolean = true)
 }
 
 function renderBlockModalOf(ctx: DeckBlockModalCtx) {
-  const { state, bModal, block, visible, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, closeBlockModal, openBlockModal, renderBlockModal } = ctx;
+  const { state, docId, bModal, block, visible, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, closeBlockModal, openBlockModal, renderBlockModal } = ctx;
   const id = state.modalBlock;
   if (id === null) { closeBlockModal(); return; }
   const b = block(id);
@@ -132,8 +133,7 @@ function renderBlockModalOf(ctx: DeckBlockModalCtx) {
       ok.disabled = true;
       clear(err);
       try {
-        await sendRemark(b.id, null, text);
-        if (sendClears(text, brs.read(b.id))) brs.keep(b.id, '');
+        await noteRemark({ state, docId, brs, remark: sendRemark }, b.id, text, null);
         draw(true);
         renderBlockModal();
       } catch (e) {
@@ -185,9 +185,9 @@ function openBlockModalOf(ctx: DeckBlockModalCtx, id: number) {
 }
 
 export function createDeckBlockModal({
-  state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf,
+  state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, docId,
 }: DeckBlockModalArgs) {
-  const ctx = ({ state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, blockModalCtrl: null } as DeckBlockModalCtx);
+  const ctx = ({ state, stack, openSheet, actionsM, selBar, selQ, bModal, block, visible, tid, content, fullScreen, renders, blockBody, passageQuote, canWrite, brs, sendRemark, draw, showRefusal, readOnlyReasonFor, readOnlyCauseFor, reopenThread, decision, panelOf, docId, blockModalCtrl: null } as DeckBlockModalCtx);
   const openView: Forwarded = (view) => openViewOf(ctx, view);
   const showBar: DeckDeps['showBar'] = (sel) => showBarOf(ctx, sel);
   const closeBlockModal: DeckBlockModalCtx['closeBlockModal'] = (restoreFocus) => closeBlockModalOf(ctx, restoreFocus);
