@@ -296,10 +296,10 @@ function threadCost(spots: Map<string, At>, anchors: Map<string, At>, nets: Net[
     }
     const dirty = [...new Set(moved.flatMap((m) => lines.netsOf[m.i]))];
     if (!dirty.length) return false;
-    const before = lines.costOf(dirty);
+    const limit = lines.costOf(dirty) - GAIN;
     for (const { i, to } of moved) { lines.px[i] = to.x; lines.pz[i] = to.z; }
     dirty.forEach(lines.trace);
-    if (lines.costOf(dirty) < before - GAIN) return true;
+    if (lines.costOf(dirty, limit) < limit) return true;
     for (const { i, x, z } of moved) { lines.px[i] = x; lines.pz[i] = z; }
     dirty.forEach(lines.trace);
     return false;

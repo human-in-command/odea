@@ -54,26 +54,25 @@ export function linesOf(at: Map<string, At>, nets: Net[], crossing = CROSSING) {
     who.forEach((i, q) => line(first[k] + q, px[i], pz[i], x, z));
   };
   members.forEach((_, k) => trace(k));
-  const cross = (s: number, t: number) => {
-    const ux = bx[s] - ax[s], uz = bz[s] - az[s], vx = bx[t] - ax[t], vz = bz[t] - az[t];
-    return (ux * (az[t] - az[s]) - uz * (ax[t] - ax[s])) * (ux * (bz[t] - az[s]) - uz * (bx[t] - ax[s])) < -1
-      && (vx * (az[s] - az[t]) - vz * (ax[s] - ax[t])) * (vx * (bz[s] - az[t]) - vz * (bx[s] - ax[t])) < -1;
-  };
   const mark = new Int32Array(members.length);
   let stamp = 0;
-  const costOf = (list: number[]) => {
+  const costOf = (list: number[], limit = Infinity) => {
     stamp++;
     let sum = 0;
     for (const k of list) {
       mark[k] = stamp; // avoid double-counting pairs within the changed list
-      for (let s = first[k]; s < first[k + 1]; s++) {
-        sum += Math.hypot(bx[s] - ax[s], bz[s] - az[s]);
-        const x0 = Math.min(ax[s], bx[s]), x1 = Math.max(ax[s], bx[s]), z0 = Math.min(az[s], bz[s]), z1 = Math.max(az[s], bz[s]);
+      for (let s = first[k]; s < first[k + 1] && sum < limit; s++) {
+        const sx = ax[s], sz = az[s], ex = bx[s], ez = bz[s], ux = ex - sx, uz = ez - sz;
+        sum += Math.hypot(ux, uz);
+        const x0 = left[s], x1 = right[s], z0 = low[s], z1 = high[s];
         for (let t = 0; t < n; t++) {
           if (left[t] > x1 || right[t] < x0 || low[t] > z1 || high[t] < z0 || mark[netOf[t]] === stamp) continue;
-          if (cross(s, t)) sum += crossing;
+          if ((ux * (az[t] - sz) - uz * (ax[t] - sx)) * (ux * (bz[t] - sz) - uz * (bx[t] - sx)) >= -1) continue;
+          const vx = bx[t] - ax[t], vz = bz[t] - az[t];
+          if ((vx * (sz - az[t]) - vz * (sx - ax[t])) * (vx * (ez - az[t]) - vz * (ex - ax[t])) < -1) sum += crossing;
         }
       }
+      if (sum >= limit) break;
     }
     return sum;
   };
