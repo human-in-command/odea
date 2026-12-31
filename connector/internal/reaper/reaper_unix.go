@@ -10,12 +10,6 @@ import (
 	"syscall"
 )
 
-// children: the pids whose parent is this process (`/proc/<pid>/stat`, 4th
-// field). Without /proc (macOS): none — nothing is reaped, as before.
-func children() []int {
-	return childrenOf(os.Getpid())
-}
-
 func childrenOf(parent int) []int {
 	entries, err := os.ReadDir("/proc")
 	if err != nil {
