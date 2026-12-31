@@ -32,7 +32,8 @@ var domainAllowedDeps = map[string][]string{
 	"messaging":     {"content"},
 	"runtime":       {"messaging"},
 	"orchestration": {"messaging", "content", "incidents", "runtime"},
-	"worker":        {"orchestration"},
+	"handoff":       {"orchestration", "messaging", "runtime"},
+	"worker":        {"orchestration", "handoff"},
 }
 
 var flatHTTPAPIAllowlist = map[string]bool{

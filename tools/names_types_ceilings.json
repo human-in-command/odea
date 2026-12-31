@@ -183,6 +183,9 @@
     "extra_exported_types": 5,
     "short_names": 406
   },
+  "server/internal/adapters/httpapi/handoff": {
+    "short_names": 14
+  },
   "server/internal/adapters/httpapi/httpx": {
     "extra_exported_types": 108,
     "short_names": 239
@@ -202,8 +205,8 @@
     "short_names": 324
   },
   "server/internal/adapters/httpapi/orchestration": {
-    "extra_exported_types": 5,
-    "short_names": 178
+    "extra_exported_types": 4,
+    "short_names": 164
   },
   "server/internal/adapters/httpapi/projects": {
     "extra_exported_types": 1,
@@ -246,6 +249,9 @@
     "extra_exported_types": 28,
     "short_names": 188
   },
+  "server/internal/app/handoff": {
+    "short_names": 123
+  },
   "server/internal/app/incidents": {
     "short_names": 3
   },
@@ -263,7 +269,7 @@
   },
   "server/internal/app/orchestration": {
     "extra_exported_types": 27,
-    "short_names": 335
+    "short_names": 212
   },
   "server/internal/app/projects": {
     "extra_exported_types": 15,
@@ -310,6 +316,9 @@
   "server/internal/ports/content": {
     "extra_exported_types": 50
   },
+  "server/internal/ports/handoff": {
+    "extra_exported_types": 8
+  },
   "server/internal/ports/incidents": {
     "extra_exported_types": 2
   },
@@ -323,7 +332,7 @@
     "extra_exported_types": 64
   },
   "server/internal/ports/orchestration": {
-    "extra_exported_types": 27
+    "extra_exported_types": 18
   },
   "server/internal/ports/projects": {
     "extra_exported_types": 27
