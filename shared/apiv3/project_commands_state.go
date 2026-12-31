@@ -7,3 +7,7 @@ const (
 	ProjectCommandsChanged  ProjectCommandState = "changed"
 	ProjectCommandsApproved ProjectCommandState = "approved"
 )
+
+func AllProjectCommandStates() []ProjectCommandState {
+	return []ProjectCommandState{ProjectCommandsPending, ProjectCommandsChanged, ProjectCommandsApproved}
+}
