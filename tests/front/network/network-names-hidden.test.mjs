@@ -12,7 +12,7 @@ const view = () => ({
   rim: { circle: 120, faced: true, teams: new Map([[5, 0.5], [null, 1.5]]), peers: new Map([['alice', 2.5]]) },
   board: new Map([['t:7', { sig: 's:agent of bob · Codex#aaaaa@12,-3 s:atlas-codex@box#bbbbb@40,5', pad: { x: 1, z: 1 }, cells: [[{ x: 0, z: 11 }]], spot: 0.5,
     tracks: [{ net: 't:7', end: 's:atlas-codex@box#bbbbb', points: [{ x: 40, z: 5 }] }] }]]),
-  camera: { position: { x: 1, y: 2, z: 3 }, target: { x: 0, y: 0, z: 0 }, userMoved: true }, framedDistance: 900, filter: ['working'], cut: 12,
+  camera: { position: { x: 1, y: 2, z: 3 }, target: { x: 0, y: 0, z: 0 }, userMoved: true }, framedDistance: 900, filter: ['working'], cut: 12, chosenProject: 'atlas',
 });
 const there = { project: (name) => `p-${name}`, key: (name) => `k-${name}`, person: (name) => `w-${name}` };
 const back = { project: (name) => name.slice(2), key: (name) => name.slice(2), person: (name) => name.slice(2) };
@@ -23,6 +23,7 @@ test('a view carried through the reload gets every seat, angle, filter and momen
   assert.deepEqual([...shown.seats.keys()], ['p-atlas', NO_REPOSITORY]);
   assert.deepEqual(shown.seats.get('p-atlas').seats.get('k-aaaaa'), seat(3, 'k-aaaaa'));
   assert.equal(shown.board.get('t:7').sig, 'k-s:agent of bob · Codex#aaaaa@12,-3 k-s:atlas-codex@box#bbbbb@40,5');
+  assert.equal(shown.chosenProject, 'p-atlas');
   assert.deepEqual([...shown.rim.peers], [['w-alice', 2.5]]);
   assert.deepEqual(unpackView(stored(packView(shown, back))), view());
 });

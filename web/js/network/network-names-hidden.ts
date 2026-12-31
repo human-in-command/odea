@@ -8,6 +8,7 @@ import { networkFilter, restoreFilter } from './network-filter.ts';
 import { graph } from './network-graph.ts';
 import { packView, unpackView } from './network-names-hidden-pure.ts';
 import type { CarriedView, PackedView } from './network-names-hidden-pure.ts';
+import { partitionProject, restorePartitionProject } from './network-partition.ts';
 import { replayCut, resetReplay } from './network-timeline.ts';
 import { filteredOverview } from './network-view-state.ts';
 
@@ -16,7 +17,7 @@ const scene = graph as unknown as Pick<CarriedView, 'seats' | 'rim' | 'framedDis
 function shownView(): CarriedView {
   const at = graph.G?.camera().position, to = graph.G?.controls().target;
   return {
-    seats: scene.seats, rim: scene.rim, board: scene.circuitBoard, framedDistance: scene.framedDistance, filter: [...networkFilter()], cut: replayCut(),
+    seats: scene.seats, rim: scene.rim, board: scene.circuitBoard, framedDistance: scene.framedDistance, filter: [...networkFilter()], cut: replayCut(), chosenProject: partitionProject(),
     camera: at && to && graph.framed
       ? { position: { x: at.x, y: at.y, z: at.z }, target: { x: to.x, y: to.y, z: to.z }, userMoved: true } : null,
   };
@@ -54,6 +55,7 @@ function carryOver() {
   if (view.board) showBoard('', view.board);
   restoreFilter(view.filter);
   resetReplay(view.cut);
+  restorePartitionProject(view.chosenProject ?? null);
 }
 
 carryOver();

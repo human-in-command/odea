@@ -14,6 +14,7 @@ export interface CarriedView {
   framedDistance?: number;
   filter: string[];
   cut: number | null;
+  chosenProject?: string | null;
 }
 
 export interface Translation {
@@ -22,7 +23,7 @@ export interface Translation {
   person: (name: string) => string | null;
 }
 
-export type PackedView = Pick<CarriedView, 'camera' | 'framedDistance' | 'filter' | 'cut'> & {
+export type PackedView = Pick<CarriedView, 'camera' | 'framedDistance' | 'filter' | 'cut' | 'chosenProject'> & {
   seats: [string, Omit<Ground, 'seats'> & { seats: [string, Seat][] }][] | null;
   rim: { circle: number; faced: boolean; teams: [number | null, number][]; peers: [string, number][] } | null;
   board: [string, Laid][] | null;
@@ -48,6 +49,7 @@ export function packView(view: CarriedView, { project, key, person }: Translatio
   const { rim } = view;
   return {
     camera: view.camera ?? null, framedDistance: view.framedDistance, filter: view.filter, cut: view.cut,
+    chosenProject: view.chosenProject ? project(view.chosenProject) : view.chosenProject,
     seats: view.seats ? renamed(view.seats, (repo) => (repo === NO_REPOSITORY ? repo : project(repo)), (ground) => ({
       ...ground, seats: renamed(ground.seats, key, (seat) => ({ ...seat, team: key(seat.team) ?? '', tree: key(seat.tree) ?? '' })),
     })) : null,
