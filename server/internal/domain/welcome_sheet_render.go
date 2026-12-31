@@ -197,7 +197,7 @@ func renderWelcomeBreadcrumbs(bc WelcomeBreadcrumbs, cmd bool) []string {
 
 // renderWelcomeNaming renders the origin line, or the provisional-name notice
 // with its rename command (§2).
-func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, code string) []string {
+func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, header string) []string {
 	if birthLine := renderWelcomeBirth(d.Birth, role, cmd, sid); birthLine != "" {
 		return []string{birthLine}
 	}
@@ -216,7 +216,7 @@ func renderWelcomeNaming(d WelcomeData, role string, cmd bool, sid int64, tok, c
 			"curl -s -X PATCH -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\"%s "+
 				"-H 'Content-Type: application/json' \\\n"+
 				"     -d '{\"role\": \"...\"}' %s/api/v3/sessions/%d",
-			tok, code, welcomeSecretHeader(d.SecretProtected), d.BaseURL, sid))
+			tok, header, welcomeSecretHeader(d.SecretProtected), d.BaseURL, sid))
 	}
 	lines = append(lines, "  (for the next startups: ODEA_ROLE=<role> in the environment.)")
 	return lines
@@ -229,7 +229,7 @@ const welcomeAskFigures = "Figures, when you know them: --confidence \"96|3\" gi
 
 // renderWelcomeAskHuman renders the "Ask <human>" block, command or API form
 // (§11).
-func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, tok, code, psPath string) []string {
+func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, tok, header, psPath string) []string {
 	if cmd {
 		lines := []string{fmt.Sprintf(
 			"Ask %s, only in a thread they are in (else via your parent session) — "+
@@ -267,7 +267,7 @@ func renderWelcomeAskHuman(d WelcomeData, cmd, ps bool, humanName, humanHandle, 
 			"\"options\": [\"option A — its impact on one line\", "+
 			"\"option B — its impact on one line\"], \"recommended\": 0}}' "+
 			"%s/api/v3/threads/<id>/messages",
-		tok, code, welcomeSecretHeader(d.SecretProtected), humanHandle, d.BaseURL))
+		tok, header, welcomeSecretHeader(d.SecretProtected), humanHandle, d.BaseURL))
 	return lines
 }
 
@@ -316,16 +316,16 @@ func renderWelcomeWritesAndFinish(lines []string, d WelcomeData, cmd, ps bool, s
 	}
 
 	lines = append(lines, fmt.Sprintf(
-		"Access: headers X-Odea-Token (the machine's token, %s) and X-Odea-Session: %d (the number or the code %q)%s; read GET /api/v3/threads/<id>/messages.",
-		tok, sid, code, welcomeSecretAccess(d.SecretProtected)))
+		"Access: headers X-Odea-Token (the machine's token, %s) and X-Odea-Session: %d%s; read GET /api/v3/threads/<id>/messages.",
+		tok, sid, welcomeSecretAccess(d.SecretProtected)))
 	lines = append(lines, "Write (raw text — accents, quotes, line breaks as is):")
 	lines = append(lines, fmt.Sprintf(
-		"curl -s -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %s\"%s "+
+		"curl -s -H \"X-Odea-Token: %s\" -H \"X-Odea-Session: %d\"%s "+
 			"-H 'Content-Type: text/plain' \\\n"+
 			"     --data-binary @- %s/api/v3/threads/<id>/messages <<'EOF'\n"+
 			"your text, accents and line breaks included\n"+
 			"EOF",
-		tok, code, welcomeSecretHeader(d.SecretProtected), d.BaseURL))
+		tok, sid, welcomeSecretHeader(d.SecretProtected), d.BaseURL))
 	lines = append(lines, `Optional fields (summary: 200 characters at most — over 1,500 characters, add a one-line summary: the human reads the summary first, and the full message in one click; reply_to, request...): the same POST in JSON, -H 'Content-Type: application/json' -d '{"content": "...", "summary": "..."}'.`)
 	if finish != "" {
 		lines = append(lines, finish)
@@ -390,6 +390,7 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 	ps := cmd && UnderPowerShell(welcomeSessionStr(d.Session.OS), welcomeSessionStr(d.Session.Shell))
 	psPath := fmt.Sprintf(`$env:TEMP\odea-%s.txt`, code)
 	tok := fmt.Sprintf("$(cat %s)", WelcomeTokenFileHint)
+	header := fmt.Sprintf("%d", sid)
 
 	var lines []string
 
@@ -398,7 +399,10 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 		d.Identity.Handle, WelcomeToolLabel(d.Identity.AgentType), d.Identity.Repo,
 		welcomeWho(d.Session.Code, role), sid))
 
-	lines = append(lines, renderWelcomeNaming(d, role, cmd, sid, tok, code)...)
+	lines = append(lines, renderWelcomeNaming(d, role, cmd, sid, tok, header)...)
+	if d.KeptCode {
+		lines = append(lines, fmt.Sprintf("You keep the code of the session you succeed: what is addressed to #%s reaches you.", code))
+	}
 
 	// 3. [socle] authority hierarchy
 	if len(d.BaseRules) > 0 {
@@ -433,7 +437,7 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 		humanName = *d.QuestionHuman.Name
 	}
 	if d.Profile != WelcomeProfileWorker {
-		lines = append(lines, renderWelcomeAskHuman(d, cmd, ps, humanName, humanHandle, tok, code, psPath)...)
+		lines = append(lines, renderWelcomeAskHuman(d, cmd, ps, humanName, humanHandle, tok, header, psPath)...)
 	}
 
 	lines = append(lines, renderWelcomeInvitations(d, cmd, bound)...)
@@ -460,7 +464,7 @@ func renderWelcomeSheetBounded(d WelcomeData, now time.Time, bound int) string {
 	// 19. Write examples & Finishing line
 	finish := ""
 	if d.TaskContract != nil {
-		finish = renderWelcomeTaskContractFinish(d.Birth, d.TaskContract, cmd, tok, code, d.BaseURL, d.SecretProtected)
+		finish = renderWelcomeTaskContractFinish(d.Birth, d.TaskContract, cmd, tok, header, d.BaseURL, d.SecretProtected)
 	} else if !d.Short {
 		finish = renderWelcomeFinish(d.Birth, humanName)
 	}

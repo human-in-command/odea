@@ -58,6 +58,7 @@ type WelcomeData struct {
 	Short                 bool                `json:"short"`
 	Profile               WelcomeProfile      `json:"profile,omitempty"`
 	HasHumanThread        bool                `json:"-"`
+	KeptCode              bool                `json:"-"`
 	Access                string              `json:"access"` // "api" | "command"
 	BaseURL               string              `json:"base_url"`
 	InboxPending          int                 `json:"inbox_pending"`

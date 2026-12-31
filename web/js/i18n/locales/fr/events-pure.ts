@@ -69,6 +69,7 @@ export const TEXTS: Record<string, string> = {
   'ev.tool_default_short': 'par défaut de l’outil',
   'ev.arbitration': 'arbitrage : {trace}',
   'ev.fresh_session': '{qui} repart dans une session neuve',
+  'ev.handoff_relay': '{qui} : relais {n}{outils}',
   'ev.handoff_note_deposited': '{qui} a déposé sa passation',
   'ev.handoff_hibernating': 'veille automatique, réveil automatique au prochain message',
   'ev.handoff_launch_requested': 'Relève lancée pour {qui}',

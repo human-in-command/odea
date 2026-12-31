@@ -17,6 +17,7 @@ export interface HandoffEventData {
   trigger?: string;
   context?: number;
   threshold?: number;
+  relay?: number;
 }
 
 export interface HandoffEventView {
@@ -28,6 +29,7 @@ export interface HandoffEventView {
 
 import { mentionText as autoHandoffMention } from '../sessions/auto-handoff-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import { toolDisplayName } from '../core/tools.ts';
 
 function handoffReasonSuffix(d: HandoffEventData, readableName: (name: string) => string): string {
   const asked = d.requested_by === 'agent' && !d.requester ? tp('ev.asked_by_itself')
@@ -76,6 +78,20 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
       ton: null,
       qui: null,
       texte: tp('ev.handoff_launch_requested', { qui: who }) + changes,
+    };
+  }
+
+  if (d.relay) {
+    const who = readableName(String(d.successor || ''));
+    const tool = d.changes?.tool;
+    const outils = tool ? `, ${toolDisplayName(tool[0])} → ${toolDisplayName(tool[1])}` : '';
+    const changes = Object.fromEntries(Object.entries(d.changes || {}).filter(([what]) => what !== 'tool'));
+    return {
+      famille: 'arrivee',
+      ton: 'live',
+      qui: who,
+      texte: tp('ev.handoff_relay', { qui: who, n: d.relay, outils })
+        + handoffReasonSuffix(d, readableName) + handoffExtraSuffix({ ...d, changes }, true),
     };
   }
 

@@ -37188,6 +37188,8 @@ components:
           type:
             - string
             - 'null'
+        relay:
+          type: integer
         role:
           type:
             - string
@@ -42907,6 +42909,8 @@ components:
           type: string
         reasoning_set:
           type: boolean
+        relay:
+          type: integer
         requested_by:
           type: string
         requester:

@@ -173,6 +173,7 @@ export const TEXTS: Record<string, string> = {
   'usage_explore.quota_cell_label': 'Part quota',
   'usage_explore.quota_cell_tip': 'Part estimée de la jauge de quota de l’abonnement, avec sa marge d’erreur',
   'usage_explore.lineage_title': 'Historique de la lignée',
+  'usage_explore.lineage_relay': 'relais {n}',
   'usage_explore.lineage_cause_context': 'seuil contexte',
   'usage_explore.lineage_cause_quota': 'bascule quota',
   'usage_explore.lineage_cause_manual': 'relais manuel',

@@ -25,6 +25,7 @@ type UsageLineageSession struct {
 	AccountLabel string
 	StartedAt    time.Time
 	EndedAt      *time.Time
+	Relay        int
 }
 
 // BuildUsageLineage returns the handoff chain of sessionID from the oldest
@@ -120,7 +121,7 @@ func handoffEdgeCause(t HandoffTrigger) apiv3.UsageHandoffCause {
 
 func lineageStep(s UsageLineageSession) apiv3.UsageLineageStep {
 	step := apiv3.UsageLineageStep{
-		SessionID: s.ID, Tool: s.Tool, Model: s.Model,
+		SessionID: s.ID, Tool: s.Tool, Model: s.Model, Relay: s.Relay,
 		StartedAt: s.StartedAt.UTC().Format(time.RFC3339Nano),
 	}
 	if s.Code != "" {

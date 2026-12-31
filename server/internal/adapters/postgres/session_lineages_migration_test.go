@@ -333,6 +333,11 @@ func TestSessionLineagesFollowContinuationsPG(t *testing.T) {
 		winner, loser = rival, succ
 	}
 	assertLineages(t, lineagesBySession(t, ctx, pool), []int64{pred, winner}, []int64{loser})
+	for relay, want := range map[int64]int{pred: 1, winner: 2} {
+		if rank, err := handoffs.SessionRelayRank(ctx, relay); err != nil || rank != want {
+			t.Errorf("rank of relay %d = %d (%v), want %d", relay, rank, err, want)
+		}
+	}
 	if count := countLineages(t, ctx, pool); count != 2 {
 		t.Fatalf("lineages = %d, want 2: the successor's own one is removed", count)
 	}
