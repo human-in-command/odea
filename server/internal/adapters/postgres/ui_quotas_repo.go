@@ -40,7 +40,8 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		       ), '[]'::json) AS allowances,
 		       (SELECT choices FROM user_tool_choices) AS tool_choices,
 		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, ''),
-		       COALESCE(ta.credential_fingerprint, ''), ta.credential_updated_at
+		       COALESCE(ta.credential_fingerprint, ''), ta.credential_updated_at,
+		       `+accountReadingsSQL+`
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -75,6 +76,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 			&zdrState, &supervisedState, &allowancesJSON, &toolChoicesJSON,
 			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
 			&row.CredentialFingerprint, &row.CredentialUpdatedAt,
+			&row.ShareRead, &row.Shareless,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}

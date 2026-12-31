@@ -26,10 +26,7 @@ var readProviders = map[string]bool{
 // provider is read, its connector declares that it reads it, or a reading came. A window
 // read as full says nothing once it was reset: some tools only report the wall.
 func FillingKnown(acc ToolAccount, windows []QuotaWindow, now time.Time) bool {
-	if acc.Type != "api" && readProviders[strings.ToLower(strings.TrimSpace(acc.Provider))] {
-		return true
-	}
-	shareless := false
+	shareRead, shareless := false, false
 	for _, w := range windows {
 		if w.ToolAccountID != acc.ID {
 			continue
@@ -37,10 +34,10 @@ func FillingKnown(acc ToolAccount, windows []QuotaWindow, now time.Time) bool {
 		if w.Utilization == nil {
 			shareless = shareless || w.ResetsAt != nil
 		} else if *w.Utilization < 100 || w.ResetsAt == nil || now.Before(*w.ResetsAt) {
-			return true
+			shareRead = true
 		}
 	}
-	return !shareless && declaresQuotaReading(acc.Capabilities)
+	return RemainderReadable(acc, shareRead, shareless)
 }
 
 func declaresQuotaReading(capabilities []byte) bool {

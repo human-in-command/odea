@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Single trial of a free account (#1022). When the pause of a free account ends and
+// Single trial of a paused account (#1022). When the pause of an account ends and
 // the tool never said when its limit lifts (the pause is Odea's own curve), nothing
 // tells that the account works again. One launch tries it; the others choose
 // elsewhere until that launch has had a successful turn, and the try expires when it

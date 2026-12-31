@@ -282,7 +282,7 @@ export const TEXTS: Record<string, string> = {
   'levels.why_detail_suspended': 'removed from auto-pick',
   'levels.extra_models_one': '+{n} model',
   'levels.extra_models_many': '+{n} models',
-  'levels.honest_note': 'Unmetered free accounts are tried while they respond, then paused on first failure until the next attempt.',
+  'levels.honest_note': 'Free accounts, and paid ones whose remaining quota cannot be read, are tried while they respond, then paused after a failure until the next attempt.',
   'levels.set_link': 'Configure in Subscriptions →',
   'levels.newer_line': '{model} is available, {used} is used',
   'levels.newer_price': 'Per million tokens: {input} in, {output} out · context {context}',

@@ -72,7 +72,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: 7, MachineID: 1}
 
 	// 1. 503 failure sets 10m retry_at backoff on OpenCode Zen.
-	svc.updateFreeAccountBackoffAfterAction(context.Background(), actor, act, ActionResultInput{Error: "HTTP 503 Service Unavailable"}, nil, now)
+	svc.updateAccountPauseAfterAction(context.Background(), actor, act, ActionResultInput{Error: "HTTP 503 Service Unavailable"}, nil, now)
 	if len(repo.upserted) != 1 {
 		t.Fatalf("expected 1 upsert after 503, got %d", len(repo.upserted))
 	}
@@ -82,7 +82,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	}
 
 	// 2. Non-quota error does NOT advance backoff.
-	svc.updateFreeAccountBackoffAfterAction(context.Background(), actor, act, ActionResultInput{Error: "workspace path missing"}, nil, now.Add(2*time.Minute))
+	svc.updateAccountPauseAfterAction(context.Background(), actor, act, ActionResultInput{Error: "workspace path missing"}, nil, now.Add(2*time.Minute))
 	if len(repo.upserted) != 1 {
 		t.Fatalf("non-quota error must not update backoff, got %d upserts", len(repo.upserted))
 	}
@@ -90,7 +90,7 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	// 3. Candidate retry past retry_at succeeds -> backoff cleared back to nil.
 	actDone := act
 	actDone.State = domain.ActionStateDone
-	svc.updateFreeAccountBackoffAfterAction(context.Background(), actor, actDone, ActionResultInput{}, nil, now.Add(12*time.Minute))
+	svc.updateAccountPauseAfterAction(context.Background(), actor, actDone, ActionResultInput{}, nil, now.Add(12*time.Minute))
 	if domain.ReadAccountBackoff(repo.accounts[0].Capabilities, "") != nil {
 		t.Fatalf("expected backoff cleared on spawn done, got %s", string(repo.accounts[0].Capabilities))
 	}
@@ -100,8 +100,18 @@ func TestFreeAccountBackoffFailureAndClearOnSuccess(t *testing.T) {
 	paidAct := act
 	paidAct.TargetToolAccountID = &paidID
 	before := len(repo.upserted)
-	svc.updateFreeAccountBackoffAfterAction(context.Background(), actor, paidAct, ActionResultInput{Error: "HTTP 503"}, nil, now)
+	svc.updateAccountPauseAfterAction(context.Background(), actor, paidAct, ActionResultInput{Error: "HTTP 503"}, nil, now)
 	if len(repo.upserted) != before {
 		t.Fatalf("paid account must not receive free backoff")
+	}
+
+	repo.accounts[1].RemainderUnreadable = true
+	svc.updateAccountPauseAfterAction(context.Background(), actor, paidAct, ActionResultInput{Error: "HTTP 429 rate limit"}, nil, now)
+	if len(repo.upserted) != before {
+		t.Fatalf("a bare 429 must not pause a paid key")
+	}
+	svc.updateAccountPauseAfterAction(context.Background(), actor, paidAct, ActionResultInput{Error: "usage limit reached"}, nil, now)
+	if domain.ReadAccountBackoff(repo.accounts[1].Capabilities, "") == nil {
+		t.Fatalf("an account nobody reads must be paused after a refusal")
 	}
 }

@@ -210,7 +210,7 @@ func (s *Service) ReportActionResult(ctx context.Context, actor domain.Actor, ac
 	}
 	s.publishPostedActionFailures(ctx, updated, postedFailures, now)
 	updated = s.attachSpawnedSessionByKeyAfterResult(ctx, targetMachineID, updated, payload)
-	s.updateFreeAccountBackoffAfterAction(ctx, actor, updated, in, payload, now)
+	s.updateAccountPauseAfterAction(ctx, actor, updated, in, payload, now)
 	return updated, nil
 }
 

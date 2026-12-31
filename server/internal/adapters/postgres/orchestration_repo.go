@@ -243,7 +243,8 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
 		       COALESCE(taap.state, '') AS auto_pick_state,
-		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, '')
+		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, ''),
+		       `+accountReadingsSQL+`
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -265,6 +266,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 
 	out := make([]domain.ToolAccount, 0)
 	autoPickByID := make(map[int64]string)
+	readingsByID := make(map[int64]accountReadings)
 	ids := make([]int64, 0)
 	for rows.Next() {
 		var (
@@ -272,18 +274,21 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 			billingTier         domain.BillingTier
 			billingTierOverride domain.BillingTier
 			autoPickState       string
+			readings            accountReadings
 		)
 		if err := rows.Scan(
 			&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
 			&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
 			&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
+			&readings.ShareRead, &readings.Shareless,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}
 		ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
 		ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 		autoPickByID[ta.ID] = autoPickState
+		readingsByID[ta.ID] = readings
 		ids = append(ids, ta.ID)
 		out = append(out, domain.WithSubscriptionAccess(ta))
 	}
@@ -296,6 +301,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 	}
 	for i := range out {
 		out[i].Allowances = allowancesByID[out[i].ID]
+		out[i] = readingsByID[out[i].ID].mark(out[i])
 		out[i].AutoPick = domain.EffectiveAutoPick(autoPickByID[out[i].ID], domain.EffectiveAccountBillingTier(out[i]))
 	}
 	return out, nil

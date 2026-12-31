@@ -84,11 +84,12 @@ type ToolAccount struct {
 	CredentialCustody CredentialCustody
 	CredentialState   CredentialState
 	// AutoPick enables automatic selection of an unmeasured free-tier account.
-	AutoPick   bool
-	Allowances []SubscriptionAllowance
-	EndedAt    *time.Time
-	EndedBy    string
-	CreatedAt  time.Time
+	AutoPick            bool
+	RemainderUnreadable bool
+	Allowances          []SubscriptionAllowance
+	EndedAt             *time.Time
+	EndedBy             string
+	CreatedAt           time.Time
 }
 
 type Installation struct {
@@ -324,6 +325,7 @@ type Arbiter struct {
 	AccountTiers     map[string]BillingTier
 	LocalUnavailable map[string]string
 	QuotaPaused      map[string]bool
+	Unreadable       map[string]bool
 	RankTolerance    int
 }
 

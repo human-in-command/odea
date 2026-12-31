@@ -164,7 +164,7 @@ func TestRequestyFreeAccountNeverZDR(t *testing.T) {
 }
 
 func TestRequestyConcurrentLimitIsAWait(t *testing.T) {
-	if !IsFreeFailureTriggeringBackoff("limit of concurrent requests") {
+	if !IsFailureTriggeringBackoff("limit of concurrent requests") {
 		t.Fatal("a concurrent-requests refusal must place a free account in retry_at backoff")
 	}
 }

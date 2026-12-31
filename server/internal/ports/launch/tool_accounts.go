@@ -10,7 +10,7 @@ import (
 // ToolAccountRepository persists tool accounts and consolidated owner reads.
 type ToolAccountRepository interface {
 	UpsertToolAccount(ctx context.Context, acc domain.ToolAccount) (domain.ToolAccount, error)
-	// ClaimAccountTrial takes the single trial of a free account (domain/free_trial.go)
+	// ClaimAccountTrial takes the single trial of a paused account (domain/free_trial.go)
 	// until a moment: false when another launch holds it.
 	ClaimAccountTrial(ctx context.Context, accountID int64, quota string, now, until time.Time) (bool, error)
 	ListToolAccountsByOwner(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error)

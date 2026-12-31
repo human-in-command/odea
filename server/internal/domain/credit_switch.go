@@ -463,10 +463,11 @@ func (a Arbiter) ChooseCreditSwitchTarget(
 			windows = windowsByProvider[m.Account]
 		}
 		tier := a.tierOf(m)
-		// A local or free subscription that cannot be measured is accepted: it
-		// has no quota to run out of. Pause and repeated failures are already
+		// A local, free or unreadable subscription with no measure is accepted:
+		// a refusal is what tells it ran out. Pause and repeated failures are already
 		// out of the candidates (Arbiter.keepsOut, the failing providers).
-		unmeasured := (tier == BillingTierLocal || tier == BillingTierFree) && !hasLiveWindow(windows, scopes, now)
+		unmeasured := (tier == BillingTierLocal || tier == BillingTierFree || a.hasFlag(a.Unreadable, m)) &&
+			!hasLiveWindow(windows, scopes, now)
 		if !unmeasured && !CreditHasRoomForCause(windows, scopes, cause, now) {
 			continue
 		}

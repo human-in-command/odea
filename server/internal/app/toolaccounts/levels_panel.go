@@ -260,10 +260,10 @@ func capabilitiesBySubscription(accounts []domain.ToolAccount) map[string][]byte
 		}
 	}
 	for _, acc := range accounts {
-		out[domain.SubscriptionKey(acc.ID, acc.Provider)] = acc.Capabilities
+		out[domain.SubscriptionKey(acc.ID, acc.Provider)] = domain.PauseCapabilities(acc)
 		prov := strings.ToLower(strings.TrimSpace(acc.Provider))
 		if prov != "" && countByProv[prov] == 1 {
-			out[prov] = acc.Capabilities
+			out[prov] = domain.PauseCapabilities(acc)
 		}
 	}
 	return out
@@ -420,7 +420,7 @@ func (b *arbitrationBoard) buildPanelAccountRow(
 		place: b.arb.PlaceOf(placeKey, scopes, b.accounts),
 	}
 	row.Used, row.ResetsAt = longestWindow(b.quotasFor(acc), scopes, b.now)
-	if bk := domain.ActiveAccountBackoff(acc.Capabilities, scopes, b.now); bk != nil {
+	if bk := domain.ActiveAccountBackoff(domain.PauseCapabilities(acc), scopes, b.now); bk != nil {
 		t := bk.Until
 		row.RetryAt = &t
 		row.RetryAttempt = bk.N

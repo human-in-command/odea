@@ -1,7 +1,7 @@
 package launch
 
 // Decisions that a failed read or write kept from being taken, retried by the
-// worker: the wake-up of a hibernated handoff, the pause of a free account and
+// worker: the wake-up of a hibernated handoff, the pause of an account and
 // an out-of-credit report.
 // The list lives in memory: a server restart loses it.
 

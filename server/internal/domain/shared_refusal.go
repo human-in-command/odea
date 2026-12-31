@@ -30,7 +30,7 @@ type SharedRefusal struct {
 	Credit bool
 }
 
-// SharedRefusalOfPause is the shared refusal behind the pause of a free account.
+// SharedRefusalOfPause is the shared refusal behind the pause of an account.
 func SharedRefusalOfPause(pause AccountBackoff) SharedRefusal {
 	return SharedRefusal{At: pause.At, Until: pause.Until, Credit: isQuotaPause(pause.Reason)}
 }

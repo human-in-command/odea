@@ -1,6 +1,6 @@
 package launch
 
-// The retry of the pause of a free account. A pause written late never goes
+// The retry of the pause of an account. A pause written late never goes
 // over a success the account had since its failure.
 
 import (
@@ -69,13 +69,13 @@ func actionPauseKey(actionID int64) string { return fmt.Sprintf("pause:action:%d
 
 // deferPause queues the pause of a failure that happened at failedAt.
 func (s *Service) deferPause(key string, pause pendingPause, failedAt time.Time, cause error) {
-	s.deferredLogger().Warn("free account pause not written, will retry", "retry", key, "error", cause)
+	s.deferredLogger().Warn("account pause not written, will retry", "retry", key, "error", cause)
 	s.deferRetry(key, deferredEntry{failedAt: failedAt.UTC(), pause: &pause})
 }
 
-// noteFreeAccountSuccess records a success on every pending pause and report;
+// noteAccountSuccess records a success on every pending pause and report;
 // the retry tells which account it was, once that can be read.
-func (s *Service) noteFreeAccountSuccess(success pauseSuccess) {
+func (s *Service) noteAccountSuccess(success pauseSuccess) {
 	l := &s.deferred
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -107,7 +107,7 @@ func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEnt
 		return err
 	}
 	var failed error
-	for _, acc := range concerned.Free() {
+	for _, acc := range concerned.Pausable() {
 		// Queued for one of the accounts of a shared pause: the others are written.
 		if concerned.Shared && p.accountID != 0 && acc.ID != p.accountID {
 			continue
@@ -130,7 +130,7 @@ func (s *Service) retryPause(ctx context.Context, key string, entry *deferredEnt
 		}
 		succeeded, err := s.accountSucceeded(ctx, successes, acc.ID, concerned.Shared, concerned.QuotaOf(acc))
 		if err == nil && !succeeded {
-			err = s.recordFreeAccountBackoffInTx(ctx, acc, concerned.Shared, concerned.QuotaOf(acc), p.reason, p.minUntil, entry.failedAt)
+			err = s.recordAccountPauseInTx(ctx, acc, concerned.Shared, concerned.QuotaOf(acc), p.reason, p.minUntil, entry.failedAt)
 		}
 		failed = errors.Join(failed, err)
 	}

@@ -503,7 +503,7 @@ func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, ac
 	return out
 }
 
-// QuotaPausedProviders reports free-tier subscriptions paused after a refusal, by quotaFlagKey.
+// QuotaPausedProviders reports the subscriptions paused after a refusal, by quotaFlagKey.
 func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool {
 	out := make(map[string]bool)
 	quotas := make(map[string]bool)
@@ -548,9 +548,7 @@ func quotaFlagKey(subscription, quota string) string {
 
 // accountQuotaPaused: paused after a refusal, or held by the launch that tries it.
 func accountQuotaPaused(acc ToolAccount, scopes []string, now time.Time) bool {
-	if EffectiveAccountBillingTier(acc) != BillingTierFree {
-		return false
-	}
-	return ActiveAccountBackoff(acc.Capabilities, scopes, now) != nil ||
-		slices.ContainsFunc(holdingQuotas(scopes), func(q string) bool { return TrialHeld(acc.Capabilities, q, now) })
+	caps := PauseCapabilities(acc)
+	return ActiveAccountBackoff(caps, scopes, now) != nil ||
+		slices.ContainsFunc(holdingQuotas(scopes), func(q string) bool { return TrialHeld(caps, q, now) })
 }

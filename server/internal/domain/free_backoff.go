@@ -10,7 +10,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Failure -> retry_at pause of a free account, under "backoff" (whole account) or
+// Failure -> retry_at pause of an account, under "backoff" (whole account) or
 // "quota_backoffs" (one quota, stored apart). Past Until, the next real launch retries it.
 //
 // An account carries two different pauses, each in its own capabilities key, so
@@ -43,7 +43,7 @@ const (
 
 const (
 	// QuotaSourceOutOfCredit marks a window written after a refusal, QuotaSourceBackoff
-	// the window a pause of a free account shows. The reset time of such a window is
+	// the window an account pause shows. The reset time of such a window is
 	// Odea's own (a default, the end of a pause curve) unless its reliability says
 	// the tool gave it (QuotaReliabilityOfficial).
 	QuotaSourceOutOfCredit = "out_of_credit"
@@ -300,14 +300,14 @@ func AdvanceAccountBackoff(prev *AccountBackoff, reason string, now time.Time, s
 	}
 }
 
-// IsFreeFailureTriggeringBackoff reports whether a spawn or turn failure message
-// on a free-tier provider reflects quota exhaustion or upstream
+// IsFailureTriggeringBackoff reports whether a spawn or turn failure message
+// reflects quota exhaustion or upstream
 // unavailability (a withdrawn model included) that warrants placing the account
 // in a retry_at cooldown. A
 // gateway refusing for too many concurrent requests (Requesty at a zero
 // balance) is such a wait, not a failure. A bare 429 or "rate limit" is one
 // busy model and sets nothing aside: the account's other models still answer.
-func IsFreeFailureTriggeringBackoff(errText string) bool {
+func IsFailureTriggeringBackoff(errText string) bool {
 	s := strings.ToLower(strings.TrimSpace(errText))
 	if s == "" {
 		return false
@@ -349,18 +349,16 @@ func SanitizeBackoffReason(raw string) string {
 	return s
 }
 
-// BackoffQuotaWindows shows the quota pauses of a free account as full windows of
+// BackoffQuotaWindows shows the quota pauses of accounts as full windows of
 // the paused quota, so that everything reading quotas treats it as exhausted. A
 // gone model or an unavailable upstream does not. A pause just over is still
 // listed: its past reset is what wakes the sessions it held.
 func BackoffQuotaWindows(accounts []ToolAccount, now time.Time) []QuotaWindow {
 	var out []QuotaWindow
 	for _, acc := range accounts {
-		if EffectiveAccountBillingTier(acc) != BillingTierFree {
-			continue
-		}
-		for _, quota := range PauseKeys(acc.Capabilities) {
-			st := ReadAccountBackoff(acc.Capabilities, quota)
+		caps := PauseCapabilities(acc)
+		for _, quota := range PauseKeys(caps) {
+			st := ReadAccountBackoff(caps, quota)
 			if st == nil || !isQuotaPause(st.Reason) || now.Sub(st.Until) >= AccountBackoffResetWindow {
 				continue
 			}

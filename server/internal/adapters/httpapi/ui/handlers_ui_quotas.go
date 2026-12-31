@@ -27,7 +27,7 @@ type quotaDedupEntry struct {
 type quotaAccount struct {
 	entry               *quotaAccountItem
 	caps                apiv3.Capabilities
-	capsRaw             []byte
+	pauseCaps           []byte
 	provider            string
 	billingTierOverride domain.BillingTier
 	allowances          []domain.SubscriptionAllowance
@@ -94,7 +94,10 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		subscription := domain.WithSubscriptionAccess(domain.ToolAccount{
 			ID: s.ID, Provider: s.Provider, Type: string(s.Type), Key: s.Key, Label: s.Label,
 			AccessMode: s.AccessMode, CredentialCustody: s.CredentialCustody, CredentialState: s.CredentialState,
+			BillingTier: domain.NormalizeBillingTier(s.BillingTier, string(s.Type)), BillingTierOverride: s.BillingTierOverride,
+			Allowances: s.Allowances, Capabilities: s.CapabilitiesRaw,
 		})
+		subscription.RemainderUnreadable = !domain.RemainderReadable(subscription, s.ShareRead, s.Shareless)
 		entry := newQuotaAccountEntry(s, caps)
 		entry.AccessMode, entry.CredentialCustody = subscription.AccessMode, subscription.CredentialCustody
 		entry.CredentialState = subscription.CredentialState
@@ -104,7 +107,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			entry:               entry,
 			subscription:        subscription,
 			caps:                caps,
-			capsRaw:             s.CapabilitiesRaw,
+			pauseCaps:           domain.PauseCapabilities(subscription),
 			provider:            s.Provider,
 			billingTierOverride: s.BillingTierOverride,
 			allowances:          s.Allowances,
@@ -251,7 +254,7 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 		facts.Connected = facts.Connected || service == domain.MachineServes
 		facts.AwaitsTool = facts.AwaitsTool || service == domain.MachineAwaitsTool
 	}
-	if pause := domain.ActiveAccountBackoff(acc.capsRaw, domain.PauseKeys(acc.capsRaw), now); pause != nil {
+	if pause := domain.ActiveAccountBackoff(acc.pauseCaps, domain.PauseKeys(acc.pauseCaps), now); pause != nil {
 		facts.PausedUntil = &pause.Until
 	}
 	byWindow := make(map[string]domain.QuotaWindow, len(windows))
@@ -352,7 +355,7 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 			BillingTierOverride: acc.billingTierOverride,
 			Allowances:          acc.allowances,
 		}, domainWins, installations, now)
-		entry.Allowances = quotaAllowanceItems(resolved, acc.capsRaw, now)
+		entry.Allowances = quotaAllowanceItems(resolved, acc.pauseCaps, now)
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		entry.ZDR = domain.ZDRMark(acc.marks.ZDR.Wire())
 		entry.Supervised = acc.marks.Supervised
@@ -360,7 +363,7 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 		if domain.TakesProviderUsageFallback(domain.ToolAccount{Type: string(entry.Type)}, providerAccounts[providerKey(acc.provider)]) {
 			fallbackProvider = providerKey(acc.provider)
 		}
-		enrichQuotaAccountEntry(entry, id, fallbackProvider, acc.capsRaw, usageSummary, now)
+		enrichQuotaAccountEntry(entry, id, fallbackProvider, acc.pauseCaps, usageSummary, now)
 		entry.Availability = accountAvailability(acc, wins, domainWins, slots, active[id], now)
 		accounts = append(accounts, *entry)
 	}

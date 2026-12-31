@@ -466,7 +466,7 @@ func scoreAccountCandidate(
 	s := scoredAccountCandidate{cand: c, availSlots: -1, warmRank: 1}
 	applyLocalCandidateScore(&s, activeByAccount)
 	scopes := ScopesForModel(tool, modelID, c.acc.Provider)
-	if ActiveAccountBackoff(c.acc.Capabilities, scopes, now) != nil {
+	if ActiveAccountBackoff(PauseCapabilities(c.acc), scopes, now) != nil {
 		s.backoff = 1
 	}
 	qa := BuildScopedQuotaAccount(c.acc.Provider, quotasByAcc[c.acc.ID], now)
