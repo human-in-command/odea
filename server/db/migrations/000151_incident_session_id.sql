@@ -2,7 +2,7 @@
 -- Additive migration: single-transaction safe, idempotent, no CONCURRENTLY.
 
 ALTER TABLE connector_incidents
-    ADD COLUMN IF NOT EXISTS session_id BIGINT;
+    ADD COLUMN IF NOT EXISTS session_id BIGINT REFERENCES sessions(id) ON DELETE SET NULL;
 
 CREATE INDEX IF NOT EXISTS idx_connector_incidents_session_id_kind_created_at
     ON connector_incidents (session_id, kind, created_at DESC);

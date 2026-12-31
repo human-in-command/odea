@@ -94,8 +94,20 @@ func TestIncidentRepoInsertsOnceForASession(t *testing.T) {
 		t.Fatalf("migrate: %v", err)
 	}
 
-	number := int64(41)
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	var number int64
+	if err := pool.QueryRow(ctx, `
+		WITH alice AS (
+			INSERT INTO users (login, display_name, email) VALUES ('alice', 'Alice', 'alice@example.test') RETURNING id
+		), laptop AS (
+			INSERT INTO machines (name, owner_user_id, kind) SELECT 'laptop', id, 'machine' FROM alice RETURNING id
+		), dev AS (
+			INSERT INTO agents (machine_id, name, agent_type, repo) SELECT id, 'dev', 'claude-code', 'repo' FROM laptop RETURNING id
+		)
+		INSERT INTO sessions (agent_id, code, adapter, wake_mode) SELECT id, 'nalvo', 'claude-code', 'push' FROM dev RETURNING id
+	`).Scan(&number); err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
 	repo := postgres.NewIncidentRepo(pool)
 	drift := domain.ConnectorIncident{Kind: domain.IncidentKindConfigDrift, Severity: domain.IncidentSeverityWarning,
 		SessionID: &number, SessionCode: "nalvo", Message: "drift", OccurredAt: now, CreatedAt: now}
