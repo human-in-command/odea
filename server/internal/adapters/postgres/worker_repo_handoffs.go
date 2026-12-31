@@ -446,6 +446,10 @@ const pendingHandoffEndsSQL = `
 		       h.successor_session_id, (s.ended_at IS NOT NULL) AS session_ended,
 		       h.wait_ends_at,
 		       h.credit_switch,
+		       h.requester_kind, h.requester_handle,
+		       h.requester_agent_id, h.requester_session_id,
+		       s.installation_id,
+		       COALESCE(sa.name, ''), COALESCE(sm.name, ''), COALESCE(ss.code, ''), COALESCE(ss.role, ''),
 		       EXISTS (
 		           SELECT 1
 		           FROM actions la
@@ -506,6 +510,9 @@ const pendingHandoffEndsSQL = `
 		FROM handoffs h
 		JOIN sessions s ON s.id = h.session_id
 		JOIN agents a ON a.id = h.agent_id
+		LEFT JOIN sessions ss ON ss.id = h.successor_session_id
+		LEFT JOIN agents sa ON sa.id = ss.agent_id
+		LEFT JOIN machines sm ON sm.id = sa.machine_id
 		WHERE h.state = 'done'
 		  AND h.end_mode IS NULL
 		  AND h.wait_ends_at IS NOT NULL
@@ -523,8 +530,9 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 	var out []workerports.PendingHandoffEnd
 	for rows.Next() {
 		var (
-			p            workerports.PendingHandoffEnd
-			creditSwitch bool
+			p                                          workerports.PendingHandoffEnd
+			creditSwitch                               bool
+			succAgent, succMachine, succCode, succRole string
 		)
 		if err := rows.Scan(
 			&p.ID, &p.SessionID, &p.AgentID, &p.MachineID,
@@ -532,9 +540,19 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 			&p.Code, &p.PID, &p.CWD,
 			&p.SuccessorSessionID, &p.SessionEnded, &p.WaitEndsAt,
 			&creditSwitch,
+			&p.RequesterKind, &p.RequesterHandle,
+			&p.RequesterAgentID, &p.RequesterSessionID,
+			&p.InstallationID, &succAgent, &succMachine, &succCode, &succRole,
 			&p.LaunchedByAgora, &p.OriginThreadID,
 		); err != nil {
 			return nil, fmt.Errorf("scan pending handoff end: %w", err)
+		}
+		if p.SuccessorSessionID != nil {
+			p.SuccessorLabel = domain.SessionDetail{
+				Session:     domain.Session{Code: succCode, Role: succRole},
+				AgentName:   succAgent,
+				MachineName: succMachine,
+			}.DisplayLabel()
 		}
 		p.ImmediateEnd = domain.HandoffRequiresImmediateEnd("", false, creditSwitch)
 		out = append(out, p)

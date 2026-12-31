@@ -50,7 +50,7 @@ func TestRescueBriefNamesWhatCouldNotBeReadAndWarnsInATeam(t *testing.T) {
 		t.Errorf("no team notice:\n%s", got)
 	}
 	for _, want := range []string{
-		"threads at handoff could not be read", "started by dev@box#ab12 with `odea pulse`",
+		"threads at handoff could not be read", "started by dev@box#ab12 \"Developer\" with `odea pulse`",
 		"## Original role and brief\nThey could not be read", "Developer", "Fix the list.",
 	} {
 		if !strings.Contains(got, want) {

@@ -311,6 +311,17 @@ func formatTokensK(n int) string {
 	return fmt.Sprintf("%d k", (n+500)/1000)
 }
 
+func handoffSuccessorName(successor string) string {
+	if strings.TrimSpace(successor) == "" {
+		return "successor"
+	}
+	return successor
+}
+
+func HandoffEndReason(successor string) string {
+	return "handed off to " + handoffSuccessorName(successor)
+}
+
 // HandoffLineRelayed builds the final breadcrumb sent to a predecessor session
 // that Odea cannot terminate directly.
 func HandoffLineRelayed(successor string) string {
@@ -320,13 +331,13 @@ func HandoffLineRelayed(successor string) string {
 	if budget < 1 {
 		budget = 1
 	}
-	return truncateRunes(start+handoffName(successor, budget)+end, HandoffBreadcrumbMax)
+	return truncateRunes(start+handoffName(handoffSuccessorName(successor), budget)+end, HandoffBreadcrumbMax)
 }
 
 // HandoffLineAbandoned builds the breadcrumb notifying a predecessor that its
 // handoff was abandoned and it remains in place.
-func HandoffLineAbandoned(reason string) string {
-	start := "Handoff abandoned: "
+func HandoffLineAbandoned(handoffID int64, reason string) string {
+	start := fmt.Sprintf("Handoff #%d abandoned: ", handoffID)
 	end := ". You stay in place: continue your work."
 	budget := HandoffBreadcrumbMax - utf8.RuneCountInString(start) - utf8.RuneCountInString(end)
 	if budget < 1 {

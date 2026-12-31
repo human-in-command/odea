@@ -2,7 +2,6 @@ package worker
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"odea/server/internal/app/shared"
@@ -40,7 +39,7 @@ func (s *Service) buildRescueHandoffInstruction(
 	}
 	return loaded.Instruction(domain.HandoffInstructionInput{
 		Requester:      "Odea",
-		OldSession:     fmt.Sprintf("%s@%s#%s", sess.AgentName, sess.MachineName, sess.Code),
+		OldSession:     domain.SessionDetail{Session: domain.Session{Code: sess.Code, Role: sess.Role}, AgentName: sess.AgentName, MachineName: sess.MachineName}.DisplayLabel(),
 		EmergencyCause: cause,
 		Choice:         choice,
 		FallbackCredit: true,

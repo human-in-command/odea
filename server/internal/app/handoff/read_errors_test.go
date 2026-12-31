@@ -7,8 +7,104 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	handoffports "odea/server/internal/ports/handoff"
 )
+
+type failingPresenceEphemeral struct {
+	getErr error
+}
+
+func (e *failingPresenceEphemeral) GetPresence(context.Context, int64) (*ports.SessionPresence, error) {
+	return nil, e.getErr
+}
+func (e *failingPresenceEphemeral) GetPresences(context.Context, []int64) (map[int64]ports.SessionPresence, error) {
+	return nil, e.getErr
+}
+func (e *failingPresenceEphemeral) UpsertPresence(context.Context, ports.SessionPresence, time.Duration) error {
+	return nil
+}
+func (e *failingPresenceEphemeral) DeletePresence(context.Context, int64) error { return nil }
+func (e *failingPresenceEphemeral) SetKV(context.Context, string, []byte, time.Duration) error {
+	return nil
+}
+func (e *failingPresenceEphemeral) GetKV(context.Context, string) ([]byte, bool, error) {
+	return nil, false, nil
+}
+func (e *failingPresenceEphemeral) GetAndDeleteKV(context.Context, string) ([]byte, bool, error) {
+	return nil, false, nil
+}
+
+type pendingEndRepo struct {
+	handoffports.HandoffReturnRepository
+	waitEndsAt *time.Time
+}
+
+func (r *pendingEndRepo) GetPendingEndHandoffBySession(context.Context, int64) (domain.Handoff, error) {
+	return domain.Handoff{ID: 1, SessionID: 2, WaitEndsAt: r.waitEndsAt}, nil
+}
+
+func (r *pendingEndRepo) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
+	return true, nil
+}
+
+type lifecycleStub struct {
+	handoffports.HandoffLifecycleRepository
+}
+
+func (r *lifecycleStub) SetHandoffEnd(context.Context, int64, string, *int64) error {
+	return nil
+}
+
+type sessionStoreStub struct{}
+
+func (s *sessionStoreStub) GetSessionByID(context.Context, int64) (domain.SessionDetail, error) {
+	return domain.SessionDetail{}, domain.ErrNotFound
+}
+
+func TestFinishHandoffIfIdleWaitsWhenPresenceUnreadable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	waitSince := now.Add(-time.Minute)
+
+	svc := &Service{
+		stores:    Stores{HandoffReturns: &pendingEndRepo{waitEndsAt: &waitSince}},
+		sessions:  &sessionStoreStub{},
+		ephemeral: &failingPresenceEphemeral{getErr: errors.New("valkey timeout")},
+		clock:     &stubClock{now: now},
+	}
+
+	done, err := svc.FinishHandoffIfIdle(ctx, 2)
+	if err != nil {
+		t.Fatalf("FinishHandoffIfIdle: %v", err)
+	}
+	if done {
+		t.Fatalf("expected done=false (wait) when presence is unreadable, got true")
+	}
+}
+
+func TestFinishHandoffIfIdleEndsWhenPresenceUnreadableBeyondMax(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	now := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	waitSince := now.Add(-domain.HandoffSoftEndMax - time.Minute)
+
+	svc := &Service{
+		stores:    Stores{HandoffReturns: &pendingEndRepo{waitEndsAt: &waitSince}, Handoffs: &lifecycleStub{}},
+		sessions:  &sessionStoreStub{},
+		ephemeral: &failingPresenceEphemeral{getErr: errors.New("valkey timeout")},
+		clock:     &stubClock{now: now},
+	}
+
+	done, err := svc.FinishHandoffIfIdle(ctx, 2)
+	if err != nil {
+		t.Fatalf("FinishHandoffIfIdle: %v", err)
+	}
+	if !done {
+		t.Fatalf("expected done=true once the soft-end wait is past its maximum, got false")
+	}
+}
 
 var errUnread = errors.New("store down")
 

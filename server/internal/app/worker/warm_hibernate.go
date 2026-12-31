@@ -75,9 +75,7 @@ func (s *Service) evaluateAndTriggerWarmHibernate(ctx context.Context, row worke
 			return false
 		}
 		if pres != nil {
-			if (pres.InTurn != nil && *pres.InTurn) ||
-				pres.PulseState == "alive_busy" ||
-				pres.ActivityState == "working" {
+			if domain.SessionPresenceIsInTurn(pres.InTurn, pres.ActivityState, pres.PulseState) {
 				inTurn = true
 			}
 		}

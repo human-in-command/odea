@@ -106,14 +106,33 @@ func TestWorkerTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 		ThreadOutputs:      wRepo,
 	}, nil, nil, &stubClock{now: now}, nil, Config{})
 
+	requesterAgentID := int64(7)
+	requesterSessionID := int64(8)
+	installationID := int64(9)
 	var act domain.Action
 	var done bool
 	if err := wSvc.launchPendingHandoffEnd(ctx, workerports.PendingHandoffEnd{
 		ID: 12, SessionID: 201, MachineID: 5, Adapter: "gemini", Code: "c201",
+		RequesterKind: "agent", RequesterHandle: "dev@box",
+		RequesterAgentID: &requesterAgentID, RequesterSessionID: &requesterSessionID,
+		InstallationID: &installationID, SuccessorLabel: "dev@box#c9",
 	}, now, &act, &done); err != nil {
 		t.Fatalf("launchPendingHandoffEnd: %v", err)
 	}
 	assertActionReason(t, act, apiv3.SessionEndHandoff)
+	if act.RequesterKind != domain.RequesterKindAgent || act.RequesterHandle != "dev@box" ||
+		act.RequesterAgentID == nil || *act.RequesterAgentID != requesterAgentID ||
+		act.RequesterSessionID == nil || *act.RequesterSessionID != requesterSessionID ||
+		act.TargetInstallationID == nil || *act.TargetInstallationID != installationID {
+		t.Fatalf("action requester/installation = %+v", act)
+	}
+	var handoffParams map[string]any
+	if err := json.Unmarshal(act.Parameters, &handoffParams); err != nil {
+		t.Fatalf("unmarshal parameters: %v", err)
+	}
+	if handoffParams["reason"] != "handed off to dev@box#c9" {
+		t.Fatalf("action reason = %v", handoffParams["reason"])
+	}
 
 	if _, err := wSvc.requestThreadlessTermination(ctx, workerports.ThreadlessSession{
 		SessionID: 202, MachineID: 5, Adapter: "gemini", Code: "c202",

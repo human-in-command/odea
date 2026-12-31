@@ -42,7 +42,7 @@ func buildSuccessorInstruction(
 	return loaded.Instruction(domain.HandoffInstructionInput{
 		Requester:      requesterLabel,
 		Automatic:      automatic,
-		OldSession:     sessionDisplayLabel(sess),
+		OldSession:     sess.DisplayLabel(),
 		HandoffNote:    note,
 		Choice:         choice,
 		FallbackCredit: fallbackCredit,
@@ -60,7 +60,7 @@ func buildEmergencySuccessorInstruction(
 	return loaded.Instruction(domain.HandoffInstructionInput{
 		Requester:      requesterLabel,
 		Automatic:      automatic,
-		OldSession:     sessionDisplayLabel(sess),
+		OldSession:     sess.DisplayLabel(),
 		EmergencyCause: cause,
 		Choice:         choice,
 		FallbackCredit: true,

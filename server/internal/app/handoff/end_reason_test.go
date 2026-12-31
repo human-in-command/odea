@@ -13,7 +13,8 @@ import (
 func TestFinishOldSessionWritesHandoffEndReason(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
-	repo := &levelChainRepo{lot1aOrchRepo: &lot1aOrchRepo{}, spawn: &domain.Action{ID: 5}}
+	originThreadID := int64(42)
+	repo := &levelChainRepo{lot1aOrchRepo: &lot1aOrchRepo{}, spawn: &domain.Action{ID: 5, OriginThreadID: &originThreadID}}
 	stores := lot1aStores(repo.lot1aOrchRepo)
 	stores.HandoffInventory = repo
 	svc := newTestService(stubTxManager{}, stores, nil, nil, &recordingEventBus{}, &stubClock{now: now})
@@ -35,5 +36,10 @@ func TestFinishOldSessionWritesHandoffEndReason(t *testing.T) {
 	}
 	if want := apiv3.SessionEndHandoff; params["end_reason"] != string(want) {
 		t.Fatalf("action end_reason = %v, want %q", params["end_reason"], want)
+	}
+	created := repo.createdActions[0]
+	if created.ParentActionID == nil || *created.ParentActionID != 5 ||
+		created.OriginThreadID == nil || *created.OriginThreadID != originThreadID {
+		t.Fatalf("action parent/origin = %+v", created)
 	}
 }
