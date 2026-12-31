@@ -45,3 +45,20 @@ export function refusedRowKey(groups: ProjectCommandGroup[], refused: { project:
   const row = same.find((group) => group.folder === refused.folder) || same[0];
   return row ? row.key : null;
 }
+
+export function awaitsDecision(groups: ProjectCommandGroup[]): boolean {
+  return groups.some((group) => group.canApprove);
+}
+
+export function commandsWaiting(machines: { id?: string | number; pending_project_commands?: number }[] | null | undefined,
+  machineId: string | number): boolean {
+  const machine = (machines || []).find((item) => item.id !== undefined && String(item.id) === String(machineId));
+  return !!machine && (machine.pending_project_commands || 0) > 0;
+}
+
+const TAB_OF_KIND: Record<string, string> = { tool: 'tools', root: 'rights', repository: 'projects' };
+
+export function firstDecisionTab(commandsWaiting: boolean, kinds: string[]): string {
+  if (commandsWaiting) return 'tools';
+  return kinds.map((kind) => TAB_OF_KIND[kind]).find((tab) => !!tab) || 'tools';
+}

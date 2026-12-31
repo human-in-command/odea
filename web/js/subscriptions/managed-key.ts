@@ -1,8 +1,8 @@
 import { api, clear, h, when } from '../core/core.ts';
-import { apiKeyProviders } from '../core/tools.ts';
+import { apiKeyProviders, toolDisplayName } from '../core/tools.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { action } from '../machines/machines.ts';
-import { keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem } from './managed-key-pure.ts';
+import { entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem } from './managed-key-pure.ts';
 import type { KeyView } from './managed-key-pure.ts';
 import type { AccessAccount, AccessRow } from './machine-access-pure.ts';
 
@@ -83,9 +83,11 @@ function managedSection(c: KeyAccount, view: KeyView, onReload: () => Promise<vo
 
 function entrustSection(c: KeyAccount, view: KeyView, onReload: () => Promise<void>): HTMLElement {
   const msg = h('div', { class: 'inv-msg', role: 'status' });
+  const stops = entrustStops(c);
   return h('details', { class: 'sp-dr-sec wh-fallback' },
     h('summary', { class: 'wh-fallback-sum', text: tp('abonnements.key_entrust') }),
     h('p', { class: 'faint', text: tp('abonnements.key_entrust_notice') }),
+    stops.length ? h('p', { class: 'warn-line', text: tp('abonnements.key_entrust_stops', { tools: stops.map(toolDisplayName).join(', ') }) }) : null,
     keyForm(c, view, msg, onReload),
     msg);
 }

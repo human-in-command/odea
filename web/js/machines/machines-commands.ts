@@ -1,6 +1,6 @@
 import { api, clear, errorBox, h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { projectCommandGroups, refusedRowKey, visibleText } from './machines-commands-pure.ts';
+import { awaitsDecision, projectCommandGroups, refusedRowKey, visibleText } from './machines-commands-pure.ts';
 import type { ProjectCommandGroup } from './machines-commands-pure.ts';
 import type { MachinesProjectCommandsJSON } from '../../../tests/front/types/api.generated.js';
 
@@ -10,12 +10,25 @@ type Refused = { project: string; folder: string; error: unknown };
 
 const known: Map<MachineId, ProjectCommandGroup[]> = new Map();
 const refusals: Map<MachineId, Refused> = new Map();
+const focusWanted: Set<MachineId> = new Set();
 
 async function load(machineId: MachineId): Promise<ProjectCommandGroup[]> {
   const answer = await api('GET', `/api/v3/ui/machines/${machineId}/project-commands`) as MachinesProjectCommandsJSON;
   const groups = projectCommandGroups(answer.projects);
   known.set(machineId, groups);
   return groups;
+}
+
+export function wantCommandFocus(machineId: MachineId): void {
+  focusWanted.add(machineId);
+}
+
+function focusFirstDecision(machineId: MachineId, el: HTMLElement): void {
+  const first = el.querySelector<HTMLButtonElement>('button[data-key^="commands|"]');
+  if (!first || !el.isConnected) return;
+  focusWanted.delete(machineId);
+  first.focus();
+  first.scrollIntoView({ block: 'center' });
 }
 
 function commandList(group: ProjectCommandGroup): HTMLElement {
@@ -67,15 +80,21 @@ export function projectCommandsBlock(machine: {id: MachineId, mine?: boolean}, r
     const refused = refusals.get(machine.id);
     const row = refused ? refusedRowKey(groups, refused) : null;
     const above = unread || (refused && !row ? refused.error : null);
+    const waiting = awaitsDecision(groups);
     clear(el);
     el.hidden = !groups.length && !above;
     if (el.hidden) return;
     el.append(
-      h('h3', { class: 'ml-sub-heading', text: tp('machines.commands_title') }),
+      h('h3', { class: 'ml-sub-heading', text: tp(waiting ? 'machines.commands_title_waiting' : 'machines.commands_title') }),
       h('p', { class: 'ml-muted', text: tp('machines.commands_help') }));
     if (above) el.append(refusalBox(above));
     el.append(h('div', { class: 'ml-sub-list' }, groups.map((group) =>
       groupRow(machine.id, group, decided, group.key === row ? refused?.error : null))));
+    const parent = el.parentElement;
+    if (parent && waiting && parent.firstElementChild !== el) parent.prepend(el);
+    if (parent && !waiting && parent.lastElementChild !== el) parent.append(el);
+    if (!waiting) focusWanted.delete(machine.id);
+    else if (focusWanted.has(machine.id)) queueMicrotask(() => focusFirstDecision(machine.id, el));
   };
   const refresh = async (redraw: boolean) => {
     const shown = known.get(machine.id);

@@ -43,6 +43,10 @@
   background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--or-metal, linear-gradient(var(--accent), var(--accent))) border-box;
   white-space: nowrap;
 }
+.ml-decide-btn {
+  margin: 0;
+  cursor: pointer;
+}
 .ml-kind-tag {
   display: inline-flex;
   align-items: center;
@@ -255,7 +259,6 @@
 .ml-state.live { color: var(--text); }
 .ml-state.cut { color: var(--bad); font-weight: 600; }
 .ml-counters { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.ml-no-pend { min-width: 1px; }
 .ml-row-actions { display: flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; }
 .ml-menu-btn {
   width: 32px;
@@ -352,7 +355,7 @@
 .ml-footer-quiet { font-size: 13px; color: var(--muted); padding: 4px 2px; }
 .ml-footer-fold { margin-top: 0; }
 
-:is(.ml-row-trigger, .ml-menu-btn, .ml-tab, .ml-pill, .ml-search, .ml-tool-link, .ml-name-link, .ml-pend-link-btn):focus-visible {
+:is(.ml-row-trigger, .ml-menu-btn, .ml-tab, .ml-pill, .ml-search, .ml-tool-link, .ml-name-link, .ml-pend-link-btn, .ml-decide-btn):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -376,10 +379,10 @@
   .ml-chev { grid-column: 1; grid-row: 1; }
   .ml-dot { grid-column: 2; grid-row: 1; }
   .ml-name-col { grid-column: 3; grid-row: 1; }
-  .ml-row-trigger > .ml-gold-pill, .ml-row-trigger > .ml-no-pend { grid-column: 4; grid-row: 1; justify-self: end; }
   .ml-state { grid-column: 3 / 5; grid-row: 2; white-space: normal; }
   .ml-counters { grid-column: 3 / 5; grid-row: 3; white-space: normal; font-size: 12.5px; }
   .ml-row-actions { padding: 6px 6px 0 0; }
+  .ml-decide-btn { min-width: 44px; min-height: 44px; }
   .ml-detail { padding: 10px 12px 12px; }
 }
 @media (pointer: coarse) {

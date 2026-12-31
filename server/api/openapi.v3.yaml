@@ -55377,6 +55377,7 @@ components:
         - credential_updated_at
         - detected_billing_tier
         - effective_billing_tier
+        - entrust_stops_tools
         - id
         - key
         - label
@@ -55476,6 +55477,12 @@ components:
             - free
             - local
             - paid
+        entrust_stops_tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
         id:
           type: integer
         key:

@@ -375,6 +375,7 @@ export const TEXTS: Record<string, string> = {
   'abonnements.key_remove_notice': 'L’abonnement cesse de fonctionner sur toutes les machines jusqu’à l’enregistrement d’une nouvelle clé. Son historique reste.',
   'abonnements.key_entrust': 'Confier la clé à Odea',
   'abonnements.key_entrust_notice': 'Saisissez la clé une seule fois : Odea la garde chiffrée pour vos machines. Les copies présentes sur vos machines ne sont pas touchées, et l’historique reste sur cet abonnement.',
+  'abonnements.key_entrust_stops': 'Confier la clé arrête {tools} sur cet abonnement : chacun utilise la clé qu’il garde lui-même et ne peut pas recevoir celle qu’Odea détient.',
   'abonnements.key_problem_empty': 'Collez d’abord la clé.',
   'abonnements.key_problem_length': 'Cette clé est trop courte ou trop longue.',
   'abonnements.key_problem_characters': 'Une clé ne contient ni espace ni caractère spécial : copiez-la à nouveau.',

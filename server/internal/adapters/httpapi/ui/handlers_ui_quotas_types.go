@@ -122,6 +122,7 @@ type quotaAccountItem struct {
 	MeasurementCapabilities quotaMeasurementCapabilities `json:"measurement_capabilities"`
 	MachineAccess           []quotaMachineAccess         `json:"machine_access"`
 	Consumption             *quotaKeyConsumption         `json:"consumption"`
+	EntrustStopsTools       []string                     `json:"entrust_stops_tools"`
 }
 
 type quotaKeyConsumption struct {

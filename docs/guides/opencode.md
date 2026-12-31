@@ -40,6 +40,8 @@ For OpenRouter, keep the key in a file and name that file in `~/.config/opencode
 
 A free model may keep what you send it. Read its provider's terms before using it on private work.
 
+You can also entrust the key to Odea instead, in Subscriptions. OpenCode then receives it through the environment of its process, as it does for Google and Anthropic, and the key is no longer read from that file. If OpenCode's own configuration sets a key or an address for the same provider, the launch is refused until you remove it there.
+
 ### Your own server
 
 Declare the server in OpenCode as usual, then in `~/.odea/config.json`, with the same identifier in `provider_id`:

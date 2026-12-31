@@ -17,16 +17,13 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 	acc = WithSubscriptionAccess(acc)
 	out := make([]AccountMachineAccess, 0, len(machines))
 	for _, machine := range machines {
-		observed := observedAccess(machine.Observed, acc.ID)
-		raw, named := declared[machine.Name]
-		concerned := named || observed != nil || acc.CredentialCustody == CredentialCustodyOdeaManaged ||
-			anyInstallationBinds(machine.Installations, acc.ID)
-		if !concerned {
+		if !accountConcernsMachine(acc, declared, machine) {
 			continue
 		}
+		observed := observedAccess(machine.Observed, acc.ID)
 		access := EffectiveMachineAccountAccess(MachineAccessFacts{
 			Account:        acc,
-			MachineAllowed: MachineAllowedForAccount(acc, raw, machine.Choices),
+			MachineAllowed: MachineAllowedForAccount(acc, declared[machine.Name], machine.Choices),
 			MachineOnline:  machine.Online,
 			Installations:  machine.Installations,
 			Observed:       observed,
@@ -39,6 +36,12 @@ func AccountMachineAccesses(acc ToolAccount, declared map[string]json.RawMessage
 		})
 	}
 	return out
+}
+
+func accountConcernsMachine(acc ToolAccount, declared map[string]json.RawMessage, machine MachineSnapshot) bool {
+	_, named := declared[machine.Name]
+	return named || observedAccess(machine.Observed, acc.ID) != nil ||
+		acc.CredentialCustody == CredentialCustodyOdeaManaged || anyInstallationBinds(machine.Installations, acc.ID)
 }
 
 func MachineAllowedForAccount(acc ToolAccount, declaration []byte, choices []InventoryChoice) bool {

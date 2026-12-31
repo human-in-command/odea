@@ -51,6 +51,10 @@ export function machineChoice(c: AccessAccount, row: Pick<AccessRow, 'reason'>):
     : { state: 'excluded', text: tp('abonnements.key_machine_exclude') };
 }
 
+export function entrustStops(c: AccessAccount): string[] {
+  return c.entrust_stops_tools ?? [];
+}
+
 export function keySectionId(c: AccessAccount & {id: number}, lang: string): string {
-  return [c.id, c.credential_custody, c.credential_state, c.credential_updated_at, lang].join('|');
+  return [c.id, c.credential_custody, c.credential_state, c.credential_updated_at, entrustStops(c).join(','), lang].join('|');
 }

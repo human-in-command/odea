@@ -17,6 +17,7 @@ export type AccessAccount = {
   allowances?: Array<{quota_key?: string, kind?: string, remaining_amount?: number|null}>|null;
   quota_readable?: {code?: string|null}|null;
   machines?: Array<{error_code?: string|null}>|null;
+  entrust_stops_tools?: string[]|null;
 };
 
 export type AccessRow = {
