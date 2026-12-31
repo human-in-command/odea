@@ -1,7 +1,6 @@
 PATCH /api/v3/admin/feedback/{id} | status | hidden
 PATCH /api/v3/admin/feedback/{id} | triage_note | hidden
 PATCH /api/v3/threads/{thread_id}/blocks/{block_id} | status | unread | no
-PATCH /api/v3/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | readonly | hidden
 PATCH /api/v3/threads/{thread_id}/goal | goal | hidden
@@ -104,11 +103,8 @@ POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict | status | hidden
 POST /api/v3/threads/{thread_id}/blocks/{block_id}/verdict | version | hidden
 POST /api/v3/threads/{thread_id}/decks | choices | hidden
 POST /api/v3/threads/{thread_id}/decks | nature | hidden
-POST /api/v3/threads/{thread_id}/decks | question | hidden
-POST /api/v3/threads/{thread_id}/decks | state | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/archive | done | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks | recommended | hidden
-POST /api/v3/threads/{thread_id}/decks/{document_id}/detach | target_thread_id | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (multipart) | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | (raw) | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | carrier | hidden
@@ -117,7 +113,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/files | content_type | hidd
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | data | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | data_base64 | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/files | name | hidden
-POST /api/v3/threads/{thread_id}/decks/{document_id}/ready | withdraw | hidden
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | anchor | unread | no
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | reply_ref | unread | no
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | text | hidden
@@ -200,8 +195,6 @@ POST /api/v3/ui/model-selection/hidden-newer-models | model | hidden
 POST /api/v3/ui/model-selection/hidden-newer-models | provider | hidden
 POST /api/v3/ui/model-selection/hidden-newer-models | rank | hidden
 POST /api/v3/ui/model-selection/hidden-newer-models | tool | hidden
-POST /api/v3/ui/pending-invites/{invite_id}/decide | action | hidden
-POST /api/v3/ui/pending-invites/{invite_id}/decide | direction | hidden
 POST /api/v3/ui/projects | all_spaces | hidden
 POST /api/v3/ui/projects | spaces | hidden
 POST /api/v3/ui/reconnect | id | hidden
@@ -281,7 +274,6 @@ POST /api/v3/ui/threads/{thread_id}/sessions | doc_ids | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | doc_readonly | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | origin_thread_id | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | output_schema | hidden
-POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | preferred_tool | hidden
 PUT /api/v3/connector/activity | sessions[].activity.permission.description | hidden
 PUT /api/v3/connector/activity | sessions[].tokens.prompt_tokens | hidden
 PUT /api/v3/connector/installations | installations[].account_key | hidden

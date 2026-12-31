@@ -144,6 +144,7 @@ function resultLine(r: ResultLine): HTMLLIElement {
 }
 
 function resultText(r: TerminateResult): string {
+  if (r.code === 'session_not_hibernated') return tp('gs.refused_woke');
   if (!r.ok) {
     const why = String(r.reason || r.code || tp('rl.refused_short')).replace(/\.$/, '');
     return tp('gs.refused_session', { why });
@@ -152,7 +153,8 @@ function resultText(r: TerminateResult): string {
   return tp('gs.stop_requested');
 }
 
-export async function terminateSessions(sessions: ActionSession[], comment?: string | null): Promise<TerminateLine[]> {
+export async function terminateSessions(sessions: ActionSession[], comment?: string | null,
+  asleep?: Set<number>): Promise<TerminateLine[]> {
   const body = comment ? { comment } : {};
   if (sessions.length === 1) {
     const s = sessions[0];
@@ -160,7 +162,8 @@ export async function terminateSessions(sessions: ActionSession[], comment?: str
     try {
       // Route still returns via; generated API type omits it.
       const a = (
-        await api('POST', `/api/v3/ui/sessions/${s.id}/terminate`, body)) as Reply<'POST /api/v3/ui/sessions/{session_id}/terminate'> & { via?: string };
+        await api('POST', `/api/v3/ui/sessions/${s.id}/terminate`,
+          asleep?.has(s.id) ? { ...body, expect_hibernated: true } : body)) as Reply<'POST /api/v3/ui/sessions/{session_id}/terminate'> & { via?: string };
       r = { session_id: s.id, ok: true, mode: a.mode, via: a.via };
     } catch (e) {
       const { status: errStatus, body: errBody } = errorInfo(e);
@@ -171,8 +174,11 @@ export async function terminateSessions(sessions: ActionSession[], comment?: str
     return [{ ...r, name: doSessionName(s), text: resultText(r) }];
   }
   const byId: Map<number, ActionSession> = new Map(sessions.map((s) => [s.id, s]));
+  const ids = sessions.map((s) => s.id);
+  const expected = ids.filter((id) => asleep?.has(id));
   const batch = (
-    await api('POST', '/api/v3/ui/sessions/terminate', { ...body, sessions: sessions.map((s) => s.id) })) as Reply<'POST /api/v3/ui/sessions/terminate'>;
+    await api('POST', '/api/v3/ui/sessions/terminate',
+      { ...body, sessions: ids, ...(expected.length ? { expect_hibernated: expected } : {}) })) as Reply<'POST /api/v3/ui/sessions/terminate'>;
   return (batch.results || []).map((r) => ({ ...r, name: doSessionName(byId.get(r.session_id) || {}),
     text: resultText(r) }));
 }
@@ -191,7 +197,8 @@ function commentField(): { field: HTMLInputElement, counter: HTMLElement } {
   return { field, counter };
 }
 
-export function terminateStrip(sessions: ActionSession[], o: CloseOptions & { complement?: string | null }): Strip {
+export function terminateStrip(sessions: ActionSession[],
+  o: CloseOptions & { complement?: string | null, asleep?: Set<number> }): Strip {
   const lines = sessions.map((s) => {
     const e = endEffect(s);
     return { name: doSessionName(s), effect: endText(e), mode: e.mode };
@@ -207,7 +214,7 @@ export function terminateStrip(sessions: ActionSession[], o: CloseOptions & { co
     lines, danger: true, disabled: !parts.length,
     bouton: one ? tp('gs.end_session_btn') : tp('gs.end_n', { n: parts.length, sessions: tn('rev.n_sessions', parts.length) }),
     envoyer: async () => {
-      const r = await terminateSessions(parts, comment.field.value.trim() || null);
+      const r = await terminateSessions(parts, comment.field.value.trim() || null, o.asleep);
       forgetSessions();
       return r;
     },

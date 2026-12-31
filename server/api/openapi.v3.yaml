@@ -6593,6 +6593,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckPatchIn'
+        required: false
       responses:
         '200':
           description: Successful response
@@ -6775,6 +6781,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetachDeckIn'
+        required: false
       responses:
         '200':
           description: Successful response
@@ -6918,6 +6930,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeckReadyIn'
+        required: false
       responses:
         '200':
           description: Successful response
@@ -9946,6 +9964,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecidePendingInviteBody'
+        required: true
       responses:
         '200':
           description: Successful response
@@ -15690,11 +15714,11 @@ paths:
           schema:
             type: integer
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UiDetachDeckIn'
+              $ref: '#/components/schemas/DetachDeckIn'
       responses:
         '200':
           description: Successful response
@@ -18481,6 +18505,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetToolAccountPreferredToolBody'
+        required: true
       responses:
         '200':
           description: Successful response
@@ -21422,6 +21452,20 @@ components:
           type: boolean
           title: Pinned
           default: false
+        state:
+          anyOf:
+            - type: string
+              enum:
+                - draft
+                - ready
+            - type: 'null'
+          title: State
+        question:
+          anyOf:
+            - type: string
+              maxLength: 120
+            - type: 'null'
+          title: Question
       additionalProperties: false
       type: object
       required:
@@ -22956,6 +23000,11 @@ components:
             - type: string
             - type: 'null'
           title: Comment
+        expect_hibernated:
+          items:
+            type: integer
+          type: array
+          title: Expect Hibernated
       additionalProperties: false
       type: object
       required:
@@ -22968,6 +23017,9 @@ components:
             - type: string
             - type: 'null'
           title: Comment
+        expect_hibernated:
+          type: boolean
+          title: Expect Hibernated
       additionalProperties: false
       type: object
       title: UiTerminateBody
@@ -23859,17 +23911,6 @@ components:
       additionalProperties: false
       type: object
       title: UiDoneBody
-    UiDetachDeckIn:
-      properties:
-        target_thread_id:
-          anyOf:
-            - type: integer
-              minimum: 1.0
-            - type: 'null'
-          title: Target Thread Id
-      additionalProperties: false
-      type: object
-      title: UiDetachDeckIn
     ReplaceThreadStepsBody:
       properties:
         version:
@@ -24547,6 +24588,58 @@ components:
         - unused_credit
         - at_zero
       title: KeyTermsIn
+    DecidePendingInviteBody:
+      properties:
+        action:
+          type: string
+          title: Action
+        direction:
+          type: string
+          title: Direction
+      additionalProperties: false
+      type: object
+      title: DecidePendingInviteBody
+    DeckPatchIn:
+      properties:
+        question:
+          anyOf:
+            - type: string
+              maxLength: 120
+            - type: 'null'
+          title: Question
+      additionalProperties: false
+      type: object
+      required:
+        - question
+      title: DeckPatchIn
+    DeckReadyIn:
+      properties:
+        withdraw:
+          type: boolean
+          title: Withdraw
+          default: false
+      additionalProperties: false
+      type: object
+      title: DeckReadyIn
+    DetachDeckIn:
+      properties:
+        target_thread_id:
+          anyOf:
+            - type: integer
+              minimum: 1.0
+            - type: 'null'
+          title: Target Thread Id
+      additionalProperties: false
+      type: object
+      title: DetachDeckIn
+    SetToolAccountPreferredToolBody:
+      properties:
+        preferred_tool:
+          type: string
+          title: Preferred Tool
+      additionalProperties: false
+      type: object
+      title: SetToolAccountPreferredToolBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object

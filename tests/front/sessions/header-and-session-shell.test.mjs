@@ -267,7 +267,7 @@ test('header widgets redraw on language changes', async (t) => {
   assert.notEqual(textOf(actPop), frPopText, 'open activity popover must redraw on odea:lang');
 });
 
-test('sessions prune tab filters, preserve action-strip focus and paginate ended rows', async (t) => {
+test('sessions keep the action strip across rereads and paginate ended rows', async (t) => {
   const { elementsById, restore } = installFakeDom();
   const prevLang = I.currentAppLanguage();
   t.after(() => { I.setAppLanguage(prevLang); restore(); });
@@ -290,7 +290,7 @@ test('sessions prune tab filters, preserve action-strip focus and paginate ended
     role: 'Hib worker',
     agent_type: 'claude',
     machine: 'local',
-    state: 'ended',
+    state: 'hibernated',
     ended_at: '2026-12-13T12:00:00Z',
     handoff: { id: 9, state: 'hibernated', trigger: 'hibernate', has_note: true },
   };
@@ -306,8 +306,13 @@ test('sessions prune tab filters, preserve action-strip focus and paginate ended
   }));
   const allSessions = [openSession, hibSession, ...endedSessions];
 
-  globalThis.fetch = async (url) => {
+  const sentEnds = [];
+  globalThis.fetch = async (url, init) => {
     const path = String(url);
+    if (init?.method === 'POST' && path.endsWith('/terminate')) {
+      sentEnds.push({ path, body: JSON.parse(init.body) });
+      return jsonRes({ results: [] });
+    }
     if (path.startsWith('/api/v3/ui/sessions')) return jsonRes({ sessions: allSessions, machines: [], threads: [] });
     if (path.startsWith('/api/v3/ui/overview')) return jsonRes({ window: { sessions: allSessions }, machines: [], threads: [], handoffs: [] });
     if (path.startsWith('/api/v3/activity')) return jsonRes({ sessions: [], threads: [], machines: [] });
@@ -319,35 +324,39 @@ test('sessions prune tab filters, preserve action-strip focus and paginate ended
 
   const viewSessions = elementsById.get('view-sessions');
 
-  const openCheckbox = findAll(viewSessions, (n) => n.classList.contains('ss-slot') && n.getAttribute('aria-label') === I.tp('ss.select_aria', { nom: 'Open worker' }))[0];
-  assert.ok(openCheckbox, 'open session checkbox must be rendered');
-  openCheckbox.checked = true;
-  openCheckbox.listeners.change[0]();
-  const termBtn = findAll(viewSessions, (n) => n.classList.contains('ss-terminate'))[0];
-  assert.ok(termBtn, 'terminate button in selection bar must be rendered');
-  termBtn.listeners.click[0]({ stopPropagation() {} });
-  const dock = findAll(viewSessions, (n) => n.classList.contains('ss-dock'))[0];
-  assert.ok(dock, 'ss-dock must be rendered when action strip is open');
-  const stripBefore = dock.children[0];
-  assert.ok(stripBefore, 'action strip must be mounted in ss-dock');
+  const byName = (name) => findAll(viewSessions, (n) => n.classList.contains('ss-slot')
+    && n.getAttribute('aria-label') === I.tp('ss.select_aria', { nom: name }))[0];
+  for (const name of ['Open worker', 'Hib worker']) {
+    const box = byName(name);
+    assert.ok(box, `${name} must have a checkbox on the board`);
+    box.checked = true;
+    box.listeners.change[0]();
+  }
+  Object.assign(openSession, { end: { mode: 'process' } });
+  Object.assign(hibSession, { state: 'listening', ended_at: null, handoff: null, end: { mode: 'process' } });
   await loadSessions(true);
-  const dockAfter = findAll(viewSessions, (n) => n.classList.contains('ss-dock'))[0];
-  assert.equal(dockAfter, dock, 'existing ss-dock node must be reused on reload');
-  assert.equal(dockAfter.children[0], stripBefore, 'active stripEl node must be preserved across reload');
+  const termBtn = findAll(viewSessions, (n) => n.classList.contains('ss-terminate'))[0];
+  assert.ok(termBtn, 'terminate button must be rendered for several checked sessions');
+  termBtn.listeners.click[0]({ stopPropagation() {} });
+  const slot = findAll(viewSessions, (n) => n.classList.contains('sb-strip'))[0];
+  const stripBefore = slot.children[0];
+  assert.ok(stripBefore, 'action strip must be mounted in the side panel');
+  await loadSessions(true);
+  const slotAfter = findAll(viewSessions, (n) => n.classList.contains('sb-strip'))[0];
+  assert.equal(slotAfter, slot, 'the strip slot is reused on reload');
+  assert.equal(slotAfter.children[0], stripBefore, 'the open strip node is preserved across reload');
 
-  const hibTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('wh.tab')))[0];
-  assert.ok(hibTab);
-  hibTab.listeners.click[0]({ stopPropagation() {} });
-  const filterLabels = findAll(viewSessions, (n) => n.classList.contains('fb-dim')).map((n) => n.attributes['data-dim'] || textOf(n));
-  assert.equal(filterLabels.some((l) => /context|end/i.test(l)), false, 'hibernated tab omits context and end filter dimensions');
+  const actions = findAll(stripBefore, (n) => n.classList.contains('gs-strip-act'))[0];
+  await actions.children.at(-1).listeners.click[0]({ stopPropagation() {} });
+  assert.deepEqual(sentEnds.at(-1).body.expect_hibernated, [2],
+    'a row hibernated when checked is still announced as such after it woke up');
 
-  const endedTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('ss.tab_ended')))[0];
-  assert.ok(endedTab);
-  endedTab.listeners.click[0]({ stopPropagation() {} });
-
-  assert.equal(findAll(viewSessions, (n) => n.classList.contains('ss-l') && !n.classList.contains('ss-head')).length, 50, 'ended tab paginates at 50 rows');
+  const endedToggle = findAll(viewSessions, (n) => n.classList.contains('sb-ended'))[0];
+  endedToggle.listeners.click[0]({ stopPropagation() {} });
+  const rows = () => findAll(viewSessions, (n) => n.classList.contains('ss-l') && !n.classList.contains('ss-head'));
+  assert.equal(rows().length, 50, 'ended list paginates at 50 rows');
   const plusMoreBtn = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n) === I.tn('ss.plus_more', 5))[0];
   assert.ok(plusMoreBtn, 'ss.plus_more button must show remaining 5 ended rows');
   plusMoreBtn.listeners.click[0]({ stopPropagation() {} });
-  assert.equal(findAll(viewSessions, (n) => n.classList.contains('ss-l') && !n.classList.contains('ss-head')).length, 55, 'clicking ss.plus_more reveals all 55 ended rows');
+  assert.equal(rows().length, 55, 'clicking ss.plus_more reveals all 55 ended rows');
 });

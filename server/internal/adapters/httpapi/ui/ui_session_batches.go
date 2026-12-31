@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/domain"
@@ -28,21 +30,34 @@ func (h *Handler) handleUITerminateSessionsBatch(w http.ResponseWriter, r *http.
 	doneCount := 0
 	refusedCount := 0
 	for _, sid := range body.Sessions {
-		if h.deps.TerminateSession == nil {
+		end := h.deps.TerminateSession
+		if slices.Contains(body.ExpectHibernated, sid) {
+			end = h.deps.TerminateHibernatedSession
+		}
+		if end == nil {
 			refusedCount++
 			results = append(results, TerminateBatchResult{SessionID: sid, Status: 500, Code: "internal_error", Reason: "orchestration not configured"})
 			continue
 		}
-		res, err := h.deps.TerminateSession(r.Context(), actor, sid, body.Comment)
+		res, err := end(r.Context(), actor, sid, body.Comment)
 		if err != nil {
 			refusedCount++
-			results = append(results, TerminateBatchResult{SessionID: sid, Status: httpStatusFromErr(err), Reason: err.Error()})
+			results = append(results, refusedTermination(sid, err))
 			continue
 		}
 		doneCount++
 		results = append(results, TerminateBatchResult{SessionID: sid, OK: true, State: domain.ActionState(res.State), ActionID: &res.ID})
 	}
 	httpx.WriteJSON(w, http.StatusOK, TerminateBatchResponse{Results: results, Done: doneCount, Refused: refusedCount})
+}
+
+func refusedTermination(sessionID int64, err error) TerminateBatchResult {
+	result := TerminateBatchResult{SessionID: sessionID, Status: httpStatusFromErr(err), Reason: err.Error()}
+	var refusal *domain.Refusal
+	if errors.As(err, &refusal) {
+		result.Code, result.Reason = string(refusal.Code), refusal.Why
+	}
+	return result
 }
 
 func (h *Handler) handleUIHandoffsBatch(w http.ResponseWriter, r *http.Request) {

@@ -190,11 +190,14 @@ test('hibernated session: "End" stays active in menu, disabled on ended session'
 
 test('hibernated session: cause says "hibernée", never "terminée"', () => {
   const veille = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z',
-    handoff: { id: 3, state: 'hibernated' } }), tous);
+    handoff: { id: 3, state: 'hibernated' }, threads: { open: [{ id: 1, participating: true }] } }), tous);
   assert.match(item(veille, 'Ouvrir').aide, /hibernée, réveillée par un message/);
   assert.doesNotMatch(item(veille, 'Ouvrir').aide, /session terminée/);
   const finie = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z' }), tous);
   assert.match(item(finie, 'Ouvrir').aide, /session terminée/);
+  const alone = P.sessionItems(session({ ended_at: '2026-12-17T09:00:00Z',
+    handoff: { id: 3, state: 'hibernated' } }), tous);
+  assert.match(item(alone, 'Ouvrir').aide, /aucun message ne la réveille/);
 });
 
 test('ended session: nothing ends it, server cause is stated', () => {
@@ -312,4 +315,15 @@ test('Leave: single active item stating effect; disabled in archive', () => {
   assert.match(q.aide, /plus réveillé/);
   const [a] = P.humanItems({ state: 'archived' }, f);
   assert.equal(a.desactive, true);
+});
+
+test('an unavailable verb reaches the menu as disabled, with its reason', async () => {
+  const M = await import(fileURLToPath(new URL('../../../web/js/core/menu-pure.ts', import.meta.url)));
+  const ended = session({ ended_at: '2026-10-09T10:00:00Z', end: { mode: 'none', reason_code: 'session_ended' } });
+  const shown = M.normalizeMenuItems(P.menuReadable(P.sessionItems(ended, tous))).filter((i) => !i.separator);
+  assert.ok(shown.some((i) => i.disabled), 'an ended session has unavailable verbs');
+  for (const i of shown) {
+    assert.equal(i.disabled, Boolean(i.desactive), i.label);
+    if (i.disabled) assert.ok(i.help, i.label);
+  }
 });
