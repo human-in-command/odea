@@ -18,7 +18,6 @@ POST /api/v3/sessions | launch_action_id | hidden
 POST /api/v3/sessions | machine | unread | no
 POST /api/v3/sessions | system | unread | command
 POST /api/v3/sessions | wake_mode | hidden
-POST /api/v3/sessions/launch | because | hidden
 POST /api/v3/sessions/launch | cwd | hidden
 POST /api/v3/sessions/launch | effort | hidden
 POST /api/v3/sessions/launch | instruction | hidden
@@ -32,7 +31,6 @@ POST /api/v3/sessions/launch | project | hidden
 POST /api/v3/sessions/launch | readonly | hidden
 POST /api/v3/sessions/launch | repo | hidden
 POST /api/v3/sessions/launch | starter | hidden
-POST /api/v3/sessions/spawn | because | hidden
 POST /api/v3/sessions/spawn | cwd | hidden
 POST /api/v3/sessions/spawn | effort | hidden
 POST /api/v3/sessions/spawn | instruction | hidden
@@ -145,7 +143,6 @@ POST /api/v3/threads/{thread_id}/secrets | note | hidden
 POST /api/v3/threads/{thread_id}/secrets | secret | hidden
 POST /api/v3/threads/{thread_id}/secrets | ttl_s | hidden
 POST /api/v3/threads/{thread_id}/secrets | ttl_seconds | hidden
-POST /api/v3/threads/{thread_id}/sessions | because | hidden
 POST /api/v3/threads/{thread_id}/sessions | cwd | hidden
 POST /api/v3/threads/{thread_id}/sessions | effort | hidden
 POST /api/v3/threads/{thread_id}/sessions | instruction | hidden

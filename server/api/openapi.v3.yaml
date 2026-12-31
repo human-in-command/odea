@@ -20961,6 +20961,9 @@ components:
         approved_by:
           type: integer
           title: Approved By
+        because:
+          type: string
+          title: Because
       additionalProperties: false
       type: object
       required:
@@ -21077,6 +21080,9 @@ components:
         approved_by:
           type: integer
           title: Approved By
+        because:
+          type: string
+          title: Because
       additionalProperties: false
       type: object
       required:
