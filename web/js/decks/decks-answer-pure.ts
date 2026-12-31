@@ -151,23 +151,35 @@ export function sentElsewhere(remaining: number | undefined) {
   return (remaining || 0) > 0 ? `${tp('te.answer_remark_sent')} ${tp('te.answer_still_waits')}` : tp('te.answer_remark_sent');
 }
 
-// Clear each draft immediately after recording so a retry never posts it twice.
-export async function sendDeckAnswer({ drafts, documentId, blocks, postPanelRemark, postRemark, postFeedback, anchorOf = () => null }: { drafts: { read(id: number): string, keep(id: number, v: string): void,
-   readDocument(id: number): string, keepDocument(id: number, v: string): void },
-   documentId: number, blocks?: readonly DeckBlock[] | null,
-   postPanelRemark: (blockId: number, text: string, anchor?: unknown) => Promise<unknown>,
-   anchorOf?: (blockId: number) => unknown,
-   postRemark: (text: string) => Promise<unknown>,
-   postFeedback: () => Promise<unknown> }) {
-  for (const { id, text } of typedAnswers(blocks, (id) => drafts.read(id))) {
-    await postPanelRemark(id, text, anchorOf(id));
-    if (drafts.read(id).trim() === text) drafts.keep(id, '');
-  }
-  const text = drafts.readDocument(documentId).trim();
-  if (text) {
-    await postRemark(text);
-    // Preserve text typed while the request was in flight.
-    if (drafts.readDocument(documentId).trim() === text) drafts.keepDocument(documentId, '');
-  }
-  await postFeedback();
+export type AnswerDrafts = { read(id: number): string, readDocument(id: number): string };
+
+export type AnswerSource = { doc: Parameters<typeof answerIsSent>[0]['doc'], blocks: readonly DeckBlock[] | null | undefined, drafts: AnswerDrafts, docId: number };
+
+export function answerOf({ doc, blocks, drafts, docId }: AnswerSource): Required<Answer> {
+  return {
+    remarks: pendingRemarkCount(doc),
+    draft: drafts.readDocument(docId),
+    typed: typedAnswers(blocks, (id) => drafts.read(id)).length,
+    blocks: answerElsewhere(doc) ? [] : blocks ?? [],
+  };
+}
+
+export type SendButtonState = AnswerSource & { reader: ReaderDetail | null, sent: boolean, busy: boolean, sending: ReadonlySet<number>, gestures: number };
+
+export function sendButton(state: SendButtonState): { label: string, disabled: boolean, hint: string, mine: boolean } {
+  const { doc, blocks, reader, sent, busy, sending, gestures } = state;
+  const answer = answerOf(state);
+  const elsewhere = !!answerElsewhere(doc);
+  const asks = !elsewhere && choicePanels(blocks).length > 0;
+  const parts = sent ? '' : answerParts(answer);
+  const label = tp(sent ? 'te.answer_add' : elsewhere ? 'te.answer_remark' : asks ? 'te.answer_mine' : 'te.answer_send');
+  const typing = !!answer.draft.trim() || answer.typed > 0;
+  const unsent = !reader || reader.unsent;
+  const nothing = elsewhere ? !typing && !answer.remarks : !typing && !unsent;
+  return {
+    label: parts ? `${label} · ${parts}` : label,
+    disabled: busy || sending.size > 0 || gestures > 0 || nothing,
+    hint: sent || nothing ? '' : (!elsewhere && leftEmptyNote(blocks)) || tp('te.answer_back'),
+    mine: !!answer.draft.trim(),
+  };
 }

@@ -94,6 +94,8 @@ const MODULES = [
   'decks/decks-correction-pure.ts',
   'decks/decks-fields-pure.ts',
   'decks/decks-filing-pure.ts',
+  'decks/decks-gestures-pure.ts',
+  'decks/decks-gestures-run-pure.ts',
   'decks/decks-merge-pure.ts',
   'decks/decks-page-drafts.ts',
   'decks/decks-phone-pure.ts',

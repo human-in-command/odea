@@ -55,6 +55,7 @@ export type DeckState = {
    boardColumnCount: number | null, imgSize: 's' | 'm' | 'l', hideDiff: boolean,
    reader: import('./decks-answer-pure.ts').ReaderDetail | null, gestures: number, gestureMark: number, mustReread: boolean,
    sendReply: unknown, openInputs: Set<number>, modalBlock: number | null,
+   run: import('./decks-gestures-pure.ts').SendRun | null, listing: import('./decks-gestures-pure.ts').Listing | null,
    typedAnchors: Map<number, unknown>,
    oneAtATime: boolean,
    selectedRound: number | null, heldRound: number | null, latestRound: number,
@@ -94,7 +95,7 @@ export function createWorkState(): DeckState {
     marginThreads: [], passage: null, newPassage: null, selection: null, sheetView: 'tout',
     cardPassage: null, reply: null, replyTexts: new Map(), titles: [], readTitle: null, unfolded: new Set(),
     human: null, humanAt: 0, list: null, next: null, busy: false, archiveAsked: false,
-    forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, reader: null, gestures: 0, gestureMark: 0, mustReread: false, sendReply: null, openInputs: new Set(), modalBlock: null,
+    forcedMode: null, boardColumnCount: null, imgSize: keptImageSize(), hideDiff: true, reader: null, gestures: 0, gestureMark: 0, mustReread: false, sendReply: null, openInputs: new Set(), modalBlock: null, run: null, listing: null,
     oneAtATime: keptOneAtATime(),
     selectedRound: null, heldRound: null, latestRound: 1, visitedRound: 0,
   };

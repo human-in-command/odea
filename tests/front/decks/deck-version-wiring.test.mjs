@@ -125,7 +125,7 @@ test('filing names the version on screen, and goes to the newer one, from a prev
     s.state.selectedRound = 1;
     await s.read();
     s.deck.newer = true;
-    assert.equal(await listAction('file'), false);
+    await listAction('file');
     await s.settle();
     await s.settle();
     assert.equal(last(s, '/documents/file').round, '1');

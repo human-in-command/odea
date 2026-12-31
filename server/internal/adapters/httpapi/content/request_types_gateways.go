@@ -33,13 +33,13 @@ type createIn struct {
 	Mode        string `json:"mode" api:"hidden"`
 }
 
-// extendIn and rearmIn share one documented body.
+// extendIn and rearmIn each document their own body.
 type extendIn struct {
-	_             struct{} `api:"name=RearmIn"`
+	_             struct{} `api:"name=ExtendIn,optional"`
 	DurationHours int      `json:"duration_h" api:"null"`
 }
 
 type rearmIn struct {
 	DurationHours int   `json:"duration_h" api:"null"`
-	History       *bool `json:"history" api:"hidden"`
+	History       *bool `json:"history"`
 }

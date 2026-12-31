@@ -2313,6 +2313,12 @@ paths:
         - clients
       security:
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandUsageBody'
       responses:
         '200':
           description: Successful response
@@ -2495,6 +2501,12 @@ paths:
           SessionHeader: []
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFeedbackRequest'
       responses:
         '201':
           description: Successful response
@@ -7531,11 +7543,11 @@ paths:
             type: integer
             title: Pid
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RearmIn'
+              $ref: '#/components/schemas/ExtendIn'
       responses:
         '200':
           description: Successful response
@@ -8870,6 +8882,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntrustSecretBody'
       responses:
         '201':
           description: Successful response
@@ -12601,6 +12619,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectSpacesBody'
       responses:
         '200':
           description: Successful response
@@ -12629,6 +12653,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStatusBody'
       responses:
         '200':
           description: Successful response
@@ -13801,6 +13831,12 @@ paths:
       tags:
         - interface
       security: *id005
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceLabelBody'
       responses:
         '201':
           description: Successful response
@@ -13852,6 +13888,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpaceLabelBody'
       responses:
         '200':
           description: Successful response
@@ -16246,6 +16288,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtendIn'
       responses:
         '200':
           description: Successful response
@@ -21249,6 +21297,11 @@ components:
             - type: integer
             - type: 'null'
           title: Duration H
+        history:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: History
       additionalProperties: false
       type: object
       title: RearmIn
@@ -23782,6 +23835,122 @@ components:
       additionalProperties: false
       type: object
       title: ProjectCommandsReport
+    CommandUsageBody:
+      properties:
+        totals:
+          items:
+            $ref: '#/components/schemas/CommandUsagePayload'
+          type: array
+          title: Totals
+      additionalProperties: false
+      type: object
+      title: CommandUsageBody
+    CommandUsagePayload:
+      properties:
+        session_id:
+          type: integer
+          title: Session Id
+        command:
+          type: string
+          title: Command
+        outcome:
+          type: string
+          title: Outcome
+        error:
+          type: string
+          title: Error
+        le_ms:
+          type: integer
+          title: Le Ms
+        uses:
+          type: integer
+          title: Uses
+      additionalProperties: false
+      type: object
+      title: CommandUsagePayload
+    CreateFeedbackRequest:
+      properties:
+        category:
+          type: string
+          title: Category
+        title:
+          type: string
+          title: Title
+        detail:
+          type: string
+          title: Detail
+        command:
+          type: string
+          title: Command
+        thread_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Thread Id
+      additionalProperties: false
+      type: object
+      title: CreateFeedbackRequest
+    ProjectSpacesBody:
+      properties:
+        spaces:
+          items:
+            type: string
+          type: array
+          title: Spaces
+        all_spaces:
+          type: boolean
+          title: All Spaces
+      additionalProperties: false
+      type: object
+      title: ProjectSpacesBody
+    ProjectStatusBody:
+      properties:
+        status:
+          type: string
+          title: Status
+      additionalProperties: false
+      type: object
+      title: ProjectStatusBody
+    SpaceLabelBody:
+      properties:
+        label:
+          type: string
+          title: Label
+      additionalProperties: false
+      type: object
+      title: SpaceLabelBody
+    EntrustSecretBody:
+      properties:
+        value:
+          type: string
+          title: Value
+        label:
+          type: string
+          title: Label
+        for_human:
+          type: boolean
+          title: For Human
+        recipient_session_ids:
+          items:
+            type: integer
+          type: array
+          title: Recipient Session Ids
+        ttl_minutes:
+          type: integer
+          title: Ttl Minutes
+      additionalProperties: false
+      type: object
+      title: EntrustSecretBody
+    ExtendIn:
+      properties:
+        duration_h:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Duration H
+      additionalProperties: false
+      type: object
+      title: ExtendIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
