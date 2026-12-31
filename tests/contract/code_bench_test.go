@@ -225,6 +225,7 @@ func TestE2ECodeBench(t *testing.T) {
 
 	send := func(t *testing.T, word string) {
 		t.Helper()
+		c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", witnessThread), asWitness).RequireStatus(t, http.StatusOK)
 		r := c.do(t, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/requests", witnessThread), asWitness,
 			withJSON(t, map[string]any{
 				"content":    fmt.Sprintf("E2E-DO:write:%d:%s", witnessThread, word),
@@ -321,6 +322,13 @@ func TestE2ECodeBench(t *testing.T) {
 				t.Fatalf("successor %d does not run %s", next.id, tool)
 			}
 			return fmt.Sprintf("session %d -> %d (%s), code %s", from.id, next.id, tool, next.code)
+		})
+		check(label+": no command refused for lack of proof", replaced, func(t *testing.T) string {
+			raw, _ := os.ReadFile(logPath)
+			if found := regexp.MustCompile(`.*refused: session_proof_required.*`).FindString(string(raw)); found != "" {
+				t.Fatal(found)
+			}
+			return "none in the connector log"
 		})
 		check(label+": odea whoami in the successor shows the code", replaced, func(t *testing.T) string {
 			found := regexp.MustCompile(fmt.Sprintf(`whoami sid=%d: .*`, next.id)).FindString(turns())
