@@ -55,7 +55,7 @@ func TestKeyConsumptionEqualsUsageScreen(t *testing.T) {
 			if _, err := harness.Pool.Exec(ctx, `
 				INSERT INTO activity_minutes (session_id, minute, working_seconds, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, requests)
 				VALUES ($1, date_trunc('minute', $2::timestamptz), 30, 12000, 3000, 500000, 15000, 7)
-			`, sessionID, time.Now().UTC().Add(-age)); err != nil {
+			`, sessionID, harness.Clk.Now().Add(-age)); err != nil {
 				t.Fatalf("insert activity: %v", err)
 			}
 		}
@@ -94,7 +94,7 @@ func TestKeyConsumptionEqualsUsageScreen(t *testing.T) {
 		t.Fatalf("states = %v, periods = %+v", states, periods)
 	}
 
-	midnight := time.Now().UTC().Truncate(24 * time.Hour).Format(time.RFC3339)
+	midnight := harness.Clk.Now().Truncate(24 * time.Hour).Format(time.RFC3339)
 	for name, query := range map[string]string{"today": "from=" + midnight, "7d": "window=7d", "30d": "window=30d"} {
 		var screen struct {
 			Sessions []struct {
