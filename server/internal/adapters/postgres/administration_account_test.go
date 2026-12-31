@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -30,7 +31,7 @@ func TestAnAdministrationAccountWorksOnlyOnceItsLinkIsUsed(t *testing.T) {
 	}
 	repo := postgres.NewAuthRepo(pool)
 	service := authapp.NewService(postgres.NewTxManager(pool), authapp.Stores{
-		Provisioning: repo, Sessions: repo, PasskeySecurity: repo, AccountStates: repo, AccessLinks: repo, AccessLinkAudit: repo,
+		Users: repo, Provisioning: repo, Sessions: repo, PasskeySecurity: repo, AccountStates: repo, AccessLinks: repo, AccessLinkAudit: repo,
 	}, ports.RealClock{})
 	factor, err := shared.HashPersonalCode("the maker code")
 	if err != nil {
@@ -85,6 +86,33 @@ func TestAnAdministrationAccountWorksOnlyOnceItsLinkIsUsed(t *testing.T) {
 		WHERE object_id = $1 AND action IN ('user.create', 'user.administrator.grant', 'access_link.create', 'access_link.use')
 	`, userID).Scan(&audited); err != nil || audited != 4 {
 		t.Fatalf("audit entries = %d, %v, want 4", audited, err)
+	}
+
+	first, err := service.RecoverAccessLink(ctx, "maker")
+	if err != nil {
+		t.Fatalf("recover: %v", err)
+	}
+	second, err := service.RecoverAccessLink(ctx, "maker")
+	if err != nil {
+		t.Fatalf("recover again: %v", err)
+	}
+	redemption := authapp.AccessLinkRedemption{Token: first.Token, NewCode: "a recovered code", RemoteIP: "192.0.2.12"}
+	if _, err := service.RedeemAccessLink(ctx, redemption); !errors.As(err, &refusal) || refusal.Code != apiv3.CodeInvalidAccessLink {
+		t.Fatalf("the replaced link = %v, want invalid_access_link", err)
+	}
+	redemption.Token = second.Token
+	if _, err := service.RedeemAccessLink(ctx, redemption); err != nil {
+		t.Fatalf("the second link: %v", err)
+	}
+	if err := service.VerifyUserCode(ctx, adminID, "maker", "a recovered code", "192.0.2.12", ""); err != nil {
+		t.Fatalf("after recovery: %v", err)
+	}
+	var trail []string
+	if err := pool.QueryRow(ctx, `
+		SELECT array_agg(action ORDER BY id) FROM audit_log
+		WHERE object_id = $1 AND actor_kind = 'system' AND actor_user_id IS NULL
+	`, adminID).Scan(&trail); err != nil || !slices.Equal(trail, []string{"access_link.create", "access_link.revoke", "access_link.create"}) {
+		t.Fatalf("system audit entries = %v, %v", trail, err)
 	}
 }
 
