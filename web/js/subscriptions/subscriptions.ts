@@ -14,7 +14,6 @@ import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
 import {
-  accountArbitrationMode,
   orderSubscriptionAccounts,
   QUOTA_WINDOW_KEYS,
   stableSnapshot,
@@ -105,7 +104,8 @@ function sparklineSvg(paths: {flat: boolean, dLine: string, dArea: string} | nul
 }
 
 function modeBadge(c: SubAccount) {
-  const mode = accountArbitrationMode(c);
+  const mode = c.mode;
+  if (!mode) return null;
   const key = mode === 'suspended' ? 'abonnements.arb_suspended'
     : mode === 'manual' ? 'abonnements.arb_manual' : 'abonnements.arb_auto';
   return h('span', { class: `sp-mode-pill is-${mode}`, text: tp(key) });

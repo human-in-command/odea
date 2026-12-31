@@ -161,12 +161,12 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     assert.ok(walk(drawer, (n) => n.classList.contains('error-line')).length > 0, 'errorBox(e) renders on API error');
 
     const freeAcc = { id: 10, provider: 'anthropic', provider_label: 'Anthropic', label: 'free', type: 'subscription',
-      billing_tier: 'free', filling_known: false, auto_pick: false, machines: [], quotas: [] };
+      billing_tier: 'free', mode: 'manual', machines: [], quotas: [] };
     const freeDrawer = renderAccountDrawer({ account: freeAcc, all: [freeAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
     const autoBtn = walk(freeDrawer, (n) => n.tagName === 'BUTTON' && n.attrs['data-mode'] === 'auto')[0];
     assert.ok(autoBtn, 'auto arbitration button rendered');
     await autoBtn.dispatchEvent({ type: 'click' });
-    assert.ok(calls.some((c) => c.url.endsWith('/api/v3/ui/tool-accounts/10/auto-pick')));
+    assert.ok(calls.some((c) => c.url.endsWith('/api/v3/ui/tool-accounts/10/mode')));
 
     renderOvSessions({
       humans: [],

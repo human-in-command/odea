@@ -167,17 +167,6 @@ func (r *UIRepo) DetachToolAccountAlias(ctx context.Context, ownerUserID, accoun
 	})
 }
 
-func (r *UIRepo) ToolAccountExists(ctx context.Context, accountID, ownerUserID int64) (bool, error) {
-	var exists bool
-	err := r.q(ctx).QueryRow(ctx, `
-		SELECT EXISTS(SELECT 1 FROM tool_accounts WHERE id = $1 AND owner_user_id = $2 AND ended_at IS NULL)
-	`, accountID, ownerUserID).Scan(&exists)
-	if err != nil {
-		return false, fmt.Errorf("check tool account exists %d: %w", accountID, err)
-	}
-	return exists, nil
-}
-
 func (r *UIRepo) SetToolAccountChoice(ctx context.Context, accountID int64, kind, state string, decidedAt time.Time, decidedBy string) error {
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO tool_account_choices (tool_account_id, kind, state, decided_at, decided_by)

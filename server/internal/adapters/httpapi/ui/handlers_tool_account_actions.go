@@ -79,46 +79,25 @@ func (h *Handler) handleUIDetachToolAccount(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-func (h *Handler) handleUISetToolAccountManualOnly(w http.ResponseWriter, r *http.Request) {
-	actor, accountID, ok := h.requireToolAccountUI(w, r)
+func (h *Handler) handleUISetToolAccountMode(resp http.ResponseWriter, req *http.Request) {
+	actor, accountID, ok := h.requireToolAccountUI(resp, req)
 	if !ok {
 		return
 	}
-	var body manualOnlyBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	var body subscriptionModeBody
+	if err := httpx.DecodeJSON(resp, req, &body, httpx.DefaultMaxJSONBytes); err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
 		return
 	}
-	if !h.EnsureUIService(w, r) {
+	if !h.EnsureUIService(resp, req) {
 		return
 	}
-	manualOnly, err := h.deps.UI.SetToolAccountManualOnly(r.Context(), actor, accountID, body.ManualOnly)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+	if err := h.deps.UI.SetToolAccountMode(req.Context(), actor, accountID, body.Mode); err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, SetManualOnlyResponse{AccountID: accountID, ManualOnly: manualOnly})
-}
-
-func (h *Handler) handleUISetToolAccountAutoPick(w http.ResponseWriter, r *http.Request) {
-	actor, accountID, ok := h.requireToolAccountUI(w, r)
-	if !ok {
-		return
-	}
-	var body setToolAccountAutoPickBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	autoPick, err := h.deps.UI.SetToolAccountAutoPick(r.Context(), actor, accountID, body.AutoPick)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, SetAutoPickResponse{AccountID: accountID, AutoPick: autoPick})
+	h.WakeOwnerDeliveries(req.Context(), actor.UserID)
+	httpx.WriteJSON(resp, http.StatusOK, setModeResponse{AccountID: accountID, Mode: body.Mode})
 }
 
 func (h *Handler) handleUISetToolAccountPreferredTool(w http.ResponseWriter, r *http.Request) {
@@ -220,37 +199,6 @@ func (h *Handler) handleUISetToolAccountBillingTier(w http.ResponseWriter, r *ht
 		BillingTierOverride:   httpx.SessionBillingTierPtr(res.Override),
 		EffectiveBillingTier:  res.EffectiveTier,
 		BillingTierOverrideAt: httpx.NullableTimeStr(res.OverrideAt),
-	})
-}
-
-// handleUISetToolAccountSuspended suspends or resumes a single subscription:
-// the choice is written only on that tool account without affecting sibling
-// subscriptions of the same provider, and each account is judged on its own
-// mark (domain.ReadSuspensions). Suspending an already-suspended account
-// leaves an earlier pre-switching mark intact. No end date.
-func (h *Handler) handleUISetToolAccountSuspended(w http.ResponseWriter, r *http.Request) {
-	actor, accountID, ok := h.requireToolAccountUI(w, r)
-	if !ok {
-		return
-	}
-	var body suspendedBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	if !h.EnsureUIService(w, r) {
-		return
-	}
-	res, err := h.deps.UI.SetToolAccountSuspended(r.Context(), actor, accountID, body.Suspended)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	h.WakeOwnerDeliveries(r.Context(), actor.UserID)
-	httpx.WriteJSON(w, http.StatusOK, SetSuspendedResponse{
-		AccountID: res.AccountID,
-		Provider:  res.Provider,
-		Suspended: res.Suspended,
 	})
 }
 

@@ -1,6 +1,10 @@
 package ui
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"odea/shared/apiv3"
+)
 
 type presetPatchBody struct {
 	_       struct{} `api:"name=PresetPatchBody"`
@@ -264,18 +268,14 @@ type attachBody struct {
 	To int64    `json:"to" api:"required"`
 }
 
-type setToolAccountAutoPickBody struct {
-	AutoPick *bool `json:"auto_pick"`
-}
-
 type detachBody struct {
 	_       struct{} `api:"name=DetachIn"`
 	Machine string   `json:"machine" api:"required,max=63,min=1"`
 }
 
-type manualOnlyBody struct {
-	_          struct{} `api:"name=ManualOnlyIn"`
-	ManualOnly *bool    `json:"manual_only" api:"required,nonnull"`
+type subscriptionModeBody struct {
+	_    struct{}               `api:"name=SubscriptionModeIn"`
+	Mode apiv3.SubscriptionMode `json:"mode" api:"required"`
 }
 
 type accountMarksBody struct {
@@ -291,11 +291,6 @@ type setToolAccountPreferredToolBody struct {
 type promptCacheTTLBody struct {
 	_              struct{} `api:"name=PromptCacheTTLIn"`
 	PromptCacheTTL *string  `json:"prompt_cache_ttl" api:"null,max=10"`
-}
-
-type suspendedBody struct {
-	_         struct{} `api:"name=SuspendedIn"`
-	Suspended *bool    `json:"suspended" api:"required,nonnull"`
 }
 
 type displayBody struct {

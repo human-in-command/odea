@@ -113,6 +113,7 @@ type quotaAccountItem struct {
 	Usage24h              quotaUsageSummary          `json:"usage_24h"`
 	Usage7d               quotaUsage7d               `json:"usage_7d"`
 	Availability          quotaAvailability          `json:"availability"`
+	Mode                  apiv3.SubscriptionMode     `json:"mode"`
 
 	AccessMode              domain.AccessMode            `json:"access_mode"`
 	CredentialCustody       domain.CredentialCustody     `json:"credential_custody"`
@@ -241,16 +242,9 @@ type DetachToolAccountResponse struct {
 	Detached  bool   `json:"detached"`
 }
 
-// SetManualOnlyResponse is the manual-only response.
-type SetManualOnlyResponse struct {
-	AccountID  int64 `json:"account_id"`
-	ManualOnly bool  `json:"manual_only"`
-}
-
-// SetAutoPickResponse is the auto-pick response.
-type SetAutoPickResponse struct {
-	AccountID int64 `json:"account_id"`
-	AutoPick  bool  `json:"auto_pick"`
+type setModeResponse struct {
+	AccountID int64                  `json:"account_id"`
+	Mode      apiv3.SubscriptionMode `json:"mode"`
 }
 
 // SetPreferredToolResponse is the preferred-tool response.
@@ -272,13 +266,6 @@ type SetBillingTierResponse struct {
 	BillingTierOverride   *domain.BillingTier `json:"billing_tier_override"`
 	EffectiveBillingTier  domain.BillingTier  `json:"effective_billing_tier"`
 	BillingTierOverrideAt *string             `json:"billing_tier_override_at"`
-}
-
-// SetSuspendedResponse is the suspend/resume response.
-type SetSuspendedResponse struct {
-	AccountID int64  `json:"account_id"`
-	Provider  string `json:"provider"`
-	Suspended bool   `json:"suspended"`
 }
 
 // endToolAccountResponse is the end-subscription response.

@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  accountArbitrationMode,
-  arbitrationModeSteps,
   orderSubscriptionAccounts,
   ribbonOverflowState,
 } from '../../../web/js/plans/account-quota-pure.ts';
@@ -300,54 +298,6 @@ test('orderSubscriptionAccounts follows the ribbon groups, then canonical name, 
   assert.deepEqual(orderSubscriptionAccounts('nope'), []);
 });
 
-const unmeasuredFree = (extra = {}) => ({
-  provider: 'custom', billing_tier: 'free', filling_known: false, quotas: [], ...extra,
-});
-
-test('accountArbitrationMode folds every mark into one of auto, manual, suspended', () => {
-  assert.equal(accountArbitrationMode({ suspended: true, manual_only: true }), 'suspended');
-  assert.equal(accountArbitrationMode({ manual_only: true }), 'manual');
-  assert.equal(accountArbitrationMode(unmeasuredFree()), 'manual', 'unmeasured free without the opt-in is manual');
-  assert.equal(accountArbitrationMode(unmeasuredFree({ auto_pick: true })), 'auto');
-  assert.equal(accountArbitrationMode(unmeasuredFree({ quotas: [{ window: 'week' }] })), 'auto', 'measured free is auto');
-  assert.equal(accountArbitrationMode({ billing_tier: 'paid', filling_known: false, quotas: [] }), 'manual');
-  assert.equal(accountArbitrationMode({ billing_tier: 'paid', filling_known: false, quotas: [], auto_pick: true }), 'auto');
-  assert.equal(accountArbitrationMode({ type: 'api', filling_known: false, quotas: [] }), 'manual');
-  assert.equal(accountArbitrationMode({ type: 'local', filling_known: false, quotas: [] }), 'auto');
-  assert.equal(accountArbitrationMode({}), 'auto');
-  assert.equal(accountArbitrationMode(null), 'manual');
-});
-
-test('arbitrationModeSteps clears blockers in order and asks nothing when already in place', () => {
-  assert.deepEqual(arbitrationModeSteps({ billing_tier: 'paid' }, 'auto'), []);
-  assert.deepEqual(arbitrationModeSteps({ suspended: true }, 'suspended'), []);
-  assert.deepEqual(arbitrationModeSteps({ billing_tier: 'paid' }, 'bogus'), []);
-  assert.deepEqual(arbitrationModeSteps(null, 'auto'), []);
-
-  assert.deepEqual(arbitrationModeSteps({ billing_tier: 'paid' }, 'suspended'),
-    [{ kind: 'suspended', body: { suspended: true } }]);
-  assert.deepEqual(arbitrationModeSteps({ suspended: true }, 'auto'),
-    [{ kind: 'suspended', body: { suspended: false } }]);
-  assert.deepEqual(arbitrationModeSteps({ suspended: true, manual_only: true }, 'auto'),
-    [{ kind: 'suspended', body: { suspended: false } }, { kind: 'manual_only', body: { manual_only: false } }]);
-  assert.deepEqual(arbitrationModeSteps({ billing_tier: 'paid' }, 'manual'),
-    [{ kind: 'manual_only', body: { manual_only: true } }]);
-  assert.deepEqual(arbitrationModeSteps({ suspended: true }, 'manual'),
-    [{ kind: 'suspended', body: { suspended: false } }, { kind: 'manual_only', body: { manual_only: true } }]);
-  assert.deepEqual(arbitrationModeSteps(unmeasuredFree({ auto_pick: true }), 'manual'),
-    [{ kind: 'manual_only', body: { manual_only: true } }]);
-  assert.deepEqual(arbitrationModeSteps(unmeasuredFree(), 'auto'),
-    [{ kind: 'auto_pick', body: { auto_pick: true } }]);
-  assert.deepEqual(arbitrationModeSteps(unmeasuredFree({ manual_only: true }), 'auto'),
-    [{ kind: 'manual_only', body: { manual_only: false } }, { kind: 'auto_pick', body: { auto_pick: true } }]);
-
-  for (const steps of [arbitrationModeSteps({ suspended: true, manual_only: true }, 'manual'),
-    arbitrationModeSteps(unmeasuredFree({ manual_only: true }), 'auto'),
-    arbitrationModeSteps({ billing_tier: 'paid' }, 'suspended')]) {
-    assert.doesNotMatch(JSON.stringify(steps), /https?:\/\//, 'no hardcoded URL in a step');
-  }
-});
-
 test('the new scroll and arbitration keys exist in both catalogs', () => {
   for (const key of ['forfaits.scroll_left_aria', 'forfaits.scroll_right_aria',
     'abonnements.arb_auto', 'abonnements.arb_manual', 'abonnements.arb_suspended', 'abonnements.arb_aria']) {
@@ -492,7 +442,7 @@ test('ribbon wraps the strip and updates scroll buttons and overflow dataset on 
   }
 });
 
-test('subscriptions keeps ribbon order, renders segmented arbitration selector, and calls the three endpoints in order', async () => {
+test('subscriptions keeps ribbon order, renders segmented arbitration selector, and sends the chosen mode', async () => {
   const freshIso = new Date().toISOString();
   const posts = [];
   const accounts = [
@@ -549,8 +499,7 @@ test('subscriptions keeps ribbon order, renders segmented arbitration selector, 
     autoBtn.click();
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(posts, [
-      { url: '/api/v3/ui/tool-accounts/16/suspended', body: { suspended: false } },
-      { url: '/api/v3/ui/tool-accounts/16/manual-only', body: { manual_only: false } },
+      { url: '/api/v3/ui/tool-accounts/16/mode', body: { mode: 'auto' } },
     ]);
 
     posts.length = 0;
@@ -560,7 +509,7 @@ test('subscriptions keeps ribbon order, renders segmented arbitration selector, 
     manualBtn.click();
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(posts, [
-      { url: '/api/v3/ui/tool-accounts/12/manual-only', body: { manual_only: true } },
+      { url: '/api/v3/ui/tool-accounts/12/mode', body: { mode: 'manual' } },
     ]);
   } finally {
     setAppLanguage('fr');

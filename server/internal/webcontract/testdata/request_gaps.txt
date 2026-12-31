@@ -281,7 +281,6 @@ POST /api/v3/ui/threads/{thread_id}/sessions | doc_ids | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | doc_readonly | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | origin_thread_id | hidden
 POST /api/v3/ui/threads/{thread_id}/sessions | output_schema | hidden
-POST /api/v3/ui/tool-accounts/{account_id}/auto-pick | auto_pick | hidden
 POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool | preferred_tool | hidden
 PUT /api/v3/connector/activity | sessions[].activity.permission.description | hidden
 PUT /api/v3/connector/activity | sessions[].tokens.prompt_tokens | hidden

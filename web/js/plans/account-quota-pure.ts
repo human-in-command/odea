@@ -17,6 +17,7 @@ export type SubscriptionAccount = {
   backup?: boolean;
   filling_known?: boolean;
   auto_pick?: boolean;
+  mode?: import('../../../tests/front/types/api.generated.js').Apiv3SubscriptionMode|null;
   retry_at?: string|null;
   retry_attempt?: number|null;
   active_sessions?: number|null;
@@ -279,34 +280,3 @@ export function orderSubscriptionAccounts(accounts: SubscriptionAccount[]|null|u
     .map(({ account }) => account);
 }
 
-function isUnmeasured(account: SubscriptionAccount|null|undefined): boolean {
-  return !!account && !isLocalAccount(account)
-    && account.filling_known === false && (account.quotas || []).length === 0;
-}
-
-export function accountArbitrationMode(account: SubscriptionAccount|null|undefined): string {
-  if (!account || account.suspended === true) return !account ? 'manual' : 'suspended';
-  if (account.manual_only === true) return 'manual';
-  if (isUnmeasured(account) && account.auto_pick !== true) return 'manual';
-  return 'auto';
-}
-
-/** Clear blockers first (resume, unmark manual, then opt in). */
-export function arbitrationModeSteps(account: SubscriptionAccount|null|undefined, targetMode: string): Array<{kind: string, body: object}> {
-  if (!account || !['auto', 'manual', 'suspended'].includes(targetMode)) return [];
-  if (accountArbitrationMode(account) === targetMode) return [];
-  const steps = [];
-  if (targetMode === 'suspended') return [{ kind: 'suspended', body: { suspended: true } }];
-  if (account.suspended === true) steps.push({ kind: 'suspended', body: { suspended: false } });
-  if (targetMode === 'manual') {
-    if (account.manual_only !== true) {
-      steps.push({ kind: 'manual_only', body: { manual_only: true } });
-    }
-    return steps;
-  }
-  if (account.manual_only === true) steps.push({ kind: 'manual_only', body: { manual_only: false } });
-  if (isUnmeasured(account) && account.auto_pick !== true) {
-    steps.push({ kind: 'auto_pick', body: { auto_pick: true } });
-  }
-  return steps;
-}
