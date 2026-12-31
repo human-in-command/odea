@@ -60,7 +60,6 @@ type servedWelcomeBody struct {
 type connectorWaitBody struct {
 	_        struct{}          `api:"name=StreamIn"`
 	Wait     *float64          `json:"wait" api:"nonnull,min=0.0,default=25"`
-	TimeoutS *float64          `json:"timeout_s" api:"hidden"`
 	Limit    int               `json:"limit" api:"null,max=200.0,min=1.0"`
 	Sessions []waitSessionBody `json:"sessions" api:"max=200"`
 }

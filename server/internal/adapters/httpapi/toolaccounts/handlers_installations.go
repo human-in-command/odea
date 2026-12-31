@@ -72,7 +72,6 @@ type connectorInstallationsBody struct {
 	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps" api:"null"`
 	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"null"`
 	Installations          []rawInstallation          `json:"installations" api:"required,max=20"`
-	Tools                  []rawInstallation          `json:"tools" api:"hidden"`
 }
 
 // machineDeclaration is nil when the body says nothing about the machine itself.
@@ -122,12 +121,8 @@ func (h *Handler) handlePutConnectorInstallations(w http.ResponseWriter, r *http
 		}
 		localAllowedGlobalMCPs = &clean
 	}
-	raw := body.Installations
-	if len(raw) == 0 {
-		raw = body.Tools
-	}
-	items := make([]toolaccountsapp.InstallationItemInput, 0, len(raw))
-	for _, it := range raw {
+	items := make([]toolaccountsapp.InstallationItemInput, 0, len(body.Installations))
+	for _, it := range body.Installations {
 		caps, err := buildInstallationCapsMap(
 			it.Capabilities, it.Present, it.Missing, it.MissingKinds,
 			it.Models, it.Subscription, it.Repositories, it.Permission, it.Stale, it.Gaps,

@@ -75,32 +75,18 @@ func (h *Handler) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 }
 
 func actionResultInput(body actionResultBody) (launchapp.ActionResultInput, error) {
-	state := strings.TrimSpace(body.State)
-	if state == "" {
-		state = strings.TrimSpace(body.Status)
-	}
+	state := strings.TrimSpace(body.Status)
 	if strings.EqualFold(state, "unsupported") {
 		state = domain.ActionStateRejected
 	}
 	input := launchapp.ActionResultInput{
 		State:  state,
 		Detail: strings.TrimSpace(body.Detail),
-		Error:  strings.TrimSpace(body.Error),
 
 		ReasonCode: strings.TrimSpace(body.ReasonCode),
 	}
-	rawResult := body.Result
-	if len(rawResult) == 0 || string(rawResult) == "null" {
-		rawResult = body.Data
-	}
-	if len(rawResult) > 0 && string(rawResult) != "null" {
-		if err := json.Unmarshal(rawResult, &input.Result); err != nil {
-			return launchapp.ActionResultInput{}, httpx.InvalidRawJSONBodyError(err)
-		}
-	}
 	if len(body.Data) > 0 && string(body.Data) != "null" {
-		var probe map[string]json.RawMessage
-		if err := json.Unmarshal(body.Data, &probe); err != nil {
+		if err := json.Unmarshal(body.Data, &input.Result); err != nil {
 			return launchapp.ActionResultInput{}, httpx.InvalidRawJSONBodyError(err)
 		}
 	}

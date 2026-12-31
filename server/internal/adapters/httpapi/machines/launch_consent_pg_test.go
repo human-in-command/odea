@@ -109,7 +109,7 @@ func TestLaunchConsentIsGivenByTheOwnerAlone(t *testing.T) {
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/connector/actions", nil, h.MachHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", first.ActionID),
-		map[string]any{"state": "failed", "detail": "settings file is invalid"}, h.MachHeaders)
+		map[string]any{"status": "failed", "detail": "settings file is invalid"}, h.MachHeaders)
 	testhttp.AssertHTTPCode(t, resp, raw, http.StatusOK, "")
 	if got := cards(); len(got) != 1 || got[0].Request == nil || got[0].Request.State != apiv3.LaunchConsentRequestFailed ||
 		got[0].Request.Reason != "settings file is invalid" {
