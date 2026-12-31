@@ -27,6 +27,10 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
   };
   const topShows = (text, timeout = 20000) => page.waitForFunction(([selector, wanted]) =>
     document.querySelector(selector)?.textContent.includes(wanted), [TOP, text], { timeout });
+  const onTop = async (text) => topShows(text).catch(async (error) => {
+    note(`top card instead: ${(await page.locator(TOP).first().innerText().catch(() => 'none')).slice(0, 300)}`);
+    throw error;
+  });
   const level = (name) => page.locator(`${RIBBON} .level-${name}`);
 
   await step('the blocking question opens first and the ribbon shows the levels', async () => {
@@ -34,14 +38,14 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     await ask('background', { urgency: 'background' });
     await ask('blocking', { urgency: 'blocking' });
     await open('/');
-    await topShows(questions.blocking);
+    await onTop(questions.blocking);
     note(`ribbon: ${await page.locator(RIBBON).innerText()}`);
     await shot('levels');
   });
 
   await step('a timed question arriving takes the top with a countdown and no reminder', async () => {
     await ask('timed', { expires_in: '30m' });
-    await topShows(questions.timed);
+    await onTop(questions.timed);
     const before = await page.textContent(`${TOP} .pt-count`);
     await page.waitForTimeout(2500);
     assert.notEqual(await page.textContent(`${TOP} .pt-count`), before);
@@ -52,7 +56,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
   await step('answering it moves to the blocking question', async () => {
     await page.locator(`${TOP} .pt-copt`).first().click();
     await page.locator(`${TOP} .pt-reply .btn.primary`).click();
-    await topShows(questions.blocking);
+    await onTop(questions.blocking);
     await shot('answered');
   });
 
@@ -63,29 +67,35 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     await shot('filtered');
     await level('background').click();
     assert.equal(await level('background').getAttribute('aria-pressed'), 'false');
-    await topShows(questions.blocking);
+    await onTop(questions.blocking);
   });
 
   if (variant.name === 'desktop-dark-fr') {
     await step('a text typed on a card survives a newer urgent card', async () => {
-      await level('normal').click();
       const free = page.locator(`${TOP} .pt-free textarea, ${TOP} .pt-free input`).first();
       await free.fill('draft kept');
       await ask('urgent', { expires_in: '2m' });
-      await page.waitForTimeout(3000);
+      await page.waitForTimeout(4000);
       await shot('arrival-while-typing');
       note(`after arrival, top card: ${(await page.textContent(TOP)).slice(0, 200)}`);
       assert.equal(await free.inputValue(), 'draft kept');
-      await level('normal').click();
+      await free.fill('');
     });
 
     await step('an unanswered timed question expires and leaves the pile', async () => {
-      await page.waitForFunction((wanted) =>
-        !document.querySelector('#view-pourtoi')?.textContent.includes(wanted), questions.urgent,
-      { timeout: 170000 });
+      const deadline = Date.now() + 170000;
+      let expired = [];
+      while (!expired.length && Date.now() < deadline) {
+        await page.waitForTimeout(5000);
+        const history = await call('GET', '/api/v3/ui/for-you/history', null, owner);
+        expired = collect(history, (node) => node.expired_at && JSON.stringify(node).includes(questions.urgent));
+      }
+      assert.ok(expired.length, 'no expired question in the history');
+      await page.waitForTimeout(3000);
       await shot('expired');
-      const history = await call('GET', '/api/v3/ui/for-you/history', null, owner);
-      assert.ok(collect(history, (node) => node.expired_at).length, 'no expired question in the history');
+      const pending = await page.locator('#view-pourtoi .pt-card.above, #view-pourtoi .p2-peek-pending')
+        .allInnerTexts();
+      assert.ok(!pending.join(' ').includes('roll back the last build'), 'the expired question still waits');
     });
   }
 

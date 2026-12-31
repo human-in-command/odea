@@ -15,6 +15,15 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     }
   });
   const flush = () => page.waitForTimeout(12000);
+  const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#view-reseau *')]
+    .filter((node) => !node.children.length && node.textContent.trim().length > 3 && node.offsetParent)
+    .map((node) => {
+      const box = node.getBoundingClientRect();
+      return [node.textContent.trim(), [Math.round(box.x), Math.round(box.y)]];
+    })));
+  const shifted = (from, to) => Object.entries(to).filter(([name]) => from[name])
+    .map(([name, [x, y]]) => [name, Math.round(Math.hypot(x - from[name][0], y - from[name][1]))])
+    .filter(([, distance]) => distance > 4);
 
   await step('the view opens with its towers', async () => {
     await show(page, open, 'reseau');
@@ -30,6 +39,7 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       const towers = () => page.locator('#view-reseau .fb-chip, #view-reseau button', { hasText: /^(Tout|All)/ })
         .first().innerText();
       const before = await towers();
+      const placesBefore = await places();
       const token = { 'X-Odea-Token': seed.base.token };
       const newcomer = await call('POST', '/api/v3/sessions', {
         agent_type: 'codex', adapter: 'codex', name: 'demo-newcomer', repo: 'demo-shop', role: 'Newcomer',
@@ -40,13 +50,16 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       await flush();
       note(`towers: ${before} then ${await towers()}`);
       assert.notEqual(await towers(), before, 'the new session does not show without a reload');
+      note(`labels moved by the arrival, in pixels: ${JSON.stringify(shifted(placesBefore, await places()))}`);
       note(`arrival: ${JSON.stringify(redraws.slice(mark))}`);
       await shot('arrival');
       assert.ok(redraws.slice(mark).some((event) => event.placed > 0), 'no arrival was drawn');
     });
 
     await step('the quiet tidying never sends a tower far', async () => {
+      const settled = await places();
       await page.waitForTimeout(45000);
+      note(`labels moved while quiet, in pixels: ${JSON.stringify(shifted(settled, await places()))}`);
       note(`all redraws: ${JSON.stringify(redraws)}`);
       await shot('tidied');
       assert.ok(redraws.every((event) => event.travel <= 120), 'a tower travelled more than 120 units');
