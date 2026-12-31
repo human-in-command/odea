@@ -136,7 +136,6 @@ const route = (w) => {
   return router.board;
 };
 const answer = () => { const [w, d] = asked(); w.on.message({ data: answerTidy(d) }); return route(w); };
-// Answer the plan asks the way the worker would, then let the layout land.
 const answerPlans = () => {
   let answered = false;
   for (const w of workers) for (const d of w.asked) {

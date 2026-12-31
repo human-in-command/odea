@@ -196,14 +196,12 @@ function cameBack() {
   if (!graph.away?.read) return false;
   graph.away = null;
   cancelTidy();
-  // A placement searched in the worker still owes its glide: keep the memory.
   if (!planSearchPending()) graph.g5Memory = null;
   return true;
 }
 
 type G5Seat = ReturnType<Layout['sessions']['get']>;
 
-// Fresh state on a node that has a place: target, rank, width, head, busy.
 function noteState(n: GNode, p: { x: number; y: number; z: number }, seat: G5Seat, spoken: Map<string, number>) {
   n.__g5 = { x: p.x, y: p.y, z: p.z };
   n.__rank = seat?.rank;
@@ -213,9 +211,8 @@ function noteState(n: GNode, p: { x: number; y: number; z: number }, seat: G5Sea
     : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
 }
 
-// While the worker searches a new placement, the old one holds: places stay,
-// states refresh from the fresh data, and nodes without a place yet wait out of
-// sight (no finite position draws nothing) until the layout lands.
+// #2566: while the worker searches, a node without a place yet parks at NaN:
+// no finite position draws nothing, so it stays invisible until the layout lands.
 function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
   const parked = graph.g5Parked ?? (graph.g5Parked = new Set<string>());
   parked.clear();
@@ -231,7 +228,6 @@ function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
   }
 }
 
-// Place every node on its seat; a node parked while the worker searched fades in here.
 function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back: boolean, round: boolean) {
   let moves = 0;
   for (const n of nodes) {
@@ -330,7 +326,6 @@ export function setG5() {
     return onTheGround(layoutG5(entry, { ...common, memory: from, now: at, tighten, seats: on || (inReplay ? pastSeats(view) : graph.seats)?.[view] }));
   };
   if (planStatus(entry, common, round, inReplay) === 'defer') {
-    // The worker searches the new placement: the old one holds until it lands.
     if (graph.g5) holdPlaces(graph.g5, nodes, spoken);
     return;
   }

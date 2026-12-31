@@ -94,7 +94,6 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
     if (!g.framed) {
       g.fitT = setTimeout(() => {
         if (g.framed) return;
-        // The worker still owes the first layout: the arrival frames it instead.
         if (planSearchPending() && !g.g5) return;
         frameView();
         g.cadrageProvisoire = true;

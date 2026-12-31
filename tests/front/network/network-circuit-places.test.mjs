@@ -136,8 +136,6 @@ const places = () => [
 function still(was, label) {
   places().forEach(([id, ...now], k) => now.forEach((v, j) => assert.ok(Math.abs(v - was[k][j + 1]) < 0.5, `${label}: ${id} moved from ${was[k][j + 1]} to ${v}`)));
 }
-// A node without a finite position is unplaced (invisible while the worker
-// searches its seat), not a jump: steps and outside checks skip it.
 const placed = (n) => n && Number.isFinite(n.x) && Number.isFinite(n.z);
 const outside = () => graph.g5.islands.flatMap((i) => i.members.filter((id) => !lent.has(id)
   && placed(graph.nodes.get(id))

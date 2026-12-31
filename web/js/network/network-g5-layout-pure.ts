@@ -105,7 +105,6 @@ export function circuitPlanKey(m: Model) {
     ties.nets.map((n) => [n.id, n.ends]), [...ties.humans], [...m.lentShares], [...m.byRepository.keys()].filter((repo) => recorded(m, repo))]);
 }
 
-// The search itself, cache-free: the worker runs it off the main thread, the main thread falls back to it.
 export function searchCircuitPlan(m: Model): CircuitPlan {
   const ties = circuitTies(m);
   const between = projectTies(ties);
@@ -128,7 +127,6 @@ function keepPlan(key: string, made: CircuitPlan) {
 
 export const peekCircuitPlan = (key: string): CircuitPlan | null => plans.get(key) ?? null;
 
-// A plan searched in the worker is cached here under its key, exactly like a local search.
 export const provideCircuitPlan = (key: string, made: CircuitPlan): CircuitPlan => keepPlan(key, made);
 
 function circuitPlan(m: Model) {

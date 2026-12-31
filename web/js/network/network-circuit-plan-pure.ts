@@ -1,22 +1,27 @@
-// @ts-check
-
-// Decision machine for the Circuit plan search: the main thread never searches
-// while the worker holds a search for the current session set, and falls back
-// to the local search when the worker is absent, failed or too slow.
-
 export type PlanStatus = 'ready' | 'defer' | 'sync';
 
 export interface PlanDecision {
   status: PlanStatus;
-  /** a search must be started (or restarted) for this key */
   ask: boolean;
-  /** the in-flight search is abandoned (timeout) */
-  drop: boolean;
+  drop: 'restart' | 'abandon' | null;
+  timedOut: boolean;
 }
 
 export interface PlanSearchState {
   key: string | null;
   at: number;
+  timeouts: number;
+}
+
+// #2566: an exceeded deadline abandons that search; the next starts with a
+// fresh worker (a tab waking from sleep exceeds the limit without a broken
+// worker). Two in a row, or a worker error, fall back to the local search.
+export const MAX_CONSECUTIVE_TIMEOUTS = 2;
+
+export const cleared = (): PlanSearchState => ({ key: null, at: 0, timeouts: 0 });
+
+export function nextAsked(asked: PlanSearchState, key: string, now: number, timedOut: boolean): PlanSearchState {
+  return { key, at: now, timeouts: timedOut ? asked.timeouts + 1 : asked.timeouts };
 }
 
 export function planDecision(
@@ -27,13 +32,14 @@ export function planDecision(
   now: number,
   limit: number,
 ): PlanDecision {
-  if (cached) return { status: 'ready', ask: false, drop: false };
-  if (!workerUp) return { status: 'sync', ask: false, drop: false };
-  if (asked.key !== key) return { status: 'defer', ask: true, drop: false };
-  if (now - asked.at > limit) return { status: 'sync', ask: false, drop: true };
-  return { status: 'defer', ask: false, drop: false };
+  if (cached) return { status: 'ready', ask: false, drop: null, timedOut: false };
+  if (!workerUp) return { status: 'sync', ask: false, drop: null, timedOut: false };
+  if (asked.key !== key) return { status: 'defer', ask: true, drop: 'restart', timedOut: false };
+  if (now - asked.at <= limit) return { status: 'defer', ask: false, drop: null, timedOut: false };
+  return asked.timeouts + 1 >= MAX_CONSECUTIVE_TIMEOUTS
+    ? { status: 'sync', ask: false, drop: 'abandon', timedOut: true }
+    : { status: 'defer', ask: true, drop: 'restart', timedOut: true };
 }
 
-// Only the answer to the latest ask applies; a stale one is discarded.
 export const answerApplies = (answerKey: string, asked: PlanSearchState): boolean =>
   asked.key !== null && answerKey === asked.key;

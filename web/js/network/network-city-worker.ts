@@ -27,8 +27,7 @@ export function tracksWorker(
   } catch { return null; }
 }
 
-// A dedicated worker for the Circuit plan search: same module, own instance, so
-// terminating a stale search never disturbs the track routing or the tidying.
+// #2566: own instance, so terminating a stale search never disturbs track routing or tidying.
 export function planWorker(laid: (answer: PlanAnswer) => void, failed: () => void) {
   if (typeof Worker === 'undefined') return null;
   try {
@@ -73,7 +72,6 @@ if (scope.WorkerGlobalScope && scope instanceof scope.WorkerGlobalScope) {
       return;
     }
     if (data.plan) {
-      // The same pure search the main thread would run, off the main thread.
       const m = g5Model(data.entry as Entry, { nets: data.nets, replay: false });
       const made = searchCircuitPlan(m);
       scope.postMessage({ plan: circuitPlanKey(m), laid: made.laid, centers: made.centers });
