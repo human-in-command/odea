@@ -51,7 +51,7 @@ func TestStandingProperties(t *testing.T) {
 		"paid with retention": {ToolAccount{ZDR: ZDRMarkYes},
 			SubscriptionProperties{RemainderIsNotReadable, ReturnTimeNotKnown, PricePaid, RunsOnProvider, ChoiceAutomatic, RetentionGuaranteed}},
 		"free and manual": {ToolAccount{BillingTier: BillingTierFree, ManualOnly: true, ZDR: ZDRMarkYes},
-			SubscriptionProperties{RemainderIsNotReadable, ReturnTimeNotKnown, PriceFree, RunsOnProvider, ChoiceManual, RetentionNotGuaranteed}},
+			SubscriptionProperties{RemainderIsNotReadable, ReturnTimeNotKnown, PriceFree, RunsOnProvider, ChoiceManual, RetentionGuaranteed}},
 		"on the machine": {ToolAccount{BillingTier: BillingTierLocal},
 			SubscriptionProperties{RemainderIsNotReadable, ReturnTimeNotKnown, PriceFree, RunsOnMachine, ChoiceAutomatic, RetentionNotGuaranteed}},
 	}

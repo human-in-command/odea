@@ -36,7 +36,7 @@ func TestUnknownFillings(t *testing.T) {
 		{"a connector that declares it reads it", []ToolAccount{plan(1, "anthropic"),
 			{ID: 2, Provider: "openai", Type: "subscription", Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)}},
 			nil, map[string]bool{"openai": false}},
-		{"paid per use, nothing read", []ToolAccount{plan(1, "google"), {ID: 2, Provider: "anthropic", Type: "api"}}, nil,
+		{"paid per use, nothing read", []ToolAccount{plan(1, "google"), {ID: 2, Provider: "anthropic", Type: "api", AutoPick: true}}, nil,
 			map[string]bool{"anthropic": false, "google": false}},
 		{"full until its reset", []ToolAccount{plan(1, "anthropic"), plan(2, "openai")},
 			[]QuotaWindow{window(2, 100, time.Hour)}, map[string]bool{"openai": false}},

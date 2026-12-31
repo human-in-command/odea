@@ -273,7 +273,7 @@ func decodeOwnerToolAccounts(raw []byte) ([]domain.ToolAccount, error) {
 			CredentialState:       row.CredentialState,
 		}
 		ta.SwitchesSessionsSince = utcTimePtr(row.SwitchesSessionsSince)
-		ta.AutoPick = domain.EffectiveAutoPick(row.AutoPickState, domain.EffectiveAccountBillingTier(ta))
+		ta.AutoPick = domain.EffectiveAutoPick(row.AutoPickState)
 		out = append(out, row.mark(domain.WithSubscriptionAccess(ta)))
 	}
 	return out, nil
