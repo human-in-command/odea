@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'release/**']
     types: [opened, edited, synchronize, reopened]
   merge_group:
 
@@ -24,6 +24,7 @@ jobs:
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       connector: ${{ steps.filter.outputs.connector }}
+      connector_macos: ${{ steps.filter.outputs.connector_macos }}
       server: ${{ steps.filter.outputs.server }}
       server_code: ${{ steps.filter.outputs.server_code }}
       docker: ${{ steps.filter.outputs.docker }}
@@ -61,6 +62,7 @@ jobs:
           all_true() {
             echo "frontend=true" >> "$GITHUB_OUTPUT"
             echo "connector=true" >> "$GITHUB_OUTPUT"
+            echo "connector_macos=true" >> "$GITHUB_OUTPUT"
             echo "server=true" >> "$GITHUB_OUTPUT"
             echo "docker=true" >> "$GITHUB_OUTPUT"
             echo "go_hygiene=true" >> "$GITHUB_OUTPUT"
@@ -139,6 +141,7 @@ jobs:
           # tests/front/fixtures/, domain/launch_scope_test.go reads web/js/i18n/locales/en/machines-pure.ts;
           # go hygiene: internal/repo_layout_test.go (run by go test ./internal) reads docs/, AGENT_GUIDES/ and .github/*.md.
           CONNECTOR=$(match '^(connector/|shared/|server/|web/|go\.work(\.sum)?$|\.github/workflows/ci\.yml$)')
+          CONNECTOR_MACOS=$(match '^connector/')
           SERVER=$(match '^(server/|shared/|connector/internal/connector/testdata/|connector/grammar/|tests/front/fixtures/|web/js/i18n/locales/en/machines-pure\.ts$|go\.work(\.sum)?$|^[^/]+$|\.github/workflows/ci\.yml$)')
           DOCKER=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/|connector/|shared/|go\.work(\.sum)?$|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
           GO_HYGIENE=$(match '^(server/|connector/|shared/|go\.work(\.sum)?$|\.golangci\.yml$|server/internal/architecture_|tests/front/types/api\.generated\.d\.ts$|docs/|AGENT_GUIDES/|\.github/[^/]+\.md$|\.github/workflows/ci\.yml$)')
@@ -153,6 +156,7 @@ jobs:
           if [ "$MODE" = "reuse" ]; then
             FRONTEND=false
             CONNECTOR=false
+            CONNECTOR_MACOS=false
             SERVER=false
             GO_HYGIENE=false
             COMPOSE=false
@@ -160,6 +164,7 @@ jobs:
 
           echo "frontend=$FRONTEND" | tee -a "$GITHUB_OUTPUT"
           echo "connector=$CONNECTOR" | tee -a "$GITHUB_OUTPUT"
+          echo "connector_macos=$CONNECTOR_MACOS" | tee -a "$GITHUB_OUTPUT"
           echo "server=$SERVER" | tee -a "$GITHUB_OUTPUT"
           echo "docker=$DOCKER" | tee -a "$GITHUB_OUTPUT"
           echo "go_hygiene=$GO_HYGIENE" | tee -a "$GITHUB_OUTPUT"
@@ -304,6 +309,28 @@ jobs:
 
       - name: Run Go unit tests with race detector (Linux)
         run: go test -race -count=1 ./...
+
+  go-connector-macos:
+    name: Go Host Connector (macOS tests)
+    needs: [changes]
+    if: needs.changes.outputs.connector_macos == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: connector
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: connector/go.sum
+
+      - name: Run the tests of the ported packages
+        run: go test -count=1 ./internal/machine/ ./internal/reaper/ ./internal/tools/turnspine/
 
   go-race-cache:
     name: Go Race Build Cache

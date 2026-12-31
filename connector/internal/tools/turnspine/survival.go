@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	"odea/connector/internal/machine"
@@ -446,6 +447,8 @@ func DeleteOutputs(ev *Persisted) {
 	}
 }
 
+var turnUnits atomic.Uint64
+
 func TurnUnitName(tool, name string) string {
-	return fmt.Sprintf("odea-%s-%s-%d", tool, name, time.Now().UnixNano())
+	return fmt.Sprintf("odea-%s-%s-%d-%d", tool, name, time.Now().UnixNano(), turnUnits.Add(1))
 }
