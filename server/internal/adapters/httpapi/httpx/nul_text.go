@@ -10,11 +10,11 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The check of NUL characters at the entry: every JSON body is judged once, on the
-// decoded value, so that a field the route does not read refuses nothing.
+// The NUL check runs once on the decoded body, so a field the route does not read refuses
+// nothing.
 
-// connectorPrefix is left out of the check: the connector sends the state of every
-// session of a machine in one batch, and gives up an action report on a 4xx.
+// connectorPrefix is left out: the connector sends a machine's session state in one batch and
+// gives up an action report on a 4xx.
 const connectorPrefix = "/api/v3/connector/"
 
 // SealedText is a text stored encrypted, as bytes: it may hold any character, so the
@@ -26,7 +26,6 @@ var (
 	sealedTextType = reflect.TypeOf(SealedText(""))
 )
 
-// checkNUL refuses the first text of the decoded body that holds a NUL character.
 func checkNUL(r *http.Request, dst any) error {
 	if strings.HasPrefix(r.URL.Path, connectorPrefix) {
 		return nil
@@ -63,7 +62,7 @@ func findNULInList(v reflect.Value, field string) (string, bool) {
 		return field, rawHoldsNUL(v.Bytes())
 	}
 	if v.Type().Elem().Kind() == reflect.Uint8 {
-		return "", false // decoded binary content, not a text
+		return "", false
 	}
 	for i := 0; i < v.Len(); i++ {
 		if f, found := findNUL(v.Index(i), field); found {
@@ -95,8 +94,6 @@ func findNULInStruct(v reflect.Value, field string) (string, bool) {
 	return "", false
 }
 
-// fieldName extends the path with the JSON name of a struct field. An embedded or
-// unexported field adds nothing.
 func fieldName(path string, f reflect.StructField) string {
 	name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 	if name == "" {
@@ -120,14 +117,12 @@ func rawHoldsNUL(raw []byte) bool {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber() // a number too large for a float must not hide the text next to it
 	if err := dec.Decode(&v); err != nil {
-		return false // the route answers for a value it cannot read
+		return false
 	}
 	_, found := findNUL(reflect.ValueOf(v), "")
 	return found
 }
 
-// DecodeJSONKeys is DecodeJSON for a route that reads only some keys of an object:
-// only those are checked for NUL characters.
 func DecodeJSONKeys(w http.ResponseWriter, r *http.Request, dst *map[string]json.RawMessage, maxBytes int64, keys ...string) error {
 	if err := decodeJSON(w, r, dst, maxBytes); err != nil {
 		return err
@@ -143,8 +138,8 @@ func DecodeJSONKeys(w http.ResponseWriter, r *http.Request, dst *map[string]json
 	return nil
 }
 
-// DecodeOptionalJSON reads a body a route can do without: what cannot be decoded is
-// ignored, but a text holding a NUL character is still refused.
+// A body a route can do without: undecodable input is ignored, but a text holding a NUL is
+// still refused.
 func DecodeOptionalJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) error {
 	_ = decodeJSON(w, r, dst, maxBytes)
 	return checkNUL(r, dst)

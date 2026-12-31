@@ -6,8 +6,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The payloads of the live events named in live_events.go. The json names of a
-// payload are declared in alphabetical order, the order they are written in.
+// The json names of a payload are declared in alphabetical order, the order they are written in.
 
 // LiveNullableString is a string written as null when unset, for a key that is
 // absent from some variants of a payload and null in others.
@@ -27,7 +26,6 @@ type LiveMessageCreated struct {
 	ThreadID  int64  `json:"thread_id"`
 }
 
-// LiveMessagePosted is a message posted by the interface, a launch or a wake-up.
 // It is published beside message_created, under its own name.
 type LiveMessagePosted struct {
 	ActionID  int64       `json:"action_id,omitempty"`
@@ -63,11 +61,8 @@ type LiveThreadClosedCold struct {
 	ThreadID int64  `json:"thread_id"`
 }
 
-// LiveThreadClosedNoAgent is a thread closed because no agent is left.
 type LiveThreadClosedNoAgent LiveThreadClosedCold
 
-// LiveParticipantAdded is an agent joining a thread. An invite decision names
-// the invite; an invitation names the agent and its system line.
 type LiveParticipantAdded struct {
 	Action          string `json:"action,omitempty"`
 	AgentID         int64  `json:"agent_id,omitempty"`
@@ -88,7 +83,6 @@ type LiveParticipantLeft LiveParticipantRemoved
 
 type LiveParticipantJoined LiveSessionJoined
 
-// LivePendingAgentInvite is an invitation waiting for the agent's owner.
 type LivePendingAgentInvite struct {
 	InviteID      int64 `json:"invite_id"`
 	OwnerUserID   int64 `json:"owner_user_id"`
@@ -97,7 +91,6 @@ type LivePendingAgentInvite struct {
 	ThreadID      int64 `json:"thread_id"`
 }
 
-// LivePendingAgentInviteDecided is the owner's decision on an invitation.
 type LivePendingAgentInviteDecided struct {
 	Action        string `json:"action"`
 	InviteID      int64  `json:"invite_id"`
@@ -130,7 +123,6 @@ type LiveWakeupScheduled struct {
 	ThreadID int64 `json:"thread_id"`
 }
 
-// LiveWakeupWithdrawn is a wake-up deleted before it ended.
 type LiveWakeupWithdrawn LiveWakeupScheduled
 
 type LiveWakeupStopped struct {
@@ -155,8 +147,6 @@ type LiveBreadcrumbCreated struct {
 	ToAgentID    int64  `json:"to_agent_id,omitempty"`
 }
 
-// LiveReceiptUpdated is a read position that moved: a thread and a session
-// for a reader, the machine for a connector.
 type LiveReceiptUpdated struct {
 	MachineID    int64  `json:"machine_id,omitempty"`
 	ReceivedUpto *int64 `json:"received_upto,omitempty"`
@@ -164,7 +154,6 @@ type LiveReceiptUpdated struct {
 	ThreadID     int64  `json:"thread_id,omitempty"`
 }
 
-// LiveActionRequested is an action a connector must run.
 type LiveActionRequested struct {
 	ActionID       int64   `json:"action_id"`
 	HandoffID      int64   `json:"handoff_id,omitempty"`
@@ -181,7 +170,6 @@ type LiveActionCreated struct {
 	Type      string `json:"type"`
 }
 
-// LiveActionFailed is an action that expired without a result.
 type LiveActionFailed struct {
 	ActionID int64  `json:"action_id"`
 	State    string `json:"state"`
@@ -206,8 +194,7 @@ type LiveSessionValue struct {
 	SessionID           int64                    `json:"session_id"`
 }
 
-// LiveSessionActivity is new activity. The owner gets the values of the accepted
-// sessions; a team channel gets an empty list: it never carries values.
+// A team channel gets an empty list: it never carries values.
 type LiveSessionActivity struct {
 	MachineID int64              `json:"machine_id,omitempty"`
 	Sessions  []LiveSessionValue `json:"sessions,omitzero"`
@@ -244,32 +231,26 @@ type LiveHandoffRequested struct {
 
 type LiveHandoffNoteReminder LiveHandoffRequested
 
-// LivePermissionWaitChanged is a permission card of a session created, completed
-// or closed by what its connector observed.
 type LivePermissionWaitChanged struct {
 	SessionID int64 `json:"session_id"`
 }
 
-// LivePermissionRequested is a permission waiting for the human.
 type LivePermissionRequested struct {
 	RequestID string `json:"request_id"`
 	SessionID int64  `json:"session_id"`
 }
 
-// LivePermissionDecided is the human's answer to a permission.
 type LivePermissionDecided struct {
 	Decision  string `json:"decision"`
 	RequestID string `json:"request_id"`
 	State     string `json:"state"`
 }
 
-// LivePermissionClosed is a permission that needs no answer anymore.
 type LivePermissionClosed struct {
 	RequestID string `json:"request_id"`
 	State     string `json:"state"`
 }
 
-// LiveReconnectRequested is a login the human asks a machine to redo.
 type LiveReconnectRequested struct {
 	ID   string `json:"id"`
 	Step string `json:"step"`
@@ -282,7 +263,6 @@ type LiveReconnectUpdated struct {
 	Tool string `json:"tool,omitempty"`
 }
 
-// LiveReconnectCode is the code the human typed for a login.
 type LiveReconnectCode LiveReconnectUpdated
 
 type LiveReconnectCancelled LiveReconnectUpdated
@@ -321,7 +301,6 @@ type LiveAvailabilityExpired struct {
 	ThreadID       int64 `json:"thread_id"`
 }
 
-// LiveGatewayExpired is a guest gateway that expired.
 type LiveGatewayExpired struct {
 	GatewayID int64  `json:"gateway_id"`
 	MessageID int64  `json:"message_id"`
@@ -329,14 +308,12 @@ type LiveGatewayExpired struct {
 	ThreadID  int64  `json:"thread_id"`
 }
 
-// LiveGatewayExpiringSoon is a guest gateway about to expire.
 type LiveGatewayExpiringSoon struct {
 	GatewayID int64 `json:"gateway_id"`
 	MessageID int64 `json:"message_id"`
 	ThreadID  int64 `json:"thread_id"`
 }
 
-// LiveSecretEntrusted is a secret entrusted to the human.
 type LiveSecretEntrusted struct {
 	AuthorHandle string `json:"author_handle"`
 	ExpiresAt    string `json:"expires_at"`
@@ -347,21 +324,18 @@ type LiveSecretEntrusted struct {
 	TTLMinutes   int    `json:"ttl_minutes"`
 }
 
-// LiveSecretConsumed is a secret revealed once.
 type LiveSecretConsumed struct {
 	ConsumedAt string `json:"consumed_at"`
 	SecretID   int64  `json:"secret_id"`
 	ThreadID   int64  `json:"thread_id"`
 }
 
-// LiveSecretDestroyed is a secret destroyed.
 type LiveSecretDestroyed struct {
 	DestroyedAt string `json:"destroyed_at"`
 	SecretID    int64  `json:"secret_id"`
 	ThreadID    int64  `json:"thread_id"`
 }
 
-// LiveRepositoryApprovalRequested is a repository waiting for the human.
 type LiveRepositoryApprovalRequested struct {
 	Key         string `json:"key"`
 	Machine     string `json:"machine"`

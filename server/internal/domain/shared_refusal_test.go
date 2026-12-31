@@ -46,7 +46,6 @@ func TestSharedRefusalMarks(t *testing.T) {
 	first := SharedRefusal{At: now, Until: now.Add(time.Hour), Credit: true}
 	caps := MarkSharedRefusal([]byte(`{"plan":"free"}`), first)
 
-	// Two refusals still running are both kept; one that is over is dropped.
 	second := SharedRefusal{At: now.Add(time.Minute), Until: now.Add(5 * time.Hour), Credit: true}
 	caps = MarkSharedRefusal(caps, second)
 	if got := ReadSharedRefusals(caps); len(got) != 2 {
@@ -68,7 +67,6 @@ func TestSharedRefusalMarks(t *testing.T) {
 		t.Error("a later refusal of the account's own is taken for the shared one")
 	}
 
-	// A reading lifts what came before it, and nothing else.
 	if got := ReadSharedRefusals(LiftSharedRefusals(caps, now.Add(time.Second))); len(got) != 1 || got[0] != second {
 		t.Errorf("marks = %+v, want the second", got)
 	}

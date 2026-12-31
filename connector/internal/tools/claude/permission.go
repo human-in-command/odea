@@ -1,12 +1,6 @@
-// What a Claude Code session asks for when it waits for a permission
-// (`waitingFor: "permission prompt"` in the registry). The registry does not say
-// it; the transcript does: the last `tool_use` entry of the main thread without a
-// matching `tool_result` is the call the dialog holds (checked on a request set
-// by an "ask" PreToolUse hook).
-//
-// Known limit: a permission requested by a subagent is in the subagent's
-// transcript; the main thread only shows the "Agent" call in progress there,
-// which is not given as the command (tool alone, no description).
+// Claude Code's registry does not say what a waiting session asks for; its transcript does: the last `tool_use` of the main thread without a `tool_result`.
+// Known limit: a permission asked by a subagent is in the subagent's transcript; the main thread shows only the "Agent" call, with no command.
+// Checked on a request set by an "ask" PreToolUse hook.
 package claude
 
 import (
@@ -17,20 +11,15 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// containers: the tools that stay without a result as long as their work lasts
-// (a subagent): never taken for the requested command.
+// Containers (a subagent) stay without a result while their work lasts: never taken for the requested command.
 var containers = map[string]bool{"Agent": true, "Task": true}
 
-// readableFields: per tool, the input field that says what it would do.
 var readableFields = map[string]string{
 	"Bash": "command", "PowerShell": "command",
 	"Edit": "file_path", "MultiEdit": "file_path", "Write": "file_path", "Read": "file_path",
 	"NotebookEdit": "notebook_path", "WebFetch": "url", "WebSearch": "query",
 }
 
-// CallDescription: what a tool call would do, in one readable line — the
-// command of a Bash, the file of an Edit, the URL of a WebFetch, otherwise the
-// input as compact JSON.
 func CallDescription(tool string, entry json.RawMessage) string {
 	var fields map[string]json.RawMessage
 	if !unmarshalObject(entry, &fields) || len(fields) == 0 {
@@ -60,9 +49,6 @@ type transcriptContentItem struct {
 	ToolUseID flexString      `json:"tool_use_id"`
 }
 
-// TranscriptPermission: (tool, description) of the last tool call of the main
-// thread left without a result in this end of transcript; ok false otherwise. A
-// container (Agent) alone gives its name, without a description.
 func TranscriptPermission(text string) (tool, description string, ok bool) {
 	type call struct {
 		id, name string
@@ -123,8 +109,6 @@ func TranscriptPermission(text string) (tool, description string, ok bool) {
 	return "", "", false
 }
 
-// requestedPermission: the permission the session is waiting for, read from the
-// end of its transcript — re-read only when the transcript has changed.
 func (c *Claude) requestedPermission(s *contract.LocalSession) (string, string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

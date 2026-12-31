@@ -45,11 +45,9 @@ func TestRepositoryToApprove(t *testing.T) {
 		},
 	}
 
-	// Unapproved repo -> returned.
 	if got := RepositoryToApprove("claude-code", insts, "app-a", "", nil); got == nil || got.Key != "/home/dev/work/app-a" {
 		t.Fatalf("expected app-a to require approval, got %+v", got)
 	}
-	// Confirmed repo -> approved.
 	choices := []InventoryChoice{
 		{MachineID: 10, Kind: "repository", Key: "/home/dev/work/app-a", State: "confirmed"},
 		{MachineID: 10, Kind: "root", Key: "/home/dev/trusted", State: "confirmed"},
@@ -58,11 +56,9 @@ func TestRepositoryToApprove(t *testing.T) {
 	if got := RepositoryToApprove("claude-code", insts, "app-a", "", choices); got != nil {
 		t.Fatalf("confirmed app-a should be approved, got %+v", got)
 	}
-	// Repo under confirmed trusted_root -> approved.
 	if got := RepositoryToApprove("claude-code", insts, "app-b", "", choices); got != nil {
 		t.Fatalf("app-b under trusted root should be approved, got %+v", got)
 	}
-	// Explicitly excluded repo under trusted_root -> NOT approved.
 	choicesWithExcl := append(choices, InventoryChoice{
 		MachineID: 10, Kind: "repository", Key: "/home/dev/trusted/app-b", State: "excluded",
 	})
@@ -85,14 +81,12 @@ func TestRepositoryToApproveHoldsForEveryTool(t *testing.T) {
 	for _, tool := range []string{"claude-code", "cursor-agent", "gemini", "opencode", "vibe", "grok", "zcode", "codex", "any-new-tool"} {
 		insts := []Installation{{ID: 1, Tool: tool, Capabilities: caps}}
 		for _, tc := range []struct{ repo, folder, want string }{
-			// An approved project loses nothing: by name, folder, subfolder or worktree.
 			{"app-a", "", ""},
 			{"", "/home/dev/work/app-a", ""},
 			{"app-a", "/home/dev/work/app-a/.claude/worktrees/x", ""},
 			{"app-a", "/home/dev/elsewhere/app-a-wt", ""},
 			{"", "/home/dev/unknown", ""},
 			{"unknown", "", ""},
-			// The others are refused, whichever way they are designated.
 			{"app-b", "", "/home/dev/work/app-b"},
 			{"", "/home/dev/work/app-b/src", "/home/dev/work/app-b"},
 			{"app-a", "/home/dev/work/app-b", "/home/dev/work/app-b"},
@@ -127,7 +121,6 @@ func TestLexicalPath(t *testing.T) {
 
 func TestCanTerminateSessionAndIsProcessDead(t *testing.T) {
 	launchers := []int64{50}
-	// Operator and machine allowed.
 	if !CanTerminateSession(Actor{Kind: ActorOperator, UserID: 1}, 100, 5, nil, launchers) {
 		t.Fatal("operator must be allowed to terminate")
 	}
@@ -137,31 +130,24 @@ func TestCanTerminateSessionAndIsProcessDead(t *testing.T) {
 	if CanTerminateSession(Actor{Kind: ActorMachine, UserID: 1, MachineID: 6}, 100, 5, nil, launchers) {
 		t.Fatal("another machine must NOT be allowed to terminate")
 	}
-	// Self allowed.
 	if !CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 100}, 100, 5, nil, nil) {
 		t.Fatal("session must be allowed to terminate itself")
 	}
-	// Launcher allowed.
 	if !CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 50}, 100, 5, []int64{50}, launchers) {
 		t.Fatal("launcher session must be allowed to terminate spawned session")
 	}
-	// Successor of launcher (via lineage) allowed.
 	if !CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 51}, 100, 5, []int64{51, 50}, launchers) {
 		t.Fatal("handoff successor of launcher must be allowed to terminate spawned session")
 	}
-	// Launcher allowed on successor of spawned session (target lineage inherited launcher 50).
 	if !CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 50}, 101, 5, []int64{50}, []int64{100, 50}) {
 		t.Fatal("launcher session must be allowed to terminate handoff successor of spawned session")
 	}
-	// Successor of launcher allowed on successor of spawned session.
 	if !CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 51}, 101, 5, []int64{51, 50}, []int64{100, 50}) {
 		t.Fatal("handoff successor of launcher must be allowed to terminate handoff successor of spawned session")
 	}
-	// Unrelated agent session denied even across target handoff lineage.
 	if CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 999}, 101, 5, []int64{999}, []int64{100, 50}) {
 		t.Fatal("unrelated agent session must NOT be allowed to terminate target session")
 	}
-	// Target successor cannot terminate its launcher.
 	if CanTerminateSession(Actor{Kind: ActorSession, UserID: 1, SessionID: 101}, 50, 5, []int64{100, 101}, nil) {
 		t.Fatal("spawned successor must NOT be allowed to terminate its launcher")
 	}
@@ -196,22 +182,18 @@ func TestCanTerminateSessionAndIsProcessDead(t *testing.T) {
 	stale := now.Add(-30 * time.Minute)
 	recent := now.Add(-1 * time.Minute)
 
-	// Stale -> dead.
 	if !IsSessionProcessDead(SessionTerminationState{LastSeenAt: stale}, nil, "", now, DeadSessionInactiveAfter) {
 		t.Fatal("stale session should be considered dead")
 	}
-	// Stale WITH delivery blocked -> NOT dead (unreachable).
 	if IsSessionProcessDead(SessionTerminationState{
 		LastSeenAt:      stale,
 		DeliveryBlocked: "permission pending",
 	}, nil, "", now, DeadSessionInactiveAfter) {
 		t.Fatal("delivery-blocked session must NOT be considered dead")
 	}
-	// Recent activity -> NOT dead.
 	if IsSessionProcessDead(SessionTerminationState{LastSeenAt: recent}, nil, "", now, DeadSessionInactiveAfter) {
 		t.Fatal("recently active session must NOT be considered dead")
 	}
-	// Zero LastSeenAt (unset) -> NOT dead.
 	if IsSessionProcessDead(SessionTerminationState{}, nil, "", now, DeadSessionInactiveAfter) {
 		t.Fatal("unset LastSeenAt must NOT be considered dead")
 	}

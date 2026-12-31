@@ -260,7 +260,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed two independent users (userA and userB), machines, agents, sessions, and threads.
 	var userAID, userBID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -392,8 +391,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		t.Fatalf("seed threadB: %v", err)
 	}
 
-	// Add participants: humanA, workerA, and workerB (different account!) participate in threadA;
-	// humanB and workerB participate in threadB.
 	for _, p := range []struct {
 		tid int64
 		aid int64
@@ -413,7 +410,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		}
 	}
 
-	// 1. SetBlockStatus AuthZ & Guards
 	t.Run("SetBlockStatus_AuthZ_And_Guards", func(t *testing.T) {
 		resp, deckA := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadAID), map[string]any{
 			"title": "Alpha Deck",
@@ -442,7 +438,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		}
 		secBlkID := int64(blkSec["id"].(float64))
 
-		// Create a deck + block in threadB for cross-thread block IDOR check.
 		resp, deckB := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadBID), map[string]any{
 			"title": "Beta Deck",
 		}, sessBHeaders)
@@ -459,7 +454,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		}
 		blkBID := int64(blkB["id"].(float64))
 
-		// Agent cannot set status -> 403 human_only.
 		resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/status", threadAID, textBlkID), map[string]any{
 			"status":  "kept",
 			"version": 1,
@@ -468,7 +462,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("agent SetBlockStatus: got %d (%v), want 403", resp.StatusCode, body)
 		}
 
-		// Outsider operator (userB) cannot set status on userA's thread -> 404 (out-of-scope alignment).
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadAID, textBlkID), map[string]any{
 			"status":  "kept",
 			"version": 1,
@@ -477,7 +470,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("outsider operator SetBlockStatus: got %d (%v), want 404", resp.StatusCode, body)
 		}
 
-		// Cross-thread block IDOR: userA targets threadB's block via threadA URL -> 404.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadAID, blkBID), map[string]any{
 			"status":  "kept",
 			"version": 1,
@@ -486,7 +478,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("cross-thread block SetBlockStatus: got %d (%v), want 404", resp.StatusCode, body)
 		}
 
-		// Section block cannot receive a status -> 422.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadAID, secBlkID), map[string]any{
 			"status":  "kept",
 			"version": 1,
@@ -495,7 +486,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("section SetBlockStatus: got %d (%v), want 422", resp.StatusCode, body)
 		}
 
-		// A verdict that is not among the panel's choices -> 422.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadAID, textBlkID), map[string]any{
 			"status":  "invented_verdict",
 			"version": 1,
@@ -504,7 +494,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("unknown verdict SetBlockStatus: got %d (%v), want 422", resp.StatusCode, body)
 		}
 
-		// Legitimate verdict by owning operator succeeds.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/blocks/%d/status", threadAID, textBlkID), map[string]any{
 			"status":  "kept",
 			"version": 1,
@@ -513,7 +502,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("valid SetBlockStatus: got %d (%v), want 200", resp.StatusCode, body)
 		}
 
-		// Archived deck rejects status changes -> 409.
 		resp, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/archive", threadAID, deckAID), nil, opAHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("archive deckA: status=%d", resp.StatusCode)
@@ -525,13 +513,11 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		if resp.StatusCode != http.StatusConflict {
 			t.Fatalf("archived deck SetBlockStatus: got %d (%v), want 409", resp.StatusCode, body)
 		}
-		// Restore deckA for subsequent tests.
 		resp, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/decks/%d/restore", threadAID, deckAID), nil, opAHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("restore deckA: status=%d", resp.StatusCode)
 		}
 
-		// Closed thread rejects status changes -> 409.
 		if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'closed' WHERE id = $1`, threadAID); err != nil {
 			t.Fatalf("close threadA: %v", err)
 		}
@@ -547,7 +533,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. handleMoveBlock AuthZ (CanEditDeck) & with_blocks:true Section Move
 	t.Run("MoveBlock_AuthZ_And_WithBlocks", func(t *testing.T) {
 		resp, dk := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", threadAID), map[string]any{
 			"title": "Section Move Deck",
@@ -569,7 +554,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			return int64(b["id"].(float64))
 		}
 
-		// Layout: [orphan1, sec1, b1a, archivedSec, b1b, sec2, b2a]
 		orphan1 := addBlk("text", "Orphan intro block")
 		sec1 := addBlk("section", "## Section One")
 		b1a := addBlk("text", "Block 1A")
@@ -578,13 +562,11 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		sec2 := addBlk("section", "## Section Two")
 		b2a := addBlk("text", "Block 2A")
 
-		// Archive archivedSec so it no longer splits sec1.
 		resp, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/archive", threadAID, archivedSec), map[string]any{"version": 1}, sessAHeaders)
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("archive section: status=%d", resp.StatusCode)
 		}
 
-		// Different-account participating agent (workerB) must be refused by CanEditDeck -> 403.
 		resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/move", threadAID, b1a), map[string]any{
 			"version": 1,
 			"after":   0,
@@ -593,7 +575,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("different-account agent move block: got %d (%v), want 403", resp.StatusCode, body)
 		}
 
-		// with_blocks:true on a non-section block -> 422.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/move", threadAID, b1a), map[string]any{
 			"version":     1,
 			"after":       0,
@@ -603,7 +584,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("with_blocks on non-section: got %d (%v), want 422", resp.StatusCode, body)
 		}
 
-		// with_blocks:true targeting a non-section block -> 422.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/move", threadAID, sec2), map[string]any{
 			"version":     1,
 			"after":       b1a,
@@ -613,7 +593,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("with_blocks after non-section: got %d (%v), want 422", resp.StatusCode, body)
 		}
 
-		// with_blocks:true targeting a block inside itself -> 422.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/move", threadAID, sec1), map[string]any{
 			"version":     1,
 			"after":       b1b,
@@ -637,7 +616,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			return ids
 		}
 
-		// Move sec2 with its blocks to top (after: 0): orphan1 MUST stay in front!
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/move", threadAID, sec2), map[string]any{
 			"version":     1,
 			"after":       0,
@@ -651,8 +629,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("order after sec2->0 = %v, want %v", got, wantAfterTop)
 		}
 
-		// Move sec2 with its blocks after sec1: sec2+b2a MUST go AFTER sec1 and ALL its blocks (b1a, archivedSec, b1b),
-		// NOT splitting sec1 from its blocks!
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/blocks/%d/move", threadAID, sec2), map[string]any{
 			"version":     2,
 			"after":       sec1,
@@ -667,9 +643,7 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		}
 	})
 
-	// 3. Attachment MIME Spoofing & Download Neutralization
 	t.Run("Attachment_MIME_Security", func(t *testing.T) {
-		// Upload SVG with spoofed Content-Type: image/png -> must be stored as text/plain.
 		svgPayload := []byte(`<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(1)</script></svg>`)
 		resp, raw := doRaw(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/attachments?name=xss.svg", threadAID), svgPayload, "image/png", opAHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -683,7 +657,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("spoofed svg stored content_type = %v, want text/plain", svgAtt["content_type"])
 		}
 
-		// Download SVG -> must be served text/plain; charset=utf-8 with nosniff and sandbox CSP.
 		dlResp, _ := doRaw(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/attachments/%d", threadAID, svgID), nil, "", opAHeaders)
 		if dlResp.StatusCode != http.StatusOK {
 			t.Fatalf("download svg: status=%d", dlResp.StatusCode)
@@ -698,7 +671,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("download svg CSP = %q, want sandbox", got)
 		}
 
-		// Upload HTML with spoofed Content-Type: image/jpeg -> stored as text/plain.
 		htmlPayload := []byte(`<!doctype html><html><body><script>alert(1)</script></body></html>`)
 		resp, raw = doRaw(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/attachments?name=evil.html", threadAID), htmlPayload, "image/jpeg", opAHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -712,8 +684,7 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("spoofed html stored content_type = %v, want text/plain", htmlAtt["content_type"])
 		}
 
-		// Simulate a legacy row whose content_type was application/octet-stream with a .svg filename:
-		// download must NEVER promote .svg to image/svg+xml.
+		// A legacy row with a .svg name is never promoted to image/svg+xml on download.
 		if _, err := pool.Exec(ctx, `UPDATE attachments SET content_type = 'application/octet-stream' WHERE id = $1`, svgID); err != nil {
 			t.Fatalf("force legacy octet-stream on svg: %v", err)
 		}
@@ -728,7 +699,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("legacy octet-stream svg Content-Disposition = %q, want attachment", got)
 		}
 
-		// Upload binary ELF with spoofed Content-Type: image/png -> stored as application/octet-stream.
 		elfPayload := []byte{0x7f, 'E', 'L', 'F', 0x02, 0x01, 0x01, 0x00, 0x00, 0x00}
 		resp, raw = doRaw(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/attachments?name=payload.bin", threadAID), elfPayload, "image/png", opAHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -743,9 +713,7 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		_ = htmlID
 	})
 
-	// 4. Secret Erasure Leaks (Document backing deck/blocks/versions + Attachment thumbnail cache & headers)
 	t.Run("Secret_Erasure_Document_And_Attachment_Thumbnails", func(t *testing.T) {
-		// 4a. Document erasure must purge backing decks, blocks, and block_versions completely.
 		resp, doc := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/documents", threadAID), map[string]any{
 			"title":   "Secret Credentials Draft",
 			"content": "TOP-SECRET-KEY-V1-DO-NOT-LEAK",
@@ -791,7 +759,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("GET erased backing deck: got %d, want 404", resp.StatusCode)
 		}
 
-		// 4b. Attachment thumbnail cache-control & erasure purge.
 		pngBytes := makeWave1TestPNG(t)
 		resp, raw := doRaw(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/attachments?name=secret-screen.png", threadAID), pngBytes, "application/octet-stream", opAHeaders)
 		if resp.StatusCode != http.StatusCreated {
@@ -801,7 +768,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 		_ = json.Unmarshal(raw, &upPNG)
 		attID := int64(upPNG["attachment"].(map[string]any)["id"].(float64))
 
-		// Fetch thumbnail while live: must succeed with private, no-cache (never immutable / 24h).
 		thumbResp, thumbBody := doRaw(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/attachments/%d/thumbnail?size=s", threadAID, attID), nil, "", opAHeaders)
 		if thumbResp.StatusCode != http.StatusOK || len(thumbBody) == 0 {
 			t.Fatalf("live thumbnail: status=%d len=%d", thumbResp.StatusCode, len(thumbBody))
@@ -815,7 +781,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("expected non-empty ETag on thumbnail")
 		}
 
-		// Conditional 304 must also carry private, no-cache.
 		condHeaders := map[string]string{
 			"Cookie":           opAHeaders["Cookie"],
 			"X-Odea-Interface": "1",
@@ -829,7 +794,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("304 thumbnail Cache-Control = %q, want \"private, no-cache\"", gotCC)
 		}
 
-		// Erase the attachment permanently.
 		resp, eraseAtt := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/attachments/%d/erase", threadAID, attID), map[string]any{
 			"reason": "secret screenshot",
 		}, opAHeaders)
@@ -837,7 +801,6 @@ func TestWave1Lot1CContentSecurityIntegration(t *testing.T) {
 			t.Fatalf("erase attachment: status=%d body=%v", resp.StatusCode, eraseAtt)
 		}
 
-		// After erasure, thumbnail MUST return 410 Gone (both normal and conditional If-None-Match).
 		afterResp, _ := doRaw(http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d/attachments/%d/thumbnail?size=s", threadAID, attID), nil, "", opAHeaders)
 		if afterResp.StatusCode != http.StatusGone {
 			t.Fatalf("erased attachment thumbnail: got %d, want 410", afterResp.StatusCode)

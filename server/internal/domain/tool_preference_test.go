@@ -6,9 +6,6 @@ func offerOf(tool, account, id string, rank int) AvailableModel {
 	return AvailableModel{ID: id, Rank: rank, Account: account, Tool: tool}
 }
 
-// Inside a (subscription, quota) slot, the tool comes before the model: preferred,
-// native, default order, then grid order; a preferred tool absent at this level lets
-// the next tool take over (#2740).
 func TestChoosePicksTheToolOfTheSubscription(t *testing.T) {
 	local := []AvailableModel{
 		offerOf("dsh", "local", "box/model-a", StandardRank),

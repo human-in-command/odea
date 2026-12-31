@@ -24,9 +24,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestUIOverviewNeverEvictsOpenThreadsPG17 verifies that recently closed or archived threads
-// never evict older open threads from GET /api/v3/ui/overview, that active wakeups are preserved
-// on open threads, and that recent/messages_total counters respect the 10-minute recent cutoff.
 func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -144,7 +141,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 	agentID := one(`INSERT INTO agents (machine_id, agent_type, name, repo) VALUES ($1, 'claude-code', 'worker-claude', 'core-repo') RETURNING id`, machineID)
 	sessID := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode) VALUES ($1, 'wk001', 'test', 'push') RETURNING id`, agentID)
 
-	// Seed 60 recently closed threads (more recent than the open threads, exceeding the old LIMIT 50).
 	for i := 1; i <= 60; i++ {
 		tid := one(`
 			INSERT INTO threads (subject, state, last_activity_at, created_by, created_session, scope, owner_user_id)
@@ -155,7 +151,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'creator')`, tid, agentID, sessID)
 	}
 
-	// Seed 2 recently archived threads that must not be returned or crowd open threads.
 	archivedIDs := make(map[int64]bool, 2)
 	for i := 1; i <= 2; i++ {
 		tid := one(`
@@ -167,7 +162,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		archivedIDs[tid] = true
 	}
 
-	// Seed 5 older open threads with active wakeups.
 	openIDs := make([]int64, 0, 5)
 	for i := 1; i <= 5; i++ {
 		tid := one(`
@@ -184,7 +178,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		openIDs = append(openIDs, tid)
 	}
 
-	// Open thread 0: 1 message outside the 3h window (5h ago) + 1 message inside 3h window but outside 10m recent cutoff (45m ago).
 	exec(`
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
 		SELECT $1, owner_user_id, 'message', $2, $3, 'old message', now() - interval '5 hours' FROM threads WHERE id = $1
@@ -194,7 +187,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		SELECT $1, owner_user_id, 'message', $2, $3, 'window message', now() - interval '45 minutes' FROM threads WHERE id = $1
 	`, openIDs[0], agentID, sessID)
 
-	// Open thread 1: 1 message within the 10-minute recent window (2m ago).
 	exec(`
 		INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at)
 		SELECT $1, owner_user_id, 'message', $2, $3, 'fresh message', now() - interval '2 minutes' FROM threads WHERE id = $1
@@ -260,7 +252,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		}
 	}
 
-	// Verify recent vs window messages vs total messages parity on open thread 0.
 	th0 := byID[openIDs[0]]
 	if got := int(th0["messages"].(float64)); got != 1 {
 		t.Errorf("open thread 0 messages = %d, want 1", got)
@@ -279,7 +270,6 @@ func TestUIOverviewNeverEvictsOpenThreadsPG17(t *testing.T) {
 		t.Errorf("open thread 0 session recent = %d, want 0", got)
 	}
 
-	// Verify fresh message within 10m cutoff on open thread 1.
 	th1 := byID[openIDs[1]]
 	if got := int(th1["messages"].(float64)); got != 1 {
 		t.Errorf("open thread 1 messages = %d, want 1", got)

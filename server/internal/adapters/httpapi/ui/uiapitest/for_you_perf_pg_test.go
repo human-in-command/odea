@@ -26,9 +26,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestForYouEndpointQueryCeilingPG17 exercises GET /api/v3/ui/for-you on a
-// populated multi-owner, multi-team, multi-repo PostgreSQL 17 database and
-// enforces a hard dbtrace.WithCounter round-trip ceiling.
 func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	ctx := context.Background()
@@ -201,11 +198,8 @@ func TestForYouEndpointQueryCeilingPG17(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"has_working_agent":true`) {
 		t.Fatal("no thread is worked on: the working state reads are not measured")
 	}
-	// With reqcache, publicNameCache, batched ForYouAlerts, batched availabilities,
-	// consolidated LoadDeckNewsBulk, grouped deck, unapproved-repo and working-state reads and one
-	// read for session end and held secret cards, this request stays at 22 round trips (down from 50
-	// on PostgreSQL 17 across #3146 lots 1-3, 65+ before PR1).
-	// Measured on PostgreSQL 17: 22 for this dataset. No margin: every new query must be justified.
+	// Round-trip budget for this request: 22 on PostgreSQL 17 for this dataset, with no margin:
+	// every new query must be justified (#3146).
 	const ceiling = 22
 	t.Logf("GET /api/v3/ui/for-you db_round_trips=%d (ceiling=%d)", count, ceiling)
 	if count > ceiling {

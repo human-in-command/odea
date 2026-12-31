@@ -73,7 +73,6 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 		t.Fatalf("odea event keys unexpected: %v", odeaObj.Keys())
 	}
 
-	// Flat PostInvocation: user hook kept first, ours updated in place with timeout=10 and extra async key kept.
 	postNode, _ := odeaObj.Get("PostInvocation")
 	postArr, _ := postNode.AsArray()
 	if len(postArr) != 2 {
@@ -91,7 +90,6 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 		t.Fatalf("flat timeout not updated: %s", postOurs.Dumps(-1))
 	}
 
-	// Grouped PreToolUse: foreign Edit group kept, ours appended with matcher+hooks and entry keys type,command,timeout.
 	preNode, _ := odeaObj.Get("PreToolUse")
 	preArr, _ := preNode.AsArray()
 	if len(preArr) != 2 {
@@ -108,7 +106,6 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 		t.Fatalf("grouped entry key order unexpected: %v", preEntry.Keys())
 	}
 
-	// When Timeout is 0, stale timeout is omitted on flat and grouped entries.
 	f := GeminiFile(a.configFolder)
 	zeroTimeout := []hooks.Hook{
 		{Event: "PreToolUse", Matcher: "run_command", Command: bin + " shim gemini pre-tool"},
@@ -126,7 +123,6 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 		t.Fatalf("flat timeout should be omitted when 0: %v", zPostArr[1].AsObject().Keys())
 	}
 
-	// Idempotent re-install writes nothing and creates no backup.
 	backups := t.TempDir()
 	line2, err := f.InstallHooks(zeroTimeout, backups)
 	if err != nil || !strings.Contains(line2, "already in place") {
@@ -136,7 +132,6 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 		t.Fatalf("unexpected backup on no-op: %v", entries)
 	}
 
-	// Cleanup via Remove removes empty odea batch while preserving foreign root key order.
 	if _, err := a.Install(bin); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +147,6 @@ func TestGeminiHooksMergeMixedGroupAndFlatAndCleanup(t *testing.T) {
 		t.Fatalf("root key order after partial removal: %v", afterRoot.Keys())
 	}
 
-	// When odea contains only our hooks, Remove removes the "odea" key and preserves first before last.
 	onlyOurs := `{
   "first": {"Stop": [{"type": "command", "command": "first-stop"}]},
   "odea": {},
@@ -214,7 +208,6 @@ func TestGeminiLegacyAgoraBatchCleanupPreservesForeignHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Case A: legacy "agora" batch has both our hook and a user hook, plus a foreign root batch.
 	withUserHook := `{
   "other": {"Stop": [{"type": "command", "command": "keep-other"}]},
   "agora": {
@@ -254,7 +247,6 @@ func TestGeminiLegacyAgoraBatchCleanupPreservesForeignHooks(t *testing.T) {
 		t.Fatalf("user hook lost from agora batch: %s", raw)
 	}
 
-	// Case B: legacy "agora" batch has only our hooks; Install deletes "agora" key and preserves "other".
 	onlyLegacyOurs := `{
   "other": {"Stop": [{"type": "command", "command": "keep-other"}]},
   "agora": {

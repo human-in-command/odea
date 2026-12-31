@@ -20,8 +20,6 @@ func TestNormalHandoffIncludesOriginalContext(t *testing.T) {
 func TestNormalHandoffWithNoteOmitsOriginalBrief(t *testing.T) {
 	threads := []HandoffThreadInventory{{ID: 12, Subject: "Task"}}
 
-	// Normal handoff with a note: the note supersedes the lineage brief, which leaves
-	// entirely (heading and text).
 	withNote := BuildSuccessorInstruction(HandoffInstructionInput{
 		Requester: "operator", OldSession: "agent", OriginalRole: "Lead", OriginalBrief: "Preserve the architecture.",
 		HandoffNote: "## My role and posture\nDev.\n## In progress — active workstreams\nTests.",
@@ -34,7 +32,6 @@ func TestNormalHandoffWithNoteOmitsOriginalBrief(t *testing.T) {
 		t.Fatalf("normal handoff with a note must carry the note:\n%s", withNote)
 	}
 
-	// Normal handoff without a note: the lineage brief stays as the only context.
 	withoutNote := BuildSuccessorInstruction(HandoffInstructionInput{
 		Requester: "operator", OldSession: "agent", OriginalRole: "Lead", OriginalBrief: "Preserve the architecture.",
 		Threads: threads,
@@ -43,7 +40,6 @@ func TestNormalHandoffWithNoteOmitsOriginalBrief(t *testing.T) {
 		t.Fatalf("normal handoff without a note must keep the lineage brief:\n%s", withoutNote)
 	}
 
-	// Emergency relaunch: the lineage brief stays prominent, note or not.
 	emergency := BuildSuccessorInstruction(HandoffInstructionInput{
 		Requester: "Odea", OldSession: "agent", OriginalRole: "Lead", OriginalBrief: "Deliver the failover fix.",
 		HandoffNote: "## My role and posture\nDev.", EmergencyCause: UnavailableCauseSuspended,

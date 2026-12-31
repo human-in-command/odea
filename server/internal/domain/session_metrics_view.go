@@ -9,15 +9,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The one rule of the metrics object the screens show: thread detail, For you,
-// the Sessions view and the pushed live values all build it here.
+// The one place that builds the metrics object the screens and the pushed live values show.
 
 const (
 	metricStaleReception = 600 * time.Second
 	metricStaleValue     = 3600 * time.Second
 )
 
-// viewMetricState reads a stored metric state: anything but a failure is shown as measured.
 func viewMetricState(raw *string) string {
 	switch strings.ToLower(strings.TrimSpace(optionalValue(raw))) {
 	case "failed":
@@ -65,8 +63,6 @@ type SessionMetricsInput struct {
 	DeclaredModels []DeclaredModelWindow
 }
 
-// BuildSessionMetricsView returns the enriched metrics JSON object matching the UI contract,
-// or nil when no measurement or failure has been recorded.
 func BuildSessionMetricsView(now time.Time, in SessionMetricsInput) apiv3.SessionMetricsView {
 	state := viewMetricState(in.State)
 	nature := string(NormalizeMetricNature(optionalValue(in.Nature), in.AgentType))

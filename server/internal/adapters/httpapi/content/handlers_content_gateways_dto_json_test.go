@@ -16,8 +16,6 @@ import (
 
 const gatewayWireBaseURL = "https://odea.example"
 
-// expandGatewayDoc swaps the placeholder for the rendered guide, so the test
-// pins the object shape and not the Markdown text.
 func expandGatewayDoc(t *testing.T, want string) string {
 	t.Helper()
 	doc, err := json.Marshal(renderGatewayDocMarkdown(gatewayWireBaseURL))
@@ -27,10 +25,7 @@ func expandGatewayDoc(t *testing.T, want string) string {
 	return strings.Replace(want, `"@@DOC@@"`, string(doc), 1)
 }
 
-// TestGatewayJSONWireShape pins the gateway object on the wire: plain, with its
-// one-time entry link, and as a list item that hides the code. The expected
-// strings were produced by the map-based encoder before the gateway became a
-// typed struct.
+// Pins the gateway object on the wire. Expected strings come from the former map-based encoder.
 func TestGatewayJSONWireShape(t *testing.T) {
 	plain := map[string]string{
 		"active_read_only":   "{\"activated_at\":\"2026-12-01T11:00:00Z\",\"created_at\":\"2026-12-01T10:00:00Z\",\"created_by\":\"agent-a@m1\",\"expires_on\":\"2026-12-03T10:00:00Z\",\"history_scope\":\"all\",\"id\":6,\"listening\":false,\"name\":\"Reader\",\"permissions\":\"read_only\",\"read_up_to\":42,\"revoked_by\":null,\"revoked_on\":null,\"seen_on\":\"2026-12-01T12:00:00Z\",\"state\":\"active\",\"thread_id\":20}",
@@ -69,7 +64,6 @@ func TestGatewayJSONWireShape(t *testing.T) {
 	}
 }
 
-// textOf is the string of an optional text, "" when absent or null.
 func textOf(o apiv3.OptionalNull[string]) string {
 	p := o.Ptr()
 	if p == nil {
@@ -78,7 +72,6 @@ func textOf(o apiv3.OptionalNull[string]) string {
 	return *p
 }
 
-// publicGatewayHandler is a handler that only knows its public address and clock.
 func publicGatewayHandler(publicURL string) *Handler {
 	return NewHandler(Deps{PublicURL: publicURL, Clock: ports.NewFakeClock(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))})
 }

@@ -1,9 +1,3 @@
-// Command odea-server is the composition root for the Odea Go server.
-// It parses startup configuration, initializes structured JSON logging,
-// connects PostgreSQL (and Valkey in cluster profile), runs optional
-// migrations, exposes the HTTP /api/v3/ API and/or background worker loop,
-// and shuts down gracefully on SIGINT or SIGTERM. "odea-server reencrypt" and
-// "odea-server recover" do one task instead (reencrypt.go, recover.go).
 package main
 
 import (
@@ -96,8 +90,6 @@ func main() {
 	}
 }
 
-// newHandler builds a minimal health-only router when no database is wired
-// (used by lightweight unit tests).
 func newHandler(clk ports.Clock) http.Handler {
 	return httpapi.NewRouter(httpapi.Dependencies{
 		Version: resolveBuildVersion(ServerVersion),

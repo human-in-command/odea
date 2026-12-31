@@ -1,8 +1,5 @@
 package claude
 
-// (C) a message is no longer lost while Claude is logged out on the machine;
-// (D) a live resume of a conversation ended by Odea becomes wakeable again.
-
 import (
 	"encoding/json"
 	"os"
@@ -14,7 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// jobState: writes ~/.claude/jobs/<job>/state.json (simulated).
 func simulatedJobState(t *testing.T, b *bench, job, state, detail, needs string) {
 	t.Helper()
 	d := filepath.Join(b.c.root, "jobs", job)
@@ -27,7 +23,6 @@ func simulatedJobState(t *testing.T, b *bench, job, state, detail, needs string)
 	}
 }
 
-// credentials: .credentials.json with a token, dated `modif`.
 func credentials(t *testing.T, b *bench, modTime time.Time) {
 	t.Helper()
 	p := filepath.Join(b.c.root, ".credentials.json")
@@ -52,10 +47,8 @@ func bgCount(cli *simulatedCLI) int {
 	return n
 }
 
-// (C, b) A real night: the `--bg` wake-up "succeeds" (code 0, text in the
-// transcript) but the task stops on the login. The messages go back to the queue;
-// neither -p fallback nor outage; the watch no longer wakes until the login
-// returns (credentials rewritten), then delivers.
+// A `--bg` wake-up can exit 0 with its text in the transcript yet stop on the login.
+// The messages go back to the queue: no -p fallback, no outage.
 func TestWakeBlockedOnLoginKeepsMessage(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	credentials(t, b, time.Now().Add(-time.Hour))
@@ -81,24 +74,21 @@ func TestWakeBlockedOnLoginKeepsMessage(t *testing.T) {
 	b.c.lmu.Lock()
 	r := b.c.byKey(bgKey)
 	fallbackValue, failures, failure := r.printFallback, r.bgFailures, r.failingSince
-	r.nextTry = time.Time{} // the failure pause has elapsed
+	r.nextTry = time.Time{}
 	b.c.lmu.Unlock()
 	if fallbackValue || failures != 0 || !failure.IsZero() {
 		t.Errorf("un réveil bloqué sur le login n'est pas un raté : repli %v, échecs %d, série %v", fallbackValue, failures, failure)
 	}
-	// Still logged out: the watch holds back, without starting anything.
 	b.c.drive(l)
 	if bgCount(cli) != 1 {
 		t.Fatalf("déconnecté, aucun réveil : %q", cli.lines())
 	}
-	// Neither outage nor detachment, even past the thresholds.
 	if _, outage := b.c.wakeInOutage(bgKey, time.Now().Add(noAttemptThreshold+time.Hour)); outage {
 		t.Error("une déconnexion n'est pas une panne de la session")
 	}
 	if v, why, end := l.Pulse(); !v || end || !strings.Contains(why, LoggedOutReason) {
 		t.Errorf("pouls pendant la déconnexion : %v %q %v", v, why, end)
 	}
-	// Logged in again (credentials rewritten): the message goes out.
 	credentials(t, b, time.Now().Add(time.Second))
 	simulatedJobState(t, b, bgJob, "working", "Répondre dans le fil", "")
 	cli.response = response
@@ -128,7 +118,6 @@ func TestDaemonWithoutCredentialsDoesNotHold(t *testing.T) {
 	}
 }
 
-// (C) The -p turn that hits the login does not open a failure streak.
 func TestPrintTurnBlockedOnLogin(t *testing.T) {
 	b := newBench(t)
 	key := "cse_07LoGiN"
@@ -162,7 +151,6 @@ func TestPrintTurnBlockedOnLogin(t *testing.T) {
 	}
 }
 
-// resumeMachine: ProcessStart follows the live ones (dead: "").
 type resumeMachine struct{ *simulatedMachine }
 
 func (m resumeMachine) ProcessStart(pid int) (string, error) {
@@ -172,21 +160,19 @@ func (m resumeMachine) ProcessStart(pid int) (string, error) {
 	return "", nil
 }
 
-// (D) A live resume erases the `termine` mark; the process Odea was stopping,
-// or a dead process, does not erase it.
 func TestResumeMakesWakeable(t *testing.T) {
 	b := newBench(t)
 	b.c.machine = resumeMachine{b.m}
 	key := "d064d9bd-9dc1-45aa-9886-71036c1d8313"
 	b.known("d064d9bd", key, t.TempDir())
-	b.m.put(500, true) // the process Odea is stopping
+	b.m.put(500, true)
 	b.c.lmu.Lock()
 	r := b.c.byKey(key)
 	r.Terminated, r.endPIDs = true, map[int]string{500: "42"}
 	b.c.lmu.Unlock()
 
 	b.c.reopenIfResumed(key, 500)
-	b.c.reopenIfResumed(key, 600) // dead
+	b.c.reopenIfResumed(key, 600)
 	if b.c.WokenByConnector(key) {
 		t.Fatal("ni le processus arrêté ni un mort ne rouvrent la conversation")
 	}
@@ -194,7 +180,7 @@ func TestResumeMakesWakeable(t *testing.T) {
 	if _, why, end := l.Pulse(); !end || !strings.Contains(why, "ended by Odea") {
 		t.Fatalf("terminée : %q %v", why, end)
 	}
-	b.m.put(700, true) // the resume
+	b.m.put(700, true)
 	b.c.reopenIfResumed(key, 700)
 	if !b.c.WokenByConnector(key) {
 		t.Fatal("la reprise vivante doit rendre la conversation réveillable")
@@ -202,15 +188,14 @@ func TestResumeMakesWakeable(t *testing.T) {
 	if v, why, end := l.Pulse(); !v || end || strings.Contains(why, "terminée") {
 		t.Errorf("pouls d'une reprise retirée par le démon : %v %q %v", v, why, end)
 	}
-	// Persisted: a restarted connector keeps it wakeable.
 	b.c.loadLaunched()
 	if !b.c.WokenByConnector(key) {
 		t.Error("la marque effacée doit l'être sur disque")
 	}
 }
 
-// (D) Refresh: only a new Odea session on the key counts (a compaction of
-// the served session, same number, reopens nothing).
+// Only a new Odea session on the key counts: a compaction of the served session,
+// with the same number, reopens nothing.
 func TestResumeByUpdate(t *testing.T) {
 	b := newBench(t)
 	b.c.machine = resumeMachine{b.m}

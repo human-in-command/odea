@@ -70,7 +70,6 @@ func TestRateLimits(t *testing.T) {
 		t.Fatalf("daily quotaReport: w=%q resumed=%v report=%v", w, resumed, report)
 	}
 
-	// Non-daily 429 quota/credit refusals must be reported.
 	quota429 := ParseOutput(`{"type":"error","timestamp":1,"sessionID":"ses_ddb8f4e8cffeaC2ufxoX4aMJfp","error":{"name":"APIError","data":{"message":"Quota exceeded for organization","statusCode":429}}}` + "\n")
 	if _, w, _, _, report := quotaReport(nil, quota429.RateLimited(), quota429.ErrMessage, now); !report || w != "5h" {
 		t.Fatalf("quota 429: w=%q report=%v", w, report)
@@ -81,8 +80,6 @@ func TestRateLimits(t *testing.T) {
 		t.Fatalf("credit 429: w=%q report=%v", w, report)
 	}
 
-	// End-to-end through the base: ReportQuota calls the wired QuotaReport
-	// hook and then the OnPlan callback.
 	a := newTestAgent()
 	var reports []string
 	a.OnPlanExhausted(func(provider, window string, _ time.Time, _ string) {
@@ -115,14 +112,14 @@ func TestModelAllowed(t *testing.T) {
 	}
 }
 
-// The Free Models Router is the one OpenRouter identifier the zero-cost guard
-// lets through without the suffix (GH #403): the exact one, under its provider.
+// The Free Models Router is the one OpenRouter id the zero-cost guard lets
+// through without `:free` (GH #403).
 func TestModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 	if err := ModelAllowedFor(FreeRouter, true); err != nil {
 		t.Fatalf("the free router: %v", err)
 	}
 	for _, no := range []string{
-		"openrouter/OpenRouter/free", // the exact identifier only
+		"openrouter/OpenRouter/free",
 		"openrouter/openrouter/free/paid",
 		"openrouter/openrouter/free:paid",
 		"openrouter/openrouter/freebie",
@@ -132,7 +129,6 @@ func TestModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 			t.Errorf("%q accepted", no)
 		}
 	}
-	// The guard stays keyed by the model's own provider.
 	for _, other := range []string{"groq/openrouter/free", "groq/x/free"} {
 		if err := ModelAllowedFor(other, true); err != nil {
 			t.Errorf("%s: %v", other, err)
@@ -140,8 +136,7 @@ func TestModelAllowedAcceptsTheFreeRouter(t *testing.T) {
 	}
 }
 
-// The machine configuration replaces the CLI catalogue: the router is kept
-// there as well, a paid OpenRouter model still is not.
+// Even the machine configuration does not let a paid OpenRouter model through.
 func TestCatalogModelsKeepTheRouterFromTheConfiguration(t *testing.T) {
 	a := newTestAgent()
 	a.Conf = &config.ToolConfig{Models: []config.ModelConfig{{ID: FreeRouter, Bare: true}, {ID: "openrouter/openai/gpt-4o-mini", Bare: true}}}
@@ -166,7 +161,6 @@ func TestOpenCodeCommand(t *testing.T) {
 	if _, err := OpenCodeCommand("linux", "/bin/opencode", Turn{Invite: "x", Folder: "/r", Model: "openrouter/a/b"}); err == nil {
 		t.Fatal("a paid OpenRouter model went out")
 	}
-	// Each turn is guarded like the spawn: the router goes out, as `--model` takes it.
 	if argv, err := OpenCodeCommand("linux", "/bin/opencode", Turn{Invite: "x", Folder: "/r", Model: FreeRouter}); err != nil ||
 		!slices.Contains(argv, FreeRouter) {
 		t.Fatalf("the free router: %v, %q", err, argv)
@@ -247,7 +241,6 @@ func TestVerboseModelsKeepTheFreeRouter(t *testing.T) {
 	if len(l) != 3 {
 		t.Fatalf("%+v", l)
 	}
-	// By its window, among the `:free` models; the default stays the first.
 	if r := l[2]; r.ID != FreeRouter || r.Window != 200000 || r.Label != "Free Models Router" || r.Default {
 		t.Fatalf("router = %+v", r)
 	}
@@ -256,8 +249,6 @@ func TestVerboseModelsKeepTheFreeRouter(t *testing.T) {
 	}
 }
 
-// The router is held to what it announces, like a `:free` model: no cost, and
-// tool calls.
 func TestVerboseModelsHoldTheFreeRouterToZeroCostAndToolCalls(t *testing.T) {
 	entry := func(cost, toolCall string) string {
 		return "openrouter/openrouter/free\n{\n  \"id\": \"openrouter/free\",\n  \"name\": \"Free Models Router\",\n" + cost +
@@ -327,7 +318,6 @@ func TestVerboseModelsForOtherProvider(t *testing.T) {
 	if l[1].ID != "groq/qwen-qwq-32b" || l[1].Default {
 		t.Fatalf("%+v", l[1])
 	}
-	// The zero-cost provider keeps its own rules on the same output.
 	if got, err := VerboseModelsFor("openrouter", groqVerbose, true); err != nil || len(got) != 1 ||
 		got[0].ID != "openrouter/nvidia/nemotron-3.5-super-vl:free" {
 		t.Fatalf("openrouter over the groq output: %+v, err=%v", got, err)
@@ -364,7 +354,7 @@ func TestCatalogModelsFollowsWiredProvider(t *testing.T) {
 
 func TestAddResultAndMidnight(t *testing.T) {
 	tk := addSteps(nil, ParseOutput(outputOK), "t1")
-	tk = addSteps(tk, ParseOutput(output429), "t2") // no step: unchanged
+	tk = addSteps(tk, ParseOutput(output429), "t2")
 	if tk.Requests != 1 || tk.Context != 11205 || tk.ContextAt != "t1" {
 		t.Fatalf("%+v", tk)
 	}
@@ -398,8 +388,6 @@ func TestReadTokensWithCacheWrite(t *testing.T) {
 
 func TestParseOutputPreservesTextAcrossSteps(t *testing.T) {
 	t.Parallel()
-	// Captured multi-step turn: step 1 emits assistant text and a tool-calls finish;
-	// step 2 starts and finishes without emitting another text event.
 	multiNoFinalText := strings.Join([]string{
 		`{"type":"step_start","timestamp":1,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-start"}}`,
 		`{"type":"text","timestamp":2,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"text","text":"First step answer"}}`,
@@ -415,7 +403,6 @@ func TestParseOutputPreservesTextAcrossSteps(t *testing.T) {
 		t.Fatalf("got Steps=%d Text=%q, want Steps=2 Text=%q", r.Steps, r.Text, "First step answer")
 	}
 
-	// Both steps emit text: only the last step's text is kept.
 	multiBothText := strings.Join([]string{
 		`{"type":"step_start","timestamp":1,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"step-start"}}`,
 		`{"type":"text","timestamp":2,"sessionID":"ses_ddb8e0868ffeBclhD2W7x4zASZ","part":{"type":"text","text":"Part one"}}`,
@@ -443,7 +430,6 @@ func TestReadTokensUnknownRequestsNotZero(t *testing.T) {
 		t.Fatalf("expected WithRequests=false when requests unknown, got %+v err=%v", tok1, err)
 	}
 
-	// Multi-step journal with tokens -> WithRequests: true with exact count.
 	c2 := &conversation{Record: turnspine.NewRecord("oc-req-2", "oc-req-2", "/repo", "demo", "worker", "")}
 	journal := strings.Join([]string{
 		`{"type":"step_finish","sessionID":"ses_2222222222","part":{"reason":"tool-calls","tokens":{"input":10,"output":5,"cache":{"read":20,"write":4}}}}`,

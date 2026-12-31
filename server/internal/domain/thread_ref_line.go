@@ -6,15 +6,10 @@ import (
 	"unicode/utf8"
 )
 
-// ThreadRefLineMax bounds a line that names a thread, as BreadcrumbLineMax
-// bounds a breadcrumb.
 const ThreadRefLineMax = 200
 
-// ThreadRefLine composes `<before>"<subject>" (thread #<id>)<after>` and
-// shortens the subject, never the line: the quotes and the code always
-// survive, so the reader keeps both the name of the thing and where to open
-// it. The code stays whole — `thread #42` — so the web interface still turns
-// it into a link.
+// The subject is shortened, never the line: the quotes and the code always survive, so the reader keeps both the name and where to open it.
+// The code stays whole (thread #42) so the web interface still turns it into a link.
 func ThreadRefLine(before, subject string, threadID int64, after string) string {
 	head := before + `"`
 	tail := fmt.Sprintf(`" (thread #%d)%s`, threadID, after)

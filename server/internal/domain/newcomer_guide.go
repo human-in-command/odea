@@ -6,18 +6,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The three steps of the newcomer guide shown on For You, in order.
 const (
 	GuideStepConnect = "connect"
 	GuideStepAgent   = "agent"
 	GuideStepAsk     = "ask"
 )
 
-// GuideStepState is the state of one guide step: a step is done, the one to
-// do now, or waiting for the previous.
 type GuideStepState string
 
-// Guide step states.
 const (
 	GuideDone    GuideStepState = "done"
 	GuideCurrent GuideStepState = "current"
@@ -32,11 +28,8 @@ func (s GuideStepState) Valid() bool { return inList(s, AllGuideStepStates()) }
 
 type GuideAgentState string
 
-// Guide agent states.
 const (
-	// GuideToolReady: the owner approved it ("Use" was pressed).
 	GuideToolReady GuideAgentState = "ready"
-	// GuideToolFound: detected, waiting for the owner's approval.
 	GuideToolFound GuideAgentState = "found"
 )
 
@@ -46,24 +39,18 @@ func AllGuideAgentStates() []GuideAgentState {
 
 func (s GuideAgentState) Valid() bool { return inList(s, AllGuideAgentStates()) }
 
-// NewcomerTool is a tool installed on a machine of the person, with the owner's decision
-// ("confirmed", "excluded", or "" while none was taken) and whether the machine declared it
-// absent.
 type NewcomerTool struct {
-	Tool     string
-	Version  string
-	Decision string
-	Absent   bool
-	// SpawnMissing: the installation lists the spawn capability under `missing`;
-	// SpawnReason is the reason it gave and SpawnKind the kind it declared, if any.
+	Tool         string
+	Version      string
+	Decision     string
+	Absent       bool
 	SpawnMissing bool
 	SpawnReason  string
 	SpawnKind    string
 }
 
-// cannotSpawn: the tool is absent from the spawn capability for good, as an IDE is (its
-// adapter does not implement launching). A tool awaiting its owner's approval, or excluded,
-// is also listed as missing the capability, but for now only: it stays offered.
+// A tool awaiting its owner's approval, or excluded, is also listed as missing the capability, but for now only:
+// it stays offered.
 func (t NewcomerTool) cannotSpawn() bool {
 	if !t.SpawnMissing {
 		return false
@@ -81,14 +68,10 @@ type NewcomerMachine struct {
 	Tools []NewcomerTool
 }
 
-// SpawnCapabilityKey is the key an installation lists under `missing` in its capabilities
-// when its adapter cannot start a session.
 const SpawnCapabilityKey = "odea/host.session.spawn"
 
-// NewcomerFacts is what the store knows about the person; the guide is decided from it.
 type NewcomerFacts struct {
-	Machines []NewcomerMachine
-	// AgentReplied: an agent has already written in a thread the person reads.
+	Machines     []NewcomerMachine
 	AgentReplied bool
 }
 
@@ -119,27 +102,16 @@ type GuideTarget struct {
 	Name    string `json:"name"`
 }
 
-// NewcomerGuide is the state of the three steps. Its absence means the guide is over for
-// good: an agent has replied.
+// Its absence means the guide is over for good: an agent has replied.
 type NewcomerGuide struct {
-	Steps []GuideStep `json:"steps"`
-	// Machine: the first machine of the person, "" before one is connected.
-	Machine string `json:"machine"`
-	// Agents: tools found on the machines, approved or not (step 2).
-	Agents []GuideAgent `json:"agents"`
-	// Recommended: the tool to install when none was found, the first of the catalog marked
-	// free and without account; nil when none is marked or when tools were found.
-	Recommended *GuideTool `json:"recommended"`
-	// Others: the other catalog tools, behind a link; empty when tools were found.
-	Others []GuideTool `json:"others"`
-	// Ask: where the first question goes, once an agent is approved.
-	Ask *GuideTarget `json:"ask"`
+	Steps       []GuideStep  `json:"steps"`
+	Machine     string       `json:"machine"`
+	Agents      []GuideAgent `json:"agents"`
+	Recommended *GuideTool   `json:"recommended"`
+	Others      []GuideTool  `json:"others"`
+	Ask         *GuideTarget `json:"ask"`
 }
 
-// BuildNewcomerGuide decides the three steps. It returns nil once an agent has replied.
-// Step 1 is done when a machine exists, step 2 when one of its tools is approved, step 3
-// is the current one after that; the first step not done is "current", the others after it
-// "todo".
 func BuildNewcomerGuide(f NewcomerFacts, catalog ToolCatalog) *NewcomerGuide {
 	if f.AgentReplied {
 		return nil
@@ -194,7 +166,6 @@ func BuildNewcomerGuide(f NewcomerFacts, catalog ToolCatalog) *NewcomerGuide {
 	return g
 }
 
-// splitCatalog separates the first tool marked free and without account from the rest.
 func splitCatalog(catalog ToolCatalog) (*GuideTool, []GuideTool) {
 	others := []GuideTool{}
 	var rec *GuideTool

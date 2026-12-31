@@ -49,7 +49,6 @@ func TestAttachArgs(t *testing.T) {
 	}
 }
 
-// The model calls are the server's: its log goes where the quota refusals are read from.
 func TestServerLogsReachTheErrorOutput(t *testing.T) {
 	t.Parallel()
 	args := strings.Join(serveArgs(), " ")
@@ -83,7 +82,6 @@ const (
 
 var id1, id2 = messageIDFor(h1), messageIDFor(h2)
 
-// handsSeen: the hands named by the markers of these messages, as they stand.
 func handsSeen(msgs []sessionMessage) map[string]bool {
 	out := map[string]bool{}
 	for _, h := range markersOf(msgs) {
@@ -99,9 +97,8 @@ var listing = `[
  {"info":{"id":"msg_z4","role":"assistant","parentID":"` + id1 + `","time":{"completed":9}},"parts":[]},
  {"info":{"id":"` + id2 + `","role":"user"},"parts":[{"type":"text","text":"[odea-hand:` + h2 + ` msgs:78]\n\nlater"}]}]`
 
-// A message is entered once a step of the model started after it — an assistant message
-// created after it (the assistant's parent is the LAST user message, not each one) — not
-// when the server recorded it.
+// A message is entered once a step started after it: the assistant's parent is
+// the last user message, not each one.
 func TestEnteredNeedsAStepAfterIt(t *testing.T) {
 	t.Parallel()
 	msgs, err := parseMessages([]byte(listing))
@@ -149,7 +146,6 @@ func TestMessageIDIsChronologicalAndStable(t *testing.T) {
 	}
 }
 
-// What the helper writes at the end of the run is read back when the server is gone.
 func TestAnsweredSurvivesTheServer(t *testing.T) {
 	t.Parallel()
 	msgs, _ := parseMessages([]byte(listing))
@@ -231,7 +227,7 @@ func TestServerFilesAreRemovedWithTheTurn(t *testing.T) {
 			t.Fatalf("%s left behind", p)
 		}
 	}
-	removeServerFiles("") // nothing to do, nothing to break
+	removeServerFiles("")
 }
 
 // A send whose answer is unknown is looked for by its id before it counts as failed.
@@ -242,7 +238,7 @@ func TestUncertainSendIsVerified(t *testing.T) {
 		hc: &http.Client{Transport: fakeTransport(func(r *http.Request) (*http.Response, error) {
 			calls++
 			if r.Method == "POST" {
-				return nil, io.ErrUnexpectedEOF // timed out after the server had it
+				return nil, io.ErrUnexpectedEOF
 			}
 			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("{}"))}, nil
 		})}}
@@ -267,7 +263,6 @@ func TestUncertainSendIsVerified(t *testing.T) {
 	}
 }
 
-// A closed turn takes no message.
 func TestClosedTurnTakesNothing(t *testing.T) {
 	t.Parallel()
 	errs := filepath.Join(t.TempDir(), "t.err")
@@ -486,9 +481,8 @@ func TestFinishServerDoesNotOverrideStreamText(t *testing.T) {
 	}
 }
 
-// The run process ended in failure, but its stream carries finished steps and no
-// error: the turn is read from its output, so the text its server holds is still
-// reported as the turn's text.
+// A failed run exit does not lose the text its server holds: the turn is read
+// from its output.
 func TestFinishServerRecoversTextWhenTheRunFailed(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -525,8 +519,6 @@ func TestFinishServerRecoversTextWhenTheRunFailed(t *testing.T) {
 	}
 }
 
-// Same reading, with a steered message: the failed run exit loses neither the
-// text read back from the server nor the entered hands.
 func TestFinishServerRecoversSteeredTextWhenTheRunFailed(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -617,8 +609,6 @@ func TestFinishServerSavesTextWhenTheDrainStops(t *testing.T) {
 	}
 }
 
-// Nothing posted to the turn: the final reading is retried a bounded number of
-// times until a completed answer stands on the server.
 func TestFinishServerWithoutSendRetriesTheFinalReading(t *testing.T) {
 	t.Parallel()
 	streaming := `[
@@ -718,7 +708,6 @@ func TestCompletedAnswer(t *testing.T) {
 	}
 }
 
-// markersAsMsgs: markers back as messages, for handsSeen.
 func markersAsMsgs(ms []turnspine.HandSeen) []sessionMessage {
 	var out []sessionMessage
 	for _, m := range ms {

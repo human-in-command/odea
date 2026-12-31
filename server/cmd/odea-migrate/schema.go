@@ -21,28 +21,26 @@ const (
 
 type colSpec struct {
 	pgName     string
-	sqNames    []string // preferred SQLite column names (first match wins)
+	sqNames    []string
 	kind       colKind
 	enumMap    map[string]string
-	defaultVal any // used for kindConst or fallback for non-null defaults
+	defaultVal any
 }
 
 type tableSpec struct {
 	pgTable       string
-	sqTables      []string // preferred SQLite table names (first match wins)
+	sqTables      []string
 	hasIdentityID bool
-	sqIDExpr      string // defaults to "id" when hasIdentityID is true
+	sqIDExpr      string
 	selfRefFKCols []string
 	customQuery   func(sqTable string, cols map[string]bool) string
 	countQuery    func(sqTable string) string
-	// sqFilter limits the legacy rows that are imported, counted and compared.
-	sqFilter   func(sqTable string, cols map[string]bool) string
-	maxIDQuery func(sqTable string) string
-	columns    []colSpec
-	postRow    func(ctx *migrateCtx, raw map[string]any, row []any) error
+	sqFilter      func(sqTable string, cols map[string]bool) string
+	maxIDQuery    func(sqTable string) string
+	columns       []colSpec
+	postRow       func(ctx *migrateCtx, raw map[string]any, row []any) error
 }
 
-// Common FR -> EN value domain mappings for legacy SQLite databases.
 var (
 	enumAgentType = map[string]string{
 		"humain": "human", "invite": "guest",
@@ -238,7 +236,6 @@ const sessionMetricsWhereClause = `
 	metric_reason IS NOT NULL OR measured_at IS NOT NULL OR
 	measured_for IS NOT NULL`
 
-// allTableSpecs returns all 75 PostgreSQL durable tables in topological FK order.
 func allTableSpecs() []tableSpec {
 	return slices.Concat(
 		identitySpecs(),

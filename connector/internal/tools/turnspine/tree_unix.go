@@ -2,9 +2,6 @@
 
 package turnspine
 
-// The process tree of a turn outside Windows: its own process group, killed as
-// a whole, SIGTERM then SIGKILL.
-
 import (
 	"errors"
 	"os"
@@ -44,15 +41,11 @@ func WaitWriters(pid int) {
 
 const stopGrace = 5 * time.Second
 
-// turnTargetSet: what a stop signals besides the leader's process group — the
-// turn's detached descendants and its dedicated scope (see tree_linux.go).
 type turnTargetSet interface {
 	signalAll(sig syscall.Signal, leaderPID int)
 	anyAlive(leaderPID int) bool
 }
 
-// stopEnv: the system calls of a stop, injectable so the SIGTERM → SIGKILL
-// escalation is unit tested without a real process or a real wait.
 type stopEnv struct {
 	kill    func(pid int, sig syscall.Signal) error // a negative pid is a process group
 	capture func(pid int) turnTargetSet
@@ -69,8 +62,6 @@ var systemStop = stopEnv{
 	after:   time.After,
 }
 
-// StopPid: kills a process group (and any detached turn descendants/scope),
-// SIGTERM then SIGKILL.
 func StopPid(pid int) error {
 	if pid <= 0 {
 		return nil
@@ -96,8 +87,6 @@ func stopPid(env stopEnv, pid int) error {
 	return nil
 }
 
-// StopTree: kills the turn's process tree (and any detached turn
-// descendants/scope), SIGTERM then SIGKILL.
 func StopTree(c *exec.Cmd, done <-chan struct{}) error {
 	return stopTree(systemStop, c.Process.Pid, func() { _ = c.Process.Kill() }, done)
 }

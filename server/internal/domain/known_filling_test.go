@@ -22,7 +22,7 @@ func TestUnknownFillings(t *testing.T) {
 		name     string
 		accounts []ToolAccount
 		quotas   []QuotaWindow
-		unknown  map[string]bool // what is said of these providers
+		unknown  map[string]bool
 	}{
 		{"no account declared yet", nil, nil, map[string]bool{"anthropic": false, "openai": false}},
 		{"one read, the other not", []ToolAccount{plan(1, "anthropic"), plan(2, "openai")},

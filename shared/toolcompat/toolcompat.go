@@ -224,7 +224,6 @@ func comparePreRelease(a, b string) int {
 	if a == b {
 		return 0
 	}
-	// A normal version has higher precedence than a pre-release version.
 	if a == "" {
 		return 1
 	}
@@ -252,13 +251,11 @@ func comparePreRelease(a, b string) int {
 			if aErr == nil && bErr == nil {
 				return cmpInt(ai, bi)
 			}
-			// Fallback for arbitrarily large numeric identifiers: longer digit string is larger.
 			if len(ap) != len(bp) {
 				return cmpInt(len(ap), len(bp))
 			}
 			return strings.Compare(ap, bp)
 		case aNum && !bNum:
-			// Numeric identifiers always have lower precedence than non-numeric identifiers.
 			return -1
 		case !aNum && bNum:
 			return 1

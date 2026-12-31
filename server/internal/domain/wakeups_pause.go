@@ -7,20 +7,14 @@ import (
 )
 
 const (
-	// DefaultWakeupsPaused keeps automatic wake-ups active until an owner pauses them.
 	DefaultWakeupsPaused = false
 
-	// WakeupResumeOneShotStagger spaces overdue one-shot wake-ups when leaving pause
-	// so they fire once without creating a simultaneous burst.
+	// So they fire once without creating a simultaneous burst.
 	WakeupResumeOneShotStagger = 10 * time.Second
 
-	// WakeupEndReasonEndedDuringPause records why a recurring wake-up stopped on
-	// pause exit because its end time had passed.
 	WakeupEndReasonEndedDuringPause = "ended_during_pause"
 )
 
-// PausedWakeup holds the scheduling fields of an active wake-up evaluated when
-// its owner turns off wake-up pause.
 type PausedWakeup struct {
 	ID              int64
 	FirstFireAt     time.Time
@@ -37,8 +31,6 @@ const (
 	WakeupResumeStop       WakeupResumeActionKind = "stop"
 )
 
-// WakeupResumeAction is the deterministic state transition for one overdue wake-up
-// when leaving wake-up pause.
 type WakeupResumeAction struct {
 	ID         int64
 	Kind       WakeupResumeActionKind
@@ -46,9 +38,6 @@ type WakeupResumeAction struct {
 	EndReason  string
 }
 
-// ComputeNextWakeupFire returns the next occurrence strictly after now for a
-// recurring wake-up (fixed interval or ISO-8601 weekday schedule), or nil when
-// the wake-up is one-shot or its next occurrence would exceed endsAt.
 func ComputeNextWakeupFire(
 	firstFireAt time.Time,
 	intervalSeconds *int,
@@ -108,14 +97,6 @@ func ComputeNextWakeupFire(
 	return nil
 }
 
-// PlanWakeupsResume computes the burst-free adjustments to apply atomically when
-// an owner transitions wakeups_paused from true to false:
-//   - Recurring wake-ups (interval_seconds > 0 or non-empty days) overdue during
-//     the pause skip missed occurrences and advance to the next occurrence strictly
-//     after now, or stop when ends_at has passed.
-//   - One-shot wake-ups overdue during the pause fire once, staggered by 10 seconds
-//     starting at now (now + i * 10s).
-//   - Wake-ups whose next_fire_at is still strictly in the future are left untouched.
 func PlanWakeupsResume(overdue []PausedWakeup, now time.Time, loc *time.Location) []WakeupResumeAction {
 	if len(overdue) == 0 {
 		return nil

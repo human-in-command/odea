@@ -11,8 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// oversizedLaunchBench wires a Claude whose CLI is simulated and whose folder is
-// an approved repository; the first CLI call is the `--bg` launch.
 func oversizedLaunchBench(t *testing.T) (*Claude, *simulatedCLI, contract.Launch) {
 	t.Helper()
 	b := newBench(t)
@@ -31,7 +29,6 @@ func oversizedLaunchBench(t *testing.T) (*Claude, *simulatedCLI, contract.Launch
 	return b.c, cli, d
 }
 
-// The brief files of earlier versions are removed, and only them.
 func TestRemoveLaunchLeftovers(t *testing.T) {
 	state := t.TempDir()
 	spill := filepath.Join(state, "launch-instructions")
@@ -53,8 +50,6 @@ func TestRemoveLaunchLeftovers(t *testing.T) {
 	}
 }
 
-// A generic OS launch failure keeps its cause in the message instead of a bare
-// OSError.
 func TestLaunchProcessErrorKeepsOSErrorDetail(t *testing.T) {
 	c, _, d := oversizedLaunchBench(t)
 	c.runCmd = func([]string, string, []string, time.Duration) (int, string, string, error) {

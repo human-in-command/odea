@@ -1,18 +1,7 @@
 package claude
 
-// The reasoning (effort) level a Claude Code session serves, reported with its
-// model (contract.ReadsReasoning). Sources, in priority order:
-//
-//  1. the level Odea asked for when it spawned the conversation (`--effort`);
-//  2. the running process: `--effort <level>` in /proc/<pid>/cmdline, then
-//     CLAUDE_CODE_EFFORT_LEVEL in /proc/<pid>/environ (Linux only; elsewhere the
-//     source is simply skipped);
-//  3. the transcript: the `effort` field of the last assistant message;
-//  4. the settings: `effortLevel` of <folder>/.claude/settings.local.json,
-//     <folder>/.claude/settings.json, then <config dir>/settings.json.
-//
-// Every value is normalized to a level Odea knows (low, medium, high, xhigh,
-// max); anything else reads as unknown (""), never as a guess.
+// Priority: the level Odea asked for at spawn, then the running process, the transcript, the settings (the process sources are Linux only).
+// A value Odea does not know is unknown (""), never guessed.
 
 import (
 	"encoding/json"
@@ -24,10 +13,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// procRoot: where process files are read (replaceable by tests).
 var procRoot = "/proc"
 
-// NormalizeEffort: the Odea level for a Claude Code effort value, "" if unknown.
 func NormalizeEffort(v string) string {
 	switch e := strings.ToLower(strings.TrimSpace(v)); e {
 	case "low", "medium", "high", "xhigh", "max":
@@ -42,7 +29,6 @@ func NormalizeEffort(v string) string {
 	return ""
 }
 
-// EffortFromCmdline: the `--effort` value of a NUL-separated command line.
 func EffortFromCmdline(raw []byte) string {
 	args := strings.Split(strings.TrimRight(string(raw), "\x00"), "\x00")
 	level := ""
@@ -61,7 +47,6 @@ func EffortFromCmdline(raw []byte) string {
 	return level
 }
 
-// EffortFromEnviron: CLAUDE_CODE_EFFORT_LEVEL in a NUL-separated environment.
 func EffortFromEnviron(raw []byte) string {
 	for _, kv := range strings.Split(string(raw), "\x00") {
 		if v, ok := strings.CutPrefix(kv, "CLAUDE_CODE_EFFORT_LEVEL="); ok {
@@ -71,7 +56,6 @@ func EffortFromEnviron(raw []byte) string {
 	return ""
 }
 
-// EffortFromTranscript: the `effort` of the LAST assistant line of a transcript tail.
 func EffortFromTranscript(text string) string {
 	lines := strings.Split(text, "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
@@ -93,7 +77,6 @@ func EffortFromTranscript(text string) string {
 	return ""
 }
 
-// EffortFromSettings: `effortLevel` of a settings file, "" if absent or unreadable.
 func EffortFromSettings(path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -108,7 +91,6 @@ func EffortFromSettings(path string) string {
 	return NormalizeEffort(m.EffortLevel)
 }
 
-// processEffort: sources of the running process, "" if none (or no /proc).
 func processEffort(pid int) string {
 	if pid <= 0 {
 		return ""
@@ -125,7 +107,6 @@ func processEffort(pid int) string {
 	return ""
 }
 
-// transcriptEffort: the effort of the last assistant message of the transcript.
 func (c *Claude) transcriptEffort(s *contract.LocalSession) string {
 	c.mu.Lock()
 	path := c.transcript(s)
@@ -152,7 +133,6 @@ func (c *Claude) transcriptEffort(s *contract.LocalSession) string {
 	return ""
 }
 
-// ReadReasoning: contract.ReadsReasoning.
 func (c *Claude) ReadReasoning(s *contract.LocalSession) string {
 	if s == nil {
 		return ""

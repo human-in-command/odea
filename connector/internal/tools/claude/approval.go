@@ -1,26 +1,5 @@
-// Approval of a directory for Claude Code at spawn time.
-//
-// Claude Code refuses `claude --bg` in a directory that was never approved
-// ("Workspace not trusted"). When the user spawns a session in a directory that
-// the connector has ALREADY validated under the confirmed roots of the machine
-// (connector/actions.go, before any call to Start), the adapter sets the
-// approval itself: `projects["<directory>"].hasTrustDialogAccepted = true` in the
-// global configuration file that Claude Code reads. Nothing else writes it:
-// neither discovery nor the directory browser (they only read, ApprovalJudge).
-//
-// What is taken from Claude Code 2.1.291 (read in its binary):
-//   - the file: `<CLAUDE_CONFIG_DIR or ~/.claude>/.config.json` if it exists
-//     (former location), otherwise `<CLAUDE_CONFIG_DIR or
-//     home>/.claude<suffix>.json`, with an empty suffix in production,
-//     "-custom-oauth" under CLAUDE_CODE_CUSTOM_OAUTH_URL;
-//   - the key: the resolved current directory (getcwd: symbolic links
-//     resolved), with forward slashes on Windows; trust is looked up from the
-//     current directory up to the git root, and the exact entry is enough;
-//   - its own writes: under the `<file>.lock` lock (a directory,
-//     proper-lockfile, stale after 10 s), the file is re-read under that lock,
-//     then `JSON.stringify(config, null, 2)` with mode 0600. Taking the same lock
-//     serializes the connector's write with those of the live Claude processes:
-//     they re-read the file under the lock and therefore keep the key set here.
+// `claude --bg` refuses a directory Claude Code never approved: the key `projects[<dir>].hasTrustDialogAccepted` (Claude Code 2.1.291, resolved path) sits in its global file.
+// The write takes Claude Code's `<file>.lock` (stale after 10 s) and keeps its format: live processes re-read the file under that lock.
 package claude
 
 import (
@@ -39,14 +18,12 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// staleLock: the default `stale` of proper-lockfile. lockWait: how long
-// to wait for a lock held by a Claude process (a variable: tests shorten it).
+// staleLock: proper-lockfile's default `stale`, as Claude Code uses it. lockWait: how long to wait for
+// a lock a Claude process holds.
 const staleLock = 10 * time.Second
 
 var lockWait = 5 * time.Second
 
-// envValue: the last value of `nom` in a `K=V` environment (case-insensitive
-// on Windows); "" if absent.
 func envValue(env []string, name string) string {
 	v := ""
 	for _, kv := range env {
@@ -61,8 +38,6 @@ func envValue(env []string, name string) string {
 	return v
 }
 
-// ConfigFile: the global configuration file that a Claude Code process
-// spawned with the environment `env` will read (see the header).
 func ConfigFile(env []string) string {
 	cd := envValue(env, "CLAUDE_CONFIG_DIR")
 	home := homeOf(env)
@@ -81,7 +56,6 @@ func ConfigFile(env []string) string {
 	return filepath.Join(base, ".claude"+suffix+".json")
 }
 
-// homeOf: the personal folder a process started with env sees.
 func homeOf(env []string) string {
 	name := "HOME"
 	if runtime.GOOS == "windows" {
@@ -93,8 +67,6 @@ func homeOf(env []string) string {
 	return machine.PersonalFolder()
 }
 
-// configFolderOf: the configuration directory of a Claude Code process started
-// with env, where it reads its user settings.
 func configFolderOf(env []string) string {
 	if cd := envValue(env, "CLAUDE_CONFIG_DIR"); cd != "" {
 		return machine.Expand(cd)
@@ -102,9 +74,8 @@ func configFolderOf(env []string) string {
 	return filepath.Join(homeOf(env), ".claude")
 }
 
-// ProjectKey: the `projects` key under which Claude Code looks up the trust of a
-// directory: cleaned path, links resolved (its cwd is physical), with forward
-// slashes (Windows).
+// The key Claude Code looks the trust up under: links resolved (its cwd is physical), forward
+// slashes on Windows.
 func ProjectKey(folder string) string {
 	p := filepath.Clean(folder)
 	if r, err := filepath.EvalSymlinks(p); err == nil {
@@ -113,9 +84,8 @@ func ProjectKey(folder string) string {
 	return filepath.ToSlash(p)
 }
 
-// takeLock: Claude Code's lock on its configuration file (`<file>.lock`, a
-// directory). A stale lock (older than 10 s, the proper-lockfile rule that Claude
-// Code itself applies) is taken over. Returns the release function.
+// Claude Code's lock on its configuration file (`<file>.lock`, a directory). A lock older than
+// 10 s is stale and taken over, as Claude Code does.
 func takeLock(file string) (func(), error) {
 	v := file + ".lock"
 	end := time.Now().Add(lockWait)
@@ -138,13 +108,7 @@ func takeLock(file string) (func(), error) {
 	}
 }
 
-// ApproveFolder sets `projects[ProjectKey(dossier)].hasTrustDialogAccepted
-// = true` in `fichier`, nothing else: re-read under Claude Code's lock, rewritten
-// in Claude Code's format (key order, numbers as they are) if the CONTENT read
-// back from the planned write is the original plus that key (content, not byte
-// identity), into a temporary file of the same directory then renamed, same
-// permissions, re-read afterwards. Already approved: nothing is written (ecrit is
-// false). The DIRECTORY must have been validated by the caller.
+// The DIRECTORY must have been validated by the caller.
 func ApproveFolder(file, folder string) (key string, written bool, err error) {
 	key = ProjectKey(folder)
 	if !filepath.IsAbs(folder) {
@@ -170,10 +134,9 @@ func ApproveFolder(file, folder string) (key string, written bool, err error) {
 	if err != nil {
 		return key, false, err
 	}
-	// The guard bears on the CONTENT, not on the bytes. A file rewritten by a third
-	// party (accents as \uXXXX, another indentation) can still be approved: the
-	// planned write, read back, must give the original object plus only the added
-	// key.
+	// The guard bears on the CONTENT, not the bytes: a file rewritten by a third party (\uXXXX accents,
+	// another indentation) can still be approved. The planned write, read back, must be the original
+	// object plus only the added key.
 	root, expected, err := readRoot(raw)
 	if err != nil {
 		return key, false, fmt.Errorf("%s : %v", file, err)
@@ -220,11 +183,9 @@ func projectsFromOrdered(v any) map[string]projectTrust {
 	return out
 }
 
-// readRoot: the file read twice, into two independent objects (one is
-// written, the other says what the file must contain afterwards). Refuses what is
-// not a JSON object, and what a rewrite would alter: bytes that are not UTF-8, a
-// \uD800-\uDFFF surrogate without its pair (the decoder replaces them with U+FFFD
-// without saying anything).
+// Read twice, into two independent objects: one is written, the other says what the file must
+// contain afterwards. Refuses what a rewrite would alter: non-UTF-8 bytes, a lone \uD800-\uDFFF
+// surrogate (the decoder would replace it silently).
 func readRoot(raw []byte) (root, copied *orderedObj, err error) {
 	if !lossless(raw) {
 		return nil, nil, errors.New("contains invalid UTF-8 or lone \\u surrogate: nothing written")
@@ -239,8 +200,6 @@ func readRoot(raw []byte) (root, copied *orderedObj, err error) {
 	return root, copied, nil
 }
 
-// placeApproval: `projects[cle].hasTrustDialogAccepted = true`, absent keys
-// are created at the end of the object.
 func placeApproval(root *orderedObj, key string) error {
 	projects := root.Get("projects")
 	if projects == nil {
@@ -264,8 +223,6 @@ func placeApproval(root *orderedObj, key string) error {
 	return nil
 }
 
-// lossless: is the JSON valid UTF-8, with each \uD800-\uDBFF followed by its
-// low half and no low half alone? Any doubt means refusal.
 func lossless(raw []byte) bool {
 	if !utf8.Valid(raw) {
 		return false
@@ -282,12 +239,12 @@ func lossless(raw []byte) bool {
 			continue
 		}
 		if i+1 < len(raw) && raw[i+1] != 'u' {
-			i++ // \" \\ \n…: the next character is not the start of an escape
+			i++
 			continue
 		}
 		r, ok := hex4(i)
 		if !ok {
-			continue // invalid JSON: Load will say so
+			continue
 		}
 		switch {
 		case r >= 0xd800 && r <= 0xdbff:
@@ -305,7 +262,6 @@ func lossless(raw []byte) bool {
 	return true
 }
 
-// replace: write to a temporary file of the same directory, then rename.
 func replace(target string, contents []byte, mode fs.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(target), "."+filepath.Base(target)+".odea-*")
 	if err != nil {
@@ -340,9 +296,6 @@ func replace(target string, contents []byte, mode fs.FileMode) error {
 	return nil
 }
 
-// approveForLaunch: the approval at spawn time, with the file chosen from
-// the session environment. Returns the result text (empty if the directory was
-// already approved).
 func (c *Claude) approveForLaunch(folder string, env []string) (string, error) {
 	file := ConfigFile(env)
 	if !exists(file) {
@@ -357,21 +310,13 @@ func (c *Claude) approveForLaunch(folder string, env []string) (string, error) {
 		return "", nil
 	}
 	c.journal("folder approved for Claude Code: %s (%s)", key, file)
-	// give the daemon time to re-read the trust.
 	pause(trustRereadDelay)
 	return "folder approved for Claude Code: " + key, nil
 }
 
-// `claude --bg` hands the session to a spare process of the daemon (`claude
-// bg-spare`), started in advance, which keeps the global configuration in memory
-// and only re-reads the file afterwards. A trust set just before `claude --bg`
-// (the first spawn in a new repository) is not seen there yet: the session is
-// born in a directory it judges unapproved and skips all its hooks,
-// `SessionStart` included, so it does not declare itself.
-// Measured on a Linux server (CLI 2.1.327, witness hook in --settings): without a
-// delay, 2 sessions out of 3 stay silent; with 0.5 s, 1 s or 3 s, 3 out of 3
-// declare themselves. Two seconds, only when the trust has just been written (an
-// already approved directory does not wait).
+// `claude --bg` hands the session to a spare daemon that keeps the config in memory: a trust written
+// just before is not seen yet, and the session skips its hooks.
+// Measured (CLI 2.1.327): without a delay 2 sessions of 3 stay silent; 0.5 s to 3 s all work.
 const trustRereadDelay = 2 * time.Second
 
 var pause = time.Sleep

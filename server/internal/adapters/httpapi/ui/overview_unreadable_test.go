@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A thread or a session whose project could not be read stays hidden under a space filter:
-// the overview must not show what the filter had to hide.
 func TestOverviewFilterHidesAnUnreadableProject(t *testing.T) {
 	var thread overviewThread
 	thread.ID = 1
@@ -32,7 +30,6 @@ func TestOverviewFilterHidesAnUnreadableProject(t *testing.T) {
 	}
 }
 
-// Without a filter the same unreadable thread stays in the overview.
 func TestOverviewUnfilteredKeepsAnUnreadableProject(t *testing.T) {
 	var thread overviewThread
 	thread.ID = 1

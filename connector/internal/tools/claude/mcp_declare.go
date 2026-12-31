@@ -12,11 +12,9 @@ import (
 // of every project and grows far past mcpconf.MaxFileSize.
 const maxConfigBytes = 64 << 20
 
-// MCPModes: contract.MCPDeclarer. Native, on two proofs: the connector starts
-// the tool in the project folder (`c.Dir = folder` in launch.go), and the tool
-// itself reads `.mcp.json` there (its documented behavior). Its user-level
-// servers are read by checkGlobalMCP (the top-level `mcpServers` of its global
-// file; servers brought by plugins or by the account are not in that file).
+// MCPModes: native. The connector starts the tool in the project folder, and Claude Code reads `.mcp.json` there (documented).
+// Its user-level servers are the top-level `mcpServers` of its global file (checkGlobalMCP).
+// Servers from plugins or the account are not in that file.
 func (*Claude) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPNative, apiv3.GlobalMCPAuditable
 }

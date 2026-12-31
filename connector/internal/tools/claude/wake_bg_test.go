@@ -1,10 +1,5 @@
 package claude
 
-// The wake-up of a conversation spawned by Odea as a background session
-// (`claude --bg --resume`), outside the connector's group, and its fallbacks —
-// without any real claude process (the CLI is simulated by runCmd, the scope
-// by offService).
-
 import (
 	"fmt"
 	"os"
@@ -17,14 +12,11 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// cliCall: a command the connector asked of the simulated CLI.
 type cliCall struct {
 	cmd    []string
 	folder string
 }
 
-// simulatedCLI: `claude --bg --resume` (and stop, rm, agents); reponse returns
-// the code and the output, and may write to the transcript.
 type simulatedCLI struct {
 	mu       sync.Mutex
 	calls    []cliCall
@@ -53,12 +45,10 @@ func (s *simulatedCLI) lines() []string {
 	return out
 }
 
-// simulatedScope: the command marked as started in a scope.
 func simulatedScope(cmd []string, unit string) []string {
 	return append([]string{"scope", unit}, cmd...)
 }
 
-// withoutScope: the command as the CLI receives it (scope removed).
 func withoutScope(cmd []string) []string {
 	if len(cmd) >= 2 && cmd[0] == "scope" {
 		return cmd[2:]
@@ -71,9 +61,6 @@ const (
 	bgJob = "0402dac4"
 )
 
-// bgBench: the wake-up bench, a conversation spawned by Odea with Remote
-// Control, its transcript, a simulated CLI that succeeds (proof written to the
-// transcript); a short proof delay.
 func bgBench(t *testing.T) (*bench, *simulatedCLI, string) {
 	b := newBench(t)
 	cli := &simulatedCLI{}
@@ -109,7 +96,6 @@ func bgBench(t *testing.T) (*bench, *simulatedCLI, string) {
 
 func TestBgResumeCommand(t *testing.T) {
 	c := BgResumeCommand("/x/claude", bgKey, "acceptEdits", "Expert Odea", "claude-opus-5-5", "", "aucune", "", "msg")
-	// never --remote-control at wake-up.
 	want := "/x/claude --bg --resume " + bgKey + " --permission-mode acceptEdits -n Expert Odea --model claude-opus-5-5 " + withoutIsolation + " msg"
 	if strings.Join(c, " ") != want {
 		t.Errorf("reprise en arrière-plan : %q", c)
@@ -118,23 +104,17 @@ func TestBgResumeCommand(t *testing.T) {
 		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n "+withoutIsolation+" msg" {
 		t.Errorf("sans modèle : %q", c)
 	}
-	// the effort of the spawn comes back at wake-up.
 	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "high", "aucune", "", "msg"); strings.Join(c, " ") !=
 		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n --effort high "+withoutIsolation+" msg" {
 		t.Errorf("avec effort : %q", c)
 	}
-	// the resume keeps the regime of the spawn. The job is removed first
-	// (`claude rm`), it keeps nothing: without `--settings`, the resumed session
-	// would fall back to the write refusal (measured, CLI 2.1.319).
+	// Without `--settings`, a resumed session falls back to the write refusal (measured, CLI 2.1.319).
 	if c := BgResumeCommand("/x/claude", bgKey, "default", "n", "", "", "worktree", "", "msg"); strings.Join(c, " ") !=
 		"/x/claude --bg --resume "+bgKey+" --permission-mode default -n n msg" {
 		t.Errorf("isolée : aucun réglage au réveil : %q", c)
 	}
 }
 
-// Negative proof: without proof in the transcript, the messages go back to
-// waiting; on the second failure in a row, the wake-up falls back to the -p turn
-// (also outside the connector's group).
 func TestBackgroundWakePrintFallbacks(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	cli.response = func([]string) (int, string) { return 1, "erreur" }
@@ -167,8 +147,6 @@ func TestBackgroundWakePrintFallbacks(t *testing.T) {
 	}
 }
 
-// The CLI starts a copy (a job other than the conversation's): the copy is
-// stopped and removed, the messages put back, nothing is reported as delivered.
 func TestBackgroundWakeCopy(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	cli.response = func(cmd []string) (int, string) {
@@ -194,9 +172,6 @@ func TestBackgroundWakeCopy(t *testing.T) {
 	}
 }
 
-// Negative proof: the conversation is already alive (a registry process carries
-// its key, its channel is not yet the one followed) → nothing is started, neither
-// --bg nor -p: we wait for its channel.
 func TestWakeLiveConversationNothingLaunched(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	sessions := filepath.Join(b.c.root, "sessions")
@@ -214,8 +189,6 @@ func TestWakeLiveConversationNothingLaunched(t *testing.T) {
 	}
 }
 
-// Negative proof: transcript absent → clean refusal, one log line, new attempt
-// in 15 min (never a loop).
 func TestBackgroundWakeTranscriptMissing(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	os.Remove(transcript)
@@ -239,15 +212,12 @@ func TestBackgroundWakeTranscriptMissing(t *testing.T) {
 	}
 }
 
-// Negative proof: a conversation linked by a hook shim (opened at the terminal
-// or on the desktop) is still woken by a -p turn — in a scope.
 func TestWakeLinkedConversationAlwaysP(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	key := "cse_05ReLiEe"
 	l := b.delivery(key, filepath.Join(t.TempDir(), "morte.sock"))
 	l.Refresh(contract.Signal{Cwd: t.TempDir(), Mode: "bypass"})
-	// even with a name and Remote Control: the link through a hook shim (not a
-	// connector --bg job) is what decides
+	// The hook-shim link, not the name or Remote Control, decides.
 	b.c.lmu.Lock()
 	b.c.byKey(key).Name, b.c.byKey(key).RemoteControl = "terminal", true
 	b.c.lmu.Unlock()
@@ -264,8 +234,6 @@ func TestWakeLinkedConversationAlwaysP(t *testing.T) {
 	}
 }
 
-// An entry from before this change (no name nor Remote Control in the table)
-// re-reads them from ~/.claude/jobs/<job>/state.json.
 func TestBackgroundWakeOldEntry(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	b.c.lmu.Lock()
@@ -281,7 +249,6 @@ func TestBackgroundWakeOldEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
-	// status, rm, --bg --resume
 	if len(cli.calls) != 3 {
 		t.Fatalf("ancienne entrée : %q, %d tours", cli.lines(), b.turnCount())
 	}
@@ -296,11 +263,8 @@ func TestBackgroundWakeOldEntry(t *testing.T) {
 	}
 }
 
-// stoppedJob: the state the CLI keeps of a stopped job (`claude stop`), still
-// listed; the simulated CLI behaves like the measured 2.1.292 — as long as this
-// state exists, `--bg --resume` starts a copy under another identifier (without
-// saying "copy"); `claude rm` removes it, and the same `--bg --resume` then takes
-// up the conversation's job again.
+// A stopped job stays listed: as long as its state exists, `--bg --resume` starts a copy under another identifier (CLI 2.1.292).
+// `claude rm` removes it.
 func stoppedJob(t *testing.T, b *bench, cli *simulatedCLI, transcript string, rmCode int) string {
 	t.Helper()
 	d := filepath.Join(b.c.root, "jobs", bgJob)
@@ -332,9 +296,6 @@ func stoppedJob(t *testing.T, b *bench, cli *simulatedCLI, transcript string, rm
 	return d
 }
 
-// `claude rm` refused ("the background service may be restarting" on Windows):
-// retried, then logged, and the `--bg --resume` is NOT started (it would start a
-// copy) — the failure counts.
 func TestBackgroundWakeRmRefused(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	stoppedJob(t, b, cli, transcript, 1)
@@ -343,8 +304,6 @@ func TestBackgroundWakeRmRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.c.drive(l)
-	// each `rm` follows a `claude daemon status` (empty output here: unknown state,
-	// no start).
 	lines := cli.lines()
 	if len(lines) != 2*rmAttempts {
 		t.Fatalf("appels : %q", lines)
@@ -362,9 +321,6 @@ func TestBackgroundWakeRmRefused(t *testing.T) {
 	}
 }
 
-// the output of `claude daemon status` (CLI 2.1.325, measured on a Windows
-// machine) decides between starting the service and a direct `claude rm`; a
-// single retry after a refusal.
 func TestServiceStateAndRetry(t *testing.T) {
 	lit := "pid:     3620\r\nversion: 2.1.325\r\n\r\nbg sessions:\r\n  control.sock: reachable\r\n"
 	off := "not running\r\n\r\nbg sessions:\r\n  control.sock: unreachable (connect ENOENT \\\\.\\pipe\\cc-daemon-*-control)\r\n"
@@ -390,8 +346,6 @@ func TestServiceStateAndRetry(t *testing.T) {
 	}
 }
 
-// Negative proof: a live process carries the key, the job state exists — never
-// `claude rm`, nothing is started.
 func TestWakeLiveConversationNeverRm(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	d := stoppedJob(t, b, cli, transcript, 0)
@@ -410,15 +364,13 @@ func TestWakeLiveConversationNeverRm(t *testing.T) {
 	}
 }
 
-// Start: the command starts in a scope, and the table keeps what is needed to
-// wake in the background (name, Remote Control, model).
 func TestLaunchOutsideService(t *testing.T) {
 	b := newBench(t)
 	trialCheckedRepo(b.c)
 	cli := &simulatedCLI{}
 	b.c.runCmd = cli.execute
 	b.c.offService = simulatedScope
-	writeConfig(t, configBefore) // throwaway: temporary HOME
+	writeConfig(t, configBefore)
 	os.MkdirAll(filepath.Join(b.c.root, "sessions"), 0o700)
 	os.WriteFile(filepath.Join(b.c.root, "sessions", "4343.json"), []byte(`{"bridgeSessionId": "br_1"}`), 0o600)
 	cli.response = func(cmd []string) (int, string) {
@@ -462,7 +414,6 @@ func countJournal(b *bench, s string) int {
 	return n
 }
 
-// The log sums up the cause of a failed wake-up.
 func TestFailedWakeIsSummedUpInTheLog(t *testing.T) {
 	const words = "the blue notebook"
 	b, cli, _ := bgBench(t)

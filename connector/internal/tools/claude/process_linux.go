@@ -9,9 +9,7 @@ import (
 	"syscall"
 )
 
-// startDetached: the process in its own session (it survives a restart of the
-// connector), standard output and errors in their files — the pattern of the
-// ZCode turn (zcode/processus_linux.go).
+// Own session: the process survives a restart of the connector.
 func startDetached(cmd []string, folder string, env []string, output, errs string) (int, error) {
 	if len(cmd) == 0 {
 		return 0, errors.New("empty command")
@@ -36,10 +34,8 @@ func startDetached(cmd []string, folder string, env []string, output, errs strin
 	return c.Process.Pid, nil
 }
 
-// exitJob, jobExitRefused: not applicable on Linux (the control group
-// is left through systemd-run: machine.OutsideService).
+// Not applicable on Linux: the control group is left through systemd-run (machine.OutsideService).
 func exitJob(*exec.Cmd, bool)   {}
 func jobExitRefused(error) bool { return false }
 
-// isArgListTooLong: execve hit MAX_ARG_STRLEN (E2BIG).
 func isArgListTooLong(err error) bool { return errors.Is(err, syscall.E2BIG) }

@@ -73,7 +73,6 @@ type forYouSections struct {
 	unread *uiapp.UnreadParts
 }
 
-// BuildUIForYouJSON builds the For You response payload for actor from data.
 func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, data uiports.UIForYouData) ForYouPayloadJSON {
 	now := h.deps.Clock.Now().UTC()
 	timer := httpx.StageTimerFromContext(ctx)
@@ -113,7 +112,6 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	return h.forYouPayload(ctx, actor, data, &s)
 }
 
-// loadForYouDatabaseSections fills the sections read from the database.
 func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.Actor, now time.Time, s *forYouSections, timer *httpx.StageTimer) {
 	s.threads = h.forYouThreads(ctx, actor)
 	timer.Mark("threads")
@@ -176,9 +174,8 @@ func (h *Handler) forYouSectionConsents(ctx context.Context, userID int64, extra
 	return cards
 }
 
-// forYouPayload assembles the For You payload: the lists and the resolved
-// references of the questions. The badge is computed once after space
-// filtering and unapproved repository loading.
+// The lists and the resolved references; the badge is computed once, after space filtering and
+// unapproved repository loading.
 func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data uiports.UIForYouData, s *forYouSections) ForYouPayloadJSON {
 	h.markAutoDepartures(ctx, s.questions)
 	out := ForYouPayloadJSON{
@@ -215,8 +212,8 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 	if s.presenceErr != nil || data.SuccessorPresenceUnread {
 		out.Unread = []apiv3.UnreadPart{apiv3.UnreadPartSuccessorPresence}
 	}
-	// The context reads name their own parts: an unreadable project index hides the
-	// cards it places under a filter instead of passing them off as absent.
+	// An unreadable project index hides the cards it places under a filter, rather than passing
+	// them off as absent.
 	out.Unread = append(out.Unread, s.unread.List()...)
 	if len(s.questions) > 0 {
 		out.Refs = h.reads().ResolveTextRefs(ctx, actor, ForYouQuestionRefTexts(s.questions)...)
@@ -245,7 +242,6 @@ func applyDeckThreadProjectsAndColors(
 	}
 }
 
-// LoadForYouProjectAlerts resolves project alert cards for For You via the configured bridge.
 func (h *Handler) LoadForYouProjectAlerts(ctx context.Context, actor domain.Actor, data uiports.UIForYouData, _ time.Time) []forYouProjectAlertJSON {
 	if h.deps.LoadForYouProjectAlerts != nil {
 		return h.deps.LoadForYouProjectAlerts(ctx, actor, data.ProjectAlerts)

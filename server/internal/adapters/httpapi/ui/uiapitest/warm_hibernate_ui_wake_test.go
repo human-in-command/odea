@@ -24,16 +24,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestWarmHibernateUIWakeAndParticipantVisibilityPG17 verifies end-to-end on
-// real PostgreSQL 17 that:
-//  1. Hibernated sessions (sessions.ended_at IS NOT NULL with an active
-//     handoffs.state = 'hibernated') remain visible in GET /api/v3/ui/threads/{id}
-//     participants with hibernated=true and handoff.state="hibernated".
-//  2. Human messages posted via POST /api/v3/ui/message atomically wake the
-//     hibernated handoff (state='launch', 1 session.spawn action, passive
-//     launch_requested stage line).
-//  3. Human question answers posted via POST /api/v3/ui/answer also wake
-//     hibernated handoffs in that thread.
 func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
@@ -232,7 +222,6 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 
 	sess1ID, thread1ID, handoff1ID := seedHibernatedThread("uiw01", "PO Example")
 
-	// 1. GET /api/v3/ui/threads/{id} must still include the hibernated session participant.
 	thResp, thRaw := testhttp.RtJSON(t, srv, http.MethodGet, fmt.Sprintf("/api/v3/ui/threads/%d", thread1ID), nil, uiHeaders)
 	if thResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET ui thread status=%d body=%s", thResp.StatusCode, thRaw)
@@ -262,7 +251,6 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		t.Fatalf("hibernated session %d missing from GET /api/v3/ui/threads/%d participants: %s", sess1ID, thread1ID, thRaw)
 	}
 
-	// 2. POST /api/v3/ui/message must wake the hibernated handoff.
 	postResp, postRaw := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": thread1ID,
 		"content":   "Hello from web UI!",
@@ -290,7 +278,6 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		t.Fatalf("launch_requested stage lines = %d, want 1", launchLineCount)
 	}
 
-	// 3. POST /api/v3/ui/answer must also wake a hibernated handoff in that thread.
 	sess2ID, thread2ID, handoff2ID := seedHibernatedThread("uiw02", "PO Answer")
 	var reqMsgID int64
 	if err := pool.QueryRow(ctx, `
@@ -326,10 +313,8 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	}
 }
 
-// TestFileDocumentWithoutRemarksDoesNotWakeHibernated verifies on real
-// PostgreSQL that POST /api/v3/ui/documents/file only wakes a hibernated
-// handoff when filing actually emits feedback in the thread (open human
-// remark): a silent "read/filed" classification leaves the session asleep.
+// Filing wakes a hibernated handoff only when it emits feedback in the thread (an open human
+// remark); a silent read or filing leaves the session asleep.
 func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	pool, bus := testhttp.StartConnectorTestPG(t)
 	ctx := context.Background()
@@ -447,7 +432,6 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		t.Fatalf("seed worker agent: %v", err)
 	}
 
-	// The wake arbitrates at the level: the machine must offer a model.
 	var fileToolAccountID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key)
@@ -471,8 +455,6 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 		t.Fatalf("seed installation account: %v", err)
 	}
 
-	// seedHibernatedDeck seeds a hibernated session/thread plus one
-	// human-audience deck with a block, returning the deck and handoff IDs.
 	seedHibernatedDeck := func(code string) (deckID, threadID, handoffID int64) {
 		startedAt := now.Add(-2 * time.Hour)
 		endedAt := now.Add(-30 * time.Minute)
@@ -537,8 +519,6 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 
 	headers := map[string]string{"X-Odea-Interface": "1", "Cookie": "__Host-odea_interface=" + cookie}
 
-	// Case 1: filing without any remark is silent and must not wake the
-	// hibernated handoff.
 	deck1, _, handoff1 := seedHibernatedDeck("hfd01")
 	resp1, raw1 := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/documents/file", map[string]any{"ids": []int64{deck1}}, headers)
 	if resp1.StatusCode != http.StatusOK {
@@ -546,8 +526,6 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	}
 	assertHandoffState(handoff1, domain.HandoffStateHibernated)
 
-	// Case 2: filing with an open human remark emits feedback and must wake
-	// the hibernated handoff.
 	deck2, thread2, handoff2 := seedHibernatedDeck("hfd02")
 	var blockID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM blocks WHERE deck_id = $1`, deck2).Scan(&blockID); err != nil {

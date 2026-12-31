@@ -1,17 +1,7 @@
 package vibe
 
-// The model catalog of Mistral Vibe (`vibe`).
-//
-// Resolution order:
-//   1. The machine configuration (`outils.vibe.modeles`), when set;
-//   2. The user's Vibe configuration (`$VIBE_HOME/config.toml`, defaulting to
-//      `~/.vibe/config.toml`): `[[models]]` entries whose provider is `mistral`
-//      (local `llamacpp` entries are omitted unless explicitly configured in
-//      Odea), with `active_model` marked as default;
-//   3. Built-in defaults (`knownWindows`: Mistral Large 4, Mistral 5 Flash and
-//      Nano with 1M context, Mistral Medium 3.5 with 256k), only when the
-//      installed Vibe is known to ship them (`builtinModelsMinVersion`).
-//      Otherwise nothing is named and Vibe keeps its own default model.
+// Order: machine configuration, then the user's Vibe config (mistral `[[models]]` only; llamacpp only when set in Odea), then built-in defaults.
+// Built-ins are offered only to a Vibe known to ship them.
 
 import (
 	"fmt"
@@ -25,13 +15,9 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// builtinModelsMinVersion: the first Vibe version measured to know the built-in
-// Mistral models without a `[[models]]` block of the user (Vibe 3.1.5 schema).
-// An older or unreadable version is never offered the built-in list: Vibe would
-// not find the model in its own `config.toml` and the launch would fail.
+// The first Vibe version known to ship the built-in Mistral models (Vibe 3.1.5 schema). An older or unreadable version is never offered them: the launch would fail.
 const builtinModelsMinVersion = "3.1.5"
 
-// builtinModelsKnown (pure): whether this Vibe version knows the built-in list.
 func builtinModelsKnown(version string) bool {
 	have, err := toolcompat.ParseVersion(version)
 	if err != nil {
@@ -45,16 +31,13 @@ func builtinModelsKnown(version string) bool {
 }
 
 const (
-	defaultModelID = "mistral-large-4-0"
-	// mistralWindow1M: minimal safe pre-fetch fallback window for Mistral Large 4.
-	mistralWindow1M = 1_048_576
-	// mistralWindow256K: minimal safe pre-fetch fallback window for other models.
+	defaultModelID    = "mistral-large-4-0"
+	mistralWindow1M   = 1_048_576
 	mistralWindow256K = 262_144
 )
 
 var _ contract.CatalogConsumer = (*Agent)(nil)
 
-// WireCatalog implements contract.CatalogConsumer.
 func (a *Agent) WireCatalog(r contract.CatalogReader) {
 	a.mu.Lock()
 	a.catalog = r
@@ -67,10 +50,9 @@ func (a *Agent) catalogSnapshot() contract.CatalogReader {
 	return a.catalog
 }
 
-// modelRe: a valid Vibe model alias or identifier (no leading dash, no spaces).
+// No leading dash or spaces: the value is passed on as a command-line argument.
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$`)
 
-// ModelAllowed (pure): nil if the model alias/identifier is safe to pass to Vibe.
 func ModelAllowed(model string) error {
 	if !modelRe.MatchString(model) || len(model) > 100 {
 		return fmt.Errorf("unreadable model %q for vibe", model)
@@ -78,8 +60,6 @@ func ModelAllowed(model string) error {
 	return nil
 }
 
-// DefaultModels (pure): minimal safe pre-fetch Mistral model when no catalog,
-// `config.toml`, or machine `modeles` list is present.
 func DefaultModels() []contract.CatalogModel {
 	return []contract.CatalogModel{
 		{ID: defaultModelID, Label: "Mistral Large 4", Default: true, Window: mistralWindow1M},
@@ -95,8 +75,6 @@ func (a *Agent) defaultModels() []contract.CatalogModel {
 	return DefaultModels()
 }
 
-// fallbackWindowForModel (pure): minimal safe pre-fetch context window when
-// neither `config.toml` nor the server catalog supplies one.
 func fallbackWindowForModel(id string) int {
 	low := strings.ToLower(strings.TrimSpace(id))
 	if low == defaultModelID || strings.HasPrefix(low, "mistral-large-4") {
@@ -122,9 +100,6 @@ type parsedTOMLModel struct {
 	maxContextLength int
 }
 
-// ParseConfigModels (pure): extracts Mistral models from Vibe's `config.toml`
-// (`active_model` and `[[models]]` tables). Non-Mistral providers such as
-// `llamacpp` are skipped. Returns nil if no Mistral models are defined.
 func ParseConfigModels(configTOML string) []contract.CatalogModel {
 	return parseConfigModelsWithCatalog(configTOML, nil)
 }
@@ -261,9 +236,6 @@ func parseTOMLInt(raw string) int {
 	return n
 }
 
-// CatalogModels: contract.ModelCatalog. Machine configuration first, then
-// `$VIBE_HOME/config.toml`, then catalog / safe built-in defaults when this
-// Vibe version knows them (else none: Vibe keeps its own default).
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	cat := a.catalogSnapshot()
 	if l := contract.ConfModels(a.conf); l != nil {
@@ -297,7 +269,7 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return a.defaultModels()
 }
 
-// defaultModel: the catalog's default model ("": leave to Vibe's own default).
+// Empty means Vibe keeps its own default model.
 func (a *Agent) defaultModel() string {
 	l := a.CatalogModels()
 	for _, m := range l {
@@ -311,7 +283,6 @@ func (a *Agent) defaultModel() string {
 	return ""
 }
 
-// windowOf: the context window for `model`, falling back to catalog / safe default.
 func (a *Agent) windowOf(model string) int {
 	if model != "" {
 		for _, m := range a.CatalogModels() {

@@ -10,9 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Message reactions: emoji validation, aliasing and grouping.
-
-// Reaction represents an emoji reaction placed by a session or human user on a message.
 type Reaction struct {
 	ID          int64
 	MessageID   int64
@@ -66,7 +63,6 @@ var reactionPalette = map[string]string{
 }
 
 var reactionAliases = map[string]string{
-	// Palette English keys.
 	"agreed":         "👍",
 	"love-it":        "❤️",
 	"well-done":      "🎉",
@@ -79,28 +75,27 @@ var reactionAliases = map[string]string{
 	"warning":        "⚠️",
 	"not-convinced":  "😕",
 	"disagree":       "👎",
-	// Common French and short aliases.
-	"d-accord":      "👍",
-	"j-adore":       "❤️",
-	"bien-joue":     "🎉",
-	"merci":         "🙏",
-	"valide":        "✅",
-	"je-regarde":    "👀",
-	"a-reflechir":   "🤔",
-	"vas-y":         "🚀",
-	"attention":     "⚠️",
-	"pas-convaincu": "😕",
-	"pas-d-accord":  "👎",
-	"mort-de-rire":  "😂",
-	"mdr":           "😂",
-	"plie-de-rire":  "🤣",
-	"bisou":         "😘",
-	"bisous":        "😘",
-	"canon":         "🔥",
-	"feu":           "🔥",
-	"bluffant":      "🤯",
-	"bonne-idee":    "💡",
-	"100":           "💯",
+	"d-accord":       "👍",
+	"j-adore":        "❤️",
+	"bien-joue":      "🎉",
+	"merci":          "🙏",
+	"valide":         "✅",
+	"je-regarde":     "👀",
+	"a-reflechir":    "🤔",
+	"vas-y":          "🚀",
+	"attention":      "⚠️",
+	"pas-convaincu":  "😕",
+	"pas-d-accord":   "👎",
+	"mort-de-rire":   "😂",
+	"mdr":            "😂",
+	"plie-de-rire":   "🤣",
+	"bisou":          "😘",
+	"bisous":         "😘",
+	"canon":          "🔥",
+	"feu":            "🔥",
+	"bluffant":       "🤯",
+	"bonne-idee":     "💡",
+	"100":            "💯",
 }
 
 const emojiVariationSelector = "\ufe0f"
@@ -129,10 +124,6 @@ func isEmojiModifierRune(r rune) bool {
 		(r >= 0xE0020 && r <= 0xE007F)
 }
 
-// IsSingleEmoji reports whether s is a single valid Unicode emoji grapheme
-// (1 to 16 code points): simple emoji, variation selector, skin tone modifier,
-// two-letter regional flag, keycap sequence, or ZWJ sequence. Plain text,
-// spaces, and multiple adjacent emojis are rejected.
 func IsSingleEmoji(s string) bool {
 	runes := []rune(s)
 	if len(runes) < 1 || len(runes) > maxReactionEmojiLen {
@@ -166,14 +157,12 @@ func isKeycapSequence(runes []rune) bool {
 	return true
 }
 
-// isJoinedEmojiSequence validates a base emoji, its modifiers and Zero-Width
-// Joiner compositions.
 func isJoinedEmojiSequence(runes []rune) bool {
 	waitBase := true
 	seenBase := false
 	for _, r := range runes {
 		switch {
-		case r == 0x200D: // Zero-Width Joiner connects two bases into one emoji.
+		case r == 0x200D:
 			if waitBase || !seenBase {
 				return false
 			}
@@ -243,9 +232,6 @@ func normalizeReactionKey(raw string) string {
 	return strings.Trim(b.String(), "-")
 }
 
-// ResolveReaction resolves a raw reaction input (direct emoji, bare heart or
-// warning sign without variation selector, or label shortcut) into a canonical
-// single Unicode emoji.
 func ResolveReaction(raw string) (string, bool) {
 	t := strings.TrimSpace(raw)
 	if t == "" {
@@ -267,9 +253,6 @@ func ResolveReaction(raw string) (string, bool) {
 	return "", false
 }
 
-// ValidateEmoji resolves label shortcuts and verifies that the reaction is a
-// single valid Unicode emoji within schema bounds. A refused label is answered
-// with the closest known one, so the caller can correct itself in one step.
 func ValidateEmoji(raw string) (string, *Refusal) {
 	emoji, ok := ResolveReaction(raw)
 	if !ok {
@@ -287,11 +270,7 @@ func ValidateEmoji(raw string) (string, *Refusal) {
 	return emoji, nil
 }
 
-// ClosestReactionLabel returns the known reaction label — a palette key or an
-// alias — closest to a refused input, by edit distance between normalized
-// keys; ties go to the alphabetically first label. It returns "" when the
-// input is empty. The closest label is a suggestion, never an acceptance: two
-// labels are never guessed to mean the same thing.
+// The closest label is a suggestion, never an acceptance: two labels are never guessed to mean the same thing.
 func ClosestReactionLabel(raw string) string {
 	key := normalizeReactionKey(raw)
 	if key == "" {
@@ -306,8 +285,6 @@ func ClosestReactionLabel(raw string) string {
 	return best
 }
 
-// reactionLabels lists every label a reaction answers to: the palette keys
-// and the aliases. sortedReactionLabels makes the closest one deterministic.
 func reactionLabels() []string {
 	out := make([]string, 0, len(reactionAliases))
 	for label := range reactionAliases {
@@ -322,8 +299,6 @@ func sortedReactionLabels() []string {
 	return out
 }
 
-// reactionLabelDistance is the Levenshtein distance between two normalized
-// labels, capped at a small bound: anything longer cannot be the closest.
 func reactionLabelDistance(a, b string) int {
 	ra, rb := []rune(a), []rune(b)
 	if len(ra) > len(rb) {
@@ -348,7 +323,6 @@ func reactionLabelDistance(a, b string) int {
 	return prev[len(ra)]
 }
 
-// GroupReactions aggregates raw Reaction rows by emoji while preserving first-seen order.
 func GroupReactions(reactions []Reaction, actor Actor) []ReactionGroup {
 	if len(reactions) == 0 {
 		return []ReactionGroup{}

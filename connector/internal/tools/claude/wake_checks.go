@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// folderFound: a turn starts in the conversation's working directory; without
-// it the wake-up is noted as failed.
 func (c *Claude) folderFound(key string, r *launchedConversation, folder string) bool {
 	if folder == "" {
 		// without a working directory, the turn would not start in the right place
@@ -23,10 +21,9 @@ func (c *Claude) folderFound(key string, r *launchedConversation, folder string)
 	return true
 }
 
-// globalMCPBlocksWake: a new process loads the global MCP servers, so either
-// wake-up is audited first. The messages stay waiting until the file or the
-// allowlist changes, and the audit is retried with the wake-up backoff: the
-// file is large and the delivery watch ticks twice a second.
+// A new process loads the global MCP servers, so each wake-up is audited first.
+// The messages stay waiting until the file or the allowlist changes; the audit is retried with the wake-up backoff.
+// The file is large and the delivery watch ticks twice a second.
 func (c *Claude) globalMCPBlocksWake(key string, r *launchedConversation) bool {
 	c.lmu.Lock()
 	env, role := r.Env, r.Role

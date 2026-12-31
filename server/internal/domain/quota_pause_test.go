@@ -37,9 +37,8 @@ func TestQuotaPauseHoldsOnlyItsQuota(t *testing.T) {
 		quota                  string
 		geminiHeld, claudeHeld bool
 	}{
-		"gemini": {"gemini", true, false},
-		"claude": {"claude-gpt", false, true},
-		// The key older versions write holds the whole account.
+		"gemini":        {"gemini", true, false},
+		"claude":        {"claude-gpt", false, true},
 		"whole account": {"", true, true},
 	} {
 		acc := quotaPausedAccount(now, c.quota)

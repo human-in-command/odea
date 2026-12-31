@@ -93,6 +93,19 @@ test('machineCounters counts active tools, approved projects, and open sessions 
   });
 });
 
+test('machineCounters leaves out missing repositories and counts one per row', () => {
+  const c = col(1, 'box-a', {
+    repos: [
+      { name: 'alpha', path: '/src/alpha', checked: true },
+      { name: 'alpha', path: '/old/alpha', checked: true },
+      { name: 'gone', path: '/src/gone', checked: true, missing: true },
+      { name: 'beta', path: '/src/beta', checked: false },
+    ],
+  });
+  const { projects, totalProjects } = L.machineCounters(c, toolsOf);
+  assert.deepEqual({ projects, totalProjects }, { projects: 2, totalProjects: 3 });
+});
+
 test('statusFilterCounts tallies total, live, away (incl. cut), and pending machines', () => {
   const cols = [
     col(1, 'a', { health: 'live' }),

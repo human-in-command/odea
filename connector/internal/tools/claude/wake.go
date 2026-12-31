@@ -1,15 +1,6 @@
-// The wake-up of a dead conversation: driven by the watch of the delivery (one
-// per served session), as ZCode hooks onto its own (zcode/delivery.go watchOver →
-// zcode/wake.go drive).
-//
-// The messages of a dead conversation wait on the machine
-// (claude-attente/<key>/): dropped there by Deliver when the channel is dead and
-// the conversation is known to the table, they are grouped into a single turn
-// `claude --resume <key> -p` (a conversation spawned by Odea wakes instead as a
-// background session, wake_bg.go, without Remote Control) — never a spontaneous
-// restart: without a waiting message the conversation stays dead but served (its
-// polling says it is wakeable). A channel that comes back (the conversation
-// reopened by a human) receives what was waiting.
+// Messages of a dead conversation wait on the machine and go in one `claude --resume <key> -p` turn; a conversation spawned by Odea wakes as a background session instead (wake_bg.go).
+// Never a spontaneous restart: without a waiting message the conversation stays dead but served.
+// A channel that comes back (the conversation reopened by a human) receives what was waiting.
 package claude
 
 import (
@@ -28,7 +19,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// watchS: the pace of the wake-up watch (that of the ZCode box).
 const watchS = 500 * time.Millisecond
 
 func (c *Claude) pendingFolder(key string) string {
@@ -54,8 +44,6 @@ func files(d string) []string {
 	return out
 }
 
-// identFromName: the message identifier in a file name of our own
-// (`…-agora-<ident>.json`), "" otherwise.
 func identFromName(name string) string {
 	base := strings.TrimSuffix(name, filepath.Ext(name))
 	if i := strings.Index(base, "-agora-"); i >= 0 {
@@ -64,7 +52,6 @@ func identFromName(name string) string {
 	return ""
 }
 
-// pendingMessages: the conversation's waiting Odea messages, in order.
 func pendingMessages(d string) []string {
 	var out []string
 	for _, f := range files(d) {
@@ -94,10 +81,6 @@ func move(de, toPath string) error {
 	return os.Remove(de)
 }
 
-// depositPending: a message for a dead but wakeable conversation (known to
-// the table): it waits for the resume turn on the machine, as in the ZCode box.
-// Returns false if the conversation is not wakeable — the channel error then
-// goes back up to Deliver.
 func (c *Claude) depositPending(key, text, ident string) (bool, error) {
 	if !c.WokenByConnector(key) {
 		return false, nil
@@ -111,8 +94,6 @@ func (c *Claude) depositPending(key, text, ident string) (bool, error) {
 	if err := os.MkdirAll(d, 0o700); err != nil {
 		return true, err
 	}
-	// Dropped for a previous turn, or already carried by the one in progress:
-	// nothing.
 	if already(ident, d) || already(ident, c.inProgressFolder(key)) {
 		return true, nil
 	}
@@ -131,8 +112,6 @@ func (c *Claude) depositPending(key, text, ident string) (bool, error) {
 	return true, os.Rename(tmp, filepath.Join(d, name))
 }
 
-// watchOver: the delivery loop that carries the wake-up (one per served session;
-// without a conversation known to the table, it does nothing).
 func (l *claudeDelivery) watchOver() {
 	t := time.NewTicker(watchS)
 	defer t.Stop()
@@ -146,11 +125,8 @@ func (l *claudeDelivery) watchOver() {
 	}
 }
 
-// drive: called by the delivery watch. A resume turn in progress: nothing; at
-// its end, its messages are reported as delivered (success) or put back to
-// waiting (failure). Without a turn: waiting messages and a dead channel → one
-// `--resume` turn that carries them all; a live channel → the waiting messages go
-// through it (the conversation woke on its own).
+// Without a turn, waiting messages and a dead channel make one `--resume` turn carrying them all; a live channel takes them itself (the conversation woke on its own).
+// A turn in progress: nothing. Its end reports its messages as delivered, or puts them back to waiting.
 func (c *Claude) drive(l *claudeDelivery) {
 	c.lmu.Lock()
 	r := c.byKey(l.key)
@@ -162,7 +138,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 	c.lmu.Unlock()
 	if pid != 0 {
 		if c.alive(pid, start) {
-			return // a resume turn in progress
+			return
 		}
 		c.turnEnd(r)
 		c.lmu.Lock()
@@ -171,8 +147,6 @@ func (c *Claude) drive(l *claudeDelivery) {
 	}
 	msgs := pendingMessages(c.pendingFolder(l.key))
 	if len(msgs) == 0 {
-		// Nothing waits any more (delivered, or taken by a channel that came back): the
-		// streak of wake-up failures, if there was one, is closed.
 		c.lmu.Lock()
 		r.succeed()
 		c.lmu.Unlock()
@@ -195,10 +169,8 @@ func (c *Claude) drive(l *claudeDelivery) {
 	if !c.folderFound(l.key, r, folder) {
 		return
 	}
-	// (C): Claude is logged out on the machine — any wake-up would hit the login
-	// and lose its messages. They stay in the queue, the outage is not counted; the
-	// return of the login delivers them (one trial wake-up per logoutProbe,
-	// against a false observation).
+	// Claude logged out on the machine: a wake-up would hit the login and lose its messages, so they stay in the queue, outside the outage count.
+	// Their delivery waits for the login; one trial wake-up per logoutProbe checks it.
 	if reason := c.logout(); reason != "" {
 		if !c.probeAnyway(time.Now()) {
 			c.holdForLogout(r, reason, time.Now())
@@ -207,11 +179,8 @@ func (c *Claude) drive(l *claudeDelivery) {
 		}
 		c.journal("conversation %s: %s, trial wake-up", l.key, reason)
 	}
-	// A live process already carries the conversation (woken in the background,
-	// reopened elsewhere) without its channel being the one followed yet: nothing is
-	// started — neither a copy, nor a refused turn ("That session is running in the
-	// background"); its hook shim will re-declare the channel, and vider() will pass
-	// it the messages.
+	// A live process already carries the conversation (woken in the background, or reopened elsewhere): nothing is started, neither a copy nor a refused turn.
+	// Its hook shim re-declares the channel, and the messages are then passed to it.
 	if c.aliveInRegistry(l.key) {
 		c.noteWake(r, "a process holds the conversation but its messaging channel is not responding")
 		return
@@ -234,7 +203,6 @@ func (c *Claude) drive(l *claudeDelivery) {
 	for _, f := range taken {
 		_ = move(f, filepath.Join(e, filepath.Base(f)))
 	}
-	// ended since the start of piloter? No turn.
 	if c.finishedBeforeWake(r, "before claude --resume -p") {
 		return
 	}
@@ -243,7 +211,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 		c.lmu.Lock()
 		r.Output = ""
 		c.lmu.Unlock()
-		c.turnEnd(r) // the messages go back to waiting
+		c.turnEnd(r)
 		c.noteWake(r, fmt.Sprintf("claude --resume failed (%v)", err))
 		c.TurnFailed(l.key, false, fmt.Sprintf("claude --resume failed (%v)", err))
 		c.journal("conversation %s: claude --resume failed (%v)", l.key, err)
@@ -252,8 +220,7 @@ func (c *Claude) drive(l *claudeDelivery) {
 	c.journal("conversation %s woken: claude --resume, process %d, %d message(s)", l.key, pid, len(taken))
 }
 
-// resumeTurn: starts a detached `claude --resume` for `r` (lmu not held);
-// its output goes to a file, read at the end of the turn.
+// Called with lmu not held. The output goes to a file, read at the end of the turn.
 func (c *Claude) resumeTurn(r *launchedConversation, cmd []string, folder string) (int, error) {
 	c.lmu.Lock()
 	env, role, job := r.Env, r.Role, r.Job
@@ -264,8 +231,7 @@ func (c *Claude) resumeTurn(r *launchedConversation, cmd []string, folder string
 	}
 	n := fmt.Sprintf("%s-%d-%d", job, time.Now().UnixMilli(), resumeNumber.Add(1))
 	base := filepath.Join(d, n)
-	// Outside the connector's group, like the spawn — the PID stays that of the
-	// turn (systemd-run replaces itself with the command).
+	// The PID stays that of the turn: systemd-run replaces itself with the command.
 	pid, err := c.start(c.outsideService(cmd, "odea-claude-"+n), folder, LaunchEnv(os.Environ(), env, role), base+".json", base+".err")
 	if err != nil {
 		return 0, err
@@ -274,18 +240,13 @@ func (c *Claude) resumeTurn(r *launchedConversation, cmd []string, folder string
 	c.lmu.Lock()
 	r.PID, r.Start, r.Output = pid, start, base+".json"
 	r.turnAt = time.Now() // the ⏳ line says "since"
-	// a wake-up is attempted — the "no attempt" delay will start again from what
-	// the watch sees after this turn, not before it (a turn can last: a background
-	// task holds `claude -p` open).
+	// The no-attempt delay restarts from what the watch sees after this turn, not before: a turn can last, as a background task holds `claude -p` open.
 	r.seenSince = time.Time{}
 	c.persist()
 	c.lmu.Unlock()
 	return pid, nil
 }
 
-// turnEnd: the resume turn is over. Success: its messages are reported as
-// delivered (the acknowledgement went out at the drop); failure: they go back to
-// waiting, and the next attempt waits for the pause.
 func (c *Claude) turnEnd(r *launchedConversation) {
 	c.lmu.Lock()
 	output := r.Output
@@ -305,9 +266,8 @@ func (c *Claude) turnEnd(r *launchedConversation) {
 		}
 		_ = move(f, filepath.Join(a, filepath.Base(f)))
 	}
-	c.noteEntered(r.Key, entered) // the acknowledgement goes out
-	// (C): a turn that hits the login is not an outage of the conversation — the
-	// machine is noted as logged out, the watch waits.
+	c.noteEntered(r.Key, entered)
+	// A turn that hits the login is not an outage of the conversation: the machine is noted as logged out.
 	errs := ""
 	if !ok && output != "" {
 		errs = errorsExcerpt(strings.TrimSuffix(output, ".json")+".err", b)
@@ -358,9 +318,7 @@ func (c *Claude) turnEnd(r *launchedConversation) {
 	}
 }
 
-// drain: the channel is back (the conversation reopened by a human): the
-// messages left waiting go through it, one by one like a drop; at the first one
-// that fails, we stop — the resume turn will take them.
+// Waiting messages go through the returned channel one by one; at the first failure, stop: the resume turn takes the rest.
 func (l *claudeDelivery) drain(msgs []string) {
 	for _, f := range msgs {
 		b, err := os.ReadFile(f)
@@ -378,16 +336,12 @@ func (l *claudeDelivery) drain(msgs []string) {
 			return
 		}
 		_ = os.Remove(f)
-		l.tool.noteEntered(l.key, []string{f}) // the acknowledgement goes out
+		l.tool.noteEntered(l.key, []string{f})
 	}
 }
 
-// writeToChannel: the body of Deliver without its waiting — one connection, the
-// message (always attested), the end, then the proof that the conversation took
-// it: the queue-operation line Claude Code writes to the transcript when it
-// receives it. Without a possible attestation, nothing is written: Claude Code
-// would hold the message for approval, and the drop would be counted for a
-// message that never enters the conversation.
+// The proof is the queue-operation line Claude Code writes to the transcript when it receives the message.
+// Without a possible attestation nothing is written: Claude Code would hold the message for approval, and the drop would be counted for a message that never enters the conversation.
 func (l *claudeDelivery) writeToChannel(text string) error {
 	l.mu.Lock()
 	path, token, mode := l.socket, l.effectiveToken(), l.mode
@@ -404,9 +358,8 @@ func (l *claudeDelivery) writeToChannel(text string) error {
 	marker := markerOf(text)
 	var before map[string]int64
 	if marker != "" {
-		// The sizes before writing: the proof is read after them, in what the
-		// conversation adds (a retried drop does not see the line of its previous
-		// attempt again).
+		// Sizes are taken before writing: the proof is read in what the conversation adds after them.
+		// A retried drop then does not see the line of its previous attempt again.
 		before = transcriptSizes(l.tool.transcriptPaths(l.key))
 	}
 	channel, err := openChannel(path)
@@ -424,12 +377,11 @@ func (l *claudeDelivery) writeToChannel(text string) error {
 	_ = channel.SetReadDeadline(time.Now().Add(5 * time.Second))
 	_, _ = io.Copy(io.Discard, channel) // to the end, or the timeout (not an error)
 	if marker == "" || len(before) == 0 {
-		return nil // nothing to confirm: a notice without a clear slice, transcript not found
+		return nil
 	}
 	return l.waitProof(before, marker)
 }
 
-// transcriptSizes: the current size of each transcript file that exists.
 func transcriptSizes(paths []string) map[string]int64 {
 	out := map[string]int64{}
 	for _, p := range paths {
@@ -440,13 +392,8 @@ func transcriptSizes(paths []string) map[string]int64 {
 	return out
 }
 
-// Settings of the arrival confirmation, replaceable by tests. Measured: the
-// queue-operation line usually appears within a second of the write, turn in
-// progress included (absorbed_mid_turn) — but not always (agora#23; most of
-// the unconfirmed drops measured there were a second write of a message
-// already taken, now never made: delivery.Deposit). Past the first window, the check goes on for a bounded recheck,
-// over every transcript of the conversation (one that appeared meanwhile
-// included), before the delivery is called unconfirmed.
+// The queue-operation line usually appears within a second of the write, even mid-turn (absorbed_mid_turn), but not always.
+// Past the first window, the check goes on for a bounded recheck over every transcript of the conversation, before the delivery is called unconfirmed.
 var (
 	confirmationStep        = 50 * time.Millisecond
 	confirmationTimeout     = 2 * time.Second
@@ -454,9 +401,7 @@ var (
 	confirmationRecheck     = 8 * time.Second
 )
 
-// waitProof: the marker in what the transcripts gained since the write;
-// otherwise, at the end of the bounded recheck, failure — the message is not
-// counted as dropped (held for approval, refused: it shows, and it is retried).
+// Without the marker at the end of the bounded recheck, the message is not counted as dropped: it will be retried.
 func (l *claudeDelivery) waitProof(before map[string]int64, marker string) error {
 	found := func(paths []string) bool {
 		for _, p := range paths {
@@ -493,8 +438,6 @@ func (l *claudeDelivery) waitProof(before map[string]int64, marker string) error
 	}
 }
 
-// waitMarker: the marker in what the file gained since `depuis`, waited
-// for `delai` at most (confirmation of a drop, proof of a background wake-up).
 func waitMarker(path string, since int64, marker string, timeout time.Duration) error {
 	end := time.Now().Add(timeout)
 	for {
@@ -508,8 +451,6 @@ func waitMarker(path string, since int64, marker string, timeout time.Duration) 
 	}
 }
 
-// fileTail: the content of the file from an offset (the end of a
-// transcript the session is writing).
 func fileTail(path string, since int64) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -526,13 +467,8 @@ func fileTail(path string, since int64) (string, error) {
 	return string(b), nil
 }
 
-// markerOf: a printable ASCII slice of the dropped text (without quote or
-// backslash), which will be found as is both in the bytes written to the socket
-// (pyjson.DumpsAscii does not touch it) and in the queue-operation line Claude
-// Code writes to the transcript on receiving the message (it copies the text
-// there, raw UTF-8 passes); "" if the text offers no slice long enough. ASCII
-// only: non-ASCII does not look the same on both sides (escaped on the wire, raw
-// in the transcript).
+// The marker is printable ASCII without quote or backslash: it reads the same on the socket (pyjson.DumpsAscii) and in the transcript.
+// Non-ASCII differs on both sides (escaped on the wire, raw in the transcript), so it is excluded.
 func markerOf(text string) string {
 	const (
 		minLength = 16
@@ -561,7 +497,6 @@ func markerOf(text string) string {
 	return ""
 }
 
-// path: the followed messaging socket.
 func (l *claudeDelivery) path() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

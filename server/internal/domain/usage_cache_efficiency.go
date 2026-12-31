@@ -8,9 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Cache-efficiency thresholds: gaps between two active minutes classify the
-// minute that follows, and a post-pause minute whose hit rate collapses while
-// its uncached volume far exceeds the active baseline is a cold cache reload.
 const (
 	CacheActiveGapMax         = 5 * time.Minute
 	CacheGapShortMax          = 30 * time.Minute
@@ -23,8 +20,6 @@ const (
 	coldHitThresholdMax       = 0.90
 )
 
-// UsageCacheMinute is one recorded activity minute of a session with only the
-// token counters cache-efficiency analysis needs.
 type UsageCacheMinute struct {
 	Minute     time.Time `json:"minute"`
 	Input      int64     `json:"input"`
@@ -32,9 +27,6 @@ type UsageCacheMinute struct {
 	CacheWrite int64     `json:"cache_write"`
 }
 
-// CacheGapBucket aggregates the minutes that follow a gap of one range:
-// events is the number of such minutes, plus the uncached and cache-read
-// volume they consumed and their aggregate hit rate.
 type CacheGapBucket struct {
 	Events          int      `json:"events"`
 	UncachedTokens  int64    `json:"uncached_tokens"`
@@ -42,31 +34,23 @@ type CacheGapBucket struct {
 	HitRatePct      *float64 `json:"hit_rate_pct"`
 }
 
-// SessionCacheEfficiency summarizes how well a session reused its prompt cache
-// over a window: totals, the active-startup split of uncached volume, the
-// cold-reload waste after pauses, and the pause-gap distribution.
 type SessionCacheEfficiency struct {
-	PromptTokens          int64          `json:"prompt_tokens"`
-	UncachedTokens        int64          `json:"uncached_tokens"`
-	CacheReadTokens       int64          `json:"cache_read_tokens"`
-	HitRatePct            *float64       `json:"hit_rate_pct"`
-	ActiveUncachedTokens  int64          `json:"active_uncached_tokens"`
-	StartupUncachedTokens int64          `json:"startup_uncached_tokens"`
-	ColdReloadTokens      int64          `json:"cold_reload_tokens"`
-	ColdReloadEvents      int            `json:"cold_reload_events"`
-	ColdReloadSharePct    *float64       `json:"cold_reload_share_pct"`
-	GapActive             CacheGapBucket `json:"gap_active"`
-	Gap5to30m             CacheGapBucket `json:"gap_5_30m"`
-	Gap30to60m            CacheGapBucket `json:"gap_30_60m"`
-	GapOver60m            CacheGapBucket `json:"gap_over_60m"`
-	// Marks lists the minutes behind ColdReloadEvents and the cache losses, for
-	// the minute detail. Not part of the wire summary.
-	Marks []CacheMinuteMark `json:"-"`
+	PromptTokens          int64             `json:"prompt_tokens"`
+	UncachedTokens        int64             `json:"uncached_tokens"`
+	CacheReadTokens       int64             `json:"cache_read_tokens"`
+	HitRatePct            *float64          `json:"hit_rate_pct"`
+	ActiveUncachedTokens  int64             `json:"active_uncached_tokens"`
+	StartupUncachedTokens int64             `json:"startup_uncached_tokens"`
+	ColdReloadTokens      int64             `json:"cold_reload_tokens"`
+	ColdReloadEvents      int               `json:"cold_reload_events"`
+	ColdReloadSharePct    *float64          `json:"cold_reload_share_pct"`
+	GapActive             CacheGapBucket    `json:"gap_active"`
+	Gap5to30m             CacheGapBucket    `json:"gap_5_30m"`
+	Gap30to60m            CacheGapBucket    `json:"gap_30_60m"`
+	GapOver60m            CacheGapBucket    `json:"gap_over_60m"`
+	Marks                 []CacheMinuteMark `json:"-"`
 }
 
-// CacheMinuteMark flags one in-window minute: a cold reload after a pause, or a
-// cache loss in the middle of activity (same collapse of the hit rate with the
-// same uncached excess, but without a pause before it).
 type CacheMinuteMark struct {
 	Minute time.Time
 	Kind   UsageMinuteEventKind
@@ -92,8 +76,6 @@ type ToolCacheEfficiency struct {
 	GapOver60m            CacheGapBucket `json:"gap_over_60m"`
 }
 
-// ToolCacheEfficiencyInput pairs one session's efficiency with its tool and
-// resolved provider for aggregation.
 type ToolCacheEfficiencyInput struct {
 	Tool       string
 	Provider   string
@@ -124,10 +106,7 @@ func bucketHitRate(b *CacheGapBucket) {
 	b.HitRatePct = hitRatePct(b.CacheReadTokens, b.UncachedTokens+b.CacheReadTokens)
 }
 
-// ComputeSessionCacheEfficiency classifies the activity minutes of one session
-// over [since, until) using a lookback before since only to know the gap that
-// precedes the first in-window minute. It returns nil when the session shows
-// no prompt volume in the window.
+// The lookback before since is only read to know the gap that precedes the first in-window minute.
 func ComputeSessionCacheEfficiency(startedAt, since, until time.Time, minutes []UsageCacheMinute) *SessionCacheEfficiency {
 	sorted := make([]UsageCacheMinute, 0, len(minutes))
 	for _, m := range minutes {
@@ -185,8 +164,6 @@ func ComputeSessionCacheEfficiency(startedAt, since, until time.Time, minutes []
 	return eff
 }
 
-// classifyCacheMinute updates the efficiency of one in-window minute from the
-// gap that precedes it, feeding the active baseline and cold-reload candidates.
 func classifyCacheMinute(
 	eff *SessionCacheEfficiency,
 	startedAt, minute, prevMinute time.Time,
@@ -223,8 +200,6 @@ func classifyCacheMinute(
 	bucket.CacheReadTokens += cacheRead
 }
 
-// applyColdReloads flags post-pause minutes whose hit rate fell below the
-// threshold while their uncached volume exceeded the active per-minute baseline.
 func applyColdReloads(eff *SessionCacheEfficiency, candidates []coldReloadCandidate, activeUncachedPerMin int64, threshold float64) {
 	for _, c := range candidates {
 		hitRate := 1.0
@@ -245,8 +220,8 @@ func applyColdReloads(eff *SessionCacheEfficiency, candidates []coldReloadCandid
 	}
 }
 
-// AggregateToolCacheEfficiency merges per-session results per (tool, provider),
-// recomputing every percentage on the summed counters. It never returns nil.
+// Every percentage is recomputed on the summed counters, never averaged.
+// It never returns nil.
 func AggregateToolCacheEfficiency(inputs []ToolCacheEfficiencyInput) []ToolCacheEfficiency {
 	type toolKey struct {
 		tool     string

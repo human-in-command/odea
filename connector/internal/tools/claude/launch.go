@@ -18,8 +18,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// LaunchModeFor: contract.LaunchMode — `--permission-mode` as is
-// (LaunchCommand); "" for a mode the spawn refuses.
 func (*Claude) LaunchModeFor(permission string) string {
 	for _, p := range Permissions {
 		if p == permission {
@@ -29,8 +27,7 @@ func (*Claude) LaunchModeFor(permission string) string {
 	return ""
 }
 
-// LaunchCommand follows `commande_lancement` (pure): the first message is
-// the last argument, never an option.
+// The first message is the last argument, never an option.
 func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 	known := false
 	for _, p := range Permissions {
@@ -48,20 +45,16 @@ func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 	if d.RemoteControl {
 		cmd = append(cmd, "--remote-control", d.Name)
 	}
-	// The model requested at spawn (alias or full identifier, both accepted by
-	// claude --model — the catalog only returns full identifiers, the only ones
-	// visible to the measurement).
+	// Alias or full identifier, both accepted by `claude --model`; the catalog only returns full identifiers.
 	if d.Model != "" {
 		cmd = append(cmd, "--model", d.Model)
 	}
-	// The requested effort level (`odea lancer --effort`, or the former session's
-	// for a handoff), validated by Odea.
 	if d.Reasoning != "" {
 		cmd = append(cmd, "--effort", d.Reasoning)
 	}
 	iso := d.Isolation
 	if iso != "worktree" {
-		iso = "aucune" // the default of a spawn: on the repository
+		iso = "aucune"
 	}
 	cmd = append(cmd, LaunchSettings(iso, d.PromptCacheTTL)...)
 	cmd = append(cmd, d.Args...)
@@ -71,12 +64,8 @@ func LaunchCommand(binary string, d contract.Launch) ([]string, error) {
 	return append(cmd, d.Instruction), nil
 }
 
-// settingsWithoutIsolation: Claude Code gives background sessions the "Background
-// Session" prompt and refuses them any write into the main tree until they have
-// entered a worktree. `worktree.bgIsolation: none` removes it: the session works
-// on the repository. Measured (CLI 2.1.319): passed as `--settings` to
-// `claude --bg`, it applies to the session served by the daemon; without it,
-// "Error writing file" in the main tree.
+// Without `worktree.bgIsolation: none` a background session cannot write into the main tree
+// ("Error writing file"). Measured on CLI 2.1.319: as `--settings` of `claude --bg`, it applies to the served session.
 const settingsWithoutIsolation = `{"worktree":{"bgIsolation":"none"}}`
 
 func normalizePromptCacheTTL(ttl string) string {
@@ -90,7 +79,6 @@ func normalizePromptCacheTTL(ttl string) string {
 	}
 }
 
-// LaunchSettings builds the `--settings` JSON for spawn and `--bg --resume`.
 // Empty promptCacheTTL keeps the exact former isolation output.
 func LaunchSettings(isolation, promptCacheTTL string) []string {
 	noIso := isolation == "aucune"
@@ -113,9 +101,6 @@ func LaunchSettings(isolation, promptCacheTTL string) []string {
 	return []string{"--settings", buf.String()}
 }
 
-// LaunchEnv follows `env_lancement`: the connector's environment without
-// what belongs to another session, plus the machine configuration, plus the role
-// (common core with `tools/zcode` in `machine.LaunchEnv`).
 func LaunchEnv(base []string, extra map[string]string, role string) []string {
 	return machine.LaunchEnv(base, discardedEnv, extra, role)
 }
@@ -148,9 +133,6 @@ func ErrorName(err error) string {
 	return "OSError"
 }
 
-// execute: `subprocess.run(cmd, capture_output=True, timeout=…)`; the exit
-// code, stdout, stderr. An error: the process could not run, or the timeout
-// expired.
 func execute(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error) {
 	ctx, end := context.WithTimeout(context.Background(), timeout)
 	defer end()
@@ -197,8 +179,6 @@ func (c *Claude) runCLI(cmd []string, folder string, env []string, timeout time.
 	return execute(cmd, folder, env, timeout)
 }
 
-// outsideService: the command outside the connector's control group
-// (machine.OutsideService); without a primitive set, as is.
 func (c *Claude) outsideService(cmd []string, unit string) []string {
 	if c.offService == nil {
 		return cmd
@@ -206,7 +186,6 @@ func (c *Claude) outsideService(cmd []string, unit string) []string {
 	return c.offService(cmd, unit)
 }
 
-// Launch: the session in `d.Folder` (already checked by the connector).
 func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 	binary := d.Binary
 	if binary == "" {
@@ -233,8 +212,6 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 	if err := c.checkGlobalMCP(env); err != nil {
 		return nil, contract.NewRefusal("%v", err)
 	}
-	// The directory, already validated under the machine roots by the connector, is
-	// approved for Claude Code if it is not yet.
 	approval, err := c.approveForLaunch(d.Folder, env)
 	if err != nil {
 		return nil, err
@@ -308,8 +285,6 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 	if d.RemoteControl {
 		via += " --remote-control"
 	}
-	// The conversation enters the connector's table: dead, it will be woken
-	// (claude --resume).
 	c.recordLaunched(job, key, d, binary)
 	if key != "" {
 		c.startFirstLoginWatch(key, job, started)
@@ -319,10 +294,8 @@ func (c *Claude) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 
 func (c *Claude) LaunchCondition(i *contract.Installation) string { return binaryCondition(i) }
 
-// Terminate: `claude stop <job>`. `WithoutSession` (the server designates a
-// spawn that never declared itself, by its action) only trusts the connector's
-// spawn table: job known and not already stopped, otherwise refusal — before any
-// command.
+// `WithoutSession` (a spawn that never declared itself, found by its action) trusts only the connector's spawn
+// table: refused before any command unless the job is known and not already stopped.
 func (c *Claude) Terminate(target contract.TerminateTarget) (string, error) {
 	job := target.Job
 	if !jobRe.MatchString(job) {
@@ -341,11 +314,8 @@ func (c *Claude) Terminate(target contract.TerminateTarget) (string, error) {
 		binary = "claude"
 	}
 	sessionKey := target.SessionKey
-	// The end is decided BEFORE `claude stop`, as outside a spawn (decideEnd): a
-	// wake-up that arrives during the stop sees it. Observed on a real session: the
-	// table only recorded it when the stop returned; the wake-up, already past its
-	// check, went all the way to `claude rm` (2 s later) and then
-	// `--bg --resume`. A failed stop gives the conversation back to the wake-ups.
+	// The end is decided BEFORE `claude stop`: a wake-up that arrives during the stop must see it (observed: the
+	// wake-up went on to `--bg --resume` 2 s after `claude rm`). A failed stop gives the conversation back to the wake-ups.
 	cancel, fresh := c.markJobEnd(job)
 	code, out, errs, err := c.runCLI([]string{binary, "stop", job}, "", nil, 60*time.Second)
 	if err != nil {
@@ -357,12 +327,8 @@ func (c *Claude) Terminate(target contract.TerminateTarget) (string, error) {
 		if m == "" {
 			m = out
 		}
-		// The `--bg` job no longer exists (daemon restarted) — the conversation then
-		// only lives through the connector's `claude --resume` resumes, and
-		// `claude stop` fails ("couldn't confirm … was stopped"). If no live process
-		// carries it in the registry, the end succeeds anyway: the conversation leaves
-		// the wake-ups, the connector stops waking it. A live process carries it? A real
-		// failure, the end will be requested again.
+		// The `--bg` job may no longer exist (daemon restarted): `claude stop` then fails, and the end succeeds if no live
+		// process carries the conversation in the registry. A live process carrying it is a real failure: the end is requested again.
 		if key := c.keyOf(sessionKey, job); key != "" && c.hasPrimitive() && !c.aliveInRegistry(key) {
 			if fresh {
 				c.terminateConversation(job)
@@ -374,7 +340,6 @@ func (c *Claude) Terminate(target contract.TerminateTarget) (string, error) {
 		cancel()
 		return "", contract.NewFailure("claude stop %s : %s", job, contract.Prefix(strings.TrimSpace(m), 300))
 	}
-	// The conversation leaves the wake-up table.
 	if fresh {
 		c.terminateConversation(job)
 	}
@@ -383,8 +348,6 @@ func (c *Claude) Terminate(target contract.TerminateTarget) (string, error) {
 
 func (c *Claude) TerminateCondition(i *contract.Installation) string { return binaryCondition(i) }
 
-// keyOf: the session key targeted by an end — that of the action parameters,
-// otherwise that of the wake-up table for this job.
 func (c *Claude) keyOf(sessionKey, job string) string {
 	if sessionKey != "" {
 		return sessionKey
@@ -397,7 +360,6 @@ func (c *Claude) keyOf(sessionKey, job string) string {
 	return ""
 }
 
-// ListSessions: the registry sessions.
 func (c *Claude) ListSessions() ([]contract.LocalSession, error) {
 	var out []contract.LocalSession
 	for _, e := range c.Registry() {
@@ -416,24 +378,20 @@ func (c *Claude) ListSessionsCondition(*contract.Installation) string {
 	return ""
 }
 
-// WireApproval: contract.RepositoryApproval.
 func (c *Claude) WireApproval(checked func(repo string) bool) {
 	c.cmu.Lock()
 	defer c.cmu.Unlock()
 	c.checked = checked
 }
 
-// checkedRepo: the folder's project (machine.ResolveProject) is ticked in
-// Odea, otherwise the refusal — the one rule of every tool.
+// Refused unless the folder's project is ticked in Odea: the one rule of every tool.
 func (c *Claude) checkedRepo(folder string) error {
 	judge := c.ApprovalJudge()
 	_, err := machine.CheckedProject(folder, machine.HostProjectRules(c.gitRoot, judge), judge)
 	return err
 }
 
-// ApprovalJudge: the repository's tick box in Odea — discovery counts "to
-// approve" from it, no longer from Claude Code's trust file. Without a judge:
-// nothing is approved.
+// Discovery counts "to approve" from the tick box, not from Claude Code's trust file.
 func (c *Claude) ApprovalJudge() func(string) bool {
 	c.cmu.Lock()
 	checked := c.checked
@@ -441,10 +399,7 @@ func (c *Claude) ApprovalJudge() func(string) bool {
 	return func(repo string) bool { return checked != nil && checked(repo) }
 }
 
-// ClaudeTrust: what Claude Code's trust file says about a directory,
-// re-read on each call (ConfigFile; $CLAUDE_CONFIG_DIR included). Only used
-// for the initial state of the tick boxes at installation (an already approved
-// repository starts ticked).
+// Only read for the initial state of the tick boxes at installation.
 func (c *Claude) ClaudeTrust() func(string) bool {
 	p := Projects(ConfigFile(os.Environ()))
 	return func(path string) bool { return IsApproved(path, p) }

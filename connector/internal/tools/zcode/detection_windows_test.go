@@ -1,8 +1,5 @@
 package zcode
 
-// detection and spawn line on Windows — never the real binary, only test files and
-// pure functions.
-
 import (
 	"os"
 	"path/filepath"
@@ -51,8 +48,6 @@ func TestConfiguredBinaryWindows(t *testing.T) {
 			t.Errorf("Binaire(%s) sous windows : %q, attendu %q", cases.path, had, cases.expected)
 		}
 	}
-	// On Linux, the x bit decides: without it, refusal; with it, accepted even without
-	// an extension.
 	if had := trialZCode(t, &simulatedMachine{}, bare).Binary(); had != "" {
 		t.Errorf("Binaire(%s) sous linux sans bit x : %q, attendu \"\"", bare, had)
 	}
@@ -80,8 +75,6 @@ func TestAppCandidates(t *testing.T) {
 	}
 }
 
-// cliLine: the embedded app takes its script first; a configured .cmd/.bat goes
-// through cmd.exe (CreateProcess does not run scripts); a direct CLI goes as is.
 func TestCLILine(t *testing.T) {
 	for _, cases := range []struct {
 		binary, script, goos string
@@ -124,8 +117,6 @@ func TestCLIScript(t *testing.T) {
 	}
 }
 
-// scopeCondition: the refusal "ported on Linux and Windows only" outside both, and
-// acceptance as soon as the machine supports spawning and the binary exists.
 func TestScopeCondition(t *testing.T) {
 	inst := &contract.Installation{Binary: `C:\P\ZCode.exe`}
 	if r := scopeCondition(&windowsTrialMachine{}, inst); r != "ZCode spawning is supported on Linux and Windows only (tested there only)" {

@@ -52,7 +52,6 @@ func TestSrvAnyLotH2ContentWireParity(t *testing.T) {
 		}
 		assertRawParity(t, "attachmentPreviewImageResponse", newResp, oldResp)
 
-		// Pointer field FormatPt on PDF preview: nil -> null.
 		pdfNull := attachmentPreviewPDF{Pages: 3, FormatPt: nil}
 		oldPDFNull := struct {
 			Pages    int     `json:"pages"`
@@ -94,7 +93,6 @@ func TestSrvAnyLotH2ContentWireParity(t *testing.T) {
 		}
 		assertRawParity(t, "documentHumanState", docStateNull, oldDocStateNull)
 
-		// Content *string with omitempty: absent when nil, present when &"".
 		docAbsent := DocumentResponse{ID: 1, SecretLike: []string{}}
 		docEmpty := DocumentResponse{ID: 1, SecretLike: []string{}, Content: &empty}
 		bAbs, _ := json.Marshal(docAbsent)

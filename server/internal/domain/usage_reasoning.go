@@ -13,9 +13,6 @@ var usageModelEffortSuffixRE = regexp.MustCompile(`(?i)-(low|medium|high|xhigh|m
 
 const maxUsageReasoningLen = 40
 
-// BaseModelID strips a trailing reasoning effort suffix ("-low", "-medium",
-// "-high", "-xhigh", "-max") from a model identifier while preserving other
-// model suffixes such as "-fast".
 func BaseModelID(model string) string {
 	s := strings.TrimSpace(model)
 	if s == "" {
@@ -24,8 +21,6 @@ func BaseModelID(model string) string {
 	return usageModelEffortSuffixRE.ReplaceAllString(s, "")
 }
 
-// ModelEffortSuffix returns the lowercase reasoning effort encoded as a suffix
-// of a model identifier, or "" when none is present.
 func ModelEffortSuffix(model string) string {
 	m := usageModelEffortSuffixRE.FindStringSubmatch(strings.TrimSpace(model))
 	if len(m) < 2 {
@@ -34,8 +29,6 @@ func ModelEffortSuffix(model string) string {
 	return strings.ToLower(m[1])
 }
 
-// NormalizeUsageReasoning trims, lowercases and bounds a reasoning effort slug
-// to the storage constraint (max 40 runes). Empty input returns "".
 func NormalizeUsageReasoning(raw string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))
 	if s == "" {
@@ -47,10 +40,7 @@ func NormalizeUsageReasoning(raw string) string {
 	return s
 }
 
-// EffectiveMinuteReasoning resolves the reasoning level in force for a minute
-// of usage: the minute's own recorded reasoning wins; minutes recorded before
-// per-minute tracking fall back to the session's current reasoning, then to any
-// effort suffix carried by the model identifier.
+// Minutes recorded before per-minute tracking fall back to the session's reasoning, then to the model's effort suffix.
 func EffectiveMinuteReasoning(minuteReasoning, sessionReasoning, model string) string {
 	if r := NormalizeUsageReasoning(minuteReasoning); r != "" {
 		return r
@@ -61,17 +51,10 @@ func EffectiveMinuteReasoning(minuteReasoning, sessionReasoning, model string) s
 	return ModelEffortSuffix(model)
 }
 
-// ReasoningRank returns the relative order of a reasoning effort (1=low..5=max),
-// or 0 when unknown.
 func ReasoningRank(level string) int {
 	return effortOrder[NormalizeUsageReasoning(level)]
 }
 
-// MatchesReasoningFilter reports whether level satisfies filter:
-//   - "" matches everything;
-//   - ">level" matches levels strictly above level (e.g. ">medium" -> high, xhigh, max);
-//   - ">=level" matches level and everything above it;
-//   - otherwise exact normalized equality.
 func MatchesReasoningFilter(level, filter string) bool {
 	f := strings.ToLower(strings.TrimSpace(filter))
 	if f == "" {
@@ -90,8 +73,6 @@ func MatchesReasoningFilter(level, filter string) bool {
 	return NormalizeUsageReasoning(level) == NormalizeUsageReasoning(f)
 }
 
-// UsageMinuteSample holds aggregated counters for one (bar, reasoning) bucket
-// of a session within a usage window.
 type UsageMinuteSample struct {
 	Bar                int64
 	Reasoning          string
@@ -104,8 +85,6 @@ type UsageMinuteSample struct {
 	RequestsReported   bool
 }
 
-// UsageReasoningSlice aggregates one session's usage at a single reasoning
-// level across a usage window, including per-bar token splits.
 type UsageReasoningSlice struct {
 	Reasoning         string             `json:"reasoning"`
 	Tokens            int64              `json:"tokens"`
@@ -119,8 +98,6 @@ type UsageReasoningSlice struct {
 	Bars              [][5]int64         `json:"bars"`
 }
 
-// MergeUsageBars sums token counters across all reasoning levels per bar and
-// returns non-empty bars sorted by bar index ascending.
 func MergeUsageBars(samples []UsageMinuteSample) [][5]int64 {
 	byBar := make(map[int64][5]int64)
 	for _, s := range samples {
@@ -144,9 +121,6 @@ func MergeUsageBars(samples []UsageMinuteSample) [][5]int64 {
 	return out
 }
 
-// BuildSessionReasoningSlices groups a session's minute/bar samples by their
-// effective reasoning level (with fallback to sessionReasoning and model suffix
-// for legacy minutes). Slices are ordered by descending tokens, then reasoning.
 func BuildSessionReasoningSlices(samples []UsageMinuteSample, sessionReasoning, model string) []UsageReasoningSlice {
 	type acc struct {
 		slice      UsageReasoningSlice
@@ -240,9 +214,6 @@ type UsageModelBreakdown struct {
 	RequestsMeasure apiv3.MeasureState `json:"requests_measure"`
 }
 
-// BuildModelReasoningBreakdown aggregates usage by (base model, reasoning).
-// A model used at two reasoning levels yields two entries, and a session that
-// switched reasoning mid-window contributes each part to its respective line.
 func BuildModelReasoningBreakdown(sessions []UsageSessionModelInput, limit int) []UsageModelBreakdown {
 	type key struct {
 		model     string

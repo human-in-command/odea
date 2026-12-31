@@ -8,7 +8,6 @@ import (
 	"time"
 )
 
-// itemIDs collects the ids of a list response's items.
 func itemIDs(body map[string]any) map[int64]map[string]any {
 	out := map[int64]map[string]any{}
 	items, _ := body["items"].([]any)
@@ -21,9 +20,8 @@ func itemIDs(body map[string]any) map[int64]map[string]any {
 	return out
 }
 
-// #130 & #1913: a deck the human already received stays in their lists while its
-// author revises it in a later round; a first draft appears in Documents as
-// in_preparation without changing any counter, while staying out of the thread list.
+// A deck the human already received stays in their lists through later revisions; a first draft
+// shows in Documents only (#130, #1913).
 func TestDeckRevisedInLaterRoundStaysListed(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -34,7 +32,6 @@ func TestDeckRevisedInLaterRoundStaysListed(t *testing.T) {
 	firstDraft := e.seedDeck(t, "First draft", "read", "draft", "human")
 	e.seedBlock(t, firstDraft, "Body", nil)
 
-	// The human filed the delivered deck; its author then opened round 2 and added a block.
 	if _, err := e.pool.Exec(ctx, `INSERT INTO deck_reads (user_id, deck_id, seen_at, opened_at, filed_at, filed_comment, max_block_id)
 		VALUES ($1, $2, $3, $3, $3, 'decided', (SELECT COALESCE(MAX(id), 0) FROM blocks WHERE deck_id = $2))`,
 		e.userID, revised, e.now.Add(time.Hour)); err != nil {

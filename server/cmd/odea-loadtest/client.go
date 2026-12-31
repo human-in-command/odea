@@ -117,7 +117,6 @@ func (c *apiClient) ensureOperatorCookie(ctx context.Context, cfg config) (strin
 		}
 	}
 
-	// Instance already initialized (or setup did not set cookie directly): log in.
 	status, body, hdrs, _, err := c.doJSON(ctx, c.httpClient, http.MethodPost, "/api/v3/ui/login",
 		map[string]string{"X-Odea-Interface": "1"},
 		map[string]any{

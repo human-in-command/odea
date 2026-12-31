@@ -141,7 +141,6 @@ func TestProjectIndexSheetTitleFollowsMergeAndNeverUsesDisplayName(t *testing.T)
 	}
 	idx := NewProjectIndex(repos, nil, nil, nil)
 
-	// Merged repository follows MergedIntoID to the surviving repository's sheet title.
 	srcID := int64(10)
 	resolved, ok := idx.Resolve(SessionProjectInput{RepositoryID: &srcID})
 	if !ok {
@@ -159,7 +158,6 @@ func TestProjectIndexSheetTitleFollowsMergeAndNeverUsesDisplayName(t *testing.T)
 		t.Fatalf("unexpected public name for merged project: %+v", pub)
 	}
 
-	// Repository without a sheet title keeps SheetTitle empty (DisplayName is never used).
 	labID := int64(30)
 	lab, ok := idx.Resolve(SessionProjectInput{RepositoryID: &labID})
 	if !ok {
@@ -214,7 +212,6 @@ func TestExtractSystemEventAgentRefsAndSanitizeSystemText(t *testing.T) {
 		t.Fatalf("SanitizeSystemText =\n  %q\nwant\n  %q", sanitized, want)
 	}
 
-	// Bare name MUST NOT corrupt an homonymous owner handle followed by '@'.
 	homonymLine := "agora-claude@bob-pc removed agora-claude@alice-pc from the thread."
 	sanitizedHomonym := SanitizeSystemText(homonymLine, []AgentTextMask{
 		{
@@ -228,7 +225,6 @@ func TestExtractSystemEventAgentRefsAndSanitizeSystemText(t *testing.T) {
 		t.Fatalf("homonym SanitizeSystemText =\n  %q\nwant\n  %q", sanitizedHomonym, wantHomonym)
 	}
 
-	// Historical withdrawal lines (bare name only, no '@', no agent_id) extract BareNames and mask cleanly.
 	oldWithdrawEv := []byte(`{"agent":"secret-client-claude","team":"Core Team","withdrawn_by":"Alice"}`)
 	oldWithdrawText := "secret-client-claude is no longer available to Core Team (withdrawn by Alice). Mandate lifted: secret-client-claude, who held it, is gone."
 	wRefs := ExtractSystemEventAgentRefs(oldWithdrawEv, oldWithdrawText)

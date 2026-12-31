@@ -1,10 +1,5 @@
 package vibe
 
-// Turn survival across connector restarts and re-adoption of in-flight turns
-// lives in the shared spine (tools/turnspine); this file keeps the vibe names
-// as thin wrappers, plus what is vibe-only (the export directory, the message
-// acknowledgements — the delivery queue moves in a later PR).
-
 import (
 	"fmt"
 	"os"
@@ -16,7 +11,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// The shared types, under the vibe names.
 type persistedTurn = turnspine.Persisted
 type tailOfTurn = turnspine.Tail
 
@@ -32,10 +26,8 @@ func (a *Agent) alive(pid int, start string) bool { return turnspine.Alive(a.mac
 
 func (a *Agent) turnBusy(c *conversation) bool { return turnspine.TurnBusy(a, c) }
 
-// TurnsInFlight: contract.TurnsInFlight.
 func (a *Agent) TurnsInFlight() []string { return turnspine.TurnsInFlight(a, "vibe") }
 
-// ResumeTurns: contract.ResumesTurns.
 func (a *Agent) ResumeTurns() { turnspine.ResumeTurns(a) }
 
 func (a *Agent) reconcileTurn(c *conversation) { turnspine.ReconcileTurn(a, c) }
@@ -53,7 +45,6 @@ func (a *Agent) turnsRoot() string {
 	return turnspine.DefaultTurnsRoot("vibe")
 }
 
-// exportDirFor: per-turn `--output-dir` path under the connector's turns folder.
 func (a *Agent) exportDirFor(unit string) string {
 	if a.launchFile == nil && a.turnsFolder == "" {
 		return ""
@@ -81,10 +72,7 @@ func turnUnitName(c *conversation) string {
 	return turnspine.TurnUnitName("vibe", name)
 }
 
-// stopPid: the spine's tree kill, under the vibe name.
 func stopPid(pid int) error { return turnspine.StopPid(pid) }
-
-// -- message acknowledgements: in the shared spine (turnspine) ------------
 
 func (a *Agent) acknowledgeMessages(c *conversation, ids []string) {
 	turnspine.Acknowledge(a, c.SpineKey(), ids)
@@ -95,7 +83,6 @@ var (
 	_ contract.ResumesTurns  = (*Agent)(nil)
 )
 
-// renderPersistedResume: a later turn readopted from disk — fold its result in.
 func (a *Agent) renderPersistedResume(c *conversation, ev *persistedTurn, output, errs string, startedAt time.Time) {
 	r, errs := a.collectResult(c, output, errs, errProcessExited, ev.OutputDir, startedAt)
 	a.noteResult(c, r)

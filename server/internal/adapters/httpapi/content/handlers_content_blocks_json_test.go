@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// goldenBlock is the block of the golden cases: a decided text block at version 2.
 func goldenBlock() domain.Block {
 	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	return domain.Block{
@@ -19,9 +18,7 @@ func goldenBlock() domain.Block {
 	}
 }
 
-// TestBlockJSONWireShape pins the block object on the wire: keys, null versus
-// absent fields, and the attachment and section variants. The expected strings
-// were produced by the map-based encoder before the block became a typed struct.
+// Pins the block object on the wire. Expected strings come from the former map-based encoder.
 func TestBlockJSONWireShape(t *testing.T) {
 	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	withSection := func(content string) domain.Block {

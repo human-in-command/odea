@@ -1,11 +1,5 @@
 package claude
 
-// Delivery of a Claude Code session by the connector, taken as is from
-// `LivraisonClaude` (agora_outil_claude.py): the session's messaging socket, the
-// authentication line with the messaging token, the mode attestation envelope,
-// one connection per message; polling through the socket and the PID (same start
-// time).
-
 import (
 	"crypto/sha256"
 	"encoding/hex"
@@ -35,9 +29,7 @@ func pySpace(r rune) bool {
 	return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
 }
 
-// escapeEnvelope: `re.sub(r"<(?!\\)(?=/?\s*cross-session-message)",
-// r"<\\\\", texte, flags=re.I)`: a `<` that would open an envelope tag in the
-// body becomes `<\\`.
+// A `<` that would open an envelope tag in the body becomes `<\\`.
 func escapeEnvelope(text string) string {
 	var b strings.Builder
 	for i := 0; i < len(text); i++ {
@@ -59,8 +51,6 @@ func escapeEnvelope(text string) string {
 	return b.String()
 }
 
-// Wrap follows `envelopper`: the attestation envelope recognized by
-// Claude Code; the sender is the connector.
 func Wrap(text, mode string) string {
 	return `<` + Envelope + ` from="odea-connector" from-name="odea-connector" from-mode="` + mode +
 		`">` + "\n" + escapeEnvelope(text) + "\n</" + Envelope + ">"
@@ -103,9 +93,7 @@ func dumpsASCIIString(s string) string {
 	return b.String()
 }
 
-// DeliveryLines follows `lignes_de_livraison`: what goes onto the messaging
-// socket (the authentication if a token is known, then the message), in Python's
-// `json.dumps` (ASCII).
+// Encoded as Python's `json.dumps` writes it (ASCII).
 func DeliveryLines(text, token, mode string) []byte {
 	if mode != "" {
 		text = Wrap(text, mode)
@@ -118,9 +106,7 @@ func DeliveryLines(text, token, mode string) []byte {
 	return []byte(b.String())
 }
 
-// PeerKeyFile: the box key that Claude Code publishes for its peers,
-// `~/.claude/sessions/<pid>.<sha256(absolute path of the socket)>.key` (read in
-// the 2.1.286 binary: `V(pid, socket)`).
+// Box key Claude Code publishes for its peers (2.1.286 binary): `<pid>.<sha256(socket path)>.key`.
 func PeerKeyFile(root string, pid int, socket string) string {
 	abs, err := filepath.Abs(socket)
 	if err != nil {
@@ -150,22 +136,19 @@ func ReadPeerKey(path string) string {
 }
 
 type claudeDelivery struct {
-	tool     *Claude
-	key      string
-	mu       sync.Mutex
-	sid      int64
-	socket   string
-	token    string
-	pid      int
-	start    string
-	mode     string
-	lock     contract.Lock
-	lockPath string
-	// the wake-up watch (one per served session).
-	stop    chan struct{}
-	stopped bool
-	// The messages that entered the channel and have not been collected yet, and
-	// those waiting on the machine (file name → identifier).
+	tool        *Claude
+	key         string
+	mu          sync.Mutex
+	sid         int64
+	socket      string
+	token       string
+	pid         int
+	start       string
+	mode        string
+	lock        contract.Lock
+	lockPath    string
+	stop        chan struct{}
+	stopped     bool
 	directs     []string
 	expectedSet map[string]string
 	onEntry     func()
@@ -179,9 +162,8 @@ func (l *claudeDelivery) startOf(pid int) string {
 	return d
 }
 
-// effectiveToken: the messaging token the hook shim passed on; without it, the
-// key Claude Code publishes for its peers (the `peerToken`), re-read on each
-// drop: a session resumed without a token stays deliverable.
+// Without a token from the hook shim, the peer key is re-read on each drop: a
+// session resumed without one stays deliverable.
 func (l *claudeDelivery) effectiveToken() string {
 	if l.token != "" || l.pid <= 0 {
 		return l.token
@@ -196,28 +178,22 @@ func (l *claudeDelivery) Deliver(text string, msg *contract.DeliveryMessage) err
 	}
 	err := l.writeToChannel(text)
 	if err == nil {
-		l.noteDelivered(ident, true) // entered
+		l.noteDelivered(ident, true)
 		return nil
 	}
-	// A refused attestation or an unconfirmed delivery are not a dead channel — the
-	// session is alive and its channel works, no resume turn will take the message.
-	// The failure propagates as is: visible, and the message will be retried when it
-	// is taken (the cursor has not moved).
+	// A refused attestation or an unconfirmed delivery is not a dead channel: no resume turn would take
+	// the message. The failure propagates as is; the cursor has not moved, so the message is retried.
 	var ec *confirmationError
 	if errors.Is(err, errUnknownMode) || errors.As(err, &ec) {
 		return err
 	}
-	// The channel does not answer. The conversation is known to the connector's
-	// table — dead but wakeable: the message waits for the resume turn on the machine
-	// (the acknowledgement goes out: the connector has taken it over). Outside the
-	// table (desktop, remote driving from elsewhere): the failure propagates as
-	// before.
+	// Known to the table (dead but wakeable): the message waits for the resume turn on the machine, and the
+	// acknowledgement goes out. Outside the table the failure propagates as before.
 	taken, derr := l.tool.depositPending(l.key, text, ident)
 	if !taken {
 		name := socketErrorName(l.tool.machine, err)
 		if errors.Is(err, fs.ErrNotExist) || name == "FileNotFoundError" {
-			// The socket is gone: the session ended while the message was on its
-			// way (Claude Code removes it at exit). Not a delivery failure.
+			// The socket is gone when the session ended in transit (Claude Code removes it at exit): not a delivery failure.
 			return contract.NewSessionEndedRefusal(fmt.Sprintf("session ended: socket %s gone", l.path()))
 		}
 		return contract.NewFailure("socket %s : %s", l.path(), name)
@@ -225,7 +201,7 @@ func (l *claudeDelivery) Deliver(text string, msg *contract.DeliveryMessage) err
 	if derr != nil {
 		return contract.NewFailure("waiting for resume: %s", ErrorName(derr))
 	}
-	l.noteDelivered(ident, false) // delivered, not read
+	l.noteDelivered(ident, false)
 	return nil
 }
 
@@ -247,9 +223,7 @@ func (l *claudeDelivery) Pulse() (bool, string, bool) {
 	l.mu.Lock()
 	path, pid, start := l.socket, l.pid, l.start
 	l.mu.Unlock()
-	// What the connector's table says about this conversation (mirror of
-	// zcodeDelivery.Pulse): ended, the end is already decided by the action being
-	// reported; known and dead, the connector wakes it — it is not detached.
+	// Mirror of zcodeDelivery.Pulse.
 	r := l.tool.launchedByKey(l.key)
 	dead := func(why string) (bool, string, bool) {
 		if r != nil {
@@ -265,8 +239,7 @@ func (l *claudeDelivery) Pulse() (bool, string, bool) {
 				l.tool.journal("%s", reason)
 				return false, reason, false
 			}
-			// (C): wakeable, but not while Claude is logged out on the machine — the polling
-			// says so.
+			// Wakeable, but not while Claude is logged out on the machine (the polling says so).
 			if reason := l.tool.logout(); reason != "" {
 				return true, "conversation " + l.key + " dead: " + reason +
 					"; woken by claude --resume when connection returns", false
@@ -274,7 +247,6 @@ func (l *claudeDelivery) Pulse() (bool, string, bool) {
 			return true, "conversation " + l.key + " stopped: woken by claude --resume on incoming message", false
 		}
 		if l.tool.endDecided(l.key) {
-			// stopped by an end outside a spawn, being reported.
 			return false, "conversation " + l.key + " ended by Odea", true
 		}
 		return false, why, false
@@ -302,9 +274,8 @@ func (l *claudeDelivery) Pulse() (bool, string, bool) {
 }
 
 func (l *claudeDelivery) Refresh(sig contract.Signal) {
-	// (D): the same key under a new Odea session (a resume declared before the
-	// former delivery was closed) — not a signal from the served session
-	// (compaction, re-declaration).
+	// The same key under a new Odea session (a resume declared before the former delivery closed): not a
+	// signal from the served session.
 	l.mu.Lock()
 	fresh := sig.WithSessionID && sig.SessionID != 0 && sig.SessionID != l.sid
 	pid := l.pid
@@ -315,11 +286,8 @@ func (l *claudeDelivery) Refresh(sig contract.Signal) {
 	if fresh {
 		l.tool.reopenIfResumed(l.key, pid)
 	}
-	// The re-declaration of a served session links its conversation to the connector
-	// (it enters the wake-up table).
 	l.tool.linkUp(l.key, sig)
-	// A signal silent about the mode does not unlearn an attestation — the connector
-	// keeps one from what it knows (attestation.go).
+	// A signal silent about the mode does not unlearn an attestation (attestation.go).
 	mode := sig.Mode
 	if !attestable(mode) {
 		mode = l.tool.knownMode(l.key)
@@ -342,15 +310,11 @@ func (l *claudeDelivery) Refresh(sig contract.Signal) {
 	}
 }
 
-// Detail: how the session is served, for the log and introspection. No more
-// "mode attestation" — the "Réveil" line of the welcome sheet states the delivery
-// in plain words, the "Permissions" line the mode (contract/wakeup.go); the
-// attested mode stays in the envelope (`from-mode`), Claude Code's protocol.
+// The attested mode stays in the envelope (`from-mode`): Claude Code's protocol.
 func (l *claudeDelivery) Detail() string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.tool.WokenByConnector(l.key) {
-		// apart from the channel, the session's messaging.
 		return "by the machine connector; stopped, woken by claude --resume"
 	}
 	return "by the machine connector"
@@ -367,7 +331,7 @@ func (l *claudeDelivery) Close() error {
 	l.onEntry = nil
 	if !l.stopped {
 		l.stopped = true
-		close(l.stop) // the wake-up watch stops
+		close(l.stop)
 	}
 	v := l.lock
 	l.lock = nil
@@ -379,20 +343,13 @@ func (l *claudeDelivery) Close() error {
 	return nil
 }
 
-// HandoffIdentity follows `identite_relais`: `<agent>|<depot>|<cle>`,
-// sanitized; the delivery lock is `<etat>/v2_<identite>.lock` (that of the former
-// relay: never two deliverers).
+// The delivery lock, `v2_<identity>.lock`: never two deliverers for one session.
 func HandoffIdentity(name, repo, key string) string { return state.Safe(name + "|" + repo + "|" + key) }
 
-// heldLock follows `verrou_tenu`: a shared, non-blocking probe (variable:
-// tests replace it).
 var heldLock = machine.LockHeld
 
-// OpenDelivery follows `ouvrir_livraison`: the messaging socket (that of the
-// hook shim, otherwise that of the registry) exists, and the session's delivery
-// lock is free. Error: *contract.Refusal. A dead but wakeable conversation (known to
-// the connector's table) opens without a live channel — its messages wait for the
-// resume turn, which is the case of a resume after the machine restarts.
+// A dead but wakeable conversation opens without a live channel: its messages wait for the resume
+// turn (e.g. after a machine restart).
 func (c *Claude) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	if s.Version != "" && VersionBelow(s.Version, MessagingVersion) {
 		return nil, contract.NewRefusal("version %s on %s (no messaging)", s.Version, MessagingVersion)
@@ -420,9 +377,8 @@ func (c *Claude) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (co
 	}
 	mode := sig.Mode
 	if !attestable(mode) {
-		// The hook shim saw nothing (a --bg session born from a spare of the daemon:
-		// neither permission_mode in the hook, nor CLI in the ancestry) — the connector
-		// attests from what it knows about the conversation.
+		// The hook shim sees no mode (no permission_mode in its input, no CLI in its ancestry) for a `--bg`
+		// session born from a daemon spare: the connector attests from what it knows.
 		mode = c.knownMode(s.Key)
 	}
 	clean := filepath.Join(c.stateDir, "v2_"+HandoffIdentity(name, repo, s.Key)+".lock")
@@ -456,8 +412,8 @@ func (c *Claude) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (co
 	if pid > 0 {
 		liv.start = liv.startOf(pid)
 	}
-	// (D): a live resume of a conversation ended by Odea makes it wakeable again.
+	// A live resume of a conversation ended by Odea makes it wakeable again.
 	c.reopenIfResumed(s.Key, pid)
-	go liv.watchOver() // the wake-up, if needed
+	go liv.watchOver()
 	return c.deliveries.Keep(s.Key, liv), nil
 }

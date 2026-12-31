@@ -1,11 +1,7 @@
 package grok
 
-// Read-only privacy guard for Grok Build (`config.toml`).
-//
-// Before any launch or resume turn, the adapter reads `~/.grok/config.toml`
-// (or `$GROK_HOME/config.toml`, or `outils.grok.config`) and refuses to start
-// unless all required privacy/safety keys are explicitly set to their safe
-// values. The adapter NEVER creates or modifies `config.toml`.
+// Read-only: the adapter never creates or modifies `config.toml`; it refuses any launch or resume
+// unless every required privacy/safety key is explicitly set to its safe value.
 
 import (
 	"fmt"
@@ -17,15 +13,12 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// PrivacyRule describes a single required TOML setting in Grok Build's config.
 type PrivacyRule struct {
 	Section string
 	Key     string
 	Want    string
 }
 
-// RequiredPrivacyRules are the five settings that must be locked down in
-// Grok Build's `config.toml` before the connector will run a turn.
 var RequiredPrivacyRules = []PrivacyRule{
 	{Section: "features", Key: "telemetry", Want: "false"},
 	{Section: "telemetry", Key: "trace_upload", Want: "false"},
@@ -34,9 +27,6 @@ var RequiredPrivacyRules = []PrivacyRule{
 	{Section: "diagnostics", Key: "error_reporting", Want: "false"},
 }
 
-// VerifyPrivacyConfig (pure): parses `config.toml` and returns a human-readable
-// list of any required privacy rules that are missing or set to an unsafe value.
-// An empty slice means all required protections are in place.
 func VerifyPrivacyConfig(tomlText string) []string {
 	values := map[[2]string]string{}
 	section := ""
@@ -47,7 +37,6 @@ func VerifyPrivacyConfig(tomlText string) []string {
 		}
 		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
 			hdr := strings.TrimSpace(line[1 : len(line)-1])
-			// Ignore array-of-tables headers (`[[...]]`).
 			if strings.HasPrefix(hdr, "[") && strings.HasSuffix(hdr, "]") {
 				section = ""
 				continue
@@ -87,9 +76,7 @@ func VerifyPrivacyConfig(tomlText string) []string {
 	return issues
 }
 
-// grokHome resolves the directory of Grok Build's `auth.json`,
-// `models_cache.json` and `config.toml` (`$GROK_HOME`, else `~/.grok`) without
-// writing it; "" when unknown.
+// Resolves the directory without writing it; "" when unknown.
 func (a *Agent) grokHome() string {
 	if gh := strings.TrimSpace(os.Getenv("GROK_HOME")); gh != "" {
 		return machine.Expand(gh)
@@ -100,7 +87,6 @@ func (a *Agent) grokHome() string {
 	return filepath.Join(a.Home, ".grok")
 }
 
-// configPath resolves the path to Grok Build's `config.toml` without writing it.
 func (a *Agent) configPath() string {
 	if a.Conf.Config != "" {
 		return machine.Expand(a.Conf.Config)
@@ -111,8 +97,6 @@ func (a *Agent) configPath() string {
 	return ""
 }
 
-// CheckPrivacyConfig reads `config.toml` read-only and returns a refusal if
-// the file is missing, unreadable, or fails any rule in RequiredPrivacyRules.
 func (a *Agent) CheckPrivacyConfig() error {
 	path := a.configPath()
 	if path == "" {

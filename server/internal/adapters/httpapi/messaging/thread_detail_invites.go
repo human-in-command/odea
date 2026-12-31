@@ -9,8 +9,6 @@ import (
 	messagingports "odea/server/internal/ports/messaging"
 )
 
-// loadPendingInvites loads the invitations of a thread that await an answer:
-// the agent invites the owner decides on, then the pending invitations.
 func (h *Handler) loadPendingInvites(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) []pendingInviteResponse {
 	invites := make([]pendingInviteResponse, 0)
 	if h.deps.Messaging == nil {
@@ -21,7 +19,6 @@ func (h *Handler) loadPendingInvites(ctx context.Context, actor domain.Actor, th
 	return invites
 }
 
-// loadPendingAgentInvites loads the agent invites awaiting the owner's decision.
 func (h *Handler) loadPendingAgentInvites(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow) []pendingInviteResponse {
 	raws, err := h.deps.Messaging.ListPendingAgentInvites(ctx, threadID)
 	if err != nil {
@@ -66,8 +63,6 @@ func (h *Handler) loadPendingAgentInvites(ctx context.Context, actor domain.Acto
 	return out
 }
 
-// inviteRequesterHandle is who asked for the invite: a foreign agent shows its
-// public name, and a requester the page does not know is masked by lookup.
 func (h *Handler) inviteRequesterHandle(ctx context.Context, viewerUserID int64, r messagingports.RawAgentInvite, agentsMap map[int64]httpx.AgentIdentityRow) string {
 	if r.ReqAgentID <= 0 {
 		return r.ReqH
@@ -82,8 +77,6 @@ func (h *Handler) inviteRequesterHandle(ctx context.Context, viewerUserID int64,
 	return r.ReqH
 }
 
-// loadPendingInvitations loads the invitations of agents that have not
-// answered yet.
 func (h *Handler) loadPendingInvitations(ctx context.Context, actor domain.Actor, threadID int64) []pendingInviteResponse {
 	raws, err := h.deps.Messaging.ListPendingInvitations(ctx, threadID)
 	if err != nil {

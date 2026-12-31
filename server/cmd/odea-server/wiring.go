@@ -35,16 +35,12 @@ import (
 	machinesports "odea/server/internal/ports/machines"
 )
 
-// buildInfo is what the server reports about its own build and database.
 type buildInfo struct {
-	version string
-	commit  string
-	// unknownMigrations: recorded in the database, absent from this build.
+	version           string
+	commit            string
 	unknownMigrations []string
 }
 
-// buildHandler wires the HTTP handler and, when a database is configured,
-// the worker service. Without a database it only serves the health routes.
 func buildHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *workerapp.Service, error) {
 	if err := prepareThumbnailCacheDir(cfg); err != nil {
 		return nil, nil, err
@@ -77,8 +73,6 @@ func prepareThumbnailCacheDir(cfg config) error {
 	return nil
 }
 
-// connectDatabase opens the PostgreSQL pool and applies the migrations when
-// requested.
 func connectDatabase(ctx context.Context, cfg config, logger *slog.Logger, cleanups *cleanupStack) (*pgxpool.Pool, error) {
 	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -95,9 +89,7 @@ func connectDatabase(ctx context.Context, cfg config, logger *slog.Logger, clean
 	return pool, nil
 }
 
-// warnNewerDatabase logs one warning when the database records migrations this
-// server does not carry, and returns their names. The server starts either way:
-// refusing would block the way back from a newer version.
+// The server starts anyway: refusing would block the way back from a newer version.
 func warnNewerDatabase(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) []string {
 	unknown, err := postgres.UnknownMigrations(ctx, pool)
 	if err != nil {
@@ -110,8 +102,6 @@ func warnNewerDatabase(ctx context.Context, pool *pgxpool.Pool, logger *slog.Log
 	return unknown
 }
 
-// openEventBackends builds the event bus and the ephemeral store of the
-// deployment profile: Valkey for the cluster profile, PostgreSQL otherwise.
 func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk ports.Clock, cleanups *cleanupStack) (ports.EventBus, ephemeralStore, error) {
 	switch cfg.Profile {
 	case profileCluster:
@@ -133,8 +123,6 @@ func openEventBackends(ctx context.Context, cfg config, pool *pgxpool.Pool, clk 
 	}
 }
 
-// openObjectStore builds the attachment store: S3 when an endpoint is set,
-// in memory otherwise.
 func openObjectStore(ctx context.Context, cfg config, logger *slog.Logger, cleanups *cleanupStack) (ports.ObjectStore, error) {
 	if cfg.S3Endpoint == "" {
 		logger.Warn("ODEA_S3_ENDPOINT not set; using in-memory attachment store")
@@ -158,8 +146,6 @@ func openObjectStore(ctx context.Context, cfg config, logger *slog.Logger, clean
 	return s3Store, nil
 }
 
-// loadSecretKeys builds the content key ring: the active key, or one that lasts
-// until restart when none is set, plus the former keys kept for decryption.
 func loadSecretKeys(cfg config, logger *slog.Logger) (domain.SecretKeyRing, error) {
 	ring, err := loadActiveSecretKey(cfg, logger)
 	if err != nil {
@@ -192,7 +178,6 @@ func loadActiveSecretKey(cfg config, logger *slog.Logger) (domain.SecretKeyRing,
 	return ring, nil
 }
 
-// repositories groups the PostgreSQL repositories the services share.
 type repositories struct {
 	txMgr          *postgres.TxManager
 	auth           *postgres.AuthRepo
@@ -235,7 +220,6 @@ func newRepositories(pool *pgxpool.Pool, contentEncryption domain.ContentEncrypt
 	}
 }
 
-// services groups the application services the HTTP layer and the worker use.
 type services struct {
 	auth         *authapp.Service
 	enrollment   *machinesapp.EnrollmentService
@@ -251,14 +235,11 @@ type services struct {
 	ui           *uiapp.Service
 }
 
-// ephemeralStore is the volatile state store: what the HTTP layer reads and
-// writes, and the purge the sweeper runs.
 type ephemeralStore interface {
 	httpapi.EphemeralStore
 	ports.ExpiryPurger
 }
 
-// stores groups the infrastructure the services are built on.
 type stores struct {
 	eventBus          ports.EventBus
 	ephemeral         ephemeralStore
@@ -315,8 +296,6 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	}
 }
 
-// newWorkerConfig applies the configured overrides to the default worker
-// configuration.
 func newWorkerConfig(cfg config) workerapp.Config {
 	workerCfg := workerapp.DefaultConfig()
 	workerCfg.Location = cfg.Location
@@ -335,7 +314,6 @@ func newWorkerConfig(cfg config) workerapp.Config {
 	return workerCfg
 }
 
-// workerParts groups the worker service with what the router also needs.
 type workerParts struct {
 	svc       *workerapp.Service
 	metrics   *httpx.Metrics
@@ -427,8 +405,6 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	return workerParts{svc: workerSvc, metrics: metrics, incidents: incidentSvc, updates: updates}
 }
 
-// buildDatabaseHandler wires every dependency on the configured database and
-// returns the full API handler with the worker service.
 func buildDatabaseHandler(ctx, runCtx context.Context, cfg config, clk ports.Clock, logger *slog.Logger, cleanups *cleanupStack, build buildInfo) (http.Handler, *workerapp.Service, error) {
 	pool, err := connectDatabase(ctx, cfg, logger, cleanups)
 	if err != nil {

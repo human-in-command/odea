@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// The bytes put onto the messaging socket, reference values produced once by the
-// Python `lignes_de_livraison` (auth, envelope, escaping, ASCII).
+// Reference bytes produced once by the Python original (`lignes_de_livraison`).
 func TestDeliveryLinesWitnesses(t *testing.T) {
 	b, err := os.ReadFile("../../delivery/testdata/temoins_python.json")
 	if err != nil {

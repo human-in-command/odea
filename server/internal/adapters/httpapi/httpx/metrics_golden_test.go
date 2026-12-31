@@ -12,7 +12,6 @@ import (
 	"odea/server/internal/testgolden"
 )
 
-// renderMasked serves the exposition and masks what depends on the Go runtime.
 func renderMasked(m *Metrics) []string {
 	rec := httptest.NewRecorder()
 	m.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))

@@ -28,16 +28,7 @@ type UsageLineageSession struct {
 	Relay        int
 }
 
-// BuildUsageLineage returns the handoff chain of sessionID from the oldest
-// session to the newest, or nil when the session never handed over nor took
-// over (a chain of one is not a history). Each step carries the cause and
-// duration of the handoff that left it for the next step; the last step has
-// none. When a session handed over more than once, the earliest completed
-// handoff leads the chain, so the chain stays a line.
-//
-// When visible is not nil, the steps it rejects are dropped with no trace. A
-// kept step followed by a dropped one loses its handoff cause and duration, and
-// a chain left with fewer than two steps is nil.
+// When a session handed over more than once, the earliest completed handoff leads, so the chain stays a line.
 func BuildUsageLineage(sessionID int64, edges []UsageLineageEdge, sessions []UsageLineageSession, visible func(sessionID int64) bool) []apiv3.UsageLineageStep {
 	next := make(map[int64]UsageLineageEdge)
 	prev := make(map[int64]int64)
@@ -95,9 +86,7 @@ func BuildUsageLineage(sessionID int64, edges []UsageLineageEdge, sessions []Usa
 	return steps
 }
 
-// filterLineageSteps keeps the visible steps. A step whose successor in the full
-// chain was dropped gives up its handoff cause and duration: they describe a
-// link to a step the filter hides.
+// A step whose successor was dropped gives up its handoff cause and duration: they describe a link to a step the filter hides.
 func filterLineageSteps(steps []apiv3.UsageLineageStep, visible func(int64) bool) []apiv3.UsageLineageStep {
 	kept := make([]apiv3.UsageLineageStep, 0, len(steps))
 	for i, st := range steps {

@@ -1,23 +1,6 @@
-// (C): no longer lose a message while Claude is logged out on the machine. A
-// real night: the daemon no longer renewed its token (00:21 → 03:56); the
-// connector woke 4 conversations (`claude --bg --resume`, code 0, text seen in
-// the transcript: "success"), each task stopped at once on "Login reached its
-// time limit", and their messages, taken off the queue at wake-up, were never
-// delivered again (they stayed unanswered).
-//
-// From now on:
-//   - the machine is said to be logged out when the daemon says so
-//     (connection.go: daemon-auth-status.json not contradicted by a rewrite of the
-//     credentials), or when a wake-up has just hit the login;
-//   - while logged out, the watch does not wake: messages stay in the queue, the
-//     outage (outage.go) is not counted — the session is not detached —, and the
-//     return of the login delivers them;
-//   - each `--bg` wake-up re-reads the job state (`~/.claude/jobs/<job>/
-//     state.json`): blocked on the login, its messages go back to the queue and
-//     the machine is noted as logged out;
-//   - guard rail against a false observation (a stale daemon file): a single
-//     trial wake-up per logoutProbe, all conversations together; if it
-//     fails, it loses nothing.
+// A logged-out machine loses no message: messages stay queued, and a wake-up that hits the login does not take them off the queue.
+// Logged out (the daemon says so, connection.go, or a wake-up hit the login), the watch does not wake: the outage is not counted, and the session is not detached.
+// A stale daemon file is guarded by one trial wake-up per logoutProbe, all conversations together: if it fails, nothing is lost.
 package claude
 
 import (
@@ -29,29 +12,20 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// logoutProbe: the interval of trial wake-ups during a logout;
-// wakeLoginTimeout: how long the job state is re-read after a `--bg` wake-up
-// (measured: "blocked" 3 s after the job is created); wakeLoginStep: its pace.
-// Variables: tests shorten them.
+// wakeLoginTimeout: measured "blocked" 3 s after the job is created.
 var (
 	logoutProbe      = 10 * time.Minute
 	wakeLoginTimeout = 15 * time.Second
 	wakeLoginStep    = 500 * time.Millisecond
 )
 
-// LoggedOutReason: the start of what the log and the polling say about a
-// conversation held back by the logout.
 const LoggedOutReason = "Claude signed out on this machine"
 
-// LogoutSign: does this text (job state, turn output) say that the CLI
-// must log in again? The two measured forms: `detail` "Login reached its time
-// limit", `needs` "login required — run /login · …".
+// Measured forms of a login stop: `detail` "Login reached its time limit", `needs` "login required — run /login · …".
 func LogoutSign(s string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkSignedOut, s)
 }
 
-// logout: "" if nothing indicates that Claude is logged out on the
-// machine, otherwise the reason. Lmu not held.
 func (c *Claude) logout() string {
 	ident := filepath.Join(c.root, ".credentials.json")
 	reason := ""
@@ -69,13 +43,11 @@ func (c *Claude) logout() string {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
 	if reason == "" && c.authNotLoggedIn {
-		// (A): `claude auth status` says "not logged in" (connection_state.go) —
-		// credentials in the keychain, for instance.
+		// `claude auth status` says "not logged in" (connection_state.go): credentials in the keychain, for instance.
 		reason = LoggedOutReason + " (claude auth status: not signed in)"
 	}
 	if !c.loginFailedAt.IsZero() {
 		if modTime.After(c.loginFailedAt) {
-			// Credentials rewritten since the blocked wake-up: logged in again.
 			c.loginFailedAt = time.Time{}
 		} else if reason == "" {
 			reason = LoggedOutReason + " (wake-up blocked on \"Login reached its time limit\" at " +
@@ -94,8 +66,7 @@ func (c *Claude) logout() string {
 	return reason
 }
 
-// probeAnyway: logged out, does this wake-up still go, as a trial? Only one
-// per logoutProbe for the whole machine. Lmu not held.
+// One trial wake-up per logoutProbe for the whole machine. Lmu not held.
 func (c *Claude) probeAnyway(now time.Time) bool {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -106,28 +77,22 @@ func (c *Claude) probeAnyway(now time.Time) bool {
 	return true
 }
 
-// noteFailedLogin: a wake-up hit the login — the machine is logged out until the
-// next rewrite of the credentials. Lmu not held.
+// Logged out until the next rewrite of the credentials. Lmu not held.
 func (c *Claude) noteFailedLogin() {
 	c.lmu.Lock()
 	c.loginFailedAt = time.Now()
 	c.lmu.Unlock()
 }
 
-// holdForLogout: the watch does not wake (lmu not held). Neither
-// failure nor waiting-without-attempt runs: the polling does not report the
-// outage during the logout, nor right after its return.
+// Neither a failure nor a waiting-without-attempt runs: the polling reports no outage during the logout,
+// nor right after its return.
 func (c *Claude) holdForLogout(r *launchedConversation, reason string, now time.Time) {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
 	r.wakeReason, r.failingSince, r.seenSince = reason, time.Time{}, now
 }
 
-// jobBlockedOnLogin: after a `--bg` wake-up started at `depuis`, does the job
-// state say, within wakeLoginTimeout, that the task stopped on the login? Returns
-// the state text, "" otherwise. A state from before the wake-up (file not
-// rewritten since) does not count; a turn that moves forward (a detail that is
-// not the login, or "done") closes the wait.
+// A state from before the wake-up (file not rewritten since) does not count; a turn that moves forward closes the wait.
 func (c *Claude) jobBlockedOnLogin(job string, since time.Time) string {
 	return c.jobBlockedOnLoginUntil(job, since, nil)
 }
@@ -185,10 +150,8 @@ func (c *Claude) jobBlockedOnLoginUntil(job string, since time.Time, stop <-chan
 	}
 }
 
-// wakeBlockedOnLogin: the `--bg` wake-up started but the task stopped on the
-// login — its messages go back to the queue, the machine is noted as logged out.
-// It is not a wake-up failure: neither a -p fallback (it would hit the same
-// wall), nor a failure streak (the outage would detach the session).
+// Not a wake-up failure: no -p fallback (it would hit the same wall), no failure streak (the outage would detach
+// the session).
 func (c *Claude) wakeBlockedOnLogin(r *launchedConversation, detail string) {
 	e, a := c.inProgressFolder(r.Key), c.pendingFolder(r.Key)
 	_ = os.MkdirAll(a, 0o700)
@@ -208,8 +171,6 @@ func (c *Claude) wakeBlockedOnLogin(r *launchedConversation, detail string) {
 		r.Key, cause)
 }
 
-// startFirstLoginWatch tracks the post-spawn login check goroutine so callers
-// (and tests) can cancel and join it cleanly without leaking goroutines.
 func (c *Claude) startFirstLoginWatch(key, job string, since time.Time) {
 	c.watchMu.Lock()
 	if c.watchStop == nil {
@@ -230,7 +191,6 @@ func (c *Claude) startFirstLoginWatch(key, job string, since time.Time) {
 	}()
 }
 
-// stopWatches cancels and waits for all background login-watch goroutines.
 func (c *Claude) stopWatches() {
 	c.watchMu.Lock()
 	if c.watchStop == nil {
@@ -246,8 +206,6 @@ func (c *Claude) stopWatches() {
 	c.watchWg.Wait()
 }
 
-// watchFirstLogin: the first turn of a spawn stops on the login — the machine
-// is noted as logged out, and Odea hears that the spawn failed.
 func (c *Claude) watchFirstLogin(key, job string, since time.Time, stop <-chan struct{}) {
 	detail := c.jobBlockedOnLoginUntil(job, since, stop)
 	if detail == "" {

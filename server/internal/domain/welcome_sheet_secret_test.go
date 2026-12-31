@@ -9,9 +9,6 @@ import (
 
 const welcomeSecretHeaderLine = `-H "X-Odea-Session-Secret: $ODEA_SESSION_SECRET"`
 
-// TestWelcomeSheetProtectedAPINamesSecretHeader checks that every curl example
-// of a protected session in API form names the secret header, and that the
-// access line says where the value comes from.
 func TestWelcomeSheetProtectedAPINamesSecretHeader(t *testing.T) {
 	now := time.Date(2026, 12, 7, 14, 30, 0, 0, time.UTC)
 	d := baseTestWelcomeData(now)
@@ -43,8 +40,6 @@ func TestWelcomeSheetProtectedAPINamesSecretHeader(t *testing.T) {
 	}
 }
 
-// TestWelcomeSheetUnprotectedAndCommandUnchanged checks that an unprotected
-// session and the command form never mention the secret header.
 func TestWelcomeSheetUnprotectedAndCommandUnchanged(t *testing.T) {
 	now := time.Date(2026, 12, 7, 14, 30, 0, 0, time.UTC)
 	for _, access := range []string{"api", "command"} {
@@ -62,8 +57,6 @@ func TestWelcomeSheetUnprotectedAndCommandUnchanged(t *testing.T) {
 	}
 }
 
-// TestWelcomeSheetNeverCarriesSecretValue checks that no hash-shaped or
-// secret-shaped value appears in a protected sheet.
 func TestWelcomeSheetNeverCarriesSecretValue(t *testing.T) {
 	now := time.Date(2026, 12, 7, 14, 30, 0, 0, time.UTC)
 	d := baseTestWelcomeData(now)

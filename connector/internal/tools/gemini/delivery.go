@@ -11,7 +11,7 @@ import (
 
 type entry struct {
 	id     string
-	thread string // the pointer of a cut message
+	thread string
 	text   string
 }
 
@@ -38,8 +38,6 @@ type agentDelivery struct {
 	retryAt        time.Time
 }
 
-// SetOnEntry: registers a wake-up callback fired whenever new entered IDs
-// become available for collection.
 func (l *agentDelivery) SetOnEntry(fn func()) {
 	l.mu.Lock()
 	l.onEntry = fn
@@ -59,9 +57,7 @@ func (l *agentDelivery) notifyEntry() {
 	}
 }
 
-// markEntered: records `ids` among the entered messages (without duplicates,
-// even if the entry is observed first on the stream or by PostInvocation then at
-// the end of the turn).
+// Idempotent: an entry can be observed first on the stream, then by PostInvocation, then at the end of the turn.
 func (l *agentDelivery) markEntered(ids []string) {
 	if len(ids) == 0 {
 		return
@@ -74,8 +70,6 @@ func (l *agentDelivery) markEntered(ids []string) {
 	}
 }
 
-// confirmACPEntry: marks `ids` as entered and resets the failure counter as
-// soon as the real execution of an ACP prompt is confirmed.
 func (l *agentDelivery) confirmACPEntry(ids []string) {
 	l.mu.Lock()
 	l.failures, l.next = 0, time.Time{}
@@ -156,9 +150,6 @@ func (l *agentDelivery) addEnteredLocked(ids []string) bool {
 	return added
 }
 
-// takeInTurn: called by `odea cale gemini apres-invocation` during a turn in
-// progress — takes off the queue the batch that fits, marks its messages as entered
-// at once and returns the text to inject (`""`: nothing waiting).
 func (l *agentDelivery) takeInTurn(c *conversation) string {
 	a := l.tool
 	a.beginPostInvocation(c)
@@ -215,8 +206,6 @@ func (l *agentDelivery) takeInTurn(c *conversation) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// isBusy: an active model turn is already running on this conversation (false
-// when an ACP session/prompt is only waiting for a background task).
 func (a *Agent) isBusy(key string) bool {
 	a.mu.Lock()
 	c := a.convs[key]
@@ -276,8 +265,6 @@ func (l *agentDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 	return nil
 }
 
-// inBackground: work of the agent outside the call that triggered it, counted in
-// a.travaux.
 func (a *Agent) inBackground(f func()) {
 	a.jobs.Add(1)
 	go func() {
@@ -292,15 +279,12 @@ func (l *agentDelivery) restartLocked() {
 	}
 }
 
-// restart: a delivery attempt, in the background.
 func (l *agentDelivery) restart() {
 	l.mu.Lock()
 	l.restartLocked()
 	l.mu.Unlock()
 }
 
-// failureWait: the initial delay before a new attempt after a failed turn
-// (doubled on each consecutive failure up to 10 min).
 var failureWait = 30 * time.Second
 
 func (l *agentDelivery) filterUnackedLocked(batch []entry) []entry {
@@ -373,9 +357,6 @@ func (l *agentDelivery) scheduleRetryLocked(d time.Duration) {
 	l.retryAt = target
 }
 
-// failInFlightACP: releases the in-flight state of an ACP batch that failed
-// asynchronously and, if its messages had not entered yet, puts them back at the
-// head of the queue atomically with exponential backoff.
 func (l *agentDelivery) failInFlightACP(batch []entry, alreadyEntered bool) {
 	l.mu.Lock()
 	l.removeInFlightLocked(batch)
@@ -411,16 +392,11 @@ func (l *agentDelivery) claimNextBatchLocked() ([]entry, string, bool) {
 	return batch, note, true
 }
 
-// push: a resume turn for what is waiting, if there is not one already. The
-// batch is what fits within the limit (batchThatFits); the rest waits at the head of
-// the queue for the next turn, and only what went out is acknowledged.
+// Only what went out is acknowledged; the rest waits at the head of the queue for the next turn.
 func (l *agentDelivery) push() {
 	l.mu.Lock()
 	if l.inProgress {
-		// A delivery turn is in flight: it may have seen "first turn in progress" just
-		// before the latter finished. This wake-up (the end of the first turn, a new
-		// message) is entrusted to it, so that it retries when it ends rather than after
-		// resumeWait.
+		// A delivery turn in flight may have seen "first turn in progress" just before it ended: it takes this wake-up and retries when it ends, not after resumeWait.
 		l.restartPending = true
 		l.mu.Unlock()
 		return

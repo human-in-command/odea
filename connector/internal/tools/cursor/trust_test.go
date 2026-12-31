@@ -4,10 +4,8 @@ import (
 	"testing"
 )
 
-// The human's decision: as for Claude Code, a repository under a root confirmed
-// in Odea counts as consent; spawn and resume pass --trust there. Elsewhere:
-// refusal before any spawn. Each turn carries --force and --approve-mcps; --trust
-// stays forbidden in the configuration.
+// As for Claude Code, a repository under a root confirmed in Odea counts as consent: `--trust` only comes
+// from the connector. `--trust` stays forbidden in the configuration.
 
 func hasOption(l []string, x string) bool {
 	for _, y := range l {

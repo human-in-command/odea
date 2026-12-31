@@ -9,11 +9,8 @@ import (
 	"time"
 )
 
-// TestThreadListJSONWireShape pins the thread list objects on the wire: the
-// item, its participants (own session, foreign agent, human, blank values),
-// the team, the mark, the next wakeup and the announcement. The expected
-// strings were produced by the map-based encoder before these became typed
-// structs.
+// Pins the thread list objects on the wire. Expected strings come from the former map-based
+// encoder.
 func TestThreadListJSONWireShape(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 5000000, time.UTC)
 	s := func(v string) *string { return &v }

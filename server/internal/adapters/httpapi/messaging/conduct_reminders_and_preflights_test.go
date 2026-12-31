@@ -140,7 +140,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	s1Headers := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": s1["code"].(string)}
 	s2Headers := map[string]string{"X-Odea-Token": tok["token"].(string), "X-Odea-Session": s2["code"].(string)}
 
-	// Operator opens thread with worker, reviewer, and polling-agent (human owner is creator).
 	th := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 		"subject": "Conduct and pre-flight verification",
 		"goal":    "Verify conduct reminders, pre-flights, reactions, and reachability",
@@ -153,7 +152,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	threadID := int64(th["id"].(float64))
 
 	t.Run("long_reminder, no_burst_reminder, journal_reminder and 422 journal_refused", func(t *testing.T) {
-		// 1st message: too long without summary -> too_long reminder.
 		longContent := strings.Repeat("Detailed technical context sentence. ", 50)
 		resp1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": longContent,
@@ -163,7 +161,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("expected too_long reminder, got %v", resp1["reminders"])
 		}
 
-		// Verify real reachability in recipients_status (owner@odea=interface, reviewer=listening, polling=unreachable).
 		recStatus, ok := resp1["recipients_status"].([]any)
 		if !ok || len(recStatus) != 3 {
 			t.Fatalf("expected 3 recipients_status entries, got %v", resp1["recipients_status"])
@@ -183,7 +180,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("polling-agent@workstation state = %q, want unreachable", statesByHandle["polling-agent@workstation"])
 		}
 
-		// 2nd message 10s later (with summary, so no too_long) -> no burst reminder.
 		clk.Advance(10 * time.Second)
 		resp2 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Second consecutive message right away.",
@@ -193,7 +189,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("expected no reminder for consecutive write within 60s, got %v", resp2["reminders"])
 		}
 
-		// 3rd consecutive message 90s later (outside burst window) -> journal reminder.
 		clk.Advance(90 * time.Second)
 		resp3 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Third consecutive message without waiting.",
@@ -203,7 +198,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("expected journal reminder, got %v", resp3["reminders"])
 		}
 
-		// Enable journal refusal at 4 -> 4th consecutive message returns 422 journal_refused.
 		cfg := domain.DefaultConductConfig()
 		cfg.JournalRefuseAt = 4
 		msgSvc.SetConductConfig(cfg)
@@ -217,8 +211,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("4th consecutive message status=%d error=%v, want 422 journal_refused", status4, body4["error"])
 		}
 
-		// Reviewer catches up and replies -> resets run; after 15 days with < 40 messages,
-		// goal_stale must NOT trigger yet (requires >= 3 days AND >= 40 non-system messages).
 		client.MustJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), s2Headers, nil, http.StatusOK)
 		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s2Headers, map[string]any{
 			"content": "Acknowledged, taking a look.",
@@ -232,7 +224,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("expected no goal_stale reminder under 40 messages, got %v", respQuiet["reminders"])
 		}
 
-		// Once >= 40 non-system messages exist since goal_reviewed_at, goal_stale triggers.
 		var s2AgentID, s2SessID, ownerUserID int64
 		if err := pool.QueryRow(ctx, `SELECT agent_id, id FROM sessions WHERE code = $1`, s2["code"].(string)).Scan(&s2AgentID, &s2SessID); err != nil {
 			t.Fatalf("lookup reviewer session: %v", err)
@@ -261,7 +252,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	})
 
 	t.Run("human question pre-flights enforce confirm and additional/replaces", func(t *testing.T) {
-		// Missing confirm: true -> 409 self_contained_confirmation_required.
 		st, body := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "We need to choose the deployment rollout window for the database upgrade, impacting 5 minutes of downtime.",
 			"request": map[string]any{
@@ -273,7 +263,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("missing confirm: status=%d body=%v", st, body)
 		}
 
-		// With confirm: true -> succeeds (201).
 		q1 := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "We need to choose the deployment rollout window for the database upgrade, impacting 5 minutes of downtime.",
 			"request": map[string]any{
@@ -285,7 +274,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}, http.StatusCreated)
 		q1ID := int64(q1["message"].(map[string]any)["id"].(float64))
 
-		// Second question without additional or replaces -> 409 question_already_open.
 		st2, body2 := client.DoJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Another independent question about log retention policy for compliance auditing across regions.",
 			"request": map[string]any{
@@ -298,7 +286,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatalf("duplicate open question: status=%d body=%v", st2, body2)
 		}
 
-		// With additional: true -> succeeds.
 		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Another independent question about log retention policy for compliance auditing across regions.",
 			"request": map[string]any{
@@ -309,7 +296,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			},
 		}, http.StatusCreated)
 
-		// With replaces: [q1ID] -> succeeds and withdraws q1.
 		client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "Updated rollout window question including Sunday maintenance option for minimal user impact.",
 			"request": map[string]any{
@@ -374,8 +360,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 	t.Run("too_long reminder only fires in threads with a human participant", func(t *testing.T) {
 		longContent := strings.Repeat("Detailed technical context sentence. ", 50)
 
-		// Agent-only thread (opened by worker, inviting reviewer): no human
-		// participant, so a long message without a summary gets no too_long.
 		agentThread := client.MustJSON(http.MethodPost, "/api/v3/threads", s1Headers, map[string]any{
 			"subject": "Agent-only long message",
 			"goal":    "Verify too_long is scoped to threads with a human participant",
@@ -392,8 +376,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			}
 		}
 
-		// Human thread (opened by the operator, who stays a participant): the
-		// same long message without a summary still triggers too_long.
 		humanThread := client.MustJSON(http.MethodPost, "/api/v3/threads", opHeaders, map[string]any{
 			"subject": "Human long message",
 			"goal":    "Verify too_long still fires with a human participant",
@@ -448,7 +430,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}
 		all := len(domain.AgentNewsCatalog())
 
-		// Declared after the announcements shipped: nothing to announce.
 		if n := countNews(post(s1Headers, "Born up to date.")); n != 0 {
 			t.Fatalf("a new session received %d announcement(s)", n)
 		}
@@ -469,7 +450,6 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 			t.Fatal("the sheet repeats announcements already received")
 		}
 
-		// Reading the sheet again delivers what is pending, and marks it.
 		markUnread()
 		if !strings.Contains(welcome(), "What's new since your session started:") {
 			t.Fatal("the sheet misses the pending announcements")

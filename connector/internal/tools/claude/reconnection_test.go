@@ -1,9 +1,5 @@
 package claude
 
-// (B1): redoing Claude's login from the card. The fake `claude auth login`
-// reuses the measured text (claude 2.1.323): two links (the browser's returns to
-// localhost), the prompt, the code read on standard input.
-
 import (
 	"strings"
 	"testing"

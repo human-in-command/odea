@@ -6,21 +6,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-// OutsideThread is a thread seen from a session that is not one of its
-// participants.
 type OutsideThread struct {
 	ID             int64
 	State          string
 	Scope          string
 	Access         string
 	TeamVisibility string
-	// Admitted reports whether the thread's scope admits the session.
-	Admitted bool
+	Admitted       bool
 }
 
-// RefuseNotParticipant is the refusal of a session that must be in the thread
-// and is not. notFound is what the caller answers for a missing thread; it is
-// returned as is when the thread is out of the session's reach.
 func RefuseNotParticipant(t OutsideThread, notFound *Refusal) *Refusal {
 	if t.outOfReach() {
 		return notFound
@@ -32,13 +26,10 @@ func RefuseNotParticipant(t OutsideThread, notFound *Refusal) *Refusal {
 	)
 }
 
-// outOfReach reports whether the thread is beyond a session that is not in it.
 func (t OutsideThread) outOfReach() bool {
 	return !t.Admitted || (t.Scope == ThreadScopeTeam && t.TeamVisibility == "participants")
 }
 
-// RefuseNothingToLeave is the refusal of a leave by someone who is not in the
-// thread.
 func RefuseNothingToLeave(threadID int64) *Refusal {
 	return Forbidden(
 		apiv3.CodeNotParticipant,

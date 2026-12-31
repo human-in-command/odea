@@ -12,14 +12,11 @@ import (
 	"testing"
 )
 
-// failureWords: the words of a refused, unreachable or unknown-model failure.
 var failureWords = regexp.MustCompile(`(?i)rate[-_ ]?limit|usage limit|hit your limit|weekly limit|monthly limit|` +
 	`spending limit|quota|out of credit|insufficient|credit balance|too many requests|resource_exhausted|` +
 	`\b(http|status|code|error):? (429|50[23])\b|service unavailable|bad gateway|overloaded|upstream|` +
 	`cannot use this model|/login`)
 
-// TestNoFailureTextLeftInAdapters: an adapter reads contract's table of signs.
-// It neither matches a message against such words itself nor lists them.
 func TestNoFailureTextLeftInAdapters(t *testing.T) {
 	matchers := map[string]bool{"Contains": true, "HasPrefix": true, "HasSuffix": true, "Index": true,
 		"EqualFold": true, "MustCompile": true}

@@ -15,8 +15,6 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// leaveSleep: a real turn in a real scope, over, that left a `sleep` behind;
-// returns the pid of that sleep.
 func leaveSleep(t *testing.T, core *Core[*recConv], key string) int {
 	t.Helper()
 	dir := t.TempDir()
@@ -45,8 +43,6 @@ func leaveSleep(t *testing.T, core *Core[*recConv], key string) int {
 
 func processGone(pid int) bool { return syscall.Kill(pid, 0) != nil || LeaderExited(pid) }
 
-// The whole path on the user's systemd: a finished turn left a `sleep`; ending
-// its session stops it, the one of the other session lives on.
 func TestTerminateStopsRealScope(t *testing.T) {
 	t.Setenv("ODEA_NO_SYSTEMCTL", "")
 	probe := machine.OutsideService([]string{"/bin/sh"}, "odea-toolx-probe")

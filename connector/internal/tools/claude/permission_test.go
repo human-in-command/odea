@@ -5,8 +5,6 @@ import (
 	"testing"
 )
 
-// The call held by the dialog is the last tool_use of the main thread without a
-// tool_result.
 func TestTranscriptPermission(t *testing.T) {
 	lines := []string{
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]}}`,
@@ -18,7 +16,6 @@ func TestTranscriptPermission(t *testing.T) {
 	if !ok || o != "Bash" || d != "envoyer --a moi@exemple.org" {
 		t.Fatalf("(%q, %q, %v)", o, d, ok)
 	}
-	// Everything has its answer: nothing.
 	done := strings.Join(append(lines, `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2"}]}}`), "\n")
 	if _, _, ok := TranscriptPermission(done); ok {
 		t.Fatal("tout est répondu : rien à dire")

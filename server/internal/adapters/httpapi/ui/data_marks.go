@@ -10,8 +10,7 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// The owner's data marks (domain/data_marks.go): what they say of a subscription and of
-// a project. Only the signed-in human sets or lifts one.
+// Data marks of a subscription or project; only the signed-in human sets or lifts one.
 
 // accountMarks is what the owner says of one of their subscriptions.
 type accountMarks = uiports.AccountMarks
@@ -24,7 +23,6 @@ type toolAccountMarksResponse struct {
 	ZDR        domain.ZDRMark `json:"zdr"`
 }
 
-// LoadAccountMarks reads the marks of an owner's subscriptions.
 func (h *Handler) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[int64]accountMarks, error) {
 	if h.deps.UI == nil {
 		return nil, fmt.Errorf("ui service not configured")
@@ -32,8 +30,7 @@ func (h *Handler) LoadAccountMarks(ctx context.Context, ownerUserID int64) (map[
 	return h.deps.UI.LoadAccountMarks(ctx, ownerUserID)
 }
 
-// HandleUISetToolAccountMarks sets or lifts the marks of a subscription; a field left
-// out keeps its mark.
+// Sets or lifts the marks of a subscription; a field left out keeps its mark.
 func (h *Handler) HandleUISetToolAccountMarks(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

@@ -79,7 +79,6 @@ func ParseGoalLine(s string) (actor, goal, previous string, ok bool) {
 	return actor, goal, previous, true
 }
 
-// ParseClosedLine parses "closed by" prose (EN and FR), keeping the optional not-its-creator marker and conclusion.
 func ParseClosedLine(s string) (actor, conclusion string, ok bool) {
 	rest := ""
 	for _, p := range []string{"Thread closed by", "Closed by", "Fil fermé par", "Fermé par"} {
@@ -283,7 +282,6 @@ func ParseInvitedAccLine(s string) (invitee, inviter string, ok bool) {
 	return invitee, TrimProse(inviter), true
 }
 
-// ParseInvitedExpLine parses the expired-invitation prose.
 func ParseInvitedExpLine(s string) (invitee, inviter string, ok bool) {
 	rest, k := CutLit(s, "Invitation of")
 	if !k {
@@ -446,7 +444,6 @@ func ParseLaunchDoneMachine(s string) (string, bool) {
 	return w, w != ""
 }
 
-// ParseLaunchFailLine parses the spawn-failure prose (EN and FR).
 func ParseLaunchFailLine(s string) (machine, reason string, ok bool) {
 	rest, k := CutLitAny(s, "Spawn #", "Lancement #")
 	if !k {
@@ -512,7 +509,6 @@ func ParseEndDoneSession(s string) (string, bool) {
 	return session, k && session != ""
 }
 
-// ParseEndFailLine parses the termination-failure prose.
 func ParseEndFailLine(s string) (session, reason string, ok bool) {
 	rest, k := CutLit(s, "Termination of session")
 	if !k {

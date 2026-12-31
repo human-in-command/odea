@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// monthReadings burns `perDay` points a day since the first of December, read every hour,
-// after a November that ended at 40 %.
 func monthReadings(now time.Time, perDay float64) []QuotaReading {
 	start := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	end := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -32,14 +30,12 @@ func TestQuotaMonthStart(t *testing.T) {
 			t.Fatalf("a reading of the former period is left in: %v", r.At)
 		}
 	}
-	// Nothing known before the period: a month before its reset.
 	if got := QuotaMonthStart("month", QuotaPeriodReadings(readings)); got == nil || !got.Equal(*start) {
 		t.Errorf("without a reset seen, got %v", got)
 	}
 	if got := QuotaMonthStart("week", readings); got != nil {
 		t.Errorf("a week is not a month, got %v", got)
 	}
-	// A cycle of one day, as its resets tell.
 	today := now.Truncate(24 * time.Hour)
 	tomorrow := today.Add(24 * time.Hour)
 	daily := []QuotaReading{{At: today.Add(-time.Hour), ResetsAt: &today}, {At: now, ResetsAt: &tomorrow}}
@@ -61,7 +57,6 @@ func TestForecastMonthGoesToItsEnd(t *testing.T) {
 	if f == nil || f.Verdict != QuotaHolds || len(f.Points) != 2 {
 		t.Fatalf("0.2 point a day holds, got %+v", f)
 	}
-	// 0.2 point a day for 31 days.
 	end := f.Points[1]
 	if end.Low > 6.21 || end.High < 6.19 || end.High-end.Low > 1 {
 		t.Errorf("a steady pace ends between %.1f and %.1f, want 6.2 in a narrow range", end.Low, end.High)
@@ -74,7 +69,6 @@ func TestForecastMonthGoesToItsEnd(t *testing.T) {
 	}
 }
 
-// What was used while nothing was measured does not make the pace of the day it came back.
 func TestForecastMonthAfterAGap(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	var readings []QuotaReading
@@ -89,7 +83,6 @@ func TestForecastMonthAfterAGap(t *testing.T) {
 	}
 }
 
-// Half of the month burned in one day: full before its reset perhaps, but when is not known.
 func TestForecastMonthAfterOneBusyDay(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	burst := now.Add(-24 * time.Hour)

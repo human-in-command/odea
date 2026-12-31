@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	// DeckBatchIDsMax is the maximum number of document IDs accepted per batch request.
 	DeckBatchIDsMax = 200
 )
 
@@ -24,12 +23,10 @@ type DeckNews struct {
 	Replies  int
 }
 
-// HasAny reports whether any unread news counter is non-zero.
 func (n DeckNews) HasAny() bool {
 	return n.Added > 0 || n.Modified > 0 || n.Remarks > 0 || n.Replies > 0
 }
 
-// ToJSON converts DeckNews to its wire representation.
 func (n DeckNews) ToJSON() httpx.DeckNewsJSON {
 	return httpx.DeckNewsJSON(n)
 }
@@ -150,7 +147,6 @@ type DeckInboxItem struct {
 	attachedThreads []domain.DeckThreadLink
 }
 
-// DeckTurnValue returns whose move this inbox item waits for (human, agent or none).
 func (it DeckInboxItem) DeckTurnValue() domain.DeckTurn { return it.turn }
 
 func (it DeckInboxItem) readerInput() domain.DeckReaderInput {
@@ -173,20 +169,18 @@ func (r DeckInboxRow) filedComment() domain.DeckInboxComment {
 
 func (it DeckInboxItem) filed() bool { return it.reader.State == domain.DeckReaderFiled }
 
-// asksHuman tells a deck that waits for the answer of this person to its choices.
 func (it DeckInboxItem) asksHuman() bool { return it.reader.State == domain.DeckReaderToAnswer }
 
 func (it DeckInboxItem) inPreparation() bool {
 	return it.reader.State == domain.DeckReaderInPreparation
 }
 
-// allThreadsClosed tells a deck nobody can follow up: every thread the human sees it in
-// is closed. The store picks an open thread for the row whenever the deck has one.
+// A deck nobody can follow up: every thread the human sees it in is closed. The store picks an
+// open thread for the row whenever there is one.
 func (it DeckInboxItem) allThreadsClosed() bool {
 	return it.row.ThreadState == string(domain.ThreadStateClosed)
 }
 
-// turnOrNone reads an item without a computed turn as waiting for nobody.
 func turnOrNone(t domain.DeckTurn) domain.DeckTurn {
 	if t == "" {
 		return domain.DeckTurnNone
@@ -209,8 +203,6 @@ func toAnswerFirst(items []DeckInboxItem) {
 	})
 }
 
-// NewDeckInboxItem constructs a DeckInboxItem from a row, its state for the reader and its
-// activity timestamp.
 func NewDeckInboxItem(row DeckInboxRow, reader domain.DeckReader, activityAt time.Time) DeckInboxItem {
 	return DeckInboxItem{
 		row:        row,
@@ -219,25 +211,18 @@ func NewDeckInboxItem(row DeckInboxRow, reader domain.DeckReader, activityAt tim
 	}
 }
 
-// DeckRowID returns the deck ID of this inbox item.
 func (it DeckInboxItem) DeckRowID() int64 { return it.row.ID }
 
-// DeckThreadID returns the thread ID of this inbox item.
 func (it DeckInboxItem) DeckThreadID() int64 { return it.row.ThreadID }
 
-// DeckAudience returns the audience of this inbox item.
 func (it DeckInboxItem) DeckAudience() string { return it.row.Audience }
 
-// DeckArchivedAt returns the archival timestamp of this inbox item, if any.
 func (it DeckInboxItem) DeckArchivedAt() *time.Time { return it.row.ArchivedAt }
 
-// DeckThreadState returns the state of the deck's thread.
 func (it DeckInboxItem) DeckThreadState() string { return it.row.ThreadState }
 
-// DeckNewsValue returns the unread news counters for this inbox item.
 func (it DeckInboxItem) DeckNewsValue() DeckNews { return it.news }
 
-// DeckToReview returns the number of undecided items for this inbox item.
 func (it DeckInboxItem) DeckToReview() int { return it.toReview }
 
 type deckViewCounts struct {
@@ -391,7 +376,6 @@ func (it DeckInboxItem) listedJSON() DeckInboxItemJSON {
 	return out
 }
 
-// ToJSON serializes the deck inbox item for HTTP responses.
 func (it DeckInboxItem) ToJSON() DeckInboxItemJSON {
 	var commentVal *domain.DeckInboxComment
 	if it.reader.Filing != "" {

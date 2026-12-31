@@ -14,13 +14,8 @@ import (
 // served is typed by event name (ServedEventData).
 type EventData = domain.LineFields
 
-// NormalizeSystemEvent prepares the (event, event_data) pair of a system message
-// returned by the v3 messages endpoint: the typed event, as the screens read it.
-//
-// Decoding and required-field validation run in domain.DecodeThreadEvent. If a
-// recognized event lacks a required field, normalizeSystemEvent returns
-// ("", nil) so the client falls back cleanly to raw message content. An event
-// kind the server does not know keeps its stored data as it is.
+// A recognized event missing a required field returns (”, nil), so the client falls back to
+// raw content; an unknown kind keeps its stored data.
 func NormalizeSystemEvent(event string, rawEventData any, content string, causedByHandle string) (string, EventData) {
 	ev := strings.TrimSpace(event)
 	if ev == "" {

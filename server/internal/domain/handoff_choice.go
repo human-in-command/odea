@@ -6,9 +6,7 @@ import (
 	"time"
 )
 
-// ChoiceOf reads who chose a launch's tool and model from the recorded choice:
-// Odea only when it says so, the requester otherwise (older parameters carry
-// none).
+// Odea only when the recorded choice says so; the requester otherwise, since older parameters carry none.
 func ChoiceOf(recorded string) string {
 	if recorded == ChoiceOdea {
 		return ChoiceOdea
@@ -16,10 +14,8 @@ func ChoiceOf(recorded string) string {
 	return ChoiceRequester
 }
 
-// HandoffLaunchChoice says who chose a successor's tool and model when the
-// handoff is requested: the requester as soon as it named a tool or a model, Odea
-// when the level arbitration did. The same fact as for a launch, so that a first
-// turn failing on the successor falls back to the next subscription.
+// The same fact as for a launch, so that a first turn failing on the successor
+// falls back to the next subscription.
 func HandoffLaunchChoice(namesExplicitChoice bool) string {
 	if namesExplicitChoice {
 		return ChoiceRequester
@@ -27,13 +23,7 @@ func HandoffLaunchChoice(namesExplicitChoice bool) string {
 	return ChoiceOdea
 }
 
-// StoredChoiceNeedsArbitration reports whether a handoff's stored setup must be
-// arbitrated again when it is replayed: it came from the arbitration, and its
-// subscription has been set aside since (suspended, or paused after a refusal).
-// When accountID is known, that subscription decides alone; otherwise its
-// provider does. A pause counts when it holds the stored model.
-// A setup the requester imposed is kept as it is; the launch
-// checks refuse it.
+// A setup the requester imposed is kept as it is; the launch checks refuse it.
 func StoredChoiceNeedsArbitration(choice string, accountID *int64, provider, tool, model string, accounts []ToolAccount, now time.Time) bool {
 	if choice != ChoiceOdea {
 		return false

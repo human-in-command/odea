@@ -10,9 +10,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The old state file is the proof: a dsh.json written by 0.4.35 is read by
-// the new code (the conversation's embedded turnspine.Record, same JSON
-// tags) and written back with the same content — same fields, same values.
+// A dsh.json written by 0.4.35 must still be read and rewritten unchanged: the embedded
+// turnspine.Record keeps the same JSON tags.
 func TestOldStateFileRoundTrip(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)

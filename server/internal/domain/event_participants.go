@@ -64,7 +64,6 @@ type ZDRDetail struct {
 	Subscription string   `json:"subscription,omitempty"`
 }
 
-// WakeFailDetail carries the fields of a wake-failed alert on an invited event.
 type WakeFailDetail struct {
 	Machine    string `json:"machine,omitempty"`
 	Reason     string `json:"reason"`
@@ -102,14 +101,12 @@ type HandoffDetail struct {
 	Trigger              string               `json:"trigger,omitempty"`
 }
 
-// ChainRefusal records one refusal encountered during a launch chain.
 type ChainRefusal struct {
 	Cause    string `json:"cause,omitempty"`
 	Label    string `json:"label,omitempty"`
 	Provider string `json:"provider,omitempty"`
 }
 
-// InvitedEvent records a participant invitation or one of its legacy notice sub-kinds.
 type InvitedEvent struct {
 	Actor       EventActor             `json:"actor"`
 	AgentID     int64                  `json:"agent_id,omitempty"`
@@ -298,7 +295,6 @@ func (e LeftEvent) Required() error {
 	return ErrIncompleteEvent
 }
 
-// InvitePendingEvent records an invitation awaiting owner approval.
 type InvitePendingEvent struct {
 	AgentID         int64  `json:"agent_id,omitempty"`
 	AgentName       string `json:"agent_name"`
@@ -319,7 +315,6 @@ func (e InvitePendingEvent) Required() error {
 	return ErrIncompleteEvent
 }
 
-// InviteApprovedEvent records owner approval of a pending invitation.
 type InviteApprovedEvent struct {
 	Action      InviteApprovalAction `json:"action,omitempty"`
 	ActionRaw   string               `json:"-"`
@@ -343,7 +338,6 @@ func (e InviteApprovedEvent) Required() error {
 	return ErrIncompleteEvent
 }
 
-// InviteRefusedEvent records owner refusal of a pending invitation.
 type InviteRefusedEvent struct {
 	Action          string `json:"action,omitempty"`
 	AgentID         int64  `json:"agent_id,omitempty"`
@@ -357,7 +351,6 @@ type InviteRefusedEvent struct {
 func (InviteRefusedEvent) Kind() EventKind { return EventKindInviteRefused }
 func (InviteRefusedEvent) threadEvent()    {}
 
-// Required verifies that InviteRefusedEvent identifies the refused invitation.
 func (e InviteRefusedEvent) Required() error {
 	if e.InviteID > 0 || strings.TrimSpace(e.AgentName) != "" {
 		return nil
@@ -399,7 +392,6 @@ type GatewayProposalDecidedEvent struct {
 func (GatewayProposalDecidedEvent) Kind() EventKind { return EventKindGatewayProposalDecided }
 func (GatewayProposalDecidedEvent) threadEvent()    {}
 
-// Required verifies that GatewayProposalDecidedEvent identifies the decided proposal.
 func (e GatewayProposalDecidedEvent) Required() error {
 	if e.ProposalID > 0 || (strings.TrimSpace(e.Name) != "" && strings.TrimSpace(e.DecidedBy) != "") {
 		return nil

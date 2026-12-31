@@ -139,14 +139,13 @@ func assembleAdminMachines(list []domain.Machine, activeTokens map[int64]*AdminM
 			tok = t
 		}
 		if m.IsOperator {
-			continue // not a machine
+			continue
 		}
 		if kind != "" && m.Kind != kind {
 			continue
 		}
 		obj := MachineToJSON(m)
 		obj.ActiveToken = tok
-		// `mine`: the caller owns the machine.
 		mine := m.OwnerUserID == viewerUserID
 		obj.Mine = &mine
 		if idents := identitiesByMachine[m.ID]; idents != nil {

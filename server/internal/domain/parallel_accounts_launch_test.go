@@ -5,10 +5,6 @@ import (
 	"time"
 )
 
-// An installation that already binds two accounts launches the same account
-// whether or not its connector sent the parallel-accounts fact: the declared
-// fact (yes) and the missing one, which counts as yes for such an installation,
-// give the same answer as before the fact existed.
 func TestMultiAccountInstallationLaunchesTheSameWithoutTheFact(t *testing.T) {
 	now := time.Date(2026, 12, 22, 18, 0, 0, 0, time.UTC)
 	first, second := int64(10), int64(11)

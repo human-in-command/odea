@@ -16,7 +16,6 @@ const (
 	humanID   = int64(7)
 )
 
-// maskRows: an agent of someone else (account 2), one of the viewer (account 1), a person.
 func maskRows() map[int64]httpx.AgentIdentityRow {
 	return map[int64]httpx.AgentIdentityRow{
 		foreignID: {AgentID: foreignID, Handle: "x@m9", Name: "x", Machine: "m9", AgentType: "codex", PublicName: "Pub", OwnerUserID: 2},
@@ -43,7 +42,6 @@ func TestNamerShowsOnlyThePublicNameOfAnotherAccountsAgent(t *testing.T) {
 	}
 }
 
-// Whose an agent is cannot be read: no machine and no session shows.
 func TestNamerAndMaskFailClosed(t *testing.T) {
 	t.Parallel()
 	name := httpx.NamerFromRows(1, nil)
@@ -132,7 +130,6 @@ func maskedRequest() requestDetailResponse {
 	return maskRequestDetail(buildRequestDetail(domain.Actor{}, 1, q, st, nil), q.authorID, q.answeredByID, statusAgentIDs, httpx.NamerFromRows(1, maskRows()))
 }
 
-// A read that fails shows no machine anywhere in the request.
 func TestRequestDetailShowsNoMachineWhenTheOwnerIsUnknown(t *testing.T) {
 	t.Parallel()
 	q, st, statusAgentIDs := fixtureRequestDetail()

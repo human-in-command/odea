@@ -7,24 +7,19 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Refusal codes of the data marks.
 const (
 	CodeClientZDRRequired apiv3.RefusalCode = "client_zdr_required"
 	CodeSupervisedRefused apiv3.RefusalCode = "supervised_refused"
 )
 
-// ZDRMark says whether a subscription guarantees zero data retention, according to its
-// owner. The zero value means "no": an unmarked account is never treated as ZDR.
+// The zero value means no: an unmarked account is never treated as ZDR.
 type ZDRMark string
 
-// The two answers an owner gives.
 const (
 	ZDRMarkYes ZDRMark = "yes"
 	ZDRMarkNo  ZDRMark = "no"
 )
 
-// ParseZDRMark reads "yes" or "no"; anything else, including "unknown" and empty, is
-// refused.
 func ParseZDRMark(raw string) (ZDRMark, bool) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "yes":
@@ -35,8 +30,6 @@ func ParseZDRMark(raw string) (ZDRMark, bool) {
 	return "", false
 }
 
-// Wire is the name of the mark in the API: "yes" for an explicit ZDR mark, "no" for
-// everything else (unmarked, zero value).
 func (m ZDRMark) Wire() string {
 	if m == ZDRMarkYes {
 		return "yes"
@@ -44,29 +37,21 @@ func (m ZDRMark) Wire() string {
 	return "no"
 }
 
-// ProjectMarks is what a project requires of the subscriptions it runs on. The zero
-// value (a project without mark) requires nothing.
 type ProjectMarks struct {
 	Name         string
 	ClientZDR    bool
 	NoSupervised bool
-	// NoProject: no project of the owner was found. It refuses nothing that is named, but
-	// keeps the automatic choice off supervised subscriptions (Arbiter.ForProject).
-	NoProject bool
+	NoProject    bool
 }
 
-// ProjectKind is a kind of project, as far as its marks go: the levels panel is asked
-// about one. The empty value is no kind: a launch tied to no project.
 type ProjectKind string
 
-// The kinds of project.
 const (
 	ProjectKindOpen         ProjectKind = "open"
 	ProjectKindNoSupervised ProjectKind = "no_supervised"
 	ProjectKindClientZDR    ProjectKind = "client_zdr"
 )
 
-// ParseProjectKind reads a kind of project, or the empty value; anything else is refused.
 func ParseProjectKind(raw string) (ProjectKind, bool) {
 	switch k := ProjectKind(raw); k {
 	case "", ProjectKindOpen, ProjectKindNoSupervised, ProjectKindClientZDR:
@@ -87,8 +72,6 @@ func (r ProjectIndexRepo) Marks() ProjectMarks {
 	return ProjectMarks{Name: name, ClientZDR: r.ClientZDR, NoSupervised: r.NoSupervised}
 }
 
-// accountZDR reports whether one subscription guarantees zero data retention:
-// its owner marked it so.
 func accountZDR(acc ToolAccount) bool {
 	return acc.ZDR == ZDRMarkYes
 }
@@ -116,9 +99,7 @@ func providerSupervised(provider string, accounts []ToolAccount) bool {
 	return false
 }
 
-// ForProject keeps supervised subscriptions out of the automatic choice when the work is
-// for no known project (nothing says the company may see it) or for one that refuses them.
-// When the project requires ClientZDR, it enables fail-closed ZDR allowlist filtering via ZDRAllowedProviders.
+// Work for no known project keeps supervised subscriptions out of the automatic choice: nothing says the company may see it.
 func (a Arbiter) ForProject(p ProjectMarks, accounts []ToolAccount) Arbiter {
 	if p.NoProject || p.NoSupervised {
 		a.Supervised = SupervisedProviders(accounts)
@@ -130,7 +111,6 @@ func (a Arbiter) ForProject(p ProjectMarks, accounts []ToolAccount) Arbiter {
 	return a
 }
 
-// acceptsAccount reports whether the project may run on one concrete subscription.
 func (p ProjectMarks) acceptsAccount(acc ToolAccount) bool {
 	if p.ClientZDR && !accountZDR(acc) {
 		return false
@@ -138,8 +118,6 @@ func (p ProjectMarks) acceptsAccount(acc ToolAccount) bool {
 	return !p.NoSupervised || !acc.Supervised
 }
 
-// accepts reports whether the project may run on a provider of the owner when
-// no specific subscription is known.
 func (p ProjectMarks) accepts(provider string, accounts []ToolAccount) bool {
 	if p.ClientZDR && !providerZDR(provider, accounts) {
 		return false
@@ -164,9 +142,7 @@ func accountProvidersByID(accounts []ToolAccount) map[int64]string {
 	return out
 }
 
-// InstallationsForProject drops the installations (and, on a multi-account installation,
-// the bound accounts) the project may not run on, so that automatic selection never
-// sees them.
+// Automatic selection never sees the installations the project may not run on.
 func InstallationsForProject(insts []Installation, accounts []ToolAccount, p ProjectMarks) []Installation {
 	if !p.ClientZDR && !p.NoSupervised {
 		return insts
@@ -203,8 +179,6 @@ func InstallationsForProject(insts []Installation, accounts []ToolAccount, p Pro
 	return out
 }
 
-// toolProviders returns the providers the installations of a tool draw on; without any,
-// the provider of the tool name itself.
 func toolProviders(tool string, insts []Installation, accounts []ToolAccount) []string {
 	norm := NormalizeToolAlias(strings.TrimSpace(tool))
 	var out []string
@@ -357,7 +331,6 @@ func (p ProjectMarks) toolAccountsRefusal(tool string, hasZDR, hasUnsupervised, 
 	)
 }
 
-// NoToolForProject is the refusal given when no tool of a machine suits the project.
 func NoToolForProject(p ProjectMarks, machine string) *Refusal {
 	if p.ClientZDR {
 		wanted := "marked as ZDR"
@@ -377,8 +350,6 @@ func NoToolForProject(p ProjectMarks, machine string) *Refusal {
 	)
 }
 
-// NoModelForProject is the refusal given when a level has no model Odea may pick for a
-// client project.
 func NoModelForProject(p ProjectMarks, level string) *Refusal {
 	return Conflict(
 		CodeClientZDRRequired,
@@ -387,8 +358,6 @@ func NoModelForProject(p ProjectMarks, level string) *Refusal {
 	)
 }
 
-// NoCreditForProject is the refusal given when the subscriptions a client project may run
-// on are out of credit: the work waits.
 func NoCreditForProject(p ProjectMarks, provider string, w QuotaWindow) *Refusal {
 	wait := "Wait for its credit to come back"
 	if w.ResetsAt != nil {
@@ -402,5 +371,3 @@ func NoCreditForProject(p ProjectMarks, provider string, w QuotaWindow) *Refusal
 }
 
 const ClientZDRWaits = "Its project works for a client under zero data retention: Odea moves it to no subscription that is not marked as ZDR. Wait for the credit, or mark another subscription as ZDR in Subscriptions."
-
-// -- models a tool declares as not ZDR ---------------------------------------

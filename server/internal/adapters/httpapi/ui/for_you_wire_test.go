@@ -14,11 +14,6 @@ func setItemSpaces(item map[string]any, set domain.SpaceSet) {
 	item["all_spaces"] = set.AllSpaces
 }
 
-// The tests of this file prove that the typed responses of the For You and
-// data-marks routes write the exact same JSON bytes as the maps they replaced.
-// Each "before" value is the map literal the handler built; both go through
-// WriteJSON via assertSameWire.
-
 func TestToolAccountMarksResponseMatchesFormerMap(t *testing.T) {
 	t.Parallel()
 	formerAddTo := func(account map[string]any, zdr domain.ZDRMark, supervised bool) {
@@ -214,7 +209,6 @@ func TestForYouJoinRequestMatchesFormerMap(t *testing.T) {
 func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 	t.Parallel()
 
-	// Empty payload: all lists are [], guide is null, refs is absent.
 	beforeEmpty := map[string]any{
 		"questions":               []ForYouQuestionJSON{},
 		"threads":                 []forYouThreadJSON{},
@@ -270,7 +264,6 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 	}
 	assertSameWire(t, "empty_for_you", beforeEmpty, afterEmpty)
 
-	// Populated payload with HTML characters, refs, guide, and unapproved repositories.
 	qs := []ForYouQuestionJSON{{RequestID: 1, ThreadID: 10, Content: "A < B & C"}}
 	refs := &httpx.TextRefsResponse{Threads: map[string]httpx.TextRefThread{"10": {Title: "S & T"}}}
 	guide := &domain.NewcomerGuide{Machine: "box", Agents: []domain.GuideAgent{}, Others: []domain.GuideTool{}}

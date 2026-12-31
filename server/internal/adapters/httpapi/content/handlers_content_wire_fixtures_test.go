@@ -7,9 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Fixtures for the wire-shape tests of the identity, gateway and guest objects.
-// They hold inputs only: the expected JSON lives next to each test.
-
 var wireFixtureAt = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 
 func wireFixtureI64(v int64) *int64 { return &v }
@@ -68,13 +65,11 @@ func guestEmptyViewFixture() contentapp.GuestView {
 	}
 }
 
-// guestMetaFixture mirrors what parseGuestMessageMeta derives from the rows.
 func guestMetaFixture() map[int64]guestMessageMeta {
 	return map[int64]guestMessageMeta{
 		1: {author: "Louis", kind: "human"},
 		2: {author: "Odea", kind: "system", event: strPtr("invited"), evtData: []byte(`{"par":"passerelle","etape":"entree","par_qui":"louis","qui":"visiteur","expire_le":"2026-12-03T10:00:00Z"}`)},
 		3: {kind: "guest", event: strPtr("removed"), evtData: []byte(`{"cause":"gateway","removed":"visiteur","actor":{"name":"visiteur"},"gateway":{"step":"expired","deadline":"2026-12-04T10:00:00Z"}}`)},
 		4: {kind: "agent", event: strPtr("invited"), evtData: []byte(`{"par":"autre"}`)},
-		// message 5 has no metadata row.
 	}
 }

@@ -12,10 +12,8 @@ type boxDelivery struct {
 	deliverable bool
 }
 
-// messageDeliveryFlags returns the "remis" and "busy" flags of one message for
-// the thread page, from the read state and the sessions' delivery facts. Each
-// session's level comes from domain.MessageDeliveryLevel, the same rule the
-// not-received detector applies.
+// Each session's level comes from domain.MessageDeliveryLevel, the rule the not-received
+// detector also applies.
 func messageDeliveryFlags(mid int64, isRead bool, boxes []boxDelivery) (delivered, busy bool) {
 	delivered = isRead
 	if isRead {

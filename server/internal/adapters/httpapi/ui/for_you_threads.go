@@ -72,8 +72,6 @@ type forYouExcerpt struct {
 	RequestID *int64 `json:"request_id,omitempty"`
 }
 
-// forYouThreads lists the viewer's open threads, latest activity first, with
-// their wakeup, last visible message, excerpts and working state.
 func (h *Handler) forYouThreads(ctx context.Context, actor domain.Actor) []forYouThreadJSON {
 	out := make([]forYouThreadJSON, 0)
 	raw := h.loadOpenThreadCards(ctx, actor.UserID)
@@ -91,7 +89,6 @@ func (h *Handler) forYouThreads(ctx context.Context, actor domain.Actor) []forYo
 	return out
 }
 
-// loadOpenThreadCards reads the viewer's open threads and their card details in one batch.
 func (h *Handler) loadOpenThreadCards(ctx context.Context, userID int64) uiports.UIForYouOpenThreadCardsData {
 	if h.deps.UI == nil {
 		return uiports.UIForYouOpenThreadCardsData{}

@@ -7,8 +7,7 @@ import (
 	"testing"
 )
 
-// The readers of stored event data understand both shapes: the legacy flat keys of
-// rows written before #1163 and the typed JSON of EncodeThreadEvent.
+// Stored rows come in two shapes: legacy flat keys from rows written before #1163, and the typed JSON.
 
 func encodedMap(t *testing.T, ev ThreadEvent) map[string]any {
 	t.Helper()
@@ -249,8 +248,6 @@ func TestSilentLinesOfTheTypedShape(t *testing.T) {
 	}
 }
 
-// A team thread learns of a credit line only that the session waits or changed: no
-// subscription, tool, model, window nor time.
 func TestTeamThreadSystemLineHidesTheSubscription(t *testing.T) {
 	secrets := []string{"secret-provider", "secret-tool", "secret-model", "secret-window", "secret@machine"}
 	cases := map[string]struct {

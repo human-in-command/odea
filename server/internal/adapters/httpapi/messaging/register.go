@@ -42,12 +42,10 @@ type Handler struct {
 	deps Deps
 }
 
-// NewHandler constructs a Handler for testing or direct mounting.
 func NewHandler(deps Deps) *Handler {
 	return &Handler{deps: deps}
 }
 
-// Register mounts the core messaging-domain HTTP routes on mux and returns the Handler.
 func Register(mux *http.ServeMux, deps Deps) *Handler {
 	requireCallbacks(deps)
 	h := NewHandler(deps)
@@ -87,7 +85,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		return
 	}
 
-	// Threads and participants (agent API + UI mirrors).
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		mux.HandleFunc("GET "+prefix, h.handleListThreads)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}", h.handleGetThread)
@@ -97,17 +94,14 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/close", h.handleCloseThread)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/reopen", h.handleReopenThread)
 
-		// Messages and thread requests.
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/messages", h.handlePostMessage)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/messages", h.handleListMessages)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/decisions", h.handleListThreadDecisions)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/requests", h.handleListThreadRequests)
 
-		// Reactions (PUT/DELETE /{reaction}).
 		mux.HandleFunc("PUT "+prefix+"/{thread_id}/messages/{message_id}/reactions/{reaction}", h.handlePutReaction)
 		mux.HandleFunc("DELETE "+prefix+"/{thread_id}/messages/{message_id}/reactions/{reaction}", h.handleDeleteReaction)
 
-		// Wakeups.
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/wakeups", h.handleCreateWakeup)
 		mux.HandleFunc("GET "+prefix+"/{thread_id}/wakeups", h.handleListWakeups)
 		mux.HandleFunc("DELETE "+prefix+"/{thread_id}/wakeups/{number}", h.handleDeleteWakeup)
@@ -123,7 +117,6 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/threads/{thread_id}/messages/{message_id}/reactions", h.handlePostReaction)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions", h.handleUIPostReaction)
 
-	// Request status transitions, personal request listing, withdrawal, announcement claims, and breadcrumbs.
 	mux.HandleFunc("GET /api/v3/messages/{message_id}", h.handleGetMessage)
 	mux.HandleFunc("GET /api/v3/me/requests", h.handleListMyRequests)
 	mux.HandleFunc("POST /api/v3/requests/{request_id}/status", h.handleUpdateRequestStatus)
@@ -133,9 +126,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/breadcrumbs", h.handleSendBreadcrumb)
 }
 
-// RegisterThreadEntryMandateRoutes mounts thread join-request, reject-join, and mandate routes.
 func (h *Handler) RegisterThreadEntryMandateRoutes(mux *http.ServeMux) {
-	// Thread join-requests, reject-join, and mandate routes (agent API + UI mirrors).
 	for _, prefix := range []string{"/api/v3/threads", "/api/v3/ui/threads"} {
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/join-requests", h.handleCreateJoinRequest)
 		mux.HandleFunc("POST "+prefix+"/{thread_id}/reject-join", h.handleRejectJoinRequest)

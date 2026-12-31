@@ -14,8 +14,7 @@ import (
 	"time"
 )
 
-// compressGet asks a real server, with the header left to the test: the recorder of
-// httptest would hide a header sent too early.
+// Asks a real server, since httptest's recorder would hide a header sent too early.
 func compressGet(t *testing.T, h http.Handler, method, path string, header map[string]string) (*http.Response, string) {
 	t.Helper()
 	srv := httptest.NewServer(CompressMiddleware(h))
@@ -152,7 +151,6 @@ func TestCompressMiddlewareWeakensTheETag(t *testing.T) {
 	}
 }
 
-// Each event must arrive while the handler is still running.
 func TestCompressMiddlewareKeepsEventsLive(t *testing.T) {
 	release := make(chan struct{})
 	srv := httptest.NewServer(CompressMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

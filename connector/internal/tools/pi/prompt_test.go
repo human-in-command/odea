@@ -35,7 +35,6 @@ func TestBatchThatFits(t *testing.T) {
 	if len(batch) != 2 || len(rest) != 1 || note == "" {
 		t.Fatalf("batch=%d rest=%d note=%q", len(batch), len(rest), note)
 	}
-	// one oversized message is cut with a pointer, never dropped silently
 	big := entry{id: "9", thread: "42", text: strings.Repeat("x", 5000)}
 	batch, rest, _ = batchThatFits([]entry{big}, 1000, "linux")
 	if len(batch) != 1 || len(rest) != 0 || !strings.Contains(batch[0].text, "truncated") {
@@ -54,7 +53,6 @@ func TestFirstPromptFits(t *testing.T) {
 	if note != "" || p != welcome+"\n\n"+instruction {
 		t.Fatalf("fits as is: note=%q", note)
 	}
-	// over the limit: the brief is cut with the resend pointer, never silently
 	big := strings.Repeat("i", maxPrompt("linux")+50)
 	p, note = firstPrompt("", nil, big, "odea read 42", "linux")
 	if !strings.Contains(note, "truncated") || !strings.Contains(p, "odea read 42") {

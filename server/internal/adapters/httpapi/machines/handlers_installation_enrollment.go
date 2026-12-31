@@ -40,10 +40,8 @@ func (h *Handler) checkInstallRateLimit(ctx context.Context, r *http.Request) er
 	)
 }
 
-// installationCodeDefect says, in words, why raw is not an installation code
-// ("empty", "character '~'", "7 characters instead of 8"), or "" if it is one.
-// A malformed code is refused with a 400 naming the defect, so that the
-// connector shows it instead of treating the answer as an unknown route.
+// Says why a raw code is not an installation code. A malformed code is refused with a 400
+// naming the defect, so the connector shows it instead of reading an unknown route.
 func installationCodeDefect(raw string) string {
 	code := normalizeInstallationCode(raw)
 	if code == "" {
@@ -75,16 +73,13 @@ type installationCodeDefectDetailsJSON struct {
 func malformedInstallationCodeRefusal(defect string) *domain.Refusal {
 	ref := domain.NewRefusal(http.StatusBadRequest, apiv3.RefusalCode("code_malformed"),
 		"Malformed installation code: "+defect+".", installCodeWhatToDo)
-	// The refusal carries its details as the decoded object the error envelope
-	// writes; the typed struct is the single place their names are fixed.
 	if b, err := json.Marshal(installationCodeDefectDetailsJSON{Defect: defect}); err == nil {
 		_ = json.Unmarshal(b, &ref.Details)
 	}
 	return ref
 }
 
-// setNoStore marks a response as uncacheable: enrollment responses can carry a
-// plaintext machine token.
+// Marks a response uncacheable: enrollment responses can carry a plaintext machine token.
 func setNoStore(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")

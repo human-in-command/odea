@@ -8,10 +8,8 @@ import (
 )
 
 var (
-	// ErrUnknownEventKind is returned when an event name is empty or outside the closed EventKind list.
 	ErrUnknownEventKind = errors.New("unknown thread event kind")
-	// ErrIncompleteEvent is returned when a decoded ThreadEvent lacks a required field.
-	ErrIncompleteEvent = errors.New("incomplete thread event")
+	ErrIncompleteEvent  = errors.New("incomplete thread event")
 )
 
 type EventKind string
@@ -153,7 +151,6 @@ func (k EventKind) Valid() bool {
 	return validEventKinds[k]
 }
 
-// CanonicalEventKind normalizes an English or legacy French event name to EventKind.
 func CanonicalEventKind(raw string) (EventKind, bool) {
 	ev := strings.TrimSpace(raw)
 	if ev == "" {
@@ -184,8 +181,6 @@ func AllEventActorKinds() []EventActorKind {
 
 func (k EventActorKind) Valid() bool { return inList(k, AllEventActorKinds()) }
 
-// ParseEventActorKind maps English or legacy French actor kinds to EventActorKind.
-// The legacy "operateur" value maps to EventActorHuman.
 func ParseEventActorKind(raw string) (EventActorKind, bool) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "agent":
@@ -288,11 +283,8 @@ func AllGatewaySteps() []GatewayStep {
 
 func (s GatewayStep) Valid() bool { return inList(s, AllGatewaySteps()) }
 
-// InvitePendingState aliases apiv3.InvitePendingState so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type InvitePendingState = apiv3.InvitePendingState
 
-// Pending invitation states.
 const (
 	InvitePendingStatePending  = apiv3.InvitePendingStatePending
 	InvitePendingStateExpired  = apiv3.InvitePendingStateExpired
@@ -314,7 +306,6 @@ func AllInviteApprovalActions() []InviteApprovalAction {
 
 func (a InviteApprovalAction) Valid() bool { return inList(a, AllInviteApprovalActions()) }
 
-// GatewayProposalState is the closed list of decided gateway proposal states.
 type GatewayProposalState string
 
 const (
@@ -322,7 +313,6 @@ const (
 	GatewayProposalStateRejected GatewayProposalState = "rejected"
 )
 
-// AllGatewayProposalStates returns every decided gateway proposal state.
 func AllGatewayProposalStates() []GatewayProposalState {
 	return []GatewayProposalState{GatewayProposalStateApproved, GatewayProposalStateRejected}
 }
@@ -343,7 +333,6 @@ func AllWakeWhats() []WakeWhat {
 
 func (w WakeWhat) Valid() bool { return inList(w, AllWakeWhats()) }
 
-// LaunchFailureState is the closed list of structured launch failure states.
 type LaunchFailureState string
 
 const (
@@ -351,7 +340,6 @@ const (
 	LaunchFailureStateRejected LaunchFailureState = "rejected"
 )
 
-// AllLaunchFailureStates returns every launch failure state.
 func AllLaunchFailureStates() []LaunchFailureState {
 	return []LaunchFailureState{LaunchFailureStateFailed, LaunchFailureStateRejected}
 }

@@ -20681,6 +20681,15 @@ components:
             - type: integer
             - type: 'null'
           title: Tool Account Id
+        reason:
+          type: string
+          title: Reason
+        level:
+          type: string
+          title: Level
+        approved_by:
+          type: integer
+          title: Approved By
       additionalProperties: false
       type: object
       title: HandoffIn
@@ -20938,6 +20947,23 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        confirm_running:
+          type: boolean
+          title: Confirm Running
+        doc_ids:
+          items:
+            type: integer
+          type: array
+          title: Doc Ids
+        doc_readonly:
+          type: boolean
+          title: Doc Readonly
+        approved_by:
+          type: integer
+          title: Approved By
+        because:
+          type: string
+          title: Because
       additionalProperties: false
       type: object
       required:
@@ -21037,6 +21063,26 @@ components:
               maxLength: 10
             - type: 'null'
           title: Prompt Cache Ttl
+        thread_id:
+          type: integer
+          title: Thread Id
+        confirm_running:
+          type: boolean
+          title: Confirm Running
+        doc_ids:
+          items:
+            type: integer
+          type: array
+          title: Doc Ids
+        doc_readonly:
+          type: boolean
+          title: Doc Readonly
+        approved_by:
+          type: integer
+          title: Approved By
+        because:
+          type: string
+          title: Because
       additionalProperties: false
       type: object
       required:
@@ -22852,17 +22898,6 @@ components:
           type: boolean
           title: Confirm Exhausted
           default: false
-        prompt_cache_ttl:
-          anyOf:
-            - type: string
-              maxLength: 10
-            - type: 'null'
-          title: Prompt Cache Ttl
-        tool_account_id:
-          anyOf:
-            - type: integer
-            - type: 'null'
-          title: Tool Account Id
       additionalProperties: false
       type: object
       title: UiHandoffBody
@@ -23849,30 +23884,6 @@ components:
           maxLength: 200
           minLength: 1
           title: Subject
-        goal:
-          anyOf:
-            - type: string
-              maxLength: 300
-            - type: 'null'
-          title: Goal
-        participants:
-          items:
-            type: string
-          type: array
-          maxItems: 20
-          title: Participants
-        access:
-          anyOf:
-            - type: string
-              maxLength: 40
-            - type: 'null'
-          title: Access
-        team_id:
-          anyOf:
-            - type: integer
-              minimum: 1.0
-            - type: 'null'
-          title: Team Id
       additionalProperties: false
       type: object
       required:
@@ -23903,11 +23914,6 @@ components:
               maxLength: 30
             - type: 'null'
           title: Level
-        tool_account_id:
-          anyOf:
-            - type: integer
-            - type: 'null'
-          title: Tool Account Id
         role:
           type: string
           maxLength: 60
@@ -23936,22 +23942,6 @@ components:
               maxLength: 40
             - type: 'null'
           title: Reasoning
-        isolation:
-          anyOf:
-            - type: string
-              maxLength: 20
-            - type: 'null'
-          title: Isolation
-        prompt_cache_ttl:
-          anyOf:
-            - type: string
-              maxLength: 10
-            - type: 'null'
-          title: Prompt Cache Ttl
-        confirm:
-          type: boolean
-          title: Confirm
-          default: false
         confirm_exhausted:
           type: boolean
           title: Confirm Exhausted
@@ -23975,71 +23965,11 @@ components:
               maxLength: 40
             - type: 'null'
           title: Tool
-        model:
-          anyOf:
-            - type: string
-              maxLength: 100
-            - type: 'null'
-          title: Model
-        level:
-          anyOf:
-            - type: string
-              maxLength: 30
-            - type: 'null'
-          title: Level
-        tool_account_id:
-          anyOf:
-            - type: integer
-            - type: 'null'
-          title: Tool Account Id
-        role:
-          type: string
-          maxLength: 60
-          minLength: 1
-          title: Role
         brief:
           anyOf:
             - type: string
             - type: 'null'
           title: Brief
-        repository:
-          anyOf:
-            - type: string
-              maxLength: 100
-            - type: 'null'
-          title: Repository
-        folder:
-          anyOf:
-            - type: string
-              maxLength: 1024
-            - type: 'null'
-          title: Folder
-        reasoning:
-          anyOf:
-            - type: string
-              maxLength: 40
-            - type: 'null'
-          title: Reasoning
-        isolation:
-          anyOf:
-            - type: string
-              maxLength: 20
-            - type: 'null'
-          title: Isolation
-        prompt_cache_ttl:
-          anyOf:
-            - type: string
-              maxLength: 10
-            - type: 'null'
-          title: Prompt Cache Ttl
-        confirm:
-          type: boolean
-          title: Confirm
-          default: false
-        confirm_exhausted:
-          type: boolean
-          title: Confirm Exhausted
-          default: false
         new_thread:
           $ref: '#/components/schemas/NewThreadUiIn'
         starter:
@@ -24050,7 +23980,6 @@ components:
       type: object
       required:
         - machine
-        - role
         - new_thread
       title: UiLaunchThreadNewIn
     UiDoneBody:

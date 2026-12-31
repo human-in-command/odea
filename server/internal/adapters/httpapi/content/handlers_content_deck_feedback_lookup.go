@@ -10,8 +10,6 @@ import (
 
 type deckFeedbackLookup = apiv3.DeckFeedbackLookup
 
-// lookupDeckFeedback returns the last feedback round of a deck of nature
-// "decide", or nil when there is none or the lookup fails.
 func (h *Handler) lookupDeckFeedback(ctx context.Context, actor domain.Actor, threadID, deckID int64, nature string) *deckFeedbackLookup {
 	if h.deps.Content == nil {
 		return nil
@@ -23,10 +21,7 @@ func (h *Handler) lookupDeckFeedback(ctx context.Context, actor domain.Actor, th
 	return &deckFeedbackLookup{At: fb.At.UTC().Format(time.RFC3339Nano), New: fb.New}
 }
 
-// lookupDeckPendingRemarks returns the IDs of the remarks the next feedback of the deck
-// carries, for the operator who reads it. An agent has no round: the list is empty.
-// A read creates nothing: the human agents the operator already owns are read, and an
-// operator with none has no remark of a human to carry.
+// A read creates nothing: an operator without human agents carries no remark.
 func (h *Handler) lookupDeckPendingRemarks(ctx context.Context, actor domain.Actor, threadID int64, deck domain.Deck) ([]int64, error) {
 	ids := make([]int64, 0)
 	if actor.Kind != domain.ActorOperator || h.deps.Content == nil {

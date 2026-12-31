@@ -9,28 +9,18 @@ import (
 	"odea/shared/apiv3"
 )
 
-// StarterMode is the sub-capability a connector lists on its launch capability when it can
-// prepare the starter folder: the folder a newcomer's first thread works in, when they have
-// no project yet. It is read from the installation's declaration, never inferred from a name.
+// It is read from the installation's declaration, never inferred from a name.
 const StarterMode = "starter"
 
 type StarterLaunchRequest struct {
-	// FromInterface: asked by the person through the interface, not by an agent session.
 	FromInterface bool
-	// NewThread: the launch opens the thread it runs in.
-	NewThread bool
-	// ThreadID, Repo, CWD: an existing thread, a project or a folder named by the launch.
-	ThreadID int64
-	Repo     string
-	CWD      string
-	// GuideActive: the person is still being guided, no agent has replied to them yet.
-	GuideActive bool
+	NewThread     bool
+	ThreadID      int64
+	Repo          string
+	CWD           string
+	GuideActive   bool
 }
 
-// CheckStarterLaunch decides whether a launch may ask for the starter folder. Only the person,
-// from the interface, for the thread that opens with the launch, while the newcomer guide is
-// still shown, and without naming a project or a folder: any other launch without a project
-// keeps being refused as before.
 func CheckStarterLaunch(r StarterLaunchRequest) *Refusal {
 	switch {
 	case !r.FromInterface:
@@ -50,8 +40,6 @@ func CheckStarterLaunch(r StarterLaunchRequest) *Refusal {
 	return nil
 }
 
-// InstallationOffersStarter reads an installation's declared capabilities: its launch lists
-// the starter mode.
 func InstallationOffersStarter(rawCaps []byte) bool {
 	var spawn apiv3.PresentCapability
 	// An entry that is not a declaration object offers no mode.
@@ -59,8 +47,7 @@ func InstallationOffersStarter(rawCaps []byte) bool {
 	return slices.Contains(spawn.Modes, StarterMode)
 }
 
-// StarterUnavailableRefusal: the connector of the machine cannot prepare the starter folder
-// (too old to know it, or git is missing). The interface writes the sentence from the code.
+// The interface writes the sentence from the code.
 func StarterUnavailableRefusal(machine, tool string) *Refusal {
 	ref := Conflict(apiv3.CodeStarterUnavailable,
 		fmt.Sprintf("The connector of machine %q cannot prepare a starter folder for %q.", machine, tool),

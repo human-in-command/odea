@@ -1,11 +1,7 @@
 package codex
 
-// The welcome of a Codex session, composed by the adapter
-// (contract.CustomWelcome): the generic welcome requires Claude Code's
-// messaging socket to deliver; a Codex session is served through the daemon, with
-// nothing in its environment. The hook shim has already filtered (ODEA_OFF,
-// unsubscribe); the service has checked that the signal's pid (the daemon, or the
-// TUI) is indeed in the hook shim's ancestry, and that it is a Codex.
+// The generic welcome needs Claude Code's messaging socket; a Codex session is served through the daemon, with nothing in its environment.
+// The service checks that the signal's pid is a Codex in the hook shim's ancestry.
 
 import (
 	"encoding/json"
@@ -21,18 +17,13 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The SessionStart hook carries additionalContextLimit = 5,000 tokens
-// (hooks.go): beyond it, Codex only gives the model a preview. 16,000 characters
-// stay below.
+// Beyond 5,000 tokens Codex gives the model only a preview of SessionStart context (hooks.go); 16,000 characters stay below.
 func (*Codex) WelcomeCap() (int, int) { return 16000, 0 }
 
-// readyWait: a daemon just started has this long to be joined before the
-// "Réveil" line is written.
+// A daemon just started has this long to be joined before the wake-up line is written.
 const readyWait = 3 * time.Second
 
-// AwaitReady: waits until the daemon is joined, `timeout` at most. A client not
-// joined yet is woken first: it may be held in its backoff while the daemon is
-// back (the session that asks runs through it).
+// A client not joined yet is woken first: it may be held in its backoff while the daemon is back.
 func (d *Daemon) AwaitReady(timeout time.Duration) bool {
 	if ready, _, _ := d.State(); !ready {
 		d.Wake()
@@ -165,8 +156,7 @@ func (c *Codex) StartWelcome(a contract.WelcomeContext, sig contract.Signal, pee
 		before = []string{identity}
 	}
 
-	// Delivery: handed to the deliverer (Codex daemon). The daemon has a few
-	// seconds to be joined, so that the "Wake-up" line tells the truth.
+	// The daemon gets a few seconds to be joined, so that the wake-up line tells the truth.
 	c.Daemon().AwaitReady(readyWait)
 	var lines []string
 	served := false

@@ -23,7 +23,6 @@ type EnrollmentJSON struct {
 	DecisionNote string                 `json:"decision_note"`
 }
 
-// EnrollmentToJSON converts a domain.Enrollment to its wire DTO.
 func EnrollmentToJSON(e domain.Enrollment, now time.Time) EnrollmentJSON {
 	expiresIn := int(e.ExpiresAt.Sub(now).Seconds())
 	if expiresIn < 0 {
@@ -62,7 +61,6 @@ type ForYouUnapprovedRepoJSON struct {
 	Tools       []string `json:"tools"`
 }
 
-// SpaceSet returns the project space membership of this unapproved repository card.
 func (r ForYouUnapprovedRepoJSON) SpaceSet() domain.SpaceSet {
 	return domain.SpaceSet{Keys: r.Spaces, AllSpaces: r.AllSpaces}
 }

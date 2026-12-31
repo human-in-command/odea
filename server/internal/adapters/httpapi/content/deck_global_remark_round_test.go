@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// #134: a global remark takes the deck's current round, and the open ones of earlier
-// rounds still show in a later round.
+// A global remark takes the deck's current round; open remarks of earlier rounds still show in
+// later rounds (#134).
 func TestDeckGlobalRemarkKeepsItsRound(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -18,7 +18,6 @@ func TestDeckGlobalRemarkKeepsItsRound(t *testing.T) {
 	if _, err := e.pool.Exec(ctx, `UPDATE decks SET round = 3 WHERE id = $1`, deckID); err != nil {
 		t.Fatal(err)
 	}
-	// Two remarks stored in round 1 by the old insert: one open, one resolved.
 	var openOld, resolvedOld int64
 	for _, x := range []struct {
 		body     string

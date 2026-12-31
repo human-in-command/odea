@@ -32,7 +32,6 @@ func TestLoadSessionSpacesResolvesOwnAndForeignSessions(t *testing.T) {
 	repo := &projectIndexUIRepo{
 		index: domain.NewProjectIndex([]domain.ProjectIndexRepo{{ID: repoID, CanonicalKey: "k", Spaces: []string{"work"}}}, nil, nil, nil),
 		rows: []uiports.SessionProjectRow{
-			// Own machine: the linked repository resolves to the project's spaces.
 			{SessionID: 1, Input: domain.SessionProjectInput{RepositoryID: &repoID}, MachineOwner: 7},
 			// Foreign machine, no link: nothing is inferred from its working copy.
 			{SessionID: 2, Input: domain.SessionProjectInput{CWD: "/somewhere"}, MachineOwner: 8},
@@ -56,8 +55,8 @@ func TestLoadSessionSpacesResolvesOwnAndForeignSessions(t *testing.T) {
 	}
 }
 
-// An unreadable project index marks every requested session unreadable: a space filter hides
-// it, the unfiltered list keeps it.
+// An unreadable project index marks every session unreadable: a space filter hides it, the
+// unfiltered list keeps it.
 func TestLoadSessionSpacesMarksUnreadableWhenIndexFails(t *testing.T) {
 	repo := &projectIndexUIRepo{
 		err:  errors.New("db unavailable"),

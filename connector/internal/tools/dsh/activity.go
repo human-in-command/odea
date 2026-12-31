@@ -1,12 +1,8 @@
 package dsh
 
-// Turn state, activity, token accounting, and context fill of a dsh
-// conversation.
-//
-// All readings come from what dsh writes: the projection file (cumulative
-// tokenUsage.totals; contextPressure for the fill level and the window;
-// modelSelection.lastUsed for the model) and the turn's event stream (busy,
-// last status phase / tool, and one request per status event carrying usage).
+// All readings come from what dsh writes: the projection file
+// (tokenUsage.totals, contextPressure, modelSelection.lastUsed) and the
+// turn's event stream.
 
 import (
 	"strings"
@@ -16,7 +12,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// tokens: persisted totals and latest context fill of a conversation.
 type tokens struct {
 	Input          int64 `json:"input"`
 	Output         int64 `json:"output"`
@@ -34,7 +29,6 @@ type tokens struct {
 
 func nowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }
 
-// shortSheet: the short welcome sheet of the session, "" if unreachable.
 func (a *Agent) shortSheet(sid int64) string {
 	a.Mu.Lock()
 	read := a.sheet
@@ -50,7 +44,6 @@ func (a *Agent) shortSheet(sid int64) string {
 	return strings.TrimSpace(t)
 }
 
-// ReadTurnState: contract.ReadsTurnState.
 func (a *Agent) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -68,9 +61,7 @@ func (a *Agent) ReadTurnStateCondition(s *contract.LocalSession) string {
 	return a.followedCondition(s)
 }
 
-// ReadActivity: contract.ReadsActivity — working during a turn (detail: the
-// last status phase or tool of the event stream), idle between turns. Headless
-// approvals fail closed, so no waiting state exists.
+// Headless approvals fail closed, so no waiting state exists.
 func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -95,8 +86,6 @@ func (a *Agent) ReadActivity(s *contract.LocalSession) (contract.Activity, bool,
 
 func (a *Agent) ReadActivityCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadTokens: contract.ReadsTokens — cumulative counters of the projection
-// file plus request counts from status events carrying usage.
 func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
@@ -118,8 +107,7 @@ func (a *Agent) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 
 func (a *Agent) ReadTokensCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadContext: contract.ReadsContext — the fill level and the window of the
-// projection file's contextPressure (provider-reported, never estimated).
+// The fill level is provider-reported, never estimated.
 func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	a.Mu.Lock()
 	c := a.Convs[s.Key]
@@ -137,8 +125,7 @@ func (a *Agent) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 
 func (a *Agent) ReadContextCondition(s *contract.LocalSession) string { return a.followedCondition(s) }
 
-// ReadModel: contract.ReadsModel — `provider/model` as the projection file's
-// modelSelection.lastUsed reports it (fallback: the requested model).
+// The format is `provider/model`, as modelSelection.lastUsed reports it.
 func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()

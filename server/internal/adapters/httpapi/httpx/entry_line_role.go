@@ -6,11 +6,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// What an entry or departure line reads for its reader (#943): the role of the
-// agent's session for the reader who may read the agent, the public name for
-// every other. The name is resolved here, when the line is read; the line itself
-// keeps only the handle, which the mask of #877 finds. The same rule is applied
-// in postgres (delivery and gateway reads) through domain.AgentLineMask.
+// The role an entry or departure line reads (#943), resolved when read, never stored: the
+// reader who may read the agent sees the role, others the public name.
 
 // systemMaskBuild collects the text masks a system message needs for one reader.
 type systemMaskBuild struct {
@@ -39,16 +36,8 @@ func (b *systemMaskBuild) roleOfSession(sessionID int64) string {
 	return strings.TrimSpace(b.sessMap[sessionID].Role)
 }
 
-// MasksForSystemMessage computes the exact agent text masks that apply to one
-// system message for viewerUserID. Explicit agent IDs (CausedByAgent and
-// event_data *_agent_id fields) take precedence so an homonymous agent owned by
-// the viewer stays unmasked on its own lines; unmatched legacy handles or bare
-// names (such as historical availability withdrawals) fall back to thread-scoped
-// agentsMap entries and mask whenever any foreign candidate matches (safe on
-// ambiguity).
-//
-// An entry or departure line also needs a mask for the agents this reader may
-// read, so the line names their role like the participant list does (#943).
+// Explicit agent IDs win, so a homonymous agent the viewer owns stays unmasked; unmatched
+// legacy handles mask on any foreign match (safe on ambiguity).
 func MasksForSystemMessage(
 	m domain.Message,
 	extraEventData []byte,
@@ -88,7 +77,6 @@ func MasksForSystemMessage(
 	return build.masks
 }
 
-// lineSpeakers reads the agents a line names, field by field.
 func lineSpeakers(eventData, extraEventData []byte) []domain.EntryLineSpeaker {
 	var out []domain.EntryLineSpeaker
 	for _, data := range [][]byte{eventData, extraEventData} {
@@ -97,8 +85,7 @@ func lineSpeakers(eventData, extraEventData []byte) []domain.EntryLineSpeaker {
 	return out
 }
 
-// lineWrittenRoles reads the roles a line was written with, when an older server
-// kept them: they are read again, replaced by the role the session has now.
+// Roles an older server kept are read again, replaced by the role the session has now.
 func lineWrittenRoles(eventData, extraEventData []byte) map[string]string {
 	var out map[string]string
 	for _, data := range [][]byte{eventData, extraEventData} {
@@ -112,7 +99,6 @@ func lineWrittenRoles(eventData, extraEventData []byte) map[string]string {
 	return out
 }
 
-// explicitAgentIDs are the agents a system message names outright.
 func explicitAgentIDs(m domain.Message, refs domain.SystemEventAgentRefs) []int64 {
 	ids := make([]int64, 0, len(refs.AgentIDs)+1)
 	if m.CausedByAgent != nil && *m.CausedByAgent > 0 {
@@ -121,7 +107,6 @@ func explicitAgentIDs(m domain.Message, refs domain.SystemEventAgentRefs) []int6
 	return append(ids, refs.AgentIDs...)
 }
 
-// add masks one agent this reader may not read, once.
 func (b *systemMaskBuild) add(id int64, ident AgentIdentityRow) {
 	if _, dup := b.masked[id]; dup {
 		return
@@ -133,7 +118,6 @@ func (b *systemMaskBuild) add(id int64, ident AgentIdentityRow) {
 	b.masks = append(b.masks, entryLineMask(ident, false, "", b.writtenRoles))
 }
 
-// addExplicit masks the agents the message names by ID.
 func (b *systemMaskBuild) addExplicit(explicitIDs []int64) {
 	for _, id := range explicitIDs {
 		ident, ok := b.agentsMap[id]
@@ -150,9 +134,8 @@ func (b *systemMaskBuild) addExplicit(explicitIDs []int64) {
 	}
 }
 
-// addByHandles masks the agents whose handle the line names without an ID, unless
-// the viewer already owns an agent with that exact handle: leaving it unmasked
-// leaks nothing and preserves the owner's own historical system lines.
+// Skipped when the viewer owns an agent with that exact handle: leaving it unmasked leaks
+// nothing and keeps the owner's own history.
 func (b *systemMaskBuild) addByHandles(handles []string) {
 	for _, h := range handles {
 		if _, ok := b.matchedHandles[h]; ok {
@@ -221,10 +204,6 @@ func (b *systemMaskBuild) addReadable() {
 	}
 }
 
-// addReadableSpeakers names one agent: the whole handle when every field it stands
-// in speaks for the same session, otherwise each field for itself — the text of
-// the line, where the handle stands twice, keeps the plain handle rather than
-// guess which session stands where.
 func (b *systemMaskBuild) addReadableSpeakers(ident AgentIdentityRow, speakers []domain.EntryLineSpeaker) {
 	roles := make([]string, 0, len(speakers))
 	same := true
@@ -254,9 +233,6 @@ func (b *systemMaskBuild) addReadableSpeakers(ident AgentIdentityRow, speakers [
 	}
 }
 
-// entryLineMask is what the entry and departure lines of a thread read for one
-// agent: the role of the session the line names, or the public name when the
-// reader may not read it (#943).
 func entryLineMask(ident AgentIdentityRow, readable bool, role string, writtenRoles map[string]string) domain.AgentTextMask {
 	public := ""
 	if !readable {

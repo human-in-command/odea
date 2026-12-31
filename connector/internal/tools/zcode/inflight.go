@@ -6,20 +6,9 @@ import (
 	"sort"
 )
 
-// TurnsInFlight: contract.TurnsInFlight. A turn is in flight as long as a sender waits for
-// its end in the engine (a watcher set in heldEngine.fins: from just before the
-// session/send to the end event, or the death of the engine).
-//
-// Two exclusions:
-//
-//   - the turn of a DETACHED engine (held by a relay outside the service group) is
-//     not in it: it survives the restart, the resumed connector re-adopts it —
-//     waiting for it would be useless (like a cursor-agent turn out of the group);
-//   - the turn of an ENDED conversation is not in it either: the engine says nothing
-//     about a session closed in mid-flight, and the silent wait counted dead
-//     conversations "in flight" forever — observed: a session ended in the evening,
-//     still counted an hour and a half later. The watcher is reused at close; this
-//     is defense in depth, the table of spawned ones is authoritative.
+// A turn is in flight while a sender waits for its end in the engine. Not counted: a turn of a DETACHED engine (it survives
+// the restart and is re-adopted), nor a turn of an ENDED conversation (the engine says nothing about a session closed
+// mid-flight, and a silent wait counted it in flight forever).
 func (z *ZCode) TurnsInFlight() []string {
 	finishedList := map[string]bool{}
 	z.lmu.Lock()

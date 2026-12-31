@@ -12,8 +12,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The history a quota forecast learns from, and the part of it served for the drawing. A
-// window longer than a week learns from more than a month, and is drawn from its start.
 const (
 	quotaForecastHistory = 21 * 24 * time.Hour
 	quotaMonthHistory    = 35 * 24 * time.Hour
@@ -31,10 +29,6 @@ type quotaSeries struct {
 	gaps     [][2]time.Time
 }
 
-// handleUIQuotasForecast serves GET /api/v3/ui/quotas/forecast: for each quota window of
-// the caller, its recent readings and where it is heading before its reset. `forecast` is
-// null when the history is too short to say; `starts_at` is the start of the running period
-// of a window longer than a week, null for the others.
 func (h *Handler) handleUIQuotasForecast(writer http.ResponseWriter, req *http.Request) {
 	h.serveCoalesced(writer, req, "/api/v3/ui/quotas/forecast", func(w http.ResponseWriter, r *http.Request, actor domain.Actor) {
 		now := h.deps.Clock.Now().UTC()
@@ -87,9 +81,8 @@ func (h *Handler) handleUIQuotasForecast(writer http.ResponseWriter, req *http.R
 	})
 }
 
-// loadQuotaSeries reads the history of every quota window, only where it moves: the middle
-// readings of a flat stretch say nothing more than its two ends. The two ends of a stretch
-// without any measure are kept too: a flat line and no line at all are not the same.
+// Only where the series moves: a flat stretch keeps its two ends, and a stretch without any
+// measure keeps its ends too (a flat line and no line differ).
 func (h *Handler) loadQuotaSeries(ctx context.Context, userID int64, since time.Time) (map[quotaSeriesKey]quotaSeries, error) {
 	rows, err := h.deps.UI.ListUIQuotaForecastSeries(ctx, userID, since)
 	if err != nil {

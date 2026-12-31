@@ -6,9 +6,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Typed JSON payloads and responses for the UI action handlers. Every struct
-// mirrors the exact keys and nullability the previous untyped literals
-// produced: nullable fields use pointers, optional fields use omitempty.
+// Typed payloads of the UI action handlers, mirroring the keys and nullability of the former
+// untyped literals: pointers for nullable, omitempty for optional.
 
 // TerminateBatchResult is one entry of the terminate-sessions batch results.
 type TerminateBatchResult struct {
@@ -98,6 +97,5 @@ type InstallationCodeResponse struct {
 	Machine   string            `json:"machine,omitempty"`
 }
 
-// actionFinishedAt formats a completion timestamp the way the previous
-// untyped literals did (RFC3339Nano, UTC).
+// Formats a completion timestamp as RFC3339Nano UTC, as the former literals did.
 func actionFinishedAt(t time.Time) string { return t.UTC().Format(time.RFC3339Nano) }

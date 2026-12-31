@@ -1,9 +1,5 @@
 package zcode
 
-// a conversation born (or resumed) in a held engine carries the spawn mode. Without
-// it, ZCode creates it in "build" and each tool waits for an approval nobody gives.
-// FAKE engine.
-
 import (
 	"encoding/json"
 	"testing"

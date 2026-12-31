@@ -47,7 +47,6 @@ func DecryptAttachmentName(ring SecretKeyRing, threadID int64, keyID *string, st
 	return ReadStoredContent(ring, AttachmentNameScope(threadID), keyID, stored)
 }
 
-// AttachmentChunkAAD binds each chunk to its thread, object key, chunk size, index, and finality (#1838).
 func AttachmentChunkAAD(scope AttachmentStreamScope, chunkSize uint32, chunkIndex uint64, final bool) ([]byte, error) {
 	if err := scope.validate(); err != nil {
 		return nil, err
@@ -320,8 +319,7 @@ func (r *decryptedAttachmentReader) fillNextChunk() error {
 	return nil
 }
 
-// OpenEncryptedAttachmentStream opens a decrypting stream over src, returning an
-// io.ReadSeekCloser when src implements io.ReadSeeker so HTTP Range requests work (#1838).
+// Returns an io.ReadSeekCloser when src is an io.ReadSeeker, so HTTP Range requests work (#1838).
 func OpenEncryptedAttachmentStream(
 	ring SecretKeyRing,
 	keyID string,

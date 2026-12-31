@@ -8,11 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestProposalJSONWireShape pins the proposal objects and their envelopes on
-// the wire: the base proposal, the detail with its block version, staleness,
-// decider and diff, and the create, list, decision and withdraw responses.
-// The expected strings were produced by the map-based encoder before the
-// proposal became a typed struct.
+// Pins the proposal objects on the wire. Expected strings come from the former map-based
+// encoder.
 func TestProposalJSONWireShape(t *testing.T) {
 	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	ts2 := time.Date(2026, 12, 2, 11, 30, 0, 0, time.UTC)

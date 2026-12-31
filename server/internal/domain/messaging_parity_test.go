@@ -14,7 +14,6 @@ func TestChooseSuccessor(t *testing.T) {
 		t.Fatal("expected false for empty participant list")
 	}
 
-	// Human participant takes precedence even when joined later than agents.
 	got, ok := ChooseSuccessor([]ThreadParticipant{
 		{AgentID: 1, SessionID: &s10, AgentType: "gemini", JoinedAt: t0},
 		{AgentID: 2, SessionID: nil, AgentType: "human", JoinedAt: t0.Add(time.Hour)},
@@ -24,7 +23,6 @@ func TestChooseSuccessor(t *testing.T) {
 		t.Fatalf("expected human agent 2, got ok=%v agent=%d", ok, got.AgentID)
 	}
 
-	// Without humans, earliest joined wins; ties break by agent ID then session ID (0 for nil).
 	got, ok = ChooseSuccessor([]ThreadParticipant{
 		{AgentID: 5, SessionID: &s20, AgentType: "codex", JoinedAt: t0},
 		{AgentID: 5, SessionID: &s10, AgentType: "codex", JoinedAt: t0},
@@ -88,14 +86,13 @@ func TestValidateEmojiAndResolveReaction(t *testing.T) {
 }
 
 func TestWakeupScheduleFrenchTimesAndHighTimesCap(t *testing.T) {
-	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC) // 09:00 Europe/Paris
+	now := time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
 
 	parisLoc, err := time.LoadLocation("Europe/Paris")
 	if err != nil {
 		t.Fatalf("load Europe/Paris: %v", err)
 	}
 
-	// French clock time "14h30" on 'to'.
 	res, ref := ParseWakeupScheduleSpec(WakeupScheduleSpec{
 		To:       "14h30",
 		Location: parisLoc,
@@ -108,7 +105,6 @@ func TestWakeupScheduleFrenchTimesAndHighTimesCap(t *testing.T) {
 		t.Fatalf("14h30 resolved to %s in Paris, want 14:30", gotParis.Format(time.RFC3339))
 	}
 
-	// French bare hour "9h" on 'to' (already 09:00 Paris -> tomorrow 09:00).
 	res9h, ref := ParseWakeupScheduleSpec(WakeupScheduleSpec{
 		To:       "9h",
 		Location: parisLoc,
@@ -121,7 +117,6 @@ func TestWakeupScheduleFrenchTimesAndHighTimesCap(t *testing.T) {
 		t.Fatalf("9h resolved to %s in Paris, want Dec 2 09:00", got9h.Format(time.RFC3339))
 	}
 
-	// French time in 'at' date string.
 	resAt, ref := ParseWakeupScheduleSpec(WakeupScheduleSpec{
 		At:       "2026-12-10 14h30",
 		Location: parisLoc,
@@ -148,7 +143,6 @@ func TestWakeupScheduleFrenchTimesAndHighTimesCap(t *testing.T) {
 		t.Fatalf("until=3h endsAt=%s, want %s", resUntil.EndsAt, wantEnd)
 	}
 
-	// Times cap raised to 10000: 10000 accepted, 10001 refused.
 	okTimes := 10000
 	resCap, ref := ParseWakeupScheduleSpec(WakeupScheduleSpec{
 		In:            "10m",

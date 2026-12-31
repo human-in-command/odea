@@ -12,9 +12,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// handleUIGiveLaunchConsent records the consent the signed-in owner gives for a
-// tool of one of their machines. The answer says it is on its way: only the
-// connector's next declaration says it is given.
+// The answer says the consent is on its way; only the connector's next declaration says it is
+// given.
 func (h *Handler) handleUIGiveLaunchConsent(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
@@ -66,8 +65,6 @@ func (h *Handler) wakeConsentConnector(ctx context.Context, machineID, actionID 
 	_ = h.deps.EventBus.Publish(ctx, fmt.Sprintf("connector_machine_%d", machineID), ev)
 }
 
-// forYouLaunchConsents reads the consent cards; a failed read shows none, like
-// the other sections.
 func (h *Handler) forYouLaunchConsents(ctx context.Context, userID int64) []apiv3.LaunchConsentCard {
 	if h.deps.UI == nil {
 		return make([]apiv3.LaunchConsentCard, 0)

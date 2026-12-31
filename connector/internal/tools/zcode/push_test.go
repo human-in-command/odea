@@ -1,7 +1,6 @@
 package zcode
 
-// Test of the built push: fake vectors — a built-in with two providers, a vault with
-// ONE key. The real push is played on the test bench.
+// The real push is checked on the test bench, not here.
 
 import (
 	"crypto/sha256"
@@ -59,8 +58,7 @@ func TestPushBuilt(t *testing.T) {
 	if p.Revision != p.BasedOnZCodeBuiltinRevision {
 		t.Fatal("basedOn = révision du fichier chargé")
 	}
-	// The providers form: {pid: {access: {type, entitled}, builtinModelIds?}} — access
-	// FLAT under the identifier (measured: the "config" wrapper is refused).
+	// access is FLAT under the identifier: the "config" wrapper is refused (measured).
 	acc := p.Providers["account:zai-individual-coding-plan"].Access
 	if acc.Type != "zhipu-account" || !acc.Entitled {
 		t.Fatalf("forme providers inattendue : %+v", p.Providers)
@@ -74,9 +72,6 @@ func TestPushBuilt(t *testing.T) {
 	}
 }
 
-// An empty or absent built-in path: an error that SAYS so — never reading the
-// current directory (acceptance testing: `filepath.Abs("")` pointed there, and the
-// message said "is a directory").
 func TestPushBuiltinNotFound(t *testing.T) {
 	if _, err := BuildPush("", nil); err == nil ||
 		!strings.Contains(err.Error(), "ZCode built-in not found") {
@@ -108,8 +103,6 @@ func hashed(path string) string {
 	return fmt.Sprintf("%x", sum)[:16]
 }
 
-// an OAuth vault (0.17.0 — provider identity + access_token, no more plan key) makes
-// the provider entitled/available/current, as the engine does (extract `njn`).
 func TestPushOAuthVault(t *testing.T) {
 	d := t.TempDir()
 	builtin := filepath.Join(d, "zcode-builtin.json")
@@ -135,8 +128,6 @@ func TestPushOAuthVault(t *testing.T) {
 	}
 }
 
-// the access_token of the family without provider identity is not enough (the exact
-// semantics of the engine: identity AND access_token).
 func TestOAuthEntitleRequiresIdentity(t *testing.T) {
 	keys := map[string]bool{"oauth:zai:access_token": true}
 	if entitleOAuth(keys, "account:zai-individual-coding-plan") {
@@ -157,9 +148,8 @@ func TestOAuthEntitleRequiresIdentity(t *testing.T) {
 	}
 }
 
-// (acceptance testing) the pid of the plan comes from the CATALOG — the engine only
-// reads account-provider:<pid of the catalog>:identity. Measured form of the 0.17.0
-// built-in of a Windows machine (revision 33).
+// The pid comes from the catalog: the engine only reads account-provider:<catalog pid>:identity
+// (0.17.0 built-in, revision 33).
 func TestPlanProviderID(t *testing.T) {
 	d := t.TempDir()
 	builtin := filepath.Join(d, "zcode-builtin.json")

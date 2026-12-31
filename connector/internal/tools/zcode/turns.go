@@ -13,10 +13,8 @@ import (
 
 var turnNumber atomic.Int64
 
-// Launch: contract.Launches (odea/host.session.spawn). The conversation is born held:
-// its first turn goes through the live engine. An engine that does not start: the
-// action fails with its cause (nothing falls back to another mode), the conversation
-// is forgotten — Odea knows it and can spawn again.
+// Born held: its first turn goes through the live engine. If it does not start, the action
+// fails with its cause (no fallback to another mode) and the conversation is forgotten.
 func (z *ZCode) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 	if !filepath.IsAbs(d.Folder) || !machine.IsDir(d.Folder) {
 		return nil, contract.NewRefusal("folder not found on this machine: %s", d.Folder)
@@ -57,8 +55,7 @@ func (z *ZCode) Launch(d contract.Launch) (*contract.LaunchedSession, error) {
 		return &contract.LaunchedSession{Job: r.Job, Name: d.Name,
 			Via: "sentinel (live engine)", SessionKey: key}, nil
 	}
-	// The holding did not start and the conversation does not exist: the action says so
-	// (the instruction is not silently lost), the conversation is forgotten.
+	// Say so: the instruction is not silently lost.
 	z.journal("spawn %s failed: hold did not start (%v)", r.Job, contract.JournalCause(err.Error()))
 	z.lmu.Lock()
 	delete(z.launchedList, r.Job)
@@ -85,9 +82,8 @@ func (z *ZCode) TerminateCondition(i *contract.Installation) string {
 	return scopeCondition(z.machine, i)
 }
 
-// Terminate: contract.Terminates (odea/session.terminate). `lancee`: `job`,
-// `session_key`. The session is closed in its engine if it is still alive, the engine
-// cut if it no longer serves ("zero orphan" criterion).
+// Closes the session in its engine if still alive, and cuts the engine when it serves
+// nothing else: the zero-orphan rule.
 func (z *ZCode) Terminate(target contract.TerminateTarget) (string, error) {
 	job := target.Job
 	key := target.SessionKey

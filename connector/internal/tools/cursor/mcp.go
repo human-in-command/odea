@@ -1,16 +1,8 @@
 package cursor
 
-// Translation of the `.mcp.json` (Claude Code format) into the directory's
-// `.cursor/mcp.json`, for cursor-agent 2026.10.01+ (measured), backed by the
-// shared `mcpconf` package.
-//
-// The CLI reads `<directory>/.cursor/mcp.json` and always merges
-// `~/.cursor/mcp.json`. This adapter checks `~/.cursor/mcp.json` against the
-// connector's `allowed_global_mcps` allowlist (refusing any unauthorized global
-// server) and translates `<directory>/.mcp.json` into `<directory>/.cursor/mcp.json`
-// with the `agoraMcp` mark, running `headersHelper` locally and passing secret
-// values only in the turn environment (`ODEA_MCP_<SERVER>_<HEADER>`). A
-// `.cursor/mcp.json` already present without our mark is left untouched.
+// The CLI always merges `~/.cursor/mcp.json` into the project's: it is checked against `allowed_global_mcps`.
+// Secret values (`headersHelper`) go only into the turn environment, `ODEA_MCP_<SERVER>_<HEADER>`.
+// A `.cursor/mcp.json` without our mark is left untouched.
 
 import (
 	"errors"
@@ -27,7 +19,6 @@ const (
 	mcpMarkKey = mcpconf.CursorMarkKey
 )
 
-// WireAllowedGlobalMCPs: contract.GlobalMCPPolicy.
 func (a *Agent) WireAllowedGlobalMCPs(allowed []string) {
 	a.Mu.Lock()
 	a.allowedGlobals = mcpconf.CloneAllowedGlobals(allowed)
@@ -53,9 +44,6 @@ func (a *Agent) allowedGlobalMCPs() []string {
 	return mcpconf.MergeAllowedGlobals(wired, mcpconf.ReadAllowedGlobals(a.Conf.GlobalMCPs()))
 }
 
-// checkGlobalMCP verifies `~/.cursor/mcp.json` against the opt-in
-// `allowed_global_mcps` allowlist. When absent (nil) or cursorFolder is empty,
-// auditing is disabled.
 func (a *Agent) checkGlobalMCP() error {
 	if a.cursorFolder == "" {
 		return nil
@@ -71,10 +59,7 @@ func (a *Agent) checkGlobalMCP() error {
 	)
 }
 
-// prepareMCP translates `<folder>/.mcp.json` into `<folder>/.cursor/mcp.json`
-// (when ours or absent) and returns the turn environment variables carrying
-// resolved secrets. Fails deterministically if `.mcp.json` is unreadable or a
-// `headersHelper` fails so launch refuses and resume fails visibly.
+// Fails if `.mcp.json` is unreadable or a `headersHelper` fails: launch refuses, resume fails visibly.
 func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 	if folder == "" {
 		return nil, nil
@@ -142,9 +127,7 @@ func (a *Agent) prepareMCP(folder string) ([][2]string, error) {
 	return env, nil
 }
 
-// removeStaleMCP deletes the generated `.cursor/mcp.json` once the project has
-// no `.mcp.json` server left to translate. Only a file carrying the Odea mark
-// (ours) is ever removed; the caller has already refused symlinks.
+// Only a file carrying the Odea mark is removed; the caller has already refused symlinks.
 func (a *Agent) removeStaleMCP(folder, path string, ours bool) error {
 	if !ours {
 		return nil

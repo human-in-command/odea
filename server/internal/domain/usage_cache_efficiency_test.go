@@ -44,7 +44,6 @@ func TestComputeSessionCacheEfficiencyWarmClaudePauseIsNotCold(t *testing.T) {
 	minutes := []UsageCacheMinute{
 		{Minute: since, Input: 3_000, CacheRead: 150_000, CacheWrite: 2_000},
 		{Minute: since.Add(1 * time.Minute), Input: 3_000, CacheRead: 150_000, CacheWrite: 1_000},
-		// 20-minute pause, then a warm restart that still hits the cache.
 		{Minute: since.Add(21 * time.Minute), Input: 5_000, CacheRead: 250_000, CacheWrite: 1_000},
 		{Minute: since.Add(22 * time.Minute), Input: 3_000, CacheRead: 150_000, CacheWrite: 1_000},
 	}
@@ -62,7 +61,6 @@ func TestComputeSessionCacheEfficiencyCursorShortCacheExpiryIsCold(t *testing.T)
 	minutes := []UsageCacheMinute{
 		{Minute: since, Input: 2_000, CacheRead: 30_000, CacheWrite: 1_000},
 		{Minute: since.Add(1 * time.Minute), Input: 2_000, CacheRead: 30_000, CacheWrite: 1_000},
-		// 8-minute pause: the 5-minute cache expired, the reload is uncached.
 		{Minute: since.Add(9 * time.Minute), Input: 60_000, CacheRead: 0},
 	}
 	eff := ComputeSessionCacheEfficiency(since, since, until, minutes)
@@ -85,7 +83,6 @@ func TestComputeSessionCacheEfficiencyOneHourExpiryIsCold(t *testing.T) {
 	minutes := []UsageCacheMinute{
 		{Minute: since, Input: 2_000, CacheRead: 40_000, CacheWrite: 1_000},
 		{Minute: since.Add(1 * time.Minute), Input: 2_000, CacheRead: 40_000, CacheWrite: 1_000},
-		// 65-minute pause: even a 1-hour cache expired.
 		{Minute: since.Add(66 * time.Minute), Input: 80_000, CacheRead: 0, CacheWrite: 2_000},
 	}
 	eff := ComputeSessionCacheEfficiency(since, since, until, minutes)
@@ -100,10 +97,8 @@ func TestComputeSessionCacheEfficiencyOneHourExpiryIsCold(t *testing.T) {
 func TestComputeSessionCacheEfficiencyToolWithoutCacheWriteIsCold(t *testing.T) {
 	since, until := cacheTestTimes()
 	minutes := []UsageCacheMinute{
-		// Gemini/GLM-style minutes: no cache_write at all.
 		{Minute: since, Input: 2_000, CacheRead: 20_000},
 		{Minute: since.Add(1 * time.Minute), Input: 2_000, CacheRead: 20_000},
-		// 70-minute pause, then a pure input spike.
 		{Minute: since.Add(71 * time.Minute), Input: 70_000, CacheRead: 0},
 	}
 	eff := ComputeSessionCacheEfficiency(since, since, until, minutes)
@@ -120,7 +115,6 @@ func TestComputeSessionCacheEfficiencyLookbackBeforeSinceSetsGap(t *testing.T) {
 	startedAt := since.Add(-6 * time.Hour)
 	minutes := []UsageCacheMinute{
 		{Minute: since.Add(-29 * time.Minute), Input: 2_000, CacheRead: 20_000, CacheWrite: 1_000},
-		// 59-minute gap carried from before the window: not startup, gap_30_60m.
 		{Minute: since.Add(30 * time.Minute), Input: 2_000, CacheRead: 20_000, CacheWrite: 1_000},
 	}
 	eff := ComputeSessionCacheEfficiency(startedAt, since, until, minutes)
@@ -160,7 +154,7 @@ func TestAggregateToolCacheEfficiency(t *testing.T) {
 		{Tool: "gemini", Provider: "google", Efficiency: warm},
 		{Tool: "claude-code", Provider: "anthropic", Efficiency: cold},
 		{Tool: "claude-code", Provider: "anthropic", Efficiency: warm},
-		{Tool: "claude-code", Provider: "anthropic"}, // nil efficiency: skipped
+		{Tool: "claude-code", Provider: "anthropic"},
 	})
 	if len(out) != 2 {
 		t.Fatalf("expected 2 tool rows, got %d", len(out))

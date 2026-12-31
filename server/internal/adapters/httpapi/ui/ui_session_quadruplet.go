@@ -12,8 +12,6 @@ type launchOfferAccountJSON struct {
 	ToolAccountID int64    `json:"tool_account_id"`
 }
 
-// BuildLaunchOfferAccounts projects an installation's linked accounts (with
-// their per-account model lists) for the UI launch and handoff pickers.
 func BuildLaunchOfferAccounts(inst domain.Installation) []launchOfferAccountJSON {
 	if len(inst.Accounts) == 0 {
 		return nil

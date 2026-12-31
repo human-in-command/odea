@@ -11,9 +11,7 @@ const (
 	quotaMonthMinReach  = 24 * time.Hour
 )
 
-// QuotaMonthStart returns when the running period of a window longer than a week began:
-// the last reset seen in its readings, or else a month before the next one. Nil for a
-// shorter window. The length of the window decides, never who sells it.
+// The length of the window decides, never who sells it.
 func QuotaMonthStart(window string, readings []QuotaReading) *time.Time {
 	switch window {
 	case "month", "cycle":
@@ -42,8 +40,6 @@ func QuotaMonthStart(window string, readings []QuotaReading) *time.Time {
 	return &start
 }
 
-// QuotaPeriodReadings returns the readings of the running period alone: those that await
-// the same reset as the last one.
 func QuotaPeriodReadings(readings []QuotaReading) []QuotaReading {
 	var out []QuotaReading
 	for _, r := range readings {
@@ -55,7 +51,6 @@ func QuotaPeriodReadings(readings []QuotaReading) []QuotaReading {
 	return out
 }
 
-// monthBefore is the same day of the month before, or its last day when it is shorter.
 func monthBefore(t time.Time) time.Time {
 	before := t.AddDate(0, -1, 0)
 	if before.Day() != t.Day() {
@@ -64,8 +59,6 @@ func monthBefore(t time.Time) time.Time {
 	return before
 }
 
-// dayPaces returns two paces at t, in points per hour: that of the last seven days without
-// the busiest of them, and that of the last day.
 func (b quotaBurn) dayPaces(t time.Time, usual float64) (calm, lastDay float64) {
 	const day = 24 * time.Hour
 	from := t.Add(-quotaUsualSpan)
@@ -84,13 +77,8 @@ func (b quotaBurn) dayPaces(t time.Time, usual float64) (calm, lastDay float64) 
 	return math.Max(0, (b.until(t)-b.until(from)-busiest)/rest), lastDay
 }
 
-// ForecastMonth projects a window longer than a week to its reset. A month is rarely known
-// three times over, so this one goes to the end with the history it has: the pace of the
-// last seven days, between the misses that pace would have made earlier over the longest
-// stretch the history can check. One day alone does not make a month: the slow case leaves
-// out the busiest day of the week, the fast one keeps the pace of the last day. They widen in proportion to the time left, so a short
-// history gives a wide range rather than a figure that moves every day. `readings` are
-// sorted from oldest to newest.
+// They widen with the time left, so a short history gives a wide range rather than a figure that moves every day.
+// `readings` are sorted from oldest to newest.
 func ForecastMonth(readings []QuotaReading, now time.Time) *QuotaForecast {
 	last, full := lastReading(readings, now)
 	if full || last == nil {

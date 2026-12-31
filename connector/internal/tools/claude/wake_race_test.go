@@ -1,12 +1,7 @@
 package claude
 
-// The "stop then wake-up" race. Observed: a session is ended (`claude stop`)
-// while a wake-up, started earlier, removes its job (`claude rm`, 2 s later) then
-// restarts it (`--bg --resume`, returned 31 s after that, 3 messages): the
-// conversation comes back to life, an "unreachable" session is born. The end was
-// only checked at the start of piloter, and Finish only marked it when
-// `claude stop` returned. Here the end arrives in the middle of the wake-up,
-// through the simulated CLI.
+// The stop-then-wake-up race: an end arriving during a wake-up's `claude rm` and restart must not bring the conversation back.
+// The end was only checked at the start of piloter, and Finish only marked it when `claude stop` returned.
 
 import (
 	"path/filepath"
@@ -16,9 +11,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The end arrives while the job is being removed (between piloter's check and
-// the start): no `--bg --resume`, the messages are discarded. Negative proof
-// (measured without the fix): the wake-up started.
 func TestRaceEndDuringJobRemoval(t *testing.T) {
 	b, cli, transcript := bgBench(t)
 	stoppedJob(t, b, cli, transcript, 0)
@@ -27,7 +19,6 @@ func TestRaceEndDuringJobRemoval(t *testing.T) {
 	cli.response = func(cmd []string) (int, string) {
 		c := withoutScope(cmd)
 		if len(c) == 3 && c[1] == "rm" && end == "" {
-			// Odea's end action, served during the `claude rm`
 			r, err := b.c.Terminate(contract.TerminateTarget{Job: bgJob, Binary: "/x/claude"})
 			if err != nil {
 				t.Errorf("Terminer : %v", err)
@@ -54,7 +45,6 @@ func TestRaceEndDuringJobRemoval(t *testing.T) {
 	if !journalContains(b, "ended by Odea during wake-up (before claude --bg --resume)") {
 		t.Errorf("journal : %q", b.journaled)
 	}
-	// the end is not a wake-up failure: neither pause, nor -p fallback
 	b.c.lmu.Lock()
 	r := b.c.byKey(bgKey)
 	failures, fallbackValue := r.bgFailures, r.printFallback
@@ -62,16 +52,12 @@ func TestRaceEndDuringJobRemoval(t *testing.T) {
 	if failures != 0 || fallbackValue {
 		t.Errorf("fin comptée comme raté : %d échecs, repli -p %v", failures, fallbackValue)
 	}
-	// and nothing more afterwards
 	b.c.drive(l)
 	if strings.Contains(strings.Join(cli.lines(), "\n"), "--bg") || b.turnCount() != 0 {
 		t.Errorf("réveil après la fin : %q, %d tours", cli.lines(), b.turnCount())
 	}
 }
 
-// The end arrives during the `claude --bg --resume` itself (its `claude stop`
-// runs before the CLI restarts the job): the woken job is stopped at once, the
-// messages are not reported as delivered.
 func TestRaceEndDuringLaunch(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	bg := cli.response
@@ -96,7 +82,6 @@ func TestRaceEndDuringLaunch(t *testing.T) {
 	if end == "" || len(lines) != 3 {
 		t.Fatalf("appels : %q", lines)
 	}
-	// the stop of Finish (during the start), then that of the wake-up
 	if withoutScope(cli.calls[0].cmd)[1] != "--bg" || lines[1] != "/x/claude stop "+bgJob || lines[2] != "/x/claude stop "+bgJob {
 		t.Errorf("appels : %q", lines)
 	}
@@ -109,9 +94,8 @@ func TestRaceEndDuringLaunch(t *testing.T) {
 	}
 }
 
-// Finish marks the end BEFORE `claude stop`: during the stop, the table
-// already says "ended" (a wake-up that re-reads it sees it); the successful stop
-// keeps it, a "no more wake-up" log line only once.
+// Finish marks the end before `claude stop`: a wake-up that re-reads the table during the stop sees it.
+// A successful stop keeps the mark.
 func TestTerminateMarksBeforeStop(t *testing.T) {
 	b, cli, _ := bgBench(t)
 	during := false
@@ -133,7 +117,6 @@ func TestTerminateMarksBeforeStop(t *testing.T) {
 	if n := countJournal(b, "ended: no more wake-ups"); n != 1 {
 		t.Errorf("journal « plus de réveil » : %d fois", n)
 	}
-	// a second end (requested again) does not log again
 	if _, err := b.c.Terminate(contract.TerminateTarget{Job: bgJob, Binary: "/x/claude"}); err != nil {
 		t.Fatal(err)
 	}

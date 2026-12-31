@@ -1,9 +1,5 @@
 package zcode
 
-// the catalog — the builtinModelIds of the ENTITLED providers of the built-in (key
-// in the vault), "providerId/modelId", the default of the CLI config marked, the
-// tool's config section taking priority.
-
 import (
 	"encoding/json"
 	"fmt"
@@ -18,8 +14,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// The catalog only keeps the entitled providers, sorted, each with its models in
-// file order.
 func TestBuiltinModels(t *testing.T) {
 	d := t.TempDir()
 	builtin := filepath.Join(d, "zcode-builtin.json")
@@ -47,7 +41,6 @@ func TestBuiltinModels(t *testing.T) {
 	if cat := builtinCatalog(builtin, func() string { return filepath.Join(d, "absent.json") }); len(cat) != 0 {
 		t.Fatalf("sans coffre : vide, %v", cat)
 	}
-	// built-in absent or empty path: empty (the declaration lives without it)
 	if cat := builtinCatalog("", nil); len(cat) != 0 {
 		t.Fatalf("chemin vide : vide, %v", cat)
 	}
@@ -56,11 +49,6 @@ func TestBuiltinModels(t *testing.T) {
 	}
 }
 
-// the window of a modelId according to the built-in's modelRules. The rules are
-// merged in file order: the generic default `.*` -> 200000, overwritten by the
-// specific rule glm-5.3 -> 1,000,000 (the real modelId is "GLM-5.3" in capitals,
-// the regex in lowercase: evaluated case-insensitively); the glm-5.3-flash rule
-// WITHOUT contextWindow does not overwrite; an unreadable regex is skipped.
 func TestRulesWindow(t *testing.T) {
 	var rules []modelRule
 	if err := json.Unmarshal([]byte(`[
@@ -83,15 +71,10 @@ func TestRulesWindow(t *testing.T) {
 			t.Fatalf("%s : %d attendus : %d", model, want, f)
 		}
 	}
-	// Negative proof: without rules, no window (the field is not sent — Odea keeps the
-	// hardcoded catalog as a backup).
 	if f := rulesWindow(nil, "GLM-5.3"); f != 0 {
 		t.Fatalf("sans règles : 0 : %d", f)
 	}
 
-	// revision 48 of the real built-in — `(?:.*/)?glm-5(?:-[0-9]{6,8})?` must only
-	// match `glm-5` (or `glm-5-YYYYMMDD`) as a full match, never `GLM-5.4`, which
-	// inherits from `(?:.*/)?glm[^/]*` (1,000,000).
 	var rulesRev48 []modelRule
 	if err := json.Unmarshal([]byte(`[
 	  {"modelMatch": ".*", "config": {"properties": {"contextWindow": 1000000}}},
@@ -108,8 +91,6 @@ func TestRulesWindow(t *testing.T) {
 	}
 }
 
-// The catalog carries the built-in windows; a built-in without modelRules carries
-// none (the field stays absent).
 func TestCatalogWindows(t *testing.T) {
 	d := t.TempDir()
 	builtin := filepath.Join(d, "zcode-builtin.json")
@@ -171,7 +152,6 @@ func TestModelsCatalogDefaultAndConf(t *testing.T) {
 		`{"model": "account:zai-individual-coding-plan/GLM-5.3"}`)
 	z := &ZCode{conf: &config.ToolConfig{}}
 	l := z.CatalogModels()
-	// the fake built-in (push_test.go) only carries GLM-5.3 on individual
 	if len(l) != 1 || l[0].ID != "account:zai-individual-coding-plan/GLM-5.3" || !l[0].Default {
 		t.Fatalf("défaut de la CLI marqué : %v", l)
 	}
@@ -182,8 +162,6 @@ func TestModelsCatalogDefaultAndConf(t *testing.T) {
 	}
 }
 
-// in headless CLI mode (`0.0.0-dev`), an old desktop directory (`3.14.4`, revision
-// 30) must not hide a higher revision (48).
 func TestDefaultBuiltinHighestRevision(t *testing.T) {
 	d := t.TempDir()
 	testhome.Set(t, d)

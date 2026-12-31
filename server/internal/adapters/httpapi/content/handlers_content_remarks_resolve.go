@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// resolveRemark checks the actor may act on the remark, then resolves or reopens it.
-// already is true when the remark was already in the asked state.
 func (h *Handler) resolveRemark(ctx context.Context, actor domain.Actor, threadID, remarkID int64, resolve bool) (domain.BlockRemark, bool, error) {
 	if h.deps.Content == nil {
 		return domain.BlockRemark{}, false, fmt.Errorf("content service not configured")

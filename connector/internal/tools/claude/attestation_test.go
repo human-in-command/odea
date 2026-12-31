@@ -1,11 +1,5 @@
 package claude
 
-// The case observed on a real session: delivered without a mode attestation,
-// Claude Code holds every message for approval (a background session never sees
-// it) and the connector counted it as "dropped". Here: the refusal to deliver
-// without attestation, the attestation from what the connector knows (spawn,
-// transcript), and the arrival confirmation.
-
 import (
 	"path/filepath"
 	"testing"

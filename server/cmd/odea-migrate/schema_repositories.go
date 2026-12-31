@@ -4,12 +4,8 @@ import (
 	"slices"
 )
 
-// repositoryKeyAliasesTables lists the tables repository_key_aliases through repository_merges.
 func repositoryKeyAliasesTables() []tableSpec {
 	return []tableSpec{
-		// =====================================================================
-		// AGGREGATE 8 (CONTINUED): REPOSITORY DIRECTORY, SHEETS, DRIFTS, MANDATES
-		// =====================================================================
 		{
 			pgTable:       "repository_key_aliases",
 			sqTables:      []string{"repository_key_aliases"},
@@ -110,7 +106,6 @@ func repositoryKeyAliasesTables() []tableSpec {
 	}
 }
 
-// repositoryDriftsTables lists the tables repository_drifts through repository_mandates.
 func repositoryDriftsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -193,7 +188,6 @@ func repositoryDriftsTables() []tableSpec {
 	}
 }
 
-// repositoriesSpecs lists the repositories tables, in topological FK order.
 func repositoriesSpecs() []tableSpec {
 	return slices.Concat(
 		repositoryKeyAliasesTables(),

@@ -12,12 +12,10 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// turnUsage: tokens summed over the calls of one turn.
 type turnUsage struct {
 	Input, Output, CacheRead, Requests int64
 }
 
-// Result: combined result of a Vibe turn (stdout stream + export.json + meta.json).
 type Result struct {
 	Session    string
 	Model      string
@@ -40,8 +38,7 @@ type streamMessage struct {
 	MessageID string `json:"message_id"`
 }
 
-// ParseOutput (pure): parses `--output streaming` (NDJSON of LLMMessage) or
-// `--output json` (JSON array of LLMMessage). Non-JSON lines are ignored.
+// Reads `--output streaming` (NDJSON) and `--output json` (a JSON array) of LLMMessage; non-JSON lines are ignored.
 func ParseOutput(output string) Result {
 	var r Result
 	trimmed := strings.TrimSpace(output)
@@ -85,7 +82,6 @@ func ParseOutput(output string) Result {
 	return r
 }
 
-// exportUsage: the `usage` object of `export.json`.
 type exportUsage struct {
 	InputTokens       int64 `json:"input_tokens"`
 	OutputTokens      int64 `json:"output_tokens"`
@@ -115,7 +111,6 @@ func (u *exportUsage) applyTo(r *Result) {
 	}
 }
 
-// exportStats: the `stats` object of `export.json`.
 type exportStats struct {
 	Steps                    int     `json:"steps"`
 	SessionPromptTokens      int64   `json:"session_prompt_tokens"`
@@ -126,7 +121,6 @@ type exportStats struct {
 	SessionCost              float64 `json:"session_cost"`
 }
 
-// applyTo: fills what `usage` did not give; noUsage tells the document had no usage.
 func (s *exportStats) applyTo(r *Result, noUsage bool) {
 	if r.Steps == 0 && s.Steps > 0 {
 		r.Steps = s.Steps
@@ -150,7 +144,6 @@ func (s *exportStats) applyTo(r *Result, noUsage bool) {
 	}
 }
 
-// ParseExportJSON (pure): parses Vibe 3.x `export.json` written into `--output-dir`.
 func ParseExportJSON(raw []byte) Result {
 	var doc struct {
 		Outcome    string          `json:"outcome"`
@@ -207,8 +200,6 @@ func ParseExportJSON(raw []byte) Result {
 	return r
 }
 
-// ParseSessionMeta (pure): parses Vibe's `meta.json` (in `<output-dir>/session/meta.json`
-// or `$VIBE_HOME/logs/session/<dir>/meta.json`).
 func ParseSessionMeta(raw []byte) Result {
 	var doc struct {
 		SessionID string `json:"session_id"`
@@ -254,23 +245,18 @@ func ParseSessionMeta(raw []byte) Result {
 	return r
 }
 
-// MergeResults (pure): combines stdout messages, 3.x `export.json`, session
-// `meta.json`, stderr, and process exit error into one turn Result.
 func MergeResults(streamRes, exportRes, metaRes Result, errs string, exitErr error) Result {
 	r := streamRes
-	// Session ID: export.json > meta.json > stream.
 	if exportRes.Session != "" {
 		r.Session = exportRes.Session
 	} else if metaRes.Session != "" {
 		r.Session = metaRes.Session
 	}
-	// Model: export.json > meta.json.
 	if exportRes.Model != "" {
 		r.Model = exportRes.Model
 	} else if metaRes.Model != "" {
 		r.Model = metaRes.Model
 	}
-	// Steps: export.json > meta.json > stream.
 	if exportRes.Steps > 0 {
 		r.Steps = exportRes.Steps
 	} else if metaRes.Steps > 0 {
@@ -295,17 +281,14 @@ func MergeResults(streamRes, exportRes, metaRes Result, errs string, exitErr err
 	r.ErrCode = exportRes.ErrCode
 
 	mergeEndError(&r, errs, exitErr)
-	// Kept as a last resort: the export gives only a message and a code (read as such
-	// in RateLimited); a turn cut by the limit may name "429" nowhere else, in free text.
+	// A last resort: the export gives only a message and a code (read in RateLimited); a turn cut by the limit may name 429 nowhere else.
 	if r.ErrStatus == 0 && (contract.HasFailureSign(Tool, contract.MarkNames429, r.ErrMessage) || contract.HasFailureSign(Tool, contract.MarkNames429, errs)) {
 		r.ErrStatus = 429
 	}
 	return r
 }
 
-// mergeUsage: the usage of the turn, from the best source available.
 func mergeUsage(r *Result, exportRes, metaRes Result) {
-	// Usage: export.json (single-run exact, includes cache read) > meta.json.
 	if exportRes.Usage.Input > 0 || exportRes.Usage.Output > 0 || exportRes.Usage.CacheRead > 0 {
 		r.Usage = exportRes.Usage
 		if r.Usage.Requests == 0 && r.Steps > 0 {
@@ -316,10 +299,7 @@ func mergeUsage(r *Result, exportRes, metaRes Result) {
 	}
 }
 
-// mergeEndError: the error message of a turn that did not finish, from stderr or the
-// exit error when export.json did not report one.
 func mergeEndError(r *Result, errs string, exitErr error) {
-	// Error detection when export.json reported a non-finished outcome or was absent.
 	if r.Outcome != "" && r.Outcome != "finished" && r.ErrMessage == "" {
 		if f := endErrors(errs); f != "" {
 			r.ErrMessage = f
@@ -337,7 +317,6 @@ func mergeEndError(r *Result, errs string, exitErr error) {
 	}
 }
 
-// Err: non-nil when the turn did not complete cleanly.
 func (r Result) Err() error {
 	if r.Outcome == "finished" {
 		return nil
@@ -367,7 +346,6 @@ func (r Result) isLocalLimit() bool {
 	return false
 }
 
-// RateLimited: the turn failed on a Mistral HTTP 429 or quota/credit refusal.
 func (r Result) RateLimited() bool {
 	if r.isLocalLimit() {
 		return false
@@ -375,8 +353,6 @@ func (r Result) RateLimited() bool {
 	return contract.HasFailureSign(Tool, contract.MarkRefusal, r.ErrMessage, strconv.Itoa(r.ErrStatus), r.ErrCode)
 }
 
-// QuotaWindow (pure): maps a rate-limited / exhausted turn to the Odea
-// `(window, resumeAt, report)` reported via `OnPlanExhausted`.
 func (r Result) QuotaWindow(now time.Time) (window string, resumed time.Time, report bool) {
 	if !r.RateLimited() {
 		return "", time.Time{}, false

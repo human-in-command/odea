@@ -1,19 +1,5 @@
-// Package zcode is the ZCode (GLM) adapter (formerly `agora_outil_zcode.py`, ported
-// as is). Code specific to ZCode exists only here.
-//
-// What it reads, read-only: ZCode's local database (`~/.zcode/cli/db/db.sqlite`:
-// table `session` — the session exists, is not archived, its CLI version;
-// `model_usage` and `turn_usage` — model, context, last turn), through a pure Go
-// SQLite (modernc.org/sqlite, without cgo: cross-compilation holds) — the access
-// itself: sqlite.go (extracted from here by responsibility).
-//
-// Delivery (mailbox, deliverer lock, acknowledgement on actual entry, "dead
-// conversation" verdict): delivery.go.
-//
-// Spawn and wake-up: the conversation held by a live engine — holding only —,
-// launch.go.
-//
-// What ZCode cannot do: announce a compaction, compact, list its live sessions.
+// Package zcode is the ZCode (GLM) adapter.
+// ZCode cannot announce a compaction, compact, or list its live sessions.
 package zcode
 
 import (
@@ -34,17 +20,13 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// Constants taken from the Python.
 const (
 	Tool      = "zcode"
 	Base      = "~/.zcode/cli/db/db.sqlite"
 	Mailboxes = "~/.zcode/mailbox"
-	DeadS     = 3600.0 // (C1): without a sign of life for this long, the conversation is dead
+	DeadS     = 3600.0
 	metricS   = 2 * time.Second
 
-	// Credentials: ~/.zcode/v2/credentials.json, read by the Z.ai provider
-	// (`internal/providers`) — moved from `fournisseurs.go`: the path lives with the
-	// tool, not with the provider.
 	Credentials = "~/.zcode/v2/credentials.json"
 )
 
@@ -74,8 +56,7 @@ type datedMetric struct {
 type ZCode struct {
 	contract.TurnReporter
 
-	// followedSet: the monitors of re-adopted turns (resume.go) — they write the state until
-	// their last line; tests wait for them.
+	// Their monitors write state until their last line; tests wait for them.
 	followedSet sync.WaitGroup
 
 	machine   contract.Machine
@@ -91,29 +72,22 @@ type ZCode struct {
 	checked        func(repo string) bool
 	deliveries     deliveries.Deliveries
 
-	// The conversations spawned by the connector, by job (lmu), and what touches the
-	// system (replaceable by tests).
 	lmu          sync.Mutex
 	launchedList map[string]*launchedConversation
 
-	// Journal: the service log, injected (New; nil: silent).
 	Journal func(string)
 
-	// gitRoot: the git root of a directory ("": none); nil: machine.GitRoot (tests
-	// replace it).
 	gitRoot func(string) string
 
 	holding holding
 
-	// planUntil: exhausted GLM plan, wake-ups suspended until then (lmu; common to the
-	// account, hence to all conversations).
+	// Exhausted GLM plan: wake-ups are suspended until then, for the whole account.
 	planUntil time.Time
 	onPlan    func(provider, window string, resumed time.Time, detail string)
 
 	location func() *time.Location
 
-	// the vault read for the login state ("": the default one; tests replace it) and the
-	// login in progress (one at a time).
+	// One login at a time.
 	vault string
 	guard loginpilot.Guard
 }
@@ -136,7 +110,6 @@ func (z *ZCode) tzLocation() *time.Location {
 	return parisZone
 }
 
-// New: `OutilZCode(machine, conf)`. `journal`: injected (nil: silent).
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *ZCode {
 	if conf == nil {
 		conf = &config.ToolConfig{}
@@ -163,33 +136,24 @@ func (*ZCode) ShortName() string   { return "zcode" }
 func (*ZCode) Label() string       { return "ZCode" }
 func (*ZCode) Providers() []string { return []string{"zai"} }
 
-// TestedRange declares the inclusive SemVer range of ZCode CLI versions
-// tested with this adapter.
 func (*ZCode) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "0.16.0", Max: "0.29.99"}
 }
 
-// SkillDirs: contract.SkillsRead — the user's skill roots that ZCode resolves by
-// default (`resolveDefaultSkillRoots` in /opt/ZCode/resources/glm/zcode.cjs, "user"
-// scope): `~/.zcode/skills` and `~/.agents/skills`. Those of the project (the same
-// names under the working directory and its parents) are not searched.
+// Default user roots of ZCode ("user" scope); project-level skill dirs are not searched.
 func (*ZCode) SkillDirs() []string {
 	h := machine.PersonalFolder()
 	return []string{filepath.Join(h, ".zcode", "skills"), filepath.Join(h, ".agents", "skills")}
 }
 
-// MaxHookOutput: `maxOutputBytes` of ZCode's hooks
-// (/opt/ZCode/resources/glm/zcode.cjs): beyond it, ZCode cuts the output then reads
-// it as JSON, which fails silently — empty additionalContext.
+// ZCode cuts a hook output beyond this and its JSON.parse fails silently, so this value
+// must hold the whole output.
 const MaxHookOutput = 32768
 
-// WelcomeCap: contract.WelcomeCap — 24,000 characters (`CTa=24e3`: ZCode cuts
-// an additionalContext beyond it, followed by "...") and MaxHookOutput bytes
-// (zcode.cjs).
+// ZCode cuts an additionalContext beyond 24,000 characters, followed by "...".
 func (*ZCode) WelcomeCap() (int, int) { return 24000, MaxHookOutput }
 
-// CredentialsPath: contract.CredentialsPath, read by the Z.ai provider
-// (`internal/providers`) without it importing the ZCode adapter.
+// Read by the Z.ai provider without importing this adapter.
 func (*ZCode) CredentialsPath() string { return Credentials }
 
 const (
@@ -236,9 +200,8 @@ func (z *ZCode) Detail(id string, ctx any) string {
 	return ""
 }
 
-// Binary: the configuration, otherwise `zcode` in the PATH or at the known locations, otherwise the ZCode app
-// at its known locations (on Windows, the desktop installation puts no CLI in the
-// PATH — the CLI lives in the app, the connector starts it directly).
+// Order: the configuration, then zcode in the PATH, then known locations. On Windows the
+// desktop app puts no CLI on the PATH: the CLI lives in the app, started directly.
 func (z *ZCode) Binary() string {
 	if z.conf.OrEmpty().Binary != "" {
 		p := machine.Expand(z.conf.OrEmpty().Binary)
@@ -253,8 +216,7 @@ func (z *ZCode) Binary() string {
 	return firstPresent(appCandidates(z.machine.Name(), os.Getenv("LOCALAPPDATA")))
 }
 
-// executable: is the configured path an executable? On Windows, `os.Stat` never sets
-// the x bit: the extension decides (fix ported from claude).
+// On Windows os.Stat never sets the x bit: the extension decides.
 func executable(p, goos string) bool {
 	st, err := os.Stat(p)
 	if err != nil || !st.Mode().IsRegular() {
@@ -274,10 +236,6 @@ func windowsExecutable(p string) bool {
 	return false
 }
 
-// appCandidates: where the ZCode app installs itself outside the PATH. On Windows, the
-// desktop installer puts it in %LOCALAPPDATA%\Programs\ZCode (measured on a Windows
-// machine); on Linux, the official package puts it in /opt/ZCode (measured on a Linux
-// server).
 func appCandidates(goos, localAppData string) []string {
 	switch goos {
 	case "windows":
@@ -307,10 +265,8 @@ func (z *ZCode) read(query string, args ...any) []any {
 	return line(z.base, 3, 200*time.Millisecond, time.Second, query, args...)
 }
 
-// DetectInstallation: the `zcode` launcher; its version is that of the CLI that
-// wrote the last session of the local database, otherwise the one the CLI itself
-// returns (the database is empty before the first session — the embedded app answers
-// `--version` in a few seconds).
+// The version is that of the CLI that wrote the last session: the database is empty before
+// the first session, and the embedded app takes seconds to answer --version.
 func (z *ZCode) DetectInstallation() (*contract.Installation, error) {
 	b := z.Binary()
 	if b == "" {
@@ -329,15 +285,11 @@ func (z *ZCode) DetectInstallation() (*contract.Installation, error) {
 	return &contract.Installation{Tool: Tool, Binary: b}, nil
 }
 
-// ReVersionCLI: what `--version` returns that is readable — at least one dot
-// ("0.17.0"): the output of the embedded app mixes start-up timings ("46ms", measured
-// on a Windows machine) that a mere numeric field would catch.
+// At least one dot is required: the embedded app's output mixes start-up timings (46ms)
+// that a bare numeric field would catch.
 var ReVersionCLI = regexp.MustCompile(`^[0-9]+(\.[0-9A-Za-z+~-]+)+$`)
 
-// versionCLI: what the CLI returns for `--version`, bounded to 20 s (the Electron app
-// in Node mode takes a few seconds to start); "" if nothing readable. The command
-// line goes through cliLine (the embedded app requires its script as first
-// argument).
+// Bounded to 20 s: the Electron app in Node mode takes seconds to start.
 func (z *ZCode) versionCLI(b string) string {
 	argv := append(cliLine(b, scriptCLI(b), z.machine.Name()), "--version")
 	cmd, end := machine.CommandWithTimeout(20*time.Second, argv[0], argv[1:]...)
@@ -367,9 +319,7 @@ func (z *ZCode) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *
 	}
 	r := z.read("SELECT directory, time_archived, version FROM session WHERE id = ?", key)
 	if r == nil {
-		// a held conversation declares itself (SessionStart, at the first session/send)
-		// before ZCode writes it into its database; it was born from a session/create of the
-		// connector: it already knows it.
+		// A held conversation declares itself at its first send, before ZCode writes its row.
 		if d := z.nascentHold(key); d != "" {
 			s := &contract.LocalSession{Tool: Tool, Key: key, Folder: d}
 			if ref.SessionID != nil {
@@ -404,7 +354,6 @@ func (z *ZCode) Version(s *contract.LocalSession) string {
 	return i.Version
 }
 
-// DeadAfterS follows `morte_apres_s`.
 func (z *ZCode) DeadAfterS() float64 {
 	raw := ""
 	if v := z.conf.OrEmpty().DeadAfterMin; v != nil && *v != 0 {
@@ -422,7 +371,6 @@ func (z *ZCode) DeadAfterS() float64 {
 	return f * 60
 }
 
-// DeliverCondition follows `condition_livrer`.
 func (z *ZCode) DeliverCondition(s *contract.LocalSession) string {
 	if liv, ok := z.deliveries.De(s).(*zcodeDelivery); ok && liv != nil {
 		if b := liv.activeMailbox(); b != nil && !*b {
@@ -472,8 +420,7 @@ func (z *ZCode) ReadContext(s *contract.LocalSession) (*contract.Context, error)
 		return &contract.Context{Used: m.Context, At: m.At,
 			Nature: contract.NatureFill}, nil
 	}
-	// a database that cannot be read is said — the reason goes up to Odea instead of a
-	// measurement simply absent.
+	// A database that cannot be read is said: the reason goes up to Odea, not a silent absence.
 	if failure != "" {
 		return &contract.Context{Nature: contract.NatureFill,
 			State: contract.FailureState, Reason: failure}, nil

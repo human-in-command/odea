@@ -7,8 +7,6 @@ import (
 	"time"
 )
 
-// LaunchAccountInput holds the pure inputs for resolving which bound account
-// of an installation serves a launch model.
 type LaunchAccountInput struct {
 	Installation       Installation
 	ModelID            string
@@ -48,11 +46,7 @@ type scoredAccountCandidate struct {
 	afterFree  int
 }
 
-// ResolveLaunchAccount derives the coherent tool_account_id for an installation
-// and model from the installation's per-account model lists, never falling back
-// to the tool's default account on a multi-account mismatch. When two or more
-// accounts of the same provider offer the model, the one with more remaining
-// margin wins.
+// Never falls back to the tool's default account on a multi-account mismatch.
 func ResolveLaunchAccount(in LaunchAccountInput) LaunchAccountResult {
 	accByID := indexToolAccounts(in.Accounts)
 	suspensions := ReadSuspensions(in.Accounts)

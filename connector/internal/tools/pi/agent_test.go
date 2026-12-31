@@ -13,7 +13,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// fakeMachine: embeds the interface, overrides what the adapter touches.
 type fakeMachine struct {
 	contract.Machine
 	mu   sync.Mutex
@@ -28,7 +27,6 @@ func (m *fakeMachine) ProcessAlive(pid int, _ string) (bool, error) {
 }
 func (m *fakeMachine) ProcessStart(int) (string, error) { return "1", nil }
 
-// fakeTurn: a finished turn whose output is a recorded fixture.
 type fakeTurn struct {
 	output string
 	errs   string
@@ -48,9 +46,6 @@ func (t *fakeTurn) Active() bool                       { return false }
 func (t *fakeTurn) Fingerprint() (int, string, string) { return 0, "", "" }
 func (t *fakeTurn) Stop() error                        { return nil }
 
-// newTestAgent: an adapter on temp dirs, with a fake machine, a fake turn
-// starter and a faked Pi session file for the key it will spawn. The Agent is
-// built through its embedded core (the shared fields), then the pi hooks.
 func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	t.Helper()
 	d := t.TempDir()
@@ -69,7 +64,6 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	a.Discarded = discardedEnv
 	a.Wrap = wrapCommand
 	bin := filepath.Join(d, "pi")
-	// placeholder only: the tests fake the launch, nothing ever executes it
 	if err := os.WriteFile(bin, []byte("fake pi\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -85,12 +79,9 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 		if err := os.MkdirAll(filepath.Dir(output), 0o700); err != nil {
 			return nil, err
 		}
-		// the recorded turn output lands where the connector reads it back
 		if err := os.WriteFile(output, []byte(loadFixture(t, "turn_success.jsonl")), 0o600); err != nil {
 			return nil, err
 		}
-		// like the real pi: the session file exists from the start of the
-		// turn (before it is returned, so before the turn is followed)
 		writeSessionAtStart(t, a, argv)
 		return newFakeTurn(loadFixture(t, "turn_success.jsonl")), nil
 	}
@@ -108,14 +99,11 @@ func newTestAgent(t *testing.T) (*Agent, *fakeMachine) {
 	return a, m
 }
 
-// testConv: a conversation as the tests build them (the embedded record armed).
 func testConv(key, folder string) *conversation {
 	return &conversation{Record: turnspine.NewRecord(key, key, folder, "", "", "")}
 }
 
-// writeSessionAtStart: writes the Pi session file of the turn's `--session-id`
-// under the agent's session store — what the real pi does at process start,
-// before any turn result can be read back.
+// What the real pi does at process start, before any turn result can be read back.
 func writeSessionAtStart(t *testing.T, a *Agent, argv []string) {
 	t.Helper()
 	id := ""
@@ -163,7 +151,6 @@ func TestLocalSessionAndPersist(t *testing.T) {
 	if _, no := a.LocalSession(contract.SessionRef{SessionKey: "garbage"}); no == nil {
 		t.Fatal("unreadable key must be a No")
 	}
-	// the state survives a reload (connector restart)
 	a2, _ := newTestAgent(t)
 	a2.FileState = a.FileState
 	a2.load()
@@ -176,24 +163,20 @@ func TestLaunchRefusals(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
 	repo := filepath.Join(a.Home, "repo")
-	// a folder outside git that nobody approved
 	a.Checked = func(p string) bool { return p == repo }
 	if _, err := a.Launch(contract.Launch{Folder: "/nowhere", Model: "openrouter/x:free"}); err == nil ||
 		!strings.Contains(err.Error(), "not approved") {
 		t.Fatalf("outside git: %v", err)
 	}
-	// project not approved
 	a.Checked = nil
 	if _, err := a.Launch(contract.Launch{Folder: repo, Model: "openrouter/x:free"}); err == nil ||
 		!strings.Contains(err.Error(), "not approved") {
 		t.Fatalf("not approved: %v", err)
 	}
 	a.Checked = func(string) bool { return true }
-	// paid model on the free openrouter account
 	if _, err := a.Launch(contract.Launch{Folder: repo, Model: "openrouter/paid-model"}); err == nil {
 		t.Fatal("expected refusal for a paid model on a free account")
 	}
-	// provider mismatch
 	if _, err := a.Launch(contract.Launch{Folder: repo, Model: "local/qwen4-35b-a3b", Provider: "openrouter"}); err == nil {
 		t.Fatal("expected refusal for a model outside the requested provider")
 	}
@@ -202,7 +185,6 @@ func TestLaunchRefusals(t *testing.T) {
 func TestLaunchTurnAndReadings(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
-	// the Pi session file of the spawned key, as Pi would have written it
 	if err := os.MkdirAll(a.sessionsDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -218,9 +200,6 @@ func TestLaunchTurnAndReadings(t *testing.T) {
 	if !KeyRe.MatchString(launched.SessionKey) || launched.Job != launched.SessionKey {
 		t.Fatalf("launched: %+v", launched)
 	}
-	// the session file was written by the fake at turn start (like the real
-	// pi at process start), so the follow reads it deterministically
-	// wait for the first turn to be followed to its end
 	a.Mu.Lock()
 	c := a.Convs[launched.SessionKey]
 	a.Mu.Unlock()
@@ -229,15 +208,13 @@ func TestLaunchTurnAndReadings(t *testing.T) {
 	}
 	select {
 	case <-c.FirstDone:
-	case <-time.After(5 * time.Second): // safety net only
+	case <-time.After(5 * time.Second):
 		t.Fatal("first turn did not conclude")
 	}
 	s := &contract.LocalSession{Tool: Tool, Key: launched.SessionKey}
-	// model: what the turn's events reported
 	if m, _ := a.ReadModel(s); m != "openrouter/liquid/lfm-3-1.7b:free" {
 		t.Fatalf("ReadModel: %q", m)
 	}
-	// tokens/context: read from the session file, never estimated
 	tk, err := a.ReadTokens(s)
 	if err != nil || tk == nil {
 		t.Fatalf("ReadTokens: %v %v", tk, err)
@@ -252,7 +229,6 @@ func TestLaunchTurnAndReadings(t *testing.T) {
 	if ctx.Used != 1544 || ctx.Nature != contract.NatureFill || ctx.Max != 262144 {
 		t.Fatalf("context: %+v", ctx)
 	}
-	// activity: idle between turns
 	act, known, err := a.ReadActivity(s)
 	if err != nil || !known || act.State != contract.ActivityIdle {
 		t.Fatalf("activity: %+v %v %v", act, known, err)
@@ -260,7 +236,6 @@ func TestLaunchTurnAndReadings(t *testing.T) {
 	if _, known, _ := a.ReadTurnState(s); !known {
 		t.Fatal("turn state must be known")
 	}
-	// terminate: no more turns
 	msg, err := a.Terminate(contract.TerminateTarget{Job: launched.Job, SessionKey: launched.SessionKey})
 	if err != nil {
 		t.Fatal(err)
@@ -302,7 +277,6 @@ func TestReadTokensWithCacheWriteAndRequests(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
 
-	// Session journal with explicit cacheWrite=0 -> WithCacheWrite: true, WithRequests: true.
 	c1 := &conversation{Record: turnspine.NewRecord("pi-cw-1", "pi-cw-1", "/repo", "demo", "worker", "")}
 	a.Convs[c1.Key] = c1
 	a.noteSession(c1, ParseSessionFile([]byte(strings.Join([]string{
@@ -314,7 +288,6 @@ func TestReadTokensWithCacheWriteAndRequests(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=true CacheWrite=0 WithRequests=true Requests=1, got %+v err=%v", tok1, err)
 	}
 
-	// Session journal omitting cacheWrite -> WithCacheWrite: false.
 	c2 := &conversation{Record: turnspine.NewRecord("pi-cw-2", "pi-cw-2", "/repo", "demo", "worker", "")}
 	a.Convs[c2.Key] = c2
 	a.noteSession(c2, ParseSessionFile([]byte(strings.Join([]string{
@@ -326,7 +299,7 @@ func TestReadTokensWithCacheWriteAndRequests(t *testing.T) {
 		t.Fatalf("expected WithCacheWrite=false CacheWrite=0 WithRequests=true Requests=1, got %+v err=%v", tok2, err)
 	}
 
-	// Pre-upgrade / zero-request tokens -> WithRequests: false (unknown, never 0).
+	// Pre-upgrade or zero-request tokens: WithRequests is false (unknown), never 0.
 	c3 := &conversation{
 		Record: turnspine.NewRecord("pi-req-0", "pi-req-0", "/repo", "demo", "worker", ""),
 		Tokens: &tokens{Input: 100, Output: 20, CacheRead: 50},

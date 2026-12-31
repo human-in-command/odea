@@ -7,9 +7,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// PulseTreeSessionInput describes one visible open or standby session for pure
-// launch-tree construction. Caller-facing masking and thread readability must
-// already be applied before passing inputs here.
+// Caller-facing masking and thread readability must already be applied before passing inputs here.
 type PulseTreeSessionInput struct {
 	SessionID             int64
 	AgentID               int64
@@ -33,9 +31,6 @@ type PulseTreeSessionInput struct {
 	Activity              *apiv3.PulseSessionActivity
 }
 
-// PulseTreeAncestorInput describes a visible relaunch_of ancestor or ended
-// launcher session used to inherit original launch context and redirect
-// children to live successors.
 type PulseTreeAncestorInput struct {
 	SessionID             int64
 	OwnerUserID           int64
@@ -88,8 +83,6 @@ type resolvedPulseSession struct {
 	launchThread  *apiv3.PulseLaunchThread
 }
 
-// BuildPulseTrees builds one launch tree per person from visible open/standby
-// sessions and their relaunch_of lineage, applying cycle guards and scope filtering.
 func BuildPulseTrees(in PulseTreeInput) []apiv3.PulsePersonTree {
 	return BuildPulseTreesWithScope(in).Trees
 }

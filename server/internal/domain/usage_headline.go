@@ -6,7 +6,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// headlineRank orders forecast verdicts from the most to the least pressing.
 func headlineRank(v apiv3.QuotaForecastVerdict) int {
 	switch v {
 	case apiv3.QuotaForecastVerdictFull:
@@ -23,8 +22,7 @@ func headlineRank(v apiv3.QuotaForecastVerdict) int {
 	return 5
 }
 
-// headlineCase maps a forecast verdict to the closed headline list: the verdict
-// is the forecast's own, never recomputed.
+// The verdict is the forecast's own, never recomputed.
 func headlineCase(v apiv3.QuotaForecastVerdict) apiv3.UsageHeadlineCase {
 	switch v {
 	case apiv3.QuotaForecastVerdictFull:
@@ -37,15 +35,9 @@ func headlineCase(v apiv3.QuotaForecastVerdict) apiv3.UsageHeadlineCase {
 	return apiv3.UsageHeadlineInsufficient
 }
 
-// BuildUsageHeadline builds the overview headline from the paid windows'
-// ForecastQuota / ForecastMonth verdicts (the most pressing one decides), and
-// from the span's sessions, measures and handoffs. Without a paid window, or
-// with only unknown verdicts, the case is `insufficient`. Handoff and wake
-// counts are null when the handoffs block is unknown. Calls by tier use the
-// same partial-sum rule as SumUsageMeasures (a tier with no sessions has 0
-// calls; a tier mixing reported and unreported sessions keeps its known sum
-// with *_calls_partial set to true; a tier with only unreported sessions stays
-// null). Shares are null whenever any tier is unknown or partial.
+// Calls by tier follow the partial-sum rule of SumUsageMeasures: a tier with only unreported sessions stays null,
+// and a tier mixing reported and unreported sessions keeps its known sum, with *_calls_partial set to true.
+// Shares are null whenever any tier is unknown or partial.
 func BuildUsageHeadline(
 	sessions []apiv3.UsageSessionItem,
 	total apiv3.UsageMeasureTotals,
@@ -115,12 +107,12 @@ func applyHeadlineCalls(h *apiv3.UsageHeadline, sessions []apiv3.UsageSessionIte
 	h.FreeCalls, h.FreeCallsPartial = tierCalls(apiv3.BillingTierFree)
 	h.LocalCalls, h.LocalCallsPartial = tierCalls(apiv3.BillingTierLocal)
 	if h.PaidCallsPartial || h.FreeCallsPartial || h.LocalCallsPartial {
-		return // a share of a partial total is unknown
+		return
 	}
 	var all int64
 	for _, c := range []*int64{h.PaidCalls, h.FreeCalls, h.LocalCalls} {
 		if c == nil {
-			return // a share of an unknown total is unknown
+			return
 		}
 		all += *c
 	}

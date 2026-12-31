@@ -8,8 +8,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// A legacy database that holds a window under both names is imported with one
-// row, the most recent, under the English name.
 func TestImportedQuotaWindowsTakeTheirEnglishName(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

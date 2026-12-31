@@ -8,10 +8,8 @@ import (
 	"time"
 )
 
-// defaultBuiltin: the built-in file with the highest `revision` of the ZCode
-// runtime, any platform (in headless CLI mode, ZCode writes under `0.0.0-dev` while a
-// past graphical opening may have left an older `3.14.4` directory — the JSON
-// revision decides before the path).
+// The built-in with the highest `revision` wins, not the highest path: headless CLI writes under `0.0.0-dev`,
+// while an older graphical `3.14.4` directory may remain.
 func defaultBuiltin() string {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -45,9 +43,7 @@ func defaultBuiltin() string {
 	return candidates[0]
 }
 
-// handleHold: the wake-up of a spawned conversation (called by piloter). Everything
-// goes through here: a failure keeps the messages in the box and sets the pause
-// (holdFailure); the next wake-up retries the holding.
+// A failure keeps the messages in the box and sets the pause; the next wake-up retries the holding.
 func (z *ZCode) handleHold(r *launchedConversation, l *zcodeDelivery) {
 	z.returnOrphanedTurn(r, l)
 	// a first turn "in flight" that this process does not watch and whose engine is dead
@@ -89,11 +85,8 @@ func (z *ZCode) returnOrphanedTurn(r *launchedConversation, l *zcodeDelivery) {
 	if len(leftovers) == 0 || z.adoptedTurnInFlight(r) {
 		return
 	}
-	// handleHold is the only writer and it is synchronous: a leftover "encours" on entry
-	// can only be orphaned (turn cut by a restart of the connector). Its messages go back
-	// into the box — this wake-up takes them up. Except if the turn is re-adopted — the
-	// watcher set at resume waits for its end in the detached engine that survived;
-	// returning the messages now would make two turns of the same conversation.
+	// A leftover 'encours' on entry is orphaned (its turn cut by a restart): its messages go back into the box,
+	// unless the turn is re-adopted, since returning them would make two turns of the same conversation.
 	d := z.inProgressFolder(r.Key)
 	var renderedSet int
 	for _, name := range leftovers {
@@ -111,10 +104,8 @@ func (z *ZCode) returnOrphanedTurn(r *launchedConversation, l *zcodeDelivery) {
 	}
 }
 
-// ensureHeldEngine: the take (re)starts from the LIVE engine — a conversation still
-// marked held whose engine is dead (cut, crash) has it restarted here, the session is
-// resumed there; without this check, the wake-up would send into a gone engine and
-// burn a pause for nothing. False when the engine does not start.
+// A conversation still marked held whose engine is dead gets it restarted here: otherwise the wake-up sends into
+// a gone engine and burns a pause for nothing.
 func (z *ZCode) ensureHeldEngine(r *launchedConversation) bool {
 	z.holding.mu.Lock()
 	mt := z.holding.byFolder[r.Folder]
@@ -143,12 +134,8 @@ func (z *ZCode) deliverTaken(r *launchedConversation, l *zcodeDelivery, text str
 			names = append(names, filepath.Base(f))
 		}
 	}
-	// persisted BEFORE the send — a connector restarted in the middle of a turn (update)
-	// must read this turn "in flight" on disk to re-adopt it: without that, no watcher
-	// ("0 turn(s) in flight resumed"), the session shell is no longer recognized by
-	// ancestry (ProcessSessions reads the watchers) and the wake-up sends a turn
-	// into a busy engine ("A prompt is already running") — found in acceptance testing
-	// on Windows.
+	// Persisted BEFORE the send: a connector restarted mid-turn must find this turn in flight on disk to re-adopt it.
+	// Without it the wake-up sends into a busy engine ('A prompt is already running'), found on Windows.
 	z.lmu.Lock()
 	r.Ongoing = names
 	z.persist()
@@ -181,9 +168,7 @@ func (z *ZCode) deliverTaken(r *launchedConversation, l *zcodeDelivery, text str
 	z.journal("held conversation %s: turn returned (%d message(s))", r.Key, len(names))
 }
 
-// adoptedTurnInFlight: does the conversation have a turn in flight in a re-adopted engine
-// (a watcher set by ResumeTurns)? Then its "encours" are not orphaned: the turn is
-// still alive, its end is awaited.
+// A turn in flight in a re-adopted engine is not orphaned: its end is still awaited.
 func (z *ZCode) adoptedTurnInFlight(r *launchedConversation) bool {
 	if r == nil || r.Key == "" {
 		return false

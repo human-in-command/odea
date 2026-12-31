@@ -69,8 +69,8 @@ func TestCatalogModelsRefusesTruncatedOutputAndRetries(t *testing.T) {
 		t.Fatalf("expected journal entry about truncated output, got %q", logs)
 	}
 
-	// Simulate the usual retry interval (5 min, well below the 6 h freshness):
-	// because nothing was cached, CatalogModels retries and picks up the full list.
+	// The 5 min retry is well below the 6 h freshness: nothing was cached, so the
+	// full list comes back.
 	a.mmu.Lock()
 	a.modelsTriedAt = time.Now().Add(-modelsRetry - time.Second)
 	a.mmu.Unlock()
@@ -104,8 +104,7 @@ func TestReadStdoutViaTempFile(t *testing.T) {
 			if !st.Mode().IsRegular() {
 				return fmt.Errorf("stdout is not a regular file: mode=%v", st.Mode())
 			}
-			// Emit a listing larger than typical OS pipe buffers (64 KiB) ending
-			// with the Free Models Router so full temporary-file capture is covered.
+			// A listing larger than a 64 KiB pipe buffer, ending with the Free Models Router.
 			var b strings.Builder
 			for i := 0; i < 600; i++ {
 				fmt.Fprintf(&b, "openrouter/paid/model-%03d\n{\n  \"id\": \"paid/model-%03d\",\n  \"name\": \"Paid Model %03d\",\n  \"cost\": {\"input\": 0.5, \"output\": 1.5},\n  \"limit\": {\"context\": 128000},\n  \"capabilities\": {\"toolcall\": true}\n}\n", i, i, i)

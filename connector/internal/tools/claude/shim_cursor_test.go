@@ -8,13 +8,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Cursor runs Claude Code's hooks (compatibility); the hook shim must not
-// declare a fake claude-code session there.
-
 const cursorLine = "hook ignored: Claude hook launched by Cursor"
 
-// cursorEntry: a realistic standard input of a sessionStart hook run by
-// Cursor — session_id is common to both.
 const cursorEntry = `{"conversation_id":"6f1c2a1e-0d3b-4c55-9a52-3f0b7d1e8a10","session_id":"6f1c2a1e-0d3b-4c55-9a52-3f0b7d1e8a10",` +
 	`"generation_id":"b2d0f5c4-1111-4222-8333-944455556666","hook_event_name":"sessionStart","cursor_version":"3.19.7",` +
 	`"workspace_roots":["c:\\Sources\\acme\\projet"],"transcript_path":"C:\\Users\\x\\.cursor\\projects\\c-Sources-acme-projet\\agent-transcripts\\6f1c.jsonl",` +
@@ -72,8 +67,6 @@ func TestCursorShimRealClaudeInputUnchanged(t *testing.T) {
 	}
 }
 
-// A real Claude Code started in Cursor's integrated terminal inherits
-// CURSOR_VERSION: the environment alone is not enough to rule it out.
 func TestCursorShimEnvAloneNotEnough(t *testing.T) {
 	svc := &trialService{response: contract.NewShimReply(struct {
 		Code   int    `json:"code"`

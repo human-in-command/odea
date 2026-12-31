@@ -4,20 +4,16 @@ package domain
 // It is not a conduct rule: it never competes with one nor gets recorded.
 const ConductRuleNews ConductRule = "news"
 
-// In characters.
 const AgentNewsLineMax = 300
 
-// AgentNews is one change an agent must know to keep using Agora correctly.
 type AgentNews struct {
 	ID   int
 	Line string
 }
 
-// agentNews is append-only, IDs 1, 2, 3…: sessions.news_through stores the last
-// ID a session received, so an entry is never removed, reordered nor renumbered.
-// Add one only when agents must act differently (a command, an option, a rule, a
-// refusal), worded for an agent; say so in the line when it needs a newer
-// connector. A fix that changes nothing for agents adds none.
+// Append-only: sessions.news_through stores the last ID a session received, so an entry is never removed, reordered or renumbered.
+// Add an entry only when agents must act differently (a command, an option, a rule, a refusal), worded for an agent; say so when it needs a newer connector.
+// A fix that changes nothing for agents adds none.
 var agentNews = []AgentNews{
 	{1, "agora spawn and agora handoff: --level is now refused with --tool or --model. Give --level alone and Agora picks the tool and model, or name --tool / --model without --level."},
 	{2, "agora spawn and agora handoff: --level expert can now start Claude Opus at high effort, and --level advanced starts it at medium. When no model of the level you asked for is available, the output (spawn: newer connector) and the welcome sheet say the level obtained and why."},
@@ -88,8 +84,6 @@ func LatestAgentNewsID() int {
 	return agentNews[len(agentNews)-1].ID
 }
 
-// AgentNewsAfter returns the announcements of catalog newer than through, the
-// last ID already received, oldest first.
 func AgentNewsAfter(catalog []AgentNews, through int) []AgentNews {
 	var out []AgentNews
 	for _, n := range catalog {
@@ -100,8 +94,6 @@ func AgentNewsAfter(catalog []AgentNews, through int) []AgentNews {
 	return out
 }
 
-// WithAgentNews appends the announcements to the reminders of a write, after the
-// conduct reminder selected for it.
 func WithAgentNews(reminders []ConductReminder, news []AgentNews) []ConductReminder {
 	out := append([]ConductReminder{}, reminders...)
 	for _, n := range news {

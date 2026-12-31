@@ -82,7 +82,6 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 	if currentState, err := a.Verify(); err != nil || currentState != "in place" {
 		t.Fatalf("après pose : %q %v", currentState, err)
 	}
-	// Idempotence: a second installation writes nothing.
 	l2, err := a.Install(bin)
 	if err != nil || !strings.Contains(l2, "already in place") {
 		t.Fatalf("idempotence : %q %v", l2, err)
@@ -130,7 +129,6 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 		t.Fatalf("PostInvocation mal formé : %s", raw)
 	}
 
-	// Removal on a file created by Odea: the file disappears.
 	lr, err := a.Remove()
 	if err != nil || !strings.Contains(lr, "file deleted") {
 		t.Fatalf("retrait seul : %q %v", lr, err)
@@ -139,7 +137,6 @@ func TestGeminiHooksPlaceVerifyRemove(t *testing.T) {
 		t.Fatalf("hooks.json encore présent : %v", err)
 	}
 
-	// With a foreign set: installation and removal leave it intact.
 	foreign := `{"perso":{"Stop":[{"type":"command","command":"echo fin"}]}}` + "\n"
 	if err := os.MkdirAll(a.configFolder, 0o755); err != nil {
 		t.Fatal(err)
@@ -192,7 +189,6 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 	}
 	a.retain(c)
 
-	// identite carries ODEA_GEMINI_JOB for all turns (first and resumes).
 	id := a.identity(c)
 	if !slices.Contains(id, [2]string{"ODEA_GEMINI_JOB", job}) || !slices.Contains(id, [2]string{"ODEA_SESSION_CODE", "jopor"}) {
 		t.Fatalf("identite incomplète : %v", id)
@@ -209,9 +205,6 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 	}
 	defer liv.Close()
 
-	// CurrentTurn: true only without hooks installed; as soon as PostInvocation is in
-	// place, false (delivery in the middle of a turn is active, no waiting until the
-	// end of the turn).
 	tc, ok := liv.(contract.CurrentTurn)
 	if !ok {
 		t.Fatal("livraisonAgent n'implémente pas contrat.TourEnCours")
@@ -231,7 +224,6 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Two messages arrive during the turn in progress: they stay in the queue.
 	if err := liv.Deliver("[msg 101] Premier message", &contract.DeliveryMessage{ID: "101", Thread: "10"}); err != nil {
 		t.Fatal(err)
 	}
@@ -244,8 +236,6 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 	envOutsideAgora := []string{"PATH=/usr/bin"}
 	agoraEnv := []string{"ODEA_GEMINI_JOB=" + job, "ODEA_SESSION_ID=3581", "ODEA_SESSION_CODE=jopor"}
 
-	// 1. Outside an Odea session: PostInvocation returns `{}`, PreToolUse returns
-	//    `{"decision":"ask"}`, without a call to the service.
 	var out, errBuf bytes.Buffer
 	a.Run("apres-invocation", []byte(`{"conversationId":"`+mainConv+`"}`), envOutsideAgora, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != "{}" || svc.calls != 0 {
@@ -257,15 +247,12 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 		t.Fatalf("hors Odea PreToolUse : out=%q appels=%d", out.String(), svc.calls)
 	}
 
-	// 2. Subagent: PostInvocation does NOT consume the parent's queue.
 	out.Reset()
 	a.Run("apres-invocation", []byte(`{"conversationId":"`+subConv+`"}`), agoraEnv, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != "{}" {
 		t.Fatalf("sous-agent PostInvocation a injecté : %q", out.String())
 	}
 
-	// 3. Subagent: PreToolUse allows `odea lire` (local `allow`), refuses
-	//    `odea ecrire` (`deny`).
 	callsBefore := svc.calls
 	out.Reset()
 	a.Run("avant-outil", []byte(`{"conversationId":"`+subConv+`","toolCall":{"name":"run_command","args":{"CommandLine":"odea lire 10"}}}`), agoraEnv, svc, &out, &errBuf)
@@ -278,15 +265,12 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 		t.Fatalf("sous-agent écriture non refusée : %q", out.String())
 	}
 
-	// 4. Main agent: PreToolUse allows `odea ecrire` (`{"decision":"allow"}`).
 	out.Reset()
 	a.Run("avant-outil", []byte(`{"conversationId":"`+mainConv+`","toolCall":{"name":"run_command","args":{"CommandLine":"odea ecrire 10 <<'FIN'\nsalut\nFIN"}}}`), agoraEnv, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != `{"decision":"allow"}` {
 		t.Fatalf("agent principal bloqué à tort : %q", out.String())
 	}
 
-	// 5. Main agent: PostInvocation injects the 2 messages + force_continue, and
-	//    acknowledges at once the turn's message (99) + the injected ones (101, 102).
 	out.Reset()
 	a.Run("apres-invocation", []byte(`{"conversationId":"`+mainConv+`"}`), agoraEnv, svc, &out, &errBuf)
 	resp := out.String()
@@ -298,8 +282,6 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 	if !slices.Equal(ent, []string{"99", "101", "102"}) {
 		t.Fatalf("entrées accusées : reçu %v, attendu [99 101 102]", ent)
 	}
-	// Queue emptied: the next PostInvocation returns `{}` and Entrees() does not
-	// duplicate.
 	out.Reset()
 	a.Run("apres-invocation", []byte(`{"conversationId":"`+mainConv+`"}`), agoraEnv, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != "{}" {
@@ -309,7 +291,6 @@ func TestShimDeliveryMidTurnAndSubagent(t *testing.T) {
 		t.Fatalf("doublon d'entrées : %v", rest)
 	}
 
-	// End of the turn: CurrentTurn goes back to false.
 	a.mu.Lock()
 	c.inACPTurn = false
 	c.acpMessages = nil
@@ -357,7 +338,6 @@ func TestShimPreInvocationInterToolAndGuards(t *testing.T) {
 	odeaEnv := []string{"ODEA_GEMINI_JOB=" + job, "ODEA_SESSION_ID=3590", "ODEA_SESSION_CODE=pre9"}
 	var out, errBuf bytes.Buffer
 
-	// invocationNum == 0 (before first model call) returns {} locally with 0 IPC calls.
 	a.Run("before-invocation", []byte(`{"conversationId":"`+mainConv+`","invocationNum":0}`), odeaEnv, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != "{}" || svc.calls != 0 {
 		t.Fatalf("invocationNum=0 must no-op locally: out=%q calls=%d", out.String(), svc.calls)
@@ -366,14 +346,12 @@ func TestShimPreInvocationInterToolAndGuards(t *testing.T) {
 		t.Fatalf("invocationNum=0 must not ack entries: %v", ent)
 	}
 
-	// Subagent at invocationNum > 0 must not consume parent's queue.
 	out.Reset()
 	a.Run("before-invocation", []byte(`{"conversationId":"`+subConv+`","invocationNum":1}`), odeaEnv, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != "{}" {
 		t.Fatalf("subagent PreInvocation injected: %q", out.String())
 	}
 
-	// Main agent at invocationNum == 1 (between tool calls) injects injectSteps without terminationBehavior.
 	out.Reset()
 	a.Run("before-invocation", []byte(`{"conversationId":"`+mainConv+`","invocationNum":1}`), odeaEnv, svc, &out, &errBuf)
 	resp := out.String()
@@ -385,7 +363,6 @@ func TestShimPreInvocationInterToolAndGuards(t *testing.T) {
 		t.Fatalf("entered = %v, want [88 201]", ent)
 	}
 
-	// Queue now empty: invocationNum == 2 returns {}.
 	out.Reset()
 	a.Run("before-invocation", []byte(`{"conversationId":"`+mainConv+`","invocationNum":2}`), odeaEnv, svc, &out, &errBuf)
 	if strings.TrimSpace(out.String()) != "{}" {

@@ -8,16 +8,8 @@ import (
 	"unicode/utf8"
 )
 
-// System line builders for decks and blocks, wake targets and tallies.
-
-// ---------------------------------------------------------------------------
-// Targeted agent breadcrumbs (deck mutations)
-// ---------------------------------------------------------------------------
-
 const BreadcrumbLineMax = 200
 
-// SessionChainLink is one link of a completed handoff chain: a session and
-// whether it is still open.
 type SessionChainLink struct {
 	SessionID  int64
 	AgentID    int64
@@ -25,16 +17,11 @@ type SessionChainLink struct {
 	Hibernated bool
 }
 
-// WakeTarget names the agent (and optionally the session) a breadcrumb goes to.
-// A nil SessionID addresses the whole agent.
 type WakeTarget struct {
 	AgentID   int64
 	SessionID *int64
 }
 
-// LastLiveSuccessor returns the session to wake along a completed handoff
-// chain: the latest link that is still open, even if intermediate links are
-// closed. It returns nil when the chain is empty or fully dead.
 func LastLiveSuccessor(chain []SessionChainLink) *int64 {
 	var last *int64
 	for _, link := range chain {
@@ -46,8 +33,6 @@ func LastLiveSuccessor(chain []SessionChainLink) *int64 {
 	return last
 }
 
-// SessionToTell names the session that carries on the work of the chain's first one: its
-// last live link, of whatever agent. Nobody when they are all over.
 func SessionToTell(chain []SessionChainLink) (WakeTarget, bool) {
 	for i := len(chain) - 1; i >= 0; i-- {
 		if link := chain[i]; link.Alive {
@@ -57,11 +42,6 @@ func SessionToTell(chain []SessionChainLink) (WakeTarget, bool) {
 	return WakeTarget{}, false
 }
 
-// WhomToWake decides who is notified of a remark, verdict or end-of-review:
-// the block (or deck) author alone, through their participation in the thread.
-// lines lists the author's participations (nil entry = the whole agent, else a
-// session). Nobody is woken when the author performs the action or has left
-// the thread.
 func WhomToWake(author int64, sessionAuthor *int64, caller int64, lines []*int64, chain []SessionChainLink) (WakeTarget, bool) {
 	if author == caller || len(lines) == 0 {
 		return WakeTarget{}, false
@@ -86,7 +66,6 @@ func WhomToWake(author int64, sessionAuthor *int64, caller int64, lines []*int64
 		return WakeTarget{AgentID: author, SessionID: last}, true
 	}
 	if hasWhole {
-		// The whole agent participates: wake the last live successor if any.
 		return WakeTarget{AgentID: author, SessionID: last}, true
 	}
 	if sessionAuthor != nil && containsSession(*sessionAuthor) {
@@ -108,8 +87,6 @@ type DeckWarnRecipient struct {
 	SessionID *int64
 }
 
-// ToWarnOfEnd lists whom to notify when the human finishes a deck: the deck
-// owner first, then the author of each live block, once per agent.
 func ToWarnOfEnd(ownerAgent int64, ownerSession *int64, blocks []Block) []DeckWarnRecipient {
 	var out []DeckWarnRecipient
 	seen := map[int64]struct{}{}
@@ -147,10 +124,7 @@ func shortenRunes(s string, limit int) string {
 	return string(r[:limit-1]) + "…"
 }
 
-// BreadcrumbLine composes "<before> "<subject>" (thread #<id>)<after>: GET /v2/threads/<id>"
-// within BreadcrumbLineMax bytes; only the subject is shortened. The subject
-// comes first: the reader meets a name, and "thread #<id>" stays whole so the
-// web UI still turns it into a link.
+// Only the subject is shortened, so the thread reference stays whole for the web UI to turn it into a link.
 func BreadcrumbLine(before string, threadID int64, subject, after string) string {
 	head := before + " \""
 	tail := fmt.Sprintf("\" (thread #%d)%s : GET /v2/threads/%d", threadID, after, threadID)
@@ -234,15 +208,12 @@ func LineDeckFeedback(who string, deckID, threadID int64, subject string) string
 	return BreadcrumbLine(fmt.Sprintf("%s sent feedback on your document #%d, thread", who, deckID), threadID, subject, deckReadHint(threadID, deckID))
 }
 
-// DoneTallyMax bounds the tally embedded in an end-of-review line.
 const (
 	DoneTallyMax    = 80
 	doneTitleMin    = 12
 	doneSubjectKept = 16
 )
 
-// LineDeckDone is the breadcrumb line for the human finishing a deck. tally is
-// nil for a deck read without remarks.
 func LineDeckDone(who string, deckID int64, title string, threadID int64, subject string, tally *string, note string) string {
 	after := note + deckReadHint(threadID, deckID)
 	var dec *string
@@ -293,8 +264,6 @@ func LineDeckFiledUnanswered(who string, deckID int64, title string, threadID in
 
 const blockHeaderMaxUTF16 = 400
 
-// IsBlockHeader reports whether a block is a short heading-only text block
-// that does not need a verdict.
 func IsBlockHeader(blockType string, content *string) bool {
 	if blockType != "text" || content == nil {
 		return false
@@ -361,9 +330,6 @@ func lowercaseFirstIfWord(label string) string {
 	return label
 }
 
-// DecisionTally summarises a deck's verdicts, e.g. "1 kept, 6 to review". Only the
-// blocks that offer choices count. Choices keep their order, other statuses follow, then
-// the blocks answered by a remark alone; "to review" comes last.
 func DecisionTally(blocks []Block) string {
 	const commented, toReview = "commented", "to_review"
 	choices := DeckChoicesOf(blocks)

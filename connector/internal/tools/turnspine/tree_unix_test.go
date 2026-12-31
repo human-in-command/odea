@@ -13,14 +13,12 @@ type sentSignal struct {
 	sig syscall.Signal
 }
 
-// fakeStop: a stop environment with a fake clock (sleeping advances it) and a
-// detached target that dies at the signal named by diesAt (0: never).
 type fakeStop struct {
 	clock     time.Time
 	sent      []sentSignal
 	groupGone bool
 	diesAt    syscall.Signal
-	detached  bool // the detached target is alive
+	detached  bool
 }
 
 func (f *fakeStop) env() stopEnv {
@@ -40,7 +38,7 @@ func (f *fakeStop) env() stopEnv {
 		sleep:   func(d time.Duration) { f.clock = f.clock.Add(d) },
 		after: func(d time.Duration) <-chan time.Time {
 			c := make(chan time.Time)
-			return c // never fires: the grace is read from the fake clock
+			return c
 		},
 	}
 }
@@ -64,7 +62,6 @@ func (f *fakeStop) count(pid int, sig syscall.Signal) int {
 	return n
 }
 
-// A detached descendant that ends on SIGTERM is not killed.
 func TestStopPidDetachedTargetEndsOnTerm(t *testing.T) {
 	t.Parallel()
 	f := &fakeStop{detached: true, diesAt: syscall.SIGTERM}
@@ -79,7 +76,6 @@ func TestStopPidDetachedTargetEndsOnTerm(t *testing.T) {
 	}
 }
 
-// A detached descendant that ignores SIGTERM is killed after the grace.
 func TestStopPidDetachedTargetKilledAfterGrace(t *testing.T) {
 	t.Parallel()
 	f := &fakeStop{detached: true, diesAt: syscall.SIGKILL}
@@ -94,8 +90,6 @@ func TestStopPidDetachedTargetKilledAfterGrace(t *testing.T) {
 	}
 }
 
-// StopTree: the leader exits at once but a detached child lingers — still
-// waited for, then killed.
 func TestStopTreeLeaderGoneDetachedLingers(t *testing.T) {
 	t.Parallel()
 	f := &fakeStop{detached: true, diesAt: syscall.SIGKILL}
@@ -113,7 +107,6 @@ func TestStopTreeLeaderGoneDetachedLingers(t *testing.T) {
 	}
 }
 
-// StopTree: everything ends on SIGTERM, nothing is killed.
 func TestStopTreeEndsOnTerm(t *testing.T) {
 	t.Parallel()
 	f := &fakeStop{detached: true, diesAt: syscall.SIGTERM}

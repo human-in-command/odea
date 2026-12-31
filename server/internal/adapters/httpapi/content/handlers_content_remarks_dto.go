@@ -9,10 +9,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Wire shapes of the remark routes. Fields follow the sorted JSON names, the
-// order the former map encoder used, so the bytes on the wire do not change.
-// Lists: every []string and item list below is built non-nil and goes out as
-// [], never null.
+// Remark route shapes follow the sorted JSON names the former map encoder used; every list is
+// built non-nil, so it goes out as [] and never null.
 
 // remarkResponse is the remark wire shape, on a deck and inside a block.
 // anchor is the remark's own JSON, returned as stored (storedJSON).
@@ -116,10 +114,8 @@ func remarkToJSONWithBlockContext(rm domain.BlockRemark, blockVersion int, block
 	}
 }
 
-// deckRemarkAnchor reads the stored anchor of a remark in a deck's remark list.
-// Its state is "modified" when the block moved on from the version the anchor
-// was made on, "intact" otherwise. Without a parsable, non-empty JSON object
-// both are nil.
+// State is modified when the block moved on from the version the anchor was made on, intact
+// otherwise.
 func deckRemarkAnchor(anchorRaw []byte, anchorVer, blockVersion *int) (json.RawMessage, *domain.RemarkAnchorState) {
 	var fields map[string]json.RawMessage
 	if len(anchorRaw) == 0 || json.Unmarshal(anchorRaw, &fields) != nil || len(fields) == 0 {

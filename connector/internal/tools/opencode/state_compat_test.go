@@ -10,11 +10,8 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// oldConversation / oldPersisted mirror the on-disk conversation of the
-// version in service before the turn-agent base (same JSON tags, same fields —
-// the embedded turnspine.Record keeps every one of them). The rollback proof
-// reads a state file written by the NEW code with these structs: the old
-// binary must not lose anything.
+// Mirror the on-disk state of the version in service: a state written by the new
+// code, read by these structs, must lose nothing (rollback safe).
 type oldPersisted struct {
 	PID      int      `json:"pid,omitempty"`
 	Start    string   `json:"start,omitempty"`
@@ -59,20 +56,14 @@ type oldConversation struct {
 	ToAcknowledge []string      `json:"to_acknowledge,omitempty"`
 }
 
-// TestOldStateFileReadContinuedAndRollbackSafe: a state file written by the
-// version in service (testdata/state_opencode_old.json) is read by the new
-// adapter, continued (its fields land where the old code put them, its
-// persisted acknowledgements drive the queue), written back with the same
-// content — and a file written by the NEW code, read by the OLD binary's
-// structs, loses nothing (rollback safe: the new fields are unknown to it and
-// ignored, every old field is present with the same tag).
+// A state file of the version in service is read and continued; a file written by
+// the new code must lose nothing for the old binary.
 func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("testdata", "state_opencode_old.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// The new adapter reads the old file and continues the conversation.
 	dir := t.TempDir()
 	a := newTestAgent()
 	a.FileState = filepath.Join(dir, "opencode.json")
@@ -98,12 +89,10 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 	if ev == nil || ev.PID != 4242 || ev.Output == "" || !ev.Detached || ev.First || len(ev.Messages) != 1 || ev.Messages[0] != "17" {
 		t.Fatalf("persisted turn: %+v", ev)
 	}
-	// the persisted acknowledgements are where the old code left them
 	if got := c.SpineAcks(); len(got) != 1 || got[0] != "18" {
 		t.Fatalf("to_acknowledge = %v, want [18]", got)
 	}
 
-	// written back: every field the old version knows keeps its value
 	a.Persist()
 	written, err := os.ReadFile(a.FileState)
 	if err != nil {
@@ -141,7 +130,6 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 		t.Fatalf("persisted turn: old %+v new %+v", want.Persisted, got.Persisted)
 	}
 
-	// continued: the persisted acknowledgement drives the queue as before
 	d, err := a.OpenDelivery(&contract.LocalSession{Tool: Tool, Key: c.SpineKey()}, contract.Signal{SessionID: 42, WithSessionID: true})
 	if err != nil {
 		t.Fatalf("OpenDelivery on the continued conversation: %v", err)
@@ -150,7 +138,6 @@ func TestOldStateFileReadContinuedAndRollbackSafe(t *testing.T) {
 		t.Fatalf("resumed acks = %v, want [18]", got)
 	}
 
-	// sanity: the spine's Record round-trips the same file through its own tags
 	var recs []turnspine.Record
 	if err := json.Unmarshal(raw, &recs); err != nil || len(recs) != 1 || recs[0].Key != want.Key {
 		t.Fatalf("the spine's Record does not read the old file: %v %+v", err, recs)

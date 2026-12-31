@@ -63,8 +63,7 @@ func busyPulseFresh(facts PresenceFacts, now time.Time) bool {
 	return ref == nil || now.Sub(*ref) <= InTurnBusyWindow
 }
 
-// LegacyBackgroundActivity reads the detail text of a connector older than the
-// background flag, once, when its report comes in (#2856).
+// Reads the detail text of a connector older than the background flag, once, when its report comes in (#2856).
 func LegacyBackgroundActivity(state, detail string) bool {
 	text := strings.ToLower(strings.TrimSpace(detail))
 	switch ActivityState(NormalizeActivityState(state)) {

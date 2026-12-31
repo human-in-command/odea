@@ -1,18 +1,7 @@
 package gemini
 
-// The Gemini adapter, through Antigravity CLI (`agy`), with the owner's Google AI
-// Ultra subscription (OAuth login of the account, never an API key:
-// `~/.gemini/antigravity-cli/antigravity-oauth-token`, mode 600, which this
-// package never reads). The connector holds one `agy acp` server per conversation
-// (through a detached relay outside the service on Linux) and declares the session
-// itself (`contract.DeclaredByConnector`), BEFORE the first turn, under a
-// provisional key: the spawn job. Each server starts with the session's Odea
-// identity (`ODEA_SESSION_ID`, `ODEA_SESSION_CODE`, `ODEA_GEMINI_JOB`). agy
-// acp's `sessionId` is attached at `session/new`; delivering means sending
-// `session/prompt` (or injecting in the middle of a turn through the
-// `PostInvocation` hook; `session/resume` if the server had to restart); ending
-// means stopping the `agy acp` server and its tree, and never resuming it again.
-// Guard rails: approved repo only, `--dangerously-skip-permissions`, Linux and macOS only.
+// Gemini runs through Antigravity CLI (`agy`) with the owner's OAuth login, never an API key: this package never reads
+// `~/.gemini/antigravity-cli/antigravity-oauth-token`. Guard rails: approved repo only, `--dangerously-skip-permissions`, Linux and macOS only.
 
 import (
 	"fmt"
@@ -30,12 +19,9 @@ import (
 	"odea/shared/toolcompat"
 )
 
-// discardedEnv: what must not leak from the connector into a turn (another Odea
-// identity, another Claude Code session, our own variables).
 var discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 	"ODEA_REPO", "ODEA_ROLE", "ODEA_GEMINI_"}
 
-// conversation: persisted spawned conversation, keyed by Odea spawn job.
 type conversation struct {
 	Key          string `json:"key"`
 	Job          string `json:"job"`
@@ -47,37 +33,20 @@ type conversation struct {
 	Code         string `json:"code,omitempty"`
 	Terminated   bool   `json:"terminated,omitempty"`
 	TerminatedAt string `json:"terminated_at,omitempty"`
-	// the model of the spawn, reused on each turn, and the model of the last
-	// finished turn (odea/session.model.read). No more modes; the `mode` field of an
-	// old state (`ask`, `plan`) is no longer read, the conversation resumes as a full
-	// agent on the next turn.
-	Model     string `json:"model,omitempty"`
-	TurnModel string `json:"turn_model,omitempty"`
-	// the start of the turn in progress, the end of the last one, and the
-	// cumulated tokens of the finished turns.
-	TurnSince   string        `json:"turn_since,omitempty"`
-	TurnEnd     string        `json:"turn_end,omitempty"`
-	TurnEndStep *int          `json:"turn_end_step,omitempty"`
-	Tokens      *geminiTokens `json:"tokens,omitempty"`
-	// LastConfirmedStep: the last step_index confirmed by a return of
-	// session/prompt; transcript steps above it are counted live in
-	// ReadTokens (in flight) until then.
-	LastConfirmedStep *int `json:"last_confirmed_step,omitempty"`
-	// inFlightSteps: transcript steps observed above the confirmed floor,
-	// accumulated across reads so a turn longer than the 128 KiB read tail
-	// never loses its early steps. In memory only (unexported: not
-	// persisted); purged at or below the floor at each session/prompt
-	// return. Guarded by Agent.mu.
+	// The `mode` field of an old state (`ask`, `plan`) is ignored: the conversation resumes as a full agent.
+	Model             string        `json:"model,omitempty"`
+	TurnModel         string        `json:"turn_model,omitempty"`
+	TurnSince         string        `json:"turn_since,omitempty"`
+	TurnEnd           string        `json:"turn_end,omitempty"`
+	TurnEndStep       *int          `json:"turn_end_step,omitempty"`
+	Tokens            *geminiTokens `json:"tokens,omitempty"`
+	LastConfirmedStep *int          `json:"last_confirmed_step,omitempty"`
+	// Accumulated across reads, so a turn longer than the 128 KiB transcript tail never loses its early steps.
+	// In memory only, guarded by Agent.mu.
 	inFlightSteps map[int]geminiStepTokens
-	// reportedFloor: the highest totals ever returned by ReadTokens;
-	// ReadTokens never returns less per counter (monotone, rule 5) even if
-	// the transcript is truncated. In memory only. Guarded by Agent.mu.
-	reportedFloor contract.Tokens
-	// tokensCache: last ReadTokens result and transcript/confirmed keys for
-	// O(1) cache hits when nothing changed. In memory only. Guarded by Agent.mu.
-	tokensCache tokensReadCache
-	// the `agy acp` server held for this conversation, the state of its in-flight
-	// prompt, and its detached relay persisted on disk.
+	// Keeps ReadTokens monotone per counter when the transcript is truncated. In memory only; guarded by Agent.mu.
+	reportedFloor   contract.Tokens
+	tokensCache     tokensReadCache
 	acp             acpEngine
 	evictedACP      acpEngine
 	inACPTurn       bool
@@ -91,41 +60,27 @@ type conversation struct {
 	// Scopes: the systemd scopes of the relays this conversation had. A relay gone,
 	// its scope still holds what the turns left running.
 	Scopes []string `json:"scopes,omitempty"`
-	// delivery to this conversation is blocked by a definitive refusal of the guard
-	// rail (never gemini outside an approved project…) — the reason and since when, to
-	// say it once and report it instead of replaying the refusal at each attempt.
+	// Refusal of the guard rail that blocks delivery (the reason and since when): said once, not replayed at each attempt.
 	BlockedBy    string `json:"blocked_by,omitempty"`
 	BlockedSince string `json:"blocked_since,omitempty"`
-	// awaitsFirst: declared, its first turn not finished yet (or not started
-	// yet: the deliverer reads its polling as soon as it is declared). Not
-	// persisted. A restarted connector sets it again if ACPRelay says a first turn
-	// is still alive.
+	// Declared, first turn not finished. Not persisted: a restarted connector sets it again while ACPRelay says a first turn is alive.
 	awaitsFirst bool
-	// stalledPromptID: the prompt of the last turn expired by the ACP idle
-	// timeout (in memory only); its incident is reported at most once.
+	// Its incident is reported at most once (in memory only).
 	stalledPromptID int64
-	// ToAcknowledge: messages of a re-adopted resume turn, to acknowledge then remove.
-	ToAcknowledge []string `json:"to_acknowledge,omitempty"`
+	ToAcknowledge   []string `json:"to_acknowledge,omitempty"`
 }
 
 type Agent struct {
 	contract.TurnReporter
 
-	// acpTurnIdleTimeout: how long an ACP turn with no progress keeps the
-	// conversation busy before being expired (0: defaultACPTurnIdleTimeout).
 	acpTurnIdleTimeout time.Duration
 
-	machine contract.Machine
-	conf    *config.ToolConfig
-	goos    string
-	// Replaceable by tests: the locations of the CLI, the git root of a directory
-	// (main repository) and its working root (the worktree), the persisted state,
-	// agy's conversation directory and the home directory.
-	candidates func() []string
-	gitRoot    func(string) string
-	workRoot   func(string) string
-	// buildACP: replaces the real start of `agy acp` in unit tests (nil in
-	// production: `startRealACP` holds the session through ACP).
+	machine            contract.Machine
+	conf               *config.ToolConfig
+	goos               string
+	candidates         func() []string
+	gitRoot            func(string) string
+	workRoot           func(string) string
 	buildACP           func(cfg acpConfig) (acpEngine, error)
 	offService         func(cmd []string, unit string) []string
 	scopes             machine.Scopes
@@ -136,19 +91,17 @@ type Agent struct {
 	home               string
 	declare            func(sig contract.Signal) (contract.Declared, error)
 	sessionProof       func(tool, key string, sid int64) string
-	sheet              func(sid int64, short bool) (string, error) // the short welcome sheet (prompt.go)
+	sheet              func(sid int64, short bool) (string, error)
 	trust              func(folder string) bool
-	checked            func(repo string) bool // the repository's tick box
-	clock              func() time.Time       // nil: time.Now (unit tests)
+	checked            func(repo string) bool
+	clock              func() time.Time
 	hasBackgroundChild func(enginePID int, convID string, allowPTYFallback bool) bool
 
-	// jobs: the monitoring of turns and the delivery attempts in progress
-	// (inBackground). It writes the state and the attachments at the end of a turn; tests
-	// wait for it before removing their directory.
+	// The turns and delivery attempts in progress (`inBackground`) write the state at the end of a turn; tests must wait for them before removing their directory.
 	jobs sync.WaitGroup
 
 	mu                sync.Mutex
-	convs             map[string]*conversation // by key
+	convs             map[string]*conversation
 	byJob             map[string]*conversation
 	acpLocks          map[string]*sync.Mutex
 	pendingRelayFiles map[string]int
@@ -165,8 +118,6 @@ type Agent struct {
 	loginRunner       func(bin string) (loginProcess, error)
 	deliveries        deliveries.Deliveries
 
-	// The model catalog (models.go): its reader (replaceable by tests) and its
-	// cache.
 	readModels    func(bin string) (string, error)
 	mmu           sync.Mutex
 	modelsRead    []contract.CatalogModel
@@ -175,36 +126,27 @@ type Agent struct {
 	modelsTriedAt time.Time
 	catalog       contract.CatalogReader
 
-	// Journal: the service log, injected (nil: silent).
-	Journal func(string)
-	// immediately reports a 429 / exhausted Google quota to the server.
-	onPlan       func(provider, window string, resumed time.Time, detail string)
-	onScopedPlan func(contract.OutOfCreditEvent)
-	// allowedGlobals: machine-wide MCP servers allowed in
-	// `~/.gemini/config/mcp_config.json` (wired via contract.GlobalMCPPolicy).
+	Journal        func(string)
+	onPlan         func(provider, window string, resumed time.Time, detail string)
+	onScopedPlan   func(contract.OutOfCreditEvent)
 	allowedGlobals []string
-	// mcpHelper: runs a `.mcp.json` headersHelper (nil: mcpconf.RunHelper).
-	// Replaceable in tests. Its output must never be logged.
+	// Its output must never be logged.
 	mcpHelper mcpconf.HelperFunc
 	gate      mcpconf.CommandGate
 }
 
-// OnPlanExhausted: plugs in the callback called on a Google 429.
 func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Time, detail string)) {
 	a.mu.Lock()
 	a.onPlan = fn
 	a.mu.Unlock()
 }
 
-// OnScopedPlanExhausted: plugs in the scoped callback called on a Google 429.
 func (a *Agent) OnScopedPlanExhausted(fn func(contract.OutOfCreditEvent)) {
 	a.mu.Lock()
 	a.onScopedPlan = fn
 	a.mu.Unlock()
 }
 
-// New: the agy adapter. `conf`: its section of the machine configuration
-// (nil: defaults).
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Agent {
 	if conf == nil {
 		conf = &config.ToolConfig{}
@@ -235,8 +177,6 @@ func (*Agent) Name() string      { return Tool }
 func (*Agent) ShortName() string { return Tool }
 func (*Agent) Label() string     { return "Gemini (Antigravity CLI)" }
 
-// TestedRange declares the inclusive SemVer range of Antigravity CLI versions
-// tested with this adapter.
 func (*Agent) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "1.5.0", Max: "1.99.99"}
 }
@@ -253,9 +193,7 @@ func (a *Agent) WireApproval(checked func(repo string) bool) {
 	a.checked = checked
 }
 
-// ApprovalJudge: contract.ApprovalJudge — discovery says "to approve" for a
-// repository outside a confirmed root or not ticked; without a judge, no
-// repository is considered approved.
+// Without a judge, no repository is considered approved.
 func (a *Agent) ApprovalJudge() func(string) bool {
 	return func(path string) bool { return a.approved(path) == nil }
 }
@@ -273,8 +211,7 @@ func (a *Agent) approved(repo string) error {
 	return machine.CheckProject(machine.Project{Root: repo}, checked)
 }
 
-// AddFields: contract.DeclarationFields — nothing more (no pid: the turn has
-// not started yet when the session declares itself).
+// No pid: the turn has not started yet when the session declares itself.
 func (a *Agent) AddFields(contract.Signal) contract.ToolFields { return contract.ToolFields{} }
 
 func (a *Agent) WireDeclaration(f func(sig contract.Signal) (contract.Declared, error)) {
@@ -298,8 +235,6 @@ func agentCandidates(goos, home string) []string {
 	return []string{filepath.Join(home, ".local", "bin", "agy")}
 }
 
-// binary: the CLI, resolved each time (`binaire` configuration, otherwise the
-// known locations).
 func (a *Agent) binary(conf string) string {
 	if conf == "" {
 		conf = a.conf.OrEmpty().Binary
@@ -310,8 +245,6 @@ func (a *Agent) binary(conf string) string {
 	return firstFile(a.candidates())
 }
 
-// DetectInstallation: the CLI and its version (`--version`); absent: nil,
-// without error.
 func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	b := a.binary("")
 	if b == "" {
@@ -327,7 +260,6 @@ func (a *Agent) DetectInstallation() (*contract.Installation, error) {
 	return inst, nil
 }
 
-// LocalSession: a conversation this connector spawned, not ended.
 func (a *Agent) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	key := strings.TrimSpace(ref.SessionKey)
 	if !ConversationRe.MatchString(key) {

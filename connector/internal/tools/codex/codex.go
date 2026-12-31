@@ -1,29 +1,3 @@
-// Package codex carries the Codex adapter (OpenAI's CLI) of the connector: a
-// "daemon" adapter. The Codex TUI (0.167) goes through a shared local daemon
-// (`codex app-server daemon`) that carries all the user's sessions; the
-// connector plugs into it (daemon.go) to deliver (thread/queue/add at rest,
-// turn/steer in the middle of a turn) and to read the state of sessions
-// (thread/status/changed). The hooks of `~/.codex/hooks.json` (hooks.go, merged,
-// never overwritten) only serve for the welcome (SessionStart: the Odea welcome
-// sheet as additionalContext) and the end events (Stop, SessionEnd,
-// PermissionRequest) — shim.go.
-//
-// Identity: the key of a session is its Codex thread (the hook's `session_id`,
-// which equals the `CODEX_THREAD_ID` set in the environment of its commands).
-// Never an inherited identity: the daemon passes its own environment on to its
-// hooks and commands (measured: the ODEA_SESSION_* of the session that started
-// it were there), and it carries all the sessions — neither ancestry nor pid
-// designates a session. The daemon the connector starts is given none of it
-// (launch.go, daemonEnv).
-//
-// Trust: Codex only runs a new hook once it is approved (`/hooks`,
-// `trusted_hash` in config.toml). Odea approves its own hooks when installing
-// them, through the daemon, with a backup (trust.go); never other people's.
-// The trust of a directory (`trust_level`) is never set here.
-//
-// Without a daemon (`--no-daemon`, daemon stopped, methods missing), delivery
-// falls back to a box collected by the Stop hook: "end of turn only"
-// (contract.PartialWakeup), said as is.
 package codex
 
 import (
@@ -58,37 +32,29 @@ var ThreadRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{7,63}$`)
 var versionRe = regexp.MustCompile(`^[0-9]+\.[0-9]+(\.[0-9A-Za-z.+~-]+)?$`)
 
 type Codex struct {
-	mcpconf.GlobalAllowlist // the machine's global MCP allowlist (mcp_declare.go)
+	mcpconf.GlobalAllowlist
 
 	contract.TurnReporter
 
 	machine   contract.Machine
 	conf      *config.ToolConfig
 	journal   func(string)
-	home      string // CODEX_HOME
-	mailboxes string // <etat>/codex
+	home      string
+	mailboxes string
 
 	dmu    sync.Mutex
 	daemon *Daemon
 
-	// firstTurns: the threads just spawned, whose first turn is not over.
-	firstTurns sync.Map
-	usage      *usageTracker // context fill, token counters and plan limits, from the daemon's notifications
-	// rateLimitsTimeout: how long account/rateLimits/read is waited for;
-	// shortened in tests.
+	firstTurns        sync.Map
+	usage             *usageTracker
 	rateLimitsTimeout time.Duration
 
-	// The model catalog cache (models.go).
 	mmu           sync.Mutex
 	modelsRead    []contract.CatalogModel
 	modelsTriedAt time.Time
 
-	// startDaemon: starts the machine's daemon when its socket is missing
-	// (`codex app-server daemon start`); replaced in tests.
 	startDaemon func() error
 
-	// now and pause: the clock and the wait between two looks of readyDaemon
-	// (time.Now, time.Sleep); replaced in tests.
 	now   func() time.Time
 	pause func(time.Duration)
 
@@ -96,9 +62,7 @@ type Codex struct {
 	cmu     sync.Mutex
 	checked func(repo string) bool
 
-	// The approval of our hooks (trust.go): one at a time; `tentes`: the hash
-	// already written per key (never the same twice); `lastNotice`: the last failure
-	// logged on joining.
+	// The approval of our hooks (trust.go): one at a time. `attempted`: the hash already written per key, never the same twice.
 	amu        sync.Mutex
 	attempted  map[string]string
 	lastNotice string
@@ -112,8 +76,6 @@ type Codex struct {
 	version     string
 }
 
-// New: the adapter; `conf`: the `outils.codex` section of the machine
-// configuration (`binaire`, `home`), nil: nothing.
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Codex {
 	if conf == nil {
 		conf = &config.ToolConfig{}
@@ -126,8 +88,6 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Cod
 	return c
 }
 
-// CodexFolder: `home` from the configuration, otherwise CODEX_HOME, otherwise
-// ~/.codex.
 func CodexFolder(conf *config.ToolConfig) string {
 	if conf != nil && conf.Home != "" {
 		return machine.Expand(conf.Home)
@@ -143,8 +103,6 @@ func (*Codex) ShortName() string   { return "codex" }
 func (*Codex) Label() string       { return "Codex" }
 func (*Codex) Providers() []string { return []string{"openai"} }
 
-// TestedRange declares the inclusive SemVer range of Codex CLI versions
-// tested with this adapter.
 func (*Codex) TestedRange() toolcompat.VersionRange {
 	return toolcompat.VersionRange{Min: "0.160.0", Max: "0.199.99"}
 }
@@ -153,24 +111,18 @@ func (*Codex) ExecutableName() string { return "codex" }
 
 func (*Codex) IdentificationVariables() []string { return []string{ThreadVariable} }
 
-// MultipleSessionsPerProcess: the daemon carries all the sessions.
+// The daemon carries all the sessions.
 func (*Codex) MultipleSessionsPerProcess() bool { return true }
 
-// ShellLink: contract.LinksShells — daemon sets CODEX_THREAD_ID in each shell (#1641).
+// Daemon sets CODEX_THREAD_ID in each shell (#1641).
 func (*Codex) ShellLink() contract.ShellLink { return contract.ShellLinkToolVariable }
 
-// Listening, AckOnInput, ReplyFooter: contract.DeliveryProperties — the drop into
-// the daemon proves listening (a turn starts, or the message waits for the turn in
-// progress); the acknowledgement follows the drop; each message carries the reply
-// instruction.
+// The drop into the daemon proves listening (a turn starts, or the message waits for the turn in progress); the acknowledgement follows the drop. Each message carries the reply instruction.
 func (*Codex) Listening() bool   { return true }
 func (*Codex) AckOnInput() bool  { return false }
 func (*Codex) ReplyFooter() bool { return true }
 
-// IsCodex: the command line of a Codex process — the daemon
-// (`codex app-server …`), or the TUI started with --no-daemon (`codex …`); the
-// native binary is called `codex` (measured: npm package
-// `@openai/codex-linux-x64`, `…/bin/codex`).
+// The command line of a Codex process: the daemon (`codex app-server …`) or the TUI with --no-daemon (`codex …`). The native binary is `codex` (measured: npm package `@openai/codex-linux-x64`).
 func IsCodex(argv []string) bool {
 	if len(argv) == 0 {
 		return false
@@ -185,8 +137,6 @@ func IsCodex(argv []string) bool {
 
 func (*Codex) IsProcess(argv []string) bool { return IsCodex(argv) }
 
-// Binary: `binaire` from the configuration, otherwise `codex` in the PATH
-// or at the known locations.
 func (c *Codex) Binary() string {
 	if c.conf.OrEmpty().Binary != "" {
 		p := machine.Expand(c.conf.OrEmpty().Binary)
@@ -198,9 +148,7 @@ func (c *Codex) Binary() string {
 	return machine.FindExecutable("codex")
 }
 
-// DetectInstallation: contract.Tool — the binary and its version
-// (`codex --version` → "codex-cli 0.167.2", kept as long as the binary does not
-// change, one hour at most).
+// `codex --version` answers `codex-cli 0.167.2`; the result is kept while the binary does not change, one hour at most.
 func (c *Codex) DetectInstallation() (*contract.Installation, error) {
 	b := c.Binary()
 	if b == "" {
@@ -255,8 +203,7 @@ func (c *Codex) Version(*contract.LocalSession) string {
 	return ""
 }
 
-// Daemon: the daemon client, started on first request (never in a hook shim:
-// only delivery and state reads ask for it, in the connector).
+// Started on first request, never from a hook shim: only delivery and state reads ask for it.
 func (c *Codex) Daemon() *Daemon {
 	c.dmu.Lock()
 	defer c.dmu.Unlock()
@@ -270,17 +217,13 @@ func (c *Codex) Daemon() *Daemon {
 	return c.daemon
 }
 
-// daemonIfStarted returns nil rather than starting the client.
 func (c *Codex) daemonIfStarted() *Daemon {
 	c.dmu.Lock()
 	defer c.dmu.Unlock()
 	return c.daemon
 }
 
-// LocalSession: contract.Tool — a Codex session is designated by its thread. A
-// thread the daemon says is closed or unknown is not a live session; without a
-// joined daemon, it cannot be checked: the session is admitted (delivery will say
-// so through its polling).
+// A thread the daemon reports closed or unknown is not a live session. Without a joined daemon it cannot be checked, so the session is admitted.
 func (c *Codex) LocalSession(ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	key := strings.TrimSpace(ref.SessionKey)
 	if !ThreadRe.MatchString(key) {
@@ -324,7 +267,6 @@ func (*Codex) WhyNot() map[string]string {
 	}
 }
 
-// Only an open delivery has a detail.
 func (c *Codex) Detail(id string, ctx any) string {
 	s, _ := ctx.(*contract.LocalSession)
 	if id != "odea/session.wake.push" || s == nil {
@@ -336,9 +278,7 @@ func (c *Codex) Detail(id string, ctx any) string {
 	return ""
 }
 
-// IdleWakeup: contract.PartialWakeup — "" when the daemon is joined and
-// complete (the message wakes the session at rest); otherwise, at the end of a
-// turn only.
+// Empty when the daemon is joined and complete (the message wakes the session at rest); otherwise the wait is the end of a turn.
 func (c *Codex) IdleWakeup(string) string {
 	d := c.daemonIfStarted()
 	if d == nil {

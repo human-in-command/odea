@@ -39,15 +39,12 @@ func TestComputePositiveQuotaDeltaHandlesResetsAndDrops(t *testing.T) {
 	samples := []QuotaHistorySample{
 		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 30, ResetsAt: &r1, MeasuredAt: t0},
 		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 42, ResetsAt: &r1, MeasuredAt: t0.Add(time.Hour)},
-		// Slight reading jitter down -> ignored.
 		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 41, ResetsAt: &r1, MeasuredAt: t0.Add(2 * time.Hour)},
 		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 51, ResetsAt: &r1, MeasuredAt: t0.Add(3 * time.Hour)},
-		// Window rollover: reset to 5% -> +5% counted cleanly.
 		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 5, ResetsAt: &r2, MeasuredAt: t0.Add(4 * time.Hour)},
 		{ToolAccountID: 1, Provider: "google", Scope: "gemini", Window: "week", Utilization: 8, ResetsAt: &r2, MeasuredAt: t0.Add(5 * time.Hour)},
 	}
 	got := ComputePositiveQuotaDelta(samples)
-	// (42-30) + (51-41) + 5 + (8-5) = 12 + 10 + 5 + 3 = 30.
 	if math.Abs(got-30.0) > 0.01 {
 		t.Fatalf("ComputePositiveQuotaDelta = %v, want 30", got)
 	}
@@ -62,7 +59,6 @@ func TestComputeAccountQuotaDeltasIgnoresGoogleSecondaryPool(t *testing.T) {
 		{ToolAccountID: 10, Provider: "google", Scope: "gemini", Window: "week", Utilization: 51, ResetsAt: &r1, MeasuredAt: t0.Add(2 * time.Hour)},
 		{ToolAccountID: 10, Provider: "google", Scope: "claude_gpt", Window: "week", Utilization: 10, ResetsAt: &r1, MeasuredAt: t0},
 		{ToolAccountID: 10, Provider: "google", Scope: "claude_gpt", Window: "week", Utilization: 100, ResetsAt: &r1, MeasuredAt: t0.Add(2 * time.Hour)},
-		// Unmeasured provider ignored.
 		{ToolAccountID: 20, Provider: "opencode", Scope: "", Window: "day", Utilization: 0, MeasuredAt: t0},
 		{ToolAccountID: 20, Provider: "opencode", Scope: "", Window: "day", Utilization: 100, MeasuredAt: t0.Add(time.Hour)},
 	}
@@ -82,18 +78,14 @@ func TestAttributeSessionQuotaSharesWeightsByTierAndActiveTokens(t *testing.T) {
 		10: {AccountID: 10, Provider: "google", Scope: "gemini", Window: "week", DeltaPct: 20.0, UncertaintyPct: 20},
 	}
 	sessions := []SessionWeightInput{
-		// Expert session with 1000 in + 1000 out -> raw=6000, x2.0 = 12000.
 		{SessionID: 1, ToolAccountID: &accID, Provider: "google", Level: "expert", Input: 1000, Output: 1000},
-		// Standard session with 1000 in + 1000 out -> raw=6000, x1.0 = 6000.
 		{SessionID: 2, ToolAccountID: &accID, Provider: "google", Level: "standard", Input: 1000, Output: 1000},
-		// Unmatched unmeasured provider -> no share.
 		{SessionID: 3, Provider: "opencode", Level: "standard", Input: 5000, Output: 5000},
 	}
 	shares, byProv := AttributeSessionQuotaShares(deltas, sessions)
 	if _, ok := shares[3]; ok {
 		t.Fatalf("unmeasured opencode session should not receive quota share: %+v", shares)
 	}
-	// Session 1 should get 2/3 of 20% = 13.33%, Session 2 gets 1/3 = 6.67%.
 	if math.Abs(shares[1]-13.33) > 0.02 || math.Abs(shares[2]-6.67) > 0.02 {
 		t.Fatalf("unexpected shares: %+v", shares)
 	}
@@ -131,11 +123,9 @@ func TestResolveUsageSessionProviderFallsBackStrictlyToToolDefault(t *testing.T)
 			t.Fatalf("%s: unbound session resolved to %q, want tool default %q", tool, got, ProviderOfTool(tool))
 		}
 	}
-	// AgentType takes precedence over adapter when unbound; adapter serves as fallback.
 	if got := ResolveUsageSessionProvider("", "", "gemini"); got != "google" {
 		t.Fatalf("adapter fallback resolved to %q, want google", got)
 	}
-	// Bound account provider always wins over tool defaults.
 	if got := ResolveUsageSessionProvider("local", "pi", "pi"); got != "local" {
 		t.Fatalf("bound local account resolved to %q, want local", got)
 	}
@@ -158,11 +148,7 @@ func TestBuildPaidQuotaEstimatesAndEmpiricalMargin(t *testing.T) {
 		{AccountID: accD, Label: "Claude Fractional", Provider: "anthropic"},
 	}
 
-	// accA: 4 integer gauge readings (10 -> 15 -> 21 -> 25 = +15% total across 3 activity intervals).
-	// Each interval has 1M opus input ($4 = 4,000,000 micro-USD) -> ratios = [5/4e6, 6/4e6, 4/4e6].
-	// accB (same provider!) stays distinct: only 2 readings (1 interval < 3) -> insufficient_gauge, null margin.
-	// accC: only 1 reading -> insufficient_gauge, null delta, null share, null margin.
-	// accD: 4 fractional readings (3 intervals, ratios identical -> zero dispersion, zero step -> margin 0.0).
+	// accB has the same provider as accA and must stay distinct from it.
 	cw5m := int64(500_000)
 	samples := []QuotaHistorySample{
 		{ToolAccountID: accA, Provider: "anthropic", Window: "week", Utilization: 10, ResetsAt: &r1, MeasuredAt: t0},
@@ -182,7 +168,6 @@ func TestBuildPaidQuotaEstimatesAndEmpiricalMargin(t *testing.T) {
 	}
 
 	sessions := []SessionWeightInput{
-		// accA session 1 (priced, split 5m cache write): 1M input + 500k cw5m in interval 0..1h, 1M input in 1..2h, 1M input in 2..3h.
 		{
 			SessionID: 1, ToolAccountID: &accA, Tool: "claude-code", Provider: "anthropic", Model: "claude-opus-5-5",
 			Minutes: []UsageCostMinute{
@@ -191,24 +176,20 @@ func TestBuildPaidQuotaEstimatesAndEmpiricalMargin(t *testing.T) {
 				{Minute: t0.Add(130 * time.Minute), Input: 1_000_000},
 			},
 		},
-		// accA session 2 (unpriced + unsplit cache write, weight in interval 0..1h = 0, outside intervals -> unpriced/unsplit counted).
 		{
 			SessionID: 2, ToolAccountID: &accA, Tool: "claude-code", Provider: "anthropic", Model: "unknown-model-z", Level: "standard",
 			Minutes: []UsageCostMinute{
 				{Minute: t0.Add(190 * time.Minute), Input: 1_000_000, CacheWrite: 500_000, CacheWriteReported: true},
 			},
 		},
-		// accB session 3 (< 3 measures): gets share of 10%, margin must stay nil.
 		{
 			SessionID: 3, ToolAccountID: &accB, Tool: "claude-code", Provider: "anthropic", Model: "claude-opus-5-5",
 			Minutes: []UsageCostMinute{{Minute: t0.Add(10 * time.Minute), Input: 1_000_000}},
 		},
-		// accC session 4 (only 1 gauge reading): share and margin stay nil.
 		{
 			SessionID: 4, ToolAccountID: &accC, Tool: "claude-code", Provider: "anthropic", Model: "claude-opus-5-5",
 			Minutes: []UsageCostMinute{{Minute: t0.Add(10 * time.Minute), Input: 1_000_000}},
 		},
-		// accD session 5 (fractional readings, equal ratios -> 0 margin).
 		{
 			SessionID: 5, ToolAccountID: &accD, Tool: "claude-code", Provider: "anthropic", Model: "claude-opus-5-5",
 			Minutes: []UsageCostMinute{
@@ -238,7 +219,6 @@ func TestBuildPaidQuotaEstimatesAndEmpiricalMargin(t *testing.T) {
 	if eA.GaugeStepPct == nil || *eA.GaugeStepPct != 1.0 || eA.ErrorMarginPct == nil || *eA.ErrorMarginPct <= 2.0 {
 		t.Fatalf("accA step/margin = %v / %v, want step=1.0 and margin > 2.0 (step+dispersion)", eA.GaugeStepPct, eA.ErrorMarginPct)
 	}
-	// Session 2 is unpriced (2M micro-USD) and unsplit out of 16.5M total weight -> counted and exposed.
 	if eA.UnpricedShare <= 0 || eA.UnsplitShare <= 0 {
 		t.Fatalf("expected positive UnpricedShare and UnsplitShare, got %+v", eA)
 	}

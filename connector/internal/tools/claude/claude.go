@@ -1,35 +1,3 @@
-// Package claude is the Claude Code adapter (formerly `agora_outil_claude.py`,
-// ported as is). Code specific to Claude Code exists only here.
-//
-// What it reads, read-only:
-//   - the registry of live sessions `~/.claude/sessions/<pid>.json`
-//     (`sessionId`, `status` busy/idle, `messagingSocketPath`, `version`,
-//     `procStart`);
-//   - the end of the transcript `~/.claude/projects/*/<sessionId>.jsonl` (model
-//     and context of the last assistant message);
-//   - `~/.claude/settings.json` (is Odea's PermissionRequest hook set?) and
-//     `~/.claude.json` (`projects`: an approved directory). Modified in a single
-//     case, when spawning a session in a validated directory that is not yet
-//     approved (approval.go).
-//
-// What it does on Odea's request: spawn a session (`claude --bg`, with
-// `--remote-control <name>` if the machine asks for it) and end it
-// (`claude stop <job>`); end a session it did not spawn (termination.go).
-//
-// Delivery (messaging socket, attestation envelope): delivery.go and
-// attestation.go (the attested mode, where it comes from, and the refusal to
-// deliver without it). Wake-up of dead conversations
-// (`claude --resume <key> -p`): conversations.go (the persisted table),
-// link.go (feeding it through a hook shim), commands.go (the resume command
-// line, pure) and wake.go (the wake-up); wake-up as a background session
-// (wake_bg.go), and every claude process started outside the connector's group
-// (machine.OutsideService).
-//
-// Split by responsibility: this file holds the Claude type and its construction.
-// See capabilities.go (the adapter's identity and capability methods), version.go
-// (version comparison), transcript.go (reading the registry and the transcript of
-// a session), registry.go (detection and matching with a session) and
-// launch.go (spawn, end, list).
 package claude
 
 import (
@@ -64,8 +32,7 @@ var (
 	jobRe         = regexp.MustCompile(`^[0-9a-f]{6,16}$`)
 	endTranscript = []int64{256 * 1024, 2 * 1024 * 1024}
 	Permissions   = []string{"bypassPermissions", "acceptEdits", "default", "plan", "auto", "dontAsk"}
-	// discardedEnv: what must not leak from the connector into a spawned session.
-	discardedEnv = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
+	discardedEnv  = []string{"CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_ENV_FILE", "ODEA_SESSION_", "ODEA_OFF",
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}
 )
 
@@ -73,17 +40,12 @@ type Claude struct {
 	contract.TurnReporter
 	mcpconf.GlobalAllowlist
 
-	machine contract.Machine
-	updates updater
-	// gitRoot: the git root of a directory ("": none); nil: machine.GitRoot.
-	// Replaceable by tests.
-	gitRoot func(string) string
-	// The repository's tick box in Odea (contract.RepositoryApproval); nil: no
-	// repository ticked.
-	cmu     sync.Mutex
-	checked func(repo string) bool
-	conf    *config.ToolConfig
-	// Where an administrator's settings are read (consent.go); "": nowhere.
+	machine    contract.Machine
+	updates    updater
+	gitRoot    func(string) string
+	cmu        sync.Mutex
+	checked    func(repo string) bool
+	conf       *config.ToolConfig
 	managedDir string
 	root       string
 	stateDir   string
@@ -92,33 +54,18 @@ type Claude struct {
 	readings   map[string]*reading
 	deliveries deliveries.Deliveries
 
-	// The conversations the connector knows (spawned by it, or linked by a hook
-	// shim), by job (lmu), and the detached start of a resume turn (replaceable by
-	// tests).
-	lmu          sync.Mutex
-	launchedList map[string]*launchedConversation
-	start        func(cmd []string, folder string, env []string, output, errs string) (int, error)
-	// By key, the messages that went from waiting into the conversation and have not
-	// been collected yet (inputs.go).
-	emu     sync.Mutex
-	entered map[string][]string
-	// The CLI run while waiting for it to finish (spawn, background wake-up, stop/rm
-	// of a copy; nil: executer) and the exit from the connector's group (nil: the
-	// command as is — New sets machine.OutsideService). Replaceable by tests.
-	runCmd     func(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error)
-	offService func(cmd []string, unit string) []string
-	// The ends decided by Odea for conversations outside the table (lmu), and the
-	// stopping of a process (nil: machine.Stop; replaceable by tests).
-	decidedEnds map[string]bool
-	stopProc    func(pid int, start string) (machine.Shutdown, error)
-	// (C): Claude's logout on the machine (lmu, logout.go) — the last wake-up
-	// blocked on the login, the start of the observed logout, the last trial wake-up.
-	loginFailedAt  time.Time
-	loggedOutSince time.Time
-	probedAt       time.Time
-	// (A): the last reading of `claude auth status` (lmu) — when, an explicit "not
-	// logged in", the login expiry; and its reader (nil: the CLI; replaceable by
-	// tests).
+	lmu             sync.Mutex
+	launchedList    map[string]*launchedConversation
+	start           func(cmd []string, folder string, env []string, output, errs string) (int, error)
+	emu             sync.Mutex
+	entered         map[string][]string
+	runCmd          func(cmd []string, folder string, env []string, timeout time.Duration) (int, string, string, error)
+	offService      func(cmd []string, unit string) []string
+	decidedEnds     map[string]bool
+	stopProc        func(pid int, start string) (machine.Shutdown, error)
+	loginFailedAt   time.Time
+	loggedOutSince  time.Time
+	probedAt        time.Time
 	authReadAt      time.Time
 	authNotLoggedIn bool
 	authExpiresAt   time.Time
@@ -126,9 +73,6 @@ type Claude struct {
 	// immediately reports a 429 / exhausted plan to the server.
 	onPlan func(provider, window string, resumed time.Time, detail string)
 
-	// The model catalog cache (the last success and the time of the last attempt),
-	// and its injectable reader (tests; the default reads the Anthropic account with
-	// the subscription token).
 	mmu                     sync.Mutex
 	modelsRead              []contract.CatalogModel
 	modelsTriedAt           time.Time
@@ -141,7 +85,6 @@ type Claude struct {
 	rateLimitsAt time.Time
 	now          func() time.Time
 
-	// Journal: the service log, injected (New; nil: silent).
 	Journal func(string)
 
 	watchMu   sync.Mutex
@@ -149,11 +92,7 @@ type Claude struct {
 	watchWg   sync.WaitGroup
 }
 
-// ConfigFolder: Claude Code's configuration directory — the ONLY resolution
-// point (`installation` and the adapter used to resolve it each on its own, and
-// only `installation` respected $CLAUDE_CONFIG_DIR). Order: `claude_dir` from the
-// machine configuration, otherwise $CLAUDE_CONFIG_DIR, otherwise ~/.claude.
-// Returns an expanded path (~, absolute).
+// The only resolution point of Claude Code's configuration directory.
 func ConfigFolder(conf *config.ToolConfig) string {
 	if conf != nil && conf.ClaudeDir != "" {
 		return machine.Expand(conf.ClaudeDir)
@@ -164,8 +103,6 @@ func ConfigFolder(conf *config.ToolConfig) string {
 	return machine.Expand("~/.claude")
 }
 
-// New: `OutilClaudeCode(machine, conf)`. `conf`: the tool's section in the
-// machine configuration (nil: defaults). `journal`: injected (nil: silent).
 func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Claude {
 	if conf == nil {
 		conf = &config.ToolConfig{}

@@ -32,7 +32,6 @@ func TestPlanAutoAnswerDeparture(t *testing.T) {
 	}
 }
 
-// Each case breaks one rule; the pairs check that the earlier reason wins.
 func TestPlanAutoAnswerReasons(t *testing.T) {
 	one := 1
 	cases := []struct {
@@ -70,8 +69,6 @@ func TestPlanAutoAnswerReasons(t *testing.T) {
 	}
 }
 
-// One table row per neighbouring pair of the check order: both faults present,
-// the earlier reason is the one reported.
 func TestPlanAutoAnswerOrderPairs(t *testing.T) {
 	zero, one := 0, 1
 	faults := map[apiv3.AutoAnswerReason]func(*AutoAnswerCard, *AutoAnswerThresholds){
@@ -162,12 +159,10 @@ func TestPlanAutoAnswerProjectOverGlobal(t *testing.T) {
 
 func TestPlanAutoAnswerCardOlderThanChange(t *testing.T) {
 	c := okCard()
-	// Global changed after the card: before_setting, even though the project is looser than the card age.
 	th := AutoAnswerThresholds{Global: AutoAnswerSetting{Threshold: apiv3.AutoAnswerThresholdFrom80, SetAt: c.At.Add(time.Second)}}
 	if got := PlanAutoAnswer(c, th, c.At); got.Reason != apiv3.AutoAnswerReasonBeforeSetting {
 		t.Fatalf("global: got %q", got.Reason)
 	}
-	// The project change is the one that counts when the project threshold is set.
 	th.Global.SetAt = c.At.Add(-time.Hour)
 	th.Project = &AutoAnswerSetting{Threshold: apiv3.AutoAnswerThresholdFrom80, SetAt: c.At.Add(time.Second)}
 	if got := PlanAutoAnswer(c, th, c.At); got.Reason != apiv3.AutoAnswerReasonBeforeSetting {

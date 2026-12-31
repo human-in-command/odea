@@ -5,42 +5,31 @@ import (
 	"time"
 )
 
-// Defaults for "message not received" detection (#1039): a session looks
-// online while its heartbeat is fresh, and delivery is at fault once its
-// thread receipts stay behind a message of its open thread beyond a few
-// minutes. Silence itself is never a fault.
+// A session counts as online while its heartbeat is fresh; delivery is at fault once thread receipts stay behind a message of its open thread beyond a few minutes (#1039).
+// Silence itself is never a fault.
 const (
 	DefaultNotReceivedMaxOnlineAge = 5 * time.Minute
 	DefaultNotReceivedMinLag       = 5 * time.Minute
 
-	// RelayLineageMaxDepth bounds how many handoffs back a session's handoff
-	// chain counts as the session itself for the not-received alert (#2187):
-	// a message written by a session the successor replaced is never a
-	// missed delivery. The bound keeps the recursive lookup finite and cheap.
+	// A message written by a session that the successor replaced is never a missed delivery (#2187).
+	// The bound keeps the recursive lookup finite and cheap.
 	RelayLineageMaxDepth = 20
 
-	// ActivityStaleWindow and InTurnBusyWindow are the activity windows shared
-	// by the message screen and the not-received detector, so both sides apply
-	// exactly one busy rule and never diverge.
+	// Shared by the message screen and the not-received detector, so both apply exactly one busy rule.
 	ActivityStaleWindow = 600 * time.Second
 	InTurnBusyWindow    = 180 * time.Second
 )
 
-// DeliveryLevel is the delivery level of one message for one session,
-// mirroring deliveryEl in the message card (web/js/messages/messages-card.ts):
-// read > delivered > busy > waiting.
+// Mirrors deliveryEl in the message card (web/js/messages/messages-card.ts).
 type DeliveryLevel string
 
 const (
-	DeliveryLevelWaiting   DeliveryLevel = "waiting"   // not yet delivered
-	DeliveryLevelDelivered DeliveryLevel = "delivered" // delivered to a live session's inbox, not yet taken
-	DeliveryLevelBusy      DeliveryLevel = "busy"      // delivered, agent busy
-	DeliveryLevelRead      DeliveryLevel = "read"      // read
+	DeliveryLevelWaiting   DeliveryLevel = "waiting"
+	DeliveryLevelDelivered DeliveryLevel = "delivered"
+	DeliveryLevelBusy      DeliveryLevel = "busy"
+	DeliveryLevelRead      DeliveryLevel = "read"
 )
 
-// MessageDeliveryInput carries the facts needed to judge one message's
-// delivery level, exactly like deliveryEl: the receipt cursor, the reads_from
-// floor, the session's inbox_msg_cursor and whether the agent is occupied.
 type MessageDeliveryInput struct {
 	MessageID      int64
 	ReceivedUpto   int64
@@ -79,9 +68,7 @@ func RecipientDeliverable(st RecipientDeliveryState, now time.Time) bool {
 	return !ref.IsZero() && !ref.Before(now.Add(-ConnectorPulseWindow))
 }
 
-// MessageDeliveryLevel returns the delivery level of one message for one
-// session. The domain never reads a clock; all comparison timestamps are
-// handed in by the caller.
+// The domain never reads a clock: every comparison timestamp is handed in by the caller.
 func MessageDeliveryLevel(in MessageDeliveryInput) DeliveryLevel {
 	if in.ReceivedUpto >= in.MessageID && in.MessageID >= in.ReadsFrom {
 		return DeliveryLevelRead
@@ -95,11 +82,6 @@ func MessageDeliveryLevel(in MessageDeliveryInput) DeliveryLevel {
 	return DeliveryLevelWaiting
 }
 
-// MessageNotReceivedInput captures the durable facts about one open session
-// whose thread receipts lag behind a thread message, plus the delivery level
-// and the last busy instant needed to judge whether the lag is a delivery
-// fault. All timestamps are UTC. The domain never reads a clock: Now is
-// handed in by the caller.
 type MessageNotReceivedInput struct {
 	LastSeenAt   time.Time
 	LaggingSince *time.Time
@@ -107,16 +89,8 @@ type MessageNotReceivedInput struct {
 	LastBusyAt   *time.Time
 }
 
-// EvaluateMessageNotReceived reports how long the first unreceived message
-// has been waiting and whether delivery counts as faulty: the session is
-// online (fresh heartbeat) and that message has waited at least minLag.
-//
-// Delivery levels mirror the message card (deliveryEl):
-//   - delivered, agent busy is never a failure;
-//   - a message waiting (never delivered) alerts after minLag;
-//   - a message delivered to an agent at rest alerts after minLag, counted
-//     from the return to rest (LastBusyAt), not from message creation.
-//
+// Delivered to an agent at rest, a message alerts after minLag, counted from the return to rest (LastBusyAt), not from message creation.
+// Delivered to a busy agent is never a failure.
 // A read message cannot arrive here: the receipts already passed it.
 func EvaluateMessageNotReceived(in MessageNotReceivedInput, now time.Time, maxOnlineAge, minLag time.Duration) (time.Duration, bool) {
 	if in.LastSeenAt.IsZero() || now.Sub(in.LastSeenAt) > maxOnlineAge {
@@ -131,12 +105,10 @@ func EvaluateMessageNotReceived(in MessageNotReceivedInput, now time.Time, maxOn
 		// at the end of the turn.
 		return 0, false
 	case DeliveryLevelRead:
-		// already read: the receipts already passed it.
 		return 0, false
 	}
 	start := *in.LaggingSince
 	if in.Level == DeliveryLevelDelivered && in.LastBusyAt != nil && in.LastBusyAt.After(start) {
-		// delivered to an agent at rest: count from the return to rest.
 		start = *in.LastBusyAt
 	}
 	lag := now.Sub(start)
@@ -146,28 +118,19 @@ func EvaluateMessageNotReceived(in MessageNotReceivedInput, now time.Time, maxOn
 	return lag, true
 }
 
-// PresenceFacts carries the volatile presence facts needed to judge whether a
-// session is occupied. The domain never reads a clock: Now is handed in by the
-// caller, and the domain does not import ports, so the facts travel as a plain
-// struct.
+// The domain does not import ports, so the facts travel as a plain struct.
 type PresenceFacts struct {
 	InTurn        *bool
 	ActivityState string
 	ActivityAt    *time.Time
 	LastSeenAt    time.Time
-	// Background reports that only a background task runs.
-	Background  bool
-	PulseState  string
-	LastPulseAt *time.Time
-	Presence    string
-	// Ended reports whether the session has ended. An ended session's activity
-	// never goes stale.
-	Ended bool
+	Background    bool
+	PulseState    string
+	LastPulseAt   *time.Time
+	Presence      string
+	Ended         bool
 }
 
-// SessionBusy is the turn-in-progress rule: a fresh "working" activity, or an
-// in_turn flag whose LastSeenAt is non-zero and within InTurnBusyWindow. A
-// session that only runs a background task is not in turn.
 func SessionBusy(f PresenceFacts, now time.Time) bool {
 	if onlyBackground(f, now) {
 		return false
@@ -179,8 +142,6 @@ func SessionBusy(f PresenceFacts, now time.Time) bool {
 		now.Sub(f.LastSeenAt) <= InTurnBusyWindow
 }
 
-// activityStale reports whether the activity reference is older than
-// ActivityStaleWindow. An ended session is never stale.
 func activityStale(f PresenceFacts, now time.Time) bool {
 	if f.Ended {
 		return false
@@ -193,8 +154,6 @@ func activityStale(f PresenceFacts, now time.Time) bool {
 	return ref != nil && now.Sub(*ref) > ActivityStaleWindow
 }
 
-// NormalizeActivityState canonicalizes an activity state string shared by the
-// domain, the httpapi layer and the app layer.
 func NormalizeActivityState(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "travaille":

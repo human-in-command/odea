@@ -62,8 +62,6 @@ func (r *unreadAccountsRepo) ListOverviewToolAccounts(context.Context, int64) ([
 	return nil, nil
 }
 
-// The machines overview hides a session whose project could not be read and names the
-// failed read in the JSON it renders.
 func TestMachinesOverviewNamesAnUnreadProjectIndex(t *testing.T) {
 	clk := ports.NewFakeClock(time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC))
 	svc := machinesapp.NewService(machinesapp.Stores{

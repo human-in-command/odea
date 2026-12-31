@@ -11,18 +11,15 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Domain refusal codes for ephemeral task workers (#474).
 const (
 	CodeTaskContractAgentOnly     apiv3.RefusalCode = "task_contract_agent_only"
 	CodeNoTaskContract            apiv3.RefusalCode = "no_task_contract"
 	CodeDeliveryContractViolation apiv3.RefusalCode = "delivery_contract_violation"
 )
 
-// TaskDeliveryStatus aliases apiv3.TaskDeliveryStatus so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
+// The closed list is defined once in shared/apiv3, so the domain, the HTTP API and the connector share it.
 type TaskDeliveryStatus = apiv3.TaskDeliveryStatus
 
-// Task contract and delivery bounds and constants.
 const (
 	TaskContractMaxBytes        = 32 * 1024
 	TaskContractMaxDepth        = 16
@@ -34,12 +31,8 @@ const (
 	TaskDeliveryEventKind       = "task_delivery"
 )
 
-// TaskContract aliases apiv3.TaskContract so domain, httpapi, and shared
-// action DTOs use a single definition.
 type TaskContract = apiv3.TaskContract
 
-// OutputSchema aliases apiv3.OutputSchema so domain, httpapi, and shared
-// action DTOs use a single definition.
 type OutputSchema = apiv3.OutputSchema
 
 type TaskDeliveryPayload struct {
@@ -64,8 +57,6 @@ func HasJSONValue(raw []byte) bool {
 	return len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null"))
 }
 
-// ParseTaskContractFromOutputSchema parses and validates a lightweight JSON
-// Schema submitted as output_schema on POST /api/v3/sessions/spawn.
 func ParseTaskContractFromOutputSchema(raw []byte) (TaskContract, *Refusal) {
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {

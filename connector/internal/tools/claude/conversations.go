@@ -1,17 +1,5 @@
-// The table of Claude Code conversations the connector knows — those it spawned
-// (Claude.Start), and those a hook shim linked to it (Refresh, on the
-// re-declaration of a served session). It is what makes a conversation wakeable:
-// when it dies, the connector can restart it when a message arrives, with
-// `claude --resume <key> -p <messages>` (bounded turn; ZCode wakes through its
-// live engine). A conversation outside this table (opened on the desktop, driven
-// remotely without going through the connector) is never touched: the "process
-// not found" refusal concerns it alone.
-//
-// Mirror of `zcode-lancees.json`: see tools/zcode/launch.go (the
-// launchedConversation type and the settings) and conversations.go (persistence).
-// Split by responsibility: this file holds the persisted table and the type. See
-// link.go (feeding it from a hook shim signal), commands.go (the resume
-// command line, pure) and wake.go (the wake-up itself).
+// Only conversations in this table are woken: one outside it (desktop, driven remotely) is never touched; its "process not found" refusal concerns it alone.
+// Mirrors `zcode-lancees.json` (see tools/zcode/launch.go).
 package claude
 
 import (
@@ -28,21 +16,17 @@ import (
 	"odea/connector/internal/state"
 )
 
-// Wake-up settings — an exponential backoff (30s → 10m) after failed turns,
-// and an ended conversation is forgotten after 7 days.
 const (
 	launchedFile     = "claude-lancees.json"
-	pendingFolder    = "claude-attente" // the messages of a dead conversation
-	inProgressFolder = "claude-encours" // the messages carried by the resume turn
-	outputsFolder    = "claude-sorties" // the output of the resume turn
+	pendingFolder    = "claude-attente"
+	inProgressFolder = "claude-encours"
+	outputsFolder    = "claude-sorties"
 	failurePauseMin  = 30 * time.Second
 	failurePauseMax  = 10 * time.Minute
 	forgetAfter      = 7 * 24 * time.Hour
 	resumeHeader     = "Odea messages received while you were idle (reply in their thread):"
 )
 
-// nextFailurePause (pure): exponential backoff between failed wake-ups
-// (30s → 1m → 2m → 4m → 8m → 10m cap). failures is 1-based.
 func nextFailurePause(failures int) time.Duration {
 	d := failurePauseMin
 	for i := 1; i < failures && d < failurePauseMax; i++ {
@@ -54,65 +38,51 @@ func nextFailurePause(failures int) time.Duration {
 	return d
 }
 
-// promptMax: a command line argument stays under 128 KiB (Linux); on Windows,
-// the whole line holds in 32,767 UTF-16 characters (process_windows.go reduces
-// it).
+// promptMax: a command line argument stays under 128 KiB (Linux); on Windows the whole line holds
+// 32,767 UTF-16 characters (process_windows.go reduces it).
 var promptMax = 100 * 1024
 
-// resumeNumber: the resume turns started (unique names).
 var resumeNumber atomic.Int64
 
-// launchedConversation: a conversation the connector knows through its own
-// table. `PID`/`Start` only speak of the resume turn in progress (0: none) —
-// never of the original process, which may be a `--bg` job driven remotely that
-// does not concern the connector.
+// PID/Start are the resume turn in progress only (0: none), never the original process: a `--bg` job
+// may be driven remotely and does not concern the connector.
 type launchedConversation struct {
 	Job        string            `json:"job"`
 	Key        string            `json:"key,omitempty"`
 	Folder     string            `json:"folder"`
 	Binary     string            `json:"binary"`
-	Mode       string            `json:"mode,omitempty"`      // the permission mode of the resume turn
+	Mode       string            `json:"mode,omitempty"`
 	SeenMode   bool              `json:"seen_mode,omitempty"` // the mode is a fact (spawn, attested signal), not the resume default
 	Role       string            `json:"role,omitempty"`
-	Repository string            `json:"repository,omitempty"` // the repository of the spawn (empty: a directory)
+	Repository string            `json:"repository,omitempty"`
 	Env        map[string]string `json:"env,omitempty"`
 	PID        int               `json:"pid,omitempty"`
 	Start      string            `json:"start,omitempty"`
 	Output     string            `json:"output,omitempty"`
 	Terminated bool              `json:"terminated,omitempty"`
 	LaunchedAt float64           `json:"launched_at"`
-	// What it takes to wake as a background session a conversation spawned by Odea
-	// (set by Start; for an older entry, re-read from
-	// ~/.claude/jobs/<job>/state.json).
+	// For an entry from before this option, re-read from ~/.claude/jobs/<job>/state.json.
 	Name          string `json:"name,omitempty"`
 	RemoteControl bool   `json:"remote_control,omitempty"`
 	Model         string `json:"model,omitempty"`
-	Reasoning     string `json:"reasoning,omitempty"` // --effort
-	// The isolation regime of the spawn, which the `--bg --resume` wake-up reuses
-	// (BgResumeCommand): "aucune" (on the repository), "worktree" (isolated);
-	// empty: an entry from before the option, spawned under the former regime
-	// (worktree).
+	Reasoning     string `json:"reasoning,omitempty"`
+	// Empty: an entry from before this option, spawned under the former regime (worktree).
 	Isolation      string `json:"isolation,omitempty"`
 	PromptCacheTTL string `json:"prompt_cache_ttl,omitempty"`
 
 	nextTry       time.Time
-	wakeFailures  int  // failed wake-ups in a row (for exponential backoff)
-	bgFailures    int  // failed background wake-ups in a row
+	wakeFailures  int
+	bgFailures    int
 	printFallback bool // two failures: the wake-up falls back to the -p turn
-	// Why the last wake-up did not succeed (or did not start), and since when
-	// wake-ups have been failing without a break — reported by the polling when it
-	// lasts (outage.go).
-	wakeReason   string
-	failingSince time.Time
-	seenSince    time.Time // messages are waiting, seen by this connector since
-	turnAt       time.Time // the start of the resume turn in progress
-	// (D): the processes (pid → start) that carried the conversation when Odea
-	// ended it — never taken for a resume.
+	wakeReason    string
+	failingSince  time.Time
+	seenSince     time.Time
+	turnAt        time.Time
+	// Processes that carried the conversation when Odea ended it: never taken for a resume.
 	endPIDs map[int]string
 }
 
-// recordFailurePause: advances the consecutive wake-up failure counter and sets
-// nextTry to the exponential backoff delay (lmu held).
+// Caller holds lmu.
 func (r *launchedConversation) recordFailurePause(now time.Time) time.Duration {
 	r.wakeFailures++
 	pause := nextFailurePause(r.wakeFailures)
@@ -120,8 +90,6 @@ func (r *launchedConversation) recordFailurePause(now time.Time) time.Duration {
 	return pause
 }
 
-// newJob: the identifier of a conversation linked by a hook shim (that of a
-// spawn is the `--bg` job returned by the CLI).
 func newJob() string {
 	return fmt.Sprintf("claude-%d-%d", time.Now().UnixMilli(), resumeNumber.Add(1))
 }
@@ -151,7 +119,7 @@ func (c *Claude) loadLaunched() {
 	}
 }
 
-// persist: lmu held.
+// Caller holds lmu.
 func (c *Claude) persist() {
 	l := make([]*launchedConversation, 0, len(c.launchedList))
 	for _, r := range c.launchedList {
@@ -165,7 +133,7 @@ func (c *Claude) persist() {
 	_ = machine.WriteAtomic(c.launchedPath(), b, 0o600)
 }
 
-// byKey: the known conversation with this key (lmu held).
+// Caller holds lmu.
 func (c *Claude) byKey(key string) *launchedConversation {
 	if key == "" {
 		return nil
@@ -184,10 +152,7 @@ func (c *Claude) launchedByKey(key string) *launchedConversation {
 	return c.byKey(key)
 }
 
-// terminateConversation: the session was ended by Odea (claude stop): the
-// conversation leaves the wake-ups, its waiting messages are discarded, and it is
-// forgotten after 7 days. Finish has already marked it (markJobEnd) and only
-// calls it for a new end.
+// Finish has already marked the end (markJobEnd): this is called only for a new end.
 func (c *Claude) terminateConversation(job string) {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -202,10 +167,7 @@ func (c *Claude) terminateConversation(job string) {
 	c.erase(key)
 }
 
-// markJobEnd: the conversation of this job is ended by Odea — marked in the
-// table (persisted) even before `claude stop`, which the wake-up re-checks just
-// before starting. Returns the cancel function (a failed stop) and whether the
-// end is new (not already marked).
+// Marked before `claude stop`: the wake-up re-checks the mark just before it starts.
 func (c *Claude) markJobEnd(job string) (cancel func(), fresh bool) {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -226,9 +188,6 @@ func (c *Claude) markJobEnd(job string) (cancel func(), fresh bool) {
 	}, true
 }
 
-// finishedBeforeWake: was the conversation ended by Odea since piloter saw it
-// alive? Then its current messages are discarded (as effacer does at the end) and
-// the wake-up does not happen.
 func (c *Claude) finishedBeforeWake(r *launchedConversation, step string) bool {
 	if !c.isFinished(r) {
 		return false
@@ -238,8 +197,6 @@ func (c *Claude) finishedBeforeWake(r *launchedConversation, step string) bool {
 	return true
 }
 
-// stoppableLaunched: is this job a spawn from the connector's table that can
-// still be stopped? Otherwise a clear refusal.
 func (c *Claude) stoppableLaunched(job string) error {
 	c.lmu.Lock()
 	defer c.lmu.Unlock()
@@ -253,8 +210,7 @@ func (c *Claude) stoppableLaunched(job string) error {
 	return nil
 }
 
-// erase: the messages that were waiting for this conversation (lmu held or
-// not: best effort).
+// Best effort, with lmu held or not.
 func (c *Claude) erase(key string) {
 	if key == "" {
 		return
@@ -263,9 +219,7 @@ func (c *Claude) erase(key string) {
 	_ = os.RemoveAll(c.inProgressFolder(key))
 }
 
-// recordLaunched: the conversation Start has just spawned enters the
-// connector's table — the session key is then known (read from `claude agents`),
-// without it the conversation cannot be woken.
+// The session key is read from `claude agents`: without it the conversation cannot be woken.
 func (c *Claude) recordLaunched(job, key string, d contract.Launch, binary string) {
 	if key == "" {
 		return
@@ -287,7 +241,6 @@ func (c *Claude) recordLaunched(job, key string, d contract.Launch, binary strin
 	c.journal("conversation %s spawned (%s): wakeable via claude --resume", key, job)
 }
 
-// alive: is the process (pid, start) alive? A missing primitive: no.
 func (c *Claude) alive(pid int, start string) bool {
 	if pid <= 1 {
 		return false

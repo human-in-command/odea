@@ -91,8 +91,6 @@ type transcriptCursor struct {
 	deltas       []stepTokenDelta
 }
 
-// parseTranscriptString (pure): parses a transcript snippet using the same
-// state machine as incremental file reads.
 func parseTranscriptString(queue string) (transcriptState, map[int]geminiStepTokens) {
 	snap := emptyTranscriptSnapshot()
 	var steps map[int]geminiStepTokens
@@ -105,9 +103,6 @@ func parseTranscriptString(queue string) (transcriptState, map[int]geminiStepTok
 	return snap.state, steps
 }
 
-// transcriptStepTokens (pure): parses a transcript snippet and returns the
-// counters of each step observed as a PLANNER_RESPONSE (indexed by
-// step_index), plus whether any PLANNER_RESPONSE was read.
 func transcriptStepTokens(queue string) (map[int]geminiStepTokens, bool) {
 	_, out := parseTranscriptString(queue)
 	return out, len(out) > 0
@@ -524,8 +519,6 @@ func (a *Agent) transcriptPath(conv string) string {
 	return filepath.Join(filepath.Dir(a.convsFolder), "brain", conv, ".system_generated", "logs", "transcript.jsonl")
 }
 
-// lastTranscriptStep: the last complete `step_index` present in
-// `transcript.jsonl` for `conv` (`-1` if absent or unreadable).
 func (a *Agent) lastTranscriptStep(conv string) int {
 	ts := a.readTranscriptState(a.transcriptPath(conv))
 	if !ts.known {

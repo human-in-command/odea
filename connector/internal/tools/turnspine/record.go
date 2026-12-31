@@ -1,10 +1,7 @@
 package turnspine
 
-// Record: the state of a turn-based adapter's conversation, EMBEDDED by each
-// adapter's conversation (pi adds thinking/tokens, dsh dsh_session_id/
-// last_phase/tokens). Same JSON tags for every tool: a state file written by
-// an older connector is read and written back identical. Its accessors exist
-// once, here, nil-safe (a typed nil in an interface is not nil).
+// Same JSON tags for every tool: a state file written by an older connector reads back identical.
+// The accessors are nil-safe: a typed nil in an interface is not nil.
 
 import (
 	"time"
@@ -19,16 +16,16 @@ type Record struct {
 	Folder                string                  `json:"folder"`
 	Repository            string                  `json:"repository,omitempty"`
 	Role                  string                  `json:"role,omitempty"`
-	Provider              string                  `json:"provider,omitempty"`    // the Odea provider chosen at spawn (LocalProvider on a local subscription)
-	AccountKey            string                  `json:"account_key,omitempty"` // the account chosen at spawn (multi-account tools; "" on single-account ones)
+	Provider              string                  `json:"provider,omitempty"`
+	AccountKey            string                  `json:"account_key,omitempty"`
 	AccountType           string                  `json:"account_type,omitempty"`
 	ToolAccountID         int64                   `json:"tool_account_id,omitempty"`
 	AccessMode            apiv3.AccessMode        `json:"access_mode,omitempty"`
 	Payer                 apiv3.AllowancePayer    `json:"payer,omitempty"`
 	CredentialCustody     apiv3.CredentialCustody `json:"credential_custody,omitempty"`
 	CredentialFingerprint string                  `json:"credential_fingerprint,omitempty"`
-	Model                 string                  `json:"model,omitempty"`      // requested at spawn
-	TurnModel             string                  `json:"turn_model,omitempty"` // what the session really ran on
+	Model                 string                  `json:"model,omitempty"`
+	TurnModel             string                  `json:"turn_model,omitempty"`
 	SID                   int64                   `json:"session_id,omitempty"`
 	Code                  string                  `json:"code,omitempty"`
 	TurnSince             string                  `json:"turn_since,omitempty"`
@@ -37,19 +34,15 @@ type Record struct {
 	ToAcknowledge         []string                `json:"to_acknowledge,omitempty"`
 	LastTool              string                  `json:"last_tool,omitempty"`
 	Terminated            bool                    `json:"terminated,omitempty"`
-	Scopes                []string                `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
+	Scopes                []string                `json:"scopes,omitempty"`
 
-	// FirstDone: closed once when the first turn has been folded in (runtime).
 	FirstDone chan struct{} `json:"-"`
 
-	// runtime, not serialized
 	turn          Turn
 	awaitsFirst   bool
 	firstSignaled bool
 }
 
-// NewRecord: a fresh record for a spawn — FirstDone is armed (the spawn
-// sets awaitsFirst through SetSpineAwaitsFirst).
 func NewRecord(key, job, folder, repository, role, model string) Record {
 	return Record{
 		Key: key, Job: job, Folder: folder, Repository: repository, Role: role, Model: model,

@@ -5,8 +5,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// foldOverviewSessions folds handoff chains across visible sessions and their launcher
-// closure nodes, filling codeToHeadCode without extra SQL round-trips.
 func foldOverviewSessions(sList []overviewSessRow, sids []int64, nodes []uiports.UIOverviewLauncherNode, codeToHeadCode map[string]string) (domain.FoldResult, map[int64]string) {
 	precedent := make(map[int64]int64, len(sids)+len(nodes))
 	codeByID := make(map[int64]string, len(sids)+len(nodes))

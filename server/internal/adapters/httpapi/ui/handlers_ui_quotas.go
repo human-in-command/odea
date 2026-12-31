@@ -36,7 +36,6 @@ type quotaAccount struct {
 	subscription        domain.ToolAccount
 }
 
-// newQuotaAccountEntry builds the response entry of one scanned account row.
 func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) *quotaAccountItem {
 	provLabel := httpx.ProviderDisplayLabel(s.Provider)
 	if pl := caps.ProviderLabel; strings.TrimSpace(pl) != "" {
@@ -79,7 +78,6 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 	}
 }
 
-// loadQuotaAccounts reads the owner's tool accounts, in provider/label/id order.
 func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaAccount, error) {
 	rows, err := h.deps.UI.ListUIQuotaAccounts(ctx, userID)
 	if err != nil {
@@ -120,7 +118,6 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 	return accounts, nil
 }
 
-// quotaWindowCandidate builds the dedup candidate of one scanned quota row.
 func quotaWindowCandidate(row uiports.UIQuotaWindowRow, now time.Time) (string, quotaDedupEntry) {
 	util, resetsAt, measuredAt := row.Utilization, row.ResetsAt, row.MeasuredAt
 	normScope := strings.ToLower(strings.TrimSpace(row.Scope))
@@ -154,14 +151,11 @@ func quotaWindowCandidate(row uiports.UIQuotaWindowRow, now time.Time) (string, 
 	}
 }
 
-// betterQuotaWindow reports whether candidate replaces prev in the dedup.
 func betterQuotaWindow(candidate, prev quotaDedupEntry) bool {
 	return candidate.measuredAt.After(prev.measuredAt) ||
 		(candidate.measuredAt.Equal(prev.measuredAt) && candidate.hasUtil && (!prev.hasUtil || candidate.util > prev.util))
 }
 
-// loadQuotaWindows reads the owner's quota rows and dedups them per
-// (account, scope, window), keeping the best reading.
 func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.Time, known map[int64]struct{}) (map[int64]map[string]quotaDedupEntry, map[int64][]string, error) {
 	qRows, err := h.deps.UI.ListUIQuotaWindows(ctx, userID)
 	if err != nil {
@@ -172,10 +166,8 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 	dedupOrder := make(map[int64][]string)
 	scopesSet := make(map[string]struct{})
 	for _, q := range qRows {
-		// A window whose reset has already elapsed carries no current signal:
-		// no post-reset measurement has replaced the row yet, so serving it
-		// would pin a stale 100% alert on the UI (same rule as the domain's
-		// credit switch, see domain/credit_switch.go singleAccountHasRoomForCause).
+		// A window whose reset has elapsed carries no current signal; serving it would pin a stale
+		// 100% alert on the UI (same rule as the domain's credit switch).
 		if q.ResetsAt != nil && !q.ResetsAt.After(now) {
 			continue
 		}
@@ -202,8 +194,6 @@ func (h *Handler) loadQuotaWindows(ctx context.Context, userID int64, now time.T
 	return dedupByAcc, dedupOrder, nil
 }
 
-// sortQuotaWindows orders the windows as the provider declares its quotas, and names
-// the quota and sub-limit of each.
 func sortQuotaWindows(wins []quotaWindowItem, accountType, provider string) {
 	for i := range wins {
 		pool := domain.WindowQuotaPool(accountType, provider, wins[i].Scope)
@@ -215,7 +205,6 @@ func sortQuotaWindows(wins []quotaWindowItem, accountType, provider string) {
 	})
 }
 
-// quotaAllowanceItems adds to each quota its state and the pause that holds it.
 func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, capsRaw []byte, now time.Time) []quotaAllowanceItem {
 	out := make([]quotaAllowanceItem, 0, len(resolved))
 	for _, a := range resolved {
@@ -323,8 +312,6 @@ func accountServiceOn(machine httpx.UiQuotaMachineItem, choices []domain.Invento
 	return domain.AccountServiceOnMachine(string(machine.State), code, tools, domain.ToolDecisionsOf(choices))
 }
 
-// assembleQuotaAccounts fills windows, readability, marks and usage of each
-// account entry, in the original account order.
 func (h *Handler) assembleQuotaAccounts(now time.Time,
 	accountsIn []quotaAccount,
 	dedupByAcc map[int64]map[string]quotaDedupEntry, dedupOrder map[int64][]string,
@@ -464,7 +451,6 @@ func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) 
 	})
 }
 
-// handleUIQuotasTokenHistory serves the ribbon's per-tool hourly token totals.
 func (h *Handler) handleUIQuotasTokenHistory(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

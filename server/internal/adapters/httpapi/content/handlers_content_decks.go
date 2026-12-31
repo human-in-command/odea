@@ -156,9 +156,6 @@ func defaultDeckHumanState(humanName string) deckHumanState {
 	return deckHumanState{Human: httpx.OptionalString(humanName), State: "new"}
 }
 
-// deckHumanStateFromRead fills the human state of one deck from its stored read
-// row: as soon as the row exists the comment is a string, empty when the human
-// wrote nothing.
 func deckHumanStateFromRead(humanName string, read contentports.DeckReadState) deckHumanState {
 	state := defaultDeckHumanState(humanName)
 	state.OpenedAt = httpx.OptionalTimeString(read.OpenedAt)
@@ -172,8 +169,8 @@ func deckHumanStateFromRead(humanName string, read contentports.DeckReadState) d
 	return state
 }
 
-// deckHumanComment keeps the answer of a read row a string, empty when the human
-// wrote no comment; only the absence of a row leaves the comment null.
+// Only the absence of a read row leaves the comment null; once the row exists, the comment is a
+// string.
 func deckHumanComment(filedComment *string) *string {
 	comment := ""
 	if filedComment != nil {
@@ -349,7 +346,6 @@ func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDe
 		return none, domain.Deck{}, domain.Deck{}, false
 	}
 	if servedRound > 0 {
-		// the delivered round, as the human last received it: reviewed, not the draft
 		out.Round = servedRound
 		out.State = "reviewed"
 	}
@@ -380,8 +376,7 @@ func (h *Handler) readDeckDetail(w http.ResponseWriter, r *http.Request) (deckDe
 	return detail, deck, live, true
 }
 
-// deckForRoundRead reads the deck a caller may see. A human reads the last round
-// delivered to them: the round its author is still writing stays out of sight until
+// A human reads the last round delivered to them, so a draft round stays out of sight until
 // marked ready; agents read the current round (#138).
 func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID, deckID int64, requestedRound int) (domain.Deck, domain.Deck, []domain.DeckRoundSummary, int, error) {
 	archived := httpx.QueryBool(r, "archived")
@@ -412,8 +407,6 @@ func (h *Handler) deckForRoundRead(r *http.Request, actor domain.Actor, threadID
 	return deck, live, kept, servedRound, nil
 }
 
-// buildDeckDetail adds what only the detail screen asks for: the aggregates, the
-// human read state, the feedback of a review deck and the references its texts hold.
 func (h *Handler) buildDeckDetail(r *http.Request, actor domain.Actor, threadID int64, deck domain.Deck, out DeckResponse, humanName string) (deckDetailResponse, error) {
 	modAt := deck.CreatedAt
 	openPropsTotal := 0
@@ -507,8 +500,6 @@ func (h *Handler) handleSetDeckReady(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// deckListRows builds the list rows: the deck payload plus the aggregates and the
-// preview its screen shows.
 func deckListRows(
 	list []domain.Deck,
 	humanName string,
