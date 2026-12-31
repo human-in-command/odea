@@ -318,6 +318,10 @@
 .mcp-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .mcp-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .mcp-ask p { margin: 0; color: var(--text-strong); }
+.mcp-detail { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mcp-commands { margin: 4px 0 0; }
+.mcp-commands dd { display: flex; flex-direction: column; margin: 0 0 6px 12px; }
+.mcp-command { white-space: pre-wrap; overflow-wrap: anywhere; direction: ltr; unicode-bidi: isolate-override; }
 #view-postes .ml-sub-search { margin-bottom: 8px; max-width: 300px; }
 .ml-chip-state { font: 500 11.5px var(--mono); color: var(--muted); }
 .ml-chip-state.detected { color: var(--text-strong); }

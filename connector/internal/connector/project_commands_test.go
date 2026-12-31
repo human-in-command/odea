@@ -1,0 +1,100 @@
+package connector
+
+import (
+	"errors"
+	"io"
+	"net/http"
+		"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"odea/connector/internal/api"
+	"odea/connector/internal/config"
+	"odea/connector/internal/contract"
+	"odea/connector/internal/machine"
+	"odea/shared/apiv3"
+)
+
+const helperText = "print-the-helper-key"
+
+func commandsConnector(t *testing.T, status int, body string) (*Connector, *[]string, *int) {
+	t.Helper()
+	calls := 0
+	before := api.Transport
+	api.Transport = &http.Transport{}
+	t.Cleanup(func() { api.Transport = before })
+	api.Transport.RegisterProtocol("memory", inMemory(func(*http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}, nil
+	}))
+	journal := []string{}
+	return &Connector{URL: "memory://odea", token: "machine-token", Conf: &config.MachineConfig{}, Machine: machine.LocalePath(),
+		Journal: func(line string) { journal = append(journal, line) },
+		repos:   map[string]repos{}, choices: Choices{}, rules: &contract.Rules{}}, &journal, &calls
+}
+
+func helperCommands() []apiv3.ProjectCommand {
+	return []apiv3.ProjectCommand{{Server: "tracker", Command: helperText, URL: "https://one.example/mcp"}}
+}
+
+func TestProjectCommandGateRunsOnlyWhatTheServerApproved(t *testing.T) {
+	fingerprint := apiv3.ProjectCommandsFingerprint(helperCommands())
+	verdict := func(state, print string) string {
+		return `{"verdicts":[{"state":"` + state + `","fingerprint":"` + print + `"}]}`
+	}
+	cases := map[string]struct {
+		status  int
+		body    string
+		allowed bool
+	}{
+		"approved":            {http.StatusOK, verdict("approved", fingerprint), true},
+		"other fingerprint":   {http.StatusOK, verdict("approved", "older"), false},
+		"pending":             {http.StatusOK, verdict("pending", fingerprint), false},
+		"changed":             {http.StatusOK, verdict("changed", fingerprint), false},
+		"no verdict":          {http.StatusOK, `{"verdicts":[]}`, false},
+		"unreadable":          {http.StatusOK, `[`, false},
+		"server without it":   {http.StatusNotFound, `{}`, false},
+		"server in a failure": {http.StatusInternalServerError, `{}`, false},
+	}
+	for name, tc := range cases {
+		c, _, _ := commandsConnector(t, tc.status, tc.body)
+		err := c.ProjectCommandGate(t.TempDir(), helperCommands())
+		if tc.allowed {
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+			}
+			continue
+		}
+		if !errors.Is(contract.ProjectMCPFailure("/repo", err), contract.ProjectCommandsRefusal) {
+			t.Errorf("%s: err = %v, want the typed refusal", name, err)
+		} else if strings.Contains(err.Error(), helperText) {
+			t.Errorf("%s: the refusal carries the command", name)
+		}
+	}
+}
+
+func TestDeclaredProjectCommandsStayOutOfTheJournal(t *testing.T) {
+	folder := machine.RealPath(t.TempDir())
+	c, journal, calls := commandsConnector(t, http.StatusInternalServerError, `{}`)
+	c.choices = Choices{"repositories": {folder: "confirmed"}}
+	file := filepath.Join(folder, ".mcp.json")
+	write := func(raw string) {
+		if err := os.WriteFile(file, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(`{"mcpServers":{"plain":{"type":"http","url":"https://one.example/mcp"}}}`)
+	c.declareProjectCommands()
+	if *calls != 0 {
+		t.Fatalf("a file without helper made %d calls", *calls)
+	}
+	write(`{"mcpServers":{"tracker":{"type":"http","url":"https://one.example/mcp","headersHelper":"` + helperText + `"}}}`)
+	c.declareProjectCommands()
+	if *calls != 1 || len(*journal) != 1 {
+		t.Fatalf("calls = %d, journal = %v", *calls, *journal)
+	}
+	if strings.Contains((*journal)[0], helperText) {
+		t.Fatal("the journal carries the command")
+	}
+}

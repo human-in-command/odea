@@ -53,7 +53,8 @@ export function failureReason(d: RefusalData) {
     return reason ? `${reason}. ${what}` : what;
   }
   const code = String(d.reason_code || '').trim();
-  if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model') {
+  if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model'
+    || code === 'project_commands_not_approved') {
     return tp(`ev.${code}`, { outil: d.tool || '', machine: d.machine || '' });
   }
   if (code === 'repository_needs_approval' || code === 'repository_not_approved') {
@@ -85,7 +86,8 @@ export function launchRefusalText(err: unknown, body?: object | null, approveHer
       machine: val('machine'), outil: val('tool'),
     });
   }
-  if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model') {
+  if (code === 'tool_to_confirm' || code === 'tool_excluded' || code === 'no_usable_model'
+    || code === 'project_commands_not_approved') {
     return tp(`ev.${code}`, { outil: val('tool'), machine: val('machine') });
   }
   if (code === 'account_exhausted') {

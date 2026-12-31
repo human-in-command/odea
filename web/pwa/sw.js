@@ -272,6 +272,8 @@ const MODULES = [
   'machines/machines-cells-pending.ts',
   'machines/machines-cells-switches.ts',
   'machines/machines-cells.ts',
+  'machines/machines-commands-pure.ts',
+  'machines/machines-commands.ts',
   'machines/machines-delegations-pure.ts',
   'machines/machines-delegations.ts',
   'machines/machines-effort-pure.ts',
