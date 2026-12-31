@@ -635,6 +635,7 @@ const MODULES = [
   'threads/thread-list.ts',
   'threads/thread-live.ts',
   'threads/thread-mount-pure.ts',
+  'threads/thread-outbox-pure.ts',
   'threads/thread-panels.ts',
   'threads/thread-permission.ts',
   'threads/thread-prefs.ts',

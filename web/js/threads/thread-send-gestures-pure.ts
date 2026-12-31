@@ -18,6 +18,9 @@ export type SendEffect =
   | { type: 'confirm', response: unknown }
   | { type: 'mark_failed' }
   | { type: 'say_not_sent' }
+  | { type: 'hold', content: string }
+  | { type: 'stranded' }
+  | { type: 'release' }
   | { type: 'drop_local' }
   | { type: 'show_retrying' }
   | { type: 'focus_field' };
@@ -26,11 +29,12 @@ function emptied(field: string, typed: string): SendEffect[] {
   return field.trim() === typed.trim() ? [{ type: 'write_field', text: '' }] : [];
 }
 
-function givenBack(content: string, field: string): SendEffect {
+export function givenBack(content: string, field: string): string {
   const rest = field.trim();
-  if (!rest || rest.startsWith(content)) return { type: 'write_field', text: rest || content };
-  return { type: 'write_field', text: `${content}\n\n${rest}` };
+  return rest ? `${content}\n\n${rest}` : content;
 }
+
+const putBack = (content: string, field: string): SendEffect => ({ type: 'write_field', text: givenBack(content, field) });
 
 function pressed(event: Extract<SendEvent, { type: 'send_pressed' }>): SendEffect[] {
   if (event.tooLong !== null) return [{ type: 'refused', text: event.tooLong }];
@@ -38,7 +42,7 @@ function pressed(event: Extract<SendEvent, { type: 'send_pressed' }>): SendEffec
   if (!event.tracked) return [{ type: 'post_direct', out, keepDraft: event.keepDraft, typed: event.typed }];
   // Empty the field only after the local message is shown, so a failure never loses both (#2108).
   const cleared = event.keepDraft ? [] : emptied(event.field, event.typed);
-  return [{ type: 'show_local', out }, ...cleared, { type: 'follow', keepPosition: event.keepPosition }, { type: 'post', out }];
+  return [{ type: 'show_local', out }, { type: 'hold', content: out.content }, ...cleared, { type: 'follow', keepPosition: event.keepPosition }, { type: 'post', out }];
 }
 
 export function sendStep(event: SendEvent, out: Outgoing | null): SendEffect[] {
@@ -46,17 +50,17 @@ export function sendStep(event: SendEvent, out: Outgoing | null): SendEffect[] {
     case 'send_pressed':
       return pressed(event);
     case 'send_returned':
-      if (event.response) return [{ type: 'confirm', response: event.response }];
-      if (event.shown) return [{ type: 'mark_failed' }];
-      return event.refused ? [] : [givenBack(event.content, event.field), { type: 'say_not_sent' }];
+      if (event.response) return [{ type: 'release' }, { type: 'confirm', response: event.response }];
+      if (event.shown) return [{ type: 'stranded' }, { type: 'mark_failed' }];
+      return event.refused ? [] : [putBack(event.content, event.field), { type: 'release' }, { type: 'say_not_sent' }];
     case 'direct_returned':
       return event.response && !event.keepDraft ? emptied(event.field, event.typed) : [];
     case 'length_refused':
-      return [givenBack(event.content, event.field), { type: 'drop_local' }, { type: 'refused', text: event.refusal }];
+      return [putBack(event.content, event.field), { type: 'release' }, { type: 'drop_local' }, { type: 'refused', text: event.refusal }];
     case 'retry_pressed':
-      return out ? [{ type: 'show_retrying' }, { type: 'post', out }] : [];
+      return out ? [{ type: 'show_retrying' }, { type: 'hold', content: out.content }, { type: 'post', out }] : [];
     case 'resume_pressed':
-      return [givenBack(event.content, event.field), { type: 'drop_local' }, { type: 'focus_field' }];
+      return [putBack(event.content, event.field), { type: 'release' }, { type: 'drop_local' }, { type: 'focus_field' }];
   }
 }
 

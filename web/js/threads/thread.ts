@@ -15,6 +15,7 @@ import { readHumanSecretsThread, setHumanSecretsThread, threadSecretsZone } from
 import { threadId } from '../shell/state.ts';
 import { readPermissionsThread, setPermissionsThread, threadPermissionsZone } from './thread-permission.ts';
 import { compose } from './thread-composer.ts';
+import { reclaimUnsent } from './thread-send.ts';
 import { emptyRail, fillHead, fillRail, headActions } from './thread-head.ts';
 import { followThreadTeam } from './thread-delegations.ts';
 import { refreshThreadStepsLang } from './thread-steps.ts';
@@ -310,7 +311,10 @@ async function showThread(main: HTMLElement, t: ThreadDetail, id: number, { keep
   if (appScrolls) appScrolls.scrollTop = tops ? tops.app : 0;
   main.scrollTop = tops ? tops.main : 0;
   if (tops) rail.scrollTop = tops.rail;
-  if (input) input.__adjust();
+  if (input) {
+    input.__adjust();
+    reclaimUnsent(t.id, input);
+  }
   followStream(stream, msgs, fresh);
   followQuestions(trackingThread);
   scrollShown(stream, msgs, anchor, tops);

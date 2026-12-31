@@ -7,7 +7,8 @@ import { tp } from '../i18n/i18n-pure.ts';
 import { shouldRebuildMessage } from '../messages/message-diff-pure.ts';
 import { messageEl, msgsById, renderMermaid } from '../messages/messages.ts';
 import { getHumanHandle, keepThread, threadDraft } from './thread-prefs.ts';
-import { createSendGestures, type Outgoing } from './thread-send-gestures-pure.ts';
+import { createOutbox } from './thread-outbox-pure.ts';
+import { createSendGestures, givenBack, type Outgoing } from './thread-send-gestures-pure.ts';
 
 export type ThreadDetail = import('./thread-prefs.ts').ThreadDetail;
 export type Message = Parameters<typeof messageEl>[0];
@@ -28,6 +29,7 @@ export type SendContext = {
   toggleTray: (open: boolean) => void;
 };
 let seqLocal = 0;
+const outbox = createOutbox(() => localStorage);
 
 function localHumanAuthor(t: ThreadDetail) {
   const p = (t.participants || []).find((x) => x && x.agent_type === HUMAN_TYPE && !x.external);
@@ -50,6 +52,16 @@ function writeField(ctx: SendContext, text: string) {
   if (!input) return;
   input.value = text;
   if (input !== ctx.ta) input.dispatchEvent(new Event('input'));
+}
+
+export function reclaimUnsent(tid: number, zone: HTMLElement) {
+  const texts = outbox.reclaim(tid);
+  if (!texts.length) return;
+  const input = ($('.cmp-text', zone) as HTMLTextAreaElement);
+  input.value = texts.reduceRight((field, text) => givenBack(text, field), input.value);
+  keepThread(tid, input.value);
+  input.dispatchEvent(new Event('input'));
+  showRefusal($('.cmp-stat', zone), tp('fil.send_failed'));
 }
 
 function showRefusal(status: HTMLElement, text: string) {
@@ -133,6 +145,7 @@ export async function postFromComposer(ctx: SendContext, content: string, { btn,
   const f = trackedThread && trackedThread.id === t.id && trackedThread.box && trackedThread.box.isConnected ? trackedThread : null;
   let el: HTMLElement | null = null;
   let refusedLength = false;
+  const holdId = `${Date.now()}-${++seqLocal}`;
 
   const gesture = createSendGestures({
     post: (out, onRefusal) => ptPost(t.id, out.content, null, null, out.forTarget, out.replyTo, (e) => {
@@ -149,6 +162,9 @@ export async function postFromComposer(ctx: SendContext, content: string, { btn,
     shown: () => !!el && el.isConnected,
     field: () => fieldText(ctx),
     show: (effect) => {
+      if (effect.type === 'hold') outbox.hold(t.id, holdId, effect.content);
+      if (effect.type === 'stranded') outbox.stranded(holdId);
+      if (effect.type === 'release') outbox.release(t.id, holdId);
       if (effect.type === 'say_not_sent') {
         const shown = shownComposer(ctx);
         if (shown) showRefusal(shown.status, tp('fil.send_failed'));
