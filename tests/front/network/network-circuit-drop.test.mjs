@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CIRCUIT_HELD, bodyOf, dropLight, dropOf, dropWidth, heldOf, shadeAt } from '../../../web/js/network/network-city-drop-pure.ts';
+import { CIRCUIT_HELD, bodyOf, dropLight, dropOf, dropWidth, heldOf, shadeAt } from '../../../web/js/network/network-circuit-drop-pure.ts';
 
 const way = [{ x: 0, y: 1, z: 0 }, { x: 200, y: 1, z: 0 }, { x: 200, y: 1, z: 200 }];
 const xs = (s) => s.points.filter((_, i) => i % 3 === 0), zs = (s) => s.points.filter((_, i) => i % 3 === 2);

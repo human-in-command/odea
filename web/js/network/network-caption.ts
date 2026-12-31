@@ -1,40 +1,24 @@
 
 import { appendAll, clear, h } from '../core/core.ts';
-import { LIVELINESS, tierAge } from './network-pure.ts';
 import { repoColor } from './network-palette.ts';
 import { chooseRepoColor } from './network-repo-colors.ts';
 import { graph as sharedGraph } from './network-graph.ts';
-import { hasActiveSharing } from '../threads/share-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import type { UiOverviewResponse, UiOverviewSession, UiOverviewThresholds } from '../../../tests/front/types/api.generated.js';
+import type { UiOverviewSession } from '../../../tests/front/types/api.generated.js';
 
 interface CaptionGraph {
-  dernierOv: UiOverviewResponse | null;
   dernieresSessions?: UiOverviewSession[];
-  thr: Partial<UiOverviewThresholds> | null;
-  legendAct: HTMLElement;
-  legendPause: HTMLElement;
   legendRepos?: HTMLElement;
   legendDepotsSig?: string;
-  legendTeam?: HTMLElement;
 }
 
 // Cast through unknown because network-graph.ts initializes legend fields lazily.
 const graph = sharedGraph as unknown as CaptionGraph;
 
-export function updateCaption(sessions?: UiOverviewSession[], ov: Parameters<typeof hasActiveSharing>[0] = graph.dernierOv) {
-  if (!graph.legendAct) return;
+export function updateCaption(sessions?: UiOverviewSession[]) {
+  if (!graph.legendRepos) return;
   if (sessions) graph.dernieresSessions = sessions;
-  const thr = graph.thr || {};
-  const fmt = (m: number | null | undefined) => (m != null && m >= 60 && m % 60 === 0)
-    ? `≤ ${m / 60} h` : `≤ ${m != null ? m : '?'} min`;
-  // Age at which recency alone crosses each liveliness threshold.
-  const act = thr.thread_active_min != null ? thr.thread_active_min : 10;
-  const idle = thr.thread_idle_min != null ? thr.thread_idle_min : 60;
-  graph.legendAct.textContent = fmt(Math.round(tierAge(LIVELINESS.actif, act, idle)));
-  graph.legendPause.textContent = fmt(Math.round(tierAge(LIVELINESS.pause, act, idle)));
   updateCaptionRepos(sessions || []);
-  if (graph.legendTeam) graph.legendTeam.hidden = !hasActiveSharing(ov);
 }
 
 function updateCaptionRepos(sessions: UiOverviewSession[]) {

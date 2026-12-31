@@ -5,9 +5,7 @@ import { graph } from './network-graph.ts';
 import { h } from '../core/core.ts';
 import { radiusOf } from './network-sizes.ts';
 import { rendered } from './network-renders.ts';
-import { G5_CAMERA } from './network-g5-facts.ts';
 import { G5 } from './network-g5-measures-pure.ts';
-import { ruleFooter } from './network-follow.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { usefulZone } from './network-zone.ts';
 import { viewTag } from './network-tags.ts';
@@ -15,8 +13,8 @@ import { isCameraReframeSuppressed, recordNetworkRedraw, redrawNowMs } from './n
 import type { SizedNode } from './network-sizes.ts';
 import type { SceneNode, SceneTagElement } from '../../../tests/front/types/network-scene.ts';
 
-// Low enough for city towers to stand clearly.
-const CITY_ELEVATION = 29;
+// Low enough for the towers to stand clearly.
+const CIRCUIT_ELEVATION = 29;
 
 export const reframeTitle = (): string => tp('net.reframe_tip');
 
@@ -35,22 +33,21 @@ function screenContent(wL: number, earlyH: number) {
   const camDir = cam.getWorldDirection(new V.THREE.Vector3());
   const p = new V.THREE.Vector3();
   const els: Array<{ x: number; y: number; r: number; d: number; etiquette: boolean; prioritaire: boolean; w: number; h: number }> = [];
-  // City frames on projects and human; guests/teammates/rings fill remaining space.
-  const city = !!rendered().city;
+  // The Circuit frames on projects and human; guests/teammates/rings fill remaining space.
   const g5 = graph.g5;
   const b2 = g5 && g5.b2;
   const homeIds: Set<string> = new Set();
   if (g5 && g5.islands) for (const il of g5.islands) for (const id of il.members || []) homeIds.add(id);
   const mobileKeep = (n: SceneNode) => mobileB2NodeIncluded({ x: n.x as number, z: n.z as number, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
-    mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, b2, wL, city);
+    mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, b2, wL);
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
-    if (city && (n.invite || n.teammate)) continue;
+    if (n.invite || n.teammate) continue;
     if (!mobileKeep(n)) continue;
-    p.set(n.x as number, rendered().circuit && n.__g5 ? n.__g5.y : (n.y as number), n.z as number);
+    p.set(n.x as number, !rendered().partition && n.__g5 ? n.__g5.y : (n.y as number), n.z as number);
     const dN = Math.max(1, p.distanceTo(cam.position));
     if (p.clone().sub(cam.position).dot(camDir) <= 0) continue;
-    const wide = rendered().circuit && n.sess ? Math.max(radiusOf(n as unknown as SizedNode), G5.columnRadius * (n.__width || 0)) : radiusOf(n as unknown as SizedNode);
+    const wide = !rendered().partition && n.sess ? Math.max(radiusOf(n as unknown as SizedNode), G5.columnRadius * (n.__width || 0)) : radiusOf(n as unknown as SizedNode);
     const r = Math.max(wide * (earlyH / 2) / (dN * tanH), 5);
     p.project(cam);
     const el = graph.labels && graph.labels.get(n.id);
@@ -63,18 +60,9 @@ function screenContent(wL: number, earlyH: number) {
     for (const island of graph.g5.islands) {
       for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; pts.push([island.x + Math.cos(a) * island.R, 0, island.z + Math.sin(a) * island.R]); }
     }
-    if (graph.g5.b2 && !city) {
-      const rOrg = graph.g5.b2.orgR;
-      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rOrg, 0, Math.sin(a) * rOrg]); }
-    } else if (b2 && city && wL < MOBILE_FRAME_PX) {
+    if (b2 && wL < MOBILE_FRAME_PX) {
       const rMy = b2.myCircleR;
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; pts.push([Math.cos(a) * rMy, 0, Math.sin(a) * rMy]); }
-    }
-    const R = graph.g5.rule, footer = ruleFooter(cam as unknown as Parameters<typeof ruleFooter>[0]);
-    if (city) { /* no ruler or org ring in city */ } else if (graph.g5.b2) {
-      pts.push([footer.x - footer.dx * 16, 0, footer.z - footer.dz * 16], [footer.x, R.base + R.hmax * 1.12, footer.z]);
-    } else {
-      pts.push([footer.x - footer.dx * 40, 0, footer.z - footer.dz * 40], [footer.x, R.base + R.hmax * 1.25, footer.z]);
     }
     for (const [x, y, z] of pts) {
       p.set(x, y, z);
@@ -116,7 +104,6 @@ export function frameView(force?: boolean, duration?: number): void {
     cam.updateProjectionMatrix();
   }
   const tanH = Math.tan((cam.fov * Math.PI / 180) / 2), aspect = cam.aspect || (wL / earlyH);
-  const city = !!rendered().city;
   const g = graph;
   const homeIds: Set<string> = new Set();
   if (g.g5 && g.g5.islands) for (const il of g.g5.islands) for (const id of il.members || []) homeIds.add(id);
@@ -124,7 +111,7 @@ export function frameView(force?: boolean, duration?: number): void {
   for (const n of graph.nodes.values()) {
     if (!Number.isFinite(n.x) || !Number.isFinite(n.y) || !Number.isFinite(n.z)) continue;
     if (!mobileB2NodeIncluded({ x: n.x as number, z: n.z as number, peer: !!(n.invite || n.teammate), hasSession: !!n.sess,
-      mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, g.g5 && g.g5.b2, wL, city)) continue;
+      mineSession: n.sess?.is_mine !== false, isThread: !!n.id?.startsWith('t:'), inHome: homeIds.has(n.id) }, g.g5 && g.g5.b2, wL)) continue;
     minX = Math.min(minX, n.x as number); maxX = Math.max(maxX, n.x as number);
     minY = Math.min(minY, n.y as number); maxY = Math.max(maxY, n.y as number);
     minZ = Math.min(minZ, n.z as number); maxZ = Math.max(maxZ, n.z as number);
@@ -136,9 +123,9 @@ export function frameView(force?: boolean, duration?: number): void {
   if (!Number.isFinite(dir.x) || !Number.isFinite(dir.y) || !Number.isFinite(dir.z)) {
     dir.set(0, 0.28, 1).normalize(); // recover from poisoned NaN direction
   }
-  if (g.elevationDue || (city && (force || !g.framed))) {
+  if (g.elevationDue || force || !g.framed) {
     g.elevationDue = false;
-    const e = (city ? CITY_ELEVATION : G5_CAMERA.elevation) * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
+    const e = CIRCUIT_ELEVATION * Math.PI / 180, flat = Math.hypot(dir.x, dir.z) || 1;
     dir.set(dir.x / flat * Math.cos(e), Math.sin(e), dir.z / flat * Math.cos(e));
   }
   // Frame within open canvas left of B2 sharing dock when visible.
@@ -153,7 +140,7 @@ export function frameView(force?: boolean, duration?: number): void {
     }
   }
   const effW = Math.max(320, wL - dockW);
-  const targetFill = rendered().city ? FRAMING.city : isB2 ? 0.90 : FRAMING.vise;
+  const targetFill = FRAMING.circuit;
   let dist = Math.max((maxY - minY) / 2 / tanH * 1.15, (maxX - minX) / 2 / tanH / aspect * 1.15,
                       (maxZ - minZ) * 1.5, 40);
   const right = new V.THREE.Vector3(), top = new V.THREE.Vector3();

@@ -79,7 +79,6 @@ export interface Unit {
 
 export type UnitTextures = { lueur: unknown; fut: unknown; fente?: unknown; couronne?: unknown };
 export type IslandPlace = { working?: boolean; R: number; x: number; z: number } & Record<string, unknown>;
-export type IslandStyle = { ile?: string; disqueIle: number[]; bordIle: number[] };
 
 // Rotate sideways library sag upward around the link axis.
 export function vaultRotation(a: Point3, b: Point3) {
@@ -247,47 +246,5 @@ export function buildUnite(T: Three3d, r: number, col: string, tex: UnitTextures
     };
   }
 
-  return null;
-}
-
-export function buildIsland(T: Three3d, island: IslandPlace, col: string, tex: (what: string) => unknown, da: IslandStyle, additive = true) {
-  const shape = da.ile;
-  if (!shape) return null;
-  const ti = island.working ? 0 : 1, R = island.R;
-  const blend = additive ? T.AdditiveBlending : T.NormalBlending;
-  const M = (o: Record<string, unknown>) => new T.MeshBasicMaterial({ transparent: true, depthWrite: false, color: col, ...o });
-  const flat = (g: Geo3d, y: number, o: Record<string, unknown>, order = -1, spins = 0) => {
-    const x = new T.Mesh(g, M(o));
-    x.rotation.x = -Math.PI / 2; x.rotation.z = spins; x.position.set(island.x, y, island.z); x.renderOrder = order;
-    return x;
-  };
-  const side = (r0: number, r1: number, h: number, y: number,
-    panels: number, o: Record<string, unknown>, spins = 0) => {
-    const x = new T.Mesh(new T.CylinderGeometry(r0, r1, h, panels, 1, true), M({ side: T.DoubleSide, ...o }));
-    x.position.set(island.x, y, island.z); x.rotation.y = spins; x.renderOrder = -2;
-    return x;
-  };
-  const vivid = island.working ? 0.95 : 0.55;
-  if (shape === 'barriere') {
-    const h = 11;
-    const wall = side(R, R, h, h / 2, 96, { opacity: island.working ? 0.55 : 0.3, map: tex('tranche'), blending: blend });
-    wall.rotation.x = Math.PI;
-    return [
-      flat(new T.CircleGeometry(R, 96), 0.2, { opacity: da.disqueIle[ti], map: tex('verre'), blending: blend }, -2),
-      wall,
-      flat(new T.RingGeometry(R - 0.35, R, 160, 1), h, { opacity: vivid * 0.5, side: T.DoubleSide, blending: blend }),
-      flat(new T.RingGeometry(R - da.bordIle[ti], R, 160, 1), 0.4, { opacity: vivid, side: T.DoubleSide }),
-    ];
-  }
-  if (shape === 'forge') {
-    const ep = 9, Rb = R * 0.92;
-    return [
-      flat(new T.PlaneGeometry(R * 3.6, R * 3.6), -ep - 0.3, { opacity: island.working ? 0.95 : 0.45, map: tex('lueur'), blending: blend }, -4),
-      flat(new T.RingGeometry(Rb - 2.2, Rb, 128, 1), -ep + 0.1, { opacity: island.working ? 1 : 0.6, side: T.DoubleSide, blending: blend }, -3),
-      side(R, Rb, ep, -ep / 2, 64, { color: STYLE_3D_COLORS.forgeSide, opacity: 0.96 }),
-      flat(new T.CircleGeometry(R, 96), 0.2, { color: STYLE_3D_COLORS.forgeTop, opacity: 0.94 }, -2),
-      flat(new T.RingGeometry(R - da.bordIle[ti], R, 160, 1), 0.4, { opacity: vivid, side: T.DoubleSide }),
-    ];
-  }
   return null;
 }

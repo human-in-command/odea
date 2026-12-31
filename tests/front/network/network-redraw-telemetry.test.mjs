@@ -51,7 +51,7 @@ function createFakeTimers() {
   };
 }
 
-test('accepts all 6 steps, all 6 causes, and all 3 views with compact detail', () => {
+test('accepts all 6 steps, all 6 causes, and both views with compact detail', () => {
   const timers = createFakeTimers();
   const events = [];
   const tracker = createNetworkRedrawTracker({
@@ -85,8 +85,8 @@ test('accepts all 6 steps, all 6 causes, and all 3 views with compact detail', (
     });
   }
   assert.equal(events.length, 6);
-  assert.equal(formatRedrawDetail({ cause: 'live_overview', moved: -3, nodes: Number.NaN, view: 'city' }),
-    'cause=live_overview moved=0 nodes=0 view=city');
+  assert.equal(formatRedrawDetail({ cause: 'live_overview', moved: -3, nodes: Number.NaN, view: 'circuit' }),
+    'cause=live_overview moved=0 nodes=0 view=circuit');
 });
 
 test('rejects unknown step, cause, or view', () => {
@@ -98,8 +98,8 @@ test('rejects unknown step, cause, or view', () => {
   });
   tracker.enter({ hidden: false });
 
-  assert.equal(tracker.record({ step: 'unknown_step', cause: 'live_overview', view: 'city' }), null);
-  assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'unknown_cause', view: 'city' }), null);
+  assert.equal(tracker.record({ step: 'unknown_step', cause: 'live_overview', view: 'circuit' }), null);
+  assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'unknown_cause', view: 'circuit' }), null);
   assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'unknown_view' }), null);
   assert.equal(events.length, 0);
   assert.equal(timers.pendingCount(), 0);
@@ -113,10 +113,10 @@ test('suppresses recording when inactive or hidden and cancels pending timers', 
     onEvent: (ev) => events.push(ev),
   });
 
-  assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'city', moved: 3, nodes: 8 }), null);
+  assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'circuit', moved: 3, nodes: 8 }), null);
 
   tracker.enter({ hidden: true });
-  assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'city', moved: 3, nodes: 8 }), null);
+  assert.equal(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'circuit', moved: 3, nodes: 8 }), null);
 
   tracker.setHidden(false);
   assert.ok(tracker.record({ step: 'layout_recompute', cause: 'activity_change', view: 'circuit', moved: 2, nodes: 10 }));
@@ -129,8 +129,8 @@ test('suppresses recording when inactive or hidden and cancels pending timers', 
   assert.equal(events.length, 1);
 
   tracker.setHidden(false);
-  assert.ok(tracker.record({ step: 'camera_reframe', cause: 'tab_return', view: 'city', moved: 1, nodes: 10 }));
-  assert.equal(tracker.record({ step: 'camera_reframe', cause: 'filter_or_period', view: 'city', moved: 1, nodes: 10 }), null);
+  assert.ok(tracker.record({ step: 'camera_reframe', cause: 'tab_return', view: 'circuit', moved: 1, nodes: 10 }));
+  assert.equal(tracker.record({ step: 'camera_reframe', cause: 'filter_or_period', view: 'circuit', moved: 1, nodes: 10 }), null);
   assert.equal(timers.pendingCount(), 1);
 
   tracker.leave();
@@ -203,7 +203,7 @@ test('bounds multi-step burst storm with sliding-window cap and resumes after wi
 
   for (let round = 0; round < 3; round++) {
     for (const step of NETWORK_REDRAW_STEPS) {
-      tracker.record({ step, cause: 'live_overview', view: 'city', moved: 1, nodes: 5 });
+      tracker.record({ step, cause: 'live_overview', view: 'circuit', moved: 1, nodes: 5 });
     }
     timers.advanceBy(150);
   }
@@ -212,7 +212,7 @@ test('bounds multi-step burst storm with sliding-window cap and resumes after wi
   timers.advanceBy(1000);
   assert.ok(events.length <= 4);
   const countBeforeResume = events.length;
-  assert.ok(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'city', moved: 2, nodes: 6 }));
+  assert.ok(tracker.record({ step: 'graph_rebuild', cause: 'live_overview', view: 'circuit', moved: 2, nodes: 6 }));
   assert.equal(events.length, countBeforeResume + 1);
   assert.ok(NETWORK_REDRAW_MAX_PER_WINDOW > 0 && NETWORK_REDRAW_WINDOW_MS > 0);
 });

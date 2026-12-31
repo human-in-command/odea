@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.ts';
-import { planCity, tidyProjects } from '../../../web/js/network/network-city-plan-pure.ts';
+import { tidyProjects } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 import { G5, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
 const session = (i) => ({ id: `s:${i}`, code: `${i}`, chain: `${i}`, launcher: i ? '0' : null, started: i + 1 });
 const day = (n = 24) => Array.from({ length: n }, (_, i) => session(i));
 const NETS = Array.from({ length: 8 }, (_, i) => ({ id: `t${i}`, ends: [`s:${i + 1}`, `s:${i + 13}`] }));
-const filled = (members) => members.reduce((kept, _, i) => planCity(members.slice(0, i + 1).map((s) => ({ ...s })), G5, kept).kept, undefined);
+const filled = (members) => members.reduce((kept, _, i) => layoutG5({ sessions: members.slice(0, i + 1).map((s) => ({ ...s, repo: 'atlas' })), humans: [], threads: [] },
+  { ...G5, seats: new Map(kept ? [['atlas', kept]] : []) }).seats.get('atlas'), undefined);
 
 const sessionsOf = (ids) => ids.map((id) => ({ id, repo: 'atlas' }));
 const tidyings = (arrivals) => {
@@ -109,6 +110,7 @@ test('one slow frame does not carry the glide to its end', () => {
 
 test('every project is tidied from its own places, and the towers asked follow their sessions', () => {
   const members = day(), kept = filled(members);
+  kept.at = { x: 0, z: 0 };
   const target = layoutProjectRadial(day(), NETS);
   kept.aim = { x: 0, z: 0, R: target.R, seats: new Map(members.map((s) => [s.chain, target.seats.get(s.id)])) };
   const towers = [...members.map((s) => ({ id: s.id, x: 1000 + kept.seats.get(s.chain).x, z: kept.seats.get(s.chain).z })), { id: 'me', x: 0, z: 0 }];
@@ -210,7 +212,7 @@ test('arrivals at several moments of a tidying keep per-frame moves bounded and 
   ];
   const lay = (sessions, nets, seats) => layoutG5(
     { sessions: sessions.map((s) => ({ ...s })), threads: [], humans: [{ id: 'h:me' }] },
-    { ...G5, city: true, plan: true, circuit: true, nets, seats },
+    { ...G5, nets, seats },
   );
   const cloneSeats = (seats) => new Map([...seats].map(([repo, g]) => [
     repo, { ...g, seats: new Map([...g.seats].map(([name, at]) => [name, { ...at }])) },

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { linesOf } from '../../../web/js/network/network-city-seating-pure.ts';
+import { linesOf } from '../../../web/js/network/network-circuit-seating-pure.ts';
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 
 const RECORDED_BEFORE_THE_REWRITE = 'f341fdbd5889424cee602a9b42b41961d377b277c5999cecd0df35173e9433a8';

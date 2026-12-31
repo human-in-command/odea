@@ -5,9 +5,9 @@ import { performance } from 'node:perf_hooks';
 import { CIRCUIT_GAP, DISC_PAD, circuitHierarchy, estimateProjectRadius, externalAnchorsOf, layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 import { bestCircularOrder, placeCircuitMacro } from '../../../web/js/network/network-circuit-macro-pure.ts';
 import { CIRCUIT_GROUNDS, CIRCUIT_HUMAN, CIRCUIT_ROUTING } from '../../../web/js/network/network-circuit-tracks-pure.ts';
-import { trackRouter } from '../../../web/js/network/network-city-tracks-pure.ts';
+import { trackRouter } from '../../../web/js/network/network-circuit-routing-pure.ts';
 import { islandSessionsForTidy } from '../../../web/js/network/network-circuit-tidy-pure.ts';
-import { tidyProjects } from '../../../web/js/network/network-city-plan-pure.ts';
+import { tidyProjects } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
@@ -25,7 +25,7 @@ const plain = (laid) => ({ R: laid.R, head: laid.headId, seats: [...laid.seats].
 
 const HUMAN = { id: 'h:me' };
 const entry = (sessions, nets) => ({ sessions, humans: [HUMAN], threads: nets.map((n) => ({ id: n.id, members: n.ends, human: n.ends.includes(HUMAN.id) })) });
-const lay = (sessions, nets, more = {}) => layoutG5(entry(sessions.map((s) => ({ ...s })), nets), { ...G5, city: true, plan: true, circuit: true, nets, ...more });
+const lay = (sessions, nets, more = {}) => layoutG5(entry(sessions.map((s) => ({ ...s })), nets), { ...G5, nets, ...more });
 const placesOf = (d) => [...d.sessions].map(([id, p]) => [id, p.x, p.z]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 const PROJECTS = [...members(), ...team(4, 'boreal'), ...team(2, 'cobalt')];
 const TIES = [...NETS, net('x0', 'atlas-dev04', 'boreal-dev01'), net('g0', 'atlas-po', HUMAN.id), net('g1', 'boreal-dev02', HUMAN.id)];
@@ -223,7 +223,7 @@ test('the tidying has nothing to move either when a session is lent to a team or
   const nets = [net('n0', 'atlas-dev00', 'atlas-dev03'), net('n1', 'atlas-dev01', 'boreal-dev01'), net('g', 'atlas-po', 'h:me')];
   for (const away of [{ liaisonTeams: [7] }, { isMine: false, ownerName: 'x' }]) {
     const sessions = [...team(5), ...team(3, 'boreal')].map((s) => (s.id === 'atlas-dev02' ? { ...s, ...away } : s));
-    const d = layoutG5({ ...entry(sessions.map((s) => ({ ...s })), nets), sharing }, { ...G5, city: true, plan: true, circuit: true, nets });
+    const d = layoutG5({ ...entry(sessions.map((s) => ({ ...s })), nets), sharing }, { ...G5, nets });
     const island = islandSessionsForTidy(sessions, sharing);
     const towers = sessions.flatMap((s) => (d.sessions.has(s.id) ? [{ id: s.id, x: d.sessions.get(s.id).x, z: d.sessions.get(s.id).z }] : []));
     const projects = [...d.seats].map(([repo, kept]) => ({ repo, kept, members: island.filter((s) => s.repo === repo) }));
@@ -294,7 +294,7 @@ test('projects that talk stand side by side around the circle', () => {
 test('a project lent to a team keeps straddling its quarter', () => {
   const sharing = { teams: [{ id: 2, name: 'Core' }], organization: { name: 'Acme' } };
   const sessions = [...team(3), ...team(2, 'boreal'), { ...session('lent', null, 'atlas'), isMine: true, liaisonTeams: [2] }];
-  const d = layoutG5({ ...entry(sessions, []), sharing }, { ...G5, city: true, plan: true, circuit: true });
+  const d = layoutG5({ ...entry(sessions, []), sharing }, { ...G5 });
   assert.deepEqual(d.islands.map((i) => i.repo).sort(), ['atlas', 'boreal']);
   assert.ok(d.islands.every((i) => Number.isFinite(i.x) && Number.isFinite(i.z)));
 });

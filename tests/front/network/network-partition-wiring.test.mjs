@@ -35,7 +35,7 @@ const { setOverviewData } = await load('network/network-view-state.ts');
 const { setAppLanguage } = await load('i18n/i18n-pure.ts');
 const { selectRendered } = await load('network/network-renders.ts');
 const { applyRendered } = await load('network/network-render-switch.ts');
-const { bundle3d, sceneHidden } = await load('network/network-bundle.ts');
+const { bundle3d } = await load('network/network-bundle.ts');
 
 const $ = (sel) => env.doc.querySelector(sel);
 const names = () => env.doc.querySelectorAll('.pt-name').map((el) => el.children[0].textContent);
@@ -63,7 +63,7 @@ test('the Partition is drawn without WebGL nor the 3D bundle, with the choice of
 
 test('a phone shows it too', () => {
   env.setMedia((q) => q === '(max-width: 899px)');
-  assert.equal(sceneHidden(), false);
+  assert.ok(names().length > 0);
   env.setMedia(() => false);
 });
 

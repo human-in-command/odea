@@ -1,11 +1,8 @@
-import type { Ground } from './network-city-places-pure.ts';
-import type { Net } from './network-city-seating-pure.ts';
+import type { Ground } from './network-circuit-places-pure.ts';
+import type { Net } from './network-circuit-seating-pure.ts';
 
 export type Measures = typeof G5;
 export type Settings = Measures & {
-  city?: boolean;
-  plan?: boolean;
-  circuit?: boolean;
   replay?: boolean;
   memory?: Memory | null;
   now?: number | null;

@@ -5,7 +5,7 @@ import { placeCircuitMacro } from '../../../web/js/network/network-circuit-macro
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 
-const RULE = { ...G5, city: true, plan: true, circuit: true };
+const RULE = { ...G5 };
 const SIZES = { website: 4, 'client-atlas': 3, 'ops-watch': 3, billing: 5, 'docs-portal': 2, mobile: 4 };
 const LENT = ['website', 'client-atlas', 'ops-watch'];
 

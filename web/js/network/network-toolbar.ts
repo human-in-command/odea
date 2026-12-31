@@ -9,7 +9,6 @@ import { themeGroup } from '../shell/theme.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { updateCaption } from './network-caption.ts';
-import { columnLegendKey, threadsLegendKey } from './network-legend-pure.ts';
 import type { TagElement } from './network-tags.ts';
 
 let renderedSelEl: HTMLSelectElement | null = null;
@@ -24,11 +23,8 @@ interface ToolbarGraph {
   bCadrer: HTMLButtonElement;
   styleEl: HTMLElement;
   filterBar: ReturnType<typeof createFilterBar>;
-  legendAct: HTMLElement;
-  legendPause: HTMLElement;
   legendRepos: HTMLElement;
   legendEl: HTMLElement;
-  legendTeam: HTMLElement;
 }
 
 const graph = sharedGraph as unknown as ToolbarGraph;
@@ -43,21 +39,11 @@ function buildToolbar(applyRendered: (name: string) => void) {
   graph.labelLayer = h('div', { class: 'glabels', 'aria-hidden': 'true' }) as HTMLElement;
   $('#graph-wrap').insertBefore(graph.labelLayer, $('#graph-wrap').firstChild);
 
-  const columnCaption = h('span');
-  const threadsCaption = h('span');
-  const threadsLine = h('div', { class: 'lg-l' }, threadsCaption);
-  const explained = h('div', { class: 'lg-explained' }) as HTMLElement;
   const circuitLine = h('div', { class: 'lg-l' }, h('span', { text: tp('net.lg_circuit') }));
-  const refreshLegendTexts = () => {
-    const columnKey = columnLegendKey(rendered());
-    explained.hidden = !columnKey;
-    columnCaption.textContent = columnKey ? tp(columnKey) : '';
-    const textKey = threadsLegendKey(rendered());
-    threadsCaption.textContent = textKey ? tp(textKey) : '';
-    threadsLine.hidden = !textKey;
-    circuitLine.hidden = !rendered().circuit;
+  const refreshCircuitLine = () => {
+    circuitLine.hidden = !!rendered().partition;
   };
-  refreshLegendTexts();
+  refreshCircuitLine();
   const tools = h('div', { class: 'graph-tools' });
   const frameViewB = h('button', { class: 'gtool', type: 'button', text: tr('net.reframe'),
     title: reframeTitle() }) as HTMLButtonElement;
@@ -70,7 +56,7 @@ function buildToolbar(applyRendered: (name: string) => void) {
   renderedSelEl = renderedSel;
   renderedSel.addEventListener('change', () => {
     applyRendered(renderedSel.value);
-    refreshLegendTexts();
+    refreshCircuitLine();
   });
   const bStyle = h('button', {
     class: 'gtool gtool-style',
@@ -110,44 +96,15 @@ function buildToolbar(applyRendered: (name: string) => void) {
   $('#graph-wrap').appendChild(graph.filterBar.el);
   $('#graph-wrap').appendChild(graph.styleEl);
 
-  buildLegend(explained, columnCaption, threadsLine);
+  buildLegend();
   graph.legendEl.appendChild(circuitLine);
   updateCaption();
 }
 
-function buildLegend(explained: HTMLElement, columnCaption: HTMLElement, threadsLine: HTMLElement) {
-  graph.legendAct = h('span');
-  graph.legendPause = h('span');
+function buildLegend() {
   graph.legendRepos = h('span', { class: 'lg-repos' });
   graph.legendEl = h('div', { class: 'glegend', role: 'group', 'aria-label': tp('net.legend_group_aria') },
     h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_repo') }), ' ', graph.legendRepos),
-    explained);
-  appendAll(explained, [
-    h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_icon') })),
-    h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_work') })),
-    h('div', { class: 'lg-l' },
-      h('span', { class: 'lg s', text: '●' }),
-      columnCaption, '  ',
-      h('span', { class: 'lg h', text: '⊙' }), h('span', { text: tp('net.human_one') }), '  ',
-      h('span', { class: 'lg inv', text: '⊙' }), h('span', { text: tp('net.lg_guest') }), '  ',
-      h('span', { class: 'lg f', text: '◇' }), h('span', { text: tp('net.thread_one') }), '  ',
-      h('span', { class: 'lg a', text: '◆' }), h('span', null, `${tp('net.th_active')} `, graph.legendAct), '  ',
-      h('span', { class: 'lg p', text: '◆' }), h('span', null, `${tp('ss.paused')} `, graph.legendPause), '  ',
-      h('span', { class: 'lg e', text: '◆' }), h('span', { text: tp('net.th_idle') })),
-    h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_liveliness') })),
-    h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_dashed') })),
-    threadsLine,
-    h('div', { class: 'lg-l' },
-      h('span', { text: tp('net.lg_heat_cold') }),
-      h('span', { class: 'lg-chaleur', 'aria-hidden': 'true' }),
-      h('span', { text: tp('net.lg_heat_hot') })),
-    graph.legendTeam = h('div', { class: 'lg-l', hidden: true },
-      h('span', { text: tp('net.lg_team') })),
-  ]);
+      h('span', { text: tp('net.lg_repo') }), ' ', graph.legendRepos));
   graph.legendEl = $('#graph-wrap').appendChild(graph.legendEl);
 }

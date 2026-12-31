@@ -17,3 +17,7 @@ export function refFromPath(shares: string[]|null|undefined): string|null {
 }
 
 export function threadPath(tid: number|string): string { return `/threads/${tid}`; }
+
+export function leaveDeck(historyLength: number, tid: number|string): { back: true } | { back: false, path: string } {
+  return historyLength > 1 ? { back: true } : { back: false, path: threadPath(tid) };
+}

@@ -33,7 +33,7 @@ export const tierFinish = (tier: HeatTier, base: { roughness: number; metalness:
 
 export const trackOpacity = (heat: number, human: boolean, light: boolean) => ((human ? 0.74 : 0.44) + (human ? 0.26 : 0.48) * heat) * (light ? 0.97 : 0.92);
 
-export function circuitShownTracks(tracks: import('./network-city-tracks-pure.ts').Track[], ends: Iterable<string>, seen: (id: string) => boolean) {
+export function circuitShownTracks(tracks: import('./network-circuit-routing-pure.ts').Track[], ends: Iterable<string>, seen: (id: string) => boolean) {
   const cut = [...ends].some((e) => !seen(e));
   return tracks.filter((t) => seen(t.end)).map((track) => ({ track, trunk: cut ? undefined : track.drawn }));
 }
