@@ -21943,6 +21943,12 @@ components:
           additionalProperties: true
           type: object
           title: Data
+        reason_code:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: 'null'
+          title: Reason Code
       additionalProperties: false
       type: object
       required:

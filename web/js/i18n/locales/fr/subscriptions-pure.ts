@@ -387,7 +387,7 @@ export const TEXTS: Record<string, string> = {
   'abonnements.key_found_failed': 'La clé de {machine} n’a pas été gardée. {reason}',
   'abonnements.key_found_fingerprint_mismatch': 'La clé présente sur le poste n’est pas celle déclarée pour cet abonnement.',
   'abonnements.key_found_key_unreadable': 'La clé est illisible sur le poste.',
-  'abonnements.key_found_insecure_address': 'Le poste joint Odea en HTTP simple : passez son adresse en HTTPS.',
+  'abonnements.key_found_insecure_address': 'Le poste joint Odea en HTTP simple par une adresse qui n’est pas la sienne : passez-la en HTTPS.',
   'abonnements.key_found_subscription_changed': 'L’abonnement ou le poste a changé depuis la demande.',
   'abonnements.key_found_connector_failed': 'Le poste n’a pas pu l’envoyer.',
   'abonnements.key_problem_empty': 'Collez d’abord la clé.',
