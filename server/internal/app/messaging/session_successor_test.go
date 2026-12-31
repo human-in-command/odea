@@ -15,6 +15,10 @@ type stubSuccessorRepo struct {
 	successors map[int64]domain.SessionDetail
 }
 
+func (r *stubSuccessorRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
+	return domain.SessionDetail{}, false, false, nil
+}
+
 func (r *stubSuccessorRepo) ResolveHandoffSuccessor(_ context.Context, _ int64, sessionID int64) (domain.SessionDetail, bool, error) {
 	s, ok := r.successors[sessionID]
 	return s, ok, nil
@@ -132,4 +136,41 @@ func TestResolveTargetBySessionCodeFollowsHandoffSuccessors(t *testing.T) {
 			t.Fatalf("err = %v, want session_ended refusal", err)
 		}
 	})
+}
+
+type stubRelayRepo struct {
+	stubSuccessorRepo
+	relay      domain.SessionDetail
+	hadAddress bool
+}
+
+func (r *stubRelayRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
+	return r.relay, true, r.hadAddress, nil
+}
+
+func TestResolveTargetBySessionCodeReachesTheCurrentRelay(t *testing.T) {
+	t.Parallel()
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 10, SessionID: 100}
+	relayAt := func(id int64, agentName, code string) domain.SessionDetail {
+		return domain.SessionDetail{Session: domain.Session{ID: id, AgentID: 20, Code: code}, AgentName: agentName, MachineName: "box-a", OwnerUserID: 1}
+	}
+	repo := &stubRelayRepo{relay: relayAt(202, "worker-gemini", "new2b")}
+	repo.sessions = map[string]domain.SessionDetail{"old1a": relayAt(201, "worker", "old1a")}
+	svc := NewService(nil, Stores{AgentResolution: repo}, nil, nil, nil)
+
+	got, err := svc.resolveTarget(context.Background(), actor, "worker@box-a#old1a")
+	if err != nil || got.sessionID == nil || *got.sessionID != 202 {
+		t.Fatalf("predecessor still open: target %+v, %v, want session 202", got, err)
+	}
+	if got.redirect == nil || got.redirect.FromCode != "old1a" || got.redirect.ToCode != "new2b" {
+		t.Fatalf("redirect = %+v", got.redirect)
+	}
+	var refusal *domain.Refusal
+	if _, err := svc.resolveTarget(context.Background(), actor, "stranger@box-a#old1a"); !errors.As(err, &refusal) || refusal.Code != apiv3.CodeUnknownSession {
+		t.Fatalf("another agent: %v", err)
+	}
+	repo.hadAddress = true
+	if _, err := svc.resolveTarget(context.Background(), actor, "earlier@box-a#old1a"); err != nil {
+		t.Fatalf("an earlier relay of the lineage: %v", err)
+	}
 }

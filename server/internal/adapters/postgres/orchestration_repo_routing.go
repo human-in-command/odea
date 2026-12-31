@@ -18,16 +18,16 @@ var _ launchports.RoutingRepository = (*OrchestrationRepo)(nil)
 func (r *OrchestrationRepo) ListSessionPathCandidates(ctx context.Context, ownerUserID int64, code, handle string) ([]launchports.SessionPathCandidateRow, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 			SELECT s.id, a.name || '@' || m.name, s.code, COALESCE(s.role, ''),
-			       LOWER(s.code) = LOWER($2), s.ended_at IS NULL
+			       `+sessionCodeIsSQL("$2")+`, s.ended_at IS NULL
 			FROM sessions s
 			JOIN agents a ON a.id = s.agent_id
 			JOIN machines m ON m.id = a.machine_id
 			WHERE m.owner_user_id = $1
 			  AND (
-				LOWER(s.code) = LOWER($2)
+				(`+sessionCodeIsSQL("$2")+` AND ($3::text = '' OR `+lineageAddressSQL("$3")+`))
 				OR ($3::text = '' AND s.ended_at IS NULL AND LOWER(COALESCE(s.role, '')) = LOWER($2))
 			  )
-			ORDER BY (s.ended_at IS NULL) DESC, s.started_at DESC, s.id DESC
+			ORDER BY `+sessionIsCurrentRelaySQL+` DESC, (s.ended_at IS NULL) DESC, s.started_at DESC, s.id DESC
 		`, ownerUserID, code, handle)
 	if err != nil {
 		return nil, fmt.Errorf("resolve session %q: %w", code, err)
