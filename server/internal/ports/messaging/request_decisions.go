@@ -16,6 +16,9 @@ type RequestDetailRow struct {
 	OptionsRaw      []byte
 	Recommended     *int
 	AnswerMode      domain.QuestionAnswerMode
+	Urgency         domain.QuestionUrgency
+	ExpiresAt       *time.Time
+	ExpiredAt       *time.Time
 	AnswerOptsRaw   []byte
 	AnswerText      *string
 	AnsweredAt      *time.Time

@@ -316,7 +316,7 @@ func (r *IncidentRepo) FindReportedSession(ctx context.Context, machineID, numbe
 		JOIN agents a ON a.id = s.agent_id
 		WHERE a.machine_id = $1
 		  AND CASE WHEN $2::bigint > 0 THEN s.id = $2
-		           ELSE s.ended_at IS NULL AND (s.session_key = $3 OR s.code = $3) END
+		           ELSE s.ended_at IS NULL AND (s.session_key = $3 OR `+sessionExactCodeIsSQL("$3")+`) END
 		LIMIT 2
 	`, machineID, number, reference)
 	if err != nil {

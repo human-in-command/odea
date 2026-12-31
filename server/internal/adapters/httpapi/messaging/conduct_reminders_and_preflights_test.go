@@ -321,6 +321,30 @@ func TestConductRemindersQuestionPreflightsReactionAndRecipientsStatus(t *testin
 		}, http.StatusCreated)
 	})
 
+	t.Run("blocking and timed question limits", func(t *testing.T) {
+		path := fmt.Sprintf("/api/v3/threads/%d/messages", threadID)
+		ask := func(timing map[string]any) (int, map[string]any) {
+			timing["question"], timing["confirm"], timing["additional"] = true, true, true
+			timing["options"] = []string{"Yes", "No"}
+			return client.DoJSON(http.MethodPost, path, s1Headers, map[string]any{
+				"content": "Should the rollout of the database upgrade go ahead with five minutes of downtime?",
+				"request": timing,
+			})
+		}
+		if st, body := ask(map[string]any{"urgency": "blocking"}); st != http.StatusCreated {
+			t.Fatalf("blocking question: status=%d body=%v", st, body)
+		}
+		if st, body := ask(map[string]any{"expires_in": "5m"}); st != http.StatusCreated {
+			t.Fatalf("timed question: status=%d body=%v", st, body)
+		}
+		if st, body := ask(map[string]any{"expires_in": "5m"}); st != http.StatusConflict || body["error"] != "timed_question_already_open" {
+			t.Fatalf("second timed question: status=%d body=%v", st, body)
+		}
+		if st, body := ask(map[string]any{"urgency": "blocking"}); st != http.StatusConflict || body["error"] != "blocking_question_already_open" {
+			t.Fatalf("second blocking question: status=%d body=%v", st, body)
+		}
+	})
+
 	t.Run("reaction breadcrumb includes no-reply footer and excerpt", func(t *testing.T) {
 		msgResp := client.MustJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), s1Headers, map[string]any{
 			"content": "**Deployment** completed cleanly on staging.",

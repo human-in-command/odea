@@ -4,7 +4,7 @@ import { h } from '../core/core.ts';
 import { openDialog } from '../core/dialog.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { openFloatingMenu, positionFloatingMenu } from '../core/menu.ts';
-import { sessionItems as pureSessionItems } from './session-actions-pure.ts';
+import { sessionItems as pureSessionItems, menuReadable } from './session-actions-pure.ts';
 import { forgetSessions } from './session-actions-core.ts';
 import { effortStrip } from './session-actions-strips.ts';
 
@@ -100,5 +100,5 @@ function setEffort(s: ActionSession) {
 
 export function sessionItems(s: ActionSession | null | undefined, ctx: SessionActionContext): ReturnType<typeof pureSessionItems> {
   const c = 'effort' in ctx ? ctx : { ...ctx, effort: s ? () => setEffort(s) : null };
-  return pureSessionItems(s, c);
+  return menuReadable(pureSessionItems(s, c));
 }

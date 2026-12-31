@@ -192,6 +192,10 @@ func (r *stubEntryReceiptRepo) ResolveAgentByHandle(_ context.Context, _ int64, 
 func (r *stubEntryReceiptRepo) ListLiveSessionsByAgent(_ context.Context, _, agentID int64) ([]domain.SessionDetail, error) {
 	return r.liveSessions[agentID], nil
 }
+func (r *stubEntryReceiptRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
+	return domain.SessionDetail{}, false, false, nil
+}
+
 func (r *stubEntryReceiptRepo) ResolveHandoffSuccessor(context.Context, int64, int64) (domain.SessionDetail, bool, error) {
 	return domain.SessionDetail{}, false, nil
 }

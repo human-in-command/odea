@@ -170,6 +170,9 @@ const (
 	CodeMandateWithoutParticip   RefusalCode = "mandate_without_participation"
 	CodeFixedMandateNoHolder     RefusalCode = "fixed_mandate_without_holder"
 	CodeQuestionAlreadyOpen      RefusalCode = "question_already_open"
+	CodeTimedQuestionOpen        RefusalCode = "timed_question_already_open"
+	CodeBlockingQuestionOpen     RefusalCode = "blocking_question_already_open"
+	CodeTimedBudgetExceeded      RefusalCode = "timed_budget_exceeded"
 	CodeGoalReviewRequired       RefusalCode = "goal_review_required"
 	CodeEmptyAnswer              RefusalCode = "empty_answer"
 	CodeAlreadyDecided           RefusalCode = "already_decided"
@@ -200,6 +203,7 @@ const (
 	// CodeSessionWaking answers a gesture aimed at a sleeping session that a
 	// wake-up has already claimed: it is not "already ended", it is coming back.
 	CodeSessionWaking           RefusalCode = "session_waking"
+	CodeSessionNotHibernated    RefusalCode = "session_not_hibernated"
 	CodeForeignSession          RefusalCode = "foreign_session"
 	CodeTerminationAllowed      RefusalCode = "termination_allowed"
 	CodeOtherSession            RefusalCode = "other_session"

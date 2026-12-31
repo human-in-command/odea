@@ -187,9 +187,10 @@ type uiHandoffBatchBody struct {
 }
 
 type uiTerminateBatchBody struct {
-	_        struct{} `api:"name=UiTerminateBatchBody"`
-	Sessions []int64  `json:"sessions" api:"required,max=50,min=1"`
-	Comment  string   `json:"comment" api:"null"`
+	_                struct{} `api:"name=UiTerminateBatchBody"`
+	Sessions         []int64  `json:"sessions" api:"required,max=50,min=1"`
+	Comment          string   `json:"comment" api:"null"`
+	ExpectHibernated []int64  `json:"expect_hibernated"`
 }
 
 type requestCompactBody struct {

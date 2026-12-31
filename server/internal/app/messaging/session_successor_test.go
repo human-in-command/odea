@@ -3,6 +3,7 @@ package messaging
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +14,10 @@ import (
 type stubSuccessorRepo struct {
 	stubSelfRequestRepo
 	successors map[int64]domain.SessionDetail
+}
+
+func (r *stubSuccessorRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
+	return domain.SessionDetail{}, false, false, nil
 }
 
 func (r *stubSuccessorRepo) ResolveHandoffSuccessor(_ context.Context, _ int64, sessionID int64) (domain.SessionDetail, bool, error) {
@@ -132,4 +137,57 @@ func TestResolveTargetBySessionCodeFollowsHandoffSuccessors(t *testing.T) {
 			t.Fatalf("err = %v, want session_ended refusal", err)
 		}
 	})
+}
+
+type stubRelayRepo struct {
+	stubSuccessorRepo
+	relay      domain.SessionDetail
+	hadAddress bool
+	live       []domain.SessionDetail
+}
+
+func (r *stubRelayRepo) ListLiveSessionsByAgent(context.Context, int64, int64) ([]domain.SessionDetail, error) {
+	return r.live, nil
+}
+
+func (r *stubRelayRepo) ResolveRelayToWrite(_ context.Context, _, sessionID int64, _ string) (domain.SessionDetail, bool, bool, error) {
+	return r.relay, sessionID != r.relay.ID, r.hadAddress, nil
+}
+
+func TestResolveTargetBySessionCodeReachesTheCurrentRelay(t *testing.T) {
+	t.Parallel()
+	actor := domain.Actor{Kind: domain.ActorSession, UserID: 1, AgentID: 10, SessionID: 100}
+	relayAt := func(id int64, agentName, code string) domain.SessionDetail {
+		return domain.SessionDetail{Session: domain.Session{ID: id, AgentID: 20, Code: code}, AgentName: agentName, MachineName: "box-a", OwnerUserID: 1}
+	}
+	repo := &stubRelayRepo{relay: relayAt(202, "worker-gemini", "new2b")}
+	repo.sessions = map[string]domain.SessionDetail{"old1a": relayAt(201, "worker", "old1a")}
+	svc := NewService(nil, Stores{AgentResolution: repo}, nil, nil, nil)
+
+	got, err := svc.resolveTarget(context.Background(), actor, "worker@box-a#old1a")
+	if err != nil || got.sessionID == nil || *got.sessionID != 202 {
+		t.Fatalf("predecessor still open: target %+v, %v, want session 202", got, err)
+	}
+	if got.redirect == nil || got.redirect.FromCode != "old1a" || got.redirect.ToCode != "new2b" {
+		t.Fatalf("redirect = %+v", got.redirect)
+	}
+	var refusal *domain.Refusal
+	if _, err := svc.resolveTarget(context.Background(), actor, "stranger@box-a#old1a"); !errors.As(err, &refusal) || refusal.Code != apiv3.CodeUnknownSession {
+		t.Fatalf("another agent: %v", err)
+	}
+	repo.hadAddress = true
+	if _, err := svc.resolveTarget(context.Background(), actor, "earlier@box-a#old1a"); err != nil {
+		t.Fatalf("an earlier relay of the lineage: %v", err)
+	}
+	endedAt := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	repo.relay.EndedAt = &endedAt
+	repo.live = []domain.SessionDetail{repo.sessions["old1a"], relayAt(200, "worker", "older")}
+	_, err = svc.resolveTarget(context.Background(), actor, "#old1a")
+	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeSessionEnded ||
+		!strings.Contains(refusal.Error(), "worker-gemini@box-a#new2b has ended: worker@box-a#old1a handed over to it") {
+		t.Fatalf("open named session, ended current relay: %v", err)
+	}
+	if strings.Contains(refusal.WhatToDo, "#old") || strings.Contains(refusal.WhatToDo, "pulse") {
+		t.Fatalf("the hint sends back to a session that handed over: %q", refusal.WhatToDo)
+	}
 }

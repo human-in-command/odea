@@ -17,8 +17,16 @@ func (s *Service) TerminateSession(ctx context.Context, actor domain.Actor, sess
 	return s.TerminateSessionWithReason(ctx, actor, sessionID, reason, apiv3.SessionEndStopRequested)
 }
 
+func (s *Service) TerminateHibernatedSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.Action, error) {
+	return s.terminate(ctx, actor, sessionID, reason, apiv3.SessionEndStopRequested, true)
+}
+
 func (s *Service) TerminateSessionWithReason(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, error) {
-	created, wake, err := s.recordTermination(ctx, actor, sessionID, reason, endReason)
+	return s.terminate(ctx, actor, sessionID, reason, endReason, false)
+}
+
+func (s *Service) terminate(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason, onlyAsleep bool) (domain.Action, error) {
+	created, wake, err := s.recordTermination(ctx, actor, sessionID, reason, endReason, onlyAsleep)
 	if err != nil {
 		return domain.Action{}, err
 	}
@@ -26,12 +34,19 @@ func (s *Service) TerminateSessionWithReason(ctx context.Context, actor domain.A
 	return created, nil
 }
 
-func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, terminationWake, error) {
+func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason, onlyAsleep bool) (domain.Action, terminationWake, error) {
 	var none terminationWake
 	if !endReason.IsWritten() {
 		return domain.Action{}, none, fmt.Errorf("terminate session %d: invalid end_reason %q", sessionID, endReason)
 	}
 	sess, sleeping, err := s.loadTerminableSession(ctx, actor, sessionID)
+	if onlyAsleep && !sleeping && (err == nil || endedRefusal(err)) {
+		return domain.Action{}, none, domain.Conflict(
+			apiv3.CodeSessionNotHibernated,
+			fmt.Sprintf("Session %d is no longer hibernated.", sessionID),
+			"It woke up or ended since you selected it, so nothing was ended. Check its state before ending it.",
+		)
+	}
 	if err != nil {
 		return domain.Action{}, none, err
 	}
@@ -141,6 +156,11 @@ func (s *Service) loadTerminableSession(ctx context.Context, actor domain.Actor,
 		return sess, true, nil
 	}
 	return sess, false, nil
+}
+
+func endedRefusal(err error) bool {
+	var refusal *domain.Refusal
+	return errors.As(err, &refusal) && refusal.Code == apiv3.CodeSessionEnded
 }
 
 type terminationContext struct {

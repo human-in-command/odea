@@ -505,7 +505,7 @@ const messageSelect = `
 	       msg.options, msg.recommended, msg.answer_mode, msg.carrier,
 	       msg.created_at, msg.deleted_at, COALESCE(msg.deleted_by, ''), msg.deleted_reason,
 	       msg.archived_at, COALESCE(msg.archived_by, ''), msg.withdrawn_at, msg.withdrawn_reason, msg.answered_at,
-	       msg.content_key_id
+	       msg.content_key_id, msg.urgency, msg.expires_at, msg.expired_at
 	FROM messages msg
 	LEFT JOIN agents a ON a.id = msg.author_agent
 	LEFT JOIN machines m ON m.id = a.machine_id
@@ -517,6 +517,7 @@ func scanMessage(row rowScanner, enc contentCrypto) (domain.Message, error) {
 	var (
 		msg             domain.Message
 		answerMode      string
+		urgency         string
 		summary         *string
 		deletedReason   *string
 		withdrawnReason *string
@@ -533,7 +534,7 @@ func scanMessage(row rowScanner, enc contentCrypto) (domain.Message, error) {
 		&msg.Options, &msg.Recommended, &answerMode, &msg.Carrier,
 		&msg.CreatedAt, &msg.DeletedAt, &msg.DeletedBy, &deletedReason,
 		&msg.ArchivedAt, &msg.ArchivedBy, &msg.WithdrawnAt, &withdrawnReason, &msg.AnsweredAt,
-		&contentKeyID,
+		&contentKeyID, &urgency, &msg.ExpiresAt, &msg.ExpiredAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -542,6 +543,7 @@ func scanMessage(row rowScanner, enc contentCrypto) (domain.Message, error) {
 		return domain.Message{}, fmt.Errorf("scan message: %w", err)
 	}
 	msg.AnswerMode = apiv3.QuestionAnswerMode(answerMode).Effective()
+	msg.Urgency = apiv3.QuestionUrgency(urgency)
 	if msg.Content, err = enc.openMessageText(msg.ThreadID, "content", contentKeyID, msg.Content); err != nil {
 		return domain.Message{}, err
 	}

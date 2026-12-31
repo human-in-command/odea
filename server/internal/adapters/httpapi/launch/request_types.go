@@ -188,8 +188,9 @@ type terminateBody struct {
 }
 
 type uiTerminateBody struct {
-	_       struct{} `api:"name=UiTerminateBody"`
-	Comment string   `json:"comment" api:"null"`
+	_                struct{} `api:"name=UiTerminateBody"`
+	Comment          string   `json:"comment" api:"null"`
+	ExpectHibernated bool     `json:"expect_hibernated"`
 }
 
 type actionResultBody struct {

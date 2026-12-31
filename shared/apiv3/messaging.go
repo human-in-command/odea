@@ -187,6 +187,9 @@ type MessagePageRequest struct {
 	Announcement *Announcement        `json:"announcement,omitempty"`
 	AnswerMode   QuestionAnswerMode   `json:"answer_mode,omitempty"`
 	AnswerState  *QuestionAnswerState `json:"answer_state,omitempty"`
+	Urgency      QuestionUrgency      `json:"urgency,omitempty"`
+	ExpiresAt    *string              `json:"expires_at,omitempty"`
+	ExpiredAt    *string              `json:"expired_at,omitempty"`
 	Options      json.RawMessage      `json:"options,omitempty"`
 	Recipients   []RequestStatus      `json:"recipients"`
 	Recommended  *int                 `json:"recommended,omitempty"`

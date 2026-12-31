@@ -125,6 +125,8 @@ func (h *Handler) handlePostMessage(w http.ResponseWriter, r *http.Request) {
 			in.Question = body.Request.Question
 			in.Announcement = body.Request.Announcement
 			in.AnswerMode = body.Request.AnswerMode
+			in.Urgency = body.Request.Urgency
+			in.ExpiresIn = body.Request.ExpiresIn
 			in.Options = domain.ParseRequestOptionItems(body.Request.Options)
 			in.Recommended = body.Request.Recommended
 			in.Confidence = body.Request.Confidence

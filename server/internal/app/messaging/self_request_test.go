@@ -36,6 +36,10 @@ func (r *stubSelfRequestRepo) ResolveSessionByCode(_ context.Context, _ int64, c
 	return domain.SessionDetail{}, domain.ErrNotFound
 }
 
+func (r *stubSelfRequestRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
+	return domain.SessionDetail{}, false, false, nil
+}
+
 func (r *stubSelfRequestRepo) ResolveHandoffSuccessor(_ context.Context, _, _ int64) (domain.SessionDetail, bool, error) {
 	return domain.SessionDetail{}, false, nil
 }

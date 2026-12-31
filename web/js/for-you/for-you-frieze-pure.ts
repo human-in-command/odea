@@ -59,7 +59,7 @@ export function mergePage(history: History, page: HistoryPage, side: 'first' | '
 }
 
 export function recordSettledQuestion(history: History, q: Question | null | undefined, settlement: { request_id?: number, answer_options?: number[], answer_text?: string, answered_at?: string,
-  answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader',
+  answered_by_name?: string, withdrawn_at?: string, withdrawn_by?: 'author' | 'reader' | 'expired',
   answer_mode?: import('../../../tests/front/types/api.generated.js').Apiv3QuestionAnswerMode,
   answer_state?: import('../../../tests/front/types/api.generated.js').Apiv3QuestionAnswerState } | null | undefined): History {
   const rid = q?.request_id ?? settlement?.request_id;

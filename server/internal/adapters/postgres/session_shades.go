@@ -50,7 +50,7 @@ func (r *SessionRepo) ListSessionShadesByCode(ctx context.Context, userID int64,
 		return nil, nil
 	}
 	return listShades(ctx, QuerierFromContext(ctx, r.pool), userID,
-		`SELECT id FROM sessions WHERE code = ANY($2::text[])`, codes)
+		sessionIDsByCodesSQL("$2"), codes)
 }
 
 func (r *SessionRepo) AssignSessionShade(ctx context.Context, sessionID int64) error {

@@ -256,7 +256,7 @@ test('all ⋯ menus pass { title, items } so .gs-menu-title renders', async () =
     globalThis.fetch = async (url) => {
       const u = String(url);
       const payload = u.includes('/ui/sessions')
-        ? { sessions: [{ id: 301, code: 'qrst', handle: 'runner@host-a', role: 'Runner', machine: 'host-a', agent_type: 'claude', state: 'idle', threads: { open: [], closed: [] } }] }
+        ? { sessions: [{ id: 301, code: 'qrst', handle: 'runner@host-a', role: 'Runner', machine: 'host-a', agent_type: 'claude', state: 'ended', ended_at: '2026-12-25T10:00:00Z', threads: { open: [], closed: [] } }] }
         : (u.includes('/ui/overview') ? { window: { sessions: [] } } : {});
       return {
         ok: true,
@@ -266,6 +266,7 @@ test('all ⋯ menus pass { title, items } so .gs-menu-title renders', async () =
       };
     };
     await loadSessions(true);
+    sessView.querySelector('.sb-ended').click();
     sessView.querySelector('.gs-more').click();
     await new Promise((r) => setTimeout(r, 0));
     assert.ok(body.querySelectorAll('.gs-menu-title').map((el) => el.textContent).some((t) => t.includes('Runner')));

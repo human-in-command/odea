@@ -309,35 +309,18 @@ test('the new scroll and arbitration keys exist in both catalogs', () => {
   assert.match(DICT.fr['abonnements.arb_aria'], /\{account\}/);
 });
 
-test('sessions renders Work, Idle, To end columns, top-bar Sort/View toggles, and list-only state chips', async () => {
+test('sessions renders one board with state columns and the view and sort toggles', async () => {
   const nowIso = new Date().toISOString();
   const sessionsPayload = {
     sessions: [
-      { id: 1, code: 'aaaaa', name: 'Worker', tool: 'claude-code', machine: 'desk', state: 'working', last_seen_at: nowIso, context_pct: 20 },
-      { id: 2, code: 'bbbbb', name: 'Sleeper', tool: 'codex', machine: 'desk', state: 'idle', last_seen_at: nowIso, context_pct: 10 },
-      { id: 3, code: 'ccccc', name: 'Orphan', tool: 'gemini', machine: 'desk', no_open_thread: true, last_seen_at: nowIso, context_pct: 5 },
+      { id: 1, code: 'aaaaa', role: 'Worker', tool: 'claude-code', machine: 'desk', repo: 'forge', state: 'busy', last_seen_at: nowIso },
+      { id: 2, code: 'bbbbb', role: 'Sleeper', tool: 'codex', machine: 'desk', repo: 'forge', state: 'listening', last_seen_at: nowIso },
+      { id: 3, code: 'ccccc', role: 'Dormant', tool: 'gemini', machine: 'lap', state: 'hibernated', ended_at: nowIso, hibernated: true },
     ],
     active: true,
   };
-  const dom = installFakeDom(async (url) => {
-    if (url.startsWith('/api/v3/ui/sessions')) {
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => sessionsPayload };
-    }
-    if (url.startsWith('/api/v3/ui/overview')) {
-      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ threads: [], sessions: [] }) };
-    }
-    if (url.startsWith('/api/v3/ui/activity') || url.startsWith('/api/v3/activity')) {
-      return {
-        ok: true,
-        status: 200,
-        headers: { get: () => null },
-        json: async () => ({
-          machines: [{ machine: 'desk', sessions: [{ id: 1, work_state: 'working' }] }],
-        }),
-      };
-    }
-    return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}) };
-  });
+  const dom = installFakeDom(async (url) => ({ ok: true, status: 200, headers: { get: () => null },
+    json: async () => (url.startsWith('/api/v3/ui/sessions') ? sessionsPayload : { threads: [], sessions: [] }) }));
 
   try {
     const viewEl = new dom.FakeNode('div');
@@ -348,30 +331,17 @@ test('sessions renders Work, Idle, To end columns, top-bar Sort/View toggles, an
     setAppLanguage('en');
     await loadSessions();
 
-    const cols = viewEl.querySelectorAll('.ss-col');
-    assert.equal(cols.length, 3, 'three open-session columns rendered');
-    assert.deepEqual(
-      cols.map((c) => c.querySelector('h2').textContent),
-      ['Working', 'Available', 'To end'],
-      'Work first, then Idle, then To end',
-    );
-    assert.ok(viewEl.querySelector('.ss-controls .ss-layout'), 'Sort/View toggles live inside .ss-controls');
-    assert.equal(viewEl.querySelector('.fb-rest .fb-seg'), null, 'state chips do not show in columns view');
+    const heads = () => viewEl.querySelectorAll('.sb-col-h b').map((n) => n.textContent);
+    assert.deepEqual(heads(), ['Mid-turn', 'Listening', 'Hibernated']);
+    const rows = () => viewEl.querySelectorAll('.sb-row-h b').map((n) => n.textContent);
+    assert.equal(rows()[0], 'forge', 'fullest project first');
+    assert.equal(viewEl.querySelectorAll('.sb-chip').length, 3, 'hibernated sits with the others');
 
-    const viewBtns = viewEl.querySelectorAll('.ss-layout button');
-    const listBtn = viewBtns.find((b) => b.textContent === 'List');
-    const colsBtn = viewBtns.find((b) => b.textContent === 'Columns');
-    assert.ok(listBtn && colsBtn, 'View toggle buttons rendered');
-    listBtn.click();
-    const stateLabels = viewEl.querySelectorAll('.fb-rest .fb-seg button').map((b) => b.textContent);
-    assert.equal(stateLabels.length, 4);
-    assert.ok(stateLabels[1].startsWith('Working') && stateLabels[2].startsWith('Available') && stateLabels[3].startsWith('To end'));
-
-    viewEl.querySelectorAll('.fb-rest .fb-seg button')[1].click();
-    const listRows = viewEl.querySelectorAll('.ss-list .ss-l').filter((n) => !n.classList.contains('ss-head'));
-    assert.equal(listRows.length, 1, 'list view filtered to Working');
-    colsBtn.click();
-    assert.equal(viewEl.querySelectorAll('.ss-col').length, 3, 'returning to columns releases the list state filter');
+    const button = (label) => viewEl.querySelectorAll('.sb-tools button').find((b) => b.textContent === label);
+    assert.ok(button('Activity') && button('Context') && button('Estimated cost'), 'one sort with three keys');
+    button('By machine').click();
+    assert.deepEqual(rows(), ['desk', 'lap']);
+    assert.deepEqual(heads(), ['Mid-turn', 'Listening', 'Hibernated'], 'the board keeps its shape');
   } finally {
     setAppLanguage('fr');
     dom.restore();

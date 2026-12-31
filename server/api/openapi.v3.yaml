@@ -19,7 +19,9 @@ info:
 
     - An administration account only opens the administration, its own account and the organizations: any other route that requires authentication answers `403` with `administration_account`.
 
-    - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.'
+    - `unread`, when it lists parts of an answer, names those that could not be read. This list of codes is open to additions: ignore a code you do not know.
+
+    - `closed_cause` of a request status and the event names of system messages are open lists: ignore a value you do not know.'
   x-odea-schema-version: 116
 x-odea-audit-summary:
   canonical_operations: 349
@@ -8211,6 +8213,10 @@ paths:
                       type: boolean
                     confirm:
                       type: boolean
+                    urgency:
+                      type: string
+                    expires_in:
+                      type: string
                   type: object
                   nullable: true
       responses:
@@ -17144,6 +17150,10 @@ paths:
                       type: boolean
                     confirm:
                       type: boolean
+                    urgency:
+                      type: string
+                    expires_in:
+                      type: string
                   type: object
                   nullable: true
               type: object
@@ -23027,6 +23037,11 @@ components:
             - type: string
             - type: 'null'
           title: Comment
+        expect_hibernated:
+          items:
+            type: integer
+          type: array
+          title: Expect Hibernated
       additionalProperties: false
       type: object
       required:
@@ -23039,6 +23054,9 @@ components:
             - type: string
             - type: 'null'
           title: Comment
+        expect_hibernated:
+          type: boolean
+          title: Expect Hibernated
       additionalProperties: false
       type: object
       title: UiTerminateBody
@@ -31604,6 +31622,10 @@ components:
             - each
         answer_state:
           $ref: '#/components/schemas/Apiv3QuestionAnswerState'
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         options: {}
         recipients:
           type:
@@ -31619,6 +31641,12 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/Apiv3RequestStatus'
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3MessageRequest:
       type: object
       required:
@@ -31634,6 +31662,10 @@ components:
           enum:
             - any
             - each
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         open:
           type: integer
         options: {}
@@ -31653,6 +31685,12 @@ components:
             $ref: '#/components/schemas/Apiv3RequestStatus'
         text:
           type: string
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3ModelCatalogResponse:
       type: object
       required:
@@ -34200,6 +34238,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         id:
           type: integer
         options:
@@ -34238,6 +34280,12 @@ components:
           $ref: '#/components/schemas/Apiv3RequestThread'
         thread_id:
           type: integer
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     Apiv3RequestDetailStatus:
       type: object
       required:
@@ -34263,6 +34311,7 @@ components:
         closed_cause:
           type: string
           enum:
+            - expired
             - left_thread
             - session_ended
         done_at:
@@ -34362,6 +34411,7 @@ components:
         closed_cause:
           type: string
           enum:
+            - expired
             - left_thread
             - session_ended
         done_at:
@@ -43698,6 +43748,11 @@ components:
           type: array
           items:
             type: integer
+    DomainQuestionExpiredEvent:
+      type: object
+      properties:
+        request_id:
+          type: integer
     DomainQuestionReminderEvent:
       type: object
       properties:
@@ -44379,6 +44434,7 @@ components:
         - $ref: '#/components/schemas/DomainMandateEvent'
         - $ref: '#/components/schemas/DomainOpenedEvent'
         - $ref: '#/components/schemas/DomainQuestionClosedEvent'
+        - $ref: '#/components/schemas/DomainQuestionExpiredEvent'
         - $ref: '#/components/schemas/DomainQuestionReminderEvent'
         - $ref: '#/components/schemas/DomainRemovedEvent'
         - $ref: '#/components/schemas/DomainRenamedEvent'
@@ -45083,6 +45139,7 @@ components:
             - mandate
             - opened
             - question_closed
+            - question_expired
             - question_reminder
             - removed
             - renamed
@@ -45297,6 +45354,7 @@ components:
             - mandate
             - opened
             - question_closed
+            - question_expired
             - question_reminder
             - removed
             - renamed
@@ -51973,6 +52031,7 @@ components:
           type: string
           enum:
             - author
+            - expired
             - reader
     UiForYouHistoryPayloadJSON:
       description: ForYouHistoryPayloadJSON is the response of GET /api/v3/ui/for-you/history. Items are newest first. next_cursor is the after of the older page and previous_cursor the before of the newer one, each null only when nothing is left on that side; a page may hold fewer items than asked, even none, and still carry a cursor. Entries holds settled non-question decisions on the initial page, newest first by decision timestamp.

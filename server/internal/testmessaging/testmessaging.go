@@ -63,5 +63,6 @@ func New(tx ports.TxManager, repo *postgres.MessagingRepo, auth messagingports.U
 		UIPostContext:         repo,
 		PublicAgentNames:      repo,
 		ThreadZDR:             repo,
+		QuestionTiming:        repo,
 	}, auth, bus, clk)
 }

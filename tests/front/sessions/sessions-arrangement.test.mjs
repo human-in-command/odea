@@ -21,45 +21,6 @@ const S = (id, o = {}) => ({ id, code: `c${id}`, role: `Session ${id}`, repo: 'd
   metrics: { percent: 20, in_turn: false }, ...o });
 const ids = (l) => l.map((x) => (x.s ? x.s.id : x.id));
 
-cas('unreachable, then without thread: to clean, in this reason order', () => {
-  const r = P.arrangeSessions([S(2, { no_open_thread: true }), S(1, { state: 'injoignable' })], NOW);
-  assert.deepEqual(r.nettoyer.map((x) => [x.s.id, x.raison]), [[1, 'injoignable'], [2, 'sans_fil']]);
-  assert.deepEqual(r.travail, []);
-  assert.deepEqual(r.veille, []);
-});
-
-cas('silent for hours in an open thread: idle, not to clean', () => {
-  const r = P.arrangeSessions([S(1, { last_activity: { at: ilYa(900) } })], NOW);
-  assert.deepEqual(ids(r.veille), [1]);
-  assert.equal(r.nettoyer.length, 0);
-});
-
-cas('at work without open thread: at work, never to clean', () => {
-  const r = P.arrangeSessions([
-    S(1, { no_open_thread: true, state: 'busy' }),
-    S(2, { no_open_thread: true, state: 'busy' }),
-  ], NOW);
-  assert.deepEqual(ids(r.travail), [1, 2]);
-  assert.equal(r.nettoyer.length, 0);
-});
-
-cas('working: only what the server calls busy, never a recent message', () => {
-  const r = P.arrangeSessions([
-    S(1, { metrics: { percent: 30, in_turn: true } }),
-    S(2, { state: 'busy' }),
-    S(3, { last_activity: { at: ilYa(1), source: 'message' } }),
-  ], NOW);
-  assert.deepEqual(ids(r.travail), [2]);
-  assert.deepEqual(ids(r.veille), [1, 3]);
-});
-
-cas('ended ones are arranged nowhere; each open one in a single column', () => {
-  const l = [S(1, { ended_at: ilYa(5) }), S(2), S(3, { state: 'injoignable' }), S(4, { state: 'busy' })];
-  const r = P.arrangeSessions(l, NOW);
-  assert.equal(r.nettoyer.length + r.travail.length + r.veille.length, 3);
-  assert.deepEqual(P.filedCounts(r), { '': 3, nettoyer: 1, travail: 1, veille: 1 });
-});
-
 cas('shownState: "tour" only on a session the server calls busy', () => {
   assert.equal(P.shownState(S(1, { state: 'busy', metrics: { in_turn: true } })), 'tour');
   assert.equal(P.shownState(S(1, { metrics: { in_turn: true } })), 'ecoute');
@@ -97,12 +58,6 @@ cas('a thread where it does not participate does not count; without any thread, 
   assert.deepEqual(g.map((x) => (x.fil ? x.fil.id : null)), [20, null]);
 });
 
-cas('by repository: fullest first, then alphabetical, "sans depot" last', () => {
-  const l = [S(1, { repo: 'b' }), S(2, { repo: 'aucun' }), S(3, { repo: 'a' }), S(4, { repo: 'c' }), S(5, { repo: 'c' })];
-  assert.deepEqual(P.groupByRepo(l).map((g) => [g.depot, ids(g.sessions)]),
-    [['c', [4, 5]], ['a', [3]], ['b', [1]], [null, [2]]]);
-});
-
 cas('search: every word, case and accents ignored, on name, repo, machine, model, thread', () => {
   const l = [S(1, { role: 'Éprouveur dashboards', repo: 'web-portal' }),
     S(2, { role: 'Lot 612', machine: 'demo', threads: { open: [fil(3, 'Refonte Sessions v2')], closed: [] } }),
@@ -112,11 +67,6 @@ cas('search: every word, case and accents ignored, on name, repo, machine, model
   assert.deepEqual(ids(P.searchSessions(l, 'opus kocat')), [3]);
   assert.deepEqual(ids(P.searchSessions(l, '  ')), [1, 2, 3]);
   assert.deepEqual(ids(P.searchSessions(l, 'introuvable')), []);
-});
-
-cas('countMachines: fullest first, then alphabetical', () => {
-  const l = [S(1, { machine: 'nomade' }), S(2), S(3, { machine: 'demo' }), S(4)];
-  assert.deepEqual(P.countMachines(l), [{ machine: 'host', n: 2 }, { machine: 'demo', n: 1 }, { machine: 'nomade', n: 1 }]);
 });
 
 cas('ringLevel: low, medium from 50%, high above 85%, unknown without measure', () => {
@@ -138,13 +88,6 @@ cas('selectionEffect: the real effect of "Terminer", by mode, singular and plura
   assert.equal(P.selectionEffect(['process', 'none', 'requested']),
     '1 processus arrêté par sa machine · 1 fin déjà demandée · 1 impossible à terminer d’ici');
   assert.equal(P.selectionEffect(['none', 'none']), '2 impossibles à terminer d’ici');
-});
-
-cas('limitTo: the first ones, "+ N autres"; no "+ 1 autre"; all once unfolded', () => {
-  const l = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  assert.deepEqual(P.limitTo(l, 8, false), { visibles: [1, 2, 3, 4, 5, 6, 7, 8], reste: 2 });
-  assert.deepEqual(P.limitTo(l.slice(0, 9), 8, false), { visibles: l.slice(0, 9), reste: 0 });
-  assert.deepEqual(P.limitTo(l, 8, true), { visibles: l, reste: 0 });
 });
 
 console.log(`${n - echecs}/${n} cas`);

@@ -45,6 +45,7 @@ const (
 	EventKindRequestWithdrawn       EventKind = "request_withdrawn"
 	EventKindQuestionClosed         EventKind = "question_closed"
 	EventKindQuestionReminder       EventKind = "question_reminder"
+	EventKindQuestionExpired        EventKind = "question_expired"
 	EventKindAnswerAutomatic        EventKind = "answer_automatic"
 	EventKindAnswerCorrected        EventKind = "answer_corrected"
 	EventKindWake                   EventKind = "wake"
@@ -88,6 +89,7 @@ var allEventKinds = []EventKind{
 	EventKindRequestWithdrawn,
 	EventKindQuestionClosed,
 	EventKindQuestionReminder,
+	EventKindQuestionExpired,
 	EventKindAnswerAutomatic,
 	EventKindAnswerCorrected,
 	EventKindWake,

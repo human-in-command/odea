@@ -76,7 +76,7 @@ func (r *MessagingRepo) ListThreadSessionNames(ctx context.Context, threadID int
 			FROM sessions s
 			JOIN agents a ON a.id = s.agent_id
 			JOIN machines m ON m.id = a.machine_id
-			WHERE s.code = ANY($2::text[])
+			WHERE `+sessionExactCodeInSQL("$2")+`
 			  AND m.owner_user_id IN (SELECT user_id FROM owners)
 			UNION ALL
 			SELECT c.ref, c.owner_id, h.successor_session_id, c.depth + 1
