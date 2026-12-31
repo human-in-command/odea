@@ -78,6 +78,10 @@ export function newPill(tid: number, threadOrId: object | number | null | undefi
 
 function prefsSections(screen: string): Record<string, boolean> { return readJson('odea.sections.' + screen, {}); }
 
+export function saveFold(screen: string, key: string, folded: boolean): void {
+  writeJson('odea.sections.' + screen, { ...prefsSections(screen), [key]: folded });
+}
+
 export function foldedSection(s: { key: string, foldedByDefault?: boolean }, screen: string): boolean { return isFolded(s, prefsSections(screen)); }
 
 const TRACES: Record<string, string[]> = {
@@ -112,8 +116,8 @@ function icMarkSection(key: string): SVGSVGElement | null {
   return m ? icMark(m.kind, true) : null;
 }
 
-export function sectionHeader(s: { key: string, title?: string, foldedByDefault?: boolean, unread?: number, items?: unknown[] }, screen: string, after: () => void): HTMLElement {
-  const folded = foldedSection(s, screen);
+export function sectionHeader(s: { key: string, title?: string, foldedByDefault?: boolean, unread?: number, items?: unknown[] }, screen: string, after: () => void, shown?: { folded: boolean, press: () => void }): HTMLElement {
+  const folded = shown ? shown.folded : foldedSection(s, screen);
   const unreadCount = s.unread || 0;
   const point = folded && unreadCount > 0;
   const b = h('button', {
@@ -130,6 +134,7 @@ export function sectionHeader(s: { key: string, title?: string, foldedByDefault?
   point ? h('span', { class: 'nouveau', 'aria-label': tp('fil.unread') }) : null,
   s.key === 'calmes' ? h('span', { class: 'fsec-hint', text: '> 24 h' }) : null);
   b.addEventListener('click', () => {
+    if (shown) { shown.press(); return; }
     const p = prefsSections(screen);
     p[s.key] = !folded;
     writeJson('odea.sections.' + screen, p);

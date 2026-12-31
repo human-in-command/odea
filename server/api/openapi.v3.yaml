@@ -337,6 +337,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/administration-accounts:
+    post:
+      operationId: post_admin_administration_accounts
+      summary: Create an administration account and its access link (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdministrationAccountBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthCreatedAccessLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/feedback:
     get:
       operationId: get_admin_feedback
@@ -1022,6 +1049,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/users/{user_id}/administrator/withdraw:
+    post:
+      operationId: post_admin_users_user_id_administrator_withdraw
+      summary: Withdraw the administration right from a personal account (administration account)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: User Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdministratorWithdrawalBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthAdminAdministratorJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/users/{user_id}/state:
     put:
       operationId: put_admin_users_user_id_state
@@ -1492,6 +1553,12 @@ paths:
         - clients
       security:
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentPayload'
       responses:
         '201':
           description: Successful response
@@ -1716,6 +1783,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Apiv3PermissionAnswerResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/connector/project-commands:
+    post:
+      operationId: post_connector_project_commands
+      summary: Report the helper commands of project MCP files and read their approval
+      tags:
+        - clients
+      security:
+        - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCommandsReport'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3ProjectCommandsVerdicts'
         4XX:
           description: Domain or validation refusal
           content:
@@ -5742,7 +5836,7 @@ paths:
             type: integer
             title: Block Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -6037,7 +6131,7 @@ paths:
             type: integer
             title: Block Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -6176,7 +6270,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -7565,7 +7659,7 @@ paths:
             type: integer
             title: Pid
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -8019,6 +8113,55 @@ paths:
           application/json:
             schema:
               type: object
+              properties:
+                content:
+                  type: string
+                summary:
+                  type: string
+                reply_to:
+                  type: integer
+                  nullable: true
+                files:
+                  items:
+                    type: integer
+                  type: array
+                request:
+                  properties:
+                    recipients:
+                      items:
+                        type: string
+                      type: array
+                    question:
+                      type: boolean
+                    announcement:
+                      type: boolean
+                    answer_mode:
+                      type: string
+                    options:
+                      items:
+                        anyOf:
+                          - type: string
+                          - type: object
+                      type: array
+                    recommended:
+                      type: integer
+                      nullable: true
+                    confidence:
+                      type: string
+                      nullable: true
+                    stakes:
+                      type: string
+                      nullable: true
+                    replaces:
+                      items:
+                        type: integer
+                      type: array
+                    additional:
+                      type: boolean
+                    confirm:
+                      type: boolean
+                  type: object
+                  nullable: true
       responses:
         '201':
           description: Successful response
@@ -8605,7 +8748,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -8728,7 +8871,7 @@ paths:
             type: integer
             title: Thread Id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -11017,6 +11160,88 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiMachineLaunchesElsewhereResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/project-commands/approve:
+    post:
+      operationId: post_ui_machines_project_commands_approve
+      summary: Approve the helper commands of a project on a machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCommandsDecisionIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProjectCommandsDecidedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/project-commands/withdraw:
+    post:
+      operationId: post_ui_machines_project_commands_withdraw
+      summary: Withdraw the approval of the helper commands of a project (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectCommandsDecisionIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProjectCommandsDecidedJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/machines/{id}/project-commands:
+    get:
+      operationId: get_ui_machines_id_project_commands
+      summary: List the helper commands of the projects of an owned machine (UI)
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            title: Id
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MachinesProjectCommandsJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -14090,6 +14315,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameBody'
       responses:
         '200':
           description: Successful response
@@ -14208,6 +14439,13 @@ paths:
                 maxLength: 10
               - type: 'null'
             title: Display
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
       responses:
         '201':
           description: Successful response
@@ -14551,6 +14789,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockEditBody'
       responses:
         '200':
           description: Successful response
@@ -14584,6 +14828,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveBody'
       responses:
         '200':
           description: Successful response
@@ -14751,6 +15001,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiveBody'
       responses:
         '200':
           description: Successful response
@@ -14941,6 +15197,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseBody'
       responses:
         '200':
           description: Successful response
@@ -14992,6 +15254,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionBody'
       responses:
         '201':
           description: Successful response
@@ -16142,6 +16410,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateIn'
       responses:
         '201':
           description: Successful response
@@ -16222,6 +16496,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RearmIn'
       responses:
         '200':
           description: Successful response
@@ -16291,6 +16571,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalBody'
       responses:
         '200':
           description: Successful response
@@ -16396,6 +16682,15 @@ paths:
           schema:
             type: integer
             title: Thread Id
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - $ref: '#/components/schemas/JoinBody'
+                - type: 'null'
+              title: Body
       responses:
         '200':
           description: Successful response
@@ -16422,6 +16717,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequestBody'
       responses:
         '201':
           description: Successful response
@@ -16552,6 +16853,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MandateBody'
       responses:
         '200':
           description: Successful response
@@ -16607,6 +16914,61 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              properties:
+                content:
+                  type: string
+                summary:
+                  type: string
+                reply_to:
+                  type: integer
+                  nullable: true
+                files:
+                  items:
+                    type: integer
+                  type: array
+                request:
+                  properties:
+                    recipients:
+                      items:
+                        type: string
+                      type: array
+                    question:
+                      type: boolean
+                    announcement:
+                      type: boolean
+                    answer_mode:
+                      type: string
+                    options:
+                      items:
+                        anyOf:
+                          - type: string
+                          - type: object
+                      type: array
+                    recommended:
+                      type: integer
+                      nullable: true
+                    confidence:
+                      type: string
+                      nullable: true
+                    stakes:
+                      type: string
+                      nullable: true
+                    replaces:
+                      items:
+                        type: integer
+                      type: array
+                    additional:
+                      type: boolean
+                    confirm:
+                      type: boolean
+                  type: object
+                  nullable: true
+              type: object
       responses:
         '201':
           description: Successful response
@@ -17125,6 +17487,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectJoinBody'
       responses:
         '200':
           description: Successful response
@@ -17241,6 +17609,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReopenBody'
       responses:
         '200':
           description: Successful response
@@ -22775,6 +23149,17 @@ components:
           type: boolean
           title: Keep
           default: false
+        attachment:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Attachment
+        recommended:
+          description: Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
       additionalProperties: false
       type: object
       required:
@@ -23594,6 +23979,39 @@ components:
         - token
         - new_code
       title: AccessLinkBody
+    AdministrationAccountBody:
+      properties:
+        login:
+          type: string
+          maxLength: 63
+          minLength: 2
+          title: Login
+        display_name:
+          type: string
+          maxLength: 100
+          title: Display Name
+        current_code:
+          type: string
+          maxLength: 160
+          title: Current Code
+      type: object
+      title: AdministrationAccountBody
+      additionalProperties: false
+      required:
+        - login
+        - display_name
+        - current_code
+    AdministratorWithdrawalBody:
+      properties:
+        current_code:
+          type: string
+          maxLength: 160
+          title: Current Code
+      type: object
+      title: AdministratorWithdrawalBody
+      additionalProperties: false
+      required:
+        - current_code
     AccessLinkCreateBody:
       properties:
         current_code:
@@ -23663,6 +24081,69 @@ components:
           title: Credential Fingerprint
       type: object
       title: TurnSuccessIn
+    ProjectCommand:
+      properties:
+        server:
+          type: string
+          title: Server
+        command:
+          type: string
+          title: Command
+        url:
+          type: string
+          title: Url
+      additionalProperties: false
+      type: object
+      title: ProjectCommand
+    ProjectCommandsDecisionIn:
+      properties:
+        machine_id:
+          type: integer
+          minimum: 1
+          title: Machine Id
+        folder:
+          type: string
+          maxLength: 4096
+          minLength: 1
+          title: Folder
+        fingerprint:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Fingerprint
+      additionalProperties: false
+      type: object
+      required:
+        - machine_id
+        - folder
+        - fingerprint
+      title: ProjectCommandsDecisionIn
+    ProjectCommandsEntry:
+      properties:
+        project:
+          type: string
+          title: Project
+        folder:
+          type: string
+          title: Folder
+        commands:
+          items:
+            $ref: '#/components/schemas/ProjectCommand'
+          type: array
+          title: Commands
+      additionalProperties: false
+      type: object
+      title: ProjectCommandsEntry
+    ProjectCommandsReport:
+      properties:
+        projects:
+          items:
+            $ref: '#/components/schemas/ProjectCommandsEntry'
+          type: array
+          title: Projects
+      additionalProperties: false
+      type: object
+      title: ProjectCommandsReport
     CommandUsageBody:
       properties:
         totals:
@@ -23779,6 +24260,80 @@ components:
       additionalProperties: false
       type: object
       title: ExtendIn
+    BlockEditBody:
+      properties:
+        version:
+          type: integer
+          minimum: 1.0
+          title: Version
+        content:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Content
+        caption:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Caption
+        attachment:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Attachment
+        choices:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/ChoiceBody'
+              type: array
+            - type: 'null'
+          title: Choices
+        beside:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Beside
+        recommended:
+          description: Recommended is the 1-based index of the recommended choice; null removes it, absent leaves it.
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
+      additionalProperties: false
+      type: object
+      required:
+        - version
+      title: EditBody
+    IncidentPayload:
+      properties:
+        kind:
+          type: string
+          title: Kind
+        severity:
+          type: string
+          title: Severity
+        session_code:
+          type: string
+          title: Session Code
+        agent:
+          type: string
+          title: Agent
+        machine:
+          type: string
+          title: Machine
+        tool:
+          type: string
+          title: Tool
+        message:
+          type: string
+          title: Message
+        details: {title: Details}
+        occurred_at:
+          type: string
+          title: Occurred At
+      additionalProperties: false
+      type: object
+      title: IncidentPayload
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -29483,6 +30038,8 @@ components:
           type: integer
         owner:
           type: string
+        pending_project_commands:
+          type: integer
         repositories:
           type:
             - array
@@ -29541,6 +30098,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -29837,6 +30395,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -31489,6 +32048,47 @@ components:
           type: integer
         slot:
           type: integer
+    Apiv3ProjectCommand:
+      type: object
+      required:
+        - command
+        - server
+        - url
+      properties:
+        command:
+          type: string
+        server:
+          type: string
+        url:
+          type: string
+    Apiv3ProjectCommandsVerdict:
+      type: object
+      required:
+        - fingerprint
+        - folder
+        - state
+      properties:
+        fingerprint:
+          type: string
+        folder:
+          type: string
+        state:
+          type: string
+          enum:
+            - approved
+            - changed
+            - pending
+    Apiv3ProjectCommandsVerdicts:
+      type: object
+      required:
+        - verdicts
+      properties:
+        verdicts:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ProjectCommandsVerdict'
     Apiv3ProjectListResponse:
       type: object
       required:
@@ -31996,6 +32596,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -34786,6 +35387,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -35160,6 +35762,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -36626,6 +37229,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -36885,6 +37489,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -37257,6 +37862,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -38326,6 +38932,19 @@ components:
           enum:
             - active
             - suspended
+        user_id:
+          type: integer
+    AuthAdminAdministratorJSON:
+      type: object
+      required:
+        - login
+        - platform_admin
+        - user_id
+      properties:
+        login:
+          type: string
+        platform_admin:
+          type: boolean
         user_id:
           type: integer
     AuthAdminConsoleEncryptionJSON:
@@ -39449,6 +40068,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -43627,6 +44247,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -43725,6 +44346,56 @@ components:
           type:
             - string
             - 'null'
+    MachinesProjectCommandSetJSON:
+      type: object
+      required:
+        - approved_at
+        - commands
+        - fingerprint
+        - folder
+        - project
+        - state
+      properties:
+        approved_at:
+          type:
+            - string
+            - 'null'
+        commands:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3ProjectCommand'
+        fingerprint:
+          type: string
+        folder:
+          type: string
+        project:
+          type: string
+        state:
+          type: string
+          enum:
+            - approved
+            - changed
+            - pending
+    MachinesProjectCommandsDecidedJSON:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+    MachinesProjectCommandsJSON:
+      type: object
+      required:
+        - projects
+      properties:
+        projects:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/MachinesProjectCommandSetJSON'
     MessagingMessageDetailResponse:
       type: object
       required:
@@ -44706,6 +45377,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -45463,6 +46135,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -45650,6 +46323,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -45993,6 +46667,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -46718,6 +47393,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -46926,6 +47602,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -47411,6 +48088,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -47509,6 +48187,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -47914,6 +48593,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -49571,6 +50251,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -51066,6 +51747,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -52621,6 +53303,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -53302,6 +53985,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -54400,6 +55084,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -55476,6 +56161,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -55624,6 +56310,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -56130,6 +56817,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas
@@ -56654,6 +57342,7 @@ components:
               - merge_targets
               - message_counts
               - open_sessions
+              - project_commands
               - project_index
               - quota_history
               - quotas

@@ -16,12 +16,12 @@ type ACPEntry struct {
 	Env     []ACPHeader `json:"env,omitzero"`
 }
 
-func ToACP(servers []Server, resolved map[string]map[string]string, failures map[string]string) ([]ACPEntry, error) {
+func ToACP(approved ApprovedServers, resolved map[string]map[string]string, failures map[string]string) ([]ACPEntry, error) {
 	if len(failures) > 0 {
 		return nil, errors.New(FormatHelperFailures(failures))
 	}
-	out := make([]ACPEntry, 0, len(servers))
-	for _, server := range servers {
+	out := make([]ACPEntry, 0, len(approved.servers))
+	for _, server := range approved.servers {
 		switch server.Kind {
 		case "http":
 			var hdrs map[string]string

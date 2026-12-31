@@ -368,7 +368,6 @@
 .pt-fr-flash { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 @media (min-width: 900px) {
-  .pt-p2 .pt-threads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .pt-p2 .p2-card .pt-actions :is(.prec, .suiv),
   :root #app #view-pourtoi .pt-p2 .p2-card > .p2-sys-nav { display: none; }
 }

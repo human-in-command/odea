@@ -330,6 +330,8 @@ async function submitAccessLink(lk: LockCtx, token: string, codes: HTMLInputElem
     for (const input of codes) input.value = '';
     closeAccessLink(lk);
     lk.loginEl.value = String(done.login || '');
+    lk.otherAccount = true;
+    renderLogin(lk);
     showLock(lk, tp('access.done'));
   } catch (e) {
     const failure = e as ApiErr;

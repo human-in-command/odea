@@ -6,7 +6,6 @@ import { normalizePermissions, permissionLabel } from '../threads/gateway-pure.t
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { deckEntries, deckSignature, plainDecks } from './for-you-deck-pure.ts';
 import { permissionSignature } from '../threads/permission-pure.ts';
-import { threadWorkingInfo, threadBackgroundJobInfo } from '../activity/activity-threads-pure.ts';
 
 export type Payload = import('../../../tests/front/types/api.generated.js').UiForYouPayloadJSON;
 export type Question = import('../../../tests/front/types/api.generated.js').UiForYouQuestionJSON;
@@ -180,30 +179,6 @@ export function questionSignature(q: Question | null | undefined, goal: string |
   return stringifyNoAge([q || null, goal || null]);
 }
 
-export function threadSignature(f: ForYouThread | null | undefined, unread: boolean) {
-  return stringifyNoAge([f || null, !!unread]);
-}
-
-export function compareKeys<K>(before: Map<K, string> | null | undefined, after: {key: K, sig: string}[] | null | undefined) {
-  const kept: K[] = [];
-  const changed: K[] = [];
-  const added: K[] = [];
-  const wantedOnes = new Set();
-  for (const { key, sig } of after || []) {
-    wantedOnes.add(key);
-    if (!before || !before.has(key)) added.push(key);
-    else if (before.get(key) === sig) kept.push(key);
-    else changed.push(key);
-  }
-  const drawnOnes = before ? [...before.keys()] : [];
-  const removed = drawnOnes.filter((c) => !wantedOnes.has(c));
-  const remain = new Set([...kept, ...changed]);
-  const previousOne = drawnOnes.filter((c) => remain.has(c));
-  const newItem = (after || []).map((x) => x.key).filter((c) => remain.has(c));
-  const moved = previousOne.length !== newItem.length || previousOne.some((c, i) => c !== newItem[i]);
-  return { kept, changed, added, removed, moved };
-}
-
 export function cardAction(before: {rid: number, sig: string | undefined} | null, after: {rid: number, sig: string | null} | null) {
   if (!after) return 'rien';
   if (!before || before.rid !== after.rid) return 'entrer';
@@ -294,20 +269,6 @@ export function gatewayProposalView(p: Partial<GatewayProposal> | null | undefin
     permissions,
     permissionsLabel,
   };
-}
-
-export function forYouThreadWorking(f: Partial<ForYouThread> | null | undefined) {
-  return threadWorkingInfo(f);
-}
-
-export function forYouThreadBackgroundJob(f: Partial<ForYouThread> | null | undefined) {
-  return threadBackgroundJobInfo(f);
-}
-
-/** Followed threads are not participated; absent me_participant (old server) defaults to true. */
-export function forYouThreadTakesPart(f: Partial<ForYouThread> | null | undefined) {
-  if (!f || f.followed) return false;
-  return f.me_participant !== false;
 }
 
 export function unapprovedRepositoryView(repo: Partial<UnapprovedRepo> | null | undefined, lang: string = currentAppLanguage()) {

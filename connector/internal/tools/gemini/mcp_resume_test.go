@@ -14,6 +14,7 @@ import (
 func geminiWithGlobal(t *testing.T) *Agent {
 	t.Helper()
 	a := trialAgent(t)
+	a.gate = allowCommands
 	a.conf = &config.ToolConfig{}
 	if err := os.MkdirAll(a.configFolder, 0o755); err != nil {
 		t.Fatal(err)

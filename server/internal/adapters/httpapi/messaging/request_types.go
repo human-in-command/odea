@@ -71,7 +71,7 @@ type uiCreateThreadBody struct {
 }
 
 type closeThreadBody struct {
-	_          struct{} `api:"name=CloseBody"`
+	_          struct{} `api:"name=CloseBody,optional"`
 	Conclusion string   `json:"conclusion" api:"null"`
 	Confirm    bool     `json:"confirm" api:"default=false"`
 }
@@ -130,12 +130,14 @@ type uiParticipantRemovalBody struct {
 }
 
 type rejectJoinBody struct {
-	Target string `json:"target" api:"null,max=200"`
-	Reason string `json:"reason" api:"null,max=200"`
+	_      struct{} `api:"optional"`
+	Target string   `json:"target" api:"null,max=200"`
+	Reason string   `json:"reason" api:"null,max=200"`
 }
 
 type reopenBody struct {
-	Reason string `json:"reason" api:"null"`
+	_      struct{} `api:"optional"`
+	Reason string   `json:"reason" api:"null"`
 }
 
 type wakeupBody struct {
@@ -177,22 +179,22 @@ type replaceThreadStepsBody struct {
 // document.
 type postMessageBody struct {
 	_       struct{}      `api:"inline"`
-	Content string        `json:"content" api:"hidden"`
-	Summary string        `json:"summary" api:"hidden"`
-	ReplyTo optionalInt64 `json:"reply_to" api:"hidden"`
-	Files   []int64       `json:"files" api:"hidden"`
+	Content string        `json:"content"`
+	Summary string        `json:"summary"`
+	ReplyTo optionalInt64 `json:"reply_to" api:"type=integer,null"`
+	Files   []int64       `json:"files"`
 	Request *struct {
 		Recipients   []string          `json:"recipients"`
 		Question     bool              `json:"question"`
 		Announcement bool              `json:"announcement"`
 		AnswerMode   string            `json:"answer_mode"`
-		Options      []json.RawMessage `json:"options"`
+		Options      []json.RawMessage `json:"options" api:"items=string|object"`
 		Recommended  *int              `json:"recommended"`
 		Confidence   *string           `json:"confidence"`
 		Stakes       *string           `json:"stakes"`
 		Replaces     []int64           `json:"replaces"`
 		Additional   bool              `json:"additional"`
 		Confirm      bool              `json:"confirm"`
-	} `json:"request" api:"hidden"`
+	} `json:"request"`
 	Recipients []string `json:"recipients" api:"hidden"`
 }

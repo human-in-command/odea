@@ -26,6 +26,7 @@ import { captureView, restoreView, titleOf, typingIn } from './machines-redraw.t
 import type { SavedState } from './machines-redraw.ts';
 import { filterMachineColumns, machineCounters, MACHINES_PAGE_SIZE, mergeListViewState,
   paginateMachines, pendingCountByMachine, statusFilterCounts } from './machines-list-pure.ts';
+import { withCommandDecisions } from './machines-commands-pure.ts';
 import type { MachineListViewState } from './machines-list-pure.ts';
 import { groupPendingByMachine, reconcilePendingView } from './machines-pending-pure.ts';
 import type { PendingDecisionItem, PendingGroup, PendingViewState } from './machines-pending-pure.ts';
@@ -196,7 +197,7 @@ function placeFocusAfterAction(el: HTMLElement) {
 function pageHeader(columns: BoardColumn[], m: ScreenModel) {
   const total = columns.length;
   const live = columns.filter((c) => c.health === 'live').length;
-  const pendingN = pendingDrawn.length;
+  const pendingN = (m.machines || []).reduce((sum, one) => sum + (one.pending_project_commands || 0), pendingDrawn.length);
   const noneActive = columns.some((c) => c.health === 'unread') ? null : tp('machines.summary_none_active');
   const noPending = columns.some((c) => pendingUnread(c.unread)) ? null : tp('machines.summary_nothing_pending');
   const summaryParts = [
@@ -293,7 +294,7 @@ function machineRow(c: BoardColumn, m: ScreenModel, pendingCount: number) {
 }
 
 function machinesList(columns: BoardColumn[], m: ScreenModel) {
-  const pendingCounts = pendingCountByMachine(pendingDrawn);
+  const pendingCounts = withCommandDecisions(pendingCountByMachine(pendingDrawn), m.machines);
   const bucket = statusFilterCounts(columns, pendingCounts);
   const listBox = h('div', { class: 'ml-list' });
 

@@ -24,6 +24,10 @@ func (f *accountStatesFake) SetAccountState(_ context.Context, userID int64, sta
 	return nil
 }
 
+func (f *accountStatesFake) WithdrawAdministratorRight(context.Context, int64) error {
+	return nil
+}
+
 func (f *accountStatesFake) DeleteAllUISessions(_ context.Context, userID int64) error {
 	f.signedOut = append(f.signedOut, userID)
 	return nil

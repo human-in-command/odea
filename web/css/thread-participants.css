@@ -18,22 +18,20 @@
 .mq-note:focus { outline: none; border-color: var(--accent); }
 .mq-form-act { display: flex; align-items: center; gap: 8px; }
 .mq-compte { font-size: 11px; color: var(--faint); }
-.tattente, .pt-waiting { display: flex; align-items: center; gap: 6px; min-width: 0;
+.tattente { display: flex; align-items: center; gap: 6px; min-width: 0;
   color: var(--muted); }
 .tattente { margin: 1px 0 0 18px; font-size: 12px; line-height: 1.35; }
-.pt-waiting { margin-top: 4px; font-size: 13px; }
-.tattente .note, .pt-waiting .note { min-width: 0; white-space: nowrap; overflow: hidden;
+.tattente .note { min-width: 0; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; }
-.tattente .depuis, .pt-waiting .depuis { flex: none; margin-left: auto; font-family: var(--mono);
+.tattente .depuis { flex: none; margin-left: auto; font-family: var(--mono);
   font-size: 11px; color: var(--faint); }
 @media (pointer: coarse) {
   .mq-item { min-height: 44px; }
   .mq-note { font-size: 16px; }
 }
 @media (pointer: fine) {
-  .thread-item .tpin:not(.on), .pt-fsub .tpin:not(.on) { visibility: hidden; }
-  .thread-item:hover .tpin, .thread-item:focus-within .tpin, .thread-item .tpin:focus-visible,
-  .pt-fsub:hover .tpin, .pt-fsub .tpin:focus-visible { visibility: visible; }
+  .thread-item .tpin:not(.on) { visibility: hidden; }
+  .thread-item:hover .tpin, .thread-item:focus-within .tpin, .thread-item .tpin:focus-visible { visibility: visible; }
 }
 .filters.scope { margin-top: -4px; }
 .filters[hidden] { display: none; }
@@ -108,24 +106,14 @@ button.ppl.plus:hover { color: var(--text); }
   animation: odea-work-pulse 1.8s ease-in-out infinite;
 }
 .thread-item.is-working .dz,
-.pt-thread.is-working .pt-work-dz,
-:root[data-theme="sombre"][data-palette="editorial"] #app .thread-item.is-working .dz,
-:root[data-theme="sombre"][data-palette="editorial"] #app .pt-thread.is-working .pt-work-dz {
+:root[data-theme="sombre"][data-palette="editorial"] #app .thread-item.is-working .dz {
   border-width: 1px;
   border-color: var(--work-diamond-edge);
   background: var(--work-diamond);
   filter: var(--work-diamond-shadow);
   animation: odea-diamond-spin 2.8s linear infinite;
 }
-.pt-thread .pt-work-dz {
-  width: 10px;
-  height: 10px;
-  align-self: center;
-  flex: none;
-}
-.pt-thread .pt-work-dz[hidden] { display: none; }
-.th-bgjob,
-.pt-bgjob-dots {
+.th-bgjob {
   display: inline-flex;
   align-items: center;
   gap: 2.5px;
@@ -135,10 +123,8 @@ button.ppl.plus:hover { color: var(--text); }
   height: 10px;
   padding: 0 1px;
 }
-.th-bgjob[hidden],
-.pt-bgjob-dots[hidden] { display: none; }
-.th-bgjob i,
-.pt-bgjob-dots i {
+.th-bgjob[hidden] { display: none; }
+.th-bgjob i {
   display: block;
   width: 3px;
   height: 3px;
@@ -147,10 +133,8 @@ button.ppl.plus:hover { color: var(--text); }
   opacity: .35;
   animation: odea-bgjob-dot 1.8s ease-in-out infinite;
 }
-.th-bgjob i:nth-child(2),
-.pt-bgjob-dots i:nth-child(2) { animation-delay: .28s; }
-.th-bgjob i:nth-child(3),
-.pt-bgjob-dots i:nth-child(3) { animation-delay: .56s; }
+.th-bgjob i:nth-child(2) { animation-delay: .28s; }
+.th-bgjob i:nth-child(3) { animation-delay: .56s; }
 @keyframes odea-bgjob-dot {
   0%, 80%, 100% { opacity: .28; transform: scale(.85); }
   40% { opacity: .88; transform: scale(1.05); }
@@ -173,12 +157,9 @@ button.ppl.plus:hover { color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
   .ppl-act.travaille::before, .ppl-act.working::before,
   .thread-item.is-working .dz,
-  .pt-thread.is-working .pt-work-dz,
   :root[data-theme="sombre"][data-palette="editorial"] #app .thread-item.is-working .dz,
-  :root[data-theme="sombre"][data-palette="editorial"] #app .pt-thread.is-working .pt-work-dz,
   #thread-main .thread-stream .msg-av.act-on { animation: none; }
-  .th-bgjob i,
-  .pt-bgjob-dots i { animation: none; opacity: .7; }
+  .th-bgjob i { animation: none; opacity: .7; }
 }
 .ppl-act.attend, .ppl-act.waiting { color: var(--warn); }
 .ppl.sourd { border-color: rgba(var(--warn-rgb),.45); }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { accessLinkAction, accessLinkRefusalText } from '../../../web/js/admin/admin-console-pure.ts';
+import { accessLinkAction, accessLinkRefusalText, canWithdrawAdministrator } from '../../../web/js/admin/admin-console-pure.ts';
 import { loginLine, accessLinkErrorKey } from '../../../web/js/admin/logins-pure.ts';
 import { pathFromHash, accessLinkToken } from '../../../web/js/core/paths-pure.ts';
 import { loadLanguage, setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
@@ -51,4 +51,12 @@ test('a refused own code is said in the language of the screen', async () => {
     assert.equal(accessLinkRefusalText('locked', 90), tp('access.locked', { minutes: 2 }));
     assert.equal(accessLinkRefusalText('invalid_access_link', undefined), null);
   }
+});
+
+test('the right is withdrawn from a personal account, by an administration account only', () => {
+  const owner = { ...member, platform_admin: true, kind: 'person' };
+  assert.equal(canWithdrawAdministrator(owner, 'administration'), true);
+  assert.equal(canWithdrawAdministrator(owner, 'person'), false);
+  assert.equal(canWithdrawAdministrator({ ...owner, kind: 'administration' }, 'administration'), false);
+  assert.equal(canWithdrawAdministrator(member, 'administration'), false);
 });

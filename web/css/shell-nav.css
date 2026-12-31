@@ -268,7 +268,6 @@ table.presence { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .fsec-n { letter-spacing: .04em; }
 .fsec-hint { margin-left: auto; letter-spacing: .04em; text-transform: none; }
 .fsec .nouveau { width: 7px; height: 7px; background: var(--accent); }
-.pt-threads + .fsec { margin-top: 18px; }
 .thread-item .nouveau { width: 7px; height: 7px; background: var(--accent); }
 .thread-back {
   display: none; background: none; border: none; color: var(--accent); font-family: var(--mono); font-size: 12.5px;

@@ -7,6 +7,7 @@ import type { AdmData, AdmTab } from './admin-console-pure.ts';
 import { sanitizeEncryption } from './admin-encryption-pure.ts';
 import { drawStateTab, readStateTab } from './admin-console-state.ts';
 import { drawAccountsTab } from './admin-console-accounts.ts';
+import { openAdministrationForm } from './admin-console-new-account.ts';
 import { drawOrganizationsTab, readOrganizationsTab } from './admin-console-organizations.ts';
 import { drawMachinesTab } from './admin-console-machines.ts';
 import { drawJournalTab, readJournalTab } from './admin-console-journal.ts';
@@ -165,6 +166,15 @@ function tabBar() {
     })));
 }
 
+function separateAccountLine(): HTMLElement {
+  return h('p', { class: 'faint' }, h('button', { class: 'btn small', type: 'button', text: admT('adm.separate_account'),
+    onclick: (ev: Event) => {
+      const page = (ev.currentTarget as HTMLElement).closest('.adm-page') as HTMLElement;
+      selectTab(page, 'accounts');
+      openAdministrationForm(page);
+    } }));
+}
+
 function mountConsole(el: HTMLElement): HTMLElement {
   return el.appendChild(h('div', { class: 'adm-page' },
     h('div', { class: 'adm-title' },
@@ -172,6 +182,7 @@ function mountConsole(el: HTMLElement): HTMLElement {
         h('p', { class: 'faint', text: admT('adm.subtitle') })),
       getAccountKind() === 'administration' ? null : standardViewSwitch(),
       h('span', { class: 'adm-update faint', 'data-adm-stamp': '' })),
+    getAccountKind() === 'administration' ? null : separateAccountLine(),
     tabBar(),
     h('div', { 'data-adm-error': '' }),
     ADM_TABS.map((id) => h('div', { class: 'adm-tabpanel', role: 'tabpanel', id: `adm-panel-${id}`,

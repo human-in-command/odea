@@ -14,10 +14,7 @@ import {
   threadBackgroundJobInfo,
 } from '../../../web/js/activity/activity-threads-pure.ts';
 import {
-  forYouThreadWorking,
-  forYouThreadBackgroundJob,
   forYouParts,
-  threadSignature,
 } from '../../../web/js/for-you/for-you-pure.ts';
 import { setAppLanguage, currentAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 
@@ -106,15 +103,15 @@ test('parseServerWorkingThreads parses authoritative map and returns null when a
   assert.equal(parsed.has(12), false);
 });
 
-test('forYouThreadWorking and workingDiamondLabel support FR and EN parity', () => {
+test('threadWorkingInfo and workingDiamondLabel support FR and EN parity', () => {
   const prevLang = currentAppLanguage();
   try {
     setAppLanguage('fr');
-    const idle = forYouThreadWorking({ thread_id: 1, has_working_agent: false });
+    const idle = threadWorkingInfo({ thread_id: 1, has_working_agent: false });
     assert.equal(idle.active, false);
     assert.equal(idle.label, '');
 
-    const directFr = forYouThreadWorking({
+    const directFr = threadWorkingInfo({
       thread_id: 2,
       has_working_agent: true,
       working_via: null,
@@ -124,7 +121,7 @@ test('forYouThreadWorking and workingDiamondLabel support FR and EN parity', () 
     assert.equal(directFr.direct, true);
     assert.equal(directFr.label, 'Au travail : Direct Worker');
 
-    const transFr = forYouThreadWorking({
+    const transFr = threadWorkingInfo({
       thread_id: 3,
       has_working_agent: true,
       working_via: 'Child Worker',
@@ -146,7 +143,7 @@ test('forYouThreadWorking and workingDiamondLabel support FR and EN parity', () 
     });
     assert.equal(directEn.label, 'Working: Direct Worker');
 
-    const transEn = forYouThreadWorking({
+    const transEn = threadWorkingInfo({
       thread_id: 3,
       has_working_agent: true,
       working_via: 'Child Worker',
@@ -159,11 +156,9 @@ test('forYouThreadWorking and workingDiamondLabel support FR and EN parity', () 
   }
 });
 
-test('forYouParts and threadSignature change when has_working_agent flips without touching top cards', () => {
+test('forYouParts changes when has_working_agent flips without touching top cards', () => {
   const idleThread = { thread_id: 42, subject: 'Build', has_working_agent: false, working_via: null, working_agents: [] };
   const busyThread = { thread_id: 42, subject: 'Build', has_working_agent: true, working_via: 'Child Worker', working_agents: ['Child Worker'] };
-
-  assert.notEqual(threadSignature(idleThread, false), threadSignature(busyThread, false));
 
   const p1 = forYouParts({ questions: [], threads: [idleThread] });
   const p2 = forYouParts({ questions: [], threads: [busyThread] });
@@ -194,15 +189,15 @@ test('parseServerBackgroundJobThreads separates background jobs from active LLM 
   assert.deepEqual(bg.get(12), { background_job_agents: ['Log Tailer'] });
 });
 
-test('forYouThreadBackgroundJob and backgroundJobLabel support FR and EN parity', () => {
+test('threadBackgroundJobInfo and backgroundJobLabel support FR and EN parity', () => {
   const prevLang = currentAppLanguage();
   try {
     setAppLanguage('fr');
-    const none = forYouThreadBackgroundJob({ thread_id: 1, has_background_job: false });
+    const none = threadBackgroundJobInfo({ thread_id: 1, has_background_job: false });
     assert.equal(none.active, false);
     assert.equal(none.label, '');
 
-    const bgFr = forYouThreadBackgroundJob({
+    const bgFr = threadBackgroundJobInfo({
       thread_id: 2,
       has_background_job: true,
       background_job_agents: ['Bg Watcher', 'Log Tailer'],
@@ -225,11 +220,10 @@ test('forYouThreadBackgroundJob and backgroundJobLabel support FR and EN parity'
   }
 });
 
-test('forYouParts and threadSignature change when has_background_job flips without touching top cards', () => {
+test('forYouParts changes when has_background_job flips without touching top cards', () => {
   const idleThread = { thread_id: 55, subject: 'Watch', has_working_agent: false, has_background_job: false, background_job_agents: [] };
   const bgThread = { thread_id: 55, subject: 'Watch', has_working_agent: false, has_background_job: true, background_job_agents: ['Bg Watcher'] };
 
-  assert.notEqual(threadSignature(idleThread, false), threadSignature(bgThread, false));
   const p1 = forYouParts({ questions: [], threads: [idleThread] });
   const p2 = forYouParts({ questions: [], threads: [bgThread] });
   assert.equal(p1.top, p2.top);

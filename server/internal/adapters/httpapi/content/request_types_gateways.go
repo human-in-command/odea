@@ -40,6 +40,7 @@ type extendIn struct {
 }
 
 type rearmIn struct {
-	DurationHours int   `json:"duration_h" api:"null"`
-	History       *bool `json:"history"`
+	_             struct{} `api:"optional"`
+	DurationHours int      `json:"duration_h" api:"null"`
+	History       *bool    `json:"history"`
 }

@@ -59,6 +59,12 @@ cas('Quiet: a closed thread is not "quiet", it goes under Closed', () => {
   assert.deepEqual(resume(r), [['clos', [1, 2]]]);
 });
 
+cas('a team thread the human has not joined is to join, never between agents', () => {
+  const equipe = (rejoint) => P.classifyThreads([fil(1, { scope: 'team', me_participant: rejoint })], opts());
+  assert.deepEqual(resume(equipe(false)), [['equipe', [1]]]);
+  assert.deepEqual(resume(equipe(true)), [['miens', [1]]]);
+});
+
 cas('empty sections omitted; fixed order pinned, mine, quiet, closed, agents (at bottom)', () => {
   const r = P.classifyThreads([
     fil(5, { state: 'closed' }), fil(4, { last_activity_at: ilYa(48) }),

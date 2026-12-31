@@ -34,7 +34,8 @@ type blockFavoriteBody struct {
 }
 
 type archiveBody struct {
-	Version int `json:"version" api:"required,min=1.0"`
+	_       struct{} `api:"optional"`
+	Version int      `json:"version" api:"required,min=1.0"`
 }
 
 type proposeBody struct {

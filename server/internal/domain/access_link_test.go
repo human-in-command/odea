@@ -122,3 +122,26 @@ func TestAccessLinkUse(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyAnActiveAdministratorIsRecoveredFromTheServer(t *testing.T) {
+	t.Parallel()
+	admin := domain.AccountStanding{UserID: 2, PlatformAdmin: true, State: domain.OrgAccountStateActive}
+	suspended, member := admin, admin
+	suspended.State = domain.OrgAccountStateSuspended
+	member.PlatformAdmin = false
+	for want, account := range map[apiv3.RefusalCode]domain.AccountStanding{apiv3.CodeAccountDisabled: suspended, apiv3.CodeNotPlatformAdmin: member} {
+		if _, err := domain.PlanAccessLinkRecovery(account, nil, linkNow); refusalCode(err) != want {
+			t.Errorf("refusal = %v, want %s", err, want)
+		}
+	}
+	open := pendingLink()
+	for now, want := range map[time.Time]domain.AuditAction{linkNow: domain.AuditActionAccessLinkRevoke, open.ExpiresAt: domain.AuditActionAccessLinkExpire} {
+		if got, err := domain.PlanAccessLinkRecovery(admin, &open, now); err != nil || got != want {
+			t.Errorf("ending = %q, %v, want %q", got, err, want)
+		}
+	}
+	open.CreatedByUserID = open.UserID
+	if err := domain.PlanAccessLinkUse(open, admin, admin, linkNow); err != nil || !open.FromServer() {
+		t.Errorf("a link made from the server must be usable: %v", err)
+	}
+}

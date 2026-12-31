@@ -21,6 +21,7 @@ type requestScope struct {
 	// restated routes decode into a map and re-encode it into the type named,
 	// which refuses what it does not hold: a test of the handler package checks it.
 	restated map[string]string
+	silent   map[string]string
 }
 
 func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scope requestScope) error {
@@ -43,7 +44,17 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 		unread, isUnread := scope.unread[r.Pattern]
 		mapped, isMapped := scope.mapped[r.Pattern]
 		restated, isRestated := scope.restated[r.Pattern]
-		listed[r.Pattern] = isUnread || isMapped || isRestated || scope.undocumented[r.Pattern]
+		silent := scope.silent[r.Pattern]
+		listed[r.Pattern] = isUnread || isMapped || isRestated || scope.undocumented[r.Pattern] || silent != ""
+		body, silenced, err := silenceBody(r.body, silent)
+		if err != nil {
+			b.errs = append(b.errs, label+": "+err.Error())
+			continue
+		}
+		b.pattern, b.at = r.Pattern, ""
+		for _, gap := range silenced {
+			b.gap(gap, "hidden")
+		}
 		switch {
 		case isMapped:
 			b.mappedBody(label, path, mapped, r, op)
@@ -52,9 +63,9 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 		case isUnread:
 			b.unreadBody(label, path, unread, r, op)
 		case scope.undocumented[r.Pattern]:
-			b.checkUndocumented(label, r.Pattern, op, r.body)
+			b.checkUndocumented(label, r.Pattern, op, body)
 		default:
-			b.applyRoute(label, path, op, r.body)
+			b.applyRoute(label, path, op, body)
 		}
 	}
 	b.staleEntries(scope, listed)
@@ -66,7 +77,7 @@ func applyRequests(pathsNode *yaml.Node, routes []Route, b *requestBuilder, scop
 }
 
 func (b *requestBuilder) staleEntries(scope requestScope, listed map[string]bool) {
-	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)), slices.Collect(maps.Keys(scope.restated)))
+	patterns := slices.Concat(slices.Collect(maps.Keys(scope.undocumented)), slices.Collect(maps.Keys(scope.unread)), slices.Collect(maps.Keys(scope.mapped)), slices.Collect(maps.Keys(scope.restated)), slices.Collect(maps.Keys(scope.silent)))
 	for _, pattern := range patterns {
 		if !listed[pattern] {
 			b.errs = append(b.errs, pattern+": listed, but no route in scope has this pattern")

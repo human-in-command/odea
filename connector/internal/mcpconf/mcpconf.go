@@ -314,13 +314,13 @@ func SafeHeaders(headers map[string]string) error {
 	return nil
 }
 
-func ResolveHelpers(folder string, servers []Server, helper HelperFunc) (map[string]map[string]string, map[string]string) {
+func ResolveHelpers(folder string, approved ApprovedServers, helper HelperFunc) (map[string]map[string]string, map[string]string) {
 	if helper == nil {
 		helper = RunHelper
 	}
 	resolved := map[string]map[string]string{}
 	failures := map[string]string{}
-	for _, server := range servers {
+	for _, server := range approved.servers {
 		if server.Helper == "" {
 			continue
 		}

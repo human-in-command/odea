@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   NO_HISTORY, mergePage, recordSettledQuestion, settledBy, settledByThread, threadNote, answerWords, friezeRows, emphasis,
-  arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, shownThreads, splitQuestion, distance,
+  arrowTarget, dayMark, projectColor, openingKey, waitingKey, nextKey, waitingProjects, filterRows, REQUESTS, requestCount, splitQuestion, distance,
   systemCardRows, entryRowKey, entryHeader, entrySettledBy, entryTitle, entryOutcomeText, entryPastRow, historyRefTexts, selectedPastPayload, waitingSignatureOf,
 } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 
@@ -87,16 +87,6 @@ test('the arrows step over headings', () => {
   const rows = /** @type {any[]} */ ([{ kind: 'head' }, { kind: 'past' }, { kind: 'head' }, { kind: 'waiting' }]);
   assert.equal(arrowTarget(rows, 1, 1), 3);
   assert.equal(arrowTarget(rows, 1, -1), 1);
-});
-
-test('six threads are kept, or three: the pinned first, then the latest one takes part in', () => {
-  const thread = (/** @type {number} */ day, mine = true, pinned = false) =>
-    ({ last_activity_at: `2026-01-0${day}T00:00:00Z`, mine, pinned });
-  const keep = (/** @type {ReturnType<typeof thread>[]} */ list) => shownThreads(list, (t) => t.pinned, (t) => t.mine);
-  const some = [thread(2), thread(5, false), thread(3), thread(1, false, true), thread(4)];
-  assert.deepEqual(keep(some).map((t) => t.last_activity_at.slice(9, 10)), ['1', '4', '3']);
-  assert.equal(keep(Array.from({ length: 132 }, () => thread(2))).length, 6);
-  assert.equal(keep([thread(2), thread(3, false)]).length, 1);
 });
 
 test('a question without a title is headed by its first sentence, never said twice', () => {

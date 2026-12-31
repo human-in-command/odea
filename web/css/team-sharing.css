@@ -120,7 +120,6 @@
 .pt-alert-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px;
   border: 1px solid rgba(var(--alert-rgb),.45); border-radius: 10px; background: rgba(var(--alert-rgb),.06); font-size: 13.5px; }
 .pt-alert-txt { flex: 1 1 22ch; min-width: 0; overflow-wrap: anywhere; }
-.pt-write .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 @media (pointer: coarse) {
   .pp-add select, .pp-grid select, .pp-champ-email { font-size: 16px; }

@@ -4,7 +4,8 @@
 #    or generates a persistent AEAD key in /data/secret.key if ODEA_SECRET_KEY is unset.
 # 2. Generates a persistent Ed25519 host-signing key (/data/ed25519.pem) if absent.
 # 3. Signs & publishes prebuilt Go host binaries into /data/poste/ on first boot and whenever
-#    the image's ODEA_VERSION is strictly newer than the published manifest (with downgrade guard).
+#    the image's ODEA_VERSION is strictly newer than the published manifest (with downgrade guard),
+#    except for the "recover" command, which only prints an access link.
 # 4. Execs /usr/local/bin/odea-server with the arguments given to the container.
 set -eu
 
@@ -73,7 +74,7 @@ sys.exit(0 if parse_ver(sys.argv[2]) > parse_ver(cur) else 1)
 PY
 }
 
-if should_publish; then
+if [ "${1:-}" != "recover" ] && should_publish; then
   echo "odea-entrypoint: publishing signed host connector binaries ($VER) into $POSTE_DIR" >&2
   python3 /app/tools/odea-publish --key "$KEY" --dest "$POSTE_DIR" publish "$VER" --from-dir "$DIST_DIR"
 fi

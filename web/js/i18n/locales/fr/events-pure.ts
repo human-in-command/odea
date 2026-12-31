@@ -268,6 +268,7 @@ export const TEXTS: Record<string, string> = {
   'ev.tool_to_confirm': 'L’outil {outil} sur {machine} est détecté et attend la décision de son propriétaire : seul le propriétaire peut l’accepter, page Machines (bouton Utiliser).',
   'ev.tool_excluded': 'L’outil {outil} sur {machine} est exclu par son propriétaire : seul le propriétaire peut le réinclure, page Machines (bouton Utiliser).',
   'ev.no_usable_model': 'Aucun modèle utilisable pour l’outil {outil} sur {machine}. Sur cette machine, mettez l’outil à jour pour qu’il propose ses modèles gratuits, ou ajoutez-lui une clé OpenRouter, puis relancez.',
+  'ev.project_commands_not_approved': 'Les commandes du fichier MCP du projet ne sont pas approuvées pour {outil} sur {machine}. Le propriétaire de la machine les lit et les approuve dans l’écran Machines.',
   'ev.repository_needs_approval': 'Le projet {repository} n’est pas encore approuvé sur {machine} : approuve-le dans la vue Machines, puis relance.',
   'ev.repository_approve_here': 'Le projet {repository} n’est pas encore approuvé sur {machine}.',
   'ev.account_exhausted': 'L’abonnement {label} n’a plus de crédit pour {outil} : laisse Odea choisir avec un niveau, attends la remise à zéro, ou confirme le lancement malgré l’épuisement.',

@@ -157,7 +157,7 @@ function wireSend(ctx: SendContext, send: HTMLButtonElement, { sketch, attachmen
     if (c) {
       const r = reply.current();
       const content = r && r.citation != null ? withQuote(r.citation, c) : c;
-      postFromComposer(ctx, content, { btn: send, keepDraft: false, replyTo: r && r.message_id,
+      postFromComposer(ctx, content, { btn: send, keepDraft: false, typed: c, replyTo: r && r.message_id,
         keepPosition: !!(r && r.citation != null) }).then((ok) => {
         if (ok && r) reply.drop();
       });

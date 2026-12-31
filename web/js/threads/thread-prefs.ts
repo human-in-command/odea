@@ -32,6 +32,7 @@ export type TrackedThread = {
 
 export {
   foldedSection,
+  saveFold,
   getHumanHandle,
   isTracking,
   keepThread,
