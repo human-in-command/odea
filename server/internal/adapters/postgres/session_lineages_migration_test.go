@@ -91,12 +91,12 @@ func (seed *lineageSeed) session(agent int64, key string, relaunchOf *int64) int
 func (seed *lineageSeed) handoff(pred, succ int64, state string) {
 	seed.t.Helper()
 	seed.handoffs++
-	at := seed.now.Add(time.Duration(seed.handoffs) * time.Minute)
+	moment := seed.now.Add(time.Duration(seed.handoffs) * time.Minute)
 	var done, abandoned *time.Time
 	if state == "done" {
-		done = &at
+		done = &moment
 	} else {
-		abandoned = &at
+		abandoned = &moment
 	}
 	seed.id(`INSERT INTO handoffs (session_id, agent_id, state, requester_kind, requester_handle, handoff_note, successor_session_id, done_at, abandoned_at)
 		SELECT id, agent_id, $3::text, 'human', 'alice', 'note', $2::bigint, $4::timestamptz, $5::timestamptz FROM sessions WHERE id = $1 RETURNING id`, pred, succ, state, done, abandoned)
