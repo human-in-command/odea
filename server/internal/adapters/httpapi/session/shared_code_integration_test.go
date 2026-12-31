@@ -99,7 +99,7 @@ func TestHandoffKeepsTheCodePG(t *testing.T) {
 
 	t.Run("a successor after an abandoned handoff keeps its own code", func(t *testing.T) {
 		first, code := launch("relay-abandoned", "abandoned-1", "")
-		late, lateCode := bench.declare(askHandoff(first, ""), "abandoned-2", map[string]any{"repo": "elsewhere"})
+		late, lateCode := bench.declare(askHandoff(first, ""), "abandoned-2", map[string]any{"name": "moved-away", "repo": "elsewhere"})
 		if got := stored(`SELECT count(*) FROM handoffs WHERE session_id = $1 AND state = 'abandoned'`, first); got != 1 {
 			t.Fatalf("abandoned handoffs = %d, want 1", got)
 		}

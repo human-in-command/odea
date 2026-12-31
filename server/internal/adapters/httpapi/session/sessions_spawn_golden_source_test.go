@@ -103,35 +103,27 @@ func TestSpawnGoldenSourceLevelPropagationPG17(t *testing.T) {
 	checkGolden(succ2ID, succ2Action, "basic")
 
 	// 4. The model-selection panel serves the recorded levels.
-	codeOf := func(sessionID int64) string {
-		t.Helper()
-		var code string
-		if err := pool.QueryRow(ctx, `SELECT code FROM sessions WHERE id = $1`, sessionID).Scan(&code); err != nil {
-			t.Fatalf("read session %d code: %v", sessionID, err)
-		}
-		return code
-	}
 	panelResp, panelBody := testhttp.RtJSON(t, srv, http.MethodGet, "/api/v3/ui/model-selection/panel", nil, opHeaders)
 	if panelResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET panel status=%d body=%s", panelResp.StatusCode, string(panelBody))
 	}
 	var panel struct {
 		Sessions []struct {
-			Code           string `json:"code"`
+			ID             int64  `json:"id"`
 			RequestedLevel string `json:"requested_level"`
 		} `json:"sessions"`
 	}
 	if err := json.Unmarshal(panelBody, &panel); err != nil {
 		t.Fatalf("unmarshal panel: %v", err)
 	}
-	panelLevels := map[string]string{}
+	panelLevels := map[int64]string{}
 	for _, s := range panel.Sessions {
-		panelLevels[s.Code] = s.RequestedLevel
+		panelLevels[s.ID] = s.RequestedLevel
 	}
-	if got := panelLevels[codeOf(succ1ID)]; got != "advanced" {
+	if got := panelLevels[succ1ID]; got != "advanced" {
 		t.Fatalf("panel successor requested_level = %q, want advanced (all=%v)", got, panelLevels)
 	}
-	if got := panelLevels[codeOf(succ2ID)]; got != "basic" {
+	if got := panelLevels[succ2ID]; got != "basic" {
 		t.Fatalf("panel downgraded successor requested_level = %q, want basic (all=%v)", got, panelLevels)
 	}
 
