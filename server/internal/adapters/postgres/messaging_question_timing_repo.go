@@ -26,10 +26,10 @@ func (r *MessagingRepo) CountOpenQuestionTiming(ctx context.Context, threadID, s
 		  AND m.deleted_at IS NULL
 		  AND m.withdrawn_at IS NULL
 		  AND m.archived_at IS NULL
-		  AND NOT (m.id = ANY($4::bigint[]))
+		  AND NOT (m.id = ANY($3::bigint[]))
 		  AND (m.thread_id = $1 OR m.author_session = $2)
 		  AND (m.expires_at IS NOT NULL OR m.urgency = 'blocking')
-		  AND (m.expires_at IS NULL OR m.expires_at > $5)
+		  AND (m.expires_at IS NULL OR m.expires_at > $4)
 		  AND EXISTS (
 		      SELECT 1 FROM request_statuses rs
 		      WHERE rs.message_id = m.id AND `+openRequestRowSQL("m", "rs")+`
