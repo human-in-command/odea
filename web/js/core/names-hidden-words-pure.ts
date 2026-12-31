@@ -1,4 +1,4 @@
-export type NameKind = 'project' | 'who' | 'family' | 'machine' | 'team' | 'label' | 'agent' | 'code';
+export type NameKind = 'project' | 'who' | 'family' | 'machine' | 'team' | 'label' | 'agent' | 'code' | 'place';
 
 const list = (text: string): string[] => text.trim().split(/\s+/);
 
@@ -54,7 +54,7 @@ const CODE_SIGNS = '23456789abcdefghijkmnpqrstuvwxyz';
 const CODE_LENGTH = 5;
 const LETTERS = 26, SUFFIX_LENGTH = 3;
 
-export const WORDS: Record<Exclude<NameKind, 'code'>, readonly string[]> = {
+export const WORDS: Record<Exclude<NameKind, 'code' | 'place'>, readonly string[]> = {
   project: PROJECTS, who: PEOPLE, family: FAMILIES, machine: MACHINES, team: TEAMS, label: LABELS,
   agent: AGENTS,
 };
@@ -65,8 +65,10 @@ export const ROUNDINGS: Record<'word' | 'code', readonly number[]> = {
   word: [ROOM, ROOM / LETTERS, LETTERS, 1], code: [1],
 };
 
+export const isCoded = (kind: NameKind): kind is 'code' | 'place' => kind === 'code' || kind === 'place';
+
 export function placesOf(kind: NameKind): number {
-  return kind === 'code' ? CODE_SIGNS.length ** CODE_LENGTH : WORDS[kind].length * ROOM;
+  return isCoded(kind) ? CODE_SIGNS.length ** CODE_LENGTH : WORDS[kind].length * ROOM;
 }
 
 function digits(value: number, signs: string, length: number): string {
@@ -79,7 +81,7 @@ function digits(value: number, signs: string, length: number): string {
 }
 
 export function nameAt(kind: NameKind, place: number): string {
-  if (kind === 'code') return digits(place, CODE_SIGNS, CODE_LENGTH);
+  if (isCoded(kind)) return digits(place, CODE_SIGNS, CODE_LENGTH) + (kind === 'place' ? '#' : '');
   const word = WORDS[kind][Math.floor(place / ROOM)] || '';
   const added = digits(place % ROOM, 'abcdefghijklmnopqrstuvwxyz', SUFFIX_LENGTH).replace(/a+$/, '');
   return word + added;

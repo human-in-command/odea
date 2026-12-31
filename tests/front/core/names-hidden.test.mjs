@@ -179,7 +179,7 @@ test('texts follow the language of the interface', () => {
 test('a place key is translated there and back', () => {
   const mask = maskOf();
   mask.masked(overview());
-  for (const key of ['s:zqxshop-claude-code@zqxbox#zqx40', 'h:zqxalice@zqxhub', 'h:zqxguest@zqxhub|clos', 'zqx40']) {
+  for (const key of ['s:zqxshop-claude-code@zqxbox#zqx40', 'h:zqxalice@zqxhub', 'h:zqxguest@zqxhub|clos', '~terminees:zqxshop', 'zqx40']) {
     const shown = mask.key(key);
     assert.ok(!PLANTED.test(shown), shown);
     assert.equal(mask.key(key), shown);
@@ -188,7 +188,7 @@ test('a place key is translated there and back', () => {
   assert.equal(maskOf(mask.places()).original(mask.key('zqx40')), 'zqx40');
 });
 
-const sessKey = (s) => `s:${s.agent_handle}#${s.chain || s.code}`;
+const sessKey = (s) => `s:${s.place_key || `${s.agent_handle}#${s.chain || s.code}`}`;
 const placesOf = (view) => {
   const idOf = new Map(view.window.sessions.map((s) => [s.code, sessKey(s)]));
   const nets = view.window.threads.map((t) => ({ id: `t:${t.id}`, ends: [...t.members.map((code) => idOf.get(code)),
@@ -201,6 +201,17 @@ const placesOf = (view) => {
   return [...view.window.sessions.map((s) => laid.sessions.get(sessKey(s))), ...nets.map((n) => laid.threads.get(n.id)),
     ...view.window.humans.map((h) => laid.humans.get(`h:${h.handle}`))].map((p) => [p.x, p.y, p.z]);
 };
+
+test('session keys sort like the real ones, whatever kind of name they start with', () => {
+  const handles = ['Zqxapi-codex@zqx1', 'agent of Zqxbob · Codex', 'agent-codex@zqx1', 'zqxshop-codex@zqx1', 'zqxshop-api-codex@zqx1',
+    'zqxshop-web-codex@zqx1', 'zqxshop-claude-code@zqx2', 'Zqx helper · Codex'];
+  const sessions = handles.flatMap((agent_handle, i) => [0, 1].map((k) => ({ session_id: 10 * i + k, agent_handle, chain: `z${i}${k}`, code: `z${i}${k}` })));
+  const order = (rows) => rows.map((s) => [sessKey(s), s.session_id]).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, id]) => id);
+  const mask = maskOf(), out = mask.masked({ sessions }).sessions;
+  assert.deepEqual(order(out), order(sessions));
+  assert.equal(mask.original(sessKey(out[0])), sessKey(sessions[0]));
+  assert.ok(!PLANTED.test(out.map(sessKey).join()));
+});
 
 test('the places are the same with the names hidden and shown', () => {
   const repos = ['zqxshop', 'Zqxapi', 'zqx-web', 'zqxatlas', 'aucun'], view = overview();

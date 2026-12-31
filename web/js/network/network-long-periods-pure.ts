@@ -79,13 +79,13 @@ export function shrinkWindow<W extends LongWindow>(w: W | null | undefined, { ma
     if (list.length < 2) continue;
     const p = list[0];
     const brief = k ? (String(k).split('/').filter(Boolean).pop() || k) : '';
-    const code = `terminees:${k || 'aucun'}`;
+    const code = `~terminees:${k || 'aucun'}`;
     const name = `${tp('net.agg_ended', { n: list.length })}${brief ? ` · ${brief}` : ''}`;
         const handoff: string[] = [];
     for (const s of list) { toward.set(s.code, code); handoff.push(s.code, ...(s.handoff_codes || [])); }
     balls.push({
       session_id: null, code, chain: code, role: name, name: name,
-      agent_handle: `terminees@${k || 'aucun'}`, agent_name: tp('ss.filter_ended'), agent_type: p.agent_type,
+      agent_handle: `~terminees@${k || 'aucun'}`, agent_name: tp('ss.filter_ended'), agent_type: p.agent_type,
       repo: p.repo, color_slot: p.color_slot, color_hex: p.color_hex ?? null, liaisons: [], state: 'ended',
       presence: null, presence_note: null, metrics: null, model: null, warning_code: null,
       wake_mode: null, last_pulse_at: null, waiting_until: null, last_seen_at: null,

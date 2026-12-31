@@ -1,4 +1,4 @@
-import { ROUNDINGS, nameAt, placesOf } from './names-hidden-words-pure.ts';
+import { ROUNDINGS, isCoded, nameAt, placesOf } from './names-hidden-words-pure.ts';
 import type { NameKind } from './names-hidden-words-pure.ts';
 
 export type KnownPlaces = Partial<Record<NameKind, [real: string, place: number][]>>;
@@ -16,7 +16,7 @@ const SPREAD = 0.618;
 const byText = (one: string, two: string): number => (one < two ? -1 : one > two ? 1 : 0);
 
 function pickPlace(kind: NameKind, target: number, low: number, high: number, avoided: Set<string>): number {
-  const roundings = ROUNDINGS[kind === 'code' ? 'code' : 'word'];
+  const roundings = ROUNDINGS[isCoded(kind) ? 'code' : 'word'];
   const fits = (place: number) => place > low && place < high && !avoided.has(nameAt(kind, place).toLowerCase());
   for (const rounding of roundings) {
     const place = Math.round(target / rounding) * rounding;
@@ -51,7 +51,7 @@ export function createNameBook(known: KnownPlaces = {}): NameBook {
     const book = bookOf(kind), step = (high - low) / (newcomers.length + 1);
     let before = low;
     newcomers.forEach((real, rank) => {
-      const swing = kind === 'code' ? (((rank + 1) * SPREAD) % 1 - 0.5) * 0.6 : 0;
+      const swing = isCoded(kind) ? (((rank + 1) * SPREAD) % 1 - 0.5) * 0.6 : 0;
       const place = pickPlace(kind, low + step * (rank + 1 + swing), before, Math.ceil(high - (newcomers.length - rank - 1)), reals);
       book.set(real, place < 0 ? anyPlace(kind, Math.max(0, before)) : place);
       if (place >= 0) before = place;

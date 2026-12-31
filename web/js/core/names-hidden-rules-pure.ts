@@ -80,7 +80,7 @@ export function namingRules(publicNames: PublicNames, say: Say): Record<string, 
   };
 
   return {
-    repo: project, project, scope_project: project, context_projects: project,
+    place_key: plain('place'), repo: project, project, scope_project: project, context_projects: project,
     code: plain('code'), chain: plain('code'), handoff_codes: plain('code'), launcher_code: plain('code'),
     live_launcher_code: plain('code'), spawn_parent_code: plain('code'), session_code: plain('code'),
     author_code: plain('code'), reader_codes: plain('code'), successor_code: plain('code'),

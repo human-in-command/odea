@@ -46,8 +46,12 @@ if (hidden) document.documentElement.classList.add('names-hidden');
 export const namesHidden = (): boolean => hidden;
 
 function keep(next: Held | null) {
-  if (next) sessionStorage.setItem(STORE, JSON.stringify(next));
-  else sessionStorage.removeItem(STORE);
+  if (!next) { sessionStorage.removeItem(STORE); return; }
+  try {
+    sessionStorage.setItem(STORE, JSON.stringify(next));
+  } catch {
+    sessionStorage.setItem(STORE, JSON.stringify({ ...next, view: null }));
+  }
 }
 
 export function openMask(): Promise<NameMask> {
