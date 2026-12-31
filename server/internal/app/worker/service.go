@@ -32,8 +32,10 @@ const (
 	lockKeyRequestFollowup   int64 = 0x61676f726100000e
 	lockKeyUpdateCheck       int64 = 0x61676f726100000f
 	lockKeyContentEncryption int64 = 0x61676f7261000010
+	lockKeyQuestionExpiry    int64 = 0x61676f7261000011
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
+	questionExpiryInterval          = 5 * time.Second
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -219,6 +221,7 @@ type Stores struct {
 	ThreadZDR          ports.ThreadZDRNoticeRepository
 	AutoAnswers        workerports.AutoAnswerRepository
 	RequestFollowups   workerports.RequestFollowupRepository
+	QuestionExpiries   workerports.QuestionExpiryRepository
 }
 
 // Service executes all periodic background tasks in odea-server:
@@ -392,6 +395,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "end_without_thread", interval: s.cfg.FastInterval, fn: s.RunEndWithoutThreadTick},
 		{name: "silent_launch", interval: s.cfg.FastInterval, fn: s.RunSilentLaunchTick},
 		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
+		{name: "question_expiry", interval: questionExpiryInterval, fn: s.RunQuestionExpiryTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},

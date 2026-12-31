@@ -54,6 +54,18 @@ func (s *Service) handoffEventData(ctx context.Context, h domain.Handoff, old do
 	return domain.HandoffEventData(h, requester, before, after, params.CreditSwitch)
 }
 
+func (s *Service) successorRelayRank(ctx context.Context, handoff domain.Handoff) int {
+	var rank int
+	s.readForLine(ctx, handoff.ID, "relay rank", func(readCtx context.Context) error {
+		before, err := s.stores.HandoffRelay.SessionRelayRank(readCtx, handoff.SessionID)
+		if err == nil && before > 0 {
+			rank = before + 1
+		}
+		return err
+	})
+	return rank
+}
+
 // readForLine runs a read made only for a thread line inside its own savepoint:
 // a failed statement would otherwise abort the handoff transaction. The line
 // then says less.

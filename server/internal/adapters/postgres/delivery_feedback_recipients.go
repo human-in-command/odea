@@ -60,7 +60,7 @@ func replacedSessionLine(ctx context.Context, querier Querier, sessionID int64) 
 
 func (r *SessionRepo) countFeedbackForOthers(ctx context.Context, querier Querier, agentID, sessionID, msgCursor int64, startedAt time.Time) (int, error) {
 	rows, err := querier.Query(ctx, `SELECT m.id, m.thread_id, m.event, m.event_data, m.content_key_id`+inboxPendingMessagesSQL+`
-		  AND m.event = 'document'`, agentID, sessionID, msgCursor, startedAt)
+		  AND m.event IN ('document', 'question_expired')`, agentID, sessionID, msgCursor, startedAt)
 	if err != nil {
 		return 0, fmt.Errorf("list pending document lines of session %d: %w", sessionID, err)
 	}

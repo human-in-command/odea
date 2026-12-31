@@ -1,4 +1,19 @@
 {
+  "already_expired": {
+    "Status": 409,
+    "Code": "already_expired",
+    "Why": "Question #31 has expired and can no longer be replaced.",
+    "WhatToDo": "Remove this ID from 'request.replaces' and resend the question.",
+    "Resource": "",
+    "ID": null,
+    "Fields": null,
+    "RetryAfterS": 0,
+    "Details": {
+      "request_id": 31
+    },
+    "Kind": {},
+    "Cause": null
+  },
   "already_withdrawn": {
     "Status": 409,
     "Code": "already_withdrawn",

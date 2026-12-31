@@ -10,6 +10,18 @@ import (
 	"odea/server/internal/domain"
 )
 
+const sessionRelayRankSQL = `(SELECT count(*) FROM sessions o WHERE o.lineage_id = s.lineage_id AND o.id <= s.id)`
+
+func (r *OrchestrationRepo) SessionRelayRank(ctx context.Context, sessionID int64) (int, error) {
+	var rank int
+	if err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
+		SELECT `+sessionRelayRankSQL+` FROM sessions s WHERE s.id = $1
+	`, sessionID).Scan(&rank); err != nil {
+		return 0, fmt.Errorf("read the relay rank of session %d: %w", sessionID, err)
+	}
+	return rank, nil
+}
+
 func startSessionLineage(ctx context.Context, db Querier, sessionID int64) (int64, error) {
 	var lineageID int64
 	if err := db.QueryRow(ctx, `

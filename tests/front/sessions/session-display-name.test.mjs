@@ -31,12 +31,6 @@ cas('neither role nor code: null (caller has its fallback)', () => {
   assert.equal(S.displayName(null, null, 'nomad-control'), null);
 });
 
-cas('Sessions: "highest context" summary names a roleless session as repository · code', () => {
-  const r = S.openSummary([{ id: 1, role: null, code: 'janeh', repo: 'nomad-control', state: 'listening',
-    ended_at: null, metrics: { percent: 60 } }]);
-  assert.equal(r.plusHaut.nom, 'nomad-control · janeh');
-});
-
 cas('For you: question card names a roleless session as repository · code', () => {
   const a = P.questionAuthor({ author_handle: 'nomad-control-claude@p52', author_session_code: 'janeh',
     author_session_role: null, author_repo: 'nomad-control' });

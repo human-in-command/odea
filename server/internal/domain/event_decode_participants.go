@@ -152,6 +152,7 @@ type rawInvitedPayload struct {
 	Reasoning     flexOptString          `json:"reasoning"`
 	ReasoningAlt  flexOptString          `json:"raisonnement"`
 	Refusals      []ChainRefusal         `json:"refusals"`
+	Relay         int                    `json:"relay"`
 	RequestedBy   string                 `json:"requested_by"`
 	Requester     string                 `json:"requester"`
 	ResetCycle    string                 `json:"reset_cycle"`
@@ -316,6 +317,7 @@ func buildHandoffDetail(r rawInvitedPayload) *HandoffDetail {
 		Reason:               firstNonEmpty(r.Reason, r.AltReason),
 		Reasoning:            reasoning,
 		ReasoningSet:         r.ReasoningAlt.Set || r.Reasoning.Set,
+		Relay:                r.Relay,
 		RequestedBy:          r.RequestedBy,
 		Requester:            r.Requester,
 		Stage:                r.Stage,

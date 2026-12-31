@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -239,4 +240,33 @@ type abandonedRelay struct{ *recordingRelay }
 
 func (abandonedRelay) SetAbandonedHandoffSuccessor(context.Context, int64, int64) error {
 	return nil
+}
+
+type rankedRelay struct{ lineRelay }
+
+func (rankedRelay) SessionRelayRank(context.Context, int64) (int, error) { return 6, nil }
+
+func TestHandoffLineCountsTheRelayOnlyWhenTheCodeIsKept(t *testing.T) {
+	for _, kept := range []bool{true, false} {
+		harness, store := newLineReadsHarness(t, "")
+		harness.svc.stores.HandoffRelay = rankedRelay{lineRelay{HandoffRelayRepository: harness.svc.stores.HandoffRelay, store: store}}
+		handoff := seedLineHandoff(t, harness, domain.HandoffStateLaunch, domain.HandoffTriggerManual)
+		actionID := int64(5)
+		handoff.ActionID = &actionID
+		harness.repo.handoffs[harness.sess.ID] = handoff
+		successor := harness.sess
+		successor.ID = 602
+		if !kept {
+			successor.Code = "s602w"
+		}
+		if err := harness.svc.tx.WithinTx(harness.ctx, func(txCtx context.Context) error {
+			_, _, _, err := harness.svc.CompleteHandoffInAttachTx(txCtx, domain.Action{ID: actionID}, successor, handoff.ID, harness.now)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if said := strings.Contains(string(store.lines[len(store.lines)-1]), `"relay":7`); said != kept {
+			t.Errorf("code kept %v: line %s", kept, store.lines[len(store.lines)-1])
+		}
+	}
 }

@@ -288,6 +288,7 @@ type UsageLineageStep struct {
 	EndedAt          *string            `json:"ended_at"`
 	HandoffCause     *UsageHandoffCause `json:"handoff_cause"`
 	HandoffDurationS *int64             `json:"handoff_duration_s"`
+	Relay            int                `json:"relay,omitempty"`
 }
 
 // UsageSessionMinuteEvent describes one notable event on a session minute.

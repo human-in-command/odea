@@ -132,6 +132,12 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 		Successor:            detail.Successor,
 		SuccessorSessionID:   detail.SuccessorSessionID,
 	}
+	if detail.Relay > 0 {
+		kept.Relay = detail.Relay
+		if tool, ok := detail.Changes["tool"]; ok {
+			kept.Changes = map[string][2]string{"tool": tool}
+		}
+	}
 	shared = InvitedEvent{Actor: EventActor{Kind: EventActorSystem}, Cause: InviteCauseHandoff, Handoff: &kept}
 	text := func(v string) string {
 		if v != "" {
@@ -146,8 +152,21 @@ func SharedHandoffLine(data []byte) (content string, shared InvitedEvent) {
 	case HandoffLineStageLaunchRequested:
 		return HandoffLaunchRequestedContent(pred), shared
 	default:
-		return HandoffLineContent(pred, text(kept.Successor)), shared
+		named := kept
+		named.Predecessor, named.Successor = pred, text(kept.Successor)
+		return HandoffTakeoverContent(named), shared
 	}
+}
+
+func HandoffTakeoverContent(line HandoffDetail) string {
+	if line.Relay <= 0 {
+		return HandoffLineContent(line.Predecessor, line.Successor)
+	}
+	content := fmt.Sprintf("handoff: %s, relay %d", line.Successor, line.Relay)
+	if tool, ok := line.Changes["tool"]; ok {
+		content += fmt.Sprintf(", %s → %s", WelcomeToolLabel(tool[0]), WelcomeToolLabel(tool[1]))
+	}
+	return content
 }
 
 func HandoffLineContent(predecessor, successor string) string {

@@ -170,7 +170,7 @@ func FormatQuestionLeaveUnblockNote(unblocked []QuestionUnblocked) string {
 }
 
 func CarriesSystemAnswer(event string, eventData []byte) bool {
-	if CarriesDeckAnswer(eventData) {
+	if CarriesDeckAnswer(eventData) || event == string(EventKindQuestionExpired) {
 		return true
 	}
 	unblocks := event == string(MessageEventLeft) || event == string(MessageEventRemoved) ||

@@ -51,6 +51,7 @@ func TestPlanAutoAnswerReasons(t *testing.T) {
 		{"shared thread", func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.ThreadShared = true }, apiv3.AutoAnswerReasonSharedThread},
 		{"several humans", func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.HumanCount = 2 }, apiv3.AutoAnswerReasonSeveralHumans},
 		{"each answers", func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.AnswerMode = apiv3.QuestionAnswerModeEach }, apiv3.AutoAnswerReasonEachAnswers},
+		{"timed", func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.Timed = true }, apiv3.AutoAnswerReasonTimed},
 		{"held", func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.Held = true }, apiv3.AutoAnswerReasonHeld},
 		{"off", func(_ *AutoAnswerCard, th *AutoAnswerThresholds) { th.Global = setting(apiv3.AutoAnswerThresholdNever) }, apiv3.AutoAnswerReasonOff},
 		{"global absent", func(_ *AutoAnswerCard, th *AutoAnswerThresholds) { th.Global = AutoAnswerSetting{} }, apiv3.AutoAnswerReasonOff},
@@ -82,6 +83,7 @@ func TestPlanAutoAnswerOrderPairs(t *testing.T) {
 		apiv3.AutoAnswerReasonSharedThread:     func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.ThreadShared = true },
 		apiv3.AutoAnswerReasonSeveralHumans:    func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.HumanCount = 3 },
 		apiv3.AutoAnswerReasonEachAnswers:      func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.AnswerMode = apiv3.QuestionAnswerModeEach },
+		apiv3.AutoAnswerReasonTimed:            func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.Timed = true },
 		apiv3.AutoAnswerReasonHeld:             func(c *AutoAnswerCard, _ *AutoAnswerThresholds) { c.Held = true },
 		apiv3.AutoAnswerReasonOff: func(_ *AutoAnswerCard, th *AutoAnswerThresholds) {
 			th.Global = setting(apiv3.AutoAnswerThresholdNever)

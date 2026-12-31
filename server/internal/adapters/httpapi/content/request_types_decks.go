@@ -10,11 +10,11 @@ type openBody struct {
 	Title    string            `json:"title" api:"required,min=1"`
 	Nature   string            `json:"nature" api:"hidden"`
 	Audience string            `json:"audience" api:"null"`
-	State    string            `json:"state" api:"hidden"`
+	State    string            `json:"state" api:"null,enum=draft|ready"`
 	Choices  []json.RawMessage `json:"choices" api:"hidden"`
 	Display  string            `json:"display" api:"null"`
 	Pinned   bool              `json:"pinned" api:"default=false"`
-	Question *string           `json:"question" api:"hidden"`
+	Question *string           `json:"question" api:"null,max=120"`
 }
 
 type depositBody struct {
@@ -31,8 +31,18 @@ type versionBody struct {
 	Pinned  *bool   `json:"pinned"`
 }
 
-type uiDetachDeckBody struct {
-	_              struct{} `api:"name=UiDetachDeckIn"`
+type deckPatchBody struct {
+	_        struct{} `api:"name=DeckPatchIn,optional"`
+	Question *string  `json:"question" api:"required,null,max=120"`
+}
+
+type deckReadyBody struct {
+	_        struct{} `api:"name=DeckReadyIn,optional"`
+	Withdraw bool     `json:"withdraw" api:"default=false"`
+}
+
+type detachDeckBody struct {
+	_              struct{} `api:"name=DetachDeckIn,optional"`
 	TargetThreadID *int64   `json:"target_thread_id" api:"min=1.0"`
 }
 

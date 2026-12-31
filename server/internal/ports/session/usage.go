@@ -128,6 +128,7 @@ type LineageSessionRow struct {
 	AccountLabel string
 	StartedAt    time.Time
 	EndedAt      *time.Time
+	Relay        int
 }
 
 type SessionLineageData struct {

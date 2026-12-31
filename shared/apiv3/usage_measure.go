@@ -62,7 +62,7 @@ type ActivityTokens struct {
 	CacheWrite          *int64   `json:"cache_write,omitempty" api:"required,nonnull"`
 	CacheWrite5m        *int64   `json:"cache_write_5m,omitempty"`
 	CacheWrite1h        *int64   `json:"cache_write_1h,omitempty"`
-	PromptTokens        *int64   `json:"prompt_tokens,omitempty" api:"hidden"`
+	PromptTokens        *int64   `json:"prompt_tokens,omitempty"`
 	PromptTokensPerCall *int64   `json:"prompt_tokens_per_call,omitempty"`
 	Requests            *int     `json:"requests,omitempty"`
 }

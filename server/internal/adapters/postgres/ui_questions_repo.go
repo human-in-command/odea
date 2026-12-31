@@ -28,7 +28,7 @@ func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID i
 	)
 	err := r.q(ctx).QueryRow(ctx, `
 		SELECT m.thread_id, t.state, t.owner_user_id, t.team_id,
-		       m.kind, m.answer_mode, m.answered_at, m.withdrawn_at, m.options, m.content_key_id
+		       m.kind, m.answer_mode, m.answered_at, m.withdrawn_at, m.options, m.content_key_id, m.expires_at
 		FROM messages m
 		JOIN threads t ON t.id = m.thread_id
 		WHERE m.id = $2
@@ -46,6 +46,7 @@ func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID i
 		&row.WithdrawnAt,
 		&row.RawOptions,
 		&contentKeyID,
+		&row.ExpiresAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -374,7 +375,7 @@ func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQu
 }
 
 func withdrawForEveryoneInTx(ctx context.Context, tx pgx.Tx, params uiports.CloseUIQuestionTxParams, enc contentCrypto) error {
-	if _, err := enc.markMessageWithdrawn(ctx, tx, params.RequestID, params.HumanAgentID, params.Reason, params.Now); err != nil {
+	if _, err := enc.markMessageWithdrawn(ctx, tx, params.RequestID, &params.HumanAgentID, params.Reason, params.Now); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM question_reminders WHERE message_id = $1`, params.RequestID); err != nil {

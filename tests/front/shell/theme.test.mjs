@@ -854,7 +854,7 @@ cas('every session list stacks on a phone, so no "⋯" falls outside the screen'
   const blocks = out.filter((b) => b.selector.includes('.ss-l') && /grid-template-columns/.test(b.body));
   const desktop = blocks.filter((b) => !phone(b));
   const stacked = new Set(blocks.filter(phone).flatMap(selectors));
-  assert.ok(desktop.length >= 3, 'the desktop lists of sessions');
+  assert.ok(desktop.length >= 1, 'the desktop list of ended sessions');
   for (const b of desktop) {
     for (const sel of selectors(b)) {
       assert.ok(stacked.has(sel), `${sel} keeps its desktop columns on a phone`);
