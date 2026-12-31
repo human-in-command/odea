@@ -15,18 +15,20 @@ import (
 	"odea/connector/internal/machine"
 	"odea/connector/internal/mcpconf"
 	"odea/connector/internal/state"
+	"odea/shared/toolcompat"
 )
 
 const (
-	Tool             = "claude-code"
-	MessagingVersion = "2.1.224"
-	Envelope         = "cross-session-message"
+	Tool     = "claude-code"
+	Envelope = "cross-session-message"
 
 	Credentials = "~/.claude/.credentials.json"
 	ConfigJSON  = "~/.claude.json"
 )
 
 var (
+	MessagingVersion = toolcompat.Since(Tool, toolcompat.FeatureMessaging)
+
 	VersionRe     = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
 	bgJobRe       = regexp.MustCompile(`backgrounded\s*·\s*([0-9a-f]{6,16})`)
 	jobRe         = regexp.MustCompile(`^[0-9a-f]{6,16}$`)
