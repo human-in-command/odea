@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -14,11 +15,11 @@ func seenCommands(folder, command, url string) ProjectCommandSet {
 
 func observed(t *testing.T, known []ProjectCommandSet, seen ProjectCommandSet) ProjectCommandSet {
 	t.Helper()
-	save, _ := ObserveProjectCommands(known, seen)
-	if save == nil {
-		t.Fatal("nothing to save")
+	held, _, _ := ObserveProjectCommands(known, seen)
+	if held == nil {
+		t.Fatal("no set answers")
 	}
-	return *save
+	return *held
 }
 
 func approvedSet(t *testing.T) ProjectCommandSet {
@@ -53,19 +54,33 @@ func TestChangedProjectCommandsLoseTheApproval(t *testing.T) {
 	}
 }
 
-func TestSameProjectCommandsInAnotherFolderStayApproved(t *testing.T) {
+func TestSameProjectCommandsInAnotherFolderRecordNothing(t *testing.T) {
 	approved := approvedSet(t)
-	other := observed(t, []ProjectCommandSet{approved}, seenCommands("/repo/tree", "print-key", "https://one.example"))
-	if other.State() != apiv3.ProjectCommandsApproved || other.ID != 0 {
-		t.Fatalf("other = %+v", other)
+	held, write, drop := ObserveProjectCommands([]ProjectCommandSet{approved},
+		seenCommands("/repo/tree", "print-key", "https://one.example"))
+	if held == nil || held.State() != apiv3.ProjectCommandsApproved || write || drop != 0 {
+		t.Fatalf("held = %+v, write = %v, drop = %d", held, write, drop)
 	}
 }
 
 func TestRemovedProjectCommandsForgetTheApproval(t *testing.T) {
 	approved := approvedSet(t)
-	save, remove := ObserveProjectCommands([]ProjectCommandSet{approved}, ProjectCommandSet{Project: "/repo", Folder: "/repo"})
-	if save != nil || remove != approved.ID {
-		t.Fatalf("save = %v, remove = %d", save, remove)
+	held, write, drop := ObserveProjectCommands([]ProjectCommandSet{approved}, ProjectCommandSet{Project: "/repo", Folder: "/repo"})
+	if held != nil || write || drop != approved.ID {
+		t.Fatalf("held = %v, write = %v, drop = %d", held, write, drop)
+	}
+}
+
+func TestOnlyUnseenSetsOutsideTheProjectFolderGoStale(t *testing.T) {
+	now := time.Unix(0, 0).Add(100 * 24 * time.Hour)
+	old, recent := now.Add(-31*24*time.Hour), now.Add(-29*24*time.Hour)
+	stale := StaleProjectCommandSets([]ProjectCommandSet{
+		{ID: 1, Project: "/repo", Folder: "/repo", SeenAt: old},
+		{ID: 2, Project: "/repo", Folder: "/repo/gone", SeenAt: old},
+		{ID: 3, Project: "/repo", Folder: "/repo/tree", SeenAt: recent},
+	}, now)
+	if !slices.Equal(stale, []int64{2}) {
+		t.Fatalf("stale = %v", stale)
 	}
 }
 

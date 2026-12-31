@@ -12,6 +12,7 @@ const (
 	maxCommandsPerProject         = 100
 	maxProjectCommandBytes        = 16 << 10
 	maxProjectCommandFieldBytes   = 4 << 10
+	unseenProjectCommandsKept     = 30 * 24 * time.Hour
 )
 
 type ProjectCommandSet struct {
@@ -61,7 +62,7 @@ func boundedText(text string, limit int) bool {
 	return len(text) <= limit && !HoldsNUL(text)
 }
 
-func ObserveProjectCommands(known []ProjectCommandSet, seen ProjectCommandSet) (save *ProjectCommandSet, remove int64) {
+func ObserveProjectCommands(known []ProjectCommandSet, seen ProjectCommandSet) (held *ProjectCommandSet, write bool, drop int64) {
 	var current ProjectCommandSet
 	for _, set := range known {
 		if set.Folder == seen.Folder {
@@ -69,13 +70,17 @@ func ObserveProjectCommands(known []ProjectCommandSet, seen ProjectCommandSet) (
 		}
 	}
 	if len(seen.Commands) == 0 {
-		return nil, current.ID
+		return nil, false, current.ID
 	}
 	seen.ID = current.ID
 	seen.Fingerprint = apiv3.ProjectCommandsFingerprint(seen.Commands)
+	if cover := coveringProjectCommands(known, seen); cover != nil {
+		cover.SeenAt = seen.SeenAt
+		return cover, cover.Folder != cover.Project, current.ID
+	}
 	if current.Fingerprint == seen.Fingerprint && current.Project == seen.Project {
 		current.SeenAt = seen.SeenAt
-		return &current, 0
+		return &current, true, 0
 	}
 	seen.Lapsed = current.Lapsed
 	for _, set := range known {
@@ -84,11 +89,37 @@ func ObserveProjectCommands(known []ProjectCommandSet, seen ProjectCommandSet) (
 		}
 		if set.Fingerprint == seen.Fingerprint {
 			seen.Lapsed, seen.ApprovedAt, seen.ApprovedBy = false, set.ApprovedAt, set.ApprovedBy
-			return &seen, 0
+			return &seen, true, 0
 		}
 		seen.Lapsed = true
 	}
-	return &seen, 0
+	return &seen, true, 0
+}
+
+func coveringProjectCommands(known []ProjectCommandSet, seen ProjectCommandSet) *ProjectCommandSet {
+	if seen.Folder == seen.Project {
+		return nil
+	}
+	var cover *ProjectCommandSet
+	for _, set := range known {
+		if set.Folder == seen.Folder || set.Project != seen.Project || set.Fingerprint != seen.Fingerprint {
+			continue
+		}
+		if cover == nil || set.ApprovedAt != nil {
+			cover = &set
+		}
+	}
+	return cover
+}
+
+func StaleProjectCommandSets(known []ProjectCommandSet, now time.Time) []int64 {
+	var stale []int64
+	for _, set := range known {
+		if set.Folder != set.Project && now.Sub(set.SeenAt) > unseenProjectCommandsKept {
+			stale = append(stale, set.ID)
+		}
+	}
+	return stale
 }
 
 func DecideProjectCommands(known []ProjectCommandSet, decision ProjectCommandDecision) ([]ProjectCommandSet, *Refusal) {

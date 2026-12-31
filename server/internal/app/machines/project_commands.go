@@ -37,15 +37,24 @@ func (s *Service) ReportProjectCommands(
 		if err != nil {
 			return err
 		}
+		known, err := s.stores.ProjectCommands.ListProjectCommandSets(txCtx, actor.MachineID)
+		if err != nil {
+			return err
+		}
 		for _, entry := range report.Projects {
 			seen := domain.ProjectCommandSet{MachineID: actor.MachineID, OwnerUserID: ownerUserID,
 				Project: entry.Project, Folder: entry.Folder, Commands: entry.Commands, SeenAt: now.UTC()}
-			verdict, err := s.observeProjectCommands(txCtx, seen)
-			if err != nil {
+			var verdict *apiv3.ProjectCommandsVerdict
+			if known, verdict, err = s.observeProjectCommands(txCtx, known, seen); err != nil {
 				return err
 			}
 			if verdict != nil {
 				verdicts = append(verdicts, *verdict)
+			}
+		}
+		for _, setID := range domain.StaleProjectCommandSets(known, now.UTC()) {
+			if err := s.stores.ProjectCommands.DeleteProjectCommandSet(txCtx, setID); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -56,22 +65,31 @@ func (s *Service) ReportProjectCommands(
 	return verdicts, nil
 }
 
-func (s *Service) observeProjectCommands(ctx context.Context, seen domain.ProjectCommandSet) (*apiv3.ProjectCommandsVerdict, error) {
-	known, err := s.stores.ProjectCommands.ListProjectCommandSets(ctx, seen.MachineID)
-	if err != nil {
-		return nil, err
+func (s *Service) observeProjectCommands(
+	ctx context.Context,
+	known []domain.ProjectCommandSet,
+	seen domain.ProjectCommandSet,
+) ([]domain.ProjectCommandSet, *apiv3.ProjectCommandsVerdict, error) {
+	held, write, drop := domain.ObserveProjectCommands(known, seen)
+	if drop != 0 {
+		if err := s.stores.ProjectCommands.DeleteProjectCommandSet(ctx, drop); err != nil {
+			return nil, nil, err
+		}
+		known = slices.DeleteFunc(known, func(set domain.ProjectCommandSet) bool { return set.ID == drop })
 	}
-	save, remove := domain.ObserveProjectCommands(known, seen)
-	if remove != 0 {
-		return nil, s.stores.ProjectCommands.DeleteProjectCommandSet(ctx, remove)
+	if held == nil {
+		return known, nil, nil
 	}
-	if save == nil {
-		return nil, nil
+	if write {
+		setID, err := s.stores.ProjectCommands.SaveProjectCommandSet(ctx, *held)
+		if err != nil {
+			return nil, nil, err
+		}
+		held.ID = setID
+		known = slices.DeleteFunc(known, func(set domain.ProjectCommandSet) bool { return set.ID == setID })
+		known = append(known, *held)
 	}
-	if _, err := s.stores.ProjectCommands.SaveProjectCommandSet(ctx, *save); err != nil {
-		return nil, err
-	}
-	return &apiv3.ProjectCommandsVerdict{Folder: save.Folder, Fingerprint: save.Fingerprint, State: save.State()}, nil
+	return known, &apiv3.ProjectCommandsVerdict{Folder: seen.Folder, Fingerprint: held.Fingerprint, State: held.State()}, nil
 }
 
 func (s *Service) ListProjectCommands(ctx context.Context, actor domain.Actor, machineID int64) ([]domain.ProjectCommandSet, error) {

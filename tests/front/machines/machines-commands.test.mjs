@@ -7,11 +7,11 @@ const row = (folder, state, fingerprint = 'f1', command = 'print-key') => ({
   commands: [{ server: 'tracker', command, url: 'https://one.example/mcp' }],
 });
 
-test('folders sharing one project and command set show once, awaiting ones first', () => {
+test('rows sharing one project and command set show once, awaiting ones first', () => {
   const groups = projectCommandGroups([row('/repo', 'approved'), row('/repo/w1', 'pending', 'f2'),
     row('/repo/w2', 'pending', 'f2'), { ...row('/empty', 'pending'), commands: [] }]);
-  assert.deepEqual(groups.map((group) => [group.folders, group.canApprove, group.canWithdraw]),
-    [[['/repo/w1', '/repo/w2'], true, false], [['/repo'], false, true]]);
+  assert.deepEqual(groups.map((group) => [group.folder, group.canApprove, group.canWithdraw]),
+    [['/repo/w1', true, false], ['/repo', false, true]]);
 });
 
 test('a changed set can only be approved again', () => {

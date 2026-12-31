@@ -21,8 +21,11 @@ type commandGated interface {
 }
 
 func (c *Connector) ProjectCommandGate(folder string, commands []apiv3.ProjectCommand) error {
-	entry := apiv3.ProjectCommandsEntry{Project: c.commandProject(folder), Folder: folder, Commands: commands}
-	verdicts, err := c.sendProjectCommands([]apiv3.ProjectCommandsEntry{entry})
+	entry, err := c.commandEntry(folder, commands)
+	var verdicts []apiv3.ProjectCommandsVerdict
+	if err == nil {
+		verdicts, err = c.sendProjectCommands([]apiv3.ProjectCommandsEntry{entry})
+	}
 	if err != nil {
 		return contract.NewProjectCommandsRefusal(fmt.Sprintf(
 			"the helper commands of %s/.mcp.json could not be checked for approval (%v): "+
@@ -39,12 +42,12 @@ func (c *Connector) ProjectCommandGate(folder string, commands []apiv3.ProjectCo
 			"the machine owner reads and approves them in the Machines view", folder))
 }
 
-func (c *Connector) commandProject(folder string) string {
+func (c *Connector) commandEntry(folder string, commands []apiv3.ProjectCommand) (apiv3.ProjectCommandsEntry, error) {
 	project, err := machine.ResolveProject(folder, c.ProjectRules())
 	if err != nil {
-		return folder
+		return apiv3.ProjectCommandsEntry{}, err
 	}
-	return project.Root
+	return apiv3.ProjectCommandsEntry{Project: project.Root, Folder: machine.RealPath(folder), Commands: commands}, nil
 }
 
 func (c *Connector) sendProjectCommands(entries []apiv3.ProjectCommandsEntry) ([]apiv3.ProjectCommandsVerdict, error) {
@@ -84,6 +87,7 @@ func (c *Connector) declareProjectCommands() {
 
 func (c *Connector) projectCommandEntries() []apiv3.ProjectCommandsEntry {
 	var entries []apiv3.ProjectCommandsEntry
+	seen := map[string]bool{}
 	for _, folder := range c.approvedProjectFolders() {
 		read, err := mcpconf.ReadProjectFile(folder)
 		if err != nil || len(entries) >= maxReportedProjects {
@@ -93,7 +97,12 @@ func (c *Connector) projectCommandEntries() []apiv3.ProjectCommandsEntry {
 		if commands == nil {
 			commands = []apiv3.ProjectCommand{}
 		}
-		entries = append(entries, apiv3.ProjectCommandsEntry{Project: folder, Folder: folder, Commands: commands})
+		entry, err := c.commandEntry(folder, commands)
+		if err != nil || seen[entry.Folder] {
+			continue
+		}
+		seen[entry.Folder] = true
+		entries = append(entries, entry)
 	}
 	return entries
 }

@@ -28,7 +28,7 @@ function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: (err
   const approve = group.canApprove;
   const label = tp(approve ? 'machines.commands_approve' : 'machines.commands_withdraw');
   const button = h('button', { class: 'btn small', type: 'button', text: label,
-    'aria-label': `${label} · ${visibleText(group.folder)}`,
+    'aria-label': `${label} · ${visibleText(group.project)}`,
     dataset: { key: `commands|${machineId}|${group.key}` } }) as HTMLButtonElement;
   button.addEventListener('click', async () => {
     button.disabled = true;
@@ -46,7 +46,6 @@ function groupRow(machineId: MachineId, group: ProjectCommandGroup, redraw: (err
       h('span', { class: 'ml-chip-state', text: tp(group.stateKey) })),
     h('div', { class: 'ml-sub-right mcp-actions' }, button),
     h('div', { class: 'mcp-detail' },
-      group.folders.map((folder) => h('span', { class: 'mono ml-muted mcp-command', text: visibleText(folder) })),
       commandList(group)));
 }
 
