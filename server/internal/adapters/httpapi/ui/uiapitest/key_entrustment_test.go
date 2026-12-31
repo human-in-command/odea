@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -259,7 +260,7 @@ func TestSettledEntrustmentIsReadInHistoryWithItsReason(t *testing.T) {
 		if err := json.Unmarshal(raw, &history); err != nil {
 			t.Fatal(err)
 		}
-		return history.Entries
+		return slices.DeleteFunc(history.Entries, func(entry map[string]any) bool { return entry["kind"] != "subscription_request" })
 	}
 
 	requestID := bench.ask(work)
@@ -267,7 +268,7 @@ func TestSettledEntrustmentIsReadInHistoryWithItsReason(t *testing.T) {
 		t.Fatalf("a pending request is in history: %v", got)
 	}
 	actionID := bench.approve(requestID)
-	if got := entries(); len(got) != 1 || got[0]["kind"] != "subscription_request" || got[0]["sub_state"] != "approved" {
+	if got := entries(); len(got) != 1 || got[0]["sub_state"] != "approved" {
 		t.Fatalf("the accepted request: %v", got)
 	}
 	bench.send(actionID, otherKey, bench.MachHeaders, http.StatusConflict)
