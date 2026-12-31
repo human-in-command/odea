@@ -268,6 +268,10 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		l := domain.CognitiveLevel(*vf.levelVal)
 		level = &l
 	}
+	var formerIDs []int64
+	if isOwned {
+		formerIDs = b.fold.Folded[sr.id]
+	}
 	sessEntry := OverviewSession{
 		SessionID:         sr.id,
 		Code:              sr.code,
@@ -313,6 +317,7 @@ func (b *overviewSessionBuild) buildOverviewSessionEntry(sr overviewSessRow) Ove
 		HandedOff:         b.fold.HandedOff[sr.id],
 		Chain:             chainCode,
 		HandoffCodes:      handoffCodes,
+		HandoffSessionIDs: formerIDs,
 		handoffSessionIDs: b.fold.Folded[sr.id],
 		PublicNameSource:  vf.pubSrcVal,
 		Handoff:           domain.PulseHandoffOf(domain.HandoffState(sr.handoffState)),

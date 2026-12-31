@@ -15,9 +15,12 @@ func TestBuildSessionLives(t *testing.T) {
 		if state == HandoffStateDone {
 			h.DoneAt = &woken
 		}
+		if successor != "" {
+			h.SuccessorID = 2
+		}
 		return []LifeHandoff{h}
 	}
-	resume := []LifeResume{{SessionID: 1, Code: "next1", StartedAt: woken}}
+	resume := []LifeResume{{SessionID: 1, Code: "next1", StartedAt: woken, ID: 2}}
 
 	for _, tc := range []struct {
 		name     string
@@ -47,7 +50,10 @@ func TestBuildSessionLives(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			sessions := []LifeSession{{ID: 1, Code: "first", StartedAt: start, EndedAt: tc.ended}}
 			got := BuildSessionLives(sessions, tc.handoffs, tc.resumes, nil)
-			tc.want.Code, tc.want.StartedAt = "first", start
+			tc.want.ID, tc.want.Code, tc.want.StartedAt = 1, "first", start
+			if tc.want.SuccessorCode != "" {
+				tc.want.SuccessorID = 2
+			}
 			if !reflect.DeepEqual(got, []SessionLife{tc.want}) {
 				t.Fatalf("lives = %+v, want %+v", got, tc.want)
 			}

@@ -22,7 +22,7 @@ const NUMBER = /^\d+$/;
 const STRUCTURES = new Set(`
   activity agents answer auto_handoff background_job_agents cache_lifetime children closed compaction_requested
   context context_half_hours context_projects context_tags counts deliveries delivery_blocked disconnection effort
-  efforts end external guests handoff handoff_codes human_members human_participants humans items last3 last_activity
+  efforts end external guests handoff handoff_codes handoff_session_ids human_members human_participants humans items last3 last_activity
   last_hour launch_thread liaisons lifetime lives machines members messages metrics next_wakeup open organizations
   origin presence proposed reader_codes recent recent_series requested requested_effort requested_end resume roots
   scheduled_wakeups series sessions sessions_by_type shades shared_threads sharing slices slots spaces takeover_of

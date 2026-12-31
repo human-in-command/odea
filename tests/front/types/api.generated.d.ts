@@ -10374,10 +10374,12 @@ export interface UiHistoryEffort {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.historyLife */
 export interface UiHistoryLife {
+  session_id: number;
   session_code: string;
   started_at: string;
   ended_at: string | null;
   successor_code: string | null;
+  successor_session_id?: number;
   succession: DomainSessionSuccession | null;
   hibernated_at: string | null;
   woken_at: string | null;
@@ -11042,6 +11044,7 @@ export interface UiOverviewSession {
   handed_off: number;
   chain: string;
   handoff_codes: string[] | null;
+  handoff_session_ids?: number[];
   public_name_source?: string;
   machine?: string;
   tool_account_id?: number;

@@ -134,6 +134,7 @@ type OverviewSession struct {
 	HandedOff         int                         `json:"handed_off"`
 	Chain             string                      `json:"chain"`
 	HandoffCodes      []string                    `json:"handoff_codes"`
+	HandoffSessionIDs []int64                     `json:"handoff_session_ids,omitempty"`
 	handoffSessionIDs []int64                     `json:"-"`
 	PublicNameSource  *string                     `json:"public_name_source,omitempty"`
 	Machine           string                      `json:"machine,omitempty"`

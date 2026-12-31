@@ -52699,6 +52699,7 @@ components:
         - ended_at
         - hibernated_at
         - session_code
+        - session_id
         - started_at
         - succession
         - successor_code
@@ -52720,6 +52721,8 @@ components:
             - 'null'
         session_code:
           type: string
+        session_id:
+          type: integer
         started_at:
           type: string
         succession:
@@ -52734,6 +52737,8 @@ components:
           type:
             - string
             - 'null'
+        successor_session_id:
+          type: integer
         woken_at:
           type:
             - string
@@ -54509,6 +54514,10 @@ components:
           type:
             - integer
             - 'null'
+        handoff_session_ids:
+          type: array
+          items:
+            type: integer
         hibernated:
           type: boolean
         hibernated_at:

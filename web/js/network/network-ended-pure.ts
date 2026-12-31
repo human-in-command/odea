@@ -27,8 +27,10 @@ export function withoutTerminated<W extends SceneWindow>(w: W|null|undefined, sl
   if (!w) return w;
   const sessions = w.sessions || [];
   const hidden = (s: UiSession) => s.state === 'ended' && !isHibernatedSession(s) && (!slice || !aliveDuring(s, slice));
+  const shown = sessions.filter((s) => !hidden(s));
+  if (shown.length === sessions.length) return w;
   const parts = new Set(sessions.filter(hidden).map((s) => s.code));
-  if (!parts.size) return w;
+  for (const s of shown) parts.delete(s.code);
     const threads: UiThread[] = [];
   for (const t of w.threads || []) {
     const ts = (t.sessions || []).filter((p) => !parts.has(p.code));
@@ -40,7 +42,7 @@ export function withoutTerminated<W extends SceneWindow>(w: W|null|undefined, sl
   const guards = new Set(threads.map((t) => t.id));
   const humans = (w.humans || []).map((x) => ({ ...x,
     threads: (x.threads || []).filter((p) => guards.has(p.thread_id)) }));
-  return { ...w, sessions: sessions.filter((s) => !parts.has(s.code)), threads: threads, humans: humans } as unknown as W;
+  return { ...w, sessions: shown, threads: threads, humans: humans } as unknown as W;
 }
 
 // Live only: drop closed threads and sessions holding only closed threads unless working; replay keeps history.

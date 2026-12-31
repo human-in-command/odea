@@ -33,6 +33,7 @@ import type {
   PulseAgent, PulseLine, PulseSession, StripSheet, UiSession,
 } from '../../../tests/front/types/network-panels.ts';
 import type { notePulseClock as notePulseClockFn } from '../shell/state.ts';
+import { formerCodes } from '../sessions/session-relays-pure.ts';
 
 function sharingMark(t: OverviewThread) {
   if (!t.sharing) return null;
@@ -491,8 +492,8 @@ function sheetSession(s: OverviewSession, ctx: PanelsCtx) {
       : (s.session_id ? kv(tp('net.kv_model'), tp('net.unknown')) : null),
     s.is_mine ? kv(tp('cache.lbl_session'), sessionCacheText(s.cache_lifetime)) : null,
     s.handed_off ? kv(tp('net.kv_handoff'), h('span', {
-      title: (s.handoff_codes || []).length
-        ? tp('net.prev_sessions_tip', { codes: (s.handoff_codes || []).join(', ') }) : '',
+      title: formerCodes(s).length
+        ? tp('net.prev_sessions_tip', { codes: formerCodes(s).join(', ') }) : '',
       text: ctx.relayedText(s) })) : null,
     kv(tp('net.kv_origin'), ui ? (ui.origin && ui.origin.agora ? tp('net.launched_by_agora') : tp('ss.origin_external')) : '…'),
     ui && ui.last_activity && ui.last_activity.at

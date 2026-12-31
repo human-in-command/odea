@@ -3,6 +3,8 @@ import type {
   UiHistoryLife as HistoryLife,
   SessionActivityHistorySessionJSON as ActivitySession,
 } from '../../../tests/front/types/api.generated.js';
+import { formerCodes, relayKeys, sessionsByCode, successorKey } from '../sessions/session-relays-pure.ts';
+import type { LifeKey } from '../sessions/session-relays-pure.ts';
 
 export type Axis = { startMs: number; endMs: number; nowMs: number; stepMs: number; count: number };
 export type Message = { id: number; atMs: number; thread: number; author: string | null; human: boolean; readers: string[] };
@@ -11,7 +13,7 @@ export interface Facts {
   activity: ActivitySession[];
   activityStepMs: number;
   messages: Message[];
-  lives: Map<string, HistoryLife>;
+  lives: Map<LifeKey, HistoryLife>;
   coveredFromMs: number;
 }
 export type Handoff = { atMs: number; code: string };
@@ -80,12 +82,9 @@ export function lineageIndex(sessions: OverviewSession[]): { heads: Map<string, 
     const headOf: Map<string, string> = new Map();
   const mine = sessions.filter((s) => s.is_mine !== false);
   for (const s of mine) {
-    for (const code of s.handoff_codes || []) if (!headOf.has(code)) headOf.set(code, s.code);
+    for (const code of formerCodes(s)) if (!headOf.has(code)) headOf.set(code, s.code);
   }
-  for (const s of mine) {
-    if (headOf.has(s.code) || heads.has(s.code)) continue;
-    heads.set(s.code, s);
-  }
+  for (const s of sessionsByCode(mine).values()) if (!headOf.has(s.code)) heads.set(s.code, s);
   for (const code of heads.keys()) headOf.set(code, code);
   for (const code of headOf.keys()) {
     let head = headOf.get(code) || '';
@@ -116,11 +115,12 @@ function toMean(seconds: Float64Array, axis: Axis) {
   for (let i = 0; i <= last; i += 1) seconds[i] /= i === last ? Math.max(step / 3, Math.min(step, elapsed)) : step;
 }
 
-function handoffsOf(lives: Map<string, HistoryLife>, axis: Axis): Handoff[] {
+function handoffsOf(lives: Map<LifeKey, HistoryLife>, axis: Axis): Handoff[] {
     const out: Handoff[] = [];
   for (const life of lives.values()) {
-    if (!life.successor_code || life.succession !== 'handoff') continue;
-    const at = timeOf(lives.get(life.successor_code)?.started_at) ?? timeOf(life.ended_at);
+    const next = successorKey(life);
+    if (next === null || life.succession !== 'handoff') continue;
+    const at = timeOf(lives.get(next)?.started_at) ?? timeOf(life.ended_at);
     if (at !== null && stepAt(axis, at) >= 0) out.push({ atMs: at, code: life.session_code });
   }
   return out.sort((a, b) => a.atMs - b.atMs);
@@ -240,10 +240,11 @@ function aloneOf(messages: Message[], coveredFromMs: number, axis: Axis): Alone[
   return out;
 }
 
-function spansOf(head: OverviewSession, lives: Map<string, HistoryLife>, axis: Axis): Span[] {
+function spansOf(head: OverviewSession, lives: Map<LifeKey, HistoryLife>, axis: Axis): Span[] {
     const out: Span[] = [];
-  for (const code of [...(head.handoff_codes || []), head.code]) {
-    const life = lives.get(code), own = code === head.code;
+  const keys = relayKeys(head, lives);
+  for (const [rank, key] of keys.entries()) {
+    const life = lives.get(key), own = rank === keys.length - 1;
     const start = timeOf(life ? life.started_at : own ? head.started_at : null);
     if (start === null) continue;
     const end = timeOf(life?.ended_at) ?? (own ? timeOf(head.ended_at) ?? (head.hibernated ? timeOf(head.hibernated_at) : null) : null);

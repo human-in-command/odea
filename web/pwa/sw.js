@@ -589,6 +589,7 @@ const MODULES = [
   'sessions/session-actions.ts',
   'sessions/session-answer-pure.ts',
   'sessions/session-identity-pure.ts',
+  'sessions/session-relays-pure.ts',
   'sessions/session-row-pure.ts',
   'sessions/session-welcome-pure.ts',
   'sessions/session-welcome.ts',
