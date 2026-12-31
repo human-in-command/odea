@@ -18,7 +18,7 @@ ALTER TABLE sessions
 CREATE INDEX IF NOT EXISTS ix_sessions_lineage
     ON sessions (lineage_id);
 
--- The planner expects one row and picks nested loops: 52.7 s on 13,731 sessions, 1.5 s without.
+-- The planner expects one row and picks nested loops, far slower here.
 SET LOCAL enable_nestloop = off;
 
 WITH RECURSIVE
