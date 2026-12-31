@@ -156,7 +156,7 @@ func TestHandleProposeRepository_AuthAndLifecycle(t *testing.T) {
 			},
 		}
 		bus := &proposalHTTPStubBus{}
-		mux, h := newMux(repo, bus)
+		mux, _ := newMux(repo, bus)
 		actor := domain.Actor{
 			Kind:        domain.ActorSession,
 			UserID:      7,
@@ -180,8 +180,8 @@ func TestHandleProposeRepository_AuthAndLifecycle(t *testing.T) {
 		if len(bus.events) != 1 || bus.events[0].Type != "repository.approval_requested" || bus.events[0].Channel != httpx.UIUserEventChannel(7) {
 			t.Fatalf("unexpected published events: %+v", bus.events)
 		}
-		if got := h.refusedRepos.listAll(); len(got) != 1 || got[0].Key != "/srv/work/odea" || got[0].Name != "Odea Repo" {
-			t.Fatalf("unexpected refusedRepos entries: %+v", got)
+		if repo.upsertCalls != 1 || repo.lastRequestedKey != "/srv/work/odea" {
+			t.Fatalf("unexpected request upserts: calls=%d key=%q", repo.upsertCalls, repo.lastRequestedKey)
 		}
 	})
 
@@ -199,7 +199,7 @@ func TestHandleProposeRepository_AuthAndLifecycle(t *testing.T) {
 			},
 		}
 		bus := &proposalHTTPStubBus{}
-		mux, h := newMux(repo, bus)
+		mux, _ := newMux(repo, bus)
 		actor := domain.Actor{
 			Kind:        domain.ActorSession,
 			UserID:      7,
@@ -219,8 +219,8 @@ func TestHandleProposeRepository_AuthAndLifecycle(t *testing.T) {
 		if resp.Status != domain.RepoProposalStatusAlreadyConfirmed || resp.State != domain.RepoProposalStateConfirmed {
 			t.Fatalf("unexpected response: %+v", resp)
 		}
-		if len(bus.events) != 0 || len(h.refusedRepos.listAll()) != 0 || repo.upsertCalls != 0 {
-			t.Fatalf("expected no event/refusedRepo/upsert on already_confirmed")
+		if len(bus.events) != 0 || repo.upsertCalls != 0 {
+			t.Fatalf("expected no event or upsert on already_confirmed")
 		}
 	})
 }

@@ -25,7 +25,7 @@ func TestUnreadRepositoryChoicesAreNotTakenForNone(t *testing.T) {
 		err:                  down,
 	}
 	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
-	res, err := svc.ListUnapprovedRepositories(context.Background(), 1, []PendingRefusedRepo{{MachineID: 10, Key: "/srv/a", Path: "/srv/a"}})
+	res, err := svc.ListUnapprovedRepositories(context.Background(), 1)
 	if !errors.Is(err, down) || len(res.Candidates) != 0 {
 		t.Fatalf("candidates = %+v, err = %v", res.Candidates, err)
 	}

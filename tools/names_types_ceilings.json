@@ -192,7 +192,7 @@
   },
   "server/internal/adapters/httpapi/machines": {
     "extra_exported_types": 6,
-    "short_names": 105
+    "short_names": 102
   },
   "server/internal/adapters/httpapi/memory": {
     "short_names": 18
@@ -247,7 +247,7 @@
     "short_names": 3
   },
   "server/internal/app/machines": {
-    "extra_exported_types": 14,
+    "extra_exported_types": 12,
     "short_names": 30
   },
   "server/internal/app/memory": {

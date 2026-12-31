@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strings"
-	"sync"
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
@@ -14,71 +13,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-type refusedRepoKey struct {
-	machineID int64
-	key       string
-}
-
-type refusedRepoRecord struct {
-	machineID   int64
-	key         string
-	path        string
-	name        string
-	tool        string
-	requestedAt time.Time
-}
-
-type refusedRepoStore struct {
-	mu      sync.RWMutex
-	entries map[refusedRepoKey]refusedRepoRecord
-}
-
-func newRefusedRepoStore() *refusedRepoStore {
-	return &refusedRepoStore{
-		entries: make(map[refusedRepoKey]refusedRepoRecord),
-	}
-}
-
-func (s *refusedRepoStore) record(rec refusedRepoRecord) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	k := refusedRepoKey{machineID: rec.machineID, key: rec.key}
-	if prev, ok := s.entries[k]; ok {
-		if rec.path == "" {
-			rec.path = prev.path
-		}
-		if rec.name == "" {
-			rec.name = prev.name
-		}
-		if rec.tool == "" {
-			rec.tool = prev.tool
-		}
-	}
-	s.entries[k] = rec
-}
-
-func (s *refusedRepoStore) listAll() []machinesapp.PendingRefusedRepo {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	out := make([]machinesapp.PendingRefusedRepo, 0, len(s.entries))
-	for _, rec := range s.entries {
-		out = append(out, machinesapp.PendingRefusedRepo{
-			MachineID:   rec.machineID,
-			Key:         rec.key,
-			Path:        rec.path,
-			Name:        rec.name,
-			Tool:        rec.tool,
-			RequestedAt: rec.requestedAt,
-		})
-	}
-	return out
-}
-
-func (s *refusedRepoStore) remove(machineID int64, key string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.entries, refusedRepoKey{machineID: machineID, key: key})
-}
+// ForYouUnapprovedRepoJSON is one unapproved repository card in For You.
+type ForYouUnapprovedRepoJSON = httpx.ForYouUnapprovedRepoJSON
 
 func refusalDetailString(ref *domain.Refusal, key string) string {
 	if ref == nil || ref.Details == nil {
@@ -90,11 +26,6 @@ func refusalDetailString(ref *domain.Refusal, key string) string {
 	}
 	return strings.TrimSpace(v)
 }
-
-// ForYouUnapprovedRepoJSON is one unapproved repository card in For You.
-// requested_at is null when no spawn refusal has been recorded; tools and
-// spaces are always [], never null.
-type ForYouUnapprovedRepoJSON = httpx.ForYouUnapprovedRepoJSON
 
 func extractRepoRefusalInput(
 	actor domain.Actor,
@@ -129,6 +60,7 @@ func extractRepoRefusalInput(
 		MachineName:    machineName,
 		Tool:           tool,
 		RepoName:       repoName,
+		DecidedBy:      domain.ActorAuthorLabel(actor),
 		RawPath:        rawPath,
 		Now:            now,
 	}
@@ -166,18 +98,6 @@ func (h *Handler) recordAndPublishRepoApprovalRequested(
 	machineName, key, rawPath, name, tool string,
 	requestedAt time.Time,
 ) {
-	// Record in-memory so GET /api/v3/ui/for-you sees the request immediately
-	// even if no installation row exists yet for the tool.
-	h.refusedRepos.record(refusedRepoRecord{
-		machineID:   machineID,
-		key:         key,
-		path:        rawPath,
-		name:        name,
-		tool:        tool,
-		requestedAt: requestedAt,
-	})
-
-	// Wake the owner's UI SSE stream so the approval card appears immediately.
 	if h.deps.EventBus != nil {
 		ch := httpx.UIUserEventChannel(ownerUserID)
 		// The payload holds strings only: it cannot fail to encode.
@@ -193,24 +113,21 @@ func (h *Handler) recordAndPublishRepoApprovalRequested(
 	}
 }
 
-// LoadForYouUnapprovedRepositories returns unapproved repositories across all
-// non-retired machines owned by ownerUserID, excluding repositories that are
-// confirmed, excluded, under a confirmed trusted_root, or in ignored_repositories.
-// An unreadable project index hides every repository under a space filter and is
-// named in the returned parts.
+// LoadForYouUnapprovedRepositories returns the repositories whose owner was asked
+// to approve them, across all non-retired machines owned by ownerUserID. It
+// excludes repositories that are confirmed, excluded, under a confirmed
+// trusted_root, or in ignored_repositories. An unreadable project index hides
+// every repository under a space filter and is named in the returned parts.
 func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUserID int64) ([]ForYouUnapprovedRepoJSON, []apiv3.UnreadPart) {
 	out := make([]ForYouUnapprovedRepoJSON, 0)
 	if h.deps.Machines == nil || ownerUserID <= 0 {
 		return out, nil
 	}
 
-	res, err := h.deps.Machines.ListUnapprovedRepositories(ctx, ownerUserID, h.refusedRepos.listAll())
+	res, err := h.deps.Machines.ListUnapprovedRepositories(ctx, ownerUserID)
 	unread := machinesapp.NewUnreadParts(h.deps.Logger)
 	if !unread.Read(ctx, apiv3.UnreadPartMachineChoices, err) {
 		return out, unread.List()
-	}
-	for _, k := range res.StaleRefusedKeys {
-		h.refusedRepos.remove(k.MachineID, k.Key)
 	}
 	if len(res.Candidates) == 0 {
 		return out, nil
@@ -240,10 +157,6 @@ func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUse
 }
 
 func unapprovedRepoToJSON(c machinesapp.UnapprovedRepoCandidate, spaceSet domain.SpaceSet) ForYouUnapprovedRepoJSON {
-	var reqAt *string
-	if c.RequestedAt != nil && !c.RequestedAt.IsZero() {
-		reqAt = httpx.NullableTimeStr(c.RequestedAt)
-	}
 	return ForYouUnapprovedRepoJSON{
 		AllSpaces:   spaceSet.AllSpaces,
 		Key:         c.Key,
@@ -251,7 +164,7 @@ func unapprovedRepoToJSON(c machinesapp.UnapprovedRepoCandidate, spaceSet domain
 		MachineID:   c.MachineID,
 		Name:        c.Name,
 		Path:        c.Path,
-		RequestedAt: reqAt,
+		RequestedAt: c.RequestedAt.UTC().Format(time.RFC3339Nano),
 		Spaces:      httpx.NonNilStrings(spaceSet.Keys),
 		Tools:       httpx.NonNilStrings(c.Tools),
 	}

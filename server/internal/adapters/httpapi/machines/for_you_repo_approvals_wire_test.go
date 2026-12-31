@@ -33,17 +33,13 @@ func assertSameMarshalBytes(t *testing.T, name string, before, after any) {
 func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 	t.Parallel()
 	reqAt := time.Date(2026, 12, 10, 9, 0, 0, 42, time.UTC)
-	zeroTime := time.Time{}
 
 	formerRepoMap := func(c machinesapp.UnapprovedRepoCandidate, spaceSet domain.SpaceSet) map[string]any {
 		tools := c.Tools
 		if tools == nil {
 			tools = []string{}
 		}
-		var reqAtVal any
-		if c.RequestedAt != nil && !c.RequestedAt.IsZero() {
-			reqAtVal = c.RequestedAt.UTC().Format(time.RFC3339Nano)
-		}
+		reqAtVal := c.RequestedAt.UTC().Format(time.RFC3339Nano)
 		return map[string]any{
 			"machine_id":   c.MachineID,
 			"machine":      c.Machine,
@@ -71,12 +67,12 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 				Path:        "/srv/work/repo<a>&b",
 				Name:        "repo<a>&b",
 				Tools:       []string{"claude-code", "codex"},
-				RequestedAt: &reqAt,
+				RequestedAt: reqAt,
 			},
 			spaceSet: domain.SpaceSet{Keys: []string{"work"}, AllSpaces: false},
 		},
 		{
-			name: "nil_tools_nil_requested_at_all_spaces",
+			name: "nil_tools_all_spaces",
 			cand: machinesapp.UnapprovedRepoCandidate{
 				MachineID:   8,
 				Machine:     "box-2",
@@ -84,22 +80,9 @@ func TestForYouUnapprovedRepoWireUnchanged(t *testing.T) {
 				Path:        "/srv/personal/app",
 				Name:        "app",
 				Tools:       nil,
-				RequestedAt: nil,
+				RequestedAt: reqAt,
 			},
 			spaceSet: domain.SpaceSet{Keys: nil, AllSpaces: true},
-		},
-		{
-			name: "zero_non_nil_requested_at",
-			cand: machinesapp.UnapprovedRepoCandidate{
-				MachineID:   9,
-				Machine:     "box-3",
-				Key:         "/srv/empty",
-				Path:        "/srv/empty",
-				Name:        "empty",
-				Tools:       []string{},
-				RequestedAt: &zeroTime,
-			},
-			spaceSet: domain.SpaceSet{Keys: []string{}, AllSpaces: false},
 		},
 	}
 

@@ -2,7 +2,6 @@ package machines
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -146,20 +145,17 @@ func TestRecordRepositoryApprovalRefusal_SkipsConfirmedExcludedAndIgnored(t *tes
 	if err != nil || res.Recorded {
 		t.Fatalf("ignored: expected Recorded=false, err=nil; got recorded=%v err=%v", res.Recorded, err)
 	}
+	if repoIgnored.upsertCalls != 0 {
+		t.Fatalf("ignored: expected no request upsert, got %d", repoIgnored.upsertCalls)
+	}
 }
 
-func TestRecordRepositoryApprovalRefusal_PersistsRequestedAtAndReturnsRecorded(t *testing.T) {
+func TestRecordRepositoryApprovalRefusal_PersistsRequestAsProposalDoes(t *testing.T) {
 	now := time.Date(2026, 4, 1, 12, 30, 0, 0, time.UTC)
 	repo := &repoApprovalFakeRepo{
 		ownerByMachine: map[int64]int64{10: 2},
 		activeTarget:   machinesports.MachineOwnerTarget{MachineID: 10, MachineName: "devbox", OwnerUserID: 2},
 		choiceStateErr: domain.ErrNotFound,
-		installRow: machinesports.MachineInstallationCapsRow{
-			ID:           42,
-			MachineID:    10,
-			Tool:         "codex",
-			Capabilities: []byte(`{"repositories":[{"name":"other","path":"/srv/other"}]}`),
-		},
 	}
 	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
 	res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
@@ -171,23 +167,18 @@ func TestRecordRepositoryApprovalRefusal_PersistsRequestedAtAndReturnsRecorded(t
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !res.Recorded || res.MachineID != 10 || res.OwnerUserID != 2 || res.Name != "agora" {
+	if !res.Recorded || res.MachineID != 10 || res.OwnerUserID != 2 || res.Name != "agora" || !res.RequestedAt.Equal(now) {
 		t.Fatalf("unexpected result: %+v", res)
 	}
-	if repo.updatedInstID != 42 {
-		t.Fatalf("expected installation 42 updated, got %d", repo.updatedInstID)
+	if repo.upsertCalls != 1 || repo.lastUpsertKey != "/srv/repos/agora" || repo.lastUpsertName == nil || *repo.lastUpsertName != "agora" {
+		t.Fatalf("expected one request upsert for agora, got calls=%d key=%q", repo.upsertCalls, repo.lastUpsertKey)
 	}
-	var updated map[string]any
-	if err := json.Unmarshal(repo.updatedCaps, &updated); err != nil {
-		t.Fatalf("unmarshal updated caps: %v", err)
-	}
-	repos, ok := updated["repositories"].([]any)
-	if !ok || len(repos) != 2 {
-		t.Fatalf("expected 2 repositories in updated caps, got %v", updated["repositories"])
+	if repo.updatedInstID != 0 {
+		t.Fatalf("expected no installation capabilities written, got installation %d", repo.updatedInstID)
 	}
 }
 
-func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
+func TestListUnapprovedRepositories_OnlyRequestedRepositoriesAreCards(t *testing.T) {
 	tOld := time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
 	tNew := time.Date(2026, 4, 1, 11, 0, 0, 0, time.UTC)
 	repo := &repoApprovalFakeRepo{
@@ -197,8 +188,9 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 		},
 		inventoryChoices: []machinesports.RepoApprovalInventoryChoiceRow{
 			{MachineID: 10, Kind: "tool", Key: "excluded_tool", State: "excluded", DecidedAt: tOld},
-			{MachineID: 10, Kind: "repository", Key: "/srv/confirmed", State: "confirmed", DecidedAt: tOld},
-			{MachineID: 10, Kind: "repository", Key: "/srv/detected", State: "detected", DecidedAt: tOld},
+			{MachineID: 10, Kind: "repository", Key: "/srv/confirmed", State: "confirmed", DecidedAt: tOld, RequestedAt: &tOld},
+			{MachineID: 10, Kind: "repository", Key: "/srv/requested", State: "detected", DecidedAt: tNew, RequestedAt: &tNew},
+			{MachineID: 20, Kind: "repository", Key: "/srv/refused", State: "detected", DecidedAt: tNew, RequestedAt: &tNew},
 			{MachineID: 10, Kind: "trusted_root", Key: "/srv/trusted", State: "confirmed", DecidedAt: tOld},
 		},
 		ignoredRows: []machinesports.MachineIgnoredRepoRow{
@@ -222,28 +214,107 @@ func TestListUnapprovedRepositories_MergesFiltersAndSorts(t *testing.T) {
 					{"name":"confirmed","path":"/srv/confirmed"},
 					{"name":"trusted","path":"/srv/trusted/sub"},
 					{"name":"ignored","path":"/srv/ignored"},
-					{"name":"zeta","path":"/srv/zeta"}
+					{"name":"zeta","path":"/srv/zeta"},
+					{"name":"legacy","path":"/srv/legacy","requested_at":"2026-04-01T10:30:00Z"}
 				]}`),
 			},
 		},
 	}
 	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
-	res, err := svc.ListUnapprovedRepositories(context.Background(), 1, []PendingRefusedRepo{
-		{MachineID: 20, Key: "/srv/refused", Path: "/srv/refused", Name: "refused", Tool: "claude", RequestedAt: tNew},
-		{MachineID: 10, Key: "/srv/confirmed", Path: "/srv/confirmed", Name: "confirmed", Tool: "codex", RequestedAt: tNew},
-	})
+	res, err := svc.ListUnapprovedRepositories(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if len(res.StaleRefusedKeys) != 3 {
-		t.Fatalf("expected 3 stale keys (confirmed, trusted, ignored), got %d: %+v", len(res.StaleRefusedKeys), res.StaleRefusedKeys)
-	}
 	if len(res.Candidates) != 3 {
-		t.Fatalf("expected 3 candidates, got %d: %+v", len(res.Candidates), res.Candidates)
+		t.Fatalf("expected 3 candidates (2 requests and 1 legacy request), got %d: %+v", len(res.Candidates), res.Candidates)
 	}
-	if res.Candidates[0].Key != "/srv/refused" || res.Candidates[1].Key != "/srv/detected" || res.Candidates[2].Key != "/srv/zeta" {
-		t.Fatalf("unexpected candidate order: %+v", res.Candidates)
+	want := []string{"/srv/requested", "/srv/refused", "/srv/legacy"}
+	for i, key := range want {
+		if res.Candidates[i].Key != key {
+			t.Fatalf("candidate %d: expected %q, got %q (%+v)", i, key, res.Candidates[i].Key, res.Candidates)
+		}
+	}
+	if res.MachineNames[10] != "alpha" || res.MachineNames[20] != "beta" {
+		t.Fatalf("expected machine names of every owned machine, got %+v", res.MachineNames)
+	}
+}
+
+func TestListUnapprovedRepositories_DeclaredWithoutRequestIsNotACard(t *testing.T) {
+	repo := &repoApprovalFakeRepo{
+		ownedMachines: []machinesports.OwnedMachineNameRow{{ID: 10, Name: "alpha"}},
+		installRows: []machinesports.MachineInstallationCapsRow{
+			{
+				MachineID:    10,
+				Tool:         "codex",
+				Capabilities: []byte(`{"repositories":[{"name":"scratch","path":"/srv/scratch"}]}`),
+			},
+		},
+	}
+	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
+	res, err := svc.ListUnapprovedRepositories(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Candidates) != 0 {
+		t.Fatalf("expected no card for a folder only declared by the scan, got %+v", res.Candidates)
+	}
+}
+
+func TestRefusedRepositoryRequestSurvivesDeclarationUntilAnswered(t *testing.T) {
+	now := time.Date(2026, 4, 3, 8, 0, 0, 0, time.UTC)
+	declaration := []machinesports.MachineInstallationCapsRow{
+		{
+			MachineID:    10,
+			Tool:         "codex",
+			Capabilities: []byte(`{"repositories":[{"name":"app","path":"/srv/repos/app"}]}`),
+		},
+	}
+	repo := &repoApprovalFakeRepo{
+		ownedMachines:  []machinesports.OwnedMachineNameRow{{ID: 10, Name: "alpha"}},
+		activeTarget:   machinesports.MachineOwnerTarget{MachineID: 10, MachineName: "alpha", OwnerUserID: 1},
+		choiceStateErr: domain.ErrNotFound,
+		installRows:    declaration,
+	}
+	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
+	res, err := svc.RecordRepositoryApprovalRefusal(context.Background(), RepoApprovalRefusalInput{
+		ActorUserID: 1,
+		MachineName: "alpha",
+		Tool:        "codex",
+		RepoName:    "app",
+		DecidedBy:   "agent",
+		RawPath:     "/srv/repos/app",
+		Now:         now,
+	})
+	if err != nil || !res.Recorded {
+		t.Fatalf("expected the refusal recorded, got recorded=%v err=%v", res.Recorded, err)
+	}
+	repo.inventoryChoices = append(repo.inventoryChoices, machinesports.RepoApprovalInventoryChoiceRow{
+		MachineID:     10,
+		Kind:          "repository",
+		Key:           repo.lastUpsertKey,
+		State:         "detected",
+		DecidedAt:     now,
+		RequestedAt:   &res.RequestedAt,
+		RequestedName: repo.lastUpsertName,
+	})
+
+	repo.installRows = declaration
+	list, err := svc.ListUnapprovedRepositories(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Candidates) != 1 || list.Candidates[0].Key != "/srv/repos/app" || !list.Candidates[0].RequestedAt.Equal(now) {
+		t.Fatalf("expected the request to survive the next declaration, got %+v", list.Candidates)
+	}
+
+	repo.inventoryChoices[0].State = "confirmed"
+	list, err = svc.ListUnapprovedRepositories(context.Background(), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Candidates) != 0 {
+		t.Fatalf("expected the card gone once the owner confirmed, got %+v", list.Candidates)
 	}
 }
 
@@ -278,7 +349,7 @@ func TestListUnapprovedRepositories_TrustedRootAndRequestedName(t *testing.T) {
 		},
 	}
 	svc := NewService(Stores{RepoApprovals: repo, RepoInventory: repo, RepoProposals: repo})
-	res, err := svc.ListUnapprovedRepositories(context.Background(), 1, nil)
+	res, err := svc.ListUnapprovedRepositories(context.Background(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +363,7 @@ func TestListUnapprovedRepositories_TrustedRootAndRequestedName(t *testing.T) {
 	if got.Name != customName {
 		t.Fatalf("expected requested_name %q, got %q", customName, got.Name)
 	}
-	if got.RequestedAt == nil || !got.RequestedAt.Equal(tReq) {
+	if !got.RequestedAt.Equal(tReq) {
 		t.Fatalf("expected requested_at=%v, got %v", tReq, got.RequestedAt)
 	}
 }

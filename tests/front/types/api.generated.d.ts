@@ -7934,7 +7934,7 @@ export interface ForYouUnapprovedRepoJSON {
   machine_id: number;
   name: string;
   path: string;
-  requested_at: string | null;
+  requested_at: string;
   spaces: string[] | null;
   tools: string[] | null;
 }
