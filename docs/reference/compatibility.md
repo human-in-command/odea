@@ -12,9 +12,8 @@
 
 Tried once, with `1.4.0-rc.9`, on a GitHub macOS runner (macOS 26, Apple silicon):
 
-- The connector installs with the public command and the machine appears on the Machines screen.
+- The public command puts the connector in place and the machine appears on the Machines screen, but the installation then ends in an error: the connector cannot open its local socket, so agents cannot use the `odea` command.
 - The `launchd` service (`org.odea.poste`) runs and restarts after being killed.
-- The installation ends in an error: the connector cannot open its local socket, so agents cannot use the `odea` command.
 - Not tried: a session launched from Odea, waking it, sleep, signing out, a real coding agent, an Intel Mac.
 
 A runner is not someone's Mac. Pull requests from macOS users are welcome.
