@@ -72,6 +72,7 @@ var agentNews = []AgentNews{
 	{51, "odea secret <thread> --to <session> (newer connector) entrusts a secret to one session of the thread, not the human; that session takes it with odea secret-use <thread> <secret> --program <path> or --to-file <path> (newer connector). The value never reaches your output."},
 	{52, "odea secret <thread> --to a session of another owner, or one acting for a team, now waits for your owner's click in For you (a newer connector says so): do not send it again, you are told when it is accepted, refused or expired. --ttl <minutes> gives your owner longer to answer."},
 	{53, "odea entrust-key <subscription> --machine <machine> --thread <id> (newer connector) asks your owner to let Odea keep an API key found on a machine, so it serves on all of them: the human decides, you never see the key."},
+	{54, "A free subscription now counts as ZDR when its owner marked it so (this corrects \"A free account is never ZDR\"): spawn and handoff for a client project may then use it."},
 }
 
 func AgentNewsCatalog() []AgentNews {

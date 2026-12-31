@@ -99,20 +99,19 @@ func TestKiloSessionLevels(t *testing.T) {
 	}
 }
 
-// A free-tier account is never treated as ZDR, however the owner marks it:
-// Kilo (and any free gateway) stays out of a project that requires zero data
-// retention, by its models and by its tool.
-func TestKiloFreeAccountNeverZDR(t *testing.T) {
+// An unmarked free account stays out of a project that requires zero data
+// retention, by its models and by its tool; the owner's mark lets it in.
+func TestKiloFreeAccountZDRFollowsTheOwnersMark(t *testing.T) {
 	accounts := []ToolAccount{
-		{ID: 7, Provider: "kilo", BillingTier: BillingTierFree, ZDR: ZDRMarkYes},
+		{ID: 7, Provider: "kilo", BillingTier: BillingTierFree},
 		{ID: 8, Provider: "anthropic", ZDR: ZDRMarkYes},
-		{ID: 9, Provider: "openrouter", BillingTier: BillingTierFree, ZDR: ZDRMarkYes},
+		{ID: 9, Provider: "openrouter", BillingTier: BillingTierFree},
 	}
 	if providerZDR("kilo", accounts) {
-		t.Fatal("a free Kilo account marked ZDR must never count as ZDR")
+		t.Fatal("an unmarked free Kilo account must not count as ZDR")
 	}
 	if providerZDR("openrouter", accounts) {
-		t.Fatal("a free OpenRouter account marked ZDR must never count as ZDR either")
+		t.Fatal("an unmarked free OpenRouter account must not count as ZDR either")
 	}
 	if !providerZDR("anthropic", accounts) {
 		t.Fatal("control: the paid ZDR-marked account stays ZDR")
@@ -158,6 +157,10 @@ func TestKiloFreeAccountNeverZDR(t *testing.T) {
 	}
 	if ref := CheckProjectModel(client, "opencode", kiloDeclaredModels[0], insts, accounts); ref == nil || ref.Code != CodeClientZDRRequired {
 		t.Fatalf("CheckProjectModel(Kilo GLM) = %+v, want 409 client_zdr_required", ref)
+	}
+	accounts[0].ZDR = ZDRMarkYes
+	if !providerZDR("kilo", accounts) {
+		t.Fatal("the owner's mark must count on a free account")
 	}
 }
 

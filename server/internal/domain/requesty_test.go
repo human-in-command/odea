@@ -113,15 +113,15 @@ func TestRequestySessionLevels(t *testing.T) {
 	}
 }
 
-// A free-tier account is never treated as ZDR, however the owner marks it:
-// Requesty stays out of a project that requires zero data retention.
-func TestRequestyFreeAccountNeverZDR(t *testing.T) {
+// An unmarked free account stays out of a project that requires zero data
+// retention; the owner's mark lets it in.
+func TestRequestyFreeAccountZDRFollowsTheOwnersMark(t *testing.T) {
 	accounts := []ToolAccount{
-		{ID: 7, Provider: "requesty", BillingTier: BillingTierFree, ZDR: ZDRMarkYes},
+		{ID: 7, Provider: "requesty", BillingTier: BillingTierFree},
 		{ID: 8, Provider: "anthropic", ZDR: ZDRMarkYes},
 	}
 	if providerZDR("requesty", accounts) {
-		t.Fatal("a free Requesty account marked ZDR must never count as ZDR")
+		t.Fatal("an unmarked free Requesty account must not count as ZDR")
 	}
 	if !providerZDR("anthropic", accounts) {
 		t.Fatal("control: the paid ZDR-marked account stays ZDR")
@@ -160,6 +160,10 @@ func TestRequestyFreeAccountNeverZDR(t *testing.T) {
 	}
 	if ref := CheckProjectModel(client, "opencode", requestyDeclaredModels[0], insts, accounts); ref == nil || ref.Code != CodeClientZDRRequired {
 		t.Fatalf("CheckProjectModel(Requesty Gemma) = %+v, want 409 client_zdr_required", ref)
+	}
+	accounts[0].ZDR = ZDRMarkYes
+	if !providerZDR("requesty", accounts) {
+		t.Fatal("the owner's mark must count on a free account")
 	}
 }
 

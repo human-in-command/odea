@@ -2,7 +2,7 @@ package providers
 
 // Kilo Gateway, served through OpenCode under the "kilo" provider: only the
 // free variants of its models are ever offered to Odea, and the account is a
-// free-tier subscription, never ZDR.
+// free-tier subscription.
 
 import (
 	"strings"
