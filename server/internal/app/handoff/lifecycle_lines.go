@@ -159,17 +159,3 @@ func (s *Service) publishHandoffStageLines(
 		s.messaging.PublishThreadScreensEvent(ctx, tr.ThreadID, invited, now)
 	}
 }
-
-func (s *Service) isSessionInTurn(ctx context.Context, sessionID int64) bool {
-	if s.ephemeral == nil {
-		return false
-	}
-	pres, err := s.ephemeral.GetPresence(ctx, sessionID)
-	if err != nil {
-		return true
-	}
-	if pres != nil && pres.InTurn != nil {
-		return *pres.InTurn
-	}
-	return false
-}

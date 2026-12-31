@@ -449,7 +449,7 @@ const pendingHandoffEndsSQL = `
 		       h.requester_kind, h.requester_handle,
 		       h.requester_agent_id, h.requester_session_id,
 		       s.installation_id,
-		       CASE WHEN ss.id IS NULL THEN '' ELSE sa.name || '@' || sm.name || '#' || ss.code || CASE WHEN btrim(COALESCE(ss.role, '')) <> '' THEN ' "' || btrim(ss.role) || '"' ELSE '' END END,
+		       COALESCE(sa.name, ''), COALESCE(sm.name, ''), COALESCE(ss.code, ''), COALESCE(ss.role, ''),
 		       EXISTS (
 		           SELECT 1
 		           FROM actions la
@@ -530,8 +530,9 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 	var out []workerports.PendingHandoffEnd
 	for rows.Next() {
 		var (
-			p            workerports.PendingHandoffEnd
-			creditSwitch bool
+			p                                          workerports.PendingHandoffEnd
+			creditSwitch                               bool
+			succAgent, succMachine, succCode, succRole string
 		)
 		if err := rows.Scan(
 			&p.ID, &p.SessionID, &p.AgentID, &p.MachineID,
@@ -541,10 +542,17 @@ func (r *WorkerRepo) ListPendingHandoffEnds(ctx context.Context) ([]workerports.
 			&creditSwitch,
 			&p.RequesterKind, &p.RequesterHandle,
 			&p.RequesterAgentID, &p.RequesterSessionID,
-			&p.InstallationID, &p.SuccessorLabel,
+			&p.InstallationID, &succAgent, &succMachine, &succCode, &succRole,
 			&p.LaunchedByAgora, &p.OriginThreadID,
 		); err != nil {
 			return nil, fmt.Errorf("scan pending handoff end: %w", err)
+		}
+		if p.SuccessorSessionID != nil {
+			p.SuccessorLabel = domain.SessionDetail{
+				Session:     domain.Session{Code: succCode, Role: succRole},
+				AgentName:   succAgent,
+				MachineName: succMachine,
+			}.DisplayLabel()
 		}
 		p.ImmediateEnd = domain.HandoffRequiresImmediateEnd("", false, creditSwitch)
 		out = append(out, p)

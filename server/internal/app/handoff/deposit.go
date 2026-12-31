@@ -162,7 +162,7 @@ func (s *Service) AfterHandoffAttached(ctx context.Context, handoffID int64, suc
 		_ = s.stores.Handoffs.SetHandoffPendingEnd(ctx, handoff.ID, now)
 		return
 	}
-	s.finishOldSession(ctx, handoff, oldSess, end, sessionDisplayLabel(succSess), gentle, now)
+	s.finishOldSession(ctx, handoff, oldSess, end, succSess.DisplayLabel(), gentle, now)
 }
 
 // DepositHandoffNote deposits a handoff note for an active handoff (or an

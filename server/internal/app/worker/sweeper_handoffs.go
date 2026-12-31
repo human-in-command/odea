@@ -235,19 +235,16 @@ func (s *Service) finishPendingHandoffEnds(ctx context.Context, now time.Time) (
 // is still working in its turn.
 func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.PendingHandoffEnd, now time.Time) (bool, domain.Action, error) {
 	force := pe.ImmediateEnd || now.Sub(pe.WaitEndsAt) >= s.cfg.HandoffGentleEndMaxWait
-	if !pe.SessionEnded && !force && s.ephemeral != nil {
-		pres, err := s.ephemeral.GetPresence(ctx, pe.SessionID)
-		if err != nil {
-			if s.logger != nil {
-				s.logger.Warn("handoff gentle end: presence read failed, skipping pass",
-					slog.Int64("handoff_id", pe.ID),
-					slog.Int64("session_id", pe.SessionID),
-					slog.String("error", err.Error()),
-				)
-			}
-			return false, domain.Action{}, nil
+	if !pe.SessionEnded && !force {
+		wait, err := shared.SessionWaitsForGentleEnd(ctx, s.ephemeral, pe.SessionID)
+		if err != nil && s.logger != nil {
+			s.logger.Warn("handoff gentle end: presence read failed, skipping pass",
+				slog.Int64("handoff_id", pe.ID),
+				slog.Int64("session_id", pe.SessionID),
+				slog.String("error", err.Error()),
+			)
 		}
-		if pres != nil && pres.InTurn != nil && *pres.InTurn {
+		if wait {
 			return false, domain.Action{}, nil
 		}
 	}
@@ -269,7 +266,7 @@ func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.Pe
 			return err
 		}
 		done = true
-		line := domain.HandoffLineRelayed(successorLabel(pe))
+		line := domain.HandoffLineRelayed(pe.SuccessorLabel)
 		_, err = s.stores.ThreadOutputs.InsertBreadcrumb(txCtx, pe.AgentID, &pe.SessionID, nil, domain.BreadcrumbKindSignal, line, nil, now)
 		return err
 	})
@@ -279,60 +276,41 @@ func (s *Service) finishPendingHandoffEnd(ctx context.Context, pe workerports.Pe
 	return done, act, nil
 }
 
-func successorLabel(pe workerports.PendingHandoffEnd) string {
-	if pe.SuccessorLabel != "" {
-		return pe.SuccessorLabel
-	}
-	return "successor"
-}
-
 func (s *Service) launchPendingHandoffEnd(txCtx context.Context, pe workerports.PendingHandoffEnd, now time.Time, act *domain.Action, done *bool) error {
-	var (
-		parentActionID *int64
-		spawnActPtr    *domain.Action
-	)
+	var spawnActPtr *domain.Action
 	spawnAct, spawnErr := s.stores.Actions.FindSpawnActionForSession(txCtx, pe.SessionID, pe.MachineID, pe.SessionKey)
 	if spawnErr != nil && !errors.Is(spawnErr, domain.ErrNotFound) {
 		return spawnErr
 	}
 	if spawnErr == nil {
-		pid := spawnAct.ID
-		parentActionID = &pid
 		spawnCopy := spawnAct
 		spawnActPtr = &spawnCopy
 	}
-	params, pErr := shared.MarshalTerminateActionParams(shared.TerminatePayloadInput{
-		MachineID:  pe.MachineID,
-		SessionID:  pe.SessionID,
-		Tool:       domain.InferSessionTool(pe.Adapter, pe.AgentType),
-		SessionKey: pe.SessionKey,
-		Code:       pe.Code,
-		PID:        pe.PID,
-		CWD:        pe.CWD,
-		Reason:     fmt.Sprintf("handed off to %s", successorLabel(pe)),
-		EndReason:  apiv3.SessionEndHandoff,
-		HandoffID:  pe.ID,
-		SpawnAct:   spawnActPtr,
-	})
-	if pErr != nil {
-		return pErr
+	built, buildErr := shared.HandoffTerminateAction(shared.HandoffTerminateInput{
+		Session: shared.TerminatePayloadInput{
+			MachineID:  pe.MachineID,
+			SessionID:  pe.SessionID,
+			Tool:       domain.InferSessionTool(pe.Adapter, pe.AgentType),
+			SessionKey: pe.SessionKey,
+			Code:       pe.Code,
+			PID:        pe.PID,
+			CWD:        pe.CWD,
+		},
+		HandoffID:          pe.ID,
+		Successor:          pe.SuccessorLabel,
+		Spawn:              spawnActPtr,
+		OriginThreadID:     pe.OriginThreadID,
+		InstallationID:     pe.InstallationID,
+		RequesterKind:      domain.RequesterKind(pe.RequesterKind),
+		RequesterAgentID:   pe.RequesterAgentID,
+		RequesterSessionID: pe.RequesterSessionID,
+		RequesterHandle:    pe.RequesterHandle,
+	}, now)
+	if buildErr != nil {
+		return buildErr
 	}
 	var txErr error
-	*act, txErr = s.stores.Actions.CreateWorkerAction(txCtx, domain.Action{
-		Type:                 domain.ActionTypeSessionTerminate,
-		TargetSessionID:      &pe.SessionID,
-		TargetInstallationID: pe.InstallationID,
-		RequesterKind:        domain.RequesterKind(pe.RequesterKind),
-		RequesterAgentID:     pe.RequesterAgentID,
-		RequesterSessionID:   pe.RequesterSessionID,
-		RequesterHandle:      pe.RequesterHandle,
-		OriginThreadID:       pe.OriginThreadID,
-		ParentActionID:       parentActionID,
-		Depth:                1,
-		State:                domain.ActionStateRequested,
-		Parameters:           params,
-		RequestedAt:          now,
-	})
+	*act, txErr = s.stores.Actions.CreateWorkerAction(txCtx, built)
 	if txErr != nil {
 		return txErr
 	}
