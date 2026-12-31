@@ -41,8 +41,6 @@ import { ago, api, clear, errorBox, h, parse, span, toolName, when } from '../co
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pure.ts';
 import {
-  accountArbitrationMode,
-  arbitrationModeSteps,
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
 } from '../plans/account-quota-pure.ts';
@@ -209,11 +207,8 @@ function attachment(c: SubAccount, all: SubAccount[], onReload: () => Promise<vo
 }
 
 function arbitrationSelector(c: SubAccount, msg: HTMLElement, onReload: () => Promise<void>) {
-  const mode = accountArbitrationMode(c);
+  const mode = c.mode;
   const accountLabel = c.label || c.provider_label || c.provider || '';
-  const pathFor = (kind: string): string => (kind === 'suspended' ? `/api/v3/ui/tool-accounts/${c.id}/suspended`
-    : kind === 'manual_only' ? `/api/v3/ui/tool-accounts/${c.id}/manual-only`
-      : `/api/v3/ui/tool-accounts/${c.id}/auto-pick`);
   const modes: string[][] = [['auto', 'abonnements.arb_auto'], ['manual', 'abonnements.arb_manual'],
     ['suspended', 'abonnements.arb_suspended']];
   const buttons: HTMLButtonElement[] = modes.map(([value, key]) => {
@@ -223,7 +218,7 @@ function arbitrationSelector(c: SubAccount, msg: HTMLElement, onReload: () => Pr
       'aria-pressed': String(on), text: tp(key),
     });
     b.addEventListener('click', () => on || action(buttons, msg, async () => {
-      for (const step of arbitrationModeSteps(c, value)) await api('POST', pathFor(step.kind), step.body);
+      await (api('POST', `/api/v3/ui/tool-accounts/${c.id}/mode`, { mode: value }) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/mode'>>);
       refreshPlans();
     }, onReload));
     return b;

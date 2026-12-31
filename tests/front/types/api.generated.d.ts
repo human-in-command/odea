@@ -3944,6 +3944,9 @@ export interface Apiv3SheetVersion {
   author_machine?: string;
 }
 
+/** Go: odea/shared/apiv3.SubscriptionMode */
+export type Apiv3SubscriptionMode = 'auto' | 'manual' | 'suspended';
+
 /** Go: odea/shared/apiv3.TakeAnnouncementResponse */
 export interface Apiv3TakeAnnouncementResponse {
   request_id: number;
@@ -6558,6 +6561,7 @@ export interface DomainConnectorIncident {
   severity: string;
   machine: string;
   agent: string;
+  session_id?: number;
   session_code: string;
   tool: string;
   message: string;
@@ -11413,6 +11417,7 @@ export interface UiQuotaAccountItem {
   usage_24h: UiQuotaUsageSummary;
   usage_7d: UiQuotaUsage7d;
   availability: UiQuotaAvailability;
+  mode: Apiv3SubscriptionMode;
   access_mode: Apiv3AccessMode;
   credential_custody: Apiv3CredentialCustody;
   credential_state: Apiv3CredentialState;
@@ -11734,12 +11739,6 @@ export interface UiSessionUser {
   short_code: boolean;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/ui.SetAutoPickResponse */
-export interface UiSetAutoPickResponse {
-  account_id: number;
-  auto_pick: boolean;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/ui.SetBillingTierResponse */
 export interface UiSetBillingTierResponse {
   account_id: number;
@@ -11750,10 +11749,10 @@ export interface UiSetBillingTierResponse {
   billing_tier_override_at: string | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/ui.SetManualOnlyResponse */
-export interface UiSetManualOnlyResponse {
+/** Go: odea/server/internal/adapters/httpapi/ui.setModeResponse */
+export interface UiSetModeResponse {
   account_id: number;
-  manual_only: boolean;
+  mode: Apiv3SubscriptionMode;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.SetPreferredToolResponse */
@@ -11783,13 +11782,6 @@ export interface UiSetSessionRoleResponse {
   session_id: number;
   code: string;
   role: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/ui.SetSuspendedResponse */
-export interface UiSetSuspendedResponse {
-  account_id: number;
-  provider: string;
-  suspended: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.silentSessionJSON */
@@ -12589,15 +12581,13 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/wakeups/preview': UiWakeupPreviewJSON;
   'POST /api/v3/ui/tool-accounts': UiToolAccountCredentialResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/attach': UiAttachToolAccountResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/auto-pick': UiSetAutoPickResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/detach': UiDetachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/end': UiEndToolAccountResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/manual-only': UiSetManualOnlyResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
+  'POST /api/v3/ui/tool-accounts/{account_id}/mode': UiSetModeResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/prompt-cache-ttl': UiSetPromptCacheTTLResponse;
-  'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
   'PUT /api/v3/admin/users/{user_id}/state': AuthAdminAccountStateJSON;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': ToolaccountsConnectorChoicesResponseJSON;

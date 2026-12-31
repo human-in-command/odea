@@ -330,6 +330,7 @@ type Message struct {
 	DeletedReason        string
 	ArchivedAt           *time.Time
 	ArchivedBy           string
+	AnsweredAt           *time.Time
 	WithdrawnAt          *time.Time
 	WithdrawnReason      string
 	RequestStatuses      []RequestStatus

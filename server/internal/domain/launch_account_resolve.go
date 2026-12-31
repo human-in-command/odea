@@ -475,7 +475,7 @@ func scoreAccountCandidate(
 	qa := BuildScopedQuotaAccount(c.acc.Provider, quotasByAcc[c.acc.ID], now)
 	filling, hasFilling := qa.FillingFor(scopes)
 	pace, _ := qa.PaceFor(scopes)
-	s.tier = fillingTier(filling, hasFilling)
+	s.tier = placedTier(fillingTier(filling, hasFilling), IsPaidPerUse(c.acc))
 	s.filling = filling
 	s.pace = pace
 	return s
@@ -521,7 +521,7 @@ func compareScoredCandidates(a, b scoredAccountCandidate) bool {
 	if a.tier != b.tier {
 		return a.tier < b.tier
 	}
-	if (a.tier == tierRoom || a.tier == tierNearlyFull) && (a.filling != b.filling || a.pace != b.pace) {
+	if a.tier != tierUnread && a.tier != tierPaidPerUseUnread && a.tier != tierFull && (a.filling != b.filling || a.pace != b.pace) {
 		if a.filling != b.filling {
 			return a.filling < b.filling
 		}

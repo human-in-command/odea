@@ -207,7 +207,7 @@ func entrustmentFailureReason(failure apiv3.CredentialEntrustmentFailure) string
 	case apiv3.CredentialEntrustmentKeyUnreadable:
 		return "The key is unreadable on the machine."
 	case apiv3.CredentialEntrustmentInsecureAddress:
-		return "The connector reaches Odea over plain HTTP: switch its address to HTTPS."
+		return "The connector reaches Odea over plain HTTP at an address that is not this machine itself: switch it to HTTPS."
 	case apiv3.CredentialEntrustmentSubscriptionChanged:
 		return "The subscription or the machine changed since the request."
 	default:

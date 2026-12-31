@@ -343,5 +343,9 @@ function two(n: number | string | undefined) { return String(n).padStart(2, '0')
 
 export function sketchName(date = new Date()) {
   const shares = instanceParts(date);
-  return `croquis-${shares.year}-${shares.month}-${shares.day}-${two(shares.hour)}${shares.minute}${shares.second}.png`;
+  return `${tp('crq.file_prefix')}-${shares.year}-${shares.month}-${shares.day}-${two(shares.hour)}${shares.minute}${shares.second}.png`;
+}
+
+export function pendingSketchName(entry: { name: string, isSketch?: boolean } | null | undefined, date = new Date()) {
+  return entry && entry.isSketch ? entry.name : sketchName(date);
 }

@@ -2,7 +2,7 @@
 import { api, errorBox, h, HUMAN_TYPE } from '../core/core.ts';
 import { errorStatus } from '../core/core-pure.ts';
 import { anchorStep } from '../core/anchor-pure.ts';
-import { canMergeCarrierIntoText, continuationOf, groupHumanCarriers, isDeckCarrierBubble,
+import { canMergeCarrierIntoText, continuationOf, expandedByPerson, groupHumanCarriers, isDeckCarrierBubble,
   isStandaloneCarrier, messageFiles, filesHeldBy } from '../attachments/attachments-pure.ts';
 import { answeredQuestion, isDraftFilePill, mergeEvents, pageWithdrawals } from '../events/events-pure.ts';
 import { groupEventSeries } from '../events/events-series-pure.ts';
@@ -186,9 +186,10 @@ function continuationEl(deps: StreamDeps, box: HTMLElement, m: CardMessage, msgs
 
 function carrierMergeEl(deps: StreamDeps, box: HTMLElement, m: CardMessage, msgsById: Map<number, CardMessage>): HTMLElement | null {
   const last = (box.lastElementChild as HTMLElement | null);
-  if (!(last && last.classList && last.classList.contains('msg-file-capsule') && last.dataset.mid)) return null;
+  if (!(last && last.classList && last.dataset.mid)) return null;
   const prevMsg = msgsById.get(Number(last.dataset.mid));
   if (!(prevMsg && canMergeCarrierIntoText(prevMsg, m))) return null;
+  if (!last.classList.contains('msg-file-capsule') && !expandedByPerson(prevMsg)) return null;
   const merged = {
     ...m,
     _mergedFiles: [...filesHeldBy(prevMsg), ...filesHeldBy(m)],

@@ -84,3 +84,39 @@ func TestIncidentRepoListScopedToOwner(t *testing.T) {
 		t.Errorf("unfiltered listing sees %v, want all three", got)
 	}
 }
+
+func TestIncidentRepoInsertsOnceForASession(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	var number int64
+	if err := pool.QueryRow(ctx, `
+		WITH alice AS (
+			INSERT INTO users (login, display_name, email) VALUES ('alice', 'Alice', 'alice@example.test') RETURNING id
+		), laptop AS (
+			INSERT INTO machines (name, owner_user_id, kind) SELECT 'laptop', id, 'machine' FROM alice RETURNING id
+		), dev AS (
+			INSERT INTO agents (machine_id, name, agent_type, repo) SELECT id, 'dev', 'claude-code', 'repo' FROM laptop RETURNING id
+		)
+		INSERT INTO sessions (agent_id, code, adapter, wake_mode) SELECT id, 'nalvo', 'claude-code', 'push' FROM dev RETURNING id
+	`).Scan(&number); err != nil {
+		t.Fatalf("seed session: %v", err)
+	}
+	repo := postgres.NewIncidentRepo(pool)
+	drift := domain.ConnectorIncident{Kind: domain.IncidentKindConfigDrift, Severity: domain.IncidentSeverityWarning,
+		SessionID: &number, SessionCode: "nalvo", Message: "drift", OccurredAt: now, CreatedAt: now}
+
+	saved, inserted, err := repo.InsertIncidentIfAbsentForSession(ctx, drift)
+	if err != nil || !inserted || saved.SessionID == nil || *saved.SessionID != number || saved.SessionCode != "nalvo" {
+		t.Fatalf("first insert = %+v inserted=%v err=%v", saved, inserted, err)
+	}
+	if _, inserted, err := repo.InsertIncidentIfAbsentForSession(ctx, drift); err != nil || inserted {
+		t.Fatalf("second insert: inserted=%v err=%v, want refused", inserted, err)
+	}
+}

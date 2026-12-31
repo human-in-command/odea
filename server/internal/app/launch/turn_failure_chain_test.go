@@ -410,7 +410,7 @@ func TestChainRetryFullFreeAccountThenPaid(t *testing.T) {
 				Accounts: []domain.InstallationAccount{{ToolAccountID: 9, Models: []byte(`["free"]`)}}},
 		},
 		accounts: []domain.ToolAccount{
-			{ID: 7, OwnerUserID: 1, Provider: "anthropic", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid},
+			{ID: 7, OwnerUserID: 1, Provider: "anthropic", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierPaid, Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)},
 			{ID: 8, OwnerUserID: 1, Provider: "google", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree},
 			{ID: 9, OwnerUserID: 1, Provider: "openrouter", Type: domain.AccountTypeSubscription, BillingTier: domain.BillingTierFree},
 		},

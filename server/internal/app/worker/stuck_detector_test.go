@@ -63,7 +63,7 @@ func (f *fakeStuckIncidentRepo) InsertIncidentIfAbsentForSession(_ context.Conte
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, existing := range f.inserted {
-		if existing.SessionCode == inc.SessionCode && existing.Kind == inc.Kind {
+		if existing.SessionID != nil && *existing.SessionID == *inc.SessionID && existing.Kind == inc.Kind {
 			return nil, false, nil
 		}
 	}
@@ -85,11 +85,11 @@ func (f *fakeStuckIncidentRepo) CountRecentSessionIncidents(_ context.Context, _
 	return f.counts, nil
 }
 
-func (f *fakeStuckIncidentRepo) HasRecentStuckAlert(_ context.Context, sessionCode, reason string, since time.Time) (bool, error) {
+func (f *fakeStuckIncidentRepo) HasRecentStuckAlert(_ context.Context, sessionID int64, reason string, since time.Time) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, inc := range f.inserted {
-		if inc.SessionCode == sessionCode && inc.Kind == domain.IncidentKindSessionStuck && !inc.CreatedAt.Before(since) {
+		if inc.SessionID != nil && *inc.SessionID == sessionID && inc.Kind == domain.IncidentKindSessionStuck && !inc.CreatedAt.Before(since) {
 			var d map[string]any
 			_ = json.Unmarshal(inc.Details, &d)
 			if r, _ := d["reason"].(string); r == reason {
@@ -197,6 +197,7 @@ func TestStuckSessionDetectorBusyTimeoutRepeatedFailuresAndCooldown(t *testing.T
 	incRepo := &fakeStuckIncidentRepo{
 		counts: []domain.SessionIncidentCount{
 			{
+				SessionID:      104,
 				SessionCode:    "flp04",
 				Agent:          "zcode",
 				Machine:        "box-b",
@@ -205,6 +206,7 @@ func TestStuckSessionDetectorBusyTimeoutRepeatedFailuresAndCooldown(t *testing.T
 				LastOccurredAt: now.Add(-1 * time.Minute),
 			},
 			{
+				SessionID:      105,
 				SessionCode:    "low05",
 				Agent:          "zcode",
 				Machine:        "box-b",
@@ -384,5 +386,23 @@ func TestStuckSessionDetectorDefaultThreshold30m(t *testing.T) {
 	// Explicit override keeps the previous 15m behavior.
 	if n := run(StuckSessionConfig{Threshold: 15 * time.Minute}, 20*time.Minute); n != 1 {
 		t.Errorf("15m override at 20m emitted %d, want 1", n)
+	}
+}
+
+func TestStuckSessionDetectorAlertsEachSessionOfASharedCode(t *testing.T) {
+	t.Parallel()
+
+	incRepo := &fakeStuckIncidentRepo{counts: []domain.SessionIncidentCount{
+		{SessionID: 401, SessionCode: "nalvo", Count: 3},
+		{SessionID: 402, SessionCode: "nalvo", Count: 3},
+	}}
+	clk := ports.NewFakeClock(time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC))
+	detector := NewStuckSessionDetector(&fakeStuckWorkerRepo{}, incRepo, &fakeStuckEphemeral{}, clk, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), nil, StuckSessionConfig{FailureThreshold: 3})
+
+	for round, want := range []int{2, 0} {
+		n, err := detector.Evaluate(context.Background())
+		if err != nil || n != want {
+			t.Fatalf("round %d: emitted %d (%v), want %d", round, n, err, want)
+		}
 	}
 }

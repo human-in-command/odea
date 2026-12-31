@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 type stubToolAccountUIRepo struct {
@@ -20,17 +22,16 @@ type stubToolAccountUIRepo struct {
 	billingRes    uiports.SetToolAccountBillingTierResult
 	billingErr    error
 
-	lastAttached       uiports.AttachToolAccountParams
-	lastDetachedMach   string
-	lastChoiceKind     string
-	lastChoiceState    string
-	lastPreferredTool  string
-	lastPromptCache    map[int64]string
-	connectedTools     map[int64][]string
-	lastBillingParams  uiports.SetToolAccountBillingTierParams
-	lastSuspendedParam uiports.SetToolAccountSuspendedParams
-	suspendedParams    []uiports.SetToolAccountSuspendedParams
-	lastEndedParams    uiports.EndToolAccountParams
+	lastAttached      uiports.AttachToolAccountParams
+	lastDetachedMach  string
+	lastChoiceKind    string
+	lastChoiceState   string
+	lastPreferredTool string
+	lastPromptCache   map[int64]string
+	connectedTools    map[int64][]string
+	lastBillingParams uiports.SetToolAccountBillingTierParams
+	suspendedParams   []uiports.SetToolAccountSuspendedParams
+	lastEndedParams   uiports.EndToolAccountParams
 }
 
 func (s *stubToolAccountUIRepo) GetToolAccountKeyAndProvider(_ context.Context, accountID, ownerUserID int64) (string, string, error) {
@@ -62,15 +63,32 @@ func (s *stubToolAccountUIRepo) DetachToolAccountAlias(_ context.Context, _, _ i
 	return nil
 }
 
-func (s *stubToolAccountUIRepo) ToolAccountExists(_ context.Context, accountID, ownerUserID int64) (bool, error) {
-	acc, ok := s.accounts[accountID]
-	return ok && acc.OwnerUserID == ownerUserID, nil
-}
-
 func (s *stubToolAccountUIRepo) SetToolAccountChoice(_ context.Context, _ int64, kind, state string, _ time.Time, _ string) error {
 	s.lastChoiceKind = kind
 	s.lastChoiceState = state
 	return nil
+}
+
+func (s *stubToolAccountUIRepo) ListToolAccountsByOwner(_ context.Context, ownerUserID int64) ([]domain.ToolAccount, error) {
+	var owned []domain.ToolAccount
+	for _, acc := range s.accounts {
+		if acc.OwnerUserID == ownerUserID {
+			owned = append(owned, acc)
+		}
+	}
+	return owned, nil
+}
+
+func (s *stubToolAccountUIRepo) WithinTx(ctx context.Context, run func(context.Context) error) error {
+	return run(ctx)
+}
+
+func (s *stubToolAccountUIRepo) WithinTxOptions(ctx context.Context, _ ports.TxOptions, run func(context.Context) error) error {
+	return run(ctx)
+}
+
+func (s *stubToolAccountUIRepo) ListQuotasByOwner(context.Context, int64) ([]domain.QuotaWindow, error) {
+	return nil, nil
 }
 
 func (s *stubToolAccountUIRepo) GetToolAccountCandidate(_ context.Context, accountID, ownerUserID int64) (domain.ToolAccount, error) {
@@ -114,7 +132,6 @@ func (s *stubToolAccountUIRepo) SetToolAccountBillingTier(_ context.Context, par
 }
 
 func (s *stubToolAccountUIRepo) SetToolAccountSuspendedChoice(_ context.Context, params uiports.SetToolAccountSuspendedParams) error {
-	s.lastSuspendedParam = params
 	s.suspendedParams = append(s.suspendedParams, params)
 	return nil
 }
@@ -126,8 +143,6 @@ func (s *stubToolAccountUIRepo) EndToolAccount(_ context.Context, params uiports
 	}
 	return uiports.EndToolAccountResult{AccountID: params.AccountID, EndedAt: params.EndedAt}, nil
 }
-
-func boolPtr(v bool) *bool { return &v }
 
 func assertRefusalStatus(t *testing.T, err error, wantStatus int) {
 	t.Helper()
@@ -198,28 +213,17 @@ func TestUIServiceToolAccountChoicesAndPreferredTool(t *testing.T) {
 			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Label: "work", Key: "k10"},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, Launch: &stubUILaunchRepo{}}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, ToolAccountModes: repo, Tx: repo, Launch: &stubUILaunchRepo{}}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 
-	if _, err := svc.SetToolAccountManualOnly(context.Background(), actor, 10, nil); err == nil {
-		t.Fatal("expected nil manual_only refusal")
-	} else {
-		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
+	assertRefusalStatus(t, svc.SetToolAccountMode(context.Background(), actor, 10, "off"), http.StatusUnprocessableEntity)
+	assertRefusalStatus(t, svc.SetToolAccountMode(context.Background(), actor, 99, apiv3.SubscriptionModeManual), http.StatusNotFound)
+	err := svc.SetToolAccountMode(context.Background(), actor, 10, apiv3.SubscriptionModeManual)
+	if err != nil || repo.lastChoiceKind != "manual_only" || repo.lastChoiceState != "confirmed" {
+		t.Fatalf("manual = %v, choice=(%s,%s)", err, repo.lastChoiceKind, repo.lastChoiceState)
 	}
-	if _, err := svc.SetToolAccountAutoPick(context.Background(), actor, 99, boolPtr(true)); err == nil {
-		t.Fatal("expected 404 for unknown account")
-	} else {
-		assertRefusalStatus(t, err, http.StatusNotFound)
-	}
-
-	got, err := svc.SetToolAccountManualOnly(context.Background(), actor, 10, boolPtr(true))
-	if err != nil || !got || repo.lastChoiceKind != "manual_only" || repo.lastChoiceState != "confirmed" {
-		t.Fatalf("SetToolAccountManualOnly = (%v, %v), choice=(%s,%s)", got, err, repo.lastChoiceKind, repo.lastChoiceState)
-	}
-	got, err = svc.SetToolAccountAutoPick(context.Background(), actor, 10, boolPtr(false))
-	if err != nil || got || repo.lastChoiceKind != "auto_pick" || repo.lastChoiceState != "excluded" {
-		t.Fatalf("SetToolAccountAutoPick = (%v, %v), choice=(%s,%s)", got, err, repo.lastChoiceKind, repo.lastChoiceState)
-	}
+	agent := domain.Actor{Kind: domain.ActorSession, UserID: 7}
+	assertRefusalStatus(t, svc.SetToolAccountMode(context.Background(), agent, 10, apiv3.SubscriptionModeAuto), http.StatusForbidden)
 
 	if _, err := svc.SetToolAccountPreferredTool(context.Background(), actor, 10, strings.Repeat("a", 41)); err == nil {
 		t.Fatal("expected overlong preferred_tool refusal")
@@ -316,17 +320,6 @@ func TestUIServiceBillingTierAndSuspended(t *testing.T) {
 		t.Fatalf("SetToolAccountBillingTier = (%+v, %v)", tierRes, err)
 	}
 
-	if _, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, nil); err == nil {
-		t.Fatal("expected nil suspended refusal")
-	} else {
-		assertRefusalStatus(t, err, http.StatusUnprocessableEntity)
-	}
-	suspRes, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(true))
-	if err != nil || !suspRes.Suspended || suspRes.AccountID != 10 || suspRes.Provider != "openai" ||
-		repo.lastSuspendedParam.AccountID != 10 || repo.lastSuspendedParam.State != "confirmed" {
-		t.Fatalf("SetToolAccountSuspended = (%+v, %v), param=%+v", suspRes, err, repo.lastSuspendedParam)
-	}
-
 	agent := domain.Actor{Kind: domain.ActorSession, UserID: 7}
 	if _, err := svc.EndToolAccount(context.Background(), agent, 10); err == nil {
 		t.Fatal("expected 403 when agent tries to end subscription")
@@ -344,41 +337,29 @@ func TestUIServiceBillingTierAndSuspended(t *testing.T) {
 	}
 }
 
-func TestUIServiceSetToolAccountSuspendedTargetsSingleSubscription(t *testing.T) {
+func TestUIServiceSuspendingTargetsOneSubscription(t *testing.T) {
 	now := time.Date(2026, 12, 14, 5, 0, 0, 0, time.UTC)
 	repo := &stubToolAccountUIRepo{
 		accounts: map[int64]domain.ToolAccount{
 			10: {ID: 10, OwnerUserID: 7, Provider: "anthropic", Label: "Claude Max", Key: "k10"},
-			11: {ID: 11, OwnerUserID: 7, Provider: "anthropic", Label: "Anthropic API", Key: "k11"},
-			12: {ID: 12, OwnerUserID: 7, Provider: "anthropic", Label: "Anthropic Alt", Key: "k12"},
+			11: {ID: 11, OwnerUserID: 7, Provider: "anthropic", Label: "Anthropic API", Key: "k11", Suspended: true},
 		},
 	}
-	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo}, ports.NewFakeClock(now), "test")
+	svc := NewService(Stores{ToolAccountActions: repo, ToolAccountPrefs: repo, ToolAccountModes: repo, Tx: repo}, ports.NewFakeClock(now), "test")
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 7, UserLogin: "alice"}
 
-	resA, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(true))
-	if err != nil || resA.AccountID != 10 || !resA.Suspended || resA.Provider != "anthropic" {
-		t.Fatalf("suspend A = (%+v, %v)", resA, err)
+	if err := svc.SetToolAccountMode(context.Background(), actor, 10, apiv3.SubscriptionModeSuspended); err != nil {
+		t.Fatalf("suspend 10: %v", err)
 	}
-	if _, err := svc.SetToolAccountSuspended(context.Background(), actor, 10, boolPtr(false)); err != nil {
-		t.Fatalf("resume A: %v", err)
+	if err := svc.SetToolAccountMode(context.Background(), actor, 11, apiv3.SubscriptionModeAuto); err != nil {
+		t.Fatalf("resume 11: %v", err)
 	}
-	resB, err := svc.SetToolAccountSuspended(context.Background(), actor, 11, boolPtr(true))
-	if err != nil || resB.AccountID != 11 || !resB.Suspended || resB.Provider != "anthropic" {
-		t.Fatalf("suspend B = (%+v, %v)", resB, err)
+	want := []uiports.SetToolAccountSuspendedParams{
+		{OwnerUserID: 7, AccountID: 10, State: "confirmed", DecidedAt: now, DecidedBy: "alice"},
+		{OwnerUserID: 7, AccountID: 11, State: "excluded", DecidedAt: now, DecidedBy: "alice"},
 	}
-	if len(repo.suspendedParams) != 3 {
-		t.Fatalf("expected 3 writes, got %d", len(repo.suspendedParams))
-	}
-	want := []struct {
-		id    int64
-		state string
-	}{{10, "confirmed"}, {10, "excluded"}, {11, "confirmed"}}
-	for i, w := range want {
-		got := repo.suspendedParams[i]
-		if got.AccountID != w.id || got.State != w.state || got.OwnerUserID != 7 || got.DecidedBy != "alice" {
-			t.Fatalf("write[%d] = %+v, want id=%d state=%s", i, got, w.id, w.state)
-		}
+	if !slices.Equal(repo.suspendedParams, want) {
+		t.Fatalf("writes = %+v", repo.suspendedParams)
 	}
 }
 
@@ -419,3 +400,5 @@ func TestUIServicePreferredToolFollowsDeclaredParallelAccounts(t *testing.T) {
 		})
 	}
 }
+
+func boolPtr(v bool) *bool { return &v }

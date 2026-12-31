@@ -200,6 +200,8 @@ type actionResultBody struct {
 	Data   json.RawMessage `json:"data" api:"type=@freeObject"`
 	Error  string          `json:"error" api:"hidden"`
 	Detail string          `json:"detail" api:"null,max=2000"`
+
+	ReasonCode string `json:"reason_code" api:"null,max=80"`
 }
 
 type outOfCreditBody struct {

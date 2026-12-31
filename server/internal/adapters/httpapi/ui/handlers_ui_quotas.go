@@ -70,7 +70,7 @@ func newQuotaAccountEntry(s uiports.UIQuotaAccountRow, caps apiv3.Capabilities) 
 		Plan:                  planVal,
 		ManualOnly:            s.ManualOnly,
 		Suspended:             s.Suspended,
-		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState, effectiveTier),
+		AutoPick:              domain.EffectiveAutoPick(s.AutoPickState),
 		Machines:              httpx.ExtractAccountMachinesJSON(caps),
 		Quotas:                make([]quotaWindowItem, 0),
 		Windows:               make([]quotaWindowItem, 0),
@@ -234,6 +234,12 @@ func quotaAllowanceItems(resolved []domain.SubscriptionAllowance, capsRaw []byte
 	return out
 }
 
+func accountMode(acc quotaAccount, windows []domain.QuotaWindow, now time.Time) apiv3.SubscriptionMode {
+	account := acc.subscription
+	account.Suspended, account.ManualOnly, account.AutoPick = acc.entry.Suspended, acc.entry.ManualOnly, acc.entry.AutoPick
+	return domain.SubscriptionModeFacts{Account: account, Quotas: windows, Now: now}.Mode()
+}
+
 func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []domain.QuotaWindow,
 	slots []domain.InstallationAccount, active int, now time.Time,
 ) quotaAvailability {
@@ -366,6 +372,7 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 		}
 		enrichQuotaAccountEntry(entry, id, fallbackProvider, acc.pauseCaps, usageSummary, now)
 		entry.Availability = accountAvailability(acc, wins, domainWins, slots, active[id], now)
+		entry.Mode = accountMode(acc, domainWins, now)
 		accounts = append(accounts, *entry)
 	}
 	return accounts

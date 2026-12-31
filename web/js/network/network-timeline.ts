@@ -44,8 +44,8 @@ let shownCtx: TimelineCtx | null = null;
 export function replayCut() { return replayRun; }
 export function replayPlaying() { return reading !== null; }
 
-export function resetReplay() {
-  replayRun = null;
+export function resetReplay(cut: number | null = null) {
+  replayRun = cut;
 }
 
 export function boundReplay(buckets: number): number | null {

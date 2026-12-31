@@ -79,7 +79,7 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
 	orchSvc.ToolAccounts().SetEphemeralStore(eph)
-	uiSvc := testui.New(uiRepo, clk, "test-tiers")
+	uiSvc := testui.New(uiRepo, clk, "test-tiers", testui.Modes(orchRepo, tx))
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
@@ -257,9 +257,9 @@ func TestInstallationAccountsTiersAndParallelGuardrailPG17(t *testing.T) {
 		t.Fatalf("seed backup account: %v", err)
 	}
 
-	apResp, apBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/auto-pick", map[string]any{"auto_pick": true}, opHeaders)
+	apResp, apBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/mode", map[string]any{"mode": "auto"}, opHeaders)
 	if apResp.StatusCode != http.StatusOK {
-		t.Fatalf("auto-pick status=%d body=%s", apResp.StatusCode, string(apBody))
+		t.Fatalf("mode status=%d body=%s", apResp.StatusCode, string(apBody))
 	}
 
 	ptOKResp, ptOKBody := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/tool-accounts/"+strconv.FormatInt(zenID, 10)+"/preferred-tool", map[string]any{"preferred_tool": "opencode"}, opHeaders)

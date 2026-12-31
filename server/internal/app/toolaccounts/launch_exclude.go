@@ -79,12 +79,13 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 	b.arb.ManualOnly = domain.ManualOnlyAccounts(accounts)
 	b.arb.Suspended = domain.SuspendedAccounts(accounts)
 	b.arb.UnusableKey = domain.UnusableKeyAccounts(accounts)
-	b.arb.Unknown = domain.UnknownFillings(accounts, quotas, b.now)
+	b.arb.Unknown = domain.UnknownFillings(domain.AccountsOn(installations, accounts), quotas, b.now)
 	b.arb.PreferredTools = domain.PreferredToolsOf(accounts)
 	if b.arb.LastLaunch, err = s.lastLaunchByProvider(ctx, ownerUserID); err != nil {
 		return nil, err
 	}
 	b.arb.AccountTiers = domain.BillingTiersOf(accounts)
+	b.arb.PaidPerUse = domain.PaidPerUseOf(accounts)
 	b.arb.QuotaPaused = domain.QuotaPausedProviders(accounts, b.now)
 	var activeByAccount map[int64]int
 	hasLocal := false

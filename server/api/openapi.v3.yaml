@@ -18323,33 +18323,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/tool-accounts/{account_id}/auto-pick:
-    post:
-      operationId: post_ui_tool_accounts_account_id_auto_pick
-      summary: "Toggle tool account auto-pick (UI)"
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-      parameters:
-        - name: account_id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiSetAutoPickResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/credential:
     put:
       operationId: put_ui_tool_accounts_account_id_credential
@@ -18448,35 +18421,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/tool-accounts/{account_id}/manual-only:
+  /api/v3/ui/tool-accounts/{account_id}/mode:
     post:
-      operationId: post_ui_tool_accounts_account_id_manual_only
-      summary: Create or trigger tool-accounts/<account_id>/manual-only (UI)
+      operationId: post_ui_tool_accounts_account_id_mode
+      summary: "Set a subscription to auto, manual or suspended (UI)"
       tags:
         - interface
       security:
         - InterfaceCookie: []
-        - MachineToken: []
       parameters:
         - name: account_id
           in: path
           required: true
           schema:
             type: integer
-            title: Account Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ManualOnlyIn'
+              $ref: '#/components/schemas/SubscriptionModeIn'
       responses:
         '200':
           description: Successful response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UiSetManualOnlyResponse'
+                $ref: '#/components/schemas/UiSetModeResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -18537,42 +18508,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UiSetPromptCacheTTLResponse'
-        4XX:
-          description: Domain or validation refusal
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/tool-accounts/{account_id}/suspended:
-    post:
-      operationId: post_ui_tool_accounts_account_id_suspended
-      summary: Suspend or resume the provider of a tool account (UI)
-      description: Suspension holds for the account's provider and is written on every account of that provider. A suspended provider is never used by Odea, neither by arbitration nor by an explicit tool or model (launches aimed at it get 409 account_suspended). Running sessions are not touched.
-      tags:
-        - interface
-      security:
-        - InterfaceCookie: []
-        - MachineToken: []
-      parameters:
-        - name: account_id
-          in: path
-          required: true
-          schema:
-            type: integer
-            title: Account Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SuspendedIn'
-      responses:
-        '200':
-          description: Successful response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UiSetSuspendedResponse'
         4XX:
           description: Domain or validation refusal
           content:
@@ -21114,16 +21049,6 @@ components:
       additionalProperties: false
       type: object
       title: MandateIn
-    ManualOnlyIn:
-      properties:
-        manual_only:
-          type: boolean
-          title: Manual Only
-      additionalProperties: false
-      type: object
-      required:
-        - manual_only
-      title: ManualOnlyIn
     AccountMarksIn:
       properties:
         zdr:
@@ -21168,16 +21093,6 @@ components:
       required:
         - no_supervised
       title: NoSupervisedIn
-    SuspendedIn:
-      properties:
-        suspended:
-          type: boolean
-          title: Suspended
-      additionalProperties: false
-      type: object
-      required:
-        - suspended
-      title: SuspendedIn
     MarkBody:
       properties:
         kind:
@@ -22028,6 +21943,12 @@ components:
           additionalProperties: true
           type: object
           title: Data
+        reason_code:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: 'null'
+          title: Reason Code
       additionalProperties: false
       type: object
       required:
@@ -24489,6 +24410,11 @@ components:
         occurred_at:
           type: string
           title: Occurred At
+        session_id:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Session Id
       additionalProperties: false
       type: object
       title: IncidentPayload
@@ -24536,6 +24462,20 @@ components:
         - account_id
         - machine
       title: ScreenKeyEntrustmentBody
+    SubscriptionModeIn:
+      type: object
+      properties:
+        mode:
+          type: string
+          enum:
+            - auto
+            - manual
+            - suspended
+          title: Mode
+      additionalProperties: false
+      required:
+        - mode
+      title: SubscriptionModeIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -42535,6 +42475,8 @@ components:
           type: string
         session_code:
           type: string
+        session_id:
+          type: integer
         severity:
           type: string
         tool:
@@ -55698,6 +55640,7 @@ components:
         - machines
         - manual_only
         - measurement_capabilities
+        - mode
         - plan
         - preferred_tool
         - prompt_cache_ttl
@@ -55828,6 +55771,12 @@ components:
           type: boolean
         measurement_capabilities:
           $ref: '#/components/schemas/UiQuotaMeasurementCapabilities'
+        mode:
+          type: string
+          enum:
+            - auto
+            - manual
+            - suspended
         plan:
           type:
             - string
@@ -56977,17 +56926,6 @@ components:
           type: boolean
         short_code:
           type: boolean
-    UiSetAutoPickResponse:
-      description: SetAutoPickResponse is the auto-pick response.
-      type: object
-      required:
-        - account_id
-        - auto_pick
-      properties:
-        account_id:
-          type: integer
-        auto_pick:
-          type: boolean
     UiSetBillingTierResponse:
       description: SetBillingTierResponse is the billing-tier response.
       type: object
@@ -57032,17 +56970,20 @@ components:
             - free
             - local
             - paid
-    UiSetManualOnlyResponse:
-      description: SetManualOnlyResponse is the manual-only response.
+    UiSetModeResponse:
       type: object
       required:
         - account_id
-        - manual_only
+        - mode
       properties:
         account_id:
           type: integer
-        manual_only:
-          type: boolean
+        mode:
+          type: string
+          enum:
+            - auto
+            - manual
+            - suspended
     UiSetPreferredToolResponse:
       description: SetPreferredToolResponse is the preferred-tool response.
       type: object
@@ -57116,20 +57057,6 @@ components:
           type: string
         session_id:
           type: integer
-    UiSetSuspendedResponse:
-      description: SetSuspendedResponse is the suspend/resume response.
-      type: object
-      required:
-        - account_id
-        - provider
-        - suspended
-      properties:
-        account_id:
-          type: integer
-        provider:
-          type: string
-        suspended:
-          type: boolean
     UiSilentSessionJSON:
       description: silentSessionJSON is one silent session of a silent thread.
       type: object

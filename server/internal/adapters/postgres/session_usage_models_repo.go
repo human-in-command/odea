@@ -69,8 +69,8 @@ func (r *SessionRepo) ListOwnerLaunchChains(
 		                  AND h.credit_switch
 		                  AND act.parameters->>'`+apiv3.ParamUnavailableCause+`' = ANY($3::text[])),
 		       EXISTS (SELECT 1 FROM connector_incidents i
-		                WHERE i.owner_user_id = $1 AND i.session_code = s.code
-		                  AND s.code <> '' AND i.kind = $4)
+		                WHERE i.owner_user_id = $1 AND i.session_id = s.id
+		                  AND i.kind = $4)
 		FROM sessions s
 		JOIN agents a ON a.id = s.agent_id
 		JOIN machines m ON m.id = a.machine_id

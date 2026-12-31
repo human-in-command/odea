@@ -81,8 +81,8 @@ func TestEmptyTurnReportsIncident(t *testing.T) {
 		if inc.Tool != "zcode" {
 			t.Errorf("incident tool = %q, want zcode", inc.Tool)
 		}
-		if inc.SessionCode != "sess_empty_1" {
-			t.Errorf("incident session_code = %q, want sess_empty_1", inc.SessionCode)
+		if inc.SessionCode != "" || !strings.Contains(string(inc.Details), `"session_key":"sess_empty_1"`) {
+			t.Errorf("incident session_code = %q, details = %s, want the key in details only", inc.SessionCode, inc.Details)
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("timed out waiting for empty_turn incident report")

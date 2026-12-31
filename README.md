@@ -6,8 +6,21 @@
 </p>
 
 <p align="center">
+  <a href="https://human-in-command.github.io/odea/"><img src="https://github.com/human-in-command/human-in-command.github.io/raw/main/site/media/odea/1.3/readme/odea-readme.webp" alt="Silent demo of Odea, looping. Maya starts a team from a thread, three agents join the Network and get to work, one asks where the Pay button should go on a phone, she answers with a quick sketch, then picks one of the two designs the agent delivers." width="100%" /></a>
+</p>
+
+<p align="center">
   Works with <strong>Claude Code</strong> · <strong>Codex</strong> · <strong>Gemini</strong> · <strong>Cursor</strong> · <strong>OpenCode</strong> · <strong>Grok Build</strong> · <strong>ZCode</strong> · <strong>Pi</strong> · <strong>Mistral Vibe</strong><br/>
   plus local models through <strong>Ollama</strong> and <strong>vLLM</strong>, or <a href="docs/reference/compatibility.md#ai-agent-harnesses-and-local-models">add your own</a>
+</p>
+
+<p align="center">
+  <a href="#quickstart"><strong>Quickstart</strong></a> &middot;
+  <a href="https://human-in-command.github.io/odea/"><strong>Showcase</strong></a> &middot;
+  <a href="docs/guides/tour.md"><strong>Product Tour</strong></a> &middot;
+  <a href="docs/guides/comparison.md"><strong>Compare</strong></a> &middot;
+  <a href="https://github.com/human-in-command/odea/discussions"><strong>Discussions</strong></a> &middot;
+  <a href=".github/CONTRIBUTING.md#your-first-contribution"><strong>Contribute</strong></a>
 </p>
 
 <p align="center">
@@ -28,15 +41,6 @@
 </p>
 
 <p align="center">
-  <a href="#quickstart"><strong>Quickstart</strong></a> &middot;
-  <a href="https://human-in-command.github.io/odea/"><strong>Showcase</strong></a> &middot;
-  <a href="docs/guides/tour.md"><strong>Product Tour</strong></a> &middot;
-  <a href="docs/guides/comparison.md"><strong>Compare</strong></a> &middot;
-  <a href="https://github.com/human-in-command/odea/discussions"><strong>Discussions</strong></a> &middot;
-  <a href=".github/CONTRIBUTING.md#your-first-contribution"><strong>Contribute</strong></a>
-</p>
-
-<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL%20v3-8f6f33?labelColor=0d0e10" alt="License: AGPL v3" /></a>
   <a href="https://github.com/human-in-command/odea/actions/workflows/ci.yml"><img src="https://github.com/human-in-command/odea/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/human-in-command/odea/releases/latest"><img src="https://img.shields.io/github/v/release/human-in-command/odea?color=8f6f33&labelColor=0d0e10&label=Release" alt="Latest stable release" /></a>
@@ -44,19 +48,11 @@
 </p>
 
 <p align="center">
-  <a href="https://human-in-command.github.io/odea/"><img src="docs/screenshots/network-3d-company-dark.webp" alt="Odea Network view for an organization: one person at the center, projects as discs, agent sessions as columns, threads in gold and silver, teammates and a guest around them" width="100%" /></a>
+  <a href="https://human-in-command.github.io/odea/"><img src="docs/screenshots/network-live-dark.webp" alt="Odea Network view: Maya at the center, seven projects as colored discs around her, their agents as columns, the working ones lit up, and gold lines for the threads they share" width="100%" /></a>
 </p>
 
 <p align="center">
-  <em>The Network, live in 3D. Each disc is a project, each column an agent at work, and you are at the center.</em>
-</p>
-
-<p align="center">
-  <a href="https://human-in-command.github.io/odea/"><img src="docs/screenshots/for-you-dark.webp" alt="Odea For You screen: a self-contained decision card with options, confidence and stakes, live Local, Free and Paid quota ribbon, and the next decisions and documents on each side" width="100%" /></a>
-</p>
-
-<p align="center">
-  <em>For You: what needs your decision, one card at a time. 100% synthetic demo data (Helios Studio).</em>
+  <em>The Network, live in 3D. Each disc is a project, each column an agent at work, and you are at the center. 100% synthetic demo data (Helios Studio).</em>
 </p>
 
 ---

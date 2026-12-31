@@ -133,18 +133,9 @@ func EffectiveAccountBillingTier(acc ToolAccount) BillingTier {
 
 // EffectiveAutoPick resolves whether an unmeasured account is eligible for
 // automatic selection from its persisted tool_account_choices(kind='auto_pick')
-// state ('confirmed', 'excluded', or empty when absent) and its effective
-// billing tier. Confirmed returns true, excluded returns false, and an absent
-// row defaults to true on free accounts (and false otherwise).
-func EffectiveAutoPick(choiceState string, effectiveTier BillingTier) bool {
-	switch strings.ToLower(strings.TrimSpace(choiceState)) {
-	case "confirmed":
-		return true
-	case "excluded":
-		return false
-	default:
-		return effectiveTier == BillingTierFree
-	}
+// state: only the owner's opt-out ('excluded') keeps it out.
+func EffectiveAutoPick(choiceState string) bool {
+	return !strings.EqualFold(strings.TrimSpace(choiceState), ChoiceStateExcluded)
 }
 
 // CheckBillingTierOverride validates an operator override change on a tool account.
@@ -440,6 +431,25 @@ func BillingTiersOf(accounts []ToolAccount) map[string]BillingTier {
 		}
 		if prev, ok := out[prov]; !ok || billingTierRank(tier) < billingTierRank(prev) {
 			out[prov] = tier
+		}
+	}
+	return out
+}
+
+func IsPaidPerUse(acc ToolAccount) bool {
+	return IsAPIAccount(acc) && EffectiveAccountBillingTier(acc) == BillingTierPaid
+}
+
+func PaidPerUseOf(accounts []ToolAccount) map[string]bool {
+	out := make(map[string]bool, len(accounts)*2)
+	for _, acc := range accounts {
+		prov := canonicalProvider(acc.Provider)
+		paid := IsPaidPerUse(acc)
+		if acc.ID > 0 {
+			out[SubscriptionKey(acc.ID, prov)] = paid
+		}
+		if previous, ok := out[prov]; prov != "" && (!ok || previous) {
+			out[prov] = paid
 		}
 	}
 	return out

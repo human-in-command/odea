@@ -104,7 +104,7 @@ func TestCatalogDrivenProviderAndToolPoliciesWithOverrides(t *testing.T) {
 	}
 
 	// UnknownFillings picks up instance-added provider from catalog tools.
-	unknown := UnknownFillings([]ToolAccount{{ID: 1, Provider: "anthropic", Type: "subscription"}, {ID: 2, Provider: "acme", Type: "subscription"}}, nil, time.Now())
+	unknown := UnknownFillings([]ToolAccount{{ID: 1, Provider: "anthropic", Type: "subscription", Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)}, {ID: 2, Provider: "acme", Type: "subscription"}}, nil, time.Now())
 	if !unknown["acme"] {
 		t.Errorf("expected instance-added acme provider in UnknownFillings, got %+v", unknown)
 	}

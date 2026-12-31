@@ -24,5 +24,5 @@ func (s *Service) retryLaunchOfUnusableKey(txCtx context.Context, actor domain.A
 	}) {
 		return nil, nil
 	}
-	return s.spawnChainRetry(txCtx, actor, act, apiv3.TurnFailureCredential, cause, now)
+	return s.spawnChainRetry(txCtx, actor, act, apiv3.TurnFailureCredential, cause, now, nil)
 }

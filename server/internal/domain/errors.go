@@ -24,6 +24,7 @@ var (
 	ErrForbidden         = errors.New("forbidden")
 	ErrNotFound          = errors.New("not found")
 	ErrConflict          = errors.New("conflict")
+	ErrAlreadyAnswered   = errors.New("already answered")
 	ErrPreFlightRequired = errors.New("pre-flight confirmation required")
 	ErrGone              = errors.New("gone")
 	ErrPayloadTooLarge   = errors.New("payload too large")

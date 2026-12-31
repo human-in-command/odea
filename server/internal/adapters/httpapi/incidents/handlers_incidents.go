@@ -44,6 +44,7 @@ func Register(mux *http.ServeMux, svc *incidentsapp.Service, clk ports.Clock, lo
 type incidentPayload struct {
 	Kind        string          `json:"kind"`
 	Severity    string          `json:"severity"`
+	SessionID   *int64          `json:"session_id"`
 	SessionCode string          `json:"session_code"`
 	Agent       string          `json:"agent"`
 	Machine     string          `json:"machine"`
@@ -73,6 +74,7 @@ func (p incidentPayload) toDomain() (domain.ConnectorIncident, error) {
 	return domain.ConnectorIncident{
 		Kind:        domain.IncidentKind(p.Kind),
 		Severity:    p.Severity,
+		SessionID:   p.SessionID,
 		SessionCode: p.SessionCode,
 		Agent:       p.Agent,
 		Machine:     p.Machine,
