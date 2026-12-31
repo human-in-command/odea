@@ -395,8 +395,10 @@ export async function mountSvg(buffer: ArrayBuffer, text: string, ctx: ReaderCon
 
   const btnCode = h('button', { class: 'btn small', type: 'button', text: tp('lect.xml_code') });
   const backgroundBtn = h('button', { class: 'btn small', type: 'button', text: tp('lect.light_bg') });
-  const lessBtn = h('button', { class: 'btn small', type: 'button', text: '−' });
-  const moreBtn = h('button', { class: 'btn small', type: 'button', text: '+' });
+  const lessBtn = h('button', { class: 'btn small', type: 'button', text: '−',
+    title: tp('lect.zoom_out'), 'aria-label': tp('lect.zoom_out') });
+  const moreBtn = h('button', { class: 'btn small', type: 'button', text: '+',
+    title: tp('lect.zoom_in'), 'aria-label': tp('lect.zoom_in') });
 
   const paint = async () => {
     if (viewCode) {

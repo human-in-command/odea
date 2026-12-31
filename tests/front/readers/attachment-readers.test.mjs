@@ -1,9 +1,9 @@
 
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 const dir = '../../../web/js/readers/';
-const L = await import(fileURLToPath(new URL(dir + 'readers-pure.ts', import.meta.url)));
+const L = await import(new URL(dir + 'readers-pure.ts', import.meta.url));
 
 let n = 0; let failures = 0;
 function cas(name, f) {
@@ -126,6 +126,26 @@ cas('OpenDocument (.odt and .odp): extracting headings, paragraphs, lists, and s
   assert.equal(odp.type, 'slides');
   assert.equal(odp.pages[0].titre, 'Intro');
 });
+
+function checkToolbarButtons(file, buttons) {
+  const source = readFileSync(new URL(dir + file, import.meta.url), 'utf8');
+  const declarations = Array.from(source.matchAll(/\bh\('button',\s*\{([^{}]*)\}/g), match => match[1]);
+  for (const [icon, key] of buttons) {
+    cas(`${file} ${icon} has the ${key} tooltip and accessible label`, () => {
+      const attributes = declarations.find(attrs => attrs.includes(`text: '${icon}'`));
+      assert.ok(attributes, `missing ${icon} button`);
+      for (const attribute of ['title', "'aria-label'"]) {
+        assert.ok(attributes.includes(`${attribute}: tp('${key}')`), `expected ${attribute} to use ${key}`);
+      }
+    });
+  }
+}
+
+const zoomButtons = [['−', 'lect.zoom_out'], ['+', 'lect.zoom_in']];
+checkToolbarButtons('readers-text-archives.ts', zoomButtons);
+checkToolbarButtons('readers-office.ts', [
+  ['◀', 'lect.prev_page'], ['▶', 'lect.next_page'], ...zoomButtons,
+]);
 
 console.log(`${n - failures}/${n} cases`);
 if (failures) throw new Error(`${failures} failure(s)`);
