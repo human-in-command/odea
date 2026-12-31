@@ -98,6 +98,19 @@ test('a refused answer keeps the card and the text; sending again rereads the re
   assert.equal(story.drafts.has(1), false);
 });
 
+test('a second press during a send has no effect, on this card or on its copy in the thread', async () => {
+  const story = pileStory();
+  story.server.delayRefusal(500);
+  story.server.reply({});
+  const sending = story.answer(1, { options: [0] });
+  assert.deepEqual(story.seen(), ['sending']);
+  await story.answer(1, { options: [1] });
+  assert.deepEqual(story.seen(), []);
+  story.server.release();
+  await sending;
+  assert.deepEqual(story.seen(), ['not_sent', 'show_failure']);
+});
+
 test('retrying a question answered meanwhile posts nothing and takes it off the pile', async () => {
   const story = pileStory();
   story.type(1, 'my answer');

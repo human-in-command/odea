@@ -27,6 +27,7 @@ export type ForYouEvent =
 
 export type ForYouEffect =
   | { type: 'ask_pick' }
+  | { type: 'sending' }
   | { type: 'post_answer', answer: Answer, body: AnswerBody, checkFirst: boolean }
   | { type: 'not_sent' }
   | { type: 'settle', rid: number }
@@ -70,7 +71,7 @@ function pressed(state: AnswerState, answer: Answer): ForYouEffect[] {
   const body: AnswerBody = { request_id: rid };
   if (options.length) body.options = options;
   if (text) body.body = text;
-  return [{ type: 'post_answer', answer, body, checkFirst: state.failed.has(rid) }];
+  return [{ type: 'sending' }, { type: 'post_answer', answer, body, checkFirst: state.failed.has(rid) }];
 }
 
 function settlementOf(event: Extract<ForYouEvent, { type: 'answer_returned' }>, reply: AnswerReply | null | undefined): Settlement {
@@ -149,14 +150,12 @@ export function createForYouGestures(state: AnswerState, ports: ForYouPorts): (e
       return run({ ...answer, type: 'answer_returned', outcome, at: ports.now!() });
     }
     if (effect.type === 'post_remind') {
-      let next: ForYouEvent;
       try {
         await ports.post!('/api/v3/ui/remind', { request_id: effect.rid, delay: effect.delay });
-        next = { type: 'remind_confirmed', rid: effect.rid, next: ports.following?.(effect.rid) ?? null };
       } catch (refusal) {
-        next = { type: 'remind_refused', refusal };
+        return run({ type: 'remind_refused', refusal });
       }
-      return run(next);
+      return run({ type: 'remind_confirmed', rid: effect.rid, next: ports.following?.(effect.rid) ?? null });
     }
     ports.show(effect);
   }

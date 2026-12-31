@@ -107,6 +107,7 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
     viewer: () => getCurrentUser()?.id ?? null,
     now: () => new Date().toISOString(),
     show: (effect) => {
+      if (effect.type === 'sending') qEl.classList.add('envoi');
       if (effect.type === 'not_sent') { result = 'echec'; qEl.classList.remove('envoi'); }
       if (effect.type === 'settle') settle(qEl);
       if (effect.type === 'show_failure') { paintFailure(qEl); window.dispatchEvent?.(new Event('pt-card-grew')); }
@@ -115,9 +116,7 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
       if (effect.type === 'say_sent') qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
     },
   });
-  const sending = gesture({ type: 'answer_pressed', rid, options, text, fixed: !!fixed });
-  if (ptState.inFlight.has(rid)) qEl.classList.add('envoi');
-  await sending;
+  await gesture({ type: 'answer_pressed', rid, options, text, fixed: !!fixed });
   return result;
 }
 
