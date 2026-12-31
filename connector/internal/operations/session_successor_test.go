@@ -1,10 +1,12 @@
 package operations
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"odea/connector/internal/grammar"
+	"odea/connector/internal/local"
 	"odea/connector/internal/pyjson"
 	"odea/connector/internal/v3fake"
 	"odea/shared/apiv3"
@@ -99,6 +101,10 @@ func TestEndedPredecessorIsNotTakenForItsSuccessor(t *testing.T) {
 	got, err := service.pick(nil, stale, "")
 	if err == nil || !strings.Contains(err.Error(), "session 2 of this shell is no longer open") {
 		t.Fatalf("got %+v, %v, want a refusal naming the ended session", got, err)
+	}
+	var refusal *local.LocalRefusal
+	if !errors.As(err, &refusal) || strings.Contains(refusal.WhatToDo, "-s <code>") {
+		t.Fatalf("remedy of an ended session must not offer the shared code: %v", err)
 	}
 	if got, err = service.pick(nil, stale, "ab234"); err != nil || got.SessionID != 3 {
 		t.Fatalf("-s by code: got %+v, %v, want session 3", got, err)
