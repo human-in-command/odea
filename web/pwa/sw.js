@@ -385,6 +385,7 @@ const MODULES = [
   'network/network-frame.ts',
   'network/network-framing-pure.ts',
   'network/network-g5-angles-pure.ts',
+  'network/network-g5-defer-pure.ts',
   'network/network-g5-facts.ts',
   'network/network-g5-glide-pure.ts',
   'network/network-g5-islands-pure.ts',

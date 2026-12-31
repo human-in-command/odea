@@ -65,6 +65,8 @@ export interface SceneGraph {
   nouveauxT2: number | undefined;
   userMoved: boolean | undefined;
   dragging: boolean | undefined;
+  deferFrame?: import('./network-g5-defer-pure.ts').DeferFrame;
+  deferReset?: boolean;
   sceneThreads: UiOverviewThread[] | null;
   thr: Partial<UiOverviewThresholds> | undefined;
   hoverNode: SceneNode | null;

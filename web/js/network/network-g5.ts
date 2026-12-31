@@ -85,6 +85,7 @@ export type SceneGraph = Omit<typeof sharedGraph, 'G'> & {
   framed?: boolean;
   userMoved?: boolean;
   elevationDue?: boolean;
+  deferReset?: boolean;
   rawOv?: NetworkOverview | null;
 };
 
@@ -218,8 +219,13 @@ function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
   parked.clear();
   for (const n of nodes) {
     const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
-    if (p) noteState(n, p, d.sessions.get(n.id), spoken);
-    else {
+    if (p) {
+      noteState(n, p, d.sessions.get(n.id), spoken);
+      if (!Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
+        n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
+        n.vx = n.vy = n.vz = 0;
+      }
+    } else {
       n.x = n.y = n.z = NaN;
       n.vx = n.vy = n.vz = 0;
       delete n.fx; delete n.fy; delete n.fz;
@@ -327,6 +333,10 @@ export function setG5() {
   };
   if (planStatus(entry, common, round, inReplay) === 'defer') {
     if (graph.g5) holdPlaces(graph.g5, nodes, spoken);
+    else {
+      if (graph.host) graph.host.style.visibility = 'hidden';
+      if (graph.labelLayer) graph.labelLayer.style.visibility = 'hidden';
+    }
     return;
   }
   if (round && !inReplay) noteTidy(entry.sessions, nets, entry.sharing, (on) => lay(null, now, false, on));
@@ -341,8 +351,14 @@ export function setG5() {
   else graph.pastSeats = { from: graph.seats?.[view], [view]: d.seats };
   scheduleGlide(d.gliding);
   graph.layersChanged = false;
+  if (graph.deferReset) {
+    graph.deferReset = false;
+    for (const n of nodes) { delete n.fx; delete n.fy; delete n.fz; }
+  }
   const moves = placeNodes(d, nodes, spoken, back, round);
   graph.g5 = d;
+  if (graph.host) graph.host.style.visibility = '';
+  if (graph.labelLayer) graph.labelLayer.style.visibility = '';
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();
   holdTidy();
