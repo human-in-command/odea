@@ -25,6 +25,7 @@ export interface HandoffEventView {
   ton: string | null;
   qui: string | null;
   texte: string;
+  bref?: string;
 }
 
 import { mentionText as autoHandoffMention } from '../sessions/auto-handoff-pure.ts';
@@ -86,12 +87,13 @@ export function renderHandoffEvent(d: HandoffEventData, readableName: (name: str
     const tool = d.changes?.tool;
     const outils = tool ? `, ${toolDisplayName(tool[0])} → ${toolDisplayName(tool[1])}` : '';
     const changes = Object.fromEntries(Object.entries(d.changes || {}).filter(([what]) => what !== 'tool'));
+    const bref = tp('ev.handoff_relay', { qui: who, n: d.relay, outils });
     return {
       famille: 'arrivee',
       ton: 'live',
       qui: who,
-      texte: tp('ev.handoff_relay', { qui: who, n: d.relay, outils })
-        + handoffReasonSuffix(d, readableName) + handoffExtraSuffix({ ...d, changes }, true),
+      bref,
+      texte: bref + handoffReasonSuffix(d, readableName) + handoffExtraSuffix({ ...d, changes }, true),
     };
   }
 

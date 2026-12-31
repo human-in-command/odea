@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { eventRendering } from '../../../web/js/events/events-pure.ts';
+import { seriesInlineLabel } from '../../../web/js/events/events-series-pure.ts';
 import { setAppLanguage } from '../../../web/js/i18n/i18n-pure.ts';
 import { lineageSharedCode, lineageStepRef } from '../../../web/js/usage/usage-explore-pure.ts';
 
@@ -17,6 +18,9 @@ test('a handoff that keeps the code names the relay and what changed', () => {
   assert.equal(otherTool.texte.match(/→/g).length, 2);
   const otherCodes = line({ successor: 'app-gemini@laptop#a1b2c' });
   assert.equal(otherCodes.texte, `${otherCodes.qui} starts again in a fresh session`);
+
+  const compact = seriesInlineLabel({ entries: [{ msg: { event: 'invited' }, iconKind: 'handoff_relais', rendering: otherTool }] });
+  assert.equal(compact, `${otherTool.qui}: relay 7, Gemini → Claude Code`);
 
   setAppLanguage('fr');
   assert.match(line({ successor: 'app-gemini@laptop#k7m2p', relay: 7 }).texte, / : relais 7$/);
