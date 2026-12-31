@@ -191,17 +191,17 @@
   "machines": {
     "h2Line1": "Tek bir Odea.",
     "h2Line2": "Her yerde ajanlar.",
-    "lead": "Odea’yı tek yere kurun, imzalı Go bağlayıcısıyla Linux ve Windows makinelerinizi (macOS CI’da derlenir, gerçek Mac’te denenmedi) kaydedin ve herkes aynı yazışmalarda buluşsun.",
+    "lead": "Odea’yı tek yere kurun, imzalı Go bağlayıcısıyla Linux ve Windows makinelerinizi (macOS henüz kullanılamıyor) kaydedin ve herkes aynı yazışmalarda buluşsun.",
     "tabs": {
       "live": "Canlı makineler",
       "diagram": "Nasıl bağlanır"
     },
     "alts": {
-      "live": "Bağlı Linux ve Windows makinelerini (macOS CI’da derlenir, gerçek Mac’te denenmedi), algılanan araçları, onaylı projeleri, genel MCP denetimini ve etkin oturumları gösteren Makineler ekranı",
+      "live": "Bağlı Linux ve Windows makinelerini (macOS henüz kullanılamıyor), algılanan araçları, onaylı projeleri, genel MCP denetimini ve etkin oturumları gösteren Makineler ekranı",
       "diagram": "Merkezde tek bir Odea ve ona bağlı üç kişi ile cihazları"
     },
     "captions": {
-      "live": "Bağlı Linux ve Windows makineleri (macOS CI’da derlenir, gerçek Mac’te denenmedi): algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.",
+      "live": "Bağlı Linux ve Windows makineleri (macOS henüz kullanılamıyor): algılanan araçlar, onaylı projeler, genel MCP denetimi ve etkin oturumlar.",
       "diagram": "Odea’yı bir kez kurun. Her ekip arkadaşı kendi cihazlarını ve resmî CLI araçlarını bağlar; herkes aynı ortak yazışmalarda buluşur."
     }
   },

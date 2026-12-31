@@ -28,6 +28,6 @@ These rules apply to the root `README.md`, the public guides under `docs/`, and 
   - State that `credit_switch` and `auto_successor` are disabled by default.
   - State that ZDR isolation is owner-declared.
   - State that running a single Claude account per install is a compliance choice.
-  - State that macOS is not tested on real Apple hardware.
+  - State that macOS is not usable yet.
   - Describe CLI harness execution as: "runs the official unmodified CLI binaries installed on your machine with your own login". Never claim provider endorsement or write "Anthropic-compliant".
 - **Agent guides scope**: do not modify `AGENT_GUIDES/` beyond the existing `tools/site/` entry in `AGENT_GUIDES/code-map.md`.

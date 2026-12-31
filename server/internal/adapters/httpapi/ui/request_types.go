@@ -293,6 +293,12 @@ type promptCacheTTLBody struct {
 	PromptCacheTTL *string  `json:"prompt_cache_ttl" api:"null,max=10"`
 }
 
+type keyTermsBody struct {
+	_            struct{}            `api:"name=KeyTermsIn"`
+	UnusedCredit *apiv3.UnusedCredit `json:"unused_credit" api:"required,null"`
+	AtZero       *apiv3.AtZero       `json:"at_zero" api:"required,null"`
+}
+
 type displayBody struct {
 	_       struct{} `api:"name=DisplayBody"`
 	Display string   `json:"display" api:"type=any"`
