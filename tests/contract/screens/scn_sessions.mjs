@@ -47,6 +47,9 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
       await chips.nth(i).click();
       await shot(`state-${i}`);
     }
+    await chips.last().click();
+    await shot('state-last-after');
+    await sideways('after state filters');
     await chips.first().click();
   });
   for (const key of ['asleep', 'same', 'other']) {
