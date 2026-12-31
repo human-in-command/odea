@@ -104,7 +104,7 @@ func ownCredentialInConfig(home string, env []string) error {
 	models := config.Table("model")
 	for name := range models {
 		model := models.Table(name)
-		for _, key := range []string{"api_key", "env_key"} {
+		for _, key := range []string{"api_key", "env_key", "auth_provider"} {
 			if _, found := model[key]; found {
 				return &contract.CredentialRefusal{
 					Reason: "API key not used: a [model] of grok's config.toml sets " + key +

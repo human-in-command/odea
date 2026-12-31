@@ -229,6 +229,7 @@ func TestManagedKeyInGrokYieldsToItsConfig(t *testing.T) {
 	for name, added := range map[string]string{
 		"model key":       "\n[model.mine]\napi_key = \"fake\"\n",
 		"model variable":  "\n[model.mine]\nenv_key = \"MY_OTHER_KEY\"\n",
+		"model provider":  "\n[auth_provider.mine]\ncommand = \"print-token\"\n[model.mine]\nauth_provider = \"mine\"\n",
 		"inline model":    "\n[model]\nmine = { env_key = [\"MY_OTHER_KEY\"] }\n",
 		"command":         "\n[auth]\nauth_provider_command = \"print-token\"\n",
 		"environment":     "",
