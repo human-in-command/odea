@@ -29,7 +29,7 @@ func launcherOf(rows []overviewSessRow, g overviewLauncherGraph, head int64) str
 		codeByID[sr.id] = sr.code
 	}
 	fold := domain.FoldChains(g.precedent, ids)
-	return overviewLauncherByHead(rows, fold, g, codeByID, true)[head]
+	return codeByID[overviewLauncherByHead(rows, fold, g, true)[head]]
 }
 
 func TestLauncherAliveOrNotIsTheFirstListedOne(t *testing.T) {
@@ -38,7 +38,7 @@ func TestLauncherAliveOrNotIsTheFirstListedOne(t *testing.T) {
 	g := overviewLauncherGraph{spawn: map[int64]int64{2: 20, 20: 10}, precedent: map[int64]int64{}}
 	codes := map[int64]string{2: "DEV", 20: "MID", 10: "CHEF"}
 	fold := domain.FoldChains(g.precedent, []int64{2, 20, 10})
-	if got := overviewLauncherByHead(rows, fold, g, codes, false)[2]; got != "MID" {
+	if got := codes[overviewLauncherByHead(rows, fold, g, false)[2]]; got != "MID" {
 		t.Fatalf("launcher of DEV = %q, want the ended MID", got)
 	}
 }

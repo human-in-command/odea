@@ -43,6 +43,9 @@ func (s *Service) RemindUIQuestion(ctx context.Context, actor domain.Actor, requ
 	if err := domain.EvaluateQuestionRemind(questionAnswerFactsOf(actor, requestID, question, recipient)); err != nil {
 		return RemindUIQuestionResult{}, err
 	}
+	if question.ExpiresAt != nil {
+		return RemindUIQuestionResult{}, domain.InvalidInput(apiv3.CodeInvalidField, "A question with a time limit cannot be postponed.", "Answer it before it expires.")
+	}
 	now := s.clock.Now().UTC()
 	at := now.Add(d)
 	_, eventData, err := domain.EncodeEventFields(domain.QuestionReminderEvent{RequestID: requestID, RemindAt: at.Format(time.RFC3339)})

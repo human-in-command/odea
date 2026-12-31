@@ -32,8 +32,10 @@ const (
 	lockKeyRequestFollowup   int64 = 0x61676f726100000e
 	lockKeyUpdateCheck       int64 = 0x61676f726100000f
 	lockKeyContentEncryption int64 = 0x61676f7261000010
+	lockKeyQuestionExpiry    int64 = 0x61676f7261000011
 
 	defaultAutoHandoffQueueInterval = 5 * time.Second
+	questionExpiryInterval          = 5 * time.Second
 
 	creditAlertTTL = 90 * 24 * time.Hour
 	creditAlertCap = 4096
@@ -219,6 +221,7 @@ type Stores struct {
 	ThreadZDR          ports.ThreadZDRNoticeRepository
 	AutoAnswers        workerports.AutoAnswerRepository
 	RequestFollowups   workerports.RequestFollowupRepository
+	QuestionExpiries   workerports.QuestionExpiryRepository
 }
 
 // Service executes all periodic background tasks in odea-server:
@@ -260,24 +263,24 @@ type livenessStore interface {
 }
 
 type Service struct {
-	tx                  ports.TxManager
-	stores              Stores
-	bus                 ports.EventBus
-	ephemeral           livenessStore
-	clock               ports.Clock
-	logger              *slog.Logger
-	cfg                 Config
-	stuck               *StuckSessionDetector
-	warmHibernate       WarmHibernateOrchestrator
-	launches            launchSide
-	deliveryStates      deliveryStateSide
-	handoffRescuer      handoffapp.ExpiredHandoffRescuer
-	handoffNoteReminder handoffapp.HandoffNoteReminderSweeper
-	keyEntrustments     keyEntrustmentExpirer
-	autoHandoffDrainer  AutoHandoffQueueDrainer
-	contentEncryption   ContentEncryptionRunner
-	updateCheck         *UpdateChecker
-	ticks               workerports.TickMetrics
+	tx                   ports.TxManager
+	stores               Stores
+	bus                  ports.EventBus
+	ephemeral            livenessStore
+	clock                ports.Clock
+	logger               *slog.Logger
+	cfg                  Config
+	stuck                *StuckSessionDetector
+	warmHibernate        WarmHibernateOrchestrator
+	launches             launchSide
+	deliveryStates       deliveryStateSide
+	handoffRescuer       handoffapp.ExpiredHandoffRescuer
+	handoffNoteReminder  handoffapp.HandoffNoteReminderSweeper
+	subscriptionRequests subscriptionRequestExpirer
+	autoHandoffDrainer   AutoHandoffQueueDrainer
+	contentEncryption    ContentEncryptionRunner
+	updateCheck          *UpdateChecker
+	ticks                workerports.TickMetrics
 
 	mu                   sync.Mutex
 	creditAlertsSent     map[creditAlertKey]time.Time
@@ -322,15 +325,15 @@ func (s *Service) SetHandoffNoteReminderSweeper(r handoffapp.HandoffNoteReminder
 	s.handoffNoteReminder = r
 }
 
-type keyEntrustmentExpirer interface {
-	ExpireKeyEntrustments(ctx context.Context, now time.Time) (int, error)
+type subscriptionRequestExpirer interface {
+	ExpireSubscriptionRequests(ctx context.Context, now time.Time) (int, error)
 }
 
-func (s *Service) SetKeyEntrustmentExpirer(e keyEntrustmentExpirer) {
+func (s *Service) SetSubscriptionRequestExpirer(e subscriptionRequestExpirer) {
 	if s == nil {
 		return
 	}
-	s.keyEntrustments = e
+	s.subscriptionRequests = e
 }
 
 func (s *Service) SetAutoHandoffQueueDrainer(d AutoHandoffQueueDrainer) {
@@ -392,6 +395,7 @@ func (s *Service) Run(ctx context.Context) {
 		{name: "end_without_thread", interval: s.cfg.FastInterval, fn: s.RunEndWithoutThreadTick},
 		{name: "silent_launch", interval: s.cfg.FastInterval, fn: s.RunSilentLaunchTick},
 		{name: "request_followup", interval: s.cfg.FastInterval, fn: s.RunRequestFollowupTick},
+		{name: "question_expiry", interval: questionExpiryInterval, fn: s.RunQuestionExpiryTick},
 		{name: "gateways", interval: s.cfg.FastInterval, fn: s.RunGatewaysTick},
 		{name: "credit_failover", interval: s.cfg.FastInterval, fn: s.RunCreditFailoverTick},
 		{name: "stuck_sessions", interval: s.cfg.FastInterval, fn: s.RunStuckSessionsTick},

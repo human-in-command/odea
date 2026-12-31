@@ -62,17 +62,21 @@ func (r *ContentRepo) CreateDeck(ctx context.Context, deck domain.Deck, pinned b
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("seal deck: %w", err)
 	}
+	marks, err := r.crypto.deckSearchMarks(ctx, q, deck.ThreadID, deck.Title)
+	if err != nil {
+		return domain.Deck{}, fmt.Errorf("mark deck title: %w", err)
+	}
 	var id int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO decks (
 			thread_id, title, owner_agent, created_session, created_at,
 			nature, choice, audience,
-			state, round, ready_at, ready_by, ready_session, reviewed_at, question, content_key_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+			state, round, ready_at, ready_by, ready_session, reviewed_at, question, content_key_id, search_marks
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		RETURNING id
 	`, deck.ThreadID, sealed.title, deck.OwnerAgent, deck.CreatedSession, now,
 		nature, sealed.choice, audience,
-		state, round, readyAt, readyBy, readySession, deck.ReviewedAt, sealed.question, sealed.keyID,
+		state, round, readyAt, readyBy, readySession, deck.ReviewedAt, sealed.question, sealed.keyID, marks,
 	).Scan(&id)
 	if err != nil {
 		return domain.Deck{}, fmt.Errorf("insert deck: %w", err)

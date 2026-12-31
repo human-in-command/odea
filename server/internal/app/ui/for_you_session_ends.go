@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"slices"
 
 	"odea/server/internal/domain"
 	uiports "odea/server/internal/ports/ui"
@@ -17,7 +18,7 @@ type ForYouSessionEnd struct {
 	ThreadSubject string
 }
 
-func (s *Service) ListForYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEnd, []ForYouSecretApproval, []uiports.UIForYouKeyEntrustmentRow, error) {
+func (s *Service) ListForYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEnd, []ForYouSecretApproval, []uiports.UIForYouSubscriptionRequestRow, error) {
 	if s.stores.ForYouOwnerCards == nil {
 		return []ForYouSessionEnd{}, []ForYouSecretApproval{}, nil, nil
 	}
@@ -25,8 +26,30 @@ func (s *Service) ListForYouOwnerCards(ctx context.Context, userID int64) ([]For
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	if err := s.markPaidSubscriptions(ctx, userID, entrustments); err != nil {
+		return nil, nil, nil, err
+	}
 	sessionEnds, err := s.forYouSessionEndCards(ctx, userID, rows)
 	return sessionEnds, forYouSecretApprovalCards(userID, approvalRows), entrustments, err
+}
+
+func (s *Service) markPaidSubscriptions(ctx context.Context, userID int64, rows []uiports.UIForYouSubscriptionRequestRow) error {
+	asksMode := func(row uiports.UIForYouSubscriptionRequestRow) bool {
+		return apiv3.SubscriptionSetting(row.Setting) == apiv3.SubscriptionSettingMode
+	}
+	if !slices.ContainsFunc(rows, asksMode) {
+		return nil
+	}
+	accounts, err := s.stores.ToolAccountModes.ListToolAccountsByOwner(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for index := range rows {
+		rows[index].Paid = asksMode(rows[index]) && slices.ContainsFunc(accounts, func(account domain.ToolAccount) bool {
+			return account.ID == rows[index].ToolAccountID && domain.EffectiveAccountBillingTier(account) == domain.BillingTierPaid
+		})
+	}
+	return nil
 }
 
 func (s *Service) forYouSessionEndCards(ctx context.Context, userID int64, rows []uiports.UIForYouSessionEndRow) ([]ForYouSessionEnd, error) {

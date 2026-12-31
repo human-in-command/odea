@@ -24,7 +24,7 @@ type OverviewThread = UiOverviewThread;
 type ThreadHuman = UiOverviewThreadHuman & { guest?: boolean };
 
 const graph = sharedGraph as unknown as {
-  byCode: Map<string, { s: NodeSession; node?: SceneNode }>;
+  find: (number: number | null | undefined, code: string) => { s: NodeSession; node?: SceneNode } | undefined;
   nodes: Map<string, SceneNode>;
 };
 
@@ -56,7 +56,7 @@ export function showTipNode(n: SceneNode, inFinger = false) {
   if (n.fil) {
     const t = n.fil;
     const shares = (t.sessions || []).map((p) => {
-      const v = graph.byCode.get(p.code);
+      const v = graph.find(p.session_id, p.code);
       return h('span', {
         text: `${v ? doSessionName(v.s) : p.code} — ${tn('net.n_msgs', p.messages)}` });
     });

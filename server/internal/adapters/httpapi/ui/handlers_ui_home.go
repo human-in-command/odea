@@ -142,10 +142,13 @@ func (h *Handler) handleUIForYou(writer http.ResponseWriter, req *http.Request) 
 }
 
 func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
-	autoDeparting := 0
+	autoDeparting, background := 0, 0
 	for _, q := range payload.Questions {
-		if q.AutoDepartsAt != nil {
+		switch {
+		case q.AutoDepartsAt != nil:
 			autoDeparting++
+		case q.Tier == apiv3.QuestionTierBackground:
+			background++
 		}
 	}
 	sessionEnds := 0
@@ -154,18 +157,19 @@ func forYouBadgeCounts(payload *ForYouPayloadJSON) domain.ForYouBadgeCounts {
 			sessionEnds++
 		}
 	}
-	keyEntrustments := 0
-	for _, card := range payload.KeyEntrustments {
+	subscriptionRequests := 0
+	for _, card := range payload.SubscriptionRequests {
 		if card.State == apiv3.CredentialEntrustmentPending {
-			keyEntrustments++
+			subscriptionRequests++
 		}
 	}
 	return domain.ForYouBadgeCounts{
 		SessionEnds:            sessionEnds,
 		SecretApprovals:        len(payload.SecretApprovals),
-		KeyEntrustments:        keyEntrustments,
+		SubscriptionRequests:   subscriptionRequests,
 		Questions:              len(payload.Questions),
 		AutoDepartingQuestions: autoDeparting,
+		BackgroundQuestions:    background,
 		Decks:                  len(payload.Decks),
 		Compactions:            len(payload.Compactions),
 		JoinRequests:           len(payload.JoinRequests),

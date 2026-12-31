@@ -118,7 +118,7 @@ func (r *UIRepo) ListOverviewSessions(ctx context.Context, userID int64, now, pr
 			&sr.Deliverer, &sr.DelivererAt, &sr.HeartbeatAt,
 			&sr.ContextUsed, &sr.ContextMax, &sr.MetricNature, &sr.MetricState, &sr.MetricReason, &sr.MeasuredAt, &sr.MeasuredFor,
 			&sr.RelaunchOf, &sr.Machine, &sr.ToolAccountID, &sr.AccountProvider, &sr.AccountLabel,
-			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &handoffNote, &handoffKeyID, &handoffOwnerID, &sr.HandoffState,
+			&sr.Hibernated, &sr.HibernatedAt, &sr.SpawnParentCode, &sr.SpawnParentID, &handoffNote, &handoffKeyID, &handoffOwnerID, &sr.HandoffState,
 			&accountType, &promptCacheTTL, &sr.LastCacheWrite5m, &sr.LastCacheWrite1h,
 		}
 		if withExtras {

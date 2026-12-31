@@ -403,8 +403,8 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
 		resp, raw := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 			"quotas": []map[string]any{
-				{"provider": "anthropic", "account_key": "anthropic:hygiene-test", "scope": "", "window_name": "5h", "utilization": u30, "resets_at": resetsAt},
-				{"provider": "google", "account_key": "google:hygiene-test", "scope": "gemini", "window_name": "5h", "utilization": u50, "resets_at": resetsAt},
+				{"provider": "anthropic", "account_key": "anthropic:hygiene-test", "scope": "", "window": "5h", "utilization": u30, "resets_at": resetsAt},
+				{"provider": "google", "account_key": "google:hygiene-test", "scope": "gemini", "window": "5h", "utilization": u50, "resets_at": resetsAt},
 			},
 		}, machHeaders)
 		if resp.StatusCode != http.StatusOK {

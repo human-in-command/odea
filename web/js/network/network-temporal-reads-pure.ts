@@ -27,10 +27,15 @@ export function activityAsked(hours: number, nowMs: number): { since: number, st
 
 export function messagesRead(list: import('../../../tests/front/types/api.generated.js').UiHistoryMessage[] | null | undefined): Message[] {
   return (list || []).map((m) => ({ id: m.id, atMs: Date.parse(m.at), thread: m.thread_id, author: m.author_code,
-    human: m.author_human, readers: m.reader_codes || [] })).filter((m) => Number.isFinite(m.atMs));
+    human: m.author_human, readers: m.reader_codes || [],
+    ...(m.author_session_id ? { authorNumber: m.author_session_id } : {}),
+    ...(m.reader_session_ids ? { readerNumbers: m.reader_session_ids } : {}) })).filter((m) => Number.isFinite(m.atMs));
 }
 
-export function sessionsMerged<S extends { code: string; handoff_codes?: string[] | null }>(current: S[], older: S[]): S[] {
-  const known = new Set(current.flatMap((s) => [s.code, ...(s.handoff_codes || [])]));
-  return [...current, ...older.filter((s) => !known.has(s.code))];
+type Told = { session_id?: number; code: string; handoff_session_ids?: number[]; handoff_codes?: string[] | null };
+
+export function sessionsMerged<S extends Told>(current: S[], older: S[]): S[] {
+  const numbers = new Set(current.flatMap((s) => [s.session_id, ...(s.handoff_session_ids || [])]).filter(Boolean));
+  const codes = new Set(current.flatMap((s) => [...(s.session_id ? [] : [s.code]), ...(s.handoff_session_ids ? [] : s.handoff_codes || [])]));
+  return [...current, ...older.filter((s) => !numbers.has(s.session_id) && !codes.has(s.code))];
 }

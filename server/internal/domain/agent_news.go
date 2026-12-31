@@ -73,7 +73,8 @@ var agentNews = []AgentNews{
 	{52, "odea secret <thread> --to a session of another owner, or one acting for a team, now waits for your owner's click in For you (a newer connector says so): do not send it again, you are told when it is accepted, refused or expired. --ttl <minutes> gives your owner longer to answer."},
 	{53, "odea entrust-key <subscription> --machine <machine> --thread <id> (newer connector) asks your owner to let Odea keep an API key found on a machine, so it serves on all of them: the human decides, you never see the key."},
 	{54, "A free subscription now counts as ZDR when its owner marked it so (this corrects \"A free account is never ZDR\"): spawn and handoff for a client project may then use it."},
-	{55, "odea ask --expires-in 5m (2m to 60m) and --urgency blocking|normal|background (newer connector): set a time limit or urgency, and state your fallback in the question. 409 timed_question_already_open, blocking_question_already_open or timed_budget_exceeded: follow what_to_do."},
+	{55, "odea ask --expires-in 5m (2m to 60m) and --urgency blocking|normal|background (newer connector): a timed question closes unanswered at its time, so state your fallback in it. 409 timed_question_already_open, blocking_question_already_open or timed_budget_exceeded: follow what_to_do."},
+	{56, "odea propose-setting <subscription> <mode|preferred_tool|prompt_cache_ttl> <value> --why <text> --thread <id> (newer connector) asks your owner to change a subscription setting: the human decides on a card, nothing changes before."},
 	{57, "A session that hands over now passes its code on: several sessions may share a code, only the number is unique. Keep a number where you need one session; ending a session by a shared code gets 409 session_ambiguous."},
 }
 

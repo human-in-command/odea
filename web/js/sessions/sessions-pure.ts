@@ -96,7 +96,7 @@ export function groupByThread(sessions: SessionLine[]|null|undefined, threadList
     for (const f of threads) {
       const t = byId.get(f.id);
       if (!t) continue;
-      const pair = (t.sessions || []).find((x) => x.code === s.code);
+      const pair = (t.sessions || []).find((x) => (x.session_id ? x.session_id === s.id : x.code === s.code));
       const k = [pair ? pair.recent || 0 : 0, t.recent || 0, Date.parse(t.last_activity_at || '') || 0];
       if (!key || k[0] > key[0] || (k[0] === key[0] && (k[1] > key[1] || (k[1] === key[1] && k[2] > key[2])))) {
         key = k; chosen = f;

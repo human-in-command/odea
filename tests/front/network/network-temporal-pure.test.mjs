@@ -46,7 +46,7 @@ test('work of a session that was taken over counts for the project of its succes
     activity: [work('a', NOW - 5 * HOUR, 60)] }), axis);
   assert.equal(project(score, 'alpha').sessions, 1);
   assert.equal(score.totals.unplaced, 0);
-  assert.equal(lineageIndex([session('c', { handoff_codes: ['b'] }), session('b', { handoff_codes: ['a'] })]).headOf.get('a'), 'c');
+  assert.equal(lineageIndex([session('c', { handoff_codes: ['b'] }), session('b', { handoff_codes: ['a'] })]).headOf(null, 'a'), 'c');
 });
 
 test('work of an unknown session is told, never given to a project', () => {
@@ -135,8 +135,8 @@ test('the exchanges of an instant join the drawn lineages that wrote to each oth
   const at = axis.startMs + 50 * axis.stepMs;
   const messages = [message('a', at - 1, { readers: ['c'] }), message('a', at, { thread: 3, readers: ['b0', 'a'] }), message('b', at + 5, { thread: 3, readers: ['a', 'c'] }),
     message(null, at + 6, { readers: ['a', 'b'] }), message('a', at + axis.stepMs, { readers: ['c'] })];
-  assert.deepEqual(exchangesAt(messages, axis, at + 9, headOf, new Set(['a', 'b'])), [{ thread: 3, from: 'a', to: 'b', count: 2 }]);
-  assert.deepEqual(exchangesAt(messages, axis, axis.startMs - 1, headOf, new Set(['a', 'b'])), []);
+  assert.deepEqual(exchangesAt(messages, axis, at + 9, (_, code) => headOf.get(code), new Set(['a', 'b'])), [{ thread: 3, from: 'a', to: 'b', count: 2 }]);
+  assert.deepEqual(exchangesAt(messages, axis, axis.startMs - 1, (_, code) => headOf.get(code), new Set(['a', 'b'])), []);
   assert.equal(firstFrom(messages, at), 1);
 });
 

@@ -12,6 +12,7 @@ import { agentColor, forgetPalette } from './network-palette.ts';
 import { frameOf, lineAt, timeAt, xOf } from './network-partition-pure.ts';
 import { BRIDGES_DRAWN, paintArches, paintLineages, paintRivers, svg } from './network-partition-paint.ts';
 import { createTemporalReader } from './network-temporal-data.ts';
+import type { HeadOf } from './network-temporal-pure.ts';
 import { WINDOW_HOURS, axisOf, exchangesAt, lineageIndex, lineagesOf, scoreOf, stepAt } from './network-temporal-pure.ts';
 import type { Exchange, Lineage, Message, Project, Score } from './network-temporal-pure.ts';
 import type { Frame, Lane, Row } from './network-partition-pure.ts';
@@ -24,7 +25,7 @@ interface Drawn {
   rows: Row[];
   lineages: Lineage[];
   messages: Message[];
-  headOf: Map<string, string>;
+  headOf: HeadOf;
   subjects: Map<number, string>;
   height: number;
 }

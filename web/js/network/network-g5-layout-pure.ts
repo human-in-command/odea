@@ -86,7 +86,7 @@ export type CircuitPlan = { laid: ReturnType<typeof circuitLayouts>; centers: Re
 
 export function circuitPlanKey(m: Model) {
   const ties = circuitTies(m);
-  return JSON.stringify([m.sessions.map((n) => [n.id, n.repo, n.chain, n.code, n.handoffCodes, n.launcher]),
+  return JSON.stringify([m.sessions.map((n) => [n.id, n.repo, n.chain, n.code, n.handoffCodes, n.launcher, n.number, n.formerNumbers, n.launcherNumber]),
     ties.nets.map((n) => [n.id, n.ends]), [...ties.humans], [...m.lentShares]]);
 }
 

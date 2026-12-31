@@ -34,7 +34,7 @@ function settledLine(item: HistoryItem) {
   }
   const by = settledBy(item);
   const auto = item.auto;
-  const at = item.answered_at || (auto && auto.sent_at) || item.withdrawn_at || item.created_at;
+  const at = item.answered_at || (auto && auto.sent_at) || item.withdrawn_at || item.expired_at || item.created_at;
   const who = by === 'you' ? tp('frise.by_you', { name: item.answered_by_name || '' })
     : by === 'other' ? tp('frise.answered') : tp(`frise.by_${by}`);
   return h('p', { class: `pt-fr-state by-${by}` }, h('b', { text: who }), ` · ${whenText(at)}`);
@@ -49,8 +49,9 @@ function noChoiceBanner(item: HistoryItem) {
   if (item.waiting) return null;
   if (chosenOptions(item).length || item.answer_text || (item.auto && item.auto.option != null)) return null;
   const by = settledBy(item);
-  if (by !== 'withdrawn' && by !== 'closed' && by !== 'closed_by_you') return null;
-  const key = by === 'withdrawn' ? 'frise.no_choice_withdrawn' : 'frise.no_choice_closed';
+  if (by !== 'withdrawn' && by !== 'closed' && by !== 'closed_by_you' && by !== 'expired') return null;
+  const key = by === 'withdrawn' ? 'frise.no_choice_withdrawn'
+    : by === 'expired' ? 'frise.no_choice_expired' : 'frise.no_choice_closed';
   return h('p', { class: `pt-fr-no-choice by-${by}`, text: tp(key) });
 }
 
@@ -115,7 +116,7 @@ function entryFacts(entry: HistoryEntry): [string, string][] {
       facts.push([tp('frise.hist_label_session'), [entry.actor_session_role, entry.actor_session_code].filter(Boolean).join(' · ')]);
     }
     if (entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'project_alert'
-      || entry.kind === 'key_entrustment') {
+      || entry.kind === 'subscription_request') {
       const actor = entry.kind === 'join_request' ? entryActor(entry) : entry.actor_handle;
       if (actor) facts.push([tp('frise.hist_label_actor'), actor]);
     }
@@ -139,7 +140,7 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
   if ((entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal') && entry.thread_id) {
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
-  if (entry.kind === 'key_entrustment') return { label: tp('sys.see_subscriptions'), path: '/subscriptions' };
+  if (entry.kind === 'subscription_request') return { label: tp('sys.see_subscriptions'), path: '/subscriptions' };
   if (entry.kind === 'enrollment') return { label: tp('frise.open_enrollments'), path: '/enrollments' };
   if (entry.kind === 'permission' || entry.kind === 'launch_consent') return { label: tp('frise.open_machines'), path: '/machines' };
   if (entry.kind === 'project_alert' && entry.repository_id) return { label: t('pt.project_alert_open'), path: `/projects/${entry.repository_id}` };
@@ -148,7 +149,7 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
 
 function entryTopTarget(entry: HistoryEntry): { label: string, path: string } | null {
   if (entry.thread_id && (entry.kind === 'deck' || entry.kind === 'join_request'
-    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal' || entry.kind === 'key_entrustment')) {
+    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal' || entry.kind === 'subscription_request')) {
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
   return entryTarget(entry);
@@ -207,7 +208,7 @@ function pastEntryCard(entry: HistoryEntry) {
     h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : ''), text: title }),
     h('div', { class: 'pt-cbody pt-qtext deplie' },
       isRichDeck ? deckMetaLine(entry) : null,
-      (entry.summary || entry.kind === 'key_entrustment') && entryText(entry) ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entryText(entry))) : null,
+      (entry.summary || entry.kind === 'subscription_request') && entryText(entry) ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entryText(entry))) : null,
       richPanels,
       facts.length ? h('dl', { class: 'pt-fr-facts' + (isYou ? ' by-you' : '') }, facts.map(([label, val]) =>
         h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null),
@@ -219,7 +220,7 @@ export function pastCard(item: HistoryItem | HistoryEntry) {
   if ('kind' in item && item.kind) return pastEntryCard(item);
   const q = (item as HistoryItem);
   const by = settledBy(q);
-  const stateMod = by === 'withdrawn' || by === 'closed' || by === 'closed_by_you' ? ` by-${by}` : '';
+  const stateMod = by === 'withdrawn' || by === 'closed' || by === 'closed_by_you' || by === 'expired' ? ` by-${by}` : '';
   const { title, body } = splitQuestion(q.content);
   return h('article', { class: `pt-card pt-fr-past${stateMod}`, 'aria-label': tp('frise.past_aria') },
     h('div', { class: 'pt-cwho' },

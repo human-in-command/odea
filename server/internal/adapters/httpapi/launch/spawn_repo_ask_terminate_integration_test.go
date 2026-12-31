@@ -265,8 +265,8 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 	// 3. Complete the first spawn action with job + session_key, declare the session, and verify terminate.
 	spawnKey := "702d24eb-bdad-48e3-8882-39d4c0e2dfec"
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", launchResp.Action.ID), map[string]any{
-		"state": "done",
-		"result": map[string]any{
+		"status": "done",
+		"data": map[string]any{
 			"job":         "702d24eb",
 			"session_key": spawnKey,
 		},
@@ -403,7 +403,7 @@ func TestNestedRepoSpawnHumanRecipientAndTerminateJobIntegration(t *testing.T) {
 
 	// Complete the terminate action with state="done" -> verify session ended_at & end_reason="stop_requested".
 	resp, raw = testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/connector/actions/%d/result", termResp.Action.ID), map[string]any{
-		"state":  "done",
+		"status": "done",
 		"detail": "stopped job 702d24eb",
 	}, machHeaders)
 	if resp.StatusCode != http.StatusOK {

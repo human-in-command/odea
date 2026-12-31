@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
+const finder = (entries) => (_, code) => entries.get(code);
+const entries = new Map();
+
 const env = installFakeDom();
 env.mountNetworkDom();
 localStorage.setItem('odea-network-rendering', 'circuit');
@@ -26,7 +29,7 @@ function arrive(repo, number, launcher = null) {
   const code = `${repo}${number}`, node = { id: `s:${code}`, x: 0, y: 0, z: 0,
     sess: { session_id: graph.nodes.size + 1, code, chain: code, repo, live_launcher_code: launcher, state: 'listening', is_mine: true, liaisons: [], started_at: new Date(1e12 + graph.nodes.size).toISOString() } };
   graph.nodes.set(node.id, node);
-  graph.byCode.set(code, { node });
+  entries.set(code, { node });
 }
 
 function redraw() {
@@ -44,7 +47,7 @@ function redraw() {
 
 function scene() {
   const { THREE } = createFakeVendor3D();
-  Object.assign(graph, { V: { THREE }, nodes: new Map(), links: new Map(), byCode: new Map(), aviz: new Map(), tviz: new Map(), hviz: new Map(), labels: new Map(),
+  Object.assign(graph, { V: { THREE }, nodes: new Map(), links: new Map(), find: finder(entries), aviz: new Map(), tviz: new Map(), hviz: new Map(), labels: new Map(),
     seats: null, rim: null, g5: null, g5Memory: null, donneesNeuves: true,
     G: { camera: () => camera, scene: () => new THREE.Group(), graphData: () => ({ nodes: [...graph.nodes.values()] }), d3ReheatSimulation() {} } });
   setCurrent('reseau');

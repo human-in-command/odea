@@ -112,6 +112,9 @@ type OverviewSession struct {
 	Hibernated        bool                        `json:"hibernated"`
 	HibernatedAt      *string                     `json:"hibernated_at"`
 	SpawnParentCode   *string                     `json:"spawn_parent_code"`
+	SpawnParentID     int64                       `json:"spawn_parent_session_id,omitempty"`
+	LiveLauncherID    int64                       `json:"live_launcher_session_id,omitempty"`
+	LauncherID        int64                       `json:"launcher_session_id,omitempty"`
 	LiveLauncherCode  *string                     `json:"live_launcher_code"`
 	LauncherCode      *string                     `json:"launcher_code"`
 	WorkHalfHours     []int                       `json:"work_half_hours"`
@@ -134,6 +137,7 @@ type OverviewSession struct {
 	HandedOff         int                         `json:"handed_off"`
 	Chain             string                      `json:"chain"`
 	HandoffCodes      []string                    `json:"handoff_codes"`
+	HandoffSessionIDs []int64                     `json:"handoff_session_ids,omitempty"`
 	handoffSessionIDs []int64                     `json:"-"`
 	PublicNameSource  *string                     `json:"public_name_source,omitempty"`
 	Machine           string                      `json:"machine,omitempty"`
@@ -210,11 +214,12 @@ type overviewThread struct {
 	RecentSeries      []int                      `json:"recent_series"`
 	Last3             []overviewLast3            `json:"last3"`
 	// Context filter fields (set by addOverviewContexts), always on the wire.
-	Spaces          []string `json:"spaces"`
-	AllSpaces       bool     `json:"all_spaces"`
-	ContextProjects []string `json:"context_projects"`
-	AwaitsMe        bool     `json:"awaits_me"`
-	MyWakeup        bool     `json:"my_wakeup"`
+	Spaces           []string `json:"spaces"`
+	AllSpaces        bool     `json:"all_spaces"`
+	ContextProjects  []string `json:"context_projects"`
+	AwaitsMe         bool     `json:"awaits_me"`
+	MyWakeup         bool     `json:"my_wakeup"`
+	MemberSessionIDs []int64  `json:"member_session_ids,omitempty"`
 }
 
 // overviewHumanMemberRef is a passive human member of a thread.
@@ -267,11 +272,12 @@ type overviewWakeup struct {
 
 // overviewThreadSession is one of `threads[].sessions`.
 type overviewThreadSession struct {
-	Code     string `json:"code"`
-	Messages int    `json:"messages"`
-	Recent   int    `json:"recent"`
-	Series   []int  `json:"series"`
-	Member   bool   `json:"member"`
+	Code      string `json:"code"`
+	SessionID int64  `json:"session_id,omitempty"`
+	Messages  int    `json:"messages"`
+	Recent    int    `json:"recent"`
+	Series    []int  `json:"series"`
+	Member    bool   `json:"member"`
 }
 
 // overviewThreadHuman is one of `threads[].humans`: a human who wrote in the
@@ -292,6 +298,7 @@ type overviewThreadHuman struct {
 type overviewLast3 struct {
 	ID               int64   `json:"id"`
 	AuthorCode       *string `json:"author_code"`
+	AuthorSessionID  int64   `json:"author_session_id,omitempty"`
 	AuthorName       string  `json:"author_name"`
 	CreatedAt        string  `json:"created_at"`
 	External         bool    `json:"external,omitempty"`

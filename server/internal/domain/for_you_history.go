@@ -98,7 +98,7 @@ func ProjectAlertHistoryOutcome(resolution string) apiv3.ForYouHistoryOutcome {
 	}
 }
 
-func KeyEntrustmentHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+func SubscriptionRequestHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
 	switch apiv3.CredentialEntrustmentState(state) {
 	case apiv3.CredentialEntrustmentRefused:
 		return apiv3.ForYouHistoryOutcomeDenied

@@ -3,6 +3,7 @@ package domain
 type ForYouBadgeCounts struct {
 	Questions              int
 	AutoDepartingQuestions int
+	BackgroundQuestions    int
 	Decks                  int
 	Compactions            int
 	JoinRequests           int
@@ -19,11 +20,11 @@ type ForYouBadgeCounts struct {
 	UnapprovedRepositories int
 	SessionEnds            int
 	SecretApprovals        int
-	KeyEntrustments        int
+	SubscriptionRequests   int
 }
 
 func ForYouBadge(counts ForYouBadgeCounts) int {
-	waitingQuestions := counts.Questions - counts.AutoDepartingQuestions
+	waitingQuestions := counts.Questions - counts.AutoDepartingQuestions - counts.BackgroundQuestions
 	if waitingQuestions < 0 {
 		waitingQuestions = 0
 	}
@@ -43,7 +44,7 @@ func ForYouBadge(counts ForYouBadgeCounts) int {
 		counts.LaunchConsents +
 		counts.UnapprovedRepositories +
 		counts.SessionEnds +
-		counts.SecretApprovals + counts.KeyEntrustments
+		counts.SecretApprovals + counts.SubscriptionRequests
 	if total < 0 {
 		return 0
 	}

@@ -1,4 +1,5 @@
 
+import { sessionKeys } from '../sessions/session-relays-pure.ts';
 import { h } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { activitySession } from '../activity/activity.ts';
@@ -14,7 +15,7 @@ export function restoreFilter(kinds: string[]) { chosen = new Set(kinds); }
 
 export function filterKinds(s: UiOverviewSession, seated: Set<string>): string[] {
   const out = [stateKind(s)].filter((k): k is string => k !== null);
-  if (seated.has(s.code) && s.state !== 'ended') out.push('scheduled');
+  if (sessionKeys(s).some((key) => seated.has(key)) && s.state !== 'ended') out.push('scheduled');
   return out;
 }
 

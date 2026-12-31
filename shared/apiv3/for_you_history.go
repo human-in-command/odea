@@ -5,15 +5,15 @@ import "slices"
 type ForYouHistoryKind string
 
 const (
-	ForYouHistoryKindDeck            ForYouHistoryKind = "deck"
-	ForYouHistoryKindPermission      ForYouHistoryKind = "permission"
-	ForYouHistoryKindLaunchConsent   ForYouHistoryKind = "launch_consent"
-	ForYouHistoryKindJoinRequest     ForYouHistoryKind = "join_request"
-	ForYouHistoryKindEnrollment      ForYouHistoryKind = "enrollment"
-	ForYouHistoryKindAgentInvite     ForYouHistoryKind = "agent_invite"
-	ForYouHistoryKindGatewayProposal ForYouHistoryKind = "gateway_proposal"
-	ForYouHistoryKindProjectAlert    ForYouHistoryKind = "project_alert"
-	ForYouHistoryKindKeyEntrustment  ForYouHistoryKind = "key_entrustment"
+	ForYouHistoryKindDeck                ForYouHistoryKind = "deck"
+	ForYouHistoryKindPermission          ForYouHistoryKind = "permission"
+	ForYouHistoryKindLaunchConsent       ForYouHistoryKind = "launch_consent"
+	ForYouHistoryKindJoinRequest         ForYouHistoryKind = "join_request"
+	ForYouHistoryKindEnrollment          ForYouHistoryKind = "enrollment"
+	ForYouHistoryKindAgentInvite         ForYouHistoryKind = "agent_invite"
+	ForYouHistoryKindGatewayProposal     ForYouHistoryKind = "gateway_proposal"
+	ForYouHistoryKindProjectAlert        ForYouHistoryKind = "project_alert"
+	ForYouHistoryKindSubscriptionRequest ForYouHistoryKind = "subscription_request"
 )
 
 func AllForYouHistoryKinds() []ForYouHistoryKind {
@@ -26,7 +26,7 @@ func AllForYouHistoryKinds() []ForYouHistoryKind {
 		ForYouHistoryKindAgentInvite,
 		ForYouHistoryKindGatewayProposal,
 		ForYouHistoryKindProjectAlert,
-		ForYouHistoryKindKeyEntrustment,
+		ForYouHistoryKindSubscriptionRequest,
 	}
 }
 

@@ -16,6 +16,7 @@ export type SubscriptionAccount = {
   credential_custody?: import('../../../tests/front/types/api.generated.js').Apiv3CredentialCustody|null;
   backup?: boolean;
   filling_known?: boolean;
+  properties?: import('../../../tests/front/types/api.generated.js').DomainSubscriptionProperties|null;
   auto_pick?: boolean;
   mode?: import('../../../tests/front/types/api.generated.js').Apiv3SubscriptionMode|null;
   retry_at?: string|null;
@@ -97,6 +98,7 @@ export function stableSnapshot(value: unknown): string {
 }
 
 export function isLocalAccount(account: SubscriptionAccount|null|undefined): boolean {
+  if (account?.properties) return account.properties.runs_on === 'machine';
   return !!account && (account.type === 'local' || account.billing_tier === 'local');
 }
 
@@ -245,6 +247,7 @@ export function ribbonOverflowState({ scrollLeft, scrollWidth, clientWidth }: {s
 function subscriptionTier(account: SubscriptionAccount|null|undefined): string {
   if (!account) return 'paid';
   if (isLocalAccount(account)) return 'local';
+  if (account.properties) return account.properties.price;
   const declared = [account.billing_tier_override, account.effective_billing_tier,
     account.billing_tier, account.detected_billing_tier]
     .map((v) => String(v || '').trim().toLowerCase()).find((v) => v === 'free' || v === 'paid');

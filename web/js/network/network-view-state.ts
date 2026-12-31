@@ -1,4 +1,5 @@
 
+import { sessionKeys } from '../sessions/session-relays-pure.ts';
 import { now } from '../core/core.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { DEFAULT_NETWORK_LAYERS } from '../threads/share-pure.ts';
@@ -112,7 +113,7 @@ export function sceneWindow(w: UiOverviewWindow | null | undefined): UiOverviewW
         const a = activitySession(s.session_id);
         return a ? sessionWorking(a) : Boolean(s.in_turn);
       })
-      .map((s) => s.code),
+      .flatMap(sessionKeys),
   );
   const key = [placesKept, endedKept, ...[...inWork].sort()].join(',');
   const cut = replayCut();
@@ -124,7 +125,7 @@ export function sceneWindow(w: UiOverviewWindow | null | undefined): UiOverviewW
     const start = replaySlice(w, 0, now());
     const present = (endedKept || (placesKept && slice)) && start ? upToNow(start) : slice;
     // Sessions kept as working remain visible regardless of thread state.
-    const staying = endedKept ? new Set(((w && w.sessions) || []).map((s) => s.code)) : inWork;
+    const staying = endedKept ? new Set(((w && w.sessions) || []).flatMap(sessionKeys)) : inWork;
     sceneOut = w ? shrinkWindow(withoutClosedThreads(withoutTerminated(w, present), staying, slice)) : w;
   }
   return sceneOut;
@@ -136,7 +137,7 @@ export function periodSessions(w: SceneWindow | null | undefined): UiOverviewSes
   const slice = replaySlice(w, replayCut(), now());
   const start = replaySlice(w, 0, now());
   const present = start ? upToNow(start) : slice;
-  const all = new Set((w.sessions || []).map((s) => s.code));
+  const all = new Set((w.sessions || []).flatMap(sessionKeys));
   return shrinkWindow(withoutClosedThreads(withoutTerminated(w, present), all, slice))?.sessions || [];
 }
 

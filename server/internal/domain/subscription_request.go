@@ -16,7 +16,7 @@ const (
 	CredentialEntrustmentArrivalTTL = 5 * time.Minute
 )
 
-type CredentialEntrustment struct {
+type SubscriptionRequest struct {
 	ID                 int64
 	OwnerUserID        int64
 	ToolAccountID      int64
@@ -32,6 +32,10 @@ type CredentialEntrustment struct {
 	ExpiresAt          time.Time
 	ClosedAt           *time.Time
 	AnsweredBy         *int64
+	Change             apiv3.SubscriptionSetting
+	ValueBefore        string
+	ValueAsked         string
+	MessageID          *int64
 }
 
 func CheckKeyEntrustable(account ToolAccount, ownerID int64, machine MachineLastSeen, machines []MachineSnapshot) (identity string, stops []string, ref *Refusal) {
@@ -125,12 +129,12 @@ func CheckEntrustmentAsker(actor Actor) *Refusal {
 	if actor.Kind != ActorSession || actor.SessionID <= 0 || actor.UserID <= 0 {
 		return Forbidden(apiv3.CodeSessionRequired,
 			"Only a session can ask this; the owner answers it.",
-			"Use the Subscriptions screen to entrust a key yourself.")
+			"Use the Subscriptions screen to do it yourself.")
 	}
 	return nil
 }
 
-func CheckEntrustmentAnswer(request CredentialEntrustment, now time.Time) *Refusal {
+func CheckEntrustmentAnswer(request SubscriptionRequest, now time.Time) *Refusal {
 	if request.State != apiv3.CredentialEntrustmentPending {
 		return Conflict(apiv3.CodeAlreadyResolved,
 			fmt.Sprintf("This request is already %s.", request.State),
@@ -153,7 +157,7 @@ func CheckEntrustmentStops(shown, now []string) *Refusal {
 		"Reload For You, read the card again, then answer.")
 }
 
-func CheckEntrustedKeyArrival(request CredentialEntrustment, action Action, actor Actor, now time.Time) *Refusal {
+func CheckEntrustedKeyArrival(request SubscriptionRequest, action Action, actor Actor, now time.Time) *Refusal {
 	refuse := func(why string) *Refusal {
 		return Conflict(apiv3.CodeAccountCredentialUnavailable,
 			"This key is not expected: "+why+".", "Nothing was stored. Ask again if it is still wanted.")
@@ -182,7 +186,10 @@ func CheckEntrustedKeyIdentity(provider, expected string, key APIKey) *Refusal {
 		"Nothing was stored. Check which key the machine holds.")
 }
 
-func EntrustmentLine(request CredentialEntrustment, label, machine string) string {
+func EntrustmentLine(request SubscriptionRequest, label, machine string) string {
+	if !request.AsksKey() {
+		return settingLine(request, label)
+	}
 	subject := fmt.Sprintf("Key of %s on %s", inertText(label), inertText(machine))
 	switch request.State {
 	case apiv3.CredentialEntrustmentPending:

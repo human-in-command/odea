@@ -123,7 +123,7 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 		         false
 		       ),
 		       COALESCE(s.code, ''),
-		       msg.created_at
+		       msg.created_at, COALESCE(s.id, 0)
 		FROM messages msg
 		JOIN threads t ON t.id = msg.thread_id
 		LEFT JOIN agents a ON a.id = msg.author_agent
@@ -159,7 +159,7 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 			kind    string
 			machine string
 		)
-		if err := rows.Scan(&row.ID, &row.ThreadID, &kind, &row.AgentID, &row.AuthorName, &machine, &row.AgentType, &row.External, &row.Code, &row.CreatedAt); err != nil {
+		if err := rows.Scan(&row.ID, &row.ThreadID, &kind, &row.AgentID, &row.AuthorName, &machine, &row.AgentType, &row.External, &row.Code, &row.CreatedAt, &row.SessionID); err != nil {
 			continue
 		}
 		row.Author = domain.FormatAgentHandle(row.AuthorName, machine, row.AgentType == domain.AgentTypeHuman)
@@ -172,7 +172,7 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 // ListRecentDeliveries returns delivery receipts since the given cutoff for userID's sessions in visible threads.
 func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]uiports.UIRecentDeliveryRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
-		SELECT s.code, tr.thread_id, tr.received_upto, tr.received_at
+		SELECT s.code, tr.thread_id, tr.received_upto, tr.received_at, s.id
 		FROM thread_receipts tr
 		JOIN sessions s ON s.id = tr.session_id
 		JOIN agents a ON a.id = s.agent_id
@@ -192,7 +192,7 @@ func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since t
 	out := make([]uiports.UIRecentDeliveryRow, 0)
 	for rows.Next() {
 		var d uiports.UIRecentDeliveryRow
-		if err := rows.Scan(&d.SessionCode, &d.ThreadID, &d.Upto, &d.At); err == nil {
+		if err := rows.Scan(&d.SessionCode, &d.ThreadID, &d.Upto, &d.At, &d.SessionID); err == nil {
 			out = append(out, d)
 		}
 	}

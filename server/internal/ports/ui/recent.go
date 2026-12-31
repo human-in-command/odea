@@ -34,6 +34,7 @@ type UIRecentMessageRow struct {
 	External   bool
 	Code       string
 	CreatedAt  time.Time
+	SessionID  int64
 }
 
 // UIRecentDeliveryRow holds one thread delivery receipt row for a viewer's session.
@@ -42,6 +43,7 @@ type UIRecentDeliveryRow struct {
 	ThreadID    int64
 	Upto        int64
 	At          time.Time
+	SessionID   int64
 }
 
 // UIRecentRepository reads silent-session candidates and recent feed entries.

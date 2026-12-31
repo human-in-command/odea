@@ -61,6 +61,18 @@ func TestRemindQuestionChecksTheRecipient(t *testing.T) {
 	}
 }
 
+func TestRemindTimedQuestionIsRefused(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 31, 10, 0, 0, 0, time.UTC)
+	later := now.Add(time.Hour)
+	question := eachQuestionRow()
+	question.ExpiresAt = &later
+	repo := &stubUIQuestionsRepo{question: question, recipientFact: eachRecipient(7)}
+	svc := NewService(Stores{Questions: repo, QuestionReminders: repo}, ports.NewFakeClock(now), "test")
+	_, err := svc.RemindUIQuestion(context.Background(), domain.Actor{Kind: domain.ActorOperator, UserID: 7}, 201, "1h")
+	assertUIQuestionErrCode(t, err, 422, apiv3.CodeInvalidField)
+}
+
 func TestCloseEachPersonQuestionSaysWhoDidNotAnswer(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)

@@ -1,5 +1,6 @@
 // Confidentiality: someone else's agent is read by its name and owner, never by its machine
 // (the server does not send it, and the screen never reconstructs it).
+import { sessionBook } from '../sessions/session-relays-pure.ts';
 import { externalAgentDisplayName, publicNameSource, shouldAppendOwner } from '../participants/agent-name-pure.ts';
 
 export type OverviewTeam = import('../../../tests/front/types/api.generated.js').UiOverviewTeam;
@@ -22,8 +23,9 @@ export type WindowThread = {
   sharing?: Sharing|null;
   partage?: Sharing|null;
   participant_count?: number;
-  sessions?: Array<{code?: string}>|null;
+  sessions?: Array<{code?: string, session_id?: number}>|null;
   members?: string[]|null;
+  member_session_ids?: number[];
   humans?: Array<{display_name?: string, name?: string, handle?: string}>|null;
   external?: unknown[]|null;
 };
@@ -248,14 +250,16 @@ export type Peer = {
 };
 export type PeerIndex = {byKey: Map<string, Peer>, byName: Map<string, Peer>};
 
-function countSharedByTeamOwner(threads: WindowThread[]|null|undefined, extByCode: Map<string, OverviewSession>, myTeamIds: Set<number>): Map<string, number> {
+type ExternalBook = { find: (number: number | null | undefined, code: string) => OverviewSession | undefined };
+
+function countSharedByTeamOwner(threads: WindowThread[]|null|undefined, ext: ExternalBook, myTeamIds: Set<number>): Map<string, number> {
   const counts: Map<string, number> = new Map();
   for (const th of threads || []) {
     if (!th) continue;
     const sh = th.sharing || th.partage;
     const tid = th.team_id ?? (sh && sh.team && sh.team.id) ?? null;
     if (tid == null || !myTeamIds.has(tid)) continue;
-    for (const ownerKey of threadOwnerKeys(th, extByCode)) {
+    for (const ownerKey of threadOwnerKeys(th, ext)) {
       if (!ownerKey) continue;
       const k = `${tid}|${ownerKey}`;
       counts.set(k, (counts.get(k) || 0) + 1);
@@ -264,11 +268,12 @@ function countSharedByTeamOwner(threads: WindowThread[]|null|undefined, extByCod
   return counts;
 }
 
-function threadOwnerKeys(th: WindowThread, extByCode: Map<string, OverviewSession>): Set<string> {
+function threadOwnerKeys(th: WindowThread, ext: ExternalBook): Set<string> {
   const owners: Set<string> = new Set();
-  const codes = [...(th.sessions || []).map((p) => p && p.code), ...(th.members || [])];
-  for (const code of codes) {
-    const s = code ? extByCode.get(code) : undefined;
+  const seats = [...(th.sessions || []).map((p) => ({ code: p?.code, number: p?.session_id })),
+    ...(th.members || []).map((code, rank) => ({ code, number: th.member_session_ids?.[rank] }))];
+  for (const { code, number } of seats) {
+    const s = code ? ext.find(number, code) : undefined;
     if (s && s.owner_display_name) owners.add(normPersonKey(s.owner_display_name));
   }
   for (const h of th.humans || []) {
@@ -383,12 +388,7 @@ export function collectB2SharingModel(overview: SharingOverview|null|undefined, 
   const myTeamIds = new Set(myTeams.map((t) => t.id));
 
   const extSessions = (sessions || []).filter((s) => s && s.is_mine === false);
-  const extByCode: Map<string, OverviewSession> = new Map();
-  for (const s of extSessions) {
-    if (s.code) extByCode.set(s.code, s);
-  }
-
-  const shared = countSharedByTeamOwner(threads, extByCode, myTeamIds);
+  const shared = countSharedByTeamOwner(threads, sessionBook(extSessions), myTeamIds);
   const index = collectTeamPeers(myTeams);
   attachExternalSessions(index, extSessions);
   const peers = [...index.byKey.values()];

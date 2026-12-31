@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 
 import { createFakeVendor3D, installFakeDom } from './network-test-helpers.mjs';
 
+const finder = (entries) => (_, code) => entries.get(code);
+
 const env = installFakeDom();
 env.mountNetworkDom();
 localStorage.setItem('odea_circuit_new', '1');
@@ -73,7 +75,7 @@ function read(data) {
     node(t.id, { fil: { id: t.id.slice(2), messages: 3 } });
     for (const end of t.ends) links.set(`${end}>${t.id}`, { source: nodes.get(end), target: nodes.get(t.id) });
   }
-  Object.assign(graph, { nodes, links, byCode: new Map(data.sessions.map((s) => [s.id.slice(2), { node: nodes.get(s.id) }])),
+  Object.assign(graph, { nodes, links, find: finder(new Map(data.sessions.map((s) => [s.id.slice(2), { node: nodes.get(s.id) }]))),
     aviz: new Map(data.sessions.map((s) => [s.id, { n: nodes.get(s.id), grp: { position: { set() {} } } }])), donneesNeuves: true });
   if (graph.away) graph.away.read = true;
   engineUntil = clock + 4000;

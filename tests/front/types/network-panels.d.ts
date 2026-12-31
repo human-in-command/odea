@@ -36,7 +36,7 @@ export interface PanelsCtx {
   humLabel: typeof humLabel;
   relayedText: typeof relayedText;
   humanHl: (handle: string | null) => void;
-  hlSession: (code: string | null) => void;
+  hlSession: (session: { session_id?: number; code: string } | null) => void;
   hlThread: (id: number | null) => void;
   openOvSheet: (id: number) => void;
   openOvSessionSheet: (sid: number | null | undefined) => void;

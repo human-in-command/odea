@@ -163,6 +163,7 @@ export {
   drawnHumanThreadCount,
   drawnHumanThreads,
   drawnSessionThreadCount,
+  countedThreads,
   drawnThreadCounts,
   drawnThreadSessions,
   listedSessions,

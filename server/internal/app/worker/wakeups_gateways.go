@@ -437,10 +437,10 @@ func (s *Service) RunSecretsTick(ctx context.Context) (int, error) {
 		}
 		destroyed, err := s.closeStaleSecretApprovals(lockCtx, now)
 		count += destroyed
-		if err != nil || s.keyEntrustments == nil {
+		if err != nil || s.subscriptionRequests == nil {
 			return err
 		}
-		expired, err := s.keyEntrustments.ExpireKeyEntrustments(lockCtx, now)
+		expired, err := s.subscriptionRequests.ExpireSubscriptionRequests(lockCtx, now)
 		count += expired
 		return err
 	})

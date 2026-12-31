@@ -3,18 +3,20 @@ import type {
   UiHistoryLife as HistoryLife,
   SessionActivityHistorySessionJSON as ActivitySession,
 } from '../../../tests/front/types/api.generated.js';
+import { formerCodes, lineKey, refKey, relayKeys, successorKey } from '../sessions/session-relays-pure.ts';
+import type { LifeKey } from '../sessions/session-relays-pure.ts';
 
 export type Axis = { startMs: number; endMs: number; nowMs: number; stepMs: number; count: number };
-export type Message = { id: number; atMs: number; thread: number; author: string | null; human: boolean; readers: string[] };
+export type Message = { id: number; atMs: number; thread: number; author: string | null; human: boolean; readers: string[]; authorNumber?: number; readerNumbers?: number[] };
 export interface Facts {
   sessions: OverviewSession[];
   activity: ActivitySession[];
   activityStepMs: number;
   messages: Message[];
-  lives: Map<string, HistoryLife>;
+  lives: Map<LifeKey, HistoryLife>;
   coveredFromMs: number;
 }
-export type Handoff = { atMs: number; code: string };
+export type Handoff = { atMs: number; code: string; number?: number };
 export interface Project {
   key: string;
   slot: number;
@@ -75,23 +77,50 @@ function timeOf(text: string | null | undefined): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
-export function lineageIndex(sessions: OverviewSession[]): { heads: Map<string, OverviewSession>, headOf: Map<string, string> } {
-    const heads: Map<string, OverviewSession> = new Map();
-    const headOf: Map<string, string> = new Map();
-  const mine = sessions.filter((s) => s.is_mine !== false);
+export type HeadOf = (number: number | null | undefined, code: string | null | undefined) => string | undefined;
+
+const isEnded = (s: OverviewSession) => Boolean(s.ended_at) || s.state === 'ended';
+const byRank = (one: OverviewSession, other: OverviewSession) =>
+  (Number(isEnded(other)) - Number(isEnded(one))) || (one.session_id || 0) - (other.session_id || 0);
+
+export function lineageIndex(sessions: OverviewSession[]): { heads: Map<string, OverviewSession>, headOf: HeadOf } {
+  const entries: Map<string, OverviewSession> = new Map();
+  const mine = sessions.filter((s) => s.is_mine !== false).sort(byRank);
+  for (const s of mine) entries.set(lineKey(s), s);
+  const after: Map<string, string> = new Map();
   for (const s of mine) {
-    for (const code of s.handoff_codes || []) if (!headOf.has(code)) headOf.set(code, s.code);
+    const formers = s.handoff_session_ids
+      ? s.handoff_session_ids.filter((n) => n !== s.session_id).map((n) => refKey(n, s.code))
+      : formerCodes(s);
+    for (const former of formers) if (!after.has(former)) after.set(former, lineKey(s));
   }
-  for (const s of mine) {
-    if (headOf.has(s.code) || heads.has(s.code)) continue;
-    heads.set(s.code, s);
+  const topOf = (key: string) => {
+    let top = key;
+    for (let hops = 0; hops <= mine.length; hops += 1) {
+      const next = after.get(top) ?? after.get(entries.get(top)?.code || '');
+      if (!next || next === top) break;
+      top = next;
+    }
+    return top;
+  };
+  const current = [...entries].filter(([key]) => topOf(key) === key);
+  const uses: Map<string, number> = new Map();
+  for (const [, s] of current) uses.set(s.code, (uses.get(s.code) || 0) + 1);
+  const heads: Map<string, OverviewSession> = new Map();
+  const ids: Map<string, string> = new Map();
+  for (const [key, s] of current) {
+    const id = (uses.get(s.code) || 0) > 1 ? key : s.code;
+    heads.set(id, s);
+    ids.set(key, id);
   }
-  for (const code of heads.keys()) headOf.set(code, code);
-  for (const code of headOf.keys()) {
-    let head = headOf.get(code) || '';
-    for (let hops = 0; !heads.has(head) && headOf.has(head) && hops < mine.length; hops += 1) head = headOf.get(head) || '';
-    headOf.set(code, head);
-  }
+  const numbers: Map<string, string | undefined> = new Map();
+  const codes: Map<string, string | undefined> = new Map();
+  for (const key of [...after.keys(), ...entries.keys()]) numbers.set(key, ids.get(topOf(key)));
+  for (const s of mine) for (const code of formerCodes(s)) codes.set(code, ids.get(topOf(lineKey(s))));
+  const own = [...entries].sort((one, other) => Number(ids.has(one[0])) - Number(ids.has(other[0])));
+  for (const [key, s] of own) codes.set(s.code, ids.get(topOf(key)));
+  const headOf: HeadOf = (number, code) =>
+    (number ? numbers.get(refKey(number, '')) : undefined) ?? (code ? codes.get(code) : undefined);
   return { heads, headOf };
 }
 
@@ -116,12 +145,13 @@ function toMean(seconds: Float64Array, axis: Axis) {
   for (let i = 0; i <= last; i += 1) seconds[i] /= i === last ? Math.max(step / 3, Math.min(step, elapsed)) : step;
 }
 
-function handoffsOf(lives: Map<string, HistoryLife>, axis: Axis): Handoff[] {
+function handoffsOf(lives: Map<LifeKey, HistoryLife>, axis: Axis): Handoff[] {
     const out: Handoff[] = [];
   for (const life of lives.values()) {
-    if (!life.successor_code || life.succession !== 'handoff') continue;
-    const at = timeOf(lives.get(life.successor_code)?.started_at) ?? timeOf(life.ended_at);
-    if (at !== null && stepAt(axis, at) >= 0) out.push({ atMs: at, code: life.session_code });
+    const next = successorKey(life);
+    if (next === null || life.succession !== 'handoff') continue;
+    const at = timeOf(lives.get(next)?.started_at) ?? timeOf(life.ended_at);
+    if (at !== null && stepAt(axis, at) >= 0) out.push({ atMs: at, code: life.session_code, ...(life.session_id ? { number: life.session_id } : {}) });
   }
   return out.sort((a, b) => a.atMs - b.atMs);
 }
@@ -138,46 +168,48 @@ export function scoreOf(facts: Facts, axis: Axis): Score {
       projects.set(key, p);
     }
   }
-    const projectOf = (code?: string | null) => {
-    const head = code ? heads.get(headOf.get(code) || '') : undefined;
+  const projectOfHead = (id: string | undefined) => {
+    const head = heads.get(id || '');
     return head ? projects.get(head.repo || '') : undefined;
   };
+  const projectOf = (code: string | null | undefined, number?: number | null) => projectOfHead(headOf(number, code));
 
   const present = new Set<string | undefined>();
   let unplaced = 0;
   for (const s of facts.activity) {
-    const p = projectOf(s.code);
+    const p = projectOf(s.code, s.id);
     const worked = (s.slices || []).some((x) => x.working_seconds > 0 && (timeOf(x.start) ?? 0) + facts.activityStepMs > axis.startMs);
     if (!worked) continue;
     if (!p) { unplaced += 1; continue; }
-    present.add(headOf.get(s.code));
+    present.add(headOf(s.id, s.code));
     addWork(p.value, axis, s, facts.activityStepMs);
   }
 
   const messages = facts.messages.filter((m) => stepAt(axis, m.atMs) >= 0);
   for (const m of messages) {
-    const p = m.human ? undefined : projectOf(m.author);
+    const p = m.human ? undefined : projectOf(m.author, m.authorNumber);
     if (!p) continue;
     p.messages += 1;
     p.value[stepAt(axis, m.atMs)] += MESSAGE_SECONDS;
-    present.add(headOf.get(m.author || ''));
+    present.add(headOf(m.authorNumber, m.author));
   }
   for (const h of handoffsOf(facts.lives, axis)) {
-    const p = projectOf(h.code);
-    if (p) { p.handoffs.push(h); present.add(headOf.get(h.code)); }
+    const p = projectOf(h.code, h.number);
+    if (p) { p.handoffs.push(h); present.add(headOf(h.number, h.code)); }
   }
-  for (const code of present) {
-    const p = projectOf(code);
+  for (const id of present) {
+    const p = projectOfHead(id);
     if (p) p.sessions += 1;
   }
 
-  const pulses = pulsesOf(messages, axis, (code) => projectOf(code)?.key);
+  const keyOf = (code: string, number?: number | null) => projectOf(code, number)?.key;
+  const pulses = pulsesOf(messages, axis, keyOf);
   for (const pulse of pulses) for (const key of pulse.projects) projects.get(key)?.humanSteps.push(pulse.step);
   const list = [...projects.values()];
   for (const p of list) { toMean(p.value, axis); p.total = p.value.reduce((a, b) => a + b, 0); }
   markActive(list, axis);
   list.sort((a, b) => b.total - a.total || (a.key < b.key ? -1 : 1));
-  const bridges = bridgesOf(messages, (code) => projectOf(code)?.key);
+  const bridges = bridgesOf(messages, keyOf);
   return { axis, projects: list, pulses, bridges, alone: aloneOf(messages, facts.coveredFromMs, axis),
     totals: { messages: messages.length, human: messages.filter((m) => m.human).length,
       handoffs: list.reduce((n, p) => n + p.handoffs.length, 0), threads: new Set(bridges.map((b) => b.thread)).size, unplaced } };
@@ -191,15 +223,17 @@ function markActive(projects: Project[], axis: Axis) {
   }
 }
 
-function pulsesOf(messages: Message[], axis: Axis, projectOf: (code: string) => string | undefined): Pulse[] {
+type ProjectKeyOf = (code: string, number?: number | null) => string | undefined;
+
+function pulsesOf(messages: Message[], axis: Axis, projectOf: ProjectKeyOf): Pulse[] {
     const byStep: Map<number, { count: number, projects: Set<string> }> = new Map();
   for (const m of messages) {
     if (!m.human) continue;
     const step = stepAt(axis, m.atMs);
     const pulse = byStep.get(step) || { count: 0, projects: new Set() };
     pulse.count += 1;
-    for (const code of m.readers) {
-      const key = projectOf(code);
+    for (const [rank, code] of m.readers.entries()) {
+      const key = projectOf(code, m.readerNumbers?.[rank]);
       if (key !== undefined) pulse.projects.add(key);
     }
     byStep.set(step, pulse);
@@ -208,12 +242,12 @@ function pulsesOf(messages: Message[], axis: Axis, projectOf: (code: string) => 
     atMs: axis.startMs + (step + 0.5) * axis.stepMs }));
 }
 
-function bridgesOf(messages: Message[], projectOf: (code: string) => string | undefined): Bridge[] {
+function bridgesOf(messages: Message[], projectOf: ProjectKeyOf): Bridge[] {
     const out: Map<string, Bridge> = new Map();
   for (const m of messages) {
-    const from = m.human || !m.author ? undefined : projectOf(m.author);
+    const from = m.human || !m.author ? undefined : projectOf(m.author, m.authorNumber);
     if (from === undefined) continue;
-    const reached = new Set(m.readers.map(projectOf));
+    const reached = new Set(m.readers.map((code, rank) => projectOf(code, m.readerNumbers?.[rank])));
     for (const to of reached) {
       if (to === undefined || to === from) continue;
       const id = JSON.stringify([m.thread, ...[from, to].sort()]);
@@ -240,10 +274,11 @@ function aloneOf(messages: Message[], coveredFromMs: number, axis: Axis): Alone[
   return out;
 }
 
-function spansOf(head: OverviewSession, lives: Map<string, HistoryLife>, axis: Axis): Span[] {
+function spansOf(head: OverviewSession, lives: Map<LifeKey, HistoryLife>, axis: Axis): Span[] {
     const out: Span[] = [];
-  for (const code of [...(head.handoff_codes || []), head.code]) {
-    const life = lives.get(code), own = code === head.code;
+  const keys = relayKeys(head, lives);
+  for (const [rank, key] of keys.entries()) {
+    const life = lives.get(key), own = rank === keys.length - 1;
     const start = timeOf(life ? life.started_at : own ? head.started_at : null);
     if (start === null) continue;
     const end = timeOf(life?.ended_at) ?? (own ? timeOf(head.ended_at) ?? (head.hibernated ? timeOf(head.hibernated_at) : null) : null);
@@ -256,15 +291,15 @@ function spansOf(head: OverviewSession, lives: Map<string, HistoryLife>, axis: A
 export function lineagesOf(facts: Facts, axis: Axis, project: string): { rows: Lineage[], still: number } {
   const { heads, headOf } = lineageIndex(facts.sessions);
     const rows: Map<string, Lineage> = new Map();
-  for (const s of heads.values()) {
+  for (const [id, s] of heads) {
     if ((s.repo || '') !== project) continue;
-    rows.set(s.code, { id: s.code, sessionId: s.session_id, label: s.role || s.name || s.code, parent: null, depth: 0,
+    rows.set(id, { id, sessionId: s.session_id, label: s.role || s.name || s.code, parent: null, depth: 0,
       spans: spansOf(s, facts.lives, axis), value: new Float64Array(axis.count), humanAt: [], handoffs: [] });
   }
-    const rowOf = (code: string | null) => (code ? rows.get(headOf.get(code) || '') : undefined);
+  const rowOf = (code: string | null | undefined, number?: number | null) => rows.get(headOf(number, code) || '');
   const moved = new Set();
   for (const s of facts.activity) {
-    const row = rowOf(s.code);
+    const row = rowOf(s.code, s.id);
     if (!row) continue;
     addWork(row.value, axis, s, facts.activityStepMs);
     if (row.value.some((v) => v > 0)) moved.add(row.id);
@@ -273,23 +308,24 @@ export function lineagesOf(facts: Facts, axis: Axis, project: string): { rows: L
     const step = stepAt(axis, m.atMs);
     if (step < 0) continue;
     if (m.human) {
-      for (const id of new Set(m.readers.map((c) => rowOf(c)?.id))) {
+      for (const id of new Set(m.readers.map((c, rank) => rowOf(c, m.readerNumbers?.[rank])?.id))) {
         if (id === undefined) continue;
         rows.get(id)?.humanAt.push(m.atMs);
         moved.add(id);
       }
       continue;
     }
-    const row = rowOf(m.author);
+    const row = rowOf(m.author, m.authorNumber);
     if (row) { row.value[step] += MESSAGE_SECONDS; moved.add(row.id); }
   }
   for (const h of handoffsOf(facts.lives, axis)) {
-    const row = rowOf(h.code);
+    const row = rowOf(h.code, h.number);
     if (row) { row.handoffs.push(h); moved.add(row.id); }
   }
   for (const row of rows.values()) toMean(row.value, axis);
   const launcherOf = (row: Lineage) => {
-    const parent = rowOf(heads.get(row.id)?.launcher_code || null);
+    const head = heads.get(row.id);
+    const parent = rowOf(head?.launcher_code, head?.launcher_session_id);
     return parent && parent !== row ? parent : null;
   };
   return { rows: treeOf([...rows.values()].filter((r) => moved.has(r.id)), launcherOf), still: rows.size - moved.size };
@@ -331,15 +367,15 @@ export function firstFrom(messages: Message[], atMs: number): number {
   return lo;
 }
 
-export function exchangesAt(messages: Message[], axis: Axis, atMs: number, headOf: Map<string, string>, shown: Set<string>): Exchange[] {
+export function exchangesAt(messages: Message[], axis: Axis, atMs: number, headOf: HeadOf, shown: Set<string>): Exchange[] {
   const step = stepAt(axis, atMs);
   if (step < 0) return [];
   const from = axis.startMs + step * axis.stepMs;
     const out: Map<string, Exchange> = new Map();
   for (let i = firstFrom(messages, from); i < messages.length && messages[i].atMs < from + axis.stepMs; i += 1) {
-    const m = messages[i], author = m.author ? headOf.get(m.author) : undefined;
+    const m = messages[i], author = m.author ? headOf(m.authorNumber, m.author) : undefined;
     if (m.human || !author || !shown.has(author)) continue;
-    for (const reader of new Set(m.readers.map((c) => headOf.get(c)))) {
+    for (const reader of new Set(m.readers.map((c, rank) => headOf(m.readerNumbers?.[rank], c)))) {
       if (!reader || reader === author || !shown.has(reader)) continue;
       const id = JSON.stringify([m.thread, ...[author, reader].sort()]);
       const known = out.get(id);

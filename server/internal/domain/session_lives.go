@@ -28,12 +28,14 @@ type LifeHandoff struct {
 	DepositedAt   *time.Time
 	DoneAt        *time.Time
 	SuccessorCode string
+	SuccessorID   int64
 }
 
 type LifeResume struct {
 	SessionID int64
 	Code      string
 	StartedAt time.Time
+	ID        int64
 }
 
 type LifeEffort struct {
@@ -44,6 +46,8 @@ type LifeEffort struct {
 }
 
 type SessionLife struct {
+	ID            int64
+	SuccessorID   int64
 	Code          string
 	StartedAt     time.Time
 	EndedAt       *time.Time
@@ -73,7 +77,7 @@ func BuildSessionLives(sessions []LifeSession, handoffs []LifeHandoff, resumes [
 	}
 	out := make([]SessionLife, 0, len(sessions))
 	for _, s := range sessions {
-		life := SessionLife{Code: s.Code, StartedAt: s.StartedAt, EndedAt: s.EndedAt, AgentType: s.AgentType, Model: s.Model, Efforts: effortsOf[s.ID]}
+		life := SessionLife{ID: s.ID, Code: s.Code, StartedAt: s.StartedAt, EndedAt: s.EndedAt, AgentType: s.AgentType, Model: s.Model, Efforts: effortsOf[s.ID]}
 		for _, h := range handoffsOf[s.ID] {
 			life.applyHandoff(h)
 		}
@@ -101,7 +105,7 @@ func (l *SessionLife) applyHandoff(h LifeHandoff) {
 		}
 	}
 	if h.State == HandoffStateDone && h.SuccessorCode != "" {
-		l.SuccessorCode, l.Succession = h.SuccessorCode, succession
+		l.SuccessorID, l.SuccessorCode, l.Succession = h.SuccessorID, h.SuccessorCode, succession
 	}
 }
 
@@ -109,7 +113,7 @@ func (l *SessionLife) applyResume(r LifeResume) {
 	if l.SuccessorCode != "" {
 		return
 	}
-	l.SuccessorCode = r.Code
+	l.SuccessorID, l.SuccessorCode = r.ID, r.Code
 	if l.HibernatedAt != nil && l.WokenAt == nil && !r.StartedAt.Before(*l.HibernatedAt) {
 		woken := r.StartedAt
 		l.WokenAt, l.Succession = &woken, SessionSuccessionHibernation

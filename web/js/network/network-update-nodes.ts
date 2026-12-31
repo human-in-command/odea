@@ -1,4 +1,5 @@
 
+import { lineKey, memberKeys, relayBook, relayOf, sessionKeys } from '../sessions/session-relays-pure.ts';
 import { drawnHumanThreads, drawnThreadSessions } from './network-pure.ts';
 import { dressThread } from './network-viz.ts';
 import { linkSerie } from './network-arrival.ts';
@@ -7,7 +8,7 @@ import { humKey, sessKey } from './network-facts.ts';
 import { nodeRadius, radiusHuman, threadRadius } from './network-sizes.ts';
 import { sessionSceneColor } from './network-session-state.ts';
 import type { UiOverviewSession, UiOverviewThread } from '../../../tests/front/types/api.generated.js';
-import type { NodeHuman, SceneLink, SceneNode } from '../../../tests/front/types/network-scene.ts';
+import type { NodeHuman, NodeSession, SceneLink, SceneNode } from '../../../tests/front/types/network-scene.ts';
 import type { ReadWindow } from './network-facts.ts';
 
 export interface Build {
@@ -15,7 +16,6 @@ export interface Build {
   links: SceneLink[];
   sig: string[];
   lkeys: Set<string>;
-  nodeOfCode: Map<string, SceneNode>;
 }
 
 export interface Telling {
@@ -47,7 +47,7 @@ export interface Teammates {
 }
 
 export function newBuild(): Build {
-  return { nodes: [], links: [], sig: [], lkeys: new Set(), nodeOfCode: new Map() };
+  return { nodes: [], links: [], sig: [], lkeys: new Set() };
 }
 
 export function buildSessions(
@@ -55,7 +55,8 @@ export function buildSessions(
   B: Build,
 ) {
   const { sessions, threadList, isReplay, b2Model } = R;
-  const { nodes, sig, nodeOfCode } = B;
+  const { nodes, sig } = B;
+  const drawn: { s: NodeSession; node: SceneNode }[] = [];
   const openSharedCodes = new Set();
   if (b2Model) {
     for (const t of threadList) {
@@ -63,11 +64,10 @@ export function buildSessions(
       const sh = t.sharing || t.partage;
       const teamId = t.team_id ?? (sh && sh.team && sh.team.id) ?? null;
       if (!sh && teamId == null) continue;
-      for (const p of drawnThreadSessions(t, isReplay)) if (p && p.code) openSharedCodes.add(p.code);
-      for (const code of t.members || []) if (code) openSharedCodes.add(code);
+      for (const p of drawnThreadSessions(t, isReplay)) if (p && p.code) openSharedCodes.add(lineKey(p));
+      for (const key of memberKeys(t)) openSharedCodes.add(key);
     }
   }
-  graph.byCode = new Map();
   graph.byHum = new Map();
   for (const s of sessions) {
     const key = sessKey(s);
@@ -77,12 +77,9 @@ export function buildSessions(
     n.sess = s;
     n.fil = null;
     n.msgs = s.messages;
-    n.__inOpenSharedThread = openSharedCodes.has(s.code);
+    n.__inOpenSharedThread = sessionKeys(s).some((k) => openSharedCodes.has(k));
     nodes.push(n);
-    nodeOfCode.set(s.code, n);
-    graph.byCode.set(s.code, { s, node: n });
-    // Map folded handoff codes to their live session node so late deliveries attach.
-    for (const c of s.handoff_codes || []) graph.byCode.set(c, { s, node: n });
+    drawn.push({ s, node: n });
     const v = graph.aviz.get(key);
     if (v) {
       v.base = nodeRadius(n);
@@ -91,11 +88,13 @@ export function buildSessions(
       v.etatPeint = null;
     }
   }
+  // Former relays resolve to their live session node so late deliveries attach.
+  graph.find = relayBook(drawn, (entry) => relayOf(entry.s)).find;
 }
 
 export function buildThreads(R: { w: ReadWindow; threadList: UiOverviewThread[]; isReplay?: boolean }, B: Build) {
   const { w, threadList, isReplay } = R;
-  const { nodes, links, sig, lkeys, nodeOfCode } = B;
+  const { nodes, links, sig, lkeys } = B;
   for (const t of threadList) {
     const key = 't:' + t.id;
     sig.push(key);
@@ -107,7 +106,7 @@ export function buildThreads(R: { w: ReadWindow; threadList: UiOverviewThread[];
     const tv = graph.tviz.get(key);
     if (tv) { tv.base = threadRadius(n); dressThread(tv); }
     for (const p of drawnThreadSessions(t, isReplay)) {
-      const A = nodeOfCode.get(p.code);
+      const A = graph.find(p.session_id, p.code)?.node;
       if (!A) continue;
       const lkey = `t${t.id}|${A.id}`;
       lkeys.add(lkey);
@@ -124,8 +123,8 @@ export function buildThreads(R: { w: ReadWindow; threadList: UiOverviewThread[];
       linkSerie(o, p.series);
       links.push(o);
     }
-    for (const code of t.members || []) {
-      const A = nodeOfCode.get(code);
+    for (const [rank, code] of (t.members || []).entries()) {
+      const A = graph.find(t.member_session_ids?.[rank], code)?.node;
       if (!A) continue;
       const lkey = `t${t.id}|${A.id}`;
       if (lkeys.has(lkey)) continue;

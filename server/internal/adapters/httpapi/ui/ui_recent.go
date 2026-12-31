@@ -47,6 +47,7 @@ type recentItem struct {
 	Kind             domain.MessageKind `json:"kind"`
 	PublicNameSource *string            `json:"public_name_source,omitempty"`
 	SessionCode      *string            `json:"session_code"`
+	SessionID        int64              `json:"session_id,omitempty"`
 	ThreadID         int64              `json:"thread_id"`
 }
 
@@ -55,6 +56,7 @@ type recentItem struct {
 type recentDelivery struct {
 	At          string `json:"at"`
 	SessionCode string `json:"session_code"`
+	SessionID   int64  `json:"session_id,omitempty"`
 	ThreadID    int64  `json:"thread_id"`
 	Upto        int64  `json:"upto"`
 }
@@ -161,7 +163,7 @@ func recentItemOf(row uiports.UIRecentMessageRow, pubNames map[int64]domain.Publ
 	}
 	if row.Code != "" {
 		code := row.Code
-		item.SessionCode = &code
+		item.SessionCode, item.SessionID = &code, row.SessionID
 	}
 	if !row.External {
 		return item
@@ -178,7 +180,7 @@ func recentItemOf(row uiports.UIRecentMessageRow, pubNames map[int64]domain.Publ
 		item.Author = row.AuthorName
 	}
 	item.Handle = nil
-	item.SessionCode = nil
+	item.SessionCode, item.SessionID = nil, 0
 	return item
 }
 
@@ -210,6 +212,7 @@ func (h *Handler) loadRecentDeliveries(ctx context.Context, actor domain.Actor, 
 		out = append(out, recentDelivery{
 			At:          row.At.UTC().Format(time.RFC3339Nano),
 			SessionCode: row.SessionCode,
+			SessionID:   row.SessionID,
 			ThreadID:    row.ThreadID,
 			Upto:        row.Upto,
 		})

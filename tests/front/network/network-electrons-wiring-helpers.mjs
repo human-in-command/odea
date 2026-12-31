@@ -34,9 +34,13 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   const clock = { now: 1_000_000 };
   Date.now = () => clock.now;
 
+  const entries = new Map();
+  const finder = (held) => (_, code) => held.get(code);
+
   function reset() {
+    entries.clear();
     Object.assign(graph, { V: { THREE }, G: { scene: () => ({ add: noop, remove: noop }) },
-      nodes: new Map(), links: new Map(), byCode: new Map(), byHum: new Map(), invites: [],
+      nodes: new Map(), links: new Map(), find: finder(entries), byHum: new Map(), invites: [],
       circuitHubs: new Map([['t:88', { x: 0, z: 0 }]]), circuitWays: new Map(),
       circuitMessages: [], ringColors: null, netEnds: new Map(), circuitGoldIds: null });
     graph.nodes.set('t:88', { id: 't:88', fil: { id: 88 }, x: 0, y: 0, z: 0 });
@@ -47,7 +51,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   function seat(code, more = {}) {
     const node = { id: `s:${code}`, sess: { code, is_mine: true, state: 'active', ...more }, x: 100, y: 0, z: 0 };
     graph.nodes.set(node.id, node);
-    graph.byCode.set(code, { s: node.sess, node });
+    entries.set(code, { s: node.sess, node });
     graph.links.set(`t88|${node.id}`, { source: node, target: graph.nodes.get('t:88'), __tid: 88 });
     return node;
   }

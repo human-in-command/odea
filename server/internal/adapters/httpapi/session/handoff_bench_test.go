@@ -119,8 +119,6 @@ func newHandoffBench(t *testing.T) handoffBench {
 		srv.Close()
 	})
 
-	// Setup owner, machine, installations and quotas (same shape as the
-	// model-selection levels test, so arbitration has measured candidates).
 	setupResp, _ := testhttp.RtJSON(t, srv, http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "owner",
 		"email":             "owner@example.test",
@@ -198,8 +196,8 @@ func newHandoffBench(t *testing.T) handoffBench {
 	resetsAt := clk.Current.Add(3 * time.Hour).UTC().Format(time.RFC3339)
 	qResp, qBody := testhttp.RtJSON(t, srv, http.MethodPut, "/api/v3/connector/quotas", map[string]any{
 		"quotas": []map[string]any{
-			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window_name": "5h", "utilization": u15, "resets_at": resetsAt},
-			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window_name": "5h", "utilization": u40, "resets_at": resetsAt},
+			{"provider": "anthropic", "account_key": "anthropic:golden-test", "scope": "", "window": "5h", "utilization": u15, "resets_at": resetsAt},
+			{"provider": "google", "account_key": "google:golden-test", "scope": "gemini", "window": "5h", "utilization": u40, "resets_at": resetsAt},
 		},
 	}, machHeaders)
 	if qResp.StatusCode != http.StatusOK {
@@ -252,8 +250,6 @@ func newHandoffBench(t *testing.T) handoffBench {
 		return declOut.SessionID, declOut.Code
 	}
 
-	// handoffAction deposits a handoff note for predecessorID and returns the
-	// successor spawn action id the deposit created.
 	handoffAction := func(predecessorID int64, note string, secret apiv3.SessionSecret) int64 {
 		t.Helper()
 		headers := map[string]string{

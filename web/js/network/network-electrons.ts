@@ -1,4 +1,5 @@
 
+import { refKey } from '../sessions/session-relays-pure.ts';
 import { $ } from '../core/core.ts';
 import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.ts';
 import { REDUCED } from './network-palette.ts';
@@ -30,7 +31,7 @@ interface ElectronsLink {
 interface ElectronsGraph {
   nodes: Map<string, ElectronsNode>;
   links: Map<string, ElectronsLink>;
-  byCode: Map<string, { node: ElectronsNode }>;
+  find: (number: number | null | undefined, code: string) => { node: ElectronsNode } | undefined;
   byHum: Map<string, { node: ElectronsNode }>;
   invites?: Array<{ active?: boolean; thread_id?: number }>;
 }
@@ -46,13 +47,13 @@ function threadWithGuest(tid: number): boolean {
   return (graph.invites || []).some((x) => Boolean(x.active) && x.thread_id === tid);
 }
 
-function codeNode(code: string | null | undefined): ElectronsNode | null {
-  const e = code ? graph.byCode.get(code) : null;
+function codeNode(code: string | null | undefined, number?: number | null): ElectronsNode | null {
+  const e = code ? graph.find(number, code) : null;
   return e ? e.node : null;
 }
 
 function resolveLink(e: PendingElectronEvent): string | null {
-  const node = e.hum ? (graph.byHum.get(e.hum) || {}).node : codeNode(e.code);
+  const node = e.hum ? (graph.byHum.get(e.hum) || {}).node : codeNode(e.code, e.session_id);
   if (!node) return null;
   const key = `t${e.threadId}|${node.id}`;
   const l = graph.links.get(key);
@@ -69,9 +70,9 @@ export function networkActivity(rawR: UiRecentResponse | null | undefined, resum
   const events: PendingElectronEvent[] = [];
   const external: ElectronEvent[] = [];
   const arrived = items.map((m) => {
-    const n = m.session_code ? codeNode(m.session_code) : null;
+    const n = m.session_code ? codeNode(m.session_code, m.session_id) : null;
     return { id: m.id, thread_id: m.thread_id, system: m.kind === 'system',
-      who: m.session_code ? (n ? n.id : `c:${m.session_code}`) : null };
+      who: m.session_code ? (n ? n.id : `c:${refKey(m.session_id, m.session_code)}`) : null };
   });
   recordMessages(tracking.deliveries, arrived);
   for (const m of items) {
@@ -86,21 +87,19 @@ export function networkActivity(rawR: UiRecentResponse | null | undefined, resum
       continue;
     }
     const inv = isGuestAgentType(m.agent_type) || threadWithGuest(m.thread_id);
-    events.push(m.session_code ? { threadId: m.thread_id, mid: m.id, code: m.session_code, sens: 'envoi', invite: inv }
+    events.push(m.session_code ? { threadId: m.thread_id, mid: m.id, code: m.session_code, session_id: m.session_id, sens: 'envoi', invite: inv }
       : { threadId: m.thread_id, mid: m.id, hum: m.handle, sens: 'envoi', invite: inv });
   }
-  const delivered = recordDeliveries(tracking.deliveries, (r.deliveries || []).map((x) => {
-    const n = codeNode(x.session_code);
-    return { who: n ? n.id : `c:${x.session_code}`, thread_id: x.thread_id, upto: x.upto,
-      code: x.session_code };
-  }));
-  const codeOf = new Map((r.deliveries || []).map((x) => {
-    const n = codeNode(x.session_code);
-    return [n ? n.id : `c:${x.session_code}`, x.session_code];
-  }));
+  const reached = (r.deliveries || []).map((x) => {
+    const n = codeNode(x.session_code, x.session_id);
+    return { who: n ? n.id : `c:${refKey(x.session_id, x.session_code)}`, thread_id: x.thread_id, upto: x.upto,
+      code: x.session_code, session_id: x.session_id };
+  });
+  const delivered = recordDeliveries(tracking.deliveries, reached);
+  const readerOf = new Map(reached.map((x) => [x.who, x]));
   for (const x of delivered) {
     for (let i = 0; i < Math.min(x.n, ELECTRONS_BY_DELIVERY); i++) {
-      events.push({ threadId: x.thread_id, code: codeOf.get(x.who), sens: 'livraison', invite: threadWithGuest(x.thread_id) });
+      events.push({ threadId: x.thread_id, code: readerOf.get(x.who)?.code, session_id: readerOf.get(x.who)?.session_id, sens: 'livraison', invite: threadWithGuest(x.thread_id) });
     }
   }
   // Mirror thread messages to participating humans; closed-gateway guests receive none.
@@ -137,7 +136,7 @@ function saveImpacts(sinceIdx: number, now: number, resumption: boolean) {
   for (let i = sinceIdx; i < tracking.file.electrons.length; i++) {
     const x = tracking.file.electrons[i];
     if (x.sens !== 'livraison' || !x.code) continue;
-    const node = codeNode(x.code);
+    const node = codeNode(x.code, x.session_id);
     if (!node || !node.sess) continue;
     recordDeliveryImpact(tracking.allumage, node.id, x.start, ELECTRONS.tripMs, {
       alreadyWorking: nodeWorks(node as unknown as SceneNode, now),
@@ -171,7 +170,8 @@ function takers(): Map<number, { who: string; alias: string[] }[]> {
     const list = out.get(tid);
     if (!list) continue;
     list.push({ who: source.id,
-      alias: [s.code, ...(s.handoff_codes || [])].map((c) => `c:${c}`) });
+      alias: [...[s.session_id, ...(s.handoff_session_ids || [])].map((n) => `c:#${n}`),
+        ...[s.code, ...(s.handoff_codes || [])].map((c) => `c:${c}`)] });
   }
   return out;
 }

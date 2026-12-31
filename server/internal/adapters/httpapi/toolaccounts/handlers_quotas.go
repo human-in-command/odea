@@ -26,10 +26,7 @@ func (h *Handler) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 	}
 	items := make([]toolaccountsapp.QuotaItemInput, 0, len(body.Quotas))
 	for _, q := range body.Quotas {
-		win := strings.TrimSpace(q.WindowName)
-		if win == "" {
-			win = strings.TrimSpace(q.Window)
-		}
+		win := strings.TrimSpace(q.Window)
 		resetsAt, err := httpx.ParseOptionalTimestamp(q.ResetsAt, "resets_at")
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
@@ -310,7 +307,6 @@ type quotaWindowBody struct {
 	_           struct{} `api:"name=WindowIn"`
 	Scope       string   `json:"scope" api:"null,max=40"`
 	Window      string   `json:"window" api:"required,max=40,min=1"`
-	WindowName  string   `json:"window_name" api:"hidden"`
 	Utilization *float64 `json:"utilization" api:"required,nonnull,max=1000000000.0,min=0.0"`
 	ResetsAt    string   `json:"resets_at" api:"null,max=40"`
 	StartsAt    string   `json:"starts_at" api:"null"`
@@ -379,9 +375,6 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (toolaccountsapp.Co
 	qs := make([]toolaccountsapp.ConnectorToolAccountQuotaInput, 0, len(ta.Quotas))
 	for _, q := range ta.Quotas {
 		win := strings.TrimSpace(q.Window)
-		if win == "" {
-			win = strings.TrimSpace(q.WindowName)
-		}
 		resetsAt, err := httpx.ParseOptionalTimestamp(q.ResetsAt, "resets_at")
 		if err != nil {
 			return toolaccountsapp.ConnectorToolAccountInput{}, err

@@ -4,6 +4,8 @@ import { FRESH_MS, WEEK_FRESH_MS, activityAsked, messagesRead, nextSlice, sessio
 import { axisOf } from './network-temporal-pure.ts';
 import type { Facts, Message } from './network-temporal-pure.ts';
 import type { Reply, UiHistoryLife } from '../../../tests/front/types/api.generated.js';
+import { lifeKey } from '../sessions/session-relays-pure.ts';
+import type { LifeKey } from '../sessions/session-relays-pure.ts';
 
 type HistoryReply = Reply<'GET /api/v3/ui/message-history'>;
 type ActivityReply = Reply<'GET /api/v3/activity/history'>;
@@ -21,7 +23,7 @@ export function createTemporalReader({ get, clock, onChange }: {
   let context = '', turn = 0;
   let messages: Map<number, Message> = new Map();
   let ordered: Message[] | null = null;
-  let lives: Map<string, UiHistoryLife> = new Map();
+  let lives: Map<LifeKey, UiHistoryLife> = new Map();
   let held: Span | null = null;
   let freshAt = -Infinity;
   let activity: Map<number, ActivityRead> = new Map();
@@ -52,7 +54,7 @@ export function createTemporalReader({ get, clock, onChange }: {
 
   function keepHistory(reply: HistoryReply) {
     for (const m of messagesRead(reply.messages)) messages.set(m.id, m);
-    for (const life of reply.lives?.sessions || []) lives.set(life.session_code, life);
+    for (const life of reply.lives?.sessions || []) lives.set(lifeKey(life), life);
     held = heldAfter(held, { since: Date.parse(reply.since), until: Date.parse(reply.until),
       nextUntil: reply.next_until ? Date.parse(reply.next_until) : null });
     ordered = null;

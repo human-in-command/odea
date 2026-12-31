@@ -70,6 +70,9 @@ type UIForYouHistoryEntryRow struct {
 	BaseVersion        *int
 	NewVersion         *int
 	DurationH          *int
+	Setting            domain.SubscriptionSettingName
+	ValueBefore        string
+	Value              string
 	UserCode           string
 	RequestedIP        string
 	ColorSlot          *int

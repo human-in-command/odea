@@ -64,7 +64,7 @@ func TestCheckKeyEntrustable(t *testing.T) {
 
 func TestCheckEntrustmentAnswerOnceAndInTime(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
-	open := CredentialEntrustment{State: apiv3.CredentialEntrustmentPending, ExpiresAt: now.Add(time.Minute)}
+	open := SubscriptionRequest{State: apiv3.CredentialEntrustmentPending, ExpiresAt: now.Add(time.Minute)}
 	if refusal := CheckEntrustmentAnswer(open, now); refusal != nil {
 		t.Fatal(refusal)
 	}
@@ -89,7 +89,7 @@ func TestOnlyTheOwnerClickingAnswers(t *testing.T) {
 func TestCheckEntrustedKeyArrival(t *testing.T) {
 	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	actionID, owner := int64(11), int64(3)
-	approved := CredentialEntrustment{
+	approved := SubscriptionRequest{
 		OwnerUserID: owner, MachineID: 9, ActionID: &actionID, AnsweredBy: &owner,
 		State: apiv3.CredentialEntrustmentApproved, ExpiresAt: now.Add(time.Minute),
 	}
@@ -98,14 +98,14 @@ func TestCheckEntrustedKeyArrival(t *testing.T) {
 	if refusal := CheckEntrustedKeyArrival(approved, action, machine, now); refusal != nil {
 		t.Fatal(refusal)
 	}
-	for name, change := range map[string]func(*CredentialEntrustment, *Action, *Actor){
-		"another machine": func(_ *CredentialEntrustment, _ *Action, a *Actor) { a.MachineID = 10 },
-		"another action":  func(_ *CredentialEntrustment, a *Action, _ *Actor) { a.ID = 12 },
-		"no approval": func(r *CredentialEntrustment, _ *Action, _ *Actor) {
+	for name, change := range map[string]func(*SubscriptionRequest, *Action, *Actor){
+		"another machine": func(_ *SubscriptionRequest, _ *Action, a *Actor) { a.MachineID = 10 },
+		"another action":  func(_ *SubscriptionRequest, a *Action, _ *Actor) { a.ID = 12 },
+		"no approval": func(r *SubscriptionRequest, _ *Action, _ *Actor) {
 			r.State, r.AnsweredBy = apiv3.CredentialEntrustmentPending, nil
 		},
-		"used twice": func(r *CredentialEntrustment, _ *Action, _ *Actor) { r.State = apiv3.CredentialEntrustmentDone },
-		"expired":    func(r *CredentialEntrustment, _ *Action, _ *Actor) { r.ExpiresAt = now },
+		"used twice": func(r *SubscriptionRequest, _ *Action, _ *Actor) { r.State = apiv3.CredentialEntrustmentDone },
+		"expired":    func(r *SubscriptionRequest, _ *Action, _ *Actor) { r.ExpiresAt = now },
 	} {
 		request, opened, actor := approved, action, machine
 		change(&request, &opened, &actor)
@@ -129,7 +129,7 @@ func TestEntrustedKeyMustBeTheDeclaredOne(t *testing.T) {
 }
 
 func TestEntrustmentLineKeepsNamesInert(t *testing.T) {
-	line := EntrustmentLine(CredentialEntrustment{State: apiv3.CredentialEntrustmentPending}, "Work` **bold**", "devbox")
+	line := EntrustmentLine(SubscriptionRequest{State: apiv3.CredentialEntrustmentPending}, "Work` **bold**", "devbox")
 	if !strings.Contains(line, "`Work **bold**`") {
 		t.Fatalf("line = %q", line)
 	}

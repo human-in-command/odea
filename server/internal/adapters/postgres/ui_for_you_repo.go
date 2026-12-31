@@ -99,9 +99,10 @@ type forYouMainScanRow struct {
 	opt1                            *int64
 	i1, i2, i3                      *int
 	b1, b2, b3, b4                  bool
-	ts1, ts2, ts3, ts4, ts5         *time.Time
+	ts1, ts2, ts3, ts4, ts5, ts6    *time.Time
 	s1, s2, s3, s4, s5, s6, s7      *string
 	s8, s9, s10, s11, s12, s13, s14 *string
+	s15                             *string
 	j1, j2                          []byte
 	arr1                            []string
 	tk1                             *string
@@ -117,9 +118,9 @@ func (r *UIRepo) appendForYouMainRow(
 	if err := rows.Scan(
 		&row.section, &row.ord, &row.id1, &row.id2, &row.id3, &row.id4, &row.opt1,
 		&row.i1, &row.i2, &row.i3, &row.b1, &row.b2, &row.b3, &row.b4,
-		&row.ts1, &row.ts2, &row.ts3, &row.ts4, &row.ts5,
+		&row.ts1, &row.ts2, &row.ts3, &row.ts4, &row.ts5, &row.ts6,
 		&row.s1, &row.s2, &row.s3, &row.s4, &row.s5, &row.s6, &row.s7,
-		&row.s8, &row.s9, &row.s10, &row.s11, &row.s12, &row.s13, &row.s14,
+		&row.s8, &row.s9, &row.s10, &row.s11, &row.s12, &row.s13, &row.s14, &row.s15,
 		&row.j1, &row.j2, &row.arr1, &row.tk1,
 	); err != nil {
 		return false, fmt.Errorf("scan for you row: %w", err)
@@ -248,6 +249,8 @@ func (r *UIRepo) appendForYouMainRequest(
 		ColorSlot:         row.i3,
 		ColorHex:          derefText(row.s13),
 		AnswerMode:        mode,
+		Urgency:           apiv3.QuestionUrgency(derefText(row.s15)),
+		ExpiresAt:         row.ts6,
 	}
 	if row.ts5 != nil {
 		state.answeredAtByMsg[row.id1] = row.ts5

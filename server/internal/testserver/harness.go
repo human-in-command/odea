@@ -374,7 +374,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	workerRepo := postgres.NewWorkerRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring)
 	conductRepo := postgres.NewConductRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
-	uiSvc := testui.New(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring), clk, "test-w3")
+	uiSvc := testui.New(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring), clk, "test-w3", testui.Modes(orchRepo, tx))
 	uiSvc.SetSecretKeys(ring)
 	uiSvc.SetContentKeyState(domain.ContentKeyLasting)
 
@@ -417,6 +417,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	shareSessionState(orchSvc, handoffSvc, runtimeSvc, eph, ring)
 	orchSvc.ToolAccounts().SetCredentialVault(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring))
 	orchSvc.ToolAccounts().SetContentKeyState(domain.ContentKeyLasting)
+	orchSvc.ToolAccounts().SetSubscriptionSettings(uiSvc)
 	logs := &LogSink{}
 	logger := slog.New(slog.NewJSONHandler(logs, nil))
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())

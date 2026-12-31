@@ -9396,6 +9396,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/tool-accounts/{account_id}/setting-requests:
+    post:
+      operationId: post_tool_accounts_account_id_setting_requests
+      summary: Ask the owner of a subscription to change one of its settings
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingRequestBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/account:
     patch:
       operationId: patch_ui_account
@@ -9871,10 +9911,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/key-entrustments/{request_id}/approve:
+  /api/v3/ui/subscription-requests/{request_id}/approve:
     post:
-      operationId: post_ui_key_entrustments_request_id_approve
-      summary: Approve a key entrustment (UI)
+      operationId: post_ui_subscription_requests_request_id_approve
+      summary: Approve a request about a subscription (UI)
       tags:
         - interface
       security:
@@ -9891,17 +9931,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3KeyEntrustmentRecorded'
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
         4XX:
           description: Domain or validation refusal
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/key-entrustments/{request_id}/refuse:
+  /api/v3/ui/subscription-requests/{request_id}/refuse:
     post:
-      operationId: post_ui_key_entrustments_request_id_refuse
-      summary: Refuse a key entrustment (UI)
+      operationId: post_ui_subscription_requests_request_id_refuse
+      summary: Refuse a request about a subscription (UI)
       tags:
         - interface
       security:
@@ -9918,7 +9958,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3KeyEntrustmentRecorded'
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
         4XX:
           description: Domain or validation refusal
           content:
@@ -11673,6 +11713,12 @@ paths:
       security:
         - InterfaceCookie: []
         - MachineToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HiddenNewerModelBody'
       responses:
         '204':
           description: The offer is hidden
@@ -24622,6 +24668,36 @@ components:
       additionalProperties: false
       type: object
       title: CredentialEntrustKeyRequest
+    SettingRequestBody:
+      type: object
+      properties:
+        setting:
+          type: string
+          enum:
+            - mode
+            - preferred_tool
+            - prompt_cache_ttl
+          title: Setting
+        value:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Value
+        why:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Why
+        thread_id:
+          type: integer
+          title: Thread Id
+      additionalProperties: false
+      required:
+        - setting
+        - value
+        - why
+        - thread_id
+      title: SettingRequestBody
     KeyEntrustmentBody:
       properties:
         machine:
@@ -24922,6 +24998,33 @@ components:
       required:
         - display_name
       title: UiRepositoryCreateIn
+    HiddenNewerModelBody:
+      properties:
+        tool:
+          type: string
+          title: Tool
+        provider:
+          type: string
+          title: Provider
+        rank:
+          type: integer
+          enum:
+            - 10
+            - 20
+            - 30
+            - 40
+          title: Rank
+        model:
+          type: string
+          title: Model
+      additionalProperties: false
+      type: object
+      required:
+        - tool
+        - provider
+        - rank
+        - model
+      title: HiddenNewerModelBody
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -35537,6 +35640,53 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3SubscriptionRequest:
+      type: object
+      required:
+        - expires_at
+        - id
+        - setting
+        - state
+        - tool_account_id
+        - value
+        - value_before
+      properties:
+        expires_at:
+          type: string
+        id:
+          type: integer
+        setting:
+          type: string
+          enum:
+            - entrust_key
+            - mode
+            - preferred_tool
+            - prompt_cache_ttl
+        state:
+          type: string
+          enum:
+            - approved
+            - done
+            - expired
+            - failed
+            - pending
+            - refused
+        tool_account_id:
+          type: integer
+        value:
+          type: string
+        value_before:
+          type: string
+    Apiv3SubscriptionRequestRecorded:
+      type: object
+      required:
+        - created
+        - request
+      properties:
+        created:
+          type: boolean
+        request:
+          $ref: '#/components/schemas/Apiv3SubscriptionRequest'
     Apiv3TakeAnnouncementResponse:
       type: object
       required:
@@ -43822,6 +43972,12 @@ components:
     DomainQuestionExpiredEvent:
       type: object
       properties:
+        answers:
+          type: integer
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/DomainFeedbackRecipient'
         request_id:
           type: integer
     DomainQuestionReminderEvent:
@@ -44140,6 +44296,46 @@ components:
             - done
             - in_progress
             - to_discuss
+    DomainSubscriptionProperties:
+      type: object
+      required:
+        - choice
+        - price
+        - remainder
+        - retention
+        - return_time
+        - runs_on
+      properties:
+        choice:
+          type: string
+          enum:
+            - automatic
+            - manual
+        price:
+          type: string
+          enum:
+            - free
+            - paid
+        remainder:
+          type: string
+          enum:
+            - not_readable
+            - readable
+        retention:
+          type: string
+          enum:
+            - guaranteed
+            - not_guaranteed
+        return_time:
+          type: string
+          enum:
+            - known
+            - not_known
+        runs_on:
+          type: string
+          enum:
+            - machine
+            - provider
     DomainToolCacheEfficiency:
       type: object
       required:
@@ -48991,6 +49187,7 @@ components:
         - label
         - order
         - pace
+        - properties
         - provider
         - resets_at
         - retry_at
@@ -49034,6 +49231,8 @@ components:
           type:
             - number
             - 'null'
+        properties:
+          $ref: '#/components/schemas/DomainSubscriptionProperties'
         provider:
           type: string
         resets_at:
@@ -51917,10 +52116,10 @@ components:
             - enrollment
             - gateway_proposal
             - join_request
-            - key_entrustment
             - launch_consent
             - permission
             - project_alert
+            - subscription_request
         machine_id:
           type: integer
         machine_name:
@@ -51949,6 +52148,13 @@ components:
           type: string
         session_id:
           type: integer
+        setting:
+          type: string
+          enum:
+            - entrust_key
+            - mode
+            - preferred_tool
+            - prompt_cache_ttl
         spaces:
           type:
             - array
@@ -51968,6 +52174,10 @@ components:
         tool:
           type: string
         user_code:
+          type: string
+        value:
+          type: string
+        value_before:
           type: string
     UiForYouHistoryItemJSON:
       description: 'ForYouHistoryItemJSON is a question of the history: what For You shows of it, then what became of it.'
@@ -51989,6 +52199,8 @@ components:
         - summary
         - thread_id
         - thread_subject
+        - tier
+        - urgency
         - waiting
       properties:
         all_spaces:
@@ -52052,6 +52264,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         late:
           type:
             - string
@@ -52093,6 +52309,19 @@ components:
           type: integer
         thread_subject:
           type: string
+        tier:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
+            - timed
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
         waiting:
           description: Waiting is true while For You still waits for the person on this question.
           type: boolean
@@ -52219,53 +52448,6 @@ components:
             - 'null'
         who:
           type: string
-    UiForYouKeyEntrustmentJSON:
-      type: object
-      required:
-        - expires_at
-        - id
-        - label
-        - machine
-        - provider
-        - requested_at
-        - requester
-        - state
-        - stops_tools
-        - thread_id
-      properties:
-        expires_at:
-          type: string
-        id:
-          type: integer
-        label:
-          type: string
-        machine:
-          type: string
-        provider:
-          type: string
-        requested_at:
-          type: string
-        requester:
-          type: string
-        state:
-          type: string
-          enum:
-            - approved
-            - done
-            - expired
-            - failed
-            - pending
-            - refused
-        stops_tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
     UiForYouLoginJSON:
       description: forYouLoginJSON is an unseen sign-in from a new address. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -52333,7 +52515,6 @@ components:
         - gateway_proposals
         - guide
         - join_requests
-        - key_entrustments
         - launch_consents
         - new_logins
         - pending_agent_invites
@@ -52343,6 +52524,7 @@ components:
         - secret_approvals
         - session_ends
         - short_code
+        - subscription_requests
         - threads
         - unapproved_repositories
       properties:
@@ -52412,12 +52594,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouJoinRequestJSON'
-        key_entrustments:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiForYouKeyEntrustmentJSON'
         launch_consents:
           type:
             - array
@@ -52472,6 +52648,12 @@ components:
             $ref: '#/components/schemas/UiForYouSessionEndJSON'
         short_code:
           type: boolean
+        subscription_requests:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouSubscriptionRequestJSON'
         threads:
           type:
             - array
@@ -52554,6 +52736,8 @@ components:
         - summary
         - thread_id
         - thread_subject
+        - tier
+        - urgency
       properties:
         all_spaces:
           type: boolean
@@ -52603,6 +52787,10 @@ components:
           type: string
         created_at:
           type: string
+        expired_at:
+          type: string
+        expires_at:
+          type: string
         late:
           type:
             - string
@@ -52642,6 +52830,19 @@ components:
           type: integer
         thread_subject:
           type: string
+        tier:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
+            - timed
+        urgency:
+          type: string
+          enum:
+            - background
+            - blocking
+            - normal
     UiForYouSecretApprovalJSON:
       type: object
       required:
@@ -52771,6 +52972,73 @@ components:
         id:
           type: integer
         name:
+          type: string
+    UiForYouSubscriptionRequestJSON:
+      type: object
+      required:
+        - expires_at
+        - id
+        - label
+        - machine
+        - paid
+        - provider
+        - requested_at
+        - requester
+        - setting
+        - state
+        - stops_tools
+        - thread_id
+        - value
+        - value_before
+        - why
+      properties:
+        expires_at:
+          type: string
+        id:
+          type: integer
+        label:
+          type: string
+        machine:
+          type: string
+        paid:
+          type: boolean
+        provider:
+          type: string
+        requested_at:
+          type: string
+        requester:
+          type: string
+        setting:
+          type: string
+          enum:
+            - entrust_key
+            - mode
+            - preferred_tool
+            - prompt_cache_ttl
+        state:
+          type: string
+          enum:
+            - approved
+            - done
+            - expired
+            - failed
+            - pending
+            - refused
+        stops_tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        value:
+          type: string
+        value_before:
+          type: string
+        why:
           type: string
     UiForYouThreadJSON:
       description: forYouThreadJSON is an open thread of the viewer in For You. Fields follow the sorted JSON names, the order the former map encoder used.
@@ -53081,6 +53349,7 @@ components:
         - ended_at
         - hibernated_at
         - session_code
+        - session_id
         - started_at
         - succession
         - successor_code
@@ -53102,6 +53371,8 @@ components:
             - 'null'
         session_code:
           type: string
+        session_id:
+          type: integer
         started_at:
           type: string
         succession:
@@ -53116,6 +53387,8 @@ components:
           type:
             - string
             - 'null'
+        successor_session_id:
+          type: integer
         woken_at:
           type:
             - string
@@ -53150,6 +53423,8 @@ components:
             - 'null'
         author_human:
           type: boolean
+        author_session_id:
+          type: integer
         id:
           type: integer
         reader_codes:
@@ -53159,6 +53434,10 @@ components:
             - 'null'
           items:
             type: string
+        reader_session_ids:
+          type: array
+          items:
+            type: integer
         thread_id:
           type: integer
     UiHistorySessionContext:
@@ -53171,6 +53450,8 @@ components:
       properties:
         session_code:
           type: string
+        session_id:
+          type: integer
         slots:
           type:
             - array
@@ -54565,6 +54846,8 @@ components:
             - 'null'
         author_name:
           type: string
+        author_session_id:
+          type: integer
         created_at:
           type: string
         excerpt:
@@ -54891,6 +55174,10 @@ components:
           type:
             - integer
             - 'null'
+        handoff_session_ids:
+          type: array
+          items:
+            type: integer
         hibernated:
           type: boolean
         hibernated_at:
@@ -54913,6 +55200,8 @@ components:
           type:
             - string
             - 'null'
+        launcher_session_id:
+          type: integer
         level:
           type:
             - string
@@ -54934,6 +55223,8 @@ components:
           type:
             - string
             - 'null'
+        live_launcher_session_id:
+          type: integer
         machine:
           type: string
         messages:
@@ -54987,6 +55278,8 @@ components:
           type:
             - string
             - 'null'
+        spawn_parent_session_id:
+          type: integer
         started_at:
           type: string
         state:
@@ -55329,6 +55622,10 @@ components:
             $ref: '#/components/schemas/UiOverviewLast3'
         last_activity_at:
           type: string
+        member_session_ids:
+          type: array
+          items:
+            type: integer
         members:
           type:
             - array
@@ -55444,6 +55741,8 @@ components:
             - 'null'
           items:
             type: integer
+        session_id:
+          type: integer
     UiOverviewThreadSharing:
       description: overviewThreadSharing is the `sharing` block of a team thread (null otherwise).
       type: object
@@ -56157,6 +56456,7 @@ components:
         - plan
         - preferred_tool
         - prompt_cache_ttl
+        - properties
         - provider
         - provider_label
         - quota_readable
@@ -56306,6 +56606,8 @@ components:
             - 1h
             - 5m
             - null
+        properties:
+          $ref: '#/components/schemas/DomainSubscriptionProperties'
         provider:
           type: string
         provider_label:
@@ -57069,6 +57371,8 @@ components:
           type: string
         session_code:
           type: string
+        session_id:
+          type: integer
         thread_id:
           type: integer
         upto:
@@ -57116,6 +57420,8 @@ components:
           type:
             - string
             - 'null'
+        session_id:
+          type: integer
         thread_id:
           type: integer
     UiRecentResponse:

@@ -180,15 +180,15 @@ export function isCarouselPendingKind(kind: string): boolean {
 
 /**
  * Orders navigable pending rows in carousel traversal order: urgent permissions, waiting
- * questions/decks (oldest first to match openingKey/nextKey), then other system cards.
+ * questions/decks (in priority order, to match openingKey/nextKey), then other system cards.
  */
-export function carouselPendingRows<R extends { key: string, kind: string, back?: boolean, card?: boolean, asks?: boolean }>(rows: R[]): R[] {
+export function carouselPendingRows<R extends { key: string, kind: string, card?: boolean, asks?: boolean }>(rows: R[]): R[] {
   const list = rows || [];
   const permissions = list.filter((r) => r.kind === 'permission');
   const waiting = list.filter((r) => r.kind === 'waiting').reverse();
   const system = list.filter((r) => r.kind === 'system');
   const requests = system.filter((r) => r.card && r.asks);
-  return [...permissions, ...requests, ...waiting.filter((r) => r.back), ...waiting.filter((r) => !r.back),
+  return [...permissions, ...requests, ...waiting,
     ...system.filter((r) => !requests.includes(r))];
 }
 

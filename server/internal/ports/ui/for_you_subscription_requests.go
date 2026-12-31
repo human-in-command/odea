@@ -2,7 +2,7 @@ package ui
 
 import "time"
 
-type UIForYouKeyEntrustmentRow struct {
+type UIForYouSubscriptionRequestRow struct {
 	RequestID       int64
 	RequestState    string
 	Label           string
@@ -12,5 +12,11 @@ type UIForYouKeyEntrustmentRow struct {
 	RequesterHandle string
 	ThreadID        *int64
 	ExpiresAt       time.Time
+	ToolAccountID   int64
+	Setting         string
+	ValueBefore     string
+	Value           string
+	Why             string
+	Paid            bool
 	RequestedAt     time.Time
 }

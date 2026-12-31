@@ -24,7 +24,7 @@ func forYouHistoryEntriesQuery() string {
 		"UNION ALL",
 		"SELECT * FROM (" + forYouHistoryAlertsBranchSQL + ") AS alerts_hist",
 		"UNION ALL",
-		"SELECT * FROM (" + forYouHistoryKeyEntrustmentsBranchSQL + ") AS keys_hist",
+		"SELECT * FROM (" + forYouHistorySubscriptionRequestsBranchSQL + ") AS requests_hist",
 		"ORDER BY decided_at DESC, kind ASC, id DESC",
 	}, "\n")
 }
@@ -518,8 +518,8 @@ const forYouHistoryAlertsBranchSQL = `
 	LIMIT $2
 `
 
-var forYouHistoryKeyEntrustmentsBranchSQL = `
-	SELECT 'key_entrustment'::text AS kind,
+var forYouHistorySubscriptionRequestsBranchSQL = `
+	SELECT 'subscription_request'::text AS kind,
 	       e.id,
 	       e.state AS sub_state,
 	       e.state AS raw_outcome,
@@ -540,7 +540,7 @@ var forYouHistoryKeyEntrustmentsBranchSQL = `
 	       COALESCE(NULLIF(u.display_name, ''), u.login, '') AS decided_by,
 	       COALESCE(e.answered_by = $1, FALSE) AS decided_by_me,
 	       e.machine_id::bigint AS machine_id,
-	       m.name AS machine_name,
+	       COALESCE(m.name, '') AS machine_name,
 	       ''::text AS tool,
 	       t.id::bigint AS thread_id,
 	       COALESCE(t.subject, '') AS thread_subject,
@@ -561,11 +561,11 @@ var forYouHistoryKeyEntrustmentsBranchSQL = `
 	       NULL::text AS color_hex,
 	       e.created_at AS created_at,
 	       COALESCE(e.closed_at, e.created_at) AS decided_at,
-	       NULL::jsonb AS result_json,
+	       jsonb_build_object('setting', e.change, 'value_before', e.value_before, 'value', e.value_asked) AS result_json,
 	       NULL::text AS result_key_id
 	FROM credential_entrustments e
 	JOIN tool_accounts ta ON ta.id = e.tool_account_id
-	JOIN machines m ON m.id = e.machine_id
+	LEFT JOIN machines m ON m.id = e.machine_id
 	LEFT JOIN sessions rs ON rs.id = e.requester_session_id
 	LEFT JOIN agents ra ON ra.id = rs.agent_id
 	LEFT JOIN machines rm ON rm.id = ra.machine_id

@@ -6,17 +6,28 @@
 |---|---|---|
 | **Linux** (`amd64`, `arm64`) | **Battle-tested daily in production** | `systemd` user service, session discovery, push wake-ups, remote spawn, canary self-updates. |
 | **Windows** (`amd64`, `arm64`) | **Battle-tested daily in production** | Scheduled Task service, PowerShell UTF-8 text-file workflow, session discovery, remote spawn, canary self-updates. |
-| **macOS** (`arm64`, `amd64`) | **Not usable yet** | See [macOS](#macos). |
+| **macOS** (`arm64`, `amd64`) | **Tried on a CI runner only** | `launchd` service, push wake-ups, remote spawn. See [macOS](#macos). |
 
 ### macOS
 
-Tried once, with `1.4.0-rc.9`, on a GitHub macOS runner (macOS 26, Apple silicon):
+Tried on a GitHub macOS runner (macOS 26.7.3, Apple silicon), with a fake coding agent:
 
-- The public command puts the connector in place and the machine appears on the Machines screen, but the installation then ends in an error: the connector cannot open its local socket, so agents cannot use the `odea` command.
+- `odea install` succeeds and the machine appears on the Machines screen.
 - The `launchd` service (`org.odea.poste`) runs and restarts after being killed.
-- Not tried: a session launched from Odea, waking it, sleep, signing out, a real coding agent, an Intel Mac.
+- A session launched from Odea writes in its thread, `odea whoami` gives its session, and a message wakes it up.
+- A command run by another user of the machine is refused.
+- Ending a session from Odea stops the agent and its child processes, including one that had left the process group.
+- A real Claude Code (2.1.358, no account) records its start time in the form the connector reads.
 
-A runner is not someone's Mac. Pull requests from macOS users are welcome.
+Not tried: sleep, signing out, a real coding agent at work, an Intel Mac.
+
+Not available on macOS:
+
+- the folder browser;
+- resuming a failed Claude Code turn in the background, and reading the reasoning effort from the running Claude Code process (the transcript and the settings are still read);
+- keeping a ZCode session on hold.
+
+`1.4.0-rc.11` and earlier releases do not work on macOS. A runner is not someone's Mac: reports and pull requests from macOS users are welcome.
 
 ## AI Agent Harnesses and Local Models
 

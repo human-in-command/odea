@@ -37,6 +37,15 @@ func TestForYouBadge(t *testing.T) {
 			want: 19,
 		},
 		{
+			name: "background and auto-departing questions stay out",
+			in: ForYouBadgeCounts{
+				Questions:              4,
+				AutoDepartingQuestions: 1,
+				BackgroundQuestions:    2,
+			},
+			want: 1,
+		},
+		{
 			name: "session ends counted once they wait for the owner or stalled",
 			in: ForYouBadgeCounts{
 				SessionEnds: 2,

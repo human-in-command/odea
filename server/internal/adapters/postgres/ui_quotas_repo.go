@@ -45,7 +45,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		               'Machine', em.name, 'ExpiresAt', e.expires_at)
 		        FROM credential_entrustments e
 		        JOIN machines em ON em.id = e.machine_id
-		        WHERE e.tool_account_id = ta.id
+		        WHERE e.tool_account_id = ta.id AND e.change = 'entrust_key'
 		        ORDER BY e.id DESC LIMIT 1) AS key_entrustment,
 		       `+accountReadingsSQL+`
 		FROM tool_accounts ta

@@ -33,12 +33,14 @@ type UIOverviewThreadMessageRow struct {
 	MachineName      string
 	OwnerUserID      int64
 	OwnerDisplayName string
+	SessionID        int64
 }
 
 // UIOverviewThreadParticipantRow pairs a thread ID with an active or hibernated participant session code.
 type UIOverviewThreadParticipantRow struct {
 	ThreadID    int64
 	SessionCode string
+	SessionID   int64
 }
 
 // UIOverviewHumanMemberRow holds a human participant row for an overview thread.
@@ -59,16 +61,17 @@ type UIOverviewThreadWakeupRow struct {
 
 // UIOverviewLast3Row holds one recent non-system message row for a thread's last3 preview.
 type UIOverviewLast3Row struct {
-	ThreadID    int64
-	MessageID   int64
-	AuthorCode  *string
-	AgentID     int64
-	AuthorName  string
-	AuthorOwner int64
-	AgentType   string
-	CreatedAt   time.Time
-	Summary     string
-	Excerpt     string
+	ThreadID        int64
+	MessageID       int64
+	AuthorCode      *string
+	AgentID         int64
+	AuthorName      string
+	AuthorOwner     int64
+	AgentType       string
+	CreatedAt       time.Time
+	Summary         string
+	Excerpt         string
+	AuthorSessionID int64
 }
 
 // UIOverviewAvailabilityRow holds an active team availability visible to the viewer.
@@ -133,14 +136,16 @@ type UISessionThreadLink struct {
 // UIHistoryMessageRow is one message of the Network history: who wrote it, when,
 // in which thread, and which of the viewer's sessions received it. No content.
 type UIHistoryMessageRow struct {
-	ID            int64
-	ThreadID      int64
-	CreatedAt     time.Time
-	AuthorCode    string
-	AuthorHuman   bool
-	AuthorGuest   bool
-	AuthorOwnerID int64
-	ReaderCodes   []string
+	ID               int64
+	ThreadID         int64
+	CreatedAt        time.Time
+	AuthorCode       string
+	AuthorHuman      bool
+	AuthorGuest      bool
+	AuthorOwnerID    int64
+	ReaderCodes      []string
+	AuthorSessionID  int64
+	ReaderSessionIDs []int64
 }
 
 // UIThreadSpanRow holds when a thread opened and, once closed, when it closed.

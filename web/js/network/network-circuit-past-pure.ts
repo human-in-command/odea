@@ -1,3 +1,5 @@
+import { refKey } from '../sessions/session-relays-pure.ts';
+
 const HOUR = 60 * 60 * 1000;
 const BLOCK_H = 3;
 // Server caps message-history reads at 24h.
@@ -21,12 +23,16 @@ export function pastRead(
 }
 
 export function callsOf(
-  context: { since: string; step_s: number; sessions: Array<{ session_code: string; slots: number[] | null }> | null } | null | undefined,
+  context: { since: string; step_s: number; sessions: Array<{ session_id?: number; session_code: string; slots: number[] | null }> | null } | null | undefined,
 ): Calls {
   const calls: Calls = new Map();
   if (!context) return calls;
   const since = Date.parse(context.since), step = context.step_s * 1000;
-  for (const s of context.sessions || []) calls.set(s.session_code, (s.slots || []).map((slot) => since + slot * step));
+  for (const s of context.sessions || []) {
+    const times = (s.slots || []).map((slot) => since + slot * step);
+    const key = refKey(s.session_id, s.session_code);
+    calls.set(key, [...(calls.get(key) || []), ...times]);
+  }
   return calls;
 }
 

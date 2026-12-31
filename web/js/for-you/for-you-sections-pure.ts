@@ -1,5 +1,6 @@
+import { isCounted, type Level } from './for-you-cadence-pure.ts';
 import { currentAppLanguage, tn, tp, translate, translatePlural } from '../i18n/i18n-pure.ts';
-import { keyEntrustmentsSignature } from './for-you-key-entrustment-pure.ts';
+import { subscriptionRequestsSignature } from './for-you-subscription-request-pure.ts';
 import { secretApprovalsSignature } from './for-you-secret-approval-pure.ts';
 import { sessionEndsSignature } from './for-you-session-end-pure.ts';
 import { errorStatus } from '../core/core-pure.ts';
@@ -31,7 +32,7 @@ export type ForYouThread = Omit<PayloadThread, PayloadOnlyKey | 'next_wakeup' | 
 /** The last read as the screen keeps it: the payload with every list present. */
 export type ListKey = 'abandoned_handoffs' | 'compactions' | 'context_sessions' | 'decks'
   | 'disconnections' | 'documents' | 'enrollments' | 'factor_changes' | 'gateway_proposals'
-  | 'join_requests' | 'key_entrustments' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
+  | 'join_requests' | 'subscription_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
   | 'questions' | 'secret_approvals' | 'session_ends' | 'unapproved_repositories';
 export type ForYouData = {[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide' | 'unread'>
   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string,
@@ -97,18 +98,18 @@ export function reconnectPaintKey(stream: ReconnectStream | null | undefined, se
     !!f.awaiting_code, f.message || '', !!sending, error ? (errorStatus(error) || 1) : 0]);
 }
 
-export function newQuestionsToNotify<Q extends {request_id: number, auto_departs_at?: string}>(questions: (Q | null)[] | null | undefined, seen: Set<number>, quiet: boolean): Q[] {
+export function newQuestionsToNotify<Q extends {request_id: number, tier?: Level, auto_departs_at?: string}>(questions: (Q | null)[] | null | undefined, seen: Set<number>, quiet: boolean): Q[] {
   const out: Q[] = [];
   for (const q of questions || []) {
     if (!q || q.auto_departs_at || seen.has(q.request_id)) continue;
     seen.add(q.request_id);
-    if (!quiet) out.push(q);
+    if (!quiet && q.tier !== 'background') out.push(q);
   }
   return out;
 }
 
-export function waitingQuestionCount(questions: { request_id: number, auto_departs_at?: string }[] | null | undefined, done?: Set<number | string>) {
-  return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;
+export function waitingQuestionCount(questions: { request_id: number, tier?: Level, auto_departs_at?: string }[] | null | undefined, done?: Set<number | string>) {
+  return (questions || []).filter((q) => !(done && done.has(q.request_id)) && isCounted(q)).length;
 }
 
 export function withoutGone(read: { questions?: Question[] | null, decks?: {id: number}[] | null, badge?: number | null }, gone: (requestId: number) => boolean) {
@@ -116,7 +117,7 @@ export function withoutGone(read: { questions?: Question[] | null, decks?: {id: 
   const decks = read.decks || [];
   const keptQuestions = questions.filter((q) => !gone(q.request_id));
   const keptDecks = decks.filter((d) => !gone(-d.id));
-  const counted = questions.filter((q) => gone(q.request_id) && !q.auto_departs_at).length
+  const counted = questions.filter((q) => gone(q.request_id) && isCounted(q)).length
     + decks.length - keptDecks.length;
   return { questions: keptQuestions, decks: keptDecks,
     badge: read.badge == null ? read.badge : Math.max(0, read.badge - counted) };
@@ -157,7 +158,7 @@ export function forYouTopSignature(d?: Partial<ForYouData> | null, done?: Set<nu
     x.launch_consents || [],
     sessionEndsSignature(x.session_ends || []),
     secretApprovalsSignature(x.secret_approvals || []),
-    keyEntrustmentsSignature(x.key_entrustments || []),
+    subscriptionRequestsSignature(x.subscription_requests || []),
     (x.disconnections || []).map((d) => [d.id, d.reason]),
     (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
     (x.pending_agent_invites || []).map((i) => [i.id, i.thread_id, i.target_agent_id, i.team_id, i.reason, i.spaces || [], !!i.all_spaces]),

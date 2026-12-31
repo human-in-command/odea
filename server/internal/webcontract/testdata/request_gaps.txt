@@ -8,13 +8,8 @@ PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id} | * | hidden
 PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id} | access_mode | hidden
 PATCH /api/v3/ui/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/actions/{action_id}/terminate | reason | hidden
-POST /api/v3/connector/actions/{action_id}/result | error | hidden
-POST /api/v3/connector/actions/{action_id}/result | result | hidden
-POST /api/v3/connector/actions/{action_id}/result | state | hidden
 POST /api/v3/connector/incidents | * | hidden
-POST /api/v3/connector/out-of-credit | resets_at | hidden
 POST /api/v3/connector/rotation | force | hidden
-POST /api/v3/connector/wait | timeout_s | hidden
 POST /api/v3/projects | all_spaces | hidden
 POST /api/v3/projects | spaces | hidden
 POST /api/v3/services | description | hidden
@@ -186,10 +181,6 @@ POST /api/v3/ui/enroll/{user_code}/approve | replace | hidden
 POST /api/v3/ui/gateway-proposals/{id}/reject | reason | hidden
 POST /api/v3/ui/invitations/accept | email | hidden
 POST /api/v3/ui/machines/browse | wait_ms | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | model | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | provider | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | rank | hidden
-POST /api/v3/ui/model-selection/hidden-newer-models | tool | hidden
 POST /api/v3/ui/reconnect | id | hidden
 POST /api/v3/ui/reconnect | machine_id | hidden
 POST /api/v3/ui/reconnect | tool | hidden
@@ -271,7 +262,5 @@ PUT /api/v3/connector/installations | installations[].account_key | hidden
 PUT /api/v3/connector/installations | installations[].account_label | hidden
 PUT /api/v3/connector/installations | installations[].account_type | hidden
 PUT /api/v3/connector/installations | installations[].capabilities | hidden
-PUT /api/v3/connector/installations | tools | hidden
 PUT /api/v3/connector/quotas | quotas | hidden
 PUT /api/v3/connector/sessions/metrics | sessions[].contract | unread | command
-PUT /api/v3/connector/tool-accounts | tool_accounts[].quotas[].window_name | hidden

@@ -323,7 +323,7 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
     setCurrent('pourtoi');
     ptState.done.clear();
     const q1 = mkQ(801, '01'), q2 = mkQ(802, '05');
-    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q2, q1], decks: [], threads: [] }));
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q1, q2], decks: [], threads: [] }));
     const card1 = view.querySelector('.pt-card.above');
     assert.equal(card1.dataset.rid, '801');
     assert.equal(view.querySelector('.pt-g.tard'), null, 'no Later button');
@@ -356,7 +356,7 @@ test('drawn For You screen: a left swipe opens the next card and keeps the draft
     assert.equal(last.style.transform, '', 'and springs back');
 
     desktop = true; phone = false;
-    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q2, q1], decks: [], threads: [] }));
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions: [q1, q2], decks: [], threads: [] }));
     assert.equal(view.querySelector('.pt-g.tard'), null, 'no Later button on a computer either');
     assert.equal(view.querySelector('.pt-fr-undo-bar'), null, 'no Undo bar on a computer');
     FY.forgetForYou();

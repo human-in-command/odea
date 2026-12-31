@@ -57,6 +57,7 @@ func (h *Handler) loadOverviewGuestsSharing(ctx context.Context, actor domain.Ac
 	}
 
 	sharingSummary, orgsOut, teamsOut = h.loadOverviewSharingSummary(ctx, actor.UserID, availData, sharedThreadsByTeam, reqCache)
+	numberOverviewThreads(sessionsOut, threadsOut)
 	h.addOverviewContexts(ctx, actor.UserID, sessionsOut, threadsOut, unread)
 	return guestsOut, sharingSummary, orgsOut, teamsOut
 }
@@ -93,6 +94,7 @@ type overviewThreadAcc struct {
 	sessMap          map[string]int
 	sessRecentMap    map[string]int
 	sessSeries       map[string][]int
+	sessIDs          map[string]int64
 	sessOrder        []string
 	humMap           map[int64]*overviewThreadHuman
 	humOrder         []int64
@@ -117,6 +119,7 @@ func newOverviewThreadAcc(ot overviewThreadRow, actor domain.Actor, now, recentC
 		sessMap:          make(map[string]int),
 		sessRecentMap:    make(map[string]int),
 		sessSeries:       make(map[string][]int),
+		sessIDs:          make(map[string]int64),
 		sessOrder:        make([]string, 0),
 		humMap:           make(map[int64]*overviewThreadHuman),
 		humOrder:         make([]int64, 0),
@@ -209,6 +212,7 @@ func (a *overviewThreadAcc) accumulateSessionMessage(mr overviewThMsgRow, isRece
 		a.sessSeries[foldedCode] = make([]int, a.buckets)
 	}
 	a.sessMap[foldedCode]++
+	a.sessIDs[foldedCode] = max(a.sessIDs[foldedCode], mr.sID)
 	if isRecent {
 		a.sessRecentMap[foldedCode]++
 	}
@@ -245,6 +249,10 @@ func (a *overviewThreadAcc) accumulateHumanMessage(mr overviewThMsgRow, isRecent
 // buildOverviewThreadEntry assembles one `window.threads` line from the accumulated stats
 // and the batch data.
 func (h *Handler) buildOverviewThreadEntry(ot overviewThreadRow, acc *overviewThreadAcc, batch overviewThreadBatch, ovTeamTags map[int64][]string, allHPPresence map[int64]*httpx.UiUserPresence, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary) overviewThread {
+	for _, raw := range batch.sessMembersByThread[ot.id] {
+		folded := acc.resolveChainCode(raw)
+		acc.sessIDs[folded] = max(acc.sessIDs[folded], batch.sessionIDByCode[raw])
+	}
 	thSessions := threadSessionLines(acc, batch.sessMembersByThread[ot.id])
 	thHumans := threadHumanEntries(acc.humOrder, acc.humMap, batch.humanMembersByThread[ot.id])
 	members := threadMemberCodes(acc, batch.sessMembersByThread[ot.id])
@@ -261,6 +269,7 @@ func (h *Handler) buildOverviewThreadEntry(ot overviewThreadRow, acc *overviewTh
 		thMsgsTotal = acc.thMsgs
 	}
 	return overviewThread{
+		MemberSessionIDs:  memberSessionIDs(acc, members),
 		ID:                ot.id,
 		Subject:           ot.subj,
 		State:             domain.ThreadState(ot.state),
@@ -296,11 +305,12 @@ func threadSessionLines(acc *overviewThreadAcc, participants []string) []overvie
 	for _, sc := range acc.sessOrder {
 		_, isMember := currentMembers[sc]
 		thSessions = append(thSessions, overviewThreadSession{
-			Code:     sc,
-			Messages: acc.sessMap[sc],
-			Recent:   acc.sessRecentMap[sc],
-			Series:   acc.sessSeries[sc],
-			Member:   isMember,
+			Code:      sc,
+			SessionID: acc.sessIDs[sc],
+			Messages:  acc.sessMap[sc],
+			Recent:    acc.sessRecentMap[sc],
+			Series:    acc.sessSeries[sc],
+			Member:    isMember,
 		})
 	}
 	return thSessions

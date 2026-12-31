@@ -218,6 +218,13 @@ func (s *Service) validatePostReplacedQuestions(txCtx context.Context, th domain
 				apiv3.FieldProblem{Name: "request.replaces", Problem: "unknown request in thread"},
 			)
 		}
+		if oldMsg.ExpiredAt != nil {
+			return domain.Conflict(
+				apiv3.CodeAlreadyExpired,
+				fmt.Sprintf("Question #%d has expired and can no longer be replaced.", oldID),
+				"Remove this ID from 'request.replaces' and resend the question.",
+			).WithDetail("request_id", oldID)
+		}
 		if oldMsg.WithdrawnAt != nil {
 			return domain.Conflict(
 				apiv3.CodeAlreadyWithdrawn,

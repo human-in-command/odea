@@ -119,6 +119,8 @@ function entryOf(n: { id: string; sess: SceneSession }) {
   const s = n.sess;
   return { id: n.id, started: Date.parse(s.started_at) || null, chain: s.chain || null, repo: repoG5(n),
     code: s.code, handoffCodes: s.handoff_codes || null, launcher: s.live_launcher_code || s.launcher_code || null,
+    number: s.session_id, formerNumbers: s.handoff_session_ids || null,
+    launcherNumber: (s.live_launcher_code ? s.live_launcher_session_id : s.launcher_session_id) || null,
     isMine: s.is_mine !== false, liaisonTeams: (s.liaisons || []).map((t: { id: number }) => t.id) };
 }
 
@@ -250,13 +252,21 @@ function settled(d: Layout, again: () => Layout) {
   return settleTidy(seats) ? again() : d;
 }
 
+function seatedIds(
+  thread: Pick<UiOverviewThread, 'sessions' | 'members' | 'member_session_ids'>,
+  idOf: (code: string, number?: number) => string | null,
+) {
+  return [...(thread.sessions || []).map((p) => idOf(p.code, p.session_id)),
+    ...(thread.members || []).map((code, rank) => idOf(code, thread.member_session_ids?.[rank]))];
+}
+
 export function setG5() {
   const G = graph.G;
   if (!G) return;
   const t0 = redrawNowMs();
   const back = cameBack();
   const { nodes } = G.graphData();
-  const idOf = (code: string) => { const e = graph.byCode && graph.byCode.get(code); return e ? e.node.id : null; };
+  const idOf = (code: string, number?: number | null) => graph.find?.(number, code)?.node.id ?? null;
   const written: Set<number> = new Set();
   for (const x of graph.humans || []) for (const p of x.threads || []) {
     if (p.thread_id != null) written.add(p.thread_id);
@@ -275,7 +285,7 @@ export function setG5() {
   for (const n of nodes) {
     if (n.fil) {
       n.__humanWrote = written.has(n.fil.id);
-      const members = [...(n.fil.sessions || []).map((p: { code: string }) => idOf(p.code)), ...(n.fil.members || []).map(idOf)];
+      const members = seatedIds(n.fil, idOf);
       const human = n.__humanWrote || !!((n.fil.humans || []).length || (n.fil.human_members || []).length);
       const sh = n.fil.sharing || n.fil.partage;
       const teamId = n.fil.team_id ?? (sh && sh.team && sh.team.id) ?? null;

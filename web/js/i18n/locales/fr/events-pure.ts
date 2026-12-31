@@ -134,6 +134,7 @@ export const TEXTS: Record<string, string> = {
   'ev.wakeup_scheduled': 'Réveil {n} programmé pour le {quand}',
   'ev.closed_question': '{qui} a fermé la question',
   'ev.question_expired': 'La question a expiré sans réponse : son auteur choisit la suite',
+  'ev.question_expired_settled': 'La question a atteint sa durée limite : elle est réglée avec les réponses reçues',
   'ev.question_reminder': 'Un rappel est posé sur la question pour le {quand}',
   'ev.holds_mandate': '{qui} porte la parole de l’humain dans ce fil',
   'ev.left_thread_session_ended': '{qui} a quitté le fil : session {raison}',

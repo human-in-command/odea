@@ -16,11 +16,7 @@ func (h *Handler) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	rawReset := strings.TrimSpace(body.ResetsAt)
-	if rawReset == "" {
-		rawReset = strings.TrimSpace(body.ResumesAt)
-	}
-	resetsAt, err := httpx.ParseOptionalTimestamp(rawReset, "resets_at")
+	resetsAt, err := httpx.ParseOptionalTimestamp(strings.TrimSpace(body.ResumesAt), "resumes_at")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
