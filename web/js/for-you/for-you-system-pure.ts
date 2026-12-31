@@ -1,7 +1,8 @@
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { isRequest, permissionSignature } from '../threads/permission-pure.ts';
 import { SCREENS, compactionView, consentView, disconnectionView, enrollmentView, factorView, filled, gatewayView,
-  inviteView, joinView, loginView, makeView, projectAlertView, repositoryView } from './for-you-system-kinds-pure.ts';
+  inviteView, joinView, loginView, makeView, projectAlertView, repositoryView,
+  subscriptionRequestViews } from './for-you-system-kinds-pure.ts';
 
 export type SystemView = import('./for-you-system-kinds-pure.ts').SystemView;
 export type Names = import('./for-you-system-kinds-pure.ts').Names;
@@ -56,6 +57,7 @@ export function handoffView(r: Handoff, names: Names): SystemView {
 export function systemViews(data: Record<string, any> | null | undefined, names: Names): SystemView[] {
   const each = (list: string, view: (item: any) => SystemView) => (data?.[list] || []).map(view);
   return [
+    ...subscriptionRequestViews(data?.subscription_requests || [], names),
     ...each('permissions', (p) => permissionView(p, names)),
     ...each('pending_agent_invites', inviteView),
     ...each('gateway_proposals', gatewayView),
@@ -78,6 +80,6 @@ export function systemKeys(data: Record<string, any> | null | undefined) {
 
 export function viewSignature(v: SystemView) {
   const p = v.kind === 'permission' ? permissionSignature(v.item) : null;
-  return JSON.stringify([currentAppLanguage(), v.stamp ?? [v.title, v.lines, v.details], v.who, v.project, v.colorSlot,
+  return JSON.stringify([currentAppLanguage(), v.stamp ?? [v.title, v.lines, v.details, v.until], v.who, v.project, v.colorSlot,
     v.colorHex, v.threadId, v.asks, v.choices.map((c) => [c.id, c.label]), p]);
 }

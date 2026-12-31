@@ -113,8 +113,8 @@ export function humanDrawnThreads(x: { handle?: string; threads?: Array<{ thread
 }
 
 // Chain key keeps handoff successors on the same node without popping.
-export function sessKey(s: Pick<UiOverviewSession, 'agent_handle' | 'chain' | 'code' | 'session_id'>): string {
-  return `s:${s.agent_handle}#${s.chain || s.code || s.session_id}`;
+export function sessKey(s: Pick<UiOverviewSession, 'agent_handle' | 'chain' | 'code' | 'session_id'> & { place_key?: string }): string {
+  return `s:${s.place_key || `${s.agent_handle}#${s.chain || s.code || s.session_id}`}`;
 }
 
 // Include |clos when guest access is revoked so Three.js rebuilds the node dimmed.

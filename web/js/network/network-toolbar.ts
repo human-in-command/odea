@@ -9,6 +9,7 @@ import { themeGroup } from '../shell/theme.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { updateCaption } from './network-caption.ts';
+import { namesButton } from './network-names-hidden.ts';
 import type { TagElement } from './network-tags.ts';
 
 let renderedSelEl: HTMLSelectElement | null = null;
@@ -91,7 +92,7 @@ function buildToolbar(applyRendered: (name: string) => void) {
     captionB.setAttribute('aria-pressed', open ? 'true' : 'false');
   });
   graph.filterBar = createFilterBar('graph-tools graph-filter');
-  appendAll(tools, [OFFERED_RENDERS.length > 1 ? renderedSel : null, frameViewB, bStyle, captionB].filter(Boolean));
+  appendAll(tools, [OFFERED_RENDERS.length > 1 ? renderedSel : null, frameViewB, bStyle, namesButton(), captionB].filter(Boolean));
   $('#graph-wrap').appendChild(tools);
   $('#graph-wrap').appendChild(graph.filterBar.el);
   $('#graph-wrap').appendChild(graph.styleEl);

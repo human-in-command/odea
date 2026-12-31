@@ -23,6 +23,8 @@ func forYouHistoryEntriesQuery() string {
 		"SELECT * FROM (" + forYouHistoryGatewaysBranchSQL + ") AS gateways_hist",
 		"UNION ALL",
 		"SELECT * FROM (" + forYouHistoryAlertsBranchSQL + ") AS alerts_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistorySubscriptionRequestsBranchSQL + ") AS requests_hist",
 		"ORDER BY decided_at DESC, kind ASC, id DESC",
 	}, "\n")
 }
@@ -513,5 +515,64 @@ const forYouHistoryAlertsBranchSQL = `
 	WHERE a.owner_user_id = $1
 	  AND a.resolved_at IS NOT NULL
 	ORDER BY a.resolved_at DESC, a.id DESC
+	LIMIT $2
+`
+
+var forYouHistorySubscriptionRequestsBranchSQL = `
+	SELECT 'subscription_request'::text AS kind,
+	       e.id,
+	       e.state AS sub_state,
+	       e.state AS raw_outcome,
+	       ta.label AS title,
+	       COALESCE(e.failure, '') AS summary,
+	       ta.provider AS detail,
+	       COALESCE(ra.name, '') AS actor_handle,
+	       rm.name AS actor_machine,
+	       COALESCE(rm.owner_user_id <> $1, FALSE) AS actor_hidden,
+	       COALESCE(ra.id, 0)::bigint AS actor_id,
+	       COALESCE(ra.agent_type, '') AS actor_type,
+	       COALESCE(ra.user_id, rm.owner_user_id, e.owner_user_id)::bigint AS actor_owner_id,
+	       ''::text AS actor_owner_name,
+	       FALSE AS actor_is_guest,
+	       rs.code AS actor_session_code,
+	       rs.role AS actor_session_role,
+	       NULLIF(ra.repo, '') AS actor_repo,
+	       COALESCE(NULLIF(u.display_name, ''), u.login, '') AS decided_by,
+	       COALESCE(e.answered_by = $1, FALSE) AS decided_by_me,
+	       e.machine_id::bigint AS machine_id,
+	       COALESCE(m.name, '') AS machine_name,
+	       ''::text AS tool,
+	       t.id::bigint AS thread_id,
+	       COALESCE(t.subject, '') AS thread_subject,
+	       t.content_key_id AS thread_content_key_id,
+	       t.team_id AS thread_team_id,
+	       NULL::bigint AS session_id,
+	       NULL::bigint AS repository_id,
+	       ''::text AS repository_key,
+	       '{}'::text[] AS spaces,
+	       FALSE AS all_spaces,
+	       NULL::int AS int1,
+	       NULL::int AS int2,
+	       0::int AS int3,
+	       0::int AS int4,
+	       ''::text AS user_code,
+	       ''::text AS requested_ip,
+	       NULL::int AS color_slot,
+	       NULL::text AS color_hex,
+	       e.created_at AS created_at,
+	       COALESCE(e.closed_at, e.created_at) AS decided_at,
+	       jsonb_build_object('setting', e.change, 'value_before', e.value_before, 'value', e.value_asked) AS result_json,
+	       NULL::text AS result_key_id
+	FROM credential_entrustments e
+	JOIN tool_accounts ta ON ta.id = e.tool_account_id
+	LEFT JOIN machines m ON m.id = e.machine_id
+	LEFT JOIN sessions rs ON rs.id = e.requester_session_id
+	LEFT JOIN agents ra ON ra.id = rs.agent_id
+	LEFT JOIN machines rm ON rm.id = ra.machine_id
+	LEFT JOIN users u ON u.id = e.answered_by
+	LEFT JOIN threads t ON t.id = e.thread_id AND ` + uiUserSeesThreadSQL + `
+	WHERE e.owner_user_id = $1
+	  AND e.state <> 'pending'
+	ORDER BY decided_at DESC, e.id DESC
 	LIMIT $2
 `

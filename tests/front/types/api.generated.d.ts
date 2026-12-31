@@ -1668,7 +1668,7 @@ export interface Apiv3ExternalMark {
 }
 
 /** Go: odea/shared/apiv3.ForYouHistoryKind */
-export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert';
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert' | 'subscription_request';
 
 /** Go: odea/shared/apiv3.ForYouHistoryOutcome */
 export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
@@ -10039,6 +10039,7 @@ export interface UiForYouHistoryEntryJSON {
   repository_key?: string;
   requested_ip?: string;
   session_id?: number;
+  setting?: Apiv3SubscriptionSetting;
   sub_state?: string;
   summary?: string;
   thread_id?: number;
@@ -10046,6 +10047,8 @@ export interface UiForYouHistoryEntryJSON {
   title: string;
   tool?: string;
   user_code?: string;
+  value?: string;
+  value_before?: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.ForYouHistoryItemJSON */
@@ -10262,6 +10265,7 @@ export interface UiForYouSubscriptionRequestJSON {
   stops_tools: string[] | null;
   requester: string;
   thread_id: number | null;
+  requested_at: string;
   expires_at: string;
   setting: Apiv3SubscriptionSetting;
   value_before: string;

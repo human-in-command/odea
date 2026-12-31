@@ -387,7 +387,7 @@ export const TEXTS: Record<string, string> = {
   'abonnements.key_found_failed': 'The key from {machine} was not stored. {reason}',
   'abonnements.key_found_fingerprint_mismatch': 'The key on the machine is not the one declared for this subscription.',
   'abonnements.key_found_key_unreadable': 'The key is unreadable on the machine.',
-  'abonnements.key_found_insecure_address': 'The machine reaches Odea over plain HTTP: switch its address to HTTPS.',
+  'abonnements.key_found_insecure_address': 'The machine reaches Odea over plain HTTP at an address that is not its own: switch it to HTTPS.',
   'abonnements.key_found_subscription_changed': 'The subscription or the machine changed since the request.',
   'abonnements.key_found_connector_failed': 'The machine could not send it.',
   'abonnements.key_problem_empty': 'Paste the key first.',

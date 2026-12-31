@@ -21983,6 +21983,12 @@ components:
           additionalProperties: true
           type: object
           title: Data
+        reason_code:
+          anyOf:
+            - type: string
+              maxLength: 80
+            - type: 'null'
+          title: Reason Code
       additionalProperties: false
       type: object
       required:
@@ -51524,6 +51530,7 @@ components:
             - launch_consent
             - permission
             - project_alert
+            - subscription_request
         machine_id:
           type: integer
         machine_name:
@@ -51552,6 +51559,13 @@ components:
           type: string
         session_id:
           type: integer
+        setting:
+          type: string
+          enum:
+            - cache_ttl
+            - entrust_key
+            - mode
+            - preferred_tool
         spaces:
           type:
             - array
@@ -51571,6 +51585,10 @@ components:
         tool:
           type: string
         user_code:
+          type: string
+        value:
+          type: string
+        value_before:
           type: string
     UiForYouHistoryItemJSON:
       description: 'ForYouHistoryItemJSON is a question of the history: what For You shows of it, then what became of it.'
@@ -52336,6 +52354,7 @@ components:
         - machine
         - paid
         - provider
+        - requested_at
         - requester
         - setting
         - state
@@ -52356,6 +52375,8 @@ components:
         paid:
           type: boolean
         provider:
+          type: string
+        requested_at:
           type: string
         requester:
           type: string

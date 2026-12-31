@@ -10,6 +10,7 @@ import type { UiOverviewSession } from '../../../tests/front/types/api.generated
 let chosen: Set<string> = new Set();
 
 export function networkFilter(): Set<string> { return chosen; }
+export function restoreFilter(kinds: string[]) { chosen = new Set(kinds); }
 
 export function filterKinds(s: UiOverviewSession, seated: Set<string>): string[] {
   const out = [stateKind(s)].filter((k): k is string => k !== null);

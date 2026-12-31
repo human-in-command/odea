@@ -59,6 +59,22 @@ func (h *Handler) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	input, err := actionResultInput(body)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	updated, err := h.deps.Launches.ReportActionResult(r.Context(), actor, actionID, input)
+	if err != nil {
+		httpx.WriteError(w, r, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActionResultResponse{
+		Action: httpx.ActionToJSON(updated),
+	})
+}
+
+func actionResultInput(body actionResultBody) (launchapp.ActionResultInput, error) {
 	state := strings.TrimSpace(body.State)
 	if state == "" {
 		state = strings.TrimSpace(body.Status)
@@ -70,6 +86,8 @@ func (h *Handler) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 		State:  state,
 		Detail: strings.TrimSpace(body.Detail),
 		Error:  strings.TrimSpace(body.Error),
+
+		ReasonCode: strings.TrimSpace(body.ReasonCode),
 	}
 	rawResult := body.Result
 	if len(rawResult) == 0 || string(rawResult) == "null" {
@@ -77,23 +95,14 @@ func (h *Handler) handleConnectorActionResult(w http.ResponseWriter, r *http.Req
 	}
 	if len(rawResult) > 0 && string(rawResult) != "null" {
 		if err := json.Unmarshal(rawResult, &input.Result); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, httpx.InvalidRawJSONBodyError(err))
-			return
+			return launchapp.ActionResultInput{}, httpx.InvalidRawJSONBodyError(err)
 		}
 	}
 	if len(body.Data) > 0 && string(body.Data) != "null" {
 		var probe map[string]json.RawMessage
 		if err := json.Unmarshal(body.Data, &probe); err != nil {
-			httpx.WriteError(w, r, h.deps.Logger, httpx.InvalidRawJSONBodyError(err))
-			return
+			return launchapp.ActionResultInput{}, httpx.InvalidRawJSONBodyError(err)
 		}
 	}
-	updated, err := h.deps.Launches.ReportActionResult(r.Context(), actor, actionID, input)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, apiv3.ConnectorActionResultResponse{
-		Action: httpx.ActionToJSON(updated),
-	})
+	return input, nil
 }

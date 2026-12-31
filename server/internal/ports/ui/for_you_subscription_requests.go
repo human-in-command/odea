@@ -18,4 +18,5 @@ type UIForYouSubscriptionRequestRow struct {
 	Value           string
 	Why             string
 	Paid            bool
+	RequestedAt     time.Time
 }

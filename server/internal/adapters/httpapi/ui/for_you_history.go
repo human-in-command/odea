@@ -87,6 +87,7 @@ type ForYouHistoryEntryJSON struct {
 	RepositoryKey         string                     `json:"repository_key,omitempty"`
 	RequestedIP           string                     `json:"requested_ip,omitempty"`
 	SessionID             *int64                     `json:"session_id,omitempty"`
+	Setting               apiv3.SubscriptionSetting  `json:"setting,omitempty"`
 	SubState              string                     `json:"sub_state,omitempty"`
 	Summary               string                     `json:"summary,omitempty"`
 	ThreadID              *int64                     `json:"thread_id,omitempty"`
@@ -94,6 +95,8 @@ type ForYouHistoryEntryJSON struct {
 	Title                 string                     `json:"title"`
 	Tool                  string                     `json:"tool,omitempty"`
 	UserCode              string                     `json:"user_code,omitempty"`
+	Value                 string                     `json:"value,omitempty"`
+	ValueBefore           string                     `json:"value_before,omitempty"`
 }
 
 func (e *ForYouHistoryEntryJSON) SpacedThreadID() int64 {
@@ -191,6 +194,7 @@ func ForYouHistoryEntryOf(row uiports.UIForYouHistoryEntryRow) ForYouHistoryEntr
 		RepositoryKey:     row.RepositoryKey,
 		RequestedIP:       row.RequestedIP,
 		SessionID:         row.SessionID,
+		Setting:           row.Setting,
 		SubState:          row.SubState,
 		Summary:           row.Summary,
 		ThreadID:          row.ThreadID,
@@ -198,6 +202,8 @@ func ForYouHistoryEntryOf(row uiports.UIForYouHistoryEntryRow) ForYouHistoryEntr
 		Title:             row.Title,
 		Tool:              row.Tool,
 		UserCode:          row.UserCode,
+		Value:             row.Value,
+		ValueBefore:       row.ValueBefore,
 	}
 	out.SetSpaces(domain.SpaceSet{Keys: row.Spaces, AllSpaces: row.AllSpaces})
 	if repo := row.ActorRepo; repo != nil && domain.HasProjectName(*repo) {

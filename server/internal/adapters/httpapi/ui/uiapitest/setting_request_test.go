@@ -77,4 +77,10 @@ func TestProposedSettingChangedMeanwhileOrRefusedChangesNothing(t *testing.T) {
 	if bench.manualMarks(work) != 0 {
 		t.Fatal("applied although refused")
 	}
+	history := string(bench.call(http.MethodGet, "/api/v3/ui/for-you/history", nil, bench.OpHeaders, http.StatusOK))
+	for _, want := range []string{`"kind":"subscription_request"`, `"setting":"mode"`, `"value":"manual"`, `"outcome":"denied"`, `"outcome":"failed"`} {
+		if !strings.Contains(history, want) {
+			t.Fatalf("history lacks %s: %s", want, history)
+		}
+	}
 }

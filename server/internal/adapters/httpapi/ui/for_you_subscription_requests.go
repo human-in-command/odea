@@ -8,15 +8,16 @@ import (
 )
 
 type ForYouSubscriptionRequestJSON struct {
-	ID         int64                            `json:"id"`
-	State      apiv3.CredentialEntrustmentState `json:"state"`
-	Label      string                           `json:"label"`
-	Provider   string                           `json:"provider"`
-	Machine    string                           `json:"machine"`
-	StopsTools []string                         `json:"stops_tools"`
-	Requester  string                           `json:"requester"`
-	ThreadID   *int64                           `json:"thread_id"`
-	ExpiresAt  time.Time                        `json:"expires_at"`
+	ID          int64                            `json:"id"`
+	State       apiv3.CredentialEntrustmentState `json:"state"`
+	Label       string                           `json:"label"`
+	Provider    string                           `json:"provider"`
+	Machine     string                           `json:"machine"`
+	StopsTools  []string                         `json:"stops_tools"`
+	Requester   string                           `json:"requester"`
+	ThreadID    *int64                           `json:"thread_id"`
+	RequestedAt time.Time                        `json:"requested_at"`
+	ExpiresAt   time.Time                        `json:"expires_at"`
 
 	Setting     apiv3.SubscriptionSetting `json:"setting"`
 	ValueBefore string                    `json:"value_before"`
@@ -34,6 +35,7 @@ func forYouSubscriptionRequestsJSON(rows []uiports.UIForYouSubscriptionRequestRo
 			Requester: row.RequesterHandle, ThreadID: row.ThreadID, ExpiresAt: row.ExpiresAt.UTC(),
 			Setting: apiv3.SubscriptionSetting(row.Setting), ValueBefore: row.ValueBefore, Value: row.Value,
 			Why: row.Why, Paid: row.Paid,
+			RequestedAt: row.RequestedAt.UTC(),
 		})
 	}
 	return out

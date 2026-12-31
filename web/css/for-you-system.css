@@ -2,6 +2,7 @@
 .pt-fr-sys .pt-sys-go { margin-left: auto; white-space: nowrap; color: var(--accent); text-decoration: none; }
 .pt-fr-sys .pt-sys-go:hover, .pt-fr-sys .pt-sys-seen .link:hover { text-decoration: underline; }
 .pt-fr-sys .pt-cbody > p { margin: 0 0 10px; }
+.pt-p2 .pt-fr-sys .pt-cbody > p { margin: 0; }
 .pt-sys-details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
 .pt-sys-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; font-size: 13px; }
 .pt-sys-details dt { color: var(--muted); }
@@ -26,7 +27,7 @@
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-reply .btn.primary { min-height: 44px; width: 100%; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys > .p2-scroll-body { display: block; overflow-y: auto; }
   :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-text { overflow: visible; }
-  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { flex: 0 1 auto; min-height: 0; max-height: calc(var(--p2-card-h, 520px) * 0.48); overflow-y: auto; }
+  :root #app #view-pourtoi .pt-p2 .p2-card.pt-fr-sys .pt-oc-side { flex: 0 0 auto; min-height: 0; max-height: calc(var(--p2-card-h, 520px) * 0.62); overflow-y: auto; }
   .pt-fr-sys .p2-reading-fade { display: none; }
   .pt-fr-sys .pt-sys-go, .pt-sys-seen .link { display: inline-flex; align-items: center; min-height: 44px; }
   .pt-sys-seen .btn, .pt-sys-details summary { min-height: 44px; }

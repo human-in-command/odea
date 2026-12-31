@@ -114,7 +114,8 @@ function entryFacts(entry: HistoryEntry): [string, string][] {
     if (entry.kind === 'permission' && (entry.actor_session_role || entry.actor_session_code)) {
       facts.push([tp('frise.hist_label_session'), [entry.actor_session_role, entry.actor_session_code].filter(Boolean).join(' · ')]);
     }
-    if (entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'project_alert') {
+    if (entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'project_alert'
+      || entry.kind === 'subscription_request') {
       const actor = entry.kind === 'join_request' ? entryActor(entry) : entry.actor_handle;
       if (actor) facts.push([tp('frise.hist_label_actor'), actor]);
     }
@@ -138,6 +139,7 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
   if ((entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal') && entry.thread_id) {
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
+  if (entry.kind === 'subscription_request') return { label: tp('sys.see_subscriptions'), path: '/subscriptions' };
   if (entry.kind === 'enrollment') return { label: tp('frise.open_enrollments'), path: '/enrollments' };
   if (entry.kind === 'permission' || entry.kind === 'launch_consent') return { label: tp('frise.open_machines'), path: '/machines' };
   if (entry.kind === 'project_alert' && entry.repository_id) return { label: t('pt.project_alert_open'), path: `/projects/${entry.repository_id}` };
@@ -146,7 +148,7 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
 
 function entryTopTarget(entry: HistoryEntry): { label: string, path: string } | null {
   if (entry.thread_id && (entry.kind === 'deck' || entry.kind === 'join_request'
-    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal')) {
+    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal' || entry.kind === 'subscription_request')) {
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
   return entryTarget(entry);
@@ -205,7 +207,7 @@ function pastEntryCard(entry: HistoryEntry) {
     h('h2', { class: 'pt-ctitle' + (title.length > 140 ? ' pt-fr-long' : ''), text: title }),
     h('div', { class: 'pt-cbody pt-qtext deplie' },
       isRichDeck ? deckMetaLine(entry) : null,
-      entry.summary && entryText(entry) ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entry.summary)) : null,
+      (entry.summary || entry.kind === 'subscription_request') && entryText(entry) ? h('div', { class: 'pt-fr-entry-summary' }, renderText(entryText(entry))) : null,
       richPanels,
       facts.length ? h('dl', { class: 'pt-fr-facts' + (isYou ? ' by-you' : '') }, facts.map(([label, val]) =>
         h('div', { class: 'pt-fr-fact' }, h('dt', { text: label }), h('dd', { text: val })))) : null),

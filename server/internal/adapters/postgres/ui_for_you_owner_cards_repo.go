@@ -78,7 +78,7 @@ const forYouOwnerCardsSQL = `
 				       COALESCE(e.value_before, '') AS "ValueBefore", COALESCE(e.value_asked, '') AS "Value",
 				       msg.event_data AS "EventData", msg.content_key_id AS "EventKeyID",
 				       COALESCE(ra.name || '@' || rm.name, '') AS "RequesterHandle", e.thread_id AS "ThreadID",
-				       e.expires_at AS "ExpiresAt"
+				       e.expires_at AS "ExpiresAt", e.created_at AS "RequestedAt"
 				FROM credential_entrustments e
 				JOIN tool_accounts ta ON ta.id = e.tool_account_id
 				LEFT JOIN machines m ON m.id = e.machine_id

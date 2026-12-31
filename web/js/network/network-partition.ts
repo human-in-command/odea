@@ -136,6 +136,9 @@ function chooseWindow(n: number) {
   refresh();
 }
 
+export function partitionProject() { return project; }
+export function restorePartitionProject(key: string | null) { project = key; }
+
 function chooseProject(key: string | null) {
   if (key === project) return;
   project = key;
@@ -160,7 +163,7 @@ function draw(p: Parts) {
   const t0 = redrawNowMs();
   const { facts, subjects, state } = reader.facts(hours, shownWindow);
   const axis = axisOf(hours, now()), score = scoreOf(facts, axis), frame = frameOf(width);
-  if (project !== null && !score.projects.some((x) => x.key === project)) project = null;
+  if (project !== null && score.projects.length && !score.projects.some((x) => x.key === project)) project = null;
   const focus = score.projects.find((x) => x.key === project);
   const texts = { now: tp('partition.now'),
     tick: (at: number, day: boolean) => (day ? formatShortDay(new Date(at)) : formatHourMinute(new Date(at))),
