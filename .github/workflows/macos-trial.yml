@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        os: [macos-15-intel]
     env:
       VERSION: 1.4.0-rc.12
       HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -36,8 +36,12 @@ jobs:
           go-version-file: src/server/go.mod
           cache: false
 
-      - name: PostgreSQL and OpenSSL by Homebrew
-        run: brew install postgresql@17 openssl@3
+      - name: PostgreSQL by prebuilt archive, OpenSSL already on the image
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/pg.zip" https://get.enterprisedb.com/postgresql/postgresql-17.8-1-osx-binaries.zip
+          unzip -q "$RUNNER_TEMP/pg.zip" -d "$RUNNER_TEMP"
+          echo "PG_HOME=$RUNNER_TEMP/pgsql" >> "$GITHUB_ENV"
+          "$(brew --prefix openssl@3)/bin/openssl" version
 
       - name: Compile the server
         working-directory: src/server

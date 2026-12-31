@@ -141,9 +141,9 @@ def service():
     return (int(pid.group(1)) if pid else 0), (status.group(1) if status else "absent")
 
 
-@step("1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)")
+@step("1. Server on the Mac (prebuilt PostgreSQL, compiled odea-server, no Docker)")
 def server():
-    pg = Path(subprocess.check_output(["brew", "--prefix", "postgresql@17"], text=True).strip()) / "bin"
+    pg = Path(os.environ["PG_HOME"]) / "bin"
     ssl = Path(subprocess.check_output(["brew", "--prefix", "openssl@3"], text=True).strip()) / "bin"
     data = TEMP / "pg"
     run(pg / "initdb", "-D", data, "-U", "odea", "--auth=trust", "-E", "UTF8", check=True)
@@ -189,7 +189,7 @@ def server():
     return "healthz 200, first-run setup done"
 
 
-@step("2. Connector installed by the public command, machine on the Machines screen", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
+@step("2. Connector installed by the public command, machine on the Machines screen", needs=["1. Server on the Mac (prebuilt PostgreSQL, compiled odea-server, no Docker)"])
 def install():
     (HOME / ".local" / "bin").mkdir(parents=True, exist_ok=True)
     fake = HOME / ".local" / "bin" / "vibe"
@@ -264,7 +264,7 @@ def install():
     return f"machine listed, odea install exit 0, installed file identical to the published {release.name} ({version_line}), {how}"
 
 
-@step("3a. launchd service starts by itself", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
+@step("3a. launchd service starts by itself", needs=["1. Server on the Mac (prebuilt PostgreSQL, compiled odea-server, no Docker)"])
 def started():
     run("launchctl", "print", AGENT, check=True)
     pid, status = wait("a running service", lambda: service() if service()[1] == "running" else None, 60)
@@ -304,7 +304,7 @@ def fake_turns():
     return TURNS.read_text(errors="replace").count("--- turn of session") if TURNS.exists() else 0
 
 
-@step("4a. Session launched from Odea with a fake agent starts", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
+@step("4a. Session launched from Odea with a fake agent starts", needs=["1. Server on the Mac (prebuilt PostgreSQL, compiled odea-server, no Docker)"])
 def launch():
     view = wait("the connector to declare the fake tool", lambda: (lambda m: m if m and any(i.get("tool") == "vibe" and not i.get("credential_missing") for i in m.get("installations", [])) else None)(machine_view()), 120)
     print("installations:", json.dumps(view["installations"]))
