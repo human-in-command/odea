@@ -1,7 +1,7 @@
 # ADR 0005: One Session Code Across Handoffs
 
 - **Date**: 2026-12-31
-- **Status**: Proposed, before any code
+- **Status**: Accepted, before any code
 - **Builds on**: [ADR 0002](0002-frozen-public-contract-between-major-versions.md)
 - **Touches**: [ADR 0003](0003-structures.md), which names the session as the holder of a seat (see Consequences)
 
