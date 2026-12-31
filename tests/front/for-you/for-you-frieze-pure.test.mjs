@@ -124,7 +124,7 @@ test('a project keeps its color, and none is gold', () => {
 });
 
 test('on arrival, a reminded card opens before older questions, after a permission', () => {
-  const rows = [{ ...row('q9', 'waiting'), back: true }, row('q4', 'waiting')];
+  const rows = [row('q4', 'waiting'), { ...row('q9', 'waiting'), back: true }];
   assert.equal(openingKey(rows), 'q9');
   assert.equal(openingKey([{ key: 'sys-permission-4', kind: 'permission', rid: null }, ...rows]), 'sys-permission-4');
 });

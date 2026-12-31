@@ -553,7 +553,7 @@ test('returning to For You opens a remind_back card that arrived in background w
     openRow('q2');
     assert.equal(zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '2');
 
-    ptState.data = { questions: [q(1), q(2), q(3, { remind_back: true })], decks: [] };
+    ptState.data = { questions: [q(3, { remind_back: true }), q(1), q(2)], decks: [] };
     const next = makeMount();
     mountFrieze(next.layout, true);
         assert.equal(next.zone.querySelector('.pt-card.above.p2-card')?.dataset.rid, '3');

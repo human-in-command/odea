@@ -1,3 +1,4 @@
+import { isCounted, type Level } from './for-you-cadence-pure.ts';
 import { currentAppLanguage, tn, tp, translate, translatePlural } from '../i18n/i18n-pure.ts';
 import { keyEntrustmentsSignature } from './for-you-key-entrustment-pure.ts';
 import { secretApprovalsSignature } from './for-you-secret-approval-pure.ts';
@@ -97,18 +98,18 @@ export function reconnectPaintKey(stream: ReconnectStream | null | undefined, se
     !!f.awaiting_code, f.message || '', !!sending, error ? (errorStatus(error) || 1) : 0]);
 }
 
-export function newQuestionsToNotify<Q extends {request_id: number, auto_departs_at?: string}>(questions: (Q | null)[] | null | undefined, seen: Set<number>, quiet: boolean): Q[] {
+export function newQuestionsToNotify<Q extends {request_id: number, tier?: Level, auto_departs_at?: string}>(questions: (Q | null)[] | null | undefined, seen: Set<number>, quiet: boolean): Q[] {
   const out: Q[] = [];
   for (const q of questions || []) {
     if (!q || q.auto_departs_at || seen.has(q.request_id)) continue;
     seen.add(q.request_id);
-    if (!quiet) out.push(q);
+    if (!quiet && q.tier !== 'background') out.push(q);
   }
   return out;
 }
 
-export function waitingQuestionCount(questions: { request_id: number, auto_departs_at?: string }[] | null | undefined, done?: Set<number | string>) {
-  return (questions || []).filter((q) => !(done && done.has(q.request_id)) && !q.auto_departs_at).length;
+export function waitingQuestionCount(questions: { request_id: number, tier?: Level, auto_departs_at?: string }[] | null | undefined, done?: Set<number | string>) {
+  return (questions || []).filter((q) => !(done && done.has(q.request_id)) && isCounted(q)).length;
 }
 
 export function withoutGone(read: { questions?: Question[] | null, decks?: {id: number}[] | null, badge?: number | null }, gone: (requestId: number) => boolean) {
@@ -116,7 +117,7 @@ export function withoutGone(read: { questions?: Question[] | null, decks?: {id: 
   const decks = read.decks || [];
   const keptQuestions = questions.filter((q) => !gone(q.request_id));
   const keptDecks = decks.filter((d) => !gone(-d.id));
-  const counted = questions.filter((q) => gone(q.request_id) && !q.auto_departs_at).length
+  const counted = questions.filter((q) => gone(q.request_id) && isCounted(q)).length
     + decks.length - keptDecks.length;
   return { questions: keptQuestions, decks: keptDecks,
     badge: read.badge == null ? read.badge : Math.max(0, read.badge - counted) };
