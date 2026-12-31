@@ -11,14 +11,14 @@ func TestBuildSessionLives(t *testing.T) {
 	start := time.Date(2026, 12, 24, 8, 0, 0, 0, time.UTC)
 	slept, woken, ended := start.Add(time.Hour), start.Add(2*time.Hour), start.Add(3*time.Hour)
 	handoff := func(trigger HandoffTrigger, state HandoffState, successor string) []LifeHandoff {
-		h := LifeHandoff{SessionID: 1, Trigger: trigger, State: state, DepositedAt: &slept, SuccessorCode: successor}
+		step := LifeHandoff{SessionID: 1, Trigger: trigger, State: state, DepositedAt: &slept, SuccessorCode: successor}
 		if state == HandoffStateDone {
-			h.DoneAt = &woken
+			step.DoneAt = &woken
 		}
 		if successor != "" {
-			h.SuccessorID = 2
+			step.SuccessorID = 2
 		}
-		return []LifeHandoff{h}
+		return []LifeHandoff{step}
 	}
 	resume := []LifeResume{{SessionID: 1, Code: "next1", StartedAt: woken, ID: 2}}
 
