@@ -275,6 +275,7 @@ func TestE2ECodeBench(t *testing.T) {
 
 	handoff := func(label, tool, model string, from e2eSession, possible bool) (e2eSession, bool) {
 		var next e2eSession
+		earlier, _ := os.ReadFile(logPath)
 		check(label+": request to the code before", possible, func(t *testing.T) string {
 			send(t, label+"-before")
 			return answered(t, label+"-before", from.id)
@@ -325,12 +326,13 @@ func TestE2ECodeBench(t *testing.T) {
 		})
 		check(label+": no command refused for lack of proof", replaced, func(t *testing.T) string {
 			raw, _ := os.ReadFile(logPath)
-			if found := regexp.MustCompile(`.*refused: session_proof_required.*`).FindString(string(raw)); found != "" {
+			if found := regexp.MustCompile(`.*refused: session_proof_required.*`).FindString(string(raw[len(earlier):])); found != "" {
 				t.Fatal(found)
 			}
 			return "none in the connector log"
 		})
 		check(label+": a command of the old session is refused", replaced, func(t *testing.T) string {
+			time.Sleep(12 * time.Second)
 			command := exec.Command(connBin, "whoami")
 			command.Env = []string{
 				"HOME=" + home, "PATH=" + binDir + ":/usr/bin:/bin", "ODEA_SOCKET=" + filepath.Join(home, "s.sock"),
