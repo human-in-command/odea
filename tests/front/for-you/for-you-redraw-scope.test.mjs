@@ -247,6 +247,24 @@ test('return navigation (renderForYou(true)) followed by refresh keeps a single 
   }
 });
 
+test('the cadence ribbon stays on screen across an in-place refresh', async () => {
+  isWide = true;
+  setCurrent('pourtoi');
+  store.clear();
+  ptState.done.clear();
+  const questions = [{ ...makeQuestion(1), tier: 'blocking' }, makeQuestion(2)];
+
+  try {
+    await FY.refreshForYou(true, undefined, Promise.resolve({ questions, decks: [], threads: [makeThread(1)] }));
+    await FY.refreshForYou(false, undefined, Promise.resolve({ questions: [...questions, makeQuestion(3)], decks: [], threads: [makeThread(1)] }));
+    const ribbons = view.querySelectorAll('.pt-fr-ribbon');
+    assert.equal(ribbons.length, 1);
+    assert.equal(ribbons[0].querySelectorAll('.pt-fr-level').length, 2);
+  } finally {
+    FY.forgetForYou();
+  }
+});
+
 test('regression #2714: answering a question keeps the remaining 1/1 request or deck visible after transition and SSE refresh', async () => {
   isWide = true;
   setCurrent('pourtoi');

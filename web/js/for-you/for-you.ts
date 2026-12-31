@@ -406,6 +406,7 @@ function renderForYou(navigation: boolean, shares?: {top: string, threads: strin
     const byChild = (cls: string) => (
       [...existingMain.children].find((c) => c.classList.contains(cls)) as HTMLElement | undefined) || null;
     ptState.sigRendered = shares || ptParts();
+    const existingRibbon = byChild('pt-fr-ribbon');
     const existingHeadBar = byChild('pt-fr-head-bar');
     const existingStage = byChild('p2-carousel-stage');
     const existingHistory = byChild('p2-history-panel');
@@ -413,7 +414,7 @@ function renderForYou(navigation: boolean, shares?: {top: string, threads: strin
     const { nq, beforeZone, afterZone } = buildMainSections(data, existingMain);
     existingLayout.classList.toggle('with-q', !!nq);
     existingMain.className = 'pt-main' + (data.guide ? ' welcomed' : '');
-    place(existingMain, [...beforeZone, existingHeadBar, existingStage, existingHistory, ...afterZone]);
+    place(existingMain, [...beforeZone, existingRibbon, existingHeadBar, existingStage, existingHistory, ...afterZone]);
     redrawOpen(existingZone);
     refreshFrieze();
   } else {
