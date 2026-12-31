@@ -82,7 +82,7 @@ test('a refused answer keeps the card and the text; sending again rereads the re
   story.server.refuse(500);
   story.server.reply({});
   await story.answer(1);
-  assert.deepEqual(story.seen(), ['not_sent', 'show_failure']);
+  assert.deepEqual(story.seen(), ['sending', 'not_sent', 'show_failure']);
   assert.equal(story.selected(), 'q1');
   assert.equal(story.drafts.get(1), 'my answer');
   story.calls();
