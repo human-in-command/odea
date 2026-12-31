@@ -641,6 +641,7 @@ const MODULES = [
   'threads/thread-panels.ts',
   'threads/thread-permission.ts',
   'threads/thread-prefs.ts',
+  'threads/thread-questions-pure.ts',
   'threads/thread-questions.ts',
   'threads/thread-quote.ts',
   'threads/thread-rail.ts',

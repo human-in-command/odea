@@ -1,7 +1,7 @@
 
 import { tp } from '../i18n/i18n-pure.ts';
 import { $, api, clear, errorBox, h, HUMAN_TYPE, navigate, when, timeDateWhen } from '../core/core.ts';
-import { layerPath, threadPath, validRef } from './documents-screen-pure.ts';
+import { layerPath, leaveDeck, threadPath, validRef } from './documents-screen-pure.ts';
 import {
   detachPath, isAttachedDocument, attachedThreadsBadge, originThreadInfo, isFiledLine,
   wordsOf, lineNature, isNew, isNote, whatsNewLabel, dateRange as filedDate, filedWord,
@@ -445,6 +445,12 @@ function keyStroke(ev: KeyboardEvent) {
   navigate(threadPath(layer.tid));
 }
 
+function goBack(tid: number) {
+  const way = leaveDeck(history.length, tid);
+  if (way.back) history.back();
+  else navigate(way.path);
+}
+
 function mountWorkLayer(docId: number) {
   if (!layer) return; const { tid } = layer;
   const hostName = h('div', { class: 'layer-work' });
@@ -453,7 +459,7 @@ function mountWorkLayer(docId: number) {
     if (!layer || layer.ref !== `t${docId}`) return;
     // Narrow cast for mountWork's non-nullable participants signature.
     layer.work = mountWork(hostName, { tid, docId, thread: (thread as { state?: string, participants?: unknown[] } | null),
-      withoutBack: true, barre: layer.outils, retour: () => (history.length > 1 ? history.back() : navigate(threadPath(tid))),
+      withoutBack: true, barre: layer.outils, retour: () => goBack(tid),
       onThread: (nextThread) => {
         if (!layer || layer.tid !== tid || !nextThread) return;
         layer.fil = nextThread;
