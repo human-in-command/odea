@@ -50,6 +50,11 @@ type administrationAccountBody struct {
 	CurrentCode string   `json:"current_code" api:"required,max=160"`
 }
 
+type administratorWithdrawalBody struct {
+	_           struct{} `api:"name=AdministratorWithdrawalBody"`
+	CurrentCode string   `json:"current_code" api:"required,max=160"`
+}
+
 type accessLinkBody struct {
 	_       struct{} `api:"name=AccessLinkBody"`
 	Token   string   `json:"token" api:"required,max=128"`

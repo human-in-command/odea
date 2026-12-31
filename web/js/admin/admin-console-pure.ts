@@ -265,6 +265,10 @@ export function accessLinkAction(user: AdmUser, selfLogin: string|null, links: A
   return user.state === 'suspended' ? { kind: 'none' } : { kind: 'create' };
 }
 
+export function canWithdrawAdministrator(user: AdmUser, viewerKind: string|null|undefined): boolean {
+  return viewerKind === 'administration' && !!user.platform_admin && user.kind !== 'administration';
+}
+
 export function accessLinkRefusalText(code: unknown, retryAfterSeconds: unknown): string|null {
   if (code === 'wrong_interface_code') return tp('lock.wrong_code');
   if (code === 'identifier_taken') return tp('adm.login_taken');

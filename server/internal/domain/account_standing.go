@@ -6,4 +6,5 @@ type AccountStanding struct {
 	PlatformAdmin   bool
 	State           OrgAccountState
 	AwaitsFirstCode bool
+	Kind            AccountKind
 }

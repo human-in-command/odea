@@ -149,6 +149,8 @@ export const TEXTS: Record<string, string> = {
   'adm.login_taken': 'An account already uses this login.',
   'adm.login_rule': 'Login: 2 to 63 lowercase letters, digits or hyphens. Name: 1 to 100 characters.',
   'adm.kind_administration': 'administration account',
+  'adm.withdraw_admin': 'Withdraw the administration right',
+  'adm.withdraw_confirm': '{login} keeps threads, machines, agents and organization roles, but no longer administers Odea. A personal account never gets the right back. Enter your own code.',
   'adm.access_create': 'Access link',
   'adm.access_confirm': 'Whoever opens this link chooses a new code for {login}. Enter your own code to create it.',
   'adm.access_code': 'Your access code',

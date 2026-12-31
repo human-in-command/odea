@@ -149,6 +149,8 @@ export const TEXTS: Record<string, string> = {
   'adm.login_taken': 'Un compte utilise déjà cet identifiant.',
   'adm.login_rule': 'Identifiant : 2 à 63 lettres minuscules, chiffres ou tirets. Nom : 1 à 100 caractères.',
   'adm.kind_administration': 'compte d’administration',
+  'adm.withdraw_admin': 'Retirer le droit d’administration',
+  'adm.withdraw_confirm': '{login} garde ses fils, machines, agents et rôles d’organisation, mais n’administre plus Odea. Un compte personnel ne retrouve jamais ce droit. Saisissez votre propre code.',
   'adm.access_create': 'Lien d’accès',
   'adm.access_confirm': 'Celui qui ouvre ce lien choisit un nouveau code pour {login}. Saisissez votre propre code pour le créer.',
   'adm.access_code': 'Votre code d’accès',

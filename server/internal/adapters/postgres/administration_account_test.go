@@ -87,3 +87,63 @@ func TestAnAdministrationAccountWorksOnlyOnceItsLinkIsUsed(t *testing.T) {
 		t.Fatalf("audit entries = %d, %v, want 4", audited, err)
 	}
 }
+
+func TestAWithdrawalAndASuspensionNeverLeaveNoAdministrator(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	repo := postgres.NewAuthRepo(pool)
+	service := authapp.NewService(postgres.NewTxManager(pool), authapp.Stores{
+		Provisioning: repo, Sessions: repo, AccountStates: repo,
+	}, ports.RealClock{})
+	factor, err := shared.HashPersonalCode("the desk code")
+	if err != nil {
+		t.Fatalf("hash code: %v", err)
+	}
+	seed := func(login, kind, email string) (id int64) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `
+			INSERT INTO users (login, display_name, email, platform_admin, kind)
+			VALUES ($1, $1, NULLIF($2, ''), TRUE, $3) RETURNING id
+		`, login, email, kind).Scan(&id); err != nil {
+			t.Fatalf("seed %s: %v", login, err)
+		}
+		if err := repo.UpsertCodeAuthFactor(ctx, id, factor); err != nil {
+			t.Fatalf("seed code %s: %v", login, err)
+		}
+		return id
+	}
+	owner := seed("first-owner", "person", "owner@example.test")
+	desk := seed("desk", "administration", "")
+
+	done := make(chan error, 2)
+	go func() {
+		_, err := service.WithdrawAdministrator(ctx, authapp.AdministratorWithdrawalRequest{
+			Withdrawal: domain.AdministratorWithdrawal{ActorUserID: desk, ActorKind: domain.AccountKindAdministration, TargetUserID: owner},
+			ActorLogin: "desk", CurrentCode: "the desk code", RemoteIP: "192.0.2.10",
+		})
+		done <- err
+	}()
+	go func() {
+		_, err := service.SetAccountState(ctx, domain.AccountStateRequest{
+			ActorUserID: owner, TargetUserID: desk, Next: domain.OrgAccountStateSuspended, Confirmed: true,
+		})
+		done <- err
+	}()
+	succeeded := 0
+	for range 2 {
+		if <-done == nil {
+			succeeded++
+		}
+	}
+	var usable int
+	if err := pool.QueryRow(ctx, `SELECT COUNT(*) FROM users WHERE platform_admin AND state = 'active'`).Scan(&usable); err != nil {
+		t.Fatalf("count administrators: %v", err)
+	}
+	if succeeded != 1 || usable != 1 {
+		t.Fatalf("%d gestures went through and %d administrators remain, want 1 and 1", succeeded, usable)
+	}
+}
