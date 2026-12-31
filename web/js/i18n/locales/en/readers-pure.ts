@@ -169,6 +169,7 @@ export const TEXTS: Record<string, string> = {
   'crq.pad_aria': 'Sketch pad',
   'crq.footer_hint': 'Ctrl + Enter in the message attaches and sends directly',
   'crq.err_export': 'Unable to export sketch as PNG.',
+  'crq.file_prefix': 'sketch',
   'crq.ton_blue': 'Blue',
   'crq.ton_yellow': 'Yellow',
   'crq.ton_orange': 'Orange',
