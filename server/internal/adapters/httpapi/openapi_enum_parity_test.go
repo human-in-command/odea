@@ -148,6 +148,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 		{property: "credential_custody", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllCredentialCustodies())}},
 		{property: "credential_state", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(domain.AllCredentialStates())}},
 		{property: "effective_access_mode", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllDeckAccessModes())}},
+		{property: "failure", exact: true, minEnums: 1, lists: []map[string]bool{valuesOf(apiv3.AllCredentialEntrustmentFailures())}},
 		{property: "event", exact: true, minEnums: 3, lists: []map[string]bool{
 			valuesOf(domain.AllMessageEvents()),
 			valuesOf(domain.AllGuestThreadEvents()),
@@ -230,6 +231,7 @@ func TestOpenAPIEnumParity(t *testing.T) {
 			valuesOf(apiv3.AllAccessStates()),
 			valuesOf(domain.AllSessionEndCardStates()),
 			valuesOf(apiv3.AllProjectCommandStates()),
+			valuesOf(apiv3.AllCredentialEntrustmentStates()),
 		}},
 	}
 	for _, c := range cases {
