@@ -36,6 +36,9 @@ func TestIncidentSessionIDMigration000151(t *testing.T) {
 	}
 	laptop, agent := newMachine("laptop")
 	_, otherAgent := newMachine("tower")
+	if _, err := pool.Exec(ctx, `ALTER TABLE sessions DROP CONSTRAINT sessions_code_key`); err != nil {
+		t.Fatalf("let sessions share a code: %v", err)
+	}
 	newSession := func(agentID int64, code, key string) int64 {
 		return seedID(`INSERT INTO sessions (agent_id, code, session_key, adapter, wake_mode, started_at, last_seen_at)
 			VALUES ($1, $2, $3, 'claude-code', 'push', $4, $4) RETURNING id`, agentID, code, key, now)

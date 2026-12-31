@@ -84,3 +84,27 @@ func TestIncidentRepoListScopedToOwner(t *testing.T) {
 		t.Errorf("unfiltered listing sees %v, want all three", got)
 	}
 }
+
+func TestIncidentRepoInsertsOnceForASession(t *testing.T) {
+	pool, _ := startTestPostgres(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
+	if err := postgres.Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	number := int64(41)
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	repo := postgres.NewIncidentRepo(pool)
+	drift := domain.ConnectorIncident{Kind: domain.IncidentKindConfigDrift, Severity: domain.IncidentSeverityWarning,
+		SessionID: &number, SessionCode: "nalvo", Message: "drift", OccurredAt: now, CreatedAt: now}
+
+	saved, inserted, err := repo.InsertIncidentIfAbsentForSession(ctx, drift)
+	if err != nil || !inserted || saved.SessionID == nil || *saved.SessionID != number || saved.SessionCode != "nalvo" {
+		t.Fatalf("first insert = %+v inserted=%v err=%v", saved, inserted, err)
+	}
+	if _, inserted, err := repo.InsertIncidentIfAbsentForSession(ctx, drift); err != nil || inserted {
+		t.Fatalf("second insert: inserted=%v err=%v, want refused", inserted, err)
+	}
+}

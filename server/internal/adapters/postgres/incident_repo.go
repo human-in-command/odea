@@ -258,7 +258,7 @@ func (r *IncidentRepo) InsertIncidentIfAbsentForSession(ctx context.Context, inc
 	var rawDetails []byte
 	err := q.QueryRow(ctx, `
 		INSERT INTO connector_incidents (
-			kind, severity, machine, owner_user_id, agent, session_id, session_code, tool,
+			kind, severity, machine, owner_user_id, agent, session_code, tool,
 			message, details, occurred_at, created_at, session_id
 		)
 		SELECT $1::text, $2::text, $3::text, $4::bigint, $5::text, $6::text, $7::text,
