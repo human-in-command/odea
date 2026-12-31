@@ -11,6 +11,7 @@ import { ensureToolbar, showRenderedInMenu } from './network-toolbar.ts';
 import { createSwipe, nextHostResize, rebuildState } from './network-pure.ts';
 import { disposeEditorialPbr, forgetMetalConfig } from './network-metal.ts';
 import { finishG5 } from './network-g5.ts';
+import { planSearchPending } from './network-circuit-plan.ts';
 import { frameView } from './network-frame.ts';
 import { graph as sharedGraph } from './network-graph.ts';
 import { hideTip, placeTip } from './network-tips.ts';
@@ -85,9 +86,11 @@ function bindSceneCallbacks(G: SceneForceGraph): void {
     .onEngineStop(() => {
       G.cooldownTicks(Infinity);
       if (finishG5()) return;
-      if (!graph.framed) frameView();
-      else if (graph.cadrageProvisoire) frameView(false, 400);
-      graph.cadrageProvisoire = false;
+      if (!planSearchPending() || graph.g5) {
+        if (!graph.framed) frameView();
+        else if (graph.cadrageProvisoire) frameView(false, 400);
+        graph.cadrageProvisoire = false;
+      }
       releaseArrival(); verifyNew();
     });
 }
@@ -233,7 +236,7 @@ function installResizeFollow(host: HTMLElement, w0: number, h0: number): void {
     clearTimeout(graph.fondT);
     graph.fondT = setTimeout(() => { if (graph.G) graph.G.scene().background = backgroundTexture(graph.V as unknown as Parameters<typeof backgroundTexture>[0]); }, 200);
     clearTimeout(graph.fitT);
-    graph.fitT = setTimeout(() => frameView(false, 150), 250);
+    graph.fitT = setTimeout(() => { if (!planSearchPending() || graph.g5) frameView(false, 150); }, 250);
   };
   new ResizeObserver(adjust).observe(host);
   window.addEventListener('resize', adjust);
