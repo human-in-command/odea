@@ -294,6 +294,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
+	toolAccountsSvc.SetSubscriptionSettings(uiSvc)
 	uiSvc.SetContentKeyState(keyState)
 	toolAccountsSvc.SetContentKeyState(keyState)
 	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, launchSvc, toolAccountsSvc, handoffSvc, runtimeSvc, uiSvc)

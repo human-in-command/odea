@@ -64,6 +64,9 @@ func (s *Service) AskKeyEntrustment(ctx context.Context, actor domain.Actor, acc
 	if err != nil {
 		return none, false, err
 	}
+	if !created && !request.AsksKey() {
+		return none, false, domain.OpenSubscriptionRequestRefusal(request.SubscriptionRequest)
+	}
 	if !created && request.MachineID != found.machine.ID {
 		return none, false, openEntrustmentRefusal(request.Machine)
 	}
@@ -103,6 +106,9 @@ func (s *Service) EntrustKeyFromScreen(ctx context.Context, actor domain.Actor, 
 		if txErr != nil {
 			return txErr
 		}
+		if !created && !request.AsksKey() {
+			return domain.OpenSubscriptionRequestRefusal(request.SubscriptionRequest)
+		}
 		if !created && request.MachineID != found.machine.ID {
 			return openEntrustmentRefusal(request.Machine)
 		}
@@ -130,7 +136,7 @@ func confirmEntrustmentRefusal(found entrustable) *domain.Refusal {
 	return domain.Conflict(apiv3.CodeConfirmationRequired, why, "Confirm to entrust the key (confirm=true).")
 }
 
-func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
+func (s *Service) ApproveSubscriptionRequest(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
 	var none toolaccountsports.SubscriptionRequest
 	if refusal := domain.CheckEntrustmentAnswerer(actor); refusal != nil {
 		return none, refusal
@@ -144,32 +150,48 @@ func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor,
 		if txErr != nil {
 			return txErr
 		}
-		found, txErr := s.entrustableKey(txCtx, actor.UserID, locked.ToolAccountID, locked.Machine)
-		if txErr != nil {
-			return txErr
+		if locked.AsksKey() {
+			request, line, outdated, txErr = s.approveKey(txCtx, actor, locked, now)
+		} else {
+			request, line, outdated, txErr = s.approveSetting(txCtx, actor, locked, now)
 		}
-		if found.identity != locked.AccountKey {
-			return domain.Conflict(apiv3.CodeInvalidAccount,
-				"The key on this machine changed since the request.", "Refuse this request, then ask again.")
-		}
-		if outdated = domain.CheckEntrustmentStops(locked.StopsTools, found.stops); outdated != nil {
-			locked.StopsTools = found.stops
-			return s.stores.Requests.SaveRequest(txCtx, locked.SubscriptionRequest)
-		}
-		request, line, txErr = s.approveEntrustment(txCtx, actor, locked, found, now)
 		return txErr
 	})
 	if err != nil {
 		return none, err
 	}
 	if outdated != nil {
+		s.publishEntrustmentLine(ctx, line, now)
 		return none, outdated
 	}
-	s.announceEntrustmentAction(ctx, request, line, now)
+	if request.AsksKey() {
+		s.announceEntrustmentAction(ctx, request, line, now)
+		return request, nil
+	}
+	s.publishEntrustmentLine(ctx, line, now)
+	s.resumeDeliveries(ctx, request)
 	return request, nil
 }
 
-func (s *Service) RefuseKeyEntrustment(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
+func (s *Service) approveKey(ctx context.Context, actor domain.Actor, locked toolaccountsports.SubscriptionRequest, now time.Time) (toolaccountsports.SubscriptionRequest, entrustmentLine, *domain.Refusal, error) {
+	var none entrustmentLine
+	found, err := s.entrustableKey(ctx, actor.UserID, locked.ToolAccountID, locked.Machine)
+	if err != nil {
+		return locked, none, nil, err
+	}
+	if found.identity != locked.AccountKey {
+		return locked, none, nil, domain.Conflict(apiv3.CodeInvalidAccount,
+			"The key on this machine changed since the request.", "Refuse this request, then ask again.")
+	}
+	if outdated := domain.CheckEntrustmentStops(locked.StopsTools, found.stops); outdated != nil {
+		locked.StopsTools = found.stops
+		return locked, none, outdated, s.stores.Requests.SaveRequest(ctx, locked.SubscriptionRequest)
+	}
+	request, line, err := s.approveEntrustment(ctx, actor, locked, found, now)
+	return request, line, nil, err
+}
+
+func (s *Service) RefuseSubscriptionRequest(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
 	var none toolaccountsports.SubscriptionRequest
 	if refusal := domain.CheckEntrustmentAnswerer(actor); refusal != nil {
 		return none, refusal

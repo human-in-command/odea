@@ -18,21 +18,25 @@ var (
 	_ toolaccountsports.ThreadLines                   = (*OrchestrationRepo)(nil)
 )
 
-const entrustmentSelect = `
-	SELECT e.id, e.owner_user_id, e.tool_account_id, e.machine_id, e.account_key, e.stops_tools,
+const entrustmentColumns = `e.id, e.owner_user_id, e.tool_account_id, COALESCE(e.machine_id, 0), COALESCE(e.account_key, ''), e.stops_tools,
 	       e.requester_session_id, e.thread_id, e.action_id, e.state, COALESCE(e.failure, ''),
-	       e.created_at, e.expires_at, e.closed_at, e.answered_by, ta.label, m.name
+	       e.created_at, e.expires_at, e.closed_at, e.answered_by, ta.label, COALESCE(m.name, ''),
+	       e.change, COALESCE(e.value_before, ''), COALESCE(e.value_asked, ''), e.message_id`
+
+const entrustmentSelect = `
+	SELECT ` + entrustmentColumns + `
 	FROM credential_entrustments e
 	JOIN tool_accounts ta ON ta.id = e.tool_account_id
-	JOIN machines m ON m.id = e.machine_id
+	LEFT JOIN machines m ON m.id = e.machine_id
 `
 
 func scanEntrustment(row pgx.Row) (toolaccountsports.SubscriptionRequest, error) {
 	var out toolaccountsports.SubscriptionRequest
-	var state, failure string
+	var state, failure, change string
 	err := row.Scan(&out.ID, &out.OwnerUserID, &out.ToolAccountID, &out.MachineID, &out.AccountKey, &out.StopsTools,
 		&out.RequesterSessionID, &out.ThreadID, &out.ActionID, &state, &failure,
-		&out.CreatedAt, &out.ExpiresAt, &out.ClosedAt, &out.AnsweredBy, &out.Label, &out.Machine)
+		&out.CreatedAt, &out.ExpiresAt, &out.ClosedAt, &out.AnsweredBy, &out.Label, &out.Machine,
+		&change, &out.ValueBefore, &out.ValueAsked, &out.MessageID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return toolaccountsports.SubscriptionRequest{}, domain.ErrNotFound
 	}
@@ -41,6 +45,7 @@ func scanEntrustment(row pgx.Row) (toolaccountsports.SubscriptionRequest, error)
 	}
 	out.State = apiv3.CredentialEntrustmentState(state)
 	out.Failure = apiv3.CredentialEntrustmentFailure(failure)
+	out.Change = apiv3.SubscriptionSetting(change)
 	return out, nil
 }
 
@@ -64,13 +69,19 @@ func (r *OrchestrationRepo) RecordRequest(ctx context.Context, request domain.Su
 		if stops == nil {
 			stops = []string{}
 		}
+		change := request.Change
+		if change == "" {
+			change = apiv3.SubscriptionSettingEntrustKey
+		}
 		tag, err := querier.Exec(txCtx, `
 			INSERT INTO credential_entrustments
-				(owner_user_id, tool_account_id, machine_id, account_key, stops_tools, requester_session_id, thread_id, created_at, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				(owner_user_id, tool_account_id, machine_id, account_key, stops_tools, requester_session_id, thread_id, created_at, expires_at,
+				 change, value_before, value_asked)
+			VALUES ($1, $2, NULLIF($3::bigint, 0), NULLIF($4, ''), $5, $6, $7, $8, $9, $10, NULLIF($11, ''), NULLIF($12, ''))
 			ON CONFLICT (tool_account_id) WHERE state IN ('pending', 'approved') DO NOTHING
 		`, request.OwnerUserID, request.ToolAccountID, request.MachineID, request.AccountKey, stops,
-			request.RequesterSessionID, request.ThreadID, request.CreatedAt, request.ExpiresAt)
+			request.RequesterSessionID, request.ThreadID, request.CreatedAt, request.ExpiresAt,
+			string(change), request.ValueBefore, request.ValueAsked)
 		if err != nil {
 			return fmt.Errorf("record key entrustment of account %d: %w", request.ToolAccountID, err)
 		}
@@ -102,10 +113,10 @@ func (r *OrchestrationRepo) SaveRequest(ctx context.Context, request domain.Subs
 	}
 	if _, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		UPDATE credential_entrustments
-		SET state = $2, failure = NULLIF($3, ''), action_id = $4, expires_at = $5, closed_at = $6, answered_by = $7, stops_tools = $8
+		SET state = $2, failure = NULLIF($3, ''), action_id = $4, expires_at = $5, closed_at = $6, answered_by = $7, stops_tools = $8, message_id = $9
 		WHERE id = $1
 	`, request.ID, string(request.State), string(request.Failure), request.ActionID,
-		request.ExpiresAt, request.ClosedAt, request.AnsweredBy, stops); err != nil {
+		request.ExpiresAt, request.ClosedAt, request.AnsweredBy, stops, request.MessageID); err != nil {
 		return fmt.Errorf("save key entrustment %d: %w", request.ID, err)
 	}
 	return nil
@@ -121,12 +132,10 @@ func (r *OrchestrationRepo) ExpireRequests(ctx context.Context, now time.Time) (
 			UPDATE actions SET state = 'cancelled', finished_at = $1
 			WHERE id IN (SELECT action_id FROM closed) AND state IN ('requested', 'in_progress')
 		)
-		SELECT e.id, e.owner_user_id, e.tool_account_id, e.machine_id, e.account_key, e.stops_tools,
-		       e.requester_session_id, e.thread_id, e.action_id, e.state, COALESCE(e.failure, ''),
-		       e.created_at, e.expires_at, e.closed_at, e.answered_by, ta.label, m.name
+		SELECT `+entrustmentColumns+`
 		FROM closed e
 		JOIN tool_accounts ta ON ta.id = e.tool_account_id
-		JOIN machines m ON m.id = e.machine_id
+		LEFT JOIN machines m ON m.id = e.machine_id
 		ORDER BY e.id
 	`, now)
 	if err != nil {
@@ -165,7 +174,7 @@ func (r *OrchestrationRepo) RecordProviderAnswer(ctx context.Context, accountID 
 		UPDATE credential_entrustments SET provider_answer = $2
 		WHERE id = (
 			SELECT id FROM credential_entrustments
-			WHERE tool_account_id = $1 AND state = 'done'
+			WHERE tool_account_id = $1 AND state = 'done' AND change = 'entrust_key'
 			ORDER BY id DESC LIMIT 1
 		) AND provider_answer IS NULL
 		RETURNING id

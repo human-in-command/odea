@@ -12,4 +12,10 @@ type UIForYouSubscriptionRequestRow struct {
 	RequesterHandle string
 	ThreadID        *int64
 	ExpiresAt       time.Time
+	ToolAccountID   int64
+	Setting         string
+	ValueBefore     string
+	Value           string
+	Why             string
+	Paid            bool
 }

@@ -9369,6 +9369,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/tool-accounts/{account_id}/setting-requests:
+    post:
+      operationId: post_tool_accounts_account_id_setting_requests
+      summary: Ask the owner of a subscription to change one of its settings
+      tags:
+        - agents
+      security:
+        - MachineToken: []
+          SessionHeader: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingRequestBody'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/account:
     patch:
       operationId: patch_ui_account
@@ -9844,10 +9884,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/key-entrustments/{request_id}/approve:
+  /api/v3/ui/subscription-requests/{request_id}/approve:
     post:
-      operationId: post_ui_key_entrustments_request_id_approve
-      summary: Approve a key entrustment (UI)
+      operationId: post_ui_subscription_requests_request_id_approve
+      summary: Approve a request about a subscription (UI)
       tags:
         - interface
       security:
@@ -9864,17 +9904,17 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3KeyEntrustmentRecorded'
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
         4XX:
           description: Domain or validation refusal
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /api/v3/ui/key-entrustments/{request_id}/refuse:
+  /api/v3/ui/subscription-requests/{request_id}/refuse:
     post:
-      operationId: post_ui_key_entrustments_request_id_refuse
-      summary: Refuse a key entrustment (UI)
+      operationId: post_ui_subscription_requests_request_id_refuse
+      summary: Refuse a request about a subscription (UI)
       tags:
         - interface
       security:
@@ -9891,7 +9931,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Apiv3KeyEntrustmentRecorded'
+                $ref: '#/components/schemas/Apiv3SubscriptionRequestRecorded'
         4XX:
           description: Domain or validation refusal
           content:
@@ -24420,6 +24460,37 @@ components:
       additionalProperties: false
       type: object
       title: CredentialEntrustKeyRequest
+    SettingRequestBody:
+      type: object
+      properties:
+        setting:
+          type: string
+          enum:
+            - cache_ttl
+            - entrust_key
+            - mode
+            - preferred_tool
+          title: Setting
+        value:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Value
+        why:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Why
+        thread_id:
+          type: integer
+          title: Thread Id
+      additionalProperties: false
+      required:
+        - setting
+        - value
+        - why
+        - thread_id
+      title: SettingRequestBody
     KeyEntrustmentBody:
       properties:
         machine:
@@ -35035,6 +35106,53 @@ components:
             - 'null'
           items:
             type: string
+    Apiv3SubscriptionRequest:
+      type: object
+      required:
+        - expires_at
+        - id
+        - setting
+        - state
+        - tool_account_id
+        - value
+        - value_before
+      properties:
+        expires_at:
+          type: string
+        id:
+          type: integer
+        setting:
+          type: string
+          enum:
+            - cache_ttl
+            - entrust_key
+            - mode
+            - preferred_tool
+        state:
+          type: string
+          enum:
+            - approved
+            - done
+            - expired
+            - failed
+            - pending
+            - refused
+        tool_account_id:
+          type: integer
+        value:
+          type: string
+        value_before:
+          type: string
+    Apiv3SubscriptionRequestRecorded:
+      type: object
+      required:
+        - created
+        - request
+      properties:
+        created:
+          type: boolean
+        request:
+          $ref: '#/components/schemas/Apiv3SubscriptionRequest'
     Apiv3TakeAnnouncementResponse:
       type: object
       required:
@@ -51703,50 +51821,6 @@ components:
             - 'null'
         who:
           type: string
-    UiForYouKeyEntrustmentJSON:
-      type: object
-      required:
-        - expires_at
-        - id
-        - label
-        - machine
-        - provider
-        - requester
-        - state
-        - stops_tools
-        - thread_id
-      properties:
-        expires_at:
-          type: string
-        id:
-          type: integer
-        label:
-          type: string
-        machine:
-          type: string
-        provider:
-          type: string
-        requester:
-          type: string
-        state:
-          type: string
-          enum:
-            - approved
-            - done
-            - expired
-            - failed
-            - pending
-            - refused
-        stops_tools:
-          type:
-            - array
-            - 'null'
-          items:
-            type: string
-        thread_id:
-          type:
-            - integer
-            - 'null'
     UiForYouLoginJSON:
       description: forYouLoginJSON is an unseen sign-in from a new address. Fields follow the sorted JSON names, the order the former map encoder used.
       type: object
@@ -51814,7 +51888,6 @@ components:
         - gateway_proposals
         - guide
         - join_requests
-        - key_entrustments
         - launch_consents
         - new_logins
         - pending_agent_invites
@@ -51824,6 +51897,7 @@ components:
         - secret_approvals
         - session_ends
         - short_code
+        - subscription_requests
         - threads
         - unapproved_repositories
       properties:
@@ -51893,12 +51967,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/UiForYouJoinRequestJSON'
-        key_entrustments:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/UiForYouKeyEntrustmentJSON'
         launch_consents:
           type:
             - array
@@ -51953,6 +52021,12 @@ components:
             $ref: '#/components/schemas/UiForYouSessionEndJSON'
         short_code:
           type: boolean
+        subscription_requests:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiForYouSubscriptionRequestJSON'
         threads:
           type:
             - array
@@ -52252,6 +52326,70 @@ components:
         id:
           type: integer
         name:
+          type: string
+    UiForYouSubscriptionRequestJSON:
+      type: object
+      required:
+        - expires_at
+        - id
+        - label
+        - machine
+        - paid
+        - provider
+        - requester
+        - setting
+        - state
+        - stops_tools
+        - thread_id
+        - value
+        - value_before
+        - why
+      properties:
+        expires_at:
+          type: string
+        id:
+          type: integer
+        label:
+          type: string
+        machine:
+          type: string
+        paid:
+          type: boolean
+        provider:
+          type: string
+        requester:
+          type: string
+        setting:
+          type: string
+          enum:
+            - cache_ttl
+            - entrust_key
+            - mode
+            - preferred_tool
+        state:
+          type: string
+          enum:
+            - approved
+            - done
+            - expired
+            - failed
+            - pending
+            - refused
+        stops_tools:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
+        thread_id:
+          type:
+            - integer
+            - 'null'
+        value:
+          type: string
+        value_before:
+          type: string
+        why:
           type: string
     UiForYouThreadJSON:
       description: forYouThreadJSON is an open thread of the viewer in For You. Fields follow the sorted JSON names, the order the former map encoder used.

@@ -1,5 +1,5 @@
 import { currentAppLanguage, tn, tp, translate, translatePlural } from '../i18n/i18n-pure.ts';
-import { keyEntrustmentsSignature } from './for-you-key-entrustment-pure.ts';
+import { subscriptionRequestsSignature } from './for-you-subscription-request-pure.ts';
 import { secretApprovalsSignature } from './for-you-secret-approval-pure.ts';
 import { sessionEndsSignature } from './for-you-session-end-pure.ts';
 import { errorStatus } from '../core/core-pure.ts';
@@ -31,7 +31,7 @@ export type ForYouThread = Omit<PayloadThread, PayloadOnlyKey | 'next_wakeup' | 
 /** The last read as the screen keeps it: the payload with every list present. */
 export type ListKey = 'abandoned_handoffs' | 'compactions' | 'context_sessions' | 'decks'
   | 'disconnections' | 'documents' | 'enrollments' | 'factor_changes' | 'gateway_proposals'
-  | 'join_requests' | 'key_entrustments' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
+  | 'join_requests' | 'subscription_requests' | 'launch_consents' | 'new_logins' | 'pending_agent_invites' | 'permissions' | 'project_alerts'
   | 'questions' | 'secret_approvals' | 'session_ends' | 'unapproved_repositories';
 export type ForYouData = {[K in ListKey]: NonNullable<Payload[K]>} & Pick<Payload, 'badge' | 'short_code' | 'guide' | 'unread'>
   & {all_questions: Question[], threads: ForYouThread[], code_to_set: string,
@@ -157,7 +157,7 @@ export function forYouTopSignature(d?: Partial<ForYouData> | null, done?: Set<nu
     x.launch_consents || [],
     sessionEndsSignature(x.session_ends || []),
     secretApprovalsSignature(x.secret_approvals || []),
-    keyEntrustmentsSignature(x.key_entrustments || []),
+    subscriptionRequestsSignature(x.subscription_requests || []),
     (x.disconnections || []).map((d) => [d.id, d.reason]),
     (x.project_alerts || []).map((a) => [a.id, a.kind, a.new_version, a.spaces || [], !!a.all_spaces]),
     (x.pending_agent_invites || []).map((i) => [i.id, i.thread_id, i.target_agent_id, i.team_id, i.reason, i.spaces || [], !!i.all_spaces]),

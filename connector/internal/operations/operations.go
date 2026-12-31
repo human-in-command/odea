@@ -109,6 +109,7 @@ var Table = map[string]action{
 	"deliver":     (*Operations).deliver,
 	"accept-tool": (*Operations).acceptTool,
 	"entrust-key": (*Operations).entrustKey,
+	"propose-setting": (*Operations).proposeSetting,
 	"handoff":     (*Operations).handoff, "handoff-note": (*Operations).handoffNote,
 	"projects": (*Operations).projects, "who-handles": (*Operations).whoHandles,
 	"usage": (*Operations).usageCmd,

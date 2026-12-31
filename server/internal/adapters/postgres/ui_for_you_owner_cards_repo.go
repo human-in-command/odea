@@ -73,12 +73,16 @@ const forYouOwnerCardsSQL = `
 		) approval),
 		(SELECT COALESCE(jsonb_agg(to_jsonb(entrustment) ORDER BY entrustment."RequestID"), '[]') FROM (
 				SELECT e.id AS "RequestID", e.state AS "RequestState", ta.label AS "Label", ta.provider AS "Provider",
-				       m.name AS "Machine", e.stops_tools AS "StopsTools",
+				       COALESCE(m.name, '') AS "Machine", e.stops_tools AS "StopsTools",
+				       e.tool_account_id AS "ToolAccountID", e.change AS "Setting",
+				       COALESCE(e.value_before, '') AS "ValueBefore", COALESCE(e.value_asked, '') AS "Value",
+				       msg.event_data AS "EventData", msg.content_key_id AS "EventKeyID",
 				       COALESCE(ra.name || '@' || rm.name, '') AS "RequesterHandle", e.thread_id AS "ThreadID",
 				       e.expires_at AS "ExpiresAt"
 				FROM credential_entrustments e
 				JOIN tool_accounts ta ON ta.id = e.tool_account_id
-				JOIN machines m ON m.id = e.machine_id
+				LEFT JOIN machines m ON m.id = e.machine_id
+				LEFT JOIN messages msg ON msg.id = e.message_id
 				LEFT JOIN sessions rs ON rs.id = e.requester_session_id
 				LEFT JOIN agents ra ON ra.id = rs.agent_id
 				LEFT JOIN machines rm ON rm.id = ra.machine_id
@@ -87,6 +91,12 @@ const forYouOwnerCardsSQL = `
 				LIMIT 50
 		) entrustment)
 `
+
+type storedForYouSubscriptionRequest struct {
+	uiports.UIForYouSubscriptionRequestRow
+	EventData  json.RawMessage
+	EventKeyID *string
+}
 
 type storedForYouSessionEnd struct {
 	uiports.UIForYouSessionEndRow
@@ -114,11 +124,37 @@ func (u *UIRepo) ListForYouOwnerCards(ctx context.Context, ownerUserID int64, no
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var entrustments []uiports.UIForYouSubscriptionRequestRow
-	if err := json.Unmarshal(entrustmentsJSON, &entrustments); err != nil {
-		return nil, nil, nil, fmt.Errorf("decode for you key entrustments: %w", err)
+	entrustments, err := u.openForYouSubscriptionRequests(entrustmentsJSON)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	return sessionEnds, approvals, entrustments, nil
+}
+
+func (u *UIRepo) openForYouSubscriptionRequests(encoded []byte) ([]uiports.UIForYouSubscriptionRequestRow, error) {
+	var stored []storedForYouSubscriptionRequest
+	if err := json.Unmarshal(encoded, &stored); err != nil {
+		return nil, fmt.Errorf("decode for you subscription requests: %w", err)
+	}
+	out := make([]uiports.UIForYouSubscriptionRequestRow, 0, len(stored))
+	for _, item := range stored {
+		row := item.UIForYouSubscriptionRequestRow
+		if row.ThreadID != nil && len(item.EventData) > 0 && string(item.EventData) != "null" {
+			plain, err := u.crypto.openMessageEventData(*row.ThreadID, item.EventKeyID, item.EventData)
+			if err != nil {
+				return nil, fmt.Errorf("open why of subscription request %d: %w", row.RequestID, err)
+			}
+			var said struct {
+				Why string `json:"why"`
+			}
+			if err := json.Unmarshal(plain, &said); err != nil {
+				return nil, fmt.Errorf("decode why of subscription request %d: %w", row.RequestID, err)
+			}
+			row.Why = said.Why
+		}
+		out = append(out, row)
+	}
+	return out, nil
 }
 
 func (u *UIRepo) openForYouSessionEnds(ownerUserID int64, encoded []byte) ([]uiports.UIForYouSessionEndRow, error) {

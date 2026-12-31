@@ -19,6 +19,7 @@ type Stores struct {
 	ManagedCredentials toolaccountsports.ManagedCredentialRepository
 	Requests           toolaccountsports.SubscriptionRequestRepository
 	Requesters         toolaccountsports.SubscriptionRequesters
+	Settings           toolaccountsports.SubscriptionSettings
 	CredentialVault    toolaccountsports.CredentialVault
 	ThreadLines        toolaccountsports.ThreadLines
 	Launches           toolaccountsports.LaunchRepository

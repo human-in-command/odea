@@ -17,6 +17,13 @@ type keyEntrustmentBody struct {
 	ThreadID int64  `json:"thread_id" api:"required"`
 }
 
+type settingRequestBody struct {
+	Setting  apiv3.SubscriptionSetting `json:"setting" api:"required"`
+	Value    string                    `json:"value" api:"required,max=80,min=1"`
+	Why      string                    `json:"why" api:"required,max=500,min=1"`
+	ThreadID int64                     `json:"thread_id" api:"required"`
+}
+
 type screenKeyEntrustmentBody struct {
 	AccountID int64  `json:"account_id" api:"required"`
 	Machine   string `json:"machine" api:"required,max=200,min=1"`
@@ -58,15 +65,41 @@ func (h *Handler) handleScreenKeyEntrustment(resp http.ResponseWriter, req *http
 	h.writeKeyEntrustment(resp, req, http.StatusAccepted, request, err)
 }
 
-func (h *Handler) handleApproveKeyEntrustment(resp http.ResponseWriter, req *http.Request) {
-	h.answerKeyEntrustment(resp, req, h.deps.ToolAccounts.ApproveKeyEntrustment)
+func (h *Handler) handleAskSettingChange(resp http.ResponseWriter, req *http.Request) {
+	actor, _ := httpx.ActorFromContext(req.Context())
+	accountID, err := httpx.ParsePositiveID(req.PathValue("account_id"), "account_id")
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	var body settingRequestBody
+	if err := httpx.DecodeJSON(resp, req, &body, keyEntrustmentBodyBytes); err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	request, created, err := h.deps.ToolAccounts.AskSettingChange(req.Context(), actor, toolaccountsports.SettingProposal{
+		AccountID: accountID, Setting: body.Setting, Value: body.Value, Why: body.Why, ThreadID: body.ThreadID,
+	})
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	httpx.WriteJSON(resp, status, apiv3.SubscriptionRequestRecorded{Request: subscriptionRequestToJSON(request), Created: created})
 }
 
-func (h *Handler) handleRefuseKeyEntrustment(resp http.ResponseWriter, req *http.Request) {
-	h.answerKeyEntrustment(resp, req, h.deps.ToolAccounts.RefuseKeyEntrustment)
+func (h *Handler) handleApproveSubscriptionRequest(resp http.ResponseWriter, req *http.Request) {
+	h.answerSubscriptionRequest(resp, req, h.deps.ToolAccounts.ApproveSubscriptionRequest)
 }
 
-func (h *Handler) answerKeyEntrustment(resp http.ResponseWriter, req *http.Request,
+func (h *Handler) handleRefuseSubscriptionRequest(resp http.ResponseWriter, req *http.Request) {
+	h.answerSubscriptionRequest(resp, req, h.deps.ToolAccounts.RefuseSubscriptionRequest)
+}
+
+func (h *Handler) answerSubscriptionRequest(resp http.ResponseWriter, req *http.Request,
 	answer func(context.Context, domain.Actor, int64) (toolaccountsports.SubscriptionRequest, error),
 ) {
 	actor, _ := httpx.ActorFromContext(req.Context())
@@ -76,7 +109,11 @@ func (h *Handler) answerKeyEntrustment(resp http.ResponseWriter, req *http.Reque
 		return
 	}
 	request, err := answer(req.Context(), actor, requestID)
-	h.writeKeyEntrustment(resp, req, http.StatusOK, request, err)
+	if err != nil {
+		httpx.WriteError(resp, req, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(resp, http.StatusOK, apiv3.SubscriptionRequestRecorded{Request: subscriptionRequestToJSON(request)})
 }
 
 func (h *Handler) writeKeyEntrustment(resp http.ResponseWriter, req *http.Request, status int, request toolaccountsports.SubscriptionRequest, err error) {
@@ -85,6 +122,22 @@ func (h *Handler) writeKeyEntrustment(resp http.ResponseWriter, req *http.Reques
 		return
 	}
 	httpx.WriteJSON(resp, status, apiv3.KeyEntrustmentRecorded{Entrustment: keyEntrustmentToJSON(request)})
+}
+
+func subscriptionRequestToJSON(request toolaccountsports.SubscriptionRequest) apiv3.SubscriptionRequest {
+	setting, value := request.Change, request.ValueAsked
+	if request.AsksKey() {
+		setting, value = apiv3.SubscriptionSettingEntrustKey, request.Machine
+	}
+	return apiv3.SubscriptionRequest{
+		ID:            request.ID,
+		ToolAccountID: request.ToolAccountID,
+		Setting:       setting,
+		ValueBefore:   request.ValueBefore,
+		Value:         value,
+		State:         request.State,
+		ExpiresAt:     request.ExpiresAt.UTC(),
+	}
 }
 
 func (h *Handler) handleConnectorEntrustedKey(resp http.ResponseWriter, req *http.Request) {

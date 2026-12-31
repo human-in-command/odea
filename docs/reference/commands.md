@@ -143,6 +143,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea deliver` | `[+ json]` | `--json <payload>`, `--blocked <reason>`, `--thread <id>`, `--summary <line>`, `--file <path>` | deliver structured JSON output or report an explicit blockage for an ephemeral task worker | `livrer` |
 | `odea handoff` | `<session>` | `--reason <text>`, `--tool <tool>`, `--model <id>`, `--effort <level>`, `--cache-ttl <5m\|1h\|default>`, `--level <tier>`, `--approved-by <message>`, `--confirm`, `--confirm-exhausted` | change a session's level, model, or tool (or hand it over): it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it | `relais` |
 | `odea entrust-key` | `<subscription>` | `--machine <machine>`, `--thread <id>` | ask the owner to entrust to Odea an API key found on a machine; the human decides | — |
+| `odea propose-setting` | `<subscription>`, `<setting>`, `<value>` | `--why <text>`, `--thread <id>` | ask the owner of a subscription to change one of its settings; the human decides on a card |
 | `odea accept-tool` | `<tool>` | `--machine <machine>` | accept a free tool detected on a machine, under the owner's delegation | — |
 
 ## Help

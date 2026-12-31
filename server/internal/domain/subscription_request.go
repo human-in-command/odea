@@ -32,6 +32,10 @@ type SubscriptionRequest struct {
 	ExpiresAt          time.Time
 	ClosedAt           *time.Time
 	AnsweredBy         *int64
+	Change             apiv3.SubscriptionSetting
+	ValueBefore        string
+	ValueAsked         string
+	MessageID          *int64
 }
 
 func CheckKeyEntrustable(account ToolAccount, ownerID int64, machine MachineLastSeen, machines []MachineSnapshot) (identity string, stops []string, ref *Refusal) {
@@ -125,7 +129,7 @@ func CheckEntrustmentAsker(actor Actor) *Refusal {
 	if actor.Kind != ActorSession || actor.SessionID <= 0 || actor.UserID <= 0 {
 		return Forbidden(apiv3.CodeSessionRequired,
 			"Only a session can ask this; the owner answers it.",
-			"Use the Subscriptions screen to entrust a key yourself.")
+			"Use the Subscriptions screen to do it yourself.")
 	}
 	return nil
 }
@@ -183,6 +187,9 @@ func CheckEntrustedKeyIdentity(provider, expected string, key APIKey) *Refusal {
 }
 
 func EntrustmentLine(request SubscriptionRequest, label, machine string) string {
+	if !request.AsksKey() {
+		return settingLine(request, label)
+	}
 	subject := fmt.Sprintf("Key of %s on %s", inertText(label), inertText(machine))
 	switch request.State {
 	case apiv3.CredentialEntrustmentPending:
