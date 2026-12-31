@@ -36,6 +36,9 @@ type ownerToolAccountRow struct {
 	AccessMode        domain.AccessMode        `json:"access_mode"`
 	CredentialCustody domain.CredentialCustody `json:"credential_custody"`
 	CredentialState   domain.CredentialState   `json:"credential_state"`
+
+	SwitchesSessionsSince *time.Time `json:"switches_sessions_since"`
+	accountReadings
 }
 
 type ownerQuotaRow struct {
@@ -115,12 +118,15 @@ const ownerToolAccountColumnsSQL = `
 			'manual_only', COALESCE(tac.state = 'confirmed', FALSE),
 			'suspended', COALESCE(tas.state = 'confirmed', FALSE),
 			'resumed', COALESCE(tas.state = 'excluded', FALSE),
+			'switches_sessions_since', CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,
 			'zdr', CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 			'supervised', COALESCE(tasup.state = 'confirmed', FALSE),
 			'auto_pick_state', COALESCE(taap.state, ''),
 			'access_mode', COALESCE(ta.access_mode, ''),
 			'credential_custody', COALESCE(ta.credential_custody, ''),
-			'credential_state', COALESCE(ta.credential_state, '')
+			'credential_state', COALESCE(ta.credential_state, ''),
+			'share_read', ` + accountShareReadSQL + `,
+			'shareless_read', ` + accountSharelessSQL + `
 		) ORDER BY ta.id ASC)
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
@@ -266,8 +272,9 @@ func decodeOwnerToolAccounts(raw []byte) ([]domain.ToolAccount, error) {
 			CredentialCustody:     row.CredentialCustody,
 			CredentialState:       row.CredentialState,
 		}
+		ta.SwitchesSessionsSince = utcTimePtr(row.SwitchesSessionsSince)
 		ta.AutoPick = domain.EffectiveAutoPick(row.AutoPickState, domain.EffectiveAccountBillingTier(ta))
-		out = append(out, domain.WithSubscriptionAccess(ta))
+		out = append(out, row.mark(domain.WithSubscriptionAccess(ta)))
 	}
 	return out, nil
 }

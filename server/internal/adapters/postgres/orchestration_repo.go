@@ -207,7 +207,11 @@ func (r *OrchestrationRepo) UpsertToolAccount(ctx context.Context, acc domain.To
 			}
 		}
 		capabilities, err := readAccountCapabilities(txCtx, querier, out.ID)
+		if err != nil {
+			return err
+		}
 		out.Capabilities = capabilities
+		out, err = markAccountRemainder(txCtx, querier, out)
 		return err
 	})
 	if err != nil {
@@ -240,6 +244,7 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
 		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
+		       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
 		       COALESCE(taap.state, '') AS auto_pick_state,
@@ -279,7 +284,8 @@ func (r *OrchestrationRepo) ListToolAccountsByOwner(ctx context.Context, ownerUs
 		if err := rows.Scan(
 			&ta.ID, &ta.OwnerUserID, &ta.Provider, &ta.Label, &ta.Type,
 			&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
-			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
+			&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed,
+			&ta.SwitchesSessionsSince, &ta.ZDR, &ta.Supervised, &autoPickState,
 			&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
 			&readings.ShareRead, &readings.Shareless,
 		); err != nil {
@@ -314,6 +320,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		billingTier         domain.BillingTier
 		billingTierOverride domain.BillingTier
 		autoPickState       string
+		readings            accountReadings
 	)
 	err := q.QueryRow(ctx, `
 		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
@@ -327,7 +334,8 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
 		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
 		       COALESCE(taap.state, '') AS auto_pick_state,
-		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, '')
+		       COALESCE(ta.access_mode, ''), COALESCE(ta.credential_custody, ''), COALESCE(ta.credential_state, ''),
+		       `+accountReadingsSQL+`
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -356,6 +364,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 		&billingTier, &billingTierOverride, &ta.BillingTierOverrideAt, &ta.PreferredTool, &ta.PromptCacheTTL,
 		&ta.Capabilities, &ta.Key, &ta.CreatedAt, &ta.ManualOnly, &ta.Suspended, &ta.Resumed, &ta.ZDR, &ta.Supervised, &autoPickState,
 		&ta.AccessMode, &ta.CredentialCustody, &ta.CredentialState,
+		&readings.ShareRead, &readings.Shareless,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -366,7 +375,7 @@ func (r *OrchestrationRepo) GetToolAccountByOwnerAndProvider(ctx context.Context
 	ta.BillingTier = domain.NormalizeBillingTier(billingTier, ta.Type)
 	ta.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
 	ta.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(ta))
-	return domain.WithSubscriptionAccess(ta), nil
+	return readings.mark(domain.WithSubscriptionAccess(ta)), nil
 }
 
 func (r *OrchestrationRepo) UpsertQuota(ctx context.Context, ownerUserID int64, qw domain.QuotaWindow) (domain.QuotaWindow, error) {

@@ -1,17 +1,31 @@
 package postgres
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"odea/server/internal/domain"
 )
 
-const accountReadingsSQL = `
-	EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_account_id = ta.id AND rq.utilization IS NOT NULL
-	        AND rq.source NOT IN ('out_of_credit', 'backoff')) AS share_read,
-	EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_account_id = ta.id AND rq.utilization IS NULL
-	        AND rq.resets_at IS NOT NULL AND rq.source NOT IN ('out_of_credit', 'backoff')) AS shareless_read`
+const accountShareReadSQL = `EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_account_id = ta.id
+	AND rq.utilization IS NOT NULL AND rq.source NOT IN ('out_of_credit', 'backoff'))`
+
+const accountSharelessSQL = `EXISTS (SELECT 1 FROM quotas rq WHERE rq.tool_account_id = ta.id
+	AND rq.utilization IS NULL AND rq.resets_at IS NOT NULL AND rq.source NOT IN ('out_of_credit', 'backoff'))`
+
+const accountReadingsSQL = accountShareReadSQL + ` AS share_read, ` + accountSharelessSQL + ` AS shareless_read`
+
+func markAccountRemainder(ctx context.Context, querier Querier, acc domain.ToolAccount) (domain.ToolAccount, error) {
+	var readings accountReadings
+	if err := querier.QueryRow(ctx, `SELECT `+accountReadingsSQL+` FROM tool_accounts ta WHERE ta.id = $1`, acc.ID).Scan(
+		&readings.ShareRead, &readings.Shareless,
+	); err != nil {
+		return acc, fmt.Errorf("read what account %d reports: %w", acc.ID, err)
+	}
+	return readings.mark(acc), nil
+}
 
 type accountReadings struct {
 	ShareRead bool `json:"share_read"`
