@@ -9,7 +9,7 @@ import { tracked } from '../threads/thread-cards.ts';
 import { contextAlerts } from '../sessions/sessions-pure.ts';
 import { rememberRefs } from '../messages/messages.ts';
 import { tp } from '../i18n/i18n-pure.ts';
-import { newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts, withoutGone } from './for-you-pure.ts';
+import { newQuestionsToNotify, referenceTexts, followedThread, screenData, waitingCounts } from './for-you-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { currentSpaces } from '../core/context-filter.ts';
 import { spaceBadgeView } from '../core/context-filter-pure.ts';
@@ -30,6 +30,8 @@ import { restoreSysSections } from './for-you-sys.ts';
 import { systemKeys } from './for-you-system-pure.ts';
 import { FRIEZE_QUERY } from './for-you-frieze-pure.ts';
 import { deckEntries, plainDecks } from './for-you-deck-pure.ts';
+import { acceptRead, dropCard, forYouStep, startRead, type ForYouEffect } from './for-you-gestures-pure.ts';
+import { redrawBlocked } from './for-you-pile-pure.ts';
 import { ptAlertsContext, updateForYouGauges, ptAssemblages, sessionsSilent } from './for-you-ops.ts';
 import { secretApprovalsBox } from './for-you-secret-approval.ts';
 import { sessionEndsBox } from './for-you-session-end.ts';
@@ -69,27 +71,30 @@ function refreshForYouSpaceBadges() {
 function ptBusy(navigation: Navigation, root?: HTMLElement) {
   const el = root || $('#view-pourtoi');
   if (!el) return false;
-  if (ptState.press && navigation !== 'geste') return true;
-  if (!navigation && $$('.pt-q:not(.envoi) .pt-opt input', el).some((b) => b.checked)) return true;
-  if ($('.confirm:not([hidden])', el)) return true;
-  if ($('.pt-pmenu:not([hidden]), .pt-management:not([hidden]), .pt-more-menu:not([hidden])', el)) return true;
-  if ($$('.pt-q[data-dirty]', el).length) return true;
-  if ($('.pt-card.swipe', el)) return true;
-  if (ptState.sends.size) return true;
-  const a = document.activeElement;
-  return !!(a && el.contains(a) && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'));
+  const active = document.activeElement;
+  return redrawBlocked({
+    pressed: ptState.press,
+    checkedOption: $$('.pt-q:not(.envoi) .pt-opt input', el).some((b) => b.checked),
+    openConfirm: !!$('.confirm:not([hidden])', el),
+    openMenu: !!$('.pt-pmenu:not([hidden]), .pt-management:not([hidden]), .pt-more-menu:not([hidden])', el),
+    unsavedText: !!$$('.pt-q[data-dirty]', el).length,
+    swiping: !!$('.pt-card.swipe', el),
+    sending: !!ptState.sends.size,
+    typing: !!(active && el.contains(active) && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')),
+  }, navigation);
+}
+
+function applyBadge(count: number) {
+  if (ptData) ptData.badge = count;
+  updateForYouBadge(count);
+}
+
+function showBadge(effects: ForYouEffect[]) {
+  for (const effect of effects) if (effect.type === 'badge') applyBadge(effect.count);
 }
 
 function forgetCard(rid: number) {
-  ptState.gone.set(rid, ptState.seq);
-  if (!ptData) return;
-  const left = withoutGone(ptData, (id) => id === rid);
-  ptData.questions = left.questions;
-  ptData.decks = (left.decks as ForYouData['decks']);
-  if (Array.isArray(ptData.all_questions)) ptData.all_questions = ptData.all_questions.filter((x) => x.request_id !== rid);
-  if (left.badge == null) return;
-  ptData.badge = left.badge;
-  updateForYouBadge(left.badge);
+  showBadge(dropCard(ptState, rid));
 }
 
 function ptWithdrawnHere(rid: number, doneKey: number | string = rid, settlement: import('./for-you-shared.ts').QuestionSettlement | null = null) {
@@ -97,8 +102,7 @@ function ptWithdrawnHere(rid: number, doneKey: number | string = rid, settlement
   const aDay = drawn !== null && ptTopPart() === drawn.top;
   const q = ptData?.questions?.find((x) => x.request_id === rid) || null;
   const next = ptState.callbacks.followingRow(rid);
-  ptState.done.add(doneKey);
-  forgetCard(rid);
+  showBadge(forYouStep(ptState, { type: 'withdrawn', rid, doneKey }));
   const settled = settlement && settlement.answered_at && !settlement.answered_by_name
     ? { ...settlement, answered_by_name: getCurrentUser()?.display_name || getCurrentUser()?.login || tp('frise.you') }
     : settlement;
@@ -155,7 +159,7 @@ function write(node: HTMLElement, text: string) {
 async function executeRefreshForYou(navigation?: Navigation, options?: unknown, ready?: unknown) {
   const opts = (options as import('../core/core-pure.ts').ReadOptions | undefined);
   if (document.hidden || appEl?.hidden) return;
-  const seq = ++ptState.seq;
+  const seq = startRead(ptState);
   let data: Payload & {code_to_set?: string};
   try {
     // Boot and screen registry pass ready untyped.
@@ -171,7 +175,6 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
   if (seq !== ptState.seq) return;
   rememberRefs(data && data.refs, referenceTexts((data && data.questions) || []));
   ptState.err = null;
-  for (const [rid, last] of ptState.gone) if (last < seq) ptState.gone.delete(rid);
   let threads: import('./for-you-sections-pure.ts').ForYouThread[] = data.threads || [];
   const aFollow = tracked().filter((tid: number) => !threads.some((f) => f.thread_id === tid));
   if (aFollow.length) {
@@ -182,8 +185,8 @@ async function executeRefreshForYou(navigation?: Navigation, options?: unknown, 
         .map(followedThread));
     } catch (e) { /* followed threads will wait for the next read */ }
   }
-  if (seq !== ptState.seq) return;
-  const left = withoutGone(data, (id) => ptState.done.has(id) || ptState.gone.has(id));
+  const left = acceptRead(ptState, seq, data);
+  if (!left) return;
   const questions = (left.questions as Question[]);
   const newEntries = newQuestionsToNotify(questions, ptState.seen, ptState.first);
   ptState.first = false;
@@ -253,10 +256,9 @@ addEventListener('odea:decks-gone', (ev) => {
   const sent = ((ev as CustomEvent).detail as import('../core/change-pure.ts').GoneDeck[]);
   let dropped = false;
   for (const { id, thread } of sent) {
-    const deck = ptData?.decks?.find((d) => d.id === id);
-    if (deck && thread != null && thread !== deck.thread_id && thread !== deck.origin_thread_id) continue;
-    forgetCard(-id);
-    dropped = true;
+    const effects = forYouStep(ptState, { type: 'deck_gone', id, thread });
+    showBadge(effects);
+    if (effects.some((effect) => effect.type === 'redraw_pile')) dropped = true;
   }
   if (!dropped) return;
   if (ptState.sigRendered) ptState.sigRendered.top = '';
@@ -441,6 +443,7 @@ Object.assign(ptState.callbacks, {
   refreshForYou,
   ptWithdrawnHere,
   forgetCard,
+  applyBadge,
   ptUpdateOnPlace,
   redrawThreads: () => {},
   ptQuestion,

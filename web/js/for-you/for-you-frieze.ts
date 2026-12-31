@@ -15,8 +15,9 @@ import { syncSysNav, sysSectionOf, unshowSysSection } from './for-you-sys.ts';
 import { halt } from './for-you-motion.ts';
 import { drawFilter } from './for-you-filter.ts';
 import { CAROUSEL_END_KEY, CAROUSEL_PAST_SIDE, carouselBounds, carouselHistoryRows,
-  carouselInitialKey, carouselPeekItems, carouselPendingRows, carouselPosition, carouselStageRoom, carouselStepKey,
+  carouselPeekItems, carouselPendingRows, carouselPosition, carouselStageRoom, carouselStepKey,
   carouselTrackRows, carouselViewMode, isCarouselPendingKind } from './for-you-shape-pure.ts';
+import { followingKey, newestWhenAnswered, nextPendingKey, selectionAfter } from './for-you-pile-pure.ts';
 import { NO_HISTORY, REQUESTS, filterRows, friezeRows, historyRefTexts, mergePage, openingKey,
   recordSettledQuestion, requestCount, selectedPastPayload, waitingKey, waitingProjects,
   waitingSignatureOf } from './for-you-frieze-pure.ts';
@@ -136,11 +137,9 @@ export function redrawOpen(zone: HTMLElement) {
   if (view.leaving) return;
   const live = drawable();
   let open = view.rows.find((r) => r.key === view.selected);
-  if (open?.kind === 'waiting' && !view.openedHistory && !live.some((q) => q.request_id === open?.rid)) {
-    // A question answered elsewhere gives way to the newest pending one, not to its neighbour (#2822).
-    const next = view.rows.find((r) => r.rid === live[0]?.request_id && isCarouselPendingKind(r.kind));
-    if (next) { view.selected = next.key; open = next; }
-  }
+  // A question answered elsewhere gives way to the newest pending one, not to its neighbour (#2822).
+  const next = view.openedHistory ? null : newestWhenAnswered(view.rows, view.selected, live);
+  if (next) { view.selected = next.key; open = next; }
   const rid = open?.kind === 'waiting' ? open.rid : shownRid(zone);
   drawCard(zone, live.find((q) => q.request_id === rid) || null);
 }
@@ -159,12 +158,12 @@ function shownRows() {
 function ensureSelected() {
   if (view.openedHistory && view.rows.some((r) => r.key === view.openedHistory)) return;
   view.openedHistory = null;
-  if (view.track.some((r) => r.key === view.selected) || cards.kept(view.selected)) return;
-  if (view.selected === CAROUSEL_END_KEY && view.pending.length > 0) {
+  const kept = !!cards.kept(view.selected);
+  const next = selectionAfter(view.rows, view.track, view.pending, view.selected, kept);
+  if (next !== view.selected && view.selected === CAROUSEL_END_KEY && view.pending.length > 0) {
     view.navDir = (-CAROUSEL_PAST_SIDE as -1 | 1);
   }
-  const openKey = openingKey(view.rows);
-  view.selected = openKey && view.pending.some((r) => r.key === openKey) ? openKey : carouselInitialKey(view.track);
+  view.selected = next;
 }
 
 export const deferLeave = (wait: number, after: () => void) => {
@@ -394,8 +393,7 @@ function update() {
 
 const currentRow = () => view.track.find((r) => r.key === view.selected) || cards.kept(view.selected) || undefined;
 
-const nextPendingFrom = (key: string) => carouselStepKey(view.track, key, 1)
-  || view.pending.find((r) => r.key !== key)?.key || null;
+const nextPendingFrom = (key: string) => nextPendingKey(view.track, view.pending, key);
 
 const cards = systemPane({
   open: currentRow,
@@ -407,8 +405,7 @@ const cards = systemPane({
 
 export function followingRow(rid: number) {
   if (!stageConnected() || !$('#view-pourtoi.on')) return null;
-  const cur = view.pending.find((r) => r.key === view.selected);
-  return cur?.rid === rid ? nextPendingFrom(cur.key) : null;
+  return followingKey(view.track, view.pending, view.selected, rid);
 }
 
 export function leaveFor(key: string, wait: number = 0) {

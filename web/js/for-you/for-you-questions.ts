@@ -6,7 +6,8 @@ import { PROGRESS_CHECK } from '../composer/shortcuts-pure.ts';
 import { refNodes, renderText } from '../messages/messages.ts';
 import { currentAppLanguage, tp } from '../i18n/i18n-pure.ts';
 import { getCurrentUser } from '../shell/state.ts';
-import { REREAD_MS, failureKey, sendChecked, sendLabel } from './for-you-send-pure.ts';
+import { REREAD_MS, failureKey, sendLabel } from './for-you-send-pure.ts';
+import { createForYouGestures } from './for-you-gestures-pure.ts';
 import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.ts';
 import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.ts';
 import { t } from '../i18n/i18n.ts';
@@ -19,7 +20,6 @@ import {
 export type Question = import('./for-you-sections-pure.ts').Question;
 export type QuestionSettings = import('./for-you-shared.ts').QuestionSettings;
 export type ThreadStream = HTMLElement & {__stuck?: boolean, __questionRepliedAt?: number};
-type AnswerReply = import('../../../tests/front/types/api.generated.js').UiQuestionAnswerJSON;
 type CloseReply = import('../../../tests/front/types/api.generated.js').UiQuestionCloseJSON;
 
 export { PROGRESS_CHECK };
@@ -74,43 +74,11 @@ function paintFailure(qEl: HTMLElement) {
 }
 
 function settle(qEl: HTMLElement) {
-  ptState.failed.delete(Number(qEl.dataset.rid));
   if (qEl.classList.contains('pt-q-thread')) veilResolved(qEl);
   else dismissResolved(qEl);
 }
 
-async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
-  const rid = Number(qEl.dataset.rid);
-  if (ptState.done.has(rid) || ptState.inFlight.has(rid)) return 'vide';
-  const opts = fixed ? [] : $$('.pt-opt input', qEl).map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
-  const text = fixed || $('.pt-text', qEl).value.trim();
-  if (!opts.length && !text) return 'vide';
-  ptState.inFlight.add(rid);
-  ptState.sends.add(`answer-${rid}`);
-  qEl.classList.add('envoi');
-  const body: {request_id: number, options?: number[], body?: string} = { request_id: rid };
-  if (opts.length) body.options = opts;
-  if (text) body.body = text;
-  const outcome = await sendChecked({
-    failed: ptState.failed.has(rid),
-    post: () => api('POST', '/api/v3/ui/answer', body),
-    read: () => api('GET', `/api/v3/ui/requests/${rid}`, undefined, { delayMs: REREAD_MS }),
-    viewerUserId: getCurrentUser()?.id ?? null,
-  });
-  ptState.inFlight.delete(rid);
-  ptState.sends.delete(`answer-${rid}`);
-  if (outcome.state !== 'sent') {
-    qEl.classList.remove('envoi');
-    if (outcome.state === 'settled') settle(qEl);
-    else if (outcome.state === 'failed') {
-      ptState.failed.set(rid, { kind: outcome.kind, error: outcome.error, fixed: !!fixed });
-      paintFailure(qEl);
-      window.dispatchEvent?.(new Event('pt-card-grew'));
-    }
-    return 'echec';
-  }
-  const reply = (outcome.response as AnswerReply | null | undefined);
-  ptState.failed.delete(rid);
+function followAnswer(qEl: HTMLElement) {
   const card = qEl.closest('.pt-card');
   if (card) card.classList.add('sent');
   // Clear .attend and freeze scroll in thread view so ResizeObserver/followThread do not jump down.
@@ -126,17 +94,31 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
     });
     if (!stream.__stuck) stream.__questionRepliedAt = Date.now();
   }
-  const serverOpts = reply?.request?.options;
-  const serverText = reply?.request?.text;
-  ptState.callbacks.ptWithdrawnHere(rid, rid, {
-    answer_options: Array.isArray(serverOpts) && serverOpts.length ? serverOpts : (opts.length ? opts : undefined),
-    answer_text: serverText || text || undefined,
-    answered_at: reply?.request?.answered_at || new Date().toISOString(),
-    ...(reply?.answer_state ? { answer_mode: reply.answer_state.mode, answer_state: reply.answer_state } : {}),
+}
+
+async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
+  const rid = Number(qEl.dataset.rid);
+  const options = fixed ? [] : $$('.pt-opt input', qEl).map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0);
+  const text = fixed || $('.pt-text', qEl).value.trim();
+  let result: 'vide' | 'ok' | 'echec' = 'vide';
+  const gesture = createForYouGestures(ptState, {
+    post: (path, body) => api('POST', path, body),
+    read: (path) => api('GET', path, undefined, { delayMs: REREAD_MS }),
+    viewer: () => getCurrentUser()?.id ?? null,
+    now: () => new Date().toISOString(),
+    show: (effect) => {
+      if (effect.type === 'not_sent') { result = 'echec'; qEl.classList.remove('envoi'); }
+      if (effect.type === 'settle') settle(qEl);
+      if (effect.type === 'show_failure') { paintFailure(qEl); window.dispatchEvent?.(new Event('pt-card-grew')); }
+      if (effect.type === 'answer_sent') { result = 'ok'; followAnswer(qEl); ptState.callbacks.ptWithdrawnHere(rid, rid, effect.settlement); }
+      if (effect.type === 'erase_draft') ptEraseDraft(effect.rid);
+      if (effect.type === 'say_sent') qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
+    },
   });
-  ptEraseDraft(rid);
-  qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
-  return 'ok';
+  const sending = gesture({ type: 'answer_pressed', rid, options, text, fixed: !!fixed });
+  if (ptState.inFlight.has(rid)) qEl.classList.add('envoi');
+  await sending;
+  return result;
 }
 
 function ptConfidence(q: { confidences?: number[]|null }, i: number) {
