@@ -6437,6 +6437,9 @@ export interface DomainChainRefusal {
 /** Go: odea/server/internal/domain.ChoiceKind */
 export type DomainChoiceKind = 'global_mcp' | 'repository' | 'repository_zdr' | 'root' | 'tool' | 'tool_account' | 'trusted_root';
 
+/** Go: odea/server/internal/domain.ChoiceProperty */
+export type DomainChoiceProperty = 'automatic' | 'manual';
+
 /** Go: odea/server/internal/domain.ClosedColdEvent */
 export interface DomainClosedColdEvent {
   days: number;
@@ -7611,6 +7614,9 @@ export type DomainPendingInviteState = 'approved_team' | 'approved_thread' | 'ca
 /** Go: odea/server/internal/domain.PresetPlace */
 export type DomainPresetPlace = 'both' | 'for_you' | 'thread';
 
+/** Go: odea/server/internal/domain.PriceProperty */
+export type DomainPriceProperty = 'free' | 'paid';
+
 /** Go: odea/server/internal/domain.ProposalOperation */
 export type DomainProposalOperation = 'archive' | 'edit';
 
@@ -7629,6 +7635,9 @@ export interface DomainQuestionReminderEvent {
   remind_at?: string;
   request_id?: number;
 }
+
+/** Go: odea/server/internal/domain.RemainderProperty */
+export type DomainRemainderProperty = 'not_readable' | 'readable';
 
 /** Go: odea/server/internal/domain.RemoveCause */
 export type DomainRemoveCause = 'availability' | 'departure' | 'gateway' | 'left_self' | 'muted' | 'requested' | 'session_ended' | 'system' | 'team';
@@ -7682,6 +7691,15 @@ export interface DomainRequestWithdrawnEvent {
   reason?: string;
   request_id?: number;
 }
+
+/** Go: odea/server/internal/domain.RetentionProperty */
+export type DomainRetentionProperty = 'guaranteed' | 'not_guaranteed';
+
+/** Go: odea/server/internal/domain.ReturnTimeProperty */
+export type DomainReturnTimeProperty = 'known' | 'not_known';
+
+/** Go: odea/server/internal/domain.RunsOnProperty */
+export type DomainRunsOnProperty = 'machine' | 'provider';
 
 /** Go: odea/server/internal/domain.SecretForHumanEvent */
 export interface DomainSecretForHumanEvent {
@@ -7782,6 +7800,16 @@ export interface DomainStepStatusEvent {
   previous_body?: string;
   step_id?: number;
   to: Apiv3ThreadStepStatus;
+}
+
+/** Go: odea/server/internal/domain.SubscriptionProperties */
+export interface DomainSubscriptionProperties {
+  remainder: DomainRemainderProperty;
+  return_time: DomainReturnTimeProperty;
+  price: DomainPriceProperty;
+  runs_on: DomainRunsOnProperty;
+  choice: DomainChoiceProperty;
+  retention: DomainRetentionProperty;
 }
 
 /** Go: odea/server/internal/domain.ThreadEvent */
@@ -9121,6 +9149,7 @@ export interface ToolaccountsLevelsPanelAccountJSON {
   retry_at: string | null;
   retry_attempt: number;
   retry_reason: string | null;
+  properties: DomainSubscriptionProperties;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/toolaccounts.levelsPanelCandidateJSON */
@@ -11427,6 +11456,7 @@ export interface UiQuotaAccountItem {
   usage_7d: UiQuotaUsage7d;
   availability: UiQuotaAvailability;
   mode: Apiv3SubscriptionMode;
+  properties: DomainSubscriptionProperties;
   access_mode: Apiv3AccessMode;
   credential_custody: Apiv3CredentialCustody;
   credential_state: Apiv3CredentialState;

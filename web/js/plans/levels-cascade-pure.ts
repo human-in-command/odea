@@ -43,7 +43,7 @@ export type LevelView = {
 };
 
 export type LevelsView = {
-  accounts?: Array<{id?: number|null, provider?: string, billing_tier?: string|null, retry_at?: string|null, retry_attempt?: number|null, filling?: number|null, pace?: number|null}>;
+  accounts?: Array<{id?: number|null, provider?: string, billing_tier?: string|null, retry_at?: string|null, retry_attempt?: number|null, filling?: number|null, pace?: number|null, properties?: import('../../../tests/front/types/api.generated.js').DomainSubscriptionProperties|null}>;
   levels?: LevelView[];
   newer_models?: import('./levels-panel-newer-pure.ts').NewerModel[]|null;
   unread?: readonly string[];
@@ -209,7 +209,7 @@ function buildAccountIndex(view: LevelsView|null|undefined, names: Map<string|nu
     if (pa && normTier(pa.billing_tier)) return normTier(pa.billing_tier);
     const qs = quotaAccountsFor(prov, id);
     if (qs.length) return providerBillingTier(qs);
-    return prov === 'local' ? 'local' : 'paid';
+    return 'paid';
   };
 
   return { panelById, panelByProv, quotaById, quotaByProv, panelAccountFor, quotaAccountsFor, resolveName, resolveTier };
@@ -237,7 +237,8 @@ function normalizeCandidate(raw: RawCandidate, idx: number, accountIndex: Return
 
   const filling = raw.filling != null && Number.isFinite(Number(raw.filling)) ? Number(raw.filling) : null;
   const pace = raw.pace != null && Number.isFinite(Number(raw.pace)) ? Number(raw.pace) : null;
-  const unmeasuredFree = billingTier === 'free' && filling == null && pace == null;
+  const properties = pa?.properties ?? qs[0]?.properties;
+  const unmeasuredFree = billingTier === 'free' && properties?.remainder === 'not_readable';
 
   const accountTitle = accountIndex.resolveName(provider, accountId);
   const pairLabel = subscriptionToolPair(accountTitle, tool);

@@ -136,7 +136,7 @@ test('buildLevelsCascade renders exact server order, groups multi-model provider
       },
     ],
     accounts: [
-      { id: 1, provider: 'opencode', label: 'OpenCode Zen', billing_tier: 'free' },
+      { id: 1, provider: 'opencode', label: 'OpenCode Zen', billing_tier: 'free', properties: { price: 'free', runs_on: 'provider', remainder: 'not_readable' } },
       { id: 2, provider: 'google', label: 'Google', billing_tier: 'paid', filling: 31, pace: 0.56 },
       { id: 3, provider: 'xai', label: 'xAI', billing_tier: 'free', filling: 100 },
       { id: 4, provider: 'openrouter', label: 'OpenRouter', billing_tier: 'free', retry_at: '2026-12-14T12:14:00Z', retry_attempt: 2 },
@@ -166,6 +166,10 @@ test('buildLevelsCascade renders exact server order, groups multi-model provider
   assert.equal(paused.why.badge, '↻ dans 14 min');
   const unm = std.excluded.find((c) => c.reason === 'unknown_filling');
   assert.equal(unm.why.badge, 'Non mesuré');
+
+  view.accounts[0].properties.remainder = 'readable';
+  const read = buildLevelsCascade(view, null, quotaAccounts, NOW).find((i) => i.rank === 20);
+  assert.equal(read.primary.unmeasuredFree, false, 'a reading missing for now does not make it unmeasured');
 
   const maxTier = items.find((i) => i.rank === 50);
   assert.equal(maxTier.isMax, true);
