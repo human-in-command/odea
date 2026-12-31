@@ -57,6 +57,8 @@ func TestE2ECodeBench(t *testing.T) {
 	write(filepath.Join(home, ".grok", "config.toml"), "[features]\ntelemetry = false\n[telemetry]\ntrace_upload = false\n"+
 		"[cli]\nauto_update = false\n[harness]\ndisable_workspace_teleport = true\n[diagnostics]\nerror_reporting = false\n")
 
+	write(filepath.Join(home, ".grok", "auth.json"), `{"access_token":"placeholder","user_id":"trial"}`)
+
 	machine := uniqueName("bench")
 	enrolled := c.do(t, http.MethodPost, "/api/v3/enroll", authNone(),
 		withJSON(t, map[string]any{"machine": machine, "account": c.adminLogin}))
@@ -149,11 +151,13 @@ func TestE2ECodeBench(t *testing.T) {
 
 	var machineID int64
 	var sessions []e2eSession
+	var seen string
 	readMachine := func(t *testing.T) bool {
 		r := c.do(t, http.MethodGet, "/api/v3/machines", c.authOperator(t))
 		r.RequireStatus(t, http.StatusOK)
 		sessions = nil
-		installed := 0
+		installed := map[string]bool{}
+		seen = ""
 		for _, raw := range extractListField(t, r.JSONMap(t), "machines") {
 			m, ok := raw.(map[string]any)
 			if !ok || m["machine"] != machine {
@@ -168,12 +172,16 @@ func TestE2ECodeBench(t *testing.T) {
 			}
 			for _, i := range extractListField(t, m, "installations") {
 				im := i.(map[string]any)
-				if tool, _ := im["tool"].(string); (tool == "vibe" || tool == "grok") && im["credential_missing"] != true {
-					installed++
+				tool, _ := im["tool"].(string)
+				if tool == "vibe" || tool == "grok" {
+					seen += fmt.Sprintf("%s(credential_missing=%v) ", tool, im["credential_missing"])
+					if im["credential_missing"] != true {
+						installed[tool] = true
+					}
 				}
 			}
 		}
-		return installed == 2
+		return len(installed) == 2
 	}
 
 	var first e2eSession
@@ -182,6 +190,7 @@ func TestE2ECodeBench(t *testing.T) {
 	asWitness := c.authSession(witness.IDStr)
 
 	launched := check("launch a vibe session", true, func(t *testing.T) string {
+		t.Cleanup(func() { t.Logf("tools last seen on the machine: %s", seen) })
 		await(t, "both fake tools to be declared", func() bool { return readMachine(t) })
 		for _, choice := range [][2]string{{"tool", "vibe"}, {"tool", "grok"}, {"root", root}, {"repository", repo}} {
 			c.do(t, http.MethodPost, "/api/v3/ui/machines/choices", c.authOperator(t),

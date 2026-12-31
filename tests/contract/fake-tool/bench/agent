@@ -13,6 +13,8 @@ if [[ "${1:-}" == --help ]]; then
     exit 0
 fi
 
+[[ " $* " == *" --prompt "* || " $* " == *" --prompt-file "* || " $* " == *" -p "* ]] || exit 0
+
 prompt="" session="" out="" resumed=0
 while (($#)); do
     case "$1" in
