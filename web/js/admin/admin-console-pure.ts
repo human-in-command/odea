@@ -69,6 +69,7 @@ export type AdmUser = {
   login?: string|null;
   display_name?: string|null;
   platform_admin?: boolean;
+  kind?: DomainAccountKind;
   state?: string;
   created_at?: string|null;
   machine_count?: number;
@@ -264,8 +265,14 @@ export function accessLinkAction(user: AdmUser, selfLogin: string|null, links: A
   return user.state === 'suspended' ? { kind: 'none' } : { kind: 'create' };
 }
 
+export function canWithdrawAdministrator(user: AdmUser, viewerKind: string|null|undefined): boolean {
+  return viewerKind === 'administration' && !!user.platform_admin && user.kind !== 'administration';
+}
+
 export function accessLinkRefusalText(code: unknown, retryAfterSeconds: unknown): string|null {
   if (code === 'wrong_interface_code') return tp('lock.wrong_code');
+  if (code === 'identifier_taken') return tp('adm.login_taken');
+  if (code === 'invalid_field') return tp('adm.login_rule');
   if (code !== 'locked') return null;
   return tp('access.locked', { minutes: Math.ceil((Number(retryAfterSeconds) || 60) / 60) });
 }
@@ -280,7 +287,7 @@ export function filterMachines(machines: AdmMachine[]|null|undefined, { query = 
 
 const SYSTEM_FIELDS = ['version', 'commit', 'db_ok', 'active_sessions', 'active_machines',
   'pending_enrollments', 'unknown_migrations'];
-const USER_FIELDS = ['id', 'login', 'display_name', 'platform_admin', 'state',
+const USER_FIELDS = ['id', 'login', 'display_name', 'platform_admin', 'kind', 'state',
   'machine_count', 'session_count', 'created_at'];
 const ORG_FIELDS = ['id', 'name', 'member_count', 'team_count'];
 const MACHINE_FIELDS = ['name', 'owner_login', 'owner_name', 'online', 'retired',

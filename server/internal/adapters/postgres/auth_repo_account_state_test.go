@@ -9,6 +9,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -22,6 +23,11 @@ func TestTwoAdministratorsSuspendingEachOtherKeepOne(t *testing.T) {
 	if err := postgres.Migrate(ctx, pool); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
+	repo := postgres.NewAuthRepo(pool)
+	factor, err := shared.HashPersonalCode("the admin code")
+	if err != nil {
+		t.Fatalf("hash code: %v", err)
+	}
 	seedAdmin := func(login, hash string) (id int64) {
 		t.Helper()
 		if err := pool.QueryRow(ctx, `
@@ -29,6 +35,9 @@ func TestTwoAdministratorsSuspendingEachOtherKeepOne(t *testing.T) {
 			VALUES ($1, $1, $2, TRUE) RETURNING id
 		`, login, login+"@example.test").Scan(&id); err != nil {
 			t.Fatalf("seed admin %s: %v", login, err)
+		}
+		if err := repo.UpsertCodeAuthFactor(ctx, id, factor); err != nil {
+			t.Fatalf("seed code %s: %v", login, err)
 		}
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ui_sessions (token_hash, user_id, short_code, expires_at)
@@ -42,7 +51,7 @@ func TestTwoAdministratorsSuspendingEachOtherKeepOne(t *testing.T) {
 	second := seedAdmin("second-admin", strings.Repeat("b", 64))
 
 	service := authapp.NewService(postgres.NewTxManager(pool),
-		authapp.Stores{AccountStates: postgres.NewAuthRepo(pool)}, ports.RealClock{})
+		authapp.Stores{AccountStates: repo}, ports.RealClock{})
 	suspend := func(actor, target int64, done chan<- error) {
 		_, err := service.SetAccountState(ctx, domain.AccountStateRequest{
 			ActorUserID: actor, TargetUserID: target,

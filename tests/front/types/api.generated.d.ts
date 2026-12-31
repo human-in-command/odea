@@ -5216,6 +5216,13 @@ export interface AuthAdminAccountStateJSON {
   state: DomainOrgAccountState;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.adminAdministratorJSON */
+export interface AuthAdminAdministratorJSON {
+  user_id: number;
+  login: string;
+  platform_admin: boolean;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleEncryptionJSON */
 export interface AuthAdminConsoleEncryptionJSON {
   mode: DomainContentEncryptionMode;
@@ -12182,6 +12189,7 @@ export interface Routes {
   'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
   'POST /api/v3/admin/access-links/{link_id}/revoke': AuthAccessLinkJSON;
+  'POST /api/v3/admin/administration-accounts': AuthCreatedAccessLinkJSON;
   'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': UiMachineMergedJSON;
@@ -12194,6 +12202,7 @@ export interface Routes {
   'POST /api/v3/admin/threads/{thread_id}/rename': UiAdminThreadRenamedJSON;
   'POST /api/v3/admin/threads/{thread_id}/reopen': UiAdminThreadReopenedJSON;
   'POST /api/v3/admin/users/{user_id}/access-link': AuthCreatedAccessLinkJSON;
+  'POST /api/v3/admin/users/{user_id}/administrator/withdraw': AuthAdminAdministratorJSON;
   'POST /api/v3/breadcrumbs': Apiv3SendBreadcrumbResponse;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
