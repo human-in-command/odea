@@ -146,7 +146,7 @@
   "tests/front/usage": 3,
   "tests/front/viewer": 5,
   "tests/front/wakeups": 5,
-  "tools": 11,
+  "tools": 15,
   "web": 6,
   "web/css": 81,
   "web/guest": 14,
