@@ -143,10 +143,15 @@ type stubRelayRepo struct {
 	stubSuccessorRepo
 	relay      domain.SessionDetail
 	hadAddress bool
+	live       []domain.SessionDetail
 }
 
-func (r *stubRelayRepo) ResolveRelayToWrite(context.Context, int64, int64, string) (domain.SessionDetail, bool, bool, error) {
-	return r.relay, true, r.hadAddress, nil
+func (r *stubRelayRepo) ListLiveSessionsByAgent(context.Context, int64, int64) ([]domain.SessionDetail, error) {
+	return r.live, nil
+}
+
+func (r *stubRelayRepo) ResolveRelayToWrite(_ context.Context, _, sessionID int64, _ string) (domain.SessionDetail, bool, bool, error) {
+	return r.relay, sessionID != r.relay.ID, r.hadAddress, nil
 }
 
 func TestResolveTargetBySessionCodeReachesTheCurrentRelay(t *testing.T) {
@@ -176,9 +181,13 @@ func TestResolveTargetBySessionCodeReachesTheCurrentRelay(t *testing.T) {
 	}
 	endedAt := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
 	repo.relay.EndedAt = &endedAt
+	repo.live = []domain.SessionDetail{repo.sessions["old1a"], relayAt(200, "worker", "older")}
 	_, err = svc.resolveTarget(context.Background(), actor, "#old1a")
 	if !errors.As(err, &refusal) || refusal.Code != apiv3.CodeSessionEnded ||
 		!strings.Contains(refusal.Error(), "worker-gemini@box-a#new2b has ended: worker@box-a#old1a handed over to it") {
 		t.Fatalf("open named session, ended current relay: %v", err)
+	}
+	if strings.Contains(refusal.WhatToDo, "#old") || strings.Contains(refusal.WhatToDo, "pulse") {
+		t.Fatalf("the hint sends back to a session that handed over: %q", refusal.WhatToDo)
 	}
 }
