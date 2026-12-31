@@ -237,7 +237,7 @@ for (const organization of [false, true]) {
     run(2000);
     assert.deepEqual(circles(route.plots), circles(graph.g5.islands));
     assert.notDeepEqual(circles(route.plots), former);
-    assert.equal(graph.cityBoardAsked, route.asked, 'the redraw after the glide asks for the same tracks');
+    assert.equal(graph.circuitBoardAsked, route.asked, 'the redraw after the glide asks for the same tracks');
   });
 
   test(`a session arriving during a tidying causes no circle or tower jump and stays in its circle, ${organization ? 'with' : 'without'} an organization`, () => {

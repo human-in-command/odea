@@ -1,6 +1,6 @@
 import { PICK } from './network-circuit-threads-pure.ts';
 import { keptName } from './network-tap-pure.ts';
-import { cityPick } from './network-circuit-pick.ts';
+import { circuitPick } from './network-circuit-pick.ts';
 import { $, navigate } from '../core/core.ts';
 import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
@@ -12,7 +12,7 @@ import type {
   AgentViz, HumanViz, NetworkGraph, SceneLink, SceneNode, ThreadViz,
 } from '../../../tests/front/types/network-scene.ts';
 
-type CityHit = { kind?: number; node?: SceneNode; link?: SceneLink | null };
+type CircuitHit = { kind?: number; node?: SceneNode; link?: SceneLink | null };
 
 const RESTED_PX = 2, RESTED_AFTER = 1000;
 
@@ -37,8 +37,8 @@ export function onNodeHover(node: SceneNode | null | undefined): void {
   else if (!graph.hoverLink) hideTip();
 }
 
-function cityTarget(cx: number, cy: number, finger: boolean): CityHit | null {
-  const g = graph, hit = cityPick(cx, cy, finger) as CityHit | null;
+function circuitTarget(cx: number, cy: number, finger: boolean): CircuitHit | null {
+  const g = graph, hit = circuitPick(cx, cy, finger) as CircuitHit | null;
   // Touch has no hover; return press target directly without sticky label lock.
   if (finger) return hit;
   const kept = keptName(hit, g.nameRead as { node: SceneNode; left: number; right: number; top: number; bottom: number } | null | undefined, cx, cy, {
@@ -47,10 +47,10 @@ function cityTarget(cx: number, cy: number, finger: boolean): CityHit | null {
     there: (node: SceneNode) => g.nodes.get(node.id) === node,
   });
   g.nameRead = kept.read;
-  return kept.hit as CityHit | null;
+  return kept.hit as CircuitHit | null;
 }
 
-export function cityHover(cx: number | null, cy: number | null): void {
+export function circuitHover(cx: number | null, cy: number | null): void {
   const g = graph;
   if (!g.G || !g.V || !g.host) return;
   if (cx === null || cy === null) { g.nameRead = null; g.hoverRepo = null; }
@@ -59,7 +59,7 @@ export function cityHover(cx: number | null, cy: number | null): void {
     if (rested !== g.hoverNode) onNodeHover(rested);
     return;
   }
-  const hit = cx === null || cy === null ? null : cityTarget(cx, cy, false);
+  const hit = cx === null || cy === null ? null : circuitTarget(cx, cy, false);
   const node = hit?.node || null, link = hit?.link || null;
   let hoverRepo = cx !== null && cy !== null ? plateUnder(cx, cy) : null;
   if (!hoverRepo && !node && !link && cx !== null && cy !== null && g.lastEllipses?.length) {
@@ -133,6 +133,6 @@ export function screenTarget(cx: number, cy: number, finger: boolean): SceneNode
   if (!graph.G || !graph.V || !graph.host) return null;
   const rested = finger ? null : restedOn(cx, cy);
   if (rested) return rested;
-  const hit = cityTarget(cx, cy, finger);
+  const hit = circuitTarget(cx, cy, finger);
   return hit?.node || (hit?.link && graph.nodes.get(hit.link.target.id)) || null;
 }

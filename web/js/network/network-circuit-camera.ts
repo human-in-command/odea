@@ -52,7 +52,7 @@ interface CircuitCamGraph {
   host: HTMLElement;
   aviz: Map<string, { n: CircuitNode }>;
   netEnds?: Map<string, Set<string>>;
-  cityGoldIds?: Set<string>;
+  circuitGoldIds?: Set<string>;
   userMoved?: boolean;
   interacting?: boolean;
   circuitCamera?: CameraState;
@@ -69,7 +69,7 @@ function flyTo(g: CircuitCamGraph, n: CircuitNode) {
   const lift = columnHead(0).ts * 0.42;
   const stands = (m: CircuitNode) => ({ x: m.x, z: m.z, h: Math.max(0, m.y - lift) });
   const points = n.sess ? [stands(n)] : [...(g.netEnds?.get(n.id) || [])].flatMap((id) => { const v = g.aviz.get(id); return v ? [stands(v.n)] : []; });
-  if (g.cityGoldIds?.has(n.id)) points.push({ x: 0, z: 0, h: HUMAN_HIGH });
+  if (g.circuitGoldIds?.has(n.id)) points.push({ x: 0, z: 0, h: HUMAN_HIGH });
   if (!points.length) return;
   const host = g.host.getBoundingClientRect(), sheet = document.querySelector('.ov-side');
   const rect = sheet?.getBoundingClientRect();

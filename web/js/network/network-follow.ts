@@ -6,7 +6,7 @@ import { sceneGraph } from './network-facts.ts';
 import { rendered } from './network-renders.ts';
 import { viewZoomedIn } from './network-circuit-heads.ts';
 import { circuitPlateScale, circuitProjectPolicy } from './network-circuit-names-pure.ts';
-import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.ts';
+import { TEAM_SPOTS, boxesMeet, circuitSlot, platesLift, shiftInside } from './network-labels-pure.ts';
 import { towerBoxes } from './network-circuit-pick.ts';
 
 const PHONE_VIEW_PX = 600, PHONE_PLATE = 0.6;
@@ -117,7 +117,7 @@ function placeTeams(
       return { x, z, k, center, ahead: at.z <= 1 && Math.abs(dx) < wp,
         rect: { g: at.x - wp * center, d: at.x + wp * (1 - center), h2: at.y - hp / 2, b: at.y + hp / 2 } };
     });
-    const i = citySlot(spots.length, teamSpots.get(q.id)!, [(n: number) => {
+    const i = circuitSlot(spots.length, teamSpots.get(q.id)!, [(n: number) => {
       const { ahead, rect } = spots[n];
       return ahead && rect.h2 >= zone.haut + 4 && rect.b <= hPx * 2 - zone.bas - 4
         && !out.obstacles.some((o) => boxesMeet(rect, o)) && !towers.some((o) => boxesMeet(rect, o));

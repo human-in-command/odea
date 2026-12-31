@@ -18,7 +18,7 @@ const { CIRCUIT } = await load('network/network-render-views.ts');
 const { buildGeometries } = await load('network/network-geometries.ts');
 const { forgetPalette } = await load('network/network-palette.ts');
 const { PALETTES } = await load('shell/theme-pure.ts');
-const { activateNode, cityHover, onNodeHover } = await load('network/network-pointer.ts');
+const { activateNode, circuitHover, onNodeHover } = await load('network/network-pointer.ts');
 const { followIslands } = await load('network/network-follow.ts');
 const { readZoom } = await load('network/network-circuit-heads.ts');
 const { PLATE_MIN_PX } = await load('network/network-g5-facts.ts');
@@ -110,7 +110,7 @@ test('a thread without a ring is not named, and the name of the human leaves wit
     return el.style.opacity !== '0';
   };
   graph.circuitRinged = new Set(['t:ringed']);
-  graph.cityRings = new Map();
+  graph.circuitRings = new Map();
   assert.equal(named('t:ringed', { x: 0, y: 0, z: 0 }), true);
   assert.equal(named('t:bare', { x: 0, y: 0, z: 0 }), false);
   assert.equal(named('h:me', { x: 0.2, y: 0.1, z: 0.5 }, { hum: true }), true);
@@ -124,7 +124,7 @@ test('no name is written on the ground of the human', () => {
     return { key, el: env.doc.createElement('div'), nx: 400, ny: 250, y: 250, ...extra };
   };
   graph.circuitRinged = new Set(['t:ringed']);
-  graph.cityRings = new Map();
+  graph.circuitRings = new Map();
   const thread = label('t:ringed', { ny: 300, y: 300 });
   resolveCircuitNames([thread], 800, 500, null, []);
   assert.notEqual(thread.el.style.opacity, '0', 'alone, the thread is named');
@@ -194,10 +194,10 @@ test('a gold track of the human lightens when its thread is set forward by a hov
     scene();
     const points = [{ x: 0, z: 0 }, { x: 60, z: 0 }, { x: 120, z: 0 }, { x: 180, z: 0 }];
     graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
-    graph.cityBoard = new Map([['h:me', { pad: true, spot: 0.5, tracks: [{ points, end: 'e:1' }] }]]);
-    graph.cityGoldIds = new Set(['h:me']);
+    graph.circuitBoard = new Map([['h:me', { pad: true, spot: 0.5, tracks: [{ points, end: 'e:1' }] }]]);
+    graph.circuitGoldIds = new Set(['h:me']);
     graph.netRepos = new Map(); graph.netEnds = new Map([['h:me', new Set(['e:1'])]]);
-    graph.cityHubs = new Map(); graph.aviz = new Map(); graph.repoTints = new Map();
+    graph.circuitHubs = new Map(); graph.aviz = new Map(); graph.repoTints = new Map();
     const meshes = circuitTracks(graph, V, { forward: () => way, said: () => said });
     return meshes.filter((m) => m.material instanceof T.MeshStandardMaterial).map((m) => m.material.color.getHexString());
   };
@@ -220,11 +220,11 @@ test('ring holes read paletteScene().fond rather than --view-ground', async () =
   graph.nodes.set('t:1', { id: 't:1', x: 50, y: 0, z: 0 });
   graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0 });
   graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0 });
-  graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
-  graph.cityGoldIds = new Set(['t:1']);
+  graph.circuitBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+  graph.circuitGoldIds = new Set(['t:1']);
   graph.netRepos = new Map([['t:1', new Set(['r'])]]);
   graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
-  graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+  graph.circuitHubs = new Map([['t:1', { x: 50, z: 0 }]]);
   graph.aviz = new Map(); graph.repoTints = new Map();
   const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 0 });
   const hole = meshes.find((m) => Math.floor(m.renderOrder) === 2);
@@ -243,11 +243,11 @@ test('3D chamfered PBR meshes use MeshStandardMaterial with normals and opaque h
   graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1 } });
   graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0, sess: { session_id: 2 } });
   graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
-  graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
-  graph.cityGoldIds = new Set(['t:1']);
+  graph.circuitBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+  graph.circuitGoldIds = new Set(['t:1']);
   graph.netRepos = new Map([['t:1', new Set(['r'])]]);
   graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
-  graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+  graph.circuitHubs = new Map([['t:1', { x: 50, z: 0 }]]);
   graph.aviz = new Map(); graph.repoTints = new Map();
   const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => 8 });
   const trackMesh = meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1);
@@ -371,7 +371,7 @@ test('names are chosen at a pace, and a label is measured when what it says chan
   graph.circuitAsked = null;
   const pending = [{ key: 't:a', el: label('t:a', 'a'), nx: 100, ny: 250 }, { key: 't:b', el: label('t:b', 'b'), nx: 400, ny: 250 }];
   const run = () => resolveCircuitNames(pending, 800, 500, null, []);
-  graph.cityGoldIds = new Set(['t:a', 't:b']);
+  graph.circuitGoldIds = new Set(['t:a', 't:b']);
   run();
   run();
   const settled = reads;
@@ -399,7 +399,7 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
     labels: new Map(), labelLayer: env.doc.createElement('div'),
     byCode: new Map(), byHum: new Map(), nouveaux: new Set(), epingles: new Set(), mobiles: new Set(),
     lkeysConnus: new Set(), framed: false, userMoved: false, dragging: false,
-    g5Memory: null, seats: undefined, pastSeats: undefined, cityRings: undefined, tidy: undefined,
+    g5Memory: null, seats: undefined, pastSeats: undefined, circuitRings: undefined, tidy: undefined,
     contextMode: undefined, periodH: undefined, shownLayers: undefined,
   });
   buildGeometries(vendor);
@@ -430,8 +430,8 @@ test('theHuman finds the human in nodes before hviz populates, and initial Circu
     assert.equal(graph.hviz.size, 0, 'hviz is still empty synchronously after graphData');
     const me = graph.nodes.get('h:me@h');
     assert.equal(me?.y, CIRCUIT_HUMAN, 'human stands on the Circuit ground on first layout');
-    assert.equal(graph.cityGoldIds?.has('t:10'), true, 'human thread stays on ground tracks');
-    assert.equal(graph.cityRings?.size || 0, 0, 'no hanging gold rings created');
+    assert.equal(graph.circuitGoldIds?.has('t:10'), true, 'human thread stays on ground tracks');
+    assert.equal(graph.circuitRings?.size || 0, 0, 'no hanging gold rings created');
     assert.equal(graph.framed, true, 'initial G5 update frames immediately');
     assert.equal(graph.cadrageProvisoire, true, 'refines once labels and envelopes measure');
     assert.ok(graph.framedDistance > 0 && state.camera.position.z !== 480, 'camera snapped immediately to framed overview');
@@ -493,9 +493,9 @@ test('wide Circuit view keeps the full banner of armed wakeups, with their date 
   graph.nodes.set(wake.id, wake);
   graph.nodes.set(wakeAway.id, wakeAway);
   graph.aviz.set(worker.id, { n: worker, grp: new T.Group(), dim: false });
-  graph.cityGoldIds = new Set([wake.id, wakeAway.id]);
+  graph.circuitGoldIds = new Set([wake.id, wakeAway.id]);
   graph.circuitRinged = new Set([wake.id, wakeAway.id]);
-  graph.cityRings = new Map();
+  graph.circuitRings = new Map();
   graph.iles = Array.from({ length: 10 }, (_, i) => ({ il: { repo: `r${i}`, working: i === 0 ? 1 : 0, n: 1 }, grp: { visible: true } }));
 
   const wEl = makeLabel(worker.id, 'worker-1');
@@ -566,12 +566,12 @@ test('wide Circuit view compacts dormant project plates without PLATE_MIN_PX or 
     const rect0 = dormant[0].onScreen;
     const cx = (rect0.g + rect0.d) / 2, cy = (rect0.h2 + rect0.b) / 2;
     assert.equal(plateUnder(cx, cy), 'dormant-0');
-    cityHover(cx, cy);
+    circuitHover(cx, cy);
     followIslands(cam, 250, 1200);
     assert.equal(Math.round(dormant[0].plaque.scale.y * 250), PLATE_MIN_PX, 'hovering dormant plate expands to full PLATE_MIN_PX');
     assert.equal(dormant[0].plaque.material.opacity, 1, 'hovering dormant plate restores full opacity');
 
-    cityHover(null, null);
+    circuitHover(null, null);
     cam.position.set(0, 600, 600);
     readZoom();
     followIslands(cam, 250, 1200);
@@ -585,7 +585,7 @@ test('wide Circuit view compacts dormant project plates without PLATE_MIN_PX or 
     assert.equal(Math.round(dormant[0].plaque.scale.y * 250), PLATE_MIN_PX, 'small account keeps PLATE_MIN_PX on dormant plates');
     assert.equal(dormant[0].plaque.material.opacity, 1);
   } finally {
-    cityHover(null, null);
+    circuitHover(null, null);
     graph.framedDistance = undefined;
     graph.iles = [];
     readZoom();
@@ -668,11 +668,11 @@ test('a Circuit thread is matte when cold, metallic when warm and brighter when 
     graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1 } });
     graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0, sess: { session_id: 2 } });
     graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
-    graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
-    graph.cityGoldIds = new Set(['t:1']);
+    graph.circuitBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+    graph.circuitGoldIds = new Set(['t:1']);
     graph.netRepos = new Map([['t:1', new Set(['r'])]]);
     graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
-    graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+    graph.circuitHubs = new Map([['t:1', { x: 50, z: 0 }]]);
     graph.aviz = new Map(); graph.repoTints = new Map();
     const meshes = circuitTracks(graph, V, { forward: () => 0, said: () => count });
     return meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1).material;
@@ -693,11 +693,11 @@ test('a cold thread brought forward keeps its track, pad and hub at full opacity
   graph.nodes.set('s:1', { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1 } });
   graph.nodes.set('s:2', { id: 's:2', x: 100, y: 0, z: 0, sess: { session_id: 2 } });
   graph.nodes.set('h:me', { id: 'h:me', x: 0, y: 0, z: 0 });
-  graph.cityBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
-  graph.cityGoldIds = new Set(['t:1']);
+  graph.circuitBoard = new Map([['t:1', { pad: null, spot: 0.5, tracks: [{ points, end: 's:1' }] }]]);
+  graph.circuitGoldIds = new Set(['t:1']);
   graph.netRepos = new Map([['t:1', new Set(['r'])]]);
   graph.netEnds = new Map([['t:1', new Set(['s:1', 's:2'])]]);
-  graph.cityHubs = new Map([['t:1', { x: 50, z: 0 }]]);
+  graph.circuitHubs = new Map([['t:1', { x: 50, z: 0 }]]);
   graph.aviz = new Map(); graph.repoTints = new Map();
   const meshes = circuitTracks(graph, V, { forward: () => 1, said: () => 0 });
   const trackMesh = meshes.find((m) => m.renderOrder >= 1 && m.renderOrder < 1.1);

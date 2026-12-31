@@ -1,17 +1,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TEAM_SPOTS, CITY_CLOSE_PX, HEAD_PX, airOf, boxesMeet, stemBox, towerBox, citySlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.ts';
+import { TEAM_SPOTS, CIRCUIT_CLOSE_PX, HEAD_PX, airOf, boxesMeet, stemBox, towerBox, circuitSlot, headLevel, headNear, headScale, zoomedIn, TIE_PX, shiftInside, stepAside, tieOf, labelRankG5, platesLift } from '../../../web/js/network/network-labels-pure.ts';
 
-const far = CITY_CLOSE_PX - 1;
+const far = CIRCUIT_CLOSE_PX - 1;
 
 test('a name keeps its place while a rule allows it, and takes a looser rule before none', () => {
   const free = (...places) => (i) => places.includes(i);
-  assert.equal(citySlot(4, null, [free(1, 2)]), 1);
-  assert.equal(citySlot(4, 2, [free(1, 2)]), 2);
-  assert.equal(citySlot(4, 3, [free(1, 2)]), 1);
-  assert.equal(citySlot(4, 3, [free(), free(0, 3)]), 3);
-  assert.equal(citySlot(4, 0, [free()]), -1);
+  assert.equal(circuitSlot(4, null, [free(1, 2)]), 1);
+  assert.equal(circuitSlot(4, 2, [free(1, 2)]), 2);
+  assert.equal(circuitSlot(4, 3, [free(1, 2)]), 1);
+  assert.equal(circuitSlot(4, 3, [free(), free(0, 3)]), 3);
+  assert.equal(circuitSlot(4, 0, [free()]), -1);
 });
 
 test('a plate goes up over the one it would lie on, and the nearest keeps its place', () => {
@@ -35,10 +35,10 @@ test('the name of a team tries the middle of its arc, then both sides, and never
 });
 
 test('the ornaments of a head come from close, leave a little further, and fade', () => {
-  assert.equal(headNear(false, CITY_CLOSE_PX - 1), false);
-  assert.equal(headNear(true, CITY_CLOSE_PX - 1), true);
-  assert.equal(headNear(false, CITY_CLOSE_PX), true);
-  assert.equal(headNear(true, CITY_CLOSE_PX - 2), false);
+  assert.equal(headNear(false, CIRCUIT_CLOSE_PX - 1), false);
+  assert.equal(headNear(true, CIRCUIT_CLOSE_PX - 1), true);
+  assert.equal(headNear(false, CIRCUIT_CLOSE_PX), true);
+  assert.equal(headNear(true, CIRCUIT_CLOSE_PX - 2), false);
   assert.equal(headLevel(0, 1, 100), 0.5);
   assert.equal(headLevel(0.5, 1, 500), 1);
   assert.equal(headLevel(1, 0, 100), 0.5);
@@ -47,10 +47,10 @@ test('the ornaments of a head come from close, leave a little further, and fade'
 
 test('a head stays between its floor and its cap on screen', () => {
   assert.equal(2 * headScale(2), HEAD_PX.min);
-  assert.equal(headScale(CITY_CLOSE_PX), 1);
+  assert.equal(headScale(CIRCUIT_CLOSE_PX), 1);
   assert.equal(60 * headScale(60), HEAD_PX.max);
   assert.equal(headScale(60, Infinity), 1);
-  assert.ok(HEAD_PX.max > CITY_CLOSE_PX);
+  assert.ok(HEAD_PX.max > CIRCUIT_CLOSE_PX);
 });
 
 test('the framing itself is never close; one notch nearer is', () => {

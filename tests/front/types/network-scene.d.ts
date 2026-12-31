@@ -549,7 +549,7 @@ export interface NetworkGraph {
   dayCurvesRead?: CurveReadState;
   courbes?: Map<number, number[]>;
   courbesJour?: { series: Map<number, number[]>; debutMs: number };
-  cityLines?: unknown[];
+  circuitLines?: unknown[];
   rawOv?: NetworkOverview | null;
   humans?: Array<{ threads?: Array<{ thread_id?: number | null }> }>;
   humains?: Array<UiOverviewHuman & { teamThreadIds?: number[] }>;

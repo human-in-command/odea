@@ -36,7 +36,7 @@ const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-lay
 const { askBoard, drawCityThreads, standOf } = await load('network/network-circuit-threads.ts');
 const { trackRouter } = await load('network/network-circuit-routing-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
-const { screenTarget, cityHover } = await load('network/network-pointer.ts');
+const { screenTarget, circuitHover } = await load('network/network-pointer.ts');
 const { setCurrent } = await load('shell/state.ts');
 const { selectRendered } = await load('network/network-renders.ts');
 const { createTimeline, resetReplay } = await load('network/network-timeline.ts');
@@ -104,9 +104,9 @@ function scene() {
   Object.assign(graph, {
     V, host, nodes, aviz, links, hviz: new Map(), tviz: new Map(), labels: new Map(), seats: new Map([['atlas', kept]]), g5Memory: null,
     G: { camera: () => camera, controls: () => controls, scene: () => ({ add: (m) => drawn.push(m), remove: (m) => drawn.splice(drawn.indexOf(m), 1) }), graphData: () => ({ nodes: [], links: [] }), pauseAnimation() {} },
-    filterBar: { update() {} }, sceneThreads: [], cityBoard: null, cityBoardRound: true, cityBoardAsked: '', cityRings: null, cityWorker: undefined, cityLaying: false, cityWaiting: null, cityRouter: null, cityLines: null, cityLinesSig: '', netEnds: null,
+    filterBar: { update() {} }, sceneThreads: [], circuitBoard: null, circuitBoardRound: true, circuitBoardAsked: '', circuitRings: null, circuitWorker: undefined, circuitLaying: false, circuitWaiting: null, circuitRouter: null, circuitLines: null, circuitLinesSig: '', netEnds: null,
     circuitChoice: null, hoverNode: null, hoverAt: null, hlNode: null, sheetSession: null, circuitNear: false, framedDistance: 0,
-    cityAsk: { towers, plots: [], nets: NETS, how: {} }, cityArgs: [towers, []],
+    circuitAsk: { towers, plots: [], nets: NETS, how: {} }, circuitArgs: [towers, []],
   });
   drawn.length = 0;
   camera.position.set(0, 800, 800);
@@ -170,7 +170,7 @@ test('5 seconds after a change the towers glide, once their tracks are laid', ()
   frames(5000);
   assert.equal(settled(nodes), true);
   assert.ok(board.size > 0);
-  assert.equal(graph.cityBoard, board);
+  assert.equal(graph.circuitBoard, board);
   const end = places(nodes);
   frames(600_000);
   assert.deepEqual(places(nodes), end);
@@ -279,7 +279,7 @@ test('a click goes to the tower the pointer settled on, though it drifted since'
   assert.equal(screenTarget(101, 100, false), rested);
   assert.notEqual(screenTarget(140, 100, false), rested);
   assert.notEqual(screenTarget(101, 100, true), rested, 'a finger has no hover');
-  cityHover(null, null);
+  circuitHover(null, null);
   assert.equal(graph.hoverAt, null);
 });
 
@@ -287,7 +287,7 @@ test('a hand that stirs by a point keeps the tower it rested on, and just after 
   const { nodes } = glidingFor(1500);
   const rested = nodes.get('s:3');
   graph.hoverAt = { x: 100, y: 100, node: rested };
-  cityHover(101, 101);
+  circuitHover(101, 101);
   assert.deepEqual([graph.hoverAt.x, graph.hoverNode], [100, rested]);
   forgetTidy();
   clock += 500;
@@ -300,19 +300,19 @@ test('the tracks are built once, moved by the card, the old ones fading into the
   const { nodes, towers } = scene();
   const router = trackRouter(towers, [], NETS, new Map(), {});
   router.lay();
-  graph.cityBoard = router.board;
+  graph.circuitBoard = router.board;
   frames(5200);
   answer();
   frames(16);
   drawCityThreads();
-  const lines = [...graph.cityLines];
+  const lines = [...graph.circuitLines];
   assert.ok(lines.every((m) => m.geometry.attributes.aMove.count === m.geometry.attributes.position.count));
   assert.ok(lines.some((m) => m.geometry.attributes.aMove.array.some((v) => v !== 0)));
   const fading = graph.circuitGlide.faded;
   assert.deepEqual([...new Set(fading.map((f) => f.phase))].sort(), ['new', 'old']);
   const of = (phase) => fading.find((f) => f.phase === phase);
   assert.deepEqual([of('old').material.opacity, of('new').material.opacity], [of('old').base, 0]);
-  const shown = () => graph.cityLines.every((m, i) => m === lines[i]);
+  const shown = () => graph.circuitLines.every((m, i) => m === lines[i]);
   const hubs = () => NETS.map((n) => standOf(n.id));
   const first = hubs();
   frames(3600);
@@ -325,26 +325,26 @@ test('the tracks are built once, moved by the card, the old ones fading into the
   assert.equal(graph.circuitGlide, null);
 });
 
-test('a layout or a late board during the glide lays nothing; at k=1 cityBoardAsked skips redundant reroute unless inputs changed', () => {
+test('a layout or a late board during the glide lays nothing; at k=1 circuitBoardAsked skips redundant reroute unless inputs changed', () => {
   const { nodes, towers } = scene();
   askBoard(towers, []);
   const [laborer, sent] = workers.flatMap((w) => w.asked.filter((d) => !d.tidy).map((d) => [w, d])).at(-1);
   frames(5200);
   answer();
   frames(1500);
-  const gliding = graph.cityBoard;
+  const gliding = graph.circuitBoard;
   for (const draft of [true, false]) laborer.on.message({ data: { asked: sent.asked, board: new Map(), draft } });
-  assert.equal(graph.cityBoard, gliding);
+  assert.equal(graph.circuitBoard, gliding);
   drawn.length = 0;
   const posted = () => workers.flatMap((w) => w.asked.filter((d) => !d.tidy));
-  const was = posted().length, board = graph.cityBoard;
+  const was = posted().length, board = graph.circuitBoard;
   askBoard(towers.map((t) => ({ ...t, x: t.x + 50 })), []);
   assert.equal(posted().length, was);
-  graph.cityRouter = { lay: () => assert.fail('nothing is laid during a glide') };
+  graph.circuitRouter = { lay: () => assert.fail('nothing is laid during a glide') };
   drawCityThreads();
-  assert.equal(graph.cityBoard, board);
+  assert.equal(graph.circuitBoard, board);
   frames(9000);
-  assert.equal(posted().length, was, 'unchanged board after glide reuses glide.now via cityBoardAsked');
+  assert.equal(posted().length, was, 'unchanged board after glide reuses glide.now via circuitBoardAsked');
 
   const at = towers.map((t) => ({ ...t, x: nodes.get(t.id).x, z: nodes.get(t.id).z }));
   const { islands } = laidFrom(graph.seats);
@@ -352,10 +352,10 @@ test('a layout or a late board during the glide lays nothing; at k=1 cityBoardAs
   assert.equal(posted().length, was, 'the layout that follows the glide asks for the same tracks');
   askBoard(at.map((t, i) => (i === 0 ? { ...t, r: 22 } : t)), islands);
   assert.equal(posted().length, was + 1);
-  graph.cityLaying = false;
+  graph.circuitLaying = false;
   askBoard(at, islands);
   const back = posted().length;
-  graph.cityLaying = false;
+  graph.circuitLaying = false;
   askBoard(at, islands.map((i) => ({ ...i, R: 500 })));
   assert.equal(posted().length, back + 1, 'the circles are part of the signature');
 });
@@ -401,7 +401,7 @@ test('a ring hung over a tower follows it', () => {
   askBoard(towers, []);
   frames(5200);
   answer();
-  const at = () => [...graph.cityRings.values()].map((r) => [r.x, r.z]), first = at();
+  const at = () => [...graph.circuitRings.values()].map((r) => [r.x, r.z]), first = at();
   assert.ok(first.length);
   frames(3500);
   assert.notDeepEqual(at(), first);

@@ -1,4 +1,4 @@
-import { CITY_CLOSE_PX } from './network-labels-pure.ts';
+import { CIRCUIT_CLOSE_PX } from './network-labels-pure.ts';
 import { NAME_GAP_PX, NAME_RETURN_WAIT_MS, boxesOverlap } from './network-view-names-pure.ts';
 import type { Box } from './network-view-names-pure.ts';
 
@@ -17,11 +17,11 @@ export function circuitNamed({ kind, radius = 0, picked = false, unrelated = fal
   if (picked) return true;
   if (unrelated && (kind === 'human' || kind === 'thread')) return false;
   if (kind === 'working' || kind === 'lead' || kind === 'human') return true;
-  return radius >= (kind === 'rest' ? CIRCUIT_REST_PX : CITY_CLOSE_PX);
+  return radius >= (kind === 'rest' ? CIRCUIT_REST_PX : CIRCUIT_CLOSE_PX);
 }
 
 export function circuitSignPx(state: 'working'|'rest'|'hibernated', radius: number): number {
-  const from = state === 'working' ? 0 : state === 'rest' ? CIRCUIT_ICON_PX : CITY_CLOSE_PX;
+  const from = state === 'working' ? 0 : state === 'rest' ? CIRCUIT_ICON_PX : CIRCUIT_CLOSE_PX;
   if (radius < from) return 0;
   return Math.min(SIGN_MOST, Math.max(state === 'working' ? SIGN_WORKING : SIGN_STILL, radius * SIGN_OF_HEAD));
 }
@@ -147,7 +147,7 @@ export interface CircuitPendingSnapshot {
   near: boolean;
   gold: boolean;
   ringed: boolean;
-  cityRing: boolean;
+  circuitRing: boolean;
   className: string;
   text: string;
   datasetCircuit: string | undefined;
@@ -280,7 +280,7 @@ function samePending(a: readonly CircuitPendingSnapshot[], b: readonly CircuitPe
       || x.near !== y.near
       || x.gold !== y.gold
       || x.ringed !== y.ringed
-      || x.cityRing !== y.cityRing
+      || x.circuitRing !== y.circuitRing
       || x.className !== y.className
       || x.text !== y.text
       || x.datasetCircuit !== y.datasetCircuit

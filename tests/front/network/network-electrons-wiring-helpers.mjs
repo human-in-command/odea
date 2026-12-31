@@ -37,8 +37,8 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   function reset() {
     Object.assign(graph, { V: { THREE }, G: { scene: () => ({ add: noop, remove: noop }) },
       nodes: new Map(), links: new Map(), byCode: new Map(), byHum: new Map(), invites: [],
-      cityHubs: new Map([['t:88', { x: 0, z: 0 }]]), cityRings: new Map(), cityWays: new Map(),
-      cityMessages: [], ringColors: null, netEnds: new Map(), cityGoldIds: null });
+      circuitHubs: new Map([['t:88', { x: 0, z: 0 }]]), circuitRings: new Map(), circuitWays: new Map(),
+      circuitMessages: [], ringColors: null, netEnds: new Map(), circuitGoldIds: null });
     graph.nodes.set('t:88', { id: 't:88', fil: { id: 88 }, x: 0, y: 0, z: 0 });
     Object.assign(tracking, { deliveries: null, file: createQueue(), waiter: createWaiter(),
       relecture: createReread(), allumage: new Map() });
@@ -60,14 +60,14 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
   function frame(ms = 0) {
     clock.now += ms;
     electrons.drawElectrons();
-    return graph.cityMessages.filter((m) => m.renderOrder === 5.2);
+    return graph.circuitMessages.filter((m) => m.renderOrder === 5.2);
   }
   async function layTracks(rendering) {
     const { drawCityThreads } = await import(`${js}network-circuit-threads.ts`);
     renders.selectRendered(rendering);
-    Object.assign(graph, { ringColors: null, cityRouter: null, cityLines: [], cityGold: null,
-      cityLinesSig: '', netEnds: null, hlNode: null, tviz: new Map(), aviz: new Map(), hviz: new Map(),
-      cityBoard: new Map([['t:88', { pad: false, sig: 's:a@0', tracks: [{ end: 's:a',
+    Object.assign(graph, { ringColors: null, circuitRouter: null, circuitLines: [], circuitGold: null,
+      circuitLinesSig: '', netEnds: null, hlNode: null, tviz: new Map(), aviz: new Map(), hviz: new Map(),
+      circuitBoard: new Map([['t:88', { pad: false, sig: 's:a@0', tracks: [{ end: 's:a',
         points: [{ x: 0, z: 0 }, { x: 100, z: 0 }] }] }]]) });
     drawCityThreads();
     renders.selectRendered('circuit');

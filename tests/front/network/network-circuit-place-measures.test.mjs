@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cityWorkShare, families, cityWidth, writtenCounts } from '../../../web/js/network/network-circuit-places-pure.ts';
+import { circuitWorkShare, families, placeWidth, writtenCounts } from '../../../web/js/network/network-circuit-places-pure.ts';
 
 let born = 0;
 const session = (code, launcher = null) => ({ id: `s:${code}`, code, chain: code, launcher, started: ++born });
@@ -13,12 +13,12 @@ const PROJECT = [...team('po', 2), ...team('screens', 9, 'po'), ...team('server'
 
 test('the height says the work of the last hour, capped, without dropping at a half hour', () => {
   const half = 1_800_000, at = (share) => 10 * half + share * half;
-  assert.equal(cityWorkShare([1800, 0, 0, 0], at(0)), 0);
-  assert.equal(cityWorkShare([0, 900, 450], at(0)), 50);
-  assert.equal(cityWorkShare([1800, 1800, 0], at(0)), 100);
-  assert.equal(cityWorkShare(null, at(0)), 0);
+  assert.equal(circuitWorkShare([1800, 0, 0, 0], at(0)), 0);
+  assert.equal(circuitWorkShare([0, 900, 450], at(0)), 50);
+  assert.equal(circuitWorkShare([1800, 1800, 0], at(0)), 100);
+  assert.equal(circuitWorkShare(null, at(0)), 0);
   // twenty minutes of work in each half hour: the same height just before and just after one begins
-  const before = cityWorkShare([1200, 1200, 1200], at(29 / 30)), after = cityWorkShare([1200, 1200, 1200, 0], at(1));
+  const before = circuitWorkShare([1200, 1200, 1200], at(29 / 30)), after = circuitWorkShare([1200, 1200, 1200, 0], at(1));
   assert.ok(Math.abs(before - after) < 4, `${before} then ${after}`);
 });
 
@@ -27,8 +27,8 @@ test('a tower widens with the open threads its session wrote in', () => {
   const counts = writtenCounts([thread('open', ['a', 2], ['old', 1], ['b', 0]), thread('open', ['b', 1]),
     thread('closed', ['a', 5])], (code) => (code === 'old' ? 'a' : code));
   assert.deepEqual([...counts], [['a', 1], ['b', 1]]);
-  assert.ok(Math.abs(cityWidth(3) / cityWidth(0) - 1.4) < 1e-9);
-  assert.equal(cityWidth(1e9) / cityWidth(0), 2.5);
+  assert.ok(Math.abs(placeWidth(3) / placeWidth(0) - 1.4) < 1e-9);
+  assert.equal(placeWidth(1e9) / placeWidth(0), 2.5);
 });
 
 test('families indexes handoffCodes so children stay attached after a lead handoff', () => {

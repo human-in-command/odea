@@ -85,12 +85,12 @@ interface TrackGraph {
     faded?: Array<{ material: TrackMaterial; base: number; phase: string }>;
     k: number;
   };
-  cityBoard?: Map<string, { tracks: Array<{ end: string; points: Point[]; drawn?: Point[] }>; pad?: unknown; spot?: number }>;
+  circuitBoard?: Map<string, { tracks: Array<{ end: string; points: Point[]; drawn?: Point[] }>; pad?: unknown; spot?: number }>;
   nodes: Map<string, { sess?: unknown; __absent?: boolean }>;
-  cityGoldIds?: Set<string>;
+  circuitGoldIds?: Set<string>;
   netRepos: Map<string, Set<string>>;
   netEnds: Map<string, Set<string>>;
-  cityHubs?: Map<string, Point>;
+  circuitHubs?: Map<string, Point>;
   ringColors?: Map<string, TrackColor>;
 }
 
@@ -245,7 +245,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
   const trackSilver = () => new V.THREE.Color(P.editorial ? cfgMetal.silverColor : light ? CIRCUIT_CROSS.light : CIRCUIT_CROSS.dark);
   const holeEdge = new V.THREE.Color('#' + paper.getHexString()).lerp(new V.THREE.Color(light ? CIRCUIT_SILVER_EDGE.light : CIRCUIT_SILVER_EDGE.dark), light ? 0.08 : 0.24);
   const holeLook: TrackLook = { color: paper, edge: holeEdge, kind: 'project', shine: 0.005, light, tier: 'warm' };
-  const laidOut = glide ? glide.parts : [...g.cityBoard || []].map(([id, laid]) => ({ id, from: laid, phase: 'kept' })) as NonNullable<typeof glide>['parts'];
+  const laidOut = glide ? glide.parts : [...g.circuitBoard || []].map(([id, laid]) => ({ id, from: laid, phase: 'kept' })) as NonNullable<typeof glide>['parts'];
   const staticTracks: Array<{ way: Point[]; width: number; priority: number; look: TrackLook; opacity: number; phase: string }> = [];
   const towerPads = new Map<string, { from: Point; to: Point; look: TrackLook; opacity: number; holeOpacity: number; priority: number; phase: string }>();
   const notePad = (endId: string, fromPt: Point | undefined, toPt: Point | undefined, look: TrackLook, opacity: number, holeOpacity: number, priority: number, phase: string) => {
@@ -256,7 +256,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
   for (const { id, from: laid, to, phase, hubFrom, hubTo } of laidOut) {
     const n = g.nodes.get(id);
     if (!n) continue;
-    const mine = !!g.cityGoldIds?.has(id), way = forward(id), repos = g.netRepos.get(id) || new Set();
+    const mine = !!g.circuitGoldIds?.has(id), way = forward(id), repos = g.netRepos.get(id) || new Set();
     const heat = trackHeat(said(id)), tier = heatTier(heat), cross = !mine && repos.size > 1;
     const base = mine ? trackGold() : cross ? trackSilver() : tint([...repos][0]);
     const look = trackLook(V, light, mine, cross, way, heat, base, tier);
@@ -268,7 +268,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
     const ends = [...(g.netEnds.get(id) || [])], prio = opacity * 100 + (mine ? 10 : 0) + width * 0.1;
     const shown = circuitShownTracks(laid.tracks as unknown as Parameters<typeof circuitShownTracks>[0], ends, (e) => shownOf(e) > 0.5);
     if (!laid.pad && ends.some((e) => shownOf(e) <= 0.5)) continue;
-    const hub = glide ? hubFrom : g.cityHubs!.get(id);
+    const hub = glide ? hubFrom : g.circuitHubs!.get(id);
     for (const { track: t, trunk } of shown) {
       const endTo = glide ? to!.tracks.find((o) => o.end === t.end) : null;
       const otherId = !laid.pad ? ends.find((e) => e !== t.end) || '' : '';
@@ -297,7 +297,7 @@ export function circuitTracks(g: TrackGraph, V: TrackVendor, { forward, said }: 
       holeOpacity: way < 0 ? BACK.hole : 1, ringOrder: 3, holeOrder: 2, phase, spec: RING, lift: MASK_LIFT, height: VIA_HEIGHT, pieces: 48 });
   }
   if (!glide && staticTracks.length) {
-    const hubs = [...(g.cityHubs?.values() || []), ...[...towerPads.values()].map((p) => p.from)];
+    const hubs = [...(g.circuitHubs?.values() || []), ...[...towerPads.values()].map((p) => p.from)];
     for (const { index, points, normals } of staticRibbons(staticTracks, hubs, THREAD_LIFT)) {
       const { look, opacity, phase } = staticTracks[index];
       add(look, opacity, 1, phase, points, normals, [], []);

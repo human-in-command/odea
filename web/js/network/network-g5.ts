@@ -6,7 +6,7 @@ import { askBoard, standOf, threadNets } from './network-circuit-threads.ts';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.ts';
 import { stepHeights } from './network-step-pure.ts';
 import { G5_CAMERA, GLIDE_STEP_MS, repoG5 } from './network-g5-facts.ts';
-import { CITY_HEIGHT, cityWorkShare, writtenCounts } from './network-circuit-places-pure.ts';
+import { CIRCUIT_HEIGHT, circuitWorkShare, writtenCounts } from './network-circuit-places-pure.ts';
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.ts';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.ts';
@@ -192,8 +192,8 @@ function noteState(n: GNode, p: { x: number; y: number; z: number }, seat: G5Sea
   n.__rank = seat?.rank;
   n.__width = widthOf(spoken.get(n.id) || 0);
   n.__head = !!seat?.head;
-  n.__busy = !!seat && (!n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
-    : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
+  n.__busy = !!seat && (!n.sess ? seat.h >= G5.base + CIRCUIT_HEIGHT * BUSY
+    : circuitWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
 }
 
 // #2566: while the worker searches, a node without a place yet parks at NaN:

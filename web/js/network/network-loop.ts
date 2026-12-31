@@ -216,7 +216,7 @@ export function startSceneLoop(): void {
 
     drawElectrons();
     drawCityThreads();
-    markNetworkOpenStep(Array.isArray(sg.cityLines) && sg.cityLines.length > 0 ? 'first_tracks' : 'first_image');
+    markNetworkOpenStep(Array.isArray(sg.circuitLines) && sg.circuitLines.length > 0 ? 'first_tracks' : 'first_image');
     },
   });
   sg.boucle.reveiller();

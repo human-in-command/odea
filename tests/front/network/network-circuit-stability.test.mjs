@@ -51,21 +51,21 @@ function resetScene() {
     repoTints: new Map(),
     hlNode: null,
     nbrs: null,
-    cityBoard: null,
-    cityBoardAsked: '',
-    cityBoardRound: undefined,
-    cityHubs: null,
-    cityWays: null,
-    cityRings: null,
-    cityGoldIds: null,
-    cityLines: null,
-    cityMessages: null,
-    cityLinesSig: '',
-    cityStamp: 0,
-    cityWorker: null,
-    cityRouter: null,
-    cityWaiting: null,
-    cityLaying: false,
+    circuitBoard: null,
+    circuitBoardAsked: '',
+    circuitBoardRound: undefined,
+    circuitHubs: null,
+    circuitWays: null,
+    circuitRings: null,
+    circuitGoldIds: null,
+    circuitLines: null,
+    circuitMessages: null,
+    circuitLinesSig: '',
+    circuitStamp: 0,
+    circuitWorker: null,
+    circuitRouter: null,
+    circuitWaiting: null,
+    circuitLaying: false,
     tidyGlide: null,
     circuitLeft: {},
     circuitAsked: null,
@@ -116,7 +116,7 @@ test('buildSessions and buildHumans update v.base without resetting v.sph.scale 
   assert.equal(graph.hviz.get('h:me@h').ring.scale.x, 24);
 });
 
-test('askBoard does not bump cityStamp on cache hit and standOnHubs syncs n.__g5', () => {
+test('askBoard does not bump circuitStamp on cache hit and standOnHubs syncs n.__g5', () => {
   resetScene();
   selectRendered('circuit');
   const s1 = { id: 's:1', x: 0, y: 0, z: 0, sess: { session_id: 1, code: 'c1', repo: 'r' } };
@@ -130,8 +130,8 @@ test('askBoard does not bump cityStamp on cache hit and standOnHubs syncs n.__g5
 
   const towers = [{ id: 's:1', repo: 'r', x: 0, z: 0, r: 8 }, { id: 's:2', repo: 'r', x: 80, z: 0, r: 8 }];
   askBoard(towers, []);
-  while (graph.cityRouter) drawCityThreads();
-  const settledStamp = graph.cityStamp;
+  while (graph.circuitRouter) drawCityThreads();
+  const settledStamp = graph.circuitStamp;
   assert.ok(settledStamp >= 1);
 
   const hub = standOf('t:1');
@@ -139,7 +139,7 @@ test('askBoard does not bump cityStamp on cache hit and standOnHubs syncs n.__g5
   assert.deepEqual(t1.__g5, { x: hub.x, y: THREAD_LIFT, z: hub.z });
 
   askBoard(towers, []);
-  assert.equal(graph.cityStamp, settledStamp, 'cache hit leaves cityStamp unchanged');
+  assert.equal(graph.circuitStamp, settledStamp, 'cache hit leaves circuitStamp unchanged');
 });
 
 test('finishG5 ignores liveCircuit n.fy in Circuit so the 4s reheat loop stops', () => {

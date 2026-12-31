@@ -111,7 +111,7 @@ const nets = [{ id: 't1', ends: ['a1', 'a2'] }, { id: 't2', ends: ['a1', 'a2', '
 const laid = (how) => { const router = trackRouter(towers, plots, nets, new Map(), how); router.lay(); return router.board; };
 const circuit = { ...CIRCUIT_ROUTING, human: 'me' };
 
-const cityBoard = [
+const circuitBoard = [
   ['t1', [['a1', 80, 2]]],
   ['t2', [['a1', 53, 3], ['a2', 71, 3], ['a3', 74, 3], ['a4', 79, 3]]],
   ['t4', [['a2', 252, 3]]],
@@ -121,7 +121,7 @@ const cityBoard = [
 ];
 
 test('without settings the board is the one the city laid before the Circuit had any', () => {
-  assert.deepEqual([...laid(undefined)].map(([id, l]) => [id, l.tracks.map((t) => [t.end, Math.round(lengthOf(t.points)), t.points.length])]), cityBoard);
+  assert.deepEqual([...laid(undefined)].map(([id, l]) => [id, l.tracks.map((t) => [t.end, Math.round(lengthOf(t.points)), t.points.length])]), circuitBoard);
   assert.ok([...laid(undefined).values()].every((l) => l.tracks.every((t) => !t.drawn)));
 });
 

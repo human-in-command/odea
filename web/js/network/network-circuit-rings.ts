@@ -39,11 +39,11 @@ interface RingsGraph {
   nodes: Map<string, RingsNode>;
   hlNode?: RingsNode | null;
   circuitTallest?: number;
-  cityRings?: Map<string, Ring>;
-  cityGold?: GoldMesh[] | null;
-  cityGoldSig?: string;
+  circuitRings?: Map<string, Ring>;
+  circuitGold?: GoldMesh[] | null;
+  circuitGoldSig?: string;
   netEnds?: Map<string, Set<string>>;
-  cityCarried?: Set<string>;
+  circuitCarried?: Set<string>;
 }
 
 const towerTop = () => (graph as unknown as RingsGraph).circuitTallest || BLOCK_HEIGHT;
@@ -62,20 +62,20 @@ export function askRings(
   towers: Array<{ id: string; x: number; z: number }>,
 ) {
   const g = graph as unknown as RingsGraph;
-  g.cityRings = placeRings(threads, towers, g.cityRings || new Map());
+  g.circuitRings = placeRings(threads, towers, g.circuitRings || new Map());
 }
 
 export function clearRings(scene: RingsScene) {
   const g = graph as unknown as RingsGraph;
-  for (const mesh of g.cityGold || []) { scene.remove(mesh); mesh.geometry.dispose(); releaseLater(mesh.material); }
-  g.cityGold = null; g.cityGoldSig = '';
+  for (const mesh of g.circuitGold || []) { scene.remove(mesh); mesh.geometry.dispose(); releaseLater(mesh.material); }
+  g.circuitGold = null; g.circuitGoldSig = '';
 }
 
 const headOf = (n: RingsNode): Point => ({ x: n.x, y: n.y, z: n.z });
 export const hungAt = (ring: Ring): Point => ({ x: ring.x, y: ringHeight() + riseOf(ring), z: ring.z });
 
 export function wiresOf(id: string) {
-  const g = graph as unknown as RingsGraph, ring = g.cityRings?.get(id), human = theHuman();
+  const g = graph as unknown as RingsGraph, ring = g.circuitRings?.get(id), human = theHuman();
   if (!ring || !human) return [];
   const ends = [...(g.netEnds?.get(id) || [])].map((e) => g.nodes.get(e)).filter((n) => n && Number.isFinite(n.x) && shownOf(n.id) > 0.5) as RingsNode[];
   return [archOf(human, hungAt(ring)), ...ends.map((n) => [hungAt(ring), headOf(n)])];
@@ -84,7 +84,7 @@ export function wiresOf(id: string) {
 function reachOf(g: RingsGraph, id: string, ring: Ring) {
   const ends = [...(g.netEnds?.get(id) || [])].map((e) => g.nodes.get(e)).filter((n) => n && Number.isFinite(n.x) && shownOf(n.id) > 0.5) as RingsNode[];
   const under = ends.find((n) => n.id === ring.on), home = under?.sess!.repo;
-  return ends.map((n) => ({ way: [hungAt(ring), headOf(n)], main: n === under, away: !!under && n.sess!.repo !== home, carries: !!g.cityCarried?.has(`${id}|${n.id}`) }));
+  return ends.map((n) => ({ way: [hungAt(ring), headOf(n)], main: n === under, away: !!under && n.sess!.repo !== home, carries: !!g.circuitCarried?.has(`${id}|${n.id}`) }));
 }
 
 function widthsOf(id: string) {
@@ -93,7 +93,7 @@ function widthsOf(id: string) {
 }
 
 export function goldWay(source: RingsNode, id: string) {
-  const ring = (graph as unknown as RingsGraph).cityRings?.get(id);
+  const ring = (graph as unknown as RingsGraph).circuitRings?.get(id);
   if (!ring || !Number.isFinite(source.x)) return null;
   const { arch, wire } = widthsOf(id), width = Math.max(DROP_LEAST, 2 * (source.sess ? wire : arch));
   return { way: source.sess ? [headOf(source), hungAt(ring)] : archOf(source, hungAt(ring)), width };
@@ -104,14 +104,14 @@ export function drawRings(
   read: (id: string) => { look: keyof typeof LOOKS; forward: number },
 ) {
   const g = graph as unknown as RingsGraph, T = g.V.THREE, human = theHuman();
-  if (!human || !Number.isFinite(human.x) || shownOf(human.id) < 0.5 || !g.cityRings) { clearRings(scene); return; }
-  const shown = [...g.cityRings].filter(([id]) => g.nodes.has(id) && shownOf(id) > 0.5).map(([id, ring]) => ({ id, ring, ...read(id) }));
+  if (!human || !Number.isFinite(human.x) || shownOf(human.id) < 0.5 || !g.circuitRings) { clearRings(scene); return; }
+  const shown = [...g.circuitRings].filter(([id]) => g.nodes.has(id) && shownOf(id) > 0.5).map(([id, ring]) => ({ id, ring, ...read(id) }));
   const near = (v: number) => Math.round(v / 2);
   const sig = [paletteScene().version, g.hlNode === human, near(human.x), near(human.y), near(human.z), ...shown.flatMap(({ id, ring, look, forward }) =>
-    [id, near(ring.x), near(ring.z), ring.level, look, forward, ...[...(g.netEnds?.get(id) || [])].flatMap((e) => { const n = g.nodes.get(e); return n ? [near(n.x), near(n.y), near(n.z), shownOf(e) > 0.5, !!g.cityCarried?.has(`${id}|${e}`)] : []; })])].join();
-  if (sig === g.cityGoldSig) return;
+    [id, near(ring.x), near(ring.z), ring.level, look, forward, ...[...(g.netEnds?.get(id) || [])].flatMap((e) => { const n = g.nodes.get(e); return n ? [near(n.x), near(n.y), near(n.z), shownOf(e) > 0.5, !!g.circuitCarried?.has(`${id}|${e}`)] : []; })])].join();
+  if (sig === g.circuitGoldSig) return;
   clearRings(scene);
-  g.cityGoldSig = sig;
+  g.circuitGoldSig = sig;
   const lots: Map<number, number[]> = new Map();
   const add = (opacity: number, points: number[]) => {
     const lot = lots.get(opacity) || [];
@@ -128,7 +128,7 @@ export function drawRings(
       add(pale ? Math.min(opacity, light ? AWAY.light : AWAY.dark) : full ? 1 : opacity, crossedRibbon(way, main ? arch : pale ? Math.min(wire, AWAY.wire) : wire));
     }
   }
-  g.cityGold = [...lots].map(([opacity, points]) => {
+  g.circuitGold = [...lots].map(([opacity, points]) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
     const mesh = new T.Mesh(geometry, new T.MeshBasicMaterial({ color: colorsHuman(human as unknown as Parameters<typeof colorsHuman>[0]).a, opacity, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true }));

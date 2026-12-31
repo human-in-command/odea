@@ -1,4 +1,4 @@
-export const CITY_PAUSE = 4;
+export const CIRCUIT_PAUSE = 4;
 const SLICES = 3, SLICE_MIN = 5;
 
 export function outputRate(series: number[] | null | undefined) {

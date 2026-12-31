@@ -1,11 +1,11 @@
 
 // Width multipliers by rank: individual, team lead, lead of leads.
-export const CITY_WIDTHS = [1.4, 2, 2.5];
+export const PLACE_WIDTHS = [1.4, 2, 2.5];
 const WIDENS = true;
 const WIDEST = 2.5;
 
-export function cityWidth(threads: number) {
-  return CITY_WIDTHS[0] * (WIDENS ? Math.min(WIDEST, 1 + 0.2 * Math.log2(1 + threads)) : 1);
+export function placeWidth(threads: number) {
+  return PLACE_WIDTHS[0] * (WIDENS ? Math.min(WIDEST, 1 + 0.2 * Math.log2(1 + threads)) : 1);
 }
 
 export function writtenCounts(
@@ -20,8 +20,8 @@ export function writtenCounts(
   }
   return counts;
 }
-export const CITY_HEIGHT = 200;
-export const CITY_WORK_CAP = 45 * 60;
+export const CIRCUIT_HEIGHT = 200;
+export const CIRCUIT_WORK_CAP = 45 * 60;
 const HALF_HOUR = 30 * 60;
 // Golden angle turn between spiral seats.
 
@@ -46,21 +46,21 @@ export interface Ground {
 }
 
 // Current + previous half-hour plus unelapsed fraction of the third prevents drops at boundaries.
-export function cityWorkShare(halfHours: number[] | null | undefined, nowMs: number) {
+export function circuitWorkShare(halfHours: number[] | null | undefined, nowMs: number) {
   const h = halfHours || [], back = (k: number) => h[h.length - k] || 0;
   const left = 1 - (nowMs / 1000 % HALF_HOUR) / HALF_HOUR;
   const seconds = back(1) + back(2) + back(3) * left;
-  return Math.max(0, Math.min(100, seconds / CITY_WORK_CAP * 100));
+  return Math.max(0, Math.min(100, seconds / CIRCUIT_WORK_CAP * 100));
 }
 
-export const CITY_CONTEXT_CAP = 300_000;
-export const CITY_CUMULATIVE_SHARE = 10;
+export const CIRCUIT_CONTEXT_CAP = 300_000;
+export const CIRCUIT_CUMULATIVE_SHARE = 10;
 
-export function cityContextShare(tokens: number | null | undefined, nature?: string | null) {
+export function circuitContextShare(tokens: number | null | undefined, nature?: string | null) {
   if (nature === 'cumulative') {
-    return tokens != null && Number.isFinite(tokens) && tokens > 0 ? CITY_CUMULATIVE_SHARE : 0;
+    return tokens != null && Number.isFinite(tokens) && tokens > 0 ? CIRCUIT_CUMULATIVE_SHARE : 0;
   }
-  return Math.max(0, Math.min(100, (tokens || 0) / CITY_CONTEXT_CAP * 100));
+  return Math.max(0, Math.min(100, (tokens || 0) / CIRCUIT_CONTEXT_CAP * 100));
 }
 
 export function contextTokensAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number) {
@@ -74,18 +74,18 @@ export function contextTokensAt(halfHours: (number | null)[] | null | undefined,
   return null;
 }
 
-export function cityContextAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number, nature?: string | null) {
+export function circuitContextAt(halfHours: (number | null)[] | null | undefined, nowMs: number, atMs: number, nature?: string | null) {
   const tokens = contextTokensAt(halfHours, nowMs, atMs);
-  return tokens === null ? null : cityContextShare(tokens, nature);
+  return tokens === null ? null : circuitContextShare(tokens, nature);
 }
 
-const CITY_WORKED_S = 300;
+const CIRCUIT_WORKED_S = 300;
 
-export function cityWorkAt(halfHours: number[] | null | undefined, nowMs: number, atMs: number) {
+export function circuitWorkAt(halfHours: number[] | null | undefined, nowMs: number, atMs: number) {
   const h = halfHours || [], half = HALF_HOUR * 1000;
   const back = Math.max(0, Math.floor(nowMs / half) - Math.floor((atMs - 1) / half));
   const until = h.slice(0, Math.max(0, h.length - back));
-  return { pct: cityWorkShare(until, back ? atMs - 1 : nowMs), works: (until[until.length - 1] || 0) >= CITY_WORKED_S };
+  return { pct: circuitWorkShare(until, back ? atMs - 1 : nowMs), works: (until[until.length - 1] || 0) >= CIRCUIT_WORKED_S };
 }
 
 // Unborn when started after replay instant and chain had no work yet.
@@ -102,8 +102,8 @@ export function markThen(
 ) {
   for (const s of sessions) {
     if (atMs === null) { delete s.__then; continue; }
-    const then = cityWorkAt(s.work_half_hours, nowMs, atMs);
-    s.__then = { ...then, context: cityContextAt(s.context_half_hours, nowMs, atMs, s.metrics?.nature), tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at!) >= atMs && !then.pct && !then.works };
+    const then = circuitWorkAt(s.work_half_hours, nowMs, atMs);
+    s.__then = { ...then, context: circuitContextAt(s.context_half_hours, nowMs, atMs, s.metrics?.nature), tokens: contextTokensAt(s.context_half_hours, nowMs, atMs), unborn: Date.parse(s.started_at!) >= atMs && !then.pct && !then.works };
   }
 }
 
