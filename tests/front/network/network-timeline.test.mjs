@@ -83,12 +83,5 @@ cas('volume up to a slice: cumulative, 0 before the first message', () => {
   assert.equal(R.volumeUpTo(null, 3), 0);
 });
 
-cas('replay by stroke: only if strokes carry their series', () => {
-  assert.equal(R.replayByStroke([{ series: [1], sessions: [{ code: 'a', messages: 1 }] }]), false);
-  assert.equal(R.replayByStroke([{ sessions: [{ code: 'a', series: [1] }] }]), true);
-  assert.equal(R.replayByStroke([{ sessions: [], humans: [{ handle: 'l@x', series: [0, 1] }] }]), true);
-  assert.equal(R.replayByStroke(null), false);
-});
-
 if (echecs) throw new Error(`${echecs} failure(s)`);
 console.log(`ok — ${n} cas`);

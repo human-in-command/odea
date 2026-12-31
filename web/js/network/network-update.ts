@@ -1,5 +1,5 @@
 
-import { bundle3d, clearReturnVeil, revealReturnVeil, sceneHidden, webglOk, whenBundle3d } from './network-bundle.ts';
+import { bundle3d, clearReturnVeil, revealReturnVeil, webglOk, whenBundle3d } from './network-bundle.ts';
 import { drawAgain, onRetry, recovery } from './network-recovery.ts';
 import { leaveNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
 import { withRedrawCause } from './network-redraw-telemetry.ts';
@@ -23,7 +23,7 @@ import { onPlanSettled, planSearchPending } from './network-circuit-plan.ts';
 import { hostHiddenDuringSearch, markFramingDue, takeFramingDue } from './network-g5-defer-pure.ts';
 import { g5ActivitySig } from './network-panel-diff-pure.ts';
 import { sessionWorks } from './network-session-state.ts';
-import { markThen } from './network-city-places-pure.ts';
+import { markThen } from './network-circuit-places-pure.ts';
 import { barRests, canStep, stepValues } from './network-step-pure.ts';
 import { replaySlice } from './network-pure.ts';
 import { replayPlaying, temperature } from './network-timeline.ts';
@@ -41,7 +41,7 @@ const g = graph as unknown as RebuildGraph;
 let lastG5ActivitySig = '';
 
 onPlanSettled(() => {
-  if (current !== 'reseau' || !rendered().circuit || replayCut() !== null) return;
+  if (current !== 'reseau' || rendered().partition || replayCut() !== null) return;
   withRedrawCause('live_overview', () => setG5());
   if (!planSearchPending() || g.g5) revealReturnVeil();
   const due = takeFramingDue(g.deferFrame, !!g.userMoved);
@@ -58,7 +58,6 @@ onPlanSettled(() => {
 
 function currentG5ActivitySig() {
   if (!g.G) return '';
-  const view = rendered().circuit ? 'circuit' : 'city';
   const cut = replayCut();
   const entries: Array<[number | string, boolean]> = [];
   if (cut === null) {
@@ -66,7 +65,7 @@ function currentG5ActivitySig() {
       if (n && n.sess) entries.push([n.sess.session_id ?? n.id, sessionWorks(n.sess)]);
     }
   }
-  return g5ActivitySig({ cut, view, entries });
+  return g5ActivitySig({ cut, entries });
 }
 
 addEventListener('odea:activite', () => {
@@ -113,7 +112,7 @@ function drawPrepared(scene: Scene, rawOv: NetworkOverview) {
     if (graph.host) graph.host.style.visibility = '';
     if (graph.labelLayer) graph.labelLayer.style.visibility = '';
   }
-  if (g.G !== scene || current !== 'reseau' || sceneHidden()) return;
+  if (g.G !== scene || current !== 'reseau') return;
   if (!document.hidden) { scene.resumeAnimation(); graph.boucle?.reveiller(); }
   updateGraph(rawOv);
 }
@@ -193,7 +192,7 @@ export function updateGraph(rawOv: NetworkOverview) {
 
 function steppable(rawOv: NetworkOverview): boolean {
   return !!g.G && !g.differe && !rendered().partition && canStep({ built: g.stepFrom, ov: rawOv, cut: replayCut(),
-    city: !!rendered().city, dragging: !!g.dragging });
+    dragging: !!g.dragging });
 }
 
 export function stepReplay(rawOv: NetworkOverview, after = () => {}): boolean {

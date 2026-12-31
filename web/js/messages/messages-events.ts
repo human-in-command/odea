@@ -12,6 +12,7 @@ import { payload } from '../events/events-shared-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { messageRenderSig } from './message-diff-pure.ts';
 import { getCurrentUser } from '../shell/state.ts';
+import { redrawHeld } from './question-hold.ts';
 
 export type ThreadLine = import('../events/events-shared-pure.ts').ThreadLine;
 export type UiHandoffNoteResponse = import('../../../tests/front/types/api.generated.js').UiHandoffNoteResponse;
@@ -460,6 +461,7 @@ function withdrawalCardEl(deps: PillDeps, box: HTMLElement, m: ThreadLine): HTML
   msgsById.set(question.id, question);
   const card = box.querySelector(`[data-mid="${aimed}"]`);
   if (!card || !(card.matches('.msg.retiree') || card.matches('.msg.request'))) return null;
+  if (redrawHeld(card, question)) return card as HTMLElement;
   const g = mergeEvents([question, m])[0];
   const el = deps.renderMessageEl(question, msgsById, null,
     { qui: g.rendering && g.rendering.quiRetire, raison: g.rendering && g.rendering.raison });

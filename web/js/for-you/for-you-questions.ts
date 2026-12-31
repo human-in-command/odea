@@ -9,6 +9,7 @@ import { getCurrentUser } from '../shell/state.ts';
 import { REREAD_MS, failureKey, sendLabel } from './for-you-send-pure.ts';
 import { createForYouGestures } from './for-you-gestures-pure.ts';
 import { optionConfidenceText, stakesKey } from '../messages/card-signals-pure.ts';
+import { announceQuestionLeft, typedIn } from '../messages/question-hold.ts';
 import { RESTARTS, questionAuthor as questionCardAuthor } from './for-you-pure.ts';
 import { t } from '../i18n/i18n.ts';
 import { stickAfterThreadResponse, pendingQuestionBelow } from '../threads/question-bubble-pure.ts';
@@ -30,13 +31,18 @@ function isAlreadyResolved(e: unknown) {
   return Boolean(status === 409 && body && body.error === 'already_resolved');
 }
 
+function replaceZone(qEl: HTMLElement, key: string) {
+  qEl.replaceWith(h('div', { class: 'pt-gone', text: tp(key) }));
+  announceQuestionLeft(Number(qEl.dataset.rid));
+}
+
 function dismissResolved(qEl: HTMLElement) {
   const rid = Number(qEl.dataset.rid);
   ptState.callbacks.ptWithdrawnHere(rid);
   ptEraseDraft(rid);
   const card = qEl.closest('.msg');
   if (card) card.classList.remove('attend');
-  qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
+  replaceZone(qEl, 'pt.resolved_q');
 }
 
 /** Keep settled-elsewhere question readable under a veil in thread view (#709). */
@@ -47,10 +53,11 @@ function veilResolved(qEl: HTMLElement | null) {
   const card = qEl.closest('.msg');
   if (card) card.classList.remove('attend');
   window.dispatchEvent?.(new CustomEvent('odea:pourtoi'));
-  for (const sel of ['.pt-qopts', '.pt-reply', '.pt-close-row', '.pt-qhead .pt-relance',
+  const typed = typedIn(qEl);
+  if (typed) $('.pt-text', qEl).readOnly = true;
+  for (const sel of ['.pt-qopts', typed ? '.pt-reply .btn' : '.pt-reply', '.pt-close-row', '.pt-qhead .pt-relance',
     '.pt-qhead .pt-close', '.pt-qstat']) {
-    const el = $(sel, qEl);
-    if (el) el.remove();
+    for (const el of $$(sel, qEl)) el.remove();
   }
   const rid = Number(qEl.dataset.rid);
   const tid = qEl.dataset.tid;
@@ -111,9 +118,9 @@ async function ptSend(qEl: HTMLElement, fixed: string | null = null) {
       if (effect.type === 'not_sent') { result = 'echec'; qEl.classList.remove('envoi'); }
       if (effect.type === 'settle') settle(qEl);
       if (effect.type === 'show_failure') { paintFailure(qEl); window.dispatchEvent?.(new Event('pt-card-grew')); }
-      if (effect.type === 'answer_sent') { result = 'ok'; followAnswer(qEl); ptState.callbacks.ptWithdrawnHere(rid, rid, effect.settlement); }
+      if (effect.type === 'answer_sent') { result = 'ok'; followAnswer(qEl); ptState.callbacks.ptWithdrawnHere(rid, rid, effect.settlement); announceQuestionLeft(rid); }
       if (effect.type === 'erase_draft') ptEraseDraft(effect.rid);
-      if (effect.type === 'say_sent') qEl.replaceWith(h('div', { class: 'pt-gone', text: tp('pt.reply_sent') }));
+      if (effect.type === 'say_sent') replaceZone(qEl, 'pt.reply_sent');
     },
   });
   await gesture({ type: 'answer_pressed', rid, options, text, fixed: !!fixed });
@@ -190,7 +197,9 @@ function closingRow(rid: number, cardOf: () => HTMLElement, qstat: HTMLElement):
         ptEraseDraft(rid);
         const card = cardOf().closest('.msg');
         if (card) card.classList.remove('attend');
-        cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp('pt.resolved_q') }));
+        const zone = cardOf();
+        if (zone.classList.contains('pt-q-thread') && typedIn(zone)) veilResolved(zone);
+        else replaceZone(zone, 'pt.resolved_q');
         return;
       }
       if (button) button.disabled = false;
@@ -213,7 +222,7 @@ function closingRow(rid: number, cardOf: () => HTMLElement, qstat: HTMLElement):
     const card = cardOf().closest('.msg');
     if (card) card.classList.remove('attend');
     const goneKey = reply?.answer_state?.mode === 'each' && reply.settled === false ? 'pt.closed_share' : 'pt.closed_q';
-    cardOf().replaceWith(h('div', { class: 'pt-gone', text: tp(goneKey) }));
+    replaceZone(cardOf(), goneKey);
   }
   return { row: closeRow, close };
 }

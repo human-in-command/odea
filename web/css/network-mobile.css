@@ -60,12 +60,6 @@
 .ov-grid .glegend .lg.a { color: var(--scene-fil-actif); }
 .ov-grid .glegend .lg.p { color: var(--scene-fil-pause); }
 .ov-grid .glegend .lg.e { color: var(--scene-fil-eteint); }
-.glegend .lg-chaleur {
-  display: inline-block; width: 92px; height: 6px; border-radius: 99px; margin: 0 4px;
-  background: linear-gradient(90deg, var(--scene-chaleur-0), var(--scene-chaleur-1) 25%,
-    var(--scene-chaleur-2) 50%, var(--scene-chaleur-3) 75%, var(--scene-chaleur-4));
-  box-shadow: 0 0 0 1px var(--edging);
-}
 
 .ov-grid .glabel {
   font-family: var(--sans); font-size: 12px; font-weight: 500; line-height: 1.3;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { barRests, canStep, stepHeights, stepValues } from '../../../web/js/network/network-step-pure.ts';
 
-const ov = {}, ready = { built: ov, ov, cut: 3, city: true, dragging: false };
+const ov = {}, ready = { built: ov, ov, cut: 3, dragging: false };
 
 test('a step keeps the scene only between two instants of the replay of one read', () => {
   assert.equal(canStep(ready), true);
@@ -12,7 +12,6 @@ test('a step keeps the scene only between two instants of the replay of one read
   assert.equal(canStep({ ...ready, built: null }), false, 'entering the replay rebuilds');
   assert.equal(canStep({ ...ready, cut: null }), false, 'and so does going back to live');
   assert.equal(canStep({ ...ready, ov: {} }), false, 'a new read');
-  assert.equal(canStep({ ...ready, city: false }), false);
   assert.equal(canStep({ ...ready, dragging: true }), false);
 });
 

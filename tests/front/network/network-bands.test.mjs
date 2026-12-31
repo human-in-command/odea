@@ -128,7 +128,7 @@ test('sessionBands, dressBands, and session builders wire bands in front of the 
   try {
     const { vendor, THREE } = createFakeVendor3D();
     const { sessionBands, dressBands } = await import(STATIC + 'js/network/network-bands.ts');
-    const { CITY } = await import(STATIC + 'js/network/network-render-views.ts');
+    const { CIRCUIT } = await import(STATIC + 'js/network/network-render-views.ts');
     const { buildGeometries } = await import(STATIC + 'js/network/network-geometries.ts');
     const { graph } = await import(STATIC + 'js/network/network-graph.ts');
 
@@ -167,7 +167,7 @@ test('sessionBands, dressBands, and session builders wire bands in front of the 
     graph.V = vendor;
     buildGeometries(vendor);
     const node = { sess: { agent_handle: 'worker@helios', agent_type: 'opencode', provider: 'openrouter' } };
-    const column = CITY.agent(node, 10, '#79afff');
+    const column = CIRCUIT.agent(node, 10, '#79afff');
     assert.deepEqual(column.extras.filter((e) => e.obj.userData.band).map((e) => e.obj.userData.band), ['plinth', 'lintel']);
     assert.equal(column.aretes.material.depthWrite, false, 'column edges do not write depth over the plinth');
   } finally {

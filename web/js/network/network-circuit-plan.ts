@@ -1,7 +1,7 @@
 import { graph } from './network-graph.ts';
 import { g5Model } from './network-g5-window-pure.ts';
 import { circuitPlanKey, peekCircuitPlan, provideCircuitPlan } from './network-g5-layout-pure.ts';
-import { planWorker } from './network-city-worker.ts';
+import { planWorker } from './network-circuit-worker.ts';
 import { answerApplies, cleared, nextAsked, planDecision } from './network-circuit-plan-pure.ts';
 import type { PlanSearchState, PlanStatus } from './network-circuit-plan-pure.ts';
 import type { Entry, Settings } from './network-g5-measures-pure.ts';
@@ -40,8 +40,8 @@ function ensureWorker() {
   return worker;
 }
 
-export function planStatus(entry: Entry, settings: Partial<Settings>, round: boolean, inReplay: boolean): PlanStatus {
-  if (!round || inReplay) return 'sync';
+export function planStatus(entry: Entry, settings: Partial<Settings>, inReplay: boolean): PlanStatus {
+  if (inReplay) return 'sync';
   const key = circuitPlanKey(g5Model(entry, settings));
   if (peekCircuitPlan(key)) return 'ready';
   const up = ensureWorker();
@@ -64,8 +64,8 @@ export function planStatus(entry: Entry, settings: Partial<Settings>, round: boo
 
 // #2566: closures created before a search started (tidy answers, glide ends)
 // keep the held layout instead of searching on the main thread.
-export function holdLayout(entry: Entry, settings: Partial<Settings>, round: boolean, inReplay: boolean): Layout | null {
-  if (!round || inReplay || asked.key === null) return null;
+export function holdLayout(entry: Entry, settings: Partial<Settings>, inReplay: boolean): Layout | null {
+  if (inReplay || asked.key === null) return null;
   if (peekCircuitPlan(circuitPlanKey(g5Model(entry, settings)))) return null;
   return (graph as unknown as { g5?: Layout }).g5 ?? null;
 }

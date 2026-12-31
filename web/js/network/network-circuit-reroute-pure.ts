@@ -1,4 +1,4 @@
-import type { At, Laid, Tower } from './network-city-tracks-pure.ts';
+import type { At, Laid, Tower } from './network-circuit-routing-pure.ts';
 
 // Crossing penalty in grid steps: visible vs hidden under a tower.
 const CROSSED = { seen: 14, hidden: 3 };

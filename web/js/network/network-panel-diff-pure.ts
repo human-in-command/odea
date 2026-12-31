@@ -39,11 +39,11 @@ export function timelineRenderSigs(p: { series: readonly number[], tokens: reado
   };
 }
 
-export function g5ActivitySig(p: { cut: number | null, view: string, entries: Array<[number | string, boolean]> }): string {
-  if (p.cut !== null) return `replay:${p.view}`;
+export function g5ActivitySig(p: { cut: number | null, entries: Array<[number | string, boolean]> }): string {
+  if (p.cut !== null) return 'replay';
   const sorted = p.entries
     .slice()
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .map(([id, works]) => `${id}:${works ? 1 : 0}`);
-  return `${p.view}|${sorted.join(',')}`;
+  return sorted.join(',');
 }

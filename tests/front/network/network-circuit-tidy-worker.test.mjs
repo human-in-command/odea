@@ -8,7 +8,7 @@ Object.assign(globalThis, {
   postMessage: (data) => posted.push(data),
 });
 
-await import(new URL('../../../web/js/network/network-city-worker.ts', import.meta.url));
+await import(new URL('../../../web/js/network/network-circuit-worker.ts', import.meta.url));
 
 test('inside the worker, a tidying asked is answered as one', () => {
   heard.message({ data: { tidy: 3, projects: [], nets: [] } });

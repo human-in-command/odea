@@ -8,6 +8,7 @@ const js = (f) => fileURLToPath(new URL(`../../../web/js/${f}`, import.meta.url)
 const I = await import(js('i18n/i18n-pure.ts'));
 const P = await import(js('participants/human-presence-pure.ts'));
 const G = await import(js('network/network-g5-pure.ts'));
+const { CIRCUIT_HUMAN } = await import(js('network/network-circuit-tracks-pure.ts'));
 const S = await import(js('threads/share-pure.ts'));
 
 test('presence i18n keys exist in French and English', () => {
@@ -174,6 +175,6 @@ test('main human, teammates and external guests share the exact same elevation',
       const p = d.humans.get(id);
       if (p) assert.equal(p.y, me.y, `${id} elevation`);
     }
-    assert.equal(d.humans.get('h:guest').y, G.G5.humanHeight);
+    assert.equal(d.humans.get('h:guest').y, CIRCUIT_HUMAN);
   }
 });

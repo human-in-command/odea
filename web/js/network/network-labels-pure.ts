@@ -3,10 +3,10 @@ export function armedWakeup<W extends { at?: unknown }>(t: {state?: string, next
   return pr && pr.at ? pr : null;
 }
 
-export const CITY_CLOSE_PX = 14;
+export const CIRCUIT_CLOSE_PX = 14;
 
 // Hysteresis band prevents close/far label flicker at the threshold.
-const CITY_FAR_PX = CITY_CLOSE_PX - 1.5;
+const CIRCUIT_FAR_PX = CIRCUIT_CLOSE_PX - 1.5;
 const HEAD_FADE_MS = 200;
 
 const ZOOM_NOTCH = 0.85;
@@ -23,19 +23,12 @@ export function headScale(radius: number, max: number = HEAD_PX.max) {
 }
 
 export function headNear(was: boolean, radius: number) {
-  return radius >= (was ? CITY_FAR_PX : CITY_CLOSE_PX);
+  return radius >= (was ? CIRCUIT_FAR_PX : CIRCUIT_CLOSE_PX);
 }
 
 export function headLevel(level: number, target: number, dt: number) {
   const step = dt / HEAD_FADE_MS;
   return target > level ? Math.min(target, level + step) : Math.max(target, level - step);
-}
-
-export function cityNamed({ picked = false, thread = false, working = false, leads = false,
-  talking = false, busy = false, radius = 0 } = {}) {
-  if (picked) return true;
-  const close = radius >= CITY_CLOSE_PX;
-  return thread ? close || talking : close || (working && busy) || leads;
 }
 
 export function platesLift(plates: {g: number, d: number, h2: number, b: number}[], gap: number = 8, skip = null as boolean[]|null): number[] {
@@ -109,7 +102,7 @@ export function stepAside<T extends ScreenBox>(box: T, free: (q: T) => boolean):
   return box;
 }
 
-export function citySlot(count: number, last: number|null|undefined, rules: ((i: number) => boolean)[]) {
+export function circuitSlot(count: number, last: number|null|undefined, rules: ((i: number) => boolean)[]) {
   for (const allowed of rules) {
     if (last != null && last >= 0 && last < count && allowed(last)) return last;
     for (let i = 0; i < count; i++) if (allowed(i)) return i;

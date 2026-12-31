@@ -9,6 +9,7 @@ import { groupEventSeries } from '../events/events-series-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { EVERYTHING, slice, SLICE } from './mounting-pure.ts';
 import { shouldRebuildMessage } from './message-diff-pure.ts';
+import { redrawHeld } from './question-hold.ts';
 import { chronological, topAfterAppend } from '../threads/one-to-one-thread-pure.ts';
 
 export type ThreadLine = import('../events/events-shared-pure.ts').ThreadLine;
@@ -213,7 +214,7 @@ function addMessage(deps: StreamDeps, box: HTMLElement, m: CardMessage): HTMLEle
     if (existing.classList.contains('msg-sys') && deps.rebuildEventEl) {
       return deps.rebuildEventEl(existing) || existing;
     }
-    if (!shouldRebuildMessage(existing.dataset?.renderSig, m, true)) return existing;
+    if (redrawHeld(existing, m) || !shouldRebuildMessage(existing.dataset?.renderSig, m, true)) return existing;
     const fresh = deps.messageEl(m, msgsById);
     existing.replaceWith(fresh);
     return fresh;
@@ -262,5 +263,5 @@ function answerQuestionInPlace(box: HTMLElement, m: CardMessage, msgsById: Map<n
   const q = answeredQuestion(question, m);
   msgsById.set(q.id, q);
   const card = box.querySelector(`[data-mid="${q.id}"]`);
-  if (card && card.matches('.msg.request')) card.replaceWith(messageEl(q, msgsById));
+  if (card && card.matches('.msg.request') && !redrawHeld(card, q)) card.replaceWith(messageEl(q, msgsById));
 }

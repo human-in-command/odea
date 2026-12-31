@@ -1,5 +1,5 @@
-import type { Laid, Board } from './network-city-tracks-pure.ts';
-import { waysOf } from './network-city-tracks-pure.ts';
+import type { Laid, Board } from './network-circuit-routing-pure.ts';
+import { waysOf } from './network-circuit-routing-pure.ts';
 import { lentTeamOf } from './network-g5-perimeter-pure.ts';
 
 export type At = { x: number; z: number };
@@ -63,7 +63,7 @@ export function noteSharing(p: Pending, sig: string, now: number): boolean {
   return true;
 }
 
-export function driftOf(grounds: Map<string, import('./network-city-places-pure.ts').Ground>) {
+export function driftOf(grounds: Map<string, import('./network-circuit-places-pure.ts').Ground>) {
   const repos = [], told = [];
   for (const [repo, { aim, at, seats }] of grounds) {
     if (!aim) continue;

@@ -31,10 +31,10 @@ const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url
 await load('network/network.ts');
 const { graph } = await load('network/network-graph.ts');
 const { stepTidy } = await load('network/network-circuit-tidy.ts');
-const { answerTidy } = await load('network/network-city-worker.ts');
+const { answerTidy } = await load('network/network-circuit-worker.ts');
 const { g5Model } = await load('network/network-g5-window-pure.ts');
 const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-layout-pure.ts');
-const { trackRouter } = await load('network/network-city-tracks-pure.ts');
+const { trackRouter } = await load('network/network-circuit-routing-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
 const { restScene } = await load('network/network-bundle.ts');
 const { installForces } = await load('network/network-force-fields.ts');
@@ -237,7 +237,7 @@ for (const organization of [false, true]) {
     run(2000);
     assert.deepEqual(circles(route.plots), circles(graph.g5.islands));
     assert.notDeepEqual(circles(route.plots), former);
-    assert.equal(graph.cityBoardAsked, route.asked, 'the redraw after the glide asks for the same tracks');
+    assert.equal(graph.circuitBoardAsked, route.asked, 'the redraw after the glide asks for the same tracks');
   });
 
   test(`a session arriving during a tidying causes no circle or tower jump and stays in its circle, ${organization ? 'with' : 'without'} an organization`, () => {

@@ -69,7 +69,6 @@ export {
   instanceDay,
   queryTokens,
   readingStep,
-  replayByStroke,
   replayTau,
   sinceRecent,
   sinceWindow,

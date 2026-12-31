@@ -1,6 +1,6 @@
 import { bestCircularOrder } from './network-circuit-macro-pure.ts';
 import { circuitRadius } from './network-circuit-size-pure.ts';
-import { canonicalNets, linesOf } from './network-city-seating-pure.ts';
+import { canonicalNets, linesOf } from './network-circuit-seating-pure.ts';
 
 export type At = {x: number, z: number};
 export type Disc = {x: number, z: number, r: number};

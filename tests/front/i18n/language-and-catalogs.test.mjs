@@ -197,7 +197,7 @@ test('complete EN coverage of the 5 showcase screens (zero residual FR labels)',
     'threads.no_wakeup', 'threads.schedule', 'threads.details', 'threads.compose_ph',
     'threads.status_prompt', 'threads.sec_epingles', 'threads.sec_miens', 'threads.sec_equipe',
     'threads.tag_team', 'threads.tag_open_access', 'docs.file_all', 'docs.state_nouveau',
-    'docs.state_ouvert', 'net.reframe', 'net.ctx_l1', 'net.ctx_l2', 'net.now', 'net.guest',
+    'docs.state_ouvert', 'net.reframe', 'net.now', 'net.guest',
     'net.guest_vu', 'usage.empty_ring', 'usage.note', 'usage.unpriced', 'usage.state_open',
   ];
   const vars = { n: 2, liste: 'Alice', span: '3 min', heure: '10:00', ago: '2 min ago' };

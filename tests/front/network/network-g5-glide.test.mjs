@@ -32,19 +32,6 @@ function leave(left) {
 
 const SURVIVORS = [AGORA[3], AGORA[11], AGORA[18]];
 
-test('a lone island lies under the human, and the crown is its disc', () => {
-  const d = lay(AGORA, null, T0);
-  assert.equal(d.islands.length, 1);
-  assert.deepEqual([d.islands[0].x, d.islands[0].z], [0, 0]);
-});
-
-test('two islands close in around the human, neither wider than the two discs need', () => {
-  const d = lay([...AGORA, ...repoSessions('nexus', 5)], null, T0);
-  const [a, b] = d.islands;
-  apart(d);
-  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) - a.R - b.R < 4 * G5.islandGap);
-});
-
 test('the circles are sized on what they surround', () => {
   const few = layoutB2Perimeter(200, { teams: [], standalonePeers: [], organization: { name: 'Acme' } });
   assert.equal(few.orgR, 200 + G5.organizationMargin);

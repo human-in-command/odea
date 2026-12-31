@@ -22,7 +22,7 @@ export function distanceToSegment(px: number, py: number, ax: number, ay: number
 }
 
 // Name beats geometry so hovering a label opens what is read under the pointer.
-export const PICK = { name: 0, hung: 1, column: 2, ring: 3, line: 4 };
+export const PICK = { name: 0, column: 1, ring: 2, line: 3 };
 
 export function firstHit<T extends { kind: number; miss: number; depth?: number }>(hits: T[]): T | null {
   return hits.slice().sort((a, b) => a.kind - b.kind || a.miss - b.miss

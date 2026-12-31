@@ -3,7 +3,7 @@ import { $ } from '../core/core.ts';
 import { ELECTRONS, advance, awaitDeliveries, createDeliveries, humanDeliveries, humanParticipations, landDeliveries, mustReread, recordDeliveries, recordDeliveryImpact, recordMessages, retain, schedule, startBase, takeBack, waitingPulse, waitingThreads } from './network-pure.ts';
 import { REDUCED } from './network-palette.ts';
 import { replayCut } from './network-timeline.ts';
-import { drawCityMessages } from './network-city-threads.ts';
+import { drawCircuitMessages } from './network-circuit-threads.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';
 import { nodeWorks } from './network-session-state.ts';
 import { readActivity } from '../activity/activity.ts';
@@ -182,6 +182,6 @@ export function drawElectrons() {
   const owed = tracking.deliveries?.owing.length ? waitingThreads(tracking.deliveries, takers(), now) : new Set<number>();
   // Suppress live electrons during historical timeline replay.
   const replay = replayCut() !== null;
-  drawCityMessages(replay ? [] : activeOnes, replay ? [] : [...owed].map((tid) => ({
+  drawCircuitMessages(replay ? [] : activeOnes, replay ? [] : [...owed].map((tid) => ({
     thread: `t:${tid}`, invite: threadWithGuest(tid) })), waitingPulse(now, REDUCED));
 }
