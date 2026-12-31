@@ -633,6 +633,7 @@ const MODULES = [
   'threads/thread-filter-pure.ts',
   'threads/thread-gateway.ts',
   'threads/thread-head.ts',
+  'threads/thread-list-gestures-pure.ts',
   'threads/thread-list.ts',
   'threads/thread-live.ts',
   'threads/thread-mount-pure.ts',

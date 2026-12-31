@@ -1,6 +1,7 @@
 
 import { $, $$, sessionAddress, ago, all, api, afterAction, clear, errorBox, h, navigate, HUMAN_TYPE, doSessionName, parse, now } from '../core/core.ts';
 import { errorStatus, errorWhy } from '../core/core-pure.ts';
+import { createListGestures, shownSections } from './thread-list-gestures-pure.ts';
 import { createRereadGate } from '../core/change-pure.ts';
 import { currentAppLanguage, tn, tp } from '../i18n/i18n-pure.ts';
 import { threadId } from '../shell/state.ts';
@@ -10,10 +11,9 @@ import { anchorFromHash } from '../core/anchor-pure.ts';
 import { openNewThread } from '../participants/participants.ts';
 import { accessLabel, accessTooltip } from './access-pure.ts';
 import { isHidden, fileUnderAnnouncement } from './one-to-one-thread-pure.ts';
-import { classifyThreads, brandOf, sectionHeaderRenderSig, threadItemRenderSig } from './thread-sections-pure.ts';
+import { brandOf, sectionHeaderRenderSig, threadItemRenderSig } from './thread-sections-pure.ts';
 import { filterThreads, normalizeQuery } from './thread-filter-pure.ts';
 import { shouldReloadMountedThread } from './thread-mount-pure.ts';
-import { missedTick } from '../core/core-pure.ts';
 import { unreadSentence } from '../core/unread-pure.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { listClock } from '../wakeups/wakeups-display.ts';
@@ -27,45 +27,43 @@ export type ListedThread = ThreadRow & {nested?: boolean};
 export type ThreadListPage = import('../../../tests/front/types/api.generated.js').Routes['GET /api/v3/threads'];
 export type ReadOptions = Parameters<typeof all>[1];
 
-let threadFilter = 'ouverts';
-let scopeFilter = 'tous';
 let threadThresholds: ThreadListPage['thresholds']|null = null;
-let itemsLast: ThreadRow[] = [];
-let searchText = '';
-let lastRead = { total: 0, complete: true };
-let listUnread: any[] = [];
 let lastUnreadText: string|null = null;
 let unreadLineNode: HTMLElement|null = null;
 
+const list = createListGestures<ThreadRow>({
+  read: (paths, options) => readThreads(paths, options as ReadOptions),
+  markFilter: (filter) => $$('.chip', $('#thread-filters')).forEach((x) => x.classList.toggle('on', x.dataset.filter === filter)),
+  markScope: (scope) => $$('.chip', scopeBar).forEach((x) => x.classList.toggle('on', x.dataset.scope === scope)),
+  showScopes: (shared) => { scopeBar.hidden = !shared; },
+  showError: (error) => { clear($('#thread-list')).appendChild(errorBox(error)); },
+  draw: () => keepScroll($('#thread-list'), drawList),
+  repaint: () => repaintThreadList(),
+  clearSearch: () => { searchField.value = ''; },
+  openThread: () => openThread(),
+});
+
 $('#thread-filters').addEventListener('click', (ev: Event & {target: HTMLElement}) => {
   const c = (ev.target.closest('.chip') as HTMLElement|null);
-  if (!c || c.dataset.filter === threadFilter) return;
-  threadFilter = c.dataset.filter || '';
-  $$('.chip', $('#thread-filters')).forEach((x) => x.classList.toggle('on', x === c));
-  loadThreadList().then(() => openThread());
+  if (c) list.send({ type: 'filter_pressed', filter: c.dataset.filter || '' });
 });
 
 const scopeBar = h('div', { class: 'filters scope', id: 'thread-scope', hidden: true },
   ...[['tous', 'threads.scope_all'], ['perso', 'threads.scope_personal'], ['partages', 'threads.scope_shared']].map(([k, l]) =>
-    h('button', { class: 'chip' + (k === scopeFilter ? ' on' : ''), type: 'button',
+    h('button', { class: 'chip' + (k === 'tous' ? ' on' : ''), type: 'button',
       dataset: { scope: k }, text: tp(l) })));
 $('#thread-filters').after(scopeBar);
 scopeBar.addEventListener('click', (ev: Event & {target: HTMLElement}) => {
   const c = (ev.target.closest('.chip') as HTMLElement|null);
-  if (!c || c.dataset.scope === scopeFilter) return;
-  scopeFilter = c.dataset.scope || '';
-  $$('.chip', scopeBar).forEach((x) => x.classList.toggle('on', x === c));
-  loadThreadList().then(() => openThread());
+  if (c) list.send({ type: 'scope_pressed', scope: c.dataset.scope || '' });
 });
 
 const searchField = ($('#thread-search') as HTMLInputElement);
-searchField.addEventListener('input', () => { searchText = searchField.value; repaintThreadList(); });
+searchField.addEventListener('input', () => { list.send({ type: 'search_typed', text: searchField.value }); });
 searchField.addEventListener('keydown', (ev) => {
-  if (ev.key !== 'Escape' || !searchField.value) return;
-  ev.preventDefault();
-  searchField.value = '';
-  searchText = '';
-  repaintThreadList();
+  if (ev.key !== 'Escape') return;
+  if (searchField.value) ev.preventDefault();
+  list.send({ type: 'search_escaped', field: searchField.value });
 });
 function paintSearchTexts() {
   searchField.placeholder = tp('threads.search_ph');
@@ -79,15 +77,9 @@ function participantStrings(p: NonNullable<ThreadRow['participants']>[number]): 
   return [doSessionName(p), address].map((x) => String(x || ''));
 }
 
-function searchActive() { return normalizeQuery(searchText) !== ''; }
+function searchActive() { return normalizeQuery(list.state.search) !== ''; }
 
-function visibleThreads() { return filterThreads(itemsLast, searchText, participantStrings); }
-
-export function byScope<T extends {scope?: string}>(items: T[], filter: string): T[] {
-  if (filter === 'perso') return items.filter((t) => t.scope !== 'team');
-  if (filter === 'partages') return items.filter((t) => t.scope === 'team');
-  return items;
-}
+function visibleThreads() { return filterThreads(list.state.items, list.state.search, participantStrings); }
 
 (() => {
   const side = $('.thread-side', $('#view-threads'));
@@ -96,14 +88,7 @@ export function byScope<T extends {scope?: string}>(items: T[], filter: string):
   const button = h('button', { class: 'btn primary small nf-button', type: 'button',
     text: tp('threads.new_btn'), title: tp('threads.new_title') });
   button.addEventListener('click', () => {
-    openNewThread({
-      apres: () => {
-        if (threadFilter !== 'ouverts' && threadFilter !== 'tous') {
-          threadFilter = 'ouverts';
-          $$('.chip', filters).forEach((x) => x.classList.toggle('on', x.dataset.filter === 'ouverts'));
-        }
-      },
-    });
+    openNewThread({ apres: () => { list.send({ type: 'thread_created' }); } });
   });
   const title = $('.section-title', side);
   if (title) title.after(h('div', { class: 'nf-row' }, button));
@@ -111,7 +96,7 @@ export function byScope<T extends {scope?: string}>(items: T[], filter: string):
 })();
 
 export function loadThreads() {
-  loadThreadList().then(() => openThread());
+  list.send({ type: 'screen_opened' });
 }
 
 export function openThread(previous: { prevView: string|null, prevThreadId: number|null }|null = null) {
@@ -142,104 +127,72 @@ export function openThread(previous: { prevView: string|null, prevThreadId: numb
   delete main.dataset.tid;
   main.classList.remove('chargement');
   clear(main).appendChild(h('div', { class: 'empty threads-guest',
-    text: tp(!first && threadFilter === 'ouverts' && scopeFilter === 'tous' ? 'pt.no_thread' : 'threads.choose') }));
+    text: tp(!first && list.state.filter === 'ouverts' && list.state.scope === 'tous' ? 'pt.no_thread' : 'threads.choose') }));
 }
 
 export function refreshThreads(opts?: unknown) {
   // shell/screens.ts passes tick options as unknown.
-  loadThreadList((opts as ReadOptions));
+  list.send({ type: 'read_asked', options: opts });
 }
 
 // Coalesce stream signals (agora#94): at most one read in flight, 5 s between two.
-const threadListGate = createRereadGate({ run: () => loadThreadList() });
+const threadListGate = createRereadGate({ run: () => list.send({ type: 'read_asked' }) });
 afterAction('liste', (scope) => threadListGate.request(scope));
-addEventListener('odea:context-filter', () => { loadThreadList(); });
+addEventListener('odea:context-filter', () => { list.send({ type: 'read_asked' }); });
 
 function redrawThreadListSpaces() {
-  if (!itemsLast.length) return;
-  const list = $('#thread-list');
-  const box = list && $('.fsecs', list);
-  if (!box) return;
-  const scrolls = list.closest('.thread-side');
-  const top = scrolls ? scrolls.scrollTop : 0;
-  try { drawSections(box, visibleThreads()); } finally { if (scrolls) scrolls.scrollTop = top; }
+  if (!list.state.items.length) return;
+  const column = $('#thread-list');
+  const box = column && $('.fsecs', column);
+  if (box) keepScroll(column, () => drawSections(box, list.state.items));
 }
 addEventListener('odea:spaces-loaded', redrawThreadListSpaces);
 addEventListener('odea:lang', redrawThreadListSpaces);
 
-function repaintThreadList() {
-  if (!itemsLast.length) return;
-  const list = $('#thread-list');
-  const scrolls = list.closest('.thread-side');
+function keepScroll(column: HTMLElement, draw: (column: HTMLElement) => void) {
+  const scrolls = column.closest('.thread-side');
   const top = scrolls ? scrolls.scrollTop : 0;
-  try { paintList(list); } finally { if (scrolls) scrolls.scrollTop = top; }
+  try { draw(column); } finally { if (scrolls) scrolls.scrollTop = top; }
 }
 
-function threadFilterPaths() {
-  if (threadFilter === 'ouverts') return ['/api/v3/threads?state=open'];
-  if (threadFilter === 'clos') return ['/api/v3/threads?state=closed', '/api/v3/threads?state=archived'];
-  return ['/api/v3/threads'];
+function repaintThreadList() {
+  if (list.state.items.length) keepScroll($('#thread-list'), paintList);
 }
 
-let seqList = 0;
-
-async function loadThreadList(opts?: ReadOptions) {
-  const list = $('#thread-list');
-  const seq = ++seqList;
-  let items: ThreadRow[] = [];
+async function readThreads(paths: string[], opts?: ReadOptions) {
+  const items: ThreadRow[] = [];
   let total = 0;
   let complete = true;
-  const unread: any[] = [];
-  try {
-    for (const path of threadFilterPaths()) {
-      const r = await all(path, opts);
-      items.push(...r.items);
-      total += r.total != null ? r.total : r.items.length;
-      complete = complete && r.complete;
-      if (r.page && r.page.thresholds) threadThresholds = r.page.thresholds;
-      for (const part of r.unread || []) if (!unread.includes(part)) unread.push(part);
-    }
-  } catch (e) {
-    if (missedTick(e)) return;
-    if (errorStatus(e) !== 401 && seq === seqList) clear(list).appendChild(errorBox(e));
-    return;
+  const unread: unknown[] = [];
+  for (const path of paths) {
+    const r = await all(path, opts);
+    items.push(...r.items);
+    total += r.total != null ? r.total : r.items.length;
+    complete = complete && r.complete;
+    if (r.page && r.page.thresholds) threadThresholds = r.page.thresholds;
+    for (const part of r.unread || []) if (!unread.includes(part)) unread.push(part);
   }
-  // Race guard: a read started before an action would render the previous state.
-  if (seq !== seqList) return;
-  listUnread = unread;
-  items.sort((a, b) => String(b.last_activity_at || '').localeCompare(String(a.last_activity_at || ''))
-    || b.id - a.id);
-  const scrolls = list.closest('.thread-side');
-  const top = scrolls ? scrolls.scrollTop : 0;
-  try { drawList(list, items, total, complete); } finally { if (scrolls) scrolls.scrollTop = top; }
+  return { items, total, complete, unread };
 }
 
-function drawList(list: HTMLElement, items: ThreadRow[], total: number, complete: boolean) {
-  lastRead = { total, complete };
-  $('#threads-count').textContent = tn('threads.count', total);
-  const shares = items.some((t) => t.scope === 'team');
-  scopeBar.hidden = !shares;
-  if (!shares && scopeFilter !== 'tous') {
-    scopeFilter = 'tous';
-    $$('.chip', scopeBar).forEach((x) => x.classList.toggle('on', x.dataset.scope === 'tous'));
-  }
-  items = byScope(items, scopeFilter);
-  itemsLast = items;
+function drawList(column: HTMLElement) {
+  const items = list.state.items;
+  $('#threads-count').textContent = tn('threads.count', list.state.total);
   if (!items.length) {
-    clear(list);
+    clear(column);
     const line = unreadListLine();
-    if (line) list.appendChild(line);
+    if (line) column.appendChild(line);
     const msg: Record<string, string> = { ouverts: tp('threads.none_open'), clos: tp('threads.none_closed'), tous: tp('threads.none') };
-    list.appendChild(h('div', { class: 'empty', text: msg[threadFilter] || tp('threads.none') }));
+    column.appendChild(h('div', { class: 'empty', text: msg[list.state.filter] || tp('threads.none') }));
     return;
   }
   setKnownThreads(items);
-  paintList(list);
+  paintList(column);
 }
 
 /** Show failed space-read notice so hidden threads are not mistaken for absent. */
 function unreadListLine(): HTMLElement|null {
-  const text = unreadSentence(listUnread);
+  const text = unreadSentence(list.state.unread as Parameters<typeof unreadSentence>[0]);
   if (text !== lastUnreadText) {
     lastUnreadText = text;
     unreadLineNode = text ? h('div', { class: 'error-line thread-list-unread', role: 'status', text }) : null;
@@ -259,32 +212,31 @@ function reconcileChildren(box: HTMLElement, desired: HTMLElement[]) {
   }
 }
 
-function paintList(list: HTMLElement) {
+function paintList(column: HTMLElement) {
   const kept = visibleThreads();
   $('#threads-count').textContent = searchActive()
-    ? tp('threads.count_match', { n: kept.length, total: itemsLast.length })
-    : tn('threads.count', lastRead.total);
+    ? tp('threads.count_match', { n: kept.length, total: list.state.items.length })
+    : tn('threads.count', list.state.total);
   const line = unreadListLine();
   if (!kept.length) {
-    clear(list);
-    if (line) list.appendChild(line);
-    if (!lastRead.complete) list.appendChild(h('div', { class: 'faint', text: tp('fl.truncated') }));
-    list.appendChild(h('div', { class: 'empty', text: tp('threads.none_match') }));
+    clear(column);
+    if (line) column.appendChild(line);
+    if (!list.state.complete) column.appendChild(h('div', { class: 'faint', text: tp('fl.truncated') }));
+    column.appendChild(h('div', { class: 'empty', text: tp('threads.none_match') }));
     return;
   }
-  const existingBox = ($(':scope > .fsecs', list) as HTMLElement|null);
-  for (const child of Array.from(list.children)) {
+  const existingBox = ($(':scope > .fsecs', column) as HTMLElement|null);
+  for (const child of Array.from(column.children)) {
     if (child !== existingBox) child.remove();
   }
   const box = existingBox || h('div', { class: 'fsecs' });
-  if (!existingBox) list.appendChild(box);
-  if (!lastRead.complete) list.insertBefore(h('div', { class: 'faint', text: tp('fl.truncated') }), box);
-  if (line) list.insertBefore(line, list.firstChild);
-  drawSections(box, kept);
+  if (!existingBox) column.appendChild(box);
+  if (!list.state.complete) column.insertBefore(h('div', { class: 'faint', text: tp('fl.truncated') }), box);
+  if (line) column.insertBefore(line, column.firstChild);
+  drawSections(box, list.state.items);
 }
 
 function drawSections(box: HTMLElement, items: ThreadRow[]) {
-  const filtering = searchActive();
   const lang = currentAppLanguage();
   const prevHeaders: Map<string, HTMLElement> = new Map();
   const prevRows: Map<string, HTMLElement> = new Map();
@@ -294,17 +246,17 @@ function drawSections(box: HTMLElement, items: ThreadRow[]) {
     else if (el.classList.contains('thread-item') && el.dataset.id) prevRows.set(el.dataset.id, el);
   }
   const desired: HTMLElement[] = [];
-  for (const s of classifyThreads(items, { nowMs: Date.now(),
+  for (const s of shownSections(items, { search: list.state.search, nowMs: Date.now(), nameOf: participantStrings,
     takesPart: (t) => iTakePart((t as ThreadRow)),
-    isUnread: (t) => unreadThread((t as ThreadRow).id, t) })) {
-    if (filtering && !(s.items && s.items.length)) continue;
-    const folded = !filtering && foldedSection(s, 'fils');
+    isUnread: (t) => unreadThread((t as ThreadRow).id, t),
+    folded: (section) => foldedSection(section, 'fils') })) {
+    const { folded } = s;
     const secSig = sectionHeaderRenderSig(s, folded, lang);
     const oldHead = prevHeaders.get(s.key);
     const head: HTMLElement = oldHead && oldHead.dataset.sig === secSig
       ? oldHead
       : (() => {
-        const el = sectionHeader(s, 'fils', () => drawSections(box, visibleThreads()));
+        const el = sectionHeader(s, 'fils', () => drawSections(box, list.state.items));
         el.dataset.sig = secSig;
         return el;
       })();
