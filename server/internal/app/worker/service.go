@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -226,15 +226,18 @@ type Stores struct {
 // end-without-thread, silent launches, deck filing breadcrumbs) and the
 // 10-minute periodic sweeper (thread freshness, idle sessions, orphan actions,
 // handoffs, invitations, availabilities, and retention purges).
-// WarmHibernateOrchestrator is the subset of orchestrationapp.Service used by
-// Service to request warm hibernation handoffs, wake hibernated
-// handoffs when scheduled wakeups fire, and end sleeping sessions the
-// end-without-thread loop has kept waiting through its grace period.
+// WarmHibernateOrchestrator is the subset of handoffapp.Service used by
+// Service to request warm hibernation handoffs and wake hibernated
+// handoffs when scheduled wakeups fire.
 type WarmHibernateOrchestrator interface {
-	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in orchestrationapp.RequestHandoffInput) (domain.Handoff, error)
+	RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in handoffapp.RequestHandoffInput) (domain.Handoff, error)
 	WakeHibernatedHandoffsForThread(ctx context.Context, threadID int64, excludeSessionID *int64) (int, error)
 	WakeHibernatedHandoffsForMessage(ctx context.Context, threadID int64, excludeSessionID *int64, msg domain.Message, replyParentSession *int64, humanAuthor bool) (int, []domain.SleepingSession, error)
 	WakeHibernatedLineOfSession(ctx context.Context, threadID, sessionID int64) (int, error)
+}
+
+// launchSide is the subset of orchestrationapp.Service used by Service.
+type launchSide interface {
 	GetDeliverySessionStates(ctx context.Context, sessionIDs []int64) (map[int64]domain.DeliverySessionState, error)
 	// EndSleepingSession ends a sleeping session on behalf of the
 	// end-without-thread loop. It reports false when a wake-up claimed the
@@ -263,8 +266,9 @@ type Service struct {
 	cfg                 Config
 	stuck               *StuckSessionDetector
 	warmHibernate       WarmHibernateOrchestrator
-	handoffRescuer      orchestrationapp.ExpiredHandoffRescuer
-	handoffNoteReminder orchestrationapp.HandoffNoteReminderSweeper
+	launches            launchSide
+	handoffRescuer      handoffapp.ExpiredHandoffRescuer
+	handoffNoteReminder handoffapp.HandoffNoteReminderSweeper
 	autoHandoffDrainer  AutoHandoffQueueDrainer
 	contentEncryption   ContentEncryptionRunner
 	updateCheck         *UpdateChecker
@@ -290,21 +294,22 @@ func (s *Service) SetTickMetrics(m workerports.TickMetrics) {
 	s.ticks = m
 }
 
-func (s *Service) SetWarmHibernateOrchestrator(o WarmHibernateOrchestrator) {
+func (s *Service) SetWarmHibernateOrchestrator(orch WarmHibernateOrchestrator, launches launchSide) {
 	if s == nil {
 		return
 	}
-	s.warmHibernate = o
+	s.warmHibernate = orch
+	s.launches = launches
 }
 
-func (s *Service) SetExpiredHandoffRescuer(r orchestrationapp.ExpiredHandoffRescuer) {
+func (s *Service) SetExpiredHandoffRescuer(r handoffapp.ExpiredHandoffRescuer) {
 	if s == nil {
 		return
 	}
 	s.handoffRescuer = r
 }
 
-func (s *Service) SetHandoffNoteReminderSweeper(r orchestrationapp.HandoffNoteReminderSweeper) {
+func (s *Service) SetHandoffNoteReminderSweeper(r handoffapp.HandoffNoteReminderSweeper) {
 	if s == nil {
 		return
 	}

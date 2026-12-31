@@ -91,7 +91,8 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 	incRepo := postgres.NewIncidentRepo(pool)
 	incSvc := incidentsapp.NewService(incRepo, clk, nil, nil)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	orchSvc.SetIncidentService(incSvc)
 
 	machActor := domain.Actor{

@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 )
@@ -30,6 +30,7 @@ func TestRequestHandoffBreadcrumbUTF8Postgres(t *testing.T) {
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 
 	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID,
@@ -61,7 +62,7 @@ func TestRequestHandoffBreadcrumbUTF8Postgres(t *testing.T) {
 	}
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{DelayMinutes: 5})
+	h, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{DelayMinutes: 5})
 	if err != nil {
 		t.Fatalf("RequestHandoff with multi-byte thread subjects: %v", err)
 	}

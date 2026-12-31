@@ -7,9 +7,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
-	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 type stubTxManager struct{}
@@ -40,18 +38,6 @@ func (b *recordingBus) Publish(_ context.Context, channel string, ev ports.Event
 
 func (b *recordingBus) Subscribe(_ context.Context, _ ...string) (ports.Subscription, error) {
 	return nil, nil
-}
-
-type stubSessionRepo struct {
-	orchestrationports.SessionStore
-	sess domain.SessionDetail
-}
-
-func (r *stubSessionRepo) GetSessionByID(_ context.Context, id int64) (domain.SessionDetail, error) {
-	if id != r.sess.ID {
-		return domain.SessionDetail{}, domain.ErrNotFound
-	}
-	return r.sess, nil
 }
 
 func wireBytes(t *testing.T, v any) string {

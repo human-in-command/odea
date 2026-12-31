@@ -1,7 +1,6 @@
 package orchestration
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -9,7 +8,6 @@ import (
 
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
-	"odea/server/internal/ports"
 	"odea/shared/apiv3"
 )
 
@@ -298,48 +296,5 @@ func TestResolveArbitrableModelsPrefixedGLMAndHydrogenRanks(t *testing.T) {
 	agentChoice := arb.Choose(models, accounts, domain.StandardRank, nil)
 	if agentChoice == nil || agentChoice.Model.ID != "account:zai-individual-coding-plan/GLM-5.3" {
 		t.Fatalf("StandardRank choice = %+v, want zcode account:zai-individual-coding-plan/GLM-5.3", agentChoice)
-	}
-}
-
-type fakeKVEphemeral struct {
-	ports.PresenceStore
-	ports.KVStore
-	kv map[string][]byte
-}
-
-func (f *fakeKVEphemeral) SetKV(_ context.Context, key string, value []byte, _ time.Duration) error {
-	if f.kv == nil {
-		f.kv = make(map[string][]byte)
-	}
-	cp := make([]byte, len(value))
-	copy(cp, value)
-	f.kv[key] = cp
-	return nil
-}
-
-func (f *fakeKVEphemeral) GetKV(_ context.Context, key string) ([]byte, bool, error) {
-	v, ok := f.kv[key]
-	return v, ok, nil
-}
-
-func (f *fakeKVEphemeral) GetAndDeleteKV(_ context.Context, key string) ([]byte, bool, error) {
-	v, ok := f.kv[key]
-	if ok {
-		delete(f.kv, key)
-	}
-	return v, ok, nil
-}
-
-func TestAutoHandoffRefusalCooldown(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	svc := &Service{}
-	svc.recordAutoHandoffRefusal(ctx, 42, now)
-	if !svc.isAutoHandoffRefusalOnCooldown(ctx, 42, now.Add(5*time.Minute)) {
-		t.Fatal("expected refusal cooldown to remain active after 5 minutes")
-	}
-	if svc.isAutoHandoffRefusalOnCooldown(ctx, 42, now.Add(16*time.Minute)) {
-		t.Fatal("expected refusal cooldown to expire after 16 minutes")
 	}
 }

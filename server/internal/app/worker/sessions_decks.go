@@ -296,13 +296,13 @@ func (s *Service) requestThreadlessTermination(ctx context.Context, c workerport
 // session: no process runs. A wake-up that took the session first wins, and the
 // candidate is left alone.
 func (s *Service) endSleepingThreadlessCandidate(ctx context.Context, c workerports.ThreadlessSession, now time.Time) (int, error) {
-	if s.warmHibernate == nil {
+	if s.launches == nil {
 		s.logger.Warn("end-without-thread cannot end a sleeping session: no warm-hibernate orchestrator attached",
 			slog.Int64("session_id", c.SessionID),
 		)
 		return 0, nil
 	}
-	moved, err := s.warmHibernate.EndSleepingSession(ctx, c.SessionID, "no open thread left", now)
+	moved, err := s.launches.EndSleepingSession(ctx, c.SessionID, "no open thread left", now)
 	if err != nil {
 		return 0, fmt.Errorf("end sleeping session %d without thread: %w", c.SessionID, err)
 	}

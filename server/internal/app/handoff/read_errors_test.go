@@ -1,0 +1,105 @@
+package handoff
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"odea/server/internal/domain"
+	handoffports "odea/server/internal/ports/handoff"
+)
+
+var errUnread = errors.New("store down")
+
+type unreadStores struct {
+	handoffports.HandoffCoreRepository
+	handoffports.HandoffReturnRepository
+	handoffports.HandoffInventoryRepository
+	livenessStore
+	err     error
+	claimed bool
+}
+
+func (f *unreadStores) GetHandoffByID(context.Context, int64) (domain.Handoff, error) {
+	return domain.Handoff{}, f.err
+}
+
+func (f *unreadStores) GetHandoffByActionID(context.Context, int64) (domain.Handoff, error) {
+	return domain.Handoff{}, f.err
+}
+
+func (f *unreadStores) GetPendingEndHandoffBySession(context.Context, int64) (domain.Handoff, error) {
+	return domain.Handoff{ID: 1, SessionID: 2}, nil
+}
+
+func (f *unreadStores) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
+	f.claimed = true
+	return true, nil
+}
+
+func (f *unreadStores) GetSessionLastSpawnAction(context.Context, int64) (*domain.Action, error) {
+	return nil, f.err
+}
+
+func (f *unreadStores) GetSessionByID(context.Context, int64) (domain.SessionDetail, error) {
+	return domain.SessionDetail{}, f.err
+}
+
+func (f *unreadStores) GetKV(context.Context, string) ([]byte, bool, error) {
+	return nil, false, f.err
+}
+
+func unreadService(f *unreadStores) *Service {
+	return &Service{
+		stores:    Stores{HandoffCore: f, HandoffReturns: f, HandoffInventory: f},
+		sessions:  f,
+		ephemeral: f,
+		clock:     &stubClock{now: time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)},
+	}
+}
+
+func TestAttachReadFailureIsNotAnAnswer(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	tests := []struct {
+		name string
+		call func(*Service) error
+	}{
+		{"attached handoff", func(s *Service) error {
+			_, _, err := s.resolveAttachHandoff(ctx, domain.Action{ID: 1}, 4)
+			return err
+		}},
+		{"attached predecessor", func(s *Service) error {
+			_, _, _, err := s.attachPredecessor(ctx, domain.Handoff{SessionID: 2})
+			return err
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			if err := test.call(unreadService(&unreadStores{err: errUnread})); !errors.Is(err, errUnread) {
+				t.Fatalf("err = %v, want the read failure", err)
+			}
+		})
+	}
+}
+
+func TestPendingHandoffEndKeptWhenReadFails(t *testing.T) {
+	t.Parallel()
+	reads := &unreadStores{err: errUnread}
+	svc := unreadService(reads)
+	svc.ephemeral = nil
+	done, err := svc.FinishHandoffIfIdle(context.Background(), 2)
+	if done || !errors.Is(err, errUnread) || reads.claimed {
+		t.Fatalf("done = %v, err = %v, claimed = %v: the pending end must stay for a retry", done, err, reads.claimed)
+	}
+}
+
+func TestAutoHandoffWaitsWhenCooldownUnread(t *testing.T) {
+	t.Parallel()
+	s := unreadService(&unreadStores{err: errUnread})
+	if onCooldown, _ := s.autoHandoffSessionCooldowns(context.Background(), 1, s.clock.Now()); !onCooldown {
+		t.Fatal("an unread cooldown must hold the automatic handoff")
+	}
+}

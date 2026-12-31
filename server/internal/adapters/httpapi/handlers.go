@@ -13,6 +13,7 @@ import (
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
+	handoffapp "odea/server/internal/app/handoff"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	memoryapp "odea/server/internal/app/memory"
@@ -60,6 +61,7 @@ type Dependencies struct {
 	Messaging        *messagingapp.Service
 	Content          *contentapp.Service
 	Orchestration    *orchestrationapp.Service
+	Handoffs         *handoffapp.Service
 	Runtime          *runtimeapp.Service
 	Projects         *projectsapp.Service
 	UI               *uiapp.Service

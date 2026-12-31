@@ -481,9 +481,11 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	eph := postgres.NewEphemeralStore(pool, clk)
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 	runtimeSvc.SetEphemeralStore(eph)
 
 	machActor := domain.Actor{

@@ -93,8 +93,8 @@ func newRouter(deps Dependencies) (*Router, Dependencies) {
 		if deps.Messaging != nil {
 			deps.Messaging.SetConductRepository(deps.Conduct)
 		}
-		if deps.Orchestration != nil {
-			deps.Orchestration.SetConductRepository(deps.Conduct)
+		if deps.Handoffs != nil {
+			deps.Handoffs.SetConductRepository(deps.Conduct)
 		}
 	}
 	if deps.Incidents != nil && deps.Orchestration != nil {
@@ -106,6 +106,9 @@ func newRouter(deps Dependencies) (*Router, Dependencies) {
 		}
 		if deps.Orchestration != nil {
 			deps.Orchestration.SetLogger(deps.Logger)
+		}
+		if deps.Handoffs != nil {
+			deps.Handoffs.SetLogger(deps.Logger)
 		}
 	}
 	r := &Router{
@@ -217,6 +220,7 @@ func (rt *Router) registerRoutes() {
 	}
 	// Before the session routes: session welcome/served-welcome use orchestrationHandler callbacks.
 	rt.registerOrchestrationRoutes()
+	rt.registerHandoffRoutes()
 	rt.registerRuntimeRoutes()
 	// Before the session routes: they take a method value of the messaging handler.
 	rt.registerMessagingRoutes()
@@ -515,16 +519,6 @@ func (rt *Router) getOwnerCreditStates(
 		}
 	}
 	return rt.deps.Orchestration.GetOwnerCreditAndSuspensionStates(ctx, ownerUserID, converted, installations)
-}
-
-func (rt *Router) resolveSessionPathID(ctx context.Context, actor domain.Actor, raw string) (int64, error) {
-	if rt.orchestrationHandler != nil {
-		return rt.orchestrationHandler.ResolveSessionPathID(ctx, actor, raw)
-	}
-	return orchestrationhttp.NewHandler(orchestrationhttp.Deps{
-		DBReady:       rt.deps.DBReady,
-		Orchestration: rt.deps.Orchestration,
-	}).ResolveSessionPathID(ctx, actor, raw)
 }
 
 func (rt *Router) loadVisibleThreadForContent(ctx context.Context, userID, threadID int64) (domain.ThreadSummary, error) {

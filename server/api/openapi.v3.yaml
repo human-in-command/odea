@@ -10471,7 +10471,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationListUIHandoffsResponseJSON'
+                $ref: '#/components/schemas/HandoffListUIHandoffsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -10529,7 +10529,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationMarkHandoffSeenResponseJSON'
+                $ref: '#/components/schemas/HandoffMarkHandoffSeenResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -13289,7 +13289,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OrchestrationListUIHandoffsResponseJSON'
+                $ref: '#/components/schemas/HandoffListUIHandoffsResponseJSON'
         4XX:
           description: Domain or validation refusal
           content:
@@ -43424,6 +43424,34 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/RefusalCount'
+    HandoffListUIHandoffsResponseJSON:
+      type: object
+      required:
+        - handoffs
+        - items
+      properties:
+        handoffs:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Handoff'
+        items:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/Apiv3Handoff'
+    HandoffMarkHandoffSeenResponseJSON:
+      type: object
+      required:
+        - handoff
+        - seen
+      properties:
+        handoff:
+          $ref: '#/components/schemas/Apiv3Handoff'
+        seen:
+          type: boolean
     IncidentsAcceptedJSON:
       type: object
       required:
@@ -45532,24 +45560,6 @@ components:
           type:
             - string
             - 'null'
-    OrchestrationListUIHandoffsResponseJSON:
-      type: object
-      required:
-        - handoffs
-        - items
-      properties:
-        handoffs:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Handoff'
-        items:
-          type:
-            - array
-            - 'null'
-          items:
-            $ref: '#/components/schemas/Apiv3Handoff'
     OrchestrationListUIToolAccountsResponseJSON:
       type: object
       required:
@@ -45568,16 +45578,6 @@ components:
             - 'null'
           items:
             $ref: '#/components/schemas/OrchestrationToolAccountViewJSON'
-    OrchestrationMarkHandoffSeenResponseJSON:
-      type: object
-      required:
-        - handoff
-        - seen
-      properties:
-        handoff:
-          $ref: '#/components/schemas/Apiv3Handoff'
-        seen:
-          type: boolean
     OrchestrationModelSelectionCandidateJSON:
       type: object
       required:

@@ -1,0 +1,172 @@
+package handoff
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	orchestrationapp "odea/server/internal/app/orchestration"
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
+)
+
+// prepareHandoffQuadruplet validates the requested tool and model against the
+// session's machine installations and resolves the coherent installation and
+// account for the successor.
+func (s *Service) prepareHandoffQuadruplet(
+	ctx context.Context,
+	actorKind domain.ActorKind,
+	sess domain.SessionDetail,
+	reqTool, reqModel, targetTool, finalModel, preferredProvider string,
+	preferredAccountID *int64,
+	project handoffProject,
+) (orchestrationapp.QuadrupletResolution, error) {
+	if strings.TrimSpace(targetTool) == "" {
+		if ref := domain.CheckModelRequiresTool("", reqModel); ref != nil {
+			return orchestrationapp.QuadrupletResolution{Refusal: ref}, nil
+		}
+		return orchestrationapp.QuadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, nil
+	}
+	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 {
+		return orchestrationapp.QuadrupletResolution{LaunchTarget: domain.LaunchTarget{Model: finalModel, Provider: preferredProvider}}, nil
+	}
+	allInstallations := project.machine
+	if len(allInstallations) == 0 {
+		var err error
+		allInstallations, err = s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
+		if err != nil {
+			return orchestrationapp.QuadrupletResolution{}, fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err)
+		}
+	}
+	choices, err := s.stores.ConnectorConfig.ListInventoryChoicesByMachine(ctx, sess.MachineID)
+	if err != nil {
+		return orchestrationapp.QuadrupletResolution{}, fmt.Errorf("list inventory choices for machine %d: %w", sess.MachineID, err)
+	}
+	ownerAccounts := project.accounts
+	if len(ownerAccounts) == 0 {
+		ownerAccounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+		if err != nil {
+			return orchestrationapp.QuadrupletResolution{}, fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err)
+		}
+	}
+	declaredInstallations, availableInstallations, availableTools := orchestrationapp.FilterAvailableInstallations(allInstallations, choices)
+	// A successor is launched by the same rule as a spawn, asked for or inherited.
+	if orchestrationapp.MatchInstalledTool(targetTool, domain.NormalizeToolAlias(targetTool), availableInstallations) == nil {
+		if inst := orchestrationapp.ConsentBlockedInstallation(targetTool, declaredInstallations, choices); inst != nil {
+			return orchestrationapp.QuadrupletResolution{Refusal: domain.ConsentRequiredRefusal(actorKind, sess.MachineName, inst.Tool)}, nil
+		}
+	}
+	if reqTool != "" && len(declaredInstallations) > 0 {
+		if orchestrationapp.MatchInstalledTool(reqTool, reqTool, availableInstallations) == nil {
+			if orchestrationapp.MissingSubscriptionInstallation(reqTool, reqTool, declaredInstallations, choices) != nil {
+				return orchestrationapp.QuadrupletResolution{Refusal: domain.MissingSubscriptionRefusal(reqTool, sess.MachineName)}, nil
+			}
+			why := fmt.Sprintf("Tool %q is not served by machine %q (no available tools).", reqTool, sess.MachineName)
+			whatToDo := fmt.Sprintf("Verify tool installations and exclusions on machine %q.", sess.MachineName)
+			if len(availableTools) > 0 {
+				availList := strings.Join(availableTools, ", ")
+				why = fmt.Sprintf("Tool %q is not served by machine %q (available: %s).", reqTool, sess.MachineName, availList)
+				whatToDo = fmt.Sprintf("Choose one of the available tools on %s: %s.", sess.MachineName, availList)
+			}
+			return orchestrationapp.QuadrupletResolution{
+				Refusal: domain.InvalidInput(
+					apiv3.CodeInvalidField,
+					why,
+					whatToDo,
+					apiv3.FieldProblem{Name: "tool", Problem: "not served by target machine"},
+				),
+			}, nil
+		}
+	}
+	return s.launches.ResolveLaunchQuadruplet(
+		ctx, sess.OwnerUserID, sess.MachineName, availableInstallations, nil,
+		targetTool, finalModel, preferredProvider, preferredAccountID, ownerAccounts,
+	)
+}
+
+// handoffSpawnActionTarget returns the coherent target installation, account,
+// provider, and owner accounts for a handoff's spawn action, never falling back
+// to an installation's default tool_account_id on a multi-account mismatch.
+func (s *Service) handoffSpawnActionTarget(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	prep preparedHandoff,
+) (*int64, *int64, string, []domain.ToolAccount, error) {
+	if prep.TargetInstID != nil && prep.TargetAccountID != nil {
+		var accounts []domain.ToolAccount
+		if len(prep.Project.accounts) > 0 {
+			accounts = prep.Project.accounts
+		} else if sess.OwnerUserID > 0 {
+			var err error
+			accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+			if err != nil {
+				return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
+			}
+		}
+		return prep.TargetInstID, prep.TargetAccountID, prep.Provider, accounts, nil
+	}
+	return s.resolveHandoffTargetAccount(ctx, sess, prep.Tool, prep.Model, prep.Provider, prep.TargetAccountID)
+}
+
+func applyHandoffOptionalParams(p *apiv3.SpawnParameters, prep preparedHandoff, approvedBy int64) {
+	if prep.Model != "" {
+		p.Model = &prep.Model
+	}
+	p.Reasoning = prep.Reasoning
+	if prep.Level != "" {
+		p.Level = &prep.Level
+	}
+	p.LevelFallback = prep.LevelFallback
+	p.Isolation = prep.Isolation
+	p.PromptCacheTTL = prep.PromptCacheTTL
+	p.PromptCacheOrigin = prep.PromptCacheOrigin
+	p.FallbackCredit = prep.FallbackCredit
+	if approvedBy > 0 {
+		p.ApprovedBy = approvedBy
+	}
+	if prep.LaunchChoice == domain.ChoiceOdea {
+		choice := domain.ChoiceOdea
+		p.Choice = &choice
+	}
+}
+
+// resolveHandoffTargetAccount resolves the target installation and account for
+// a handoff spawn action without ever falling back to an unrelated tool default.
+func (s *Service) resolveHandoffTargetAccount(
+	ctx context.Context,
+	sess domain.SessionDetail,
+	tool, model, provider string,
+	preferredAccountID *int64,
+) (*int64, *int64, string, []domain.ToolAccount, error) {
+	if sess.OwnerUserID <= 0 || sess.MachineID <= 0 || strings.TrimSpace(tool) == "" {
+		return nil, nil, strings.ToLower(strings.TrimSpace(provider)), nil, nil
+	}
+	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
+	if err != nil {
+		return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
+	}
+	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
+	if err != nil {
+		return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
+	}
+	if len(insts) == 0 {
+		inst, fErr := s.stores.Installations.FindInstallationByMachineAndTool(ctx, sess.MachineID, tool)
+		if fErr != nil && !errors.Is(fErr, domain.ErrNotFound) {
+			return nil, nil, "", nil, domain.ReadFailed(fmt.Errorf("find installation on machine %d: %w", sess.MachineID, fErr))
+		}
+		if fErr == nil {
+			insts = []domain.Installation{inst}
+		}
+	}
+	quad, qErr := s.launches.ResolveLaunchQuadruplet(
+		ctx, sess.OwnerUserID, sess.MachineName, insts, nil, tool, model, provider, preferredAccountID, accounts,
+	)
+	if qErr != nil {
+		return nil, nil, "", nil, domain.ReadFailed(qErr)
+	}
+	if quad.Refusal != nil {
+		return quad.InstallationID, nil, strings.ToLower(strings.TrimSpace(provider)), accounts, nil
+	}
+	return quad.InstallationID, quad.AccountID, quad.Provider, accounts, nil
+}

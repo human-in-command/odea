@@ -56,7 +56,7 @@ func SessionProjectMarks(ctx context.Context, repository ports.ProjectMarksRepos
 	return projectMarksOf(index, in), nil
 }
 
-func (s *Service) sessionProjectMarks(ctx context.Context, sess domain.SessionDetail) (domain.ProjectMarks, error) {
+func (s *Service) ProjectMarksOfSession(ctx context.Context, sess domain.SessionDetail) (domain.ProjectMarks, error) {
 	if sess.OwnerUserID <= 0 || s.stores.ProjectMarks == nil {
 		return domain.ProjectMarks{NoProject: true}, nil
 	}
@@ -71,9 +71,9 @@ func projectMarksOf(index *domain.ProjectIndex, in domain.SessionProjectInput) d
 	return project.Marks()
 }
 
-// clientPick asks for a model on a client project. ToolNamed says the tool was named, so
+// ClientPick asks for a model on a client project. ToolNamed says the tool was named, so
 // that a subscription reserved for manual use counts, and so does one out of credit.
-type clientPick struct {
+type ClientPick struct {
 	OwnerUserID   int64
 	Rank          int
 	Installations []domain.Installation
@@ -84,9 +84,9 @@ type clientPick struct {
 	Exclude []domain.TriedAttempt
 }
 
-// pickForClient picks the model serving a level among those a client project accepts; it
+// PickForClient picks the model serving a level among those a client project accepts; it
 // refuses when there is none, or no credit left.
-func (s *Service) pickForClient(ctx context.Context, p clientPick) (*domain.ArbitrationChoice, error) {
+func (s *Service) PickForClient(ctx context.Context, p ClientPick) (*domain.ArbitrationChoice, error) {
 	var board *arbitrationBoard
 	var err error
 	if len(p.Exclude) > 0 {
@@ -117,7 +117,7 @@ func (s *Service) pickForClient(ctx context.Context, p clientPick) (*domain.Arbi
 	return choice, nil
 }
 
-func installationsOfTool(insts []domain.Installation, tool string) []domain.Installation {
+func InstallationsOfTool(insts []domain.Installation, tool string) []domain.Installation {
 	norm := domain.NormalizeToolAlias(strings.TrimSpace(tool))
 	var out []domain.Installation
 	for _, inst := range insts {
@@ -126,37 +126,6 @@ func installationsOfTool(insts []domain.Installation, tool string) []domain.Inst
 		}
 	}
 	return out
-}
-
-type handoffProject struct {
-	marks    domain.ProjectMarks
-	accounts []domain.ToolAccount
-	machine  []domain.Installation
-}
-
-func (s *Service) loadHandoffProject(ctx context.Context, sess domain.SessionDetail) (handoffProject, error) {
-	marks, err := s.sessionProjectMarks(ctx, sess)
-	if err != nil || (!marks.ClientZDR && !marks.NoSupervised) {
-		return handoffProject{marks: marks}, domain.ReadFailed(err)
-	}
-	p := handoffProject{marks: marks}
-	if p.accounts, err = s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID); err != nil {
-		return handoffProject{}, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
-	}
-	if p.machine, err = s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID); err != nil {
-		return handoffProject{}, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
-	}
-	return p, nil
-}
-
-func (p handoffProject) check(tool, model string) error {
-	if ref := domain.CheckProjectTool(p.marks, tool, p.machine, p.accounts); ref != nil {
-		return ref
-	}
-	if ref := domain.CheckProjectModel(p.marks, tool, model, p.machine, p.accounts); ref != nil {
-		return ref
-	}
-	return nil
 }
 
 func asRefusal(err error) *domain.Refusal {

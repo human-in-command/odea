@@ -1,7 +1,5 @@
 package main
 
-import "odea/server/internal/adapters/httpapi/httpx"
-
 import (
 	"context"
 	"fmt"
@@ -14,11 +12,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/httpapi"
+	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/adapters/s3"
 	"odea/server/internal/adapters/valkey"
 	authapp "odea/server/internal/app/auth"
 	contentapp "odea/server/internal/app/content"
+	handoffapp "odea/server/internal/app/handoff"
 	incidentsapp "odea/server/internal/app/incidents"
 	machinesapp "odea/server/internal/app/machines"
 	memoryapp "odea/server/internal/app/memory"
@@ -243,6 +243,7 @@ type services struct {
 	messaging     *messagingapp.Service
 	content       *contentapp.Service
 	orchestration *orchestrationapp.Service
+	handoffs      *handoffapp.Service
 	runtime       *runtimeapp.Service
 	projects      *projectsapp.Service
 	ui            *uiapp.Service
@@ -283,14 +284,15 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
-	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, orchestrationSvc)
+	handoffSvc := newHandoffService(logger, clk, repos, st, messagingSvc, orchestrationSvc)
+	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, orchestrationSvc, handoffSvc)
 	if repos.orchestration != nil {
 		repos.orchestration.WithContentEncryption(st.contentEncryption, st.secretKeys)
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
 	uiSvc.SetContentKeyState(keyState)
-	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, runtimeSvc, uiSvc)
+	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, handoffSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(orchestrationSvc)
 	return services{
 		auth:          authSvc,
@@ -300,6 +302,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		messaging:     messagingSvc,
 		content:       contentSvc,
 		orchestration: orchestrationSvc,
+		handoffs:      handoffSvc,
 		runtime:       runtimeSvc,
 		projects:      newProjectsService(repos.txMgr, repos.projects, clk),
 		ui:            uiSvc,
@@ -368,10 +371,10 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 		AutoAnswers:        repos.worker,
 		RequestFollowups:   repos.worker,
 	}, st.eventBus, st.ephemeral, clk, logger, workerCfg)
-	workerSvc.SetWarmHibernateOrchestrator(svcs.orchestration)
-	workerSvc.SetExpiredHandoffRescuer(svcs.orchestration)
-	workerSvc.SetHandoffNoteReminderSweeper(svcs.orchestration)
-	workerSvc.SetAutoHandoffQueueDrainer(svcs.orchestration)
+	workerSvc.SetWarmHibernateOrchestrator(svcs.handoffs, svcs.orchestration)
+	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
+	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
+	workerSvc.SetAutoHandoffQueueDrainer(svcs.handoffs)
 	keyState := domain.ContentKeyStateOf(cfg.SecretKeyHex)
 	target := domain.ResolveContentReencryptTarget(st.contentEncryption, cfg.ContentEncryptionExplicit)
 	if target != domain.ContentReencryptTargetSecrets || (keyState == domain.ContentKeyLasting && len(st.secretKeys.Keys) > 1) {
@@ -503,6 +506,7 @@ func newHTTPDependencies(
 		Messaging:         svcs.messaging,
 		Content:           svcs.content,
 		Orchestration:     svcs.orchestration,
+		Handoffs:          svcs.handoffs,
 		Runtime:           svcs.runtime,
 		Projects:          svcs.projects,
 		UI:                svcs.ui,

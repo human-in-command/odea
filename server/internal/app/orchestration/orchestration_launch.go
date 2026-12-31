@@ -296,7 +296,7 @@ func (s *Service) checkLaunchChainBusy(ctx context.Context, actor domain.Actor, 
 		v := actor.SessionID
 		reqSessionID = &v
 	}
-	act, alive, err := s.stores.Launches.FindAliveChainLaunch(ctx, requesterKindOf(actor), reqAgentID, reqSessionID, in.ThreadID, strings.TrimSpace(in.Role), s.clock.Now().UTC())
+	act, alive, err := s.stores.Launches.FindAliveChainLaunch(ctx, RequesterKindOf(actor), reqAgentID, reqSessionID, in.ThreadID, strings.TrimSpace(in.Role), s.clock.Now().UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -440,7 +440,7 @@ func (s *Service) launchCheckRequest(ctx context.Context, actor domain.Actor, in
 	}
 	// An explicit max level is refused before any arbitration; the model
 	// that will really run is judged once resolved, below.
-	if _, permErr := s.checkMaxLevelApproval(ctx, actor, in.ApprovedBy, "", rank); permErr != nil {
+	if _, permErr := s.CheckMaxLevelApproval(ctx, actor, in.ApprovedBy, "", rank); permErr != nil {
 		var permRef *domain.Refusal
 		if errors.As(permErr, &permRef) {
 			s.notifyLaunchRefusal(ctx, rc, prepared.sel, permRef)
@@ -515,7 +515,7 @@ func (s *Service) loadLaunchMachineSnapshot(ctx context.Context, ownerUserID, ma
 	if err != nil {
 		return launchMachineSnapshot{}, fmt.Errorf("list inventory choices for machine %d: %w", machineID, err)
 	}
-	declaredInstallations, availableInstallations, availableTools := filterAvailableInstallations(installations, choices)
+	declaredInstallations, availableInstallations, availableTools := FilterAvailableInstallations(installations, choices)
 	ownerAccounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, ownerUserID)
 	if err != nil {
 		return launchMachineSnapshot{}, fmt.Errorf("list tool accounts for owner %d: %w", ownerUserID, err)

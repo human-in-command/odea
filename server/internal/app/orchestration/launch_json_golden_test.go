@@ -52,9 +52,9 @@ func TestGoldenLaunchRefusalDetailsOfTheService(t *testing.T) {
 
 	insts := []domain.Installation{{ID: 1, MachineID: 10, Tool: "claude-code",
 		Capabilities: []byte(`{"repositories":[{"name":"app","path":"/home/dev/app","to_approve":true},{"path":"/home/dev/bare","to_approve":true}]}`)}}
-	goldenDetails(t, "repository", checkRepositoryApproval(agent, 10, "host", "claude-code", "app", "", insts, nil),
+	goldenDetails(t, "repository", CheckRepositoryApproval(agent, 10, "host", "claude-code", "app", "", insts, nil),
 		`{"key":"/home/dev/app","machine":"host","machine_id":10,"path":"/home/dev/app","repository":"app","tool":"claude-code"}`)
-	goldenDetails(t, "repository, empty values", checkRepositoryApproval(domain.Actor{}, 0, "", "", "", "/home/dev/bare", insts, nil),
+	goldenDetails(t, "repository, empty values", CheckRepositoryApproval(domain.Actor{}, 0, "", "", "", "/home/dev/bare", insts, nil),
 		`{"key":"/home/dev/bare","machine":"","machine_id":0,"path":"/home/dev/bare","repository":"","tool":""}`)
 }
 

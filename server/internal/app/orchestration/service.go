@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"sync"
 	"time"
 
 	contentapp "odea/server/internal/app/content"
@@ -31,25 +30,15 @@ type Stores struct {
 	LaunchApprovals     orchestrationports.LaunchApprovalRepository
 	Actions             orchestrationports.ActionRepository
 	SpawnActions        orchestrationports.SpawnActionRepository
-	HandoffInventory    orchestrationports.HandoffInventoryRepository
-	Handoffs            orchestrationports.HandoffLifecycleRepository
-	HandoffReturns      orchestrationports.HandoffReturnRepository
-	HandoffCore         orchestrationports.HandoffCoreRepository
-	HandoffRelay        orchestrationports.HandoffRelayRepository
-	HandoffContext      orchestrationports.HandoffContextRepository
-	HandoffReminders    orchestrationports.HandoffReminderRepository
-	AutoHandoffQueue    orchestrationports.AutoHandoffQueueRepository
-	AutoHandoffNotices  orchestrationports.AutoHandoffNoticeRepository
-	WarmHibernate       orchestrationports.WarmHibernateHandoffRepository
+	Handoffs            orchestrationports.HandoffNoteCancellationRepository
+	AutoHandoffNotices  orchestrationports.AutoHandoffNoticeClearer
 	WarmHibernateCancel orchestrationports.WarmHibernateCancellationRepository
 	ConnectorConfig     orchestrationports.ConnectorConfigRepository
 	InventoryChoices    orchestrationports.InventoryChoiceBatchReader
-	ConnectorTelemetry  orchestrationports.ConnectorTelemetryRepository
 	AuditLog            orchestrationports.AuditLogRepository
 	TerminationRequests orchestrationports.SessionTerminationRequestRepository
 	ToolConnections     orchestrationports.ToolConnectionRepository
 	MachineTokens       orchestrationports.MachineTokenRepository
-	Delivery            orchestrationports.DeliveryRepository
 	DeliveryState       orchestrationports.DeliveryStateRepository
 	LevelOverrides      orchestrationports.LevelOverrideRepository
 	Levels              orchestrationports.OrchestrationLevelRepository
@@ -70,32 +59,23 @@ type livenessStore interface {
 }
 
 // Service implements use cases for session launches, connector
-// event-driven action delivery, handoffs, installations, quotas, credit
+// event-driven action delivery, installations, quotas, credit
 // failover reporting, and model selection arbitration.
 type Service struct {
-	tx          ports.TxManager
-	stores      Stores
-	machines    orchestrationports.MachineLookup
-	sessions    orchestrationports.SessionStore
-	messaging   *messagingapp.Service
-	content     *contentapp.Service
-	bus         ports.EventBus
-	ephemeral   livenessStore
-	autoLocks   ports.LockStore
-	clock       ports.Clock
-	quotaSlots  *quotaReadSlots
-	secretKeys  *domain.SecretKeyRing
-	conductRepo ports.ConductRepository
-	incidents   *incidentsapp.Service
-	logger      *slog.Logger
-
-	autoMu           sync.Mutex
-	autoRefusalUntil map[int64]time.Time
-	// autoOwnerLast is the request time of each owner's latest automatic handoff,
-	// the in-process fallback of the per-owner pace (see auto_handoff_pace in the domain).
-	autoOwnerLast  map[int64]time.Time
-	autoQueueMu    sync.Mutex
-	autoOwnerLocks map[int64]*sync.Mutex
+	tx         ports.TxManager
+	stores     Stores
+	machines   orchestrationports.MachineLookup
+	sessions   orchestrationports.SessionStore
+	messaging  *messagingapp.Service
+	content    *contentapp.Service
+	bus        ports.EventBus
+	ephemeral  livenessStore
+	clock      ports.Clock
+	quotaSlots *quotaReadSlots
+	secretKeys *domain.SecretKeyRing
+	incidents  *incidentsapp.Service
+	logger     *slog.Logger
+	handoffs   handoffSide
 
 	deferred deferredList
 }
@@ -106,22 +86,16 @@ func (s *Service) SetContentService(c *contentapp.Service) {
 	s.content = c
 }
 
+func (s *Service) SetHandoffs(handoffs handoffSide) {
+	s.handoffs = handoffs
+}
+
 func (s *Service) SetEphemeralStore(ephemeral livenessStore) {
 	s.ephemeral = ephemeral
 }
 
-func (s *Service) SetLockStore(locks ports.LockStore) {
-	s.autoLocks = locks
-}
-
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
 	s.secretKeys = &ring
-}
-
-// SetConductRepository attaches the optional persistence adapter used to
-// record handoff conduct reminders, follow-ups, and guardrail refusals.
-func (s *Service) SetConductRepository(repo ports.ConductRepository) {
-	s.conductRepo = repo
 }
 
 // SetIncidentService attaches an optional incidents.Service so session metrics
@@ -342,7 +316,7 @@ type ModelSelectionView struct {
 	EvaluatedAt time.Time
 }
 
-func requesterKindOf(actor domain.Actor) domain.RequesterKind {
+func RequesterKindOf(actor domain.Actor) domain.RequesterKind {
 	switch actor.Kind {
 	case domain.ActorOperator:
 		return domain.RequesterKindHuman
@@ -353,12 +327,12 @@ func requesterKindOf(actor domain.Actor) domain.RequesterKind {
 	}
 }
 
-// checkMaxLevelApproval applies the max-tier guardrail to a launch or a
+// CheckMaxLevelApproval applies the max-tier guardrail to a launch or a
 // handoff whose ranks are given (requested level, final model; 0 when
 // absent). It returns the cited approval message id, to record and consume
 // with the action, when the guardrail applied and passed; 0 when it did not
 // apply. unknownModel names a final model nobody ranks, for the refusal.
-func (s *Service) checkMaxLevelApproval(ctx context.Context, actor domain.Actor, approvedBy int64, unknownModel string, ranks ...int) (int64, error) {
+func (s *Service) CheckMaxLevelApproval(ctx context.Context, actor domain.Actor, approvedBy int64, unknownModel string, ranks ...int) (int64, error) {
 	if !domain.RequiresMaxLevelApproval(actor, ranks...) {
 		return 0, nil
 	}
@@ -390,10 +364,10 @@ func (s *Service) checkMaxLevelApproval(ctx context.Context, actor domain.Actor,
 	return approvedBy, nil
 }
 
-// consumeMaxLevelApproval spends the approval message inside the transaction
+// ConsumeMaxLevelApproval spends the approval message inside the transaction
 // that records the launch or the handoff: a second use of the same message
 // is refused with 409 approval_already_used and rolls the write back.
-func (s *Service) consumeMaxLevelApproval(ctx context.Context, actor domain.Actor, approvedBy int64, purpose string, actionID, handoffID *int64) error {
+func (s *Service) ConsumeMaxLevelApproval(ctx context.Context, actor domain.Actor, approvedBy int64, purpose string, actionID, handoffID *int64) error {
 	if approvedBy <= 0 {
 		return nil
 	}
@@ -416,10 +390,10 @@ func (s *Service) consumeMaxLevelApproval(ctx context.Context, actor domain.Acto
 	return nil
 }
 
-// levelConfigOf returns the owner's level settings — the per-level model
+// LevelConfigOf returns the owner's level settings — the per-level model
 // choices (#838) and the legacy rank-0 rows still read. They feed the max-tier
 // guardrail: a failed read is an error, never "no setting".
-func (s *Service) levelConfigOf(ctx context.Context, ownerUserID int64) (choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride, err error) {
+func (s *Service) LevelConfigOf(ctx context.Context, ownerUserID int64) (choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride, err error) {
 	if ownerUserID <= 0 {
 		return nil, nil, nil
 	}
@@ -436,13 +410,13 @@ func (s *Service) levelConfigOf(ctx context.Context, ownerUserID int64) (choices
 	return choices, legacy, nil
 }
 
-// guardedModelRank is the rank the max-tier guardrail gives the model that
+// GuardedModelRank is the rank the max-tier guardrail gives the model that
 // will really run at the requested level: the explicit or arbitrated model,
 // else the default the installation declares for itself, ranked with the
 // owner's level settings (per-level choices #838, legacy rank-0 rows).
 // It also returns that model when nobody ranks it. An effort with its own
 // level settings is ranked by them.
-func guardedModelRank(tool, model, effort string, inst *domain.Installation, requestedRank int, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) (int, string) {
+func GuardedModelRank(tool, model, effort string, inst *domain.Installation, requestedRank int, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) (int, string) {
 	final := strings.TrimSpace(model)
 	if final == "" && inst != nil {
 		final = declaredDefaultModel(inst.Capabilities)

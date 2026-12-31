@@ -13,7 +13,7 @@ func TestFilterAvailableInstallationsLeavesUndecidedToolOut(t *testing.T) {
 		{Kind: "tool", Key: "opencode", State: "confirmed"},
 		{Kind: "tool", Key: "cursor-ide", State: "excluded"},
 	}
-	declared, available, names := filterAvailableInstallations(insts, choices)
+	declared, available, names := FilterAvailableInstallations(insts, choices)
 	if len(declared) != 3 || len(available) != 1 || len(names) != 1 || names[0] != "opencode" {
 		t.Fatalf("declared=%d available=%v names=%v, want only opencode available", len(declared), available, names)
 	}

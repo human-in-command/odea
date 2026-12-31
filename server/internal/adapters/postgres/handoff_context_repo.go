@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	handoffports "odea/server/internal/ports/handoff"
 )
 
-var _ orchestrationports.HandoffContextRepository = (*OrchestrationRepo)(nil)
+var _ handoffports.HandoffContextRepository = (*OrchestrationRepo)(nil)
 
 // handoffDocDateLabel formats a document/deck date for the successor inventory
 // ("02/01 15:04" UTC, like message time labels). Empty when unknown.

@@ -59,7 +59,7 @@ func (s *Service) ownedAccount(ctx context.Context, ownerUserID, accountID int64
 	if err != nil {
 		return domain.ToolAccount{}, domain.ReadFailed(err)
 	}
-	acc, ok := findOwnerAccountByID(accounts, accountID)
+	acc, ok := FindOwnerAccountByID(accounts, accountID)
 	if !ok {
 		return domain.ToolAccount{}, domain.ExplicitAccountNotFoundRefusal(accountID)
 	}

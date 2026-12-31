@@ -63,7 +63,7 @@ func TestAutoAnswerTick(t *testing.T) {
 	waker := &wakeRecorder{}
 	svc := newTestService(stubTxManager{}, stores, bus, nil, clk, slog.New(slog.DiscardHandler),
 		Config{AutoAnswerNotBefore: start.Add(domain.AutoAnswerDelay)})
-	svc.SetWarmHibernateOrchestrator(waker)
+	svc.SetWarmHibernateOrchestrator(waker, waker)
 
 	if n, err := svc.RunAutoAnswerTick(context.Background()); n != 0 || err != nil || len(store.sends) != 0 {
 		t.Fatalf("at the start: %d, %v", n, err)

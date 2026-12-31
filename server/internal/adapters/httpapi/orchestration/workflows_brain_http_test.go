@@ -75,8 +75,10 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-wf")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
-	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-wf")
 
@@ -92,6 +94,7 @@ func TestWorkflowsBrainHandoffReturnAndIdleHTTPPG17(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Runtime:       runtimeSvc,
 		UI:            uiSvc,
 		EventBus:      bus,

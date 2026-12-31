@@ -42,6 +42,9 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 	if svcs.orchestration == nil {
 		t.Fatal("newServices returned nil orchestration service")
 	}
+	if svcs.handoffs == nil {
+		t.Fatal("newServices returned nil handoff service")
+	}
 	worker := newWorker(cfg, clk, logger, nil, repos, svcs, st)
 	workerSvc := worker.svc
 	if workerSvc == nil {
@@ -49,17 +52,21 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 	}
 	deps := newHTTPDependencies(cfg, clk, logger, context.Background(), nil, false, nil, nil, repos, svcs, worker, st, buildInfo{version: "test", commit: "test"})
 
-	wantPtr := reflect.ValueOf(svcs.orchestration).Pointer()
+	orchestrationPtr := reflect.ValueOf(svcs.orchestration).Pointer()
+	handoffsPtr := reflect.ValueOf(svcs.handoffs).Pointer()
 	if deps.Orchestration != svcs.orchestration {
 		t.Fatalf("httpapi.Dependencies.Orchestration = %p, want %p", deps.Orchestration, svcs.orchestration)
+	}
+	if deps.Handoffs != svcs.handoffs {
+		t.Fatalf("httpapi.Dependencies.Handoffs = %p, want %p", deps.Handoffs, svcs.handoffs)
 	}
 
 	// In-memory state lives directly on that single *orchestrationapp.Service instance.
 	if quotaSlots := reflectFieldValue(svcs.orchestration, "quotaSlots"); !quotaSlots.IsValid() || quotaSlots.IsNil() {
 		t.Fatal("orchestration service quotaSlots is nil")
 	}
-	if f := reflectFieldValue(svcs.orchestration, "autoRefusalUntil"); !f.IsValid() {
-		t.Fatal("orchestration service missing expected in-memory state field \"autoRefusalUntil\"")
+	if f := reflectFieldValue(svcs.handoffs, "autoRefusalUntil"); !f.IsValid() {
+		t.Fatal("handoff service missing expected in-memory state field \"autoRefusalUntil\"")
 	}
 	if deps.Runtime != svcs.runtime {
 		t.Fatalf("httpapi.Dependencies.Runtime = %p, want %p", deps.Runtime, svcs.runtime)
@@ -72,22 +79,26 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 		name   string
 		target any
 		field  string
+		want   uintptr
 	}{
-		{"RuntimeService.handoffs", svcs.runtime, "handoffs"},
-		{"RuntimeService.launches", svcs.runtime, "launches"},
-		{"WorkerService.warmHibernate", worker.svc, "warmHibernate"},
-		{"WorkerService.handoffRescuer", worker.svc, "handoffRescuer"},
-		{"WorkerService.handoffNoteReminder", worker.svc, "handoffNoteReminder"},
-		{"WorkerService.autoHandoffDrainer", worker.svc, "autoHandoffDrainer"},
-		{"MessagingService.hibernatedWaker", svcs.messaging, "hibernatedWaker"},
-		{"SessionService.spawnAttacher", svcs.sessions, "spawnAttacher"},
+		{"OrchestrationService.handoffs", svcs.orchestration, "handoffs", handoffsPtr},
+		{"HandoffService.launches", svcs.handoffs, "launches", orchestrationPtr},
+		{"RuntimeService.handoffs", svcs.runtime, "handoffs", handoffsPtr},
+		{"RuntimeService.launches", svcs.runtime, "launches", orchestrationPtr},
+		{"WorkerService.warmHibernate", worker.svc, "warmHibernate", handoffsPtr},
+		{"WorkerService.launches", worker.svc, "launches", orchestrationPtr},
+		{"WorkerService.handoffRescuer", worker.svc, "handoffRescuer", handoffsPtr},
+		{"WorkerService.handoffNoteReminder", worker.svc, "handoffNoteReminder", handoffsPtr},
+		{"WorkerService.autoHandoffDrainer", worker.svc, "autoHandoffDrainer", handoffsPtr},
+		{"MessagingService.hibernatedWaker", svcs.messaging, "hibernatedWaker", handoffsPtr},
+		{"SessionService.spawnAttacher", svcs.sessions, "spawnAttacher", orchestrationPtr},
 	} {
 		got := reflectFieldValue(tc.target, tc.field)
 		if !got.IsValid() {
 			t.Fatalf("%s is invalid or nil", tc.name)
 		}
-		if got.Pointer() != wantPtr {
-			t.Fatalf("%s = %#x, want single orchestration instance %#x", tc.name, got.Pointer(), wantPtr)
+		if got.Pointer() != tc.want {
+			t.Fatalf("%s = %#x, want the single instance %#x", tc.name, got.Pointer(), tc.want)
 		}
 	}
 }

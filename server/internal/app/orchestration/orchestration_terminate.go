@@ -14,10 +14,10 @@ import (
 )
 
 func (s *Service) TerminateSession(ctx context.Context, actor domain.Actor, sessionID int64, reason string) (domain.Action, error) {
-	return s.terminateSessionWithReason(ctx, actor, sessionID, reason, apiv3.SessionEndStopRequested)
+	return s.TerminateSessionWithReason(ctx, actor, sessionID, reason, apiv3.SessionEndStopRequested)
 }
 
-func (s *Service) terminateSessionWithReason(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, error) {
+func (s *Service) TerminateSessionWithReason(ctx context.Context, actor domain.Actor, sessionID int64, reason string, endReason apiv3.SessionEndReason) (domain.Action, error) {
 	created, wake, err := s.recordTermination(ctx, actor, sessionID, reason, endReason)
 	if err != nil {
 		return domain.Action{}, err
@@ -57,7 +57,7 @@ func (s *Service) recordTermination(ctx context.Context, actor domain.Actor, ses
 			SessionID:          sess.ID,
 			Reason:             reason,
 			CancelReason:       sleepCancelReason(termCtx.handle, reason),
-			RequesterKind:      requesterKindOf(actor),
+			RequesterKind:      RequesterKindOf(actor),
 			RequesterAgentID:   termCtx.reqAgentID,
 			RequesterSessionID: termCtx.reqSessionID,
 			RequesterHandle:    termCtx.handle,
@@ -299,7 +299,7 @@ func (s *Service) closeDeadSessionInTx(txCtx context.Context, actor domain.Actor
 	created, txErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:               domain.ActionTypeSessionTerminate,
 		TargetSessionID:    &sid,
-		RequesterKind:      requesterKindOf(actor),
+		RequesterKind:      RequesterKindOf(actor),
 		RequesterAgentID:   termCtx.reqAgentID,
 		RequesterSessionID: termCtx.reqSessionID,
 		RequesterHandle:    termCtx.handle,
@@ -519,7 +519,7 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 	created, txErr := s.stores.Launches.CreateAction(txCtx, domain.Action{
 		Type:               domain.ActionTypeSessionTerminate,
 		TargetSessionID:    &sid,
-		RequesterKind:      requesterKindOf(actor),
+		RequesterKind:      RequesterKindOf(actor),
 		RequesterAgentID:   termCtx.reqAgentID,
 		RequesterSessionID: termCtx.reqSessionID,
 		RequesterHandle:    termCtx.handle,
@@ -546,37 +546,4 @@ func (s *Service) queueTerminateActionInTx(txCtx context.Context, actor domain.A
 		}
 	}
 	return created, nil
-}
-
-func (s *Service) ListUIHandoffs(ctx context.Context, actor domain.Actor, includeSeen bool, limit int) ([]domain.Handoff, error) {
-	if actor.Kind != domain.ActorOperator {
-		return nil, domain.Forbidden(
-			apiv3.CodeUIOnly,
-			"Handoff overview is reserved for human operators.",
-			"Authenticate through the web interface.",
-		)
-	}
-	return s.stores.HandoffCore.ListHandoffsByOwner(ctx, actor.UserID, includeSeen, limit)
-}
-
-func (s *Service) MarkHandoffSeen(ctx context.Context, actor domain.Actor, handoffID int64) (domain.Handoff, error) {
-	if actor.Kind != domain.ActorOperator {
-		return domain.Handoff{}, domain.Forbidden(
-			apiv3.CodeUIOnly,
-			"Marking handoffs seen is reserved for human operators.",
-			"Authenticate through the web interface.",
-		)
-	}
-	h, err := s.stores.HandoffCore.MarkHandoffSeen(ctx, handoffID, actor.UserID, s.clock.Now().UTC())
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Handoff{}, domain.NotFound(
-				apiv3.CodeNoHandoff,
-				fmt.Sprintf("Handoff %d was not found.", handoffID),
-				"Verify the handoff identifier.",
-			)
-		}
-		return domain.Handoff{}, err
-	}
-	return h, nil
 }

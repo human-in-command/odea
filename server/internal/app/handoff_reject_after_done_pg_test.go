@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/shared/apiv3"
@@ -30,6 +30,7 @@ func TestHandoffRejectAfterDoneRescue_Postgres(t *testing.T) {
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 
 	inst, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID,
@@ -95,7 +96,7 @@ func TestHandoffRejectAfterDoneRescue_Postgres(t *testing.T) {
 		t.Fatalf("CreateHandoff(auto): %v", err)
 	}
 
-	rescued, err := orchSvc.RescueExpiredHandoff(ctx, autoH.ID)
+	rescued, err := handoffSvc.RescueExpiredHandoff(ctx, autoH.ID)
 	if err != nil || !rescued {
 		t.Fatalf("RescueExpiredHandoff: rescued=%v err=%v", rescued, err)
 	}
@@ -125,12 +126,12 @@ func TestHandoffRejectAfterDoneRescue_Postgres(t *testing.T) {
 		}
 	}
 	predActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, MachineID: machineID, AgentID: agentAID, SessionID: sessAID, AgentName: "agent-a", MachineName: "mach"}
-	_, err = orchSvc.RequestHandoff(ctx, predActor, sessAID, orchestrationapp.RequestHandoffInput{
+	_, err = handoffSvc.RequestHandoff(ctx, predActor, sessAID, handoffapp.RequestHandoffInput{
 		Reason: "late manual handoff",
 	})
 	assertHandoffCompleted409("RequestHandoff", err)
 
-	_, _, err = orchSvc.DepositHandoffNote(ctx, predActor, sessAID, "Late note")
+	_, _, err = handoffSvc.DepositHandoffNote(ctx, predActor, sessAID, "Late note")
 	assertHandoffCompleted409("DepositHandoffNote", err)
 
 	_, err = workerRepo.CreateAutoHandoff(ctx, domain.Handoff{
@@ -220,6 +221,7 @@ func TestRequestHandoff_ConcurrentRaceAtMostOneSucceedsPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	txMgr := postgres.NewTxManager(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, &p2aFakeClock{now: now})
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, &p2aFakeClock{now: now}, orchSvc)
 
 	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID,
@@ -242,7 +244,7 @@ func TestRequestHandoff_ConcurrentRaceAtMostOneSucceedsPostgres(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{
+			_, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{
 				Reason: "concurrent race",
 			})
 			if err == nil {

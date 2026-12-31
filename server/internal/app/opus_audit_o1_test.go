@@ -15,7 +15,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
@@ -181,7 +181,8 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 
 	msgSvc := newTestMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:      sessRepo,
 		Bindings:       sessRepo,
@@ -275,13 +276,13 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	}
 
 	// 1. Request handoff then deposit handoff note.
-	handoff, err := orchSvc.RequestHandoff(ctx, machActor, predSessionID, orchestrationapp.RequestHandoffInput{
+	handoff, err := handoffSvc.RequestHandoff(ctx, machActor, predSessionID, handoffapp.RequestHandoffInput{
 		Reason: "Context full",
 	})
 	if err != nil {
 		t.Fatalf("RequestHandoff: %v", err)
 	}
-	updatedHandoff, launchAct, err := orchSvc.DepositHandoffNote(ctx, predActor, predSessionID, "Continue work on open thread.")
+	updatedHandoff, launchAct, err := handoffSvc.DepositHandoffNote(ctx, predActor, predSessionID, "Continue work on open thread.")
 	if err != nil {
 		t.Fatalf("DepositHandoffNote: %v", err)
 	}

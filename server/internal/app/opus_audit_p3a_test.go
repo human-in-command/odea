@@ -503,8 +503,10 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 
 	// Session B works in an open thread: the breaker must tell that thread.

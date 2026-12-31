@@ -8,10 +8,14 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	handoffports "odea/server/internal/ports/handoff"
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
-var _ orchestrationports.AutoHandoffNoticeRepository = (*OrchestrationRepo)(nil)
+var (
+	_ handoffports.AutoHandoffNoticeRepository    = (*OrchestrationRepo)(nil)
+	_ orchestrationports.AutoHandoffNoticeClearer = (*OrchestrationRepo)(nil)
+)
 
 func (r *OrchestrationRepo) ClaimAutoHandoffNotice(ctx context.Context, notice domain.AutoHandoffNotice) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)

@@ -126,7 +126,9 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-goal")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral:     eph,
@@ -140,6 +142,7 @@ func TestThreadGoalStalenessAndConfirmAcrossAllSurfaces(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		EventBus:      bus,
 	})
 	srv := httptest.NewServer(handler)

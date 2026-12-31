@@ -205,7 +205,7 @@ func (s *Service) createLaunchTerminationActionInTx(txCtx context.Context, actor
 		Type:                 domain.ActionTypeSessionTerminate,
 		TargetInstallationID: act.TargetInstallationID,
 		TargetToolAccountID:  act.TargetToolAccountID,
-		RequesterKind:        requesterKindOf(actor),
+		RequesterKind:        RequesterKindOf(actor),
 		RequesterAgentID:     reqAgentID,
 		RequesterSessionID:   reqSessionID,
 		RequesterHandle:      handle,
@@ -341,7 +341,7 @@ func (s *Service) SetSessionEffort(ctx context.Context, actor domain.Actor, sess
 		created, txErr = s.stores.Launches.CreateAction(txCtx, domain.Action{
 			Type:               domain.ActionTypeSessionEffortSet,
 			TargetSessionID:    &sid,
-			RequesterKind:      requesterKindOf(actor),
+			RequesterKind:      RequesterKindOf(actor),
 			RequesterAgentID:   reqAgentID,
 			RequesterSessionID: reqSessionID,
 			RequesterHandle:    handle,

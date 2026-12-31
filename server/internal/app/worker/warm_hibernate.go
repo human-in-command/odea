@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	"odea/server/internal/domain"
 	workerports "odea/server/internal/ports/worker"
 )
@@ -37,7 +37,7 @@ func (s *Service) RunWarmHibernateTick(ctx context.Context) (int, error) {
 			for _, row := range candidates {
 				ids = append(ids, row.SessionID)
 			}
-			if deliveryStates, err = s.warmHibernate.GetDeliverySessionStates(lockCtx, ids); err != nil {
+			if deliveryStates, err = s.launches.GetDeliverySessionStates(lockCtx, ids); err != nil {
 				return err
 			}
 		}
@@ -117,7 +117,7 @@ func (s *Service) evaluateAndTriggerWarmHibernate(ctx context.Context, row worke
 		UserID:    row.OwnerUserID,
 		UserLogin: row.OwnerLogin,
 	}
-	_, hErr := s.warmHibernate.RequestHandoff(ctx, opActor, row.SessionID, orchestrationapp.RequestHandoffInput{
+	_, hErr := s.warmHibernate.RequestHandoff(ctx, opActor, row.SessionID, handoffapp.RequestHandoffInput{
 		Reason:           dec.Reason,
 		TriggerKind:      domain.HandoffTriggerHibernate,
 		TriggerContext:   dec.TriggerContext,
@@ -139,8 +139,8 @@ func (s *Service) evaluateAndTriggerWarmHibernate(ctx context.Context, row worke
 // RunDeferredRetriesTick retries what a failed read or write left undone. It takes
 // no tick lock: the list is this server's own, and a wake-up is claimed once.
 func (s *Service) RunDeferredRetriesTick(ctx context.Context) (int, error) {
-	if s.warmHibernate == nil {
+	if s.launches == nil {
 		return 0, nil
 	}
-	return s.warmHibernate.RetryDeferred(ctx)
+	return s.launches.RetryDeferred(ctx)
 }

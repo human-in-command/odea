@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	handoffports "odea/server/internal/ports/handoff"
 )
 
-var _ orchestrationports.AutoHandoffQueueRepository = (*OrchestrationRepo)(nil)
+var _ handoffports.AutoHandoffQueueRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) EnqueueAutoHandoff(ctx context.Context, sessionID, ownerUserID int64, queuedAt time.Time) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)

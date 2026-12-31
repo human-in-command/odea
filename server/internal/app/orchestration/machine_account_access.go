@@ -19,7 +19,7 @@ func (s *Service) recordObservedAccess(ctx context.Context, machineID int64, acc
 	return s.stores.MachineAccess.UpsertMachineAccountAccess(ctx, access)
 }
 
-func (s *Service) checkAccountAccess(ctx context.Context, acc domain.ToolAccount, inst domain.Installation, machineID int64, machineName string) (*domain.Refusal, error) {
+func (s *Service) CheckAccountAccess(ctx context.Context, acc domain.ToolAccount, inst domain.Installation, machineID int64, machineName string) (*domain.Refusal, error) {
 	observed, err := s.stores.MachineAccess.FindMachineAccountAccess(ctx, machineID, acc.ID)
 	if err != nil {
 		return nil, domain.ReadFailed(err)
@@ -44,7 +44,7 @@ func (s *Service) checkAccountAccess(ctx context.Context, acc domain.ToolAccount
 	}), nil
 }
 
-func boundInstallation(insts []domain.Installation, tool string, accountID int64) *domain.Installation {
+func BoundInstallation(insts []domain.Installation, tool string, accountID int64) *domain.Installation {
 	for i := range insts {
 		if strings.EqualFold(insts[i].Tool, tool) && domain.InstallationBindsAccount(insts[i], accountID) {
 			return &insts[i]
@@ -53,15 +53,15 @@ func boundInstallation(insts []domain.Installation, tool string, accountID int64
 	return nil
 }
 
-// unboundAccountRefusal says why Odea made no link for a key it manages: no key, a
+// UnboundAccountRefusal says why Odea made no link for a key it manages: no key, a
 // machine set aside or a tool that takes none (#3296).
-func (s *Service) unboundAccountRefusal(ctx context.Context, acc domain.ToolAccount, insts []domain.Installation, tool string, machineID int64, machineName string) (*domain.Refusal, error) {
+func (s *Service) UnboundAccountRefusal(ctx context.Context, acc domain.ToolAccount, insts []domain.Installation, tool string, machineID int64, machineName string) (*domain.Refusal, error) {
 	if acc.CredentialCustody == domain.CredentialCustodyOdeaManaged {
 		for _, inst := range insts {
 			if !servesTool(inst, tool) {
 				continue
 			}
-			if ref, err := s.checkAccountAccess(ctx, acc, inst, machineID, machineName); ref != nil || err != nil {
+			if ref, err := s.CheckAccountAccess(ctx, acc, inst, machineID, machineName); ref != nil || err != nil {
 				return ref, err
 			}
 		}

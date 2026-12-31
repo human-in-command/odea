@@ -37,7 +37,8 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	clk := ports.NewFakeClock(now)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 
 	owner, err := authRepo.CreateUser(ctx, domain.User{Login: "batch_owner", DisplayName: "Owner", Email: "owner@example.test", PlatformAdmin: true, State: "active"})
 	if err != nil {

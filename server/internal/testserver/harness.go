@@ -17,6 +17,7 @@ import (
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
+	handoffapp "odea/server/internal/app/handoff"
 	machinesapp "odea/server/internal/app/machines"
 	memoryapp "odea/server/internal/app/memory"
 	orchestrationapp "odea/server/internal/app/orchestration"
@@ -296,8 +297,10 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-lot1a")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
-	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -312,6 +315,7 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Runtime:       runtimeSvc,
 		UI:            testui.New(postgres.NewUIRepo(pool), clk, "test-lot1a"),
 		EventBus:      bus,
@@ -411,8 +415,8 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(tx, contentRepo, nil, clk, ring)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
-	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
-	shareSessionState(orchSvc, runtimeSvc, eph, ring)
+	handoffSvc, runtimeSvc := testorchestration.NewHandoffAndRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	shareSessionState(orchSvc, handoffSvc, runtimeSvc, eph, ring)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())
 
@@ -429,6 +433,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Messaging:        msgSvc,
 		Content:          contentSvc,
 		Orchestration:    orchSvc,
+		Handoffs:         handoffSvc,
 		Runtime:          runtimeSvc,
 		Projects:         testhttp.NewTestProjectsService(tx, postgres.NewProjectsRepo(pool), clk),
 		UI:               uiSvc,
@@ -457,9 +462,11 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	}
 }
 
-func shareSessionState(orchSvc *orchestrationapp.Service, runtimeSvc *runtimeapp.Service, eph httpapi.EphemeralStore, ring domain.SecretKeyRing) {
+func shareSessionState(orchSvc *orchestrationapp.Service, handoffSvc *handoffapp.Service, runtimeSvc *runtimeapp.Service, eph httpapi.EphemeralStore, ring domain.SecretKeyRing) {
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 	runtimeSvc.SetEphemeralStore(eph)
 	orchSvc.SetSecretKeys(ring)
+	handoffSvc.SetSecretKeys(ring)
 	runtimeSvc.SetSecretKeys(ring)
 }

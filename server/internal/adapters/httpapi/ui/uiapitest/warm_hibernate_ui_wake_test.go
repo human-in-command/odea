@@ -88,8 +88,10 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-hib-ui")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
-	msgSvc.SetHibernatedHandoffWaker(orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-ui")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -104,6 +106,7 @@ func TestWarmHibernateUIWakeAndParticipantVisibilityPG17(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		UI:            uiSvc,
 		EventBus:      bus,
 		Ephemeral:     eph,
@@ -386,14 +389,16 @@ func TestFileDocumentWithoutRemarksDoesNotWakeHibernated(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(tx, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-file")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
 		Version: "test-hib-file", Clock: clk, Logger: logger, DBReady: true,
 		Auth: authSvc, Enrollment: enrSvc, Machines: machSvc, Sessions: sessSvc,
-		Messaging: msgSvc, Content: contentSvc, Orchestration: orchSvc,
+		Messaging: msgSvc, Content: contentSvc, Orchestration: orchSvc, Handoffs: handoffSvc,
 		UI: uiSvc, EventBus: bus, Ephemeral: eph,
 	})
 	srv := httptest.NewServer(handler)

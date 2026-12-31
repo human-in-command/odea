@@ -30,8 +30,3 @@ type DeliveryStateRepository interface {
 	SetTurnFailureBlockage(ctx context.Context, sessionID int64, cause, kind string, now time.Time) error
 	ClearTurnBlockage(ctx context.Context, sessionID int64) error
 }
-
-// DeliveryRepository reads the delivery state of one session.
-type DeliveryRepository interface {
-	GetDeliverySessionState(ctx context.Context, sessionID int64) (domain.DeliverySessionState, error)
-}

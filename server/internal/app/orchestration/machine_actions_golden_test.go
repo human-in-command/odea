@@ -56,19 +56,6 @@ func TestLaunchActionParamsGolden(t *testing.T) {
 	}
 }
 
-// A handoff stored by 1.1.0 and launched by this server gives the same launch.
-func TestStoredHandoffOf110Golden(t *testing.T) {
-	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	h.repo.handoffs[h.sess.ID] = domain.Handoff{ID: 7, SessionID: h.sess.ID, AgentID: h.sess.AgentID, State: domain.HandoffStateNote,
-		RequesterKind: domain.RequesterKindOperator, RequesterHandle: "owner@odea", Reason: "relay", TriggerKind: domain.HandoffTriggerManual,
-		Parameters: []byte(`{"tool": "claude-code", "depth": 1, "level": "expert", "model": "claude-opus-5-5", "choice": "odea", "confirm": true, "provider": "anthropic", "isolation": "", "reasoning": "high", "thread_id": 77, "approved_by": 4, "tool_changed": false, "level_fallback": {"reason": "no credit", "obtained": "expert", "requested": "max"}, "tool_account_id": 10}`)}
-	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
-	if _, _, err := h.svc.DepositHandoffNote(h.ctx, owner, h.sess.ID, "Do this."); err != nil {
-		t.Fatalf("DepositHandoffNote: %v", err)
-	}
-	assertGolden(t, h.lastSpawnBytes(t), `{"account_label":"Claude","account_type":"subscription","approved_by":4,"brief":"Do this.","choice":"odea","cwd":"","folder":"","handoff_id":7,"handoff_note_len":8,"instruction":"…","level":"expert","level_fallback":{"requested":"max","obtained":"expert","reason":"no credit"},"machine":"devbox","machine_id":10,"model":"claude-opus-5-5","name":"dev","predecessor_id":601,"predecessor_session_id":601,"provider":"anthropic","reasoning":"high","repo":"","repository":"","role":"","thread_id":77,"tool":"claude-code","tool_account_id":10}`)
-}
-
 // A chain retry starting from a successor launch keeps every value of it. The
 // column is jsonb, which keeps no key order: the comparison is on sorted keys.
 func TestChainRetryFromSuccessorLaunchGolden(t *testing.T) {
@@ -92,4 +79,11 @@ func TestChainRetryFromSuccessorLaunchGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertGolden(t, string(got), `{"account_type":"subscription","approved_by":4,"brief":"","choice":"odea","cwd":"","fallback_credit":true,"folder":"","handoff_id":900,"handoff_note_len":0,"instruction":"resume","isolation":"worktree","level":"standard","level_fallback":{"obtained":"expert","reason":"","requested":"max"},"machine":"workstation","machine_id":10,"model":"gemini-4-neon-medium","name":"Builder","original_brief":"first","original_role":"dev","predecessor_id":601,"predecessor_session_id":601,"provider":"google","refusals":[{"cause":"","provider":"openrouter"},{"cause":"quota exhausted","provider":"anthropic"}],"repo":"","repository":"","role":"Builder","thread_id":101,"tool":"gemini","tool_account_id":8,"tried":[{"account":99,"model":"old"},{"account":7}]}`)
+}
+
+func assertGolden(t *testing.T, got, want string) {
+	t.Helper()
+	if got != want {
+		t.Errorf("parameters changed:\n got  %s\n want %s", got, want)
+	}
 }

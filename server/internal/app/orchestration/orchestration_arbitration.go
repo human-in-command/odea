@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -124,7 +123,7 @@ func (b *arbitrationBoard) hasSubscriptionBoard() bool {
 	return false
 }
 
-func (s *Service) arbitrateForRank(ctx context.Context, ownerUserID int64, rank int, installations []domain.Installation, project domain.ProjectMarks, kind string, exclude []domain.TriedAttempt) (*domain.ArbitrationChoice, error) {
+func (s *Service) ArbitrateForRank(ctx context.Context, ownerUserID int64, rank int, installations []domain.Installation, project domain.ProjectMarks, kind string, exclude []domain.TriedAttempt) (*domain.ArbitrationChoice, error) {
 	var board *arbitrationBoard
 	var err error
 	if len(exclude) > 0 {
@@ -141,9 +140,9 @@ func (s *Service) arbitrateForRank(ctx context.Context, ownerUserID int64, rank 
 	return selected, nil
 }
 
-// arbitrateForTool picks the model of a tool that was named without one: among the models of
+// ArbitrateForTool picks the model of a tool that was named without one: among the models of
 // that tool the machine offers, at the level asked, by the usual rule (fallback stated). A max model is never taken unless max was asked.
-func (s *Service) arbitrateForTool(ctx context.Context, ownerUserID int64, rank int, toolInsts []domain.Installation, project domain.ProjectMarks, kind string) (*domain.ArbitrationChoice, error) {
+func (s *Service) ArbitrateForTool(ctx context.Context, ownerUserID int64, rank int, toolInsts []domain.Installation, project domain.ProjectMarks, kind string) (*domain.ArbitrationChoice, error) {
 	board, err := s.loadArbitrationBoard(ctx, ownerUserID, toolInsts, false)
 	if err != nil {
 		return nil, err
@@ -228,12 +227,6 @@ func offersModelForCandidate(models []domain.AvailableModel, cand domain.Availab
 		}
 	}
 	return false
-}
-
-// HandoffLevelFallback returns the level fallback of a handoff, nil when its
-// successor gets the level asked for.
-func HandoffLevelFallback(h domain.Handoff) *domain.LevelFallback {
-	return shared.StoredLevelFallback(shared.ReadStoredObject(h.Parameters))
 }
 
 func toolDeclaresModels(insts []domain.Installation) bool {
@@ -342,7 +335,7 @@ func (s *Service) launchCheckSomeToolAvailable(ctx context.Context, actorKind do
 	if len(snap.available) > 0 {
 		return nil
 	}
-	if inst := consentBlockedInstallation("", snap.declared, snap.choices); inst != nil {
+	if inst := ConsentBlockedInstallation("", snap.declared, snap.choices); inst != nil {
 		ref := domain.ConsentRequiredRefusal(actorKind, machineName, inst.Tool)
 		s.notifyLaunchRefusal(ctx, rc, sel, ref)
 		return ref
@@ -381,11 +374,11 @@ func (s *Service) launchArbitrateUnsetToolModel(ctx context.Context, actorKind d
 		var choice *domain.ArbitrationChoice
 		var err error
 		if project.ClientZDR {
-			choice, err = s.pickForClient(ctx, clientPick{
+			choice, err = s.PickForClient(ctx, ClientPick{
 				OwnerUserID: ownerUserID, Rank: rank, Installations: usableInstallations, Kind: "spawn", Project: project, Exclude: exclude,
 			})
 		} else {
-			choice, err = s.arbitrateForRank(ctx, ownerUserID, rank, usableInstallations, project, "spawn", exclude)
+			choice, err = s.ArbitrateForRank(ctx, ownerUserID, rank, usableInstallations, project, "spawn", exclude)
 		}
 		if ref := asRefusal(err); ref != nil {
 			s.notifyLaunchRefusal(ctx, rc, sel, ref)
@@ -430,7 +423,7 @@ func (s *Service) launchPickModelForChosenTool(ctx context.Context, rc launchRef
 		return s.launchPickZDRModel(ctx, rc, ownerUserID, project, snap, rank, sel)
 	}
 	if sel.Model == "" {
-		if toolInsts := installationsOfTool(usableInstallations, sel.Tool); toolDeclaresModels(toolInsts) {
+		if toolInsts := InstallationsOfTool(usableInstallations, sel.Tool); toolDeclaresModels(toolInsts) {
 			return s.launchPickDeclaredToolModel(ctx, ownerUserID, project, toolInsts, rank, sel)
 		}
 	}
@@ -442,8 +435,8 @@ func (s *Service) launchPickZDRModel(ctx context.Context, rc launchRefusalContex
 	if pickRank == 0 {
 		pickRank = domain.StandardRank
 	}
-	choice, err := s.pickForClient(ctx, clientPick{
-		OwnerUserID: ownerUserID, Rank: pickRank, Installations: installationsOfTool(snap.available, sel.Tool),
+	choice, err := s.PickForClient(ctx, ClientPick{
+		OwnerUserID: ownerUserID, Rank: pickRank, Installations: InstallationsOfTool(snap.available, sel.Tool),
 		Kind: "spawn", Project: project, ToolNamed: true,
 	})
 	if ref := asRefusal(err); ref != nil {
@@ -474,7 +467,7 @@ func (s *Service) launchPickDeclaredToolModel(ctx context.Context, ownerUserID i
 	if pickRank == 0 {
 		pickRank = domain.StandardRank
 	}
-	choice, err := s.arbitrateForTool(ctx, ownerUserID, pickRank, toolInsts, project, "spawn")
+	choice, err := s.ArbitrateForTool(ctx, ownerUserID, pickRank, toolInsts, project, "spawn")
 	if err != nil {
 		return sel, err
 	}

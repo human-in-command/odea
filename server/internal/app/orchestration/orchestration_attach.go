@@ -112,7 +112,7 @@ func (s *Service) attachSpawnedSession(ctx context.Context, act domain.Action, s
 	}
 	s.publishSpawnAttachNotifications(ctx, act, sess, result, now)
 	if result.handoffCompleted {
-		s.afterHandoffAttached(ctx, result.completedHandoffID, sess, now)
+		s.handoffs.AfterHandoffAttached(ctx, result.completedHandoffID, sess, now)
 	}
 	return nil
 }
@@ -143,7 +143,7 @@ func (s *Service) attachSpawnedSessionInTx(txCtx context.Context, act domain.Act
 		}
 	}
 	// Resolve any handoff associated with this spawn action (by parameter or action_id).
-	result.handoffCompleted, result.completedHandoffID, result.transferredThreads, txErr = s.completeHandoffInAttachTx(
+	result.handoffCompleted, result.completedHandoffID, result.transferredThreads, txErr = s.handoffs.CompleteHandoffInAttachTx(
 		txCtx, act, sess, params.HandoffID, now,
 	)
 	if txErr != nil {

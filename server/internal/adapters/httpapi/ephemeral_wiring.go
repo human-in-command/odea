@@ -7,6 +7,7 @@ import (
 
 	authhttp "odea/server/internal/adapters/httpapi/auth"
 	contenthttp "odea/server/internal/adapters/httpapi/content"
+	handoffhttp "odea/server/internal/adapters/httpapi/handoff"
 	"odea/server/internal/adapters/httpapi/httpx"
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
@@ -14,6 +15,7 @@ import (
 	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	contentapp "odea/server/internal/app/content"
+	handoffapp "odea/server/internal/app/handoff"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	uiapp "odea/server/internal/app/ui"
@@ -34,11 +36,29 @@ func wireRouterEphemeral(deps Dependencies) {
 	}
 }
 
+func (rt *Router) registerHandoffRoutes() {
+	handoffhttp.Register(rt.mux, handoffhttp.Deps{
+		Logger:            rt.deps.Logger,
+		Handoffs:          rt.deps.Handoffs,
+		FindSessionPathID: rt.resolveSessionPathID,
+	})
+}
+
+func (rt *Router) resolveSessionPathID(ctx context.Context, actor domain.Actor, raw string) (int64, error) {
+	if rt.orchestrationHandler != nil {
+		return rt.orchestrationHandler.ResolveSessionPathID(ctx, actor, raw)
+	}
+	return orchestrationhttp.NewHandler(orchestrationhttp.Deps{
+		DBReady:       rt.deps.DBReady,
+		Orchestration: rt.deps.Orchestration,
+	}).ResolveSessionPathID(ctx, actor, raw)
+}
+
 func (rt *Router) registerRuntimeRoutes() {
 	runtimehttp.Register(rt.mux, runtimehttp.Deps{
 		Logger:                         rt.deps.Logger,
 		Runtime:                        rt.deps.Runtime,
-		Handoffs:                       rt.deps.Orchestration,
+		Handoffs:                       rt.deps.Handoffs,
 		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
 		ServedVersionForMachine:        rt.servedVersionForMachine,
 		BuildConnectorAction:           rt.orchestrationHandler.ConnectorActionToJSON,
@@ -297,14 +317,6 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 	if rt.deps.UI != nil {
 		rt.deps.UI.SetCredentialProbeRequester(rt.deps.Orchestration.RequestCredentialProbe)
 	}
-	d.WakeHibernatedHandoffsForThread = func(ctx context.Context, threadID int64) error {
-		_, err := rt.deps.Orchestration.WakeHibernatedHandoffsForThread(ctx, threadID, nil)
-		return err
-	}
-	d.WakeHibernatedLineOfSession = func(ctx context.Context, threadID, sessionID int64) error {
-		_, err := rt.deps.Orchestration.WakeHibernatedLineOfSession(ctx, threadID, sessionID)
-		return err
-	}
 	d.LaunchSession = func(ctx context.Context, actor domain.Actor, in uihttp.LaunchSessionInput) (uihttp.LaunchSessionResult, error) {
 		res, err := rt.deps.Orchestration.LaunchSession(ctx, actor, orchestrationapp.LaunchSessionInput{
 			ThreadID:         in.ThreadID,
@@ -334,15 +346,25 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 			LaunchResult: orchestrationhttp.LaunchResultToJSON(res),
 		}, nil
 	}
+	if rt.deps.Handoffs != nil {
+		d.WakeHibernatedHandoffsForThread = func(ctx context.Context, threadID int64) error {
+			_, err := rt.deps.Handoffs.WakeHibernatedHandoffsForThread(ctx, threadID, nil)
+			return err
+		}
+		d.WakeHibernatedLineOfSession = func(ctx context.Context, threadID, sessionID int64) error {
+			_, err := rt.deps.Handoffs.WakeHibernatedLineOfSession(ctx, threadID, sessionID)
+			return err
+		}
+		d.RequestHandoff = func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error) {
+			return rt.deps.Handoffs.RequestHandoff(ctx, actor, sessionID, handoffapp.RequestHandoffInput{})
+		}
+	}
 	if rt.deps.Runtime != nil {
 		d.PublishReconnectWake = rt.deps.Runtime.PublishReconnectWake
 		d.PasteReconnectCode = rt.deps.Runtime.PasteReconnectCode
 		d.CancelReconnectStream = rt.deps.Runtime.CancelReconnectStream
 	}
 	d.TerminateSession = rt.deps.Orchestration.TerminateSession
-	d.RequestHandoff = func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error) {
-		return rt.deps.Orchestration.RequestHandoff(ctx, actor, sessionID, orchestrationapp.RequestHandoffInput{})
-	}
 	d.SetSessionEffort = rt.deps.Orchestration.SetSessionEffort
 }
 

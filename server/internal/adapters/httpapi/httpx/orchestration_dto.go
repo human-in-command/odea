@@ -37,3 +37,12 @@ func ActionToJSON(act domain.Action) apiv3.Action {
 	}
 	return out
 }
+
+func LevelFallbackToJSON(fallback *domain.LevelFallback) LevelFallbackJSON {
+	return LevelFallbackJSON{
+		Requested: fallback.Requested,
+		Obtained:  fallback.Obtained,
+		Reason:    fallback.Reason,
+		Line:      fallback.Line(),
+	}
+}

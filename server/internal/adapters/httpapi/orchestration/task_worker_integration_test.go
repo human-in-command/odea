@@ -74,8 +74,10 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-task-worker")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
-	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -90,6 +92,7 @@ func TestEphemeralTaskWorkerLifecycleIntegration(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Runtime:       runtimeSvc,
 		EventBus:      bus,
 		Ephemeral:     eph,

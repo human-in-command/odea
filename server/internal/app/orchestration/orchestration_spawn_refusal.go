@@ -40,10 +40,10 @@ func IsInstallationNotSpawnable(inst domain.Installation, decisions domain.ToolD
 	return capabilityStateExcludes(inst.Capabilities)
 }
 
-// consentBlockedInstallation returns the installation of `tool` (any installed
+// ConsentBlockedInstallation returns the installation of `tool` (any installed
 // one when tool is empty) that only the missing consent keeps from launching:
 // the owner's decision does not keep it out.
-func consentBlockedInstallation(tool string, declared []domain.Installation, choices []domain.InventoryChoice) *domain.Installation {
+func ConsentBlockedInstallation(tool string, declared []domain.Installation, choices []domain.InventoryChoice) *domain.Installation {
 	var waiting []domain.Installation
 	for _, inst := range declared {
 		if domain.InstallationAwaitsConsent(inst) && ownerKeptOutState(inst, choices) == "" {
@@ -56,7 +56,7 @@ func consentBlockedInstallation(tool string, declared []domain.Installation, cho
 	if tool == "" {
 		return &waiting[0]
 	}
-	return matchInstalledTool(tool, domain.NormalizeToolAlias(tool), waiting)
+	return MatchInstalledTool(tool, domain.NormalizeToolAlias(tool), waiting)
 }
 
 // ownerKeptOutState: the owner's decision that keeps an installed tool out of
@@ -166,7 +166,7 @@ func extractActionReasonCode(payload actionResultPayload) string {
 	return string(apiv3.NormalizeLaunchReasonCode(readConnectorFailure(payload).ReasonCode))
 }
 
-func filterAvailableInstallations(installations []domain.Installation, choices []domain.InventoryChoice) ([]domain.Installation, []domain.Installation, []string) {
+func FilterAvailableInstallations(installations []domain.Installation, choices []domain.InventoryChoice) ([]domain.Installation, []domain.Installation, []string) {
 	decisions := domain.ToolDecisionsOf(choices)
 
 	declared := make([]domain.Installation, 0, len(installations))
@@ -194,7 +194,7 @@ func filterAvailableInstallations(installations []domain.Installation, choices [
 }
 
 // SpawnableInstallationsByOwner returns, per active (non-retired) machine owned by
-// ownerUserID, the installations that are spawnable according to `filterAvailableInstallations`
+// ownerUserID, the installations that are spawnable according to `FilterAvailableInstallations`
 // (excluding synthetic installations, `excluded`/`detected` inventory choices across tool
 // aliases, and capability-level `excluded`/`detected` states).
 func (s *Service) SpawnableInstallationsByOwner(ctx context.Context, ownerUserID int64) (map[int64][]domain.Installation, error) {
@@ -219,7 +219,7 @@ func (s *Service) SpawnableInstallationsByOwner(ctx context.Context, ownerUserID
 	}
 	out := make(map[int64][]domain.Installation, len(byMachine))
 	for machID, insts := range byMachine {
-		_, available, _ := filterAvailableInstallations(insts, choicesByMachine[machID])
+		_, available, _ := FilterAvailableInstallations(insts, choicesByMachine[machID])
 		if len(available) > 0 {
 			out[machID] = available
 		}
@@ -234,12 +234,12 @@ func CanSpawnToolOnMachine(tool string, available []domain.Installation) bool {
 	if raw == "" || len(available) == 0 {
 		return false
 	}
-	return matchInstalledTool(raw, domain.NormalizeToolAlias(raw), available) != nil
+	return MatchInstalledTool(raw, domain.NormalizeToolAlias(raw), available) != nil
 }
 
-// checkRepositoryApproval refuses a launch or a handoff in a project the owner
+// CheckRepositoryApproval refuses a launch or a handoff in a project the owner
 // has not approved on the machine: one rule for every tool.
-func checkRepositoryApproval(
+func CheckRepositoryApproval(
 	actor domain.Actor,
 	machineID int64,
 	machineName, tool, repo, folder string,
@@ -272,7 +272,7 @@ func checkRepositoryApproval(
 	).WithLaunchDetails(details)
 }
 
-func matchInstalledTool(rawTool, normalizedTool string, available []domain.Installation) *domain.Installation {
+func MatchInstalledTool(rawTool, normalizedTool string, available []domain.Installation) *domain.Installation {
 	for i := range available {
 		if strings.EqualFold(available[i].Tool, rawTool) {
 			return &available[i]
@@ -554,10 +554,10 @@ func (s *Service) warnSpawnRefusal(msg string, threadID int64, err error) {
 	s.logger.Warn(msg, slog.Int64("thread_id", threadID), slog.String("error", err.Error()))
 }
 
-// missingSubscriptionInstallation returns the declared installation of the tool
+// MissingSubscriptionInstallation returns the declared installation of the tool
 // that has no subscription connected (credential missing), or nil. It names the
 // cause of a "not served" refusal when the tool is only kept out by that gap.
-func missingSubscriptionInstallation(rawTool, normalizedTool string, declared []domain.Installation, choices []domain.InventoryChoice) *domain.Installation {
+func MissingSubscriptionInstallation(rawTool, normalizedTool string, declared []domain.Installation, choices []domain.InventoryChoice) *domain.Installation {
 	var missing []domain.Installation
 	for _, inst := range declared {
 		// A tool the owner excluded or has not accepted is refused for that reason.
@@ -565,5 +565,5 @@ func missingSubscriptionInstallation(rawTool, normalizedTool string, declared []
 			missing = append(missing, inst)
 		}
 	}
-	return matchInstalledTool(rawTool, normalizedTool, missing)
+	return MatchInstalledTool(rawTool, normalizedTool, missing)
 }

@@ -15,7 +15,7 @@ import (
 func TestSrvAnyBatch5WireParity(t *testing.T) {
 	t.Parallel()
 
-	t.Run("actionToJSON and handoffToJSON nullable and enum fields", func(t *testing.T) {
+	t.Run("actionToJSON nullable and enum fields", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 		act := httpx.ActionToJSON(domain.Action{
 			ID:              1,
@@ -31,23 +31,6 @@ func TestSrvAnyBatch5WireParity(t *testing.T) {
 		}
 		if act.State != domain.ActionStateRequested {
 			t.Fatalf("state = %q, want requested", act.State)
-		}
-
-		h := HandoffToJSON(domain.Handoff{
-			ID:              2,
-			SessionID:       3,
-			AgentID:         4,
-			State:           domain.HandoffStateNote,
-			RequesterKind:   domain.RequesterKindHuman,
-			RequesterHandle: "louis",
-			TriggerKind:     domain.HandoffTriggerManual,
-			RequestedAt:     ts,
-		}, &domain.HandoffReturnStatus{State: domain.HandoffReturnExpected})
-		if h.Reason != nil || h.HandoffNote != nil || h.DueAt != nil || h.SeenAt != nil {
-			t.Fatalf("expected nil optional fields in handoff: %+v", h)
-		}
-		if h.Feedback == nil || h.Feedback.State != domain.HandoffReturnExpected {
-			t.Fatalf("unexpected feedback: %+v", h.Feedback)
 		}
 	})
 

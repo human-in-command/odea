@@ -19,7 +19,7 @@ import (
 	contenthttp "odea/server/internal/adapters/httpapi/content"
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/testhttp"
@@ -141,8 +141,10 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(ephemeral)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(ephemeral)
 
 	// Seed baseline user, machine, agent, session, and thread.
@@ -217,6 +219,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			Messaging:     msgSvc,
 			Content:       contentSvc,
 			Orchestration: orchSvc,
+			Handoffs:      handoffSvc,
 			Ephemeral:     ephemeral,
 			EventBus:      bus,
 			Clock:         clk,
@@ -553,7 +556,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		}
 
 		// 1. RequestHandoff with immediate note on session with empty role -> falls back to AgentName ("builder").
-		h1, err := orchSvc.RequestHandoff(ctx, opActor, sessionID, orchestrationapp.RequestHandoffInput{
+		h1, err := handoffSvc.RequestHandoff(ctx, opActor, sessionID, handoffapp.RequestHandoffInput{
 			HandoffNote: "Immediate relay note for successor.",
 			Reason:      "manual test",
 		})
@@ -588,12 +591,12 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 			SessionCode: "rev02",
 			AgentName:   "builder",
 		}
-		if _, err := orchSvc.RequestHandoff(ctx, opActor, session2ID, orchestrationapp.RequestHandoffInput{
+		if _, err := handoffSvc.RequestHandoff(ctx, opActor, session2ID, handoffapp.RequestHandoffInput{
 			Reason: "two-step relay",
 		}); err != nil {
 			t.Fatalf("RequestHandoff (two-step): %v", err)
 		}
-		_, act2, err := orchSvc.DepositHandoffNote(ctx, session2Actor, session2ID, "Deposited handoff note.")
+		_, act2, err := handoffSvc.DepositHandoffNote(ctx, session2Actor, session2ID, "Deposited handoff note.")
 		if err != nil {
 			t.Fatalf("DepositHandoffNote: %v", err)
 		}

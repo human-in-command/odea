@@ -56,7 +56,9 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 	}
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, messagingSvc, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
+	handoffSvc.SetEphemeralStore(ephemeral)
 	router := httpapi.NewRouter(httpapi.Dependencies{
 		Ephemeral: ephemeral,
 		Version:   "test",
@@ -103,6 +105,7 @@ func TestUIOverviewLeftLinksPG17(t *testing.T) {
 		Messaging:     messagingSvc,
 		Content:       testhttp.NewTestContentService(txMgr, contentRepo, s3.NewMemoryObjectStore(), clk, secretKeys),
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Projects:      testhttp.NewTestProjectsService(txMgr, projectsRepo, clk),
 		UI:            testui.New(uiRepo, clk, "test"),
 		PasskeyRPID:   "localhost",

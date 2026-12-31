@@ -9,22 +9,22 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	handoffports "odea/server/internal/ports/handoff"
 	"odea/server/internal/testorchestration"
 )
 
 // reminderFakeRepo is an in-memory orchestration double for
 // the reminder path; only the methods the reminder service calls are real.
 type reminderFakeRepo struct {
-	orchestrationports.HandoffCoreRepository
-	orchestrationports.HandoffRelayRepository
-	orchestrationports.HandoffReminderRepository
-	orchestrationports.DeliveryRepository
+	handoffports.HandoffCoreRepository
+	handoffports.HandoffRelayRepository
+	handoffports.HandoffReminderRepository
+	handoffports.DeliveryRepository
 	mu               sync.Mutex
 	handoff          domain.Handoff
 	delivery         domain.DeliverySessionState
@@ -136,7 +136,7 @@ var reminderTestAckedAt = time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
 
 func boolPtr(v bool) *bool { return &v }
 
-func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemeral, *reminderRecordingBus, *stubClock, *orchestrationapp.Service) {
+func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemeral, *reminderRecordingBus, *stubClock, *handoffapp.Service) {
 	ackedAt := reminderTestAckedAt
 	bcID := int64(42)
 	busyAt := ackedAt.Add(5 * time.Second)
@@ -157,12 +157,12 @@ func newReminderFixture(now time.Time) (*reminderFakeRepo, *reminderFakeEphemera
 	}}
 	bus := &reminderRecordingBus{}
 	clk := &stubClock{now: now}
-	svc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+	svc := handoffapp.NewService(stubTxManager{}, handoffapp.Stores{
 		HandoffCore:      repo,
 		HandoffRelay:     repo,
 		HandoffReminders: repo,
 		Delivery:         repo,
-	}, nil, nil, nil, bus, clk)
+	}, nil, nil, bus, clk, nil)
 	svc.SetEphemeralStore(eph)
 	return repo, eph, bus, clk, svc
 }
@@ -298,9 +298,11 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	clk := &p2aFakeClock{now: now0}
 	bus := &reminderRecordingBus{}
 	orchSvc := testorchestration.New(postgres.NewTxManager(pool), orchRepo, machRepo, sessRepo, nil, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(postgres.NewTxManager(pool), orchRepo, sessRepo, nil, bus, clk, orchSvc)
 	eph := &reminderFakeEphemeral{}
 	orchSvc.SetEphemeralStore(eph)
-	runtimeSvc := testorchestration.NewRuntime(postgres.NewTxManager(pool), orchRepo, sessRepo, nil, bus, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(postgres.NewTxManager(pool), orchRepo, sessRepo, nil, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
 
 	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
@@ -317,7 +319,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	_ = agentAID
 
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{Reason: "handoff note reminder postgres test"})
+	h, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{Reason: "handoff note reminder postgres test"})
 	if err != nil {
 		t.Fatalf("RequestHandoff: %v", err)
 	}
@@ -373,7 +375,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			sent[i], errs[i] = orchSvc.MaybeSendHandoffNoteReminder(ctx, sessAID)
+			sent[i], errs[i] = handoffSvc.MaybeSendHandoffNoteReminder(ctx, sessAID)
 		}(i)
 	}
 	wg.Wait()
@@ -422,7 +424,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	}
 
 	// The sweeper finds no candidate any more and stays silent.
-	n, err := orchSvc.SweepHandoffNoteReminders(ctx)
+	n, err := handoffSvc.SweepHandoffNoteReminders(ctx)
 	if err != nil || n != 0 {
 		t.Fatalf("post-claim sweep = (%d, %v), want (0, nil)", n, err)
 	}

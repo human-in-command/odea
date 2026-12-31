@@ -9,10 +9,12 @@ import (
 	"testing"
 	"time"
 
+	handoffapp "odea/server/internal/app/handoff"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	handoffports "odea/server/internal/ports/handoff"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	sessionports "odea/server/internal/ports/session"
 	"odea/shared/apiv3"
@@ -106,9 +108,9 @@ func (f *proofSessions) ReplaceHibernatedEndReason(context.Context, int64, apiv3
 type proofLaunch struct {
 	orchestrationports.ActionRepository
 	orchestrationports.SpawnActionRepository
-	orchestrationports.HandoffCoreRepository
-	orchestrationports.HandoffRelayRepository
-	orchestrationports.HandoffInventoryRepository
+	handoffports.HandoffCoreRepository
+	handoffports.HandoffRelayRepository
+	handoffports.HandoffInventoryRepository
 	act       domain.Action
 	key       string // the session_key in the launch result
 	handoff   domain.Handoff
@@ -200,8 +202,10 @@ func newProofEnv(t *testing.T, hash domain.SessionSecretHash, reason apiv3.Sessi
 	clock := ports.NewFakeClock(time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC))
 	e.orch = orchestrationapp.NewService(proofTx{}, orchestrationapp.Stores{
 		Actions: e.launch, SpawnActions: e.launch, SpawnAttach: e.launch,
-		HandoffCore: e.launch, HandoffRelay: e.launch, HandoffInventory: e.launch,
 	}, nil, e.sessions, nil, nil, clock)
+	e.orch.SetHandoffs(handoffapp.NewService(proofTx{}, handoffapp.Stores{
+		Actions: e.launch, HandoffCore: e.launch, HandoffRelay: e.launch, HandoffInventory: e.launch,
+	}, e.sessions, nil, nil, clock, e.orch))
 	e.declare = sessionapp.NewService(proofTx{}, sessionapp.Stores{
 		Lifecycle: e.sessions, Bindings: e.sessions, Queries: e.sessions, Secrets: e.sessions,
 	}, nil, clock, "test")

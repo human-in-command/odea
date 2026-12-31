@@ -105,8 +105,10 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 	messagingSvc := testmessaging.New(txMgr, messagingRepo, authRepo, nil, clk)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, messagingSvc, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephemeral)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, messagingSvc, nil, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(ephemeral)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, messagingSvc, nil, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
@@ -124,6 +126,7 @@ func TestUIParityIntegrationPG17(t *testing.T) {
 		Messaging:     messagingSvc,
 		Content:       contentSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Runtime:       runtimeSvc,
 		Projects:      projectsSvc,
 		UI:            uiSvc,

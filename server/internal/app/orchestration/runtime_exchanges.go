@@ -1,8 +1,6 @@
 package orchestration
 
-import (
-	"odea/shared/apiv3"
-)
+import "odea/shared/apiv3"
 
 // One record per exchange of the runtime. The fields are in alphabetical order
 // of their JSON keys, the order they have always been written in.

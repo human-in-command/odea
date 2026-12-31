@@ -43,9 +43,12 @@ func TestWarmHibernateWakeKeepsSetupAndFallsBackPG17(t *testing.T) {
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 	orchSvc.SetLogger(logger)
-	msgSvc.SetHibernatedHandoffWaker(orchSvc)
+	handoffSvc.SetLogger(logger)
+	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 
 	var ownerID, machineID, humanAgentID, claudeAgentID, claudeAccID, claudeInstID int64
 	if err := pool.QueryRow(ctx, `

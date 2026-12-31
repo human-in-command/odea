@@ -21,8 +21,8 @@ func (r *windowRecorder) UpsertQuota(_ context.Context, _ int64, w domain.QuotaW
 // A released connector still says "jour", "semaine" or "mois": the window is
 // stored under its English name, and one the server does not know as sent.
 func TestConnectorQuotaWindowsAreStoredUnderTheirEnglishName(t *testing.T) {
-	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	rec := &windowRecorder{lot1aOrchRepo: h.repo.lot1aOrchRepo}
+	h := newLiveSessionEnv()
+	rec := &windowRecorder{lot1aOrchRepo: h.repo}
 	h.svc.stores.Quotas = rec
 	machine := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
 

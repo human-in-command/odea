@@ -98,8 +98,10 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(eph)
 	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
@@ -117,6 +119,7 @@ func TestUIUsageReasoningBreakdownIntegration(t *testing.T) {
 		Enrollment:    enrollSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Runtime:       runtimeSvc,
 		Content:       contentSvc,
 		Projects:      projSvc,

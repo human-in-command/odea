@@ -90,13 +90,6 @@ func (r *failingReads) ListUserLevelModelChoices(ctx context.Context, owner int6
 	return r.lot1aOrchRepo.ListUserLevelModelChoices(ctx, owner)
 }
 
-func (r *failingReads) GetSuccessorRecentReturn(ctx context.Context, session int64) (domain.SuccessorRecentReturn, error) {
-	if err := r.err("recent return"); err != nil {
-		return domain.SuccessorRecentReturn{}, err
-	}
-	return r.lot1aOrchRepo.GetSuccessorRecentReturn(ctx, session)
-}
-
 // failedReadEnv: one machine, a paid subscription and a local one (so that the
 // open sessions are read), and a live session on the paid one.
 func failedReadEnv() (*Service, *failingReads) {
@@ -122,7 +115,7 @@ func failedReadEnv() (*Service, *failingReads) {
 	repo := &failingReads{lot1aOrchRepo: base}
 	stores := lot1aStores(base)
 	stores.ToolAccounts, stores.Installations, stores.ConnectorConfig = repo, repo, repo
-	stores.Quotas, stores.LevelOverrides, stores.Levels, stores.HandoffReturns = repo, repo, repo, repo
+	stores.Quotas, stores.LevelOverrides, stores.Levels = repo, repo, repo
 	machines := &lot1aMachineRepo{machines: map[string]domain.Machine{"devbox": {ID: 10, OwnerUserID: 1, Name: "devbox"}}}
 	sessions := &lot1aSessionRepo{sessions: map[int64]domain.SessionDetail{
 		501: {

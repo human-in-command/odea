@@ -19,7 +19,7 @@ import (
 // deferredEntry is one pending retry: a wake-up, a pause or a report, only one.
 type deferredEntry struct {
 	failedAt time.Time
-	wake     *wakeRequest
+	wake     *WakeRequest
 	pause    *pendingPause
 	report   *pendingReport
 }
@@ -100,6 +100,14 @@ func (s *Service) deferRetry(key string, entry deferredEntry) {
 	}
 }
 
+func (s *Service) DeferWake(key string, failedAt time.Time, req WakeRequest) {
+	s.deferRetry(key, deferredEntry{failedAt: failedAt, wake: &req})
+}
+
+func (s *Service) DropDeferredWake(key string) {
+	s.deferred.remove(key)
+}
+
 func (s *Service) deferredLogger() *slog.Logger {
 	if s.logger != nil {
 		return s.logger
@@ -119,7 +127,7 @@ func (s *Service) RetryDeferred(ctx context.Context) (int, error) {
 		var err error
 		switch {
 		case entry.wake != nil:
-			err = s.retryWake(ctx, *entry.wake, entry.failedAt)
+			err = s.handoffs.RetryWake(ctx, *entry.wake, entry.failedAt)
 		case entry.pause != nil:
 			err = s.retryPause(ctx, key, entry)
 		case entry.report != nil:

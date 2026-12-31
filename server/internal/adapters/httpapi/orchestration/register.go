@@ -41,7 +41,7 @@ type Deps struct {
 	LaunchMachineFacts        func(ctx context.Context, ownerUserID int64) ([]domain.LaunchMachineFacts, error)
 }
 
-// Handler serves the orchestration, connector runtime, launch, and handoff HTTP endpoints.
+// Handler serves the orchestration, connector runtime, and launch HTTP endpoints.
 type Handler struct {
 	deps Deps
 	// terminate replaces the orchestration service's TerminateSession in tests; nil in production.
@@ -112,7 +112,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/connector/rotation", h.handleConnectorRotation)
 	mux.HandleFunc("PUT /api/v3/connector/choices", h.handleConnectorChoices)
 
-	// Session termination, effort, handoff-note, repository end-check, delivery, and action termination.
+	// Session termination, effort, repository end-check, delivery, and action termination.
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/terminate", h.handleTerminateSession)
 	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/terminate", h.handleUITerminateSession)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/termination-requests", h.handleRequestSessionTermination)
@@ -120,17 +120,8 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/session-termination-requests/{request_id}/approve", h.handleApproveSessionTermination)
 	mux.HandleFunc("POST /api/v3/ui/session-termination-requests/{request_id}/refuse", h.handleRefuseSessionTermination)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/effort", h.handleSetSessionEffort)
-	mux.HandleFunc("POST /api/v3/sessions/{session_id}/handoff-note", h.handleDepositHandoffNote)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/repository-end-check", h.handleRepositoryEndCheck)
 	mux.HandleFunc("POST /api/v3/actions/{action_id}/terminate", h.handleTerminateLaunchAction)
-
-	// Session handoffs / relays.
-	mux.HandleFunc("POST /api/v3/sessions/{session_id}/handoff", h.handleRequestHandoff)
-	mux.HandleFunc("POST /api/v3/sessions/{session_id}/handoffs", h.handleRequestHandoff)
-	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/handoffs", h.handleUIRequestHandoff)
-	mux.HandleFunc("GET /api/v3/ui/handoffs", h.handleListUIHandoffs)
-	mux.HandleFunc("GET /api/v3/ui/sessions/handoffs", h.handleListUIHandoffs)
-	mux.HandleFunc("POST /api/v3/ui/handoffs/{handoff_id}/seen", h.handleMarkHandoffSeen)
 
 	// Connector installations, quotas, out-of-credit, and UI arbitration/accounts views.
 	mux.HandleFunc("PUT /api/v3/connector/installations", h.handlePutConnectorInstallations)

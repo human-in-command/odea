@@ -3,6 +3,7 @@ package main
 import (
 	"log/slog"
 
+	handoffapp "odea/server/internal/app/handoff"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	runtimeapp "odea/server/internal/app/runtime"
@@ -16,6 +17,7 @@ func newRuntimeService(
 	infra stores,
 	messagingSvc *messagingapp.Service,
 	orchestrationSvc *orchestrationapp.Service,
+	handoffSvc *handoffapp.Service,
 ) *runtimeapp.Service {
 	runtimeSvc := runtimeapp.NewService(repos.txMgr, runtimeapp.Stores{
 		ConnectorTelemetry:  repos.orchestration,
@@ -32,7 +34,7 @@ func newRuntimeService(
 		TurnWaits:           repos.orchestration,
 		Secrets:             repos.orchestration,
 		Compactions:         repos.orchestration,
-	}, repos.session, messagingSvc, infra.eventBus, clk, orchestrationSvc, orchestrationSvc)
+	}, repos.session, messagingSvc, infra.eventBus, clk, handoffSvc, orchestrationSvc)
 	runtimeSvc.SetSecretKeys(infra.secretKeys)
 	runtimeSvc.SetLogger(logger)
 	return runtimeSvc

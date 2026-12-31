@@ -118,6 +118,17 @@ func TestLaunchOfferAgreesWithTheLaunch(t *testing.T) {
 	}
 }
 
+type markedOrchRepo struct {
+	*lot1aOrchRepo
+	projects []domain.ProjectIndexRepo
+}
+
+func (r *markedOrchRepo) LoadMarkedProjects(context.Context, int64) (*domain.ProjectIndex, error) {
+	return domain.NewProjectIndex(r.projects, nil, nil, []domain.ProjectIndexPresence{
+		{RepositoryID: 1, MachineID: 10, Path: "/home/dev/client-site"},
+	}), nil
+}
+
 func TestLaunchOfferOfAClientProject(t *testing.T) {
 	ctx := context.Background()
 	svc, repo, _ := offerEnv(`{"models":["gpt-6"]}`, "codex", approved("/home/dev/client-site"))

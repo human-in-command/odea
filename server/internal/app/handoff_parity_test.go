@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -29,6 +29,7 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 
 	prevParams, _ := json.Marshal(map[string]any{
 		"tool":      "claude-code",
@@ -142,7 +143,7 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 
 	// 1. Outgoing RequestHandoff emits rich line_request + memory_aid_lines.
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{
+	h, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{
 		DelayMinutes: 5,
 	})
 	if err != nil {
@@ -179,7 +180,7 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 	// 2. DepositHandoffNote without continuity headings succeeds (non-blocking) and builds enriched instruction.
 	noteWithoutHeadings := "## In progress\nFinishing parity tests."
 	sessActor := domain.Actor{Kind: domain.ActorSession, UserID: userID, AgentID: agentAID, SessionID: sessAID, AgentName: "a", MachineName: "m"}
-	updatedH, launchAct, err := orchSvc.DepositHandoffNote(ctx, sessActor, sessAID, noteWithoutHeadings)
+	updatedH, launchAct, err := handoffSvc.DepositHandoffNote(ctx, sessActor, sessAID, noteWithoutHeadings)
 	if err != nil {
 		t.Fatalf("DepositHandoffNote should not block on missing headings: %v", err)
 	}
@@ -289,6 +290,7 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET model = 'claude-opus-5-5', reasoning = 'max' WHERE id = $1`, sessAID); err != nil {
 		t.Fatalf("update session model/reasoning: %v", err)
@@ -321,13 +323,13 @@ func TestHandoffLevelArbitrationAndCrossToolPurgePostgres(t *testing.T) {
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
 
 	// Invalid --level must return 422.
-	if _, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{Level: "nonexistent"}); err == nil {
+	if _, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{Level: "nonexistent"}); err == nil {
 		t.Fatal("expected 422 error for invalid --level")
 	}
 
 	// RequestHandoff with --level basic must arbitrate to google/gemini (lower pressure)
 	// and purge claude-code's incompatible worktree isolation and "max" reasoning!
-	h, err := orchSvc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{
+	h, err := handoffSvc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{
 		Level:       "basic",
 		HandoffNote: "Emergency credit rescue fallback.",
 		Reason:      "credit exhausted",
@@ -381,9 +383,11 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	txMgr := postgres.NewTxManager(pool)
 	clk := &p2aFakeClock{now: now}
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 
 	eph := &handoffTestEphemeral{presences: map[int64]ports.SessionPresence{}}
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, requested_at)
@@ -582,14 +586,14 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	}
 
 	// FinishHandoffIfIdle while still in-turn within 5m returns false.
-	finished, err := orchSvc.FinishHandoffIfIdle(ctx, sessAID)
+	finished, err := handoffSvc.FinishHandoffIfIdle(ctx, sessAID)
 	if err != nil || finished {
 		t.Fatalf("FinishHandoffIfIdle while in-turn = (%v, %v), want (false, nil)", finished, err)
 	}
 
 	inTurnFalse := false
 	eph.presences[sessAID] = ports.SessionPresence{SessionID: sessAID, InTurn: &inTurnFalse}
-	finished, err = orchSvc.FinishHandoffIfIdle(ctx, sessAID)
+	finished, err = handoffSvc.FinishHandoffIfIdle(ctx, sessAID)
 	if err != nil || !finished {
 		t.Fatalf("FinishHandoffIfIdle once idle = (%v, %v), want (true, nil)", finished, err)
 	}
@@ -599,11 +603,11 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 	}
 
 	clk.now = now.Add(12 * time.Minute)
-	retSt, err := orchSvc.GetHandoffReturnStatus(ctx, hGood.ID, 10)
+	retSt, err := handoffSvc.GetHandoffReturnStatus(ctx, hGood.ID, 10)
 	if err != nil || retSt == nil || retSt.State != domain.HandoffReturnSilent {
 		t.Fatalf("expected silent return status at +12m, got %+v err=%v", retSt, err)
 	}
-	silentList, err := orchSvc.ListSilentHandoffs(ctx, userID, 10)
+	silentList, err := handoffSvc.ListSilentHandoffs(ctx, userID, 10)
 	if err != nil || len(silentList) != 1 || silentList[0].ID != hGood.ID {
 		t.Fatalf("expected 1 silent handoff (%d), got %+v err=%v", hGood.ID, silentList, err)
 	}
@@ -617,18 +621,18 @@ func TestHandoffFullTransferAttachmentGuardFinishAndReturnCooldownPostgres(t *te
 		t.Fatalf("insert successor return message: %v", err)
 	}
 	clk.now = retTime.Add(10 * time.Minute)
-	retSt, err = orchSvc.GetHandoffReturnStatus(ctx, hGood.ID, 10)
+	retSt, err = handoffSvc.GetHandoffReturnStatus(ctx, hGood.ID, 10)
 	if err != nil || retSt == nil || retSt.State != domain.HandoffReturnReturned {
 		t.Fatalf("expected returned status after message, got %+v err=%v", retSt, err)
 	}
 	// Auto-handoff at +10m after return must be blocked by 30m AFTER_RETURN guard!
 	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-	if _, err := orchSvc.RequestHandoff(ctx, opActor, succSess.ID, orchestrationapp.RequestHandoffInput{TriggerKind: "auto"}); err == nil {
+	if _, err := handoffSvc.RequestHandoff(ctx, opActor, succSess.ID, handoffapp.RequestHandoffInput{TriggerKind: "auto"}); err == nil {
 		t.Fatal("expected auto-handoff to be blocked during 30m AFTER_RETURN cooldown")
 	}
 	// At +31m after return, cooldown has expired and auto-handoff is allowed!
 	clk.now = retTime.Add(31 * time.Minute)
-	if active, _ := orchSvc.IsHandoffReturnCooldownActive(ctx, succSess.ID); active {
+	if active, _ := handoffSvc.IsHandoffReturnCooldownActive(ctx, succSess.ID); active {
 		t.Fatal("expected AFTER_RETURN cooldown to expire after 30m")
 	}
 	_ = machineID
@@ -697,8 +701,9 @@ func TestHandoffLevelEffortAndStatedFallbackPostgres(t *testing.T) {
 			now := time.Now().UTC().Truncate(time.Second)
 			userID, machineID, _, _, sessAID, _, _ := seedO4UserAndAgents(t, ctx, pool, suffix)
 			orchRepo := postgres.NewOrchestrationRepo(pool)
-			svc := testorchestration.New(postgres.NewTxManager(pool), orchRepo, postgres.NewMachineRepo(pool),
-				postgres.NewSessionRepo(pool), nil, nil, &p2aFakeClock{now: now})
+			txMgr, sessRepo, clk := postgres.NewTxManager(pool), postgres.NewSessionRepo(pool), &p2aFakeClock{now: now}
+			svc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk,
+				testorchestration.New(txMgr, orchRepo, postgres.NewMachineRepo(pool), sessRepo, nil, nil, clk))
 			if _, err := pool.Exec(ctx, `UPDATE sessions SET model = 'claude-opus-5-5', reasoning = 'medium' WHERE id = $1`, sessAID); err != nil {
 				t.Fatal(err)
 			}
@@ -714,7 +719,7 @@ func TestHandoffLevelEffortAndStatedFallbackPostgres(t *testing.T) {
 				t.Fatal(err)
 			}
 			actor := domain.Actor{Kind: domain.ActorOperator, UserID: userID, UserLogin: "owner", PlatformAdmin: true}
-			h, err := svc.RequestHandoff(ctx, actor, sessAID, orchestrationapp.RequestHandoffInput{Level: "expert"})
+			h, err := svc.RequestHandoff(ctx, actor, sessAID, handoffapp.RequestHandoffInput{Level: "expert"})
 			if err != nil {
 				t.Fatal(err)
 			}

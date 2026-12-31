@@ -2,15 +2,45 @@ package orchestration
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"strings"
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 // #2157: a failed account read for a refusal text must not abort the retry launch.
+
+var errTxAborted = errors.New("current transaction is aborted")
+
+type txLevelKey struct{}
+
+type txLevel struct{ aborted bool }
+
+type abortingTx struct{ ports.TxManager }
+
+func (m abortingTx) WithinTx(ctx context.Context, fn func(context.Context) error) error {
+	level := &txLevel{}
+	return m.TxManager.WithinTx(context.WithValue(ctx, txLevelKey{}, level), func(txCtx context.Context) error {
+		if err := fn(txCtx); err != nil {
+			return err
+		}
+		if level.aborted {
+			return errTxAborted
+		}
+		return nil
+	})
+}
+
+func failedStatement(ctx context.Context) error {
+	if level, ok := ctx.Value(txLevelKey{}).(*txLevel); ok {
+		level.aborted = true
+	}
+	return errStoreDown
+}
 
 // refusalTextAccounts fails the read of the owner's accounts made to word the
 // refusal, and only that one.

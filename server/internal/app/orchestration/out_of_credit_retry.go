@@ -32,7 +32,7 @@ func reportKey(actor domain.Actor, in OutOfCreditInput) string {
 // deferReport queues a report received at receivedAt when it failed on a read
 // or a write, and returns what the connector is answered.
 func (s *Service) deferReport(actor domain.Actor, in OutOfCreditInput, receivedAt time.Time, err error) error {
-	if !retriableWake(err) {
+	if !RetriableWake(err) {
 		return err
 	}
 	key := reportKey(actor, in)
@@ -50,7 +50,7 @@ func (s *Service) retryReport(ctx context.Context, key string, entry *deferredEn
 	_, err := s.recordOutOfCredit(ctx, r.actor, r.in, entry.failedAt, func(txCtx context.Context, acc domain.ToolAccount, shared bool, scope, win, quota string) (bool, error) {
 		return s.reportStillHolds(txCtx, key, r, entry.failedAt, acc, shared, scope, win, quota)
 	})
-	if retriableWake(err) {
+	if RetriableWake(err) {
 		return err
 	}
 	if err != nil {

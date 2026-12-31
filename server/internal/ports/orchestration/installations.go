@@ -12,7 +12,6 @@ type InstallationRepository interface {
 	UpsertInstallation(ctx context.Context, inst domain.Installation) (domain.Installation, error)
 	ListInstallationsByMachine(ctx context.Context, machineID int64) ([]domain.Installation, error)
 	ListInstallationsByOwner(ctx context.Context, ownerUserID int64) ([]domain.Installation, error)
-	FindInstallationByMachineAndTool(ctx context.Context, machineID int64, tool string) (domain.Installation, error)
 }
 
 // InstallationAccountsRepository manages N:M bindings between machine tool

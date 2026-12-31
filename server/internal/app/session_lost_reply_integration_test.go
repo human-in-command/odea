@@ -36,9 +36,12 @@ func TestLostDeclarationReplyKeepsRoleAndThreadsPG17(t *testing.T) {
 
 	msgSvc := newTestMessagingService(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	handoffSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	orchSvc.SetLogger(slog.New(slog.NewJSONHandler(io.Discard, nil)))
-	msgSvc.SetHibernatedHandoffWaker(orchSvc)
+	handoffSvc.SetLogger(slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 	sessSvc := sessionapp.NewService(tx, sessionapp.Stores{
 		Lifecycle: sessRepo, Bindings: sessRepo, Queries: sessRepo,
 		Secrets: postgres.NewSessionSecretRepo(pool),

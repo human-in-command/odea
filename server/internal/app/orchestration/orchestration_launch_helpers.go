@@ -28,10 +28,10 @@ type launchProjectResult struct {
 
 func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor domain.Actor, in LaunchSessionInput, rc launchRefusalContext, mach domain.Machine, snap launchMachineSnapshot, sel launchSelection, prepared launchPrepared) (launchProjectResult, error) {
 	if prepared.rawTool != "" && len(snap.declared) > 0 {
-		matched := matchInstalledTool(prepared.rawTool, prepared.normalizedTool, snap.unsuspended)
+		matched := MatchInstalledTool(prepared.rawTool, prepared.normalizedTool, snap.unsuspended)
 		if matched == nil {
 			// The tool is only served here by a suspended account.
-			if inst := matchInstalledTool(prepared.rawTool, prepared.normalizedTool, snap.available); inst != nil {
+			if inst := MatchInstalledTool(prepared.rawTool, prepared.normalizedTool, snap.available); inst != nil {
 				if ref := domain.CheckInstallationNotSuspended(*inst, snap.ownerAccounts); ref != nil {
 					s.notifyLaunchRefusal(ctx, rc, sel, ref)
 					return launchProjectResult{}, ref
@@ -40,19 +40,19 @@ func (s *Service) launchMatchExplicitToolAndProject(ctx context.Context, actor d
 			// The tool is declared on the machine but the owner's decision
 			// keeps it out (#971): the refusal names the gesture and who can
 			// do it, instead of the generic "not served".
-			if inst := matchInstalledTool(prepared.rawTool, prepared.normalizedTool, snap.declared); inst != nil {
+			if inst := MatchInstalledTool(prepared.rawTool, prepared.normalizedTool, snap.declared); inst != nil {
 				if state := ownerKeptOutState(*inst, snap.choices); state != "" {
 					ref := ownerKeptOutRefusal(actor, mach.Name, *inst, state)
 					s.notifyLaunchRefusal(ctx, rc, sel, ref)
 					return launchProjectResult{}, ref
 				}
 			}
-			if inst := consentBlockedInstallation(prepared.rawTool, snap.declared, snap.choices); inst != nil {
+			if inst := ConsentBlockedInstallation(prepared.rawTool, snap.declared, snap.choices); inst != nil {
 				ref := domain.ConsentRequiredRefusal(actor.Kind, mach.Name, inst.Tool)
 				s.notifyLaunchRefusal(ctx, rc, sel, ref)
 				return launchProjectResult{}, ref
 			}
-			if missingSubscriptionInstallation(prepared.rawTool, prepared.normalizedTool, snap.declared, snap.choices) != nil {
+			if MissingSubscriptionInstallation(prepared.rawTool, prepared.normalizedTool, snap.declared, snap.choices) != nil {
 				ref := domain.MissingSubscriptionRefusal(sel.Tool, mach.Name)
 				s.notifyLaunchRefusal(ctx, rc, sel, ref)
 				return launchProjectResult{}, ref
@@ -177,7 +177,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	// the target tool's declared catalog on this machine (listing available
 	// models on refusal) and resolve the account from the installation's model
 	// lists, never from the tool's default account.
-	quad, err := s.resolveLaunchQuadruplet(
+	quad, err := s.ResolveLaunchQuadruplet(
 		ctx, actor.UserID, mach.Name, snap.available, sel.InstallationID,
 		sel.Tool, sel.Model, sel.Provider, sel.AccountID, snap.ownerAccounts,
 	)
@@ -203,7 +203,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	}
 	// Max-tier guardrail on the final model (explicit, arbitrated, or the
 	// installation's declared default), ranked with the owner's level settings.
-	choices, legacy, err := s.levelConfigOf(ctx, actor.UserID)
+	choices, legacy, err := s.LevelConfigOf(ctx, actor.UserID)
 	if err != nil {
 		return launchFinalized{}, err
 	}
@@ -211,9 +211,9 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	if strings.TrimSpace(in.Level) != "" {
 		levelFallback = domain.NewLevelFallback(rank, sel.Tool, sel.Model, sel.effort, choices, legacy, sel.levelReason)
 	}
-	finalModelRank, unknownModel := guardedModelRank(sel.Tool, sel.Model, sel.effort,
+	finalModelRank, unknownModel := GuardedModelRank(sel.Tool, sel.Model, sel.effort,
 		findInstallationByIDOrTool(snap.available, sel.InstallationID, sel.Tool), rank, choices, legacy)
-	approvedBy, permErr := s.checkMaxLevelApproval(ctx, actor, in.ApprovedBy, unknownModel, rank, finalModelRank)
+	approvedBy, permErr := s.CheckMaxLevelApproval(ctx, actor, in.ApprovedBy, unknownModel, rank, finalModelRank)
 	if permErr != nil {
 		var permRef *domain.Refusal
 		if errors.As(permErr, &permRef) {
@@ -226,7 +226,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 		s.notifyLaunchRefusal(ctx, rc, sel, isoRef)
 		return launchFinalized{}, isoRef
 	}
-	cacheProv, cacheAccess, cacheDefault := accountCacheSpec(snap.ownerAccounts, sel.AccountID, sel.Provider)
+	cacheProv, cacheAccess, cacheDefault := AccountCacheSpec(snap.ownerAccounts, sel.AccountID, sel.Provider)
 	cacheTTL, cacheRef := domain.ActiveModelCatalog().ResolveLaunchPromptCacheTTL(
 		sel.Tool, cacheProv, cacheAccess, in.PromptCacheTTL, cacheDefault,
 	)
@@ -246,7 +246,7 @@ func (s *Service) launchFinalizeSelection(ctx context.Context, actor domain.Acto
 	if err != nil {
 		return launchFinalized{}, err
 	}
-	if errRef := checkRepositoryApproval(actor, mach.ID, mach.Name, sel.Tool, resolvedRepo, resolvedCWD, snap.installations, snap.choices); errRef != nil {
+	if errRef := CheckRepositoryApproval(actor, mach.ID, mach.Name, sel.Tool, resolvedRepo, resolvedCWD, snap.installations, snap.choices); errRef != nil {
 		s.notifyLaunchRefusal(ctx, rc, sel, errRef)
 		return launchFinalized{}, errRef
 	}
@@ -468,7 +468,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 		Type:                 domain.ActionTypeSessionSpawn,
 		TargetInstallationID: input.sel.InstallationID,
 		TargetToolAccountID:  input.sel.AccountID,
-		RequesterKind:        requesterKindOf(input.actor),
+		RequesterKind:        RequesterKindOf(input.actor),
 		RequesterAgentID:     reqAgentID,
 		RequesterSessionID:   reqSessionID,
 		RequesterHandle:      handle,
@@ -485,7 +485,7 @@ func (s *Service) createLaunchActionInTx(txCtx context.Context, input launchCrea
 		return launchCreationResult{}, err
 	}
 	actionID := createdAction.ID
-	if err := s.consumeMaxLevelApproval(txCtx, input.actor, input.approvedBy, "spawn", &actionID, nil); err != nil {
+	if err := s.ConsumeMaxLevelApproval(txCtx, input.actor, input.approvedBy, "spawn", &actionID, nil); err != nil {
 		return launchCreationResult{}, err
 	}
 	return launchCreationResult{action: createdAction, briefMsgIDPtr: briefMsgIDPtr, attachedDocs: attachedDocs}, nil
@@ -559,4 +559,15 @@ func buildLaunchActionParams(input launchCreationInput, briefText, instruction s
 		return nil, fmt.Errorf("marshal launch parameters: %w", err)
 	}
 	return paramsJSON, nil
+}
+
+func AccountCacheSpec(accounts []domain.ToolAccount, accountID *int64, fallbackProvider string) (string, domain.ToolAccountType, domain.CacheWriteTTL) {
+	if accountID != nil && *accountID > 0 {
+		for _, acc := range accounts {
+			if acc.ID == *accountID {
+				return acc.Provider, domain.ToolAccountType(acc.Type), acc.PromptCacheTTL
+			}
+		}
+	}
+	return fallbackProvider, "", ""
 }

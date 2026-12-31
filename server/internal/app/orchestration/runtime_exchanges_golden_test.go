@@ -42,7 +42,7 @@ func TestAgoraOnlyTerminateGolden(t *testing.T) {
 }
 
 func TestSessionEffortParamsGolden(t *testing.T) {
-	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
+	h := newLiveSessionEnv()
 	h.repo.installations[0].Capabilities = []byte(`{"present":{"odea/session.effort.set":{"via":"cli"}}}`)
 	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	act, err := h.svc.SetSessionEffort(h.ctx, owner, h.sess.ID, "low")

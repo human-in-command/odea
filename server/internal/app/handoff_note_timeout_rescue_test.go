@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	handoffapp "odea/server/internal/app/handoff"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 )
@@ -62,7 +63,7 @@ func rescueTestSession(sessionID int64) domain.SessionDetail {
 	}
 }
 
-func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEnded bool) (*orchestrationapp.Service, *rescueTestOrchRepo) {
+func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEnded bool) (*handoffapp.Service, *rescueTestOrchRepo) {
 	t.Helper()
 	handoffParams, _ := json.Marshal(map[string]any{"tool": "codex"})
 	if handoff.Parameters == nil {
@@ -80,7 +81,19 @@ func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEn
 		sess.EndedAt = &ended
 	}
 	sessRepo := &stubSessionRepo{sessions: map[int64]domain.SessionDetail{handoff.SessionID: sess}}
-	svc := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+	launches := orchestrationapp.NewService(stubTxManager{}, orchestrationapp.Stores{
+		Actions:         repo,
+		Launches:        repo,
+		Handoffs:        repo,
+		Authz:           repo,
+		ToolAccounts:    repo,
+		Installations:   repo,
+		InstallAccounts: repo,
+		ConnectorConfig: repo,
+		LevelOverrides:  repo,
+		Levels:          repo,
+	}, nil, sessRepo, nil, &recordingEventBus{}, clk)
+	svc := handoffapp.NewService(stubTxManager{}, handoffapp.Stores{
 		Actions:          repo,
 		Launches:         repo,
 		HandoffCore:      repo,
@@ -92,11 +105,8 @@ func rescueTestService(t *testing.T, handoff domain.Handoff, conflict, sessionEn
 		Authz:            repo,
 		ToolAccounts:     repo,
 		Installations:    repo,
-		InstallAccounts:  repo,
 		ConnectorConfig:  repo,
-		LevelOverrides:   repo,
-		Levels:           repo,
-	}, nil, sessRepo, nil, &recordingEventBus{}, clk)
+	}, sessRepo, nil, &recordingEventBus{}, clk, launches)
 	return svc, repo
 }
 

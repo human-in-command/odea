@@ -15,6 +15,7 @@ import (
 
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	handoffports "odea/server/internal/ports/handoff"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	runtimeports "odea/server/internal/ports/runtime"
 )
@@ -37,15 +38,15 @@ var (
 	_ orchestrationports.LaunchApprovalRepository       = (*OrchestrationRepo)(nil)
 	_ orchestrationports.ActionRepository               = (*OrchestrationRepo)(nil)
 	_ orchestrationports.SpawnActionRepository          = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffCoreRepository          = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffRelayRepository         = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffCoreRepository                = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffRelayRepository               = (*OrchestrationRepo)(nil)
 	_ orchestrationports.ConnectorConfigRepository      = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ConnectorTelemetryRepository   = (*OrchestrationRepo)(nil)
+	_ handoffports.ConnectorTelemetryRepository         = (*OrchestrationRepo)(nil)
 	_ runtimeports.PermissionRepository                 = (*OrchestrationRepo)(nil)
 	_ orchestrationports.ToolConnectionRepository       = (*OrchestrationRepo)(nil)
 	_ runtimeports.ReconnectRepository                  = (*OrchestrationRepo)(nil)
 	_ orchestrationports.MachineTokenRepository         = (*OrchestrationRepo)(nil)
-	_ orchestrationports.DeliveryRepository             = (*OrchestrationRepo)(nil)
+	_ handoffports.DeliveryRepository                   = (*OrchestrationRepo)(nil)
 	_ orchestrationports.DeliveryStateRepository        = (*OrchestrationRepo)(nil)
 	_ runtimeports.TurnWaitRepository                   = (*OrchestrationRepo)(nil)
 	_ runtimeports.ConnectorDeliveryParityRepository    = (*OrchestrationRepo)(nil)

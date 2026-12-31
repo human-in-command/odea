@@ -28,7 +28,7 @@ Any agent capable of running a shell command can talk to Odea today via the `ode
 
 ## What a hibernation frees
 
-A warm hibernation deposits the handoff note, ends the source session (the server asks the connector to terminate it, with the reason `hibernated`, `server/internal/app/orchestration/handoff_deposit.go`), and launches no successor. The next message in its thread wakes it: a fresh session starts then. Ending the session stops what its own turn runs, and nothing else. What stays depends on the tool:
+A warm hibernation deposits the handoff note, ends the source session (the server asks the connector to terminate it, with the reason `hibernated`, `server/internal/app/handoff/deposit.go`), and launches no successor. The next message in its thread wakes it: a fresh session starts then. Ending the session stops what its own turn runs, and nothing else. What stays depends on the tool:
 
 | Harness | What stops at the end | What stays running |
 |---|---|---|

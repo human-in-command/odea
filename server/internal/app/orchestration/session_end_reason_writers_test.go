@@ -45,18 +45,14 @@ type endWritersOrchStub struct {
 	orchestrationports.SpawnActionRepository
 	orchestrationports.AuthzRepository
 	orchestrationports.WarmHibernateCancellationRepository
-	orchestrationports.HandoffLifecycleRepository
-	orchestrationports.HandoffInventoryRepository
-	orchestrationports.HandoffCoreRepository
+	orchestrationports.HandoffNoteCancellationRepository
 	orchestrationports.LaunchRepository
-	actions          map[int64]domain.Action
-	created          []domain.Action
-	nextID           int64
-	hibernated       bool
-	abandonMoved     bool
-	removedSessions  []int64
-	lastSpawn        *domain.Action
-	handoffEndCalled bool
+	actions         map[int64]domain.Action
+	created         []domain.Action
+	nextID          int64
+	hibernated      bool
+	abandonMoved    bool
+	removedSessions []int64
 }
 
 func (o *endWritersOrchStub) FindSpawnActionForSession(_ context.Context, _ int64, _ int64, _ string) (domain.Action, error) {
@@ -83,25 +79,8 @@ func (o *endWritersOrchStub) SilentlyCancelPendingHandoffNotes(_ context.Context
 	return 0, nil
 }
 
-func (o *endWritersOrchStub) GetBlockingHandoffStateBySession(_ context.Context, _ int64) (domain.HandoffState, error) {
-	return "", nil
-}
-
 func (o *endWritersOrchStub) RemoveSessionFromOpenThreads(_ context.Context, sessionID int64) error {
 	o.removedSessions = append(o.removedSessions, sessionID)
-	return nil
-}
-
-func (o *endWritersOrchStub) GetSessionLastSpawnAction(_ context.Context, _ int64) (*domain.Action, error) {
-	return o.lastSpawn, nil
-}
-
-func (o *endWritersOrchStub) GetSessionHandoffMetadata(_ context.Context, _ int64) (string, string, *int64, error) {
-	return "", "", nil, nil
-}
-
-func (o *endWritersOrchStub) SetHandoffEnd(_ context.Context, _ int64, _ string, _ *int64) error {
-	o.handoffEndCalled = true
 	return nil
 }
 
@@ -142,8 +121,6 @@ func newEndWritersTestService(orchStub *endWritersOrchStub, sessStub orchestrati
 		Authz:               orchStub,
 		WarmHibernateCancel: orchStub,
 		Handoffs:            orchStub,
-		HandoffInventory:    orchStub,
-		HandoffCore:         orchStub,
 		Launches:            orchStub,
 	}, nil, sessStub, nil, &recordingEventBus{}, &stubClock{now: now})
 }
@@ -245,9 +222,9 @@ func TestTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 		}
 		assertActionReason(t, act, apiv3.SessionEndStopRequested)
 
-		hibAct, err := svc.terminateSessionWithReason(ctx, op, 101, "hibernate", apiv3.SessionEndHibernated)
+		hibAct, err := svc.TerminateSessionWithReason(ctx, op, 101, "hibernate", apiv3.SessionEndHibernated)
 		if err != nil {
-			t.Fatalf("terminateSessionWithReason(hibernated): %v", err)
+			t.Fatalf("TerminateSessionWithReason(hibernated): %v", err)
 		}
 		assertActionReason(t, hibAct, apiv3.SessionEndHibernated)
 	})
@@ -277,23 +254,5 @@ func TestTerminateCreatorsWriteClosedEndReason(t *testing.T) {
 		if len(sessStub.closedReasons) != 1 || sessStub.closedReasons[0] != apiv3.SessionEndStopRequested {
 			t.Fatalf("closedReasons = %v, want [stop_requested]", sessStub.closedReasons)
 		}
-	})
-
-	t.Run("finishOldSession writes handoff", func(t *testing.T) {
-		orchStub := &endWritersOrchStub{lastSpawn: &domain.Action{ID: 5}}
-		svc := newEndWritersTestService(orchStub, nil, now)
-		old := domain.SessionDetail{
-			Session:   domain.Session{ID: 103, Code: "c103", SessionKey: "k103", Adapter: "gemini"},
-			MachineID: 5,
-		}
-		end, err := svc.readOldSessionEnd(ctx, old)
-		if err != nil {
-			t.Fatal(err)
-		}
-		svc.finishOldSession(ctx, domain.Handoff{ID: 9, RequesterKind: "operator", RequesterHandle: "Odea"}, old, end, "succ", false, now)
-		if len(orchStub.created) != 1 {
-			t.Fatalf("created = %d, want 1", len(orchStub.created))
-		}
-		assertActionReason(t, orchStub.created[0], apiv3.SessionEndHandoff)
 	})
 }

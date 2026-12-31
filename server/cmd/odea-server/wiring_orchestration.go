@@ -29,25 +29,15 @@ func newOrchestrationService(
 		LaunchApprovals:     repos.orchestration,
 		Actions:             repos.orchestration,
 		SpawnActions:        repos.orchestration,
-		HandoffInventory:    repos.orchestration,
 		Handoffs:            repos.orchestration,
-		HandoffReturns:      repos.orchestration,
-		HandoffCore:         repos.orchestration,
-		HandoffRelay:        repos.orchestration,
-		HandoffContext:      repos.orchestration,
-		HandoffReminders:    repos.orchestration,
-		AutoHandoffQueue:    repos.orchestration,
 		AutoHandoffNotices:  repos.orchestration,
-		WarmHibernate:       repos.orchestration,
 		WarmHibernateCancel: repos.orchestration,
 		ConnectorConfig:     repos.orchestration,
 		InventoryChoices:    repos.orchestration,
-		ConnectorTelemetry:  repos.orchestration,
 		AuditLog:            repos.orchestration,
 		TerminationRequests: repos.orchestration,
 		ToolConnections:     repos.orchestration,
 		MachineTokens:       repos.orchestration,
-		Delivery:            repos.orchestration,
 		DeliveryState:       repos.orchestration,
 		LevelOverrides:      repos.orchestration,
 		Levels:              repos.orchestration,
@@ -59,10 +49,8 @@ func newOrchestrationService(
 		ProjectMarks:        repos.orchestration,
 		ThreadZDR:           repos.orchestration,
 	}, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
-	messagingSvc.SetHibernatedHandoffWaker(orchestrationSvc)
 	orchestrationSvc.SetContentService(contentSvc)
 	orchestrationSvc.SetSecretKeys(st.secretKeys)
-	orchestrationSvc.SetConductRepository(repos.conduct)
 	orchestrationSvc.SetLogger(logger)
 	return orchestrationSvc
 }

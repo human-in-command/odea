@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	handoffapp "odea/server/internal/app/handoff"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	runtimeapp "odea/server/internal/app/runtime"
@@ -40,7 +41,8 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc, handoffSvc)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "orch_owner", DisplayName: "Owner", Email: "owner@example.test", PlatformAdmin: true, State: "active",
@@ -302,24 +304,24 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// 6. Handoffs: create, enforce unique active handoff (409), list, and mark seen.
-	ho, err := orchSvc.RequestHandoff(ctx, agentActor, sess.ID, orchestrationapp.RequestHandoffInput{
+	ho, err := handoffSvc.RequestHandoff(ctx, agentActor, sess.ID, handoffapp.RequestHandoffInput{
 		Reason:       "context full",
 		DelayMinutes: 5,
 	})
 	if err != nil {
 		t.Fatalf("RequestHandoff: %v", err)
 	}
-	if _, err := orchSvc.RequestHandoff(ctx, agentActor, sess.ID, orchestrationapp.RequestHandoffInput{
+	if _, err := handoffSvc.RequestHandoff(ctx, agentActor, sess.ID, handoffapp.RequestHandoffInput{
 		Reason: "duplicate",
 	}); domain.HTTPStatusOf(err) != 409 {
 		t.Fatalf("expected 409 handoff_in_progress on duplicate handoff, got %v", err)
 	}
 
-	hoList, err := orchSvc.ListUIHandoffs(ctx, humanActor, false, 20)
+	hoList, err := handoffSvc.ListUIHandoffs(ctx, humanActor, false, 20)
 	if err != nil || len(hoList) != 1 || hoList[0].ID != ho.ID {
 		t.Fatalf("ListUIHandoffs = %+v, err = %v", hoList, err)
 	}
-	seenHo, err := orchSvc.MarkHandoffSeen(ctx, humanActor, ho.ID)
+	seenHo, err := handoffSvc.MarkHandoffSeen(ctx, humanActor, ho.ID)
 	if err != nil || seenHo.SeenAt == nil {
 		t.Fatalf("MarkHandoffSeen = %+v, err = %v", seenHo, err)
 	}

@@ -90,8 +90,10 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-hib-pulse")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
-	msgSvc.SetHibernatedHandoffWaker(orchSvc)
+	handoffSvc.SetEphemeralStore(eph)
+	msgSvc.SetHibernatedHandoffWaker(handoffSvc)
 	uiSvc := testui.New(uiRepo, clk, "test-hib-pulse")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -106,6 +108,7 @@ func TestWarmHibernatePulseVisibilityAndInviteWakePG17(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		UI:            uiSvc,
 		EventBus:      bus,
 		Ephemeral:     eph,

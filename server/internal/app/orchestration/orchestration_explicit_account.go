@@ -74,7 +74,7 @@ func validateInstallationAccountInput(ai InstallationAccountInput, idx int, tool
 	return prov, accType, nil
 }
 
-func findOwnerAccountByID(accounts []domain.ToolAccount, id int64) (domain.ToolAccount, bool) {
+func FindOwnerAccountByID(accounts []domain.ToolAccount, id int64) (domain.ToolAccount, bool) {
 	for _, a := range accounts {
 		if a.ID == id {
 			return a, true
@@ -83,7 +83,7 @@ func findOwnerAccountByID(accounts []domain.ToolAccount, id int64) (domain.ToolA
 	return domain.ToolAccount{}, false
 }
 
-func declaredModelsForAccount(inst domain.Installation, accountID int64) []string {
+func DeclaredModelsForAccount(inst domain.Installation, accountID int64) []string {
 	var ids []string
 	for _, ia := range inst.Accounts {
 		if ia.ToolAccountID == accountID {
@@ -101,7 +101,7 @@ func (s *Service) launchPrepareExplicitAccount(
 	sel launchSelection,
 ) (launchSelection, error) {
 	accID := *sel.AccountID
-	acc, ok := findOwnerAccountByID(snap.ownerAccounts, accID)
+	acc, ok := FindOwnerAccountByID(snap.ownerAccounts, accID)
 	if !ok {
 		ref := domain.ExplicitAccountNotFoundRefusal(accID)
 		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
@@ -110,7 +110,7 @@ func (s *Service) launchPrepareExplicitAccount(
 	if sel.Provider == "" {
 		sel.Provider = strings.ToLower(strings.TrimSpace(acc.Provider))
 	}
-	if !isAPIKeyAccount(acc) {
+	if !IsAPIKeyAccount(acc) {
 		return sel, nil
 	}
 	if ref := domain.CheckExplicitAccountLaunch(acc, mach.Name, sel.Tool, sel.Model, nil, s.clock.Now().UTC()); ref != nil {
@@ -126,14 +126,14 @@ func (s *Service) launchPrepareExplicitAccount(
 		}
 	}
 	if targetInst == nil {
-		ref, err := s.unboundAccountRefusal(ctx, acc, snap.available, sel.Tool, mach.ID, mach.Name)
+		ref, err := s.UnboundAccountRefusal(ctx, acc, snap.available, sel.Tool, mach.ID, mach.Name)
 		if err != nil {
 			return sel, err
 		}
 		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
 		return sel, ref
 	}
-	ref, err := s.checkAccountAccess(ctx, acc, *targetInst, mach.ID, mach.Name)
+	ref, err := s.CheckAccountAccess(ctx, acc, *targetInst, mach.ID, mach.Name)
 	if err != nil {
 		return sel, err
 	}
@@ -147,107 +147,13 @@ func (s *Service) launchPrepareExplicitAccount(
 		sel.InstallationID = &id
 	}
 	if domain.IsToolOwnPick(sel.Model) {
-		ref := domain.ExplicitAccountModelRequiredRefusal(acc, mach.Name, sel.Tool, declaredModelsForAccount(*targetInst, accID))
+		ref := domain.ExplicitAccountModelRequiredRefusal(acc, mach.Name, sel.Tool, DeclaredModelsForAccount(*targetInst, accID))
 		s.notifyLaunchRefusal(ctx, refusalCtx, sel, ref)
 		return sel, ref
 	}
 	return sel, nil
 }
 
-func (s *Service) wakeExplicitAPIAccountSetup(
-	ctx context.Context,
-	sess domain.SessionDetail,
-	handoffParams handoffParameters,
-) (preparedHandoff, bool, error) {
-	if sess.ToolAccountID == nil || *sess.ToolAccountID <= 0 || sess.OwnerUserID <= 0 {
-		return preparedHandoff{}, false, nil
-	}
-	accounts, err := s.stores.ToolAccounts.ListToolAccountsByOwner(ctx, sess.OwnerUserID)
-	if err != nil {
-		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list tool accounts for owner %d: %w", sess.OwnerUserID, err))
-	}
-	acc, ok := findOwnerAccountByID(accounts, *sess.ToolAccountID)
-	if !ok {
-		return preparedHandoff{}, true, fmt.Errorf("explicit tool account %d missing for session %d: %w", *sess.ToolAccountID, sess.ID, domain.ErrConflict)
-	}
-	if domain.IsAutoPickableAccount(acc) {
-		return preparedHandoff{}, false, nil
-	}
-	tool := strings.TrimSpace(handoffParams.Tool)
-	model := strings.TrimSpace(handoffParams.Model)
-	reasoning := strings.TrimSpace(handoffParams.Reasoning)
-	inheritedModel, inheritedReasoning, inheritedLevel, depth, previous, err := s.inheritedSetup(ctx, sess)
-	if err != nil {
-		return preparedHandoff{}, true, err
-	}
-	if tool == "" {
-		tool = domain.InferSessionTool(sess.Adapter, sess.AgentType)
-	}
-	if model == "" {
-		model = inheritedModel
-	}
-	if reasoning == "" {
-		reasoning = inheritedReasoning
-	}
-	wakeLevel, err := s.wakeLevelForHandoff(ctx, sess, tool, model, reasoning, handoffParams.Level)
-	if err != nil {
-		return preparedHandoff{}, true, err
-	}
-	if wakeLevel == "" {
-		wakeLevel = inheritedLevel
-	}
-	quotas, err := s.stores.Quotas.ListQuotasByOwner(ctx, sess.OwnerUserID)
-	if err != nil {
-		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list quotas for owner %d: %w", sess.OwnerUserID, err))
-	}
-	if ref := domain.CheckExplicitAccountLaunch(acc, sess.MachineName, tool, model, quotas, s.clock.Now().UTC()); ref != nil {
-		return preparedHandoff{}, true, fmt.Errorf("%s: %w", ref.Why, domain.ErrConflict)
-	}
-	insts, err := s.stores.Installations.ListInstallationsByMachine(ctx, sess.MachineID)
-	if err != nil {
-		return preparedHandoff{}, true, domain.ReadFailed(fmt.Errorf("list installations for machine %d: %w", sess.MachineID, err))
-	}
-	targetInst := boundInstallation(insts, tool, acc.ID)
-	if targetInst == nil {
-		return preparedHandoff{}, true, fmt.Errorf("API-key subscription %d not bound to %s on %q: %w", acc.ID, tool, sess.MachineName, domain.ErrConflict)
-	}
-	if ref, err := s.checkAccountAccess(ctx, acc, *targetInst, sess.MachineID, sess.MachineName); err != nil {
-		return preparedHandoff{}, true, err
-	} else if ref != nil {
-		return preparedHandoff{}, true, fmt.Errorf("%s: %w", ref.Why, domain.ErrConflict)
-	}
-	if err := s.checkHandoffToolNotSuspended(ctx, sess, tool); err != nil {
-		return preparedHandoff{}, true, err
-	}
-	opActor := domain.Actor{Kind: domain.ActorOperator, UserID: sess.OwnerUserID}
-	if err := s.checkHandoffRepositoryApproved(ctx, opActor, sess, tool); err != nil {
-		return preparedHandoff{}, true, err
-	}
-	accID := acc.ID
-	inherited := promptCacheSelectionOf(previous.PromptCacheTTL, previous.PromptCacheOrigin)
-	if handoffParams.PromptCacheOrigin == apiv3.PromptCacheOriginSession {
-		inherited = promptCacheSelectionOf(handoffParams.PromptCacheTTL, handoffParams.PromptCacheOrigin)
-	}
-	cache, _ := domain.ActiveModelCatalog().ResolveHandoffPromptCacheTTL(
-		tool, acc.Provider, domain.ToolAccountType(acc.Type), reprepareCacheRequest(handoffParams.PromptCacheTTL), inherited, acc.PromptCacheTTL,
-	)
-	prep := preparedHandoff{
-		Tool:              tool,
-		Model:             model,
-		Reasoning:         reasoning,
-		Level:             wakeLevel,
-		Isolation:         domain.IsolationForSuccessor(previous.Isolation, tool, false),
-		PromptCacheTTL:    string(cache.TTL),
-		PromptCacheOrigin: cache.Origin,
-		CurrentTool:       tool,
-		CurrentModel:      model,
-		CurrentEffort:     reasoning,
-		Depth:             depth,
-		Provider:          strings.ToLower(strings.TrimSpace(acc.Provider)),
-		TargetInstID:      &targetInst.ID,
-		TargetAccountID:   &accID,
-		LaunchChoice:      domain.ChoiceOf(handoffParams.Choice),
-		LevelFallback:     handoffParams.levelFallback(),
-	}
-	return prep, true, nil
+func IsAPIKeyAccount(acc domain.ToolAccount) bool {
+	return domain.IsAPIAccount(acc) || acc.CredentialCustody == domain.CredentialCustodyOdeaManaged
 }

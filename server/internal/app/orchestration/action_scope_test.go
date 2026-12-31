@@ -12,9 +12,7 @@ import (
 
 type actionScopeOrchRepo struct {
 	*preDeclLaunchOrchRepo
-	repoInfo       domain.SessionRepositoryInfo
-	handoffsByID   map[int64]domain.Handoff
-	handoffByOwner []domain.Handoff
+	repoInfo domain.SessionRepositoryInfo
 }
 
 func (r *actionScopeOrchRepo) GetSessionRepositoryInfo(context.Context, int64) (domain.SessionRepositoryInfo, error) {
@@ -27,25 +25,6 @@ func (r *actionScopeOrchRepo) GetRepositoryEndContext(context.Context, int64, st
 
 func (r *actionScopeOrchRepo) MarkSessionEndPrompted(context.Context, int64, time.Time) (bool, error) {
 	return true, nil
-}
-
-func (r *actionScopeOrchRepo) ListHandoffsByOwner(_ context.Context, ownerUserID int64, _ bool, _ int) ([]domain.Handoff, error) {
-	var out []domain.Handoff
-	for _, h := range r.handoffByOwner {
-		if h.OwnerUserID != nil && *h.OwnerUserID == ownerUserID {
-			out = append(out, h)
-		}
-	}
-	return out, nil
-}
-
-func (r *actionScopeOrchRepo) MarkHandoffSeen(_ context.Context, handoffID, ownerUserID int64, seenAt time.Time) (domain.Handoff, error) {
-	h, ok := r.handoffsByID[handoffID]
-	if !ok || h.OwnerUserID == nil || *h.OwnerUserID != ownerUserID {
-		return domain.Handoff{}, domain.ErrNotFound
-	}
-	h.SeenAt = &seenAt
-	return h, nil
 }
 
 func assertSameActionRefusal(t *testing.T, label string, errAdmin, errOutsider error) {
@@ -80,7 +59,6 @@ func TestSessionActionScopeRejectsNonOwnerPlatformAdmin(t *testing.T) {
 	}
 	base := &lot1aOrchRepo{
 		installations: []domain.Installation{{ID: 1, MachineID: 10, Tool: "claude-code"}},
-		handoffs:      map[int64]domain.Handoff{200: {ID: 7, SessionID: 200, State: domain.HandoffStateNote, OwnerUserID: &ownerID}},
 		termStates:    map[int64]domain.SessionTerminationState{200: {LastSeenAt: now}},
 	}
 	repo := &actionScopeOrchRepo{
@@ -92,14 +70,11 @@ func TestSessionActionScopeRejectsNonOwnerPlatformAdmin(t *testing.T) {
 				701: {ID: 701, Type: domain.ActionTypeSessionSpawn, State: domain.ActionStateRequested, Parameters: []byte(`{"machine_id":10,"tool":"claude-code"}`)},
 			},
 		},
-		repoInfo:       domain.SessionRepositoryInfo{MachineID: 10, OwnerUserID: ownerID},
-		handoffsByID:   map[int64]domain.Handoff{7: {ID: 7, SessionID: 200, OwnerUserID: &ownerID}},
-		handoffByOwner: []domain.Handoff{{ID: 7, SessionID: 200, OwnerUserID: &ownerID}},
+		repoInfo: domain.SessionRepositoryInfo{MachineID: 10, OwnerUserID: ownerID},
 	}
 	stores := lot1aStores(base)
 	stores.Actions = repo
 	stores.ConnectorConfig = repo
-	stores.HandoffCore = repo
 	svc := NewService(stubTxManager{}, stores, nil, sessRepo, nil, &recordingEventBus{}, &stubClock{now: now})
 
 	owner := domain.Actor{Kind: domain.ActorOperator, UserID: ownerID, UserLogin: "alice"}
@@ -118,28 +93,10 @@ func TestSessionActionScopeRejectsNonOwnerPlatformAdmin(t *testing.T) {
 	_, errAdmEffort := svc.SetSessionEffort(ctx, adminOutsider, 200, "low")
 	assertSameActionRefusal(t, "SetSessionEffort", errAdmEffort, errOutEffort)
 
-	_, errOutHandoff := svc.RequestHandoff(ctx, outsider, 200, RequestHandoffInput{Reason: "relay", HandoffNote: "Continue."})
-	_, errAdmHandoff := svc.RequestHandoff(ctx, adminOutsider, 200, RequestHandoffInput{Reason: "relay", HandoffNote: "Continue."})
-	assertSameActionRefusal(t, "RequestHandoff", errAdmHandoff, errOutHandoff)
-
-	_, _, errOutDep := svc.DepositHandoffNote(ctx, outsider, 200, "Continue.")
-	_, _, errAdmDep := svc.DepositHandoffNote(ctx, adminOutsider, 200, "Continue.")
-	assertSameActionRefusal(t, "DepositHandoffNote", errAdmDep, errOutDep)
-
 	_, errOutEndCheck := svc.RepositoryEndCheck(ctx, outsider, 200, RepositoryEndCheckInput{})
 	_, errAdmEndCheck := svc.RepositoryEndCheck(ctx, adminOutsider, 200, RepositoryEndCheckInput{})
 	assertSameActionRefusal(t, "RepositoryEndCheck", errAdmEndCheck, errOutEndCheck)
 
-	_, errOutSeen := svc.MarkHandoffSeen(ctx, outsider, 7)
-	_, errAdmSeen := svc.MarkHandoffSeen(ctx, adminOutsider, 7)
-	assertSameActionRefusal(t, "MarkHandoffSeen", errAdmSeen, errOutSeen)
-
-	if hs, err := svc.ListUIHandoffs(ctx, adminOutsider, false, 10); err != nil || len(hs) != 0 {
-		t.Fatalf("ListUIHandoffs(adminOutsider) = (%+v, %v), want empty", hs, err)
-	}
-	if hs, err := svc.ListUIHandoffs(ctx, owner, false, 10); err != nil || len(hs) != 1 {
-		t.Fatalf("ListUIHandoffs(owner) = (%+v, %v), want 1 handoff", hs, err)
-	}
 	if _, err := svc.SetSessionEffort(ctx, owner, 200, "low"); err != nil {
 		t.Fatalf("owner SetSessionEffort failed: %v", err)
 	}

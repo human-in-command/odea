@@ -6,12 +6,10 @@ import (
 	"time"
 
 	messagingapp "odea/server/internal/app/messaging"
-	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
 	orchestrationports "odea/server/internal/ports/orchestration"
-	runtimeports "odea/server/internal/ports/runtime"
 )
 
 func lot1aStores(repo *lot1aOrchRepo) Stores {
@@ -28,18 +26,10 @@ func lot1aStores(repo *lot1aOrchRepo) Stores {
 		LaunchApprovals:     repo,
 		Actions:             repo,
 		SpawnActions:        repo,
-		HandoffInventory:    repo,
 		Handoffs:            repo,
-		HandoffReturns:      repo,
-		HandoffCore:         repo,
-		HandoffRelay:        repo,
-		HandoffContext:      repo,
-		HandoffReminders:    repo,
-		WarmHibernate:       repo,
 		WarmHibernateCancel: repo,
 		ConnectorConfig:     repo,
 		InventoryChoices:    repo,
-		ConnectorTelemetry:  repo,
 		ToolConnections:     repo,
 		LevelOverrides:      repo,
 		Levels:              repo,
@@ -136,18 +126,9 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 var (
-	_ runtimeports.ConnectorBatchRepository                  = (*lot1aOrchRepo)(nil)
-	_ runtimeports.ConnectorDeliveryParityRepository         = (*lot1aOrchRepo)(nil)
-	_ runtimeports.CompactionLifecycleRepository             = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.LevelsPanelRepository               = (*lot1aOrchRepo)(nil)
-	_ runtimeports.PermissionWaitRepository                  = (*lot1aOrchRepo)(nil)
-	_ runtimeports.PermissionRequestLifecycleRepository      = (*lot1aOrchRepo)(nil)
 	_ ports.ThreadZDRRepository                              = (*lot1aOrchRepo)(nil)
 	_ ports.ThreadZDRRepository                              = (*lot1aMsgRepo)(nil)
-	_ orchestrationports.HandoffInventoryRepository          = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.HandoffLifecycleRepository          = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.HandoffReturnRepository             = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.WarmHibernateHandoffRepository      = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.WarmHibernateCancellationRepository = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.AuthzRepository                     = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.LaunchApprovalRepository            = (*lot1aOrchRepo)(nil)
@@ -155,44 +136,10 @@ var (
 	_ orchestrationports.OrchestrationLevelRepository        = (*lot1aOrchRepo)(nil)
 	_ orchestrationports.InstallationAccountsRepository      = (*lot1aOrchRepo)(nil)
 	_ ports.ProjectMarksRepository                           = (*lot1aOrchRepo)(nil)
-	_ runtimeports.SecretReceiptRepository                   = (*lot1aOrchRepo)(nil)
 	_ ports.PublicAgentNameResolver                          = (*lot1aMsgRepo)(nil)
 )
 
 // --- *lot1aOrchRepo ---
-
-func (r *lot1aOrchRepo) GetConnectorSessionGuards(_ context.Context, sessionIDs []int64) (map[int64]runtimeports.ConnectorSessionGuard, error) {
-	var machineID int64
-	if len(r.installations) > 0 {
-		machineID = r.installations[0].MachineID
-	}
-	out := make(map[int64]runtimeports.ConnectorSessionGuard, len(sessionIDs))
-	for _, id := range sessionIDs {
-		out[id] = runtimeports.ConnectorSessionGuard{SessionID: id, MachineID: machineID}
-	}
-	return out, nil
-}
-
-func (r *lot1aOrchRepo) UpsertSessionMetricsBatch(ctx context.Context, recs []domain.SessionMetricRecord) error {
-	for _, rec := range recs {
-		if err := r.UpsertSessionMetrics(ctx, rec); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (r *lot1aOrchRepo) UpsertActivityMinutesBatch(context.Context, []domain.ActivityMinuteRecord) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) GetSessionContextUsed(context.Context, int64) (*int, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) CompleteOpenCompactionsForSession(context.Context, int64, int, int, time.Time) ([]int64, error) {
-	return nil, nil
-}
 
 func (r *lot1aOrchRepo) ListQuotaHistorySince(context.Context, int64, time.Time) ([]domain.QuotaWindow, error) {
 	return nil, nil
@@ -219,126 +166,12 @@ func (r *lot1aOrchRepo) HideNewerModel(_ context.Context, _ int64, hidden domain
 	return nil
 }
 
-func (r *lot1aOrchRepo) LockSessionRow(_ context.Context, sessionID int64) error {
-	r.lockedSessions = append(r.lockedSessions, sessionID)
-	return nil
-}
-
-func (r *lot1aOrchRepo) ListOpenPermissionWaits(_ context.Context, sessionID int64) ([]domain.OpenPermissionWait, error) {
-	r.followedSessions = append(r.followedSessions, sessionID)
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) PermissionWaitExistsForKey(context.Context, int64, string) (bool, error) {
-	return false, nil
-}
-
-func (r *lot1aOrchRepo) CreatePermissionWait(context.Context, int64, string, *domain.PermissionBlock, time.Time) (int64, error) {
-	return 0, nil
-}
-
-func (r *lot1aOrchRepo) SetPermissionWaitDescription(context.Context, int64, *domain.PermissionBlock) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) ClosePermissionWait(context.Context, int64, string, domain.PermissionWaitResult, time.Time) (bool, error) {
-	return false, nil
-}
-
-func (r *lot1aOrchRepo) ListOpenPermissionRequestsForSession(context.Context, int64) ([]domain.PermissionRequest, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) MarkPermissionRequestDelivered(context.Context, string, time.Time) (bool, error) {
-	return false, nil
-}
-
 func (r *lot1aOrchRepo) LoadThreadZDR(context.Context, int64, ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return nil, nil
 }
 
-func (r *lot1aOrchRepo) BuildSessionThreadInventory(context.Context, int64, int64, time.Time) ([]domain.HandoffThreadInventory, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) ListAliveSpawnedSessions(context.Context, int64) ([]domain.HandoffLaunchedSession, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) GetSessionLastSpawnAction(context.Context, int64) (*domain.Action, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) GetSessionHandoffMetadata(context.Context, int64) (string, string, *int64, error) {
-	return "", "", nil, nil
-}
-
-func (r *lot1aOrchRepo) AbandonHandoff(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (bool, error) {
-	return false, nil
-}
-
 func (r *lot1aOrchRepo) SilentlyCancelPendingHandoffNotes(context.Context, int64, domain.HandoffAbandonCause, string, time.Time) (int64, error) {
 	return 0, nil
-}
-
-func (r *lot1aOrchRepo) UpdateHandoffParameters(context.Context, int64, []byte) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) SetHandoffEnd(context.Context, int64, string, *int64) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) SetHandoffPendingEnd(context.Context, int64, time.Time) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) GetBlockingHandoffStateBySession(context.Context, int64) (domain.HandoffState, error) {
-	return "", nil
-}
-
-func (r *lot1aOrchRepo) TakePendingHandoffEnd(context.Context, int64) (bool, error) {
-	return false, nil
-}
-
-func (r *lot1aOrchRepo) GetPendingEndHandoffBySession(context.Context, int64) (domain.Handoff, error) {
-	return domain.Handoff{}, domain.ErrNotFound
-}
-
-func (r *lot1aOrchRepo) GetHandoffReturnTimestamp(context.Context, int64) (*time.Time, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) ListHandoffReturnTimestamps(context.Context, []int64) (map[int64]time.Time, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) GetSuccessorRecentReturn(_ context.Context, sessionID int64) (domain.SuccessorRecentReturn, error) {
-	ret := r.recentReturns[sessionID]
-	if ret.MinContextUsed == nil && r.sessionMetricsMin != nil {
-		ret.MinContextUsed = r.sessionMetricsMin[sessionID]
-	}
-	return ret, nil
-}
-
-func (r *lot1aOrchRepo) ListSilentDoneHandoffsByOwner(context.Context, int64, time.Time) ([]domain.Handoff, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) UpdateHandoffNoteAndHibernate(context.Context, int64, string, time.Time) (domain.Handoff, error) {
-	return domain.Handoff{}, nil
-}
-
-func (r *lot1aOrchRepo) ListHibernatedHandoffIDsForThread(context.Context, int64, *int64) ([]int64, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) ListHibernatedHandoffIDsForSessionLine(context.Context, int64, int64) ([]int64, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) ClaimHibernatedHandoffForLaunch(context.Context, int64, time.Time) (domain.Handoff, error) {
-	return domain.Handoff{}, nil
 }
 
 func (r *lot1aOrchRepo) HibernatedHandoffExists(_ context.Context, sessionID int64) (bool, error) {
@@ -354,14 +187,6 @@ func (r *lot1aOrchRepo) AbandonHibernatedHandoff(_ context.Context, sessionID in
 	h.State, h.Reason, h.AbandonedAt = domain.HandoffStateAbandoned, reason, &now
 	r.handoffs[sessionID] = h
 	return true, nil
-}
-
-func (r *lot1aOrchRepo) SetHandoffLaunchAction(context.Context, int64, int64) (domain.Handoff, error) {
-	return domain.Handoff{}, nil
-}
-
-func (r *lot1aOrchRepo) PostHandoffStageLines(context.Context, int64, string, []byte, time.Time) ([]domain.HandoffTransferredThread, error) {
-	return nil, nil
 }
 
 func (r *lot1aOrchRepo) GetLaunchApproval(context.Context, int64, int64, *int64) (domain.LaunchApproval, error) {
@@ -444,26 +269,6 @@ func (r *lot1aOrchRepo) LoadSessionProjectInput(context.Context, int64) (domain.
 	return domain.SessionProjectInput{}, nil
 }
 
-func (r *lot1aOrchRepo) UpdateDeliveryBlockageOnly(context.Context, int64, string, time.Time) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) GetMaxDeliveryIDs(context.Context) (int64, int64, error) {
-	return 0, 0, nil
-}
-
-func (r *lot1aOrchRepo) GetSessionSuccessorID(context.Context, int64) (*int64, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) HasOtherDeliveryClaimSince(context.Context, int64, time.Time, []int64) (bool, error) {
-	return false, nil
-}
-
-func (r *lot1aOrchRepo) MarkSecretsReceivedUpTo(context.Context, int64, int64, time.Time) ([]int64, error) {
-	return nil, nil
-}
-
 func (r *lot1aOrchRepo) ListProviderLastLaunches(context.Context, int64) ([]domain.ProviderLastLaunch, error) {
 	return nil, nil
 }
@@ -474,22 +279,6 @@ func (r *lot1aOrchRepo) GetUserAutoSwitchOnUnavailable(context.Context, int64) (
 
 func (r *lot1aOrchRepo) LoadOwnerToolAccountData(context.Context, int64) (orchestrationports.OwnerToolAccountData, error) {
 	return orchestrationports.OwnerToolAccountData{}, nil
-}
-
-func (r *lot1aOrchRepo) ResolveHandoffOriginalContext(context.Context, int64) (string, string, error) {
-	return "", "", nil
-}
-
-func (r *lot1aOrchRepo) RecordHandoffNoteSignal(context.Context, int64, int64) error {
-	return nil
-}
-
-func (r *lot1aOrchRepo) ListHandoffNoteReminderCandidates(context.Context) ([]domain.HandoffNoteReminderCandidate, error) {
-	return nil, nil
-}
-
-func (r *lot1aOrchRepo) ClaimHandoffNoteReminder(context.Context, int64, time.Time, time.Time) (domain.Handoff, bool, error) {
-	return domain.Handoff{}, false, nil
 }
 
 // --- *lot1aMsgRepo ---
@@ -504,19 +293,4 @@ func (r *lot1aMsgRepo) ResolvePublicAgentNames(context.Context, []int64, map[int
 
 func (r *lot1aMsgRepo) ResolveThreadAgentIDsByRefs(context.Context, int64, []string, []string) []int64 {
 	return nil
-}
-
-type metricStores interface {
-	runtimeports.ConnectorBatchRepository
-	runtimeports.ConnectorTelemetryRepository
-	runtimeports.CompactionLifecycleRepository
-	runtimeports.InstallationRepository
-}
-
-func runtimeBeside(svc *Service, repo metricStores) *runtimeapp.Service {
-	rtSvc := runtimeapp.NewService(svc.tx, runtimeapp.Stores{
-		ConnectorBatch: repo, ConnectorTelemetry: repo, Compactions: repo, Installations: repo,
-	}, svc.sessions, svc.messaging, svc.bus, svc.clock, svc, svc)
-	rtSvc.SetEphemeralStore(svc.ephemeral)
-	return rtSvc
 }

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	handoffapp "odea/server/internal/app/handoff"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -56,7 +56,7 @@ type recordingWarmHibernateOrch struct {
 	requests int
 }
 
-func (o *recordingWarmHibernateOrch) RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in orchestrationapp.RequestHandoffInput) (domain.Handoff, error) {
+func (o *recordingWarmHibernateOrch) RequestHandoff(ctx context.Context, actor domain.Actor, sessionID int64, in handoffapp.RequestHandoffInput) (domain.Handoff, error) {
 	o.requests++
 	return o.fakeWarmHibernateOrchestrator.RequestHandoff(ctx, actor, sessionID, in)
 }
@@ -113,7 +113,7 @@ func TestEvaluateAndTriggerWarmHibernate_SkipsOnPresenceError(t *testing.T) {
 	}
 	svc := newTestService(stubTxManager{}, repo.stores(), &recordingEventBus{}, eph, &stubClock{now: now}, logger, DefaultConfig())
 	orch := &recordingWarmHibernateOrch{}
-	svc.SetWarmHibernateOrchestrator(orch)
+	svc.SetWarmHibernateOrchestrator(orch, orch)
 
 	ctxUsed := 50
 	row := workerports.WarmHibernateCandidateRow{

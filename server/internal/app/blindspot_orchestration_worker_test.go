@@ -6,10 +6,12 @@ import (
 	"testing"
 	"time"
 
+	handoffapp "odea/server/internal/app/handoff"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	handoffports "odea/server/internal/ports/handoff"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
 )
@@ -71,13 +73,13 @@ type stubOrchRepo struct {
 	orchestrationports.ActionRepository
 	orchestrationports.SpawnActionRepository
 	orchestrationports.LaunchRepository
-	orchestrationports.HandoffCoreRepository
-	orchestrationports.HandoffRelayRepository
-	orchestrationports.HandoffInventoryRepository
-	orchestrationports.HandoffLifecycleRepository
-	orchestrationports.HandoffReturnRepository
-	orchestrationports.HandoffContextRepository
-	orchestrationports.WarmHibernateHandoffRepository
+	handoffports.HandoffCoreRepository
+	handoffports.HandoffRelayRepository
+	handoffports.HandoffInventoryRepository
+	handoffports.HandoffLifecycleRepository
+	handoffports.HandoffReturnRepository
+	handoffports.HandoffContextRepository
+	handoffports.WarmHibernateHandoffRepository
 	orchestrationports.WarmHibernateCancellationRepository
 	orchestrationports.AuthzRepository
 	orchestrationports.ToolAccountRepository
@@ -209,13 +211,7 @@ func newWorkerStubOrchService(
 		Actions:             orchRepo,
 		SpawnActions:        orchRepo,
 		Launches:            orchRepo,
-		HandoffCore:         orchRepo,
-		HandoffRelay:        orchRepo,
-		HandoffInventory:    orchRepo,
 		Handoffs:            orchRepo,
-		HandoffReturns:      orchRepo,
-		HandoffContext:      orchRepo,
-		WarmHibernate:       orchRepo,
 		WarmHibernateCancel: orchRepo,
 		Authz:               orchRepo,
 		ToolAccounts:        orchRepo,
@@ -228,6 +224,30 @@ func newWorkerStubOrchService(
 		Levels:              orchRepo,
 		SessionMetadata:     sessRepo,
 	}, nil, sessRepo, nil, bus, clk)
+}
+
+func newWorkerStubHandoffService(
+	orchRepo *stubOrchRepo,
+	sessRepo *stubSessionRepo,
+	bus ports.EventBus,
+	clk ports.Clock,
+) *handoffapp.Service {
+	return handoffapp.NewService(stubTxManager{}, handoffapp.Stores{
+		Actions:          orchRepo,
+		Launches:         orchRepo,
+		HandoffCore:      orchRepo,
+		HandoffRelay:     orchRepo,
+		HandoffInventory: orchRepo,
+		Handoffs:         orchRepo,
+		HandoffReturns:   orchRepo,
+		HandoffContext:   orchRepo,
+		WarmHibernate:    orchRepo,
+		Authz:            orchRepo,
+		ToolAccounts:     orchRepo,
+		Quotas:           orchRepo,
+		Installations:    orchRepo,
+		ConnectorConfig:  orchRepo,
+	}, sessRepo, nil, bus, clk, newWorkerStubOrchService(orchRepo, sessRepo, bus, clk))
 }
 
 func (r *stubOrchRepo) GetActionByID(_ context.Context, actionID int64) (domain.Action, error) {
@@ -499,7 +519,7 @@ func TestDepositHandoffNote_HonorsHandoffParameters(t *testing.T) {
 			},
 		},
 	}
-	svc := newWorkerStubOrchService(orchRepo, sessRepo, bus, clk)
+	svc := newWorkerStubHandoffService(orchRepo, sessRepo, bus, clk)
 
 	actor := domain.Actor{Kind: domain.ActorSession, UserID: 1, SessionID: 201, AgentID: 11, AgentName: "claude-reviewer", MachineName: "build-host"}
 	_, launchAct, err := svc.DepositHandoffNote(ctx, actor, 201, "Continue the review from module B.")

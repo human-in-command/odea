@@ -14,13 +14,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
+	handoffports "odea/server/internal/ports/handoff"
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 var (
-	_ orchestrationports.HandoffInventoryRepository = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffLifecycleRepository = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffReturnRepository    = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffInventoryRepository              = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffLifecycleRepository              = (*OrchestrationRepo)(nil)
+	_ orchestrationports.HandoffNoteCancellationRepository = (*OrchestrationRepo)(nil)
+	_ handoffports.HandoffReturnRepository                 = (*OrchestrationRepo)(nil)
 )
 
 // CompleteHandoffAttachment atomically transitions a pending handoff to done,

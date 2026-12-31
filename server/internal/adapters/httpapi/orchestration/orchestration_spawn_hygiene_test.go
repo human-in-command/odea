@@ -78,7 +78,9 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-2d")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(eph)
+	handoffSvc.SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-2d")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -93,6 +95,7 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		UI:            uiSvc,
 		EventBus:      bus,
 		Ephemeral:     eph,

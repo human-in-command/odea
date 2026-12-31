@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	handoffapp "odea/server/internal/app/handoff"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
@@ -59,8 +60,10 @@ func TestAutoHandoffEffectiveThresholdOnSmallWindowPostgres(t *testing.T) {
 	machRepo := postgres.NewMachineRepo(pool)
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
-	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	handoffSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 
 	machActor := domain.Actor{
@@ -146,12 +149,17 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	stores := testorchestration.Stores(baseOrchRepo)
-	stores.HandoffCore = failRepo
 	stores.SessionMetadata = sessRepo
 	orchSvc := orchestrationapp.NewService(txMgr, stores, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	orchSvc.SetLogger(logger)
-	runtimeSvc := testorchestration.NewRuntime(txMgr, baseOrchRepo, sessRepo, nil, nil, clk, orchSvc)
+	handoffStores := testorchestration.HandoffStores(baseOrchRepo)
+	handoffStores.HandoffCore = failRepo
+	handoffSvc := handoffapp.NewService(txMgr, handoffStores, sessRepo, nil, nil, clk, orchSvc)
+	orchSvc.SetHandoffs(handoffSvc)
+	handoffSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	handoffSvc.SetLogger(logger)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, baseOrchRepo, sessRepo, nil, nil, clk, orchSvc, handoffSvc)
 	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	runtimeSvc.SetLogger(logger)
 

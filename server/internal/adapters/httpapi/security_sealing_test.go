@@ -142,7 +142,9 @@ func TestSecuritySealing_PG17(t *testing.T) {
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	handoffSvc := testorchestration.NewHandoff(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	orchSvc.SetEphemeralStore(ephem)
+	handoffSvc.SetEphemeralStore(ephem)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:           authRepo,
 		Provisioning:    authRepo,
@@ -198,6 +200,7 @@ func TestSecuritySealing_PG17(t *testing.T) {
 		Messaging:     msgSvc,
 		Content:       contentSvc,
 		Orchestration: orchSvc,
+		Handoffs:      handoffSvc,
 		Projects:      projSvc,
 		UI:            uiSvc,
 	})

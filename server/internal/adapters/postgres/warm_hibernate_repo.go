@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
+	handoffports "odea/server/internal/ports/handoff"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	workerports "odea/server/internal/ports/worker"
 	"odea/shared/apiv3"
@@ -18,7 +19,7 @@ import (
 
 var (
 	_ workerports.WarmHibernateRepository                    = (*WorkerRepo)(nil)
-	_ orchestrationports.WarmHibernateHandoffRepository      = (*OrchestrationRepo)(nil)
+	_ handoffports.WarmHibernateHandoffRepository            = (*OrchestrationRepo)(nil)
 	_ orchestrationports.WarmHibernateCancellationRepository = (*OrchestrationRepo)(nil)
 )
 
