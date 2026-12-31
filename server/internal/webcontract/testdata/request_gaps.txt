@@ -141,7 +141,6 @@ POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | anchor | unread |
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | reply_ref | unread | no
 POST /api/v3/threads/{thread_id}/decks/{document_id}/remarks | text | hidden
 POST /api/v3/threads/{thread_id}/gateways | mode | hidden
-POST /api/v3/threads/{thread_id}/gateways/{pid}/rearm | history | hidden
 POST /api/v3/threads/{thread_id}/goal | goal | hidden
 POST /api/v3/threads/{thread_id}/launch | approved_by | hidden
 POST /api/v3/threads/{thread_id}/launch | because | hidden
@@ -197,15 +196,10 @@ POST /api/v3/threads/{thread_id}/requests | recommended | hidden
 POST /api/v3/threads/{thread_id}/requests | reply_to | hidden
 POST /api/v3/threads/{thread_id}/requests | summary | hidden
 POST /api/v3/threads/{thread_id}/requests | to | hidden
-POST /api/v3/threads/{thread_id}/secrets | for_human | hidden
-POST /api/v3/threads/{thread_id}/secrets | label | hidden
 POST /api/v3/threads/{thread_id}/secrets | note | hidden
-POST /api/v3/threads/{thread_id}/secrets | recipient_session_ids | hidden
 POST /api/v3/threads/{thread_id}/secrets | secret | hidden
-POST /api/v3/threads/{thread_id}/secrets | ttl_minutes | hidden
 POST /api/v3/threads/{thread_id}/secrets | ttl_s | hidden
 POST /api/v3/threads/{thread_id}/secrets | ttl_seconds | hidden
-POST /api/v3/threads/{thread_id}/secrets | value | hidden
 POST /api/v3/threads/{thread_id}/sessions | approved_by | hidden
 POST /api/v3/threads/{thread_id}/sessions | because | hidden
 POST /api/v3/threads/{thread_id}/sessions | confirm_running | hidden
@@ -298,7 +292,6 @@ POST /api/v3/ui/threads/{thread_id}/gateways | history | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | mode | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | name | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways | permissions | hidden
-POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/extend | duration_h | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm | duration_h | hidden
 POST /api/v3/ui/threads/{thread_id}/gateways/{pid}/rearm | history | hidden
 POST /api/v3/ui/threads/{thread_id}/goal | goal | hidden

@@ -7516,11 +7516,11 @@ paths:
             type: integer
             title: Pid
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RearmIn'
+              $ref: '#/components/schemas/ExtendIn'
       responses:
         '200':
           description: Successful response
@@ -8855,6 +8855,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntrustSecretBody'
       responses:
         '201':
           description: Successful response
@@ -16173,6 +16179,12 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtendIn'
       responses:
         '200':
           description: Successful response
@@ -21176,6 +21188,11 @@ components:
             - type: integer
             - type: 'null'
           title: Duration H
+        history:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: History
       additionalProperties: false
       type: object
       title: RearmIn
@@ -23730,6 +23747,38 @@ components:
       additionalProperties: false
       type: object
       title: SpaceLabelBody
+    EntrustSecretBody:
+      properties:
+        value:
+          type: string
+          title: Value
+        label:
+          type: string
+          title: Label
+        for_human:
+          type: boolean
+          title: For Human
+        recipient_session_ids:
+          items:
+            type: integer
+          type: array
+          title: Recipient Session Ids
+        ttl_minutes:
+          type: integer
+          title: Ttl Minutes
+      additionalProperties: false
+      type: object
+      title: EntrustSecretBody
+    ExtendIn:
+      properties:
+        duration_h:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Duration H
+      additionalProperties: false
+      type: object
+      title: ExtendIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
