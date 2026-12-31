@@ -643,6 +643,7 @@ const MODULES = [
   'threads/thread-rail.ts',
   'threads/thread-refresh.ts',
   'threads/thread-sections-pure.ts',
+  'threads/thread-send-gestures-pure.ts',
   'threads/thread-send.ts',
   'threads/thread-sheet-pure.ts',
   'threads/thread-steps.ts',
