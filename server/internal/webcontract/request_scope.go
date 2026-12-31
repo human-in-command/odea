@@ -8,7 +8,6 @@ var repositoryRequests = requestScope{
 	undocumented: map[string]bool{
 		"POST /api/v3/ui/pending-invites/{invite_id}/decide":                                  true,
 		"POST /api/v3/ui/sessions/{session_id}/compact":                                       true,
-		"POST /api/v3/ui/tool-accounts/{account_id}/auto-pick":                                true,
 		"POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool":                           true,
 		"PATCH /api/v3/admin/feedback/{id}":                                                   true,
 		"POST /api/v3/ui/enroll/{user_code}/approve":                                          true,

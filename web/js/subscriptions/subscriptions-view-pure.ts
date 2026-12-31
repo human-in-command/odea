@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
-import { accountArbitrationMode, awaitsToolConfirmation, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
+import { awaitsToolConfirmation, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.ts';
 import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.ts';
 import {
@@ -136,6 +136,7 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
       usage_7d: acc.usage_7d ?? src.usage_7d ?? null,
       allowances: acc.allowances ?? src.allowances ?? null,
       availability: src.availability ?? null,
+      mode: src.id === acc.id ? src.mode : null,
       ...(src.id === acc.id ? accessFacts(src) : {}),
       quotas: withQuotaFacts(acc.quotas, src.quotas),
     };
@@ -182,8 +183,7 @@ export function groupSubscriptionSections(accounts: SubscriptionAccount[]|null):
   const out: ReturnType<typeof groupSubscriptionSections> = { local: [], free: [], paid: [], inactive: [] };
   for (const c of accounts || []) {
     if (!c) continue;
-    const mode = accountArbitrationMode(c);
-    if (c.suspended === true || mode === 'suspended' || c.manual_only === true) {
+    if (c.suspended === true || c.manual_only === true) {
       out.inactive.push(c);
       continue;
     }

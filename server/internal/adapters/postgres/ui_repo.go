@@ -39,6 +39,8 @@ func (r *UIRepo) WithContentEncryption(mode domain.ContentEncryptionMode, ring d
 	return r
 }
 
+func (r *UIRepo) Orchestration() *OrchestrationRepo { return NewOrchestrationRepo(r.pool) }
+
 func (r *UIRepo) q(ctx context.Context) Querier {
 	return QuerierFromContext(ctx, r.pool)
 }

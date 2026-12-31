@@ -16,12 +16,6 @@ type AttachToolAccountResult struct {
 	Machine         string
 }
 
-type SetToolAccountSuspendedResult struct {
-	AccountID int64
-	Provider  string
-	Suspended bool
-}
-
 func actorDecider(actor domain.Actor) string {
 	if actor.UserLogin != "" {
 		return actor.UserLogin
@@ -104,60 +98,6 @@ func (s *Service) DetachToolAccount(ctx context.Context, actor domain.Actor, acc
 	return mach, nil
 }
 
-func (s *Service) setToolAccountBoolChoice(
-	ctx context.Context,
-	actor domain.Actor,
-	accountID int64,
-	kind string,
-	val *bool,
-	missingMsg, missingHint string,
-) (bool, error) {
-	userID, _, err := requireUIActor(actor)
-	if err != nil {
-		return false, err
-	}
-	if val == nil {
-		return false, domain.InvalidInput(apiv3.CodeInvalidField, missingMsg, missingHint)
-	}
-	exists, err := s.stores.ToolAccountPrefs.ToolAccountExists(ctx, accountID, userID)
-	if err != nil {
-		return false, err
-	}
-	if !exists {
-		return false, domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
-	}
-	if err := s.stores.ToolAccountPrefs.SetToolAccountChoice(ctx, accountID, kind, choiceState(*val), s.clock.Now().UTC(), actorDecider(actor)); err != nil {
-		return false, err
-	}
-	return *val, nil
-}
-
-func (s *Service) SetToolAccountManualOnly(ctx context.Context, actor domain.Actor, accountID int64, manualOnly *bool) (bool, error) {
-	return s.setToolAccountBoolChoice(
-		ctx,
-		actor,
-		accountID,
-		"manual_only",
-		manualOnly,
-		"manual_only boolean is required.",
-		"Send {\"manual_only\": true} or {\"manual_only\": false}.",
-	)
-}
-
-func (s *Service) SetToolAccountAutoPick(ctx context.Context, actor domain.Actor, accountID int64, autoPick *bool) (bool, error) {
-	return s.setToolAccountBoolChoice(
-		ctx,
-		actor,
-		accountID,
-		"auto_pick",
-		autoPick,
-		"auto_pick boolean is required.",
-		"Send {\"auto_pick\": true} or {\"auto_pick\": false}.",
-	)
-}
-
-// SetToolAccountPreferredTool updates or clears a tool account's preferred tool,
-// enforcing single-account tool restrictions when applicable.
 func (s *Service) SetToolAccountPreferredTool(ctx context.Context, actor domain.Actor, accountID int64, rawTool string) (string, error) {
 	userID, _, err := requireUIActor(actor)
 	if err != nil {
@@ -264,44 +204,6 @@ func (s *Service) SetToolAccountBillingTier(ctx context.Context, actor domain.Ac
 		return uiports.SetToolAccountBillingTierResult{}, err
 	}
 	return res, nil
-}
-
-// SetToolAccountSuspended suspends or resumes a single tool account owned by
-// the operator without affecting sibling subscriptions of the same provider.
-func (s *Service) SetToolAccountSuspended(ctx context.Context, actor domain.Actor, accountID int64, suspended *bool) (SetToolAccountSuspendedResult, error) {
-	userID, _, err := requireUIActor(actor)
-	if err != nil {
-		return SetToolAccountSuspendedResult{}, err
-	}
-	if suspended == nil {
-		return SetToolAccountSuspendedResult{}, domain.InvalidInput(
-			apiv3.CodeInvalidField,
-			"suspended boolean is required.",
-			"Send {\"suspended\": true} or {\"suspended\": false}.",
-		)
-	}
-	provider, err := s.stores.ToolAccountActions.GetToolAccountProvider(ctx, accountID, userID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return SetToolAccountSuspendedResult{}, domain.NotFound(apiv3.CodeNotFound, "Tool account not found.", "Verify account_id.")
-		}
-		return SetToolAccountSuspendedResult{}, err
-	}
-	err = s.stores.ToolAccountActions.SetToolAccountSuspendedChoice(ctx, uiports.SetToolAccountSuspendedParams{
-		OwnerUserID: userID,
-		AccountID:   accountID,
-		State:       choiceState(*suspended),
-		DecidedAt:   s.clock.Now().UTC(),
-		DecidedBy:   actorDecider(actor),
-	})
-	if err != nil {
-		return SetToolAccountSuspendedResult{}, err
-	}
-	return SetToolAccountSuspendedResult{
-		AccountID: accountID,
-		Provider:  provider,
-		Suspended: *suspended,
-	}, nil
 }
 
 func (s *Service) EndToolAccount(ctx context.Context, actor domain.Actor, accountID int64) (uiports.EndToolAccountResult, error) {

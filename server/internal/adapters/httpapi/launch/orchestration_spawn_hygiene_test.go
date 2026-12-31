@@ -21,6 +21,7 @@ import (
 	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 	"odea/server/internal/testui"
+	"odea/shared/apiv3"
 )
 
 func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
@@ -756,10 +757,14 @@ func TestLot2DArbitrationFailoverAndSpawnHygienePG17(t *testing.T) {
 		orchRepo := postgres.NewOrchestrationRepo(pool)
 		suspend := func(id int64, on bool) {
 			t.Helper()
-			resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/suspended", id),
-				map[string]any{"suspended": on}, opHeaders)
+			mode := apiv3.SubscriptionModeAuto
+			if on {
+				mode = apiv3.SubscriptionModeSuspended
+			}
+			resp, raw := testhttp.RtJSON(t, srv, http.MethodPost, fmt.Sprintf("/api/v3/ui/tool-accounts/%d/mode", id),
+				map[string]any{"mode": mode}, opHeaders)
 			if resp.StatusCode != http.StatusOK {
-				t.Fatalf("suspended=%v status=%d: %s", on, resp.StatusCode, string(raw))
+				t.Fatalf("mode=%s status=%d: %s", mode, resp.StatusCode, string(raw))
 			}
 		}
 		check := func(step string, want bool) {

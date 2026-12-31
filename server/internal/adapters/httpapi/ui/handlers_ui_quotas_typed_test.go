@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+
+	"odea/shared/apiv3"
 )
 
 // The typed quotas/forecast/account-action responses must reproduce the exact
@@ -94,9 +96,9 @@ func TestUIQuotasJSONContract(t *testing.T) {
 		!strings.Contains(string(rawB), `"detected_billing_tier":"paid"`) {
 		t.Fatalf("billing tier: %s", rawB)
 	}
-	rawS, _ := json.Marshal(SetSuspendedResponse{AccountID: 1, Provider: "zai", Suspended: true})
-	if !strings.Contains(string(rawS), `"suspended":true`) {
-		t.Fatalf("suspended: %s", rawS)
+	rawM, _ := json.Marshal(setModeResponse{AccountID: 1, Mode: apiv3.SubscriptionModeSuspended})
+	if !strings.Contains(string(rawM), `"mode":"suspended"`) {
+		t.Fatalf("mode: %s", rawM)
 	}
 }
 
