@@ -76,8 +76,8 @@ export function machineCounters(column: MachineColumn | null | undefined, toolsO
   const allTools = toolsOf ? toolsOf(host).filter((o) => !!o && !new Set(['absent', 'removed']).has(o.etat || '')) : [];
   const activeTools = allTools.filter((o) => o.etat !== 'excluded');
   const repos = host.repositories || [];
-  const visibleRepos = repos.filter((d) => !(d.ignored && !d.checked));
-  const approvedRepos = repos.filter((d) => !!d.checked);
+  const visibleRepos = repos.filter((d) => !d.missing && !(d.ignored && !d.checked));
+  const approvedRepos = visibleRepos.filter((d) => !!d.checked);
   return {
     tools: activeTools.length,
     totalTools: allTools.length,
