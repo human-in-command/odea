@@ -338,6 +338,8 @@ const MODULES = [
   'network/network-circuit-motion-pure.ts',
   'network/network-circuit-names-pure.ts',
   'network/network-circuit-names.ts',
+  'network/network-circuit-plan-pure.ts',
+  'network/network-circuit-plan.ts',
   'network/network-circuit-size-pure.ts',
   'network/network-circuit-tidy-pure.ts',
   'network/network-circuit-tidy.ts',

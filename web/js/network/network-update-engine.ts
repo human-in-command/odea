@@ -8,6 +8,7 @@ import { highlight } from './network-pointer.ts';
 import { radiusOf } from './network-sizes.ts';
 import { rendered } from './network-renders.ts';
 import { activeRedrawCause, recordNetworkRedraw, redrawNowMs, withRedrawCause } from './network-redraw-telemetry.ts';
+import { planSearchPending } from './network-circuit-plan.ts';
 import type { Build } from './network-update-nodes.ts';
 import type { ContextNote, RebuildGraph } from './network-update-read.ts';
 import type { NetworkOverview } from './network-view-state.ts';
@@ -93,6 +94,8 @@ export function restartEngine(R: { ov: NetworkOverview }, B: Build, C: ContextNo
     if (!g.framed) {
       g.fitT = setTimeout(() => {
         if (g.framed) return;
+        // The worker still owes the first layout: the arrival frames it instead.
+        if (planSearchPending() && !g.g5) return;
         frameView();
         g.cadrageProvisoire = true;
       }, 3200);

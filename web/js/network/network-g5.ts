@@ -17,6 +17,7 @@ import { activeLayers } from './network-links.ts';
 import { nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { current } from '../shell/state.ts';
 import { cancelTidy, forgetTidy, holdTidy, noteAim, noteTidy, settleTidy } from './network-circuit-tidy.ts';
+import { holdLayout, planSearchPending, planStatus } from './network-circuit-plan.ts';
 import { frameView } from './network-frame.ts';
 import { activeRedrawCause, recordNetworkRedraw, redrawNowMs, withRedrawCause } from './network-redraw-telemetry.ts';
 import { graph as sharedGraph } from './network-graph.ts';
@@ -73,6 +74,7 @@ export type SceneGraph = Omit<typeof sharedGraph, 'G'> & {
   seats?: Partial<Record<'city' | 'circuit', Layout['seats']>>;
   g5?: Layout;
   g5End?: () => Layout;
+  g5Parked?: Set<string>;
   layersChanged?: boolean;
   away?: { read: boolean } | null;
   pastSeats?: { from?: Layout['seats']; city?: Layout['seats']; circuit?: Layout['seats'] };
@@ -194,8 +196,59 @@ function cameBack() {
   if (!graph.away?.read) return false;
   graph.away = null;
   cancelTidy();
-  graph.g5Memory = null;
+  // A placement searched in the worker still owes its glide: keep the memory.
+  if (!planSearchPending()) graph.g5Memory = null;
   return true;
+}
+
+type G5Seat = ReturnType<Layout['sessions']['get']>;
+
+// Fresh state on a node that has a place: target, rank, width, head, busy.
+function noteState(n: GNode, p: { x: number; y: number; z: number }, seat: G5Seat, spoken: Map<string, number>) {
+  n.__g5 = { x: p.x, y: p.y, z: p.z };
+  n.__rank = seat?.rank;
+  n.__width = widthOf(spoken.get(n.id) || 0);
+  n.__head = !!seat?.head;
+  n.__busy = !!seat && (!n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
+    : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
+}
+
+// While the worker searches a new placement, the old one holds: places stay,
+// states refresh from the fresh data, and nodes without a place yet wait out of
+// sight (no finite position draws nothing) until the layout lands.
+function holdPlaces(d: Layout, nodes: GNode[], spoken: Map<string, number>) {
+  const parked = graph.g5Parked ?? (graph.g5Parked = new Set<string>());
+  parked.clear();
+  for (const n of nodes) {
+    const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
+    if (p) noteState(n, p, d.sessions.get(n.id), spoken);
+    else {
+      n.x = n.y = n.z = NaN;
+      n.vx = n.vy = n.vz = 0;
+      delete n.fx; delete n.fy; delete n.fz;
+      parked.add(n.id);
+    }
+  }
+}
+
+// Place every node on its seat; a node parked while the worker searched fades in here.
+function placeNodes(d: Layout, nodes: GNode[], spoken: Map<string, number>, back: boolean, round: boolean) {
+  let moves = 0;
+  for (const n of nodes) {
+    const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
+    if (!p) continue;
+    noteState(n, p, d.sessions.get(n.id), spoken);
+    if (back || !Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
+      n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
+      n.vx = n.vy = n.vz = 0;
+      moves += 1;
+      if (graph.g5Parked?.delete(n.id)) {
+        const v = graph.aviz.get(n.id) || graph.tviz.get(n.id) || graph.hviz.get(n.id);
+        if (v) (v as { ne?: number | null }).ne = null;
+      }
+    } else if (Math.abs((n.fx ?? 0) - p.x) + (round ? 0 : Math.abs((n.fy ?? 0) - p.y)) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves += 1;
+  }
+  return moves;
 }
 
 function settled(d: Layout, again: () => Layout) {
@@ -269,7 +322,18 @@ export function setG5() {
   const inReplay = replayCut() !== null, view = rendered().circuit ? 'circuit' : 'city';
   const memory = inReplay ? null : graph.g5Memory;
   const now = Date.now(), glideMs = REDUCED ? 0 : GLIDE.ms, { nets } = threadNets();
-  const lay = (from: Settings['memory'], at: number | undefined, tighten = false, on: Settings['seats'] = undefined) => onTheGround(layoutG5(entry, { elevation: G5_CAMERA.elevation, memory: from, now: at, glideMs, tighten, city: true, plan: true, circuit: !!rendered().circuit, replay: inReplay, seats: on || (inReplay ? pastSeats(view) : graph.seats)?.[view], nets, ...cityMeasures(tallest) }));
+  const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
+  const common = { elevation: G5_CAMERA.elevation, glideMs, city: true, plan: true, circuit: round, replay: inReplay, nets, ...cityMeasures(tallest) } as Partial<Settings>;
+  const lay = (from: Settings['memory'], at: number | undefined, tighten = false, on: Settings['seats'] = undefined) => {
+    const held = holdLayout(entry, common, round, inReplay);
+    if (held) return held;
+    return onTheGround(layoutG5(entry, { ...common, memory: from, now: at, tighten, seats: on || (inReplay ? pastSeats(view) : graph.seats)?.[view] }));
+  };
+  if (planStatus(entry, common, round, inReplay) === 'defer') {
+    // The worker searches the new placement: the old one holds until it lands.
+    if (graph.g5) holdPlaces(graph.g5, nodes, spoken);
+    return;
+  }
   if (round && !inReplay) noteTidy(entry.sessions, nets, entry.sharing, (on) => lay(null, now, false, on));
   let d = lay(memory, inReplay ? undefined : now, !!graph.layersChanged);
   if (round && !inReplay) {
@@ -282,24 +346,7 @@ export function setG5() {
   else graph.pastSeats = { from: graph.seats?.[view], [view]: d.seats };
   scheduleGlide(d.gliding);
   graph.layersChanged = false;
-  let moves = 0;
-  const spoken = writtenCounts(nodes.flatMap(({ fil }) => fil || []), idOf);
-  for (const n of nodes) {
-    const p = d.sessions.get(n.id) || d.threads.get(n.id) || d.humans.get(n.id);
-    if (!p) continue;
-    n.__g5 = { x: p.x, y: p.y, z: p.z };
-    const seat = d.sessions.get(n.id);
-    n.__rank = seat?.rank;
-    n.__width = widthOf(spoken.get(n.id) || 0);
-    n.__head = !!seat?.head;
-    n.__busy = !!seat && (!n.sess ? seat.h >= G5.base + CITY_HEIGHT * BUSY
-      : cityWorkShare(n.sess.work_half_hours, Date.now()) >= BUSY * 100);
-    if (back || !Number.isFinite(n.fx) || !Number.isFinite(n.fy) || !Number.isFinite(n.fz)) {
-      n.x = n.fx = p.x; n.y = n.fy = p.y; n.z = n.fz = p.z;
-      n.vx = n.vy = n.vz = 0;
-      moves += 1;
-    } else if (Math.abs((n.fx ?? 0) - p.x) + (round ? 0 : Math.abs((n.fy ?? 0) - p.y)) + Math.abs((n.fz ?? 0) - p.z) > 0.05) moves += 1;
-  }
+  const moves = placeNodes(d, nodes, spoken, back, round);
   graph.g5 = d;
   graph.g5End = () => (d.gliding ? lay(d.memory, now + GLIDE.ms) : d);
   updateIslands();

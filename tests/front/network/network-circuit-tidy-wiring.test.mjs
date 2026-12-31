@@ -31,6 +31,8 @@ await load('network/network.ts');
 const { graph } = await load('network/network-graph.ts');
 const { forgetTidy, holdTidy, noteAim, noteTidy, stepTidy } = await load('network/network-circuit-tidy.ts');
 const { answerTidy } = await load('network/network-city-worker.ts');
+const { g5Model } = await load('network/network-g5-window-pure.ts');
+const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-layout-pure.ts');
 const { askBoard, drawCityThreads, standOf } = await load('network/network-city-threads.ts');
 const { trackRouter } = await load('network/network-city-tracks-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
@@ -134,6 +136,18 @@ const route = (w) => {
   return router.board;
 };
 const answer = () => { const [w, d] = asked(); w.on.message({ data: answerTidy(d) }); return route(w); };
+// Answer the plan asks the way the worker would, then let the layout land.
+const answerPlans = () => {
+  let answered = false;
+  for (const w of workers) for (const d of w.asked) {
+    if (w.over || !d.plan) continue;
+    const m = g5Model(d.entry, { nets: d.nets, replay: false });
+    const made = searchCircuitPlan(m);
+    w.on.message({ data: { plan: circuitPlanKey(m), laid: made.laid, centers: made.centers } });
+    answered = true;
+  }
+  if (answered) setG5();
+};
 const places = (nodes) => [...nodes.values()].filter((n) => n.sess).map((n) => [n.x, n.z]);
 const seat = (id) => graph.seats.circuit.get('atlas').seats.get(id.slice(2));
 const settled = (nodes) => [...nodes.values()].filter((n) => n.sess).every((n) => Math.hypot(n.x - seat(n.id).x, n.z - seat(n.id).z) < 1e-6);
@@ -428,6 +442,7 @@ test('the layout tells the sharing and each frame of the loop steps the tidying'
   scene();
   forgetTidy();
   setG5();
+  answerPlans();
   assert.deepEqual(graph.tidy.sessions, []);
   graph.tidy.sessions = null;
   setG5();
@@ -499,6 +514,7 @@ test('setG5 passes only island sessions to noteTidy when B2 sharing is active', 
   graph.G.graphData = () => ({ nodes: [...graph.nodes.values()], links: [] });
   graph.G.d3ReheatSimulation = () => {};
   setG5();
+  answerPlans();
   assert.deepEqual(graph.tidy.sessions.map((s) => s.id), ['s:mine']);
   clearTimeout(graph.g5T);
   graph.b2Model = null;
@@ -552,6 +568,7 @@ test('setG5 forwards handoff_codes and launcher_code fallback from entryOf so ha
   graph.G.graphData = () => ({ nodes: [...graph.nodes.values()], links: [] });
   graph.G.d3ReheatSimulation = () => {};
   setG5();
+  answerPlans();
   clearTimeout(graph.g5T);
   const leadSeat = graph.seats.circuit.get('atlas').seats.get('lead-2');
   const otherSeat = graph.seats.circuit.get('atlas').seats.get('other');
@@ -565,7 +582,8 @@ const drifting = () => {
   const ground = graph.seats.circuit.get('atlas');
   ground.at = { x: 0, z: 0 };
   ground.aim = { x: 300, z: 0, R: ground.size, seats: new Map([...ground.seats].map(([name, p]) => [name, { x: p.x, z: p.z }])) };
-  graph.g5 = { rule: { x: 0, z: 0 }, floor: 0, islands: [{ repo: 'atlas', x: 0, z: 0, R: ground.size, members: [], n: 0, working: 0 }] };
+  graph.g5 = { rule: { x: 0, z: 0 }, floor: 0, sessions: new Map(), threads: new Map(), humans: new Map(),
+    islands: [{ repo: 'atlas', x: 0, z: 0, R: ground.size, members: [], n: 0, working: 0 }] };
   graph.g5Memory = { islands: new Map([['atlas', { x: 0, z: 0, R: ground.size }]]), sessions: new Map() };
   const before = places(nodes);
   noteTidy(members(), NETS, null, laidFrom);

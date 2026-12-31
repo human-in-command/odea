@@ -97,26 +97,46 @@ function circuitLayouts(m: Model, centers: Map<string, { x: number; z: number }>
 // whether a replay reads this project off its record
 const recorded = (m: Model, repo: string) => !!(m.r.replay && m.r.seats?.get(repo)?.seats.size);
 
-function circuitPlan(m: Model) {
+export type CircuitPlan = { laid: ReturnType<typeof circuitLayouts>; centers: ReturnType<typeof circuitCenters> };
+
+export function circuitPlanKey(m: Model) {
   const ties = circuitTies(m);
-  const key = JSON.stringify([m.sessions.map((n) => [n.id, n.repo, n.chain, n.code, n.handoffCodes, n.launcher]),
+  return JSON.stringify([m.sessions.map((n) => [n.id, n.repo, n.chain, n.code, n.handoffCodes, n.launcher]),
     ties.nets.map((n) => [n.id, n.ends]), [...ties.humans], [...m.lentShares], [...m.byRepository.keys()].filter((repo) => recorded(m, repo))]);
-  const known = plans.get(key);
-  if (known) return known;
+}
+
+// The search itself, cache-free: the worker runs it off the main thread, the main thread falls back to it.
+export function searchCircuitPlan(m: Model): CircuitPlan {
+  const ties = circuitTies(m);
   const between = projectTies(ties);
   const sizes = new Map([...m.byRepository].map(([repo, members]) => [repo,
     recorded(m, repo) ? (m.r.seats?.get(repo) as Ground).size / lentGrowth(m, repo) : estimateProjectRadius(members, ties.nets)]));
   const laid = circuitLayouts(m, circuitCenters(m, sizes, between), ties);
   // #2717: the grounds are placed from the radii laid out, so no two discs overlap.
   const radii = new Map([...laid].map(([repo, l]) => [repo, l.R || (sizes.get(repo) as number)]));
-  const made = { laid, centers: circuitCenters(m, radii, between) };
+  return { laid, centers: circuitCenters(m, radii, between) };
+}
+
+// #2717: the layout is pure, so the same structure is not searched twice.
+const plans: Map<string, CircuitPlan> = new Map();
+
+function keepPlan(key: string, made: CircuitPlan) {
   if (plans.size >= PLANS_KEPT) plans.delete(plans.keys().next().value as string);
   plans.set(key, made);
   return made;
 }
 
-// #2717: the layout is pure, so the same structure is not searched twice.
-const plans: Map<string, { laid: ReturnType<typeof circuitLayouts>; centers: ReturnType<typeof circuitCenters> }> = new Map();
+export const peekCircuitPlan = (key: string): CircuitPlan | null => plans.get(key) ?? null;
+
+// A plan searched in the worker is cached here under its key, exactly like a local search.
+export const provideCircuitPlan = (key: string, made: CircuitPlan): CircuitPlan => keepPlan(key, made);
+
+function circuitPlan(m: Model) {
+  const key = circuitPlanKey(m);
+  const known = plans.get(key);
+  if (known) return known;
+  return keepPlan(key, searchCircuitPlan(m));
+}
 
 function circuitGround(
   r: Settings,

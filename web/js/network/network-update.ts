@@ -18,6 +18,7 @@ import { rendered } from './network-renders.ts';
 import { resumeElectrons } from './network-electrons.ts';
 import { sessionTag } from './network-tags.ts';
 import { forgetLayout, liftSessions, setG5 } from './network-g5.ts';
+import { onPlanSettled, planSearchPending } from './network-circuit-plan.ts';
 import { g5ActivitySig } from './network-panel-diff-pure.ts';
 import { sessionWorks } from './network-session-state.ts';
 import { markThen } from './network-city-places-pure.ts';
@@ -36,6 +37,19 @@ import type { SceneSession } from './network-facts.ts';
 const g = graph as unknown as RebuildGraph;
 
 let lastG5ActivitySig = '';
+
+// A placement searched in the worker lands here: apply it, then lift the veil.
+onPlanSettled(() => {
+  if (current !== 'reseau' || !rendered().circuit || replayCut() !== null) return;
+  withRedrawCause('live_overview', () => setG5());
+  if (!planSearchPending() || g.g5) revealReturnVeil();
+  // The first layout lands here: frame it, as updateGraph would have done.
+  if (!g.framed && !g.dragging && g.nodes.size) {
+    clearTimeout(g.fitT);
+    frameView(false, 0);
+    g.cadrageProvisoire = true;
+  }
+});
 
 function currentG5ActivitySig() {
   if (!g.G) return '';
@@ -123,8 +137,11 @@ export function updateGraph(rawOv: NetworkOverview) {
     else setG5();
   }
   redress(); // Redress in place instead of G.refresh() to avoid frame-wide opacity flicker.
-  if (contextChanged && !g.dragging && g.nodes.size) withRedrawCause('filter_or_period', () => frameView(true, 400));
-  else if (rendered().g5 && !g.framed && !g.dragging && g.nodes.size) {
+  // While the worker owes the first layout there is nothing to frame yet: the
+  // arrival frames it (below), and framing engine-init positions would stick.
+  const layoutReady = !!g.g5 || !planSearchPending();
+  if (contextChanged && !g.dragging && g.nodes.size && layoutReady) withRedrawCause('filter_or_period', () => frameView(true, 400));
+  else if (rendered().g5 && !g.framed && !g.dragging && g.nodes.size && layoutReady) {
     clearTimeout(g.fitT);
     frameView(false, 0);
     g.cadrageProvisoire = true;
@@ -132,7 +149,8 @@ export function updateGraph(rawOv: NetworkOverview) {
   if (fadeAgain) highlight(g.hlNode);
   resumeElectrons();
   g.stepFrom = replayCut() === null ? null : rawOv;
-  revealReturnVeil();
+  // A first placement searched in the worker keeps the veil until it lands.
+  if (!planSearchPending() || g.g5) revealReturnVeil();
 }
 
 function steppable(rawOv: NetworkOverview): boolean {

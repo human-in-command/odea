@@ -20,7 +20,7 @@ globalThis.Worker = class {
   constructor() { this.on = {}; workers.push(this); }
   addEventListener(type, fn) { this.on[type] = fn; }
   postMessage(data) {
-    this.tidies ||= !!data.tidy;
+    this.tidies ||= !!data.tidy || typeof data.plan === 'string';
     this.job = { data: structuredClone(data), at: clock + (data.tidy ? 300 : 0) };
     posts.push({ worker: this, data: this.job.data });
   }
@@ -32,6 +32,8 @@ await load('network/network.ts');
 const { graph } = await load('network/network-graph.ts');
 const { stepTidy } = await load('network/network-circuit-tidy.ts');
 const { answerTidy } = await load('network/network-city-worker.ts');
+const { g5Model } = await load('network/network-g5-window-pure.ts');
+const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-layout-pure.ts');
 const { trackRouter } = await load('network/network-city-tracks-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');
 const { restScene } = await load('network/network-bundle.ts');
@@ -91,6 +93,12 @@ function laid(data) {
   return { asked: data.asked, board: router.board, draft: false };
 }
 
+function answerPlan(data) {
+  const m = g5Model(data.entry, { nets: data.nets, replay: false });
+  const made = searchCircuitPlan(m);
+  return { plan: circuitPlanKey(m), laid: made.laid, centers: made.centers };
+}
+
 let onScreen = true, glides = 0;
 function run(ms) {
   for (const end = clock + ms; clock < end;) {
@@ -99,7 +107,7 @@ function run(ms) {
       if (!w.tidies || !w.job || w.over || clock < w.job.at) continue;
       const { data } = w.job;
       w.job = null;
-      w.on.message({ data: data.tidy ? answerTidy(data) : laid(data) });
+      w.on.message({ data: data.tidy ? answerTidy(data) : data.plan ? answerPlan(data) : laid(data) });
     }
     for (const [id, t] of [...timers]) if (clock >= t.at) { timers.delete(id); t.run(); }
     if (!onScreen) continue;
@@ -128,7 +136,11 @@ const places = () => [
 function still(was, label) {
   places().forEach(([id, ...now], k) => now.forEach((v, j) => assert.ok(Math.abs(v - was[k][j + 1]) < 0.5, `${label}: ${id} moved from ${was[k][j + 1]} to ${v}`)));
 }
+// A node without a finite position is unplaced (invisible while the worker
+// searches its seat), not a jump: steps and outside checks skip it.
+const placed = (n) => n && Number.isFinite(n.x) && Number.isFinite(n.z);
 const outside = () => graph.g5.islands.flatMap((i) => i.members.filter((id) => !lent.has(id)
+  && placed(graph.nodes.get(id))
   && Math.hypot(graph.nodes.get(id).x - i.x, graph.nodes.get(id).z - i.z) > i.R + 0.5));
 
 function tidyToTheEnd() {
@@ -243,7 +255,7 @@ for (const organization of [false, true]) {
       }
       for (const [id, p] of cur.nodes) {
         const q = was.nodes.get(id);
-        if (q) tower = Math.max(tower, Math.hypot(p.x - q.x, p.z - q.z));
+        if (q && placed(p) && placed(q)) tower = Math.max(tower, Math.hypot(p.x - q.x, p.z - q.z));
       }
       return { circle, tower };
     };
