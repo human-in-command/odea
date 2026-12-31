@@ -5,12 +5,8 @@ import (
 	"slices"
 )
 
-// repositoriesTables lists the tables repositories through sessions.
 func repositoriesTables() []tableSpec {
 	return []tableSpec{
-		// =====================================================================
-		// AGGREGATE 8 (CORE): REPOSITORIES
-		// =====================================================================
 		{
 			pgTable:       "repositories",
 			sqTables:      []string{"repositories"},
@@ -40,9 +36,6 @@ func repositoriesTables() []tableSpec {
 			},
 		},
 
-		// =====================================================================
-		// AGGREGATE 2 (CONTINUED): SESSIONS, METRICS, WELCOMES & ACTIVITY
-		// =====================================================================
 		{
 			pgTable:       "sessions",
 			sqTables:      []string{"sessions"},
@@ -89,7 +82,6 @@ func repositoriesTables() []tableSpec {
 	}
 }
 
-// sessionMetricsTables lists the tables session_metrics through write_refusals.
 func sessionMetricsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -193,7 +185,6 @@ func sessionMetricsTables() []tableSpec {
 	}
 }
 
-// sessionsSpecs lists the sessions tables, in topological FK order.
 func sessionsSpecs() []tableSpec {
 	return slices.Concat(
 		repositoriesTables(),

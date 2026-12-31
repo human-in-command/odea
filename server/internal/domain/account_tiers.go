@@ -9,11 +9,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Refusal code when assigning a second account to a tool that does not support
-// multiple accounts in parallel.
 const CodeParallelAccountsUnsupported apiv3.RefusalCode = "parallel_accounts_unsupported"
 
-// Refusal code when attempting to override the billing tier of a local account.
 const CodeLocalBillingTierProtected apiv3.RefusalCode = "local_billing_tier_protected"
 
 // Account type values matching the tool_accounts.type schema constraint.
@@ -23,16 +20,12 @@ const (
 	AccountTypeLocal        = "local"
 )
 
-// LocalAccountProvider: the provider of every account of type local. The
-// machine's local endpoint has its own id (provider_id in the machine
-// configuration) — that id stays in the account's key and in the models'
-// prefix, never in the provider, whoever declares the account.
+// The provider of every account of type local. The machine's local endpoint id (provider_id)
+// stays in the account's key and in the models' prefix, never in the provider, whoever declares the account.
 const LocalAccountProvider = AccountTypeLocal
 
-// NormalizeToolAccount: the account rules that hold whoever declares the
-// account and whatever the connector's version — an account of type local
-// has the provider "local". Applied once, where every account input goes
-// through (the accounts upsert).
+// These account rules hold whoever declares the account and whatever the connector's version.
+// Applied once, where every account input goes through (the accounts upsert).
 func NormalizeToolAccount(acc ToolAccount) ToolAccount {
 	if strings.EqualFold(strings.TrimSpace(acc.Type), AccountTypeLocal) {
 		acc.Provider = LocalAccountProvider
@@ -40,8 +33,6 @@ func NormalizeToolAccount(acc ToolAccount) ToolAccount {
 	return acc
 }
 
-// BillingTier aliases apiv3.BillingTier so domain, httpapi, and connector share
-// the closed list defined once in shared/apiv3.
 type BillingTier = apiv3.BillingTier
 
 const (
@@ -50,20 +41,15 @@ const (
 	BillingTierPaid  = apiv3.BillingTierPaid
 )
 
-// AllBillingTiers returns every canonical billing tier value, in preference order for
-// ordered automatic account choice: local endpoints first, then free, then paid.
+// Order matters: automatic account choice takes local endpoints first, then free, then paid.
 func AllBillingTiers() []BillingTier {
 	return apiv3.AllBillingTiers()
 }
 
-// ParseBillingTier normalizes raw (trimmed, lowercased) and reports whether it names one
-// of the canonical billing tiers; an empty or unknown value returns ("", false).
 func ParseBillingTier(raw string) (BillingTier, bool) {
 	return apiv3.ParseBillingTier(raw)
 }
 
-// InstallationAccount represents one account bound to a machine tool installation
-// (row in installation_accounts).
 type InstallationAccount struct {
 	InstallationID int64
 	ToolAccountID  int64
@@ -98,8 +84,6 @@ func IsValidBillingTier(t string) bool {
 	}
 }
 
-// IsValidBillingTierOverride reports whether t is a valid operator override value
-// ('free' or 'paid' — the strict 2-state choice; empty is not accepted anymore).
 func IsValidBillingTierOverride(t string) bool {
 	switch BillingTier(strings.ToLower(strings.TrimSpace(t))) {
 	case BillingTierFree, BillingTierPaid:
@@ -109,9 +93,6 @@ func IsValidBillingTierOverride(t string) bool {
 	}
 }
 
-// EffectiveBillingTier resolves the effective billing tier from a detected tier
-// and an optional operator override. Local accounts remain protected and cannot
-// be overridden to free or paid.
 func EffectiveBillingTier(detected, override BillingTier) BillingTier {
 	det := NormalizeBillingTier(detected, "")
 	if det == BillingTierLocal {
@@ -126,22 +107,14 @@ func EffectiveBillingTier(detected, override BillingTier) BillingTier {
 	return det
 }
 
-// EffectiveAccountBillingTier resolves the effective billing tier of a ToolAccount.
 func EffectiveAccountBillingTier(acc ToolAccount) BillingTier {
 	return EffectiveBillingTier(DerivedBillingTierFromAllowances(acc), acc.BillingTierOverride)
 }
 
-// EffectiveAutoPick resolves whether an unmeasured account is eligible for
-// automatic selection from its persisted tool_account_choices(kind='auto_pick')
-// state: only the owner's opt-out ('excluded') keeps it out.
 func EffectiveAutoPick(choiceState string) bool {
 	return !strings.EqualFold(strings.TrimSpace(choiceState), ChoiceStateExcluded)
 }
 
-// CheckBillingTierOverride validates an operator override change on a tool account.
-// Local accounts are protected with a deterministic 409 Conflict refusal; anything but
-// the strict 2-state choice ("free" or "paid", never empty) returns a 422 invalid_field
-// refusal.
 func CheckBillingTierOverride(detected BillingTier, accountType string, override BillingTier) *Refusal {
 	if NormalizeBillingTier(detected, accountType) == BillingTierLocal {
 		return Conflict(
@@ -160,8 +133,6 @@ func CheckBillingTierOverride(detected BillingTier, accountType string, override
 	return nil
 }
 
-// IsValidInstallationAccountStatus reports whether s is empty or a valid
-// installation_accounts.status value ('ready', 'busy', 'offline').
 func IsValidInstallationAccountStatus(s string) bool {
 	switch strings.ToLower(strings.TrimSpace(s)) {
 	case "", "ready", "busy", "offline":
@@ -171,8 +142,6 @@ func IsValidInstallationAccountStatus(s string) bool {
 	}
 }
 
-// NormalizeBillingTier resolves the effective billing tier of an account,
-// defaulting local accounts to "local" and all others to "paid".
 func NormalizeBillingTier(tier BillingTier, accountType string) BillingTier {
 	switch BillingTier(strings.ToLower(strings.TrimSpace(string(tier)))) {
 	case BillingTierLocal:
@@ -188,16 +157,11 @@ func NormalizeBillingTier(tier BillingTier, accountType string) BillingTier {
 	return BillingTierPaid
 }
 
-// IsKeylessProvider reports whether provider works without a user credential
-// (either a keyless free provider or local models).
 func IsKeylessProvider(provider string) bool {
 	return ActiveModelCatalog().DefaultAccessMode(provider) == AccessModeKeyless ||
 		strings.EqualFold(strings.TrimSpace(provider), LocalAccountProvider)
 }
 
-// DefaultAccountBillingTier is the tier of the default account Odea opens for
-// provider when a machine names none: free for a keyless provider, else ""
-// (nothing detected, the account type decides).
 func DefaultAccountBillingTier(provider string) BillingTier {
 	if ActiveModelCatalog().DefaultAccessMode(provider) == AccessModeKeyless {
 		return BillingTierFree
@@ -205,8 +169,6 @@ func DefaultAccountBillingTier(provider string) BillingTier {
 	return ""
 }
 
-// InstallationMissingCredential reports whether an installation declared a
-// missing credential and has no bound account for a provider that requires one.
 func InstallationMissingCredential(inst Installation) bool {
 	prov := ProviderOfTool(inst.Tool)
 	if prov == "" || IsKeylessProvider(prov) {
@@ -221,9 +183,7 @@ func InstallationMissingCredential(inst Installation) bool {
 	return ReadCapabilities(inst.Capabilities).CredentialMissing
 }
 
-// IsHiddenDefaultAccount reports whether a legacy `<provider>:default` row for
-// a credentialed provider should stay hidden from the Subscriptions screen while
-// keeping its row in the database so past sessions and usage remain readable.
+// Hidden, not deleted: the row stays so past sessions and usage remain readable.
 func IsHiddenDefaultAccount(provider, key, accountType string) bool {
 	if IsKeylessProvider(provider) || strings.EqualFold(strings.TrimSpace(accountType), AccountTypeLocal) {
 		return false
@@ -242,10 +202,8 @@ func billingTierRank(tier BillingTier) int {
 	}
 }
 
-// ParallelAccountsFact is what a tool's connectors say about running several
-// accounts at once on a machine. Unknown is not No: a connector that does not
-// send the fact yet keeps the cautious answer, one account at a time, and the
-// refusal says why.
+// Unknown is not No: a connector that does not send the fact yet keeps the cautious answer,
+// one account at a time.
 type ParallelAccountsFact string
 
 const (
@@ -254,8 +212,6 @@ const (
 	ParallelAccountsUnknown ParallelAccountsFact = "unknown"
 )
 
-// InstallationParallelAccountsFact reads the fact the connector of one
-// installation declared.
 func InstallationParallelAccountsFact(capabilities []byte) ParallelAccountsFact {
 	parallel := ReadCapabilities(capabilities).ParallelAccounts
 	switch {
@@ -268,10 +224,8 @@ func InstallationParallelAccountsFact(capabilities []byte) ParallelAccountsFact 
 	}
 }
 
-// ParallelAccountsOfInstallation is the one reader of whether an installation
-// runs several accounts at once, for launches, failover and attachment. An
-// installation that already binds several accounts runs them as it always did,
-// so an unknown fact counts as yes for it; otherwise the declared fact decides.
+// The one reader of whether an installation runs several accounts at once.
+// An installation that already binds several accounts keeps running them, so an unknown fact counts as yes for it.
 func ParallelAccountsOfInstallation(inst Installation) ParallelAccountsFact {
 	if inst.ParallelAccounts != nil {
 		if *inst.ParallelAccounts {
@@ -286,9 +240,6 @@ func ParallelAccountsOfInstallation(inst Installation) ParallelAccountsFact {
 	return fact
 }
 
-// CombineParallelAccounts reads the facts of several installations of one tool:
-// yes only when every one says yes, no as soon as one says no, unknown otherwise
-// (and when there is none).
 func CombineParallelAccounts(facts []ParallelAccountsFact) ParallelAccountsFact {
 	if len(facts) == 0 {
 		return ParallelAccountsUnknown
@@ -305,8 +256,6 @@ func CombineParallelAccounts(facts []ParallelAccountsFact) ParallelAccountsFact 
 	return combined
 }
 
-// IsNativeProvider reports whether provider is the tool's own provider, the
-// one ahead of third-party routers in within-family ordering of automatic choice.
 func IsNativeProvider(tool, provider string) bool {
 	native := ProviderOfTool(tool)
 	if native == "" {
@@ -315,18 +264,13 @@ func IsNativeProvider(tool, provider string) bool {
 	return strings.EqualFold(native, strings.TrimSpace(provider))
 }
 
-// RequiresKnownModel reports whether tool cannot be launched without a model
-// declared by its installation.
 func RequiresKnownModel(tool string) bool {
 	spec, ok := ActiveModelCatalog().Tool(tool)
 	return ok && spec.RequiresKnownModel
 }
 
-// LocalAccountHasCapacity checks whether a local account binding on an
-// installation can accept a new automatic launch. Ground truth (rule 5):
-// requires both server-side active session count (ended_at IS NULL) below
-// max_slots AND installation-reported available == true with available_slots > 0
-// when reported. Unknown availability (Available == nil) is never picked.
+// Ground truth (rule 5): the server-side active session count must stay below max_slots, and when the installation reports it,
+// available must be true with free slots. Unknown availability (Available == nil) is never picked.
 func LocalAccountHasCapacity(ia InstallationAccount, activeSessions int) (bool, string) {
 	if ia.Available == nil {
 		return false, "unknown_availability"
@@ -357,10 +301,6 @@ func CountActiveSessionsByAccount(sessions []ArbitrationSession) map[int64]int {
 	return counts
 }
 
-// CheckParallelAccountAssignment refuses assigning a second distinct account to
-// a tool that does not run several accounts at once (fact not yes), returning a
-// 409 Conflict naming the account already attached and saying why: the tool
-// declared it does not, or no connector has declared it yet.
 func CheckParallelAccountAssignment(tool string, fact ParallelAccountsFact, existing []ToolAccount, candidate ToolAccount) *Refusal {
 	normTool := NormalizeToolAlias(tool)
 	if normTool == "" || fact == ParallelAccountsYes {
@@ -417,7 +357,6 @@ func ManualOnlyAccounts(accounts []ToolAccount) map[string]bool {
 	return out
 }
 
-// BillingTiersOf maps each subscription to its effective billing tier.
 func BillingTiersOf(accounts []ToolAccount) map[string]BillingTier {
 	out := make(map[string]BillingTier, len(accounts)*2)
 	for _, acc := range accounts {
@@ -455,8 +394,6 @@ func PaidPerUseOf(accounts []ToolAccount) map[string]bool {
 	return out
 }
 
-// LocalUnavailableOf returns the refusal reason for each local subscription
-// with no usable capacity.
 func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, activeByAccount map[int64]int) map[string]string {
 	accByID := make(map[int64]ToolAccount, len(accounts))
 	var localAccounts []ToolAccount
@@ -513,7 +450,6 @@ func LocalUnavailableOf(installations []Installation, accounts []ToolAccount, ac
 	return out
 }
 
-// QuotaPausedProviders reports the subscriptions paused after a refusal, by quotaFlagKey.
 func QuotaPausedProviders(accounts []ToolAccount, now time.Time) map[string]bool {
 	out := make(map[string]bool)
 	quotas := make(map[string]bool)
@@ -556,7 +492,6 @@ func quotaFlagKey(subscription, quota string) string {
 	return subscription + "/" + quota
 }
 
-// accountQuotaPaused: paused after a refusal, or held by the launch that tries it.
 func accountQuotaPaused(acc ToolAccount, scopes []string, now time.Time) bool {
 	caps := PauseCapabilities(acc)
 	return ActiveAccountBackoff(caps, scopes, now) != nil ||

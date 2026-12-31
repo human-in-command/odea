@@ -4,8 +4,7 @@ import "odea/connector/internal/contract"
 
 var _ contract.NotApplicable = (*Agent)(nil)
 
-// NotApplicable declares capabilities that do not apply to vibe's
-// autonomous headless execution mode.
+// Capabilities that do not apply to Vibe's autonomous headless mode.
 func (*Agent) NotApplicable() map[string]string {
 	return map[string]string{
 		"odea/session.permission.answer": "runs with --auto-approve without interactive permission prompts",

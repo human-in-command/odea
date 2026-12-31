@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// The turn's process gets a closed stdin: Stdin stays nil, so the child reads
-// the null device — `opencode run` waits forever when its stdin stays open.
 func TestNewCommandClosesStdin(t *testing.T) {
 	t.Parallel()
 	c := newCommand([]string{"tool", "run"}, "/repo", []string{"A=B"})
@@ -18,10 +16,6 @@ func TestNewCommandClosesStdin(t *testing.T) {
 	}
 }
 
-// backoff: the table — transient with a requested delay is capped at 5m,
-// transient alone doubles from 5s up to 10m, a requested delay on any other
-// failure is honored exactly (no ceiling: the provider asked for it), and
-// the ordinary failure doubles from 30s up to 10m.
 func TestBackoff(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -32,14 +26,14 @@ func TestBackoff(t *testing.T) {
 	}{
 		{1, 0, true, 5 * time.Second},
 		{3, 0, true, 20 * time.Second},
-		{8, 0, true, 10 * time.Minute}, // 5s<<7 = 640s, capped
+		{8, 0, true, 10 * time.Minute},
 		{1, 90 * time.Second, true, 90 * time.Second},
-		{1, time.Hour, true, 5 * time.Minute},      // transient requested delay capped at 5m
-		{1, 3 * time.Hour, false, 3 * time.Hour},   // requested delay honored as asked
-		{1, 48 * time.Hour, false, 24 * time.Hour}, // a wrong header cannot sleep the session forever
+		{1, time.Hour, true, 5 * time.Minute},
+		{1, 3 * time.Hour, false, 3 * time.Hour},
+		{1, 48 * time.Hour, false, 24 * time.Hour},
 		{1, 0, false, 30 * time.Second},
 		{3, 0, false, 2 * time.Minute},
-		{9, 0, false, 10 * time.Minute}, // 30s<<5 = 16m, capped
+		{9, 0, false, 10 * time.Minute},
 	}
 	for _, c := range cases {
 		if got := backoff(c.failures, c.retryAfter, c.transient); got != c.want {

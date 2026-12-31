@@ -13,12 +13,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// -- spawn -------------------------------------------------------------------------------
-
-// chosenRepo: the project of the requested directory (the one that is approved
-// and names the session) and the working root where the session runs (the
-// worktree, never moved up to the main repository), or the refusal — one rule
-// for every tool (machine.ResolveProject).
+// The working root stays the worktree, never moved up to the main repository (one rule for every tool).
 func (a *Agent) chosenRepo(folder string) (mainTree, work string, err error) {
 	a.mu.Lock()
 	checked := a.checked
@@ -45,17 +40,11 @@ func (a *Agent) confArgs() []string {
 	return slices.Clone(a.conf.OrEmpty().Args)
 }
 
-// Launch: contract.Launches — the session declared under the job, then its first
-// turn started in `agy acp` with its Odea identity; returns without waiting for
-// the end of the turn (`followFirstACPTurn`). Errors: *contract.Refusal,
-// *contract.Failure.
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
 		return nil, contract.NewRefusal("agy (Antigravity CLI) not found on this machine")
 	}
-	// `racine`, where the session runs, is the working root (a worktree stays a
-	// worktree); `principal` is judged.
 	mainTree, root, err := a.chosenRepo(l.Folder)
 	if err != nil {
 		return nil, err
@@ -71,8 +60,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if declare == nil {
 		return nil, contract.NewRefusal("connector cannot declare this session")
 	}
-	// The command is checked before declaring anything (the instruction already
-	// within the limit).
 	resend := resendBrief(l.Thread, l.BriefMsg)
 	instruction, _ := firstPrompt("", nil, l.Instruction, resend, a.goos)
 	model := strings.TrimSpace(l.Model)
@@ -100,8 +87,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err != nil {
 		return nil, contract.NewFailure("session not declared to Odea, agy not started: %v", err)
 	}
-	// the welcome and the instruction within the limit — the short welcome sheet,
-	// then the brief cut with its pointer, if needed (logged).
 	prompt, note := firstPrompt(d.Welcome, func() string { return a.shortSheet(c.SID) }, l.Instruction, resend, a.goos)
 	if note != "" {
 		a.journal("launch %s: %s (session %d)", job, note, c.SID)
@@ -116,7 +101,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: "agy acp", SessionKey: job}, nil
 }
 
-// launchChoice: the requested model, for the log.
 func launchChoice(model string) string {
 	if model != "" {
 		return ", model " + model
@@ -180,7 +164,6 @@ func (a *Agent) identity(c *conversation) [][2]string {
 	return out
 }
 
-// attach: agy's conversation_id of the conversation, persisted.
 func (a *Agent) attach(c *conversation, conv, source string) {
 	a.mu.Lock()
 	already := c.Conversation == conv
@@ -193,16 +176,12 @@ func (a *Agent) attach(c *conversation, conv, source string) {
 	a.journal("spawn %s: agy conversation %s attached (%s)", c.Job, conv, source)
 }
 
-// conversationOf: agy's conversation_id to resume ("": not known yet).
 func (a *Agent) conversationOf(c *conversation) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return c.Conversation
 }
 
-// -- end ---------------------------------------------------------------------------------
-
-// Terminate: contract.Terminates — by the spawn job or the session key.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	job := target.Job
 	key := target.SessionKey
@@ -238,8 +217,6 @@ func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return "conversation " + name + ": turn already finished, no process to stop; will not resume" +
 		a.endScopes(c, target.StopLeftovers), nil
 }
-
-// -- delivery ----------------------------------------------------------------------------
 
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	a.mu.Lock()

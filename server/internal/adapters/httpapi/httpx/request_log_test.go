@@ -10,7 +10,6 @@ import (
 	"time"
 )
 
-// serveLogged runs one request through the access log at the given level.
 func serveLogged(level slog.Level, path string, h http.HandlerFunc) string {
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: level}))
@@ -19,7 +18,6 @@ func serveLogged(level slog.Level, path string, h http.HandlerFunc) string {
 	return logs.String()
 }
 
-// age makes the request look old enough to be slow, without sleeping.
 func age(w http.ResponseWriter) {
 	w.(*responseTracker).start = time.Now().Add(-2 * SlowRequestThreshold)
 }
@@ -118,7 +116,6 @@ func TestRequestLogWaitingRequestIsNotSlow(t *testing.T) {
 
 	h := func(w http.ResponseWriter, _ *http.Request) {
 		age(w)
-		// A recorder has no deadline to clear: only the waiting mark matters here.
 		_ = DisableWriteDeadline(&unwrapOnly{w})
 	}
 	if logs := serveLogged(slog.LevelInfo, "/api/v3/ui/events", h); logs != "" {

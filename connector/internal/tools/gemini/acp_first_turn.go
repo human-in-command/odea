@@ -6,8 +6,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// firstACPTurnFailed: reports a failed first ACP turn — gave up when the
-// provider withdrew the model, quota exhaustion via noteOutOfCredit, else TurnFailed.
 func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
 	if a.modelGone(c.Key, true, cause.Error()) {
 		return
@@ -19,9 +17,6 @@ func (a *Agent) firstACPTurnFailed(c *conversation, cause error) {
 	a.TurnFailed(c.Key, true, cause.Error())
 }
 
-// followFirstACPTurn: runs the first turn of a spawn in `agy acp`, keeps the
-// engine alive for its background tasks / subagents and the following turns, then
-// wakes delivery if messages were waiting.
 func (a *Agent) followFirstACPTurn(c *conversation, bin, prompt string, args []string, extraEnv map[string]string, initialMCP []json.RawMessage) {
 	promptID := nextPromptID()
 	since := a.beginACPTurn(c, promptID, true, nil, -1)

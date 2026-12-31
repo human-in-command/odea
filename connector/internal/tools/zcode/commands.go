@@ -22,22 +22,13 @@ func ModeOf(permission string) string {
 
 func (*ZCode) LaunchModeFor(permission string) string { return ModeOf(permission) }
 
-// LaunchEnv: the connector's environment without what belongs to another
-// session, plus the machine configuration, the role, the mailbox and the CLI in
-// Node mode (like the `~/.local/bin/zcode` launcher) — common core with
-// `tools/claude` in `machine.LaunchEnv`.
 func LaunchEnv(base []string, extra map[string]string, role string) []string {
 	return machine.LaunchEnv(base, discardedEnv, extra, role,
 		[2]string{"ZCODE_MESSAGE_ENABLED", "1"}, [2]string{"ELECTRON_RUN_AS_NODE", "1"})
 }
 
-// cliLine: the CLI command line from its binary. The ZCode desktop app
-// (`ZCode.exe` on Windows, `/opt/ZCode/zcode` on Linux) EMBEDS the CLI: its script
-// (`resources/glm/zcode.cjs`, next to the binary) goes as first argument, the app
-// then running as Node — LaunchEnv sets `ELECTRON_RUN_AS_NODE=1`, like the
-// official `~/.local/bin/zcode` launcher. A configured `.cmd`/`.bat` (a Windows
-// machine that sets one) goes through `cmd.exe`: CreateProcess does not run
-// scripts. A direct CLI in the PATH goes as is.
+// The ZCode app embeds the CLI: its script (`resources/glm/zcode.cjs`) goes first, the app running as Node
+// (`ELECTRON_RUN_AS_NODE=1`). A `.cmd`/`.bat` goes through `cmd.exe`: CreateProcess does not run scripts.
 func cliLine(binary, script, goos string) []string {
 	if goos == "windows" {
 		switch filepath.Ext(strings.ToLower(binary)) {
@@ -51,8 +42,6 @@ func cliLine(binary, script, goos string) []string {
 	return []string{binary}
 }
 
-// scriptCLI: the script of the embedded CLI next to the app binary ("": none — the
-// binary is the CLI itself, or a launcher that knows it).
 func scriptCLI(binary string) string {
 	s := filepath.Join(machine.Dir(machine.RealPath(binary)), "resources", "glm", "zcode.cjs")
 	if machine.IsRegularFile(s) {
@@ -61,8 +50,6 @@ func scriptCLI(binary string) string {
 	return ""
 }
 
-// ResumeText: the waiting messages grouped into a single turn, in order, under
-// promptMax bytes; also returns the files kept.
 func ResumeText(msgFiles []string) (string, []string) {
 	var b strings.Builder
 	b.WriteString(resumeHeader)

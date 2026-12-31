@@ -13,8 +13,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// HumanAddressSuffix is the pseudo-machine suffix carried by human addresses
-// (<login>@odea). It is reserved and cannot be enrolled as a new machine name.
+// Reserved: it cannot be enrolled as a new machine name.
 const HumanAddressSuffix = "odea"
 
 const AgentTypeHuman = "human"
@@ -39,8 +38,6 @@ func FormatViewedAgentHandle(name, machine string, humanAddress, hidden bool) st
 	return FormatAgentHandle(name, machine, humanAddress)
 }
 
-// FormatHumanHandle returns the canonical human address (<name>@odea) for a
-// user login or human agent name, or "" when name is blank.
 func FormatHumanHandle(name string) string {
 	n := strings.TrimSpace(name)
 	if n == "" {
@@ -49,22 +46,17 @@ func FormatHumanHandle(name string) string {
 	return n + "@" + HumanAddressSuffix
 }
 
-// IsHumanAddressSuffix reports whether machineName matches the reserved human
-// address suffix ("odea", case-insensitive).
 func IsHumanAddressSuffix(machineName string) bool {
 	return strings.EqualFold(strings.TrimSpace(machineName), HumanAddressSuffix)
 }
 
-// RedactedString wraps sensitive credentials so they are never emitted to logs.
+// Sensitive credentials are never emitted to logs.
 type RedactedString string
 
-// MarshalText implements encoding.TextMarshaler, which JSON uses: it writes the
-// placeholder.
 func (r RedactedString) MarshalText() ([]byte, error) {
 	return []byte(r.String()), nil
 }
 
-// LogValue implements slog.LogValuer and always returns a redacted placeholder.
 func (RedactedString) LogValue() slog.Value {
 	return slog.StringValue("[REDACTED]")
 }
@@ -98,8 +90,7 @@ type Actor struct {
 	MachineID          int64
 	MachineName        string
 	MachineIsInterface bool
-	// LaunchesElsewhere: the machine's agents may launch on their owner's other machines.
-	LaunchesElsewhere bool
+	LaunchesElsewhere  bool
 
 	SessionID   int64
 	SessionCode string
@@ -120,8 +111,7 @@ func (a Actor) IsHuman() bool {
 	return a.Kind == ActorOperator || IsHumanAgentType(a.AgentType)
 }
 
-// CanAdmin reports whether the actor is the platform administrator, signed in to
-// the interface. No machine token carries this right.
+// No machine token carries this right.
 func (a Actor) CanAdmin() bool {
 	return a.Kind == ActorOperator && a.PlatformAdmin
 }
@@ -155,7 +145,6 @@ func ActorAuthorLabel(actor Actor) string {
 	return "system"
 }
 
-// User is a human account on the Odea platform.
 type User struct {
 	ID            int64
 	Login         string
@@ -182,7 +171,6 @@ type Team struct {
 	CreatedAt      time.Time
 }
 
-// UISession represents an authenticated human web interface cookie session.
 type UISession struct {
 	TokenHash  string
 	UserID     int64
@@ -199,10 +187,9 @@ type Machine struct {
 	OwnerUserID int64
 	Name        string
 	Kind        string
-	IsOperator  bool // a legacy administration entry or an interface entry: never enrollable
+	IsOperator  bool
 	IsInterface bool
-	// LaunchesElsewhere: its agents may launch on their owner's other machines. Only the
-	// owner sets it, in the interface.
+	// Only the owner sets it, in the interface.
 	LaunchesElsewhere bool
 	System            []byte
 	Capabilities      []byte
@@ -233,7 +220,6 @@ type Enrollment struct {
 	DeliveredAt     *time.Time
 }
 
-// MachineToken represents a hashed bearer token issued to an enrolled machine.
 type MachineToken struct {
 	ID            int64
 	MachineID     int64
@@ -280,12 +266,9 @@ type Session struct {
 	InstallationID *int64
 	ToolAccountID  *int64
 	Model          string
-	// NewsThrough is the last announcement a new session is born with (AgentNews).
-	NewsThrough int
-	// TaskContract is the optional JSONB ephemeral task worker contract.
-	TaskContract []byte
-	// SecretHash is the hash of the session's secret; "" when the session is
-	// not protected. Never written to JSON, never printed (see SessionSecretHash).
+	NewsThrough    int
+	TaskContract   []byte
+	// Never written to JSON, never printed (see SessionSecretHash).
 	SecretHash SessionSecretHash `json:"-"`
 }
 
@@ -331,7 +314,6 @@ type Gateway struct {
 	IssuerSuspended bool
 }
 
-// Bounds of a personal code, counted in characters.
 const (
 	PersonalCodeMinLength = 8
 	PersonalCodeMaxLength = 160
@@ -339,8 +321,6 @@ const (
 
 const BrowserSessionTTL = 30 * 24 * time.Hour
 
-// ValidateLogin returns the canonical form of a user login: 2 to 63 lowercase
-// ASCII letters, digits or hyphens, not starting with a hyphen.
 func ValidateLogin(raw string) (string, *Refusal) {
 	login := strings.ToLower(strings.TrimSpace(raw))
 	outside := func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' }
@@ -355,8 +335,6 @@ func ValidateLogin(raw string) (string, *Refusal) {
 	return login, nil
 }
 
-// ValidateEmail returns the canonical form of an e-mail address: no space, one
-// "@" after a non-empty local part, and a dotted domain without empty labels.
 func ValidateEmail(raw string) (string, *Refusal) {
 	email := strings.ToLower(strings.TrimSpace(raw))
 	local, host, found := strings.Cut(email, "@")
@@ -377,8 +355,7 @@ func ValidateEmail(raw string) (string, *Refusal) {
 	return email, nil
 }
 
-// ValidatePersonalCode checks the length of a personal code. The caller passes
-// the normalized text, the one that gets hashed.
+// The caller passes the normalized text, the one that gets hashed.
 func ValidatePersonalCode(normalized string) *Refusal {
 	n := utf8.RuneCountInString(normalized)
 	if n < PersonalCodeMinLength || n > PersonalCodeMaxLength {
@@ -428,8 +405,6 @@ func ValidateMachineName(raw string) (string, *Refusal) {
 	return name, nil
 }
 
-// OperatorEntryNotEnrollable: an administration entry is not a machine, no
-// enrollment.
 func OperatorEntryNotEnrollable() *Refusal {
 	return Conflict(
 		apiv3.CodeInvalidMachine,

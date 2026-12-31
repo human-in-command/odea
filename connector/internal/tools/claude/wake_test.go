@@ -1,9 +1,5 @@
 package claude
 
-// The wake-up of a dead conversation, without process or registry (machine and
-// start simulated, temporary directories, real Unix socket for the live
-// channel) — template of zcode/launch_test.go.
-
 import (
 	"os"
 	"path/filepath"
@@ -30,7 +26,6 @@ func (m *simulatedMachine) ProcessAlive(pid int, _ string) (bool, error) {
 }
 func (m *simulatedMachine) ProcessStart(int) (string, error) { return "1", nil }
 
-// SystemErrorName: nothing (Deliver outside the table quotes the socket error).
 func (m *simulatedMachine) SystemErrorName(uintptr) string { return "" }
 
 func (m *simulatedMachine) put(pid int, v bool) {
@@ -92,7 +87,6 @@ func (b *bench) turnCount() int {
 	return len(b.turns)
 }
 
-// finish: the resume turn ends, successfully or not.
 func (b *bench) finish(t simulatedTurn, succeeded bool) {
 	body := `{"type":"result","subtype":"success","result":"OK"}`
 	if !succeeded {
@@ -108,7 +102,6 @@ func (b *bench) delivery(key, socket string) *claudeDelivery {
 	return &claudeDelivery{tool: b.c, key: key, socket: socket, stop: make(chan struct{})}
 }
 
-// known: a conversation the connector spawned (table).
 func (b *bench) known(job, key, folder string) {
 	b.c.recordLaunched(job, key, contract.Launch{Folder: folder, Permission: "bypassPermissions",
 		Role: "roleur"}, "/x/claude")
@@ -126,7 +119,7 @@ func TestPureCommands(t *testing.T) {
 	f2 := filepath.Join(d, "0002-agora-b.json")
 	os.WriteFile(f1, []byte(`{"content": "premier"}`), 0o600)
 	os.WriteFile(f2, []byte(`{"content": "second"}`), 0o600)
-	text, taken := ResumeText([]string{f1, f2}) // in name order
+	text, taken := ResumeText([]string{f1, f2})
 	if len(taken) != 2 || strings.Index(text, "premier") > strings.Index(text, "second") {
 		t.Errorf("regroupement : %q %v", text, taken)
 	}
@@ -143,8 +136,6 @@ func TestPureCommands(t *testing.T) {
 	}
 }
 
-// (e) a conversation outside the table (opened on the desktop, driven remotely
-// without the connector): never touched.
 func TestConversationOutsideTable(t *testing.T) {
 	b := newBench(t)
 	l := b.delivery("cse_bureau", filepath.Join(t.TempDir(), "morte.sock"))
@@ -160,8 +151,6 @@ func TestConversationOutsideTable(t *testing.T) {
 	}
 }
 
-// The polling of a known conversation: dead, it stays served (wakeable); ended,
-// the end is already decided.
 func TestPulseKnownConversation(t *testing.T) {
 	b := newBench(t)
 	key := "cse_03PoUlS"
@@ -177,9 +166,6 @@ func TestPulseKnownConversation(t *testing.T) {
 	}
 }
 
-// Re-linking (Refresh / hook shim demarrer) brings a conversation into a
-// table; LocalSessionIn resolves it dead, the "process not found" refusal
-// stays for the others.
 func TestLinkAndResolve(t *testing.T) {
 	b := newBench(t)
 	key := "cse_04ReLiE"
@@ -199,13 +185,11 @@ func TestLinkAndResolve(t *testing.T) {
 	}
 }
 
-// (f) an ended conversation is forgotten after 7 days; a recent one stays.
 func TestForgottenAfterSevenDays(t *testing.T) {
 	b := newBench(t)
 	b.known("job1", "cse_vieille", t.TempDir())
 	b.c.terminateConversation("job1")
 	b.known("job2", "cse_recente", t.TempDir())
-	// the ended one is more than 7 days old (forgetting is judged at loading)
 	b.c.lmu.Lock()
 	b.c.byKey("cse_vieille").LaunchedAt = float64(time.Now().Add(-8 * 24 * time.Hour).Unix())
 	b.c.persist()
@@ -271,7 +255,6 @@ func TestWakeFailureBackoff(t *testing.T) {
 		}
 	}
 
-	// A successful wake resets the backoff to the first step (30s).
 	b.c.drive(l)
 	b.finish(b.last(), true)
 	b.c.drive(l)
@@ -332,7 +315,6 @@ func TestResumeTurnReportsExhaustedPlan(t *testing.T) {
 		t.Fatalf("quota refusal should not report a turn failure, got %d", turnFailures)
 	}
 
-	// Non-quota failure: does not trigger OnPlanExhausted, reports TurnFailed.
 	b.c.lmu.Lock()
 	b.c.byKey(key).nextTry = time.Time{}
 	b.c.lmu.Unlock()

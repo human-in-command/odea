@@ -1,29 +1,7 @@
 package codex
 
-// Approval of Odea's hooks in Codex. Codex only runs a new or changed hook once
-// it is approved (`/hooks`); the approval is the hook's hash (`trusted_hash`)
-// written into `config.toml`, `[hooks.state."<key>"]`. Neither YOLO mode
-// (`--dangerously-bypass-approvals-and-sandbox`, `approval_policy = never`) nor
-// directory trust skips it (measured).
-//
-// Rule (the human's decision): Odea approves ITS hooks on its own, when
-// installing them (Set: installation, and repair at startup when the command has
-// changed — the hash changes with it, Codex then considers it "modified"). It only
-// approves OUR hooks (command recognized by hooks.IsOurs, in the user's
-// hooks.json, never a managed hook), never other people's; it backs up
-// config.toml before writing, and writes through the daemon itself
-// (config/batchWrite, upsert of `hooks.state`: the rest of the file is kept,
-// measured), with the hash the daemon computes (hooks/list, currentHash —
-// re-read on each call, measured) — never a hash recomputed here. Daemon absent
-// or refusing: installation succeeds anyway and the report says "to be approved
-// in Codex (/hooks)". And each time the daemon is joined (approveOnJunction),
-// our hooks still unapproved are approved: a daemon absent at installation leaves
-// no gap. The connector joins the daemon as soon as it starts (Join, through
-// RepairHooks), even without a Codex session — without approved hooks, none
-// would declare itself. Verify stays read-only (`odea etat`).
-//
-// The trust of a directory (`[projects."<path>"] trust_level`) is never written
-// here; a spawn follows Odea's "repository ticked" box (approval.go).
+// Codex runs a hook only once approved (its hash in config.toml). Odea approves only its own hooks, through the daemon, at install and on each join;
+// the hash is the daemon's, never recomputed here. Verify stays read-only.
 
 import (
 	"encoding/json"
@@ -48,8 +26,7 @@ type ListedHook struct {
 	TrustStatus string `json:"trustStatus"`
 }
 
-// ListHooks: hooks/list for `cwd` (the home directory is enough for the
-// user's hooks).
+// The home directory is enough for the user's hooks.
 func (d *Daemon) ListHooks(cwd string) ([]ListedHook, error) {
 	r, err := d.Do("hooks/list", struct {
 		CWDs []string `json:"cwds"`
@@ -86,8 +63,6 @@ func ourHooks(l []ListedHook, file string) []ListedHook {
 	return out
 }
 
-// HooksToApprove: our hooks that Codex considers unapproved, and the number of
-// ours it sees (read-only).
 func (c *Codex) HooksToApprove() ([]ListedHook, int, error) {
 	d := c.Daemon()
 	if !d.AwaitReady(readyWait) {
@@ -114,10 +89,7 @@ var (
 	errAlreadyWritten = errors.New("approval already written, no effect on Codex")
 )
 
-// ApproveOurHooks: writes the hash of our unapproved hooks (new or modified);
-// `sauvegardes`: the machine's backup directory. Returns a report line. The same
-// hash is never written twice by the same connector: if Codex still considers it
-// unapproved after the write, Odea does not insist (no approval loop).
+// The same hash is never written twice: if Codex still considers it unapproved after the write, Odea does not insist (no approval loop).
 func (c *Codex) ApproveOurHooks(backups string) (string, error) {
 	c.amu.Lock()
 	defer c.amu.Unlock()
@@ -185,12 +157,7 @@ func (c *Codex) ApproveOurHooks(backups string) (string, error) {
 	return l, nil
 }
 
-// approveOnJunction: each time the daemon is joined (Daemon.OnJunction), our
-// hooks still unapproved are approved — the case of a daemon absent at
-// installation (at that moment it often is not running yet: the TUI starts it).
-// Never blocking; in the log: one line per approval made, a failure once (the same
-// one is not repeated); nothing when everything is approved, when our hooks are
-// not installed, or when the hash has already been written.
+// Runs at each join: the daemon is often not running yet at install (the TUI starts it). Never blocks; a failure is logged once.
 func (c *Codex) approveOnJunction() {
 	ch, err := state.Here()
 	if err != nil {

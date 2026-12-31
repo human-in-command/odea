@@ -2,11 +2,9 @@
 
 package dsh
 
-// The CLI is an npm batch launcher (`dsh.cmd`): it must never go through
-// cmd.exe (the command line of a .cmd is re-parsed), so the turn's arguments
-// travel in environment variables and the call goes through the `.ps1` npm
-// ships beside the `.cmd` (the pi pattern). The process-tree kill lives in
-// the shared spine (tools/turnspine).
+// The CLI is an npm batch launcher (`dsh.cmd`): it must never go through cmd.exe, which
+// re-parses the command line, so the arguments travel in environment variables and the
+// `.ps1` npm ships beside it is called (the pi pattern).
 
 import (
 	"fmt"
@@ -14,8 +12,6 @@ import (
 	"strings"
 )
 
-// wrapCommand: on Windows, a `.cmd` bin is called through powershell with
-// the arguments in ODEA_DSH_A<n> environment variables.
 func wrapCommand(argv []string, env *[]string) []string {
 	if len(argv) == 0 {
 		return argv

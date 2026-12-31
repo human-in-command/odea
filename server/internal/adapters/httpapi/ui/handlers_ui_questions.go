@@ -170,7 +170,6 @@ func (h *Handler) handleUICloseQuestion(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// handleUIRemindQuestion sets a "Remind me" time on a question card for the signed-in person.
 func (h *Handler) handleUIRemindQuestion(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

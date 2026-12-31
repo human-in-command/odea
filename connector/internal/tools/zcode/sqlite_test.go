@@ -1,10 +1,5 @@
 package zcode
 
-// Tests of the read-failure fix: a failure to read the database is logged with its
-// exact error, the immutable=1 fallback reads the consolidated data (without the
-// WAL), and the throttle only says one line per session and per change of error —
-// not one per measurement.
-
 import (
 	"context"
 	"database/sql"
@@ -49,8 +44,7 @@ func journalLines(s string) []string {
 
 var errFakeRo = errors.New("faux pilote : la lecture ro est refusée")
 
-// fakeDriverRo: a driver that fails every query — mode=ro failing (on Windows,
-// modernc refuses the hot database), set by refuseRo to see the fallback.
+// On Windows modernc refuses mode=ro on the hot database; this fake stands in for it.
 type fakeDriverRo struct{}
 
 func (fakeDriverRo) Connect(context.Context) (driver.Conn, error) { return fakeConnRo{}, nil }
@@ -66,8 +60,7 @@ func (fakeConnRo) Prepare(string) (driver.Stmt, error) { return nil, errFakeRo }
 func (fakeConnRo) Close() error                        { return nil }
 func (fakeConnRo) Begin() (driver.Tx, error)           { return nil, errFakeRo }
 
-// refuseRo: every mode=ro opening fails (fake driver), the rest passes — the
-// immutable fallback carries mode=ro too, it must not be targeted.
+// The immutable fallback carries mode=ro too: it must not be targeted.
 func refuseRo(t *testing.T) {
 	t.Helper()
 	old := openBase
@@ -120,9 +113,6 @@ func readableBase(t *testing.T) string {
 	return base
 }
 
-// TestReadMetricFailureLogged: database absent — the failure is said with its exact
-// error (mode=ro, then the fallback which fails too), and is not repeated on the next
-// round: the throttle holds.
 func TestReadMetricFailureLogged(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "absente.sqlite")
 	var m *Metric
@@ -155,9 +145,6 @@ func TestReadMetricFailureLogged(t *testing.T) {
 	}
 }
 
-// TestReadMetricChangedFailureSaid: the same session, another error (the database exists
-// but is not one) — the line is said again, the throttle only silences the identical
-// error.
 func TestReadMetricChangedFailureSaid(t *testing.T) {
 	base := filepath.Join(t.TempDir(), "db.sqlite")
 	first := captureStderr(t, func() { ReadMetric(base, "s") })
@@ -177,9 +164,6 @@ func TestReadMetricChangedFailureSaid(t *testing.T) {
 	}
 }
 
-// TestReadMetricImmutableFallback: mode=ro fails, immutable=1 reads — the measurement
-// lives on the consolidated data, said once; on the next round, it is still alive
-// and the log stays silent.
 func TestReadMetricImmutableFallback(t *testing.T) {
 	base := readableBase(t)
 	refuseRo(t)

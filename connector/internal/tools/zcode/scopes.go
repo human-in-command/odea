@@ -6,8 +6,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// noteEngineScope: the scope of the engine that takes the conversation enters its
-// list, the emptied ones leave it. An engine inside the service has no scope.
+// An engine inside the service has no scope.
 func (z *ZCode) noteEngineScope(r *launchedConversation, mt *heldEngine) {
 	if !mt.detached {
 		return
@@ -29,9 +28,6 @@ func (z *ZCode) noteEngineScope(r *launchedConversation, mt *heldEngine) {
 	z.lmu.Unlock()
 }
 
-// endScopes: the conversation is over, its session closed. Stops the scopes of
-// the engines that held it, except those another conversation of the folder
-// still uses. Returns what to add to the detail of the end.
 func (z *ZCode) endScopes(r *launchedConversation) string {
 	current := ""
 	if ev := z.readEngines()[r.Folder]; ev != nil {
@@ -59,9 +55,8 @@ func (z *ZCode) endScopes(r *launchedConversation) string {
 	return said
 }
 
-// scopeUsed: does another live conversation of the folder use this scope? The one
-// of the folder's current engine serves them all, even those that have not
-// entered it yet. lmu held.
+// Called with lmu held. The folder's current engine serves all its conversations,
+// even those not yet in it.
 func (z *ZCode) scopeUsed(ended *launchedConversation, name, current string) bool {
 	for _, r := range z.launchedList {
 		if r == nil || r == ended || r.Terminated || r.Abandoned || r.Folder != ended.Folder {

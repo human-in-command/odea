@@ -63,11 +63,10 @@ func TestLaunchesGoToTheHighestPace(t *testing.T) {
 func TestPaceExamplesFromSpec(t *testing.T) {
 	t.Run("imminent reset beats lower raw filling", func(t *testing.T) {
 		now := time.Date(2026, 4, 10, 12, 0, 0, 0, time.UTC)
-		resetA := now.Add(36 * time.Hour)  // 1.5d left of 7d -> time_left = 36/168
-		resetB := now.Add(24 * time.Hour)  // 1.0d left of 7d -> time_left = 24/168
-		resetC := now.Add(120 * time.Hour) // 5.0d left of 7d -> time_left = 120/168
+		resetA := now.Add(36 * time.Hour)
+		resetB := now.Add(24 * time.Hour)
+		resetC := now.Add(120 * time.Hour)
 
-		// Include an empty 5h window (no resets_at) on account A: the longest window (week) decides pace.
 		accA := QuotaAccount{
 			Quotas: map[string]float64{"5h": 0, "week": 40},
 			Resets: map[string]*time.Time{"week": &resetA},
@@ -109,7 +108,6 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 		if c := arb.Choose(models, accounts, StandardRank, nil); c == nil || c.Model.Account != "zai" || c.Pace == nil {
 			t.Fatalf("first pick = %+v, want zai with pace", c)
 		}
-		// Without A, B (80% used, resets in 1d, pace 1.4) still beats C (70% used, resets in 5d, pace 0.42).
 		if c := arb.Choose(models[:2], accounts, StandardRank, nil); c == nil || c.Model.Account != "google" {
 			t.Fatalf("second pick = %+v, want google", c)
 		}
@@ -117,9 +115,8 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 
 	t.Run("Claude week vs Cursor month across the calendar", func(t *testing.T) {
 		arb := NewDefaultArbiter()
-		models := []AvailableModel{shareModels[0], shareModels[3]} // anthropic, cursor
+		models := []AvailableModel{shareModels[0], shareModels[3]}
 
-		// Both mid-window: Claude week 30% (pace 1.4) vs Cursor month 20% (pace 1.6) -> Cursor.
 		nowMid := time.Date(2026, 6, 16, 0, 0, 0, 0, time.UTC)
 		claudeMid := paced(nowMid, "week", 30, nowMid.Add(84*time.Hour))
 		cursorMid := paced(nowMid, "month", 20, time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC))
@@ -131,7 +128,6 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 			t.Fatalf("mid-window: picked %+v, want cursor", c)
 		}
 
-		// Cursor on the 25th (5 days left of 30 -> pace 4.8), Claude on Tuesday (5 days left of 7 -> pace ~0.98) -> Cursor.
 		now25 := time.Date(2026, 6, 26, 0, 0, 0, 0, time.UTC)
 		claudeTue := paced(now25, "week", 30, now25.Add(5*24*time.Hour))
 		cursor25 := paced(now25, "month", 20, time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC))
@@ -143,7 +139,6 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 			t.Fatalf("25th vs Tuesday: picked %+v, want cursor", c)
 		}
 
-		// Cursor on the 3rd (27 days left of 30 -> pace ~0.89), Claude on Saturday (2 days left of 7 -> pace 2.45) -> Claude.
 		now3 := time.Date(2026, 6, 4, 0, 0, 0, 0, time.UTC)
 		claudeSat := paced(now3, "week", 30, now3.Add(2*24*time.Hour))
 		cursor3 := paced(now3, "month", 20, time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC))
@@ -165,9 +160,8 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 			Resets: map[string]*time.Time{"5h": &reset5h, "week": &resetWeek},
 			Now:    now,
 		}
-		google := paced(now, "week", 75, resetWeek) // pace = 0.25 / 0.5 = 0.5
+		google := paced(now, "week", 75, resetWeek)
 
-		// Pace comes from the longest window (week = 1.0), while tier comes from 5h (98% -> nearlyFull).
 		pClaude, ok := claude.Pace()
 		if !ok {
 			t.Fatal("Claude pace unknown")
@@ -185,7 +179,6 @@ func TestPaceExamplesFromSpec(t *testing.T) {
 func TestPaceEdgeCases(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 
-	// Last-hour clamp: 10 minutes left on a 7-day week clamps time_left to 1h / 168h.
 	soon := now.Add(10 * time.Minute)
 	accSoon := paced(now, "week", 50, soon)
 	p, ok := accSoon.Pace()
@@ -194,7 +187,6 @@ func TestPaceEdgeCases(t *testing.T) {
 	}
 	assertNear(t, "clamped week pace", p, 0.5/(1.0/168.0), 0.01)
 
-	// Day window.
 	dayReset := now.Add(12 * time.Hour)
 	pDay, ok := paced(now, "day", 40, dayReset).Pace()
 	if !ok {
@@ -202,7 +194,6 @@ func TestPaceEdgeCases(t *testing.T) {
 	}
 	assertNear(t, "day pace", pDay, 0.6/0.5, 0.01)
 
-	// Calendar month clamping on March 31 (previous month Feb has 28 days in 2026 -> 31 days).
 	mar31 := time.Date(2026, 3, 31, 0, 0, 0, 0, time.UTC)
 	if got := calendarMonthLength(mar31); got != 31*24*time.Hour {
 		t.Fatalf("calendarMonthLength(2026-03-31) = %v, want 31d", got)
@@ -212,7 +203,6 @@ func TestPaceEdgeCases(t *testing.T) {
 		t.Fatalf("calendarMonthLength(2026-03-01) = %v, want 28d", got)
 	}
 
-	// Unknown window name uses time_left = 1 (pace = share left).
 	unkReset := now.Add(2 * time.Hour)
 	pUnk, ok := paced(now, "custom", 25, unkReset).Pace()
 	if !ok {
@@ -286,13 +276,11 @@ func TestPlaceOfScopedAccountWithNoApplicableScopeIsUnread(t *testing.T) {
 	}
 	arb := NewDefaultArbiter()
 
-	// Unmatched scope on a scoped account with no default scope -> tierUnread (not tierFull).
 	place := arb.PlaceOf("google", []string{"", "other"}, accounts)
 	if place.tier != tierUnread {
 		t.Fatalf("PlaceOf(unmatched scope) tier = %d, want tierUnread (%d)", place.tier, tierUnread)
 	}
 
-	// Matched saturated scope -> tierFull; matched low scope -> tierRoom.
 	if got := arb.PlaceOf("google", []string{"", "scope-a"}, accounts); got.tier != tierFull {
 		t.Fatalf("PlaceOf(scope-a) tier = %d, want tierFull (%d)", got.tier, tierFull)
 	}
@@ -300,7 +288,6 @@ func TestPlaceOfScopedAccountWithNoApplicableScopeIsUnread(t *testing.T) {
 		t.Fatalf("PlaceOf(scope-b) tier = %d, want tierRoom (%d)", got.tier, tierRoom)
 	}
 
-	// Because unmatched scope is tierUnread, it is preferred over a nearly-full (95%) competitor.
 	models := []AvailableModel{
 		{ID: "claude-sonnet-5-5", Rank: StandardRank, Account: "anthropic", Tool: "claude-code"},
 		{ID: "gemini-4-neon-medium", Rank: StandardRank, Account: "google", Tool: "gemini"},

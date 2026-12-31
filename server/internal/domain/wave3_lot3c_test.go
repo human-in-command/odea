@@ -55,8 +55,6 @@ func TestFormatToolOutageText(t *testing.T) {
 }
 
 func TestFoldChains(t *testing.T) {
-	// Chain: 10 -> 20 -> 30, where 10 was before the window and 20, 30 are seen.
-	// Standalone session: 40.
 	precedent := map[int64]int64{
 		20: 10,
 		30: 20,
@@ -79,14 +77,12 @@ func TestFoldChains(t *testing.T) {
 		t.Fatalf("Folded[40] = %v, want empty", fold.Folded[40])
 	}
 
-	// Cycle safety: 100 -> 101 -> 100 must terminate and pick smallest root (100).
 	cyclic := map[int64]int64{100: 101, 101: 100}
 	cf := FoldChains(cyclic, []int64{100, 101})
 	if cf.Root[100] != 100 || cf.Root[101] != 100 || cf.Head[100] != 101 || cf.Head[101] != 101 {
 		t.Fatalf("unexpected cyclic fold: %+v", cf)
 	}
 
-	// AccumulateCounts and AccumulateSeries.
 	counts := AccumulateCounts(map[int64]int{20: 3, 30: 5, 40: 2}, func(sid int64) int64 { return fold.Head[sid] })
 	if counts[30] != 8 || counts[40] != 2 {
 		t.Fatalf("unexpected accumulated counts: %+v", counts)

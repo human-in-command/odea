@@ -8,19 +8,15 @@ import (
 	"odea/server/internal/domain"
 )
 
-// openRow is a visible open session row.
 func openRow(id int64, code string) overviewSessRow {
 	return overviewSessRow{id: id, code: code}
 }
 
-// endedRow is a visible session row that has ended.
 func endedRow(id int64, code string) overviewSessRow {
 	ended := time.Date(2026, 12, 22, 19, 0, 0, 0, time.UTC)
 	return overviewSessRow{id: id, code: code, endedAt: &ended}
 }
 
-// launcherOf returns the launcher code shown for the chain head head, given the
-// visible rows and the launcher graph the store would return.
 func launcherOf(rows []overviewSessRow, g overviewLauncherGraph, head int64) string {
 	ids := make([]int64, 0, len(rows))
 	codeByID := make(map[int64]string, len(rows))
@@ -33,7 +29,6 @@ func launcherOf(rows []overviewSessRow, g overviewLauncherGraph, head int64) str
 }
 
 func TestLauncherAliveOrNotIsTheFirstListedOne(t *testing.T) {
-	// CHEF(10) launches MID(20), which ended; MID launches DEV(2).
 	rows := []overviewSessRow{openRow(2, "DEV"), endedRow(20, "MID"), openRow(10, "CHEF")}
 	g := overviewLauncherGraph{spawn: map[int64]int64{2: 20, 20: 10}, precedent: map[int64]int64{}}
 	codes := map[int64]string{2: "DEV", 20: "MID", 10: "CHEF"}
@@ -44,7 +39,6 @@ func TestLauncherAliveOrNotIsTheFirstListedOne(t *testing.T) {
 }
 
 func TestLauncherClimbsPastEndedLauncherAndItsLauncher(t *testing.T) {
-	// CHEF(10) launches MID(20), which ended; MID launches DEV(2), which is open.
 	rows := []overviewSessRow{openRow(2, "DEV"), endedRow(20, "MID"), openRow(10, "CHEF")}
 	g := overviewLauncherGraph{
 		spawn:     map[int64]int64{2: 20, 20: 10},
@@ -56,8 +50,6 @@ func TestLauncherClimbsPastEndedLauncherAndItsLauncher(t *testing.T) {
 }
 
 func TestLauncherFollowsRelaunchedLauncherOutsideWindow(t *testing.T) {
-	// CHEF_ANCIEN(1) launched DEV(2), then CHEF_NOUVEAU(11) took over. Session 1 left
-	// the window; its lineage root is shared with the visible head 11.
 	rows := []overviewSessRow{openRow(2, "DEV"), openRow(11, "CHEF_NOUVEAU")}
 	g := overviewLauncherGraph{
 		spawn:     map[int64]int64{2: 1},
@@ -69,8 +61,6 @@ func TestLauncherFollowsRelaunchedLauncherOutsideWindow(t *testing.T) {
 }
 
 func TestLauncherIgnoresFailedSuccessor(t *testing.T) {
-	// CHEF(10) is open. A successor 11 was created and never wrote: it is not visible
-	// and not in the graph, so it must not replace CHEF as DEV's launcher.
 	rows := []overviewSessRow{openRow(2, "DEV"), openRow(10, "CHEF")}
 	g := overviewLauncherGraph{
 		spawn:     map[int64]int64{2: 10},
@@ -98,7 +88,6 @@ func TestLauncherHiddenWhenEnded(t *testing.T) {
 }
 
 func TestChainMembersAndWorkIncludeInvisiblePredecessors(t *testing.T) {
-	// Head 2 was relaunched from 1, which is not visible (ended without messages).
 	rows := []overviewSessRow{openRow(2, "NEW")}
 	precedent := map[int64]int64{2: 1}
 	fold := domain.FoldChains(precedent, []int64{2})

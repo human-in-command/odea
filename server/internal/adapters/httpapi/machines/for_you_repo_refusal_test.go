@@ -8,7 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The approval card of For You is built from the details of the typed refusal.
 func TestExtractRepoRefusalInputReadsLaunchDetails(t *testing.T) {
 	ref := domain.Conflict(apiv3.CodeRepositoryNeedsApproval, "why", "do").WithLaunchDetails(apiv3.LaunchRefusalDetails{
 		Machine: new("host"), Tool: new("claude-code"), Repository: new("app"),

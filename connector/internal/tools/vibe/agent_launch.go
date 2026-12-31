@@ -15,8 +15,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// -- spawn -------------------------------------------------------------------------------
-
 func (a *Agent) chosenRepo(folder string) (mainTree, work string, err error) {
 	a.mu.Lock()
 	checked := a.checked
@@ -47,7 +45,6 @@ func (a *Agent) turnEnv(extra map[string]string, role string, sup [][2]string) [
 	return machine.LaunchEnv(os.Environ(), discardedEnv, extra, role, sup...)
 }
 
-// Launch: contract.Launches.
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -60,7 +57,7 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if err := a.approved(mainTree); err != nil {
 		return nil, err
 	}
-	// Before anything is declared: a global server outside the allowlist refuses.
+	// A global server outside the allowlist refuses before anything is declared.
 	env := l.Env
 	if len(env) == 0 {
 		env = a.confEnv()
@@ -186,9 +183,7 @@ func (a *Agent) identity(c *conversation) [][2]string {
 	return out
 }
 
-// collectResult: gathers turn output from stdout streaming JSON, Vibe 3.x
-// `--output-dir/export.json` + `session/meta.json`, and falls back to
-// `$VIBE_HOME/logs/session/` (for Vibe 2.22.x or missing export).
+// Vibe 3.x writes `--output-dir/export.json` and `session/meta.json`; Vibe 2.22.x, or a missing export, falls back to `$VIBE_HOME/logs/session/`.
 func (a *Agent) collectResult(c *conversation, output, errs string, exitErr error, outputDir string, startedAt time.Time) (Result, string) {
 	streamRes := ParseOutput(output)
 	var exportRes, metaRes Result
@@ -273,10 +268,7 @@ func (a *Agent) renderFirstTurn(c *conversation, output string, errTurn error, e
 	a.reportKeyAccepted(c)
 }
 
-// attach: records or advances the Vibe session UUID for this conversation.
-// In Vibe headless mode, `--resume` may write a new session snapshot carrying
-// the full history, so updating `c.Conversation` ensures the next turn resumes
-// the latest state.
+// `--resume` may write a new session snapshot carrying the full history: the next turn must resume the latest one.
 func (a *Agent) attach(c *conversation, conv, source string) {
 	a.mu.Lock()
 	already := c.Conversation == conv

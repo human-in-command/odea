@@ -78,7 +78,7 @@ func memoryRecallHugeInput(huge string) MemoryRecallInput {
 
 func TestMemoryRecallStaysUnderCapWithHugeTexts(t *testing.T) {
 	t.Parallel()
-	huge := strings.Repeat("Lorem ipsum é漢🙂\n\t", 60_000) // about 1.3 MB, built once
+	huge := strings.Repeat("Lorem ipsum é漢🙂\n\t", 60_000)
 	r := RenderMemoryRecall(memoryRecallHugeInput(huge))
 	memoryRecallRunes(t, r)
 	for _, b := range []MemoryRecallBlock{
@@ -183,7 +183,7 @@ func TestMemoryRecallUsesSummaryBeforeContent(t *testing.T) {
 
 func TestMemoryRecallGivesUnusedSpaceToMessages(t *testing.T) {
 	t.Parallel()
-	text := strings.Repeat("word ", 80) // 400 runes: under the per-message cap
+	text := strings.Repeat("word ", 80)
 	msgs := memoryRecallMessages(6, text)
 	r := RenderMemoryRecall(MemoryRecallInput{Thread: MemoryRecallThread{ID: 7}, Messages: msgs})
 	n := memoryRecallRunes(t, r)
@@ -277,10 +277,6 @@ func TestClipMemoryRecallRunesNeverSplitsARune(t *testing.T) {
 	}
 }
 
-// The since-note line lists exactly the decisions answered strictly after
-// the deposit — the exact instants are compared, so of two decisions of the
-// deposit day only the one after the note is listed — and shows none when the
-// note postdates them all or when the caller took over from no one (#2116).
 func TestMemoryRecallDecisionsSinceTheHandoffNote(t *testing.T) {
 	t.Parallel()
 	noteAt := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
@@ -331,8 +327,6 @@ func TestMemoryRecallSinceNoteKeepsTheLastHumanDecision(t *testing.T) {
 	}
 }
 
-// The count is a floor when the caller reads fewer decisions than exist, and
-// the singular gets no plural s.
 func TestMemoryRecallSinceNoteCountsAtLeastWhenClipped(t *testing.T) {
 	t.Parallel()
 	noteAt := memoryRecallT0
@@ -346,8 +340,6 @@ func TestMemoryRecallSinceNoteCountsAtLeastWhenClipped(t *testing.T) {
 	}
 }
 
-// The since-note line rides inside the existing thread-decisions budget: a
-// huge recall that shows it still fits the cap and reports the cut.
 func TestMemoryRecallSinceNoteStaysUnderTheCap(t *testing.T) {
 	t.Parallel()
 	huge := strings.Repeat("Lorem ipsum é漢🙂\n\t", 60_000)

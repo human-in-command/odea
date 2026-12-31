@@ -12,12 +12,11 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// What becomes of a batch.
 const (
-	turnFailed   = iota // put back in the queue, new attempt later
-	turnInFlight        // sent through ACP: the acknowledgement or the requeue follows in the background
-	turnAbandon         // the conversation is ended: the batch is dropped, without acknowledgement
-	turnWaiting         // a turn of the conversation is already running: put back in the queue, without failure
+	turnFailed   = iota
+	turnInFlight // sent through ACP: the acknowledgement or the requeue follows in the background
+	turnAbandon
+	turnWaiting
 )
 
 var resumeWait = 5 * time.Second
@@ -30,9 +29,7 @@ func finalRefusal(err error) bool {
 	return errors.As(err, &rf)
 }
 
-// noteBlockage: sets the block of a delivery refused by a guard rail; returns
-// true on the change of state (the first time only), so that it is said and
-// persisted only once while it lasts.
+// Returns true only on the change of state, so the block is said and persisted once while it lasts.
 func (a *Agent) noteBlockage(c *conversation, err error) bool {
 	a.mu.Lock()
 	already := c.BlockedBy != ""
@@ -47,8 +44,6 @@ func (a *Agent) noteBlockage(c *conversation, err error) bool {
 	return !already
 }
 
-// clearBlockage: the guard rail no longer refuses (the directory is a repository
-// again…); returns true if a block was lifted, and says so.
 func (a *Agent) clearBlockage(c *conversation) bool {
 	a.mu.Lock()
 	lifted := c.BlockedBy != ""
@@ -140,12 +135,8 @@ func (l *agentDelivery) turn(batch []entry) int {
 	return l.acpTurn(c, bin, folder, role, promptText, ids, batch)
 }
 
-// CurrentTurn: contract.CurrentTurn — only reports a turn that really holds the
-// messages on the machine until it ends (like `claude --resume -p` without a live
-// channel). As long as the `PostInvocation` hook is in place in
-// `<configFolder>/hooks.json`, messages enter in the middle of a turn as soon as
-// the current step ends: announcing after 2 min of a long generation step "will be
-// handed over at the end of the turn" was a false positive.
+// Only true for a turn that holds the messages: with the `PostInvocation` hook in `hooks.json`, messages enter at the end of the current step.
+// Announcing a hand-over at the end of the turn during a long step was a false positive.
 func (l *agentDelivery) CurrentTurn() (string, time.Time, bool) {
 	a := l.tool
 	if a.hooksInPlace() {
@@ -186,8 +177,6 @@ func (l *agentDelivery) Entered() []string {
 	return out
 }
 
-// Pulse: ended by Odea (end decided), or gone from
-// `~/.gemini/antigravity-cli/conversations`.
 func (l *agentDelivery) Pulse() (bool, string, bool) {
 	a := l.tool
 	a.mu.Lock()

@@ -1,10 +1,5 @@
 package zcode
 
-// the measurement contract at adapter level — zcode reads a FILL level (the last
-// `main_turn` request of the local database), and a database that cannot be read
-// returns a failed Context with its reason: no more silence (a machine once showed
-// nothing at all).
-
 import (
 	"path/filepath"
 	"testing"

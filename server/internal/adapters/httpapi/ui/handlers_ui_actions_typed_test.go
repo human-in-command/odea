@@ -14,11 +14,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The typed UI action DTOs must reproduce the exact JSON contract of the
-// previous untyped literals: same keys, nulls for nullable fields, omitempty
-// for optional ones, and [] for non-nil result slices.
+// Typed UI action DTOs reproduce the exact JSON of the former untyped literals: same keys,
+// null, omitempty, [] slices.
 func TestUIActionDTOsJSONContract(t *testing.T) {
-	// Terminate batch: failed entries carry status/reason, done ones state/action_id.
 	failed := TerminateBatchResult{SessionID: 1, Status: 500, Code: "internal_error", Reason: "orchestration not configured"}
 	if failed.OK {
 		t.Fatal("failed result must have ok=false")
@@ -39,7 +37,6 @@ func TestUIActionDTOsJSONContract(t *testing.T) {
 		t.Fatalf("done terminate result: %s", rawD)
 	}
 
-	// Handoff batch: same shape discipline.
 	hid := int64(7)
 	hb := HandoffBatchResult{SessionID: 3, OK: true, HandoffID: &hid, State: "requested"}
 	rawH, _ := json.Marshal(hb)
@@ -47,14 +44,12 @@ func TestUIActionDTOsJSONContract(t *testing.T) {
 		t.Fatalf("handoff result must omit status when absent: %s", rawH)
 	}
 
-	// Handoff note: null deposited_at, body and handoff_note mirror each other.
 	note := HandoffNoteResponse{ID: 1, SessionID: 2, State: "deposited", Body: "n", HandoffNote: "n"}
 	rawN, _ := json.Marshal(note)
 	if !strings.Contains(string(rawN), `"deposited_at":null`) || !strings.Contains(string(rawN), `"handoff_note":"n"`) {
 		t.Fatalf("handoff note: %s", rawN)
 	}
 
-	// Close action: seen and terminal branches.
 	rawS, _ := json.Marshal(CloseActionSeenResponse{ID: 4, Type: "session_permission", State: "requested", Seen: true})
 	if !strings.Contains(string(rawS), `"seen":true`) {
 		t.Fatalf("seen response: %s", rawS)
@@ -65,7 +60,6 @@ func TestUIActionDTOsJSONContract(t *testing.T) {
 		t.Fatalf("terminal response: %s", rawT)
 	}
 
-	// Installation code: machine omitted unless set.
 	inst := InstallationCodeResponse{Code: "ABCD-EFGH", ExpiresAt: "2026-12-15T20:10:00Z", ExpiresIn: 600,
 		Commands: map[string]string{"unix": "curl", "windows": "irm"}}
 	rawI, _ := json.Marshal(inst)
@@ -78,7 +72,6 @@ func TestUIActionDTOsJSONContract(t *testing.T) {
 		t.Fatalf("machine must appear when set: %s", rawI2)
 	}
 
-	// Role/effort responses keep their exact key sets.
 	rawR, _ := json.Marshal(SetSessionRoleResponse{ID: 9, SessionID: 9, Code: "abcde", Role: "dev"})
 	for _, want := range []string{`"id":9`, `"session_id":9`, `"code":"abcde"`, `"role":"dev"`} {
 		if !strings.Contains(string(rawR), want) {

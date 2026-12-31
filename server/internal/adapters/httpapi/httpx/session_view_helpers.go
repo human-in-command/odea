@@ -40,16 +40,12 @@ const (
 	connectorPulseWindow = domain.ConnectorPulseWindow
 )
 
-// ConnectorAlive reports whether a host connector has been seen recently enough
-// (via either machine_tokens.last_used_at or installation telemetry) to be
-// considered online, even when the host has zero active sessions.
+// Recent enough via machine_tokens or installation telemetry to count as online, even with zero
+// active sessions.
 func ConnectorAlive(maxMeasuredAt *time.Time, now time.Time) bool {
 	return maxMeasuredAt != nil && now.Sub(*maxMeasuredAt) <= connectorPulseWindow
 }
 
-// NewestTime returns a copy of the more recent non-nil timestamp between
-// current and candidate, used to fold machine_tokens.last_used_at and
-// installation measured_at into the connector's latest activity timestamp.
 func NewestTime(current, candidate *time.Time) *time.Time {
 	if candidate == nil {
 		return current
@@ -79,9 +75,8 @@ type SessionLiveStateInput struct {
 	CreditPausedUntil *time.Time
 }
 
-// SessionAnswer applies the one answer rule (#895) to the state the runtime
-// gives, so every surface — the pulse, the session sheet, the interface — shows
-// the same answer and the same reason. The rule itself lives in the domain.
+// Applies the one answer rule (#895) so the pulse, session sheet and interface show the same
+// answer and reason; the rule lives in the domain.
 func SessionAnswer(now time.Time, in SessionLiveStateInput) domain.SessionAnswer {
 	return domain.DecideSessionAnswer(domain.SessionAnswerInput{
 		Now:               now,
@@ -101,8 +96,6 @@ type SessionAnswerView struct {
 	Until *string `json:"until"`
 }
 
-// SessionAnswerJSON: the reason to show, or nil when the session will answer. The
-// reason vocabulary is the domain's own.
 func SessionAnswerJSON(a domain.SessionAnswer) *SessionAnswerView {
 	if a.WillAnswer() || strings.TrimSpace(a.Reason) == "" {
 		return nil
@@ -110,8 +103,6 @@ func SessionAnswerJSON(a domain.SessionAnswer) *SessionAnswerView {
 	return &SessionAnswerView{Reason: a.Reason, Until: NullableTimeStr(a.Until)}
 }
 
-// AnswerInputFor fills the answer rule's inputs from the grouped readings of a
-// screen: the subscription the session draws on (#895).
 func AnswerInputFor(base SessionLiveStateInput, subscription domain.DeliverySessionState) SessionLiveStateInput {
 	base.Suspended = subscription.Suspended
 	base.CreditPaused = subscription.CreditPaused
@@ -119,8 +110,7 @@ func AnswerInputFor(base SessionLiveStateInput, subscription domain.DeliverySess
 	return base
 }
 
-// LoadAnswerReadings reads, for a whole screen at once, the subscription each
-// session draws on: one grouped read, never one query per session (#895).
+// One grouped read for a whole screen, never one query per session (#895).
 func (rd *ReadModel) LoadAnswerReadings(ctx context.Context, sessionIDs []int64) map[int64]domain.DeliverySessionState {
 	if rd.ToolAccounts == nil || len(sessionIDs) == 0 {
 		return nil
@@ -132,14 +122,10 @@ func (rd *ReadModel) LoadAnswerReadings(ctx context.Context, sessionIDs []int64)
 	return states
 }
 
-// deriveSessionLiveStateFull: the state to show, answer rule included.
 func deriveSessionLiveStateFull(now time.Time, in SessionLiveStateInput) domain.SessionState {
 	return SessionAnswer(now, in).State
 }
 
-// StructuralSessionLiveState: what the runtime alone says — a deliverer, a
-// heartbeat, a presence, a disconnection — before the answer rule looks at the
-// subscription and the measured progress.
 func StructuralSessionLiveState(now time.Time, in SessionLiveStateInput) domain.SessionState {
 	d := domain.StructuralLiveStateInput{
 		EndedAt:          in.EndedAt,
@@ -299,7 +285,6 @@ func BuildSessionActivityView(now time.Time, endedAt *time.Time, pres *ports.Ses
 	return actObj, inTurn
 }
 
-// PresenceFacts hands a presence to the domain rules.
 func PresenceFacts(endedAt *time.Time, pres *ports.SessionPresence) domain.PresenceFacts {
 	if pres == nil {
 		return domain.PresenceFacts{Ended: endedAt != nil}
@@ -317,7 +302,6 @@ func PresenceFacts(endedAt *time.Time, pres *ports.SessionPresence) domain.Prese
 	}
 }
 
-// SessionWorkState is what a session is doing, from its live presence.
 func SessionWorkState(now time.Time, endedAt *time.Time, pres *ports.SessionPresence) domain.SessionWorkState {
 	if pres == nil {
 		return domain.SessionWorkStateUnknown
@@ -358,8 +342,6 @@ func ParseActionLaunchLevel(paramsRaw []byte) string {
 	return domain.ParseActionLaunchLevel(paramsRaw)
 }
 
-// ResolvedSessionLevelPtr is the typed core: the resolved level, or nil when
-// the session has no model or no level resolves.
 func ResolvedSessionLevelPtr(tool string, model *string, effort string, choices []domain.LevelModelChoice, legacy []domain.UserLevelOverride) *string {
 	if model == nil || strings.TrimSpace(*model) == "" {
 		return nil
@@ -420,8 +402,7 @@ func ToolFamilyName(tool string) string {
 	return domain.ToolFamily(tool)
 }
 
-// ChoiceIndexKey: the lookup key of an inventory choice; path kinds go through
-// domain.RepoPathKey so the Machines view never shows one folder twice.
+// Path kinds go through domain.RepoPathKey, so the Machines view never shows one folder twice.
 func ChoiceIndexKey(kind, key string) string {
 	switch kind {
 	case "repository", "root", "trusted_root":
@@ -439,7 +420,6 @@ func RepoBaseName(key string) string {
 	return key
 }
 
-// SessionBillingTierPtr exposes a typed billing tier, nil when unset.
 func SessionBillingTierPtr(t domain.BillingTier) *domain.BillingTier {
 	if t == "" {
 		return nil

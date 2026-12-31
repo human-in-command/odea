@@ -8,6 +8,7 @@
 .copy-b:hover { color: var(--text); border-color: var(--edging); }
 .copy-b.ok { color: var(--live); border-color: var(--live); }
 .copy-b.refus { color: var(--bad); border-color: var(--bad); }
+.gs-strip-act > .copy-b { position: static; opacity: 1; }
 /* Touch devices lack hover; keep copy button visible. */
 @media (hover: none) {
   .copy-b { opacity: 1; padding: 7px 12px; font-size: 13px; top: 4px; right: 4px; }

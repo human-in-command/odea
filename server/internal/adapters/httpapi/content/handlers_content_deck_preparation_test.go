@@ -33,7 +33,6 @@ func TestDeckPreparationForUIAndChangedAtStamping(t *testing.T) {
 
 	handler := NewHandler(Deps{Clock: ports.NewFakeClock(now)})
 
-	// Preparation on first draft vs next version vs delivered vs agents.
 	draft := domain.Deck{
 		ID: 1, State: "draft", Round: 1, Audience: "human", OwnerAgent: 10,
 		Blocks: []domain.Block{
@@ -60,7 +59,6 @@ func TestDeckPreparationForUIAndChangedAtStamping(t *testing.T) {
 		t.Fatalf("agents preparation = %+v, want nil", prep)
 	}
 
-	// ChangedAt stamping on a delivered human doc edited by an agent before seen_at catches up.
 	operator := domain.Actor{Kind: domain.ActorOperator, UserID: 7}
 	deck := domain.Deck{
 		ID: 2, State: "ready", Round: 1, Audience: "human", ReadyAt: &readyAt,

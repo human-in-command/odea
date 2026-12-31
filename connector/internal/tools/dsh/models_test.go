@@ -62,7 +62,6 @@ func TestWritePatchAndModelPatch(t *testing.T) {
 	if got != "deepseek-official/demo-7b" {
 		t.Fatalf("local patch = %q, want deepseek-official/demo-7b", got)
 	}
-	// the patch body names the route, never the endpoint's id
 	body, err := os.ReadFile(patch)
 	if err != nil {
 		t.Fatal(err)
@@ -72,15 +71,12 @@ func TestWritePatchAndModelPatch(t *testing.T) {
 		strings.Contains(string(body), "ep0") {
 		t.Fatalf("patch body: %q", body)
 	}
-	// no model requested: no patch file
 	if p, err := a.writePatch("dsh-1766000000-3", "local", "", false); err != nil || p != "" {
 		t.Fatalf("empty model: patch %q err %v", p, err)
 	}
-	// a paid model is refused at the patch
 	if _, err := a.writePatch("dsh-1766000000-4", "openrouter", "openrouter/paid-model", false); err == nil {
 		t.Fatal("expected refusal for a paid model on a free account")
 	}
-	// the patch file must exist for modelPatch
 	if _, err := modelPatch(filepath.Join(d, "nope.yml")); err == nil {
 		t.Fatal("expected error for a missing patch file")
 	}
@@ -112,16 +108,13 @@ func TestRouteEnv(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
 	env := []string{"DEEPSEEK_BASE_URL=http://local-endpoint/v1", "DEEPSEEK_API_KEY=set", "PATH=/usr/bin"}
-	// local: base URL present, env kept
 	out, err := a.routeEnv(env, "local")
 	if err != nil || len(out) != len(env) {
 		t.Fatalf("local with base URL: out=%v err=%v", out, err)
 	}
-	// local: no base URL → refusal with the reason (never the paid API)
 	if _, err := a.routeEnv([]string{"DEEPSEEK_API_KEY=set"}, "local"); err == nil {
 		t.Fatal("local without DEEPSEEK_BASE_URL must be refused")
 	}
-	// another named account: the local address is stripped
 	out, err = a.routeEnv(env, "deepseek-official")
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +122,6 @@ func TestRouteEnv(t *testing.T) {
 	if envValue(out, "DEEPSEEK_BASE_URL") != "" || len(out) != len(env)-1 {
 		t.Fatalf("deepseek-official must not inherit the local address: %v", out)
 	}
-	// no account named: the tool's own environment is left alone
 	out, err = a.routeEnv(env, "")
 	if err != nil || len(out) != len(env) {
 		t.Fatalf("no provider: env unchanged: %v %v", out, err)
@@ -138,8 +130,6 @@ func TestRouteEnv(t *testing.T) {
 func TestCatalogModelsForConfOnly(t *testing.T) {
 	t.Parallel()
 	a, _ := newTestAgent(t)
-	// no conf models: empty catalog (the server levels files pick the model,
-	// the launch re-checks it)
 	if got := a.CatalogModelsFor("openrouter"); len(got) != 0 {
 		t.Fatalf("conf-less catalog must be empty, got %v", got)
 	}

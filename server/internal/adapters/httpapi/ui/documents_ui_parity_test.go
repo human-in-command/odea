@@ -165,7 +165,6 @@ func TestKeepDeckViewAndCountViews(t *testing.T) {
 	}
 
 	counts := countDeckViews(items)
-	// Item 3 waits for the human, so it is in For me too: 1, 2 and 3.
 	if counts.ForMe != 3 {
 		t.Fatalf("counts.ForMe = %d, want 3", counts.ForMe)
 	}
@@ -181,12 +180,10 @@ func TestKeepDeckViewAndCountViews(t *testing.T) {
 	if counts.Archived != 1 {
 		t.Fatalf("counts.Archived = %d, want 1", counts.Archived)
 	}
-	// Only live human items with state == "new" (IDs 1 and 3; excludes open, notes, filed, archived).
 	if counts.New != 2 {
 		t.Fatalf("counts.New = %d, want 2", counts.New)
 	}
 
-	// Default empty view excludes filed and archived.
 	liveUnfiled := 0
 	liveAll := 0
 	for _, it := range items {
@@ -435,7 +432,7 @@ func TestDeckInboxItemToJSONCommentAndPinnedByUnchanged(t *testing.T) {
 			CreatedAt:            after.CreatedAt,
 			VersionMax:           after.VersionMax,
 			Resuming:             after.Resuming,
-			Turn:                 "none", // added with the turn field: an item without a turn waits for nobody
+			Turn:                 "none",
 			Question:             after.Question,
 			Decisions:            after.Decisions,
 			ReadyAt:              after.ReadyAt,

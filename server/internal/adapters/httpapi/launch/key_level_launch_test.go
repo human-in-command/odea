@@ -56,7 +56,7 @@ func TestLevelLaunchStartsOnAnAPIKeyThenFallsBackPG17(t *testing.T) {
 				if named != "" {
 					body["tool"] = named
 				}
-				resp, raw := testhttp.RtJSON(t, harness.Srv, http.MethodPost, "/api/v3/ui/sessions/launch", body, harness.OpHeaders)
+				resp, raw := testhttp.RtJSON(t, harness.Srv, http.MethodPost, "/api/v3/sessions/launch", body, harness.OpHeaders)
 				if resp.StatusCode >= http.StatusMultipleChoices {
 					t.Fatalf("launch status=%d body=%s", resp.StatusCode, raw)
 				}

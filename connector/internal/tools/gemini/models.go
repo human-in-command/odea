@@ -1,16 +1,7 @@
 package gemini
 
-// agy's models.
-//
-//   - The catalog: `agy models` (`id<TAB>label`, measured on a Linux server: 27
-//     models, the effort in the identifier — `gemini-4-argon-high`), kept in memory
-//     as long as the binary does not change (six hours at most); a failure is not
-//     retried before five minutes and keeps the last list read; never read: the
-//     default alone. The tool's section in the machine configuration can replace
-//     everything ("modeles").
-//   - The default: DefaultModel (Gemini 4 Argon High), not agy's.
-//   - The turn's model: that of the spawn (agy sets it on each turn; the
-//     end-of-turn JSON does not repeat it).
+// `agy models` is cached for six hours at most; a failure is not retried before five minutes. The default is DefaultModel, not agy's.
+// The turn's model is that of the spawn: agy sets it on each turn, and its end-of-turn JSON does not repeat it.
 
 import (
 	"os"
@@ -22,14 +13,11 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Rates of the catalog cache.
 const (
 	modelsFreshness = 6 * time.Hour
 	modelsRetry     = 5 * time.Minute
 )
 
-// modelRe: a model identifier as the CLI writes it and as Odea accepts it (the
-// server's `RE_MODELE`).
 var modelRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@+\[\]-]{0,99}$`)
 
 // invisibles: the zero-width characters the CLI leaves at the end of some labels
@@ -40,14 +28,12 @@ const defaultModelWindow = 1_048_576
 
 var _ contract.CatalogConsumer = (*Agent)(nil)
 
-// WireCatalog implements contract.CatalogConsumer.
 func (a *Agent) WireCatalog(r contract.CatalogReader) {
 	a.mmu.Lock()
 	a.catalog = r
 	a.mmu.Unlock()
 }
 
-// ModelWindow (pure): minimal pre-fetch fallback window for DefaultModel, 0 otherwise.
 func ModelWindow(id string) int {
 	if strings.EqualFold(strings.TrimSpace(id), DefaultModel) {
 		return defaultModelWindow
@@ -71,7 +57,6 @@ func isRetiredInCatalog(id string, cat contract.CatalogReader) bool {
 	return cat.IsRetired(Tool, id)
 }
 
-// fallbackModels: minimal safe fallback when the CLI and catalog have never answered.
 func fallbackModels() []contract.CatalogModel {
 	return []contract.CatalogModel{{ID: DefaultModel, Label: "Gemini 4 Neon (Medium)", Default: true,
 		Window: defaultModelWindow}}
@@ -86,15 +71,10 @@ func fallbackModelsWithCatalog(cat contract.CatalogReader) []contract.CatalogMod
 	return fallbackModels()
 }
 
-// outputModels: the catalog read from `agy models` without a server catalog.
 func outputModels(output string) []contract.CatalogModel {
 	return outputModelsWithCatalog(output, nil)
 }
 
-// outputModelsWithCatalog: the catalog read from `agy models` — the readable
-// `id<TAB>label` lines, in the CLI's order, without duplicates or retired models,
-// contract.MaxModels at most; the default is DefaultModel if it is there, otherwise
-// the first one. Each entry carries its window when known.
 func outputModelsWithCatalog(output string, cat contract.CatalogReader) []contract.CatalogModel {
 	var out []contract.CatalogModel
 	seenSet := map[string]bool{}
@@ -129,7 +109,6 @@ func outputModelsWithCatalog(output string, cat contract.CatalogReader) []contra
 	return out
 }
 
-// readCLIModels: `<binary> models`, its standard output.
 func readCLIModels(bin string) (string, error) {
 	cmd, end := machine.CommandWithTimeout(30*time.Second, bin, "models")
 	defer end()
@@ -138,8 +117,6 @@ func readCLIModels(bin string) (string, error) {
 	return string(out), err
 }
 
-// CatalogModels: contract.ModelCatalog. The machine configuration first,
-// then the CLI (cached with catalog windows/retired filtering), the fallback last.
 func (a *Agent) CatalogModels() []contract.CatalogModel {
 	if l := contract.ConfModels(a.conf); l != nil {
 		return l
@@ -182,8 +159,6 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return out
 }
 
-// noteModel: the model of the finished turn (that of the spawn), kept and
-// persisted if it changes.
 func (a *Agent) noteModel(c *conversation) {
 	a.mu.Lock()
 	m := c.Model
@@ -197,9 +172,7 @@ func (a *Agent) noteModel(c *conversation) {
 	}
 }
 
-// ReadModel: contract.ReadsModel — the model of the last finished turn, otherwise
-// that of the spawn (known from the start: agy sets it on each turn; a Gemini check
-// saw it "unknown" during the whole first turn).
+// The model is known from the start: agy sets it on each turn; a Gemini check saw it "unknown" during the whole first turn.
 func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -212,11 +185,9 @@ func (a *Agent) ReadModel(s *contract.LocalSession) (string, error) {
 	return "", nil
 }
 
-// reEffort: the effort at the end of an agy identifier (`gemini-4-argon-high`).
 var reEffort = regexp.MustCompile(`-(low|medium|high|xhigh|max)$`)
 
-// ModelEffort (pure): the effort carried by the identifier ("": none — an
-// Orchestrator, whose effort cannot be set).
+// Empty for an Orchestrator, whose effort cannot be set.
 func ModelEffort(m string) string {
 	if x := reEffort.FindStringSubmatch(m); x != nil {
 		return x[1]
@@ -224,7 +195,6 @@ func ModelEffort(m string) string {
 	return ""
 }
 
-// ReadReasoning: contract.ReadsReasoning — the effort of the served model.
 func (a *Agent) ReadReasoning(s *contract.LocalSession) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -240,8 +210,6 @@ func (a *Agent) ReadReasoning(s *contract.LocalSession) string {
 
 func (*Agent) ReadModelCondition(*contract.LocalSession) string { return "" }
 
-// OutOfCreditSign: does the error of a Gemini turn carry a sign of an
-// exhausted quota or rate limit? Pure.
 func OutOfCreditSign(output string) bool {
 	return contract.HasFailureSign(Tool, contract.MarkRefusal, output)
 }

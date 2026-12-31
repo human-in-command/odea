@@ -8,10 +8,8 @@ import (
 	"time"
 )
 
-// #801: the deck handlers build their human state as a named type now; the wire
-// shape of human_state.comment must not move with them. A read row always answers
-// a string, empty when the reader wrote no comment; only a deck with no read row
-// for that human answers null.
+// Wire shape of human_state.comment (#801): a read row always answers a string, empty when no
+// comment; null only without a read row.
 func TestDeckHumanStateCommentShape(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()
@@ -39,7 +37,6 @@ func TestDeckHumanStateCommentShape(t *testing.T) {
 	want := map[int64]any{noRow: nil, noComment: "", withComment: "decided"}
 	tid := strconv.FormatInt(e.threadID, 10)
 
-	// The detail path reads one deck's state.
 	for deckID, expect := range want {
 		path := "/api/v3/threads/" + tid + "/decks/" + strconv.FormatInt(deckID, 10)
 		code, body := e.do(t, http.MethodGet, path, nil)
@@ -55,7 +52,6 @@ func TestDeckHumanStateCommentShape(t *testing.T) {
 		}
 	}
 
-	// The list path reads them in bulk.
 	code, body := e.do(t, http.MethodGet, "/api/v3/ui/threads/"+tid+"/decks?limit=200", nil)
 	if code != http.StatusOK {
 		t.Fatalf("thread decks status = %d body=%v", code, body)

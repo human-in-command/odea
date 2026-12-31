@@ -2,7 +2,6 @@ package domain
 
 import "testing"
 
-// An unreadable project outweighs an unclassified one, and AllSpaces stays visible everywhere.
 func TestThreadSpaceSetKeepsUnreadableHidden(t *testing.T) {
 	got := ThreadSpaceSet([]SpaceSet{{Keys: []string{}}, {Unreadable: true}})
 	if SpaceSetVisible(got, "work") || !SpaceSetVisible(got, SpaceKeyAll) {

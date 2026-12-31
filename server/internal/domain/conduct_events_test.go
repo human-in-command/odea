@@ -47,14 +47,12 @@ func TestDetectVolatileGoalTriggers(t *testing.T) {
 	if got := DetectVolatileGoalTriggers("Stabilize auth middleware"); len(got) != 0 {
 		t.Fatalf("stable goal triggers = %v, want empty", got)
 	}
-	// 2 or 3 tickets (targeted batch) and 2 dates (dated event) must not trigger.
 	if got := DetectVolatileGoalTriggers("Deliver ABC-12, ABC-13 and ABC-14"); len(got) != 0 {
 		t.Fatalf("3-ticket batch triggers = %v, want empty", got)
 	}
 	if got := DetectVolatileGoalTriggers("Demo 08/12 then review 15/12"); len(got) != 0 {
 		t.Fatalf("2-date event triggers = %v, want empty", got)
 	}
-	// 4+ tickets and 3+ dates do trigger.
 	if got := DetectVolatileGoalTriggers("Deliver ABC-12, ABC-13, ABC-14, ABC-15 in progress ✅"); !reflect.DeepEqual(got, []string{"multiple_tickets", "status_log", "status_emoji"}) {
 		t.Fatalf("multi-trigger = %v", got)
 	}
@@ -104,7 +102,6 @@ func TestSecondsSinceAndPrevCharsHelpers(t *testing.T) {
 		t.Fatalf("prevChars = %v, want 11", prevChars)
 	}
 
-	// When another participant spoke most recently, both helpers return nil.
 	peerFirst := []ConductRecentMessage{recent[2], recent[1]}
 	if g := SecondsSinceAuthorLastMessage(peerFirst, author, now); g != nil {
 		t.Fatalf("expected nil gap when peer spoke last, got %d", *g)
@@ -149,7 +146,6 @@ func TestBuildConductWindowReport(t *testing.T) {
 			{Rule: string(ConductRuleBurst), Reminded: 3, Followed: 1, Blocked: 0},
 			{Rule: string(ConductRuleTooLong), Reminded: 6, Followed: 4, Blocked: 0},
 			{Rule: string(apiv3.CodeNotReceived), Reminded: 0, Followed: 0, Blocked: 5},
-			// Defensive clamp: followed > reminded must not yield negative ignored.
 			{Rule: string(ConductRuleGoalStale), Reminded: 2, Followed: 5, Blocked: 0},
 		},
 		[]ConductAgentStats{
@@ -167,7 +163,6 @@ func TestBuildConductWindowReport(t *testing.T) {
 	if report.Totals.FollowRate == nil || *report.Totals.FollowRate != 0.6364 {
 		t.Fatalf("totals follow_rate = %v, want 0.6364", report.Totals.FollowRate)
 	}
-	// Sorted by (reminded + blocked) DESC: too_long (6), not_received (5), burst (3), goal_stale (2).
 	wantOrder := []string{string(ConductRuleTooLong), string(apiv3.CodeNotReceived), string(ConductRuleBurst), string(ConductRuleGoalStale)}
 	gotOrder := make([]string, len(report.ByRule))
 	for i, r := range report.ByRule {
@@ -176,15 +171,12 @@ func TestBuildConductWindowReport(t *testing.T) {
 	if !reflect.DeepEqual(gotOrder, wantOrder) {
 		t.Fatalf("by_rule order = %v, want %v", gotOrder, wantOrder)
 	}
-	// not_received has reminded=0 -> FollowRate must be nil.
 	if report.ByRule[1].FollowRate != nil {
 		t.Fatalf("expected nil follow_rate when reminded=0, got %v", *report.ByRule[1].FollowRate)
 	}
-	// goal_stale clamped: followed=2, ignored=0, rate=1.0.
 	if report.ByRule[3].Followed != 2 || report.ByRule[3].Ignored != 0 || report.ByRule[3].FollowRate == nil || *report.ByRule[3].FollowRate != 1.0 {
 		t.Fatalf("expected clamped goal_stale stats, got %+v", report.ByRule[3])
 	}
-	// Agents sorted by (reminded + blocked) DESC: alpha (13), beta (3).
 	if len(report.ByAgent) != 2 || report.ByAgent[0].AgentHandle != "alpha@host" {
 		t.Fatalf("unexpected agent order: %+v", report.ByAgent)
 	}

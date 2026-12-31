@@ -17,13 +17,8 @@ func prepareTree(c *exec.Cmd) { turnspine.Prepare(c) }
 
 func hideWindow(c *exec.Cmd) { turnspine.HideWindow(c) }
 
-// stopPid: stops the engine's process group, its detached descendants, and its
-// dedicated systemd scope cgroup.
 func stopPid(pid int) error { return turnspine.StopPid(pid) }
 
-// stopRelayProcess: sends SIGTERM to the detached relay (which then cleanly
-// cuts its engine's group), waits up to 4 s for its exit, then sends SIGKILL if it
-// is still alive.
 func stopRelayProcess(pid int, alive func() bool) {
 	stopRelayProcessWith(pid, alive, syscall.Kill, time.Now, time.Sleep)
 }

@@ -60,10 +60,8 @@ func relevantThreadNodes(rows []messagingports.RelevantThreadNodeRow) (map[int64
 		}
 		var key string
 		if r.SessionID != nil && *r.SessionID > 0 {
-			// Session-scoped participant (#<code>): isolate strictly to this session.
 			key = fmt.Sprintf("s:%d", *r.SessionID)
 		} else {
-			// Agent-scoped participant (no #<code>): matches any open session of this agent.
 			key = fmt.Sprintf("a:%d", *r.AgentID)
 		}
 		threadsByKey[key] = append(threadsByKey[key], r.ThreadID)
@@ -71,11 +69,6 @@ func relevantThreadNodes(rows []messagingports.RelevantThreadNodeRow) (map[int64
 	return threadsByID, threadsByKey
 }
 
-// ComputeThreadsWorkingState computes direct and transitive working-agent state
-// for the requested thread IDs in a bounded number of batched queries (no N+1).
-// If threadIDs is empty and includeAllOpen is false, it returns an empty map.
-// When includeAllOpen is true, it returns the working state for all open threads
-// reached by any currently busy session.
 func (h *Handler) ComputeThreadsWorkingState(ctx context.Context, viewerUserID int64, threadIDs []int64, includeAllOpen bool) map[int64]ThreadWorkingState {
 	out := make(map[int64]ThreadWorkingState)
 	if h.deps.Messaging == nil || h.deps.Ephemeral == nil {
@@ -106,8 +99,6 @@ func (h *Handler) ComputeThreadsWorkingState(ctx context.Context, viewerUserID i
 		return out
 	}
 
-	// Build bottom-up spawn/relaunch parent edges: childSessionID -> parentSessionIDs
-	// and childSessionID -> originThreadIDs.
 	spawnParents := make(map[int64][]int64)
 	spawnOriginThreads := make(map[int64][]int64)
 	for _, os := range openSessions {
@@ -121,12 +112,8 @@ func (h *Handler) ComputeThreadsWorkingState(ctx context.Context, viewerUserID i
 
 	threadsByID, threadsByKey := relevantThreadNodes(activity.Nodes)
 
-	// Cycle-safe BFS from active sessions across:
-	// 1. Direct thread participation (s:<sid> and agent-level a:<agent_id> without bleeding to other s:<sid2>).
-	// 2. Bottom-up spawn / relaunch parent chains (child -> parent session, child -> origin_thread_id)
-	//    and upward refers_to chains (a sub-thread referring to a parent lights the parent).
-	// The working state never spreads sideways: agents sharing an open thread without a
-	// human light each other only through an explicit parent link.
+	// The working state never spreads sideways: peers sharing a thread light each other only
+	// through an explicit parent link.
 	prop := &workingStatePropagator{
 		openSessions:       openSessions,
 		spawnParents:       spawnParents,
@@ -153,10 +140,8 @@ func (h *Handler) ComputeThreadsWorkingState(ctx context.Context, viewerUserID i
 	return out
 }
 
-// VisibleWorkingThreadsJSON returns a JSON-ready map of thread_id -> working state
-// restricted to open threads visible to actor, used by GET /api/v3/activity so live
-// polling and SSE refreshes keep transitive working indicators accurate without
-// leaking private threads across users.
+// Restricted to the threads visible to the actor, so live refreshes keep transitive indicators
+// without leaking private threads.
 func (h *Handler) VisibleWorkingThreadsJSON(ctx context.Context, actor domain.Actor) map[string]httpx.WorkingThreadStateJSON {
 	out := make(map[string]httpx.WorkingThreadStateJSON)
 	if h.deps.Messaging == nil {

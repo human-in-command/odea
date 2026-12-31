@@ -53,7 +53,6 @@ func TestMaxLevelApprovalRule(t *testing.T) {
 		}
 	}
 
-	// Without a cited approval: deterministic 409 naming the flag.
 	ref := CheckLevelPermission(agent, MaxRank, nil, now)
 	if ref == nil || ref.Status != 409 || ref.Code != CodeHumanApprovalRequired {
 		t.Fatalf("want 409 %s, got %v", CodeHumanApprovalRequired, ref)
@@ -62,15 +61,12 @@ func TestMaxLevelApprovalRule(t *testing.T) {
 		t.Fatalf("what_to_do must name --approved-by, got %q", ref.WhatToDo)
 	}
 
-	// Human operators are unchanged: no approval needed.
 	if RequiresMaxLevelApproval(Actor{Kind: ActorOperator, UserID: 7}, MaxRank) {
 		t.Fatal("human operator must launch max without approval")
 	}
-	// Ranks below max never need approval.
 	if RequiresMaxLevelApproval(agent, ExpertRank, 0) {
 		t.Fatal("expert level must not need approval")
 	}
-	// A max model alongside a lower level still needs approval.
 	if !RequiresMaxLevelApproval(agent, StandardRank, ModelRank("claude-code", "claude-fable-5-2")) {
 		t.Fatal("a max-rank model must need approval")
 	}
@@ -99,7 +95,6 @@ func TestGuardModelRank(t *testing.T) {
 			t.Fatalf("an unranked Anthropic model must not slip under the threshold, %s got %d", claude, r)
 		}
 	}
-	// Connectors declare unranked defaults outside the Anthropic family.
 	for tool, model := range map[string]string{"cursor": "auto", "grok": "grok-build", "vibe": "some-unranked-vibe-model", "opencode": "some-unranked-model"} {
 		if r := GuardModelRank(tool, model, "", MaxRank, nil, nil); r != 0 {
 			t.Fatalf("an unranked non-Anthropic model must pass, %s/%s got %d", tool, model, r)
@@ -116,8 +111,6 @@ func TestGuardModelRank(t *testing.T) {
 	if r := GuardModelRank("claude-code", "", "", MaxRank, nil, nil); r != 0 {
 		t.Fatalf("a blank model ranks 0, got %d", r)
 	}
-	// The owner's choices rank models: a choice for max, an added model, and
-	// a legacy disabled row that does not lower the model.
 	choices := []LevelModelChoice{
 		{Tool: "claude-code", Provider: "anthropic", LevelRank: MaxRank, ModelID: "claude-opus-5-5"},
 		{Tool: "cursor", LevelRank: StandardRank, ModelID: "some-unranked-model"},
@@ -136,8 +129,6 @@ func TestGuardModelRank(t *testing.T) {
 	}
 }
 
-// Odea never picks max on its own: no alias resolves to it implicitly, and
-// arbitration for any lower level (choice or fallback) never lands on it.
 func TestMaxLevelNeverChosenAutomatically(t *testing.T) {
 	if rank, ref := ParseLevel("auto"); ref == nil || rank == MaxRank {
 		t.Fatalf("'auto' must not resolve to a level, got (%d, %v)", rank, ref)
@@ -152,7 +143,6 @@ func TestMaxLevelNeverChosenAutomatically(t *testing.T) {
 	for _, m := range models {
 		saturated[m.Account] = QuotaAccount{Provider: m.Account, Quotas: map[string]float64{"5h": 100}, Now: now}
 	}
-	// Leave only the max model's account unsaturated: the worst case for a leak.
 	saturated["anthropic"] = QuotaAccount{Provider: "anthropic", Quotas: map[string]float64{"5h": 0}, Now: now}
 	for _, rank := range []int{BasicRank, StandardRank, AdvancedRank, ExpertRank} {
 		for _, accounts := range []map[string]QuotaAccount{{}, saturated} {

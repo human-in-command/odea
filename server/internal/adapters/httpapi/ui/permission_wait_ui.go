@@ -10,12 +10,9 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// permissionWaitInstruction tells where a blocked session's permission can be
-// answered: the card itself never answers the tool.
+// Tells where a blocked permission can be answered; the card itself never answers the tool.
 const permissionWaitInstruction = "Reply in the session's tool."
 
-// BuildPermissionWaitCard renders a permission wait card (or a wait read from
-// raw activity) for the UI.
 func BuildPermissionWaitCard(c uiports.PermissionWaitCard, source string) *httpx.PermissionWaitCard {
 	card := &httpx.PermissionWaitCard{
 		AgentType:   httpx.NullableStrPtr(c.AgentType),
@@ -42,8 +39,6 @@ func BuildPermissionWaitCard(c uiports.PermissionWaitCard, source string) *httpx
 	return card
 }
 
-// LoadOpenPermissionWaitCards returns the open permission wait cards (seen or
-// not) of the sessions owned by the user. Ended sessions are skipped.
 func (h *Handler) LoadOpenPermissionWaitCards(ctx context.Context, ownerUserID int64) []uiports.PermissionWaitCard {
 	if h.deps.UI == nil {
 		return nil
@@ -55,9 +50,6 @@ func (h *Handler) LoadOpenPermissionWaitCards(ctx context.Context, ownerUserID i
 	return out
 }
 
-// LoadThreadActivityPermissionWaits reads, from live activity alone, the
-// sessions of the thread owned by the user that are waiting for a permission
-// right now. Without a command: it is not known.
 func (h *Handler) LoadThreadActivityPermissionWaits(ctx context.Context, ownerUserID, threadID int64, now time.Time) []uiports.PermissionWaitCard {
 	if h.deps.Ephemeral == nil || h.deps.UI == nil {
 		return nil
@@ -92,9 +84,6 @@ func (h *Handler) LoadThreadActivityPermissionWaits(ctx context.Context, ownerUs
 	return out
 }
 
-// MergeThreadPermissionWaits keeps one entry per session of the thread, most
-// precise first: an open permission request, otherwise the wait card (seen or
-// not), otherwise the wait read from raw activity. Oldest wait first.
 func MergeThreadPermissionWaits(requests, waitCards, activity []httpx.PermissionCard, inThread map[int64]struct{}) []httpx.PermissionCard {
 	out := make([]httpx.PermissionCard, 0, len(requests))
 	taken := map[int64]struct{}{}

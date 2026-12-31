@@ -61,7 +61,6 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 		t.Fatalf("expected 3 items, got %#v", items)
 	}
 
-	// Item 0: parsed document event with structured qui + titre.
 	if items[0]["event"] != "document" {
 		t.Fatalf("item[0].event = %#v, want document", items[0]["event"])
 	}
@@ -70,7 +69,6 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 		t.Fatalf("item[0].event_data = %#v", items[0]["event_data"])
 	}
 
-	// Item 1: unparseable document event omits event and event_data for safe raw content fallback.
 	if _, hasEvent := items[1]["event"]; hasEvent {
 		t.Fatalf("item[1] should omit event on fallback, got %#v", items[1]["event"])
 	}
@@ -78,7 +76,6 @@ func TestBuildMessagesPageJSONSystemEventParity(t *testing.T) {
 		t.Fatalf("item[1] should omit event_data on fallback, got %#v", items[1]["event_data"])
 	}
 
-	// Item 2: left event names who left.
 	if items[2]["event"] != "left" {
 		t.Fatalf("item[2].event = %#v, want left", items[2]["event"])
 	}
@@ -96,5 +93,3 @@ func actorName(d map[string]any) string {
 	n, _ := a["name"].(string)
 	return n
 }
-
-// gw is the gateway detail of an event's data.

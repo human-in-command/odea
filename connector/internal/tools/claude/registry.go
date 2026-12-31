@@ -1,5 +1,3 @@
-// Detection of the installation and matching with a session of the registry
-// `~/.claude/sessions/<pid>.json`.
 package claude
 
 import (
@@ -30,8 +28,6 @@ type RegistryEntry struct {
 	BridgeSessionID     json.RawMessage `json:"bridgeSessionId"`
 }
 
-// Binary: the configuration (`binaire`, executable), otherwise `claude` in the
-// PATH or at the known locations.
 func (c *Claude) Binary() string {
 	if c.conf.OrEmpty().Binary != "" {
 		p := machine.Expand(c.conf.OrEmpty().Binary)
@@ -62,8 +58,6 @@ func ExecutableWindows(p string) bool {
 	return false
 }
 
-// DetectInstallation: the binary, and its version (name of the link target,
-// otherwise `claude --version`).
 func (c *Claude) DetectInstallation() (*contract.Installation, error) {
 	b := c.Binary()
 	if b == "" {
@@ -109,10 +103,7 @@ func (c *Claude) Registry() []*RegistryEntry {
 	return out
 }
 
-// RegistryStart: the process start time as Claude Code writes it in its
-// registry: `procStart` (Linux: /proc/<pid>/stat, field 22), otherwise
-// `procStartFt` (Windows: FILETIME of GetProcessTimes, in decimal; read in the
-// 2.1.286 binary), the form of machine.ProcessStart on each system. "" if none.
+// The start time as Claude Code writes it in its registry: `procStart` (Linux, /proc/<pid>/stat field 22), `procStartFt` on Windows (decimal FILETIME; binary 2.1.286).
 func RegistryStart(e *RegistryEntry) string {
 	if e == nil {
 		return ""
@@ -123,7 +114,6 @@ func RegistryStart(e *RegistryEntry) string {
 	return string(e.ProcStartFt)
 }
 
-// pidOf: `int(pid)` as MachineLinux.processus_vivant accepts it.
 func pidOf(raw json.RawMessage) (int, bool) {
 	if !rawIsPresent(raw) {
 		return 0, false
@@ -182,8 +172,7 @@ func (c *Claude) LocalSessionWithRegistry(ref contract.SessionRef, registry cont
 	return c.LocalSessionIn(ref, r)
 }
 
-// KeyWithPID: contract.CompositeKey — a Claude Code process carries a single
-// session: the pid designates it.
+// A Claude Code process carries a single session: the pid designates it.
 func (c *Claude) KeyWithPID() bool { return true }
 
 func findRegistryEntry(registry []*RegistryEntry, pid *int, key string) *RegistryEntry {
@@ -215,11 +204,8 @@ func (c *Claude) LocalSessionIn(ref contract.SessionRef, registry []*RegistryEnt
 	if e := findRegistryEntry(registry, ref.PID, ref.SessionKey); e != nil {
 		return c.session(e, ref), nil
 	}
-	// A conversation the connector knows through its own table (spawned by it, or
-	// linked by a hook shim) stays resolvable without a live process: dead, the
-	// connector wakes it (claude --resume). The "process not found" refusal stays for
-	// the others (desktop, remote driving from another machine) — distinct from this
-	// case.
+	// A conversation the connector knows (spawned or linked by a hook shim) stays resolvable without a live process: dead, it is woken by `claude --resume`.
+	// The "process not found" refusal stays for the others (desktop, remote driving).
 	if ref.SessionKey != "" {
 		if s := c.launchedSessionFallback(ref); s != nil {
 			return s, nil
@@ -277,7 +263,6 @@ func isSocket(p string) (bool, error) {
 	return st.Mode()&fs.ModeSocket != 0, nil
 }
 
-// DeliverCondition follows `condition_livrer`.
 func (c *Claude) DeliverCondition(s *contract.LocalSession) string {
 	if s == nil {
 		return "unreadable session"
@@ -289,7 +274,6 @@ func (c *Claude) DeliverCondition(s *contract.LocalSession) string {
 		return ""
 	}
 	if c.WokenByConnector(s.Key) {
-		// Dead, it is woken by claude --resume when a message arrives.
 		return ""
 	}
 	if s.Socket == "" {

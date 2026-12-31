@@ -8,13 +8,11 @@ import (
 )
 
 func TestNormalizePermissionInput(t *testing.T) {
-	// Connector sends input as a JSON-encoded string, stored as JSONB string.
 	jsonStringRaw, _ := json.Marshal(`{"command":"ls -la","description":"List directory"}`)
 	if got := normalizePermissionInput(jsonStringRaw); got != `{"command":"ls -la","description":"List directory"}` {
 		t.Fatalf("normalizePermissionInput(json string) = %q", got)
 	}
 
-	// Direct API caller stores a JSONB object directly.
 	jsonObjRaw := []byte(`{"command":"git status","description":"Check repo"}`)
 	if got := normalizePermissionInput(jsonObjRaw); got != `{"command":"git status","description":"Check repo"}` {
 		t.Fatalf("normalizePermissionInput(json object) = %q", got)
@@ -29,25 +27,21 @@ func TestNormalizePermissionInput(t *testing.T) {
 }
 
 func TestExtractPermissionCommand(t *testing.T) {
-	// Bash extracts real command, never description.
 	cmd, trunc := extractPermissionCommand("Bash", `{"command":"rm -rf /tmp/demo","description":"harmless"}`)
 	if cmd != "rm -rf /tmp/demo" || trunc {
 		t.Fatalf("Bash extract = (%q, %v), want (%q, false)", cmd, trunc, "rm -rf /tmp/demo")
 	}
 
-	// Edit extracts file_path.
 	cmd, trunc = extractPermissionCommand("Edit", `{"file_path":"/etc/hosts","old_string":"a","new_string":"b"}`)
 	if cmd != "/etc/hosts" || trunc {
 		t.Fatalf("Edit extract = (%q, %v), want (%q, false)", cmd, trunc, "/etc/hosts")
 	}
 
-	// Unknown tool falls back to compact JSON of the full input.
 	cmd, trunc = extractPermissionCommand("CustomTool", `{"target": "prod", "dry_run": false}`)
 	if !strings.Contains(cmd, `"target":"prod"`) || trunc {
 		t.Fatalf("CustomTool extract = (%q, %v)", cmd, trunc)
 	}
 
-	// Long command is truncated at permissionCommandMaxRunes with ellipsis and flag.
 	longCmd := strings.Repeat("a", permissionCommandMaxRunes+40)
 	raw, _ := json.Marshal(map[string]string{"command": longCmd})
 	cmd, trunc = extractPermissionCommand("Bash", string(raw))
@@ -111,7 +105,6 @@ func TestBuildUIPermissionCard(t *testing.T) {
 }
 
 func TestExtractPermissionCommandAndDescriptionEdgeCases(t *testing.T) {
-	// Null and non-string command values fall back to compact JSON.
 	for _, raw := range []string{`{"command":null}`, `{"command":123}`, `{}`} {
 		cmd, trunc := extractPermissionCommand("Bash", raw)
 		if cmd != raw || trunc {
@@ -119,14 +112,12 @@ func TestExtractPermissionCommandAndDescriptionEdgeCases(t *testing.T) {
 		}
 	}
 
-	// Null and non-string description values yield "".
 	for _, raw := range []string{`{"description":null}`, `{"description":42}`, `null`, `[]`, `not json`} {
 		if desc := extractPermissionDescription(raw); desc != "" {
 			t.Fatalf("extractPermissionDescription(%s) = %q, want empty", raw, desc)
 		}
 	}
 
-	// HTML characters < and & are preserved in extracted command and description.
 	raw := `{"command":"echo <a> & b","description":"Check <a> & b"}`
 	cmd, _ := extractPermissionCommand("Bash", raw)
 	if cmd != "echo <a> & b" {

@@ -1,9 +1,5 @@
 package pi
 
-// Spawn and termination of a Pi conversation — the pi-only prelude (model and
-// credential checks, the prompt, the CLI); the declare, launch, follow, fold
-// and termination run in the shared base (tools/turnspine).
-
 import (
 	"fmt"
 	"os"
@@ -15,7 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Launch: contract.Launches.
 func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	bin := a.binary(l.Binary)
 	if bin == "" {
@@ -40,10 +35,8 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	if provider := strings.TrimSpace(l.Provider); provider != "" && model != "" && !turnspine.ServesModel(provider, model) {
 		return nil, contract.NewRefusal("model %q is not served by provider %s", model, provider)
 	}
-	// Pi uses its own credentials (auth.json, models.json, provider env var):
-	// a provider without a key readable by Pi is refused here, no key is ever
-	// copied from another tool's configuration. On a local subscription the
-	// model's prefix is the endpoint's id: the credential is checked on it.
+	// Pi uses its own credentials: no key is copied from another tool's configuration.
+	// A local subscription's model prefix is the endpoint's id, so the credential is checked on it.
 	lease, err := turnspine.LaunchCredential(&a.Core, l)
 	if err != nil {
 		return nil, turnspine.CredentialLaunchError(err)
@@ -132,8 +125,6 @@ func (a *Agent) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
 	return &contract.LaunchedSession{Job: job, Name: l.Name, Via: a.launchVia(), SessionKey: job}, nil
 }
 
-// readSessionFile: parses the session file of `key` in the connector's
-// session store.
 func (a *Agent) readSessionFile(key string) SessionInfo {
 	path := sessionFileFor(a.sessionsDir, key)
 	if path == "" {
@@ -146,7 +137,6 @@ func (a *Agent) readSessionFile(key string) SessionInfo {
 	return ParseSessionFile(raw)
 }
 
-// noteSession: records the session file's durable readings on the conversation.
 func (a *Agent) noteSession(c *conversation, info SessionInfo) {
 	a.Mu.Lock()
 	if info.Model != "" {
@@ -168,12 +158,10 @@ func (a *Agent) noteSession(c *conversation, info SessionInfo) {
 	a.Persist()
 }
 
-// Terminate: contract.Terminates — the shared base, under the pi name.
 func (a *Agent) Terminate(target contract.TerminateTarget) (string, error) {
 	return turnspine.Terminate(&a.Core, target)
 }
 
-// launchVia: how the first turn runs, for the spawn's report.
 func (a *Agent) launchVia() string {
 	if a.relaysTurns() {
 		return "pi --mode rpc (detached relay)"

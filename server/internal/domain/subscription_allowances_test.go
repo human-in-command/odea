@@ -130,7 +130,6 @@ func TestResolveAccountAllowancesWindowSelectionAndExpiry(t *testing.T) {
 	resWeek := now.Add(48 * time.Hour)
 	acc := ToolAccount{ID: 5, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid}
 
-	// 5h and week measured at the same instant: most utilized wins.
 	got := ResolveAccountAllowances(acc, []QuotaWindow{
 		{ToolAccountID: 5, Scope: "", WindowName: "week", Utilization: &uWeek, ResetsAt: &resWeek, MeasuredAt: now},
 		{ToolAccountID: 5, Scope: "", WindowName: "5h", Utilization: &u5h, ResetsAt: &res5h, MeasuredAt: now},
@@ -139,7 +138,6 @@ func TestResolveAccountAllowancesWindowSelectionAndExpiry(t *testing.T) {
 		t.Fatalf("most-used selection = %+v, want 5h at 72.0", got)
 	}
 
-	// Equal utilization: later ResetsAt wins; equal ResetsAt: WindowName asc wins.
 	uTie := 50.0
 	gotTie := ResolveAccountAllowances(acc, []QuotaWindow{
 		{ToolAccountID: 5, Scope: "", WindowName: "5h", Utilization: &uTie, ResetsAt: &res5h, MeasuredAt: now},
@@ -149,7 +147,6 @@ func TestResolveAccountAllowancesWindowSelectionAndExpiry(t *testing.T) {
 		t.Fatalf("tie-breaker ResetsAt = %+v, want week", gotTie)
 	}
 
-	// Expired 100% window is ignored when now is past ResetsAt.
 	expiredAt := now.Add(-time.Minute)
 	uFull := 100.0
 	gotExp := ResolveAccountAllowances(acc, []QuotaWindow{
@@ -160,7 +157,6 @@ func TestResolveAccountAllowancesWindowSelectionAndExpiry(t *testing.T) {
 		t.Fatalf("expired window ignored = %+v, want week at 35.0", gotExp)
 	}
 
-	// Percentage window always beats a balance/solde window regardless of order.
 	pctVal, balVal := 90.0, 120.0
 	pctWin := QuotaWindow{ToolAccountID: 5, Scope: "", WindowName: "week", Utilization: &pctVal, ResetsAt: &resWeek, MeasuredAt: now}
 	balWin := QuotaWindow{ToolAccountID: 5, Scope: "", WindowName: "solde", Utilization: &balVal, MeasuredAt: now}

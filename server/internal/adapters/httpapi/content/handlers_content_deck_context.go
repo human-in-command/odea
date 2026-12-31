@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// LookupDeckActor resolves the acting agent ID, optional session ID, and display name.
 func LookupDeckActor(
 	ctx context.Context,
 	actor domain.Actor,
@@ -49,7 +48,6 @@ func (h *Handler) LookupDeckActor(ctx context.Context, actor domain.Actor) (agen
 	return LookupDeckActor(ctx, actor, h.deps.EnsureHumanAgent, h.deps.LookupHumanDisplayName)
 }
 
-// LoadThreadForDeckAction resolves and validates the target thread for a deck or thread mutation.
 func LoadThreadForDeckAction(
 	ctx context.Context,
 	actor domain.Actor,
@@ -95,8 +93,6 @@ func deckThreadClosedConflict() error {
 	return domain.Conflict(apiv3.CodeThreadClosed, "This thread is closed or archived.", "Reopen the thread before modifying its documents.")
 }
 
-// readSessionDeckThread loads the thread a session works in through the
-// content service.
 func readSessionDeckThread(ctx context.Context, actor domain.Actor, threadID int64, svc *contentapp.Service) (domain.ThreadSummary, error) {
 	if svc == nil {
 		return domain.ThreadSummary{}, domain.NotFound(apiv3.CodeNotFound, "Database unavailable.", "Retry later.")

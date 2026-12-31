@@ -15,9 +15,8 @@ import (
 	"odea/server/internal/testpg"
 )
 
-// A reference gets a name only for a session of an owner present in the
-// thread, whose agent and machine match; a handed over session goes by the
-// name of its successor.
+// A reference names a session only when its owner is in the thread and agent and machine match;
+// a handed-over session takes its successor's name.
 func TestSessionNamesStayWithinTheThread(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

@@ -35,7 +35,6 @@ func TestOverviewWorkWindowStartAlignsOnHalfHour(t *testing.T) {
 	}
 }
 
-// launcherNode is one row of a launcher graph; zero means none.
 type launcherNode struct{ id, spawn, prev, head int64 }
 
 func launcherMaps(nodes ...launcherNode) (spawn, prec, headOf map[int64]int64) {
@@ -119,9 +118,6 @@ func bySession(rows ...WorkBucket) map[int64][]WorkBucket {
 }
 
 func TestOwnedChainWorkSeriesCountsOnlyTheHeadOwnersWork(t *testing.T) {
-	// Head 2 is owned by user 1. Its predecessor 1 is owned by user 1 too and counts.
-	// Predecessor 9 is owned by user 9 (another user's session in a shared chain): its
-	// work must not show up in user 1's chain. Session 3 is not a member of the chain.
 	rows := bySession(
 		WorkBucket{SessionID: 2, OwnerUserID: 1, Bucket: 0, Seconds: 10},
 		WorkBucket{SessionID: 1, OwnerUserID: 1, Bucket: 0, Seconds: 5},

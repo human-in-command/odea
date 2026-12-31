@@ -1,15 +1,8 @@
 package cursor
 
-// Cursor's pointer 2: the IDE's four hooks, and the CLI's two, in `~/.cursor/hooks.json` (the
-// user's file, absent by default), in the form measured on a Windows machine:
-//
-// 	{"version": 1, "hooks": {"sessionStart": [{"command": "…"}], …}}
-//
-// A FLAT list of entries per event (no `matcher`/`hooks` group like Claude
-// Code). The file is shared with the user: our entries are merged (recognized by
-// hooks.IsOurs, updated in place, without duplicates), the file is never
-// overwritten; removal only takes them out. If only what installation had created
-// remains (version 1, empty hooks), the file goes: it did not exist before.
+// Cursor's hooks.json is a FLAT list per event (no `matcher`/`hooks` group, unlike Claude Code). The file
+// is shared with the user: our entries are merged and removed, never overwritten. A file that only holds
+// what installation created (version 1, empty hooks) is deleted.
 
 import (
 	"encoding/json"
@@ -34,7 +27,6 @@ func quote(bin, goos string) string {
 	return hooks.Quote(bin)
 }
 
-// CursorHooks: the IDE's hooks.
 func CursorHooks(bin, goos string) []hooks.Hook {
 	b := quote(bin, goos) + " shim " + IDETool + " "
 	return []hooks.Hook{
@@ -45,9 +37,7 @@ func CursorHooks(bin, goos string) []hooks.Hook {
 	}
 }
 
-// AgentHooks: the CLI's hooks, for the conversations the connector spawned —
-// which conversation the turn is, then its waiting messages between two tools.
-// Entries of their own, beside the IDE's: the owner confirms the two tools apart.
+// Their own entries, beside the IDE's: the owner confirms the two tools apart.
 func AgentHooks(bin, goos string) []hooks.Hook {
 	b := quote(bin, goos) + " shim " + AgentTool + " "
 	return []hooks.Hook{
@@ -56,7 +46,6 @@ func AgentHooks(bin, goos string) []hooks.Hook {
 	}
 }
 
-// isAgentHook, isIDEHook: our entry, and that of this tool.
 func isAgentHook(cmd string) bool {
 	return hooks.IsOurs(cmd) && strings.Contains(cmd, " "+AgentTool+" ")
 }
@@ -69,11 +58,8 @@ func cursorEntry(h hooks.Hook) *hooks.Object {
 	return o
 }
 
-// CursorFile: `<directory>/hooks.json`, `hooks` (`version` 1 set when the
-// file is created), the IDE's entries.
 func CursorFile(folder string) hooks.ToolFile { return cursorHooksFile("cursor", folder, isIDEHook) }
 
-// AgentFile: the same file, the CLI's entries.
 func AgentFile(folder string) hooks.ToolFile { return cursorHooksFile(AgentTool, folder, isAgentHook) }
 
 func cursorHooksFile(name, folder string, ours func(string) bool) hooks.ToolFile {
@@ -98,7 +84,6 @@ var FormerNames = map[string]string{
 	IDETool + " apres-outil": IDETool + " after-tool",
 }
 
-// RenameFormerHooks: contract.FormerHooks — the IDE's entries only.
 func (i *IDE) RenameFormerHooks() (int, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -107,7 +92,6 @@ func (i *IDE) RenameFormerHooks() (int, error) {
 	return CursorFile(i.cursorFolder).RenameFormer(FormerNames, ch.Backups)
 }
 
-// Install: contrat.Hooks.
 func (i *IDE) Install(binary string) (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -116,8 +100,6 @@ func (i *IDE) Install(binary string) (string, error) {
 	return CursorFile(i.cursorFolder).InstallHooks(CursorHooks(binary, i.machine.Name()), ch.Backups)
 }
 
-// Verify: contrat.Hooks — "en place", "absent", "incomplets (path)" or
-// "aucun (outil non branché)".
 func (i *IDE) Verify() (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -126,12 +108,8 @@ func (i *IDE) Verify() (string, error) {
 	return hooks.State(CursorFile(i.cursorFolder), CursorHooks(ch.Binary, i.machine.Name())), nil
 }
 
-// Remove: contrat.Hooks — our entries only, the rest of the file intact. A
-// file that only contains the version and empty hooks is deleted (installation
-// had created it).
 func (i *IDE) Remove() (string, error) { return removeHooks(CursorFile(i.cursorFolder)) }
 
-// Install: contrat.Hooks.
 func (a *Agent) Install(binary string) (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -140,7 +118,6 @@ func (a *Agent) Install(binary string) (string, error) {
 	return AgentFile(a.cursorFolder).InstallHooks(AgentHooks(binary, a.Goos), ch.Backups)
 }
 
-// Verify: contrat.Hooks.
 func (a *Agent) Verify() (string, error) {
 	ch, err := state.Here()
 	if err != nil {
@@ -149,7 +126,6 @@ func (a *Agent) Verify() (string, error) {
 	return hooks.State(AgentFile(a.cursorFolder), AgentHooks(ch.Binary, a.Goos)), nil
 }
 
-// Remove: contrat.Hooks — the CLI's entries only.
 func (a *Agent) Remove() (string, error) { return removeHooks(AgentFile(a.cursorFolder)) }
 
 func removeHooks(f hooks.ToolFile) (string, error) {
@@ -171,8 +147,6 @@ func removeHooks(f hooks.ToolFile) (string, error) {
 	return l, nil
 }
 
-// installationOnlyBytes: the file only carries what installing writes into an
-// absent hooks.json — `version` 1 and empty `hooks`, nothing else.
 func installationOnlyBytes(b []byte) bool {
 	var top map[string]json.RawMessage
 	if !isJSONObject(b) || json.Unmarshal(b, &top) != nil || len(top) != 2 {
@@ -194,9 +168,6 @@ func installationOnlyBytes(b []byte) bool {
 	return true
 }
 
-// removeInstallationHooks: deletes `chemin` if only the shell set at installation
-// remains. A file with other hooks, or unreadable, stays. True if the file was
-// deleted.
 func removeInstallationHooks(path string) (bool, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {

@@ -23,11 +23,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestForYouThreadsScopeAndParticipationPG17 verifies that GET /api/v3/ui/for-you tells,
-// for each thread it lists, its scope and whether the caller takes part in it
-// (`me_participant`), under the rule of the thread list. The interface can then file a
-// personal thread between agents apart from the caller's own threads, as the thread column
-// does. Team threads stay listed.
 func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -162,7 +157,6 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 		}
 	}
 
-	// The caller, their human agent, and two machine agents with a session each.
 	var userID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM users WHERE login = 'operator'`).Scan(&userID); err != nil {
 		t.Fatalf("lookup user: %v", err)
@@ -174,12 +168,10 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 	sessA := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode) VALUES ($1, 'alp01', 'codex', 'push') RETURNING id`, agentA)
 	sessB := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode) VALUES ($1, 'bet01', 'gemini', 'push') RETURNING id`, agentB)
 
-	// Another user and their human agent: their participation never makes a thread mine.
 	otherID := one(`INSERT INTO users (login, display_name, email, platform_admin, state, created_at) VALUES ('other-op', 'Other Operator', 'other-op@example.test', FALSE, 'active', now()) RETURNING id`)
 	otherMachID := one(`INSERT INTO machines (name, kind, owner_user_id) VALUES ('other-box', 'machine', $1) RETURNING id`, otherID)
 	otherHumanID := one(`INSERT INTO agents (name, machine_id, agent_type, repo, user_id) VALUES ('other-op', $1, 'human', 'aucun', $2) RETURNING id`, otherMachID, otherID)
 
-	// A team the caller belongs to: its threads are visible to them, joined or not.
 	orgID := one(`INSERT INTO organizations (name, created_at) VALUES ('Participation Org', now()) RETURNING id`)
 	teamID := one(`INSERT INTO teams (organization_id, name, is_default, created_at) VALUES ($1, 'Core Team', TRUE, now()) RETURNING id`, orgID)
 	exec(`INSERT INTO team_members (team_id, user_id, created_at) VALUES ($1, $2, now())`, teamID, userID)
@@ -206,7 +198,6 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 	addPart(thOtherHuman, agentA, &sessA, "creator")
 	addPart(thOtherHuman, otherHumanID, nil, "member")
 
-	// The thread list ignores a participant row bound to an ended session: so does For You.
 	thEndedRow := personal("Thread whose caller row belongs to an ended session")
 	addPart(thEndedRow, agentA, &sessA, "creator")
 	endedSess := one(`INSERT INTO sessions (agent_id, code, adapter, wake_mode, ended_at, end_reason) VALUES ($1, 'hmn01', 'test', 'push', now(), 'expired') RETURNING id`, humanID)
@@ -233,7 +224,6 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 		{"team thread the caller has not joined", thTeamToJoin, "team", false},
 	}
 
-	// The threads of a payload, by id: `thread_id` for For You, `id` for the list.
 	threadID := func(m map[string]any) int64 {
 		if id, ok := m["thread_id"].(float64); ok {
 			return int64(id)
@@ -267,7 +257,6 @@ func TestForYouThreadsScopeAndParticipationPG17(t *testing.T) {
 		if got, _ := fy["me_participant"].(bool); got != c.meParticipant {
 			t.Errorf("%s: For You me_participant = %v, want %v", c.name, fy["me_participant"], c.meParticipant)
 		}
-		// The thread column and For You file a thread alike: same answer from both.
 		lt := listThreads[c.threadID]
 		if lt["scope"] != fy["scope"] || lt["me_participant"] != fy["me_participant"] {
 			t.Errorf("%s: the thread list says scope=%v me_participant=%v, For You says scope=%v me_participant=%v",

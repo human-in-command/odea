@@ -5,9 +5,7 @@ import (
 	"testing"
 )
 
-// A refused label is answered with the closest known one — the help of
-// `odea react` lists the palette labels, and the suggestion lets the caller
-// correct itself in one step (#1815).
+// The help of `odea react` lists the palette labels, and the suggestion lets the caller correct itself in one step (#1815).
 func TestClosestReactionLabel(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ raw, want string }{
@@ -27,7 +25,6 @@ func TestClosestReactionLabel(t *testing.T) {
 	}
 }
 
-// The refusal of an unknown reaction names the closest known label.
 func TestValidateEmojiSuggestsTheClosestLabel(t *testing.T) {
 	t.Parallel()
 	_, refusal := ValidateEmoji("aproved")

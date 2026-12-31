@@ -10,16 +10,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MCPModes: contract.MCPDeclarer. Odea does not pass `.mcp.json` to OpenCode.
-// OpenCode merges the `mcp` servers of its user-level files, which
-// checkGlobalMCP reads.
+// OpenCode does not read `.mcp.json`: it merges the `mcp` servers of its
+// user-level files, which checkGlobalMCP reads.
 func (*Agent) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }
 
-// globalMCPFiles: the user-level files an opencode turn started with env
-// merges: the configuration folder, `~/.opencode`, then what OPENCODE_CONFIG
-// and OPENCODE_CONFIG_DIR add.
+// User-level files an opencode turn merges: the configuration folder,
+// `~/.opencode`, then OPENCODE_CONFIG and OPENCODE_CONFIG_DIR.
 func (a *Agent) globalMCPFiles(env []string) []contract.GlobalMCPFile {
 	value := func(name string) string { return strings.TrimSpace(mcpconf.EnvValue(env, name)) }
 	base := value("XDG_CONFIG_HOME")
@@ -47,13 +45,10 @@ func (a *Agent) globalMCPFiles(env []string) []contract.GlobalMCPFile {
 	return files
 }
 
-// GlobalMCPFiles: contract.MCPDeclarer, the files checkGlobalMCP reads for a
-// turn with the machine configuration's environment.
 func (a *Agent) GlobalMCPFiles() []contract.GlobalMCPFile {
 	return a.globalMCPFiles(a.turnEnv(a.confEnv(), ""))
 }
 
-// checkGlobalMCP audits the global servers of a turn about to start with env.
 func (a *Agent) checkGlobalMCP(env []string) error {
 	return a.Audit(a.Conf.GlobalMCPs(), a.globalMCPFiles(env))
 }

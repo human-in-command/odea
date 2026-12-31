@@ -7,10 +7,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Wire shapes of the permission cards shown by For You and by the thread
-// permission banner. Fields follow the sorted JSON names, the order the former
-// map encoder used. The derived spaces are present only once For You has
-// tagged the card.
+// Fields follow the sorted JSON names the former map encoder used; the derived spaces are
+// present only once For You has tagged the card.
 
 // PermissionRequestCard is an open permission request of a session.
 type PermissionRequestCard struct {
@@ -71,17 +69,14 @@ type PermissionWaitID struct {
 	activitySession int64
 }
 
-// NewPermissionWaitActionID builds a PermissionWaitID backed by an action row.
 func NewPermissionWaitActionID(action int64) PermissionWaitID {
 	return PermissionWaitID{action: action}
 }
 
-// NewPermissionWaitActivityID builds a PermissionWaitID backed by live activity.
 func NewPermissionWaitActivityID(sessionID int64) PermissionWaitID {
 	return PermissionWaitID{activitySession: sessionID}
 }
 
-// WebContractType declares the TypeScript union MarshalJSON writes.
 func (PermissionWaitID) WebContractType() string { return "string | number" }
 
 func (id PermissionWaitID) MarshalJSON() ([]byte, error) {
@@ -98,23 +93,18 @@ type PermissionCard struct {
 	wait    *PermissionWaitCard
 }
 
-// NewPermissionRequestCard wraps a PermissionRequestCard in a PermissionCard.
 func NewPermissionRequestCard(req *PermissionRequestCard) PermissionCard {
 	return PermissionCard{request: req}
 }
 
-// NewPermissionWaitCard wraps a PermissionWaitCard in a PermissionCard.
 func NewPermissionWaitCard(wait *PermissionWaitCard) PermissionCard {
 	return PermissionCard{wait: wait}
 }
 
-// Request returns the underlying request card when present.
 func (c PermissionCard) Request() *PermissionRequestCard { return c.request }
 
-// Wait returns the underlying wait card when present.
 func (c PermissionCard) Wait() *PermissionWaitCard { return c.wait }
 
-// WebContractType declares the TypeScript shape MarshalJSON writes.
 func (PermissionCard) WebContractType() string { return "PermissionRequestCard | PermissionWaitCard" }
 
 func (c PermissionCard) MarshalJSON() ([]byte, error) {

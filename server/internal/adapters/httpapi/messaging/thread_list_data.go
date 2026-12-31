@@ -36,14 +36,10 @@ type threadListRawLastMessage struct {
 	author  *string
 }
 
-// isForeignAgent tells whether the author is an agent of another owner, whose
-// name the viewer must not see.
 func (r threadListRawLastMessage) isForeignAgent(viewerUserID int64) bool {
 	return r.agentID != nil && *r.agentID > 0 && httpx.IsForeignOwner(viewerUserID, r.ownerID) && !httpx.IsHumanAgentType(r.aType) && !domain.IsGuestAgentType(r.aType)
 }
 
-// visibleAuthor is the author as the viewer may see it: a foreign agent shows
-// its public name.
 func (r threadListRawLastMessage) visibleAuthor(viewerUserID int64, agentsMap map[int64]httpx.AgentIdentityRow, extraPub map[int64]domain.PublicAgentName) *string {
 	if !r.isForeignAgent(viewerUserID) {
 		return r.author
@@ -59,8 +55,6 @@ func (r threadListRawLastMessage) visibleAuthor(viewerUserID int64, agentsMap ma
 	return &pub
 }
 
-// applyThreadListBundle loads viewer and per-thread metadata for a page in one
-// SQL round-trip and populates b.
 func (h *Handler) applyThreadListBundle(ctx context.Context, viewerUserID int64, threadIDs []int64, items []domain.ThreadDetail, b *threadListBuilder) {
 	b.pins = make(map[int64]threadListPin)
 	b.msgCounts = make(map[int64]int)

@@ -37,7 +37,7 @@ func TestWithoutSuspendedInstallations(t *testing.T) {
 		{ID: 10, Tool: "claude-code", ToolAccountID: &one},
 		{ID: 11, Tool: "codex", ToolAccountID: &two},
 		{ID: 12, Tool: "claude-code", ToolAccountID: &four},
-		{ID: 13, Tool: "claude-code"}, // no account link: the tool's provider decides
+		{ID: 13, Tool: "claude-code"},
 		{ID: 14, Tool: "codex"},
 	}
 	got := WithoutSuspendedInstallations(insts, suspensionAccounts())

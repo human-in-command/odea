@@ -11,10 +11,6 @@ import (
 	"odea/shared/gitremote"
 )
 
-// Canonical keys, forge hosts, slugs and display names of project repositories.
-
-// -- Key & remote normalization ----------------------------------------------
-
 func NormalizeForgeHost(raw string) string {
 	text := strings.TrimSpace(raw)
 	if text == "" {
@@ -72,8 +68,6 @@ func ResolveForgeHost(host string, aliases map[string]string) string {
 	}
 }
 
-// NormalizeRemote normalizes a git remote URL to canonical_host/owner/repo, applying
-// the forge host aliases. Returns an empty string when raw is not a git remote address.
 func NormalizeRemote(remoteURL string, forgeAliases map[string]string) string {
 	host, path, ok := gitremote.Parse(remoteURL)
 	if !ok {
@@ -82,7 +76,6 @@ func NormalizeRemote(remoteURL string, forgeAliases map[string]string) string {
 	return gitremote.Key(ResolveForgeHost(host, forgeAliases), path)
 }
 
-// FallbackRepoKey builds the canonical key local:<machine>:<path> when no git remote exists.
 func FallbackRepoKey(machine, path string) string {
 	m := strings.ToLower(strings.TrimSpace(machine))
 	p := strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(path), "\\", "/"), "/")
@@ -100,8 +93,7 @@ func NormalizeRepoSlug(text string) string {
 	return strings.Trim(slugSepRe.ReplaceAllString(strings.ToLower(base), "-"), "-")
 }
 
-// CheckNewDisplayName validates the name a project is renamed to. Digits alone are
-// refused: the commands would read them as the id of another project.
+// Digits alone are refused: the commands would read them as the id of another project.
 func CheckNewDisplayName(name string) *Refusal {
 	problem := ""
 	switch {
@@ -124,8 +116,6 @@ func CheckNewDisplayName(name string) *Refusal {
 	)
 }
 
-// DeriveDisplayNameCandidates returns the directory display names naturally derived from a
-// canonical key: owner/repo (last two path segments), short name (last segment), and the full key.
 func DeriveDisplayNameCandidates(canonicalKey string) (ownerRepo, shortName, fullKey string) {
 	key := strings.TrimSpace(canonicalKey)
 	if key == "" {
@@ -171,11 +161,6 @@ func stripCollisionSuffix(name string) string {
 	return name[:idx]
 }
 
-// NextDisplayNameCandidatesForRemoteChange returns ordered candidate display names for a
-// repository whose primary canonical key changed from oldCanonicalKey to newCanonicalKey.
-// It returns nil when oldDisplayName does not appear to be derived from oldCanonicalKey
-// (i.e. the owner chose a custom display name), when newCanonicalKey is a local fallback key,
-// or when the preferred derived name already matches oldDisplayName.
 func NextDisplayNameCandidatesForRemoteChange(oldDisplayName, oldCanonicalKey, newCanonicalKey string) []string {
 	oldName := strings.TrimSpace(oldDisplayName)
 	newKey := strings.TrimSpace(newCanonicalKey)
@@ -235,10 +220,6 @@ func NextDisplayNameCandidatesForRemoteChange(oldDisplayName, oldCanonicalKey, n
 	return out
 }
 
-// RestoreReleasedCanonicalKey recovers the original canonical key of a merged repository
-// whose key was temporarily prefixed with "merged:<id>:" when the surviving repository
-// took over that remote. When the key was truncated to ProjectCanonicalKeyMax, it recovers
-// the full key from transferredAliases[0] if it matches.
 func RestoreReleasedCanonicalKey(repoID int64, currentKey string, transferredAliases []string) (originalKey string, wasReleased bool) {
 	prefix := fmt.Sprintf("merged:%d:", repoID)
 	if !strings.HasPrefix(currentKey, prefix) {
@@ -254,9 +235,6 @@ func RestoreReleasedCanonicalKey(repoID int64, currentKey string, transferredAli
 	return rest, true
 }
 
-// RestoreReleasedDisplayName recovers the original display name of a merged repository
-// whose display name was temporarily suffixed with " (merged #<id>)" when the surviving
-// repository took over that display name.
 func RestoreReleasedDisplayName(repoID int64, currentName string) (originalName string, wasReleased bool) {
 	suffix := fmt.Sprintf(" (merged #%d)", repoID)
 	if !strings.HasSuffix(currentName, suffix) {
@@ -276,8 +254,6 @@ func normalizeFSPath(path string) string {
 	return strings.TrimRight(raw, "/")
 }
 
-// SessionRepoName returns the project/repository name derived from a session's own CWD
-// when known, falling back to the agent's shared repo slug only when CWD is empty.
 func SessionRepoName(cwd, fallbackAgentRepo string) string {
 	cleaned := strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(cwd), "\\", "/"), "/")
 	if cleaned != "" {

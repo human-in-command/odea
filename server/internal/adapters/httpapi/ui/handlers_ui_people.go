@@ -169,7 +169,6 @@ func peopleFormerToJSON(rows []uiapp.UIPeopleFormer) []peopleFormer {
 	return out
 }
 
-// newUIPeopleTeam builds one peopleTeam row from its team metadata.
 func newUIPeopleTeam(tid int64, tname string, isDef bool, createdAt time.Time, threadCount int64) peopleTeam {
 	return peopleTeam{
 		ID:          tid,
@@ -182,7 +181,6 @@ func newUIPeopleTeam(tid int64, tname string, isDef bool, createdAt time.Time, t
 	}
 }
 
-// timePtrStr formats a nullable timestamp: nil stays nil (JSON null).
 func timePtrStr(t *time.Time) *string {
 	if t == nil {
 		return nil

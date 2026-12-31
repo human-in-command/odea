@@ -2,11 +2,8 @@ package cursor
 
 import "odea/connector/internal/contract"
 
-// Gaps: contract.ToolGaps — what cursor-agent says differently from Odea,
-// for a session it spawns: welcome sheet, rules and brief reach it as a user's
-// query, and its AskQuestion tool waits for an answer nobody gives (`-p`, no
-// screen). The IDE declares none: a human is in front of it, AskQuestion reaches
-// them.
+// In `-p` the welcome sheet, rules and brief reach it as a user's query, and its AskQuestion tool waits
+// for an answer nobody gives: there is no screen. The IDE declares none: a human is in front of it.
 func (*Agent) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,

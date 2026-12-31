@@ -12,12 +12,7 @@ import (
 	"odea/server/internal/ports"
 )
 
-// --- Encrypted Secrets ---
-
-// --- Encrypted Secrets ---
-
 func (h *Handler) handleEntrustSecret(w http.ResponseWriter, r *http.Request) {
-	// The path is checked before the body is read, as the public route always did.
 	if _, err := httpx.ParsePositiveID(r.PathValue("thread_id"), "thread_id"); err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return

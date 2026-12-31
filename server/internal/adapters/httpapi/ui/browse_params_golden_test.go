@@ -21,7 +21,6 @@ func (s *browseParamsStore) CreateBrowseAction(_ context.Context, _ int64, _, _ 
 	return 1, nil
 }
 
-// The golden bytes of the folder browse action's parameters (#1785).
 func TestBrowseParamsGolden(t *testing.T) {
 	store := &browseParamsStore{}
 	h := NewHandler(Deps{UI: ui.NewService(ui.Stores{Browse: store}, nil, "test"), Clock: ports.RealClock{}})

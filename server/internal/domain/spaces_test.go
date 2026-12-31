@@ -95,25 +95,21 @@ func TestDeriveSpaceKey(t *testing.T) {
 func TestResolveNewProjectSpaces(t *testing.T) {
 	t.Parallel()
 
-	// Unspecified spaces fall back to the owner's default space.
 	gotDefault := ResolveNewProjectSpaces(nil, false, "default")
 	if gotDefault.AllSpaces || !reflect.DeepEqual(gotDefault.Keys, []string{SpaceKeyDefault}) {
 		t.Fatalf("ResolveNewProjectSpaces(nil, false, default) = %+v, want Keys=[default] AllSpaces=false", gotDefault)
 	}
 
-	// Empty defaultSpaceKey falls back to SpaceKeyDefault.
 	gotEmptyDef := ResolveNewProjectSpaces([]string{}, false, "  ")
 	if gotEmptyDef.AllSpaces || !reflect.DeepEqual(gotEmptyDef.Keys, []string{SpaceKeyDefault}) {
 		t.Fatalf("ResolveNewProjectSpaces([], false, '') = %+v, want Keys=[default] AllSpaces=false", gotEmptyDef)
 	}
 
-	// Explicit spaces are preserved.
 	gotExplicit := ResolveNewProjectSpaces([]string{"work", "personal"}, false, "default")
 	if gotExplicit.AllSpaces || !reflect.DeepEqual(gotExplicit.Keys, []string{"work", "personal"}) {
 		t.Fatalf("ResolveNewProjectSpaces(explicit) = %+v, want Keys=[work personal] AllSpaces=false", gotExplicit)
 	}
 
-	// AllSpaces keeps AllSpaces=true and preserves explicitKeys untouched (including non-nil []string{}).
 	gotAll := ResolveNewProjectSpaces([]string{"work"}, true, "default")
 	if !gotAll.AllSpaces || !reflect.DeepEqual(gotAll.Keys, []string{"work"}) {
 		t.Fatalf("ResolveNewProjectSpaces([work], true) = %+v, want Keys=[work] AllSpaces=true", gotAll)
@@ -191,12 +187,10 @@ func TestNormalizeSpaceKeysAndUnion(t *testing.T) {
 func TestSpaceSetDerivationAndMerge(t *testing.T) {
 	t.Parallel()
 
-	// Empty project list -> unclassified (empty keys, AllSpaces=false).
 	if got := ThreadSpaceSet(nil); got.AllSpaces || len(got.Keys) != 0 {
 		t.Fatalf("ThreadSpaceSet(nil) = %+v, want empty unclassified", got)
 	}
 
-	// Classified + unclassified project -> keeps classified spaces.
 	got := ThreadSpaceSet([]SpaceSet{
 		{Keys: []string{"work"}},
 		{Keys: []string{}},
@@ -206,7 +200,6 @@ func TestSpaceSetDerivationAndMerge(t *testing.T) {
 		t.Fatalf("ThreadSpaceSet mixed = %+v, want keys=[client-a work] allSpaces=false", got)
 	}
 
-	// Any AllSpaces project makes the thread AllSpaces=true.
 	gotAll := ThreadSpaceSet([]SpaceSet{
 		{Keys: []string{"work"}},
 		{AllSpaces: true},
@@ -215,7 +208,6 @@ func TestSpaceSetDerivationAndMerge(t *testing.T) {
 		t.Fatalf("ThreadSpaceSet with allSpaces = %+v, want keys=[work] allSpaces=true", gotAll)
 	}
 
-	// Merge unions keys and AllSpaces.
 	merged := MergeSpaceSets(
 		SpaceSet{Keys: []string{"work"}, AllSpaces: false},
 		SpaceSet{Keys: []string{"personal"}, AllSpaces: true},
@@ -228,19 +220,15 @@ func TestSpaceSetDerivationAndMerge(t *testing.T) {
 func TestSpaceVisibility(t *testing.T) {
 	t.Parallel()
 
-	// Unfiltered mode shows everything.
 	if !SpaceVisible([]string{"work"}, false, "") || !SpaceVisible([]string{"work"}, false, SpaceKeyAll) {
 		t.Fatal("unfiltered mode must show all items")
 	}
-	// AllSpaces is always visible.
 	if !SpaceVisible([]string{"work"}, true, "personal") || !SpaceVisible(nil, true, "client-a") {
 		t.Fatal("allSpaces item must stay visible under any space filter")
 	}
-	// Unclassified item (no valid space key) is never hidden.
 	if !SpaceVisible(nil, false, "work") || !SpaceVisible([]string{"bad/key"}, false, "work") {
 		t.Fatal("unclassified item must stay visible under any space filter")
 	}
-	// Classified item matches only its spaces.
 	if !SpaceVisible([]string{"work", "client-a"}, false, "client-a") {
 		t.Fatal("item carrying requested space must be visible")
 	}
@@ -248,7 +236,6 @@ func TestSpaceVisibility(t *testing.T) {
 		t.Fatal("item outside requested space must be hidden")
 	}
 
-	// TeamSpaceVisible: empty team stays visible; otherwise visible if any thread or availability is visible.
 	if !TeamSpaceVisible(nil, nil, "work") {
 		t.Fatal("team without threads or availabilities must stay visible")
 	}
@@ -259,7 +246,6 @@ func TestSpaceVisibility(t *testing.T) {
 		t.Fatal("team with an all_spaces availability must stay visible")
 	}
 
-	// ForeignSessionSpaceSet: any all_spaces or unclassified thread keeps the session visible everywhere.
 	if got := ForeignSessionSpaceSet(nil); got.AllSpaces || len(got.Keys) != 0 {
 		t.Fatalf("ForeignSessionSpaceSet(nil) = %+v, want unclassified", got)
 	}

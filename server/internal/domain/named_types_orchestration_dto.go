@@ -4,7 +4,6 @@ import "odea/shared/apiv3"
 
 type ChoiceKind string
 
-// Choice kinds.
 const (
 	ChoiceKindGlobalMCP     ChoiceKind = "global_mcp"
 	ChoiceKindRepository    ChoiceKind = "repository"
@@ -29,15 +28,10 @@ func AllChoiceKinds() []ChoiceKind {
 
 func (k ChoiceKind) Valid() bool { return inList(k, AllChoiceKinds()) }
 
-// ChoiceState aliases apiv3.ChoiceState so domain, httpapi, and connector
-// share the closed list defined once in shared/apiv3.
 type ChoiceState = apiv3.ChoiceState
 
-// ConnectorAckCode aliases apiv3.ConnectorAckCode so domain, app, and httpapi
-// share the closed list defined once in shared/apiv3.
 type ConnectorAckCode = apiv3.ConnectorAckCode
 
-// Connector acknowledgment rejection codes.
 const (
 	ConnectorAckForeignMachine = apiv3.ConnectorAckForeignMachine
 	ConnectorAckSessionEnded   = apiv3.ConnectorAckSessionEnded
@@ -46,11 +40,8 @@ const (
 
 func AllConnectorAckCodes() []ConnectorAckCode { return apiv3.AllConnectorAckCodes() }
 
-// DeliveryAckCode aliases apiv3.DeliveryAckCode so domain, app, and httpapi
-// share the closed list defined once in shared/apiv3.
 type DeliveryAckCode = apiv3.DeliveryAckCode
 
-// Delivery acknowledgment rejection codes.
 const (
 	DeliveryAckFutureCursor  = apiv3.DeliveryAckFutureCursor
 	DeliveryAckInvalidCursor = apiv3.DeliveryAckInvalidCursor
@@ -60,11 +51,8 @@ const (
 
 func AllDeliveryAckCodes() []DeliveryAckCode { return apiv3.AllDeliveryAckCodes() }
 
-// WaitRejectedCode aliases apiv3.WaitRejectedCode so domain, app, and httpapi
-// share the closed list defined once in shared/apiv3.
 type WaitRejectedCode = apiv3.WaitRejectedCode
 
-// Wait rejection codes.
 const (
 	WaitRejectedInvalidCursor = apiv3.WaitRejectedInvalidCursor
 	WaitRejectedNotClaimed    = apiv3.WaitRejectedNotClaimed
@@ -74,28 +62,21 @@ const (
 
 func AllWaitRejectedCodes() []WaitRejectedCode { return apiv3.AllWaitRejectedCodes() }
 
-// PermissionDecision aliases apiv3.PermissionDecision so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type PermissionDecision = apiv3.PermissionDecision
 
-// Permission decisions.
 const (
 	PermissionDecisionAllow = apiv3.PermissionDecisionAllow
 	PermissionDecisionDeny  = apiv3.PermissionDecisionDeny
 )
 
-// Deliverer aliases apiv3.Deliverer so domain and httpapi share the closed list
-// defined once in shared/apiv3.
 type Deliverer = apiv3.Deliverer
 
-// Deliverers.
 const (
 	DelivererConnector = apiv3.DelivererConnector
 )
 
 type HealthStatus string
 
-// Health statuses.
 const (
 	HealthStatusOK       HealthStatus = "ok"
 	HealthStatusDegraded HealthStatus = "degraded"
@@ -107,11 +88,8 @@ func AllHealthStatuses() []HealthStatus {
 
 func (s HealthStatus) Valid() bool { return inList(s, AllHealthStatuses()) }
 
-// LaunchModelSource aliases apiv3.LaunchModelSource so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type LaunchModelSource = apiv3.LaunchModelSource
 
-// Launch model sources.
 const (
 	LaunchModelSourceOdea        = apiv3.LaunchModelSourceOdea
 	LaunchModelSourceArbitration = apiv3.LaunchModelSourceArbitration
@@ -119,11 +97,8 @@ const (
 	LaunchModelSourceTool        = apiv3.LaunchModelSourceTool
 )
 
-// QuotaForecastVerdict aliases apiv3.QuotaForecastVerdict so domain, httpapi,
-// and connector share the closed list defined once in shared/apiv3.
 type QuotaForecastVerdict = apiv3.QuotaForecastVerdict
 
-// Quota forecast verdicts.
 const (
 	QuotaForecastVerdictFull          = apiv3.QuotaForecastVerdictFull
 	QuotaForecastVerdictRunsOut       = apiv3.QuotaForecastVerdictRunsOut
@@ -133,11 +108,8 @@ const (
 	QuotaForecastVerdictUnknown       = apiv3.QuotaForecastVerdictUnknown
 )
 
-// CognitiveLevel aliases apiv3.CognitiveLevel so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type CognitiveLevel = apiv3.CognitiveLevel
 
-// Cognitive levels.
 const (
 	CognitiveLevelBasic    = apiv3.CognitiveLevelBasic
 	CognitiveLevelStandard = apiv3.CognitiveLevelStandard
@@ -152,7 +124,6 @@ func AllCognitiveLevels() []CognitiveLevel {
 
 type SessionEndMode string
 
-// Session end modes.
 const (
 	SessionEndModeNone     SessionEndMode = "none"
 	SessionEndModeOdeaOnly SessionEndMode = "odea_only"
@@ -167,10 +138,8 @@ func AllSessionEndModes() []SessionEndMode {
 
 func (m SessionEndMode) Valid() bool { return inList(m, AllSessionEndModes()) }
 
-// SessionEndReasonCode is why a session can or cannot end from the sessions list.
 type SessionEndReasonCode string
 
-// Session end reason codes.
 const (
 	SessionEndReasonSessionEnded       SessionEndReasonCode = "session_ended"
 	SessionEndReasonSessionAsleep      SessionEndReasonCode = "session_asleep"
@@ -189,43 +158,32 @@ func AllSessionEndReasonCodes() []SessionEndReasonCode {
 
 func (c SessionEndReasonCode) Valid() bool { return inList(c, AllSessionEndReasonCodes()) }
 
-// InstallationAccountStatus aliases apiv3.InstallationAccountStatus so domain,
-// httpapi, and connector share the closed list defined once in shared/apiv3.
 type InstallationAccountStatus = apiv3.InstallationAccountStatus
 
-// Installation account statuses.
 const (
 	InstallationAccountStatusReady   = apiv3.InstallationAccountStatusReady
 	InstallationAccountStatusBusy    = apiv3.InstallationAccountStatusBusy
 	InstallationAccountStatusOffline = apiv3.InstallationAccountStatusOffline
 )
 
-// DeliveryItemKind aliases apiv3.DeliveryItemKind so domain and httpapi share
-// the closed list defined once in shared/apiv3.
 type DeliveryItemKind = apiv3.DeliveryItemKind
 
-// Delivery item kinds.
 const (
 	DeliveryItemKindBreadcrumb = apiv3.DeliveryItemKindBreadcrumb
 	DeliveryItemKindMessage    = apiv3.DeliveryItemKindMessage
 )
 
-// EffectiveWakeMode aliases apiv3.EffectiveWakeMode so domain, httpapi, and
-// connector share the closed list defined once in shared/apiv3.
 type EffectiveWakeMode = apiv3.EffectiveWakeMode
 
-// Effective wake modes.
 const (
 	EffectiveWakeModePush      = apiv3.EffectiveWakeModePush
 	EffectiveWakeModePoll      = apiv3.EffectiveWakeModePoll
 	EffectiveWakeModeOnMessage = apiv3.EffectiveWakeModeOnMessage
 )
 
-// ToolConnectionState is the state of a connector tool connection
-// (tool_connections.state CHECK).
+// Values must match the tool_connections.state CHECK constraint.
 type ToolConnectionState string
 
-// Tool connection states.
 const (
 	ToolConnectionStateConnected    ToolConnectionState = "connected"
 	ToolConnectionStateDisconnected ToolConnectionState = "disconnected"
@@ -244,21 +202,15 @@ func AllToolConnectionStates() []ToolConnectionState {
 
 func (s ToolConnectionState) Valid() bool { return inList(s, AllToolConnectionStates()) }
 
-// EnrollmentKind aliases apiv3.EnrollmentKind so domain and httpapi share the
-// closed list defined once in shared/apiv3.
 type EnrollmentKind = apiv3.EnrollmentKind
 
-// Enrollment kinds.
 const (
 	EnrollmentKindMachine     = apiv3.EnrollmentKindMachine
 	EnrollmentKindApplication = apiv3.EnrollmentKindApplication
 )
 
-// AgentFeedbackStatus aliases apiv3.AgentFeedbackStatus so domain, httpapi,
-// and connector share the closed list defined once in shared/apiv3.
 type AgentFeedbackStatus = apiv3.AgentFeedbackStatus
 
-// Agent feedback statuses.
 const (
 	AgentFeedbackStatusOpen     = apiv3.AgentFeedbackStatusOpen
 	AgentFeedbackStatusTriaged  = apiv3.AgentFeedbackStatusTriaged
@@ -268,7 +220,6 @@ const (
 
 type ArbitrationKind string
 
-// Arbitration kinds.
 const (
 	ArbitrationKindSpawn    ArbitrationKind = "spawn"
 	ArbitrationKindHandoff  ArbitrationKind = "handoff"
@@ -287,7 +238,6 @@ func (k ArbitrationKind) Valid() bool { return inList(k, AllArbitrationKinds()) 
 
 type NetworkLinkKind string
 
-// Network link kinds.
 const (
 	NetworkLinkKindRuns         NetworkLinkKind = "runs"
 	NetworkLinkKindParticipates NetworkLinkKind = "participates"

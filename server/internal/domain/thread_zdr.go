@@ -6,45 +6,35 @@ import (
 	"strings"
 )
 
-// A thread brings together sessions of several projects. When one of them works for a
-// client under zero data retention (data_marks.go) and another runs on a subscription
-// that is not ZDR, Odea says so in the thread: a signal, never a refusal.
+// Odea signals a mix of ZDR and non-ZDR subscriptions in the thread: a signal, never a refusal.
 
-// ThreadSession is an open session in a thread, owned by the thread's owner.
 type ThreadSession struct {
 	ThreadID  int64
 	SessionID int64
 	AgentID   int64
 	MachineID int64
-	Name      string // its role, else #code
+	Name      string
 	Tool      string
 	Model     string
-	ClientZDR bool // its project works for a client under ZDR
+	ClientZDR bool
 }
 
-// ThreadZDR is what Odea knows of the sessions of one owner's threads.
 type ThreadZDR struct {
 	Sessions      []ThreadSession
 	Installations []Installation
 	Accounts      []ToolAccount
 }
 
-// ThreadZDRNotice is one line Odea writes in a thread about one subscription. Client
-// says that a session working for the client itself runs on it.
 type ThreadZDRNotice struct {
 	ThreadID     int64
-	Subscription string // provider, and the model when only the model is not ZDR
+	Subscription string
 	Label        string
 	Client       bool
-	Sessions     []string // sessions of the client's project on it
+	Sessions     []string
 }
 
-// ThreadZDREvent marks the lines of this file: a system line carries it as "by" in its
-// event data.
 const ThreadZDREvent = "zdr"
 
-// notZDR names the subscription of a session when it is not ZDR, "" otherwise or when
-// its tool is unknown.
 func (z ThreadZDR) notZDR(s ThreadSession) (subscription, label string) {
 	if s.Tool == "" {
 		return "", ""
@@ -141,8 +131,6 @@ func (n ThreadZDRNotice) Event() InvitedEvent {
 	return InvitedEvent{Cause: InviteCauseZDR, ZDR: detail}
 }
 
-// IsQuietSystemEvent reports a system line that reaches an agent with its next message,
-// and wakes nobody by itself.
 func IsQuietSystemEvent(event string, eventData []byte) bool {
 	if event != "invited" || len(eventData) == 0 {
 		return false
@@ -163,9 +151,7 @@ func WithoutLoneQuietItems(items []DeliveryItem) []DeliveryItem {
 	return []DeliveryItem{}
 }
 
-// ArrivalWarning tells whoever brings sessions into a thread what the thread line will
-// say too late: a newcomer can read what is already written. arrives picks the sessions
-// brought in; history says whether they read the past of the thread.
+// A newcomer can read what is already written, so the thread line would say it too late.
 func (z ThreadZDR) ArrivalWarning(threadID int64, history bool, arrives func(ThreadSession) bool) string {
 	sessions, client := z.inThread(threadID)
 	if !client {

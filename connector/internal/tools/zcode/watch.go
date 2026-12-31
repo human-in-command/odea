@@ -1,20 +1,8 @@
 package zcode
 
-// `odea attendre`: the watch of a ZCode session AT REST (formerly `agora-attendre`),
-// now local (design §6.2). The service drops the messages into ZCode's native box;
-// ZCode collects it on its own during a turn, not at rest. This watch, started BY THE
-// SESSION in the background, fills that gap: a message pending for more than
-// `--grace` seconds, it takes it (atomic rename to `read/`, like ZCode: only one path
-// delivers it), displays it and ends — the end of a background task wakes the
-// session.
-//
-// It holds a connection open on the service socket: as long as it holds it, the
-// service says the session is "listening" (no more polling to Odea with the token).
-// Service absent: it delivers anyway, and reconnects as soon as it comes back. Only
-// one watch per session (lock).
-//
-// Moved from `cmd/agora/attendre.go`: the idle watch is specific to ZCode;
-// `cmd/odea` only keeps the generic dispatch (contract.Watch).
+// ZCode collects its box only during a turn: this watch, started by the session, takes
+// over a message pending past --grace seconds (atomic rename to read/: one taker).
+// It holds a connection to the service, which shows the session as listening.
 
 import (
 	"encoding/json"
@@ -50,8 +38,7 @@ type watchOptions struct {
 	sid                int64
 }
 
-// restartCommand follows `commande_relance` (V15): the exact command that restarts
-// THIS watch.
+// The exact command that restarts THIS watch.
 func restartCommand(binary string, o watchOptions) string {
 	cmd := []string{binary, "attendre", "--session", o.session}
 	if o.sid != 0 {
@@ -182,7 +169,7 @@ func (z *ZCode) Wait(argv []string, output io.Writer) int {
 				src := filepath.Join(unread, n)
 				d := readEnvelope(src)
 				if os.Rename(src, filepath.Join(read, n)) != nil {
-					continue // collected by ZCode in the meantime: it is delivered
+					continue
 				}
 				if d != nil {
 					taken = append(taken, d)
@@ -249,8 +236,8 @@ type signalWaitRequest struct {
 	Signal  signalWaitSignal `json:"signal"`
 }
 
-// plug: hold the connection to the service ("listening"), and reconnect if it
-// restarts. Silent: the output of the watch is all the session will see, at its end.
+// Holds the connection to the service and reconnects if it restarts; silent, since its
+// output is all the session sees at its end.
 func plug(m contract.Machine, o watchOptions) {
 	req := signalWaitRequest{
 		V:       shim.Protocol(),
@@ -270,7 +257,7 @@ func plug(m contract.Machine, o watchOptions) {
 		_, err = local.ReadResponse(m, conn, 1<<20)
 		conn.Close()
 		if err == nil {
-			time.Sleep(30 * time.Second) // refused (not served yet…): ask again later
+			time.Sleep(30 * time.Second)
 		} else {
 			time.Sleep(2 * time.Second)
 		}

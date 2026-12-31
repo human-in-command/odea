@@ -25,9 +25,6 @@ func LastSendAt(sends []DeckSend) *time.Time {
 	return last
 }
 
-// DeckExit returns what filing a deck has to tell its authors: the remarks it carries,
-// and whether there is anything to tell at all. Once the version filed was answered,
-// there is nothing without a remark or a choice that no send covering it holds.
 func DeckExit(deck Deck, open []BlockRemark, humanAgentIDs []int64, sends []DeckSend, upTo int) ([]BlockRemark, bool) {
 	remarks := DeckRoundRemarks(open, sends, upTo)
 	covering := slices.DeleteFunc(slices.Clone(sends), func(s DeckSend) bool { return s.Round != 0 && s.Round < upTo })
@@ -44,8 +41,6 @@ func DeckExit(deck Deck, open []BlockRemark, humanAgentIDs []int64, sends []Deck
 	return remarks, changed || set+removed > 0
 }
 
-// DeckSendPosts: a send posts news, and also while the version has no recorded answer
-// that this send can give (#2815).
 func DeckSendPosts(news, canRecord, answered bool) bool {
 	return news || (canRecord && !answered)
 }

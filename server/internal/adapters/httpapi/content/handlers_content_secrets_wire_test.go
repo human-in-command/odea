@@ -8,10 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The tests of this file prove that the typed secret responses and event
-// payloads write the exact same bytes as the maps they replaced. Each "before"
-// value is the map literal the handler built, copied as it was.
-
 func assertSameMarshalBytes(t *testing.T, name string, before, after any) {
 	t.Helper()
 	b, err := json.Marshal(before)

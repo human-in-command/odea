@@ -7,8 +7,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MaskActorIdentitiesForViewer masks foreign non-human, non-gateway actor
-// identities in place for viewerUserID using rd.
 func MaskActorIdentitiesForViewer(ctx context.Context, rd *ReadModel, viewerUserID int64, targets ...*domain.ActorIdentity) {
 	if rd == nil || viewerUserID <= 0 || len(targets) == 0 {
 		return
@@ -48,7 +46,6 @@ func MaskActorIdentitiesForViewer(ctx context.Context, rd *ReadModel, viewerUser
 // share the exact wire shape.
 type ActorIdentityResponse = apiv3.ActorIdentity
 
-// ActorIdentityToJSON projects a domain.ActorIdentity onto the wire shape.
 func ActorIdentityToJSON(a domain.ActorIdentity) ActorIdentityResponse {
 	if a.External {
 		return ActorIdentityResponse{

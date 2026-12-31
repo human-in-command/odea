@@ -1,23 +1,16 @@
 package opencode
 
-// The delivery: the queue and its skeleton live in the shared base
-// (tools/turnspine); what is tool-only stays here under its names.
-
 import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
-// entry: one queued message, in the opencode prompt batching's terms.
 type entry = turnspine.Entry
 
-// OpenDelivery: contract.Delivers — the shared base, under the opencode name.
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	return turnspine.OpenDelivery(&a.Core, a, s, sig)
 }
 
-// Pulse: ended by Odea (end decided), or without a session to resume after its
-// first turn.
 func (a *Agent) Pulse(key string) (bool, string, bool) {
 	a.Mu.Lock()
 	c := a.Convs[key]
@@ -36,7 +29,6 @@ func (a *Agent) Pulse(key string) (bool, string, bool) {
 	return false, "launch " + key + ": first turn ended without an OpenCode session to resume", false
 }
 
-// DetailText: how opencode delivers, one line without secret.
 func (a *Agent) DetailText() string {
 	return "by the machine connector: each message batch resumes the conversation " +
 		"(opencode run --session)"

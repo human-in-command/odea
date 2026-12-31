@@ -226,8 +226,6 @@ func TestNamedTypesValid(t *testing.T) {
 			t.Fatalf("%s.Valid", tc.name)
 		}
 	}
-	// AgentTypeNature classifies every agent_type into its closed nature and
-	// preserves legacy IsHumanAgentType, IsGuestAgentType, and PublicAgentToolLabel.
 	natureCases := []struct {
 		raw       string
 		want      AgentNature
@@ -273,7 +271,6 @@ func TestNamedTypesValid(t *testing.T) {
 			t.Fatalf("CanonicalAgentType(%q) = %q, want %q", raw, got, want)
 		}
 	}
-	// A value already stored converts and is kept as is.
 	if got := ThreadState("legacy"); string(got) != "legacy" {
 		t.Fatalf("conversion changed the value: %q", got)
 	}

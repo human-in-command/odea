@@ -26,7 +26,6 @@ func (h *Handler) BuildAnnouncementMap(ctx context.Context, actor domain.Actor, 
 	return out
 }
 
-// announcementTakerIDs lists the agents and sessions that hold an announcement.
 func announcementTakerIDs(rows []messagingports.AnnouncementRow) (agentIDs, sessIDs []int64) {
 	agentSet := make(map[int64]struct{})
 	sessSet := make(map[int64]struct{})

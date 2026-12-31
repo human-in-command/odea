@@ -1,18 +1,6 @@
 package pi
 
-// A Pi turn and the parsing of what Pi writes.
-//
-// One turn is one process, `pi --mode json … -- <prompt>`: stdout carries the
-// session header then one JSON object per line (the JSON event stream, the
-// same shapes as RPC mode), stderr carries diagnostics, and the process exits 0
-// even when the turn failed — the failure is read in the events.
-//
-// The session file (JSONL, one entry per line) is the durable state: the
-// header gives the session id and cwd, the `message` entries carry the
-// messages with their `usage`, the `usage` entries the model-attributed usage
-// outside messages, the `model_change` / `thinking_level_change` entries the
-// active model and thinking level. Totals and context fill are read there,
-// never estimated.
+// Totals, context fill and model are read from the session file (JSONL), never estimated.
 
 import (
 	"encoding/json"
@@ -26,20 +14,18 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// Turn: what a turn asks of the `pi` CLI.
 type Turn struct {
-	Invite     string   // the prompt (the batch of messages)
-	Folder     string   // working directory (the session never changes it)
-	SessionID  string   // Pi session id (`--session-id`): resumes it or creates it
-	SessionDir string   // `--session-dir`: the connector's own session store
-	Args       []string // extra args from the machine configuration / the spawn
-	Model      string   // `provider/modelId` (`--model`); "": Pi's own default
-	Thinking   string   // `--thinking` level; "": Pi's own default
+	Invite     string
+	Folder     string
+	SessionID  string
+	SessionDir string
+	Args       []string
+	Model      string
+	Thinking   string
 	PaidKey    bool
 }
 
-// placedOptions: options the connector sets on each turn; stripped when also
-// present in the machine `args` / spawn args.
+// Stripped from the machine `args` and the spawn args when present there.
 var placedOptions = []string{
 	"--mode", "--print", "-p", "--no-approve", "-a", "--approve", "-na",
 	"--session-dir", "--session-id", "--session", "--continue", "-c", "--resume", "-r",
@@ -48,7 +34,6 @@ var placedOptions = []string{
 	"--name", "--offline", "--verbose",
 }
 
-// thinkingLevels: the `--thinking` values Pi accepts.
 var thinkingLevels = map[string]bool{
 	"off": true, "minimal": true, "low": true, "medium": true,
 	"high": true, "xhigh": true, "max": true,
@@ -85,8 +70,6 @@ func slicesContains(l []string, s string) bool {
 	return false
 }
 
-// turnArgs: builds the CLI arguments of a turn (POSIX form; on Windows the
-// command goes through powershell, see commandFor).
 func turnArgs(t Turn) []string {
 	a := []string{
 		"--mode", "json",
@@ -104,7 +87,6 @@ func turnArgs(t Turn) []string {
 	return append(a, extra...)
 }
 
-// PiCommand (pure): validates and constructs the CLI argv for a turn.
 func PiCommand(goos, bin string, t Turn) ([]string, error) {
 	if t.SessionID == "" || !KeyRe.MatchString(t.SessionID) {
 		return nil, fmt.Errorf("unreadable pi session id %q", t.SessionID)
@@ -126,11 +108,7 @@ func PiCommand(goos, bin string, t Turn) ([]string, error) {
 	return argv, nil
 }
 
-// -- the JSON event stream (stdout of --mode json) -----------------------------------------
-
-// usage: the provider-reported usage of one assistant message. `input` is the
-// fresh input only: cached tokens are NOT inside it, they are `cacheRead`
-// apart (verified on recorded output: {input:225, cacheRead:1280}).
+// `input` is the fresh input only: cached tokens are `cacheRead`, never inside it.
 type usage struct {
 	Input          int64  `json:"input"`
 	Output         int64  `json:"output"`
@@ -141,8 +119,7 @@ type usage struct {
 	Total          int64  `json:"totalTokens"`
 }
 
-// contextTokens (pure): the context size of one LLM call, the same formula Pi
-// uses (calculateContextTokens): totalTokens when present, else the sum.
+// The same formula as Pi's calculateContextTokens: totalTokens when present, else the sum.
 func contextTokens(u usage) int64 {
 	if u.Total > 0 {
 		return u.Total
@@ -154,42 +131,35 @@ func contextTokens(u usage) int64 {
 	return u.Input + u.Output + u.CacheRead + cw
 }
 
-// Result: what a turn's event stream says.
 type Result struct {
-	Session    string // session header id
+	Session    string
 	Cwd        string
-	Model      string // `provider/modelId` of the last assistant message
+	Model      string
 	Provider   string
 	Thinking   string
-	Text       string // last assistant text
-	Usage      usage  // summed over the turn's assistant messages
+	Text       string
+	Usage      usage
 	Requests   int64
-	LastTool   string // last tool_execution_start toolName (activity detail)
+	LastTool   string
 	ErrMessage string
-	ErrStatus  int // structured code, when the output carries one
+	ErrStatus  int
 	Settled    bool
 	Aborted    bool
-	// outcome: the last word of the turn — "ok", "error", "aborted", ""
-	// (a 429 followed by a successful retry is a success: last writer wins).
+	// Last writer wins: a 429 followed by a successful retry is a success.
 	outcome string
 }
 
 type streamEvent struct {
-	Type string `json:"type"`
-	// session header
-	ID  string `json:"id"`
-	Cwd string `json:"cwd"`
-	// message_start / message_end
-	Message *streamMessage `json:"message"`
-	// auto_retry_start / auto_retry_end
-	Attempt      int    `json:"attempt"`
-	Success      *bool  `json:"success"`
-	ErrorMessage string `json:"errorMessage"`
-	FinalError   string `json:"finalError"`
-	// agent_settled
-	Aborted *bool `json:"aborted"`
-	// tool_execution_start
-	ToolName string `json:"toolName"`
+	Type         string         `json:"type"`
+	ID           string         `json:"id"`
+	Cwd          string         `json:"cwd"`
+	Message      *streamMessage `json:"message"`
+	Attempt      int            `json:"attempt"`
+	Success      *bool          `json:"success"`
+	ErrorMessage string         `json:"errorMessage"`
+	FinalError   string         `json:"finalError"`
+	Aborted      *bool          `json:"aborted"`
+	ToolName     string         `json:"toolName"`
 }
 
 type streamMessage struct {
@@ -203,7 +173,6 @@ type streamMessage struct {
 	ThinkingLevel string          `json:"thinkingLevel"`
 }
 
-// assistantText (pure): the text blocks of an assistant message's content.
 func assistantText(raw json.RawMessage) string {
 	var blocks []struct {
 		Type string `json:"type"`
@@ -224,8 +193,6 @@ func assistantText(raw json.RawMessage) string {
 	return sb.String()
 }
 
-// ParseEvents (pure): parses the stdout of one `pi --mode json` turn (the
-// session header then JSONL events; non-JSON lines are ignored).
 func ParseEvents(output string) Result {
 	var r Result
 	for _, line := range strings.Split(output, "\n") {
@@ -242,7 +209,6 @@ func ParseEvents(output string) Result {
 	return r
 }
 
-// applyEvent: folds one stream event into the result.
 func applyEvent(r *Result, ev *streamEvent) {
 	switch ev.Type {
 	case "session":
@@ -265,7 +231,6 @@ func applyEvent(r *Result, ev *streamEvent) {
 	}
 }
 
-// applyMessageEnd: the assistant message that ends a turn (or fails it).
 func applyMessageEnd(r *Result, m *streamMessage) {
 	if m == nil || m.Role != "assistant" {
 		return
@@ -301,7 +266,6 @@ func applyMessageEnd(r *Result, m *streamMessage) {
 	}
 }
 
-// applyRetryStart: a retry keeps the last error and its structured code.
 func applyRetryStart(r *Result, msg string) {
 	if msg == "" {
 		return
@@ -312,7 +276,6 @@ func applyRetryStart(r *Result, msg string) {
 	}
 }
 
-// applyRetryEnd: the retry verdict decides the final outcome.
 func applyRetryEnd(r *Result, ev *streamEvent) {
 	if ev.Success == nil {
 		return
@@ -330,15 +293,12 @@ func applyRetryEnd(r *Result, ev *streamEvent) {
 	}
 }
 
-// codeRe: the structured status embedded in a provider error
-// (`"429: {"code":429,…}"` — the prefix, or the JSON field).
+// The provider error's status: the `429: ` prefix, or a JSON `code` field.
 var (
 	codePrefixRe = regexp.MustCompile(`^([1-5][0-9][0-9])\s*:`)
 	codeFieldRe  = regexp.MustCompile(`"code"\s*:\s*"?([0-9]{3})"?`)
 )
 
-// structuredCode (pure): the HTTP-like status the error text carries, 0 when
-// it carries none (the text then speaks alone).
 func structuredCode(msg string) int {
 	if m := codePrefixRe.FindStringSubmatch(strings.TrimSpace(msg)); m != nil {
 		if n, err := strconv.Atoi(m[1]); err == nil {
@@ -353,7 +313,6 @@ func structuredCode(msg string) int {
 	return 0
 }
 
-// facts: what the turn's event stream says, as the shared base reads it.
 func (r Result) facts() turnspine.Facts {
 	return turnspine.Facts{
 		Tool: Tool, Settled: r.Settled, Aborted: r.Aborted, Outcome: r.outcome,
@@ -361,10 +320,7 @@ func (r Result) facts() turnspine.Facts {
 	}
 }
 
-// Err: non-nil when the turn did not complete cleanly (last outcome decides:
-// a 429 recovered by a retry is a success). The verdict is the shared
-// Classify's (turnspine), here with no exit error — the tests read the
-// output alone.
+// The verdict is the shared Classify's (turnspine): no exit error here, the output decides.
 func (r Result) Err() error {
 	done, cause := turnspine.Classify(r.facts(), nil)
 	if done {
@@ -373,15 +329,11 @@ func (r Result) Err() error {
 	return errors.New(cause)
 }
 
-// RateLimited: the turn FAILED on a provider 429 / quota refusal (a 429
-// recovered by a retry is a success). Only the structured code the output
-// carries decides — when there is none, the failure is a plain error, never
-// a quota guessed from prose.
+// Only the structured code decides: with none, the failure is a plain error, never a quota guessed from prose.
 func (r Result) RateLimited() bool {
 	return turnspine.RateLimited(r.outcome, r.ErrStatus)
 }
 
-// QuotaWindow (pure): maps a rate-limited turn to the Odea (window, resumeAt).
 func (r Result) QuotaWindow(now time.Time) (window string, resumed time.Time, report bool) {
 	return turnspine.QuotaWindow(r.RateLimited(), r.ErrMessage, now)
 }

@@ -2,8 +2,7 @@ package opencode
 
 import "testing"
 
-// The stop of an exhausted plan states the fact, whatever the words of the
-// refusal: the five sentences of the ticket are all read as a plan stop.
+// Whatever the words of the refusal, the stop of an exhausted plan states the fact.
 func TestExhaustedPlanStopStatesTheFact(t *testing.T) {
 	for _, sentence := range []string{
 		"Key limit exceeded",
@@ -22,12 +21,12 @@ func TestExhaustedPlanStopStatesTheFact(t *testing.T) {
 // What is not a plan stop keeps its report exactly as before.
 func TestNoPlanFactOutsideAPlanStop(t *testing.T) {
 	for _, message := range []string{
-		"turn stopped: Rate limit exceeded",               // a short limit, may pass by itself
-		"turn stopped: upstream temporarily rate-limited", // a busy model
-		"turn stopped: model does not exist: some-model",  // a withdrawn model
-		"turn stopped: connection refused",                // a network error
-		silentTurnMessage,                                 // the silent watch: stalled, not refused
-		"Monthly limit reached",                           // no stop prefix: not a stop of the adapter
+		"turn stopped: Rate limit exceeded", // a short limit, may pass by itself
+		"turn stopped: upstream temporarily rate-limited",
+		"turn stopped: model does not exist: some-model",
+		"turn stopped: connection refused",
+		silentTurnMessage,
+		"Monthly limit reached",
 	} {
 		if stoppedOnPlan(message) {
 			t.Errorf("%q carries a plan fact", message)

@@ -12,9 +12,6 @@ type detachedEngine struct{ *fakeEngine }
 
 func (detachedEngine) Detached() bool { return true }
 
-// scopeBench: two conversations of one folder in the same detached engine, whose
-// scope is "odea-zcode-now"; the first one also had an engine that died before
-// the second arrived.
 func scopeBench(t *testing.T) (z *ZCode, first, second *launchedConversation, asked *[]string) {
 	t.Helper()
 	fake := detachedEngine{newFakeEngine()}
@@ -38,8 +35,7 @@ func scopeBench(t *testing.T) (z *ZCode, first, second *launchedConversation, as
 	return z, first, second, asked
 }
 
-// The engine is shared by the folder: its scope waits for the last conversation,
-// even when the other one has not entered the engine yet.
+// Its scope waits for the last conversation, even one not yet in the engine.
 func TestTerminateKeepsTheScopeOfASharedEngine(t *testing.T) {
 	z, first, second, asked := scopeBench(t)
 	if want := []string{"odea-zcode-before", "odea-zcode-now"}; !slices.Equal(first.Scopes, want) {

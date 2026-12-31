@@ -11,7 +11,7 @@ import (
 func TestMessageHistoryKeepsOnlyTheViewerCodes(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 23, 20, 0, 0, 0, time.UTC)
-	out := messageHistoryOf(1, []uiports.UIHistoryMessageRow{ // newest first
+	out := messageHistoryOf(1, []uiports.UIHistoryMessageRow{
 		{ID: 4, ThreadID: 9, CreatedAt: at, AuthorCode: "guest1", AuthorGuest: true},
 		{ID: 3, ThreadID: 9, CreatedAt: at, AuthorCode: "their1", AuthorOwnerID: 2},
 		{ID: 2, ThreadID: 9, CreatedAt: at, AuthorHuman: true, AuthorOwnerID: 1},

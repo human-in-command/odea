@@ -11,20 +11,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Space domain constants.
 const (
 	// SpaceKeyAll selects every space in a list filter and is reserved so no
 	// user-defined space can collide with the unfiltered mode.
-	SpaceKeyAll = "all"
-	// SpaceKeyDefault is the immutable key of a user's non-deletable default space.
+	SpaceKeyAll     = "all"
 	SpaceKeyDefault = "default"
 
-	// SpaceKeyMax is the maximum length of a normalized space key.
-	SpaceKeyMax = 40
-	// SpaceLabelMax is the maximum rune length of a space display label.
-	SpaceLabelMax = 100
-	// SpaceDeletePreviewLimit caps the number of project names listed in a
-	// space_in_use 409 pre-flight refusal.
+	SpaceKeyMax             = 40
+	SpaceLabelMax           = 100
 	SpaceDeletePreviewLimit = 10
 )
 
@@ -39,30 +33,20 @@ type Space struct {
 	UpdatedAt    time.Time
 }
 
-// ProjectSpaceRef identifies a project affected by a space operation (such as
-// pre-flight confirmation before deleting a space).
 type ProjectSpaceRef struct {
 	ID          int64
 	DisplayName string
 }
 
-// SpaceSet describes the spaces an item (project, thread, or session) belongs to.
-// When AllSpaces is true, or when Keys contains no valid space key (unclassified
-// item with no known project), the item stays visible under every space filter.
+// An item with AllSpaces, or with no valid space key (unclassified, no known project), stays visible under every filter.
 type SpaceSet struct {
 	Keys      []string
 	AllSpaces bool
-	// Unreadable marks a set whose project could not be read: it is hidden under any space
-	// filter (an unreadable project never shows more than a readable one would), and visible
-	// when unfiltered. The read is named by its caller.
+	// Marks a set whose project could not be read: hidden under any space filter, so it never shows more than a readable one would.
+	// Visible when unfiltered. The read is named by its caller.
 	Unreadable bool
 }
 
-// ResolveNewProjectSpaces resolves the space assignment for a newly created
-// project (explicit creation or auto-registration by a session): when neither
-// explicit space keys nor allSpaces are set, the project is assigned to the
-// owner's default space (defaultSpaceKey, falling back to SpaceKeyDefault).
-// Explicit creation (allSpaces or non-empty explicitKeys) keeps its inputs untouched.
 func ResolveNewProjectSpaces(explicitKeys []string, allSpaces bool, defaultSpaceKey string) SpaceSet {
 	if allSpaces || len(explicitKeys) > 0 {
 		return SpaceSet{Keys: explicitKeys, AllSpaces: allSpaces}
@@ -74,10 +58,6 @@ func ResolveNewProjectSpaces(explicitKeys []string, allSpaces bool, defaultSpace
 	return SpaceSet{Keys: []string{defKey}, AllSpaces: false}
 }
 
-// NormalizeSpaceKey validates and normalizes a space key. A valid key is a
-// lowercase ASCII slug of 1..40 characters ([a-z0-9] separated by single
-// hyphens), not the reserved "all" mode, and not digits alone (which could be
-// confused with a numeric identifier).
 func NormalizeSpaceKey(raw string) (string, bool) {
 	k := strings.ToLower(strings.TrimSpace(raw))
 	if k == "" || len(k) > SpaceKeyMax || k == SpaceKeyAll {
@@ -103,10 +83,6 @@ func NormalizeSpaceKey(raw string) (string, bool) {
 	return k, true
 }
 
-// DeriveSpaceKey derives a canonical space key from a human-readable label by
-// folding common Latin diacritics to ASCII, replacing non-alphanumeric runs
-// with single hyphens, truncating to SpaceKeyMax, and validating via
-// NormalizeSpaceKey.
 func DeriveSpaceKey(label string) (string, bool) {
 	var b strings.Builder
 	b.Grow(len(label))
@@ -185,9 +161,7 @@ func CheckSpaceLabel(label string) (string, *Refusal) {
 	)
 }
 
-// ParseSpaceMode parses the `context` filter query parameter: empty or "all"
-// maps to SpaceKeyAll (unfiltered); otherwise it must be a well-formed space
-// key. Existence of the key for a given user is checked at the service layer.
+// Existence of the key for a given user is checked at the service layer.
 func ParseSpaceMode(raw string) (string, bool) {
 	clean := strings.ToLower(strings.TrimSpace(raw))
 	if clean == "" || clean == SpaceKeyAll {
@@ -196,8 +170,6 @@ func ParseSpaceMode(raw string) (string, bool) {
 	return NormalizeSpaceKey(clean)
 }
 
-// NormalizeSpaceKeys validates, deduplicates, and sorts a list of space keys.
-// It returns ok=false if any key is invalid.
 func NormalizeSpaceKeys(in []string) ([]string, bool) {
 	seen := make(map[string]bool, len(in))
 	out := []string{}
@@ -215,8 +187,6 @@ func NormalizeSpaceKeys(in []string) ([]string, bool) {
 	return out, true
 }
 
-// UnionSpaceKeys computes the sorted, deduplicated union of valid space keys
-// across multiple sets, ignoring malformed or reserved entries.
 func UnionSpaceKeys(sets [][]string) []string {
 	if len(sets) == 0 {
 		return []string{}
@@ -239,10 +209,8 @@ func UnionSpaceKeys(sets [][]string) []string {
 	return out
 }
 
-// ThreadSpaceSet derives a thread's SpaceSet from its projects' SpaceSets.
-// Projects without any valid space key and without AllSpaces contribute nothing
-// rather than erasing spaces from classified projects; a thread with no
-// classified project stays unclassified (visible under every filter).
+// Projects with no valid space key and no AllSpaces contribute nothing, rather than erasing the spaces of classified projects.
+// A thread with no classified project stays unclassified, visible under every filter.
 func ThreadSpaceSet(projectSets []SpaceSet) SpaceSet {
 	if len(projectSets) == 0 {
 		return SpaceSet{Keys: []string{}}
@@ -269,8 +237,6 @@ func ThreadSpaceSet(projectSets []SpaceSet) SpaceSet {
 	}
 }
 
-// MergeSpaceSets unions the space keys and AllSpaces flag when one repository
-// is merged into another.
 func MergeSpaceSets(target, source SpaceSet) SpaceSet {
 	return SpaceSet{
 		Keys:      UnionSpaceKeys([][]string{target.Keys, source.Keys}),
@@ -278,11 +244,6 @@ func MergeSpaceSets(target, source SpaceSet) SpaceSet {
 	}
 }
 
-// SpaceVisible reports whether an item carrying these space keys and allSpaces
-// flag stays in a list filtered by mode: always when unfiltered ("" or "all"),
-// always when allSpaces is true, always when the item carries no valid space
-// key (unclassified items are never hidden), and otherwise only when it carries
-// the requested space key.
 func SpaceVisible(keys []string, allSpaces bool, mode string) bool {
 	m := strings.ToLower(strings.TrimSpace(mode))
 	if m == "" || m == SpaceKeyAll || allSpaces {
@@ -310,10 +271,6 @@ func SpaceSetVisible(set SpaceSet, mode string) bool {
 	return SpaceVisible(set.Keys, set.AllSpaces, mode)
 }
 
-// TeamSpaceVisible reports whether a team stays visible under the space filter
-// mode. A team carries no spaces of its own: it is judged on its threads and on
-// the availabilities of the user's own agents, staying visible whenever at
-// least one of them is visible (or when the team has neither).
 func TeamSpaceVisible(threadSets, availabilitySets []SpaceSet, mode string) bool {
 	m := strings.ToLower(strings.TrimSpace(mode))
 	if m == "" || m == SpaceKeyAll || len(threadSets)+len(availabilitySets) == 0 {
@@ -332,11 +289,6 @@ func TeamSpaceVisible(threadSets, availabilitySets []SpaceSet, mode string) bool
 	return false
 }
 
-// ForeignSessionSpaceSet derives the SpaceSet of a foreign (teammate) session
-// from the SpaceSets of the threads it participates in. When the session has no
-// thread or participates in at least one thread that is visible everywhere
-// (AllSpaces or unclassified), it stays visible everywhere alongside that
-// thread; otherwise it carries the sorted union of space keys across its threads.
 func ForeignSessionSpaceSet(affiliationSets []SpaceSet) SpaceSet {
 	if len(affiliationSets) == 0 {
 		return SpaceSet{Keys: []string{}}
@@ -379,11 +331,6 @@ func ForeignSessionSpaceSet(affiliationSets []SpaceSet) SpaceSet {
 	return SpaceSet{Keys: out}
 }
 
-// CheckDeleteSpace enforces the deterministic 409 guardrails before deleting a
-// space:
-//   - the default space can never be deleted (409 space_is_default);
-//   - a space still carrying projects requires explicit confirm=true (409
-//     space_in_use listing up to SpaceDeletePreviewLimit sorted project names).
 func CheckDeleteSpace(space Space, affected []ProjectSpaceRef, confirm bool) *Refusal {
 	if space.IsDefault || strings.EqualFold(strings.TrimSpace(space.Key), SpaceKeyDefault) {
 		return Conflict(

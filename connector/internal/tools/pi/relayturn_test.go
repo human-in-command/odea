@@ -15,9 +15,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// fakeRelay: the relay's end of an in-memory connection — banner first, then the
-// engine's lines; what the connector writes comes back on `got`. No socket, no
-// process.
 type fakeRelay struct {
 	conn net.Conn
 	got  chan string
@@ -56,7 +53,6 @@ func (f *fakeRelay) next(t *testing.T) string {
 	}
 }
 
-// eventually: yields until the condition holds (no sleeping, no real wait).
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
 	end := time.Now().Add(5 * time.Second)
@@ -68,8 +64,6 @@ func eventually(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// steerBench: an agent with one conversation, a turn plugged into a fake relay and
-// the conversation's queue open.
 func steerBench(t *testing.T, replay string) (*Agent, *fakeRelay, *relayTurn, *turnspine.Queue[*conversation], string) {
 	t.Helper()
 	a, _ := newTestAgent(t)
@@ -98,8 +92,6 @@ func steerBench(t *testing.T, replay string) (*Agent, *fakeRelay, *relayTurn, *t
 	return a, srv, turn, q, out
 }
 
-// A message posted during a turn is steered into it, and counts as received only
-// once a user message of the turn's events carries its marker.
 func TestSteerEntersOnlyWhenTheEventsShowIt(t *testing.T) {
 	_, srv, turn, q, out := steerBench(t, "")
 	if err := q.Deliver("hello there", &contract.DeliveryMessage{ID: "191977"}); err != nil {
@@ -132,8 +124,6 @@ func TestSteerEntersOnlyWhenTheEventsShowIt(t *testing.T) {
 	}
 }
 
-// The turn ends before the engine showed the message: it goes back to the queue,
-// for the next turn.
 func TestSteerNotSeenGoesBackToTheQueue(t *testing.T) {
 	_, srv, turn, q, _ := steerBench(t, "")
 	_ = q.Deliver("late", &contract.DeliveryMessage{ID: "7"})
@@ -146,8 +136,6 @@ func TestSteerNotSeenGoesBackToTheQueue(t *testing.T) {
 	}
 }
 
-// Pi said agent_settled: the engine is asked to shut down, and a message arriving
-// after that is no longer steered (it waits for the next turn).
 func TestSettledShutsTheEngineDownAndStopsSteering(t *testing.T) {
 	a, srv, turn, q, _ := steerBench(t, "")
 	var mu sync.Mutex
@@ -169,8 +157,6 @@ func TestSettledShutsTheEngineDownAndStopsSteering(t *testing.T) {
 	<-turn.Finished()
 }
 
-// A message sent at the moment the turn finishes: the events decide, once the
-// turn is over — seen: entered, never delivered again.
 func TestSteerSentAtTheEndIsDecidedByTheEvents(t *testing.T) {
 	_, srv, turn, q, _ := steerBench(t, "")
 	_ = q.Deliver("at the wire", &contract.DeliveryMessage{ID: "9"})
@@ -185,8 +171,6 @@ func TestSteerSentAtTheEndIsDecidedByTheEvents(t *testing.T) {
 	}
 }
 
-// A connector restart: the turn found again plugs back into its relay, which
-// replays what the engine said meanwhile; the output file gets it.
 func TestReplugAfterRestartReadsTheReplay(t *testing.T) {
 	a, _ := newTestAgent(t)
 	if err := os.MkdirAll(a.TurnsFolder, 0o700); err != nil {
@@ -208,8 +192,6 @@ func TestReplugAfterRestartReadsTheReplay(t *testing.T) {
 	srv.hangUp()
 }
 
-// A message the previous connector steered and saw enter, delivered again by Odea after
-// the restart: the persisted record knows it entered, so it is not sent a second time.
 func TestRedeliveryAfterRestartIsNotSteeredAgain(t *testing.T) {
 	_, srv, turn, q, out := steerBench(t, "")
 	turn.hands.Restore("pi-1766000000-1", turnspine.Hands{Entered: map[string][]string{"old-1": {"55"}}})
@@ -230,8 +212,6 @@ func TestRedeliveryAfterRestartIsNotSteeredAgain(t *testing.T) {
 	<-turn.Finished()
 }
 
-// A marker line in a message text names no recorded hand: the message is handed to the
-// turn like any other.
 func TestUnrecordedLineDoesNotStopADelivery(t *testing.T) {
 	_, srv, turn, q, out := steerBench(t, "")
 	seen := userEvent("message_start", turnspine.HandMarker("old-1", []string{"55"})+"\n\na message") + "\n"

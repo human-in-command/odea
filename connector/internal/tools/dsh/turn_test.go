@@ -18,8 +18,6 @@ func loadFixture(t *testing.T, name string) string {
 
 func TestDshCommand(t *testing.T) {
 	t.Parallel()
-	// first turn: no --session-id; the launcher --patch comes right after the
-	// profile name, before the app's own flags
 	argv, err := DshCommand("linux", "/usr/local/bin/dsh", Turn{
 		Invite: "hello", Folder: "/repo", Patch: "/state/dsh-patches/dsh-1-1.yml",
 		Args: []string{"--verbose", "--session-id", "other", "--json"},
@@ -33,7 +31,6 @@ func TestDshCommand(t *testing.T) {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)
 	}
 
-	// a later turn resumes with --session-id
 	argv, err = DshCommand("linux", "dsh", Turn{
 		Invite: "again", Folder: "/repo", SessionID: "session-11111111-2222-4333-8444-555555555555",
 	})
@@ -46,7 +43,6 @@ func TestDshCommand(t *testing.T) {
 		t.Fatalf("argv:\n got %s\nwant %s", got, want)
 	}
 
-	// a prompt starting with `-` is never parsed as an option
 	argv, err = DshCommand("linux", "dsh", Turn{Invite: "-rm something", Folder: "/repo"})
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +51,6 @@ func TestDshCommand(t *testing.T) {
 		t.Fatalf("dangerous prompt not neutralized: %v", argv)
 	}
 
-	// unreadable session id / oversized prompt are refused
 	if _, err := DshCommand("linux", "dsh", Turn{Invite: "x", Folder: "/repo", SessionID: "../evil"}); err == nil {
 		t.Fatal("expected refusal for bad session id")
 	}
@@ -112,17 +107,14 @@ func TestParseEvents429Final(t *testing.T) {
 
 func TestParseEventsRateLimitedStructuredStatusOnly(t *testing.T) {
 	t.Parallel()
-	// structured 429 → quota refusal
 	r := Result{outcome: "error", ErrStatus: 429, ErrMessage: "Rate limit reached"}
 	if !r.RateLimited() {
 		t.Fatal("structured 429 must be a quota refusal")
 	}
-	// structured non-429: the prose does not speak
 	r = Result{outcome: "error", ErrStatus: 500, ErrMessage: "429 too many requests"}
 	if r.RateLimited() {
 		t.Fatal("a structured 500 must not be read as rate-limited because the text mentions 429")
 	}
-	// no structured status: plain error, never a quota guessed from prose
 	r = Result{outcome: "error", ErrMessage: "Too many requests (HTTP 429)"}
 	if r.RateLimited() {
 		t.Fatal("without a structured status the failure is a plain error")
@@ -140,8 +132,6 @@ func TestParseEventsUnknownSession(t *testing.T) {
 	}
 }
 
-// A Node too old for dsh makes it stop without a word: empty output is an
-// error, not a success.
 func TestParseEventsEmptyOutput(t *testing.T) {
 	t.Parallel()
 	r := ParseEvents("")
@@ -159,7 +149,6 @@ func TestParseEventsResumeCacheApart(t *testing.T) {
 	if r.Text != "OK" {
 		t.Fatalf("text: %q", r.Text)
 	}
-	// cache read is separate from input on a resumed session
 	if r.Usage.InputTokens != 1 || r.Usage.CacheReadTokens != 6138 {
 		t.Fatalf("usage: %+v", r.Usage)
 	}

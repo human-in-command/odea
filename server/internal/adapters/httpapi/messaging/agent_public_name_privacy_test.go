@@ -29,10 +29,7 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestGH16_HideFolderNameInPublicAgentNamesPG17 verifies owner vs. other-user
-// views across threads, participants, messages, delivery, For You cards, team
-// views, Network overview, documents, scoped agent:<id> / dispo:<n> addressing,
-// and SSE payload hygiene (GitHub #16).
+// Other-user views never show a folder name (GitHub #16).
 func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	ctx := context.Background()
 	pool := testpg.NewDatabase(t)
@@ -215,7 +212,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	machAlice := seedMachine("alice-laptop", aliceID, tokAlice)
 	machBob := seedMachine("bob-laptop", bobID, tokBob)
 
-	// Human agents for Alice and Bob.
 	var humanAliceID, humanBobID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, name, agent_type, repo, user_id, created_at, last_seen_at)
@@ -230,9 +226,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("seed humanBob: %v", err)
 	}
 
-	// Alice's projects:
-	// 1. Merged repo ("secret-client-x") -> target repo ("core-billing") with sheet title "Billing Platform".
-	// 2. Unwritten repo ("private-lab") with display_name="private-lab" and current_version=0 (no sheet title!).
 	var billingTargetRepoID, mergedSourceRepoID, privateLabRepoID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO repositories (owner_user_id, canonical_key, display_name, status, current_version, created_at, updated_at)
@@ -259,7 +252,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("seed private lab repo: %v", err)
 	}
 
-	// Alice's two coding agents with sensitive local folder names in agents.name and agents.repo.
 	var aliceSheetAgentID, aliceFallbackAgentID, bobAgentID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at)
@@ -280,7 +272,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("seed bobAgent: %v", err)
 	}
 
-	// Sessions for Alice's two agents (linked to repositories) and Bob's liaison session.
 	var sessAliceSheetID, sessAliceFallbackID, sessBobID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO sessions (agent_id, code, adapter, role, repository_id, wake_mode, started_at, last_seen_at)
@@ -301,7 +292,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("seed sessBob: %v", err)
 	}
 
-	// Team availabilities: Alice lends aliceSheetAgent (dispo:<availSheetID>) and aliceFallbackAgent; Bob lends bobAgent.
 	var availSheetID, availFallbackID, availBobID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO availabilities (agent_id, team_id, direction, granted_by, granted_at, liaison_session_id)
@@ -332,7 +322,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	)
 	aliceRawSecrets := []string{"secret-client-x-claude", "secret-client-x", "private-lab-gemini", "private-lab", "alice-laptop"}
 
-	// Create a shared team thread using dispo:<n> (existing team availability ref still works!).
 	resp, thCreated, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Joint Architecture Sync",
 		"scope":        "team",
@@ -344,7 +333,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	}
 	sharedTID := int64(thCreated["id"].(float64))
 
-	// Alice invites her own fallback agent by full handle (owner handle resolution preserved!).
 	resp, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", sharedTID), map[string]any{
 		"reason": "why this test brings the participant in",
 		"agent":  "private-lab-gemini@alice-laptop",
@@ -353,7 +341,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("owner invite by full handle: status=%d body=%s", resp.StatusCode, raw)
 	}
 
-	// Create a second team thread WITHOUT Alice's fallback agent (to verify agent:<id> is thread-scoped).
 	resp, otherTh, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Bob Separate Thread",
 		"scope":        "team",
@@ -365,7 +352,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	}
 	otherTID := int64(otherTh["id"].(float64))
 
-	// Alice's two agents post messages + a question card targeting Bob + a reaction + a wakeup + a deck.
 	resp, msgSheetBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", sharedTID), map[string]any{
 		"content": "Ready to align on invoicing APIs.",
 	}, hdrAliceSheet)
@@ -374,7 +360,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	}
 	msgSheetID := int64(msgSheetBody["message"].(map[string]any)["id"].(float64))
 
-	// Alice's fallback agent catches up on sharedTID before posting (blind-write guard).
 	resp, _, raw = doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", sharedTID), nil, hdrAliceFallback)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("aliceFallback catch up: status=%d body=%s", resp.StatusCode, raw)
@@ -393,7 +378,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	}
 	msgFallbackID := int64(msgFallbackBody["message"].(map[string]any)["id"].(float64))
 
-	// Alice's fallback agent reacts to msgSheetID.
 	resp, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages/%d/reactions", sharedTID, msgSheetID), map[string]any{
 		"emoji": "👍",
 	}, hdrAliceFallback)
@@ -401,7 +385,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("aliceFallback react: status=%d body=%s", resp.StatusCode, raw)
 	}
 
-	// Alice's sheet agent creates a deck on the shared thread.
 	resp, deckBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks", sharedTID), map[string]any{
 		"title":  "Invoicing Spec",
 		"nature": "read",
@@ -411,7 +394,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	}
 	deckID := int64(deckBody["id"].(float64))
 
-	// Seed a join request by Alice's fallback agent on otherTID (targeting Bob's For You).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO entry_requests (thread_id, agent_id, session_id, reason, created_at)
 		VALUES ($1, $2, $3, 'Need context', $4)
@@ -419,7 +401,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("seed entry_request: %v", err)
 	}
 
-	// Seed a wakeup set by Alice's fallback agent on sharedTID.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO wakeups (thread_id, number, body, state, first_fire_at, ends_at, next_fire_at, set_by_agent, set_by_session, set_at)
 		VALUES ($1, 1, 'Check status', 'active', $2, $3, $2, $4, $5, $6)
@@ -427,7 +408,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		t.Fatalf("seed wakeup: %v", err)
 	}
 
-	// --- 1. Owner view (Alice) keeps full folder-derived names & handles ---
 	t.Run("OwnerViewKeepsFullNames", func(t *testing.T) {
 		rDet, _, rawDet := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", sharedTID), nil, uiAlice)
 		if rDet.StatusCode != http.StatusOK {
@@ -451,7 +431,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 	})
 
-	// --- 2. Other-user view (Bob UI + Bob agent): zero raw folder names across all surfaces ---
 	assertNoAliceLeak := func(t *testing.T, surface, rawBody string) {
 		t.Helper()
 		for _, bad := range aliceRawSecrets {
@@ -462,14 +441,12 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	}
 
 	t.Run("OtherUserThreadsParticipantsMessagesAndDecks", func(t *testing.T) {
-		// Thread list
 		rList, _, rawList := doJSON(http.MethodGet, "/api/v3/threads", nil, uiBob)
 		if rList.StatusCode != http.StatusOK {
 			t.Fatalf("bob thread list: status=%d body=%s", rList.StatusCode, rawList)
 		}
 		assertNoAliceLeak(t, "GET /api/v3/threads", rawList)
 
-		// Thread detail
 		rDet, detBody, rawDet := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", sharedTID), nil, uiBob)
 		if rDet.StatusCode != http.StatusOK {
 			t.Fatalf("bob thread detail: status=%d body=%s", rDet.StatusCode, rawDet)
@@ -485,7 +462,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("expected wakeup set_by=%q, got %v", wantFallbackPublic, detBody["wakeups"])
 		}
 
-		// Messages + reactions + system messages
 		rMsgs, msgsBody, rawMsgs := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", sharedTID), nil, uiBob)
 		if rMsgs.StatusCode != http.StatusOK {
 			t.Fatalf("bob thread messages: status=%d body=%s", rMsgs.StatusCode, rawMsgs)
@@ -513,7 +489,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Fatalf("expected both sheet and fallback authors in messages (sheet=%v fallback=%v): %s", sawSheetAuthor, sawFallbackAuthor, rawMsgs)
 		}
 
-		// Decks & UI documents
 		rDeck, _, rawDeck := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decks/%d", sharedTID, deckID), nil, uiBob)
 		if rDeck.StatusCode != http.StatusOK {
 			t.Fatalf("bob get deck: status=%d body=%s", rDeck.StatusCode, rawDeck)
@@ -531,7 +506,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 	})
 
 	t.Run("OtherUserForYouTeamAndNetworkViews", func(t *testing.T) {
-		// For You cards (pending question + join request + thread excerpts)
 		rFY, _, rawFY := doJSON(http.MethodGet, "/api/v3/ui/for-you", nil, uiBob)
 		if rFY.StatusCode != http.StatusOK {
 			t.Fatalf("bob for-you: status=%d body=%s", rFY.StatusCode, rawFY)
@@ -541,7 +515,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("expected fallback public name %q in For You: %s", wantFallbackPublic, rawFY)
 		}
 
-		// Team agents view
 		rTeam, teamBody, rawTeam := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/teams/%d/agents", teamID), nil, uiBob)
 		if rTeam.StatusCode != http.StatusOK {
 			t.Fatalf("bob team agents: status=%d body=%s", rTeam.StatusCode, rawTeam)
@@ -550,16 +523,13 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		if !strings.Contains(rawTeam, wantSheetPublic) || !strings.Contains(rawTeam, wantFallbackPublic) {
 			t.Errorf("expected both public names in team agents: %s", rawTeam)
 		}
-		// Bob still sees his own full agent name in the same list.
 		if !strings.Contains(rawTeam, "bob-sandbox-codex") {
 			t.Errorf("expected bob to see his own full agent name: %s", rawTeam)
 		}
-		// Existing dispo:<n> ref is preserved.
 		if !strings.Contains(rawTeam, fmt.Sprintf("dispo:%d", availSheetID)) {
 			t.Errorf("expected dispo:<n> ref preserved in team agents: %v", teamBody)
 		}
 
-		// Network overview + recent stream
 		rOv, _, rawOv := doJSON(http.MethodGet, "/api/v3/ui/overview", nil, uiBob)
 		if rOv.StatusCode != http.StatusOK {
 			t.Fatalf("bob overview: status=%d body=%s", rOv.StatusCode, rawOv)
@@ -576,7 +546,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		assertNoAliceLeak(t, "GET /api/v3/ui/recent", rawRec)
 	})
 
-	// --- 3. Delivery to Bob's agent masks Alice's raw folder names ---
 	t.Run("CrossOwnerDeliveryMasksFolderName", func(t *testing.T) {
 		items, err := orchRepo.FetchUndeliveredItems(ctx, domain.DeliverySessionState{
 			SessionID: sessBobID,
@@ -605,9 +574,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 	})
 
-	// --- 4. Scoped addressing: agent:<id> works in-thread and returns 404 out of thread ---
 	t.Run("ScopedAgentRefAddressing", func(t *testing.T) {
-		// Before Bob catches up, blind-write 409 not_received must NOT leak Alice's raw folder/machine names.
 		rBlind, _, rawBlind := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", sharedTID), map[string]any{
 			"content": "Trying before catching up.",
 		}, hdrBob)
@@ -616,7 +583,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 		assertNoAliceLeak(t, "409 not_received missed list", rawBlind)
 
-		// Bob catches up on sharedTID, then addresses Alice's fallback agent via agent:<id>.
 		rCatchUp, _, rawCatchUp := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", sharedTID), nil, hdrBob)
 		if rCatchUp.StatusCode != http.StatusOK {
 			t.Fatalf("bob catch up: status=%d body=%s", rCatchUp.StatusCode, rawCatchUp)
@@ -634,7 +600,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 		assertNoAliceLeak(t, "POST request to agent:<id>", rawReq)
 
-		// In otherTID (where aliceFallbackAgentID is NOT a participant), agent:<id> MUST return 404.
 		rOut, _, rawOut := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", otherTID), map[string]any{
 			"content": "Should not resolve out-of-thread agent:<id>.",
 			"request": map[string]any{
@@ -646,7 +611,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 		assertNoAliceLeak(t, "404 out-of-thread agent:<id>", rawOut)
 
-		// Creating a new thread with foreign agent:<id> (outside any thread) MUST return 404.
 		rNew, _, rawNew := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Should fail",
 			"scope":        "team",
@@ -658,9 +622,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 	})
 
-	// --- 5. Review regressions: system messages (departed/removed), delivery, gateway, action responses, guest masking ---
 	t.Run("SystemMessagesDeliveryGatewayAndActionResponses", func(t *testing.T) {
-		// 5a. Breadcrumb response to foreign actor masks "to".
 		rBC, bcBody, rawBC := doJSON(http.MethodPost, "/api/v3/breadcrumbs", map[string]any{
 			"to":        fmt.Sprintf("agent:%d", aliceFallbackAgentID),
 			"thread_id": sharedTID,
@@ -674,7 +636,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("breadcrumb to = %v, want %q", bcBody["to"], wantFallbackPublic)
 		}
 
-		// 5b. Offline invitation warning masks target handle (while dispo:<n> without liaison returns 409 liaison_absente without leaking).
 		var aliceOfflineAgentID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO agents (machine_id, name, agent_type, repo, created_at, last_seen_at)
@@ -700,7 +661,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("SECURITY LEAK: liaison_absente exposed secret-offline: %s", rawNoLiaison)
 		}
 
-		// Inviting an admitted teammate agent without an open session hits 202 Accepted offline invitation; warning must mask raw handle.
 		rOff, offBody, rawOff := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", otherTID), map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  "secret-offline-codex@alice-laptop",
@@ -716,7 +676,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("expected offline invite warning to use public name, got %q", w)
 		}
 
-		// 5c. Departed agent (leave) on sharedTID + removed agent (removal) on otherTID.
 		rLeave, _, rawLeave := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/leave", sharedTID), map[string]any{
 			"reason":  "Done with my part.",
 			"confirm": true,
@@ -725,7 +684,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Fatalf("aliceFallback leave sharedTID: status=%d body=%s", rLeave.StatusCode, rawLeave)
 		}
 
-		// Bob invites aliceSheet via dispo:<availSheetID> into otherTID, then removes it.
 		rInv, _, rawInv := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", otherTID), map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  fmt.Sprintf("dispo:%d", availSheetID),
@@ -746,7 +704,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("removal response removed = %v, want %q", remBody["removed"], wantSheetPublic)
 		}
 
-		// System messages naming departed/removed agents must be masked on BOTH UI and API routes.
 		for _, tc := range []struct {
 			label string
 			path  string
@@ -767,8 +724,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// 5d. Delivery (FetchUndeliveredItems) must mask system message content (e.g. leave event).
-		// Reset Bob's thread receipt on sharedTID so the new leave system message is undelivered.
 		if _, err := pool.Exec(ctx, `DELETE FROM thread_receipts WHERE session_id = $1 AND thread_id = $2`, sessBobID, sharedTID); err != nil {
 			t.Fatalf("reset bob receipt: %v", err)
 		}
@@ -798,7 +753,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Errorf("expected undelivered leave system message in FetchUndeliveredItems")
 		}
 
-		// 5e. Gateway (ListGatewayMessages) must mask system message content for guests.
 		for _, tid := range []int64{sharedTID, otherTID} {
 			gwRows, err := contentRepo.ListGatewayMessages(ctx, tid, nil, 0, 100)
 			if err != nil {
@@ -812,7 +766,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// 5f. Foreign guest participant stays masked in httpx.ParticipantToJSONWithIdentity.
 		guestJSON := httpx.ParticipantToJSONWithIdentity(domain.ThreadParticipant{
 			ID:          99,
 			AgentID:     888,
@@ -832,10 +785,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 	})
 
-	// --- 6. Homonymous agents across two owners + historical bare-name withdrawal lines ---
 	t.Run("HomonymousAgentsAndHistoricalWithdrawals", func(t *testing.T) {
-		// Seed two machines with the EXACT SAME name ("workstation"), one for Alice and one for Bob,
-		// and two agents with the EXACT SAME name ("api-claude"), each backed by its own project sheet.
 		tokAliceHom := "tok-alice-hom"
 		tokBobHom := "tok-bob-hom"
 		machAliceHom := seedMachine("workstation", aliceID, tokAliceHom)
@@ -912,7 +862,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		hdrAliceHom := map[string]string{"X-Odea-Token": tokAliceHom, "X-Odea-Session": "ah001"}
 		hdrBobHom := map[string]string{"X-Odea-Token": tokBobHom, "X-Odea-Session": "bh001"}
 
-		// Create a shared thread containing BOTH homonymous agents (api-claude@workstation for Alice and Bob).
 		rHomTh, homThBody, rawHomTh := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Homonym Collision Test",
 			"scope":        "team",
@@ -924,8 +873,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 		homTID := int64(homThBody["id"].(float64))
 
-		// Both homonymous agents leave the thread (creating two distinct "left" system messages
-		// with identical handle text "api-claude@workstation" but distinct agent IDs).
 		rAL, alBody, rawAL := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/leave", homTID), map[string]any{
 			"reason": "Alice homonym done.",
 		}, hdrAliceHom)
@@ -942,7 +889,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 		bobLeaveMsgID := int64(blBody["system_message_id"].(float64))
 
-		// Insert a historical ambiguous bare-name withdrawal line (no agent_id, no '@').
 		var ambigWithdrawMsgID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at)
@@ -956,10 +902,8 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			t.Fatalf("seed ambiguous historical withdrawal: %v", err)
 		}
 
-		// Verify Alice's view: Alice sees her OWN agent in clear ("api-claude@workstation"),
-		// Bob's leave masked as "Bob API · Claude Code", and ambiguous withdrawal kept as
-		// "api-claude" (she already owns an agent with that exact bare name, so nothing leaks
-		// and her own historical lines are never rewritten to Bob's project name).
+		// A historical bare-name line stays as written when the reader owns an agent with that name:
+		// nothing leaks, and it is never rewritten.
 		rAliceMsgs, aliceMsgsBody, rawAliceMsgs := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", homTID), nil, uiAlice)
 		if rAliceMsgs.StatusCode != http.StatusOK {
 			t.Fatalf("alice homonym messages: status=%d body=%s", rAliceMsgs.StatusCode, rawAliceMsgs)
@@ -987,9 +931,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// Verify Bob's view: Bob sees his OWN agent in clear ("api-claude@workstation"),
-		// Alice's leave masked as "Alice API · Claude Code", and ambiguous withdrawal kept as
-		// "api-claude" (he already owns an agent with that exact bare name).
 		rBobMsgs, bobMsgsBody, rawBobMsgs := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", homTID), nil, uiBob)
 		if rBobMsgs.StatusCode != http.StatusOK {
 			t.Fatalf("bob homonym messages: status=%d body=%s", rBobMsgs.StatusCode, rawBobMsgs)
@@ -1017,9 +958,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// Delivery to Bob's agent on homTID follows the exact same rule: Alice's leave is
-		// masked, while the ambiguous bare-name withdrawal matching Bob's own agent name is not
-		// rewritten to Alice's project name.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from)
 			VALUES ($1, $2, $3, 'member', $4, 0)
@@ -1049,7 +987,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// Gateway (guest owns no agent) MUST still mask the ambiguous bare-name withdrawal.
 		gwHomRows, err := contentRepo.ListGatewayMessages(ctx, homTID, nil, 0, 100)
 		if err != nil {
 			t.Fatalf("ListGatewayMessages(homTID): %v", err)
@@ -1060,9 +997,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// Also verify historical pre-PR bare-name withdrawal line on otherTID (where aliceSheetAgentID
-		// was already removed from thread_participants): Bob sees Billing Platform · Claude Code,
-		// Alice sees her own secret-client-x-claude in clear.
 		var oldWithdrawMsgID int64
 		if err := pool.QueryRow(ctx, `
 			INSERT INTO messages (thread_id, owner_user_id, team_id, kind, content, event, event_data, created_at)
@@ -1104,7 +1038,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 			}
 		}
 
-		// Gateway view must also mask the historical bare-name withdrawal line.
 		gwOtherRows, err := contentRepo.ListGatewayMessages(ctx, otherTID, nil, 0, 100)
 		if err != nil {
 			t.Fatalf("ListGatewayMessages(otherTID): %v", err)
@@ -1119,7 +1052,6 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		}
 	})
 
-	// --- 7. SSE invariant: team/thread event bus payloads never carry raw agent names ---
 	t.Run("SSEPayloadsNeverLeakAgentNames", func(t *testing.T) {
 		bus.Mu.Lock()
 		events := append([]ports.Event(nil), bus.Events...)

@@ -11,7 +11,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// The owner sets and lifts the data marks; an agent never does.
 func TestDataMarksIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()

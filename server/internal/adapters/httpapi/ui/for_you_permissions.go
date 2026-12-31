@@ -5,9 +5,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// buildForYouPermissions builds the permission cards of the viewer's active
-// sessions: the open permission requests, then the blockages not yet seen of
-// sessions that have no open request card.
 func buildForYouPermissions(rows []uiports.UIForYouPermissionRow, waits []uiports.PermissionWaitCard) []httpx.PermissionCard {
 	out := make([]httpx.PermissionCard, 0, len(rows))
 	for _, r := range rows {
@@ -36,8 +33,6 @@ func buildForYouPermissions(rows []uiports.UIForYouPermissionRow, waits []uiport
 	return appendPermissionWaitCards(out, waits)
 }
 
-// appendPermissionWaitCards adds the permission wait cards not yet seen, for
-// sessions that do not already have an open permission request card.
 func appendPermissionWaitCards(cards []httpx.PermissionCard, waits []uiports.PermissionWaitCard) []httpx.PermissionCard {
 	withRequest := make(map[int64]struct{}, len(cards))
 	for _, pc := range cards {

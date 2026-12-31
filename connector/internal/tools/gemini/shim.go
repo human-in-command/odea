@@ -1,25 +1,8 @@
 package gemini
 
-// `odea cale gemini <event>`: the hook shim of Antigravity CLI (`agy`) to the
-// machine's connector, for delivery in the middle of a turn and the guard of
-// subagents (the human's decision: parity with Claude Code).
-//
-// Two events:
-//   - `apres-invocation` (`PostInvocation`): called by agy after each model step.
-//     For a conversation spawned by Odea (`ODEA_GEMINI_JOB`), asks the
-//     connector for the messages waiting in its queue and injects them at once
-//     into the current turn (`injectSteps: [{userMessage}]`,
-//     `terminationBehavior: "force_continue"`). A subagent (`conversationId`
-//     different from the main conversation) never consumes the parent's queue.
-//   - `avant-outil` (`PreToolUse`, matcher `run_command`): first checks locally
-//     whether the command contains an `odea` write; if so, asks the connector and
-//     refuses (`decision: "deny"`) when it comes from a subagent. In `agy`,
-//     `decision` is mandatory on `PreToolUse` (`{}` means refusal): an Odea
-//     session (spawned in bypass) answers `{"decision": "allow"}`, a manual
-//     session outside Odea answers `{"decision": "ask"}` (respects agy's "Always
-//     Allow" cache).
-//
-// Always a valid JSON object on standard output and exit code 0.
+// `odea cale gemini <event>`: the hook shim of agy to the connector. `apres-invocation` (`PostInvocation`) injects the queued
+// messages with `force_continue`; a subagent never consumes the parent's queue. `avant-outil` (`PreToolUse`, `run_command`) refuses an
+// `odea` write from a subagent. Always a valid JSON object on stdout, exit code 0.
 
 import (
 	"encoding/json"
@@ -33,7 +16,6 @@ import (
 	"odea/connector/internal/shim"
 )
 
-// ShimSignal: the local signal sent by `odea cale gemini` to the connector.
 const ShimSignal = contract.SignalGeminiShim
 
 const shimTimeout = 3 * time.Second
@@ -95,7 +77,6 @@ func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.Shi
 	return 0
 }
 
-// geminiToolCommand: the shell line of an agy `run_command` call.
 func geminiToolCommand(input geminiShimInput) string {
 	if input.ToolCall == nil {
 		return ""
@@ -109,8 +90,7 @@ func geminiToolCommand(input geminiShimInput) string {
 	return input.ToolCall.Args.Command
 }
 
-// firstAgoraWrite: the first writing `odea` subcommand in `cmd`, or "" if
-// none. Fails open if the grammar is unreadable.
+// Fails open (no refusal) if the grammar is unreadable.
 func firstAgoraWrite(cmd string) string {
 	if cmd == "" || !strings.Contains(cmd, "odea") {
 		return ""
@@ -127,10 +107,8 @@ func firstAgoraWrite(cmd string) string {
 	return ""
 }
 
-// defaultDecisionBeforeTool: in agy 1.5+, `PreToolUse` requires a non-empty
-// `decision` field (`{}` is treated as a refusal). Turns started by Odea go with
-// `--dangerously-skip-permissions` (`"allow"`); outside Odea, `"ask"` keeps the
-// permission request and the "Always Allow" cache.
+// agy 1.5+ requires a non-empty `decision` on `PreToolUse` (`{}` is a refusal). Odea turns run with
+// `--dangerously-skip-permissions` and answer `allow`; outside Odea, `ask` keeps the permission request and its "Always Allow" cache.
 func defaultDecisionBeforeTool(env map[string]string) string {
 	if strings.TrimSpace(env["ODEA_GEMINI_JOB"]) != "" && env["ODEA_OFF"] != "1" {
 		return `{"decision":"allow"}`
@@ -217,8 +195,6 @@ func shimInjectMessages(input geminiShimInput, env map[string]string, svc contra
 	return 0
 }
 
-// Signals: contract.ExtraSignals — the local signal of the Gemini hook
-// shim.
 func (a *Agent) Signals(_ contract.RepositoryChecker, _ []contract.Tool) map[string]contract.SignalFunc {
 	return map[string]contract.SignalFunc{
 		ShimSignal: a.shimSignal,

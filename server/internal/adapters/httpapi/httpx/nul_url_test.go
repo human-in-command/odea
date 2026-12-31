@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// A URL parameter holding a NUL character (here `%00`) gets the clear refusal
-// without echoing the received parameter name (GH #2197); a clean address
-// passes through.
+// A NUL in a URL parameter gets the clear refusal without echoing the received name (GH #2197);
+// a clean address passes.
 func TestNULURLMiddlewareRefusesPercent00(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

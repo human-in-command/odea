@@ -64,21 +64,14 @@ func TestEvaluateMessageNotReceivedDeliveryLevels(t *testing.T) {
 		wantLag time.Duration
 		want    bool
 	}{
-		// delivered · agent busy is never a failure, whatever the age.
-		"delivered busy": {in: mk(DeliveryLevelBusy, nil, t50, online), want: false},
-		// delivered to an agent at rest: count from the return to rest.
-		"delivered at rest return recent": {in: mk(DeliveryLevelDelivered, &t1, t50, online), want: false},
-		// delivered to an agent at rest, message arrived after the return to rest.
+		"delivered busy":                         {in: mk(DeliveryLevelBusy, nil, t50, online), want: false},
+		"delivered at rest return recent":        {in: mk(DeliveryLevelDelivered, &t1, t50, online), want: false},
 		"delivered at rest message after return": {in: mk(DeliveryLevelDelivered, &t20, t10, online), wantLag: 10 * time.Minute, want: true},
-		// delivered to an agent at rest, returned to rest 1 min ago: not at threshold yet.
-		"delivered at rest returned 1 min ago": {in: mk(DeliveryLevelDelivered, &t1, t1, online), want: false},
-		// waiting (never delivered): count from creation, even while busy.
-		"waiting busy":    {in: mk(DeliveryLevelWaiting, nil, t10, online), wantLag: 10 * time.Minute, want: true},
-		"waiting at rest": {in: mk(DeliveryLevelWaiting, nil, t10, online), wantLag: 10 * time.Minute, want: true},
-		// waiting, too recent.
-		"waiting recent": {in: mk(DeliveryLevelWaiting, nil, t2, online), want: false},
-		// offline: never a failure.
-		"offline": {in: mk(DeliveryLevelWaiting, nil, t50, now.Add(-6*time.Minute)), want: false},
+		"delivered at rest returned 1 min ago":   {in: mk(DeliveryLevelDelivered, &t1, t1, online), want: false},
+		"waiting busy":                           {in: mk(DeliveryLevelWaiting, nil, t10, online), wantLag: 10 * time.Minute, want: true},
+		"waiting at rest":                        {in: mk(DeliveryLevelWaiting, nil, t10, online), wantLag: 10 * time.Minute, want: true},
+		"waiting recent":                         {in: mk(DeliveryLevelWaiting, nil, t2, online), want: false},
+		"offline":                                {in: mk(DeliveryLevelWaiting, nil, t50, now.Add(-6*time.Minute)), want: false},
 	}
 	for name, tc := range cases {
 		if lag, behind := EvaluateMessageNotReceived(tc.in, now, DefaultNotReceivedMaxOnlineAge, minLag); behind != tc.want {

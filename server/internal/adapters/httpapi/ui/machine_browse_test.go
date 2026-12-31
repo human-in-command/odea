@@ -31,7 +31,6 @@ func TestAwaitBrowseActionIsNotReportedSlow(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	chain := httpx.ObservabilityMiddleware(logger, nil, nil, nil)(http.HandlerFunc(
 		func(w http.ResponseWriter, r *http.Request) {
-			// The wait itself reaches the slow threshold.
 			if _, _, _, err := h.awaitBrowseAction(r.Context(), w, 1, httpx.SlowRequestThreshold); err != nil {
 				t.Error(err)
 			}

@@ -15,9 +15,6 @@ const (
 	maxProcessNameLength = 64
 )
 
-// NormalizeMachineScopes keeps what a connector may declare about its ownerless
-// scopes: known states and kinds, and names that are safe to put in a command.
-// nil in, or an unknown state: nothing is stored.
 func NormalizeMachineScopes(in *apiv3.MachineScopes) *apiv3.MachineScopes {
 	if in == nil {
 		return nil
@@ -48,7 +45,7 @@ func NormalizeMachineScopes(in *apiv3.MachineScopes) *apiv3.MachineScopes {
 	return out
 }
 
-// validScopeName: the characters of a systemd unit name, never read as an option.
+// Never read as an option: a name that starts with a dash is refused.
 func validScopeName(name string) bool {
 	if name == "" || len(name) > maxScopeNameLength || strings.HasPrefix(name, "-") {
 		return false
@@ -58,7 +55,6 @@ func validScopeName(name string) bool {
 	}) < 0
 }
 
-// processName: a short printable name, never a command line.
 func processName(s string) string {
 	runes := []rune(strings.Map(func(r rune) rune {
 		if unicode.IsPrint(r) {

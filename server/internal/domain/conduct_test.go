@@ -16,7 +16,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 	other := ConductAuthor{AgentID: i64ptr(20), SessionID: i64ptr(200)}
 
 	t.Run("initial short ack plus real answer counts as 1", func(t *testing.T) {
-		// 350-char ack is within ConductAckMaxChars (400).
 		ack350 := strings.Repeat("checking ", 38) + "now."
 		recent := []ConductRecentMessage{
 			{ID: 2, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: ack350, CreatedAt: now.Add(-10 * time.Second)},
@@ -39,7 +38,7 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 	})
 
 	t.Run("consecutive long messages trigger journal and burst", func(t *testing.T) {
-		longBody := strings.Repeat("detailed report ", 30) // > ConductAckMaxChars (400)
+		longBody := strings.Repeat("detailed report ", 30)
 		recent := []ConductRecentMessage{
 			{ID: 3, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: longBody, CreatedAt: now.Add(-15 * time.Second)},
 			{ID: 2, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: longBody, CreatedAt: now.Add(-30 * time.Second)},
@@ -82,7 +81,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		if got := JournalRunMessages(recent, me, now, 20, false); got != 1 {
 			t.Fatalf("JournalRunMessages(10m heartbeats) = %d, want 1", got)
 		}
-		// Exact 8-minute boundary also exempts.
 		atBoundary := []ConductRecentMessage{
 			{ID: 3, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: longBody, CreatedAt: now.Add(-ConductJournalHeartbeatGap)},
 			{ID: 2, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: longBody, CreatedAt: now.Add(-2 * ConductJournalHeartbeatGap)},
@@ -90,7 +88,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		if got := JournalRunMessages(atBoundary, me, now, 20, false); got != 1 {
 			t.Fatalf("JournalRunMessages(8m boundary) = %d, want 1", got)
 		}
-		// Rapid monologue (< 8m) after an older 10m heartbeat still counts the rapid run.
 		mixed := []ConductRecentMessage{
 			{ID: 4, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: longBody, CreatedAt: now.Add(-1 * time.Minute)},
 			{ID: 3, Kind: MessageKindMessage, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: longBody, CreatedAt: now.Add(-2 * time.Minute)},
@@ -104,7 +101,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 	t.Run("additional human question batch is exempted from journal and burst", func(t *testing.T) {
 		qOpt := []byte(`["Option A","Option B"]`)
 		longBody := strings.Repeat("context ", 60)
-		// 4 consecutive question cards alone (--additional batch).
 		cardsOnly := []ConductRecentMessage{
 			{ID: 4, Kind: MessageKindRequest, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: "Q3", Options: qOpt, ForHuman: true, CreatedAt: now.Add(-2 * time.Second)},
 			{ID: 3, Kind: MessageKindRequest, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: "Q2", Options: qOpt, ForHuman: true, CreatedAt: now.Add(-4 * time.Second)},
@@ -114,7 +110,6 @@ func TestJournalRunMessagesAndExemptions(t *testing.T) {
 		if got := JournalRunMessages(cardsOnly, me, now, 20, true); got != 1 {
 			t.Fatalf("JournalRunMessages(4-card batch) = %d, want 1", got)
 		}
-		// 1 explanation + 3 additional question cards.
 		withExpl := []ConductRecentMessage{
 			{ID: 4, Kind: MessageKindRequest, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: "Q2", Options: qOpt, ForHuman: true, CreatedAt: now.Add(-2 * time.Second)},
 			{ID: 3, Kind: MessageKindRequest, AuthorAgent: me.AgentID, AuthorSession: me.SessionID, Content: "Q1", Options: qOpt, ForHuman: true, CreatedAt: now.Add(-4 * time.Second)},

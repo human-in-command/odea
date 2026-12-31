@@ -1,17 +1,7 @@
 package codex
 
-// Delivery of a Codex session by the connector:
-//   - Deliver hands the message to the daemon (Daemon.Deposit: turn/steer in the
-//     middle of a turn, thread/queue/add otherwise) under the client identifier
-//     `agora-<message number>`; a message already handed over is never handed
-//     over twice;
-//   - daemon unreachable or incomplete: the letter goes into the session's box
-//     (mailbox.go), collected by the Stop hook at the end of a turn, or poured into
-//     the daemon as soon as it comes back (watch, every 2 s);
-//   - Pulse: the session is over when the SessionEnd hook said so, or when the
-//     daemon says its thread is unloaded (thread/closed, notLoaded); without a
-//     daemon, we cannot know: it is considered alive.
-//   - a single deliverer per session: the lock `<etat>/codex/<thread>.deliver.lock`.
+// A message is handed over once. Daemon unreachable or incomplete: the letter waits in the session's box,
+// collected by the Stop hook or poured back when the daemon returns. Without a daemon the session counts as alive.
 
 import (
 	"crypto/sha1"
@@ -28,8 +18,6 @@ import (
 	"odea/connector/internal/tools/turnspine"
 )
 
-// watchPeriod: the fallback box is poured into the returned daemon at this
-// rate.
 const watchPeriod = 2 * time.Second
 
 type codexDelivery struct {
@@ -44,9 +32,9 @@ type codexDelivery struct {
 	lane       string
 	stop       chan struct{}
 	stoppedOne bool
-	held       string    // the audit refusal holding the box, "": none
-	heldTimes  int       // how many times the hold was reported
-	heldUntil  time.Time // when it is reported again
+	held       string
+	heldTimes  int
+	heldUntil  time.Time
 }
 
 func (c *Codex) DeliverCondition(s *contract.LocalSession) string {
@@ -78,13 +66,12 @@ func (c *Codex) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (con
 	if sig.WithSessionID {
 		l.sid = sig.SessionID
 	}
-	c.Daemon() // the connection is made in the background
+	c.Daemon()
 	go l.watchOver()
 	return c.deliveries.Keep(s.Key, l), nil
 }
 
-// clientIdent: the client identifier of a message (`agora-<number>`), or, for a
-// connector notice (without a number), by the hash of its text.
+// The client identifier of a message is `agora-<number>`; a connector notice, without a number, takes the hash of its text.
 func clientIdent(text, id string) string {
 	if id != "" {
 		return "agora-" + state.Safe(id)
@@ -112,8 +99,6 @@ func (l *codexDelivery) Deliver(text string, msg *contract.DeliveryMessage) erro
 	model, effort := l.tool.spawnModelEffort(l.key)
 	lane, err := l.tool.Daemon().Deposit(l.key, client, text, model, effort)
 	if errors.Is(err, ErrDaemonMissing) {
-		// End of turn only: the box, collected by the Stop hook or poured into the
-		// daemon when it returns.
 		if e := depositLetter(l.mailbox, client, text); e != nil {
 			return contract.NewFailure("Codex daemon unreachable and fallback mailbox failed (%v)", e)
 		}
@@ -141,7 +126,7 @@ func (l *codexDelivery) watchOver() {
 		}
 		d := l.tool.daemonIfStarted()
 		if d == nil || !pending(l.mailbox) || l.heldByAudit() {
-			continue // held: the letters stay in the box
+			continue
 		}
 		if ready, complete, _ := d.State(); !ready || !complete {
 			continue
@@ -149,7 +134,6 @@ func (l *codexDelivery) watchOver() {
 		model, effort := l.tool.spawnModelEffort(l.key)
 		for _, x := range collectLetters(l.mailbox) {
 			if _, err := d.Deposit(l.key, x.ID, x.Text, model, effort); err != nil {
-				// put back into the box: the Stop hook or the next watch
 				_ = depositLetterForced(l.mailbox, x)
 				break
 			}
@@ -157,10 +141,8 @@ func (l *codexDelivery) watchOver() {
 	}
 }
 
-// heldByAudit reports whether the global MCP audit refuses to pour the box.
-// While it holds, the failure is reported again with the backoff of a held
-// batch, so that it reaches Odea's threshold; the journal says each reason
-// once. Lifting the hold reports nothing: only a turn that ran is a success.
+// While held, the failure is reported again on a held batch's backoff, so it reaches Odea's threshold; the journal logs each reason once.
+// Lifting the hold reports nothing: only a turn that ran is a success.
 func (l *codexDelivery) heldByAudit() bool {
 	var reason string
 	if err := l.tool.checkGlobalMCP(); err != nil {
@@ -190,8 +172,7 @@ func (l *codexDelivery) heldByAudit() bool {
 	return true
 }
 
-// depositLetterForced: puts a collected letter back into waiting (its id is
-// already in read/: it is removed from there first).
+// The letter's id is still in read/: it is removed from there first.
 func depositLetterForced(b string, x letter) error {
 	_, r, _ := mailboxFolders(b)
 	if x.ID != "" {
@@ -215,8 +196,7 @@ func (l *codexDelivery) Pulse() (bool, string, bool) {
 	return true, "", false
 }
 
-// Refresh: contract.Delivery — a resume (SessionStart resume) erases a
-// noted end.
+// A resume (SessionStart resume) erases a noted end.
 func (l *codexDelivery) Refresh(sig contract.Signal) {
 	if sig.WithSessionID {
 		l.mu.Lock()

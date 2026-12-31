@@ -7,8 +7,6 @@ import (
 	"testing"
 )
 
-// Each former name maps to a name the IDE's hooks emit today: the rewrite
-// lands on a name the shim takes.
 func TestFormerNamesMapToCurrentHooks(t *testing.T) {
 	current := map[string]bool{}
 	for _, h := range CursorHooks("/home/u/.odea/bin/odea", "linux") {
@@ -24,8 +22,6 @@ func TestFormerNamesMapToCurrentHooks(t *testing.T) {
 	}
 }
 
-// A Cursor file with the former names of the IDE, and a hook of the user:
-// the former ones are rewritten, the user's stays, and the count goes to zero.
 func TestCursorFileFormerRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	body := `{"version":1,"hooks":{"sessionStart":[{"command":"'/home/u/.odea/bin/odea' shim cursor-ide demarrer"}],` +

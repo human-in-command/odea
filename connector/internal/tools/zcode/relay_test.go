@@ -1,8 +1,6 @@
 package zcode
 
-// the detached relay, for real — real subprocesses (sh, cat, sleep) as engine, a
-// real Unix socket, the real Plug opposite. Linux only (Unix socket and /proc);
-// elsewhere the relay is not set up and these tests have nothing to test.
+// Linux only: Unix socket and /proc.
 
 import (
 	"testing"

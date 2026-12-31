@@ -13,9 +13,7 @@ import (
 	"odea/connector/internal/machine"
 )
 
-// Claude Code only spawns, and only receives the trust of a directory, in a
-// repository ticked in Odea; otherwise refusal before anything:
-// ~/.claude.json is not touched, no claude starts.
+// Claude Code only spawns, and only receives a directory's trust, in a repository ticked in Odea.
 func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	d := t.TempDir()
 	testhome.Set(t, d)
@@ -33,7 +31,6 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 		}
 	}
 	c := New(machine.LocalePath(), nil, nil)
-	// no process: neither a unit outside the service nor the CLI
 	c.offService = nil
 	c.runCmd = func([]string, string, []string, time.Duration) (int, string, string, error) {
 		return 0, "", "", errors.New("aucune CLI dans l'essai")
@@ -71,7 +68,6 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	if len(judges) != 1 || judges[0] != repo {
 		t.Fatalf("le dépôt jugé est la racine git : %q", judges)
 	}
-	// ticked: approved for Claude Code, then `claude --bg` fails (no CLI)
 	c.WireApproval(func(x string) bool { return x == repo })
 	var e *contract.Failure
 	if err := launch(repo); !errors.As(err, &e) {
@@ -80,7 +76,6 @@ func TestLaunchUncheckedRepositoryRefused(t *testing.T) {
 	if !IsApproved(repo, Projects(f)) {
 		t.Fatal("coché : dossier approuvé pour Claude Code")
 	}
-	// a plain folder (outside git) the owner ticked launches like any project
 	c.WireApproval(func(x string) bool { return x == outsideGit })
 	var refusal *contract.Refusal
 	if err := launch(outsideGit); errors.As(err, &refusal) {

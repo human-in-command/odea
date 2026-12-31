@@ -1,9 +1,5 @@
 package zcode
 
-// spawn and wake-up, without process or database (simulated machine and engine,
-// temporary directories). Holding only: an engine that does not start makes the
-// action fail, nothing switches over.
-
 import (
 	"os"
 	"path/filepath"
@@ -18,16 +14,10 @@ type simulatedMachine struct {
 	contract.Machine
 }
 
-// Name: "linux" (LaunchCondition/TerminateCondition depend on it; before, they read
-// `runtime.GOOS` directly).
 func (m *simulatedMachine) Name() string { return "linux" }
 
-// DetachedLaunchProven: true, like the real Linux machine
-// (LaunchCondition/TerminateCondition no longer compare Name()).
 func (m *simulatedMachine) DetachedLaunchProven() bool { return true }
 
-// outageBench: a ZCode whose engine never starts — holding impossible, to see it fail
-// without ever switching over (never the real binary in a test).
 func outageBench(t *testing.T) (*ZCode, *testJournal) {
 	t.Helper()
 	d := t.TempDir()
@@ -63,13 +53,8 @@ func TestLaunchEnv(t *testing.T) {
 	}
 }
 
-// file counter of a box directory (counts Odea's like the others: tests write
-// nothing else there).
 func account(d string) int { return len(files(d)) }
 
-// Holding impossible: the action fails with its cause (Odea knows it, the
-// instruction is not silently lost), the conversation is forgotten — no fallback to
-// another mode.
 func TestLaunchImpossibleHoldFails(t *testing.T) {
 	z, j := outageBench(t)
 	launched, err := z.Launch(contract.Launch{Folder: t.TempDir(), Instruction: "Accueil", Binary: "/x/zcode"})
@@ -127,10 +112,7 @@ func TestDesktopConversationUnchanged(t *testing.T) {
 	}
 }
 
-// The table of spawned ones survives a restart of the connector. The PERSISTED
-// holding stays there (a detached engine may have survived) — it is the connector's
-// resume that decides: without a re-adopted engine, the conversation becomes
-// unheld again (resumed on wake-up, as before).
+// The persisted holding stays in the table (a detached engine may have survived): the resume decides, and without a re-adopted engine the conversation becomes unheld again.
 func TestTableSurvivesRestart(t *testing.T) {
 	z, _ := outageBench(t)
 	z.lmu.Lock()

@@ -9,9 +9,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// missingService: an always unavailable contract.ShimService (moved from
-// `cmd/odea`: the ZCode hook shim now receives the service as a parameter instead
-// of talking to the socket itself).
 type missingService struct{}
 
 func (missingService) Send(string, contract.Signal, time.Duration, bool) *contract.ShimReply {
@@ -20,8 +17,6 @@ func (missingService) Send(string, contract.Signal, time.Duration, bool) *contra
 func (missingService) Unsubscribed(string) bool { return false }
 func (missingService) Log(string)               {}
 
-// without an answer from the connector, the hook shim falls back to the local list
-// of repositories, and says so on its standard error.
 func TestRepoAllowedFallback(t *testing.T) {
 	env := map[string]string{"ODEA_ZCODE_REPOS": "depot-a"}
 	var e bytes.Buffer

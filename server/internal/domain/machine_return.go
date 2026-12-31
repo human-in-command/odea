@@ -7,16 +7,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MachineReturn is what decides whether a retired machine may come back.
 type MachineReturn struct {
 	Name       string
 	RetiredAt  *time.Time
-	MergedInto string // the machine it was merged into, empty without one
+	MergedInto string
 }
 
-// Check says whether an access granted at grantedAt (an installation code made,
-// an enrollment approved) brings the machine back: nil for a machine that is not
-// retired, or for an access granted after its retirement.
 func (m MachineReturn) Check(grantedAt time.Time) *Refusal {
 	if m.RetiredAt == nil {
 		return nil

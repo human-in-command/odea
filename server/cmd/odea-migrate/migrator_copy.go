@@ -13,7 +13,6 @@ type deferredSelfRefUpdate struct {
 	val   any
 }
 
-// copyLayout holds the column positions a table copy needs.
 type copyLayout struct {
 	pgColNames     []string
 	idColIdx       int
@@ -43,8 +42,6 @@ func newCopyLayout(spec tableSpec, deferSelfRefs bool) copyLayout {
 	return copyLayout{pgColNames: pgColNames, idColIdx: idColIdx, selfRefIndices: selfRefIndices}
 }
 
-// deferSelfRefs clears the self-referencing columns of row and returns the
-// updates that restore them once the whole table is copied.
 func (l copyLayout) deferSelfRefs(row []any) []deferredSelfRefUpdate {
 	if l.idColIdx < 0 || len(l.selfRefIndices) == 0 {
 		return nil
@@ -63,7 +60,6 @@ func (l copyLayout) deferSelfRefs(row []any) []deferredSelfRefUpdate {
 	return updates
 }
 
-// sqliteSelectQuery returns the query reading the legacy rows of one table.
 func sqliteSelectQuery(spec tableSpec, sqTable string, sqCols map[string]bool) string {
 	if spec.customQuery != nil {
 		return spec.customQuery(sqTable, sqCols)
@@ -83,7 +79,6 @@ func sqliteSelectQuery(spec tableSpec, sqTable string, sqCols map[string]bool) s
 	return fmt.Sprintf(`SELECT * FROM "%s"%s%s`, sqTable, whereClause, orderClause)
 }
 
-// convertSQLiteRow turns one scanned SQLite row into its PostgreSQL row.
 func convertSQLiteRow(mctx *migrateCtx, spec tableSpec, colNames []string, rawVals []any) ([]any, error) {
 	rawMap := make(map[string]any, len(colNames))
 	for i, name := range colNames {
@@ -107,7 +102,6 @@ func convertSQLiteRow(mctx *migrateCtx, spec tableSpec, colNames []string, rawVa
 	return pgRow, nil
 }
 
-// tableCopier batches converted rows into COPY calls for one table.
 type tableCopier struct {
 	tx         pgx.Tx
 	table      string
@@ -207,7 +201,6 @@ func (m *Migrator) copyTable(ctx context.Context, tx pgx.Tx, mctx *migrateCtx, s
 	return cp.total, nil
 }
 
-// firstPresent returns the value of the first preferred column present in raw.
 func firstPresent(names []string, raw map[string]any) any {
 	for _, name := range names {
 		if v, ok := raw[name]; ok {
@@ -217,7 +210,6 @@ func firstPresent(names []string, raw map[string]any) any {
 	return nil
 }
 
-// fallbackString returns the string default of a column, or "".
 func fallbackString(def any) string {
 	if s, ok := def.(string); ok {
 		return s
@@ -225,7 +217,6 @@ func fallbackString(def any) string {
 	return ""
 }
 
-// nullable maps a converter result to a value, nil when the source was NULL.
 func nullable[T any](v T, ok bool, err error) (any, error) {
 	if err != nil {
 		return nil, err

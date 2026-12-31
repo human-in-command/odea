@@ -6,8 +6,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ResolvePublicAgentNames delegates batch public-name resolution to the single
-// PostgreSQL-backed ports.PublicAgentNameResolver implementation.
 func (rd *ReadModel) ResolvePublicAgentNames(
 	ctx context.Context,
 	agentIDs []int64,
@@ -43,9 +41,8 @@ func (rd *ReadModel) resolvePublicAgentNamesUncached(
 	return map[int64]domain.PublicAgentName{}
 }
 
-// ResolveThreadAgentIDsByRefs delegates thread-scoped legacy handle and bare
-// agent name resolution to the single PostgreSQL-backed port so homonymous
-// agents from unrelated threads/owners can never collide.
+// Thread-scoped handle and bare-name resolution goes through the one PostgreSQL port, so
+// homonymous agents of other threads or owners never collide.
 func (rd *ReadModel) ResolveThreadAgentIDsByRefs(ctx context.Context, threadID int64, handles []string, bareNames []string) []int64 {
 	if threadID <= 0 || (len(handles) == 0 && len(bareNames) == 0) {
 		return nil
@@ -59,9 +56,6 @@ func (rd *ReadModel) ResolveThreadAgentIDsByRefs(ctx context.Context, threadID i
 	return nil
 }
 
-// MaskAgentHandleForViewer returns the public display name for a foreign
-// non-human non-guest agent, or fallbackHandle unchanged for the owner,
-// humans, and guests.
 func (rd *ReadModel) MaskAgentHandleForViewer(ctx context.Context, viewerUserID, agentID int64, fallbackHandle string) string {
 	if viewerUserID <= 0 || agentID <= 0 || !rd.DBReady {
 		return fallbackHandle
@@ -73,8 +67,6 @@ func (rd *ReadModel) MaskAgentHandleForViewer(ctx context.Context, viewerUserID,
 	return fallbackHandle
 }
 
-// LookupAgentAvailabilityRefs returns active "dispo:<id>" references for the
-// given agent IDs in teamID (empty map when teamID <= 0).
 func (rd *ReadModel) LookupAgentAvailabilityRefs(ctx context.Context, teamID int64, agentIDs []int64) map[int64]string {
 	out := make(map[int64]string)
 	if rd.UI == nil || teamID <= 0 || len(agentIDs) == 0 {
@@ -83,8 +75,6 @@ func (rd *ReadModel) LookupAgentAvailabilityRefs(ctx context.Context, teamID int
 	return rd.UI.ListAgentAvailabilityRefs(ctx, teamID, agentIDs, rd.Clock.Now().UTC())
 }
 
-// LookupAgentAvailabilityRefsByTeams returns active "dispo:<id>" references keyed
-// by teamID then agentID.
 func (rd *ReadModel) LookupAgentAvailabilityRefsByTeams(ctx context.Context, teamIDs []int64, agentIDs []int64) map[int64]map[int64]string {
 	out := make(map[int64]map[int64]string)
 	if rd.UI == nil || len(teamIDs) == 0 || len(agentIDs) == 0 {
@@ -93,8 +83,6 @@ func (rd *ReadModel) LookupAgentAvailabilityRefsByTeams(ctx context.Context, tea
 	return rd.UI.ListAgentAvailabilityRefsByTeams(ctx, teamIDs, agentIDs, rd.Clock.Now().UTC())
 }
 
-// PublicAgentRef returns "dispo:<n>" when the agent has an active team
-// availability in the context, otherwise the opaque thread-scoped "agent:<id>".
 func PublicAgentRef(teamAvailRefs map[int64]string, agentID int64) string {
 	if teamAvailRefs != nil {
 		if ref := teamAvailRefs[agentID]; ref != "" {

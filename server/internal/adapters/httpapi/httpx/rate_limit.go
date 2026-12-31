@@ -20,7 +20,6 @@ type IPRateLimiter struct {
 	memLimits map[string]ports.RateLimitState
 }
 
-// NewIPRateLimiter constructs a shared IPRateLimiter.
 func NewIPRateLimiter(ephemeral ports.RateLimitStore, clk ports.Clock) *IPRateLimiter {
 	if clk == nil {
 		clk = ports.RealClock{}
@@ -32,12 +31,10 @@ func NewIPRateLimiter(ephemeral ports.RateLimitStore, clk ports.Clock) *IPRateLi
 	}
 }
 
-// Check enforces a per-IP rate limit under prefix and attaches Retry-After on refusal.
 func (l *IPRateLimiter) Check(ctx context.Context, prefix string, r *http.Request, maxReq int, window time.Duration, why, whatToDo string) error {
 	return l.check(ctx, prefix, r, maxReq, window, why, whatToDo, true)
 }
 
-// CheckWithoutRetryAfter enforces a per-IP rate limit under prefix without Retry-After.
 func (l *IPRateLimiter) CheckWithoutRetryAfter(ctx context.Context, prefix string, r *http.Request, maxReq int, window time.Duration, why, whatToDo string) error {
 	return l.check(ctx, prefix, r, maxReq, window, why, whatToDo, false)
 }
@@ -70,9 +67,8 @@ func (l *IPRateLimiter) check(ctx context.Context, prefix string, r *http.Reques
 	return nil
 }
 
-// loadState returns the counter of key. storeOK is false when the ephemeral
-// store could not answer: the counter then comes from memory and is not
-// written back to the store.
+// storeOK is false when the store could not answer: the counter comes from memory and is not
+// written back.
 func (l *IPRateLimiter) loadState(ctx context.Context, key string) (st ports.RateLimitState, found, storeOK bool) {
 	if l.ephemeral != nil {
 		existing, err := l.ephemeral.GetRateLimit(ctx, key)

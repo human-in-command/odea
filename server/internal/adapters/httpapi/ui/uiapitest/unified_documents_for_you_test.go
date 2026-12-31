@@ -110,7 +110,6 @@ func TestUIForYouIncludesCustomChoicesReadyDecksOnly(t *testing.T) {
 		UI:         uiSvc,
 	})
 
-	// Seed operator user, UI session, machine, AI agent, and thread.
 	var userID, machineID, agentID, threadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -346,8 +345,6 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 		return out
 	}
 
-	// Case 1: Deck decided and filed in round 1, then marked ready again via MarkDeckReady
-	// without adding any new block IDs after max_block_id.
 	var deck1ID, block1ID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO decks (thread_id, title, owner_agent, created_at, nature, audience, state, round, reviewed_at)
@@ -369,7 +366,6 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 		t.Fatalf("seed deck1 read: %v", err)
 	}
 
-	// Before re-delivery, deck1 must be hidden from both to_decide and for-you.
 	docsBefore := getJSON("/api/v3/ui/documents?view=to_decide")
 	itemsBefore, ok := docsBefore["items"].([]any)
 	if !ok {
@@ -386,14 +382,12 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 		t.Fatalf("expected for-you badge=0 before ready, got %v", fyBefore["badge"])
 	}
 
-	// Mark deck1 ready in a later timestamp without inserting new blocks.
 	readyAt1 := now.Add(2 * time.Hour)
 	clk.Set(readyAt1)
 	if _, _, _, err := contentRepo.MarkDeckReady(ctx, threadID, deck1ID, agentID, nil, readyAt1); err != nil {
 		t.Fatalf("MarkDeckReady deck1: %v", err)
 	}
 
-	// Verify MarkDeckReady cleared filed_at, filed_comment, and dismissed_at.
 	var gotFiledAt, gotDismissedAt *time.Time
 	var gotFiledComment *string
 	if err := pool.QueryRow(ctx, `
@@ -407,8 +401,6 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 		t.Fatalf("expected filed_at, filed_comment, dismissed_at to be NULL after MarkDeckReady, got (%v, %v, %v)", gotFiledAt, gotFiledComment, gotDismissedAt)
 	}
 
-	// Case 2: Deck already marked ready with ready_at > filed_at while deck_reads.filed_at
-	// is still non-NULL and no new block IDs were added after max_block_id.
 	var deck2ID, block2ID int64
 	readyAt2 := now.Add(3 * time.Hour)
 	if err := pool.QueryRow(ctx, `
@@ -430,7 +422,6 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 		t.Fatalf("seed deck2 read: %v", err)
 	}
 
-	// Both decks must now appear in GET /api/v3/ui/documents?view=to_decide.
 	docsAfter := getJSON("/api/v3/ui/documents?view=to_decide")
 	docItems, ok := docsAfter["items"].([]any)
 	if !ok {
@@ -450,7 +441,6 @@ func TestRedeliveredReadyDeckReappearsAfterPriorFiling(t *testing.T) {
 		t.Fatalf("expected deck2 (%d) in to_decide documents with state=modified, got %q (all=%v)", deck2ID, gotState, docItems)
 	}
 
-	// Both decks must also appear in GET /api/v3/ui/for-you and count in badge.
 	fyAfter := getJSON("/api/v3/ui/for-you")
 	fyDecks, _ := fyAfter["decks"].([]any)
 	fyDeckIDs := make(map[int64]bool, len(fyDecks))

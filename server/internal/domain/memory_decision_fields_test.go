@@ -53,7 +53,6 @@ func TestDecisionFieldsSeveralOptionsAndWords(t *testing.T) {
 	if f.AnswerText != "Only after the audit." {
 		t.Errorf("answer_text = %q", f.AnswerText)
 	}
-	// The excerpt keeps the old formula: options joined with the separator, then the words.
 	if want := "Keep the table — Drop it — then — ask — Only after the audit."; d.Answer != want {
 		t.Errorf("decision answer = %q, want %q", d.Answer, want)
 	}

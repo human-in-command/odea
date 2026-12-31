@@ -7,16 +7,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// AllMachineLoadStates is the closed list of the states a machine's load can be
-// in. Its values are defined once, in the shared wire contract.
 func AllMachineLoadStates() []apiv3.MachineLoadState {
 	return apiv3.AllMachineLoadStates()
 }
 
-// machineLoadBadRequest is the HTTP status of a refused load batch (400).
 const machineLoadBadRequest = 400
 
-// MachineLoadSample is one UTC minute of one machine's load, as it is stored.
 // A nil figure was not read: it is never 0 by default.
 type MachineLoadSample struct {
 	Minute           time.Time
@@ -28,11 +24,6 @@ type MachineLoadSample struct {
 	GPUs             []apiv3.MachineLoadGPU
 }
 
-// ParseMachineLoadBatch checks a batch of minutes sent by a connector against
-// the server clock now and the shared bounds. The batch is all or nothing: one
-// refused minute refuses the whole batch. A minute must be the start of a UTC
-// minute, must not be after now plus the future skew, and must not repeat
-// inside the batch.
 func ParseMachineLoadBatch(now time.Time, minutes []apiv3.MachineLoadMinute) ([]MachineLoadSample, error) {
 	if len(minutes) == 0 || len(minutes) > apiv3.MachineLoadBatchMax {
 		return nil, machineLoadRefusal(
@@ -141,8 +132,6 @@ func machineLoadSample(i int, at time.Time, m apiv3.MachineLoadMinute) (MachineL
 	}, nil
 }
 
-// checkMachineLoadMemory refuses a total that is not above 0, a negative use,
-// and a use above its total. An absent figure is not checked against the other.
 func checkMachineLoadMemory(i int, where string, used, total *int64) error {
 	if total != nil && *total <= 0 {
 		return machineLoadRefusal(
@@ -176,10 +165,6 @@ func machineLoadRefusal(why, whatToDo string) error {
 	return NewRefusal(machineLoadBadRequest, apiv3.CodeInvalidFields, why, whatToDo)
 }
 
-// BuildMachineLoad is the load a machine shows, from its stored minutes. It is
-// nil when the machine never reported one. A last minute older than the stale
-// limit is stale and carries no figures. Otherwise it carries the last minute
-// and the mean of the window, taken only over the minutes that carry each value.
 func BuildMachineLoad(now time.Time, samples []MachineLoadSample) *apiv3.MachineLoad {
 	if len(samples) == 0 {
 		return nil
@@ -191,8 +176,7 @@ func BuildMachineLoad(now time.Time, samples []MachineLoadSample) *apiv3.Machine
 		}
 	}
 	out := &apiv3.MachineLoad{Minute: last.Minute.UTC().Format(time.RFC3339)}
-	// The limit counts from the end of the minute, not from its start: a minute
-	// is complete once it has passed.
+	// The stale limit counts from the end of the minute, not from its start: a minute is complete once it has passed.
 	if now.Sub(last.Minute.Add(time.Minute)) > apiv3.MachineLoadStaleAfter {
 		out.State = apiv3.MachineLoadStale
 		return out
@@ -221,8 +205,6 @@ func machineLoadWire(s MachineLoadSample) apiv3.MachineLoadMinute {
 	}
 }
 
-// machineLoadMean averages the minutes at or after from that carry each value.
-// It is nil when no minute of the window carries either value.
 func machineLoadMean(from time.Time, samples []MachineLoadSample) *apiv3.MachineLoadMean {
 	var cpuSum, memSum float64
 	var cpuN, memN int

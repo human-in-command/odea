@@ -1,23 +1,17 @@
 package vibe
 
-// Prompt sizing lives in the shared spine (tools/turnspine/prompt.go); this
-// file keeps the vibe names as thin wrappers over the spine's Entry, plus the
-// welcome-sheet wiring proper to vibe.
-
 import (
 	"strings"
 
 	"odea/connector/internal/tools/turnspine"
 )
 
-// WireWelcomeSheet: contract.WelcomeSheetByConnector.
 func (a *Agent) WireWelcomeSheet(read func(sid int64, short bool) (string, error)) {
 	a.mu.Lock()
 	a.sheet = read
 	a.mu.Unlock()
 }
 
-// shortSheet: the short welcome sheet of the session, "" if unreachable.
 func (a *Agent) shortSheet(sid int64) string {
 	a.mu.Lock()
 	read := a.sheet
@@ -41,12 +35,11 @@ func resendBrief(t, b int64) string    { return turnspine.ResendBrief(t, b) }
 func batchHeader(name string) string   { return turnspine.BatchHeader(name) }
 func batchBudget(goos string) int      { return turnspine.BatchBudget(goos) }
 
-// firstPrompt (pure): fits welcome + instruction within the OS prompt limit.
+// Fits the welcome and the instruction within the OS prompt limit.
 func firstPrompt(welcome string, short func() string, instruction, resend, goos string) (string, string) {
 	return turnspine.FirstPrompt(welcome, short, instruction, resend, goos)
 }
 
-// batchThatFits (pure): prefix of `file` that fits within `budget`, plus the rest.
 func batchThatFits(file []entry, budget int, goos string) (batch, rest []entry, note string) {
 	b, r, n := turnspine.BatchThatFits(fromEntries(file), budget, goos)
 	return toEntries(b), toEntries(r), n

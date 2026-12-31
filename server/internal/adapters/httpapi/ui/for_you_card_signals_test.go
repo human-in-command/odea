@@ -9,8 +9,7 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// A For You question carries the card's figures only when the card has them: an absent
-// figure is an absent key, never an empty one.
+// An absent figure is an absent key, never an empty one.
 func TestForYouQuestionCarriesCardFiguresWhenPresent(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0).UTC()
 	q := uiports.UIPendingRequest{MessageID: 7, CreatedAt: now, Confidences: []int{62, 25}, Stakes: "access"}
@@ -42,7 +41,6 @@ func TestForYouQuestionOmitsCardFiguresWhenAbsent(t *testing.T) {
 	}
 }
 
-// A stakes value outside the closed list never reaches the screen.
 func TestForYouQuestionDropsStakesOutsideClosedList(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0).UTC()
 	q := uiports.UIPendingRequest{MessageID: 7, CreatedAt: now, Stakes: "unknown"}

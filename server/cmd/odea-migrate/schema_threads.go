@@ -5,12 +5,8 @@ import (
 	"slices"
 )
 
-// threadsTables lists the tables threads through thread_receipts.
 func threadsTables() []tableSpec {
 	return []tableSpec{
-		// =====================================================================
-		// AGGREGATE 4: THREADS, PARTICIPANTS, STEPS, PINS, RECEIPTS
-		// =====================================================================
 		{
 			pgTable:       "threads",
 			sqTables:      []string{"threads"},
@@ -102,13 +98,9 @@ func threadsTables() []tableSpec {
 	}
 }
 
-// decksTables lists the tables decks through messages.
 func decksTables() []tableSpec {
 	return []tableSpec{
 
-		// =====================================================================
-		// AGGREGATE 5 (PART A): DECKS & DOCUMENTS
-		// =====================================================================
 		{
 			pgTable:       "decks",
 			sqTables:      []string{"decks", "documents_travail"},
@@ -148,9 +140,6 @@ func decksTables() []tableSpec {
 			},
 		},
 
-		// =====================================================================
-		// AGGREGATE 4 (CONTINUED): MESSAGES, REACTIONS, REQUESTS, DECISIONS
-		// =====================================================================
 		{
 			pgTable:       "messages",
 			sqTables:      []string{"messages"},
@@ -204,7 +193,6 @@ func decksTables() []tableSpec {
 	}
 }
 
-// reactionsTables lists the tables reactions through entry_requests.
 func reactionsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -309,7 +297,6 @@ func reactionsTables() []tableSpec {
 	}
 }
 
-// breadcrumbsTables lists the table breadcrumbs.
 func breadcrumbsTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -332,7 +319,6 @@ func breadcrumbsTables() []tableSpec {
 	}
 }
 
-// threadsSpecs lists the threads tables, in topological FK order.
 func threadsSpecs() []tableSpec {
 	return slices.Concat(
 		threadsTables(),

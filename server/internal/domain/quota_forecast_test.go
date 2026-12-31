@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// steadyReadings is a quota read every half hour for `days`, burning `perHour` points an
-// hour from `from`, with a weekly reset `left` after the last reading.
 func steadyReadings(now time.Time, days int, from, perHour float64, left time.Duration) []QuotaReading {
 	reset := now.Add(left)
 	var out []QuotaReading
@@ -21,7 +19,6 @@ func steadyReadings(now time.Time, days int, from, perHour float64, left time.Du
 func TestForecastQuotaSteadyPace(t *testing.T) {
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 
-	// Ten days at a quarter of a point an hour: 60 points burned.
 	f := ForecastQuota(steadyReadings(now, 10, 20, 0.25, 72*time.Hour), now)
 	if f == nil || f.Verdict != QuotaHolds {
 		t.Fatalf("72 h at 0.25 point an hour from 80%% should hold, got %+v", f)
@@ -30,7 +27,6 @@ func TestForecastQuotaSteadyPace(t *testing.T) {
 	if f == nil || f.Verdict != QuotaRunsOut {
 		t.Fatalf("95%% should run out within 72 h, got %+v", f)
 	}
-	// 4.9 points left: 19 h 36.
 	if want := now.Add(19*time.Hour + 36*time.Minute); math.Abs(f.FullAt.Sub(want).Hours()) > 1 {
 		t.Errorf("full at %s, want about %s", f.FullAt, want)
 	}
@@ -61,12 +57,10 @@ func TestForecastQuotaSaysNothingItDoesNotKnow(t *testing.T) {
 	}
 }
 
-// A quota left alone for a day is not foreseen full on what it burned earlier in the week.
 func TestForecastQuotaAtRest(t *testing.T) {
 	now := time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC)
 	reset := now.Add(70 * time.Hour)
 	used := func(at time.Time) float64 {
-		// Two points an hour during eight hours, every fourth day, the last one three days ago.
 		hours := at.Sub(now.Add(-19 * 24 * time.Hour)).Hours()
 		cycle := math.Floor(hours / 96)
 		return 5 + 16*cycle + 2*math.Min(8, hours-96*cycle)
@@ -95,7 +89,6 @@ func TestQuotaBurnSurvivesAReset(t *testing.T) {
 		readings = append(readings, QuotaReading{At: at.Add(time.Duration(i) * time.Hour), Utilization: v})
 	}
 	b := newQuotaBurn(readings)
-	// +5, then 2 since the reset, +3, and a small sliding decrease that burns nothing.
 	if got := b.total[len(b.total)-1]; got != 10 {
 		t.Errorf("burned %v points, want 10", got)
 	}

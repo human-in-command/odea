@@ -2,12 +2,8 @@ package claude
 
 import "odea/connector/internal/contract"
 
-// Gaps: contract.ToolGaps — what Claude Code says differently from Odea.
-// Spawned (`claude --bg`), the session receives the "Background Session" prompt
-// (work in a worktree, commit, push, end with a report); always, Claude Code
-// wraps every message dropped by the connector in an instruction to act and to
-// reply by SendMessage. The envelope's `from-mode` attribute (Wrap) is the
-// attested mode of the session itself, not that of the sender.
+// Claude Code adds its own prompts: a spawned session gets the "Background Session" prompt, and every message the connector drops is wrapped in an instruction to reply by SendMessage.
+// The envelope's `from-mode` is the session's own attested mode, not the sender's.
 func (*Claude) Gaps() []contract.Gap {
 	return []contract.Gap{
 		{When: contract.GapLaunched,

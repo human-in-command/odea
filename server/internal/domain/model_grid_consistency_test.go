@@ -14,8 +14,6 @@ type gridSetting struct {
 
 var gridVersionToken = regexp.MustCompile(`-v?\d+(?:-\d+)*(?:-|$)`)
 
-// gridFamilyOf names a model without its version, and the effort it is given in a file:
-// in the effort field, or as the last word of its name; "" when the file says none.
 func gridFamilyOf(l ModelFileLine) (family, setting string) {
 	id := strings.ReplaceAll(normalizeModelID(l.Model), versionMark, "0")
 	for gridVersionToken.MatchString(id) {
@@ -34,9 +32,6 @@ func gridFamilyOf(l ModelFileLine) (family, setting string) {
 	return id, setting
 }
 
-// A model at a setting has the same level in every shipped file, whether the setting is in
-// its name or in its effort. A line that names no setting is the model at the lightest one
-// another file gives it.
 func TestShippedFilesGiveOneModelOneLevel(t *testing.T) {
 	families := make(map[string][]gridSetting)
 	for _, f := range shippedFiles {
@@ -63,8 +58,6 @@ func TestShippedFilesGiveOneModelOneLevel(t *testing.T) {
 	}
 }
 
-// sameGridSetting reports whether two lines give a model the same setting; one without a
-// setting is at the lightest one that the file of the other gives.
 func sameGridSetting(a, b gridSetting, all []gridSetting) bool {
 	if a.setting == b.setting {
 		return true

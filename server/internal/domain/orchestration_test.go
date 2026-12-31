@@ -34,7 +34,6 @@ func TestParseLevelAndReservedHumanOnlyPermission(t *testing.T) {
 		}
 	}
 
-	// Pre-1.0 clean rename (ADR 0001): legacy aliases must be rejected with 422.
 	for _, legacy := range []string{"petite-main", "small-hands", "helper", "agent", "coordinateur", "coordinator", "no-one-else", "invalid-tier"} {
 		if _, ref := ParseLevel(legacy); ref == nil || ref.Status != 422 {
 			t.Fatalf("expected 422 refusal for legacy/unknown level %q, got %v", legacy, ref)
@@ -122,7 +121,6 @@ func TestScopedAccountWithoutApplicableScopeDoesNotFallBackToAllScopes(t *testin
 		},
 	}
 
-	// No scope applies (and no default "" scope): must not fall back to all scopes.
 	for _, applicable := range [][]string{{"", "scope-c"}, {"scope-c"}, nil} {
 		if scoped.IsSaturatedFor(applicable) {
 			t.Fatalf("IsSaturatedFor(%v) = true, want false when no scope applies", applicable)
@@ -135,7 +133,6 @@ func TestScopedAccountWithoutApplicableScopeDoesNotFallBackToAllScopes(t *testin
 		}
 	}
 
-	// With a default "" scope, an unmatched named scope still falls back to "".
 	withDefault := QuotaAccount{
 		Provider: "anthropic",
 		Now:      now,
@@ -159,7 +156,6 @@ func TestScopedAccountWithoutApplicableScopeDoesNotFallBackToAllScopes(t *testin
 		t.Fatalf("FillingFor(['sonnet']) with default scope = (%v, %v), want (35, true)", f, known)
 	}
 
-	// Unscoped account (len(Scopes) == 0): global Quotas still apply unchanged.
 	unscoped := QuotaAccount{
 		Provider: "zai",
 		Quotas:   map[string]float64{"5h": 100},
@@ -195,18 +191,15 @@ func TestArbiterReservedLevelNeverFallbackAndNotchOrdering(t *testing.T) {
 		"zai":       {Provider: "zai", Quotas: map[string]float64{"5h": 5}, Now: now},
 	}
 
-	// Exact rank 30 member (google, 40% full) beats notch rank 29 (zai, 5% full).
 	choice := arb.Choose(models, accounts, AdvancedRank, nil)
 	if choice == nil || choice.Model.ID != "gemini-4-neon-high" {
 		t.Fatalf("expected gemini-4-neon-high, got %+v", choice)
 	}
 
-	// Max level never falls back.
 	if fb := arb.Fallback(models, accounts, MaxRank, nil); fb != nil {
 		t.Fatalf("max level must never fall back, got %+v", fb)
 	}
 
-	// Expert level (40) saturated -> falls back to Advanced (30), NEVER to Max (50).
 	accounts["google"] = QuotaAccount{Provider: "google", Quotas: map[string]float64{"5h": 100}, Now: now}
 	fb := arb.Fallback(models, accounts, ExpertRank, nil)
 	if fb == nil {
@@ -215,8 +208,6 @@ func TestArbiterReservedLevelNeverFallbackAndNotchOrdering(t *testing.T) {
 	if fb.Model.Rank == MaxRank {
 		t.Fatalf("max level must never be used as fallback, got %+v", fb)
 	}
-	// Verify grid recalibration invariants:
-	// no glm-5.3-high notch, hydrogen-high at AdvancedRank, hydrogen-medium at StandardRank, hydrogen-low at BasicRank.
 	for _, m := range ShippedModels() {
 		if strings.EqualFold(m.ID, "glm-5.3-high") {
 			t.Fatalf("glm-5.3-high must stay out of the grid")
@@ -245,8 +236,6 @@ func TestApplyLevelChoicesAndEvaluateCandidates(t *testing.T) {
 	arb.ManualOnly["zai"] = true
 	arb.Unknown = map[string]bool{"openai": true}
 
-	// Disable claude-haiku-5-5-high on claude-code (legacy rank 0); choose
-	// gemini-4-hydrogen-low for standard (was basic).
 	legacy := []UserLevelOverride{
 		{Tool: "claude-code", ModelID: "claude-haiku-5-5-high", Rank: 0},
 	}
@@ -298,7 +287,6 @@ func TestApplyLevelChoicesAndEvaluateCandidates(t *testing.T) {
 		t.Fatalf("promoted gemini-4-hydrogen-low missing from standard candidates: %+v", reasons)
 	}
 
-	// Basic rank: zai is manual_only.
 	basicChoice := arb.Choose(effective, accounts, BasicRank, nil)
 	basicCands := arb.EvaluateLevelCandidates(ShippedModels(), choices, legacy, accounts, BasicRank, basicChoice, nil)
 	foundManual := false
@@ -313,7 +301,6 @@ func TestApplyLevelChoicesAndEvaluateCandidates(t *testing.T) {
 }
 
 func TestResolveSessionLevel(t *testing.T) {
-	// Built-in catalog resolution (with and without explicit effort).
 	if got := ResolveSessionLevel("claude-code", "claude-opus-5-5", "medium", nil, nil); got != "expert" {
 		t.Fatalf("claude-opus-5-5 + medium = %q, want expert", got)
 	}
@@ -329,7 +316,6 @@ func TestResolveSessionLevel(t *testing.T) {
 	if got := ResolveSessionLevel("claude-code", "claude-fable-5-2", "max", nil, nil); got != "max" {
 		t.Fatalf("claude-fable-5-2 + max = %q, want max", got)
 	}
-	// Effort-qualified Gemini models distinguish tiers.
 	if got := ResolveSessionLevel("gemini", "gemini-4-neon", "medium", nil, nil); got != "expert" {
 		t.Fatalf("gemini-4-neon + medium = %q, want expert", got)
 	}
@@ -342,7 +328,6 @@ func TestResolveSessionLevel(t *testing.T) {
 	if got := ResolveSessionLevel("gemini-cli", "gemini-4-neon-xhigh", "xhigh", nil, nil); got != "expert" {
 		t.Fatalf("gemini-4-neon-xhigh = %q, want expert", got)
 	}
-	// The owner's choices take precedence, and a legacy rank-0 row disables.
 	choices := []LevelModelChoice{
 		{Tool: "claude-code", Provider: "anthropic", LevelRank: ExpertRank, ModelID: "claude-opus-5-5"},
 	}
@@ -355,7 +340,6 @@ func TestResolveSessionLevel(t *testing.T) {
 	if got := ResolveSessionLevel("claude-code", "claude-haiku-5-5", "", nil, legacy); got != "" {
 		t.Fatalf("disabled claude-haiku-5-5 = %q, want empty", got)
 	}
-	// Unknown or empty models return empty string.
 	if got := ResolveSessionLevel("claude-code", "unknown-model-9", "high", nil, nil); got != "" {
 		t.Fatalf("unknown model = %q, want empty", got)
 	}
@@ -368,18 +352,15 @@ func TestDynamicPreventiveThreshold5h(t *testing.T) {
 	if got := PreventiveThreshold5h("google", 1, 0, 90, 68); got != 90 {
 		t.Fatalf("solo threshold = %v, want 90", got)
 	}
-	// Anthropic: 3 active (2 extra) + 2 idle -> 90 - 1.3*(8 + 3) = 75.7
 	if got := PreventiveThreshold5h("anthropic", 3, 2, 90, 68); math.Abs(got-75.7) > 1e-6 {
 		t.Fatalf("anthropic fleet threshold = %v, want 75.7", got)
 	}
-	// Floor at 68%
 	if got := PreventiveThreshold5h("anthropic", 10, 5, 90, 68); got != 68 {
 		t.Fatalf("floor threshold = %v, want 68", got)
 	}
 }
 
 func TestAutoSwitchOnUnavailableIsOffByDefault(t *testing.T) {
-	// Default auto_switch_on_unavailable must be off.
 	if DefaultAutoSwitchOnUnavailable {
 		t.Fatalf("DefaultAutoSwitchOnUnavailable must be false by default")
 	}
@@ -403,7 +384,6 @@ func TestEvaluateCompatStatus(t *testing.T) {
 func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
 
-	// ServesRank invariants.
 	ranged := AvailableModel{ID: "model-range", Rank: BasicRank, UpToRank: AdvancedRank, Account: "anthropic", Tool: "claude-code"}
 	for _, rank := range []int{BasicRank, StandardRank, AdvancedRank} {
 		if !ranged.ServesRank(rank) {
@@ -415,18 +395,15 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 			t.Errorf("ServesRank(%d) = true, want false", rank)
 		}
 	}
-	// Defensive: even if UpToRank were set to MaxRank directly, MaxRank is never served via up_to.
 	badMax := AvailableModel{ID: "bad-max", Rank: BasicRank, UpToRank: MaxRank, Account: "anthropic", Tool: "claude-code"}
 	if badMax.ServesRank(MaxRank) || badMax.ServesRank(StandardRank) {
 		t.Errorf("invalid UpToRank=MaxRank must not serve higher tiers")
 	}
-	// Sub-level notch still serves its level.
 	notch := AvailableModel{ID: "notch", Rank: StandardRank - SubLevelNotch, Account: "anthropic", Tool: "claude-code"}
 	if !notch.ServesRank(StandardRank) {
 		t.Errorf("notch must serve StandardRank")
 	}
 
-	// compareCandidates treats rank distance as 0 whenever ServesRank(rank), so JSON order wins.
 	singleStd := AvailableModel{ID: "model-std", Rank: StandardRank, Account: "anthropic", Tool: "claude-code"}
 	expertOnly := AvailableModel{ID: "model-exp", Rank: ExpertRank, Account: "google", Tool: "gemini"}
 	catalog := []AvailableModel{ranged, singleStd, expertOnly}
@@ -446,7 +423,6 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 		t.Fatalf("Choose(advanced) = %+v, want model-range", choice)
 	}
 
-	// Fallback must not re-suggest a model that already serves rank via up_to.
 	saturatedAccounts := map[string]QuotaAccount{
 		"anthropic": {Provider: "anthropic", Quotas: map[string]float64{"5h": 100}, Now: now},
 		"google":    {Provider: "google", Quotas: map[string]float64{"5h": 10}, Now: now},
@@ -456,7 +432,6 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 		t.Fatalf("Fallback(standard) = %+v, want model-exp (not ranged model that already serves standard)", fb)
 	}
 
-	// EvaluateLevelCandidates includes the up_to model on every rank it serves.
 	stdChoice := arb.Choose(catalog, accounts, StandardRank, nil)
 	cands := arb.EvaluateLevelCandidates(catalog, nil, nil, accounts, StandardRank, stdChoice, nil)
 	foundSelected := false
@@ -469,8 +444,6 @@ func TestUpToRangeArbitrationAndOverrides(t *testing.T) {
 		t.Fatalf("EvaluateLevelCandidates(standard) must show model-range as selected: %+v", cands)
 	}
 
-	// A choice names the model for that level; its default range is untouched,
-	// and at the chosen level every other model of the level gives way.
 	movedCh := []LevelModelChoice{{Tool: "claude-code", Provider: "anthropic", LevelRank: BasicRank, ModelID: "model-range"}}
 	moved := ApplyLevelChoices(catalog, movedCh, nil)
 	if !moved[0].ServesRank(BasicRank) || !moved[0].ServesRank(AdvancedRank) {

@@ -44,9 +44,6 @@ func TestAddTokensSplitOnlyWhenObserved(t *testing.T) {
 	}
 }
 
-// Two successive pushes: the mean recovered by the server formula
-// (mean x requests, difference, divided by the requests delta) is the mean of
-// exactly the requests added between the pushes.
 func TestReadTokensPromptMeanRecoverableByServer(t *testing.T) {
 	dir := t.TempDir()
 	proj := filepath.Join(dir, "projects", "p1")
@@ -89,7 +86,6 @@ func TestReadTokensPromptMeanRecoverableByServer(t *testing.T) {
 	if got != 6000 {
 		t.Fatalf("moyenne récupérée %d, attendu 6000", got)
 	}
-	// The exact cumulative sum, not the rounded mean times requests.
 	if !p1.WithPromptTotal || p1.PromptTokens != 4000 || !p2.WithPromptTotal || p2.PromptTokens != 22000 {
 		t.Fatalf("exact prompt sums: %d %d", p1.PromptTokens, p2.PromptTokens)
 	}

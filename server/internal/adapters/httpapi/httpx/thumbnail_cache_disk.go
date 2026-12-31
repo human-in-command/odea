@@ -6,7 +6,6 @@ import (
 	"strings"
 )
 
-// SetDiskDir configures an optional on-disk cache directory for rendered thumbnails.
 func (c *ThumbnailCache) SetDiskDir(dir string) {
 	if c == nil {
 		return

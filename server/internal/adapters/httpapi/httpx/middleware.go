@@ -21,7 +21,6 @@ type requestIDKey struct{}
 type ActorContextKey struct{}
 type shutdownCtxKey struct{}
 
-// WithShutdownContext lets transport errors tell a shutdown from a disconnect.
 func WithShutdownContext(ctx, shutdownCtx context.Context) context.Context {
 	if shutdownCtx == nil {
 		return ctx
@@ -48,7 +47,6 @@ func ShutdownContextMiddleware(shutdownCtx context.Context) func(http.Handler) h
 	}
 }
 
-// RequestIDFromContext returns the correlation ID attached to ctx, if any.
 func RequestIDFromContext(ctx context.Context) string {
 	if ctx == nil {
 		return ""
@@ -57,7 +55,6 @@ func RequestIDFromContext(ctx context.Context) string {
 	return v
 }
 
-// ActorFromContext returns the authenticated domain.Actor attached to ctx.
 func ActorFromContext(ctx context.Context) (domain.Actor, bool) {
 	if ctx == nil {
 		return domain.Actor{}, false
@@ -126,7 +123,6 @@ func (rt *responseTracker) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// Unwrap exposes the underlying ResponseWriter for http.NewResponseController.
 func (rt *responseTracker) Unwrap() http.ResponseWriter {
 	return rt.ResponseWriter
 }
@@ -159,7 +155,6 @@ func RequestIDMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// logAlias records that a request came through an alias.
 func logAlias(logger *slog.Logger, r *http.Request) {
 	alias := strings.TrimSpace(r.Header.Get("X-Odea-Alias"))
 	if alias == "" {
@@ -207,7 +202,6 @@ func ObservabilityMiddleware(logger *slog.Logger, metrics *Metrics, telemetry *U
 			telemetry.RecordHTTP(r.Method, route, r.URL.Path, tracker.status, dur)
 			functional.Observe(r.Method, pattern, r.URL.Path, tracker.status, refusalCode, dur)
 
-			// A HEAD response sends no body, whatever the handler wrote.
 			sent := tracker.sent
 			if r.Method == http.MethodHead {
 				sent = 0
@@ -246,11 +240,9 @@ func AuthMiddleware(
 			}
 
 			creds := ExtractCredentials(r)
-			// Signed attachment download/preview/thumbnail requests carrying ?token=...
-			// are used by browser subresources (<img>, <a>, <video>) that send the
-			// session cookie automatically without X-Odea-Interface: 1. When no explicit
-			// auth header is present, bypass cookie resolution so the handler verifies
-			// the HMAC token directly instead of rejecting with 403.
+			// Signed ?token= requests come from browser subresources that send the cookie without
+			// X-Odea-Interface; with no auth header, cookie resolution is bypassed so the HMAC token is
+			// verified instead (else 403).
 			if isSignedAttachmentDownloadRequest(r) &&
 				!creds.HasInterfaceHdr &&
 				strings.TrimSpace(r.Header.Get("X-Odea-Token")) == "" &&
@@ -350,7 +342,6 @@ func isSignedAttachmentDownloadRequest(r *http.Request) bool {
 	}
 	rest := strings.TrimPrefix(p, "/api/v3/threads/")
 	parts := strings.Split(rest, "/")
-	// Expected: {thread_id}/attachments/{attachment_id}[/preview|/thumbnail]
 	if len(parts) < 3 || len(parts) > 4 || parts[1] != "attachments" {
 		return false
 	}
@@ -400,8 +391,8 @@ func isGatewayAllowedRoute(method, path string) bool {
 	if strings.HasPrefix(path, "/api/v3/gateway/") {
 		return true
 	}
-	// External guests querying a thread's sheets route receive an explicit empty
-	// list (200 OK, zero sheets) so directory sealing is uniformly observable.
+	// External guests get an explicit empty sheet list (200, zero sheets), so directory sealing is
+	// uniformly observable.
 	if method == http.MethodGet &&
 		strings.HasPrefix(path, "/api/v3/threads/") &&
 		strings.HasSuffix(path, "/sheets") &&
@@ -411,7 +402,6 @@ func isGatewayAllowedRoute(method, path string) bool {
 	return false
 }
 
-// RemotePeerIP returns the immediate remote peer address from r.RemoteAddr.
 func RemotePeerIP(r *http.Request) (netip.Addr, bool) {
 	if r == nil {
 		return netip.Addr{}, false
@@ -427,7 +417,6 @@ func RemotePeerIP(r *http.Request) (netip.Addr, bool) {
 	return peer.Unmap(), true
 }
 
-// IsTrustedProxyPeer reports a loopback or private-network immediate peer.
 func IsTrustedProxyPeer(r *http.Request) bool {
 	peer, ok := RemotePeerIP(r)
 	return ok && (peer.IsLoopback() || peer.IsPrivate())
@@ -470,8 +459,6 @@ func normalizedRouteLabel(path string) string {
 	}
 }
 
-// RequireConnectorMachine extracts the authenticated machine actor from r, or
-// writes a 403 refusal and returns false.
 func RequireConnectorMachine(w http.ResponseWriter, r *http.Request, logger *slog.Logger) (domain.Actor, bool) {
 	actor, _ := ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() || actor.MachineName == "" {
@@ -485,7 +472,6 @@ func RequireConnectorMachine(w http.ResponseWriter, r *http.Request, logger *slo
 	return actor, true
 }
 
-// RequireUIOperator extracts the authenticated human operator actor from r.
 func RequireUIOperator(r *http.Request) (domain.Actor, error) {
 	actor, _ := ActorFromContext(r.Context())
 	if !actor.IsAuthenticated() {

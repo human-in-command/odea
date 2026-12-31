@@ -13,23 +13,18 @@ func TestEffectiveMinuteReasoningAndModelHelpers(t *testing.T) {
 		t.Fatalf("ModelEffortSuffix(gemini-4-neon-XHIGH) = %q, want xhigh", got)
 	}
 
-	// Minute's own reasoning takes precedence over the session's current reasoning.
 	if got := EffectiveMinuteReasoning("medium", "high", "claude-opus-4-6"); got != "medium" {
 		t.Fatalf("minute reasoning precedence: got %q, want medium", got)
 	}
-	// Legacy minute (empty) falls back to session's current reasoning.
 	if got := EffectiveMinuteReasoning("", "HIGH", "claude-opus-4-6"); got != "high" {
 		t.Fatalf("legacy fallback to session reasoning: got %q, want high", got)
 	}
-	// When both minute and session reasoning are empty, fall back to model suffix.
 	if got := EffectiveMinuteReasoning("", "", "gemini-4-neon-medium"); got != "medium" {
 		t.Fatalf("fallback to model suffix: got %q, want medium", got)
 	}
-	// Unknown stays empty.
 	if got := EffectiveMinuteReasoning("", "", "claude-opus-4-6"); got != "" {
 		t.Fatalf("unknown reasoning: got %q, want empty", got)
 	}
-	// Multi-byte UTF-8 values are truncated by rune count (40), never mid-rune.
 	longUTF8 := "é"
 	for len([]rune(longUTF8)) < 45 {
 		longUTF8 += "é"
@@ -69,18 +64,14 @@ func TestMatchesReasoningFilter(t *testing.T) {
 
 func TestBuildSessionReasoningSlices_MidLifeChangeAndLegacyFallback(t *testing.T) {
 	samples := []UsageMinuteSample{
-		// Legacy minute recorded before migration (empty reasoning) -> falls back to session ("high").
 		{Bar: 0, Reasoning: "", Input: 100, Output: 20, Requests: 1},
-		// Minute recorded at medium before switching to high.
 		{Bar: 1, Reasoning: "medium", Input: 400, Output: 100, Requests: 2},
-		// Minute recorded at high after switching.
 		{Bar: 2, Reasoning: "high", Input: 700, Output: 180, Requests: 3},
 	}
 	slices := BuildSessionReasoningSlices(samples, "high", "claude-opus-4-6")
 	if len(slices) != 2 {
 		t.Fatalf("expected 2 reasoning slices, got %d (%+v)", len(slices), slices)
 	}
-	// Ordered by descending tokens: high (120 + 880 = 1000) before medium (500).
 	if slices[0].Reasoning != "high" || slices[0].Tokens != 1000 || slices[0].Requests != 4 {
 		t.Fatalf("unexpected first slice: %+v", slices[0])
 	}
@@ -101,16 +92,13 @@ func TestBuildSessionReasoningSlices_MidLifeChangeAndLegacyFallback(t *testing.T
 }
 
 func TestBuildModelReasoningBreakdown_SplitsModelByLevel(t *testing.T) {
-	// Session 1 ran claude-opus-4-6 at medium (500) then switched to high (1000).
 	s1Slices := BuildSessionReasoningSlices([]UsageMinuteSample{
 		{Bar: 0, Reasoning: "medium", Input: 500, Requests: 1},
 		{Bar: 1, Reasoning: "high", Input: 1000, Requests: 2},
 	}, "high", "claude-opus-4-6")
-	// Session 2 ran claude-opus-4-6 only at medium (300), with a legacy minute.
 	s2Slices := BuildSessionReasoningSlices([]UsageMinuteSample{
 		{Bar: 0, Reasoning: "", Input: 300, Requests: 1},
 	}, "medium", "claude-opus-4-6")
-	// Session 3 ran gemini-4-neon-high (suffix encodes effort) with 400 tokens.
 	s3Slices := BuildSessionReasoningSlices([]UsageMinuteSample{
 		{Bar: 0, Reasoning: "", Input: 400, Requests: 1},
 	}, "", "gemini-4-neon-high")

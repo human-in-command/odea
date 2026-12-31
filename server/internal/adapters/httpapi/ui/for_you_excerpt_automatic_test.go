@@ -8,8 +8,8 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// An automatic answer that left is marked and carries its card for the signed-in person only:
-// an agent reading the same excerpt gets neither field.
+// An automatic answer that left is marked and carries its card for the signed-in person only;
+// an agent gets neither field.
 func TestExcerptOfAutomaticAnswerIsOperatorOnly(t *testing.T) {
 	t.Parallel()
 	row := uiports.UIForYouExcerptRow{

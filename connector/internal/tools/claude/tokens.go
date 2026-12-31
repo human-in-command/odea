@@ -1,6 +1,5 @@
-// The tokens of a session: the sum of the `message.usage` of the transcript,
-// read moving forward — only what has been added since the previous read. Only
-// the counters are read, never the text.
+// Sums the `message.usage` of the transcript, read incrementally: only what was added since the previous read.
+// Only the counters are read, never the text.
 package claude
 
 import (
@@ -14,19 +13,16 @@ import (
 
 const tokensBlock = 1 << 20
 
-// tokenCount: where the reading of a transcript stands. Pret: the file has
-// been read to the end at least once — before that, the total would be partial.
+// Ready once the file was read to its end once: before that, the total would be partial.
 type tokenCount struct {
 	pos     int64
 	seenSet map[string]struct{}
 	tokens  contract.Tokens
 	ready   bool
-	// prompt: sum of the prompt tokens (input + cache read + cache write) of
-	// the counted messages — the numerator of the per-call mean, over exactly
-	// tokens.Requests (same de-duplication by message identifier).
+	// Numerator of the per-call mean: input, cache read and cache write tokens of the counted messages.
+	// It covers exactly `tokens.Requests`, with the same de-duplication by message identifier.
 	prompt int64
-	// split: at least one counted message carried the 5m/1h breakdown.
-	split bool
+	split  bool
 }
 
 type usageLine struct {
@@ -54,11 +50,8 @@ var (
 	assistantMark = []byte(`"assistant"`)
 )
 
-// AddTokens adds to `t` the usage of the complete lines of `b`: the
-// assistant messages of the main conversation (not of a subagent), counted once
-// per message identifier — Claude Code writes a message on several lines that
-// carry the same usage. Returns the number of bytes read, up to the last newline:
-// a cut line will be re-read whole.
+// Claude Code writes one message on several lines with the same usage: count each message identifier once, main conversation only.
+// Returns the bytes read up to the last newline: a cut line is re-read whole.
 func AddTokens(b []byte, seenSet map[string]struct{}, t *contract.Tokens, prompt *int64, split *bool) int {
 	read := 0
 	for {
@@ -97,8 +90,7 @@ func AddTokens(b []byte, seenSet map[string]struct{}, t *contract.Tokens, prompt
 	}
 }
 
-// advance reads what was added to the transcript since `c.pos`. A file shorter
-// than before has been rewritten: the count starts again from zero.
+// A transcript shorter than before was rewritten: the count starts again from zero.
 func (c *tokenCount) advance(path string) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -131,7 +123,6 @@ func (c *tokenCount) advance(path string) error {
 			return err
 		}
 		if rest == cap(buf) {
-			// A line longer than the block: the block grows.
 			more := make([]byte, rest, 2*cap(buf))
 			copy(more, buf)
 			buf = more
@@ -139,8 +130,7 @@ func (c *tokenCount) advance(path string) error {
 	}
 }
 
-// ReadTokens: contract.ReadsTokens — the sum of the transcript usages. nil as long
-// as the transcript has not been read to the end once.
+// nil until the transcript has been read to its end once.
 func (c *Claude) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -160,11 +150,8 @@ func (c *Claude) ReadTokens(s *contract.LocalSession) (*contract.Tokens, error) 
 	t.WithRequests = true
 	t.WithCacheWriteSplit = l.account.split
 	if t.Requests > 0 {
-		// Rounded to nearest: the cumulative product mean x requests is off by
-		// at most half a token per request. The server derives a minute's mean
-		// as (m2*r2 - m1*r1)/(r2 - r1), so that error carries over: about
-		// (r1+r2)/(2*(r2-r1)) tokens on a minute holding few new requests of a
-		// long session. Only an exact delta from the server would remove it.
+		// The mean is rounded: the server derives a minute's mean from (m2*r2 - m1*r1)/(r2 - r1), so the rounding error carries over,
+		// up to (r1+r2)/(2*(r2-r1)) tokens on a minute holding few new requests of a long session. Only an exact delta from the server removes it.
 		t.PromptTokensPerCall = (l.account.prompt + t.Requests/2) / t.Requests
 		t.WithPromptPerCall = true
 		// The exact sum, sent next to the mean: the server prefers it and

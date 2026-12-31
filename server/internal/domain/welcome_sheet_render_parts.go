@@ -6,9 +6,6 @@ import (
 	"strings"
 )
 
-// Per-section renderers of the welcome sheet: birth, gaps, stale repositories
-// and external thread sharing.
-
 func FormatWelcomeLastingKnowledge(text string) string {
 	trimmed := strings.TrimSpace(text)
 	if trimmed == "" {
@@ -104,9 +101,7 @@ func renderWelcomeFinish(b WelcomeBirth, humanName string) string {
 	}
 }
 
-// welcomeSecretHeader is the curl header fragment that names the session
-// secret of a protected session. It carries the placeholder, never a value.
-// Empty when the session is not protected.
+// It carries the placeholder, never a secret value.
 func welcomeSecretHeader(protected bool) string {
 	if !protected {
 		return ""
@@ -114,8 +109,6 @@ func welcomeSecretHeader(protected bool) string {
 	return " -H \"X-Odea-Session-Secret: $ODEA_SESSION_SECRET\""
 }
 
-// welcomeSecretAccess is the access-line clause that names the secret header
-// of a protected session. Empty when the session is not protected.
 func welcomeSecretAccess(protected bool) string {
 	if !protected {
 		return ""
@@ -297,7 +290,6 @@ func renderWelcomeRepository(repo *WelcomeRepository, short bool) []string {
 	return out
 }
 
-// welcomeThreadNumbers writes thread numbers on one line, five at most.
 func welcomeThreadNumbers(threadIDs []int64) string {
 	limit := min(len(threadIDs), 5)
 	parts := make([]string, 0, limit)

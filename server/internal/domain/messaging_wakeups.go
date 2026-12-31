@@ -9,8 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// Wake-up scheduling: bodies, clock parsing and recurrence specs.
-
 type Wakeup struct {
 	ID                 int64
 	ThreadID           int64
@@ -30,9 +28,7 @@ type Wakeup struct {
 	SetByName          string
 	SetByMachine       string
 	SetByType          string
-	// The WithdrawnBy fields name who withdrew this wake-up,
-	// read from the withdrawal line of the thread; empty when it was not
-	// withdrawn, or when that line predates the recorded author.
+	// Empty when the withdrawal line predates the recorded author.
 	WithdrawnByAgent   int64
 	WithdrawnByName    string
 	WithdrawnByMachine string
@@ -51,8 +47,6 @@ func (w Wakeup) WithdrawnByHandle() string {
 	return AgentHandle(w.WithdrawnByName, w.WithdrawnByMachine, w.WithdrawnByType)
 }
 
-// AgentHandle writes the name a wake-up list gives an agent: a human carries
-// the human address, whatever machine the agent is recorded on.
 func AgentHandle(name, machine, agentType string) string {
 	if name == "" {
 		return ""
@@ -80,9 +74,6 @@ func ValidateWakeupBody(raw string) (string, *Refusal) {
 	return body, nil
 }
 
-// WakeupScheduleSpec holds all supported wakeup scheduling inputs from both
-// the CLI and the web UI (relative delay, wall-clock time-of-day, timestamp,
-// weekday recurrence, interval recurrence, end timestamp/duration, or count).
 type WakeupScheduleSpec struct {
 	In            string
 	To            string
@@ -91,8 +82,7 @@ type WakeupScheduleSpec struct {
 	EveryInterval string
 	Until         string
 	Times         *int
-	// Location is the zone of the times of day, dates and weekdays above (nil: UTC).
-	Location *time.Location
+	Location      *time.Location
 }
 
 type WakeupScheduleResult struct {
@@ -103,8 +93,6 @@ type WakeupScheduleResult struct {
 	Count           int
 }
 
-// ParseWakeupSchedule computes the first fire time, optional recurring interval,
-// and end time for a wakeup relative to now.
 func ParseWakeupSchedule(inRaw, atRaw, everyIntervalRaw, untilRaw string, now time.Time) (time.Time, *int, time.Time, *Refusal) {
 	res, ref := ParseWakeupScheduleSpec(WakeupScheduleSpec{
 		In:            inRaw,
@@ -118,8 +106,6 @@ func ParseWakeupSchedule(inRaw, atRaw, everyIntervalRaw, untilRaw string, now ti
 	return res.FirstFireAt, res.IntervalSeconds, res.EndsAt, nil
 }
 
-// ParseWakeupScheduleSpec resolves a full wakeup schedule including time-of-day
-// (`to`), weekday recurrence (`every`), and occurrence counts (`times`).
 func ParseWakeupScheduleSpec(spec WakeupScheduleSpec, now time.Time) (WakeupScheduleResult, *Refusal) {
 	inStr := strings.TrimSpace(spec.In)
 	toStr := strings.TrimSpace(spec.To)
@@ -215,8 +201,6 @@ func ParseWakeupScheduleSpec(spec WakeupScheduleSpec, now time.Time) (WakeupSche
 	}, nil
 }
 
-// wakeupFirstFire resolves the first fire time from exactly one of 'in', 'to'
-// or 'at'.
 func wakeupFirstFire(inStr, toStr, atStr string, allowedDays map[int]bool, loc *time.Location, nowUTC, nowLocal time.Time) (time.Time, *Refusal) {
 	switch {
 	case inStr != "":
@@ -284,8 +268,6 @@ func wakeupInterval(everyIntervalStr string) (*int, *Refusal) {
 	return &sec, nil
 }
 
-// wakeupEndsAndCount resolves the end time and occurrence count from 'times'
-// or 'until'.
 func wakeupEndsAndCount(spec WakeupScheduleSpec, untilStr string, firstFire time.Time, intervalSec *int, allowedDays map[int]bool, loc *time.Location, nowUTC, nowLocal time.Time, recurring bool) (time.Time, int, *Refusal) {
 	if spec.Times != nil {
 		return wakeupEndsByTimes(*spec.Times, firstFire, intervalSec, allowedDays, loc, recurring)

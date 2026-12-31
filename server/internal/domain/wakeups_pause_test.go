@@ -13,7 +13,7 @@ func TestWakeupsPausedIsOffByDefault(t *testing.T) {
 
 func TestPlanWakeupsResumeRecurringIntervalAdvancesStrictlyFuture(t *testing.T) {
 	now := time.Date(2026, 12, 13, 10, 12, 0, 0, time.UTC)
-	interval := 300 // 5m
+	interval := 300
 	first := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	ends := time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)
 
@@ -39,7 +39,7 @@ func TestPlanWakeupsResumeRecurringIntervalAdvancesStrictlyFuture(t *testing.T) 
 
 func TestPlanWakeupsResumeRecurringIntervalExactBoundaryMovesNext(t *testing.T) {
 	now := time.Date(2026, 12, 13, 10, 15, 0, 0, time.UTC)
-	interval := 300 // 5m
+	interval := 300
 	first := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	ends := time.Date(2026, 12, 13, 11, 0, 0, 0, time.UTC)
 
@@ -64,7 +64,7 @@ func TestPlanWakeupsResumeRecurringIntervalExactBoundaryMovesNext(t *testing.T) 
 
 func TestPlanWakeupsResumeRecurringPastEndsAtStops(t *testing.T) {
 	now := time.Date(2026, 12, 13, 10, 12, 0, 0, time.UTC)
-	interval := 300 // 5m
+	interval := 300
 	first := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	ends := time.Date(2026, 12, 13, 10, 10, 0, 0, time.UTC)
 
@@ -92,9 +92,7 @@ func TestPlanWakeupsResumeWeekdaySchedule(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load Europe/Paris: %v", err)
 	}
-	// Monday 2026-12-14 09:00 Paris (08:00 UTC) -> Mon/Wed/Fri (1,3,5).
 	first := time.Date(2026, 12, 14, 9, 0, 0, 0, paris).UTC()
-	// Resume on Wednesday 2026-12-16 10:00 Paris -> next strictly future is Friday 2026-12-18 09:00 Paris.
 	now := time.Date(2026, 12, 16, 10, 0, 0, 0, paris).UTC()
 	endsFuture := time.Date(2026, 12, 31, 23, 0, 0, 0, paris).UTC()
 	endsPassed := time.Date(2026, 12, 17, 23, 0, 0, 0, paris).UTC()
@@ -125,11 +123,11 @@ func TestPlanWakeupsResumeStaggersOneShotsAndSkipsFuture(t *testing.T) {
 	future := now.Add(15 * time.Minute)
 
 	actions := PlanWakeupsResume([]PausedWakeup{
-		{ID: 101, FirstFireAt: past1, EndsAt: past1, NextFireAt: past1},                                          // one-shot #0
-		{ID: 102, FirstFireAt: past2, IntervalSeconds: &interval, EndsAt: now.Add(time.Hour), NextFireAt: past2}, // recurring
-		{ID: 103, FirstFireAt: past2, EndsAt: past2, NextFireAt: past2},                                          // one-shot #1
-		{ID: 104, FirstFireAt: future, EndsAt: future, NextFireAt: future},                                       // not overdue -> skipped
-		{ID: 105, FirstFireAt: past3, EndsAt: past3, NextFireAt: past3},                                          // one-shot #2
+		{ID: 101, FirstFireAt: past1, EndsAt: past1, NextFireAt: past1},
+		{ID: 102, FirstFireAt: past2, IntervalSeconds: &interval, EndsAt: now.Add(time.Hour), NextFireAt: past2},
+		{ID: 103, FirstFireAt: past2, EndsAt: past2, NextFireAt: past2},
+		{ID: 104, FirstFireAt: future, EndsAt: future, NextFireAt: future},
+		{ID: 105, FirstFireAt: past3, EndsAt: past3, NextFireAt: past3},
 	}, now, time.UTC)
 
 	if len(actions) != 4 {

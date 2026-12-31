@@ -4,8 +4,6 @@ import "odea/connector/internal/contract"
 
 var _ contract.HoldsScopes = (*Core[BaseConv])(nil)
 
-// HeldScopes: contract.HoldsScopes — the scopes and turn processes of the
-// conversations not terminated.
 func (c *Core[C]) HeldScopes() (names []string, pids []int) {
 	c.Mu.Lock()
 	defer c.Mu.Unlock()

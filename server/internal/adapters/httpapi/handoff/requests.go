@@ -87,19 +87,10 @@ func (h *handler) handleUIRequestHandoff(writer http.ResponseWriter, request *ht
 		return
 	}
 	h.requestHandoff(writer, request, sessionID, handoffapp.RequestHandoffInput{
-		Reason:           body.Reason,
-		DelayMinutes:     body.DelayMinutes,
 		Tool:             body.Tool,
 		Model:            body.Model,
 		Reasoning:        strings.TrimSpace(body.Reasoning),
-		Level:            body.Level,
-		PromptCacheTTL:   body.PromptCacheTTL,
-		Confirm:          body.Confirm,
 		ConfirmExhausted: body.ConfirmExhausted,
-		HandoffNote:      body.HandoffNote,
-		TriggerKind:      body.TriggerKind,
-		ApprovedBy:       body.ApprovedBy,
-		ToolAccountID:    namedAccountID(body.ToolAccountID),
 	})
 }
 

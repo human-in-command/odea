@@ -1,9 +1,7 @@
 package zcode
 
-// The Zhipu family of an account provider: the OAuth entries of the vault carry a
-// family — `zai` or `bigmodel` (measured in zcode.cjs 0.17.0 on a Windows machine,
-// table `lv`). The connector only pushes `zai` accounts; bigmodel is only there so
-// as not to pick the wrong entry.
+// The OAuth entries of the vault carry a family, `zai` or `bigmodel` (measured in zcode.cjs 0.17.0). The connector pushes only
+// `zai` accounts; `bigmodel` is read only so as not to pick the wrong entry.
 
 import (
 	"strings"
@@ -18,8 +16,6 @@ const (
 	bigmodelFamily zcodeFamily = "bigmodel"
 )
 
-// familyOf: the family of an account providerId — "zai" by default
-// ("account:zai-individual-coding-plan" carries zai).
 func familyOf(pid string) zcodeFamily {
 	if strings.Contains(pid, "bigmodel") {
 		return bigmodelFamily

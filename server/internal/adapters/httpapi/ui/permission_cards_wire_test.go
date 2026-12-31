@@ -11,12 +11,6 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// The tests of this file prove that the typed permission cards write the same
-// JSON as the maps they replaced. Each "before" value is the map literal the
-// builder used, copied as it was.
-
-// assertSameJSONValue compares two values as decoded JSON: the typed cards place
-// the derived spaces by their sorted name, the maps by their own order.
 func assertSameJSONValue(t *testing.T, name string, before, after any) {
 	t.Helper()
 	decode := func(v any) any {
@@ -111,7 +105,6 @@ func TestPermissionWaitCardWire(t *testing.T) {
 	}
 }
 
-// A For You card carries its spaces, a thread banner card does not.
 func TestPermissionCardSpacesWire(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 5, 15, 0, 0, 0, time.UTC)

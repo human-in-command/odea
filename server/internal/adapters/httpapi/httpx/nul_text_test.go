@@ -19,7 +19,6 @@ type nulBody struct {
 	Files  []string          `json:"files"`
 }
 
-// nulRefusal returns the why of the refusal of a body posted on path, "" when accepted.
 func nulRefusal(t *testing.T, path, body string) string {
 	t.Helper()
 	req := httptest.NewRequest("POST", path, strings.NewReader(body))
@@ -104,7 +103,6 @@ func TestDecodeOptionalJSONStillRefusesNUL(t *testing.T) {
 	if err := decode(`not json`); err != nil {
 		t.Errorf("an unreadable optional body refused: %v", err)
 	}
-	// A wrong type elsewhere does not let the text through.
 	if err := decode(`{"thread_id":"x","reason":"a\u0000"}`); err == nil {
 		t.Error("NUL accepted")
 	}

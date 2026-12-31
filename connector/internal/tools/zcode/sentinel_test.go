@@ -1,8 +1,6 @@
 package zcode
 
-// Test of the protocol client: the engine is a FAKE — a bit of code that speaks the
-// same NDJSON over pipes, makes the server callbacks and records our answers. The
-// real engine is played on the test bench (throwaway sessions), not here.
+// The engine is a FAKE; the real engine is checked on the test bench, not here.
 
 import (
 	"bufio"
@@ -87,7 +85,7 @@ func TestClientCallRoundTrip(t *testing.T) {
 	}
 }
 
-// REAL line from the test bench (flat form: type and payload in params).
+// Real line from the test bench: type and payload are flat in params.
 const realLine = `{"method":"session/event","params":{"deliveryKind":"desktop-continuous","eventId":"f9d22f5e","payload":{"response":"PREMIER","tokenCount":19120},"seq":19,"sessionId":"sess_x","timestamp":1791220104050,"traceId":"741c","turnId":"turn_7b","type":"turn.completed"}}`
 
 func TestNotificationRealShape(t *testing.T) {
@@ -106,8 +104,6 @@ func TestNotificationRealShape(t *testing.T) {
 }
 
 func TestNotificationNestedShapeFallback(t *testing.T) {
-	// A future variant that would go back to the nested form must not break the driver:
-	// the fallback reads it.
 	c, _ := plugClient(t, nil)
 	c.handle([]byte(`{"method":"session/event","params":{"sessionId":"sess_y",
 		"event":{"type":"turn.failed","payload":{"error":"x"}}}}`))

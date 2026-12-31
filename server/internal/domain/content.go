@@ -5,8 +5,6 @@ import (
 	"time"
 )
 
-// Content domain: documents, attachments, decks, blocks, gateways — core types.
-
 // Content length and size bounds aligned with the database schema.
 const (
 	DocumentTitleMinLen      = 1
@@ -155,7 +153,7 @@ type Deck struct {
 	Nature                 string
 	Choices                []DeckChoice
 	Audience               string
-	Question               *string  // what the deck asks, one line; nil: none
+	Question               *string
 	Turn                   DeckTurn // computed by the service, never stored
 	State                  string
 	Round                  int
@@ -175,7 +173,6 @@ type Deck struct {
 	FavoritesRemoved       int
 }
 
-// Block represents an ordered item inside a review deck.
 type Block struct {
 	Correction     *Correction
 	ID             int64
@@ -190,11 +187,11 @@ type Block struct {
 	SectionID      *int64
 	Caption        *string
 	Status         *string
-	Choices        []DeckChoice // offered to the human, resolved by BlockChoices; empty: no decision
-	Recommended    *int         // 1-based index of the recommended choice; nil: none
-	Beside         *bool        // beside the panel before it, or below; nil: deposited before agent-made layouts
-	PanelID        *int64       // the block that opens the panel this one is a content of; nil: a panel of its own
-	HasContents    bool         // opens a panel that holds other live blocks
+	Choices        []DeckChoice
+	Recommended    *int
+	Beside         *bool // beside the panel before it, or below; nil: deposited before agent-made layouts
+	PanelID        *int64
+	HasContents    bool
 	Version        int
 	Revised        bool
 	Favorite       bool
@@ -327,7 +324,6 @@ func (g GatewayRecord) CanWrite() bool {
 	}
 }
 
-// CanAsk reports whether this gateway may submit structured questions to the thread human.
 func (g GatewayRecord) CanAsk() bool {
 	switch g.NormalizedPermissions() {
 	case GatewayPermissionReadWrite, GatewayPermissionWriteOnly, GatewayPermissionReadAsk:
@@ -337,7 +333,6 @@ func (g GatewayRecord) CanAsk() bool {
 	}
 }
 
-// AllowedActions returns the human-readable list of allowed gateway capabilities.
 func (g GatewayRecord) AllowedActions() []string {
 	switch g.NormalizedPermissions() {
 	case GatewayPermissionReadOnly:
@@ -390,18 +385,14 @@ type GatewayMessage struct {
 	AuthorHandle string
 	Content      string
 	CreatedAt    time.Time
-	// ReplyTo and Document are set only when the guest may read what they name;
-	// Attachments lists every file of the message, in the order it was sent.
+	// ReplyTo and Document are set only when the guest may read what they name.
 	ReplyTo     *int64
 	Document    *GatewayDocumentRef
 	Attachments []GatewayMessageFile
-	// Mine is true when this guest wrote the message.
-	Mine  bool
-	Event GuestThreadEvent
+	Mine        bool
+	Event       GuestThreadEvent
 }
 
-// GatewayDocumentRef names the document linked to a guest message, under the
-// number the guest reads it with.
 type GatewayDocumentRef struct {
 	ID    int64
 	Title string

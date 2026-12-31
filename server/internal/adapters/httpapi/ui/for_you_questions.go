@@ -55,7 +55,6 @@ type ForYouQuestionJSON struct {
 
 func (q *ForYouQuestionJSON) SpacedThreadID() int64 { return q.ThreadID }
 
-// forYouQuestions lists the pending requests as For You questions.
 func forYouQuestions(pending []uiports.UIPendingRequest, now time.Time) []ForYouQuestionJSON {
 	out := make([]ForYouQuestionJSON, 0, len(pending))
 	ordered := slices.Clone(pending)
@@ -127,8 +126,6 @@ func ForYouQuestionOf(q uiports.UIPendingRequest, now time.Time) ForYouQuestionJ
 	return out
 }
 
-// ForYouQuestionRefTexts collects the texts of the questions in which
-// references are resolved: bodies, summaries and option labels.
 func ForYouQuestionRefTexts(questions []ForYouQuestionJSON) []string {
 	refTexts := make([]string, 0, len(questions)*2)
 	for _, q := range questions {

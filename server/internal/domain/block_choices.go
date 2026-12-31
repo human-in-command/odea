@@ -8,9 +8,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// BlockChoices resolves the choices the human has on a block. `stored` is the block's
-// own list, nil when the block predates per-panel choices: the deck's nature and
-// choices then apply, except to a short heading. An empty result asks no decision.
+// A nil stored list means the block predates per-block choices: the deck's nature and choices then apply, except to a short heading.
 func BlockChoices(blockType string, content *string, stored []byte, deckNature string, deckChoices []DeckChoice) []DeckChoice {
 	if blockType == "section" {
 		return nil
@@ -27,7 +25,6 @@ func BlockChoices(blockType string, content *string, stored []byte, deckNature s
 	return deckChoices
 }
 
-// ParseDeckChoices decodes a stored list of choices; nil when empty or unreadable.
 func ParseDeckChoices(stored []byte) []DeckChoice {
 	if len(stored) == 0 {
 		return nil
@@ -39,8 +36,7 @@ func ParseDeckChoices(stored []byte) []DeckChoice {
 	return out
 }
 
-// EncodeBlockChoices is the stored form of a block's own choices: never NULL, so that
-// the deck's nature never applies to a block that stated its choices.
+// Never NULL, so that the deck's nature never applies to a block that stated its choices.
 func EncodeBlockChoices(choices []DeckChoice) ([]byte, error) {
 	if len(choices) == 0 {
 		return []byte("[]"), nil
@@ -48,8 +44,6 @@ func EncodeBlockChoices(choices []DeckChoice) ([]byte, error) {
 	return json.Marshal(choices)
 }
 
-// UndecidedBlockStatus is the status of a block nobody has decided yet: to review when
-// it offers choices, none otherwise.
 func UndecidedBlockStatus(choices []DeckChoice) *string {
 	if len(choices) == 0 {
 		return nil
@@ -71,12 +65,10 @@ func ChoiceResumes(status string, choices []DeckChoice) bool {
 	return false
 }
 
-// BlockAsksDecision reports whether a block offers choices to the human.
 func BlockAsksDecision(b Block) bool {
 	return b.ArchivedAt == nil && len(b.Choices) > 0
 }
 
-// BlockCommentedByHuman reports whether a human left a remark on the block.
 func BlockCommentedByHuman(b Block) bool {
 	for _, rm := range b.Remarks {
 		if IsHumanAgentType(rm.Author.AgentType) {
@@ -86,14 +78,10 @@ func BlockCommentedByHuman(b Block) bool {
 	return false
 }
 
-// BlockAwaitsDecision reports whether a block still waits for the human: it offers
-// choices, none is taken, and no human remark answers it.
 func BlockAwaitsDecision(b Block) bool {
 	return BlockAsksDecision(b) && !IsBlockDecided(b.Status) && !BlockCommentedByHuman(b)
 }
 
-// DeckChoicesOf is the union of the choices of a deck's live blocks, in order of first
-// appearance.
 func DeckChoicesOf(blocks []Block) []DeckChoice {
 	var out []DeckChoice
 	seen := map[string]bool{}
@@ -111,7 +99,6 @@ func DeckChoicesOf(blocks []Block) []DeckChoice {
 	return out
 }
 
-// ValidateBlockChoices checks the choices given to a block; a section never has any.
 func ValidateBlockChoices(blockType string, raw []DeckChoice) ([]DeckChoice, *Refusal) {
 	if blockType == "section" && len(raw) > 0 {
 		return nil, InvalidInput(
@@ -124,7 +111,6 @@ func ValidateBlockChoices(blockType string, raw []DeckChoice) ([]DeckChoice, *Re
 	return ValidateDeckChoices(raw)
 }
 
-// CheckChoicesAudience refuses choices on a deck the human does not read.
 func CheckChoicesAudience(choices []DeckChoice, audience string) *Refusal {
 	if len(choices) == 0 || audience != "agents" {
 		return nil
@@ -137,9 +123,7 @@ func CheckChoicesAudience(choices []DeckChoice, audience string) *Refusal {
 	)
 }
 
-// DeckDoneTally is what the end-of-review line says the human left: the open
-// human remarks first, so that truncation never drops them, then the decisions
-// of a decide deck. It is nil for a deck read without any remark.
+// Open human remarks come first, so that truncation never drops them.
 func DeckDoneTally(d Deck) *string {
 	open := 0
 	count := func(remarks []BlockRemark) {
@@ -170,8 +154,6 @@ func DeckDoneTally(d Deck) *string {
 	return &tally
 }
 
-// DeckFeedbackCommentOf says how an answered deck reads once filed: decided when at least
-// one of its decisions was made, read otherwise.
 func DeckFeedbackCommentOf(d Deck) DeckFeedbackComment {
 	for _, b := range d.Blocks {
 		if b.ArchivedAt == nil && BlockAsksDecision(b) && IsBlockDecided(b.Status) {

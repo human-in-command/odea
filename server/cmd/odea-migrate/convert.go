@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// stripNUL removes NUL bytes which PostgreSQL TEXT and JSONB columns reject.
+// PostgreSQL TEXT and JSONB columns reject NUL bytes.
 func stripNUL(s string) string {
 	if !strings.ContainsRune(s, 0) {
 		return s
@@ -215,7 +215,7 @@ func parseTimestamp(v any) (time.Time, bool, error) {
 }
 
 func unixToTime(v float64) time.Time {
-	// Treat values >= 1e12 as milliseconds since epoch.
+	// Values from 1e12 are epoch milliseconds, not seconds.
 	if math.Abs(v) >= 1e12 {
 		sec := int64(v / 1000)
 		nsec := int64(math.Round((v - float64(sec)*1000) * 1e6))
@@ -226,9 +226,8 @@ func unixToTime(v float64) time.Time {
 	return time.Unix(sec, nsec).UTC()
 }
 
-// parseJSONB converts a SQLite JSON TEXT value for a PostgreSQL JSONB column.
-// If fallback is non-empty (NOT NULL JSONB columns), empty or invalid values
-// fall back to fallback (e.g. "{}" or "[]").
+// A non-empty fallback serves NOT NULL JSONB columns:
+// empty or invalid values take it.
 func parseJSONB(v any, fallback string) any {
 	if v == nil {
 		if fallback != "" {

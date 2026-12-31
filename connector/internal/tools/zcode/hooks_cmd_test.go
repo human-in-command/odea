@@ -27,8 +27,6 @@ func TestZCodeHooksWindowsQuoting(t *testing.T) {
 	}
 }
 
-// A hook installed with apostrophes (the former form) is replaced in place by the
-// cmd quoting, without duplicate or foreign hook touched.
 func TestZCodeHooksApostrophesReplaced(t *testing.T) {
 	const w = `C:\Users\emma\.odea\bin\odea.exe`
 	dir, path := setupZCodeConfig(t, `{"hooks":{"enabled":true,"events":{
@@ -52,8 +50,6 @@ func TestZCodeHooksApostrophesReplaced(t *testing.T) {
 	}
 }
 
-// Repairing a config that accumulated legacy `cale` hooks next to `shim` hooks
-// leaves exactly one Odea hook per event, whatever the binary path used.
 func TestZCodeRepairRemovesLegacyAndDuplicates(t *testing.T) {
 	for _, old := range []string{"/home/alice/.odea/bin/odea", "/usr/local/bin/odea"} {
 		dir, path := setupZCodeConfig(t, `{"hooks":{"enabled":true,"events":{

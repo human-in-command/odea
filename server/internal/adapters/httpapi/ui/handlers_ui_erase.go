@@ -55,7 +55,6 @@ func (h *Handler) parseUIEraseRequest(w http.ResponseWriter, r *http.Request, id
 	return actor, threadSummaryFromMeta(th), targetID, reason(), true
 }
 
-// requireDocumentEditor answers the refusal itself and reports false.
 func (h *Handler) requireDocumentEditor(w http.ResponseWriter, r *http.Request, actor domain.Actor, threadID int64) bool {
 	if h.deps.ContentActions == nil {
 		httpx.WriteError(w, r, h.deps.Logger, errors.New("content service not configured"))
@@ -67,8 +66,6 @@ func (h *Handler) requireDocumentEditor(w http.ResponseWriter, r *http.Request, 
 	}
 	return true
 }
-
-// --- 1. UI Erase handlers (documents, attachments, messages) ---
 
 type eraseDocumentJSON struct {
 	ID       int64  `json:"id"`

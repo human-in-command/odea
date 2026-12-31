@@ -1,8 +1,3 @@
-// The resume of detached engines. The restarted connector (update, service restart)
-// finds again the engines its relays kept alive outside its group: it reconnects to
-// them, takes up the conversations as they are — their turn in flight carries on and
-// returns when it returns —, closes the sessions of ended conversations (zombies are
-// not reborn) and cuts the engines that no longer serve anything.
 package zcode
 
 import (
@@ -18,10 +13,8 @@ import (
 
 var _ contract.ResumesTurns = (*ZCode)(nil)
 
-// ResumeTurns: called when the connector starts (contract.ResumesTurns, before the
-// deliverer judges the pollings). The registry lists the detached engines; the
-// machine and the relay banner confirm their identity (pid alive AND same start
-// time — a recycled pid is another one).
+// Runs before the deliverer judges the pollings. Identity is pid alive AND the same
+// start time: a recycled pid is another process.
 func (z *ZCode) ResumeTurns() {
 	registry := z.readEngines()
 	for folder, ev := range registry {
@@ -35,15 +28,9 @@ func (z *ZCode) ResumeTurns() {
 	z.recoverLostFirsts()
 }
 
-// adoptEngine: the triple agreement — the registry, the machine, the banner —
-// then the take-over: the engine enters the table, and the conversations whose turn
-// flew during the absence get watched BEFORE the replayed stream goes through them
-// (the ends that arrived in the meantime are in the relay buffer: a turn returned
-// during the installation is counted, a turn still in flight returns when it
-// returns). The PERSISTED holding stays: true for the conversations held when the
-// connector died (the detached engine keeps their subscriptions), false for those
-// in error pause — their resume goes through startHold, on the re-adopted
-// engine.
+// Watch the turns BEFORE the replayed stream goes through them: ends that arrived
+// meanwhile sit in the relay buffer. The persisted holding stays true for those held
+// at death, false for those in error pause (they resume through startHold).
 func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 	alive, _ := z.machine.ProcessAlive(ev.PID, ev.Start)
 	if !alive {
@@ -54,10 +41,8 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 	cut := func() { z.cutRelay(folder, ev.PID, ev.Start) }
 	cfg := z.engineConfig(folder)
 	cfg.ErrorsFile = ev.Errors
-	// A connection failure does not mean the relay is dead (loaded machine: slow
-	// banner) — and cutting would kill a healthy engine, turn in flight included. Three
-	// attempts one second apart, liveness re-checked each time; the cut only comes at
-	// the end (from a review).
+	// A connection failure does not mean a dead relay (slow banner on a loaded machine):
+	// cutting would kill a healthy engine, turn included. Cut only after the last attempt.
 	var c *Client
 	var banner relayBanner
 	var err error
@@ -89,8 +74,6 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 		z.removeEngine(folder)
 		return false
 	}
-	// the zombies first: an ended conversation whose session is still alive in the
-	// engine — closed, never counted "in flight".
 	z.lmu.Lock()
 	var aliveList, deadOnes []*launchedConversation
 	for _, r := range z.launchedList {
@@ -115,8 +98,6 @@ func (z *ZCode) adoptEngine(folder string, ev *persistedEngine) bool {
 		z.journal("engine for %s stopped on resume: no live conversations left", folder)
 		return false
 	}
-	// the watcher of each turn in flight BEFORE consuming the replayed stream: an end
-	// that arrived during the absence goes through suivre() on the replay.
 	mt := &heldEngine{m: c, ends: map[string]chan string{}, detached: true}
 	inFlight := 0
 	for _, r := range aliveList {
@@ -165,9 +146,8 @@ func (z *ZCode) sameEngineAlive(pid int, start string) bool {
 	return seen != "" && seen == start
 }
 
-// holdsFallout: the conversations marked held whose engine was not re-adopted
-// fall back — the holding is redone on the first wake-up (resume + subscription in a
-// new engine), as before detached engines.
+// Held conversations whose engine was not re-adopted fall back: the holding is redone
+// on the first wake-up (resume and subscription in a new engine).
 func (z *ZCode) holdsFallout() {
 	z.holding.mu.Lock()
 	adoptedSet := make(map[string]bool, len(z.holding.byFolder))
@@ -199,11 +179,8 @@ func (z *ZCode) engineConfig(folder string) SentinelConfig {
 	}
 }
 
-// waitVerdict: the end of a re-adopted turn — through the watcher, or the
-// observation that it will not come. Engine gone: returned at once. When
-// attenteAdoption expires without news, the local database decides: "not in a turn"
-// → the end will not come (empty verdict, engine alive); "in a turn" → the wait
-// goes on, like that of an ordinary turn (a real turn lasts 10 to 40 minutes).
+// After attenteAdoption without news, the database decides: "not in a turn" means the
+// end will not come; "in a turn" means waiting on, as for any turn (10 to 40 minutes).
 func (z *ZCode) waitVerdict(r *launchedConversation, mt *heldEngine, ch chan string) (string, bool) {
 	for {
 		select {
@@ -220,11 +197,8 @@ func (z *ZCode) waitVerdict(r *launchedConversation, mt *heldEngine, ch chan str
 	}
 }
 
-// followAdoptedTurn: the end (or loss) of a turn that was flying at restart.
-// Returned: messages to read/, turn counted. Engine gone or trace lost: the
-// messages go back to the box — the wake-up will take them up (the former orphan
-// path). Failure: the turn.failed payload follows (the engine's "retryable" lives
-// there) through holdFailure.
+// Engine gone or trace lost: the messages go back to the box for the next wake-up.
+// Failure: the turn.failed payload (the engine's "retryable") goes through holdFailure.
 func (z *ZCode) followAdoptedTurn(r *launchedConversation, mt *heldEngine, ch chan string) {
 	verdict, liveEngine := z.waitVerdict(r, mt, ch)
 	z.lmu.Lock()
@@ -237,7 +211,7 @@ func (z *ZCode) followAdoptedTurn(r *launchedConversation, mt *heldEngine, ch ch
 	d := z.inProgressFolder(key)
 	unread, read := z.mailboxPaths(key)
 	if verdict == "ok" {
-		// the end event IS the truth — the engine may die just after emitting it, the turn
+		// The end event is the truth: the engine may die right after emitting it; the turn
 		// is returned all the same.
 		for _, name := range ongoing {
 			_ = move(filepath.Join(d, name), filepath.Join(read, name))
@@ -270,8 +244,8 @@ func (z *ZCode) followAdoptedTurn(r *launchedConversation, mt *heldEngine, ch ch
 	}
 	payload := json.RawMessage(strings.TrimPrefix(verdict, "echec "))
 	if first {
-		// its welcome instruction lived in the memory of the vanished connector: it is no
-		// longer anywhere to drop again — the conversation waits for a message, logged.
+		// The welcome instruction died with the vanished connector: nothing re-drops it.
+		// The conversation waits for a message, logged.
 		z.journal("held conversation %s: readopted first turn failed — welcome instruction lost with previous connector", key)
 		if !z.GaveUpOnModelGone(key, true, (&errTurn{payload: payload}).Error()) {
 			z.TurnFailed(key, true, (&errTurn{payload: payload}).Error())

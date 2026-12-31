@@ -1,10 +1,7 @@
 package zcode
 
-// Access to ZCode's local database (extracted from zcode.go, which mixed this SQLite
-// access with session detection/scope): read-only, through a pure Go SQLite
-// (modernc.org/sqlite, without cgo: cross-compilation holds) —
-// `~/.zcode/cli/db/db.sqlite`, table `session` (the session exists, is not archived,
-// its CLI version) and `model_usage`/`turn_usage` (model, context, last turn).
+// Read-only access to ZCode's database via pure Go SQLite (modernc.org/sqlite): no cgo,
+// so cross-compilation holds.
 
 import (
 	"database/sql"
@@ -23,12 +20,8 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// baseURI: the `file:` URI of the database, independent of the OS running it —
-// `url.URL` rendered `file://C:%5CUsers%5C…` from a Windows path ("C:" taken for an
-// authority, which SQLite refuses: "invalid uri authority"). Windows: a drive path
-// becomes `/C:/…` (rendered `file:///C:/…`), a UNC `\\host\share` puts the host as
-// authority (`file://host/share/…`); other OSes: unchanged. Pure: tested on a table
-// of paths from Linux.
+// Drive paths become /C:/... and a UNC \\host\share puts the host as authority: SQLite
+// refuses file://C:%5C... ("invalid uri authority"), which url.URL renders alone.
 func baseURI(osName, base string) string {
 	if osName != "windows" {
 		return (&url.URL{Scheme: "file", Path: base}).String()
@@ -49,16 +42,13 @@ func dsn(base string, timeout time.Duration) string {
 	return baseURI(runtime.GOOS, base) + "?mode=ro&_pragma=busy_timeout(" + strconv.Itoa(int(timeout.Milliseconds())) + ")"
 }
 
-// dsnImmutable: the fallback URI — `immutable=1`: the database is considered
-// immutable, the WAL is not even opened, we read the consolidated data; no lock is
-// taken, no busy_timeout. `mode=ro` too: without it, the driver would open for
-// writing and create the absent database.
+// Fallback: immutable=1 reads the consolidated data without the WAL, with no lock and no
+// busy_timeout. mode=ro too: without it the driver would create an absent database.
 func dsnImmutable(base string) string {
 	return baseURI(runtime.GOOS, base) + "?mode=ro&immutable=1"
 }
 
-// line: one result row, or nil (absent or unreadable database). A busy database (a
-// live turn writing) is retried a little: `essais` times.
+// Busy means a live turn is writing: retried a few times.
 func line(base string, trials int, pause, timeout time.Duration, query string, args ...any) []any {
 	for i := 0; i < trials; i++ {
 		r, err := lineOnce(base, timeout, query, args...)
@@ -131,13 +121,8 @@ func integer(v any) (int64, bool) {
 	return 0, false
 }
 
-// ReadMetric follows `mesure`: model and context of the last `main_turn` request,
-// in the middle of a turn if the last turn is `running`; nil if nothing. `Le`:
-// `started_at` of the request that carries the value — when it was taken.
-// A database that cannot be read no longer returns a silent nil — the exact failure
-// goes to the log (throttled), then `immutable=1` is tried: the consolidated data,
-// without the WAL. The failure is also returned (`echec`, the sentence of the last
-// attempt) — the reason goes up to Odea instead of a measurement silently absent.
+// A read failure goes up with its exact error (logged, throttled), not as a silent nil;
+// immutable=1 is then tried, reading the consolidated data without the WAL.
 func ReadMetric(base, sessionID string) (*Metric, string) {
 	dRo := dsn(base, time.Second)
 	m, err := readMetric(dRo, sessionID)
@@ -161,14 +146,10 @@ func ReadMetric(base, sessionID string) (*Metric, string) {
 	return nil, err.Error()
 }
 
-// openBase: the database opened by the SQLite driver; tests replace it (a fake
-// driver that makes reading fail).
 var openBase = func(uri string) (*sql.DB, error) {
 	return sql.Open("sqlite", uri)
 }
 
-// readMetric: the measurement through a database URI; the error when the database
-// cannot be read (the failure goes up instead of being swallowed).
 func readMetric(uri, sessionID string) (*Metric, error) {
 	db, err := openBase(uri)
 	if err != nil {
@@ -223,18 +204,15 @@ func readMetric(uri, sessionID string) (*Metric, error) {
 	return out, nil
 }
 
-// metricJournal: one line in the service log. The measurement does not have the
-// tool's injected log (ReadMetric also serves outside the connector): the process's
-// standard error, that of the connector — on Windows, it is redirected to odea.log
-// before it starts.
+// The measurement has no injected log outside the connector: it writes to stderr, which
+// on Windows is redirected to odea.log at start.
 func metricJournal(format string, a ...any) {
 	fmt.Fprintln(os.Stderr, time.Now().Format("2006-01-02T15:04:05")+
 		" odea-connector: zcode: "+fmt.Sprintf(format, a...))
 }
 
-// lastMetricError: the last line said per read — the measurement comes back
-// every few seconds, one line per failure would be noise: one per session and per
-// change of error is enough. Key: what (read, fallback) \x00 database \x00 session.
+// One line per session and per change of error: the measurement comes back every few
+// seconds.
 var lastMetricError sync.Map
 
 func sayMetric(base, session, what, line string) bool {
@@ -246,8 +224,7 @@ func sayMetric(base, session, what, line string) bool {
 	return true
 }
 
-// readLast: the last message of the session and the end of the last closed turn —
-// reads through the index (session, time_created), never a table scan.
+// Reads through the index (session, time_created): never a table scan.
 func readLast(db *sql.DB, sessionID string) (Last, error) {
 	var d Last
 	var role, end, finished, created, modified any
@@ -286,9 +263,7 @@ func readLast(db *sql.DB, sessionID string) (Last, error) {
 	return d, nil
 }
 
-// readTokens: the sum of the session's `model_usage`; nil without a request.
-// `input_tokens` counts the cache there: the input excluding cache is derived from
-// it.
+// input_tokens includes the cache: the input excluding cache is derived from it.
 func readTokens(db *sql.DB, sessionID string) (*contract.Tokens, error) {
 	var n, entry, output, read, written any
 	err := db.QueryRow("SELECT count(*), "+
@@ -311,8 +286,7 @@ func readTokens(db *sql.DB, sessionID string) (*contract.Tokens, error) {
 	return t, nil
 }
 
-// intToInstant: an integer timestamp of the database, in milliseconds — or in
-// seconds before 2001 (the oldest form read).
+// Seconds before 2001 are read too: the oldest form in the database.
 func intToInstant(n int64) time.Time {
 	if n < 1e12 {
 		return time.Unix(n, 0)
@@ -320,13 +294,10 @@ func intToInstant(n int64) time.Time {
 	return time.UnixMilli(n)
 }
 
-// ISODate: an instant in ISO 8601 UTC, the form Odea reads back.
 func ISODate(t time.Time) string {
 	return t.UTC().Format("2006-01-02T15:04:05.000000Z")
 }
 
-// Verdict follows `zcode_verdict` (pure): is the ZCode conversation alive? Returns
-// (alive, why).
 func Verdict(now, lastSign, deadAfterS float64, watch, inMemory bool, timeUpdatedMs float64) (bool, string) {
 	if watch {
 		return true, "watch active"

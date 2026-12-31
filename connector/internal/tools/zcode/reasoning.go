@@ -1,22 +1,8 @@
 package zcode
 
-// The model and reasoning level of a spawned conversation. The engine requires a
-// level with any chosen model: session/create with a model without a level fails
-// ("Reasoning level is required for account:…/GLM-5.3", observed on a spawn), and a
-// model passed at creation loses its options anyway (the engine sets it again as a
-// string). The holding therefore creates the session without a model, reads the
-// settings returned by the creation (the engine's models, their levels, each one's
-// default), then sets the model through session/setModel, object form WITH its
-// level:
-//   - empty request: the engine's default (defaultLevel if allowed, otherwise the
-//     last of the list);
-//   - requested level present in allowed: used as is;
-//   - requested level absent from allowed: never escalate to a costlier level —
-//     binary models (disabled/enabled) map disabled/none to disabled and any other
-//     effort to enabled; other models resolve on the ordered scale
-//     disabled/none < minimal < low < medium < high < xhigh < max to the highest
-//     allowed level at or below the requested one, or the lowest allowed level.
-// Pure functions.
+// The engine requires a reasoning level with any model: session/create without one
+// fails, and a model passed at creation loses its options. So the model is set after
+// creation (session/setModel, with its level); an unlisted level never escalates.
 
 import (
 	"fmt"
@@ -84,8 +70,6 @@ func contains(l []string, s string) bool {
 	return false
 }
 
-// reasoningFallback describes a non-escalating fallback applied when a requested
-// reasoning level is not offered by the model.
 type reasoningFallback struct {
 	Requested string
 	Chosen    string
@@ -139,13 +123,6 @@ func lowestAllowedLevel(allowed []string) string {
 	return allowed[0]
 }
 
-// chooseReasoningLevel picks the reasoning level to send to ZCode for a model
-// advertising allowed levels and an optional engine defaultLevel.
-//
-// An empty request keeps the engine default (defaultLevel if allowed, otherwise
-// the last element of allowed) without reporting a fallback. An allowed request
-// is returned verbatim without a fallback. An unlisted request never escalates to
-// a costlier level and returns a non-nil reasoningFallback describing the choice.
 func chooseReasoningLevel(allowed []string, defaultLevel, requested string) (string, *reasoningFallback) {
 	if len(allowed) == 0 {
 		return "", nil
@@ -208,9 +185,6 @@ func chooseReasoningLevel(allowed []string, defaultLevel, requested string) (str
 	}
 }
 
-// modelMatchTier scores how a requested identifier matches an engine one:
-// 3 exact, 2 case-insensitive, 1 dot/dash-normalized case-insensitive
-// ("glm-5-3" and "glm-5.3" both name the engine's "GLM-5.3"), 0 no match.
 func modelMatchTier(requested, candidate string) int {
 	if requested == "" || candidate == "" {
 		return 0
@@ -231,13 +205,7 @@ func normalizeModelID(s string) string {
 	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(s)), ".", "-")
 }
 
-// modelSelection: the selection to set through session/setModel for the requested
-// model ("providerId/modelId", split at the first "/"; without "/": the only engine
-// model with that name), according to the settings returned by session/create. The
-// requested identifiers are matched tolerantly (trimmed, then exact, case-insensitive,
-// dot/dash-normalized — "glm-5.3", "glm-5-3", "provider/glm-5.3" all resolve), the
-// best-scoring match wins, and the engine's canonical ref is sent back.
-// Error: model absent from the settings, or ambiguous name.
+// Sends the engine's canonical ref back, never the requested spelling.
 func modelSelection(settings engineSettings, model, reasoning string) (modelSelectionPayload, *reasoningFallback, error) {
 	model = strings.TrimSpace(model)
 	pid, mid, withProvider := strings.Cut(model, "/")
@@ -284,10 +252,6 @@ func modelSelection(settings engineSettings, model, reasoning string) (modelSele
 	return sel, fb, nil
 }
 
-// levelOnly: without a requested model, the level to set through
-// session/setThoughtLevel — resolved with the same non-escalating fallback as
-// modelSelection; "": nothing to set (empty request, no available levels, or the
-// resolved level already equals the current one).
 func levelOnly(settings engineSettings, reasoning string) (string, *reasoningFallback) {
 	if reasoning == "" {
 		return "", nil

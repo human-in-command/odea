@@ -1,19 +1,14 @@
 package dsh
 
-// The delivery: the queue and its skeleton live in the shared base
-// (tools/turnspine); what is tool-only stays here under its names.
-
 import (
 	"odea/connector/internal/contract"
 	"odea/connector/internal/tools/turnspine"
 )
 
-// OpenDelivery: contract.Delivers.
 func (a *Agent) OpenDelivery(s *contract.LocalSession, sig contract.Signal) (contract.Delivery, error) {
 	return turnspine.OpenDelivery(&a.Core, a, s, sig)
 }
 
-// DetailText: how dsh delivers, one line without secret.
 func (a *Agent) DetailText() string {
 	return "by the machine connector: each message batch is one dsh headless --json turn resuming the session (--session-id)"
 }

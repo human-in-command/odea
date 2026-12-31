@@ -27,7 +27,6 @@ func geminiWithGlobal(t *testing.T) *Agent {
 	return a
 }
 
-// A resume (no servers handed in) runs the same global MCP check as a launch.
 func TestResumeServersRunTheLaunchGlobalMCPCheck(t *testing.T) {
 	a := geminiWithGlobal(t)
 	if err := a.checkGlobalMCP(); err == nil {
@@ -39,8 +38,6 @@ func TestResumeServersRunTheLaunchGlobalMCPCheck(t *testing.T) {
 	}
 }
 
-// A refused resume is retried, even when the server name reads like a withdrawn
-// model, and passes once the server is allowed.
 func TestRefusedGlobalMCPKeepsTheGeminiBatch(t *testing.T) {
 	a := geminiWithGlobal(t)
 	path := filepath.Join(a.configFolder, "mcp_config.json")

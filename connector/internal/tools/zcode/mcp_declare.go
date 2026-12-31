@@ -7,9 +7,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// MCPModes: contract.MCPDeclarer. ZCode does not read `.mcp.json` and Odea
-// does not pass it (projectMCPNotice only names the servers); the global files
-// are read by checkGlobalMCP.
+// ZCode does not read `.mcp.json` and Odea does not pass it (projectMCPNotice only names the servers); the global files are read by checkGlobalMCP.
 func (*ZCode) MCPModes() (apiv3.ProjectMCPMode, apiv3.GlobalMCPScope) {
 	return apiv3.ProjectMCPUnsupported, apiv3.GlobalMCPAuditable
 }

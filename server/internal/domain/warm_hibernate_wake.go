@@ -5,8 +5,6 @@ import (
 	"unicode"
 )
 
-// SleepingSession identifies a hibernated session the way a message can name
-// it: its agent, its machine and its session code.
 type SleepingSession struct {
 	SessionID   int64
 	AgentID     int64
@@ -15,11 +13,6 @@ type SleepingSession struct {
 	Code        string
 }
 
-// MessageWakesHibernatedSession reports whether a message posted in a thread
-// wakes a hibernated session. A human message always wakes it. An agent message
-// wakes it unless the message is explicitly targeted elsewhere (an explicit
-// non-defaulted reply to another session or a request addressed to other
-// session(s)/agent(s)) without mentioning the hibernated session.
 func MessageWakesHibernatedSession(humanAuthor bool, msg Message, who SleepingSession, replyParentSession *int64) bool {
 	if msg.Kind == MessageKindSystem {
 		return false
@@ -48,11 +41,6 @@ func MessageWakesHibernatedSession(humanAuthor bool, msg Message, who SleepingSe
 	return !hasExplicitReply && len(msg.RequestStatuses) == 0
 }
 
-// MessageMentionsSession reports whether a text mentions the session or its
-// agent by an exact identifier: @agent, @agent@machine, @agent#code or
-// @agent@machine#code. Each mention is a whole token after an "@" that is not
-// glued to a preceding name; an identifier that differs in any part (another
-// code, another machine, a longer agent name) does not match.
 func MessageMentionsSession(text string, who SleepingSession) bool {
 	if strings.TrimSpace(who.AgentName) == "" {
 		return false
@@ -77,10 +65,6 @@ func MessageMentionsSession(text string, who SleepingSession) bool {
 	return false
 }
 
-// mentionTokens returns the identifiers that follow each "@" of a text. An "@"
-// starts a mention only when it does not follow a name character; the mention
-// runs over name characters, one optional "@machine" part and one optional
-// "#code" part, and trailing dots are sentence punctuation.
 func mentionTokens(text string) []string {
 	var out []string
 	runes := []rune(text)

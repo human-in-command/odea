@@ -30,8 +30,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- Lightweight in-memory fakes for UI, Auth, and EventBus tests ------------
-
 type fakeMachineRepo struct {
 	tokens map[string]struct {
 		machine domain.Machine
@@ -538,8 +536,6 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 
 	handler, bus, cookieToken, _ := newUITestSetup(t, "", 40*time.Millisecond)
 
-	// Start a real HTTP server with a short WriteTimeout (80ms) to verify that
-	// DisableWriteDeadline exempts the SSE stream from being severed.
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)
@@ -599,7 +595,6 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 		return strings.TrimRight(line, "\r\n")
 	}
 
-	// 1. Expect initial connected frame.
 	if evLine := readLine(); evLine != "event: connected" {
 		t.Fatalf("first line = %q, want 'event: connected'", evLine)
 	}
@@ -611,14 +606,12 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 		t.Fatalf("expected blank separator after connected, got %q", sep)
 	}
 
-	// 2. Wait for at least one heartbeat past WriteTimeout (80ms) to confirm
-	//    the stream stays open beyond the server's default WriteTimeout.
 	seenPing := false
 	deadline := time.Now().Add(500 * time.Millisecond)
 	for time.Now().Before(deadline) {
 		line := readLine()
 		if line == ": ping" {
-			_ = readLine() // trailing blank line
+			_ = readLine()
 			seenPing = true
 			break
 		}
@@ -627,7 +620,6 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 		t.Fatal("did not receive SSE heartbeat ': ping'")
 	}
 
-	// 3. Publish a change event on the user's EventBus channel and verify delivery.
 	pubPayload := []byte(`{"thread_id":10,"message_id":102}`)
 	if err := bus.Publish(context.Background(), httpx.UIUserEventChannel(42), ports.Event{
 		Type:       "message.created",
@@ -637,7 +629,6 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 		t.Fatalf("publish event: %v", err)
 	}
 
-	// Read until we see event: odea.change (ignoring any intervening : ping).
 	for {
 		line := readLine()
 		if line == ": ping" || line == "" {
@@ -664,7 +655,6 @@ func TestUIEventsSSEIntegration(t *testing.T) {
 		break
 	}
 
-	// 4. Cancel client context and close body; goleak.VerifyNone checks clean exit.
 	cancel()
 	_ = resp.Body.Close()
 }

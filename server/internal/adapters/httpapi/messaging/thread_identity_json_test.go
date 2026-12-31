@@ -7,9 +7,8 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 )
 
-// TestAgentIdentityJSONWireShape pins how an agent shows to its owner, to
-// another user, as a human, as a guest and as an agent the page does not know.
-// The strings were produced by the map-based encoder before it was typed.
+// Pins how an agent shows to its owner, another user, a human, a guest and an unknown agent.
+// Expected strings come from the former map encoder.
 func TestAgentIdentityJSONWireShape(t *testing.T) {
 	s := func(v string) *string { return &v }
 	i := func(v int64) *int64 { return &v }

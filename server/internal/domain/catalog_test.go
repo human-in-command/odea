@@ -82,7 +82,6 @@ func TestShippedCatalogValid(t *testing.T) {
 		t.Fatalf("catalog version not deterministic: %q vs %q", reloaded.Version, cat.Version)
 	}
 
-	// Verify active catalog defaults to shipped and every shipped model resolves.
 	if ActiveModelCatalog().Version != cat.Version {
 		t.Fatalf("ActiveModelCatalog().Version = %q, want %q", ActiveModelCatalog().Version, cat.Version)
 	}
@@ -248,7 +247,6 @@ func TestCatalogInstanceOverrideMerge(t *testing.T) {
 			t.Fatal("valid models.json override should still apply when providers.json is invalid")
 		}
 
-		// Dangling provider reference in models.json is rejected while keeping shipped intact.
 		badRefFS := fstest.MapFS{
 			"catalog/models.json": &fstest.MapFile{Data: []byte(`{
 				"schema_version": 1,

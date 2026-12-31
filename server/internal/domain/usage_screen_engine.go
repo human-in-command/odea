@@ -11,8 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UsageScreenSessionInput carries the normalized session metadata, resolved
-// attributes, full-window measures, and bar-bucketed samples for one session.
 type UsageScreenSessionInput struct {
 	ID                 int64
 	Code               string
@@ -42,8 +40,6 @@ type UsageScreenSessionInput struct {
 	CostMinutes        []UsageCostMinute
 }
 
-// UsageQueryFilters holds the validated query filters shared by the web screen
-// and `odea usage`.
 type UsageQueryFilters struct {
 	Window        apiv3.UsageWindowName
 	Since         time.Time
@@ -59,15 +55,11 @@ type UsageQueryFilters struct {
 	GroupBy       apiv3.UsageGroupBy
 }
 
-// UsageScreenSession pairs a computed UsageSessionItem with its original index
-// in the input slice so callers can enrich legacy fields without mismatching.
 type UsageScreenSession struct {
 	SourceIndex int
 	Item        apiv3.UsageSessionItem
 }
 
-// UsageScreenResult is the pure domain output shared by GET /api/v3/usage and
-// GET /api/v3/ui/usage for filters, rhythm, compare, and sessions.
 type UsageScreenResult struct {
 	Filter        apiv3.UsageFilterState
 	FilterOptions apiv3.UsageFilterOptions
@@ -89,10 +81,7 @@ type indexedUsageInput struct {
 	in  UsageScreenSessionInput
 }
 
-// BuildUsageScreen runs the single shared calculation for filters, rhythm bars,
-// per-bar medians, slice selection, Compare aggregation, and session rows.
-// The invariant sum(Sessions) == Compare.Total holds across all combinations of
-// filters, slices, and group_by dimensions.
+// The invariant sum(Sessions) == Compare.Total holds across all combinations of filters, slices and group_by dimensions.
 func BuildUsageScreen(
 	win UsageWindow,
 	filters UsageQueryFilters,

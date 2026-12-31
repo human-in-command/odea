@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// A launch failure that wraps E2BIG is named ArgumentListTooLong, never a bare
-// OSError.
 func TestLaunchArgumentListTooLongNamed(t *testing.T) {
 	c, _, d := oversizedLaunchBench(t)
 	c.runCmd = func([]string, string, []string, time.Duration) (int, string, string, error) {

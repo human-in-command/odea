@@ -11,10 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The tests of this file prove that the typed responses of the remark and block
-// routes write the same bytes as the maps they replaced. Each "before" value is
-// the map literal the handler built, copied as it was; both go through WriteJSON.
-
 func wireBytes(t *testing.T, v any) string {
 	t.Helper()
 	rec := httptest.NewRecorder()
@@ -29,7 +25,6 @@ func assertSameWire(t *testing.T, name string, before, after any) {
 	}
 }
 
-// formerParseRawJSONOrNil is the decoder the anchor went through before storedJSON.
 func formerParseRawJSONOrNil(raw []byte) any {
 	if len(raw) == 0 {
 		return nil
@@ -41,7 +36,6 @@ func formerParseRawJSONOrNil(raw []byte) any {
 	return out
 }
 
-// formerDeckRemarkAnchor is deckRemarkAnchor before it was typed.
 func formerDeckRemarkAnchor(anchorRaw []byte, anchorVer, blockVersion *int) (any, any) {
 	if len(anchorRaw) == 0 {
 		return nil, nil
@@ -56,8 +50,6 @@ func formerDeckRemarkAnchor(anchorRaw []byte, anchorVer, blockVersion *int) (any
 	return parsed, "intact"
 }
 
-// storedAnchors are stored anchor values: unsorted keys, spacing, HTML and
-// non-ASCII text, numbers, and the null, empty and invalid edge cases.
 var storedAnchors = []string{
 	"", "null", "{}", "[]", `"text"`, "42", "not json", `{"quote":`,
 	`{ "quote" : "a <b>&</b> é", "before": "x", "after":"y", "offset": 12.50, "n": null }`,
@@ -214,9 +206,6 @@ func TestBlockResponsesWireUnchanged(t *testing.T) {
 	}
 }
 
-// goldenRefs builds the refs object the former maps made, and its typed twin,
-// for every kind: a thread, two messages (with and without a date), a document,
-// a deck under its id and its thread-scoped key.
 func goldenRefs() (map[string]any, *httpx.TextRefsResponse) {
 	created := time.Date(2026, 12, 1, 10, 0, 0, 7, time.UTC)
 	msgWithDate := map[string]any{"thread_id": int64(5), "thread_title": "T <5>", "author": "agent-a"}
@@ -245,15 +234,14 @@ func TestTextRefsWireUnchanged(t *testing.T) {
 	t.Parallel()
 	before, after := goldenRefs()
 	assertSameWire(t, "all kinds", before, after)
-	// A kind without a target is absent, not an empty object.
 	assertSameWire(t, "threads only",
 		map[string]any{"threads": map[string]map[string]any{"1": {"title": ""}}},
 		&httpx.TextRefsResponse{Threads: map[string]httpx.TextRefThread{"1": {}}, Messages: map[string]httpx.TextRefMessage{},
 			Documents: map[string]httpx.TextRefDocument{}, Decks: map[string]httpx.TextRefDocument{}})
 }
 
-// TestTextRefsAddKeysDecks pins how a deck is filed: under "thread/id" for each
-// thread, and under its id, which the origin thread wins whatever the row order.
+// A deck is filed under thread/id for each thread, and under its id, where the origin thread
+// wins whatever the row order.
 func TestTextRefsAddKeysDecks(t *testing.T) {
 	t.Parallel()
 	refs := httpx.NewTextRefs()

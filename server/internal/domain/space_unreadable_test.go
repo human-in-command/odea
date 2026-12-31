@@ -2,8 +2,7 @@ package domain
 
 import "testing"
 
-// A set whose project could not be read is hidden under any space filter, and visible only when
-// unfiltered: an unreadable project never shows more than a readable one would.
+// An unreadable project never shows more than a readable one would.
 func TestSpaceSetUnreadableHiddenUnderAnyFilter(t *testing.T) {
 	unreadable := SpaceSet{Unreadable: true}
 	if SpaceSetVisible(unreadable, "work") {
@@ -14,8 +13,6 @@ func TestSpaceSetUnreadableHiddenUnderAnyFilter(t *testing.T) {
 	}
 }
 
-// A team whose only thread is unreadable stays hidden under a filter: TeamSpaceVisible judges it
-// on its threads, and an unreadable thread is not visible.
 func TestTeamSpaceVisibleHidesTeamWithUnreadableThread(t *testing.T) {
 	threads := []SpaceSet{{Unreadable: true}}
 	if TeamSpaceVisible(threads, nil, "work") {

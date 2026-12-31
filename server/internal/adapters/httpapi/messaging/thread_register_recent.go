@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// threadDetailRegisterLines is how many register lines the thread read shows.
 const threadDetailRegisterLines = 50
 
 // queryRecentThreadRegister returns the latest register lines of a thread, in

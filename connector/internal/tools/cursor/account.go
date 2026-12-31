@@ -1,9 +1,6 @@
 package cursor
 
-// The machine's Cursor account, read through the CLI only:
-// `cursor-agent status --format json` (who is logged in, their team) and
-// `cursor-agent about --format json` (the subscription). Never `cli-config.json`
-// (`authInfo`) nor `mcp.json` (guard rail).
+// Read through the CLI only, never `cli-config.json` (`authInfo`, the token) nor `mcp.json` (guard rail).
 
 import (
 	"bytes"
@@ -28,23 +25,17 @@ var (
 // probeTimeout: the timeout of each command (the CLI starts Node).
 const probeTimeout = 15 * time.Second
 
-// Account: the identity of the logged in Cursor account. `Email` is read but
-// never displayed nor sent: Claude accounts do not display an address.
+// `Email` is read but never displayed nor sent: Claude accounts do not display an address.
 type Account struct {
 	Team, Subscription, Email string
-	// TeamID: `status` carries a `teamId` (the account belongs to a team, even if
-	// its name is missing). User: the `userId` of `status`.
+	// `status` carries a `teamId` even when the team name is missing.
 	TeamID bool
 	User   string
 }
 
-// Key: `cursor:<team>:<subscription>`, or
-// `cursor:perso-<userId>:<subscription>` for a personal account. Each segment is
-// reduced to the characters Odea accepts (`[A-Za-z0-9._-]`). "" when the
-// identity is not read: a team account without the team name (`teamId` present,
-// or a team subscription), or a personal account without `userId`. Observed:
-// `status` did not return `teamName` on a machine: the team Cursor account became
-// "Personal (Enterprise)" there, one more fake account.
+// "" when the identity is not read: a team account without its team name (`teamId` present,
+// or a team subscription), or a personal account without `userId`. Observed: `status` once omitted
+// `teamName`, and the team account became a fake personal one.
 func (c Account) Key() string {
 	if strings.TrimSpace(c.Team) != "" {
 		return "cursor:" + keySegment(c.Team) + ":" + keySegment(c.Subscription)
@@ -55,13 +46,11 @@ func (c Account) Key() string {
 	return "cursor:perso-" + keySegment(c.User) + ":" + keySegment(c.Subscription)
 }
 
-// teamSubscription: a subscription that only exists for teams.
 func teamSubscription(ab string) bool {
 	ab = strings.ToLower(ab)
 	return strings.Contains(ab, "enterprise") || strings.Contains(ab, "team") || strings.Contains(ab, "business")
 }
 
-// Label: "Acme Team (Enterprise)"; displayed after "Cursor — ".
 func (c Account) Label() string {
 	eq := strings.TrimSpace(c.Team)
 	if eq == "" {
@@ -70,8 +59,6 @@ func (c Account) Label() string {
 	return eq + " (" + strings.TrimSpace(c.Subscription) + ")"
 }
 
-// keySegment: the text as an identifier segment; "perso" for an empty team,
-// "equipe" if nothing readable remains.
 func keySegment(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -109,9 +96,6 @@ func isJSONObject(b []byte) bool {
 	return len(trimmed) > 0 && trimmed[0] == '{'
 }
 
-// ReadAccount: the account, from the JSON outputs of `status` and `about`.
-// ErrNotLoggedIn if the CLI says it is not; another error if an output is
-// unreadable. Pure.
 func ReadAccount(status, about []byte) (*Account, error) {
 	if bytes.Contains(status, []byte("Authentication required")) {
 		return nil, ErrNotLoggedIn
@@ -149,7 +133,6 @@ func ReadAccount(status, about []byte) (*Account, error) {
 	return c, nil
 }
 
-// Probe: runs the two commands of the CLI `bin`. Without a window on Windows.
 func Probe(bin string) (*Account, error) {
 	status, err := output(bin, "status")
 	if err != nil {
@@ -168,7 +151,6 @@ func Probe(bin string) (*Account, error) {
 	return ReadAccount(status, about)
 }
 
-// output: stdout (and, on failure, stderr after it to read the reason).
 func output(bin, sub string) ([]byte, error) {
 	cmd, end := machine.CommandWithTimeout(probeTimeout, bin, sub, "--format", "json")
 	defer end()
@@ -198,8 +180,6 @@ func outputPlain(bin, sub string) ([]byte, error) {
 	return out, err
 }
 
-// AccountBinary: the CLI resolved like that of the `cursor-agent` adapter
-// (`binaire` configuration, its known locations, the PATH); "" if absent.
 func AccountBinary(conf *config.ToolConfig) string {
 	a := &Agent{Conf: conf, Goos: machine.LocalePath().Name(), Home: machine.PersonalFolder()}
 	if a.Conf == nil {

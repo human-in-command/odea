@@ -2,9 +2,7 @@ package domain
 
 import "time"
 
-// ForYouHandoffFacts carries the durable and live facts needed to decide
-// whether an unseen handoff surfaces a card in "For you". The caller reads
-// the facts and stamps now; the domain never touches SQL, HTTP, or a clock.
+// The caller reads the facts and stamps now; the domain never touches SQL, HTTP, or a clock.
 type ForYouHandoffFacts struct {
 	State                 string
 	Seen                  bool
@@ -14,28 +12,17 @@ type ForYouHandoffFacts struct {
 	LaterHandoffSucceeded bool
 	HasSuccessor          bool
 	SuccessorEnded        bool
-	// SuccessorWorked reports any durable work by the successor since DoneAt
-	// (messages, requests, reactions, or recorded activity minutes).
-	SuccessorWorked bool
-	// SuccessorPresence carries live ephemeral presence facts when available.
-	SuccessorPresence   *PresenceFacts
-	SuccessorLastBusyAt *time.Time
-	SuccessorPulseState string
+	SuccessorWorked       bool
+	SuccessorPresence     *PresenceFacts
+	SuccessorLastBusyAt   *time.Time
+	SuccessorPulseState   string
 }
 
-// ForYouHandoffDecision is the pure verdict of EvaluateForYouHandoffCard.
 type ForYouHandoffDecision struct {
 	Show   bool
 	Silent bool
 }
 
-// EvaluateForYouHandoffCard decides whether an unseen handoff shows an
-// abandoned or silent card in "For you" at time now.
-//
-// An abandoned handoff shows only while the session is open and no later
-// handoff of that session succeeded. A completed handoff shows as silent only
-// after the return grace delay, while its successor is open and has not
-// worked (durably or via live presence) since it took over.
 func EvaluateForYouHandoffCard(f ForYouHandoffFacts, now time.Time) ForYouHandoffDecision {
 	if f.Seen {
 		return ForYouHandoffDecision{}

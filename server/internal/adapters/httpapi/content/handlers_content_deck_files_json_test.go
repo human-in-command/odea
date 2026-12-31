@@ -8,10 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestDeckFileJSONWireShape pins the answer of a file deposit: without a thread
-// message, with a new one, and with the file grouped into the previous one. The
-// expected envelope was produced by the map-based encoder before the answer
-// became a typed struct; the block itself is pinned by the block tests.
+// Pins the file deposit answer on the wire. Expected strings come from the former map-based
+// encoder.
 func TestDeckFileJSONWireShape(t *testing.T) {
 	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	author := domain.ActorIdentity{AgentID: 1, Name: "agent-a", Machine: "m1", AgentType: "claude"}
