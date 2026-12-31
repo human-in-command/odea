@@ -7,6 +7,7 @@ import type { AdmData, AdmTab } from './admin-console-pure.ts';
 import { sanitizeEncryption } from './admin-encryption-pure.ts';
 import { drawStateTab, readStateTab } from './admin-console-state.ts';
 import { drawAccountsTab } from './admin-console-accounts.ts';
+import { openAdministrationForm } from './admin-console-new-account.ts';
 import { drawOrganizationsTab, readOrganizationsTab } from './admin-console-organizations.ts';
 import { drawMachinesTab } from './admin-console-machines.ts';
 import { drawJournalTab, readJournalTab } from './admin-console-journal.ts';
@@ -170,7 +171,7 @@ function separateAccountLine(): HTMLElement {
     onclick: (ev: Event) => {
       const page = (ev.currentTarget as HTMLElement).closest('.adm-page') as HTMLElement;
       selectTab(page, 'accounts');
-      $('[data-adm-new-account]', page)?.click();
+      openAdministrationForm(page);
     } }));
 }
 
