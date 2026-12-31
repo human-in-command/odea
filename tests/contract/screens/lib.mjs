@@ -1,7 +1,3 @@
-// The base of the screen trial. A scenario is scn_<screen>.mjs:
-//   export default async function ({ page, seed, step, shot, open, api, variant, note })
-// seed is what every seed_<screen>.py returned, plus seed.base. step(name, fn) records
-// a failure and goes on; shot(name) photographs the window; note(text) goes in the report.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -32,7 +28,6 @@ export async function run() {
     executablePath: process.env.SCREENS_CHROME || '/usr/bin/google-chrome',
     args: ['--no-sandbox'],
   });
-  // One sign-in for every variant: repeated ones would meet the rate limit.
   const signIn = await browser.newContext({ baseURL: url });
   const lock = await signIn.newPage();
   await lock.goto('/');

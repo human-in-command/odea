@@ -1,4 +1,3 @@
-// Sessions: the board, a sleeping session, a handoff, the filters, opening and closing a row.
 export default async function ({ page, seed, step, shot, open, note }) {
   const data = seed.sessions || {};
   const view = page.locator('#view-sessions');
@@ -54,7 +53,6 @@ export default async function ({ page, seed, step, shot, open, note }) {
     note(`actions: ${labels.join(' / ')}`);
     for (let i = 0; i < labels.length; i += 1) {
       if (!await actions.nth(i).isEnabled()) continue;
-      // The first gesture leaves for the thread; the others open a strip or a form.
       if (i === 0) continue;
       await step(`action-${i}`, async () => {
         await actions.nth(i).click();

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Screen trial: ephemeral PostgreSQL 17 + MinIO, the real server and connector,
-# invented data, then every scn_*.mjs in headless Chrome. CI only.
-# SCREENS_OUT receives the screenshots, report.json and the redacted logs.
-# ONLY=sessions,thread limits the scenarios.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -87,7 +83,6 @@ env -i HOME="${daemon_home}" PATH="${daemon_home}/bin:/usr/bin:/bin" \
     "${SCREENS_CONNECTOR}" connector --config "${daemon_home}/.odea/config.json" >"${SCREENS_CONNECTOR_LOG}" 2>&1 &
 PIDS+=("$!")
 
-# A failed seed still lets the scenarios photograph what exists.
 seed_rc=0
 python3 "${SCRIPT_DIR}/seed.py" || seed_rc=$?
 cp "${daemon_home}/fake-agent/turns.log" "${TMP_DIR}/tool-turns.log" 2>/dev/null || true

@@ -1,4 +1,3 @@
-// The basic gesture: write a message, attach a file, answer a card.
 import zlib from 'node:zlib';
 
 function png(width, height) {
@@ -55,7 +54,6 @@ export default async function ({ page, seed, step, shot, open, note, variant }) 
     const card = page.locator('#view-pourtoi .pt-card.above', { hasText: data.question });
     await page.locator('#view-pourtoi .pt-card').first().waitFor();
     if (!await card.count()) note('the card of this variant is not the top one of For you');
-    // Cards of the other variants wait too: go through them to reach this one.
     for (let i = 0; i < 12 && !await card.count(); i += 1) {
       await page.keyboard.press('ArrowRight');
       await page.waitForTimeout(500);
