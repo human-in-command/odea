@@ -7,7 +7,7 @@ import { chooseModel, levelRows, restoreLevel } from '../plans/subscription-mode
 import { isMultiQuota, quotaKeysOf, quotaName } from '../plans/subscription-quotas-pure.ts';
 
 export type SubscriptionAccount = import('../plans/account-quota-pure.ts').SubscriptionAccount;
-export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
+export type PanelView = import('../../../tests/front/types/api.generated.js').ToolaccountsLevelsPanelJSON;
 
 const adding: Set<string> = new Set();
 

@@ -1,5 +1,5 @@
-export type SelectionView = import('../../../tests/front/types/api.generated.js').OrchestrationModelSelectionViewJSON;
-export type LevelEntry = import('../../../tests/front/types/api.generated.js').OrchestrationModelSelectionLevelEntryJSON;
+export type SelectionView = import('../../../tests/front/types/api.generated.js').ToolaccountsModelSelectionViewJSON;
+export type LevelEntry = import('../../../tests/front/types/api.generated.js').ToolaccountsModelSelectionLevelEntryJSON;
 
 export type TierRef = number | string | { rank?: number | string, role?: string } | null | undefined;
 

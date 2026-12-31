@@ -3,7 +3,7 @@ import { errorStatus } from '../core/core-pure.ts';
 
 export type SubAccount = import('./subscriptions-drawer.ts').SubAccount;
 export type PoolView = import('./subscriptions-drawer.ts').PoolView;
-export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
+export type PanelView = import('../../../tests/front/types/api.generated.js').ToolaccountsLevelsPanelJSON;
 export type QuotaTelemetryAccount = import('./subscriptions-view-pure.ts').QuotaTelemetryAccount;
 export type Matrix = ReturnType<typeof import('../plans/subscription-models-pure.ts').levelMatrix>;
 export type LaunchLine = ReturnType<typeof import('../plans/levels-panel-pure.ts').launchLines>[number];
@@ -450,7 +450,7 @@ export async function loadSubscriptions(opts?: import('../core/core-pure.ts').Re
   const el = ($('#view-abonnements') as HTMLElement);
   let data: import('../../../tests/front/types/api.generated.js').Apiv3MachinesOverviewResponse;
   let view: PanelView | null;
-  let details: import('../../../tests/front/types/api.generated.js').OrchestrationListUIToolAccountsResponseJSON | null;
+  let details: import('../../../tests/front/types/api.generated.js').ToolaccountsListUIToolAccountsResponseJSON | null;
   let quotas: import('../../../tests/front/types/api.generated.js').UiQuotasResponse | null;
   try {
     [data, view, details, quotas] = await Promise.all([

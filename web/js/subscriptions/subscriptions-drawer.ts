@@ -11,7 +11,7 @@ export type SubAccount = import('../plans/account-quota-pure.ts').SubscriptionAc
 export type QuotaWindow = import('../plans/plan-metering-core-pure.ts').QuotaWindow;
 export type OverviewQuota = import('../../../tests/front/types/api.generated.js').Apiv3OverviewQuota;
 export type MachineEntry = import('../../../tests/front/types/api.generated.js').Apiv3ToolAccountMachineEntry;
-export type PanelView = import('../../../tests/front/types/api.generated.js').OrchestrationLevelsPanelJSON;
+export type PanelView = import('../../../tests/front/types/api.generated.js').ToolaccountsLevelsPanelJSON;
 
 /** Narrow shared QuotaMachine[] to overview MachineEntry[]. */
 function machinesOf(c: SubAccount): MachineEntry[] {
