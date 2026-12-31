@@ -116,7 +116,7 @@ func selectLaunchCandidate(
 		}
 		if len(autoPickable) == 0 {
 			return LaunchAccountResult{
-				OutOfCatalog: ExplicitAccountRequiredRefusal(in.Installation.MachineName, in.Installation.Tool, modelID),
+				OutOfCatalog: keyOnlyByNameRefusal(active, in.Installation, modelID),
 			}
 		}
 		active = autoPickable
@@ -129,6 +129,13 @@ func selectLaunchCandidate(
 		Provider:        strings.ToLower(strings.TrimSpace(best.acc.Provider)),
 		ResolvedModelID: best.resolvedModel,
 	}
+}
+
+func keyOnlyByNameRefusal(active []accountCandidate, inst Installation, modelID string) *Refusal {
+	if slices.ContainsFunc(active, func(c accountCandidate) bool { return !BillsAtZero(c.acc) }) {
+		return ExplicitAccountRequiredRefusal(inst.MachineName, inst.Tool, modelID)
+	}
+	return BillsAtZeroRefusal(active[0].acc, inst.MachineName, inst.Tool)
 }
 
 func filterAutoPickableCandidates(candidates []accountCandidate) []accountCandidate {

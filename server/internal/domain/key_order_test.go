@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,6 +102,21 @@ func TestKeyFactsAmongTheAccountsOfOneModel(t *testing.T) {
 	key.AtZero = apiv3.AtZeroBills
 	if len(filterAutoPickableCandidates([]accountCandidate{{acc: key}})) != 0 {
 		t.Error("a key billing at zero is picked automatically")
+	}
+}
+
+func TestAKeyBillingAtZeroIsRefusedWithItsReasonAndItsWayOut(t *testing.T) {
+	key := ToolAccount{ID: 7, Provider: "openai", Label: "Alice", Type: AccountTypeAPI, AtZero: apiv3.AtZeroBills}
+	installation := Installation{Tool: "codex", Accounts: []InstallationAccount{{ToolAccountID: 7, Models: json.RawMessage(`["gpt-6.1-codex"]`)}}}
+	resolved := ResolveLaunchAccount(LaunchAccountInput{Installation: installation, ModelID: "gpt-6.1-codex", Accounts: []ToolAccount{key}})
+	automatic := EvaluateLaunchAccess(LaunchAccessRequest{Installation: installation, Account: key, Automatic: true})
+	for name, ref := range map[string]*Refusal{"resolution": resolved.OutOfCatalog, "access": automatic} {
+		if ref == nil || ref.Code != apiv3.CodeExplicitAccountRequired {
+			t.Fatalf("%s: refusal = %+v", name, ref)
+		}
+		if !strings.Contains(ref.Why, "bills once at zero") || !strings.Contains(ref.WhatToDo, "--account 7") || strings.Contains(ref.WhatToDo, "Auto") {
+			t.Errorf("%s: why %q, what to do %q", name, ref.Why, ref.WhatToDo)
+		}
 	}
 }
 

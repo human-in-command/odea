@@ -18,7 +18,7 @@ const CHOICES: Record<Field, {label: string, options: Array<[string|null, string
   },
 };
 
-function choiceRow(field: Field, c: SubAccount, name: string, msg: HTMLElement, onReload: () => Promise<void>): HTMLElement {
+function choiceRow(field: Field, c: SubAccount, name: string, all: HTMLButtonElement[], msg: HTMLElement, onReload: () => Promise<void>): HTMLElement {
   const {label, options} = CHOICES[field];
   const current = c[field] ?? null;
   const buttons: HTMLButtonElement[] = options.map(([value, key]) => {
@@ -26,13 +26,14 @@ function choiceRow(field: Field, c: SubAccount, name: string, msg: HTMLElement, 
     const button = h('button', {
       type: 'button', class: on ? 'on' : null, 'data-value': value ?? '', 'aria-pressed': String(on), text: tp(key),
     });
-    button.addEventListener('click', () => on || action(buttons, msg, async () => {
+    button.addEventListener('click', () => on || action(all, msg, async () => {
       const body = {unused_credit: c.unused_credit ?? null, at_zero: c.at_zero ?? null, [field]: value};
       await (api('POST', `/api/v3/ui/tool-accounts/${c.id}/key-terms`, body) as Promise<Reply<'POST /api/v3/ui/tool-accounts/{account_id}/key-terms'>>);
       refreshPlans();
     }, onReload));
     return button;
   });
+  all.push(...buttons);
   return h('div', { class: 'sp-tier sp-terms' },
     h('span', { class: 'sp-h', text: tp(label) }),
     h('div', { class: 'sp-seg', role: 'group', 'aria-label': tp('abonnements.terms_aria', {choice: tp(label), account: name}) }, buttons));
@@ -41,9 +42,10 @@ function choiceRow(field: Field, c: SubAccount, name: string, msg: HTMLElement, 
 export function keyTermsSection(c: SubAccount, all: SubAccount[], msg: HTMLElement, onReload: () => Promise<void>): HTMLElement|null {
   if (c.type !== 'api') return null;
   const name = subscriptionShortName(c, all);
+  const buttons: HTMLButtonElement[] = [];
   return h('div', { class: 'sp-dr-sec sp-dr-terms' },
     h('div', { class: 'sp-dr-sec-h' }, h('span', { text: tp('abonnements.drawer_terms') })),
-    choiceRow('unused_credit', c, name, msg, onReload),
-    choiceRow('at_zero', c, name, msg, onReload),
+    choiceRow('unused_credit', c, name, buttons, msg, onReload),
+    choiceRow('at_zero', c, name, buttons, msg, onReload),
     c.at_zero === 'bills' ? h('p', { class: 'faint', role: 'note', text: tp('abonnements.at_zero_bills_note') }) : null);
 }

@@ -123,6 +123,25 @@ func ExplicitAccountRequiredRefusal(machineName, tool, model string) *Refusal {
 	})
 }
 
+func BillsAtZeroRefusal(acc ToolAccount, machineName, tool string) *Refusal {
+	label := strings.TrimSpace(acc.Label)
+	if label == "" {
+		label = strings.TrimSpace(acc.Provider)
+	}
+	prov := strings.ToLower(strings.TrimSpace(acc.Provider))
+	return Conflict(
+		apiv3.CodeExplicitAccountRequired,
+		fmt.Sprintf("API-key subscription %q (%s) bills once at zero, so Odea never picks it on its own.", label, prov),
+		fmt.Sprintf("Name it in the launch with its model (--account %d --model <id>), or choose a model served by another subscription.", acc.ID),
+	).WithLaunchDetails(apiv3.LaunchRefusalDetails{
+		AccountID: new(acc.ID),
+		Provider:  new(prov),
+		Label:     new(label),
+		Machine:   new(strings.TrimSpace(machineName)),
+		Tool:      new(strings.TrimSpace(tool)),
+	})
+}
+
 const explicitAccountModelHints = 5
 
 func ExplicitAccountModelRequiredRefusal(acc ToolAccount, machineName, tool string, declared []string) *Refusal {

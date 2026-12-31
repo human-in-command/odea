@@ -175,7 +175,9 @@ test('subscriptions-drawer and network-panels wire #466 controls, errorBox, and 
     const keyDrawer = renderAccountDrawer({ account: keyAcc, all: [keyAcc], view: { accounts: [] }, onClose: () => {}, onReload: async () => {} });
     assert.equal(walk(termsOf(keyDrawer)[0], (n) => n.attrs.role === 'note').length, 0);
     const bills = walk(termsOf(keyDrawer)[0], (n) => n.tagName === 'BUTTON' && n.attrs['data-value'] === 'bills')[0];
-    await bills.dispatchEvent({ type: 'click' });
+    const clicked = bills.dispatchEvent({ type: 'click' });
+    assert.ok(walk(termsOf(keyDrawer)[0], (n) => n.tagName === 'BUTTON').every((n) => n.disabled), 'both rows wait for the save');
+    await clicked;
     const sent = calls.find((c) => c.url.endsWith('/api/v3/ui/tool-accounts/11/key-terms'));
     assert.deepEqual(sent?.body, { unused_credit: 'lost', at_zero: 'bills' });
     const billing = { ...keyAcc, at_zero: 'bills' };
