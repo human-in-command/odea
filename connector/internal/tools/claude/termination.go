@@ -35,8 +35,8 @@ const stopTimeout = 5 * time.Second
 
 // Modes: contract.SubCapabilities — `cle` and `pid` for odea/session.terminate,
 // when the machine can read the registry (process alive AND same start) and stop
-// a process (machine.ShutdownSupported): Linux. macOS (start not ported) and Windows
-// (stop not ported): none.
+// a process (machine.ShutdownSupported): Linux and macOS. Windows (stop not
+// ported): none.
 func (c *Claude) Modes(id string, _ any) []string {
 	if id != "odea/session.terminate" || !machine.ShutdownSupported() || !c.hasPrimitive() {
 		return nil
