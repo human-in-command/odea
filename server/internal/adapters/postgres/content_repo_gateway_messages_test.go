@@ -11,9 +11,8 @@ import (
 )
 
 // TestListGatewayMessagesReadsFileDocumentAndReplyTarget checks the references a
-// guest message is built from: every live file of its own thread in the order
-// it was sent, and a reply target only when it is live, in the thread and after
-// the guest's entry.
+// guest message is built from: every live file of its own thread, in order, and
+// a reply target only when it is live, in the thread and after the guest's entry.
 func TestListGatewayMessagesReadsFileDocumentAndReplyTarget(t *testing.T) {
 	pool := testpg.NewDatabase(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
