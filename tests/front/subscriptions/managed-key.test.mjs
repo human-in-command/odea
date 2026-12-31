@@ -4,6 +4,7 @@ import {
   entrustMachines, entrustProgress, entrustStops, keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem,
 } from '../../../web/js/subscriptions/managed-key-pure.ts';
 import { machineAccessRows } from '../../../web/js/subscriptions/machine-access-pure.ts';
+import { ACCESS_FACTS, mergeQuotaTelemetry } from '../../../web/js/subscriptions/subscriptions-view-pure.ts';
 import { shownAccounts } from '../../../web/js/machines/machines-pure.ts';
 import { isUnmeasuredConnected } from '../../../web/js/plans/account-quota-pure.ts';
 import { apiKeyProviders, hydrateCatalog, resetCatalog, toolDisplayName } from '../../../web/js/core/tools.ts';
@@ -134,4 +135,14 @@ test('only the providers of the catalog that take a key are offered', () => {
     cursor: { display_name: 'Cursor', access_modes: ['login'] },
   } });
   assert.deepEqual(apiKeyProviders().map((p) => p.name), ['Alpha', 'Zeta']);
+});
+
+test('every access fact the quotas read gives reaches the account on screen', () => {
+  const facts = Object.keys(ACCESS_FACTS);
+  for (const name of ['entrust_stops_tools', 'entrust_from_machines', 'key_entrustment']) assert.ok(facts.includes(name), name);
+  const [merged] = mergeQuotaTelemetry(
+    [{ id: 7, provider: 'mistral' }],
+    [{ id: 7, provider: 'mistral', ...Object.fromEntries(facts.map((name) => [name, `fact:${name}`])) }],
+  );
+  assert.deepEqual(facts.filter((name) => merged[name] !== `fact:${name}`), []);
 });

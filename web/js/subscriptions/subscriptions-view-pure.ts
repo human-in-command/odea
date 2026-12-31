@@ -43,6 +43,9 @@ export type QuotaTelemetryAccount = {
   measurement_capabilities?: AccessAccount['measurement_capabilities'];
   machine_access?: AccessAccount['machine_access'];
   consumption?: SubscriptionAccount['consumption'];
+  entrust_stops_tools?: AccessAccount['entrust_stops_tools'];
+  entrust_from_machines?: AccessAccount['entrust_from_machines'];
+  key_entrustment?: AccessAccount['key_entrustment'];
   quotas?: Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null;
 };
 
@@ -139,15 +142,16 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
   });
 }
 
-function accessFacts(src: QuotaTelemetryAccount): Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> & Pick<SubscriptionAccount, 'consumption'> {
-  const {
-    access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
-    measurement_capabilities, machine_access, consumption,
-  } = src;
-  return {
-    access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
-    measurement_capabilities, machine_access, consumption,
-  };
+type AccessFacts = Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> & Pick<SubscriptionAccount, 'consumption'>;
+
+export const ACCESS_FACTS = {
+  access_mode: true, credential_custody: true, credential_state: true, credential_fingerprint: true, credential_updated_at: true,
+  measurement_capabilities: true, machine_access: true, consumption: true,
+  entrust_stops_tools: true, entrust_from_machines: true, key_entrustment: true,
+} satisfies Record<keyof AccessFacts, true>;
+
+function accessFacts(src: QuotaTelemetryAccount): AccessFacts {
+  return Object.fromEntries((Object.keys(ACCESS_FACTS) as Array<keyof AccessFacts>).map((name) => [name, src[name]])) as AccessFacts;
 }
 
 function withQuotaFacts(windows: SubscriptionAccount['quotas'], sourceWindows: QuotaTelemetryAccount['quotas']): SubscriptionAccount['quotas'] {
