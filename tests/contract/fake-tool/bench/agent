@@ -9,7 +9,7 @@ if [[ "${1:-}" == --version ]]; then
     exit 0
 fi
 if [[ "${1:-}" == --help ]]; then
-    echo "usage: ${tool} --prompt TEXT"
+    echo "usage: ${tool} --prompt TEXT [--output MODE] [--output-dir DIR] [--model NAME] [--thinking LEVEL]"
     exit 0
 fi
 
