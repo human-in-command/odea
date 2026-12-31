@@ -414,6 +414,7 @@ var storedTextInventory = []StoredTextColumn{
 	clearText("served_welcomes", "source", "closed welcome sheet source enum"),
 	clearText("served_welcomes", "tool", "coding tool identifier for served welcome"),
 	clearText("session_deliverers", "deliverer", "closed message deliverer kind enum"),
+	clearText("session_lineages", "code", "short routing code its relays share"),
 	clearText("session_metrics", "context_max_note", "technical provenance note for context window size"),
 	clearText("session_metrics", "context_max_reliability", "closed context size reliability enum"),
 	clearText("session_metrics", "context_max_source", "closed context size source enum"),

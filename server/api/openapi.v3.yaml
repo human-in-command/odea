@@ -13,6 +13,9 @@ info:
     - Canonical routes in `paths` are the target contract for the Go server implementation.
 
 
+    - `session_id` is unique. A `code` is not: the sessions that succeed each other through handoffs share it. Ending a session by a code two open sessions share answers `409 session_ambiguous`.
+
+
     - Operator UI routes that mirror an agent endpoint carry `x-odea-ui-mirror-of` so both can share a single domain handler with distinct auth contexts.
 
     - Review decks (/decks/*) and single markdown documents (/documents/*) are distinct resources; their parallel lifecycle actions (archive, restore, pin, unpin) carry `x-odea-parallel-of`.
@@ -18994,7 +18997,7 @@ components:
       type: apiKey
       in: header
       name: X-Odea-Session
-      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret.
+      description: Active agent session identifier or code. A session declared with a session_secret also sends it in X-Odea-Session-Secret. A code shared by several open sessions names the one the secret proves, and the current relay without a secret.
     SessionSecretHeader:
       type: apiKey
       in: header

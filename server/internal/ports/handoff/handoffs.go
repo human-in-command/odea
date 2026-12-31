@@ -54,7 +54,7 @@ type HandoffCoreRepository interface {
 // auto-handoff guards, and session breadcrumbs.
 type HandoffRelayRepository interface {
 	UpdateHandoffNoteAndLaunch(ctx context.Context, handoffID int64, note string, actionID int64, depositedAt time.Time) (domain.Handoff, error)
-	SessionRelayRank(ctx context.Context, sessionID int64) (int, error)
+	ReadSuccession(ctx context.Context, predecessorSessionID, successorSessionID int64) (domain.Succession, error)
 	CompleteHandoffAttachment(ctx context.Context, handoffID, predecessorSessionID, successorAgentID, successorSessionID int64, relayContent string, relayEventData []byte, now time.Time) (bool, []domain.HandoffTransferredThread, error)
 	SetAbandonedHandoffSuccessor(ctx context.Context, handoffID, successorSessionID int64) error
 	GetSessionAutoHandoffGuard(ctx context.Context, sessionID int64) (domain.AutoHandoffGuard, error)

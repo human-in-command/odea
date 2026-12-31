@@ -369,6 +369,11 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 		}
 		outcome, relaunchOf, relaunchOfCode = "resumed", &resumable.ID, resumable.Code
 		created.RelaunchState = "restarted"
+		resumed, err := s.stores.Queries.GetSessionByID(txCtx, created.ID)
+		if err != nil {
+			return DeclareSessionResult{}, err
+		}
+		created.Code = resumed.Code
 	}
 	if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
 		return DeclareSessionResult{}, err
@@ -429,10 +434,13 @@ func (s *Service) resolveDeclaredSessionAccount(ctx context.Context, machineID i
 
 func (s *Service) allocateDeclaredSessionCode(txCtx context.Context, actor domain.Actor, in DeclareSessionInput, idn declareSessionIdentity, agent domain.Agent, roleToCreate string, instID, accID *int64, now time.Time) (domain.Session, error) {
 	var created domain.Session
-	for attempt := 0; attempt < 5; attempt++ {
+	for attempt := 0; attempt < 10; attempt++ {
 		code, err := shared.RandomFromAlphabet(sessionCodeAlphabet, 5)
 		if err != nil {
 			return domain.Session{}, err
+		}
+		if !domain.CanBeSessionCode(code) {
+			continue
 		}
 		created, err = s.stores.Lifecycle.CreateSession(txCtx, domain.Session{
 			AgentID:        agent.ID,

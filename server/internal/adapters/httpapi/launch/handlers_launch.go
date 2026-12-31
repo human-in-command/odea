@@ -366,7 +366,7 @@ func (h *Handler) endSession(ctx context.Context, actor domain.Actor, sessionID 
 // reason returns from it.
 func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body any, reason func() string) {
 	actor, _ := httpx.ActorFromContext(r.Context())
-	sessionID, err := h.ResolveSessionPathID(r.Context(), actor, r.PathValue("session_id"))
+	sessionID, err := h.resolveSessionToEnd(r.Context(), actor, r.PathValue("session_id"))
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
