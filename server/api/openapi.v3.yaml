@@ -337,6 +337,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/admin/administration-accounts:
+    post:
+      operationId: post_admin_administration_accounts
+      summary: Create an administration account and its access link (platform administrator)
+      tags:
+        - operator
+      security:
+        - InterfaceCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdministrationAccountBody'
+      responses:
+        '201':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthCreatedAccessLinkJSON'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/admin/feedback:
     get:
       operationId: get_admin_feedback
@@ -23594,6 +23621,28 @@ components:
         - token
         - new_code
       title: AccessLinkBody
+    AdministrationAccountBody:
+      properties:
+        login:
+          type: string
+          maxLength: 63
+          minLength: 2
+          title: Login
+        display_name:
+          type: string
+          maxLength: 100
+          title: Display Name
+        current_code:
+          type: string
+          maxLength: 160
+          title: Current Code
+      type: object
+      title: AdministrationAccountBody
+      additionalProperties: false
+      required:
+        - login
+        - display_name
+        - current_code
     AccessLinkCreateBody:
       properties:
         current_code:

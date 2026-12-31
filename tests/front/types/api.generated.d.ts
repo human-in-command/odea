@@ -12182,6 +12182,7 @@ export interface Routes {
   'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
   'POST /api/v3/admin/access-links/{link_id}/revoke': AuthAccessLinkJSON;
+  'POST /api/v3/admin/administration-accounts': AuthCreatedAccessLinkJSON;
   'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': UiMachineMergedJSON;

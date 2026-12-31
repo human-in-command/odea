@@ -43,6 +43,13 @@ type accessLinkCreateBody struct {
 	CurrentCode string   `json:"current_code" api:"required,max=160"`
 }
 
+type administrationAccountBody struct {
+	_           struct{} `api:"name=AdministrationAccountBody"`
+	Login       string   `json:"login" api:"required,max=63,min=2"`
+	DisplayName string   `json:"display_name" api:"required,max=100"`
+	CurrentCode string   `json:"current_code" api:"required,max=160"`
+}
+
 type accessLinkBody struct {
 	_       struct{} `api:"name=AccessLinkBody"`
 	Token   string   `json:"token" api:"required,max=128"`

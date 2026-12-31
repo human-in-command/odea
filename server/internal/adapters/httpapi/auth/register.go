@@ -72,6 +72,7 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("POST /api/v3/admin/users/{user_id}/access-link", h.handleAdminCreateAccessLink)
 	mux.HandleFunc("POST /api/v3/admin/access-links/{link_id}/revoke", h.handleAdminRevokeAccessLink)
 	mux.HandleFunc("POST /api/v3/ui/access-link", h.handleUIRedeemAccessLink)
+	mux.HandleFunc("POST /api/v3/admin/administration-accounts", h.handleAdminCreateAdministrationAccount)
 
 	h.registerPasskeyRoutes(mux)
 	h.registerOnboardingRoutes(mux)

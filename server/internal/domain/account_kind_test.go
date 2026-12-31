@@ -50,3 +50,22 @@ func TestAccountKindSessionAndVisibility(t *testing.T) {
 		t.Errorf("email refusal = %+v", emailRefusal)
 	}
 }
+
+func TestAdministrationAccountCreationAndWhoCountsAsAdministrator(t *testing.T) {
+	t.Parallel()
+	admin := AccountStanding{UserID: 1, PlatformAdmin: true, State: OrgAccountStateActive}
+	if refusal := PlanAdministrationAccountCreation(admin); refusal != nil {
+		t.Errorf("an active administrator = %v", refusal)
+	}
+	if PlanAdministrationAccountCreation(AccountStanding{UserID: 2, State: OrgAccountStateActive}) == nil {
+		t.Error("a member must not create an administration account")
+	}
+	unopened := admin
+	unopened.UserID, unopened.AwaitsFirstCode = 3, true
+	_, _, err := PlanAccountStateChange(AccountStateRequest{
+		ActorUserID: 3, TargetUserID: 1, Next: OrgAccountStateSuspended, Confirmed: true,
+	}, []AccountStanding{admin, unopened})
+	if err == nil {
+		t.Error("an administrator nobody can sign in as must not count")
+	}
+}

@@ -34,7 +34,7 @@ async function act(userId: number, redraw: () => void, button: HTMLButtonElement
   redraw();
 }
 
-function createdStrip(user: AdmUser, url: string, redraw: () => void) {
+export function createdStrip(login: string, url: string, done: () => void) {
   const field = h('input', { type: 'text', class: 'adm-search', readonly: true, value: url,
     'aria-label': admT('adm.access_url'), onfocus: (ev: Event) => (ev.currentTarget as HTMLInputElement).select() }) as HTMLInputElement;
   const copy = h('button', { class: 'btn small primary', type: 'button', text: admT('adm.access_copy'),
@@ -47,10 +47,10 @@ function createdStrip(user: AdmUser, url: string, redraw: () => void) {
       }
     } });
   return h('div', { class: 'adm-access-shown' },
-    h('div', { class: 'faint', text: admT('adm.access_once', { login: user.login || '' }) }),
+    h('div', { class: 'faint', text: admT('adm.access_once', { login }) }),
     field, copy,
     h('button', { class: 'btn small', type: 'button', text: admT('adm.access_done'),
-      onclick: () => { shown = null; redraw(); } }));
+      onclick: done }));
 }
 
 function codeStrip(user: AdmUser, redraw: () => void) {
@@ -72,7 +72,7 @@ function codeStrip(user: AdmUser, redraw: () => void) {
       onclick: () => { asking = null; failure = null; redraw(); } })));
 }
 
-function refusalLine(error: Parameters<typeof errorBox>[0]): HTMLElement {
+export function refusalLine(error: Parameters<typeof errorBox>[0]): HTMLElement {
   const { body } = errorInfo(error);
   const text = accessLinkRefusalText(body?.error, body?.retry_after_s);
   return text ? h('div', { class: 'error-line', role: 'alert', text }) : errorBox(error);
@@ -81,7 +81,7 @@ function refusalLine(error: Parameters<typeof errorBox>[0]): HTMLElement {
 export function accessLinkControls(user: AdmUser, redraw: () => void) {
   const action = accessLinkAction(user, getCurrentUser()?.login ?? null, links);
   const error = failure?.userId === user.id ? refusalLine(failure.error) : null;
-  const strip = shown?.userId === user.id ? createdStrip(user, shown.url, redraw) : null;
+  const strip = shown?.userId === user.id ? createdStrip(user.login || '', shown.url, () => { shown = null; redraw(); }) : null;
   if (action.kind === 'none') return [strip, error];
   if (action.kind === 'create') {
     if (strip) return [strip, error];

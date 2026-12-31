@@ -13,6 +13,7 @@ var accountAreaByRoute = map[string]domain.AccountArea{
 	"GET /api/v3/admin/access-links":                   domain.AccountAreaAdministration,
 	"POST /api/v3/admin/users/{user_id}/access-link":   domain.AccountAreaAdministration,
 	"POST /api/v3/admin/access-links/{link_id}/revoke": domain.AccountAreaAdministration,
+	"POST /api/v3/admin/administration-accounts":       domain.AccountAreaAdministration,
 	"GET /api/v3/admin/machines":                       domain.AccountAreaAdministration,
 	"GET /api/v3/admin/refusals":                       domain.AccountAreaAdministration,
 	"GET /api/v3/admin/write-refusals":                 domain.AccountAreaAdministration,
