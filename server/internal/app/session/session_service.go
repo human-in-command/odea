@@ -134,13 +134,35 @@ func (s *Service) DeclareSession(ctx context.Context, actor domain.Actor, in Dec
 		return DeclareSessionResult{}, err
 	}
 	s.recordDeclaredSessionPresence(ctx, res, now)
-	if s.spawnAttacher != nil && (in.ActionID != nil || idn.sessionKey != "") {
+	if s.mayAnswerLaunch(in, idn) {
 		_ = s.spawnAttacher.AttachDeclaredSession(ctx, actor.MachineID, res.Session, in.ActionID)
 		if refreshed, getErr := s.stores.Queries.GetSessionByID(ctx, res.Session.ID); getErr == nil { // best effort: the declaration is saved and answered as written
 			res.Session = refreshed
 		}
+		s.acceptInvitationsAfterLaunch(ctx, res, now)
 	}
 	return res, nil
+}
+
+func (s *Service) mayAnswerLaunch(in DeclareSessionInput, idn declareSessionIdentity) bool {
+	return s.spawnAttacher != nil && (in.ActionID != nil || idn.sessionKey != "")
+}
+
+// The line of an accepted invitation names the session by its code, which a
+// handoff gives only at attachment (#3111).
+func (s *Service) acceptInvitationsAfterLaunch(ctx context.Context, res DeclareSessionResult, now time.Time) {
+	if res.Outcome == "attached" {
+		return
+	}
+	if err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
+		_, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, res.Session.AgentID, res.Session.ID, now)
+		return err
+	}); err != nil {
+		slog.Warn("session: pending invitations left waiting",
+			slog.Int64("session_id", res.Session.ID),
+			slog.String("error", err.Error()),
+		)
+	}
 }
 
 type declareSessionIdentity struct {
@@ -375,8 +397,10 @@ func (s *Service) createDeclaredSessionInTx(txCtx context.Context, actor domain.
 		}
 		created.Code = resumed.Code
 	}
-	if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
-		return DeclareSessionResult{}, err
+	if !s.mayAnswerLaunch(in, idn) {
+		if _, err := s.stores.Bindings.AcceptPendingInvitations(txCtx, agent.ID, created.ID, now); err != nil {
+			return DeclareSessionResult{}, err
+		}
 	}
 	repoID, err := s.stores.Bindings.ResolveAndLinkRepository(txCtx, actor.UserID, created.ID, actor.MachineName, idn.rawRemote, idn.cleanRoot, idn.cleanCWD, idn.folder)
 	if err != nil {

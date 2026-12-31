@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -16,9 +17,10 @@ type declareFakeStore struct {
 	sessionports.Lifecycle
 	sessionports.SessionBindings
 	sessionports.Queries
-	rows   []domain.SessionDetail
-	linked map[int64]int64 // new session -> closed session
-	writes int
+	rows     []domain.SessionDetail
+	linked   map[int64]int64 // new session -> closed session
+	writes   int
+	accepted []string
 	// beforeBind runs once just before a bind, as a concurrent declaration would.
 	beforeBind func()
 }
@@ -84,8 +86,9 @@ func (f *declareFakeStore) UpdateSessionAttachment(ctx context.Context, id int64
 	return f.GetSessionByID(ctx, id)
 }
 
-func (f *declareFakeStore) AcceptPendingInvitations(context.Context, int64, int64, time.Time) (int, error) {
+func (f *declareFakeStore) AcceptPendingInvitations(_ context.Context, _, sessionID int64, _ time.Time) (int, error) {
 	f.writes++
+	f.accepted = append(f.accepted, f.row(sessionID).Code)
 	return 0, nil
 }
 
@@ -108,10 +111,16 @@ func (f *declareFakeStore) SetSecretHashIfEmpty(_ context.Context, id int64, has
 	return true, nil
 }
 
-type recordingAttacher struct{ calls int }
+type recordingAttacher struct {
+	calls  int
+	onCall func(sessionID int64)
+}
 
-func (a *recordingAttacher) AttachDeclaredSession(context.Context, int64, domain.SessionDetail, *int64) error {
+func (a *recordingAttacher) AttachDeclaredSession(_ context.Context, _ int64, sess domain.SessionDetail, _ *int64) error {
 	a.calls++
+	if a.onCall != nil {
+		a.onCall(sess.ID)
+	}
 	return nil
 }
 
@@ -153,6 +162,19 @@ func declareWith(svc *Service, key string, actionID *int64, current, previous do
 		AgentType: "claude-code", Repo: "example/repo", SessionKey: key, ActionID: actionID,
 		SecretHash: current, PreviousSecretHash: previous,
 	})
+}
+
+func TestInvitationsAreAcceptedUnderTheCodeTheLaunchGives(t *testing.T) {
+	t.Parallel()
+	svc, store, attacher := newDeclareService(nil)
+	attacher.onCall = func(sessionID int64) { store.row(sessionID).Code = "shared" }
+	res, err := declareWith(svc, declareKey, nil, "", "")
+	if err != nil {
+		t.Fatalf("declare: %v", err)
+	}
+	if res.Session.Code != "shared" || !slices.Equal(store.accepted, []string{"shared"}) {
+		t.Fatalf("code = %q, invitations accepted under %v", res.Session.Code, store.accepted)
+	}
 }
 
 func TestDeclareSessionAppliesTheSecretRule(t *testing.T) {
