@@ -62,9 +62,8 @@ func extractRepoRefusalInput(
 	}
 }
 
-// RecordRepositoryApprovalRefusal surfaces a repository_not_approved refusal
-// immediately in "For You" without waiting for the next periodic connector scan
-// and without overwriting any existing confirmed or excluded inventory choice.
+// Shows the refusal in For You at once, not at the next scan, and never overwrites a confirmed
+// or excluded choice.
 func (h *Handler) RecordRepositoryApprovalRefusal(
 	ctx context.Context,
 	actor domain.Actor,
@@ -101,7 +100,6 @@ func (h *Handler) recordAndPublishRepoApprovalRequested(
 ) {
 	if h.deps.EventBus != nil {
 		ch := httpx.UIUserEventChannel(ownerUserID)
-		// The payload holds strings only: it cannot fail to encode.
 		ev, _ := ports.NewEvent(domain.LiveRepositoryApprovalRequested{
 			Machine:     machineName,
 			Key:         key,
@@ -114,11 +112,8 @@ func (h *Handler) recordAndPublishRepoApprovalRequested(
 	}
 }
 
-// LoadForYouUnapprovedRepositories returns the repositories whose owner was asked
-// to approve them, across all non-retired machines owned by ownerUserID. It
-// excludes repositories that are confirmed, excluded, under a confirmed
-// trusted_root, or in ignored_repositories. An unreadable project index hides
-// every repository under a space filter and is named in the returned parts.
+// Repositories whose owner was asked to approve them, excluding confirmed, excluded and
+// trusted-root ones. An unreadable project index hides them under a space filter and is named.
 func (h *Handler) LoadForYouUnapprovedRepositories(ctx context.Context, ownerUserID int64) ([]ForYouUnapprovedRepoJSON, []apiv3.UnreadPart) {
 	out := make([]ForYouUnapprovedRepoJSON, 0)
 	if h.deps.Machines == nil || ownerUserID <= 0 {

@@ -9,13 +9,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// teamsVisibleUnder reports, for each team id, whether the team stays under the Work /
-// Personal filter `mode` (`domain.TeamContextVisible`): it is judged on its threads (closed
-// ones included; archived ones left out) and on the availabilities of the user's own agents,
-// resolved to their project. The Teams tab (/ui/people) and the Network view (/ui/overview)
-// share it, so both screens agree. Without a filter every team stays. A failed read hides what
-// it cannot place under a filter: an unread team or thread is never shown by default, and an
-// unreadable project index is named in the returned parts.
+// Whether each team stays under the Work/Personal filter, judged on its threads and its agents'
+// availabilities; the Teams tab and the Network view share it. A failed read hides what it
+// cannot place under a filter.
 func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs []int64, mode string) (map[int64]bool, []apiv3.UnreadPart) {
 	out := make(map[int64]bool, len(teamIDs))
 	for _, id := range teamIDs {
@@ -75,7 +71,6 @@ func (h *Handler) teamsVisibleUnder(ctx context.Context, userID int64, teamIDs [
 	return out, unread.List()
 }
 
-// unreadableVisibility gives every team the visibility of an unreadable one under mode.
 func unreadableVisibility(out map[int64]bool, mode string) map[int64]bool {
 	visible := domain.SpaceSetVisible(domain.SpaceSet{Unreadable: true}, mode)
 	for id := range out {
@@ -84,10 +79,8 @@ func unreadableVisibility(out map[int64]bool, mode string) map[int64]bool {
 	return out
 }
 
-// filterPeopleByContext drops from each organization of a /ui/people payload the cards of
-// the teams hidden under the filter. The default team, which holds everyone, always stays;
-// members and invitations are access management and are never filtered. No-op without a
-// filter.
+// Drops hidden teams' cards from each organization; the default team always stays, and members
+// and invitations are never filtered.
 func filterPeopleByContext(orgs []peopleOrgEntry, teamVisible map[int64]bool) {
 	if teamVisible == nil {
 		return
@@ -99,7 +92,6 @@ func filterPeopleByContext(orgs []peopleOrgEntry, teamVisible map[int64]bool) {
 		}
 		kept := make([]peopleTeam, 0, len(org.Teams))
 		for _, t := range org.Teams {
-			// The default team holds everyone: it always stays.
 			if t.IsDefault {
 				kept = append(kept, t)
 				continue
@@ -116,7 +108,6 @@ func filterPeopleByContext(orgs []peopleOrgEntry, teamVisible map[int64]bool) {
 	}
 }
 
-// peopleTeamIDs lists the team ids of a /ui/people payload.
 func peopleTeamIDs(orgs []peopleOrgEntry) []int64 {
 	ids := make([]int64, 0)
 	for _, o := range orgs {
@@ -129,8 +120,6 @@ func peopleTeamIDs(orgs []peopleOrgEntry) []int64 {
 	return ids
 }
 
-// overviewTeamIDs lists the team ids an overview payload refers to (teams, sharing teams,
-// liaisons).
 func overviewTeamIDs(payload *OverviewResponse) []int64 {
 	seen := make(map[int64]bool)
 	ids := make([]int64, 0)

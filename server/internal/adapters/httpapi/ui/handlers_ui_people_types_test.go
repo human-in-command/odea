@@ -7,11 +7,8 @@ import (
 	"testing"
 )
 
-// The People screen was built as map[string]any literals; this test pins that
-// the typed payloads marshal to the same JSON values — same keys, same
-// distinctions between absent, null, "" and [] — key order aside (maps encode
-// sorted, structs in declaration order; the wire contract is the set of keys
-// and values, as reviewed on #986).
+// Pins the typed People payloads to the same JSON values as the former maps: same keys, and
+// absent, null, "" and [] kept apart (reviewed on #986).
 
 // oldPeopleResponse mirrors the former peopleResponse, when organizations
 // was still []map[string]any.
@@ -35,8 +32,6 @@ func canonicalJSON(t *testing.T, v any) any {
 	return out
 }
 
-// TestUIPeoplePayloadJSONParity compares a full People answer, old maps versus
-// new structs, value for value.
 func TestUIPeoplePayloadJSONParity(t *testing.T) {
 	usedAt := "2026-12-10T08:30:00Z"
 	old := oldPeopleResponse{
@@ -102,9 +97,6 @@ func TestUIPeoplePayloadJSONParity(t *testing.T) {
 	}
 }
 
-// TestUIPeoplePayloadWireDetails pins the distinctions the screen relies on:
-// null versus "" versus [], the admin org's my_role null, the team's is_default
-// as a boolean, and a missing profile encoding me as null.
 func TestUIPeoplePayloadWireDetails(t *testing.T) {
 	empty := peopleResponse{
 		Me:            nil,

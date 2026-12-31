@@ -156,8 +156,8 @@ func (h *Handler) loadRequestRow(ctx context.Context, messageID int64) (requestR
 	}, nil
 }
 
-// checkRequestReadable hides a request that predates a history-less entry of
-// the calling session into the thread, failing closed on repository errors.
+// Hides a request that predates a history-less entry of the calling session, failing closed on
+// repository errors.
 func (h *Handler) checkRequestReadable(ctx context.Context, actor domain.Actor, threadID, messageID int64) error {
 	if actor.Kind != domain.ActorSession || actor.AgentID <= 0 {
 		return nil
@@ -319,7 +319,6 @@ func buildRequestAnswer(actor domain.Actor, q requestRow) *requestAnswerResponse
 	opts := []int{}
 	if len(q.answerOptsRaw) > 0 {
 		var parsed []int
-		// A malformed array keeps whatever was decoded before the error.
 		_ = json.Unmarshal(q.answerOptsRaw, &parsed)
 		if parsed != nil {
 			opts = parsed
@@ -335,8 +334,8 @@ func buildRequestAnswer(actor domain.Actor, q requestRow) *requestAnswerResponse
 	if q.answerText != nil {
 		text = *q.answerText
 	}
-	// The person sees the automatic mark in the field; anyone else reads the
-	// answer as automatic in its text, since the field is not theirs.
+	// The person sees the automatic mark in the field; anyone else reads it in the text, since the
+	// field is not theirs.
 	if q.automatic && actor.Kind != domain.ActorOperator {
 		ans.Body = domain.AutomaticAnswerBody(domain.ParseRequestOptions(q.optionsRaw), opts, text)
 	} else {
@@ -356,9 +355,8 @@ func buildRequestRemoval(q requestRow) *requestRemovalResponse {
 	return out
 }
 
-// requestIdentity renders an agent identity carrying the handle, session code
-// and session role, or nil when the agent is unknown. Human agents live under
-// the @odea pseudo-machine.
+// Human agents live under the @odea pseudo-machine; the identity carries the handle, session
+// code and role.
 func requestIdentity(name, machine, agentType, code, role *string) *requestIdentityResponse {
 	if name == nil {
 		return nil
@@ -380,7 +378,6 @@ func requestIdentity(name, machine, agentType, code, role *string) *requestIdent
 	return out
 }
 
-// requestAgentIDs: the agents a request detail names.
 func requestAgentIDs(q requestRow, statusAgentIDs []int64) []int64 {
 	out := make([]int64, 0, len(statusAgentIDs)+2)
 	if q.authorID > 0 {
@@ -392,9 +389,6 @@ func requestAgentIDs(q requestRow, statusAgentIDs []int64) []int64 {
 	return append(out, statusAgentIDs...)
 }
 
-// maskRequestDetail (pure): the request as the viewer may read it — the author, the
-// recipients and the author of the answer shown by their public name when they belong to
-// someone else (no machine, no session).
 func maskRequestDetail(d requestDetailResponse, authorID, answeredByID int64, statusAgentIDs []int64, name httpx.AgentNamer) requestDetailResponse {
 	d.Author = maskRequestIdentity(d.Author, authorID, name)
 	if d.Answer != nil {

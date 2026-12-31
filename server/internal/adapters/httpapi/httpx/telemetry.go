@@ -156,7 +156,6 @@ func isTelemetryExcludedPath(path string) bool {
 		strings.HasPrefix(path, "/api/v3/ui/telemetry")
 }
 
-// RecordHTTP records one completed HTTP request duration and status.
 func (c *UiTelemetryCollector) RecordHTTP(method, route, path string, status int, dur time.Duration) {
 	if c == nil || isTelemetryExcludedPath(path) {
 		return
@@ -175,7 +174,6 @@ func (c *UiTelemetryCollector) RecordHTTP(method, route, path string, status int
 	st.add(durMs, isErr)
 }
 
-// RecordFront ingests a bounded batch of front-end anomaly events.
 func (c *UiTelemetryCollector) RecordFront(events []map[string]json.RawMessage, now time.Time) int {
 	if c == nil || len(events) == 0 {
 		return 0
@@ -238,7 +236,6 @@ func truncateFrontEventField(kind, key string, raw json.RawMessage) json.RawMess
 	return raw
 }
 
-// Snapshot returns the current in-memory telemetry view.
 func (c *UiTelemetryCollector) Snapshot(now time.Time) uiTelemetrySnapshot {
 	nowUTC := now.UTC()
 	if c == nil {
@@ -333,7 +330,6 @@ func (c *UiTelemetryCollector) Snapshot(now time.Time) uiTelemetrySnapshot {
 	}
 }
 
-// Reset clears all in-memory telemetry counters and returns the fresh snapshot.
 func (c *UiTelemetryCollector) Reset(now time.Time) uiTelemetrySnapshot {
 	if c != nil {
 		c.Mu.Lock()

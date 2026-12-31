@@ -9,7 +9,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// jsonFieldNames lists the JSON names of the exported fields of a struct type.
 func jsonFieldNames(t *testing.T, typ reflect.Type) []string {
 	t.Helper()
 	names := make([]string, 0, typ.NumField())
@@ -23,7 +22,6 @@ func jsonFieldNames(t *testing.T, typ reflect.Type) []string {
 	return names
 }
 
-// gatewayGuideSection8 returns the error section of the rendered guide.
 func gatewayGuideSection8(t *testing.T) string {
 	t.Helper()
 	md := renderGatewayDocMarkdown("https://odea.test")

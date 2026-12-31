@@ -12,9 +12,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// loadMessageThreadAgents adds the thread's participants, pending invite
-// targets and reactors to agentIDSet, so participants and reactions always
-// have public names resolved for foreign agents, and returns the thread's team.
+// Adds participants, pending invite targets and reactors, so foreign agents always get a public
+// name; returns the thread's team.
 func (h *Handler) loadMessageThreadAgents(ctx context.Context, threadID int64, agentIDSet map[int64]struct{}) (int64, error) {
 	var msgThreadTeamID int64
 	if h.deps.Messaging == nil || threadID <= 0 {
@@ -39,7 +38,6 @@ func (h *Handler) loadMessageThreadAgents(ctx context.Context, threadID int64, a
 	return msgThreadTeamID, nil
 }
 
-// loadMessageThreadTeamName loads the name of the team of a team-scoped thread.
 func (h *Handler) loadMessageThreadTeamName(ctx context.Context, threadID int64) (string, error) {
 	if h.deps.Messaging == nil || threadID <= 0 {
 		return "", nil
@@ -51,7 +49,6 @@ func (h *Handler) loadMessageThreadTeamName(ctx context.Context, threadID int64)
 	return name, nil
 }
 
-// loadMessageAttachments loads the attachment of each message.
 func (h *Handler) loadMessageAttachments(ctx context.Context, msgIDs []int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
 		return nil
@@ -74,7 +71,6 @@ func (h *Handler) loadMessageAttachments(ctx context.Context, msgIDs []int64, d 
 	return nil
 }
 
-// loadMessageFiles loads the files of each message, in order.
 func (h *Handler) loadMessageFiles(ctx context.Context, msgIDs []int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
 		return nil
@@ -126,8 +122,6 @@ func decodeEvidenceSlice(raw []byte) []messageEvidenceJSON {
 	return out
 }
 
-// decodeConfidences reads a card's stored confidences; unreadable ones are
-// absent.
 func decodeConfidences(raw []byte) []int {
 	var out []int
 	if len(raw) == 0 || json.Unmarshal(raw, &out) != nil {
@@ -136,8 +130,6 @@ func decodeConfidences(raw []byte) []int {
 	return out
 }
 
-// decodeMessageExtraJSON decodes the JSON columns of a message's extras, with
-// the empty defaults the wire shape needs.
 func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []byte) {
 	ex.evidence = decodeEvidenceSlice(evRaw)
 	ex.secretLike = httpx.DecodeStringSlice(secRaw)
@@ -148,8 +140,6 @@ func decodeMessageExtraJSON(ex *messageExtra, evRaw, secRaw, optRaw, evtRaw []by
 	}
 }
 
-// addExtra notes the agents and sessions that a message's extras name (its
-// event data, the agent and session it is addressed to) and the page lacks.
 func (n *messageExtraNeeds) addExtra(ex messageExtra, d *messagesPageData) {
 	if len(ex.eventDataRaw) > 0 {
 		eRefs := domain.ExtractSystemEventAgentRefs(ex.eventDataRaw, "")
@@ -173,8 +163,6 @@ func (n *messageExtraNeeds) addExtra(ex messageExtra, d *messagesPageData) {
 	}
 }
 
-// loadMessageExtras loads what the messages carry beyond the page read, and
-// the identities of the agents and sessions it names that the page did not.
 func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, threadID int64, msgIDs []int64, d *messagesPageData) error {
 	if h.deps.Messaging == nil {
 		return nil
@@ -218,8 +206,6 @@ func (h *Handler) loadMessageExtras(ctx context.Context, actor domain.Actor, thr
 	return nil
 }
 
-// loadExtraIdentities looks up the identities the extras named and the page
-// lacked, and adds them to the page's.
 func (h *Handler) loadExtraIdentities(ctx context.Context, actor domain.Actor, threadID int64, needs messageExtraNeeds, d *messagesPageData) {
 	if len(needs.handles) > 0 || len(needs.bareNames) > 0 {
 		for _, aid := range h.reads().ResolveThreadAgentIDsByRefs(ctx, threadID, needs.handles, needs.bareNames) {
@@ -270,9 +256,8 @@ func (h *Handler) loadMessageSecrets(ctx context.Context, threadID int64, d *mes
 	return nil
 }
 
-// loadThreadReactions fills, for operator views, the full-thread reactions
-// map, so incremental polls (?after=) do not wipe existing reactions when the
-// page is empty.
+// Full-thread reactions for operator views, so incremental polls (?after=) do not wipe
+// reactions when the page is empty.
 func (h *Handler) loadThreadReactions(ctx context.Context, actor domain.Actor, threadID int64, agentsMap map[int64]httpx.AgentIdentityRow, reactionsMap map[string][]httpx.ReactionGroupJSON) error {
 	if actor.Kind == domain.ActorSession || h.deps.Messaging == nil {
 		return nil
@@ -292,7 +277,6 @@ func (h *Handler) loadThreadReactions(ctx context.Context, actor domain.Actor, t
 	return nil
 }
 
-// loadReplyFiles reads the files the replies of the page answer, as actor sees them.
 func (h *Handler) loadReplyFiles(ctx context.Context, actor domain.Actor, msgIDs []int64, d *messagesPageData) {
 	files, err := h.deps.Messaging.ListSeenReplyFiles(ctx, actor, msgIDs)
 	if err != nil {

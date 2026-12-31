@@ -172,7 +172,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		return nil, false
 	}
 
-	// Seed owner user, UI session, machine, human agent, and coding agent session.
 	var ownerUserID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, created_at)
@@ -240,8 +239,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		"X-Odea-Session": "grd01",
 	}
 
-	// 1. Create a private invitation-only origin thread without a human, add two
-	//    audience="agents" decks, then close the origin thread.
 	code, originBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Closed Private Origin",
 		"access":       "invitation",
@@ -283,7 +280,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("close origin thread: status=%d body=%s", code, raw)
 	}
 
-	// 2. Create an open agent-only thread and an open thread with active human participation.
 	code, agentOpenBody, raw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject":      "Open Agent-Only Thread",
 		"access":       "free",
@@ -311,7 +307,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("add human participant to open thread: %v", err)
 	}
 
-	// 3. Attaching an agents deck to an agent-only thread succeeds without flags.
 	code, attachAgentOnlyBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", agentOpenThreadID, deckConfirmID), map[string]any{}, leadHdr)
 	if code != http.StatusCreated {
 		t.Fatalf("attach agents deck to agent-only thread: status=%d body=%s", code, raw)
@@ -320,7 +315,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("expected audience=agents, got %s", raw)
 	}
 
-	// 4. Attaching an agents deck to a human thread without flags fails with 409 agents_doc_in_human_thread.
 	code, guardBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", humanOpenThreadID, deckConfirmID), map[string]any{}, leadHdr)
 	if code != http.StatusConflict || errorCode(guardBody) != "agents_doc_in_human_thread" {
 		t.Fatalf("expected 409 agents_doc_in_human_thread, got status=%d code=%s body=%s", code, errorCode(guardBody), raw)
@@ -330,7 +324,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("expected what_to_do to mention --for human and --confirm, got %s", raw)
 	}
 
-	// 5. Attaching with confirm=true succeeds and keeps audience="agents".
 	clk.Advance(time.Minute)
 	code, confirmBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", humanOpenThreadID, deckConfirmID), map[string]any{
 		"confirm": true,
@@ -342,8 +335,8 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("confirm=true must keep audience=agents, got %s", raw)
 	}
 
-	// Resolution must prefer the open thread with active human participation over
-	// both the closed origin thread AND the earlier-attached open agent-only thread.
+	// Resolution prefers the open thread with active human participation over a closed origin and
+	// an earlier open agent-only thread.
 	code, resolveBody, raw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/ui/decks/%d/thread", deckConfirmID), nil, ownerUIHdr)
 	if code != http.StatusOK {
 		t.Fatalf("GET /ui/decks/%d/thread: status=%d body=%s", deckConfirmID, code, raw)
@@ -352,7 +345,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("handleUIDeckThread resolved to %d, want open human thread %d (origin=%d, agentOpen=%d)", got, humanOpenThreadID, originThreadID, agentOpenThreadID)
 	}
 
-	// Documents inbox: deckConfirmID stays in view=notes (not view=for_me), and resolves to humanOpenThreadID.
 	code, notesBody, raw := doJSON(http.MethodGet, "/api/v3/ui/documents?view=notes", nil, ownerUIHdr)
 	if code != http.StatusOK {
 		t.Fatalf("GET /ui/documents?view=notes: status=%d body=%s", code, raw)
@@ -376,8 +368,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("agents deck %d must not appear in view=for_me before promotion", deckConfirmID)
 	}
 
-	// 6. Attaching deckPromoteID with audience="human" atomically promotes it to human
-	//    and makes it visible in view=for_me under the open human thread.
 	code, promoteBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", humanOpenThreadID, deckPromoteID), map[string]any{
 		"audience": "human",
 	}, leadHdr)
@@ -411,8 +401,6 @@ func TestDocAttachOpenThreadResolutionAndAgentsGuardIntegration(t *testing.T) {
 		t.Fatalf("expected promoted deck audience=human, got %v", promotedItem["audience"])
 	}
 
-	// 7. Re-attaching deckConfirmID with audience="human" returns 200 (already=true)
-	//    and promotes it into view=for_me atomically.
 	code, reattachBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/decks/%d/attach", humanOpenThreadID, deckConfirmID), map[string]any{
 		"audience": "human",
 	}, leadHdr)

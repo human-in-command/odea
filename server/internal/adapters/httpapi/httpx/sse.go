@@ -29,12 +29,10 @@ const (
 	DefaultSSEHeartbeatInterval = 25 * time.Second
 )
 
-// UIUserEventChannel returns the EventBus channel name for a given user ID.
 func UIUserEventChannel(userID int64) string {
 	return fmt.Sprintf("user_%d", userID)
 }
 
-// UITeamEventChannel returns the EventBus channel name for a given team ID.
 func UITeamEventChannel(teamID int64) string {
 	return fmt.Sprintf("team_%d", teamID)
 }
@@ -61,9 +59,6 @@ func WriteSSEFrame(w http.ResponseWriter, rc *http.ResponseController, eventName
 	return true
 }
 
-// RelaySSE writes each event as a change frame and a ping at every beat, until
-// the request ends, the subscription closes, a write fails or ended, asked at
-// every beat, answers true. ended may be nil.
 func RelaySSE(ctx context.Context, w http.ResponseWriter, rc *http.ResponseController, events <-chan ports.Event, beat time.Duration, ended func(context.Context) bool) {
 	ticker := time.NewTicker(beat)
 	defer ticker.Stop()

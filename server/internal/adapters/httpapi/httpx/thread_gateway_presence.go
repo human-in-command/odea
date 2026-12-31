@@ -20,7 +20,6 @@ type UIGatewayPresence struct {
 	ReadUpto int64                       `json:"read_up_to"`
 }
 
-// BuildGatewayPresence computes the gateway presence summary from call timestamps.
 func BuildGatewayPresence(seenAt, prevCallAt *time.Time, readUpto int64, now time.Time) *UIGatewayPresence {
 	if seenAt == nil {
 		return &UIGatewayPresence{State: "never", ReadUpto: readUpto}

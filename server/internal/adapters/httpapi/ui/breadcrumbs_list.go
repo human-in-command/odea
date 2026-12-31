@@ -85,7 +85,6 @@ func parseBreadcrumbsLimit(r *http.Request) (int, error) {
 	return min(v, breadcrumbsMaxLimit), nil
 }
 
-// listBreadcrumbs reads up to limit rows; one extra row means more pages.
 func (h *Handler) listBreadcrumbs(ctx context.Context, actor domain.Actor, afterID int64, limit int) (breadcrumbsPageResponse, error) {
 	page := breadcrumbsPageResponse{Items: []breadcrumbResponse{}}
 	rows, err := h.deps.UI.ListBreadcrumbs(ctx, uiports.UIBreadcrumbQuery{

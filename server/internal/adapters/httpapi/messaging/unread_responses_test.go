@@ -16,9 +16,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The stubs below embed their port interface and answer only what the thread
-// list reads: one thread, no participant, no team, empty counts.
-
 type threadListUnreadQueries struct {
 	messagingports.ThreadQueryRepository
 }
@@ -86,7 +83,6 @@ func (r *threadListUnreadStats) ListThreadNextWakeupsRaw(context.Context, []int6
 	return nil, nil
 }
 
-// unreadableThreadContexts marks every thread unreadable and names the failed read.
 func unreadableThreadContexts(_ context.Context, _ int64, threadIDs []int64) map[int64]httpx.ThreadContext {
 	out := make(map[int64]httpx.ThreadContext, len(threadIDs))
 	for _, id := range threadIDs {
@@ -119,9 +115,6 @@ func threadListUnreadHandler(t *testing.T) *Handler {
 	})
 }
 
-// The thread list puts the project index down and reads `unread` in the JSON
-// the handler renders: under a space filter the thread is hidden and named,
-// without a filter it stays and is named.
 func TestThreadListNamesAnUnreadProjectIndex(t *testing.T) {
 	cases := []struct {
 		name  string

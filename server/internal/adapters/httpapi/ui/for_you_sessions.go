@@ -55,8 +55,6 @@ type ForYouContextSessionJSON struct {
 
 func (c *ForYouContextSessionJSON) SpacedSessionID() int64 { return c.SessionID }
 
-// ForYouSessionCards loads open compaction requests and context-measured
-// sessions for userID while reading installation declared models at most once.
 func (h *Handler) ForYouSessionCards(ctx context.Context, userID int64, now time.Time) ([]ForYouCompactionJSON, []ForYouContextSessionJSON) {
 	cards := h.loadSessionCardsData(ctx, userID)
 	mids := make([]int64, 0, len(cards.Compactions)+len(cards.ContextSessions))
@@ -143,8 +141,6 @@ func decodeNonEmptyJSONString(raw json.RawMessage) *string {
 	return &v
 }
 
-// compactionNotes reads why a compaction was asked and its human line from the
-// action parameters.
 func compactionNotes(paramsRaw []byte) (why, humanLine *string) {
 	if len(paramsRaw) == 0 {
 		return nil, nil

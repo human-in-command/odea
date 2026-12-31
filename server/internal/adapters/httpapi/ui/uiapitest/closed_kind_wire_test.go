@@ -156,7 +156,6 @@ func TestSrvAnyLotH2WireParity(t *testing.T) {
 		if mSV["status"] != "legacy_project_status" || mSV["author_kind"] != "legacy_author_kind" {
 			t.Fatalf("unexpected status/author_kind in %s", bSV)
 		}
-		// AuthorMachine *string with omitempty must be absent when nil.
 		if _, has := mSV["author_machine"]; has {
 			t.Fatalf("expected absent author_machine when nil, got %s", bSV)
 		}

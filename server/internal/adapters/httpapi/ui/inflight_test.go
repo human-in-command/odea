@@ -105,7 +105,6 @@ func TestInflightCoalescingIdenticalCalls(t *testing.T) {
 		rec.Header().Set("X-Test-Header", fmt.Sprintf("mutated-%d", i))
 	}
 
-	// Second call after flight completion must execute again (no post-flight cache).
 	recAfter := httptest.NewRecorder()
 	handler.serveCoalesced(recAfter, req0, "/api/v3/ui/for-you", fn)
 	if got := calls.Load(); got != 2 {

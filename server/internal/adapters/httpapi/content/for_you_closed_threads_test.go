@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// A deck enters For You only while one of the threads the human sees it in is open: a
-// closed origin must not hide an open thread, and a reopened thread brings the deck back.
+// A deck enters For You only while one of the human's threads is open: a closed origin never
+// hides an open thread.
 func TestForYouDeckNeedsAnOpenThread(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()

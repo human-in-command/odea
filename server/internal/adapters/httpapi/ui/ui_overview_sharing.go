@@ -220,9 +220,6 @@ func populateOverviewAvailabilities(
 	}
 }
 
-// loadOverviewSharingSummary builds lightweight organization and team sharing metadata for the
-// Network view. Organizations and teams are populated only when the user has at least one
-// non-default team or active sharing (an active availability or an open shared team thread).
 func (h *Handler) loadOverviewSharingSummary(
 	ctx context.Context,
 	userID int64,

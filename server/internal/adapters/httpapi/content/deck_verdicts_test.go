@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The grouped route sets several panels in one call, all or none, and refuses an
-// archived deck.
 func TestDeckVerdictsAllOrNothing(t *testing.T) {
 	e := newWave4aEnv(t)
 	ctx := context.Background()

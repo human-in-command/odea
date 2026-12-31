@@ -318,12 +318,10 @@ func (h *Handler) buildUIOverviewJSON(ctx context.Context, actor domain.Actor, w
 
 	if h.deps.DBReady && actor.UserID > 0 {
 		availData = h.loadOverviewAvailabilities(ctx, actor.UserID, now, reqCache)
-		// Count non-system messages in window and aggregate directly into series buckets in SQL.
 		series, totalMsgs = h.loadOverviewWindowSeries(ctx, actor, series, windowStart, buckets, bucketMin, reqCache)
 
 		timer.Mark("window_series")
 
-		// Load repo color slots and optional custom colors for the current user.
 		repoSlots, repoColors, err := h.loadRepoColorSlots(ctx, actor.UserID)
 		reqCache.fail(err)
 

@@ -8,8 +8,8 @@ import (
 	"odea/server/internal/ports"
 )
 
-// TestSessionAnswerWiring: the adapter hands the domain the state the runtime gives,
-// plus the subscription and the measured progress, and shows what comes back (#895).
+// Hands the domain the runtime's state with the subscription and measured progress, and shows
+// what comes back (#895).
 func TestSessionAnswerWiring(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	deliverer := "connector"
@@ -33,8 +33,8 @@ func TestSessionAnswerWiring(t *testing.T) {
 		{"a live session on a suspended subscription",
 			SessionLiveStateInput{Deliverer: &deliverer, HeartbeatAt: &heartbeat, LastSeenAt: &lastSeen, Presence: presence(), Suspended: true},
 			domain.SessionStateWillNotAnswer},
-		// A long turn is a turn: nothing measures whether a tool was working, so
-		// the server does not pretend to know (#895, #902 covers a mute turn).
+		// The server does not pretend to know whether a long turn's tool was working: nothing
+		// measures it (#895, #902).
 		{"a long turn keeps its state",
 			SessionLiveStateInput{Deliverer: &deliverer, HeartbeatAt: &heartbeat, LastSeenAt: &lastSeen, Presence: presence()},
 			"busy"},

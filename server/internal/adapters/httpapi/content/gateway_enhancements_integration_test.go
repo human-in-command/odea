@@ -139,7 +139,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		return rec.Code, parsed, raw
 	}
 
-	// Verify migration 000013 added permissions column with default 'read_write' on both tables.
 	for _, tbl := range []string{"gateways", "gateway_proposals"} {
 		var colDefault string
 		if err := pool.QueryRow(ctx, `
@@ -154,7 +153,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		}
 	}
 
-	// Seed operator user, UI session, operator human agent, and a participating agent session.
 	var opUserID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -212,7 +210,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		"X-Agora-Agent":  "builder@devbox",
 	}
 
-	// Open a thread as the operator and invite the agent session.
 	code, openBody, raw := doJSON(http.MethodPost, "/api/v3/ui/threads", map[string]any{
 		"subject": "Gateway Enhancements Thread",
 		"content": "Initial human message from Alice.",
@@ -243,7 +240,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("human post message status=%d raw=%s", code, raw)
 	}
 
-	// Agent catches up before posting (blind-write guard), then posts a message.
 	doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), nil, agentHeaders)
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 		"content": "Agent message from Builder.",
@@ -252,7 +248,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("agent post message status=%d raw=%s", code, raw)
 	}
 
-	// Helper to create and activate a gateway with a given permission mode and duration.
 	createAndActivate := func(name, perms string, durationH int) (int64, string, map[string]any) {
 		t.Helper()
 		payload := map[string]any{
@@ -276,7 +271,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		return gwID, activated["token"].(string), created
 	}
 
-	// 1 & 4. Create read_write gateway with extended duration (8760h = 365 days).
 	rwID, rwToken, rwCreated := createAndActivate("Visum", "read_write", 8760)
 	if rwCreated["permissions"] != "read_write" {
 		t.Fatalf("expected permissions=read_write, got %v", rwCreated["permissions"])
@@ -289,7 +283,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("extended duration = %v, want ~8760h", diff)
 	}
 
-	// Extend gateway by 2160h (90 days) and verify it succeeds beyond 168h.
 	code, extBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways/%d/extend", threadID, rwID), map[string]any{
 		"duration_h": 2160,
 	}, opHeaders)
@@ -306,7 +299,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 
 	rwHeaders := map[string]string{"X-Odea-Gateway": rwToken}
 
-	// Guest posts a message and deposits a document.
 	code, msgPostBody, raw := doJSON(http.MethodPost, "/api/v3/gateway/messages", map[string]any{
 		"content": "Hello from Visum guest!",
 	}, rwHeaders)
@@ -324,7 +316,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	}
 	docID := int64(docBody["id"].(float64))
 
-	// Requirement 1: Verify real display name ("Visum") in /api/v3/threads/{id}/messages and /api/v3/ui/threads/{id}/messages.
 	for _, path := range []string{
 		fmt.Sprintf("/api/v3/threads/%d/messages", threadID),
 		fmt.Sprintf("/api/v3/ui/threads/%d/messages", threadID),
@@ -365,7 +356,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		}
 	}
 
-	// Requirement 2: Verify author_handle in GET /api/v3/gateway/thread and GET /api/v3/gateway/wait.
 	for _, gwPath := range []string{
 		"/api/v3/gateway/thread",
 		"/api/v3/gateway/wait?after=0&wait_s=0",
@@ -413,7 +403,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		}
 	}
 
-	// Requirement 3: POST /api/v3/gateway/ask creates a For You 1-click card attributed to Visum.
 	code, askBody, raw := doJSON(http.MethodPost, "/api/v3/gateway/ask", map[string]any{
 		"content":     "Should we ship the release now?",
 		"summary":     "Release decision",
@@ -457,7 +446,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("For You did not include gateway ask card %d; questions=%v", askMsgID, questions)
 	}
 
-	// Requirement 5: Full permission matrix enforcement (read_write, read_only, write_only, read_ask).
 	roID, roToken, roCreated := createAndActivate("Reader", "read_only", 24)
 	woID, woToken, woCreated := createAndActivate("Writer", "write_only", 24)
 	raID, raToken, raCreated := createAndActivate("Asker", "read_ask", 24)
@@ -495,7 +483,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 	for _, tc := range matrix {
 		hdrs := map[string]string{"X-Odea-Gateway": tc.token}
 
-		// GET /api/v3/gateway/me must succeed in every permission mode and leak zero messages.
 		st, meBody, meRaw := doJSON(http.MethodGet, "/api/v3/gateway/me", nil, hdrs)
 		assertStatus(tc.mode, "GET /me", st, http.StatusOK, meBody, meRaw)
 		if int64(meBody["id"].(float64)) != tc.id {
@@ -553,7 +540,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		assertStatus(tc.mode, "POST /documents", st, tc.postDoc, b, r)
 	}
 
-	// Verify agent gateway proposal carries permissions into For You and into the approved gateway.
 	code, propBody, raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/gateways", threadID), map[string]any{
 		"name":        "AuditBot",
 		"duration_h":  720,
@@ -595,7 +581,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("approved gateway permissions = %v, want read_ask", approvedGW["permissions"])
 	}
 
-	// Verify GET /api/v3/gateway/me rejects revoked tokens with 401 token_revoked.
 	code, _, raw = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/threads/%d/gateways/%d/revoke", threadID, woID), map[string]any{}, opHeaders)
 	if code != http.StatusOK {
 		t.Fatalf("revoke write_only gateway status=%d raw=%s", code, raw)
@@ -605,7 +590,6 @@ func TestGatewayEnhancementsIntegration(t *testing.T) {
 		t.Fatalf("GET /api/v3/gateway/me after revoke status=%d error=%v raw=%s", code, revBody["error"], raw)
 	}
 
-	// Verify GET /api/v3/gateway/me rejects expired tokens with 401 expired_token.
 	_, shortToken, _ := createAndActivate("ShortLived", "write_only", 1)
 	code, _, raw = doJSON(http.MethodGet, "/api/v3/gateway/me", nil, map[string]string{"X-Odea-Gateway": shortToken})
 	if code != http.StatusOK {

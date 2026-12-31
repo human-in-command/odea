@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// A message without card fields serves no key for them, so no response changes
-// before a later lot fills the fields.
 func TestMessageItemResponseCardFieldsOmittedWhenEmpty(t *testing.T) {
 	t.Parallel()
 	raw, err := json.Marshal(messageItemResponse{})

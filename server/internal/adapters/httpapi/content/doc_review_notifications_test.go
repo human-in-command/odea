@@ -277,8 +277,6 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 	wantThreadCh := fmt.Sprintf("thread_%d", e.threadID)
 	wantMachineCh := fmt.Sprintf("machine_%d", e.machineID)
 
-	// 1. Read deck + global remark + validate -> remark stays unresolved,
-	//    system message carries summary, thread wakeup + author breadcrumb emitted.
 	deckWithRem := e.seedDeck(t, e.threadID, "Spec to read", "read", "human")
 	e.seedBlock(t, e.threadID, deckWithRem, "Section 1 body", nil)
 	did := strconv.FormatInt(deckWithRem, 10)
@@ -334,7 +332,6 @@ func TestDocReviewNotify_ValidateReadWithAndWithoutRemark(t *testing.T) {
 		t.Fatalf("expected +1 breadcrumb for author, got %d (before=%d)", len(crumbs), beforeCrumbs)
 	}
 
-	// 2. Read deck WITHOUT remarks + validate -> no system message, WarnDeckEnd notifies author.
 	deckNoRem := e.seedDeck(t, e.threadID, "Plain read note", "read", "human")
 	e.seedBlock(t, e.threadID, deckNoRem, "FYI content", nil)
 	var msgsBefore int
@@ -407,7 +404,6 @@ func TestDocReviewNotify_DocumentsFileWithAndWithoutRemark(t *testing.T) {
 	wantThreadCh := fmt.Sprintf("thread_%d", e.threadID)
 	wantMachineCh := fmt.Sprintf("machine_%d", e.machineID)
 
-	// Deck A: open human doc WITH open remark -> summary system message + wakeup + WarnDeckEnd.
 	deckWithRem := e.seedDeck(t, e.threadID, "Filed with remark", "read", "human")
 	e.seedBlock(t, e.threadID, deckWithRem, "Draft body", nil)
 	code, remResp := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+tid+"/decks/"+strconv.FormatInt(deckWithRem, 10)+"/remarks", map[string]any{
@@ -450,7 +446,6 @@ func TestDocReviewNotify_DocumentsFileWithAndWithoutRemark(t *testing.T) {
 		t.Fatalf("expected breadcrumb counting the remark on documents/file, got %+v", withRemark)
 	}
 
-	// Deck B: open human doc WITHOUT remarks -> WarnDeckEnd ("finished reading"), no system message.
 	deckNoRem := e.seedDeck(t, e.threadID, "Filed silently", "read", "human")
 	e.seedBlock(t, e.threadID, deckNoRem, "Simple update", nil)
 	var msgsBefore int
@@ -478,8 +473,6 @@ func TestDocReviewNotify_DocumentsFileWithAndWithoutRemark(t *testing.T) {
 	}
 }
 
-// sendWithRemark seeds a read deck, writes body on it and sends the answer, a minute apart
-// each: filing takes what is newer than the send.
 func (e *docNotifyEnv) sendWithRemark(t *testing.T, title, body string) (int64, string) {
 	t.Helper()
 	deckID := e.seedDeck(t, e.threadID, title, "read", "human")
@@ -506,8 +499,6 @@ func (e *docNotifyEnv) threadMessages(t *testing.T) int {
 	return n
 }
 
-// TestDocReviewNotify_FilingAfterSend covers both ways of filing a deck whose answer left:
-// nothing new says nothing, a remark written since travels alone.
 func TestDocReviewNotify_FilingAfterSend(t *testing.T) {
 	e := newDocNotifyEnv(t)
 	wantThreadCh := fmt.Sprintf("thread_%d", e.threadID)
@@ -580,7 +571,6 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 	ctx := context.Background()
 	wantMachineCh := fmt.Sprintf("machine_%d", e.machineID)
 
-	// Create a second thread where author is NOT a participant.
 	var attachedThreadID int64
 	if err := e.pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, owner_user_id, created_by, state, scope, created_at, last_activity_at)
@@ -589,7 +579,6 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 		t.Fatalf("seed attached thread: %v", err)
 	}
 
-	// Deck originates in e.threadID (owned by e.authorID), attached to attachedThreadID.
 	deckID := e.seedDeck(t, e.threadID, "Cross-thread brief", "read", "human")
 	e.seedBlock(t, e.threadID, deckID, "Shared proposal text", nil)
 	if _, err := e.pool.Exec(ctx, `
@@ -602,7 +591,6 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 	attTID := strconv.FormatInt(attachedThreadID, 10)
 	did := strconv.FormatInt(deckID, 10)
 
-	// Post a remark in the attached thread.
 	code, remResp := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/remarks", map[string]any{
 		"body": "Feedback from attached thread.",
 	})
@@ -611,7 +599,6 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 	}
 	remID := int64(remResp["remark"].(map[string]any)["id"].(float64))
 
-	// 1. action: "send" on !is_origin -> wakes origin author absent from attached thread.
 	e.bus.take()
 	beforeCrumbs := len(e.breadcrumbsFor(t, e.authorID))
 	code, body := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/feedback", map[string]any{
@@ -635,7 +622,6 @@ func TestDocReviewNotify_MultiThreadNotifiesOriginAuthor(t *testing.T) {
 		t.Fatalf("expected breadcrumb event on %q for origin author on send, got %+v", wantMachineCh, evs)
 	}
 
-	// 2. archive done on !is_origin -> remark stays unresolved, origin author notified via WarnDeckEnd.
 	e.clk.Advance(time.Minute)
 	if code, out := e.do(t, http.MethodPost, "/api/v3/ui/threads/"+attTID+"/decks/"+did+"/remarks", map[string]any{
 		"body": "Written after the send.",

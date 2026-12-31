@@ -122,7 +122,6 @@ func (h *Handler) loadFileableDeckItems(ctx context.Context, userID int64, now t
 	return slices.DeleteFunc(items, DeckInboxItem.inPreparation), err
 }
 
-// HandleUIFileDocuments files one or more decks for the signed-in operator.
 func (h *Handler) HandleUIFileDocuments(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

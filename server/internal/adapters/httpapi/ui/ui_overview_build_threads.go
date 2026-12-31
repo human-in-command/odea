@@ -22,8 +22,8 @@ type overviewThreadBatch struct {
 }
 
 func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, now, recentCutoff, windowStart time.Time, allTime bool, buckets, bucketMin int, resolveChainCode func(string) string, sharedThreadsByTeam map[int64][]overviewSharedThreadSummary, reqCache *overviewReadCache) (threadsOut []overviewThread, openThreadsCount int) {
-	// Load all visible open threads (never evicted by closed threads) plus non-archived
-	// closed threads with activity in the window.
+	// Loads all visible open threads, never evicted by closed ones, plus non-archived closed
+	// threads with activity in the window.
 	thList, thIDs, ovTeamIDs := h.scanOverviewThreadRows(ctx, actor, windowStart, allTime, reqCache)
 	ovTeamTags := h.loadOverviewTeamTags(ctx, actor, ovTeamIDs, reqCache)
 	batch := h.loadOverviewThreadBatch(ctx, actor, thIDs, windowStart, recentCutoff, reqCache)
@@ -41,8 +41,6 @@ func (h *Handler) loadOverviewThreads(ctx context.Context, actor domain.Actor, n
 	return threadsOut, openThreadsCount
 }
 
-// scanOverviewThreadRows reads the visible open threads plus the non-archived closed threads
-// with activity in the window.
 func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor, windowStart time.Time, allTime bool, reqCache *overviewReadCache) (thList []overviewThreadRow, thIDs, ovTeamIDs []int64) {
 	if h.deps.UI == nil {
 		return nil, nil, nil
@@ -74,8 +72,6 @@ func (h *Handler) scanOverviewThreadRows(ctx context.Context, actor domain.Actor
 	return thList, thIDs, ovTeamIDs
 }
 
-// loadOverviewTeamTags loads the context tags of the threads' teams; a failed read leaves them
-// nil, exactly as before.
 func (h *Handler) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, ovTeamIDs []int64, reqCache *overviewReadCache) map[int64][]string {
 	var (
 		ovTeamTags   map[int64][]string
@@ -95,8 +91,6 @@ func (h *Handler) loadOverviewTeamTags(ctx context.Context, actor domain.Actor, 
 	return ovTeamTags
 }
 
-// loadOverviewThreadBatch batch-loads all per-thread overview data (messages, members,
-// wakeups, guests, last3).
 func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Actor, thIDs []int64, windowStart, recentCutoff time.Time, reqCache *overviewReadCache) overviewThreadBatch {
 	batch := overviewThreadBatch{
 		thMsgsByID:           make(map[int64][]overviewThMsgRow, len(thIDs)),
@@ -116,9 +110,6 @@ func (h *Handler) loadOverviewThreadBatch(ctx context.Context, actor domain.Acto
 	return batch
 }
 
-// loadOverviewThreadMeta fills the totals, session participants, human members,
-// wakeups and guest counts of the batch from one read; a failed read leaves them
-// empty.
 func (h *Handler) loadOverviewThreadMeta(ctx context.Context, thIDs []int64, batch *overviewThreadBatch) {
 	if h.deps.UI == nil {
 		return
@@ -211,8 +202,6 @@ func (h *Handler) loadOverviewThreadLast3(ctx context.Context, actor domain.Acto
 	}
 }
 
-// resolveOverviewThreadPublicNames batch-resolves the public names of foreign non-human
-// message authors across open team threads.
 func (h *Handler) resolveOverviewThreadPublicNames(ctx context.Context, actor domain.Actor, thList []overviewThreadRow, thMsgsByID map[int64][]overviewThMsgRow) map[int64]domain.PublicAgentName {
 	var extMsgAgentIDs []int64
 	for _, ot := range thList {
@@ -228,8 +217,6 @@ func (h *Handler) resolveOverviewThreadPublicNames(ctx context.Context, actor do
 	return h.reads().ResolvePublicAgentNames(ctx, extMsgAgentIDs, nil)
 }
 
-// loadOverviewHumanPresence preloads the human participant presence across all open threads
-// in a single batch.
 func (h *Handler) loadOverviewHumanPresence(ctx context.Context, thList []overviewThreadRow, batch overviewThreadBatch, reqCache *overviewReadCache) map[int64]*httpx.UiUserPresence {
 	var allHPIDs []int64
 	allHPSeen := make(map[int64]struct{})
@@ -257,8 +244,6 @@ func (h *Handler) loadOverviewHumanPresence(ctx context.Context, thList []overvi
 	return h.reads().PresenceForUsers(ctx, allHPIDs)
 }
 
-// buildOverviewLast3Entry builds one `last3` line: external authors lose their session code,
-// foreign non-human authors get a resolved public name.
 func buildOverviewLast3Entry(userID int64, r overviewLast3Row, l3Pub map[int64]domain.PublicAgentName) overviewLast3 {
 	isForeign := httpx.IsForeignOwner(userID, r.authorOwner)
 	isExternal := isForeign || domain.IsGuestAgentType(r.aType)

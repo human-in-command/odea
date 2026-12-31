@@ -8,7 +8,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// LoadOperatorHumanAgentIDs returns the human agent IDs belonging to userID.
 func LoadOperatorHumanAgentIDs(ctx context.Context, svc *contentapp.Service, userID, primaryAgentID int64) []int64 {
 	if svc == nil {
 		if primaryAgentID > 0 {
@@ -23,9 +22,8 @@ func (h *Handler) LoadOperatorHumanAgentIDs(ctx context.Context, userID, primary
 	return LoadOperatorHumanAgentIDs(ctx, h.deps.Content, userID, primaryAgentID)
 }
 
-// BuildDeckReviewExitMessage builds the thread system message of a deck filed with
-// remarks the human never sent: they leave with the filing and are never resolved, so
-// the author can still read and resolve them. Filing with nothing to say posts nothing.
+// Unsent remarks leave with the filing and stay unresolved, so the author can still resolve
+// them. Filing with nothing to say posts nothing.
 func BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string, remarks []domain.BlockRemark) (string, domain.DocumentEvent, bool) {
 	if len(remarks) == 0 && len(deck.Corrections) == 0 && (deck.Earlier == nil || len(deck.Earlier.Choices) == 0) {
 		return "", domain.DocumentEvent{}, false
@@ -40,13 +38,12 @@ func BuildDeckReviewExitMessage(threadID int64, deck domain.Deck, whoName string
 		Done:          true,
 		Feedback:      true,
 		Filed:         true,
-		// the round "I'm done" closes: the round history dates it there (#136, #1915)
-		Round:    closedRound(deck),
-		Summary:  shortSummary,
-		Tally:    eventTally(deck),
-		Remarks:  len(remarks),
-		ThreadID: threadID,
-		Title:    deck.Title,
+		Round:         closedRound(deck),
+		Summary:       shortSummary,
+		Tally:         eventTally(deck),
+		Remarks:       len(remarks),
+		ThreadID:      threadID,
+		Title:         deck.Title,
 	}
 	eventData.EarlierOnly = !domain.FiledCarriesAnswer(deck, remarks, closedRound(deck))
 	head := fmt.Sprintf("%s finished with %q", whoName, deck.Title)

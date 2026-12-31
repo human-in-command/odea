@@ -155,7 +155,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 
 	ctx := context.Background()
 
-	// --- Step 1: Seed User 1 (owner) with private data (thread, message, doc, machine, session, quota, project) ---
 	owner, err := authRepo.CreateUser(ctx, domain.User{
 		Login:         "owner-alpha",
 		DisplayName:   "Owner Alpha",
@@ -180,7 +179,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Owner's private machine, agent, active session, quota account, and project.
 	const (
 		privateMachineName = "owner-secret-box"
 		privateAgentName   = "helper-bot"
@@ -231,7 +229,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("insert owner quota: %v", err)
 	}
 
-	// Register owner's private project via API.
 	projResp, _, projRaw := doJSON(http.MethodPost, "/api/v3/projects", map[string]any{
 		"display_name": privateProjectName,
 		"remote":       "git@forge.local:owner/" + privateProjectName + ".git",
@@ -241,7 +238,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("create owner project status=%d body=%s", projResp.StatusCode, projRaw)
 	}
 
-	// Owner creates a private personal thread, posts a private message, and attaches a private deck.
 	privThResp, privThBody, privThRaw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject": privateThreadSubj,
 	}, ownerHeaders)
@@ -267,7 +263,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("insert private deck: %v", err)
 	}
 
-	// --- Step 2: Owner creates organization, shared team, shared thread, and invitations ---
 	var orgID, sharedTeamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at)
@@ -296,7 +291,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("insert owner team membership: %v", err)
 	}
 
-	// Create a shared team thread.
 	sharedThResp, sharedThBody, sharedThRaw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject": "Shared Team Workspace",
 		"team_id": sharedTeamID,
@@ -306,7 +300,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 	}
 	sharedThreadID := int64(sharedThBody["id"].(float64))
 
-	// Create invitation for User 2 into the shared team.
 	invResp, invBody, invRaw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID), map[string]any{
 		"role":    "member",
 		"team_id": sharedTeamID,
@@ -321,7 +314,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("expected invitation code in response: %s", invRaw)
 	}
 
-	// Create a second pending invitation for a 3rd party to verify non-admin members don't see it.
 	inv3Resp, _, inv3Raw := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/ui/organizations/%d/invitations", orgID), map[string]any{
 		"role":    "member",
 		"team_id": sharedTeamID,
@@ -331,7 +323,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("create third-party invitation status=%d body=%s", inv3Resp.StatusCode, inv3Raw)
 	}
 
-	// --- Step 3: Unauthenticated User 2 previews and accepts the invitation ---
 	prevResp, prevBody, prevRaw := doJSON(http.MethodPost, "/api/v3/ui/invitations/preview", map[string]any{
 		"code": inviteCode,
 	}, map[string]string{"X-Odea-Interface": "1"})
@@ -370,7 +361,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// --- Step 4: User 2 opens SSE stream; verify ZERO private leaks and delivery of shared team events ---
 	sseCtx, sseCancel := context.WithCancel(context.Background())
 	defer sseCancel()
 	sseReq, err := http.NewRequestWithContext(sseCtx, http.MethodGet, srv.URL+"/api/v3/ui/events", nil)
@@ -421,7 +411,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		}
 	}()
 
-	// Read initial connected frame and verify scoped channels only.
 	select {
 	case f := <-frames:
 		if f.event != "connected" {
@@ -440,7 +429,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatal("timed out waiting for SSE connected frame")
 	}
 
-	// Owner posts a message in Owner's PRIVATE thread -> Partner MUST NOT receive any SSE frame.
 	privMsg2Resp, _, privMsg2Raw := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": privateThreadID,
 		"content":   "SECOND_PRIVATE_MESSAGE_DO_NOT_LEAK",
@@ -455,10 +443,8 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 			t.Fatalf("SECURITY LEAK: Partner received SSE frame for Owner's private thread: event=%q data=%s", leaked.event, leaked.data)
 		}
 	case <-time.After(350 * time.Millisecond):
-		// Expected: no frame received for private thread.
 	}
 
-	// Owner posts a message in the SHARED team thread -> Partner MUST receive the SSE frame!
 	sharedMsgResp, sharedMsgBody, sharedMsgRaw := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": sharedThreadID,
 		"content":   "Hello partner in our shared team thread!",
@@ -492,7 +478,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 	}
 	sseCancel()
 
-	// --- Step 5: User 2 hits ALL UI endpoints; assert 200 OK and ZERO leakage of User 1's private data ---
 	forbiddenSecrets := []string{
 		privateThreadSubj,
 		privateMsgSecret,
@@ -534,7 +519,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		}
 	}
 
-	// Verify GET /api/v3/threads includes the shared team thread and NOT the private thread.
 	thListResp, thListBody, thListRaw := doJSON(http.MethodGet, "/api/v3/threads", nil, partnerHeaders)
 	if thListResp.StatusCode != http.StatusOK {
 		t.Fatalf("Partner GET /api/v3/threads status=%d body=%s", thListResp.StatusCode, thListRaw)
@@ -555,7 +539,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("Partner GET /api/v3/threads missing shared team thread %d; body=%s", sharedThreadID, thListRaw)
 	}
 
-	// Direct access to Owner's private thread must return 403 or 404.
 	for _, directPath := range []string{
 		fmt.Sprintf("/api/v3/threads/%d", privateThreadID),
 		fmt.Sprintf("/api/v3/threads/%d/messages", privateThreadID),
@@ -566,7 +549,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		}
 	}
 
-	// --- Step 6: Owner makes an agent available to the shared team; Partner sees it, creates a team thread, posts, and Owner reads it ---
 	avResp, _, avRaw := doJSON(http.MethodPost, "/api/v3/ui/availabilities", map[string]any{
 		"agent":     privateAgentName + "@" + privateMachineName,
 		"team_id":   sharedTeamID,
@@ -597,7 +579,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("Partner did not see masked available agent %q in team agents response: %s", wantPartnerPublicAgent, taRaw)
 	}
 
-	// Partner creates a new thread in the shared team (with 0 machines and 0 agents of their own).
 	partnerThResp, partnerThBody, partnerThRaw := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 		"subject": "Partner Initiated Team Thread",
 		"team_id": sharedTeamID,
@@ -607,7 +588,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 	}
 	partnerThreadID := int64(partnerThBody["id"].(float64))
 
-	// Partner posts a message in that thread.
 	const partnerGreeting = "Hi team, partner account is live!"
 	partnerMsgResp, _, partnerMsgRaw := doJSON(http.MethodPost, "/api/v3/ui/message", map[string]any{
 		"thread_id": partnerThreadID,
@@ -617,7 +597,6 @@ func TestMultiUserPartnerSealingAndSSEIsolationPG17(t *testing.T) {
 		t.Fatalf("Partner post message status=%d body=%s", partnerMsgResp.StatusCode, partnerMsgRaw)
 	}
 
-	// Owner reads Partner's message in the shared team thread.
 	ownerReadResp, _, ownerReadRaw := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", partnerThreadID), nil, ownerHeaders)
 	if ownerReadResp.StatusCode != http.StatusOK {
 		t.Fatalf("Owner read partner thread messages status=%d body=%s", ownerReadResp.StatusCode, ownerReadRaw)

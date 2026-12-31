@@ -12,14 +12,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A thread line written today (typed JSON, #1163) and the line the same event used
-// to be (flat legacy JSON) are served to the screens as the same typed event. The
-// corpus scripts replay old rows only; this test builds, for each event the
-// writers emit, the typed row and the legacy row of the same event and normalizes
-// both the way the messages endpoint does. The server half is this file; the
-// screen half is tests/front/typed-rows.test.mjs, which renders the fixture
-// written here and compares each sentence with the one the screens showed before.
-// No database is opened.
+// A typed line and its legacy twin normalize to the same event; this file builds the fixture
+// the screen test renders (tests/front/typed-rows.test.mjs). No database is opened.
 
 type renderCase struct {
 	name     string
@@ -170,7 +164,6 @@ func renderRows() []renderCase {
 	}
 }
 
-// wireRow is the message the web client receives for a stored row.
 func wireRow(t *testing.T, event string, raw []byte, content, causedBy string) map[string]any {
 	t.Helper()
 	var stored map[string]any
@@ -191,8 +184,6 @@ func wireRow(t *testing.T, event string, raw []byte, content, causedBy string) m
 	return row
 }
 
-// typedRowsFixture is the data the screen test (tests/front/typed-rows.test.mjs)
-// renders: the wire row of each case.
 const typedRowsFixture = "../../../../../../tests/front/fixtures/typed-rows.json"
 
 type fixtureCase struct {

@@ -64,9 +64,6 @@ func (h *Handler) handleListDeckRemarks(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
-// loadDeckRemarkPage reads one page of the remarks of a deck, in id order, from the
-// threads the actor can read. It returns the page, which holds one more row than
-// the limit when there is a next page, and the total number of remarks readable.
 func (h *Handler) loadDeckRemarkPage(ctx context.Context, actor domain.Actor, threadID, deckID, afterID int64, limit int) ([]deckRemarkItem, int, error) {
 	rows, total, err := h.deps.Content.LoadDeckRemarkPage(ctx, actor, threadID, deckID, afterID, limit)
 	if err != nil {

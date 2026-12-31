@@ -2,10 +2,9 @@ package ui
 
 import "odea/server/internal/domain"
 
-// Typed JSON contracts of the home-screen endpoints (logout, me, for-you, overview,
-// network, activity). Structs mirror the exact keys and nullability of the previous
-// untyped literals: pointers without omitempty render null when unset, and slices
-// built with make(..., 0) render [] when empty.
+// Typed contracts of the home-screen endpoints; they mirror the keys and nullability of the
+// former untyped literals: pointers without omitempty render null, make(..., 0) slices render
+// [].
 
 // logoutResponse is the answer of POST /api/v3/ui/logout.
 type logoutResponse struct {

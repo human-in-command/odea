@@ -26,15 +26,11 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 	const secretBody = "SECRET_MESSAGE_BODY_40"
 	const secretGoal = "SECRET_GOAL_TEXT_40 ABC-12 ABC-13 ABC-14 ABC-15"
 
-	// Open a thread with the agent session and owner as participants.
 	threadID := h.OpenThread(t, secretSubject, 0, "conduct-worker@workstation")
-	// Mark thread read for the session so blind-write guard does not block normal writes.
 	if resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), nil, sessHeaders); resp.StatusCode != http.StatusOK {
 		t.Fatalf("read thread messages: status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// 1. too_long reminder on threadID: a long message with summary in a DIFFERENT
-	// thread must NOT resolve it; a long message with summary in the SAME thread DOES.
 	otherThreadID := h.OpenThread(t, "Other thread for same-thread follow-up check", 0, "conduct-worker@workstation")
 	if resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", otherThreadID), nil, sessHeaders); resp.StatusCode != http.StatusOK {
 		t.Fatalf("read other thread messages: status=%d body=%s", resp.StatusCode, string(raw))
@@ -70,7 +66,6 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("post too_long with summary: status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// 2. volatile_goal reminder -> followed when rewritten cleanly.
 	h.Clk.Current = h.Clk.Current.Add(2 * time.Minute)
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/goal", threadID), map[string]any{
 		"goal": secretGoal,
@@ -86,14 +81,12 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("set clean goal: status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// 3. goal_stale reminder -> followed on POST /threads/{id}/goal/confirm.
 	staleReviewedAt := h.Clk.Current.Add(-5 * 24 * time.Hour)
 	if _, err := h.Pool.Exec(ctx, `
 		UPDATE threads SET goal_reviewed_at = $1 WHERE id = $2
 	`, staleReviewedAt, threadID); err != nil {
 		t.Fatalf("backdate goal_reviewed_at: %v", err)
 	}
-	// Seed 40 non-system messages after staleReviewedAt from owner so goal_stale triggers.
 	var ownerAgentID int64
 	var ownerHandle string
 	if err := h.Pool.QueryRow(ctx, `
@@ -111,7 +104,6 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 			t.Fatalf("seed msg %d: %v", i, err)
 		}
 	}
-	// Catch up read receipt so blind-write guard does not block.
 	if resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?limit=100", threadID), nil, sessHeaders); resp.StatusCode != http.StatusOK {
 		t.Fatalf("catch up messages: status=%d body=%s", resp.StatusCode, string(raw))
 	}
@@ -126,7 +118,6 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("confirm goal: status=%d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// 4. Guardrail refusal (self_contained_confirmation_required) -> recorded in both conduct_events AND write_refusals.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 		"content": "Should we deploy the release tonight or tomorrow morning? Here is full context explaining the two options.",
 		"request": map[string]any{
@@ -140,7 +131,6 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("expected 409 self_contained_confirmation_required, got %d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// 5. Non-guardrail write refusal (thread_closed) -> recorded in write_refusals ONLY, NOT conduct_events.
 	closedThreadID := h.OpenThread(t, "Closed refusal thread", 0, "conduct-worker@workstation")
 	if resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/close", closedThreadID), map[string]any{
 		"conclusion": "Done",
@@ -154,7 +144,6 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("expected 409 thread_closed, got %d body=%s", resp.StatusCode, string(raw))
 	}
 
-	// Verify GET /api/v3/admin/write-refusals returns both refusals.
 	wrResp, wrRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/admin/write-refusals?limit=20", nil, h.OpHeaders)
 	if wrResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/admin/write-refusals: status=%d body=%s", wrResp.StatusCode, string(wrRaw))
@@ -180,8 +169,6 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("expected both guardrail and thread_closed in write_refusals, got %+v", seenCodes)
 	}
 
-	// 6. Seed an older event at now - 12 days to verify 7d vs 30d window split,
-	// plus a foreign-owned agent event to verify installation totals include it while by_agent omits foreign agents (#2579).
 	if _, err := h.Pool.Exec(ctx, `
 		INSERT INTO conduct_events (at, rule, outcome, agent_id, session_id, owner_user_id)
 		VALUES ($1, 'burst', 'reminded', $2, $3, $4)
@@ -217,13 +204,11 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 		t.Fatalf("seed foreign conduct event: %v", err)
 	}
 
-	// 7. Query GET /api/v3/admin/telemetry/functional as platform_admin.
 	telResp, telRaw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/admin/telemetry/functional", nil, h.OpHeaders)
 	if telResp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /api/v3/admin/telemetry/functional: status=%d body=%s", telResp.StatusCode, string(telRaw))
 	}
 
-	// Zero private content or foreign agent/hostname leak check.
 	rawStr := string(telRaw)
 	for _, secret := range []string{secretSubject, secretBody, secretGoal, "secret-folder-claude", "secret-other-host", "Partner Forty"} {
 		if strings.Contains(rawStr, secret) {
@@ -275,11 +260,9 @@ func TestConductEventsEndToEndAndAdminTelemetry(t *testing.T) {
 	if w7.Days != 7 || w30.Days != 30 {
 		t.Fatalf("unexpected window days: 7d=%d 30d=%d", w7.Days, w30.Days)
 	}
-	// 7d: 4 reminders (too_long, volatile_goal, goal_stale followed + foreign journal ignored); 1 guardrail block.
 	if w7.Totals.Reminded != 4 || w7.Totals.Followed != 3 || w7.Totals.Ignored != 1 || w7.Totals.Blocked != 1 {
 		t.Fatalf("unexpected 7d totals: %+v (rules=%+v)", w7.Totals, w7.ByRule)
 	}
-	// 30d adds the 12-day-old unfollowed burst reminder -> 5 reminded, 3 followed, 2 ignored, 1 blocked.
 	if w30.Totals.Reminded != 5 || w30.Totals.Followed != 3 || w30.Totals.Ignored != 2 || w30.Totals.Blocked != 1 {
 		t.Fatalf("unexpected 30d totals: %+v (rules=%+v)", w30.Totals, w30.ByRule)
 	}

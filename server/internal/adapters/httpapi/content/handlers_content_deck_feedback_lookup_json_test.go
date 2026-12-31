@@ -5,9 +5,7 @@ import (
 	"testing"
 )
 
-// TestDeckFeedbackLookupJSONWireShape pins the feedback round of a deck on the
-// wire. The expected strings were produced by the map-based encoder before the
-// round became a typed struct.
+// Pins the feedback round on the wire. Expected strings come from the former map-based encoder.
 func TestDeckFeedbackLookupJSONWireShape(t *testing.T) {
 	cases := map[string]struct {
 		in   deckFeedbackLookup

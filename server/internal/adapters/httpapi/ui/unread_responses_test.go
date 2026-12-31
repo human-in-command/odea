@@ -49,8 +49,6 @@ func (viewsStub) RepoColors(context.Context, int64) map[string]httpx.RepoColor {
 	return nil
 }
 
-// The stubs below embed their port interface and answer only what the cases read.
-
 type recentRepo struct{ uiports.UIRecentRepository }
 
 func (r *recentRepo) ListSilentSessionCandidates(context.Context, int64) ([]uiports.UISilentCandidateRow, error) {
@@ -192,7 +190,6 @@ func (r *viewsRepo) GetForYou(context.Context, int64, time.Time) (uiports.UIForY
 	return uiports.UIForYouData{}, nil
 }
 
-// unreadContexts names project_index for every thread it reads: the index is down.
 func unreadContexts(ctx context.Context, userID int64, threadIDs []int64) map[int64]httpx.ThreadContext {
 	out := make(map[int64]httpx.ThreadContext, len(threadIDs))
 	for _, id := range threadIDs {
@@ -216,8 +213,6 @@ func wantProjectIndex(t *testing.T, parts []apiv3.UnreadPart) {
 	}
 }
 
-// Each case puts the project index down and reads `unread` in the JSON the handler
-// renders: the answer names the part instead of passing the hidden rows off as absent.
 func TestUIResponsesNameAnUnreadProjectIndex(t *testing.T) {
 	down := errors.New("db unavailable")
 	clock := ports.NewFakeClock(time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC))

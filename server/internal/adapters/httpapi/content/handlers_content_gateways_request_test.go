@@ -73,8 +73,6 @@ func loadDocumentedBody(t *testing.T, path string) documentedBody {
 	return body
 }
 
-// sample builds the largest value the property declares. An enumeration yields
-// its first value that is not the default.
 func (p documentedProperty) sample() any {
 	if len(p.AnyOf) > 0 {
 		return p.AnyOf[0].sample()

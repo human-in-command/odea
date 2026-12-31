@@ -153,7 +153,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		return resp, out
 	}
 
-	// Setup admin user and interface cookie.
 	setupResp, setupOut := doReq(http.MethodPost, "/api/v3/ui/setup", map[string]any{
 		"login":             "operator",
 		"email":             "operator@example.test",
@@ -188,8 +187,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		t.Fatalf("lookup default team: %v", err)
 	}
 
-	// Create a regular machine with an active token, plus an operator machine with token,
-	// plus a retired machine merged into the regular machine.
 	var machID, opMachID, retiredMachID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface)
@@ -231,7 +228,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		t.Fatalf("insert retired machine: %v", err)
 	}
 
-	// Create human agent and tool agents for tests.
 	var humanAgentID, zcodeAgentID, claudeAgentID, codexAgentID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO agents (machine_id, user_id, name, agent_type, repo)
@@ -262,7 +258,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		t.Fatalf("insert codex agent: %v", err)
 	}
 
-	// 1. P0-2: Team metadata populated on team threads (list + detail), nil on personal threads.
 	var teamThreadID, personalThreadID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO threads (subject, type, state, scope, team_id, team_visibility, access, created_by)
@@ -331,7 +326,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		}
 	})
 
-	// 2. P0-3: Announcement take/release returns full announcement object and messages include taken_by + mine.
 	t.Run("P0-3 announcement take and release contract", func(t *testing.T) {
 		var reqMsgID int64
 		if err := pool.QueryRow(ctx, `
@@ -366,7 +360,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("expected taken_by in take response, got %v", ann)
 		}
 
-		// Verify GET messages reflects taken_by identity object and mine.
 		msgsResp, msgsOut := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", teamThreadID), nil, opCookie, nil)
 		if msgsResp.StatusCode != http.StatusOK {
 			t.Fatalf("GET messages status=%d body=%v", msgsResp.StatusCode, msgsOut)
@@ -387,7 +380,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("message announcement expected taken_by identity with display_name, got %v", msgAnn["taken_by"])
 		}
 
-		// Release announcement and verify returned announcement object.
 		relResp, relOut := doReq(http.MethodPost, fmt.Sprintf("/api/v3/requests/%d/release", reqMsgID), map[string]any{}, opCookie, nil)
 		if relResp.StatusCode != http.StatusOK {
 			t.Fatalf("POST release status=%d body=%v", relResp.StatusCode, relOut)
@@ -401,7 +393,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		}
 	})
 
-	// 3. P0-4: Decisions pagination honors after / cursor without duplicating page 1.
 	t.Run("P0-4 decisions pagination cursor", func(t *testing.T) {
 		for i := 1; i <= 5; i++ {
 			if _, err := pool.Exec(ctx, `
@@ -413,7 +404,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		}
 
 		seenIDs := make(map[int64]bool)
-		// Page 1
 		r1, o1 := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decisions?limit=2", teamThreadID), nil, opCookie, nil)
 		if r1.StatusCode != http.StatusOK {
 			t.Fatalf("decisions page 1 status=%d body=%v", r1.StatusCode, o1)
@@ -429,7 +419,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			seenIDs[int64(it.(map[string]any)["id"].(float64))] = true
 		}
 
-		// Page 2 using ?after=
 		c1 := o1["next_cursor"].(string)
 		r2, o2 := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decisions?limit=2&after=%s", teamThreadID, c1), nil, opCookie, nil)
 		if r2.StatusCode != http.StatusOK {
@@ -450,7 +439,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			seenIDs[id] = true
 		}
 
-		// Page 3 using ?cursor=
 		c2 := o2["next_cursor"].(string)
 		r3, o3 := doReq(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/decisions?limit=2&cursor=%s", teamThreadID, c2), nil, opCookie, nil)
 		if r3.StatusCode != http.StatusOK {
@@ -473,7 +461,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		}
 	})
 
-	// 4. P0-5: Tool reconnect accepts "<machID>:<tool>" string or integer card and emits step="request".
 	t.Run("P0-5 tool reconnect card parsing and step", func(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO tool_connections (machine_id, tool, state, since, reason, reconnect)
@@ -497,7 +484,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("expected disconnection id %q, got %q", expectedID, cardIDStr)
 		}
 
-		// Start reconnect using the composite "<machID>:<tool>" card ID from For You.
 		recResp, recOut := doReq(http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
 			"card": cardIDStr,
 		}, opCookie, nil)
@@ -511,7 +497,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("expected tool=claude, got %v", recOut["tool"])
 		}
 
-		// Integer card with explicit machine_id and tool also works.
 		intResp, intOut := doReq(http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
 			"card":       42,
 			"machine_id": machID,
@@ -524,7 +509,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 			t.Fatalf("expected step=request for integer card, got %v", intOut["step"])
 		}
 
-		// Invalid composite card returns 422.
 		badResp, _ := doReq(http.MethodPost, "/api/v3/ui/reconnects", map[string]any{
 			"card": "notanumber:claude",
 		}, opCookie, nil)
@@ -533,7 +517,6 @@ func TestContractParityP0Batch2(t *testing.T) {
 		}
 	})
 
-	// 5. P0-9: GET /api/v3/admin/machines includes items, machines, identities[], active_token, retired_at, merged_into.
 	t.Run("P0-9 admin machines response shape", func(t *testing.T) {
 		resp, out := doReq(http.MethodGet, "/api/v3/admin/machines?retired=true", nil, opCookie, nil)
 		if resp.StatusCode != http.StatusOK {

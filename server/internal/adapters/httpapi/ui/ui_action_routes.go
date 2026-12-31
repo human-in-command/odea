@@ -3,7 +3,6 @@ package ui
 import "net/http"
 
 func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
-	// Messaging & For You
 	h.registerMessagingRoutes(mux)
 	mux.HandleFunc("POST /api/v3/ui/question/{request_id}/close", h.handleUICloseQuestion)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/pin", h.handleUIPinThread)
@@ -11,7 +10,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v3/ui/threads/{thread_id}/pin", h.handleUIUnpinThread)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/wakeups/preview", h.handleUIWakeupPreview)
 
-	// Thread administration
 	mux.HandleFunc("POST /api/v3/admin/threads/{thread_id}/close", h.handleAdminCloseThread)
 	mux.HandleFunc("POST /api/v3/admin/threads/{thread_id}/reopen", h.handleAdminReopenThread)
 	mux.HandleFunc("POST /api/v3/admin/threads/{thread_id}/rename", h.handleAdminRenameThread)
@@ -24,7 +22,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/join-requests/{request_id}/dismiss", h.handleUIDismissJoinRequest)
 	mux.HandleFunc("POST /api/v3/ui/join-requests/{request_id}/reject", h.handleUIRejectJoinRequest)
 
-	// Launches, sessions, machines & subscriptions
 	mux.HandleFunc("GET /api/v3/ui/launch", h.handleUIGetLaunchOffers)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/launch", h.handleUIGetThreadLaunch)
 	mux.HandleFunc("POST /api/v3/ui/threads/{thread_id}/launch", h.handleUILaunchInThread)
@@ -62,7 +59,6 @@ func (h *Handler) registerActionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/billing-tier", h.handleUISetToolAccountBillingTier)
 	mux.HandleFunc("POST /api/v3/ui/tool-accounts/{account_id}/end", h.handleUIEndToolAccount)
 
-	// Permissions & reconnects (UI side; POST /ui/permissions/{id}/answer is registered by orchestration)
 	mux.HandleFunc("GET /api/v3/ui/threads/{thread_id}/permissions", h.handleUIThreadPermissions)
 	mux.HandleFunc("POST /api/v3/ui/reconnects", h.handleUIStartReconnect)
 	mux.HandleFunc("GET /api/v3/ui/reconnects/{stream_id}", h.handleUIGetReconnect)

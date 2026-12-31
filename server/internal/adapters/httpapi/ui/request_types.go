@@ -231,8 +231,8 @@ type uiLaunchBody struct {
 	ToolAccountID *int64   `json:"tool_account_id" api:"null"`
 	Reasoning     string   `json:"reasoning" api:"null,max=40"`
 	Isolation     string   `json:"isolation" api:"null,max=20"`
-	// ConfirmExhausted approves the launch on an exhausted or quota-paused
-	// subscription (409 account_exhausted otherwise, #912).
+	// Approves the launch on an exhausted or quota-paused subscription; otherwise 409
+	// account_exhausted (#912).
 
 	// Approves an explicit launch or handoff on a subscription exhausted or paused for quota (refused with 409 account_exhausted otherwise). Separate from confirm.
 	ConfirmExhausted bool `json:"confirm_exhausted" api:"default=false"`

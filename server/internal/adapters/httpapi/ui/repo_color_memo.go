@@ -12,8 +12,6 @@ type repoColorMemo struct {
 	byUser map[int64][]uiports.UIRepoColorSlot
 }
 
-// withRepoColorMemo returns a context under which a user's repository colors are read
-// successfully at most once.
 func withRepoColorMemo(ctx context.Context) context.Context {
 	return context.WithValue(ctx, repoColorMemoKey{}, &repoColorMemo{byUser: map[int64][]uiports.UIRepoColorSlot{}})
 }

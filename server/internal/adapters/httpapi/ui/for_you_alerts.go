@@ -63,7 +63,6 @@ type forYouGatewayProposalJSON struct {
 
 func (p *forYouGatewayProposalJSON) SpacedThreadID() int64 { return p.ThreadOrZero() }
 
-// mapForYouDisconnections maps the disconnected tools of the viewer's machines.
 func mapForYouDisconnections(rows []uiports.UIForYouDisconnectionRow) []forYouDisconnectionJSON {
 	out := make([]forYouDisconnectionJSON, 0, len(rows))
 	for _, row := range rows {
@@ -82,7 +81,6 @@ func mapForYouDisconnections(rows []uiports.UIForYouDisconnectionRow) []forYouDi
 	return out
 }
 
-// mapForYouAgentInvites maps pending team invitations that target agents the viewer owns.
 func mapForYouAgentInvites(rows []uiports.UIForYouAgentInviteRow) []forYouAgentInviteJSON {
 	out := make([]forYouAgentInviteJSON, 0, len(rows))
 	for _, row := range rows {
@@ -103,7 +101,6 @@ func mapForYouAgentInvites(rows []uiports.UIForYouAgentInviteRow) []forYouAgentI
 	return out
 }
 
-// mapForYouGatewayProposals maps pending guest gateway proposals of threads the viewer sees.
 func mapForYouGatewayProposals(rows []uiports.UIForYouGatewayProposalRow) []forYouGatewayProposalJSON {
 	out := make([]forYouGatewayProposalJSON, 0, len(rows))
 	for _, row := range rows {

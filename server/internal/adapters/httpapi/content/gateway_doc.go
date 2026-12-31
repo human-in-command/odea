@@ -20,9 +20,8 @@ func (h *Handler) registerGatewayDocRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /passerelle/doc.md", h.handleGatewayDocMarkdown)
 }
 
-// entryBaseURL is the address handed to a guest in the entry link, the
-// ready-to-send message and the agent guide: the configured public address when
-// there is one, else the address of the request.
+// The address handed to a guest: the configured public address when there is one, else the
+// request's address.
 func (h *Handler) entryBaseURL(r *http.Request) string {
 	host := ""
 	if r != nil {
@@ -327,8 +326,6 @@ curl -sS -o file.bin %[1]s/api/v3/gateway/attachments/1 \
 ` + "```"
 }
 
-// gatewayErrorSection is the error part of the guide (section 8). example is
-// the refusal envelope shown as its JSON sample.
 func gatewayErrorSection(example string) string {
 	return `## 8. Error Codes & HTTP Statuses
 
@@ -359,9 +356,7 @@ All errors return JSON with this shape. ` + "`error`" + `, ` + "`why`" + ` and `
 `
 }
 
-// gatewayErrorExample is the refusal envelope as the server writes it. It is
-// marshalled from apiv3.ErrorResponse, so the guide cannot drift from the wire
-// shape; the guide test checks the names against the same type.
+// Marshalled from apiv3.ErrorResponse, so the guide cannot drift from the wire shape.
 func gatewayErrorExample() string {
 	env := apiv3.NewErrorResponse(
 		apiv3.CodeInvalidField,

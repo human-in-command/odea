@@ -114,7 +114,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		Logger:     logger,
 	})
 
-	// Seed two users, two machines for user 1, one machine for user 2.
 	u1, err := authRepo.CreateUser(ctx, domain.User{Login: "owner_one", Email: "owner1@example.com", DisplayName: "Owner One"})
 	if err != nil {
 		t.Fatalf("create u1: %v", err)
@@ -155,7 +154,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		}
 	}
 
-	// Create UI session cookie for u1.
 	uiRawTok := "ui-session-owner-one-token"
 	if err := authRepo.CreateUISession(ctx, domain.UISession{
 		UserID:    u1.ID,
@@ -192,7 +190,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		return rec, out
 	}
 
-	// 1. Probe never-measured accounts -> next_read_at must be null (allow immediate read).
 	rec, body := doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
 			{
@@ -216,7 +213,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("expected null next_read_at on first probe, got %v", tas[0].(map[string]any)["next_read_at"])
 	}
 
-	// 2. Second machine probing during the 2m slot receives slot end (+2m), not null.
 	clk.now = clk.now.Add(10 * time.Second)
 	rec, body = doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
@@ -234,7 +230,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("expected non-empty slot end for host-b, got %v", body)
 	}
 
-	// 3. Host A pushes real quotas (including legacy 'semaine' window name) -> normalized to 'week'.
 	tMeasure := clk.now
 	rec, body = doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
@@ -265,8 +260,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("anthropic next_read_at = %q, want %v", anthNextStr, tMeasure.Add(30*time.Minute))
 	}
 
-	// 4. 10 minutes later, host A sends deferred=true, request=false for anthropic:
-	//    next_read_at MUST stay at tMeasure+30m (NOT advance to now+30m = tMeasure+40m!).
 	clk.now = tMeasure.Add(10 * time.Minute)
 	rec, body = doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
@@ -285,7 +278,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("deferred push starved anthropic: next_read_at = %q, want %v", anthNext2Str, tMeasure.Add(30*time.Minute))
 	}
 
-	// 5. GET /api/v3/ui/quotas serves the window pushed as 'semaine' once, as 'week'.
 	rec, uiBody := doJSON(http.MethodGet, "/api/v3/ui/quotas", nil, nil, uiRawTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/ui/quotas status=%d body=%s", rec.Code, rec.Body.String())
@@ -324,7 +316,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("expected quota_readable.state=yes, got %v", qr)
 	}
 
-	// 6. Test GET /api/v3/sessions/{session_id}/capabilities.
 	a1, err := sessionRepo.GetOrCreateAgent(ctx, m1.ID, "claude-code", "claude", "agora", clk.now)
 	if err != nil {
 		t.Fatalf("create a1: %v", err)
@@ -348,7 +339,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("create s3: %v", err)
 	}
 
-	// Session actor reads its own capabilities -> 200 with full sheet shape.
 	rec, capBody := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/capabilities", s1.ID), nil, map[string]string{
 		"X-Odea-Token":   tok1,
 		"X-Odea-Session": fmt.Sprintf("%d", s1.ID),
@@ -372,7 +362,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("expected quota summary for anthropic session, got nil")
 	}
 
-	// Another user's session returns 404 (no enumeration).
 	rec, _ = doJSON(http.MethodGet, fmt.Sprintf("/api/v3/sessions/%d/capabilities", s3.ID), nil, map[string]string{
 		"X-Odea-Token":   tok1,
 		"X-Odea-Session": fmt.Sprintf("%d", s1.ID),
@@ -381,7 +370,6 @@ func TestQuotasCadenceDedupAndSessionCapabilitiesParity(t *testing.T) {
 		t.Fatalf("foreign session capabilities status=%d, want 404", rec.Code)
 	}
 
-	// Unknown session returns 404.
 	rec, _ = doJSON(http.MethodGet, "/api/v3/sessions/999999/capabilities", nil, map[string]string{
 		"X-Odea-Token":   tok1,
 		"X-Odea-Session": fmt.Sprintf("%d", s1.ID),
@@ -546,7 +534,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		return nil
 	}
 
-	// Pre-seed a bare account row created before the fix (capabilities = NULL).
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO tool_accounts (owner_user_id, provider, label, type, key, capabilities)
 		VALUES ($1, 'legacyprov', 'Legacy Account', 'subscription', 'legacyprov:org1:acc1', NULL)
@@ -554,7 +541,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("seed legacy account: %v", err)
 	}
 
-	// 1. host-a pushes a new unmeasured account and repairs the pre-existing NULL-capabilities account.
 	rec, _ := doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
 			{
@@ -588,7 +574,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("host-a PUT tool-accounts status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// A first declaration auto-confirms the account on the pushing machine.
 	var legacyDecidedBy string
 	if err := pool.QueryRow(ctx, `
 		SELECT decided_by FROM inventory_choices
@@ -600,7 +585,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("legacy choice decided_by = %q, want auto", legacyDecidedBy)
 	}
 
-	// 2. GET /api/v3/machines exposes host-a for both accounts and hides internal keys from declaration.
 	rec, machBody := doJSON(http.MethodGet, "/api/v3/machines", nil, nil, uiTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/machines status=%d body=%s", rec.Code, rec.Body.String())
@@ -656,7 +640,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT id FROM tool_accounts WHERE owner_user_id = $1 AND provider = 'legacyprov'`, u1.ID).Scan(&legacyAccountID); err != nil {
 		t.Fatalf("read legacy tool account id: %v", err)
 	}
-	// Drop the auto-confirmed canonical choice so the legacy numeric fallback stays covered.
 	if _, err := pool.Exec(ctx, `
 		DELETE FROM inventory_choices WHERE machine_id = $1 AND kind = 'tool_account' AND key = 'legacyprov:org1:acc1'
 	`, m1.ID); err != nil {
@@ -677,7 +660,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("GET /api/v3/machines did not apply legacy numeric tool account choice: %v", legacyAcc)
 	}
 
-	// Re-declaring an account excluded through its legacy numeric ID never overwrites the exclusion.
 	rec, _ = doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
 			{
@@ -732,7 +714,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("legacy account not repaired on first push: machines = %v", lm)
 	}
 
-	// 3. GET /api/v3/ui/quotas also lists host-a in machines.
 	rec, uiQuotas := doJSON(http.MethodGet, "/api/v3/ui/quotas", nil, nil, uiTok)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /api/v3/ui/quotas status=%d body=%s", rec.Code, rec.Body.String())
@@ -745,7 +726,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("GET /api/v3/ui/quotas machines = %v, want [host-a]", um)
 	}
 
-	// 4. host-b pushes the same xai account with plan and rate-limit error -> preserves host-a and records backoff.
 	clk.now = clk.now.Add(2 * time.Minute)
 	rec, _ = doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
@@ -766,7 +746,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 		t.Fatalf("host-b PUT tool-accounts status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// 5. host-a sends a deferred push -> keeps both machines, plan, and backoff.
 	clk.now = clk.now.Add(1 * time.Minute)
 	rec, deferBody := doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
@@ -803,7 +782,6 @@ func TestPutConnectorToolAccountsPersistsDeclaration(t *testing.T) {
 	if xaiMachines[0].(map[string]any)["machine"] != "host-a" || xaiMachines[1].(map[string]any)["machine"] != "host-b" {
 		t.Fatalf("unexpected machines order/names: %v", xaiMachines)
 	}
-	// host-a stays excluded: a re-declaration through the canonical key never overwrites the choice.
 	if st := xaiMachines[0].(map[string]any)["state"]; st != "excluded" {
 		t.Fatalf("host-a state = %v after re-declaration, want excluded", st)
 	}
@@ -928,7 +906,6 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 		return rec, out
 	}
 
-	// Push xAI (unmeasured) and OpenAI Codex (no_recent_rate_limit).
 	rec, _ := doJSON(http.MethodPut, "/api/v3/connector/tool-accounts", map[string]any{
 		"tool_accounts": []map[string]any{
 			{
@@ -953,7 +930,6 @@ func TestQuotaReadableStructuredCodesParity(t *testing.T) {
 		t.Fatalf("PUT tool-accounts status=%d body=%s", rec.Code, rec.Body.String())
 	}
 
-	// Seed a fresh observed 100% 429 window on xAI AND an unmeasured orphan account (no_machine).
 	var xaiID int64
 	if err := pool.QueryRow(ctx, `SELECT id FROM tool_accounts WHERE owner_user_id = $1 AND provider = 'xai'`, u1.ID).Scan(&xaiID); err != nil {
 		t.Fatalf("select xai id: %v", err)
@@ -1109,8 +1085,6 @@ func TestUIQuotasOmitsElapsedResetWindows(t *testing.T) {
 		t.Fatalf("insert tool account: %v", err)
 	}
 
-	// Three windows on the same account: one reset two hours ago and still
-	// pinned at 100% (must be omitted), one active reset, one without a reset.
 	rows := []struct {
 		window   string
 		util     float64

@@ -10,8 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// A repository of the machine overview is placed by the project index: when the index
-// cannot be read, the repository is hidden under a space filter and the read is named.
 func TestMachineRepoVisibleNamesAnUnreadProjectIndex(t *testing.T) {
 	h := &Handler{deps: Deps{
 		LoadProjectIndex: func(context.Context, int64) (*domain.ProjectIndex, error) {
@@ -29,8 +27,6 @@ func TestMachineRepoVisibleNamesAnUnreadProjectIndex(t *testing.T) {
 	}
 }
 
-// The sessions of the machines overview share the same rule: an unreadable project index
-// hides them under a filter and is named in the parts returned by the filter.
 func TestMachineSessionsSpaceFilterNamesAFailedRead(t *testing.T) {
 	h := &Handler{deps: Deps{
 		LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {

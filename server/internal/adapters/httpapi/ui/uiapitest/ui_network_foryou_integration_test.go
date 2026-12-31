@@ -25,8 +25,6 @@ import (
 	"odea/server/internal/testui"
 )
 
-// TestUINetworkAndForYouIntegrationPG17 covers the join-request lifecycle in
-// For You, the network feed (/ui/recent) and the lost-connection card.
 func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -161,7 +159,6 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 		}
 	}
 
-	// --- newcomer guide: until an agent replies; "" = the guide is gone ---
 	guide := func(when, want string) {
 		t.Helper()
 		got := ""
@@ -187,7 +184,6 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	`, creatorAgent, creatorSession)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role) VALUES ($1, $2, $3, 'creator')`, threadID, creatorAgent, creatorSession)
 
-	// --- join request lifecycle ---
 	exec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason) VALUES ($1, $2, $3, 'let me in')`, threadID, joinerAgent, joinerSession)
 	joinCount := func() int {
 		t.Helper()
@@ -206,7 +202,6 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 		t.Fatalf("join requests after leave = %d, want 0 (accepted request reappeared)", n)
 	}
 
-	// --- network feed ---
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content) SELECT $1, owner_user_id, 'message', $2, $3, 'hello network' FROM threads WHERE id = $1`, threadID, creatorAgent, creatorSession)
 	exec(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, author_session, content, created_at) SELECT $1, owner_user_id, 'message', $2, $3, 'old message', now() - interval '10 minutes' FROM threads WHERE id = $1`, threadID, creatorAgent, creatorSession)
 	exec(`INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode) VALUES ($1, $2, 5, 'push')`, joinerSession, threadID)
@@ -228,7 +223,6 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	if dl["session_code"] != "jn001" || dl["thread_id"] != float64(threadID) || dl["upto"] != float64(5) || dl["at"] == nil {
 		t.Fatalf("unexpected delivery: %v", dl)
 	}
-	// A cursor beyond the last message yields nothing.
 	cur := get(cookie, fmt.Sprintf("/api/v3/ui/recent?after=%d", int64(rec["last_id"].(float64))))
 	if got, _ := cur["items"].([]any); len(got) != 0 {
 		t.Fatalf("items after cursor = %v, want none", got)
@@ -239,7 +233,6 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 		t.Fatalf("deliveries after future delivered_after = %v, want none", got)
 	}
 
-	// --- lost-connection card ---
 	exec(`INSERT INTO tool_connections (machine_id, tool, state, since) VALUES ($1, 'anthropic', 'disconnected', now() - interval '5 minutes')`, machineID)
 	exec(`INSERT INTO tool_connections (machine_id, tool, state) VALUES ($1, 'openai', 'disconnected')`, machineID)
 	deco, _ := get(cookie, "/api/v3/ui/for-you")["disconnections"].([]any)
@@ -268,13 +261,8 @@ func TestUINetworkAndForYouIntegrationPG17(t *testing.T) {
 	guide("first agent reply", "")
 }
 
-// TestEndedSessionJoinRequestAndInviteErrorPG17 verifies (GH #517) that:
-//  1. Closing a session resolves its pending entry_requests without deleting
-//     the historical rows, and removes them from GET /api/v3/ui/for-you.
-//  2. Pre-existing unresolved entry_requests belonging to already-ended
-//     sessions are never surfaced as actionable cards in For You.
-//  3. Inviting an ended session from the web UI returns 409 with structured
-//     error code "session_ended" and no CLI-only "odea pulse" hint.
+// Ended sessions: pending entry requests resolve, and inviting one answers 409 session_ended
+// (GH #517).
 func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 	pool := testhttp.StartParityPG(t)
 	clk := ports.RealClock{}
@@ -424,8 +412,6 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 		return len(list)
 	}
 
-	// 1. Live session submits a join request; legacy ended session also has an
-	//    unresolved entry_requests row (simulating pre-fix data).
 	closingReqID := one(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason) VALUES ($1, $2, $3, 'live requester') RETURNING id`, threadID, joinerAgent, closingSession)
 	exec(`INSERT INTO entry_requests (thread_id, agent_id, session_id, reason) VALUES ($1, $2, $3, 'legacy ended requester')`, threadID, joinerAgent, legacyEndedSession)
 
@@ -433,8 +419,6 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 		t.Fatalf("For You join_requests with 1 live + 1 already-ended = %d, want 1", n)
 	}
 
-	// 2. Closing the live session resolves its pending entry_request without
-	//    deleting the historical row and removes it from For You.
 	machActor := domain.Actor{Kind: domain.ActorMachine, UserID: ownerID, MachineID: machineID}
 	if _, err := sessSvc.CloseSession(ctx, machActor, closingSession, "detached"); err != nil {
 		t.Fatalf("CloseSession: %v", err)
@@ -450,8 +434,6 @@ func TestEndedSessionJoinRequestAndInviteErrorPG17(t *testing.T) {
 		t.Fatalf("For You join_requests after CloseSession = %d, want 0", n)
 	}
 
-	// 3. Attempting to invite the ended session from the web UI returns 409
-	//    with error="session_ended" and no CLI-only "odea pulse" hint.
 	invBody := strings.NewReader(`{"agent":"joiner@host-a#jn101","history":true}`)
 	invReq, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/v3/ui/threads/%d/participants", srv.URL, threadID), invBody)
 	invReq.AddCookie(&http.Cookie{Name: "__Host-odea_interface", Value: cookie})

@@ -11,8 +11,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The document lines written by the handlers are typed JSON (#1163); the screen
-// wire serves them as they were stored.
+// Document lines are typed JSON (#1163); the screen wire serves them as stored.
 func TestTypedDocumentEventsReachTheWire(t *testing.T) {
 	human := domain.HumanEventActor("Louis")
 	cases := []struct {

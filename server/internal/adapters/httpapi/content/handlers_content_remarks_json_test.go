@@ -8,10 +8,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestRemarkJSONWireShape pins the remark object on the wire, for a deck remark,
-// block remarks with each anchor state, a resolved remark, and a block carrying
-// one remark. The expected strings were produced by the map-based encoder
-// before the remark became a typed struct.
+// Pins the remark object on the wire. Expected strings come from the former map-based encoder.
 func TestRemarkJSONWireShape(t *testing.T) {
 	ts := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	ts2 := time.Date(2026, 12, 2, 11, 30, 0, 0, time.UTC)

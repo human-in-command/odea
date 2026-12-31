@@ -1,5 +1,3 @@
-// Package httpapi implements the Odea HTTP /api/v3/ transport layer using
-// Go's standard library net/http router and middleware chain.
 package httpx
 
 import (
@@ -17,26 +15,21 @@ import (
 )
 
 const (
-	DefaultMaxJSONBytes       int64             = 1 << 20 // 1 MiB
+	DefaultMaxJSONBytes       int64             = 1 << 20
 	StatusClientClosedRequest                   = 499
 	CodeClientClosedRequest   apiv3.RefusalCode = "client_closed_request"
 	CodeRequestTimeout        apiv3.RefusalCode = "request_timeout"
 )
 
-// WriteJSON encodes payload as UTF-8 JSON with the given HTTP status code.
 func WriteJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
-	// Best-effort write on the HTTP response stream; connection aborts cannot
-	// be recovered after headers are sent.
+	// Best effort: a connection abort cannot be recovered after the headers are sent.
 	_ = enc.Encode(payload)
 }
 
-// WriteError translates err into the canonical API v3 JSON error envelope and
-// emits a single structured log entry (Info for client cancellations, Warn for
-// 4xx/shutdown/timeout, Error for unexpected 5xx failures).
 func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err error) {
 	status, envelope := domain.ToErrorResponse(err)
 	reqCtx := r.Context()
@@ -98,7 +91,6 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 			attrs = append(attrs, slog.String("actor_kind", string(actor.Kind)))
 		}
 		if isSessionSecretRefusal(envelope.Error) {
-			// The reference resolved to a session before its secret was judged.
 			attrs = append(attrs, slog.String("session_ref", strings.TrimSpace(r.Header.Get("X-Odea-Session"))))
 		}
 		if includeCause && err != nil {
@@ -117,8 +109,6 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 	WriteJSON(w, status, envelope)
 }
 
-// DecodeJSON reads and decodes a strict single JSON value from r.Body,
-// enforcing maxBytes, rejecting trailing tokens and texts holding a NUL character.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) error {
 	if err := decodeJSON(w, r, dst, maxBytes); err != nil {
 		return err
@@ -171,16 +161,12 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64)
 	return nil
 }
 
-// DisableWriteDeadline clears the per-request HTTP write deadline using
-// http.ResponseController so long-poll and SSE handlers can stream indefinitely.
-// It also marks the request as waiting, so its duration is not reported as slow.
+// Also marks the request as waiting, so its duration is not reported as slow.
 func DisableWriteDeadline(w http.ResponseWriter) error {
 	MarkWaiting(w)
 	return http.NewResponseController(w).SetWriteDeadline(time.Time{})
 }
 
-// MarkWaiting marks the request as waiting by design, so its duration is not
-// reported as slow. The write deadline is left as it is.
 func MarkWaiting(w http.ResponseWriter) {
 	for cur := w; cur != nil; {
 		if marker, ok := cur.(interface{ markWaiting() }); ok {

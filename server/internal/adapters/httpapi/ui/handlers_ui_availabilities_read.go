@@ -77,7 +77,6 @@ func formatAvailabilityItem(item uiapp.UIAvailabilityItem) AvailabilityItemJSON 
 	}
 }
 
-// LoadAvailabilityViewByID reads one availability view for userID.
 func (h *Handler) LoadAvailabilityViewByID(ctx context.Context, userID, availabilityID int64, now time.Time) (AvailabilityItemJSON, error) {
 	if h.deps.UI == nil {
 		return AvailabilityItemJSON{}, domain.NewRefusal(
@@ -147,7 +146,6 @@ type AvailabilityActivityItemJSON struct {
 	ThreadID  int64                            `json:"thread_id"`
 }
 
-// HandleUIAvailabilityActivity serves GET /api/v3/ui/availabilities/{availability_id}/activity.
 func (h *Handler) HandleUIAvailabilityActivity(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
@@ -225,7 +223,6 @@ type teamAgentItemJSON struct {
 	PublicNameSource string             `json:"public_name_source,omitempty"`
 }
 
-// HandleUITeamAgents serves GET /api/v3/ui/teams/{team_id}/agents.
 func (h *Handler) HandleUITeamAgents(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

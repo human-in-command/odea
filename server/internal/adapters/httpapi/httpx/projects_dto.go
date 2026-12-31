@@ -10,7 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// WriteAPINotFound writes the canonical 404 error envelope for unknown sub-routes.
 func WriteAPINotFound(w http.ResponseWriter, r *http.Request, logger *slog.Logger) {
 	WriteError(w, r, logger, domain.NotFound(
 		apiv3.CodeNotFound,
@@ -51,12 +50,10 @@ type SheetDiffValueJSON struct {
 	raw json.RawMessage
 }
 
-// WebContractType declares the TypeScript union MarshalJSON writes.
 func (SheetDiffValueJSON) WebContractType() string {
 	return "string | string[] | { topic: string; target_display_name: string; note: string }[] | null"
 }
 
-// MarshalJSON encodes the stored JSON value, or null when unset.
 func (v SheetDiffValueJSON) MarshalJSON() ([]byte, error) {
 	if len(v.raw) == 0 {
 		return []byte("null"), nil
@@ -71,7 +68,6 @@ type SheetDiffEntryJSON struct {
 	After  SheetDiffValueJSON `json:"after"`
 }
 
-// SheetDiffEntriesJSON converts domain sheet diff entries to wire DTOs.
 func SheetDiffEntriesJSON(diffs []domain.SheetDiffEntry) []SheetDiffEntryJSON {
 	out := make([]SheetDiffEntryJSON, 0, len(diffs))
 	for _, d := range diffs {

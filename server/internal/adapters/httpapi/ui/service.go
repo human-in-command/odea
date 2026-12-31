@@ -8,8 +8,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// EnsureUIService verifies that the UI application service is configured and
-// writes a 503 refusal otherwise.
 func (h *Handler) EnsureUIService(w http.ResponseWriter, r *http.Request) bool {
 	if h.deps.UI == nil {
 		httpx.WriteError(w, r, h.deps.Logger, domain.NewRefusal(

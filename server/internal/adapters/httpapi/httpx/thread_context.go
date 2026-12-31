@@ -42,21 +42,9 @@ type ThreadContext struct {
 	Unread   []apiv3.UnreadPart
 }
 
-// LoadThreadContexts derives, for each thread, the projects (repositories owned by the
-// user) of its sessions: active agent participants (`thread_participants` whose session has
-// not ended) decide alone whenever the thread has any, even when none of them resolves to
-// one of the user's projects (the thread then stays untagged); historical sessions (message
-// authors, opening session, ended participants) decide only when the thread has no active
-// agent participant (e.g. closed threads). See `domain.DeriveThreadContext`. A team's own
-// context tags (`teams.context_tags`) play no part: only projects tag a thread.
-// A session's project is resolved like a thread participant's (`loadProjectIndex`: link,
-// remote through host and key aliases, presences, agent repository name); a merged
-// project counts as the project it was merged into. Foreign repositories (team threads)
-// are ignored, so nothing leaks from another user's projects.
-//
-// It also reports whether the user's human is awaited in the thread (an open request or
-// question addressed to them, the same rule as "For you") and whether the human set an
-// active wake-up there: the interface never hides such a thread.
+// Tags each thread from its sessions' projects: active agent participants decide alone when any
+// exist, history only otherwise. Foreign repositories are ignored; a thread the human is
+// awaited in or woke up is never hidden.
 func (rd *ReadModel) LoadThreadContexts(ctx context.Context, userID int64, threadIDs []int64) map[int64]ThreadContext {
 	if rd.LoadContexts == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]ThreadContext)
@@ -64,8 +52,6 @@ func (rd *ReadModel) LoadThreadContexts(ctx context.Context, userID int64, threa
 	return rd.LoadContexts(ctx, userID, threadIDs)
 }
 
-// LoadThreadContextsWith is loadThreadContexts with a project index the caller already built
-// for this request, and the error of its read.
 func (rd *ReadModel) LoadThreadContextsWith(ctx context.Context, userID int64, threadIDs []int64, idx *domain.ProjectIndex, idxErr error) map[int64]ThreadContext {
 	if rd.UI == nil || userID <= 0 || len(threadIDs) == 0 {
 		return make(map[int64]ThreadContext, len(threadIDs))
@@ -73,9 +59,7 @@ func (rd *ReadModel) LoadThreadContextsWith(ctx context.Context, userID int64, t
 	return rd.LoadContextsWith(ctx, userID, threadIDs, idx, idxErr)
 }
 
-// ContextModeParam reads the `context` query parameter of a list request: empty
-// or `all` means no filter; otherwise it must be a well-formed space key owned
-// by the authenticated user. Malformed or unknown keys return 422 invalid_field.
+// Empty or `all` means no filter; a malformed or unknown key returns 422 invalid_field.
 func (rd *ReadModel) ContextModeParam(r *http.Request) (string, error) {
 	raw := r.URL.Query().Get("context")
 	mode, ok := domain.ParseSpaceMode(raw)
@@ -116,8 +100,6 @@ func NonNilContextTags(tags []string) []string {
 	return tags
 }
 
-// LoadOverviewSessionSpaces resolves each session's own project space set, with the
-// parts that could not be read.
 func (rd *ReadModel) LoadOverviewSessionSpaces(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 	if rd.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
 		return make(map[int64]domain.SpaceSet, len(sessionIDs)), nil
@@ -125,7 +107,6 @@ func (rd *ReadModel) LoadOverviewSessionSpaces(ctx context.Context, userID int64
 	return rd.UI.LoadOverviewSessionSpaces(ctx, userID, sessionIDs)
 }
 
-// LoadOverviewSessionProjects resolves each session's own project (spaces and display name).
 func (rd *ReadModel) LoadOverviewSessionProjects(ctx context.Context, userID int64, sessionIDs []int64) map[int64]domain.ProjectIndexRepo {
 	if rd.UI == nil || userID <= 0 || len(sessionIDs) == 0 {
 		return make(map[int64]domain.ProjectIndexRepo, len(sessionIDs))
@@ -133,7 +114,6 @@ func (rd *ReadModel) LoadOverviewSessionProjects(ctx context.Context, userID int
 	return rd.UI.LoadOverviewSessionProjects(ctx, userID, sessionIDs)
 }
 
-// LoadOverviewRequestedLevels parses the launch level requested for each session.
 func (rd *ReadModel) LoadOverviewRequestedLevels(ctx context.Context, sessionIDs []int64) map[int64]string {
 	if rd.UI == nil || len(sessionIDs) == 0 {
 		return map[int64]string{}

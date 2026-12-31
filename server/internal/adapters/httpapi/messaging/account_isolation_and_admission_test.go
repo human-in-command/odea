@@ -154,7 +154,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed User 1 (platform admin) and User 2 (regular member).
 	var user1ID, user2ID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -196,7 +195,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		"X-Odea-Interface": "1",
 	}
 
-	// Seed organization and shared team for User 1 and User 2.
 	var orgID, teamID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO organizations (name, created_at)
@@ -227,7 +225,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 	}
 
-	// Seed User 1's machine, token, agent, and two open sessions (one to share, one private).
 	var mach1ID, mach2ID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO machines (name, owner_user_id, kind, is_operator, created_at)
@@ -319,7 +316,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 	if err := postgres.ConsolidateRetiredColumns(ctx, pool); err != nil {
 		t.Fatalf("consolidate retired columns: %v", err)
 	}
-	// Populate rich metrics, tokens, activity, and presence on sess1Shared.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO session_metrics (
 			session_id, context_used, context_max, nature, metric_state,
@@ -358,7 +354,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		t.Fatalf("set session presence: %v", err)
 	}
 
-	// 1. ActorMachine and ActorSession MUST NOT inherit PlatformAdmin even when owner is platform_admin.
 	t.Run("MachineAndSessionNeverInheritPlatformAdmin", func(t *testing.T) {
 		opActor, err := authSvc.ResolveActor(ctx, authports.NewAuthCredentials("", "", "", user1UITok, true, "", "127.0.0.1", "test"))
 		if err != nil {
@@ -391,10 +386,8 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// 2. Team thread admission requires active availability for non-human agents.
 	var sharedTeamThreadID int64
 	t.Run("TeamThreadAdmissionRequiresAvailability", func(t *testing.T) {
-		// Creating a team thread with an agent lacking availability must return 403.
 		resp, body, _ := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Blocked Team Thread",
 			"team_id":      teamID,
@@ -404,9 +397,8 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("create team thread without availability: got %d, want 403 (body=%v)", resp.StatusCode, body)
 		}
 
-		// Create a team thread with just the human creator, then try inviting the unavailable agent:
-		// because the agent's owner is a member of the team, it queues a 202 pending owner approval
-		// instead of admitting the agent immediately.
+		// An unavailable agent whose owner is a team member waits for owner approval (202), not
+		// admission.
 		resp, body, _ = doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject": "Shared Team Thread",
 			"team_id": teamID,
@@ -416,7 +408,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 		sharedTeamThreadID = int64(body["id"].(float64))
 
-		// Another team member (user2) inviting user1's unavailable agent queues 202 pending_owner_approval.
 		invResp, invBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", sharedTeamThreadID), map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  "worker-one@secret-workstation",
@@ -425,7 +416,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("invite unavailable team-member agent to team thread: got %d, want 202 pending_owner_approval (body=%v)", invResp.StatusCode, invBody)
 		}
 
-		// Grant an active availability bound to worker-one's liaison session in shared-team.
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO availabilities (agent_id, team_id, direction, granted_by, granted_at, liaison_session_id)
 			VALUES ($1, $2, 'both', $3, $4, $5)
@@ -433,7 +423,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("grant availability: %v", err)
 		}
 
-		// Now inviting the explicit session a1b2c succeeds.
 		invResp, invBody, _ = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", sharedTeamThreadID), map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  "worker-one@secret-workstation#a1b2c",
@@ -442,7 +431,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("invite available agent to team thread: got %d (body=%v)", invResp.StatusCode, invBody)
 		}
 
-		// Creating a new team thread with the available agent also succeeds (201).
 		resp, body, _ = doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Admitted Team Thread",
 			"team_id":      teamID,
@@ -453,9 +441,7 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// 3. PlatformAdmin User 1 cannot see User 2's personal threads or resolve/invite User 2's sessions.
 	t.Run("PlatformAdminCrossAccountIsolation", func(t *testing.T) {
-		// User 2 creates a personal thread.
 		resp, body, _ := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "User2 Private Personal Thread",
 			"participants": []string{"worker-two@member-laptop#e5f6g"},
@@ -465,7 +451,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 		user2PersonalThreadID := int64(body["id"].(float64))
 
-		// PlatformAdmin User 1 lists threads -> must NOT contain User 2's personal thread.
 		listResp, listBody, _ := doJSON(http.MethodGet, "/api/v3/threads", nil, user1Headers)
 		if listResp.StatusCode != http.StatusOK {
 			t.Fatalf("user1 list threads: got %d (body=%v)", listResp.StatusCode, listBody)
@@ -477,7 +462,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			}
 		}
 
-		// PlatformAdmin User 1 cannot resolve or invite User 2's session (no availability granted).
 		invResp, invBody, _ := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/participants", sharedTeamThreadID), map[string]any{
 			"reason": "why this test brings the participant in",
 			"agent":  "worker-two@member-laptop#e5f6g",
@@ -486,7 +470,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("platform_admin user1 invite user2 session: got %d, want 404 or 403 (body=%v)", invResp.StatusCode, invBody)
 		}
 
-		// User 1 also cannot create a personal thread inviting User 2's agent/session.
 		crResp, crBody, _ := doJSON(http.MethodPost, "/api/v3/threads", map[string]any{
 			"subject":      "Cross-account personal attempt",
 			"participants": []string{"worker-two@member-laptop"},
@@ -496,8 +479,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// 4. User 2 calling /ui/overview, /api/v3/pulse, and /api/v3/activity sees safe live status
-	// for User 1's explicitly participating session, with private metadata redacted and zero other sessions.
 	t.Run("SharedSessionMetadataRedactionAndExplicitMatching", func(t *testing.T) {
 		forbiddenSubstrings := []string{
 			"secret-workstation",
@@ -521,7 +502,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			}
 		}
 
-		// 4a. GET /api/v3/ui/overview
 		ovResp, ovBody, ovRaw := doJSON(http.MethodGet, "/api/v3/ui/overview", nil, user2Headers)
 		if ovResp.StatusCode != http.StatusOK {
 			t.Fatalf("user2 GET /api/v3/ui/overview: got %d (body=%v)", ovResp.StatusCode, ovBody)
@@ -550,7 +530,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("/ui/overview did not include shared participating session a1b2c: %s", ovRaw)
 		}
 
-		// 4b. GET /api/v3/pulse
 		pResp, pBody, pRaw := doJSON(http.MethodGet, "/api/v3/pulse", nil, user2Headers)
 		if pResp.StatusCode != http.StatusOK {
 			t.Fatalf("user2 GET /api/v3/pulse: got %d (body=%v)", pResp.StatusCode, pBody)
@@ -584,7 +563,6 @@ func TestOpusAuditP3BFixesIntegration(t *testing.T) {
 			t.Fatalf("/api/v3/pulse did not include shared participating session a1b2c: %s", pRaw)
 		}
 
-		// 4c. GET /api/v3/activity
 		aResp, aBody, aRaw := doJSON(http.MethodGet, "/api/v3/activity", nil, user2Headers)
 		if aResp.StatusCode != http.StatusOK {
 			t.Fatalf("user2 GET /api/v3/activity: got %d (body=%v)", aResp.StatusCode, aBody)

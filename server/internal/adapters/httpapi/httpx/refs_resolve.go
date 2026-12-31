@@ -22,13 +22,8 @@ type TextRefMessage = apiv3.TextRefMessage
 // TextRefDocument aliases apiv3.TextRefDocument.
 type TextRefDocument = apiv3.TextRefDocument
 
-// ResolveTextRefs scans rendered texts for candidate Odea references and resolves
-// all visible targets in a single batched SQL query scoped by userSeesThreadSQL on
-// each target's owning thread. Anything unknown or belonging to an invisible thread
-// is omitted — never leaked.
-//
-// Returns nil when there are no references, no resolved targets, or the caller is a
-// non-UI session (CLI agents do not render HTML links).
+// Unknown or invisible targets are omitted, never leaked. Returns nil for no references, no
+// targets, or a non-UI caller (CLI agents do not render HTML links).
 func (rd *ReadModel) ResolveTextRefs(ctx context.Context, actor domain.Actor, texts ...string) *TextRefsResponse {
 	if rd.UI == nil || actor.UserID <= 0 || actor.Kind == domain.ActorSession {
 		return nil
@@ -79,12 +74,10 @@ type TextRefRow struct {
 	createdAt                                                         *time.Time
 }
 
-// NewTextRefs allocates an empty TextRefsResponse with initialized maps.
 var NewTextRefs = apiv3.NewTextRefs
 
-// AddTextRef files one resolved target under its kind. A message by another
-// owner's agent shows the public agent name. A deck is keyed by its
-// thread-scoped key and by its id, which its origin thread wins.
+// A message by another owner's agent shows its public name; a deck is keyed by its thread-
+// scoped key and by its id (the origin thread wins).
 func AddTextRef(refs *TextRefsResponse, viewerUserID int64, row TextRefRow) {
 	key := strconv.FormatInt(row.Id, 10)
 	switch row.Kind {
@@ -115,8 +108,6 @@ func AddTextRef(refs *TextRefsResponse, viewerUserID int64, row TextRefRow) {
 	}
 }
 
-// AppendOptionRefTexts collects option labels from JSON question options so
-// references inside option texts are resolved alongside the body.
 func AppendOptionRefTexts(dst []string, raw json.RawMessage) []string {
 	if len(raw) == 0 {
 		return dst

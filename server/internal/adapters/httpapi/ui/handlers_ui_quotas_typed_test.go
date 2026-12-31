@@ -11,9 +11,8 @@ import (
 	"odea/shared/apiv3"
 )
 
-// The typed quotas/forecast/account-action responses must reproduce the exact
-// JSON contract of the previous untyped literals: same keys, nulls for nullable
-// fields, [] (never null) for the list fields.
+// Typed quotas, forecast and account-action responses reproduce the exact JSON of the former
+// literals: nulls for nullable fields, [] for list fields.
 func TestUIQuotasJSONContract(t *testing.T) {
 	empty := quotasResponse{ToolAccounts: make([]quotaAccountItem, 0)}
 	raw, err := json.Marshal(empty)
@@ -81,7 +80,6 @@ func TestUIQuotasJSONContract(t *testing.T) {
 		}
 	}
 
-	// Tool-account action responses keep their exact key sets.
 	rawA, _ := json.Marshal(AttachToolAccountResponse{
 		OK: true, Attached: true, Machine: "host-a", ToolAccountID: 2, AccountID: 1, AttachedTo: 2,
 	})

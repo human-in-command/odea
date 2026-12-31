@@ -13,13 +13,6 @@ import (
 	"odea/server/internal/testserver"
 )
 
-// TestThreadContextTagsIntegration checks the derived work/personal context of threads in
-// the thread list, the thread detail and the For you cards: current active participants
-// decide alone, history deciding only when the thread has no active agent participant (an
-// active participant without a project leaves the thread untagged); untagged projects do not erase classified ones; merged projects
-// count as their target; dual-context projects stay visible on both sides; foreign
-// repositories are ignored; and additional endpoints (activity, pulse, silent-sessions,
-// projects/summary, for-you questions) expose derived context_tags.
 func TestThreadContextTagsIntegration(t *testing.T) {
 	h := testserver.SetupW3Harness(t)
 	ctx := context.Background()
@@ -56,8 +49,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		t.Helper()
 		exec(`UPDATE sessions SET repository_id = $2 WHERE id = $1`, sessionID, repoID)
 	}
-	// post writes an agent message authored by the session (straight in the table: the
-	// write guards are not the subject here).
 	post := func(tid, agentID, sessionID int64) int64 {
 		t.Helper()
 		var id int64
@@ -81,7 +72,7 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	persoRepo := newRepo(h.OwnerUserID, "perso-game", []string{"personal"})
 	dualRepo := newRepo(h.OwnerUserID, "dual-platform", []string{"personal", "work"})
 	untaggedRepo := newRepo(h.OwnerUserID, "untagged-tool", []string{})
-	oldRepo := newRepo(h.OwnerUserID, "perso-old", []string{"work"}) // merged: its own tags no longer count
+	oldRepo := newRepo(h.OwnerUserID, "perso-old", []string{"work"})
 	exec(`UPDATE repositories SET merged_into_id = $1, merged_at = $2, merged_by = 'test' WHERE id = $3`, persoRepo, now, oldRepo)
 	foreignRepo := newRepo(otherUser, "foreign-work", []string{"work"})
 
@@ -100,11 +91,8 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	bind(sForeign, foreignRepo)
 	bind(sActivePerso, persoRepo)
 
-	// 1. A personal session wrote, then left (its participant row is gone): still personal.
 	tLeft := h.OpenThread(t, "Left personal thread", 0)
 
-	// The owner's human agent: the one opening a thread may have created, else one made the
-	// way the package's other PostgreSQL tests do.
 	var humanAgent int64
 	if err := h.Pool.QueryRow(ctx, `
 		SELECT id FROM agents WHERE user_id = $1 AND agent_type = 'human' ORDER BY id LIMIT 1`,
@@ -118,45 +106,34 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	}
 	post(tLeft, aPerso, sPerso)
 	exec(`DELETE FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, tLeft, sPerso)
-	// 2. Work and personal sessions: both tags.
 	tMulti := h.OpenThread(t, "Multi project thread", 0)
 	post(tMulti, aPerso, sPerso)
 	post(tMulti, aWork, sWork)
-	// 3. A personal and an untagged project: the untagged project does not erase personal.
 	tUntagged := h.OpenThread(t, "Untagged project thread", 0)
 	post(tUntagged, aPerso, sPerso)
 	post(tUntagged, aUntagged, sUntagged)
-	// 3b. Only an untagged project: stays untagged (visible everywhere).
 	tOnlyUntagged := h.OpenThread(t, "Only untagged project thread", 0)
 	post(tOnlyUntagged, aUntagged, sUntagged)
-	// 3c. Current active participant overrides departed historical author:
-	// sWork wrote historically and is no longer a participant; sActivePerso is currently active.
 	tCurrentBeatsHistory := h.OpenThread(t, "Active participant beats history", 0)
 	post(tCurrentBeatsHistory, aWork, sWork)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'member', $4)`, tCurrentBeatsHistory, aActivePerso, sActivePerso, now.Add(-2*time.Hour))
 	exec(`UPDATE sessions SET started_at = $2 WHERE id = $1`, sActivePerso, now.Add(-2*time.Hour))
-	// 3d. Dual-context project alongside a work project: stays both [personal, work].
 	tDual := h.OpenThread(t, "Dual context project thread", 0)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'member', $4)`, tDual, aDual, sDual, now)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'member', $4)`, tDual, aWork, sWork, now)
-	// 4. Human only: no project, no tag.
 	tHuman := h.OpenThread(t, "Human only thread", 0)
-	// 5. Merged project: counts as its target (personal), under the target's name.
 	tMerged := h.OpenThread(t, "Merged project thread", 0)
 	post(tMerged, aOld, sOld)
-	// 6. A foreign repository is ignored: no project, no tag.
 	tForeign := h.OpenThread(t, "Foreign project thread", 0)
 	post(tForeign, aForeign, sForeign)
-	// 7. Personal thread with an open request to the human: awaited.
 	tAwaits := h.OpenThread(t, "Awaiting human thread", 0)
 	post(tAwaits, aPerso, sPerso)
 	reqID := post(tAwaits, aPerso, sPerso)
 	exec(`UPDATE messages SET kind = 'request' WHERE id = $1`, reqID)
 	exec(`INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2)`, reqID, humanAgent)
-	// 8. Personal thread with a request done and one to an agent only: not awaited.
 	tDone := h.OpenThread(t, "Answered request thread", 0)
 	doneID := post(tDone, aPerso, sPerso)
 	exec(`UPDATE messages SET kind = 'request' WHERE id = $1`, doneID)
@@ -164,7 +141,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	agentReq := post(tDone, aPerso, sPerso)
 	exec(`UPDATE messages SET kind = 'request' WHERE id = $1`, agentReq)
 	exec(`INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2)`, agentReq, aWork)
-	// 9. Personal thread with an active wake-up set by the human; 10. one set by an agent.
 	tMyWake := h.OpenThread(t, "Human wake-up thread", 0)
 	post(tMyWake, aPerso, sPerso)
 	tAgentWake := h.OpenThread(t, "Agent wake-up thread", 0)
@@ -175,8 +151,8 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			VALUES ($1, 1, 'check', $2, $3, $2, $4)`, w.tid, now.Add(time.Hour), now.Add(48*time.Hour), w.agent)
 	}
 
-	// 11. Sessions not linked to a repository (often the case): the project comes from the
-	// git remote through the forge host alias, else from the agent's repository name.
+	// Sessions not linked to a repository take the project from the git remote's forge host alias,
+	// else from the agent's repository name.
 	exec(`INSERT INTO forge_aliases (owner_user_id, alias_host, canonical_host, created_by)
 		VALUES ($1, 'git-alias.test', 'forge.test', 'test')`, h.OwnerUserID)
 	newRepo(h.OwnerUserID, "team/remote-app", []string{"work"})
@@ -198,8 +174,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	tUnknown := h.OpenThread(t, "Unlinked session without project", 0)
 	post(tUnknown, aUnknown, sUnknown)
 
-	// 12. An active participant without a project of the user's and a departed work author:
-	// the active participant decides, the thread stays untagged (history ignored).
 	tActiveNoProject := h.OpenThread(t, "Active participant without project", 0)
 	post(tActiveNoProject, aWork, sWork)
 	exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
@@ -231,7 +205,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		tActiveNoProject:     {[]string{}, []string{}, false, false},
 	}
 
-	// Thread list.
 	resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/threads?state=open&limit=200", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var list struct {
@@ -260,8 +233,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		}
 	}
 
-	// Thread list under the context filter (`context=`), read in small pages: exactly the
-	// threads untagged or carrying the mode's tag, the cursor walking past hidden ones.
 	visibleUnder := func(tags []string, mode string) bool {
 		if len(tags) == 0 {
 			return true
@@ -336,7 +307,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/threads?context=hobby", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusUnprocessableEntity)
 
-	// Thread detail.
 	for tid, w := range want {
 		resp, raw := testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", tid), nil, h.OpHeaders)
 		testhttp.MustStatus(t, resp, raw, http.StatusOK)
@@ -349,7 +319,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		}
 	}
 
-	// For you thread cards and pending question cards.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/for-you", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var forYou struct {
@@ -394,8 +363,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		t.Errorf("for-you: expected pending question for thread %d", tAwaits)
 	}
 
-	// "For you" under the context filter: the personal question and threads leave, and the
-	// question leaves the badge.
 	var allBadge struct {
 		Badge int `json:"badge"`
 	}
@@ -431,8 +398,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			workForYou.Badge, allBadge.Badge)
 	}
 
-	// Additional endpoints exposing context_tags: /api/v3/activity, /api/v3/pulse,
-	// /api/v3/ui/silent-sessions, /api/v3/projects/summary.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/activity", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var actBody struct {
@@ -544,8 +509,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		}
 	}
 
-	// Additional endpoints for Machines screen and Participant Picker modals:
-	// /api/v3/machines, /api/v3/ui/candidates (sessions + idle agents), and /api/v3/ui/launch.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/machines", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var machinesBody struct {
@@ -632,8 +595,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			t.Errorf("candidates agent %q: got %v (present=%v), want %v", name, got, ok, wantTags)
 		}
 	}
-	// Spawnability reuses app.filterAvailableInstallations: confirmed tool + alias are spawnable,
-	// synthetic, capability-detected, and alias-excluded installations are marked unavailable.
 	for name, wantUnavail := range map[string]bool{
 		"idle-perso": false, "idle-work": false, "idle-none": true, "idle-detected": true, "idle-excluded": true,
 	} {
@@ -689,8 +650,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		}
 	}
 
-	// Session-scoped reads under the context filter: every item carrying context tags is
-	// visible under the mode, while the unfiltered reads do carry personal-only items.
 	var hiddenUnfiltered int
 	for _, path := range []string{"/api/v3/ui/sessions", "/api/v3/activity", "/api/v3/ui/usage",
 		"/api/v3/ui/candidates", "/api/v3/machines", "/api/v3/pulse", "/api/v3/ui/projects", "/api/v3/ui/launch"} {
@@ -709,8 +668,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		t.Errorf("session-scoped reads: no personal-only item without a filter, the check proves nothing")
 	}
 
-	// The consumption per session (the Network strip sums it): the other context's sessions
-	// leave, untagged and dual-tagged ones stay.
 	consumedAt := h.Clk.Now().UTC().Add(-10 * time.Minute).Truncate(time.Minute)
 	for _, sid := range []int64{sWork, sPerso, sDual, sUntagged} {
 		if _, err := h.Pool.Exec(ctx, `
@@ -796,8 +753,8 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/recent?context=work", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 
-	// `active` says whether any session is open, whatever the filter: a filter that hides every
-	// open session does not mean the actions are cut.
+	// active tells whether any session is open, whatever the filter: a filter that hides every
+	// open session does not cut the actions.
 	var sessAll, sessPerso, sessWork struct {
 		Active bool `json:"active"`
 		Open   int  `json:"open"`
@@ -832,7 +789,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			sessExplicitAll.Open, sessAll.Open)
 	}
 
-	// Once the active participant ends, thread context falls back to historical authors.
 	exec(`UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, sActivePerso, now)
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d", tCurrentBeatsHistory), nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
@@ -842,7 +798,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		t.Errorf("after active participant ended: context_tags = %v, want [personal work]", afterEnd.ContextTags)
 	}
 
-	// Reassigning a project's space shows at the next read (nothing is copied onto threads).
 	exec(`
 		INSERT INTO repository_spaces (repository_id, space_id)
 		SELECT $1, id FROM spaces WHERE owner_user_id = $2 AND key = 'work'
@@ -855,7 +810,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		t.Errorf("after retag: context_tags = %v, want [personal work]", retagged.ContextTags)
 	}
 
-	// Documents screen: each document carries the context of its thread.
 	newDoc := func(tid int64, title string) int64 {
 		t.Helper()
 		var id int64
@@ -899,8 +853,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			t.Errorf("documents: document %d missing", id)
 		}
 	}
-	// Documents under the context filter: the other context's documents leave the list and
-	// its total.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet, "/api/v3/ui/documents?view=all&limit=200&context=work", nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
 	var workDocs struct {
@@ -928,8 +880,8 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			t.Errorf("documents context=work: document %d (tags %v) listed=%v", id, tags, gotWorkDocs[id])
 		}
 	}
-	// A read limited to one thread (the documents panel of a thread opened by link) is not a
-	// list: the filter does not apply, even when the thread belongs to the other context.
+	// A read limited to one thread is not a list: the filter does not apply, even to a thread of
+	// the other context.
 	resp, raw = testhttp.RtJSON(t, h.Srv, http.MethodGet,
 		fmt.Sprintf("/api/v3/ui/documents?thread_id=%d&view=all&context=work", tLeft), nil, h.OpHeaders)
 	testhttp.MustStatus(t, resp, raw, http.StatusOK)
@@ -953,7 +905,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 			tLeft, len(oneThread.Items), oneThread.Total)
 	}
 
-	// Merging repositories unions context_tags onto the surviving target repository.
 	mergeUntagged := newRepo(h.OwnerUserID, "merge-untagged", []string{})
 	mergePerso := newRepo(h.OwnerUserID, "merge-perso", []string{"personal"})
 	mergeWork := newRepo(h.OwnerUserID, "merge-work", []string{"work"})
@@ -992,10 +943,8 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 		t.Errorf("merge personal+work: target context_tags = %v, want [personal work]", merge2.Target.ContextTags)
 	}
 
-	// Sheet write authorization stays strict: when a repository has a declared presence path,
-	// a same-user session in another directory sharing the same basename (/tmp/work-app) is
-	// refused (403 not_repository_session), even though ProjectIndex.Resolve can still use
-	// the basename fallback for context tagging.
+	// Sheet writes stay strict: with a declared presence path, a same-basename directory is
+	// refused, though context tagging may still fall back to the basename.
 	exec(`INSERT INTO repository_presences (repository_id, machine_id, path, updated_at, updated_by)
 		VALUES ($1, $2, '/srv/repos/work-app', $3, 'test')`, workRepo, h.MachineID, now)
 	sTmpSameName, tmpCode, aTmpSameName := h.DeclareSession(t, "ctx-tmp-same-name")
@@ -1015,8 +964,6 @@ func TestThreadContextTagsIntegration(t *testing.T) {
 	}
 }
 
-// countContextHidden walks a JSON body and counts the objects whose `context_tags` are not
-// visible under mode.
 func countContextHidden(t *testing.T, raw []byte, mode string, visible func([]string, string) bool) int {
 	t.Helper()
 	var body any

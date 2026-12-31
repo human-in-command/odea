@@ -12,7 +12,6 @@ func TestQuotaUsageSummaryKeepsUnknownApartFromZero(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 
-	// Quota account usage summary propagates measure states.
 	qEntry := &quotaAccountItem{}
 	enrichQuotaAccountEntry(qEntry, 1, "google", nil, httpx.OwnerAccountUsageSummary{
 		ByAccount: map[int64]httpx.AccountUsageSummary{

@@ -10,7 +10,6 @@ import (
 	"odea/server/internal/ports"
 )
 
-// OwnedMachineFromPath reads the {id} of the route and returns that machine.
 func (h *Handler) OwnedMachineFromPath(r *http.Request, actor domain.Actor) (domain.Machine, error) {
 	id, err := httpx.ParsePositiveID(r.PathValue("id"), "id")
 	if err != nil {
@@ -19,7 +18,6 @@ func (h *Handler) OwnedMachineFromPath(r *http.Request, actor domain.Actor) (dom
 	return h.ownedMachine(r.Context(), actor, id)
 }
 
-// ownedMachine returns the machine of this id when the actor owns it.
 func (h *Handler) ownedMachine(ctx context.Context, actor domain.Actor, id int64) (domain.Machine, error) {
 	if h.deps.UI == nil {
 		return domain.Machine{}, fmt.Errorf("database pool not configured")
@@ -27,8 +25,8 @@ func (h *Handler) ownedMachine(ctx context.Context, actor domain.Actor, id int64
 	return h.deps.UI.GetOwnedMachine(ctx, actor, id)
 }
 
-// WakeOwnerDeliveries makes the owner's machines read their deliveries again, so that
-// messages held for a suspended subscription go out as soon as it is resumed.
+// Makes the owner's machines read their deliveries again: messages held for a suspended
+// subscription go out once it resumes.
 func (h *Handler) WakeOwnerDeliveries(ctx context.Context, ownerUserID int64) {
 	if h.deps.EventBus == nil || h.deps.UI == nil {
 		return
@@ -39,7 +37,6 @@ func (h *Handler) WakeOwnerDeliveries(ctx context.Context, ownerUserID int64) {
 	}
 	for _, id := range ids {
 		ch := fmt.Sprintf("machine_%d", id)
-		// An empty payload cannot fail to encode.
 		ev, _ := ports.NewEvent(domain.LiveDeliveryResumed{}, ch, h.deps.Clock.Now().UTC())
 		_ = h.deps.EventBus.Publish(ctx, ch, ev)
 	}

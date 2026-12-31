@@ -153,7 +153,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 	ctx := context.Background()
 	now := clk.Now().UTC()
 
-	// Seed owner user, UI session, machine, machine token, human agent, and 3 worker agents/sessions.
 	var ownerID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO users (login, display_name, email, platform_admin, state, created_at)
@@ -249,9 +248,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		"X-Odea-Session": "gam01",
 	}
 
-	// =========================================================================
-	// 1. Erase attachment referenced by a deck block -> 200 OK (no CHECK 500)
-	// =========================================================================
 	t.Run("EraseAttachmentReferencedByDeckBlock", func(t *testing.T) {
 		var threadID int64
 		if err := pool.QueryRow(ctx, `
@@ -329,9 +325,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 2. Availability liaison: "launch" dispatches real spawn action
-	// =========================================================================
 	t.Run("AvailabilityLiaisonLaunch", func(t *testing.T) {
 		var orgID, teamID int64
 		if err := pool.QueryRow(ctx, `
@@ -398,9 +391,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 3. Read-only GET block and GET request succeed on archived threads
-	// =========================================================================
 	t.Run("ArchivedThreadReadBlocksAndRequests", func(t *testing.T) {
 		var threadID int64
 		if err := pool.QueryRow(ctx, `
@@ -439,18 +429,15 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("seed request message: %v", err)
 		}
 
-		// Archive the thread.
 		if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'archived', archived_at = $2 WHERE id = $1`, threadID, now); err != nil {
 			t.Fatalf("archive thread: %v", err)
 		}
 
-		// GET block on archived thread -> 200 OK.
 		resp, body := doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/blocks/%d", threadID, blockID), nil, alphaHeaders)
 		if resp.StatusCode != http.StatusOK || int64(body["id"].(float64)) != blockID {
 			t.Fatalf("GET archived block: got %d %v", resp.StatusCode, body)
 		}
 
-		// GET request on archived thread (agent + UI routes) -> 200 OK.
 		resp, body = doJSON(http.MethodGet, fmt.Sprintf("/api/v3/requests/%d", reqMsgID), nil, alphaHeaders)
 		if resp.StatusCode != http.StatusOK || int64(body["id"].(float64)) != reqMsgID {
 			t.Fatalf("GET archived request: got %d %v", resp.StatusCode, body)
@@ -461,9 +448,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 4. Transactional mandate: participant guard, fixed mode, audit & event
-	// =========================================================================
 	t.Run("TransactionalMandateTake", func(t *testing.T) {
 		var threadID int64
 		if err := pool.QueryRow(ctx, `
@@ -480,7 +464,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("seed mandate participants: %v", err)
 		}
 
-		// Non-participant (gamma) -> 403 not_participant.
 		resp, body := doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/mandate", threadID), map[string]any{
 			"human_spoke_at": now.Format(time.RFC3339),
 			"line":           "Outsider attempting takeover",
@@ -489,7 +472,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("non-participant mandate: got %d %v", resp.StatusCode, body)
 		}
 
-		// Future human_spoke_at -> 422.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/mandate", threadID), map[string]any{
 			"human_spoke_at": now.Add(10 * time.Minute).Format(time.RFC3339),
 			"line":           "Future timestamp",
@@ -498,7 +480,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("future human_spoke_at: got %d %v", resp.StatusCode, body)
 		}
 
-		// Fixed mandate mode -> 409 mandate_fixed.
 		if _, err := pool.Exec(ctx, `UPDATE threads SET mandate_mode = 'fixed' WHERE id = $1`, threadID); err != nil {
 			t.Fatalf("set mandate_mode fixed: %v", err)
 		}
@@ -510,7 +491,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("fixed mandate: got %d %v", resp.StatusCode, body)
 		}
 
-		// Back to floating: beta takes the mandate -> 200 OK.
 		if _, err := pool.Exec(ctx, `UPDATE threads SET mandate_mode = 'floating' WHERE id = $1`, threadID); err != nil {
 			t.Fatalf("set mandate_mode floating: %v", err)
 		}
@@ -523,7 +503,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		}
 		sysMsgID := int64(body["system_message_id"].(float64))
 
-		// Verify mandate_transfers audit row.
 		var fromAgent *int64
 		var toAgent, trSessID int64
 		var trLine string
@@ -539,7 +518,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("unexpected mandate_transfers row: from=%v to=%d sess=%d line=%q", fromAgent, toAgent, trSessID, trLine)
 		}
 
-		// Verify system message has event = 'mandate'.
 		var msgEvent string
 		if err := pool.QueryRow(ctx, `SELECT COALESCE(event, '') FROM messages WHERE id = $1`, sysMsgID).Scan(&msgEvent); err != nil {
 			t.Fatalf("load mandate system message: %v", err)
@@ -548,7 +526,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("expected system message event='mandate', got %q", msgEvent)
 		}
 
-		// Already holder (beta again) -> 409 already_holder.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/mandate", threadID), map[string]any{
 			"human_spoke_at": now.Format(time.RFC3339),
 			"line":           "Taking again",
@@ -558,9 +535,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 		}
 	})
 
-	// =========================================================================
-	// 5. Custom resume:true choice reset on PATCH block & request.replaces guard
-	// =========================================================================
 	t.Run("CustomResumeChoiceAndRequestReplacesGuard", func(t *testing.T) {
 		var threadID int64
 		if err := pool.QueryRow(ctx, `
@@ -577,7 +551,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("seed participants: %v", err)
 		}
 
-		// Custom deck choice with resume: true in reviewed state (next round opens on edit).
 		var deckID, blockID int64
 		customChoices := `[{"key":"approved","label":"Approved","resume":false},{"key":"revise","label":"Revise","resume":true}]`
 		if err := pool.QueryRow(ctx, `
@@ -605,7 +578,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("expected status reset to 'to_review', got %#v", body["status"])
 		}
 
-		// Alpha posts a request.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 			"content": "Original request from alpha",
 			"request": map[string]any{
@@ -626,7 +598,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("could not extract request message id from %v", body)
 		}
 
-		// Beta catches up, then attempts to replace alpha's request -> 403 not_author.
 		doJSON(http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0", threadID), nil, betaHeaders)
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 			"content": "Beta trying to replace alpha's request",
@@ -646,7 +617,6 @@ func TestOpusAuditP2CFixesIntegration(t *testing.T) {
 			t.Fatalf("expected alpha's request to remain open after forbidden replace")
 		}
 
-		// Alpha replaces own request -> 201 Created and original withdrawn.
 		resp, body = doJSON(http.MethodPost, fmt.Sprintf("/api/v3/threads/%d/messages", threadID), map[string]any{
 			"content": "Updated request from alpha",
 			"request": map[string]any{

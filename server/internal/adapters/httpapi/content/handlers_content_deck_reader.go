@@ -57,8 +57,8 @@ func (h *Handler) deckReaders(ctx context.Context, actor domain.Actor, deckIDs [
 	return readers
 }
 
-// deckReader never fails the request: it follows a write that is already committed, and
-// a screen without `reader` reads the deck again.
+// deckReader never fails the request: it follows a write already committed, and a screen
+// without reader reads the deck again.
 func (h *Handler) deckReader(ctx context.Context, actor domain.Actor, gesture deckGesture) *apiv3.DeckReaderDetail {
 	reader, found := h.deckReaders(ctx, actor, []int64{gesture.deckID})[gesture.deckID]
 	if !found {

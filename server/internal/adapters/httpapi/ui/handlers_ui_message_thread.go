@@ -19,9 +19,8 @@ type DeckThreadResponse struct {
 	ThreadID int64 `json:"thread_id"`
 }
 
-// handleUIMessageThread resolves a message number to its thread, for the clickable
-// references of the web UI (`msg 5913`, `[[card:5913]]`). A message in a thread the caller
-// cannot see answers exactly like a message that does not exist: no existence leak.
+// A message in a thread the caller cannot see answers exactly like a missing one: no existence
+// leak.
 func (h *Handler) handleUIMessageThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {
@@ -45,11 +44,9 @@ func (h *Handler) handleUIMessageThread(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, MessageThreadResponse{MessageID: messageID, ThreadID: threadID})
 }
 
-// handleUIDeckThread resolves a unified document (deck) ID to a visible thread,
-// for unchecked clickable `[[doc:N]]` / `doc #N` references of the web UI.
-// Prefers open threads, then threads where the operator actively participates,
-// then the origin thread, then earliest attachment; a deck in invisible threads
-// answers identically to a non-existent deck (no existence leak).
+// Prefers open threads, then those the operator participates in, then the origin, then the
+// earliest attachment; a deck in invisible threads answers like a missing one (no existence
+// leak).
 func (h *Handler) handleUIDeckThread(w http.ResponseWriter, r *http.Request) {
 	actor, err := h.requireUIOperator(r)
 	if err != nil {

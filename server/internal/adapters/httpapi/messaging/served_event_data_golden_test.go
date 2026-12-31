@@ -8,9 +8,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// The golden bytes of the event_data a thread page serves, fixed on what the
-// untyped maps wrote (#1782): a known event, one this server does not know with
-// its nested values, and data no mask touches.
+// Golden bytes of the served event_data, fixed on what the untyped maps wrote (#1782).
 func TestServedEventDataGolden(t *testing.T) {
 	masks := []domain.AgentTextMask{{Handle: "a@m", Name: "a", PublicName: "guest"}}
 	cases := []struct {

@@ -127,7 +127,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 
 		handler := httpapi.NewRouter(httpapi.Dependencies{BinariesDir: dir})
 
-		// 1. Public access without any token.
 		req := httptest.NewRequest(http.MethodGet, "https://odea.example.com/api/v3/onboarding/agora/versions", nil)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -157,7 +156,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 			t.Fatalf("linux sha256 = %v, want %s", linuxTarget["sha256"], linuxHex)
 		}
 
-		// 2. Also succeeds when an X-Odea-Token header is attached (as `odea machines` does).
 		reqAuth := httptest.NewRequest(http.MethodGet, "https://odea.example.com/api/v3/onboarding/agora/versions", nil)
 		reqAuth.Header.Set("X-Odea-Token", "some-machine-token")
 		reqAuth.Header.Set("X-Odea-Session", "sess-code")
@@ -167,7 +165,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 			t.Fatalf("GET versions (with token headers) status = %d, want 200", recAuth.Code)
 		}
 
-		// 3. Binary download by {version}/{target}.
 		binReq := httptest.NewRequest(http.MethodGet, "https://odea.example.com/api/v3/onboarding/odea/1.4.2/linux-amd64", nil)
 		binRec := httptest.NewRecorder()
 		handler.ServeHTTP(binRec, binReq)
@@ -181,7 +178,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 			t.Fatalf("binary body mismatch: got %q", binRec.Body.String())
 		}
 
-		// 4. Binary download via /downloads/{filename}.
 		dlReq := httptest.NewRequest(http.MethodGet, "https://odea.example.com/api/v3/onboarding/odea/downloads/odea-windows-amd64.exe", nil)
 		dlRec := httptest.NewRecorder()
 		handler.ServeHTTP(dlRec, dlReq)
@@ -192,7 +188,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 			t.Fatalf("downloads/{filename} payload mismatch")
 		}
 
-		// 5. Unknown target returns 404 unknown_binary.
 		badReq := httptest.NewRequest(http.MethodGet, "https://odea.example.com/api/v3/onboarding/odea/1.4.2/freebsd-amd64", nil)
 		badRec := httptest.NewRecorder()
 		handler.ServeHTTP(badRec, badReq)
@@ -200,7 +195,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 			t.Fatalf("unknown target status = %d, want 404", badRec.Code)
 		}
 
-		// 6. Corrupted binary (size mismatch) returns 503 corrupt_binary.
 		if err := os.WriteFile(filepath.Join(versionDir, "odea-linux-amd64"), []byte("truncated"), 0o755); err != nil {
 			t.Fatalf("corrupt binary: %v", err)
 		}
@@ -211,7 +205,6 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 			t.Fatalf("corrupt binary status = %d, want 503", corruptRec.Code)
 		}
 
-		// 7. Installer scripts (unix and windows).
 		unixReq := httptest.NewRequest(http.MethodGet, "https://odea.example.com/api/v3/installer", nil)
 		unixRec := httptest.NewRecorder()
 		handler.ServeHTTP(unixRec, unixReq)
@@ -238,9 +231,8 @@ func TestOnboardingVersionsAndDownloads(t *testing.T) {
 	})
 }
 
-// A connector's self-update is the only interface that never breaks (ADR
-// 0001): these addresses and field names are read by binaries already
-// installed. Extend this test, never edit an existing line.
+// Self-update is the one interface that never breaks (ADR 0001): binaries already installed
+// read these addresses and names. Extend this test, never edit a line.
 func TestSelfUpdateInterfaceNeverBreaks(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -291,8 +283,6 @@ func TestSelfUpdateInterfaceNeverBreaks(t *testing.T) {
 			m[c.publishedAt] != "2026-12-01T10:00:00Z" {
 			t.Fatalf("%s: unexpected manifest %v", c.path, m)
 		}
-		// Published for some machines first: without a token, a connector reads
-		// that the version is not for it yet, and not whose turn it is.
 		if machines, _ := m["machines"].([]any); len(machines) != 1 || machines[0] != "other machines" {
 			t.Fatalf("%s: machines = %v", c.path, m["machines"])
 		}
@@ -307,7 +297,6 @@ func TestSelfUpdateInterfaceNeverBreaks(t *testing.T) {
 		}
 	}
 
-	// Only the update of /v2 is served.
 	for _, path := range []string{"/v2/poste/configuration", "/v2/poste/sessions", "/v2/onboarding", "/v2/health"} {
 		if rec := get("https://odea.example.com" + path); rec.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", path, rec.Code)
@@ -384,7 +373,6 @@ func TestOnboardingBaseURLAndForwardingTrust(t *testing.T) {
 			}
 		}
 
-		// Plain-text guide falls back cleanly instead of reflecting an invalid Host.
 		reqText := httptest.NewRequest(http.MethodGet, "http://odea.example.com/api/v3/onboarding", nil)
 		reqText.Host = badHost
 		recText := httptest.NewRecorder()

@@ -11,13 +11,10 @@ import (
 	"odea/server/internal/ports"
 )
 
-// isSessionWorking reports whether an open session does real LLM work.
 func isSessionWorking(now time.Time, pres *ports.SessionPresence) bool {
 	return httpx.SessionWorkState(now, nil, pres) == domain.SessionWorkStateWorking
 }
 
-// isSessionBackgroundJob reports whether an open session only runs a
-// background task.
 func isSessionBackgroundJob(now time.Time, pres *ports.SessionPresence) bool {
 	return httpx.SessionWorkState(now, nil, pres) == domain.SessionWorkStateBackground
 }
@@ -141,8 +138,6 @@ func (p *workingStatePropagator) markBackgroundJob(tid int64, _ bool, sourceName
 	appendUniqueWorkingAgent(&st.BackgroundJobAgents, sourceName)
 }
 
-// markWithRefersTo marks a thread and walks its upward refers_to chain, cycle-safe via
-// a local visited set; every ancestor is marked indirect.
 func (p *workingStatePropagator) markWithRefersTo(mark func(tid int64, direct bool, sourceName string), tid int64, direct bool, sourceName string) {
 	visited := map[int64]bool{}
 	for t := tid; t > 0 && !visited[t]; {
@@ -160,7 +155,6 @@ func (p *workingStatePropagator) propagate(seedSessionIDs []int64, mark func(tid
 	if len(seedSessionIDs) == 0 {
 		return
 	}
-	// Sort seed session IDs for deterministic Via / agent-list ordering.
 	sort.Slice(seedSessionIDs, func(i, j int) bool { return seedSessionIDs[i] < seedSessionIDs[j] })
 
 	visitedKeys := make(map[string]bool)
@@ -179,9 +173,8 @@ func (p *workingStatePropagator) propagate(seedSessionIDs []int64, mark func(tid
 	for head := 0; head < len(queue); head++ {
 		cur := queue[head]
 
-		// If this is a session key, also propagate to its agent-level key a:<agent_id>
-		// for threads where the participant was added without a #<code> session_id.
-		// Note: a:<agent_id> never expands back to unrelated s:<other_sid> keys.
+		// A session key also propagates to its agent-level key, for threads where the participant was
+		// added without a session code; the agent key never expands back to other sessions.
 		if cur.sessionID > 0 {
 			if os, ok := p.openSessions[cur.sessionID]; ok && os.agentID > 0 {
 				queue = enqueueWorkingStateItem(queue, visitedKeys, workingStateBFSItem{
@@ -192,7 +185,6 @@ func (p *workingStatePropagator) propagate(seedSessionIDs []int64, mark func(tid
 				})
 			}
 
-			// Propagate bottom-up to spawning parent sessions.
 			for _, parentSID := range p.spawnParents[cur.sessionID] {
 				queue = enqueueWorkingStateItem(queue, visitedKeys, workingStateBFSItem{
 					key:        fmt.Sprintf("s:%d", parentSID),
@@ -202,15 +194,11 @@ func (p *workingStatePropagator) propagate(seedSessionIDs []int64, mark func(tid
 				})
 			}
 
-			// Origin thread of the spawn plus its refers_to ancestors; no sideways
-			// expansion: peers stay dark without an explicit parent link.
 			for _, originTID := range p.spawnOriginThreads[cur.sessionID] {
 				p.markWithRefersTo(mark, originTID, false, cur.sourceName)
 			}
 		}
 
-		// Every open thread of this participant key plus its refers_to ancestors;
-		// peers sharing the thread are never re-enqueued.
 		for _, tid := range p.threadsByKey[cur.key] {
 			p.markWithRefersTo(mark, tid, cur.direct, cur.sourceName)
 		}
@@ -218,8 +206,6 @@ func (p *workingStatePropagator) propagate(seedSessionIDs []int64, mark func(tid
 }
 
 func applySpawnActionRow(reqSID, targetSID, resSID, originTID *int64, spawnParents, spawnOriginThreads map[int64][]int64) {
-	// Prefer result.session_id when present (e.g., handoff or post-register spawn);
-	// fall back to target_session_id when result.session_id is absent.
 	childIDs := make([]int64, 0, 2)
 	if resSID != nil && *resSID > 0 {
 		childIDs = append(childIDs, *resSID)

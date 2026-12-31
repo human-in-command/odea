@@ -8,9 +8,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestDeckFeedbackActionJSONWireShape pins the answer of a feedback send and of a
-// validate, with and without a posted message. The expected strings were
-// produced by the map-based encoder before the answer became a typed struct.
+// Pins the feedback answer on the wire. Expected strings come from the former map-based
+// encoder.
 func TestDeckFeedbackActionJSONWireShape(t *testing.T) {
 	msg := int64(77)
 	cases := map[string]struct {
@@ -41,9 +40,6 @@ func TestDeckFeedbackActionJSONWireShape(t *testing.T) {
 	}
 }
 
-// TestBuildDeckFeedbackMessage pins the thread message and the event data of a
-// feedback send, with remarks and without. The expected values follow what the
-// handler built inline before the message was split out.
 func TestBuildDeckFeedbackMessage(t *testing.T) {
 	deck := domain.Deck{ID: 5, ThreadID: 20, Title: "Plan", Nature: "read"}
 	content, data := buildDeckFeedbackMessage(20, deck, "Louis", []domain.BlockRemark{{ID: 1, Body: "Seule"}}, false)
@@ -71,8 +67,8 @@ func TestBuildDeckFeedbackMessage(t *testing.T) {
 	}
 }
 
-// #1915: a feedback sent while a draft round 3 is open closes round 2, so its message
-// dates round 2 and not the draft; a feedback on a ready round dates that round.
+// A feedback sent while a draft round is open closes the round before it, so its message dates
+// that round (#1915).
 func TestBuildDeckFeedbackMessageDatesClosedRound(t *testing.T) {
 	cases := map[string]struct {
 		deck domain.Deck
@@ -91,7 +87,7 @@ func TestBuildDeckFeedbackMessageDatesClosedRound(t *testing.T) {
 	}
 }
 
-// #1915: a review exit closes the same round as a feedback, its message dates that round.
+// A review exit closes the same round as a feedback (#1915).
 func TestBuildDeckReviewExitMessageDatesClosedRound(t *testing.T) {
 	deck := domain.Deck{ID: 5, Title: "Plan", Nature: string(domain.DeckNatureDecide), State: "draft", Round: 3}
 	left := []domain.BlockRemark{{ID: 1, Body: "Left"}}
