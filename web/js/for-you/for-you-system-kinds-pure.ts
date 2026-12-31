@@ -5,6 +5,10 @@ import { launchConsentView } from '../machines/launch-consent-pure.ts';
 import { enrollmentText, factorLine, factorReminderKey, requestAuthor } from './for-you-pure.ts';
 import { keyEntrustmentAwaitsAnswer, keyEntrustmentLines } from './for-you-key-entrustment-pure.ts';
 import type { KeyEntrustmentCard } from './for-you-key-entrustment-pure.ts';
+import { secretRecipientText } from './for-you-secret-approval-pure.ts';
+import type { SecretApproval } from './for-you-secret-approval-pure.ts';
+import { sessionEndCanAnswer, sessionEndStatusKey } from './for-you-session-end-pure.ts';
+import type { SessionEnd } from './for-you-session-end-pure.ts';
 import { formatShortDayTime } from '../core/formats-pure.ts';
 import { gatewayProposalView, pendingInviteView, unapprovedRepositoryView } from './for-you-sections-pure.ts';
 
@@ -107,6 +111,45 @@ function keyEntrustmentView(card: KeyEntrustmentCard, names: Names): SystemView 
 
 export const keyEntrustmentViews = (cards: KeyEntrustmentCard[], names: Names) =>
   cards.filter(keyEntrustmentAwaitsAnswer).map((card) => keyEntrustmentView(card, names));
+
+function secretApprovalView(card: SecretApproval, names: Names): SystemView {
+  const path = `/api/v3/ui/secret-approvals/${card.id}`;
+  const recipient = secretRecipientText(card, (names.tool || ((t) => t))(card.recipient_tool));
+  const recipientLine = tp(recipient.key, recipient.values);
+  return odeaRequestView('secret', card.id, card, {
+    at: card.requested_at, threadId: card.thread_id, screen: SCREENS.sessions(),
+    until: tp('sa.expires', { when: formatShortDayTime(new Date(card.expires_at)) }),
+    title: tp('sa.title'),
+    lines: [card.label || tp('sa.no_label'),
+      tp('sa.from', { who: names.agent(card.sender), code: card.sender_session_code, when: formatShortDayTime(new Date(card.requested_at)) }),
+      recipientLine, tp('sa.hero')],
+    choices: [
+      { id: 'approve', label: tp('sa.accept'), detail: recipientLine, path: `${path}/approve`, body: {} },
+      { id: 'refuse', label: tp('sa.refuse'), detail: tp('sa.refuse_detail'), path: `${path}/refuse`, body: {} },
+    ],
+  });
+}
+
+export const secretApprovalViews = (cards: SecretApproval[], names: Names) =>
+  cards.map((card) => secretApprovalView(card, names));
+
+function sessionEndView(card: SessionEnd, names: Names): SystemView {
+  const path = `/api/v3/ui/session-termination-requests/${card.id}`;
+  const base = {
+    at: card.requested_at, threadId: card.thread_id, screen: SCREENS.sessions(), title: tp('se.title'), who: names.agent(card.requester),
+    lines: [tp('se.session', { code: card.session_code, tool: card.tool, machine: card.machine }), card.reason, tp(sessionEndStatusKey(card))],
+  };
+  if (!sessionEndCanAnswer(card)) return makeView('session_end', card.id, card, { urgent: true, ...base });
+  return odeaRequestView('session_end', card.id, card, {
+    ...base,
+    choices: [
+      { id: 'approve', label: tp('se.end'), detail: tp('se.end_detail'), path: `${path}/approve`, body: {} },
+      { id: 'refuse', label: tp('se.keep'), detail: tp('se.keep_detail'), path: `${path}/refuse`, body: {} },
+    ],
+  });
+}
+
+export const sessionEndViews = (cards: SessionEnd[], names: Names) => cards.map((card) => sessionEndView(card, names));
 
 export function inviteView(inv: any): SystemView {
   const v = pendingInviteView(inv);

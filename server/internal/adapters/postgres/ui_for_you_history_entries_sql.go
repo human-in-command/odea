@@ -25,6 +25,10 @@ func forYouHistoryEntriesQuery() string {
 		"SELECT * FROM (" + forYouHistoryAlertsBranchSQL + ") AS alerts_hist",
 		"UNION ALL",
 		"SELECT * FROM (" + forYouHistoryKeyEntrustmentsBranchSQL + ") AS keys_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistorySecretApprovalsBranchSQL + ") AS secrets_hist",
+		"UNION ALL",
+		"SELECT * FROM (" + forYouHistorySessionEndsBranchSQL + ") AS ends_hist",
 		"ORDER BY decided_at DESC, kind ASC, id DESC",
 	}, "\n")
 }

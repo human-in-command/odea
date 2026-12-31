@@ -25,11 +25,6 @@ export function sessionEndStatusKey(card: SessionEnd): string {
   return STALLED_KEYS[card.connector_step] ?? 'se.stalled_generic';
 }
 
-export function sessionEndThreadName(card: SessionEnd): string {
-  if (card.thread_subject) return card.thread_subject;
-  return card.thread_id === null ? '' : `#${card.thread_id}`;
-}
-
 export function sessionEndsSignature(list: SessionEnd[]): string {
   return JSON.stringify(list.map((card) => ({ ...card, last_activity_at: null })));
 }

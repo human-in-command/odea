@@ -311,6 +311,10 @@ func mapHistoryEntryOutcome(kind apiv3.ForYouHistoryKind, raw string) apiv3.ForY
 		return domain.ProjectAlertHistoryOutcome(raw)
 	case apiv3.ForYouHistoryKindKeyEntrustment:
 		return domain.KeyEntrustmentHistoryOutcome(raw)
+	case apiv3.ForYouHistoryKindSecretApproval:
+		return domain.SecretApprovalHistoryOutcome(raw)
+	case apiv3.ForYouHistoryKindSessionEnd:
+		return domain.SessionEndHistoryOutcome(raw)
 	default:
 		return apiv3.ForYouHistoryOutcomeSeen
 	}

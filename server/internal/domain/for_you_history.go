@@ -111,6 +111,30 @@ func KeyEntrustmentHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
 	}
 }
 
+func SecretApprovalHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch SecretShareApprovalState(state) {
+	case SecretShareApprovalApproved:
+		return apiv3.ForYouHistoryOutcomeApproved
+	case SecretShareApprovalRefused:
+		return apiv3.ForYouHistoryOutcomeDenied
+	case SecretShareApprovalExpired:
+		return apiv3.ForYouHistoryOutcomeExpired
+	default:
+		return apiv3.ForYouHistoryOutcomeWithdrawn
+	}
+}
+
+func SessionEndHistoryOutcome(state string) apiv3.ForYouHistoryOutcome {
+	switch apiv3.SessionTerminationRequestState(state) {
+	case apiv3.SessionTerminationRequestApproved:
+		return apiv3.ForYouHistoryOutcomeApproved
+	case apiv3.SessionTerminationRequestRefused:
+		return apiv3.ForYouHistoryOutcomeDenied
+	default:
+		return apiv3.ForYouHistoryOutcomeWithdrawn
+	}
+}
+
 const PermissionReasonSessionEnded = "session_ended"
 
 func PermissionHistorySummary(reason string) string {

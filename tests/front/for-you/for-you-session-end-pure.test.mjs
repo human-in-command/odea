@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sessionEndCanAnswer, sessionEndStatusKey, sessionEndThreadName, sessionEndsSignature,
+  sessionEndCanAnswer, sessionEndStatusKey, sessionEndsSignature,
 } from '../../../web/js/for-you/for-you-session-end-pure.ts';
 
 const card = (over = {}) => ({
@@ -36,12 +36,6 @@ test('a stalled end explains why the session is still open', () => {
 
 test('a stalled end with an unexpected step still says the session is not ended', () => {
   assert.equal(sessionEndStatusKey(card({ state: 'stalled', connector_step: 'in_progress' })), 'se.stalled_generic');
-});
-
-test('the thread is named by its subject, or by its number without one', () => {
-  assert.equal(sessionEndThreadName(card({ thread_id: 42, thread_subject: 'Release' })), 'Release');
-  assert.equal(sessionEndThreadName(card({ thread_id: 42, thread_subject: '' })), '#42');
-  assert.equal(sessionEndThreadName(card({ thread_id: null, thread_subject: '' })), '');
 });
 
 test('the signature changes with the state but not with the activity time', () => {

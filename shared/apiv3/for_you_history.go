@@ -14,6 +14,8 @@ const (
 	ForYouHistoryKindGatewayProposal ForYouHistoryKind = "gateway_proposal"
 	ForYouHistoryKindProjectAlert    ForYouHistoryKind = "project_alert"
 	ForYouHistoryKindKeyEntrustment  ForYouHistoryKind = "key_entrustment"
+	ForYouHistoryKindSecretApproval  ForYouHistoryKind = "secret_approval"
+	ForYouHistoryKindSessionEnd      ForYouHistoryKind = "session_end"
 )
 
 func AllForYouHistoryKinds() []ForYouHistoryKind {
@@ -27,6 +29,8 @@ func AllForYouHistoryKinds() []ForYouHistoryKind {
 		ForYouHistoryKindGatewayProposal,
 		ForYouHistoryKindProjectAlert,
 		ForYouHistoryKindKeyEntrustment,
+		ForYouHistoryKindSecretApproval,
+		ForYouHistoryKindSessionEnd,
 	}
 }
 

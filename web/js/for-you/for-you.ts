@@ -31,8 +31,6 @@ import { deckEntries, plainDecks } from './for-you-deck-pure.ts';
 import { acceptRead, dropCard, forYouStep, startRead, type ForYouEffect } from './for-you-gestures-pure.ts';
 import { redrawBlocked } from './for-you-pile-pure.ts';
 import { ptAlertsContext, updateForYouGauges, ptAssemblages, sessionsSilent } from './for-you-ops.ts';
-import { secretApprovalsBox } from './for-you-secret-approval.ts';
-import { sessionEndsBox } from './for-you-session-end.ts';
 import { ptCodeShort } from './for-you-governance.ts';
 
 export type ForYouData = import('./for-you-sections-pure.ts').ForYouData;
@@ -370,8 +368,7 @@ function buildMainSections(data: ForYouData, existingMain: HTMLElement | null = 
   }
   const beforeZone = ([
     unreadNote ? h('div', { class: 'error-line', role: 'status', text: unreadNote }) : null,
-    hero, guide, errBox, secretApprovalsBox(data.secret_approvals || [], () => refreshForYou('geste')),
-    sessionEndsBox(data.session_ends || [], () => refreshForYou('geste')), then,
+    hero, guide, errBox, then,
   ] as (Node | null)[]);
 
   const unlisted = [data.short_code ? ptCodeShort(data.code_to_set) : null, alerts.length ? ptAlertsContext(alerts) : null];

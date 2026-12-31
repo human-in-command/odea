@@ -48,6 +48,13 @@ func TestForYouHistoryOutcomes(t *testing.T) {
 		{"key refused", KeyEntrustmentHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
 		{"key expired", KeyEntrustmentHistoryOutcome("expired"), apiv3.ForYouHistoryOutcomeExpired},
 		{"key failed", KeyEntrustmentHistoryOutcome("failed"), apiv3.ForYouHistoryOutcomeFailed},
+		{"secret given", SecretApprovalHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
+		{"secret refused", SecretApprovalHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
+		{"secret expired", SecretApprovalHistoryOutcome("expired"), apiv3.ForYouHistoryOutcomeExpired},
+		{"secret withdrawn", SecretApprovalHistoryOutcome("withdrawn"), apiv3.ForYouHistoryOutcomeWithdrawn},
+		{"session end approved", SessionEndHistoryOutcome("approved"), apiv3.ForYouHistoryOutcomeApproved},
+		{"session end refused", SessionEndHistoryOutcome("refused"), apiv3.ForYouHistoryOutcomeDenied},
+		{"session end withdrawn", SessionEndHistoryOutcome("withdrawn"), apiv3.ForYouHistoryOutcomeWithdrawn},
 	} {
 		if !tc.got.Valid() {
 			t.Errorf("%s: invalid outcome %q", tc.name, tc.got)

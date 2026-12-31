@@ -51413,6 +51413,8 @@ components:
             - launch_consent
             - permission
             - project_alert
+            - secret_approval
+            - session_end
         machine_id:
           type: integer
         machine_name:

@@ -115,7 +115,7 @@ function entryFacts(entry: HistoryEntry): [string, string][] {
       facts.push([tp('frise.hist_label_session'), [entry.actor_session_role, entry.actor_session_code].filter(Boolean).join(' · ')]);
     }
     if (entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'project_alert'
-      || entry.kind === 'key_entrustment') {
+      || entry.kind === 'key_entrustment' || entry.kind === 'secret_approval' || entry.kind === 'session_end') {
       const actor = entry.kind === 'join_request' ? entryActor(entry) : entry.actor_handle;
       if (actor) facts.push([tp('frise.hist_label_actor'), actor]);
     }
@@ -136,7 +136,8 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
   if (entry.kind === 'deck' && entry.thread_id) {
     return { label: tp(isReading(entry.sub_state) ? 'msg.open_doc' : 'msg.open_deck'), path: `/threads/${entry.thread_id}/doc/t${entry.id}` };
   }
-  if ((entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal') && entry.thread_id) {
+  if ((entry.kind === 'join_request' || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal'
+    || entry.kind === 'secret_approval') && entry.thread_id) {
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
   if (entry.kind === 'key_entrustment') return { label: tp('sys.see_subscriptions'), path: '/subscriptions' };
@@ -148,7 +149,8 @@ function entryTarget(entry: HistoryEntry): { label: string, path: string } | nul
 
 function entryTopTarget(entry: HistoryEntry): { label: string, path: string } | null {
   if (entry.thread_id && (entry.kind === 'deck' || entry.kind === 'join_request'
-    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal' || entry.kind === 'key_entrustment')) {
+    || entry.kind === 'agent_invite' || entry.kind === 'gateway_proposal' || entry.kind === 'key_entrustment'
+    || entry.kind === 'secret_approval')) {
     return { label: t('pt.open_thread'), path: `/threads/${entry.thread_id}` };
   }
   return entryTarget(entry);

@@ -9,7 +9,7 @@ import { extraNodes, gatewayResult } from './for-you-system-parts.ts';
 import { reconnectZone } from './for-you-system-reconnect.ts';
 import { providerName, toolDisplayName } from '../core/tools.ts';
 import { permissionParts, timeLeft } from './for-you-permission.ts';
-import { systemViews, viewSignature } from './for-you-system-pure.ts';
+import { noChoiceHeld, systemViews, viewSignature } from './for-you-system-pure.ts';
 
 export type SystemView = import('./for-you-system-pure.ts').SystemView;
 export type Row = import('./for-you-frieze-pure.ts').Row;
@@ -79,7 +79,7 @@ const choices: Map<string, {id: string|null, reason: string}> = new Map();
 
 function choiceParts(view: SystemView, hooks: SystemHooks): CardParts {
   let held = choices.get(view.key);
-  if (!held) { held = { id: null, reason: '' }; choices.set(view.key, held); }
+  if (!held) { held = noChoiceHeld(); choices.set(view.key, held); }
   const block = choiceBlock(view.choices, { held, send: async (choice, reason) => {
     hooks.onFlight(true);
     let answer;
