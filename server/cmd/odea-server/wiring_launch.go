@@ -39,6 +39,7 @@ func newLaunchService(
 		Routing:             repos.orchestration,
 		SessionMetadata:     repos.session,
 		ThreadZDR:           repos.orchestration,
+		Relief:              repos.orchestration,
 	}, toolAccountsSvc, repos.machine, repos.session, messagingSvc, st.eventBus, clk)
 	launchSvc.SetContentService(contentSvc)
 	launchSvc.SetLogger(logger)

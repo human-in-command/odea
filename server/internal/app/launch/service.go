@@ -34,6 +34,7 @@ type Stores struct {
 	Routing             launchports.RoutingRepository
 	SessionMetadata     launchports.SessionMetadataStore
 	ThreadZDR           ports.ThreadZDRRepository
+	Relief              launchports.ReliefRepository
 }
 
 // livenessStore is the volatile state this service needs: session
