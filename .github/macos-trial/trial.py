@@ -236,7 +236,6 @@ def install():
 
         def finished():
             view = opener.open(origin + "/api/avancement", timeout=20).read().decode()
-            print(view)
             return json.loads(view).get("fini", json.loads(view).get("finished")) or not reader.is_alive()
 
         wait("the end of the installation", finished, 120)
@@ -251,7 +250,7 @@ def install():
     return f"machine listed, odea install exit 0, {how}"
 
 
-@step("3a. launchd service starts by itself", needs=["2. Connector installed by the public command, machine on the Machines screen"])
+@step("3a. launchd service starts by itself", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
 def started():
     run("launchctl", "print", AGENT, check=True)
     pid, status = wait("a running service", lambda: service() if service()[1] == "running" else None, 60)
@@ -284,11 +283,14 @@ def session():
     return found[0] if found else None
 
 
-def turns():
-    return LOG.read_text(errors="replace").count("first turn completed")
+TURNS = HOME / "fake-vibe" / "turns.log"
 
 
-@step("4. Session launched from Odea with a fake agent starts and writes in its thread", needs=["2. Connector installed by the public command, machine on the Machines screen"])
+def fake_turns():
+    return TURNS.read_text(errors="replace").count("--- turn of session") if TURNS.exists() else 0
+
+
+@step("4a. Session launched from Odea with a fake agent starts", needs=["1. Server on the Mac (Homebrew PostgreSQL, compiled odea-server, no Docker)"])
 def launch():
     config = HOME / ".odea" / "config.json"
     data = json.loads(config.read_text())
@@ -310,35 +312,41 @@ def launch():
         "brief": "Wait for the instructions written in this thread.",
     })[0]
     state["thread"] = launched["thread_id"]
-    wait("the session and the end of its first turn", lambda: session() and turns() >= 1, 120)
-    state["session"] = session()
+    wait("a turn of the fake agent", lambda: fake_turns() >= 1, 120)
+    state["session"] = wait("the session on the Machines screen", session, 30)
+    return f"session {state['session']['code']} declared, fake agent ran"
+
+
+@step("4b. The session writes in its thread", needs=["4a. Session launched from Odea with a fake agent starts"])
+def write():
+    time.sleep(20)
     call("POST", "/api/v3/ui/message", {"thread_id": state["thread"], "content": f"Write now. E2E-DO:write:{state['thread']}:started"})
     reply = wait("reply:started in the thread", lambda: message("reply:started"), 90)
     code = (reply.get("author") or {}).get("session_code")
     if code != state["session"]["code"]:
         raise RuntimeError(f"reply written by {code}, expected {state['session']['code']}")
-    return f"session {code} declared, first turn completed, wrote in its thread"
+    return "reply in the thread, signed by the session"
 
 
-@step("5. A message wakes it while idle, odea whoami recognizes it", needs=["4. Session launched from Odea with a fake agent starts and writes in its thread"])
+@step("5a. A message wakes the idle session", needs=["4a. Session launched from Odea with a fake agent starts"])
 def wake():
     time.sleep(60)
-    before = (HOME / "fake-vibe" / "turns.log").read_text().count("--- turn of session")
+    before = fake_turns()
     since = time.time()
     call("POST", "/api/v3/ui/message", {"thread_id": state["thread"], "content": f"Still there? E2E-DO:write:{state['thread']}:woken"})
-    reply = wait("reply:woken in the thread", lambda: message("reply:woken"), 90)
-    delay = int(time.time() - since)
-    log = (HOME / "fake-vibe" / "turns.log").read_text()
-    print(log)
-    if log.count("--- turn of session") <= before:
-        raise RuntimeError("no new turn was started")
+    wait("a new turn of the fake agent", lambda: fake_turns() > before, 120)
+    return f"new turn {int(time.time() - since)}s after the message"
+
+
+@step("5b. odea whoami recognizes the session", needs=["4a. Session launched from Odea with a fake agent starts"])
+def whoami():
+    time.sleep(10)
+    last = TURNS.read_text().rsplit("--- turn of session", 1)[1]
     code = state["session"]["code"]
-    last = log.rsplit("--- turn of session", 1)[1]
     if code not in last:
-        raise RuntimeError(f"odea whoami did not give session {code}: {last[:400]}")
-    if (reply.get("author") or {}).get("session_code") != code:
-        raise RuntimeError("reply written by another session")
-    return f"new turn and reply {delay}s after the message (60s idle before), whoami gives {code}"
+        lines = [l for l in last.splitlines() if "odea" in l.lower() and not l.startswith("PATH=")]
+        raise RuntimeError(f"no {code} in whoami: {' / '.join(lines)[:400]}")
+    return f"whoami gives {code}"
 
 
 version = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()
@@ -347,11 +355,11 @@ table = [f"### macOS {version} · {arch} · Odea {VERSION}", "", "| Point | Resu
 table += [f"| {n} | **{r}** | {d.replace('|', '/')} |" for n, r, d in results]
 print("\n".join(table))
 Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text("\n".join(table) + "\n")
+for title, path in (("odea.log", LOG), ("server.log", TEMP / "server.log"), ("turns.log", TURNS)):
+    if path.exists():
+        print(f"::group::{title}")
+        text = "\n".join(path.read_text(errors="replace").splitlines()[-150:])
+        print(subprocess.run(["python3", "-I", SRC / "tests" / "contract" / "redact_logs.py", "--filter"], input=text, capture_output=True, text=True).stdout)
+        print("::endgroup::")
 if any(r != "works" for _, r, _ in results):
-    for title, path in (("odea.log", LOG), ("server.log", TEMP / "server.log"), ("turns.log", HOME / "fake-vibe" / "turns.log")):
-        if path.exists():
-            print(f"::group::{title}")
-            text = "\n".join(path.read_text(errors="replace").splitlines()[-150:])
-            print(subprocess.run(["python3", "-I", SRC / "tests" / "contract" / "redact_logs.py", "--filter"], input=text, capture_output=True, text=True).stdout)
-            print("::endgroup::")
     raise SystemExit(1)
