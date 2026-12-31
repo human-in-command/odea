@@ -31,7 +31,7 @@ export function summaryPanel(sessions: SessionRow[], columns: string[], view: Bo
   }
   const rows = [...byKey.entries()].sort(([, a], [, b]) => b.length - a.length);
   return h('div', { class: 'sb-summary' },
-    h('h2', { text: other === 'machine' ? tp('nav.machines') : tp('nav.projects') }),
+    h('h2', { text: other === 'machine' ? tp('nav.postes') : tp('nav.depots') }),
     rows.map(([key, lines]) => h('div', { class: 'sb-sum-row' },
       h('b', { text: rowTitle(key, other) }),
       counts(lines, columns).map(({ column, n }) => h('span', { title: columnLabel(column) }, glyph(column), String(n))))));

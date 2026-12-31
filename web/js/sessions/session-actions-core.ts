@@ -144,6 +144,7 @@ function resultLine(r: ResultLine): HTMLLIElement {
 }
 
 function resultText(r: TerminateResult): string {
+  if (r.code === 'session_not_hibernated') return tp('gs.refused_woke');
   if (!r.ok) {
     const why = String(r.reason || r.code || tp('rl.refused_short')).replace(/\.$/, '');
     return tp('gs.refused_session', { why });

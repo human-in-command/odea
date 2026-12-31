@@ -118,7 +118,9 @@ export function createTip(ctx: BoardContext, find: (id: number) => SessionRow | 
   const el: HTMLElement = h('div', { class: 'sb-tip', role: 'tooltip', hidden: true });
   const hide = () => { el.hidden = true; };
   const show = (event: Event) => {
-    const chipEl = (event.target as HTMLElement).closest?.('.sb-chip') as HTMLElement | null;
+    const target = event.target as HTMLElement;
+    if (event.type === 'focusin' && target.matches?.(':focus-visible') === false) return;
+    const chipEl = target.closest?.('.sb-chip') as HTMLElement | null;
     const s = chipEl ? find(Number(chipEl.dataset.id)) : undefined;
     if (!chipEl || !s) { hide(); return; }
     el.replaceChildren(h('b', { text: doSessionName(s) }), h('p', { text: subjectOf(ctx, s) }),

@@ -123,6 +123,7 @@ export const TEXTS: Record<string, string> = {
   'gs.n_refused_one': '{n} refused',
   'gs.n_refused_many': '{n} refused',
   'gs.refused_session': 'refused: {why}',
+  'gs.refused_woke': 'refused: it is no longer hibernated, nothing was ended',
   'gs.closed_in_agora': 'closed in Odea',
   'gs.stop_requested': 'stop requested from its machine',
   'gs.refused_lower': 'refused',
