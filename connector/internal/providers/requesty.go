@@ -2,7 +2,7 @@ package providers
 
 // Requesty, served through OpenCode under the "requesty" provider: only the
 // models of the zero-cost whitelist are ever offered, and the account is a
-// free-tier subscription, never ZDR. At a zero balance the gateway refuses
+// free-tier subscription. At a zero balance the gateway refuses
 // excess concurrency: a wait the server turns into retry_at, not a failure.
 
 import (

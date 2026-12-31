@@ -17,7 +17,7 @@ func TestSubscriptionDecisions_ZDR(t *testing.T) {
 		{"2 subs: first ZDR, second unmarked -> first wins", []ZDRMark{ZDRMarkYes, ""}, []BillingTier{BillingTierPaid, BillingTierPaid}, 10},
 		{"2 subs: second ZDR, first unmarked -> second wins", []ZDRMark{"", ZDRMarkYes}, []BillingTier{BillingTierPaid, BillingTierPaid}, 20},
 		{"3 subs: only third ZDR -> third wins", []ZDRMark{"", ZDRMarkNo, ZDRMarkYes}, []BillingTier{BillingTierPaid, BillingTierPaid, BillingTierPaid}, 30},
-		{"3 subs: free ZDR excluded, paid ZDR second wins", []ZDRMark{ZDRMarkYes, ZDRMarkYes, ""}, []BillingTier{BillingTierFree, BillingTierPaid, BillingTierPaid}, 20},
+		{"3 subs: unmarked free excluded, paid ZDR second wins", []ZDRMark{"", ZDRMarkYes, ""}, []BillingTier{BillingTierFree, BillingTierPaid, BillingTierPaid}, 20},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

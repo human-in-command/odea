@@ -28,7 +28,7 @@ type UnapprovedRepository struct {
 	Path string
 }
 
-// ZDRAllowedProviders returns subscriptions explicitly marked ZDR (excluding free-tier).
+// ZDRAllowedProviders returns subscriptions explicitly marked ZDR.
 func ZDRAllowedProviders(accounts []ToolAccount) map[string]bool {
 	out := make(map[string]bool)
 	for _, acc := range accounts {
