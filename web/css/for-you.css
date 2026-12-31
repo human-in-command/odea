@@ -262,10 +262,8 @@
   background: var(--panel-2); }
 .pt-resolved-t { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--muted); }
 
-/* Drop 380 px column floor on mobile so 360 px viewports do not overflow horizontally. */
-
 /* Placed after base rules to preserve cascade order. */
 .pt-h1 { font-size: 30px; font-weight: 650; letter-spacing: -.03em; background: none; color: var(--text); -webkit-background-clip: border-box; background-clip: border-box; }
 .pt-q { background: var(--panel-2); border-color: var(--edging); border-radius: 12px; }
-@media (max-width: 640px) { .pt-h1 { font-size: 25px; }  }
+@media (max-width: 640px) { .pt-h1 { font-size: 25px; } }
 @media (pointer: coarse) { .pt-close { min-height: 44px; display: inline-flex; align-items: center; } .pt-opt { min-height: 44px; } .pt-text, .pt-free .pt-text, .pt-close-note { font-size: 16px; } .pt-close-row .btn { min-height: 44px; } .pt-close-row .pt-close-note { flex-basis: 100%; } }
