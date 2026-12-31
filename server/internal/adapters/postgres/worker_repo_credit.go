@@ -73,60 +73,7 @@ func (r *WorkerRepo) GetOwnerWakeupsPaused(ctx context.Context, ownerUserID int6
 }
 
 func (r *WorkerRepo) ListOwnerToolAccounts(ctx context.Context, ownerUserID int64) ([]domain.ToolAccount, error) {
-	q := QuerierFromContext(ctx, r.pool)
-	rows, err := q.Query(ctx, `
-		SELECT ta.id, ta.owner_user_id, ta.provider, ta.label, ta.type,
-		       ta.billing_tier, COALESCE(ta.billing_tier_override, ''), ta.billing_tier_override_at,
-		       COALESCE(ta.preferred_tool, ''),
-		       COALESCE(ta.prompt_cache_ttl, ''),
-		       tool_account_capabilities(ta.id, ta.capabilities), ta.key, ta.created_at,
-		       COALESCE(tac.state = 'confirmed', FALSE) AS manual_only,
-		       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
-		       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
-		       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,
-		       CASE tazdr.state WHEN 'confirmed' THEN 'yes' WHEN 'excluded' THEN 'no' ELSE '' END,
-		       COALESCE(tasup.state = 'confirmed', FALSE) AS supervised,
-		       COALESCE(taap.state, '') AS auto_pick_state
-		FROM tool_accounts ta
-		LEFT JOIN tool_account_choices tac
-		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
-		LEFT JOIN tool_account_choices tas
-		       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'
-		LEFT JOIN tool_account_choices tazdr
-		       ON tazdr.tool_account_id = ta.id AND tazdr.kind = 'zdr'
-		LEFT JOIN tool_account_choices tasup
-		       ON tasup.tool_account_id = ta.id AND tasup.kind = 'supervised'
-		LEFT JOIN tool_account_choices taap
-		       ON taap.tool_account_id = ta.id AND taap.kind = 'auto_pick'
-		WHERE ta.owner_user_id = $1 AND ta.ended_at IS NULL
-		ORDER BY ta.id ASC
-	`, ownerUserID)
-	if err != nil {
-		return nil, fmt.Errorf("list owner tool accounts: %w", err)
-	}
-	defer rows.Close()
-	var out []domain.ToolAccount
-	for rows.Next() {
-		var (
-			a                   domain.ToolAccount
-			billingTier         domain.BillingTier
-			billingTierOverride domain.BillingTier
-			autoPickState       string
-		)
-		if err := rows.Scan(
-			&a.ID, &a.OwnerUserID, &a.Provider, &a.Label, &a.Type,
-			&billingTier, &billingTierOverride, &a.BillingTierOverrideAt, &a.PreferredTool, &a.PromptCacheTTL,
-			&a.Capabilities, &a.Key, &a.CreatedAt, &a.ManualOnly, &a.Suspended, &a.Resumed,
-			&a.SwitchesSessionsSince, &a.ZDR, &a.Supervised, &autoPickState,
-		); err != nil {
-			return nil, fmt.Errorf("scan tool account: %w", err)
-		}
-		a.BillingTier = domain.NormalizeBillingTier(billingTier, a.Type)
-		a.BillingTierOverride = domain.BillingTier(strings.ToLower(strings.TrimSpace(string(billingTierOverride))))
-		a.AutoPick = domain.EffectiveAutoPick(autoPickState, domain.EffectiveAccountBillingTier(a))
-		out = append(out, a)
-	}
-	return out, rows.Err()
+	return NewOrchestrationRepo(r.pool).ListToolAccountsByOwner(ctx, ownerUserID)
 }
 
 func (r *WorkerRepo) ListOwnerQuotas(ctx context.Context, ownerUserID int64) ([]domain.QuotaWindow, error) {

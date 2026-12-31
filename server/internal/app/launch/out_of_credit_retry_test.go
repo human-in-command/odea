@@ -124,7 +124,7 @@ func TestLateReportLosesAgainstSomethingNewer(t *testing.T) {
 			repo.quotas = []domain.QuotaWindow{{ToolAccountID: bound, WindowName: "5h", MeasuredAt: s.clock.Now().Add(time.Second)}}
 		},
 		"success": func(s *Service, _ *failingReads) {
-			s.noteFreeAccountSuccess(pauseSuccess{ownerUserID: 1, machineID: 10,
+			s.noteAccountSuccess(pauseSuccess{ownerUserID: 1, machineID: 10,
 				act: &domain.Action{ID: 41, TargetToolAccountID: &bound}})
 		},
 	} {

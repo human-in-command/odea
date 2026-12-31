@@ -23,7 +23,7 @@ func TestFreeAccountPauseIsPerQuota(t *testing.T) {
 			ID: 100, Type: domain.ActionTypeSessionSpawn, State: state, TargetToolAccountID: &accID,
 			Parameters: json.RawMessage(`{"tool":"antigravity","model":"` + model + `"}`),
 		}
-		svc.updateFreeAccountBackoffAfterAction(context.Background(), actor, act, ActionResultInput{Error: "usage limit reached"}, nil, when)
+		svc.updateAccountPauseAfterAction(context.Background(), actor, act, ActionResultInput{Error: "usage limit reached"}, nil, when)
 	}
 	paused := func(quota string) bool {
 		return domain.ReadAccountBackoff(repo.accounts[0].Capabilities, quota) != nil

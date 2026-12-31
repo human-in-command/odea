@@ -38,10 +38,10 @@ func AnyAccountOf(accounts []domain.ToolAccount) ConcernedAccounts {
 	return ConcernedAccounts{Accounts: accounts, Shared: len(accounts) > 1}
 }
 
-func (c ConcernedAccounts) Free() []domain.ToolAccount {
+func (c ConcernedAccounts) Pausable() []domain.ToolAccount {
 	var out []domain.ToolAccount
 	for _, acc := range c.Accounts {
-		if domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree {
+		if domain.PausesOnRefusal(acc) {
 			out = append(out, acc)
 		}
 	}

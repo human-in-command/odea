@@ -186,7 +186,7 @@ func (b *arbitrationBoard) subscriptionArbiter() domain.Arbiter {
 // its {version} line.
 func addChosen(offered []domain.AvailableModel, add func(m domain.AvailableModel, resolvedID, levelID string)) {
 	for _, m := range offered {
-		if m.Effort != "" {
+		if m.Effort != "" || m.GridTool != "" {
 			add(m, m.ID, m.LevelID())
 		}
 	}

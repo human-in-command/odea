@@ -150,7 +150,8 @@ func uiOverviewBundleSideDataSQL() string {
 					       COALESCE(tas.state = 'confirmed', FALSE) AS suspended,
 					       COALESCE(tas.state = 'excluded', FALSE) AS resumed,
 					       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END AS switches_sessions_since,
-					       q.id AS quota_id, q.scope, q.window_name, q.utilization, q.resets_at, q.measured_at
+					       q.id AS quota_id, q.scope, q.window_name, q.utilization, q.resets_at, q.measured_at,
+					       ` + accountReadingsSQL + `
 					FROM tool_accounts ta
 					LEFT JOIN tool_account_choices tas
 					       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'

@@ -46,7 +46,8 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 		        FROM credential_entrustments e
 		        JOIN machines em ON em.id = e.machine_id
 		        WHERE e.tool_account_id = ta.id
-		        ORDER BY e.id DESC LIMIT 1) AS key_entrustment
+		        ORDER BY e.id DESC LIMIT 1) AS key_entrustment,
+		       `+accountReadingsSQL+`
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tac
 		       ON tac.tool_account_id = ta.id AND tac.kind = 'manual_only'
@@ -82,6 +83,7 @@ func (r *UIRepo) ListUIQuotaAccounts(ctx context.Context, userID int64) ([]uipor
 			&zdrState, &supervisedState, &allowancesJSON, &toolChoicesJSON,
 			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
 			&row.CredentialFingerprint, &row.CredentialUpdatedAt, &entrustmentJSON,
+			&row.ShareRead, &row.Shareless,
 		); err != nil {
 			return nil, fmt.Errorf("scan tool account: %w", err)
 		}

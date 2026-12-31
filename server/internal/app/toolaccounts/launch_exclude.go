@@ -106,6 +106,7 @@ func (s *Service) loadArbitrationBoardWithAccounts(ctx context.Context, ownerUse
 		installations,
 		accounts,
 	)
+	b.catalog = domain.WithKeyModels(b.catalog, installations, accounts, b.choices, b.overrides)
 	// The known installations go in unfiltered: filtering suspended ones here
 	// first would leave an empty list that no longer says whether any
 	// installation was known at all (#732).

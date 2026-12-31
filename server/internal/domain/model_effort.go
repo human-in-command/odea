@@ -119,7 +119,7 @@ var unavailableReasonWords = map[string]string{
 	"local_unavailable":    "local endpoint unavailable",
 	"local_busy":           "local endpoint busy",
 	"local_full":           "local endpoint has no free slots",
-	"quota_paused":         "free account paused after a quota refusal",
+	"quota_paused":         "subscription paused after a quota refusal",
 	"supervised":           "supervised subscription, for no known project",
 	"disabled":             "disabled in the level settings",
 	"zdr_excluded":         "no zero data retention",

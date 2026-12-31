@@ -113,7 +113,7 @@ func TestReadBackoffStaysOutOfTheAccountPause(t *testing.T) {
 	}
 }
 
-func TestIsFreeFailureTriggeringBackoff(t *testing.T) {
+func TestIsFailureTriggeringBackoff(t *testing.T) {
 	t.Parallel()
 	for _, msg := range []string{
 		"HTTP 503 Service Unavailable",
@@ -125,12 +125,12 @@ func TestIsFreeFailureTriggeringBackoff(t *testing.T) {
 		"Requesty: limit of concurrent requests reached, please retry",
 		"opencode: Not Found: The requested model does not exist (HTTP 404)",
 	} {
-		if !IsFreeFailureTriggeringBackoff(msg) {
+		if !IsFailureTriggeringBackoff(msg) {
 			t.Fatalf("expected %q to trigger free backoff", msg)
 		}
 	}
 	for _, msg := range []string{"Provider returned error (HTTP 429)", "too many requests", "", "binary not found in PATH", "permission denied on workspace", "folder does not exist"} {
-		if IsFreeFailureTriggeringBackoff(msg) {
+		if IsFailureTriggeringBackoff(msg) {
 			t.Fatalf("expected %q NOT to trigger free backoff", msg)
 		}
 	}

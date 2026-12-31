@@ -66,24 +66,6 @@ type bundleSessionJSONRow struct {
 	LastCacheWrite1h   int64            `json:"last_cache_write_1h"`
 }
 
-type bundleCreditJSONRow struct {
-	OwnerUserID           int64            `json:"owner_user_id"`
-	ToolAccountID         int64            `json:"tool_account_id"`
-	Provider              string           `json:"provider"`
-	Type                  string           `json:"type"`
-	BillingTier           string           `json:"billing_tier"`
-	BillingTierOverride   string           `json:"billing_tier_override"`
-	Capabilities          *json.RawMessage `json:"capabilities"`
-	Suspended             bool             `json:"suspended"`
-	Resumed               bool             `json:"resumed"`
-	SwitchesSessionsSince *time.Time       `json:"switches_sessions_since"`
-	Scope                 *string          `json:"scope"`
-	WindowName            *string          `json:"window_name"`
-	Utilization           *float64         `json:"utilization"`
-	ResetsAt              *time.Time       `json:"resets_at"`
-	MeasuredAt            *time.Time       `json:"measured_at"`
-}
-
 type bundleInstallationJSONRow struct {
 	ID               int64           `json:"id"`
 	MachineID        int64           `json:"machine_id"`
@@ -396,6 +378,7 @@ func buildBundleDeliveryStates(rawCredit, rawInst []byte, metas []deliverySessio
 		if r.Capabilities != nil {
 			acc.Capabilities = []byte(*r.Capabilities)
 		}
+		acc = r.mark(acc)
 		owned := accounts[acc.OwnerUserID]
 		if len(owned) == 0 || owned[len(owned)-1].ID != acc.ID {
 			accounts[acc.OwnerUserID] = append(owned, acc)

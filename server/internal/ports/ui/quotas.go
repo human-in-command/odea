@@ -32,6 +32,8 @@ type UIQuotaAccountRow struct {
 	CredentialFingerprint string
 	CredentialUpdatedAt   *time.Time
 	KeyEntrustment        *UIQuotaKeyEntrustment
+	ShareRead             bool
+	Shareless             bool
 }
 
 type UIQuotaMachineRow struct {

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -302,36 +303,40 @@ func ModelsFor(insts []Installation) []AvailableModel {
 	}
 	out := make([]AvailableModel, 0, len(modelGrid))
 	for _, l := range modelGrid {
-		if !l.versioned {
-			out = append(out, l.model)
-			continue
+		if m, ok := l.declaredAs(declared[l.model.Tool]); ok {
+			out = append(out, m)
 		}
-		ids := declared[l.model.Tool]
-		if l.namedOutright(ids) {
-			continue
-		}
-		newest, best := "", []int(nil)
-		for id, raw := range ids {
-			m := l.full.FindStringSubmatch(id)
-			if m == nil {
-				continue
-			}
-			v := versionNumbers(m[1])
-			if c := compareVersions(v, best); newest == "" || c > 0 || (c == 0 && raw < newest) {
-				newest, best = raw, v
-			}
-		}
-		if newest == "" {
-			continue
-		}
-		m := l.model
-		m.ID = newest
-		if m.SettingsID != "" {
-			m.SettingsID = newest + "-" + m.Effort
-		}
-		out = append(out, m)
 	}
 	return out
+}
+
+func (l modelLine) declaredAs(ids map[string]string) (AvailableModel, bool) {
+	if !l.versioned {
+		return l.model, true
+	}
+	if l.namedOutright(ids) {
+		return AvailableModel{}, false
+	}
+	newest, best := "", []int(nil)
+	for id, raw := range ids {
+		m := l.full.FindStringSubmatch(id)
+		if m == nil {
+			continue
+		}
+		v := versionNumbers(m[1])
+		if c := compareVersions(v, best); newest == "" || c > 0 || (c == 0 && raw < newest) {
+			newest, best = raw, v
+		}
+	}
+	if newest == "" {
+		return AvailableModel{}, false
+	}
+	m := l.model
+	m.ID = newest
+	if m.SettingsID != "" {
+		m.SettingsID = newest + "-" + m.Effort
+	}
+	return m, true
 }
 
 // namedOutright reports whether a line of the same tool, level and effort names a model of
@@ -464,7 +469,7 @@ func bestGridLineForAccount(tool, account, name, effort string) (AvailableModel,
 }
 
 func gridOrder(model AvailableModel) int {
-	tool := strings.ToLower(NormalizeToolAlias(model.Tool))
+	tool := strings.ToLower(NormalizeToolAlias(cmp.Or(model.GridTool, model.Tool)))
 	account := canonicalProvider(model.Account)
 	id := normalizeModelID(model.ID)
 	if id == "" {

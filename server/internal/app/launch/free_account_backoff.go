@@ -9,11 +9,11 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Unified failure -> retry_at cooldown management for free-tier accounts
-// (OpenRouter, OpenCode Zen, etc.). A failure pauses the quota it spent, the whole
+// Unified failure -> retry_at cooldown management for the accounts that pause on
+// refusal. A failure pauses the quota it spent, the whole
 // account when the model does not say; a successful launch clears the pause.
 
-func (s *Service) updateFreeAccountBackoffAfterAction(
+func (s *Service) updateAccountPauseAfterAction(
 	ctx context.Context,
 	actor domain.Actor,
 	act domain.Action,
@@ -27,19 +27,19 @@ func (s *Service) updateFreeAccountBackoffAfterAction(
 	switch act.State {
 	case domain.ActionStateFailed:
 		reason := extractActionFailureReason(in, payload)
-		s.recordFreeAccountFailureBackoff(ctx, actor.UserID, actor.MachineID, act, nil, reason, nil, now)
+		s.recordAccountFailurePause(ctx, actor.UserID, actor.MachineID, act, nil, reason, nil, now)
 	case domain.ActionStateDone:
-		s.noteFreeAccountSuccess(pauseSuccess{ownerUserID: actor.UserID, machineID: actor.MachineID, act: &act})
+		s.noteAccountSuccess(pauseSuccess{ownerUserID: actor.UserID, machineID: actor.MachineID, act: &act})
 		// A launch that holds the single trial of its account is over only at its
 		// first successful turn (ReportTurnSuccess), not when the process started.
-		s.clearFreeAccountBackoffOnSuccess(ctx, actor.UserID, actor.MachineID, act, nil, false, now)
+		s.liftAccountPauseOnSuccess(ctx, actor.UserID, actor.MachineID, act, nil, false, now)
 	}
 }
 
-// recordFreeAccountFailureBackoff pauses the free account of a failed launch or
+// recordAccountFailurePause pauses the account of a failed launch or
 // turn, or each one it may have run on when nothing says which; sess is the session
 // of the turn, nil for a launch. A failed read or write is queued for a retry.
-func (s *Service) recordFreeAccountFailureBackoff(
+func (s *Service) recordAccountFailurePause(
 	ctx context.Context,
 	ownerUserID, machineID int64,
 	act domain.Action,
@@ -51,7 +51,7 @@ func (s *Service) recordFreeAccountFailureBackoff(
 	if ownerUserID <= 0 {
 		return
 	}
-	if minUntil == nil && !domain.IsFreeFailureTriggeringBackoff(reason) {
+	if minUntil == nil && !domain.IsFailureTriggeringBackoff(reason) {
 		return
 	}
 	pause := pendingPause{
@@ -63,10 +63,10 @@ func (s *Service) recordFreeAccountFailureBackoff(
 		s.deferPause(actionPauseKey(act.ID), pause, now, err)
 		return
 	}
-	for _, acc := range concerned.Free() {
+	for _, acc := range concerned.Pausable() {
 		own := pause
 		own.accountID = acc.ID
-		if err := s.recordFreeAccountBackoffInTx(ctx, acc, concerned.Shared, concerned.QuotaOf(acc), reason, minUntil, now); err != nil {
+		if err := s.recordAccountPauseInTx(ctx, acc, concerned.Shared, concerned.QuotaOf(acc), reason, minUntil, now); err != nil {
 			s.deferPause(accountPauseKey(acc.ID), own, now, err)
 			continue
 		}
@@ -74,10 +74,10 @@ func (s *Service) recordFreeAccountFailureBackoff(
 	}
 }
 
-// clearFreeAccountBackoffOnSuccess lifts the pause of the account a launch or
+// liftAccountPauseOnSuccess lifts the pause of the account a launch or
 // turn succeeded on. A success that does not say its account lifts only the pauses
 // that do not either. A failure is only logged: the pause ends by itself.
-func (s *Service) clearFreeAccountBackoffOnSuccess(
+func (s *Service) liftAccountPauseOnSuccess(
 	ctx context.Context,
 	ownerUserID, machineID int64,
 	act domain.Action,
@@ -90,22 +90,22 @@ func (s *Service) clearFreeAccountBackoffOnSuccess(
 	}
 	ran, err := s.accounts.ResolveActionAccounts(ctx, ownerUserID, machineID, act, sess)
 	if err != nil {
-		s.deferredLogger().Warn("free account pause not lifted", "action_id", act.ID, "error", err)
+		s.deferredLogger().Warn("account pause not lifted", "action_id", act.ID, "error", err)
 		return
 	}
-	for _, acc := range ran.Free() {
+	for _, acc := range ran.Pausable() {
 		caps, lifted := domain.LiftPausesOnSuccess(acc.Capabilities, ran.QuotaOf(acc), ran.Shared, afterTurn, now.UTC())
 		if !lifted {
 			continue
 		}
 		if err := s.accounts.SaveAccountCapabilities(ctx, acc, caps); err != nil {
-			s.deferredLogger().Warn("free account pause not lifted", "account_id", acc.ID, "provider", acc.Provider, "error", err)
+			s.deferredLogger().Warn("account pause not lifted", "account_id", acc.ID, "provider", acc.Provider, "error", err)
 		}
 	}
 }
 
 // shared: the failure may be another account's.
-func (s *Service) recordFreeAccountBackoffInTx(
+func (s *Service) recordAccountPauseInTx(
 	ctx context.Context,
 	acc domain.ToolAccount,
 	shared bool,
@@ -113,7 +113,7 @@ func (s *Service) recordFreeAccountBackoffInTx(
 	minUntil *time.Time,
 	now time.Time,
 ) error {
-	if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierFree {
+	if !domain.PausesOnRefusal(acc) {
 		return nil
 	}
 	prev := domain.ReadAccountBackoff(acc.Capabilities, quota)
@@ -125,7 +125,7 @@ func (s *Service) recordFreeAccountBackoffInTx(
 	return s.accounts.SaveAccountCapabilities(ctx, acc, updatedCaps)
 }
 
-// claimLaunchTrialInTx takes the single trial of a free account for a launch aimed at
+// claimLaunchTrialInTx takes the single trial of an account for a launch aimed at
 // it once a pause ended without a time the tool gave (domain/free_trial.go), in
 // the launch's own transaction. A launch that lost it to another is refused; one
 // that confirmed the exhausted account does not take it.
@@ -137,7 +137,7 @@ func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreati
 		if acc.ID != *input.sel.AccountID {
 			continue
 		}
-		if domain.EffectiveAccountBillingTier(acc) != domain.BillingTierFree {
+		if !domain.PausesOnRefusal(acc) {
 			return nil
 		}
 		until := input.now.Add(domain.TrialWindow)
@@ -156,11 +156,11 @@ func (s *Service) claimLaunchTrialInTx(txCtx context.Context, input launchCreati
 	return nil
 }
 
-// clearFreeAccountBackoffAfterTurn ends the pause of a free account, and with it the
+// liftAccountPauseAfterTurn ends the pause of an account, and with it the
 // single trial, at the first successful turn of the session launched on it. A turn
 // clears unconditionally, so it needs no instant.
-func (s *Service) clearFreeAccountBackoffAfterTurn(ctx context.Context, sess domain.SessionDetail) {
-	s.noteFreeAccountSuccess(pauseSuccess{ownerUserID: sess.OwnerUserID, machineID: sess.MachineID, sess: &sess})
+func (s *Service) liftAccountPauseAfterTurn(ctx context.Context, sess domain.SessionDetail) {
+	s.noteAccountSuccess(pauseSuccess{ownerUserID: sess.OwnerUserID, machineID: sess.MachineID, sess: &sess})
 	act, err := s.stores.SpawnActions.FindSpawnActionForSession(ctx, sess.ID, sess.MachineID, sess.SessionKey)
 	if err != nil {
 		if !errors.Is(err, domain.ErrNotFound) {
@@ -168,5 +168,5 @@ func (s *Service) clearFreeAccountBackoffAfterTurn(ctx context.Context, sess dom
 		}
 		return
 	}
-	s.clearFreeAccountBackoffOnSuccess(ctx, sess.OwnerUserID, sess.MachineID, act, &sess, true, time.Time{})
+	s.liftAccountPauseOnSuccess(ctx, sess.OwnerUserID, sess.MachineID, act, &sess, true, time.Time{})
 }

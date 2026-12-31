@@ -232,6 +232,11 @@ func ToolDeclaresModels(insts []domain.Installation) bool {
 		if len(domain.ExtractDeclaredModelIDs(inst.Capabilities)) > 0 {
 			return true
 		}
+		for _, link := range inst.Accounts {
+			if len(domain.ExtractDeclaredModelIDsFromArray(link.Models)) > 0 {
+				return true
+			}
+		}
 	}
 	return false
 }

@@ -102,7 +102,8 @@ func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now ti
 		       COALESCE(tas.state = 'confirmed', FALSE),
 		       COALESCE(tas.state = 'excluded', FALSE),
 		       CASE WHEN tas.state = 'confirmed' AND tas.switches_sessions THEN tas.decided_at END,
-		       q.scope, q.window_name, q.utilization, q.resets_at, q.measured_at
+		       q.scope, q.window_name, q.utilization, q.resets_at, q.measured_at,
+		       `+accountReadingsSQL+`
 		FROM tool_accounts ta
 		LEFT JOIN tool_account_choices tas
 		       ON tas.tool_account_id = ta.id AND tas.kind = 'suspended'
@@ -130,15 +131,18 @@ func loadDeliveryCredit(ctx context.Context, q Querier, ownerIDs []int64, now ti
 			scope, windowName    *string
 			utilization          *float64
 			resetsAt, measuredAt *time.Time
+			readings             accountReadings
 		)
 		if err := rows.Scan(
 			&acc.OwnerUserID, &acc.ID, &acc.Provider, &acc.Type, &tier, &tierOverride, &acc.Capabilities,
 			&acc.Suspended, &acc.Resumed, &acc.SwitchesSessionsSince,
 			&scope, &windowName, &utilization, &resetsAt, &measuredAt,
+			&readings.ShareRead, &readings.Shareless,
 		); err != nil {
 			return nil, fmt.Errorf("scan delivery credit: %w", err)
 		}
 		acc.BillingTier, acc.BillingTierOverride = domain.BillingTier(tier), domain.BillingTier(tierOverride)
+		acc = readings.mark(acc)
 		owned := accounts[acc.OwnerUserID]
 		if len(owned) == 0 || owned[len(owned)-1].ID != acc.ID {
 			accounts[acc.OwnerUserID] = append(owned, acc)

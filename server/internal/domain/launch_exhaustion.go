@@ -46,7 +46,7 @@ func ExhaustedRefusal(acc ToolAccount, tool string, w *QuotaWindow) *Refusal {
 // CheckAccountNotExhausted refuses (#912) an explicit launch or handoff aimed at
 // the account acc, judged by the existing exhaustion rule: a recently measured
 // window of the requested model's scopes at the wall (CreditExhausted), with a
-// free-tier account's quota pause shown as a full window (BackoffQuotaWindows).
+// account's quota pause shown as a full window (BackoffQuotaWindows).
 // Accepted: a subscription with room, without any measure, whose window has
 // ended, paused for another cause than quota, or whose other scopes are full
 // while the model's own scope has room. No account (local tool): nil.
@@ -65,7 +65,7 @@ func CheckAccountNotExhausted(acc ToolAccount, tool, model string, windows []Quo
 	blocking := CreditExhausted(accWindows, scopes, now)
 	if blocking == nil {
 		for _, quota := range holdingQuotas(scopes) {
-			if until := TrialUntil(acc.Capabilities, quota, now); until != nil && TrialHeld(acc.Capabilities, quota, now) {
+			if until := TrialUntil(PauseCapabilities(acc), quota, now); until != nil && TrialHeld(acc.Capabilities, quota, now) {
 				return TrialRefusal(acc, *until)
 			}
 		}

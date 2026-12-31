@@ -82,7 +82,7 @@ func (s *Service) machineBoundAccounts(ctx context.Context, actor domain.Actor, 
 }
 
 // recordRefusalOnAccount writes one refusal on one account: its full window and, for
-// a free account, its pause.
+// an account that pauses on refusal, its pause.
 func (s *Service) recordRefusalOnAccount(
 	ctx context.Context,
 	actor domain.Actor,
@@ -103,8 +103,8 @@ func (s *Service) recordRefusalOnAccount(
 	// A pause written since the report is newer than it.
 	prev := domain.ReadAccountBackoff(acc.Capabilities, quota)
 	paused := prev == nil || !prev.At.After(window.MeasuredAt)
-	if paused && domain.EffectiveAccountBillingTier(acc) == domain.BillingTierFree {
-		return s.recordFreeAccountBackoffInTx(ctx, acc, shared, quota, reason, stated, window.MeasuredAt)
+	if paused && domain.NoticePauses(acc, reason) {
+		return s.recordAccountPauseInTx(ctx, acc, shared, quota, reason, stated, window.MeasuredAt)
 	}
 	if !shared {
 		return nil

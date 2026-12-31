@@ -282,7 +282,7 @@ export const TEXTS: Record<string, string> = {
   'levels.why_detail_suspended': 'retiré de l’arbitrage auto',
   'levels.extra_models_one': '+{n} modèle',
   'levels.extra_models_many': '+{n} modèles',
-  'levels.honest_note': 'Les comptes gratuits sans compteur sont tentés tant qu’ils répondent, puis mis en pause au premier échec, jusqu’au prochain essai.',
+  'levels.honest_note': 'Les comptes gratuits, et les comptes payants dont le reste ne se lit pas, sont tentés tant qu’ils répondent, puis mis en pause après un échec, jusqu’au prochain essai.',
   'levels.set_link': 'Régler sur Abonnements →',
   'levels.newer_line': '{model} est disponible, {used} est utilisé',
   'levels.newer_price': 'Par million de tokens : {input} en entrée, {output} en sortie · contexte {context}',

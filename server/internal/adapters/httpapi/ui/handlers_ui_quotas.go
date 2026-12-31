@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"encoding/json"
-	"math"
 	"net/http"
 	"sort"
 	"strings"
@@ -27,7 +26,7 @@ type quotaDedupEntry struct {
 type quotaAccount struct {
 	entry               *quotaAccountItem
 	caps                apiv3.Capabilities
-	capsRaw             []byte
+	pauseCaps           []byte
 	provider            string
 	billingTierOverride domain.BillingTier
 	allowances          []domain.SubscriptionAllowance
@@ -94,9 +93,13 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 		subscription := domain.WithSubscriptionAccess(domain.ToolAccount{
 			ID: s.ID, Provider: s.Provider, Type: string(s.Type), Key: s.Key, Label: s.Label,
 			AccessMode: s.AccessMode, CredentialCustody: s.CredentialCustody, CredentialState: s.CredentialState,
+			BillingTier: domain.NormalizeBillingTier(s.BillingTier, string(s.Type)), BillingTierOverride: s.BillingTierOverride,
+			Allowances: s.Allowances, Capabilities: s.CapabilitiesRaw,
 		})
+		subscription.RemainderUnreadable = !domain.RemainderReadable(subscription, s.ShareRead, s.Shareless)
 		entry := newQuotaAccountEntry(s, caps)
-		entry.AccessMode, entry.CredentialCustody, entry.CredentialState = subscription.AccessMode, subscription.CredentialCustody, subscription.CredentialState
+		entry.AccessMode, entry.CredentialCustody = subscription.AccessMode, subscription.CredentialCustody
+		entry.CredentialState = subscription.CredentialState
 		entry.CredentialFingerprint = httpx.NullableStrPtr(s.CredentialFingerprint)
 		entry.CredentialUpdatedAt = httpx.NullableTimeStr(s.CredentialUpdatedAt)
 		entry.KeyEntrustment = quotaKeyEntrustmentJSON(s.KeyEntrustment)
@@ -104,7 +107,7 @@ func (h *Handler) loadQuotaAccounts(ctx context.Context, userID int64) ([]quotaA
 			entry:               entry,
 			subscription:        subscription,
 			caps:                caps,
-			capsRaw:             s.CapabilitiesRaw,
+			pauseCaps:           domain.PauseCapabilities(subscription),
 			provider:            s.Provider,
 			billingTierOverride: s.BillingTierOverride,
 			allowances:          s.Allowances,
@@ -251,7 +254,7 @@ func accountAvailability(acc quotaAccount, wins []quotaWindowItem, windows []dom
 		facts.Connected = facts.Connected || service == domain.MachineServes
 		facts.AwaitsTool = facts.AwaitsTool || service == domain.MachineAwaitsTool
 	}
-	if pause := domain.ActiveAccountBackoff(acc.capsRaw, domain.PauseKeys(acc.capsRaw), now); pause != nil {
+	if pause := domain.ActiveAccountBackoff(acc.pauseCaps, domain.PauseKeys(acc.pauseCaps), now); pause != nil {
 		facts.PausedUntil = &pause.Until
 	}
 	byWindow := make(map[string]domain.QuotaWindow, len(windows))
@@ -352,7 +355,7 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 			BillingTierOverride: acc.billingTierOverride,
 			Allowances:          acc.allowances,
 		}, domainWins, installations, now)
-		entry.Allowances = quotaAllowanceItems(resolved, acc.capsRaw, now)
+		entry.Allowances = quotaAllowanceItems(resolved, acc.pauseCaps, now)
 		entry.QuotaReadable = httpx.BuildQuotaReadableJSON(acc.caps, latestMeasured, now)
 		entry.ZDR = domain.ZDRMark(acc.marks.ZDR.Wire())
 		entry.Supervised = acc.marks.Supervised
@@ -360,7 +363,7 @@ func (h *Handler) assembleQuotaAccounts(now time.Time,
 		if domain.TakesProviderUsageFallback(domain.ToolAccount{Type: string(entry.Type)}, providerAccounts[providerKey(acc.provider)]) {
 			fallbackProvider = providerKey(acc.provider)
 		}
-		enrichQuotaAccountEntry(entry, id, fallbackProvider, acc.capsRaw, usageSummary, now)
+		enrichQuotaAccountEntry(entry, id, fallbackProvider, acc.pauseCaps, usageSummary, now)
 		entry.Availability = accountAvailability(acc, wins, domainWins, slots, active[id], now)
 		accounts = append(accounts, *entry)
 	}
@@ -415,88 +418,6 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 		unread = h.attachKeyConsumption(ctx, userID, now, accounts, unread)
 	}
 	return accounts, unread, nil
-}
-
-func (h *Handler) ComputeUsageSubscriptions(ctx context.Context, userID int64, now time.Time) (apiv3.UsageSubscriptionsResponse, error) {
-	accounts, _, err := h.ComputeQuotaAccounts(ctx, userID, now, false)
-	if err != nil {
-		return apiv3.UsageSubscriptionsResponse{}, err
-	}
-	items := make([]apiv3.UsageSubscriptionItem, 0, len(accounts))
-	for _, acc := range accounts {
-		items = append(items, projectUsageSubscriptionItem(acc))
-	}
-	return apiv3.UsageSubscriptionsResponse{
-		Now:           now.UTC().Format(time.RFC3339Nano),
-		Subscriptions: items,
-	}, nil
-}
-
-func projectUsageSubscriptionItem(acc quotaAccountItem) apiv3.UsageSubscriptionItem {
-	nextAvailable := acc.Availability.RetryAt
-	if nextAvailable == nil {
-		nextAvailable = acc.Availability.ResetsAt
-	}
-	windows := make([]apiv3.UsageSubscriptionWindow, 0, len(acc.Windows))
-	for _, w := range acc.Windows {
-		shareUsed := domain.QuotaShare(w.Window, w.Utilization)
-		var resetsAt *time.Time
-		if w.ResetsAt != nil {
-			if parsed, err := time.Parse(time.RFC3339Nano, *w.ResetsAt); err == nil {
-				resetsAt = &parsed
-			}
-		}
-		windows = append(windows, apiv3.UsageSubscriptionWindow{
-			Scope:      w.Scope,
-			Window:     w.Window,
-			ShareUsed:  shareUsed,
-			ShareLeft:  shareLeftFromUsed(shareUsed),
-			ResetsAt:   w.ResetsAt,
-			StartsAt:   httpx.NullableTimeStr(domain.QuotaWindowStart(w.Window, resetsAt)),
-			MeasuredAt: w.MeasuredAt,
-			Outdated:   w.Outdated,
-		})
-	}
-	credits := make([]apiv3.UsageSubscriptionCredit, 0)
-	for _, a := range acc.Allowances {
-		if a.Kind != apiv3.AllowanceKindCredit || a.ExpiresAt == nil {
-			continue
-		}
-		credits = append(credits, apiv3.UsageSubscriptionCredit{
-			QuotaKey:   a.QuotaKey,
-			ExpiresAt:  *a.ExpiresAt,
-			ShareLeft:  shareLeftFromUsed(a.UsedShare),
-			MeasuredAt: a.MeasuredAt,
-		})
-	}
-	return apiv3.UsageSubscriptionItem{
-		ID:          acc.ID,
-		Name:        acc.Label,
-		Provider:    acc.Provider,
-		BillingTier: acc.BillingTier,
-		Availability: apiv3.UsageSubscriptionAvailability{
-			Available:       acc.Availability.Available,
-			Excluded:        acc.Availability.Excluded,
-			Reason:          acc.Availability.Reason,
-			NextAvailableAt: nextAvailable,
-		},
-		Windows: windows,
-		Credits: credits,
-	}
-}
-
-func shareLeftFromUsed(used *float64) *float64 {
-	if used == nil {
-		return nil
-	}
-	left := math.Round((100.0-*used)*1e6) / 1e6
-	if left < 0 {
-		left = 0
-	}
-	if left > 100 {
-		left = 100
-	}
-	return &left
 }
 
 func (h *Handler) handleUIQuotas(writer http.ResponseWriter, req *http.Request) {

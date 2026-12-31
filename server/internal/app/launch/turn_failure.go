@@ -170,7 +170,7 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 	}
 	s.publishTurnFailureActions(ctx, actor.MachineID, retryAct, retryTermAct)
 
-	// A failed turn sets the free account aside as a failed launch does: the
+	// A failed turn sets the account aside as a failed launch does: the
 	// account is the one the session was spawned on.
 	act := target.act
 	spawned := target.spawned
@@ -187,7 +187,7 @@ func (s *Service) ReportTurnFailure(ctx context.Context, actor domain.Actor, in 
 		if target.known {
 			sess = &target.sess
 		}
-		s.recordFreeAccountFailureBackoff(ctx, actor.UserID, actor.MachineID, act, sess, target.cause, nil, now)
+		s.recordAccountFailurePause(ctx, actor.UserID, actor.MachineID, act, sess, target.cause, nil, now)
 	}
 	return TurnFailureResult{Said: len(posted) > 0}, nil
 }
@@ -480,8 +480,8 @@ func (s *Service) ReportTurnSuccess(ctx context.Context, actor domain.Actor, ses
 	if err := s.stores.DeliveryState.ClearTurnBlockage(ctx, sess.ID); err != nil {
 		return err
 	}
-	// The first successful turn of a session on a free account ends its pause (and
+	// The first successful turn of a session on a paused account ends its pause (and
 	// the single trial it may hold).
-	s.clearFreeAccountBackoffAfterTurn(ctx, sess)
+	s.liftAccountPauseAfterTurn(ctx, sess)
 	return nil
 }

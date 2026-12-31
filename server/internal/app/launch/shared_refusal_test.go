@@ -106,7 +106,7 @@ func TestFailureWithoutAccountPausesEveryPossibleOne(t *testing.T) {
 		return func(s *Service) {
 			act := unnamedLaunch(domain.ActionStateDone)
 			act.TargetToolAccountID = target
-			s.updateFreeAccountBackoffAfterAction(ctx, reportingMachine, act, ActionResultInput{}, nil, s.clock.Now())
+			s.updateAccountPauseAfterAction(ctx, reportingMachine, act, ActionResultInput{}, nil, s.clock.Now())
 		}
 	}
 	read := func(s *Service) {
@@ -131,7 +131,7 @@ func TestFailureWithoutAccountPausesEveryPossibleOne(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			svc, repo := refusalEnv(oneToolTwoAccounts, domain.BillingTierFree)
 			now := svc.clock.Now()
-			svc.recordFreeAccountFailureBackoff(ctx, 1, 10, unnamedLaunch(domain.ActionStateFailed), tc.sess, tc.cause, nil, now)
+			svc.recordAccountFailurePause(ctx, 1, 10, unnamedLaunch(domain.ActionStateFailed), tc.sess, tc.cause, nil, now)
 			if tc.then != nil {
 				tc.then(svc)
 			}
@@ -145,7 +145,7 @@ func TestFailureWithoutAccountPausesEveryPossibleOne(t *testing.T) {
 		svc, repo := refusalEnv(oneToolTwoAccounts, domain.BillingTierFree)
 		act := unnamedLaunch(domain.ActionStateFailed)
 		act.TargetToolAccountID = &a
-		svc.recordFreeAccountFailureBackoff(ctx, 1, 10, act, nil, "quota exceeded", nil, svc.clock.Now())
+		svc.recordAccountFailurePause(ctx, 1, 10, act, nil, "quota exceeded", nil, svc.clock.Now())
 		succeed(nil)(svc)
 		if got := pausedAccounts(repo, svc.clock.Now()); got != [2]bool{true, false} {
 			t.Fatalf("paused A, B = %v", got)
