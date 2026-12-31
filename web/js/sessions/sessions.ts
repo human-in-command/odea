@@ -290,7 +290,7 @@ function moreButton(): HTMLElement {
     role: 'menuitemradio', checked: id === sortBy, action: () => chooseSort(id) }));
   const silent = { label: tp('pt.silent_btn'), action: () => (silentOnes as SilentOnes).button.click() };
   const button: HTMLButtonElement = h('button', { class: 'btn small sb-more', type: 'button', dataset: { fb: 'more' },
-    'aria-haspopup': 'menu', 'aria-label': tp('sb.more_aria'), title: tp('sb.more_aria'), text: '⇅' });
+    'aria-haspopup': 'menu', 'aria-label': tp('sb.more_aria'), title: tp('sb.more_aria'), text: '⋯' });
   button.addEventListener('click', (ev) => {
     ev.stopPropagation();
     void doOpenMenu(button, () => Promise.resolve({ title: tp('sb.more_aria'),
