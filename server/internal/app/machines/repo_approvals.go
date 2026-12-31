@@ -2,8 +2,8 @@ package machines
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"path"
 	"sort"
 	"strings"
@@ -19,7 +19,7 @@ type RepoApprovalRefusalInput struct {
 	ActorMachineID int64
 	MachineName    string
 	Tool           string
-	RepoName       string
+	DecidedBy      string
 	RawPath        string
 	Now            time.Time
 }
@@ -36,16 +36,7 @@ type RepoApprovalRefusalResult struct {
 	RequestedAt time.Time
 }
 
-type PendingRefusedRepo struct {
-	MachineID   int64
-	Key         string
-	Path        string
-	Name        string
-	Tool        string
-	RequestedAt time.Time
-}
-
-type StaleRefusedRepoKey struct {
+type repoCandidateKey struct {
 	MachineID int64
 	Key       string
 }
@@ -58,17 +49,16 @@ type UnapprovedRepoCandidate struct {
 	Path        string
 	Name        string
 	Tools       []string
-	RequestedAt *time.Time
+	RequestedAt time.Time
 }
 
 type UnapprovedReposResult struct {
-	Candidates       []UnapprovedRepoCandidate
-	StaleRefusedKeys []StaleRefusedRepoKey
-	MachineNames     map[int64]string
+	Candidates   []UnapprovedRepoCandidate
+	MachineNames map[int64]string
 }
 
 // RecordRepositoryApprovalRefusal validates and persists a repository_not_approved
-// refusal into the target installation's capabilities so it survives restarts.
+// refusal as the owner's request, in the inventory choices of `odea projects propose`.
 func (s *Service) RecordRepositoryApprovalRefusal(
 	ctx context.Context,
 	in RepoApprovalRefusalInput,
@@ -78,56 +68,33 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 	if key == "" {
 		return RepoApprovalRefusalResult{}, nil
 	}
-	machineName := strings.TrimSpace(in.MachineName)
 	tool := strings.TrimSpace(in.Tool)
-	repoName := strings.TrimSpace(in.RepoName)
-	if repoName == "" {
-		repoName = repoApprovalBaseName(key)
-	}
 
-	lookupOwner := in.ActorUserID
-	if lookupOwner <= 0 && in.ActorMachineID > 0 {
-		oid, err := s.stores.RepoApprovals.GetMachineOwnerUserID(ctx, in.ActorMachineID)
-		if err != nil && !errors.Is(err, domain.ErrNotFound) {
-			return RepoApprovalRefusalResult{}, err
-		}
-		if err == nil {
-			lookupOwner = oid
-		}
-	}
-	target, err := s.stores.RepoApprovals.FindActiveMachineForApproval(ctx, lookupOwner, machineName, in.ActorMachineID)
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return RepoApprovalRefusalResult{}, nil
-		}
+	target, found, err := s.refusalTarget(ctx, in)
+	if err != nil || !found {
 		return RepoApprovalRefusalResult{}, err
 	}
-	if target.MachineID <= 0 || target.OwnerUserID <= 0 {
-		return RepoApprovalRefusalResult{}, nil
-	}
-
-	state, stErr := s.stores.RepoApprovals.GetRepositoryInventoryChoiceState(ctx, target.MachineID, key)
-	if stErr != nil && !errors.Is(stErr, domain.ErrNotFound) {
-		return RepoApprovalRefusalResult{}, stErr
-	}
-	if stErr == nil {
-		norm := strings.ToLower(strings.TrimSpace(state))
-		if norm == "confirmed" || norm == "excluded" {
-			return RepoApprovalRefusalResult{}, nil
-		}
-	}
-	ignoredKeys, err := s.stores.RepoApprovals.ListIgnoredRepoKeysForMachine(ctx, target.MachineID)
-	if err != nil {
+	blocked, err := s.repositoryRequestBlocked(ctx, target.MachineID, key, rawPath)
+	if err != nil || blocked {
 		return RepoApprovalRefusalResult{}, err
-	}
-	for _, k := range ignoredKeys {
-		if k == rawPath || domain.SameRepoPath(k, key) {
-			return RepoApprovalRefusalResult{}, nil
-		}
 	}
 
 	now := in.Now.UTC()
-	s.persistRefusedRepoInInstallationCaps(ctx, target.MachineID, tool, key, rawPath, repoName, now)
+	upserted, err := s.stores.RepoProposals.UpsertProposedRepositoryChoice(ctx, target.MachineID, key, nil, now, domain.TruncateRunes(in.DecidedBy, 100))
+	if err != nil {
+		return RepoApprovalRefusalResult{MachineID: target.MachineID}, fmt.Errorf("record repository approval request: %w", err)
+	}
+	if !upserted.Updated {
+		return RepoApprovalRefusalResult{}, nil
+	}
+	requestedAt := now
+	if upserted.RequestedAt != nil {
+		requestedAt = upserted.RequestedAt.UTC()
+	}
+	name := repoApprovalBaseName(key)
+	if upserted.RequestedName != nil && strings.TrimSpace(*upserted.RequestedName) != "" {
+		name = strings.TrimSpace(*upserted.RequestedName)
+	}
 
 	return RepoApprovalRefusalResult{
 		Recorded:    true,
@@ -136,83 +103,61 @@ func (s *Service) RecordRepositoryApprovalRefusal(
 		OwnerUserID: target.OwnerUserID,
 		Key:         key,
 		Path:        rawPath,
-		Name:        repoName,
+		Name:        name,
 		Tool:        tool,
-		RequestedAt: now,
+		RequestedAt: requestedAt,
 	}, nil
 }
 
-func (s *Service) persistRefusedRepoInInstallationCaps(
-	ctx context.Context,
-	machineID int64,
-	tool, key, rawPath, repoName string,
-	now time.Time,
-) {
-	if machineID <= 0 || key == "" {
-		return
-	}
-	inst, err := s.stores.RepoApprovals.FindInstallationForRepoApproval(ctx, machineID, tool)
-	if err != nil || inst.ID == 0 {
-		return
-	}
-	// The document is rewritten whole: its other keys stay as they are.
-	caps := make(map[string]json.RawMessage)
-	if len(inst.Capabilities) > 0 {
-		_ = json.Unmarshal(inst.Capabilities, &caps)
-	}
-	if caps == nil {
-		caps = make(map[string]json.RawMessage)
-	}
-	repos := domain.ReadCapabilities(inst.Capabilities).Repositories
-	found := false
-	nowStr := now.Format(time.RFC3339Nano)
-	for i, item := range repos {
-		repo, _ := apiv3.DecodeStoredRepository(item)
-		if domain.CanonicalRepoPathKey(repo.Path) != key {
-			continue
+func (s *Service) refusalTarget(ctx context.Context, refusal RepoApprovalRefusalInput) (machinesports.MachineOwnerTarget, bool, error) {
+	lookupOwner := refusal.ActorUserID
+	if lookupOwner <= 0 && refusal.ActorMachineID > 0 {
+		oid, err := s.stores.RepoApprovals.GetMachineOwnerUserID(ctx, refusal.ActorMachineID)
+		if err != nil && !errors.Is(err, domain.ErrNotFound) {
+			return machinesports.MachineOwnerTarget{}, false, err
 		}
-		var entry map[string]json.RawMessage
-		if json.Unmarshal(item, &entry) != nil || entry == nil {
-			continue
+		if err == nil {
+			lookupOwner = oid
 		}
-		stamp, err := json.Marshal(nowStr)
-		if err != nil {
-			return
-		}
-		entry["requested_at"] = stamp
-		updated, err := json.Marshal(entry)
-		if err != nil {
-			return
-		}
-		repos[i] = updated
-		found = true
-		break
 	}
-	if !found {
-		added, err := json.Marshal(apiv3.StoredRepositoryRefusal{Name: repoName, Path: rawPath, RequestedAt: nowStr})
-		if err != nil {
-			return
-		}
-		repos = append(repos, added)
+	target, err := s.stores.RepoApprovals.FindActiveMachineForApproval(ctx, lookupOwner, strings.TrimSpace(refusal.MachineName), refusal.ActorMachineID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return machinesports.MachineOwnerTarget{}, false, nil
 	}
-	listed, err := json.Marshal(repos)
 	if err != nil {
-		return
+		return machinesports.MachineOwnerTarget{}, false, err
 	}
-	caps["repositories"] = listed
-	updatedRaw, mErr := json.Marshal(caps)
-	if mErr != nil {
-		return
-	}
-	_ = s.stores.RepoApprovals.UpdateInstallationCapabilities(ctx, inst.ID, updatedRaw)
+	return target, target.MachineID > 0 && target.OwnerUserID > 0, nil
 }
 
-// ListUnapprovedRepositories returns unapproved repositories across all active
-// machines owned by ownerUserID, merged with in-memory refused repositories.
+func (s *Service) repositoryRequestBlocked(ctx context.Context, machineID int64, key, rawPath string) (bool, error) {
+	state, err := s.stores.RepoApprovals.GetRepositoryInventoryChoiceState(ctx, machineID, key)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return false, err
+	}
+	if err == nil {
+		norm := strings.ToLower(strings.TrimSpace(state))
+		if norm == "confirmed" || norm == "excluded" {
+			return true, nil
+		}
+	}
+	ignoredKeys, err := s.stores.RepoApprovals.ListIgnoredRepoKeysForMachine(ctx, machineID)
+	if err != nil {
+		return false, err
+	}
+	for _, k := range ignoredKeys {
+		if k == rawPath || domain.SameRepoPath(k, key) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// ListUnapprovedRepositories returns the repositories of active machines owned by
+// ownerUserID that were asked for approval; a folder only declared by a scan is left out.
 func (s *Service) ListUnapprovedRepositories(
 	ctx context.Context,
 	ownerUserID int64,
-	inMemoryRefused []PendingRefusedRepo,
 ) (UnapprovedReposResult, error) {
 	if ownerUserID <= 0 {
 		return UnapprovedReposResult{}, nil
@@ -236,7 +181,7 @@ func (s *Service) ListUnapprovedRepositories(
 	inv := classifyMachineInventoryChoices(choices)
 	ignoredRepos := buildIgnoredReposMap(ignored)
 
-	candidates := make(map[StaleRefusedRepoKey]*repoCandidateAcc)
+	candidates := make(map[repoCandidateKey]*repoCandidateAcc)
 	mergeInstallationRepoCandidates(candidates, machineNames, inv.toolState, installs)
 	for _, dc := range inv.detectedChoices {
 		overrideName := dc.requestedName != ""
@@ -246,18 +191,14 @@ func (s *Service) ListUnapprovedRepositories(
 		}
 		upsertRepoCandidate(candidates, machineNames, dc.machineID, dc.key, dc.key, name, "", dc.requestedAt, overrideName)
 	}
-	for _, rec := range inMemoryRefused {
-		ts := rec.RequestedAt
-		upsertRepoCandidate(candidates, machineNames, rec.MachineID, rec.Key, rec.Path, rec.Name, rec.Tool, &ts, false)
-	}
 
-	filtered, stale := filterUnapprovedRepoCandidates(candidates, inv.repoState, inv.trustedRoots, ignoredRepos)
-	sortUnapprovedRepoCandidates(filtered)
+	filtered := filterUnapprovedRepoCandidates(candidates, inv.repoState, inv.trustedRoots, ignoredRepos)
+	requested := keepRequestedRepoCandidates(filtered)
+	sortUnapprovedRepoCandidates(requested)
 
 	return UnapprovedReposResult{
-		Candidates:       toUnapprovedRepoCandidates(filtered),
-		StaleRefusedKeys: stale,
-		MachineNames:     machineNames,
+		Candidates:   toUnapprovedRepoCandidates(requested),
+		MachineNames: machineNames,
 	}, nil
 }
 
@@ -268,18 +209,23 @@ type detectedRepoChoice struct {
 	requestedName string
 }
 
+type trustedRootChoice struct {
+	key       string
+	decidedAt time.Time
+}
+
 type classifiedInventoryChoices struct {
 	toolState       map[int64]map[string]string
 	repoState       map[int64]map[string]string
 	detectedChoices []detectedRepoChoice
-	trustedRoots    map[int64][]string
+	trustedRoots    map[int64][]trustedRootChoice
 }
 
 func classifyMachineInventoryChoices(rows []machinesports.RepoApprovalInventoryChoiceRow) classifiedInventoryChoices {
 	out := classifiedInventoryChoices{
 		toolState:    make(map[int64]map[string]string),
 		repoState:    make(map[int64]map[string]string),
-		trustedRoots: make(map[int64][]string),
+		trustedRoots: make(map[int64][]trustedRootChoice),
 	}
 	for _, r := range rows {
 		kind := strings.ToLower(strings.TrimSpace(r.Kind))
@@ -314,7 +260,7 @@ func classifyMachineInventoryChoices(rows []machinesports.RepoApprovalInventoryC
 		case "trusted_root":
 			if st == "confirmed" {
 				if ck := domain.CanonicalRepoPathKey(r.Key); ck != "" {
-					out.trustedRoots[r.MachineID] = append(out.trustedRoots[r.MachineID], ck)
+					out.trustedRoots[r.MachineID] = append(out.trustedRoots[r.MachineID], trustedRootChoice{key: ck, decidedAt: r.DecidedAt})
 				}
 			}
 		}
@@ -345,7 +291,7 @@ type repoCandidateAcc struct {
 }
 
 func upsertRepoCandidate(
-	candidates map[StaleRefusedRepoKey]*repoCandidateAcc,
+	candidates map[repoCandidateKey]*repoCandidateAcc,
 	machineNames map[int64]string,
 	mid int64,
 	key, rawPath, name, tool string,
@@ -356,7 +302,7 @@ func upsertRepoCandidate(
 	if key == "" || mName == "" {
 		return
 	}
-	k := StaleRefusedRepoKey{MachineID: mid, Key: key}
+	k := repoCandidateKey{MachineID: mid, Key: key}
 	c := candidates[k]
 	if c == nil {
 		p := strings.TrimSpace(rawPath)
@@ -396,7 +342,7 @@ func upsertRepoCandidate(
 }
 
 func mergeInstallationRepoCandidates(
-	candidates map[StaleRefusedRepoKey]*repoCandidateAcc,
+	candidates map[repoCandidateKey]*repoCandidateAcc,
 	machineNames map[int64]string,
 	toolState map[int64]map[string]string,
 	installs []machinesports.MachineInstallationCapsRow,
@@ -453,21 +399,29 @@ func extractRepoRequestedAtMap(rawCaps []byte) map[string]time.Time {
 }
 
 func filterUnapprovedRepoCandidates(
-	candidates map[StaleRefusedRepoKey]*repoCandidateAcc,
+	candidates map[repoCandidateKey]*repoCandidateAcc,
 	repoState map[int64]map[string]string,
-	trustedRoots map[int64][]string,
+	trustedRoots map[int64][]trustedRootChoice,
 	ignoredRepos map[int64]map[string]bool,
-) ([]*repoCandidateAcc, []StaleRefusedRepoKey) {
+) []*repoCandidateAcc {
 	filtered := make([]*repoCandidateAcc, 0, len(candidates))
-	var stale []StaleRefusedRepoKey
 	for _, c := range candidates {
 		if isRepoExcludedOrCovered(c, repoState, trustedRoots, ignoredRepos) {
-			stale = append(stale, StaleRefusedRepoKey{MachineID: c.machineID, Key: c.key})
 			continue
 		}
 		filtered = append(filtered, c)
 	}
-	return filtered, stale
+	return filtered
+}
+
+func keepRequestedRepoCandidates(candidates []*repoCandidateAcc) []*repoCandidateAcc {
+	requested := make([]*repoCandidateAcc, 0, len(candidates))
+	for _, c := range candidates {
+		if c.requestedAt != nil && !c.requestedAt.IsZero() {
+			requested = append(requested, c)
+		}
+	}
+	return requested
 }
 
 func isRepoIgnored(c *repoCandidateAcc, ignoredRepos map[int64]map[string]bool) bool {
@@ -477,35 +431,28 @@ func isRepoIgnored(c *repoCandidateAcc, ignoredRepos map[int64]map[string]bool) 
 func isRepoExcludedOrCovered(
 	c *repoCandidateAcc,
 	repoState map[int64]map[string]string,
-	trustedRoots map[int64][]string,
+	trustedRoots map[int64][]trustedRootChoice,
 	ignoredRepos map[int64]map[string]bool,
 ) bool {
-	if repoState[c.machineID] != nil {
-		st := repoState[c.machineID][c.key]
-		if st == "confirmed" || st == "excluded" {
-			return true
-		}
-		if st == "detected" && c.requestedAt != nil && !c.requestedAt.IsZero() {
-			return isRepoIgnored(c, ignoredRepos)
-		}
+	if st := repoState[c.machineID][c.key]; st == "confirmed" || st == "excluded" {
+		return true
 	}
 	for _, root := range trustedRoots[c.machineID] {
-		if domain.PathUnderRoot(c.key, root) {
+		if domain.PathUnderRoot(c.key, root.key) && rootConfirmedAfterRequest(root, c) {
 			return true
 		}
 	}
 	return isRepoIgnored(c, ignoredRepos)
 }
 
-func sortUnapprovedRepoCandidates(filtered []*repoCandidateAcc) {
-	sort.Slice(filtered, func(i, j int) bool {
-		a, b := filtered[i], filtered[j]
-		aHas := a.requestedAt != nil && !a.requestedAt.IsZero()
-		bHas := b.requestedAt != nil && !b.requestedAt.IsZero()
-		if aHas != bHas {
-			return aHas
-		}
-		if aHas && !a.requestedAt.Equal(*b.requestedAt) {
+func rootConfirmedAfterRequest(root trustedRootChoice, c *repoCandidateAcc) bool {
+	return c.requestedAt == nil || root.decidedAt.After(*c.requestedAt)
+}
+
+func sortUnapprovedRepoCandidates(requested []*repoCandidateAcc) {
+	sort.Slice(requested, func(i, j int) bool {
+		a, b := requested[i], requested[j]
+		if !a.requestedAt.Equal(*b.requestedAt) {
 			return a.requestedAt.After(*b.requestedAt)
 		}
 		if a.machine != b.machine {
@@ -518,9 +465,9 @@ func sortUnapprovedRepoCandidates(filtered []*repoCandidateAcc) {
 	})
 }
 
-func toUnapprovedRepoCandidates(filtered []*repoCandidateAcc) []UnapprovedRepoCandidate {
-	out := make([]UnapprovedRepoCandidate, 0, len(filtered))
-	for _, c := range filtered {
+func toUnapprovedRepoCandidates(requested []*repoCandidateAcc) []UnapprovedRepoCandidate {
+	out := make([]UnapprovedRepoCandidate, 0, len(requested))
+	for _, c := range requested {
 		tools := make([]string, 0, len(c.tools))
 		for tName := range c.tools {
 			tools = append(tools, tName)
@@ -533,7 +480,7 @@ func toUnapprovedRepoCandidates(filtered []*repoCandidateAcc) []UnapprovedRepoCa
 			Path:        c.path,
 			Name:        c.name,
 			Tools:       tools,
-			RequestedAt: c.requestedAt,
+			RequestedAt: *c.requestedAt,
 		})
 	}
 	return out

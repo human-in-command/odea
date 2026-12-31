@@ -13,7 +13,7 @@ import (
 func completeCallbacks() Deps {
 	return Deps{
 		VerifyThreadLaunchAccess:       func(context.Context, domain.Actor, int64) error { return nil },
-		RecordRepoApprovalRefusal:      func(context.Context, domain.Actor, string, string, string, string, error) {},
+		RecordRepoApprovalRefusal:      func(context.Context, domain.Actor, string, string, string, error) {},
 		IsNewcomerGuideActive:          func(context.Context, domain.Actor) bool { return false },
 		LoadSessionSpaces:              func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) { return nil, nil },
 		PublishSessionTeamUIEventAsync: func(context.Context, []int64, domain.LiveEvent) {},

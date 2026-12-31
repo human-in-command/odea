@@ -39,6 +39,7 @@ describe('For You unapproved repository approval cards', () => {
     assert.equal(en.approvedToast, 'Approved repository alpha on workstation-1.');
     assert.equal(en.ignoredToast, 'Ignored repository alpha on workstation-1.');
     assert.deepEqual(en.tools, ['claude-code', 'gemini']);
+    assert.equal(en.requestedAt, '2026-12-08T10:02:00Z');
 
     const fr = unapprovedRepositoryView(repo, 'fr');
     assert.equal(fr.title, 'Approuver le dépôt alpha sur workstation-1 ?');

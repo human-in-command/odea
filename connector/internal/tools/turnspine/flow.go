@@ -97,7 +97,7 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 		finished := cv.SpineTerminated()
 		c.Mu.Unlock()
 		if finished {
-			c.credentials.forget(cv.SpineKey())
+			c.credentials.Forget(cv.SpineKey())
 			EraseTurn(c, cv, t)
 			c.SpineJournal("spawn %s: ended during its first turn (%s)", cv.SpineName(), ExitCode(errTurn))
 			break
@@ -144,7 +144,7 @@ func FollowFirstTurn[C BaseConv](c *Core[C], cv C, t Turn, argv []string, folder
 func foldFacts[C BaseConv](c *Core[C], cv C, output, errs string) (Facts, string) {
 	output, errs, masked := maskTurn(c, cv, output, errs)
 	f := c.CollectFacts(cv, output, errs)
-	c.credentials.forget(cv.SpineKey())
+	c.credentials.Forget(cv.SpineKey())
 	if !masked {
 		f = withoutTurnText(f)
 	}
@@ -411,7 +411,7 @@ func ReportTurn[C BaseConv](c *Core[C], prep TurnPrep[C], t Turn, batch []Entry,
 	finished := cv.SpineTerminated()
 	c.Mu.Unlock()
 	if finished {
-		c.credentials.forget(cv.SpineKey())
+		c.credentials.Forget(cv.SpineKey())
 		c.SpineJournal("conversation %s: turn finished (%s)", cv.SpineName(), code)
 		return BatchResult{Outcome: TurnAbandon}
 	}

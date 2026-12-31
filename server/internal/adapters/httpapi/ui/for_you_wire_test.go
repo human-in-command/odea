@@ -278,21 +278,22 @@ func TestForYouPayloadMatchesFormerMap(t *testing.T) {
 			"machine_id":   int64(1),
 			"name":         "repo & co",
 			"path":         "/srv/work/repo",
-			"requested_at": nil,
+			"requested_at": "2026-12-20T09:00:00Z",
 			"spaces":       []string{"work"},
 			"tools":        []string{"claude"},
 		}),
 	}
 	unapprovedAfter := []httpx.ForYouUnapprovedRepoJSON{
 		{
-			AllSpaces: false,
-			Key:       "/srv/work/repo",
-			Machine:   "box",
-			MachineID: 1,
-			Name:      "repo & co",
-			Path:      "/srv/work/repo",
-			Spaces:    []string{"work"},
-			Tools:     []string{"claude"},
+			AllSpaces:   false,
+			Key:         "/srv/work/repo",
+			Machine:     "box",
+			MachineID:   1,
+			Name:        "repo & co",
+			Path:        "/srv/work/repo",
+			RequestedAt: "2026-12-20T09:00:00Z",
+			Spaces:      []string{"work"},
+			Tools:       []string{"claude"},
 		},
 	}
 

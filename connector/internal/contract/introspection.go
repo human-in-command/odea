@@ -4,6 +4,7 @@ package contract
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"odea/shared/apiv3"
@@ -90,7 +91,7 @@ var Vocabulary = []Capability{
 		func(a any) bool { _, ok := a.(Updates); return ok },
 		func(a, c any) string { return a.(Updates).UpdateCondition(inst(c)) }},
 	{"odea/host.credential.inject", LevelTool, ScopeInstallation, "AdaptateurOutil.injecter_secret",
-		func(a any) bool { _, ok := a.(AccountSecretConsumer); return ok },
+		takesKeyPerProcess,
 		func(a, c any) string { return "" }},
 	{"odea/host.fs.browse", LevelMachine, ScopeMachine, "AdaptateurMachine.parcourir",
 		func(a any) bool { _, ok := a.(Browses); return ok },
@@ -104,6 +105,13 @@ var Vocabulary = []Capability{
 	{"odea/account.slots.read", LevelProvider, ScopeAccount, "AdaptateurFournisseur.lire_places",
 		func(a any) bool { _, ok := a.(ReadsSlots); return ok },
 		func(a, c any) string { return a.(ReadsSlots).ReadSlotsCondition(account(c)) }},
+}
+
+func takesKeyPerProcess(adapter any) bool {
+	declared, ok := adapter.(AccessCapabilities)
+	return ok && slices.ContainsFunc(declared.AcceptedAccess(), func(rule apiv3.AcceptedAccess) bool {
+		return rule.Delivery == apiv3.KeyDeliveryPerProcessEnv
+	})
 }
 
 // methodName: the part after the dot (`lire_contexte`).

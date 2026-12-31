@@ -76,6 +76,8 @@ type batchPlan struct {
 	unit      string
 	outputDir string
 	sup       [][2]string
+	env       []string
+	lease     contract.LeasedCredential
 }
 
 // planBatch: the pre-flight of a batch. ok=false with the outcome to return
@@ -154,10 +156,19 @@ func (a *Agent) planBatch(key string, file []entry) (plan batchPlan, outcome int
 	if id.Model != "" && !caps.ModelFlag {
 		sup = append(sup, [2]string{"VIBE_ACTIVE_MODEL", id.Model})
 	}
-	if err := a.checkGlobalMCP(a.turnEnv(a.confEnv(), role, sup)); err != nil {
+	env := a.turnEnv(a.confEnv(), role, sup)
+	if err := a.checkGlobalMCP(env); err != nil {
 		return batchPlan{}, a.refused(key, err), false
 	}
-	return batchPlan{c: c, id: id, resumed: resumed, role: role, argv: argv, unit: unit, outputDir: outputDir, sup: sup}, 0, true
+	lease, err := a.resumeCredential(c.access(), id.SID, folder, env)
+	if err != nil {
+		if turnspine.AbandonRefusedTurn(a.journal, a.ReportFailure, key, err) {
+			return batchPlan{}, turnspine.TurnGaveUp, false
+		}
+		return batchPlan{}, a.refused(key, err), false
+	}
+	return batchPlan{c: c, id: id, resumed: resumed, role: role, argv: argv, unit: unit, outputDir: outputDir,
+		sup: sup, env: a.accessEnv(env, lease), lease: lease}, 0, true
 }
 
 // refused: journals and reports a pre-flight refusal.
@@ -182,8 +193,9 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 		return outcome
 	}
 	c := plan.c
+	a.keepCredential(c, plan.lease)
 	startedAt := time.Now()
-	t, scope, err := a.launchProcess(plan.argv, c.Folder, a.turnEnv(a.confEnv(), plan.role, plan.sup), plan.unit)
+	t, scope, err := a.launchProcess(plan.argv, c.Folder, plan.env, plan.unit)
 	if err != nil {
 		if plan.outputDir != "" {
 			_ = os.RemoveAll(plan.outputDir)
@@ -221,14 +233,15 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 	finished := c.Terminated
 	a.mu.Unlock()
 	if finished {
+		a.keys.Forget(key)
 		a.journal("conversation %s: resume turn finished (%s, session %s)", key, code, plan.resumed)
 		return turnspine.TurnAbandon
 	}
 	errs := t.Errors()
-	r := a.collectResult(c, output, errs, errTurn, plan.outputDir, startedAt)
+	r, errs := a.collectResult(c, output, errs, errTurn, plan.outputDir, startedAt)
 	a.noteResult(c, r)
 	if err := r.Err(); err != nil {
-		a.reportRateLimit(r)
+		a.reportRateLimit(c, r)
 		err = withErrors(fmt.Errorf("%w (%s)", err, code), errs)
 		a.journal("conversation %s: resume turn failed (%s, session %s), %d message(s) requeued: %v",
 			key, code, plan.resumed, len(file), contract.JournalCause(err.Error()))
@@ -237,13 +250,16 @@ func (a *Agent) runBatch(key string, batch []turnspine.Entry) int {
 			a.TurnGaveUp(key, false, err.Error())
 			return turnspine.TurnGaveUp
 		}
+		if a.refusedKey(c, false, r.ErrStatus, err.Error()) {
+			return turnspine.TurnGaveUp
+		}
 		if !r.RateLimited() {
 			a.TurnFailed(key, false, err.Error())
 		}
 		return turnspine.TurnFailed
 	}
 	a.journal("conversation %s: resume turn completed (%s, session %s, %s)", key, code, plan.resumed, a.saidReply(c, r.Text))
-	a.TurnSucceeded(key)
+	a.TurnSucceededWithCredential(key, a.fingerprintOf(c))
 	return turnspine.TurnEntered
 }
 

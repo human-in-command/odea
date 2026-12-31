@@ -85,22 +85,30 @@ func (a *Agent) OnPlanExhausted(fn func(provider, window string, resumed time.Ti
 }
 
 // reportRateLimit: reports a 429 or quota exhaustion on Mistral to Odea at once.
-func (a *Agent) reportRateLimit(r Result) {
+func (a *Agent) reportRateLimit(conv *conversation, r Result) {
 	window, resumed, ok := r.QuotaWindow(time.Now())
 	if !ok {
 		return
 	}
 	a.mu.Lock()
-	cb := a.onPlan
+	cb, scoped, sessionID, managed := a.onPlan, a.onScopedPlan, conv.SID, conv.Managed
 	a.mu.Unlock()
-	if cb == nil {
+	if cb == nil && scoped == nil {
 		return
 	}
 	detail := summary(r.ErrMessage, "429")
 	if len(detail) > 120 {
 		detail = detail[:120]
 	}
-	cb(Provider, window, resumed, detail)
+	if scoped == nil {
+		cb(Provider, window, resumed, detail)
+		return
+	}
+	event := contract.OutOfCreditEvent{Provider: Provider, Window: window, ResumesAt: resumed, Detail: detail}
+	if managed != nil {
+		event.ToolAccountID, event.Tool, event.SessionID = managed.ToolAccountID, Tool, sessionID
+	}
+	scoped(event)
 }
 
 // NextUTCMidnight (pure): next UTC midnight.

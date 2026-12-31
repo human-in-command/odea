@@ -61,9 +61,9 @@ func EnvValue(env []string, name string) string {
 	return ""
 }
 
-// stripComments turns JSON with comments and trailing commas into plain JSON,
+// StripComments turns JSON with comments and trailing commas into plain JSON,
 // leaving string contents untouched. Pure.
-func stripComments(raw []byte) []byte {
+func StripComments(raw []byte) []byte {
 	out := make([]byte, 0, len(raw))
 	comma := -1 // position in out of a comma not yet followed by a value
 	for idx := 0; idx < len(raw); {

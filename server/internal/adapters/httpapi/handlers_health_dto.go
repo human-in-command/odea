@@ -450,11 +450,11 @@ func (rt *Router) verifyThreadLaunchAccess(ctx context.Context, actor domain.Act
 	return nil
 }
 
-func (rt *Router) recordRepoApprovalRefusal(ctx context.Context, actor domain.Actor, machine, tool, repo, cwd string, err error) {
+func (rt *Router) recordRepoApprovalRefusal(ctx context.Context, actor domain.Actor, machine, tool, cwd string, err error) {
 	if rt.machinesHandler == nil {
 		return
 	}
-	rt.machinesHandler.RecordRepositoryApprovalRefusal(ctx, actor, machine, tool, repo, cwd, err)
+	rt.machinesHandler.RecordRepositoryApprovalRefusal(ctx, actor, machine, tool, cwd, err)
 }
 
 func (rt *Router) isNewcomerGuideActive(ctx context.Context, actor domain.Actor) bool {

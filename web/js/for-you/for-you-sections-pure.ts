@@ -316,7 +316,7 @@ export function unapprovedRepositoryView(repo: Partial<UnapprovedRepo> | null | 
   const fallbackName = cleanPath ? cleanPath.slice(cleanPath.lastIndexOf('/') + 1) : '';
   const name = String((repo && repo.name) || '').trim() || fallbackName || key;
   const tools = repo && Array.isArray(repo.tools) ? repo.tools.filter(Boolean) : [];
-  const requestedAt = (repo && repo.requested_at) || null;
+  const requestedAt = repo?.requested_at ?? '';
   const id = `${machine}:${key}`;
   const title = machine
     ? translate(lang, 'pt.repo_approve_title_machine', { name, machine })

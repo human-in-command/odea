@@ -43029,7 +43029,7 @@ components:
             - string
             - 'null'
     ForYouUnapprovedRepoJSON:
-      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is null when no spawn refusal has been recorded; tools and spaces are always [], never null.
+      description: ForYouUnapprovedRepoJSON is one unapproved repository card in For You. requested_at is the time the owner was asked to approve it; tools and spaces are always [], never null.
       type: object
       required:
         - all_spaces
@@ -43072,9 +43072,7 @@ components:
             - string
             - 'null'
         requested_at:
-          type:
-            - string
-            - 'null'
+          type: string
         spaces:
           type:
             - array

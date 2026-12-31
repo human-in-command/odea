@@ -86,7 +86,7 @@ func TestMachinesOverviewNamesAnUnreadProjectIndex(t *testing.T) {
 		LoadSessionSpaces: func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) {
 			return map[int64]domain.SpaceSet{11: {Unreadable: true}}, []apiv3.UnreadPart{apiv3.UnreadPartProjectIndex}
 		},
-	}, refusedRepos: newRefusedRepoStore()}
+	}}
 	req := httptest.NewRequest(http.MethodGet, "/api/v3/machines?context=work", nil)
 	req = req.WithContext(context.WithValue(req.Context(), httpx.ActorContextKey{}, domain.Actor{Kind: domain.ActorOperator, UserID: 7}))
 	rec := httptest.NewRecorder()
