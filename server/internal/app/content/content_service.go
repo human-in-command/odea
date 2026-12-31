@@ -31,6 +31,7 @@ type Stores struct {
 	Documents          contentports.DocumentRepository
 	Attachments        contentports.AttachmentRepository
 	AttachmentArchive  contentports.AttachmentArchiveRepository
+	AttachmentShare    contentports.AttachmentShareRepository
 	Decks              contentports.DeckReadRepository
 	DeckBulk           contentports.DeckBulkReadRepository
 	DeckLifecycle      contentports.DeckLifecycleRepository
@@ -43,7 +44,6 @@ type Stores struct {
 	BlockPanels        contentports.BlockPanelRepository
 	PanelClaims        contentports.PanelClaimRepository
 	BlockArchives      contentports.BlockArchiveRepository
-	BlockCorrections   contentports.BlockCorrectionRepository
 	ProposalAccepts    contentports.ProposalAcceptRepository
 	BlockEditReads     contentports.BlockEditReadRepository
 	BlockEditWrites    contentports.BlockEditWriteRepository
@@ -53,6 +53,7 @@ type Stores struct {
 	DeckReviews        contentports.DeckReviewRepository
 	DeckCorrections    contentports.DeckCorrectionRepository
 	RoundAnswers       contentports.RoundAnswerRepository
+	DeckFavorites      contentports.DeckFavoriteRepository
 	DeckThreadPolicies contentports.DeckThreadPolicyRepository
 	DeckThreadLinks    contentports.DeckThreadLinkRepository
 	DeckThreadWrites   contentports.DeckThreadWriteRepository
@@ -386,6 +387,9 @@ func (s *Service) requireGatewayActor(ctx context.Context, actor domain.Actor) (
 	}
 	if !gw.ExpiresAt.After(now) {
 		return domain.GatewayRecord{}, domain.Unauthorized(apiv3.CodeExpiredToken, "Gateway has expired.", "Request a new gateway invitation.")
+	}
+	if gw.IssuerSuspended {
+		return domain.GatewayRecord{}, domain.RefuseGatewayClosed()
 	}
 	return gw, nil
 }

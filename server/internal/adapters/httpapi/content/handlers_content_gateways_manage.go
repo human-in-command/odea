@@ -317,18 +317,23 @@ func (h *Handler) handleGetGatewayDocument(w http.ResponseWriter, r *http.Reques
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
-	doc, err := h.deps.Content.GetGatewayDocument(r.Context(), actor, docID)
+	doc, files, err := h.deps.Content.GetGatewayDocument(r.Context(), actor, docID)
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
 	}
+	attachments := make([]guestMessageAttachmentJSON, 0, len(files))
+	for _, f := range files {
+		attachments = append(attachments, guestAttachmentToJSON(f.ID, f.Name, f.ContentType))
+	}
 	httpx.WriteJSON(w, http.StatusOK, gatewayDocumentResponse{
-		ID:      doc.ID,
-		Title:   doc.Title,
-		Content: doc.Content,
-		Version: doc.Version,
-		Author:  doc.Author.Name,
-		At:      doc.CreatedAt.UTC().Format(time.RFC3339Nano),
+		ID:          doc.ID,
+		Title:       doc.Title,
+		Content:     doc.Content,
+		Attachments: attachments,
+		Version:     doc.Version,
+		Author:      doc.Author.Name,
+		At:          doc.CreatedAt.UTC().Format(time.RFC3339Nano),
 	})
 }
 

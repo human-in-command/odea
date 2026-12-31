@@ -21,6 +21,7 @@ func lot1aStores(repo *lot1aOrchRepo) Stores {
 		Quotas:              repo,
 		Installations:       repo,
 		InstallAccounts:     repo,
+		MachineAccess:       repo,
 		Launches:            repo,
 		LaunchApprovals:     repo,
 		Actions:             repo,
@@ -79,7 +80,7 @@ func newTestMessagingService(tx ports.TxManager, repo any, auth messagingports.U
 		stores.Receipts, _ = repo.(messagingports.ReceiptRepository)
 		stores.MessageDelivery, _ = repo.(messagingports.MessageDeliveryRepository)
 		stores.Conduct, _ = repo.(messagingports.GovernanceConductRepository)
-		stores.GoalReminders, _ = repo.(messagingports.GoalReminderCounter)
+		stores.Reminders, _ = repo.(messagingports.ReminderReader)
 		stores.Decisions, _ = repo.(messagingports.DecisionRepository)
 		stores.RequestDetail, _ = repo.(messagingports.RequestDetailRepository)
 		stores.ThreadDecisions, _ = repo.(messagingports.ThreadDecisionsRepository)

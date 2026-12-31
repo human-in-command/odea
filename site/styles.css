@@ -113,7 +113,7 @@ html:not(.js) .film-ctrl,.film-ctrl[hidden]{display:none}
 .stage-frame{position:relative;aspect-ratio:16/10;border-radius:14px;overflow:hidden;background:var(--sf);box-shadow:0 0 0 1px rgb(var(--ed)/.12),var(--drop)}
 .stage-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--bg);opacity:0;transition:opacity .35s}
 .stage-frame img.on{opacity:1}
-.stage-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s}
+.stage-loop{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .35s;pointer-events:none}
 .stage-loop.on{opacity:1}
 .film-ctrl.loop-ctrl{top:auto;left:auto;right:14px;bottom:14px}
 .loop-ctrl.is-held .ic-pause{display:none}
@@ -269,6 +269,22 @@ pre i{font-style:normal;color:var(--fa)}
 .fl{font-size:14px;color:var(--mu);max-width:60em;margin-top:14px}
 .fl a{color:var(--iv);border-bottom:1px solid rgb(var(--ed)/.18)}
 .fl a:hover{color:var(--go);border-color:var(--go)}
+
+img.zoomable{cursor:zoom-in}
+.stage-frame img:not(.on),.net img:not(.on){pointer-events:none}
+html.zoom-open{overflow:hidden}
+.zoom{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;color:var(--iv)}
+.zoom::backdrop{background:color-mix(in srgb,var(--bg) 92%,transparent)}
+.zoom-box{position:absolute;inset:0;display:flex;overflow:auto;overscroll-behavior:contain;padding:clamp(56px,8vh,84px) clamp(16px,4vw,64px) clamp(16px,3vh,40px)}
+.zoom-box img{display:block;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;background:var(--sf);box-shadow:0 0 0 1px rgb(var(--ed)/.14),var(--drop)}
+.zoom-close{position:absolute;top:14px;right:14px;z-index:1;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sf);color:var(--iv);box-shadow:inset 0 0 0 1px rgb(var(--ed)/.24);transition:box-shadow .2s}
+.zoom-close:hover{box-shadow:inset 0 0 0 1px rgb(var(--ed)/.44)}
+.zoom-close svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+@media(max-width:720px){
+  .zoom-box{padding-inline:12px}
+  .zoom-box img{width:100%;max-width:none;max-height:none}
+  .zoom-box img.wide{flex:none;width:auto;height:min(70vh,var(--h));height:min(70dvh,var(--h))}
+}
 
 /* footer */
 .credits{padding:clamp(56px,6vw,90px) var(--px) 44px}

@@ -179,6 +179,18 @@ class BuildTests(unittest.TestCase):
             hreflangs = {l.attrib["hreflang"] for l in links}
             self.assertEqual(hreflangs, {x["code"] for x in build.LANGUAGES} | {"x-default"})
 
+    def test_every_language_has_the_zoom_dialog_with_its_close_label(self) -> None:
+        out = self.tmp / "zoom12"
+        build.generate(HERE, out, film_dir=self.film_dir)
+        for item in build.LANGUAGES:
+            code = item["code"]
+            page = out / ("index.html" if not item["dir"] else f"{item['dir']}/index.html")
+            content = page.read_text(encoding="utf-8")
+            label = json.loads((HERE / "texts" / f"{code}.json").read_text(encoding="utf-8"))["shots"]["close"]
+            self.assertEqual(content.count('<dialog class="zoom" id="zoom">'), 1)
+            self.assertIn(f'<button type="button" class="zoom-close" id="zoom-close" autofocus aria-label="{html.escape(label)}"', content)
+            self.assertNotIn("zoomable", content, "the zoom state is set by app.js, not by the markup")
+
     def film_referenced(self, out: pathlib.Path, code: str) -> set[str]:
         content = (out / build.LANG_BY_CODE[code]["dir"] / "index.html").read_text(encoding="utf-8")
         return set(re.findall(r"film-[\w-]+\.(?:av1\.mp4|mp4|webp)", content))

@@ -1,10 +1,8 @@
 package delivery
 
-// `odea off` on the service side (formerly `agora-off`): the session is no
-// longer delivered to (without dropping anything in it), then it is detached
-// at Odea. The unsubscription mark (one per session key, which the hook
-// shim reads at startup) is set by the command itself, which needs nobody to
-// write it; `odea on` erases it, without the service.
+// `odea off` on the service side: the session stops receiving messages, nothing is dropped in it, then it is detached at Odea.
+// The unsubscription mark (one per session key, read by the hook shim at startup) is set by the command itself, which needs no service.
+// `odea on` erases it.
 
 import (
 	"encoding/json"
@@ -16,7 +14,6 @@ import (
 	"odea/connector/internal/local"
 )
 
-// Unsubscription: what `off` needs.
 type Unsubscription struct {
 	Call       Call
 	Deliverer  *Deliverer // nil: delivery turned off
@@ -194,8 +191,6 @@ type offFullReply struct {
 	RepositoryQuestion string `json:"repository_question,omitempty"`
 }
 
-// Off: the `off` signal, `{session_id?, session_key?, hints?}`. Returns
-// `{code, output, delivery, detachment, session_key}` as raw JSON bytes.
 func (d *Unsubscription) Off(raw json.RawMessage, pid int, aPID bool) ([]byte, error) {
 	r := d.offTyped(raw, pid, aPID)
 	if r.simple {
@@ -211,7 +206,6 @@ func (d *Unsubscription) Off(raw json.RawMessage, pid int, aPID bool) ([]byte, e
 	})
 }
 
-// forget: a pending declaration of this key is no longer to be made.
 func (a *Welcome) forget(key string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

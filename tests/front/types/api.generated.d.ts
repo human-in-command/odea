@@ -48,6 +48,15 @@ export interface Apiv3AcceptFreeToolResponse {
   delegation_id: number;
 }
 
+/** Go: odea/shared/apiv3.AccessMode */
+export type Apiv3AccessMode = 'api_key' | 'keyless' | 'local' | 'login';
+
+/** Go: odea/shared/apiv3.AccessReasonCode */
+export type Apiv3AccessReasonCode = 'credential_missing' | 'credit_exhausted' | 'key_refused_by_provider' | 'local_credential_conflict' | 'local_endpoint_offline' | 'local_slots_full' | 'login_expired' | 'login_missing' | 'login_refused' | 'machine_not_allowed' | 'machine_offline' | 'no_injectable_tool' | 'probe_transient_error';
+
+/** Go: odea/shared/apiv3.AccessState */
+export type Apiv3AccessState = 'exhausted' | 'expired' | 'missing' | 'offline' | 'ready' | 'refused' | 'unknown';
+
 /** Go: odea/shared/apiv3.Action */
 export interface Apiv3Action {
   id: number;
@@ -414,6 +423,7 @@ export interface Apiv3BlockEditedResponse {
   deck_id: number;
   description: string | null;
   document_id: number;
+  favorite?: boolean;
   heading: string | null;
   heading_only: boolean;
   id: number;
@@ -474,6 +484,7 @@ export interface Apiv3BlockResponse {
   deck_id: number;
   description: string | null;
   document_id: number;
+  favorite?: boolean;
   heading: string | null;
   heading_only: boolean;
   id: number;
@@ -674,6 +685,7 @@ export interface Apiv3CatalogProvider {
   offer_policy?: Apiv3CatalogOfferPolicy;
   prompt_cache?: Record<string, Apiv3CatalogProviderCache>;
   cache_ratios?: Apiv3CatalogCacheRatios;
+  access_modes?: Apiv3AccessMode[];
 }
 
 /** Go: odea/shared/apiv3.CatalogProviderCache */
@@ -814,6 +826,7 @@ export interface Apiv3ConnectorConfigResponse {
   served_version: string;
   timezone?: string;
   confirmed: boolean;
+  managed_accounts?: Apiv3ManagedAccount[];
 }
 
 /** Go: odea/shared/apiv3.ConnectorFoldersResponse */
@@ -862,6 +875,18 @@ export interface Apiv3CreateWakeupResponse {
   system_message_id: number;
   line: string;
 }
+
+/** Go: odea/shared/apiv3.CredentialCustody */
+export type Apiv3CredentialCustody = 'external_tool' | 'none' | 'odea_managed';
+
+/** Go: odea/shared/apiv3.CredentialLeaseResponse */
+export interface Apiv3CredentialLeaseResponse {
+  credential: string;
+  fingerprint: string;
+}
+
+/** Go: odea/shared/apiv3.CredentialState */
+export type Apiv3CredentialState = 'absent' | 'exhausted' | 'revoked_by_provider' | 'unverified' | 'valid';
 
 /** Go: odea/shared/apiv3.DecisionCreatedResponse */
 export interface Apiv3DecisionCreatedResponse {
@@ -2090,6 +2115,10 @@ export interface Apiv3MachineInstallation {
   level: number;
   deprecated: boolean;
   mcp?: Apiv3InstallationMCP;
+  available_version?: string;
+  available_checked_at?: string;
+  available_compat_status?: Apiv3CompatStatus;
+  update?: Apiv3ToolUpdateProgress;
   launch_consent?: Apiv3LaunchConsent;
   consent_request?: Apiv3LaunchConsentRequest;
   decided_by?: string;
@@ -2247,6 +2276,17 @@ export interface Apiv3MachinesOverviewResponse {
   machines: Apiv3MachineOverview[] | null;
   tool_accounts: Apiv3OverviewToolAccount[] | null;
   unread?: Apiv3UnreadPart[];
+}
+
+/** Go: odea/shared/apiv3.ManagedAccount */
+export interface Apiv3ManagedAccount {
+  tool_account_id: number;
+  provider: string;
+  key: string;
+  label: string;
+  account_type: Apiv3ToolAccountType;
+  access_mode: Apiv3AccessMode;
+  payer: Apiv3AllowancePayer;
 }
 
 /** Go: odea/shared/apiv3.Mandate */
@@ -2654,6 +2694,9 @@ export interface Apiv3OverviewToolAccount {
   detected_billing_tier: Apiv3BillingTier;
   billing_tier_override: Apiv3BillingTier | null;
   effective_billing_tier: Apiv3BillingTier;
+  access_mode: Apiv3AccessMode;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   prompt_cache_ttl: Apiv3PromptCacheChoice | null;
@@ -4290,6 +4333,20 @@ export type Apiv3ToolAccountState = 'absent' | 'confirmed' | 'detected' | 'exclu
 /** Go: odea/shared/apiv3.ToolAccountType */
 export type Apiv3ToolAccountType = 'api' | 'local' | 'subscription';
 
+/** Go: odea/shared/apiv3.ToolUpdateFailure */
+export type Apiv3ToolUpdateFailure = 'tool_busy' | 'update_failed' | 'version_unchanged';
+
+/** Go: odea/shared/apiv3.ToolUpdateProgress */
+export interface Apiv3ToolUpdateProgress {
+  action_id: number;
+  state: Apiv3ActionState;
+  cause?: Apiv3ToolUpdateFailure;
+  version_after?: string;
+}
+
+/** Go: odea/shared/apiv3.ToolUpdateState */
+export type Apiv3ToolUpdateState = 'in_progress' | 'requested';
+
 /** Go: odea/shared/apiv3.TurnFailureResponse */
 export interface Apiv3TurnFailureResponse {
   said: boolean;
@@ -5133,6 +5190,32 @@ export interface Apiv3Withdrawal {
   withdrawn_by: string;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/auth.accessLinkAccountJSON */
+export interface AuthAccessLinkAccountJSON {
+  login: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.accessLinkJSON */
+export interface AuthAccessLinkJSON {
+  id: number;
+  user_id: number;
+  state: DomainAccessLinkState;
+  created_at: string;
+  expires_at: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.accessLinksJSON */
+export interface AuthAccessLinksJSON {
+  items: AuthAccessLinkJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminAccountStateJSON */
+export interface AuthAdminAccountStateJSON {
+  user_id: number;
+  login: string;
+  state: DomainOrgAccountState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/auth.adminConsoleEncryptionJSON */
 export interface AuthAdminConsoleEncryptionJSON {
   mode: DomainContentEncryptionMode;
@@ -5227,6 +5310,7 @@ export interface AuthAdminConsoleUserJSON {
   login: string;
   display_name: string;
   platform_admin: boolean;
+  kind: DomainAccountKind;
   state: DomainOrgAccountState;
   machine_count: number;
   session_count: number;
@@ -5237,6 +5321,34 @@ export interface AuthAdminConsoleUserJSON {
 export interface AuthAdminFeedbackListJSON {
   items: Apiv3AgentFeedback[] | null;
   count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminJournalEntryJSON */
+export interface AuthAdminJournalEntryJSON {
+  id: number;
+  kind: DomainJournalKind;
+  at: string;
+  actor_login: string | null;
+  actor_name: string | null;
+  subject: string | null;
+  team: string | null;
+  organization: string | null;
+  sign_in: AuthAdminJournalSignInJSON | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminJournalResponseJSON */
+export interface AuthAdminJournalResponseJSON {
+  items: AuthAdminJournalEntryJSON[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.adminJournalSignInJSON */
+export interface AuthAdminJournalSignInJSON {
+  ok: boolean;
+  ip: string;
+  origin: string;
+  browser: string;
+  method: string;
+  new_ip: boolean;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.adminRefusalsResponseJSON */
@@ -5314,6 +5426,13 @@ export interface AuthAuthRefusalEntryJSON {
   first_at: string;
   last_at: string;
   count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.createdAccessLinkJSON */
+export interface AuthCreatedAccessLinkJSON {
+  link: AuthAccessLinkJSON;
+  login: string;
+  url: string;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.feedbackTelemetryJSON */
@@ -5453,6 +5572,33 @@ export interface AuthTechnicalTelemetryJSON {
   ui_telemetry_24h: number;
   connector_incidents_24h: number;
   db_ok: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiAccountProfileResponseJSON */
+export interface AuthUiAccountProfileResponseJSON {
+  login: string;
+  display_name: string;
+  email: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowserJSON */
+export interface AuthUiBrowserJSON {
+  id: number;
+  browser: string;
+  ip: string;
+  signed_in_at: string;
+  last_used_on: string | null;
+  current: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowserSignOutResponseJSON */
+export interface AuthUiBrowserSignOutResponseJSON {
+  signed_out: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/auth.uiBrowsersResponseJSON */
+export interface AuthUiBrowsersResponseJSON {
+  items: AuthUiBrowserJSON[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/auth.uiCodeChangeResponseJSON */
@@ -5649,13 +5795,6 @@ export interface ContentAttachmentTokenResponse {
   expires_in_s: number;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/content.blockCorrectedResponse */
-export interface ContentBlockCorrectedResponse {
-  block: Apiv3BlockResponse;
-  proposal: ContentProposalDetailResponse;
-  woken: string[] | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/content.claimSecretResponse */
 export interface ContentClaimSecretResponse {
   erased: boolean;
@@ -5744,6 +5883,7 @@ export interface ContentGatewayDocumentDepositedJSON {
 /** Go: odea/server/internal/adapters/httpapi/content.gatewayDocumentResponse */
 export interface ContentGatewayDocumentResponse {
   at: string;
+  attachments: ContentGuestMessageAttachmentJSON[] | null;
   author: string;
   content: string;
   id: number;
@@ -5815,6 +5955,9 @@ export interface ContentGuestDocumentResponse {
 
 /** Go: odea/server/internal/adapters/httpapi/content.guestMessageAttachmentJSON */
 export interface ContentGuestMessageAttachmentJSON {
+  content_type: string;
+  id: number;
+  image: boolean;
   name?: string;
 }
 
@@ -5834,6 +5977,7 @@ export interface ContentGuestMessageResponse {
   author_handle: string;
   content: string;
   document: ContentGuestMessageDocumentJSON | null;
+  event?: DomainGuestThreadEvent;
   id: number;
   kind: DomainGuestMessageAuthorKind;
   mine: boolean;
@@ -6023,6 +6167,13 @@ export interface ContentUiBlockRemarkCreatedResponse {
   reader?: Apiv3DeckReaderDetail;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/content.uiDeckFavoritesResponse */
+export interface ContentUiDeckFavoritesResponse {
+  deck_id: number;
+  favorites: number[] | null;
+  reader?: Apiv3DeckReaderDetail;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/content.uiDeckListItemResponse */
 export interface ContentUiDeckListItemResponse {
   answered?: boolean;
@@ -6104,8 +6255,14 @@ export interface DomainAccessChangedEvent {
   to: Apiv3ThreadAccess;
 }
 
+/** Go: odea/server/internal/domain.AccessLinkState */
+export type DomainAccessLinkState = 'expired' | 'pending' | 'revoked' | 'used';
+
 /** Go: odea/server/internal/domain.AccountCreditState */
 export type DomainAccountCreditState = 'ok' | 'preventive' | 'wall';
+
+/** Go: odea/server/internal/domain.AccountKind */
+export type DomainAccountKind = 'administration' | 'person';
 
 /** Go: odea/server/internal/domain.AccountQuotaDelta */
 export interface DomainAccountQuotaDelta {
@@ -6580,6 +6737,9 @@ export interface DomainGoalEvent {
 /** Go: odea/server/internal/domain.GuestMessageAuthorKind */
 export type DomainGuestMessageAuthorKind = 'agent' | 'guest' | 'human' | 'system';
 
+/** Go: odea/server/internal/domain.GuestThreadEvent */
+export type DomainGuestThreadEvent = 'closed' | 'joined' | 'left' | 'reopened';
+
 /** Go: odea/server/internal/domain.GuideAgent */
 export interface DomainGuideAgent {
   machine_id: number;
@@ -6658,6 +6818,9 @@ export type DomainHumanSecretState = 'available' | 'consumed' | 'destroyed' | 'e
 
 /** Go: odea/server/internal/domain.IncidentKind */
 export type DomainIncidentKind = 'auto_handoff_suspended' | 'config_drift' | 'empty_turn' | 'health_alert' | 'hook_failure' | 'other' | 'session_stuck' | 'shim_error' | 'wake_failure';
+
+/** Go: odea/server/internal/domain.InvitationState */
+export type DomainInvitationState = 'expired' | 'pending' | 'revoked' | 'used';
 
 /** Go: odea/server/internal/domain.InviteApprovalAction */
 export type DomainInviteApprovalAction = 'lend_team' | 'thread_only';
@@ -6745,6 +6908,9 @@ export interface DomainJoinedEvent {
   refusals?: DomainChainRefusal[];
   session_id?: number;
 }
+
+/** Go: odea/server/internal/domain.JournalKind */
+export type DomainJournalKind = 'access_link_created' | 'access_link_expired' | 'access_link_revoked' | 'access_link_used' | 'account_created' | 'account_reactivated' | 'account_suspended' | 'administrator_given' | 'administrator_withdrawn' | 'invitation_created' | 'invitation_revoked' | 'machine_linked' | 'machine_removed' | 'member_added' | 'member_removed' | 'organization_created' | 'organization_renamed' | 'role_changed' | 'sign_in' | 'team_created' | 'team_removed';
 
 /** Go: odea/server/internal/domain.LaunchBlockerReason */
 export type DomainLaunchBlockerReason = 'connected_consent_required' | 'connected_no_accepted_tool' | 'connected_no_agent';
@@ -7350,6 +7516,12 @@ export interface DomainOpenedEvent {
 
 /** Go: odea/server/internal/domain.OrgAccountState */
 export type DomainOrgAccountState = 'active' | 'suspended';
+
+/** Go: odea/server/internal/domain.OrgRole */
+export type DomainOrgRole = 'admin' | 'guest' | 'member' | 'owner';
+
+/** Go: odea/server/internal/domain.OrganizationState */
+export type DomainOrganizationState = 'active' | 'suspended';
 
 /** Go: odea/server/internal/domain.PendingInviteState */
 export type DomainPendingInviteState = 'approved_team' | 'approved_thread' | 'cancelled' | 'pending' | 'refused';
@@ -10248,6 +10420,7 @@ export interface UiLaunchUnavailableOfferJSON {
 
 /** Go: odea/server/internal/adapters/httpapi/ui.loginItem */
 export interface UiLoginItem {
+  created_by?: string;
   at: string;
   browser: string;
   display_name: string | null;
@@ -10366,6 +10539,12 @@ export interface UiMachineRevokedJSON {
   sessions_ended: number;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.MachineToolUpdateResponse */
+export interface UiMachineToolUpdateResponse {
+  action_id: number;
+  state: Apiv3ToolUpdateState;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.meOrg */
 export interface UiMeOrg {
   id: number;
@@ -10404,6 +10583,7 @@ export interface UiMeUser {
   display_name: string;
   email: string;
   platform_admin: boolean;
+  kind: DomainAccountKind;
   state: DomainOrgAccountState;
   created_at: string;
 }
@@ -10511,6 +10691,13 @@ export interface UiOrgMemberRemovedJSON {
   organization_id: number;
   login: string;
   threads_left: number[] | null;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.orgMemberRoleChangedJSON */
+export interface UiOrgMemberRoleChangedJSON {
+  organization_id: number;
+  login: string;
+  role: DomainOrgRole;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.orgRenamedJSON */
@@ -10910,7 +11097,7 @@ export interface UiPeopleFormer {
   login: string;
   display_name: string;
   email: string;
-  state: string;
+  state: DomainOrgAccountState;
   elsewhere: boolean;
 }
 
@@ -10926,7 +11113,7 @@ export interface UiPeopleInvitation {
   expires_at: string;
   used_at: string | null;
   revoked_at: string | null;
-  state: string;
+  state: DomainInvitationState;
   created_by: string | null;
   used_by: string | null;
 }
@@ -10943,7 +11130,7 @@ export interface UiPeopleMember {
   login: string;
   display_name: string;
   email: string;
-  state: string;
+  state: DomainOrgAccountState;
   role: string;
   since: string;
   is_me: boolean;
@@ -10953,7 +11140,7 @@ export interface UiPeopleMember {
 export interface UiPeopleOrg {
   id: number;
   name: string;
-  state: string;
+  state: DomainOrganizationState;
   my_role: string;
   can_manage: boolean;
   members: UiPeopleMember[] | null;
@@ -11122,6 +11309,13 @@ export interface UiQuotaAccountItem {
   usage_24h: UiQuotaUsageSummary;
   usage_7d: UiQuotaUsage7d;
   availability: UiQuotaAvailability;
+  access_mode: Apiv3AccessMode;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
+  credential_fingerprint: string | null;
+  credential_updated_at: string | null;
+  measurement_capabilities: UiQuotaMeasurementCapabilities;
+  machine_access: UiQuotaMachineAccess[] | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaAllowanceItem */
@@ -11187,6 +11381,17 @@ export interface UiQuotaHistoryResponse {
   measurements: UiQuotaHistoryPoint[] | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaMachineAccess */
+export interface UiQuotaMachineAccess {
+  machine_id: number;
+  machine_name: string;
+  state: Apiv3AccessState;
+  reason_code: Apiv3AccessReasonCode | null;
+  local_conflict: boolean;
+  checked_at: string | null;
+  reconnect_tool: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/httpx.UiQuotaMachineItem */
 export interface UiQuotaMachineItem {
   machine: string;
@@ -11196,6 +11401,13 @@ export interface UiQuotaMachineItem {
   error_code: Apiv3QuotaReadCode | null;
   state: Apiv3ToolAccountState;
   attached: boolean;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/ui.quotaMeasurementCapabilities */
+export interface UiQuotaMeasurementCapabilities {
+  balance_read: Apiv3CapabilityAnswerState;
+  slots_read: Apiv3CapabilityAnswerState;
+  credential_inject: Apiv3CapabilityAnswerState;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/ui.quotaUsage7d */
@@ -11386,6 +11598,7 @@ export interface UiSessionResponse {
 export interface UiSessionUser {
   display_name: string;
   email: string;
+  kind: DomainAccountKind;
   login: string;
   platform_admin: boolean;
   short_code: boolean;
@@ -11671,6 +11884,15 @@ export interface UiThreadUnpinnedJSON {
   pinned: boolean;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.toolAccountCredentialResponse */
+export interface UiToolAccountCredentialResponse {
+  account_id: number;
+  credential_custody: Apiv3CredentialCustody;
+  credential_state: Apiv3CredentialState;
+  credential_fingerprint: string | null;
+  credential_updated_at: string | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.toolAccountMarksResponse */
 export interface UiToolAccountMarksResponse {
   account_id: number;
@@ -11748,6 +11970,7 @@ export interface Routes {
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}': Apiv3MessageHiddenResponse;
   'DELETE /api/v3/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'DELETE /api/v3/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
+  'DELETE /api/v3/ui/account/browsers/{browser_id}': AuthUiBrowserSignOutResponseJSON;
   'DELETE /api/v3/ui/availabilities/{availability_id}': UiAvailabilityDeletedJSON;
   'DELETE /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationWithdrawnJSON;
   'DELETE /api/v3/ui/forge-aliases/{alias_id}': UiForgeAliasDeleteResponse;
@@ -11763,10 +11986,13 @@ export interface Routes {
   'DELETE /api/v3/ui/threads/{thread_id}/pin': UiThreadUnpinnedJSON;
   'DELETE /api/v3/ui/threads/{thread_id}/secrets/{secret_id}': ContentDestroyHumanSecretResponse;
   'DELETE /api/v3/ui/threads/{thread_id}/wakeups/{number}': Apiv3DeleteWakeupResponse;
+  'DELETE /api/v3/ui/tool-accounts/{account_id}/credential': UiToolAccountCredentialResponse;
   'GET /api/v3/activity': SessionActivityResponseJSON;
   'GET /api/v3/activity/history': SessionActivityHistoryResponseJSON;
+  'GET /api/v3/admin/access-links': AuthAccessLinksJSON;
   'GET /api/v3/admin/enrollments': UiEnrollmentsResponse;
   'GET /api/v3/admin/feedback': AuthAdminFeedbackListJSON;
+  'GET /api/v3/admin/journal': AuthAdminJournalResponseJSON;
   'GET /api/v3/admin/machines': MachinesListAdminMachinesResponseJSON;
   'GET /api/v3/admin/overview': AuthAdminConsoleOverviewJSON;
   'GET /api/v3/admin/presets': UiPresetsListResponse;
@@ -11840,6 +12066,7 @@ export interface Routes {
   'GET /api/v3/threads/{thread_id}/secrets/{secret_id}': ContentClaimSecretResponse;
   'GET /api/v3/threads/{thread_id}/sheets': ThreadSheetsPayload;
   'GET /api/v3/threads/{thread_id}/wakeups': Apiv3ListWakeupsResponse;
+  'GET /api/v3/ui/account/browsers': AuthUiBrowsersResponseJSON;
   'GET /api/v3/ui/activity': UiActivityListResponse;
   'GET /api/v3/ui/auth-factors': UiAuthFactorsResponse;
   'GET /api/v3/ui/auto-answers': Apiv3AutoAnswerSettingsResponse;
@@ -11869,6 +12096,7 @@ export interface Routes {
   'GET /api/v3/ui/model-selection': OrchestrationModelSelectionViewJSON;
   'GET /api/v3/ui/model-selection/panel': OrchestrationLevelsPanelJSON;
   'GET /api/v3/ui/network': UiNetworkResponse;
+  'GET /api/v3/ui/organizations/{org_id}': UiPeopleOrg;
   'GET /api/v3/ui/overview': UiOverviewResponse;
   'GET /api/v3/ui/people': UiPeopleResponse;
   'GET /api/v3/ui/projects': Apiv3ProjectListResponse;
@@ -11913,7 +12141,6 @@ export interface Routes {
   'GET /api/v3/ui/threads/{thread_id}/launch': UiLaunchOffersResponseJSON;
   'GET /api/v3/ui/threads/{thread_id}/messages': MessagingMessagesPageResponse;
   'GET /api/v3/ui/threads/{thread_id}/permissions': UiThreadPermissionsJSON;
-  'GET /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}': ContentProposalDetailResponse;
   'GET /api/v3/ui/threads/{thread_id}/requests': Apiv3ThreadRequestsResponse;
   'GET /api/v3/ui/threads/{thread_id}/secrets': ContentHumanSecretListResponse;
   'GET /api/v3/ui/threads/{thread_id}/sheets': UiThreadSheetsPayload;
@@ -11934,9 +12161,11 @@ export interface Routes {
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}': Apiv3DeckWrittenResponse;
   'PATCH /api/v3/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
+  'PATCH /api/v3/ui/account': AuthUiAccountProfileResponseJSON;
   'PATCH /api/v3/ui/availabilities/{availability_id}': UiAvailabilityWithLaunchJSON;
   'PATCH /api/v3/ui/decision-delegations/{delegation_id}': UiDecisionDelegationItemJSON;
   'PATCH /api/v3/ui/organizations/{org_id}': UiOrgRenamedJSON;
+  'PATCH /api/v3/ui/organizations/{org_id}/members/{login}': UiOrgMemberRoleChangedJSON;
   'PATCH /api/v3/ui/passkeys/{factor_id}': AuthPasskeyIDLabelJSON;
   'PATCH /api/v3/ui/spaces/{key}': SpaceJSON;
   'PATCH /api/v3/ui/threads/{thread_id}': Apiv3ThreadRenameResponse;
@@ -11945,6 +12174,7 @@ export interface Routes {
   'PATCH /api/v3/ui/threads/{thread_id}/decks/{document_id}/threads/{target_thread_id}': Apiv3DeckAccessModeResponse;
   'PATCH /api/v3/ui/threads/{thread_id}/goal': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/actions/{action_id}/terminate': Apiv3TerminateLaunchActionResponse;
+  'POST /api/v3/admin/access-links/{link_id}/revoke': AuthAccessLinkJSON;
   'POST /api/v3/admin/enrollments/{user_code}/approve': EnrollmentJSON;
   'POST /api/v3/admin/enrollments/{user_code}/deny': EnrollmentJSON;
   'POST /api/v3/admin/machines/{id}/merge': UiMachineMergedJSON;
@@ -11956,6 +12186,7 @@ export interface Routes {
   'POST /api/v3/admin/threads/{thread_id}/goal/confirm': Apiv3ThreadGoalResultResponse;
   'POST /api/v3/admin/threads/{thread_id}/rename': UiAdminThreadRenamedJSON;
   'POST /api/v3/admin/threads/{thread_id}/reopen': UiAdminThreadReopenedJSON;
+  'POST /api/v3/admin/users/{user_id}/access-link': AuthCreatedAccessLinkJSON;
   'POST /api/v3/breadcrumbs': Apiv3SendBreadcrumbResponse;
   'POST /api/v3/connector/acks': Apiv3ConnectorAcksResponse;
   'POST /api/v3/connector/actions/{action_id}/result': Apiv3ConnectorActionResultResponse;
@@ -11967,6 +12198,7 @@ export interface Routes {
   'POST /api/v3/connector/sessions/{session_id}/delivery': Apiv3ClaimDeliveryResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending': Apiv3PendingLineResponse;
   'POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered': Apiv3PendingDeliveredResponse;
+  'POST /api/v3/connector/tool-accounts/{account_id}/credential-lease': Apiv3CredentialLeaseResponse;
   'POST /api/v3/connector/turn-failures': Apiv3TurnFailureResponse;
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
@@ -12007,11 +12239,12 @@ export interface Routes {
   'POST /api/v3/sessions/{session_id}/termination-requests': Apiv3SessionTerminationRequestRecorded;
   'POST /api/v3/threads': Apiv3Thread;
   'POST /api/v3/threads/{thread_id}/attachments': Apiv3AttachmentUploadResponse;
+  'POST /api/v3/threads/{thread_id}/attachments/shared': Apiv3AttachmentUploadResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/archive': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
-  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
+  'POST /api/v3/threads/{thread_id}/blocks/{block_id}/proposals': ContentProposalCreateResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/release': Apiv3BlockResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/remarks': Apiv3BlockRemarkCreatedResponse;
   'POST /api/v3/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
@@ -12024,6 +12257,7 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/archive': Apiv3DeckLifecycleResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/attach': Apiv3DeckAttachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/blocks': Apiv3BlockCreatedResponse;
+  'POST /api/v3/threads/{thread_id}/decks/{document_id}/confirm': Apiv3DeckResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/detach': Apiv3DeckDetachResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/files': Apiv3DeckFileResponse;
   'POST /api/v3/threads/{thread_id}/decks/{document_id}/pin': Apiv3DeckResponse;
@@ -12067,6 +12301,8 @@ export interface Routes {
   'POST /api/v3/threads/{thread_id}/secrets/{secret_id}/claim': ContentClaimSecretResponse;
   'POST /api/v3/threads/{thread_id}/sessions': Apiv3LaunchResult;
   'POST /api/v3/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
+  'POST /api/v3/ui/access-link': AuthAccessLinkAccountJSON;
+  'POST /api/v3/ui/account/browsers/sign-out-others': AuthUiBrowserSignOutResponseJSON;
   'POST /api/v3/ui/account/code': AuthUiCodeChangeResponseJSON;
   'POST /api/v3/ui/actions/{action_id}/close': UiCloseActionResponse | UiCloseActionSeenResponse;
   'POST /api/v3/ui/answer': UiQuestionAnswerJSON;
@@ -12096,6 +12332,7 @@ export interface Routes {
   'POST /api/v3/ui/machines/choices/remove': UiMachineChoiceRemovedJSON;
   'POST /api/v3/ui/machines/projects/dismiss': UiMachineProjectDismissedJSON;
   'POST /api/v3/ui/machines/{id}/consent': Apiv3LaunchConsentRequest;
+  'POST /api/v3/ui/machines/{machine_id}/tools/{tool}/update': UiMachineToolUpdateResponse;
   'POST /api/v3/ui/message': MessagingUiPostMessageResponse;
   'POST /api/v3/ui/organizations': UiOrgCreatedJSON;
   'POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable': UiOrgAccountStateJSON;
@@ -12151,8 +12388,8 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/erase': UiEraseAttachmentJSON;
   'POST /api/v3/ui/threads/{thread_id}/attachments/{attachment_id}/restore': Apiv3AttachmentArchiveResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/archive': Apiv3BlockEditedResponse;
+  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/favorite': ContentUiDeckFavoritesResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/move': Apiv3BlockEditedResponse;
-  'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/proposals': ContentBlockCorrectedResponse | ContentProposalCreateResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/remarks': ContentUiBlockRemarkCreatedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/restore': Apiv3BlockEditedResponse;
   'POST /api/v3/ui/threads/{thread_id}/blocks/{block_id}/status': ContentUiBlockChangedResponse;
@@ -12198,8 +12435,6 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/participants': Apiv3InviteAddedResponse | Apiv3InviteOfflineResponse | Apiv3InvitePendingResponse;
   'POST /api/v3/ui/threads/{thread_id}/participants/removal': Apiv3RemoveParticipantResponse;
   'POST /api/v3/ui/threads/{thread_id}/pin': UiThreadPinJSON;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept': ContentProposalAcceptResponse;
-  'POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/reject': ContentProposalDecisionResponse;
   'POST /api/v3/ui/threads/{thread_id}/reject-join': Apiv3ThreadJoinRejectedResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen': Apiv3RemarkResolutionResponse;
   'POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve': Apiv3RemarkResolutionResponse;
@@ -12211,6 +12446,7 @@ export interface Routes {
   'POST /api/v3/ui/threads/{thread_id}/sheets/{repo_id}': ThreadSheetVisibilityPayload;
   'POST /api/v3/ui/threads/{thread_id}/wakeups': Apiv3CreateWakeupResponse;
   'POST /api/v3/ui/threads/{thread_id}/wakeups/preview': UiWakeupPreviewJSON;
+  'POST /api/v3/ui/tool-accounts': UiToolAccountCredentialResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/attach': UiAttachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/auto-pick': UiSetAutoPickResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
@@ -12221,6 +12457,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/prompt-cache-ttl': UiSetPromptCacheTTLResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/suspended': UiSetSuspendedResponse;
+  'PUT /api/v3/admin/users/{user_id}/state': AuthAdminAccountStateJSON;
   'PUT /api/v3/connector/activity': Apiv3ConnectorActivityResponse;
   'PUT /api/v3/connector/choices': OrchestrationConnectorChoicesResponseJSON;
   'PUT /api/v3/connector/installations': Apiv3ConnectorInstallationsResponse;
@@ -12260,6 +12497,7 @@ export interface Routes {
   'PUT /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions/{reaction}': Apiv3ReactionResult;
   'PUT /api/v3/ui/threads/{thread_id}/pin': UiThreadPinSetJSON;
   'PUT /api/v3/ui/threads/{thread_id}/steps': Apiv3ReplaceThreadStepsResponse;
+  'PUT /api/v3/ui/tool-accounts/{account_id}/credential': UiToolAccountCredentialResponse;
 }
 
 /** The response type of one route: Reply<'GET /api/v3/ui/usage'>. */

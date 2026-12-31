@@ -140,8 +140,13 @@ Source: `shared/apiv3/refusals.go`.
 | `unknown_invitation` | `CodeUnknownInvitation` |
 | `invitation_without_address` | `CodeInvitationWithoutAddress` |
 | `account_disabled` | `CodeAccountDisabled` |
+| `administration_account` | `CodeAdministrationAccount` |
 | `unknown_account` | `CodeUnknownAccount` |
 | `invalid_account` | `CodeInvalidAccount` |
+| `access_link_pending` | `CodeAccessLinkPending` |
+| `access_link_closed` | `CodeAccessLinkClosed` |
+| `unknown_access_link` | `CodeUnknownAccessLink` |
+| `invalid_access_link` | `CodeInvalidAccessLink` |
 
 ## Threads, participants, messages, pre-flight, and mandates
 
@@ -186,6 +191,7 @@ Source: `shared/apiv3/refusals.go`.
 | `mandate_without_participation` | `CodeMandateWithoutParticip` |
 | `fixed_mandate_without_holder` | `CodeFixedMandateNoHolder` |
 | `question_already_open` | `CodeQuestionAlreadyOpen` |
+| `goal_review_required` | `CodeGoalReviewRequired` |
 | `empty_answer` | `CodeEmptyAnswer` |
 | `already_decided` | `CodeAlreadyDecided` |
 | `already_done` | `CodeAlreadyDone` |
@@ -235,6 +241,9 @@ Source: `shared/apiv3/refusals.go`.
 | `other_machine` | `CodeOtherMachine` |
 | `no_machine` | `CodeNoMachine` |
 | `browse_refused` | `CodeBrowseRefused` |
+| `tool_update_unsupported` | `CodeToolUpdateUnsupported` |
+| `machine_away` | `CodeMachineAway` |
+| `no_newer_version` | `CodeNoNewerVersion` |
 | `connector_slow` | `CodeConnectorSlow` |
 | `actions_disabled` | `CodeActionsDisabled` |
 | `handoff_in_progress` | `CodeHandoffInProgress` |
@@ -268,6 +277,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `document_archived` | `CodeDocumentArchived` |
 | `document_attachment` | `CodeDocumentAttachment` |
+| `document_not_pinned` | `CodeDocumentNotPinned` |
 | `block_archived` | `CodeBlockArchived` |
 | `block_decided` | `CodeBlockDecided` |
 | `panel_taken` | `CodePanelTaken` |
@@ -347,7 +357,7 @@ Source: `shared/apiv3/refusals.go`.
 |---|---|
 | `account_credential_unavailable` | `CodeAccountCredentialUnavailable` |
 
-## (such as an API-key subscription) and therefore requires tool_account_id (#2324)
+## (such as an API-key subscription in Manual mode) and therefore requires tool_account_id (#2324)
 
 | Wire code | Go constant |
 |---|---|
@@ -359,6 +369,12 @@ Source: `shared/apiv3/refusals.go`.
 | Wire code | Go constant |
 |---|---|
 | `account_ended` | `CodeAccountEnded` |
+
+## Storing an API key on a server without a lasting ODEA_SECRET_KEY (#3296)
+
+| Wire code | Go constant |
+|---|---|
+| `lasting_secret_key_required` | `CodeLastingSecretKeyRequired` |
 
 ## Decision delegations (#3148)
 

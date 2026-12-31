@@ -40,7 +40,8 @@ func DeckExit(deck Deck, open []BlockRemark, humanAgentIDs []int64, sends []Deck
 		return b.ArchivedAt == nil && b.Status != nil && DeckAnswerUnsent(upTo, b.UpdatedAt, sends) &&
 			slices.Contains(humanAgentIDs, b.UpdatedBy)
 	})
-	return remarks, changed
+	set, removed := UnsentFavorites(deck.Favorites, sends, upTo)
+	return remarks, changed || set+removed > 0
 }
 
 // DeckSendPosts: a send posts news, and also while the version has no recorded answer

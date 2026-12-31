@@ -77,6 +77,7 @@ func (h *Handler) handleUIMe(w http.ResponseWriter, r *http.Request) {
 			DisplayName:   profile.User.DisplayName,
 			Email:         profile.User.Email,
 			PlatformAdmin: profile.User.PlatformAdmin,
+			Kind:          profile.User.Kind,
 			State:         domain.OrgAccountState(profile.User.State),
 			CreatedAt:     profile.User.CreatedAt.UTC().Format(time.RFC3339Nano),
 		},

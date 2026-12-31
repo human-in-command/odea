@@ -26,8 +26,6 @@ func (z *ZCode) SetReasoningCondition(s *contract.LocalSession) string {
 	return ""
 }
 
-// heldByAgora: the conversation of this key is in the table of spawned ones and
-// held (link.go: `Hold && !Terminated`).
 func (z *ZCode) heldByAgora(key string) bool {
 	z.lmu.Lock()
 	defer z.lmu.Unlock()
@@ -72,8 +70,6 @@ func (z *ZCode) SetReasoning(s *contract.LocalSession, level string) error {
 	return nil
 }
 
-// turnInFlightIn: is an end watcher waiting for this conversation in the engine of
-// the directory (heldEngine.fins)? TurnsInFlight (inflight.go), targeted at a single key.
 func (z *ZCode) turnInFlightIn(folder, key string) bool {
 	z.holding.mu.Lock()
 	mt := z.holding.byFolder[folder]

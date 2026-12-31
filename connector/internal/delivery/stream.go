@@ -1,4 +1,3 @@
-// The stream: Odea's long poll, per served session, and its loop.
 package delivery
 
 import (
@@ -15,9 +14,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- the stream ------------------------------------------------------------
-
-// StreamSessionRequest is one session entry in POST /api/v3/connector/wait.
 type StreamSessionRequest struct {
 	SessionID int64   `json:"session_id"`
 	After     *string `json:"after"`
@@ -31,7 +27,6 @@ type waitRequest struct {
 	Sessions []StreamSessionRequest `json:"sessions"`
 }
 
-// Request follows `demande`: what the stream asks for a session.
 func (l *Deliverer) Request(s *Served) StreamSessionRequest {
 	tool := l.Tools[s.Tool]
 	listener, _, _ := contract.Properties(tool)
@@ -89,8 +84,6 @@ func boundBlockage(reason string) string {
 	return string(r)
 }
 
-// OneTurn follows `un_tour`: one call of the stream and what it brings back.
-// False if there was nothing to ask.
 func (l *Deliverer) OneTurn() bool {
 	if l.Suspended() {
 		return false // suspended, the stream asks nothing any more
@@ -102,6 +95,10 @@ func (l *Deliverer) OneTurn() bool {
 	var later []float64
 	for _, s := range l.list() {
 		if s.closed {
+			continue
+		}
+		if l.held(s.Tool) {
+			later = append(later, now+EntriesS)
 			continue
 		}
 		if s.nextTry <= now {
@@ -403,7 +400,6 @@ func (l *Deliverer) endOfOutage() {
 	l.journal(fmt.Sprintf("stream: restored (%s) after %d s%s", p.kind, duration, end))
 }
 
-// StreamLoop follows `boucle_flux`.
 func (l *Deliverer) StreamLoop() {
 	for !l.Stop.Is() {
 		func() {
@@ -435,8 +431,12 @@ func (l *Deliverer) StreamLoop() {
 					if s.closed {
 						continue
 					}
-					if first || s.nextTry < waiting {
-						waiting, first = s.nextTry, false
+					next := s.nextTry
+					if l.held(s.Tool) {
+						next = l.Clock() + EntriesS
+					}
+					if first || next < waiting {
+						waiting, first = next, false
 					}
 				}
 				if !first {

@@ -369,7 +369,7 @@ func isPublicRoute(method, path string, isReserved func(path string) bool) bool 
 	case "/api/v3/ui/session", "/api/v3/ui/version", "/api/v3/ui/sw.js",
 		"/api/v3/onboarding/agora/versions", "/api/v3/installer", "/api/v3/capabilities.md":
 		return method == http.MethodGet || method == http.MethodHead
-	case "/api/v3/ui/setup", "/api/v3/ui/login", "/api/v3/ui/logout",
+	case "/api/v3/ui/setup", "/api/v3/ui/login", "/api/v3/ui/logout", "/api/v3/ui/access-link",
 		"/api/v3/ui/login/passkey/options", "/api/v3/ui/login/passkey/verify",
 		"/api/v3/ui/invitations/preview", "/api/v3/ui/invitations/accept":
 		return method == http.MethodPost

@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "安全な運用ガイド →"
   },
+  "shots": {
+    "close": "閉じる"
+  },
   "footer": {
     "creditsSummary": "自由ソフトウェアの上に構築 — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "自由ソフトウェアの上に構築",

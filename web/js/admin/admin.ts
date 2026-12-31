@@ -10,8 +10,6 @@ import { enrollmentReminder } from '../for-you/for-you-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { consoleMachine, mergeNames } from '../machines/machines-withdraw-pure.ts';
 
-export { loadLogins } from './admin-logins.ts';
-
 export type AdminToken = {
   issued_at: string;
   issued_via: string;

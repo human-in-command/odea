@@ -37,7 +37,6 @@ POST /api/v3/connector/out-of-credit | resets_at | hidden
 POST /api/v3/connector/out-of-credit | tool | hidden
 POST /api/v3/connector/rotation | force | hidden
 POST /api/v3/connector/turn-failures | kind | hidden
-POST /api/v3/connector/turn-success | session_key | hidden
 POST /api/v3/connector/usage | totals | hidden
 POST /api/v3/connector/wait | timeout_s | hidden
 POST /api/v3/feedback | category | hidden
@@ -92,17 +91,11 @@ POST /api/v3/sessions/spawn | repo | hidden
 POST /api/v3/sessions/spawn | starter | hidden
 POST /api/v3/sessions/spawn | thread_id | hidden
 POST /api/v3/sessions/{session_id}/handoff | approved_by | hidden
-POST /api/v3/sessions/{session_id}/handoff | confirm | hidden
-POST /api/v3/sessions/{session_id}/handoff | confirm_exhausted | hidden
 POST /api/v3/sessions/{session_id}/handoff | delay_minutes | hidden
 POST /api/v3/sessions/{session_id}/handoff | effort | hidden
 POST /api/v3/sessions/{session_id}/handoff | handoff_note | hidden
 POST /api/v3/sessions/{session_id}/handoff | level | hidden
-POST /api/v3/sessions/{session_id}/handoff | model | hidden
-POST /api/v3/sessions/{session_id}/handoff | prompt_cache_ttl | hidden
 POST /api/v3/sessions/{session_id}/handoff | reason | hidden
-POST /api/v3/sessions/{session_id}/handoff | reasoning | hidden
-POST /api/v3/sessions/{session_id}/handoff | tool | hidden
 POST /api/v3/sessions/{session_id}/handoff | trigger_kind | hidden
 POST /api/v3/sessions/{session_id}/handoffs | approved_by | hidden
 POST /api/v3/sessions/{session_id}/handoffs | delay_minutes | hidden
@@ -332,7 +325,6 @@ POST /api/v3/ui/threads/{thread_id}/messages | summary | hidden
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | emoji | hidden
 POST /api/v3/ui/threads/{thread_id}/messages/{message_id}/reactions | remove | hidden
 POST /api/v3/ui/threads/{thread_id}/participants | reason | hidden
-POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept | (body) | unread | no
 POST /api/v3/ui/threads/{thread_id}/reject-join | reason | hidden
 POST /api/v3/ui/threads/{thread_id}/reject-join | target | hidden
 POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen | (body) | unread | no

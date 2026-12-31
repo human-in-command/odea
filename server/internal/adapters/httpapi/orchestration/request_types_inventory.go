@@ -1,6 +1,10 @@
 package orchestration
 
-import "odea/shared/apiv3"
+import (
+	"encoding/json"
+
+	"odea/shared/apiv3"
+)
 
 // The bodies of the connector's inventory routes that are not declared beside
 // their handler.
@@ -19,7 +23,7 @@ type (
 var (
 	_ quotaReadCode
 	_ launchConsentShape
-	_ = []any{repositoryShape{}, modelShape{}, staleShape{}, gapShape{}, connectorShape{}, machineShape{}}
+	_ = []any{acceptedAccessShape{}, managedAccountModelsShape{}, repositoryShape{}, modelShape{}, staleShape{}, gapShape{}, connectorShape{}, machineShape{}}
 )
 
 type accountsBody struct {
@@ -94,6 +98,19 @@ type staleShape struct {
 	Repository string   `json:"repository" api:"null,max=1000"`
 	Lines      []int    `json:"lines" api:"max=10,itemmin=1.0"`
 	Reasons    []string `json:"reasons" api:"max=20,itemmax=60,itemmin=1"`
+}
+
+type acceptedAccessShape struct {
+	_          struct{}                   `api:"name=AcceptedAccessIn"`
+	Provider   string                     `json:"provider" api:"required,max=40,min=1"`
+	AccessMode apiv3.AccessMode           `json:"access_mode" api:"required"`
+	Delivery   apiv3.KeyDeliveryMechanism `json:"delivery" api:"required"`
+}
+
+type managedAccountModelsShape struct {
+	_             struct{}          `api:"name=ManagedAccountModelsIn"`
+	ToolAccountID int64             `json:"tool_account_id" api:"required"`
+	Models        []json.RawMessage `json:"models" api:"required,items=string|@modelShape"`
 }
 
 type gapShape struct {

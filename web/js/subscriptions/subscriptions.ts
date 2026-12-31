@@ -49,6 +49,8 @@ import {
 } from './subscriptions-view-pure.ts';
 import { accountPools, asLevelsView, localStatusBlock, renderAccountDrawer } from './subscriptions-drawer.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
+import { accessCardBadges } from './machine-access.ts';
+import { addKeyBlock } from './managed-key.ts';
 import {
   readSubscriptionSettings,
   renderSubscriptionSettingsBlock,
@@ -190,6 +192,7 @@ function restingCard(c: SubAccount, all: SubAccount[], view: PanelView | null, {
       h('span', { class: 'sp-card-plan', text: accountPlanSubtitle(c) }))),
   h('div', { class: 'sp-card-badges' },
     badges.map((b) => h('span', { class: `sp-badge is-${b.kind}`, title: b.title || null, text: b.text }))),
+  accessCardBadges(c),
   restingGaugeBlock(c, primaryInfo, live),
   h('div', { class: 'sp-card-spark' },
     h('div', { class: 'sp-spark-meta' },
@@ -405,6 +408,10 @@ function drawSubscriptions(el: HTMLElement, accounts: SubAccount[], view: PanelV
 
   const mainPane = h('div', { class: 'sp-main-pane' },
     renderSubscriptionSettingsBlock(),
+    addKeyBlock(async (id) => {
+      selectedAccountId = id;
+      await loadSubscriptions();
+    }),
     duplicateSuggestionsBanner(accounts, () => loadSubscriptions()),
     accounts.length ? [
       sectionBlock('abonnements.sec_local', sections.local, accounts, view, { isLocal: true, onSelect }),

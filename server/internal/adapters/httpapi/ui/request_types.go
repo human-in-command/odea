@@ -136,6 +136,11 @@ type giveLaunchConsentBody struct {
 	Tool string   `json:"tool" api:"required,title=-"`
 }
 
+type orgMemberRoleBody struct {
+	_    struct{} `api:"name=OrgMemberRoleBody"`
+	Role string   `json:"role" api:"required,enum=owner|admin|member|guest"`
+}
+
 type invitationBody struct {
 	_      struct{} `api:"name=InvitationBody"`
 	Role   string   `json:"role" api:"enum=owner|admin|member|guest,default=member"`
@@ -240,6 +245,18 @@ type previewBody struct {
 	EveryInterval string   `json:"every_interval" api:"null,max=40"`
 	Until         string   `json:"until" api:"null,max=40"`
 	Times         *int     `json:"times" api:"max=10000.0,min=1.0"`
+}
+
+type createToolAccountBody struct {
+	_        struct{}    `api:"name=CreateToolAccountIn"`
+	Provider string      `json:"provider" api:"required,max=40,min=1"`
+	Label    string      `json:"label" api:"required,max=100,min=1"`
+	APIKey   apiKeyField `json:"api_key" api:"required,writeonly,max=4096,min=8"`
+}
+
+type storeCredentialBody struct {
+	_      struct{}    `api:"name=StoreCredentialIn"`
+	APIKey apiKeyField `json:"api_key" api:"required,writeonly,max=4096,min=8"`
 }
 
 type attachBody struct {

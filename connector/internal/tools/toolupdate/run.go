@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	updateTimeout = 10 * time.Minute
+	updateTimeout = 5 * time.Minute
 	maxTail       = 200
 )
 

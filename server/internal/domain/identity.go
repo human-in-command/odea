@@ -93,6 +93,7 @@ type Actor struct {
 	UserID        int64
 	UserLogin     string
 	PlatformAdmin bool
+	AccountKind   AccountKind
 
 	MachineID          int64
 	MachineName        string
@@ -161,6 +162,7 @@ type User struct {
 	DisplayName   string
 	Email         string
 	PlatformAdmin bool
+	Kind          AccountKind
 	State         string
 	CreatedAt     time.Time
 }
@@ -182,11 +184,14 @@ type Team struct {
 
 // UISession represents an authenticated human web interface cookie session.
 type UISession struct {
-	TokenHash string
-	UserID    int64
-	ShortCode bool
-	CreatedAt time.Time
-	ExpiresAt time.Time
+	TokenHash  string
+	UserID     int64
+	ShortCode  bool
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	Browser    string
+	IP         string
+	LastUsedOn *time.Time
 }
 
 type Machine struct {
@@ -314,6 +319,8 @@ type Gateway struct {
 	Permissions string
 	ExpiresAt   time.Time
 	RevokedAt   *time.Time
+
+	IssuerSuspended bool
 }
 
 // Bounds of a personal code, counted in characters.
@@ -375,6 +382,21 @@ func ValidatePersonalCode(normalized string) *Refusal {
 		)
 	}
 	return nil
+}
+
+const DisplayNameMaxLength = 100
+
+func ValidateDisplayName(raw string) (string, *Refusal) {
+	name := strings.TrimSpace(raw)
+	if runes := utf8.RuneCountInString(name); runes < 1 || runes > DisplayNameMaxLength {
+		return "", InvalidInput(
+			apiv3.CodeInvalidField,
+			"The display name must be 1 to 100 characters.",
+			"Enter a display name of 1 to 100 characters.",
+			apiv3.FieldProblem{Name: "display_name", Problem: "length"},
+		)
+	}
+	return name, nil
 }
 
 func ValidateMachineName(raw string) (string, *Refusal) {

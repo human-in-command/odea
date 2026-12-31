@@ -481,6 +481,7 @@ func (c *Connector) ReadConfig() (bool, error) {
 	choices, name, version, pubKey := decodeConnectorConfig(raw)
 	c.setTimezone(decodeConnectorTimezone(raw))
 	change := c.applyConfigValues(choices, name, version)
+	change = c.applyManagedAccounts(decodeManagedAccounts(raw)) || change
 	if c.ConfigFile != "" && strings.TrimSpace(pubKey) != "" {
 		if pinnedOne, err := update.PinPublicationKey(c.ConfigFile, pubKey); err != nil {
 			c.Journal(fmt.Sprintf("signing key: %v", err))

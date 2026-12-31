@@ -5,7 +5,6 @@ import (
 	"testing"
 )
 
-// Which messages a ⏳ line quotes, and when it is delivered.
 func TestToAnnounce(t *testing.T) {
 	depositedList := map[string]deposited{
 		"12":       {thread: "7", le: 0, message: true},

@@ -57,7 +57,7 @@ func (r *MachineRepo) GetMachineByTokenHash(ctx context.Context, tokenHash strin
 		       m.system, m.capabilities, m.created_at, m.retired_at,
 		       t.id, t.machine_id, t.token_hash, t.issued_at, t.issued_via, t.enrollment_id,
 		       t.revoked_at, t.revoked_by, t.revoked_reason, t.last_ip, t.last_used_at, t.uses_count,
-		       u.id, u.login, u.display_name, u.email, u.platform_admin, u.state, u.created_at
+		       u.id, u.login, u.display_name, COALESCE(u.email, ''), u.platform_admin, u.kind, u.state, u.created_at
 		FROM machine_tokens t
 		JOIN machines m ON m.id = t.machine_id
 		JOIN users u ON u.id = m.owner_user_id
@@ -67,7 +67,7 @@ func (r *MachineRepo) GetMachineByTokenHash(ctx context.Context, tokenHash strin
 		&m.System, &m.Capabilities, &m.CreatedAt, &m.RetiredAt,
 		&tok.ID, &tok.MachineID, &tok.TokenHash, &tok.IssuedAt, &tok.IssuedVia, &tok.EnrollmentID,
 		&tok.RevokedAt, &rBy, &rRsn, &lIP, &tok.LastUsedAt, &tok.UsesCount,
-		&user.ID, &user.Login, &user.DisplayName, &user.Email, &user.PlatformAdmin, &user.State, &user.CreatedAt,
+		&user.ID, &user.Login, &user.DisplayName, &user.Email, &user.PlatformAdmin, &user.Kind, &user.State, &user.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -456,6 +456,11 @@ func (r *MachineRepo) CreateMachineToken(ctx context.Context, t domain.MachineTo
 	)
 	if err != nil {
 		return domain.MachineToken{}, fmt.Errorf("create machine token machine=%d: %w", t.MachineID, err)
+	}
+	if via == "enrollment" {
+		if err := recordMachineLink(ctx, q, t.MachineID); err != nil {
+			return domain.MachineToken{}, err
+		}
 	}
 	return out, nil
 }

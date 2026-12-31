@@ -14,7 +14,6 @@ const runsOf = (laid: Laid): Run[] => laid.tracks.map(({ points: whole, drawn })
   return { points, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
 });
 
-// Crossing cost.
 function crossed(a: Run[], b: Run[], towers: Tower[]) {
   let sum = 0;
   for (const s of a) for (const t of b) {

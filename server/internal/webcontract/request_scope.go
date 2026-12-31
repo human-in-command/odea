@@ -65,8 +65,6 @@ var repositoryRequests = requestScope{
 		"PUT /api/v3/ui/threads/{thread_id}/goal":                                             true,
 		"POST /api/v3/actions/{action_id}/terminate":                                          true,
 		"POST /api/v3/connector/rotation":                                                     true,
-		"POST /api/v3/connector/turn-success":                                                 true,
-		"POST /api/v3/sessions/{session_id}/handoff":                                          true,
 		"POST /api/v3/sessions/{session_id}/terminate":                                        true,
 		"POST /api/v3/threads/{thread_id}/launch":                                             true,
 		"POST /api/v3/ui/model-selection/hidden-newer-models":                                 true,
@@ -88,12 +86,11 @@ var repositoryRequests = requestScope{
 	},
 	// Documented, read by no handler. Only gets shorter.
 	unread: map[string]string{
-		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept":    "emptyBody",
-		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw":  "emptyBody",
-		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen":        "emptyBody",
-		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve":       "emptyBody",
-		"POST /api/v3/ui/threads/{thread_id}/proposals/{proposal_id}/accept": "emptyBody",
-		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen":     "emptyBody",
-		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":    "emptyBody",
+		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/accept":   "emptyBody",
+		"POST /api/v3/threads/{thread_id}/proposals/{proposal_id}/withdraw": "emptyBody",
+		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/reopen":       "emptyBody",
+		"POST /api/v3/threads/{thread_id}/remarks/{remark_id}/resolve":      "emptyBody",
+		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/reopen":    "emptyBody",
+		"POST /api/v3/ui/threads/{thread_id}/remarks/{remark_id}/resolve":   "emptyBody",
 	},
 }

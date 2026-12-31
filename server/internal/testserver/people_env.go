@@ -74,6 +74,7 @@ func NewWave4CEnv(t *testing.T) *testhttp.Wave4cEnv {
 		RepoInventory:     machRepo,
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
+		ToolUpdates:       machRepo,
 	})
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-wave4c")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)

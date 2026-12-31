@@ -33,25 +33,20 @@ func (s *Service) ListAuthFactors(ctx context.Context, actor domain.Actor) ([]ui
 }
 
 func (s *Service) ListAdminEnrollments(ctx context.Context, actor domain.Actor, stateFilter string, limit int) ([]domain.Enrollment, error) {
-	if _, isAdmin, err := requireUIActor(actor); err != nil {
+	userID, _, err := requireUIActor(actor)
+	if err != nil {
 		return nil, err
-	} else if !isAdmin {
-		return nil, domain.Forbidden(
-			apiv3.CodeNotPlatformAdmin,
-			"Enrollment administration is restricted to the platform administrator.",
-			"Authenticate as a platform administrator and retry.",
-		)
 	}
 	now := s.clock.Now().UTC()
-	return s.stores.Account.ListAdminEnrollments(ctx, stateFilter, limit, now)
+	return s.stores.Account.ListAdminEnrollments(ctx, userID, stateFilter, limit, now)
 }
 
-func (s *Service) ListUILogins(ctx context.Context, actor domain.Actor, limit int) ([]uiports.UILoginRow, error) {
+func (s *Service) ListUILogins(ctx context.Context, actor domain.Actor, ownOnly bool, limit int) ([]uiports.UILoginRow, error) {
 	userID, isAdmin, err := requireUIActor(actor)
 	if err != nil {
 		return nil, err
 	}
-	return s.stores.Account.ListUILogins(ctx, isAdmin, userID, limit)
+	return s.stores.Account.ListUILogins(ctx, isAdmin && !ownOnly, userID, limit)
 }
 
 func (s *Service) MarkUILoginSeen(ctx context.Context, actor domain.Actor, loginID int64) error {

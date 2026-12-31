@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UsageSessionRow holds the aggregated session, agent, machine, context, and
-// token counter fields needed to assemble the UI usage screen.
 type UsageSessionRow struct {
 	ID                 int64
 	Code               string
@@ -53,8 +51,6 @@ type UsageSessionRow struct {
 	AgentRepo            string
 }
 
-// SessionSpawnActionRow holds raw spawn action metadata used to attribute
-// launcher, origin thread, and requested reasoning level to a session.
 type SessionSpawnActionRow struct {
 	SessionID       int64
 	ResultRaw       []byte
@@ -63,14 +59,11 @@ type SessionSpawnActionRow struct {
 	ParametersRaw   []byte
 }
 
-// SessionMessageCounts tracks non-system messages posted by a session both
-// inside the requested usage window and over the session's lifetime.
 type SessionMessageCounts struct {
 	InWindow int64
 	Total    int64
 }
 
-// AccountUsageBucket aggregates real observed token/request/session volume.
 type AccountUsageBucket struct {
 	Tokens             int64 `json:"tokens"`
 	Input              int64 `json:"input"`
@@ -83,23 +76,17 @@ type AccountUsageBucket struct {
 	Sessions           int64 `json:"sessions"`
 }
 
-// AccountUsageSummary holds 24h and 7d real observed consumption plus 7 daily
-// token buckets (oldest to newest) for sparklines on Subscriptions and ribbon.
 type AccountUsageSummary struct {
 	Last24h AccountUsageBucket
 	Last7d  AccountUsageBucket
 	Daily7d [7]int64
 }
 
-// OwnerAccountUsageSummary indexes account usage summaries by tool_account_id
-// and by resolved provider (fallback for legacy sessions without tool_account_id).
 type OwnerAccountUsageSummary struct {
 	ByAccount  map[int64]AccountUsageSummary
 	ByProvider map[string]AccountUsageSummary
 }
 
-// HandoffUsageRow is one handoff of an owner reduced to what the usage screen
-// counts: how it started (trigger_kind), how far it went (state) and when.
 type HandoffUsageRow struct {
 	TriggerKind string
 	State       string
@@ -112,8 +99,6 @@ type HandoffUsageRow struct {
 	WakeAttempted bool
 }
 
-// UsageAccountRow is one tool account of an owner with what the usage screen
-// needs to place it among paid, free and local subscriptions.
 type UsageAccountRow struct {
 	ID                  int64
 	Provider            string
@@ -125,7 +110,6 @@ type UsageAccountRow struct {
 	ActiveSeconds7d     int64
 }
 
-// HandoffLineageEdge is one completed handoff from a session to its successor.
 type HandoffLineageEdge struct {
 	PredecessorID int64
 	SuccessorID   int64
@@ -134,8 +118,6 @@ type HandoffLineageEdge struct {
 	DoneAt        time.Time
 }
 
-// LineageSessionRow is a session of a handoff chain reduced to what the usage
-// screen shows of it, whether or not it ran in the usage window.
 type LineageSessionRow struct {
 	ID           int64
 	Code         string
@@ -148,7 +130,6 @@ type LineageSessionRow struct {
 	EndedAt      *time.Time
 }
 
-// SessionLineageData holds every handoff chain touching the requested sessions.
 type SessionLineageData struct {
 	Edges    []HandoffLineageEdge
 	Sessions []LineageSessionRow
@@ -192,7 +173,6 @@ type SessionMinuteDetail struct {
 	Events  []SessionHandoffEventRow
 }
 
-// SessionUsageRepository loads the session activity shown by the UI usage screen.
 type SessionUsageRepository interface {
 	ListOwnerRepoColors(ctx context.Context, ownerUserID int64) (map[string]int, error)
 	GetOldestActivityMinute(ctx context.Context) (*time.Time, error)
@@ -208,24 +188,18 @@ type LaunchChains struct {
 	Edges    []domain.UsageChainEdge
 }
 
-// SessionLaunchUsageRepository resolves the launch actions and threads
-// behind usage sessions.
 type SessionLaunchUsageRepository interface {
 	ListSessionSpawnActions(ctx context.Context, sessionIDs []int64) ([]SessionSpawnActionRow, error)
 	ListOwnerLaunchChains(ctx context.Context, ownerUserID int64, sessionIDs []int64) (LaunchChains, error)
 	ListThreadSubjectsByIDs(ctx context.Context, threadIDs []int64) (map[int64]string, error)
 }
 
-// AccountUsageRepository loads the consumption of tool accounts for the
-// usage and quotas/subscriptions endpoints.
 type AccountUsageRepository interface {
 	ListOwnerQuotaHistoryInRange(ctx context.Context, ownerUserID int64, since, until time.Time) ([]domain.QuotaHistorySample, error)
 	ListOwnerAccountUsageSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerAccountUsageSummary, error)
 	ListOwnerAccountCycleVolumes(ctx context.Context, ownerUserID int64, cycles []AccountCycleQuery) ([]domain.UsageCycleVolume, error)
 }
 
-// SessionUsageLegacyRepository keeps the per-table reads superseded by
-// SessionUsageBatchRepository.
 type SessionUsageLegacyRepository interface {
 	ListUsageSessions(ctx context.Context, ownerUserID int64, since, until time.Time) ([]UsageSessionRow, error)
 	ListUsageMinuteSamples(ctx context.Context, sessionIDs []int64, since, until time.Time, stepSeconds float64, maxBar int64) (map[int64][]domain.UsageMinuteSample, error)
@@ -233,8 +207,6 @@ type SessionUsageLegacyRepository interface {
 	ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]UsageAccountRow, error)
 }
 
-// UsageWindowBundle holds the sessions, minute-bucketed samples, and
-// cache-efficiency minutes loaded in one consolidated activity_minutes scan.
 type UsageWindowBundle struct {
 	Sessions     []UsageSessionRow
 	Samples      map[int64][]domain.UsageMinuteSample
@@ -242,17 +214,11 @@ type UsageWindowBundle struct {
 	CostMinutes  map[int64][]domain.UsageCostMinute
 }
 
-// OwnerUsageAccountsAndSummary holds an owner's tool accounts (with last
-// activity timestamp and 7d working seconds) and 24h/7d usage summary
-// loaded in one consolidated query.
 type OwnerUsageAccountsAndSummary struct {
 	Accounts []UsageAccountRow
 	Summary  OwnerAccountUsageSummary
 }
 
-// SessionUsageBatchRepository provides single-scan consolidated reads for
-// the UI usage screen while preserving individual methods on
-// SessionUsageLegacyRepository.
 type SessionUsageBatchRepository interface {
 	LoadUsageWindowBundle(ctx context.Context, ownerUserID int64, since, until time.Time, stepSeconds float64, maxBar int64, includeCacheMinutes bool) (UsageWindowBundle, error)
 	LoadOwnerUsageAccountsAndSummary(ctx context.Context, ownerUserID int64, now time.Time) (OwnerUsageAccountsAndSummary, error)

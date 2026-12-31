@@ -64,6 +64,14 @@ cas('chrome state: the Admin tab follows the session flag and the mode', () => {
   assert.equal(s.reentry, false);
 });
 
+cas('an administration account never enters the standard user view', () => {
+  const st = stockage();
+  P.writeViewMode(st, 'standard');
+  const state = P.adminViewState({ kind: 'administration' }, st);
+  assert.equal(state.adminTab, true);
+  assert.equal(state.reentry, false);
+});
+
 cas('health cards: one tile per fact, the tone follows the state', () => {
   const cards = P.healthCards({
     version: '0.1.240', commit: 'ab12cd3', db_ok: true,

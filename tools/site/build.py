@@ -621,6 +621,7 @@ def build_page(
         "FOOTER_TOUR": esc(t["footer.tour"]),
         "FOOTER_CONTRIBUTE": esc(t["footer.contribute"]),
         "FOOTER_REPORT_WORDING": esc(t["footer.reportWording"]),
+        "SHOT_CLOSE": esc(t["shots.close"]),
         "FOOTER_BACK_TO_TOP": esc(t["footer.backToTop"]),
     }
 

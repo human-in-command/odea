@@ -167,7 +167,6 @@ function renderMandateCard(ctx: Ctx, repo: ProjectView) {
   );
 }
 
-// Shown only while a service is published: nobody stays exposed without a way to stop it.
 function renderServicesCard(ctx: Ctx, repo: ProjectView) {
   const card = servicesCard(ctx.getRepoServices());
   if (!card) return null;

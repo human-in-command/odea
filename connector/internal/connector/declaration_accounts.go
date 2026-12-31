@@ -46,7 +46,7 @@ func (c *Connector) toolSubscriptionDataFrom(accounts []machineAccount) (map[str
 		if key == "" || c.accountState(x.f, x.c) == "excluded" {
 			continue
 		}
-		for _, tool := range x.c.Tools {
+		for _, tool := range x.c.ServingTools(c.Tools) {
 			if k, ok := keys[tool]; ok && k != key {
 				several[tool] = true
 			}
@@ -81,7 +81,7 @@ func (c *Connector) toolAccountsMap(accounts []machineAccount) map[string][]reso
 		if key == "" || c.accountState(x.f, x.c) == "excluded" {
 			continue
 		}
-		for _, tool := range x.c.Tools {
+		for _, tool := range x.c.ServingTools(c.Tools) {
 			out[tool] = append(out[tool], resolvedToolAccount{
 				provider: x.f,
 				account:  x.c,
@@ -136,10 +136,8 @@ func applyLocalAccountStatus(entry *InstallationAccountPayload, st *contract.Loc
 
 func buildInstallationAccountEntry(
 	ra resolvedToolAccount,
-	accountCat contract.AccountModelCatalog,
-	hasAccountCat bool,
 	multiCat contract.MultiAccountCatalog,
-	hasMultiCat, singleAccount bool,
+	singleAccount bool,
 	fallbackModels []contract.CatalogModel,
 ) (InstallationAccountPayload, []contract.CatalogModel) {
 	prov := cmp.Or(strings.TrimSpace(ra.account.Provider), strings.TrimSpace(ra.provider.Name()))
@@ -155,10 +153,12 @@ func buildInstallationAccountEntry(
 	switch {
 	case len(ra.account.Models) > 0:
 		accModels = ra.account.Models
-	case hasAccountCat:
-		accModels = accountCat.CatalogModelsForAccount(prov, ra.key, accType)
-	case hasMultiCat:
-		accModels = multiCat.CatalogModelsFor(prov)
+	case multiCat != nil:
+		payer, _ := apiv3.ParseAllowancePayer(ra.account.BillingTier)
+		accModels = multiCat.CatalogModelsForAccount(contract.AccountCatalogSpec{
+			Provider: prov, AccountKey: ra.key, AccountType: accType,
+			AccessMode: ra.account.AccessMode, Payer: payer,
+		})
 	case singleAccount && len(fallbackModels) > 0:
 		accModels = fallbackModels
 	}
@@ -194,14 +194,13 @@ func buildInstallationAccounts(tool contract.Tool, toolAccounts []resolvedToolAc
 	if len(toolAccounts) == 0 {
 		return nil, nil
 	}
-	accountCat, hasAccountCat := tool.(contract.AccountModelCatalog)
-	multiCat, hasMultiCat := tool.(contract.MultiAccountCatalog)
+	multiCat, _ := tool.(contract.MultiAccountCatalog)
 	out := make([]InstallationAccountPayload, 0, len(toolAccounts))
 	perAccountModels := make([][]contract.CatalogModel, 0, len(toolAccounts))
 	var apiAccountModels [][]contract.CatalogModel
 	single := len(toolAccounts) == 1
 	for _, ra := range toolAccounts {
-		entry, accModels := buildInstallationAccountEntry(ra, accountCat, hasAccountCat, multiCat, hasMultiCat, single, fallbackModels)
+		entry, accModels := buildInstallationAccountEntry(ra, multiCat, single, fallbackModels)
 		switch {
 		case len(accModels) == 0:
 		case isAPIAccountType(entry.AccountType):

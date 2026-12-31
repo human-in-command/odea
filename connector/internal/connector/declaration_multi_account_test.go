@@ -40,8 +40,8 @@ func (s *stubMultiAccountTool) SupportsParallelAccounts() bool        { return s
 func (s *stubMultiAccountTool) CatalogModels() []contract.CatalogModel {
 	return s.catalogs["openrouter"]
 }
-func (s *stubMultiAccountTool) CatalogModelsFor(p string) []contract.CatalogModel {
-	return s.catalogs[p]
+func (s *stubMultiAccountTool) CatalogModelsForAccount(spec contract.AccountCatalogSpec) []contract.CatalogModel {
+	return s.catalogs[spec.Provider]
 }
 func (s *stubMultiAccountTool) LaunchCondition(*contract.Installation) string { return "" }
 func (s *stubMultiAccountTool) Launch(l contract.Launch) (*contract.LaunchedSession, error) {
@@ -143,22 +143,22 @@ func TestDeclarationEmitsAccountsWithCatalogAndLocalMetadata(t *testing.T) {
 		name: "opencode",
 		key:  "opencode:zen:free",
 		acc: contract.LocalAccount{
-			Provider:    "opencode",
-			Label:       "OpenCode Zen",
-			Type:        "subscription",
-			BillingTier: "free",
-			Tools:       []string{"opencode"},
+			Provider:        "opencode",
+			Label:           "OpenCode Zen",
+			Type:            "subscription",
+			BillingTier:     "free",
+			ConfiguredTools: []string{"opencode"},
 		},
 	}
 	orProv := staticAccountProvider{
 		name: "openrouter",
 		key:  "openrouter:key:deadbeef",
 		acc: contract.LocalAccount{
-			Provider:    "openrouter",
-			Label:       "OpenRouter (OpenCode)",
-			Type:        "subscription",
-			BillingTier: "free",
-			Tools:       []string{"opencode"},
+			Provider:        "openrouter",
+			Label:           "OpenRouter (OpenCode)",
+			Type:            "subscription",
+			BillingTier:     "free",
+			ConfiguredTools: []string{"opencode"},
 		},
 	}
 

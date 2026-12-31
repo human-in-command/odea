@@ -6,11 +6,11 @@ export {
 } from './decks-choices-pure.ts';
 
 export {
-  HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, cardTitle, commentedByHuman,
+  HEADER_MAX, HEADING, accounts, asksDecision, blockMenuActions, canBeFavorite, cardTitle, commentedByHuman,
   doneForm, fileable, filteredView, guard, headerBody, headerTitle,
   isCard, isContent, isHeader, isLiveSection, isSection, isToReview, isUntitledDiagram, outlineShown,
   lines, onlyNew, panelContents, phoneView, remarkAuthor,
-  sections, withPanels
+  sections, withFavorites, withPanels
 } from './decks-blocks-pure.ts';
 
 export {
@@ -34,15 +34,10 @@ export {
 
 export {
   CONTENT_MAX, blockLineDiff, correctedField, correctedPanels, correctionBody, correctionPath, correctionRefusal,
-  captionCorrected, diffSummary, isCaptionCorrection, recentVersions, responseVersions, sectionAttachmentKey, shownTextBefore, textBeforeCorrection, textToCorrect,
+  captionCorrected, isCaptionCorrection, recentVersions, responseVersions, sectionAttachmentKey, shownTextBefore, textBeforeCorrection, textToCorrect,
   titleCorrected,
   versionHasAttachment, versionLine, versionsPath
 } from './decks-correction-pure.ts';
-
-export {
-  REASON_MAX, decidableItem, decidePath, diffLines, documentProposals, openOnesOf, proposable, proposalPath,
-  proposalRefusal, proposalTitle, proposalsLabel, staleNotice, staleState
-} from './decks-proposals-pure.ts';
 
 export {
   CITATION_MAX, CONTEXT, CUT, anchorOf, carry, compare,

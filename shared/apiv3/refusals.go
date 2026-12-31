@@ -122,8 +122,13 @@ const (
 	CodeUnknownInvitation        RefusalCode = "unknown_invitation"
 	CodeInvitationWithoutAddress RefusalCode = "invitation_without_address"
 	CodeAccountDisabled          RefusalCode = "account_disabled"
+	CodeAdministrationAccount    RefusalCode = "administration_account"
 	CodeUnknownAccount           RefusalCode = "unknown_account"
 	CodeInvalidAccount           RefusalCode = "invalid_account"
+	CodeAccessLinkPending        RefusalCode = "access_link_pending"
+	CodeAccessLinkClosed         RefusalCode = "access_link_closed"
+	CodeUnknownAccessLink        RefusalCode = "unknown_access_link"
+	CodeInvalidAccessLink        RefusalCode = "invalid_access_link"
 
 	// Threads, participants, messages, pre-flight, and mandates.
 	CodeThreadClosed             RefusalCode = "thread_closed"
@@ -165,6 +170,7 @@ const (
 	CodeMandateWithoutParticip   RefusalCode = "mandate_without_participation"
 	CodeFixedMandateNoHolder     RefusalCode = "fixed_mandate_without_holder"
 	CodeQuestionAlreadyOpen      RefusalCode = "question_already_open"
+	CodeGoalReviewRequired       RefusalCode = "goal_review_required"
 	CodeEmptyAnswer              RefusalCode = "empty_answer"
 	CodeAlreadyDecided           RefusalCode = "already_decided"
 	CodeAlreadyDone              RefusalCode = "already_done"
@@ -208,6 +214,9 @@ const (
 	CodeOtherMachine            RefusalCode = "other_machine"
 	CodeNoMachine               RefusalCode = "no_machine"
 	CodeBrowseRefused           RefusalCode = "browse_refused"
+	CodeToolUpdateUnsupported   RefusalCode = "tool_update_unsupported"
+	CodeMachineAway             RefusalCode = "machine_away"
+	CodeNoNewerVersion          RefusalCode = "no_newer_version"
 	CodeConnectorSlow           RefusalCode = "connector_slow"
 	CodeActionsDisabled         RefusalCode = "actions_disabled"
 	CodeHandoffInProgress       RefusalCode = "handoff_in_progress"
@@ -235,6 +244,7 @@ const (
 	// Documents, decks, and attachments.
 	CodeDocumentArchived            RefusalCode = "document_archived"
 	CodeDocumentAttachment          RefusalCode = "document_attachment"
+	CodeDocumentNotPinned           RefusalCode = "document_not_pinned"
 	CodeBlockArchived               RefusalCode = "block_archived"
 	CodeBlockDecided                RefusalCode = "block_decided"
 	CodePanelTaken                  RefusalCode = "panel_taken"
@@ -300,13 +310,16 @@ const (
 	CodeAccountCredentialUnavailable RefusalCode = "account_credential_unavailable"
 
 	// An explicit tool/model launch whose only matching account is explicit-only
-	// (such as an API-key subscription) and therefore requires tool_account_id (#2324).
+	// (such as an API-key subscription in Manual mode) and therefore requires tool_account_id (#2324).
 	CodeExplicitAccountRequired RefusalCode = "explicit_account_required"
 
 	CodeExplicitAccountModelRequired RefusalCode = "explicit_account_model_required"
 
 	// A spawn or action aimed at a subscription the owner has ended (#2328).
 	CodeAccountEnded RefusalCode = "account_ended"
+
+	// Storing an API key on a server without a lasting ODEA_SECRET_KEY (#3296).
+	CodeLastingSecretKeyRequired RefusalCode = "lasting_secret_key_required"
 
 	// Decision delegations (#3148).
 	CodeDelegationRequired  RefusalCode = "delegation_required"

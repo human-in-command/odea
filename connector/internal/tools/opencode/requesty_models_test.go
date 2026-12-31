@@ -22,7 +22,7 @@ func TestModelAllowedRequestyWhitelistOnly(t *testing.T) {
 		"groq/llama-3.3-70b-versatile",
 		"opencode/big-pickle",
 	} {
-		if err := ModelAllowed(ok); err != nil {
+		if err := ModelAllowedFor(ok, true); err != nil {
 			t.Errorf("ModelAllowed(%q) = %v, want nil", ok, err)
 		}
 	}
@@ -34,7 +34,7 @@ func TestModelAllowedRequestyWhitelistOnly(t *testing.T) {
 		"requesty/meta/muse-ember-1.1",
 		"requesty/nvidia/nemotron-3.5-super-vl:free",
 	} {
-		if err := ModelAllowed(no); err == nil {
+		if err := ModelAllowedFor(no, true); err == nil {
 			t.Errorf("ModelAllowed(%q) = nil, want refusal", no)
 		}
 	}
@@ -96,7 +96,7 @@ requesty/openai/gpt-5
 `
 
 func TestVerboseModelsForRequestyWhitelistOnly(t *testing.T) {
-	l, err := VerboseModelsFor(RequestyProvider, requestyVerbose)
+	l, err := VerboseModelsFor(RequestyProvider, requestyVerbose, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestVerboseModelsForRequestyWhitelistOnly(t *testing.T) {
 	// reading either: the same listing under Kilo or OpenRouter offers
 	// nothing.
 	for _, provider := range []string{KiloProvider, FreeProvider} {
-		if l, err := VerboseModelsFor(provider, requestyVerbose); err != nil || len(l) != 0 {
+		if l, err := VerboseModelsFor(provider, requestyVerbose, true); err != nil || len(l) != 0 {
 			t.Fatalf("%s reading of the requesty listing = (%+v, %v), want none", provider, l, err)
 		}
 	}

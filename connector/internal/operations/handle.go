@@ -272,6 +272,7 @@ type handleRequest struct {
 	Hints   json.RawMessage           `json:"hints"`
 	Session laxString                 `json:"session"`
 	Tmp     laxString                 `json:"tmp"`
+	Cwd     laxString                 `json:"cwd"`
 	JSON    laxBool                   `json:"json"`
 }
 
@@ -461,11 +462,11 @@ func (sv *Service) handle(raw []byte, pid int, aPID bool, u *use) ([]byte, int) 
 		c, msg := sv.handleIdentifyError(name, pid, aPID, err)
 		return sv.repBytes(c, msg, nil), c
 	}
-	c, msg, notes := sv.executeIdentified(name, ident, args, text, r.Tmp.String(), bool(r.JSON), u)
+	c, msg, notes := sv.executeIdentified(name, ident, args, text, r.Tmp.String(), r.Cwd.String(), bool(r.JSON), u)
 	return sv.repBytes(c, msg, notes), c
 }
 
-func (sv *Service) executeIdentified(name string, ident *local.Identification, args A, text *string, tmp string, asJSON bool, u *use) (int, string, []string) {
+func (sv *Service) executeIdentified(name string, ident *local.Identification, args A, text *string, tmp, cwd string, asJSON bool, u *use) (int, string, []string) {
 	u.session = ident.SessionID
 	if sv.ToolState != nil && ident.AgentType != "" && sv.ToolState(ident.AgentType) == "excluded" {
 		u.slug = "excluded_tool"
@@ -488,6 +489,9 @@ func (sv *Service) executeIdentified(name string, ident *local.Identification, a
 	gs := sv.buildOperations(ident, aliasName)
 	if tmp != "" && (name == "attachment" || name == "file") {
 		args.SetString(TempKey, tmp)
+	}
+	if cwd != "" && name == "secret-use" {
+		args.SetString(cwdKey, cwd)
 	}
 	f := Table[name]
 	if f == nil {

@@ -77,21 +77,21 @@ func TestSecretBetweenSessionsIsOnlyObtainedByClaiming(t *testing.T) {
 		t.Fatalf("history must say who received the secret: %s", raw)
 	}
 
-	claimRoute := fmt.Sprintf("POST /api/v3/threads/%d/secrets/%d/claim", scene.tid, secretID)
+	useCommand := fmt.Sprintf("odea secret-use %d %d ", scene.tid, secretID)
 	items, cursor := scene.harness.Deliver(t, scene.takerSID, "0.0")
 	waiting := false
 	for _, item := range items {
 		if strings.Contains(item.Content, sharedSecretValue) {
 			t.Fatal("the delivered message must not carry the value")
 		}
-		waiting = waiting || strings.Contains(item.Content, claimRoute)
+		waiting = waiting || strings.Contains(item.Content, useCommand)
 	}
 	if !waiting {
 		t.Fatalf("the recipient must be told a secret is waiting; items=%+v", items)
 	}
 	others, _ := scene.harness.Deliver(t, scene.otherSID, "0.0")
 	for _, item := range others {
-		if strings.Contains(item.Content, sharedSecretValue) || strings.Contains(item.Content, claimRoute) {
+		if strings.Contains(item.Content, sharedSecretValue) || strings.Contains(item.Content, useCommand) {
 			t.Fatalf("a bystander got %q", item.Content)
 		}
 	}

@@ -11,12 +11,12 @@ export type DeckBlock = import('./decks-screen-shared.ts').DeckBlock;
 export type DeckDeps = import('./decks-screen-shared.ts').DeckDeps;
 export type TableGroup = import('./decks-table-pure.ts').TableGroup;
 
-export type TableContext = Pick<DeckDeps, 'state' | 'brs' | 'choose' | 'decide' | 'openBlockModal' | 'readOnlyReasonFor' | 'propositionsMark' | 'canCorrect' | 'correctDialog'> & {
+export type TableContext = Pick<DeckDeps, 'state' | 'brs' | 'choose' | 'decide' | 'openBlockModal' | 'readOnlyReasonFor' | 'canCorrect' | 'correctDialog'> & {
    decideMany: (verdicts: ReturnType<typeof followVerdicts>) => unknown,
  };
 
 function rowOf(ctx: TableContext, b: DeckBlock, group: TableGroup, ranks: Map<number, number>) {
-  const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog } = ctx;
+  const { state, brs, choose, decide, openBlockModal, readOnlyReasonFor, canCorrect, correctDialog } = ctx;
   const { title, line, more } = rowText(b, ranks.get(b.id));
   const roReason = readOnlyReasonFor(b);
   const advised = recommendedKey(b);
@@ -54,7 +54,7 @@ function rowOf(ctx: TableContext, b: DeckBlock, group: TableGroup, ranks: Map<nu
     h('th', { class: 'trv-trow-h', scope: 'row' }, open,
       note ? h('div', { class: 'cmp-stat', role: 'alert', text: note }) : null),
     cells,
-    h('td', { class: 'trv-trow-end' }, correctButton(b, canCorrect, correctDialog), propositionsMark(b), remark));
+    h('td', { class: 'trv-trow-end' }, correctButton(b, canCorrect, correctDialog), remark));
   row.addEventListener('click', (ev: MouseEvent) => {
     if (!((ev.target as Element).closest('button, a'))) choose(b.id, false);
   });
@@ -85,9 +85,9 @@ function tableOf(ctx: TableContext, rows: DeckBlock[], all: DeckBlock[], group: 
 }
 
 export function createDeckTable({
-  state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog,
+  state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, canCorrect, correctDialog,
 }: TableContext) {
-  const ctx = { state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, propositionsMark, canCorrect, correctDialog };
+  const ctx = { state, brs, choose, decide, decideMany, openBlockModal, readOnlyReasonFor, canCorrect, correctDialog };
   const drawTable = (rows: DeckBlock[], all: DeckBlock[], group: TableGroup) => tableOf(ctx, rows, all, group);
   return { drawTable };
 }

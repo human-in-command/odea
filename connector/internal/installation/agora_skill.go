@@ -23,7 +23,6 @@ import (
 	"odea/connector/internal/stale"
 )
 
-// NamedSkill: the folder of a tool's `agora` skill.
 type NamedSkill struct {
 	Name   string // claude
 	Label  string // Claude Code
@@ -249,8 +248,6 @@ func RemoveMinimalSkill(folder string) (string, error) {
 	return "agora skill removed: " + f + " (installed by a previous release; the welcome sheet points to odea help)", nil
 }
 
-// toolSkills: the folder of the `agora` skill of each tool that has
-// one.
 func toolSkills(l []contract.Tool) []NamedSkill {
 	var out []NamedSkill
 	for _, o := range l {

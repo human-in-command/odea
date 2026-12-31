@@ -40,8 +40,6 @@ func (in UploadAttachmentInput) Close() {
 	}
 }
 
-// --- Attachments ---
-
 // UploadAttachment stores the object outside any transaction, then its metadata.
 func (s *Service) UploadAttachment(ctx context.Context, actor domain.Actor, threadID int64, in UploadAttachmentInput) (domain.Attachment, error) {
 	thread, draft, err := s.storeUpload(ctx, actor, threadID, in)

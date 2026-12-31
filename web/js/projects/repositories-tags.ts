@@ -48,7 +48,6 @@ async function setContextTags(state: TagsState, repo: ProjectView, clickedKey: s
     }
     state.setFeedback('');
     state.render();
-    // Refresh header spaces and local counts from the server without optimistic state.
     await refreshSpaces();
     const refreshed = currentSpaces();
     if (Array.isArray(refreshed) && refreshed.length) {
@@ -103,7 +102,6 @@ function renderMarkSwitch(state: TagsState, repo: ProjectView, field: Mark) {
   }, h('span', { class: 'rp-policy-check', 'aria-hidden': 'true', text: on ? '✓' : '+' }), tp(`repos.${field}`));
 }
 
-/** Hidden on personal-only projects (no client). */
 function renderClientZdrSwitch(state: TagsState, repo: ProjectView) {
   const sp = Array.isArray(repo.spaces) ? repo.spaces : [];
   if (repo.client_zdr !== true && repo.all_spaces !== true && sp.length === 1 && sp[0] === 'personal') return null;

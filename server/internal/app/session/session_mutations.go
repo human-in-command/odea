@@ -387,6 +387,13 @@ var capabilityCatalog = []CapabilityDefinition{
 		Method: "AdaptateurOutil.catalogue_modeles",
 	},
 	{
+		ID:     "odea/host.tool.update",
+		Label:  "update a tool on the host",
+		Level:  "tool",
+		Scope:  "installation",
+		Method: "AdaptateurOutil.mettre_a_jour",
+	},
+	{
 		ID:     "odea/host.fs.browse",
 		Label:  "browse host directories",
 		Level:  "machine",

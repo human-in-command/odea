@@ -12,6 +12,7 @@ export type SubscriptionAccount = {
   preferred_tool?: string|null;
   suspended?: boolean;
   manual_only?: boolean;
+  credential_custody?: import('../../../tests/front/types/api.generated.js').Apiv3CredentialCustody|null;
   backup?: boolean;
   filling_known?: boolean;
   auto_pick?: boolean;
@@ -103,6 +104,8 @@ const BLOCKING_CONN_ERROR_CODES = new Set(['auth_failed', 'no_machine', 'unauthe
 export function isUnmeasuredConnected(csOrAccount: object|object[]|null|undefined): boolean {
   const list = Array.isArray(csOrAccount) ? csOrAccount : (csOrAccount ? [csOrAccount] : []);
   if (!list.length) return false;
+  if (list.some((c) => c && c.credential_custody === 'odea_managed'
+    && (c.machine_access || []).some((a: {state?: string}) => a.state === 'ready'))) return true;
   const hasMachinesField = list.some((c) => c && Array.isArray(c.machines));
   if (!hasMachinesField) return true;
   for (const c of list) {
@@ -134,7 +137,7 @@ export function filterOrphanAccounts(accounts: SubscriptionAccount[]|null|undefi
   const boundProviders = new Set(all.filter((c) => c && c.suspended !== true
     && ((c.machines || []).length > 0 || (c.installations || []).length > 0)).map((c) => c.provider));
   const bound = boundProviders.size
-    ? all.filter((c) => !(c && boundProviders.has(c.provider) && c.suspended !== true
+    ? all.filter((c) => !(c && boundProviders.has(c.provider) && c.suspended !== true && c.credential_custody !== 'odea_managed'
       && (c.machines || []).length === 0 && (c.installations || []).length === 0))
     : all;
   if (keepUnconnectedSiblings) return bound;
@@ -214,6 +217,8 @@ export function worstLevel(levels: Array<string|null|undefined>): string {
 export const QUOTA_WINDOW_KEYS = Object.freeze({
   '5h': 'machines.window_5h', day: 'machines.window_day', jour: 'machines.window_day',
   week: 'machines.week', semaine: 'machines.week', cycle: 'machines.month', month: 'machines.month',
+  credit: 'machines.window_credit', credit_day: 'machines.window_credit_day',
+  credit_week: 'machines.window_credit_week', credit_month: 'machines.window_credit_month',
 });
 export const QUOTA_RELIABILITY_KEYS = Object.freeze({
   official: 'machines.reliability_official', observed: 'machines.reliability_observed',
@@ -274,17 +279,13 @@ export function orderSubscriptionAccounts(accounts: SubscriptionAccount[]|null|u
 }
 
 function isUnmeasuredFree(account: SubscriptionAccount|null|undefined): boolean {
-  return !!account && !isLocalAccount(account) && subscriptionTier(account) === 'free'
+  return !!account && !isLocalAccount(account) && subscriptionTier(account) === 'free' && account.type !== 'api'
     && account.filling_known === false && (account.quotas || []).length === 0;
-}
-
-export function isExplicitOnlyAccount(account: SubscriptionAccount|null|undefined): boolean {
-  return account?.type === 'api';
 }
 
 export function accountArbitrationMode(account: SubscriptionAccount|null|undefined): string {
   if (!account || account.suspended === true) return !account ? 'manual' : 'suspended';
-  if (account.manual_only === true || isExplicitOnlyAccount(account)) return 'manual';
+  if (account.manual_only === true) return 'manual';
   if (isUnmeasuredFree(account) && account.auto_pick !== true) return 'manual';
   return 'auto';
 }
@@ -295,10 +296,8 @@ export function arbitrationModeSteps(account: SubscriptionAccount|null|undefined
   if (accountArbitrationMode(account) === targetMode) return [];
   const steps = [];
   if (targetMode === 'suspended') return [{ kind: 'suspended', body: { suspended: true } }];
-  if (targetMode === 'auto' && isExplicitOnlyAccount(account)) return [];
   if (account.suspended === true) steps.push({ kind: 'suspended', body: { suspended: false } });
   if (targetMode === 'manual') {
-    if (isExplicitOnlyAccount(account)) return steps;
     if (isUnmeasuredFree(account)) {
       if (account.auto_pick === true) steps.push({ kind: 'auto_pick', body: { auto_pick: false } });
     } else if (account.manual_only !== true) {

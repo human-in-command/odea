@@ -151,6 +151,9 @@ func (s *Service) postMessageInTx(ctx context.Context, actor domain.Actor, in Po
 		if err != nil {
 			return err
 		}
+		if err := s.checkPostGoalReview(txCtx, actor, th, author, kind, replyTo, replyToDefaulted, now); err != nil {
+			return err
+		}
 		msg, err := s.createPostMessageRecord(txCtx, actor, th, author, kind, content, summary, replyTo, replyToDefaulted, optionsJSON, recommended, answerMode, card, in, recipients, now)
 		if err != nil {
 			return err

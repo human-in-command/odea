@@ -148,8 +148,10 @@ func (c *Connector) buildDeclarationInstallation(name string, excluded bool, sub
 	}
 	entry.MCP = mcp
 	entry.ParallelAccounts = parallelAccountsDeclared(c.tool(name))
+	entry.AcceptedAccess = acceptedAccessDeclared(c.tool(name))
 	entry.LaunchConsent = consent
 	if !excluded {
+		entry.ManagedAccounts = c.managedAccountModels(c.tool(name))
 		c.declareAvailableVersion(&entry, name)
 	}
 	applyTestedRange(&entry, compatibilityView(c.tool(name), i))
@@ -293,6 +295,8 @@ func decodeDeclaredInstallations(raw []byte) (lines, ignored []string) {
 
 // Declare follows `declarer`.
 func (c *Connector) Declare() error {
+	c.declareMu.Lock()
+	defer c.declareMu.Unlock()
 	body := c.DeclarationBody()
 	c.journalLeftovers(body.Scopes)
 	raw, err := c.callRaw("PUT", "/api/v3/connector/installations", body)

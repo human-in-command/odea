@@ -38,6 +38,7 @@ func (h *Handler) registerOrgAndAvailabilityRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/v3/ui/teams/{team_id}/members/{login}", h.handleUIRemoveTeamMember)
 	mux.HandleFunc("POST /api/v3/ui/organizations/{org_id}/leave", h.handleUILeaveOrganization)
 	mux.HandleFunc("DELETE /api/v3/ui/organizations/{org_id}/members/{login}", h.handleUIRemoveOrgMember)
+	mux.HandleFunc("PATCH /api/v3/ui/organizations/{org_id}/members/{login}", h.handleUIChangeOrgMemberRole)
 	mux.HandleFunc("POST /api/v3/ui/organizations/{org_id}/accounts/{login}/disable", h.handleUIDisableAccount)
 	mux.HandleFunc("POST /api/v3/ui/organizations/{org_id}/accounts/{login}/enable", h.handleUIEnableAccount)
 	mux.HandleFunc("POST /api/v3/ui/invitations/preview", h.handleUIPreviewInvitation)

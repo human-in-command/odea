@@ -264,6 +264,10 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 		Machines:        machRepo,
 		SessionsLookup:  sessRepo,
 		Gateways:        gwRepo,
+		AccountStates:   authRepo,
+		AccessLinks:     authRepo,
+		AccessLinkAudit: authRepo,
+		AdminJournal:    authRepo,
 	}, clk)
 	enrSvc := machinesapp.NewEnrollmentService(tx, authRepo, machinesapp.EnrollmentStores{
 		Machines:           machRepo,
@@ -285,6 +289,7 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 		RepoInventory:     machRepo,
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
+		ToolUpdates:       machRepo,
 	})
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-lot1a")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
@@ -353,6 +358,8 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	conductRepo := postgres.NewConductRepo(pool)
 	eph := postgres.NewEphemeralStore(pool, clk)
 	uiSvc := testui.New(postgres.NewUIRepo(pool).WithContentEncryption(domain.ContentEncryptionOff, ring), clk, "test-w3")
+	uiSvc.SetSecretKeys(ring)
+	uiSvc.SetContentKeyState(domain.ContentKeyLasting)
 
 	authSvc := authapp.NewService(tx, authapp.Stores{
 		Users:           authRepo,
@@ -368,6 +375,10 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Machines:        machRepo,
 		SessionsLookup:  sessRepo,
 		Gateways:        gwRepo,
+		AccountStates:   authRepo,
+		AccessLinks:     authRepo,
+		AccessLinkAudit: authRepo,
+		AdminJournal:    authRepo,
 	}, clk)
 	enrSvc := machinesapp.NewEnrollmentService(tx, authRepo, machinesapp.EnrollmentStores{
 		Machines:           machRepo,
@@ -389,6 +400,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		RepoInventory:     machRepo,
 		RepoProposals:     machRepo,
 		AdminDetails:      machRepo,
+		ToolUpdates:       machRepo,
 	})
 	sessSvc := testhttp.NewTestSessionService(tx, sessRepo, eph, clk, "test-w3")
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)

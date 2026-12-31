@@ -54,15 +54,11 @@ const (
 	MessagingVersion = "2.1.224"
 	Envelope         = "cross-session-message"
 
-	// Credentials, ConfigJSON: the paths read by the Anthropic provider
-	// (`internal/providers`) — moved from `fournisseurs.go`: they live with the
-	// tool, not with the provider.
 	Credentials = "~/.claude/.credentials.json"
 	ConfigJSON  = "~/.claude.json"
 )
 
 var (
-	// VersionRe: a version as Claude Code returns it ("2.1.286").
 	VersionRe     = regexp.MustCompile(`^[0-9][0-9A-Za-z._+~-]{0,39}$`)
 	bgJobRe       = regexp.MustCompile(`backgrounded\s*·\s*([0-9a-f]{6,16})`)
 	jobRe         = regexp.MustCompile(`^[0-9a-f]{6,16}$`)
@@ -73,7 +69,6 @@ var (
 		"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"}
 )
 
-// Claude: the adapter.
 type Claude struct {
 	contract.TurnReporter
 	mcpconf.GlobalAllowlist
@@ -93,9 +88,8 @@ type Claude struct {
 	root       string
 	stateDir   string
 
-	mu       sync.Mutex
-	readings map[string]*reading
-	// the sessions the connector serves, by key
+	mu         sync.Mutex
+	readings   map[string]*reading
 	deliveries deliveries.Deliveries
 
 	// The conversations the connector knows (spawned by it, or linked by a hook
@@ -142,7 +136,6 @@ type Claude struct {
 	disableStoredLoginQuota bool
 	catalog                 contract.CatalogReader
 
-	// Status-line rate_limits snapshot (statusline.go).
 	rlmu         sync.Mutex
 	rateLimits   []rateLimitSnapshot
 	rateLimitsAt time.Time
@@ -151,7 +144,6 @@ type Claude struct {
 	// Journal: the service log, injected (New; nil: silent).
 	Journal func(string)
 
-	// Background login-watch goroutines started by Launch (logout.go).
 	watchMu   sync.Mutex
 	watchStop chan struct{}
 	watchWg   sync.WaitGroup
@@ -190,14 +182,12 @@ func New(m contract.Machine, conf *config.ToolConfig, journal func(string)) *Cla
 	return c
 }
 
-// journal: the service log, injected (c.Journal; nil: nothing).
 func (c *Claude) journal(format string, a ...any) {
 	if c.Journal != nil {
 		c.Journal("claude : " + fmt.Sprintf(format, a...))
 	}
 }
 
-// SetStoredLoginQuota: contract.StoredLoginQuotaPolicy.
 func (c *Claude) SetStoredLoginQuota(enabled bool) {
 	c.mmu.Lock()
 	c.disableStoredLoginQuota = !enabled

@@ -173,6 +173,8 @@ type ConnectorConfigResponse struct {
 	ServedVersion  string                 `json:"served_version"`
 	Timezone       string                 `json:"timezone,omitempty"`
 	Confirmed      bool                   `json:"confirmed"`
+
+	ManagedAccounts []ManagedAccount `json:"managed_accounts,omitempty"`
 }
 
 // ConnectorInstallationsResponse is returned by PUT /api/v3/connector/installations.

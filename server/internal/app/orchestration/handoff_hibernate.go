@@ -92,6 +92,7 @@ func (s *Service) keptSetupHandoff(ctx context.Context, sess domain.SessionDetai
 		CurrentModel:      model,
 		CurrentEffort:     reasoning,
 		Depth:             depth,
+		TargetAccountID:   sess.ToolAccountID,
 	}, nil
 }
 

@@ -159,7 +159,11 @@ func (f *FakeAuthRepo) GetUserByEmail(context.Context, string) (domain.User, err
 	return domain.User{}, domain.ErrNotFound
 }
 
-func (f *FakeAuthRepo) GetSoleActiveUser(context.Context) (domain.User, error) {
+func (f *FakeAuthRepo) GetSoleActivePerson(context.Context) (domain.User, error) {
+	return domain.User{}, domain.ErrNotFound
+}
+
+func (f *FakeAuthRepo) UpdateUserProfile(context.Context, int64, *string, *string) (domain.User, error) {
 	return domain.User{}, domain.ErrNotFound
 }
 
@@ -174,6 +178,8 @@ func (f *FakeAuthRepo) CreateTeam(context.Context, int64, string, bool) (domain.
 }
 
 func (f *FakeAuthRepo) AddTeamMember(context.Context, int64, int64) error { return nil }
+
+func (f *FakeAuthRepo) RecordAdminEntries(context.Context, []domain.AuditLogEntry) error { return nil }
 
 func (f *FakeAuthRepo) UpsertCodeAuthFactor(context.Context, int64, []byte) error { return nil }
 

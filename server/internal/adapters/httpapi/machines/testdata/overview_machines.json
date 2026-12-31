@@ -426,6 +426,13 @@
             "reason_code": "not_declared",
             "state": "no"
           },
+          "odea/host.tool.update": {
+            "kind": "unavailable",
+            "level": "installation",
+            "reason": null,
+            "reason_code": "not_declared",
+            "state": "no"
+          },
           "odea/session.activity.read": {
             "kind": "unavailable",
             "level": "session",

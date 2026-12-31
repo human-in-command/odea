@@ -67,6 +67,7 @@ type AuthSessionUser struct {
 	Login         string
 	DisplayName   string
 	Email         string
+	Kind          domain.AccountKind
 	PlatformAdmin bool
 }
 

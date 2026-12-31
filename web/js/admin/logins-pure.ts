@@ -1,5 +1,6 @@
 export type LoginRow = {
   ok?: boolean;
+  method?: string;
   display_name?: string|null;
   login?: string|null;
   origin?: string;
@@ -11,11 +12,11 @@ export type LoginRow = {
 export type LoginLine = {
   status: string;
   ko: boolean;
-  qui: string;
-  origine: string | undefined;
+  who: string;
+  origin: string | undefined;
   newAddress: boolean;
   ip: string|undefined;
-  navigateur: string;
+  browser: string;
 };
 
 import { tp } from '../i18n/i18n-pure.ts';
@@ -24,24 +25,13 @@ const CODE_MIN = 8;
 const CODE_MAX = 160;
 
 // Match server hash input: trim whitespace and NFC-normalize accents.
-const normalizedCode = (code: string): string => code.trim().normalize('NFC');
+export const normalizedCode = (code: string): string => code.trim().normalize('NFC');
 
 // Matches server rule (domain.ValidatePersonalCode): 8-160 NFC code points.
 export function codeMatches(code: unknown): boolean {
   if (typeof code !== 'string') return false;
   const n = [...normalizedCode(code)].length;
   return n >= CODE_MIN && n <= CODE_MAX;
-}
-
-export type CodeChangeState = 'no_current'|'no_new'|'length'|'same'|'no_confirm'|'differ'|'ready';
-
-export function codeChangeState(current: string, next: string, confirm: string): CodeChangeState {
-  if (!current) return 'no_current';
-  if (!next) return 'no_new';
-  if (!codeMatches(next)) return 'length';
-  if (normalizedCode(next) === normalizedCode(current)) return 'same';
-  if (!confirm) return 'no_confirm';
-  return confirm === next ? 'ready' : 'differ';
 }
 
 const BROWSERS: Array<[RegExp, string]> = [
@@ -62,25 +52,36 @@ export function browserSummary(ua: string|null|undefined): string {
   return s.slice(0, 40);
 }
 
+const SUCCESS_STATUS: Record<string, string> = {
+  access_link: 'connex.access_link', access_link_created: 'connex.access_link_created' };
+
+const ACCESS_ERRORS: Record<string, string> = {
+  invalid_access_link: 'access.unusable', account_disabled: 'access.suspended',
+  code_too_short: 'setup.err_code_len', locked: 'access.locked' };
+
+export function accessLinkErrorKey(code: string | undefined): string {
+  return ACCESS_ERRORS[code || ''] || 'access.failed';
+}
+
 const ORIGINS: Record<string, string> = { lan: 'connex.origin_lan', public: 'connex.origin_public' };
 
 export function loginLine(l: LoginRow): LoginLine {
   return {
-    status: l.ok ? tp('connex.succeeded') : tp('connex.failed'),
+    status: l.ok ? tp(SUCCESS_STATUS[l.method || ''] || 'connex.succeeded') : tp('connex.failed'),
     ko: !l.ok,
-    qui: l.display_name || l.login || tp('connex.no_account'),
-    origine: l.origin && ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,
+    who: l.display_name || l.login || tp('connex.no_account'),
+    origin: l.origin && ORIGINS[l.origin] ? tp(ORIGINS[l.origin]) : l.origin,
     newAddress: !!l.new_ip,
     ip: l.ip,
-    navigateur: browserSummary(l.browser),
+    browser: l.method === 'access_link_created' ? '' : browserSummary(l.browser),
   };
 }
 
 export function alertText(l: LoginRow|null|undefined): string {
   const a = l || {};
   const x = loginLine(a);
-  const ou = x.origine ? ` (${x.origine})` : '';
-  const nav = String(a.browser || '').trim() ? `, ${x.navigateur}` : '';
+  const ou = x.origin ? ` (${x.origin})` : '';
+  const nav = String(a.browser || '').trim() ? `, ${x.browser}` : '';
   return tp('connex.alert_new_ip', { ip: x.ip || tp('connex.unknown_address'), ou, nav });
 }
 

@@ -76,6 +76,8 @@ func TestDeclaredShapesMatchTheTypesTheyMirror(t *testing.T) {
 		{"orchestration", "repositoryShape", "/shared/apiv3", "DeclaredRepository"},
 		{"orchestration", "modelShape", "/shared/apiv3", "DeclaredModel"},
 		{"orchestration", "staleShape", "/shared/apiv3", "DeclaredStaleFile"},
+		{"orchestration", "acceptedAccessShape", "/shared/apiv3", "AcceptedAccess"},
+		{"orchestration", "managedAccountModelsShape", "/shared/apiv3", "ManagedAccountModels"},
 		{"orchestration", "gapShape", "/shared/apiv3", "DeclaredGap"},
 		{"orchestration", "connectorShape", "/shared/apiv3", "DeclaredConnector"},
 		{"orchestration", "machineShape", "/shared/apiv3", "CapabilityBlock"},

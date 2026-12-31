@@ -25,6 +25,7 @@ type Stores struct {
 	ToolAccountActions       uiports.ToolAccountActionsRepository
 	ToolAccountPrefs         uiports.ToolAccountPreferencesRepository
 	ToolAccountCacheTTL      uiports.ToolAccountCacheTTLRepository
+	ToolAccountCredentials   uiports.ToolAccountCredentialRepository
 	MachineActions           uiports.MachineActionsRepository
 	MachineInventory         uiports.MachineInventoryRepository
 	DecisionDelegations      uiports.DecisionDelegationRepository
@@ -90,11 +91,13 @@ type Stores struct {
 // Service orchestrates projections and operator actions for the web interface
 // (/api/v3/ui/*) and /api/v3/selfdoc.
 type Service struct {
-	stores     Stores
-	ephemeral  ports.PresenceStore
-	clock      ports.Clock
-	version    string
-	secretKeys domain.SecretKeyRing
+	stores          Stores
+	ephemeral       ports.PresenceStore
+	clock           ports.Clock
+	version         string
+	secretKeys      domain.SecretKeyRing
+	contentKeyState domain.ContentKeyState
+	probeCredential func(ctx context.Context, ownerUserID, accountID int64)
 }
 
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
@@ -209,14 +212,14 @@ func (s *Service) ForYouProjectAlerts(ctx context.Context, actor domain.Actor) (
 func (s *Service) getForYou(
 	ctx context.Context,
 	actor domain.Actor,
-	load func(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error),
+	load func(context.Context, int64, time.Time) (uiports.UIForYouData, error),
 ) (uiports.UIForYouData, error) {
-	userID, isAdmin, err := requireUIActor(actor)
+	userID, _, err := requireUIActor(actor)
 	if err != nil {
 		return uiports.UIForYouData{}, err
 	}
 	now := s.clock.Now().UTC()
-	data, err := load(ctx, userID, isAdmin, now)
+	data, err := load(ctx, userID, now)
 	if err != nil {
 		return uiports.UIForYouData{}, err
 	}

@@ -67,6 +67,10 @@ type DeclarationInstallation struct {
 	// machine. Always sent, so that an absent fact means an old connector.
 	ParallelAccounts *bool `json:"parallel_accounts,omitempty"`
 
+	AcceptedAccess *[]apiv3.AcceptedAccess `json:"accepted_access,omitempty"`
+
+	ManagedAccounts []apiv3.ManagedAccountModels `json:"managed_accounts,omitempty"`
+
 	AvailableVersion   *string `json:"available_version,omitempty"`
 	AvailableCheckedAt *string `json:"available_checked_at,omitempty"`
 

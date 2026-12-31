@@ -31,7 +31,7 @@ func TestResumeSetsConversationMode(t *testing.T) {
 
 func TestResumeWithoutKnownModeKeepsSessionMode(t *testing.T) {
 	fake := newFakeEngine()
-	z, _, r := holdBench(t, fake) // adopted conversation: empty Mode
+	z, _, r := holdBench(t, fake)
 	if _, orElse, err := z.startHold(r); err != nil {
 		t.Fatalf("%s : %v", orElse, err)
 	}

@@ -16,10 +16,10 @@ type stubUIForYouRepo struct {
 	data uiports.UIForYouData
 }
 
-func (s *stubUIForYouRepo) GetForYou(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (s *stubUIForYouRepo) GetForYou(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return s.data, nil
 }
-func (s *stubUIForYouRepo) GetForYouWithoutAlerts(context.Context, int64, bool, time.Time) (uiports.UIForYouData, error) {
+func (s *stubUIForYouRepo) GetForYouWithoutAlerts(context.Context, int64, time.Time) (uiports.UIForYouData, error) {
 	return s.data, nil
 }
 

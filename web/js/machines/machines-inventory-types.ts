@@ -3,7 +3,7 @@ import type { MachineRow } from './machine-connect-pure.ts';
 import type { RepoIn, RootIn } from './machines-repos-pure.ts';
 import type { Consent, ConsentRequest } from './launch-consent-pure.ts';
 import type { RawMCP } from './machines-mcp-pure.ts';
-import type { Apiv3MachineScopes } from '../../../tests/front/types/api.generated.js';
+import type { Apiv3MachineScopes, Apiv3ToolUpdateProgress } from '../../../tests/front/types/api.generated.js';
 
 export type { MachineRow, RepoIn, RootIn };
 
@@ -33,10 +33,14 @@ export type ToolIn = {
   credential_missing?: boolean,
   launch_consent?: Consent | null,
   consent_request?: ConsentRequest | null,
+  capabilities?: Record<string, CapabilityIn> | null,
   mcp?: RawMCP | null,
   compat_status?: string | null,
   tested_min_version?: string | null,
   tested_max_version?: string | null,
+  available_version?: string | null,
+  available_compat_status?: string | null,
+  update?: Apiv3ToolUpdateProgress | null,
   decided_by?: string | null,
   decided_at?: string | null,
 };

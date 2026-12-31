@@ -52,4 +52,5 @@ type DeckMetadataRepository interface {
 	// SetDeckPinnedForThread writes the pin markers on the deck and on its link to
 	// a thread, so a document and the deck backing it never disagree.
 	SetDeckPinnedForThread(ctx context.Context, deckID, threadID int64, pinnedAt *time.Time, pinnedBy *string) error
+	SetDeckReviewedForThread(ctx context.Context, deckID, threadID int64, reviewedAt time.Time) error
 }

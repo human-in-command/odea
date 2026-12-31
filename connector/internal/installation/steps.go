@@ -1,4 +1,3 @@
-// Applying the choices: folder, configuration, hooks, service.
 package installation
 
 import (
@@ -65,7 +64,6 @@ func (in *installation) applySteps(d *Detection, dc Decisions, av *Progress) int
 	return OK
 }
 
-// runStep: one step of the progress, succeeded or failed by what it returns.
 func runStep(av *Progress, name string, step func() error) bool {
 	av.Start(name)
 	if err := step(); err != nil {
@@ -166,7 +164,6 @@ func (in *installation) sendChoices(d *Detection, dc Decisions, av *Progress) {
 	av.Succeed()
 }
 
-// choicesSummary: what was sent, in one line. Pure.
 func choicesSummary(body map[string]map[string]string) string {
 	enabledTools, excludedTools := 0, 0
 	for _, st := range body["tools"] {
@@ -207,7 +204,6 @@ func (in *installation) wireTools(d *Detection, dc Decisions, av *Progress) bool
 		runStep(av, "PATH link", link)
 }
 
-// retainedRoot: is the root ticked?
 func retainedRoot(d *Detection, dc Decisions, root string) bool {
 	for _, e := range d.Items {
 		if e.Kind == KindRoot && e.Key == root {
@@ -217,7 +213,6 @@ func retainedRoot(d *Detection, dc Decisions, root string) bool {
 	return false
 }
 
-// retainedBinaries: the detected path of the selected tools.
 func (in *installation) retainedBinaries(d *Detection, dc Decisions) map[string]string {
 	out := map[string]string{}
 	for name := range dc.RetainedTools(d) {
@@ -300,7 +295,6 @@ func sendLocalCommand(m contract.Machine, socket, command string, withSignal boo
 	return local.SendCompat(m, socket, req, local.Limits{MaxReply: g.Limits.MaxReply, Timeout: timeout})
 }
 
-// toolSignal: the service's view of the tools (signal `outils`).
 func toolSignal(m contract.Machine, socket string) ([]connector.ToolView, error) {
 	rep, err := sendLocalCommand(m, socket, connector.ToolSignal, true, 10*time.Second)
 	if err != nil {
@@ -463,7 +457,6 @@ func (in *installation) setUpService(av *Progress, restart bool) error {
 	return nil
 }
 
-// Ping: does the service answer "ping" on its socket, within the delay?
 func Ping(m contract.Machine, socket string, timeout time.Duration) bool {
 	end := time.Now().Add(timeout)
 	for {

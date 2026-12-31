@@ -16,7 +16,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// shortConfirmation: the confirmation windows of a test, restored after it.
 func shortConfirmation(t *testing.T, first, recheck time.Duration) {
 	t.Helper()
 	step, timeout, rstep, r := confirmationStep, confirmationTimeout, confirmationRecheckStep, confirmationRecheck
@@ -27,7 +26,6 @@ func shortConfirmation(t *testing.T, first, recheck time.Duration) {
 	})
 }
 
-// transcriptIn: a transcript of conversation `key` under project folder `project`.
 func transcriptIn(t *testing.T, b *bench, project, key, content string) string {
 	t.Helper()
 	d := filepath.Join(b.c.root, "projects", project)

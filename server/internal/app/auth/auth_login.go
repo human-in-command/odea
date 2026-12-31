@@ -94,7 +94,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
-	expiresAt := now.Add(domain.BrowserSessionTTL)
+	expiresAt := now.Add(user.Kind.SessionTTL())
 	shortCode := isLegacyShortCode(in.Code)
 	if err := s.createLoginUISession(ctx, user, factorData, rawCookie, shortCode, remoteIP, origin, in.UserAgent, now, expiresAt); err != nil {
 		return LoginResult{}, err
@@ -149,8 +149,8 @@ func wrongCurrentCode() *domain.Refusal {
 
 func (s *Service) lookupLoginUser(ctx context.Context, login string) (domain.User, error) {
 	if login == "" {
-		// On single-user instances (login_required: false), the lock screen omits the login field.
-		return s.stores.Users.GetSoleActiveUser(ctx)
+		// With one active personal account (login_required: false), the lock screen omits the login field.
+		return s.stores.Users.GetSoleActivePerson(ctx)
 	}
 	if strings.Contains(login, "@") {
 		return s.stores.EmailAuth.GetUserByEmail(ctx, login)
@@ -173,6 +173,8 @@ func (s *Service) createLoginUISession(ctx context.Context, user domain.User, ve
 			ShortCode: shortCode,
 			CreatedAt: now,
 			ExpiresAt: expiresAt,
+			Browser:   userAgent,
+			IP:        remoteIP,
 		}); err != nil {
 			return err
 		}
@@ -380,7 +382,11 @@ func (s *Service) SessionState(ctx context.Context, cookieToken string) (authpor
 	state := authports.UISessionState{
 		SetupRequired: userCount == 0,
 		CodeDefined:   userCount > 0,
-		LoginRequired: userCount > 1,
+	}
+	if userCount > 0 {
+		if state.LoginRequired, err = s.loginRequired(ctx); err != nil {
+			return authports.UISessionState{}, err
+		}
 	}
 	if strings.TrimSpace(cookieToken) == "" {
 		return state, nil
@@ -396,6 +402,17 @@ func (s *Service) SessionState(ctx context.Context, cookieToken string) (authpor
 	state.ShortCode = sess.ShortCode
 	state.User = &user
 	return state, nil
+}
+
+func (s *Service) loginRequired(ctx context.Context) (bool, error) {
+	_, err := s.stores.Users.GetSoleActivePerson(ctx)
+	if errors.Is(err, domain.ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find sole active person: %w", err)
+	}
+	return false, nil
 }
 
 // BrowserSessionEnded reports that the session behind cookieToken is gone or
@@ -490,7 +507,7 @@ func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP
 		return LoginResult{}, fmt.Errorf("generate ui session token: %w", err)
 	}
 	now := s.clock.Now().UTC()
-	expiresAt := now.Add(domain.BrowserSessionTTL)
+	expiresAt := now.Add(user.Kind.SessionTTL())
 	if method != "passkey" {
 		method = "code"
 	}
@@ -501,6 +518,8 @@ func (s *Service) IssueUISession(ctx context.Context, user domain.User, remoteIP
 			ShortCode: false,
 			CreatedAt: now,
 			ExpiresAt: expiresAt,
+			Browser:   userAgent,
+			IP:        remoteIP,
 		}); err != nil {
 			return err
 		}

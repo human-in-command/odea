@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "посібник із безпечного розгортання →"
   },
+  "shots": {
+    "close": "Закрити"
+  },
   "footer": {
     "creditsSummary": "Побудовано на вільному ПЗ — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "Побудовано на вільному ПЗ",

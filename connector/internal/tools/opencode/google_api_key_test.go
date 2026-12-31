@@ -287,13 +287,13 @@ func TestGoogleAPIKeyCatalogExposesPaidModelsWithoutBreakingFreeRules(t *testing
 	keyPath := writeTestGoogleKeyFile(t, dir, "google.key", rawKey, 0o600)
 	prov := newTestGoogleProvider(t, &config.AccountConfig{KeyFile: keyPath, Label: "Google Paid"})
 	apiAcc, accountKey := findGoogleAPIAccount(t, prov)
-	if !slices.Contains(apiAcc.Tools, "pi") || !slices.Contains(apiAcc.Tools, "opencode") {
-		t.Fatalf("expected default tools to include pi and opencode, got %v", apiAcc.Tools)
-	}
 
 	var queriedEnvs [][]string
 	runtimeFake := &fakeOpenCodeRuntime{}
 	agent := newGoogleAPITestAgent(t, dir, bin, repo, &config.ToolConfig{}, prov, runtimeFake)
+	if served := apiAcc.ServingTools([]contract.Tool{agent}); !slices.Contains(served, Tool) {
+		t.Fatalf("expected the tool to serve the API key, got %v", served)
+	}
 	agent.readModelsWithEnv = func(_ string, provider string, env []string) (string, error) {
 		queriedEnvs = append(queriedEnvs, append([]string(nil), env...))
 		switch provider {
@@ -306,15 +306,17 @@ func TestGoogleAPIKeyCatalogExposesPaidModelsWithoutBreakingFreeRules(t *testing
 		}
 	}
 
-	models := agent.CatalogModelsForAccount("google", accountKey, string(apiv3.ToolAccountTypeAPI))
+	models := agent.CatalogModelsForAccount(contract.AccountCatalogSpec{
+		Provider: "google", AccountKey: accountKey, AccountType: string(apiv3.ToolAccountTypeAPI), Payer: apiv3.AllowancePayerPaid,
+	})
 	if len(models) != 2 {
 		t.Fatalf("expected 2 paid Google models, got %+v", models)
 	}
 	if models[0].ID != "google/gemini-2.5-flash" || models[1].ID != "google/gemini-2.5-pro" {
 		t.Fatalf("unexpected Google API models: %+v", models)
 	}
-	if !FreeRuleModel("google", "google/gemini-2.5-pro") {
-		t.Fatal("FreeRuleModel must not block paid Google models")
+	if !ZeroCostModel("google", "google/gemini-2.5-pro") {
+		t.Fatal("ZeroCostModel must not block paid Google models")
 	}
 	if len(queriedEnvs) != 1 {
 		t.Fatalf("expected 1 catalog query, got %d", len(queriedEnvs))
@@ -323,13 +325,13 @@ func TestGoogleAPIKeyCatalogExposesPaidModelsWithoutBreakingFreeRules(t *testing
 		t.Fatalf("expected GOOGLE_GENERATIVE_AI_API_KEY injected into Google API catalog query, got ok=%v", ok)
 	}
 
-	if err := ModelAllowed("openrouter/anthropic/claude-sonnet-4"); err == nil {
+	if err := ModelAllowedFor("openrouter/anthropic/claude-sonnet-4", true); err == nil {
 		t.Fatal("paid openrouter model must still be refused")
 	}
-	if err := ModelAllowed("kilo/anthropic/claude-sonnet-4"); err == nil {
+	if err := ModelAllowedFor("kilo/anthropic/claude-sonnet-4", true); err == nil {
 		t.Fatal("paid kilo model must still be refused")
 	}
-	if err := ModelAllowed("requesty/anthropic/claude-sonnet-4"); err == nil {
+	if err := ModelAllowedFor("requesty/anthropic/claude-sonnet-4", true); err == nil {
 		t.Fatal("non-whitelisted requesty model must still be refused")
 	}
 }

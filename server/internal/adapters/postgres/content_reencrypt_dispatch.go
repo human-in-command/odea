@@ -110,7 +110,7 @@ func (r *ContentRepo) ReencryptTableBatch(
 }
 
 func contentEncryptionUsageQuerySQL() string {
-	parts := make([]string, 0, len(contentUsageTableSpecs)+1)
+	parts := make([]string, 0, len(contentUsageTableSpecs)+2)
 	for _, spec := range contentUsageTableSpecs {
 		where := ""
 		if spec.hasContentSQL != "" {
@@ -121,7 +121,8 @@ func contentEncryptionUsageQuerySQL() string {
 			spec.table, spec.table, where,
 		))
 	}
-	parts = append(parts, "SELECT 'secret_plaintexts'::text AS table_name, key_id::text AS content_key_id, COUNT(*)::bigint AS row_count FROM secret_plaintexts GROUP BY key_id")
+	parts = append(parts, "SELECT 'secret_plaintexts'::text AS table_name, key_id::text AS content_key_id, COUNT(*)::bigint AS row_count FROM secret_plaintexts GROUP BY key_id",
+		"SELECT 'tool_account_credentials'::text AS table_name, key_id::text AS content_key_id, COUNT(*)::bigint AS row_count FROM tool_account_credentials GROUP BY key_id")
 	return strings.Join(parts, "\nUNION ALL\n")
 }
 

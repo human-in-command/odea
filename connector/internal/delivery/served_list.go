@@ -1,6 +1,3 @@
-// The served sessions: their ordered table, their handover (the hook shim),
-// and their end (fermer, Drop, Shutdown), plus the life of the loop (pulse,
-// start).
 package delivery
 
 import (
@@ -16,9 +13,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// -- the served sessions ---------------------------------------------------
-
-// Served: a session the connector delivers to.
 type Served struct {
 	SessionID   int64
 	Tool        string
@@ -39,22 +33,18 @@ type Served struct {
 	// session left. A page of a poll that left before the acknowledgement
 	// was taken may still carry the message (agora#23): it is not written
 	// again.
-	acked        map[string]int64
-	pollSeq      int64
-	failingSince float64
-	failingNow   bool
-	backoff      float64
-	nextTry      float64
-	outageNotice bool
-	closed       bool
-	// the awaited inputs, with their thread and the time of the drop-off,
-	// and the ⏳ lines of the session (waiting.go).
+	acked         map[string]int64
+	pollSeq       int64
+	failingSince  float64
+	failingNow    bool
+	backoff       float64
+	nextTry       float64
+	outageNotice  bool
+	closed        bool
 	depositedList map[string]deposited
 	waiting       *turnWait
 }
 
-// Deliverer: the connector's delivery: the served sessions, the stream, the
-// acknowledgements, the life of the sessions.
 type Deliverer struct {
 	Call         Call
 	Tools        map[string]contract.Tool
@@ -71,6 +61,7 @@ type Deliverer struct {
 	// OnActivity: notifies SessionsLoop of a handover (`rereadList`
 	// true) or of a delivery / entry of a message (`rereadList` false).
 	OnActivity func(rereadList bool)
+	Use        func(tool string) (release func(), free bool)
 
 	mu          sync.Mutex
 	persistMu   sync.Mutex
@@ -89,8 +80,7 @@ type Deliverer struct {
 	// suspended: delivery is suspended (the drain of a redeployment) — see
 	// suspension.go.
 	suspended bool
-	// ackSeq: counts the acknowledgements Odea took (Served.acked).
-	ackSeq int64
+	ackSeq    int64
 }
 
 type outage struct {
@@ -106,7 +96,6 @@ type detachSessionRequest struct {
 	Reason string `json:"reason"`
 }
 
-// NewDeliverer: with the Python's defaults.
 func NewDeliverer(call Call, tools []contract.Tool, m contract.Machine) *Deliverer {
 	l := &Deliverer{Call: call, Tools: map[string]contract.Tool{}, Machine: m,
 		QuietOutageS: QuietOutageS, servedList: map[int64]*Served{}, Wakeup: NewEvent(),
@@ -132,6 +121,21 @@ func (l *Deliverer) journal(m string) {
 	}
 }
 
+func (l *Deliverer) use(tool string) (func(), bool) {
+	if l.Use == nil {
+		return func() {}, true
+	}
+	return l.Use(tool)
+}
+
+func (l *Deliverer) held(tool string) bool {
+	release, free := l.use(tool)
+	if free {
+		release()
+	}
+	return !free
+}
+
 func (l *Deliverer) reportActivity(rereadList bool) {
 	if l.OnActivity != nil {
 		l.OnActivity(rereadList)
@@ -144,8 +148,6 @@ func (l *Deliverer) toolState(name string) string {
 	}
 	return l.ToolState(name)
 }
-
-// -- ordered table (the order of a Python dict) --
 
 func (l *Deliverer) put(s *Served) {
 	if _, ok := l.servedList[s.SessionID]; !ok {
@@ -175,7 +177,6 @@ func (l *Deliverer) list() []*Served {
 	return out
 }
 
-// ServedOf: the served session of this number (nil otherwise).
 func (l *Deliverer) ServedOf(sid int64) *Served {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -186,8 +187,6 @@ func (l *Deliverer) ServedOf(sid int64) *Served {
 	return s
 }
 
-// ServedByKey: the served session of this tool and this key (nil
-// otherwise).
 func (l *Deliverer) ServedByKey(tool, key string) *Served {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -198,8 +197,6 @@ func (l *Deliverer) ServedByKey(tool, key string) *Served {
 	}
 	return nil
 }
-
-// -- hand over a session (the hook shim) ----------------------------------
 
 func manyPerProcess(o contract.Tool) bool {
 	p, ok := o.(contract.MultipleSessionsPerProcess)
@@ -245,7 +242,6 @@ func (l *Deliverer) ServeSignal(sig contract.Signal, peerPID int, aPID bool, res
 	return l.serve(sig, peerPID, aPID, resumed)
 }
 
-// serve follows `_servir`.
 func (l *Deliverer) serve(sig contract.Signal, peerPID int, aPID bool, resumed bool) (string, error) {
 	name := sig.Tool
 	tool := l.Tools[name]
@@ -411,11 +407,7 @@ func (l *Deliverer) commitServed(already *Served, delivered contract.Delivers, s
 	return liv, nil
 }
 
-// -- close -----------------------------------------------------------------
-
-// detachReason: the reason of the detachment, said by Odea in the
-// threads the session leaves — one line, 200 characters at most (the
-// server's bound).
+// The reason of the detachment, said in the threads the session leaves: one line, 200 characters at most (the server's bound).
 func detachReason(why string) string {
 	m := []rune(strings.Join(strings.Fields(why), " "))
 	if len(m) > 200 {
@@ -473,15 +465,9 @@ func (l *Deliverer) Drop(sid int64, why string) bool {
 	return true
 }
 
-// DropByKey: like Drop, but by (tool, key) — what the connector knows
-// of an `odea/session.terminate` action it has just reported
-// (internal/connector.AfterTerminate, called right after the tool has
-// terminated the conversation). Never a detachment here: reporting the
-// action (POST /api/v3/connector/actions/{id}/result) already detaches the session
-// on the server side (lancement.rendre); doing it here too raced that
-// report, with "a quitté le fil" logged before "terminée". fermer() being
-// idempotent (s.fermee), a pulse that would detect the same end in the
-// meantime does not detach a second time either.
+// Never a detachment here: reporting the action (POST /api/v3/connector/actions/{id}/result) already detaches the session
+// on the server side (lancement.rendre); detaching here too raced that report, with "a quitté le fil" logged before "terminée".
+// fermer() is idempotent (s.fermee), so a pulse that sees the same end meanwhile does not detach a second time either.
 func (l *Deliverer) DropByKey(tool, key, why string) bool {
 	s := l.ServedByKey(tool, key)
 	if s == nil {
@@ -490,8 +476,7 @@ func (l *Deliverer) DropByKey(tool, key, why string) bool {
 	return l.Drop(s.SessionID, why)
 }
 
-// Shutdown follows `arreter`: releases the locks; the state remains, for
-// resumption.
+// Releases the locks; the state remains for resumption.
 func (l *Deliverer) Shutdown() {
 	l.Stop.Set()
 	l.Wakeup.Set()
@@ -518,9 +503,6 @@ func (l *Deliverer) Shutdown() {
 	}
 }
 
-// -- the life of the sessions ----------------------------------------------
-
-// OnePulse follows `un_pouls`.
 func (l *Deliverer) OnePulse() {
 	l.mu.Lock()
 	var servedList []*Served
@@ -571,7 +553,6 @@ func (l *Deliverer) loop(period float64, name string, f func()) {
 	}
 }
 
-// Start follows `demarrer`: the three loops (stream, life, inputs).
 func (l *Deliverer) Start() *Deliverer {
 	go l.StreamLoop()
 	go l.loop(LifetimeS, "session lifetime", l.OnePulse)

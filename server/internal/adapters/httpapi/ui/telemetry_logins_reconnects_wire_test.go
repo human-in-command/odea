@@ -272,6 +272,18 @@ func TestUILoginsWireUnchanged(t *testing.T) {
 	)
 }
 
+func TestUILoginsRefusesUnknownScope(t *testing.T) {
+	t.Parallel()
+	handler := NewHandler(Deps{Logger: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil))})
+	req := withActor(httptest.NewRequest(http.MethodGet, "/api/v3/ui/logins?scope=all", nil),
+		domain.Actor{Kind: domain.ActorOperator, UserID: 7})
+	rec := httptest.NewRecorder()
+	handler.handleUILogins(rec, req)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_field") {
+		t.Fatalf("scope=all: got %d %s, want 400 invalid_field", rec.Code, rec.Body.String())
+	}
+}
+
 func TestUIReconnectsWireUnchanged(t *testing.T) {
 	t.Parallel()
 	createdAt := time.Date(2026, 12, 19, 8, 0, 0, 789, time.UTC)

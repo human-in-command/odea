@@ -243,6 +243,7 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 		if version != "" {
 			turns, excluded = update.WithoutTurnOf(turns, callingSession(service, pid, aPID, hints))
 		}
+		turns = append(turns, c.ActionsInFlight()...)
 		drain.noteDown(version, turns, excluded, log)
 		l := fmt.Sprintf("%d turn(s) in flight", len(turns))
 		if excluded {
@@ -259,6 +260,7 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 	// command says who sets the suspension; the suspension carries a
 	// deadline, the explicit lift remains.
 	service.Signals[suspendDeliverySignal] = func(sig json.RawMessage, _ int, _ bool) ([]byte, error) {
+		c.CloseIntake()
 		if deliverer == nil {
 			return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: "no delivery on this service"})
 		}
@@ -270,6 +272,7 @@ func registerDrainSignals(service *operations.Service, c *connector.Connector, d
 		return encodeSignalJSON(signalMessageReply{Code: grammar.OK, Output: "delivery suspended"})
 	}
 	service.Signals[liftDeliverySignal] = func(json.RawMessage, int, bool) ([]byte, error) {
+		c.OpenIntake()
 		if deliverer != nil {
 			deliverer.Lift()
 		}
@@ -548,6 +551,7 @@ func serviceDelivery(c *connector.Connector, conf *config.MachineConfig, ch stat
 		l = delivery.NewDeliverer(call, c.Tools, c.Machine)
 		l.ToolState, l.Journal, l.QuietOutageS, l.WatchUp = c.ToolState, log, quietOutage(), watches.Up
 		l.OnActivity = c.WakeSessions
+		l.Use, c.OnToolReleased = c.UseTool, l.Wakeup.Set
 		if ch.Deliveries != "" {
 			l.File, l.KeepTokens = ch.Deliveries, true
 		}

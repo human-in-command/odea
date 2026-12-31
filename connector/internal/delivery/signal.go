@@ -1,4 +1,3 @@
-// The signal of a hook shim (`Signal`): reading it from raw JSON.
 package delivery
 
 import (
@@ -6,8 +5,6 @@ import (
 
 	"odea/connector/internal/contract"
 )
-
-// -- the signals -----------------------------------------------------------
 
 func normalizeSignalAccess(access string) string {
 	access = contract.AccessFromWire(access)
@@ -58,8 +55,6 @@ func validateTypedSignal(sig contract.Signal) (contract.Signal, error) {
 	return s, nil
 }
 
-// ReadSignal follows `lire_signal`: the signal of a hook shim (or taken back
-// from the state, or already built by `accueil.Deliver`), validated.
 func ReadSignal(raw any) (contract.Signal, error) {
 	if sig, ok := raw.(contract.Signal); ok {
 		return validateTypedSignal(sig)
@@ -116,8 +111,7 @@ func ReadSignal(raw any) (contract.Signal, error) {
 	return s, nil
 }
 
-// actionOfRaw: the spawn action number of a signal; 0 if it is absent or
-// unreadable — never a refusal: Odea then attaches by key, as before.
+// Never a refusal: an absent or unreadable action (0) makes Odea attach by key, as before.
 func actionOfRaw(v json.RawMessage) int64 {
 	if n, ok := jsonInt(v); ok && n > 0 {
 		return n

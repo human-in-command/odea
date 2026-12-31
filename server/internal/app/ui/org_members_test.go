@@ -30,6 +30,8 @@ type stubUIOrgMembersRepo struct {
 	lastRemoveParams  uiports.RemoveTeamMemberTxParams
 	lastDeparture     uiports.OrgDepartureTxParams
 	lastAccountState  uiports.SetOrgAccountStateTxParams
+	roleChangeErr     error
+	lastRoleChange    uiports.ChangeOrgMemberRoleTxParams
 }
 
 var (
@@ -63,6 +65,10 @@ func (s *stubUIOrgMembersRepo) OrgDepartureTx(_ context.Context, p uiports.OrgDe
 }
 func (s *stubUIOrgMembersRepo) GetOrgAccountStateTarget(context.Context, int64, string) (uiports.UIOrgAccountStateRow, error) {
 	return s.accountTarget, s.accountTargetErr
+}
+func (s *stubUIOrgMembersRepo) ChangeOrgMemberRoleTx(_ context.Context, p uiports.ChangeOrgMemberRoleTxParams) error {
+	s.lastRoleChange = p
+	return s.roleChangeErr
 }
 func (s *stubUIOrgMembersRepo) SetOrgAccountStateTx(_ context.Context, p uiports.SetOrgAccountStateTxParams) error {
 	s.lastAccountState = p
@@ -117,7 +123,7 @@ func TestLeaveAndRemoveOrgMember(t *testing.T) {
 		rights:           uiports.UIOrgRights{OrgExists: true, Role: "owner"},
 		userLogin:        "owner1",
 		departureThreads: []int64{4},
-		departureErr:     uiports.ErrLastOrgOwner,
+		departureErr:     domain.DecideOwnerLoss(domain.OrgRoleOwner, 0),
 	}
 	svc := NewService(Stores{OrgAdmin: repo, OrgTeamsAdmin: repo, OrgMembers: repo, OrgAccountState: repo}, clk, "test")
 
@@ -181,4 +187,68 @@ func TestSetOrgAccountState(t *testing.T) {
 	if err != nil || login != "onlyadmin" || repo.lastAccountState.TargetState != "active" {
 		t.Fatalf("unexpected SetOrgAccountState result: login=%q state=%q err=%v", login, repo.lastAccountState.TargetState, err)
 	}
+}
+
+func TestChangeOrgMemberRole(t *testing.T) {
+	now := time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC)
+	clk := ports.NewFakeClock(now)
+	ctx := context.Background()
+
+	repo := &stubUIOrgMembersRepo{
+		rights:    uiports.UIOrgRights{OrgExists: true, Role: "admin"},
+		memberRow: uiports.UIOrgMemberRow{UserID: 42, Login: "bob", Role: "member"},
+	}
+	svc := NewService(Stores{OrgAdmin: repo, OrgTeamsAdmin: repo, OrgMembers: repo, OrgAccountState: repo}, clk, "test")
+
+	_, err := svc.ChangeOrgMemberRole(ctx, 1, 10, "bob", "superuser")
+	assertInvitationRefusal(t, err, 422, apiv3.CodeInvalidField)
+
+	repo.rights = uiports.UIOrgRights{OrgExists: true, Role: ""}
+	_, err = svc.ChangeOrgMemberRole(ctx, 1, 10, "bob", "guest")
+	assertInvitationRefusal(t, err, 404, apiv3.CodeUnknownOrganization)
+
+	repo.rights = uiports.UIOrgRights{OrgExists: true, Role: "admin"}
+	repo.memberErr = domain.ErrNotFound
+	_, err = svc.ChangeOrgMemberRole(ctx, 1, 10, "bob", "guest")
+	assertInvitationRefusal(t, err, 404, apiv3.CodeNotMember)
+
+	repo.memberErr = nil
+	repo.roleChangeErr = domain.DecideOrgRoleReach(domain.OrgRoleAdmin, domain.OrgRoleOwner)
+	_, err = svc.ChangeOrgMemberRole(ctx, 1, 10, "bob", "owner")
+	assertInvitationRefusal(t, err, 403, apiv3.CodeRoleTooHigh)
+
+	repo.roleChangeErr = nil
+	res, err := svc.ChangeOrgMemberRole(ctx, 1, 10, " Bob ", "guest")
+	if err != nil || res.Login != "bob" || res.Role != domain.OrgRoleGuest {
+		t.Fatalf("unexpected ChangeOrgMemberRole result: %+v err=%v", res, err)
+	}
+	if repo.lastRoleChange.TargetUserID != 42 || repo.lastRoleChange.Role != domain.OrgRoleGuest || repo.lastRoleChange.ActorUserID != 1 {
+		t.Fatalf("unexpected role change params: %+v", repo.lastRoleChange)
+	}
+}
+
+func TestPlatformAdminManagesMembersOfAnOrganizationTheyDoNotBelongTo(t *testing.T) {
+	ctx := context.Background()
+	repo := &stubUIOrgMembersRepo{
+		rights:      uiports.UIOrgRights{OrgExists: true, PlatformAdmin: true},
+		teamSummary: uiports.UITeamSummary{ID: 10, OrganizationID: 1, Name: "Core"},
+		memberRow:   uiports.UIOrgMemberRow{UserID: 42, Login: "boss", Role: "owner"},
+	}
+	clk := ports.NewFakeClock(time.Date(2026, 5, 1, 12, 0, 0, 0, time.UTC))
+	svc := NewService(Stores{OrgAdmin: repo, OrgTeamsAdmin: repo, OrgMembers: repo, OrgAccountState: repo}, clk, "test")
+
+	if _, err := svc.AddTeamMember(ctx, 1, 10, "boss"); err != nil {
+		t.Fatalf("AddTeamMember: %v", err)
+	}
+	if _, err := svc.RemoveTeamMember(ctx, 1, 10, "boss"); err != nil {
+		t.Fatalf("RemoveTeamMember: %v", err)
+	}
+	if _, err := svc.ChangeOrgMemberRole(ctx, 1, 1, "boss", "admin"); err != nil || !repo.lastRoleChange.ActorPlatformAdmin {
+		t.Fatalf("ChangeOrgMemberRole = %v, params %+v", err, repo.lastRoleChange)
+	}
+	if _, err := svc.RemoveOrgMember(ctx, 1, 1, "boss"); err != nil || repo.lastDeparture.TargetUserID != 42 {
+		t.Fatalf("RemoveOrgMember = %v, params %+v", err, repo.lastDeparture)
+	}
+	_, err := svc.LeaveOrganization(ctx, 1, 1)
+	assertInvitationRefusal(t, err, 404, apiv3.CodeUnknownOrganization)
 }

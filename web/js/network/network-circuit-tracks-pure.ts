@@ -5,9 +5,31 @@ export const CIRCUIT_VIA = { out: 4.8, in: 2.9, hole: 3.1 };
 
 export const trackLift = (way: number, heat: number) => (way > 0 ? 0.55 : 0.45 * heat);
 
-export const circuitTrackWidth = (who: number) => 1.5 + Math.min(6, 2.5 + 1.8 * Math.max(0, who - 2));
+export const HEAT_TIERS = ['cold', 'warm', 'hot'] as const;
+export type HeatTier = (typeof HEAT_TIERS)[number];
+
+const TRACK_WIDTH_CAP = 11 / Math.SQRT2 - 0.1;
+const TIER_WIDTH: Record<HeatTier, number> = { cold: 0.72, warm: 1, hot: 1.04 };
+const TIER_FINISH: Record<HeatTier, { rough: number; metal: number; env: number; glow: number }> = {
+  cold: { rough: 2.4, metal: 0.55, env: 0.3, glow: 0 },
+  warm: { rough: 1, metal: 1, env: 1, glow: 1 },
+  hot: { rough: 0.8, metal: 1, env: 1.2, glow: 1.5 },
+};
+
+export const circuitTrackWidth = (who: number, tier: HeatTier = 'warm') => Math.min(TRACK_WIDTH_CAP, (1.5 + Math.min(6, 2.5 + 1.8 * Math.max(0, who - 2))) * TIER_WIDTH[tier]);
 
 export const trackHeat = (messages: number) => Math.round(Math.min(1, Math.sqrt(Math.max(0, messages) / 30)) * 5) / 5;
+
+export const heatTier = (heat: number): HeatTier => (heat < 0.3 ? 'cold' : heat < 0.7 ? 'warm' : 'hot');
+
+export const tierTrackOpacity = (tier: HeatTier, strong: boolean) => (tier === 'hot' ? 1 : tier === 'warm' ? (strong ? 0.98 : 0.86) : strong ? 0.55 : 0.4);
+
+export const tierPadOpacity = (tier: HeatTier) => (tier === 'cold' ? 0.45 : 1);
+
+export const tierFinish = (tier: HeatTier, base: { roughness: number; metalness: number; envMapIntensity: number; glow: number }) => {
+  const f = TIER_FINISH[tier];
+  return { roughness: Math.min(1, base.roughness * f.rough), metalness: base.metalness * f.metal, envMapIntensity: base.envMapIntensity * f.env, glow: base.glow * f.glow };
+};
 
 export const trackOpacity = (heat: number, human: boolean, light: boolean) => ((human ? 0.74 : 0.44) + (human ? 0.26 : 0.48) * heat) * (light ? 0.97 : 0.92);
 
@@ -50,7 +72,7 @@ function subtractIntervals(lo: number, hi: number, used: Array<[number, number]>
 export function dedupeTrackWays<T extends { priority: number; way: At[]; width: number }>(items: T[]): Array<{item: T, ways: At[][], claimed: SegmentRef[]}> {
   const ordered = items.map((item, idx) => ({ item, idx })).sort((a, b) => b.item.priority - a.item.priority || a.idx - b.idx);
   const lineSpans: Map<string, Array<[number, number]>> = new Map();
-  const claimed: SegmentRef[] = [];
+  const claimed: SegmentRef[] = [], lines: TrunkLine[] = [];
   const results: Array<{item: T, ways: At[][], claimed: SegmentRef[], idx: number}> = [];
   for (const { item, idx } of ordered) {
     const way = item.way;
@@ -62,12 +84,9 @@ export function dedupeTrackWays<T extends { priority: number; way: At[]; width: 
       const forward = info.tB >= info.tA;
       const lo = Math.min(info.tA, info.tB), hi = Math.max(info.tA, info.tB);
       const used = [...(lineSpans.get(info.key) || [])];
-      for (const seg of claimed) {
-        const dx = seg.b.x - seg.a.x, dz = seg.b.z - seg.a.z, slen = Math.hypot(dx, dz);
-        if (slen < 1e-4) continue;
-        const tx = dx / slen, tz = dz / slen;
+      const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
+      for (const { seg, tx, tz } of lines) {
         if (Math.abs(info.ux * tx + info.uz * tz) < 0.992) continue;
-        const midX = (a.x + b.x) * 0.5, midZ = (a.z + b.z) * 0.5;
         const lat = Math.abs((midX - seg.a.x) * -tz + (midZ - seg.a.z) * tx);
         if (lat > 0.6) continue;
         const p0 = seg.a.x * info.ux + seg.a.z * info.uz, p1 = seg.b.x * info.ux + seg.b.z * info.uz;
@@ -83,7 +102,9 @@ export function dedupeTrackWays<T extends { priority: number; way: At[]; width: 
         const s1 = ((forward ? k1 : k0) - info.tA) / (info.tB - info.tA);
         const p0 = { x: a.x + (b.x - a.x) * s0, z: a.z + (b.z - a.z) * s0 };
         const p1 = { x: a.x + (b.x - a.x) * s1, z: a.z + (b.z - a.z) * s1 };
-        claimed.push({ a: p0, b: p1, width: item.width });
+        const seg = { a: p0, b: p1, width: item.width }, line = trunkLine(seg);
+        claimed.push(seg);
+        if (line) lines.push(line);
         if (cur.length && Math.hypot(cur[cur.length - 1].x - p0.x, cur[cur.length - 1].z - p0.z) < 0.05) {
           cur.push(p1);
         } else {
@@ -98,16 +119,13 @@ export function dedupeTrackWays<T extends { priority: number; way: At[]; width: 
   return results.sort((a, b) => a.idx - b.idx).map(({ item, ways, claimed: c }) => ({ item, ways, claimed: c }));
 }
 
-function junctionOffsets(pEnd: At, u: At, n: At, rb: number, segLen: number, trunks: SegmentRef[]): [number, number] {
+function junctionOffsets(pEnd: At, u: At, n: At, rb: number, segLen: number, trunks: TrunkLine[], own: Set<string>): [number, number] {
   let bestAbs = 0, bestS = ([0, 0] as [number, number]);
-  for (const seg of trunks) {
-    const dx = seg.b.x - seg.a.x, dz = seg.b.z - seg.a.z, len = Math.hypot(dx, dz);
-    if (len < 1e-4) continue;
-    const tx = dx / len, tz = dz / len;
+  for (const { seg, tx, tz, len, key, back } of trunks) {
     const proj = ((pEnd.x - seg.a.x) * tx + (pEnd.z - seg.a.z) * tz);
     if (proj < -0.5 || proj > len + 0.5) continue;
     const perp = Math.abs((pEnd.x - seg.a.x) * -tz + (pEnd.z - seg.a.z) * tx);
-    if (perp > 0.5) continue;
+    if (perp > 0.5 || own.has(key) || own.has(back)) continue;
     let nx = -tz, nz = tx;
     let dotU = u.x * nx + u.z * nz;
     if (dotU < 0) { nx = -nx; nz = -nz; dotU = -dotU; }
@@ -148,18 +166,23 @@ const ptKey = (p: At) => `${p.x.toFixed(1)},${p.z.toFixed(1)}`;
 
 const segKey = (a: At, b: At) => `${ptKey(a)}|${ptKey(b)}`;
 
-const trunkKeyCache: WeakMap<SegmentRef[], Array<[string, string]>> = new WeakMap();
+type TrunkLine = { seg: SegmentRef; tx: number; tz: number; len: number; key: string; back: string };
 
-function cachedTrunkKeys(trunks: SegmentRef[]): Array<[string, string]> {
-  let keys = trunkKeyCache.get(trunks);
-  if (!keys || keys.length !== trunks.length) {
-    keys = trunks.map((s) => {
-      const ka = ptKey(s.a), kb = ptKey(s.b);
-      return [`${ka}|${kb}`, `${kb}|${ka}`];
-    });
-    trunkKeyCache.set(trunks, keys);
+function trunkLine(seg: SegmentRef): TrunkLine | null {
+  const dx = seg.b.x - seg.a.x, dz = seg.b.z - seg.a.z, len = Math.hypot(dx, dz);
+  if (len < 1e-4) return null;
+  return { seg, tx: dx / len, tz: dz / len, len, key: segKey(seg.a, seg.b), back: segKey(seg.b, seg.a) };
+}
+
+const trunkLineCache: WeakMap<SegmentRef[], { size: number; lines: TrunkLine[] }> = new WeakMap();
+
+function cachedTrunkLines(trunks: SegmentRef[]): TrunkLine[] {
+  let kept = trunkLineCache.get(trunks);
+  if (!kept || kept.size !== trunks.length) {
+    kept = { size: trunks.length, lines: trunks.flatMap((seg) => trunkLine(seg) || []) };
+    trunkLineCache.set(trunks, kept);
   }
-  return keys;
+  return kept.lines;
 }
 
 export function circuitRibbonOf(way: At[], width: number, y: number, trunks: SegmentRef[] = [], hubs: At[] = []): {points: number[], normals: number[]} {
@@ -177,18 +200,13 @@ export function circuitRibbonOf(way: At[], width: number, y: number, trunks: Seg
   });
   if (trunks.length) {
     const atHub = (p: At) => hubs.some((h) => Math.hypot(h.x - p.x, h.z - p.z) < 0.5);
-    const own = new Set();
+    const own = new Set<string>();
     for (let i = 1; i < way.length; i++) own.add(segKey(way[i - 1], way[i]));
-    const keys = cachedTrunkKeys(trunks);
-        const others: SegmentRef[] = [];
-    for (let i = 0; i < trunks.length; i++) {
-      const [fwd, rev] = keys[i];
-      if (!own.has(fwd) && !own.has(rev)) others.push(trunks[i]);
-    }
+    const others = cachedTrunkLines(trunks);
     const hEnd = heading[heading.length - 1], nEnd = { x: -hEnd.z, z: hEnd.x };
-    const [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others);
+    const [sL, sR] = atHub(way[way.length - 1]) ? [0, 0] : junctionOffsets(way[way.length - 1], hEnd, nEnd, rb, hEnd.len, others, own);
     const hStart = heading[0], uStart = { x: -hStart.x, z: -hStart.z }, nStart = { x: -hStart.z, z: hStart.x };
-    const [bL, bR] = atHub(way[0]) ? [0, 0] : junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others);
+    const [bL, bR] = atHub(way[0]) ? [0, 0] : junctionOffsets(way[0], uStart, nStart, rb, hStart.len, others, own);
     if (way.length === 2 && (-bL - sL >= hStart.len - 1.5 || -bR - sR >= hStart.len - 1.5)) {
       return { points: [], normals: [] };
     }
@@ -283,4 +301,41 @@ export function ringPerpProfile(pieces: number): number[] {
     perp.push(c0, s0, c0, s0, c1, s1, c1, s1, c0, s0, c1, s1);
   }
   return perp;
+}
+
+type TrackWay = { way: At[]; width: number; priority: number };
+export type Ribbon = { index: number; points: number[]; normals: number[] };
+
+const RIBBONS_KEPT = 4;
+
+function ribbonsInput(items: TrackWay[], hubs: At[], y: number): number[] {
+  const input = [y, items.length];
+  input.push(...items.map((_, i) => i).sort((a, b) => items[b].priority - items[a].priority || a - b));
+  for (const { way, width } of items) {
+    input.push(width, way.length);
+    for (const { x, z } of way) input.push(x, z);
+  }
+  for (const { x, z } of hubs) input.push(x, z);
+  return input;
+}
+
+const sameInput = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+export function ribbonMemory() {
+  const kept: Array<{ input: number[]; ribbons: Ribbon[] }> = [];
+  return (items: TrackWay[], hubs: At[], y: number): Ribbon[] => {
+    const input = ribbonsInput(items, hubs, y), found = kept.findIndex((k) => sameInput(k.input, input));
+    let entry = found < 0 ? undefined : kept.splice(found, 1)[0];
+    if (!entry) {
+      const deduped = dedupeTrackWays(items);
+      const claimed = deduped.length ? deduped[0].claimed : [];
+      entry = { input, ribbons: deduped.flatMap(({ item, ways }, index) => ways.flatMap((way) => {
+        const made = circuitRibbonOf(way, item.width, y, claimed, hubs);
+        return made.points.length ? { index, ...made } : [];
+      })) };
+    }
+    kept.unshift(entry);
+    kept.length = Math.min(kept.length, RIBBONS_KEPT);
+    return entry.ribbons;
+  };
 }

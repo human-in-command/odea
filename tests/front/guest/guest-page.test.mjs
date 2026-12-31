@@ -4,22 +4,25 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { callAllowed, guestPageView, routeKey } from '../../../web/guest/guest-page-pure.ts';
+import { attachmentShown, callAllowed, guestPageView, routeKey, systemLineKey } from '../../../web/guest/guest-page-pure.ts';
+import { TEXTS as FR } from '../../../web/js/i18n/locales/fr/gateway-pure.ts';
+import { TEXTS as EN } from '../../../web/js/i18n/locales/en/gateway-pure.ts';
 
 const ME = 'GET /me';
 const ACTIVATE = 'POST /activate';
 const THREAD = 'GET /thread';
 const DOCUMENT = 'GET /documents/{id}';
+const FILE = 'GET /attachments/{id}';
 const WAIT = 'GET /wait';
 const MESSAGE = 'POST /messages';
 const ASK = 'POST /ask';
 const DEPOSIT = 'POST /documents';
 
 const MATRIX = {
-  read_write: [THREAD, DOCUMENT, WAIT, MESSAGE, ASK, DEPOSIT],
-  read_only: [THREAD, DOCUMENT, WAIT],
+  read_write: [THREAD, DOCUMENT, FILE, WAIT, MESSAGE, ASK, DEPOSIT],
+  read_only: [THREAD, DOCUMENT, FILE, WAIT],
   write_only: [MESSAGE, ASK, DEPOSIT],
-  read_ask: [THREAD, DOCUMENT, WAIT, ASK],
+  read_ask: [THREAD, DOCUMENT, FILE, WAIT, ASK],
 };
 const ALLOWED = {
   read_write: ['read', 'write', 'ask', 'deposit a document', 'wait'],
@@ -34,6 +37,24 @@ test('the page keys calls by method, path without query, and document id', () =>
   assert.equal(routeKey('POST', '/documents'), 'POST /documents');
   assert.equal(callAllowed(['GET /thread'], 'GET', '/thread?after=0'), true);
   assert.equal(callAllowed(['GET /thread'], 'POST', '/messages'), false);
+});
+
+test('a file is a call of its own, opened by the right to read', () => {
+  assert.equal(routeKey('GET', '/attachments/7'), FILE);
+  assert.equal(callAllowed(guestPageView({ permissions: 'read_only' }).calls, 'GET', '/attachments/7'), true);
+  assert.equal(callAllowed(guestPageView({ permissions: 'write_only' }).calls, 'GET', '/attachments/7'), false);
+});
+
+test('only an image opens in the page, any other file is downloaded', () => {
+  assert.equal(attachmentShown({ id: 1, content_type: 'image/png', image: true }), 'image');
+  assert.equal(attachmentShown({ id: 2, content_type: 'text/plain; charset=utf-8', image: false }), 'download');
+});
+
+test('the file sentences are in both catalogues and name the file', () => {
+  for (const key of ['guest.attachment_download', 'guest.attachment_failed']) {
+    for (const text of [FR[key], EN[key]]) assert.match(text, /\{name\}/, key);
+    assert.notEqual(FR[key], EN[key], `${key} is translated`);
+  }
 });
 
 test('each known mode shows what its rights allow, and nothing more', () => {
@@ -75,7 +96,7 @@ test('a mode the page does not know follows allowed, and shows one sentence with
   assert.equal(followed.read, true);
   assert.equal(followed.wait, true);
   assert.equal(followed.write, false);
-  assert.deepEqual(followed.calls.slice().sort(), [ACTIVATE, ME, THREAD, DOCUMENT, WAIT].sort());
+  assert.deepEqual(followed.calls.slice().sort(), [ACTIVATE, ME, THREAD, DOCUMENT, FILE, WAIT].sort());
 
   const nothing = guestPageView({ permissions: 'future_mode' });
   assert.deepEqual(nothing.calls.slice().sort(), [ACTIVATE, ME].sort());
@@ -107,6 +128,30 @@ test('the help lists only what the guest may do', () => {
   assert.deepEqual(guestPageView({ permissions: 'write_only' }).helpKeys,
     ['guest.help_can_write', 'guest.help_can_deposit', 'guest.help_can_ask']);
   assert.deepEqual(guestPageView({ permissions: 'read_ask' }).helpKeys, ['guest.help_can_read', 'guest.help_can_ask']);
+});
+
+test('a system line of a closed event reads its sentence; any other event reads its content', () => {
+  assert.equal(systemLineKey('joined'), 'guest.event_joined');
+  assert.equal(systemLineKey('left'), 'guest.event_left');
+  assert.equal(systemLineKey('closed'), 'guest.event_closed');
+  assert.equal(systemLineKey('reopened'), 'guest.event_reopened');
+  for (const other of [undefined, '', 'invited', 'an_event_of_tomorrow', 'constructor', 'Joined']) {
+    assert.equal(systemLineKey(other), '', `${other} is not a closed event`);
+  }
+});
+
+test('each event has its sentence in both catalogues, and no sentence names a person', () => {
+  for (const event of ['joined', 'left', 'closed', 'reopened']) {
+    const key = systemLineKey(event);
+    assert.ok(FR[key], `${key} in French`);
+    assert.ok(EN[key], `${key} in English`);
+    assert.notEqual(FR[key], EN[key], `${key} is translated`);
+    for (const text of [FR[key], EN[key]]) {
+      assert.doesNotMatch(text, /[@#]/, `${key} names no one`);
+    }
+  }
+  assert.equal(EN['guest.event_joined'], 'A participant joined the thread.');
+  assert.equal(FR['guest.event_closed'], 'Fil fermé.');
 });
 
 test('the page never sends a route its rights refuse, when it runs in a browser-like page', async () => {

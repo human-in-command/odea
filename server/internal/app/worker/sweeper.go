@@ -12,6 +12,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
+	"odea/shared/apiv3"
 )
 
 func (s *Service) RunSweeperTick(ctx context.Context) (int, error) {
@@ -331,8 +332,12 @@ func (s *Service) sweepOrphanActions(ctx context.Context, now time.Time) (int, [
 		if reason == "" {
 			continue
 		}
+		var cause apiv3.ToolUpdateFailure
+		if act.Type == domain.ActionTypeHostToolUpdate {
+			cause = apiv3.ToolUpdateFailed
+		}
 		resPayload, _ := json.Marshal(expiredActionResult{
-			Detail: reason, Expired: true, PreviousState: act.State, Status: "expired",
+			Cause: cause, Detail: reason, Expired: true, PreviousState: act.State, Status: "expired",
 		})
 		failed, err := s.failOrphanAction(ctx, act, reason, resPayload, now)
 		if err != nil {
@@ -357,10 +362,11 @@ func (s *Service) sweepOrphanActions(ctx context.Context, now time.Time) (int, [
 }
 
 type expiredActionResult struct {
-	Detail        string `json:"detail"`
-	Expired       bool   `json:"expired"`
-	PreviousState string `json:"previous_state"`
-	Status        string `json:"status"`
+	Cause         apiv3.ToolUpdateFailure `json:"cause,omitempty"`
+	Detail        string                  `json:"detail"`
+	Expired       bool                    `json:"expired"`
+	PreviousState string                  `json:"previous_state"`
+	Status        string                  `json:"status"`
 }
 
 func (s *Service) orphanActionExpiryReason(act workerports.OrphanAction, now time.Time) string {

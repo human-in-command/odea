@@ -113,6 +113,7 @@ type adminConsoleUserJSON struct {
 	Login         string                 `json:"login"`
 	DisplayName   string                 `json:"display_name"`
 	PlatformAdmin bool                   `json:"platform_admin"`
+	Kind          domain.AccountKind     `json:"kind"`
 	State         domain.OrgAccountState `json:"state"`
 	MachineCount  int64                  `json:"machine_count"`
 	SessionCount  int64                  `json:"session_count"`
@@ -169,6 +170,7 @@ func (h *handler) handleAdminConsoleOverview(w http.ResponseWriter, r *http.Requ
 			Login:         u.Login,
 			DisplayName:   u.DisplayName,
 			PlatformAdmin: u.PlatformAdmin,
+			Kind:          u.Kind,
 			State:         domain.OrgAccountState(u.State),
 			MachineCount:  u.MachineCount,
 			SessionCount:  u.SessionCount,

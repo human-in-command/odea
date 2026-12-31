@@ -112,6 +112,7 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/v3/connector/sessions/metrics", h.handleConnectorSessionsMetrics)
 	mux.HandleFunc("PUT /api/v3/connector/activity", h.handleConnectorActivity)
 	mux.HandleFunc("PUT /api/v3/connector/tool-accounts", h.handleConnectorToolAccounts)
+	mux.HandleFunc("POST /api/v3/connector/tool-accounts/{account_id}/credential-lease", h.handleConnectorCredentialLease)
 	mux.HandleFunc("PUT /api/v3/connector/tool-connections", h.handleConnectorToolConnections)
 	mux.HandleFunc("POST /api/v3/connector/rotation", h.handleConnectorRotation)
 	mux.HandleFunc("PUT /api/v3/connector/permissions", h.handleConnectorPutPermissions)

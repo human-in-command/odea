@@ -176,6 +176,7 @@ type commandQuery struct {
 	Hints   map[string]string `json:"hints"`
 	French  []string          `json:"french"`
 	Tmp     string            `json:"tmp,omitempty"`
+	Cwd     string            `json:"cwd,omitempty"`
 }
 
 // runState: read only. The version, the single folder, its checked pointers,
@@ -324,6 +325,11 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 	if cwdErr == nil {
 		commandPaths(r.Command, r.Args, current)
 	}
+	if r.Command == "secret-use" {
+		if err := operations.PrepareSecretUse(r.Args, current); err != nil {
+			return localUsage(err, r.Command, output)
+		}
+	}
 	query := commandQuery{
 		V:       g.Protocol,
 		Command: r.Command,
@@ -336,6 +342,9 @@ func command(m contract.Machine, argv []string, entry *os.File, output, errs io.
 	}
 	if r.Command == "attachment" || r.Command == "file" {
 		query.Tmp = os.TempDir()
+	}
+	if r.Command == "secret-use" {
+		query.Cwd = current
 	}
 	address := localAddress(m)
 	rep, err := local.Send(m, address, query, local.Limits{

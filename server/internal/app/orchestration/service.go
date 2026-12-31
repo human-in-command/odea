@@ -15,6 +15,7 @@ import (
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	"odea/shared/apiv3"
 )
 
 type Stores struct {
@@ -22,6 +23,8 @@ type Stores struct {
 	Quotas              orchestrationports.QuotaArbitrationRepository
 	Installations       orchestrationports.InstallationRepository
 	InstallAccounts     orchestrationports.InstallationAccountsRepository
+	MachineAccess       orchestrationports.MachineAccountAccessRepository
+	ManagedCredentials  orchestrationports.ManagedCredentialRepository
 	Launches            orchestrationports.LaunchRepository
 	SpawnAttach         orchestrationports.SpawnAttachRepository
 	LaunchApprovals     orchestrationports.LaunchApprovalRepository
@@ -279,6 +282,7 @@ type InstallationAccountInput struct {
 
 type InstallationItemInput struct {
 	Tool             string
+	ManagedAccounts  []apiv3.ManagedAccountModels
 	Version          string
 	Provider         string
 	AccountKey       string
@@ -291,6 +295,9 @@ type InstallationItemInput struct {
 	TestedMinVersion string
 	TestedMaxVersion string
 	CompatStatus     string
+
+	AvailableVersion   string
+	AvailableCheckedAt string
 }
 
 type QuotaItemInput struct {

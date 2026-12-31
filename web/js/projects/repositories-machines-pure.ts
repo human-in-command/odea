@@ -28,10 +28,7 @@ export function placeRepositories(projects: Project[] | null | undefined, machin
   return { claimed, sheetless };
 }
 
-/**
- * Deepest presence claims each repository first so nested declarations appear once;
- * `host` is null when the machine declared nothing or is disconnected.
- */
+/** Deepest presence claims each repository first so nested declarations appear once. */
 export function projectMachines(project: Project | null | undefined, machines: Machine[] | null | undefined) {
   const presences = (project && project.presences) || [];
   const byMachine = new Map((machines || []).map((host) => [host.machine, host]));

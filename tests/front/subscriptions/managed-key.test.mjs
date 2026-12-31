@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { afterEach, test } from 'node:test';
+import {
+  keyProblem, keySectionId, keyView, machineChoice, newSubscriptionProblem,
+} from '../../../web/js/subscriptions/managed-key-pure.ts';
+import { machineAccessRows } from '../../../web/js/subscriptions/machine-access-pure.ts';
+import { shownAccounts } from '../../../web/js/machines/machines-pure.ts';
+import { isUnmeasuredConnected } from '../../../web/js/plans/account-quota-pure.ts';
+import { apiKeyProviders, hydrateCatalog, resetCatalog } from '../../../web/js/core/tools.ts';
+import { setAppLanguage, tp } from '../../../web/js/i18n/i18n-pure.ts';
+
+const managed = (state, extra = {}) => ({
+  id: 7, access_mode: 'api_key', credential_custody: 'odea_managed', credential_state: state,
+  credential_fingerprint: '00ff', credential_updated_at: '2026-12-30T09:00:00Z', ...extra,
+});
+
+afterEach(() => { setAppLanguage('en'); resetCatalog(); });
+
+test('a key is replaced, stored or entrusted according to who keeps it', () => {
+  for (const lang of ['en', 'fr']) {
+    setAppLanguage(lang);
+    for (const state of ['unverified', 'valid', 'revoked_by_provider', 'exhausted']) {
+      const view = keyView(managed(state));
+      assert.deepEqual([view.mode, view.stored, view.removable, view.fingerprint], ['managed', true, true, '00ff'], state);
+      assert.equal(view.submitText, tp('abonnements.key_replace'));
+    }
+    const absent = keyView(managed('absent'));
+    assert.deepEqual([absent.stored, absent.removable, absent.fingerprint, absent.storedAt], [false, false, null, null]);
+    assert.equal(absent.submitText, tp('abonnements.key_store'));
+    const external = keyView(managed('unverified', { credential_custody: 'external_tool' }));
+    assert.deepEqual([external.mode, external.removable, external.submitText], ['entrust', false, tp('abonnements.key_entrust')]);
+  }
+});
+
+test('a login, a local or a keyless account has no key to entrust', () => {
+  for (const mode of ['login', 'local', 'keyless', undefined]) {
+    assert.equal(keyView(managed('unverified', { access_mode: mode, credential_custody: 'external_tool' })), null, String(mode));
+  }
+  assert.equal(keyView(managed('absent', { credential_custody: 'none' })), null);
+});
+
+test('a key that cannot be one is refused before it is sent', () => {
+  assert.equal(keyProblem('  test-key-0123456789\n'), null);
+  assert.equal(keyProblem('   '), tp('abonnements.key_problem_empty'));
+  assert.equal(keyProblem('short'), tp('abonnements.key_problem_length'));
+  assert.equal(keyProblem('k'.repeat(4097)), tp('abonnements.key_problem_length'));
+  assert.equal(keyProblem('test key 0123'), tp('abonnements.key_problem_characters'));
+  assert.equal(newSubscriptionProblem(' ', 'test-key-0123456789'), tp('abonnements.key_problem_name'));
+  assert.equal(newSubscriptionProblem('Work', 'test-key-0123456789'), null);
+});
+
+test('a machine is excluded or allowed again only for a key Odea holds', () => {
+  const rows = (reason) => machineAccessRows({
+    machine_access: [{ machine_id: 4, machine_name: 'alpha', state: reason ? 'missing' : 'ready', reason_code: reason, local_conflict: false, checked_at: null, reconnect_tool: null }],
+  })[0];
+  assert.equal(machineChoice(managed('valid'), rows(null)).state, 'excluded');
+  assert.equal(machineChoice(managed('valid'), rows('machine_not_allowed')).state, 'confirmed');
+  assert.equal(machineChoice(managed('absent'), rows('credential_missing')), null);
+  assert.equal(machineChoice(managed('valid', { credential_custody: 'external_tool' }), rows(null)), null);
+});
+
+test('the section is drawn again when the key or the language changes, not at each refresh', () => {
+  const id = keySectionId(managed('valid'), 'en');
+  assert.equal(keySectionId(managed('valid'), 'en'), id);
+  assert.notEqual(keySectionId(managed('absent'), 'en'), id);
+  assert.notEqual(keySectionId(managed('valid', { credential_updated_at: '2026-12-31T09:00:00Z' }), 'en'), id);
+  assert.notEqual(keySectionId(managed('valid'), 'fr'), id);
+  assert.ok(!id.includes('00ff'));
+});
+
+test('a subscription kept by Odea shows before any machine reports it', () => {
+  const kept = { id: 7, provider: 'anthropic', filling_known: false, machines: [], quotas: [], credential_custody: 'odea_managed' };
+  const bound = { id: 8, provider: 'anthropic', machines: [{ machine: 'alpha' }] };
+  const other = { id: 9, provider: 'openai', machines: [{ machine: 'alpha' }] };
+  assert.deepEqual(shownAccounts([kept, bound, other]).map((c) => c.id), [7, 8, 9]);
+  assert.equal(isUnmeasuredConnected(kept), false);
+  assert.equal(isUnmeasuredConnected({ ...kept, machine_access: [{ state: 'ready' }] }), true);
+});
+
+test('only the providers of the catalog that take a key are offered', () => {
+  assert.deepEqual(apiKeyProviders(), []);
+  hydrateCatalog({ version: 'v', providers: {
+    zeta: { display_name: 'Zeta', access_modes: ['login', 'api_key'] },
+    alpha: { display_name: 'Alpha', access_modes: ['api_key'] },
+    cursor: { display_name: 'Cursor', access_modes: ['login'] },
+  } });
+  assert.deepEqual(apiKeyProviders().map((p) => p.name), ['Alpha', 'Zeta']);
+});

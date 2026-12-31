@@ -29,6 +29,10 @@ type blockStatusBody struct {
 	Version int      `json:"version" apiui:"required,min=1.0"`
 }
 
+type blockFavoriteBody struct {
+	Favorite bool `json:"favorite" api:"required"`
+}
+
 type archiveBody struct {
 	Version int `json:"version" api:"required,min=1.0"`
 }
@@ -41,14 +45,6 @@ type proposeBody struct {
 	Reason      *string `json:"reason"`
 	VersionBase int     `json:"version_base" api:"hidden"`
 	Version     int     `json:"version" api:"required,min=1.0"`
-}
-
-type uiProposeBody struct {
-	Content *string `json:"content"`
-	Caption *string `json:"caption"`
-	Archive bool    `json:"archive" api:"default=false"`
-	Reason  *string `json:"reason"`
-	Version int     `json:"version" api:"required,min=1.0"`
 }
 
 type rejectBody struct {

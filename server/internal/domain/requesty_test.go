@@ -18,7 +18,7 @@ func TestOfferModelAllowedRequestyWhitelistOnly(t *testing.T) {
 		{"requesty", "requesty/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"},
 		{"Requesty", " REQUESTY/NVIDIA/NEMOTRON-3-ULTRA-550B-A55B "},
 	} {
-		if !OfferModelAllowed(ok[0], ok[1]) {
+		if !OfferModelAllowed(ok[0], ok[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%s refused", ok[0], ok[1])
 		}
 	}
@@ -33,7 +33,7 @@ func TestOfferModelAllowedRequestyWhitelistOnly(t *testing.T) {
 		{"kilo", "requesty/nvidia/nemotron-3-ultra-550b-a55b"}, // each whitelist stays with its provider
 		{"openrouter", "requesty/google/gemma-4-31b-it"},
 	} {
-		if OfferModelAllowed(no[0], no[1]) {
+		if OfferModelAllowed(no[0], no[1], AllowancePayerFree, AccessModeAPIKey) {
 			t.Errorf("%s/%q accepted", no[0], no[1])
 		}
 	}

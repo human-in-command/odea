@@ -145,6 +145,14 @@ func (s *requestStubStore) GetGatewayByID(context.Context, int64) (domain.Gatewa
 
 func (s *requestStubStore) TouchGateway(context.Context, int64, time.Time) error { return nil }
 
+func (r *requestStubStore) GatewayFileInReadableMessage(context.Context, int64, int64, *int64) (bool, error) {
+	return false, nil
+}
+
+func (r *requestStubStore) ListGatewayFileDeckIDs(context.Context, int64, int64) ([]int64, error) {
+	return nil, nil
+}
+
 func (s *requestStubStore) GatewayReplyTargetReadable(context.Context, int64, int64, *int64) (bool, error) {
 	return true, nil
 }

@@ -17,6 +17,8 @@ func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
 		Quotas:              repo,
 		Installations:       repo,
 		InstallAccounts:     repo,
+		MachineAccess:       repo,
+		ManagedCredentials:  repo,
 		Launches:            repo,
 		SpawnAttach:         repo,
 		LaunchApprovals:     repo,

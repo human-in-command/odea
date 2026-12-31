@@ -78,7 +78,8 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 	if err != nil {
 		return UIOrgDepartureResult{}, err
 	}
-	if !rights.OrgExists || rights.Role == "" {
+	leaving := targetLoginParam == ""
+	if !orgRightsSeesOrg(rights) || (leaving && rights.Role == "") {
 		return UIOrgDepartureResult{}, errUnknownOrg()
 	}
 
@@ -87,11 +88,8 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 		return UIOrgDepartureResult{}, err
 	}
 	if targetID != actorUserID {
-		if !orgRightsIsManager(rights) {
-			return UIOrgDepartureResult{}, errNotOrgManager()
-		}
-		if targetRole == "owner" && rights.Role != "owner" {
-			return UIOrgDepartureResult{}, errOrgRoleTooHigh()
+		if refusal := domain.DecideOrgRoleReach(orgAuthority(rights), domain.OrgRole(targetRole)); refusal != nil {
+			return UIOrgDepartureResult{}, refusal
 		}
 	}
 
@@ -105,13 +103,6 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 		Now:          now,
 	})
 	if err != nil {
-		if errors.Is(err, uiports.ErrLastOrgOwner) {
-			return UIOrgDepartureResult{}, domain.Conflict(
-				apiv3.CodeLastOwner,
-				"This is the last owner of the organization.",
-				"Invite another owner first.",
-			)
-		}
 		return UIOrgDepartureResult{}, err
 	}
 	return UIOrgDepartureResult{
@@ -120,20 +111,63 @@ func (s *Service) orgDeparture(ctx context.Context, actorUserID, orgID int64, ta
 	}, nil
 }
 
+// UIOrgMemberRoleResult holds the resolved login and the new role of an organization member.
+type UIOrgMemberRoleResult struct {
+	Login string
+	Role  domain.OrgRole
+}
+
+func (s *Service) ChangeOrgMemberRole(ctx context.Context, actorUserID, orgID int64, rawLogin, rawRole string) (UIOrgMemberRoleResult, error) {
+	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, actorUserID, orgID)
+	if err != nil {
+		return UIOrgMemberRoleResult{}, err
+	}
+	if !orgRightsSeesOrg(rights) {
+		return UIOrgMemberRoleResult{}, errUnknownOrg()
+	}
+	role := domain.OrgRole(strings.TrimSpace(rawRole))
+	if !role.Valid() {
+		return UIOrgMemberRoleResult{}, domain.InvalidInput(
+			apiv3.CodeInvalidField,
+			fmt.Sprintf("Unknown role %q.", rawRole),
+			"Choose one of: owner, admin, member, guest.",
+			apiv3.FieldProblem{Name: "role", Problem: "invalid_value"},
+		)
+	}
+	member, err := s.resolveOrgMember(ctx, orgID, rawLogin)
+	if err != nil {
+		return UIOrgMemberRoleResult{}, err
+	}
+	now := s.clock.Now().UTC()
+	err = s.stores.OrgMembers.ChangeOrgMemberRoleTx(ctx, uiports.ChangeOrgMemberRoleTxParams{
+		ActorUserID:        actorUserID,
+		ActorPlatformAdmin: rights.PlatformAdmin,
+		OrgID:              orgID,
+		TargetUserID:       member.UserID,
+		TargetLogin:        member.Login,
+		Role:               role,
+		Now:                now,
+	})
+	if err != nil {
+		return UIOrgMemberRoleResult{}, err
+	}
+	return UIOrgMemberRoleResult{Login: member.Login, Role: role}, nil
+}
+
 func (s *Service) SetOrgAccountState(ctx context.Context, actorUserID, orgID int64, rawLogin, targetState string) (string, error) {
 	loginParam := strings.ToLower(strings.TrimSpace(rawLogin))
 	rights, err := s.stores.OrgAdmin.GetOrgRights(ctx, actorUserID, orgID)
 	if err != nil {
 		return "", err
 	}
-	if !rights.OrgExists || rights.Role == "" {
+	if !orgRightsSeesOrg(rights) {
 		return "", errUnknownOrg()
 	}
-	if !orgRightsIsManager(rights) {
-		return "", errNotOrgManager()
+	if refusal := domain.DecideOrgManagement(orgAuthority(rights)); refusal != nil {
+		return "", refusal
 	}
 
-	target, err := s.loadValidatedAccountStateTarget(ctx, actorUserID, orgID, rights.Role, loginParam)
+	target, err := s.loadValidatedAccountStateTarget(ctx, actorUserID, orgID, orgAuthority(rights), loginParam)
 	if err != nil {
 		return "", err
 	}
@@ -176,8 +210,8 @@ func (s *Service) requireTeamOrgManager(ctx context.Context, actorUserID, teamID
 	if !orgRightsSeesOrg(rights) {
 		return uiports.UITeamSummary{}, errUnknownOrg()
 	}
-	if !orgRightsIsManager(rights) {
-		return uiports.UITeamSummary{}, errNotOrgManager()
+	if refusal := domain.DecideOrgManagement(orgAuthority(rights)); refusal != nil {
+		return uiports.UITeamSummary{}, refusal
 	}
 	return team, nil
 }
@@ -220,7 +254,8 @@ func (s *Service) resolveDepartureTarget(
 func (s *Service) loadValidatedAccountStateTarget(
 	ctx context.Context,
 	actorUserID, orgID int64,
-	actorRole, loginParam string,
+	authority domain.OrgRole,
+	loginParam string,
 ) (uiports.UIOrgAccountStateRow, error) {
 	target, err := s.stores.OrgAccountState.GetOrgAccountStateTarget(ctx, orgID, loginParam)
 	if err != nil {
@@ -246,8 +281,10 @@ func (s *Service) loadValidatedAccountStateTarget(
 			"This account cannot be modified from an organization.",
 		)
 	}
-	if target.Role != nil && *target.Role == "owner" && actorRole != "owner" {
-		return uiports.UIOrgAccountStateRow{}, errOrgRoleTooHigh()
+	if target.Role != nil {
+		if refusal := domain.DecideOrgRoleReach(authority, domain.OrgRole(*target.Role)); refusal != nil {
+			return uiports.UIOrgAccountStateRow{}, refusal
+		}
 	}
 	if target.OtherOrgsCount > 0 {
 		return uiports.UIOrgAccountStateRow{}, domain.Conflict(
@@ -257,14 +294,6 @@ func (s *Service) loadValidatedAccountStateTarget(
 		)
 	}
 	return target, nil
-}
-
-func errOrgRoleTooHigh() error {
-	return domain.Forbidden(
-		apiv3.CodeRoleTooHigh,
-		"An admin cannot grant or remove the owner role.",
-		"Ask an owner of the organization.",
-	)
 }
 
 func errUnknownOrgAccount(login string) error {

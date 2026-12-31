@@ -44,7 +44,15 @@ type GuestAccessResponse struct {
 }
 
 type guestMessageAttachmentJSON struct {
-	Name string `json:"name,omitempty"`
+	ContentType string `json:"content_type"`
+	ID          int64  `json:"id"`
+	Image       bool   `json:"image"`
+	Name        string `json:"name,omitempty"`
+}
+
+func guestAttachmentToJSON(id int64, name, storedCT string) guestMessageAttachmentJSON {
+	servedCT, _, image := domain.GuestAttachmentPolicy(ResolveAttachmentContentType(name, storedCT, nil))
+	return guestMessageAttachmentJSON{ContentType: servedCT, ID: id, Image: image, Name: name}
 }
 
 type guestMessageDocumentJSON struct {
@@ -65,6 +73,7 @@ type GuestMessageResponse struct {
 	AuthorHandle string                        `json:"author_handle"`
 	Content      string                        `json:"content"`
 	Document     *guestMessageDocumentJSON     `json:"document"`
+	Event        domain.GuestThreadEvent       `json:"event,omitempty"`
 	ID           int64                         `json:"id"`
 	Kind         domain.GuestMessageAuthorKind `json:"kind"`
 	Mine         bool                          `json:"mine"`
@@ -112,7 +121,8 @@ func guestViewToJSON(v contentapp.GuestView) guestViewResponse {
 		}
 		var attachment *guestMessageAttachmentJSON
 		if m.AttachmentName != "" {
-			attachment = &guestMessageAttachmentJSON{Name: m.AttachmentName}
+			file := guestAttachmentToJSON(m.AttachmentID, m.AttachmentName, m.AttachmentContentType)
+			attachment = &file
 		}
 		var document *guestMessageDocumentJSON
 		if m.Document != nil {
@@ -123,6 +133,7 @@ func guestViewToJSON(v contentapp.GuestView) guestViewResponse {
 			Attachment:   attachment,
 			Document:     document,
 			Mine:         m.Mine,
+			Event:        m.Event,
 			ID:           m.ID,
 			Kind:         domain.GuestMessageAuthorKind(authorKind),
 			Type:         domain.MessageKind(m.Kind),

@@ -46,7 +46,7 @@ type Stores struct {
 	Receipts              messagingports.ReceiptRepository
 	MessageDelivery       messagingports.MessageDeliveryRepository
 	Conduct               messagingports.GovernanceConductRepository
-	GoalReminders         messagingports.GoalReminderCounter
+	Reminders             messagingports.ReminderReader
 	Decisions             messagingports.DecisionRepository
 	RequestDetail         messagingports.RequestDetailRepository
 	RequestLeave          messagingports.RequestLeaveRepository

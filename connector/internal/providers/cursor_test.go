@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"odea/connector/internal/tools/cursor"
+	"odea/connector/internal/contract"
 )
 
-func cursorFrom(c *cursor.Account, err error, journal *[]string) *Cursor {
-	f := &Cursor{probe: func() (*cursor.Account, error) { return c, err }, cacheTTL: time.Minute,
+func cursorFrom(c contract.CLIAccount, err error, journal *[]string) *Cursor {
+	f := &Cursor{probe: func() (contract.CLIAccount, error) { return c, err }, cacheTTL: time.Minute,
 		Journal: func(s string) { *journal = append(*journal, s) }}
 	return f
 }
@@ -23,7 +23,9 @@ func (f *Cursor) expire() {
 
 func TestCursorConnected(t *testing.T) {
 	var j []string
-	f := cursorFrom(&cursor.Account{Team: "Acme Group", Subscription: "Enterprise", Email: "a@b.fr"}, nil, &j)
+	f := cursorFrom(contract.CLIAccount{
+		Label: "Acme Group (Enterprise)", Key: "cursor:Acme-Group:Enterprise", Subscription: "Enterprise",
+	}, nil, &j)
 	l, err := f.MachineAccounts()
 	if err != nil || len(l) != 1 {
 		t.Fatal(l, err)
@@ -35,8 +37,8 @@ func TestCursorConnected(t *testing.T) {
 	if f.Identifier(c) != "cursor:Acme-Group:Enterprise" || f.Name() != "cursor" || f.Label() != "Cursor" {
 		t.Errorf("identité %q %q %q", f.Identifier(c), f.Name(), f.Label())
 	}
-	if len(c.Tools) != 1 || c.Tools[0] != "cursor-agent" {
-		t.Errorf("outils %v", c.Tools)
+	if servingTools(c) != "cursor-agent" {
+		t.Errorf("outils %v", servingTools(c))
 	}
 	if c.Conf.Subscription != "Enterprise" {
 		t.Errorf("abonnement %v", c.Conf.Subscription)
@@ -45,7 +47,7 @@ func TestCursorConnected(t *testing.T) {
 
 func TestCursorNotConnectedOneLogLine(t *testing.T) {
 	var j []string
-	f := cursorFrom(nil, cursor.ErrNotLoggedIn, &j)
+	f := cursorFrom(contract.CLIAccount{}, contract.ErrCLINotSignedIn, &j)
 	for i := 0; i < 3; i++ {
 		if l, err := f.MachineAccounts(); l != nil || err != nil {
 			t.Fatal(l, err)
@@ -59,7 +61,7 @@ func TestCursorNotConnectedOneLogLine(t *testing.T) {
 
 func TestCursorUnreadableOrAbsent(t *testing.T) {
 	var j []string
-	f := cursorFrom(nil, errors.New("sortie illisible"), &j)
+	f := cursorFrom(contract.CLIAccount{}, errors.New("sortie illisible"), &j)
 	if l, err := f.MachineAccounts(); l != nil || err != nil {
 		t.Fatal(l, err)
 	}
@@ -67,7 +69,7 @@ func TestCursorUnreadableOrAbsent(t *testing.T) {
 		t.Errorf("journal %v", j)
 	}
 	// CLI missing: no account, no noise.
-	f = &Cursor{probe: func() (*cursor.Account, error) { return nil, cursor.ErrMissing }, cacheTTL: time.Minute}
+	f = &Cursor{probe: func() (contract.CLIAccount, error) { return contract.CLIAccount{}, contract.ErrCLIMissing }, cacheTTL: time.Minute}
 	if l, err := f.MachineAccounts(); l != nil || err != nil {
 		t.Fatal(l, err)
 	}
@@ -75,9 +77,9 @@ func TestCursorUnreadableOrAbsent(t *testing.T) {
 
 func TestCursorMemory(t *testing.T) {
 	n := 0
-	f := &Cursor{probe: func() (*cursor.Account, error) {
+	f := &Cursor{probe: func() (contract.CLIAccount, error) {
 		n++
-		return &cursor.Account{Subscription: "Pro"}, nil
+		return contract.CLIAccount{Subscription: "Pro"}, nil
 	}, cacheTTL: time.Minute}
 	f.MachineAccounts()
 	f.MachineAccounts()

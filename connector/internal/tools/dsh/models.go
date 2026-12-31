@@ -15,7 +15,7 @@ package dsh
 // launch environment or injected per turn from a managed API-key account): a
 // provider without a key readable by dsh gets no catalog and any launch on
 // it is refused with that reason. The zero-cost rule of the free accounts is
-// the one OpenCode holds — shared, not copied (opencode.FreeRuleModel).
+// the one OpenCode holds — shared, not copied (opencode.ZeroCostModel).
 
 import (
 	"fmt"
@@ -47,16 +47,15 @@ func routeFor(provider string) string {
 	return strings.ToLower(strings.TrimSpace(provider))
 }
 
-// ModelAllowed (pure): nil if the model can be asked of dsh — readable, and
-// zero-cost when it is served by a provider whose Odea accounts are free-tier
-// (the shared rule, opencode.FreeRuleModel).
-func ModelAllowed(model string) error {
+// ModelAllowedFor (pure): nil if the model can be asked of dsh — readable, and,
+// with `freeOnly`, zero-cost (the shared rule, opencode.ZeroCostModel).
+func ModelAllowedFor(model string, freeOnly bool) error {
 	model = strings.TrimSpace(model)
 	if !modelRe.MatchString(model) || len(model) > 100 {
 		return fmt.Errorf("unreadable model %q for dsh (expected provider/model)", model)
 	}
 	provider, _, _ := strings.Cut(model, "/")
-	if !opencode.FreeRuleModel(provider, model) {
+	if freeOnly && !opencode.ZeroCostModel(provider, model) {
 		return fmt.Errorf("model %q refused: only zero-cost models of provider %s may be launched on a free account", model, provider)
 	}
 	return nil
@@ -233,11 +232,11 @@ func modelPatch(path string) (string, error) {
 // local subscription; the model written is the reference without its first
 // segment, which there is the provider's name or the endpoint's id, never
 // the dsh route.
-func (a *Agent) writePatch(key, provider, model string) (string, error) {
+func (a *Agent) writePatch(key, provider, model string, paidKey bool) (string, error) {
 	if model == "" {
 		return "", nil
 	}
-	if err := ModelAllowed(model); err != nil {
+	if err := ModelAllowedFor(model, !paidKey); err != nil {
 		return "", err
 	}
 	route := routeFor(provider)
@@ -275,12 +274,16 @@ func (a *Agent) CatalogModels() []contract.CatalogModel {
 	return a.CatalogModelsFor(prov)
 }
 
-// CatalogModelsFor: contract.MultiAccountCatalog — the models the machine
-// configuration declares for `provider` (the static fallback), filtered to
-// what dsh may be asked of. Empty when nothing is configured: the server
-// levels files (dsh__<provider>.json) pick the model, and the launch
-// re-checks it (ModelAllowed) — dsh lists no models on its CLI.
+// CatalogModelsFor: the zero-cost catalogue of one provider.
 func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
+	return a.catalogFor(provider, true)
+}
+
+// catalogFor: the models the machine configuration declares for `provider` (the
+// static fallback), filtered to what the account may ask of. Empty when nothing
+// is configured: the server levels files (dsh__<provider>.json) pick the model,
+// and the launch re-checks it — dsh lists no models on its CLI.
+func (a *Agent) catalogFor(provider string, freeOnly bool) []contract.CatalogModel {
 	provider = strings.ToLower(strings.TrimSpace(provider))
 	if provider == "" {
 		return nil
@@ -291,7 +294,7 @@ func (a *Agent) CatalogModelsFor(provider string) []contract.CatalogModel {
 	}
 	var out []contract.CatalogModel
 	for _, m := range l {
-		if strings.HasPrefix(m.ID, provider+"/") && ModelAllowed(m.ID) == nil {
+		if strings.HasPrefix(m.ID, provider+"/") && ModelAllowedFor(m.ID, freeOnly) == nil {
 			out = append(out, m)
 		}
 	}

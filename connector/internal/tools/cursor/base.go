@@ -34,6 +34,7 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 	c.SetSpineProvider(strings.TrimSpace(l.Provider))
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	c.ToolAccountID = l.ToolAccountID
 	c.SetSpineAwaitsFirst(true)
 	return c
 }

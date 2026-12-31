@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "руководство по безопасному развёртыванию →"
   },
+  "shots": {
+    "close": "Закрыть"
+  },
   "footer": {
     "creditsSummary": "Построено на свободном ПО — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "Построено на свободном ПО",

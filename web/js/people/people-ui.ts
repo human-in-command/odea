@@ -1,17 +1,13 @@
-import { $, api, call, clear, errorBox, h, tag, when } from '../core/core.ts';
+import { $, call, clear, errorBox, h, tag, when } from '../core/core.ts';
 import { errorInfo, errorStatus } from '../core/core-pure.ts';
 import { codeMatches } from '../admin/logins-pure.ts';
-import { tn, tp } from '../i18n/i18n-pure.ts';
+import { tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
 
 import type {
   Reply,
   Routes,
-  UiPeopleOrgAdmin as OtherOrg,
 } from '../../../tests/front/types/api.generated.js';
-import type { PeopleCtx } from './people.ts';
-
-export type { OtherOrg };
 
 export type ShownCode = {
   org: string;
@@ -107,56 +103,6 @@ export function codeCard(c: ShownCode, onDismiss: () => void) {
         text: tp('people.code_noted'),
         onclick: onDismiss,
       })));
-}
-
-export function platformView(others: OtherOrg[], ctx: PeopleCtx) {
-  const msg = state();
-  const name = h('input', {
-    type: 'text',
-    maxlength: '100',
-    autocomplete: 'off',
-    placeholder: tp('people.org_name'),
-    'aria-label': tp('people.org_name_aria'),
-  });
-  const go = async () => {
-    if (!name.value.trim()) { name.focus(); return; }
-    try {
-      await api('POST', '/api/v3/ui/organizations', { name: name.value.trim() });
-      name.value = name.defaultValue;
-      ctx.loadPeople();
-    } catch (e) { if (errorStatus(e) !== 401) say(msg, e); }
-  };
-  name.addEventListener('keydown', (ev: KeyboardEvent) => { if (ev.key === 'Enter') { ev.preventDefault(); go(); } });
-  const lines = others.map((o) => {
-    const m = state();
-    const email = emailField(null, tp('people.owner_email_aria', { org: o.name }));
-    const button = h('button', {
-      class: 'btn small',
-      type: 'button',
-      text: tp('people.invite_owner'),
-      onclick: () => {
-        if (!email.value.trim()) { say(m, new Error(tp('people.need_owner_email'))); email.focus(); return; }
-        ctx.invite(o, { role: 'owner', team_id: null, label: null, email: email.value.trim() }, button, m,
-          () => { email.value = email.defaultValue; });
-      },
-    });
-    return h('div', { class: 'pp-line pp-platform-line' },
-      h('div', { class: 'pp-who' }, h('b', { text: o.name }),
-        h('span', { class: 'faint', text: `${tn('people.members', o.member_count)} · ${tn('people.teams', o.team_count)}` }),
-        o.state !== 'active' ? tag(tp('people.suspended'), 'warn') : null),
-      h('div', { class: 'pp-platform-actions' },
-        h('div', { class: 'field pp-field' }, email), button),
-      h('div', { class: 'pp-full' }, m));
-  });
-  return h('div', { class: 'pp-platform' },
-    h('div', { class: 'section-title' }, h('span', { text: tp('people.platform') })),
-    h('div', { class: 'card' },
-      h('div', { class: 'pp-title', text: tp('people.other_orgs') }),
-      h('p', { class: 'faint hint', text: tp('people.other_orgs_hint') }),
-      lines.length ? lines : h('div', { class: 'faint', text: tp('people.other_none') }),
-      h('div', { class: 'pp-form' },
-        h('div', { class: 'field pp-field' }, name),
-        h('button', { class: 'btn small', type: 'button', text: tp('people.org_create'), onclick: go }), msg)));
 }
 
 // Strip #invitation=<code> from the URL bar immediately (security).

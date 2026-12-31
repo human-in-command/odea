@@ -70,6 +70,7 @@ type BlockResponse struct {
 	DeckID          int64                 `json:"deck_id"`
 	Description     *string               `json:"description"`
 	DocumentID      int64                 `json:"document_id"`
+	Favorite        bool                  `json:"favorite,omitempty"`
 	Heading         *string               `json:"heading"`
 	HeadingOnly     bool                  `json:"heading_only"`
 	ID              int64                 `json:"id"`

@@ -36,7 +36,7 @@ func TestAnthropicAPIKeyDefaultFileWithoutOAuth(t *testing.T) {
 		t.Fatalf("identifier = %q", key)
 	}
 	if account.Label != "Anthropic API" || account.Type != string(apiv3.ToolAccountTypeAPI) ||
-		account.BillingTier != string(apiv3.BillingTierPaid) || strings.Join(account.Tools, ",") != "pi,opencode,dsh" {
+		account.BillingTier != string(apiv3.BillingTierPaid) || servingTools(account) != "opencode,pi,dsh" {
 		t.Fatalf("account = %+v", account)
 	}
 	_, err := provider.ReadQuotas(account)
@@ -72,7 +72,7 @@ func TestAnthropicSubscriptionKeepsItsSectionLabel(t *testing.T) {
 	dir := t.TempDir()
 	credentials := writePrivateKeyFile(t, dir, "credentials.json", "{}", 0o600)
 	keyPath := writePrivateKeyFile(t, dir, "work.key", testAnthropicKey, 0o600)
-	provider := &Anthropic{home: dir, conf: &config.AccountConfig{
+	provider := &Anthropic{home: dir, login: fakeLoginReader{}, conf: &config.AccountConfig{
 		Credentials: credentials, KeyFile: keyPath, Label: "Claude Max", Tools: []string{"claude-code"},
 	}}
 	accounts, err := provider.MachineAccounts()
@@ -82,7 +82,7 @@ func TestAnthropicSubscriptionKeepsItsSectionLabel(t *testing.T) {
 	if accounts[0].Type != "subscription" || accounts[0].Label != "Claude Max" {
 		t.Fatalf("subscription = %+v", accounts[0])
 	}
-	if accounts[1].Label != "Anthropic API" || strings.Join(accounts[1].Tools, ",") != "pi,opencode,dsh" {
+	if accounts[1].Label != "Anthropic API" || servingTools(accounts[1]) != "opencode,pi,dsh" {
 		t.Fatalf("api account = %+v", accounts[1])
 	}
 }
@@ -116,17 +116,17 @@ func TestAnthropicKeysOnlySectionLeavesTheOAuthSubscriptionAlone(t *testing.T) {
 	testhome.Set(t, dir)
 	writePrivateKeyFile(t, dir, ".claude/.credentials.json", "{}", 0o600)
 	keyPath := writePrivateKeyFile(t, dir, "work.key", testAnthropicKey, 0o600)
-	provider := &Anthropic{home: dir, conf: &config.AccountConfig{
+	provider := &Anthropic{home: dir, login: fakeLoginReader{}, conf: &config.AccountConfig{
 		KeyFile: keyPath, Label: "Work key", Tools: []string{"pi", "opencode"},
 	}}
 	accounts, err := provider.MachineAccounts()
 	if err != nil || len(accounts) != 2 {
 		t.Fatalf("accounts = %+v err=%v", accounts, err)
 	}
-	if accounts[0].Label != "Claude" || strings.Join(accounts[0].Tools, ",") != "claude-code" {
+	if accounts[0].Label != "Claude" || servingTools(accounts[0]) != "claude-code" {
 		t.Fatalf("subscription = %+v", accounts[0])
 	}
-	if accounts[1].Label != "Work key" || strings.Join(accounts[1].Tools, ",") != "pi,opencode" {
+	if accounts[1].Label != "Work key" || servingTools(accounts[1]) != "pi,opencode" {
 		t.Fatalf("api account = %+v", accounts[1])
 	}
 }

@@ -32,6 +32,7 @@ func newMachinesService(logger *slog.Logger, repo *postgres.MachineRepo) *machin
 		RepoInventory:     repo,
 		RepoProposals:     repo,
 		AdminDetails:      repo,
+		ToolUpdates:       repo,
 		Logger:            logger,
 	})
 }

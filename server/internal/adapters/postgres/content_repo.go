@@ -38,7 +38,6 @@ var (
 	_ contentports.BlockMoveRepository         = (*ContentRepo)(nil)
 	_ contentports.BlockPanelRepository        = (*ContentRepo)(nil)
 	_ contentports.BlockArchiveRepository      = (*ContentRepo)(nil)
-	_ contentports.BlockCorrectionRepository   = (*ContentRepo)(nil)
 	_ contentports.ProposalAcceptRepository    = (*ContentRepo)(nil)
 	_ contentports.BlockEditReadRepository     = (*ContentRepo)(nil)
 	_ contentports.BlockEditWriteRepository    = (*ContentRepo)(nil)

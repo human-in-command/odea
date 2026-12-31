@@ -243,6 +243,7 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 	if compat == "" || !isValidCompatStatus(compat) {
 		compat = domain.EvaluateCompatStatus(item.Version, item.TestedMinVersion, item.TestedMaxVersion)
 	}
+	available, checkedAt := domain.ReadAvailableVersion(item.AvailableVersion, item.AvailableCheckedAt)
 	saved, err := s.stores.Installations.UpsertInstallation(txCtx, domain.Installation{
 		MachineID:        actor.MachineID,
 		MachineName:      actor.MachineName,
@@ -255,6 +256,9 @@ func (s *Service) upsertSingleInstallationInTx(txCtx context.Context, actor doma
 		TestedMinVersion: strings.TrimSpace(item.TestedMinVersion),
 		TestedMaxVersion: strings.TrimSpace(item.TestedMaxVersion),
 		CompatStatus:     compat,
+
+		AvailableVersion:   available,
+		AvailableCheckedAt: checkedAt,
 	})
 	if err != nil {
 		return domain.Installation{}, err

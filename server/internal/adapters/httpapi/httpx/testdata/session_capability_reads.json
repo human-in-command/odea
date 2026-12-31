@@ -13,6 +13,7 @@
         "odea/host.models.list": "not declared: no active connector",
         "odea/host.session.spawn": "not declared: no active connector",
         "odea/host.sessions.list": "not declared: no active connector",
+        "odea/host.tool.update": "not declared: no active connector",
         "odea/session.busy.read": "not declared: no active connector",
         "odea/session.compact.trigger": "not declared: no active connector",
         "odea/session.context.read": "not declared: no active connector",
@@ -57,6 +58,13 @@
         "level": "installation"
       },
       "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.tool.update": {
         "state": "no",
         "kind": "unavailable",
         "reason": null,
@@ -161,6 +169,7 @@
         "odea/host.models.list": "not declared: no active connector",
         "odea/host.session.spawn": "not declared: no active connector",
         "odea/host.sessions.list": "not declared: no active connector",
+        "odea/host.tool.update": "not declared: no active connector",
         "odea/session.activity.read": "not declared: no active connector",
         "odea/session.busy.read": "not declared: no active connector",
         "odea/session.compact.trigger": "not declared: no active connector",
@@ -204,6 +213,13 @@
         "level": "installation"
       },
       "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.tool.update": {
         "state": "no",
         "kind": "unavailable",
         "reason": null,
@@ -299,6 +315,7 @@
         "odea/host.models.list": "not declared: no active connector",
         "odea/host.session.spawn": "not declared: no active connector",
         "odea/host.sessions.list": "not declared: no active connector",
+        "odea/host.tool.update": "not declared: no active connector",
         "odea/session.activity.read": "not declared: no active connector",
         "odea/session.busy.read": "not declared: no active connector",
         "odea/session.compact.trigger": "not declared: no active connector",
@@ -342,6 +359,13 @@
         "level": "installation"
       },
       "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.tool.update": {
         "state": "no",
         "kind": "unavailable",
         "reason": null,
@@ -455,6 +479,7 @@
         "odea/host.models.list": "not declared: no active connector",
         "odea/host.session.spawn": "not declared: no active connector",
         "odea/host.sessions.list": "not declared: no active connector",
+        "odea/host.tool.update": "not declared: no active connector",
         "odea/session.busy.read": "not declared: no active connector",
         "odea/session.compact.trigger": "",
         "odea/session.model.read": "not declared: no active connector",
@@ -500,6 +525,13 @@
         "level": "installation"
       },
       "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.tool.update": {
         "state": "no",
         "kind": "unavailable",
         "reason": null,
@@ -608,6 +640,7 @@
         "odea/host.models.list": "not declared: no active connector",
         "odea/host.session.spawn": "not declared: no active connector",
         "odea/host.sessions.list": "not declared: no active connector",
+        "odea/host.tool.update": "not declared: no active connector",
         "odea/session.activity.read": "not declared: no active connector",
         "odea/session.busy.read": "not declared: no active connector",
         "odea/session.compact.trigger": "not declared: no active connector",
@@ -651,6 +684,13 @@
         "level": "installation"
       },
       "odea/host.sessions.list": {
+        "state": "no",
+        "kind": "unavailable",
+        "reason": null,
+        "reason_code": "no_active_connector",
+        "level": "installation"
+      },
+      "odea/host.tool.update": {
         "state": "no",
         "kind": "unavailable",
         "reason": null,

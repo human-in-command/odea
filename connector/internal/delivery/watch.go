@@ -17,7 +17,6 @@ import (
 	"odea/connector/internal/local"
 )
 
-// Watches: the watches that are up, by session (tool, key).
 type Watches struct {
 	mu sync.Mutex
 	n  map[string]int
@@ -25,7 +24,6 @@ type Watches struct {
 
 func watchKey(tool, key string) string { return tool + "|" + key }
 
-// Up: does a watch hold its connection for this session?
 func (v *Watches) Up(tool, key string) bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -84,7 +82,6 @@ type watchRefusalReply struct {
 	Notes  []string `json:"notes"`
 }
 
-// Wait handles the long `wait` request on the local socket via local.Server.RawLongSlots.
 func (v *Watches) Wait(l *Deliverer, protocol int) local.RawLongCommand {
 	return func(raw []byte, pid int, aPID bool, c net.Conn) []byte {
 		var req watchRequest

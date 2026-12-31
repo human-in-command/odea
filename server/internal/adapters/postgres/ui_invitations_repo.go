@@ -158,7 +158,7 @@ func (r *UIRepo) applyInvitedAccount(
 		return uiports.ErrAlreadyOrganizationMember
 	}
 	var login, displayName, email string
-	if err := r.q(ctx).QueryRow(ctx, `SELECT login, display_name, email FROM users WHERE id = $1`, p.CurrentUserID).Scan(&login, &displayName, &email); err != nil {
+	if err := r.q(ctx).QueryRow(ctx, `SELECT login, display_name, COALESCE(email, '') FROM users WHERE id = $1`, p.CurrentUserID).Scan(&login, &displayName, &email); err != nil {
 		return fmt.Errorf("load current user: %w", err)
 	}
 	out.UserID = p.CurrentUserID
@@ -207,11 +207,15 @@ func (r *UIRepo) completeInvitationMembership(
 
 	uid := out.UserID
 	if out.NewUser {
-		if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "user.create", "user", &uid, userCreateDetails{Login: out.Login, Via: "invitation"}); err != nil {
+		if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, domain.AuditActionUserCreate, "user", &uid, userCreateDetails{Login: out.Login, OrganizationID: inv.OrganizationID, Via: "invitation"}); err != nil {
 			return fmt.Errorf("audit user.create: %w", err)
 		}
 	}
 	invID := inv.ID
+	oid := inv.OrganizationID
+	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, domain.AuditActionMembershipAdd, "organization", &oid, organizationJoinDetails{Login: out.Login, Role: inv.Role, TeamID: inv.TeamID}); err != nil {
+		return fmt.Errorf("audit membership.add: %w", err)
+	}
 	if err := r.insertInvitationAuditLog(ctx, p.Now, &uid, "invitation.accept", "invitation", &invID, invitationAcceptDetails{OrganizationID: inv.OrganizationID, Role: inv.Role}); err != nil {
 		return fmt.Errorf("audit invitation.accept: %w", err)
 	}
@@ -249,7 +253,7 @@ func (r *UIRepo) lockInvitationForUpdate(ctx context.Context, codeHash string) (
 }
 
 func (r *UIRepo) loadExistingUserIdentities(ctx context.Context) ([]uiports.ExistingUserIdentity, error) {
-	rows, err := r.q(ctx).Query(ctx, `SELECT login, display_name, email FROM users`)
+	rows, err := r.q(ctx).Query(ctx, `SELECT login, display_name, COALESCE(email, '') FROM users`)
 	if err != nil {
 		return nil, fmt.Errorf("load existing users: %w", err)
 	}
@@ -310,9 +314,9 @@ func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u
 func (r *UIRepo) insertInvitedUISession(ctx context.Context, userID int64, now time.Time, s uiports.InvitationSessionParams) error {
 	q := r.q(ctx)
 	if _, err := q.Exec(ctx, `
-		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at)
-		VALUES ($1, $2, FALSE, $3, $4)
-	`, s.TokenHash, userID, now, s.ExpiresAt); err != nil {
+		INSERT INTO ui_sessions (token_hash, user_id, short_code, created_at, expires_at, browser, ip, last_used_on)
+		VALUES ($1, $2, FALSE, $3, $4, $5, $6, $7)
+	`, s.TokenHash, userID, now, s.ExpiresAt, s.Browser, s.ClientIP, domain.UseDay(now)); err != nil {
 		return fmt.Errorf("insert ui session: %w", err)
 	}
 	if _, err := q.Exec(ctx, `
@@ -328,7 +332,8 @@ func (r *UIRepo) insertInvitationAuditLog(
 	ctx context.Context,
 	now time.Time,
 	userID *int64,
-	action, objectType string,
+	action domain.AuditAction,
+	objectType string,
 	objectID *int64,
 	details any,
 ) error {
@@ -347,6 +352,6 @@ func (r *UIRepo) insertInvitationAuditLog(
 	_, err := r.q(ctx).Exec(ctx, `
 		INSERT INTO audit_log (at, actor_kind, actor_user_id, action, object_type, object_id, details)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, now, actorKind, userID, action, objectType, objectID, rawDetails)
+	`, now, actorKind, userID, string(action), objectType, objectID, rawDetails)
 	return err
 }

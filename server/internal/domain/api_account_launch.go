@@ -21,12 +21,12 @@ var rawAPIKeyPrefixes = []string{
 	"bearer ",
 }
 
-func IsAccountExplicitOnly(acc ToolAccount) bool {
+func IsAPIAccount(acc ToolAccount) bool {
 	return strings.EqualFold(strings.TrimSpace(acc.Type), AccountTypeAPI)
 }
 
 func IsAutoPickableAccount(acc ToolAccount) bool {
-	return !IsAccountExplicitOnly(acc)
+	return !IsAPIAccount(acc) || !acc.ManualOnly
 }
 
 func LooksLikeRawAPIKey(raw string) bool {
@@ -115,8 +115,8 @@ func ExplicitAccountNotBoundRefusal(acc ToolAccount, machineName, tool string) *
 func ExplicitAccountRequiredRefusal(machineName, tool, model string) *Refusal {
 	return Conflict(
 		apiv3.CodeExplicitAccountRequired,
-		fmt.Sprintf("Model %q on %s (%s) is only served by an API-key subscription, which must be requested explicitly.", strings.TrimSpace(model), strings.TrimSpace(tool), strings.TrimSpace(machineName)),
-		"Specify tool_account_id to target the API-key subscription explicitly, or choose a model served by a regular subscription.",
+		fmt.Sprintf("Model %q on %s (%s) is only served by an API-key subscription in Manual mode, which must be requested explicitly.", strings.TrimSpace(model), strings.TrimSpace(tool), strings.TrimSpace(machineName)),
+		"Specify tool_account_id to target the API-key subscription explicitly, choose a model served by another subscription, or ask the owner to switch it to Auto.",
 	).WithLaunchDetails(apiv3.LaunchRefusalDetails{
 		Machine: new(strings.TrimSpace(machineName)),
 		Tool:    new(strings.TrimSpace(tool)),
@@ -143,7 +143,7 @@ func ExplicitAccountModelRequiredRefusal(acc ToolAccount, machineName, tool stri
 	}
 	return Conflict(
 		apiv3.CodeExplicitAccountModelRequired,
-		fmt.Sprintf("API-key subscription %q (%s) is outside Odea's automatic pick and billed per use: its model must be named.", label, prov),
+		fmt.Sprintf("API-key subscription %q (%s) is billed per use: its model must be named when the account is requested.", label, prov),
 		whatToDo,
 	).WithLaunchDetails(apiv3.LaunchRefusalDetails{
 		AccountID: new(acc.ID),
@@ -181,7 +181,7 @@ func CheckExplicitAccountLaunch(acc ToolAccount, machineName, tool, model string
 	if acc.Suspended {
 		return SuspendedRefusal(acc.Provider, tool)
 	}
-	if mach := strings.TrimSpace(machineName); mach != "" {
+	if mach := strings.TrimSpace(machineName); mach != "" && acc.CredentialCustody != CredentialCustodyOdeaManaged {
 		if machDecl, ok := ReadAccountMachine(ReadCapabilities(acc.Capabilities).Machines[mach]); ok {
 			errCode := apiv3.NormalizeQuotaReadCode(machDecl.ErrorCode)
 			switch errCode {
@@ -209,5 +209,5 @@ func CheckExplicitAccountLaunch(acc ToolAccount, machineName, tool, model string
 }
 
 func TakesProviderUsageFallback(acc ToolAccount, providerAccounts int) bool {
-	return providerAccounts <= 1 && !IsAccountExplicitOnly(acc)
+	return providerAccounts <= 1 && !IsAPIAccount(acc)
 }

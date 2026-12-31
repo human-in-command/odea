@@ -1,4 +1,3 @@
-// The operations of the welcome: start, declare, deliver.
 package delivery
 
 import (
@@ -115,8 +114,6 @@ type startReply struct {
 	envSessionProof string
 }
 
-// receive follows `_recevoir`: (signal valid and coming from the session,
-// nil) or (nil, refusal response).
 func (a *Welcome) receive(raw any, peerPID int, aPID bool) (*contract.Signal, *startReply) {
 	sig, err := a.ReadWelcome(raw)
 	if err == nil {
@@ -292,14 +289,11 @@ func encodeStartFields(fields []startField, envSessionID, envSessionCode, envSes
 	return buf.Bytes()
 }
 
-// Start follows `Welcome.demarrer`: declares (or attaches) the session,
-// reads the welcome sheet, hands it over to the deliverer.
 func (a *Welcome) Start(raw any, peerPID int, aPID bool) json.RawMessage {
 	r := a.startTyped(raw, peerPID, aPID)
 	return encodeStartFields(r.fields, r.envSessionID, r.envSessionCode, r.envSessionProof)
 }
 
-// Declare: `POST /api/v3/sessions` with the machine's token.
 func (a *Welcome) Declare(sig contract.Signal, repo string) (json.RawMessage, error) {
 	return a.declareRaw(sig, repo)
 }
@@ -388,9 +382,6 @@ func (a *Welcome) settleDeclarationSecret(tool, key string, sid int64, outcome a
 	}
 }
 
-// Deliver follows `Welcome.livrer`: hands the session over to the deliverer;
-// (served, wake-up lines — "Réveil : …", then the permissions if the mode is
-// known, WakeupLines).
 func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wake *string, peerPID int, aPID, resumed bool) (bool, []string) {
 	no := func(reason string) (bool, []string) { return false, a.WakeupLines(sig, sid, false, reason) }
 	if a.Deliverer == nil {
@@ -422,11 +413,8 @@ func (a *Welcome) Deliver(sig contract.Signal, sid int64, name, repo string, wak
 	return true, a.WakeupLines(sig, sid, true, "")
 }
 
-// DeclareLaunched: a session the connector spawned itself and which no hook
-// declares (`cursor-agent -p`) — declared here (POST /api/v3/sessions), its
-// welcome sheet read, then handed over to the deliverer. Without ancestry
-// check: the signal does not come from a hook shim, but from the adapter,
-// within the connector's process (contract.DeclaredByConnector).
+// DeclareLaunched declares a session the connector spawned itself (`cursor-agent -p`), which no hook declares.
+// No ancestry check: the signal comes from the adapter, within the connector's process, not from a hook shim (contract.DeclaredByConnector).
 func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error) {
 	var d contract.Declared
 	repo := machine.EffectiveRepository(sig.Cwd, sig.Repository, a.projectRoot)
@@ -468,8 +456,6 @@ func (a *Welcome) DeclareLaunched(sig contract.Signal) (contract.Declared, error
 	return d, nil
 }
 
-// serveLaunched: hands over to the deliverer the session the connector has
-// just spawned (DeclareLaunched); (served, reason for not being).
 func (a *Welcome) serveLaunched(sig contract.Signal, sid int64, name, repo string) (bool, string) {
 	if a.Deliverer == nil {
 		return false, CutDeliveryReason

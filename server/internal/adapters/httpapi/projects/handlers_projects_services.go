@@ -138,8 +138,6 @@ func (h *handler) handleWriteServiceExposure(w http.ResponseWriter, r *http.Requ
 	httpx.WriteJSON(w, http.StatusOK, serviceToJSON(svc))
 }
 
-// -- JSON serializers --------------------------------------------------------
-
 func serviceToJSON(s domain.PublishedService) httpx.ServiceItemJSON {
 	if s.External {
 		return httpx.ExternalServiceJSON{

@@ -186,7 +186,7 @@ func (t *relayTurn) pump(r *bufio.Reader) {
 	for {
 		line, err := r.ReadString('\n')
 		if line != "" {
-			_, _ = f.WriteString(line)
+			_, _ = f.WriteString(t.a.MaskHeldCredentials(line))
 			t.seen(strings.TrimRight(line, "\r\n"))
 		}
 		if err != nil {

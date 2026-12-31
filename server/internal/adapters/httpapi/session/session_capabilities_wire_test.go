@@ -35,7 +35,7 @@ func formerDefaultSessionCapabilitiesMap() map[string]any {
 	for _, k := range httpx.DefaultSessionCapabilityKeys {
 		lvl := "session"
 		switch k {
-		case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list":
+		case "odea/host.session.spawn", "odea/session.terminate", "odea/session.effort.set", "odea/host.sessions.list", "odea/host.models.list", "odea/host.tool.update":
 			lvl = "installation"
 		case "odea/host.fs.browse":
 			lvl = "machine"

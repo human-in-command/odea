@@ -5,6 +5,8 @@ package contract
 import (
 	"encoding/json"
 	"time"
+
+	"odea/shared/apiv3"
 )
 
 // Installation: a tool found on this machine.
@@ -109,9 +111,14 @@ type Launch struct {
 	Action int64
 	// Provider, AccountKey, AccountType: the provider and account selected by
 	// Odea for this launch (empty when not specified by the server).
-	Provider    string
-	AccountKey  string
-	AccountType string
+	Provider      string
+	AccountKey    string
+	AccountType   string
+	ToolAccountID int64
+
+	AccessMode        apiv3.AccessMode
+	Payer             apiv3.AllowancePayer
+	CredentialCustody apiv3.CredentialCustody
 	// ColdStartMargin: extra startup grace when launching against a cold
 	// endpoint (warm == false); zero when already warm or not applicable.
 	ColdStartMargin time.Duration
@@ -180,12 +187,13 @@ type AccountConf struct {
 // LocalAccount: an account of a provider. `Conf` only carries paths or
 // variable names, never a secret value, and does not leave the machine.
 type LocalAccount struct {
-	Provider    string
-	Label       string
-	Type        string
-	BillingTier string
-	Tools       []string
-	Conf        AccountConf
+	Provider        string
+	Label           string
+	Type            string
+	BillingTier     string
+	AccessMode      apiv3.AccessMode
+	ConfiguredTools []string
+	Conf            AccountConf
 	// Models: optional per-account model catalog reported directly by the
 	// provider (for example, a local OpenAI-compatible server's /status).
 	Models []CatalogModel

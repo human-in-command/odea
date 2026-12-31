@@ -169,8 +169,11 @@ func TestHandoffRequestAndDepositEnrichedPromptPostgres(t *testing.T) {
 	if !strings.Contains(bcs[0], "odea help handoff-note") {
 		t.Fatalf("first breadcrumb missing odea help handoff-note: %q", bcs[0])
 	}
-	if !strings.Contains(bcs[1], fmt.Sprintf("#%d", threadID)) || !strings.Contains(bcs[1], "1 pinned") || !strings.Contains(bcs[1], "1 wake.") {
+	if !strings.Contains(bcs[1], fmt.Sprintf("#%d", threadID)) || !strings.Contains(bcs[1], "1 req.") || !strings.Contains(bcs[1], "1 wake.") {
 		t.Fatalf("memory aid breadcrumb missing thread details: %q", bcs[1])
+	}
+	if strings.Contains(strings.Join(bcs, "\n"), "Stale pinned documents:") {
+		t.Fatalf("fresh pinned document reported as stale: %q", bcs)
 	}
 
 	// 2. DepositHandoffNote without continuity headings succeeds (non-blocking) and builds enriched instruction.

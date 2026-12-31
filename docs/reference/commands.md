@@ -45,7 +45,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea hide` | `<thread> <message>` | — | hide a message I wrote: nothing is deleted, it keeps its place and can be unhidden | `masquer` |
 | `odea unhide` | `<thread> <message>` | — | put a message I hid back into reading | `demasquer` |
 | `odea react` | `<thread> <message> <reaction>` | `--remove` | react to a message with an emoji (👍, ✅, 👀…) | `reagir` |
-| `odea secret` | `<thread> + secret` | `--label <label>`, `--ttl <minutes>`, `--file <path>` | entrust an encrypted one-time secret for the human (value from stdin or --file, never on the command line) | — |
+| `odea secret` | `<thread> + secret` | `--label <label>`, `--to <session>`, `--ttl <minutes>`, `--file <path>` | entrust an encrypted one-time secret for the human, or for one session of the thread with --to (value from stdin or --file, never on the command line) | — |
+| `odea secret-use` | `<thread> <secret>` | `--program <program>`, `--arg <item>`, `--to-file <path>` | use a secret entrusted to this session: its value goes to a program on standard input, or into a new file only you can read; it is never printed | — |
 | `odea feedback` | `[+ detail]` | `--category <category>`, `--title <title>`, `--command <command>`, `--thread <id>` | report a bug, friction point, missing feature, or UX issue to Odea maintainers | — |
 
 ## Requests
@@ -92,7 +93,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | Command | Arguments | Options | Summary | Former |
 |---|---|---|---|---|
 | `odea doc` | `<target> [<args>…] [+ text]` | `--file <path>`, `--caption <text>`, `--section <title>`, `--title <title>`, `--choices <A\|B*\|C>`, `--recommend <n>`, `--question <text>`, `--each`, `--beside`, `--below`, `--list <file>`, `--for <human\|agents>`, `--ready`, `--force`, `--withdraw`, `--readonly`, `--confirm` | read, create, edit and deliver documents, panel by panel: text, image or file, each with its own choices for the human, or none | — |
-| `odea file` | `<target> [<args>…]` | `--to <path>`, `--force` | download, archive or restore a thread file | `fichier` |
+| `odea file` | `<target> [<args>…]` | `--to <path>`, `--force`, `--to-thread <thread>` | download, archive or restore a thread file | `fichier` |
 | `odea documents` | `<thread>` | `--no-archived`, `--notes`, `--for-human` | the documents of a thread | — |
 | `odea document` | `<thread> <d>` | — | read a document | — |
 | `odea deposit` | `<thread> + Markdown` | `--title <title>`, `--replaces <d>`, `--secret-ok`, `--file <path>`, `--display <inline\|large>`, `--note`, `--for-human`, `--pin` | deposit a Markdown document on a thread | `deposer` |
@@ -108,8 +109,8 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 | `odea unpin-document` | `<thread> <kind> <n>` | — | remove the pin of a document (Markdown) or a deck of the thread | `desepingler-document` |
 | `odea deck` | `<operation> <thread> [<d>]` | `--title <title>`, `--archived`, `--section <n>`, `--no-archived`, `--secret-ok`, `--display <inline\|large>`, `--note`, `--for-human`, `--file <path>`, `--pin` | the decks of a thread, made of blocks (texts, images, files) to read or to decide: open one, list them, read one (each block with its number and version); blocks are written with odea block | `assemblage` |
 | `odea travail` | `<operation> <thread> [<d>]` | `--title <title>`, `--archived`, `--section <n>`, `--no-archived`, `--secret-ok`, `--display <inline\|large>`, `--note`, `--for-human`, `--file <path>`, `--pin` | former name of the deck command: open one, list them, read one | — |
-| `odea block` | `<operation> <thread> <n> [+ Markdown]` | `--version <n>`, `--after <block>`, `--section <title>`, `--with-blocks`, `--file <path>`, `--attachment <n>`, `--caption <text>`, `--choices <A\|B*\|C>`, `--beside`, `--archive`, `--reason <text>`, `--versions`, `--quote <passage>`, `--reply-to <remark>`, `--confirm`, `--secret-ok` | write in a deck, block by block, without depositing it again: add (text, attachment, section), edit, move, archive, restore, read, remark, resolve or reopen a remark, propose a change to someone else's block | `bloc` |
-| `odea proposal` | `<operation> <thread> <proposal>` | `--reason <text>` | a proposal on a block (odea block propose): read it with its diff, accept or refuse it (the block's owner), withdraw it (its author) | `proposition` |
+| `odea block` | `<operation> <thread> <n> [+ Markdown]` | `--version <n>`, `--after <block>`, `--section <title>`, `--with-blocks`, `--file <path>`, `--attachment <n>`, `--caption <text>`, `--choices <A\|B*\|C>`, `--beside`, `--archive`, `--reason <text>`, `--versions`, `--quote <passage>`, `--reply-to <remark>`, `--confirm`, `--secret-ok` | write in a deck, block by block, without depositing it again: add (text, attachment, section), edit, move, archive, restore, read, remark, resolve or reopen a remark, propose a change to someone else's block (deprecated, removed in 2.0) | `bloc` |
+| `odea proposal` | `<operation> <thread> <proposal>` | `--reason <text>` | a proposal on a block (odea block propose): read it with its diff, accept or refuse it (the block's owner), withdraw it (its author) (deprecated, removed in 2.0) | `proposition` |
 
 ## My session
 
@@ -138,7 +139,7 @@ Source: `connector/grammar/*.json` (assembled in `connector/grammar/grammar.go` 
 |---|---|---|---|---|
 | `odea machines` | — | `--models` | the machines, their tools and their sessions | `postes` |
 | `odea spawn` | `[<thread>] [+ brief]` | `--new-thread <subject>`, `--goal <sentence>`, `--machine <machine>`, `--tool <tool>`, `--level <tier>`, `--account <id>`, `--approved-by <message>`, `--because <reason>`, `--repo, --project <project>`, `--folder <path>`, `--role <role>`, `--model <id>`, `--effort <level>`, `--isolation <worktree\|none>`, `--cache-ttl <5m\|1h>`, `--confirm`, `--confirm-exhausted`, `--confirm-running`, `--file <path>`, `--doc <id>`, `--readonly`, `--output-schema <json\|@file>` | open another session on a machine (use handoff to change your own session's level, model, or tool) | `lancer` |
-| `odea terminate` | `[<session>]` | `--action <n>` | terminate a spawned session | `terminer` |
+| `odea terminate` | `[<session>]` | `--action <n>`, `--ask-human <reason>` | terminate a spawned session | `terminer` |
 | `odea deliver` | `[+ json]` | `--json <payload>`, `--blocked <reason>`, `--thread <id>`, `--summary <line>`, `--file <path>` | deliver structured JSON output or report an explicit blockage for an ephemeral task worker | `livrer` |
 | `odea handoff` | `<session>` | `--reason <text>`, `--tool <tool>`, `--model <id>`, `--effort <level>`, `--cache-ttl <5m\|1h\|default>`, `--level <tier>`, `--approved-by <message>`, `--confirm`, `--confirm-exhausted` | change a session's level, model, or tool (or hand it over): it writes its handoff note, Odea spawns a relay at the same point which takes over its threads, then stops it | `relais` |
 | `odea accept-tool` | `<tool>` | `--machine <machine>` | accept a free tool detected on a machine, under the owner's delegation | — |

@@ -43,7 +43,6 @@ import { formatDecimal, formatInteger, formatPercent } from '../core/formats-pur
 import {
   accountArbitrationMode,
   arbitrationModeSteps,
-  isExplicitOnlyAccount,
   quotaLevelTier,
   QUOTA_WINDOW_KEYS,
 } from '../plans/account-quota-pure.ts';
@@ -65,6 +64,8 @@ import {
 import { providerCache, TOOLS } from '../core/tools.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
+import { accessDrawerSection } from './machine-access.ts';
+import { keyDrawerSection } from './managed-key.ts';
 import {
   accountLiveUsage,
   compactTokens,
@@ -220,10 +221,6 @@ function arbitrationSelector(c: SubAccount, msg: HTMLElement, onReload: () => Pr
       type: 'button', class: on ? 'on' : null, 'data-mode': value,
       'aria-pressed': String(on), text: tp(key),
     });
-    if (value === 'auto' && isExplicitOnlyAccount(c)) {
-      b.disabled = true;
-      b.title = tp('abonnements.arb_auto_api_tip');
-    }
     b.addEventListener('click', () => on || action(buttons, msg, async () => {
       for (const step of arbitrationModeSteps(c, value)) await api('POST', pathFor(step.kind), step.body);
       refreshPlans();
@@ -520,6 +517,8 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
   manualMsg,
   h('div', { class: 'sp-dr-controls' },
     arbitrationSelector(c, manualMsg, onReload)),
+  keyDrawerSection(c, onReload),
+  accessDrawerSection(c, onReload),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
   cacheSection(c, all, manualMsg, onReload),

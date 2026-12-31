@@ -16,6 +16,7 @@ func New(repo *postgres.UIRepo, clk ports.Clock, version string) *uiapp.Service 
 		ToolAccountActions:       repo,
 		ToolAccountPrefs:         repo,
 		ToolAccountCacheTTL:      repo,
+		ToolAccountCredentials:   repo,
 		MachineActions:           repo,
 		MachineInventory:         repo,
 		DecisionDelegations:      repo,

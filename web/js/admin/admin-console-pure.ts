@@ -1,6 +1,7 @@
 import { formatShortDayDateTime } from '../core/formats-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
-import type { Reply } from '../../../tests/front/types/api.generated.js';
+import type { sanitizeEncryption } from './admin-encryption-pure.ts';
+import type { DomainAccountKind, Reply } from '../../../tests/front/types/api.generated.js';
 
 export type AdmStorage = {
   getItem: ((k: string) => (string|null));
@@ -9,6 +10,7 @@ export type AdmStorage = {
 };
 export type AdminSession = {
   platform_admin?: boolean;
+  kind?: DomainAccountKind;
 };
 export type AdminViewState = {
   platformAdmin: boolean;
@@ -117,8 +119,9 @@ export function writeViewMode(storage: AdmStorage|null, mode: unknown): boolean 
 }
 
 export function adminViewState(session: AdminSession|null|undefined, storage: AdmStorage|null|undefined) {
-  const admin = !!session && session.platform_admin === true;
-  const mode = readViewMode(storage);
+  const own = session?.kind === 'administration';
+  const admin = own || (!!session && session.platform_admin === true);
+  const mode = own ? 'admin' : readViewMode(storage);
   return {
     platformAdmin: admin,
     mode,
@@ -126,6 +129,46 @@ export function adminViewState(session: AdminSession|null|undefined, storage: Ad
     reentry: admin && mode === 'standard',
     consoleAllowed: admin,
   };
+}
+
+export const ADM_TABS = ['state', 'accounts', 'organizations', 'machines', 'journal'] as const;
+export type AdmTab = typeof ADM_TABS[number];
+export type AdmData = {
+  overview: ReturnType<typeof sanitizeOverview>;
+  encryption: ReturnType<typeof sanitizeEncryption>;
+};
+export const TAB_KEY = 'odea.admin_tab';
+
+export function readTab(storage: AdmStorage|null|undefined): AdmTab {
+  try {
+    const v = storage && storage.getItem(TAB_KEY);
+    return ADM_TABS.find((tab) => tab === v) || 'state';
+  } catch (e) {
+    return 'state';
+  }
+}
+
+// Returns false when storage throws (e.g. private browsing).
+export function writeTab(storage: AdmStorage|null|undefined, tab: AdmTab): boolean {
+  try {
+    if (!storage) return false;
+    storage.setItem(TAB_KEY, tab);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+export function tabAfterKey(tab: AdmTab, key: string): AdmTab|null {
+  const at = ADM_TABS.indexOf(tab);
+  const last = ADM_TABS.length - 1;
+  switch (key) {
+    case 'ArrowRight': return ADM_TABS[at === last ? 0 : at + 1];
+    case 'ArrowLeft': return ADM_TABS[at === 0 ? last : at - 1];
+    case 'Home': return ADM_TABS[0];
+    case 'End': return ADM_TABS[last];
+    default: return null;
+  }
 }
 
 export function healthCards(system: AdmSystem|null|undefined): {key: string, label: string, value: string, tone: string}[] {
@@ -193,6 +236,32 @@ export function filterUsers(users: AdmUser[]|null|undefined, { query = '', sort 
     created: (a, b) => a.id - b.id,
   };
   return [...list].sort(by[sort] || by.created);
+}
+
+export type AccountAction = {
+  next: 'active'|'suspended';
+  ownAccount: boolean;
+};
+
+export function accountAction(user: AdmUser, selfLogin: string|null): AccountAction {
+  return {
+    next: user.state === 'suspended' ? 'active' : 'suspended',
+    ownAccount: !!selfLogin && user.login === selfLogin,
+  };
+}
+
+export type AccessLinkRow = { id: number, user_id: number, state: string, expires_at: string };
+
+export type AccessLinkAction =
+  | { kind: 'none' }
+  | { kind: 'create' }
+  | { kind: 'revoke', linkId: number, expiresAt: string };
+
+export function accessLinkAction(user: AdmUser, selfLogin: string|null, links: AccessLinkRow[]|null): AccessLinkAction {
+  if (!links || accountAction(user, selfLogin).ownAccount) return { kind: 'none' };
+  const pending = links.find((link) => link.user_id === user.id && link.state === 'pending');
+  if (pending) return { kind: 'revoke', linkId: pending.id, expiresAt: pending.expires_at };
+  return user.state === 'suspended' ? { kind: 'none' } : { kind: 'create' };
 }
 
 export function filterMachines(machines: AdmMachine[]|null|undefined, { query = '', filter = 'all' }: {query?: string, filter?: string} = {}): AdmMachine[] {

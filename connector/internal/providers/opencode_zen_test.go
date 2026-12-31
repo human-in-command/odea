@@ -134,7 +134,7 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 	}
 
 	// 2. Advance past cache TTL, simulate 503 with Retry-After: 10 (short backoff, NOT 429).
-	now = now.Add(openCodeZenCacheTTL + time.Second)
+	now = now.Add(gatewayCacheTTL + time.Second)
 	statusCode = http.StatusServiceUnavailable
 	retryAfterHdr = "10"
 	_, err = p.ReadQuotas(acc)
@@ -160,7 +160,7 @@ func TestOpenCodeZenOptionalQuotaAndBackoffDistinction(t *testing.T) {
 	}
 
 	// 4. Advance past cache TTL, simulate 429 -> triggers long 429 backoff (>= 10 min).
-	now = now.Add(openCodeZenCacheTTL + time.Second)
+	now = now.Add(gatewayCacheTTL + time.Second)
 	statusCode = http.StatusTooManyRequests
 	_, err = p.ReadQuotas(acc)
 	if !errors.As(err, &fail) || fail.Reason != Reason429 {
@@ -210,8 +210,8 @@ func TestOpenCodeZenZeroConfigCLIAutoDetection(t *testing.T) {
 		if acc.Provider != "opencode" || acc.Type != "subscription" || acc.BillingTier != "free" {
 			t.Fatalf("unexpected account metadata: %+v", acc)
 		}
-		if len(acc.Tools) != 1 || acc.Tools[0] != "opencode" {
-			t.Fatalf("unexpected tools: %+v", acc.Tools)
+		if servingTools(acc) != "opencode" {
+			t.Fatalf("unexpected tools: %+v", servingTools(acc))
 		}
 		if got := p.Identifier(acc); got != "opencode:zen:free" {
 			t.Fatalf("Identifier = %q, want opencode:zen:free", got)

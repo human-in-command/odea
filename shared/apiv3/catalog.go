@@ -210,6 +210,7 @@ type CatalogProvider struct {
 	OfferPolicy  *CatalogOfferPolicy                      `json:"offer_policy,omitempty"`
 	PromptCache  map[ToolAccountType]CatalogProviderCache `json:"prompt_cache,omitempty"`
 	CacheRatios  *CatalogCacheRatios                      `json:"cache_ratios,omitempty"`
+	AccessModes  []AccessMode                             `json:"access_modes,omitempty"`
 }
 
 // CatalogTool holds the screen- and connector-facing metadata of a coding tool.

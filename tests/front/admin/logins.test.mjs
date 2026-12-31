@@ -27,23 +27,6 @@ cas('code: composed accents counted once (NFC)', () => {
   assert.equal(P.codeMatches('e\u0301te\u0301 202'), false);
 });
 
-cas('code change: the form says what is missing, and only a complete one can be sent', () => {
-  const cases = [
-    ['', '', '', 'no_current'],
-    ['old code 1', '', '', 'no_new'],
-    ['old code 1', 'short', '', 'length'],
-    ['old code 1', 'x'.repeat(161), '', 'length'],
-    ['old code 1', '  old code 1  ', '', 'same'],
-    ['été 2026', 'e\u0301te\u0301 2026', '', 'same'],
-    ['old code 1', 'new code 2', '', 'no_confirm'],
-    ['old code 1', 'new code 2', 'new code 3', 'differ'],
-    ['old code 1', 'new code 2', 'new code 2', 'ready'],
-  ];
-  for (const [current, next, confirm, want] of cases) {
-    assert.equal(P.codeChangeState(current, next, confirm), want, JSON.stringify([current, next, confirm]));
-  }
-});
-
 cas('browser: name and OS, otherwise truncated raw text', () => {
   assert.equal(P.browserSummary('Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0'),
     'Firefox 131 · Linux');
@@ -64,13 +47,13 @@ cas('line: succeeded, failed, new IP, unknown account', () => {
   const base = { id: 1, at: '2026-10-08T18:00:00.000000Z', ok: true, ip: '82.64.10.1', origin: 'public',
     browser: 'curl/8.5.0', new_ip: false, login: 'emma', display_name: 'Emma' };
   assert.deepEqual(P.loginLine(base), {
-    status: 'réussie', ko: false, qui: 'Emma', origine: 'Internet', newAddress: false,
-    ip: '82.64.10.1', navigateur: 'curl/8.5.0' });
+    status: 'réussie', ko: false, who: 'Emma', origin: 'Internet', newAddress: false,
+    ip: '82.64.10.1', browser: 'curl/8.5.0' });
   const r = P.loginLine({ ...base, ok: false, login: null, display_name: null, origin: 'lan' });
   assert.equal(r.status, 'échouée');
   assert.equal(r.ko, true);
-  assert.equal(r.qui, 'compte non désigné');
-  assert.equal(r.origine, 'réseau local');
+  assert.equal(r.who, 'compte non désigné');
+  assert.equal(r.origin, 'réseau local');
   assert.equal(P.loginLine({ ...base, new_ip: true }).newAddress, true);
 });
 

@@ -1,11 +1,6 @@
-// Package shim carries what the tools' hook shim decides on its own, without
-// the service: the refusal of `odea` writes by a sub-agent (Claude Code's
-// PreToolUse hook), taken as is from `agora-hook --avant-outil`.
-//
-// This file (split by responsibility): the structural analysis of a Bash
-// script (heredocs, simple commands, wrappers) — pure, knowing nothing about
-// Odea. The detection of `odea` invocations and the refusal for a
-// sub-agent: invocations.go. The `shlex`-like tokenizer, generic: shlex.go.
+// Package shim carries what the hook shim decides on its own, without the
+// service: the refusal of `odea` writes by a sub-agent, taken as is from
+// `agora-hook --avant-outil`.
 package shim
 
 import (
@@ -19,8 +14,6 @@ var (
 	shellKeywords = map[string]bool{"if": true, "then": true, "else": true, "elif": true, "fi": true, "do": true,
 		"done": true, "while": true, "until": true, "for": true, "case": true, "esac": true, "select": true,
 		"function": true, "!": true, "{": true, "}": true, "[[": true, "]]": true, "coproc": true, "time": true}
-	// The wrappers of a command, and those of their options that take a
-	// value.
 	wrappers = map[string]map[string]bool{
 		"env": set("-u", "--unset", "-C", "--chdir"), "command": set(), "builtin": set(),
 		"exec": set("-a"), "nohup": set(), "setsid": set(), "nice": set("-n", "--adjustment"),
@@ -42,7 +35,6 @@ func set(l ...string) map[string]bool {
 	return m
 }
 
-// basename: `os.path.basename`.
 func basename(p string) string { return p[strings.LastIndexByte(p, '/')+1:] }
 
 func isIdent(c byte, first bool) bool {
@@ -102,8 +94,7 @@ func heredocsOf(row string) []heredoc {
 	return out
 }
 
-// withoutHeredocBodies follows `_sans_corps_heredoc`: the command without the
-// body of its heredocs (the text of a message is not a command).
+// withoutHeredocBodies follows `_sans_corps_heredoc`: a message's text is not a command.
 func withoutHeredocBodies(cmd string) string {
 	var waiting []heredoc
 	var out []string
@@ -200,7 +191,7 @@ func program(words []string) (string, []string, bool) {
 				}
 			}
 			if name == "timeout" {
-				j++ // the duration
+				j++
 			}
 			continue
 		}

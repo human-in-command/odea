@@ -38,7 +38,6 @@ const ShimSignal = contract.SignalGeminiShim
 
 const shimTimeout = 3 * time.Second
 
-// Events: contract.Shim.
 func (*Agent) Events() []string {
 	return []string{"pre-tool", "before-invocation", "after-invocation", "avant-outil", "avant-invocation", "apres-invocation"}
 }
@@ -69,7 +68,6 @@ type geminiAfterInvocationResponse struct {
 	TerminationBehavior string             `json:"terminationBehavior,omitempty"`
 }
 
-// Run: contract.Shim.
 func (a *Agent) Run(evt string, stdin []byte, environ []string, svc contract.ShimService, output, errs io.Writer) (code int) {
 	env := shim.EnvMap(environ)
 	defer func() {

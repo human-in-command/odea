@@ -54,6 +54,8 @@ export interface TeammatesRead {
 export interface RebuildG {
   scene(): { add(o: unknown): void; remove(o: unknown): void };
   graphData(data?: { nodes: unknown[]; links: unknown[] }): { nodes: SceneNode[]; links: unknown[] };
+  pauseAnimation(): void;
+  resumeAnimation(): void;
 }
 
 export type RebuildGraph = Omit<SceneGraph, 'G' | 'aviz' | 'hviz' | 'tviz'> & {

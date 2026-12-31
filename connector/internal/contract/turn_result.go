@@ -16,6 +16,9 @@ type TurnResult struct {
 	// PlanExhausted: the tool stopped the turn on an exhausted plan and says
 	// so itself; Odea reads it as a quota cut, without reading Cause.
 	PlanExhausted bool
+
+	CredentialRefused     bool
+	CredentialFingerprint string
 }
 
 // ReportsTurns: a tool that starts turns itself says how they end.
@@ -75,6 +78,12 @@ func (t *TurnReporter) failed(r TurnResult) {
 func (t *TurnReporter) TurnSucceeded(key string) {
 	if t.onTurn != nil && key != "" {
 		t.onTurn(TurnResult{Key: key})
+	}
+}
+
+func (t *TurnReporter) TurnSucceededWithCredential(key, fingerprint string) {
+	if t.onTurn != nil && key != "" {
+		t.onTurn(TurnResult{Key: key, CredentialFingerprint: fingerprint})
 	}
 }
 

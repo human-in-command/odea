@@ -16,6 +16,7 @@ import {
   routeOfScreen,
   screenById,
   isRecentReadingAnswer,
+  redirectForAccount,
   screenByRoute,
   viewForPathHead,
 } from '../../../web/js/shell/screens-pure.ts';
@@ -67,6 +68,8 @@ test('derived policy lists match expected screen rules', () => {
   assert.equal(former.enrolements, 'machines');
   assert.equal(former.depots, 'projects');
   assert.equal(former.connexions, 'logins');
+  assert.equal(viewForPathHead('logins'), 'account');
+  assert.equal(screenById('account').titleKey, 'menu.account');
 
   assert.deepEqual(
     filteredViewIds(),
@@ -142,4 +145,17 @@ test('an empty answer of the recent activity read is ignored (#2020)', () => {
   }
   assert.equal(isRecentReadingAnswer({ last_id: 7, activity_rev: 3 }), true);
   assert.equal(isRecentReadingAnswer({}), true);
+});
+
+test('an administration account reaches only Administration and My account, by menu or address', () => {
+  assert.deepEqual(SCREENS.filter((s) => s.administration).map((s) => s.id), ['admin', 'account']);
+  for (const s of SCREENS) {
+    const expected = s.administration ? null : '/admin';
+    assert.equal(redirectForAccount('administration', `/${s.route}`), expected, s.id);
+    assert.equal(redirectForAccount('person', `/${s.route}`), null, s.id);
+  }
+  for (const address of ['/', '/threads/12/doc/d3', '/go/message/4', '/document/1/2', '/unknown']) {
+    assert.equal(redirectForAccount('administration', address), '/admin', address);
+    assert.equal(redirectForAccount('person', address), null, address);
+  }
 });

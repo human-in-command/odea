@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "guide de déploiement sûr →"
   },
+  "shots": {
+    "close": "Fermer"
+  },
   "footer": {
     "creditsSummary": "Construit sur des logiciels libres — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "Construit sur des logiciels libres",

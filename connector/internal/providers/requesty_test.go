@@ -51,8 +51,8 @@ func TestRequestyDetection(t *testing.T) {
 		if acc.Provider != "requesty" || acc.Type != "subscription" || acc.BillingTier != "free" {
 			t.Fatalf("unexpected account metadata: %+v", acc)
 		}
-		if len(acc.Tools) != 1 || acc.Tools[0] != "opencode" {
-			t.Fatalf("unexpected tools: %+v", acc.Tools)
+		if servingTools(acc) != "opencode" {
+			t.Fatalf("unexpected tools: %+v", servingTools(acc))
 		}
 		id := p.Identifier(acc)
 		if !strings.HasPrefix(id, "requesty:key:") || strings.Contains(id, requestyTestSecret) {
@@ -194,7 +194,7 @@ func TestRequestyOptionalQuotaAndBackoffDistinction(t *testing.T) {
 	}
 
 	// A transient 503 keeps the short backoff apart from the 429 pause.
-	now = now.Add(requestyCacheTTL + time.Second)
+	now = now.Add(gatewayCacheTTL + time.Second)
 	statusCode = http.StatusServiceUnavailable
 	if _, err := p.ReadQuotas(acc); err == nil {
 		t.Fatal("503 must fail")

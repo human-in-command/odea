@@ -1,9 +1,11 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -54,6 +56,7 @@ type config struct {
 	WorkerFastInterval        time.Duration
 	SessionExpireAfter        time.Duration
 	StuckSessionThreshold     time.Duration
+	GoalReviewRefuseAt        int
 	// Location is the instance time zone (ODEA_TIMEZONE, default UTC).
 	Location *time.Location
 }
@@ -66,6 +69,32 @@ func envDuration(getenv func(string) string, key string, def time.Duration) (tim
 		return def, nil
 	}
 	parsed, err := time.ParseDuration(raw)
+	if err != nil {
+		return 0, fmt.Errorf("parse %s: %w", key, err)
+	}
+	return parsed, nil
+}
+
+type durationDefaults struct {
+	shutdown, workerFast, sessionExpiry, stuckThreshold time.Duration
+}
+
+func readDurationDefaults(getenv func(string) string) (durationDefaults, error) {
+	var defaults durationDefaults
+	var errs [4]error
+	defaults.shutdown, errs[0] = envDuration(getenv, "ODEA_SHUTDOWN_TIMEOUT", 10*time.Second)
+	defaults.workerFast, errs[1] = envDuration(getenv, "ODEA_WORKER_FAST_INTERVAL", 0)
+	defaults.sessionExpiry, errs[2] = envDuration(getenv, "ODEA_SESSION_EXPIRY", 0)
+	defaults.stuckThreshold, errs[3] = envDuration(getenv, "ODEA_STUCK_SESSION_THRESHOLD", 0)
+	return defaults, errors.Join(errs[:]...)
+}
+
+func envCount(getenv func(string) string, key string, def int) (int, error) {
+	raw := strings.TrimSpace(getenv(key))
+	if raw == "" {
+		return def, nil
+	}
+	parsed, err := strconv.Atoi(raw)
 	if err != nil {
 		return 0, fmt.Errorf("parse %s: %w", key, err)
 	}
@@ -135,19 +164,11 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	defaultThumbnailCacheDir := getenv("ODEA_THUMBNAIL_CACHE_DIR")
 	defaultMigrate := parseBoolEnv(getenv("ODEA_AUTO_MIGRATE"))
 
-	defaultShutdown, err := envDuration(getenv, "ODEA_SHUTDOWN_TIMEOUT", 10*time.Second)
+	durations, err := readDurationDefaults(getenv)
 	if err != nil {
 		return config{}, err
 	}
-	defaultWorkerFastInterval, err := envDuration(getenv, "ODEA_WORKER_FAST_INTERVAL", 0)
-	if err != nil {
-		return config{}, err
-	}
-	defaultSessionExpiry, err := envDuration(getenv, "ODEA_SESSION_EXPIRY", 0)
-	if err != nil {
-		return config{}, err
-	}
-	defaultStuckThreshold, err := envDuration(getenv, "ODEA_STUCK_SESSION_THRESHOLD", 0)
+	defaultGoalReviewRefuseAt, err := envCount(getenv, "ODEA_GOAL_REVIEW_REFUSE_AT", domain.DefaultGoalReviewRefuseAt)
 	if err != nil {
 		return config{}, err
 	}
@@ -169,11 +190,12 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	modelsDirFlag := fs.String("models-dir", defaultModelsDir, "optional directory of the instance's own model files (docs/reference/models.md)")
 	thumbnailCacheDirFlag := fs.String("thumbnail-cache-dir", defaultThumbnailCacheDir, "optional directory for persisted attachment thumbnails")
 	migrateFlag := fs.Bool("auto-migrate", defaultMigrate, "apply SQL migrations on startup")
-	shutdownFlag := fs.Duration("shutdown-timeout", defaultShutdown, "graceful shutdown timeout")
-	workerFastFlag := fs.Duration("worker-fast-interval", defaultWorkerFastInterval, "optional fast worker loop interval override")
-	sessionExpiryFlag := fs.Duration("session-expiry", defaultSessionExpiry, "optional idle session expiry duration override (default 720h)")
-	stuckThresholdFlag := fs.Duration("stuck-session-threshold", defaultStuckThreshold, "optional stuck-session detection threshold override (default 30m)")
+	shutdownFlag := fs.Duration("shutdown-timeout", durations.shutdown, "graceful shutdown timeout")
+	workerFastFlag := fs.Duration("worker-fast-interval", durations.workerFast, "optional fast worker loop interval override")
+	sessionExpiryFlag := fs.Duration("session-expiry", durations.sessionExpiry, "optional idle session expiry duration override (default 720h)")
+	stuckThresholdFlag := fs.Duration("stuck-session-threshold", durations.stuckThreshold, "optional stuck-session detection threshold override (default 30m)")
 
+	goalReviewRefuseAtFlag := fs.Int("goal-review-refuse-at", defaultGoalReviewRefuseAt, "ignored stale goal reminders after which the pilot's messages are refused; 0 turns the refusal off")
 	timezoneFlag := fs.String("timezone", defaultTimezone, "IANA time zone of the instance, such as America/Montreal (default UTC)")
 
 	if err := fs.Parse(args); err != nil {
@@ -183,6 +205,10 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 	mode, profile, err := validateServerOptions(*modeFlag, *profileFlag, *shutdownFlag, *workerFastFlag, *sessionExpiryFlag, *stuckThresholdFlag)
 	if err != nil {
 		return config{}, err
+	}
+
+	if *goalReviewRefuseAtFlag < 0 {
+		return config{}, fmt.Errorf("goal-review-refuse-at must not be negative, got %d", *goalReviewRefuseAtFlag)
 	}
 
 	location, err := loadLocation(*timezoneFlag)
@@ -219,6 +245,7 @@ func parseConfig(args []string, getenv func(string) string) (config, error) {
 		WorkerFastInterval:        *workerFastFlag,
 		SessionExpireAfter:        *sessionExpiryFlag,
 		StuckSessionThreshold:     *stuckThresholdFlag,
+		GoalReviewRefuseAt:        *goalReviewRefuseAtFlag,
 		Location:                  location,
 	}, nil
 }

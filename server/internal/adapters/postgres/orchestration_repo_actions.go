@@ -112,6 +112,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 			  -- such as permission_wait and odea/session.compact must never be
 			  -- claimed by a machine connector poll.
 			  AND a.type = ANY($3::text[])
+			  AND (a.type <> $4 OR i.tool_update_capable)
 			  AND (
 			      i.machine_id = $1
 			      OR ag.machine_id = $1
@@ -126,7 +127,7 @@ func (r *OrchestrationRepo) ClaimPendingActionsForMachine(ctx context.Context, m
 		FROM candidate c
 		WHERE a.id = c.id
 		RETURNING `+actionSelectColumns("a")+`
-	`, machineID, limit, domain.ConnectorActionTypes())
+	`, machineID, limit, domain.ConnectorActionTypes(), domain.ActionTypeHostToolUpdate)
 	if err != nil {
 		return nil, fmt.Errorf("claim pending actions for machine %d: %w", machineID, err)
 	}

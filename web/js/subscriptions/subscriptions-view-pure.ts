@@ -1,7 +1,7 @@
 
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { formatInteger } from '../core/formats-pure.ts';
-import { accountArbitrationMode, awaitsToolConfirmation, canonicalAccountName, isExplicitOnlyAccount, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
+import { accountArbitrationMode, awaitsToolConfirmation, canonicalAccountName, isLocalAccount, quotaLevelTier } from '../plans/account-quota-pure.ts';
 import { machineReadFailed, quotaUnmeasured } from '../machines/machines-pure.ts';
 import { groupByScope, isNoRecentRateLimit, localizeCause, normalizeScope, quotaPercent, scopeLabel, shortCause } from '../plans/plan-metering-core-pure.ts';
 import {
@@ -35,6 +35,13 @@ export type QuotaTelemetryAccount = {
   usage_7d?: {tokens?: number, sessions?: number, requests?: number, daily?: number[], requests_measure?: string}|null;
   allowances?: Array<{quota_key: string, state: string, retry_at?: string|null, retry_attempt?: number, retry_reason?: string|null}>|null;
   availability?: SubscriptionAccount['availability'];
+  access_mode?: AccessAccount['access_mode'];
+  credential_custody?: AccessAccount['credential_custody'];
+  credential_state?: AccessAccount['credential_state'];
+  credential_fingerprint?: AccessAccount['credential_fingerprint'];
+  credential_updated_at?: AccessAccount['credential_updated_at'];
+  measurement_capabilities?: AccessAccount['measurement_capabilities'];
+  machine_access?: AccessAccount['machine_access'];
   quotas?: Array<{scope?: string, window?: string, machine?: string, quota_key?: string, sublimit?: string, level?: ('open'|'warm'|'warn'|'blocked'|null), outdated?: boolean, used?: number|null, limit?: number|null}>|null;
 };
 
@@ -50,6 +57,7 @@ export type PrimaryQuotaInfo = {
 };
 
 import { accountFilling } from '../plans/levels-panel-pure.ts';
+import type { AccessAccount } from './machine-access-pure.ts';
 
 export const SUBS_MATRIX_OPEN_KEY = 'odea.subs.matrix.open';
 export const SUBS_INACTIVE_OPEN_KEY = 'odea.subs.inactive.open';
@@ -124,9 +132,21 @@ export function mergeQuotaTelemetry(accounts: SubscriptionAccount[]|null|undefin
       usage_7d: acc.usage_7d ?? src.usage_7d ?? null,
       allowances: acc.allowances ?? src.allowances ?? null,
       availability: src.availability ?? null,
+      ...(src.id === acc.id ? accessFacts(src) : {}),
       quotas: withQuotaFacts(acc.quotas, src.quotas),
     };
   });
+}
+
+function accessFacts(src: QuotaTelemetryAccount): Omit<AccessAccount, 'allowances'|'quota_readable'|'machines'> {
+  const {
+    access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
+    measurement_capabilities, machine_access,
+  } = src;
+  return {
+    access_mode, credential_custody, credential_state, credential_fingerprint, credential_updated_at,
+    measurement_capabilities, machine_access,
+  };
 }
 
 function withQuotaFacts(windows: SubscriptionAccount['quotas'], sourceWindows: QuotaTelemetryAccount['quotas']): SubscriptionAccount['quotas'] {
@@ -150,7 +170,7 @@ export function resolveNextLaunchAccount<T extends SubscriptionAccount>(accounts
     return list.find((c) => c && c.id === launch.account_id) || null;
   }
   if (!launch.provider) return null;
-  return list.find((c) => c && c.provider === launch.provider && !isExplicitOnlyAccount(c)) || null;
+  return list.find((c) => c && c.provider === launch.provider) || null;
 }
 
 export function groupSubscriptionSections(accounts: SubscriptionAccount[]|null): {local: SubscriptionAccount[], free: SubscriptionAccount[], paid: SubscriptionAccount[], inactive: SubscriptionAccount[]} {
@@ -375,6 +395,10 @@ const MATCH_WINDOW_KEYS: Record<string, string> = {
   week: 'machines.week',
   cycle: 'machines.month',
   month: 'machines.month',
+  credit: 'machines.window_credit',
+  credit_day: 'machines.window_credit_day',
+  credit_week: 'machines.window_credit_week',
+  credit_month: 'machines.window_credit_month',
 };
 
 export function formatMatchedWindow(scope: string|null|undefined, win: string|null|undefined): string {

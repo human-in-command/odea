@@ -25,6 +25,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       connector: ${{ steps.filter.outputs.connector }}
       server: ${{ steps.filter.outputs.server }}
+      server_code: ${{ steps.filter.outputs.server_code }}
       docker: ${{ steps.filter.outputs.docker }}
       go_hygiene: ${{ steps.filter.outputs.go_hygiene }}
       compose: ${{ steps.filter.outputs.compose }}
@@ -65,6 +66,7 @@ jobs:
             echo "go_hygiene=true" >> "$GITHUB_OUTPUT"
             echo "compose=true" >> "$GITHUB_OUTPUT"
             echo "docker_pr=true" >> "$GITHUB_OUTPUT"
+            echo "server_code=true" >> "$GITHUB_OUTPUT"
             exit 0
           }
 
@@ -145,6 +147,8 @@ jobs:
           # adds a migration (the job also upgrades from the last stable release).
           DOCKER_PR=$(match '^(Dockerfile$|deploy/docker-entrypoint-go\.sh$|deploy/docker-compose\.prod\.yml$|server/db/migrations/|tools/odea-publish$|docker-compose\.yml$|tests/contract/upgrade_from_stable\.py$|\.github/workflows/ci\.yml$)')
 
+          SERVER_CODE=$SERVER
+
           # A reused run already tested these areas: only docker-build keeps its path filter, to refresh main's cache.
           if [ "$MODE" = "reuse" ]; then
             FRONTEND=false
@@ -161,6 +165,7 @@ jobs:
           echo "go_hygiene=$GO_HYGIENE" | tee -a "$GITHUB_OUTPUT"
           echo "compose=$COMPOSE" | tee -a "$GITHUB_OUTPUT"
           echo "docker_pr=$DOCKER_PR" | tee -a "$GITHUB_OUTPUT"
+          echo "server_code=$SERVER_CODE" | tee -a "$GITHUB_OUTPUT"
 
   pr-title:
     name: PR Title & Breaking Check
@@ -177,7 +182,7 @@ jobs:
           python-version: "3.12"
 
       - name: Run PR title & release notes unit tests
-        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publish_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py tools/prepush_checks_test.py tools/comment_guard_test.py tools/comment_proof_test.py tools/docs_paths_test.py tools/gen_ref_docs_test.py tools/names_types_guard_test.py
+        run: python3 -m unittest tools/pr_title_test.py tools/no_bypass_test.py tools/release_notes_test.py tools/odea_publish_test.py tools/screens_typecheck_test.py tools/tool_name_guard_test.py tools/ci_reuse_test.py tools/ci_server_race_test.py tools/prepush_checks_test.py tools/comment_guard_test.py tools/comment_proof_test.py tools/docs_paths_test.py tools/gen_ref_docs_test.py tools/names_types_guard_test.py
 
       - name: Check generated reference docs are up to date
         run: python3 tools/gen_ref_docs.py check
@@ -299,62 +304,42 @@ jobs:
       - name: Run Go unit tests with race detector (Linux)
         run: go test -race -count=1 ./...
 
-  go-server-core:
-    name: Go Server Core (vet + race, PostgreSQL 17)
-    # Starts after the short checks; a skipped go-hygiene (no Go changed) does not stop it.
-    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
-    if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
+  go-race-cache:
+    name: Go Race Build Cache
+    needs: [changes]
+    if: github.event_name == 'push' && needs.changes.outputs.server_code == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: server
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: agora
-          POSTGRES_PASSWORD: agora
-          POSTGRES_DB: agora_test
-          POSTGRES_INITDB_ARGS: --nosync
-        ports:
-          - 5432:5432
-        options: >-
-          --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g
-          --health-cmd "pg_isready -U agora"
-          --health-interval 2s
-          --health-timeout 2s
-          --health-retries 15
-    env:
-      ODEA_TEST_POSTGRES_DSN: postgres://agora:agora@localhost:5432/agora_test?sslmode=disable
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
           go-version: "1.27.5"
-          cache-dependency-path: server/go.sum
+          cache: false
 
-      - name: Verify Go modules
-        run: go mod verify
+      - name: Date the cache key
+        id: day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
 
-      - name: Run go vet
-        run: go vet ./...
+      - name: Keep one race build cache a day on main
+        id: cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-${{ steps.day.outputs.day }}
+          restore-keys: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
 
-      - name: Run Go server core tests (excluding the httpapi tree)
-        # -p 1: pg_snapshot_xmin is cluster-wide on the shared services.postgres instance; serializing package execution avoids cross-package open-transaction XID interference.
-        run: |
-          set -euo pipefail
-          PKGS=$(go list ./... | grep -vE '/internal/adapters/httpapi(/|$)')
-          test -n "$PKGS"
-          # shellcheck disable=SC2086
-          go test -race -p 1 -count=1 $PKGS
+      - name: Build the server tests with the race detector, without running them
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: server
+        run: go test -race -exec true ./...
 
-  go-server-httpapi:
-    name: Go Server HTTP API (race shard ${{ matrix.shard }}/2, PostgreSQL 17)
-    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
+  go-server-core:
+    name: Go Server Core (shard ${{ matrix.shard }}/${{ strategy.job-total }}, PostgreSQL 17)
+    # Starts with the short checks: go-hygiene is a required check of its own, so it does not gate the tests.
+    needs: [changes, contract, pr-title, leak-gate]
     if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
     runs-on: ubuntu-latest
     permissions:
@@ -362,7 +347,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'main' && '[1]' || '[1,2,3]') }}
     defaults:
       run:
         working-directory: server
@@ -385,7 +370,8 @@ jobs:
     env:
       ODEA_TEST_POSTGRES_DSN: postgres://agora:agora@localhost:5432/agora_test?sslmode=disable
       SHARD_INDEX: ${{ matrix.shard }}
-      SHARD_TOTAL: "2"
+      SHARD_TOTAL: ${{ strategy.job-total }}
+      RACE_FLAG: ${{ (github.event_name != 'pull_request' || github.base_ref != 'main') && '-race' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -395,6 +381,114 @@ jobs:
           go-version: "1.27.5"
           cache-dependency-path: server/go.sum
 
+      - name: Restore the race build cache of main
+        if: env.RACE_FLAG != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+          restore-keys: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+
+      - name: Verify Go modules
+        run: go mod verify
+
+      - name: Run go vet (shard 1 only, so it runs once per commit)
+        if: matrix.shard == 1
+        run: go vet ./...
+
+      - name: Run Go server core test shard (excluding the httpapi tree)
+        # One shard holds every other "package TestName" pair of the core tree, as the httpapi shards do. The list is
+        # held against the test functions in the package directories, and the run against the list, so a test can
+        # neither drop out of the split nor be silently left unrun. Packages without tests add no line to the list.
+        # -p 1 per package: pg_snapshot_xmin is cluster-wide on the shard's services.postgres instance; the packages
+        # run one after the other.
+        run: |
+          set -euo pipefail
+          PKGS=$(go list ./... | grep -vE '/internal/adapters/httpapi(/|$)')
+          test -n "$PKGS"
+          # shellcheck disable=SC2086
+          DIRS=$(go list -f '{{.Dir}}' $PKGS)
+          FILES=$(find $DIRS -maxdepth 1 -name '*_test.go')
+          test -n "$FILES"
+          # shellcheck disable=SC2086
+          go test -json $RACE_FLAG -list '^Test' $PKGS > list.json
+          jq -r 'select(.Action == "output" and .Test == null and (.Output | startswith("Test"))) | "\(.Package) \(.Output | rtrimstr("\n"))"' list.json | LC_ALL=C sort > all.txt
+          LISTED=$(wc -l < all.txt)
+          DECLARED=$(grep -hE '^func Test[A-Za-z0-9_]*\(' $FILES | grep -vc '^func TestMain(')
+          echo "Server core tests: $DECLARED declared, $LISTED listed"
+          test "$LISTED" -eq "$DECLARED"
+          awk -v idx="$SHARD_INDEX" -v total="$SHARD_TOTAL" '((NR - 1) % total) + 1 == idx' all.txt > shard.txt
+          SELECTED=$(wc -l < shard.txt)
+          echo "Running $SELECTED of $LISTED server core tests in shard $SHARD_INDEX/$SHARD_TOTAL"
+          test "$SELECTED" -gt 0
+          status=0
+          : > run.json
+          for PKG in $(cut -d' ' -f1 shard.txt | uniq); do
+            NAMES=$(awk -v pkg="$PKG" '$1 == pkg { print $2 }' shard.txt | paste -sd '|' -)
+            go test -json $RACE_FLAG -p 1 -count=1 -run "^($NAMES)$" "$PKG" > package.json || status=1
+            cat package.json >> run.json
+            # The package result, then the whole output of each failed test.
+            jq -rj 'select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output' package.json
+            jq -rsj '([.[] | select(.Action == "fail" and .Test != null) | .Test]) as $failed
+              | .[] | select(.Action == "output" and .Test != null and (.Test as $t | $failed | index($t))) | .Output' package.json
+          done
+          RAN=$(jq -r 'select(.Action == "run" and (.Test | contains("/") | not)) | .Test' run.json | wc -l)
+          echo "Ran $RAN of $SELECTED server core tests in shard $SHARD_INDEX/$SHARD_TOTAL"
+          test "$status" -eq 0
+          test "$RAN" -eq "$SELECTED"
+
+  go-server-httpapi:
+    name: Go Server HTTP API (shard ${{ matrix.shard }}/${{ strategy.job-total }}, PostgreSQL 17)
+    needs: [changes, contract, pr-title, leak-gate]
+    if: ${{ !cancelled() && !failure() && needs.changes.outputs.server == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event_name == 'pull_request' && github.base_ref == 'main' && '[1]' || '[1,2]') }}
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: agora
+          POSTGRES_PASSWORD: agora
+          POSTGRES_DB: agora_test
+          POSTGRES_INITDB_ARGS: --nosync
+        ports:
+          - 5432:5432
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=1g
+          --health-cmd "pg_isready -U agora"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      ODEA_TEST_POSTGRES_DSN: postgres://agora:agora@localhost:5432/agora_test?sslmode=disable
+      SHARD_INDEX: ${{ matrix.shard }}
+      SHARD_TOTAL: ${{ strategy.job-total }}
+      RACE_FLAG: ${{ (github.event_name != 'pull_request' || github.base_ref != 'main') && '-race' || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          # go 1.27.5 is the toolchain line of go.mod; setup-go v5 reads only the go directive (1.27.0).
+          go-version: "1.27.5"
+          cache-dependency-path: server/go.sum
+
+      - name: Restore the race build cache of main
+        if: env.RACE_FLAG != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/go-build
+          key: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+          restore-keys: go-race-${{ runner.os }}-1.27.5-${{ hashFiles('server/go.sum') }}-
+
       - name: Run Go server HTTP API test shard
         # One shard holds every other "package TestName" pair of the httpapi tree: the same name may live in two
         # packages. The list is held against the test functions in the files, and the run against the list, so a
@@ -402,7 +496,7 @@ jobs:
         # -p 1: the packages share one PostgreSQL, and pg_snapshot_xmin is cluster-wide.
         run: |
           set -euo pipefail
-          go test -json -list '^Test' ./internal/adapters/httpapi/... > list.json
+          go test -json $RACE_FLAG -list '^Test' ./internal/adapters/httpapi/... > list.json
           jq -r 'select(.Action == "output" and .Test == null and (.Output | startswith("Test"))) | "\(.Package) \(.Output | rtrimstr("\n"))"' list.json | LC_ALL=C sort > all.txt
           LISTED=$(wc -l < all.txt)
           DECLARED=$(grep -rhE '^func Test[A-Za-z0-9_]*\(' --include='*_test.go' internal/adapters/httpapi | grep -vc '^func TestMain(')
@@ -416,7 +510,7 @@ jobs:
           : > run.json
           for PKG in $(cut -d' ' -f1 shard.txt | uniq); do
             NAMES=$(awk -v pkg="$PKG" '$1 == pkg { print $2 }' shard.txt | paste -sd '|' -)
-            go test -json -race -p 1 -count=1 -run "^($NAMES)$" "$PKG" > package.json || status=1
+            go test -json $RACE_FLAG -p 1 -count=1 -run "^($NAMES)$" "$PKG" > package.json || status=1
             cat package.json >> run.json
             # The package result, then the whole output of each failed test.
             jq -rj 'select((.Action == "output" and .Test == null) or .Action == "build-output") | .Output' package.json
@@ -576,11 +670,13 @@ jobs:
   docker-build:
     name: Docker Image Build Check
     runs-on: ubuntu-latest
-    needs: [changes, contract, pr-title, leak-gate, go-hygiene]
-    # Always in the merge queue and on main; on a pull request only when docker_pr says so.
+    needs: [changes, contract, pr-title, leak-gate]
+    # push on main always builds when docker changes (it refreshes main's GHA cache, see tools/ci_reuse.py);
+    # pull_request and merge_group build only when docker_pr says so (Dockerfile, entrypoint, compose,
+    # migrations, odea-publish, upgrade test, ci.yml).
     if: >-
       !cancelled() && !failure() && needs.changes.outputs.docker == 'true' &&
-      (github.event_name != 'pull_request' || needs.changes.outputs.docker_pr == 'true')
+      (github.event_name == 'push' || needs.changes.outputs.docker_pr == 'true')
     permissions:
       contents: read
     steps:
@@ -598,7 +694,7 @@ jobs:
             ODEA_VERSION=0.4.0
           tags: odea:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
 
       - name: Verify Go container healthcheck and connector republication
         run: |
@@ -756,7 +852,7 @@ jobs:
             ODEA_VERSION=0.4.0
           tags: odea:ci
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max' || '' }}
 
       - name: Validate Compose file rendering
         run: |

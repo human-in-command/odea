@@ -59,9 +59,12 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 		{"removed", data{"by": "gateway", "gateway": 7.0, "stage": "expired"}, secret},
 		{"invited", data{"par": "passerelle", "qui": "Guest"}, secret},
 	} {
-		got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, raw(tc.data), gw, nil)
-		if !ok || got != tc.want {
-			t.Errorf("%s %v = (%q, %v), want %q", tc.event, tc.data, got, ok, tc.want)
+		line, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, raw(tc.data), gw, nil)
+		if !ok || line.Content != tc.want {
+			t.Errorf("%s %v = (%q, %v), want %q", tc.event, tc.data, line.Content, ok, tc.want)
+		}
+		if line.Event != wantEvents[tc.want] {
+			t.Errorf("%s %v carries event %q, want %q", tc.event, tc.data, line.Event, wantEvents[tc.want])
 		}
 	}
 
@@ -101,8 +104,8 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 		{"invited", data{"by": "gateway", "gateway_id": 8.0}},
 		{"invited", data{"par": "passerelle", "qui": "Other"}},
 	} {
-		if got, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, raw(tc.data), gw, nil); ok {
-			t.Errorf("%s %v is shown to the guest: %q", tc.event, tc.data, got)
+		if line, ok := GuestThreadLine(MessageKindSystem, tc.event, secret, raw(tc.data), gw, nil); ok {
+			t.Errorf("%s %v is shown to the guest: %q", tc.event, tc.data, line.Content)
 		}
 	}
 
@@ -110,13 +113,36 @@ func TestGuestThreadLineShowsOnlyWhatIsAllowed(t *testing.T) {
 		t.Error("a name two guests share does not tell whose line it is")
 	}
 	for _, kind := range []string{MessageKindMessage, MessageKindRequest} {
-		if got, ok := GuestThreadLine(kind, "", "Hello", nil, gw, nil); !ok || got != "Hello" {
-			t.Errorf("%s = (%q, %v), want it unchanged", kind, got, ok)
+		if line, ok := GuestThreadLine(kind, "", "Hello", nil, gw, nil); !ok || line != (GuestLine{Content: "Hello"}) {
+			t.Errorf("%s = (%+v, %v), want it unchanged", kind, line, ok)
 		}
 	}
 	for _, line := range []string{GuestLineJoined, GuestLineLeft, GuestLineClosed, GuestLineReopened} {
 		if strings.ContainsAny(line, "@#") {
 			t.Errorf("%q is not neutral", line)
 		}
+	}
+}
+
+var wantEvents = map[string]GuestThreadEvent{
+	GuestLineJoined:   GuestThreadEventJoined,
+	GuestLineLeft:     GuestThreadEventLeft,
+	GuestLineClosed:   GuestThreadEventClosed,
+	GuestLineReopened: GuestThreadEventReopened,
+}
+
+func TestGuestThreadEventIsClosed(t *testing.T) {
+	for _, event := range AllGuestThreadEvents() {
+		if !event.Valid() {
+			t.Errorf("%q is listed but not valid", event)
+		}
+	}
+	for _, event := range []GuestThreadEvent{"", "invited", "removed", "Joined"} {
+		if event.Valid() {
+			t.Errorf("%q is valid, want it outside the closed list", event)
+		}
+	}
+	if len(AllGuestThreadEvents()) != len(wantEvents) {
+		t.Errorf("the closed list has %d events, want one per sentence (%d)", len(AllGuestThreadEvents()), len(wantEvents))
 	}
 }

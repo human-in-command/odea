@@ -1,10 +1,10 @@
-#view-personnes .pp-drawer {
+:is(#view-personnes, .adm-org-detail) .pp-drawer {
   margin: 0 0 18px;
   border-top: 2px solid var(--accent);
   background: var(--panel);
 }
 
-#view-personnes .pp-drawer-head {
+:is(#view-personnes, .adm-org-detail) .pp-drawer-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -12,66 +12,66 @@
   margin-bottom: 12px;
 }
 
-#view-personnes .pp-drawer-head .pp-title {
+:is(#view-personnes, .adm-org-detail) .pp-drawer-head .pp-title {
   margin-bottom: 0;
 }
 
-#view-personnes .pp-drawer-close {
+:is(#view-personnes, .adm-org-detail) .pp-drawer-close {
   font-size: 12.5px;
   color: var(--muted);
 }
 
-#view-personnes .pp-drawer-row {
+:is(#view-personnes, .adm-org-detail) .pp-drawer-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
 }
 
-#view-personnes .pp-drawer-row .pp-field {
+:is(#view-personnes, .adm-org-detail) .pp-drawer-row .pp-field {
   flex: 1 1 240px;
   margin-top: 0;
 }
 
-#view-personnes .pp-drawer-row .btn,
-#view-personnes .pp-invite-quick .btn {
+:is(#view-personnes, .adm-org-detail) .pp-drawer-row .btn,
+:is(#view-personnes, .adm-org-detail) .pp-invite-quick .btn {
   border-radius: 4px;
   white-space: nowrap;
   min-height: 40px;
 }
 
-#view-personnes .pp-invite-quick {
+:is(#view-personnes, .adm-org-detail) .pp-invite-quick {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 14px;
 }
 
-#view-personnes .pp-invite-team-field {
+:is(#view-personnes, .adm-org-detail) .pp-invite-team-field {
   flex: 1 1 220px;
   max-width: 340px;
   margin-top: 0;
 }
 
-#view-personnes .pp-invite-hint {
+:is(#view-personnes, .adm-org-detail) .pp-invite-hint {
   margin: 10px 0 0;
   font-size: 12.5px;
   line-height: 1.45;
 }
 
-#view-personnes .pp-invite-need-team {
+:is(#view-personnes, .adm-org-detail) .pp-invite-need-team {
   margin: 0 0 10px;
   font-size: 13px;
   line-height: 1.45;
 }
 
-#view-personnes .pp-invite-options {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options {
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
 
-#view-personnes .pp-invite-options-summary {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options-summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -82,30 +82,30 @@
   user-select: none;
 }
 
-#view-personnes .pp-invite-options-summary::-webkit-details-marker {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options-summary::-webkit-details-marker {
   display: none;
 }
 
-#view-personnes .pp-invite-options-summary::before {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options-summary::before {
   content: "+";
   font-family: var(--mono);
   font-size: 13px;
   color: var(--muted);
 }
 
-#view-personnes .pp-invite-options[open] > .pp-invite-options-summary::before {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options[open] > .pp-invite-options-summary::before {
   content: "−";
 }
 
-#view-personnes .pp-invite-options-summary:hover {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options-summary:hover {
   color: var(--text-strong);
 }
 
-#view-personnes .pp-invite-options-body {
+:is(#view-personnes, .adm-org-detail) .pp-invite-options-body {
   margin-top: 12px;
 }
 
-#view-personnes .pp-team-manage {
+:is(#view-personnes, .adm-org-detail) .pp-team-manage {
   margin-top: 14px;
   margin-bottom: 14px;
   padding-top: 12px;
@@ -115,22 +115,22 @@
   gap: 10px;
 }
 
-#view-personnes .pp-team-default-note {
+:is(#view-personnes, .adm-org-detail) .pp-team-default-note {
   margin: 0;
   font-size: 12.5px;
 }
 
-#view-personnes .pp-add {
+:is(#view-personnes, .adm-org-detail) .pp-add {
   margin-top: 0;
 }
 
-#view-personnes .pp-add select,
-#view-personnes .pp-grid select,
-#view-personnes .field select {
+:is(#view-personnes, .adm-org-detail) .pp-add select,
+:is(#view-personnes, .adm-org-detail) .pp-grid select,
+:is(#view-personnes, .adm-org-detail) .field select {
   border-radius: 4px;
 }
 
-#view-personnes .pp-team-manage-actions {
+:is(#view-personnes, .adm-org-detail) .pp-team-manage-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -138,33 +138,33 @@
   gap: 8px 12px;
 }
 
-#view-personnes .pp-team-manage-actions .btn {
+:is(#view-personnes, .adm-org-detail) .pp-team-manage-actions .btn {
   border-radius: 4px;
 }
 
-#view-personnes .pp-team-delete-btn {
+:is(#view-personnes, .adm-org-detail) .pp-team-delete-btn {
   font-size: 12.5px;
   color: var(--bad);
 }
 
-#view-personnes .pp-team-delete-btn:disabled {
+:is(#view-personnes, .adm-org-detail) .pp-team-delete-btn:disabled {
   color: var(--muted);
   opacity: .55;
   cursor: not-allowed;
   text-decoration: none;
 }
 
-#view-personnes .pp-members-pane {
+:is(#view-personnes, .adm-org-detail) .pp-members-pane {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
 
-#view-personnes .pp-members-pane > .card {
+:is(#view-personnes, .adm-org-detail) .pp-members-pane > .card {
   margin: 0;
 }
 
-#view-personnes .pp-line {
+:is(#view-personnes, .adm-org-detail) .pp-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -174,11 +174,11 @@
   border-top: 1px solid var(--line);
 }
 
-#view-personnes .pp-line:first-of-type {
+:is(#view-personnes, .adm-org-detail) .pp-line:first-of-type {
   border-top: none;
 }
 
-#view-personnes .pp-who {
+:is(#view-personnes, .adm-org-detail) .pp-who {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -187,23 +187,23 @@
   min-width: 0;
 }
 
-#view-personnes .pp-member-primary {
+:is(#view-personnes, .adm-org-detail) .pp-member-primary {
   font-weight: 600;
   color: var(--text-strong);
 }
 
-#view-personnes .pp-who .mono {
+:is(#view-personnes, .adm-org-detail) .pp-who .mono {
   font-weight: 600;
   color: var(--text-strong);
 }
 
-#view-personnes .pp-who .mono.faint {
+:is(#view-personnes, .adm-org-detail) .pp-who .mono.faint {
   font-weight: 400;
   color: var(--muted);
   font-size: 12.5px;
 }
 
-#view-personnes .pp-member-dot {
+:is(#view-personnes, .adm-org-detail) .pp-member-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -212,29 +212,29 @@
   background: var(--line);
 }
 
-:root[data-palette="editorial"] #view-personnes .pp-member-dot {
+:root[data-palette="editorial"] :is(#view-personnes, .adm-org-detail) .pp-member-dot {
   background: var(--or-jonc);
   opacity: .55;
 }
 
-#view-personnes .pp-member-dot.online,
-:root[data-palette="editorial"] #view-personnes .pp-member-dot.online {
+:is(#view-personnes, .adm-org-detail) .pp-member-dot.online,
+:root[data-palette="editorial"] :is(#view-personnes, .adm-org-detail) .pp-member-dot.online {
   background: rgb(var(--human-rgb));
   opacity: 1;
 }
 
-#view-personnes .pp-presence {
+:is(#view-personnes, .adm-org-detail) .pp-presence {
   font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
 }
 
-#view-personnes .pp-presence-online {
+:is(#view-personnes, .adm-org-detail) .pp-presence-online {
   color: rgb(var(--human-rgb));
   font-weight: 500;
 }
 
-#view-personnes .pp-line-end {
+:is(#view-personnes, .adm-org-detail) .pp-line-end {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -243,51 +243,51 @@
   flex-shrink: 0;
 }
 
-#view-personnes .pp-inv-label {
+:is(#view-personnes, .adm-org-detail) .pp-inv-label {
   font-weight: 500;
   color: var(--text-strong);
 }
 
-#view-personnes .pp-copy-status {
+:is(#view-personnes, .adm-org-detail) .pp-copy-status {
   font-size: 12px;
 }
 
-#view-personnes .pp-revoke-link {
+:is(#view-personnes, .adm-org-detail) .pp-revoke-link {
   font-size: 12.5px;
   color: var(--muted);
 }
 
-#view-personnes .pp-revoke-link:hover {
+:is(#view-personnes, .adm-org-detail) .pp-revoke-link:hover {
   color: var(--bad);
 }
 
-#view-personnes .pp-grid {
+:is(#view-personnes, .adm-org-detail) .pp-grid {
   display: grid;
   grid-template-columns: 1fr;
   gap: 10px 16px;
 }
 
 @media (min-width: 640px) {
-  #view-personnes .pp-grid {
+  :is(#view-personnes, .adm-org-detail) .pp-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-#view-personnes .pp-grid .field {
+:is(#view-personnes, .adm-org-detail) .pp-grid .field {
   margin-top: 0;
 }
 
-#view-personnes .pp-form {
+:is(#view-personnes, .adm-org-detail) .pp-form {
   margin-top: 14px;
   padding-top: 12px;
   gap: 10px;
 }
 
-#view-personnes .pp-former {
+:is(#view-personnes, .adm-org-detail) .pp-former {
   padding: 0;
 }
 
-#view-personnes .pp-former-summary {
+:is(#view-personnes, .adm-org-detail) .pp-former-summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -296,128 +296,90 @@
   list-style: none;
 }
 
-#view-personnes .pp-former-summary::-webkit-details-marker {
+:is(#view-personnes, .adm-org-detail) .pp-former-summary::-webkit-details-marker {
   display: none;
 }
 
-#view-personnes .pp-former-summary::after {
+:is(#view-personnes, .adm-org-detail) .pp-former-summary::after {
   content: "+";
   font-family: var(--mono);
   font-size: 14px;
   color: var(--muted);
 }
 
-#view-personnes .pp-former[open] > .pp-former-summary::after {
+:is(#view-personnes, .adm-org-detail) .pp-former[open] > .pp-former-summary::after {
   content: "−";
 }
 
-#view-personnes .pp-former-summary .pp-title {
+:is(#view-personnes, .adm-org-detail) .pp-former-summary .pp-title {
   margin-bottom: 0;
 }
 
-#view-personnes .pp-former-body {
+:is(#view-personnes, .adm-org-detail) .pp-former-body {
   padding: 0 20px 14px;
   border-top: 1px solid var(--line);
 }
 
-#view-personnes .pp-leave {
+:is(#view-personnes, .adm-org-detail) .pp-leave {
   margin: 6px 2px 0;
 }
 
-#view-personnes .pp-leave-link {
+:is(#view-personnes, .adm-org-detail) .pp-leave-link {
   font-size: 12.5px;
   color: var(--muted);
 }
 
-#view-personnes .pp-leave-link:hover {
+:is(#view-personnes, .adm-org-detail) .pp-leave-link:hover {
   color: var(--bad);
 }
 
-#view-personnes .pp-platform {
-  margin-top: 32px;
-}
-
-#view-personnes .pp-platform .section-title {
-  margin-bottom: 10px;
-}
-
-#view-personnes .pp-platform-line {
-  gap: 10px 16px;
-}
-
-#view-personnes .pp-platform-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 420px;
-  justify-content: flex-end;
-  min-width: 0;
-}
-
-#view-personnes .pp-platform-actions .pp-field {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-#view-personnes .pp-platform-actions .btn {
-  white-space: nowrap;
-  flex-shrink: 0;
-  border-radius: 4px;
-}
-
 @media (max-width: 640px) {
-  #view-personnes .pp-org-head {
+  :is(#view-personnes, .adm-org-detail) .pp-org-head {
     padding-bottom: 12px;
     margin-bottom: 12px;
   }
 
-  #view-personnes .pp-org-title {
+  :is(#view-personnes, .adm-org-detail) .pp-org-title {
     font-size: 25px;
   }
 
-  #view-personnes .pp-org-actions {
+  :is(#view-personnes, .adm-org-detail) .pp-org-actions {
     width: 100%;
   }
 
-  #view-personnes .pp-org-actions .btn {
+  :is(#view-personnes, .adm-org-detail) .pp-org-actions .btn {
     flex: 1 1 auto;
     justify-content: center;
   }
 
-  #view-personnes .card {
+  :is(#view-personnes, .adm-org-detail) .card {
     padding: 14px;
   }
 
-  #view-personnes .pp-team-card {
+  :is(#view-personnes, .adm-org-detail) .pp-team-card {
     padding: 14px;
   }
 
-  #view-personnes .pp-invite-quick .btn,
-  #view-personnes .pp-drawer-row .btn {
+  :is(#view-personnes, .adm-org-detail) .pp-invite-quick .btn,
+  :is(#view-personnes, .adm-org-detail) .pp-drawer-row .btn {
     width: 100%;
     justify-content: center;
   }
 
-  #view-personnes .pp-line-end {
+  :is(#view-personnes, .adm-org-detail) .pp-line-end {
     justify-content: flex-start;
   }
 
-  #view-personnes .pp-platform-actions {
-    flex: 1 1 100%;
-    justify-content: flex-start;
-  }
-
-  #view-personnes .pp-former-summary {
+  :is(#view-personnes, .adm-org-detail) .pp-former-summary {
     padding: 12px 14px;
   }
 
-  #view-personnes .pp-former-body {
+  :is(#view-personnes, .adm-org-detail) .pp-former-body {
     padding: 0 14px 12px;
   }
 }
 
-#view-personnes .pp-guests-bar {
+:is(#view-personnes, .adm-org-detail) .pp-guests-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -425,7 +387,7 @@
   gap: 8px 16px;
 }
 
-#view-personnes .pp-guests {
+:is(#view-personnes, .adm-org-detail) .pp-guests {
   display: grid;
   gap: 8px;
   margin: 8px 0 0;
@@ -433,7 +395,7 @@
   list-style: none;
 }
 
-#view-personnes .pp-guest {
+:is(#view-personnes, .adm-org-detail) .pp-guest {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -441,29 +403,29 @@
   gap: 8px 16px;
 }
 
-#view-personnes .pp-guest-main {
+:is(#view-personnes, .adm-org-detail) .pp-guest-main {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-#view-personnes .pp-guest-head,
-#view-personnes .pp-guest-actions {
+:is(#view-personnes, .adm-org-detail) .pp-guest-head,
+:is(#view-personnes, .adm-org-detail) .pp-guest-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
 }
 
-#view-personnes .pp-guest-thread {
+:is(#view-personnes, .adm-org-detail) .pp-guest-thread {
   padding: 0;
   text-align: left;
 }
 
-#view-personnes .pp-guest-expired strong,
-#view-personnes .pp-guest-revoked strong {
+:is(#view-personnes, .adm-org-detail) .pp-guest-expired strong,
+:is(#view-personnes, .adm-org-detail) .pp-guest-revoked strong {
   color: var(--muted);
 }
 
-#view-personnes .pp-guest-revoke {
+:is(#view-personnes, .adm-org-detail) .pp-guest-revoke {
   color: var(--bad);
 }

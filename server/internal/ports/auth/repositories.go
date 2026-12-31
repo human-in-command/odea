@@ -12,7 +12,8 @@ type Users interface {
 	CountUsers(ctx context.Context) (int64, error)
 	GetUserByID(ctx context.Context, id int64) (domain.User, error)
 	GetUserByLogin(ctx context.Context, login string) (domain.User, error)
-	GetSoleActiveUser(ctx context.Context) (domain.User, error)
+	GetSoleActivePerson(ctx context.Context) (domain.User, error)
+	UpdateUserProfile(ctx context.Context, userID int64, displayName, email *string) (domain.User, error)
 }
 
 // UserProvisioning creates the initial user account, organization, membership, and team during setup.
@@ -22,6 +23,7 @@ type UserProvisioning interface {
 	CreateMembership(ctx context.Context, orgID, userID int64, role string) error
 	CreateTeam(ctx context.Context, orgID int64, name string, isDefault bool) (domain.Team, error)
 	AddTeamMember(ctx context.Context, teamID, userID int64) error
+	RecordAdminEntries(ctx context.Context, entries []domain.AuditLogEntry) error
 }
 
 // Sessions manages personal code factors, browser interface sessions, and UI login audit records.
@@ -34,14 +36,18 @@ type Sessions interface {
 	RecordUILogin(ctx context.Context, userID *int64, ok bool, ip, origin, browser, method string) error
 }
 
-// CodeChange keeps browser sessions in step with the stored personal code.
-type CodeChange interface {
+// BrowserSessions keeps a person's browser sessions, in step with the personal code.
+type BrowserSessions interface {
 	// LockCodeAuthFactor reads the stored code factor and holds it until the
 	// transaction ends.
 	LockCodeAuthFactor(ctx context.Context, userID int64) ([]byte, error)
 	// KeepOnlyUISession deletes every browser session of userID except the one
 	// with tokenHash, and clears its short-code mark.
 	KeepOnlyUISession(ctx context.Context, userID int64, tokenHash string) error
+	ListBrowserSessions(ctx context.Context, userID int64, currentTokenHash string, now time.Time) ([]domain.BrowserSession, error)
+	DeleteOtherBrowserSession(ctx context.Context, userID, browserID int64, currentTokenHash string) (bool, error)
+	DeleteOtherBrowserSessions(ctx context.Context, userID int64, currentTokenHash string) (int64, error)
+	RecordBrowserSessionUse(ctx context.Context, tokenHash string, day time.Time) error
 }
 
 // EmailAuth provides case-insensitive user lookup by email address.

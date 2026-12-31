@@ -17,7 +17,7 @@ import {
 import { unreadSentence } from '../core/unread-pure.ts';
 import { tn, tp } from '../i18n/i18n-pure.ts';
 import { t } from '../i18n/i18n.ts';
-import { ROLE, state, say, confirm, codeCard, platformView, linkCode, openInvitation } from './people-ui.ts';
+import { ROLE, state, say, confirm, codeCard, linkCode, openInvitation } from './people-ui.ts';
 import { readDispositions, lentAgentsBlock } from '../core/layouts.ts';
 import { canOpenTeamManage, hasLoansInTeams, lentAgentLines } from '../core/layout-pure.ts';
 import { newTeamDrawer, inviteDrawer, membersTabView } from './people-members.ts';
@@ -31,7 +31,7 @@ import type {
   UiPeopleTeam,
 } from '../../../tests/front/types/api.generated.js';
 import type { ReadOptions } from '../core/core-pure.ts';
-import type { OtherOrg, ShownCode } from './people-ui.ts';
+import type { ShownCode } from './people-ui.ts';
 
 export type { UiPeopleOrg, UiPeopleTeam, UiPeopleMe };
 export type Loans = NonNullable<Reply<'GET /api/v3/ui/availabilities'>['items']>;
@@ -133,13 +133,13 @@ const screenCtx = {
   setActiveTab: (v: string) => { activeTab = v; },
   invite,
   recentInviteLinks,
+  canLeave: true,
 };
 
 function renderPeople(v: Reply<'GET /api/v3/ui/people'>, loans: Loans) {
   const el = $('#view-personnes');
   // Context filter narrows team cards server-side; access management stays unfiltered.
   const mine = (v.organizations || []).filter((o) => o.my_role) as UiPeopleOrg[];
-  const others = (v.organizations || []).filter((o) => !o.my_role) as OtherOrg[];
   if (!mine.some((o) => o.id === chosen)) {
     chosen = (defaultOrganization(mine) || {}).id ?? null;
     openDrawer = null;
@@ -184,7 +184,6 @@ function renderPeople(v: Reply<'GET /api/v3/ui/people'>, loans: Loans) {
   if (org) {
     el.appendChild(organisationView(org, v, loans));
   } else el.appendChild(h('div', { class: 'empty', text: t('people.no_org') }));
-  if (v.platform_admin) el.appendChild(platformView(others, screenCtx));
 }
 
 function organisationView(o: UiPeopleOrg, v: Reply<'GET /api/v3/ui/people'>, loans: Loans) {

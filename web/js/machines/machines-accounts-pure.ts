@@ -16,7 +16,7 @@ export function shownAccounts(accounts: AccountRow[]): AccountRow[] {
   const known = new Set(deduped.filter((c) => c.filling_known !== false).map((c) => c.provider));
   return deduped.filter((c) => known.has(c.provider) || isLocalAccount(c)
     || (c.machines || []).length > 0 || (c.installations || []).length > 0
-    || (c.quotas || []).length > 0 || c.suspended === true);
+    || (c.quotas || []).length > 0 || c.suspended === true || c.credential_custody === 'odea_managed');
 }
 
 export function quotaUnmeasured(c: AccountRow | null | undefined): boolean {

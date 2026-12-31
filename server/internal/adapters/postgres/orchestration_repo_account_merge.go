@@ -30,7 +30,7 @@ func (r *OrchestrationRepo) ListAccountMergeFacts(ctx context.Context, ownerUser
 		           JOIN machines m ON m.id = i.machine_id
 		           WHERE m.retired_at IS NULL
 		             AND ia.tool_account_id = ta.id
-		       ) AS carried
+		       ) OR COALESCE(ta.credential_custody = 'odea_managed', FALSE) AS carried
 		FROM tool_accounts ta
 		WHERE ta.owner_user_id = $1 AND lower(ta.provider) = lower($2) AND ta.ended_at IS NULL
 		ORDER BY ta.id ASC
@@ -155,9 +155,9 @@ func mergeAccountReferences(ctx context.Context, q Querier, p orchestrationports
 func mergeAccountInstallations(ctx context.Context, q Querier, p orchestrationports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		INSERT INTO installation_accounts (
-			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at
+			installation_id, tool_account_id, is_default, models, max_slots, available_slots, available, status, warm, measured_at, binding_origin
 		)
-		SELECT installation_id, $2, FALSE, models, max_slots, available_slots, available, status, warm, measured_at
+		SELECT installation_id, $2, FALSE, models, max_slots, available_slots, available, status, warm, measured_at, binding_origin
 		FROM installation_accounts WHERE tool_account_id = $1
 		ON CONFLICT (installation_id, tool_account_id) DO NOTHING
 	`, p.GhostID, p.TargetID); err != nil {
@@ -213,7 +213,8 @@ func mergeAccountQuotas(ctx context.Context, q Querier, p orchestrationports.Mer
 		`UPDATE quotas t
 		 SET utilization = g.utilization, resets_at = g.resets_at, measured_at = g.measured_at,
 		     source = g.source, reliability = g.reliability, machine = g.machine,
-		     used_count = g.used_count, limit_count = g.limit_count
+		     used_count = g.used_count, limit_count = g.limit_count,
+		     starts_at = g.starts_at
 		 FROM quotas g
 		 WHERE g.tool_account_id = $1 AND t.tool_account_id = $2
 		   AND t.scope = g.scope AND t.window_name = g.window_name

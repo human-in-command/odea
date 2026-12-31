@@ -64,6 +64,28 @@ func (h *Handler) handleUIPeople(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) handleUIAdministeredOrganization(response http.ResponseWriter, request *http.Request) {
+	actor, err := h.requireUIOperator(request)
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	if !h.EnsureUIService(response, request) {
+		return
+	}
+	orgID, err := httpx.ParsePositiveID(request.PathValue("org_id"), "org_id")
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	org, err := h.deps.UI.GetAdministeredOrganization(request.Context(), actor, orgID)
+	if err != nil {
+		httpx.WriteError(response, request, h.deps.Logger, err)
+		return
+	}
+	httpx.WriteJSON(response, http.StatusOK, peopleOrgToJSON(org))
+}
+
 func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) peopleOrgEntry {
 	if o.IsOwnSummary {
 		return peopleOrgAdmin{
@@ -76,13 +98,17 @@ func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) peopleOrgEntry {
 			TeamCount:   o.TeamCount,
 		}
 	}
+	return peopleOrgToJSON(o)
+}
+
+func peopleOrgToJSON(o uiapp.UIPeopleOrgEntry) peopleOrg {
 	members := make([]peopleMember, 0, len(o.Members))
 	for _, m := range o.Members {
 		members = append(members, peopleMember{
 			Login:       m.Login,
 			DisplayName: m.DisplayName,
 			Email:       m.Email,
-			State:       m.State,
+			State:       domain.OrgAccountState(m.State),
 			Role:        m.Role,
 			Since:       m.Since.UTC().Format(time.RFC3339Nano),
 			IsMe:        m.IsMe,
@@ -108,7 +134,7 @@ func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) peopleOrgEntry {
 			ExpiresAt: inv.ExpiresAt.UTC().Format(time.RFC3339Nano),
 			UsedAt:    timePtrStr(inv.UsedAt),
 			RevokedAt: timePtrStr(inv.RevokedAt),
-			State:     inv.State,
+			State:     domain.InvitationState(inv.State),
 			CreatedBy: inv.CreatedBy,
 			UsedBy:    inv.UsedBy,
 		})
@@ -118,7 +144,7 @@ func peopleOrgEntryToJSON(o uiapp.UIPeopleOrgEntry) peopleOrgEntry {
 	return peopleOrg{
 		ID:          o.ID,
 		Name:        o.Name,
-		State:       o.State,
+		State:       domain.OrganizationState(o.State),
 		MyRole:      o.MyRole,
 		CanManage:   o.CanManage,
 		Members:     members,
@@ -136,7 +162,7 @@ func peopleFormerToJSON(rows []uiapp.UIPeopleFormer) []peopleFormer {
 			Login:       f.Login,
 			DisplayName: f.DisplayName,
 			Email:       f.Email,
-			State:       f.State,
+			State:       domain.OrgAccountState(f.State),
 			Elsewhere:   f.Elsewhere,
 		})
 	}

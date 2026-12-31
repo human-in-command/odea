@@ -77,7 +77,7 @@ func (r *UIRepo) CreateOrganizationTx(ctx context.Context, p uiports.CreateOrgan
 			return fmt.Errorf("insert default team: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.create", "organization", &out.OrgID, nameDetails{Name: p.Name}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, domain.AuditActionOrganizationCreate, "organization", &out.OrgID, nameDetails{Name: p.Name}); err != nil {
 			return fmt.Errorf("audit organization.create: %w", err)
 		}
 		return nil
@@ -104,7 +104,7 @@ func (r *UIRepo) RenameOrganizationTx(ctx context.Context, p uiports.RenameOrgan
 		}
 		uid := p.ActorUserID
 		oid := p.OrgID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "organization.rename", "organization", &oid, renameDetails{After: p.NewName, Before: p.OldName}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, domain.AuditActionOrganizationRename, "organization", &oid, renameDetails{After: p.NewName, Before: p.OldName}); err != nil {
 			return fmt.Errorf("audit organization.rename: %w", err)
 		}
 		return nil
@@ -135,7 +135,7 @@ func (r *UIRepo) CreateInvitationTx(ctx context.Context, p uiports.CreateInvitat
 			return fmt.Errorf("insert invitation: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "invitation.create", "invitation", &invID, invitationCreateDetails{
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, domain.AuditActionInvitationCreate, "invitation", &invID, invitationCreateDetails{
 			Email: p.Email, ExpiresAt: p.ExpiresAt.Format(time.RFC3339Nano), Label: p.Label,
 			OrganizationID: p.OrgID, Role: p.Role, TeamID: p.TeamID,
 		}); err != nil {
@@ -157,10 +157,10 @@ func (r *UIRepo) RevokeInvitationTx(
 		q := r.q(txCtx)
 		var row uiports.RevokeInvitationRow
 		err := q.QueryRow(txCtx, `
-			SELECT created_by_user_id, expires_at, used_at, revoked_at
+			SELECT expires_at, used_at, revoked_at
 			FROM invitations
 			WHERE id = $1 AND organization_id = $2
-		`, invID, orgID).Scan(&row.CreatedByUserID, &row.ExpiresAt, &row.UsedAt, &row.RevokedAt)
+		`, invID, orgID).Scan(&row.ExpiresAt, &row.UsedAt, &row.RevokedAt)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domain.ErrNotFound
@@ -177,14 +177,14 @@ func (r *UIRepo) RevokeInvitationTx(
 		}
 		uid := actorUserID
 		id := invID
-		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "invitation.revoke", "invitation", &id, organizationDetails{OrganizationID: orgID}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, now, &uid, domain.AuditActionInvitationRevoke, "invitation", &id, organizationDetails{OrganizationID: orgID}); err != nil {
 			return fmt.Errorf("audit invitation.revoke: %w", err)
 		}
 		return nil
 	})
 }
 
-// CreateTeamTx creates a team, adds the creator as a member, and audits the creation atomically.
+// CreateTeamTx creates a team, adds the creator when they belong to the organization, and audits the creation atomically.
 func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams) (int64, error) {
 	var teamID int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
@@ -205,13 +205,13 @@ func (r *UIRepo) CreateTeamTx(ctx context.Context, p uiports.CreateTeamTxParams)
 		}
 		if _, err := q.Exec(txCtx, `
 			INSERT INTO team_members (team_id, user_id, created_at)
-			VALUES ($1, $2, $3)
+			SELECT $1, user_id, $3 FROM memberships WHERE organization_id = $4 AND user_id = $2
 			ON CONFLICT DO NOTHING
-		`, teamID, p.ActorUserID, p.Now); err != nil {
+		`, teamID, p.ActorUserID, p.Now, p.OrgID); err != nil {
 			return fmt.Errorf("add team creator: %w", err)
 		}
 		uid := p.ActorUserID
-		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, "team.create", "team", &teamID, teamDetails{Name: p.Name, OrganizationID: p.OrgID}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, p.Now, &uid, domain.AuditActionTeamCreate, "team", &teamID, teamDetails{Name: p.Name, OrganizationID: p.OrgID}); err != nil {
 			return fmt.Errorf("audit team.create: %w", err)
 		}
 		return nil
@@ -277,7 +277,7 @@ func (r *UIRepo) DeleteTeamTx(ctx context.Context, teamID, orgID, actorUserID in
 		}
 		uid := actorUserID
 		id := teamID
-		if err := r.insertInvitationAuditLog(txCtx, now, &uid, "team.delete", "team", &id, teamDetails{Name: teamName, OrganizationID: orgID}); err != nil {
+		if err := r.insertInvitationAuditLog(txCtx, now, &uid, domain.AuditActionTeamDelete, "team", &id, teamDetails{Name: teamName, OrganizationID: orgID}); err != nil {
 			return fmt.Errorf("audit team.delete: %w", err)
 		}
 		return nil

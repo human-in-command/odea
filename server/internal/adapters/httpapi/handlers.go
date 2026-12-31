@@ -408,6 +408,9 @@ func (rt *Router) uiDeps() uihttp.Deps {
 	rt.wireUIAuthDeps(&d)
 	rt.wireUIMessagingDeps(&d)
 	rt.wireUIOrchestrationDeps(&d)
+	if rt.deps.Machines != nil {
+		d.ToolUpdates = rt.deps.Machines
+	}
 	if rt.machinesHandler != nil {
 		d.LoadForYouUnapprovedRepositories = rt.machinesHandler.LoadForYouUnapprovedRepositories
 	}
@@ -546,4 +549,13 @@ func (rt *Router) publishSessionTeamUIEventAsync(ctx context.Context, sids []int
 }
 func (rt *Router) publishUIEvent(ctx context.Context, tid int64, live domain.LiveEvent) {
 	rt.ui().PublishUIEvent(ctx, tid, live)
+}
+
+func (rt *Router) serveOpenRoute(writer http.ResponseWriter, request *http.Request, pattern string) {
+	actor, _ := httpx.ActorFromContext(request.Context())
+	if refusal := actor.AccountKind.AreaRefusal(httpx.AccountAreaOf(pattern)); refusal != nil {
+		httpx.WriteError(writer, request, rt.deps.Logger, refusal)
+		return
+	}
+	rt.mux.ServeHTTP(writer, request)
 }

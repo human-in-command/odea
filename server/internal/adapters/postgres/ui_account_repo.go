@@ -103,17 +103,17 @@ func (r *UIRepo) ListAuthFactors(ctx context.Context, userID int64) ([]uiports.U
 	return items, nil
 }
 
-func (r *UIRepo) ListAdminEnrollments(ctx context.Context, stateFilter string, limit int, now time.Time) ([]domain.Enrollment, error) {
+func (r *UIRepo) ListAdminEnrollments(ctx context.Context, ownerUserID int64, stateFilter string, limit int, now time.Time) ([]domain.Enrollment, error) {
 	items := make([]domain.Enrollment, 0)
 	rows, err := r.q(ctx).Query(ctx, `
 			SELECT id, owner_user_id, user_code, machine_name, COALESCE(account, ''),
 			       kind, state, requested_at, expires_at, COALESCE(requested_ip, ''),
 			       polls_count, decided_at, COALESCE(decided_by, ''), COALESCE(decision_note, '')
 			FROM enrollments
-			WHERE ($1 = 'all' OR state = $1) AND expires_at > $3
+			WHERE owner_user_id = $4 AND ($1 = 'all' OR state = $1) AND expires_at > $3
 			ORDER BY requested_at DESC, id DESC
 			LIMIT $2
-		`, stateFilter, limit, now)
+		`, stateFilter, limit, now, ownerUserID)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -137,17 +137,19 @@ func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit
 	)
 	if all {
 		rows, err = r.q(ctx).Query(ctx, `
-			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
+			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at, COALESCE(a.login, '')
 			FROM ui_logins l
 			LEFT JOIN users u ON u.id = l.user_id
+			LEFT JOIN users a ON a.id = l.actor_user_id
 			ORDER BY l.at DESC, l.id DESC
 			LIMIT $1
 		`, limit)
 	} else {
 		rows, err = r.q(ctx).Query(ctx, `
-			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at
+			SELECT l.id, l.at, l.ok, COALESCE(u.login, ''), COALESCE(u.display_name, ''), l.ip, l.origin, l.browser, l.new_ip, l.method, l.seen_at, COALESCE(a.login, '')
 			FROM ui_logins l
 			LEFT JOIN users u ON u.id = l.user_id
+			LEFT JOIN users a ON a.id = l.actor_user_id
 			WHERE l.user_id = $1
 			ORDER BY l.at DESC, l.id DESC
 			LIMIT $2
@@ -160,7 +162,7 @@ func (r *UIRepo) ListUILogins(ctx context.Context, all bool, userID int64, limit
 	items := make([]uiports.UILoginRow, 0)
 	for rows.Next() {
 		var row uiports.UILoginRow
-		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.Login, &row.DisplayName, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method, &row.SeenAt); err != nil {
+		if err := rows.Scan(&row.ID, &row.At, &row.OK, &row.Login, &row.DisplayName, &row.IP, &row.Origin, &row.Browser, &row.NewIP, &row.Method, &row.SeenAt, &row.CreatedBy); err != nil {
 			return nil, fmt.Errorf("scan ui login: %w", err)
 		}
 		items = append(items, row)

@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// liaisonPublishedServices lists the published services visible to one liaison
-// session through its team and link audiences.
 func (s *Service) liaisonPublishedServices(ctx context.Context, sessionID int64, now time.Time) ([]domain.PublishedService, error) {
 	teamTargets, linkTargets, err := s.stores.ServiceAudiences.ListLiaisonAudiences(ctx, sessionID, now)
 	if err != nil {

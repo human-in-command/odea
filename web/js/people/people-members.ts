@@ -6,6 +6,7 @@ import {
   availableInviteRoles,
   canLeaveOrganization,
   canManageMember,
+  changeableMemberRoles,
   defaultInviteTeamId,
   displayTeamName,
   needsTeamBeforeInvite,
@@ -200,7 +201,7 @@ export function membersTabView(o: Org, ctx: PeopleCtx) {
   if (o.can_manage && (o.former || []).length > 0) {
     blocks.push(withdrawnCard(o, ctx));
   }
-  if (canLeaveOrganization(o)) {
+  if (ctx.canLeave && canLeaveOrganization(o)) {
     blocks.push(leaveCard(o, ctx));
   }
   return h('div', { class: 'pp-members-pane' }, blocks);
@@ -262,9 +263,52 @@ function accountActionSpec(o: Org, c: Member | Former, ctx: PeopleCtx) {
   };
 }
 
+function roleChangeSpec(o: Org, c: Member, ctx: PeopleCtx) {
+  const roles = changeableMemberRoles(o, c);
+  if (!roles.length) return null;
+  const msg = state();
+  const select = h('select', { 'aria-label': tp('people.role') },
+    roles.map((r) => h('option', { value: r, text: ROLE[r] || r })));
+  const strip = h('div', { class: 'confirm', hidden: true },
+    h('div', { class: 'faint', text: tp('people.change_role_text', { login: c.login }) }),
+    select,
+    h('div', { class: 'actions' },
+      h('button', {
+        class: 'btn small primary',
+        type: 'button',
+        text: tp('people.change_role_save'),
+        onclick: async (ev: { target: HTMLButtonElement }) => {
+          ev.target.disabled = true;
+          try {
+            await api('PATCH', `/api/v3/ui/organizations/${o.id}/members/${encodeURIComponent(c.login)}`, { role: select.value });
+            strip.hidden = true;
+            ctx.loadPeople();
+          } catch (e) {
+            ev.target.disabled = false;
+            if (errorStatus(e) !== 401) say(msg, e);
+          }
+        },
+      }),
+      h('button', {
+        class: 'link',
+        type: 'button',
+        text: tp('people.cancel'),
+        onclick: () => { strip.hidden = true; },
+      })));
+  return {
+    menuItem: {
+      label: tp('people.change_role'),
+      danger: false,
+      onSelect: () => { strip.hidden = false; select.focus(); },
+    },
+    full: h('div', null, strip, msg),
+  };
+}
+
 function membersCard(o: Org, ctx: PeopleCtx) {
   const lines = (o.members || []).map((m) => {
     const manageable = canManageMember(o, m);
+    const role = manageable ? roleChangeSpec(o, m, ctx) : null;
     const acc = manageable ? accountActionSpec(o, m, ctx) : null;
     const rem = manageable ? confirm(tp('people.remove'),
       tp('people.remove_text', { login: m.login, org: o.name }),
@@ -272,6 +316,7 @@ function membersCard(o: Org, ctx: PeopleCtx) {
       ctx.loadPeople) : null;
 
     const overflow = manageable ? rowOverflowMenu(tp('people.member_actions_aria', { login: m.login }), [
+      role ? role.menuItem : null,
       acc ? acc.menuItem : null,
       rem ? { label: tp('people.remove'), danger: true, onSelect: () => rem.open() } : null,
     ]) : null;
@@ -296,7 +341,7 @@ function membersCard(o: Org, ctx: PeopleCtx) {
         tag(ROLE[m.role] || m.role, m.role === 'owner' ? 'op' : ''),
         m.state === 'suspended' ? tag(tp('people.disabled'), 'archive') : null,
         overflow),
-      rem || acc ? h('div', { class: 'pp-full' }, rem ? rem.strip : null, rem ? rem.msg : null, acc ? acc.full : null) : null);
+      rem || acc || role ? h('div', { class: 'pp-full' }, role ? role.full : null, rem ? rem.strip : null, rem ? rem.msg : null, acc ? acc.full : null) : null);
   });
 
   return h('section', { class: 'card pp-members-card' },

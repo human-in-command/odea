@@ -1,10 +1,5 @@
-// The served welcome: what the connector serves to a session at startup,
-// measured against its tool's cap (contract.WelcomeCap) — beyond it, the
-// short welcome sheet; beyond it still, a line —, then pushed to Odea (`PUT
-// /api/v3/connector/sessions/{id}/welcome`) to be read again byte for byte (`agora
-// fiche --servie`). Before, nothing measured what was served to a tool:
-// ZCode received a 55,000-character welcome sheet that its hook cut, and
-// nobody could see it again.
+// The served welcome is measured against the tool's cap (contract.WelcomeCap): beyond it, the short welcome sheet, then a line.
+// What is served is pushed to Odea (PUT /api/v3/connector/sessions/{id}/welcome) to be read back byte for byte.
 package delivery
 
 import (
@@ -21,11 +16,9 @@ import (
 )
 
 const (
-	// servedPushTimeout: the push of the served welcome, at most; it never
-	// delays the hook shim (goroutine).
+	// Bounds the push of the served welcome; the hook shim never waits for it.
 	servedPushTimeout = 10 * time.Second
-	// maxServedText: the text kept by Odea, at most (`accueils_servis`).
-	maxServedText = 64000
+	maxServedText     = 64000
 )
 
 func (a *Welcome) send(method, path string, body any, timeout time.Duration, session int64) (json.RawMessage, error) {
@@ -52,8 +45,6 @@ func decodeSessionWelcomeText(raw []byte) string {
 	return strings.TrimRight(jsonPyStrOr(probe.Text, ""), "\n")
 }
 
-// readSheet: the text of the session's welcome sheet, without its trailing
-// line breaks.
 func (a *Welcome) readSheet(sid int64, short bool) (string, error) {
 	raw, err := a.send("GET", welcomeSheetPath(sid, short), nil, 10*time.Second, sid)
 	if err != nil {
@@ -62,14 +53,10 @@ func (a *Welcome) readSheet(sid int64, short bool) (string, error) {
 	return decodeSessionWelcomeText(raw), nil
 }
 
-// ReadWelcomeSheet: contract.WelcomeSheetByConnector — the welcome sheet of a session,
-// short or full, for a tool that serves the welcome itself.
 func (a *Welcome) ReadWelcomeSheet(sid int64, short bool) (string, error) {
 	return a.readSheet(sid, short)
 }
 
-// sheetText: the line of the welcome sheet in the generic welcome — its
-// text, or what prevented it.
 func sheetText(sid int64, text string, err error) string {
 	var rf *api.Refusal
 	switch {
@@ -81,7 +68,6 @@ func sheetText(sid int64, text string, err error) string {
 	return fmt.Sprintf("Odea — session %d declared, but welcome sheet unreachable (%s).", sid, err)
 }
 
-// ceiling: the welcome cap of the tool (0, 0: unknown).
 func (a *Welcome) ceiling(tool string) (int, int) {
 	if p, ok := a.tool(tool).(contract.WelcomeCap); ok {
 		return p.WelcomeCap()
@@ -89,7 +75,6 @@ func (a *Welcome) ceiling(tool string) (int, int) {
 	return 0, 0
 }
 
-// label: the displayed name of the tool, failing that its agent_type.
 func (a *Welcome) label(tool string) string {
 	if o := a.tool(tool); o != nil {
 		return o.Label()
@@ -97,8 +82,6 @@ func (a *Welcome) label(tool string) string {
 	return tool
 }
 
-// excess: the measure that exceeds the cap ("12000 car. > plafond 10000"), ""
-// if it fits.
 func excess(car, oct, pc, po int) string {
 	switch {
 	case pc > 0 && car > pc:
@@ -109,7 +92,6 @@ func excess(car, oct, pc, po int) string {
 	return ""
 }
 
-// joinWelcome: the non-empty lines, joined.
 func joinWelcome(before []string, sheet string, after []string) string {
 	var l []string
 	for _, x := range append(append(append([]string{}, before...), sheet), after...) {
@@ -120,7 +102,6 @@ func joinWelcome(before []string, sheet string, after []string) string {
 	return strings.Join(l, "\n")
 }
 
-// BoundWelcome: contract.WelcomeContext.
 func (a *Welcome) BoundWelcome(tool, source string, sid int64, identity string, before []string, sheet string, after []string) (string, bool) {
 	text := joinWelcome(before, sheet, after)
 	pc, po := a.ceiling(tool)

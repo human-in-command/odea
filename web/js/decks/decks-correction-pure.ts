@@ -79,7 +79,7 @@ export function correctionBody(
 }
 
 
-export function diffSummary(lines: readonly DiffLine[]): { additions: number, removals: number } {
+function diffSummary(lines: readonly DiffLine[]): { additions: number, removals: number } {
   return { additions: lines.filter((l) => l.kind === 'ajout').length, removals: lines.filter((l) => l.kind === 'retrait').length };
 }
 

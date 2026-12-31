@@ -1,6 +1,7 @@
 import { touchedField } from '../core/core-pure.ts';
 import { formatHourMinute } from '../core/formats-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
+import type { DomainAccountKind } from '../../../tests/front/types/api.generated.js';
 
 export const POLL_MS = 20000;
 
@@ -27,6 +28,12 @@ let currentUser: CurrentUser | null = null;
 
 export function isPlatformAdmin(): boolean { return platformAdmin; }
 export function setPlatformAdmin(v: unknown): void { platformAdmin = !!v; }
+
+let accountKind: DomainAccountKind | null = null;
+
+export function getAccountKind(): DomainAccountKind { return accountKind || 'person'; }
+export function switchesAccountKind(kind: DomainAccountKind): boolean { return accountKind !== null && accountKind !== kind; }
+export function setAccountKind(kind: DomainAccountKind): void { accountKind = kind; }
 
 export function getCurrentUser(): CurrentUser | null { return currentUser; }
 export function setCurrentUser(user: { id?: number | null; user_id?: number | null; login?: string | null; display_name?: string | null } | null | undefined): void {

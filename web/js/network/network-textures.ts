@@ -1,4 +1,5 @@
 
+import { dither, keepsGrain } from './network-grain-pure.ts';
 import { DA, drawBurst, drawCrystal, drawDisk, drawFut, drawHead, drawRing, drawRingHuman, drawSky } from './network-style.ts';
 import { graph } from './network-graph.ts';
 import { LIGHT } from './network-pure.ts';
@@ -36,14 +37,17 @@ const view = graph as unknown as TexturesGraph;
 type IconPainter = (g: CanvasRenderingContext2D, m: number) => void;
 type StripPainter = (g: CanvasRenderingContext2D, W: number, H: number) => void;
 
-export function backgroundTexture(V: TexturesGraph['V']) {
-  const P = paletteScene();
-  const host = view.host;
-  const W = 1600;
-  const H = Math.max(160, Math.round(W * ((host && host.clientHeight) || 500) / ((host && host.clientWidth) || 800)));
+function sheet(W: number, H: number, options?: CanvasRenderingContext2DSettings): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  return [c, c.getContext('2d', options) as CanvasRenderingContext2D];
+}
+
+let keptGrain: { version: number; height: number; canvas: HTMLCanvasElement } | null = null;
+
+function grainedGround(P: ReturnType<typeof paletteScene>, W: number, H: number): HTMLCanvasElement {
+  if (keptGrain && keepsGrain(keptGrain, P.version, H)) return keptGrain.canvas;
+  const [c, g] = sheet(W, H, { willReadFrequently: true });
   g.fillStyle = P.fond; g.fillRect(0, 0, W, H);
   const task = (cx: number, cy: number, rx: number, ry: number, col: string) => {
     g.save(); g.translate(cx * W, cy * H); g.scale(rx * W, ry * H);
@@ -54,13 +58,22 @@ export function backgroundTexture(V: TexturesGraph['V']) {
   task(0.18, 0.05, 0.62, 0.62, P.aurore[0]);
   task(0.90, 0.18, 0.50, 0.55, P.aurore[1]);
   task(0.50, 1.10, 0.75, 0.62, P.aurore[2]);
-  // Add +-1/255 dither to break gradient banding on dark backgrounds.
   const img = g.getImageData(0, 0, W, H);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const n = (Math.random() - 0.5) * 2;
-    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
-  }
+  dither(img.data, Math.random() * 0x7fffffff);
   g.putImageData(img, 0, 0);
+  keptGrain = { version: P.version, height: H, canvas: c };
+  return c;
+}
+
+export function backgroundTexture(V: TexturesGraph['V']) {
+  const P = paletteScene();
+  const host = view.host;
+  const W = 1600;
+  const H = Math.max(160, Math.round(W * ((host && host.clientHeight) || 500) / ((host && host.clientWidth) || 800)));
+  const [c, g] = sheet(W, H);
+  // Nearest neighbour: smoothing would average the grain away.
+  g.imageSmoothingEnabled = false;
+  g.drawImage(grainedGround(P, W, H), 0, 0, W, H);
   if (!P.clair) drawSky(g, W, H, P.electron.tete);
   const t = new V.THREE.CanvasTexture(c);
   t.colorSpace = V.THREE.SRGBColorSpace;

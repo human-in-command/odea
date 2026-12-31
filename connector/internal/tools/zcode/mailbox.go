@@ -25,7 +25,6 @@ func mailboxesRoot() string {
 // ZCodeMailboxes: ZCODE_MAILBOX_ROOT, otherwise Mailboxes.
 func ZCodeMailboxes() string { return machine.Expand(mailboxesRoot()) }
 
-// ZCodeWatchLock: the lock of the idle watch of a ZCode session.
 func ZCodeWatchLock(sess string) string {
 	return filepath.Join(ZCodeMailboxes(), sess, ".attendre.lock")
 }

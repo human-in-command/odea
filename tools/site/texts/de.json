@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "Leitfaden für sicheren Betrieb →"
   },
+  "shots": {
+    "close": "Schließen"
+  },
   "footer": {
     "creditsSummary": "Aufgebaut auf freier Software — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "Aufgebaut auf freier Software",

@@ -10,12 +10,12 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-func TestSecretShareApprovalsMigration000145(t *testing.T) {
+func TestSecretShareApprovalsMigration000146(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000145_")); err != nil {
-		t.Fatalf("migrate pre-000145: %v", err)
+	if err := postgres.MigrateFromFS(ctx, pool, migrationsBefore(t, "000146_")); err != nil {
+		t.Fatalf("migrate pre-000146: %v", err)
 	}
 	now := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
 	seed := seedTermination(t, ctx, pool, now)
@@ -33,14 +33,14 @@ func TestSecretShareApprovalsMigration000145(t *testing.T) {
 	oldID := pgSeedOne(t, ctx, pool, insertSecret, messageID, threadID, seed.agentID, now, now.Add(time.Hour))
 
 	if err := postgres.MigrateFromFS(ctx, pool, migrations.FS); err != nil {
-		t.Fatalf("migrate 000145: %v", err)
+		t.Fatalf("migrate 000146: %v", err)
 	}
-	body, err := fs.ReadFile(migrations.FS, "000145_secret_share_approvals.sql")
+	body, err := fs.ReadFile(migrations.FS, "000146_secret_share_approvals.sql")
 	if err != nil {
-		t.Fatalf("read 000145: %v", err)
+		t.Fatalf("read 000146: %v", err)
 	}
 	if _, err := pool.Exec(ctx, string(body)); err != nil {
-		t.Fatalf("re-run 000145: %v", err)
+		t.Fatalf("re-run 000146: %v", err)
 	}
 	if kept := pgSeedOne(t, ctx, pool, `SELECT message_id FROM secrets WHERE id = $1`, oldID); kept != messageID {
 		t.Fatalf("message of the old secret = %d, want %d", kept, messageID)

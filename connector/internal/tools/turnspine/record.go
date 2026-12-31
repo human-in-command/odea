@@ -6,29 +6,38 @@ package turnspine
 // an older connector is read and written back identical. Its accessors exist
 // once, here, nil-safe (a typed nil in an interface is not nil).
 
-import "time"
+import (
+	"time"
 
-// Record: one conversation of a turn-based adapter.
+	"odea/connector/internal/contract"
+	"odea/shared/apiv3"
+)
+
 type Record struct {
-	Key           string     `json:"key"`
-	Job           string     `json:"job"`
-	Folder        string     `json:"folder"`
-	Repository    string     `json:"repository,omitempty"`
-	Role          string     `json:"role,omitempty"`
-	Provider      string     `json:"provider,omitempty"`    // the Odea provider chosen at spawn (LocalProvider on a local subscription)
-	AccountKey    string     `json:"account_key,omitempty"` // the account chosen at spawn (multi-account tools; "" on single-account ones)
-	AccountType   string     `json:"account_type,omitempty"`
-	Model         string     `json:"model,omitempty"`      // requested at spawn
-	TurnModel     string     `json:"turn_model,omitempty"` // what the session really ran on
-	SID           int64      `json:"session_id,omitempty"`
-	Code          string     `json:"code,omitempty"`
-	TurnSince     string     `json:"turn_since,omitempty"`
-	TurnEnd       string     `json:"turn_end,omitempty"`
-	Persisted     *Persisted `json:"persisted_turn,omitempty"`
-	ToAcknowledge []string   `json:"to_acknowledge,omitempty"`
-	LastTool      string     `json:"last_tool,omitempty"`
-	Terminated    bool       `json:"terminated,omitempty"`
-	Scopes        []string   `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
+	Key                   string                  `json:"key"`
+	Job                   string                  `json:"job"`
+	Folder                string                  `json:"folder"`
+	Repository            string                  `json:"repository,omitempty"`
+	Role                  string                  `json:"role,omitempty"`
+	Provider              string                  `json:"provider,omitempty"`    // the Odea provider chosen at spawn (LocalProvider on a local subscription)
+	AccountKey            string                  `json:"account_key,omitempty"` // the account chosen at spawn (multi-account tools; "" on single-account ones)
+	AccountType           string                  `json:"account_type,omitempty"`
+	ToolAccountID         int64                   `json:"tool_account_id,omitempty"`
+	AccessMode            apiv3.AccessMode        `json:"access_mode,omitempty"`
+	Payer                 apiv3.AllowancePayer    `json:"payer,omitempty"`
+	CredentialCustody     apiv3.CredentialCustody `json:"credential_custody,omitempty"`
+	CredentialFingerprint string                  `json:"credential_fingerprint,omitempty"`
+	Model                 string                  `json:"model,omitempty"`      // requested at spawn
+	TurnModel             string                  `json:"turn_model,omitempty"` // what the session really ran on
+	SID                   int64                   `json:"session_id,omitempty"`
+	Code                  string                  `json:"code,omitempty"`
+	TurnSince             string                  `json:"turn_since,omitempty"`
+	TurnEnd               string                  `json:"turn_end,omitempty"`
+	Persisted             *Persisted              `json:"persisted_turn,omitempty"`
+	ToAcknowledge         []string                `json:"to_acknowledge,omitempty"`
+	LastTool              string                  `json:"last_tool,omitempty"`
+	Terminated            bool                    `json:"terminated,omitempty"`
+	Scopes                []string                `json:"scopes,omitempty"` // of finished turns, maybe not empty yet
 
 	// FirstDone: closed once when the first turn has been folded in (runtime).
 	FirstDone chan struct{} `json:"-"`
@@ -48,7 +57,6 @@ func NewRecord(key, job, folder, repository, role, model string) Record {
 	}
 }
 
-// SignalFirstDone: closes FirstDone once (the caller must hold the lock).
 func (r *Record) SignalFirstDone() {
 	if r == nil || r.FirstDone == nil || r.firstSignaled {
 		return
@@ -242,6 +250,44 @@ func (r *Record) SetSpineAccountType(t string) {
 	r.AccountType = t
 }
 
+func (r *Record) SpineToolAccountID() int64 {
+	if r == nil {
+		return 0
+	}
+	return r.ToolAccountID
+}
+
+func (r *Record) SpineAccess() contract.AccountAccess {
+	if r == nil {
+		return contract.AccountAccess{}
+	}
+	return contract.AccountAccess{
+		ToolAccountID: r.ToolAccountID, Provider: r.Provider, AccountKey: r.AccountKey, AccountType: r.AccountType,
+		AccessMode: r.AccessMode, Payer: r.Payer, CredentialCustody: r.CredentialCustody,
+	}
+}
+
+func (r *Record) SetSpineAccess(access contract.AccountAccess) {
+	if r == nil {
+		return
+	}
+	r.ToolAccountID, r.AccessMode, r.Payer, r.CredentialCustody = access.ToolAccountID, access.AccessMode, access.Payer, access.CredentialCustody
+}
+
+func (r *Record) SpineCredentialFingerprint() string {
+	if r == nil {
+		return ""
+	}
+	return r.CredentialFingerprint
+}
+
+func (r *Record) SetSpineCredentialFingerprint(fingerprint string) {
+	if r == nil {
+		return
+	}
+	r.CredentialFingerprint = fingerprint
+}
+
 func (r *Record) SpineSID() int64 {
 	if r == nil {
 		return 0
@@ -284,5 +330,4 @@ func (r *Record) SetSpineLastTool(v string) {
 	r.LastTool = v
 }
 
-// NowISO: the timestamp format of the persisted turn times.
 func NowISO() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000000Z") }

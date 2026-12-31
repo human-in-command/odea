@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"odea/server/internal/domain"
 	machinesports "odea/server/internal/ports/machines"
 )
 
@@ -199,7 +200,8 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
 		SELECT id, owner_user_id, provider, label, type, billing_tier, COALESCE(billing_tier_override, ''), billing_tier_override_at,
-		       COALESCE(preferred_tool, ''), COALESCE(prompt_cache_ttl, ''), key, capabilities, created_at
+		       COALESCE(preferred_tool, ''), COALESCE(prompt_cache_ttl, ''), key, capabilities, created_at,
+		       COALESCE(access_mode, ''), COALESCE(credential_custody, ''), COALESCE(credential_state, '')
 		FROM tool_accounts
 		WHERE ended_at IS NULL AND owner_user_id = $1
 		ORDER BY id ASC
@@ -216,6 +218,7 @@ func (r *MachineRepo) ListOverviewToolAccounts(ctx context.Context, userID int64
 			&row.ID, &row.OwnerUserID, &row.Provider, &row.Label, &row.Type, &row.BillingTier,
 			&row.BillingTierOverride, &row.BillingTierOverrideAt, &row.PreferredTool, &row.PromptCacheTTL,
 			&row.Key, &row.Capabilities, &row.CreatedAt,
+			&row.AccessMode, &row.CredentialCustody, &row.CredentialState,
 		); err != nil {
 			return nil, fmt.Errorf("scan overview tool account: %w", err)
 		}
@@ -276,11 +279,21 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 	rows, err := q.Query(ctx, `
 		SELECT i.id, i.tool, i.version, `+installationPrimaryAccountIDSQL+`, i.capabilities,
 		       i.launch_consent_kind, i.launch_consent_state, i.measured_at,
-		       i.tested_min_version, i.tested_max_version, i.compat_status
+		       i.tested_min_version, i.tested_max_version, i.compat_status,
+		       i.available_version, i.available_checked_at,
+		       m.owner_user_id, u.id, u.state, u.result, u.content_key_id
 		FROM installations i
+		JOIN machines m ON m.id = i.machine_id
+		LEFT JOIN LATERAL (
+			SELECT a.id, a.state, a.result, a.content_key_id
+			FROM actions a
+			WHERE a.target_installation_id = i.id AND a.type = $2
+			ORDER BY a.id DESC
+			LIMIT 1
+		) u ON TRUE
 		WHERE i.machine_id = $1
 		ORDER BY i.tool ASC
-	`, machineID)
+	`, machineID, domain.ActionTypeHostToolUpdate)
 	if err != nil {
 		return nil, fmt.Errorf("list machine overview installations: %w", err)
 	}
@@ -292,15 +305,33 @@ func (r *MachineRepo) ListMachineOverviewInstallations(ctx context.Context, mach
 			row          machinesports.OverviewInstallationRow
 			consentKind  *string
 			consentState *string
+			ownerUserID  int64
+			updateID     *int64
+			updateState  *string
+			updateResult []byte
+			updateKeyID  *string
 		)
 		if err := rows.Scan(
 			&row.ID, &row.Tool, &row.Version, &row.ToolAccountID, &row.Capabilities,
 			&consentKind, &consentState,
 			&row.MeasuredAt, &row.TestedMinVersion, &row.TestedMaxVersion, &row.CompatStatus,
+			&row.AvailableVersion, &row.AvailableCheckedAt,
+			&ownerUserID, &updateID, &updateState, &updateResult, &updateKeyID,
 		); err != nil {
 			return nil, fmt.Errorf("scan machine overview installation: %w", err)
 		}
 		row.LaunchConsent = launchConsentFromColumns(consentKind, consentState)
+		if updateID != nil && updateState != nil {
+			result, err := r.crypto.openActionJSON(ownerUserID, "result", updateKeyID, updateResult)
+			if err != nil {
+				return nil, fmt.Errorf("list machine overview installations: %w", err)
+			}
+			progress := domain.ReadToolUpdate(*updateID, *updateState, result)
+			row.UpdateActionID = &progress.ActionID
+			row.UpdateState = string(progress.State)
+			row.UpdateCause = string(progress.Cause)
+			row.UpdateVersionAfter = progress.VersionAfter
+		}
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {

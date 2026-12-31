@@ -153,6 +153,7 @@ func IsConductGuardrailCode(code apiv3.RefusalCode) bool {
 	switch code {
 	case apiv3.CodeNotReceived,
 		apiv3.CodeQuestionAlreadyOpen,
+		apiv3.CodeGoalReviewRequired,
 		apiv3.CodeSelfContainedConfirmReq,
 		CodeJournalRefused,
 		apiv3.CodePendingRequests,

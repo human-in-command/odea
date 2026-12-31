@@ -72,7 +72,7 @@ func (r *UIRepo) RevokeMachine(ctx context.Context, machineID int64, now time.Ti
 	return sessionsEnded, err
 }
 
-func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.Time, revokedBy, reason string) (int64, error) {
+func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID, actorUserID int64, now time.Time, revokedBy, reason string) (int64, error) {
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -86,6 +86,9 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.
 		if err != nil {
 			return err
 		}
+		if err := recordMachineRemoval(txCtx, q, machineID, actorUserID); err != nil {
+			return err
+		}
 		if _, err := q.Exec(txCtx, `UPDATE machines SET retired_at = $1 WHERE id = $2`, now, machineID); err != nil {
 			return fmt.Errorf("withdraw machine %d: %w", machineID, err)
 		}
@@ -95,7 +98,7 @@ func (r *UIRepo) WithdrawMachine(ctx context.Context, machineID int64, now time.
 	return sessionsEnded, err
 }
 
-func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID int64, now time.Time, revokedBy, reason string) (int64, error) {
+func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID, actorUserID int64, now time.Time, revokedBy, reason string) (int64, error) {
 	var sessionsEnded int64
 	err := NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
 		q := r.q(txCtx)
@@ -107,6 +110,9 @@ func (r *UIRepo) MergeMachine(ctx context.Context, srcMachineID, dstMachineID in
 		}
 		n, err := revokeMachineTokensAndSessions(txCtx, q, srcMachineID, now, revokedBy, reason)
 		if err != nil {
+			return err
+		}
+		if err := recordMachineRemoval(txCtx, q, srcMachineID, actorUserID); err != nil {
 			return err
 		}
 		if _, err := q.Exec(txCtx, `
@@ -258,16 +264,24 @@ func (r *UIRepo) DecideGlobalMCP(ctx context.Context, machineID int64, state str
 }
 
 func (r *UIRepo) UpsertInventoryChoice(ctx context.Context, machineID int64, kind, key, state string, decidedAt time.Time, decidedBy string) error {
-	_, err := r.q(ctx).Exec(ctx, `
-		INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (machine_id, kind, key)
-		DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by
-	`, machineID, kind, key, state, decidedAt, decidedBy)
-	if err != nil {
-		return fmt.Errorf("upsert inventory choice: %w", err)
-	}
-	return nil
+	return NewTxManager(r.pool).WithinTx(ctx, func(txCtx context.Context) error {
+		if _, err := r.q(txCtx).Exec(txCtx, `
+			INSERT INTO inventory_choices (machine_id, kind, key, state, decided_at, decided_by)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (machine_id, kind, key)
+			DO UPDATE SET state = EXCLUDED.state, decided_at = EXCLUDED.decided_at, decided_by = EXCLUDED.decided_by
+		`, machineID, kind, key, state, decidedAt, decidedBy); err != nil {
+			return fmt.Errorf("upsert inventory choice: %w", err)
+		}
+		if domain.ChoiceKind(kind) != domain.ChoiceKindToolAccount {
+			return nil
+		}
+		var ownerUserID int64
+		if err := r.q(txCtx).QueryRow(txCtx, `SELECT owner_user_id FROM machines WHERE id = $1`, machineID).Scan(&ownerUserID); err != nil {
+			return fmt.Errorf("read owner of machine %d: %w", machineID, err)
+		}
+		return NewOrchestrationRepo(r.pool).linkManagedAccounts(txCtx, ownerUserID, 0)
+	})
 }
 
 func (r *UIRepo) SetIgnoredRepository(ctx context.Context, machineID int64, key string, ignored bool, ignoredAt time.Time, ignoredBy string) error {

@@ -226,7 +226,8 @@ type Capabilities struct {
 
 	// ParallelAccounts: whether the tool runs several accounts at once on this
 	// installation, as its connector declares it; nil when it does not say yet.
-	ParallelAccounts *bool `json:"parallel_accounts"`
+	ParallelAccounts *bool            `json:"parallel_accounts"`
+	AcceptedAccess   []AcceptedAccess `json:"accepted_access"`
 }
 
 var capabilitiesKeys = jsonKeys(reflect.TypeOf(Capabilities{}))

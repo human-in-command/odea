@@ -237,6 +237,9 @@
     "releasesLink": "Releases",
     "deploymentLink": "安全部署指南 →"
   },
+  "shots": {
+    "close": "關閉"
+  },
   "footer": {
     "creditsSummary": "建構於自由軟體之上 — PostgreSQL, Go, MinIO, Three.js, PDF.js, Mermaid, KaTeX, Fraunces, OpenCode",
     "creditsTitle": "建構於自由軟體之上",

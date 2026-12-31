@@ -12,6 +12,8 @@
 .lock-msg.err { color: var(--bad); }
 .lock-go { width: 100%; max-width: 280px; min-height: 44px; }
 .lock-passkey { margin-bottom: 2px; }
+.lock-other { min-height: 44px; }
+.lock-other:disabled { color: var(--muted); cursor: default; }
 
 /* Wider box than login so example placeholders do not clip mid-word. */
 #setup-form.lock-box { max-width: 420px; gap: 14px; }
@@ -151,4 +153,16 @@
 }
 @media (max-width: 380px) {
   .top .nav .tab { font-size: 11px; }
+}
+
+.account-kind { display: none; }
+#app.administration-account .account-kind {
+  display: inline-block; padding: 3px 10px; border-radius: 999px; min-width: 0;
+  border: 1px solid var(--accent); background: var(--panel-2); color: var(--text);
+  font-family: var(--mono); font-size: 11.5px; line-height: 1.4;
+}
+#app.administration-account :is(.state-stack, #forfaits, #forfaits-conso, #plus-pop),
+#app.administration-account .top .nav .tab:not([data-view="admin"], .tab-menu-bottom) { display: none; }
+@media (max-width: 640px) {
+  #app.administration-account .top .nav .tab[data-view="admin"]:not([hidden]) { display: flex; }
 }

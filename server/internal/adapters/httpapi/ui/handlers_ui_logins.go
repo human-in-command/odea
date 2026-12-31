@@ -5,11 +5,14 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 // loginItem is one sign-in record in GET /api/v3/ui/logins. display_name,
 // login and seen_at are null when unset.
 type loginItem struct {
+	CreatedBy   *string `json:"created_by,omitempty"`
 	At          string  `json:"at"`
 	Browser     string  `json:"browser"`
 	DisplayName *string `json:"display_name"`
@@ -36,22 +39,30 @@ type loginSeenResponse struct {
 	OK bool  `json:"ok"`
 }
 
-func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
-	actor, err := h.requireUIOperator(r)
+func (h *Handler) handleUILogins(response http.ResponseWriter, request *http.Request) {
+	actor, err := h.requireUIOperator(request)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(response, request, h.deps.Logger, err)
 		return
 	}
-	limit := httpx.QueryInt(r, "limit", 100)
+	limit := httpx.QueryInt(request, "limit", 100)
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
-	if !h.EnsureUIService(w, r) {
+	scope := request.URL.Query().Get("scope")
+	if scope != "" && scope != "mine" {
+		httpx.WriteError(response, request, h.deps.Logger, domain.NewRefusal(http.StatusBadRequest, apiv3.CodeInvalidField,
+			"scope must be \"mine\" when set.", "Send scope=mine, or leave scope out.").
+			WithFields(apiv3.FieldProblem{Name: "scope", Problem: "must be \"mine\""}))
 		return
 	}
-	rows, err := h.deps.UI.ListUILogins(r.Context(), actor, limit)
+	if !h.EnsureUIService(response, request) {
+		return
+	}
+	ownOnly := scope == "mine"
+	rows, err := h.deps.UI.ListUILogins(request.Context(), actor, ownOnly, limit)
 	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
+		httpx.WriteError(response, request, h.deps.Logger, err)
 		return
 	}
 	items := make([]loginItem, 0, len(rows))
@@ -67,12 +78,13 @@ func (h *Handler) handleUILogins(w http.ResponseWriter, r *http.Request) {
 			Browser:     row.Browser,
 			NewIP:       row.NewIP,
 			Method:      row.Method,
+			CreatedBy:   httpx.TextOrNil(row.CreatedBy),
 			SeenAt:      httpx.TimeTextOrNil(row.SeenAt),
 		})
 	}
-	httpx.WriteJSON(w, http.StatusOK, loginsResponse{
+	httpx.WriteJSON(response, http.StatusOK, loginsResponse{
 		Items: items,
-		All:   actor.CanAdmin(),
+		All:   actor.CanAdmin() && !ownOnly,
 	})
 }
 

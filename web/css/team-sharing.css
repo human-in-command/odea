@@ -35,7 +35,6 @@
 .pp-code-val { margin: 8px 0 2px; overflow-wrap: anywhere; font-size: 20px; letter-spacing: 2px; }
 .pp-passed summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 8px 0 2px; }
 .pp-leave { margin: 18px 2px 0; }
-.pp-platform { margin-top: 26px; }
 .pp-orgs { margin-bottom: 4px; }
 .pp-rename { margin-left: 8px; font-size: 12.5px; font-weight: 400; }
 .pp-renaming { margin: 0 0 10px; }

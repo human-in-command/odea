@@ -1,4 +1,3 @@
-// Retrying the sessions to be resumed, and the loop of the welcome.
 package delivery
 
 import (
@@ -11,7 +10,6 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// Retry follows `reessayer`: one try of each pending declaration.
 func (a *Welcome) Retry() []int64 {
 	a.mu.Lock()
 	todo := append([]*waiting(nil), a.pending...)
@@ -63,7 +61,6 @@ func (a *Welcome) Retry() []int64 {
 	return doneList
 }
 
-// Loop follows `boucle`: the pending declarations, every RetakeS.
 func (a *Welcome) Loop() {
 	for !a.Stop.Wait(time.Duration(RetakeS * float64(time.Second))) {
 		func() {

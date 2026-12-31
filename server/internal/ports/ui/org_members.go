@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"odea/server/internal/domain"
 )
 
 var (
-	// ErrLastOrgOwner is returned when removing or leaving would leave an organization without an owner.
-	ErrLastOrgOwner = errors.New("last organization owner")
 	// ErrLastActiveOrgAdmin is returned when suspending the last active owner/admin of an organization.
 	ErrLastActiveOrgAdmin = errors.New("last active organization admin")
 )
@@ -49,6 +49,17 @@ type OrgDepartureTxParams struct {
 	Now          time.Time
 }
 
+// ChangeOrgMemberRoleTxParams carries inputs for changing the role of an organization member.
+type ChangeOrgMemberRoleTxParams struct {
+	ActorUserID        int64
+	ActorPlatformAdmin bool
+	OrgID              int64
+	TargetUserID       int64
+	TargetLogin        string
+	Role               domain.OrgRole
+	Now                time.Time
+}
+
 // SetOrgAccountStateTxParams carries inputs for enabling or suspending an organization account.
 type SetOrgAccountStateTxParams struct {
 	ActorUserID  int64
@@ -67,6 +78,7 @@ type UIOrgMembersRepository interface {
 	AddTeamMemberTx(ctx context.Context, actorUserID, teamID, targetUserID int64, exactLogin string, now time.Time) error
 	RemoveTeamMemberTx(ctx context.Context, p RemoveTeamMemberTxParams) ([]int64, error)
 	OrgDepartureTx(ctx context.Context, p OrgDepartureTxParams) ([]int64, error)
+	ChangeOrgMemberRoleTx(ctx context.Context, p ChangeOrgMemberRoleTxParams) error
 }
 
 // UIOrgAccountStateRepository handles organization-scoped account state mutations.

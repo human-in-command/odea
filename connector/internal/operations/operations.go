@@ -44,8 +44,9 @@ type Operations struct {
 	localMetric func() (canMeasure bool, metric apiv3.SessionMetricsView)
 	// blockCache: remembers block versions read by `odea doc` so `odea doc edit`
 	// sends `version` automatically.
-	blockCache *BlockVersionCache
-	location   func() *time.Location
+	blockCache   *BlockVersionCache
+	location     func() *time.Location
+	startProgram programStarter
 }
 
 func (g *Operations) tzLocation() *time.Location {
@@ -63,7 +64,7 @@ func (g *Operations) humanTime(value string) string { return HumanTime(value, g.
 
 // NewOnes: the operations on behalf of `ident`.
 func NewOnes(raw RawCall, ident *local.Identification, g *grammar.Grammar) *Operations {
-	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g}
+	return &Operations{raw: raw, ident: ident, sid: ident.SessionID, g: g, startProgram: execProgram}
 }
 
 // A: the arguments validated by the grammar.
@@ -79,7 +80,7 @@ var Table = map[string]action{
 	"message": (*Operations).message,
 	"write":   (*Operations).write, "delete": (*Operations).hide,
 	"hide": (*Operations).hide, "unhide": (*Operations).unhide,
-	"react": (*Operations).react, "secret": (*Operations).secret, "feedback": (*Operations).feedback,
+	"react": (*Operations).react, "secret": (*Operations).secret, "secret-use": (*Operations).secretUse, "feedback": (*Operations).feedback,
 	"request": (*Operations).ask, "ask": (*Operations).question,
 	"requests": (*Operations).requests, "show-request": (*Operations).requested, "status": (*Operations).status,
 	"withdraw-request": (*Operations).withdrawRequest,

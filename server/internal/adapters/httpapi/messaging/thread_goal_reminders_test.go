@@ -25,12 +25,20 @@ func (failingGoalReminders) CountGoalRemindersSince(context.Context, int64, time
 	return 0, errors.New("count failed")
 }
 
+func (failingGoalReminders) AnsweredAuthorType(context.Context, int64, *int64) (string, error) {
+	return "", nil
+}
+
+func (failingGoalReminders) ListPinnedDocFreshness(context.Context, int64) ([]domain.PinnedDocFreshness, error) {
+	return nil, nil
+}
+
 func TestThreadGoalStateWarnsWhenRemindersCannotBeCounted(t *testing.T) {
 	t.Parallel()
 	var logs strings.Builder
 	repo := failingGoalReminders{}
 	h := &Handler{}
-	h.deps.Messaging = messagingapp.NewService(nil, messagingapp.Stores{Conduct: repo, GoalReminders: repo}, nil, nil, nil)
+	h.deps.Messaging = messagingapp.NewService(nil, messagingapp.Stores{Conduct: repo, Reminders: repo}, nil, nil, nil)
 	h.deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
 	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
 	reviewed := now.AddDate(0, 0, -domain.DefaultGoalStaleDays)

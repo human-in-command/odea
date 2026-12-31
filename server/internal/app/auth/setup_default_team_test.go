@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 type setupTeamStub struct {
 	authports.UserProvisioning
 	teamName string
+	audited  []string
 }
 
 func (p *setupTeamStub) CreateUser(_ context.Context, u domain.User) (domain.User, error) {
@@ -33,6 +35,13 @@ func (p *setupTeamStub) CreateTeam(_ context.Context, orgID int64, name string, 
 }
 
 func (p *setupTeamStub) AddTeamMember(_ context.Context, _, _ int64) error { return nil }
+
+func (p *setupTeamStub) RecordAdminEntries(_ context.Context, entries []domain.AuditLogEntry) error {
+	for _, entry := range entries {
+		p.audited = append(p.audited, entry.Action)
+	}
+	return nil
+}
 
 type setupUsersStub struct {
 	authports.Users
@@ -81,6 +90,10 @@ func TestSetupStoresFirstOrganizationDefaultTeamAsGeneral(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Setup error: %v", err)
+	}
+	want := []string{"user.create", "user.administrator.grant", "organization.create"}
+	if !slices.Equal(prov.audited, want) {
+		t.Fatalf("setup journal = %v, want %v", prov.audited, want)
 	}
 	if prov.teamName != "General" || res.Team.Name != "General" {
 		t.Fatalf("default team name = %q (result %q), want \"General\"", prov.teamName, res.Team.Name)

@@ -238,7 +238,7 @@ func TestXAIMachineAccountsAndNoSecrets(t *testing.T) {
 	if err != nil || len(accs) != 1 {
 		t.Fatalf("auth.json: accs=%+v err=%v", accs, err)
 	}
-	if accs[0].Provider != "xai" || len(accs[0].Tools) != 1 || accs[0].Tools[0] != "grok" {
+	if accs[0].Provider != "xai" || servingTools(accs[0]) != "grok" {
 		t.Fatalf("unexpected account: %+v", accs[0])
 	}
 	if id := x.Identifier(accs[0]); id != "xai:account:acct_99" {

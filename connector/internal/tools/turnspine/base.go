@@ -30,6 +30,10 @@ type BaseConv interface {
 	SpineRepository() string
 	SpineRole() string
 	SpineSID() int64
+	SpineToolAccountID() int64
+	SpineAccess() contract.AccountAccess
+	SpineCredentialFingerprint() string
+	SetSpineCredentialFingerprint(string)
 	SetSpineSID(int64)
 	SpineCode() string
 	SetSpineCode(string)
@@ -40,7 +44,6 @@ type BaseConv interface {
 	SignalFirstDone()
 }
 
-// TurnPrep: a batch turn prepared by the adapter, ready to launch.
 type TurnPrep[C BaseConv] struct {
 	Conv       C
 	Folder     string
@@ -49,7 +52,6 @@ type TurnPrep[C BaseConv] struct {
 	PromptFile string   // the turn's prompt file, when the prompt does not go on the command line
 }
 
-// Load: reads the adapter's persisted conversations (connector restart).
 func Load[C BaseConv](c *Core[C]) {
 	raw, err := os.ReadFile(c.FileState)
 	if err != nil {
@@ -71,7 +73,6 @@ func Load[C BaseConv](c *Core[C]) {
 	}
 }
 
-// Persist: writes the adapter's conversations (atomic).
 func Persist[C BaseConv](c *Core[C]) {
 	if c.FileState == "" {
 		return
@@ -93,7 +94,6 @@ func Persist[C BaseConv](c *Core[C]) {
 	}
 }
 
-// Retain: adds a conversation to the adapter's maps and persists.
 func Retain[C BaseConv](c *Core[C], cv C) {
 	c.Mu.Lock()
 	c.Convs[cv.SpineKey()] = cv
@@ -104,7 +104,6 @@ func Retain[C BaseConv](c *Core[C], cv C) {
 	Persist(c)
 }
 
-// Convs: the map's values as a slice (call with the lock held).
 func Convs[C Conv](m map[string]C) []C {
 	list := make([]C, 0, len(m))
 	for _, cv := range m {
@@ -125,7 +124,6 @@ func Binary[C BaseConv](c *Core[C], configured string) string {
 	return FirstFile(c.Candidates())
 }
 
-// ConfEnv: the machine configuration's `env` object as a map.
 func ConfEnv[C BaseConv](c *Core[C]) map[string]string {
 	out := map[string]string{}
 	if c.Conf != nil && !c.Conf.Disabled {
@@ -136,7 +134,6 @@ func ConfEnv[C BaseConv](c *Core[C]) map[string]string {
 	return out
 }
 
-// ConfArgs: the machine configuration's `args` list.
 func ConfArgs[C BaseConv](c *Core[C]) []string {
 	if c.Conf == nil || c.Conf.Disabled || len(c.Conf.Args) == 0 {
 		return nil
@@ -150,7 +147,6 @@ func TurnEnv[C BaseConv](c *Core[C], extra map[string]string, role string, sup .
 	return machine.LaunchEnv(os.Environ(), c.Discarded, extra, role, sup...)
 }
 
-// SamePath (pure): path equality per OS (case-insensitive on Windows).
 func SamePath(goos, x, y string) bool {
 	x, y = filepath.Clean(x), filepath.Clean(y)
 	if goos == "windows" {
@@ -176,7 +172,6 @@ func ChosenRepo[C BaseConv](c *Core[C], folder string) (mainTree, work string, e
 	return p.Root, p.Work, nil
 }
 
-// Approved: the project is under a confirmed root and approved in Odea.
 func Approved[C BaseConv](c *Core[C], repo string) error {
 	if c.Trust == nil || !c.Trust(repo) {
 		return contract.NewRefusal("project not approved for %s: %s is not under any confirmed root on this "+
@@ -185,7 +180,6 @@ func Approved[C BaseConv](c *Core[C], repo string) error {
 	return machine.CheckProject(machine.Project{Root: repo}, c.Checked)
 }
 
-// LocalSession: contract.Tool — the local view of a spawned conversation.
 func LocalSession[C BaseConv](c *Core[C], ref contract.SessionRef) (*contract.LocalSession, *contract.No) {
 	key := strings.TrimSpace(ref.SessionKey)
 	if !c.KeyRe.MatchString(key) {
@@ -240,7 +234,6 @@ func Checked[C BaseConv](c *Core[C], key string, cv C) (folder, bin, name string
 	return folder, bin, name, true, 0
 }
 
-// PreTurnChecked: PreTurn + Checked.
 func PreTurnChecked[C BaseConv](c *Core[C], key string) (cv C, folder, bin, name string, ok bool, outcome int) {
 	cv, ok, outcome = PreTurn(c, key)
 	if !ok {
@@ -250,7 +243,6 @@ func PreTurnChecked[C BaseConv](c *Core[C], key string) (cv C, folder, bin, name
 	return cv, folder, bin, name, ok, outcome
 }
 
-// Reply: what the log says of a turn's reply.
 func Reply[C BaseConv](c *Core[C], cv C, f Facts) string {
 	c.Mu.Lock()
 	since := cv.SpineTurnSince()

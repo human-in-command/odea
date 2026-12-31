@@ -33,12 +33,13 @@ func (a *Agent) newConv(job, root string, l contract.Launch, model, thinking str
 		Thinking: thinking,
 	}
 	provider := strings.TrimSpace(l.Provider)
-	if provider == "" && isAPIAccountType(l.AccountType) && model != "" {
+	if provider == "" && l.Access().HoldsAPIKey() && model != "" {
 		provider = turnspine.ModelPrefix(model)
 	}
 	c.SetSpineProvider(provider)
 	c.SetSpineAccountKey(strings.TrimSpace(l.AccountKey))
 	c.SetSpineAccountType(strings.TrimSpace(l.AccountType))
+	c.SetSpineAccess(l.Access())
 	if l.BriefMsg > 0 {
 		// The launch prompt carries the brief in full: marked delivered before
 		// DeclareLaunch opens delivery, so the stream can never hand it to the
@@ -74,7 +75,7 @@ func (a *Agent) collectFacts(c *conversation, output, errs string) turnspine.Fac
 		Outcome: r.outcome, ErrMessage: r.ErrMessage, ErrStatus: r.ErrStatus,
 		Stderr: errs, Requests: r.Requests, Text: r.Text, LastTool: r.LastTool,
 		Provider: r.Provider, RateLimited: r.RateLimited(),
-		PlanExhausted: r.RateLimited() && isAPIAccountType(c.SpineAccountType()),
+		PlanExhausted: r.RateLimited() && c.SpineAccess().HoldsAPIKey(),
 	}
 }
 
@@ -109,23 +110,21 @@ func (a *Agent) prepareTurn(key string, batch []turnspine.Entry) (turnspine.Turn
 		Args:       turnspine.ConfArgs(&a.Core),
 		Model:      id.Model,
 		Thinking:   id.Thinking,
+		PaidKey:    !id.SpineAccess().FreeOnly(),
 	}, id.Key)
 	if err != nil {
 		return empty, turnspine.TurnRefused(&a.Core, key, err), false
 	}
-	env, err := a.turnSessionEnv(
-		turnspine.ConfEnv(&a.Core),
-		id.Role,
-		id.Provider,
-		id.AccountKey,
-		id.AccountType,
-		turnspine.Identity(&a.Core, &id)...,
-	)
+	lease, err := turnspine.WakeCredential(&a.Core, c)
+	var env []string
+	if err == nil {
+		env, err = a.accessEnv(turnspine.ConfEnv(&a.Core), id.Role, id.SpineAccess(), lease, turnspine.Identity(&a.Core, &id)...)
+	}
 	if err != nil {
 		if promptFile != "" {
 			_ = os.Remove(promptFile)
 		}
-		return empty, turnspine.TurnRefused(&a.Core, key, err), false
+		return empty, turnspine.TurnCredentialRefused(&a.Core, key, err), false
 	}
 	if err := a.checkGlobalMCP(env); err != nil {
 		if promptFile != "" {

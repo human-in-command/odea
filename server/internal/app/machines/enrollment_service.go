@@ -114,17 +114,17 @@ func (s *EnrollmentService) RequestEnrollment(ctx context.Context, in RequestEnr
 
 func (s *EnrollmentService) enrollmentAccount(ctx context.Context, account string) (domain.User, error) {
 	user, err := s.auth.GetUserByLogin(ctx, account)
-	if err == nil {
-		return user, nil
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return domain.User{}, fmt.Errorf("lookup enrollment account %q: %w", account, err)
 	}
-	if errors.Is(err, domain.ErrNotFound) {
+	if err != nil || !user.Kind.KnownToOthers() {
 		return domain.User{}, domain.NotFound(
 			apiv3.CodeUnknownAccount,
 			fmt.Sprintf("Account %q was not found.", account),
 			"Verify the account login and retry.",
 		)
 	}
-	return domain.User{}, fmt.Errorf("lookup enrollment account %q: %w", account, err)
+	return user, nil
 }
 
 // createEnrollment stores the request under a user code no active enrollment holds.
@@ -150,7 +150,10 @@ func (s *EnrollmentService) createEnrollment(ctx context.Context, enr domain.Enr
 	return created, nil
 }
 
-func (s *EnrollmentService) GetEnrollmentByCode(ctx context.Context, rawCode string) (domain.Enrollment, error) {
+func (s *EnrollmentService) GetEnrollmentByCode(ctx context.Context, actor domain.Actor, rawCode string) (domain.Enrollment, error) {
+	if refusal := domain.EnrollmentDeciderRefusal(actor); refusal != nil {
+		return domain.Enrollment{}, refusal
+	}
 	code := domain.NormalizeUserCode(rawCode)
 	if len(code) != 6 {
 		return domain.Enrollment{}, domain.InvalidInput(
@@ -159,42 +162,34 @@ func (s *EnrollmentService) GetEnrollmentByCode(ctx context.Context, rawCode str
 			"Check the enrollment code and retry.",
 		)
 	}
+	return s.ownEnrollment(ctx, actor, code)
+}
+
+func (s *EnrollmentService) ownEnrollment(ctx context.Context, actor domain.Actor, code string) (domain.Enrollment, error) {
 	enr, err := s.stores.Enrollments.GetEnrollmentByUserCode(ctx, code)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.Enrollment{}, domain.UnknownEnrollmentRefusal()
+	}
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return domain.Enrollment{}, domain.NotFound(
-				apiv3.CodeUnknownCode,
-				"Enrollment code was not found.",
-				"Verify the code or start a new enrollment.",
-			)
-		}
 		return domain.Enrollment{}, err
+	}
+	if refusal := domain.EnrollmentAccessRefusal(enr, actor); refusal != nil {
+		return domain.Enrollment{}, refusal
 	}
 	return enr, nil
 }
 
 func (s *EnrollmentService) DenyEnrollment(ctx context.Context, actor domain.Actor, rawCode, reason string) (domain.Enrollment, error) {
-	if !actor.CanAdmin() {
-		return domain.Enrollment{}, domain.Forbidden(
-			apiv3.CodeNotOperator,
-			"Operator privileges are required to deny enrollments.",
-			"Authenticate as a platform operator and retry.",
-		)
+	if refusal := domain.EnrollmentDeciderRefusal(actor); refusal != nil {
+		return domain.Enrollment{}, refusal
 	}
 	code := domain.NormalizeUserCode(rawCode)
 	now := s.clock.Now().UTC()
 
 	var updated domain.Enrollment
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		enr, err := s.stores.Enrollments.GetEnrollmentByUserCode(txCtx, code)
+		enr, err := s.ownEnrollment(txCtx, actor, code)
 		if err != nil {
-			if errors.Is(err, domain.ErrNotFound) {
-				return domain.NotFound(
-					apiv3.CodeUnknownCode,
-					"Enrollment code was not found.",
-					"Verify the code and retry.",
-				)
-			}
 			return err
 		}
 		if enr.State != "pending" {

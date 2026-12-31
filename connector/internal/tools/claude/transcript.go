@@ -182,8 +182,6 @@ func endOfFile(path string, size int64) (string, error) {
 	return strings.ToValidUTF8(b.String(), "�"), nil
 }
 
-// placedHook: is a hook of the event `evt` whose command matches `re` set in
-// `<root>/settings.json`?
 func placedHook(root, evt string, re *regexp.Regexp) bool {
 	b, err := os.ReadFile(filepath.Join(root, "settings.json"))
 	if err != nil {
@@ -278,7 +276,6 @@ func (c *Claude) reading(s *contract.LocalSession) *reading {
 	return l
 }
 
-// Forget: the reads of the sessions that are no longer followed.
 func (c *Claude) Forget(keptList map[string]bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -368,8 +365,6 @@ func (c *Claude) transcriptCondition(s *contract.LocalSession) string {
 	return ""
 }
 
-// ReadContext: the usage of the last assistant message, and when it was taken —
-// a fill level, read from the transcript.
 func (c *Claude) ReadContext(s *contract.LocalSession) (*contract.Context, error) {
 	if u := c.usage(s); u != nil {
 		return &contract.Context{Used: u.total, At: u.at, Nature: contract.NatureFill}, nil
@@ -381,7 +376,6 @@ func (c *Claude) ReadContextCondition(s *contract.LocalSession) string {
 	return c.transcriptCondition(s)
 }
 
-// ReadModel: the model of the last assistant message.
 func (c *Claude) ReadModel(s *contract.LocalSession) (string, error) {
 	if u := c.usage(s); u != nil {
 		return u.model, nil
@@ -393,7 +387,6 @@ func (c *Claude) ReadModelCondition(s *contract.LocalSession) string {
 	return c.transcriptCondition(s)
 }
 
-// registryEntry: `~/.claude/sessions/<pid>.json`, nil if unreadable.
 func (c *Claude) registryEntry(s *contract.LocalSession) *RegistryEntry {
 	b, err := os.ReadFile(filepath.Join(c.root, "sessions", strconv.Itoa(s.PID)+".json"))
 	if err != nil {
@@ -406,7 +399,6 @@ func (c *Claude) registryEntry(s *contract.LocalSession) *RegistryEntry {
 	return &e
 }
 
-// ReadTurnState: `status` from the registry.
 func (c *Claude) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	e := c.registryEntry(s)
 	if e == nil {
@@ -416,8 +408,6 @@ func (c *Claude) ReadTurnState(s *contract.LocalSession) (bool, bool, error) {
 	return t, known, nil
 }
 
-// ReadActivity: contract.ReadsActivity, `status` and `waitingFor` from the
-// registry.
 func (c *Claude) ReadActivity(s *contract.LocalSession) (contract.Activity, bool, error) {
 	e := c.registryEntry(s)
 	if e == nil {

@@ -15,7 +15,7 @@ import (
 // ones are missing, with nothing else of their configuration.
 func TestLaunchSaysWhichProjectMCPServersAreMissing(t *testing.T) {
 	z, _, _ := holdBench(t, newFakeEngine())
-	z.planUntil = time.Now().Add(time.Hour) // the instruction waits in the box, readable
+	z.planUntil = time.Now().Add(time.Hour)
 	repo := t.TempDir()
 	sub := filepath.Join(repo, "sub")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -92,14 +92,12 @@ func TestLaunchRefusesUnauthorizedGlobalMCP(t *testing.T) {
 		t.Fatalf("empty allowlist must refuse all global servers, got %T: %v", err, err)
 	}
 
-	// Explicit allowlist allows notify and still refuses extra.
 	z.WireAllowedGlobalMCPs([]string{"notify"})
 	_, err = z.Launch(contract.Launch{Folder: repo, Instruction: "Hello", Binary: "/x/zcode"})
 	if !errors.As(err, &ref) || !strings.Contains(ref.Reason, "extra") || !strings.Contains(ref.Reason, cliCfg) {
 		t.Fatalf("expected global config.json refusal, got %T: %v", err, err)
 	}
 
-	// Allow both in cli/config.json, then place unauthorized server in ~/.agents/mcp.json.
 	z.WireAllowedGlobalMCPs([]string{"notify", "extra"})
 	agentsDir := filepath.Join(home, ".agents")
 	if err := os.MkdirAll(agentsDir, 0o700); err != nil {
@@ -114,7 +112,6 @@ func TestLaunchRefusesUnauthorizedGlobalMCP(t *testing.T) {
 		t.Fatalf("expected global .agents/mcp.json refusal, got %T: %v", err, err)
 	}
 
-	// Allow rogue as well -> passes global check and reaches engine failure.
 	z.WireAllowedGlobalMCPs([]string{"notify", "extra", "rogue"})
 	_, err = z.Launch(contract.Launch{Folder: repo, Instruction: "Hello", Binary: "/x/zcode"})
 	if !errors.As(err, &fail) {
