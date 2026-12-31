@@ -365,6 +365,7 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 		d.CancelReconnectStream = rt.deps.Runtime.CancelReconnectStream
 	}
 	d.TerminateSession = rt.deps.Launches.TerminateSession
+	d.TerminateHibernatedSession = rt.deps.Launches.TerminateHibernatedSession
 	d.SetSessionEffort = rt.deps.Launches.SetSessionEffort
 }
 

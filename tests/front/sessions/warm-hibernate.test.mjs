@@ -5,6 +5,7 @@ import { test } from 'node:test';
 const web = (rel) => new URL(`../../../web/${rel}`, import.meta.url).href;
 const WH = await import(web('js/sessions/warm-hibernate-pure.ts'));
 const S = await import(web('js/sessions/sessions-pure.ts'));
+const B = await import(web('js/sessions/sessions-board-pure.ts'));
 const H = await import(web('js/sessions/handoff-pure.ts'));
 const I = await import(web('js/i18n/i18n-pure.ts'));
 
@@ -337,12 +338,8 @@ test('strict ground truth: hibernated sessions are never classified as open or a
 
   assert.equal(S.lineState(hibEnded), 'injoignable');
   assert.equal(S.lineState(hibNoEnd), 'injoignable');
-  const summary = S.openSummary([active, hibEnded, hibNoEnd, ended]);
-  assert.equal(summary.open, 1);
-  assert.equal(summary.ecoute, 1);
-
-  const arranged = S.arrangeSessions([active, hibEnded, hibNoEnd, ended], Date.now());
-  assert.equal(arranged.travail.length + arranged.veille.length + arranged.nettoyer.length, 1);
+  const shown = B.boardSessions([active, hibEnded, hibNoEnd, ended]);
+  assert.deepEqual(shown.map((s) => s.id), [1, 2, 3]);
 });
 
 test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
@@ -377,7 +374,7 @@ test('hibernatedBadge and handoffTag localize cleanly in FR and EN', () => {
   }
 });
 
-test('UI controllers render warm hibernation controls, hibernated sessions tab and participant badge', async (t) => {
+test('UI controllers render warm hibernation controls, hibernated column and participant badge', async (t) => {
   const { elementsById, restore } = installFakeDom();
   const prevLang = I.currentAppLanguage();
   t.after(() => { I.setAppLanguage(prevLang); restore(); });
@@ -411,7 +408,7 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
     role: 'Worker',
     agent_type: 'claude',
     machine: 'local',
-    state: 'ended',
+    state: 'hibernated',
     ended_at: '2026-12-13T12:00:00Z',
     handoff: { id: 9, state: 'hibernated', trigger: 'hibernate', has_note: true },
   };
@@ -465,10 +462,9 @@ test('UI controllers render warm hibernation controls, hibernated sessions tab a
 
   await loadSessions(true);
   const viewSessions = elementsById.get('view-sessions');
-  const hibTab = findAll(viewSessions, (n) => n.tagName === 'BUTTON' && textOf(n).startsWith(I.tp('wh.tab')))[0];
-  assert.ok(hibTab, 'Hibernated tab must be rendered');
-  hibTab.listeners.click[0]({ stopPropagation() {} });
-  assert.ok(findAll(viewSessions, (n) => n.classList.contains('ss-hib-badge')).length >= 1, 'ss-hib-badge must render on hibernated session row');
+  const chip = findAll(viewSessions, (n) => n.classList.contains('sb-chip'))[0];
+  assert.ok(chip, 'the hibernated session is on the board with the others');
+  assert.ok(findAll(chip, (n) => n.classList.contains('hibernated')).length >= 1, 'its state glyph says hibernated');
 
   const card = peopleCard({
     id: 10,
