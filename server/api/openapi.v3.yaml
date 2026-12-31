@@ -12509,7 +12509,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RepositoryCreateIn'
+              $ref: '#/components/schemas/UiRepositoryCreateIn'
       responses:
         '201':
           description: Successful response
@@ -19892,6 +19892,17 @@ components:
           type: boolean
           title: Without Me
           default: false
+        doc_ids:
+          anyOf:
+            - items:
+                type: integer
+              type: array
+            - type: 'null'
+          title: Doc Ids
+        doc_readonly:
+          type: boolean
+          title: Doc Readonly
+          default: false
       additionalProperties: false
       type: object
       required:
@@ -23329,6 +23340,11 @@ components:
           type: boolean
           title: Keep
           default: false
+        recommended:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Recommended
       additionalProperties: false
       type: object
       title: AddBody
@@ -24855,6 +24871,54 @@ components:
       additionalProperties: false
       type: object
       title: OwnerlessScope
+    UiRepositoryCreateIn:
+      properties:
+        display_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Display Name
+        remote:
+          type: string
+          maxLength: 512
+          title: Remote
+          default: ""
+        path:
+          type: string
+          maxLength: 1024
+          title: Path
+          default: ""
+        role:
+          type: string
+          maxLength: 1000
+          title: Role
+          default: ""
+        machine:
+          type: string
+          maxLength: 100
+          title: Machine
+          default: ""
+        status:
+          type: string
+          maxLength: 20
+          title: Status
+          default: active
+        spaces:
+          anyOf:
+            - items:
+                type: string
+              type: array
+            - type: 'null'
+          title: Spaces
+        all_spaces:
+          type: boolean
+          title: All Spaces
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+        - display_name
+      title: UiRepositoryCreateIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
