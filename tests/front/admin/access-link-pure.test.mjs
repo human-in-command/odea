@@ -48,7 +48,7 @@ test('a refused own code is said in the language of the screen', async () => {
     await loadLanguage(lang);
     setAppLanguage(lang);
     assert.equal(accessLinkRefusalText('wrong_interface_code', undefined), tp('lock.wrong_code'));
-    assert.equal(accessLinkRefusalText('locked', 90), tp('lock.try_again', { temps: '1:30' }));
+    assert.equal(accessLinkRefusalText('locked', 90), tp('access.locked', { minutes: 2 }));
     assert.equal(accessLinkRefusalText('invalid_access_link', undefined), null);
   }
 });
