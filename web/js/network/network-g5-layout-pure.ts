@@ -1,7 +1,7 @@
 import { estimateProjectRadius, externalAnchorsOf, holdSeats, layoutProjectRadial } from './network-circuit-layout-pure.ts';
 import { placeCircuitMacro } from './network-circuit-macro-pure.ts';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.ts';
-import type { Ground } from './network-city-places-pure.ts';
+import type { Ground } from './network-circuit-places-pure.ts';
 import { circularMeanAngle, g5PointAngle, g5ThreadAngle, resolveCompassSlots } from './network-g5-angles-pure.ts';
 import { GLIDE, applyGlide, membership, placesOf, planGlide } from './network-g5-glide-pure.ts';
 import { g5CircleOf, g5SessionPositions, setGuests } from './network-g5-islands-pure.ts';

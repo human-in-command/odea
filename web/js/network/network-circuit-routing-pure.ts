@@ -1,5 +1,5 @@
-import { rerouter } from './network-city-reroute-pure.ts';
-import { distanceToSegment } from './network-city-threads-pure.ts';
+import { rerouter } from './network-circuit-reroute-pure.ts';
+import { distanceToSegment } from './network-circuit-threads-pure.ts';
 
 export const STEP = 11;
 // Step penalties in grid units; negative beside creates parallel corridors.

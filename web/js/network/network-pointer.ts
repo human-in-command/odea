@@ -1,6 +1,6 @@
-import { PICK } from './network-city-threads-pure.ts';
+import { PICK } from './network-circuit-threads-pure.ts';
 import { keptName } from './network-tap-pure.ts';
-import { cityPick } from './network-city-pick.ts';
+import { cityPick } from './network-circuit-pick.ts';
 import { $, navigate } from '../core/core.ts';
 import { NO_REPOSITORY, insideEllipse } from './network-g5-pure.ts';
 import { getSceneCtx, graph as sharedGraph } from './network-graph.ts';

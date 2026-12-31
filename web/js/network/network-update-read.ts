@@ -4,7 +4,7 @@ import { longPeriod, replaySlice, sizeScale } from './network-pure.ts';
 import { collectB2SharingModel, nodeVisibleUnderLayers } from '../threads/share-pure.ts';
 import { getWindowHours, keepPlaces, sceneWindow, threadLiveliness } from './network-view-state.ts';
 import { replayCut, temperature } from './network-timeline.ts';
-import { markThen } from './network-city-places-pure.ts';
+import { markThen } from './network-circuit-places-pure.ts';
 import { graph } from './network-graph.ts';
 import { humKey, sessKey } from './network-facts.ts';
 import { humanThreadIdsByUser } from '../participants/human-presence-pure.ts';

@@ -1,8 +1,8 @@
 import { api } from '../core/core.ts';
 import { currentContextFilter } from '../core/context-filter.ts';
 import { contextMode } from '../core/context-filter-pure.ts';
-import { blockOf, callsOf, lastCall, pastRead, readStillCurrent } from './network-city-past-pure.ts';
-import type { Block } from './network-city-past-pure.ts';
+import { blockOf, callsOf, lastCall, pastRead, readStillCurrent } from './network-circuit-past-pure.ts';
+import type { Block } from './network-circuit-past-pure.ts';
 import { cacheLifetimeMinutes } from './network-signs-pure.ts';
 import { retryDelay } from './network-temporal-history-pure.ts';
 import type { Apiv3SessionCacheLifetime, Reply } from '../../../tests/front/types/api.generated.js';

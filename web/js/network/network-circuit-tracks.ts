@@ -7,9 +7,9 @@ import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIGHT, CIRCUIT_GOLD_LIT, 
 import { SLOT_COLORS_LIGHT } from '../core/tints-pure.ts';
 import { lightProjectOf } from './network-view-colors-pure.ts';
 import { repoG5 } from './network-g5-facts.ts';
-import { THREAD_LIFT, groundRing } from './network-city-threads-pure.ts';
-import { pieceOf } from './network-city-tracks-pure.ts';
-import { theHuman } from './network-city-rings.ts';
+import { THREAD_LIFT, groundRing } from './network-circuit-threads-pure.ts';
+import { pieceOf } from './network-circuit-routing-pure.ts';
+import { theHuman } from './network-circuit-rings.ts';
 import { editorialGoldMat, editorialMetalConfig, editorialSilverMat } from './network-metal.ts';
 import { paletteScene } from './network-palette.ts';
 import { shownOf } from './network-sieve.ts';

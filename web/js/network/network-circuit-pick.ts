@@ -1,9 +1,9 @@
-import { cityWidth } from './network-city-places-pure.ts';
-import { wiresOf } from './network-city-rings.ts';
-import { RING } from './network-city-rings-pure.ts';
-import { ROUND } from './network-city-tracks-pure.ts';
-import type { Board } from './network-city-tracks-pure.ts';
-import { PICK, distanceToSegment, firstHit } from './network-city-threads-pure.ts';
+import { cityWidth } from './network-circuit-places-pure.ts';
+import { wiresOf } from './network-circuit-rings.ts';
+import { RING } from './network-circuit-rings-pure.ts';
+import { ROUND } from './network-circuit-routing-pure.ts';
+import type { Board } from './network-circuit-routing-pure.ts';
+import { PICK, distanceToSegment, firstHit } from './network-circuit-threads-pure.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { rayToTower } from './network-circuit-size-pure.ts';
 import { graph } from './network-graph.ts';

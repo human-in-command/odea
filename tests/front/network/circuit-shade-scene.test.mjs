@@ -30,7 +30,7 @@ globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {};
 globalThis.devicePixelRatio = 1;
 
-const { towerColor } = await import('../../../web/js/network/network-city-batches.ts');
+const { towerColor } = await import('../../../web/js/network/network-circuit-batches.ts');
 const { projectTints } = await import('../../../web/js/network/network-circuit-tracks.ts');
 const { forgetPalette } = await import('../../../web/js/network/network-palette.ts');
 const { SLOT_COLORS_LIGHT } = await import('../../../web/js/core/tints-pure.ts');

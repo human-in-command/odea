@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PICK, distanceToSegment, firstHit, groundRing, thereAt } from '../../../web/js/network/network-city-threads-pure.ts';
+import { PICK, distanceToSegment, firstHit, groundRing, thereAt } from '../../../web/js/network/network-circuit-threads-pure.ts';
 
 test('a ring lies flat', () => {
   const points = groundRing({ x: 0, z: 0 }, 7, 1.3);

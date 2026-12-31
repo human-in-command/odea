@@ -16,7 +16,7 @@ import { clearReturnVeil, noteRead, resumeScene } from './network-bundle.ts';
 import { beginNetworkOpen, markNetworkOpenStep } from './network-open-telemetry.ts';
 import { consumeNetworkTabReturn, enterNetworkRedraw, noteNetworkTabReturn } from './network-redraw-telemetry.ts';
 import { hoverHighlight, onNodeHover } from './network-pointer.ts';
-import { keepHead } from './network-city-heads.ts';
+import { keepHead } from './network-circuit-heads.ts';
 import { oneProposeForOne } from './network-one-to-one.ts';
 import { t as tr } from '../i18n/i18n.ts';
 import { missedTick } from '../core/core-pure.ts';

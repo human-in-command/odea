@@ -63,7 +63,7 @@ export async function mountElectrons({ reducedMotion = false } = {}) {
     return graph.cityMessages.filter((m) => m.renderOrder === 5.2);
   }
   async function layTracks(rendering) {
-    const { drawCityThreads } = await import(`${js}network-city-threads.ts`);
+    const { drawCityThreads } = await import(`${js}network-circuit-threads.ts`);
     renders.selectRendered(rendering);
     Object.assign(graph, { ringColors: null, cityRouter: null, cityLines: [], cityGold: null,
       cityLinesSig: '', netEnds: null, hlNode: null, tviz: new Map(), aviz: new Map(), hviz: new Map(),

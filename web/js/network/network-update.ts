@@ -23,7 +23,7 @@ import { onPlanSettled, planSearchPending } from './network-circuit-plan.ts';
 import { hostHiddenDuringSearch, markFramingDue, takeFramingDue } from './network-g5-defer-pure.ts';
 import { g5ActivitySig } from './network-panel-diff-pure.ts';
 import { sessionWorks } from './network-session-state.ts';
-import { markThen } from './network-city-places-pure.ts';
+import { markThen } from './network-circuit-places-pure.ts';
 import { barRests, canStep, stepValues } from './network-step-pure.ts';
 import { replaySlice } from './network-pure.ts';
 import { replayPlaying, temperature } from './network-timeline.ts';

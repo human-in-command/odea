@@ -29,8 +29,8 @@ const load = (path) => import(new URL(`../../../web/js/${path}`, import.meta.url
 await load('network/network.ts');
 await load('network/network-update.ts');
 const { graph } = await load('network/network-graph.ts');
-const { answerTidy } = await load('network/network-city-worker.ts');
-const { trackRouter } = await load('network/network-city-tracks-pure.ts');
+const { answerTidy } = await load('network/network-circuit-worker.ts');
+const { trackRouter } = await load('network/network-circuit-routing-pure.ts');
 const { g5Model } = await load('network/network-g5-window-pure.ts');
 const { circuitPlanKey, searchCircuitPlan } = await load('network/network-g5-layout-pure.ts');
 const { forgetLayout, setG5 } = await load('network/network-g5.ts');

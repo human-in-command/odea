@@ -1,7 +1,7 @@
 
 import { replayCut } from './network-timeline.ts';
 import { TIE_PX, airOf, boxesMeet, citySlot, shiftInside, stemBox, stepAside, tieOf } from './network-labels-pure.ts';
-import { towerBoxes } from './network-city-pick.ts';
+import { towerBoxes } from './network-circuit-pick.ts';
 import { $, appendAll, clear, doSessionName, h, sessionState } from '../core/core.ts';
 import { DAY_CURVE, accountOf, armedWakeup, labelRankG5, lastActivity, machineOf } from './network-pure.ts';
 import { GAUGE_THRESHOLD, measureAge } from '../participants/participants.ts';
@@ -186,7 +186,7 @@ export function resolveTags(pending: PendingTag[], wL: number, hTotal: number, h
 export type Box = { g: number; d: number; h2: number; b: number; owner?: string };
 export type Islands = { obstacles: Box[]; ellipses: Parameters<typeof withSomeoneElse>[1] };
 
-function placeInCity(
+function placeInCircuit(
   p: PendingTag,
   cands: Box[],
   free: (q: Box) => boolean,
@@ -315,7 +315,7 @@ export function resolveTagsG5(
       bx = { g: bx.g + dx, d: bx.d + dx, h2: bx.h2 + dy, b: bx.b + dy };
       if (p.hum) bx = stepAside(bx, (q: Box) => free(q, false));
     } else {
-      bx = placeInCity(p, positioned(p, p.w), (q: Box) => free(q, true), within, placed, towers, islands);
+      bx = placeInCircuit(p, positioned(p, p.w), (q: Box) => free(q, true), within, placed, towers, islands);
     }
     if (!read) p.el.__on = !!bx;
     if (p.key !== hover) p.el.__at = bx && { x: (bx.g + bx.d) / 2, b: bx.b, box: bx };

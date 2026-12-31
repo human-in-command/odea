@@ -1,12 +1,12 @@
 import { DA } from './network-style.ts';
-import { THREAD_LIFT } from './network-city-threads-pure.ts';
-import { footOf } from './network-city-bases-pure.ts';
-import { theHuman } from './network-city-rings.ts';
-import { askBoard, standOf, threadNets } from './network-city-threads.ts';
+import { THREAD_LIFT } from './network-circuit-threads-pure.ts';
+import { footOf } from './network-circuit-bases-pure.ts';
+import { theHuman } from './network-circuit-rings.ts';
+import { askBoard, standOf, threadNets } from './network-circuit-threads.ts';
 import { CIRCUIT_HUMAN } from './network-circuit-tracks-pure.ts';
 import { stepHeights } from './network-step-pure.ts';
 import { G5_CAMERA, GLIDE_STEP_MS, repoG5 } from './network-g5-facts.ts';
-import { CITY_HEIGHT, cityWorkShare, writtenCounts } from './network-city-places-pure.ts';
+import { CITY_HEIGHT, cityWorkShare, writtenCounts } from './network-circuit-places-pure.ts';
 import { circuitHeight, circuitRadius, tallestHeight } from './network-circuit-size-pure.ts';
 import { isHibernatedSession, liveContextMetrics } from '../sessions/warm-hibernate-pure.ts';
 import { G5, GLIDE, columnHead, layoutG5 } from './network-g5-pure.ts';

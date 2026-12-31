@@ -8,7 +8,7 @@ import type {
   CircuitPendingSnapshot, CircuitPlateSnapshot, CircuitTowerSnapshot,
 } from './network-circuit-names-pure.ts';
 import { CIRCUIT_HUMAN, CIRCUIT_VIA } from './network-circuit-tracks-pure.ts';
-import { theHuman } from './network-city-rings.ts';
+import { theHuman } from './network-circuit-rings.ts';
 import { G5, columnHead } from './network-g5-measures-pure.ts';
 import { graph } from './network-graph.ts';
 import { toolOf } from './network-identity-pure.ts';

@@ -1,7 +1,7 @@
 import { graph } from './network-graph.ts';
 import { g5Model } from './network-g5-window-pure.ts';
 import { circuitPlanKey, peekCircuitPlan, provideCircuitPlan } from './network-g5-layout-pure.ts';
-import { planWorker } from './network-city-worker.ts';
+import { planWorker } from './network-circuit-worker.ts';
 import { answerApplies, cleared, nextAsked, planDecision } from './network-circuit-plan-pure.ts';
 import type { PlanSearchState, PlanStatus } from './network-circuit-plan-pure.ts';
 import type { Entry, Settings } from './network-g5-measures-pure.ts';

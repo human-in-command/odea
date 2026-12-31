@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TIMING, eased, fadeAt, glideAt, glideClock, glidePlan, groundAt, islandSessionsForTidy, itemAt, lookingClose, noteSharing, pending, reaimGlide, sharingOf, stepClock, tidyDue } from '../../../web/js/network/network-circuit-tidy-pure.ts';
-import { tidyProjects } from '../../../web/js/network/network-city-plan-pure.ts';
+import { tidyProjects } from '../../../web/js/network/network-circuit-project-tidy-pure.ts';
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 import { G5, layoutG5 } from '../../../web/js/network/network-g5-pure.ts';
 

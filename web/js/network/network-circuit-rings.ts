@@ -1,8 +1,8 @@
-import { groundRing } from './network-city-threads-pure.ts';
+import { groundRing } from './network-circuit-threads-pure.ts';
 import { BLOCK_HEIGHT } from './network-circuit-size-pure.ts';
-import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-city-rings-pure.ts';
-import type { Point, Ring } from './network-city-rings-pure.ts';
-import { trackWidth } from './network-city-tracks-pure.ts';
+import { RING, archOf, crossedRibbon, placeRings, riseOf } from './network-circuit-rings-pure.ts';
+import type { Point, Ring } from './network-circuit-rings-pure.ts';
+import { trackWidth } from './network-circuit-routing-pure.ts';
 import { graph } from './network-graph.ts';
 import { colorsHuman, paletteScene } from './network-palette.ts';
 import { releaseLater } from './network-release.ts';

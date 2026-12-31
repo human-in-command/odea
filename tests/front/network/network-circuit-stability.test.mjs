@@ -16,14 +16,14 @@ setAppLanguage('en');
 const { sessKey } = await load('network/network-facts.ts');
 const { graph } = await load('network/network-graph.ts');
 const { buildSessions, buildHumans, newBuild } = await load('network/network-update-nodes.ts');
-const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-city-threads.ts');
+const { askBoard, drawCityThreads, standOf, threadNets } = await load('network/network-circuit-threads.ts');
 const { finishG5, setG5 } = await load('network/network-g5.ts');
 const { layoutG5 } = await load('network/network-g5-pure.ts');
 const { syncLabels } = await load('network/network-update-labels.ts');
 const { sessionTag } = await load('network/network-tags.ts');
 const { resolveCircuitNames } = await load('network/network-circuit-names.ts');
 const { selectRendered } = await load('network/network-renders.ts');
-const { THREAD_LIFT } = await load('network/network-city-threads-pure.ts');
+const { THREAD_LIFT } = await load('network/network-circuit-threads-pure.ts');
 const { NAME_GAP_PX } = await load('network/network-view-names-pure.ts');
 
 const { THREE: T } = createFakeVendor3D();

@@ -4,10 +4,10 @@ import { PLATE_MIN_PX, repoG5 } from './network-g5-facts.ts';
 import { currentZone } from './network-zone.ts';
 import { sceneGraph } from './network-facts.ts';
 import { rendered } from './network-renders.ts';
-import { viewZoomedIn } from './network-city-heads.ts';
+import { viewZoomedIn } from './network-circuit-heads.ts';
 import { circuitPlateScale, circuitProjectPolicy } from './network-circuit-names-pure.ts';
 import { TEAM_SPOTS, boxesMeet, citySlot, platesLift, shiftInside } from './network-labels-pure.ts';
-import { towerBoxes } from './network-city-pick.ts';
+import { towerBoxes } from './network-circuit-pick.ts';
 
 const PHONE_VIEW_PX = 600, PHONE_PLATE = 0.6;
 

@@ -1,5 +1,5 @@
-import type { Citizen, Ground } from './network-city-places-pure.ts';
-import type { Net } from './network-city-seating-pure.ts';
+import type { Citizen, Ground } from './network-circuit-places-pure.ts';
+import type { Net } from './network-circuit-seating-pure.ts';
 
 
 const nameOf = (n: Citizen) => n.chain || n.id;

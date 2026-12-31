@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { G5 } from '../../../web/js/network/network-g5-measures-pure.ts';
 import { CIRCUIT_CROSS, CIRCUIT_GOLD_HOT, CIRCUIT_GOLD_LIT } from '../../../web/js/network/network-palette-pure.ts';
 import { chamferRing, circuitRibbonOf, circuitShownTracks, circuitTrackWidth, dedupeTrackWays, heatTier, HEAT_TIERS, ringAcrossProfile, ringPerpProfile, tierFinish, tierPadOpacity, tierTrackOpacity, trackHeat, trackOpacity, CIRCUIT_HUMAN, CIRCUIT_ROUTING, trackLift } from '../../../web/js/network/network-circuit-tracks-pure.ts';
-import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-city-tracks-pure.ts';
+import { ROUND, clearSpot, lengthOf, pointAt, trackRouter, waysOf } from '../../../web/js/network/network-circuit-routing-pure.ts';
 
 import { layoutProjectRadial } from '../../../web/js/network/network-circuit-layout-pure.ts';
 

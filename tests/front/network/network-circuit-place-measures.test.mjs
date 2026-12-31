@@ -1,7 +1,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cityWorkShare, families, cityWidth, writtenCounts } from '../../../web/js/network/network-city-places-pure.ts';
+import { cityWorkShare, families, cityWidth, writtenCounts } from '../../../web/js/network/network-circuit-places-pure.ts';
 
 let born = 0;
 const session = (code, launcher = null) => ({ id: `s:${code}`, code, chain: code, launcher, started: ++born });
