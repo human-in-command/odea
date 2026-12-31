@@ -45,8 +45,8 @@ func TestListForYouHistoryEntrySessionEndEncryptedPG17(t *testing.T) {
 			VALUES ($1, $2, 'claude-code', 'push', $3, $3) RETURNING id
 		`, agentID, code, now)
 	}
-	targetID := session("enc-target")
-	requesterID := session("enc-requester")
+	targetID := session("enct1")
+	requesterID := session("encr1")
 
 	sealed, err := domain.SealContent(ring, domain.OwnerContentScope("session_termination_requests", "reason", userID), "The work is done.")
 	if err != nil {
