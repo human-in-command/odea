@@ -5,7 +5,6 @@ import (
 	"log/slog"
 	"net/http"
 
-	"odea/server/internal/adapters/httpapi/httpx"
 	launchapp "odea/server/internal/app/launch"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -27,7 +26,6 @@ type Deps struct {
 	DBReady bool
 
 	Launches *launchapp.Service
-	Reads    *httpx.ReadModel
 
 	VerifyThreadLaunchAccess  func(ctx context.Context, actor domain.Actor, threadID int64) error
 	RecordRepoApprovalRefusal func(ctx context.Context, actor domain.Actor, machine, tool, cwd string, err error)
@@ -71,10 +69,6 @@ func requireCallbacks(deps Deps) {
 			panic("launchhttp.Register: " + callback.name + " is required")
 		}
 	}
-}
-
-func (h *Handler) reads() *httpx.ReadModel {
-	return h.deps.Reads
 }
 
 func (h *Handler) registerRoutes(mux *http.ServeMux) {

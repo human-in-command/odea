@@ -490,7 +490,6 @@ func (rt *Router) registerLaunchRoutes() {
 		Logger:                    rt.deps.Logger,
 		DBReady:                   rt.deps.DBReady,
 		Launches:                  rt.deps.Launches,
-		Reads:                     rt.reads(),
 		VerifyThreadLaunchAccess:  rt.verifyThreadLaunchAccess,
 		RecordRepoApprovalRefusal: rt.recordRepoApprovalRefusal,
 		IsNewcomerGuideActive:     rt.isNewcomerGuideActive,
