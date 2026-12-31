@@ -48,7 +48,7 @@ func ToolAccountStores(repo *postgres.OrchestrationRepo) toolaccountsapp.Stores 
 		InstallAccounts:    repo,
 		MachineAccess:      repo,
 		ManagedCredentials: repo,
-		Entrustments:       repo,
+		Requests:           repo,
 		ThreadLines:        repo,
 		Requesters:         repo,
 		Launches:           repo,

@@ -27,8 +27,8 @@ type entrustable struct {
 	stops    []string
 }
 
-func (s *Service) AskKeyEntrustment(ctx context.Context, actor domain.Actor, accountID int64, machineName string, threadID int64) (toolaccountsports.KeyEntrustment, bool, error) {
-	var none toolaccountsports.KeyEntrustment
+func (s *Service) AskKeyEntrustment(ctx context.Context, actor domain.Actor, accountID int64, machineName string, threadID int64) (toolaccountsports.SubscriptionRequest, bool, error) {
+	var none toolaccountsports.SubscriptionRequest
 	if refusal := domain.CheckEntrustmentAsker(actor); refusal != nil {
 		return none, false, refusal
 	}
@@ -44,12 +44,12 @@ func (s *Service) AskKeyEntrustment(ctx context.Context, actor domain.Actor, acc
 		return none, false, err
 	}
 	now := s.clock.Now().UTC()
-	var request toolaccountsports.KeyEntrustment
+	var request toolaccountsports.SubscriptionRequest
 	var created bool
 	var line entrustmentLine
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var txErr error
-		request, created, txErr = s.stores.Entrustments.RecordEntrustment(txCtx, domain.CredentialEntrustment{
+		request, created, txErr = s.stores.Requests.RecordRequest(txCtx, domain.SubscriptionRequest{
 			OwnerUserID: actor.UserID, ToolAccountID: accountID, MachineID: found.machine.ID,
 			AccountKey: found.identity, StopsTools: found.stops,
 			RequesterSessionID: &actor.SessionID, ThreadID: &threadID,
@@ -77,8 +77,8 @@ func openEntrustmentRefusal(machine string) *domain.Refusal {
 		"Wait for its answer, or ask the owner to refuse it in For You.")
 }
 
-func (s *Service) EntrustKeyFromScreen(ctx context.Context, actor domain.Actor, accountID int64, machineName string, confirm bool) (toolaccountsports.KeyEntrustment, error) {
-	var none toolaccountsports.KeyEntrustment
+func (s *Service) EntrustKeyFromScreen(ctx context.Context, actor domain.Actor, accountID int64, machineName string, confirm bool) (toolaccountsports.SubscriptionRequest, error) {
+	var none toolaccountsports.SubscriptionRequest
 	if refusal := domain.CheckEntrustmentAnswerer(actor); refusal != nil {
 		return none, refusal
 	}
@@ -90,12 +90,12 @@ func (s *Service) EntrustKeyFromScreen(ctx context.Context, actor domain.Actor, 
 		return none, confirmEntrustmentRefusal(found)
 	}
 	now := s.clock.Now().UTC()
-	var request toolaccountsports.KeyEntrustment
+	var request toolaccountsports.SubscriptionRequest
 	var line entrustmentLine
 	err = s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		var created bool
 		var txErr error
-		request, created, txErr = s.stores.Entrustments.RecordEntrustment(txCtx, domain.CredentialEntrustment{
+		request, created, txErr = s.stores.Requests.RecordRequest(txCtx, domain.SubscriptionRequest{
 			OwnerUserID: actor.UserID, ToolAccountID: accountID, MachineID: found.machine.ID,
 			AccountKey: found.identity, StopsTools: found.stops,
 			CreatedAt: now, ExpiresAt: now.Add(domain.CredentialEntrustmentAnswerTTL),
@@ -130,13 +130,13 @@ func confirmEntrustmentRefusal(found entrustable) *domain.Refusal {
 	return domain.Conflict(apiv3.CodeConfirmationRequired, why, "Confirm to entrust the key (confirm=true).")
 }
 
-func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.KeyEntrustment, error) {
-	var none toolaccountsports.KeyEntrustment
+func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
+	var none toolaccountsports.SubscriptionRequest
 	if refusal := domain.CheckEntrustmentAnswerer(actor); refusal != nil {
 		return none, refusal
 	}
 	now := s.clock.Now().UTC()
-	var request toolaccountsports.KeyEntrustment
+	var request toolaccountsports.SubscriptionRequest
 	var line entrustmentLine
 	var outdated *domain.Refusal
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
@@ -154,7 +154,7 @@ func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor,
 		}
 		if outdated = domain.CheckEntrustmentStops(locked.StopsTools, found.stops); outdated != nil {
 			locked.StopsTools = found.stops
-			return s.stores.Entrustments.SaveEntrustment(txCtx, locked.CredentialEntrustment)
+			return s.stores.Requests.SaveRequest(txCtx, locked.SubscriptionRequest)
 		}
 		request, line, txErr = s.approveEntrustment(txCtx, actor, locked, found, now)
 		return txErr
@@ -169,13 +169,13 @@ func (s *Service) ApproveKeyEntrustment(ctx context.Context, actor domain.Actor,
 	return request, nil
 }
 
-func (s *Service) RefuseKeyEntrustment(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.KeyEntrustment, error) {
-	var none toolaccountsports.KeyEntrustment
+func (s *Service) RefuseKeyEntrustment(ctx context.Context, actor domain.Actor, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
+	var none toolaccountsports.SubscriptionRequest
 	if refusal := domain.CheckEntrustmentAnswerer(actor); refusal != nil {
 		return none, refusal
 	}
 	now := s.clock.Now().UTC()
-	var request toolaccountsports.KeyEntrustment
+	var request toolaccountsports.SubscriptionRequest
 	var line entrustmentLine
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
 		locked, txErr := s.lockPendingEntrustment(txCtx, actor, requestID, now)
@@ -194,21 +194,21 @@ func (s *Service) RefuseKeyEntrustment(ctx context.Context, actor domain.Actor, 
 	return request, nil
 }
 
-func (s *Service) lockPendingEntrustment(ctx context.Context, actor domain.Actor, requestID int64, now time.Time) (toolaccountsports.KeyEntrustment, error) {
-	locked, err := s.stores.Entrustments.LockEntrustment(ctx, actor.UserID, requestID)
+func (s *Service) lockPendingEntrustment(ctx context.Context, actor domain.Actor, requestID int64, now time.Time) (toolaccountsports.SubscriptionRequest, error) {
+	locked, err := s.stores.Requests.LockRequest(ctx, actor.UserID, requestID)
 	if errors.Is(err, domain.ErrNotFound) {
 		return locked, domain.NotFound(apiv3.CodeNotFound, "Request not found.", "Reload For You.")
 	}
 	if err != nil {
 		return locked, err
 	}
-	if refusal := domain.CheckEntrustmentAnswer(locked.CredentialEntrustment, now); refusal != nil {
+	if refusal := domain.CheckEntrustmentAnswer(locked.SubscriptionRequest, now); refusal != nil {
 		return locked, refusal
 	}
 	return locked, nil
 }
 
-func (s *Service) approveEntrustment(ctx context.Context, actor domain.Actor, request toolaccountsports.KeyEntrustment, found entrustable, now time.Time) (toolaccountsports.KeyEntrustment, entrustmentLine, error) {
+func (s *Service) approveEntrustment(ctx context.Context, actor domain.Actor, request toolaccountsports.SubscriptionRequest, found entrustable, now time.Time) (toolaccountsports.SubscriptionRequest, entrustmentLine, error) {
 	var none entrustmentLine
 	if refusal := domain.CheckCredentialKeyLasts(s.contentKeyState); refusal != nil {
 		return request, none, refusal
@@ -243,7 +243,7 @@ func (s *Service) approveEntrustment(ctx context.Context, actor domain.Actor, re
 	return request, line, err
 }
 
-func (s *Service) announceEntrustmentAction(ctx context.Context, request toolaccountsports.KeyEntrustment, line entrustmentLine, now time.Time) {
+func (s *Service) announceEntrustmentAction(ctx context.Context, request toolaccountsports.SubscriptionRequest, line entrustmentLine, now time.Time) {
 	if request.ActionID != nil {
 		s.publishMachineWake(ctx, request.MachineID, domain.LiveActionRequested{
 			ActionID: *request.ActionID, MachineID: request.MachineID, Type: apiv3.ActionAccountCredentialEntrust,
@@ -252,25 +252,25 @@ func (s *Service) announceEntrustmentAction(ctx context.Context, request toolacc
 	s.publishEntrustmentLine(ctx, line, now)
 }
 
-func (s *Service) moveEntrustment(ctx context.Context, request toolaccountsports.KeyEntrustment, now time.Time) (entrustmentLine, error) {
-	if err := s.stores.Entrustments.SaveEntrustment(ctx, request.CredentialEntrustment); err != nil {
+func (s *Service) moveEntrustment(ctx context.Context, request toolaccountsports.SubscriptionRequest, now time.Time) (entrustmentLine, error) {
+	if err := s.stores.Requests.SaveRequest(ctx, request.SubscriptionRequest); err != nil {
 		return entrustmentLine{}, err
 	}
 	return s.sayEntrustment(ctx, request, now)
 }
 
-func (s *Service) sayEntrustment(ctx context.Context, request toolaccountsports.KeyEntrustment, now time.Time) (entrustmentLine, error) {
-	text := domain.EntrustmentLine(request.CredentialEntrustment, request.Label, request.Machine)
+func (s *Service) sayEntrustment(ctx context.Context, request toolaccountsports.SubscriptionRequest, now time.Time) (entrustmentLine, error) {
+	text := domain.EntrustmentLine(request.SubscriptionRequest, request.Label, request.Machine)
 	answered := request.State != apiv3.CredentialEntrustmentPending && request.State != apiv3.CredentialEntrustmentApproved
 	if answered && request.RequesterSessionID != nil {
-		if err := s.stores.Requesters.NotifyEntrustmentRequester(ctx, *request.RequesterSessionID, text, now); err != nil {
+		if err := s.stores.Requesters.NotifyRequester(ctx, *request.RequesterSessionID, text, now); err != nil {
 			return entrustmentLine{}, err
 		}
 	}
 	return s.postEntrustmentText(ctx, request, text, now)
 }
 
-func (s *Service) postEntrustmentText(ctx context.Context, request toolaccountsports.KeyEntrustment, text string, now time.Time) (entrustmentLine, error) {
+func (s *Service) postEntrustmentText(ctx context.Context, request toolaccountsports.SubscriptionRequest, text string, now time.Time) (entrustmentLine, error) {
 	if request.ThreadID == nil {
 		return entrustmentLine{}, nil
 	}
@@ -343,11 +343,11 @@ func (s *Service) ReceiveEntrustedKey(ctx context.Context, actor domain.Actor, a
 		return refusal
 	}
 	now := s.clock.Now().UTC()
-	var request toolaccountsports.KeyEntrustment
+	var request toolaccountsports.SubscriptionRequest
 	var line entrustmentLine
 	var rejected error
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		locked, txErr := s.stores.Entrustments.LockEntrustmentByAction(txCtx, actionID)
+		locked, txErr := s.stores.Requests.LockRequestByAction(txCtx, actionID)
 		if errors.Is(txErr, domain.ErrNotFound) {
 			return domain.NotFound(apiv3.CodeNotFound, "No key is expected for this action.", "Nothing was stored.")
 		}
@@ -358,7 +358,7 @@ func (s *Service) ReceiveEntrustedKey(ctx context.Context, actor domain.Actor, a
 		if txErr != nil {
 			return txErr
 		}
-		if refusal := domain.CheckEntrustedKeyArrival(locked.CredentialEntrustment, action, actor, now); refusal != nil {
+		if refusal := domain.CheckEntrustedKeyArrival(locked.SubscriptionRequest, action, actor, now); refusal != nil {
 			return refusal
 		}
 		request = locked
@@ -389,7 +389,7 @@ func (s *Service) ReceiveEntrustedKey(ctx context.Context, actor domain.Actor, a
 	return nil
 }
 
-func (s *Service) checkArrivedKey(ctx context.Context, request toolaccountsports.KeyEntrustment, key domain.APIKey) (apiv3.CredentialEntrustmentFailure, *domain.Refusal, error) {
+func (s *Service) checkArrivedKey(ctx context.Context, request toolaccountsports.SubscriptionRequest, key domain.APIKey) (apiv3.CredentialEntrustmentFailure, *domain.Refusal, error) {
 	found, err := s.entrustableKey(ctx, request.OwnerUserID, request.ToolAccountID, request.Machine)
 	var changed *domain.Refusal
 	if errors.As(err, &changed) {
@@ -408,7 +408,7 @@ func (s *Service) checkArrivedKey(ctx context.Context, request toolaccountsports
 	return "", nil, nil
 }
 
-func (s *Service) storeEntrustedKey(ctx context.Context, request toolaccountsports.KeyEntrustment, key domain.APIKey, now time.Time) error {
+func (s *Service) storeEntrustedKey(ctx context.Context, request toolaccountsports.SubscriptionRequest, key domain.APIKey, now time.Time) error {
 	if s.secretKeys == nil {
 		return domain.CheckCredentialKeyLasts("")
 	}
@@ -428,7 +428,7 @@ func (s *Service) SettleKeyEntrustResult(ctx context.Context, action domain.Acti
 	if raw, ok := payload["reason_code"]; ok {
 		_ = json.Unmarshal(raw, &reason)
 	}
-	request, err := s.stores.Entrustments.LockEntrustmentByAction(ctx, action.ID)
+	request, err := s.stores.Requests.LockRequestByAction(ctx, action.ID)
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return "", nil, nil, err
 	}
@@ -460,7 +460,7 @@ func (s *Service) ApplyKeyEntrustInTx(txCtx context.Context, updated domain.Acti
 	if updated.Type != apiv3.ActionAccountCredentialEntrust || updated.State == domain.ActionStateDone {
 		return 0, 0, nil
 	}
-	request, err := s.stores.Entrustments.LockEntrustmentByAction(txCtx, updated.ID)
+	request, err := s.stores.Requests.LockRequestByAction(txCtx, updated.ID)
 	if errors.Is(err, domain.ErrNotFound) || err == nil && request.State != apiv3.CredentialEntrustmentApproved {
 		return 0, 0, nil
 	}
@@ -476,10 +476,10 @@ func (s *Service) ApplyKeyEntrustInTx(txCtx context.Context, updated domain.Acti
 }
 
 func (s *Service) sayProviderAnswer(ctx context.Context, accountID int64, state domain.CredentialState) error {
-	if s.stores.Entrustments == nil {
+	if s.stores.Requests == nil {
 		return nil
 	}
-	request, err := s.stores.Entrustments.RecordEntrustmentProviderAnswer(ctx, accountID, state)
+	request, err := s.stores.Requests.RecordProviderAnswer(ctx, accountID, state)
 	if errors.Is(err, domain.ErrNotFound) {
 		return nil
 	}
@@ -489,7 +489,7 @@ func (s *Service) sayProviderAnswer(ctx context.Context, accountID int64, state 
 	now := s.clock.Now().UTC()
 	text := domain.EntrustmentProviderLine(request.Label, state)
 	if request.RequesterSessionID != nil {
-		if err := s.stores.Requesters.NotifyEntrustmentRequester(ctx, *request.RequesterSessionID, text, now); err != nil {
+		if err := s.stores.Requesters.NotifyRequester(ctx, *request.RequesterSessionID, text, now); err != nil {
 			return err
 		}
 	}
@@ -497,14 +497,14 @@ func (s *Service) sayProviderAnswer(ctx context.Context, accountID int64, state 
 	return err
 }
 
-func (s *Service) ExpireKeyEntrustments(ctx context.Context, now time.Time) (int, error) {
-	if s.stores.Entrustments == nil {
+func (s *Service) ExpireSubscriptionRequests(ctx context.Context, now time.Time) (int, error) {
+	if s.stores.Requests == nil {
 		return 0, nil
 	}
 	var lines []entrustmentLine
 	var closed int
 	err := s.tx.WithinTx(ctx, func(txCtx context.Context) error {
-		expired, err := s.stores.Entrustments.ExpireEntrustments(txCtx, now)
+		expired, err := s.stores.Requests.ExpireRequests(txCtx, now)
 		if err != nil {
 			return err
 		}

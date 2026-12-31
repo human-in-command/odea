@@ -29,7 +29,7 @@ type ForYouPayloadJSON struct {
 	GatewayProposals       []forYouGatewayProposalJSON      `json:"gateway_proposals"`
 	Guide                  *domain.NewcomerGuide            `json:"guide"`
 	JoinRequests           []ForYouJoinRequestJSON          `json:"join_requests"`
-	KeyEntrustments        []ForYouKeyEntrustmentJSON       `json:"key_entrustments"`
+	SubscriptionRequests   []ForYouSubscriptionRequestJSON  `json:"subscription_requests"`
 	LaunchConsents         []apiv3.LaunchConsentCard        `json:"launch_consents"`
 	NewLogins              []forYouLoginJSON                `json:"new_logins"`
 	PendingAgentInvites    []forYouAgentInviteJSON          `json:"pending_agent_invites"`
@@ -48,27 +48,27 @@ type ForYouPayloadJSON struct {
 
 // forYouSections are the lists of the For You payload.
 type forYouSections struct {
-	questions        []ForYouQuestionJSON
-	threads          []forYouThreadJSON
-	documents        []DeckInboxItemJSON
-	decks            []DeckInboxItemJSON
-	compactions      []ForYouCompactionJSON
-	contextSessions  []ForYouContextSessionJSON
-	joinRequests     []ForYouJoinRequestJSON
-	handoffs         []forYouHandoffJSON
-	permissions      []httpx.PermissionCard
-	disconnections   []forYouDisconnectionJSON
-	alerts           []forYouProjectAlertJSON
-	newLogins        []forYouLoginJSON
-	enrollments      []httpx.EnrollmentJSON
-	factorChanges    []ForYouFactorChangeJSON
-	pendingInvites   []forYouAgentInviteJSON
-	gatewayProposals []forYouGatewayProposalJSON
-	launchConsents   []apiv3.LaunchConsentCard
-	sessionEnds      []ForYouSessionEndJSON
-	secretApprovals  []ForYouSecretApprovalJSON
-	keyEntrustments  []ForYouKeyEntrustmentJSON
-	presenceErr      error
+	questions            []ForYouQuestionJSON
+	threads              []forYouThreadJSON
+	documents            []DeckInboxItemJSON
+	decks                []DeckInboxItemJSON
+	compactions          []ForYouCompactionJSON
+	contextSessions      []ForYouContextSessionJSON
+	joinRequests         []ForYouJoinRequestJSON
+	handoffs             []forYouHandoffJSON
+	permissions          []httpx.PermissionCard
+	disconnections       []forYouDisconnectionJSON
+	alerts               []forYouProjectAlertJSON
+	newLogins            []forYouLoginJSON
+	enrollments          []httpx.EnrollmentJSON
+	factorChanges        []ForYouFactorChangeJSON
+	pendingInvites       []forYouAgentInviteJSON
+	gatewayProposals     []forYouGatewayProposalJSON
+	launchConsents       []apiv3.LaunchConsentCard
+	sessionEnds          []ForYouSessionEndJSON
+	secretApprovals      []ForYouSecretApprovalJSON
+	subscriptionRequests []ForYouSubscriptionRequestJSON
+	presenceErr          error
 	// unread names the parts of the context reads that could not be read.
 	unread *uiapp.UnreadParts
 }
@@ -78,25 +78,25 @@ func (h *Handler) BuildUIForYouJSON(ctx context.Context, actor domain.Actor, dat
 	now := h.deps.Clock.Now().UTC()
 	timer := httpx.StageTimerFromContext(ctx)
 	s := forYouSections{
-		unread:           uiapp.NewUnreadParts(h.deps.Logger),
-		questions:        forYouQuestions(data.PendingRequests, now),
-		enrollments:      make([]httpx.EnrollmentJSON, 0, len(data.PendingEnrollments)),
-		threads:          make([]forYouThreadJSON, 0),
-		documents:        make([]DeckInboxItemJSON, 0),
-		decks:            make([]DeckInboxItemJSON, 0),
-		compactions:      make([]ForYouCompactionJSON, 0),
-		contextSessions:  make([]ForYouContextSessionJSON, 0),
-		joinRequests:     make([]ForYouJoinRequestJSON, 0),
-		permissions:      make([]httpx.PermissionCard, 0),
-		disconnections:   make([]forYouDisconnectionJSON, 0),
-		newLogins:        make([]forYouLoginJSON, 0),
-		factorChanges:    make([]ForYouFactorChangeJSON, 0),
-		pendingInvites:   make([]forYouAgentInviteJSON, 0),
-		gatewayProposals: make([]forYouGatewayProposalJSON, 0),
-		launchConsents:   make([]apiv3.LaunchConsentCard, 0),
-		sessionEnds:      make([]ForYouSessionEndJSON, 0),
-		secretApprovals:  make([]ForYouSecretApprovalJSON, 0),
-		keyEntrustments:  make([]ForYouKeyEntrustmentJSON, 0),
+		unread:               uiapp.NewUnreadParts(h.deps.Logger),
+		questions:            forYouQuestions(data.PendingRequests, now),
+		enrollments:          make([]httpx.EnrollmentJSON, 0, len(data.PendingEnrollments)),
+		threads:              make([]forYouThreadJSON, 0),
+		documents:            make([]DeckInboxItemJSON, 0),
+		decks:                make([]DeckInboxItemJSON, 0),
+		compactions:          make([]ForYouCompactionJSON, 0),
+		contextSessions:      make([]ForYouContextSessionJSON, 0),
+		joinRequests:         make([]ForYouJoinRequestJSON, 0),
+		permissions:          make([]httpx.PermissionCard, 0),
+		disconnections:       make([]forYouDisconnectionJSON, 0),
+		newLogins:            make([]forYouLoginJSON, 0),
+		factorChanges:        make([]ForYouFactorChangeJSON, 0),
+		pendingInvites:       make([]forYouAgentInviteJSON, 0),
+		gatewayProposals:     make([]forYouGatewayProposalJSON, 0),
+		launchConsents:       make([]apiv3.LaunchConsentCard, 0),
+		sessionEnds:          make([]ForYouSessionEndJSON, 0),
+		secretApprovals:      make([]ForYouSecretApprovalJSON, 0),
+		subscriptionRequests: make([]ForYouSubscriptionRequestJSON, 0),
 	}
 	for _, e := range data.PendingEnrollments {
 		s.enrollments = append(s.enrollments, httpx.EnrollmentToJSON(e, now))
@@ -122,7 +122,7 @@ func (h *Handler) loadForYouDatabaseSections(ctx context.Context, actor domain.A
 	extras := h.loadForYouSections(ctx, actor.UserID, now, s)
 	s.compactions, s.contextSessions = h.ForYouSessionCards(ctx, actor.UserID, now)
 	s.launchConsents = h.forYouSectionConsents(ctx, actor.UserID, extras)
-	s.sessionEnds, s.secretApprovals, s.keyEntrustments = h.forYouOwnerCards(ctx, actor.UserID)
+	s.sessionEnds, s.secretApprovals, s.subscriptionRequests = h.forYouOwnerCards(ctx, actor.UserID)
 	timer.Mark("sections")
 }
 
@@ -200,7 +200,7 @@ func (h *Handler) forYouPayload(ctx context.Context, actor domain.Actor, data ui
 		ProjectAlerts:          s.alerts,
 		Questions:              s.questions,
 		SecretApprovals:        s.secretApprovals,
-		KeyEntrustments:        s.keyEntrustments,
+		SubscriptionRequests:   s.subscriptionRequests,
 		SessionEnds:            s.sessionEnds,
 		ShortCode:              false,
 		Threads:                s.threads,

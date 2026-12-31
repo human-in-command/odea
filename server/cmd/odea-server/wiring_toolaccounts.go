@@ -20,7 +20,7 @@ func newToolAccountsService(
 		InstallAccounts:    repos.orchestration,
 		MachineAccess:      repos.orchestration,
 		ManagedCredentials: repos.orchestration,
-		Entrustments:       repos.orchestration,
+		Requests:           repos.orchestration,
 		Requesters:         repos.orchestration,
 		CredentialVault:    repos.ui,
 		ThreadLines:        repos.orchestration,

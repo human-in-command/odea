@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-type EntrustmentRequesters interface {
+type SubscriptionRequesters interface {
 	SessionInThread(ctx context.Context, ownerUserID, threadID, sessionID int64) (bool, error)
-	NotifyEntrustmentRequester(ctx context.Context, sessionID int64, line string, now time.Time) error
+	NotifyRequester(ctx context.Context, sessionID int64, line string, now time.Time) error
 }

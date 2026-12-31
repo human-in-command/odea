@@ -4,8 +4,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-type KeyEntrustment struct {
-	domain.CredentialEntrustment
+type SubscriptionRequest struct {
+	domain.SubscriptionRequest
 	Label   string
 	Machine string
 }

@@ -2,7 +2,7 @@ package ui
 
 import "time"
 
-type UIForYouKeyEntrustmentRow struct {
+type UIForYouSubscriptionRequestRow struct {
 	RequestID       int64
 	RequestState    string
 	Label           string

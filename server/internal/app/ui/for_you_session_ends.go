@@ -17,7 +17,7 @@ type ForYouSessionEnd struct {
 	ThreadSubject string
 }
 
-func (s *Service) ListForYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEnd, []ForYouSecretApproval, []uiports.UIForYouKeyEntrustmentRow, error) {
+func (s *Service) ListForYouOwnerCards(ctx context.Context, userID int64) ([]ForYouSessionEnd, []ForYouSecretApproval, []uiports.UIForYouSubscriptionRequestRow, error) {
 	if s.stores.ForYouOwnerCards == nil {
 		return []ForYouSessionEnd{}, []ForYouSecretApproval{}, nil, nil
 	}

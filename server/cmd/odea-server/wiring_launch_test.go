@@ -90,7 +90,7 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 		{"WorkerService.handoffRescuer", worker.svc, "handoffRescuer", handoffsPtr},
 		{"WorkerService.handoffNoteReminder", worker.svc, "handoffNoteReminder", handoffsPtr},
 		{"WorkerService.autoHandoffDrainer", worker.svc, "autoHandoffDrainer", handoffsPtr},
-		{"WorkerService.keyEntrustments", worker.svc, "keyEntrustments", reflect.ValueOf(svcs.toolAccounts).Pointer()},
+		{"WorkerService.subscriptionRequests", worker.svc, "subscriptionRequests", reflect.ValueOf(svcs.toolAccounts).Pointer()},
 		{"MessagingService.hibernatedWaker", svcs.messaging, "hibernatedWaker", handoffsPtr},
 		{"SessionService.spawnAttacher", svcs.sessions, "spawnAttacher", launchesPtr},
 	} {

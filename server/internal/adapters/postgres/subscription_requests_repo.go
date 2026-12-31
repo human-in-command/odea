@@ -14,8 +14,8 @@ import (
 )
 
 var (
-	_ toolaccountsports.CredentialEntrustmentRepository = (*OrchestrationRepo)(nil)
-	_ toolaccountsports.ThreadLines                     = (*OrchestrationRepo)(nil)
+	_ toolaccountsports.SubscriptionRequestRepository = (*OrchestrationRepo)(nil)
+	_ toolaccountsports.ThreadLines                   = (*OrchestrationRepo)(nil)
 )
 
 const entrustmentSelect = `
@@ -27,25 +27,25 @@ const entrustmentSelect = `
 	JOIN machines m ON m.id = e.machine_id
 `
 
-func scanEntrustment(row pgx.Row) (toolaccountsports.KeyEntrustment, error) {
-	var out toolaccountsports.KeyEntrustment
+func scanEntrustment(row pgx.Row) (toolaccountsports.SubscriptionRequest, error) {
+	var out toolaccountsports.SubscriptionRequest
 	var state, failure string
 	err := row.Scan(&out.ID, &out.OwnerUserID, &out.ToolAccountID, &out.MachineID, &out.AccountKey, &out.StopsTools,
 		&out.RequesterSessionID, &out.ThreadID, &out.ActionID, &state, &failure,
 		&out.CreatedAt, &out.ExpiresAt, &out.ClosedAt, &out.AnsweredBy, &out.Label, &out.Machine)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return toolaccountsports.KeyEntrustment{}, domain.ErrNotFound
+		return toolaccountsports.SubscriptionRequest{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return toolaccountsports.KeyEntrustment{}, fmt.Errorf("scan key entrustment: %w", err)
+		return toolaccountsports.SubscriptionRequest{}, fmt.Errorf("scan key entrustment: %w", err)
 	}
 	out.State = apiv3.CredentialEntrustmentState(state)
 	out.Failure = apiv3.CredentialEntrustmentFailure(failure)
 	return out, nil
 }
 
-func (r *OrchestrationRepo) RecordEntrustment(ctx context.Context, request domain.CredentialEntrustment) (toolaccountsports.KeyEntrustment, bool, error) {
-	var out toolaccountsports.KeyEntrustment
+func (r *OrchestrationRepo) RecordRequest(ctx context.Context, request domain.SubscriptionRequest) (toolaccountsports.SubscriptionRequest, bool, error) {
+	var out toolaccountsports.SubscriptionRequest
 	var created bool
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
 		querier := QuerierFromContext(txCtx, r.pool)
@@ -80,22 +80,22 @@ func (r *OrchestrationRepo) RecordEntrustment(ctx context.Context, request domai
 		return err
 	})
 	if err != nil {
-		return toolaccountsports.KeyEntrustment{}, false, err
+		return toolaccountsports.SubscriptionRequest{}, false, err
 	}
 	return out, created, nil
 }
 
-func (r *OrchestrationRepo) LockEntrustment(ctx context.Context, ownerUserID, requestID int64) (toolaccountsports.KeyEntrustment, error) {
+func (r *OrchestrationRepo) LockRequest(ctx context.Context, ownerUserID, requestID int64) (toolaccountsports.SubscriptionRequest, error) {
 	return scanEntrustment(QuerierFromContext(ctx, r.pool).QueryRow(ctx,
 		entrustmentSelect+` WHERE e.id = $1 AND e.owner_user_id = $2 FOR UPDATE OF e`, requestID, ownerUserID))
 }
 
-func (r *OrchestrationRepo) LockEntrustmentByAction(ctx context.Context, actionID int64) (toolaccountsports.KeyEntrustment, error) {
+func (r *OrchestrationRepo) LockRequestByAction(ctx context.Context, actionID int64) (toolaccountsports.SubscriptionRequest, error) {
 	return scanEntrustment(QuerierFromContext(ctx, r.pool).QueryRow(ctx,
 		entrustmentSelect+` WHERE e.action_id = $1 FOR UPDATE OF e`, actionID))
 }
 
-func (r *OrchestrationRepo) SaveEntrustment(ctx context.Context, request domain.CredentialEntrustment) error {
+func (r *OrchestrationRepo) SaveRequest(ctx context.Context, request domain.SubscriptionRequest) error {
 	stops := request.StopsTools
 	if stops == nil {
 		stops = []string{}
@@ -111,7 +111,7 @@ func (r *OrchestrationRepo) SaveEntrustment(ctx context.Context, request domain.
 	return nil
 }
 
-func (r *OrchestrationRepo) ExpireEntrustments(ctx context.Context, now time.Time) ([]toolaccountsports.KeyEntrustment, error) {
+func (r *OrchestrationRepo) ExpireRequests(ctx context.Context, now time.Time) ([]toolaccountsports.SubscriptionRequest, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, `
 		WITH closed AS (
 			UPDATE credential_entrustments SET state = 'expired', closed_at = $1
@@ -133,7 +133,7 @@ func (r *OrchestrationRepo) ExpireEntrustments(ctx context.Context, now time.Tim
 		return nil, fmt.Errorf("expire key entrustments: %w", err)
 	}
 	defer rows.Close()
-	var out []toolaccountsports.KeyEntrustment
+	var out []toolaccountsports.SubscriptionRequest
 	for rows.Next() {
 		request, err := scanEntrustment(rows)
 		if err != nil {
@@ -147,7 +147,7 @@ func (r *OrchestrationRepo) ExpireEntrustments(ctx context.Context, now time.Tim
 	return out, nil
 }
 
-func (r *OrchestrationRepo) RecordEntrustmentProviderAnswer(ctx context.Context, accountID int64, answer domain.CredentialState) (toolaccountsports.KeyEntrustment, error) {
+func (r *OrchestrationRepo) RecordProviderAnswer(ctx context.Context, accountID int64, answer domain.CredentialState) (toolaccountsports.SubscriptionRequest, error) {
 	var recorded string
 	switch answer {
 	case domain.CredentialStateValid:
@@ -157,7 +157,7 @@ func (r *OrchestrationRepo) RecordEntrustmentProviderAnswer(ctx context.Context,
 	case domain.CredentialStateExhausted:
 		recorded = "exhausted"
 	default:
-		return toolaccountsports.KeyEntrustment{}, domain.ErrNotFound
+		return toolaccountsports.SubscriptionRequest{}, domain.ErrNotFound
 	}
 	querier := QuerierFromContext(ctx, r.pool)
 	var requestID int64
@@ -171,10 +171,10 @@ func (r *OrchestrationRepo) RecordEntrustmentProviderAnswer(ctx context.Context,
 		RETURNING id
 	`, accountID, recorded).Scan(&requestID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return toolaccountsports.KeyEntrustment{}, domain.ErrNotFound
+		return toolaccountsports.SubscriptionRequest{}, domain.ErrNotFound
 	}
 	if err != nil {
-		return toolaccountsports.KeyEntrustment{}, fmt.Errorf("record provider answer of account %d: %w", accountID, err)
+		return toolaccountsports.SubscriptionRequest{}, fmt.Errorf("record provider answer of account %d: %w", accountID, err)
 	}
 	return scanEntrustment(querier.QueryRow(ctx, entrustmentSelect+` WHERE e.id = $1`, requestID))
 }
@@ -195,6 +195,6 @@ func (r *OrchestrationRepo) SessionInThread(ctx context.Context, ownerUserID, th
 	return in, nil
 }
 
-func (r *OrchestrationRepo) NotifyEntrustmentRequester(ctx context.Context, sessionID int64, line string, now time.Time) error {
+func (r *OrchestrationRepo) NotifyRequester(ctx context.Context, sessionID int64, line string, now time.Time) error {
 	return r.NotifyTerminationRequester(ctx, sessionID, line, now)
 }

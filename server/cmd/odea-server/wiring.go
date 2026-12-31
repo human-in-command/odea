@@ -380,7 +380,7 @@ func newWorker(cfg config, clk ports.Clock, logger *slog.Logger, pool *pgxpool.P
 	workerSvc.SetExpiredHandoffRescuer(svcs.handoffs)
 	workerSvc.SetHandoffNoteReminderSweeper(svcs.handoffs)
 	workerSvc.SetAutoHandoffQueueDrainer(svcs.handoffs)
-	workerSvc.SetKeyEntrustmentExpirer(svcs.toolAccounts)
+	workerSvc.SetSubscriptionRequestExpirer(svcs.toolAccounts)
 	keyState := domain.ContentKeyStateOf(cfg.SecretKeyHex)
 	target := domain.ResolveContentReencryptTarget(st.contentEncryption, cfg.ContentEncryptionExplicit)
 	if target != domain.ContentReencryptTargetSecrets || (keyState == domain.ContentKeyLasting && len(st.secretKeys.Keys) > 1) {

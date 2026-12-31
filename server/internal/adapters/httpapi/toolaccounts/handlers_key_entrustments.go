@@ -67,7 +67,7 @@ func (h *Handler) handleRefuseKeyEntrustment(resp http.ResponseWriter, req *http
 }
 
 func (h *Handler) answerKeyEntrustment(resp http.ResponseWriter, req *http.Request,
-	answer func(context.Context, domain.Actor, int64) (toolaccountsports.KeyEntrustment, error),
+	answer func(context.Context, domain.Actor, int64) (toolaccountsports.SubscriptionRequest, error),
 ) {
 	actor, _ := httpx.ActorFromContext(req.Context())
 	requestID, err := httpx.ParsePositiveID(req.PathValue("request_id"), "request_id")
@@ -79,7 +79,7 @@ func (h *Handler) answerKeyEntrustment(resp http.ResponseWriter, req *http.Reque
 	h.writeKeyEntrustment(resp, req, http.StatusOK, request, err)
 }
 
-func (h *Handler) writeKeyEntrustment(resp http.ResponseWriter, req *http.Request, status int, request toolaccountsports.KeyEntrustment, err error) {
+func (h *Handler) writeKeyEntrustment(resp http.ResponseWriter, req *http.Request, status int, request toolaccountsports.SubscriptionRequest, err error) {
 	if err != nil {
 		httpx.WriteError(resp, req, h.deps.Logger, err)
 		return
@@ -115,7 +115,7 @@ func (h *Handler) handleConnectorEntrustedKey(resp http.ResponseWriter, req *htt
 	httpx.WriteJSON(resp, http.StatusOK, apiv3.CredentialEntrustKeyResponse{State: apiv3.CredentialEntrustmentDone})
 }
 
-func keyEntrustmentToJSON(request toolaccountsports.KeyEntrustment) apiv3.KeyEntrustment {
+func keyEntrustmentToJSON(request toolaccountsports.SubscriptionRequest) apiv3.KeyEntrustment {
 	return apiv3.KeyEntrustment{
 		ID:            request.ID,
 		ToolAccountID: request.ToolAccountID,

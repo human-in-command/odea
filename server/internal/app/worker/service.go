@@ -260,24 +260,24 @@ type livenessStore interface {
 }
 
 type Service struct {
-	tx                  ports.TxManager
-	stores              Stores
-	bus                 ports.EventBus
-	ephemeral           livenessStore
-	clock               ports.Clock
-	logger              *slog.Logger
-	cfg                 Config
-	stuck               *StuckSessionDetector
-	warmHibernate       WarmHibernateOrchestrator
-	launches            launchSide
-	deliveryStates      deliveryStateSide
-	handoffRescuer      handoffapp.ExpiredHandoffRescuer
-	handoffNoteReminder handoffapp.HandoffNoteReminderSweeper
-	keyEntrustments     keyEntrustmentExpirer
-	autoHandoffDrainer  AutoHandoffQueueDrainer
-	contentEncryption   ContentEncryptionRunner
-	updateCheck         *UpdateChecker
-	ticks               workerports.TickMetrics
+	tx                   ports.TxManager
+	stores               Stores
+	bus                  ports.EventBus
+	ephemeral            livenessStore
+	clock                ports.Clock
+	logger               *slog.Logger
+	cfg                  Config
+	stuck                *StuckSessionDetector
+	warmHibernate        WarmHibernateOrchestrator
+	launches             launchSide
+	deliveryStates       deliveryStateSide
+	handoffRescuer       handoffapp.ExpiredHandoffRescuer
+	handoffNoteReminder  handoffapp.HandoffNoteReminderSweeper
+	subscriptionRequests subscriptionRequestExpirer
+	autoHandoffDrainer   AutoHandoffQueueDrainer
+	contentEncryption    ContentEncryptionRunner
+	updateCheck          *UpdateChecker
+	ticks                workerports.TickMetrics
 
 	mu                   sync.Mutex
 	creditAlertsSent     map[creditAlertKey]time.Time
@@ -322,15 +322,15 @@ func (s *Service) SetHandoffNoteReminderSweeper(r handoffapp.HandoffNoteReminder
 	s.handoffNoteReminder = r
 }
 
-type keyEntrustmentExpirer interface {
-	ExpireKeyEntrustments(ctx context.Context, now time.Time) (int, error)
+type subscriptionRequestExpirer interface {
+	ExpireSubscriptionRequests(ctx context.Context, now time.Time) (int, error)
 }
 
-func (s *Service) SetKeyEntrustmentExpirer(e keyEntrustmentExpirer) {
+func (s *Service) SetSubscriptionRequestExpirer(e subscriptionRequestExpirer) {
 	if s == nil {
 		return
 	}
-	s.keyEntrustments = e
+	s.subscriptionRequests = e
 }
 
 func (s *Service) SetAutoHandoffQueueDrainer(d AutoHandoffQueueDrainer) {

@@ -7,7 +7,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-type ForYouKeyEntrustmentJSON struct {
+type ForYouSubscriptionRequestJSON struct {
 	ID         int64                            `json:"id"`
 	State      apiv3.CredentialEntrustmentState `json:"state"`
 	Label      string                           `json:"label"`
@@ -19,10 +19,10 @@ type ForYouKeyEntrustmentJSON struct {
 	ExpiresAt  time.Time                        `json:"expires_at"`
 }
 
-func forYouKeyEntrustmentsJSON(rows []uiports.UIForYouKeyEntrustmentRow) []ForYouKeyEntrustmentJSON {
-	out := make([]ForYouKeyEntrustmentJSON, 0, len(rows))
+func forYouSubscriptionRequestsJSON(rows []uiports.UIForYouSubscriptionRequestRow) []ForYouSubscriptionRequestJSON {
+	out := make([]ForYouSubscriptionRequestJSON, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, ForYouKeyEntrustmentJSON{
+		out = append(out, ForYouSubscriptionRequestJSON{
 			ID: row.RequestID, State: apiv3.CredentialEntrustmentState(row.RequestState), Label: row.Label,
 			Provider: row.Provider, Machine: row.Machine, StopsTools: append([]string{}, row.StopsTools...),
 			Requester: row.RequesterHandle, ThreadID: row.ThreadID, ExpiresAt: row.ExpiresAt.UTC(),

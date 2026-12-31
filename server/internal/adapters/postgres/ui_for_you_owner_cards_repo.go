@@ -100,7 +100,7 @@ type storedForYouSecretApproval struct {
 	LabelKeyID   *string
 }
 
-func (u *UIRepo) ListForYouOwnerCards(ctx context.Context, ownerUserID int64, now time.Time) ([]uiports.UIForYouSessionEndRow, []uiports.UIForYouSecretApprovalRow, []uiports.UIForYouKeyEntrustmentRow, error) {
+func (u *UIRepo) ListForYouOwnerCards(ctx context.Context, ownerUserID int64, now time.Time) ([]uiports.UIForYouSessionEndRow, []uiports.UIForYouSecretApprovalRow, []uiports.UIForYouSubscriptionRequestRow, error) {
 	var endsJSON, approvalsJSON, entrustmentsJSON []byte
 	if err := QuerierFromContext(ctx, u.pool).QueryRow(ctx, forYouOwnerCardsSQL, ownerUserID, now, domain.ActionTypeSessionTerminate).
 		Scan(&endsJSON, &approvalsJSON, &entrustmentsJSON); err != nil {
@@ -114,7 +114,7 @@ func (u *UIRepo) ListForYouOwnerCards(ctx context.Context, ownerUserID int64, no
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	var entrustments []uiports.UIForYouKeyEntrustmentRow
+	var entrustments []uiports.UIForYouSubscriptionRequestRow
 	if err := json.Unmarshal(entrustmentsJSON, &entrustments); err != nil {
 		return nil, nil, nil, fmt.Errorf("decode for you key entrustments: %w", err)
 	}

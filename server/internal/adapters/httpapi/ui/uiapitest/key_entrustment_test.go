@@ -226,7 +226,7 @@ func TestMachineDoesNotReceiveTheActionOfAnExpiredApproval(t *testing.T) {
 	requestID := bench.ask(bench.account("Work", plantedEntrustKey))
 	bench.call(http.MethodPost, fmt.Sprintf("/api/v3/ui/key-entrustments/%d/approve", requestID), nil, bench.OpHeaders, http.StatusOK)
 	bench.Clk.Current = bench.Clk.Current.Add(6 * time.Minute)
-	if closed, err := bench.Orch.ToolAccounts().ExpireKeyEntrustments(context.Background(), bench.Clk.Now()); err != nil || closed != 1 {
+	if closed, err := bench.Orch.ToolAccounts().ExpireSubscriptionRequests(context.Background(), bench.Clk.Now()); err != nil || closed != 1 {
 		t.Fatalf("expired = %d, %v", closed, err)
 	}
 	raw := bench.call(http.MethodGet, "/api/v3/connector/actions?wait=0", nil, bench.MachHeaders, http.StatusOK)
