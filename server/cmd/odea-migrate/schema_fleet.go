@@ -5,12 +5,8 @@ import (
 	"slices"
 )
 
-// machinesTables lists the tables machines through agents.
 func machinesTables() []tableSpec {
 	return []tableSpec{
-		// =====================================================================
-		// AGGREGATE 2: FLEET, MACHINES, AGENTS
-		// =====================================================================
 		{
 			pgTable:       "machines",
 			sqTables:      []string{"machines"},
@@ -112,7 +108,6 @@ func machinesTables() []tableSpec {
 	}
 }
 
-// ignoredRepositoriesTables lists the tables ignored_repositories through inventory_choices.
 func ignoredRepositoriesTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -126,9 +121,6 @@ func ignoredRepositoriesTables() []tableSpec {
 			},
 		},
 
-		// =====================================================================
-		// AGGREGATE 3 (PART A): TOOL ACCOUNTS, INSTALLATIONS & QUOTAS
-		// =====================================================================
 		{
 			pgTable:       "tool_accounts",
 			sqTables:      []string{"tool_accounts", "comptes"},
@@ -206,7 +198,6 @@ func ignoredRepositoriesTables() []tableSpec {
 	}
 }
 
-// quotasTables lists the tables quotas through quota_history.
 func quotasTables() []tableSpec {
 	return []tableSpec{
 		{
@@ -263,7 +254,6 @@ func quotasTables() []tableSpec {
 	}
 }
 
-// fleetSpecs lists the fleet tables, in topological FK order.
 func fleetSpecs() []tableSpec {
 	return slices.Concat(
 		machinesTables(),

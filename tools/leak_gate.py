@@ -77,7 +77,6 @@ COMMIT_MESSAGE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("co-authored-by-trailer", re.compile(r"^\s*co-authored-by\s*:", re.IGNORECASE | re.MULTILINE)),
 )
 
-# Git scissors line inserted by `git commit -v` (everything from this line onward is ignored).
 COMMIT_MSG_SCISSORS_RE = re.compile(r"^#\s*-+\s*>8\s*-+\s*$")
 
 FORBIDDEN_FILES: tuple[str, ...] = (
@@ -161,9 +160,9 @@ def image_metadata(data: bytes) -> list[str]:
                 break
             marker = data[i]
             i += 1
-            if marker in (0xD9, 0xDA):  # EOI or SOS: no more metadata segments
+            if marker in (0xD9, 0xDA):
                 break
-            if marker == 0x01 or 0xD0 <= marker <= 0xD8:  # standalone markers without length
+            if marker == 0x01 or 0xD0 <= marker <= 0xD8:
                 continue
             if i + 2 > len(data):
                 break
@@ -205,7 +204,6 @@ def check_file_kind(path: str, data: bytes) -> tuple[list[str], bool]:
     ):
         return ["forbidden file"], False
     if path.startswith(VENDOR_PREFIX) and ext in VENDOR_SKIP_EXTENSIONS:
-        # Skip size, image metadata, and text checks for third-party vendor bundles.
         return [], False
     if ext in ASSET_EXTENSIONS:
         if not path.startswith(ASSET_PREFIXES):

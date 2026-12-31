@@ -4,12 +4,8 @@ import (
 	"slices"
 )
 
-// actionsTables lists the tables actions through wakeups.
 func actionsTables() []tableSpec {
 	tables := []tableSpec{
-		// =====================================================================
-		// AGGREGATE 3 (PART B) & AGGREGATE 6: ACTIONS, HANDOFFS & WAKEUPS
-		// =====================================================================
 		{
 			pgTable:       "actions",
 			sqTables:      []string{"actions"},
@@ -100,13 +96,9 @@ func actionsTables() []tableSpec {
 	return tables
 }
 
-// gatewaysTables lists the tables gateways through announcement_takes.
 func gatewaysTables() []tableSpec {
 	return []tableSpec{
 
-		// =====================================================================
-		// AGGREGATE 7: GATEWAYS, AVAILABILITIES & ANNOUNCEMENTS
-		// =====================================================================
 		{
 			pgTable:       "gateways",
 			sqTables:      []string{"gateways", "passerelles"},
@@ -178,7 +170,6 @@ func gatewaysTables() []tableSpec {
 	}
 }
 
-// actionsSpecs lists the actions tables, in topological FK order.
 func actionsSpecs() []tableSpec {
 	return slices.Concat(
 		actionsTables(),

@@ -9,8 +9,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// formerActionTypes are the names migration 000087 rewrites. The import applies
-// the same rule, since it copies into an already migrated database.
+// The names migration 000087 rewrites. The import applies the same rule:
+// it copies into an already migrated database.
 var formerActionTypes = map[string]string{
 	"launch":     domain.ActionTypeSessionSpawn,
 	"spawn":      domain.ActionTypeSessionSpawn,
@@ -25,8 +25,7 @@ var formerActionTypes = map[string]string{
 	"permission": domain.ActionTypeSessionPermission,
 }
 
-// currentActionType returns the full name of an action type and whether the
-// stored one was a former name, the "agora/" prefix of 000064 included.
+// Also strips the "agora/" prefix of migration 000064.
 func currentActionType(stored string) (string, bool) {
 	if full, ok := formerActionTypes[stored]; ok {
 		return full, true
@@ -38,9 +37,8 @@ func currentActionType(stored string) (string, bool) {
 	return stored, false
 }
 
-// renameFormerActionTypes rewrites a former action type in a converted row of
-// these columns. An unfinished action under a former name arrives cancelled:
-// renaming it alone would have it executed.
+// An unfinished action under a former name arrives cancelled:
+// renamed alone, it would run.
 func renameFormerActionTypes(columns []colSpec) func(*migrateCtx, map[string]any, []any) error {
 	at := make(map[string]int, len(columns))
 	for i, c := range columns {
@@ -67,8 +65,7 @@ func renameFormerActionTypes(columns []colSpec) func(*migrateCtx, map[string]any
 	}
 }
 
-// cancelledActionResult adds the reason to a stored result; one that is not an
-// object is replaced, as the migration does.
+// Replaces a result that is not an object, as the migration does.
 func cancelledActionResult(stored any) (string, error) {
 	result := map[string]json.RawMessage{}
 	if text, ok := stored.(string); ok {

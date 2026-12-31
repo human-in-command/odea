@@ -1,8 +1,3 @@
-// Command odea-webcontract writes the TypeScript types of the web screens from
-// the Go response types of the HTTP API, or checks that the committed file is
-// up to date (-check, run by CI). With -openapi it checks (or with -write-openapi
-// rewrites) the 2xx response schemas and missing routes of the OpenAPI file
-// from the Go routes and response types.
 package main
 
 import (
