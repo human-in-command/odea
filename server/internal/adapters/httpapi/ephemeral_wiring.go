@@ -11,6 +11,7 @@ import (
 	messaginghttp "odea/server/internal/adapters/httpapi/messaging"
 	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
 	projectshttp "odea/server/internal/adapters/httpapi/projects"
+	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
 	uihttp "odea/server/internal/adapters/httpapi/ui"
 	contentapp "odea/server/internal/app/content"
 	messagingapp "odea/server/internal/app/messaging"
@@ -31,6 +32,17 @@ func wireRouterEphemeral(deps Dependencies) {
 	if deps.Messaging != nil {
 		deps.Messaging.SetEphemeralStore(deps.Ephemeral)
 	}
+}
+
+func (rt *Router) registerRuntimeRoutes() {
+	runtimehttp.Register(rt.mux, runtimehttp.Deps{
+		Logger:                         rt.deps.Logger,
+		Runtime:                        rt.deps.Runtime,
+		Handoffs:                       rt.deps.Orchestration,
+		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
+		ServedVersionForMachine:        rt.servedVersionForMachine,
+		BuildConnectorAction:           rt.orchestrationHandler.ConnectorActionToJSON,
+	})
 }
 
 type uiContentAdapter struct {
@@ -322,9 +334,11 @@ func (rt *Router) wireUIOrchestrationDeps(d *uihttp.Deps) {
 			LaunchResult: orchestrationhttp.LaunchResultToJSON(res),
 		}, nil
 	}
-	d.PublishReconnectWake = rt.deps.Orchestration.PublishReconnectWake
-	d.PasteReconnectCode = rt.deps.Orchestration.PasteReconnectCode
-	d.CancelReconnectStream = rt.deps.Orchestration.CancelReconnectStream
+	if rt.deps.Runtime != nil {
+		d.PublishReconnectWake = rt.deps.Runtime.PublishReconnectWake
+		d.PasteReconnectCode = rt.deps.Runtime.PasteReconnectCode
+		d.CancelReconnectStream = rt.deps.Runtime.CancelReconnectStream
+	}
 	d.TerminateSession = rt.deps.Orchestration.TerminateSession
 	d.RequestHandoff = func(ctx context.Context, actor domain.Actor, sessionID int64) (domain.Handoff, error) {
 		return rt.deps.Orchestration.RequestHandoff(ctx, actor, sessionID, orchestrationapp.RequestHandoffInput{})

@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 type autoQueueEphemeral struct {
@@ -110,10 +111,10 @@ func (r *autoQueueTestRepo) GetUserAutoSuccessorConfig(_ context.Context, userID
 	return r.autoCfg, nil
 }
 
-func (r *autoQueueTestRepo) GetConnectorSessionGuards(_ context.Context, sessionIDs []int64) (map[int64]orchestrationports.ConnectorSessionGuard, error) {
+func (r *autoQueueTestRepo) GetConnectorSessionGuards(_ context.Context, sessionIDs []int64) (map[int64]runtimeports.ConnectorSessionGuard, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make(map[int64]orchestrationports.ConnectorSessionGuard, len(sessionIDs))
+	out := make(map[int64]runtimeports.ConnectorSessionGuard, len(sessionIDs))
 	for _, id := range sessionIDs {
 		sess, ok := r.sessions.sessions[id]
 		if !ok {
@@ -123,7 +124,7 @@ func (r *autoQueueTestRepo) GetConnectorSessionGuards(_ context.Context, session
 		if m, mok := r.measures[id]; mok {
 			used = m.ContextUsed
 		}
-		out[id] = orchestrationports.ConnectorSessionGuard{
+		out[id] = runtimeports.ConnectorSessionGuard{
 			SessionID:   id,
 			MachineID:   sess.MachineID,
 			Ended:       sess.EndedAt != nil,
@@ -365,7 +366,6 @@ func newAutoQueueTestHarness(t *testing.T, now time.Time) *autoQueueTestHarness 
 
 func buildAutoQueueService(repo *autoQueueTestRepo, sessions *lot1aSessionRepo, eph *autoQueueEphemeral, clk *stubClock) *Service {
 	st := lot1aStores(repo.lot1aOrchRepo)
-	st.ConnectorBatch = repo
 	st.ConnectorTelemetry = repo
 	st.HandoffRelay = repo
 	st.HandoffCore = repo
@@ -379,11 +379,11 @@ func buildAutoQueueService(repo *autoQueueTestRepo, sessions *lot1aSessionRepo, 
 	return svc
 }
 
-func pushAutoQueueMetric(t *testing.T, h *autoQueueTestHarness, ownerID, machineID, sessionID int64, used int, inTurn bool) ConnectorSessionAck {
+func pushAutoQueueMetric(t *testing.T, h *autoQueueTestHarness, ownerID, machineID, sessionID int64, used int, inTurn bool) runtimeapp.ConnectorSessionAck {
 	t.Helper()
 	ctxMax := 200000
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: ownerID, MachineID: machineID, MachineName: "devbox"}
-	acks, err := h.svc.PutConnectorSessionMetrics(h.ctx, actor, []ConnectorSessionMetricInput{
+	acks, err := runtimeBeside(h.svc, h.repo).PutConnectorSessionMetrics(h.ctx, actor, []runtimeapp.ConnectorSessionMetricInput{
 		{
 			SessionID:   sessionID,
 			Tool:        "claude-code",

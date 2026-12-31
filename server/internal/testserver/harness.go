@@ -20,6 +20,7 @@ import (
 	machinesapp "odea/server/internal/app/machines"
 	memoryapp "odea/server/internal/app/memory"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
 	"odea/server/internal/testhttp"
@@ -41,6 +42,7 @@ type W3Harness struct {
 	MachineID   int64
 	SecretKeys  domain.SecretKeyRing
 	Orch        *orchestrationapp.Service
+	Runtime     *runtimeapp.Service
 	Worker      *workerapp.Service
 	eph         httpapi.EphemeralStore
 	Bus         *testhttp.HookBus
@@ -138,10 +140,10 @@ func (h *W3Harness) Deliver(t *testing.T, sessionID int64, after string) (items 
 	if resp.StatusCode >= 300 {
 		t.Fatalf("claim delivery status=%d body=%s", resp.StatusCode, string(raw))
 	}
-	res, err := h.Orch.WaitConnectorDelivery(context.Background(), h.MachineActor(), orchestrationapp.ConnectorDeliveryWaitInput{
+	res, err := h.Runtime.WaitConnectorDelivery(context.Background(), h.MachineActor(), runtimeapp.ConnectorDeliveryWaitInput{
 		Wait:     0,
 		Limit:    100,
-		Sessions: []orchestrationapp.ConnectorWaitSessionInput{{SessionID: sessionID, After: after, Listening: true}},
+		Sessions: []runtimeapp.ConnectorWaitSessionInput{{SessionID: sessionID, After: after, Listening: true}},
 	})
 	if err != nil {
 		t.Fatalf("wait delivery: %v", err)
@@ -159,7 +161,7 @@ func (h *W3Harness) Deliver(t *testing.T, sessionID int64, after string) (items 
 
 func (h *W3Harness) Ack(t *testing.T, sessionID int64, cursor string) {
 	t.Helper()
-	res, err := h.Orch.AckConnectorDelivery(context.Background(), h.MachineActor(), []orchestrationapp.ConnectorAckInput{{SessionID: sessionID, UpTo: cursor}})
+	res, err := h.Runtime.AckConnectorDelivery(context.Background(), h.MachineActor(), []runtimeapp.ConnectorAckInput{{SessionID: sessionID, UpTo: cursor}})
 	if err != nil || len(res) != 1 || !res[0].Taken {
 		t.Fatalf("ack session %d at %s: res=%+v err=%v", sessionID, cursor, res, err)
 	}
@@ -295,6 +297,8 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
@@ -308,6 +312,7 @@ func SetupLot1APGHarness(t *testing.T) *testhttp.Lot1aPGHarness {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Runtime:       runtimeSvc,
 		UI:            testui.New(postgres.NewUIRepo(pool), clk, "test-lot1a"),
 		EventBus:      bus,
 		Ephemeral:     eph,
@@ -406,8 +411,8 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	contentSvc := testhttp.NewTestContentService(tx, contentRepo, nil, clk, ring)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
-	orchSvc.SetEphemeralStore(eph)
-	orchSvc.SetSecretKeys(ring)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	shareSessionState(orchSvc, runtimeSvc, eph, ring)
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	workerSvc := testworker.New(tx, workerRepo, bus, eph, clk, logger, workerapp.DefaultConfig())
 
@@ -424,6 +429,7 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		Messaging:        msgSvc,
 		Content:          contentSvc,
 		Orchestration:    orchSvc,
+		Runtime:          runtimeSvc,
 		Projects:         testhttp.NewTestProjectsService(tx, postgres.NewProjectsRepo(pool), clk),
 		UI:               uiSvc,
 		Conduct:          conductRepo,
@@ -447,6 +453,13 @@ func SetupW3Harness(t *testing.T) *W3Harness {
 		MachHeaders: machHeaders,
 		OwnerUserID: ownerUserID, MachineID: machineID,
 		SecretKeys: ring,
-		Orch:       orchSvc, Worker: workerSvc, eph: eph, Bus: bus,
+		Orch:       orchSvc, Runtime: runtimeSvc, Worker: workerSvc, eph: eph, Bus: bus,
 	}
+}
+
+func shareSessionState(orchSvc *orchestrationapp.Service, runtimeSvc *runtimeapp.Service, eph httpapi.EphemeralStore, ring domain.SecretKeyRing) {
+	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc.SetEphemeralStore(eph)
+	orchSvc.SetSecretKeys(ring)
+	runtimeSvc.SetSecretKeys(ring)
 }

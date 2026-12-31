@@ -84,7 +84,7 @@ func (s *Service) recordDefaultAccountMerge(txCtx context.Context, ownerUserID i
 		return err
 	}
 	targetID := plan.TargetID
-	return s.stores.Permissions.RecordAuditLog(txCtx, domain.AuditLogEntry{
+	return s.stores.AuditLog.RecordAuditLog(txCtx, domain.AuditLogEntry{
 		At:               now,
 		ActorKind:        "service",
 		OnBehalfOfUserID: &ownerUserID,

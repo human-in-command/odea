@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -373,7 +373,7 @@ func rfuRequireOnlyMachineWake(t *testing.T, out *rfuOutputs, machineID int64) {
 		t.Fatalf("published %d events, want exactly one machine wake", len(out.events))
 	}
 	event := out.events[0]
-	if want := orchestrationapp.MachineDeliveryChannel(machineID); event.Channel != want {
+	if want := shared.MachineDeliveryChannel(machineID); event.Channel != want {
 		t.Fatalf("event channel = %q, want %q", event.Channel, want)
 	}
 	if event.Type != string(domain.LiveTypeBreadcrumbCreated) {

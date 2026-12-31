@@ -116,20 +116,12 @@ func TestReadFailureIsNotAnAnswer(t *testing.T) {
 			_, err := s.isDeadSessionForTermination(ctx, sess, s.clock.Now())
 			return err
 		}},
-		{"delivery thread", func(s *Service) error {
-			_, err := s.resolveDeliveryThreadID(ctx, agent, sess, 0)
-			return err
-		}},
 		{"attached handoff", func(s *Service) error {
 			_, _, err := s.resolveAttachHandoff(ctx, domain.Action{ID: 1}, 4)
 			return err
 		}},
 		{"attached predecessor", func(s *Service) error {
 			_, _, _, err := s.attachPredecessor(ctx, domain.Handoff{SessionID: 2})
-			return err
-		}},
-		{"permission request", func(s *Service) error {
-			_, err := s.closeDuePermissionRequest(ctx, domain.PermissionRequest{State: "open"})
 			return err
 		}},
 		{"machine of a reported launch", func(s *Service) error {

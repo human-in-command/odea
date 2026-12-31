@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
@@ -56,7 +57,7 @@ func (s *Service) withAutoHandoffOwnerLock(ctx context.Context, ownerUserID int6
 func (s *Service) triggerOrQueueAutoHandoff(
 	ctx context.Context,
 	actor domain.Actor,
-	it ConnectorSessionMetricInput,
+	it runtimeapp.ConnectorSessionMetricInput,
 	guard domain.AutoHandoffGuard,
 	effectiveThreshold int,
 	now time.Time,
@@ -386,7 +387,7 @@ func evaluateQueuedSessionMetric(
 	if m.Model != nil {
 		model = *m.Model
 	}
-	ctxMax, _, _, _ := resolveConnectorContextMax(model, m.ContextMax)
+	ctxMax, _, _, _ := runtimeapp.ResolveConnectorContextMax(model, m.ContextMax)
 	nature := ""
 	if m.Nature != nil {
 		nature = *m.Nature

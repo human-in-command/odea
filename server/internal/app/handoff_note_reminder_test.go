@@ -10,6 +10,8 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
@@ -188,9 +190,9 @@ func TestMaybeSendHandoffNoteReminder_TurnEndAfterMixedLot(t *testing.T) {
 	if repo.handoff.DueAt == nil || !repo.handoff.DueAt.Equal(wantDue) {
 		t.Fatalf("due_at = %v, want grace-extended %v", repo.handoff.DueAt, wantDue)
 	}
-	if len(bus.events) != 1 || bus.events[0].Channel != orchestrationapp.MachineDeliveryChannel(7) ||
+	if len(bus.events) != 1 || bus.events[0].Channel != shared.MachineDeliveryChannel(7) ||
 		bus.events[0].Type != "handoff.note_reminder" {
-		t.Fatalf("bus events = %+v, want one handoff.note_reminder on %s", bus.events, orchestrationapp.MachineDeliveryChannel(7))
+		t.Fatalf("bus events = %+v, want one handoff.note_reminder on %s", bus.events, shared.MachineDeliveryChannel(7))
 	}
 
 	// A second evaluation (metrics + activity + handler double trigger) is a no-op.
@@ -298,6 +300,8 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	orchSvc := testorchestration.New(postgres.NewTxManager(pool), orchRepo, machRepo, sessRepo, nil, bus, clk)
 	eph := &reminderFakeEphemeral{}
 	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(postgres.NewTxManager(pool), orchRepo, sessRepo, nil, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(eph)
 
 	if _, err := orchRepo.UpsertInstallation(ctx, domain.Installation{
 		MachineID: machineID, Tool: "claude-code", Version: "2.0.0",
@@ -330,7 +334,7 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 
 	// Connector acknowledges the mixed lot up to the signal breadcrumb.
 	machineActor := domain.Actor{Kind: domain.ActorMachine, MachineID: machineID, UserID: userID}
-	acks, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []orchestrationapp.ConnectorAckInput{{
+	acks, err := runtimeSvc.AckConnectorDelivery(ctx, machineActor, []runtimeapp.ConnectorAckInput{{
 		SessionID: sessAID,
 		UpTo:      fmt.Sprintf("0.%d", *h.NoteSignalBCID),
 	}})
@@ -409,12 +413,12 @@ func TestHandoffNoteReminderPostgres(t *testing.T) {
 	}
 	wakes := 0
 	for _, ev := range bus.events {
-		if ev.Type == "handoff.note_reminder" && ev.Channel == orchestrationapp.MachineDeliveryChannel(machineID) {
+		if ev.Type == "handoff.note_reminder" && ev.Channel == shared.MachineDeliveryChannel(machineID) {
 			wakes++
 		}
 	}
 	if wakes != 1 {
-		t.Fatalf("delivery wakes = %d, want exactly 1 on %s (events=%+v)", wakes, orchestrationapp.MachineDeliveryChannel(machineID), bus.events)
+		t.Fatalf("delivery wakes = %d, want exactly 1 on %s (events=%+v)", wakes, shared.MachineDeliveryChannel(machineID), bus.events)
 	}
 
 	// The sweeper finds no candidate any more and stays silent.

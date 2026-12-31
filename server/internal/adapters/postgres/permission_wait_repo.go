@@ -9,11 +9,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 	workerports "odea/server/internal/ports/worker"
 )
 
-var _ orchestrationports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
+var _ runtimeports.PermissionWaitRepository = (*OrchestrationRepo)(nil)
 
 func (r *OrchestrationRepo) LockSessionRow(ctx context.Context, sessionID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
@@ -283,7 +283,7 @@ func cancelOneEndedPermissionWait(ctx context.Context, q Querier, crypto content
 	return err
 }
 
-var _ orchestrationports.PermissionRequestLifecycleRepository = (*OrchestrationRepo)(nil)
+var _ runtimeports.PermissionRequestLifecycleRepository = (*OrchestrationRepo)(nil)
 
 var permissionRequestColumns = `pr.id, pr.request_id, pr.machine_id, pr.session_id, pr.kind, pr.tool, pr.input, pr.input_truncated,
 	pr.input_sha256, pr.options, pr.state, pr.decision, pr.reason, pr.decided_by,

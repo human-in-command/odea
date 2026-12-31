@@ -20,6 +20,7 @@ import (
 	"odea/server/internal/adapters/httpapi/httpx"
 	"odea/server/internal/adapters/postgres"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/testhttp"
 	"odea/server/internal/testmessaging"
@@ -141,6 +142,8 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(ephemeral)
 
 	// Seed baseline user, machine, agent, session, and thread.
 	var userID, machineID, agentID, sessionID, threadID int64
@@ -626,7 +629,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 
 		used1 := 220000
 		maxCtx := 300000
-		acks1, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []orchestrationapp.ConnectorSessionMetricInput{
+		acks1, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machineActor, []runtimeapp.ConnectorSessionMetricInput{
 			{
 				SessionID:   session3ID,
 				ContextUsed: &used1,
@@ -658,7 +661,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		// 10 minutes later: cooldown MUST block a repeated auto-handoff.
 		clk.Advance(10 * time.Minute)
 		used2 := 225000
-		acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []orchestrationapp.ConnectorSessionMetricInput{
+		acks2, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machineActor, []runtimeapp.ConnectorSessionMetricInput{
 			{
 				SessionID:   session3ID,
 				ContextUsed: &used2,
@@ -677,7 +680,7 @@ func TestPostCutoverNonRegIntegration(t *testing.T) {
 		// 55 more minutes later (65m total > 1h): cooldown expired, auto-handoff may trigger again.
 		clk.Advance(55 * time.Minute)
 		used3 := 230000
-		acks3, err := orchSvc.PutConnectorSessionMetrics(ctx, machineActor, []orchestrationapp.ConnectorSessionMetricInput{
+		acks3, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machineActor, []runtimeapp.ConnectorSessionMetricInput{
 			{
 				SessionID:   session3ID,
 				ContextUsed: &used3,

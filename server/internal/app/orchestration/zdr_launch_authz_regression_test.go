@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	messagingports "odea/server/internal/ports/messaging"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 	"odea/shared/apiv3"
 )
 
@@ -24,10 +26,10 @@ type lot1aOrchRepo struct {
 	orchestrationports.HandoffCoreRepository
 	orchestrationports.HandoffRelayRepository
 	orchestrationports.ConnectorConfigRepository
-	orchestrationports.ConnectorTelemetryRepository
+	runtimeports.ConnectorTelemetryRepository
 	orchestrationports.ToolAccountRepository
 	orchestrationports.QuotaArbitrationRepository
-	orchestrationports.TurnWaitRepository
+	runtimeports.TurnWaitRepository
 	orchestrationports.ToolConnectionRepository
 	orchestrationports.OrchestrationLevelRepository
 	orchestrationports.InstallationRepository
@@ -496,7 +498,7 @@ func TestZDRLaunchHandoffDepositMetricsAndFailover(t *testing.T) {
 	machActor := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
 	highCtx := 150000
 	inTurnFalse := false
-	acks, err := svc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks, err := runtimeBeside(svc, baseRepo).PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: 301, Tool: "codex", ContextUsed: &highCtx, InTurn: &inTurnFalse, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -620,7 +622,7 @@ func TestZDRGuardReadFailureRefuses(t *testing.T) {
 	machActor := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
 	highCtx := 150000
 	inTurnFalse := false
-	acks, err := svc.PutConnectorSessionMetrics(ctx, machActor, []ConnectorSessionMetricInput{
+	acks, err := runtimeBeside(svc, repo).PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: 301, Tool: "codex", ContextUsed: &highCtx, InTurn: &inTurnFalse, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -823,46 +825,6 @@ func TestTerminateAuthZAndAgoraSeulMode(t *testing.T) {
 	}
 	if len(orchRepo.removedSessions) != 1 || orchRepo.removedSessions[0] != 300 {
 		t.Fatalf("expected session 300 removed from open threads, got %v", orchRepo.removedSessions)
-	}
-}
-
-func TestAnnounceTurnWaitAuthZ(t *testing.T) {
-	ctx := context.Background()
-	now := time.Date(2026, 12, 7, 15, 0, 0, 0, time.UTC)
-	clk := &stubClock{now: now}
-
-	owner := int64(1)
-	msgRepo := &lot1aMsgRepo{
-		threads: map[int64]domain.Thread{
-			77: {ID: 77, State: domain.ThreadStateOpen, Scope: domain.ThreadScopePersonal, OwnerUserID: &owner},
-		},
-		messages: map[int64]domain.Message{
-			501: {ID: 501, ThreadID: 77},
-		},
-		participants: map[[3]int64]bool{
-			{77, 20, 200}: true, // session 200 participates in thread 77
-		},
-	}
-	msgSvc := newTestMessagingService(nil, msgRepo, nil, nil, nil)
-	sessRepo := &lot1aSessionRepo{
-		sessions: map[int64]domain.SessionDetail{
-			200: {Session: domain.Session{ID: 200, AgentID: 20, Code: "m200a"}, AgentName: "member", MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
-			201: {Session: domain.Session{ID: 201, AgentID: 21, Code: "o201a"}, AgentName: "outsider", MachineID: 10, MachineName: "devbox", OwnerUserID: 1},
-		},
-	}
-	orchRepo := &lot1aOrchRepo{}
-	svc := NewService(stubTxManager{}, lot1aStores(orchRepo), nil, sessRepo, msgSvc, nil, clk)
-
-	machActor := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10, MachineName: "devbox"}
-
-	// Non-participant session refused 403 not_participant.
-	_, err := svc.AnnounceTurnWait(ctx, machActor, 201, []int64{501}, now)
-	assertRefusal(t, err, 403, apiv3.CodeNotParticipant)
-
-	// Participant session allowed.
-	lineID, err := svc.AnnounceTurnWait(ctx, machActor, 200, []int64{501}, now)
-	if err != nil || lineID <= 0 {
-		t.Fatalf("AnnounceTurnWait for participant failed: lineID=%d err=%v", lineID, err)
 	}
 }
 

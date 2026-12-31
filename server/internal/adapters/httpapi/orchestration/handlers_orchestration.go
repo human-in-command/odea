@@ -15,22 +15,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-func (h *Handler) handleStartReconnect(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	var body startReconnectBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	created, err := h.deps.Orchestration.StartReconnectStream(r.Context(), actor, body.MachineID, body.ID, body.Tool)
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	flow := ReconnectStreamToJSON(created)
-	httpx.WriteJSON(w, http.StatusCreated, apiv3.ReconnectFlowResponse{Flow: &flow})
-}
-
 type sessionPathCandidate struct {
 	id     int64
 	handle string
@@ -442,7 +426,7 @@ func (h *Handler) LaunchInstruction(ctx context.Context, l LaunchActionInput) st
 // protocol: resolves repository/folder mutual exclusion, wraps spawn briefs in
 // the standard instruction envelope, and assigns a slugified tool session name.
 func (h *Handler) ConnectorActionToJSON(ctx context.Context, a domain.Action) apiv3.Action {
-	out := ActionToJSON(a)
+	out := httpx.ActionToJSON(a)
 	if a.Type != domain.ActionTypeSessionSpawn {
 		return out
 	}

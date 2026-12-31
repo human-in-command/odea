@@ -88,6 +88,8 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(eph)
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	handler := httpapi.NewRouter(httpapi.Dependencies{
@@ -101,6 +103,7 @@ func TestConnectorRuntimeAndCLIIntegration(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Runtime:       runtimeSvc,
 		EventBus:      bus,
 	})
 

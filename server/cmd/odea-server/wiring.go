@@ -25,6 +25,7 @@ import (
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
+	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	uiapp "odea/server/internal/app/ui"
 	workerapp "odea/server/internal/app/worker"
@@ -242,6 +243,7 @@ type services struct {
 	messaging     *messagingapp.Service
 	content       *contentapp.Service
 	orchestration *orchestrationapp.Service
+	runtime       *runtimeapp.Service
 	projects      *projectsapp.Service
 	ui            *uiapp.Service
 }
@@ -281,13 +283,14 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 	messagingSvc.SetContentService(contentSvc)
 	contentSvc.SetThreadReadChecker(messagingSvc.CanReadThread)
 	orchestrationSvc := newOrchestrationService(logger, clk, repos, st, messagingSvc, contentSvc)
+	runtimeSvc := newRuntimeService(logger, clk, repos, st, messagingSvc, orchestrationSvc)
 	if repos.orchestration != nil {
 		repos.orchestration.WithContentEncryption(st.contentEncryption, st.secretKeys)
 	}
 	uiSvc := newUIService(clk, repos)
 	uiSvc.SetSecretKeys(st.secretKeys)
 	uiSvc.SetContentKeyState(keyState)
-	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, uiSvc)
+	wireEphemeralStores(st.ephemeral, authSvc, messagingSvc, orchestrationSvc, runtimeSvc, uiSvc)
 	sessionSvc.SetSpawnAttacher(orchestrationSvc)
 	return services{
 		auth:          authSvc,
@@ -297,6 +300,7 @@ func newServices(cfg config, logger *slog.Logger, clk ports.Clock, repos reposit
 		messaging:     messagingSvc,
 		content:       contentSvc,
 		orchestration: orchestrationSvc,
+		runtime:       runtimeSvc,
 		projects:      newProjectsService(repos.txMgr, repos.projects, clk),
 		ui:            uiSvc,
 	}
@@ -499,6 +503,7 @@ func newHTTPDependencies(
 		Messaging:         svcs.messaging,
 		Content:           svcs.content,
 		Orchestration:     svcs.orchestration,
+		Runtime:           svcs.runtime,
 		Projects:          svcs.projects,
 		UI:                svcs.ui,
 		Incidents:         worker.incidents,

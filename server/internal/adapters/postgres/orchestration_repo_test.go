@@ -5,15 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	messagingapp "odea/server/internal/app/messaging"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
 	"odea/server/internal/adapters/postgres"
+	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
@@ -39,6 +40,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc)
 
 	user, err := authRepo.CreateUser(ctx, domain.User{
 		Login: "orch_owner", DisplayName: "Owner", Email: "owner@example.test", PlatformAdmin: true, State: "active",
@@ -392,7 +394,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 		t.Fatalf("PostMessage 2: %v", err)
 	}
 
-	acks1, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []orchestrationapp.ConnectorAckInput{
+	acks1, err := runtimeSvc.AckConnectorDelivery(ctx, machineActor, []runtimeapp.ConnectorAckInput{
 		{SessionID: sess.ID, UpTo: fmt.Sprintf("%d.0", msg1.ID)},
 		{SessionID: 999999999, UpTo: "1.0"},
 		{SessionID: sess.ID, UpTo: "not-a-cursor"},
@@ -405,7 +407,7 @@ func TestOrchestrationIntegrationEndToEnd(t *testing.T) {
 	}
 
 	// Incremental ack advancing from prevMsg > 0 to msg2.ID.
-	acks2, err := orchSvc.AckConnectorDelivery(ctx, machineActor, []orchestrationapp.ConnectorAckInput{
+	acks2, err := runtimeSvc.AckConnectorDelivery(ctx, machineActor, []runtimeapp.ConnectorAckInput{
 		{SessionID: sess.ID, UpTo: fmt.Sprintf("%d.0", msg2.ID)},
 	})
 	if err != nil {

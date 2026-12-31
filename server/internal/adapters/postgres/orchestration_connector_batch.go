@@ -8,13 +8,13 @@ import (
 	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
-var _ orchestrationports.ConnectorBatchRepository = (*OrchestrationRepo)(nil)
+var _ runtimeports.ConnectorBatchRepository = (*OrchestrationRepo)(nil)
 
-func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessionIDs []int64) (map[int64]orchestrationports.ConnectorSessionGuard, error) {
-	out := make(map[int64]orchestrationports.ConnectorSessionGuard, len(sessionIDs))
+func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessionIDs []int64) (map[int64]runtimeports.ConnectorSessionGuard, error) {
+	out := make(map[int64]runtimeports.ConnectorSessionGuard, len(sessionIDs))
 	if len(sessionIDs) == 0 {
 		return out, nil
 	}
@@ -34,7 +34,7 @@ func (r *OrchestrationRepo) GetConnectorSessionGuards(ctx context.Context, sessi
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var g orchestrationports.ConnectorSessionGuard
+		var g runtimeports.ConnectorSessionGuard
 		if err := rows.Scan(
 			&g.SessionID, &g.MachineID, &g.Ended, &g.ContextUsed, &g.Model, &g.Reasoning,
 			&g.ToolAccountID, &g.InstallationID, &g.Adapter, &g.AgentType,

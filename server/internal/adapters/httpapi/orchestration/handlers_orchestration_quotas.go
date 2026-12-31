@@ -30,12 +30,12 @@ func (h *Handler) handlePutConnectorQuotas(w http.ResponseWriter, r *http.Reques
 		if win == "" {
 			win = strings.TrimSpace(q.Window)
 		}
-		resetsAt, err := parseOptionalTimestamp(q.ResetsAt, "resets_at")
+		resetsAt, err := httpx.ParseOptionalTimestamp(q.ResetsAt, "resets_at")
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
 		}
-		measuredAt, err := parseOptionalTimestamp(q.MeasuredAt, "measured_at")
+		measuredAt, err := httpx.ParseOptionalTimestamp(q.MeasuredAt, "measured_at")
 		if err != nil {
 			httpx.WriteError(w, r, h.deps.Logger, err)
 			return
@@ -76,7 +76,7 @@ func (h *Handler) handlePostConnectorOutOfCredit(w http.ResponseWriter, r *http.
 	if rawReset == "" {
 		rawReset = strings.TrimSpace(body.ResumesAt)
 	}
-	resetsAt, err := parseOptionalTimestamp(rawReset, "resets_at")
+	resetsAt, err := httpx.ParseOptionalTimestamp(rawReset, "resets_at")
 	if err != nil {
 		httpx.WriteError(w, r, h.deps.Logger, err)
 		return
@@ -445,7 +445,7 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (orchestrationapp.C
 			continue
 		}
 		if err := json.Unmarshal(pair.raw, pair.dst); err != nil {
-			return orchestrationapp.ConnectorToolAccountInput{}, invalidRawJSONBodyError(err)
+			return orchestrationapp.ConnectorToolAccountInput{}, httpx.InvalidRawJSONBodyError(err)
 		}
 	}
 	qs := make([]orchestrationapp.ConnectorToolAccountQuotaInput, 0, len(ta.Quotas))
@@ -454,11 +454,11 @@ func decodeConnectorToolAccount(ta connectorToolAccountBody) (orchestrationapp.C
 		if win == "" {
 			win = strings.TrimSpace(q.WindowName)
 		}
-		resetsAt, err := parseOptionalTimestamp(q.ResetsAt, "resets_at")
+		resetsAt, err := httpx.ParseOptionalTimestamp(q.ResetsAt, "resets_at")
 		if err != nil {
 			return orchestrationapp.ConnectorToolAccountInput{}, err
 		}
-		startsAt, err := parseOptionalTimestamp(q.StartsAt, "starts_at")
+		startsAt, err := httpx.ParseOptionalTimestamp(q.StartsAt, "starts_at")
 		if err != nil {
 			return orchestrationapp.ConnectorToolAccountInput{}, err
 		}

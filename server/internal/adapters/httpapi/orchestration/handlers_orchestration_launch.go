@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
-	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
 	orchestrationapp "odea/server/internal/app/orchestration"
@@ -107,7 +106,7 @@ func (h *Handler) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 		return
 	}
 	resp := terminateLaunchActionResponseJSON{
-		Action:   ActionToJSON(act),
+		Action:   httpx.ActionToJSON(act),
 		ActionID: act.ID,
 		Launch:   actionID,
 	}
@@ -115,23 +114,6 @@ func (h *Handler) handleTerminateLaunchAction(w http.ResponseWriter, r *http.Req
 		resp.SessionID = sid
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, resp)
-}
-
-func ReconnectStreamToJSON(rs domain.ReconnectStream) apiv3.ReconnectStream {
-	return apiv3.ReconnectStream{
-		ID:           rs.ID,
-		MachineID:    rs.MachineID,
-		Tool:         rs.Tool,
-		Step:         apiv3.ReconnectStep(rs.Step),
-		URL:          httpx.NullableStrPtr(rs.URL),
-		UserCode:     httpx.NullableStrPtr(rs.UserCode),
-		AwaitingCode: rs.AwaitingCode,
-		Code:         httpx.NullableStrPtr(rs.Code),
-		Message:      httpx.NullableStrPtr(rs.Message),
-		CreatedAt:    rs.CreatedAt.UTC().Format(time.RFC3339Nano),
-		UpdatedAt:    rs.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:   httpx.NullableTimeStr(rs.FinishedAt),
-	}
 }
 
 func (h *Handler) handleLaunchThreadSession(w http.ResponseWriter, r *http.Request) {
@@ -356,40 +338,6 @@ func (h *Handler) launchNewThreadSession(writer http.ResponseWriter, request *ht
 	httpx.WriteJSON(writer, http.StatusCreated, LaunchResultToJSON(res))
 }
 
-type deliverTaskResponseJSON = apiv3.DeliverTaskResponse
-
-func (h *Handler) handleDeliverTask(w http.ResponseWriter, r *http.Request) {
-	actor, _ := httpx.ActorFromContext(r.Context())
-	var body deliverTaskBody
-	if err := httpx.DecodeJSON(w, r, &body, httpx.DefaultMaxJSONBytes); err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	res, err := h.deps.Orchestration.DeliverTask(r.Context(), actor, orchestrationapp.DeliverTaskInput{
-		ThreadID: body.ThreadID,
-		Output:   body.Output,
-		Blocked:  body.Blocked,
-		Summary:  body.Summary,
-	})
-	if err != nil {
-		httpx.WriteError(w, r, h.deps.Logger, err)
-		return
-	}
-	resp := deliverTaskResponseJSON{
-		Status:    domain.TaskDeliveryStatus(res.Status),
-		ThreadID:  res.ThreadID,
-		MessageID: res.Message.ID,
-		Message:   httpx.MessageToJSON(res.Message, actor),
-	}
-	if res.Termination.ID > 0 {
-		term := ActionToJSON(res.Termination)
-		resp.Termination = &term
-		termID := res.Termination.ID
-		resp.TerminationActionID = &termID
-	}
-	httpx.WriteJSON(w, http.StatusOK, resp)
-}
-
 type terminateSessionResponseJSON = apiv3.TerminateSessionResponse
 
 // handleTerminateSession is the public terminate route: its body carries `reason`, the
@@ -442,7 +390,7 @@ func (h *Handler) serveTerminate(w http.ResponseWriter, r *http.Request, body an
 		}
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, terminateSessionResponseJSON{
-		Action:    ActionToJSON(act),
+		Action:    httpx.ActionToJSON(act),
 		ActionID:  act.ID,
 		SessionID: sessionID,
 		Mode:      mode,

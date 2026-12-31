@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 var undeliveredMessagesSQL = `
@@ -463,7 +463,7 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 	return rows.Err()
 }
 
-var _ orchestrationports.SecretReceiptRepository = (*OrchestrationRepo)(nil)
+var _ runtimeports.SecretReceiptRepository = (*OrchestrationRepo)(nil)
 
 // MarkSecretsReceivedUpTo marks the session's pending human-to-agent secrets
 // whose message is at or below the acknowledged cursor as received and erases

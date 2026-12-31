@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 // The conditions under which a session still has something to receive, each
@@ -157,7 +157,7 @@ func sessionsMaybePendingQuery() string {
 
 // ListSessionsMaybePending reports, in one query, which of the probed sessions
 // may have something to receive.
-func (r *OrchestrationRepo) ListSessionsMaybePending(ctx context.Context, probes []orchestrationports.DeliveryProbe) (map[int64]bool, error) {
+func (r *OrchestrationRepo) ListSessionsMaybePending(ctx context.Context, probes []runtimeports.DeliveryProbe) (map[int64]bool, error) {
 	out := make(map[int64]bool, len(probes))
 	if len(probes) == 0 {
 		return out, nil

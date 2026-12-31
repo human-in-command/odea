@@ -365,14 +365,14 @@ func TestUnreadAutoSuccessorSettingsDecideNothingAndAreSaid(t *testing.T) {
 	repo.autoCfg = domain.UserAutoSuccessorConfig{Enabled: true, Threshold: 1000}
 	log := captureLog(svc)
 	repo.fail = "auto successor"
-	if got := svc.autoSuccessorConfig(context.Background(), 1); got.Enabled {
+	if got := svc.AutoSuccessorConfig(context.Background(), 1); got.Enabled {
 		t.Fatalf("decided on unread settings: %+v", got)
 	}
 	if !strings.Contains(log.String(), "auto successor settings unread") {
 		t.Fatalf("the failed read is not said: %q", log)
 	}
 	repo.fail = ""
-	if got := svc.autoSuccessorConfig(context.Background(), 1); !got.Enabled || got.Threshold != 1000 {
+	if got := svc.AutoSuccessorConfig(context.Background(), 1); !got.Enabled || got.Threshold != 1000 {
 		t.Fatalf("settings = %+v", got)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 )
 
@@ -28,14 +29,14 @@ type launchDrift struct {
 	appliedModel string
 }
 
-// maybeRecordLaunchConfigDrift checks whether the first non-empty model or
+// MaybeRecordLaunchConfigDrift checks whether the first non-empty model or
 // reasoning report for an Odea-launched session differs from the values
 // requested in its spawn action, and records at most one config_drift incident
 // per session.
-func (s *Service) maybeRecordLaunchConfigDrift(
+func (s *Service) MaybeRecordLaunchConfigDrift(
 	ctx context.Context,
 	actor domain.Actor,
-	it ConnectorSessionMetricInput,
+	it runtimeapp.ConnectorSessionMetricInput,
 	prevModel, prevReasoning string,
 	now time.Time,
 ) {
@@ -53,7 +54,7 @@ func (s *Service) maybeRecordLaunchConfigDrift(
 	s.recordLaunchDrift(ctx, actor, found, now)
 }
 
-func (s *Service) findLaunchDrift(ctx context.Context, it ConnectorSessionMetricInput, appliedModel, appliedReasoning string) (launchDrift, bool) {
+func (s *Service) findLaunchDrift(ctx context.Context, it runtimeapp.ConnectorSessionMetricInput, appliedModel, appliedReasoning string) (launchDrift, bool) {
 	sess, err := s.sessions.GetSessionByID(ctx, it.SessionID)
 	if err != nil {
 		return launchDrift{}, false

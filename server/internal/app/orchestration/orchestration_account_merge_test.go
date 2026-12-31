@@ -8,11 +8,12 @@ import (
 
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 type mergeRepoStub struct {
 	orchestrationports.AccountMergeRepository
-	orchestrationports.PermissionRepository
+	runtimeports.PermissionRepository
 	facts     []domain.AccountMergeFacts
 	discarded []domain.AccountChoice
 	merged    []orchestrationports.MergeDefaultAccountParams
@@ -42,7 +43,7 @@ func TestReconcileDefaultAccountMergesAndAudits(t *testing.T) {
 		facts:     []domain.AccountMergeFacts{{ID: 7, Key: "openai:default"}, {ID: 47, Key: "openai:account:x", Carried: true}},
 		discarded: []domain.AccountChoice{{Kind: "zdr", State: "confirmed"}},
 	}
-	svc := NewService(nil, Stores{AccountMerge: repo, Permissions: repo}, nil, nil, nil, nil, nil)
+	svc := NewService(nil, Stores{AccountMerge: repo, AuditLog: repo}, nil, nil, nil, nil, nil)
 	if err := svc.reconcileDefaultAccount(context.Background(), 1, "OpenAI", time.Unix(100, 0)); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
@@ -66,7 +67,7 @@ func TestReconcileDefaultAccountLeavesCarriedAndAmbiguousAccounts(t *testing.T) 
 		"two identified":        {{ID: 8, Key: "mistral:default"}, {ID: 9, Key: "mistral:key:a"}, {ID: 10, Key: "mistral:key:b"}},
 	} {
 		repo := &mergeRepoStub{facts: facts}
-		svc := NewService(nil, Stores{AccountMerge: repo, Permissions: repo}, nil, nil, nil, nil, nil)
+		svc := NewService(nil, Stores{AccountMerge: repo, AuditLog: repo}, nil, nil, nil, nil, nil)
 		if err := svc.reconcileDefaultAccount(context.Background(), 1, "mistral", time.Now()); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

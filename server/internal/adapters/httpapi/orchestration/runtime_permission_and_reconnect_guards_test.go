@@ -184,6 +184,8 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 	msgSvc := testmessaging.New(tx, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(tx, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(tx, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(eph)
 	uiSvc := testui.New(uiRepo, clk, "test-lot2a")
 
 	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
@@ -199,6 +201,7 @@ func TestWave1Lot2A_RuntimeSecurity_PG17(t *testing.T) {
 		Sessions:      sessSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Runtime:       runtimeSvc,
 		UI:            uiSvc,
 		EventBus:      bus,
 	})

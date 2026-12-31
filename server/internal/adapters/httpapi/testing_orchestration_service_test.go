@@ -16,14 +16,13 @@ func (rt *Router) registerTestOrchestrationRoutes() *orchestrationhttp.Handler {
 		Orchestration: rt.deps.Orchestration,
 		Reads:         rt.reads(),
 
-		VerifyThreadLaunchAccess:       rt.verifyThreadLaunchAccess,
-		RecordRepoApprovalRefusal:      rt.recordRepoApprovalRefusal,
-		IsNewcomerGuideActive:          rt.isNewcomerGuideActive,
-		LoadSessionSpaces:              rt.loadSessionSpaces,
-		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
-		PublishedPublicKey:             rt.publishedPublicKey,
-		ServedVersionForMachine:        rt.servedVersionForMachine,
-		LaunchMachineFacts:             rt.machinesHandler.LaunchMachineFacts,
+		VerifyThreadLaunchAccess:  rt.verifyThreadLaunchAccess,
+		RecordRepoApprovalRefusal: rt.recordRepoApprovalRefusal,
+		IsNewcomerGuideActive:     rt.isNewcomerGuideActive,
+		LoadSessionSpaces:         rt.loadSessionSpaces,
+		PublishedPublicKey:        rt.publishedPublicKey,
+		ServedVersionForMachine:   rt.servedVersionForMachine,
+		LaunchMachineFacts:        rt.machinesHandler.LaunchMachineFacts,
 	})
 	return rt.orchestrationHandler
 }

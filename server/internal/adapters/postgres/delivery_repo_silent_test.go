@@ -8,7 +8,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 // The stored messages.silent flag and the delivery/pending queries must agree
@@ -176,7 +176,7 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	if _, err := orchRepo.PostThreadSystemMessage(ctx, threadID, "credit moved", "invited", []byte(`{"by":"credit_moved"}`), now.Add(time.Hour)); err != nil {
 		t.Fatalf("PostThreadSystemMessage silent: %v", err)
 	}
-	maybePending, err := orchRepo.ListSessionsMaybePending(ctx, []orchestrationports.DeliveryProbe{
+	maybePending, err := orchRepo.ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 		{SessionID: sess.ID, AgentID: agent.ID, AfterMsgID: maxID},
 	})
 	if err != nil {

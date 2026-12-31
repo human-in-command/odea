@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 )
@@ -27,7 +29,7 @@ func TestRequestedHandoffPublishesOnceToTheOwnerScreens(t *testing.T) {
 		if ui.Channel != "user_42" || ui.Type != string(domain.LiveTypeHandoffRequested) {
 			t.Fatalf("screens event = channel %q type %q, want user_42 handoff.requested", ui.Channel, ui.Type)
 		}
-		if machine.Channel != MachineDeliveryChannel(3) || machine.Type != string(domain.LiveTypeHandoffRequested) {
+		if machine.Channel != shared.MachineDeliveryChannel(3) || machine.Type != string(domain.LiveTypeHandoffRequested) {
 			t.Fatalf("machine event = channel %q type %q, want the machine channel", machine.Channel, machine.Type)
 		}
 		var payload struct {
@@ -96,10 +98,10 @@ func TestAutomaticHandoffPublishesOnceToTheOwnerScreens(t *testing.T) {
 	h.svc.stores.HandoffRelay = agoraLaunchedGuardRelay{HandoffRelayRepository: h.svc.stores.HandoffRelay}
 	actor := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
 	used, max := 120000, 200000
-	it := ConnectorSessionMetricInput{SessionID: h.sess.ID, ContextUsed: &used, ContextMax: &max}
+	it := runtimeapp.ConnectorSessionMetricInput{SessionID: h.sess.ID, ContextUsed: &used, ContextMax: &max}
 	cfg := domain.UserAutoSuccessorConfig{Enabled: true, Threshold: 100000}
 
-	if !h.svc.maybeTriggerAutoHandoff(h.ctx, actor, it, "", "", cfg, h.now) {
+	if !h.svc.MaybeTriggerAutoHandoff(h.ctx, actor, it, "", "", cfg, h.now) {
 		t.Fatal("automatic handoff not triggered")
 	}
 	got := handoffRequestedEvents(bus)

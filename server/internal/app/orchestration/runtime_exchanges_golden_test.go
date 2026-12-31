@@ -1,13 +1,9 @@
 package orchestration
 
 import (
-	"context"
-	"encoding/json"
 	"testing"
-	"time"
 
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
 )
 
 // The golden bytes of what the runtime writes for the connector, the audit log
@@ -41,100 +37,6 @@ func TestAgoraOnlyTerminateGolden(t *testing.T) {
 		}
 		if string(result) != c.result {
 			t.Errorf("%s: result changed:\n got  %s\n want %s", c.name, result, c.result)
-		}
-	}
-}
-
-func TestSessionCapabilitiesGolden(t *testing.T) {
-	for _, c := range []struct {
-		name, present, missing string
-		kinds                  map[string]string
-		want                   string
-	}{
-		{"nested", `{"b":{"z":1,"a":[2.5,null]},"a":true}`, `{"c":"why"}`, map[string]string{"c": "unsupported", "d": "?"}, `{"missing":{"c":"why"},"missing_kinds":{"c":"unsupported"},"present":{"a":true,"b":{"a":[2.5,null],"z":1}},"version":"2.1"}`},
-		{"present only", `{"a":{}}`, `null`, nil, `{"missing":null,"present":{"a":{}},"version":"2.1"}`},
-		{"empty", `{}`, `{}`, nil, ""},
-	} {
-		var it ConnectorSessionMetricInput
-		if err := json.Unmarshal([]byte(c.present), &it.Present); err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal([]byte(c.missing), &it.Missing); err != nil {
-			t.Fatal(err)
-		}
-		if got := string(marshalSessionCapabilities(it.Present, it.Missing, c.kinds, "2.1")); got != c.want {
-			t.Errorf("%s: capabilities changed:\n got  %s\n want %s", c.name, got, c.want)
-		}
-	}
-}
-
-type auditRecorder struct {
-	orchestrationports.PermissionRepository
-	details []string
-	request domain.PermissionRequest
-}
-
-func (r *auditRecorder) RecordAuditLog(_ context.Context, e domain.AuditLogEntry) error {
-	r.details = append(r.details, string(e.Details))
-	return nil
-}
-
-func (r *auditRecorder) GetPermissionOwner(context.Context, string) (int64, error) {
-	return 1, nil
-}
-
-func (r *auditRecorder) ClosePermissionRequest(context.Context, string, int64, string, string, time.Time) (bool, error) {
-	return true, nil
-}
-
-func (r *auditRecorder) DecidePermissionRequest(context.Context, string, string, string, string, string, time.Time) (domain.PermissionRequest, error) {
-	return r.request, nil
-}
-
-func (r *auditRecorder) GetPermissionRequest(context.Context, string) (domain.PermissionRequest, error) {
-	return r.request, nil
-}
-
-type openRequests struct {
-	orchestrationports.PermissionRequestLifecycleRepository
-	requests []domain.PermissionRequest
-}
-
-func (r *openRequests) ListOpenPermissionRequestsForSession(context.Context, int64) ([]domain.PermissionRequest, error) {
-	return r.requests, nil
-}
-
-func TestPermissionAuditDetailsGolden(t *testing.T) {
-	h := newWakeTestHarness(t, "claude-opus-5-5", "high")
-	pr := domain.PermissionRequest{ID: 3, RequestID: "req-1", SessionID: h.sess.ID, MachineID: 10, Tool: "Bash",
-		InputSHA256: "abc", State: "open", ExpiresOn: h.now.Add(-time.Minute)}
-	rec := &auditRecorder{request: pr}
-	h.svc.stores.Permissions = rec
-	owner := domain.Actor{Kind: domain.ActorOperator, UserID: 1}
-	machine := domain.Actor{Kind: domain.ActorMachine, UserID: 1, MachineID: 10}
-
-	h.svc.recordPermissionRefusal(h.ctx, owner, pr, "allow", "def", h.now, "expired", true)
-	if _, err := h.svc.decidePermissionInTx(h.ctx, owner, pr, "denied", "deny", "", "abc", h.now); err != nil {
-		t.Fatal(err)
-	}
-	if err := h.svc.DeleteConnectorPermission(h.ctx, machine, "req-1", " Withdrawn "); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := h.svc.closeDuePermissionRequest(h.ctx, pr); err != nil {
-		t.Fatal(err)
-	}
-	h.svc.stores.PermissionLifecycle = &openRequests{requests: []domain.PermissionRequest{pr}}
-	since := h.now
-	if _, err := h.svc.closeAnsweredPermissionRequests(h.ctx, h.sess.ID, &since, h.now); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{`{"decision":"allow","input_sha256":"abc","input_sha256_seen":"def","refusal":"expired","request_id":"req-1","session_id":601,"tool":"Bash"}`, `{"by":"server","request_id":"req-1","state":"expired"}`, `{"decision":"deny","input_sha256":"abc","input_sha256_seen":"abc","reason":"","request_id":"req-1","session_id":601,"state":"denied","tool":"Bash"}`, `{"by":"connector","reason":"withdrawn","request_id":"req-1","state":"cancelled"}`, `{"by":"odea","reason":"expired","request_id":"req-1","state":"expired"}`, `{"by":"activity","request_id":"req-1","state":"answered_elsewhere"}`}
-	if len(rec.details) != len(want) {
-		t.Fatalf("audit lines = %d %v, want %d", len(rec.details), rec.details, len(want))
-	}
-	for i := range want {
-		if rec.details[i] != want[i] {
-			t.Errorf("audit %d changed:\n got  %s\n want %s", i, rec.details[i], want[i])
 		}
 	}
 }

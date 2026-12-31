@@ -386,7 +386,7 @@ func (s *Service) wakeCreditResumed(ctx context.Context, ownerUserID int64, now 
 		if m.ID <= 0 || m.RetiredAt != nil {
 			continue
 		}
-		ch := MachineDeliveryChannel(m.ID)
+		ch := shared.MachineDeliveryChannel(m.ID)
 		ev.Channel = ch
 		_ = s.bus.Publish(ctx, ch, ev)
 	}

@@ -92,6 +92,8 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, messagingSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, messagingSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(ephemeral)
 	projectsSvc := testhttp.NewTestProjectsService(txMgr, projectsRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
@@ -109,6 +111,7 @@ func TestPendingTeamInvitesAndThreadGrantsIntegration(t *testing.T) {
 		Messaging:     messagingSvc,
 		Content:       contentSvc,
 		Orchestration: orchSvc,
+		Runtime:       runtimeSvc,
 		Projects:      projectsSvc,
 		UI:            uiSvc,
 		PasskeyRPID:   "localhost",

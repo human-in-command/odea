@@ -25,14 +25,10 @@ type InventoryChoiceBatchReader interface {
 	ListInventoryChoicesByMachines(ctx context.Context, machineIDs []int64) (map[int64][]domain.InventoryChoice, error)
 }
 
-// ConnectorTelemetryRepository persists session token baselines, metrics,
-// activity minutes, auto-successor preferences, and served welcomes.
+// ConnectorTelemetryRepository reads the stored session measures and the
+// auto-successor preferences the automatic handoff decides from.
 type ConnectorTelemetryRepository interface {
-	GetSessionTokenBaseline(ctx context.Context, sessionID int64) (*domain.SessionTokenBaseline, error)
-	UpsertSessionMetrics(ctx context.Context, rec domain.SessionMetricRecord) error
 	// ListSessionMeasures reads the stored measures of the given sessions.
 	ListSessionMeasures(ctx context.Context, sessionIDs []int64) ([]domain.SessionMeasure, error)
-	UpsertActivityMinute(ctx context.Context, rec domain.ActivityMinuteRecord) error
 	GetUserAutoSuccessorConfig(ctx context.Context, userID int64) (domain.UserAutoSuccessorConfig, error)
-	UpsertServedWelcome(ctx context.Context, sw domain.ServedWelcome) (domain.ServedWelcome, error)
 }

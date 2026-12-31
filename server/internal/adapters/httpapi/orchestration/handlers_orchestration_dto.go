@@ -62,17 +62,6 @@ type ToolAccountViewJSON struct {
 	Installations         []apiv3.Installation            `json:"installations"`
 }
 
-func rawJSONValue(b []byte) json.RawMessage {
-	if len(b) == 0 {
-		return nil
-	}
-	var probe any
-	if err := json.Unmarshal(b, &probe); err != nil {
-		return nil
-	}
-	return json.RawMessage(b)
-}
-
 func decodeJSONObjectMap(raw json.RawMessage) (map[string]json.RawMessage, bool) {
 	if len(raw) == 0 {
 		return nil, false
@@ -134,7 +123,7 @@ func copyLaunchAccountMeta(out *LaunchResultJSON, actObj *apiv3.Action) {
 }
 
 func LaunchResultToJSON(res orchestrationapp.LaunchSessionResult) LaunchResultJSON {
-	actObj := ActionToJSON(res.Action)
+	actObj := httpx.ActionToJSON(res.Action)
 	if res.ThreadID > 0 {
 		tid := res.ThreadID
 		actObj.ThreadID = &tid
@@ -199,29 +188,6 @@ func LevelFallbackToJSON(f *domain.LevelFallback) LevelFallbackJSON {
 	}
 }
 
-func ActionToJSON(a domain.Action) apiv3.Action {
-	out := apiv3.Action{
-		ID:                   a.ID,
-		Type:                 a.Type,
-		TargetSessionID:      a.TargetSessionID,
-		TargetInstallationID: a.TargetInstallationID,
-		TargetToolAccountID:  a.TargetToolAccountID,
-		RequesterKind:        a.RequesterKind,
-		RequesterHandle:      a.RequesterHandle,
-		OriginThreadID:       a.OriginThreadID,
-		Depth:                a.Depth,
-		State:                apiv3.ActionState(a.State),
-		Parameters:           rawJSONValue(a.Parameters),
-		Result:               rawJSONValue(a.Result),
-		RequestedAt:          a.RequestedAt.UTC().Format(time.RFC3339Nano),
-		FinishedAt:           httpx.NullableTimeStr(a.FinishedAt),
-	}
-	if a.OriginThreadID != nil {
-		out.ThreadID = a.OriginThreadID
-	}
-	return out
-}
-
 func HandoffToJSON(h domain.Handoff, ret ...*domain.HandoffReturnStatus) HandoffJSON {
 	out := HandoffJSON{
 		ID:                 h.ID,
@@ -267,7 +233,7 @@ func InstallationToJSON(inst domain.Installation) apiv3.Installation {
 		Tool:             inst.Tool,
 		Version:          httpx.NullableStrPtr(inst.Version),
 		ToolAccountID:    inst.ToolAccountID,
-		Capabilities:     rawJSONValue(inst.Capabilities),
+		Capabilities:     httpx.RawJSONValue(inst.Capabilities),
 		MeasuredAt:       httpx.NullableTimeStr(inst.MeasuredAt),
 		TestedMinVersion: httpx.NullableStrPtr(inst.TestedMinVersion),
 		TestedMaxVersion: httpx.NullableStrPtr(inst.TestedMaxVersion),
@@ -278,7 +244,7 @@ func InstallationToJSON(inst domain.Installation) apiv3.Installation {
 		for _, ia := range inst.Accounts {
 			accs = append(accs, apiv3.InstallationAccount{
 				ToolAccountID:  ia.ToolAccountID,
-				Models:         rawJSONValue(ia.Models),
+				Models:         httpx.RawJSONValue(ia.Models),
 				MaxSlots:       ia.MaxSlots,
 				AvailableSlots: ia.AvailableSlots,
 				Available:      ia.Available,
@@ -309,14 +275,6 @@ func QuotaWindowToJSON(q domain.QuotaWindow) apiv3.QuotaWindow {
 		Used:          q.Used,
 		Limit:         q.Limit,
 	}
-}
-
-func invalidRawJSONBodyError(err error) error {
-	return domain.InvalidInput(
-		apiv3.CodeInvalidField,
-		"Request body is not valid JSON.",
-		"Send a valid JSON object matching the API contract.",
-	).WithCause(err)
 }
 
 func ToolAccountViewToJSON(v orchestrationapp.ToolAccountView) ToolAccountViewJSON {

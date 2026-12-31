@@ -9,7 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -501,11 +500,11 @@ func (s *Service) publishMachineEvents(ctx context.Context, events []pendingMach
 			continue
 		}
 		channels := []string{
-			orchestrationapp.ActionChannel(ev.MachineID),
-			orchestrationapp.ConnectorChannel(ev.MachineID),
+			shared.ActionChannel(ev.MachineID),
+			shared.ConnectorChannel(ev.MachineID),
 		}
 		if ev.DeliveryOnly {
-			channels = []string{orchestrationapp.MachineDeliveryChannel(ev.MachineID)}
+			channels = []string{shared.MachineDeliveryChannel(ev.MachineID)}
 		}
 		for _, ch := range channels {
 			busEvent.Channel = ch

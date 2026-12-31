@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/adapters/httpapi/httpx"
+	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
@@ -15,7 +17,7 @@ func TestSrvAnyBatch5WireParity(t *testing.T) {
 
 	t.Run("actionToJSON and handoffToJSON nullable and enum fields", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-		act := ActionToJSON(domain.Action{
+		act := httpx.ActionToJSON(domain.Action{
 			ID:              1,
 			Type:            "launch",
 			RequesterKind:   domain.RequesterKindAgent,
@@ -84,7 +86,7 @@ func TestSrvAnyBatch5WireParity(t *testing.T) {
 
 	t.Run("reconnectStreamToJSON and repositoryEndCheckNoAskJSON", func(t *testing.T) {
 		ts := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-		rs := ReconnectStreamToJSON(domain.ReconnectStream{
+		rs := runtimehttp.ReconnectStreamToJSON(domain.ReconnectStream{
 			ID:        "r1",
 			MachineID: 5,
 			Tool:      "claude",

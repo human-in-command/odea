@@ -9,7 +9,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	incidentsapp "odea/server/internal/app/incidents"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 )
@@ -91,6 +91,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 	incRepo := postgres.NewIncidentRepo(pool)
 	incSvc := incidentsapp.NewService(incRepo, clk, nil, nil)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 	orchSvc.SetIncidentService(incSvc)
 
 	machActor := domain.Actor{
@@ -101,7 +102,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 	}
 
 	// Tick 1 across all sessions.
-	if _, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	if _, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessEscID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "max"},
 		{SessionID: sessDelayedID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: ""},
 		{SessionID: sessNormID, Tool: "zcode", Model: "glm-5.4", Reasoning: "high"},
@@ -125,7 +126,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 
 	// Tick 2: repeat on esc (must NOT duplicate), first effort on delayed (must record 1 warning).
 	clk.Advance(15 * time.Second)
-	if _, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	if _, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessEscID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "max"},
 		{SessionID: sessDelayedID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "high"},
 	}); err != nil {
@@ -134,7 +135,7 @@ func TestPutConnectorSessionMetricsConfigDriftPostgres(t *testing.T) {
 
 	// Tick 3: repeat on both esc and delayed (still at most 1 incident per session).
 	clk.Advance(15 * time.Second)
-	if _, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	if _, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessEscID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "max"},
 		{SessionID: sessDelayedID, Tool: "claude-code", Model: "claude-opus-5-5", Reasoning: "high"},
 	}); err != nil {

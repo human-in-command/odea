@@ -32,14 +32,13 @@ type Deps struct {
 	Orchestration *orchestrationapp.Service
 	Reads         *httpx.ReadModel
 
-	VerifyThreadLaunchAccess       func(ctx context.Context, actor domain.Actor, threadID int64) error
-	RecordRepoApprovalRefusal      func(ctx context.Context, actor domain.Actor, machine, tool, cwd string, err error)
-	IsNewcomerGuideActive          func(ctx context.Context, actor domain.Actor) bool
-	LoadSessionSpaces              func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
-	PublishSessionTeamUIEventAsync func(ctx context.Context, sessionIDs []int64, live domain.LiveEvent)
-	PublishedPublicKey             func() string
-	ServedVersionForMachine        func(machineName string) string
-	LaunchMachineFacts             func(ctx context.Context, ownerUserID int64) ([]domain.LaunchMachineFacts, error)
+	VerifyThreadLaunchAccess  func(ctx context.Context, actor domain.Actor, threadID int64) error
+	RecordRepoApprovalRefusal func(ctx context.Context, actor domain.Actor, machine, tool, cwd string, err error)
+	IsNewcomerGuideActive     func(ctx context.Context, actor domain.Actor) bool
+	LoadSessionSpaces         func(ctx context.Context, userID int64, sessionIDs []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart)
+	PublishedPublicKey        func() string
+	ServedVersionForMachine   func(machineName string) string
+	LaunchMachineFacts        func(ctx context.Context, ownerUserID int64) ([]domain.LaunchMachineFacts, error)
 }
 
 // Handler serves the orchestration, connector runtime, launch, and handoff HTTP endpoints.
@@ -72,7 +71,6 @@ func requireCallbacks(deps Deps) {
 		{"RecordRepoApprovalRefusal", deps.RecordRepoApprovalRefusal == nil},
 		{"IsNewcomerGuideActive", deps.IsNewcomerGuideActive == nil},
 		{"LoadSessionSpaces", deps.LoadSessionSpaces == nil},
-		{"PublishSessionTeamUIEventAsync", deps.PublishSessionTeamUIEventAsync == nil},
 		{"PublishedPublicKey", deps.PublishedPublicKey == nil},
 		{"ServedVersionForMachine", deps.ServedVersionForMachine == nil},
 		{"LaunchMachineFacts", deps.LaunchMachineFacts == nil},
@@ -107,31 +105,14 @@ func (h *Handler) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v3/connector/config", h.handleConnectorConfig)
 	mux.HandleFunc("GET /api/v3/connector/folders", h.handleConnectorFolders)
 	mux.HandleFunc("GET /api/v3/connector/actions", h.handleConnectorActions)
-	mux.HandleFunc("POST /api/v3/connector/wait", h.handleConnectorWait)
 	mux.HandleFunc("POST /api/v3/connector/actions/{action_id}/result", h.handleConnectorActionResult)
-	mux.HandleFunc("PUT /api/v3/connector/sessions/metrics", h.handleConnectorSessionsMetrics)
-	mux.HandleFunc("PUT /api/v3/connector/activity", h.handleConnectorActivity)
 	mux.HandleFunc("PUT /api/v3/connector/tool-accounts", h.handleConnectorToolAccounts)
 	mux.HandleFunc("POST /api/v3/connector/tool-accounts/{account_id}/credential-lease", h.handleConnectorCredentialLease)
 	mux.HandleFunc("PUT /api/v3/connector/tool-connections", h.handleConnectorToolConnections)
 	mux.HandleFunc("POST /api/v3/connector/rotation", h.handleConnectorRotation)
-	mux.HandleFunc("PUT /api/v3/connector/permissions", h.handleConnectorPutPermissions)
-	mux.HandleFunc("GET /api/v3/connector/permissions/{id}/answer", h.handleConnectorPermissionAnswer)
-	mux.HandleFunc("DELETE /api/v3/connector/permissions/{id}", h.handleConnectorDeletePermission)
-	mux.HandleFunc("GET /api/v3/connector/reconnect", h.handleConnectorReconnect)
-	mux.HandleFunc("POST /api/v3/connector/reconnect/{id}", h.handleConnectorReconnectStep)
-	mux.HandleFunc("POST /api/v3/connector/acks", h.handleConnectorAcks)
-	mux.HandleFunc("POST /api/v3/connector/sessions/{session_id}/delivery", h.handleConnectorClaimDelivery)
-	mux.HandleFunc("DELETE /api/v3/connector/sessions/{session_id}/delivery", h.handleConnectorReleaseDelivery)
-	mux.HandleFunc("POST /api/v3/connector/sessions/{session_id}/pending", h.handleConnectorPending)
-	mux.HandleFunc("POST /api/v3/connector/sessions/{session_id}/pending/{line_id}/delivered", h.handleConnectorPendingDelivered)
-	mux.HandleFunc("PUT /api/v3/connector/sessions/{session_id}/welcome", h.handlePutServedWelcome)
 	mux.HandleFunc("PUT /api/v3/connector/choices", h.handleConnectorChoices)
-	mux.HandleFunc("POST /api/v3/ui/permissions/{id}/answer", h.handleDecidePermission)
-	mux.HandleFunc("POST /api/v3/ui/reconnect", h.handleStartReconnect)
 
 	// Session termination, effort, handoff-note, repository end-check, delivery, and action termination.
-	mux.HandleFunc("POST /api/v3/sessions/me/deliver", h.handleDeliverTask)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/terminate", h.handleTerminateSession)
 	mux.HandleFunc("POST /api/v3/ui/sessions/{session_id}/terminate", h.handleUITerminateSession)
 	mux.HandleFunc("POST /api/v3/sessions/{session_id}/termination-requests", h.handleRequestSessionTermination)

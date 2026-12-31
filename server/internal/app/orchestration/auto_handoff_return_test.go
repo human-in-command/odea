@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -42,10 +43,10 @@ func setupReturnGuardHarness(t *testing.T, doneAt, retAt time.Time) (*wakeTestHa
 	return h, clk, machActor
 }
 
-func pushMetric(t *testing.T, h *wakeTestHarness, machActor domain.Actor, used, ctxMax int, nature, state string) ConnectorSessionAck {
+func pushMetric(t *testing.T, h *wakeTestHarness, machActor domain.Actor, used, ctxMax int, nature, state string) runtimeapp.ConnectorSessionAck {
 	t.Helper()
 	inTurnFalse := false
-	acks, err := h.svc.PutConnectorSessionMetrics(h.ctx, machActor, []ConnectorSessionMetricInput{
+	acks, err := runtimeBeside(h.svc, h.repo).PutConnectorSessionMetrics(h.ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{
 			SessionID:   h.sess.ID,
 			Tool:        "claude-code",

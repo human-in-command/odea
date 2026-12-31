@@ -4,16 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"odea/server/internal/testmessaging"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
+	"odea/server/internal/testmessaging"
 	"odea/server/internal/testorchestration"
 )
 
@@ -37,6 +37,7 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	clk := ports.NewFakeClock(now)
 	msgSvc := testmessaging.New(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machineRepo, sessionRepo, msgSvc, bus, clk)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessionRepo, msgSvc, bus, clk, orchSvc)
 
 	owner, err := authRepo.CreateUser(ctx, domain.User{Login: "batch_owner", DisplayName: "Owner", Email: "owner@example.test", PlatformAdmin: true, State: "active"})
 	if err != nil {
@@ -94,8 +95,8 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	const unknownID = int64(9_000_000)
 
 	inTurn := true
-	input := func(i int, round int) orchestrationapp.ConnectorSessionMetricInput {
-		in := orchestrationapp.ConnectorSessionMetricInput{Nature: []string{"fill", "cumulative", "", "fill", "fill"}[i%5]}
+	input := func(i int, round int) runtimeapp.ConnectorSessionMetricInput {
+		in := runtimeapp.ConnectorSessionMetricInput{Nature: []string{"fill", "cumulative", "", "fill", "fill"}[i%5]}
 		if round == 1 || i%3 != 0 {
 			used, max := 1000*(i+1)+round, 200000
 			in.ContextUsed, in.ContextMax = &used, &max
@@ -135,18 +136,18 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 			}
 		}
 
-		items := make([]orchestrationapp.ConnectorSessionMetricInput, 0, n+3)
+		items := make([]runtimeapp.ConnectorSessionMetricInput, 0, n+3)
 		for i := 0; i < n; i++ {
 			in := input(i, round)
 			in.SessionID = batchIDs[i]
 			items = append(items, in)
 		}
 		items = append(items,
-			orchestrationapp.ConnectorSessionMetricInput{SessionID: foreignID, Model: "stolen"},
-			orchestrationapp.ConnectorSessionMetricInput{SessionID: endedID, Model: "late"},
-			orchestrationapp.ConnectorSessionMetricInput{SessionID: unknownID},
+			runtimeapp.ConnectorSessionMetricInput{SessionID: foreignID, Model: "stolen"},
+			runtimeapp.ConnectorSessionMetricInput{SessionID: endedID, Model: "late"},
+			runtimeapp.ConnectorSessionMetricInput{SessionID: unknownID},
 		)
-		acks, err := orchSvc.PutConnectorSessionMetrics(ctx, actor, items)
+		acks, err := runtimeSvc.PutConnectorSessionMetrics(ctx, actor, items)
 		if err != nil {
 			t.Fatalf("round %d: put metrics: %v", round, err)
 		}
@@ -184,17 +185,17 @@ func TestConnectorBatchWritesMatchPerSessionWrites(t *testing.T) {
 	}
 
 	in1, out1, req1 := int64(500), int64(120), 4
-	items := make([]orchestrationapp.ConnectorActivityInput, 0, n+1)
+	items := make([]runtimeapp.ConnectorActivityInput, 0, n+1)
 	for i := 0; i < n; i++ {
-		it := orchestrationapp.ConnectorActivityInput{SessionID: batchIDs[i], State: "working"}
+		it := runtimeapp.ConnectorActivityInput{SessionID: batchIDs[i], State: "working"}
 		if i%2 == 0 {
 			a, b, r := in1+int64(i), out1, req1
 			it.InputTokens, it.OutputTokens, it.Requests = &a, &b, &r
 		}
 		items = append(items, it)
 	}
-	items = append(items, orchestrationapp.ConnectorActivityInput{SessionID: foreignID, State: "working", InputTokens: &in1})
-	acks, err := orchSvc.PutConnectorActivity(ctx, actor, items)
+	items = append(items, runtimeapp.ConnectorActivityInput{SessionID: foreignID, State: "working", InputTokens: &in1})
+	acks, err := runtimeSvc.PutConnectorActivity(ctx, actor, items)
 	if err != nil {
 		t.Fatalf("put activity: %v", err)
 	}

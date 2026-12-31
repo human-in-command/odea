@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contentapp "odea/server/internal/app/content"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/shared/apiv3"
@@ -283,7 +284,7 @@ func (s *Service) publishSessionJoined(ctx context.Context, sess domain.SessionD
 		return
 	}
 	_ = s.bus.Publish(ctx, ev.Channel, ev)
-	ev.Channel = ConnectorChannel(sess.MachineID)
+	ev.Channel = shared.ConnectorChannel(sess.MachineID)
 	_ = s.bus.Publish(ctx, ev.Channel, ev)
 }
 

@@ -6,10 +6,12 @@ import (
 	"time"
 
 	messagingapp "odea/server/internal/app/messaging"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	messagingports "odea/server/internal/ports/messaging"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 func lot1aStores(repo *lot1aOrchRepo) Stores {
@@ -38,14 +40,7 @@ func lot1aStores(repo *lot1aOrchRepo) Stores {
 		ConnectorConfig:     repo,
 		InventoryChoices:    repo,
 		ConnectorTelemetry:  repo,
-		ConnectorBatch:      repo,
-		PermissionWaits:     repo,
-		PermissionLifecycle: repo,
 		ToolConnections:     repo,
-		TurnWaits:           repo,
-		DeliveryParity:      repo,
-		Secrets:             repo,
-		Compactions:         repo,
 		LevelOverrides:      repo,
 		Levels:              repo,
 		LevelsPanel:         repo,
@@ -141,39 +136,39 @@ func (b *recordingEventBus) Subscribe(_ context.Context, _ ...string) (ports.Sub
 }
 
 var (
-	_ orchestrationports.ConnectorBatchRepository             = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.ConnectorDeliveryParityRepository    = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.CompactionLifecycleRepository        = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.LevelsPanelRepository                = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.PermissionWaitRepository             = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.PermissionRequestLifecycleRepository = (*lot1aOrchRepo)(nil)
-	_ ports.ThreadZDRRepository                               = (*lot1aOrchRepo)(nil)
-	_ ports.ThreadZDRRepository                               = (*lot1aMsgRepo)(nil)
-	_ orchestrationports.HandoffInventoryRepository           = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.HandoffLifecycleRepository           = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.HandoffReturnRepository              = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.WarmHibernateHandoffRepository       = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.WarmHibernateCancellationRepository  = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.AuthzRepository                      = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.LaunchApprovalRepository             = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.LevelOverrideRepository              = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.OrchestrationLevelRepository         = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.InstallationAccountsRepository       = (*lot1aOrchRepo)(nil)
-	_ ports.ProjectMarksRepository                            = (*lot1aOrchRepo)(nil)
-	_ orchestrationports.SecretReceiptRepository              = (*lot1aOrchRepo)(nil)
-	_ ports.PublicAgentNameResolver                           = (*lot1aMsgRepo)(nil)
+	_ runtimeports.ConnectorBatchRepository                  = (*lot1aOrchRepo)(nil)
+	_ runtimeports.ConnectorDeliveryParityRepository         = (*lot1aOrchRepo)(nil)
+	_ runtimeports.CompactionLifecycleRepository             = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.LevelsPanelRepository               = (*lot1aOrchRepo)(nil)
+	_ runtimeports.PermissionWaitRepository                  = (*lot1aOrchRepo)(nil)
+	_ runtimeports.PermissionRequestLifecycleRepository      = (*lot1aOrchRepo)(nil)
+	_ ports.ThreadZDRRepository                              = (*lot1aOrchRepo)(nil)
+	_ ports.ThreadZDRRepository                              = (*lot1aMsgRepo)(nil)
+	_ orchestrationports.HandoffInventoryRepository          = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.HandoffLifecycleRepository          = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.HandoffReturnRepository             = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.WarmHibernateHandoffRepository      = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.WarmHibernateCancellationRepository = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.AuthzRepository                     = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.LaunchApprovalRepository            = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.LevelOverrideRepository             = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.OrchestrationLevelRepository        = (*lot1aOrchRepo)(nil)
+	_ orchestrationports.InstallationAccountsRepository      = (*lot1aOrchRepo)(nil)
+	_ ports.ProjectMarksRepository                           = (*lot1aOrchRepo)(nil)
+	_ runtimeports.SecretReceiptRepository                   = (*lot1aOrchRepo)(nil)
+	_ ports.PublicAgentNameResolver                          = (*lot1aMsgRepo)(nil)
 )
 
 // --- *lot1aOrchRepo ---
 
-func (r *lot1aOrchRepo) GetConnectorSessionGuards(_ context.Context, sessionIDs []int64) (map[int64]orchestrationports.ConnectorSessionGuard, error) {
+func (r *lot1aOrchRepo) GetConnectorSessionGuards(_ context.Context, sessionIDs []int64) (map[int64]runtimeports.ConnectorSessionGuard, error) {
 	var machineID int64
 	if len(r.installations) > 0 {
 		machineID = r.installations[0].MachineID
 	}
-	out := make(map[int64]orchestrationports.ConnectorSessionGuard, len(sessionIDs))
+	out := make(map[int64]runtimeports.ConnectorSessionGuard, len(sessionIDs))
 	for _, id := range sessionIDs {
-		out[id] = orchestrationports.ConnectorSessionGuard{SessionID: id, MachineID: machineID}
+		out[id] = runtimeports.ConnectorSessionGuard{SessionID: id, MachineID: machineID}
 	}
 	return out, nil
 }
@@ -509,4 +504,19 @@ func (r *lot1aMsgRepo) ResolvePublicAgentNames(context.Context, []int64, map[int
 
 func (r *lot1aMsgRepo) ResolveThreadAgentIDsByRefs(context.Context, int64, []string, []string) []int64 {
 	return nil
+}
+
+type metricStores interface {
+	runtimeports.ConnectorBatchRepository
+	runtimeports.ConnectorTelemetryRepository
+	runtimeports.CompactionLifecycleRepository
+	runtimeports.InstallationRepository
+}
+
+func runtimeBeside(svc *Service, repo metricStores) *runtimeapp.Service {
+	rtSvc := runtimeapp.NewService(svc.tx, runtimeapp.Stores{
+		ConnectorBatch: repo, ConnectorTelemetry: repo, Compactions: repo, Installations: repo,
+	}, svc.sessions, svc.messaging, svc.bus, svc.clock, svc, svc)
+	rtSvc.SetEphemeralStore(svc.ephemeral)
+	return rtSvc
 }

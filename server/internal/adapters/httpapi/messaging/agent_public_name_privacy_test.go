@@ -15,7 +15,7 @@ import (
 
 	"odea/server/internal/adapters/httpapi"
 	"odea/server/internal/adapters/httpapi/httpx"
-	orchestrationhttp "odea/server/internal/adapters/httpapi/orchestration"
+	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	machinesapp "odea/server/internal/app/machines"
@@ -588,7 +588,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		var sawSheet, sawFallback bool
 		for _, it := range items {
 			masked := domain.MaskCrossOwnerDeliveryItem(it, bobID)
-			payload := orchestrationhttp.DeliveryItemToJSON(masked)
+			payload := runtimehttp.DeliveryItemToJSON(masked)
 			b, _ := json.Marshal(payload)
 			s := string(b)
 			assertNoAliceLeak(t, "deliveryItemToJSON", s)
@@ -783,7 +783,7 @@ func TestGH16_HideFolderNameInPublicAgentNamesPG17(t *testing.T) {
 		sawLeaveDelivery := false
 		for _, it := range delivItems {
 			masked := domain.MaskCrossOwnerDeliveryItem(it, bobID)
-			b, _ := json.Marshal(orchestrationhttp.DeliveryItemToJSON(masked))
+			b, _ := json.Marshal(runtimehttp.DeliveryItemToJSON(masked))
 			s := string(b)
 			assertNoAliceLeak(t, "delivery system message", s)
 			if it.MessageKind == domain.MessageKindSystem && strings.Contains(it.Content, "left the thread") {

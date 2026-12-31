@@ -217,6 +217,7 @@ func (rt *Router) registerRoutes() {
 	}
 	// Before the session routes: session welcome/served-welcome use orchestrationHandler callbacks.
 	rt.registerOrchestrationRoutes()
+	rt.registerRuntimeRoutes()
 	// Before the session routes: they take a method value of the messaging handler.
 	rt.registerMessagingRoutes()
 	sessionhttp.Register(rt.mux, sessionhttp.Deps{
@@ -479,20 +480,19 @@ func (rt *Router) launchInstruction(ctx context.Context, launch sessionports.Wel
 
 func (rt *Router) registerOrchestrationRoutes() {
 	rt.orchestrationHandler = orchestrationhttp.Register(rt.mux, orchestrationhttp.Deps{
-		Clock:                          rt.deps.Clock,
-		Logger:                         rt.deps.Logger,
-		DBReady:                        rt.deps.DBReady,
-		Location:                       rt.deps.Location,
-		Orchestration:                  rt.deps.Orchestration,
-		Reads:                          rt.reads(),
-		VerifyThreadLaunchAccess:       rt.verifyThreadLaunchAccess,
-		RecordRepoApprovalRefusal:      rt.recordRepoApprovalRefusal,
-		IsNewcomerGuideActive:          rt.isNewcomerGuideActive,
-		LoadSessionSpaces:              rt.loadSessionSpaces,
-		PublishSessionTeamUIEventAsync: rt.publishSessionTeamUIEventAsync,
-		PublishedPublicKey:             rt.publishedPublicKey,
-		ServedVersionForMachine:        rt.servedVersionForMachine,
-		LaunchMachineFacts:             rt.machinesHandler.LaunchMachineFacts,
+		Clock:                     rt.deps.Clock,
+		Logger:                    rt.deps.Logger,
+		DBReady:                   rt.deps.DBReady,
+		Location:                  rt.deps.Location,
+		Orchestration:             rt.deps.Orchestration,
+		Reads:                     rt.reads(),
+		VerifyThreadLaunchAccess:  rt.verifyThreadLaunchAccess,
+		RecordRepoApprovalRefusal: rt.recordRepoApprovalRefusal,
+		IsNewcomerGuideActive:     rt.isNewcomerGuideActive,
+		LoadSessionSpaces:         rt.loadSessionSpaces,
+		PublishedPublicKey:        rt.publishedPublicKey,
+		ServedVersionForMachine:   rt.servedVersionForMachine,
+		LaunchMachineFacts:        rt.machinesHandler.LaunchMachineFacts,
 	})
 }
 

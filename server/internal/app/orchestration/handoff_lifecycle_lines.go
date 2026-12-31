@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 )
 
@@ -161,7 +162,7 @@ func (s *Service) publishHandoffStageLines(
 }
 
 func (s *Service) isSessionInTurn(ctx context.Context, sessionID int64) bool {
-	pm := s.GetSessionPresences(ctx, []int64{sessionID})
+	pm := shared.SessionPresences(ctx, s.ephemeral, []int64{sessionID})
 	if p, ok := pm[sessionID]; ok && p.InTurn != nil {
 		return *p.InTurn
 	}

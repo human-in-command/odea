@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 )
 
 var _ = fmt.Sprintf
 
-func waitInput(waitSeconds int) orchestrationapp.ConnectorDeliveryWaitInput {
-	return orchestrationapp.ConnectorDeliveryWaitInput{Wait: time.Duration(waitSeconds) * time.Second, Limit: 10}
+func waitInput(waitSeconds int) runtimeapp.ConnectorDeliveryWaitInput {
+	return runtimeapp.ConnectorDeliveryWaitInput{Wait: time.Duration(waitSeconds) * time.Second, Limit: 10}
 }

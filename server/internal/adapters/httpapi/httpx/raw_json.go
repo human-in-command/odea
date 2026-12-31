@@ -34,3 +34,14 @@ func CanonicalRawMap(m map[string]json.RawMessage) map[string]json.RawMessage {
 	}
 	return out
 }
+
+func RawJSONValue(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return nil
+	}
+	var probe any
+	if err := json.Unmarshal(raw, &probe); err != nil {
+		return nil
+	}
+	return json.RawMessage(raw)
+}

@@ -4,8 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"odea/server/internal/app/shared"
-	"odea/shared/apiv3"
 	"time"
 
 	contenthttp "odea/server/internal/adapters/httpapi/content"
@@ -21,13 +19,16 @@ import (
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
 	projectsapp "odea/server/internal/app/projects"
+	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
+	"odea/server/internal/app/shared"
 	uiapp "odea/server/internal/app/ui"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	authports "odea/server/internal/ports/auth"
 	machinesports "odea/server/internal/ports/machines"
 	uiports "odea/server/internal/ports/ui"
+	"odea/shared/apiv3"
 )
 
 // EphemeralStore is the volatile state the HTTP adapter and the services it
@@ -59,6 +60,7 @@ type Dependencies struct {
 	Messaging        *messagingapp.Service
 	Content          *contentapp.Service
 	Orchestration    *orchestrationapp.Service
+	Runtime          *runtimeapp.Service
 	Projects         *projectsapp.Service
 	UI               *uiapp.Service
 	Incidents        *incidentsapp.Service

@@ -1,12 +1,14 @@
-// Package testorchestration builds the orchestration service for tests backed by PostgreSQL.
+// Package testorchestration builds the orchestration and runtime services for tests backed by PostgreSQL.
 package testorchestration
 
 import (
 	"odea/server/internal/adapters/postgres"
 	messagingapp "odea/server/internal/app/messaging"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 // Stores returns orchestrationapp.Stores wired to every repository port
@@ -37,20 +39,12 @@ func Stores(repo *postgres.OrchestrationRepo) orchestrationapp.Stores {
 		ConnectorConfig:     repo,
 		InventoryChoices:    repo,
 		ConnectorTelemetry:  repo,
-		ConnectorBatch:      repo,
-		Permissions:         repo,
-		PermissionWaits:     repo,
+		AuditLog:            repo,
 		TerminationRequests: repo,
-		PermissionLifecycle: repo,
 		ToolConnections:     repo,
-		Reconnect:           repo,
 		MachineTokens:       repo,
 		Delivery:            repo,
 		DeliveryState:       repo,
-		TurnWaits:           repo,
-		DeliveryParity:      repo,
-		Secrets:             repo,
-		Compactions:         repo,
 		LevelOverrides:      repo,
 		Levels:              repo,
 		LevelsPanel:         repo,
@@ -79,4 +73,39 @@ func New(
 		stores.SessionMetadata = sessions
 	}
 	return orchestrationapp.NewService(tx, stores, machines, sessionStore, messaging, bus, clk)
+}
+
+func RuntimeStores(repo *postgres.OrchestrationRepo) runtimeapp.Stores {
+	return runtimeapp.Stores{
+		ConnectorTelemetry:  repo,
+		ConnectorBatch:      repo,
+		Installations:       repo,
+		SpawnActions:        repo,
+		Permissions:         repo,
+		PermissionWaits:     repo,
+		PermissionLifecycle: repo,
+		Reconnect:           repo,
+		Delivery:            repo,
+		DeliveryState:       repo,
+		DeliveryParity:      repo,
+		TurnWaits:           repo,
+		Secrets:             repo,
+		Compactions:         repo,
+	}
+}
+
+func NewRuntime(
+	tx ports.TxManager,
+	repo *postgres.OrchestrationRepo,
+	sessions *postgres.SessionRepo,
+	messaging *messagingapp.Service,
+	bus ports.EventBus,
+	clk ports.Clock,
+	orch *orchestrationapp.Service,
+) *runtimeapp.Service {
+	var sessionStore runtimeports.SessionStore
+	if sessions != nil {
+		sessionStore = sessions
+	}
+	return runtimeapp.NewService(tx, RuntimeStores(repo), sessionStore, messaging, bus, clk, orch, orch)
 }

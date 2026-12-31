@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
@@ -281,7 +283,6 @@ func newAutoNoticeHarness(t *testing.T, now time.Time) *autoNoticeHarness {
 		bus: bus,
 	}
 	st := lot1aStores(repo.lot1aOrchRepo)
-	st.ConnectorBatch = repo
 	st.ConnectorTelemetry = repo
 	st.HandoffRelay = repo
 	st.HandoffCore = repo
@@ -307,11 +308,11 @@ func newAutoNoticeHarness(t *testing.T, now time.Time) *autoNoticeHarness {
 	}
 }
 
-func pushNoticeMetric(t *testing.T, h *autoNoticeHarness, ownerID, machineID, sessionID int64, used int, inTurn bool, nature, state string) ConnectorSessionAck {
+func pushNoticeMetric(t *testing.T, h *autoNoticeHarness, ownerID, machineID, sessionID int64, used int, inTurn bool, nature, state string) runtimeapp.ConnectorSessionAck {
 	t.Helper()
 	ctxMax := 200000
 	actor := domain.Actor{Kind: domain.ActorMachine, UserID: ownerID, MachineID: machineID, MachineName: "devbox"}
-	acks, err := h.svc.PutConnectorSessionMetrics(h.ctx, actor, []ConnectorSessionMetricInput{
+	acks, err := runtimeBeside(h.svc, h.repo).PutConnectorSessionMetrics(h.ctx, actor, []runtimeapp.ConnectorSessionMetricInput{
 		{
 			SessionID:   sessionID,
 			Tool:        "claude-code",
@@ -373,7 +374,7 @@ func TestInTurnNoticeDeliveredOnceWithoutCreatingHandoff(t *testing.T) {
 	}
 	var wokeDelivery bool
 	for _, ev := range h.bus.events {
-		if ev.Channel == MachineDeliveryChannel(10) && ev.Type == string(domain.LiveTypeBreadcrumbCreated) {
+		if ev.Channel == shared.MachineDeliveryChannel(10) && ev.Type == string(domain.LiveTypeBreadcrumbCreated) {
 			wokeDelivery = true
 		}
 	}

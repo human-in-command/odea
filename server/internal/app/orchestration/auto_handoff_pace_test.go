@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 )
 
@@ -35,7 +36,7 @@ func TestAutoHandoffBlockedLogsTheOwnerPaceWait(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 	recent := now.Add(-10 * time.Second)
-	it := ConnectorSessionMetricInput{SessionID: 42}
+	it := runtimeapp.ConnectorSessionMetricInput{SessionID: 42}
 
 	waiting := domain.AutoHandoffGuard{LaunchedByAgora: true, OwnerUserID: 7, LastOwnerAutoAt: &recent}
 	if !s.autoHandoffBlocked(ctx, it, waiting, now) {

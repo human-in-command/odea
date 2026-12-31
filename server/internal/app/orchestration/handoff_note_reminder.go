@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
@@ -23,15 +24,6 @@ import (
 // on every sweeper tick, before overdue handoffs are abandoned.
 type HandoffNoteReminderSweeper interface {
 	SweepHandoffNoteReminders(ctx context.Context) (int, error)
-}
-
-// markSessionPresenceBusy records a busy observation on the presence,
-// monotonically: an out-of-order older report never moves LastBusyAt back.
-func markSessionPresenceBusy(p *ports.SessionPresence, now time.Time) {
-	if p.LastBusyAt == nil || now.After(*p.LastBusyAt) {
-		t := now.UTC()
-		p.LastBusyAt = &t
-	}
 }
 
 // MaybeSendHandoffNoteReminder evaluates the pure reminder rule for the
@@ -168,5 +160,5 @@ func (s *Service) publishHandoffNoteReminder(ctx context.Context, machineID, han
 	}
 	// The payload holds integers only: it cannot fail to encode.
 	ev, _ := ports.NewEvent(domain.LiveHandoffNoteReminder{HandoffID: handoffID, SessionID: sessionID}, "", now)
-	_ = s.bus.Publish(ctx, MachineDeliveryChannel(machineID), ev)
+	_ = s.bus.Publish(ctx, shared.MachineDeliveryChannel(machineID), ev)
 }

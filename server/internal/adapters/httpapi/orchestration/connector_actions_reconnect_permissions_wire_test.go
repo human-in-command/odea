@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/httpapi/httpx"
+	runtimehttp "odea/server/internal/adapters/httpapi/runtime"
 	"odea/server/internal/domain"
 	"odea/shared/apiv3"
 )
@@ -28,7 +29,7 @@ func TestConnectorActionsReconnectPermissionsWireBytes(t *testing.T) {
 	sha := "abc123"
 
 	t.Run("connector_actions_and_result", func(t *testing.T) {
-		act := ActionToJSON(domain.Action{
+		act := httpx.ActionToJSON(domain.Action{
 			ID:                   42,
 			Type:                 domain.ActionTypeSessionSpawn,
 			TargetInstallationID: &instID,
@@ -60,7 +61,7 @@ func TestConnectorActionsReconnectPermissionsWireBytes(t *testing.T) {
 			t.Fatalf("actions got %s, want %s", got, want)
 		}
 
-		resAct := ActionToJSON(domain.Action{
+		resAct := httpx.ActionToJSON(domain.Action{
 			ID:              42,
 			Type:            domain.ActionTypeSessionSpawn,
 			RequesterKind:   domain.RequesterKindHuman,
@@ -90,7 +91,7 @@ func TestConnectorActionsReconnectPermissionsWireBytes(t *testing.T) {
 			t.Fatalf("empty flow got %s", gotNil)
 		}
 
-		stream := ReconnectStreamToJSON(domain.ReconnectStream{
+		stream := runtimehttp.ReconnectStreamToJSON(domain.ReconnectStream{
 			ID:           "flow-1",
 			MachineID:    3,
 			Tool:         "claude-code",

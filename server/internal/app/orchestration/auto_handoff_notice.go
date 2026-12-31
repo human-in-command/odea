@@ -5,13 +5,15 @@ import (
 	"log/slog"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 )
 
 func (s *Service) handleInTurnAutoHandoffNotice(
 	ctx context.Context,
-	it ConnectorSessionMetricInput,
+	it runtimeapp.ConnectorSessionMetricInput,
 	eval domain.AutoHandoffTriggerEval,
 	now time.Time,
 ) {
@@ -90,5 +92,5 @@ func (s *Service) sendInTurnAutoHandoffNotice(
 	}
 	sid := sess.ID
 	ev, _ := ports.NewEvent(domain.LiveBreadcrumbCreated{BreadcrumbID: bcID, SessionID: &sid}, "", now)
-	_ = s.bus.Publish(ctx, MachineDeliveryChannel(sess.MachineID), ev)
+	_ = s.bus.Publish(ctx, shared.MachineDeliveryChannel(sess.MachineID), ev)
 }

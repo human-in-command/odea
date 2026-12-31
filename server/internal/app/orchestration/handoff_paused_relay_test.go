@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
@@ -127,12 +128,12 @@ func TestRequestHandoff_ManualOnPausedSessionLaunchesImmediatelyWithoutNote(t *t
 
 			var actionRequested int
 			for _, ev := range bus.events {
-				if ev.Type == string(domain.LiveTypeActionRequested) && ev.Channel == ActionChannel(harness.sess.MachineID) {
+				if ev.Type == string(domain.LiveTypeActionRequested) && ev.Channel == shared.ActionChannel(harness.sess.MachineID) {
 					actionRequested++
 				}
 			}
 			if actionRequested != 1 {
-				t.Fatalf("action.requested events on %s = %d, want 1", ActionChannel(harness.sess.MachineID), actionRequested)
+				t.Fatalf("action.requested events on %s = %d, want 1", shared.ActionChannel(harness.sess.MachineID), actionRequested)
 			}
 		})
 	}

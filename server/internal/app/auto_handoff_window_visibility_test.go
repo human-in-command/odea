@@ -13,6 +13,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/testorchestration"
 	"odea/shared/apiv3"
@@ -59,6 +60,8 @@ func TestAutoHandoffEffectiveThresholdOnSmallWindowPostgres(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 
 	machActor := domain.Actor{
 		Kind:        domain.ActorMachine,
@@ -70,7 +73,7 @@ func TestAutoHandoffEffectiveThresholdOnSmallWindowPostgres(t *testing.T) {
 	// 200k window with 300k global threshold -> effective threshold is 160k (80%).
 	window200k := 200000
 	belowCap := 150000
-	acksBelow, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acksBelow, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessAID, ContextUsed: &belowCap, ContextMax: &window200k, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -81,7 +84,7 @@ func TestAutoHandoffEffectiveThresholdOnSmallWindowPostgres(t *testing.T) {
 	}
 
 	atCap := 160000
-	acksAt, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acksAt, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessAID, ContextUsed: &atCap, ContextMax: &window200k, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -148,6 +151,9 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 	orchSvc := orchestrationapp.NewService(txMgr, stores, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 	orchSvc.SetLogger(logger)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, baseOrchRepo, sessRepo, nil, nil, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	runtimeSvc.SetLogger(logger)
 
 	machActor := domain.Actor{
 		Kind:        domain.ActorMachine,
@@ -158,7 +164,7 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 
 	used := 250000
 	window := 300000
-	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessAID, ContextUsed: &used, ContextMax: &window, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -183,7 +189,7 @@ func TestAutoHandoffFailureLogsExplicitErrorPostgres(t *testing.T) {
 	// Domain refusals are also logged explicitly at WARN level with their refusal code.
 	logBuf.Reset()
 	failRepo.err = domain.Conflict(apiv3.CodeHandoffInProgress, "already in progress", "wait")
-	acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks2, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessBID, ContextUsed: &used, ContextMax: &window, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {

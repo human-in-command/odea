@@ -3,23 +3,22 @@ package orchestration
 import (
 	"context"
 	"net/http"
-	"odea/shared/apiv3"
 	"reflect"
 	"testing"
 
 	"odea/server/internal/domain"
+	"odea/shared/apiv3"
 )
 
 func completeCallbacks() Deps {
 	return Deps{
-		VerifyThreadLaunchAccess:       func(context.Context, domain.Actor, int64) error { return nil },
-		RecordRepoApprovalRefusal:      func(context.Context, domain.Actor, string, string, string, error) {},
-		IsNewcomerGuideActive:          func(context.Context, domain.Actor) bool { return false },
-		LoadSessionSpaces:              func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) { return nil, nil },
-		PublishSessionTeamUIEventAsync: func(context.Context, []int64, domain.LiveEvent) {},
-		PublishedPublicKey:             func() string { return "" },
-		ServedVersionForMachine:        func(string) string { return "" },
-		LaunchMachineFacts:             func(context.Context, int64) ([]domain.LaunchMachineFacts, error) { return nil, nil },
+		VerifyThreadLaunchAccess:  func(context.Context, domain.Actor, int64) error { return nil },
+		RecordRepoApprovalRefusal: func(context.Context, domain.Actor, string, string, string, error) {},
+		IsNewcomerGuideActive:     func(context.Context, domain.Actor) bool { return false },
+		LoadSessionSpaces:         func(context.Context, int64, []int64) (map[int64]domain.SpaceSet, []apiv3.UnreadPart) { return nil, nil },
+		PublishedPublicKey:        func() string { return "" },
+		ServedVersionForMachine:   func(string) string { return "" },
+		LaunchMachineFacts:        func(context.Context, int64) ([]domain.LaunchMachineFacts, error) { return nil, nil },
 	}
 }
 

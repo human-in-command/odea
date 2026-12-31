@@ -113,6 +113,8 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objStore, clk, secretKeys)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(eph)
 	projSvc := testhttp.NewTestProjectsService(txMgr, projRepo, clk)
 	uiSvc := testui.New(uiRepo, clk, "test")
 
@@ -129,6 +131,7 @@ func TestUsageDeltaActivityHistoryAndTelemetryIntegration(t *testing.T) {
 		Enrollment:    enrollSvc,
 		Messaging:     msgSvc,
 		Orchestration: orchSvc,
+		Runtime:       runtimeSvc,
 		Content:       contentSvc,
 		Projects:      projSvc,
 		UI:            uiSvc,

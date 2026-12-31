@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	orchestrationapp "odea/server/internal/app/orchestration"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	workerports "odea/server/internal/ports/worker"
@@ -197,7 +197,7 @@ func (s *Service) publishSweptPermissions(ctx context.Context, swept []workerpor
 	for _, sw := range swept {
 		// The payload holds strings only: it cannot fail to encode.
 		ev, _ := ports.NewEvent(domain.LivePermissionClosed{RequestID: sw.RequestID, State: sw.State}, "", now)
-		_ = s.bus.Publish(ctx, orchestrationapp.PermissionChannel(sw.RequestID), ev)
+		_ = s.bus.Publish(ctx, shared.PermissionChannel(sw.RequestID), ev)
 	}
 }
 

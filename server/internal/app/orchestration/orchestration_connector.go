@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
@@ -56,7 +57,7 @@ func (s *Service) WaitConnectorActions(ctx context.Context, actor domain.Actor, 
 		return res, nil
 	}
 
-	sub, err := s.bus.Subscribe(ctx, ActionChannel(actor.MachineID))
+	sub, err := s.bus.Subscribe(ctx, shared.ActionChannel(actor.MachineID))
 	if err != nil {
 		return ConnectorActionsResult{}, fmt.Errorf("subscribe to machine action channel: %w", err)
 	}
@@ -102,9 +103,9 @@ func (s *Service) pollMachineActions(ctx context.Context, actor domain.Actor) (C
 	return res, nil
 }
 
-func (s *Service) WaitConnectorEvents(ctx context.Context, actor domain.Actor, wait time.Duration) (ConnectorWaitResult, error) {
+func (s *Service) WaitConnectorEvents(ctx context.Context, actor domain.Actor, wait time.Duration) (runtimeapp.ConnectorWaitResult, error) {
 	if actor.Kind != domain.ActorMachine || actor.MachineID <= 0 {
-		return ConnectorWaitResult{}, domain.Forbidden(
+		return runtimeapp.ConnectorWaitResult{}, domain.Forbidden(
 			apiv3.CodeConnectorOnly,
 			"Only enrolled machine connectors may call /api/v3/connector/wait.",
 			"Authenticate with a machine X-Odea-Token.",
@@ -119,28 +120,28 @@ func (s *Service) WaitConnectorEvents(ctx context.Context, actor domain.Actor, w
 
 	actions, err := s.claimMachineActions(ctx, actor, 20)
 	if err != nil {
-		return ConnectorWaitResult{}, err
+		return runtimeapp.ConnectorWaitResult{}, err
 	}
 	if len(actions) > 0 || wait == 0 || s.bus == nil {
-		return ConnectorWaitResult{
+		return runtimeapp.ConnectorWaitResult{
 			Actions:    actions,
 			Woken:      len(actions) > 0,
 			ServerTime: s.clock.Now().UTC(),
 		}, nil
 	}
 
-	sub, err := s.bus.Subscribe(ctx, ActionChannel(actor.MachineID), ConnectorChannel(actor.MachineID))
+	sub, err := s.bus.Subscribe(ctx, shared.ActionChannel(actor.MachineID), shared.ConnectorChannel(actor.MachineID))
 	if err != nil {
-		return ConnectorWaitResult{}, fmt.Errorf("subscribe to connector wait channels: %w", err)
+		return runtimeapp.ConnectorWaitResult{}, fmt.Errorf("subscribe to connector wait channels: %w", err)
 	}
 	defer func() { _ = sub.Close() }()
 
 	actions, err = s.claimMachineActions(ctx, actor, 20)
 	if err != nil {
-		return ConnectorWaitResult{}, err
+		return runtimeapp.ConnectorWaitResult{}, err
 	}
 	if len(actions) > 0 {
-		return ConnectorWaitResult{
+		return runtimeapp.ConnectorWaitResult{
 			Actions:    actions,
 			Woken:      true,
 			ServerTime: s.clock.Now().UTC(),
@@ -152,18 +153,18 @@ func (s *Service) WaitConnectorEvents(ctx context.Context, actor domain.Actor, w
 
 	select {
 	case <-ctx.Done():
-		return ConnectorWaitResult{Actions: []domain.Action{}, ServerTime: s.clock.Now().UTC()}, nil
+		return runtimeapp.ConnectorWaitResult{Actions: []domain.Action{}, ServerTime: s.clock.Now().UTC()}, nil
 	case <-timer.C:
-		return ConnectorWaitResult{Actions: []domain.Action{}, ServerTime: s.clock.Now().UTC()}, nil
+		return runtimeapp.ConnectorWaitResult{Actions: []domain.Action{}, ServerTime: s.clock.Now().UTC()}, nil
 	case _, ok := <-sub.Events():
 		if !ok {
-			return ConnectorWaitResult{Actions: []domain.Action{}, ServerTime: s.clock.Now().UTC()}, nil
+			return runtimeapp.ConnectorWaitResult{Actions: []domain.Action{}, ServerTime: s.clock.Now().UTC()}, nil
 		}
 		actions, err = s.claimMachineActions(ctx, actor, 20)
 		if err != nil {
-			return ConnectorWaitResult{}, err
+			return runtimeapp.ConnectorWaitResult{}, err
 		}
-		return ConnectorWaitResult{
+		return runtimeapp.ConnectorWaitResult{
 			Actions:    actions,
 			Woken:      true,
 			ServerTime: s.clock.Now().UTC(),

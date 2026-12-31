@@ -201,7 +201,7 @@ func TestWave3Lot3A_PermissionWaitLifecycle(t *testing.T) {
 	}
 
 	// The card is never claimed by the connector nor expired as an orphan action.
-	if res, err := h.Orch.WaitConnectorDelivery(ctx, h.MachineActor(), waitInput(0)); err != nil || len(res.Actions) != 0 {
+	if res, err := h.Runtime.WaitConnectorDelivery(ctx, h.MachineActor(), waitInput(0)); err != nil || len(res.Actions) != 0 {
 		t.Fatalf("connector must not receive permission cards: actions=%v err=%v", res.Actions, err)
 	}
 	h.Clk.Advance(48 * time.Hour)
@@ -429,7 +429,7 @@ func TestWave3Lot3A_WaitPermissionAnswerDueEndedAndDelivered(t *testing.T) {
 
 	// A request past its deadline closes as expired when the connector waits.
 	h.PutRequest(t, sid, "req-wait-due1", now.Add(-time.Hour), now.Add(-time.Minute))
-	pr, err := h.Orch.WaitPermissionAnswer(ctx, actor, "req-wait-due1", 0)
+	pr, err := h.Runtime.WaitPermissionAnswer(ctx, actor, "req-wait-due1", 0)
 	if err != nil || pr.State != "expired" {
 		t.Fatalf("due request: state=%s err=%v", pr.State, err)
 	}
@@ -442,7 +442,7 @@ func TestWave3Lot3A_WaitPermissionAnswerDueEndedAndDelivered(t *testing.T) {
 	if _, err := h.Pool.Exec(ctx, `UPDATE sessions SET ended_at = $2, end_reason = 'detached' WHERE id = $1`, other, now); err != nil {
 		t.Fatal(err)
 	}
-	pr, err = h.Orch.WaitPermissionAnswer(ctx, actor, "req-wait-end2", 0)
+	pr, err = h.Runtime.WaitPermissionAnswer(ctx, actor, "req-wait-end2", 0)
 	if err != nil || pr.State != "cancelled" {
 		t.Fatalf("ended session: state=%s err=%v", pr.State, err)
 	}
@@ -458,7 +458,7 @@ func TestWave3Lot3A_WaitPermissionAnswerDueEndedAndDelivered(t *testing.T) {
 	if n := h.Count(t, `SELECT count(*) FROM permission_requests WHERE request_id = 'req-wait-end1' AND delivered_at IS NULL`); n != 1 {
 		t.Fatal("a decision is not delivered before the connector reads it")
 	}
-	pr, err = h.Orch.WaitPermissionAnswer(ctx, actor, "req-wait-end1", 0)
+	pr, err = h.Runtime.WaitPermissionAnswer(ctx, actor, "req-wait-end1", 0)
 	if err != nil || pr.State != "denied" {
 		t.Fatalf("decided request: state=%s err=%v", pr.State, err)
 	}
@@ -468,7 +468,7 @@ func TestWave3Lot3A_WaitPermissionAnswerDueEndedAndDelivered(t *testing.T) {
 	var first time.Time
 	_ = h.Pool.QueryRow(ctx, `SELECT delivered_at FROM permission_requests WHERE request_id = 'req-wait-end1'`).Scan(&first)
 	h.Clk.Advance(time.Minute)
-	if _, err := h.Orch.WaitPermissionAnswer(ctx, actor, "req-wait-end1", 0); err != nil {
+	if _, err := h.Runtime.WaitPermissionAnswer(ctx, actor, "req-wait-end1", 0); err != nil {
 		t.Fatal(err)
 	}
 	var second time.Time

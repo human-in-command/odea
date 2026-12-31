@@ -16,6 +16,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 	authapp "odea/server/internal/app/auth"
 	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	"odea/server/internal/app/shared"
 	workerapp "odea/server/internal/app/worker"
@@ -180,6 +181,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 
 	msgSvc := newTestMessagingService(txMgr, msgRepo, authRepo, bus, clk)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
 	sessSvc := sessionapp.NewService(txMgr, sessionapp.Stores{
 		Lifecycle:      sessRepo,
 		Bindings:       sessRepo,
@@ -386,7 +388,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 		t.Fatalf("enable auto_successor: %v", err)
 	}
 	highCtx := 250000
-	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: predSessionID, ContextUsed: &highCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -402,7 +404,7 @@ func TestHandoffFullLifecyclePostgres(t *testing.T) {
 	`, succID, agentID, userID, clk.now.Add(-10*time.Minute)); err != nil {
 		t.Fatalf("insert abandoned handoff: %v", err)
 	}
-	acks2, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks2, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: succID, ContextUsed: &highCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {

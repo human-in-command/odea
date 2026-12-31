@@ -9,7 +9,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	messagingapp "odea/server/internal/app/messaging"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	sessionapp "odea/server/internal/app/session"
 	workerapp "odea/server/internal/app/worker"
 	"odea/server/internal/domain"
@@ -504,6 +504,8 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 	workerRepo := postgres.NewWorkerRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
 	orchSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(postgres.NewEphemeralStore(pool, clk))
 
 	// Session B works in an open thread: the breaker must tell that thread.
 	var sessBThreadID int64
@@ -603,7 +605,7 @@ func TestAutoHandoffAbandonedCountManualVsAutoPostgres(t *testing.T) {
 	}
 	highCtx := 250000
 	maxCtx := 300000
-	acks, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessBID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {

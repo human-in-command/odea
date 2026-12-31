@@ -7,13 +7,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
-	"strings"
-	"time"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 // OrchestrationRepo implements the orchestration domain port interfaces backed by PostgreSQL.
@@ -25,33 +28,33 @@ type OrchestrationRepo struct {
 }
 
 var (
-	_ orchestrationports.ToolAccountRepository             = (*OrchestrationRepo)(nil)
-	_ orchestrationports.QuotaArbitrationRepository        = (*OrchestrationRepo)(nil)
-	_ orchestrationports.InstallationRepository            = (*OrchestrationRepo)(nil)
-	_ orchestrationports.InstallationAccountsRepository    = (*OrchestrationRepo)(nil)
-	_ orchestrationports.LaunchRepository                  = (*OrchestrationRepo)(nil)
-	_ orchestrationports.SpawnAttachRepository             = (*OrchestrationRepo)(nil)
-	_ orchestrationports.LaunchApprovalRepository          = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ActionRepository                  = (*OrchestrationRepo)(nil)
-	_ orchestrationports.SpawnActionRepository             = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffCoreRepository             = (*OrchestrationRepo)(nil)
-	_ orchestrationports.HandoffRelayRepository            = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ConnectorConfigRepository         = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ConnectorTelemetryRepository      = (*OrchestrationRepo)(nil)
-	_ orchestrationports.PermissionRepository              = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ToolConnectionRepository          = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ReconnectRepository               = (*OrchestrationRepo)(nil)
-	_ orchestrationports.MachineTokenRepository            = (*OrchestrationRepo)(nil)
-	_ orchestrationports.DeliveryRepository                = (*OrchestrationRepo)(nil)
-	_ orchestrationports.DeliveryStateRepository           = (*OrchestrationRepo)(nil)
-	_ orchestrationports.TurnWaitRepository                = (*OrchestrationRepo)(nil)
-	_ orchestrationports.ConnectorDeliveryParityRepository = (*OrchestrationRepo)(nil)
-	_ orchestrationports.CompactionLifecycleRepository     = (*OrchestrationRepo)(nil)
-	_ orchestrationports.LevelOverrideRepository           = (*OrchestrationRepo)(nil)
-	_ orchestrationports.OrchestrationLevelRepository      = (*OrchestrationRepo)(nil)
-	_ orchestrationports.AuthzRepository                   = (*OrchestrationRepo)(nil)
-	_ ports.ProjectMarksRepository                         = (*OrchestrationRepo)(nil)
-	_ ports.ThreadZDRRepository                            = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ToolAccountRepository          = (*OrchestrationRepo)(nil)
+	_ orchestrationports.QuotaArbitrationRepository     = (*OrchestrationRepo)(nil)
+	_ orchestrationports.InstallationRepository         = (*OrchestrationRepo)(nil)
+	_ orchestrationports.InstallationAccountsRepository = (*OrchestrationRepo)(nil)
+	_ orchestrationports.LaunchRepository               = (*OrchestrationRepo)(nil)
+	_ orchestrationports.SpawnAttachRepository          = (*OrchestrationRepo)(nil)
+	_ orchestrationports.LaunchApprovalRepository       = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ActionRepository               = (*OrchestrationRepo)(nil)
+	_ orchestrationports.SpawnActionRepository          = (*OrchestrationRepo)(nil)
+	_ orchestrationports.HandoffCoreRepository          = (*OrchestrationRepo)(nil)
+	_ orchestrationports.HandoffRelayRepository         = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ConnectorConfigRepository      = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ConnectorTelemetryRepository   = (*OrchestrationRepo)(nil)
+	_ runtimeports.PermissionRepository                 = (*OrchestrationRepo)(nil)
+	_ orchestrationports.ToolConnectionRepository       = (*OrchestrationRepo)(nil)
+	_ runtimeports.ReconnectRepository                  = (*OrchestrationRepo)(nil)
+	_ orchestrationports.MachineTokenRepository         = (*OrchestrationRepo)(nil)
+	_ orchestrationports.DeliveryRepository             = (*OrchestrationRepo)(nil)
+	_ orchestrationports.DeliveryStateRepository        = (*OrchestrationRepo)(nil)
+	_ runtimeports.TurnWaitRepository                   = (*OrchestrationRepo)(nil)
+	_ runtimeports.ConnectorDeliveryParityRepository    = (*OrchestrationRepo)(nil)
+	_ runtimeports.CompactionLifecycleRepository        = (*OrchestrationRepo)(nil)
+	_ orchestrationports.LevelOverrideRepository        = (*OrchestrationRepo)(nil)
+	_ orchestrationports.OrchestrationLevelRepository   = (*OrchestrationRepo)(nil)
+	_ orchestrationports.AuthzRepository                = (*OrchestrationRepo)(nil)
+	_ ports.ProjectMarksRepository                      = (*OrchestrationRepo)(nil)
+	_ ports.ThreadZDRRepository                         = (*OrchestrationRepo)(nil)
 )
 
 // NewOrchestrationRepo creates an OrchestrationRepo bound to pool.

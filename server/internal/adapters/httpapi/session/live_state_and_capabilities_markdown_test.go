@@ -110,6 +110,8 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 	contentSvc := testhttp.NewTestContentService(txMgr, contentRepo, objects, clk, domain.SecretKeyRing{})
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, msgSvc, bus, clk)
 	orchSvc.SetEphemeralStore(ephemeral)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, msgSvc, bus, clk, orchSvc)
+	runtimeSvc.SetEphemeralStore(ephemeral)
 	authSvc := authapp.NewService(txMgr, authapp.Stores{
 		Users:           authRepo,
 		Provisioning:    authRepo,
@@ -161,6 +163,7 @@ func TestCLIAndUIContractParityIntegration(t *testing.T) {
 		Messaging:     msgSvc,
 		Content:       contentSvc,
 		Orchestration: orchSvc,
+		Runtime:       runtimeSvc,
 		UI:            uiSvc,
 		EventBus:      bus,
 		Ephemeral:     ephemeral,

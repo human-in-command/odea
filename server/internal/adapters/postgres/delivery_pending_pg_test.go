@@ -7,7 +7,7 @@ import (
 
 	"odea/server/internal/adapters/postgres"
 	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 // TestDeliveryProbeCoversFetchPG18 checks on real PostgreSQL that the probe of
@@ -70,7 +70,7 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: fetch: %v", name, err)
 		}
-		pending, err := repo.ListSessionsMaybePending(ctx, []orchestrationports.DeliveryProbe{
+		pending, err := repo.ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 			{SessionID: st.SessionID, AgentID: st.AgentID, AfterMsgID: afterMsg, AfterBCID: afterBC},
 		})
 		if err != nil {
@@ -169,7 +169,7 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	check("open request after ack", reqTarget, afterAbsence+500, 0, false)
 
 	// One query answers for all the sessions at once, each with its own cursors.
-	pending, err := repo.ListSessionsMaybePending(ctx, []orchestrationports.DeliveryProbe{
+	pending, err := repo.ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 		{SessionID: late.SessionID, AgentID: late.AgentID, AfterMsgID: below + 500},
 		{SessionID: joiner.SessionID, AgentID: joiner.AgentID},
 		{SessionID: liaison.SessionID, AgentID: liaison.AgentID},

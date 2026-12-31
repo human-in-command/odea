@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/jackc/pgx/v5"
-	"odea/server/internal/domain"
-	orchestrationports "odea/server/internal/ports/orchestration"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"odea/server/internal/domain"
+	runtimeports "odea/server/internal/ports/runtime"
 )
 
 // upsertDeliveryThreadReceipts advances the session's thread receipts, using the
@@ -209,7 +211,7 @@ func (r *OrchestrationRepo) ListAckedReceiptTargets(
 	ctx context.Context,
 	sessionIDs []int64,
 	receivedAt time.Time,
-) ([]orchestrationports.ReceiptTarget, error) {
+) ([]runtimeports.ReceiptTarget, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil
 	}
@@ -244,9 +246,9 @@ func (r *OrchestrationRepo) ListAckedReceiptTargets(
 	}
 	defer rows.Close()
 
-	var out []orchestrationports.ReceiptTarget
+	var out []runtimeports.ReceiptTarget
 	for rows.Next() {
-		var tgt orchestrationports.ReceiptTarget
+		var tgt runtimeports.ReceiptTarget
 		if err := rows.Scan(
 			&tgt.SessionID,
 			&tgt.ThreadID,

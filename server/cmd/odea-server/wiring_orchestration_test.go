@@ -58,10 +58,14 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 	if quotaSlots := reflectFieldValue(svcs.orchestration, "quotaSlots"); !quotaSlots.IsValid() || quotaSlots.IsNil() {
 		t.Fatal("orchestration service quotaSlots is nil")
 	}
-	for _, fieldName := range []string{"autoRefusalUntil", "reconnectCodes"} {
-		if f := reflectFieldValue(svcs.orchestration, fieldName); !f.IsValid() {
-			t.Fatalf("orchestration service missing expected in-memory state field %q", fieldName)
-		}
+	if f := reflectFieldValue(svcs.orchestration, "autoRefusalUntil"); !f.IsValid() {
+		t.Fatal("orchestration service missing expected in-memory state field \"autoRefusalUntil\"")
+	}
+	if deps.Runtime != svcs.runtime {
+		t.Fatalf("httpapi.Dependencies.Runtime = %p, want %p", deps.Runtime, svcs.runtime)
+	}
+	if f := reflectFieldValue(svcs.runtime, "reconnectCodes"); !f.IsValid() {
+		t.Fatal("runtime service missing expected in-memory state field \"reconnectCodes\"")
 	}
 
 	for _, tc := range []struct {
@@ -69,6 +73,8 @@ func TestWiringSharesSingleOrchestrationInstance(t *testing.T) {
 		target any
 		field  string
 	}{
+		{"RuntimeService.handoffs", svcs.runtime, "handoffs"},
+		{"RuntimeService.launches", svcs.runtime, "launches"},
 		{"WorkerService.warmHibernate", worker.svc, "warmHibernate"},
 		{"WorkerService.handoffRescuer", worker.svc, "handoffRescuer"},
 		{"WorkerService.handoffNoteReminder", worker.svc, "handoffNoteReminder"},

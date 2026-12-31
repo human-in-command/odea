@@ -12,6 +12,7 @@ import (
 	contentapp "odea/server/internal/app/content"
 	incidentsapp "odea/server/internal/app/incidents"
 	messagingapp "odea/server/internal/app/messaging"
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	orchestrationports "odea/server/internal/ports/orchestration"
@@ -44,20 +45,12 @@ type Stores struct {
 	ConnectorConfig     orchestrationports.ConnectorConfigRepository
 	InventoryChoices    orchestrationports.InventoryChoiceBatchReader
 	ConnectorTelemetry  orchestrationports.ConnectorTelemetryRepository
-	ConnectorBatch      orchestrationports.ConnectorBatchRepository
-	Permissions         orchestrationports.PermissionRepository
-	PermissionWaits     orchestrationports.PermissionWaitRepository
-	PermissionLifecycle orchestrationports.PermissionRequestLifecycleRepository
+	AuditLog            orchestrationports.AuditLogRepository
 	TerminationRequests orchestrationports.SessionTerminationRequestRepository
 	ToolConnections     orchestrationports.ToolConnectionRepository
-	Reconnect           orchestrationports.ReconnectRepository
 	MachineTokens       orchestrationports.MachineTokenRepository
 	Delivery            orchestrationports.DeliveryRepository
 	DeliveryState       orchestrationports.DeliveryStateRepository
-	TurnWaits           orchestrationports.TurnWaitRepository
-	DeliveryParity      orchestrationports.ConnectorDeliveryParityRepository
-	Secrets             orchestrationports.SecretReceiptRepository
-	Compactions         orchestrationports.CompactionLifecycleRepository
 	LevelOverrides      orchestrationports.LevelOverrideRepository
 	Levels              orchestrationports.OrchestrationLevelRepository
 	LevelsPanel         orchestrationports.LevelsPanelRepository
@@ -96,8 +89,6 @@ type Service struct {
 	incidents   *incidentsapp.Service
 	logger      *slog.Logger
 
-	permissionWaitThreshold *time.Duration
-
 	autoMu           sync.Mutex
 	autoRefusalUntil map[int64]time.Time
 	// autoOwnerLast is the request time of each owner's latest automatic handoff,
@@ -105,9 +96,6 @@ type Service struct {
 	autoOwnerLast  map[int64]time.Time
 	autoQueueMu    sync.Mutex
 	autoOwnerLocks map[int64]*sync.Mutex
-
-	reconnectCodeMu sync.Mutex
-	reconnectCodes  map[string]string
 
 	deferred deferredList
 }
@@ -126,8 +114,6 @@ func (s *Service) SetLockStore(locks ports.LockStore) {
 	s.autoLocks = locks
 }
 
-// SetSecretKeys attaches the AEAD key ring used to decrypt human-to-agent
-// secrets at delivery time. Without it, secrets are served masked.
 func (s *Service) SetSecretKeys(ring domain.SecretKeyRing) {
 	s.secretKeys = &ring
 }
@@ -146,17 +132,6 @@ func (s *Service) SetIncidentService(incidents *incidentsapp.Service) {
 
 func (s *Service) SetLogger(logger *slog.Logger) {
 	s.logger = logger
-}
-
-func (s *Service) GetSessionPresences(ctx context.Context, sessionIDs []int64) map[int64]ports.SessionPresence {
-	if s.ephemeral == nil || len(sessionIDs) == 0 {
-		return nil
-	}
-	pm, err := s.ephemeral.GetPresences(ctx, sessionIDs)
-	if err != nil {
-		return nil
-	}
-	return pm
 }
 
 func NewService(
@@ -256,12 +231,6 @@ type ActionResultInput struct {
 	Result map[string]json.RawMessage
 	Detail string
 	Error  string
-}
-
-type ConnectorWaitResult struct {
-	Actions    []domain.Action
-	Woken      bool
-	ServerTime time.Time
 }
 
 // InstallationAccountInput describes one account bound to an installation
@@ -371,14 +340,6 @@ type ModelSelectionView struct {
 	// Choices are the owner's per-level model choices (#838).
 	Choices     []domain.LevelModelChoice
 	EvaluatedAt time.Time
-}
-
-func ActionChannel(machineID int64) string {
-	return fmt.Sprintf("actions_machine_%d", machineID)
-}
-
-func ConnectorChannel(machineID int64) string {
-	return fmt.Sprintf("connector_machine_%d", machineID)
 }
 
 func requesterKindOf(actor domain.Actor) domain.RequesterKind {
@@ -521,13 +482,5 @@ func declaredDefaultModel(rawCaps []byte) string {
 }
 
 func (s *Service) publishMachineWake(ctx context.Context, machineID int64, live domain.LiveEvent) {
-	if s.bus == nil || machineID <= 0 {
-		return
-	}
-	ev, err := ports.NewEvent(live, "", s.clock.Now().UTC())
-	if err != nil {
-		return
-	}
-	_ = s.bus.Publish(ctx, ActionChannel(machineID), ev)
-	_ = s.bus.Publish(ctx, ConnectorChannel(machineID), ev)
+	shared.PublishMachineWake(ctx, s.bus, s.clock, machineID, live)
 }

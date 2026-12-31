@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"odea/server/internal/app/shared"
 	"odea/server/internal/domain"
 	orchestrationports "odea/server/internal/ports/orchestration"
 	"odea/shared/apiv3"
@@ -98,7 +99,7 @@ func (s *Service) modelSelectionSessionCounts(ctx context.Context, ownerUserID i
 	for _, os := range openSessions {
 		ids = append(ids, os.SessionID)
 	}
-	presences := s.GetSessionPresences(ctx, ids)
+	presences := shared.SessionPresences(ctx, s.ephemeral, ids)
 	for _, os := range openSessions {
 		subKey := domain.SessionSubscriptionKey(os, installations, accounts)
 		if subKey == "" {

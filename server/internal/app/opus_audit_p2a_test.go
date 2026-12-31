@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"odea/server/internal/adapters/postgres"
-	orchestrationapp "odea/server/internal/app/orchestration"
+	runtimeapp "odea/server/internal/app/runtime"
 	"odea/server/internal/domain"
 	"odea/server/internal/ports"
 	"odea/server/internal/testorchestration"
@@ -481,8 +481,10 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	sessRepo := postgres.NewSessionRepo(pool)
 	workerRepo := postgres.NewWorkerRepo(pool)
 	orchSvc := testorchestration.New(txMgr, orchRepo, machRepo, sessRepo, nil, nil, clk)
+	runtimeSvc := testorchestration.NewRuntime(txMgr, orchRepo, sessRepo, nil, nil, clk, orchSvc)
 	eph := postgres.NewEphemeralStore(pool, clk)
 	orchSvc.SetEphemeralStore(eph)
+	runtimeSvc.SetEphemeralStore(eph)
 
 	machActor := domain.Actor{
 		Kind:        domain.ActorMachine,
@@ -494,7 +496,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	maxCtx := 300000
 
 	// 1. Non-Odea-launched session must NOT trigger auto-handoff.
-	acksManual, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acksManual, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessManualID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -505,7 +507,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	}
 
 	// 2. First Odea-launched session triggers auto-handoff.
-	acks1, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks1, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched1ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -517,7 +519,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 
 	// 3. Global 1-minute rate limit blocks second Odea-launched session 10s later.
 	clk.Advance(10 * time.Second)
-	acks2Blocked, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks2Blocked, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched2ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {
@@ -528,7 +530,7 @@ func TestAutoHandoffGuardsPostgres(t *testing.T) {
 	}
 
 	clk.Advance(65 * time.Second)
-	acks2Allowed, err := orchSvc.PutConnectorSessionMetrics(ctx, machActor, []orchestrationapp.ConnectorSessionMetricInput{
+	acks2Allowed, err := runtimeSvc.PutConnectorSessionMetrics(ctx, machActor, []runtimeapp.ConnectorSessionMetricInput{
 		{SessionID: sessLaunched2ID, ContextUsed: &highCtx, ContextMax: &maxCtx, Nature: "fill", MetricState: "ok"},
 	})
 	if err != nil {

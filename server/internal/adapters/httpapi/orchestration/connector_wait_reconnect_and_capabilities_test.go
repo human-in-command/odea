@@ -340,7 +340,7 @@ func TestWave3Lot3C_ConnectorWaitAndAcksParity(t *testing.T) {
 	}{{"before the subscription", &h.Bus.BeforeSubscribe}, {"after the subscription", &h.Bus.AfterSubscribe}} {
 		claim := func() {
 			h.Clk.Advance(time.Second) // the claim follows the request
-			if _, err := h.Orch.ClaimSessionDelivery(ctx, h.MachineActor(), s2, "connector"); err != nil {
+			if _, err := h.Runtime.ClaimSessionDelivery(ctx, h.MachineActor(), s2, "connector"); err != nil {
 				t.Errorf("claim s2 %s: %v", at.name, err)
 			}
 		}
