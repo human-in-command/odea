@@ -10,8 +10,8 @@ import (
 
 var secretApprovalNow = time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
 
-func pendingSecretApproval() SecretShareApproval {
-	return SecretShareApproval{
+func pendingSecretApproval() SecretApproval {
+	return SecretApproval{
 		SecretID: 4, ThreadID: 9, OwnerUserID: 7, SenderAgentID: 3, SenderSessionID: 1, SenderOpen: true,
 		RecipientSessionID: 2, RecipientOpen: true, State: SecretShareApprovalPending, ExpiresAt: secretApprovalNow.Add(time.Minute),
 	}
@@ -67,15 +67,15 @@ func TestCheckSecretApprovalRecipient(t *testing.T) {
 func TestStaleSecretApproval(t *testing.T) {
 	cases := []struct {
 		name  string
-		edit  func(*SecretShareApproval)
+		edit  func(*SecretApproval)
 		want  SecretShareApprovalState
 		stale bool
 	}{
-		{"waiting", func(*SecretShareApproval) {}, "", false},
-		{"expired", func(a *SecretShareApproval) { a.ExpiresAt = secretApprovalNow }, SecretShareApprovalExpired, true},
-		{"recipient ended", func(a *SecretShareApproval) { a.RecipientOpen = false }, SecretShareApprovalWithdrawn, true},
-		{"sender ended", func(a *SecretShareApproval) { a.SenderOpen = false }, "", false},
-		{"already accepted", func(a *SecretShareApproval) {
+		{"waiting", func(*SecretApproval) {}, "", false},
+		{"expired", func(a *SecretApproval) { a.ExpiresAt = secretApprovalNow }, SecretShareApprovalExpired, true},
+		{"recipient ended", func(a *SecretApproval) { a.RecipientOpen = false }, SecretShareApprovalWithdrawn, true},
+		{"sender ended", func(a *SecretApproval) { a.SenderOpen = false }, "", false},
+		{"already accepted", func(a *SecretApproval) {
 			a.State, a.ExpiresAt = SecretShareApprovalApproved, secretApprovalNow
 		}, "", false},
 	}

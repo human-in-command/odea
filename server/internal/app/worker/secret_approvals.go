@@ -37,7 +37,7 @@ func (s *Service) closeStaleSecretApprovals(ctx context.Context, now time.Time) 
 	return destroyed, nil
 }
 
-func (s *Service) destroyUnapprovedSecret(ctx context.Context, approval domain.SecretShareApproval, state domain.SecretShareApprovalState, now time.Time) (bool, error) {
+func (s *Service) destroyUnapprovedSecret(ctx context.Context, approval domain.SecretApproval, state domain.SecretShareApprovalState, now time.Time) (bool, error) {
 	closed, err := s.stores.SecretApprovals.CloseSecretApproval(ctx, approval.SecretID, state, nil, now)
 	if err != nil || !closed {
 		return false, err

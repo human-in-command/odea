@@ -11,13 +11,13 @@ import (
 
 var _ workerports.SecretApprovalRepository = (*WorkerRepo)(nil)
 
-func (r *WorkerRepo) ListPendingSecretApprovals(ctx context.Context) ([]domain.SecretShareApproval, error) {
+func (r *WorkerRepo) ListPendingSecretApprovals(ctx context.Context) ([]domain.SecretApproval, error) {
 	rows, err := QuerierFromContext(ctx, r.pool).Query(ctx, secretApprovalSelect+` WHERE ap.state = 'pending' ORDER BY sec.expires_at, ap.secret_id`)
 	if err != nil {
 		return nil, fmt.Errorf("list pending secret share approvals: %w", err)
 	}
 	defer rows.Close()
-	out := []domain.SecretShareApproval{}
+	out := []domain.SecretApproval{}
 	for rows.Next() {
 		approval, _, err := scanSecretApproval(rows)
 		if err != nil {

@@ -23,7 +23,8 @@ type secretSessionRequest struct {
 }
 
 type entrustedSecretResponse struct {
-	ID int64 `json:"id"`
+	ID       int64  `json:"id"`
+	Approval string `json:"approval"`
 }
 
 // secret entrusts an encrypted one-time secret to the human of a thread, or to one session (--to).
@@ -81,5 +82,8 @@ func (g *Operations) secretToSession(args A, value string, session, ttlMinutes i
 		return Output{}, err
 	}
 	line := fmt.Sprintf("ok secret #%d entrusted to session %d · thread %s · expires in %d min", res.ID, session, args.String("thread"), ttlMinutes)
+	if res.Approval != "" {
+		line = fmt.Sprintf("ok secret held for your owner's approval in For you · session %d gets nothing until then · thread %s · destroyed without an answer in %d min · do not send it again, you are told the outcome", session, args.String("thread"), ttlMinutes)
+	}
 	return Output{Text: line, Raw: raw}, nil
 }

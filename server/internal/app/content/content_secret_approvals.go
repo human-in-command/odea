@@ -9,11 +9,11 @@ import (
 )
 
 type AnsweredSecretApproval struct {
-	Approval  domain.SecretShareApproval
+	Approval  domain.SecretApproval
 	MessageID int64
 }
 
-func (s *Service) holdSecretForApproval(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope, approval domain.SecretShareApproval) (EntrustSecretResult, error) {
+func (s *Service) holdSecretForApproval(ctx context.Context, rec domain.SecretRecord, env domain.SecretEnvelope, approval domain.SecretApproval) (EntrustSecretResult, error) {
 	stored, err := s.stores.SecretApprovals.RecordSecretApproval(ctx, rec, env, approval)
 	if err != nil {
 		return EntrustSecretResult{}, err
@@ -31,13 +31,13 @@ func (s *Service) ApproveSecretShare(ctx context.Context, actor domain.Actor, se
 
 func (s *Service) RefuseSecretShare(ctx context.Context, actor domain.Actor, secretID int64) (AnsweredSecretApproval, error) {
 	return s.answerSecretApproval(ctx, actor, secretID, domain.SecretShareApprovalRefused,
-		func(txCtx context.Context, approval domain.SecretShareApproval) (int64, error) {
+		func(txCtx context.Context, approval domain.SecretApproval) (int64, error) {
 			reason := domain.SecretApprovalEraseReason(domain.SecretShareApprovalRefused)
 			return 0, s.stores.Secrets.EraseSecret(txCtx, approval.SecretID, reason, s.clock.Now().UTC())
 		})
 }
 
-func (s *Service) releaseApprovedSecret(ctx context.Context, approval domain.SecretShareApproval) (int64, error) {
+func (s *Service) releaseApprovedSecret(ctx context.Context, approval domain.SecretApproval) (int64, error) {
 	recipient, err := s.stores.SecretShares.GetSecretShareParty(ctx, approval.ThreadID, approval.RecipientSessionID)
 	if err != nil {
 		return 0, err
@@ -66,7 +66,7 @@ func (s *Service) answerSecretApproval(
 	actor domain.Actor,
 	secretID int64,
 	answer domain.SecretShareApprovalState,
-	apply func(context.Context, domain.SecretShareApproval) (int64, error),
+	apply func(context.Context, domain.SecretApproval) (int64, error),
 ) (AnsweredSecretApproval, error) {
 	if refusal := domain.CheckSecretApprovalAnswerer(actor); refusal != nil {
 		return AnsweredSecretApproval{}, refusal

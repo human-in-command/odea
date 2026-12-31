@@ -1,10 +1,4 @@
--- A secret for another owner's agent, or for one acting for a team, waits for
--- the sender's owner (#1830). Until the owner accepts, the secret has no thread
--- message and no recipient row: nothing the recipient reads can name it.
--- Additive migration: single-transaction safe and idempotent.
--- To go back: DELETE FROM secrets WHERE message_id IS NULL;
--- DROP TABLE secret_share_approvals;
--- ALTER TABLE secrets ALTER COLUMN message_id SET NOT NULL;
+ALTER TABLE secrets ALTER COLUMN message_id SET NOT NULL;
 
 ALTER TABLE secrets ALTER COLUMN message_id DROP NOT NULL;
 

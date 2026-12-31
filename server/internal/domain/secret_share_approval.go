@@ -7,7 +7,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-type SecretShareApproval struct {
+type SecretApproval struct {
 	SecretID           int64
 	ThreadID           int64
 	OwnerUserID        int64
@@ -30,7 +30,7 @@ func CheckSecretApprovalAnswerer(actor Actor) *Refusal {
 	return nil
 }
 
-func CheckSecretApprovalAnswer(approval SecretShareApproval, now time.Time) *Refusal {
+func CheckSecretApprovalAnswer(approval SecretApproval, now time.Time) *Refusal {
 	if approval.State != SecretShareApprovalPending {
 		return Conflict(apiv3.CodeAlreadyResolved,
 			fmt.Sprintf("This secret is already %s.", approval.State),
@@ -53,7 +53,7 @@ func CheckSecretApprovalRecipient(recipient SecretShareParty) *Refusal {
 	return nil
 }
 
-func StaleSecretApproval(approval SecretShareApproval, now time.Time) (SecretShareApprovalState, bool) {
+func StaleSecretApproval(approval SecretApproval, now time.Time) (SecretShareApprovalState, bool) {
 	switch {
 	case approval.State != SecretShareApprovalPending:
 		return "", false
@@ -77,7 +77,7 @@ func SecretApprovalEraseReason(state SecretShareApprovalState) string {
 	}
 }
 
-func SecretApprovalSenderLine(approval SecretShareApproval, state SecretShareApprovalState) string {
+func SecretApprovalSenderLine(approval SecretApproval, state SecretShareApprovalState) string {
 	secret := fmt.Sprintf("Your secret for session %d in thread %d", approval.RecipientSessionID, approval.ThreadID)
 	switch state {
 	case SecretShareApprovalApproved:

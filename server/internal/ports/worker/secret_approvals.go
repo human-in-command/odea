@@ -8,6 +8,6 @@ import (
 )
 
 type SecretApprovalRepository interface {
-	ListPendingSecretApprovals(ctx context.Context) ([]domain.SecretShareApproval, error)
+	ListPendingSecretApprovals(ctx context.Context) ([]domain.SecretApproval, error)
 	CloseSecretApproval(ctx context.Context, secretID int64, state domain.SecretShareApprovalState, answeredBy *int64, now time.Time) (bool, error)
 }

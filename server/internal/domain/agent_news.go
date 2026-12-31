@@ -70,6 +70,7 @@ var agentNews = []AgentNews{
 	{49, "A write may now remind a thread's pilot that a pinned document was not reviewed for a while: odea doc confirm <thread> <n> (newer connector) if still right, edit it, or odea doc unpin <thread> <n>."},
 	{50, "After 10 ignored goal reminders, the pilot's messages and requests in that thread get 409 goal_review_required: run odea goal <thread> \"...\" or odea goal <thread> --confirm, then send again. Answering a human stays open."},
 	{51, "odea secret <thread> --to <session> (newer connector) entrusts a secret to one session of the thread, not the human; that session takes it with odea secret-use <thread> <secret> --program <path> or --to-file <path> (newer connector). The value never reaches your output."},
+	{52, "odea secret <thread> --to a session of another owner, or one acting for a team, now waits for your owner's click in For you (a newer connector says so): do not send it again, you are told when it is accepted, refused or expired. --ttl <minutes> gives your owner longer to answer."},
 }
 
 func AgentNewsCatalog() []AgentNews {

@@ -225,7 +225,7 @@ func (s *Service) entrustSecretInTx(ctx context.Context, thread domain.ThreadSum
 		ExpiresAt:   now.Add(ttl),
 	}
 	if address.approvalUserID > 0 {
-		return s.holdSecretForApproval(ctx, rec, env, domain.SecretShareApproval{
+		return s.holdSecretForApproval(ctx, rec, env, domain.SecretApproval{
 			OwnerUserID:        address.approvalUserID,
 			SenderSessionID:    *sessionID,
 			RecipientSessionID: address.recipients[0],
