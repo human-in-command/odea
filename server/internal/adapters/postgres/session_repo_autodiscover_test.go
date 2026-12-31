@@ -97,7 +97,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		MachineName: mach.Name,
 	}
 
-	// 1. Auto-creation on unknown repo_remote + worktree presence path + plain folder skip.
 	t.Run("auto_create_unknown_remote_and_worktree_presence", func(t *testing.T) {
 		res, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
@@ -151,7 +150,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			t.Fatalf("expected non-empty updated_by on presence")
 		}
 
-		// Plain folder without remote must not auto-create any repository.
 		plainRes, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
@@ -167,7 +165,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 	})
 
-	// 2. Concurrency safety on simultaneous arrival for the same unknown remote.
 	t.Run("concurrent_auto_create_same_remote", func(t *testing.T) {
 		agentTypes := []string{"gemini", "codex", "claude", "agent"}
 		var (
@@ -214,7 +211,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 	})
 
-	// 3. Owner forge_aliases normalization (both dotted host and single-label SSH host).
 	t.Run("forge_aliases_normalization", func(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO forge_aliases (owner_user_id, alias_host, canonical_host, created_at, created_by)
@@ -247,7 +243,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			t.Fatalf("expected canonical key forge.example.org/core/billing, got %q", repo1.CanonicalKey)
 		}
 
-		// Second session arrives using single-label SSH alias pointing to same canonical host.
 		res2, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "codex",
 			Adapter:    "codex",
@@ -265,8 +260,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 	})
 
-	// 4. Local key upgrade when a previously local-only repository gains a real git remote,
-	//    plus repository_key_aliases lookup and presence role preservation.
 	t.Run("local_key_upgrade_and_presence_role_preservation", func(t *testing.T) {
 		localKey := domain.FallbackRepoKey(mach.Name, "/srv/projects/local-tool")
 		localRepo, err := projRepo.CreateRepository(ctx, domain.Repository{
@@ -332,7 +325,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			t.Fatalf("expected previous local key %q to be stored in repository_key_aliases, got %v", localKey, aliases)
 		}
 
-		// Presence updated_at should advance while preserving the existing role.
 		presences, err := projRepo.ListPresencesForRepo(ctx, localRepo.ID)
 		if err != nil {
 			t.Fatalf("list presences after upgrade: %v", err)
@@ -348,7 +340,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 	})
 
-	// 5. Ignored repositories guard skips auto-creation and linking.
 	t.Run("ignored_repositories_skip", func(t *testing.T) {
 		if _, err := pool.Exec(ctx, `
 			INSERT INTO ignored_repositories (machine_id, key, ignored_at, ignored_by)
@@ -382,10 +373,7 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 		}
 	})
 
-	// 6. Liaison session guard skips auto-creation, presence upsert, and linking.
 	t.Run("is_liaison_skip", func(t *testing.T) {
-		// Create a session without remote first, mark it as a liaison in availabilities,
-		// then invoke ResolveAndLinkRepository with an unknown remote.
 		baseRes, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "claude",
 			Adapter:    "claude-code",
@@ -407,7 +395,6 @@ func TestSessionArrivalRepositoryAutoDiscoveryPostgres(t *testing.T) {
 			t.Fatalf("insert availability for liaison session: %v", err)
 		}
 
-		// Re-attaching the liaison session with a repo_remote must not touch repositories.
 		reRes, err := sessionSvc.DeclareSession(ctx, actor, sessionapp.DeclareSessionInput{
 			AgentType:  "claude",
 			Adapter:    "claude-code",

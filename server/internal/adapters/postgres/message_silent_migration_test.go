@@ -134,8 +134,6 @@ func TestMessageSilentMigration000113(t *testing.T) {
 	}
 	checkRows("first run")
 
-	// A post-migration encrypted silent row written with silent = TRUE must
-	// keep silent = TRUE if the migration is re-run.
 	var postEncryptedSilentID int64
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO messages (thread_id, owner_user_id, kind, content, event, event_data, content_key_id, silent, created_at)

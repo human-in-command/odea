@@ -141,7 +141,6 @@ func TestMessagingParitySuite(t *testing.T) {
 	actorA2 := domain.Actor{Kind: domain.ActorSession, UserID: userA.ID, MachineID: machA.ID, AgentID: agentA2.ID, SessionID: sessA2.ID}
 	opA := domain.Actor{Kind: domain.ActorOperator, UserID: userA.ID}
 
-	// 1. Team announcement EventBus wakeup to off-thread active listening liaison.
 	t.Run("team announcement wakes off-thread listening liaison machine", func(t *testing.T) {
 		var orgID, teamID int64
 		if err := pool.QueryRow(ctx, `INSERT INTO organizations (name) VALUES ('Parity Org') RETURNING id`).Scan(&orgID); err != nil {
@@ -158,7 +157,6 @@ func TestMessagingParitySuite(t *testing.T) {
 				t.Fatalf("insert team_member: %v", err)
 			}
 		}
-		// Announcer liaison on machA (direction=both) and off-thread listening liaison on machB (direction=listen).
 		if err := msgRepo.UpsertTeamAvailability(ctx, agentA1.ID, teamID, "both", userA.ID, &sessA1.ID, now); err != nil {
 			t.Fatalf("availability A1: %v", err)
 		}
@@ -197,7 +195,6 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 	})
 
-	// 2. JoinThread + LeaveThread for human operator (system notices, event_data, EventBus).
 	t.Run("human join and leave emit system notices with structured event_data", func(t *testing.T) {
 		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Human join/leave notice test",
@@ -244,7 +241,7 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("unexpected join event_data: %v", joinData)
 		}
 
-		// Agent session joining seeds receipt at pre-join max (< selfJoinMsgID) to preserve xmin concurrency while excluding selfJoinMsgID via caused_by_session.
+		// Receipt seeded below selfJoinMsgID to keep xmin concurrency; caused_by_session excludes the join itself.
 		var preJoinMaxID int64
 		if err := pool.QueryRow(ctx, `SELECT COALESCE(MAX(id), 0) FROM messages WHERE thread_id = $1`, th.ID).Scan(&preJoinMaxID); err != nil {
 			t.Fatalf("query pre-join max msg id: %v", err)
@@ -263,8 +260,7 @@ func TestMessagingParitySuite(t *testing.T) {
 		if causedBySession == nil || *causedBySession != sessA1Alt.ID {
 			t.Fatalf("self join caused_by_session = %v, want %d", causedBySession, sessA1Alt.ID)
 		}
-		// The line stores the session it speaks of: an agent is not a session, and
-		// the role it reads is the one of that session (#943).
+		// The line stores the session it speaks of, not the agent: the role is read from that session (#943).
 		var selfJoinEvent map[string]any
 		if err := json.Unmarshal(selfJoinData, &selfJoinEvent); err != nil {
 			t.Fatalf("unmarshal self join event_data: %v", err)
@@ -295,7 +291,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			}
 		}
 
-		// Human operator leaves with a reason.
 		bus.reset()
 		leaveRes, err := svc.LeaveThread(ctx, opA, th.ID, "stepping back", false)
 		if err != nil {
@@ -323,7 +318,6 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 	})
 
-	// 3. LeaveThread creator transfer, mandate lifting + decision trace, closed vs archived threads.
 	t.Run("leave thread transfers creator, lifts mandate, allows closed and rejects archived", func(t *testing.T) {
 		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Creator and mandate leave test",
@@ -333,7 +327,6 @@ func TestMessagingParitySuite(t *testing.T) {
 		if err != nil {
 			t.Fatalf("create thread: %v", err)
 		}
-		// Assign fixed mandate to creator session A1.
 		if _, err := pool.Exec(ctx, `
 			UPDATE threads
 			SET mandate_mode = 'fixed',
@@ -345,7 +338,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("set fixed mandate: %v", err)
 		}
 
-		// Creator A1 leaves: creator must transfer to A2, mandate lifted + decision recorded.
 		leaveRes, err := svc.LeaveThread(ctx, actorA1, th.ID, "handing over", false)
 		if err != nil {
 			t.Fatalf("creator LeaveThread: %v", err)
@@ -391,7 +383,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("mandate decisions count = %d, want 1", decisionCount)
 		}
 
-		// Re-join A1, close the thread, then A1 leaves the closed thread cleanly without posting a system line.
 		if _, err := svc.JoinThread(ctx, actorA1, th.ID, "re-joining to close the thread"); err != nil {
 			t.Fatalf("re-join A1: %v", err)
 		}
@@ -409,7 +400,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("expected no system message on closed thread leave, got %d", closedLeave.SystemMessageID)
 		}
 
-		// Archive the thread and verify leaving is refused with 409 thread_archived.
 		if _, err := pool.Exec(ctx, `UPDATE threads SET state = 'archived', archived_at = $2 WHERE id = $1`, th.ID, now); err != nil {
 			t.Fatalf("archive thread: %v", err)
 		}
@@ -420,7 +410,6 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 	})
 
-	// 4. Reactions parity: label shortcuts, single emoji, no self-reaction, no system line, no deleted message.
 	t.Run("reactions parity rules", func(t *testing.T) {
 		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Reactions parity test",
@@ -437,7 +426,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("post message: %v", err)
 		}
 
-		// Shortcut resolution: "merci" -> "🙏" by another participant.
 		rxRes, err := svc.AddReaction(ctx, actorA2, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
@@ -459,7 +447,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("agent reaction created %d breadcrumbs, want 0", agentReactionBreadcrumbs)
 		}
 
-		// Human reaction to an agent's message keeps creating a reaction breadcrumb.
 		actorHumanA := domain.Actor{Kind: domain.ActorOperator, UserID: userA.ID, UserLogin: userA.Login}
 		rxHuman, err := svc.AddReaction(ctx, actorHumanA, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
@@ -482,7 +469,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("human reaction created %d breadcrumbs, want 1", humanReactionBreadcrumbs)
 		}
 
-		// Self-reaction by same agent session -> 409 own_message.
 		_, err = svc.AddReaction(ctx, actorA1, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
@@ -493,7 +479,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("expected 409 own_message on self-reaction, got %v", err)
 		}
 
-		// Invalid plain text -> 422 invalid_field.
 		_, err = svc.AddReaction(ctx, actorA2, messagingapp.ReactionInput{
 			ThreadID:  th.ID,
 			MessageID: msg.ID,
@@ -503,7 +488,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("expected 422 invalid_field on plain text reaction, got %v", err)
 		}
 
-		// System line -> 409 system_line.
 		var sysMsgID int64
 		if err := pool.QueryRow(ctx, `
 			SELECT id FROM messages WHERE thread_id = $1 AND kind = 'system' ORDER BY id ASC LIMIT 1
@@ -519,7 +503,6 @@ func TestMessagingParitySuite(t *testing.T) {
 			t.Fatalf("expected 409 system_line, got %v", err)
 		}
 
-		// Deleted / tombstone message -> 409 message_erased.
 		if _, err := pool.Exec(ctx, `UPDATE messages SET deleted_at = $2, deleted_reason = 'erased' WHERE id = $1`, msg.ID, now); err != nil {
 			t.Fatalf("mark message deleted: %v", err)
 		}
@@ -533,7 +516,6 @@ func TestMessagingParitySuite(t *testing.T) {
 		}
 	})
 
-	// 5. Wakeups parity: French time "14h30", times=600, synchronous stop on CloseThread.
 	t.Run("wakeups French time, high times cap, and synchronous stop on close", func(t *testing.T) {
 		th, err := svc.CreateThread(ctx, actorA1, messagingapp.CreateThreadInput{
 			Subject:      "Wakeups parity test",
@@ -579,7 +561,6 @@ func TestMessagingParitySuite(t *testing.T) {
 	})
 }
 
-// leftActor is the actor object of a typed event.
 func leftActor(data map[string]any) map[string]any {
 	actor, _ := data["actor"].(map[string]any)
 	return actor

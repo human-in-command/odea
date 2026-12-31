@@ -9,7 +9,6 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// TestPulseSessionActivityPG18 verifies per-session activity and visibility scoping.
 func TestPulseSessionActivityPG18(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -69,7 +68,7 @@ func TestPulseSessionActivityPG18(t *testing.T) {
 		VALUES ('Visible Active', $1, $2, $3, 'open', 'personal', $4, $3) RETURNING id`, agentA, sessA, now.Add(-2*time.Hour), callerID)
 	t2 := insert(`INSERT INTO threads (subject, created_by, created_session, created_at, state, scope, owner_user_id, last_activity_at)
 		VALUES ('Visible Idle', $1, $2, $3, 'open', 'personal', $4, $3) RETURNING id`, agentA, sessA, now.Add(-2*time.Hour), callerID)
-	// Hidden personal thread owned by otherID (must not be counted even though callerID is platform_admin).
+	// Hidden personal thread of otherID: not counted, even for a platform_admin caller.
 	tHidden := insert(`INSERT INTO threads (subject, created_by, created_session, created_at, state, scope, owner_user_id, last_activity_at)
 		VALUES ('Hidden', $1, $2, $3, 'open', 'personal', $4, $3) RETURNING id`, agentA, sessA, now.Add(-2*time.Hour), otherID)
 	tPartOnly := insert(`INSERT INTO threads (subject, created_by, created_session, created_at, state, scope, team_id, team_visibility, last_activity_at)

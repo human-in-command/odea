@@ -5,21 +5,18 @@ import (
 	"time"
 )
 
-// UIOwnedAgentRow identifies an agent owned by the operator.
 type UIOwnedAgentRow struct {
 	ID          int64
 	Name        string
 	MachineName string
 }
 
-// UIOpenAgentSessionRow represents an open session belonging to an agent.
 type UIOpenAgentSessionRow struct {
 	ID   int64
 	Code string
 	Role string
 }
 
-// UIAvailabilityMutationRow holds the mutable state of an active availability.
 type UIAvailabilityMutationRow struct {
 	AgentID          int64
 	TeamID           int64
@@ -28,7 +25,6 @@ type UIAvailabilityMutationRow struct {
 	LiaisonSessionID *int64
 }
 
-// UILiaisonLaunchContextRow holds agent, machine, team, and owner metadata for spawning a liaison session.
 type UILiaisonLaunchContextRow struct {
 	AgentName        string
 	AgentType        string
@@ -40,7 +36,6 @@ type UILiaisonLaunchContextRow struct {
 	OwnerDisplayName string
 }
 
-// CreateAvailabilityTxParams holds parameters for creating an availability inside a transaction.
 type CreateAvailabilityTxParams struct {
 	ActorUserID      int64
 	AgentID          int64
@@ -54,7 +49,6 @@ type CreateAvailabilityTxParams struct {
 	Now              time.Time
 }
 
-// UpdateAvailabilityTxParams holds parameters for updating an availability inside a transaction.
 type UpdateAvailabilityTxParams struct {
 	ActorUserID      int64
 	AvailabilityID   int64
@@ -65,7 +59,6 @@ type UpdateAvailabilityTxParams struct {
 	Now              time.Time
 }
 
-// RevokeAvailabilityTxParams holds parameters for revoking an availability inside a transaction.
 type RevokeAvailabilityTxParams struct {
 	ActorUserID    int64
 	AvailabilityID int64
@@ -74,7 +67,6 @@ type RevokeAvailabilityTxParams struct {
 	Now            time.Time
 }
 
-// UIAvailabilityLiaisonLookupRepository resolves owned agents, open sessions, and liaison launch context.
 type UIAvailabilityLiaisonLookupRepository interface {
 	ResolveOwnedAgentByID(ctx context.Context, userID, agentID int64) (UIOwnedAgentRow, error)
 	ResolveOwnedAgentByHandle(ctx context.Context, userID int64, agentName, machineName string) (UIOwnedAgentRow, error)
@@ -83,7 +75,6 @@ type UIAvailabilityLiaisonLookupRepository interface {
 	GetLiaisonLaunchContext(ctx context.Context, userID, agentID, teamID int64) (UILiaisonLaunchContextRow, error)
 }
 
-// UIAvailabilitiesWriteRepository provides persistence operations for UI availability mutations.
 type UIAvailabilitiesWriteRepository interface {
 	HasActiveAvailability(ctx context.Context, agentID, teamID int64) (bool, error)
 	GetAvailabilityForMutation(ctx context.Context, userID, availabilityID int64) (UIAvailabilityMutationRow, error)
@@ -93,7 +84,6 @@ type UIAvailabilitiesWriteRepository interface {
 	GetOpenSessionCode(ctx context.Context, sessionID int64) (string, bool, error)
 }
 
-// UIMachineLaunchScopeRepository updates whether agents on a machine may launch sessions elsewhere.
 type UIMachineLaunchScopeRepository interface {
 	SetMachineLaunchesElsewhereTx(ctx context.Context, actorUserID, machineID int64, allow bool, now time.Time) (bool, error)
 }

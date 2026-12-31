@@ -9,9 +9,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// A connected machine with no installation still lists, with its token
-// activity and a zero installation count, so the launch payload can say it
-// is connected and lacks an agent instead of claiming no machine (#1039).
+// A connected machine with no installation still lists, so the launch payload can say it lacks an agent
+// instead of claiming no machine (#1039).
 func TestUIRepoListLaunchMachinesPG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -82,8 +81,7 @@ func TestUIRepoListLaunchMachinesPG17(t *testing.T) {
 	}
 }
 
-// First-thread detection (#1039): owning a thread counts, participating
-// through one's agent counts, a stranger's thread does not.
+// First-thread detection (#1039): a stranger's thread does not count.
 func TestUIRepoUserHasAnyThreadPG17(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()

@@ -10,10 +10,7 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// loadOverviewThreadMetaSQL reads in one round-trip, for the threads in $1, what
-// the Network overview shows of a thread besides its messages (#1435):
-// message totals, open or hibernated session participants, human members, the
-// next active wakeup and the active guest count.
+// Reads, in one round-trip, what the Network overview shows of each thread beside its messages (#1435).
 const loadOverviewThreadMetaSQL = `
 SELECT
 	COALESCE((
@@ -82,8 +79,6 @@ type overviewThreadWakeupJSONRow struct {
 	Recurring    bool      `json:"recurring"`
 }
 
-// LoadOverviewThreadMeta reads the totals, participants, human members, next
-// wakeups and guest counts of threadIDs in one round-trip.
 func (r *UIRepo) LoadOverviewThreadMeta(ctx context.Context, threadIDs []int64) (uiports.UIOverviewThreadMeta, error) {
 	meta := uiports.UIOverviewThreadMeta{
 		Totals:      make(map[int64]int, len(threadIDs)),

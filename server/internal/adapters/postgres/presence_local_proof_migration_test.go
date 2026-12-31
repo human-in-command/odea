@@ -9,9 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestPresenceLocalProofMigration000073 upgrades a populated database: the
-// nullable local_proof column is added, a legacy presence keeps NULL, an empty
-// proof is refused, and running the migrations again changes nothing.
 func TestPresenceLocalProofMigration000073(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

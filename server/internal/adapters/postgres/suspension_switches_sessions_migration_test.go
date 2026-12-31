@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSuspensionSwitchesSessionsMigration000036 upgrades a database holding a
-// suspension: it must not switch sessions, and the migration can run twice.
 func TestSuspensionSwitchesSessionsMigration000036(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

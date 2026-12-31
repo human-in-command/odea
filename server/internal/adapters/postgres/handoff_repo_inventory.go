@@ -16,9 +16,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// threadReadOutsideSQL is true when someone else than the owner may read the
-// thread: a team, a guest (an access not revoked can be extended), or another
-// human, themselves or through an agent.
+// A guest counts too: an access not revoked can be extended.
 func threadReadOutsideSQL(thread, owner string) string {
 	return `(
 		           ` + thread + `.scope = 'team'
@@ -38,9 +36,6 @@ func threadReadOutsideSQL(thread, owner string) string {
 		       )`
 }
 
-// BuildSessionThreadInventory builds the structured open-thread inventory for
-// sessionID (goals, participants, open requests, active wake-ups, pinned docs,
-// and active docs), sorted from most recently active to oldest.
 func (r *OrchestrationRepo) BuildSessionThreadInventory(
 	ctx context.Context,
 	sessionID, agentID int64,
@@ -112,7 +107,6 @@ func (r *OrchestrationRepo) BuildSessionThreadInventory(
 	return domain.SortHandoffThreads(out), nil
 }
 
-// handoffThreadSeed is an open thread seed for the session inventory.
 type handoffThreadSeed struct {
 	id             int64
 	subject        string
@@ -124,7 +118,6 @@ type handoffThreadSeed struct {
 	outside        bool
 }
 
-// listInventoryThreadSeeds collects the session's open, non-archived threads.
 func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCrypto, sessionID int64) ([]handoffThreadSeed, error) {
 	tRows, err := q.Query(ctx, `
 		SELECT DISTINCT ON (t.id)
@@ -172,8 +165,6 @@ func listInventoryThreadSeeds(ctx context.Context, q Querier, crypto contentCryp
 	return seeds, nil
 }
 
-// collectInventoryLineage collects the session's relaunch lineage for
-// attributing outgoing requests.
 func collectInventoryLineage(ctx context.Context, q Querier, sessionID int64) map[int64]bool {
 	lineage := map[int64]bool{sessionID: true}
 	lRows, lErr := q.Query(ctx, `
@@ -193,7 +184,6 @@ func collectInventoryLineage(ctx context.Context, q Querier, sessionID int64) ma
 	return lineage
 }
 
-// loadInventoryParticipants fills the other participants and alone check.
 func loadInventoryParticipants(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID, agentID, sessionID int64) {
 	pRows, pErr := q.Query(ctx, `
 		SELECT tp.agent_id, tp.session_id, a.name, COALESCE(m.name, ''),
@@ -237,7 +227,6 @@ func loadInventoryParticipants(ctx context.Context, q Querier, inv *domain.Hando
 	inv.Alone = len(others) == 0
 }
 
-// loadInventoryRequests fills open requests for me and from my lineage.
 // ownerUserID is who reads the brief: authors are named as they may read them.
 func loadInventoryRequests(ctx context.Context, q Querier, crypto contentCrypto, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, ownerUserID, agentID, sessionID int64, lineage map[int64]bool) error {
 	forMe, err := loadOpenRequestResumes(ctx, q, crypto, ownerUserID, seed.id,
@@ -290,7 +279,6 @@ func loadInventoryRequests(ctx context.Context, q Querier, crypto contentCrypto,
 	return nil
 }
 
-// loadInventoryWakeups fills the active scheduled wake-ups of a thread.
 func loadInventoryWakeups(ctx context.Context, querier Querier, crypto contentCrypto, inv *domain.HandoffThreadInventory, threadID int64) {
 	wRows, wErr := querier.Query(ctx, `
 		SELECT number, body, content_key_id, next_fire_at, interval_seconds, days
@@ -327,7 +315,6 @@ func loadInventoryWakeups(ctx context.Context, querier Querier, crypto contentCr
 	wRows.Close()
 }
 
-// inventoryWakeupNextLabel formats a wake-up's next fire time.
 func inventoryWakeupNextLabel(nextFireAt *time.Time) string {
 	if nextFireAt != nil {
 		return nextFireAt.UTC().Format("02/01 15:04 UTC")
@@ -335,7 +322,6 @@ func inventoryWakeupNextLabel(nextFireAt *time.Time) string {
 	return "?"
 }
 
-// inventoryWakeupCadence describes a wake-up's cadence from its interval/days.
 func inventoryWakeupCadence(intervalSec *int, days *string) string {
 	if intervalSec != nil && *intervalSec > 0 {
 		if *intervalSec%3600 == 0 {
@@ -349,8 +335,6 @@ func inventoryWakeupCadence(intervalSec *int, days *string) string {
 	return "once"
 }
 
-// loadInventoryPinnedDocs records the stale pinned documents and returns the ids
-// of all pinned ones.
 func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, now time.Time) (map[int64]bool, error) {
 	pinnedDeckIDs := make(map[int64]bool)
 	docs, err := queryPinnedDocFreshness(ctx, q, &r.crypto, threadID)
@@ -374,7 +358,6 @@ func (r *OrchestrationRepo) loadInventoryPinnedDocs(ctx context.Context, q Queri
 	return pinnedDeckIDs, nil
 }
 
-// loadInventoryActiveDocs fills active non-pinned documents and decision decks.
 func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64, pinnedDeckIDs map[int64]bool) error {
 	dRows, dErr := q.Query(ctx, `
 		SELECT doc.id, doc.thread_id, doc.title, doc.content_key_id, doc.deck_id, COALESCE(d.audience, 'human'), doc.created_at AS doc_date
@@ -425,7 +408,6 @@ func (r *OrchestrationRepo) loadInventoryActiveDocs(ctx context.Context, q Queri
 	return r.loadInventoryDecisionDecks(ctx, q, inv, threadID)
 }
 
-// loadInventoryDecisionDecks fills active decision decks (including attached).
 func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) error {
 	dkRows, dkErr := q.Query(ctx, `
 		SELECT d.id, d.thread_id, d.title, d.content_key_id,
@@ -469,7 +451,6 @@ func (r *OrchestrationRepo) loadInventoryDecisionDecks(ctx context.Context, q Qu
 	return nil
 }
 
-// loadInventoryAttachments fills the thread's unarchived attachments.
 func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, threadID int64) {
 	attRows, attErr := q.Query(ctx, `
 		SELECT att.id, att.name, att.content_key_id, att.content_type, att.size_bytes, `+uploadMessageSQL+`
@@ -492,9 +473,8 @@ func loadInventoryAttachments(ctx context.Context, q Querier, inv *domain.Handof
 	attRows.Close()
 }
 
-// applyInventoryGoalStaleness applies the single-source goal staleness rule.
 func applyInventoryGoalStaleness(ctx context.Context, q Querier, inv *domain.HandoffThreadInventory, seed handoffThreadSeed, now time.Time) error {
-	// Goal staleness: single source of truth (goal_reviewed_at) and pure domain rule.
+	// goal_reviewed_at is the single source of truth: the rule lives in the domain.
 	reviewedAt := domain.GoalReviewedAt(inv.Goal, seed.goalReviewedAt, seed.createdAt)
 	if reviewedAt == nil {
 		return nil

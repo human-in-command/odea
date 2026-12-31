@@ -8,14 +8,9 @@ import (
 	uiports "odea/server/internal/ports/ui"
 )
 
-// ListMessageHistory returns the latest limit non-system messages from since to until,
-// until excluded, in the
-// threads userID sees, newest first. It reads no content. A reader is one of userID's own
-// sessions, alive when the message was written and not joined later, whose receipt reaches it: like the
-// deliveries of the recent feed, another user's receipts are never read.
+// It reads no content. Only userID's own sessions count as readers, as in the recent feed: another user's receipts are never read.
 func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIHistoryMessageRow, error) {
-	// The receipts are joined once for the whole period: thread_receipts has no index on
-	// thread_id, so a subquery per message would read it as many times as there are messages.
+	// thread_receipts has no index on thread_id, so the receipts are joined once for the whole period, not per message.
 	rows, err := r.q(ctx).Query(ctx, `
 		WITH period AS MATERIALIZED (
 			SELECT msg.id, msg.thread_id, msg.created_at, msg.author_session, msg.author_agent
@@ -78,8 +73,6 @@ func (r *UIRepo) ListMessageHistory(ctx context.Context, userID int64, since, un
 	return out, nil
 }
 
-// ListThreadSpans returns the non-archived threads userID sees that were open at any time
-// from since to until: opened before until, and open now or closed after since.
 func (r *UIRepo) ListThreadSpans(ctx context.Context, userID int64, since, until time.Time, limit int) ([]uiports.UIThreadSpanRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT t.id, t.created_at, t.closed_at
@@ -110,9 +103,7 @@ func (r *UIRepo) ListThreadSpans(ctx context.Context, userID int64, since, until
 	return out, nil
 }
 
-// ListContextPoints returns, for each of userID's own sessions and each step of the grid
-// starting at from, the last prompt size measured before until. A step without a measure
-// has no row: an unknown size is never zero.
+// A step without a measure has no row: an unknown size is never reported as zero.
 func (r *UIRepo) ListContextPoints(ctx context.Context, userID int64, from, until time.Time, step time.Duration) ([]uiports.UIContextPointRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id, s.code,

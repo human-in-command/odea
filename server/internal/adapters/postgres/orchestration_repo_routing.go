@@ -76,7 +76,6 @@ func (r *OrchestrationRepo) GetThreadSubject(ctx context.Context, threadID int64
 	return r.crypto.readThreadText(threadID, "subject", keyID, subject)
 }
 
-// SessionHasWritten reports whether a session has written a message.
 func (r *OrchestrationRepo) SessionHasWritten(ctx context.Context, sessionID int64) (bool, error) {
 	query := QuerierFromContext(ctx, r.pool)
 	var written bool

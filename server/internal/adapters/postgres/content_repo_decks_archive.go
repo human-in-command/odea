@@ -6,9 +6,6 @@ import (
 	"time"
 )
 
-// ContentRepo deck lifecycle: archive markers, written by the archive gesture and
-// cleared by the restore one.
-
 func (r *ContentRepo) SetDeckArchived(ctx context.Context, deckID int64, archivedAt *time.Time, archivedBy *string) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `

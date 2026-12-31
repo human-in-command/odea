@@ -1,8 +1,5 @@
 package postgres
 
-// Session repository arrival: resolving or linking the owner's
-// repository when a session declares itself.
-
 import (
 	"context"
 	"errors"
@@ -15,13 +12,8 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ResolveAndLinkRepository resolves or auto-registers the owner's repository
-// when a session declares itself, upserts the machine presence, and links
-// sessions.repository_id.
-//
-// Liaison sessions never touch the owner's repository directory, and ignored
-// repositories are skipped completely. Plain folders without a git remote that
-// do not match an existing repository are not auto-created.
+// Liaison sessions never touch the owner's repository directory, and ignored repositories are skipped.
+// A plain folder without a git remote that matches no existing repository is not auto-created.
 func (r *SessionRepo) ResolveAndLinkRepository(
 	ctx context.Context,
 	ownerUserID, sessionID int64,
@@ -71,16 +63,13 @@ func (r *SessionRepo) ResolveAndLinkRepository(
 	if _, err := q.Exec(ctx, `UPDATE sessions SET repository_id = $2 WHERE id = $1`, sessionID, repoID); err != nil {
 		return nil, fmt.Errorf("link session %d to repository %d: %w", sessionID, repoID, err)
 	}
-	// First session in the repository: its Network color is registered now,
-	// never during a later read of the overview.
+	// Registers the Network color on the first session of a repository, never during a later read of the overview.
 	if err := ensureRepositoryColor(ctx, q, resolution.effectiveOwnerID, repoID, resolution.now); err != nil {
 		return nil, err
 	}
 	return &repoID, nil
 }
 
-// sessionArrivalResolution carries the effective owner, machine and arrival
-// time resolved from a session's arrival metadata.
 type sessionArrivalResolution struct {
 	meta             sessionArrivalMeta
 	effectiveOwnerID int64
@@ -89,9 +78,6 @@ type sessionArrivalResolution struct {
 	sessionID        int64
 }
 
-// loadSessionArrivalResolution loads the arrival metadata and derives the
-// effective owner, machine and arrival time, reporting ok=false when the
-// session is missing, a liaison, or has no resolvable owner.
 func loadSessionArrivalResolution(ctx context.Context, q Querier, ownerUserID, sessionID int64, machineName string) (sessionArrivalResolution, bool, error) {
 	meta, ok, err := loadSessionArrivalMeta(ctx, q, sessionID)
 	if err != nil {
@@ -124,7 +110,6 @@ func loadSessionArrivalResolution(ctx context.Context, q Querier, ownerUserID, s
 	}, true, nil
 }
 
-// clearSessionRepositoryLink clears sessions.repository_id for a session.
 func clearSessionRepositoryLink(ctx context.Context, q Querier, sessionID int64, wrapStem string) error {
 	if _, err := q.Exec(ctx, `UPDATE sessions SET repository_id = NULL WHERE id = $1`, sessionID); err != nil {
 		return fmt.Errorf("%s %d: %w", wrapStem, sessionID, err)
@@ -132,8 +117,6 @@ func clearSessionRepositoryLink(ctx context.Context, q Querier, sessionID int64,
 	return nil
 }
 
-// arrivalRepositoryIgnored reports whether the arrival paths match an ignored
-// repository key for the session's machine.
 func arrivalRepositoryIgnored(ctx context.Context, q Querier, resolution sessionArrivalResolution, cleanRoot, cleanCWD string) (bool, error) {
 	ignoredKeys, err := listIgnoredRepositoryKeys(ctx, q, resolution.meta.machineID)
 	if err != nil {
@@ -142,8 +125,6 @@ func arrivalRepositoryIgnored(ctx context.Context, q Querier, resolution session
 	return domain.IsRepositoryIgnored(ignoredKeys, cleanRoot, cleanCWD, resolution.meta.repoSlug), nil
 }
 
-// normalizedArrivalRemote normalizes the declared remote with the owner's
-// forge aliases applied.
 func normalizedArrivalRemote(ctx context.Context, q Querier, effectiveOwnerID int64, repoRemote string) (string, error) {
 	forgeAliases, err := listOwnerForgeAliases(ctx, q, effectiveOwnerID)
 	if err != nil {
@@ -152,9 +133,6 @@ func normalizedArrivalRemote(ctx context.Context, q Querier, effectiveOwnerID in
 	return normalizeArrivalRemote(repoRemote, forgeAliases), nil
 }
 
-// findOrCreateArrivalRepository finds the session's existing repository,
-// upgrading a local key to the normalized remote when needed, or auto-creates
-// it from the remote on arrival.
 func findOrCreateArrivalRepository(ctx context.Context, q Querier, resolution sessionArrivalResolution, normRemote, cleanRoot, cleanCWD string) (int64, bool, error) {
 	repoID, repoCanonicalKey, found, err := findExistingRepositoryForSession(
 		ctx, q, resolution.effectiveOwnerID, resolution.meta.machineID, resolution.effectiveMachine, normRemote, cleanRoot, cleanCWD,
@@ -176,8 +154,6 @@ func findOrCreateArrivalRepository(ctx context.Context, q Querier, resolution se
 	return 0, false, nil
 }
 
-// ensureArrivalPresence upserts the machine presence for the resolved
-// repository at the session's root (or cwd when only a remote is known).
 func ensureArrivalPresence(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, normRemote, cleanRoot, cleanCWD string, folder domain.ArrivalFolder) error {
 	presencePath := cleanRoot
 	if presencePath == "" && normRemote != "" {
@@ -198,9 +174,8 @@ func ensureArrivalPresence(ctx context.Context, q Querier, repoID int64, resolut
 	if agentHandle == "" {
 		agentHandle = "session"
 	}
-	// The repository was tied to this session by its remote key, an alias or an
-	// existing folder, never by name: a declared folder elsewhere is a move unless
-	// another live session still works there, in which case nothing is rewritten.
+	// The repository was tied to the session by remote key, alias or existing folder, never by name: a declared folder elsewhere is a move,
+	// unless another live session still works there; then nothing is rewritten.
 	hold, err := arrivalHoldsDeclaredFolder(ctx, q, repoID, resolution, presencePath, folder)
 	if err != nil || hold {
 		return err
@@ -496,9 +471,6 @@ func findRepositoryByPresencePath(
 	return bestID, bestKey, bestFound, nil
 }
 
-// arrivalHoldsDeclaredFolder reports whether the repository's declared folder on the
-// session's machine must stay as is (domain.DecideRepositoryMove): another folder than
-// the arriving one, or one still worked in by another live session.
 func arrivalHoldsDeclaredFolder(ctx context.Context, q Querier, repoID int64, resolution sessionArrivalResolution, arrivalPath string, folder domain.ArrivalFolder) (bool, error) {
 	var (
 		declared string
@@ -529,8 +501,6 @@ func arrivalHoldsDeclaredFolder(ctx context.Context, q Querier, repoID int64, re
 	return decision == domain.RepositoryMoveAmbiguous, nil
 }
 
-// listLiveRepositoryFolders lists the working folders of a repository's sessions on a
-// machine that are still open and were seen since the given time, leaving one session out.
 func listLiveRepositoryFolders(ctx context.Context, q Querier, repoID, machineID, exceptSessionID int64, since time.Time) ([]string, error) {
 	rows, err := q.Query(ctx, `
 		SELECT COALESCE(NULLIF(s.repo_root, ''), s.cwd, '')

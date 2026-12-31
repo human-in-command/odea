@@ -33,11 +33,9 @@ type UsageSessionRow struct {
 	CWTok              int64
 	CacheWriteReported bool
 	Requests           int64
-	// RequestsReported: the session's tool sent a request counter (or non-null minutes).
-	RequestsReported bool
+	RequestsReported   bool
 
-	// Consolidated fields populated by LoadUsageWindowBundle to avoid extra
-	// spawn-action and session-project round-trips.
+	// Filled by LoadUsageWindowBundle to avoid extra spawn-action and session-project round-trips.
 	SpawnActionID        *int64
 	SpawnActionType      string
 	SpawnRequesterHandle string
@@ -88,14 +86,12 @@ type OwnerAccountUsageSummary struct {
 }
 
 type HandoffUsageRow struct {
-	TriggerKind string
-	State       string
-	EndMode     string
-	RequestedAt time.Time
-	DoneAt      *time.Time
-	// DepositedAt is set when a sleep's note was deposited (the session slept).
-	DepositedAt *time.Time
-	// WakeAttempted is true when a launch action carries the handoff (action_id).
+	TriggerKind   string
+	State         string
+	EndMode       string
+	RequestedAt   time.Time
+	DoneAt        *time.Time
+	DepositedAt   *time.Time
 	WakeAttempted bool
 }
 
@@ -136,8 +132,7 @@ type SessionLineageData struct {
 	Sessions []LineageSessionRow
 }
 
-// SessionMinuteRow is one recorded activity minute of a session. CacheWrite and
-// Requests are null when the session's tool does not report them.
+// CacheWrite and Requests are null when the session's tool does not report them.
 type SessionMinuteRow struct {
 	Minute         time.Time
 	WorkingSeconds int
@@ -158,15 +153,13 @@ type SessionHandoffEventRow struct {
 	TargetSessionID *int64
 }
 
-// AccountCycleQuery asks for the volume one tool account consumed over
-// [From, To).
+// The window is half-open: [From, To).
 type AccountCycleQuery struct {
 	AccountID int64
 	From, To  time.Time
 }
 
-// SessionMinuteDetail is what the minute detail of one session reads. Found is
-// false when the session does not exist or is not the owner's.
+// Found is false when the session does not exist or is not the owner's.
 type SessionMinuteDetail struct {
 	Found   bool
 	Session LineageSessionRow
@@ -183,7 +176,6 @@ type SessionUsageRepository interface {
 	GetSessionMinuteDetail(ctx context.Context, ownerUserID, sessionID int64, from, to time.Time) (SessionMinuteDetail, error)
 }
 
-// LaunchChains are the handoff chains of a set of sessions (#836).
 type LaunchChains struct {
 	Sessions []domain.UsageChainSession
 	Edges    []domain.UsageChainEdge

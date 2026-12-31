@@ -5,7 +5,6 @@ import (
 )
 
 type RoutingRepository interface {
-	// UpdateMachineDeclaration replaces a machine's declared capabilities; system is kept
-	// when nil.
+	// A nil system keeps the stored one.
 	UpdateMachineDeclaration(ctx context.Context, machineID int64, capabilities, system []byte) error
 }

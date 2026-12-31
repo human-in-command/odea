@@ -1,6 +1,5 @@
 package postgres
 
-// forYouMainQuery loads guide check, requests, enrollments, handoffs, alerts, and drifts.
 // Params: $1 userID, $2 silentCutoff, $3 unseenLimit, $4 includeAlerts, $5 nowUTC.
 func forYouMainQuery() string {
 	return `WITH for_you_requests AS (` + forYouMainRequestsCTESQL + `)` + forYouMainSelectHead + `
@@ -206,7 +205,7 @@ const forYouMainAlertAndDriftSQL = `
 			LIMIT 100
 		) AS drift_src`
 
-// forYouSectionsQuery loads non-thread sections, join requests, and permissions ($1 userID, $2 joinSince, $3 now, $4-$6 wait card, consent state and action types).
+// Params: $1 userID, $2 joinSince, $3 now, $4-$6 wait card, consent state and action types.
 func forYouSectionsQuery() string {
 	return forYouSectionsDisconnectInviteSQL + `
 		UNION ALL ` + forYouSectionsGatewaySQL() + `
@@ -402,7 +401,7 @@ const forYouSectionsPermissionSQL = forYouSectionsSelectHead + `
 			LIMIT 50
 		) AS perms`
 
-// forYouSessionCardsQuery loads open compactions and measured context sessions ($1 userID, $2 ActionTypeSessionCompact).
+// Params: $1 userID, $2 ActionTypeSessionCompact.
 func forYouSessionCardsQuery() string {
 	return `
 		WITH comp AS (
@@ -463,7 +462,7 @@ func forYouSessionCardsQuery() string {
 	`
 }
 
-// forYouOpenThreadCardsQuery loads open threads, wakeups, last visible messages, and excerpts ($1 userID).
+// Param: $1 userID.
 func forYouOpenThreadCardsQuery() string {
 	return `
 		WITH open_threads AS (

@@ -1,8 +1,5 @@
 package postgres
 
-// ContentRepo documents and attachments: creation, reads, version updates and
-// listings.
-
 import (
 	"context"
 	"errors"
@@ -188,9 +185,8 @@ func (r *ContentRepo) ListDocuments(ctx context.Context, threadID int64, include
 	return r.listDocuments(ctx, threadID, includeArchived, limit, true)
 }
 
-// ListDocumentHeads lists the documents of a thread like ListDocuments, without
-// their text: Content is empty and Version is 1. It is for lists that show a
-// title, an author and a date, and must not read every document in full.
+// Leaves Content empty and Version at 1: the lists show only titles, authors and dates,
+// and must not read every document in full.
 func (r *ContentRepo) ListDocumentHeads(ctx context.Context, threadID int64, includeArchived bool, limit int) ([]domain.Document, error) {
 	return r.listDocuments(ctx, threadID, includeArchived, limit, false)
 }
@@ -357,8 +353,6 @@ func (r *ContentRepo) UpdateDocumentVersion(
 	return r.GetDocument(ctx, threadID, docID)
 }
 
-// syncBackingDeckOnDocumentUpdate mirrors a document edit onto its backing deck
-// (title, pin state) when the document is deck-backed.
 func (r *ContentRepo) syncBackingDeckOnDocumentUpdate(ctx context.Context, q Querier, deckID, threadID int64, title string, pinned *bool, actorLabel string, now time.Time) error {
 	if err := r.crypto.updateDeckPreservingRow(ctx, q, deckID, &title, false, nil); err != nil {
 		return fmt.Errorf("update backing deck %d: %w", deckID, err)
@@ -377,8 +371,6 @@ func (r *ContentRepo) syncBackingDeckOnDocumentUpdate(ctx context.Context, q Que
 	return nil
 }
 
-// bumpDocumentBlockVersion increments the deck-backed document's first block and
-// records the edit in its version history.
 func (r *ContentRepo) bumpDocumentBlockVersion(ctx context.Context, q Querier, deckID int64, content string, actorAgentID int64, actorSessionID *int64, now time.Time) error {
 	var (
 		blockID       int64
@@ -440,8 +432,7 @@ func (r *ContentRepo) bumpDocumentBlockVersion(ctx context.Context, q Querier, d
 	return nil
 }
 
-// SetDocumentArchived writes the archive markers of one document, or clears them
-// when archivedAt is nil. Callers keep the surrounding gesture in one transaction.
+// Callers keep the surrounding gesture in one transaction.
 func (r *ContentRepo) SetDocumentArchived(ctx context.Context, threadID, docID int64, archivedAt *time.Time, archivedBy *string) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `
@@ -451,8 +442,6 @@ func (r *ContentRepo) SetDocumentArchived(ctx context.Context, threadID, docID i
 	}
 	return nil
 }
-
-// --- Attachments ---
 
 const uploadMessageSQL = `(SELECT mf.message_id FROM message_files mf WHERE mf.attachment_id = att.id AND mf.upload)`
 
@@ -543,5 +532,3 @@ func (r *ContentRepo) ListAttachments(ctx context.Context, threadID int64, inclu
 	}
 	return out, rows.Err()
 }
-
-// --- Review Decks, Blocks, Remarks, Proposals ---

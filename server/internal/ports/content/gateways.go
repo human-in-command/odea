@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// GatewayRuntimeRepository reads guest gateways and updates activation/activity state.
 type GatewayRuntimeRepository interface {
 	ListGateways(ctx context.Context, threadID int64) ([]domain.GatewayRecord, error)
 	ListManagedGateways(ctx context.Context, userID int64) ([]domain.ManagedGateway, error)
@@ -17,7 +16,6 @@ type GatewayRuntimeRepository interface {
 	TouchGateway(ctx context.Context, gwID int64, now time.Time) error
 }
 
-// GatewayManageRepository creates, revokes, extends, and rearms guest gateways.
 type GatewayManageRepository interface {
 	CreateGateway(ctx context.Context, gw domain.GatewayRecord, now time.Time) (domain.GatewayRecord, error)
 	RevokeGateway(ctx context.Context, threadID, gwID int64, revokedBy string, now time.Time) (domain.GatewayRecord, error)

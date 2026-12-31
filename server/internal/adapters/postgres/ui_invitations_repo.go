@@ -15,7 +15,6 @@ import (
 
 var _ uiports.UIInvitationsRepository = (*UIRepo)(nil)
 
-// GetInvitationPreviewByHash loads organization, role, and status fields for invitation preview.
 func (r *UIRepo) GetInvitationPreviewByHash(ctx context.Context, codeHash string) (uiports.InvitationPreviewRow, error) {
 	var row uiports.InvitationPreviewRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -41,7 +40,6 @@ func (r *UIRepo) GetInvitationPreviewByHash(ctx context.Context, codeHash string
 	return row, nil
 }
 
-// ListUserDisplayNames returns all existing user display names for collision-free name generation.
 func (r *UIRepo) ListUserDisplayNames(ctx context.Context) ([]string, error) {
 	rows, err := r.q(ctx).Query(ctx, `SELECT display_name FROM users`)
 	if err != nil {
@@ -62,7 +60,6 @@ func (r *UIRepo) ListUserDisplayNames(ctx context.Context) ([]string, error) {
 	return names, nil
 }
 
-// GetInvitationStatusByHash loads minimal invitation status fields for read-only pre-validation.
 func (r *UIRepo) GetInvitationStatusByHash(ctx context.Context, codeHash string) (uiports.InvitationStatusRow, error) {
 	var row uiports.InvitationStatusRow
 	err := r.q(ctx).QueryRow(ctx, `
@@ -80,7 +77,6 @@ func (r *UIRepo) GetInvitationStatusByHash(ctx context.Context, codeHash string)
 	return row, nil
 }
 
-// AcceptInvitationTx executes invitation acceptance atomically inside a database transaction.
 func (r *UIRepo) AcceptInvitationTx(
 	ctx context.Context,
 	p uiports.AcceptInvitationTxParams,
@@ -182,7 +178,7 @@ func (r *UIRepo) completeInvitationMembership(
 		return fmt.Errorf("insert membership: %w", err)
 	}
 
-	// Add only to the invitation's explicitly targeted team (never silently to any default team).
+	// Joins only the explicitly targeted team, never a default one.
 	if inv.TeamID != nil && *inv.TeamID > 0 {
 		if _, err := q.Exec(ctx, `
 			INSERT INTO team_members (team_id, user_id, created_at)
@@ -288,8 +284,7 @@ func (r *UIRepo) insertInvitedUserAndAgent(ctx context.Context, now time.Time, u
 	`, uid, string(u.CodeFactorHash), now); err != nil {
 		return 0, fmt.Errorf("insert code auth factor: %w", err)
 	}
-	// Ensure the new user's interface machine and human agent exist with user_id linked
-	// so display_name resolves consistently on messages and thread participants.
+	// The user_id link lets display_name resolve consistently on messages and thread participants.
 	var ifaceMachID int64
 	if err := q.QueryRow(ctx, `
 		INSERT INTO machines (owner_user_id, name, kind, is_operator, is_interface, created_at)

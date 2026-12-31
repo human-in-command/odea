@@ -11,11 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestPromptTokensCumulativeMigration000072 upgrades a populated database to
-// add nullable tokens_prompt on session_metrics and prompt_tokens on
-// activity_minutes, verifies legacy rows stay NULL, tests exact minute
-// accumulation, working-seconds-only merges, mixed-minute NULL fallback,
-// GetSessionTokenBaseline, LoadUsageWindowBundle, and migration idempotence.
 func TestPromptTokensCumulativeMigration000072(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -107,7 +102,6 @@ func TestPromptTokensCumulativeMigration000072(t *testing.T) {
 
 	orchRepo := postgres.NewOrchestrationRepo(pool)
 
-	// 1. Exact minute: working-seconds-only row followed by two exact pushes sums prompt_tokens cleanly.
 	mExact := mLegacy.Add(time.Minute)
 	pA, meanA, reqA := int64(80_000), int64(80_000), 1
 	pB, meanB, reqB := int64(120_001), int64(120_001), 1
@@ -149,8 +143,7 @@ func TestPromptTokensCumulativeMigration000072(t *testing.T) {
 		t.Fatalf("merged exact prompt_tokens = %v, want 200001", gotExact)
 	}
 
-	// 2. Mixed minute (legacy push with requests > 0 and NULL prompt_tokens merged with exact push)
-	// drops prompt_tokens to NULL so readers fall back to request-weighted prompt_tokens_per_call.
+	// A mixed minute drops prompt_tokens to NULL, so readers fall back to the request-weighted prompt_tokens_per_call.
 	if err := orchRepo.UpsertActivityMinutesBatch(ctx, []domain.ActivityMinuteRecord{{
 		SessionID:           sessID,
 		Minute:              mLegacy,
@@ -201,7 +194,6 @@ func TestPromptTokensCumulativeMigration000072(t *testing.T) {
 		t.Fatalf("missing exact minute in CostMinutes: %+v", bundle.CostMinutes[sessID])
 	}
 
-	// Re-run 000072 directly to verify idempotence preserves stored values.
 	body, err := fs.ReadFile(migrations.FS, "000072_prompt_tokens_cumulative.sql")
 	if err != nil {
 		t.Fatalf("read 000072: %v", err)

@@ -10,9 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestWakeupsPausedMigration000046 upgrades a populated database to add
-// users.wakeups_paused defaulting to FALSE, and verifies re-running the
-// migration is an idempotent no-op that preserves toggled values.
 func TestWakeupsPausedMigration000046(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -51,7 +48,6 @@ func TestWakeupsPausedMigration000046(t *testing.T) {
 		t.Fatalf("user B after migration = (%v, %v), want (false, nil)", gotB, err)
 	}
 
-	// Enable pause on user A, then re-run 000046 to prove idempotence preserves it.
 	if _, err := pool.Exec(ctx, `UPDATE users SET wakeups_paused = TRUE WHERE id = $1`, userA); err != nil {
 		t.Fatalf("enable wakeups_paused on user A: %v", err)
 	}

@@ -1,8 +1,6 @@
 package postgres
 
-// The JSON objects the repositories write themselves: audit_log.details and the
-// result of an action. Fields are declared in the alphabetical order of their
-// keys, the order in which they have always been written.
+// Fields stay in alphabetical key order, the order they have always been written in.
 
 type nameDetails struct {
 	Name string `json:"name"`
@@ -129,7 +127,6 @@ type silentLaunchPatch struct {
 	SilentReportedAt string `json:"silent_reported_at"`
 }
 
-// nameTakenDetails is the "existing" detail of the name_taken_on_machine refusal.
 type nameTakenDetails struct {
 	AgentType string `json:"agent_type"`
 	Repo      string `json:"repo"`

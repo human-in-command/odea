@@ -8,8 +8,6 @@ import (
 	sessionports "odea/server/internal/ports/session"
 )
 
-// ListOwnerHandoffUsage lists the handoffs an owner requested in [since, until),
-// reduced to the columns the usage screen counts.
 func (r *SessionRepo) ListOwnerHandoffUsage(
 	ctx context.Context,
 	ownerUserID int64,
@@ -45,8 +43,7 @@ func (r *SessionRepo) ListOwnerHandoffUsage(
 	return out, nil
 }
 
-// ListOwnerUsageAccounts lists the owner's tool accounts with the last minute
-// of activity recorded on each, nil when it never worked.
+// The activity time is nil when the account never worked.
 func (r *SessionRepo) ListOwnerUsageAccounts(ctx context.Context, ownerUserID int64, now time.Time) ([]sessionports.UsageAccountRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

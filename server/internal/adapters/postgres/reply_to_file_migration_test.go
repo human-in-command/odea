@@ -10,8 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestReplyToFileMigration000091 upgrades a database holding a reply: its
-// column is empty afterwards, and re-executing the SQL is harmless.
 func TestReplyToFileMigration000091(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

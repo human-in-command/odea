@@ -10,10 +10,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Ending a sleeping session cancels its sleep before the session is closed: the
-// hibernated handoff becomes abandoned with who asked and why, its note stays
-// readable, and the close that follows leaves the threads. Only a row still
-// hibernated moves, so a wake-up that claimed it first is never undone (#1000).
+// Only a row still hibernated moves: a wake-up that claimed it first is never undone (#1000).
 func TestAbandonHibernatedHandoffCancelsTheSleep(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -111,8 +108,7 @@ func TestAbandonHibernatedHandoffCancelsTheSleep(t *testing.T) {
 		t.Fatal("HibernatedHandoffExists = true after the sleep was cancelled, want false")
 	}
 
-	// A wake-up that claimed the row, or a second end, moves nothing: the gesture
-	// must not claim a success it did not get.
+	// The gesture must not claim a success it did not get.
 	moved, err = repo.AbandonHibernatedHandoff(ctx, sessID, domain.HandoffAbandonOther, "again", now)
 	if err != nil {
 		t.Fatalf("AbandonHibernatedHandoff (second time): %v", err)

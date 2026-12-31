@@ -1,8 +1,5 @@
 package postgres
 
-// ContentRepo deck-thread attachment: deck id resolution, audience and access
-// policies, attach/detach, bulk visibility and per-link reads.
-
 import (
 	"context"
 	"errors"
@@ -13,7 +10,6 @@ import (
 	"time"
 )
 
-// SetDeckPinnedForThread writes the pin of a document on its link with one thread.
 func (r *ContentRepo) SetDeckPinnedForThread(ctx context.Context, deckID, threadID int64, pinnedAt *time.Time, pinnedBy *string) error {
 	q := QuerierFromContext(ctx, r.pool)
 	if _, err := q.Exec(ctx, `

@@ -11,7 +11,6 @@ import (
 
 var _ uiports.UIOverviewSharingRepository = (*UIRepo)(nil)
 
-// ListOverviewAvailabilities returns active team availabilities visible to userID.
 func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, now time.Time) ([]uiports.UIOverviewAvailabilityRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT av.id, av.agent_id, a.name, a.agent_type,
@@ -63,7 +62,6 @@ func (r *UIRepo) ListOverviewAvailabilities(ctx context.Context, userID int64, n
 	return out, nil
 }
 
-// ListOverviewUserTeams returns non-guest team memberships of userID.
 func (r *UIRepo) ListOverviewUserTeams(ctx context.Context, userID int64) ([]uiports.UIOverviewUserTeamRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT tm.id, tm.name, tm.is_default, org.id, org.name, tm.context_tags
@@ -136,7 +134,6 @@ type overviewOrgCountJSONRow struct {
 	TeamCount   int    `json:"team_count"`
 }
 
-// LoadOverviewTeamRoster returns the members of teamIDs and the counts of orgIDs in one read.
 func (r *UIRepo) LoadOverviewTeamRoster(ctx context.Context, teamIDs, orgIDs []int64) (uiports.UIOverviewTeamRoster, error) {
 	var roster uiports.UIOverviewTeamRoster
 	if len(teamIDs) == 0 {
@@ -163,7 +160,6 @@ func (r *UIRepo) LoadOverviewTeamRoster(ctx context.Context, teamIDs, orgIDs []i
 	return roster, nil
 }
 
-// ListSessionThreadLinks returns distinct (session_id, thread_id) participation pairs for sessionIDs.
 func (r *UIRepo) ListSessionThreadLinks(ctx context.Context, sessionIDs []int64) ([]uiports.UISessionThreadLink, error) {
 	if len(sessionIDs) == 0 {
 		return nil, nil

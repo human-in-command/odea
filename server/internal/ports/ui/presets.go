@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIPresetRow holds a persisted operator prompt preset.
 type UIPresetRow struct {
 	ID        int64
 	Title     string
@@ -17,7 +16,6 @@ type UIPresetRow struct {
 	UpdatedAt time.Time
 }
 
-// UIPresetsRepository persists operator prompt presets for /api/v3/admin/presets.
 type UIPresetsRepository interface {
 	ListUIPresets(ctx context.Context, ownerUserID int64) ([]UIPresetRow, error)
 	CreateUIPreset(ctx context.Context, ownerUserID int64, title, content string, place domain.PresetPlace, now time.Time) (UIPresetRow, error)

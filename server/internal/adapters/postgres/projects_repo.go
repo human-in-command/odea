@@ -1,8 +1,5 @@
 package postgres
 
-// ProjectsRepo core: struct, constructor, interface checks, shared scan helpers,
-// repository CRUD, key promotion and aliases.
-
 import (
 	"context"
 	"errors"
@@ -15,7 +12,6 @@ import (
 	"time"
 )
 
-// ProjectsRepo implements the projectports repository interfaces backed by PostgreSQL.
 type ProjectsRepo struct {
 	pool *pgxpool.Pool
 }
@@ -42,7 +38,6 @@ var (
 	_ projectports.ViewLookups       = (*ProjectsRepo)(nil)
 )
 
-// NewProjectsRepo constructs a ProjectsRepo bound to pool.
 func NewProjectsRepo(pool *pgxpool.Pool) *ProjectsRepo {
 	return &ProjectsRepo{pool: pool}
 }
@@ -57,8 +52,6 @@ func derefText(p *string) string {
 	}
 	return *p
 }
-
-// -- Repositories & key aliases ----------------------------------------------
 
 func scanRepository(row pgx.Row) (domain.Repository, error) {
 	var (
@@ -338,8 +331,6 @@ func (r *ProjectsRepo) PromoteRepositoryCanonicalKey(ctx context.Context, ownerU
 	return nil
 }
 
-// UpdateRepositoryDisplayNameIfAvailable gives the project the first free name among the
-// candidates. The sheets of the owner's other projects that refer to it by name follow.
 func (r *ProjectsRepo) UpdateRepositoryDisplayNameIfAvailable(ctx context.Context, ownerUserID, repoID int64, candidates []string, now time.Time) (string, bool, error) {
 	var oldName string
 	if err := r.q(ctx).QueryRow(ctx, `
@@ -387,8 +378,7 @@ func (r *ProjectsRepo) UpdateRepositoryDisplayNameIfAvailable(ctx context.Contex
 	return "", false, nil
 }
 
-// followRenamedReferences replaces a project's old name by its new one in the current
-// sheets that refer to it. Past versions keep what they said.
+// Past versions keep the names they were written with.
 func (r *ProjectsRepo) followRenamedReferences(ctx context.Context, ownerUserID, repoID int64, oldName, newName string) error {
 	if oldName == newName {
 		return nil
@@ -419,7 +409,6 @@ func (r *ProjectsRepo) followRenamedReferences(ctx context.Context, ownerUserID,
 	return nil
 }
 
-// UpdateRepositoryClientZDR sets or lifts the "client under zero data retention" mark.
 func (r *ProjectsRepo) UpdateRepositoryClientZDR(ctx context.Context, ownerUserID, repoID int64, clientZDR bool, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repositories SET client_zdr = $1, updated_at = $2 WHERE id = $3 AND owner_user_id = $4`,
@@ -430,7 +419,6 @@ func (r *ProjectsRepo) UpdateRepositoryClientZDR(ctx context.Context, ownerUserI
 	return nil
 }
 
-// UpdateRepositoryStatus sets the lifecycle status (active or archived) of a repository.
 func (r *ProjectsRepo) UpdateRepositoryStatus(ctx context.Context, ownerUserID, repoID int64, status domain.ProjectStatus, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repositories SET status = $1, updated_at = $2 WHERE id = $3 AND owner_user_id = $4`,
@@ -441,7 +429,6 @@ func (r *ProjectsRepo) UpdateRepositoryStatus(ctx context.Context, ownerUserID, 
 	return nil
 }
 
-// UpdateRepositoryNoSupervised turns the "no supervised subscription" setting on or off.
 func (r *ProjectsRepo) UpdateRepositoryNoSupervised(ctx context.Context, ownerUserID, repoID int64, noSupervised bool, now time.Time) error {
 	if _, err := r.q(ctx).Exec(ctx, `
 		UPDATE repositories SET no_supervised = $1, updated_at = $2 WHERE id = $3 AND owner_user_id = $4`,
@@ -530,8 +517,6 @@ func (r *ProjectsRepo) ListKeyAliasesForRepo(ctx context.Context, repoID int64) 
 	}
 	return out, rows.Err()
 }
-
-// -- Sheet versions ----------------------------------------------------------
 
 func (r *ProjectsRepo) ListDisputedRepositories(ctx context.Context, ownerUserID int64) ([]domain.Repository, error) {
 	rows, err := r.q(ctx).Query(ctx, `SELECT `+repoSelectColsFor("")+` FROM repositories

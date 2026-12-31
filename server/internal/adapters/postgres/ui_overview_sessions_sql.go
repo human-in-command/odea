@@ -2,14 +2,11 @@ package postgres
 
 import "odea/shared/apiv3"
 
-// uiOverviewSessionsSQL lists Network overview sessions (#1020, #1886):
-// candidate_sessions unions activity sources, visible_sessions materializes IDs.
-// Params: $1 user_id, $2 now, $3 presence_cut, $4 window_start, $5 all_time.
+// Network overview sessions (#1020, #1886). Params: $1 user_id, $2 now, $3 presence_cut, $4 window_start, $5 all_time.
 func uiOverviewSessionsSQL() string {
 	return uiOverviewSessionsSelectSQL(false)
 }
 
-// uiOverviewSessionsSelectSQL optionally includes project fields and head-only parameters.
 func uiOverviewSessionsSelectSQL(withExtras bool) string {
 	supersededCTE := ""
 	if withExtras {

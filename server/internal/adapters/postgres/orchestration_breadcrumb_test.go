@@ -11,9 +11,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// Regression test for #444: InsertSessionBreadcrumb used to cut the line at
-// 197 raw bytes, splitting a multi-byte character at the boundary and
-// aborting the transaction with an invalid UTF-8 error.
+// Regression test for #444: a raw byte cut at 197 split a multi-byte character and aborted the transaction.
 func TestInsertSessionBreadcrumbUTF8BoundariesPostgres(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -65,8 +63,6 @@ func TestInsertSessionBreadcrumbUTF8BoundariesPostgres(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			// The multi-byte character sits just before the truncation
-			// boundary: a raw byte cut would split it mid-rune.
 			line := strings.Repeat("a", domain.HandoffBreadcrumbMax-4) + tc.char + strings.Repeat("b", 50)
 			var breadcrumbID int64
 			err := txMgr.WithinTx(ctx, func(txCtx context.Context) error {

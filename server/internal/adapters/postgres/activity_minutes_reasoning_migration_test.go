@@ -11,10 +11,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestActivityMinutesReasoningMigration000048 upgrades a populated database to
-// add activity_minutes.reasoning (nullable, CHECK length 1..40), verifies
-// pre-existing rows remain NULL, verifies writing reasoning via both single
-// and batch upserts, and verifies re-running the migration is idempotent.
 func TestActivityMinutesReasoningMigration000048(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -106,7 +102,6 @@ func TestActivityMinutesReasoningMigration000048(t *testing.T) {
 		t.Fatalf("UpsertActivityMinutesBatch: %v", err)
 	}
 
-	// Re-run 000048 directly to verify idempotence preserves stored values.
 	body, err := fs.ReadFile(migrations.FS, "000048_activity_minutes_reasoning.sql")
 	if err != nil {
 		t.Fatalf("read 000048: %v", err)

@@ -9,7 +9,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSchemaIntegerIDColumnsHaveForeignKeys checks integer *_id FKs (#2917).
 func TestSchemaIntegerIDColumnsHaveForeignKeys(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -94,7 +93,6 @@ func TestSchemaIntegerIDColumnsHaveForeignKeys(t *testing.T) {
 	}
 }
 
-// TestSchemaNoRedundantLeftPrefixBtreeIndexes checks left-prefix btree indexes (#2917).
 func TestSchemaNoRedundantLeftPrefixBtreeIndexes(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

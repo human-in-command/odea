@@ -60,8 +60,7 @@ func (s *subscription) Close() error {
 	return nil
 }
 
-// closeLocked marks the subscription closed and closes its event channel.
-// Caller must hold s.bus.mu.Lock().
+// The caller must hold s.bus.mu.
 func (s *subscription) closeLocked() {
 	if s.closed {
 		return

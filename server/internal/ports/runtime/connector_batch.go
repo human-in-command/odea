@@ -6,9 +6,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// ConnectorSessionGuard is the minimal session state a connector batch needs to
-// accept or refuse an item: existence, owning machine, ended state and the
-// previously recorded context_used (for compaction detection).
+// The previously recorded context_used is what detects a compaction.
 type ConnectorSessionGuard struct {
 	SessionID      int64
 	MachineID      int64
@@ -22,8 +20,7 @@ type ConnectorSessionGuard struct {
 	AgentType      string
 }
 
-// ConnectorBatchRepository is the set-based persistence used by the connector
-// metrics and activity routes. Batches must not contain duplicate sessions.
+// Batches must not contain duplicate sessions.
 type ConnectorBatchRepository interface {
 	// GetConnectorSessionGuards returns a guard per existing session ID;
 	// unknown IDs are absent from the map.

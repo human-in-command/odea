@@ -18,27 +18,22 @@ var (
 	_ ports.ThreadZDRNoticeRepository = (*WorkerRepo)(nil)
 )
 
-// LoadThreadZDR implements ports.ThreadZDRRepository.
 func (r *OrchestrationRepo) LoadThreadZDR(ctx context.Context, ownerUserID int64, scope ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return loadThreadZDR(ctx, r.pool, ownerUserID, scope)
 }
 
-// LoadThreadZDR implements ports.ThreadZDRRepository.
 func (r *MessagingRepo) LoadThreadZDR(ctx context.Context, ownerUserID int64, scope ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return loadThreadZDR(ctx, r.pool, ownerUserID, scope)
 }
 
-// LoadThreadZDR implements ports.ThreadZDRRepository.
 func (r *SessionRepo) LoadThreadZDR(ctx context.Context, ownerUserID int64, scope ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return loadThreadZDR(ctx, r.pool, ownerUserID, scope)
 }
 
-// LoadThreadZDR implements ports.ThreadZDRRepository.
 func (r *WorkerRepo) LoadThreadZDR(ctx context.Context, ownerUserID int64, scope ports.ThreadZDRScope) (*domain.ThreadZDR, error) {
 	return loadThreadZDR(ctx, r.pool, ownerUserID, scope)
 }
 
-// ListClientZDROwners implements ports.ThreadZDRNoticeRepository.
 func (r *WorkerRepo) ListClientZDROwners(ctx context.Context) ([]int64, error) {
 	var out []int64
 	err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {
@@ -55,7 +50,6 @@ func (r *WorkerRepo) ListClientZDROwners(ctx context.Context) ([]int64, error) {
 	return out, nil
 }
 
-// ListThreadZDRNotices implements ports.ThreadZDRNoticeRepository.
 func (r *WorkerRepo) ListThreadZDRNotices(ctx context.Context, threadIDs []int64) ([]domain.ThreadZDRNotice, error) {
 	var out []domain.ThreadZDRNotice
 	err := eachRow(ctx, QuerierFromContext(ctx, r.pool), func(rows pgx.Rows) error {

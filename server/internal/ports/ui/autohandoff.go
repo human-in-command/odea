@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIAutoHandoffSettingsRow holds the persisted auto-handoff and warm-hibernation preferences of a user.
 type UIAutoHandoffSettingsRow struct {
 	Active                        bool
 	Threshold                     *int
@@ -20,7 +19,6 @@ type UIAutoHandoffSettingsRow struct {
 	WarmHibernateFallbackTokens   *int64
 }
 
-// UIAutoHandoffSettingsUpdate holds optional fields to update on a user's auto-handoff settings.
 type UIAutoHandoffSettingsUpdate struct {
 	Active                        *bool
 	Threshold                     *int
@@ -33,7 +31,6 @@ type UIAutoHandoffSettingsUpdate struct {
 	WarmHibernateFallbackTokens   *int64
 }
 
-// UIAutoHandoffRepository reads and updates operator auto-handoff and wakeup-pause settings.
 type UIAutoHandoffRepository interface {
 	GetAutoHandoffSettingsRow(ctx context.Context, userID int64) (UIAutoHandoffSettingsRow, error)
 	CountTodayAutoHandoffs(ctx context.Context, userID int64, dayStart time.Time) (int64, error)

@@ -5,8 +5,7 @@ import (
 	"time"
 )
 
-// WakeupRow holds a scheduled wakeup row joined with its thread and setter
-// metadata, claimed atomically with FOR UPDATE SKIP LOCKED.
+// Claimed atomically with FOR UPDATE SKIP LOCKED.
 type WakeupRow struct {
 	ID              int64
 	ThreadID        int64
@@ -27,7 +26,6 @@ type WakeupRow struct {
 	ThreadTeamID    *int64
 }
 
-// WakeupRepository persists scheduled wakeup claims and state transitions.
 type WakeupRepository interface {
 	ListWakeupsOnClosedThreads(ctx context.Context) ([]WakeupRow, error)
 	ClaimDueWakeups(ctx context.Context, now time.Time, limit int) ([]WakeupRow, error)

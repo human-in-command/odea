@@ -7,7 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// RequestDetailRow holds the stored request fields and associated identities.
 type RequestDetailRow struct {
 	ThreadID        int64
 	ThreadSubject   string
@@ -45,7 +44,6 @@ type RequestDetailRow struct {
 	IsAutomaticAnswer bool
 }
 
-// RequestStatusRaw holds one recipient status row for a request message.
 type RequestStatusRaw struct {
 	ReceivedAt       *time.Time
 	StartedAt        *time.Time
@@ -67,7 +65,6 @@ type RequestStatusRaw struct {
 	DisplayName      string
 }
 
-// ThreadDecisionRaw holds one decision joined with author and speaker names.
 type ThreadDecisionRaw struct {
 	ID            int64
 	ThreadID      int64
@@ -87,18 +84,15 @@ type ThreadDecisionRaw struct {
 	CitesAutomaticAnswer bool
 }
 
-// RequestDetailRepository loads a request message, participant read floor, and recipient statuses.
 type RequestDetailRepository interface {
 	GetRequestDetailRow(ctx context.Context, messageID int64) (RequestDetailRow, error)
 	GetRequestParticipantReadsFrom(ctx context.Context, threadID, agentID, sessionID int64) (int64, error)
 	ListRequestStatusRows(ctx context.Context, messageID int64) ([]RequestStatusRaw, error)
 }
 
-// ThreadDecisionsRepository counts and pages decisions in a thread.
 type ThreadDecisionsRepository interface {
 	CountThreadDecisions(ctx context.Context, threadID int64) (int, error)
 	ListThreadDecisionRows(ctx context.Context, threadID, afterID int64, limitPlusOne int) ([]ThreadDecisionRaw, error)
-	// RecentThreadDecisionsCursor returns the id after which the recent latest
-	// register lines of threadID start, 0 when it holds no more than that.
+	// Returns 0 when the thread holds no more than recent lines.
 	RecentThreadDecisionsCursor(ctx context.Context, threadID int64, recent int) (int64, error)
 }

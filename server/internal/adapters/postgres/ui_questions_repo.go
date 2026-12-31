@@ -18,8 +18,6 @@ var (
 	_ uiports.QuestionReminderRepository = (*UIRepo)(nil)
 )
 
-// GetUIQuestionForAction loads a visible question message and its parent thread
-// metadata for answer/close validation.
 func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID int64) (uiports.UIQuestionActionRow, error) {
 	var (
 		row          uiports.UIQuestionActionRow
@@ -61,8 +59,6 @@ func (r *UIRepo) GetUIQuestionForAction(ctx context.Context, userID, requestID i
 	return row, nil
 }
 
-// ResolveHumanRecipientForRequest returns the human agent ID and handle
-// addressed by requestID for userID, or domain.ErrNotFound if not addressed.
 func (r *UIRepo) ResolveHumanRecipientForRequest(ctx context.Context, userID, requestID int64) (int64, string, error) {
 	fact, err := r.GetHumanRecipientForRequest(ctx, userID, requestID)
 	if err != nil {
@@ -122,7 +118,6 @@ func (r *UIRepo) GetHumanRecipientForRequest(ctx context.Context, userID, reques
 	return fact, nil
 }
 
-// AnswerUIQuestionTx records a person's answer, settles when done, and posts the reply.
 func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params uiports.AnswerUIQuestionTxParams) (uiports.AnswerUIQuestionOutcome, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
@@ -140,7 +135,6 @@ func (r *UIRepo) AnswerUIQuestionTx(ctx context.Context, params uiports.AnswerUI
 	return outcome, nil
 }
 
-// answerQuestionInTx writes a person's or automatic answer under row locks.
 func answerQuestionInTx(ctx context.Context, tx pgx.Tx, params uiports.AnswerUIQuestionTxParams, event domain.MessageEvent, eventData []byte, enc contentCrypto) (uiports.AnswerUIQuestionOutcome, error) {
 	var (
 		modeStr     string
@@ -310,7 +304,6 @@ func insertAnswerReplyInTx(ctx context.Context, tx pgx.Tx, params uiports.Answer
 	return replyMsgID, nil
 }
 
-// CloseUIQuestionTx withdraws an "any" question or closes the person's row in an "each" one.
 func (r *UIRepo) CloseUIQuestionTx(ctx context.Context, params uiports.CloseUIQuestionTxParams) (uiports.CloseUIQuestionOutcome, error) {
 	var none uiports.CloseUIQuestionOutcome
 	tx, err := r.pool.Begin(ctx)
@@ -432,8 +425,7 @@ func insertQuestionClosedLineInTx(ctx context.Context, tx pgx.Tx, params uiports
 	return sysMsgID, nil
 }
 
-// SetQuestionReminderTx upserts the person's reminder on a question and writes one
-// plain system line in the thread (kind 'system': never delivered to agents).
+// Writes one plain system line (kind 'system'), never delivered to agents.
 func (r *UIRepo) SetQuestionReminderTx(ctx context.Context, p uiports.SetQuestionReminderParams) (int64, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {

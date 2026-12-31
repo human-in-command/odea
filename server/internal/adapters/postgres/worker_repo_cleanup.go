@@ -15,10 +15,6 @@ var (
 	_ workerports.AccessExpiryRepository = (*WorkerRepo)(nil)
 )
 
-// Cleanup repository: expired invitations and availabilities, old records
-// and unattached attachments.
-
-// --- 12. Sweeper: Pending Invitations ---
 func (r *WorkerRepo) ListDuePendingInvitations(ctx context.Context, now time.Time) ([]workerports.PendingInvitation, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -66,7 +62,6 @@ func (r *WorkerRepo) ExpirePendingInvitation(ctx context.Context, id int64, now 
 	return tag.RowsAffected() > 0, nil
 }
 
-// --- 13. Sweeper: Availabilities ---
 func (r *WorkerRepo) ListExpiredAvailabilities(ctx context.Context, now time.Time) ([]workerports.ExpiredAvailability, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -114,7 +109,6 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.Expi
 		return nil, false, nil
 	}
 
-	// Release active team announcement takes held by this agent.
 	if _, err := q.Exec(ctx, `
 		UPDATE announcement_takes at
 		SET released_at = $1, released_reason = 'revoked'
@@ -137,7 +131,6 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.Expi
 		return nil, false, fmt.Errorf("audit expired availability %d: %w", av.ID, err)
 	}
 
-	// Remove the agent from all threads of this team and lift any mandate held.
 	rows, err := q.Query(ctx, `
 		DELETE FROM thread_participants tp
 		USING threads t
@@ -197,7 +190,6 @@ func (r *WorkerRepo) ExpireAvailability(ctx context.Context, av workerports.Expi
 	return tids, true, nil
 }
 
-// --- 14. Sweeper: Retention Purges ---
 func (r *WorkerRepo) PurgeOldRecords(
 	ctx context.Context,
 	activityCutoff, authCutoff, loadCutoff time.Time,
@@ -319,7 +311,6 @@ func (r *WorkerRepo) PurgeOldRecords(
 	return counts, nil
 }
 
-// purgeMachineLoad deletes the minutes of machine load older than the cutoff.
 func purgeMachineLoad(ctx context.Context, q Querier, cutoff time.Time) (int64, error) {
 	tag, err := q.Exec(ctx, `DELETE FROM machine_load WHERE minute < $1`, cutoff.UTC())
 	if err != nil {
@@ -328,8 +319,6 @@ func purgeMachineLoad(ctx context.Context, q Querier, cutoff time.Time) (int64, 
 	return tag.RowsAffected(), nil
 }
 
-// ArchiveUnattachedAttachments archives attachments uploaded without a carrier
-// message that remain unattached to any message or block after olderThan.
 // Rows and underlying objects are never deleted.
 func (r *WorkerRepo) ArchiveUnattachedAttachments(ctx context.Context, olderThan, now time.Time) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)

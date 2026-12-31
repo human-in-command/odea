@@ -9,10 +9,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestUISessionListReportsSecretBinding proves that the sessions list tells
-// whether a session has a secret bound to it, from the presence of its hash
-// only: the protected session is reported bound, the one created without a
-// secret is not, and the hash itself is not among the listed fields.
 func TestUISessionListReportsSecretBinding(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)

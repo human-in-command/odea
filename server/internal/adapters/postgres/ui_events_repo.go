@@ -13,14 +13,8 @@ import (
 
 var _ uiports.UIEventsRepository = (*UIRepo)(nil)
 
-// SessionAncestorTeamsSQL returns the teams of the open team threads where the given
-// sessions, or any session they descend from, participate. Lineage goes through spawn and
-// launch actions (found by target_session_id or by the session id kept in the action result)
-// and through sessions.relaunch_of.
-//
-// The recursion deduplicates on session_id alone, so a cycle or a long relaunch chain stops
-// as soon as no new session appears. The two ways of finding an action are separate
-// branches so each one uses its own index (000028).
+// Recursion deduplicates on session_id alone: a cycle or a long relaunch chain stops once no new session appears.
+// The two ways to find an action are separate branches, so each uses its own index (000028).
 const SessionAncestorTeamsSQL = `
 	WITH RECURSIVE ancestor_sessions(session_id) AS (
 		SELECT UNNEST($1::bigint[])
@@ -62,7 +56,6 @@ const SessionAncestorTeamsSQL = `
 	  )
 `
 
-// GetThreadEventTargets returns the owner user ID and team ID of threadID for UI event routing.
 func (r *UIRepo) GetThreadEventTargets(ctx context.Context, threadID int64) (*int64, *int64, error) {
 	var (
 		ownerUserID *int64
@@ -83,7 +76,6 @@ func (r *UIRepo) GetThreadEventTargets(ctx context.Context, threadID int64) (*in
 	return ownerUserID, teamID, nil
 }
 
-// ListThreadParticipantEventTargets returns distinct machine and user IDs participating in threadID.
 func (r *UIRepo) ListThreadParticipantEventTargets(ctx context.Context, threadID int64) ([]uiports.UIThreadParticipantEventTarget, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT DISTINCT a.machine_id, a.user_id
@@ -105,7 +97,6 @@ func (r *UIRepo) ListThreadParticipantEventTargets(ctx context.Context, threadID
 	return out, rows.Err()
 }
 
-// ListSessionAncestorTeamIDs lists the open team thread IDs associated with sessionIDs or their ancestors.
 func (r *UIRepo) ListSessionAncestorTeamIDs(ctx context.Context, sessionIDs []int64) ([]int64, error) {
 	rows, err := r.q(ctx).Query(ctx, SessionAncestorTeamsSQL, sessionIDs, domain.ActionTypeSessionSpawn)
 	if err != nil {

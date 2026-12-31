@@ -1,8 +1,6 @@
 package postgres
 
-// Default tool account merge (#1063): the rows that point at a default account
-// move to the identified one in the caller's transaction, then the empty
-// default account goes away.
+// Default tool account merge (#1063), run in the caller's transaction.
 
 import (
 	"context"
@@ -206,8 +204,6 @@ func mergeAccountInstallations(ctx context.Context, q Querier, p toolaccountspor
 	return nil
 }
 
-// mergeAccountQuotas keeps, for a window both accounts measure, the most recent
-// measurement; the other windows move as they are.
 func mergeAccountQuotas(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	for _, stmt := range []string{
 		`UPDATE quotas t
@@ -252,8 +248,7 @@ func mergeAccountAllowances(ctx context.Context, q Querier, p toolaccountsports.
 	return nil
 }
 
-// mergeAccountSettings: the operator settings of the ghost follow when the target has
-// none (a billing tier override and its date go together).
+// A billing tier override and its date go together.
 func mergeAccountSettings(ctx context.Context, q Querier, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	if _, err := q.Exec(ctx, `
 		UPDATE tool_accounts t
@@ -304,9 +299,8 @@ func firstDeclaredMachine(caps []byte) string {
 	return names[0]
 }
 
-// mergeAliases records the automatic alias, so that the next keyless report
-// reaches the identified account instead of reviving the default one. An alias
-// an operator wrote for this key stays as it is.
+// So the next keyless report reaches the identified account instead of reviving the default one.
+// An operator's alias for this key stays as it is.
 func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p toolaccountsports.MergeDefaultAccountParams, _ []domain.AccountChoice) error {
 	_, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		INSERT INTO tool_account_aliases (owner_user_id, key, tool_account_id, machine, set_at, set_by_user, origin)
@@ -328,10 +322,7 @@ func (r *OrchestrationRepo) mergeAliases(ctx context.Context, p toolaccountsport
 	return nil
 }
 
-// aliasedToolAccount: the account a report for key is redirected to, when the
-// key carries an alias that still applies (domain.AliasApplies). The caller
-// writes nothing for the redirected key: the identified account keeps its own
-// label, type and tier.
+// The caller writes nothing for a redirected key: the identified account keeps its own label, type and tier.
 func (r *OrchestrationRepo) aliasedToolAccount(ctx context.Context, ownerUserID int64, key string) (domain.ToolAccount, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var (
@@ -366,7 +357,6 @@ func (r *OrchestrationRepo) aliasedToolAccount(ctx context.Context, ownerUserID 
 	return acc, true, nil
 }
 
-// GetToolAccountByID reads one tool account row.
 func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (domain.ToolAccount, error) {
 	var (
 		out                 domain.ToolAccount

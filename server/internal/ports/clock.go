@@ -1,6 +1,4 @@
-// Package ports defines the infrastructure interfaces owned by the Odea
-// application core. Adapters implement these ports without leaking external
-// driver types into the domain or application layers.
+// Adapters implement these ports; no external driver type may leak into the domain or application layers.
 package ports
 
 import (
@@ -8,20 +6,16 @@ import (
 	"time"
 )
 
-// Production uses RealClock; tests inject a controllable FakeClock.
 type Clock interface {
 	Now() time.Time
 }
 
-// RealClock implements Clock using the system wall clock normalized to UTC.
 type RealClock struct{}
 
 func (RealClock) Now() time.Time {
 	return time.Now().UTC()
 }
 
-// FakeClock implements Clock with a deterministic, concurrency-safe UTC instant
-// for unit and integration tests.
 type FakeClock struct {
 	mu  sync.RWMutex
 	now time.Time

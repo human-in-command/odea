@@ -85,7 +85,6 @@ func TestUsageQueriesMatchLegacyWithoutOR(t *testing.T) {
 		`, agID, code, accID, ts)
 	}
 
-	// Chained handoffs: s1 -> s2 -> s3 -> s4, plus ignored hibernate and abandoned edges.
 	s1 := newSession(agentID, "uq001", -4*time.Hour)
 	s2 := newSession(agentID, "uq002", -3*time.Hour)
 	s3 := newSession(agentID, "uq003", -2*time.Hour)
@@ -93,13 +92,11 @@ func TestUsageQueriesMatchLegacyWithoutOR(t *testing.T) {
 	sHibernate := newSession(agentID, "uq005", -30*time.Minute)
 	sAbandoned := newSession(agentID, "uq006", -20*time.Minute)
 
-	// Cycles: 3-node cycle (c1 -> c2 -> c3 -> c1) and self-loop (c4 -> c4).
 	c1 := newSession(agentID, "uq007", -5*time.Hour)
 	c2 := newSession(agentID, "uq008", -4*time.Hour)
 	c3 := newSession(agentID, "uq009", -3*time.Hour)
 	c4 := newSession(agentID, "uq010", -2*time.Hour)
 
-	// Session without a launch or handoffs, plus legacy fallback and direct spawn sessions.
 	sNoLaunch := newSession(agentID, "uq011", -10*time.Minute)
 	sNullFallback := newSession(agentID, "uq012", -15*time.Minute)
 	sNonSpawnAction := newSession(agentID, "uq013", -12*time.Minute)
@@ -126,10 +123,8 @@ func TestUsageQueriesMatchLegacyWithoutOR(t *testing.T) {
 	seedDoneHandoff(userID, c3, c1, "manual", now.Add(-3*time.Hour))
 	seedDoneHandoff(userID, c4, c4, "manual", now.Add(-2*time.Hour))
 
-	// Other owner's handoff touching s4 must not be traversed for userID.
 	seedDoneHandoff(otherUserID, s4, sOtherOwner, "manual", now.Add(-5*time.Minute))
 
-	// Spawn actions: direct spawn_action_id, non-spawn type, and NULL fallback.
 	actDirect := seedID(`
 		INSERT INTO actions (type, target_session_id, requester_kind, requester_handle, depth, state, parameters, result, result_session_id, requested_at)
 		VALUES ('odea/host.session.spawn', $1, 'operator', 'coord@uq-box', 1, 'done', '{"level":"advanced"}'::jsonb, $2::jsonb, $1, $3) RETURNING id

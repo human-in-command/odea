@@ -9,12 +9,7 @@ import (
 	"odea/server/internal/domain"
 )
 
-// TestLocalAccountProviderNormalizedAtUpsert proves the two writers of a
-// tool_accounts row — the installations declaration (provider = the
-// endpoint's id) and the connector's accounts push (provider = "local") —
-// converge on one row with provider "local", in both orders, and that an
-// existing row left with the endpoint's id self-fixes at the next
-// declaration. Other account types keep their provider (#980).
+// Two writers share one tool_accounts row, so both orders must converge on provider "local" (#980).
 func TestLocalAccountProviderNormalizedAtUpsert(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -52,7 +47,6 @@ func TestLocalAccountProviderNormalizedAtUpsert(t *testing.T) {
 		return provider
 	}
 
-	// Key 1: installations declaration first (endpoint id), connector push second.
 	if _, err := orch.UpsertToolAccount(ctx, localAcc("ep0", "local:ep0:aaa")); err != nil {
 		t.Fatalf("upsert declaration: %v", err)
 	}
@@ -63,7 +57,6 @@ func TestLocalAccountProviderNormalizedAtUpsert(t *testing.T) {
 		t.Fatalf("key 1 provider = %q, want %q", got, domain.LocalAccountProvider)
 	}
 
-	// Key 2: connector push first, installations declaration second.
 	if _, err := orch.UpsertToolAccount(ctx, localAcc("local", "local:ep0:bbb")); err != nil {
 		t.Fatalf("upsert push: %v", err)
 	}
@@ -89,7 +82,6 @@ func TestLocalAccountProviderNormalizedAtUpsert(t *testing.T) {
 		t.Fatalf("legacy row provider = %q, want %q after re-declaration", got, domain.LocalAccountProvider)
 	}
 
-	// Other account types keep their provider.
 	if _, err := orch.UpsertToolAccount(ctx, domain.ToolAccount{
 		OwnerUserID: userID,
 		Provider:    "mistral",
@@ -104,7 +96,6 @@ func TestLocalAccountProviderNormalizedAtUpsert(t *testing.T) {
 		t.Fatalf("api account provider = %q, want %q (unchanged)", got, "mistral")
 	}
 
-	// Both local keys are listed with provider "local".
 	accs, err := orch.ListToolAccountsByOwner(ctx, userID)
 	if err != nil {
 		t.Fatalf("list accounts: %v", err)

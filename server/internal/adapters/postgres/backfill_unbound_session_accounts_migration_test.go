@@ -10,11 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestBackfillUnboundSessionAccountsMigration000070 seeds unbound and
-// already-bound sessions before the upgrade, verifies that 000070 binds only
-// unambiguous unbound cases (and syncs NULL spawn action targets), leaves
-// already-bound, human, and ambiguous rows untouched, and is idempotent on
-// rerun.
 func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -88,7 +83,6 @@ func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
 	`, machineID, anthAccID).Scan(&claudeInstID); err != nil {
 		t.Fatalf("seed claude installation: %v", err)
 	}
-	// Legacy single-account installation without installation_accounts rows.
 	if err := pool.QueryRow(ctx, `
 		INSERT INTO installations (machine_id, tool, version, tool_account_id)
 		VALUES ($1, 'gemini', '1.0.0', $2) RETURNING id
@@ -138,47 +132,38 @@ func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
 		return sid, actID
 	}
 
-	// 1. Exact ia.models match on unbound opencode session (no installation_id yet) -> binds orAcc1ID + opencodeInstID.
 	sessExact, actExact := seedSession(
 		opencodeAgentID, "bf001", "opencode", nil, nil,
 		"openrouter/unique-free", fmt.Sprintf(`{"tool":"opencode","model":"openrouter/unique-free","machine_id":%d}`, machineID),
 	)
-	// 2. Single-account installation without concrete model -> binds anthAccID.
 	sessSingleNoModel, _ := seedSession(
 		claudeAgentID, "bf002", "claude-code", nil, nil,
 		"", "",
 	)
-	// 3. Legacy single-account installation (only installations.tool_account_id) -> binds googleAccID.
 	sessLegacySingle, _ := seedSession(
 		geminiAgentID, "bf003", "gemini", nil, nil,
 		"gemini-4-neon", "",
 	)
-	// 4. Historical provider-prefix match (localbox/old-v1) -> binds localAccID.
 	sessHistPrefix, _ := seedSession(
 		opencodeAgentID, "bf004", "opencode", &opencodeInstID, nil,
 		"localbox/old-v1", "",
 	)
-	// 5. Ambiguous exact model (openrouter/shared-free on 2 accounts) -> stays NULL.
 	sessAmbigModel, _ := seedSession(
 		opencodeAgentID, "bf005", "opencode", &opencodeInstID, nil,
 		"openrouter/shared-free", "",
 	)
-	// 6. Ambiguous prefix (openrouter/old:free, 2 owner accounts) -> stays NULL.
 	sessAmbigPrefix, _ := seedSession(
 		opencodeAgentID, "bf006", "opencode", &opencodeInstID, nil,
 		"openrouter/old:free", "",
 	)
-	// 7. Multi-account installation with "auto" / blank model -> stays NULL.
 	sessMultiAuto, _ := seedSession(
 		opencodeAgentID, "bf007", "opencode", &opencodeInstID, nil,
 		"auto", "",
 	)
-	// 8. Human session -> stays NULL.
 	sessHuman, _ := seedSession(
 		humanAgentID, "bf008", "human", nil, nil,
 		"claude-sonnet-5-5", "",
 	)
-	// 9. Already-bound session (even if model belongs to another account) -> never overwritten.
 	sessAlreadyBound, _ := seedSession(
 		opencodeAgentID, "bf009", "opencode", &opencodeInstID, &zenAccID,
 		"openrouter/unique-free", "",
@@ -226,7 +211,6 @@ func TestBackfillUnboundSessionAccountsMigration000070(t *testing.T) {
 	}
 	checkAll("first run")
 
-	// Idempotent rerun: forget 000070 and run MigrateFromFS again.
 	if _, err := pool.Exec(ctx, `DELETE FROM schema_migrations WHERE version = '000070_backfill_unbound_session_accounts.sql'`); err != nil {
 		t.Fatalf("forget migration 000070: %v", err)
 	}

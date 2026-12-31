@@ -12,7 +12,6 @@ import (
 	projectports "odea/server/internal/ports/projects"
 )
 
-// IsSessionLiaison reports whether sessionID is registered as a liaison session on any availability.
 func (r *ProjectsRepo) IsSessionLiaison(ctx context.Context, sessionID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var isLiaison bool
@@ -24,7 +23,6 @@ func (r *ProjectsRepo) IsSessionLiaison(ctx context.Context, sessionID int64) (b
 	return isLiaison, nil
 }
 
-// ListProjectActiveAgents returns active agents and open session counts for a repository display name.
 func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayName string, ownerUserID int64) ([]projectports.ActiveAgentRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -62,7 +60,6 @@ func (r *ProjectsRepo) ListProjectActiveAgents(ctx context.Context, repoDisplayN
 	return out, nil
 }
 
-// ListRepositoryMandateHistory returns all mandate grants and revocations for repositoryID.
 func (r *ProjectsRepo) ListRepositoryMandateHistory(ctx context.Context, repositoryID, ownerUserID int64) ([]projectports.RepositoryMandateHistoryRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -93,7 +90,6 @@ func (r *ProjectsRepo) ListRepositoryMandateHistory(ctx context.Context, reposit
 	return out, nil
 }
 
-// ListRepositoryMergedSources returns active (non-reverted) merged source repositories for repositoryID.
 func (r *ProjectsRepo) ListRepositoryMergedSources(ctx context.Context, repositoryID, ownerUserID int64) ([]projectports.RepositoryMergedSourceRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -127,7 +123,6 @@ func (r *ProjectsRepo) ListRepositoryMergedSources(ctx context.Context, reposito
 	return out, nil
 }
 
-// GetSheetVersionAuthors returns the author attribution fields for a sheet version, or empty if absent.
 func (r *ProjectsRepo) GetSheetVersionAuthors(ctx context.Context, versionID int64) (projectports.SheetVersionAuthorsRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var row projectports.SheetVersionAuthorsRow
@@ -145,7 +140,6 @@ func (r *ProjectsRepo) GetSheetVersionAuthors(ctx context.Context, versionID int
 	return row, nil
 }
 
-// ListForgeAliasesByOwner returns all forge host aliases owned by ownerUserID.
 func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID int64) ([]domain.ForgeAliasRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -176,7 +170,6 @@ func (r *ProjectsRepo) ListForgeAliasesByOwner(ctx context.Context, ownerUserID 
 	return out, nil
 }
 
-// ListProjectMachines returns non-retired machines owned by ownerUserID with their connector and session liveness timestamps.
 func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, ownerUserID int64) ([]projectports.ProjectMachineRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -211,7 +204,6 @@ func (r *ProjectsRepo) ListProjectMachines(ctx context.Context, ownerUserID int6
 	return out, nil
 }
 
-// ListRepositoryKeysByIDs returns canonical keys indexed by repository ID.
 func (r *ProjectsRepo) ListRepositoryKeysByIDs(ctx context.Context, repositoryIDs []int64) (map[int64]string, error) {
 	if len(repositoryIDs) == 0 {
 		return map[int64]string{}, nil
@@ -240,7 +232,6 @@ func (r *ProjectsRepo) ListRepositoryKeysByIDs(ctx context.Context, repositoryID
 	return out, nil
 }
 
-// ListRepositoryAlertDiffs returns raw JSON diff bytes indexed by alert ID.
 func (r *ProjectsRepo) ListRepositoryAlertDiffs(ctx context.Context, alertIDs []int64) (map[int64][]byte, error) {
 	if len(alertIDs) == 0 {
 		return map[int64][]byte{}, nil
@@ -269,8 +260,6 @@ func (r *ProjectsRepo) ListRepositoryAlertDiffs(ctx context.Context, alertIDs []
 	return out, nil
 }
 
-// ListForYouOpenAlerts returns open alerts owned by ownerUserID on unmerged repositories,
-// joined with repository keys/names and base/new sheet version author labels.
 func (r *ProjectsRepo) ListForYouOpenAlerts(ctx context.Context, ownerUserID int64) ([]projectports.ForYouOpenAlertRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

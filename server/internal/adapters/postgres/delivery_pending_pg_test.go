@@ -10,9 +10,7 @@ import (
 	runtimeports "odea/server/internal/ports/runtime"
 )
 
-// TestDeliveryProbeCoversFetchPG18 checks on real PostgreSQL that the probe of
-// a delivery pass names every session the read would serve, and stays silent on
-// the sessions it would not: a probe too narrow loses messages.
+// The probe must name every session the read would serve: a probe too narrow loses messages.
 func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx := context.Background()
@@ -63,7 +61,6 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 		return insert(messageSQL, threadID, userID, author.AgentID, author.SessionID, now)
 	}
 
-	// check compares the probe and the read for one session and its cursors.
 	check := func(name string, st domain.DeliverySessionState, afterMsg, afterBC int64, want bool) {
 		t.Helper()
 		items, err := repo.FetchUndeliveredItems(ctx, st, afterMsg, afterBC, 50)
@@ -81,7 +78,6 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 		}
 	}
 
-	// A cursor far behind: pending until the thread is received.
 	late := newSession("late", "prb02")
 	lateThread := newThread()
 	join(lateThread, late, 0)
@@ -95,7 +91,6 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	check("unreceived just under the cursor", late, below+100, 0, true)
 	check("unreceived far under the cursor", late, below+500, 0, false)
 
-	// A thread joined at a reading point.
 	joiner := newSession("joiner", "prb03")
 	joinedThread := newThread()
 	history := post(joinedThread)
@@ -125,7 +120,6 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	}
 	check("committed out of order", ooo, higher, 0, true)
 
-	// A breadcrumb alone, received or not, under the cursor.
 	crumb := newSession("crumb", "prb05")
 	crumbID := insert(`INSERT INTO breadcrumbs (to_agent, to_session, kind, line)
 		VALUES ($1, $2, 'signal', 'ping') RETURNING id`, crumb.AgentID, crumb.SessionID)
@@ -134,7 +128,6 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	exec(`UPDATE breadcrumbs SET received_at = $2 WHERE id = $1`, crumbID, now)
 	check("received breadcrumb under the cursor", crumb, 0, crumbID+10, false)
 
-	// An announcement alone, for a listening liaison outside the thread.
 	liaison := newSession("liaison", "prb06")
 	orgID := insert(`INSERT INTO organizations (name) VALUES ('Probe Org') RETURNING id`)
 	teamID := insert(`INSERT INTO teams (organization_id, name) VALUES ($1, 'Probe Team') RETURNING id`, orgID)
@@ -168,7 +161,6 @@ func TestDeliveryProbeCoversFetchPG18(t *testing.T) {
 	}
 	check("open request after ack", reqTarget, afterAbsence+500, 0, false)
 
-	// One query answers for all the sessions at once, each with its own cursors.
 	pending, err := repo.ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 		{SessionID: late.SessionID, AgentID: late.AgentID, AfterMsgID: below + 500},
 		{SessionID: joiner.SessionID, AgentID: joiner.AgentID},

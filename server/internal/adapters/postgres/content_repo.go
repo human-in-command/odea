@@ -1,9 +1,5 @@
 package postgres
 
-// ContentRepo core: struct, constructor, interface checks, thread scope and
-// membership queries, and agent identity helpers (see content_repo_threads.go for
-// message appends and session chains).
-
 import (
 	"context"
 	"errors"
@@ -15,7 +11,6 @@ import (
 	"time"
 )
 
-// ContentRepo implements the contentports repository interfaces backed by PostgreSQL.
 type ContentRepo struct {
 	pool   *pgxpool.Pool
 	crypto contentCrypto
@@ -66,7 +61,6 @@ var (
 	_ contentports.UIDocumentsReadRepository   = (*ContentRepo)(nil)
 )
 
-// NewContentRepo creates a ContentRepo bound to pool.
 func NewContentRepo(pool *pgxpool.Pool) *ContentRepo {
 	return &ContentRepo{pool: pool}
 }
@@ -353,8 +347,7 @@ func (r *ContentRepo) AddThreadParticipant(ctx context.Context, threadID, agentI
 	return nil
 }
 
-// ListOpenParticipantSessionIDs lists the open sessions of the non-human
-// participants of a thread, whatever their delivery state.
+// Sessions are returned whatever their delivery state.
 func (r *ContentRepo) ListOpenParticipantSessionIDs(ctx context.Context, threadID int64) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `

@@ -18,7 +18,6 @@ var (
 	_ messagingports.ThreadMandateRepository       = (*MessagingRepo)(nil)
 )
 
-// GetThreadEntryMeta returns thread metadata needed to evaluate a join request.
 func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) (messagingports.ThreadEntryMeta, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var meta messagingports.ThreadEntryMeta
@@ -44,12 +43,10 @@ func (r *MessagingRepo) GetThreadEntryMeta(ctx context.Context, threadID int64) 
 	return meta, nil
 }
 
-// IsNonGuestTeamMember reports whether userID belongs to teamID with a non-guest role.
 func (r *MessagingRepo) IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error) {
 	return isNonGuestTeamMember(ctx, QuerierFromContext(ctx, r.pool), teamID, userID)
 }
 
-// IsNonGuestTeamMember reports whether userID belongs to teamID with a non-guest role.
 func (r *ContentRepo) IsNonGuestTeamMember(ctx context.Context, teamID, userID int64) (bool, error) {
 	return isNonGuestTeamMember(ctx, QuerierFromContext(ctx, r.pool), teamID, userID)
 }
@@ -73,7 +70,6 @@ func isNonGuestTeamMember(ctx context.Context, q Querier, teamID, userID int64) 
 	return isMember, nil
 }
 
-// IsSessionThreadParticipant reports whether agentID/sessionID is already a participant in threadID.
 func (r *MessagingRepo) IsSessionThreadParticipant(ctx context.Context, threadID, agentID, sessionID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var already bool
@@ -90,7 +86,6 @@ func (r *MessagingRepo) IsSessionThreadParticipant(ctx context.Context, threadID
 	return already, nil
 }
 
-// CountRecentEntryRequests counts entry requests submitted by sessionID for threadID since the given time.
 func (r *MessagingRepo) CountRecentEntryRequests(ctx context.Context, threadID, sessionID int64, since time.Time) (int, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var recentCount int
@@ -106,7 +101,6 @@ func (r *MessagingRepo) CountRecentEntryRequests(ctx context.Context, threadID, 
 	return recentCount, nil
 }
 
-// CreateEntryRequest inserts a new entry request and returns its generated ID.
 func (r *MessagingRepo) CreateEntryRequest(ctx context.Context, threadID, agentID, sessionID int64, reason string, now time.Time) (int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	sealed, err := r.crypto.sealEntryRequestFields(nil, threadID, reason, nil)
@@ -125,7 +119,6 @@ func (r *MessagingRepo) CreateEntryRequest(ctx context.Context, threadID, agentI
 	return reqID, nil
 }
 
-// GetAgentIdentityByID returns the agent name, machine name, and agent type for agentID.
 func (r *MessagingRepo) GetAgentIdentityByID(ctx context.Context, agentID int64) (messagingports.ThreadCreatorInfo, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var info messagingports.ThreadCreatorInfo
@@ -144,7 +137,6 @@ func (r *MessagingRepo) GetAgentIdentityByID(ctx context.Context, agentID int64)
 	return info, nil
 }
 
-// IsSessionOpen reports whether sessionID exists and has not ended.
 func (r *MessagingRepo) IsSessionOpen(ctx context.Context, sessionID int64) (bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var ended *time.Time
@@ -158,7 +150,6 @@ func (r *MessagingRepo) IsSessionOpen(ctx context.Context, sessionID int64) (boo
 	return ended == nil, nil
 }
 
-// InsertSignalBreadcrumb inserts a 'signal' breadcrumb targeting toAgent (and optionally toSession).
 func (r *MessagingRepo) InsertSignalBreadcrumb(ctx context.Context, toAgent, threadID int64, line string, fromAgent *int64, now time.Time, toSession *int64) (int64, error) {
 	querier := QuerierFromContext(ctx, r.pool)
 	storedLine, keyID, err := r.crypto.sealBreadcrumbLine(ctx, querier, toAgent, &threadID, line)
@@ -176,7 +167,6 @@ func (r *MessagingRepo) InsertSignalBreadcrumb(ctx context.Context, toAgent, thr
 	return id, nil
 }
 
-// ListPendingEntryRequests lists pending entry requests for threadID in FIFO order.
 func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID int64) ([]messagingports.PendingEntryRequestRow, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -208,8 +198,7 @@ func (r *MessagingRepo) ListPendingEntryRequests(ctx context.Context, threadID i
 	return pending, nil
 }
 
-// RejectPendingEntryRequest marks a pending entry request as rejected instead
-// of deleting it so For You history retains its outcome (matching DismissJoinRequest).
+// Marks the request rejected rather than deleting it, so For You history keeps its outcome (matching DismissJoinRequest).
 func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID int64, decidedByUserID *int64, note *string) (bool, error) {
 	var updated bool
 	err := withinTxIfNeeded(ctx, r.pool, func(txCtx context.Context) error {
@@ -259,7 +248,6 @@ func (r *MessagingRepo) RejectPendingEntryRequest(ctx context.Context, requestID
 	return updated, nil
 }
 
-// DismissPendingEntryRequest settles a pending join request as dismissed.
 func (r *MessagingRepo) DismissPendingEntryRequest(ctx context.Context, requestID, decidedByUserID int64) (bool, error) {
 	tag, err := QuerierFromContext(ctx, r.pool).Exec(ctx, `
 		UPDATE entry_requests
@@ -274,8 +262,6 @@ func (r *MessagingRepo) DismissPendingEntryRequest(ctx context.Context, requestI
 	return tag.RowsAffected() > 0, nil
 }
 
-// TakeThreadMandateTx locks the thread, verifies eligibility via checkAllowed,
-// transfers the mandate, and records the system message and decision atomically.
 func (r *MessagingRepo) TakeThreadMandateTx(
 	ctx context.Context,
 	p messagingports.TakeThreadMandateTxParams,

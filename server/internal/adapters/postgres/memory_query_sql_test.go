@@ -30,8 +30,6 @@ func TestMemoryTSQuerySQLWithoutTermIsEmpty(t *testing.T) {
 	}
 }
 
-// Whatever is typed only reaches SQL as an argument, and never as an operator
-// inside a quoted word.
 func TestMemoryTSQuerySQLNeverCarriesTypedTextInItsExpression(t *testing.T) {
 	t.Parallel()
 	q, ref := domain.BuildMemorySearchQuery(domain.MemorySearchInput{Text: `x'); DROP/TABLE.messages;-- & | !y`})

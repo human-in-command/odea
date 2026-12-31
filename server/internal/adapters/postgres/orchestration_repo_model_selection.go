@@ -10,16 +10,8 @@ import (
 	toolaccountsports "odea/server/internal/ports/toolaccounts"
 )
 
-// loadOwnerModelSelectionDataSQL extends loadOwnerToolAccountDataSQL with the
-// other owner reads of GET /api/v3/ui/model-selection (#1435):
-//   - users.auto_switch_on_unavailable (GetUserAutoSwitchOnUnavailable)
-//   - user_level_overrides (ListUserLevelOverrides)
-//   - the level model choices, both tables (ListUserLevelModelChoices)
-//   - ListProviderLastLaunches (providerLastLaunchesSQL)
-//
-// Any change to filters, ordering or scanned columns in those functions must be
-// applied here in lockstep (and vice versa). $1 is the owner, $2 the spawn
-// action type.
+// Copies the reads of GET /api/v3/ui/model-selection (#1435) from GetUserAutoSwitchOnUnavailable, ListUserLevelOverrides, ListUserLevelModelChoices and ListProviderLastLaunches.
+// Change one of those functions' filters, ordering or columns here too, and vice versa.
 const loadOwnerModelSelectionDataSQL = `
 SELECT` + ownerToolAccountColumnsSQL + `,
 	(SELECT u.auto_switch_on_unavailable FROM users u WHERE u.id = $1),
@@ -76,10 +68,6 @@ type ownerLastLaunchRow struct {
 	At        time.Time `json:"at"`
 }
 
-// LoadOwnerModelSelectionData loads everything GET /api/v3/ui/model-selection
-// reads for an owner (tool accounts, quotas, installations, auto-switch flag,
-// level overrides and choices, last launch per provider) in one PostgreSQL
-// round-trip.
 func (r *OrchestrationRepo) LoadOwnerModelSelectionData(ctx context.Context, ownerUserID int64) (toolaccountsports.OwnerModelSelectionData, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var accountsJSON, quotasJSON, installationsJSON, overridesJSON, choicesJSON, launchesJSON []byte

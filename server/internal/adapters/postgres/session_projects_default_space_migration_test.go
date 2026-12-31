@@ -10,11 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSessionProjectsDefaultSpaceMigration000066 upgrades a database holding
-// an unspaced project, an all_spaces project, an explicitly spaced project,
-// and an owner whose default space has a non-default key: only unspaced
-// projects are moved to their owner's default space, no second default space is
-// created, and re-executing the SQL directly is idempotent.
 func TestSessionProjectsDefaultSpaceMigration000066(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -99,7 +94,6 @@ func TestSessionProjectsDefaultSpaceMigration000066(t *testing.T) {
 	}
 	spacesBefore, repoSpacesBefore := countRows()
 
-	// Execute the migration SQL text directly a second time to verify SQL idempotence.
 	rawSQL, err := fs.ReadFile(migrations.FS, "000066_session_projects_default_space.sql")
 	if err != nil {
 		t.Fatalf("read 000066 sql: %v", err)

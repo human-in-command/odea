@@ -10,8 +10,7 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestLaunchWeightsMigration000040 upgrades a database in use: no weight is set, a row
-// written holds, and the migration can run twice. The table is kept though no longer read.
+// The table is kept though no longer read.
 func TestLaunchWeightsMigration000040(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)

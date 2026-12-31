@@ -7,11 +7,9 @@ import (
 	"odea/server/internal/domain"
 )
 
-// BlockCoreRepository manages deck blocks and status verdicts.
 type BlockCoreRepository interface {
 	CreateBlock(ctx context.Context, block domain.Block, now time.Time) (domain.Block, error)
 	GetBlock(ctx context.Context, threadID, blockID int64) (domain.Block, error)
-	// GetBlockDetail returns a block with author, enclosing section, remarks and open proposals.
 	GetBlockDetail(ctx context.Context, threadID, blockID int64) (domain.Block, error)
 	UpdateBlockStatus(
 		ctx context.Context,
@@ -24,7 +22,6 @@ type BlockCoreRepository interface {
 	) (domain.Block, error)
 }
 
-// BlockFeedbackRepository creates and lists remarks and edit proposals on blocks.
 type BlockFeedbackRepository interface {
 	GetRemarkScope(ctx context.Context, remarkID int64) (deckID, threadID int64, err error)
 	CreateBlockRemark(ctx context.Context, remark domain.BlockRemark, now time.Time) (domain.BlockRemark, error)

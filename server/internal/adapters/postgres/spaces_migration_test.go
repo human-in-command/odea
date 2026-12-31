@@ -12,10 +12,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestSpacesMigration000045 upgrades a populated database covering all four
-// legacy context_tags states (untagged, work, personal, work+personal) plus a
-// user with only untagged repositories, then verifies constraints, cascade
-// deletes, and idempotence on re-execution.
 func TestSpacesMigration000045(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -104,7 +100,6 @@ func TestSpacesMigration000045(t *testing.T) {
 		t.Fatalf("alice spaces = %#v, want %#v", got, wantAliceSpaces)
 	}
 
-	// Bob only has untagged repositories: neither work nor personal space should be created.
 	wantBobSpaces := []spaceRow{
 		{Key: "default", Label: "Défaut", IsDefault: true},
 	}
@@ -164,7 +159,6 @@ func TestSpacesMigration000045(t *testing.T) {
 	checkRepo("both", repoBoth, false, []string{"personal", "work"}, []string{"work", "personal"})
 	checkRepo("bob-untagged", bobRepoUntagged, true, []string{}, []string{})
 
-	// Partial unique index spaces_one_default must reject a second default space per user.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO spaces (owner_user_id, key, label, is_default)
 		VALUES ($1, 'second-default', 'Second', TRUE)
@@ -172,7 +166,6 @@ func TestSpacesMigration000045(t *testing.T) {
 		t.Fatal("spaces_one_default must reject a second default space for the same user")
 	}
 
-	// CHECK constraint must reject reserved key 'all' and uppercase keys.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO spaces (owner_user_id, key, label, is_default)
 		VALUES ($1, 'all', 'All', FALSE)
@@ -186,7 +179,6 @@ func TestSpacesMigration000045(t *testing.T) {
 		t.Fatal("spaces key check must reject uppercase keys")
 	}
 
-	// Mutate post-migration state before re-running to verify idempotence preserves changes.
 	if _, err := pool.Exec(ctx, `UPDATE repositories SET all_spaces = FALSE WHERE id = $1`, repoUntagged); err != nil {
 		t.Fatalf("flip all_spaces before re-run: %v", err)
 	}
@@ -208,7 +200,6 @@ func TestSpacesMigration000045(t *testing.T) {
 		t.Fatalf("alice spaces after re-run = %#v, want %#v", got, wantAliceSpaces)
 	}
 
-	// Verify ON DELETE CASCADE removes repository_spaces rows when a space is deleted.
 	if _, err := pool.Exec(ctx, `DELETE FROM spaces WHERE owner_user_id = $1 AND key = 'work'`, aliceID); err != nil {
 		t.Fatalf("delete alice work space: %v", err)
 	}

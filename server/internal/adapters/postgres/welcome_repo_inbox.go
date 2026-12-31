@@ -186,7 +186,6 @@ func loadWelcomeRequests(ctx context.Context, q Querier, crypto contentCrypto, a
 }
 
 func markWelcomeRequestsReceived(ctx context.Context, q Querier, msgIDs []int64, sessionID, agentID int64, now time.Time, effectiveMode domain.WakeMode) error {
-	// Mark listed requests as received (first receipt wins).
 	if len(msgIDs) > 0 {
 		_, err := q.Exec(ctx, `
 			UPDATE request_statuses
@@ -332,7 +331,6 @@ func (r *SessionRepo) ListAndMarkWelcomeBreadcrumbs(ctx context.Context, agentID
 			`, ids, now, effectiveMode); err != nil {
 				return fmt.Errorf("mark welcome breadcrumbs received: %w", err)
 			}
-			// Advance only inbox_bc_cursor (never backwards); inbox_msg_cursor stays untouched.
 			if _, err := q.Exec(txCtx, `
 				UPDATE sessions
 				SET inbox_bc_cursor = GREATEST(inbox_bc_cursor, $2)
@@ -420,7 +418,6 @@ func resolveWelcomeRepositoryID(ctx context.Context, q Querier, ownerUserID, mac
 			}
 		}
 	} else {
-		// Try resolving by presence path (cwd) on this machine, then by display_name.
 		if trimmedCWD := strings.TrimSpace(cwd); trimmedCWD != "" && machineID > 0 {
 			if err := q.QueryRow(ctx, `
 				SELECT r.id, rp.path

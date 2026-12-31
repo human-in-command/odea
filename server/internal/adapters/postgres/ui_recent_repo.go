@@ -14,7 +14,6 @@ var (
 	_ uiports.UIPresenceActivityRepository = (*UIRepo)(nil)
 )
 
-// ListSilentSessionCandidates returns open non-human session rows owned by userID in open non-archived threads.
 func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) ([]uiports.UISilentCandidateRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 			SELECT t.id, t.subject, t.content_key_id, s.id, s.code, a.name || '@' || m.name, s.role,
@@ -90,7 +89,6 @@ func (r *UIRepo) ListSilentSessionCandidates(ctx context.Context, userID int64) 
 	return out, nil
 }
 
-// GetLastVisibleMessageID returns the latest non-deleted message ID in threads visible to userID.
 func (r *UIRepo) GetLastVisibleMessageID(ctx context.Context, userID int64) (int64, error) {
 	var lastID int64
 	if err := r.q(ctx).QueryRow(ctx, `
@@ -109,7 +107,6 @@ func (r *UIRepo) GetLastVisibleMessageID(ctx context.Context, userID int64) (int
 	return lastID, nil
 }
 
-// ListRecentMessages returns up to 200 visible non-deleted messages matching since or afterID.
 func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *time.Time, afterID *int64) ([]uiports.UIRecentMessageRow, error) {
 	recentSelect := `
 		SELECT msg.id, msg.thread_id, msg.kind,
@@ -169,7 +166,6 @@ func (r *UIRepo) ListRecentMessages(ctx context.Context, userID int64, since *ti
 	return list, nil
 }
 
-// ListRecentDeliveries returns delivery receipts since the given cutoff for userID's sessions in visible threads.
 func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since time.Time) ([]uiports.UIRecentDeliveryRow, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.code, tr.thread_id, tr.received_upto, tr.received_at, s.id
@@ -199,7 +195,6 @@ func (r *UIRepo) ListRecentDeliveries(ctx context.Context, userID int64, since t
 	return out, nil
 }
 
-// ListOpenNonHumanSessionIDs returns open non-human session IDs owned by userID in ascending ID order.
 func (r *UIRepo) ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) ([]int64, error) {
 	rows, err := r.q(ctx).Query(ctx, `
 		SELECT s.id
@@ -226,7 +221,6 @@ func (r *UIRepo) ListOpenNonHumanSessionIDs(ctx context.Context, userID int64) (
 	return openSIDs, nil
 }
 
-// ListPersistedUserActivity returns the latest persisted login or human message timestamp per user ID.
 func (r *UIRepo) ListPersistedUserActivity(ctx context.Context, userIDs []int64) (map[int64]time.Time, error) {
 	out := make(map[int64]time.Time)
 	if len(userIDs) == 0 {
@@ -270,8 +264,6 @@ func (r *UIRepo) ListPersistedUserActivity(ctx context.Context, userIDs []int64)
 	return out, nil
 }
 
-// ListLastHumanMessages returns the latest non-system human message timestamp per user ID,
-// scoped to threadID when positive or across threads visible to viewerUserID otherwise.
 func (r *UIRepo) ListLastHumanMessages(ctx context.Context, viewerUserID int64, userIDs []int64, threadID int64) (map[int64]time.Time, error) {
 	out := make(map[int64]time.Time)
 	if len(userIDs) == 0 {

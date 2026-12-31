@@ -1,7 +1,6 @@
 package postgres
 
-// The reads of a thread recall. Only SELECT statements: a recall never moves a
-// read receipt.
+// Only SELECT statements: a recall never moves a read receipt.
 
 import (
 	"context"
@@ -19,17 +18,14 @@ import (
 
 var _ memoryports.RecallSource = (*MemoryRecallRepo)(nil)
 
-// memoryRecallIDLimit bounds the ids of a recall header, far above what its
-// budget can show.
+// Far above what the recall budget can show.
 const memoryRecallIDLimit = 200
 
-// MemoryRecallRepo reads what a thread recall shows besides the decisions.
 type MemoryRecallRepo struct {
 	pool   *pgxpool.Pool
 	crypto contentCrypto
 }
 
-// NewMemoryRecallRepo creates a MemoryRecallRepo on pool.
 func NewMemoryRecallRepo(pool *pgxpool.Pool) *MemoryRecallRepo {
 	return &MemoryRecallRepo{pool: pool}
 }
@@ -42,7 +38,6 @@ func (r *MemoryRecallRepo) WithContentEncryption(mode domain.ContentEncryptionMo
 	return r
 }
 
-// OpenCards returns the cards of the thread still waiting for a human.
 func (r *MemoryRecallRepo) OpenCards(ctx context.Context, threadID, readsFrom int64) ([]int64, error) {
 	return r.messageIDs(ctx, "list open cards", `
 		SELECT DISTINCT m.id
@@ -57,8 +52,6 @@ func (r *MemoryRecallRepo) OpenCards(ctx context.Context, threadID, readsFrom in
 	`, threadID, readsFrom, memoryRecallIDLimit)
 }
 
-// WaitingRequests returns the requests waiting for the calling session, or for
-// the signed-in human, with their whole text.
 func (r *MemoryRecallRepo) WaitingRequests(ctx context.Context, actor domain.Actor, threadID, readsFrom int64) ([]domain.OpenRequestResume, error) {
 	target := `rs.agent_id = $3 AND (rs.session_id IS NULL OR rs.session_id = $4)`
 	args := []any{threadID, readsFrom, actor.AgentID, actor.SessionID}
@@ -81,8 +74,7 @@ func (r *MemoryRecallRepo) messageIDs(ctx context.Context, what, query string, a
 	return ids, nil
 }
 
-// PinnedDocuments returns the pinned documents of the thread with their size. A
-// human does not see a document they were never handed.
+// A human does not see a document they were never handed.
 func (r *MemoryRecallRepo) PinnedDocuments(ctx context.Context, actor domain.Actor, threadID int64) ([]domain.MemoryPinnedDocument, error) {
 	handed := ""
 	if actor.Kind == domain.ActorOperator {
@@ -190,7 +182,6 @@ func (r *MemoryRecallRepo) pinnedDeckBlockRunes(ctx context.Context, q Querier, 
 	return runes, has, rows.Err()
 }
 
-// LatestMessages returns the latest messages of the thread a recall may show.
 func (r *MemoryRecallRepo) LatestMessages(
 	ctx context.Context, viewerUserID, threadID, readsFrom int64, limit int,
 ) ([]domain.MemoryRecallMessage, error) {
@@ -247,8 +238,6 @@ func (r *MemoryRecallRepo) LatestMessages(
 	return messages, nil
 }
 
-// SuccessorNoteDeposit returns the deposit time of the handoff note the
-// session took over from, or nil when it took over from none.
 func (r *MemoryRecallRepo) SuccessorNoteDeposit(ctx context.Context, sessionID int64) (*time.Time, error) {
 	var at *time.Time
 	err := QuerierFromContext(ctx, r.pool).QueryRow(ctx, `
@@ -265,8 +254,7 @@ func (r *MemoryRecallRepo) SuccessorNoteDeposit(ctx context.Context, sessionID i
 	return at, nil
 }
 
-// recallAuthorNames names each author as the viewer may read it: the agent of
-// another owner by its public name, under the rule of the thread lines.
+// An agent of another owner is named by its public name, under the rule of the thread lines.
 func recallAuthorNames(ctx context.Context, q Querier, viewerUserID int64, authorIDs []int64) (map[int64]string, error) {
 	ids := dedupePositiveIDs(authorIDs)
 	if len(ids) == 0 {

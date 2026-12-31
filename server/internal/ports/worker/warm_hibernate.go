@@ -7,8 +7,6 @@ import (
 	"odea/server/internal/domain"
 )
 
-// WarmHibernateCandidateRow carries the durable state of an open session
-// evaluated during RunWarmHibernateTick.
 type WarmHibernateCandidateRow struct {
 	SessionID                int64
 	OwnerUserID              int64
@@ -32,7 +30,6 @@ type WarmHibernateCandidateRow struct {
 	Settings                 domain.WarmHibernateSettings
 }
 
-// WarmHibernateRepository loads open sessions evaluated for warm hibernation.
 type WarmHibernateRepository interface {
 	ListWarmHibernateCandidates(ctx context.Context) ([]WarmHibernateCandidateRow, error)
 }

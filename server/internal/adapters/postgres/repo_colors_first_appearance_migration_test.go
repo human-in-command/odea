@@ -10,13 +10,6 @@ import (
 	"odea/server/internal/adapters/postgres"
 )
 
-// TestRepoColorsFirstAppearanceMigration000090 upgrades a database holding two
-// owners: one with an operator-chosen color and several unregistered projects
-// (mixed display names, an empty display name resolved through the canonical
-// key, and two projects sharing an island key), one with a merged project.
-// Every active project without a row gets the least-used slot of the palette,
-// the operator-chosen row is untouched, merged projects get nothing, and
-// re-executing the SQL directly is idempotent.
 func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -51,7 +44,6 @@ func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 	}
 	seedRepo(ownerID, "github.com/example/odea", "odea")
 	seedRepo(ownerID, "local:mixed", "My_Old Project")
-	// A display name with no segment falls back to the canonical key.
 	seedRepo(ownerID, "github.com/example/no-display", "/")
 	seedRepo(ownerID, "github.com/example/twin", "twin/")
 	seedRepo(ownerID, "local:twin-alias", "twin")
@@ -64,15 +56,13 @@ func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 	}
 	seedRepo(otherOwnerID, "local:solo", "Solo")
 
-	// The operator already chose a color for one project: slot 0, custom hex.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO repo_colors (owner_user_id, repo, slot, color, set_by, set_at)
 		VALUES ($1, 'odea', 0, '#112233', 'color-owner', NOW())
 	`, ownerID); err != nil {
 		t.Fatalf("seed operator color: %v", err)
 	}
-	// A color left over from a merged-away project occupies slot 1: the
-	// catch-up must not count it, or the first new key would skip slot 1.
+	// A leftover color of a merged project must not be counted, or the first new key would skip slot 1.
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO repo_colors (owner_user_id, repo, slot, set_by, set_at)
 		VALUES ($1, 'merged-away', 1, 'color-owner', NOW())
@@ -104,9 +94,6 @@ func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 	}
 
 	got := colorsOf(ownerID)
-	// The operator-chosen row keeps slot 0 and the leftover color of the
-	// merged project stays as is but does not count: the first new key takes
-	// slot 1.
 	want := map[string]int{"odea": 0, "merged-away": 1, "my-old project": 1, "no-display": 2, "twin": 3}
 	if len(got) != len(want) {
 		t.Fatalf("owner colors = %v, want exactly %v", got, want)
@@ -120,7 +107,6 @@ func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 		t.Fatalf("other owner color of solo = %d, want 0", other["solo"])
 	}
 
-	// The operator's custom color is untouched.
 	var hex *string
 	if err := pool.QueryRow(ctx, `SELECT color FROM repo_colors WHERE owner_user_id = $1 AND repo = 'odea'`, ownerID).Scan(&hex); err != nil {
 		t.Fatalf("load operator color: %v", err)
@@ -139,7 +125,6 @@ func TestRepoColorsFirstAppearanceMigration000090(t *testing.T) {
 	}
 	before := countRows()
 
-	// Execute the migration SQL text directly a second time to verify SQL idempotence.
 	rawSQL, err := fs.ReadFile(migrations.FS, "000090_repo_colors_first_appearance.sql")
 	if err != nil {
 		t.Fatalf("read 000090 sql: %v", err)

@@ -11,10 +11,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// TestAutomaticAnswerProjectThresholds checks, against the real schema, which
-// threshold decides a card of a project: its own when it has one (above or below
-// the global one, or never), the global one when it follows it, and the surviving
-// project's when the card's project was merged into another.
 func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -44,14 +40,13 @@ func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 		return seed(`INSERT INTO repositories (owner_user_id, canonical_key, display_name) VALUES ($1, $2, $2) RETURNING id`, userID, name)
 	}
 
-	// The global threshold is from_80, set before every card.
 	if err := postgres.NewUIRepo(pool).SetAutoAnswerThreshold(ctx, userID, apiv3.AutoAnswerThresholdFrom80, now.Add(-2*time.Hour)); err != nil {
 		t.Fatalf("global threshold: %v", err)
 	}
 	projects := postgres.NewProjectsRepo(pool)
 	ui := postgres.NewUIRepo(pool)
 
-	// card posts a request at 90 % confidence for the given project (0 = none).
+	// A projectID of 0 means the card has no project.
 	card := func(projectID int64) int64 {
 		t.Helper()
 		threadID := seed(`INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Cards', $1, $2, 'personal') RETURNING id`, userID, agentID)
@@ -66,8 +61,7 @@ func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 		seed(`INSERT INTO request_statuses (message_id, agent_id) VALUES ($1, $2) RETURNING id`, id, humanID)
 		return id
 	}
-	// answers reports whether the card's automatic answer would leave: the facts
-	// as the worker reads them, through the same send rule.
+	// Goes through the worker's send rule, not a copy of it.
 	answers := func(id int64) bool {
 		t.Helper()
 		facts, err := ui.LoadAutoAnswerFacts(ctx, []int64{id})
@@ -78,11 +72,11 @@ func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 		return ok
 	}
 
-	above := project("above")   // own from_95, stricter than the global from_80
-	below := project("below")   // own from_80 with the global at from_95 below
-	follow := project("follow") // same as global
+	above := project("above")
+	below := project("below")
+	follow := project("follow")
 	mergedInto := project("surviving")
-	merged := project("merged") // its own threshold is from_80; it was merged into "surviving"
+	merged := project("merged")
 	if err := projects.SetProjectAutoAnswerThreshold(ctx, userID, above, apiv3.AutoAnswerThresholdFrom95, now.Add(-time.Hour)); err != nil {
 		t.Fatalf("above: %v", err)
 	}
@@ -114,7 +108,6 @@ func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 		t.Fatal("a merged project uses the surviving project's threshold (from_95), not its own")
 	}
 
-	// A project looser than the global one answers below it.
 	if err := projects.SetProjectAutoAnswerThreshold(ctx, userID, below, apiv3.AutoAnswerThresholdFrom80, now.Add(-time.Hour)); err != nil {
 		t.Fatalf("below: %v", err)
 	}
@@ -126,7 +119,6 @@ func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 		t.Fatal("a project looser than the global one must answer a 90 % card")
 	}
 
-	// The facts of a merged card name the surviving project and its own threshold.
 	facts, err := ui.LoadAutoAnswerFacts(ctx, []int64{mergedCard})
 	if err != nil {
 		t.Fatalf("facts: %v", err)
@@ -144,9 +136,6 @@ func TestAutomaticAnswerProjectThresholds(t *testing.T) {
 	}
 }
 
-// Only the owner's write changes a project's threshold; a null threshold makes the
-// project follow the global one, and the time of the change moves only when the
-// value changes.
 func TestProjectAutoAnswerThresholdWrites(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -201,10 +190,6 @@ func TestProjectAutoAnswerThresholdWrites(t *testing.T) {
 	}
 }
 
-// TestCorrectionSettingsAfterASentAnswer checks the correction of an automatic
-// answer that already left: the card no longer waits, so the open facts lose the
-// person, but the person's global threshold and the card's project (the one that
-// governed the answer) are still read for the correction.
 func TestCorrectionSettingsAfterASentAnswer(t *testing.T) {
 	pool, _ := startTestPostgres(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -237,8 +222,6 @@ func TestCorrectionSettingsAfterASentAnswer(t *testing.T) {
 	if err := ui.SetAutoAnswerThreshold(ctx, userID, apiv3.AutoAnswerThresholdFrom95, now.Add(-90*time.Minute)); err != nil {
 		t.Fatalf("global from_95: %v", err)
 	}
-	// A 90 % card in the project (from_80) is answered by the project's threshold,
-	// although the global one (from_95) would have kept it.
 	threadID := seed(`INSERT INTO threads (subject, owner_user_id, created_by, scope) VALUES ('Corrections', $1, $2, 'personal') RETURNING id`, userID, agentID)
 	seed(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 		VALUES ($1, $2, $3, 'creator', $4) RETURNING id`, threadID, agentID, sessionID, now)
@@ -259,7 +242,6 @@ func TestCorrectionSettingsAfterASentAnswer(t *testing.T) {
 		t.Fatal("the project's from_80 threshold must answer a 90 % card")
 	}
 
-	// The card no longer waits: the open facts do not see the person any more.
 	open, err := ui.LoadAutoAnswerFacts(ctx, []int64{card})
 	if err != nil {
 		t.Fatalf("open facts: %v", err)
@@ -268,7 +250,6 @@ func TestCorrectionSettingsAfterASentAnswer(t *testing.T) {
 		t.Fatalf("a sent card should have no open wait, got asked user %d", open[card].AskedUserID)
 	}
 
-	// The correction still reads the person's settings and the project that governed the answer.
 	settings, err := ui.LoadAutoAnswerSettings(ctx, card, userID)
 	if err != nil {
 		t.Fatalf("correction settings: %v", err)

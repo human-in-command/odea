@@ -7,20 +7,17 @@ import (
 	"odea/server/internal/domain"
 )
 
-// UIOverviewSeriesBucket holds one bucket count in the overview message timeline.
 type UIOverviewSeriesBucket struct {
 	Bucket int
 	Count  int
 }
 
-// UIRepoColorSlot holds a repository's assigned color slot and optional custom hex color.
 type UIRepoColorSlot struct {
 	Repo  string
 	Slot  int
 	Color *string
 }
 
-// UIOverviewSessionRow holds a raw session row for the Network overview.
 type UIOverviewSessionRow struct {
 	ID               int64
 	AgentID          int64
@@ -57,10 +54,8 @@ type UIOverviewSessionRow struct {
 	AccountLabel     string
 	Hibernated       bool
 	HibernatedAt     *time.Time
-	// HandoffNoteChars is the length of the note a hibernated session left.
 	HandoffNoteChars *int
 	HandoffState     string
-	// SpawnParentCode is the code of the session whose spawn action created this one.
 	SpawnParentCode  *string
 	SpawnParentID    *int64
 	AccountType      domain.ToolAccountType
@@ -69,27 +64,21 @@ type UIOverviewSessionRow struct {
 	LastCacheWrite1h int64
 }
 
-// UIOverviewSessionAncestor holds one node in the recursive relaunch_of lineage.
 type UIOverviewSessionAncestor struct {
 	ID         int64
 	Code       string
 	RelaunchOf *int64
 }
 
-// UIOverviewSessionWorkBucket holds the working seconds one session logged in one
-// half-hour bucket of the Network overview grid.
 type UIOverviewSessionWorkBucket struct {
 	SessionID      int64
 	OwnerUserID    int64
 	Bucket         int
 	WorkingSeconds int
-	// ContextTokens is the last prompt size measured in the bucket, nil when none was,
-	// and ContextAt the minute it was measured in.
-	ContextTokens *int64
-	ContextAt     *time.Time
+	ContextTokens  *int64
+	ContextAt      *time.Time
 }
 
-// UIOverviewSessionThreadCountRow holds a session's message and recent counts in a visible thread.
 type UIOverviewSessionThreadCountRow struct {
 	SessionID int64
 	ThreadID  int64
@@ -97,7 +86,6 @@ type UIOverviewSessionThreadCountRow struct {
 	Recent    int
 }
 
-// UIOverviewHumanRow holds a human agent row owned by the viewer.
 type UIOverviewHumanRow struct {
 	AgentID  int64
 	Handle   string
@@ -108,7 +96,6 @@ type UIOverviewHumanRow struct {
 	Threads  []UIOverviewHumanThreadRow
 }
 
-// UIOverviewHumanThreadRow holds the window counts of one thread a human agent wrote in.
 type UIOverviewHumanThreadRow struct {
 	ThreadID int64
 	Count    int
@@ -116,7 +103,6 @@ type UIOverviewHumanThreadRow struct {
 	Member   bool
 }
 
-// UIOverviewGuestRow holds an active guest gateway row visible to the viewer.
 type UIOverviewGuestRow struct {
 	AgentID           int64
 	Handle            string
@@ -132,7 +118,6 @@ type UIOverviewGuestRow struct {
 	Recent            int
 }
 
-// UIOverviewSessionsRepository reads overview window, color slots, and session projections.
 type UIOverviewSessionsRepository interface {
 	GetOverviewFirstMessageAt(ctx context.Context, userID int64) (*time.Time, error)
 	ListOverviewWindowSeriesBuckets(ctx context.Context, userID int64, windowStart time.Time, buckets, bucketMin int) ([]UIOverviewSeriesBucket, error)
@@ -142,7 +127,6 @@ type UIOverviewSessionsRepository interface {
 	ListOverviewSessionThreadCounts(ctx context.Context, userID int64, sessionIDs []int64, windowStart, recentCutoff time.Time, allTime bool) ([]UIOverviewSessionThreadCountRow, error)
 }
 
-// UIOverviewLauncherNode holds one session of a launcher graph.
 type UIOverviewLauncherNode struct {
 	SessionID     int64
 	Code          string
@@ -190,15 +174,12 @@ type UIOverviewSessionsBundle struct {
 	RequestedLevels    map[int64]string
 }
 
-// UIOverviewWorkRepository reads the per-session work and the launcher graph of the
-// Network overview.
 type UIOverviewWorkRepository interface {
 	ListOverviewSessionWorkBuckets(ctx context.Context, sessionIDs []int64, windowStart time.Time, buckets int) ([]UIOverviewSessionWorkBucket, error)
 	ListOverviewLauncherNodes(ctx context.Context, sessionIDs []int64) ([]UIOverviewLauncherNode, error)
 	LoadOverviewSessionsBundle(ctx context.Context, req UIOverviewSessionsBundleRequest) (UIOverviewSessionsBundle, error)
 }
 
-// UIOverviewActorsRepository reads overview human and guest actor projections.
 type UIOverviewActorsRepository interface {
 	ListOverviewHumans(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]UIOverviewHumanRow, error)
 	ListOverviewActiveGuests(ctx context.Context, userID int64, windowStart, recentCutoff time.Time) ([]UIOverviewGuestRow, error)

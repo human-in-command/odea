@@ -11,8 +11,6 @@ import (
 	contentports "odea/server/internal/ports/content"
 )
 
-// ContentRepo decks: the human reading state and the aggregates a deck row shows.
-
 func (r *ContentRepo) GetDeckReadState(ctx context.Context, userID, deckID int64) (contentports.DeckReadState, bool, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	var state contentports.DeckReadState

@@ -1,8 +1,6 @@
 package postgres
 
-// Session blockage states: the turn failure state and the delivery heartbeat
-// states, with the author rule between them (delivery clears only its own,
-// a successful turn clears only turn).
+// Author rule: delivery clears only the delivery state, and a successful turn clears only a 'turn' state.
 
 import (
 	"context"
@@ -12,7 +10,6 @@ import (
 	"time"
 )
 
-// SetTurnFailureBlockage: a failed turn sets the state with author 'turn'.
 func (r *OrchestrationRepo) SetTurnFailureBlockage(ctx context.Context, sessionID int64, cause, kind string, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	trimmed := domain.TruncateRunes(strings.TrimSpace(cause), 200)
@@ -34,8 +31,6 @@ func (r *OrchestrationRepo) SetTurnFailureBlockage(ctx context.Context, sessionI
 	return nil
 }
 
-// ClearTurnBlockage: a successful turn clears only a 'turn' state; clearing
-// nothing (no state, or a 'delivery' state) is a no-op.
 func (r *OrchestrationRepo) ClearTurnBlockage(ctx context.Context, sessionID int64) error {
 	q := QuerierFromContext(ctx, r.pool)
 	_, err := q.Exec(ctx, `
@@ -53,10 +48,7 @@ func (r *OrchestrationRepo) ClearTurnBlockage(ctx context.Context, sessionID int
 	return nil
 }
 
-// UpdateDeliveryBlockageOnly updates delivery_blocked/delivery_blocked_at without
-// refreshing last_seen_at or session_deliverers.heartbeat_at (used when
-// listening=false). Same author rule as the heartbeat: it writes only with
-// author 'delivery' and never overwrites or clears a 'turn' state.
+// Used when listening=false: it leaves last_seen_at and the heartbeat alone, and never overwrites or clears a 'turn' state.
 func (r *OrchestrationRepo) UpdateDeliveryBlockageOnly(ctx context.Context, sessionID int64, blocked string, now time.Time) error {
 	q := QuerierFromContext(ctx, r.pool)
 	trimmed := strings.TrimSpace(blocked)

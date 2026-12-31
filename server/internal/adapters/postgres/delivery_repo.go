@@ -104,7 +104,6 @@ var undeliveredBreadcrumbsSQL = `
 		LIMIT $4
 	`
 
-// deliverySystemMeta is what rewriting a system message for its reader needs.
 type deliverySystemMeta struct {
 	causedByAgent int64
 	event         string
@@ -289,7 +288,6 @@ func (r *OrchestrationRepo) fetchUndeliveredBreadcrumbs(
 	return bcItems, nil
 }
 
-// deliveryRecipientOwner is the user the session works for, 0 when unknown.
 func deliveryRecipientOwner(ctx context.Context, q Querier, st domain.DeliverySessionState, itemCount int) (int64, error) {
 	recipientOwnerID := st.OwnerUserID
 	if recipientOwnerID == 0 && itemCount > 0 {
@@ -311,7 +309,6 @@ func deliveryRecipientOwner(ctx context.Context, q Querier, st domain.DeliverySe
 	return recipientOwnerID, nil
 }
 
-// nameForeignDeliveryAuthors sets the public names of authors of other accounts.
 func nameForeignDeliveryAuthors(ctx context.Context, q Querier, items []domain.DeliveryItem, foreignAuthorIDs []int64) {
 	if len(foreignAuthorIDs) == 0 {
 		return
@@ -328,7 +325,6 @@ func nameForeignDeliveryAuthors(ctx context.Context, q Querier, items []domain.D
 	}
 }
 
-// sanitizeDeliverySystemMessages rewrites system messages and breadcrumbs for their reader.
 func sanitizeDeliverySystemMessages(
 	ctx context.Context,
 	q Querier,
@@ -368,7 +364,6 @@ func sanitizeDeliverySystemMessages(
 	}
 }
 
-// attachDeliveryFiles sets the files of each message: a message may hold nothing else.
 func (r *OrchestrationRepo) attachDeliveryFiles(ctx context.Context, items []domain.DeliveryItem) error {
 	ids := make([]int64, 0, len(items))
 	for _, it := range items {
@@ -390,7 +385,6 @@ func (r *OrchestrationRepo) attachDeliveryFiles(ctx context.Context, items []dom
 	return nil
 }
 
-// attachDeliveryReplyFiles sets the file each delivered reply answers.
 func (r *OrchestrationRepo) attachDeliveryReplyFiles(ctx context.Context, st domain.DeliverySessionState, items []domain.DeliveryItem) error {
 	var ids []int64
 	for _, it := range items {
@@ -410,8 +404,6 @@ func (r *OrchestrationRepo) attachDeliveryReplyFiles(ctx context.Context, st dom
 	return nil
 }
 
-// attachDeliverySecrets marks messages that are secrets entrusted to the
-// viewing session, with the sealed payload while it still exists.
 func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier, sessionID int64, items []domain.DeliveryItem) error {
 	if len(items) == 0 {
 		return nil
@@ -465,9 +457,6 @@ func (r *OrchestrationRepo) attachDeliverySecrets(ctx context.Context, q Querier
 
 var _ runtimeports.SecretReceiptRepository = (*OrchestrationRepo)(nil)
 
-// MarkSecretsReceivedUpTo marks the session's pending human-to-agent secrets
-// whose message is at or below the acknowledged cursor as received and erases
-// the clear text once every recipient has received it.
 func (r *OrchestrationRepo) MarkSecretsReceivedUpTo(ctx context.Context, sessionID, msgCursor int64, now time.Time) ([]int64, error) {
 	q := QuerierFromContext(ctx, r.pool)
 	rows, err := q.Query(ctx, `
@@ -523,13 +512,7 @@ func (r *OrchestrationRepo) MarkSecretsReceivedUpTo(ctx context.Context, session
 	return done, nil
 }
 
-// fetchAnnouncementItems returns the team announcements the session must hear
-// as an active listening liaison of the team, in threads where it does not
-// participate (participants already receive them through participation). The
-// listening state is re-checked on every delivery: an active availability,
-// listening direction, held by this very session, in a team thread open to the
-// whole team. Only announcements written since the session started, neither by
-// its own agent, nor deleted, nor withdrawn.
+// The listening state is re-checked on every delivery, not taken from an earlier one.
 func (r *OrchestrationRepo) fetchAnnouncementItems(
 	ctx context.Context,
 	q Querier,
