@@ -203,11 +203,14 @@
   },
   "server/internal/adapters/httpapi/orchestration": {
     "extra_exported_types": 5,
-    "short_names": 235
+    "short_names": 178
   },
   "server/internal/adapters/httpapi/projects": {
     "extra_exported_types": 1,
     "short_names": 116
+  },
+  "server/internal/adapters/httpapi/runtime": {
+    "short_names": 52
   },
   "server/internal/adapters/httpapi/session": {
     "extra_exported_types": 2,
@@ -259,12 +262,16 @@
     "short_names": 229
   },
   "server/internal/app/orchestration": {
-    "extra_exported_types": 36,
-    "short_names": 419
+    "extra_exported_types": 27,
+    "short_names": 335
   },
   "server/internal/app/projects": {
     "extra_exported_types": 15,
     "short_names": 56
+  },
+  "server/internal/app/runtime": {
+    "extra_exported_types": 9,
+    "short_names": 81
   },
   "server/internal/app/session": {
     "extra_exported_types": 18,
@@ -316,10 +323,13 @@
     "extra_exported_types": 64
   },
   "server/internal/ports/orchestration": {
-    "extra_exported_types": 37
+    "extra_exported_types": 27
   },
   "server/internal/ports/projects": {
     "extra_exported_types": 27
+  },
+  "server/internal/ports/runtime": {
+    "extra_exported_types": 9
   },
   "server/internal/ports/session": {
     "extra_exported_types": 64

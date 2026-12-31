@@ -30,7 +30,8 @@ var domainAllowedDeps = map[string][]string{
 	"content":       nil,
 	"ui":            nil,
 	"messaging":     {"content"},
-	"orchestration": {"messaging", "content", "incidents"},
+	"runtime":       {"messaging"},
+	"orchestration": {"messaging", "content", "incidents", "runtime"},
 	"worker":        {"orchestration"},
 }
 
