@@ -274,6 +274,15 @@ func mergeAccountSettings(ctx context.Context, q Querier, p toolaccountsports.Me
 	`, p.GhostID, p.TargetID); err != nil {
 		return fmt.Errorf("move preferred tool to account %d: %w", p.TargetID, err)
 	}
+	if _, err := q.Exec(ctx, `
+		UPDATE tool_accounts t
+		SET unused_credit = COALESCE(t.unused_credit, g.unused_credit),
+		    at_zero = COALESCE(t.at_zero, g.at_zero)
+		FROM tool_accounts g
+		WHERE g.id = $1 AND t.id = $2
+	`, p.GhostID, p.TargetID); err != nil {
+		return fmt.Errorf("move key terms to account %d: %w", p.TargetID, err)
+	}
 	return nil
 }
 
@@ -374,7 +383,7 @@ func (r *OrchestrationRepo) GetToolAccountByID(ctx context.Context, id int64) (d
 		FROM tool_accounts ta WHERE id = $1
 	`, id).Scan(&out.ID, &out.OwnerUserID, &out.Provider, &out.Label, &out.Type, &billingTier,
 		&billingTierOverride, &out.BillingTierOverrideAt, &preferredTool, &promptCacheTTL, &out.Capabilities, &out.Key, &out.EndedAt, &out.EndedBy, &out.CreatedAt,
-		&readings.ShareRead, &readings.Shareless)
+		&readings.ShareRead, &readings.Shareless, &readings.UnusedCredit, &readings.AtZero)
 	if err != nil {
 		return domain.ToolAccount{}, fmt.Errorf("read tool account %d: %w", id, err)
 	}

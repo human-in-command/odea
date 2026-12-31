@@ -57,6 +57,9 @@ func EvaluateLaunchAccess(req LaunchAccessRequest) *Refusal {
 	if acc.Suspended {
 		return SuspendedRefusal(acc.Provider, tool)
 	}
+	if req.Automatic && BillsAtZero(acc) {
+		return BillsAtZeroRefusal(acc, req.MachineName, tool)
+	}
 	if req.Automatic && acc.ManualOnly {
 		return Conflict(
 			apiv3.CodeExplicitAccountRequired,

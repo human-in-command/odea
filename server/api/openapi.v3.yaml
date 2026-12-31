@@ -18554,6 +18554,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v3/ui/tool-accounts/{account_id}/key-terms:
+    post:
+      operationId: post_ui_tool_accounts_account_id_key_terms
+      summary: "State what an API key does with unused credit and at zero (UI)"
+      description: Only the owner states them, on an API key. Both fields are sent; null means not said.
+      tags:
+        - interface
+      security:
+        - InterfaceCookie: []
+      parameters:
+        - name: account_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KeyTermsIn'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UiSetKeyTermsResponse'
+        4XX:
+          description: Domain or validation refusal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v3/ui/tool-accounts/{account_id}/marks:
     post:
       operationId: post_ui_tool_accounts_account_id_marks
@@ -24547,6 +24581,30 @@ components:
       required:
         - mode
       title: SubscriptionModeIn
+    KeyTermsIn:
+      properties:
+        unused_credit:
+          anyOf:
+            - type: string
+              enum:
+                - kept
+                - lost
+            - type: 'null'
+          title: Unused Credit
+        at_zero:
+          anyOf:
+            - type: string
+              enum:
+                - bills
+                - stops
+            - type: 'null'
+          title: At Zero
+      additionalProperties: false
+      type: object
+      required:
+        - unused_credit
+        - at_zero
+      title: KeyTermsIn
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object
@@ -31783,6 +31841,7 @@ components:
       type: object
       required:
         - access_mode
+        - at_zero
         - attached
         - auto_pick
         - billing_tier
@@ -31812,6 +31871,7 @@ components:
         - supervised
         - suspended
         - type
+        - unused_credit
         - zdr
       properties:
         access_mode:
@@ -31821,6 +31881,14 @@ components:
             - keyless
             - local
             - login
+        at_zero:
+          type:
+            - string
+            - 'null'
+          enum:
+            - bills
+            - stops
+            - null
         attach_suggestion:
           $ref: '#/components/schemas/Apiv3OverviewAttachSuggestion'
         attached:
@@ -31945,6 +32013,14 @@ components:
             - api
             - local
             - subscription
+        unused_credit:
+          type:
+            - string
+            - 'null'
+          enum:
+            - kept
+            - lost
+            - null
         zdr:
           type: string
     Apiv3OwnerlessScope:
@@ -57123,6 +57199,31 @@ components:
             - free
             - local
             - paid
+    UiSetKeyTermsResponse:
+      type: object
+      required:
+        - account_id
+        - at_zero
+        - unused_credit
+      properties:
+        account_id:
+          type: integer
+        at_zero:
+          type:
+            - string
+            - 'null'
+          enum:
+            - bills
+            - stops
+            - null
+        unused_credit:
+          type:
+            - string
+            - 'null'
+          enum:
+            - kept
+            - lost
+            - null
     UiSetModeResponse:
       type: object
       required:
