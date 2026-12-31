@@ -106,7 +106,7 @@ test('a setting request is the same card, naming the subscription, the change an
     assert.equal(view.title, lang === 'fr' ? 'Changer un réglage de « Alice API » (anthropic) ?' : 'Change a setting of “Alice API” (anthropic)?');
     assert.ok(view.lines.includes(lang === 'fr' ? 'Son crédit pourra être dépensé sans te redemander.' : 'Its credit can be spent without asking you again.'));
     assert.ok(view.lines.some((line) => line.includes('the other one is full')));
-    assert.equal(view.lines.at(-1), lang === 'fr' ? 'Sans réponse de ta part, rien ne change.' : 'Without your answer, nothing changes.');
+    assert.ok(view.lines.at(-1).includes('the other one is full'), 'nothing is written after the reason');
     assert.equal(view.choices[0].toast, undefined);
     assert.equal(view.seen, null);
   });

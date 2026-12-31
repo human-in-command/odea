@@ -224,7 +224,6 @@ export const TEXTS: Record<string, string> = {
   'ke.hero': 'Nothing changes until you accept.',
   'sr.title': 'Change a setting of “{label}” ({provider})?',
   'sr.why': 'Why: {why}',
-  'sr.unanswered': 'Without your answer, nothing changes.',
   'sr.outdated': 'Nothing changed: the setting was no longer the one shown on the card.',
   'sr.accept': 'Apply this change',
   'sr.change_mode': 'Mode: {before} → {value}',

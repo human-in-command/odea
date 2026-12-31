@@ -113,7 +113,7 @@ function subscriptionRequestView(card: SubscriptionRequestCard, names: Names): S
     lines: [card.requester ? tp('ke.from', { who: names.agent(card.requester) }) : '',
       ...subscriptionRequestLines(card, names),
       card.why ? tp('sr.why', { why: card.why }) : '',
-      tp(key ? 'ke.unanswered' : 'sr.unanswered')].filter(Boolean),
+      key ? tp('ke.unanswered') : ''].filter(Boolean),
     choices: [
       { id: 'approve', label: tp(key ? 'ke.accept' : 'sr.accept'), path: `${path}/approve`, body: {},
         toast: key ? tp('ke.on_its_way', { machine: card.machine }) : undefined },
