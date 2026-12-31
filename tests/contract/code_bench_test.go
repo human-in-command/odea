@@ -247,7 +247,7 @@ func TestE2ECodeBench(t *testing.T) {
 		}
 		by := ""
 		await(t, "reply:"+word+" in the thread", func() bool {
-			r := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages", witnessThread), asWitness)
+			r := c.do(t, http.MethodGet, fmt.Sprintf("/api/v3/threads/%d/messages?after=0&limit=200", witnessThread), asWitness)
 			r.RequireStatus(t, http.StatusOK)
 			for _, raw := range extractListField(t, r.JSONMap(t), "items") {
 				m := raw.(map[string]any)
