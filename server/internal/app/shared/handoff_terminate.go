@@ -22,33 +22,33 @@ type HandoffTerminateInput struct {
 	RequesterHandle    string
 }
 
-func HandoffTerminateAction(in HandoffTerminateInput, now time.Time) (domain.Action, error) {
-	payload := in.Session
-	payload.Reason = domain.HandoffEndReason(in.Successor)
+func HandoffTerminateAction(end HandoffTerminateInput, now time.Time) (domain.Action, error) {
+	payload := end.Session
+	payload.Reason = domain.HandoffEndReason(end.Successor)
 	payload.EndReason = apiv3.SessionEndHandoff
-	payload.HandoffID = in.HandoffID
-	payload.SpawnAct = in.Spawn
+	payload.HandoffID = end.HandoffID
+	payload.SpawnAct = end.Spawn
 	params, err := MarshalTerminateActionParams(payload)
 	if err != nil {
 		return domain.Action{}, err
 	}
-	sid := payload.SessionID
+	targetID := payload.SessionID
 	act := domain.Action{
 		Type:                 domain.ActionTypeSessionTerminate,
-		TargetSessionID:      &sid,
-		TargetInstallationID: in.InstallationID,
-		RequesterKind:        in.RequesterKind,
-		RequesterAgentID:     in.RequesterAgentID,
-		RequesterSessionID:   in.RequesterSessionID,
-		RequesterHandle:      in.RequesterHandle,
-		OriginThreadID:       in.OriginThreadID,
+		TargetSessionID:      &targetID,
+		TargetInstallationID: end.InstallationID,
+		RequesterKind:        end.RequesterKind,
+		RequesterAgentID:     end.RequesterAgentID,
+		RequesterSessionID:   end.RequesterSessionID,
+		RequesterHandle:      end.RequesterHandle,
+		OriginThreadID:       end.OriginThreadID,
 		Depth:                1,
 		State:                domain.ActionStateRequested,
 		Parameters:           params,
 		RequestedAt:          now,
 	}
-	if in.Spawn != nil {
-		parent := in.Spawn.ID
+	if end.Spawn != nil {
+		parent := end.Spawn.ID
 		act.ParentActionID = &parent
 	}
 	return act, nil
