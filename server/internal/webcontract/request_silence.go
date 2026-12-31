@@ -57,13 +57,13 @@ func keepNamedType(decoded []types.Type, name string) (kept, left []types.Type) 
 	return kept, left
 }
 
-func decodedGaps(t types.Type) []string {
-	st, ok := t.Underlying().(*types.Struct)
+func decodedGaps(decoded types.Type) []string {
+	shape, ok := decoded.Underlying().(*types.Struct)
 	if !ok {
 		return []string{"*"}
 	}
 	var out []string
-	for _, f := range visibleFields(st) {
+	for _, f := range visibleFields(shape) {
 		out = append(out, f.name)
 	}
 	return out
