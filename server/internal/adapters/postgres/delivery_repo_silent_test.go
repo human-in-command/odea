@@ -173,8 +173,13 @@ func TestSilentSystemFilterMatchesDomainRulePG17(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET inbox_msg_cursor = $1 WHERE id = $2`, maxID, sess.ID); err != nil {
 		t.Fatalf("advance cursor: %v", err)
 	}
-	if _, err := orchRepo.PostThreadSystemMessage(ctx, threadID, "credit moved", "invited", []byte(`{"by":"credit_moved"}`), now.Add(time.Hour)); err != nil {
+	silentID, err := orchRepo.PostThreadSystemMessage(ctx, threadID, "credit moved", "invited", []byte(`{"by":"credit_moved"}`), now.Add(time.Hour))
+	if err != nil {
 		t.Fatalf("PostThreadSystemMessage silent: %v", err)
+	}
+	var lastID int64
+	if err := pool.QueryRow(ctx, `SELECT last_message_id FROM threads WHERE id = $1`, threadID).Scan(&lastID); err != nil || lastID != silentID {
+		t.Errorf("last_message_id = %d (%v), want the new line %d", lastID, err, silentID)
 	}
 	maybePending, err := orchRepo.ListSessionsMaybePending(ctx, []runtimeports.DeliveryProbe{
 		{SessionID: sess.ID, AgentID: agent.ID, AfterMsgID: maxID},

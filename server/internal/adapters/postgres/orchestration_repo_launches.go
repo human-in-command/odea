@@ -252,6 +252,9 @@ func (r *OrchestrationRepo) PostLaunchBriefMessage(
 	if _, err := query.Exec(ctx, `UPDATE threads SET last_activity_at = GREATEST(last_activity_at, $2) WHERE id = $1`, threadID, now); err != nil {
 		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
 	}
+	if err := advanceThreadLastMessage(ctx, query, threadID, msgID); err != nil {
+		return 0, err
+	}
 	return msgID, nil
 }
 
@@ -270,6 +273,9 @@ func (r *OrchestrationRepo) insertLaunchSystemMessage(ctx context.Context, query
 	}
 	if _, err := query.Exec(ctx, `UPDATE threads SET last_activity_at = GREATEST(last_activity_at, $2) WHERE id = $1`, threadID, now); err != nil {
 		return 0, fmt.Errorf("update thread %d last_activity_at: %w", threadID, err)
+	}
+	if err := advanceThreadLastMessage(ctx, query, threadID, msgID); err != nil {
+		return 0, err
 	}
 	return msgID, nil
 }
@@ -565,4 +571,13 @@ func (r *OrchestrationRepo) ThreadForWakeFailure(ctx context.Context, sessionID 
 		return 0, fmt.Errorf("thread for wake failure of session %d: %w", sessionID, err)
 	}
 	return threadID, nil
+}
+
+// advanceThreadLastMessage keeps threads.last_message_id on the newest line: the
+// thread screen reads history up to it, so a later line would stay unseen.
+func advanceThreadLastMessage(ctx context.Context, query Querier, threadID, msgID int64) error {
+	if _, err := query.Exec(ctx, `UPDATE threads SET last_message_id = GREATEST(COALESCE(last_message_id, 0), $2) WHERE id = $1`, threadID, msgID); err != nil {
+		return fmt.Errorf("update thread %d last_message_id: %w", threadID, err)
+	}
+	return nil
 }

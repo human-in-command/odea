@@ -512,6 +512,9 @@ func insertHandoffStageLine(ctx context.Context, q Querier, tgt handoffStageTarg
 	if err != nil {
 		return 0, fmt.Errorf("insert handoff stage line of thread %d: %w", tgt.threadID, err)
 	}
+	if err := advanceThreadLastMessage(ctx, q, tgt.threadID, id); err != nil {
+		return 0, err
+	}
 	return id, nil
 }
 
