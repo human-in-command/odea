@@ -33,6 +33,9 @@ func TestRefusedReliefSuccessorThreadsReachItsReplacement(t *testing.T) {
 	machineID := insertID(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box-relief', 'machine') RETURNING id`, userID)
 	agentID := insertID(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'builder', 'claude', 'example/repo') RETURNING id`, machineID)
 	peerID := insertID(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'reviewer', 'codex', 'example/repo') RETURNING id`, machineID)
+	otherUserID := insertID(`INSERT INTO users (login, display_name, email) VALUES ('relief-other', 'Bob', 'relief-other@example.test') RETURNING id`)
+	otherMachineID := insertID(`INSERT INTO machines (owner_user_id, name, kind) VALUES ($1, 'box-other', 'machine') RETURNING id`, otherUserID)
+	strangerID := insertID(`INSERT INTO agents (machine_id, name, agent_type, repo) VALUES ($1, 'stranger', 'codex', 'example/repo') RETURNING id`, otherMachineID)
 	session := func(code, key string) int64 {
 		return insertID(`INSERT INTO sessions (agent_id, code, session_key, adapter, wake_mode, started_at, last_seen_at)
 			VALUES ($1, $2, $3, 'claude', 'push', $4, $4) RETURNING id`, agentID, code, key, now)
@@ -76,6 +79,13 @@ func TestRefusedReliefSuccessorThreadsReachItsReplacement(t *testing.T) {
 		exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at)
 			VALUES ($1, $2, $3, 'member', $5), ($1, $4, NULL, 'member', $5)`, threadID, agentID, original, peerID, now)
 		exec(`INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode) VALUES ($1, $2, 0, 'push')`, original, threadID)
+		foreignID := insertID(`INSERT INTO threads (subject, owner_user_id, scope, access, created_by, last_activity_at)
+			VALUES ($1, $2, 'personal', 'free', $3, $4) RETURNING id`, "foreign "+order.name, otherUserID, strangerID, now)
+		unread := insertID(`INSERT INTO messages (thread_id, owner_user_id, kind, author_agent, content, created_at)
+			VALUES ($1, $2, 'message', $3, 'before the invitation', $4) RETURNING id`, foreignID, otherUserID, strangerID, now)
+		exec(`INSERT INTO thread_participants (thread_id, agent_id, session_id, role, joined_at, reads_from)
+			VALUES ($1, $2, $3, 'member', $5, $6), ($1, $4, NULL, 'member', $5, 0)`, foreignID, agentID, original, strangerID, now, unread+1)
+		exec(`INSERT INTO thread_receipts (session_id, thread_id, received_upto, mode) VALUES ($1, $2, 0, 'push')`, original, foreignID)
 		complete(handoff(original), original, refused)
 
 		found, err := repo.FindReliefSuccessorByKey(ctx, machineID, order.codes[1])
@@ -98,6 +108,9 @@ func TestRefusedReliefSuccessorThreadsReachItsReplacement(t *testing.T) {
 		complete(next, refused, replacement)
 		if !participates(threadID, replacement) || participates(threadID, refused) {
 			t.Fatalf("%s: the thread did not move to the replacement", order.name)
+		}
+		if got := insertID(`SELECT reads_from FROM thread_participants WHERE thread_id = $1 AND session_id = $2`, foreignID, replacement); got <= unread {
+			t.Fatalf("%s: reads_from = %d, the history before the invitation (%d) became visible", order.name, got, unread)
 		}
 	}
 }
