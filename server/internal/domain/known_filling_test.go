@@ -12,7 +12,11 @@ func TestUnknownFillings(t *testing.T) {
 		return QuotaWindow{ToolAccountID: account, WindowName: "week", Utilization: &used, ResetsAt: &at}
 	}
 	plan := func(id int64, provider string) ToolAccount {
-		return ToolAccount{ID: id, Provider: provider, Type: "subscription"}
+		acc := ToolAccount{ID: id, Provider: provider, Type: "subscription"}
+		if provider == "anthropic" || provider == "google" {
+			acc.Capabilities = []byte(`{"present":{"odea/account.quota.read":{}}}`)
+		}
+		return acc
 	}
 	for _, c := range []struct {
 		name     string
@@ -23,7 +27,7 @@ func TestUnknownFillings(t *testing.T) {
 		{"no account declared yet", nil, nil, map[string]bool{"anthropic": false, "openai": false}},
 		{"one read, the other not", []ToolAccount{plan(1, "anthropic"), plan(2, "openai")},
 			[]QuotaWindow{window(1, 0, time.Hour)}, map[string]bool{"anthropic": false, "openai": true, "mistral": true}},
-		{"the only subscription", []ToolAccount{plan(2, "openai")}, nil, map[string]bool{"openai": false, "mistral": true}},
+		{"the only subscription", []ToolAccount{plan(2, "openai")}, nil, map[string]bool{"openai": false, "mistral": false}},
 		{"the only account, paid per use", []ToolAccount{{ID: 2, Provider: "openai", Type: "api"}}, nil, map[string]bool{"openai": false}},
 		{"nothing read yet, or no more", []ToolAccount{plan(1, "anthropic"), plan(2, "google"), plan(3, "openai")}, nil,
 			map[string]bool{"anthropic": false, "google": false, "openai": true}},
@@ -40,6 +44,8 @@ func TestUnknownFillings(t *testing.T) {
 			[]QuotaWindow{window(2, 100, -time.Hour)}, map[string]bool{"openai": true}},
 		{"used, reset since", []ToolAccount{plan(1, "anthropic"), plan(2, "openai")},
 			[]QuotaWindow{window(1, 60, -time.Hour)}, map[string]bool{"anthropic": false}},
+		{"none is known, none is kept out", []ToolAccount{plan(2, "openai"), plan(3, "mistral")}, nil,
+			map[string]bool{"openai": false, "mistral": false}},
 	} {
 		got := UnknownFillings(c.accounts, c.quotas, now)
 		for prov, want := range c.unknown {
