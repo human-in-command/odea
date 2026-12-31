@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Throwaway trial: 1.4.0-rc.12 to the image under test, and back. Never merged."""
 
 from __future__ import annotations
