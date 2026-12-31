@@ -54,11 +54,12 @@ type LevelsPanelLevel struct {
 // when a model is picked, 0 when it is never picked.
 type LevelsPanelAccount struct {
 	// ID is the subscription's tool account ID.
-	ID       int64
-	Provider string
-	Label    string
-	Order    int
-	State    string
+	ID         int64
+	Provider   string
+	Properties domain.SubscriptionProperties
+	Label      string
+	Order      int
+	State      string
 	// BillingTier is the effective billing tier of the account ("local", "free",
 	// "paid"): the tier the ordered automatic choice sees.
 	BillingTier domain.BillingTier
@@ -413,6 +414,7 @@ func (b *arbitrationBoard) buildPanelAccountRow(
 			Label:       acc.Label,
 			State:       state,
 			BillingTier: domain.EffectiveAccountBillingTier(acc),
+			Properties:  domain.PropertiesOf(acc, b.quotasFor(acc), b.now),
 			Filling:     shownFilling(qa.FillingFor(scopes)),
 			Pace:        shownPace(qa.PaceFor(scopes)),
 			History:     fillingHistory(acc.Provider, scopes, measures, b.now),

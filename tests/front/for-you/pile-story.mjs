@@ -3,7 +3,7 @@ import { followingKey, redrawBlocked, selectionAfter } from '../../../web/js/for
 import { friezeRows, NO_HISTORY, recordSettledQuestion } from '../../../web/js/for-you/for-you-frieze-pure.ts';
 import { carouselPendingRows, carouselTrackRows } from '../../../web/js/for-you/for-you-shape-pure.ts';
 import { deckEntries } from '../../../web/js/for-you/for-you-deck-pure.ts';
-import { stackOrder } from '../../../web/js/for-you/for-you-pure.ts';
+import { priorityOrder } from '../../../web/js/for-you/for-you-cadence-pure.ts';
 import { simulatedServer } from '../gesture-story.mjs';
 
 export const question = (id, extra = {}) => ({
@@ -32,7 +32,7 @@ export function pileStory({ questions = [question(1), question(2), question(3)],
   let selected = null;
 
   const rows = () => friezeRows(history, {
-    waiting: stackOrder([...state.data.questions, ...deckEntries(state.data)], true), done: state.done, system: [],
+    waiting: priorityOrder(state.data.questions, deckEntries(state.data)).reverse(), done: state.done, system: [],
   }, (group) => group);
   const pile = () => {
     const list = rows();

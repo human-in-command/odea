@@ -11,6 +11,7 @@ export type LevelsPanelAccount = {
   provider: string;
   label: string;
   billing_tier: string;
+  properties?: import('../../../tests/front/types/api.generated.js').DomainSubscriptionProperties|null;
   filling: number|null;
   trend_24h?: number|null;
   history?: Array<number|null>;

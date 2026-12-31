@@ -28,9 +28,6 @@ func (h *handler) handleConnectorWait(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	waitSec := body.Wait
-	if waitSec == nil {
-		waitSec = body.TimeoutS
-	}
 	waitDur := 25 * time.Second
 	if waitSec != nil {
 		if *waitSec < 0 || *waitSec > 55 {

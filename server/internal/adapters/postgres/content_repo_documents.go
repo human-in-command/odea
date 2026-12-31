@@ -23,14 +23,18 @@ func (r *ContentRepo) CreateDocument(ctx context.Context, doc domain.Document, p
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("seal backing deck title: %w", err)
 	}
+	titleMarks, err := r.crypto.deckSearchMarks(ctx, q, doc.ThreadID, doc.Title)
+	if err != nil {
+		return domain.Document{}, fmt.Errorf("mark backing deck title: %w", err)
+	}
 	var deckID int64
 	err = q.QueryRow(ctx, `
 		INSERT INTO decks (
 			thread_id, title, owner_agent, created_session, created_at,
-			nature, audience, state, round, ready_at, ready_by, ready_session, content_key_id
-		) VALUES ($1, $2, $3, $4, $5, 'read', $6, 'ready', 1, $5, $3, $4, $7)
+			nature, audience, state, round, ready_at, ready_by, ready_session, content_key_id, search_marks
+		) VALUES ($1, $2, $3, $4, $5, 'read', $6, 'ready', 1, $5, $3, $4, $7, $8)
 		RETURNING id
-	`, doc.ThreadID, deckTitle, doc.CreatedBy, doc.CreatedSession, now, audience, deckKeyID).Scan(&deckID)
+	`, doc.ThreadID, deckTitle, doc.CreatedBy, doc.CreatedSession, now, audience, deckKeyID, titleMarks).Scan(&deckID)
 	if err != nil {
 		return domain.Document{}, fmt.Errorf("create backing deck for document: %w", err)
 	}

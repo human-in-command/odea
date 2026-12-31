@@ -115,6 +115,8 @@ type quotaAccountItem struct {
 	Availability          quotaAvailability          `json:"availability"`
 	Mode                  apiv3.SubscriptionMode     `json:"mode"`
 
+	Properties domain.SubscriptionProperties `json:"properties"`
+
 	AccessMode              domain.AccessMode            `json:"access_mode"`
 	CredentialCustody       domain.CredentialCustody     `json:"credential_custody"`
 	CredentialState         domain.CredentialState       `json:"credential_state"`

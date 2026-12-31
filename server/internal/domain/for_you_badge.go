@@ -3,6 +3,7 @@ package domain
 type ForYouBadgeCounts struct {
 	Questions              int
 	AutoDepartingQuestions int
+	BackgroundQuestions    int
 	Decks                  int
 	Compactions            int
 	JoinRequests           int
@@ -23,7 +24,7 @@ type ForYouBadgeCounts struct {
 }
 
 func ForYouBadge(counts ForYouBadgeCounts) int {
-	waitingQuestions := counts.Questions - counts.AutoDepartingQuestions
+	waitingQuestions := counts.Questions - counts.AutoDepartingQuestions - counts.BackgroundQuestions
 	if waitingQuestions < 0 {
 		waitingQuestions = 0
 	}

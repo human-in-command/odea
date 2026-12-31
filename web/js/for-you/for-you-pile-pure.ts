@@ -12,7 +12,7 @@ export function followingKey(track: Row[], pending: Row[], selected: string | nu
   return current?.rid === rid ? nextPendingKey(track, pending, current.key) : null;
 }
 
-export function newestWhenAnswered(rows: Row[], selected: string | null, live: { request_id: number }[]): Row | null {
+export function firstWhenAnswered(rows: Row[], selected: string | null, live: { request_id: number }[]): Row | null {
   const open = rows.find((r) => r.key === selected);
   if (open?.kind !== 'waiting' || live.some((q) => q.request_id === open.rid)) return null;
   return rows.find((r) => r.rid === live[0]?.request_id && isCarouselPendingKind(r.kind)) ?? null;

@@ -34,7 +34,7 @@ function settledLine(item: HistoryItem) {
   }
   const by = settledBy(item);
   const auto = item.auto;
-  const at = item.answered_at || (auto && auto.sent_at) || item.withdrawn_at || item.created_at;
+  const at = item.answered_at || (auto && auto.sent_at) || item.withdrawn_at || item.expired_at || item.created_at;
   const who = by === 'you' ? tp('frise.by_you', { name: item.answered_by_name || '' })
     : by === 'other' ? tp('frise.answered') : tp(`frise.by_${by}`);
   return h('p', { class: `pt-fr-state by-${by}` }, h('b', { text: who }), ` · ${whenText(at)}`);
@@ -49,8 +49,9 @@ function noChoiceBanner(item: HistoryItem) {
   if (item.waiting) return null;
   if (chosenOptions(item).length || item.answer_text || (item.auto && item.auto.option != null)) return null;
   const by = settledBy(item);
-  if (by !== 'withdrawn' && by !== 'closed' && by !== 'closed_by_you') return null;
-  const key = by === 'withdrawn' ? 'frise.no_choice_withdrawn' : 'frise.no_choice_closed';
+  if (by !== 'withdrawn' && by !== 'closed' && by !== 'closed_by_you' && by !== 'expired') return null;
+  const key = by === 'withdrawn' ? 'frise.no_choice_withdrawn'
+    : by === 'expired' ? 'frise.no_choice_expired' : 'frise.no_choice_closed';
   return h('p', { class: `pt-fr-no-choice by-${by}`, text: tp(key) });
 }
 
@@ -219,7 +220,7 @@ export function pastCard(item: HistoryItem | HistoryEntry) {
   if ('kind' in item && item.kind) return pastEntryCard(item);
   const q = (item as HistoryItem);
   const by = settledBy(q);
-  const stateMod = by === 'withdrawn' || by === 'closed' || by === 'closed_by_you' ? ` by-${by}` : '';
+  const stateMod = by === 'withdrawn' || by === 'closed' || by === 'closed_by_you' || by === 'expired' ? ` by-${by}` : '';
   const { title, body } = splitQuestion(q.content);
   return h('article', { class: `pt-card pt-fr-past${stateMod}`, 'aria-label': tp('frise.past_aria') },
     h('div', { class: 'pt-cwho' },

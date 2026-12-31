@@ -2,6 +2,7 @@ import { freeColor, nearGold, slotBase } from '../core/tints-pure.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { toolDisplayName } from '../core/tools.ts';
 import { settingValueKey } from './for-you-subscription-request-pure.ts';
+import { levelOf, type Level } from './for-you-cadence-pure.ts';
 import { deckExcerpt } from './for-you-deck-pure.ts';
 import { questionTitle, readableExcerpt, splitOption } from './for-you-pure.ts';
 
@@ -79,10 +80,11 @@ export function recordSettledQuestion(history: History, q: Question | null | und
   return { ...history, items };
 }
 
-export function settledBy(item: HistoryItem): 'you' | 'other' | 'auto' | 'withdrawn' | 'closed_by_you' | 'closed' {
+export function settledBy(item: HistoryItem): 'you' | 'other' | 'auto' | 'withdrawn' | 'closed_by_you' | 'closed' | 'expired' {
   // An automatic answer held by the user counts as their own answer.
   if (item.auto && item.auto.status !== 'held' && !item.answered_by_name) return 'auto';
   if (item.answered_at) return item.answered_by_name ? 'you' : 'other';
+  if (item.expired_at || item.withdrawn_by === 'expired') return 'expired';
   if (item.withdrawn_by === 'author') return 'withdrawn';
   if (item.withdrawn_by === 'reader') return 'closed_by_you';
   return 'closed';
@@ -129,6 +131,9 @@ export type Row = {
   urgent?: boolean;
   yields?: boolean;
   back?: boolean;
+  level?: Level;
+  askedAt?: string;
+  expiresAt?: string;
   card?: boolean;
   asks?: boolean;
   target?: string;
@@ -156,13 +161,14 @@ function questionRow(q: Question | HistoryItem, kind: Row['kind']): Row {
     subject: q.thread_subject || `#${q.thread_id}`, at: q.created_at,
     code: q.author_session_code, repo: q.author_repo,
     project: q.project_name || q.author_repo || '', color: projectColor(q.color_slot, q.color_hex),
-    ...(q.remind_back ? { back: true } : {}) };
+    ...(q.remind_back ? { back: true } : {}),
+    level: levelOf(q), ...(q.expires_at ? { askedAt: q.created_at, expiresAt: q.expires_at } : {}) };
 }
 
 function pastRow(item: HistoryItem): Row {
   const by = settledBy(item);
   return { ...questionRow(item, 'past'), by, answer: answerWords(item),
-    at: item.answered_at || (item.auto && item.auto.sent_at) || item.withdrawn_at || item.created_at };
+    at: item.answered_at || (item.auto && item.auto.sent_at) || item.withdrawn_at || item.expired_at || item.created_at };
 }
 
 export function entryRowKey(entry: HistoryEntry): string { return `e-${entry.kind}-${entry.id}`; }
@@ -290,7 +296,7 @@ function deckRow(entry: DeckEntry, kind: Row['kind']): Row {
     deckBlocks: Number(d.decisions) || 0,
     author: d.author || '', subject: entry.thread_subject, at: entry.created_at, deck: true,
     project, projects: projects.length ? projects : (project ? [project] : []),
-    color: projectColor(d.color_slot, d.color_hex),
+    color: projectColor(d.color_slot, d.color_hex), level: 'normal',
   };
 }
 
@@ -396,7 +402,6 @@ const asks = (r: Row) => (r.kind === 'waiting' && r.rid != null) || r.kind === '
 export function openingKey(rows: Row[]): string | null {
   const row = rows.find((r) => r.kind === 'permission')
     || rows.find((r) => r.kind === 'system' && r.card && r.asks)
-    || rows.filter((r) => r.back && asks(r)).at(-1)
     || rows.filter(asks).at(-1)
     || rows.find((r) => r.kind === 'system');
   return row ? row.key : null;

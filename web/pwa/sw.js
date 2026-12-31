@@ -175,6 +175,8 @@ const MODULES = [
   'for-you/auto-answers-pure.ts',
   'for-you/auto-answers.ts',
   'for-you/for-you-alerts.ts',
+  'for-you/for-you-cadence-pure.ts',
+  'for-you/for-you-cadence.ts',
   'for-you/for-you-card-dress.ts',
   'for-you/for-you-card.ts',
   'for-you/for-you-deck-pure.ts',

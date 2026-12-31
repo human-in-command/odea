@@ -195,11 +195,8 @@ type uiTerminateBody struct {
 
 type actionResultBody struct {
 	_      struct{}        `api:"name=ResultIn"`
-	State  string          `json:"state" api:"hidden"`
 	Status string          `json:"status" api:"required,pattern=^(done|rejected|failed|unsupported)$"`
-	Result json.RawMessage `json:"result" api:"hidden"`
 	Data   json.RawMessage `json:"data" api:"type=@freeObject"`
-	Error  string          `json:"error" api:"hidden"`
 	Detail string          `json:"detail" api:"null,max=2000"`
 
 	ReasonCode string `json:"reason_code" api:"null,max=80"`
@@ -212,7 +209,6 @@ type outOfCreditBody struct {
 	Scope     string   `json:"scope" api:"null,max=40"`
 	Window    string   `json:"window" api:"max=30,min=1,default=5h"`
 	SessionID *int64   `json:"session_id" api:"min=1.0"`
-	ResetsAt  string   `json:"resets_at" api:"hidden"`
 	ResumesAt string   `json:"resumes_at" api:"null,max=40"`
 	Detail    string   `json:"detail" api:"null,max=200"`
 }

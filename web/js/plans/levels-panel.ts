@@ -146,7 +146,7 @@ function renderRestingCard(item: CascadeLevel, onExpand: (rank: number) => void)
         h('span', { class: 'lv-prim-top' },
           h('b', { class: 'lv-model', text: p ? p.model : '—' }),
           p ? h('span', { class: 'lv-prov', text: p.pairLabel }) : null),
-        h('span', { class: `lv-status is-${meta.statusTone}`, text: meta.statusText }))),
+        meta.statusText ? h('span', { class: `lv-status is-${meta.statusTone}`, text: meta.statusText }) : null)),
     h('span', { class: 'lv-right' },
       h('span', { class: `lv-tier-tag is-${meta.tierTone}` }, tagNodes))),
   h('span', { class: 'lv-row-sub' },

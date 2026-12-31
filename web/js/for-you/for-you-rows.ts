@@ -64,9 +64,11 @@ export function buildPeekNode(row: Row, slot: number, width: number, onOpen: (ke
 
 function peekTag(row: Row) {
   if (row.card && !row.asks) return tp('sys.info_title');
+  if (row.kind !== 'past' && (row.level === 'timed' || row.level === 'blocking')) return tp(`cad.${row.level}`);
   if (row.kind !== 'past') return row.deck ? tp('frise.deck_mark') : tp('frise.group_waiting');
   if (row.by === 'withdrawn') return tp('frise.withdrawn_tag');
   if (row.by === 'closed' || row.by === 'closed_by_you') return tp('frise.closed_tag');
+  if (row.by === 'expired') return tp('frise.expired_tag');
   return row.deck ? tp('frise.deck_mark') : tp('frise.settled_tag');
 }
 
@@ -78,7 +80,9 @@ function peekFooter(row: Row) {
   }
   if (row.kind === 'past') {
     const unchosen = row.by === 'withdrawn' || row.by === 'closed' || row.by === 'closed_by_you';
-    const text = row.answer || tp(unchosen ? (row.by === 'withdrawn' ? 'frise.by_withdrawn' : 'frise.by_closed') : 'frise.answered');
+    const settled = row.by === 'expired' ? 'frise.by_expired'
+      : unchosen ? (row.by === 'withdrawn' ? 'frise.by_withdrawn' : 'frise.by_closed') : 'frise.answered';
+    const text = row.answer || tp(settled);
     return h('span', { class: 'p2-peek-foot' }, h('span', { class: `p2-peek-pill by-${row.by || 'other'}`, text }));
   }
   const opts = row.optionsPreview || [];
@@ -95,7 +99,8 @@ function syncPeekNode(node: HTMLButtonElement, row: Row, slot: number, width: nu
   const depth = Math.abs(slot) || 1;
   const side = pose.band === 'narrow' ? 'stack' : (slot < 0 ? 'left' : 'right');
   const kindCls = row.kind === 'past' ? 'p2-peek-past' : row.kind === 'end' ? 'p2-peek-end' : 'p2-peek-pending';
-  node.className = `p2-peek p2-peek-d${depth} p2-peek-${side} ${kindCls}${row.by ? ` by-${row.by}` : ''}`;
+  node.className = `p2-peek p2-peek-d${depth} p2-peek-${side} ${kindCls}${row.by ? ` by-${row.by}` : ''}`
+    + (row.kind === 'waiting' && row.level ? ` level-${row.level}` : '');
   node.dataset.key = row.key;
   node.dataset.side = side;
   node.setAttribute('aria-label', row.kind === 'end' ? t('pt.nothing') : (row.title || row.subject));
@@ -107,7 +112,7 @@ function syncPeekNode(node: HTMLButtonElement, row: Row, slot: number, width: nu
     if (i > 0) node.style.setProperty(decl.slice(0, i).trim(), decl.slice(i + 1).trim());
   }
   const contentSig = JSON.stringify([row.kind, row.by || '', row.subject, row.author, row.answer || '',
-    row.title, row.excerpt || '', row.optionsPreview || null, row.deckBlocks || 0, row.at]);
+    row.title, row.excerpt || '', row.optionsPreview || null, row.deckBlocks || 0, row.at, row.level || '']);
   if (node.dataset.contentSig === contentSig) return;
   node.dataset.contentSig = contentSig;
   if (row.kind === 'end') {

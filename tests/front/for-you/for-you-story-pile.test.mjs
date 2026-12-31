@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { newestWhenAnswered } from '../../../web/js/for-you/for-you-pile-pure.ts';
+import { firstWhenAnswered } from '../../../web/js/for-you/for-you-pile-pure.ts';
 import { deck, pileStory, question } from './pile-story.mjs';
 
 test('"later" sets the card aside and opens the next one', async () => {
@@ -43,12 +43,12 @@ test('a refused "later" leaves the card open and says why', async () => {
   assert.deepEqual(story.waiting(), ['q1', 'q2', 'q3']);
 });
 
-test('a question answered elsewhere gives way to the newest pending one', async () => {
+test('a question answered elsewhere gives way to the first pending one', async () => {
   const story = pileStory();
   const rows = story.rows();
-  const live = [question(3), question(2)];
-  assert.equal(newestWhenAnswered(rows, 'q1', live).key, 'q3');
-  assert.equal(newestWhenAnswered(rows, 'q2', live), null);
+  const live = [question(2), question(3)];
+  assert.equal(firstWhenAnswered(rows, 'q1', live).key, 'q2');
+  assert.equal(firstWhenAnswered(rows, 'q2', live), null);
 
   story.read({ questions: live, decks: [], badge: 2 })();
   assert.deepEqual(story.waiting(), ['q2', 'q3']);

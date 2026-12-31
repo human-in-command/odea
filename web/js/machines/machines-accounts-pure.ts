@@ -20,7 +20,8 @@ export function shownAccounts(accounts: AccountRow[]): AccountRow[] {
 }
 
 export function quotaUnmeasured(c: AccountRow | null | undefined): boolean {
-  return !!c && c.filling_known === false && (c.quotas || []).length === 0;
+  const unread = c?.properties ? c.properties.remainder === 'not_readable' : c?.filling_known === false;
+  return !!c && unread && (c.quotas || []).length === 0;
 }
 
 export function machineReadFailed(m: { error_code?: string | null; error?: string | null } | null | undefined): boolean {

@@ -105,7 +105,7 @@ const GESTURES = {
   reminder: () => press(view.querySelector('.pt-remind .pt-remind-menu .btn')),
   'answer elsewhere': (rid) => read(ALL.filter((q) => q.request_id !== rid)),
 };
-const AFTER = { answer: [2, 3, 1], closing: [2, 3, 1], reminder: [2, 3, 1], 'answer elsewhere': [3, 3, 2] };
+const AFTER = { answer: [2, 3, 1], closing: [2, 3, 1], reminder: [2, 3, 1], 'answer elsewhere': [2, 1, 1] };
 
 for (const [what, gesture] of Object.entries(GESTURES)) {
   screen(`the card opened after ${what} of the first, a middle and the last card`, async (elapse) => {
