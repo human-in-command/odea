@@ -58,6 +58,14 @@ while IFS=: read -r _ thread word; do
     : >"${state}/done/${thread}-${word}"
     printf 'reply:%s' "${word}" | odea write "${thread}" >>"${log}" 2>&1
 done < <(grep -oE 'E2E-DO:write:[0-9]+:[a-z0-9-]+' <<<"${prompt}" | sed 's/E2E-DO://')
+if [[ "${prompt}" == *E2E-DO:hang* && ! -e "${state}/hang.pids" ]]; then
+    python3 -c 'import os, time; os.setsid(); time.sleep(900)' &
+    detached=$!
+    sleep 900 &
+    plain=$!
+    echo "$$ ${plain} ${detached}" >"${state}/hang.pids"
+    wait
+fi
 if [[ -n "${out}" ]]; then
     mkdir -p "${out}"
     printf '{"outcome":"finished","session_id":"%s","steps":1,"usage":{"input_tokens":10,"output_tokens":5,"total_tokens":15},"config":{"active_model":"mistral-5-0-nano"}}\n' "${session}" >"${out}/export.json"
@@ -382,6 +390,74 @@ def stranger():
     if not refused:
         raise RuntimeError(f"no refusal in odea.log; as is: {closed}; permissions opened: {reached}")
     return f"owner: {own}; other user, permissions as installed: {closed}; permissions opened for the test: {reached}, log: {refused[-1][-90:]}"
+
+
+def processes(pids):
+    return subprocess.run(["ps", "-o", "pid,ppid,pgid,stat,command", "-p", ",".join(map(str, pids))], capture_output=True, text=True).stdout
+
+
+def alive(pid):
+    state_text = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(state_text) and not state_text.startswith("Z")
+
+
+def entry(code):
+    return [s for s in (machine_view() or {}).get("sessions", []) if s.get("code") == code]
+
+
+def terminate(found):
+    print("session before:", json.dumps(found))
+    target = found.get("id") or found.get("session_id") or found.get("code")
+    print("terminate answer:", json.dumps(call("POST", f"/api/v3/ui/sessions/{target}/terminate", {"comment": "macOS trial"})[0]))
+
+
+def gone(code):
+    def check():
+        found = entry(code)
+        return not found or str(found[0].get("state") or found[0].get("status")) in ("ended", "terminated", "closed", "stopped")
+    wait(f"session {code} to leave the Machines screen", check, 90)
+    print("session after:", json.dumps(entry(code)))
+
+
+@step("7a. A session is terminated from Odea during a turn, with a setsid child", needs=["4b. The session writes in its thread"])
+def stop_turn():
+    pids_file = HOME / "fake-vibe" / "hang.pids"
+    connector = service()[0]
+    call("POST", "/api/v3/ui/message", {"thread_id": state["thread"], "content": "Work now. E2E-DO:hang"})
+    wait("the hanging turn", lambda: pids_file.exists() and pids_file.read_text().strip(), 120)
+    pids = [int(x) for x in pids_file.read_text().split()]
+    time.sleep(3)
+    print("connector pid", connector, "\nbefore (agent, plain child, setsid child):\n" + processes(pids))
+    if not all(alive(p) for p in pids):
+        raise RuntimeError(f"the turn was not running: {pids}")
+    terminate(entry(state["session"]["code"])[0])
+    since = time.time()
+    try:
+        wait("the three processes to disappear", lambda: not any(alive(p) for p in pids), 60)
+    finally:
+        print("after:\n" + processes(pids))
+    delay = int(time.time() - since)
+    gone(state["session"]["code"])
+    time.sleep(10)
+    if service() != (connector, "running"):
+        raise RuntimeError(f"connector changed: {connector} -> {service()}")
+    return f"agent {pids[0]}, child {pids[1]}, setsid child {pids[2]} gone in {delay}s; connector pid {connector} still running"
+
+
+@step("7b. An idle session is terminated from Odea", needs=["4a. Session launched from Odea with a fake agent starts"])
+def stop_idle():
+    connector = service()[0]
+    before = fake_turns()
+    call("POST", "/api/v3/ui/sessions/launch", {"new_thread": {"subject": "macOS trial idle"}, "machine": MACHINE, "tool": "vibe", "folder": str(REPO.resolve()), "role": "trial-idle", "brief": "Wait."})
+    wait("a turn of the second session", lambda: fake_turns() > before, 120)
+    found = wait("the second session", lambda: [s for s in (machine_view() or {}).get("sessions", []) if s.get("role") == "trial-idle"], 30)[0]
+    time.sleep(30)
+    terminate(entry(found["code"])[0])
+    gone(found["code"])
+    time.sleep(10)
+    if service() != (connector, "running"):
+        raise RuntimeError(f"connector changed: {connector} -> {service()}")
+    return f"session {found['code']} gone; connector pid {connector} still running"
 
 
 version = subprocess.check_output(["sw_vers", "-productVersion"], text=True).strip()

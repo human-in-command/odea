@@ -57,6 +57,7 @@ jobs:
       - name: What a real Claude Code writes in its registry
         if: always()
         run: |
-          npm install -g @anthropic-ai/claude-code >/dev/null
+          sudo systemsetup -settimezone Europe/Paris
+          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code >/dev/null
           claude --version
           python3 -u src/.github/macos-trial/claude_registry.py
