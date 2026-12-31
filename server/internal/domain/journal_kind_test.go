@@ -76,8 +76,8 @@ func TestJournalKeepsRenamesAndOnlyRealSignIns(t *testing.T) {
 	if kind, ok := JournalKindOfAuditAction("organization.rename"); !ok || kind != JournalKindOrganizationRenamed {
 		t.Errorf("rename kind = %q, %v", kind, ok)
 	}
-	want := []LoginMethod{LoginMethodCode, LoginMethodPasskey, LoginMethodAccessLink}
-	if got := SignInMethods(); !slices.Equal(got, want) {
+	want := []LoginMethod{LoginMethodCode, LoginMethodPasskey}
+	if got := JournalSignInMethods(); !slices.Equal(got, want) {
 		t.Errorf("sign-in methods = %v, want %v", got, want)
 	}
 }

@@ -161,4 +161,8 @@ func TestTwoUsesOfAnAccessLinkGiveOneSuccess(t *testing.T) {
 	if sessions != 0 || alerts != 1 || logged != 2 || audited != 2 {
 		t.Fatalf("sessions = %d, alerts = %d, log entries = %d, audit entries = %d; want 0, 1, 2, 2", sessions, alerts, logged, audited)
 	}
+	signIns, err := repo.ListJournalSignIns(ctx, domain.JournalMaxLimit)
+	if err != nil || len(signIns) != 0 {
+		t.Fatalf("the use of a link must be one journal entry, an action: sign-ins = %+v, %v", signIns, err)
+	}
 }
