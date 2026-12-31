@@ -19269,6 +19269,11 @@ components:
           type: boolean
           title: Entrusts Key
           default: false
+        billing_tier:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Billing Tier
       additionalProperties: false
       type: object
       required:
@@ -19952,6 +19957,11 @@ components:
               minimum: 1.0
             - type: 'null'
           title: Session Id
+        tool:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Tool
       type: object
       required:
         - provider
@@ -20007,6 +20017,11 @@ components:
         credential_fingerprint:
           type: string
           title: Credential Fingerprint
+        kind:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Kind
       type: object
       required:
         - session_key
@@ -20672,6 +20687,11 @@ components:
               type: array
             - type: 'null'
           title: Local Allowed Global Mcps
+        scopes:
+          anyOf:
+            - $ref: '#/components/schemas/MachineScopes'
+            - type: 'null'
+          title: Scopes
       additionalProperties: false
       type: object
       required:
@@ -21057,6 +21077,11 @@ components:
             type: string
           type: object
           title: Missing
+        missing_kinds:
+          additionalProperties:
+            type: string
+          type: object
+          title: Missing Kinds
       additionalProperties: false
       type: object
       title: MachineDeclIn
@@ -21492,6 +21517,11 @@ components:
               maxLength: 200
             - type: 'null'
           title: Tool
+        description:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Description
       additionalProperties: false
       type: object
       title: PermissionIn
@@ -22221,6 +22251,11 @@ components:
           title: Missing
         metrics:
           $ref: '#/components/schemas/MetricIn'
+        missing_kinds:
+          additionalProperties:
+            type: string
+          type: object
+          title: Missing Kinds
       additionalProperties: false
       type: object
       required:
@@ -22603,6 +22638,11 @@ components:
             - type: integer
             - type: 'null'
           title: Requests
+        prompt_tokens:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Prompt Tokens
       additionalProperties: false
       type: object
       required:
@@ -23163,6 +23203,11 @@ components:
               minimum: 0.0
             - type: 'null'
           title: Limit
+        starts_at:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Starts At
       additionalProperties: false
       type: object
       required:
@@ -23462,6 +23507,53 @@ components:
               type: array
             - type: 'null'
           title: Managed Accounts
+        provider:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Provider
+        accounts:
+          anyOf:
+            - items:
+                $ref: '#/components/schemas/InstallationAccountIn'
+              type: array
+            - type: 'null'
+          title: Accounts
+        missing_kinds:
+          additionalProperties:
+            type: string
+          type: object
+          title: Missing Kinds
+        subscription:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Subscription
+        tested_min_version:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Tested Min Version
+        tested_max_version:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Tested Max Version
+        compat_status:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Compat Status
+        mcp:
+          anyOf:
+            - $ref: '#/components/schemas/InstallationMCP'
+            - type: 'null'
+          title: Mcp
+        parallel_accounts:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Parallel Accounts
       additionalProperties: false
       type: object
       required:
@@ -24619,6 +24711,132 @@ components:
       additionalProperties: false
       type: object
       title: SetToolAccountPreferredToolBody
+    InstallationAccountIn:
+      properties:
+        provider:
+          type: string
+          title: Provider
+        account_key:
+          type: string
+          title: Account Key
+        account_label:
+          type: string
+          title: Account Label
+        account_type:
+          type: string
+          title: Account Type
+        billing_tier:
+          type: string
+          title: Billing Tier
+        models:
+          items:
+            anyOf:
+              - type: string
+              - $ref: '#/components/schemas/ModelIn'
+          type: array
+          title: Models
+        max_slots:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Max Slots
+        available_slots:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Available Slots
+        available:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Available
+        status:
+          type: string
+          title: Status
+        warm:
+          anyOf:
+            - type: boolean
+            - type: 'null'
+          title: Warm
+      additionalProperties: false
+      type: object
+      title: InstallationAccountIn
+    InstallationMCP:
+      properties:
+        project_mode:
+          type: string
+          enum:
+            - injected
+            - native
+            - translated
+            - unsupported
+          title: Project Mode
+        global_scope:
+          type: string
+          enum:
+            - auditable
+            - isolated
+            - unauditable
+          title: Global Scope
+        detected_global_mcps:
+          items:
+            type: string
+          type: array
+          title: Detected Global Mcps
+        global_unreadable:
+          description: 'GlobalUnreadable: a global file of an auditable tool could not be read, so the detected names are not the whole list.'
+          type: boolean
+          title: Global Unreadable
+      additionalProperties: false
+      type: object
+      title: InstallationMCP
+    MachineScopes:
+      properties:
+        state:
+          type: string
+          enum:
+            - not_applicable
+            - ok
+            - unreadable
+          title: State
+        items:
+          items:
+            $ref: '#/components/schemas/OwnerlessScope'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      title: MachineScopes
+    OwnerlessScope:
+      properties:
+        name:
+          type: string
+          title: Name
+        kind:
+          type: string
+          enum:
+            - leftover
+            - shared
+          title: Kind
+        started_at:
+          anyOf:
+            - type: string
+            - type: 'null'
+          title: Started At
+        memory_bytes:
+          anyOf:
+            - type: integer
+            - type: 'null'
+          title: Memory Bytes
+        processes:
+          type: integer
+          title: Processes
+        main_process:
+          type: string
+          title: Main Process
+      additionalProperties: false
+      type: object
+      title: OwnerlessScope
     AlertJSON:
       description: AlertJSON is the wire DTO for a repository review alert.
       type: object

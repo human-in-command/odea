@@ -31,7 +31,7 @@ type connectorSessionMetricRequest struct {
 	Version      string             `json:"version" api:"null,max=40"`
 	Present      json.RawMessage    `json:"present" api:"type=@capabilityMap"`
 	Missing      json.RawMessage    `json:"missing" api:"type=@stringMap"`
-	MissingKinds map[string]string  `json:"missing_kinds" api:"hidden"`
+	MissingKinds map[string]string  `json:"missing_kinds" api:"type=@stringMap"`
 	Metrics      sessionMetricsBody `json:"metrics"`
 	_            *int               `api:"unread,name=contract"`
 }

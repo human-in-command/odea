@@ -13,15 +13,16 @@ import (
 )
 
 type rawInstallationAccount struct {
+	_              struct{}          `api:"name=InstallationAccountIn"`
 	Provider       string            `json:"provider"`
 	AccountKey     string            `json:"account_key"`
-	Key            string            `json:"key"`
+	Key            string            `json:"key" api:"hidden"`
 	AccountLabel   string            `json:"account_label"`
-	Label          string            `json:"label"`
+	Label          string            `json:"label" api:"hidden"`
 	AccountType    string            `json:"account_type"`
-	Type           string            `json:"type"`
+	Type           string            `json:"type" api:"hidden"`
 	BillingTier    string            `json:"billing_tier"`
-	Models         []json.RawMessage `json:"models"`
+	Models         []json.RawMessage `json:"models" api:"items=string|@modelShape"`
 	MaxSlots       *int              `json:"max_slots"`
 	AvailableSlots *int              `json:"available_slots"`
 	Available      *bool             `json:"available"`
@@ -84,7 +85,7 @@ type connectorInstallationsBody struct {
 	Inventory              map[string]json.RawMessage `json:"inventory" api:"null"`
 	System                 map[string]json.RawMessage `json:"system" api:"null"`
 	LocalAllowedGlobalMCPs *[]string                  `json:"local_allowed_global_mcps" api:"null"`
-	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"hidden"`
+	Scopes                 *apiv3.MachineScopes       `json:"scopes" api:"null"`
 	Installations          []rawInstallation          `json:"installations" api:"required,max=20"`
 	Tools                  []rawInstallation          `json:"tools" api:"hidden"`
 }
@@ -203,26 +204,26 @@ type rawInstallation struct {
 	_                  struct{}                     `api:"name=agora__v3__machines__InstallationIn,title=InstallationIn"`
 	Tool               string                       `json:"tool" api:"required,max=40,min=1"`
 	Version            string                       `json:"version" api:"null,max=40"`
-	Provider           string                       `json:"provider" api:"hidden"`
+	Provider           string                       `json:"provider" api:"null"`
 	AccountKey         string                       `json:"account_key" api:"hidden"`
 	AccountLabel       string                       `json:"account_label" api:"hidden"`
 	AccountType        string                       `json:"account_type" api:"hidden"`
-	Accounts           []rawInstallationAccount     `json:"accounts" api:"hidden"`
+	Accounts           []rawInstallationAccount     `json:"accounts" api:"null"`
 	Capabilities       map[string]json.RawMessage   `json:"capabilities" api:"hidden"`
 	Present            map[string]json.RawMessage   `json:"present" api:"type=@capabilityMap"`
 	Missing            map[string]json.RawMessage   `json:"missing" api:"type=@stringMap"`
-	MissingKinds       map[string]string            `json:"missing_kinds" api:"hidden"`
+	MissingKinds       map[string]string            `json:"missing_kinds" api:"type=@stringMap"`
 	Models             []json.RawMessage            `json:"models" api:"max=300,items=string|@modelShape,itemmax=100,itemmin=1"`
-	Subscription       string                       `json:"subscription" api:"hidden"`
+	Subscription       string                       `json:"subscription" api:"null"`
 	Repositories       []json.RawMessage            `json:"repositories" api:"max=500,items=string|@repositoryShape"`
 	Permission         string                       `json:"permission" api:"null,max=40"`
 	Stale              []json.RawMessage            `json:"stale" api:"max=50,items=@staleShape"`
 	Gaps               []json.RawMessage            `json:"gaps" api:"max=10,items=@gapShape"`
-	TestedMinVersion   string                       `json:"tested_min_version" api:"hidden"`
-	TestedMaxVersion   string                       `json:"tested_max_version" api:"hidden"`
-	CompatStatus       string                       `json:"compat_status" api:"hidden"`
-	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"hidden"`
-	ParallelAccounts   *bool                        `json:"parallel_accounts" api:"hidden"`
+	TestedMinVersion   string                       `json:"tested_min_version" api:"null"`
+	TestedMaxVersion   string                       `json:"tested_max_version" api:"null"`
+	CompatStatus       string                       `json:"compat_status" api:"null"`
+	MCP                *apiv3.InstallationMCP       `json:"mcp" api:"null"`
+	ParallelAccounts   *bool                        `json:"parallel_accounts"`
 	AcceptedAccess     *[]apiv3.AcceptedAccess      `json:"accepted_access" api:"items=@acceptedAccessShape,null"`
 	ManagedAccounts    []apiv3.ManagedAccountModels `json:"managed_accounts" api:"items=@managedAccountModelsShape,null"`
 	LaunchConsent      *apiv3.LaunchConsent         `json:"launch_consent" api:"type=@launchConsentShape,null"`

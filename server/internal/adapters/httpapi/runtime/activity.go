@@ -14,7 +14,7 @@ import (
 type connectorActivityPermissionRequest struct {
 	_           struct{} `api:"name=PermissionIn"`
 	Tool        string   `json:"tool" api:"null,max=200"`
-	Description string   `json:"description" api:"hidden"`
+	Description string   `json:"description" api:"null"`
 }
 
 type connectorActivityStateRequest struct {

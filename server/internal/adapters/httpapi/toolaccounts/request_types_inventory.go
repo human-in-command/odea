@@ -130,5 +130,5 @@ type machineShape struct {
 	_            struct{}      `api:"name=MachineDeclIn"`
 	Present      capabilityMap `json:"present"`
 	Missing      stringMap     `json:"missing"`
-	MissingKinds stringMap     `json:"missing_kinds" api:"hidden"`
+	MissingKinds stringMap     `json:"missing_kinds"`
 }
