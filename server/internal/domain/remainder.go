@@ -3,21 +3,12 @@ package domain
 import "strings"
 
 func RemainderReadable(acc ToolAccount, shareRead, shareless bool) bool {
-	if acc.Type != "api" && readProviders[strings.ToLower(strings.TrimSpace(acc.Provider))] {
-		return true
-	}
 	return shareRead || !shareless && declaresQuotaReading(acc.Capabilities)
 }
 
 func PausesOnRefusal(acc ToolAccount) bool {
-	switch EffectiveAccountBillingTier(acc) {
-	case BillingTierFree:
-		return true
-	case BillingTierPaid:
-		return acc.RemainderUnreadable
-	default:
-		return false
-	}
+	properties := standingProperties(acc)
+	return properties.RunsOn != RunsOnMachine && (properties.Price == PriceFree || acc.RemainderUnreadable)
 }
 
 func UnreadableRemainders(accounts []ToolAccount) map[string]bool {

@@ -217,7 +217,7 @@ func TestUnknownFillingsRespectsLocalAndFreeAutoPick(t *testing.T) {
 		{ID: 1, Provider: "local", Type: AccountTypeLocal, BillingTier: BillingTierLocal},
 		{ID: 2, Provider: "opencode", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: true},
 		{ID: 3, Provider: "mistral", Type: AccountTypeSubscription, BillingTier: BillingTierFree, AutoPick: false},
-		{ID: 4, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid},
+		{ID: 4, Provider: "anthropic", Type: AccountTypeSubscription, BillingTier: BillingTierPaid, Capabilities: []byte(`{"present":{"odea/account.quota.read":{}}}`)},
 	}
 	unknown := UnknownFillings(accounts, nil, now)
 	if unknown["local"] {
