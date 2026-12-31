@@ -75,7 +75,7 @@ const forYouOwnerCardsSQL = `
 				SELECT e.id AS "RequestID", e.state AS "RequestState", ta.label AS "Label", ta.provider AS "Provider",
 				       m.name AS "Machine", e.stops_tools AS "StopsTools",
 				       COALESCE(ra.name || '@' || rm.name, '') AS "RequesterHandle", e.thread_id AS "ThreadID",
-				       e.expires_at AS "ExpiresAt"
+				       e.expires_at AS "ExpiresAt", e.created_at AS "RequestedAt"
 				FROM credential_entrustments e
 				JOIN tool_accounts ta ON ta.id = e.tool_account_id
 				JOIN machines m ON m.id = e.machine_id

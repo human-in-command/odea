@@ -65,6 +65,7 @@ import { levelBoxes } from './subscriptions-levels-box.ts';
 import { accessDrawerSection } from './machine-access.ts';
 import { consumptionDrawerSection } from './key-consumption.ts';
 import { keyDrawerSection } from './managed-key.ts';
+import { keyTermsSection } from './key-terms.ts';
 import {
   accountLiveUsage,
   compactTokens,
@@ -514,6 +515,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
   h('div', { class: 'sp-dr-controls' },
     arbitrationSelector(c, manualMsg, onReload)),
   keyDrawerSection(c, onReload),
+  keyTermsSection(c, all, manualMsg, onReload),
   accessDrawerSection(c, onReload),
   consumptionDrawerSection(c),
   windowsSection(c, live),

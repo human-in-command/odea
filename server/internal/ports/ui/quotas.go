@@ -34,6 +34,8 @@ type UIQuotaAccountRow struct {
 	KeyEntrustment        *UIQuotaKeyEntrustment
 	ShareRead             bool
 	Shareless             bool
+	UnusedCredit          domain.UnusedCredit
+	AtZero                domain.AtZero
 }
 
 type UIQuotaMachineRow struct {

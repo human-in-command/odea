@@ -106,6 +106,8 @@ export function recordNetworkRedraw({
   cause,
   view,
   moved = 0,
+  placed,
+  maxTravel,
   nodes = 0,
   durationMs = 0,
 }: {
@@ -113,6 +115,8 @@ export function recordNetworkRedraw({
   cause?: NetworkRedrawCause;
   view?: NetworkRedrawView;
   moved?: number;
+  placed?: number;
+  maxTravel?: number;
   nodes?: number;
   durationMs?: number;
 }) {
@@ -129,6 +133,8 @@ export function recordNetworkRedraw({
     cause: cause ?? activeRedrawCause(),
     view: view ?? currentNetworkRedrawView(),
     moved,
+    placed,
+    maxTravel,
     nodes,
     durationMs,
   });

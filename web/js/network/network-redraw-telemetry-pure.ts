@@ -35,6 +35,8 @@ export interface NetworkRedrawSample {
   cause: NetworkRedrawCause | string;
   view: NetworkRedrawView | string;
   moved?: number;
+  placed?: number;
+  maxTravel?: number;
   nodes?: number;
   durationMs?: number;
 }
@@ -72,7 +74,7 @@ function nonNegativeInt(value: unknown): number {
   return Math.floor(n);
 }
 
-function nonNegativeDuration(value: unknown): number {
+function nonNegativeTenths(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.round(n * 10) / 10;
@@ -81,15 +83,21 @@ function nonNegativeDuration(value: unknown): number {
 export function formatRedrawDetail({
   cause,
   moved,
+  placed,
+  maxTravel,
   nodes,
   view,
 }: {
   cause: NetworkRedrawCause;
   moved: number;
+  placed?: number;
+  maxTravel?: number;
   nodes: number;
   view: NetworkRedrawView;
 }): string {
-  return `cause=${cause} moved=${nonNegativeInt(moved)} nodes=${nonNegativeInt(nodes)} view=${view}`;
+  const added = placed === undefined ? '' : ` placed=${nonNegativeInt(placed)}`;
+  const travel = maxTravel === undefined ? '' : ` max_travel=${nonNegativeTenths(maxTravel)}`;
+  return `cause=${cause} moved=${nonNegativeInt(moved)}${added}${travel} nodes=${nonNegativeInt(nodes)} view=${view}`;
 }
 
 interface PendingRedraw {
@@ -97,6 +105,8 @@ interface PendingRedraw {
   cause: NetworkRedrawCause;
   view: NetworkRedrawView;
   moved: number;
+  placed?: number;
+  maxTravel?: number;
   nodes: number;
   durationMs: number;
   timer: unknown;
@@ -107,6 +117,8 @@ interface NormalizedRedraw {
   cause: NetworkRedrawCause;
   view: NetworkRedrawView;
   moved: number;
+  placed?: number;
+  maxTravel?: number;
   nodes: number;
   durationMs: number;
 }
@@ -124,8 +136,10 @@ function normalizeRedrawSample(sample: NetworkRedrawSample): NormalizedRedraw | 
     cause: sample.cause,
     view: sample.view,
     moved: nonNegativeInt(sample.moved),
+    ...(sample.placed !== undefined && { placed: nonNegativeInt(sample.placed) }),
+    ...(sample.maxTravel !== undefined && { maxTravel: nonNegativeTenths(sample.maxTravel) }),
     nodes: nonNegativeInt(sample.nodes),
-    durationMs: nonNegativeDuration(sample.durationMs),
+    durationMs: nonNegativeTenths(sample.durationMs),
   };
 }
 
@@ -146,6 +160,8 @@ function mergePendingRedraw(existing: PendingRedraw, next: NormalizedRedraw): vo
   existing.cause = next.cause;
   existing.view = next.view;
   existing.moved = Math.max(existing.moved, next.moved);
+  if (next.placed !== undefined) existing.placed = Math.max(existing.placed ?? 0, next.placed);
+  if (next.maxTravel !== undefined) existing.maxTravel = Math.max(existing.maxTravel ?? 0, next.maxTravel);
   existing.nodes = next.nodes;
   existing.durationMs = Math.max(existing.durationMs, next.durationMs);
 }

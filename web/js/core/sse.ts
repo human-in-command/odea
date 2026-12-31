@@ -5,6 +5,7 @@ import type { SseScope } from './sse-pure.ts';
 import type { PushedSession } from './session-values-pure.ts';
 import { accountKeyOfUser, createSharedSseClient } from './sse-shared-pure.ts';
 import type { SseAccountUser, SseBroadcastChannelLike, SseLockManagerLike } from './sse-shared-pure.ts';
+import { shownLive } from './names-hidden.ts';
 import { appEl, showLock } from '../shell/state.ts';
 import { tp } from '../i18n/i18n-pure.ts';
 import { COLOR_EVENT } from '../projects/project-catalog.ts';
@@ -35,13 +36,14 @@ const client = createSharedSseClient({
   setSseConnected,
   // Stream-originated signals may be rate-limited by views (unlike user actions).
   dispatchChange: (scope: SseScope) => {
-    if (scope.projectColor) {
-      window.dispatchEvent(new CustomEvent(COLOR_EVENT, { detail: { ...scope.projectColor, color: null } }));
-    }
+    const painted = scope.projectColor && shownLive(scope.projectColor);
+    if (painted) window.dispatchEvent(new CustomEvent(COLOR_EVENT, { detail: { ...painted, color: null } }));
     signal({ ...scope, stream: true });
   },
-  dispatchValues: (sessions: PushedSession[]) => window.dispatchEvent(
-    new CustomEvent('odea:values', { detail: sessions })),
+  dispatchValues: (sessions: PushedSession[]) => {
+    const detail = shownLive(sessions);
+    if (detail) window.dispatchEvent(new CustomEvent('odea:values', { detail }));
+  },
   onRemoteSignOut: () => {
     if (appEl && !appEl.hidden) showLock(tp('core.session_ended_lock'));
   },

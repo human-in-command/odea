@@ -231,6 +231,9 @@ export interface Apiv3AnnouncementTeam {
 /** Go: odea/shared/apiv3.AnnouncementWireState */
 export type Apiv3AnnouncementWireState = 'open' | 'taken';
 
+/** Go: odea/shared/apiv3.AtZero */
+export type Apiv3AtZero = 'bills' | 'stops';
+
 /** Go: odea/shared/apiv3.AttachedDocSummary */
 export interface Apiv3AttachedDocSummary {
   id: number;
@@ -1668,7 +1671,7 @@ export interface Apiv3ExternalMark {
 }
 
 /** Go: odea/shared/apiv3.ForYouHistoryKind */
-export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'launch_consent' | 'permission' | 'project_alert';
+export type Apiv3ForYouHistoryKind = 'agent_invite' | 'deck' | 'enrollment' | 'gateway_proposal' | 'join_request' | 'key_entrustment' | 'launch_consent' | 'permission' | 'project_alert';
 
 /** Go: odea/shared/apiv3.ForYouHistoryOutcome */
 export type Apiv3ForYouHistoryOutcome = 'answered' | 'answered_elsewhere' | 'approved' | 'denied' | 'expired' | 'failed' | 'kept' | 'restored' | 'seen' | 'superseded' | 'withdrawn';
@@ -2728,6 +2731,8 @@ export interface Apiv3OverviewToolAccount {
   billing_tier_override_at: string | null;
   preferred_tool: string | null;
   prompt_cache_ttl: Apiv3PromptCacheChoice | null;
+  unused_credit: Apiv3UnusedCredit | null;
+  at_zero: Apiv3AtZero | null;
   created_at: string;
   plan: string | null;
   manual_only: boolean;
@@ -4474,6 +4479,9 @@ export interface Apiv3UnmergeResponse {
 
 /** Go: odea/shared/apiv3.UnreadPart */
 export type Apiv3UnreadPart = 'account_aliases' | 'account_choices' | 'account_usage' | 'agent_identities' | 'auto_handoff_count' | 'awaiting_human' | 'confirmed_roots' | 'cycle_volumes' | 'ended_sessions' | 'handoffs' | 'human_wakeup' | 'ignored_repositories' | 'installations' | 'last_messages' | 'launch_threads' | 'machine_choices' | 'machine_load' | 'machine_tokens' | 'measured_since' | 'merge_targets' | 'message_counts' | 'open_sessions' | 'project_commands' | 'project_index' | 'quota_history' | 'quotas' | 'repo_colors' | 'scheduled_wakeups' | 'session_actions' | 'session_activity' | 'session_launches' | 'session_lineage' | 'session_projects' | 'session_threads' | 'subscriptions' | 'successor_presence' | 'takeovers' | 'thread_links' | 'thread_projects' | 'thread_sheet' | 'thread_subjects' | 'token_activity' | 'tool_accounts';
+
+/** Go: odea/shared/apiv3.UnusedCredit */
+export type Apiv3UnusedCredit = 'kept' | 'lost';
 
 /** Go: odea/shared/apiv3.UpdateRequestStatusInner */
 export interface Apiv3UpdateRequestStatusInner {
@@ -10117,6 +10125,7 @@ export interface UiForYouKeyEntrustmentJSON {
   stops_tools: string[] | null;
   requester: string;
   thread_id: number | null;
+  requested_at: string;
   expires_at: string;
 }
 
@@ -11751,6 +11760,13 @@ export interface UiSetBillingTierResponse {
   billing_tier_override_at: string | null;
 }
 
+/** Go: odea/server/internal/adapters/httpapi/ui.setKeyTermsResponse */
+export interface UiSetKeyTermsResponse {
+  account_id: number;
+  unused_credit: Apiv3UnusedCredit | null;
+  at_zero: Apiv3AtZero | null;
+}
+
 /** Go: odea/server/internal/adapters/httpapi/ui.setModeResponse */
 export interface UiSetModeResponse {
   account_id: number;
@@ -12586,6 +12602,7 @@ export interface Routes {
   'POST /api/v3/ui/tool-accounts/{account_id}/billing-tier': UiSetBillingTierResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/detach': UiDetachToolAccountResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/end': UiEndToolAccountResponse;
+  'POST /api/v3/ui/tool-accounts/{account_id}/key-terms': UiSetKeyTermsResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/marks': UiToolAccountMarksResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/mode': UiSetModeResponse;
   'POST /api/v3/ui/tool-accounts/{account_id}/preferred-tool': UiSetPreferredToolResponse;

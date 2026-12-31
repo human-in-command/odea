@@ -183,7 +183,11 @@ func (r *SessionRepo) cleanupEndedSessionThreads(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	if hibernated {
+	beingReplaced, err := isRefusedReliefBeingReplaced(ctx, q, sessionID)
+	if err != nil {
+		return err
+	}
+	if hibernated || beingReplaced {
 		// Keep open threads, creator role, and mandates intact while the
 		// session sleeps in a hibernated handoff awaiting wake-up.
 		return nil

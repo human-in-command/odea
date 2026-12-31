@@ -190,6 +190,9 @@ func FormatDelegatedDecider(actor Actor) string {
 }
 
 func EffectiveDelegatedAccountTier(account DelegatedToolAccount) BillingTier {
+	if BillsAtZero(ToolAccount{Type: account.Type, AtZero: account.AtZero}) {
+		return BillingTierPaid
+	}
 	rawOverride := strings.TrimSpace(string(account.BillingTierOverride))
 	if rawOverride != "" && !IsValidBillingTierOverride(rawOverride) {
 		return BillingTierPaid
