@@ -247,30 +247,52 @@ func (s *Service) followSessionToWrite(ctx context.Context, actor domain.Actor, 
 	if !moved {
 		relay = named
 	}
-	relay, _, live, err := domain.ResolveLiveHandoffSuccessor(relay, func(sessionID int64) (domain.SessionDetail, bool, error) {
+	current := relay
+	relay, _, live, err := domain.ResolveLiveHandoffSuccessor(current, func(sessionID int64) (domain.SessionDetail, bool, error) {
 		return s.stores.AgentResolution.ResolveHandoffSuccessor(ctx, actor.UserID, sessionID)
 	})
 	if err != nil {
 		return domain.SessionDetail{}, nil, err
 	}
 	if !live {
-		hint := "Pick a live session of this agent with `odea pulse`."
-		if actor.Kind == domain.ActorOperator {
-			hint = "Pick an active session of this agent."
-		}
-		if others, lErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, named.AgentID); lErr == nil && len(others) > 0 { // best effort: only the hint of the refusal is poorer
-			hint = "Live sessions of this agent: " + formatSessionList(others) + "."
+		why := fmt.Sprintf("Session %s#%s has ended.", named.Handle(), named.Code)
+		handedOver := current.ID != named.ID && named.EndedAt == nil
+		if handedOver {
+			why = fmt.Sprintf("Session %s#%s has ended: %s#%s handed over to it.", current.Handle(), current.Code, named.Handle(), named.Code)
 		}
 		return domain.SessionDetail{}, nil, domain.Conflict(
 			apiv3.CodeSessionEnded,
-			fmt.Sprintf("Session %s#%s has ended.", named.Handle(), named.Code),
-			hint,
+			why,
+			s.endedRelayHint(ctx, actor, named.AgentID, handedOver),
 		)
 	}
 	if relay.Code == named.Code {
 		return relay, nil, nil
 	}
 	return relay, &domain.SessionRedirect{FromCode: named.Code, ToCode: relay.Code}, nil
+}
+
+func (s *Service) endedRelayHint(ctx context.Context, actor domain.Actor, agentID int64, handedOver bool) string {
+	others, listErr := s.stores.AgentResolution.ListLiveSessionsByAgent(ctx, actor.UserID, agentID)
+	var reachable []domain.SessionDetail
+	if listErr == nil { // best effort: only the hint of the refusal is poorer
+		for _, other := range others {
+			_, moved, _, err := s.stores.AgentResolution.ResolveRelayToWrite(ctx, actor.UserID, other.ID, "")
+			if err == nil && !moved {
+				reachable = append(reachable, other)
+			}
+			handedOver = handedOver || moved
+		}
+	}
+	switch {
+	case len(reachable) > 0:
+		return "Live sessions of this agent: " + formatSessionList(reachable) + "."
+	case handedOver:
+		return "No session takes over from it: post in the thread without naming this session, or write to another agent."
+	case actor.Kind == domain.ActorOperator:
+		return "Pick an active session of this agent."
+	}
+	return "Pick a live session of this agent with `odea pulse`."
 }
 
 func collectSessionRedirects(targets []resolvedTarget) []domain.SessionRedirect {
