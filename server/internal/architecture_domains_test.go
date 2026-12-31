@@ -21,19 +21,20 @@ const maxPortInterfaceMethods = 6
 // Keys define the closed set of known domains; values list the other app
 // sub-packages a domain may import (in addition to app/shared).
 var domainAllowedDeps = map[string][]string{
-	"incidents":     nil,
-	"projects":      nil,
-	"auth":          nil,
-	"machines":      nil,
-	"memory":        nil,
-	"session":       nil,
-	"content":       nil,
-	"ui":            nil,
-	"messaging":     {"content"},
-	"runtime":       {"messaging"},
-	"orchestration": {"messaging", "content", "incidents", "runtime"},
-	"handoff":       {"orchestration", "messaging", "runtime"},
-	"worker":        {"orchestration", "handoff"},
+	"incidents":    nil,
+	"projects":     nil,
+	"auth":         nil,
+	"machines":     nil,
+	"memory":       nil,
+	"session":      nil,
+	"content":      nil,
+	"ui":           nil,
+	"messaging":    {"content"},
+	"runtime":      {"messaging"},
+	"toolaccounts": nil,
+	"launch":       {"toolaccounts", "messaging", "content", "incidents", "runtime"},
+	"handoff":      {"launch", "toolaccounts", "messaging", "runtime"},
+	"worker":       {"launch", "toolaccounts", "handoff"},
 }
 
 var flatHTTPAPIAllowlist = map[string]bool{
@@ -643,7 +644,7 @@ func TestDomainArchitectureRules(t *testing.T) {
 		root, base := seedDomainTree(t)
 		writeSource(t, root, "server/internal/app/shared/crypto.go", "package shared\nimport \"odea/server/internal/ports\"\nvar _ ports.Clock\n")
 		writeSource(t, root, "server/internal/app/incidents/svc.go", "package incidents\nimport \"odea/server/internal/ports/incidents\"\nvar _ incidents.Repo\n")
-		writeSource(t, root, "server/internal/app/orchestration/svc.go", "package orchestration\nimport (\n\"odea/server/internal/app/incidents\"\n\"odea/server/internal/app/shared\"\n)\nvar _ = incidents.X\nvar _ = shared.Y\n")
+		writeSource(t, root, "server/internal/app/launch/svc.go", "package launch\nimport (\n\"odea/server/internal/app/incidents\"\n\"odea/server/internal/app/shared\"\n)\nvar _ = incidents.X\nvar _ = shared.Y\n")
 		writeSource(t, root, "server/internal/adapters/httpapi/httpx/json.go", "package httpx\nimport \"odea/server/internal/ports\"\nvar _ ports.Clock\n")
 		writeSource(t, root, "server/internal/adapters/httpapi/incidents/h.go", "package incidents\nimport (\n\"odea/server/internal/adapters/httpapi/httpx\"\n\"odea/server/internal/app/incidents\"\n\"odea/server/internal/ports/incidents\"\n)\nvar _ = httpx.X\nvar _ = incidents.Y\n")
 		expectPass(t, checkDomainArchitecture(root, base))
