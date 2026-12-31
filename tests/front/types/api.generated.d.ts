@@ -8354,27 +8354,6 @@ export interface OrchestrationConnectorQuotasResponseJSON {
   items: Apiv3QuotaWindow[] | null;
 }
 
-/** Go: odea/server/internal/adapters/httpapi/orchestration.connectorWaitResponseJSON */
-export interface OrchestrationConnectorWaitResponseJSON {
-  sessions: Apiv3ConnectorWaitSessionPage[] | null;
-  rejected: Apiv3ConnectorWaitRejected[] | null;
-  actions: Apiv3Action[] | null;
-  woken: boolean;
-  to_reread: boolean;
-  server_time: string;
-  served_version?: string;
-}
-
-/** Go: odea/server/internal/adapters/httpapi/orchestration.decidePermissionResponseJSON */
-export interface OrchestrationDecidePermissionResponseJSON {
-  id: number;
-  request_id: string;
-  state: Apiv3PermissionRequestState;
-  decision: Apiv3PermissionDecision | null;
-  reason: string | null;
-  decided_at: string | null;
-}
-
 /** Go: odea/server/internal/adapters/httpapi/orchestration.levelsPanelAccountJSON */
 export interface OrchestrationLevelsPanelAccountJSON {
   id: number;
@@ -8760,6 +8739,27 @@ export interface PushDriftsPayload {
 export interface RefusalCount {
   code: string;
   count: number;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/runtime.connectorWaitResponseJSON */
+export interface RuntimeConnectorWaitResponseJSON {
+  sessions: Apiv3ConnectorWaitSessionPage[] | null;
+  rejected: Apiv3ConnectorWaitRejected[] | null;
+  actions: Apiv3Action[] | null;
+  woken: boolean;
+  to_reread: boolean;
+  server_time: string;
+  served_version?: string;
+}
+
+/** Go: odea/server/internal/adapters/httpapi/runtime.decidePermissionResponseJSON */
+export interface RuntimeDecidePermissionResponseJSON {
+  id: number;
+  request_id: string;
+  state: Apiv3PermissionRequestState;
+  decision: Apiv3PermissionDecision | null;
+  reason: string | null;
+  decided_at: string | null;
 }
 
 /** Go: odea/server/internal/adapters/httpapi/httpx.ServiceItemJSON */
@@ -12209,7 +12209,7 @@ export interface Routes {
   'POST /api/v3/connector/turn-failures': Apiv3TurnFailureResponse;
   'POST /api/v3/connector/turn-success': Apiv3TurnSuccessResponse;
   'POST /api/v3/connector/usage': Apiv3CommandUsageAcceptedResponse;
-  'POST /api/v3/connector/wait': OrchestrationConnectorWaitResponseJSON;
+  'POST /api/v3/connector/wait': RuntimeConnectorWaitResponseJSON;
   'POST /api/v3/enroll': Apiv3EnrollResponse;
   'POST /api/v3/enroll/installation': Apiv3InstallationEnrollResponse;
   'POST /api/v3/enroll/installation/verify': Apiv3InstallationVerifyResponse;
@@ -12352,7 +12352,7 @@ export interface Routes {
   'POST /api/v3/ui/passkeys/register': AuthPasskeyIDLabelJSON;
   'POST /api/v3/ui/passkeys/{factor_id}/withdraw': AuthPasskeyWithdrawJSON;
   'POST /api/v3/ui/pending-invites/{invite_id}/decide': UiPendingInviteDecidedJSON;
-  'POST /api/v3/ui/permissions/{id}/answer': OrchestrationDecidePermissionResponseJSON;
+  'POST /api/v3/ui/permissions/{id}/answer': RuntimeDecidePermissionResponseJSON;
   'POST /api/v3/ui/projects': Apiv3ProjectView;
   'POST /api/v3/ui/projects/alerts/{alert_id}/resolve': AlertJSON;
   'POST /api/v3/ui/projects/same': Apiv3DeclareSameResponse;
