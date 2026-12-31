@@ -440,6 +440,7 @@ func (rt *Router) uiDeps() uihttp.Deps {
 			}
 			return toHTTPXPlanTokenTotals(totals), start, nil
 		}
+		d.GetOwnerKeyUsage = rt.deps.Sessions.GetOwnerKeyUsage
 		d.GetOwnerAccountUsageSummary = func(ctx context.Context, ownerUserID int64, now time.Time) httpx.OwnerAccountUsageSummary {
 			sum, err := rt.deps.Sessions.GetOwnerAccountUsageSummary(ctx, ownerUserID, now)
 			if !shared.NewUnreadParts(rt.deps.Logger).Read(ctx, apiv3.UnreadPartAccountUsage, err) {

@@ -55370,6 +55370,7 @@ components:
         - billing_tier
         - billing_tier_override
         - billing_tier_override_at
+        - consumption
         - credential_custody
         - credential_fingerprint
         - credential_state
@@ -55437,6 +55438,10 @@ components:
           type:
             - string
             - 'null'
+        consumption:
+          anyOf:
+            - $ref: '#/components/schemas/UiQuotaKeyConsumption'
+            - type: 'null'
         credential_custody:
           type: string
           enum:
@@ -55680,6 +55685,32 @@ components:
           type:
             - string
             - 'null'
+    UiQuotaConsumptionPeriod:
+      type: object
+      required:
+        - cost_usd
+        - period
+        - tokens
+        - unpriced_models
+      properties:
+        cost_usd:
+          type:
+            - number
+            - 'null'
+        period:
+          type: string
+          enum:
+            - 30d
+            - 7d
+            - today
+        tokens:
+          type: integer
+        unpriced_models:
+          type:
+            - array
+            - 'null'
+          items:
+            type: string
     UiQuotaForecast:
       description: quotaForecast is the typed forecast object (null when history is too short).
       type: object
@@ -55775,6 +55806,24 @@ components:
           type: string
         since_min:
           type: integer
+    UiQuotaKeyConsumption:
+      type: object
+      required:
+        - periods
+        - state
+      properties:
+        periods:
+          type:
+            - array
+            - 'null'
+          items:
+            $ref: '#/components/schemas/UiQuotaConsumptionPeriod'
+        state:
+          type: string
+          enum:
+            - measured
+            - never_used
+            - unreadable
     UiQuotaMachineAccess:
       type: object
       required:

@@ -283,6 +283,10 @@ func (s *Service) GetOwnerAccountUsageSummary(
 	return s.stores.AccountUsage.ListOwnerAccountUsageSummary(ctx, ownerUserID, now)
 }
 
+func (s *Service) GetOwnerKeyUsage(ctx context.Context, ownerUserID int64, accountIDs []int64, since, until time.Time) (domain.KeyUsage, error) {
+	return s.stores.AccountUsage.ListOwnerKeyUsage(ctx, ownerUserID, accountIDs, since, until)
+}
+
 func formatUsageLauncher(requesterHandle string) string {
 	launcher := requesterHandle
 	if idx := strings.IndexByte(launcher, '@'); idx > 0 {

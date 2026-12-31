@@ -75,10 +75,13 @@ function popoverHead(item: PopoverEntry, model: ReturnType<typeof ribbonCardMode
 function popoverVolumes(item: PopoverEntry, model: ReturnType<typeof ribbonCardModel>): HTMLElement|null {
   const outOfService = model.state === 'suspended' || model.state === 'unconnected'
     || model.state === 'offline' || model.state === 'tool_unconfirmed';
-  if (outOfService) return null;
+  const cost = model.cost
+    ? h('div', { class: 'pl-pop-vol-line' }, h('span', { class: 'pl-pop-vol-val', text: model.cost })) : null;
+  if (outOfService) return cost ? h('div', { class: 'pl-pop-volume' }, cost) : null;
   const vol7 = volumeLine(item.usage7d, { sessions: true });
-  if (!model.volume && !vol7) return null;
+  if (!model.volume && !vol7 && !cost) return null;
   return h('div', { class: 'pl-pop-volume' },
+    cost,
     model.volume ? h('div', { class: 'pl-pop-vol-line' },
       h('span', { class: 'pl-pop-vol-lbl', text: tp('forfaits.vol_24h') }),
       h('span', { class: 'pl-pop-vol-val', text: model.volume })) : null,

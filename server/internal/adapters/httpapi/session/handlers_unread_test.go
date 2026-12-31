@@ -103,3 +103,7 @@ func TestPulseReturnsTheErrorOfTheOpenSessionsRead(t *testing.T) {
 		t.Fatalf("GET /api/v3/pulse = %d, want 500: %s", code, raw)
 	}
 }
+
+func (r failingUsageRepo) ListOwnerKeyUsage(context.Context, int64, []int64, time.Time, time.Time) (domain.KeyUsage, error) {
+	return domain.KeyUsage{}, nil
+}

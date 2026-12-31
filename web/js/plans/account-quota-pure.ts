@@ -10,6 +10,7 @@ export type SubscriptionAccount = {
   detected_billing_tier?: string|null;
   plan?: string|null;
   preferred_tool?: string|null;
+  consumption?: import('./key-consumption-pure.ts').KeyConsumption|null;
   suspended?: boolean;
   manual_only?: boolean;
   credential_custody?: import('../../../tests/front/types/api.generated.js').Apiv3CredentialCustody|null;

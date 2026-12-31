@@ -65,6 +65,7 @@ import { providerCache, TOOLS } from '../core/tools.ts';
 import { isMultiQuota, quotaGaugeBlocks } from './subscriptions-quota-rows.ts';
 import { levelBoxes } from './subscriptions-levels-box.ts';
 import { accessDrawerSection } from './machine-access.ts';
+import { consumptionDrawerSection } from './key-consumption.ts';
 import { keyDrawerSection } from './managed-key.ts';
 import {
   accountLiveUsage,
@@ -519,6 +520,7 @@ export function renderAccountDrawer({ account: c, all, view, onClose, onReload }
     arbitrationSelector(c, manualMsg, onReload)),
   keyDrawerSection(c, onReload),
   accessDrawerSection(c, onReload),
+  consumptionDrawerSection(c),
   windowsSection(c, live),
   fillingHistoryBlock(c, view, live),
   cacheSection(c, all, manualMsg, onReload),

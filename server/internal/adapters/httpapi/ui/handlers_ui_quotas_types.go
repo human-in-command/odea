@@ -121,6 +121,19 @@ type quotaAccountItem struct {
 	CredentialUpdatedAt     *string                      `json:"credential_updated_at"`
 	MeasurementCapabilities quotaMeasurementCapabilities `json:"measurement_capabilities"`
 	MachineAccess           []quotaMachineAccess         `json:"machine_access"`
+	Consumption             *quotaKeyConsumption         `json:"consumption"`
+}
+
+type quotaKeyConsumption struct {
+	State   domain.KeyConsumptionState `json:"state"`
+	Periods []quotaConsumptionPeriod   `json:"periods"`
+}
+
+type quotaConsumptionPeriod struct {
+	Period         domain.ConsumptionPeriod `json:"period"`
+	Tokens         int64                    `json:"tokens"`
+	CostUSD        *float64                 `json:"cost_usd"`
+	UnpricedModels []string                 `json:"unpriced_models"`
 }
 
 // quotasResponse is the top-level GET /api/v3/ui/quotas payload.

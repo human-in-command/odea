@@ -411,6 +411,9 @@ func (h *Handler) ComputeQuotaAccounts(ctx context.Context, userID int64, now ti
 	for i := range accounts {
 		enrichQuotaAccess(&accounts[i], accountsIn[i], machines)
 	}
+	if includeUsage {
+		unread = h.attachKeyConsumption(ctx, userID, now, accounts, unread)
+	}
 	return accounts, unread, nil
 }
 
