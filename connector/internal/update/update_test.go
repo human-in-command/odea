@@ -44,7 +44,6 @@ func TestSignature(t *testing.T) {
 	if VerifySignature(nil, KeyID(pub), "0.2.0", "linux-amd64", sha, sig) == nil {
 		t.Fatal("sans clé embarquée : acceptée")
 	}
-	// The signed bytes, identical to those of tools/odea-publish.
 	if string(SignedMessage("1.0.0", "linux-amd64", "ab")) != "agora-poste\n1.0.0\nlinux-amd64\nab\n" {
 		t.Fatal("octets signés")
 	}
@@ -117,7 +116,6 @@ func TestPick(t *testing.T) {
 	if c, _ := Pick(m, "thinkpad", State{}); c != nil {
 		t.Fatal("publiée pour host seule")
 	}
-	// What Odea answers a machine the version is not published for yet.
 	m.Machines = &[]string{"other machines"}
 	if c, _ := Pick(m, "host", State{}); c != nil {
 		t.Fatal("published for other machines")
@@ -128,7 +126,6 @@ func TestPick(t *testing.T) {
 	}
 }
 
-// inMemory answers the calls of a connector without a server.
 type inMemory func(*http.Request) (*http.Response, error)
 
 func (f inMemory) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
@@ -177,22 +174,17 @@ func TestPinPublicationKeyTOFU(t *testing.T) {
 	if _, found := keys[KeyID(pub1)]; !found {
 		t.Fatal("clé épinglée introuvable dans ClesDepuisConfig")
 	}
-	// Idempotent on the same key.
 	ok, err = PinPublicationKey(cfg, b1)
 	if err != nil || ok {
 		t.Fatalf("ré-épinglage même clé : ok=%v err=%v", ok, err)
 	}
-	// Strict refusal if another key is proposed (TOFU).
 	if ok, err := PinPublicationKey(cfg, b2); err == nil || ok {
 		t.Fatalf("remplacement silencieux accepté : ok=%v err=%v", ok, err)
 	}
 }
 
 func TestInjectedKeyWithoutTOFU(t *testing.T) {
-	// Machine already enrolled before TOFU: ~/.odea/config.json exists but
-	// carries no `cle_publication` field. A binary compiled with `-ldflags
-	// -X odea/connector/internal/update.ExtraKeys=<b64>` must accept an
-	// update signed by this injected key, and refuse any other key.
+	// A machine enrolled before TOFU has a config.json without `cle_publication`: the injected key must still be accepted.
 	injectedPub, injectedPriv, err := ed25519.GenerateKey(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -206,8 +198,6 @@ func TestInjectedKeyWithoutTOFU(t *testing.T) {
 	ExtraKeys = base64.StdEncoding.EncodeToString(injectedPub)
 
 	cfgSansCle := filepath.Join(t.TempDir(), "config.json")
-	// Simulates a historical machine enrolled before TOFU (config.json
-	// without cle_publication).
 	if err := os.WriteFile(cfgSansCle, []byte("{\"url\":\"https://odea.example.com\",\"token\":\"tok\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -228,8 +218,7 @@ func TestInjectedKeyWithoutTOFU(t *testing.T) {
 	}
 }
 
-// TestManifestLegacyDecode: absent and null optional fields, unknown fields and
-// an unknown key are read as before; Pick sees no staging.
+// Legacy manifests still decode: absent or null optional fields and unknown fields are read as before.
 func TestManifestLegacyDecode(t *testing.T) {
 	for name, raw := range map[string]string{
 		"absent":  `{"format":1,"version":"2.0.0","published_at":"x","key_id":"k","targets":{"a":{"url":"u","sha256":"h","size":1,"signature":"s","extra":1}},"future":true}`,

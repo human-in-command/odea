@@ -1,5 +1,3 @@
-// The "my session" operations: whoami, role, presence,
-// welcome, context, capabilities, effort, handoff note.
 package operations
 
 import (
@@ -108,9 +106,7 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 		l += " (" + at + ")"
 	}
 	l += " — recognized by " + sourceWord(i.Source) + " (" + i.Detail + ")"
-	// the share of context of the calling session, read at Odea's — the
-	// identity never waits for it (timingMeasure bounds the call). The same
-	// response carries its spawned sessions that are still alive.
+	// The identity line never waits for the share of context: the call is bounded by timingMeasure.
 	self, rawBody, err := g.selfOf()
 	var m apiv3.SessionMetricsView
 	if self != nil {
@@ -148,8 +144,6 @@ func (g *Operations) self(_ A, _ *string) (Output, error) {
 	return Output{Text: l + "\n" + contextLineFor(m, err, canMeasure) + launchedLinesWithRaw(launchedList, rawLaunched), Raw: raw}, nil
 }
 
-// sourceWord: how the session was recognized, as the identity line says
-// it. The source keeps its internal name everywhere else.
 func sourceWord(source string) string {
 	if source == "ascendance" {
 		return "ancestry"
@@ -191,10 +185,6 @@ func elapsedSecondsFromRFC3339(raw string) (int64, bool) {
 	return sec, true
 }
 
-// launchedLinesWithRaw: the sessions this one (or the lineage it succeeds)
-// spawned and that are still alive — action number, role, code, thread, since
-// when, last activity; the command to terminate them. Nothing when there are
-// none: `odea whoami` stays short.
 func launchedLinesWithRaw(launchedList []apiv3.SessionLaunchedItem, rawLaunched json.RawMessage) string {
 	if len(launchedList) == 0 {
 		return ""
@@ -241,8 +231,6 @@ func launchedLinesWithRaw(launchedList []apiv3.SessionLaunchedItem, rawLaunched 
 	return b.String()
 }
 
-// ago: "just now", "12 min ago", "1 h 05 ago", "3 d ago" (beyond two
-// days, hours no longer help).
 func ago(sec int64) string {
 	switch {
 	case sec < 60:
@@ -253,19 +241,14 @@ func ago(sec int64) string {
 	return HumanDuration(sec) + " ago"
 }
 
-// timingMeasure: the maximum wait for the share of context in `odea moi` —
-// its identity line never waits for it (2-3 s at most). A variable for
-// tests.
+// Maximum wait for the share of context in `odea moi` (2-3 s at most): the identity line never waits for it.
+// A variable so that tests can shorten it.
 var timingMeasure = 2500 * time.Millisecond
 
-// errMeasureTimeout: the measurement did not come in time (the call goes on in
-// the background, its response is lost).
+// The call goes on in the background after the wait ends, and its response is lost.
 var errMeasureTimeout = errors.New("measurement not received in time")
 
-// selfOf: what Odea knows of ITS session (GET /api/v3/sessions/{id}/capabilities,
-// the route of `odea context`) — its `metrics` view, its `launched` —
-// without ever waiting more than timingMeasure. A nil object: Odea did not
-// answer (err), or nothing to read.
+// Never waits longer than timingMeasure. A nil object: Odea did not answer (err), or there is nothing to read.
 func (g *Operations) selfOf() (*apiv3.SessionCapabilitiesResponse, json.RawMessage, error) {
 	type rep struct {
 		m   *apiv3.SessionCapabilitiesResponse
@@ -290,12 +273,8 @@ func (g *Operations) selfOf() (*apiv3.SessionCapabilitiesResponse, json.RawMessa
 	}
 }
 
-// contextLine: the share of context of the calling session, in one line —
-// "context: 43% (430 k / 1 M)", its age when the value is more than a few
-// minutes old; without a measurement, "no measurement (the tool does not
-// give it)". The contract held: a cumulative total is never compared to a
-// window, a failure says its reason. `err`: Odea did not answer (or not in
-// time) — said, never silent.
+// A cumulative total is never compared to a window, and a failure says its reason.
+// err: Odea did not answer (or not in time), said and never silent.
 func contextLine(m apiv3.SessionMetricsView, err error) string {
 	return contextLineFor(m, err, false)
 }
@@ -340,8 +319,6 @@ func contextLineFor(m apiv3.SessionMetricsView, err error, canMeasure bool) stri
 	return l + metricAge(age)
 }
 
-// metricAge: the age of the value when it is more than a few minutes old —
-// "· measured 12 min ago"; a fresh value does not say it.
 func metricAge(age *int) string {
 	if age == nil || *age < 300 {
 		return ""
@@ -435,9 +412,8 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 			text = strings.TrimRight(fb, "\n")
 		}
 	}
-	// the wake-up line comes from the connector, which knows whether it
-	// delivers to the session (the server no longer says it) — added like
-	// the hook.
+	// The wake-up line comes from the connector: only it knows whether it delivers to the session
+	// (the server no longer says so). It is added like the hook.
 	if g.wakeupLines != nil {
 		if l := g.wakeupLines(); len(l) > 0 {
 			text += "\n" + strings.Join(l, "\n")
@@ -446,9 +422,7 @@ func (g *Operations) sheet(a A, _ *string) (Output, error) {
 	return Output{Text: text, Raw: raw}, nil
 }
 
-// servedSheet: the welcome sheet as the tool received it, byte for byte (the
-// text the connector served and pushed to Odea), then a line: when, by
-// which tool, its size against the tool's cap.
+// The welcome sheet byte for byte, as the tool received it: the connector pushed exactly this text to Odea.
 func (g *Operations) servedSheet() (Output, error) {
 	var r apiv3.SessionServedWelcomeResponse
 	raw, err := g.getRuntime(fmt.Sprintf("/api/v3/sessions/%d/served-welcome", g.sid), &r)

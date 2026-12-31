@@ -1,8 +1,7 @@
 package zcodevault
 
-// Completes the OAuth vault: the desktop app's sign-in (3.16.3) writes the
-// `oauth:zai:*` entries but not `account-provider:<pid>:identity`, which
-// engine 0.17.0 needs to judge a provider entitled (measured on Windows).
+// The desktop app's sign-in (3.16.3) writes the `oauth:zai:*` entries but not `account-provider:<pid>:identity`,
+// which engine 0.17.0 needs to judge a provider entitled (measured on Windows).
 
 import (
 	"crypto/aes"
@@ -19,7 +18,6 @@ import (
 	"time"
 )
 
-// Shared with the zcode tool package.
 const (
 	ZaiFamily      = "zai"
 	BigmodelFamily = "bigmodel"
@@ -28,8 +26,7 @@ const (
 	bigmodelUserInfoEntry    = "oauth:bigmodel:user_info"
 )
 
-// CompleteIdentity completes the vault at path for an OAuth account. The pid must
-// be the catalogue's: the engine reads only account-provider:<providerId>:identity,
+// The pid must be the catalogue's: the engine reads only account-provider:<providerId>:identity,
 // and oauth:active_provider holds a family, never a pid.
 func CompleteIdentity(path, providerID string) ([]string, error) {
 	vault, err := readVault(path)
@@ -39,7 +36,7 @@ func CompleteIdentity(path, providerID string) ([]string, error) {
 	family, err := oauthFamily(vault)
 	if err != nil {
 		if errors.Is(err, ErrNoEntry) {
-			return nil, nil // vault of another form (plan key): nothing to complete
+			return nil, nil
 		}
 		return nil, err
 	}
@@ -66,7 +63,7 @@ func CompleteIdentity(path, providerID string) ([]string, error) {
 	if len(toWrite) == 0 {
 		return nil, nil
 	}
-	// Safety copy before the first write; its name's second keeps a rerun from overwriting it.
+	// Safety copy before the first write; the second in its name keeps a rerun from overwriting it.
 	backup := path + ".avant-completion-" + time.Now().Format("20060102T150405")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -105,8 +102,7 @@ func CompleteIdentity(path, providerID string) ([]string, error) {
 
 const OAuthSourceFamily = "oauth"
 
-// oauthFamily picks the family of the OAuth account; active_provider only decides
-// when both are present, and holds a family, never a pid.
+// active_provider only decides when both are present, and holds a family, never a pid.
 func oauthFamily(vault map[string]string) (string, error) {
 	_, zai := vault[ZaiAccessTokenEntry]
 	_, bigmodel := vault[bigmodelAccessTokenEntry]
@@ -173,7 +169,7 @@ func identityFromUserInfo(vault map[string]string, family string) (string, error
 	return "", errors.New("user_info: missing user_id (identity not derived)")
 }
 
-// Random IV: the machine only writes the vault here; EncryptVault is the test vector.
+// Random IV: the machine only writes the vault here.
 func encryptFresh(plain string) (string, error) {
 	key := sha256.Sum256([]byte(vaultSecret()))
 	block, err := aes.NewCipher(key[:])

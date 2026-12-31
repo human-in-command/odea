@@ -10,13 +10,12 @@ import (
 )
 
 const (
-	// SampleEvery is the pace of the readings; maxInterval discards a span
-	// during which the machine slept or stalled.
+	// A span during which the machine slept or stalled is discarded (maxInterval).
 	SampleEvery = 10 * time.Second
 	maxInterval = 30 * time.Second
 )
 
-// Sampler folds readings into minutes. It is used by one goroutine.
+// Used by one goroutine only: a Sampler is not safe for concurrent use.
 type Sampler struct {
 	Reader contract.LoadReader
 	Log    func(string)
@@ -39,7 +38,6 @@ type accumulator struct {
 	gpus        []apiv3.MachineLoadGPU
 }
 
-// Tick takes one reading at `now` and returns the minutes that are complete.
 func (s *Sampler) Tick(ctx context.Context, now time.Time) []apiv3.MachineLoadMinute {
 	now = now.Round(0).UTC() // wall clock: a sleep of the machine counts
 	cpu, err := s.Reader.CPU()
@@ -62,9 +60,6 @@ func (s *Sampler) Tick(ctx context.Context, now time.Time) []apiv3.MachineLoadMi
 	return s.complete(current)
 }
 
-// addCPU: the interval since the previous reading goes to the minute of its
-// middle. It is discarded when a counter went back, the total did not advance,
-// or it lasted too long.
 func (s *Sampler) addCPU(now time.Time, cpu contract.CPUCounters) {
 	last, lastAt := s.last, s.lastAt
 	s.last, s.lastAt = cpu, now
@@ -76,7 +71,7 @@ func (s *Sampler) addCPU(now time.Time, cpu contract.CPUCounters) {
 		return
 	}
 	total, busy := cpu.Total-last.Total, cpu.Busy-last.Busy
-	if busy > total { // the idle counter went back
+	if busy > total {
 		return
 	}
 	a := s.minute(lastAt.Add(span / 2).Truncate(time.Minute))
@@ -121,7 +116,6 @@ func (s *Sampler) minute(start time.Time) *accumulator {
 	return a
 }
 
-// complete removes and returns the minutes before `current`.
 func (s *Sampler) complete(current time.Time) []apiv3.MachineLoadMinute {
 	var out []apiv3.MachineLoadMinute
 	kept := s.open[:0]
@@ -155,9 +149,8 @@ func (a *accumulator) value() apiv3.MachineLoadMinute {
 	return m
 }
 
-// plausible leaves out what the server refuses with its whole batch: a total of
-// zero or less, and a used memory above the total (a memory that shrank during
-// the minute leaves a mean above its last total).
+// The server refuses a whole batch for one implausible value: a total of zero or less, or a used memory above the total.
+// A memory that shrank during the minute leaves a mean above its last total.
 func plausible(used, total *int64) (*int64, *int64) {
 	if used != nil && total != nil && *used > *total {
 		used = nil
@@ -168,12 +161,10 @@ func plausible(used, total *int64) (*int64, *int64) {
 	return used, total
 }
 
-// percent, to one decimal.
 func percent(part, total uint64) float64 {
 	return math.Round(float64(part)/float64(total)*1000) / 10
 }
 
-// report logs a source once when it starts failing.
 func (s *Sampler) report(source string, err error) {
 	if err == nil {
 		delete(s.failing, source)

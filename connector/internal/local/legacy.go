@@ -1,8 +1,7 @@
 package local
 
-// Translation for the first local protocol version (French envelope, signal
-// names and payloads), both ways: a newer binary reaching an older service still
-// running, and an older process still in memory reaching a newer service.
+// Translates the first local protocol (French envelope, signal names and payloads) both ways: a newer binary reaching an older running service,
+// and an older process still in memory reaching a newer service.
 
 import (
 	"bytes"
@@ -129,8 +128,6 @@ func isJSONNull(raw json.RawMessage) bool {
 	return len(t) == 0 || bytes.Equal(t, []byte("null"))
 }
 
-// olderRequestBytes translates a ping or signal JSON request into the words of
-// protocol v1. false: an agent's command, which has no translation.
 func olderRequestBytes(raw []byte, version int64) ([]byte, bool) {
 	req, ok := decodeRawObject(raw)
 	if !ok {
@@ -184,8 +181,6 @@ func translateOlderSignal(signalRaw json.RawMessage, legacyCmd string) json.RawM
 	return b
 }
 
-// fromOlderResponseBytes translates the JSON response of an older service;
-// a response already in the words of now is returned as it is.
 func fromOlderResponseBytes(raw []byte) ([]byte, error) {
 	r, ok := decodeRawObject(raw)
 	if !ok {
@@ -263,8 +258,6 @@ func olderVersion(rep *Response, current int64) (int64, bool) {
 	return v, v > 0 && v < current
 }
 
-// SendCompat is Send for a ping or a signal: a service speaking an older
-// protocol is asked again in its own words.
 func SendCompat(m contract.Machine, address string, req any, lim Limits) (*Response, error) {
 	raw, err := encode(req)
 	if err != nil {
@@ -307,8 +300,6 @@ func askAgainBytes(raw []byte, exchange func([]byte) (*Response, error)) (*Respo
 	return rep, nil
 }
 
-// newerRequestBytes translates a request of an older caller into current
-// protocol words. Only ping and idle watch are upgraded to `current`.
 func newerRequestBytes(raw []byte, current int) ([]byte, bool) {
 	req, ok := decodeRawObject(raw)
 	if !ok {

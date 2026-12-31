@@ -10,11 +10,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// --affichage leaves with the send (body of deposer and travail ouvrir,
-// parameter of joindre, whose body is the file); absent, it is not there:
-// the server takes the agent's default. The output says "en grand" when the
-// send is displayed so. `agora affichage` reads or sets the agent's default.
-
 func TestDepositDisplay(t *testing.T) {
 	g, seenSet := fakeOperations(v3fake.Unserved(pyjson.O("id", int64(41), "title", "Compte rendu", "display", "large"), "display"), nil)
 	output, err := g.deposit(A{"thread": grammar.Int64(88), "title": grammar.Str("Compte rendu"), "display": grammar.Str("large")}, txt("# CR"))

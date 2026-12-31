@@ -1,4 +1,3 @@
-// The summary of the installation, and the repair.
 package installation
 
 import (
@@ -11,7 +10,6 @@ import (
 	"odea/connector/internal/version"
 )
 
-// report: the state of the pointers.
 func (in *installation) report(av *Progress) {
 	av.Report(version.Text())
 	av.Report("machine: " + in.name + " (" + in.url + ")")
@@ -20,7 +18,6 @@ func (in *installation) report(av *Progress) {
 	}
 }
 
-// PointersState: one line per pointer, checked.
 func PointersState(c state.Paths, m contract.Machine) []string {
 	var out []string
 	if m.ACLProtection() {
@@ -51,9 +48,6 @@ func PointersState(c state.Paths, m contract.Machine) []string {
 	return out
 }
 
-// repair: the pass without a page of an already installed machine: the
-// binary, the hooks of the tools not excluded in Odea, the link and the
-// service, checked and put back if needed (with backup).
 func (in *installation) repair() int {
 	in.say("Machine %s already installed: checking pointers (odea install --review to reopen the page).", in.name)
 	av := &Progress{Output: in.o.Output}

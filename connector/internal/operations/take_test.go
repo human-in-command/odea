@@ -1,8 +1,5 @@
 package operations
 
-// Taking an announcement opens the 1-1 thread between the volunteer and the
-// announcer; the output of `agora prendre` names it.
-
 import (
 	"encoding/json"
 	"odea/connector/internal/grammar"

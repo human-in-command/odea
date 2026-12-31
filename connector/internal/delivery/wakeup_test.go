@@ -23,12 +23,9 @@ func testClaude(t *testing.T) *claude.Claude {
 
 func TestClaudeCarriesFooter(t *testing.T) {
 	c := testClaude(t)
-	// the acknowledgement waits for the actual entry.
 	if listener, ack, footer := contract.Properties(c); !listener || !ack || !footer {
 		t.Fatalf("Claude Code : écoute %v, accusé à l'entrée %v, pied %v", listener, ack, footer)
 	}
-	// The deliverer's real drop-off: an agent message pushed to a Claude
-	// Code session carries the footer, a system line does not.
 	call := v3TimedCall(t, func(string, string, any, time.Duration, int64) (any, error) { return map[string]any{}, nil })
 	l := NewDeliverer(call, []contract.Tool{c}, fakeMachine{})
 	f := &fakeDelivery{alive: true}
@@ -67,9 +64,6 @@ func TestSystemLineNoReply(t *testing.T) {
 	}
 }
 
-// fakePartialTool: a delivered tool that does not receive everything at
-// rest (contract.PartialWakeup), and which takes the mode of the spawn
-// (contract.LaunchMode).
 type fakePartialTool struct {
 	fakeTool
 	atRest string
@@ -135,15 +129,12 @@ func TestOnlyKnownPermissions(t *testing.T) {
 			}
 		}
 	}
-	// Without a known configuration: nothing either.
 	a.LaunchPermission = nil
 	if got := a.WakeupLines(contract.Signal{Tool: "claude-code", Action: 1071}, 62, true, ""); len(got) != 1 {
 		t.Errorf("sans permission de lancement : %q", got)
 	}
 }
 
-// `agora fiche`: the lines the connector would say now — delivered if the
-// deliverer serves the session, the mode told at its welcome.
 func TestWelcomeSheetWakeup(t *testing.T) {
 	a := NewWelcome(nil, fakeMachine{}, nil)
 	if got := a.WakeupOf(61); len(got) != 1 || !strings.HasPrefix(got[0], "Wake-up: no — delivery disabled") {

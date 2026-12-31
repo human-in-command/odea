@@ -7,6 +7,4 @@ package machine
 
 func ProtectDir(string) error { return nil }
 
-// ProtectedFolder: always "" outside Windows (permissions are checked
-// separately).
 func ProtectedFolder(string) string { return "" }

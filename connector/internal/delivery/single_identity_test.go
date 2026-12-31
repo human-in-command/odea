@@ -1,9 +1,6 @@
 package delivery
 
-// A single identity line per welcome, that of the server's welcome sheet (it
-// carries the session number and the tool). The connector no longer prefixes
-// its own to a received sheet; it keeps it in the outputs without a sheet
-// (refusal, unreachable).
+// One identity line per welcome: the server's sheet carries it; the connector's line stays only where there is no sheet (refusal, unreachable).
 
 import (
 	"strings"
@@ -49,8 +46,6 @@ func welcomeSheetOf(t *testing.T, sheet string, err error) *Welcome {
 	return a
 }
 
-// agoraLines: the identity lines of an output — the server's one ("Odea —
-// tu es"), the connector's one ("Odea — <machine> › ").
 func agoraLines(output string) (server, connector int) {
 	for _, l := range strings.Split(output, "\n") {
 		switch {
@@ -83,8 +78,6 @@ func TestHookSingleIdentityLine(t *testing.T) {
 	}
 }
 
-// Without a welcome sheet, the connector's line remains: the session knows
-// who it is.
 func TestHookWithoutSheetKeepsConnectorIdentity(t *testing.T) {
 	for name, err := range map[string]error{
 		"refusée":     &api.Refusal{Code: 403, ErrorName: "other_session"},

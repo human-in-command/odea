@@ -6,8 +6,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// The checkboxes of repositories arrive in the served configuration
-// (`depots`, by normalized key); only `confirme` is ticked.
 func TestRepositoryChoices(t *testing.T) {
 	cfg := pyjson.O("machine", "demo", "repositories", pyjson.O(
 		`C:\Src\W`, "confirmed", "/h/a", "excluded", "/h/b", "confirmed", "/h/c", "detecte"))
@@ -25,7 +23,6 @@ func TestRepositoryChoices(t *testing.T) {
 			t.Errorf("DepotApprouve(%q) = %v, attendu %v", d, g, expected)
 		}
 	}
-	// a checkbox that changes is a configuration change
 	if c.ApplyConfig(servedConfig(cfg)) {
 		t.Fatal("même configuration : rien n'a changé")
 	}
@@ -37,9 +34,6 @@ func TestRepositoryChoices(t *testing.T) {
 	}
 }
 
-// B: under a confirmed root that carries the "trust new repositories"
-// option, any repository is approved without an action, except an explicitly
-// unticked one.
 func TestApprovalByRoot(t *testing.T) {
 	c := &Connector{}
 	c.ApplyConfig(servedConfig(pyjson.O("machine", "m",
@@ -54,7 +48,6 @@ func TestApprovalByRoot(t *testing.T) {
 			t.Errorf("DepotApprouve(%q) = %v, attendu %v", d, g, expected)
 		}
 	}
-	// the option that changes is a configuration change
 	if !c.ApplyConfig(servedConfig(pyjson.O("machine", "m", "roots", pyjson.O("/h", "confirmed")))) {
 		t.Fatal("option retirée : changement")
 	}

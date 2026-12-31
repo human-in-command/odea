@@ -20,8 +20,7 @@ func TestDeclareLaunched(t *testing.T) {
 		!strings.Contains(d.Wakeup, "delivery disabled") {
 		t.Fatalf("%+v", d)
 	}
-	// Found in an onboarding trial: the spawned session reads its "Réveil"
-	// line too, after the welcome sheet — not only the connector's log.
+	// The spawned session reads its Réveil line too, after the welcome sheet, not only the connector's log.
 	if i, k := strings.Index(d.Welcome, "FICHE"), strings.Index(d.Welcome, d.Wakeup); k < 0 || k < i {
 		t.Fatalf("Réveil absent de l'accueil, ou avant la fiche :\n%s", d.Welcome)
 	}

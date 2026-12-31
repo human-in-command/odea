@@ -162,7 +162,6 @@ func (l *Deliverer) SendAcks() {
 	}
 }
 
-// Only the messages that actually entered the session are acknowledged.
 func (l *Deliverer) CollectEntries() bool {
 	seenSet := false
 	l.mu.Lock()

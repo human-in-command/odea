@@ -12,8 +12,6 @@ import (
 	"odea/shared/apiv3"
 )
 
-// fakeStore: a starter store under a temporary home, whose "git init" only makes the
-// folder look like a repository.
 func fakeStore(t *testing.T) (*starterStore, string) {
 	t.Helper()
 	home := t.TempDir()
@@ -90,7 +88,6 @@ func TestStarterRefusesLinks(t *testing.T) {
 	if s.is(elsewhere) || s.is(filepath.Join(home, "Odea", "first-thread")) {
 		t.Fatal("a link target is taken for the starter folder")
 	}
-	// The parent as a link: nothing is created inside it.
 	s2, home2 := fakeStore(t)
 	other := t.TempDir()
 	if err := os.Symlink(other, filepath.Join(home2, "Odea")); err != nil {
@@ -166,11 +163,9 @@ func TestStarterJudgesAcceptOnlyTheExactFolder(t *testing.T) {
 			t.Errorf("%s passes the launch judges", other)
 		}
 	}
-	// The plain judges are untouched: the starter folder is not under a confirmed root.
 	if c.UnderConfirmedRoot(path) || c.RepositoryApproved(path) {
 		t.Fatal("the plain judges accept the starter folder")
 	}
-	// No starter store (a connector without a record file): nothing passes.
 	plain := &Connector{}
 	if plain.TrustForLaunch(path) || plain.ApprovedForLaunch(path) || plain.StarterSupported() {
 		t.Fatal("a connector without a starter store accepts the starter folder")
@@ -214,8 +209,6 @@ func TestDiscoveryNeverOffersTheStarterFolder(t *testing.T) {
 	}
 }
 
-// allowedLaunchFolder on a vanished folder: it falls back to the declared
-// repository root when the missing folder was under it, and says so.
 func TestAllowedLaunchFolderFallsBackUnderRepoRoot(t *testing.T) {
 	repoRoot := t.TempDir()
 	c := &Connector{states: map[string]string{}, repos: map[string]repos{}}
@@ -245,8 +238,6 @@ func TestAllowedLaunchFolderFallsBackUnderRepoRoot(t *testing.T) {
 	}
 }
 
-// launchInstruction: the fallback note appears when the launch fell back
-// to the repository root, and stays out otherwise.
 func TestLaunchInstructionVanishedFolderNote(t *testing.T) {
 	const brief = "Take over the relay."
 	if got := launchInstruction(brief, folderFallback{}); got != brief {

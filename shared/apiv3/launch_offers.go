@@ -4,7 +4,6 @@ package apiv3
 // may grow: a reader shows a value it does not know as it is.
 type LaunchMissingReason string
 
-// Reasons a machine cannot take a launch.
 const (
 	LaunchMissingOffline              LaunchMissingReason = "offline"
 	LaunchMissingNoAgent              LaunchMissingReason = "no_agent"
@@ -15,14 +14,10 @@ const (
 	LaunchMissingProjectNotApproved   LaunchMissingReason = "project_not_approved"
 	LaunchMissingProjectToolsExcluded LaunchMissingReason = "project_tools_excluded"
 	LaunchMissingIsolationUnsupported LaunchMissingReason = "isolation_unsupported"
-	// LaunchMissingToolConsentRequired is a tool that waits for the consent of
-	// the machine's owner.
-	LaunchMissingToolConsentRequired LaunchMissingReason = "tool_consent_required"
-	// LaunchMissingRefused is any other refusal of the launch; its why says it.
-	LaunchMissingRefused LaunchMissingReason = "refused"
+	LaunchMissingToolConsentRequired  LaunchMissingReason = "tool_consent_required"
+	LaunchMissingRefused              LaunchMissingReason = "refused"
 )
 
-// AllLaunchMissingReasons returns every reason known to this version.
 func AllLaunchMissingReasons() []LaunchMissingReason {
 	return []LaunchMissingReason{
 		LaunchMissingOffline, LaunchMissingNoAgent, LaunchMissingNoAcceptedTool,
@@ -36,17 +31,13 @@ func AllLaunchMissingReasons() []LaunchMissingReason {
 // LaunchProjectState is what a machine knows of the project of a launch.
 type LaunchProjectState string
 
-// Project states.
 const (
 	LaunchProjectApproved    LaunchProjectState = "approved"
 	LaunchProjectNotApproved LaunchProjectState = "not_approved"
 	LaunchProjectAbsent      LaunchProjectState = "absent"
-	// LaunchProjectUnknown is a folder no known project contains: the machine
-	// judges it at launch.
-	LaunchProjectUnknown LaunchProjectState = "unknown"
+	LaunchProjectUnknown     LaunchProjectState = "unknown"
 )
 
-// AllLaunchProjectStates returns every project state.
 func AllLaunchProjectStates() []LaunchProjectState {
 	return []LaunchProjectState{LaunchProjectApproved, LaunchProjectNotApproved, LaunchProjectAbsent, LaunchProjectUnknown}
 }

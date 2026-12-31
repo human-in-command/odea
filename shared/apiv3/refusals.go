@@ -7,7 +7,6 @@ import "strings"
 // dictionary.
 type RefusalCode string
 
-// Core HTTP, authentication, authorization, and validation refusal codes.
 const (
 	CodeInternalError          RefusalCode = "internal_error"
 	CodeHTTPError              RefusalCode = "http_error"
@@ -335,8 +334,6 @@ const (
 	CodeToolNotFree         RefusalCode = "tool_not_free"
 )
 
-// NormalizeLaunchReasonCode returns the canonical code of a launch refusal the
-// interface translates (trimmed, lowercase), or "" when raw is none of them.
 func NormalizeLaunchReasonCode(raw string) RefusalCode {
 	switch RefusalCode(strings.ToLower(strings.TrimSpace(raw))) {
 	case CodeToolToConfirm:

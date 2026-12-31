@@ -1,8 +1,5 @@
 package shim
 
-// Shared by the hook shim of every tool: the machine's local socket (address, ping,
-// start wait, signal retry, process ancestry). Tool-specific signals live in `tools/<tool>`.
-
 import (
 	"io"
 	"os"
@@ -50,8 +47,7 @@ type signalRequest struct {
 	Signal  any    `json:"signal"`
 }
 
-// send sends a signal or a ping to the service, in its own words if it still
-// speaks an older protocol.
+// The request uses the older protocol's words when the running service still speaks that protocol.
 func send(m contract.Machine, req any, lim local.Limits) (*local.Response, error) {
 	return local.SendCompat(m, LocalAddress(m), req, lim)
 }
@@ -81,16 +77,13 @@ func AwaitService(m contract.Machine, signal string, timeout time.Duration) bool
 	}
 }
 
-// unknown: the service does not know the signal's command yet (not restarted after an update).
-// Reported, not forced: the text is pinned byte for byte by a Python witness
-// (`internal/operations.TestPythonWitnesses/inconnue`); a structured field breaks it.
+// The service does not know the command yet when it was not restarted after an update.
+// The text is pinned byte for byte by internal/operations.TestPythonWitnesses/inconnue: a structured field would break it.
 func unknown(rep *local.Response) bool {
 	return rep.Code(1) == 2 && strings.HasPrefix(rep.Output(), "usage : commande inconnue «")
 }
 
-// SendSignal follows `envoyer_signal`: silent; the service is started once, then a second try.
-// nil: unavailable. `signal` is serialized as JSON: a contract.Signal goes through
-// Signal.View(), an ad hoc signal (for example `odea off`) directly.
+// A contract.Signal is serialized through Signal.View(); an ad hoc signal such as `odea off` is serialized directly.
 func SendSignal(m contract.Machine, name string, signal any, timeout time.Duration, relaunch bool) *local.Response {
 	req := signalRequest{V: Protocol(), Command: name, Signal: signal}
 	for attempt := 1; attempt <= 2; attempt++ {
@@ -102,11 +95,11 @@ func SendSignal(m contract.Machine, name string, signal any, timeout time.Durati
 			return nil
 		}
 		s := m.Service()
-		if config.Read().NoStartup { // trials: never touch the service manager
+		if config.Read().NoStartup {
 			s = nil
 		}
 		if s == nil || s.Start() != nil {
-			return nil // no service, no unit: nothing to wait for
+			return nil
 		}
 		if !AwaitService(m, name, RestartWait) {
 			return nil
@@ -115,7 +108,6 @@ func SendSignal(m contract.Machine, name string, signal any, timeout time.Durati
 	return nil
 }
 
-// service: the port given by `cmd/odea` to each Shim.Run.
 type service struct{ m contract.Machine }
 
 func NewService(m contract.Machine) contract.ShimService { return service{m} }
@@ -128,9 +120,7 @@ func (s service) Send(command string, sig contract.Signal, timeout time.Duration
 	return &contract.ShimReply{Raw: rep.Raw()}
 }
 
-// RequestPermission: contract.PermissionService — the service's long
-// "permission" command, without retry (a stopped service relays nothing: the
-// tool's dialog stays). nil: unavailable.
+// No retry: a stopped service relays nothing, and the tool's dialog then stays open.
 func (s service) RequestPermission(d contract.PermissionRequest, timeout time.Duration) *contract.ShimReply {
 	rep := SendSignal(s.m, contract.SignalPermission, d.View(), timeout, false)
 	if rep == nil {
@@ -139,11 +129,11 @@ func (s service) RequestPermission(d contract.PermissionRequest, timeout time.Du
 	return &contract.ShimReply{Raw: rep.Raw()}
 }
 
-// Unsubscribed: `state.Unsubscribed` is used directly: importing `delivery` would be a cycle.
+// state.Unsubscribed is called directly: importing delivery here would be an import cycle.
 func (s service) Unsubscribed(key string) bool { return state.Unsubscribed(key) }
 
-// Log: written straight to the log file, bypassing the service (which may be stopped).
-// A write failure is silent: the hook shim never blocks the tool.
+// Written straight to the log file, bypassing the service, which may be stopped.
+// A write failure is silent: the hook shim must never block the tool.
 func (s service) Log(row string) {
 	if c, err := state.Here(); err == nil {
 		_ = journal.Append(c.Journal, "odea cale", row)

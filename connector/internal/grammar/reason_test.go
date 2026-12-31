@@ -76,8 +76,6 @@ func checkReason(t *testing.T, call string, err error, code apiv3.UsageReason, n
 	}
 }
 
-// An error added to parse.go without a reason fails here: it is built by
-// fault, or as a literal that sets Code.
 func TestEveryErrorOfParseHasAReason(t *testing.T) {
 	file, err := parser.ParseFile(token.NewFileSet(), "parse.go", nil, 0)
 	if err != nil {
@@ -109,7 +107,6 @@ func setsField(lit *ast.CompositeLit, field string) bool {
 	return false
 }
 
-// The longest slug a name of the grammar can give is stored whole.
 func TestGrammarNamesFitTheUsageSlug(t *testing.T) {
 	g := testGrammar(t)
 	plain := regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)

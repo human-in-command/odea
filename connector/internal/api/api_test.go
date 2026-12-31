@@ -15,8 +15,6 @@ import (
 // error body can carry any shape, so the cases below name the shapes they test.
 type errorBody map[string]any
 
-// marshaled renders a decoded value as compact JSON, so a test compares the
-// wire form without asserting the Go type the decoder chose.
 func marshaled(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)

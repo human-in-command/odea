@@ -2,10 +2,7 @@ package config
 
 import "encoding/json"
 
-// MachineConfig is the typed representation of ~/.odea/config.json.
-// Legacy French keys are accepted on decode (with English keys winning when
-// both are present), unknown keys are preserved in Extra across encode, and
-// an unmodified decoded config re-encodes to its exact original bytes.
+// Legacy French keys are accepted on decode; unknown keys survive an encode, so a rollback loses no setting.
 type MachineConfig struct {
 	URL                    string                     `json:"url,omitempty"`
 	Machine                string                     `json:"machine,omitempty"`
@@ -26,7 +23,6 @@ type MachineConfig struct {
 	canonical []byte
 }
 
-// ToolSection returns the configuration for tool when present, or nil.
 func (c *MachineConfig) ToolSection(name string) *ToolConfig {
 	if c == nil || c.Tools == nil {
 		return nil
@@ -47,7 +43,6 @@ func (c *MachineConfig) AccountSection(name string) *AccountConfig {
 	return a
 }
 
-// GlobalMCPs returns the configured allowed_global_mcps list pointer, or nil.
 func (c *MachineConfig) GlobalMCPs() *[]string {
 	if c == nil {
 		return nil
@@ -55,8 +50,6 @@ func (c *MachineConfig) GlobalMCPs() *[]string {
 	return c.AllowedGlobalMCPs
 }
 
-// DiscoveryConfig models the discovery / decouverte section of config.json,
-// supporting either boolean false (disabled) or a configuration object.
 type DiscoveryConfig struct {
 	Disabled   bool                       `json:"-"`
 	Roots      []string                   `json:"roots,omitempty"`
@@ -70,8 +63,6 @@ type DiscoveryConfig struct {
 	boolTrue bool
 }
 
-// MetricsConfig models the metrics / mesures section of config.json,
-// supporting either boolean false (disabled) or {every_s}.
 type MetricsConfig struct {
 	Disabled bool                       `json:"-"`
 	EveryS   *float64                   `json:"every_s,omitempty"`
@@ -80,8 +71,6 @@ type MetricsConfig struct {
 	boolTrue bool
 }
 
-// ToolConfig models an entry under tools.<name> / outils.<name>, supporting
-// either a legacy boolean (false) or a tool configuration object.
 type ToolConfig struct {
 	Disabled          bool                       `json:"-"`
 	Binary            string                     `json:"binary,omitempty"`
@@ -104,14 +93,10 @@ type ToolConfig struct {
 	argsRejected bool
 }
 
-// ArgsRejected reports whether `args` holds an entry that is not a string; the
-// raw value then stays in Extra and Args keeps only the strings.
 func (t *ToolConfig) ArgsRejected() bool {
 	return t != nil && t.argsRejected
 }
 
-// OrEmpty returns t, or an empty section when t is nil, so that reading a
-// setting of an unconfigured tool needs no guard.
 func (t *ToolConfig) OrEmpty() *ToolConfig {
 	if t == nil {
 		return &ToolConfig{}
@@ -119,7 +104,6 @@ func (t *ToolConfig) OrEmpty() *ToolConfig {
 	return t
 }
 
-// GlobalMCPs returns the tool's allowed_global_mcps list pointer, or nil.
 func (t *ToolConfig) GlobalMCPs() *[]string {
 	if t == nil {
 		return nil
@@ -127,8 +111,6 @@ func (t *ToolConfig) GlobalMCPs() *[]string {
 	return t.AllowedGlobalMCPs
 }
 
-// ModelConfig models an entry in tools.<name>.models / modeles, supporting
-// either a bare model identifier string or {id, label, default, window}.
 type ModelConfig struct {
 	ID      string                     `json:"id,omitempty"`
 	Label   string                     `json:"label,omitempty"`
@@ -138,9 +120,6 @@ type ModelConfig struct {
 	Extra   map[string]json.RawMessage `json:"-"`
 }
 
-// AccountConfig models an entry under accounts.<provider> / comptes.<provider>,
-// supporting boolean false, a provider object, or (for local) a slice of
-// endpoint objects or {endpoints: [...]}.
 type AccountConfig struct {
 	Disabled         bool                       `json:"-"`
 	Label            string                     `json:"label,omitempty"`
@@ -182,8 +161,6 @@ func (a *AccountConfig) keyFileName() string {
 	return "key_file"
 }
 
-// LocalEndpoints returns the configured local endpoints regardless of whether
-// accounts.local was written as a single object, a slice, or {endpoints}.
 func (a *AccountConfig) LocalEndpoints() []*AccountConfig {
 	if a == nil || a.Disabled {
 		return nil

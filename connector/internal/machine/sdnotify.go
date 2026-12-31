@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// parseWatchdogInterval returns half of WATCHDOG_USEC when configured for pid.
-// Returns 0 when unset, invalid, non-positive, or targeted at another PID.
 func parseWatchdogInterval(usecRaw, pidRaw string, pid int) time.Duration {
 	usecRaw = strings.TrimSpace(usecRaw)
 	if usecRaw == "" {

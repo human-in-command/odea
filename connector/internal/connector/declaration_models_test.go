@@ -1,10 +1,5 @@
 package connector
 
-// The model catalogue declared in the installation body (field `modeles` —
-// the EXACT form the `extra=forbid` server route accepts), and the model of
-// a spawn checked again against this catalogue. No real claude or zcode: the
-// configured binary does not exist, zcode's folder is not allowed.
-
 import (
 	"encoding/json"
 	"flag"
@@ -26,13 +21,8 @@ import (
 
 var updateGolden = flag.Bool("maj-golden", false, "réécrire testdata/installations-383.json")
 
-// modelsBench: a connector of both tools, throwaway HOME — Claude Code
-// without credentials (catalogue: static fallback), ZCode with a dummy
-// built-in, ONE key in the vault and the model set in its CLI's config. The
-// dummy built-in carries modelRules, a faithful excerpt of the real file —
-// the generic default `.*` -> 200000, the glm-5.3 rule -> 1,000,000, and the
-// glm-5.3-flash rule WITHOUT contextWindow (it does not override the
-// previous one).
+// Fixture: ZCode's built-in `modelRules` excerpts the real file, where the glm-5.3-flash rule has
+// no contextWindow and so overrides nothing (the previous rule's window stays).
 func modelsBench(t *testing.T) *Connector {
 	t.Helper()
 	d := t.TempDir()
@@ -80,8 +70,6 @@ func writeBuiltin(t *testing.T, path, body string) {
 	}
 }
 
-// bodyInstallations: the installation entries of the declaration body,
-// the list as it goes to the server.
 func bodyInstallations(t *testing.T, c *Connector) []any {
 	t.Helper()
 	raw, err := json.Marshal(c.DeclarationBody())
@@ -124,9 +112,6 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 	if claudeEntry == nil || zcodeEntry == nil {
 		t.Fatalf("les deux outils doivent être déclarés")
 	}
-	// Claude Code: the minimal safe pre-fetch fallback (no credentials in the
-	// throwaway HOME), each entry carrying its window, no default marked —
-	// never guessed.
 	l := pyjson.List(claudeEntry.Get("models"))
 	if len(l) < 1 {
 		t.Fatalf("le repli statique de Claude Code doit être déclaré : %v", l)
@@ -143,10 +128,6 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 			t.Fatalf("le repli statique ne marque aucun défaut : %v", x)
 		}
 	}
-	// ZCode: the builtinModelIds of the entitled provider ONLY, default =
-	// the model set in the CLI's config, windows of the built-in's
-	// modelRules — GLM-5.3-Flash keeps the million of its rule: the
-	// glm-5.3-flash rule (without contextWindow) overrides nothing.
 	zl := pyjson.List(zcodeEntry.Get("models"))
 	if ids := modelIDs(zl); !reflect.DeepEqual(ids,
 		[]string{"account:zai-individual-coding-plan/GLM-5.3",
@@ -167,9 +148,8 @@ func TestDeclarationCarriesCatalogs(t *testing.T) {
 	}
 }
 
-// The exact form the extra=forbid server route accepts: a described entry
-// carries ONLY {id, libelle?, defaut?} — the pattern of the `modes`
-// incident. Also replayed on the Python side (test_catalogue_modeles).
+// A described model entry carries ONLY {id, libelle?, defaut?}: the server route rejects other
+// fields (`extra=forbid`).
 func TestInstallationBodyExact(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("golden : les capacités déclarées varient par système")
@@ -190,8 +170,6 @@ func TestInstallationBodyExact(t *testing.T) {
 		t.Fatalf("le corps d'installation a changé — régénérer et relire le golden\n--- golden ---\n%s\n--- obtenu ---\n%s",
 			want, got)
 	}
-	// the form of the model entries, checked key by key (`fenetre` is the
-	// fourth allowed field)
 	var reread struct {
 		Installations []struct {
 			Tool   string            `json:"tool"`

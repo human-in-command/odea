@@ -1,11 +1,5 @@
 package local
 
-// The server of the local socket (formerly `agora_local.ServeurLocal`,
-// ported as is): a Unix socket (folder 0700, socket 0600), the peer's uid
-// checked (SO_PEERCRED), at most Concurrency commands served at once, one
-// thread (goroutine) per command. The handling of a request is injected
-// (`RawHandler`): the operations live in their package.
-
 import (
 	"bytes"
 	"encoding/json"
@@ -29,22 +23,19 @@ const (
 	RequestWaitS = 10 * time.Second
 )
 
-// RawHandler handles a raw JSON request (nil if unreadable) and peer PID,
-// returning the encoded JSON response bytes. Does not panic.
+// Must not panic: each command runs in its own goroutine.
 type RawHandler func(raw []byte, pid int, aPID bool) []byte
 
-// RawLongCommand handles a raw JSON request that holds its connection outside
-// the Concurrency limit, returning the encoded JSON response bytes (nil: nothing).
+// Holds its connection outside the Concurrency limit; nil means nothing is written.
 type RawLongCommand func(raw []byte, pid int, aPID bool, c net.Conn) []byte
 
 type Server struct {
-	Address    string
-	Machine    contract.Machine
-	RawHandle  RawHandler
-	Journal    func(string)
-	MaxRequest int
-	Protocol   int
-	// RawLongSlots: by command name, the requests that hold their connection.
+	Address      string
+	Machine      contract.Machine
+	RawHandle    RawHandler
+	Journal      func(string)
+	MaxRequest   int
+	Protocol     int
 	RawLongSlots map[string]RawLongCommand
 
 	listener net.Listener
@@ -52,9 +43,7 @@ type Server struct {
 	mu       sync.Mutex
 }
 
-// PrepareDir follows `preparer_dossier`: the socket's folder, created
-// as 0700 if missing; refused if it belongs to another user, or is open and
-// cannot be fixed. "": ready.
+// Creates the socket's folder as 0700 if missing; refuses one owned by another user, or open and not fixable. Empty means ready.
 func PrepareDir(address string, m contract.Machine) string {
 	d := filepath.Dir(address)
 	if err := os.MkdirAll(d, 0o700); err != nil {

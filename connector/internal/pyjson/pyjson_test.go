@@ -2,8 +2,7 @@ package pyjson
 
 import "testing"
 
-// The expected outputs were recorded once with Python 3.12 (repr,
-// json.dumps(ensure_ascii=False, indent=1), f"{n:,}").
+// The expected outputs were recorded once with Python 3.12 (repr, json.dumps, f-string thousands).
 func TestFloatLikePython(t *testing.T) {
 	cases := map[float64]string{1.0: "1.0", 0.1: "0.1", 61.7: "61.7", 1e16: "1e+16", 1.5e-5: "1.5e-05",
 		123456789012345.0: "123456789012345.0", 1e-4: "0.0001", 12345678901234567890.0: "1.2345678901234567e+19",
@@ -27,7 +26,6 @@ func TestDumpsOrderedLikePython(t *testing.T) {
 	if got := Dumps(v, -1); got != `{"a": [1, {"b": null, "c": "é\n\"\u0001"}], "d": {}, "e": []}` {
 		t.Errorf("compact : %s", got)
 	}
-	// the order of the keys is kept, a repeated key keeps its place
 	o, _ := Load([]byte(`{"z": 1, "a": 2, "z": 3}`))
 	if got := Dumps(o, -1); got != `{"z": 3, "a": 2}` {
 		t.Errorf("%s", got)

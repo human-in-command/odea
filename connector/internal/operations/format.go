@@ -1,11 +1,3 @@
-// Package operations carries one method per agent command (formerly
-// `agora_local.Gestes`, ported as is), on top of Odea's API, and the
-// formatting of the responses: one line per element, HH:MM Paris time, `ok
-// #2745 · thread 35`, `refusal <code>: <why> → <what to do>`. The outputs
-// were the Python's, byte for byte; the texts are in English since.
-//
-// It also carries `Handle` (formerly `ServeurLocal.traiter`): a request of
-// the `odea` command, arrived through the local socket → the response.
 package operations
 
 import (
@@ -14,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	_ "time/tzdata" // Paris time everywhere, Windows included
+	_ "time/tzdata"
 	"unicode"
 
 	"odea/connector/internal/delivery"
@@ -31,13 +23,11 @@ var Paris = func() *time.Location {
 	return l
 }()
 
-// Now: the clock (replaced in tests).
 var Now = time.Now
 
 func pySpace(r rune) bool { return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f) }
 
-// ISODate follows `_dt`: `datetime.fromisoformat` (a final `Z` accepted);
-// without a time zone: UTC.
+// Parses like the Python connector's datetime.fromisoformat: a final Z is accepted, and no zone means UTC.
 func ISODate(s string) (time.Time, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -66,7 +56,6 @@ func ISODate(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// HM formats iso in loc: HH:MM if today in loc, DD/MM HH:MM otherwise.
 func HM(iso string, loc *time.Location) string {
 	if loc == nil {
 		loc = Paris
@@ -83,8 +72,6 @@ func HM(iso string, loc *time.Location) string {
 	return inLoc.Format("02/01 15:04")
 }
 
-// OneLine follows `une_ligne`: blanks reduced, `n` characters at most (the
-// last one becomes "…").
 func OneLine(text string, n int) string {
 	t := strings.Join(strings.FieldsFunc(text, pySpace), " ")
 	r := []rune(t)
@@ -156,9 +143,6 @@ func identityNonEmpty(a *apiv3.AgentIdentity) bool {
 		(a.SessionRole != nil && *a.SessionRole != "")
 }
 
-// formatRequestIdentity formats an identity as `handle#<code> "<role>"` when a
-// session code is present (or `handle#<code>` without role), and `handle` (or
-// `handle "<role>"`) otherwise.
 func formatRequestIdentity(w *apiv3.RequestIdentity) string {
 	if w == nil {
 		return "Odea"
@@ -180,7 +164,6 @@ func threadRef(id, subject string) string {
 	return id
 }
 
-// AgoraRefusal follows `refus_agora`: an Odea refusal in one line.
 func AgoraRefusal(e *api.Refusal) string {
 	why := e.Why()
 	if why == "" {
@@ -200,14 +183,12 @@ func Message(m apiv3.MessagePageItem, loc *time.Location) string {
 	return MessageWithForMe(m, false, loc)
 }
 
-// MessageWithForMe formats a message page item, honoring the legacy `for.for_me`
-// boolean when talking to an older server.
+// Honors the legacy `for.for_me` boolean when the server is older.
 func MessageWithForMe(m apiv3.MessagePageItem, forMe bool, loc *time.Location) string {
 	return MessageWithLegacy(m, forMe, "", loc)
 }
 
-// MessageWithLegacy formats a message page item in loc while honoring legacy
-// `for.for_me` and `request.text` fields from older servers.
+// Reads the legacy `for.for_me` and `request.text` fields that older servers send.
 func MessageWithLegacy(m apiv3.MessagePageItem, forMe bool, legacyRequestText string, loc *time.Location) string {
 	head := "[#" + strconv.FormatInt(m.ID, 10) + " " + HM(m.CreatedAt, loc) + "]"
 	if m.Kind == apiv3.MessageKindSystem {
@@ -281,7 +262,6 @@ func requestStatusText(statuses, recipients []apiv3.RequestStatus) string {
 	return strings.Join(parts, "\n")
 }
 
-// fileLines: one line per file of a message, with the command that reads it.
 func fileLines(m apiv3.MessagePageItem) []string {
 	var out []string
 	tid := strconv.FormatInt(m.ThreadID, 10)
@@ -295,7 +275,6 @@ func fileLines(m apiv3.MessagePageItem) []string {
 	return out
 }
 
-// SplitLines follows `str.splitlines()`.
 func SplitLines(s string) []string {
 	var out []string
 	r := []rune(s)
@@ -319,8 +298,6 @@ func SplitLines(s string) []string {
 	return out
 }
 
-// CardOptions lists a card's options, each with its confidence, then what
-// answering the card commits.
 func CardOptions(opts []string, reco *int, confidences []int, stakes apiv3.CardStakes) []string {
 	out := Options(opts, reco)
 	if len(confidences) == len(out) {
@@ -334,7 +311,6 @@ func CardOptions(opts []string, reco *int, confidences []int, stakes apiv3.CardS
 	return out
 }
 
-// Options follows `_options`.
 func Options(opts []string, reco *int) []string {
 	var out []string
 	for i, o := range opts {
@@ -361,7 +337,6 @@ type Output struct {
 	Code int
 }
 
-// Output follows `Sortie.rendu`.
 func (s Output) Output(jsonOut bool) string {
 	if jsonOut && s.Raw != nil {
 		return encodeJSONIndent(s.Raw)
@@ -374,8 +349,7 @@ type Param struct {
 	Val string
 }
 
-// Q follows `_q`: the query string of the parameters, in order, encoded by
-// `urlencode` (quote_plus).
+// Encoded like Python's urlencode (quote_plus): a space becomes `+`.
 func Q(params ...Param) string {
 	var parts []string
 	for _, p := range params {
@@ -387,7 +361,6 @@ func Q(params ...Param) string {
 	return "?" + strings.Join(parts, "&")
 }
 
-// HumanTime resolves HH:MM (today in loc) or returns ISO 8601 as is.
 func HumanTime(value string, loc *time.Location) string {
 	if loc == nil {
 		loc = Paris
@@ -407,8 +380,6 @@ func HumanTime(value string, loc *time.Location) string {
 	return v
 }
 
-// CompactSize: a number of tokens at a glance — "870", "430 k", "1 M",
-// "1.2 M".
 func CompactSize(n int64) string {
 	if n < 1000 {
 		return fmt.Sprintf("%d", n)
@@ -423,8 +394,6 @@ func CompactSize(n int64) string {
 	return strings.TrimSuffix(fmt.Sprintf("%.1f", d), ".0") + " M"
 }
 
-// HumanDuration: an age in seconds, read at a glance — "12 min", "1 h 05", "2
-// h".
 func HumanDuration(s int64) string {
 	if s < 3600 {
 		return fmt.Sprintf("%d min", s/60)
@@ -453,7 +422,7 @@ func atoi(s string) int {
 	for _, r := range s {
 		n = n*10 + int(unicode.ToLower(r)-'0')
 		if r < '0' || r > '9' {
-			return 99 // non-ASCII digit: out of bounds, returned as is
+			return 99
 		}
 	}
 	return n

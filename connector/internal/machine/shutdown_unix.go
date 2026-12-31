@@ -9,8 +9,6 @@ import (
 
 const shutdownSupported = true
 
-// signalTarget: -pid (the group) if pid is its leader and it is not the
-// connector's group; pid otherwise.
 func signalTarget(pid int) int {
 	g, err := syscall.Getpgid(pid)
 	if err != nil || g != pid || g == syscall.Getpgrp() {
@@ -19,8 +17,6 @@ func signalTarget(pid int) int {
 	return -pid
 }
 
-// signalProcess: SIGTERM (strong: SIGKILL); a process already gone is not an
-// error.
 func signalProcess(target int, strong bool) error {
 	s := syscall.SIGTERM
 	if strong {

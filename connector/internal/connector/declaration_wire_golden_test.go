@@ -22,8 +22,6 @@ func ordered[V any](pairs ...OrderedEntry[V]) *OrderedMap[V] {
 	return m
 }
 
-// wireCapabilities returns a present, a missing and a missing_kinds object whose
-// insertion order is not the alphabetical one.
 func wireCapabilities() (*OrderedMap[PresentCapability], *OrderedMap[string], *OrderedMap[string]) {
 	present := ordered(
 		OrderedEntry[PresentCapability]{Key: "odea/session.wake.push", Value: PresentCapability{Via: "hook", Reliability: "official", Precision: "exact", Modes: []string{"b", "a"}}},
@@ -77,8 +75,6 @@ func wireDeclaration() *DeclarationBodyPayload {
 	}
 }
 
-// TestDeclarationWireIsUnchanged pins, byte for byte, every payload the
-// connector sends capabilities in.
 func TestDeclarationWireIsUnchanged(t *testing.T) {
 	present, missing, kinds := wireCapabilities()
 

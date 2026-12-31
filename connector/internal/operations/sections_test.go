@@ -10,9 +10,6 @@ import (
 	"odea/connector/internal/pyjson"
 )
 
-// Sections (`bloc ajouter --section`, "══ section" reading), `bloc deplacer
-// --avec-blocs`, `bloc restaurer`, `travail lire --section`.
-
 func sectionBlock(id int64) apiv3.BlockResponse {
 	heading, content := "Contexte", "## Contexte\n\nAvant de trancher."
 	description := "Avant de trancher."
@@ -51,7 +48,6 @@ func TestBlockAddSectionWithoutDescription(t *testing.T) {
 
 func TestBlockAddSectionRefusal(t *testing.T) {
 	g, seenSet := fakeOperations(nil, nil)
-	// --section carries an attachment (--fichier or --piece), not both.
 	for _, a := range []A{
 		{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str("x.png"), "attachment": grammar.Int64(43)},
 		{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "file": grammar.Str("x.png"), "attachment": grammar.Int64(43)},
@@ -65,9 +61,6 @@ func TestBlockAddSectionRefusal(t *testing.T) {
 	}
 }
 
-// The attachment a section carries. With --piece already attached, the body
-// of the addition carries it; with --fichier, it is first dropped in the
-// thread (same route as odea joindre), then the section embeds it.
 func TestBlockAddSectionAttachment(t *testing.T) {
 	g, seenSet := fakeOperations(v3fake.BlockCreated(sectionBlock(415)), nil)
 	output, err := g.block(A{"operation": grammar.Str("add"), "thread": grammar.Int64(88), "n": grammar.Int64(7), "section": grammar.Str("Contexte"),

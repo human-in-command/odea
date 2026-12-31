@@ -35,7 +35,6 @@ const (
 	tokenFile
 )
 
-// panelToken is one block a panel is made of, as the deck shows it.
 type panelToken struct {
 	kind    panelTokenKind
 	text    string
@@ -360,9 +359,7 @@ func matchingRun(tokens []panelToken, blocks []apiv3.BlockResponse) int {
 	return count
 }
 
-// findPanelRun looks for the blocks of a panel from position from on: the position of its first block, how many
-// of its blocks stand in a row there, and whether it was found. A run that stops at the end of the deck is a cut
-// write: the rest of the panel is still to write.
+// A run that stops at the end of the deck is a cut write: the rest of the panel is still to write.
 func findPanelRun(tokens []panelToken, blocks []apiv3.BlockResponse, from int) (start, length int, found bool) {
 	for start := from; start < len(blocks); start++ {
 		run := matchingRun(tokens, blocks[start:])
@@ -373,8 +370,6 @@ func findPanelRun(tokens []panelToken, blocks []apiv3.BlockResponse, from int) (
 	return 0, 0, false
 }
 
-// unwrittenPanel is what is still to write of a panel whose first blocks are already in the deck: the files that
-// join the panel opened by the first of them.
 func unwrittenPanel(panel panelDeposit, tokens []panelToken, matched []apiv3.BlockResponse) panelDeposit {
 	out := panel
 	out.into = ""

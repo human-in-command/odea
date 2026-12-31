@@ -1,4 +1,3 @@
-// The machine operations: postes, lancer, terminer.
 package operations
 
 import (
@@ -54,11 +53,8 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 		return Output{}, err
 	}
 	withModels := a.Bool("models")
-	// The served version, to say "en retard" of a machine when it has no
-	// binary for its platform. Asked at the first machine: without a
-	// machine, no alert is possible (and the Python witness of the empty
-	// operation keeps its single call). Nothing published (the call fails):
-	// no alert.
+	// Asked at the first machine only: the empty operation keeps its single call, as the Python witness requires.
+	// A failed call means no alert.
 	var served *apiv3.OnboardingVersions
 	servedOnRequest := false
 	items := resp.Machines
@@ -151,8 +147,6 @@ func (g *Operations) machines(a A, _ *string) (Output, error) {
 }
 
 func (g *Operations) launch(a A, text *string) (Output, error) {
-	// <thread> or --new-thread, not both, not neither. --goal only goes with
-	// the new thread.
 	fresh, hasThread := a.Bool("new_thread"), a.Bool("thread")
 	if fresh == hasThread {
 		return Output{}, usage("a <thread> or --new-thread (one of the two)",
@@ -250,9 +244,7 @@ func buildLaunchRequest(a A, text *string, fresh bool) (launchRequestBody, strin
 	if a.Bool("folder") {
 		body.Folder = a.String("folder")
 	}
-	// The model, checked by Odea against what the machine declares (no more
-	// mode). The model leaves as soon as it is given, `--model ""` included
-	// — the tool's default, when absence means Odea's.
+	// An explicit --model "" is sent too: it means the tool's default, while an absent flag means Odea's.
 	if a.Has("model") {
 		m := a.String("model")
 		body.Model = &m
@@ -453,7 +445,6 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 	if a.Has("ask_human") {
 		return g.askHumanToEnd(a)
 	}
-	// a session OR the action of a never declared spawn.
 	if a.Bool("session") == a.Bool("action") {
 		return Output{}, usage("a session or --action (one of the two)", "a declared session: odea terminate <session>; a never-declared spawn: odea terminate --action <spawn action #>")
 	}
@@ -466,9 +457,7 @@ func (g *Operations) finish(a A, _ *string) (Output, error) {
 		return Output{Text: "ok stop of spawn action " + a.String("action") + " requested (action " + id + ", " +
 			state + ")", Raw: raw}, nil
 	}
-	// `session` can be a role (spaces, accents) — a path segment, not a
-	// query string: `url.PathEscape`, not `QueryEscape` (`Q`, format.go),
-	// which would encode the space as `+`.
+	// The session may be a role with spaces or accents: PathEscape, since QueryEscape would turn a space into `+` in a path.
 	resp, raw, err := answeredRuntime[apiv3.TerminateSessionResponse](g, "POST", "/api/v3/sessions/"+url.PathEscape(a.String("session"))+"/terminate", nil)
 	if err != nil {
 		return Output{}, err
@@ -502,8 +491,6 @@ func (g *Operations) askHumanToEnd(args A) (Output, error) {
 		", pending): the owner answers in Odea", Raw: raw}, nil
 }
 
-// HandoffLine: the output of `odea handoff` — the number of the handoff and
-// the server's sentence (who must write the handoff note, before what time).
 func HandoffLine(r *apiv3.HandoffRequestResponse) string {
 	var id string
 	if r != nil && r.Handoff.ID != 0 {
@@ -516,10 +503,7 @@ func HandoffLine(r *apiv3.HandoffRequestResponse) string {
 	return "ok handoff #" + id + " · " + line
 }
 
-// HandoffBody builds the request body of `odea handoff`: reason, tool, model,
-// reasoning effort, target intelligence level, confirm flag and the human
-// approval of a max successor (approved_by), only when
-// provided (`--model ""` selects the tool default); returns nil when none are set.
+// Only the provided fields are sent: --model "" selects the tool default and is sent as is.
 func HandoffBody(a A) *handoffRequestBody {
 	if !a.Bool("reason") && !a.Bool("tool") && !a.Has("model") && !a.Bool("effort") && !a.Bool("level") && !a.Bool("cache_ttl") && !a.Bool("confirm") && !a.Bool("confirm_exhausted") && !a.Bool("approved_by") {
 		return nil
@@ -555,7 +539,7 @@ func HandoffBody(a A) *handoffRequestBody {
 }
 
 func (g *Operations) handoff(a A, _ *string) (Output, error) {
-	// `session` can be a role (spaces, accents): a path segment.
+	// The session may be a role with spaces or accents: a path segment, escaped with PathEscape.
 	path := "/api/v3/sessions/" + url.PathEscape(a.String("session")) + "/handoffs"
 	var (
 		resp apiv3.HandoffRequestResponse

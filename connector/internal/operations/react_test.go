@@ -9,9 +9,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// `odea reagir <fil> <m> <réaction> [--retirer]` — PUT or DELETE on the
-// reaction, encoded in the path; only the server knows the palette and reads
-// the label.
+// The reaction is encoded in the path, PUT or DELETE: only the server knows the palette and reads the label.
 func TestReact(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -67,7 +65,6 @@ func TestReactServerRefusal(t *testing.T) {
 	}
 }
 
-// The reply and `odea help react` tell the same meanings.
 func TestReactionMeaningsAreInTheHelp(t *testing.T) {
 	g, err := grammar.Embedded()
 	if err != nil {

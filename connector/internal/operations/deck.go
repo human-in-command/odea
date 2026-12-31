@@ -1,5 +1,4 @@
-// Review decks, made of blocks: assemblage (`travail`, its old name, remains
-// as a hidden alias), bloc.
+// `travail`, the old name of `bloc`, stays a hidden alias for existing callers.
 package operations
 
 import (
@@ -142,7 +141,6 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 	}
 	lines := []string{"# " + d.Title + " (deck #" + deckIDStr + pinMarkText(archivedAt, pinnedAt) + " · " +
 		formatWho(d.Owner) + " · " + nBlocks(d.BlockCount) + audienceMark(audienceFromDeck(&d.DeckResponse, raw)) + humanStateMark(hs, g.tzLocation()) + ")"}
-	// archived (the human's "I'm done" included), it says so at the top
 	if archivedAt != "" {
 		by := ""
 		if p := derefStr(d.ArchivedBy); p != "" {
@@ -163,7 +161,6 @@ func (g *Operations) workRead(a A, thread string) (Output, error) {
 			if desc := derefStr(b.Description); desc != "" {
 				lines = append(lines, desc)
 			}
-			// the attachment the section carries (the context image)
 			if b.Attachment != nil {
 				lines = append(lines, readAttachment(b))
 			}
@@ -217,7 +214,6 @@ func nRemarks(b *apiv3.BlockResponse) string {
 	return account(len(b.Remarks), "remark")
 }
 
-// nPropositions: the block's open proposals, counted.
 func nPropositions(b *apiv3.BlockResponse) string {
 	return account(len(b.OpenProposals), "proposal")
 }
@@ -233,13 +229,9 @@ func account(n int, what string) string {
 	}
 }
 
-// statusTexts: the status of a block as it reads.
 var statusTexts = map[string]string{"to_review": "to review", "kept": "kept", "discarded": "discarded",
 	"to_redo": "to redo"}
 
-// blockStatus: "· to redo", nothing if the block carries none. A key outside
-// the earlier statuses takes the label of the choice (`labels`), otherwise
-// reads as is.
 func blockStatus(st string, labels map[string]string) string {
 	if st == "" {
 		return ""
@@ -270,11 +262,6 @@ func blockRemarks(b *apiv3.BlockResponse, loc *time.Location) []string {
 	return remarkLines(b.Remarks, loc)
 }
 
-// remarkLines: each remark, "── remark #5 · who · HH:MM" (followed by
-// "(resolved)" if it is), the passage it targets if any, then its text; those
-// of a block or those of the document. A remark on the same passage as an
-// earlier one (same anchor: a reply by --reply-to) says so, "· on the same
-// passage as #403".
 func remarkLines(remarks []apiv3.RemarkResponse, loc *time.Location) []string {
 	var lines []string
 	firstOne := map[string]string{}
@@ -304,9 +291,6 @@ func remarkLines(remarks []apiv3.RemarkResponse, loc *time.Location) []string {
 	return lines
 }
 
-// remarkQuote: "on \"the passage\"", followed by "· passage modified" if the
-// block has changed and the passage can no longer be found there; nothing
-// without an anchor.
 func remarkQuote(r *apiv3.RemarkResponse) string {
 	if r == nil || !hasRawValue(r.Anchor) {
 		return ""

@@ -1,13 +1,8 @@
 package installation
 
-// The local confirmation page: HTML, CSS and JS embedded, without external
-// library or resource; a server on 127.0.0.1 only, ephemeral port.
-//
-// Security:
-//   - the code in the URL (128 bits, crypto/rand) is used ONCE: it is exchanged for an HttpOnly, SameSite=Strict cookie, whose name carries the port; any request without this cookie returns 403;
-//   - the Host header must be exactly 127.0.0.1:<port> (DNS rebinding), and Origin identical on each POST (CSRF);
-//   - open as long as an installation code lives, no longer; stops as soon as the application of the choices is finished and its summary served;
-//   - no secret in the page: neither token, nor Odea installation code, nor account key (accounts: label and masked identifier).
+// Local confirmation page, on 127.0.0.1 only. Security: the code in the URL is used once and
+// exchanged for an HttpOnly, SameSite=Strict cookie; the Host header must be 127.0.0.1:<port>
+// (DNS rebinding) and Origin must match on each POST (CSRF). No token, installation code or account key is in the page.
 
 import (
 	"context"
@@ -34,13 +29,11 @@ import (
 //go:embed page/index.html page/style.css page/texts.js page/app.js
 var pageFiles embed.FS
 
-// PageDuration: the page stays open as long as an installation code lives
-// (10 min on the server), whatever the user does in the meantime.
+// Open as long as the installation code lives (10 min on the server).
 const PageDuration = 10 * time.Minute
 
-// envDuration: a duration shortened by the environment (trials; `brut` comes
-// from `config.Read()`, with no `os.Getenv` here), never lengthened beyond
-// the default.
+// Shortened by the environment (trials), never lengthened. The value comes from config.Read(),
+// not from os.Getenv here.
 func envDuration(raw string, fallback time.Duration) time.Duration {
 	if v, err := strconv.Atoi(raw); err == nil && v > 0 {
 		if d := time.Duration(v) * time.Second; d < fallback {
@@ -50,25 +43,21 @@ func envDuration(raw string, fallback time.Duration) time.Duration {
 	return fallback
 }
 
-// Outcome: how the page ended.
 type Outcome int
 
 const (
-	OutcomeValidated Outcome = iota // validated, choices applied (see the progress)
-	OutcomeExpired                  // PageDuration passed without validation
-	OutcomeError                    // the local server could not run
+	OutcomeValidated Outcome = iota
+	OutcomeExpired
+	OutcomeError
 )
 
-// Page: the server of the local page.
 type Page struct {
 	Detection *Detection
-	// Apply: called once, at validation, in its goroutine; it fills the
-	// progress and finishes it.
+	// Called once at validation, in its own goroutine; the progress is safe to share.
 	Apply    func(Decisions, *Progress)
 	Progress *Progress
 	Duration time.Duration
-	// Again: what to do once the page is closed.
-	Again string
+	Again    string
 
 	mu         sync.Mutex
 	code       string
@@ -94,7 +83,6 @@ func randomHex() string {
 
 func equal(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-// Listen: opens the port (127.0.0.1 only); returns the address to open.
 func (p *Page) Listen() (net.Listener, string, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -119,7 +107,6 @@ func (p *Page) Listen() (net.Listener, string, error) {
 	return l, p.origin + "/?c=" + p.code, nil
 }
 
-// Serve: serves until the end (validated and summary served, or expired).
 func (p *Page) Serve(l net.Listener) Outcome {
 	p.mu.Lock()
 	p.start, p.activity = time.Now(), time.Now()
@@ -154,8 +141,7 @@ func (p *Page) watchOver() {
 		p.mu.Unlock()
 		switch {
 		case validated:
-			// Stop as soon as the summary has been served, or 10 s after the
-			// end if the page has not read it again (tab closed).
+			// Stops once the summary is served, or 10 s after the end if the tab was closed before reading it.
 			if p.Progress.Finished() {
 				if !read.IsZero() || time.Since(act) > 10*time.Second {
 					p.finish(OutcomeValidated)
@@ -190,7 +176,6 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		refuse(w, http.StatusForbidden, "origin refused")
 		return
 	}
-	// The exchange of the code for the cookie, only once.
 	if r.URL.Path == "/" && r.URL.Query().Has("c") {
 		p.mu.Lock()
 		ok := !p.servedCode && equal(r.URL.Query().Get("c"), p.code)
@@ -237,7 +222,6 @@ func (p *Page) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		p.json(w, http.StatusOK, v)
 	case r.Method == http.MethodGet && r.URL.Path == "/api/verifier-nom":
-		// The name said free, existing or linked, before validation.
 		p.checkName(w, r.URL.Query().Get("machine"))
 	case r.Method == http.MethodPost && r.URL.Path == "/api/valider":
 		p.validate(w, r)
@@ -274,9 +258,7 @@ func (p *Page) json(w http.ResponseWriter, status int, v any) {
 type validation struct {
 	Machine   string   `json:"machine"`
 	Unchecked []string `json:"decoches"`
-	// Checked: the elements unticked by default that the user ticks (the old
-	// installation).
-	Checked []string `json:"coches"`
+	Checked   []string `json:"coches"`
 }
 
 func (p *Page) checkName(w http.ResponseWriter, name string) {
@@ -314,7 +296,6 @@ func (p *Page) validate(w http.ResponseWriter, r *http.Request) {
 		p.json(w, http.StatusUnprocessableEntity, map[string]string{"erreur": err.Error()})
 		return
 	}
-	// Asked again now: the page stays open, so another name can be typed.
 	if why := p.Detection.nameTaken(name); why != "" {
 		p.json(w, http.StatusConflict, map[string]string{"erreur": why})
 		return
@@ -340,8 +321,6 @@ func Display(m contract.Machine) bool {
 	return m.GraphicalDisplay()
 }
 
-// OpenBrowser: xdg-open, open or rundll32, detached.
-// ODEA_BROWSER=none: nothing (the address is written on the terminal).
 func OpenBrowser(address string) error {
 	if config.Read().Browser == "none" {
 		return errors.New("browser not opened (ODEA_BROWSER=none)")

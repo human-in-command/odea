@@ -171,9 +171,7 @@ func TestProjectsGrammarReadWriteClassification(t *testing.T) {
 	}
 }
 
-// A call that still uses a former name of the command (a guide, a habit, a
-// skill written before the rename) is parsed into the same request: it reaches
-// the same operation, which reads the current address.
+// Former names still parse to the same operation: a guide or skill written before the rename keeps working.
 func TestProjectsFormerNamesLeadToTheSameOperation(t *testing.T) {
 	var calls []string
 	ops := testOps(t, func(method, path string, body any) (any, error) {

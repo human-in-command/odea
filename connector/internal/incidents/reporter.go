@@ -1,7 +1,5 @@
-// Package incidents provides a lightweight, best-effort, non-blocking reporter
-// that posts connector and hook telemetry incidents to POST /api/v3/connector/incidents.
-// Reporting errors or network timeouts are silently dropped so callers are never
-// blocked or failed by telemetry transport issues.
+// Telemetry must never block or fail a caller: errors and timeouts are dropped
+// silently. Incidents are posted to POST /api/v3/connector/incidents.
 package incidents
 
 import (
@@ -37,7 +35,6 @@ const (
 	maxMsgRunes    = 500
 )
 
-// Incident describes a single connector or hook incident to report to Odea.
 type Incident struct {
 	Kind        string          `json:"kind"`
 	Severity    string          `json:"severity,omitempty"`
@@ -51,8 +48,6 @@ type Incident struct {
 	OccurredAt  string          `json:"occurred_at,omitempty"`
 }
 
-// MarshalDetails encodes a typed incident details struct to JSON for Incident.Details.
-// Returns nil when v is nil or marshaling fails so best-effort reporting never fails.
 func MarshalDetails(v any) json.RawMessage {
 	if v == nil {
 		return nil
@@ -64,7 +59,6 @@ func MarshalDetails(v any) json.RawMessage {
 	return b
 }
 
-// Reporter sends best-effort incident reports to the Odea server.
 type Reporter struct {
 	URL     string
 	Token   string
@@ -76,7 +70,6 @@ type Reporter struct {
 	sem chan struct{}
 }
 
-// New creates a Reporter configured with a short timeout and bounded concurrency.
 func New(baseURL string, tokenFn func() string, machine string) *Reporter {
 	return &Reporter{
 		URL:     strings.TrimRight(strings.TrimSpace(baseURL), "/"),
@@ -107,7 +100,6 @@ func (r *Reporter) timeout() time.Duration {
 	return r.Timeout
 }
 
-// guardedClient is the fallback when no client is set: the same redirect rule as New.
 var guardedClient = &http.Client{CheckRedirect: api.CheckRedirect}
 
 func (r *Reporter) httpClient() *http.Client {
@@ -138,7 +130,6 @@ func (r *Reporter) release() {
 	}
 }
 
-// Report dispatches an incident asynchronously without blocking or failing the caller.
 func (r *Reporter) Report(inc Incident) {
 	if r == nil || strings.TrimSpace(r.URL) == "" || r.token() == "" {
 		return
@@ -157,7 +148,6 @@ func (r *Reporter) Report(inc Incident) {
 	}()
 }
 
-// ReportSync posts a single incident synchronously within ctx/Timeout.
 func (r *Reporter) ReportSync(ctx context.Context, inc Incident) error {
 	if r == nil {
 		return errors.New("incident reporter is nil")
@@ -240,14 +230,12 @@ var (
 	defaultR  *Reporter
 )
 
-// SetDefault installs the process-wide best-effort incident reporter.
 func SetDefault(r *Reporter) {
 	defaultMu.Lock()
 	defaultR = r
 	defaultMu.Unlock()
 }
 
-// Default returns the currently installed process-wide incident reporter, or nil.
 func Default() *Reporter {
 	defaultMu.RLock()
 	r := defaultR
@@ -255,8 +243,6 @@ func Default() *Reporter {
 	return r
 }
 
-// Report sends inc via the process-wide default reporter, if configured.
-// It never blocks and never returns an error.
 func Report(inc Incident) {
 	if r := Default(); r != nil {
 		r.Report(inc)

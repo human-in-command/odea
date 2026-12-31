@@ -10,14 +10,11 @@ import (
 
 const fileVersion = 1
 
-// ErrUnreadable: the file exists but cannot be used. The file is left as it
-// is; its content is never quoted.
+// The file is left as it is, and its content is never quoted in an error.
 var ErrUnreadable = errors.New("sessionsecrets: the secrets file is unreadable")
 
-// ErrUnwritable: the file could not be written.
 var ErrUnwritable = errors.New("sessionsecrets: the secrets file cannot be written")
 
-// entryJSON is one entry as written on disk.
 type entryJSON struct {
 	Tool     string    `json:"tool"`
 	Key      string    `json:"key"`
@@ -33,7 +30,6 @@ type fileJSON struct {
 	Entries []entryJSON `json:"entries"`
 }
 
-// load reads the file. A missing file is an empty store.
 func load(path string) ([]entryJSON, error) {
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -49,7 +45,7 @@ func load(path string) ([]entryJSON, error) {
 	return f.Entries, nil
 }
 
-// save writes the whole file atomically with mode 0600.
+// Replaced atomically, so a reader sees the old or the new file; mode 0600 keeps other system users out.
 func save(path string, entries []entryJSON, write func(string, []byte, os.FileMode) error) error {
 	if entries == nil {
 		entries = []entryJSON{}

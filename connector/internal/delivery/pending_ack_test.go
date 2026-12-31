@@ -1,11 +1,7 @@
 package delivery
 
-// agora#23: Odea serves a message again until its acknowledgement is
-// recorded. A message already written to the session and awaiting that
-// acknowledgement is never written a second time, whatever the tool: the
-// session would see it twice (Claude Code) or the push would wait for a proof
-// that never comes and raise a false wake_failure. And a session left out of a
-// long poll is asked again at its retry, not at the end of the poll.
+// agora#23: Odea serves a message again until its acknowledgement is recorded, so a message already written is never written twice.
+// A session left out of a long poll is asked again at its retry, not at the end of the poll.
 
 import (
 	"encoding/json"
@@ -16,14 +12,12 @@ import (
 	"odea/connector/internal/contract"
 )
 
-// ackTool: a tool that acknowledges on actual entry (contract.DeliveryProperties).
 type ackTool struct{ fakeTool }
 
 func (*ackTool) Listening() bool   { return true }
 func (*ackTool) AckOnInput() bool  { return true }
 func (*ackTool) ReplyFooter() bool { return false }
 
-// enteringDelivery: a delivery that reports its real inputs (contract.Entered).
 type enteringDelivery struct {
 	fakeDelivery
 	entered []string
@@ -35,15 +29,12 @@ func (e *enteringDelivery) Entered() []string {
 	return out
 }
 
-// v3Call: a fake Odea answering the stream and the acknowledgements; it
-// records the `wait` of each long poll and the acknowledgements sent.
 type v3Call struct {
 	pages    []any
 	waits    []int
 	acks     []string
 	ackTaken bool
-	// onWait: runs while the long poll is in flight (the entries loop).
-	onWait func()
+	onWait   func()
 }
 
 func (c *v3Call) call(method, path string, body any, _ time.Duration, _ int64) (any, error) {
@@ -97,8 +88,6 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 			if len(f.depositedList) != 1 {
 				t.Fatalf("first drop-off: %d writes", len(f.depositedList))
 			}
-			// Served again before the session read it: not written again, no
-			// failure, and the session waits for the reading of its entries.
 			l.OneTurn()
 			if len(f.depositedList) != 1 || s.failingNow {
 				t.Fatalf("served again before entry: %d writes, failing %v", len(f.depositedList), s.failingNow)
@@ -106,11 +95,7 @@ func TestPendingAckMessageIsNeverWrittenAgain(t *testing.T) {
 			if s.nextTry != now+EntriesS {
 				t.Errorf("next try %v, want the next reading of the entries (%v)", s.nextTry, now+EntriesS)
 			}
-			// Read (picked up), its acknowledgement not answered yet, served
-			// again: still not written.
 			f.entered = []string{"10"}
-			// CollectEntries alone (the acknowledgement of the entries loop
-			// still on its way when the stream polls again).
 			l.CollectEntries()
 			if !s.acking["10"] || s.toAck != "10.0" {
 				t.Fatalf("after entry: acking %v, toAck %q", s.acking, s.toAck)
@@ -140,7 +125,7 @@ func TestRefusedAcknowledgementLetsTheMessageGoAgain(t *testing.T) {
 	l.Deposit(s, []json.RawMessage{item(10, 35, "S")})
 	f.entered = []string{"10"}
 	l.CollectEntries()
-	l.SendAcks() // refused by Odea: it will serve the message again
+	l.SendAcks()
 	if len(s.acking) != 0 {
 		t.Fatalf("a refused acknowledgement keeps the message aside forever: %v", s.acking)
 	}
@@ -164,14 +149,11 @@ func TestRealFailureRetryIsNotDelayedByTheLongPoll(t *testing.T) {
 	if !sb.failingNow || sb.nextTry != now+1 {
 		t.Fatalf("real failure: failing %v, next try %v", sb.failingNow, sb.nextTry)
 	}
-	// The next long poll only asks for the other session: it is cut short to
-	// the failed session's retry, not WaitS.
 	c.pages = nil
 	l.OneTurn()
 	if got := c.waits[len(c.waits)-1]; got != 1 {
 		t.Fatalf("long poll while a session waits its retry: wait %v s, want 1", got)
 	}
-	// At its retry the session is asked again, and its next message goes.
 	now += 1
 	bad.err = nil
 	c.pages = []any{map[string]any{"session_id": 61, "items": []any{item(10, 35, "S"), item(11, 35, "S")}}}
@@ -226,8 +208,6 @@ func TestPageOfAPollOlderThanTheAcknowledgementIsNotWrittenAgain(t *testing.T) {
 	if len(f.depositedList) != 1 {
 		t.Fatalf("first drop-off: %d writes", len(f.depositedList))
 	}
-	// Next poll: while it is in flight, the session reads the message and the
-	// entries loop acknowledges it (taken); the answer was computed before.
 	c.onWait = func() {
 		f.entered = []string{"10"}
 		if l.CollectEntries() {
@@ -241,9 +221,8 @@ func TestPageOfAPollOlderThanTheAcknowledgementIsNotWrittenAgain(t *testing.T) {
 	if len(c.acks) == 0 || len(s.acking) != 0 {
 		t.Fatalf("acknowledgement not sent or not answered: acks %v, acking %v", c.acks, s.acking)
 	}
-	// The poll after it leaves once the receipt exists: nothing kept aside.
 	c.onWait, c.pages = nil, nil
-	now += EntriesS // the skipped page waited for the next entries reading
+	now += EntriesS
 	l.OneTurn()
 	if len(s.acked) != 0 {
 		t.Errorf("acknowledgements kept past the next poll: %v", s.acked)

@@ -52,8 +52,6 @@ func (g *Operations) reposDescribe(target string, a A, text *string) (Output, er
 	return g.putSheet(repo, body)
 }
 
-// sheetWriteBodyForDescribe builds the sheet body of a describe, adding the
-// remote, the display name and base_version 0 when they are not set.
 func sheetWriteBodyForDescribe(a A, text *string, existing *apiv3.ProjectView, existingSheetRaw *orderedMap[json.RawMessage], displayName string) (*orderedSheetBody, error) {
 	body, err := buildSheetBody(a, text, existing, existingSheetRaw)
 	if err != nil {
@@ -71,7 +69,6 @@ func sheetWriteBodyForDescribe(a A, text *string, existing *apiv3.ProjectView, e
 	return body, nil
 }
 
-// putSheet writes a sheet and returns the standard success line.
 func (g *Operations) putSheet(repo *apiv3.ProjectView, body *orderedSheetBody) (Output, error) {
 	raw, err := g.sendRuntime("PUT", "/api/v3/projects/"+strconv.FormatInt(repo.ID, 10)+"/sheet", body, nil)
 	if err != nil {

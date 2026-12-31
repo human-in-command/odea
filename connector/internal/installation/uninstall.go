@@ -1,13 +1,8 @@
 package installation
 
-// `odea desinstaller [--tout]`:
-//  1. detach the served sessions (DELETE /api/v3/sessions/{id}, like `odea off`);
-//  2. stop and remove the service;
-//  3. remove our hooks (backup first), the minimal skill of an installation from before skills were dropped if it is intact, and the link;
-//  4. delete ~/.odea except backups/ (--tout: it too).
-//
-// The token is not revoked by the machine: the user revokes the machine in
-// the interface.
+// `odea desinstaller [--tout]` detaches the served sessions, stops and removes the service,
+// removes our hooks and link, then deletes ~/.odea except backups/ (--tout: all of it).
+// The token is not revoked here: the user revokes the machine in the interface.
 
 import (
 	"encoding/json"
@@ -24,15 +19,12 @@ import (
 	"odea/shared/apiv3"
 )
 
-// UninstallOptions: the arguments of `odea desinstaller`. `Machine`:
-// injected at the assembly point (cmd/odea).
 type UninstallOptions struct {
 	All     bool
 	Output  io.Writer
 	Machine contract.Machine
 }
 
-// Uninstall: returns the exit code.
 func Uninstall(o UninstallOptions) int {
 	if o.Output == nil {
 		o.Output = os.Stdout
@@ -68,8 +60,8 @@ func Uninstall(o UninstallOptions) int {
 			say("  %s", l)
 		}
 	}
-	// Remove Shell(odea). Unreadable or malformed file: warning, we
-	// continue. Refusal only if the write fails after the backup.
+	// An unreadable or malformed file only warns: the uninstall goes on. Only a failed write
+	// after the backup is fatal.
 	line, fatal := permissionFollowUp(RemoveMachinePermission(saved))
 	if fatal != nil {
 		say("  %s", fatal.Error())
@@ -78,7 +70,6 @@ func Uninstall(o UninstallOptions) int {
 	if line != "" {
 		say("  %s", line)
 	}
-	// The minimal skill an installer used to set, if it is intact.
 	for _, s := range toolSkills(tools.All(o.Machine, nil, nil)) {
 		if l, err := RemoveMinimalSkill(s.Folder); err != nil {
 			say("  skill odea %s : %v", s.Label, err)
@@ -108,8 +99,6 @@ func Uninstall(o UninstallOptions) int {
 	return OK
 }
 
-// detachSessions: DELETE /api/v3/sessions/{id} for each session of
-// etat/livraisons.json, with the machine's token.
 func detachSessions(c state.Paths) []string {
 	token := ReadToken(c.ExistingToken())
 	raw, err := os.ReadFile(c.Deliveries)
@@ -161,9 +150,7 @@ func detachSessions(c state.Paths) []string {
 	return out
 }
 
-// emptyDir: ~/.odea deleted, except backups/ (unless --tout). On
-// Windows, what cannot be erased (the running binary) is erased later
-// (eraseLater); returns the lines to say.
+// Keeps backups/ unless --tout. On Windows the running binary is erased later (eraseLater).
 func emptyDir(c state.Paths, all bool) ([]string, error) {
 	var notes []string
 	erase := func(p string) error {
@@ -171,9 +158,7 @@ func emptyDir(c state.Paths, all bool) ([]string, error) {
 		if err == nil {
 			return err
 		}
-		// eraseLater (build-tagged) does nothing outside Windows: the
-		// original error `err` then remains the right one, without comparing
-		// the system.
+		// Outside Windows nothing is erased later: the original error stays the right one.
 		l, err2 := eraseLater(p)
 		if err2 != nil {
 			return err

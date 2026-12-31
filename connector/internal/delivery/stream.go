@@ -31,8 +31,7 @@ func (l *Deliverer) Request(s *Served) StreamSessionRequest {
 	tool := l.Tools[s.Tool]
 	listener, _, _ := contract.Properties(tool)
 	if !listener && l.WatchUp != nil && l.WatchUp(s.Tool, s.Key) {
-		// The idle watch holds its connection to the service: the session is
-		// listening (the watch itself no longer beats to Odea).
+		// The idle watch holds its connection to the service, so the session counts as listening.
 		listener = true
 	}
 	if r, ok := tool.(contract.ConnectorWakeup); ok && !listener && r.WokenByConnector(s.Key) {
@@ -86,7 +85,7 @@ func boundBlockage(reason string) string {
 
 func (l *Deliverer) OneTurn() bool {
 	if l.Suspended() {
-		return false // suspended, the stream asks nothing any more
+		return false
 	}
 	now := l.Clock()
 	l.mu.Lock()
@@ -325,16 +324,11 @@ func (l *Deliverer) applyWaitRejection(rej decodedWaitRejection) {
 		s.After = ""
 		return
 	}
-	// Closed, from another machine, unknown, or claimed by its relay: the
-	// connector lets it go, without detaching it.
 	l.shut(s, fmt.Sprintf("refused by Odea: %s (%s)", rej.code, rej.cause), false)
 }
 
-// PollWait: the long poll of the stream, cut short to the next retry of a
-// session left out of it (a refused deposit, a page awaiting its
-// acknowledgement) — that session's retry, and the messages that came for it
-// meanwhile, would otherwise wait for the end of a poll that does not ask for
-// it (agora#23). Whole seconds, at least 1, at most WaitS.
+// Cut short to the next retry of a session left out of the poll (a refused deposit, a page awaiting its acknowledgement), not to the end of a poll that never asks for it (agora#23).
+// Whole seconds, at least 1, at most WaitS.
 func PollWait(now float64, later []float64) int {
 	wait := WaitS
 	for _, t := range later {

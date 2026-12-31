@@ -2,8 +2,6 @@ package contract
 
 import "encoding/json"
 
-// Names of the signals of the local protocol (hook shim, watch and system
-// commands → service of the machine).
 const (
 	SignalStart           = "start"
 	SignalOff             = "off"
@@ -21,7 +19,6 @@ const (
 	SignalRateLimits      = "rate_limits"
 )
 
-// Moments carried by the gemini_shim signal.
 const (
 	GeminiBeforeTool       = "before_tool"
 	GeminiBeforeInvocation = "before_invocation"
@@ -35,15 +32,13 @@ const (
 	accessOnWire = "command"
 )
 
-// LegacySignalKeys: the keys of a signal as written before they were English
-// (older commands and services, older state files), and their names now.
+// Keys of signals written before the English names, still read from older commands, services and state files.
 var LegacySignalKeys = map[string]string{
 	"outil": "tool", "cle": "key", "jeton": "token", "nom": "name", "depot": "repository",
 	"acces": "access", "boite": "mailbox", "signe_le": "signalled_at", "veille_vivante": "live_watch",
 }
 
-// RenamedRaw returns a copy of m with its legacy keys renamed. A key already
-// present under its new name wins over the legacy one.
+// A key already present under its new name wins over the legacy one.
 func RenamedRaw(m map[string]json.RawMessage, names map[string]string) map[string]json.RawMessage {
 	if m == nil {
 		return nil
@@ -64,7 +59,6 @@ func RenamedRaw(m map[string]json.RawMessage, names map[string]string) map[strin
 	return out
 }
 
-// AccessToWire: the access of a session as written.
 func AccessToWire(v string) string {
 	if v == accessInCode {
 		return accessOnWire
@@ -72,7 +66,6 @@ func AccessToWire(v string) string {
 	return v
 }
 
-// AccessFromWire: the access of a session as the code reads it.
 func AccessFromWire(v string) string {
 	if v == accessOnWire {
 		return accessInCode

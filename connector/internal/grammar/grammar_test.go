@@ -12,10 +12,8 @@ import (
 	grammardata "odea/connector/grammar"
 )
 
-// The witnesses are immutable: they were produced once by the Python
-// (`agora_commandes.py`): argv parsing, help of each command, revalidation on
-// the service side. No test writes them; a command added later gets its cases
-// in a Go table next to the code.
+// The witnesses are immutable: they were produced once by the Python client
+// (`agora_commandes.py`), and no test writes them.
 type witnesses struct {
 	Parse []struct {
 		Argv    []string        `json:"argv"`
@@ -182,8 +180,6 @@ func TestLoadNamesBothFilesOfADuplicate(t *testing.T) {
 	}
 }
 
-// The files are assembled in the fixed order of grammardata: the families of
-// `odea help` follow it.
 func TestEmbeddedFilesAssembleInFixedOrder(t *testing.T) {
 	files, err := grammardata.Files()
 	if err != nil {
@@ -203,8 +199,6 @@ func TestEmbeddedFilesAssembleInFixedOrder(t *testing.T) {
 	}
 }
 
-// No French key in the grammar files: the French is only in the values of the
-// `former*` fields.
 func TestGrammarFilesHaveNoFrenchKey(t *testing.T) {
 	files, err := grammardata.Files()
 	if err != nil {
@@ -256,8 +250,6 @@ func TestPyRepr(t *testing.T) {
 	}
 }
 
-// No more aliases named after a person — `question-emma`, `--emma-a` and
-// `--dit-par-emma` are refused.
 func TestRetiredNamedAliases(t *testing.T) {
 	g := testGrammar(t)
 	if _, err := g.Parse([]string{"question-emma", "35"}); err == nil {
@@ -279,9 +271,8 @@ func TestRetiredNamedAliases(t *testing.T) {
 	}
 }
 
-// Mute disappears, `quitter` replaces it. `sourdine` is still parsed (an
-// older agent that types it is served as for `quitter`, with a warning) but
-// is no longer listed; `quitter` is, under Fils.
+// `sourdine` stays parsed, with a warning, for older agents that still type it:
+// it is served as `quitter` and is no longer listed.
 func TestMuteHiddenLeaveListed(t *testing.T) {
 	g := testGrammar(t)
 	if r, err := g.Parse([]string{"sourdine", "35"}); err != nil || r.Command != "mute" {
@@ -296,8 +287,6 @@ func TestMuteHiddenLeaveListed(t *testing.T) {
 	}
 }
 
-// Leaving a thread is said — the reason is mandatory (a sentence, 200
-// characters at most); without it, refusal before any call.
 func TestLeaveRequiresReason(t *testing.T) {
 	g := testGrammar(t)
 	if _, err := g.Parse([]string{"quitter", "35"}); err == nil {
@@ -316,8 +305,6 @@ func TestLeaveRequiresReason(t *testing.T) {
 	}
 }
 
-// `odea joindre <fil> <chemin> [--nom <nom>] [--secret-ok] [+ message]`,
-// listed under Documents, the message optional.
 func TestAttach(t *testing.T) {
 	g := testGrammar(t)
 	r, err := g.Parse([]string{"joindre", "88", "rapport final.docx", "--nom", "Rapport.docx", "--secret-ok"})
@@ -342,9 +329,8 @@ func TestAttach(t *testing.T) {
 	}
 }
 
-// `archiver-depot` and `restaurer-depot` (document or attachment), `masquer`
-// and `demasquer` (message), listed; the old names `supprimer-depot` and
-// `supprimer` remain, hidden, and no longer talk of erasing.
+// `supprimer-depot` and `supprimer` stay accepted, hidden: released command names
+// are not removed before the next major version.
 func TestArchiveFileAndHide(t *testing.T) {
 	g := testGrammar(t)
 	for _, name := range []string{"archiver-depot", "restaurer-depot", "supprimer-depot"} {
@@ -384,8 +370,6 @@ func TestArchiveFileAndHide(t *testing.T) {
 	}
 }
 
-// Archiving and restoring a whole document. Any participant, nothing is
-// erased, it can be restored. --sans-archives omits the archived ones.
 func TestArchiveDocument(t *testing.T) {
 	g := testGrammar(t)
 	r, err := g.Parse([]string{"archiver-document", "88", "assemblage", "7"})
@@ -429,8 +413,8 @@ func TestArchiveDocument(t *testing.T) {
 	}
 }
 
-// `assemblage` is the name of the command, listed; `travail` remains,
-// hidden, with the same operations and the same options.
+// `travail` stays accepted, hidden, as the old name of `assemblage`: released
+// command names are not removed before the next major version.
 func TestDeckAndItsOldName(t *testing.T) {
 	g := testGrammar(t)
 	argv := []string{"ouvrir", "88", "--titre", "Plan", "--epingler", "--affichage", "grand"}
@@ -458,8 +442,6 @@ func TestDeckAndItsOldName(t *testing.T) {
 	}
 }
 
-// `odea react <thread> <message> <reaction> [--remove]`, in the family of
-// `write`, listed in the general help; the emoji passes as is.
 func TestReact(t *testing.T) {
 	g := testGrammar(t)
 	r, err := g.Parse([]string{"reagir", "253", "14366", "👀"})
@@ -483,8 +465,6 @@ func TestReact(t *testing.T) {
 	}
 }
 
-// `odea lancer --mode` no longer exists — refused like any unknown option,
-// never silently accepted.
 func TestLaunchWithoutModeOption(t *testing.T) {
 	g, err := Embedded()
 	if err != nil {
@@ -502,10 +482,8 @@ func TestLaunchWithoutModeOption(t *testing.T) {
 	}
 }
 
-// `odea help` opens with the main commands ("Getting started:"), in short
-// form, by rank; the first screen (up to the first family) fits in 25 lines,
-// `spawn` within the first 15 (in a trial, three agents thought it was
-// missing, at line 71). Each appears again, complete, in its family.
+// The first screen fits in 25 lines and lists `spawn` within its first 15: in an
+// onboarding trial, three agents missed it at line 71.
 func TestHelpGettingStarted(t *testing.T) {
 	g := testGrammar(t)
 	ps := g.MainCommands()
@@ -567,10 +545,7 @@ func TestHelpGettingStarted(t *testing.T) {
 	}
 }
 
-// Who can use a command — the `qui` line of the grammar, right under the
-// summary of `odea aide <commande>`; nothing for a command without a guard
-// to describe. The texts are drawn from the server's guard (sources and
-// review: test_qui_77.py, Python side).
+// The texts are copied from the server's guard, so they match its wording.
 func TestHelpWho(t *testing.T) {
 	g := testGrammar(t)
 	with := map[string]bool{}
@@ -604,9 +579,6 @@ func TestHelpWho(t *testing.T) {
 	}
 }
 
-// The help topic exists under either of its names, the list announces it,
-// and the help of the three commands that write Markdown opens a
-// cross-reference to it.
 func TestHelpRendering(t *testing.T) {
 	g := testGrammar(t)
 	if len(g.Topics) != 1 {

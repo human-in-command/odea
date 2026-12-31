@@ -1,6 +1,3 @@
-// Package shim carries what the hook shim decides on its own, without the
-// service: the refusal of `odea` writes by a sub-agent, taken as is from
-// `agora-hook --avant-outil`.
 package shim
 
 import (
@@ -46,8 +43,6 @@ type heredoc struct {
 	tabs  bool
 }
 
-// heredocsOf: the heredocs opened on a line (`RE_HEREDOC.finditer`):
-// `(?<!<)<<(?!<)(-?)[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2`.
 func heredocsOf(row string) []heredoc {
 	var out []heredoc
 	for i := 0; i+1 < len(row); {
@@ -94,7 +89,6 @@ func heredocsOf(row string) []heredoc {
 	return out
 }
 
-// withoutHeredocBodies follows `_sans_corps_heredoc`: a message's text is not a command.
 func withoutHeredocBodies(cmd string) string {
 	var waiting []heredoc
 	var out []string
@@ -139,7 +133,6 @@ func isDigits(s string) bool {
 	return true
 }
 
-// simpleCommands follows `_commandes_simples`.
 func simpleCommands(tokens []string) [][]string {
 	var cmds [][]string
 	var cur []string
@@ -168,7 +161,6 @@ func simpleCommands(tokens []string) [][]string {
 	return cmds
 }
 
-// program follows `_programme`: (program, its arguments), "" if none.
 func program(words []string) (string, []string, bool) {
 	j := 0
 	for j < len(words) {

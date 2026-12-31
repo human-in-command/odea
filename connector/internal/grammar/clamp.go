@@ -2,12 +2,8 @@ package grammar
 
 import "fmt"
 
-// clamp applies the length limits of the grammar before sending: a value
-// that is too long is refused — nothing is sent only to be refused wholesale
-// by Odea —, unless the option can be cut (the summary): it is then cut,
-// and the warning says so. The lengths are those of the text as sent, never
-// shorter than those Odea measures after trimming: the check is never wider
-// than its own.
+// Refuses an over-long value before sending: nothing is sent only to be refused wholesale by Odea. Only the summary is cut, with a warning.
+// Lengths are those of the text as sent, never shorter than Odea's measure after trimming.
 func clamp(cmd *Command, args Args) ([]string, error) {
 	excess := func(shows string, max, n int) error {
 		return usage(cmd.Name, "%s: %d characters at most (got %d)", shows, max, n)

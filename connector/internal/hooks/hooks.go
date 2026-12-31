@@ -1,12 +1,7 @@
 package hooks
 
-// Pointer 2: the tools' hooks. What this file carries is generic to any tool
-// whose settings have the form `[{matcher?, hooks: [{type, command, …}]}]`
-// per event (Claude Code: `hooks.<Event>`; ZCode: `hooks.events.<Event>`):
-// the merge follows that of `agora-install` — other settings and other hooks
-// kept as they are (key order included), no duplicate, an already installed
-// hook updated in place. What is specific to a tool (its events, the exact
-// form of its entry, its file) lives in `tools/<tool>`.
+// Generic merge of hooks into a tool's settings, as agora-install did: other settings
+// and hooks stay as they are, key order included.
 
 import (
 	"errors"
@@ -21,9 +16,9 @@ import (
 
 type Hook struct {
 	Event   string
-	Matcher string // "": none
+	Matcher string
 	Command string
-	Timeout int // s; 0: the tool's own
+	Timeout int
 }
 
 var reOurs = regexp.MustCompile(`(?:\.odea[/\\]bin[/\\]odea|\.agora[/\\]bin[/\\]agora)(\.exe)?['"]? (cale|shim) `)
@@ -32,7 +27,6 @@ func IsOurs(cmd string) bool { return reOurs.MatchString(cmd) }
 
 var reShellSafe = regexp.MustCompile(`^[A-Za-z0-9/._+:@%=-]+$`)
 
-// Quote: a path for a shell line (between single quotes if needed).
 func Quote(p string) string {
 	if reShellSafe.MatchString(p) {
 		return p
@@ -40,18 +34,15 @@ func Quote(p string) string {
 	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 }
 
-// QuoteCmd: a path for a cmd.exe command line — always between double
-// quotes, the only ones cmd understands (Quote's single quotes would be part
-// of the program name there). A Windows path carries no `"`; if it did, it
+// Always double quotes: cmd.exe understands only those (single quotes would become
+// part of the program name). A Windows path has no double quote; if one did, it
 // would be doubled.
 func QuoteCmd(p string) string {
 	return `"` + strings.ReplaceAll(p, `"`, `""`) + `"`
 }
 
-// QuoteFor: the quoting of the binary for the tool that runs the hook.
-// `viaCmd`: the tool passes the command to cmd.exe on Windows (ZCode);
-// otherwise its shell is POSIX everywhere (Claude Code, Cursor) and Quote
-// stays in charge. Outside Windows, cmd is not involved.
+// ZCode passes the hook through cmd.exe on Windows; Claude Code and Cursor use a
+// POSIX shell everywhere, so Quote applies to them.
 func QuoteFor(p, goos string, viaCmd bool) string {
 	if viaCmd && goos == "windows" {
 		return QuoteCmd(p)
@@ -65,9 +56,6 @@ func matcherOf(g *Object) string {
 	return s
 }
 
-// Merge: puts the wanted hooks into `ev` (the events object, modified in
-// place), removes our extra entries. Error if the shape does not allow
-// merging without breaking anything (nothing is then to be written).
 func Merge(ev *Object, wanted []Hook, build func(Hook) *Object) error {
 	return MergeMatching(ev, wanted, build, IsOurs)
 }
@@ -91,8 +79,6 @@ func MergeMatching(ev *Object, wanted []Hook, build func(Hook) *Object, ours fun
 	return nil
 }
 
-// MergeFlat merges wanted hooks into a flat event-list object (`[{command, …}]`),
-// keeping foreign entries and extra keys intact (excluding keys in skipExtra).
 func MergeFlat(ev *Object, wanted []Hook, build func(Hook) *Object, ours func(string) bool, skipExtra ...string) error {
 	if err := validateEventLists(ev, wanted); err != nil {
 		return err
@@ -233,8 +219,7 @@ func mergeHookEntry(hv *Node, g *Object, v *Hook, evt string, alone bool, place 
 	if v == nil || place[evt] || (matcherOf(g) != v.Matcher && !alone) {
 		return nil, true
 	}
-	// Updated here: the position is kept (the hook shim
-	// before the other hooks of the same event, as today).
+	// Updated in place: the shim keeps its position, before the other hooks of the same event.
 	if alone {
 		setGroupMatcher(g, v.Matcher)
 	}
@@ -275,24 +260,14 @@ func appendMissingHooks(ev *Object, wanted []Hook, place map[string]bool, build 
 	}
 }
 
-// -- the tools' files
-// ---------------------------------------------------------------
-
-// ToolFile: a tool settings file and the access to its events.
 type ToolFile struct {
-	Name    string // claude, zcode
+	Name    string
 	Path    string
 	Factory func(Hook) *Object
-	// Events: the events object in the root (created if missing); nil
-	// and an error if the shape is unexpected.
-	Events func(root *Object, create bool) (*Object, error)
-	// Merge: the merge specific to the shape of the tool's events (Cursor:
-	// a flat list `[{command}]` per event); nil: Merge, the form
-	// `[{matcher?, hooks: […]}]`.
-	Merge func(ev *Object, wanted []Hook, build func(Hook) *Object) error
+	Events  func(root *Object, create bool) (*Object, error)
+	Merge   func(ev *Object, wanted []Hook, build func(Hook) *Object) error
 }
 
-// SubObject: `r[key]`, created (empty, or with `init`) if `create` and missing.
 func SubObject(r *Object, key string, create bool, init func(*Object)) (*Object, error) {
 	v, ok := r.Get(key)
 	if !ok || v.IsNull() {
@@ -333,9 +308,6 @@ func readSettings(path string) (*Object, bool, error) {
 	return o, true, nil
 }
 
-// InstallHooks: merges `wanted` (empty: remove our hooks) into the file, a
-// backup before any write, nothing written if nothing changes. Returns what
-// was done (one line).
 func (f ToolFile) InstallHooks(wanted []Hook, backups string) (string, error) {
 	r, exists, err := readSettings(f.Path)
 	if err != nil {
@@ -390,8 +362,6 @@ func (f ToolFile) InstallHooks(wanted []Hook, backups string) (string, error) {
 	return l, nil
 }
 
-// VerifyHooks: "" if the wanted hooks are all in place, otherwise what is
-// missing.
 func (f ToolFile) VerifyHooks(wanted []Hook) string {
 	r, exists, err := readSettings(f.Path)
 	if err != nil {
@@ -425,9 +395,6 @@ func (f ToolFile) VerifyHooks(wanted []Hook) string {
 	return ""
 }
 
-// State: the summary line of a hooks file (`odea install`, the pointers):
-// "in place", "<path> missing", "none (tool not wired)", or "incomplete
-// (<path>)".
 func State(f ToolFile, wanted []Hook) string {
 	switch {
 	case !machine.IsRegularFile(f.Path):

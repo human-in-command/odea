@@ -15,9 +15,8 @@ var formerNames = map[string]string{
 	"cursor-ide apres-outil": "cursor-ide after-tool",
 }
 
-// The command forms written by the connector, as they are in the history:
-// `cale` (the first verb, still an alias of `shim`) and `shim`, on Unix, on
-// Windows through cmd (ZCode) and through PowerShell (Cursor).
+// The forms the connector wrote into tools' settings: `cale` (the first verb) and
+// `shim`, on Unix, through cmd (ZCode) and through PowerShell (Cursor).
 func TestRenamedCommandForms(t *testing.T) {
 	for _, c := range []struct {
 		name, cmd, want string
@@ -47,8 +46,6 @@ func TestRenamedCommandForms(t *testing.T) {
 	}
 }
 
-// Cursor shape: a former hook of ours, a current one, and a hook of the user
-// that must survive byte for byte.
 const cursorShape = `{"version":1,"hooks":{"postToolUse":[{"command":"'/home/u/.odea/bin/odea' shim cursor-ide apres-outil"},{"command":"/usr/local/bin/my-hook --x"}],"sessionStart":[{"command":"'/home/u/.odea/bin/odea' shim cursor-ide start"}]}}`
 
 func userEntry(t *testing.T, b []byte) string {
@@ -87,7 +84,6 @@ func TestRenameFormerKeepsUserHookByteForByte(t *testing.T) {
 	if after := userEntry(t, b); after != before {
 		t.Fatalf("user hook changed: %s, want %s", after, before)
 	}
-	// Nothing left to rename: a second run writes nothing.
 	if n, err := f.RenameFormer(formerNames, filepath.Join(dir, "backups")); err != nil || n != 0 {
 		t.Fatalf("second RenameFormer = %d, %v; want 0, nil", n, err)
 	}
@@ -119,7 +115,6 @@ func TestRenameFormerBackupFailureLeavesFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(cursorShape), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The backups folder cannot be created under a regular file: nothing is written.
 	blocker := filepath.Join(dir, "blocker")
 	if err := os.WriteFile(blocker, nil, 0o600); err != nil {
 		t.Fatal(err)

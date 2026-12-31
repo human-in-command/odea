@@ -1,11 +1,7 @@
 package delivery
 
-// The witnesses produced once by the Python (`agora_livraison.py`), with a
-// fake API (testdata/temoins_python.json): the dropped text, the welcome of
-// a Claude Code session (response returned to the hook shim and calls to
-// Odea), byte for byte. The file is immutable: no test writes it. The texts
-// the binary owns now (English) are compared to it; a text that changes is
-// updated in Go code, never in the witness.
+// Witnesses produced once by the Python (agora_livraison.py) against a fake API (testdata/temoins_python.json): byte-for-byte expectations.
+// The file is immutable: no test writes it. A text the binary changes is updated in Go code, never in the witness.
 
 import (
 	"bytes"
@@ -212,11 +208,8 @@ func fakeCall(scenario string, journal *[]recordedCall) func(string, string, any
 	}
 }
 
-// addClaudeFields reproduces `tools/claude.(*Claude).AddFields`
-// (contract.DeclarationFields): pid and system, moved out of this package —
-// `delivery` cannot import `tools/claude` (which imports `delivery`, for
-// Unsubscribed etc.), so this witness stays here, identical, so that
-// TestWelcomeWitnesses keeps covering DeclarationBody.
+// Copy of tools/claude's AddFields: delivery cannot import tools/claude, which imports delivery.
+// Kept identical so TestWelcomeWitnesses keeps covering DeclarationBody.
 func addClaudeFields(sig contract.Signal) contract.ToolFields {
 	rawShell := sig.Shell
 	shell := filepath.Base(strings.ReplaceAll(rawShell, `\`, "/"))
@@ -240,8 +233,6 @@ func TestWelcomeWitnesses(t *testing.T) {
 		c := &tm.Accueils[i]
 		scenario := c.Scenario
 		if scenario == "sans_depot" {
-			// the Python declared such a session as "aucun"; a folder outside any
-			// project is no longer declared (TestWelcomeOutsideProjectIsNotDeclared).
 			continue
 		}
 		parents := map[int]int{999: 4242}
@@ -299,8 +290,6 @@ func TestWelcomeWitnesses(t *testing.T) {
 	}
 }
 
-// A folder in no project (no git root, no approved folder) is never declared:
-// the session is refused with a reason and the connector makes no call to Odea.
 func TestWelcomeOutsideProjectIsNotDeclared(t *testing.T) {
 	var journal []recordedCall
 	a := NewWelcome(v3TimedCall(t, fakeCall("sans_depot", &journal)), fakeMachine{parents: map[int]int{999: 4242}}, nil)

@@ -1,8 +1,7 @@
 package machine
 
-// Where the executable of a tool is. A service runs with a reduced PATH
-// (frozen at logon on Windows): what a terminal finds, it may not. A lookup
-// therefore goes on to the locations where the tools install themselves.
+// A service runs with a reduced PATH (frozen at logon on Windows): what a terminal finds, the service may not.
+// A lookup therefore goes on to the locations where the tools install themselves.
 
 import (
 	"os"
@@ -14,8 +13,6 @@ import (
 	"strings"
 )
 
-// FindExecutable: `name` in the PATH, otherwise at the known locations
-// ("": nowhere).
 func FindExecutable(name string) string {
 	if p, err := exec.LookPath(name); err == nil {
 		return p
@@ -23,7 +20,6 @@ func FindExecutable(name string) string {
 	return KnownExecutable(PersonalFolder(), name, runtime.GOOS)
 }
 
-// KnownExecutable: `name` at the known locations alone ("": none).
 func KnownExecutable(home, name, goos string) string {
 	for _, p := range knownPaths(home, name, goos) {
 		if IsExecutable(p, goos) {
@@ -33,20 +29,17 @@ func KnownExecutable(home, name, goos string) string {
 	return ""
 }
 
-// ExecutableMode: is a file of this mode one the system executes? On
-// Windows, os.Stat sets no execution bit: a regular file is enough.
+// On Windows os.Stat sets no execution bit: a regular file is enough there.
 func ExecutableMode(mode os.FileMode, goos string) bool {
 	return mode.IsRegular() && (goos == "windows" || mode&0o111 != 0)
 }
 
-// IsExecutable: is there a file the system executes at `p`?
 func IsExecutable(p, goos string) bool {
 	st, err := os.Stat(p)
 	return err == nil && ExecutableMode(st.Mode(), goos)
 }
 
-// knownPaths: where a tool gets installed outside the service's PATH, in
-// order of preference (nvm: the most recent node version first).
+// Tried in order of preference (nvm: the most recent node version first).
 func knownPaths(home, name, goos string) []string {
 	if goos == "windows" {
 		return knownPathsWindows(home, name)
@@ -68,9 +61,7 @@ func knownPaths(home, name, goos string) []string {
 	return append(out, "/usr/local/bin/"+name, "/opt/homebrew/bin/"+name)
 }
 
-// knownPathsWindows: the installers' folders, then npm, bun, Volta, winget and
-// scoop; in each, the program before its batch launcher (npm only leaves the
-// latter).
+// In each folder the program is tried before its batch launcher; npm leaves only the launcher.
 func knownPathsWindows(home, name string) []string {
 	var out []string
 	for _, d := range []string{".local/bin", "AppData/Roaming/npm", ".bun/bin", "AppData/Local/Volta/bin",
@@ -82,7 +73,6 @@ func knownPathsWindows(home, name string) []string {
 	return out
 }
 
-// nodeVersion: `v22.14.0` → [22 14 0] (unreadable: empty).
 func nodeVersion(name string) []int {
 	var out []int
 	for _, x := range strings.Split(strings.TrimPrefix(name, "v"), ".") {

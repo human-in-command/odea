@@ -7,8 +7,6 @@ import (
 	"odea/connector/internal/api"
 )
 
-// Disabled account, a single try every AccountBackoffS; lifted at the first
-// call that is no longer refused this way.
 func TestAccountOutage(t *testing.T) {
 	var k accountOutage
 	t0 := time.Unix(1_000_000, 0)

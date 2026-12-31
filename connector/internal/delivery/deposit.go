@@ -148,11 +148,8 @@ func (l *Deliverer) recordDepositedCursor(s *Served, msg Message, ack bool) bool
 	return ackedChanged
 }
 
-// pendingAck: the message `id` was already written to the session and the
-// page in hand may predate its acknowledgement — dropped off and not read
-// (entries), read and not acknowledged (acking), or acknowledged after the
-// poll that brought this page left (acked, agora#23: Odea answered that poll
-// before the receipt existed).
+// The message was already written to the session, but the page in hand may predate its acknowledgement (agora#23).
+// Such a message is not written again: Odea answered that poll before the receipt existed.
 func (l *Deliverer) pendingAck(s *Served, id string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -192,10 +189,8 @@ func (l *Deliverer) failure(s *Served, detail string) {
 	s.backoff = min(s.backoff*2, MaxBackoffS)
 }
 
-// ended: the deposit crossed the end of the session (agora#23) — no
-// wake_failure incident, no failing state: the message stays to deliver, and
-// the polling (Pulse) detaches the session. A short retry covers a session
-// that comes back (resume) before the polling sees it.
+// The deposit crossed the session's end (agora#23): no wake_failure, the message stays to deliver, and Pulse detaches the session.
+// A short retry covers a session that resumes before Pulse sees it.
 func (l *Deliverer) ended(s *Served, detail string) {
 	l.journal(fmt.Sprintf("deposit for session %d not made: %s", s.SessionID, detail))
 	s.nextTry = l.Clock() + s.backoff
@@ -207,7 +202,5 @@ func (l *Deliverer) restored(s *Served) {
 	}
 	duration := int64(l.Clock() - s.failingSince)
 	s.failingNow, s.failingSince, s.backoff, s.nextTry = false, 0, 1, 0
-	// Like the relay: a refused drop-off cannot be said in the session when
-	// it happens; it is said when the drop-off passes again.
 	l.say(s, fmt.Sprintf("restored (socket) after %d s.", duration))
 }

@@ -6,9 +6,7 @@ import (
 	"odea/shared/apiv3"
 )
 
-// ownerlessScopes: the machine's scopes no living session of any tool owns.
-// nil without a listing (ScopeList unset). The holdings are read after the
-// listing, so that a turn starting in between is not reported.
+// nil without a listing (ScopeList unset). Holdings are read after the listing, so a turn starting in between is not reported.
 func (c *Connector) ownerlessScopes() *apiv3.MachineScopes {
 	if c.ScopeList == nil {
 		return nil
@@ -33,7 +31,6 @@ func (c *Connector) ownerlessScopes() *apiv3.MachineScopes {
 	return out
 }
 
-// journalLeftovers: one line the first time a leftover scope is declared.
 func (c *Connector) journalLeftovers(s *apiv3.MachineScopes) {
 	if s == nil || s.State != apiv3.ScopesStateOK {
 		return

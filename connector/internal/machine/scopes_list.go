@@ -1,8 +1,5 @@
 package machine
 
-// The scopes of the product that are running, and which of them no living
-// session owns. Reading only: nothing here stops anything.
-
 import (
 	"path/filepath"
 	"slices"
@@ -13,16 +10,14 @@ import (
 	"odea/shared/apiv3"
 )
 
-// scopePatterns: the units listed, under the current prefix and the one used
-// before the product was renamed.
+// `agora-*`: the prefix used before the product was renamed; those scopes still run and must be listed.
 var scopePatterns = []string{"odea-*", "agora-*"}
 
-// ScopeProcess: one process of a scope. Argv is read to recognize a shared
-// service; it never leaves the machine.
+// Argv is read only to recognize a shared service; it never leaves the machine.
 type ScopeProcess struct {
 	PID   int
-	Start uint64 // start time, in clock ticks since boot
-	Name  string // /proc/<pid>/comm
+	Start uint64
+	Name  string
 	Argv  []string
 }
 
@@ -35,17 +30,14 @@ type ScopeFacts struct {
 	Processes   []ScopeProcess
 }
 
-// ScopeHolders: what the living sessions of every tool hold, and how each tool
-// recognizes its shared service.
 type ScopeHolders struct {
 	Names  []string
 	PIDs   []int
 	Shared []func(argv []string) bool
 }
 
-// OwnerlessScopes (pure): the scopes no living session owns. A recorded name
-// wins; then a shared service, even when sessions run inside it; then the
-// process of a living session. An empty scope is about to vanish: not listed.
+// A recorded name wins, then a shared service even when sessions run inside it (stopping it would hit others).
+// An empty scope is about to vanish: not listed.
 func OwnerlessScopes(scopes []ScopeFacts, held ScopeHolders) []apiv3.OwnerlessScope {
 	names := map[string]bool{}
 	for _, n := range held.Names {
@@ -75,7 +67,6 @@ func holdsShared(s ScopeFacts, shared []func([]string) bool) bool {
 	})
 }
 
-// ownerlessScope: the main process is the oldest one.
 func ownerlessScope(s ScopeFacts, kind apiv3.ScopeKind) apiv3.OwnerlessScope {
 	main := slices.MinFunc(s.Processes, func(a, b ScopeProcess) int {
 		if a.Start != b.Start {
@@ -106,8 +97,7 @@ type scopeSources struct {
 	monotonic func() (time.Duration, error)
 }
 
-// list reads the active scopes of the product. An error means "unreadable",
-// never "none".
+// An error means "unreadable", never "none": an unreadable list must not read as no scope.
 func (s scopeSources) list() ([]ScopeFacts, error) {
 	output, err := s.ctl(append([]string{"list-units", "--type=scope", "--state=active", "--no-legend", "--plain", "--no-pager"},
 		scopePatterns...)...)
@@ -122,7 +112,7 @@ func (s scopeSources) list() ([]ScopeFacts, error) {
 		}
 		detail, err := s.ctl("show", "-p", "ControlGroup", "-p", "ActiveEnterTimestampMonotonic", f[0])
 		if err != nil {
-			continue // gone since the list
+			continue
 		}
 		out = append(out, s.facts(strings.TrimSuffix(f[0], ".scope"), detail))
 	}
@@ -162,7 +152,6 @@ func (s scopeSources) facts(name, detail string) ScopeFacts {
 	return out
 }
 
-// startedAt: the activation time (µs of CLOCK_MONOTONIC) set on the wall clock.
 func (s scopeSources) startedAt(monotonic string) time.Time {
 	at, err := strconv.ParseInt(monotonic, 10, 64)
 	if err != nil || at <= 0 {

@@ -9,8 +9,6 @@ import (
 	"odea/connector/internal/state"
 )
 
-// The key received at enrollment is pinned in a configuration that has none,
-// and never replaces one already there.
 func TestConfigurePinsPublicationKey(t *testing.T) {
 	const first = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 	const second = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="

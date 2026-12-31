@@ -1,14 +1,8 @@
 package testguard
 
-// The test rule applies to Go too. A test is a unit test and nearly
-// instantaneous: it starts no process, starts no server, and does not really
-// sleep. A test that does is neither added nor adapted: it is deleted
-// (README, "Tests").
-//
-// This guard reads every `_test.go` of the `connector/` module and fails on
-// these patterns, called through the package they really import.
-// `time.After` stays allowed: used as a safety net in a `select`, it does
-// not make a successful test wait.
+// A test starts no process and no server, and does not really sleep: this guard reads every `_test.go` of `connector/` and fails on those calls.
+// `time.After` stays allowed: as a safety net in a select, it does not make a successful test wait.
+// Calls are matched through the package they really import.
 
 import (
 	"go/ast"
@@ -22,8 +16,6 @@ import (
 	"testing"
 )
 
-// forbidden: import path → functions that start a process, start a server or
-// really wait.
 var forbidden = map[string]map[string]string{
 	"os/exec":           {"Command": "starts a process", "CommandContext": "starts a process", "LookPath": "looks up an executable to run"},
 	"os":                {"StartProcess": "starts a process", "Executable": "restarts the test binary", "Args": "restarts the test binary"},
@@ -34,7 +26,6 @@ var forbidden = map[string]map[string]string{
 	"time":              {"Sleep": "sleeps in real time", "NewTimer": "waits for a real timer", "NewTicker": "waits for a real timer", "Tick": "waits for a real timer", "AfterFunc": "waits for a real timer"},
 }
 
-// script: an executable written by the test, which the code will run.
 const script = "#" + "!/"
 
 func TestNoTestStartsServerProcessOrWait(t *testing.T) {
@@ -83,7 +74,7 @@ func read(t *testing.T, p, rel string) []string {
 	if err != nil {
 		t.Fatalf("%s: %v", rel, err)
 	}
-	names := map[string]string{} // local name → import path
+	names := map[string]string{}
 	for _, im := range af.Imports {
 		path, _ := strconv.Unquote(im.Path.Value)
 		name := path[strings.LastIndex(path, "/")+1:]

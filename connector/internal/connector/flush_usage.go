@@ -1,12 +1,8 @@
 package connector
 
-// The final usage flush (#675): before the connector stops a session's
-// process (an odea/session.terminate action — handoff, hibernation or plain
-// terminate), it says the session's tokens one last time. Without it, the
-// last turn is lost: the adapter totals it in memory, and the periodic
-// activity round has not said it yet (ActivityToSend's cadence) when
-// Terminate marks the conversation ended. Every call is bounded and every
-// failure only logged: the stop itself must never wait on the flush.
+// Final usage flush (#675), before the process of a terminated session stops: without it the last
+// turn is lost (the adapter totals it in memory, and the periodic round has not sent it yet). Every
+// call is bounded and a failure only logged: the stop must never wait on the flush.
 
 import (
 	"fmt"
@@ -17,13 +13,9 @@ import (
 	"odea/shared/apiv3"
 )
 
-// FlushUsageS bounds each call of the final flush (the sessions lookup and
-// the activity send): the stop of the process is never delayed beyond that.
+// Bound of each call of the final flush: the process stop is never delayed beyond it.
 const FlushUsageS = 4 * time.Second
 
-// flushTarget (pure): the session a terminate action names, as its key and
-// its server id (nil when the action does not carry one). ok false: the
-// action names no session (a terminate by job only), nothing to flush.
 func flushTarget(p apiv3.TerminateParameters) (key string, sid *int64, ok bool) {
 	key = textOf(p.SessionKey)
 	if key == "" {
@@ -32,8 +24,6 @@ func flushTarget(p apiv3.TerminateParameters) (key string, sid *int64, ok bool) 
 	return key, p.SessionID, true
 }
 
-// sessionIDOfKey (pure): the server id of the session held by `key`, among
-// the sessions Odea serves on this machine.
 func sessionIDOfKey(sessions []ServedSession, key string) (int64, bool) {
 	if key == "" {
 		return 0, false
@@ -49,12 +39,9 @@ func sessionIDOfKey(sessions []ServedSession, key string) (int64, bool) {
 	return 0, false
 }
 
-// FlushSessionUsage: the last best-effort usage reading of a session, sent
-// through the activity route just before its process is stopped. It reuses
-// the reading of the sessions round (readActivity) and the activity route,
-// forcing the send: the cadence of the round no longer applies to a session
-// about to disappear. A missing session, a tool that does not read tokens or
-// a failed call is logged and forgotten — never an error for the caller.
+// Best-effort last usage reading of a session, sent at once before its process stops: the round's
+// cadence does not apply to a session about to disappear. A missing session or a failed call is
+// logged and forgotten, never an error for the caller.
 func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 	if key == "" {
 		return
@@ -72,9 +59,8 @@ func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 	if no != nil || s == nil {
 		return
 	}
-	// the activity route keys on the server's session id; the terminate
-	// action does not always carry it, so it is read back from the served
-	// sessions (bounded like the rest of the flush).
+	// The activity route keys on the server's session id, which the terminate action does not always
+	// carry: it is read back from the served sessions, within the same bound.
 	if sid == nil {
 		raw, err := c.CallRaw("GET", "/api/v3/connector/sessions", nil, FlushUsageS, 0)
 		if err != nil {
@@ -97,11 +83,11 @@ func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 		return
 	}
 	if a == nil || a.Tokens == nil {
-		return // no tokens to say (capability absent or nothing counted)
+		return
 	}
 	k := sessionIDKey(a.SessionID)
 	if e, ok := c.activities[k]; ok && sameSessionActivity(e.a, a) {
-		return // identical reading already sent
+		return
 	}
 	body := activitySessionsBody{Sessions: []*SessionActivityView{a.View()}}
 	if _, err := c.CallRaw("PUT", "/api/v3/connector/activity", body, FlushUsageS, 0); err != nil {
@@ -115,8 +101,6 @@ func (c *Connector) FlushSessionUsage(name, key string, sid *int64) {
 	c.activities[k] = activitySend{a: a, when: time.Now(), seq: c.activitySeq}
 }
 
-// servedSessions: the sessions of a GET /api/v3/connector/sessions answer
-// (the same filter as ReadSessions).
 func servedSessions(raw []byte) []ServedSession {
 	return decodeConnectorSessions(raw)
 }
@@ -135,9 +119,8 @@ func terminateTarget(p apiv3.TerminateParameters, oc *config.ToolConfig) contrac
 	}
 }
 
-// stopsLeftovers (pure): does this end leave nobody to use what the session
-// left running? A handoff has its successor, and so does a hibernation, whose
-// wake-up launches one. A reason absent or unknown stops nothing.
+// A handoff or a hibernation leaves a successor to use what the session left running. A missing
+// or unknown reason stops nothing.
 func stopsLeftovers(p apiv3.TerminateParameters) bool {
 	switch apiv3.SessionEndReason(p.EndReason) {
 	case apiv3.SessionEndStopRequested, apiv3.SessionEndFailed:
