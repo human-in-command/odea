@@ -573,8 +573,6 @@ func (r *OrchestrationRepo) ThreadForWakeFailure(ctx context.Context, sessionID 
 	return threadID, nil
 }
 
-// advanceThreadLastMessage keeps threads.last_message_id on the newest line: the
-// thread screen reads history up to it, so a later line would stay unseen.
 func advanceThreadLastMessage(ctx context.Context, query Querier, threadID, msgID int64) error {
 	if _, err := query.Exec(ctx, `UPDATE threads SET last_message_id = GREATEST(COALESCE(last_message_id, 0), $2) WHERE id = $1`, threadID, msgID); err != nil {
 		return fmt.Errorf("update thread %d last_message_id: %w", threadID, err)
